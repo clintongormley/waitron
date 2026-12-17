@@ -42,16 +42,6 @@ export const tillAppStyles = css`
     min-block-size: calc(var(--wt-tap-min) + var(--wt-space-1));
   }
 
-  p.error {
-    margin: 0 0 var(--wt-space-3);
-    padding: var(--wt-space-3);
-    border-radius: var(--wt-radius-md);
-    background: var(--wt-color-danger);
-    color: var(--wt-color-on-danger);
-    font-weight: var(--wt-font-weight-bold);
-    text-align: center;
-  }
-
   ${refusalPartStyles}
 
   /* Over the header rather than in the page's flow: it stays until dismissed, and must not move
@@ -61,12 +51,6 @@ export const tillAppStyles = css`
     inset-inline: var(--wt-space-3);
     top: calc(var(--wt-space-3) + env(safe-area-inset-top));
     z-index: 10;
-  }
-
-  .error-part + .error-part {
-    margin-top: var(--wt-space-2);
-    padding-top: var(--wt-space-2);
-    border-top: 1px solid currentColor;
   }
 
   .refresh-message {

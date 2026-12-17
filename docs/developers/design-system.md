@@ -883,8 +883,9 @@ What each element sends, and what its code does not show at a glance:
 - `wt-banner`: the host takes `role="status"` unless given a role. `wt-banner-action` — `{}`
   (the click is stopped). `variant="floating-dismissible"` defaults to `role="alert"`; without a
   localized `close-label` it has no Close. On a Dashboard list, put it in a positioned container below
-  the toolbar, where it floats over the rows. On the till, `RefusalBox` places it, and
-  `FloorRefusalBox` over the foot of the floor. Close uses a thin
+  the toolbar, where it floats over the rows. On the till, `RefusalBox` places it above the
+  Counter list’s New order bar. On the floor, use `RefusalFoot` with `inStack: true` so
+  `FloorRefusalBox` can place the app’s boxes and the floor’s own message together. Close uses a thin
   16 px mark and a 44 px target. If a till refusal is transient, its `RefusalBox` clear callback
   returns `false` so it preserves the last closed app error.
   `holds` says what its message slot holds. `sentence`, the default, is one message, however many

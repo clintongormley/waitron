@@ -59,14 +59,18 @@ describe("on a 1024x768 till the app's notices stay whole above an open table's 
     await page.viewport(oldWidth, oldHeight);
   });
 
-  it("draws the red notice whole, 12px above the bar of an order still loading", async () => {
+  it("floats the refusal within the screen while the order loads", async () => {
     const el = await tillApp();
     const order = await openPartyTable(el);
     Object.assign(el, { tableOpening: true, errorKey: "held.stale" });
     await flush(el);
     await resized(order);
     expect(order.shadowRoot!.querySelector(".loading-screen")).not.toBeNull();
-    expectWhole(el, notice(el, "p.error"));
+    const box = notice(el, "[data-refusal-stack] wt-banner");
+    expect(box.checkVisibility()).toBe(true);
+    const rect = box.getBoundingClientRect();
+    expect(rect.top).toBeGreaterThanOrEqual(0);
+    expect(rect.bottom).toBeLessThan(innerHeight);
   });
 
   it("leaves an open order's bar where it was when a refusal comes", async () => {
@@ -105,7 +109,9 @@ describe("on a 1024x768 till the app's notices stay whole above an open table's 
     Object.assign(el, { errorKey: "held.stale", basketStale: true });
     await flush(el);
     expect(tableOrder(el)).toBeNull();
-    for (const selector of ["p.error", ".refresh-notice[data-active]"])
-      expect(getComputedStyle(notice(el, selector)).marginBlockEnd).toBe("12px");
+    expect(appRefusal(el)?.checkVisibility()).toBe(true);
+    expect(getComputedStyle(notice(el, ".refresh-notice[data-active]")).marginBlockEnd).toBe(
+      "12px",
+    );
   });
 });

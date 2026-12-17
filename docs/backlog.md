@@ -508,7 +508,7 @@ _Formerly the kitchen entries in the opening part of the old Track A (before A1)
   screens. See the detail for the remaining changes and the plan.
   [Detail](backlog/till.md#a1975-calmer-phone-till-screens).
 
-- **A2037. One look for each kind of error (owner, 2026-12-13).** [Till plan](superpowers/plans/2026-12-17-a2037-till-errors.md). Parts 3 to 5 remain. Show refusals
+- **A2037. One look for each kind of error (owner, 2026-12-13).** [Till plan](superpowers/plans/2026-12-17-a2037-till-errors.md). Part 3 continues with boards and shifts. Parts 4 and 5 remain. Show refusals
   above the buttons and reserve the floating red box for places with no buttons.
   [Detail](backlog/till.md#a2037-one-look-for-each-kind-of-error-owner-2026-12-13)
 

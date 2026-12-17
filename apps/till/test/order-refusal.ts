@@ -2,7 +2,7 @@ import { expect } from "vitest";
 import { drawn } from "./drawn.js";
 
 /** The app's refusals as a person sees them: the red lines in an order's foot, then what the app
- * draws in red in its own page (a band, the Counter list's box, a screen's own error). */
+ * draws in red in its own page (the floor or Counter list’s box, a screen's own error). */
 
 /** Every order screen, the table's or the Counter's, in `root`, through the shadow roots of what it
  * holds. */
@@ -37,7 +37,7 @@ export function orderFootLines(root: ParentNode): HTMLElement[] {
 }
 
 /** What the app says it refused, in the order a person reads it. A sentence drawn twice among the foot
- * lines a person sees fails the test; a copy in a band or box outside the foot does not. With the
+ * lines a person sees fails the test; a copy in a box outside the foot does not. With the
  * order hidden, its feet's copies of a line are one entry. */
 export function appRefusals(app: Element): HTMLElement[] {
   const lines = orderFootLines(app.shadowRoot!);
@@ -46,6 +46,7 @@ export function appRefusals(app: Element): HTMLElement[] {
   return [
     ...lines.filter((_, index) => said.indexOf(said[index]!) === index),
     ...app.shadowRoot!.querySelectorAll<HTMLElement>(".error"),
+    ...drawn(app.shadowRoot!, "[data-floor-refusal] > wt-banner"),
   ];
 }
 

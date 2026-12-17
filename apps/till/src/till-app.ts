@@ -1952,7 +1952,6 @@ export class TillApp extends LitElement {
   @state() private sumUpConnected = false;
   @state() private otherCardMachines: NonNullable<TillInfo["otherCardMachines"]> = [];
   @state() private activeReaders: TillActiveReader[] = [];
-  /** The reader `till-tender-pay` shows before the operator picks one. */
   @state() private defaultReaderId?: string;
   /** Where the current basket sits in an order-then-collect flow; unused under prepay. */
   @state() private stage: "order" | "collect" = "order";
@@ -2014,14 +2013,13 @@ export class TillApp extends LitElement {
     readEquipment: () => this.#equipmentFlow.readEquipmentBounded(),
     saveEquipment: (event) => this.#equipmentFlow.onEquipmentChange(event),
     receiptLanguages: () => this.receiptLanguages,
-    reportError: (error) => (this.errorKey = error),
+    reportError: (error) => this.#receiptError(error),
     invoiceDeliveriesRead: () => this.#customerChange.ticketDeliveriesRead(),
   });
   /** The working order that produced the ticket currently shown, a bill split off another included. */
   private ticketWorkingOrderId?: string;
   /** The venue's receipt language, never the operator-UI `currentLocale()`. */
   @state() private invoiceLocale = "es-ES";
-  /** The receipt languages staff may choose, the venue's own first. */
   @state() private receiptLanguages: string[] = [];
   @state() private fullInvoices = false;
   #simplifiedInvoiceLimit: string | null = null;
@@ -2095,9 +2093,10 @@ export class TillApp extends LitElement {
   readonly #manualDrawer = new ManualDrawer(this, {
     api: () => this.api,
     operatorSession: () => this.#operatorSession,
-    clearErrorKeepingLateChange: () => this.#clearErrorKeepingLateChange(),
-    reportError: (error) => (this.errorKey = error),
-    lateChangeShown: () => this.#lateChangeShown(),
+    clearErrorKeepingLateChange: () =>
+      this.settlementDocument ? this.#receiptError(undefined) : this.#clearErrorKeepingLateChange(),
+    reportError: (error) => this.#receiptError(error),
+    lateChangeShown: () => (this.settlementDocument ? undefined : this.#lateChangeShown()),
     readEquipment: () => this.#equipmentFlow.readEquipment(),
   });
   @state() private drawerDialog: DrawerDialog | null = null;
@@ -8637,6 +8636,13 @@ export class TillApp extends LitElement {
     this.#floorZoneChoice += 1;
   };
 
+  #receiptError(error: CounterError | undefined): void {
+    const receipt = this.renderRoot.querySelector("till-settlement-document-dialog");
+    if (receipt)
+      receipt.actionError = error === undefined ? "" : errorText(error, this.menus, this.tables);
+    else this.errorKey = error;
+  }
+
   #renderSettlementDocument(counterPaid?: ReturnType<CounterPaidSettlement["view"]>) {
     const document = this.settlementDocument;
     if (document === null) return nothing;
@@ -8709,7 +8715,6 @@ export class TillApp extends LitElement {
         .ordersUnread=${!this.#counterListRefresh.ordersRead}
         .ordersReadFailed=${this.#counterListRefresh.ordersReadFailed}
         .counterFloor=${this.showCounterFloor}
-        .nfcRefusal=${this.errorKey === undefined && this.nfcNotice?.toList === true && !this.#paySheetOpen()}
         .incomingTransfers=${transfers ?? []}
         .canTransfer=${canRequestTransfer(this.#transfers.currentTabId, this.transferSnapshot?.sent)}
         .live=${this.#box.live}

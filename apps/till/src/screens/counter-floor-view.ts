@@ -9,7 +9,6 @@ export function counterFloorView(
 ): TemplateResult {
   return html`<till-counter-floor
     .zoneId=${screen.selectedServiceZoneId}
-    .nfcRefusal=${screen.nfcRefusal}
     .live=${screen.live}
     .refresh=${screen.refreshFloorOrders}
     .parked=${heldOrdersOutsideBasket(screen.heldOrders, screen.store.id)}

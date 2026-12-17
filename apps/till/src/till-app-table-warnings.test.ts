@@ -1,3 +1,4 @@
+import { appRefusal } from "../test/order-refusal.js";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { userEvent } from "vitest/browser";
 import { deviceZonesFixture } from "../test/device-zones.js";
@@ -312,9 +313,7 @@ describe.each(["snooze", "checked"] as const)("%s", (answer) => {
 
       expect(refused).toHaveBeenCalledOnce();
       await vi.waitFor(() => expect(api.getTablesState.mock.calls.length).toBe(reads + 1));
-      await vi.waitFor(() =>
-        expect(el.shadowRoot!.querySelector(".error")?.textContent).toContain(said()),
-      );
+      await vi.waitFor(() => expect(appRefusal(el)?.textContent).toContain(said()));
       await api.getTablesState.mock.results[reads]!.value;
       await new Promise((resolve) => setTimeout(resolve));
 
@@ -339,7 +338,7 @@ it("shows no error when Snooze succeeds and the floor read after it fails", asyn
   // A task turn runs every microtask the failed read set off; then the render they asked for.
   await new Promise((resolve) => setTimeout(resolve));
   await el.updateComplete;
-  expect(el.shadowRoot!.querySelector(".error")).toBeNull();
+  expect(appRefusal(el)).toBeNull();
 });
 
 it("shows the warning and hides Snooze on a device that cannot take orders", async () => {

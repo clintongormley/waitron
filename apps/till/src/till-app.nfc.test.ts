@@ -671,6 +671,16 @@ describe("NFC throughout the till", () => {
     await vi.waitFor(() => expect(notice(el)?.message).toBe(words));
     expect(notice(el)?.message).toContain("hardware");
   });
+  it("floats a non-sticker refusal on the Counter list too", async () => {
+    const { el } = await mountEquipmentApp();
+    await signIn(el);
+    Object.assign(el, { errorKey: "held.stale" });
+    await expect
+      .poll(() =>
+        el.shadowRoot!.querySelector("[data-refusal-stack] wt-banner")?.textContent?.trim(),
+      )
+      .toBe(t("held.stale"));
+  });
   it("a Waitron tag the Counter cannot use produces a floating refusal without a pick", async () => {
     const { el, requests } = await mountEquipmentApp();
     await signIn(el);

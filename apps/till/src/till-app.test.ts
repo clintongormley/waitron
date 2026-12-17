@@ -160,9 +160,13 @@ import {
 } from "../test/till-app-fixture.js";
 import { chooseApprover, shownRefusal } from "./widgets/approval-step.test-helpers.js";
 
-/** The first thing the app reads out as an alert: a red line in an order's foot, its box or band,
- * or any other alert in its page. */
+const receiptLine = (el: Element) =>
+  el
+    .shadowRoot!.querySelector("till-settlement-document-dialog")
+    ?.shadowRoot!.querySelector("wt-dialog")
+    ?.shadowRoot!.querySelector<HTMLElement>('.footer > .form-message[role="alert"]');
 const alertShown = (el: Element): Element | null =>
+  receiptLine(el) ??
   appRefusals(el).find((refusal) => refusal.matches('[role="alert"]')) ??
   el.shadowRoot!.querySelector('[role="alert"]');
 /** The recovery link a refusal carries, in an order's foot or in the app's page. */
@@ -2915,7 +2919,7 @@ describe("till-app", () => {
       return el;
     }
 
-    const message = (el: TillApp) => el.shadowRoot!.querySelector("p.error")?.textContent ?? "";
+    const message = (el: TillApp) => appRefusal(el)?.textContent ?? "";
 
     describe.each(devices)("on a $device", ({ overrides, home, other }) => {
       it.each([
@@ -6736,8 +6740,10 @@ describe("till-app", () => {
 
       emit(ticket(el)!, "open-drawer");
       await flush(el);
-      const banner = alertShown(el);
+      const banner = receiptLine(el);
       expect(banner).not.toBeNull();
+      await expect.poll(() => banner?.checkVisibility()).toBe(true);
+      expect(appRefusal(el)).toBeNull();
       expect(banner!.textContent).toContain(message);
       expect(ticket(el)).not.toBeNull();
     },

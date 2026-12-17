@@ -18,7 +18,6 @@ import type { CounterError } from "../state/counter-error.js";
 import { billUnsentText } from "../state/bill-unsent.js";
 import { KEYBOARD_EVENT } from "../state/keyboard-inset.js";
 import { saysPaymentOutcome } from "./disk-stop-screen.js";
-import { errorNotice } from "./page-notices.js";
 import { scrollAreaOf } from "./row-text.js";
 
 /** Asked up the page by a screen that draws a foot; the app's {@link RefusalBox} answers in it. */
@@ -36,6 +35,12 @@ interface Refusal {
 export const refusalPartStyles = css`
   .error-part {
     display: block;
+  }
+
+  .error-part + .error-part {
+    margin-top: var(--wt-space-2);
+    padding-top: var(--wt-space-2);
+    border-top: 1px solid currentColor;
   }
 
   .error-action {
@@ -72,16 +77,10 @@ export const refusalBoxStyles = [
   css`
     [data-refusal-stack] {
       position: fixed;
-      left: calc(var(--till-foot-left) + var(--wt-space-3));
-      width: calc(var(--till-foot-width) - 2 * var(--wt-space-3));
+      left: calc(var(--till-foot-left, 0px) + var(--wt-space-3));
+      width: calc(var(--till-foot-width, 100%) - 2 * var(--wt-space-3));
+      bottom: calc(var(--wt-tap-min) + 2 * var(--wt-space-3) + env(safe-area-inset-bottom));
       z-index: 4;
-    }
-
-    [data-refusal-bands] {
-      position: fixed;
-      inset-inline: var(--wt-space-3);
-      top: calc(var(--wt-space-3) + env(safe-area-inset-top));
-      z-index: 10;
     }
   `,
 ];
@@ -108,7 +107,7 @@ export function pageRefusal(
 }
 
 /** The app's refusals: boxes floating above the foot a {@link RefusalFoot} reports, or lines it draws
- * in that foot, or red bands in the page while none is reported. */
+ * in that foot. The floor draws its own stack including the app’s boxes. */
 export class RefusalBox implements ReactiveController {
   readonly #host: ReactiveElement;
   #from?: RefusalFoot;
@@ -121,6 +120,7 @@ export class RefusalBox implements ReactiveController {
   saying?: CounterError | undefined;
   /** What each place in the stack shows as a box. */
   #boxed: (CounterError | undefined)[] = [];
+  #waiting = false;
   #stopWatchingModals?: () => void;
   /** In the next frame: placing the box resizes both things watched, and the keyboard's event
    * reaches the app before the screen that moves the foot on it. */
@@ -145,7 +145,7 @@ export class RefusalBox implements ReactiveController {
     window.addEventListener(KEYBOARD_EVENT, this.#placeNext);
     window.visualViewport?.addEventListener("scroll", this.#placeNext);
     this.#stopWatchingModals = onModalChange(() => {
-      if (this.#host.renderRoot.querySelector("[data-refusal-bands]")) this.#host.requestUpdate();
+      if (this.#waiting) this.#host.requestUpdate();
     });
   }
 
@@ -197,7 +197,7 @@ export class RefusalBox implements ReactiveController {
     const stack = this.#stack;
     const foot = this.#foot;
     const { style } = this.#host;
-    if (foot === undefined) {
+    if (foot === undefined || this.#from?.inStack) {
       style.removeProperty("--till-foot-left");
       style.removeProperty("--till-foot-width");
     } else {
@@ -205,12 +205,20 @@ export class RefusalBox implements ReactiveController {
       style.setProperty("--till-foot-left", `${left}px`);
       style.setProperty("--till-foot-width", `${foot.clientWidth}px`);
     }
-    if (stack === null || foot === undefined) {
+    if (stack === null) {
       style.removeProperty("--till-refusal-top");
       this.#revealed = "";
       return;
     }
     const height = stack.offsetHeight;
+    if (foot === undefined) {
+      stack.style.removeProperty("bottom");
+      style.setProperty(
+        "--till-refusal-top",
+        `${innerHeight - stack.getBoundingClientRect().top}px`,
+      );
+      return;
+    }
     const tokens = getComputedStyle(foot);
     const gap = parseFloat(tokens.getPropertyValue("--wt-space-2"));
     // The box's shadow (`--wt-shadow-2`: 0 8px 24px) reaches at most 16 px above it.
@@ -234,9 +242,6 @@ export class RefusalBox implements ReactiveController {
     if (error !== undefined && error !== "boot.error" && !saysPaymentOutcome(error)) this.#clear();
   }
 
-  /** `wordsOf` words an error: Print bill's, and the app's own. With a
-   * foot reported, one raised while a window is open is a band over the page's top until the window
-   * closes. */
   render(
     wordsOf: (error: CounterError) => string | TemplateResult,
     printBill: Pick<PrintBill, "errorShown" | "closeError"> | undefined,
@@ -270,31 +275,24 @@ export class RefusalBox implements ReactiveController {
       this.saying = saying;
       this.#from?.changed();
     }
-    if (this.#foot === undefined) {
-      this.#from?.show([]);
-      return html`${shown.map((refusal) => (refusal ? errorNotice(refusal.said) : nothing))}`;
-    }
     const covered = modalOpen();
     const boxes = shown.map((refusal, at) =>
       covered && refusal?.value !== this.#boxed[at] ? undefined : refusal,
     );
     this.#boxed = boxes.map((refusal) => refusal?.value);
-    const bands = shown.filter((refusal, at) => refusal !== boxes[at]);
-    const lines = this.#from?.drawsLine === true;
-    this.#from?.show(
-      lines ? boxes.flatMap((refusal) => (refusal ? linesOf(refusal, wordsOf) : [])) : [],
-    );
-    return html`${
-      lines || boxes.every((refusal) => refusal === undefined)
-        ? nothing
-        : html`<div data-refusal-stack>
-            ${boxes.map((refusal) => (refusal ? refusalBox(refusal, { resting: () => this.#foot }) : nothing))}
-          </div>`
-    }${
-      bands.length === 0
-        ? nothing
-        : html`<div data-refusal-bands>${bands.map((refusal) => errorNotice(refusal!.said))}</div>`
-    }`;
+    this.#waiting = shown.some((refusal, at) => refusal !== boxes[at]);
+    const visible = boxes.filter((box): box is Refusal => box !== undefined);
+    const from = this.#from;
+    if (this.#foot !== undefined && (from?.drawsLine || from?.inStack)) {
+      from.show(from.inStack ? visible : visible.flatMap((box) => linesOf(box, wordsOf)));
+      return nothing;
+    }
+    from?.show([]);
+    return visible.length === 0
+      ? nothing
+      : html`<div data-refusal-stack>
+          ${visible.map((box) => refusalBox(box, { resting: () => this.#foot }))}
+        </div>`;
   }
 }
 
@@ -353,6 +351,7 @@ export class RefusalFoot implements ReactiveController {
   readonly #feet: string;
   readonly #steps: string | undefined;
   readonly drawsLine: boolean;
+  readonly inStack: boolean;
   #box?: RefusalBox | undefined;
   #foot?: HTMLElement | undefined;
   #lines: readonly Refusal[] = [];
@@ -365,12 +364,17 @@ export class RefusalFoot implements ReactiveController {
   constructor(
     host: ReactiveElement,
     feet: string,
-    { steps, drawsLine = false }: { steps?: string | undefined; drawsLine?: boolean } = {},
+    {
+      steps,
+      drawsLine = false,
+      inStack = false,
+    }: { steps?: string | undefined; drawsLine?: boolean; inStack?: boolean } = {},
   ) {
     this.#host = host;
     this.#feet = feet;
     this.#steps = steps;
     this.drawsLine = drawsLine;
+    this.inStack = inStack;
     host.addController(this);
   }
 
@@ -467,6 +471,10 @@ export class RefusalFoot implements ReactiveController {
     this.#host.requestUpdate();
   }
 
+  get boxes() {
+    return this.#lines.map((box) => refusalBox(box, { resting: () => this.#foot }));
+  }
+
   /** The app's refusals, each the shared red line for a foot bar's message slot. */
   get lines(): TemplateResult | typeof nothing {
     return this.#lines.length === 0
@@ -498,7 +506,11 @@ export class RefusalFoot implements ReactiveController {
 /** An order screen's refusals, the table's or the Counter's, drawn as lines in its dock or its raised
  * menu's foot. */
 export const orderRefusals = (host: ReactiveElement, steps?: string): RefusalFoot =>
-  new RefusalFoot(host, ".order-dock, .menu-sheet-footer", { steps, drawsLine: true });
+  new RefusalFoot(
+    host,
+    ".order-dock, .loading-foot, .menu-sheet-footer, .menu-sheet:has(.menu-sheet-footer[hidden]) till-menu-browser",
+    { steps, drawsLine: true },
+  );
 
 const isTemplate = (value: unknown): value is TemplateResult =>
   typeof value === "object" && value !== null && "strings" in value && "values" in value;

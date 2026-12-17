@@ -226,6 +226,13 @@ it("draws Retry original at Print's size in the window and large on the paid del
   paid.shadowRoot!.querySelector<HTMLElement>("[data-paid-delivery]")!.click();
   await paid.updateComplete;
   expect(retrySize(paid)).toBe("lg");
+  Object.assign(paid, { actionError: t("receipt.error") });
+  await paid.updateComplete;
+  const refusal = paid.shadowRoot!.querySelector<HTMLElement>(".paid-delivery .form-message");
+  expect(refusal?.textContent?.trim()).toBe(t("receipt.error"));
+  expect(refusal!.getBoundingClientRect().bottom).toBeLessThanOrEqual(
+    paid.shadowRoot!.querySelector("[data-test=retry-receipt]")!.getBoundingClientRect().top,
+  );
 });
 
 it.each([

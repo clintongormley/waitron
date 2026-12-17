@@ -153,6 +153,7 @@ export class TillTenderPay extends LitElement {
   @property() mode: OrderFlow = "prepay";
   /** Only amount entry, for a screen that takes payment elsewhere. */
   @property({ type: Boolean }) weighOnly = false;
+  @property({ attribute: false }) weighMessage: TemplateResult | typeof nothing = nothing;
   @property({ attribute: false }) readOrderSheetInsets?: () => OrderSheetInsets;
   @property({ type: Boolean }) paymentWindow = false;
   @property({ attribute: false }) counterFoot?: CounterFoot;

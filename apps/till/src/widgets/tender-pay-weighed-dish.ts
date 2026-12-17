@@ -150,7 +150,7 @@ export function renderWeighing(options: WeighedDishOptions) {
     escape: () => pressIfEnabled(options.button(".cancel")),
   });
   return html`
-    ${weight.field} ${weight.pad}
+    ${weight.field} ${weight.pad} ${options.host.weighMessage}
     <div class="actions">
       <wt-button
         class="add"
