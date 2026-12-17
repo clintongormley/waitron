@@ -135,10 +135,12 @@ export class TillCounterScreen extends LitElement {
   @property({ type: Boolean }) customItemAsks = false;
   @state() private customItemApprovers?: StaffMember[];
   @state() private customItemApproverError: ApproverRefusal | null = null;
+  /** Each ask, so an answer for one closed since changes nothing. */
   #customItemAsk = 0;
   readonly #readOwed = owedReader({
     getBillBalance: (billId, options) => this.api.getBillBalance(billId, options),
   });
+  /** The PIN the open window was approved with: it goes to the store with the line it adds. */
   #customItemPin?: CustomItemApproval["override"];
   /** Set while {@link askCustomItemApproval} waits: a right PIN goes to the store, not a window. */
   #basketAsk?: { prompt: StringKey; answer: (approved: boolean) => void };
@@ -193,6 +195,7 @@ export class TillCounterScreen extends LitElement {
   @property() invoiceLocale = "es-ES";
 
   @property({ attribute: false }) selectedFilters: MenuFilters = EMPTY_MENU_FILTERS;
+  /** A sale or order is being sent: the visible half of the app's guard against a second send. */
   @property({ type: Boolean }) busy = false;
   @property({ attribute: false }) sendingTender: "cash" | "card" | "pay" | null = null;
   /** Holds payment: a basket line must be resolved first, or the retrieved order has a payment on it. */
@@ -951,11 +954,11 @@ export class TillCounterScreen extends LitElement {
     this.floorBasket = false;
   }
 
-  restorePane(pane: string | null): void {
-    if (pane !== "paid") this.#paidOrder.leave();
+  restorePane(pane: string | null) {
     const menu = pane === "menu" && !this.wide;
     if (this.menuOpen !== menu) void this.#showMenu(menu, true);
     this.floorBasket = pane === "basket" || menu;
+    return this.#paidOrder.restore(pane);
   }
 
   readonly backToCounter = () => leaveCounterBasket(this);
@@ -974,10 +977,8 @@ export class TillCounterScreen extends LitElement {
 
   override render() {
     if (this.#showsQueue()) {
-      return (
-        this.#paidOrder.render(this.#refusals.lines) ??
-        counterFloorView(this, () => this.#openBasket())
-      );
+      const paid = this.#paidOrder.render(this.#refusals.lines);
+      return paid ?? counterFloorView(this, () => this.#openBasket());
     }
     return html`<div
       class="screen"

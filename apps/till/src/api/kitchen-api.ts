@@ -1,5 +1,6 @@
 import type { AllergyCommand } from "@waitron/module";
 import type {
+  BillSetMenuState,
   ProductAllergens,
   KitchenAllergyBlock,
   OptionSnapshot,
@@ -430,6 +431,7 @@ export interface PassReleaseResult {
 }
 /** `GET /api/working-orders/:id/lines`: an open, presented or paid bill's lines. */
 export interface TabLines {
+  setMenus?: BillSetMenuState;
   lines: TabLine[];
   revision: number;
   /** The trading name a receipt issued now for this bill would print above the legal name; null

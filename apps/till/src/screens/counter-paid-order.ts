@@ -2,7 +2,7 @@ import { formatMoney } from "@waitron/shared";
 import { billActionRow, orderBillSheet } from "./order-bill-sheet.js";
 import { formMessage } from "@waitron/ui/src/components/wt-form-actions.js";
 import { html, nothing, type TemplateResult } from "lit";
-import type { TabLine } from "../api/kitchen-api.js";
+import type { TabLines } from "../api/kitchen-api.js";
 import type { CounterWaitingOrder } from "../api/orders-api.js";
 import { currentLocale, t } from "../i18n/t.js";
 import { readyToHandOver, watchCounterOrders } from "../state/counter-ready.js";
@@ -17,7 +17,7 @@ import type { TillCounterScreen } from "./till-counter-screen.js";
 export class CounterPaidOrder {
   order: CounterWaitingOrder | undefined;
   #saleId: string | undefined;
-  #lines: TabLine[] | null | undefined;
+  #tab: TabLines | null | undefined;
   #watch: ReturnType<typeof watchCounterOrders> | undefined;
   #read: AbortController | undefined;
 
@@ -25,13 +25,36 @@ export class CounterPaidOrder {
     host.addController({ hostDisconnected: () => this.#close() });
     host.addEventListener("open-paid-order", (event) => {
       const { id } = (event as CustomEvent<{ id: string }>).detail;
-      this.order = host.counterWaiting.find((row) => row.id === id);
-      if (!this.order) return;
-      this.#pane("paid");
+      if (this.#open(id)) this.#pane("paid-" + id);
+    });
+  }
+
+  #open(id: string) {
+    const { host } = this;
+    const order = host.counterWaiting.find((row) => row.id === id);
+    if (!order || order.status !== "settled" || order.closedDeferred) return false;
+    if (this.order?.id !== id) {
+      this.#close();
+      this.order = order;
       this.#watch = watchCounterOrders(host.live, () => host.refreshFloorOrders?.());
       host.requestUpdate();
       void this.#load(id);
-    });
+    }
+    return true;
+  }
+
+  restore(pane: string | null) {
+    const id = pane?.startsWith("paid-") ? pane.slice(5) : undefined;
+    const listed = this.host.counterWaiting.some(
+      (row) =>
+        row.id === id && row.zoneId === this.host.selectedServiceZoneId && row.collectedAt === null,
+    );
+    if (id && listed && this.#open(id)) return true;
+    if (this.order) {
+      this.#close();
+      this.host.requestUpdate();
+    }
+    return id === undefined;
   }
 
   #pane(pane: string | null) {
@@ -59,9 +82,9 @@ export class CounterPaidOrder {
     }
     try {
       const tab = await this.host.api.getTabLines(id, { signal: limit.signal });
-      if (read === this.#read) this.#lines = tab.settled ? tab.lines : null;
+      if (read === this.#read) this.#tab = tab.settled ? tab : null;
     } catch {
-      if (read === this.#read) this.#lines = null;
+      if (read === this.#read) this.#tab = null;
     } finally {
       limit.done();
       this.host.requestUpdate();
@@ -74,14 +97,8 @@ export class CounterPaidOrder {
     this.#read?.abort();
     this.#read = undefined;
     this.order = undefined;
-    this.#lines = undefined;
+    this.#tab = undefined;
     this.#saleId = undefined;
-  }
-
-  leave() {
-    if (!this.order) return;
-    this.#close();
-    this.host.requestUpdate();
   }
 
   back() {
@@ -150,12 +167,11 @@ export class CounterPaidOrder {
             })
           : nothing,
       }),
-      rows: html`${this.#lines ? remainingDishes(t("table.sent_title"), this.#lines, undefined, undefined, true) : nothing}`,
+      rows: html`${this.#tab ? remainingDishes(t("table.sent_title"), this.#tab.lines, this.#tab.setMenus, undefined, true) : nothing}`,
       foot: html`${
-        ready || message !== nothing || this.#lines === null
+        ready || message !== nothing || this.#tab === null
           ? html`<wt-foot-button-bar data-order-foot-bar>
-              ${message}
-              ${this.#lines === null ? formMessage(t("table.error"), "message") : nothing}
+              ${message} ${this.#tab === null ? formMessage(t("table.error"), "message") : nothing}
               ${
                 ready
                   ? counterHandOverButton(waitingScope(order), "primary", () =>

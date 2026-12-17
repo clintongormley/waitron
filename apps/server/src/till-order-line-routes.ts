@@ -18,6 +18,7 @@ import type { BillEditExpected } from "./order-drafts.js";
 import { partyRevisionOfOrder } from "./parties.js";
 import { readBillReceiptTradingName } from "./receipt-guests.js";
 import { requestCfg } from "./request-config.js";
+import { readBillSetMenus } from "./set-menu-bill.js";
 import { moveDishesToStation } from "./station-move.js";
 import { readTabLines } from "./stored-order-lines.js";
 import { stationMoveRequest, recheckFireSession, allergyCommand } from "./till-order-commands.js";
@@ -128,10 +129,19 @@ export function mountTillOrderLineRoutes(
         await checkZones(tx, session, [{ orderId: id }]);
         const lines = await readTabLines(tx, id);
         const [order] = await tx
-          .select({ revision: workingOrders.revision, status: workingOrders.status })
+          .select({
+            revision: workingOrders.revision,
+            status: workingOrders.status,
+            partyId: workingOrders.partyId,
+          })
           .from(workingOrders)
           .where(eq(workingOrders.id, id));
+        const menus =
+          order?.status === "settled" && order.partyId === null
+            ? await readBillSetMenus(tx, id)
+            : undefined;
         return {
+          ...(menus?.setMenus.length ? { setMenus: menus } : {}),
           lines,
           revision: order!.revision,
           receiptTradingName: await readBillReceiptTradingName(tx, id),

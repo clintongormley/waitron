@@ -1,4 +1,4 @@
-import { openDialogs, pageEntry, pressBack, settledAt } from "../test/window-back.js";
+import { openDialogs, pageEntry, pressBack, pressForward, settledAt } from "../test/window-back.js";
 import { invoiceScreen, refusalFullInvoice } from "../test/invoice-screen.js";
 import { appRefusal, appText } from "../test/order-refusal.js";
 import { deferred } from "../test/clock-app.js";
@@ -4071,7 +4071,7 @@ it.each([false, true])(
 it.each(["prepay", "ticket_then_pay"] as const)(
   "opens a paid %s order read-only and hands it over only when Ready",
   async (orderFlow) => {
-    const id = "paid-11";
+    const id = "order-11";
     const paid: CounterWaitingOrder = {
       id,
       orderNumber: 11,
@@ -4107,13 +4107,30 @@ it.each(["prepay", "ticket_then_pay"] as const)(
       getTabLines: vi.fn().mockResolvedValue({
         settled: true,
         revision: 1,
-        lines: [line({ lineNo: 1, name: "Lunch", note: "No salt", unitPriceGross: "30.00" })],
+        setMenus: { ...menuBill, setMenus: menuBill.setMenus.slice(0, 1) },
+        lines: [
+          line({
+            id: "sent-sirloin",
+            lineNo: 1,
+            name: "Sirloin",
+            note: "No salt",
+            unitPriceGross: "0.00",
+          }),
+          line({
+            id: "daily-1",
+            lineNo: 2,
+            name: "Lunch",
+            productId: null,
+            unitPriceGross: "30.00",
+          }),
+        ],
       }),
       getFindBill: vi.fn().mockResolvedValue({
         workingOrderId: id,
         orderStatus: "settled",
         invoiceType: "F2",
         saleId: "sale-11",
+        reissued: orderFlow === "ticket_then_pay",
       }),
       getTransactionReceipt: vi
         .fn()
@@ -4133,7 +4150,7 @@ it.each(["prepay", "ticket_then_pay"] as const)(
     const list = floor.shadowRoot!.querySelector("till-counter-waiting")!;
     await userEvent.click(list.shadowRoot!.querySelector("button.summary")!);
     await flush(el);
-    await pageEntry(/\/pane\/paid$/);
+    await pageEntry(/\/pane\/paid-order-11$/);
     if (orderFlow === "prepay") await pressBack(el);
     else counter.counterFloor = false;
     await pageEntry(/\/tabs\/counter$/);
@@ -4141,16 +4158,30 @@ it.each(["prepay", "ticket_then_pay"] as const)(
     expect(vi.mocked(api.getFindBill).mock.calls[0]![1]?.signal?.aborted).toBe(true);
     counter.counterFloor = true;
     await expect.poll(() => root.querySelector("till-counter-floor")).not.toBeNull();
-    await page.getByRole("button", { name: /No\. 11.*Ana/ }).click();
+    if (orderFlow === "prepay") await pressForward(el);
+    else {
+      counter.counterWaiting = [{ ...paid, zoneId: "other" }];
+      await pressForward(el);
+      await pageEntry(/\/tabs\/counter$/);
+      expect(root.querySelector("till-counter-floor")).not.toBeNull();
+      counter.counterWaiting = [paid];
+      await page.getByRole("button", { name: /No\. 11.*Ana/ }).click();
+    }
     await flush(el);
-    const dish = root.querySelector('[data-order-id="paid-11"] wt-dish-pick-row');
+    const dish = root.querySelector('[data-order-id="order-11"] wt-dish-pick-row');
     expect(dish).toMatchObject({ label: "Lunch", displayOnly: true });
     expect(root.querySelector("till-basket, till-tender-pay, [data-waiting-hand-over]")).toBeNull();
-    expect.soft(dish?.textContent).toContain("No salt");
+    const included = root.querySelector("[data-set-menu-dish]");
+    expect(included).toMatchObject({ label: "Sirloin", amount: "", displayOnly: true });
+    expect(included?.textContent).toContain("No salt");
     const menu = root.querySelector("wt-row-actions")!;
     expect(
       [...menu.querySelectorAll("wt-menu-row")].map((row) => row.getAttribute("label")),
-    ).toEqual([t("invoice.full"), t("kitchen_note.menu_title")]);
+    ).toEqual(
+      orderFlow === "prepay"
+        ? [t("invoice.full"), t("kitchen_note.menu_title")]
+        : [t("kitchen_note.menu_title")],
+    );
     if (orderFlow === "prepay") {
       await userEvent.click(menu.shadowRoot!.querySelector("button")!);
       await userEvent.click(menu.querySelector("[data-choose-bill-invoice]")!);
@@ -4158,6 +4189,11 @@ it.each(["prepay", "ticket_then_pay"] as const)(
       return;
     }
     counter.counterWaiting = [{ ...paid, counts: { ...paid.counts, waiting: 0, ready: 1 } }];
+    await counter.updateComplete;
+    counter.ordersUnreachable = true;
+    await counter.updateComplete;
+    expect(root.querySelector("[data-waiting-hand-over]")).toBeNull();
+    counter.ordersUnreachable = false;
     await counter.updateComplete;
     vi.mocked(api.listCounterWaiting).mockResolvedValue([]);
     await userEvent.click(root.querySelector("[data-waiting-hand-over]")!);

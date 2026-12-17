@@ -562,6 +562,14 @@ it("takes exact cash for eat-in at the Counter with a set-menu supplement and a 
     payment: { applied: "21.00", tendered: "21.00", change: "0.00" },
     balance: { total: "21.00", outstanding: "0.00" },
   });
+  const tab = await (await request("GET", `/api/working-orders/${id}/lines`)).json();
+  expect(tab).toMatchObject({
+    settled: true,
+    setMenus: {
+      setMenus: [{ lineId: tab.lines[2].id }],
+      dishes: [{ lineId: tab.lines[0].id, setMenuLineId: tab.lines[2].id }],
+    },
+  });
   expect(await billRows(id)).toEqual([
     { role: "dish", setMenuId: copy.menuId, price: 500 },
     { role: null, setMenuId: null, price: 200 },
