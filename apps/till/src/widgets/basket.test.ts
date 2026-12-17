@@ -1,3 +1,4 @@
+import { dish as listedDish } from "../screens/till-table-order-screen.sent-prices.test-helpers.js";
 import { page, userEvent } from "vitest/browser";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { endSlideOf } from "@waitron/ui/src/test-helpers.js";
@@ -207,11 +208,27 @@ describe("till-basket", () => {
     const { el } = await mountWidget<TillBasket>("till-basket", { store, lineDetails: true });
     const button = () => el.shadowRoot!.querySelector("wt-button[data-edit-amount]");
     expect(button()?.textContent?.trim()).toBe("0.32 kg");
-    store.loadFrom("round", [{ ...store.lines[0]!, workingOrderLineId: "sent" }]);
-    el.counterTicket = el.counterRound = true;
+    store.loadFrom("bill", [{ ...store.lines[0]!, workingOrderLineId: "sent" }], undefined, 4);
+    el.storedLines = {
+      orderId: "bill",
+      revision: 4,
+      lines: [
+        {
+          ...listedDish,
+          id: "sent",
+          productId: ham.id,
+          quantity: "0.320",
+          unitPrecision: 3,
+          unitName: { en: "kg" },
+          sentAt: "2026-11-12T08:00:00Z",
+        },
+      ],
+    };
     await el.updateComplete;
     expect(button()).toBeNull();
-    expect(el.shadowRoot!.textContent).toContain(ham.name + "\u00a00.32\u00a0kg");
+    expect(el.shadowRoot!.querySelector(".product-name")?.textContent).toBe(
+      ham.name + "\u00a00.32\u00a0kg",
+    );
   });
 
   it("labels a weight line's quantity in kg and prices it by weight", async () => {
