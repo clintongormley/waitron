@@ -24,7 +24,7 @@ import "@waitron/ui/src/components/wt-top-bar.js";
 import { currentLocale, t } from "../i18n/t.js";
 import { typedAmount } from "../state/bill-payment.js";
 import { cashTyped, roundCashAmounts } from "../state/cash-amounts.js";
-import { LANDSCAPE_PHONE } from "./chooser-styles.js";
+import { LANDSCAPE_PHONE, UPRIGHT_PHONE } from "./chooser-styles.js";
 import { footLine } from "./recovery-refusal.js";
 import { compactPadWidth } from "./numeric-pad.js";
 import {
@@ -185,8 +185,11 @@ export const cashPayStyles = css`
     margin: 0 var(--wt-space-3) var(--wt-space-2);
   }
 
-  .cash-notices > .pay-notice {
-    padding-block: var(--wt-space-1);
+  /* Make room for a notice before PanelKeysFit shrinks the keys. */
+  @media ${unsafeCSS(UPRIGHT_PHONE)} {
+    .cash-change:has(+ .cash-notices > .pay-notice) {
+      padding-block: var(--wt-space-2);
+    }
   }
 
   .cash-notices > :is(.own-bill, .credited, .muted) {

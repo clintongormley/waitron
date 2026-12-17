@@ -1601,6 +1601,18 @@ describe("till-presented-pay-dialog: the Cash screen", () => {
     },
   );
 
+  it("keeps the same reader notice spacing on Pay and Cash at tablet width", async () => {
+    await page.viewport(1024, 768);
+    onTestFinished(() => page.viewport(414, 896));
+    const el = await mount({ notice: { message: t("bill_pay.reader_not_held"), tone: "info" } });
+    const padding = () =>
+      getComputedStyle(root(el).querySelector("[data-pay-notice]")!).paddingBlock;
+    const onPay = padding();
+    await openCash(el);
+    await settled(el);
+    expect(padding()).toBe(onPay);
+  });
+
   it.each(["notice", "notice in phone font", "refusal"] as const)(
     "keeps Cash's full-size keys at 390×844 while a notice shows, its foot's buttons and every key in reach while a refusal shows, and the keys' size and spacing when either clears (%s)",
     async (shown) => {
