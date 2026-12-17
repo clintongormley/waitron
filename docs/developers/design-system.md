@@ -2795,6 +2795,8 @@ stack and the update bar to the editor's `notices` slot while it is open.
 
 Signed out, `wt-theme-chooser` and then `wt-language-chooser` sit at the trailing edge; signed in,
 Theme and Language are in the account menu. The dashboard and the till share
+`menuChoices` in `packages/ui/src/theme-choices.ts` draws the bar for Theme and kitchen text size. Pass `name`, `label`, the `active` value, `choices` with a value and label each, `layout`, `reselect` and `onPick`. Use `group` with `choiceGroupStyles` for the kitchen menu. Arrow keys move focus. Set `reselect` to call `onPick` even for the current choice.
+
 `themeChoices` in `packages/ui/src/theme-choices.ts`: a `wt-segmented-control` with
 `manual-activation`; its `onPick` gets the choice and the bar, and the owner closes its menu. Use
 `layout: "group"` for a label beside the bar or `"buttons"` for a label above three separate

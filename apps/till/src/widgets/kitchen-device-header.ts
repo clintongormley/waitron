@@ -7,6 +7,7 @@ import {
   currentThemeChoice,
   HelpModeController,
   LOCKUP_ASPECT,
+  menuChoices,
   setHelpMode,
   THEME_SELECTED_EVENT,
   themeChoices,
@@ -150,6 +151,9 @@ export class TillKitchenDeviceHeader extends LitElement {
         --wt-page-padding: 0px;
         max-block-size: 80dvh;
         overflow: auto;
+      }
+      .size-choices-panel .choice-group {
+        padding-inline: 0;
       }
       wt-segmented-control[name="size"]::part(button) {
         --wt-segmented-inline-padding: var(--wt-space-2);
@@ -330,24 +334,22 @@ export class TillKitchenDeviceHeader extends LitElement {
       ></wt-menu-row>
       ${
         this.choices === "size"
-          ? html`<div class="choices" data-keep-open>
-              <div class="choice-group">
-                <span class="choice-group-label" aria-hidden="true">${label}</span>
-                <wt-segmented-control
-                  name="size"
-                  label=${label}
-                  hide-label
-                  manual-activation
-                  reselect
-                  .value=${size}
-                  .options=${(Object.keys(boardScales) as BoardSize[]).map((value) => ({ value, label: t(`kitchen.${value}`) }))}
-                  @wt-change=${(event: CustomEvent<{ value: BoardSize }>) => {
-                    event.stopPropagation();
-                    this.menu.hide({ restoreFocus: true });
-                    this.board.controls.pickSize?.(event.detail.value);
-                  }}
-                ></wt-segmented-control>
-              </div>
+          ? html`<div class="choices size-choices-panel" data-keep-open>
+              ${menuChoices<BoardSize>({
+                name: "size",
+                label,
+                active: size,
+                layout: "group",
+                reselect: true,
+                choices: (Object.keys(boardScales) as BoardSize[]).map((value) => ({
+                  value,
+                  label: t(`kitchen.${value}`),
+                })),
+                onPick: (choice) => {
+                  this.menu.hide({ restoreFocus: true });
+                  this.board.controls.pickSize?.(choice);
+                },
+              })}
             </div>`
           : nothing
       }
