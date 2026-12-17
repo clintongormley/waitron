@@ -1072,7 +1072,7 @@ describe("product-list", () => {
   ] as const)(
     "still opens the product after a short mouse move inside the link (reordering %s)",
     async (reordering, x) => {
-      // Keep the frame at full scale so a 2 px move stays below Chromium's link drag threshold.
+      // With reordering off, 2 px started a link drag at 1280×844 and opened the product at 1024×600.
       await page.viewport(1024, 600);
       const { el, root } = await mountTree({ reordering });
       const drop = vi.fn();
