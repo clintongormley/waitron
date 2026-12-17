@@ -48,8 +48,10 @@ rerun to green with `pnpm --filter @waitron/<package> exec vitest run src/<file>
    At one width, drag d2’s link onto itself with
    `userEvent.dragAndDrop` from (8,12) to (32,12). Initially no URL arrives.
    Expect `dragstart`’s `text/uri-list` to equal the origin plus `/venue-operations/department/d2`
-   and zero opens. Check that moving 3 px
-   opens d2 once. Keep the ordinary click’s exact opener. Rerun `departments-zones-drag.test.ts`
+   and zero opens. Check that moving 2 px opens d2 once. In Chromium 160 on macOS,
+   both d2 and a plain link clicked at 2 px and started dragging at 3 px
+   (Lane H `receipts/a1844-department-drag/{trace2,native.log}`, watcher clearance
+   17 Dec at 16:48). Keep the ordinary click’s exact opener. Rerun `departments-zones-drag.test.ts`
    for grip moves and #6351’s 3 and 10 px zone clicks.
 
 Run `pnpm exec vitest run scripts/product-file-size.test.ts`. Include one screenshot of the list

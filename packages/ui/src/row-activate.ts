@@ -1,6 +1,6 @@
 import { css, html, nothing, type TemplateResult } from "lit";
 import { leftToBrowser } from "./app-links.js";
-import type { DataTableColumn } from "./components/wt-data-table.js";
+import type { DataTableColumn, WtDataTable } from "./components/wt-data-table.js";
 
 export interface RowActivateOptions {
   /** The activator's accessible name: the action and the row it opens, e.g. "Edit: Starters". */
@@ -205,22 +205,29 @@ export function rowOpener(event: Event): HTMLElement {
   );
 }
 
-export function tableRowActivator(
+export function tableRowActivator<Row>(
   primary: boolean,
   pinned: boolean,
   href: string | null | undefined,
-  draggable: boolean | undefined,
-  label: () => string,
-  open: (opener: HTMLElement) => void,
+  table: Pick<WtDataTable<Row>, "rowLinkDraggable" | "rowClickLabel" | "rowClick">,
+  row: Row,
 ): TemplateResult | typeof nothing {
+  const open = (opener: HTMLElement) => table.rowClick!(row, opener);
   if (primary) {
+    const label = table.rowClickLabel(row);
+    const drag = table.rowLinkDraggable;
     return href == null
       ? html`<button
           class="row-activate"
-          aria-label=${label()}
+          aria-label=${label}
           @click=${(event: Event) => open(event.currentTarget as HTMLElement)}
         ></button>`
-      : rowActivate({ href, draggable, label: label(), onClick: open });
+      : rowActivate({
+          href,
+          draggable: typeof drag === "function" ? drag(row) : drag,
+          label,
+          onClick: open,
+        });
   }
   if (href == null || !pinned) return nothing;
   return pinnedRowLink(href, open);

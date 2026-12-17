@@ -26,7 +26,6 @@ Saved shifts in draft Rota weeks have links in both Everyone and area views.
 Menus, Set menus, Extras, Options, Orders, Card readers, Devices,
 Device profiles, Printers, Departments and zones, Periods, Products, placed set menus in Menu
 Structure, and Units have row links. Open in Menus and Set menus and Edit on product and variant rows are links too. Edit links also open devices, device profiles, card readers, periods, departments and zones.
-Dragging a department row to another browser tab remains open.
 A unit’s Edit and Products windows each have an address. Card readers links directly to Card
 providers. Edit and the swatch link to the editor for a saved section in Menu Structure.
 Edit links to the placement editor for a saved included menu. Structure's Edit product and photo
@@ -44,7 +43,7 @@ You can open a product from a unit’s Products window and, with Products access
 In Purchases, the phone row and both Edit links open the received invoice over its list.
 In Bookings, the phone row and both Edit links open the reservation over its selected day.
 Payment numbers open the document over Invoices on its issue date for staff with Invoices access.
-Device profiles, Devices, Extras, Options, Orders, Card readers, Printers, Units, Periods, Users,
+Device profiles, Devices, Extras, Options, Orders, Card readers, Printers, Units, Periods, Departments, Users,
 Access roles, Prep stations and Print agents support dragging their row links to another browser tab. Other tables and
 item mentions are still open. A saved invoice address opens its preview over the dated Invoices
 list. If the invoice cannot be found, the list stays open with a dismissible notice. Invoice

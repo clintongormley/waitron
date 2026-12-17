@@ -773,7 +773,7 @@ describe("department list", () => {
     const el = await setup(model, true);
     const opener = find(el, 'tr[data-row-key="department:d2"] a.row-activate')!;
     expect(opener.getAttribute("href")).toBe("/venue-operations/department/d2");
-    expect(opener.draggable).toBe(false);
+    expect(opener.draggable).toBe(true);
     expect(find(el, 'tr[data-row-key="zone:z1"] a.row-activate')!.draggable).toBe(false);
     const opened = new Promise<CustomEvent>((resolve) =>
       document.addEventListener("open-department", (event) => resolve(event as CustomEvent), {
@@ -782,6 +782,28 @@ describe("department list", () => {
     );
     await userEvent.click(opener);
     expect((await opened).detail).toEqual({ departmentId: "d2", opener });
+  });
+  it("drags a department without opening it and opens once on a slight move", async () => {
+    await viewport(1280);
+    const el = await setup(model, true);
+    const link = find(el, 'tr[data-row-key="department:d2"] a.row-activate')!;
+    const opened = vi.fn();
+    el.addEventListener("open-department", opened);
+    let url: string | undefined;
+    link.addEventListener("dragstart", (event) => {
+      url = event.dataTransfer?.getData("text/uri-list");
+    });
+    const move = (distance: number) =>
+      userEvent.dragAndDrop(link, link, {
+        sourcePosition: { x: 8, y: 12 },
+        targetPosition: { x: 8 + distance, y: 12 },
+      });
+    await move(24);
+    expect(url).toBe(new URL("/venue-operations/department/d2", location.origin).href);
+    expect(opened).not.toHaveBeenCalled();
+    await move(2);
+    expect(opened).toHaveBeenCalledOnce();
+    expect(opened.mock.calls[0]![0].detail).toEqual({ departmentId: "d2", opener: link });
   });
   it("deleted departments have no row or Enable action", async () => {
     const el = await setup({
