@@ -442,9 +442,8 @@ export const OWED_RECEIPT_WAIT_MS = 3_000;
 export const SIGN_OUT_ANSWER_WAIT_MS = 3_000;
 
 /**
- * Disconnect guards protect shared browser state: post-await locale switches, menu storage writes,
- * and URL updates must not overwrite a replacement app's state. Reactive fields belong to this
- * element; Lit does not paint them after it disconnects.
+ * After an await, a disconnected till must leave its replacement’s locale, stored menu and URL
+ * alone. Reactive fields belong to this element.
  */
 @customElement("till-app")
 export class TillApp extends LitElement {
