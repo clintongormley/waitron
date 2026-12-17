@@ -1205,10 +1205,16 @@ it("starts in List and remembers a view switch while leaving Category filters an
   const el = await mountBrowser({
     products: PRODUCTS.map((row) => (row.id === "burger" ? { ...row, available: false } : row)),
   });
+  const colaDraggable = async () =>
+    (await tableOf(el)).shadowRoot!.querySelector<HTMLAnchorElement>(
+      'tr[data-row-key="cola"] a.row-activate',
+    )!.draggable;
   expect(await rowKeys(el)).toEqual(["bread", "burger", "cola"]);
+  expect(await colaDraggable()).toBe(true);
   await chooseFilter(el, "available", "yes");
   await chooseFilter(el, "category", "d");
   await selectKeys(el, ["cola"]);
+  expect(await colaDraggable()).toBe(true);
   await typeSearch(el, "ola");
   await chooseView(el, "Tree");
   expect(await rowKeys(el)).toEqual(["cola"]);
@@ -1217,11 +1223,15 @@ it("starts in List and remembers a view switch while leaving Category filters an
       .value,
   ).toBe("ola");
   expect(count(el)).toBe("0 selected");
+  expect(await colaDraggable()).toBe(false);
   await typeSearch(el, "");
   expect(await rowKeys(el)).not.toContain("burger");
   await chooseView(el, "List");
   expect(await rowKeys(el)).toEqual(["bread", "cola"]);
+  expect(await colaDraggable()).toBe(true);
   await chooseView(el, "Tree");
+  await press(el, "select");
+  expect(await colaDraggable()).toBe(true);
   el.remove();
   expect(await rowKeys(await mountBrowser())).toContain("folder:d");
 });

@@ -1058,6 +1058,8 @@ describe("product-list", () => {
     });
     await expect.element(productLink).toHaveAttribute("href", "/products/product/bun");
     await expect.element(variantLink).toHaveAttribute("href", "/products/product/small");
+    expect((productLink.element() as HTMLAnchorElement).draggable).toBe(false);
+    expect((variantLink.element() as HTMLAnchorElement).draggable).toBe(true);
     await productLink.click();
     (variantLink.element() as HTMLElement).focus();
     await userEvent.keyboard("{Enter}");
@@ -1065,11 +1067,12 @@ describe("product-list", () => {
   });
 
   it.each([
-    [false, 20],
+    [false, 10],
     [true, 11],
   ] as const)(
     "still opens the product after a short mouse move inside the link (reordering %s)",
     async (reordering, x) => {
+      await page.viewport(1024, 600);
       const { el, root } = await mountTree({ reordering });
       const drop = vi.fn();
       const offered: string[][] = [];
@@ -1082,6 +1085,7 @@ describe("product-list", () => {
         edits.push((event as CustomEvent).detail.productId),
       );
       const link = root.querySelector('tr[data-row-key="bread"] a.row-activate')!;
+      expect((link as HTMLAnchorElement).draggable).toBe(!reordering);
       const y = link.getBoundingClientRect().height / 2;
       await userEvent.dragAndDrop(link, link, {
         sourcePosition: { x: 8, y },
