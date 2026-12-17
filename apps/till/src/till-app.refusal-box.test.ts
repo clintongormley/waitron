@@ -1,6 +1,6 @@
 import type { WtToast } from "@waitron/ui/src/components/wt-toast.js";
 import { modalOpen } from "@waitron/ui/src/modal-layer.js";
-import { composedContains } from "@waitron/ui/src/tabbable.js";
+import { composedContains, deepActiveElement } from "@waitron/ui/src/tabbable.js";
 import { afterEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { menu } from "../test/allergy-app-fixture.js";
@@ -38,7 +38,13 @@ import type { TillTableOrderScreen } from "./screens/till-table-order-screen.js"
 import type { CounterError } from "./state/counter-error.js";
 import type { TillApp } from "./till-app.js";
 import { scrollAreaOf } from "./widgets/row-text.js";
-import { lineNoteBox, rgb, startCounterBasket, type Theme } from "./widgets/test-helpers.js";
+import {
+  lineNoteBox,
+  tokenColour,
+  rgb,
+  startCounterBasket,
+  type Theme,
+} from "./widgets/test-helpers.js";
 
 const dish: TillProduct = {
   id: "flan",
@@ -72,7 +78,12 @@ const both = [PHONE, WIDE];
 
 /** The red lines shown in the order screen's foot. */
 const lines = (el: TillApp) => orderFootLines(el.shadowRoot!);
-const band = (el: TillApp) => el.shadowRoot!.querySelector<HTMLElement>("p.error");
+const box = (el: TillApp) =>
+  el.shadowRoot!.querySelector<HTMLElement>("[data-refusal-stack] wt-banner") ??
+  shell(el)
+    ?.querySelector("till-floor-screen")
+    ?.shadowRoot?.querySelector<HTMLElement>("[data-floor-refusal] wt-banner") ??
+  null;
 const words = (node: Element | null | undefined) => node?.textContent?.trim();
 const inOrder = (order: TillTableOrderScreen, selector: string) =>
   order.shadowRoot!.querySelector<HTMLElement>(selector)!;
@@ -194,7 +205,7 @@ describe("A2037 a refusal on the table's order is the red line in its foot", () 
 
       expect(lines(el).map(words)).toEqual([t("held.stale")]);
       expect(lines(el)[0]!.getAttribute("role")).toBe("alert");
-      expect(band(el)).toBeNull();
+      expect(box(el)).toBeNull();
       await expectIn(el, foot);
       expect(getComputedStyle(lines(el)[0]!).fontSize).toBe("16px");
       expect(order.getBoundingClientRect().top).toBe(top);
@@ -283,7 +294,7 @@ describe("A2037 a refusal on the table's order is the red line in its foot", () 
   });
 });
 
-describe("A1976 a screen that reports no foot keeps the red band", () => {
+describe("A2037 moving between an order and the floor", () => {
   it.each(both)("on the floor, and again after leaving an order (%i×%i)", async (...size) => {
     const { el, order } = await atOrder(size);
     await refuse(el, "held.stale");
@@ -294,7 +305,7 @@ describe("A1976 a screen that reports no foot keeps the red band", () => {
     expect(tableOrder(el)).toBeNull();
     await refuse(el, "held.stale");
     expect(lines(el)).toEqual([]);
-    expect(words(band(el))).toBe(t("held.stale"));
+    expect(words(box(el))).toBe(t("held.stale"));
   });
 
   it("on the floor before any order was opened", async () => {
@@ -302,16 +313,32 @@ describe("A1976 a screen that reports no foot keeps the red band", () => {
     await toFloor(el);
     await refuse(el, "held.stale");
     expect(lines(el)).toEqual([]);
-    expect(words(band(el))).toBe(t("held.stale"));
+    expect(words(box(el))).toBe(t("held.stale"));
   });
 
-  it("with the line between two messages in the band's own text colour", async () => {
+  it("with the line between two messages separated in the floating box", async () => {
     const { el } = await mountApp({ getTill: vi.fn().mockResolvedValue(till) });
     await toFloor(el);
     await refuse(el, twoMessages);
-    const line = getComputedStyle(band(el)!.querySelector(".error-part + .error-part")!);
+    await expect.poll(() => box(el)?.querySelector(".error-part")?.checkVisibility()).toBe(true);
+    const line = getComputedStyle(box(el)!.querySelector(".error-part + .error-part")!);
     expect(parseFloat(line.borderTopWidth)).toBeGreaterThan(0);
-    expect(line.borderTopColor).toBe(line.color);
+    expect(line.borderTopColor).toBe(tokenColour(el.shadowRoot!, "--wt-color-danger-pulse-dim"));
+  });
+
+  it("keeps the loading order’s Menu button clear of the line", async () => {
+    const { el, order } = await atOrder(PHONE);
+    Object.assign(el, { tableOpening: true });
+    await refuse(el, "held.stale");
+    await resized(order);
+    const foot = inOrder(order, ".loading-foot");
+    const line = foot.querySelector(".form-message");
+    expect(words(line)).toBe(t("held.stale"));
+    expect(line!.getBoundingClientRect().top - foot.getBoundingClientRect().top).toBeCloseTo(11, 0);
+    expect(line!.getBoundingClientRect().bottom).toBeLessThanOrEqual(
+      foot.querySelector("wt-button")!.getBoundingClientRect().top,
+    );
+    expect(box(el)).toBeNull();
   });
 
   it("while the weighing keypad has the phone menu's foot", async () => {
@@ -324,10 +351,10 @@ describe("A1976 a screen that reports no foot keeps the red band", () => {
     await flush(el);
     expect(inOrder(order, ".menu-sheet-footer").checkVisibility()).toBe(false);
     expect(lines(el).filter((line) => line.checkVisibility())).toEqual([]);
-    expect(words(band(el))).toBe(t("held.stale"));
+    expect(box(el)).toBeNull();
     emit(browser, "weighing-change", { weighing: false });
     await flush(el);
-    expect(band(el)).toBeNull();
+    expect(box(el)).toBeNull();
     await expectIn(el, inOrder(order, ".menu-sheet-footer"));
   });
 });
@@ -404,7 +431,7 @@ describe("A1976 each refusal goes by itself", () => {
     await flush(el);
     expect(tableOrder(el)).toBeNull();
     expect(lines(el)).toEqual([]);
-    expect(band(el)).toBeNull();
+    expect(box(el)).toBeNull();
   });
 
   it("the box's own refusal for the bill on screen names no bill, says it once, and a press ends it", async () => {
@@ -553,7 +580,7 @@ describe("A1976 a refusal goes at the person's next change to a dish", () => {
         await flush(el);
         expect(dishes(order)).toEqual(then);
         expect(lines(el).map(words)).toEqual([]);
-        expect(band(el)).toBeNull();
+        expect(box(el)).toBeNull();
       };
       await refusedThen(() => tapDish(el, order), ["Beer ×1"]);
       await refusedThen(() => tapDish(el, order), ["Beer ×2"]);
@@ -890,7 +917,7 @@ describe("A2037 at the Counter, a refusal goes at the person's next change to a 
     await dragToBin(el, counter);
     expect(dishes(counter)).toEqual(["Steak ×1"]);
     expect(lines(el)).toEqual([]);
-    expect(band(el)).toBeNull();
+    expect(box(el)).toBeNull();
   });
 
   it.each(both)("changing the quantity in the dish's sheet ends it (%i×%i)", async (...size) => {
@@ -901,22 +928,25 @@ describe("A2037 at the Counter, a refusal goes at the person's next change to a 
     await raiseIn(el, counter, sheet);
     expect(dishes(counter)).toEqual(["Beer ×2", "Steak ×1"]);
     expect(lines(el)).toEqual([]);
-    expect(band(el)).toBeNull();
+    expect(box(el)).toBeNull();
   });
 
-  it("choosing the dish's usual station ends it", async () => {
+  it("choosing a station leaves a new refusal visible until the next press", async () => {
     const { el, counter } = await atCounter(WIDE);
     counter.store.setLineMakeAt(0, "grill");
     emit(counter, "open-make-at", 0);
     const choice = () => el.shadowRoot!.querySelector("till-station-choice-dialog");
     await vi.waitFor(() => expect(choice()).not.toBeNull());
     await refuse(el, "sale.error");
-    expect(words(band(el))).toBe(t("sale.error"));
+    expect(box(el)).toBeNull();
+    expect(Reflect.get(el, "errorKey")).toBe("sale.error");
     emit(choice()!, "station-chosen", { stationId: null });
     await flush(el);
     expect(counter.store.lines[0]!.makeAt).toBeUndefined();
+    await expect.poll(() => lines(el).map(words)).toEqual([t("sale.error")]);
+    await press(el);
     expect(lines(el)).toEqual([]);
-    expect(band(el)).toBeNull();
+    expect(box(el)).toBeNull();
   });
 
   it("what became of a payment stays through both", async () => {
@@ -957,7 +987,9 @@ describe("A2037 at the Counter, a refusal goes at the person's next change to a 
 });
 
 describe("A1976 a refusal around an open window", () => {
-  const bands = (el: TillApp) => [...el.shadowRoot!.querySelectorAll<HTMLElement>("p.error")];
+  const bands = (el: TillApp) => [
+    ...el.shadowRoot!.querySelectorAll<HTMLElement>("p.error, .error > .form-message"),
+  ];
 
   async function settings(el: TillApp, open: boolean): Promise<void> {
     Object.assign(el, { deviceSettingsOpen: open });
@@ -967,7 +999,7 @@ describe("A1976 a refusal around an open window", () => {
   }
 
   it.each(both)(
-    "one showing stays; one raised is a band over the page's top until the window closes (%i×%i)",
+    "a late refusal stays on the order behind the focused window (%i×%i)",
     async (...size) => {
       const { el, order } = await atOrder(size);
       await addDish(el, order);
@@ -983,13 +1015,13 @@ describe("A1976 a refusal around an open window", () => {
       await settings(el, true);
       expect(lines(el).map(words)).toEqual(before);
       expect(bands(el)).toEqual([]);
+      const focus = deepActiveElement();
       await refuse(el, "held.stale");
-      expect(lines(el).map(words)).toEqual(before);
-      expect(bands(el).map(words)).toEqual([t("held.stale")]);
-      const band = bands(el)[0]!.getBoundingClientRect();
-      expect(band.top).toBeGreaterThanOrEqual(0);
-      expect(band.bottom).toBeLessThan(innerHeight / 4);
-      expect(getComputedStyle(bands(el)[0]!).backgroundColor).not.toBe("rgba(0, 0, 0, 0)");
+      expect(modalOpen()).toBe(true);
+      expect(deepActiveElement()).toBe(focus);
+      expect(lines(el).map(words)).toEqual([t("held.stale"), ...before]);
+      expect(bands(el)).toEqual([]);
+      expect(el.shadowRoot!.querySelector("[data-refusal-stack]")).toBeNull();
       expect(places()).toEqual(at);
 
       await settings(el, false);
@@ -1000,24 +1032,41 @@ describe("A1976 a refusal around an open window", () => {
     },
   );
 
-  it("the same refusal raised again while the window is open is said again, as a band", async () => {
+  it("editing a dish ends the visible print refusal while a new refusal waits", async () => {
+    const { el, order } = await atOrder(WIDE);
+    await addDish(el, order);
+    Object.assign(el.api, { endMeal: vi.fn().mockRejectedValue({ code: "server.internal" }) });
+    emit(order, "end-meal", { workingOrderId: "wo-4" });
+    await expect.poll(() => lines(el).map(words)).toEqual([t("meal_end.unconfirmed")]);
+    await settings(el, true);
+    await refuse(el, "held.stale");
+    order.draftStore!.setLineExtras(0, { note: "no nuts" });
+    await settings(el, false);
+    await expect.poll(() => lines(el).map(words)).toEqual([t("held.stale")]);
+  });
+
+  it("the same refusal raised again while the window is open appears on return", async () => {
     const { el } = await atOrder(WIDE);
     await refuse(el, "held.stale");
     await settings(el, true);
     Object.assign(el, { errorKey: undefined });
     await flush(el);
     await refuse(el, "held.stale");
-    expect(lines(el)).toEqual([]);
-    expect(bands(el).map(words)).toEqual([t("held.stale")]);
+    expect(modalOpen()).toBe(true);
+    expect(lines(el).map(words)).toEqual([t("held.stale")]);
+    expect(bands(el)).toEqual([]);
+    await settings(el, false);
+    expect(lines(el).map(words)).toEqual([t("held.stale")]);
   });
 
-  it("a screen that reports no foot keeps the band in the page", async () => {
+  it("a floor refusal waits for the window to close", async () => {
     const { el } = await mountApp({ getTill: vi.fn().mockResolvedValue(till) });
     await toFloor(el);
     await settings(el, true);
     await refuse(el, "held.stale");
-    expect(getComputedStyle(bands(el)[0]!.parentElement!).position).not.toBe("fixed");
-    expect(bands(el)[0]!.parentElement!.matches(".app")).toBe(true);
+    expect(box(el)).toBeNull();
+    await settings(el, false);
+    expect(words(box(el))).toBe(t("held.stale"));
   });
 });
 
@@ -1074,6 +1123,16 @@ describe("A1976 what else is above the buttons", () => {
       await flush(el);
       Object.assign(el, { submittedNotice: "Bill 1 cancelled" });
       await flush(el);
+      const floorBox = box(el)!;
+      const bounds = floorBox.getBoundingClientRect();
+      expect(notice.getBoundingClientRect()).toMatchObject({
+        left: bounds.left,
+        right: bounds.right,
+      });
+      expect(notice.getBoundingClientRect().bottom).toBeLessThan(bounds.top);
+      emit(floorBox, "wt-close");
+      await flush(el);
+      expect(box(el)).toBeNull();
       const { left, right } = notice.getBoundingClientRect();
       expect([left, innerWidth - right]).toEqual([12, 12]);
     },

@@ -109,6 +109,7 @@ export class TableOrderMenuPane {
       openRoundFor:
         paid === undefined ? undefined : (pick) => options.openNextRound(paid.emptyBillId, pick),
       weighs: true,
+      weighMessage: screen.wide ? nothing : screen.footRefusals,
       lastOrders: this.#lastOrders.state,
       readOrderSheetInsets: options.readOrderSheetInsets,
       countWords: "unsent",
@@ -132,7 +133,7 @@ export class TableOrderMenuPane {
       amount,
       this.options.requestOrder,
       name,
-      this.screen.footRefusals,
+      this.options.isWeighing() ? nothing : this.screen.footRefusals,
     );
   }
 

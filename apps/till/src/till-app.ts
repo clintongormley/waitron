@@ -1952,7 +1952,6 @@ export class TillApp extends LitElement {
   @state() private sumUpConnected = false;
   @state() private otherCardMachines: NonNullable<TillInfo["otherCardMachines"]> = [];
   @state() private activeReaders: TillActiveReader[] = [];
-  /** The reader `till-tender-pay` shows before the operator picks one. */
   @state() private defaultReaderId?: string;
   /** Where the current basket sits in an order-then-collect flow; unused under prepay. */
   @state() private stage: "order" | "collect" = "order";
@@ -2014,14 +2013,13 @@ export class TillApp extends LitElement {
     readEquipment: () => this.#equipmentFlow.readEquipmentBounded(),
     saveEquipment: (event) => this.#equipmentFlow.onEquipmentChange(event),
     receiptLanguages: () => this.receiptLanguages,
-    reportError: (error) => (this.errorKey = error),
+    reportError: (error) => this.#receiptError(error),
     invoiceDeliveriesRead: () => this.#customerChange.ticketDeliveriesRead(),
   });
   /** The working order that produced the ticket currently shown, a bill split off another included. */
   private ticketWorkingOrderId?: string;
   /** The venue's receipt language, never the operator-UI `currentLocale()`. */
   @state() private invoiceLocale = "es-ES";
-  /** The receipt languages staff may choose, the venue's own first. */
   @state() private receiptLanguages: string[] = [];
   @state() private fullInvoices = false;
   #simplifiedInvoiceLimit: string | null = null;
@@ -2063,9 +2061,8 @@ export class TillApp extends LitElement {
 
   @state() private formFactor?: FormFactor;
   @state() private capabilities: CapabilityFlag[] = [];
-  /** The non-fatal error to show over the counter, or `undefined` for none. While the till is locked
-   * because the box refused this sign-in's person, every error set is dropped: it comes from a request
-   * of the sign-in that just ended, and the lock already says why. */
+  /** The lock already explains the refused sign-in. A late error from that sign-in
+   * must not replace the explanation. */
   @state() private get errorKey(): CounterError | undefined {
     return this.#errorKey;
   }
@@ -2095,9 +2092,10 @@ export class TillApp extends LitElement {
   readonly #manualDrawer = new ManualDrawer(this, {
     api: () => this.api,
     operatorSession: () => this.#operatorSession,
-    clearErrorKeepingLateChange: () => this.#clearErrorKeepingLateChange(),
-    reportError: (error) => (this.errorKey = error),
-    lateChangeShown: () => this.#lateChangeShown(),
+    clearErrorKeepingLateChange: () =>
+      this.settlementDocument ? this.#receiptError(undefined) : this.#clearErrorKeepingLateChange(),
+    reportError: (error) => this.#receiptError(error),
+    lateChangeShown: () => (this.settlementDocument ? undefined : this.#lateChangeShown()),
     readEquipment: () => this.#equipmentFlow.readEquipment(),
   });
   @state() private drawerDialog: DrawerDialog | null = null;
@@ -6129,7 +6127,6 @@ export class TillApp extends LitElement {
     );
   }
 
-  /** Every command on a party's tables or bills ends here when refused. */
   async #onTableRefusal(
     error: unknown,
     live?: () => boolean,
@@ -6284,7 +6281,6 @@ export class TillApp extends LitElement {
     if (control === null || !takesFocus(control)) focusOutward(this.renderRoot);
   }
 
-  /** The listing the counter's basket adjusts (`adjustableListing`). */
   #counterListing(): StoredLines | null {
     return adjustableListing(this.#store, this.#basketStoredLines(), this.#counterOrderInFlight());
   }
@@ -8025,7 +8021,6 @@ export class TillApp extends LitElement {
     return open;
   }
 
-  /** What this till shows of `billId` for "Has this table paid?". */
   #shownBill(billId: string, surface: CopiedBillSurface): ShownBill {
     const held = this.#counterBillEdit;
     const waiting = this.counterWaiting.find((row) => row.id === billId);
@@ -8103,7 +8098,6 @@ export class TillApp extends LitElement {
     return true;
   }
 
-  /** The screen's quiet-Pay rule for `billId`, while it is the bill on screen. */
   #unsentOnScreen(billId: string): boolean {
     if (billId !== this.activeTabId) return false;
     const draft = this.tableOpening ? null : this.#tableDraft();
@@ -8385,7 +8379,6 @@ export class TillApp extends LitElement {
     );
   }
 
-  /** Every face change goes through here, so the diagnostics trail records it. */
   #setScreen(screen: Screen): void {
     if (screen !== this.screen) this.#stationChoices.dismiss();
     if (screen === "lock") setHelpMode(false);
@@ -8637,6 +8630,13 @@ export class TillApp extends LitElement {
     this.#floorZoneChoice += 1;
   };
 
+  #receiptError(error: CounterError | undefined): void {
+    const receipt = this.renderRoot.querySelector("till-settlement-document-dialog");
+    if (receipt)
+      receipt.actionError = error === undefined ? "" : errorText(error, this.menus, this.tables);
+    else this.errorKey = error;
+  }
+
   #renderSettlementDocument(counterPaid?: ReturnType<CounterPaidSettlement["view"]>) {
     const document = this.settlementDocument;
     if (document === null) return nothing;
@@ -8709,7 +8709,6 @@ export class TillApp extends LitElement {
         .ordersUnread=${!this.#counterListRefresh.ordersRead}
         .ordersReadFailed=${this.#counterListRefresh.ordersReadFailed}
         .counterFloor=${this.showCounterFloor}
-        .nfcRefusal=${this.errorKey === undefined && this.nfcNotice?.toList === true && !this.#paySheetOpen()}
         .incomingTransfers=${transfers ?? []}
         .canTransfer=${canRequestTransfer(this.#transfers.currentTabId, this.transferSnapshot?.sent)}
         .live=${this.#box.live}
@@ -9033,7 +9032,7 @@ export class TillApp extends LitElement {
 
   /** Drill-ins mount non-embedded, so each keeps its own Back or Close; an `embedded` mount would trap
    * the user with no way out. */
-  #drillBody(): TemplateResult | typeof nothing {
+  #drillBody(message: unknown): TemplateResult | typeof nothing {
     const delivery = this.#documentDelivery.view;
     switch (this.drill?.kind) {
       case "find-bill":
@@ -9208,7 +9207,8 @@ export class TillApp extends LitElement {
           .emailRefusal=${delivery.invoiceEmailRefusal}
           .canPrintReceipt=${this.#mayPrintReceipt}
           .canOpenDrawer=${this.#mayOpenDrawer}
-        ></till-ticket-view>`;
+          >${message}</till-ticket-view
+        >`;
       case "hours":
         return this.#ownTime.renderHours(
           t(this.#homeScreen() === "counter" ? "hours.back" : "floor.title"),
@@ -9450,6 +9450,9 @@ export class TillApp extends LitElement {
       );
     const nfcRefused = this.nfcNotice?.toList === true && !this.#paySheetOpen();
     const pageError = pageRefusal(this.errorKey, this.#noBoxSpeaks(), nfcRefused);
+    const covered = this.drill !== undefined && this.drill.kind !== "table-order";
+    const messages = this.#refusals.render(refusal, this.#printBill, pageError, covered);
+    const onReceipt = this.drill?.kind === "ticket" && this.historicalReceipt?.kind === "invoice";
     const conflicts = this.billEditConflicts;
     return html`
       ${this.leave.confirmation()} ${this.#transfers.renderCopy()}
@@ -9730,7 +9733,7 @@ export class TillApp extends LitElement {
         @counter-zone-selected=${({ detail }: CustomEvent<{ zoneId: string; counterFloor?: boolean }>) => this.#requestLeave(() => void this.#selectCounterZone(detail.zoneId, detail.counterFloor))}
         @menu-selected=${(e: CustomEvent<{ id: string }>) => this.#menuOffers.onMenuSelected(e)}
       >
-        ${this.#box.renderUpdate()} ${this.#refusals.render(refusal, this.#printBill, pageError)}
+        ${this.#box.renderUpdate()} ${onReceipt ? nothing : messages}
         ${this.#deviceSettings.zoneNotice()} ${this.#deviceSettings.pendingZoneLine()}
         ${
           this.deviceSettingsOpen
@@ -10022,7 +10025,7 @@ export class TillApp extends LitElement {
                           ${this.deviceMode ? nothing : this.#renderNoticeStrip()}
                           ${this.#transfers.renderQueue()} ${this.#renderDrawerDialog()}
                           ${this.#activeTabBody(openingScreen)}
-                          ${this.#opening.findBillBody()}${this.#drillBody()}${this.#hoursApprovalBody()}
+                          ${this.#opening.findBillBody()}${this.#drillBody(onReceipt ? messages : nothing)}${this.#hoursApprovalBody()}
                         </till-shell>`,
                       )
                     : signingIn

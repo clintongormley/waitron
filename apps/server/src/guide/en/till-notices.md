@@ -7,6 +7,8 @@ you can read notices on the clock-in and attendance pages. Go back to the till t
 
 If Waitron cannot verify this device for an action, reload or reopen Waitron on this device, then try again.
 
+On the floor map and the **Counter** list, tap **×** to dismiss a red message.
+
 ## When the till cannot reach the box {#cannot-open}
 
 If sign-in is covered by **Can't reach the box**, **No box is taking sales** or **The box is

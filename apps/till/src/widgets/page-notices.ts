@@ -1,4 +1,4 @@
-import { html, nothing, type TemplateResult } from "lit";
+import { html, nothing } from "lit";
 import { t } from "../i18n/t.js";
 import type { MadeHereItem } from "../api/client.js";
 import "@waitron/ui/src/components/wt-banner.js";
@@ -17,10 +17,6 @@ export const updateBanner = (reload: () => void) =>
     action-label=${t("update.reload")}
     @wt-banner-action=${reload}
   ></wt-banner>`;
-
-/** A refusal or failure, in red. */
-export const errorNotice = (said: string | TemplateResult) =>
-  html`<p class="error ${PAGE_NOTICE}" role="alert">${said}</p>`;
 
 /** Why the zones just chosen cannot take effect yet. */
 export const pendingZonesNotice = (said: string) =>

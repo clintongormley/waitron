@@ -188,12 +188,11 @@ export class TillMenuBrowser extends LitElement {
   /** Product id → items of that dish in the order being taken (a table's New order or the
    * Counter's basket); a tile with a number above 0 shows it. */
   @property({ attribute: false }) inOrder?: ReadonlyMap<string, number>;
-  /** The open order's last orders, drawn as each dish's clock and fading. */
   @property({ attribute: false }) lastOrders?: LastOrders;
   @property() countWords: CountWords = "unsent";
 
-  /** Uses the shared amount keypad when this screen takes payment elsewhere. */
   @property({ type: Boolean }) weighs = false;
+  @property({ attribute: false }) weighMessage: TemplateResult | typeof nothing = nothing;
   @property({ attribute: false }) readOrderSheetInsets?: () => OrderSheetInsets;
 
   readonly #placeOrderPanels = () => {
@@ -963,6 +962,7 @@ export class TillMenuBrowser extends LitElement {
           ? html`<till-tender-pay
               class="weigh"
               part="weigh"
+              .weighMessage=${this.weighMessage}
               weighOnly
               .store=${this.store}
               .products=${this.unfilteredServedProducts ?? this.servedProducts}

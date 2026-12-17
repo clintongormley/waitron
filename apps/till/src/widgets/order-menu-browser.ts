@@ -38,6 +38,7 @@ interface OrderMenuBrowserOptions {
   locked: boolean;
   openRoundFor?: (pick: MenuPick) => void;
   weighs: boolean;
+  weighMessage: TemplateResult | typeof nothing;
   lastOrders: LastOrders | undefined;
   readOrderSheetInsets(): OrderSheetInsets;
   countWords: CountWords;
@@ -83,6 +84,7 @@ export class OrderMenuBrowser {
       .inOrder=${this.#inOrder(store.lines)}
       .lastOrders=${options.lastOrders}
       .readOrderSheetInsets=${options.readOrderSheetInsets}
+      .weighMessage=${options.weighMessage}
       .weighs=${options.weighs}
       .countWords=${options.countWords}
       .customItem=${options.customItem ?? false}

@@ -838,9 +838,7 @@ it("opens the chosen narrow-floor counter after retrying a scoped offer read", a
 
     await shop.click();
     await vi.waitFor(() =>
-      expect(el.shadowRoot!.querySelector('[role="alert"]')?.textContent).toContain(
-        "Could not load menus for this zone",
-      ),
+      expect(appRefusal(el)?.textContent).toContain("Could not load menus for this zone"),
     );
     expect(counter(el)).toBeNull();
     expect(menuOpen(chooser)).toBe(false);

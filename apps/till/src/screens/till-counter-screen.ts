@@ -121,7 +121,6 @@ export class TillCounterScreen extends LitElement {
   static override styles = counterScreenStyles;
 
   @property({ attribute: false }) api!: TillApi;
-  @property({ type: Boolean }) nfcRefusal = false;
   @property({ attribute: false }) store!: WorkingOrderStore;
   @property({ attribute: false }) storedLines: StoredLines | null = null;
   /** Collection withholds the adjustment listing; declaration display still needs these rows. */
@@ -300,6 +299,7 @@ export class TillCounterScreen extends LitElement {
         !this.#editsDraft ||
         (this.roundNumber !== undefined &&
           (this.busy || this.orderInFlight || this.store.editsLocked)),
+      weighMessage: this.#refusals.lines,
       weighs: !this.wide && this.#editsDraft,
       lastOrders: this.#lastOrders.state,
       readOrderSheetInsets: this.#readOrderSheetInsets,
@@ -800,7 +800,7 @@ export class TillCounterScreen extends LitElement {
         footer: narrow
           ? html`${menuUp && this.#undoInMenu ? undoBar(this.#undo, () => void this.#undoRemoval()) : nothing}
             ${counterLastAddedView(this, this.#editsDraft, (line) => void this.#removeLastAdded(line))}
-            ${menuSheetFoot(draftItems, menuAmount, () => void this.#showMenu(false), undefined, this.#refusals.lines)}`
+            ${menuSheetFoot(draftItems, menuAmount, () => void this.#showMenu(false), undefined, this.weigher ? nothing : this.#refusals.lines)}`
           : nothing,
         footerHidden: this.weigher !== null,
       })}

@@ -43,6 +43,7 @@ export const tableOrderLoadingStyles = [
     }
 
     .loading-foot {
+      --wt-form-message-margin: 0 0 var(--wt-space-3);
       margin-block-start: auto;
       position: sticky;
       inset-block-end: 0;
@@ -65,6 +66,7 @@ export const tableOrderLoadingStyles = [
 
 export function tableOrderLoading({
   table,
+  message,
   menuRead,
   orderRead,
   retry,
@@ -74,6 +76,7 @@ export function tableOrderLoading({
   back,
   wide,
 }: {
+  message: TemplateResult | typeof nothing;
   table: TableState | undefined;
   menuRead: FirstReadView | undefined;
   orderRead: FirstReadView;
@@ -122,6 +125,7 @@ export function tableOrderLoading({
             </div>`
           : html`${menuRead === undefined ? order : menu}
               <footer class="loading-foot">
+                ${message}
                 <wt-button variant="secondary" disabled>${t("table.view_menu")}</wt-button>
               </footer>`
       }

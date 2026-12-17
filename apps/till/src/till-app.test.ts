@@ -1,6 +1,6 @@
 import { waitForTableExit } from "../test/open-test-table.js";
 import { refusalText } from "./widgets/pay-refusal.js";
-import { appRefusal, appRefusals, appText } from "../test/order-refusal.js";
+import { appRefusal, appRefusals, appText, receiptLine } from "../test/order-refusal.js";
 import { invoiceScreen, refusalFullInvoice } from "../test/invoice-screen.js";
 import { deferred } from "../test/clock-app.js";
 import { liveReadFixture } from "../test/live-connection.js";
@@ -160,9 +160,8 @@ import {
 } from "../test/till-app-fixture.js";
 import { chooseApprover, shownRefusal } from "./widgets/approval-step.test-helpers.js";
 
-/** The first thing the app reads out as an alert: a red line in an order's foot, its box or band,
- * or any other alert in its page. */
 const alertShown = (el: Element): Element | null =>
+  receiptLine(el) ??
   appRefusals(el).find((refusal) => refusal.matches('[role="alert"]')) ??
   el.shadowRoot!.querySelector('[role="alert"]');
 /** The recovery link a refusal carries, in an order's foot or in the app's page. */
@@ -2915,7 +2914,7 @@ describe("till-app", () => {
       return el;
     }
 
-    const message = (el: TillApp) => el.shadowRoot!.querySelector("p.error")?.textContent ?? "";
+    const message = (el: TillApp) => appRefusal(el)?.textContent ?? "";
 
     describe.each(devices)("on a $device", ({ overrides, home, other }) => {
       it.each([
@@ -6736,8 +6735,10 @@ describe("till-app", () => {
 
       emit(ticket(el)!, "open-drawer");
       await flush(el);
-      const banner = alertShown(el);
+      const banner = receiptLine(el);
       expect(banner).not.toBeNull();
+      await expect.poll(() => banner?.checkVisibility()).toBe(true);
+      expect(appRefusal(el)).toBeNull();
       expect(banner!.textContent).toContain(message);
       expect(ticket(el)).not.toBeNull();
     },
@@ -25028,7 +25029,9 @@ describe("A737 Find a bill page", () => {
     await flush(el);
     await new Promise(requestAnimationFrame);
     await flush(el);
-    expect(el.shadowRoot!.querySelector(".error[role=alert]")).toBeNull();
+    expect(
+      el.shadowRoot!.querySelector(".error[role=alert], .error > .form-message[role=alert]"),
+    ).toBeNull();
     expect(refundView(el)!.busy).toBe(false);
   });
   it("Back cancels an original-invoice read from a refund and a late invoice cannot replace Transactions", async () => {

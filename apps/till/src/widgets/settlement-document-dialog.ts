@@ -1,7 +1,7 @@
 import { renderOpenInvoiceEmailDialog } from "./invoice-email-dialog.js";
-import { css, html, nothing, unsafeCSS, type PropertyValues } from "lit";
+import { css, html, nothing, unsafeCSS, type TemplateResult, type PropertyValues } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
-import type { WtDialog } from "@waitron/ui";
+import { formMessage, formMessageStyles, type WtDialog } from "@waitron/ui";
 import { deliveryWords } from "../screens/ticket-delivery.js";
 import { TillTicketView } from "../screens/till-ticket-view.js";
 import { currentLocale, fill, t } from "../i18n/t.js";
@@ -26,8 +26,10 @@ export type SettlementDocumentClose = SettlementNext | { done: true } | { counte
 
 @customElement("till-settlement-document-dialog")
 export class TillSettlementDocumentDialog extends TillTicketView {
+  @property({ attribute: false }) actionError: string | TemplateResult = "";
   static override styles = [
     ...TillTicketView.styles,
+    formMessageStyles,
     itemsPaidStyles,
     cashChangePanelStyles,
     paymentSlipStyles,
@@ -122,6 +124,11 @@ export class TillSettlementDocumentDialog extends TillTicketView {
 
       .paid-delivery {
         margin: var(--wt-space-3);
+      }
+
+      .paid-delivery > .form-message {
+        max-width: var(--wt-modal-compact-width);
+        margin-inline: auto;
       }
 
       .paid-delivery [data-test="retry-receipt"] {
@@ -381,7 +388,7 @@ export class TillSettlementDocumentDialog extends TillTicketView {
             void bar.closest<WtDialog>("wt-dialog")?.requestClose("navigation");
           }}
         ></wt-top-bar>
-        <div class="paid-delivery">${this.#deliveryControls()}</div>
+        <div class="paid-delivery">${this.#deliveryControls()}${formMessage(this.actionError)}</div>
       </wt-full-screen-panel>
     </wt-dialog>`;
   }
@@ -446,6 +453,7 @@ export class TillSettlementDocumentDialog extends TillTicketView {
       ?data-counter-docked=${inline}
       ?data-items-paid=${itemView !== undefined}
       .heading=${heading}
+      .refusal=${this.paidDelivery ? nothing : this.actionError || nothing}
       .subtitle=${itemView?.subtitle ?? bill}
       .backLabel=${counter === undefined ? table || t("action.back") : t("tab.counter")}
       .back=${counter === undefined ? undefined : backToCounter}
@@ -630,7 +638,7 @@ export class TillSettlementDocumentDialog extends TillTicketView {
           : html`<div class="payment-slip">${paymentSlipButton(this.paymentSlip)}</div>`
       }
       ${this.renderDrawer("md")} ${this.#closingLine()}
-      <wt-form-actions slot="footer">
+      <wt-form-actions slot="footer" .error=${this.actionError}>
         <wt-button
           data-settlement-done
           slot="cancel"

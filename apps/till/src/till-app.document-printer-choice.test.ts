@@ -554,6 +554,11 @@ it.each(["en-GB", "es-ES"])(
     setLocale(locale);
     await flush(el);
     expect(part(el, "retry-receipt").textContent).toContain("Retained belt");
+    const top = ticket(el).shadowRoot!.querySelector("wt-top-bar")!;
+    const message = el.shadowRoot!.querySelector(".page-notice .form-message")!;
+    expect(message.getBoundingClientRect().top).toBeGreaterThanOrEqual(
+      top.getBoundingClientRect().bottom,
+    );
     const reads = vi.mocked(api.getTransactionReceiptPrint).mock.calls.length;
     await press(el, "retry-receipt");
     expect(api.retryTransactionReceipt).toHaveBeenCalledWith("sale-history");

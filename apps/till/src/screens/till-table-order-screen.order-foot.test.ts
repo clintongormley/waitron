@@ -730,7 +730,7 @@ describe("the order screen's refusal is the red line in its foot", () => {
     expect(words(said)).toBe(t("bill_pay.unsent"));
     expect(said.querySelector("[data-danger-icon]")).not.toBeNull();
     expect(said.checkVisibility()).toBe(true);
-    expect(besideRefusals().shadowRoot!.querySelector("[data-refusal-stack], p.error")).toBeNull();
+    expect(besideRefusals().shadowRoot!.querySelector("[data-refusal-stack], .error")).toBeNull();
     const after = pay.getBoundingClientRect();
     expect(after.bottom).toBeCloseTo(before.bottom, 0);
     expect(after.left).toBeCloseTo(before.left, 0);
@@ -767,7 +767,7 @@ describe("the order screen's refusal is the red line in its foot", () => {
     await userEvent.click(footLine(el)!);
     await drawn(el);
     expect(footLine(el)).toBeNull();
-    expect(besideRefusals().shadowRoot!.querySelector("[data-refusal-stack], p.error")).toBeNull();
+    expect(besideRefusals().shadowRoot!.querySelector("[data-refusal-stack], .error")).toBeNull();
   });
 
   it("keeps the till's failure to load on a press, which has no way to end it", async () => {
@@ -831,7 +831,24 @@ describe("the order screen's refusal is the red line in its foot", () => {
     );
   });
 
-  it("while the weighing keypad hides the menu's foot, stays a band at the top of the page", async () => {
+  it("keeps one refusal in the order foot while weighing side by side", async () => {
+    const { el } = await inWindow(1024, 768, [], {
+      products: [beer, ham],
+      menus: menuOf([beer, ham]),
+    });
+    await tap(el, ham.name);
+    await drawn(el);
+    besideRefusals().say("held.stale");
+    await drawn(el);
+    expect(words(footLine(el)!)).toBe("held.stale");
+    const keypad = el
+      .shadowRoot!.querySelector("till-menu-browser")!
+      .shadowRoot!.querySelector("till-tender-pay")!.shadowRoot!;
+    expect(keypad.querySelector(".add")).not.toBeNull();
+    expect(keypad.querySelector(".form-message")).toBeNull();
+  });
+
+  it("while the weighing keypad hides the menu's foot, shows the line above Add and Cancel", async () => {
     const { el } = await inWindow(390, 844, [], {
       products: [beer, ham],
       menus: menuOf([beer, ham]),
@@ -844,7 +861,15 @@ describe("the order screen's refusal is the red line in its foot", () => {
     besideRefusals().say("held.stale");
     await drawn(el);
     expect(menuFootLine(el)).toBeNull();
-    const band = besideRefusals().shadowRoot!.querySelector("p.error")!;
-    expect(words(band)).toBe("held.stale");
+    const keypad = el
+      .shadowRoot!.querySelector("till-menu-browser")!
+      .shadowRoot!.querySelector("till-tender-pay")!.shadowRoot!;
+    const line = keypad.querySelector<HTMLElement>("p.form-message")!;
+    expect(line?.textContent?.trim()).toBe("held.stale");
+    expect(line.checkVisibility()).toBe(true);
+    expect(line.getBoundingClientRect().bottom).toBeLessThanOrEqual(
+      keypad.querySelector(".add")!.getBoundingClientRect().top,
+    );
+    expect(besideRefusals().shadowRoot!.querySelector("[data-refusal-stack], .error")).toBeNull();
   });
 });

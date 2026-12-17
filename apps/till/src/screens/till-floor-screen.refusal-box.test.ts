@@ -13,6 +13,7 @@ import {
   toFloor,
 } from "../../test/party-app-fixture.js";
 import type { FloorZone, TableState } from "../api/floor-api.js";
+import { t } from "../i18n/t.js";
 import type { TillApp } from "../till-app.js";
 import { cleanupWidgets, resetPage } from "../widgets/test-helpers.js";
 import type { TillFloorScreen } from "./till-floor-screen.js";
@@ -199,6 +200,27 @@ it.each([
     expect(controls.querySelector(".body")!.scrollHeight).toBe(scrolled);
   },
 );
+
+it("stacks an app refusal above the floor refusal and closes them independently", async () => {
+  const { el, floor, controls } = await atFloor(PHONE, { view: "map", tables: 8 });
+  await refuse(floor, FIXED);
+  Object.assign(el, { errorKey: "held.stale" });
+  await flush(el);
+  const stack = floor.shadowRoot!.querySelector("[data-floor-refusal]")!;
+  const messages = () =>
+    [...stack.querySelectorAll("wt-banner")].map((box) => box.textContent!.trim());
+  expect(messages()).toEqual([t("held.stale"), FIXED]);
+  expect(
+    footOf(controls).getBoundingClientRect().top - stack.getBoundingClientRect().bottom,
+  ).toBeCloseTo(8, 0);
+  await userEvent.click(closeOf(floor));
+  await flush(el);
+  expect(messages()).toEqual([FIXED]);
+  expectAbove(floor, controls);
+  await userEvent.click(closeOf(floor));
+  await flush(el);
+  expect(boxOf(floor)).toBeNull();
+});
 
 it("stays above the dots while All zones' list is scrolled", async () => {
   const { floor, controls } = await atFloor([390, 500], { view: "all zones", tables: 30 });

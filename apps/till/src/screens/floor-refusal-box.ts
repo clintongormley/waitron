@@ -2,7 +2,12 @@ import { css, html, nothing, type ReactiveController, type ReactiveElement } fro
 import "@waitron/ui/src/components/wt-button.js";
 import { t } from "../i18n/t.js";
 import type { FloorRefusal } from "../widgets/floor-move-booking.js";
-import { refusalBox, refusalPartStyles, refusalStackStyles } from "../widgets/refusal-box.js";
+import {
+  RefusalFoot,
+  refusalBox,
+  refusalPartStyles,
+  refusalStackStyles,
+} from "../widgets/refusal-box.js";
 
 export const floorRefusalStyles = css`
   ${refusalStackStyles}
@@ -37,6 +42,7 @@ export const floorScroller = (floor: Element): Element | null =>
  * it is, so its notices sit above it, and hides it, telling no place, while a drag shows the bin. */
 export class FloorRefusalBox implements ReactiveController {
   readonly #host: ReactiveElement;
+  readonly #app: RefusalFoot;
   readonly #close: () => void;
   readonly #resize = new ResizeObserver(() => this.#place());
   #watched: Element[] = [];
@@ -45,6 +51,7 @@ export class FloorRefusalBox implements ReactiveController {
 
   constructor(host: ReactiveElement, close: () => void) {
     this.#host = host;
+    this.#app = new RefusalFoot(host, ".screen", { inStack: true });
     this.#close = close;
     host.addController(this);
   }
@@ -113,7 +120,14 @@ export class FloorRefusalBox implements ReactiveController {
   }
 
   render(refusal: FloorRefusal, offline: boolean) {
-    if (refusal === null) return nothing;
+    const boxes = this.#app.boxes;
+    if (refusal === null && boxes.length === 0) return nothing;
+    return html`<div data-refusal-stack data-floor-refusal>
+      ${boxes}${refusal === null ? nothing : this.#local(refusal, offline)}
+    </div>`;
+  }
+
+  #local(refusal: NonNullable<FloorRefusal>, offline: boolean) {
     const { booking, move } =
       typeof refusal === "string" ? { booking: refusal, move: undefined } : refusal;
     const said =
@@ -125,8 +139,9 @@ export class FloorRefusalBox implements ReactiveController {
                 >${t("floor.move_booking")}</wt-button
               ></span
             >`;
-    return html`<div data-refusal-stack data-floor-refusal>
-      ${refusalBox({ said, close: this.#close }, { resting: () => this.#in(".screen") ?? undefined })}
-    </div>`;
+    return refusalBox(
+      { said, close: this.#close },
+      { resting: () => this.#in(".screen") ?? undefined },
+    );
   }
 }

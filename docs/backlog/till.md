@@ -665,6 +665,10 @@ cuts the work into pull requests. Every point below is the owner's unless marked
 
 ## A1976. Refusals the person notices
 
+**17 December 2026** · [A2037 part 3](../superpowers/plans/2026-12-17-a2037-till-errors.md)
+moves the till’s page errors onto the shared boxes on the floor and Counter list and the shared
+line above order buttons. The remaining work is listed in PRs 2–8 of the plan.
+
 **13 December 2026: A2037 changes where the box goes**
 (`docs/superpowers/specs/2026-12-13-a2037-one-look-per-error-design.md`). Wherever there is a row of
 buttons, the order screen and every window included, a refusal is the restyled red line above them;

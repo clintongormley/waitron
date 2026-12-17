@@ -9,7 +9,6 @@ import { tillAppSheets } from "../till-app-styles.js";
 import {
   clockedOutNotice,
   clockRefusalNotice,
-  errorNotice,
   makeNowNotice,
   menuChangedNotice,
   pendingZonesNotice,
@@ -206,7 +205,6 @@ const lager: MadeHereItem = {
  * its own box unless `shown` names the box inside it that a person sees. */
 const pageNotices: [string, () => HTMLElement, ((notice: HTMLElement) => Element)?][] = [
   ["the update bar", () => drawn(updateBanner(() => {}))],
-  ["a red notice", () => drawn(errorNotice("Could not save"))],
   ["the zones line", () => drawn(pendingZonesNotice("Park, send or cancel this order"))],
   ["the zone read notice", () => drawn(zoneReadNotice("Zones could not be read", () => {}, false))],
   [
@@ -258,7 +256,7 @@ const pageNoticeCases = [390, 700, 1024].flatMap((width) =>
 );
 
 it.each(pageNoticeCases)(
-  "leaves the error's room under %s above the table order's and the Counter's top bars at %i px",
+  "leaves 12 px under %s above the table order's and the Counter's top bars at %i px",
   async (_, width, notice, shown = (drawnNotice: HTMLElement) => drawnNotice) => {
     const room = tokenLength(document.body, "--wt-space-3");
     const foot = (drawnNotice: HTMLElement) => shown(drawnNotice).getBoundingClientRect().bottom;
@@ -274,10 +272,10 @@ it.each(pageNoticeCases)(
 );
 
 it.each([390, 700, 1024])(
-  "leaves the error's room only under the last notice above the Counter's top bar, including an update bar, at %i px",
+  "leaves 12 px only under the last notice above the Counter's top bar, including an update bar, at %i px",
   async (width) => {
     const room = tokenLength(document.body, "--wt-space-3");
-    const error = drawn(errorNotice("Could not save"));
+    const error = drawn(menuChangedNotice(() => {}));
     const zones = drawn(pendingZonesNotice("Park, send or cancel this order"));
     const first = await counterAt(width, [error, zones]);
     const bottom = (element: Element) => element.getBoundingClientRect().bottom;

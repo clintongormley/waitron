@@ -2696,6 +2696,9 @@ describe("till-app table ordering: changing and cancelling a sent line", () => {
       await openFromFloor(el, otherTable);
       await flush(el);
 
+      await expect
+        .poll(() => banner(el)?.querySelector(".error-part")?.checkVisibility())
+        .toBe(true);
       const parts = [...banner(el)!.querySelectorAll<HTMLElement>(".error-part")];
       expect(parts.map((part) => part.textContent!.trim())).toEqual([
         startedRefusal,

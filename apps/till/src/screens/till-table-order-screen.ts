@@ -314,7 +314,6 @@ export class TillTableOrderScreen extends LitElement {
 
   static override styles = tableOrderStyleSheets;
 
-  /** The APP owns and reloads them. */
   @property({ attribute: false }) lines: TabLine[] = [];
   @property({ attribute: false }) linesRead?: Parameters<typeof linesCurrent>[1]["linesRead"];
   /** ALL sellable products across the zone's menus: a tab may span several menus, and every line must
@@ -1418,6 +1417,7 @@ export class TillTableOrderScreen extends LitElement {
 
   #loadingScreen(): TemplateResult {
     return tableOrderLoading({
+      message: this.footRefusals,
       table: this.openingTable,
       menuRead: this.menuFirstRead,
       orderRead: this.orderRead,

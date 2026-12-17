@@ -1,3 +1,4 @@
+import { appRefusal } from "../test/order-refusal.js";
 import { afterEach, beforeEach, expect, it, onTestFinished, vi } from "vitest";
 import { userEvent } from "vitest/browser";
 import { applyTokens, type WtFloorMap } from "@waitron/ui";
@@ -531,7 +532,7 @@ it("a page into a counter refused because the basket has items leaves the room a
 
   await userEvent.click(arrowOf(el, "next")!);
   await settle(el);
-  expect(el.shadowRoot!.querySelector('[role="alert"]')?.textContent?.trim()).toBe(
+  expect(appRefusal(el)?.closest('[role="alert"]')?.textContent?.trim()).toBe(
     "Could not change zones because the basket has items.",
   );
   expect(shown(el)).toBe("z3");
@@ -546,9 +547,7 @@ it("a page into a counter whose menus fail to load leaves the room at rest, with
 
   await userEvent.click(arrowOf(el, "next")!);
   await settle(el);
-  expect(el.shadowRoot!.querySelector(".error")?.textContent).toContain(
-    "Could not load menus for this zone",
-  );
+  expect(appRefusal(el)?.textContent).toContain("Could not load menus for this zone");
   expect(shown(el)).toBe("z3");
   expect(mapAtRest(el)).toEqual([0, "none"]);
 });

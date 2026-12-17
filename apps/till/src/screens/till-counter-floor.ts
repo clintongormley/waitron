@@ -110,7 +110,7 @@ class TillCounterSections extends LitElement {
 export class TillCounterFloor extends LitElement {
   constructor() {
     super();
-    new RefusalFoot(this, "[data-nfc-refusal-foot]", { steps: ".new-order" });
+    new RefusalFoot(this, ".new-order", { steps: ".new-order" });
     // The shell holds the zone cycle; it marks the event taken when it pages.
     const page = (direction: -1 | 1) =>
       !this.dispatchEvent(
@@ -172,8 +172,6 @@ export class TillCounterFloor extends LitElement {
       }
     `,
   ];
-
-  @property({ type: Boolean }) nfcRefusal = false;
 
   @property({ attribute: false }) live?: TillLiveConnection;
   @property({ attribute: false }) refresh?: () => void;
@@ -292,7 +290,7 @@ export class TillCounterFloor extends LitElement {
           )}
         </till-counter-sections>
       </div>
-      <wt-foot-button-bar class="new-order" ?data-nfc-refusal-foot=${this.nfcRefusal}>
+      <wt-foot-button-bar class="new-order">
         <wt-button
           variant="primary"
           @click=${() => this.dispatchEvent(new Event("counter-new-order", { bubbles: true, composed: true }))}
