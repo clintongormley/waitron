@@ -204,6 +204,26 @@ it.each([
   expect(el.shadowRoot!.querySelector('[data-test="refresh-receipt"]')).toBeNull();
 });
 
+it("separates the reader warning from a drawer refusal in the receipt window", async () => {
+  const { el } = await mountWidget<TillSettlementDocumentDialog>(
+    "till-settlement-document-dialog",
+    {
+      result: invoiceOf("30.00"),
+      captureMessage: "Reader took less",
+      actionError: t("drawer.error"),
+    },
+  );
+  const lines = el.shadowRoot!.querySelectorAll("[slot=footer] .form-message");
+  expect(Array.from(lines, (line) => line.textContent?.trim())).toEqual([
+    t("drawer.error"),
+    "Reader took less",
+  ]);
+  expect(lines[1]!.getBoundingClientRect().top - lines[0]!.getBoundingClientRect().bottom).toBe(12);
+  const footer = el.shadowRoot!.querySelector("wt-dialog")!.shadowRoot!.querySelector(".footer")!;
+  const done = el.shadowRoot!.querySelector("[data-settlement-done]")!;
+  expect(footer.getBoundingClientRect().bottom - done.getBoundingClientRect().bottom).toBe(12);
+});
+
 it("draws Retry original at Print's size in the window and large on the paid delivery screen", async () => {
   const props = {
     result: { ...invoiceOf("30.00"), invoiceType: "F2" },
@@ -223,6 +243,7 @@ it("draws Retry original at Print's size in the window and large on the paid del
     { ...props, paid: { amount: "30.00", method: "cash", change: null, tip: "0.00" } },
   );
   expect(getComputedStyle(paid.shadowRoot!.querySelector(".paid-facts dt")!).fontSize).toBe("14px");
+  paid.captureMessage = "Reader took less";
   paid.actionError = t("drawer.error");
   await paid.updateComplete;
   const screen = paid.shadowRoot!.querySelector("till-paid-screen")!;
@@ -230,6 +251,9 @@ it("draws Retry original at Print's size in the window and large on the paid del
   expect(
     screen.shadowRoot!.querySelector("wt-foot-button-bar .form-message")?.textContent?.trim(),
   ).toBe(t("drawer.error"));
+  expect(screen.querySelector("[slot=message].form-message")?.textContent?.trim()).toBe(
+    "Reader took less",
+  );
   paid.shadowRoot!.querySelector<HTMLElement>("[data-paid-delivery]")!.click();
   await paid.updateComplete;
   expect(retrySize(paid)).toBe("lg");
@@ -237,6 +261,7 @@ it("draws Retry original at Print's size in the window and large on the paid del
   await paid.updateComplete;
   const refusal = paid.shadowRoot!.querySelector<HTMLElement>(".paid-delivery .form-message");
   expect(refusal?.textContent?.trim()).toBe(t("receipt.error"));
+  expect(refusal?.nextElementSibling?.textContent?.trim()).toBe("Reader took less");
   const panel = paid.shadowRoot!.querySelector(".original-delivery")!.getBoundingClientRect();
   const line = refusal!.getBoundingClientRect();
   expect(line.top - panel.bottom).toBeCloseTo(16, 0);

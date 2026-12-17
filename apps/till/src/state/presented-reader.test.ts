@@ -49,10 +49,10 @@ describe("answerReader", () => {
 
     const ended = await answerReader(host, onBill, false, sending({ outcome: "captured", ticket }));
 
-    expect(ended).toEqual({ end: "paid", ticket });
+    expect(ended).toEqual({ end: "paid", ticket, warning: undefined });
     expect(host.closePay).toHaveBeenCalledOnce();
     expect(host.cardOutcome).toHaveBeenCalledExactlyOnceWith("wo-1", "sub-1", false);
-    expect(host.setCaptureWarning).toHaveBeenCalledExactlyOnceWith(null);
+    expect(host.setCaptureWarning).not.toHaveBeenCalled();
   });
 
   it.each([

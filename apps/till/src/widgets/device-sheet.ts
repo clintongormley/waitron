@@ -18,7 +18,13 @@ import "./equipment-scanner.js";
 import { heldAsItLeaves } from "./leaving-sheet.js";
 import { equipmentTakeover, listedRole } from "./equipment-dialog.js";
 import { equipmentOption, savedChoiceOption } from "./equipment-labels.js";
-import { type PayNotice, payNotice, payNoticeStyles, printerWarning } from "./pay-equipment.js";
+import {
+  type PayNotice,
+  payNotice,
+  payRefusal,
+  payNoticeStyles,
+  printerWarning,
+} from "./pay-equipment.js";
 import type { InvoicePrinterOption } from "@waitron/ui/src/components/wt-invoice-recipient-fields.js";
 import { t } from "../i18n/t.js";
 import type {
@@ -233,6 +239,10 @@ export class TillDeviceSheet extends LitElement {
         --done-height: calc(var(--wt-tap-min) + var(--wt-space-2));
         margin-block-start: auto;
         padding: var(--wt-space-2) var(--wt-space-4) calc(var(--wt-space-5) - var(--wt-space-3));
+      }
+
+      .done .form-message {
+        margin-top: var(--wt-space-2);
       }
 
       .done wt-button {
@@ -575,6 +585,7 @@ export class TillDeviceSheet extends LitElement {
           ${this.#asking()}
         </div>
         <div class="done">
+          ${payRefusal(this.notice)}
           <wt-button variant="primary" data-device-sheet-done @click=${() => this.hide()}
             >${t("device_sheet.done")}</wt-button
           >

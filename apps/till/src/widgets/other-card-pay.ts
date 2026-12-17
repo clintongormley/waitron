@@ -7,7 +7,7 @@ import type { OutsideCardDetails } from "../api/payments-api.js";
 import { fill, t } from "../i18n/t.js";
 import { lastOtherCardMachine } from "../state/local-storage.js";
 import { outsideCardValues } from "./outside-card.js";
-import { payNotice, type PayNotice } from "./pay-equipment.js";
+import { payNotice, payRefusal, type PayNotice } from "./pay-equipment.js";
 import { quietPay } from "./quiet-pay.js";
 import { footLine } from "./recovery-refusal.js";
 import { mainLast } from "./sideways-foot.js";
@@ -121,6 +121,7 @@ export function otherCardPay(view: {
   feedback: string;
   recovery: TemplateResult | typeof nothing;
   notice: PayNotice | null;
+  capture?: TemplateResult | typeof nothing;
   busy: boolean;
   ready: boolean;
   row: boolean;
@@ -220,7 +221,7 @@ export function otherCardPay(view: {
     actions: html`<wt-foot-button-bar
       class="other-card-actions"
       layout=${view.row ? "row" : nothing}
-      >${footLine(machines.length === 0 && fieldError ? fieldError : view.feedback, view.recovery)}${mainLast(
+      >${view.capture}${payRefusal(view.notice, "message")}${footLine(machines.length === 0 && fieldError ? fieldError : view.feedback, view.recovery)}${mainLast(
         view.row,
         html`<wt-button
           data-pay-continue

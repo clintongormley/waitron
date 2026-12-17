@@ -1135,6 +1135,25 @@ describe("till-tender-pay", () => {
       expect(spy).toHaveBeenCalledWith({});
     });
 
+    it("shows a refused stop above the button that can try again", async () => {
+      const store = new WorkingOrderStore();
+      store.addProduct(coffee, "1");
+      const { el } = await mountWidget<TillTenderPay>("till-tender-pay", {
+        store,
+        cardProvider: "stripe_terminal",
+      });
+      click(el, ".pay-card");
+      el.readerStop = { status: "refused", request: vi.fn() };
+      await el.updateComplete;
+      const button = query(el, "[data-pay-cancel-reader]")!;
+      const line = button.previousElementSibling;
+      expect(line?.matches(".form-message[role=alert]")).toBe(true);
+      expect(line?.textContent?.trim()).toBe(t("bill_pay.stop_refused"));
+      expect(line!.getBoundingClientRect().bottom).toBeLessThanOrEqual(
+        button.getBoundingClientRect().top,
+      );
+    });
+
     it("Cancel on collecting returns to idle (client-side abort, no event)", async () => {
       const store = new WorkingOrderStore();
       store.addProduct(coffee, "1");

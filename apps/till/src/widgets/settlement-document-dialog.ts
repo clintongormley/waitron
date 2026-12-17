@@ -26,10 +26,23 @@ export type SettlementDocumentClose = SettlementNext | { done: true } | { counte
 
 @customElement("till-settlement-document-dialog")
 export class TillSettlementDocumentDialog extends TillTicketView {
+  @property() captureMessage = "";
+
   @property({ attribute: false }) actionError: string | TemplateResult = "";
   static override styles = [
     ...TillTicketView.styles,
     formMessageStyles,
+    css`
+      .settlement-footer {
+        width: 100%;
+        display: grid;
+        gap: var(--wt-space-3);
+      }
+      .settlement-footer > .form-message {
+        margin: 0;
+        contain: inline-size;
+      }
+    `,
     itemsPaidStyles,
     cashChangePanelStyles,
     paymentSlipStyles,
@@ -129,6 +142,10 @@ export class TillSettlementDocumentDialog extends TillTicketView {
       .paid-delivery > .form-message {
         max-width: var(--wt-modal-compact-width);
         margin-inline: auto;
+      }
+
+      .paid-delivery > .form-message + .form-message {
+        margin-top: var(--wt-space-3);
       }
 
       .paid-delivery [data-test="retry-receipt"] {
@@ -388,7 +405,9 @@ export class TillSettlementDocumentDialog extends TillTicketView {
             void bar.closest<WtDialog>("wt-dialog")?.requestClose("navigation");
           }}
         ></wt-top-bar>
-        <div class="paid-delivery">${this.#deliveryControls()}${formMessage(this.actionError)}</div>
+        <div class="paid-delivery">
+          ${this.#deliveryControls()}${formMessage(this.actionError)}${formMessage(this.captureMessage)}
+        </div>
       </wt-full-screen-panel>
     </wt-dialog>`;
   }
@@ -473,6 +492,7 @@ export class TillSettlementDocumentDialog extends TillTicketView {
         backToCounter();
       }}
     >
+      ${this.paidDelivery ? nothing : formMessage(this.captureMessage, "message")}
       ${this.#paidReceipt()}
       ${
         counter !== undefined &&
@@ -582,6 +602,13 @@ export class TillSettlementDocumentDialog extends TillTicketView {
 
   override render() {
     if (this.paid !== null) return this.#paid(this.paid);
+    const done = html`<wt-button
+      data-settlement-done
+      slot="cancel"
+      variant="secondary"
+      @click=${() => this.#close({ done: true })}
+      >${t("settlement.done")}</wt-button
+    >`;
     return html`<wt-dialog
       ${trackDialog()}
       open
@@ -638,15 +665,16 @@ export class TillSettlementDocumentDialog extends TillTicketView {
           : html`<div class="payment-slip">${paymentSlipButton(this.paymentSlip)}</div>`
       }
       ${this.renderDrawer("md")} ${this.#closingLine()}
-      <wt-form-actions slot="footer" .error=${this.actionError}>
-        <wt-button
-          data-settlement-done
-          slot="cancel"
-          variant="secondary"
-          @click=${() => this.#close({ done: true })}
-          >${t("settlement.done")}</wt-button
-        >
-      </wt-form-actions>
+      ${
+        this.captureMessage
+          ? html`<div class="settlement-footer" slot="footer">
+              ${formMessage(this.actionError)}${formMessage(this.captureMessage)}
+              <wt-form-actions>${done}</wt-form-actions>
+            </div>`
+          : html`<wt-form-actions slot="footer" .error=${this.actionError}
+              >${done}</wt-form-actions
+            >`
+      }
     </wt-dialog>`;
   }
 }

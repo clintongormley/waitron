@@ -1250,7 +1250,7 @@ describe.each(["light", "dark"] as const)("till-bill-pay-dialog a11y (%s theme)"
       message: t("bill_pay.late_not_charged").replace("{amount}", () =>
         formatMoney("20.80", currentLocale()),
       ),
-      tone: "error",
+      tone: "refusal",
     };
     await mounted.el.updateComplete;
     return mounted;
@@ -1260,7 +1260,7 @@ describe.each(["light", "dark"] as const)("till-bill-pay-dialog a11y (%s theme)"
     const { el, host } = await mount({
       quiet: true,
       way: "whole",
-      notice: { message: t("equipment.scan_not_available"), tone: "error" },
+      notice: { message: t("equipment.scan_not_available"), tone: "refusal" },
     });
     expect(el.shadowRoot!.querySelector("[data-pay-notice]")?.textContent?.trim()).toBe(
       t("equipment.scan_not_available"),
@@ -1295,7 +1295,7 @@ describe.each(["light", "dark"] as const)("till-bill-pay-dialog a11y (%s theme)"
         path: `__screenshots__/look/a796-late-notice-${theme}-390.png`,
       });
       const box = panel.getBoundingClientRect();
-      const notice = el.shadowRoot!.querySelector<HTMLElement>("[data-pay-notice]")!;
+      const notice = panel.querySelector<HTMLElement>(".footer .form-message [data-pay-notice]")!;
       const shown = notice.getBoundingClientRect();
       await commands.writeFile(
         `src/widgets/${shot}.json`,
@@ -1410,7 +1410,7 @@ describe.each(["light", "dark"] as const)("till-bill-pay-dialog a11y (%s theme)"
 
   it.each([
     ["info", () => t("equipment.picked_up").replace("{item}", "Lector 3")],
-    ["error", () => codeMessage("device.equipment_held")],
+    ["refusal", () => codeMessage("device.equipment_held")],
   ] as const)(
     "has no violations on a handheld confirmation with a tap's %s notice",
     async (tone, message) => {
@@ -1419,7 +1419,11 @@ describe.each(["light", "dark"] as const)("till-bill-pay-dialog a11y (%s theme)"
       await previewed(el, shareOf3);
       el.notice = { message: message(), tone };
       await el.updateComplete;
-      expect(el.shadowRoot!.querySelector("[data-pay-notice]")).not.toBeNull();
+      const shown =
+        tone === "info" ? el.shadowRoot! : el.shadowRoot!.querySelector("wt-dialog")!.shadowRoot!;
+      await expect
+        .poll(() => shown.querySelector("[data-pay-notice]")?.textContent?.trim())
+        .toBe(message());
       await expectNoA11yViolations(host);
     },
   );

@@ -213,7 +213,7 @@ import { TillInvoiceRecipient } from "./screens/till-invoice-recipient.js";
 import { TillReceiptLanguage } from "./screens/till-receipt-language.js";
 import { endingRefusals, pageRefusal, RefusalBox } from "./widgets/refusal-box.js";
 import { menuChangedNotice } from "./widgets/page-notices.js";
-import { pageToasts, showNfcToast } from "./widgets/page-toasts.js";
+import { pagePayRefusals, pageToasts, showNfcToast } from "./widgets/page-toasts.js";
 import type { WtToast } from "@waitron/ui/src/components/wt-toast.js";
 import "./screens/till-station-screen.js";
 import "./screens/till-enrol-screen.js";
@@ -1854,6 +1854,7 @@ export class TillApp extends LitElement {
   @state() private courses: TillCourse[] = [];
   /** The ticket's lines come from this filed result, never the client basket. */
   @state() private result?: TillSaleResult;
+  #captureOwner?: SettlementDocument | BillPaying["id"] | undefined;
   @state() private captureWarning: CaptureWarning | null = null;
   @state() private dismissedCardOutcome?: CardOutcome;
   readonly #documentDelivery = new TillDocumentDelivery(this, {
@@ -1938,7 +1939,7 @@ export class TillApp extends LitElement {
   }
   #errorKey?: CounterError;
   readonly #refusals = new RefusalBox(this, () => {
-    const closedTag = this.nfcNotice?.scanUnavailable === true && !this.#paySheetOpen();
+    const closedTag = this.nfcNotice?.scanUnavailable === true && this.#paySheetKey() === undefined;
     const remembered = this.errorKey !== undefined;
     if (closedTag) this.nfcNotice = null;
     if (closedTag && !remembered) return false;
@@ -2016,7 +2017,8 @@ export class TillApp extends LitElement {
     setDeviceEquipment: (value) => (this.deviceEquipment = value),
     equipmentOpen: () => this.equipmentOpen,
     setEquipmentOpen: (value) => {
-      if (value && !this.#paySheetOpen() && this.nfcNotice?.scanUnavailable) this.nfcNotice = null;
+      if (value && this.#paySheetKey() === undefined && this.nfcNotice?.scanUnavailable)
+        this.nfcNotice = null;
       this.equipmentOpen = value;
     },
     setEquipmentError: (value) => (this.equipmentError = value),
@@ -2644,7 +2646,9 @@ export class TillApp extends LitElement {
 
   override updated(changed: PropertyValues): void {
     this.#navigation.settlePay(
-      this.#paySheetOpen() || this.findingBill || this.billRefunding?.live !== undefined,
+      this.#paySheetKey() !== undefined ||
+        this.findingBill ||
+        this.billRefunding?.live !== undefined,
       this.settlementDocument,
       this.ticketWorkingOrderId,
     );
@@ -2664,7 +2668,7 @@ export class TillApp extends LitElement {
       if (this.#menuOffers.tableMenuPending) this.#menuOffers.followTableMenu();
     }
     if (changed.has("nfcNotice"))
-      showNfcToast(this.renderRoot, this.nfcNotice, () => this.#paySheetOpen());
+      showNfcToast(this.renderRoot, this.nfcNotice, () => this.#paySheetKey() !== undefined);
   }
 
   async #repositionOrderMenusAfterNotice(): Promise<void> {
@@ -2697,9 +2701,9 @@ export class TillApp extends LitElement {
     )
       this.billPaying = { ...paying, refusal: null };
     if (this.billPaying !== null) this.billPaying = pastGuestBill(this.billPaying, this.partyBills);
-    // A sheet shows only the notices of taps made while it is open, and the toast does not repeat
-    // them once it closes.
-    const sheetOpen = this.#paySheetOpen();
+    const sheetOpen = this.#paySheetKey() !== undefined;
+    if (changed.has("captureWarning"))
+      this.#captureOwner = this.settlementDocument ?? this.billPaying?.id;
     if (this.#paySheetWasOpen !== sheetOpen) this.nfcNotice = null;
     this.#paySheetWasOpen = sheetOpen;
     this.#finishTable.sync();
@@ -4316,6 +4320,7 @@ export class TillApp extends LitElement {
         .otherCardMachineVenue=${this.issuer?.nif}
         .checkTimeOffered=${this.checkTimeOffered}
         .balance=${open.balance}
+        .itemCapture=${this.#captureOwner === open.id ? this.captureWarning : null}
         .lines=${open.lines}
         .courses=${this.courses}
         .way=${open.way}
@@ -4661,11 +4666,6 @@ export class TillApp extends LitElement {
   }
 
   #paySheetWasOpen = false;
-
-  /** A pay sheet that draws a sticker's notice itself, so the toast beneath it stays closed. */
-  #paySheetOpen(): boolean {
-    return this.billPaying !== null || this.#wholePay.presentedNow() !== null;
-  }
 
   #paySheetKey(): string | undefined {
     if (this.billPaying !== null) return `bill:${this.billPaying.id}`;
@@ -6691,6 +6691,7 @@ export class TillApp extends LitElement {
     const document = this.settlementDocument;
     if (document === null) return nothing;
     return settlementDocumentView({
+      capture: this.#captureOwner === document ? this.captureWarning : null,
       document,
       result: this.result!,
       paidTable: this.#settlement.view(),
@@ -7365,11 +7366,27 @@ export class TillApp extends LitElement {
           : undefined,
         this.checkTimeOffered,
       );
-    const nfcRefused = this.nfcNotice?.scanUnavailable === true && !this.#paySheetOpen();
-    const pageError = pageRefusal(this.errorKey, this.#noBoxSpeaks(), nfcRefused);
+    const owner = this.settlementDocument ?? this.billPaying?.id;
+    const notices = {
+      warning: owner !== undefined && owner === this.#captureOwner ? null : this.captureWarning,
+      closeWarning: () => (this.captureWarning = null),
+      submittedNotice: this.submittedNotice,
+      keepNotice: this.refundedBillId !== undefined,
+      served,
+      closeSubmittedNotice: () => (this.submittedNotice = null),
+      makeNow: this.#makeNow,
+      equipmentTaken: this.equipmentTaken,
+      openEquipment: () => void this.#equipmentFlow.open(),
+      closeEquipmentTaken: () => (this.equipmentTaken = null),
+      nfcNotice: this.nfcNotice,
+      paySheetOpen: () => this.#paySheetKey() !== undefined,
+      closeNfcNotice: () => (this.nfcNotice = null),
+    };
+    const tag = this.#paySheetKey() !== undefined ? null : this.nfcNotice;
+    const pageError = pageRefusal(this.errorKey, this.#noBoxSpeaks(), !!tag?.scanUnavailable);
     const covered = this.drill !== undefined && this.drill.kind !== "table-order";
-    const access = this.#ownTime.accessRefusal();
-    const messages = this.#refusals.render(refusal, this.#printBill, pageError, covered, access);
+    const extra = [this.#ownTime.accessRefusal(), ...pagePayRefusals(notices)];
+    const messages = this.#refusals.render(refusal, this.#printBill, pageError, covered, ...extra);
     const onReceipt = this.drill?.kind === "ticket" && this.historicalReceipt?.kind === "invoice";
     const conflicts = this.billEditConflicts;
     return html`
@@ -7503,7 +7520,7 @@ export class TillApp extends LitElement {
             this.#tillAdjustments.sheetOpen() ||
             this.cancellingItem !== null ||
             this.#stationChoices.moveOpen ||
-            this.#paySheetOpen() ||
+            this.#paySheetKey() !== undefined ||
             this.settlementDocument?.surface === "counter" ||
             this.#deferredClose.isOpen
           )
@@ -7650,22 +7667,7 @@ export class TillApp extends LitElement {
               )
             : nothing
         }
-        ${this.#deviceSettings.renderZones()} ${this.#ownTime.renderStatus()}
-        ${pageToasts({
-          captureWarning: this.captureWarning,
-          closeCaptureWarning: () => (this.captureWarning = null),
-          submittedNotice: this.submittedNotice,
-          keepNotice: this.refundedBillId !== undefined,
-          served,
-          closeSubmittedNotice: () => (this.submittedNotice = null),
-          makeNow: this.#makeNow,
-          equipmentTaken: this.equipmentTaken,
-          openEquipment: () => void this.#equipmentFlow.open(),
-          closeEquipmentTaken: () => (this.equipmentTaken = null),
-          nfcNotice: this.nfcNotice,
-          paySheetOpen: () => this.#paySheetOpen(),
-          closeNfcNotice: () => (this.nfcNotice = null),
-        })}
+        ${this.#deviceSettings.renderZones()} ${this.#ownTime.renderStatus()} ${pageToasts(notices)}
         ${
           this.equipmentOpen
             ? html`<till-equipment-dialog

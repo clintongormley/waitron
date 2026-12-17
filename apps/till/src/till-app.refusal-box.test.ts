@@ -816,7 +816,7 @@ describe("A1976 a refusal goes at the person's next change to a dish", () => {
     Object.assign(el, {
       nfcNotice: {
         message: "Old tag",
-        tone: "error",
+        tone: "refusal",
         scanUnavailable: true,
       },
     });
@@ -835,7 +835,7 @@ describe("A1976 a refusal goes at the person's next change to a dish", () => {
     Object.assign(el, {
       nfcNotice: {
         message: "Old tag",
-        tone: "error",
+        tone: "refusal",
         scanUnavailable: true,
       },
     });

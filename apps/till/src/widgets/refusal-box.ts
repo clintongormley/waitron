@@ -1,3 +1,4 @@
+import type { CaptureWarning } from "../api/payments-api.js";
 import {
   css,
   html,
@@ -15,6 +16,7 @@ import { composedContains, deepActiveElement } from "@waitron/ui/src/tabbable.js
 import { t } from "../i18n/t.js";
 import type { PrintBill } from "../screens/print-bill.js";
 import type { WorkingOrderStore } from "../state/working-order.js";
+import type { PayNotice } from "./pay-equipment.js";
 import type { CounterError } from "../state/counter-error.js";
 import { billUnsentText } from "../state/bill-unsent.js";
 import { KEYBOARD_EVENT } from "../state/keyboard-inset.js";
@@ -26,7 +28,7 @@ const ASK_EVENT = "refusal-box-ask";
 
 interface Refusal {
   /** What tells this refusal from another raised in its place. */
-  value: CounterError;
+  value: CounterError | PayNotice | CaptureWarning;
   said: string | TemplateResult;
   /** Ends this refusal; without one the box has no ✕ and a press on a screen that draws lines leaves it. */
   close?: (() => void) | undefined;
@@ -170,7 +172,7 @@ export class RefusalBox implements ReactiveController {
   /** The app's error the person sees, or ended, while a foot is reported. */
   saying?: CounterError | undefined;
   /** What each place in the stack shows as a box. */
-  #boxed: (CounterError | undefined)[] = [];
+  #boxed: (Refusal["value"] | undefined)[] = [];
   #waiting = false;
   #stopWatchingModals?: () => void;
   /** In the next frame: placing the box resizes both things watched, and the keyboard's event
@@ -298,7 +300,7 @@ export class RefusalBox implements ReactiveController {
     printBill: Pick<PrintBill, "errorShown" | "closeError"> | undefined,
     error: CounterError | undefined,
     tabCovered = false,
-    access?: Refusal,
+    ...additional: (Refusal | undefined)[]
   ) {
     // The shell keeps the tab mounted behind a drill-in. Its foot belongs to the hidden tab.
     const foot = tabCovered ? undefined : this.#foot;
@@ -322,7 +324,7 @@ export class RefusalBox implements ReactiveController {
         said: said!,
         close: error === "boot.error" ? undefined : closeError,
       },
-      access,
+      ...additional,
     ];
     if (unsent !== undefined && !shown.some((refusal) => refusal?.said === unsent))
       shown.push({ value: "bill_pay.unsent", said: unsent, close: endUnsent });
@@ -389,7 +391,7 @@ export const reportMissingSection = (menu: HTMLElement, missing: boolean): boole
 export const missingSectionBox = (menu: HTMLElement, close: () => void) =>
   localRefusals(refusalBox({ said: t("menu.not_found"), close }, { resting: () => menu }));
 
-type Drawn = Omit<Refusal, "value"> & { action?: string; value?: CounterError | undefined };
+type Drawn = Omit<Refusal, "value"> & { action?: string; value?: Refusal["value"] | undefined };
 
 /** `errorText` words a refusal shown by its code with nothing more than a link. */
 const holds = ({ value, said }: Drawn): WtBannerHolds =>

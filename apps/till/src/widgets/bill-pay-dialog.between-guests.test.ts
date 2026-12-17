@@ -681,7 +681,9 @@ describe("till-bill-pay-dialog: between guests of Split equally", () => {
       `Guest 1 paid ${money("23.44")} by card ${t("paid.receipt_at_end")}`,
     );
     expect(rows(el)[0]).toEqual(["Guest 1", "card · no tip", money("23.44"), "paid"]);
-    expect(root(el).querySelector("till-paid-screen [data-capture-warning]")).not.toBeNull();
+    expect(
+      root(el).querySelector("till-paid-screen [slot=message] [data-capture-warning]"),
+    ).not.toBeNull();
     expect(root(el).querySelector("till-paid-screen [data-pay-payments]")).toBeNull();
     expect(text(inPaid(el, "[data-pay-next]"))).toBe(`Next: Guest 2 · ${money("24.93")}`);
     await next(el, quotes);

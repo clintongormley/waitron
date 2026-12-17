@@ -2502,7 +2502,13 @@ describe("a presented bill on a handheld", () => {
   });
 
   it("Charge sends the whole presented bill to the chosen reader, then shows the document choice", async () => {
-    const { el } = await openPresented();
+    const { el } = await openPresented({
+      pay: vi.fn().mockResolvedValue({
+        outcome: "captured",
+        ticket: ticket(),
+        captureWarning: { requestedAmount: "120.00", reportedAmount: "125.00" },
+      }),
+    });
     const charge = inPresented(el, "[data-quiet-pay-card]");
     expect(text(charge)).toContain(money("120.00"));
     await userEvent.click(charge!);
@@ -2521,6 +2527,7 @@ describe("a presented bill on a handheld", () => {
     expect(vi.mocked(api.collectOrder)).not.toHaveBeenCalled();
     expect(presented(el)).toBeNull();
     expect(documentChoice(el)).not.toBeNull();
+    expect(documentChoice(el)!.captureMessage).toContain(money("125.00"));
   });
 
   it.each([
@@ -5436,7 +5443,7 @@ describe("till-app: a sticker's notice inside the sheet", () => {
     await vi.waitFor(() =>
       expect(text(inDialog(el, "[data-pay-notice]"))).toBe(codeMessage("device.equipment_held")),
     );
-    expect(inDialog(el, "[data-pay-notice]")!.getAttribute("role")).toBe("alert");
+    expect(inDialog(el, ".form-message[role=alert] [data-pay-notice]")).not.toBeNull();
     expect(toast(el).open).toBe(false);
   });
 
@@ -6037,6 +6044,12 @@ describe("till-app: a card the reader has not answered, on a handheld", () => {
       payments: [paymentOf({ ...own, state })],
     });
   const PENDING_REREAD_MS = 5_000;
+  const lateDecline = (el: TillApp) =>
+    text(
+      inDialog(el, "wt-dialog")!.shadowRoot!.querySelector(
+        ".footer .form-message [data-pay-notice]",
+      ),
+    );
   const late = (key: "bill_pay.late_received" | "bill_pay.late_not_charged") =>
     t(key).replace("{amount}", money("40.00").replace(/\s/g, " "));
 
@@ -6787,7 +6800,7 @@ describe("till-app: a card the reader has not answered, on a handheld", () => {
 
         expect(dialog(el)!.taken).toBe(shown);
         expect(dialog(el)!.refusal).toBeNull();
-        expect(text(inDialog(el, "[data-pay-notice]"))).toBe(late("bill_pay.late_not_charged"));
+        expect(lateDecline(el)).toBe(late("bill_pay.late_not_charged"));
         expect(dialog(el)!.notice?.lateDecline).toBe(true);
       },
     );
@@ -7031,7 +7044,7 @@ describe("till-app: a card the reader has not answered, on a handheld", () => {
 
       await tick(el);
 
-      expect(text(inDialog(el, "[data-pay-notice]"))).toBe(late("bill_pay.late_not_charged"));
+      expect(lateDecline(el)).toBe(late("bill_pay.late_not_charged"));
       expect(inDialog(el, "[data-pay-uncertain]")).not.toBeNull();
       expect(dialog(el)!.refusal).toBeNull();
       await press(el, "[data-pay-next]");
@@ -7076,7 +7089,7 @@ describe("till-app: a card the reader has not answered, on a handheld", () => {
 
       await tick(el);
 
-      expect(text(inDialog(el, "[data-pay-notice]"))).toBe(late("bill_pay.late_not_charged"));
+      expect(lateDecline(el)).toBe(late("bill_pay.late_not_charged"));
       expect(text(inDialog(el, "[data-pay-next]"))).toBe(t("bill_pay.next"));
       await press(el, "[data-pay-next]");
       expect(await guestsStillToPay(el)).toBeNull();

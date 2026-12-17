@@ -410,6 +410,7 @@ export class WholeBillPay {
         uncharged = ended.uncharged === true && !this.host.unknownCardOutcome.has(billId);
         if (!uncharged) await this.actions.loadPartyBills();
       } else if (ended?.end === "paid") {
+        this.host.setCaptureWarning(ended.warning ?? null);
         this.actions.result = ended.ticket;
         this.actions.showTicket(
           billId,

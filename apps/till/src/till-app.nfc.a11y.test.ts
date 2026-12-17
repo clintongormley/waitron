@@ -53,20 +53,28 @@ for (const locale of ["en-GB", "es-ES"] as const) {
                 state === "foreign" ? "foreign label" : `waitron-equipment:reader:${READER_ID}`,
               );
             const toast = el.shadowRoot!.querySelector<WtToast>("[data-nfc-notice]")!;
-            await vi.waitFor(() => expect(toast.open).toBe(true));
+            const success = state === "success" || state === "no-printer-role";
+            const banner = () =>
+              el.shadowRoot!.querySelector<HTMLElement>("[data-refusal-stack] wt-banner");
+            await vi.waitFor(() => expect(success ? toast.open : !!banner()).toBe(true));
+            expect(toast.open).toBe(success);
             await toast.updateComplete;
             await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
             expect(window.innerWidth).toBe(width);
-            const box = toast.getBoundingClientRect();
+            const feedback = success ? toast : banner()!;
+            const box = feedback.getBoundingClientRect();
             expect(box.left).toBeGreaterThanOrEqual(0);
             expect(box.right).toBeLessThanOrEqual(width);
             expect(box.top).toBeGreaterThanOrEqual(0);
             expect(box.bottom).toBeLessThanOrEqual(window.innerHeight);
-            expect(
-              toast.shadowRoot!.querySelector(
-                toast.tone === "error" ? '[role="alert"]' : '[role="status"]',
-              )?.textContent,
-            ).toContain(toast.message);
+            if (success)
+              expect(toast.shadowRoot!.querySelector('[role="status"]')?.textContent).toContain(
+                toast.message,
+              );
+            else {
+              expect(feedback.getAttribute("role")).toBe("alert");
+              expect(feedback.textContent?.trim()).toBeTruthy();
+            }
             await expectNoA11yViolations(host);
             await page.screenshot({
               path: `__screenshots__/w102-2/${locale}-${theme}-${width}-${state}.png`,

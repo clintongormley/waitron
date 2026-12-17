@@ -5726,11 +5726,11 @@ describe("till-app: a partly paid order at the counter", () => {
       "till-settlement-document-dialog",
     )!;
     expect(ticket.result.invoiceNumber).toBe("F-0007");
-    const warning = el.shadowRoot!.querySelector<HTMLElement & { open: boolean; message: string }>(
-      "[data-capture-warning]",
-    );
-    expect(warning?.open).toBe(true);
-    expect(warning?.message).toContain(money("50.00"));
+    const warning = ticket
+      .shadowRoot!.querySelector("till-paid-screen")!
+      .querySelector("[slot=message].form-message");
+    expect(text(warning)).toContain(money("120.00"));
+    expect(text(warning)).toContain(money("50.00"));
     expect(vi.mocked(api.listWorkingOrders).mock.calls.length).toBeGreaterThan(listReads);
   });
 
@@ -5947,13 +5947,11 @@ describe("till-app: a partly paid order at the counter", () => {
         "till-settlement-document-dialog",
       ),
     ).not.toBeNull();
-    const warning = el.shadowRoot!.querySelector<
-      HTMLElement & { open: boolean; duration: number; message: string }
-    >("[data-capture-warning]");
-    expect(warning?.open).toBe(true);
-    expect(warning?.duration).toBe(0);
-    expect(warning?.message).toContain(money("120.00"));
-    expect(warning?.message).toContain(money("125.00"));
+    const receipt = el.shadowRoot!.querySelector("till-settlement-document-dialog")!;
+    const warning = receipt.shadowRoot!.querySelector("[slot=footer] .form-message");
+    expect(text(warning)).toContain(money("120.00"));
+    expect(text(warning)).toContain(money("125.00"));
+    expect(el.shadowRoot!.querySelector("wt-toast[data-capture-warning]")).toBeNull();
   });
 
   it("pays a retrieved Counter bill on a reader and starts a new sale from Paid", async () => {
@@ -7644,7 +7642,8 @@ describe("till-app: a bill payment on the card reader", () => {
           expect.anything(),
         );
         expect(inDialog(el, "[data-pay-confirm]")).toBeNull();
-        expect(inDialog(el, "[data-pay-cancel-reader]")).toBeNull();
+        const retry = stopOutcome === "refused";
+        expect(inDialog(el, "[data-pay-cancel-reader]") !== null).toBe(retry);
         const status = inDialog(el, "[data-pay-stop-status]")!.textContent;
         if (stopOutcome === "profile-refusal") {
           expect(status).toContain(t("card_reader.not_set_up"));
@@ -7656,6 +7655,15 @@ describe("till-app: a bill payment on the card reader", () => {
           expect(status).toContain(
             stopOutcome === "requested" ? "Stop requested" : "Could not stop the reader",
           );
+        }
+        if (stopOutcome === "refused") {
+          await press(el, "[data-pay-cancel-reader]");
+          expect(cancelBillReaderPayment).toHaveBeenCalledTimes(2);
+          expect(cancelBillReaderPayment.mock.calls[1]!.slice(0, 2)).toEqual([
+            "wo-4",
+            sent()[0]!.submissionId,
+          ]);
+          expect(takeBillPayment).toHaveBeenCalledOnce();
         }
         const waiting = inDialog(el, "till-card-waiting")!;
         const prompt = waiting.shadowRoot!.querySelector("[data-pay-collecting]");

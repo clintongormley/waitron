@@ -96,7 +96,13 @@ import { deferredButton } from "./bill-pay-deferred.js";
 import { billPayForm, payMethodChoices } from "./bill-pay-form.js";
 import { payInput, payRadio, type PayAmountName } from "./bill-pay-input.js";
 import { payHeading, payScope } from "./bill-pay-scope.js";
-import { payEquipmentRow, payNotice, payScanView, type SheetView } from "./pay-equipment.js";
+import {
+  payEquipmentRow,
+  payNotice,
+  payRefusal,
+  payScanView,
+  type SheetView,
+} from "./pay-equipment.js";
 import {
   cardWaitingView,
   DemoReaderStep,
@@ -224,19 +230,18 @@ export class TillBillPayDialog extends LitElement {
   @property({ attribute: false }) itemsBarred: StringKey | null = null;
   /** A Counter bill with no receipt; read with a `placed` balance. */
   @property({ type: Boolean }) sentWithoutReceipt = false;
-  /** A Counter order: an equal share asks for the people still to pay, where a table's Pay opens
-   * Split equally. */
+  /** Counter asks how many people still owe a share. A table opens Split equally. */
   @property({ type: Boolean }) counter = false;
   /** The printed bill this window paid from was credited, as the till words it; null if not. */
   @property({ attribute: false }) credited: string | null = null;
   @property({ type: Boolean }) tipsEnabled = true;
   @property({ attribute: false }) tipRates: readonly string[] = DEFAULT_TIP_RATES;
-  /** The provider of this device's card reader, which a card is charged on; `none` takes a card on
-   * a separate terminal, keyed by hand. */
+  /** With `none`, staff key in payments taken on a separate terminal. */
   @property() cardReader: CardProvider = "none";
   @property({ type: Boolean }) takesCash = true;
   @property({ attribute: false }) receiptGuests: number | null = null;
   @property({ type: Boolean }) handheld = false;
+  @property({ attribute: false }) itemCapture: BillBalance["captureWarning"] | null = null;
   @property({ attribute: false }) notice: PayNotice | null = null;
   /** On a handheld, whether the profile takes a card on a reader, whether or not one is held. */
   @property({ type: Boolean }) takesReaderCard = false;
@@ -1166,7 +1171,7 @@ export class TillBillPayDialog extends LitElement {
                 ${payCreditNotice(this.credited)} ${view.body}
                 ${readerStopControl(this.#stopControl())}
               </div>
-              ${view.actions}`)
+              ${view.actions} ${this.#warnings("footer")}`)
       }
     </wt-dialog>`;
   }
@@ -1350,7 +1355,7 @@ export class TillBillPayDialog extends LitElement {
       way: !reviewingAmount,
       tip: this.quietTip && (!this.#itemsOnScreen || reviewItems),
     });
-    const line = this.#footLine(feedback);
+    const line = html`${this.#warnings("message")}${this.#footLine(feedback)}`;
     const review = () => {
       if (this.busy || this.#openingQuote() !== quote || !quoted) return;
       this.itemsReview = true;
@@ -1540,6 +1545,10 @@ export class TillBillPayDialog extends LitElement {
     void this.#focusButton("wt-top-bar");
   }
 
+  #warnings(slot?: string) {
+    return html`${payCaptureWarning(this.itemCapture ?? this.balance?.captureWarning, slot)}${payRefusal(this.rowOpen ? null : this.notice, slot)}`;
+  }
+
   #footLine(message: string): TemplateResult {
     return footLine(message, recoveryLink(this.#shownRefusal));
   }
@@ -1549,7 +1558,7 @@ export class TillBillPayDialog extends LitElement {
       value: this.typedAmountValue,
       ownReceipt: this.ownReceipt,
       decline: this.notice?.lateDecline ? this.notice.message : this.#late,
-      notices: this.#notices(this.#held(), !this.notice?.lateDecline),
+      notices: html`${this.#notices(this.#held())}${payCaptureWarning(this.itemCapture ?? this.balance?.captureWarning)}${this.notice?.lateDecline ? nothing : payRefusal(this.notice)}`,
       feedback: this.#footLine(this.#messages.bottom()),
       back: () => this.#backFromChild("amount"),
       type: (value) => {
@@ -1658,6 +1667,7 @@ export class TillBillPayDialog extends LitElement {
       back: this.#paidStep ? () => this.#backFromChild("paid") : undefined,
       fullInvoice: this.savedInvoice !== null,
       notices: this.#notices(),
+      warnings: this.#warnings("message"),
       close: () => this.#requestClose(),
     };
     if (part !== undefined)
@@ -1890,7 +1900,6 @@ export class TillBillPayDialog extends LitElement {
   ): (TemplateResult | typeof nothing)[] {
     return [
       payCreditNotice(this.credited),
-      payCaptureWarning(this.balance?.captureWarning),
       refundNotice(this.refunded),
       ...between,
       notice ? payNotice(this.notice) : nothing,
@@ -1927,6 +1936,7 @@ export class TillBillPayDialog extends LitElement {
     };
     const shown = {
       refusal: this.#messages.cash(),
+      warnings: this.#warnings("message"),
       notices: this.#noticeList([
         this.#held(),
         quote?.preview ? itemsReceiptWarning(quote.preview, this) : nothing,
@@ -2331,6 +2341,7 @@ export class TillBillPayDialog extends LitElement {
           (receiptIncomplete ? codeMessage("bill.allocation_changed") : ""),
       recovery: recoveryLink(this.#shownRefusal),
       notice: this.notice,
+      capture: payCaptureWarning(this.itemCapture ?? this.balance?.captureWarning, "message"),
       busy: this.busy,
       ready: preview !== null && this.#manualCard() !== undefined && !receiptIncomplete,
       row: this.#landscape.matches,

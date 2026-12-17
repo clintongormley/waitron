@@ -3307,11 +3307,11 @@ describe("till-app: Pay for items by card reader, after no answer, and at the Co
       await flush(el);
 
       expect(dialog(el)).not.toBeNull();
-      const warning = el.shadowRoot!.querySelector<
-        HTMLElement & { open: boolean; message: string }
-      >("[data-capture-warning]");
-      expect(warning?.open).toBe(true);
-      expect(warning?.message).toContain(money("25.00"));
+      const warning = inDialog(el, "wt-dialog")!.shadowRoot!.querySelector(
+        ".footer .form-message [data-capture-warning]",
+      );
+      expect(text(warning)).toContain(money("30.00"));
+      expect(text(warning)).toContain(money("25.00"));
     });
 
     it("at the Counter Items takes the edit read at cash Continue, after the opening quote", async () => {

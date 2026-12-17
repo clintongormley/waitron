@@ -912,6 +912,8 @@ What each element sends, and what its code does not show at a glance:
   `FloorRefusalBox` can place the app’s boxes and the floor’s own message together. Close uses a thin
   16 px mark and a 44 px target. If a till refusal is transient, its `RefusalBox` clear callback
   returns `false` so it preserves the last closed app error.
+  Pass additional refusals to `RefusalBox.render` after `tabCovered`. Give each its own `value`,
+  message (`said`) and optional `close` callback. Pay uses the notice or amount warning as its value.
   For a board or schedule, include `localRefusalStyles` and pass each `refusalBox` to `localRefusals`. Give each box a `close` callback and a `resting` target for focus.
   `holds` says what its message slot holds. `sentence`, the default, is one message, however many
   sentences, with or without a link: the warning sign and Close are centred on the box, and the words
