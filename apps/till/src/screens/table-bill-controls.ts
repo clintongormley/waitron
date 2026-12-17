@@ -1,5 +1,8 @@
 import { cancelledRefundAmount } from "../state/bill-payment.js";
 import type { BillBalance } from "../api/payments-api.js";
+import type { CurrentOrders } from "../api/kitchen-api.js";
+import { orderAlert } from "../state/order-alerts.js";
+import { alertWords } from "../widgets/order-alert.js";
 import { orderBillSheet, orderBillSheetStyles, billActionRow } from "./order-bill-sheet.js";
 import { type TemplateResult, css, html, nothing } from "lit";
 import "@waitron/ui/src/components/wt-icon.js";
@@ -83,6 +86,7 @@ function billUnsentDetails(
 
 export interface BillSwitcherOptions {
   balance: BillBalance | null;
+  orders?: CurrentOrders | null;
   party: TableParty | null;
   /** The floor, for the full table names in the picker. */
   tables: readonly TableState[];
@@ -115,6 +119,12 @@ export function billSwitcher(options: BillSwitcherOptions): TemplateResult | typ
     bill.workingOrderId === billId ? owes(bill, options.shownOwes, options.balance) : owes(bill);
   const tables = tablesLabel(party.tableIds, options.tables) || party.displayName;
   const heading = `${t("table.bills_title")} · ${tables}`;
+  const alert = (id: string) => {
+    const wait = orderAlert(
+      options.orders?.courseLateness?.filter((item) => item.workingOrderId === id),
+    );
+    return wait ? alertWords(wait, Date.now()) : nothing;
+  };
   const marked = othersUnsent(bills, party, billId, options.personId);
   return html`<wt-row-actions
     slot="title"
@@ -149,6 +159,7 @@ export function billSwitcher(options: BillSwitcherOptions): TemplateResult | typ
             <wt-icon data-row-check name="check" size="lg" aria-hidden="true"></wt-icon>
             <wt-menu-row label=${billLabel(bill)} .value=${owedBy(bill)} .check=${isPaid(bill)}>
             </wt-menu-row>
+            ${alert(bill.workingOrderId)}
             ${billUnsentDetails(bill, party, marked.includes(bill), options.personId)}
           </button>`,
       )}
@@ -271,7 +282,14 @@ export const billControlStyles = css`
   .bill-switcher-menu [data-new-bill][aria-disabled="true"] > wt-icon {
     color: inherit;
   }
-  .bill-switcher-menu :is(.bill-row-unsent, .bill-unsent-mark) {
+  .bill-switcher-menu [data-course-alert] {
+    color: var(--wt-color-warning);
+    font-weight: var(--wt-font-weight-bold);
+  }
+  .bill-switcher-menu [data-course-alert="forgotten"] {
+    color: var(--wt-color-danger);
+  }
+  .bill-switcher-menu :is(.bill-row-unsent, .bill-unsent-mark, [data-course-alert]) {
     grid-column: 2;
     margin-inline: var(--wt-space-2) var(--wt-space-4);
     padding-block-end: var(--wt-space-1);

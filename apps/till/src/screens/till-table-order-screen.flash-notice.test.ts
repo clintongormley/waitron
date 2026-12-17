@@ -20,14 +20,14 @@ afterEach(async () => {
   await page.viewport(...before);
 });
 
-async function phoneWithForgottenOrder() {
-  const forgotten = seated({ timingBand: "forgotten" });
+async function phoneWithReadyDish() {
+  const ready = seated({ readyToServe: 1 });
   const { el } = await mount({
     currentOrders: current(),
     groups,
     now,
-    tables: [forgotten],
-    party: forgotten.party,
+    tables: [ready],
+    party: ready.party,
   });
   await resized(el);
   await showView(el, "order", { scripted: true });
@@ -55,9 +55,9 @@ function middle(element: Element) {
   return { x: box.left + box.width / 2, y: box.top + box.height / 2 };
 }
 
-it("on a phone, a tap at the forgotten-order notice's close just after it closes itself serves nothing", async () => {
+it("on a phone, a tap at the ready-dish notice's close just after it closes itself serves nothing", async () => {
   vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
-  const { el, notice, close, panel, serves } = await phoneWithForgottenOrder();
+  const { el, notice, close, panel, serves } = await phoneWithReadyDish();
   const spot = middle(close);
   const serveAll = panel.shadowRoot!.querySelector("[data-serve-all]")!.getBoundingClientRect();
   expect(spot.y, "the notice's close sits over Serve all").toBeGreaterThan(serveAll.top);
@@ -78,7 +78,7 @@ it("on a phone, a tap at the forgotten-order notice's close just after it closes
 
 it("on a phone, a tap at the notice's close just after a new reading of the tables clears it serves nothing", async () => {
   vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
-  const { el, notice, close, panel, serves } = await phoneWithForgottenOrder();
+  const { el, notice, close, panel, serves } = await phoneWithReadyDish();
   const spot = middle(close);
 
   el.tables = [seated({ timingBand: "fresh" })];
@@ -103,7 +103,7 @@ it("on a phone, a tap at the notice's close just after a new reading of the tabl
 
 it("on a phone, the notice's close still closes it, and Serve all tapped directly serves", async () => {
   vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
-  const { el, notice, close, panel, serves } = await phoneWithForgottenOrder();
+  const { el, notice, close, panel, serves } = await phoneWithReadyDish();
   await userEvent.click(close);
   await notice.updateComplete;
   expect(notice.open).toBe(false);

@@ -1,3 +1,6 @@
+import type { OrderAlert } from "../state/order-alerts.js";
+import { alertWords } from "./order-alert.js";
+type BillLink = { wait: OrderAlert; label: string; open(id: string): void };
 import { LitElement, css, html, nothing } from "lit";
 import { customElement, property } from "lit/decorators.js";
 import { type WtToast, baseStyles } from "@waitron/ui";
@@ -14,7 +17,6 @@ import {
   readyText,
   type PinLook,
 } from "../state/floor-look.js";
-import { lateBand } from "../state/table-precedence.js";
 import {
   signalOf,
   tableWarning,
@@ -47,7 +49,6 @@ function flashMessage(rows: readonly TableState[]): string {
   const ready = Math.max(...rows.map(readyCount));
   const parts: string[] = [];
   if (ready > 0) parts.push(readyText(ready));
-  if (rows.some((row) => lateBand(row) === "forgotten")) parts.push(t("table.flash_forgotten"));
   if (rows.some((row) => signalOf(row.signals, "bill_requested")))
     parts.push(t("signal.bill_requested"));
   return parts.join(" · ");
@@ -77,6 +78,16 @@ export const tableWarningBandStyles = css`
   }
   .table-warning-band[data-fill="ready"] {
     background: var(--wt-color-tab-ready-tint);
+  }
+  button.table-warning-band {
+    width: 100%;
+    border: 0;
+    font: inherit;
+    font-weight: var(--wt-font-weight-bold);
+    min-height: var(--wt-tap-min);
+    justify-content: space-between;
+    text-align: start;
+    cursor: pointer;
   }
   .table-warning-band > span {
     display: inline-flex;
@@ -108,10 +119,11 @@ export function tableWarningBand(
   now: number,
   canAnswer: boolean,
   pending: ReadonlySet<string> = new Set(),
+  link?: BillLink,
 ) {
   const primary = pinLook(tables, now);
   const { fill, top } = primary;
-  if (!showsTableWarningBand(fill)) return nothing;
+  if (!link && !showsTableWarningBand(fill)) return nothing;
   const target = tables
     .flatMap((table) => {
       const warning = table.party === null ? undefined : tableWarning(table.signals);
@@ -120,7 +132,22 @@ export function tableWarningBand(
     .sort((a, b) => Date.parse(a.warning.dueAt) - Date.parse(b.warning.dueAt))[0];
   const answers = canAnswer ? target : undefined;
   return html`<div class="table-warning-bands">
-    ${warningStrip(primary, top === "table-warning" ? answers : undefined)}
+    ${
+      link
+        ? html`<button
+            type="button"
+            class="table-warning-band"
+            data-table-warning-band
+            data-keep-open
+            data-fill=${link.wait.band === "forgotten" ? "danger" : "warning"}
+            @click=${() => link.open(link.wait.workingOrderId)}
+          >
+            <span>${link.label} · ${alertWords(link.wait, now)}</span
+            ><wt-icon name="chevron-right" aria-hidden="true"></wt-icon>
+          </button>`
+        : nothing
+    }
+    ${showsTableWarningBand(fill) ? warningStrip(primary, top === "table-warning" ? answers : undefined) : nothing}
     ${
       top === "table-warning" || target === undefined
         ? nothing
@@ -188,6 +215,8 @@ export class TillTableWarningBand extends LitElement {
   @property({ attribute: false }) canAnswerWarnings = false;
   @property({ attribute: false }) answeringWarnings: ReadonlySet<string> = new Set();
 
+  @property({ attribute: false }) courseWaitsShown = false;
+  @property({ attribute: false }) otherBill?: BillLink;
   #timer?: ReturnType<typeof setTimeout>;
 
   override connectedCallback(): void {
@@ -206,23 +235,32 @@ export class TillTableWarningBand extends LitElement {
       this.removeAttribute("data-warning-visible");
       return nothing;
     }
-    const tables = partyRows(this.tables, this.party);
+    const rows = partyRows(this.tables, this.party);
+    const tables = this.courseWaitsShown
+      ? rows.map((row) => ({
+          ...row,
+          timingBand: "fresh" as const,
+          signals: row.signals.filter((signal) => signal.kind !== "long_wait"),
+        }))
+      : rows;
     const now = Date.now();
     const next = Math.min(...tables.map((table) => nextMapJobMinute(table, now, "table-warning")));
     if (this.isConnected && Number.isFinite(next))
       this.#timer = setTimeout(() => this.requestUpdate(), delayUntil(next));
-    const band = tableWarningBand(tables, now, this.canAnswerWarnings, this.answeringWarnings);
+    const band = tableWarningBand(
+      tables,
+      now,
+      this.canAnswerWarnings,
+      this.answeringWarnings,
+      this.otherBill,
+    );
     this.toggleAttribute("data-warning-visible", band !== nothing);
     return band;
   }
 }
 
-export function tableStatusNotice(tables: TableState[], party: TableParty | null, wide = false) {
-  return html`<till-table-status
-    slot=${wide ? "action" : nothing}
-    .tables=${tables}
-    .party=${party}
-  ></till-table-status>`;
+export function tableStatusNotice(tables: TableState[], party: TableParty | null) {
+  return html`<till-table-status .tables=${tables} .party=${party}></till-table-status>`;
 }
 
 /** How long a closed notice's spot keeps taking taps, so one aimed at its close as the notice

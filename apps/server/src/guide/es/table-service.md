@@ -760,6 +760,9 @@ Para cambiar cuánto tiempo puede pasar sin actividad, ajusta **Mesa sin activid
 
 ## Marchar un grupo en espera {#held-course-warning}
 
+Busca **Retraso** u **Olvidado** junto al nombre del grupo, incluso si está plegado.
+Si hay otra cuenta en espera, toca su aviso debajo del nombre de la mesa para abrirla.
+
 Toca **Servir todo** en el encabezado de un grupo enviado cuando hayas servido todos sus platos.
 Busca **Marchar platos principales** u otro grupo en espera en **Mesas**. Abre el pedido de la mesa y
 busca el aviso justo encima de ese grupo. Toca **Marchar** para enviarlo a cocina o

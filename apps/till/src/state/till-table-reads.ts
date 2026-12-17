@@ -234,7 +234,7 @@ export class TillTableReads {
     }
   }
 
-  async rereadOpenTableOrder(timed = false, printOnly = false): Promise<void> {
+  async rereadOpenTableOrder(timed = false, printOnly = false, waitsOnly = false): Promise<void> {
     const partyId = this.nav.orderParty()?.id;
     const billId = this.nav.activeTabId();
     if (
@@ -253,6 +253,26 @@ export class TillTableReads {
       this.nav.isConnected() &&
       !this.host.hasLeftOrder(billId, visit) &&
       !this.host.hasLeftParty(partyId, sent);
+    if (waitsOnly) {
+      const shown = this.nav.orderScreen()?.currentOrders;
+      if (
+        !shown ||
+        ![...shown.ungrouped, ...shown.groups.flatMap((group) => group.rows)].some(
+          (row) => row.servedAt === null && (row.released || row.requestedAt !== null),
+        )
+      )
+        return;
+      const read = this.groupsRead;
+      const orders = await this.#readCurrentOrders();
+      if (
+        orders &&
+        current() &&
+        read === this.groupsRead &&
+        shown === this.nav.orderScreen()?.currentOrders
+      )
+        this.host.setOrders(orders);
+      return;
+    }
     const read = ++this.groupsRead;
     if (printOnly) {
       const answer = await this.#readGroups();

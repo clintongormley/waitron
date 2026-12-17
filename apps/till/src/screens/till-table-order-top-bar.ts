@@ -3,13 +3,13 @@ import type { PartyAllergyRead } from "@waitron/module";
 import { inInertTree } from "@waitron/ui";
 import type { PartyBill } from "../api/floor-api.js";
 import { countText, t } from "../i18n/t.js";
-import { overpaidOf } from "../state/bill-state.js";
+import { orderAlert } from "../state/order-alerts.js";
+import { billLabel, overpaidOf } from "../state/bill-state.js";
 import type { FloorPartyAction } from "../state/floor-job-actions.js";
 import type { OrderSelection } from "../state/order-selection.js";
 import { billRequestOf } from "../state/table-signals.js";
 import type { WorkingOrderStore } from "../state/working-order.js";
 import type { MenuPick } from "../widgets/menu-browser.js";
-import { tableStatusNotice } from "../widgets/table-status.js";
 import { billActionRow } from "./order-bill-sheet.js";
 import { orderTopBar } from "./order-column.js";
 import { billSwitcher } from "./table-bill-controls.js";
@@ -90,6 +90,34 @@ export class TableOrderTopBar {
     });
   }
 
+  readonly switchBill = (workingOrderId: string) =>
+    this.options.actionWindow().leavingActions(() =>
+      this.options.dispatch("switch-bill", {
+        workingOrderId,
+        keepOrder: true,
+      } satisfies SwitchBillDetail),
+    );
+
+  warnings() {
+    const { host } = this.options;
+    const bills = this.options.shownBills();
+    const orders = host.currentOrders;
+    const waits = orders?.courseLateness?.filter((wait) =>
+      bills.some((bill) => bill.workingOrderId === wait.workingOrderId),
+    );
+    const other = orderAlert(waits?.filter((wait) => wait.workingOrderId !== host.orderId));
+    const bill = bills.find((item) => item.workingOrderId === other?.workingOrderId);
+    const course = orders?.retainedCourses.find((item) => item.id === other?.courseId);
+    return html`<till-table-warning-band
+      .tables=${host.tables}
+      .party=${host.party}
+      .canAnswerWarnings=${host.canAnswerWarnings}
+      .answeringWarnings=${host.answeringWarnings}
+      .courseWaitsShown=${!!waits?.length}
+      .otherBill=${other && bill ? { wait: other, label: [billLabel(bill), course?.name].filter(Boolean).join(" · "), open: this.switchBill } : undefined}
+    ></till-table-warning-band>`;
+  }
+
   #billPicker(): TemplateResult | typeof nothing {
     const draft = this.options.draftStore();
     const hideAmount =
@@ -111,13 +139,8 @@ export class TableOrderTopBar {
       shownOwes: hideAmount ? null : this.options.pay().payEstimate(draft),
       newBillBusy: this.options.host.newBillBusy,
       place: () => this.options.placeOrderPanels(),
-      onSwitch: (workingOrderId) =>
-        this.options.actionWindow().leavingActions(() =>
-          this.options.dispatch("switch-bill", {
-            workingOrderId,
-            keepOrder: true,
-          } satisfies SwitchBillDetail),
-        ),
+      onSwitch: this.switchBill,
+      orders: this.options.host.currentOrders,
       onNewBill: () =>
         this.options.actionWindow().leavingActions(() => this.options.dispatch("new-bill", {})),
     });
@@ -161,7 +184,7 @@ export class TableOrderTopBar {
     ></wt-selecting-header>`;
   }
 
-  orderTopBar(inert: boolean, columns: boolean): TemplateResult {
+  orderTopBar(inert: boolean): TemplateResult {
     const party = this.options.host.party;
     const bill =
       party === null
@@ -204,7 +227,6 @@ export class TableOrderTopBar {
         bill === undefined
           ? tableMenu
           : this.options.billDocuments().actions(bill, tableMenu, this.#newBillAction()),
-      notice: columns ? tableStatusNotice(this.options.host.tables, party, true) : nothing,
     });
   }
 

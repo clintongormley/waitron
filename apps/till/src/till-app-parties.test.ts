@@ -1,4 +1,5 @@
 import { sheetRefusal } from "./widgets/test-helpers.js";
+import { sentCurrent, sentDish } from "../test/sent-row-fixtures.js";
 import { discardUnsavedLeave } from "../test/bill-pay-app.js";
 import { NFC_EQUIPMENT } from "../test/equipment-nfc.js";
 import type { TillNoticeStrip } from "./widgets/notice-strip.js";
@@ -4155,6 +4156,36 @@ describe("A803 bill gone: a bills read no longer holds the bill on screen", () =
     await new Promise((resolve) => setTimeout(resolve, DRAFT_SAVE_DELAY_MS + 50));
     await flush(el);
   }
+
+  it("saves the draft on Bill 1 when the Forgotten link opens Bill 2", async () => {
+    const orders = sentCurrent([sentDish("tea", { workingOrderId: "wo-check" })]);
+    orders.courseLateness = [
+      {
+        workingOrderId: "wo-check",
+        groupId: null,
+        courseId: null,
+        band: "forgotten",
+        waitingSince: new Date(Date.now() - 16 * 60_000).toISOString(),
+      },
+    ];
+    const { el } = await mountApp({
+      getPartyBills: vi.fn().mockResolvedValue([tabBill, checkBill]),
+      readCurrentOrders: vi.fn().mockResolvedValue(orders),
+    });
+    const order = await openPartyTable(el);
+    await showView(order, "order", { ifShown: true });
+    const before = vi.mocked(drafts.saveDraft).mock.calls.length;
+    partyDraft(order).addProduct(dish, "1");
+    await flush(el);
+    const link = order
+      .shadowRoot!.querySelector("till-table-warning-band")!
+      .shadowRoot!.querySelector("button")!;
+    expect(link.textContent).toContain("Bill 2");
+    await userEvent.click(link);
+    await expect.poll(() => tableOrder(el)?.orderId).toBe("wo-check");
+    await expect.poll(() => savesSince(before).at(-1)).toEqual(["wo-4", ["flan"]]);
+    expect(partyDraft(tableOrder(el)!).lineCount).toBe(0);
+  });
 
   async function onBillTwo(bills: ReturnType<typeof vi.fn>, more: Record<string, unknown> = {}) {
     const mounted = await mountApp({ getPartyBills: bills, ...more });

@@ -58,6 +58,15 @@ export const sentOrdersStyles = [
       color: var(--wt-color-text-muted);
       font-weight: var(--wt-font-weight-medium);
     }
+    [data-course-alert] {
+      color: var(--wt-color-warning);
+      font-weight: var(--wt-font-weight-bold);
+      text-transform: none;
+      letter-spacing: normal;
+    }
+    [data-course-alert="forgotten"] {
+      color: var(--wt-color-danger);
+    }
     .course-name {
       font-weight: var(--wt-font-weight-bold);
       color: var(--wt-color-text);

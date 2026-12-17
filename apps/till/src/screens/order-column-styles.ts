@@ -62,7 +62,6 @@ export const orderColumnStyles = css`
 
   /* A 0% basis is the content's height where the box holding the screen has no set height. */
   .screen.columns {
-    /* The top-bar notice anchors to the order dock. */
     position: relative;
     flex: 1 1 0%;
     min-height: 0;
@@ -106,6 +105,8 @@ export const orderColumnStyles = css`
     grid-row: 1;
     position: static;
     margin: 0;
+  }
+  .columns .head-actions {
     --order-status-notice-start: auto;
     --order-status-notice-end: calc(var(--order-dock-height, 0px) + var(--wt-space-2));
     --order-status-notice-width: max-content;

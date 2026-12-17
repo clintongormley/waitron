@@ -2217,3 +2217,25 @@ it("ignores both a tap and a hold on a busy sent list", async () => {
   await new Promise(requestAnimationFrame);
   expect(ticks).toEqual([]);
 });
+
+it("shows Late then Forgotten on the folded course and clears it with the wait", async () => {
+  const data = current([row("tea")]);
+  const wait = { workingOrderId: "b1", groupId: null, courseId: null, waitingSince: at(48) };
+  const el = await mount(
+    { ...data, courseLateness: [{ ...wait, band: "overdue" }] },
+    { hasDraft: true },
+  );
+  const title = () => text(find(el, "[data-section-title]"));
+  expect(title()).toBe("Late 12 min");
+  expect(find(el, ".course-count")).toBeTruthy();
+  el.now = now + 11 * 60_000;
+  el.snapshot = {
+    ...el.snapshot!,
+    current: { ...data, courseLateness: [{ ...wait, band: "forgotten" }] },
+  };
+  await el.updateComplete;
+  expect(title()).toBe("Forgotten 23 min");
+  el.snapshot = { ...el.snapshot!, current: data };
+  await el.updateComplete;
+  expect(title()).not.toMatch(/Forgotten|Late/);
+});

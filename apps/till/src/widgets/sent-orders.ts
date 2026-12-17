@@ -32,7 +32,8 @@ import { optionNames } from "./option-snapshot.js";
 import { courseNamesText, groupName, headingName } from "./group-name.js";
 import { nutritionIcons } from "./nutrition-icons.js";
 import { nutritionDietLabels } from "../diet-labels.js";
-import { sentCompanion, sentRow, sentRowDiscounts, sentStateWords } from "./sent-row.js";
+import { courseState } from "./order-alert.js";
+import { sentCompanion, sentRow, sentRowDiscounts } from "./sent-row.js";
 import {
   OpenSentRow,
   type RowPortions,
@@ -350,7 +351,10 @@ export class TillSentOrders extends LitElement {
     const sections = this.#model()?.sections ?? [];
     const ready = sections.some((section) => section.rows.some((row) => row.state === "ready"));
     const untilDone = this.courseCompletion.next - performance.now();
-    const delay = Math.min(untilDone, ready ? 20_000 : Infinity);
+    const delay = Math.min(
+      untilDone,
+      ready || this.#current()?.courseLateness?.length ? 20_000 : Infinity,
+    );
     if (Number.isFinite(delay)) this.#ageTimer = setTimeout(() => this.requestUpdate(), delay);
     const dueAt = reminderDueAt(this.#current()?.reminder);
     if (Number.isFinite(dueAt)) {
@@ -740,20 +744,17 @@ export class TillSentOrders extends LitElement {
   #marks(row: CurrentOrderRow): TemplateResult {
     return html`${nutritionIcons(row.nutrition?.allergens, nutritionDietLabels(undefined, row.nutrition?.dietaryDeclarations))}${this.coursePrices === undefined ? setMenuTag(this.#setMenuDishes.get(row.lineId)?.price) : nothing}${allergyMark(this.allergy, { kind: "working", id: row.lineId })}`;
   }
-  #courseNames(section: SentSection): string {
-    const names = this.#model()?.courseNames;
-    return courseNamesText(section.title.courseIds.map((id) => names?.get(id)));
-  }
   #sectionName(section: SentSection): string {
     const held = isHeld(section) ? this.heldNames.get(section.group!.id) : undefined;
-    return held ?? this.#courseNames(section);
+    const names = this.#model()?.courseNames;
+    return held ?? courseNamesText(section.title.courseIds.map((id) => names?.get(id)));
   }
   #title(section: SentSection): TemplateResult {
     const names = headingName(this.#sectionName(section));
-    const { state, firedAt } = section.title;
+    const { state } = section.title;
     const waiting = this.#waitingForPayment(section);
     const separator = !waiting && state === "fired" ? " ·\u00a0" : "\u00a0· ";
-    return html`${names === "" ? nothing : html`<span class="course-name">${names}</span>${separator}`}${waiting ? t("table.awaiting_payment") : sentStateWords(state, firedAt, this.#heldNow())}`;
+    return html`${names === "" ? nothing : html`<span class="course-name">${names}</span>${separator}`}${waiting ? t("table.awaiting_payment") : courseState(section, this.#current()?.courseLateness, this.#heldNow())}`;
   }
   #waitingForPayment(section: SentSection): boolean {
     return this.tablePayFirst && section.group === null && section.rows.some(rowAwaitsPayment);

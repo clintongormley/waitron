@@ -2,7 +2,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { cleanupWidgets, mountWidget } from "./test-helpers.js";
 import { noOrderWarning } from "../../test/table-warning.js";
 import { setLocale } from "../i18n/t.js";
-import { en } from "../i18n/strings.js";
 import { CLOSED_NOTICE_GUARD_MS } from "./table-status.js";
 import type { TillTableStatus, TillTableWarningBand } from "./table-status.js";
 import { warningAnswerKey } from "../state/warning-replies.js";
@@ -284,24 +283,24 @@ describe("till-table-status", () => {
     expect(toast(el)!.message).toBe("1 listo");
   });
 
-  it("says a forgotten order", async () => {
+  it("does not flash for a forgotten order", async () => {
     const p = party();
     const { el } = await mount({ party: p, tables: [row(p, { timingBand: "forgotten" })] });
     await settled(el);
-    expect(toast(el)!.open).toBe(true);
-    expect(toast(el)!.message).toBe("Forgotten order");
+    expect(toast(el)!.open).toBe(false);
+    expect(toast(el)!.message).toBe("");
   });
 
-  it("the notice says a forgotten order from the wait signal when the band has not caught up", async () => {
+  it("a forgotten wait signal leaves Bill requested alone in the notice", async () => {
     const p = party();
     const forgotten = { kind: "long_wait" as const, band: "forgotten" as const };
     const { el } = await mount({
       party: p,
-      tables: [row(p, { timingBand: "fresh", signals: [forgotten] })],
+      tables: [row(p, { timingBand: "fresh", signals: [forgotten, billRequested] })],
     });
     await settled(el);
     expect(toast(el)!.open).toBe(true);
-    expect(toast(el)!.message).toBe(en["table.flash_forgotten"]);
+    expect(toast(el)!.message).toBe("Bill requested");
   });
 
   it("flashes nothing when nothing is urgent", async () => {
@@ -420,10 +419,10 @@ describe("till-table-status", () => {
 
     const other = party({ id: "p2" });
     el.party = other;
-    el.tables = [row(other, { timingBand: "forgotten" })];
+    el.tables = [row(other, { readyToServe: 1 })];
     await settled(el);
     expect(toast(el)!.open).toBe(true);
-    expect(toast(el)!.message).toBe("Forgotten order");
+    expect(toast(el)!.message).toBe("1 ready");
   });
 
   it("closes the notice when the next party has nothing to flash", async () => {
@@ -502,3 +501,26 @@ for (const theme of ["light", "dark"] as const) {
     });
   }
 }
+
+it("leaves Bill requested and both Check answers when courses show the delay", async () => {
+  const p = party();
+  const { el } = await mountBand({
+    party: p,
+    canAnswerWarnings: true,
+    courseWaitsShown: true,
+    tables: [
+      row(p, {
+        timingBand: "forgotten",
+        signals: [
+          billRequested,
+          { kind: "long_wait", band: "forgotten" },
+          { kind: "quiet_table", dueAt: new Date().toISOString() },
+        ],
+      }),
+    ],
+  });
+  const strips = el.shadowRoot!.querySelectorAll("[data-table-warning-band]");
+  expect(strips[0]!.textContent).toContain("Bill requested");
+  expect(strips[1]!.textContent).toContain("Check the table");
+  expect(strips[1]!.querySelectorAll("wt-button")).toHaveLength(2);
+});

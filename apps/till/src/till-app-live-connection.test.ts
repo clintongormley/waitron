@@ -1,3 +1,4 @@
+import { sentCurrent, sentDish } from "../test/sent-row-fixtures.js";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { cleanupWidgets } from "./widgets/test-helpers.js";
 import { currentLocale, setLocale } from "./i18n/t.js";
@@ -574,3 +575,46 @@ it.each(["focus", "visibilitychange"])(
     }
   },
 );
+
+it("refreshes waiting courses while connected without rereading drafts and stops after service", async () => {
+  const stream = liveReadFixture();
+  const dish = sentDish("tea", { workingOrderId: "wo-4" });
+  const data = sentCurrent([dish]);
+  const wait = {
+    workingOrderId: "wo-4",
+    groupId: null,
+    courseId: null,
+    waitingSince: dish.firedAt!,
+  };
+  data.courseLateness = [{ ...wait, band: "overdue" }];
+  const { el } = await mountApp({
+    readLiveEvents: stream.read,
+    readCurrentOrders: vi.fn().mockResolvedValue(data),
+  });
+  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"], shouldAdvanceTime: true });
+  const order = await openTable(el);
+  stream.event("ready");
+  await flush(el);
+  expect(order.currentOrders?.courseLateness?.[0]?.band).toBe("overdue");
+  const drafts = api.listDrafts!.mock.calls.length;
+  api.readCurrentOrders!.mockResolvedValue({
+    ...data,
+    courseLateness: [{ ...wait, band: "forgotten" }],
+  });
+  await vi.advanceTimersByTimeAsync(15_000);
+  stream.event("keepalive");
+  await flush(el);
+  expect(order.currentOrders?.courseLateness?.[0]?.band).toBe("forgotten");
+  expect(api.listDrafts).toHaveBeenCalledTimes(drafts);
+  api.readCurrentOrders!.mockResolvedValue(
+    sentCurrent([{ ...dish, servedAt: dish.firedAt, servedQuantity: "1.000" }]),
+  );
+  await vi.advanceTimersByTimeAsync(15_000);
+  stream.event("keepalive");
+  await flush(el);
+  expect(order.currentOrders?.courseLateness).toBeUndefined();
+  const reads = api.readCurrentOrders!.mock.calls.length;
+  await vi.advanceTimersByTimeAsync(15_000);
+  stream.event("keepalive");
+  expect(api.readCurrentOrders).toHaveBeenCalledTimes(reads);
+});
