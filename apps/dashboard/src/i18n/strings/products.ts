@@ -294,10 +294,8 @@ export const catalanProducts = {
   "add_to_menus.shared": "També a {menus}",
   "add_to_menus.shared_note":
     "Si afegeixes un producte aquí, també s’afegeix a totes les cartes que inclouen aquesta carta.",
-  "add_to_menus.load_error":
-    "S’ha desat {name}, però les cartes no s’han pogut carregar i no s’ha afegit a cap.",
-  "add_to_menus.failed":
-    "S’ha desat {name}, però no s’ha pogut afegir a tots els llocs seleccionats.",
+  "add_to_menus.load_error": "S’ha desat {name}, però no s’ha afegit a cap carta.",
+  "add_to_menus.failed": "No s’ha pogut afegir {name} a {place}. {reason}",
   "add_to_menus.none_chosen": "No has triat cap lloc.",
   "add_to_menus.confirm": "Afegeix a les cartes",
   "add_to_menus.skip": "Omet",
@@ -433,10 +431,8 @@ export const valencianProducts = {
     "S’ha guardat {name}. Tria on va a les cartes o omet este pas i afig-lo més avant des de «Cartes».",
   "add_to_menus.shared_note":
     "Si afiges un producte ací, també s’afig a totes les cartes que inclouen esta carta.",
-  "add_to_menus.load_error":
-    "S’ha guardat {name}, però les cartes no s’han pogut carregar i no s’ha afegit a cap.",
-  "add_to_menus.failed":
-    "S’ha guardat {name}, però no s’ha pogut afegir a tots els llocs seleccionats.",
+  "add_to_menus.load_error": "S’ha guardat {name}, però no s’ha afegit a cap carta.",
+  "add_to_menus.failed": "No s’ha pogut afegir {name} a {place}. {reason}",
   "add_to_menus.confirm": "Afig a les cartes",
   "help.products.keep_variant":
     "Conserva esta variant. Si no la conserves, s’elimina quan guardes el producte.",

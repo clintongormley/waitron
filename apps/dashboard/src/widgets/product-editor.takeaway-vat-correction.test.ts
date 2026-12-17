@@ -222,6 +222,12 @@ it("puts a refused download on the line in its code's words", async () => {
   await record(el);
   downloadButton(el)!.click();
   await settled(el);
+  const message = downloadButton(el)!.previousElementSibling!;
+  const bounds = message.getBoundingClientRect();
+  expect(bounds.top - message.previousElementSibling!.getBoundingClientRect().bottom).toBeCloseTo(
+    16,
+  );
+  expect(downloadButton(el)!.getBoundingClientRect().top - bounds.bottom).toBeCloseTo(12);
   expect(recordedError(el)).toBe(codeMessage("authorization.not_permitted"));
   expect(downloadButton(el)!.loading).toBe(false);
   expect(recordedLine(el)).toBe(RECORDED);

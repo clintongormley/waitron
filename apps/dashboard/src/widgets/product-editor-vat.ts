@@ -410,7 +410,10 @@ export const takeawayVatScheduleStyles = css`
     align-items: center;
     gap: var(--wt-space-3);
   }
-  .takeaway-vat-changes p {
+  .takeaway-vat-changes .form-message {
+    --wt-form-message-margin: var(--wt-space-2) 0 var(--wt-space-1);
+  }
+  .takeaway-vat-changes p:not(.form-message) {
     margin: 0;
   }
   .takeaway-vat-recorded {

@@ -4618,9 +4618,7 @@ describe("menu-screen", () => {
       expect(api.updateProductEditor).not.toHaveBeenCalled();
       expect(step(el).open).toBe(true);
       const alert = control(el, "placement-error");
-      expect(step(el).shadowRoot!.querySelector("wt-form-actions")!.error).toBe(
-        t("add_to_menus.failed").replace("{name}", "Croquettes"),
-      );
+      expect(alert.textContent).toContain("Croquettes could not be added to Drinks list.");
       expect(alert.textContent).toContain("Drinks list");
       expect(alert.textContent).not.toContain("Beer list");
       expect(alert.textContent).toContain(codeMessage("server.internal"));
@@ -4683,7 +4681,7 @@ describe("menu-screen", () => {
       const el = await create(api);
       expect(editor(el).open).toBe(false);
       expect(step(el).open).toBe(true);
-      expect(control(el, "load-error").textContent).toContain(codeMessage("server.internal"));
+      expect(control(el, "load-error").textContent).toContain(t("menus.load_error"));
       expect(el.shadowRoot!.querySelector("[role=alert]")).toBeNull();
       const retry = control(el, "load-error").querySelector<HTMLElement>("[data-first-read-retry]");
       expect(retry).not.toBeNull();
