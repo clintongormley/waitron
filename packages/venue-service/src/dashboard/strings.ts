@@ -621,7 +621,7 @@ const en = {
   "venue.zone_position": "{zone} is now {index} of {total} in {department}.",
   "venue.department_name_taken": "A department with this name already exists.",
   "venue.counter_has_tables":
-    "{zoneName} has tables. Counter service needs a zone without tables. Set this zone to Table service, or remove its tables in Floor plans and choose Update layout on the till.",
+    "{zoneName} has tables, and Counter service needs a zone without tables.",
   "venue.zone_name_taken": "A zone with this name already exists.",
   "venue.table_tab": "Table service",
   "venue.ticket_then_pay": "Prepare then pay",
@@ -642,7 +642,7 @@ const en = {
   "venue.load_error": "The venue configuration could not be loaded.",
   "venue.save_error": "The change could not be saved.",
   "venue.move_zone_profile_in_use":
-    "Add another allowed zone or change the device profile’s department, then move this zone.",
+    "A device profile would have no allowed zone left in its department.",
   "venue.readiness.default_station_missing":
     "No default prep station is active. Items no rule sends anywhere cannot be sent.",
   "venue.readiness.department_description": "Set up the tax-agency description",
@@ -1694,7 +1694,7 @@ const es: Record<keyof typeof en, string> = {
   "venue.zone_position": "{zone} está ahora en la posición {index} de {total} en {department}.",
   "venue.department_name_taken": "Ya existe un departamento con este nombre.",
   "venue.counter_has_tables":
-    "{zoneName} tiene mesas. El servicio en mostrador requiere una zona sin mesas. Elige Servicio de mesa para esta zona o retira sus mesas en Planos de sala y pulsa Actualizar plano en la caja.",
+    "{zoneName} tiene mesas, y el servicio en mostrador requiere una zona sin mesas.",
   "venue.zone_name_taken": "Ya existe una zona con este nombre.",
   "venue.table_tab": "Servicio de mesa",
   "venue.ticket_then_pay": "Preparar y después pagar",
@@ -1715,7 +1715,7 @@ const es: Record<keyof typeof en, string> = {
   "venue.load_error": "No se pudo cargar la configuración del local.",
   "venue.save_error": "No se pudo guardar el cambio.",
   "venue.move_zone_profile_in_use":
-    "Añade otra zona permitida o cambia el departamento del perfil de dispositivo y luego mueve esta zona.",
+    "Un perfil de dispositivo se quedaría sin zonas permitidas en su departamento.",
   "venue.readiness.default_station_missing":
     "Ninguna estación de preparación predeterminada está activa. Los artículos que ninguna regla envía a una estación no se pueden enviar.",
   "venue.readiness.department_description": "Configurar la descripción para Hacienda",

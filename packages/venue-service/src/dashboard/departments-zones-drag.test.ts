@@ -28,6 +28,7 @@ async function setup(write?: () => Promise<void>) {
   const el = (await mount(
     "<departments-list></departments-list>",
   )) as HTMLElementTagNameMap["departments-list"];
+  el.onMoveFailure = vi.fn();
   const writes: unknown[][] = [];
   el.api = new VenueServiceApi((async (path, method = "GET", input) => {
     if (method === "GET") return { tables: [] };
@@ -288,7 +289,7 @@ it("a refused keyboard move keeps grip focus during and after the request", asyn
     reject({ code: "zone.not_found" });
   }
   await expect
-    .poll(() => el.shadowRoot!.querySelector('[role="alert"]')?.textContent)
+    .poll(() => vi.mocked(el.onMoveFailure!).mock.lastCall?.[0])
     .toBe("The change could not be saved.");
   await userEvent.keyboard("{Enter}");
   expect(grip.getAttribute("aria-pressed")).toBe("true");
@@ -337,7 +338,7 @@ it("a pending move disables only conflicting grips and a refusal preserves assig
   expect(opened).not.toHaveBeenCalled();
   finish();
   await expect
-    .poll(() => el.shadowRoot!.querySelector('[role="alert"]')?.textContent)
+    .poll(() => vi.mocked(el.onMoveFailure!).mock.lastCall?.[0])
     .toBe("The change could not be saved.");
   expect(el.model!.zones[0]!.departmentId).toBe("d1");
   expect(writes).toHaveLength(1);
@@ -354,10 +355,8 @@ it("explains a counter move refusal and keeps the zone in its original departmen
   pointer(document, "pointermove", point(target));
   pointer(document, "pointerup", point(target));
   await expect
-    .poll(() => el.shadowRoot!.querySelector('[role="alert"]')?.textContent)
-    .toBe(
-      "Terrace has tables. Counter service needs a zone without tables. Set this zone to Table service, or remove its tables in Floor plans and choose Update layout on the till.",
-    );
+    .poll(() => vi.mocked(el.onMoveFailure!).mock.lastCall?.[0])
+    .toBe("Terrace has tables, and Counter service needs a zone without tables.");
   expect(el.model!.zones[0]!.departmentId).toBe("d1");
 });
 it("keeps the dashed destination line clear of the copy and clears both on release", async () => {

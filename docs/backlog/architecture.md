@@ -16,6 +16,8 @@ and equipment profile selection. Printers keeps its single Add printer in the he
 Sales and its drawer close history, card-reader discovery, other card machines, Purchases,
 My Schedule, Hours and My hours use the shared first-read shapes. Sales, Overview and Hours
 show the shared sentence for confirmed empty reports. Staff keeps the only Add action in its heading.
+Bookings retries only failed reads. Departments and zones offers one retry for failed live and post-save reads.
+Prep stations uses the shared loading shapes and keeps tabs available after a failed refresh.
 Venue settings, department receipt settings, Appearance, Departments and zones, the
 special-day painter and Bookings use the shared loading shapes. Bookings shows the shared empty
 sentence after the selected day has loaded. The Image library, Adjustment report, Rota, Staffing

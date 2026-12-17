@@ -1,3 +1,4 @@
+import { readStateCopy } from "@waitron/ui/src/i18n/read-state-strings.js";
 import { expect, it, vi } from "vitest";
 import { userEvent } from "vitest/browser";
 import { NavigationGuard, registerIcons } from "@waitron/ui";
@@ -512,6 +513,6 @@ it("permanent delete closes after a successful write even when refresh fails", a
   await expect.poll(() => screen.shadowRoot!.querySelector("wt-delete-dialog")).toBeNull();
   await expect
     .poll(() => screen.shadowRoot!.querySelector('[role="alert"]')?.textContent)
-    .toContain("could not be loaded");
+    .toContain(readStateCopy("en").unreachable);
   expect(api.deleteStation).toHaveBeenCalledTimes(1);
 });

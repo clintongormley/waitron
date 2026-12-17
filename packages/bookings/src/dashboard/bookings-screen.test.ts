@@ -1,3 +1,4 @@
+import { readStateCopy } from "@waitron/ui/src/i18n/read-state-strings.js";
 import { page, userEvent } from "vitest/browser";
 import type { WtBanner } from "@waitron/ui/src/components/wt-banner.js";
 import { LiveData } from "@waitron/dashboard-kit";
@@ -68,6 +69,9 @@ async function flush(el: BookingsScreen): Promise<void> {
   await new Promise((resolve) => setTimeout(resolve, 0));
   await el.updateComplete;
 }
+
+const actionWarning = (el: BookingsScreen) =>
+  el.shadowRoot!.querySelector<WtBanner>('wt-banner[variant="floating-dismissible"][role="alert"]');
 
 const form = (el: BookingsScreen): BookingForm =>
   el.shadowRoot!.querySelector("dashboard-booking-form")!;
@@ -351,18 +355,24 @@ describe("bookings-screen", () => {
   it("leaves a failed link behind when staff pick another day and edit there", async () => {
     startAt("/bookings/date/2026-08-20/booking/bk-late");
     const next = booking({ id: "bk-next", bookingDate: "2026-08-21", contactName: "Riley" });
+    let answer!: (rows: Booking[]) => void;
+    const pending = new Promise<Booking[]>((resolve) => (answer = resolve));
     const listBookings = vi
       .fn()
       .mockRejectedValueOnce({ code: "server.internal" })
-      .mockImplementation(async (date: string) => (date === "2026-08-21" ? [next] : BOOKINGS));
+      .mockImplementation(async (date: string) => (date === "2026-08-21" ? pending : BOOKINGS));
     const { el } = await mountWidget<BookingsScreen>("dashboard-bookings-screen", {
       api: stubApi({ listBookings }),
     });
     const root = el.shadowRoot!;
-    await expect.poll(() => root.querySelector("[role=alert]")).not.toBeNull();
+    await expect.poll(() => root.querySelector("[data-first-read-failed]")).not.toBeNull();
     const picker = root.querySelector("wt-input")!;
     picker.dispatchEvent(new CustomEvent("wt-change", { detail: { value: "2026-08-21" } }));
+    await el.updateComplete;
+    expect(root.querySelector("[data-first-read-failed]")).toBeNull();
+    answer([next]);
     await expect.poll(() => root.querySelector("[data-test=edit-bk-next]")).not.toBeNull();
+    expect(root.querySelector("[data-first-read-failed]")).toBeNull();
     await click(el, "edit-bk-next");
     await expect.poll(() => form(el).booking?.id).toBe("bk-next");
     await form(el).shadowRoot!.querySelector("wt-modal")!.requestClose("cancel");
@@ -376,8 +386,8 @@ describe("bookings-screen", () => {
     const api = stubApi({ listBookings: vi.fn().mockRejectedValue({ code: "server.internal" }) });
     const { el } = await mountWidget<BookingsScreen>("dashboard-bookings-screen", { api });
     await expect
-      .poll(() => el.shadowRoot!.querySelector("p[role=alert]")?.textContent)
-      .toBe(codeMessage("server.internal", "es-ES"));
+      .poll(() => el.shadowRoot!.querySelector("[data-first-read-failed]")?.textContent)
+      .toContain(t("booking.load_failed"));
     expect(location.pathname).toBe("/bookings");
   });
 
@@ -415,7 +425,7 @@ describe("bookings-screen", () => {
     const { el } = await mountWidget<BookingsScreen>("dashboard-bookings-screen", { api });
     await expect
       .poll(() => el.shadowRoot!.querySelector("[role=alert]")?.textContent)
-      .toContain(codeMessage("server.internal"));
+      .toContain(t("booking.load_failed"));
     expect(location.pathname).toBe(address);
     expect(form(el).open).toBe(false);
     liveData.invalidate([{ type: "bookings", id: "bk-late" }]);
@@ -480,26 +490,47 @@ describe("bookings-screen", () => {
     const { el } = await mountWidget<BookingsScreen>("dashboard-bookings-screen", { api });
     await flush(el);
     const alert = el.shadowRoot!.querySelector("[role=alert]")!;
-    expect(alert.textContent).toContain(codeMessage("server.internal", "es-ES"));
+    expect(alert.textContent).toContain(t("booking.load_failed"));
     await click(el, "add-booking");
     expect(form(el).open).toBe(true);
     await form(el).shadowRoot!.querySelector("wt-modal")!.requestClose("cancel");
     await expect.poll(() => form(el).open).toBe(false);
     expect(el.shadowRoot!.querySelector("[role=alert]")?.textContent ?? "").toContain(
-      codeMessage("server.internal", "es-ES"),
+      t("booking.load_failed"),
     );
+  });
+
+  it("retries both failed reads from a single panel", async () => {
+    const api = stubApi({
+      listBookings: vi
+        .fn()
+        .mockRejectedValueOnce({ code: "connection.failed" })
+        .mockResolvedValue(BOOKINGS),
+      listTables: vi
+        .fn()
+        .mockRejectedValueOnce({ code: "connection.failed" })
+        .mockResolvedValue(TABLES),
+    });
+    const { el } = await mountWidget<BookingsScreen>("dashboard-bookings-screen", { api });
+    await flush(el);
+    const root = el.shadowRoot!;
+    expect(root.querySelectorAll("[data-first-read-retry]")).toHaveLength(1);
+    root.querySelector<HTMLElement>("[data-first-read-retry]")!.click();
+    await expect.poll(() => root.querySelectorAll("[data-test=row]").length).toBe(2);
+    expect(api.listTables).toHaveBeenCalledTimes(2);
+    expect(root.querySelector("[data-first-read-failed]")).toBeNull();
   });
 
   it("surfaces a table-load failure even when the bookings load succeeds", async () => {
     // #init loads the tables (form picker + seat prompt) AND the day's bookings. A `listTables` failure
     // must not be hidden by a successful `listBookings` — the picker and the seat prompt are broken, so
     // the banner must show rather than the screen reporting no error.
-    const api = stubApi({ listTables: vi.fn().mockRejectedValue({ code: "server.internal" }) });
+    const api = stubApi({ listTables: vi.fn().mockRejectedValue({ code: "booking.not_found" }) });
     const { el } = await mountWidget<BookingsScreen>("dashboard-bookings-screen", { api });
     await flush(el);
     const alert = el.shadowRoot!.querySelector("[role=alert]");
     expect(alert).not.toBeNull();
-    expect(alert!.textContent).toContain(codeMessage("server.internal", "es-ES"));
+    expect(alert!.textContent?.trim()).toBe(t("booking.tables_load_failed"));
   });
 
   it("opens the create form and, on create-booking, creates then closes and reloads", async () => {
@@ -771,9 +802,7 @@ describe("bookings-screen", () => {
     await flush(el);
     await click(el, "seat-bk-early");
     await flush(el);
-    expect(el.shadowRoot!.querySelector("[role=alert]")!.textContent).toContain(
-      codeMessage("tab.already_open", "es-ES"),
-    );
+    expect(actionWarning(el)?.message).toContain(codeMessage("tab.already_open", "es-ES"));
   });
 
   it("keeps the form open and shows the error when a create fails", async () => {
@@ -997,7 +1026,7 @@ describe("bookings-screen", () => {
     await flush(el);
     await click(el, "no-show-bk-late");
     await flush(el);
-    expect(el.shadowRoot!.querySelector("[role=alert]")!.textContent?.trim()).toBe(
+    expect(actionWarning(el)?.message).toBe(
       "El estado de esta reserva ha cambiado mientras esta página estaba abierta, así que no se puede hacer ese cambio.",
     );
   });
@@ -1021,7 +1050,7 @@ describe("bookings-screen", () => {
       await vi.waitFor(() => expect(api.listBookings).toHaveBeenCalledTimes(2));
       await flush(el);
       expect(q(el, button)).toBeNull();
-      expect(el.shadowRoot!.querySelector("[role=alert]")!.textContent).toContain(
+      expect(actionWarning(el)?.message).toContain(
         codeMessage("booking.invalid_transition", "es-ES"),
       );
     },
@@ -1037,9 +1066,20 @@ describe("bookings-screen", () => {
       await click(el, button);
       await vi.waitFor(() => expect(api.listBookings).toHaveBeenCalledTimes(2));
       await flush(el);
-      expect(el.shadowRoot!.querySelector("[role=alert]")!.textContent).toContain(
+      expect(el.shadowRoot!.querySelector(".read-kept > [data-first-read-failed]")).not.toBeNull();
+      const panel = el.shadowRoot!.querySelector("[data-first-read-failed]")!;
+      expect(
+        panel.nextElementSibling!.getBoundingClientRect().top -
+          panel.getBoundingClientRect().bottom,
+      ).toBeCloseTo(12);
+
+      expect(actionWarning(el)?.message).toContain(
         codeMessage("booking.invalid_transition", "es-ES"),
       );
+      actionWarning(el)!.dispatchEvent(new CustomEvent("wt-close"));
+      await el.updateComplete;
+      expect(actionWarning(el)).toBeNull();
+      expect(el.shadowRoot!.querySelector("[data-first-read-failed]")).not.toBeNull();
     },
   );
 
@@ -1080,9 +1120,7 @@ describe("bookings-screen", () => {
     await click(el, button);
     await flush(el);
     await flush(el);
-    expect(el.shadowRoot!.querySelector("[role=alert]")!.textContent).toContain(
-      codeMessage("booking.not_found", "es-ES"),
-    );
+    expect(actionWarning(el)?.message).toContain(codeMessage("booking.not_found", "es-ES"));
     expect(api.listBookings).toHaveBeenCalledTimes(1);
   });
 
@@ -1140,9 +1178,11 @@ describe("bookings-screen", () => {
     await flush(el);
     expect(api.seatBooking).not.toHaveBeenCalled();
     expect(el.shadowRoot!.querySelector("[data-test=confirm-seat-bk-late]")).toBeNull();
-    expect(el.shadowRoot!.querySelector("[role=alert]")!.textContent).toContain(
-      codeMessage("booking.table_required", "es-ES"),
-    );
+    expect(actionWarning(el)?.message).toContain(codeMessage("booking.table_required", "es-ES"));
+    setLocale("en-GB");
+    await expect
+      .poll(() => actionWarning(el)?.message)
+      .toBe("There is no table to seat this booking.");
   });
 
   it("ignores an edit for a booking no longer in the list (a stale click)", async () => {
@@ -1318,7 +1358,7 @@ it("clears a failed load's message once the server answers again", async () => {
   const { el } = await mountWidget<BookingsScreen>("dashboard-bookings-screen", { api });
   await vi.waitFor(() =>
     expect(el.shadowRoot!.querySelector("[role=alert]")?.textContent).toContain(
-      codeMessage("connection.failed", "es-ES"),
+      readStateCopy("es-ES").unreachable,
     ),
   );
   vi.mocked(api.listBookings).mockResolvedValue(BOOKINGS);
@@ -1350,9 +1390,7 @@ it("keeps a failed move's connection message through a later failed refresh and 
   liveData.refresh();
   await vi.waitFor(() => expect(api.listBookings).toHaveBeenCalledTimes(4));
   await flush(el);
-  expect(el.shadowRoot!.querySelector("[role=alert]")?.textContent).toContain(
-    codeMessage("connection.failed", "es-ES"),
-  );
+  expect(actionWarning(el)?.message).toContain(codeMessage("connection.failed", "es-ES"));
 });
 
 it.each([
@@ -1391,7 +1429,7 @@ it.each([
     await act(el);
     await vi.waitFor(() =>
       expect(el.shadowRoot!.querySelector("[role=alert]")?.textContent).toContain(
-        codeMessage("connection.failed", "es-ES"),
+        readStateCopy("es-ES").unreachable,
       ),
     );
     vi.mocked(api.listBookings).mockResolvedValue(BOOKINGS);
@@ -1414,9 +1452,7 @@ it.each(["dining_tables", "floor_zones"])(
     await flush(el);
     expect(api.seatBooking).not.toHaveBeenCalled();
     expect(el.shadowRoot!.querySelector("[data-test=confirm-seat-bk-late]")).toBeNull();
-    expect(el.shadowRoot!.querySelector("[role=alert]")!.textContent).toContain(
-      codeMessage("booking.table_required", "es-ES"),
-    );
+    expect(actionWarning(el)?.message).toContain(codeMessage("booking.table_required", "es-ES"));
   },
 );
 
@@ -1450,9 +1486,7 @@ it("closes an open seat picker and asks for a table when a refresh leaves none",
   await vi.waitFor(() => expect(api.listTables).toHaveBeenCalledTimes(2));
   await flush(el);
   expect(el.shadowRoot!.querySelector("[data-test=confirm-seat-bk-late]")).toBeNull();
-  expect(el.shadowRoot!.querySelector("[role=alert]")!.textContent).toContain(
-    codeMessage("booking.table_required", "es-ES"),
-  );
+  expect(actionWarning(el)?.message).toContain(codeMessage("booking.table_required", "es-ES"));
   expect(api.seatBooking).not.toHaveBeenCalled();
 });
 

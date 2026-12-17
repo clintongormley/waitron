@@ -1465,7 +1465,7 @@ it("a refusal naming a Service field shows the Service tab, marks it and focuses
     service.shadowRoot!.querySelector("[name=orderStart]"),
   );
 });
-it("shows how to fix a department's refusal to switch seated zones to counter service", async () => {
+it("names the zone whose tables prevent a switch to counter service", async () => {
   const { el } = await mount(structuredClone(model), {
     code: "zone.counter_has_tables",
     params: { field: "orderStart", zoneName: "Terrace" },
@@ -1475,7 +1475,7 @@ it("shows how to fix a department's refusal to switch seated zones to counter se
   await expect.poll(() => el.tab).toBe("service");
   const service = shownPanel(el).querySelector("dashboard-service-settings-fields")!;
   expect(service.errors.orderStart).toBe(
-    "Terrace has tables. Counter service needs a zone without tables. Set this zone to Table service, or remove its tables in Floor plans and choose Update layout on the till.",
+    "Terrace has tables, and Counter service needs a zone without tables.",
   );
   expect(save(el).disabled).toBe(false);
 });
