@@ -1,8 +1,8 @@
 import { chooseTheme, currentThemeChoice, THEME_STORAGE_KEY } from "@waitron/ui";
-import { userEvent } from "vitest/browser";
+import { page, userEvent } from "vitest/browser";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { setLocale, t } from "../i18n/t.js";
-import { DEV_DEVICE_STORAGE_KEY } from "../api/dev-device.js";
+import { DEVICE_LOCALE, DEV_DEVICE_STORAGE_KEY } from "../api/dev-device.js";
 import { cleanupWidgets, mountWidget } from "../widgets/test-helpers.js";
 import { TillDeviceChooser } from "./till-device-chooser.js";
 import type { TillApi } from "../api/client.js";
@@ -34,6 +34,7 @@ afterEach(() => {
   cleanupWidgets();
   setLocale("en-GB");
   sessionStorage.removeItem(DEV_DEVICE_STORAGE_KEY);
+  sessionStorage.removeItem(DEVICE_LOCALE);
 });
 
 describe("till-device-chooser", () => {
@@ -82,6 +83,23 @@ describe("till-device-chooser", () => {
     setLocale("es-ES");
     await el.updateComplete;
     expect(headings()).toEqual([t("device.type.pos"), t("device.type.kds")]);
+  });
+
+  it.each([375, 600])("aligns the list with the names column on a %i px phone", async (width) => {
+    const before = [innerWidth, innerHeight] as const;
+    try {
+      await page.viewport(width, 844);
+      const { el, host } = await mountWidget<TillDeviceChooser>("till-device-chooser", {
+        list: { devices: [{ kind: "pos", id: "a", label: "Front", active: true }] },
+      });
+      host.style.cssText +=
+        "; --wt-page-padding:8px; padding:8px; width:" + width + "px;box-sizing:border-box";
+      const list = el.shadowRoot!.querySelector("ul")!.getBoundingClientRect();
+      expect(list.left).toBe(host.getBoundingClientRect().left);
+      expect(list.width).toBe(Math.min(416, width));
+    } finally {
+      await page.viewport(...before);
+    }
   });
 
   it("offers the sign-in menu without a switch to the current screen", async () => {
@@ -182,20 +200,26 @@ describe("till-device-chooser", () => {
     const { el, host } = await mountWidget<TillDeviceChooser>("till-device-chooser", {
       api: stubApi(),
     });
-    host.style.width = "800px";
-    await flush(el);
-    const screen = el.shadowRoot!.querySelector<HTMLElement>(".screen")!;
-    const screenBounds = screen.getBoundingClientRect();
-    const hostBounds = host.getBoundingClientRect();
-    expect(screenBounds.left - hostBounds.left).toBeCloseTo(
-      hostBounds.right - screenBounds.right,
-      0,
-    );
-    const setup = el.shadowRoot!.querySelector<HTMLElement>(".setup")!;
-    const action = setup.querySelector("wt-button")!;
-    expect(action.variant).toBe("secondary");
-    expect(getComputedStyle(action.shadowRoot!.querySelector("button")!).fontSize).toBe("16px");
-    expect(action.getBoundingClientRect().left).toBeCloseTo(screenBounds.left + 16, 0);
+    const viewport = [innerWidth, innerHeight] as const;
+    try {
+      await page.viewport(800, 844);
+      host.style.width = "800px";
+      await flush(el);
+      const screen = el.shadowRoot!.querySelector<HTMLElement>(".screen")!;
+      const screenBounds = screen.getBoundingClientRect();
+      const hostBounds = host.getBoundingClientRect();
+      expect(screenBounds.left - hostBounds.left).toBeCloseTo(
+        hostBounds.right - screenBounds.right,
+        0,
+      );
+      const setup = el.shadowRoot!.querySelector<HTMLElement>(".setup")!;
+      const action = setup.querySelector("wt-button")!;
+      expect(action.variant).toBe("secondary");
+      expect(getComputedStyle(action.shadowRoot!.querySelector("button")!).fontSize).toBe("16px");
+      expect(action.getBoundingClientRect().left).toBeCloseTo(screenBounds.left + 16, 0);
+    } finally {
+      await page.viewport(...viewport);
+    }
   });
 
   it.each(["en-GB", "es-ES"] as const)(
@@ -288,6 +312,7 @@ describe("till-device-chooser", () => {
     try {
       const navigate = vi.fn();
       const { el } = await mountWidget<TillDeviceChooser>("till-device-chooser", {
+        pickedLocale: () => "en-GB",
         venueDisplayName: "Harbour Cafe",
         api: stubApi({
           join: vi.fn().mockResolvedValue({ joinId: "fresh-99", verificationNumber: "47" }),
@@ -328,6 +353,7 @@ describe("till-device-chooser", () => {
       await el.updateComplete;
       expect(sessionStorage.getItem(DEV_DEVICE_STORAGE_KEY)).toBe("fresh-99");
       expect(navigate).toHaveBeenCalledWith("/app/");
+      expect(sessionStorage.getItem(DEVICE_LOCALE)).toBe("en-GB");
     } finally {
       vi.useRealTimers();
     }

@@ -1,6 +1,6 @@
 import { sessionStorageOrNull } from "../state/local-storage.js";
 
-const DEVICE_LOCALE = "waitron.devDeviceLocale";
+export const DEVICE_LOCALE = "waitron.devDeviceLocale";
 export const DEV_DEVICE_STORAGE_KEY = "waitron.devDeviceId";
 export const DEV_DEVICE_HEADER = "x-waitron-dev-device";
 
@@ -15,15 +15,21 @@ export function setDevDeviceId(id: string, locale?: string): void {
   else sessionStorage.removeItem(DEVICE_LOCALE);
 }
 
-export function takeDeviceLocale(): string | undefined {
-  const storage = sessionStorageOrNull();
-  const locale = storage?.getItem(DEVICE_LOCALE);
-  if (locale) storage?.removeItem(DEVICE_LOCALE);
-  return locale || undefined;
+export function readDeviceLocale(): string | undefined {
+  return sessionStorageOrNull()?.getItem(DEVICE_LOCALE) || undefined;
+}
+
+export function clearDeviceLocale(): void {
+  try {
+    sessionStorageOrNull()?.removeItem(DEVICE_LOCALE);
+  } catch {
+    // A storage refusal must not interrupt a successful sign-in.
+  }
 }
 
 export function clearDevDeviceId(): void {
   sessionStorage.removeItem(DEV_DEVICE_STORAGE_KEY);
+  clearDeviceLocale();
 }
 
 export function withDevDeviceHeader(fetchImpl: typeof fetch): typeof fetch {

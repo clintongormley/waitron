@@ -1,4 +1,5 @@
-import { LitElement, type TemplateResult, css, html } from "lit";
+import { PHONE_WIDTH } from "../widgets/chooser-styles.js";
+import { unsafeCSS, LitElement, type TemplateResult, css, html } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import { trackDialog } from "../widgets/track-dialog.js";
 import { signInMenu } from "../widgets/till-shell-menus.js";
@@ -21,12 +22,20 @@ export class TillDeviceChooser extends LitElement {
     css`
       :host {
         display: block;
-        padding-inline: var(--wt-space-4);
       }
 
       .screen {
+        box-sizing: content-box;
+        inline-size: auto;
+        padding-inline: var(--wt-space-4);
         display: flex;
         flex-direction: column;
+      }
+
+      @media ${unsafeCSS(PHONE_WIDTH)} {
+        .screen {
+          margin-inline: calc(-1 * var(--wt-page-padding, 0px));
+        }
       }
 
       .names-bar {
@@ -41,6 +50,7 @@ export class TillDeviceChooser extends LitElement {
       h2 {
         ${menuSheetSectionHeadingStyles}
         padding-block-end: var(--wt-space-2);
+        padding-inline: 0;
       }
 
       .hint {
@@ -107,7 +117,7 @@ export class TillDeviceChooser extends LitElement {
 
   #use(id: string, kind?: string): void {
     try {
-      setDevDeviceId(id, kind === "pos" ? this.pickedLocale?.() : undefined);
+      setDevDeviceId(id, kind !== "kds_station" ? this.pickedLocale?.() : undefined);
       this.navigate("/app/");
     } catch {
       this.loadFailed = true;
