@@ -42,6 +42,7 @@ import {
   deactivateMenu,
 } from "@waitron/menu";
 import {
+  setZoneSalePolicyOverride,
   closeStationForToday,
   configureZone,
   createServiceZone,
@@ -2074,10 +2075,13 @@ describe("a dish whose period ended earlier today", () => {
       parkedAt = "13:50",
       extra: (v: Venue) => Record<string, unknown> = () => ({}),
       weekdays: readonly number[] = [1],
+      payAfterSend = false,
     ) => {
       at(mondayAt(parkedAt));
       const v = await mealVenue(weekdays);
       const { printerId, stationId } = await withTransaction(suite.db, async (tx) => {
+        if (payAfterSend)
+          await setZoneSalePolicyOverride(tx, v.diningZone, "paidWhen", "ticket_then_pay");
         const stationId = (await createStation(tx, { name: "Kitchen" })).id;
         const printer = await createPrinter(tx, {
           name: "Kitchen printer",
@@ -2145,6 +2149,48 @@ describe("a dish whose period ended earlier today", () => {
         .from(workingOrderLines)
         .where(eq(workingOrderLines.workingOrderId, id)),
     });
+
+    it.each(["menu_period.ended", "product.unavailable"])(
+      "rechecks a saved Counter addition on Send for %s",
+      async (code) => {
+        const { v, id, printerId } = await parkedAtLunch("13:50", undefined, [1], true);
+        expect((await place(v, id)).status).toBe(200);
+        const round = async (workingOrderLineId?: string) => {
+          const [order] = await suite.db
+            .select()
+            .from(workingOrders)
+            .where(eq(workingOrders.id, id));
+          return sendAsTill(v, "POST", `/api/working-orders/${id}/rounds`, {
+            submissionId: randomUUID(),
+            revision: order!.revision,
+            expectedEdit: null,
+            saveOnly: workingOrderLineId === undefined,
+            lines: [{ menuItemId: v.toast.midday, quantity: "1", workingOrderLineId }],
+          });
+        };
+        expect((await round()).status).toBe(200);
+        const [, addition] = await suite.db
+          .select()
+          .from(workingOrderLines)
+          .where(eq(workingOrderLines.workingOrderId, id))
+          .orderBy(workingOrderLines.lineNo);
+        if (code === "menu_period.ended") at(mondayAt("14:05"));
+        else
+          await suite.db
+            .update(products)
+            .set({ active: false })
+            .where(eq(products.id, addition!.productId!));
+        const before = await printed(printerId);
+        expect(await round(addition!.id)).toMatchObject({ body: { error: { code } } });
+        expect(
+          await suite.db
+            .select({ sentAt: workingOrderLines.sentAt })
+            .from(workingOrderLines)
+            .where(eq(workingOrderLines.id, addition!.id)),
+        ).toEqual([{ sentAt: null }]);
+        expect(await printed(printerId)).toEqual(before);
+      },
+    );
 
     it("is refused when placed unconfirmed at 14:05, naming its stored line, and nothing is sent", async () => {
       const { v, printerId, id, lineId } = await parkedAtLunch();

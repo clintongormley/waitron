@@ -7609,8 +7609,23 @@ change together; nothing guards that.
 
 Sending another round on a sent Counter order (`sendCounterRound`) uses the same switch.
 It checks for a receipt, hand-over, unanswered copy and payments in flight, including on an Items
-split, before opening the order. The transaction adds and sends the new dishes and returns the
-source order to `placed`. The paid split stays on its own bill.
+split, before opening the order. The request replaces only the unsent additions. With `saveOnly` it keeps them
+on the order without sending them. Send fires the saved and new dishes together. Both actions
+return the source order to `placed`. The paid split stays on its own bill.
+
+Both requests carry the complete list of remaining additions. Omitting a saved addition removes it.
+The zone check applies to new dishes. Sending an unchanged saved dish still checks availability and
+late orders. While additions remain, `assertBillHasNoUnsent` refuses `bill.unsent_dishes`,
+including on Pay, Pay for items and Pay later.
+`issueHeldBill` waits even when money has moved. `readyToIssue` skips this check when
+`moneyMoved` is true or a refund has completed on a bill with a receipt. After Send or an empty save, `issueIfFullyPaid` checks the bill once it is back at `placed`.
+If it issues the receipt, the round answers `settled` and returns the invoice. On a filing box, if the time is
+unconfirmed, the host is setting the clock or the date is before 28 October 2024, the kitchen send stands and the receipt waits.
+If the hold starts during issuance, only issuance rolls back.
+Confirming the time or ending a clock set wakes `card.follow_up`. At startup and on clock release, the payment
+pass checks placed Counter orders with received payments and no invoice. A failed check stays due
+for the next pass. It calls `issueHeldBill` under the write lock
+for orders still eligible, using the usual receipt delivery path.
 
 The same file holds the second reopen. A placed order with no sale keeps its discounts held until
 its invoice, and crystallising them (`crystalliseBillDiscounts`,

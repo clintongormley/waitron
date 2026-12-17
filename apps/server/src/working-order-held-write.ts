@@ -47,7 +47,7 @@ import {
   refusePaymentInFlight,
 } from "./working-order-edit-state.js";
 import type { ChangedDishSettlement } from "./bill-discounts-rewrite.js";
-import type { VariantSwap } from "./working-order-line-edit-plan.js";
+import type { LineEditPlan, VariantSwap } from "./working-order-line-edit-plan.js";
 import { applyLineEdits } from "./working-order-line-edits.js";
 import { screenNote } from "./screen-note.js";
 import { countEdit, rowPortions, rowRise } from "./working-order-removal.js";
@@ -142,14 +142,51 @@ export async function saveHeldOrderIn(
   const order = await readEditableOrder(tx, id);
   if (req.lines.length === 0) throw new AppError("sale.empty_basket", {});
   if (req.allergy !== undefined && partyId !== null) throw invalid("allergy");
-  const byId = new Map(order.parents.map((parent) => [parent.id, parent]));
+  const { changed, chargesUnchanged, at } = await applyLineEdits(
+    tx,
+    cfg,
+    id,
+    order,
+    matchBasketLines(order.parents, req),
+    req.operatorId,
+    attendance,
+    req.lateSend,
+    req.zoneConfirmation,
+  );
+  const relabelled = (req.label ?? null) !== label;
+  if (relabelled) {
+    await tx
+      .update(workingOrders)
+      .set({
+        label: req.label ?? null,
+        ...(partyId === null ? { billName: normalisePartyName(req.label) } : {}),
+      })
+      .where(eq(workingOrders.id, id));
+  }
+  const edited = changed || relabelled || req.allergy !== undefined;
+  const revision = await countEdit(tx, id, req.revision, edited, !changed || chargesUnchanged);
+  return { revision, changed: edited, at };
+}
+
+export function matchBasketLines(
+  parents: EditableParent[],
+  req: UpdateHeldOrderRequest,
+  counter = false,
+): LineEditPlan {
+  const byId = new Map(parents.map((parent) => [parent.id, parent]));
   const claimed = new Set<string>();
   const edits: { parent: EditableParent; intent: LineIntent }[] = [];
   const fresh: (RequestedLine | CustomOrderLine)[] = [];
   const swaps: VariantSwap[] = [];
   const swapped = new Set<string>();
   const freshIndexes: number[] = [];
+  const named = new Set<string>();
   for (const [lineIndex, line] of req.lines.entries()) {
+    if (counter && "workingOrderLineId" in line) {
+      const id = line.workingOrderLineId;
+      if (!id || !byId.has(id) || named.has(id)) throw invalid("lines");
+      named.add(id);
+    }
     if (isStoredCustomLine(line)) {
       // Matched by id alone, and only to a stored custom line: its name, price and rate stay.
       assertStoredCustomShape(line);
@@ -227,52 +264,31 @@ export async function saveHeldOrderIn(
       },
     });
   }
-  const { changed, chargesUnchanged, at } = await applyLineEdits(
-    tx,
-    cfg,
-    id,
-    order,
-    {
-      edits,
-      removed: order.parents.filter((parent) => !claimed.has(parent.id)),
-      fresh,
-      allergy:
-        req.allergy === undefined
-          ? undefined
-          : {
-              patch: req.allergy,
-              openingRetry:
-                req.revision === 0 &&
-                req.lines.every((line) => !("workingOrderLineId" in line)) &&
-                order.parents.every((parent) => parent.sentAt === null),
-              freshIndexes,
-            },
-      // A stored line another basket line then claimed is not removed, so not swapped.
-      swaps: swaps.filter(({ fromId }) => !claimed.has(fromId)),
-      changedDishes: { answers: req.changedDishDiscounts, approverId: req.discountApproverId },
-      refuseSentDrop: true,
-      keepRecordedAnswers: true,
-      customItemConfirmation: req.customItemConfirmation,
-    },
-    req.operatorId,
-    attendance,
-    req.lateSend,
-    req.zoneConfirmation,
-  );
-  const relabelled = (req.label ?? null) !== label;
-  if (relabelled) {
-    await tx
-      .update(workingOrders)
-      .set({
-        label: req.label ?? null,
-        ...(partyId === null ? { billName: normalisePartyName(req.label) } : {}),
-      })
-      .where(eq(workingOrders.id, id));
-  }
-  const edited = changed || relabelled || req.allergy !== undefined;
-  const revision = await countEdit(tx, id, req.revision, edited, !changed || chargesUnchanged);
-  return { revision, changed: edited, at };
+  return {
+    edits,
+    removed: parents.filter((parent) => !claimed.has(parent.id)),
+    fresh,
+    allergy:
+      req.allergy === undefined
+        ? undefined
+        : {
+            patch: req.allergy,
+            openingRetry:
+              !counter &&
+              req.revision === 0 &&
+              req.lines.every((line) => !("workingOrderLineId" in line)) &&
+              parents.every((parent) => parent.sentAt === null),
+            freshIndexes,
+          },
+    // A stored line another basket line then claimed is not removed, so not swapped.
+    swaps: swaps.filter(({ fromId }) => !claimed.has(fromId)),
+    changedDishes: { answers: req.changedDishDiscounts, approverId: req.discountApproverId },
+    refuseSentDrop: counter ? undefined : true,
+    keepRecordedAnswers: true,
+    customItemConfirmation: req.customItemConfirmation,
+  };
 }
+
 /**
  * Edit ONE dish line of an OPEN order made from the copy at `revision`, by the rules
  * {@link applyLineEdits} states; an absent optional field of `patch` keeps the line's own.
