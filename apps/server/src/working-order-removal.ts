@@ -46,6 +46,7 @@ import {
   holdPaperFor,
   correctHoldTickets,
 } from "./order-group-hold-paper.js";
+import { refreshKitchenAllergyClashes } from "./kitchen-allergy.js";
 import { removeEmptiedHeldGroups } from "./order-group-records.js";
 import {
   keptExtrasOf,
@@ -197,7 +198,10 @@ export async function removeFromLine(
       );
       await deleteDishes(tx, tabId, [{ id: target.id, started: wasStarted }], operatorId);
     } else await tx.delete(workingOrderLines).where(familyOf(tabId, [target.id]));
-    if (extra !== null) await tellKitchenOfCancelledExtra(tx, cfg, tabId, extra);
+    if (extra !== null) {
+      await tellKitchenOfCancelledExtra(tx, cfg, tabId, extra);
+      await refreshKitchenAllergyClashes(tx, cfg, tabId, [dishId]);
+    }
     const regrouped = await regroupAfterRemoval(tx, tabId);
     if (!allowBelowAdvances)
       await refuseBelowAdvances(tx, tabId, () => storedOrderTotal(tx, tabId));

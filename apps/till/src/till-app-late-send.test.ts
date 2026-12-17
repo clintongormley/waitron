@@ -1801,8 +1801,16 @@ describe("counter pay", () => {
     row.portionLineIds = ["wol-omelette", "second"];
     row.quantity = "2";
     const ticks = [
-      { line: { kind: "working", id: "wol-omelette" }, guestIndex: 0 },
-      { line: { kind: "submitted", groupIndex: 0, lineIndex: 1 }, guestIndex: 0 },
+      {
+        line: { kind: "working", id: "wol-omelette" },
+        guestIndex: 0,
+        acceptedClashes: { milk: {} },
+      },
+      {
+        line: { kind: "submitted", groupIndex: 0, lineIndex: 1 },
+        guestIndex: 0,
+        acceptedClashes: { milk: {} },
+      },
     ];
     emit(screen, "counter-bill-pay", { allergy: { party, ticks } });
     await flush(el, 10);
@@ -1812,8 +1820,12 @@ describe("counter pay", () => {
     ).toEqual(["wol-omelette", "second", undefined]);
     expect(saved.allergy?.ticks).toEqual([
       ticks[0],
-      { line: { kind: "working", id: "second" }, guestIndex: 0 },
-      { line: { kind: "submitted", groupIndex: 0, lineIndex: 2 }, guestIndex: 0 },
+      { line: { kind: "working", id: "second" }, guestIndex: 0, acceptedClashes: { milk: {} } },
+      {
+        line: { kind: "submitted", groupIndex: 0, lineIndex: 2 },
+        guestIndex: 0,
+        acceptedClashes: { milk: {} },
+      },
     ]);
   });
 

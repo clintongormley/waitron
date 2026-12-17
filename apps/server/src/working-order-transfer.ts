@@ -610,7 +610,7 @@ async function carveLines(
       splitLines.set(row.id, { id: splitRowId, lineNo });
       carried.push({ from: row.id, to: splitRowId });
       if (parentLineId === null)
-        await copyAllergyWorkingTicks(tx, [{ from: row.id, to: splitRowId }]);
+        await copyAllergyWorkingTicks(tx, [{ from: row.id, to: splitRowId }], "split");
       return splitRowId;
     };
     for (const partial of partials) {

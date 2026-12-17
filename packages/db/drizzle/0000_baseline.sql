@@ -791,6 +791,13 @@ CREATE TABLE `ticket_items` (
 	CONSTRAINT "ticket_items_state_ck" CHECK("ticket_items"."state" in ('queued', 'preparing', 'ready')),
 	CONSTRAINT "ticket_items_allergy_original_ck" CHECK(case when "ticket_items"."allergy_original" is null then 1
     when not json_valid("ticket_items"."allergy_original") then 0
+    when json_type("ticket_items"."allergy_original", '$.forTable') in ('true','false') then
+      json_type("ticket_items"."allergy_original", '$.guests') is 'array'
+      and json_array_length("ticket_items"."allergy_original", '$.guests') > 0
+      and json_type("ticket_items"."allergy_original", '$.guests[0].who') is 'text'
+      and json_type("ticket_items"."allergy_original", '$.guests[0].clashes') is 'object'
+      and json_type("ticket_items"."allergy_original", '$.guests[0].labels.en') is 'array'
+      and json_type("ticket_items"."allergy_original", '$.guests[0].labels.es') is 'array'
     else json_type("ticket_items"."allergy_original") is 'object'
       and json_type("ticket_items"."allergy_original", '$.who') is 'text'
       and length(trim(json_extract("ticket_items"."allergy_original", '$.who'))) between 1 and 40
@@ -807,6 +814,13 @@ CREATE TABLE `ticket_items` (
     end),
 	CONSTRAINT "ticket_items_allergy_current_ck" CHECK(case when "ticket_items"."allergy_current" is null then 1
     when not json_valid("ticket_items"."allergy_current") then 0
+    when json_type("ticket_items"."allergy_current", '$.forTable') in ('true','false') then
+      json_type("ticket_items"."allergy_current", '$.guests') is 'array'
+      and json_array_length("ticket_items"."allergy_current", '$.guests') > 0
+      and json_type("ticket_items"."allergy_current", '$.guests[0].who') is 'text'
+      and json_type("ticket_items"."allergy_current", '$.guests[0].clashes') is 'object'
+      and json_type("ticket_items"."allergy_current", '$.guests[0].labels.en') is 'array'
+      and json_type("ticket_items"."allergy_current", '$.guests[0].labels.es') is 'array'
     else json_type("ticket_items"."allergy_current") is 'object'
       and json_type("ticket_items"."allergy_current", '$.who') is 'text'
       and length(trim(json_extract("ticket_items"."allergy_current", '$.who'))) between 1 and 40
@@ -2798,6 +2812,13 @@ CREATE TABLE `kitchen_notices` (
 	CONSTRAINT "kitchen_notices_kind_ck" CHECK("kitchen_notices"."kind" in ('recalled', 'void', 'changed', 'moved', 'rerouted', 'allergy_changed', 'allergy_removed')),
 	CONSTRAINT "kitchen_notices_allergy_block_ck" CHECK(case when "kitchen_notices"."allergy_block" is null then 1
     when not json_valid("kitchen_notices"."allergy_block") then 0
+    when json_type("kitchen_notices"."allergy_block", '$.forTable') in ('true','false') then
+      json_type("kitchen_notices"."allergy_block", '$.guests') is 'array'
+      and json_array_length("kitchen_notices"."allergy_block", '$.guests') > 0
+      and json_type("kitchen_notices"."allergy_block", '$.guests[0].who') is 'text'
+      and json_type("kitchen_notices"."allergy_block", '$.guests[0].clashes') is 'object'
+      and json_type("kitchen_notices"."allergy_block", '$.guests[0].labels.en') is 'array'
+      and json_type("kitchen_notices"."allergy_block", '$.guests[0].labels.es') is 'array'
     else json_type("kitchen_notices"."allergy_block") is 'object'
       and json_type("kitchen_notices"."allergy_block", '$.who') is 'text'
       and length(trim(json_extract("kitchen_notices"."allergy_block", '$.who'))) between 1 and 40
@@ -2967,6 +2988,7 @@ CREATE TABLE `allergy_line_ticks` (
 	`guest_id` text NOT NULL,
 	`draft_line_id` text,
 	`working_line_id` text,
+	`accepted_clashes` text,
 	FOREIGN KEY (`guest_id`) REFERENCES `party_allergy_guests`(`id`) ON UPDATE no action ON DELETE cascade,
 	FOREIGN KEY (`draft_line_id`) REFERENCES `order_draft_lines`(`id`) ON UPDATE no action ON DELETE cascade,
 	FOREIGN KEY (`working_line_id`) REFERENCES `working_order_lines`(`id`) ON UPDATE no action ON DELETE cascade,

@@ -16,6 +16,10 @@ export function kitchenNoteText(note: string): TemplateResult {
   return html`<span><span class="visually-hidden">${t("line.note.kitchen")}: </span>${note}</span>`;
 }
 
+export function kitchenNoteLine(note: string, classes: string): TemplateResult {
+  return html`<span class=${classes} data-note>${kitchenNoteIcon}${kitchenNoteText(note)}</span>`;
+}
+
 export function rowNote(note: string | null | undefined): TemplateResult | typeof nothing {
   return note
     ? html`<span class="row-note">${kitchenNoteIcon}${kitchenNoteText(note)}</span>`

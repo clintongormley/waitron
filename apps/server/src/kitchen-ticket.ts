@@ -140,6 +140,7 @@ function entryKey(item: KitchenTicketItem, language: KitchenLanguage): string {
     item.allergy == null
       ? null
       : [
+          item.allergy.sentAnyway,
           cleanOrderNote(item.allergy.who),
           item.allergy.note === null ? "" : cleanOrderNote(item.allergy.note),
           [item.allergy.labels.en.avoids, item.allergy.labels.en.clashes],
@@ -245,14 +246,9 @@ function emitAllergy(
       b.line(line);
   };
   emitMarkedHeading(b, cleanOrderNote(packet.guestHeading.replace("{who}", () => block.who)), 2);
-  text(labels.avoids.join(", ").toLocaleUpperCase(language));
+  text(`${packet.allergies} ${labels.avoids.join(", ").toLocaleUpperCase(language)}`);
   if (block.note !== null && cleanOrderNote(block.note) !== "") text(block.note);
-  if (labels.clashes.length > 0)
-    text(
-      packet.clash.replace("{allergens}", () =>
-        labels.clashes.join(", ").toLocaleUpperCase(language),
-      ),
-    );
+  if (block.sentAnyway) text(packet.clash);
 }
 
 function emitMarkedHeading(b: KitchenTicketBuilder, heading: string, indent = 0): void {

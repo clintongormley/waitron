@@ -2170,7 +2170,7 @@ options. For a single row or an opened portion, draw the note on its own line wi
 Use `kitchenCard` from `apps/till/src/widgets/kitchen-card.ts` with `kitchenCardStyles`.
 Give it the card’s bills, band and age timestamp, its content and any actions. A Station card
 can also take a heading action. The template pairs each joined bill’s place and numbers, draws
-its whole border and duration label, and adds a divider when an action is present.
+its whole border and duration label, and adds a divider when an action is present. On a narrow kitchen card, the age can wrap below the place name. Use `kitchenNoteLine(note, classes)` from `row-text.ts` for the marked note under a dish or guest warning.
 On Merged, give the card `station` (the name) and `stationColour` for a tag before the order number.
 Pass the name and colour maps keyed by station ID to `overviewList`. It draws a labelled dot for
 each ID in the row’s `stationIds`. A missing colour uses a muted dot and a neutral tag.
@@ -2192,7 +2192,9 @@ On Station, Pass and Pass display, add `kitchenBoardStyles` to the host's styles
 option answers, extras, dish notes and guest allergy warnings. The warning uses
 `--wt-font-weight-kitchen-allergy` at every dish state. Extras use muted ink and
 `kitchenExtraAllergens` draws their named icons. Use `dishNote` for the recorded note with its
-speech-mark icon and `kitchenAllergyBlock` for the guest's warning. Draw options and extras
+speech-mark icon and `kitchenAllergyBlock` for the guest's warning. Pass the saved
+block with `sentAnyway` only for a confirmed match. A match in `clashes` alone does not
+show the label. Draw options and extras
 before the note, other-station references, Contains and the warning. Align these with the name
 and indent the extras beneath them.
 

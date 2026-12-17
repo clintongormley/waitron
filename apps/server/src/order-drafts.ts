@@ -969,13 +969,12 @@ export async function submitDraft(
           partyId,
           allergyPatch,
           operatorId,
-          lines
-            .filter((line) => named.has(line.id))
-            .map((line) => ({
-              ref: { kind: "draft" as const, id: line.id },
-              draftLineId: line.id,
-              workingLineId: null,
-            })),
+          [...named].map((id) => ({
+            ref: { kind: "draft" as const, id },
+            submitting: true as const,
+            draftLineId: id,
+            workingLineId: null,
+          })),
         );
         await enqueueKitchenAllergyChanges(tx, cfg, changes);
       }

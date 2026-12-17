@@ -1,3 +1,4 @@
+import { moveBill } from "./move-bill.js";
 import { seedPersons } from "@waitron/identity/test/person-rows.js";
 import { randomUUID } from "node:crypto";
 import { Hono } from "hono";
@@ -120,6 +121,7 @@ type SentLine = Parameters<typeof submitGroups>[3]["groups"][number]["lines"][nu
 async function sent(
   kind: "ticked" | "unticked" | "none" = "ticked",
   line: SentLine = { menuItemId: v.item("Burger"), quantity: "3" },
+  confirmedRelease: false | "hold" | "fire" = false,
 ) {
   const tableId = await v.table(`Correction ${randomUUID().slice(0, 8)}`);
   const p = await seat(v, tableId);
@@ -132,6 +134,7 @@ async function sent(
             {
               line: { kind: "submitted", groupIndex: 0, lineIndex: 0 },
               guestIndex: kind === "ticked" ? 0 : null,
+              ...(confirmedRelease && { acceptedClashes: { milk: {} } }),
             },
           ],
         };
@@ -141,7 +144,7 @@ async function sent(
       expectedPartyRevision: p.revision,
       operatorId: OPERATOR,
       expectedEdit: await readBillEditState(tx, p.tabId),
-      groups: [{ release: "fire", lines: [line] }],
+      groups: [{ release: confirmedRelease || "fire", lines: [line] }],
       allergy,
     }),
   );
@@ -300,6 +303,44 @@ describe("Update the live menus now", () => {
     expect((await correct()).menus).toEqual([]);
     await expectOneSlip(before);
   });
+
+  it.each([false, true])(
+    "clears a held or moved confirmation when a live correction removes milk, Counter=%s",
+    async (counter) => {
+      await declareMilk();
+      await inTx(v, (tx) => republishMenus(tx));
+      const p = await sent("ticked", undefined, counter ? "fire" : "hold");
+      if (counter) {
+        const expectedPartyRevision = await revisionOf(v, p.partyId);
+        await inTx(v, async (tx) =>
+          moveBill(
+            tx,
+            v.cfg,
+            p.tabId,
+            { counter: { zoneId: null } },
+            {
+              partyId: p.partyId,
+              expectedPartyRevision,
+              expectedEdits: [await readBillEditState(tx, p.tabId)],
+              operatorId: OPERATOR,
+            },
+          ),
+        );
+      }
+      const confirmation = async () =>
+        (
+          await inTx(v, (tx) =>
+            VENUE_SERVICE.readPartyAllergy(tx, counter ? { orderId: p.tabId } : p.partyId),
+          )
+        ).ticks[0]!.acceptedClashes;
+      const before = await jobs();
+      expect(await confirmation()).toEqual({ milk: {} });
+      await inTx(v, (tx) => updateProduct(tx, v.productId("Burger"), { allergens: {} }));
+      expect((await correct()).menus).toHaveLength(1);
+      expect(await confirmation()).toBeUndefined();
+      if (!counter) expect(await jobs()).toEqual(before);
+    },
+  );
 
   it("a correction that takes the allergen back out prints a slip too", async () => {
     await sent();

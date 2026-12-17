@@ -913,6 +913,26 @@ describe("A669 allergy patch boundary", () => {
     );
     expect(changedGuest.workingLineIds).toEqual([b!.id]);
   });
+  it("refuses a draft confirmation before Send", async () => {
+    const p = await party();
+    const d = await draft(p);
+    const targets = allergyTargets(await view(p.partyId));
+    const line = { kind: "draft" as const, id: d.lines[0]!.id };
+    const patch = {
+      party: {
+        answer: "allergies" as const,
+        guests: [{ who: "May", allergens: { milk: {} }, note: null }],
+      },
+      ticks: [{ line, guestIndex: 0, acceptedClashes: { milk: {} } }],
+    };
+    await expect(
+      inTx(v, (tx) => applyPartyAllergyPatch(tx, p.partyId, patch, OPERATOR, targets)),
+    ).rejects.toMatchObject({
+      code: "allergy.invalid",
+      params: { field: "ticks.0.acceptedClashes" },
+    });
+  });
+
   it("maps submitted indexes to assigned parent ids and excludes lines outside the action set", async () => {
     const p = await party();
     const [a, b] = await held(p, 2);

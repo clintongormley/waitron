@@ -661,7 +661,7 @@ describe("A773 pass board widget: dishes", () => {
       `${t("kitchen_note.heading")}: Birthday, bring candles`,
     );
     const warning = itemOf(el, "allergic").querySelector("[data-kitchen-allergy]")!;
-    expect(warning.textContent).toContain("Captured milk");
+    expect(warning.textContent).toContain("Allergies: captured milk");
     el.style.setProperty("--wt-color-danger", "rgb(10, 11, 12)");
     expect.soft(getComputedStyle(warning).fontSize).toBe("19px");
     expect.soft(getComputedStyle(warning).fontWeight).toBe("800");

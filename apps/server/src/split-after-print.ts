@@ -586,6 +586,7 @@ export async function copyBillDishes(
         from: row.id,
         to: copyOf.get(row.id)!,
       })),
+    "split",
   );
   return copyOf;
 }

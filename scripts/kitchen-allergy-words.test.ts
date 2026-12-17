@@ -60,6 +60,7 @@ describe("A669 kitchen words", () => {
       expect(strings["station.notice.allergy_removed"].toLocaleUpperCase(language)).toBe(
         KITCHEN_ALLERGY_WORDS[language].removed,
       );
+      expect(strings["kitchen_allergy.clash"]).not.toContain("{allergens}");
       expect(strings["kitchen_allergy.clash"].toLocaleUpperCase(language)).toBe(
         KITCHEN_ALLERGY_WORDS[language].clash.replace(/^!! /, "").toLocaleUpperCase(language),
       );

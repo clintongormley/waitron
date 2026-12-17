@@ -664,7 +664,7 @@ export async function applyLineEdits(
       plan.allergy.openingRetry,
     );
   }
-  await copyAllergyWorkingTicks(tx, copiedDishes);
+  await copyAllergyWorkingTicks(tx, copiedDishes, "addition");
   await moveHeldDiscounts(tx, rewrittenExtras);
   await recordCustomLinesAdded(tx, orderId, operatorId ?? null, priced.custom);
   const ordersDishes =

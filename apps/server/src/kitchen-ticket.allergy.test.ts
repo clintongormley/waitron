@@ -20,6 +20,7 @@ import { printedCommands, printedLines } from "./testing/decode-ticket.js";
 const TEST_TIME_ZONE = Intl.DateTimeFormat().resolvedOptions().timeZone;
 
 const allergy: KitchenAllergyBlock = {
+  sentAnyway: true,
   who: "Window guest",
   allergens: { gluten: { kinds: ["wheat"] }, milk: {} },
   note: "Separate pan",
@@ -95,13 +96,13 @@ describe.each(layouts)("A669 paper $paperWidth $resolution", (layout) => {
     const lines = printedLines(bytes);
     const text = words(lines);
     expect(text).toContain("!!! ALLERGY ON THIS TICKET !!!");
-    expect(text).toContain("*** ALLERGY: Window guest ***");
-    expect(text).toContain("CEREALS CONTAINING GLUTEN (WHEAT), MILK");
+    expect(text).toContain("*** FOR Window guest ***");
+    expect(text).toContain("ALLERGIES: CEREALS CONTAINING GLUTEN (WHEAT), MILK");
     expect(text).toContain("Separate pan");
-    expect(text).toContain("!! CONTAINS MILK — SENT ANYWAY");
-    expect(text.indexOf("Dish note")).toBeLessThan(text.indexOf("*** ALLERGY:"));
+    expect(text).toContain("!! SENT ANYWAY");
+    expect(text.indexOf("Dish note")).toBeLessThan(text.indexOf("*** FOR"));
     expect(text.indexOf("Separate pan")).toBeLessThan(text.indexOf("Plain dish"));
-    expect(text.match(/\*\*\* ALLERGY:/g)).toHaveLength(1);
+    expect(text.match(/\*\*\* FOR/g)).toHaveLength(1);
     expect(lines.every((line) => line.length <= columnsFor(layout.paperWidth))).toBe(true);
     expectArea(bytes, layout.dots);
   });
@@ -115,15 +116,10 @@ describe.each(layouts)("A669 paper $paperWidth $resolution", (layout) => {
           KITCHEN_ALLERGY_WORDS.es.guestHeading.replace("{who}", "Window guest"),
         );
         expect(text).toContain(allergy.labels.es.avoids.join(", ").toUpperCase());
-        expect(text).toContain(
-          KITCHEN_ALLERGY_WORDS.es.clash.replace(
-            "{allergens}",
-            ALLERGEN_NAMES.milk.es.toUpperCase(),
-          ),
-        );
+        expect(text).toContain(KITCHEN_ALLERGY_WORDS.es.clash);
       } else {
         expect(text).toContain("!!! ALLERGY ON THIS TICKET !!!");
-        expect(text).toContain("CEREALS CONTAINING GLUTEN (WHEAT), MILK");
+        expect(text).toContain("ALLERGIES: CEREALS CONTAINING GLUTEN (WHEAT), MILK");
       }
     }
   });
@@ -180,11 +176,11 @@ describe.each(layouts)("A669 paper $paperWidth $resolution", (layout) => {
     ];
     for (const bytes of payloads) {
       expect(words(printedLines(bytes))).toContain("!!! ALLERGY ON THIS TICKET !!!");
-      expect(words(printedLines(bytes))).toContain("*** ALLERGY: Window guest ***");
+      expect(words(printedLines(bytes))).toContain("*** FOR Window guest ***");
       expectArea(bytes, layout.dots);
     }
     const joined = joinKitchenTickets(payloads[2]!, payloads[3]!);
-    expect(words(printedLines(joined)).match(/\*\*\* ALLERGY:/g)).toHaveLength(2);
+    expect(words(printedLines(joined)).match(/\*\*\* FOR/g)).toHaveLength(2);
     expect(printedCommands(joined).filter((c) => c.name === "GS V")).toHaveLength(1);
   });
 
@@ -236,7 +232,7 @@ describe.each(layouts)("A669 paper $paperWidth $resolution", (layout) => {
       TEST_TIME_ZONE,
     );
     const text = words(printedLines(bytes));
-    expect(text).toContain("*** ALLERGY: A p B <b>$</b> ***");
+    expect(text).toContain("*** FOR A p B <b>$</b> ***");
     expect(text).toContain("First second <script>$</script>");
     expectArea(bytes, layout.dots);
   });
@@ -260,7 +256,7 @@ it.each([
     ),
   );
   expect(text).toContain(`CEREALS QUE CONTINGUIN GLUTEN (BLAT, ${oats}), LLET`);
-  expect(text).toContain(KITCHEN_ALLERGY_WORDS.ca.clash.replace("{allergens}", "LLET"));
+  expect(text).toContain(KITCHEN_ALLERGY_WORDS.ca.clash);
 });
 
 it("prints the Galician milk warning from the recorded allergen code", () => {
@@ -268,10 +264,21 @@ it("prints the Galician milk warning from the recorded allergen code", () => {
     printedLines(formatKitchenTicket(ticket("gl-ES"), layouts[0]!, TEST_TIME_ZONE)),
   );
   const milk = guestMenuWords("gl-ES", "en").text.milk!.toLocaleUpperCase("gl-ES");
-  expect(text).toContain(KITCHEN_ALLERGY_WORDS.gl.clash.replace("{allergens}", milk));
+  expect(text).toContain(milk);
+  expect(text).toContain(KITCHEN_ALLERGY_WORDS.gl.clash);
 });
 
 describe("A669 paper grouping", () => {
+  it("keeps otherwise identical portions apart and marks only the one sent anyway", () => {
+    const unconfirmed = { ...allergy };
+    delete unconfirmed.sentAnyway;
+    const items = arrangeTicketItems([item, { ...item, allergy: unconfirmed }], "combined");
+    expect(items).toHaveLength(2);
+    const text = words(
+      printedLines(formatKitchenTicket({ ...ticket(), items }, layouts[0]!, TEST_TIME_ZONE)),
+    );
+    expect(text.match(/SENT ANYWAY/g)).toHaveLength(1);
+  });
   it("does not combine portions with different regional warnings", () => {
     const other = { ...item, allergy: { ...allergy, clashes: { eggs: {} } } };
     expect(arrangeTicketItems([item, other], "combined", "ca-ES")).toHaveLength(2);

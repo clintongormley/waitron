@@ -42,7 +42,11 @@ import { readCurrentOrders, type CurrentOrderRow } from "./order-group-reads.js"
 import { requireGroup } from "./order-group-records.js";
 import { fingerprint, partyFamily, partyZone } from "./parties.js";
 import { extraQuantityFor } from "./order-line-quantities.js";
-import { copyAllergyWorkingTicks, enqueueKitchenAllergyChanges } from "./kitchen-allergy.js";
+import {
+  clearChangedClashes,
+  copyAllergyWorkingTicks,
+  enqueueKitchenAllergyChanges,
+} from "./kitchen-allergy.js";
 import { readLineCancellations } from "./line-service-state.js";
 import "./errors.js";
 import { notSetMenuLine } from "./set-menu-bill.js";
@@ -405,6 +409,7 @@ export async function readAllergySendView(
 
 export interface ResolvedAllergyTarget {
   ref: AllergyLineRef;
+  submitting?: true;
   draftLineId: string | null;
   workingLineId: string | null;
 }
@@ -505,6 +510,7 @@ export async function applyCounterAllergyPatch(
   await copyAllergyWorkingTicks(
     tx,
     portions.flatMap(([first, ...rest]) => rest.map((to) => ({ from: first!, to }))),
+    "split",
   );
 }
 
@@ -542,6 +548,8 @@ async function writeAllergyPatch(
     if (!record(tick)) invalid(field("line"));
     const target = targets.get(refKey(tick.line, field("line")));
     if (target === undefined) invalid(field("line"));
+    if (target.draftLineId !== null && !target.submitting && tick.acceptedClashes !== undefined)
+      invalid(field("acceptedClashes"));
     const storedKey =
       target.draftLineId === null
         ? `working:${target.workingLineId!}`
@@ -558,6 +566,7 @@ async function writeAllergyPatch(
     )
       invalid(field("guestIndex"));
     return {
+      acceptedClashes: tick.acceptedClashes,
       draftLineId: target.draftLineId,
       workingLineId: target.workingLineId,
       guestId: guestIndex === null ? null : edited.guests[guestIndex as number]!.id,
@@ -574,6 +583,7 @@ async function writeAllergyPatch(
     ticks.filter((tick) => tick.workingLineId !== null),
   );
   const after = await VENUE_SERVICE.readPartyAllergy(tx, owner);
+  await clearChangedClashes(tx, owner, after);
   return { before, after };
 }
 

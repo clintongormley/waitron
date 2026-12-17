@@ -1,3 +1,5 @@
+import { updateProduct } from "@waitron/menu";
+import { republishMenus } from "./testing/publish-menu.js";
 import { seedModuleSettings } from "../test/module-settings.js";
 import { ticketItemsWithBill } from "./testing/ticket-items-with-bill.js";
 import { seedPersons } from "@waitron/identity/test/person-rows.js";
@@ -294,10 +296,20 @@ describe("A669 consideration through a server process restart", () => {
 
 describe("A669 submit HTTP assignments", () => {
   for (const path of ["draft", "direct"] as const) {
-    it.each(["hold", "fire"] as const)(
-      `${path} carries the guest and dish assignment through %s`,
-      async (release) => {
+    it.each([
+      ["hold", true],
+      ["fire", true],
+      ["hold", false],
+    ] as const)(
+      `${path} carries the guest and dish assignment through %s, matching clash %s`,
+      async (release, matches) => {
         const party = await seat(v, await v.table(`Assigned ${randomUUID().slice(0, 8)}`));
+        await inTx(v, async (tx) => {
+          await updateProduct(tx, v.productId("Burger"), {
+            allergens: matches ? { milk: {} } : {},
+          });
+          await republishMenus(tx);
+        });
         const draft =
           path === "direct"
             ? null
@@ -356,6 +368,7 @@ describe("A669 submit HTTP assignments", () => {
                     ? { kind: "submitted", groupIndex: 0, lineIndex: 0 }
                     : { kind: "draft", id: draft.lines[0]!.id },
                 guestIndex: 0,
+                acceptedClashes: { milk: {} },
               },
             ],
           },
@@ -397,7 +410,12 @@ describe("A669 submit HTTP assignments", () => {
         expect(line.kind).toBe("working");
         if (line.kind !== "working") throw new Error("submit did not create a working dish");
         expect(snapshot.ticks).toEqual([
-          { guestId: snapshot.guests[0]!.id, draftLineId: null, workingLineId: line.id },
+          {
+            guestId: snapshot.guests[0]!.id,
+            draftLineId: null,
+            workingLineId: line.id,
+            ...(matches && { acceptedClashes: { milk: {} } }),
+          },
         ]);
         const retry = await request();
         expect(retry.status).toBe(200);

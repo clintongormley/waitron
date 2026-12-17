@@ -1,3 +1,4 @@
+import { kitchenNoteLine } from "./row-text.js";
 import { emptyReadMessage, emptyReadMessageStyles } from "@waitron/ui/src/empty-read-message.js";
 import { kitchenAllergyBlock, kitchenAllergyStyles } from "./kitchen-allergy-block.js";
 import { groupName } from "./group-name.js";
@@ -515,8 +516,8 @@ export class TillStationQueue extends LitElement {
                 ${change.after === null ? nothing : html`<span class="notice-note">${t("kitchen_note.after")}: ${change.after}</span>`}
               `
         }
+        ${dishes === undefined && notice.note ? (notice.kind === "allergy_changed" ? kitchenNoteLine(notice.note, "notice-note line-note") : html`<span class="notice-note">${notice.note}</span>`) : nothing}
         ${notice.kind === "allergy_changed" ? kitchenAllergyBlock(notice.allergyBlock!) : nothing}
-        ${dishes === undefined && notice.note ? html`<span class="notice-note">${notice.note}</span>` : nothing}
         ${moved === null ? nothing : html`<span class="notice-moved">${moved}</span>`}
         ${rerouted === null ? nothing : html`<span class="notice-rerouted">${rerouted}</span>`}
         ${

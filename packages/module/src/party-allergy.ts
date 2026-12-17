@@ -15,6 +15,7 @@ export interface PartyAllergyGuest {
 }
 
 export interface AllergyLineTick {
+  acceptedClashes?: AllergenMap;
   guestId: string;
   draftLineId: string | null;
   workingLineId: string | null;
@@ -43,7 +44,7 @@ export interface AllergyGuestInput {
 
 export interface AllergyPatch {
   party?: { answer: "none" | "allergies"; guests: AllergyGuestInput[] };
-  ticks: { line: AllergyLineRef; guestIndex: number | null }[];
+  ticks: { line: AllergyLineRef; guestIndex: number | null; acceptedClashes?: AllergenMap }[];
 }
 
 export interface AllergyCommand {

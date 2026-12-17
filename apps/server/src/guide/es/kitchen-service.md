@@ -44,8 +44,12 @@ lleva las mismas instrucciones de la persona a su propia estación.
 
 En la estación, puedes seguir leyendo el aviso debajo del plato después de marcarlo como **Listo**.
 
-Si el plato o un extra activo declara un alérgeno que la persona evita, el bloque también indica
-ese conflicto y que se ha enviado igualmente. Un ticket impreso indica los alérgenos que declara
+Busca **Para Alex** y lee la lista completa de **Alergias**. **Enviado de todos modos** indica
+que quien tomó la comanda confirmó ese mismo conflicto para Alex, incluidos los tipos de frutos
+de cáscara o cereales. Puede haber un conflicto aunque no veas ese texto. Por ejemplo, un extra
+puede haber cambiado desde que se confirmó la comanda.
+
+Un ticket impreso indica los alérgenos que declara
 cada plato en una línea **Contiene** debajo de él. Un extra que se prepara con el plato indica los
 suyos tras su nombre; uno que se prepara en otra estación los indica en el ticket de esa estación.
 Que no haya línea **Contiene**, igual que la falta de información nutricional, no establece que un

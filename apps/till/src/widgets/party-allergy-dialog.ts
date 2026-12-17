@@ -22,7 +22,7 @@ import type {
   AllergyPatch,
   PartyAllergyRead,
 } from "@waitron/module";
-import { allergenKinds, type Kind, allergenName } from "@waitron/shared";
+import { canonicalAllergens, allergenKinds, type Kind, allergenName } from "@waitron/shared";
 import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-dialog.js";
 import { type WtStepSheetDismissReason } from "@waitron/ui/src/components/wt-step-sheet.js";
@@ -75,11 +75,7 @@ function normalizedGuest(g: AllergyGuestInput): AllergyGuestInput {
   return {
     ...(g.id === undefined ? {} : { id: g.id }),
     who: printable(g.who),
-    allergens: Object.fromEntries(
-      Object.entries(g.allergens)
-        .sort(([a], [b]) => a.localeCompare(b))
-        .map(([code, v]) => [code, v.kinds ? { kinds: [...v.kinds].sort() } : {}]),
-    ),
+    allergens: canonicalAllergens([g.allergens]),
     note: printable(g.note ?? "") || null,
   };
 }
@@ -563,6 +559,13 @@ export class TillPartyAllergyDialog extends LitElement {
   #patch(): AllergyPatch {
     const draft = normalized(this.draft);
     const baseline = normalized(this.#baseline);
+    const accepted = new Map(
+      this.page === "alert"
+        ? this.#clashes()
+            .filter((c) => c.owner)
+            .map((c) => [lineKey(c.dish.line), c.matches[0]!.overlap])
+        : [],
+    );
     const partyChanged =
       draft.answer !== baseline.answer ||
       JSON.stringify(draft.guests) !== JSON.stringify(baseline.guests);
@@ -570,12 +573,13 @@ export class TillPartyAllergyDialog extends LitElement {
       ...(partyChanged && draft.answer !== null
         ? { party: { answer: draft.answer, guests: draft.guests } }
         : {}),
-      ticks: this.#dishes()
-        .filter(
-          (d) =>
-            (draft.ticks[lineKey(d.line)] ?? null) !== (baseline.ticks[lineKey(d.line)] ?? null),
-        )
-        .map((d) => ({ line: d.line, guestIndex: draft.ticks[lineKey(d.line)] ?? null })),
+      ticks: this.#dishes().flatMap(({ line }) => {
+        const key = lineKey(line);
+        const guestIndex = draft.ticks[key] ?? null;
+        const acceptedClashes = accepted.get(key);
+        if (!acceptedClashes && guestIndex === (baseline.ticks[key] ?? null)) return [];
+        return [{ line, guestIndex, ...(acceptedClashes && { acceptedClashes }) }];
+      }),
     };
   }
   async #submit(): Promise<void> {

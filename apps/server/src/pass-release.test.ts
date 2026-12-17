@@ -991,9 +991,9 @@ describe("A773 pass release: paper", () => {
     const milk = ALLERGEN_NAMES.milk.es.toUpperCase();
     expect(added).toEqual([
       `${words.ticketHeading}\n${head}${kitchenTicketWords("es").group} 1\n1 × BURG\n` +
-        `  ${guest(ORIGINAL.who)}\n  ${milk}\n  Separate pan\n`,
+        `  ${guest(ORIGINAL.who)}\n  ${words.allergies} ${milk}\n  Separate pan\n`,
       `*** ${words.changed} ***\n${head}1 × BURG\n` +
-        `  ${guest(CURRENT.who)}\n  ${milk}\n  New tools\n`,
+        `  ${guest(CURRENT.who)}\n  ${words.allergies} ${milk}\n  New tools\n`,
     ]);
     expect((await notices()).map((notice) => notice.kind)).toEqual(["allergy_changed"]);
 

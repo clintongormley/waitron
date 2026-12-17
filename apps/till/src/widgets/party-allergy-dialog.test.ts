@@ -473,7 +473,7 @@ describe("A669 allergy dialog", () => {
             answer: "allergies",
             guests: [{ who: "Red hat", allergens: { eggs: {} }, note: null }],
           },
-          ticks: [{ line, guestIndex: 0 }],
+          ticks: [{ line, guestIndex: 0, acceptedClashes: { eggs: {} } }],
         },
       },
     ]);
@@ -553,7 +553,13 @@ describe("A669 allergy dialog", () => {
           { who: "Red hat", allergens: { nuts: { kinds: ["almonds"] } }, note: null },
         ],
       },
-      ticks: [{ line: { kind: "draft", id: "new" }, guestIndex: 0 }],
+      ticks: [
+        {
+          line: { kind: "draft", id: "new" },
+          guestIndex: 0,
+          acceptedClashes: { gluten: { kinds: ["rye"] } },
+        },
+      ],
     });
   });
   it.each([
@@ -697,7 +703,7 @@ describe("A669 allergy dialog", () => {
     expect(el.shadowRoot!.querySelector("[data-primary]")!.textContent).toContain("Send anyway");
     await click(el, "[data-primary]");
     expect(results[0]!.patch.ticks).toEqual([
-      { line: { kind: "draft", id: "new" }, guestIndex: 1 },
+      { line: { kind: "draft", id: "new" }, guestIndex: 1, acceptedClashes: { eggs: {} } },
     ]);
     expect(results[0]!.patch.party).toBeUndefined();
   });
@@ -1198,6 +1204,25 @@ describe("A931 a clash carried by an extra", () => {
     expect(el.shadowRoot!.querySelector("[data-clash]")!.textContent).toContain("For Seat 3");
     expect(result.reason).toContain("cereals containing gluten (wheat)");
     expect(result.primary).toBe("Send anyway");
+    const results = confirmations(el);
+    await click(el, "[data-back]");
+    expect(results).toHaveLength(0);
+    await click(el, "[data-primary]");
+    expect(results).toHaveLength(0);
+    expect(clash(el)).toMatchObject({ section: true, primary: "Send anyway" });
+    await click(el, "[data-primary]");
+    expect(results[0]!.patch.ticks).toEqual([
+      {
+        line: { kind: "draft", id: "new" },
+        guestIndex: 0,
+        acceptedClashes: { gluten: { kinds: ["wheat"] } },
+      },
+    ]);
+    el.retryOnly = true;
+    await el.updateComplete;
+    await click(el, "[data-primary]");
+    expect(results).toHaveLength(2);
+    expect(results[1]).toEqual(results[0]);
   });
 
   it("warns when the dish itself carries the allergen", async () => {

@@ -1,3 +1,4 @@
+import { currentLocale, setLocale } from "../i18n/t.js";
 import { applyTokens } from "@waitron/ui";
 import { html, nothing, render } from "lit";
 import { afterEach, expect, it } from "vitest";
@@ -42,6 +43,30 @@ afterEach(async () => {
   for (const host of mounted.splice(0)) host.remove();
   await commands.emulateReducedMotion(false);
 });
+
+it.each([true, false])(
+  "wraps the age before breaking the Spanish place name, Counter=%s",
+  async (counter) => {
+    const previous = currentLocale();
+    try {
+      setLocale("es");
+      const { host, card } = draw({
+        orders: [
+          { orderNumber: 1, dining: "eat_in", counter, places: [counter ? "4" : "Escenario"] },
+        ],
+        now: 120000,
+      });
+      host.style.width = "230px";
+      await document.fonts.ready;
+      const range = document.createRange();
+      range.selectNodeContents(card.querySelector(counter ? ".counter" : ".label")!);
+      expect(range.getClientRects()).toHaveLength(1);
+      expect(card.scrollWidth).toBeLessThanOrEqual(card.clientWidth);
+    } finally {
+      setLocale(previous);
+    }
+  },
+);
 
 it("keeps the station dot and rounded corners when the name wraps", () => {
   const { root, card } = draw({

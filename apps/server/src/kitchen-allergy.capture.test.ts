@@ -1,3 +1,4 @@
+import { cancelLine } from "./testing/cancel-line.js";
 import { moveBill } from "./move-bill.js";
 import { setMadeHere } from "./testing/made-here-fixture.js";
 import { kitchenTicketWords } from "./i18n/kitchen-ticket.js";
@@ -306,11 +307,20 @@ describe("A669 capture", () => {
       groups: [{ release: "fire" as const, lineIds: [d.lines[0]!.id] }],
       allergy: {
         party: { answer: "allergies" as const, guests: [guest] },
-        ticks: [{ line: { kind: "draft" as const, id: d.lines[0]!.id }, guestIndex: 0 }],
+        ticks: [
+          {
+            line: { kind: "draft" as const, id: d.lines[0]!.id },
+            guestIndex: 0,
+            acceptedClashes: {
+              milk: {},
+              gluten: { kinds: ["rye", "wheat"] as ("rye" | "wheat")[] },
+            },
+          },
+        ],
       },
     };
     await inTx(v, (tx) => submitDraft(tx, v.cfg, p.partyId, d.id, ask));
-    expectCopies(p.tabId);
+    expectCopies(p.tabId, { ...wanted, sentAnyway: true });
   });
 
   it.each(["line", "group", "held-line", "all-lines"] as const)(
@@ -507,28 +517,31 @@ describe("A669 capture", () => {
   );
 
   it.each([
-    [false, false],
-    [true, false],
-    [true, true],
+    [false, false, false],
+    [false, false, true],
+    [true, false, false],
+    [true, true, false],
   ] as const)(
-    "corrects a newly introduced extra clash without rewriting the original, separate station=%s, Counter=%s",
-    async (separate, counter) => {
-      await inTx(v, (tx) => updateProduct(tx, v.productId("Burger"), { allergens: {} }));
+    "corrects a newly introduced extra clash without rewriting the original, separate station=%s, Counter=%s, confirmed milk=%s",
+    async (separate, counter, milk) => {
+      if (!milk) await inTx(v, (tx) => updateProduct(tx, v.productId("Burger"), { allergens: {} }));
       const extra = await extraFixture(separate);
       await printer();
       const p = await party();
       const ask = await command(p);
       addExtra(ask, extra);
+      if (milk) ask.allergy!.ticks[0]!.acceptedClashes = { milk: {} };
       const selection = ask.groups[0]!.lines[0]!.extras;
       ask.groups[0]!.lines[0]!.extras = [];
       await inTx(v, (tx) => submitGroups(tx, v.cfg, p.partyId, ask));
       const original = copies(p.tabId)[0]!;
-      const originalBlock = {
+      const originalBlock: KitchenAllergyBlock = {
         ...extraBlock,
-        clashes: {},
+        ...(milk && { sentAnyway: true }),
+        clashes: milk ? { milk: {} } : {},
         labels: {
-          en: { ...extraBlock.labels.en, clashes: [] },
-          es: { ...extraBlock.labels.es, clashes: [] },
+          en: { ...extraBlock.labels.en, clashes: milk ? ["Milk"] : [] },
+          es: { ...extraBlock.labels.es, clashes: milk ? [ALLERGEN_NAMES.milk.es] : [] },
         },
       };
       expect(original.original).toEqual(originalBlock);
@@ -553,7 +566,9 @@ describe("A669 capture", () => {
         ? { who: "Corrected guest", note: "Confirmed tools" }
         : { who: guest.who, note: guest.note };
       const current = { ...extraBlock, ...confirmed };
-      const cleared = { ...originalBlock, ...confirmed };
+      const unconfirmed = { ...originalBlock };
+      delete unconfirmed.sentAnyway;
+      const cleared = { ...unconfirmed, ...confirmed };
       if (separate)
         await inTx(v, (tx) => VENUE_SERVICE.setTicketAllergyCurrent(tx, original.id, cleared));
       const oldJobs = await v.db.select().from(printJobs);
@@ -595,12 +610,9 @@ describe("A669 capture", () => {
         printedLines(job.payload).join("\n").includes(KITCHEN_ALLERGY_WORDS.es.changed),
       );
       expect(corrections).toHaveLength(1);
-      expect(printedLines(corrections[0]!.payload).join(" ").replace(/\s+/g, " ")).toContain(
-        KITCHEN_ALLERGY_WORDS.es.clash.replace(
-          "{allergens}",
-          extraBlock.labels.es.clashes.join(", ").toLocaleUpperCase("es"),
-        ),
-      );
+      const correction = printedLines(corrections[0]!.payload).join(" ").replace(/\s+/g, " ");
+      expect(correction).toContain(extraBlock.labels.es.avoids.join(", ").toLocaleUpperCase("es"));
+      expect(correction).not.toContain(KITCHEN_ALLERGY_WORDS.es.clash);
       await inTx(v, async (tx) => {
         const [order] = await tx.select().from(workingOrders).where(eq(workingOrders.id, p.tabId));
         const [line] = await tx
@@ -630,6 +642,10 @@ describe("A669 capture", () => {
           current: cleared,
         },
       ]);
+      if (milk) {
+        const snapshot = await inTx(v, (tx) => VENUE_SERVICE.readPartyAllergy(tx, p.partyId));
+        expect(snapshot.ticks[0]!.acceptedClashes).toBeUndefined();
+      }
       const afterRemoval = await inTx(v, (tx) => VENUE_SERVICE.listStationNotices(tx, stationId));
       expect(
         afterRemoval
@@ -823,6 +839,50 @@ describe("A669 capture", () => {
     expect(rows.every((row) => row.frozen === null)).toBe(true);
   });
 
+  it("keeps the confirmation on each portion of a confirmed dish", async () => {
+    const p = await party();
+    const ask = await command(p);
+    ask.groups[0]!.lines[0]!.quantity = "2";
+    ask.allergy!.ticks[0]!.acceptedClashes = { milk: {}, gluten: { kinds: ["rye", "wheat"] } };
+    await inTx(v, (tx) => submitGroups(tx, v.cfg, p.partyId, ask));
+    const rows = copies(p.tabId);
+    expect(rows.map((row) => row.original?.sentAnyway)).toEqual([true, true]);
+    const { copyAllergyWorkingTicks, resolveKitchenAllergyBlocks } =
+      await import("./kitchen-allergy.js");
+    await inTx(v, async (tx) => {
+      await copyAllergyWorkingTicks(
+        tx,
+        [{ from: rows[0]!.lineId, to: rows[1]!.lineId }],
+        "addition",
+      );
+      expect((await resolveKitchenAllergyBlocks(tx, [rows[1]!.id])).get(rows[1]!.id)).toEqual(
+        wanted,
+      );
+    });
+  });
+
+  it.each(["almonds", "walnuts"] as const)(
+    "checks the confirmed nut kind %s against the extra at another station",
+    async (kind) => {
+      const extra = await extraFixture(true);
+      const p = await party();
+      const ask = await command(p);
+      addExtra(ask, extra);
+      ask.allergy!.ticks[0]!.acceptedClashes = { milk: {}, nuts: { kinds: [kind] } };
+      await inTx(v, (tx) => submitGroups(tx, v.cfg, p.partyId, ask));
+      const snapshot = await inTx(v, (tx) => VENUE_SERVICE.readPartyAllergy(tx, p.partyId));
+      expect(snapshot.ticks[0]!.acceptedClashes).toEqual(
+        kind === "almonds" ? extraBlock.clashes : undefined,
+      );
+      const rows = copies(p.tabId);
+      expect(rows).toHaveLength(2);
+      for (const row of rows)
+        expect(row.original).toEqual(
+          kind === "almonds" ? { ...extraBlock, sentAnyway: true } : extraBlock,
+        );
+    },
+  );
+
   it.each([false, true])(
     "captures active extras with the parent guest, separate station=%s",
     async (separate) => {
@@ -885,6 +945,8 @@ describe("A669 capture", () => {
     await inTx(v, (tx) => setStationPrinting(tx, { printHeldWork: true }));
     const ask = await command(p, "hold");
     addExtra(ask, extra);
+    ask.allergy!.ticks[0]!.acceptedClashes = extraBlock.clashes;
+    const confirmed = { ...extraBlock, sentAnyway: true };
     const result = await inTx(v, (tx) => submitGroups(tx, v.cfg, p.partyId, ask));
     const held = copies(p.tabId);
     expect(held).toHaveLength(2);
@@ -892,8 +954,8 @@ describe("A669 capture", () => {
       id: expect.any(String),
       lineId: expect.any(String),
       frozen: held[0]!.id,
-      original: extraBlock,
-      current: extraBlock,
+      original: confirmed,
+      current: confirmed,
     });
     expect(held[1]).toMatchObject({ frozen: null, original: null, current: null });
     const snapshot = await inTx(v, (tx) => VENUE_SERVICE.readPartyAllergy(tx, p.partyId));
@@ -919,8 +981,8 @@ describe("A669 capture", () => {
       id: held[1]!.id,
       lineId: held[1]!.lineId,
       frozen: held[1]!.id,
-      original: { ...extraBlock, who: "Later guest" },
-      current: { ...extraBlock, who: "Later guest" },
+      original: { ...confirmed, who: "Later guest" },
+      current: { ...confirmed, who: "Later guest" },
     });
   });
 
@@ -952,6 +1014,22 @@ describe("A669 capture", () => {
         .innerJoin(workingOrderLines, eq(workingOrderLines.id, ticketItems.workingOrderLineId))
         .where(eq(workingOrderLines.workingOrderId, p.tabId)),
     ).toEqual([{ madeHere: true }]);
+  });
+
+  it("clears the confirmation when an extra is cancelled separately", async () => {
+    const extra = await extraFixture(true);
+    const p = await party();
+    const ask = await command(p);
+    addExtra(ask, extra);
+    ask.allergy!.ticks[0]!.acceptedClashes = extraBlock.clashes;
+    await inTx(v, (tx) => submitGroups(tx, v.cfg, p.partyId, ask));
+    const confirmation = async () =>
+      (await inTx(v, (tx) => VENUE_SERVICE.readPartyAllergy(tx, p.partyId))).ticks[0]!
+        .acceptedClashes;
+    expect(await confirmation()).toEqual(extraBlock.clashes);
+    await inTx(v, (tx) => cancelLine(tx, v.cfg, p.tabId, 2));
+    expect(await confirmation()).toBeUndefined();
+    expect(copies(p.tabId)[0]!.current?.sentAnyway).toBeUndefined();
   });
 
   it("excludes an extra removed before the first fire from the copied clashes", async () => {

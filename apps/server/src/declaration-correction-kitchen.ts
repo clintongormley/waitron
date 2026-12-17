@@ -1,4 +1,4 @@
-import { and, eq, isNotNull, or, sql } from "drizzle-orm";
+import { and, eq, isNull, isNotNull, or, sql } from "drizzle-orm";
 import {
   menuVersions,
   partyTables,
@@ -8,6 +8,7 @@ import {
   type Transaction,
 } from "@waitron/db";
 import { linesReadingChange, type LiveDeclarationChange } from "@waitron/menu";
+import { onUncollectedBill } from "./kitchen-ticket-state.js";
 import { inIds } from "./in-ids.js";
 import { refreshKitchenAllergyClashes } from "./kitchen-allergy.js";
 import { publishedLineColumns } from "./line-nutrition.js";
@@ -15,10 +16,7 @@ import type { TradingContext } from "./trading-context.js";
 
 const dishId = sql<string>`coalesce(${workingOrderLines.parentLineId}, ${workingOrderLines.id})`;
 
-/** Refreshes allergy clashes for every sent dish on an open party's order holding a kitchen
- * allergy record on its own ticket or an extra's, where the dish's own line or a picked extra's
- * reads other declarations since one of `changes` (`linesReadingChange`): one
- * `refreshKitchenAllergyClashes` per order. Only such a dish can get a correction slip. */
+// A held dish can already have a confirmation before its first kitchen copy.
 export async function refreshCorrectedKitchenLines(
   tx: Transaction,
   cfg: TradingContext,
@@ -34,7 +32,13 @@ export async function refreshCorrectedKitchenLines(
     .innerJoin(workingOrderLines, eq(workingOrderLines.workingOrderId, workingOrders.id))
     .innerJoin(ticketItems, eq(ticketItems.workingOrderLineId, workingOrderLines.id))
     .where(
-      and(sql`${workingOrders.partyId} in ${openParties}`, isNotNull(ticketItems.allergyCurrent)),
+      and(
+        or(
+          sql`${workingOrders.partyId} in ${openParties}`,
+          and(isNull(workingOrders.partyId), onUncollectedBill()),
+        ),
+        or(isNotNull(ticketItems.allergyCurrent), eq(ticketItems.allergyFrozen, false)),
+      ),
     );
   if (recorded.length === 0) return;
   const dishes = recorded.map((row) => row.dishId);
