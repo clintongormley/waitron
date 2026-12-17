@@ -1179,6 +1179,10 @@ describe("bookings-screen", () => {
     expect(api.seatBooking).not.toHaveBeenCalled();
     expect(el.shadowRoot!.querySelector("[data-test=confirm-seat-bk-late]")).toBeNull();
     expect(actionWarning(el)?.message).toContain(codeMessage("booking.table_required", "es-ES"));
+    setLocale("en-GB");
+    await expect
+      .poll(() => actionWarning(el)?.message)
+      .toBe("There is no table to seat this booking.");
   });
 
   it("ignores an edit for a booking no longer in the list (a stale click)", async () => {

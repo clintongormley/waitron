@@ -327,8 +327,8 @@ export const BOOKINGS_CODE_MESSAGES: Record<string, { en: string; es: string; "g
       "O estado da reserva cambiou mentres a páxina estaba aberta. Non se puido facer o cambio.",
   },
   "booking.table_required": {
-    en: "Choose a table to seat this booking",
-    es: "Elige una mesa para sentar esta reserva",
+    en: "There is no table to seat this booking.",
+    es: "No hay ninguna mesa para sentar esta reserva.",
     "gl-ES": "Falta a mesa para sentar os comensais desta reserva.",
   },
   "booking.party_invalid": {
