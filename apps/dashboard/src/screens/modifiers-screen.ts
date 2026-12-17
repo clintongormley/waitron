@@ -118,13 +118,6 @@ export class ModifiersScreen extends LitElement {
         color: var(--wt-color-primary-text);
         text-decoration: underline;
       }
-      wt-data-table::part(used-by) {
-        padding-inline: 0;
-        text-align: start;
-        font-weight: var(--wt-font-weight-normal);
-        text-decoration: underline;
-      }
-
       /* In a phone row the count is a link in a line of small text. It takes a little room round its
          words without making the line taller, so the name above it stays pressable, and its focus
          outline sits close round the words, clear of the name. The ::after below takes as much
@@ -327,13 +320,12 @@ export class ModifiersScreen extends LitElement {
       this.#optionAddress.clear();
       return;
     }
+    if (this.loading || this.loadError) return;
     const list = this.#lists(this.kind).find((each) => each.id === id);
     if (usage && list) {
-      if (this.editing) this.#dismissEditor();
       if (!this.viewing) this.#openModal("view", this.kind, list);
       return;
     }
-    if (this.loading || this.loadError) return;
     this.optionId = this.#optionAddress.read(id);
     if (this.editing?.value?.id === id) return;
     if (list) this.#edit(this.kind, list);

@@ -1996,6 +1996,25 @@ describe("after the server comes back", () => {
     await vi.waitFor(() => expect(loadError(el)).toBeNull());
   });
 
+  it("keeps a copied Used by address behind the library retry until products load", async () => {
+    const address = "/extras/list/e1/view/used-by";
+    history.replaceState(null, "", address);
+    const client = api({
+      listProducts: vi.fn().mockRejectedValueOnce(down).mockResolvedValue(products),
+    });
+    const { el } = await mountWidget<ModifiersScreen>("dashboard-modifiers-screen", {
+      api: client,
+    });
+    await vi.waitFor(() => expect(loadError(el)).not.toBeNull());
+    expect(detailModal(el).open).toBe(false);
+    expect(location.pathname).toBe(address);
+    el.shadowRoot!.querySelector<HTMLElement>("[data-first-read-retry]")!.click();
+    await vi.waitFor(() => expect(detailModal(el).open).toBe(true));
+    expect(loadError(el)).toBeNull();
+    expect(extraForm(el).open).toBe(false);
+    expect(client.getExtraListDependants).toHaveBeenCalledOnce();
+  });
+
   it("opens the list the path names once a failed first load recovers", async () => {
     history.replaceState(null, "", "/options/list/o1");
     const client = Object.assign(api({ listOptionLists: vi.fn().mockRejectedValue(down) }), {
@@ -2100,10 +2119,10 @@ it("opens a compact Used by window with searchable products and Edit list", asyn
       products: [{ id: "p1", name: "Burger" }],
     }),
   });
-  const el = await mount(client);
+  const el = await mountExtrasWithLeaveGuard(client);
   await clickInTable(el, "extra-lists", "used-by-extra-e1");
   const modal = detailModal(el);
-  expect(modal.open).toBe(true);
+  await vi.waitFor(() => expect(modal.open).toBe(true));
   expect(modal.size).toBe("compact");
   expect(modal.heading).toBe(t("modifiers.used_by_named").replace("{name}", "Breads"));
   expect(client.getExtraListDependants).toHaveBeenCalledWith("e1");
@@ -2115,9 +2134,8 @@ it("opens a compact Used by window with searchable products and Edit list", asyn
   const edit = el.shadowRoot!.querySelector<HTMLElement>('[data-test="detail-edit"]')!;
   expect(edit.textContent?.trim()).toBe("Edit list");
   edit.click();
-  await el.updateComplete;
+  await vi.waitFor(() => expect(extraForm(el).open).toBe(true));
   expect(modal.open).toBe(false);
-  expect(extraForm(el).open).toBe(true);
   expect(extraForm(el).value).toEqual(extraList);
   expect(location.pathname).toBe("/extras/list/e1");
   history.back();
