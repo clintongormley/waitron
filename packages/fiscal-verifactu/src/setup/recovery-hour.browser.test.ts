@@ -27,7 +27,10 @@ afterEach(() => {
 });
 async function mount(
   prepare: Mock<(request: { proposal: unknown }) => Promise<unknown>> = fakeBox(),
-  extra: { boxAddress?: string; masterKey?: string } = {},
+  extra: { boxAddress?: string } & (
+    | { masterKey?: string; confirmed?: undefined }
+    | { masterKey: string; confirmed: { oldBoxGone: boolean; soleRecovery: boolean } }
+  ) = {},
 ) {
   const factory = FISCAL_SETUP.createRecovery;
   expect(factory, "the fiscal contribution offers an hour recovery form").toBeTypeOf("function");
@@ -45,6 +48,16 @@ async function mount(
   host.append(el);
   await el.updateComplete;
   return { el, prepare, host };
+}
+function mountRestore(
+  prepare: Mock<(request: { proposal: unknown }) => Promise<unknown>> = fakeBox(),
+  extra: { boxAddress?: string } = {},
+) {
+  return mount(prepare, {
+    ...extra,
+    masterKey: MASTER_KEY,
+    confirmed: { oldBoxGone: true, soleRecovery: true },
+  });
 }
 function check(el: LitElement, name: string, value = true) {
   const input = el.shadowRoot!.querySelector<HTMLInputElement>(`input[name="${name}"]`);
@@ -112,8 +125,7 @@ const quiet = (el: Entry) => {
 };
 const fakeClock = () =>
   vi.useFakeTimers({ toFake: ["setInterval", "clearInterval", "performance"] });
-const WHY_WAIT = "Waiting to confirm the time, so no invoice series is ever repeated.";
-const NOTHING_TO_DO = "Nothing to do; keep this page open.";
+const WHY_WAIT = "The box needs a short wait to make new invoice numbers.";
 const RESTORE_LEAD =
   "It is very important that the box's time is correct, and it can't check its time over the Internet right now. Either:";
 const ON_BOX = "This screen is on the box itself, so it does not count.";
@@ -492,7 +504,7 @@ it.each(["key", "isolation", "clear", "disconnect"])(
     if (fault === "disconnect") el.remove();
     expect(el.readCredentials()).toBeNull();
     await el.updateComplete;
-    expect(el.shadowRoot!.querySelector("[data-clock=read]")).toBeNull();
+    expect(el.shadowRoot!.querySelector("[data-test=clock-times]")).toBeNull();
   },
 );
 it("keeps a refused named key beside its native field and leaves Proceed enabled to send it again", async () => {
@@ -840,8 +852,9 @@ it.each([
       ? { id: "challenge" }
       : { id: "comparison", clock: { ...clock, ...blocking } },
   );
-  const { el } = await mount(prepare);
-  await ready(el);
+  const { el } = await mountRestore(prepare);
+  await vi.waitFor(() => expect(action(el)).toBe("Compare the clocks again"));
+  expect(actionsOf(prepare)).toEqual(["clock-challenge", "compare-clocks"]);
   expect(selects(prepare)).toEqual([]);
 });
 it("a box clock before this release shows only the release line", async () => {
@@ -852,15 +865,13 @@ it("a box clock before this release shows only the release line", async () => {
       return { id: "comparison", clock: { ...clock, releaseBlocked: true } };
     throw { code: "sif.allocation_invalid", params: { reason: "clock_unconfirmed" } };
   });
-  const { el } = await mount(prepare);
-  await ready(el);
+  const { el } = await mountRestore(prepare);
   await vi.waitFor(() => expect(button(el, "compare").disabled).toBe(false));
   expect(text(el)).toContain("The box's time is earlier than this Waitron release.");
   expect(formError(el)).toBe("");
 });
 it("sends no installation code", async () => {
-  const { el, prepare } = await mount();
-  await ready(el);
+  const { el, prepare } = await mountRestore();
   await vi.waitFor(() => expect(el.readCredentials()).not.toBeNull());
   expect(prepare.mock.calls.at(-1)?.[0].proposal).toEqual({
     action: "select",
@@ -869,7 +880,7 @@ it("sends no installation code", async () => {
 });
 
 it("has no installation-code field", async () => {
-  const { el } = await mount();
+  const { el } = await mountRestore();
   expect(el.shadowRoot!.querySelector('[name="recovery-installation-codes"]')).toBeNull();
 });
 
@@ -882,16 +893,15 @@ it("explains a waiting restore with a countdown that goes back to the server at 
     { status: "waiting", targetMs: instant + 84_000, remainingMs: 84_000 },
     selected,
   ]);
-  const { el } = await mount(prepare);
+  const { el } = await mountRestore(prepare);
   fakeClock();
   try {
-    await ready(el);
     await vi.waitFor(() => expect(remaining(el)).toBeDefined());
     vi.advanceTimersByTime(0);
     await el.updateComplete;
     expect(text(el)).toContain(WHY_WAIT);
-    expect(text(el)).toContain(NOTHING_TO_DO);
-    expect(text(el)).toContain("Continues in 1:24");
+    expect(text(el)).not.toContain("Nothing to do");
+    expect(text(el)).toContain("The restore starts by itself in 1:24");
     expect(
       el.shadowRoot!.querySelector("[data-test=remaining]")!.closest("[role=timer]"),
     ).not.toBeNull();
@@ -910,7 +920,7 @@ it("explains a waiting restore with a countdown that goes back to the server at 
       { action: "select", comparisonId: "comparison-2" },
     ]);
     await vi.waitFor(() => expect(el.readCredentials()).not.toBeNull());
-    expect(text(el)).toContain("0CSQW");
+    expect(el.readCredentials()!.recoveryOperation.input).toEqual(selected.input);
   } finally {
     vi.useRealTimers();
   }
@@ -920,10 +930,9 @@ it("a countdown reaching zero accepts nothing the server did not select", async 
     { status: "waiting", targetMs: instant + 1_000, remainingMs: 1_000 },
     { status: "waiting", targetMs: instant + 31_000, remainingMs: 30_000 },
   ]);
-  const { el } = await mount(prepare);
+  const { el } = await mountRestore(prepare);
   fakeClock();
   try {
-    await ready(el);
     await vi.waitFor(() => expect(remaining(el)).toBe("0:01"));
     vi.advanceTimersByTime(1_000);
     await vi.waitFor(() => expect(selects(prepare)).toHaveLength(2));
@@ -946,10 +955,9 @@ it("clocks that differ explain the refusal, not a failure", async () => {
     ],
     disagreement: true,
   };
-  const { el } = await mount(prepare);
+  const { el } = await mountRestore(prepare);
   fakeClock();
   try {
-    await ready(el);
     await vi.waitFor(() => expect(text(el)).toContain(DIFFER));
     expect(text(el)).not.toContain(WHY_REFUSED);
     expect(text(el)).not.toMatch(/ask for help/);
@@ -968,10 +976,9 @@ it("clocks that differ explain the refusal, not a failure", async () => {
 it("with no second clock it explains itself and carries on when the internet arrives", async () => {
   const { state, prepare } = scripted();
   state.decision = noSecondClock;
-  const { el } = await mount(prepare);
+  const { el } = await mountRestore(prepare);
   fakeClock();
   try {
-    await ready(el);
     await vi.waitFor(() => expect(text(el)).toContain(RESTORE_FIX));
     expect(text(el)).toContain(RESTORE_LEAD);
     expect(text(el)).toContain(ON_BOX);
@@ -998,8 +1005,7 @@ it("a phone with no second clock does not say it is the box", async () => {
       { source: "internet", result: "unavailable" as const, reason: "offline" },
     ],
   };
-  const { el } = await mount(prepare);
-  await ready(el);
+  const { el } = await mountRestore(prepare);
   await vi.waitFor(() => expect(text(el)).toContain(RESTORE_FIX));
   expect(text(el)).toContain(RESTORE_LEAD);
   expect(text(el)).not.toContain(ON_BOX);
@@ -1028,10 +1034,9 @@ it.each([
   async (locale, lead, choices, onBox) => {
     const { state, prepare } = scripted();
     state.decision = noSecondClock;
-    const { el } = await mount(prepare, { boxAddress: "https://192.168.10.10" });
+    const { el } = await mountRestore(prepare, { boxAddress: "https://192.168.10.10" });
     el.locale = locale;
     await el.updateComplete;
-    await ready(el);
     await vi.waitFor(() => expect(choicesOf(el)).toEqual(choices));
     const section = el.shadowRoot!.querySelector("[data-test=clock-wait]")!;
     expect(
@@ -1058,10 +1063,9 @@ it("a clock refusal shows each clock's reading and no countdown, and waits for C
     unavailable: [{ source: "internet", result: "unavailable" as const, reason: "offline" }],
     disagreement: true,
   };
-  const { el } = await mount(prepare);
+  const { el } = await mountRestore(prepare);
   fakeClock();
   try {
-    await ready(el);
     await vi.waitFor(() => expect(text(el)).toContain(DIFFER));
     expect(text(el)).not.toContain(WHY_REFUSED);
     expect(text(el)).not.toMatch(/ask for help/);
@@ -1091,8 +1095,7 @@ it("a clock refusal from the server explains itself the same way", async () => {
   const { prepare } = scripted([
     { code: "sif.allocation_invalid", params: { reason: "clock_disagreement" } },
   ]);
-  const { el } = await mount(prepare);
-  await ready(el);
+  const { el } = await mountRestore(prepare);
   await vi.waitFor(() => expect(text(el)).toContain(DIFFER));
   expect(text(el)).not.toMatch(/ask for help/);
 });
@@ -1101,10 +1104,9 @@ it("a missing second clock reported by the server starts the 15-second check", a
     { code: "sif.allocation_invalid", params: { reason: "second_clock_missing" } },
     selected,
   ]);
-  const { el } = await mount(prepare);
+  const { el } = await mountRestore(prepare);
   fakeClock();
   try {
-    await ready(el);
     await vi.waitFor(() => expect(text(el)).toContain(RESTORE_FIX));
     vi.advanceTimersByTime(15_000);
     await vi.waitFor(() => expect(selects(prepare)).toHaveLength(2));
@@ -1120,10 +1122,9 @@ it("a later minute in use is explained and does not count down", async () => {
       params: { reason: "minute_not_later", allowedFromMs: Date.parse("2026-10-18T20:04:00Z") },
     },
   ]);
-  const { el } = await mount(prepare);
+  const { el } = await mountRestore(prepare);
   fakeClock();
   try {
-    await ready(el);
     await vi.waitFor(() =>
       expect(text(el)).toContain(
         "The invoice series cannot be created yet: this box's clock is earlier than a time it has already used for invoice series.",
@@ -1152,28 +1153,21 @@ it("a minute in use shows one countdown, checks again quietly and keeps saying w
     },
     { status: "waiting", targetMs: instant + 180_000, remainingMs: 150_000 },
   ]);
-  const { el } = await mount(prepare);
+  const { el } = await mountRestore(prepare);
   fakeClock();
   try {
-    await ready(el);
     const taken = () =>
       el
         .shadowRoot!.querySelector("[data-test=minute-taken]")
         ?.textContent?.replace(/\s+/g, " ")
         .trim();
-    await vi.waitFor(() =>
-      expect(taken()).toBe(
-        "This invoice series code has already been used. Waitron creates a new one by itself when the countdown ends.",
-      ),
-    );
+    await vi.waitFor(() => expect(taken()).toBe(WHY_WAIT));
     expect(remaining(el)).toBe("03:00");
-    expect(text(el)).toContain("New invoice series in 03:00");
+    expect(text(el)).toContain("The restore starts by itself in 03:00");
     vi.advanceTimersByTime(30_000);
     await vi.waitFor(() => expect(selects(prepare)).toHaveLength(2));
     await el.updateComplete;
-    expect(taken()).toBe(
-      "This invoice series code has already been used. Waitron creates a new one by itself when the countdown ends.",
-    );
+    expect(taken()).toBe(WHY_WAIT);
     expect(remaining(el)).toBe("02:30");
     expect(el.shadowRoot!.querySelector("[data-test=minute-in-use]")).toBeNull();
     expect(el.readCredentials()).toBeNull();
@@ -1196,19 +1190,16 @@ it("a lost re-check during a taken minute keeps counting and checks again", asyn
     new TypeError("Failed to fetch"),
     { status: "waiting", targetMs: instant + 180_000, remainingMs: 135_000 },
   ]);
-  const { el } = await mount(prepare);
+  const { el } = await mountRestore(prepare);
   fakeClock();
   try {
-    await ready(el);
     await vi.waitFor(() => expect(remaining(el)).toBe("03:00"));
     vi.advanceTimersByTime(30_000);
     await vi.waitFor(() => expect(selects(prepare)).toHaveLength(2));
     vi.advanceTimersByTime(1_000);
     await el.updateComplete;
     expect(remaining(el)).toBe("02:29");
-    expect(text(el)).toContain(
-      "This invoice series code has already been used. Waitron creates a new one by itself when the countdown ends.",
-    );
+    expect(text(el)).toContain(WHY_WAIT);
     expect(
       (el.shadowRoot!.querySelector("wt-form-actions") as HTMLElement & { error: string }).error,
     ).toBe("");
@@ -1216,9 +1207,7 @@ it("a lost re-check during a taken minute keeps counting and checks again", asyn
     await vi.waitFor(() => expect(selects(prepare)).toHaveLength(3));
     await el.updateComplete;
     expect(remaining(el)).toBe("02:15");
-    expect(text(el)).toContain(
-      "This invoice series code has already been used. Waitron creates a new one by itself when the countdown ends.",
-    );
+    expect(text(el)).toContain(WHY_WAIT);
   } finally {
     vi.useRealTimers();
   }
@@ -1236,10 +1225,9 @@ it("an answer it cannot read during a taken minute shows the failure", async () 
     },
     { status: "waiting", targetMs: "soon", remainingMs: 150_000 },
   ]);
-  const { el } = await mount(prepare);
+  const { el } = await mountRestore(prepare);
   fakeClock();
   try {
-    await ready(el);
     await vi.waitFor(() => expect(remaining(el)).toBe("03:00"));
     vi.advanceTimersByTime(30_000);
     await vi.waitFor(() =>
@@ -1259,10 +1247,9 @@ it("keeps the countdown's explanation on screen while its re-check is in flight"
   const { state, prepare } = scripted([
     { status: "waiting", targetMs: instant + 1_000, remainingMs: 1_000 },
   ]);
-  const { el } = await mount(prepare);
+  const { el } = await mountRestore(prepare);
   fakeClock();
   try {
-    await ready(el);
     await vi.waitFor(() => expect(remaining(el)).toBe("0:01"));
     let release!: () => void;
     state.hold = new Promise((resolve) => {
@@ -1280,10 +1267,9 @@ it("keeps the countdown's explanation on screen while its re-check is in flight"
 it("keeps checking for a second clock after one automatic re-check is lost", async () => {
   const { state, prepare } = scripted();
   state.decision = noSecondClock;
-  const { el } = await mount(prepare);
+  const { el } = await mountRestore(prepare);
   fakeClock();
   try {
-    await ready(el);
     await vi.waitFor(() => expect(text(el)).toContain(RESTORE_FIX));
     let release!: () => void;
     state.hold = new Promise((resolve) => {
@@ -1311,10 +1297,9 @@ it("keeps checking for a second clock after one automatic re-check is lost", asy
 it("stops checking for a second clock when a re-check is refused, and shows the failure", async () => {
   const { state, prepare } = scripted();
   state.decision = noSecondClock;
-  const { el } = await mount(prepare);
+  const { el } = await mountRestore(prepare);
   fakeClock();
   try {
-    await ready(el);
     await vi.waitFor(() => expect(text(el)).toContain(RESTORE_FIX));
     state.refusal = { code: "setup.attempt_conflict" };
     vi.advanceTimersByTime(15_000);
@@ -1337,10 +1322,9 @@ it("stops checking for a second clock when a re-check is refused, and shows the 
 it("an answer it cannot read while waiting for a second clock shows the failure", async () => {
   const { state, prepare } = scripted();
   state.decision = noSecondClock;
-  const { el } = await mount(prepare);
+  const { el } = await mountRestore(prepare);
   fakeClock();
   try {
-    await ready(el);
     await vi.waitFor(() => expect(text(el)).toContain(RESTORE_FIX));
     // A comparison with no readings lists, which `readClocks` refuses as "invalid comparison".
     state.decision = {} as typeof clock;
@@ -1391,13 +1375,12 @@ it("explains each wait in Spanish with the restore page's words", async () => {
   const { state, prepare } = scripted([
     { status: "waiting", targetMs: instant + 84_000, remainingMs: 84_000 },
   ]);
-  const { el } = await mount(prepare);
   state.decision = noSecondClock;
+  const { el } = await mountRestore(prepare);
   el.locale = "es";
   await el.updateComplete;
   fakeClock();
   try {
-    await ready(el);
     await vi.waitFor(() =>
       expect(text(el)).toContain("arreglar la conexión a internet, y esta página seguirá sola, o"),
     );
@@ -1430,15 +1413,15 @@ it("explains each wait in Spanish with the restore page's words", async () => {
     await userEvent.click(button(el, "compare"));
     await vi.waitFor(() => expect(remaining(el)).toBeDefined());
     expect(text(el)).toContain(
-      "Esperamos a confirmar la hora para que ninguna serie de facturas se repita.",
+      "El servidor necesita una breve espera para crear los números de factura nuevos.",
     );
-    expect(text(el)).toContain("No hace falta hacer nada; deja esta página abierta.");
-    expect(text(el)).toContain("Sigue en");
+    expect(text(el)).not.toContain("No hace falta hacer nada");
+    expect(text(el)).toContain("La restauración empieza sola en");
   } finally {
     vi.useRealTimers();
   }
 });
-it("says in Spanish that the series code already exists, with the countdown", async () => {
+it("counts down in Spanish when the series code already exists", async () => {
   const { prepare } = scripted([
     {
       code: "sif.allocation_invalid",
@@ -1450,18 +1433,17 @@ it("says in Spanish that the series code already exists, with the countdown", as
       },
     },
   ]);
-  const { el } = await mount(prepare);
+  const { el } = await mountRestore(prepare);
   el.locale = "es";
   await el.updateComplete;
   fakeClock();
   try {
-    await ready(el);
     await vi.waitFor(() =>
       expect(text(el)).toContain(
-        "Este código de serie de facturas ya se ha usado. Waitron creará otro por sí solo cuando termine la cuenta atrás.",
+        "El servidor necesita una breve espera para crear los números de factura nuevos.",
       ),
     );
-    expect(text(el)).toContain("Nueva serie de facturas en 03:00");
+    expect(text(el)).toContain("La restauración empieza sola en 03:00");
   } finally {
     vi.useRealTimers();
   }
@@ -1481,10 +1463,9 @@ it.each([
     const { prepare } = scripted([
       { code: "sif.allocation_invalid", params: { reason: "minute_in_use" } },
     ]);
-    const { el } = await mount(prepare);
+    const { el } = await mountRestore(prepare);
     el.locale = locale;
     await el.updateComplete;
-    await ready(el);
     await vi.waitFor(() =>
       expect(
         el
@@ -1536,10 +1517,9 @@ it("says in Spanish that the series cannot be made yet", async () => {
       params: { reason: "minute_not_later", allowedFromMs: Date.parse("2026-10-18T20:04:00Z") },
     },
   ]);
-  const { el } = await mount(prepare);
+  const { el } = await mountRestore(prepare);
   el.locale = "es";
   await el.updateComplete;
-  await ready(el);
   await vi.waitFor(() =>
     expect(text(el)).toContain(
       "Todavía no se pueden crear las series de facturas: la hora de este servidor es anterior a una hora que ya usó para series de facturas.",
@@ -1549,10 +1529,9 @@ it("says in Spanish that the series cannot be made yet", async () => {
 it("keeps the 15-second rhythm when a re-check again finds no second clock", async () => {
   const { state, prepare } = scripted();
   state.decision = noSecondClock;
-  const { el } = await mount(prepare);
+  const { el } = await mountRestore(prepare);
   fakeClock();
   try {
-    await ready(el);
     await vi.waitFor(() => expect(text(el)).toContain(RESTORE_FIX));
     let release!: () => void;
     state.hold = new Promise((resolve) => {
@@ -1595,10 +1574,9 @@ it.each([
         return (answers as { comparison?: unknown }).comparison ?? { id: "comparison", clock };
       throw new Error("unexpected proposal");
     });
-    const { el } = await mount(prepare);
-    await ready(el);
+    const { el } = await mountRestore(prepare);
     await vi.waitFor(() => expect(formError(el)).not.toBe(""));
-    expect(el.shadowRoot!.querySelector("[data-clock=read]")).toBeNull();
+    expect(el.shadowRoot!.querySelector("[data-test=clock-times]")).toBeNull();
     expect(actionsOf(prepare)).toEqual(sent);
     expect(el.readCredentials()).toBeNull();
   },
@@ -1606,8 +1584,7 @@ it.each([
 
 it("a wait from the box with no target fails instead of counting down", async () => {
   const { prepare } = scripted([{ status: "waiting", remainingMs: 90_000 }]);
-  const { el } = await mount(prepare);
-  await ready(el);
+  const { el } = await mountRestore(prepare);
   await vi.waitFor(() => expect(formError(el)).not.toBe(""));
   expect(remaining(el)).toBeUndefined();
   expect(text(el)).not.toContain(WHY_WAIT);
@@ -1618,8 +1595,7 @@ it("a fiscal refusal that is not about the clock fails without explaining a wait
   const { prepare } = scripted([
     { code: "sif.allocation_invalid", params: { reason: "event_mismatch" } },
   ]);
-  const { el } = await mount(prepare);
-  await ready(el);
+  const { el } = await mountRestore(prepare);
   await vi.waitFor(() => expect(formError(el)).not.toBe(""));
   expect(text(el)).not.toContain(WHY_WAIT);
   expect(text(el)).not.toContain(WHY_REFUSED);
@@ -1627,7 +1603,7 @@ it("a fiscal refusal that is not about the clock fails without explaining a wait
   expect(el.readCredentials()).toBeNull();
 });
 it("names the box's own clock reading «Servidor» in Spanish, apart from a till", async () => {
-  const { el } = await pressed(undefined, { ...clock, disagreement: true });
+  const { el } = await mountRestore(fakeBox([selected], { ...clock, disagreement: true }));
   el.locale = "es";
   await el.updateComplete;
   await vi.waitFor(() =>
@@ -2364,8 +2340,10 @@ it("uses the generic refusal when the cause is unknown", async () => {
   const { el } = await pressed([{ code: "setup.attempt_conflict" }]);
   await vi.waitFor(() => expect(formError(el)).toBe("Request unsuccessful, please try again."));
 });
-it("Compare the clocks again after Proceed carries on to the series once the clocks agree", async () => {
-  const { el, prepare, state } = await pressed(undefined, differing);
+it("Compare the clocks again carries on to the series once the clocks agree", async () => {
+  const { state, prepare } = scripted();
+  state.decision = differing;
+  const { el } = await mountRestore(prepare);
   await vi.waitFor(() => expect(action(el)).toBe("Compare the clocks again"));
   expect(selects(prepare)).toEqual([]);
   state.decision = clock;
@@ -2418,10 +2396,9 @@ it.each([
   async (locale, words) => {
     const { state, prepare } = scripted();
     state.decision = { ...clock, rangeBlocked: true };
-    const { el } = await mount(prepare);
+    const { el } = await mountRestore(prepare);
     el.locale = locale;
     await el.updateComplete;
-    await ready(el);
     await vi.waitFor(() => expect(text(el)).toContain(words));
   },
 );
@@ -2476,7 +2453,9 @@ it("clocks that differ show one time per clock and ask which is correct; The box
     disagreement: true,
   };
   for (const choice of ["server-correct", "both-wrong"]) {
-    const { el, prepare } = await pressed(undefined, decision);
+    const { state, prepare } = scripted();
+    state.decision = decision;
+    const { el } = await mountRestore(prepare);
     await vi.waitFor(() => expect(text(el)).toContain(DIFFER));
     expect(detailRows(el, "clock-times")).toEqual([
       ["Box time", "18 Oct 2026 14:30"],
@@ -2645,14 +2624,13 @@ const deviceLine = (el: LitElement) =>
 it("a restore on clocks that differ sets the box's clock from This device and makes the series with nobody pressing", async () => {
   const answer = settable({ status: "set" });
   const prepare = vi.fn(async (request: { proposal: unknown }) => answer(request.proposal));
-  const { el } = await mount(prepare);
-  await ready(el);
+  const { el } = await mountRestore(prepare);
   await vi.waitFor(() => expect(text(el)).toContain(DIFFER));
   expect(choices(el)).toEqual(["The box", "This device", "Both times are wrong"]);
   const before = prepare.mock.calls.length;
   await userEvent.click(button(el, "device-correct"));
   await vi.waitFor(() =>
-    expect(el.shadowRoot!.querySelector("[data-test=selected-hour]")).not.toBeNull(),
+    expect(el.readCredentials()?.recoveryOperation.input).toEqual(selected.input),
   );
   expect(actionsOf(prepare).slice(before)).toEqual([
     "clock-challenge",
@@ -2667,7 +2645,7 @@ it("a restore on clocks that differ sets the box's clock from This device and ma
     proposal: { browser: { challengeId: string; instantMs: number } };
   };
   expect(sent.binding).toEqual(binding);
-  expect(sent.nodeRecoverySecret).toBeTruthy();
+  expect(sent.nodeRecoverySecret).toBe(MASTER_KEY);
   expect(sent.proposal.browser.challengeId).toBe("challenge");
   expect(Number.isSafeInteger(sent.proposal.browser.instantMs)).toBe(true);
 });
@@ -2680,8 +2658,7 @@ it.each([
 ])("a restore clock refusal for %s keeps its cause and choices", async (reason, line) => {
   const answer = settable({ status: "refused", reason });
   const prepare = vi.fn(async (request: { proposal: unknown }) => answer(request.proposal));
-  const { el } = await mount(prepare);
-  await ready(el);
+  const { el } = await mountRestore(prepare);
   await vi.waitFor(() => expect(choices(el)).toHaveLength(3));
   const before = prepare.mock.calls.length;
   await userEvent.click(button(el, "device-correct"));
@@ -2695,8 +2672,7 @@ it("a restore's later minute after the set says this device's time is probably w
     throw { code: "sif.allocation_invalid", params: { reason: "minute_not_later" } };
   });
   const prepare = vi.fn(async (request: { proposal: unknown }) => answer(request.proposal));
-  const { el } = await mount(prepare);
-  await ready(el);
+  const { el } = await mountRestore(prepare);
   await vi.waitFor(() => expect(choices(el)).toHaveLength(3));
   await userEvent.click(button(el, "device-correct"));
   await vi.waitFor(() =>
@@ -2732,8 +2708,7 @@ it("a handover start sets the spare's clock from This device and carries on to t
 it("when only this device agrees, Confirm the time compares again and selects with confirmed", async () => {
   const { state, prepare } = scripted();
   state.decision = deviceOnly;
-  const { el } = await mount(prepare);
-  await ready(el);
+  const { el } = await mountRestore(prepare);
   await vi.waitFor(() =>
     expect(button(el, "confirm-time").textContent?.trim()).toBe("Confirm the time"),
   );
@@ -2749,7 +2724,9 @@ it("when only this device agrees, Confirm the time compares again and selects wi
   await vi.waitFor(() => expect(el.readCredentials()).not.toBeNull());
 });
 it("Compare the clocks again with no internet time, once the clocks agree, offers Confirm the time and sends no select until it is pressed", async () => {
-  const { el, prepare, state } = await pressed(undefined, differing);
+  const { state, prepare } = scripted();
+  state.decision = differing;
+  const { el } = await mountRestore(prepare);
   await vi.waitFor(() => expect(action(el)).toBe("Compare the clocks again"));
   state.decision = deviceOnly;
   await userEvent.click(button(el, "compare"));
@@ -2767,15 +2744,14 @@ it("Compare the clocks again with no internet time, once the clocks agree, offer
   );
   await vi.waitFor(() => expect(el.readCredentials()).not.toBeNull());
 });
-it("a wait after a Proceed with the internet's time that ends with only this device agreeing shows both times and stops for Confirm the time", async () => {
+it("a wait that starts with the internet's time that ends with only this device agreeing shows both times and stops for Confirm the time", async () => {
   const { state, prepare } = scripted([
     { status: "waiting", targetMs: instant + 90_000, remainingMs: 90_000 },
     selected,
   ]);
-  const { el } = await mount(prepare);
+  const { el } = await mountRestore(prepare);
   fakeClock();
   try {
-    await ready(el);
     await vi.waitFor(() => expect(remaining(el)).toBeDefined());
     vi.advanceTimersByTime(0);
     await el.updateComplete;
