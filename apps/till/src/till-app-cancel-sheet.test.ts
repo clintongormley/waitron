@@ -1566,6 +1566,84 @@ describe("a table's dish cancel the box says would close the bill", () => {
     await userEvent.click(step.shadowRoot!.querySelector<HTMLElement>(".authorize")!);
     await flush(el);
   }
+  async function selectedWineAndWater(cancelItems: ReturnType<typeof vi.fn>, stale = false) {
+    const read = portionReads();
+    const el = await tableWithSentWine({
+      getCancellation: vi.fn(async (target, lineId, options) => {
+        const one = await read(target, lineId, options);
+        return { ...one, billRevision: stale && lineId === "water" ? 2 : 1 };
+      }),
+      getPartyBills: vi.fn().mockResolvedValue([{ ...tabBill, revision: 1 }, checkBill]),
+      getTabLines: vi.fn().mockResolvedValue({
+        lines: [sentWine, { ...sentWine, id: "water", lineNo: 2, name: "Water" }],
+        revision: 1,
+      }),
+      readCurrentOrders: vi.fn().mockResolvedValue({
+        ...orders,
+        ungrouped: [...orders.ungrouped, row("water", "Water", "1.000", { lineNo: 2 })],
+      }),
+      listApprovers: martaOnly(),
+      cancelItems,
+    });
+    const panel = panelOf(el);
+    for (const id of ["line-1", "water"]) {
+      panel.shadowRoot!.querySelector<HTMLElement>('[data-sent-select="' + id + '"]')!.click();
+      await flush(el);
+    }
+    const foot = el.shadowRoot!.querySelector("till-table-order-screen")!.shadowRoot!;
+    const cancel = foot.querySelector<HTMLElement>("[data-selected-cancel]");
+    expect(cancel?.textContent?.trim()).toBe("Cancel 2");
+    await userEvent.click(cancel!);
+    await flush(el);
+    return { el, foot };
+  }
+
+  it("keeps all ticks and refuses a later revision on the second read", async () => {
+    const { el, foot } = await selectedWineAndWater(vi.fn(), true);
+    expect(cancelSheet(el)).toBeNull();
+    expect(foot.querySelector("[data-selection-foot] [role=alert]")?.textContent).toContain(
+      codeMessage("tab.cancel_context_changed"),
+    );
+  });
+
+  it("gets one PIN for the selection and confirms the same two dishes and invoice once", async () => {
+    const cancelItems = vi
+      .fn()
+      .mockRejectedValueOnce({ code: "adjustment.approval_required", approval: "served" })
+      .mockRejectedValueOnce(wouldClose)
+      .mockResolvedValue({ revision: 4, invoice: saleResult });
+    const { el, foot } = await selectedWineAndWater(cancelItems);
+    expect(stepSheet(el).heading).toBe("Cancel 2 dishes");
+    expect(stepSheet(el).backLabel).toBe("");
+    expect(stepSheet(el).textContent).toContain("Vino · Water");
+    expect(stepSheet(el).querySelector("wt-stepper")).toBeNull();
+    await tapInSheet(el, '[data-answer="cancel.started_no_charge"]');
+    await tapInSheet(el, '[data-reason="' + cancelReason.id + '"]');
+    await expect.poll(() => approval(el)).not.toBeNull();
+    await authorise(el, "5678");
+    await expect.poll(() => stopFacts(el)).toEqual(["The bill goes from €8.50 to €2.50"]);
+    const [party, approved, dishes] = cancelItems.mock.calls[1]!;
+    expect(party).toBe("v1");
+    expect(approved).toMatchObject({
+      expectedEdit: { billId: "wo-4" },
+      expectedPartyRevision: 3,
+      expectedBillRevision: 1,
+      reasonId: cancelReason.id,
+      approver: { personId: "m-1", pin: "5678" },
+    });
+    expect(dishes.map((d: { lineId: string }) => d.lineId)).toEqual(["line-1", "water"]);
+    await tapInSheet(el, "[data-cancel-confirm]");
+    expect(cancelItems).toHaveBeenCalledTimes(3);
+    expect(cancelItems.mock.calls[2]!.slice(0, 3)).toEqual([
+      party,
+      { ...approved, closeConfirmed: true },
+      dishes,
+    ]);
+    await expect.poll(() => cancelSheet(el)).toBeNull();
+    expect(foot.querySelector("[data-selected-cancel]")).toBeNull();
+    expect(el.shadowRoot!.querySelectorAll("till-settlement-document-dialog")).toHaveLength(1);
+  });
+
   const stepSheetOf = (sheet: Element) => sheet.shadowRoot!.querySelector("wt-step-sheet")!;
   async function askedForPin(el: TillApp) {
     await openCancelSheet(el);

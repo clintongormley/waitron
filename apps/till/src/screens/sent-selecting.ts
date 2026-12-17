@@ -1,3 +1,5 @@
+import { selectedRows, type CancelSelection } from "./cancel-selected.js";
+import { sentSections } from "../state/sent-sections.js";
 import { selectionEscape } from "@waitron/ui/src/components/wt-selecting-header.js";
 import { formMessage } from "@waitron/ui/src/components/wt-form-actions.js";
 import { t, fill } from "../i18n/t.js";
@@ -33,7 +35,7 @@ export class SentSelecting implements ReactiveController {
   picks: Picks = new Set();
   count = 0;
   #scope = "";
-  #explain = false;
+  #explain: "move" | "cancel" | false = false;
   #opening = false;
   foot() {
     const picks = this.picks;
@@ -44,7 +46,7 @@ export class SentSelecting implements ReactiveController {
     const move = () => {
       if (this.#opening || this.picks !== picks) return;
       if (refusal) {
-        this.#explain = true;
+        this.#explain = "move";
         this.host.requestUpdate();
         return;
       }
@@ -73,9 +75,62 @@ export class SentSelecting implements ReactiveController {
         }),
       );
     };
+    const rows = selectedRows(
+      sentSections(
+        this.host.currentOrders!,
+        this.host.orderId ?? "",
+        this.sent.sentPortionKey(),
+      ).flatMap((section) => section.rows),
+      picks,
+    );
+    const tooMany = rows.length > 100;
+    const n = String(this.count);
+    const cancel = () => {
+      if (this.#opening || this.picks !== picks) return;
+      if (tooMany) {
+        this.#explain = "cancel";
+        this.host.requestUpdate();
+        return;
+      }
+      if (!rows.length) return;
+      this.#opening = true;
+      const selection: CancelSelection = {
+        count: this.count,
+        summary: summary(slices),
+        rows,
+        revision: this.host.revision,
+        current: () => this.picks === picks,
+        settled: () => {
+          this.#opening = false;
+        },
+        done: () => {
+          if (this.picks === picks) this.end();
+        },
+      };
+      this.host.dispatchEvent(
+        new CustomEvent("cancel-item", {
+          bubbles: true,
+          composed: true,
+          detail: { lineId: rows[0]!.lineId, selection },
+        }),
+      );
+    };
+    const message =
+      this.#explain === "move"
+        ? refusal
+        : this.#explain === "cancel" && tooMany
+          ? t("table.cancel_too_many")
+          : "";
     return html`<wt-foot-button-bar class="foot-bar" data-selection-foot layout="row">
-      ${this.host.footRefusals}
-      ${this.#explain && refusal ? formMessage(refusal, "message") : nothing}
+      ${this.host.footRefusals} ${message ? formMessage(message, "message") : nothing}
+      <wt-button
+        data-selected-cancel
+        variant="secondary"
+        aria-label=${fill(t(this.count === 1 ? "cancel.one" : "cancel.many"), { n })}
+        .unavailable=${tooMany}
+        @click=${cancel}
+        >${fill(t("cancel.count"), { n })}</wt-button
+      >
       <wt-button
         data-selected-station
         variant="secondary"
@@ -88,7 +143,7 @@ export class SentSelecting implements ReactiveController {
 
   #refusal(slices: SentSlice[]) {
     if (this.picks.size > MOVE_STATION_MAX_LINES) return t("table.station_too_many");
-    const blocked = slices.filter((s) => !this.movable(s));
+    const blocked = slices.filter((s) => !this.sent.canMoveSent(s));
     if (!blocked.length) return "";
     const served = blocked.filter((s) => s.kind === "served");
     const started = blocked.filter((s) => s.row.kitchen && isStarted(s.row.kitchen));
@@ -112,7 +167,7 @@ export class SentSelecting implements ReactiveController {
   constructor(
     private readonly host: TillTableOrderScreen,
     private readonly slices: () => readonly SentSlice[],
-    private readonly movable: (slice: SentSlice) => boolean,
+    private readonly sent: import("./till-table-order-sent-dishes.js").TableOrderSentDishes,
     private readonly drafting: () => boolean,
   ) {
     host.addController(this);

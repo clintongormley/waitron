@@ -210,3 +210,25 @@ describe("the cancellation HTTP client", () => {
     expect(fetcher).toHaveBeenCalledOnce();
   });
 });
+
+it("posts all chosen rows to the party once without a single-line quantity", async () => {
+  const fetcher = vi.fn().mockImplementation(async () => json({ revision: 9 }));
+  const api = new TillApi("", fetcher);
+  const dishes = [{ lineId: "dish-3", lineIds: ["dish-3", "dish-4"], expectedContext: context }];
+  await api.cancelItems("party", command, dishes);
+  expect(fetcher).toHaveBeenCalledOnce();
+  const [url, init] = fetcher.mock.calls[0]!;
+  expect(url).toBe("/api/parties/party/cancel-items");
+  expect(init.method).toBe("POST");
+  expect(JSON.parse(init.body)).toStrictEqual({
+    expectedEdit,
+    submissionId: "cancel-1",
+    expectedPartyRevision: 8,
+    expectedBillRevision: 4,
+    outcome: "remove_charge",
+    reasonId: "reason-1",
+    note: "Guest changed their mind",
+    approver: { personId: "manager-1", pin: "1234" },
+    dishes,
+  });
+});

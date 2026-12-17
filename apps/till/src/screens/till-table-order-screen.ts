@@ -495,7 +495,7 @@ export class TillTableOrderScreen extends LitElement {
   readonly sentSelection = new SentSelecting(
     this,
     () => this.#sent.sentSlices(this.currentOrders!),
-    (slice) => this.#sent.canMoveSent(slice),
+    this.#sent,
     () => this.#controls.selecting.active,
   );
   readonly #sentView = TillTableOrderScreen.sentView(this);

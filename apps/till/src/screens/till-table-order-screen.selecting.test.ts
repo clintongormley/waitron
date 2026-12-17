@@ -1119,7 +1119,7 @@ it("keeps the selection when Escape belongs to a dialog", async () => {
   expect(dialog.open).toBe(false);
 });
 
-it("keeps Serve all Undo above the full-width Station action", async () => {
+it("keeps Serve all Undo above the full-width pair of sent actions", async () => {
   const { el } = await open();
   const undo = document.createElement("button");
   undo.slot = "served-undo";
@@ -1128,7 +1128,11 @@ it("keeps Serve all Undo above the full-width Station action", async () => {
   el.servedUndoPending = true;
   await startSent(el);
   const station = q(el, "[data-selected-station]").getBoundingClientRect();
-  expect.soft(station.width).toBeGreaterThan(foot(el).getBoundingClientRect().width * 0.9);
+  const cancel = q(el, "[data-selected-cancel]").getBoundingClientRect();
+  expect(cancel.right).toBeLessThanOrEqual(station.left);
+  expect
+    .soft(station.width + cancel.width)
+    .toBeGreaterThan(foot(el).getBoundingClientRect().width * 0.9);
   expect(undo.checkVisibility()).toBe(true);
   expect(undo.getBoundingClientRect().bottom).toBeLessThanOrEqual(station.top);
 });

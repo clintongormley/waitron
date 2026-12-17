@@ -364,7 +364,52 @@ export function cancelAnswers(facts: CancelAnswerFacts, draft: Quantity & Starte
     }
     return { asksStarted, answers, ...known };
   }
-  const loses = billLoses(facts, quantity, remaining);
+  return unpaidAnswers(
+    choice,
+    known,
+    asksStarted,
+    cancelStarted(facts, { preparationStarted: answered }),
+    answered,
+    billLoses(facts, quantity, remaining),
+  );
+}
+
+export function selectedAnswers(rows: CancelAnswerFacts[]): CancelAnswers {
+  const first = rows[0]!;
+  const started = rows.some((row) => row.consent!.context.stage === "started");
+  const fired = rows.map((row) => row.consent!.context.components.some((c) => c.firedAt !== null));
+  const any = fired.some(Boolean);
+  const reductions = rows.map((row) => {
+    const left = cancelRemaining(row);
+    return billLoses(row, trimQuantity(left), left);
+  });
+  const result = unpaidAnswers(
+    (outcome, preparationStarted) => ({
+      lineId: first.lineId,
+      quantity: cancelRemaining(first),
+      consent: first.consent!,
+      outcome,
+      ...(preparationStarted === null ? {} : { preparationStarted }),
+    }),
+    { remaining: cancelRemaining(first), freeServed: false },
+    any && !started,
+    started,
+    null,
+    reductions.every((n) => n !== undefined) ? sumDecimals(reductions) : undefined,
+  );
+  if (!fired.every(Boolean))
+    result.answers = result.answers.filter((a) => a.choice.outcome !== "keep_charge");
+  return result;
+}
+
+function unpaidAnswers(
+  choice: (outcome: CancelOutcome, started: boolean | null) => CancelAnswer["choice"],
+  known: Pick<CancelAnswers, "remaining" | "freeServed">,
+  asksStarted: boolean,
+  started: boolean,
+  answered: boolean | null,
+  loses: Decimal | undefined,
+): CancelAnswers {
   const lost = loses === undefined ? {} : { amount: loses };
   const startedCharge: CancelAnswer = {
     words: "cancel.started_charge",
@@ -396,8 +441,7 @@ export function cancelAnswers(facts: CancelAnswerFacts, draft: Quantity & Starte
         startedNoCharge,
       ],
     };
-  if (cancelStarted(facts, { preparationStarted: answered }))
-    return { asksStarted, answers: [startedCharge, startedNoCharge], ...known };
+  if (started) return { asksStarted, answers: [startedCharge, startedNoCharge], ...known };
   return {
     asksStarted,
     ...known,

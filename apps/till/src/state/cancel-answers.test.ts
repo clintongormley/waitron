@@ -1,3 +1,4 @@
+import * as rules from "./cancel-answers.js";
 // Layer: the pure rules behind Cancel…: which answers a sent dish offers, what each does to the
 // bill and its amount, and the quantity and refund checks.
 import { describe, expect, it } from "vitest";
@@ -588,4 +589,32 @@ describe("what the bill loses", () => {
   it("no price known, no amount", () => {
     expect(amount({ price: undefined }, "3")).toBeUndefined();
   });
+});
+
+it("offers only answers valid for every selected row and omits uncertain reductions", () => {
+  const queued = answerFacts({ consent: fired(read()) });
+  const started = answerFacts({ consent: read("open", "started") });
+  const held = answerFacts({ consent: read(), price: undefined });
+  const choices = (...rows: CancelAnswerFacts[]) =>
+    rules
+      .selectedAnswers(rows)
+      .answers.map((a) => [
+        a.words,
+        a.reason,
+        a.amount === undefined ? undefined : Number(a.amount),
+        a.choice.preparationStarted,
+      ]);
+  expect(choices(queued, queued)).toEqual([
+    ["table.sent_not_started", "none", 20, false],
+    ["cancel.started_charge", "optional", 0, true],
+    ["cancel.started_no_charge", "required", 20, true],
+  ]);
+  expect(choices(started, queued)).toEqual([
+    ["cancel.started_charge", "optional", 0, true],
+    ["cancel.started_no_charge", "required", 20, true],
+  ]);
+  expect(choices(held, started)).toEqual([
+    ["cancel.started_no_charge", "required", undefined, true],
+  ]);
+  expect(choices(held)).toEqual([["cancel.off_bill", "none", undefined, undefined]]);
 });

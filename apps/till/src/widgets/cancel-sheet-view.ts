@@ -7,7 +7,7 @@ import type { CancelBelowPaidView } from "../state/cancel-below-paid.js";
 import type { RemoveDiscountDetail } from "./bill-discount-row.js";
 import "./cancel-sheet.js";
 import { countedNameText } from "./dish-format.js";
-import { counterStep, sentDishStep } from "./sent-dish-step.js";
+import { counterStep, orderStep, sentDishStep } from "./sent-dish-step.js";
 
 export interface CancelSheetView {
   /** Where the table or Counter screen is drawn. */
@@ -55,20 +55,28 @@ export function cancelSheetView(view: CancelSheetView): TemplateResult {
   const reasons = (event: Event) => void cancellation.loadCancelReasons(event);
   const close = () => cancellation.closeCancelItem();
   const counter = open.counter !== undefined;
-  const step = counter
-    ? counterStep(
-        view.root,
-        (basket) => basket.cancelControl(open.lineId),
-        { showing: view.showing, close },
-        view.dismissed,
+  const step = open.selected
+    ? orderStep(view.root, { showing: view.showing, close }, () =>
+        view.root
+          .querySelector("till-table-order-screen")
+          ?.shadowRoot?.querySelector<HTMLElement>("[data-selected-cancel]")
+          ?.focus(),
       )
-    : sentDishStep(view.root, open.lineId, { showing: view.showing, close, busy });
+    : counter
+      ? counterStep(
+          view.root,
+          (basket) => basket.cancelControl(open.lineId),
+          { showing: view.showing, close },
+          view.dismissed,
+        )
+      : sentDishStep(view.root, open.lineId, { showing: view.showing, close, busy });
   return html`<till-cancel-sheet
     style=${styleMap(step.style)}
     .anchor=${step.anchor}
     .floor=${step.floor}
     .clear=${step.clear}
-    back-label=${counter ? "" : dishSheetHeading(open)}
+    .selected=${open.selected}
+    back-label=${counter || open.selected ? "" : dishSheetHeading(open)}
     .lineId=${open.lineId}
     .lineIds=${open.lineIds}
     .name=${open.name}

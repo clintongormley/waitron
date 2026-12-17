@@ -802,6 +802,11 @@ entero. Para elegir una sola hamburguesa de una fila, despliega la fila antes de
 pulsada la hamburguesa. Toca **Estación** y luego la estación que debe preparar los platos.
 Si alguno no se puede mover, todos se quedan donde están.
 
+Para cancelar varios platos enviados, selecciónalos del mismo modo y toca **Cancelar** junto
+al número de platos. Elige una respuesta para todos. Si hace falta un motivo o el PIN de un
+encargado, introdúcelo una sola vez. Si la cancelación va a cerrar la cuenta, compara los dos
+totales antes de confirmar. Si algún plato no se puede cancelar, todos quedan como estaban.
+
 Si marcas un plato como servido por error en una cuenta abierta, toca su fila y
 elige **Deshacer servido**. Cuando hayas servido alguna porción, toca **Opciones**
 en su hoja para ver las opciones registradas.
