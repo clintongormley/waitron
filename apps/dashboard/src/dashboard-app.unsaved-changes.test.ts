@@ -2335,9 +2335,10 @@ describe("allergen warning product links with a dirty schedule", () => {
   });
 });
 
-async function mountMenuList() {
+async function mountMenuList(overrides: Partial<DashboardApi> = {}) {
   return mount({
     ...menuProductApi(),
+    ...overrides,
     getMe: async () => ({
       personId: "p1",
       displayName: "Ada",
@@ -2353,8 +2354,7 @@ async function mountMenuList() {
   });
 }
 
-it("keeps a Rename draft on Back, discards it and reopens saved details on Forward", async () => {
-  const m = await mountMenuList();
+async function editMenuName(m: Mounted) {
   const address = "/menus/rename/menu-one";
   await navigationGuardFor(window)!.write("/menus");
   await navigationGuardFor(window)!.write(address);
@@ -2366,6 +2366,39 @@ it("keeps a Rename draft on Back, discards it and reopens saved details on Forwa
       ?.shadowRoot?.querySelector("input");
   await expect.poll(() => field()?.value).toBe("Lunch");
   await userEvent.fill(field()!, "New lunch");
+  return { address, field };
+}
+
+it("blocks Back during a Rename save until the write finishes", async () => {
+  let finish!: () => void;
+  const save = vi.fn(
+    () =>
+      new Promise<void>((resolve) => {
+        finish = resolve;
+      }),
+  );
+  const m = await mountMenuList({ updateMenuDetails: save });
+  const { address } = await editMenuName(m);
+  const form = m.app
+    .shadowRoot!.querySelector("dashboard-menus-screen")!
+    .shadowRoot!.querySelector('[data-test="menu-form"]')!;
+  await userEvent.click(form.shadowRoot!.querySelector<HTMLElement>('[data-test="save"]')!);
+  await expect.poll(() => save.mock.calls.length).toBe(1);
+  const popped = new Promise<void>((resolve) =>
+    window.addEventListener("popstate", () => resolve(), { once: true }),
+  );
+  history.back();
+  await popped;
+  await expect.poll(() => location.pathname).toBe(address);
+  await m.question.updateComplete;
+  expect(m.question.open).toBe(false);
+  finish();
+  await expect.poll(() => location.pathname).toBe("/menus");
+});
+
+it("keeps a Rename draft on Back, discards it and reopens saved details on Forward", async () => {
+  const m = await mountMenuList();
+  const { address, field } = await editMenuName(m);
   history.back();
   await expect.poll(() => m.question.open).toBe(true);
   await choose(m, "keep");

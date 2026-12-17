@@ -3084,6 +3084,7 @@ describe("unique menu names on Create and Rename", () => {
     await el.updateComplete;
     inModal(el, "menu-form", '[data-test="menu-save"]').click();
     await vi.waitFor(() => expect(modal(el, "menu-form").open).toBe(false));
+    await expect.poll(() => location.pathname).toBe("/menus");
     expect(client.updateMenuDetails).toHaveBeenCalledExactlyOnceWith("menu-lunch", {
       internalName: "Lunch Menu",
       names: { en: "Midday" },
@@ -11653,12 +11654,24 @@ describe("saved menu Rename", () => {
     expect(back).toHaveBeenCalledOnce();
   });
 
-  it("keeps Add on a list restore", async () => {
-    const el = await mount();
+  it("keeps Add on a list restore after interrupting a pasted Rename", async () => {
+    const held = deferred<MenuStructure>();
+    const client = api();
+    client.getMenuStructure.mockReturnValueOnce(held.promise);
+    const el = await mount(client, address);
+    expect(client.getMenuStructure).toHaveBeenCalledOnce();
     await click(el, "add-menu");
+    type(inModal(el, "menu-form", '[name="internalName"]'), "Brunch");
+    held.resolve(await api().getMenuStructure("menu-lunch"));
+    await held.promise;
     window.dispatchEvent(new PopStateEvent("popstate"));
     await el.updateComplete;
     expect(modal(el, "menu-form").open).toBe(true);
+    expect(location.pathname).toBe("/menus");
+    expect(
+      inModal<HTMLElementTagNameMap["wt-input"]>(el, "menu-form", '[name="internalName"]').value,
+    ).toBe("Brunch");
+    expect(client.getMenuStructure).toHaveBeenCalledOnce();
   });
 
   it("prefers the open menu when a link also names Rename", async () => {
@@ -11686,6 +11699,10 @@ describe("saved menu Rename", () => {
         );
       const el = await mount(client, address);
       await expect.poll(() => location.pathname).toBe("/menus");
+      const before = currentLocale();
+      onTestFinished(() => setLocale(before));
+      setLocale("en-GB");
+      el.requestUpdate();
       const message =
         reason === "authorization.not_permitted"
           ? codeMessage(reason)

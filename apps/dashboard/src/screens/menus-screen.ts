@@ -413,7 +413,8 @@ export class MenusScreen extends LitElement {
   @state() private loading = true;
   @state() private loadError: { error: unknown } | null = null;
   @state() private retryingConnection = false;
-  @state() private unavailableMenu: string | null = null;
+  @state() private unavailableMenu:
+    "menus.unavailable" | "menus.link_unavailable" | "authorization.not_permitted" | null = null;
   readonly #menuLinkRefusals = new ListRefusalActions(this, '[data-test="menus"]', () => {
     this.unavailableMenu = null;
   });
@@ -1259,9 +1260,9 @@ export class MenusScreen extends LitElement {
       ) {
         const menu = this.menus.find(({ id }) => id === rename);
         if (!menu?.active || menu.kind === "set_menu") {
-          this.unavailableMenu = t(menu?.active ? "menus.unavailable" : "menus.link_unavailable");
+          this.unavailableMenu = menu?.active ? "menus.unavailable" : "menus.link_unavailable";
           void this.#rename.clear(rename);
-        } else void this.#openMenuForm(menu, true);
+        } else void this.#openMenuForm(menu);
       }
     }
     const addressView = this.#url.read("view");
@@ -1280,8 +1281,8 @@ export class MenusScreen extends LitElement {
     const menu = this.#selectedMenu();
     if (!menu && !this.loading && !this.loadError) {
       this.unavailableMenu = this.menus.some(({ id, active }) => id === this.menuId && active)
-        ? t("menus.unavailable")
-        : t("menus.link_unavailable");
+        ? "menus.unavailable"
+        : "menus.link_unavailable";
       this.#select(null);
       this.#url.write({ menu: null, view: null, ...clearStructureAddress }, true);
       return;
@@ -1370,9 +1371,11 @@ export class MenusScreen extends LitElement {
   /** The Add menu that opened the create form, which the closing dialog hands focus back to. */
   #addOpener: HTMLElement | null = null;
 
-  async #openMenuForm(menu: MenuSummary | null, restoring = false): Promise<void> {
+  async #openMenuForm(menu: MenuSummary | null): Promise<void> {
     this.unavailableMenu = null;
     this.#renameTarget = menu?.id ?? null;
+    const rename = this.#rename.id;
+    if (!menu && rename !== null) void this.#rename.clear(rename);
     const generation = ++this.#menuFormGeneration;
     this.menuFormErrors = {};
     this.menuFormStructure = null;
@@ -1386,15 +1389,14 @@ export class MenusScreen extends LitElement {
         this.#renameTarget = null;
         const code = codeOf(error);
         if (code === "authorization.not_permitted" || code === "menu.not_found") {
-          this.unavailableMenu =
-            code === "menu.not_found" ? t("menus.link_unavailable") : codeMessage(code);
+          this.unavailableMenu = code === "menu.not_found" ? "menus.link_unavailable" : code;
           void this.#rename.clear(menu.id);
         } else this.loadError = { error };
         return;
       }
     }
     if (generation !== this.#menuFormGeneration) return;
-    if (menu && !restoring) {
+    if (menu) {
       await this.#rename.open(menu.id);
       if (generation !== this.#menuFormGeneration || this.#rename.id !== menu.id) return;
     }
@@ -2027,6 +2029,10 @@ export class MenusScreen extends LitElement {
   }
 
   #renderList() {
+    const notice =
+      this.unavailableMenu === "authorization.not_permitted"
+        ? codeMessage(this.unavailableMenu)
+        : this.unavailableMenu && t(this.unavailableMenu);
     const loaded = !this.loading && !this.loadError;
     const readingStatuses =
       loaded && this.statusFiltered && this.statuses === null && !this.statusesError;
@@ -2092,7 +2098,7 @@ export class MenusScreen extends LitElement {
           filtersClearAllLabel=${t("table.filters_clear_all")}
           filtersCloseLabel=${t("table.filters_close")}
           @wt-filter-change=${() => void this.#syncStatusFilter()}
-          >${loaded && this.#rows.length === 0 && !this.statusFiltered ? this.#renderAddMenu("empty-action") : nothing}${this.#memberRefusals.render(this.memberError, t("action.close"), "row-refusal")}${this.#menuLinkRefusals.render(this.unavailableMenu, t("action.close"), "row-refusal")}</wt-data-table
+          >${loaded && this.#rows.length === 0 && !this.statusFiltered ? this.#renderAddMenu("empty-action") : nothing}${this.#memberRefusals.render(this.memberError, t("action.close"), "row-refusal")}${this.#menuLinkRefusals.render(notice, t("action.close"), "row-refusal")}</wt-data-table
         >
       </div>
       ${this.#renderMenuForm()} ${this.#renderPatchDialog()}
