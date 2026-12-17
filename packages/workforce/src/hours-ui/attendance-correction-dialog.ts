@@ -323,16 +323,16 @@ export class AttendanceCorrectionDialog extends LitElement {
     rows.forEach((row, index) => {
       if (!counted.includes(row)) return;
       const newClockIn = row.kind === "in" && "missingKind" in row.target;
-      if (errors[index]!.date || attendanceEditDateInRange(row.date, date, tomorrow, newClockIn))
+      const rotaDay = this.workerDay ? this.rotaShift?.businessDay : undefined;
+      if (
+        errors[index]!.date ||
+        attendanceEditDateInRange(row.date, date, tomorrow, newClockIn, rotaDay)
+      )
         return;
       // Fix my hours has no date field, so it says what failed rather than which date to enter.
       if (newClockIn) {
         errors[index]!.date = this.#t(
-          this.managerDay
-            ? "hours.new_shift_date"
-            : row.date < date
-              ? "hours.before_work_date"
-              : "hours.new_shift_after_midnight",
+          this.managerDay ? "hours.new_shift_date" : "hours.new_shift_after_midnight",
         );
       } else if (row.date !== recordedDate(view, row.target)) {
         errors[index]!.date = this.#t(
@@ -728,9 +728,14 @@ export class AttendanceCorrectionDialog extends LitElement {
     );
     const unpairedRotaTime =
       this.rotaShift && [...this.#shifts().values()].some((indices) => indices.length === 1);
+    const arrival =
+      this.rotaShift && counted.find((row) => row.kind === "in" && "missingKind" in row.target);
     const workerMinutes =
       worker && all?.length && !timesInvalid && !unpairedRotaTime
-        ? previewDayMinutes(worker, dayEditorRows(worker, all))
+        ? previewDayMinutes(
+            arrival ? { ...worker, date: arrival.date } : worker,
+            dayEditorRows(worker, all),
+          )
         : undefined;
     const shiftStillOpen = this.draft.rows.some((row) => isSkipped(row) && row.kind === "out");
     const minutes =

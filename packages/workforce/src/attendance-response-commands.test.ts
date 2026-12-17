@@ -1713,6 +1713,60 @@ it("a whole-day request with the shift's clock-in and clock-out answers a rota q
     (await run((tx) => listPendingAttendanceQuestions(tx, personId))).map((q) => q.id),
   ).toEqual([questionId]);
 });
+it.each([
+  ["2026-01-05T22:50:00.000Z", false, 190],
+  ["2026-01-05T22:50:00.000Z", true, 190],
+  ["2026-01-05T04:00:00.000Z", false, 1320],
+] as const)(
+  "keeps the previous evening arrival %s on its own day (finish pending %s)",
+  async (at, pending, minutes) => {
+    const startsAt = "2026-01-05T23:30:00.000Z";
+    const endsAt = "2026-01-06T02:00:00.000Z";
+    const shift = await insertDraftShift(suite.db, {
+      personId,
+      startsAt,
+      endsAt,
+      startsOffsetMinutes: 60,
+      endsOffsetMinutes: 60,
+    });
+    const questionId = await question(personId, `rota:${shift}`);
+    const finish = { target: { missingKind: "out" as const }, at: endsAt, offsetMinutes: 60 };
+    const request = (arrival: string) =>
+      command({
+        action: "request",
+        questionId,
+        date: "2026-01-06",
+        reason: "Started early",
+        changes: [
+          { target: { missingKind: "in" }, at: arrival, offsetMinutes: 60 },
+          ...(pending ? [] : [finish]),
+        ],
+      });
+    const prior = pending
+      ? await send(
+          await command({ action: "request", questionId, reason: "Forgot", changes: [finish] }),
+        )
+      : undefined;
+    await expect(send(await request("2026-01-05T03:59:00Z"))).rejects.toMatchObject({
+      code: "correction.invalid",
+      params: { reason: "target_scope" },
+    });
+    const value = await request(at);
+    const result = await send(value);
+    await send(await command({ action: "approve", itemId: value.commandId }), manager);
+    expect(
+      (await suite.db.select().from(timeEntries)).filter((e) => e.entryKind === "day_approval"),
+    ).toEqual([]);
+    if (prior)
+      await send(await command({ action: "approve", itemId: prior.entryIds[0]! }), manager);
+    const day = await workDay();
+    expect(day.record.sessions.map((s) => s.workedMinutes)).toEqual([minutes]);
+    expect(day.approval?.status).toBe(pending ? "approved" : "pending");
+    const history = await readRecordedEntries(suite.db, { personId });
+    expect(history.map((e) => e.entryId)).toEqual(expect.arrayContaining(result.entryIds));
+  },
+);
+
 it("accepts the rota shift's local start date for the whole day and approves both night times", async () => {
   const startsAt = "2026-01-05T23:30:00.000Z";
   const endsAt = "2026-01-06T02:00:00.000Z";

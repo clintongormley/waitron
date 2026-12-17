@@ -1,16 +1,23 @@
 import type { AttendanceChange, AttendanceDayView } from "./attendance-contract.js";
 import { effectiveClockEntries, originalEntry } from "./effective-entries.js";
 import { projectWorkSessions } from "./projection.js";
+import { nextDate } from "./record-dates.js";
 
 export { effectiveClockEntries, originalEntry, projectWorkSessions };
 
 export function attendanceEditDateInRange(
   editedDate: string,
   workDate: string | undefined,
-  nextDate: string | undefined,
+  tomorrow: string | undefined,
   newClockIn = false,
+  rotaDay?: string,
 ): boolean {
-  return editedDate === workDate || (!newClockIn && editedDate === nextDate);
+  return (
+    editedDate === workDate ||
+    (newClockIn
+      ? editedDate === rotaDay && nextDate(editedDate) === workDate
+      : editedDate === tomorrow)
+  );
 }
 
 export function dayEditorRows(view: AttendanceDayView, requested: AttendanceChange[]) {

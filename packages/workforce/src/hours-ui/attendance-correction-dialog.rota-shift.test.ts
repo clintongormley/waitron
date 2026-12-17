@@ -245,7 +245,7 @@ it.each([true, false])(
   async (pending) => {
     const night = rotaShift("2026-11-26T00:30", "2026-11-26T03:00");
     const el = await mount({
-      workerDay: fixDay([]),
+      workerDay: clockedLunch(),
       rotaShift: asked(night, "2026-11-25"),
       missingKinds: pending ? ["in"] : [],
     });
@@ -255,8 +255,28 @@ it.each([true, false])(
     const sent = watch(el);
     send(el).click();
     await el.updateComplete;
-    expect(sent).toEqual([]);
-    expect(time(el, 0).error).toBe("The shift can’t start before the work date.");
+    expect(time(el, 0).error).toBeFalsy();
+    expect(sent.map(({ detail }) => detail)).toEqual([
+      {
+        date: "2026-11-26",
+        reason: "Started early.",
+        changes: [
+          { target: { missingKind: "in" }, at: "2026-11-25T22:50:00.000Z", offsetMinutes: 60 },
+          ...(pending
+            ? []
+            : [
+                {
+                  target: { missingKind: "out" },
+                  at: "2026-11-26T02:00:00.000Z",
+                  offsetMinutes: 60,
+                },
+              ]),
+        ],
+      },
+    ]);
+    expect(el.shadowRoot!.querySelector(".preview")?.textContent).toBe(
+      pending ? undefined : "Worked would be 3 hours and 10 minutes.",
+    );
   },
 );
 
