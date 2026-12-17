@@ -1854,7 +1854,7 @@ these approvals are in [design-decisions.md](docs/developers/design-decisions.md
   Failed shows the earlier card's sentence as the red line above the question, where the warning was,
   so the keys do not move (on the Counter too; the watcher, 16 Dec 2026 12:45, A2081); Pay itself
   keeps it above the buttons; a result before any typing opens Paid, or Pay with the full
-  balance. While a card is still in progress, its row reads "Amount {total}" («Importe {total}»).
+  balance. While a card is still in progress, its row reads "Amount {total}" («Importe {total}»). A card the reader has not answered is said once, on its own row: "Payment {n}: Card · No answer yet" («Sin respuesta aún»), the status in amber, with **Check again** at the row's right, the words wrapping beside it, and under the words only where the button cannot fit. No box or grey line repeats it. The same row, 12 px in from each side, shows on Pay, a guest's Split equally screen, the split result, the Paid screen after a part payment, the Counter's older form and Pay for a separate bill of selected dishes. In Split equally the guest's line reads "No answer yet" in amber, and the split result shows no green tick while the card waits. Check again only asks the box and never charges the card (frames `2026-12-16-card-no-answer/6`, `7`, `8`; A2092, #6333).
   Charge then asks "A card payment is in progress on this bill. Take another?" inside Pay, at every
   width, with Pay's own header (Back named for the table, Pay's reader button at the right), in a
   box 12 px in from each side above Cash, its Back and Take another 52 px like Cash (no frame,
@@ -2025,22 +2025,14 @@ these approvals are in [design-decisions.md](docs/developers/design-decisions.md
   aside: the window's Cash / Card on the terminal row and its terminal fields in A1914's R1, R1-es
   and R6; options A and C's other frames. Later words, as built in #5670: on a wide till, Pay opened
   from the window, each of its steps and Paid sit in the order column's place on the right (420 px,
-  400 upright) in place of the window; a phone is unchanged. After a card payment with no answer,
-  only the reader's button is live, labelled **Check again**, with no card icon. For a whole bill
-  and for selected dishes (Items), Check again only asks the box what became of the first card
-  payment and never charges the card again; paying in equal shares, an amount or at the Counter
-  works as before until A2092's next part. While the till asks, Pay stays on screen with a spinner
+  400 upright) in place of the window; a phone is unchanged. When a card payment with no answer covers the whole amount, only the reader's button is live among the ways to pay, labelled **Check again**, with no card icon. For a whole bill, selected dishes (Items), equal shares, an amount and a bill opened in the Counter's payment window, Check again only asks the box what became of the first card payment and never charges the card again (A2092, #6333); paying directly at the Counter works as before until A2092's Counter part (the watcher, 17 Dec 2026 13:43). While the till asks, Pay stays on screen with a spinner
   inside Check again, and an automatic check on Items shows only the spinner and the amount. Stop,
   the reader's name, the card icon, the timer and "Tap or insert card…" show only while the reader
   is collecting a card. If the answer is still unknown, the red line says only what failed, and
   Check again stays (the watcher, 17 Dec 2026 00:50; the owner, "Land as it is (Recommended)", 17
   Dec 2026 09:54, A2092, #6263). While no newer refusal shows the red
-  line reads "A payment on this bill could not be confirmed and may have gone through." until the
-  reader answers; **Cash** and **Other card machine** stay visible, greyed with the shared button's
-  unavailable state, and a tap sends nothing and shows that sentence (greying and explaining: owner,
-  10 Dec; showing it after any other refusal: the branch's choice). The table's Pay does not repeat
-  the sentence under the greyed Defer payment; in the window, Defer payment and Reopen bill are
-  greyed while a card payment on that bill is unconfirmed. After a decline, when the amount to pay
+  line reads "A payment on this bill could not be confirmed and may have gone through." until the reader answers. Only while the unanswered card covers everything the bill still owes are **Cash** and **Other card machine** greyed with the shared button's unavailable state, a tap sending nothing and showing that sentence; while it covers part, they take the rest (greying and explaining: owner, 10 Dec; only while it covers everything: owner, 16 Dec 2026 17:58, #6178, A2092, #6333; showing it after any other refusal: the branch's choice). The table's Pay does not repeat
+  the sentence under the greyed Defer payment; in the window, Defer payment and Reopen bill are greyed while a card payment on that bill is unconfirmed, that sentence is the red line above the window's buttons, and the main button reads **Check again**, opening Pay to ask about the card (frame `2026-12-16-card-no-answer/4`; the watcher, 17 Dec 2026 12:36). After a decline, when the amount to pay
   changed, the button offers **Charge** with the new amount in place of **Try again**.
 - **Overpaid bills:** `mockups/2026-12-02-overpaid-bills-simpler/` `1-bill` to `5b-handed-over`.
   Spec: `2026-12-02-overpaid-bills-simpler-design.md` §12. Approved 2 Dec. Not `7-sales`, which the
