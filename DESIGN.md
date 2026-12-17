@@ -683,8 +683,7 @@ string pieces. Where a kind says UNDECIDED, the owner has not yet picked between
   the amount has a column of its own, but the words and their order stay the same. Drawn by
   `formatQuantityName` (`packages/shared/src/quantity.ts`) through `dishLine` and
   `kitchenExtraLabel` (`apps/till/src/widgets/dish-format.ts`). The kitchen screens (Station,
-  Pass, Make now, the late-send window), the Counter's list, the floor's job list, the order
-  screen's sent and unsent rows and their opened portions, a dish's More sheet, sent, unsent or
+  Pass, Make now), the order screen's sent and unsent rows and their opened portions, a dish's More sheet, sent, unsent or
   parked on the Counter, the extras on the basket's rows, unsent and sent, and Last added, its
   dishes (`2 × Paella`, the name alone for one, `0,5 kg Pulpo`) and their extras, use it, as do:
   - Items Pay's list, picked dishes and priced review, including a set menu's breakdown there: a
@@ -700,11 +699,6 @@ string pieces. Where a kind says UNDECIDED, the owner has not yet picked between
     is drawn as on Items Pay's list: the menu's name in bold with its price and no count of one,
     keeping the empty count column, then each of its dishes one step in on the page's grey, a
     covered dish with no amount and a supplement as `+€1.50`;
-  - the dishes in the Dashboard's Order details: `2 × Burger`, `0.35 kg Fish` /
-    `0,35 kg Pescado`, and a single counted dish by its name alone, `Burger`. One of a measured
-    dish keeps its amount and unit (`1 kg Hake`). The price follows the name:
-    `2 × Burger — €10.00 · Served by Ana`. Drawn by `itemLabel`
-    (`apps/dashboard/src/widgets/order-detail-dialog.ts`);
   - kitchen paper, station tickets and kitchen slips (`2 × Paella`, `0,5 kg Pulpo`, each extra on
     its own line under its dish as `+ 2 × Queso`, `+ 0,25 kg Queso`, or the name alone for one).
     Unlike the screens, a single dish keeps its count there (`1 × Tortilla`), as the kitchen card
@@ -739,6 +733,37 @@ string pieces. Where a kind says UNDECIDED, the owner has not yet picked between
   #6091; Paid's list A2065, #6132). Each screen's amounts keep the weight its own approved frame
   draws, or today's weight where no frame shows it (watcher, 15 Dec 2026).
 
+- **Rule, the amount after the name:** on these lists a dish's amount follows its name on the same
+  line, held to the name's last word so it never starts a line of its own: `Croqueta × 2`, the name
+  alone for one counted dish, and `Pulpo 0,5 kg`, with no `×`, where the list has the dish's unit.
+  The amount takes the name's own colour and weight. Drawn by `formatNameWithQuantity`
+  (`packages/shared/src/quantity.ts`); on the till through `dishQuantityText`
+  (`apps/till/src/widgets/dish-format.ts`). The lists:
+  - the Dashboard's Order details: `Burger × 2 — €10.00 · Served by Ana`, `Fish 0.35 kg`, and one
+    of a measured dish keeps its amount, `Hake 1 kg`
+  - Fire's window: `It goes to the station now: Grilled sea bass × 0.375, Bread × 2`
+  - the Counter's order preview and the Counter list's folded summary
+  - the floor's job list
+  - the late-send window and its prompts: `Fish 0.35 kg + Lime × 2`
+  - Department transfers, and the local copy of a transferred tab's unsent edits
+  - the allergy checks
+  - dishes a stopped station cannot make
+  - Cancel
+  - Finish table
+  - Close without paying, which no longer has the amount column of frames `b1`–`b4`
+
+  In the Counter's order preview a saved extra follows the same order, with its amount for one
+  dish: `+ Queso 0,25 kg`, `+ Lima × 2`, `+ Salsa`. Only Order details and the late-send window
+  receive a dish's unit today. On the other lists a weighed dish shows a bare amount
+  (`Pescado × 0,5`), and one of a weighed dish its name alone, until the backlog's weight-units
+  entry lands.
+
+  Still amount-first until A2086's later parts: the order screen's rows and details line, a dish's
+  More sheet, the Move dishes picker and Move to station's heading, Items Pay, Paid, the bill's
+  fallback list, the read-only dish panel, the unserved-dish lists (Give back, bill printing,
+  Cancel credit), and receipts and the printed bill. Amount first for good: Station, Pass, Make now
+  and kitchen paper; invoices and A4 keep their column.
+
 - **Rule, a sent dish's details on the order screen:** the grey line under a sent dish's name
   gives its extras, each with its amount for one dish, then its options, joined by a spaced middle
   dot like every other details line: `2 × Lime · 0.25 kg Cheese · Medium` /
@@ -771,9 +796,9 @@ string pieces. Where a kind says UNDECIDED, the owner has not yet picked between
 - **Rule, extras under a dish on the kitchen boards:** each extra is its own smaller, muted,
   indented line starting with `+`, with the amount for one dish, counted or weighed alike:
   `+ 2 × Lima`, `+ 0,25 kg Queso`; an extra taken once per dish is its name alone, `+ Salsa`.
-  Drawn by `kitchenExtraLine` (`apps/till/src/widgets/kitchen-extra.ts`) on the Station, the Pass,
-  Make now and the Counter's order preview.
-- **Owner decision:** 7 Dec 2026, one shared form used everywhere; the watcher reads the plain x as the `×` sign. The amount for each dish on every kitchen screen, and the `+` lines: 11 Dec 2026; no `×` with a weight: the watcher's ruling for dishes and the owner's for extras, 11 Dec 2026; a sent dish's details line, with middle dots on the folded row too, 13 Dec 2026; one counted dish reads by its name alone, and "Extras" stays as the heading: the watcher, 14 Dec 2026, 08:07; Dashboard Order details, the watcher, 15 Dec 2026; receipts, the printed bill and invoices, the watcher, 14 and 15 Dec 2026, and an extra's total on the roll, the owner, 24 Nov 2026; A1913 ([receipts](docs/developers/design-decisions.md#quantities-and-weights)).
+  Drawn by `kitchenExtraLine` (`apps/till/src/widgets/kitchen-extra.ts`) on the Station, the Pass
+  and Make now; the Counter's order preview writes the amount after the extra (above).
+- **Owner decision:** 7 Dec 2026, one shared form used everywhere; the watcher reads the plain x as the `×` sign. The amount for each dish on every kitchen screen, and the `+` lines: 11 Dec 2026; no `×` with a weight: the watcher's ruling for dishes and the owner's for extras, 11 Dec 2026; a sent dish's details line, with middle dots on the folded row too, 13 Dec 2026; one counted dish reads by its name alone, and "Extras" stays as the heading: the watcher, 14 Dec 2026, 08:07; receipts, the printed bill and invoices, the watcher, 14 and 15 Dec 2026, and an extra's total on the roll, the owner, 24 Nov 2026; A1913 ([receipts](docs/developers/design-decisions.md#quantities-and-weights)). Amount after the name: the owner, 16 Dec 2026 (`docs/backlog/till.md` A2086: every till screen, the Dashboard following the till, kitchen and invoice columns first); this replaces the amount column of Close without paying's frames `b1`–`b4`. One new function, the default left alone, units left out: the watcher, 16 Dec 2026 19:32. Only the Counter preview's saved extras move now, with the unserved and saved-extra labels in PR 4: the watcher, 16 Dec 2026 23:32. The amount in the name's colour on these lists; Pay follows frame 7's grey: the watcher, 17 Dec 2026 00:06 (A2086, #6265).
 
 ### Counts
 
@@ -1707,7 +1732,7 @@ these approvals are in [design-decisions.md](docs/developers/design-decisions.md
     and the dishes take back the room it left. The time keeps the Durations format, `1 h 23 min`,
     and never splits. The amount and ⋮ stay centred in the taller row. The amount is at the right
     unless the row has a button: Handed over on a paid ready order, Pay €x on an unpaid one,
-    which also hands it over. The muted dishes are one line, `2 × Croqueta, Caña`, cut with `…`;
+    which also hands it over. The muted dishes are one line, `Croqueta × 2, Caña`, cut with `…`;
     a row opened to its full dish list shows the list instead (owner, 11 Dec 2026; `counterFloorRow`, `apps/till/src/widgets/counter-floor-row.ts`). No ⋮ on a row, except
     that a parked row keeps the ⋮ it has today for Move to table and Discard until the order's own ⋮ takes
     them (A1988-2 PR 6). New order is the main button at the foot, where Pay
