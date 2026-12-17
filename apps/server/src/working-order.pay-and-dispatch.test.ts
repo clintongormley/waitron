@@ -49,6 +49,9 @@ import { planVenue } from "@waitron/provisioning";
 import type { VenueResult } from "@waitron/provisioning";
 import { BILL_CANCELLED_REASON } from "@waitron/adjustments";
 import {
+  devices,
+  floorZones,
+  printJobs,
   diningTables,
   nowIso,
   orderAmendments,
@@ -2085,11 +2088,27 @@ describe("prepare & collect — zone payment timing", () => {
       });
       return id;
     };
+    const printerId = await kitchenPrinter();
+    await suite.db
+      .update(devices)
+      .set({ receiptPrinterId: printerId })
+      .where(eq(devices.id, cfg.origin.deviceId));
+    await suite.db
+      .update(floorZones)
+      .set({ collectionNumber: "numbered" })
+      .where(eq(floorZones.id, zoneId));
+    const slips = () =>
+      suite.db
+        .select({ id: printJobs.id })
+        .from(printJobs)
+        .where(eq(printJobs.printoutKind, "collection_ticket"));
     const id = await park();
     const send = () => placeOrder(deps, cfg, id, OPERATOR);
     await send();
     const items = await ticketItemIdsFor(id);
     expect(items).toHaveLength(1);
+    const numbers = await slips();
+    expect(numbers).toHaveLength(1);
     await send();
     expect(await saleCount(id)).toBe(0);
     const mode = async (bill: string) =>
@@ -2104,6 +2123,7 @@ describe("prepare & collect — zone payment timing", () => {
     await paySavedBillInCash(deps, cfg, await paymentOperator(cfg), id, "1.50");
     expect(await saleCount(id)).toBe(1);
     expect(await ticketItemIdsFor(id)).toEqual(items);
+    expect(await slips()).toEqual(numbers);
   });
 
   // MODE T (ticket_then_pay): at PLACE no fiscal doc, open → placed; at COLLECT `recordSale` immediate

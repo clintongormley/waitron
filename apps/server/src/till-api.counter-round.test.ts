@@ -312,6 +312,14 @@ it.each([
   },
 );
 
+it("accepts another round after sending unpaid at a pay-first counter", async () => {
+  const { venue, id } = await sentOrder("prepay");
+  expect((await readPlaced(venue, id)).json.canAddRound).toBe(true);
+  const added = await postRound(venue, id, await roundRequest(venue, id));
+  expect(added.status).toBe(200);
+  expect(await orderLines(venue, id)).toHaveLength(3);
+});
+
 it.each([
   ["prepay", "bill.pay_before_send"],
   [null, "bill.pay_before_send"],

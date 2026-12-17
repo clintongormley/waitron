@@ -1153,7 +1153,7 @@ export interface VenueServiceContribution {
   retargetOrderContext(tx: Transaction, workingOrderId: string, zoneId: string): Promise<void>;
   getOrderContext(tx: Transaction, workingOrderId: string): Promise<OrderServiceContext>;
   findOrderContext(tx: Transaction, workingOrderId: string): Promise<OrderServiceContext | null>;
-  /** Each named order's frozen service mode in one read; an order with no context is absent. */
+  /** Each named order's stored service mode in one read; an order with no context is absent. */
   findOrderModes(
     tx: Transaction,
     workingOrderIds: readonly string[],

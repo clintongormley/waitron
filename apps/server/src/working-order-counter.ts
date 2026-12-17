@@ -486,7 +486,7 @@ export interface CounterWaitingOrder {
   total: string;
   /** {@link handOverOrder} would accept it now. */
   canHandOver: boolean;
-  /** A placed order's frozen service mode, or prepay when it has none; null on a settled one. */
+  /** A placed order's stored service mode, or prepay when it has none; null on a settled one. */
   serviceMode: ServiceMode | null;
   /** Only on a placed order whose invoice is issued: its number. */
   invoiceNumber?: string;

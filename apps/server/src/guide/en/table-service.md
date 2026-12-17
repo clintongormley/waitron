@@ -829,7 +829,7 @@ Look for the speech bubble below the dish’s options to read its note on the or
 On **Counter**, adding the same dish with the same choices adds to its row. Tap the row to change
 the quantity or open **Options** or **Note**. To give two portions different notes, tap the
 chevron beside the row and open each portion separately. Use **Pay** as soon as the guest is ready
-to pay, or **Send** to start preparation first if your counter offers it. Open the sent order from
+to pay, or **Send** to start preparation before payment. Open the sent order from
 **Waiting** to take payment. Use your browser’s Back button to close a separate
 **Pay** window and return to the order. Go back again to leave the order in **Waiting**. On a narrow
 screen, **Menu** opens the dishes and **Order** brings you back to the ticket.
@@ -840,7 +840,7 @@ about allergies, choose **None** or **Add allergies**. Enter each guest’s name
 they avoid, then select their dishes. If the kitchen has closed, remove the listed dishes or choose **Send anyway** if the kitchen agrees. Then tap
 **Pay** or **Send** to continue.
 
-When your counter takes payment after sending, you can add more dishes to the sent order. Use
+If you sent the order without taking payment, you can add more dishes to it. Use
 **Send** to send the new round to the kitchen. If you recorded a guest’s allergies earlier,
 select their new dishes when prompted.
 If you've just paid for some dishes, you can pick the next dish beside **Paid** on a wide till. On

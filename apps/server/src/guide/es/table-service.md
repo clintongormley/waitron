@@ -873,8 +873,8 @@ Para leer la nota en el pedido, busca el icono de mensaje debajo de las opciones
 En **Mostrador**, añadir el mismo plato con las mismas opciones aumenta la cantidad de su fila.
 Toca la fila para cambiar la cantidad o abrir **Opciones** o **Nota**. Para dar notas distintas
 a dos porciones, toca la flecha junto a la fila y abre cada porción por separado. Elige **Cobrar**
-cuando el cliente vaya a pagar, o **Enviar** para empezar a preparar el pedido si el mostrador
-lo permite. Abre el pedido enviado desde **En espera** para cobrar. Usa el botón
+cuando el cliente vaya a pagar o **Enviar** para empezar a preparar el pedido antes de cobrar.
+Abre el pedido enviado desde **En espera** para cobrar. Usa el botón
 Atrás del navegador para cerrar la ventana de **Cobrar** y volver al pedido. Pulsa Atrás de nuevo
 para dejarlo en **En espera**. En una pantalla estrecha, **Carta** abre los platos y **Pedido**
 vuelve a la cuenta.
@@ -886,7 +886,7 @@ las alergias, elige **Ninguna** o **Añadir alergias**. Indica el nombre de cada
 alérgenos que evita y marca sus platos. Si la cocina ha cerrado, quita los platos indicados o pulsa **Enviar de todos modos** si la cocina acepta prepararlos. Después pulsa
 **Cobrar** o **Enviar** para continuar.
 
-Si en tu mostrador se cobra después de enviar, puedes añadir más platos al pedido enviado. Pulsa
+Si has enviado el pedido sin cobrarlo, puedes añadir más platos. Pulsa
 **Enviar** para mandar la nueva ronda a cocina. Si ya anotaste las alergias de un cliente,
 marca sus nuevos platos cuando se te pida. Si acabas de cobrar algunos platos, puedes elegir
 el siguiente plato junto a **Pagado** en una pantalla ancha. En un teléfono, elige **Volver al**

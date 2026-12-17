@@ -82,6 +82,18 @@ it("offers a smaller unpaid Send before the primary Pay total on a pay-first cou
   expect(el.shadowRoot!.querySelector("till-card-grid")).toBeNull();
 });
 
+it("keeps Send secondary beside the usual free order controls on a pay-first counter", async () => {
+  const store = new WorkingOrderStore();
+  store.addProduct({ ...dish, unitPrice: "0.00" }, "1");
+  const { el } = await mount({ store, takesCash: true });
+  const tender = el.shadowRoot!.querySelector("till-tender-pay")!;
+  await tender.updateComplete;
+  expect(tender.shadowRoot!.querySelector(".pay")).toBeVisible();
+  const send = tender.shadowRoot!.querySelector('[data-foot="send"]')!;
+  expect(send.getAttribute("variant")).toBe("secondary");
+  expect(send.textContent?.trim()).toBe(t("action.send"));
+});
+
 it("keeps Send and its count primary on a pay-later counter", async () => {
   const { el } = await mount({ orderFlow: "ticket_then_pay", wide: true });
   const tender = el.shadowRoot!.querySelector("till-tender-pay")!;
@@ -117,7 +129,7 @@ it("shows a waiting order when no order is held, and removes the lists when both
   expect(floor.querySelector("till-held-orders")).toBeNull();
 });
 
-it("shows the remaining amount and blocks Pay while its request is busy", async () => {
+it("keeps Send out after part payment, shows the remaining amount and blocks Pay while busy", async () => {
   const { el } = await mount({ payRest: "7.80" });
   const tender = el.shadowRoot!.querySelector("till-tender-pay")!;
   await tender.updateComplete;
@@ -125,6 +137,7 @@ it("shows the remaining amount and blocks Pay while its request is busy", async 
   expect(el.shadowRoot!.querySelector("[data-counter-bill-payments]")!.textContent).toContain(
     "7,80",
   );
+  expect(tender.shadowRoot!.querySelector('[data-foot="send"]')).toBeNull();
   expect(button).not.toBeNull();
   const seen = vi.fn();
   el.addEventListener("counter-bill-pay", seen);
