@@ -2,6 +2,7 @@ import { css, html } from "lit";
 import "@waitron/ui/src/components/wt-segmented-control.js";
 import { t } from "./strings.js";
 
+export { RetryFocus } from "./retry-focus.js";
 export { paintRow } from "./paint-row.js";
 export const PHONE_WIDTH = 560;
 

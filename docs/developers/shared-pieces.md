@@ -320,6 +320,7 @@ Use the existing hint for the name of the guest who already has the dish.
   `FirstListRead.view` with `wt-placeholder`. [Source](../../packages/ui/src/first-list-read.ts),
   [Dashboard version](../../apps/dashboard/src/widgets/first-list-read.ts)
 
+- [RetryFocus](../../packages/venue-service/src/dashboard/retry-focus.ts) restores lost keyboard focus to Try again or the heading after a redraw. From another package, import it through [painter-parts](../../packages/venue-service/src/dashboard/painter-parts.ts).
 - `dashboardReadNotice` turns a rejected Dashboard read into the shared panel. Pass the original error and the screen’s retry callback that returns the read; it receives the click event. Pass `inline` as `false` and draw the panel through `keptRead` to float it, with its shadow, over content kept on screen. Use `dashboardReadError` for the same classification and wording in a table’s `readError`. In a module package, `readFailure` (`@waitron/dashboard-kit`) gives the same classification. [Source](../../apps/dashboard/src/widgets/dashboard-read-notice.ts)
 - [`panelReadFailure`](../../packages/dashboard-kit/src/codes.ts) chooses the failure to show when several reads share a panel. A lost connection takes priority over other failures.
 

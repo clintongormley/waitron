@@ -1,3 +1,4 @@
+import { emptyReadMessage } from "@waitron/ui/src/empty-read-message.js";
 import { formatMonthDay } from "@waitron/venue-service/dashboard/hours-view";
 import { css, html, nothing } from "lit";
 import { customElement, property } from "lit/decorators.js";
@@ -244,12 +245,11 @@ export class StaffingSeasonPainter extends StaffingPainterBase<
   }
 
   private content(read: SeasonStaffing | undefined, shown: string, chosen: string | undefined) {
-    if (!read)
-      return this.loadError
-        ? html`<p class="message" role="alert" data-test="load-error">${this.loadError}</p>`
-        : this.loadingFeedback();
+    if (!read) return this.loadingFeedback();
     if (!read.areas.length)
-      return html`<p class="message" data-test="no-areas">${t("staffing.painter.no_areas")}</p>`;
+      return html`<div data-test="no-areas">
+        <wt-card>${emptyReadMessage(t("staffing.painter.no_areas"))}</wt-card>
+      </div>`;
     const columns = this.columns();
     const area = read.areas.find(({ area }) => areaKey(area) === shown)!.area;
     const invalid = this.invalidColumns(read, shown);
@@ -298,7 +298,7 @@ export class StaffingSeasonPainter extends StaffingPainterBase<
         .coordinator=${this.coordinator}
         .dirty=${!invalid && (this.scope?.isDirty() ?? false)}
         .busy=${this.saving}
-        .refusal=${[invalidMessage, this.refused?.message ?? [this.refreshError, this.notice].filter(Boolean).join(" ")].filter(Boolean).join(" ")}
+        .refusal=${[invalidMessage, this.refused?.message ?? this.notice].filter(Boolean).join(" ")}
         .readOnly=${this.readOnly}
         @painter-save=${() => {
           if (!invalid) void this.save();
@@ -327,6 +327,7 @@ export class StaffingSeasonPainter extends StaffingPainterBase<
             : nothing
         }
         ${read?.areas.length ? areaPicker(read.areas, shown, this.saving, (value) => this.pick(value)) : nothing}
+        ${this.failurePanel()}
         ${
           read?.areas.length && !this.readOnly
             ? paintRow({
@@ -335,7 +336,6 @@ export class StaffingSeasonPainter extends StaffingPainterBase<
                 noRolesHere: this.staffRoles.length > 0 && roles.length === 0,
                 chosen,
                 headcount: () => this.headcount,
-                rolesError: this.rolesError,
                 choose: (staffRoleId) => {
                   this.chosen = staffRoleId;
                 },

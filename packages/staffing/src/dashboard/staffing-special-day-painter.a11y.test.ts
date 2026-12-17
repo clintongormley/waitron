@@ -163,7 +163,9 @@ const states: Record<string, () => Promise<void>> = {
     });
     paint(el, "day");
     const frame = await save(el);
-    await expect.poll(() => frame.refusal).toMatch(/^Saved; could not refresh/);
+    await expect
+      .poll(() => shadow(el).querySelector("[data-first-read-failed]")?.textContent)
+      .toContain("Saved.");
     await frame.updateComplete;
   },
   "an area's edits dropped": async () => {
