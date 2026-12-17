@@ -7619,10 +7619,10 @@ late orders. While additions remain, `assertBillHasNoUnsent` refuses `bill.unsen
 including on Pay, Pay for items and Pay later.
 `issueHeldBill` waits even when money has moved. `readyToIssue` skips this check when
 `moneyMoved` is true or a refund has completed on a bill with a receipt. After Send or an empty save, `issueIfFullyPaid` checks the bill once it is back at `placed`.
-If it issues the receipt, the round answers `settled` and returns the invoice. If the time is unconfirmed or
-before 28 October 2024 on a filing box, the kitchen send stands and the receipt waits.
+If it issues the receipt, the round answers `settled` and returns the invoice. On a filing box, if the time is
+unconfirmed, the host is setting the clock or the date is before 28 October 2024, the kitchen send stands and the receipt waits.
 If the hold starts during issuance, only issuance rolls back.
-Clock confirmation wakes `card.follow_up`. At startup and on clock release, the payment
+Confirming the time or ending a clock set wakes `card.follow_up`. At startup and on clock release, the payment
 pass checks placed Counter orders with received payments and no invoice. A failed check stays due
 for the next pass. It calls `issueHeldBill` under the write lock
 for orders still eligible, using the usual receipt delivery path.

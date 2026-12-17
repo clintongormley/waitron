@@ -105,6 +105,7 @@ const mounted = vi.hoisted(() => ({
   tillContext: undefined as (() => boolean) | undefined,
   /** The invoice email check boot handed each path that can close a reopened bill. */
   email: {} as { till?: unknown; payments?: unknown; cardPass?: unknown },
+  receiptChecks: [] as (boolean | undefined)[],
   cardFollowUp: undefined as Parameters<typeof cardFollowUpJob>[0] | undefined,
 }));
 vi.mock("./bill-payments-loop.js", async (original) => {
@@ -112,6 +113,7 @@ vi.mock("./bill-payments-loop.js", async (original) => {
   return {
     ...actual,
     settlePendingBillPayments: (...args: Parameters<typeof actual.settlePendingBillPayments>) => {
+      mounted.receiptChecks.push(args[0].counterReceipts?.due);
       mounted.email.cardPass = args[0].invoiceEmailAvailable;
       return actual.settlePendingBillPayments(...args);
     },
@@ -361,6 +363,23 @@ describe("the start clock gate as boot wires it", () => {
 
     expect(seen).toEqual({ waiting: [true, true], confirmed: [false, false] });
   });
+
+  it("checks Counter receipts on startup and wakes a fresh check when the clock clears", async () => {
+    mounted.receiptChecks = [];
+    await serving(unsynchronisedHost().host, async (server) => {
+      const job = () => server.health.readJobs?.()["card.follow_up"];
+      await vi.waitFor(() => expect(job()?.lastOkAt).toEqual(expect.any(String)));
+      expect(mounted.receiptChecks[0]).toBe(true);
+      built.start!.confirm("by_devices", {});
+      const signal = new AbortController().signal;
+      await mounted.cardFollowUp!.settle(signal);
+      await mounted.cardFollowUp!.settle(signal);
+      expect(mounted.receiptChecks.at(-1)).toBe(false);
+      built.start!.backToWaiting("clock_jumped");
+      built.start!.confirm("by_devices", {});
+      await vi.waitFor(() => expect(mounted.receiptChecks.at(-1)).toBe(true), { timeout: 12_000 });
+    });
+  }, 20_000);
 
   it("hands the card-payment pass and the dashboard's payments the till's invoice email check, so either emails a reopened bill's corrected receipt", async () => {
     mounted.email = {};
