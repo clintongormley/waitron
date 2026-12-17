@@ -328,7 +328,7 @@ export class TillCounterScreen extends LitElement {
 
   override willUpdate(changed: PropertyValues<this>): void {
     if (changed.has("counterFloor") || changed.has("selectedServiceZoneId")) {
-      this.#paidOrder.close();
+      if (this.#paidOrder.order) this.#paidOrder.back();
       this.floorBasket = false;
       this.#undo.end();
     }

@@ -19,10 +19,10 @@ export class CounterPaidOrder {
   #saleId: string | undefined;
   #lines: TabLine[] | null | undefined;
   #watch: ReturnType<typeof watchCounterOrders> | undefined;
-  #read: ReturnType<typeof limited> | undefined;
+  #read: AbortController | undefined;
 
   constructor(private readonly host: TillCounterScreen) {
-    host.addController({ hostDisconnected: () => this.close() });
+    host.addController({ hostDisconnected: () => this.#close() });
     host.addEventListener("open-paid-order", (event) => {
       const { id } = (event as CustomEvent<{ id: string }>).detail;
       this.order = host.counterWaiting.find((row) => row.id === id);
@@ -41,14 +41,15 @@ export class CounterPaidOrder {
   }
 
   async #load(id: string) {
-    const limit = (this.#read = limited(TABLE_REQUEST_LIMIT_MS));
+    const read = (this.#read = new AbortController());
+    const limit = limited(TABLE_REQUEST_LIMIT_MS, read.signal);
     if (this.host.fullInvoices && this.host.canEditKitchenNote) {
-      const invoice = limited(TABLE_REQUEST_LIMIT_MS);
+      const invoice = limited(TABLE_REQUEST_LIMIT_MS, read.signal);
       void this.host.api
         .getFindBill(id, { signal: invoice.signal })
         .then(
           (bill) => {
-            if (this.#read !== limit || bill.invoiceType !== "F2" || bill.reissued) return;
+            if (this.#read !== read || bill.invoiceType !== "F2" || bill.reissued) return;
             this.#saleId = bill.saleId;
             this.host.requestUpdate();
           },
@@ -58,18 +59,19 @@ export class CounterPaidOrder {
     }
     try {
       const tab = await this.host.api.getTabLines(id, { signal: limit.signal });
-      if (limit === this.#read) this.#lines = tab.settled ? tab.lines : null;
+      if (read === this.#read) this.#lines = tab.settled ? tab.lines : null;
     } catch {
-      if (limit === this.#read) this.#lines = null;
+      if (read === this.#read) this.#lines = null;
     } finally {
       limit.done();
       this.host.requestUpdate();
     }
   }
 
-  close() {
+  #close() {
     this.#watch?.stop();
     this.#watch = undefined;
+    this.#read?.abort();
     this.#read = undefined;
     this.order = undefined;
     this.#lines = undefined;
@@ -78,12 +80,12 @@ export class CounterPaidOrder {
 
   leave() {
     if (!this.order) return;
-    this.close();
+    this.#close();
     this.host.requestUpdate();
   }
 
-  #back() {
-    this.close();
+  back() {
+    this.#close();
     this.#pane(null);
     this.host.requestUpdate();
   }
@@ -91,7 +93,7 @@ export class CounterPaidOrder {
   sync() {
     if (!this.order) return;
     this.order = this.host.counterWaiting.find((row) => row.id === this.order?.id);
-    if (!this.order || this.order.status !== "settled" || this.order.closedDeferred) this.#back();
+    if (!this.order || this.order.status !== "settled" || this.order.closedDeferred) this.back();
   }
 
   render(message: TemplateResult | typeof nothing) {
@@ -136,7 +138,7 @@ export class CounterPaidOrder {
       top: orderTopBar({
         inert: false,
         backLabel: host.zoneName || t("counter.floor_back"),
-        back: () => this.#back(),
+        back: () => this.back(),
         title: html`<span slot="title" class="order-title"
           >${namedOrderNumber(order.orderNumber, orderLabel(order), order)}</span
         >`,

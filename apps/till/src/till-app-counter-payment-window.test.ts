@@ -4134,7 +4134,12 @@ it.each(["prepay", "ticket_then_pay"] as const)(
     await userEvent.click(list.shadowRoot!.querySelector("button.summary")!);
     await flush(el);
     await pageEntry(/\/pane\/paid$/);
-    await pressBack(el);
+    if (orderFlow === "prepay") await pressBack(el);
+    else counter.counterFloor = false;
+    await pageEntry(/\/tabs\/counter$/);
+    expect(vi.mocked(api.getTabLines).mock.calls[0]![1]?.signal?.aborted).toBe(true);
+    expect(vi.mocked(api.getFindBill).mock.calls[0]![1]?.signal?.aborted).toBe(true);
+    counter.counterFloor = true;
     await expect.poll(() => root.querySelector("till-counter-floor")).not.toBeNull();
     await page.getByRole("button", { name: /No\. 11.*Ana/ }).click();
     await flush(el);
