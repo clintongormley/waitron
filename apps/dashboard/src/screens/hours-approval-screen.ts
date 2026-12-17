@@ -2,7 +2,12 @@ import { dashboardReadError } from "../widgets/dashboard-read-notice.js";
 import { isCalendarDate, subscribeLocalDay } from "@waitron/shared";
 import { LitElement, css, html, type PropertyValues } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
-import { QueryController, type DashboardRequest, type LiveData } from "@waitron/dashboard-kit";
+import {
+  panelReadFailure,
+  QueryController,
+  type DashboardRequest,
+  type LiveData,
+} from "@waitron/dashboard-kit";
 import type {
   AttendanceDayView,
   AttendanceLookups,
@@ -129,7 +134,6 @@ export class HoursApprovalScreen extends LitElement {
   @state() private personId = "";
   @state() private date = "";
   @state() private view: AttendanceDayView | null = null;
-  @state() private readError: { error: unknown } | null = null;
   @state() private addressRefusal = "";
   readonly #listRefusals = new ListRefusalActions(this, "workforce-hours-approval-queue", () => {
     this.addressRefusal = "";
@@ -165,12 +169,7 @@ export class HoursApprovalScreen extends LitElement {
   readonly #queries = new QueryController(
     this,
     () => this.liveData,
-    (error) => {
-      this.readError = { error };
-    },
-    () => {
-      this.readError = null;
-    },
+    () => undefined,
   );
   /** A day read's first failure is its opening's, which #edit reports; a later one leaves the open
    * editor as it is, since the server refuses its save once the person's record has changed. */
@@ -205,23 +204,28 @@ export class HoursApprovalScreen extends LitElement {
     this.#linkedDay = undefined;
     this.#editor.reset();
     this.personId = "";
-    this.readError = null;
     await this.#watchAll();
   }
   async #watchAll(): Promise<void> {
-    try {
-      await Promise.all([
-        this.#queries.watch("lookups", this.#api!.lookupsQuery(), (value) => {
-          const first = !this.lookups;
-          this.lookups = value;
-          if (!value.people.some((person) => person.personId === this.personId)) this.personId = "";
-          if (first) void this.#restoreDay();
-        }),
-        this.#watchQueue(),
+    await Promise.allSettled([this.#watchLookups(), this.#watchQueue()]);
+  }
+  #watchLookups() {
+    return this.#queries.watch("lookups", this.#api!.lookupsQuery(), (value) => {
+      const first = !this.lookups;
+      this.lookups = value;
+      if (!value.people.some((person) => person.personId === this.personId)) this.personId = "";
+      if (first) void this.#restoreDay();
+    });
+  }
+  async #retryFailed() {
+    this.#listRefusals.clear();
+    if (this.#commands.pending) return this.#editor.retryRead();
+    await this.#commands.hold(async () => {
+      await Promise.allSettled([
+        this.#queries.failing("lookups") && this.#watchLookups(),
+        this.#queries.failing("queue") && this.#watchQueue(),
       ]);
-    } catch {
-      /* QueryController publishes the read's failure. */
-    }
+    });
   }
   #watchQueue(): Promise<void> {
     return this.#queries.watch("queue", this.#api!.queueQuery(), (value) => {
@@ -395,7 +399,14 @@ export class HoursApprovalScreen extends LitElement {
     await this.#watchQueue().catch(() => undefined);
   }
   async #approveDays(days: FinishedAttendanceDay[]): Promise<void> {
-    if (!this.isConnected || this.#blocked || this.#editor.open || this.readError) return;
+    if (
+      !this.isConnected ||
+      this.#blocked ||
+      this.#editor.open ||
+      this.#queries.failing("lookups") ||
+      this.#queries.failing("queue")
+    )
+      return;
     const generation = this.#generation;
     const api = this.#api!;
     this.#listRefusals.clear();
@@ -424,9 +435,12 @@ export class HoursApprovalScreen extends LitElement {
     const commands = this.#commands;
     const editor = this.#editor;
     const disabled = this.#blocked || editor.open || !this.lookups;
-    const failed =
-      this.readError &&
-      dashboardReadError(this.readError.error, t("attendance.approvals_load_failed"));
+    const failed = panelReadFailure(
+      ...["lookups", "queue"].map((slot) => {
+        const failure = this.#queries.failure(slot);
+        return failure && dashboardReadError(failure.error, t("attendance.approvals_load_failed"));
+      }),
+    );
     const screen = html`<div class="screen" ?hidden=${editor.open}>
       <h1>${t("attendance.queue_heading")}</h1>
       <div class="chooser">
@@ -457,9 +471,10 @@ export class HoursApprovalScreen extends LitElement {
         .personId=${this.lookups?.viewer.personId ?? ""}
         .lookups=${this.lookups}
         .queue=${this.lookups ? this.queue : null}
-        .reading=${(!this.lookups || !this.queue) && !this.readError}
+        .reading=${(!this.lookups || !this.queue) && !failed}
         .busy=${commands.busy || editor.open}
         .recovery=${commands.recovery}
+        .retryRead=${() => this.#retryFailed()}
         .readError=${failed?.message ?? ""}
         .readUnreachable=${failed?.unreachable ?? false}
         .actionError=${commands.actionError}

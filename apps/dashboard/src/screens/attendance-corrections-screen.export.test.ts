@@ -130,11 +130,33 @@ it("retries a failed availability read through Hours Refresh without losing the 
       return Promise.reject({ code: "connection.lost" });
     return request(path, ...args);
   };
-  await expect.poll(() => m.root.querySelector("[data-export-error]")).toBeTruthy();
+  await expect
+    .poll(() => m.root.querySelector("[data-read-error]")?.textContent)
+    .toContain("Export options could not be loaded.");
+  expect(m.root.querySelectorAll("[data-first-read-retry]")).toHaveLength(1);
   expect(m.root.querySelector("dashboard-hours-record")?.view).toBeTruthy();
   await click(m.root, "[data-hours-refresh]");
   await expect.poll(() => m.root.querySelector("[data-export]")).toBeTruthy();
-  expect(m.root.querySelector("[data-export-error]")).toBeNull();
+  expect(m.root.querySelector("[data-read-error]")).toBeNull();
+});
+it("retries only export options when that read alone failed", async () => {
+  const m = await open();
+  const request = m.el.request;
+  const paths: string[] = [];
+  let offline = true;
+  m.el.request = (path, ...args) => {
+    paths.push(path);
+    if (offline && path.includes("export-options"))
+      return Promise.reject({ code: "connection.lost" });
+    return request(path, ...args);
+  };
+  await expect.poll(() => m.root.querySelector("[data-first-read-retry]")).toBeTruthy();
+  await expect.poll(() => m.root.querySelector("dashboard-hours-record")?.view).toBeTruthy();
+  paths.length = 0;
+  offline = false;
+  await click(m.root, "[data-first-read-retry]");
+  await expect.poll(() => m.root.querySelector("[data-export]")).toBeTruthy();
+  expect(paths).toEqual([expect.stringContaining("export-options")]);
 });
 it("offers export again after Retry recovers a failed lookups read", async () => {
   const m = await open();

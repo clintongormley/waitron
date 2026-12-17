@@ -336,6 +336,9 @@ export class HoursApprovalQueue extends LitElement {
         align-items: center;
         margin-block-start: calc(-1 * var(--wt-space-2));
       }
+      :host([dashboard]) [data-finished-days]:has(> wt-card) > header {
+        margin-block: 0 var(--wt-space-4);
+      }
       [data-approve-all] {
         --wt-action-text: var(--wt-color-primary-text);
         --wt-action-font-size: var(--wt-font-size-md);
@@ -466,6 +469,7 @@ export class HoursApprovalQueue extends LitElement {
    * is known to be unanswered. Either blocks every other action.
    */
   @property({ attribute: false }) recovery: "uncertain" | "retry" | null = null;
+  @property({ attribute: false }) retryRead?: () => Promise<void>;
   @property() readError = "";
   @property({ type: Boolean }) readUnreachable = false;
   @property() actionError = "";
@@ -730,7 +734,7 @@ export class HoursApprovalQueue extends LitElement {
           ? firstReadNotice(
               this.readUnreachable ? "unreachable" : { failed: this.readError },
               readStateCopy(this.locale),
-              () => this.#emit(null, "retry-attendance"),
+              this.retryRead ?? (() => this.#emit(null, "retry-attendance")),
               true,
               this.busy,
             )

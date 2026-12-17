@@ -1,7 +1,6 @@
-import {
-  dashboardReadNotice,
-  dashboardReadNoticeStyles,
-} from "../widgets/dashboard-read-notice.js";
+import { firstReadNotice } from "@waitron/ui/src/first-read-notice.js";
+import { readStateCopy } from "@waitron/ui/src/i18n/read-state-strings.js";
+import { dashboardReadError, dashboardReadNoticeStyles } from "../widgets/dashboard-read-notice.js";
 import {
   DialogEntryHistory,
   encodePathSegment,
@@ -12,7 +11,12 @@ import {
 import { formatRecentMinute, isCalendarDate, subscribeLocalDay } from "@waitron/shared";
 import { LitElement, html, nothing, type PropertyValues } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
-import { QueryController, type DashboardRequest, type LiveData } from "@waitron/dashboard-kit";
+import {
+  panelReadFailure,
+  QueryController,
+  type DashboardRequest,
+  type LiveData,
+} from "@waitron/dashboard-kit";
 import type {
   AttendanceExportOptions,
   AttendanceDayView,
@@ -130,14 +134,13 @@ export class AttendanceCorrectionsScreen extends LitElement {
   @state() private hoursReading = false;
   @state() private exportOptions: AttendanceExportOptions | null = null;
   @state() private exportOpen = false;
-  @state() private exportError = "";
+  @state() private exportError?: { error: unknown };
   #exportRead = 0;
   #hoursApi?: HoursApi;
   @state() private queue: CorrectionItem[] = [];
   @state() private view: AttendanceDayView | null = null;
   @state() private selectedItemId: string | null = null;
   @state() private reading = false;
-  @state() private readError: { error: unknown } | null = null;
   @state() private dayError: { error: unknown } | null = null;
   @state() private addressRefusal = "";
   #openedDay?: HoursDay;
@@ -192,12 +195,7 @@ export class AttendanceCorrectionsScreen extends LitElement {
   readonly #queries = new QueryController(
     this,
     () => this.liveData,
-    (error) => {
-      this.readError = { error };
-    },
-    () => {
-      this.readError = null;
-    },
+    () => undefined,
   );
   readonly #dayQueries = new QueryController(
     this,
@@ -248,7 +246,7 @@ export class AttendanceCorrectionsScreen extends LitElement {
       request = this.request;
     this.exportOpen = false;
     this.exportOptions = null;
-    this.exportError = "";
+    this.exportError = undefined;
     if (!request) return;
     try {
       const options = await new AttendanceExportApi(request).options();
@@ -261,7 +259,7 @@ export class AttendanceCorrectionsScreen extends LitElement {
         this.exportOptions = options;
     } catch (error) {
       if (this.isConnected && read === this.#exportRead && generation === this.#generation)
-        this.exportError = codeMessage(codeOf(error));
+        this.exportError = { error };
     }
   }
   async #start(): Promise<void> {
@@ -286,7 +284,6 @@ export class AttendanceCorrectionsScreen extends LitElement {
     this.queue = [];
     this.personId = "";
     this.#editor.close();
-    this.readError = null;
     try {
       await Promise.all([this.#watchLookups(), this.#watchHours()]);
     } catch {
@@ -832,8 +829,25 @@ export class AttendanceCorrectionsScreen extends LitElement {
       corrected.extension?.missingEntryKind ?? corrected.entryKind,
     );
   }
+  async #retryFailed() {
+    if (this.#commands.pending) {
+      await Promise.all([this.#editor.retryRead(), this.exportError && this.#loadExportOptions()]);
+      return;
+    }
+    await this.#commands.hold(async () => {
+      await Promise.allSettled([
+        this.#queries.failing("lookups") && this.#watchLookups(),
+        this.#queries.failing("hours") && this.#watchHours(),
+        this.dayError && this.#day(),
+        this.exportError && this.#loadExportOptions(),
+      ]);
+    });
+  }
   #hoursPending(): boolean {
-    return (!this.lookups && !this.readError) || (this.hours === null && this.hoursReading);
+    return (
+      (!this.lookups && !this.#queries.failing("lookups") && !this.#queries.failing("hours")) ||
+      (this.hours === null && this.hoursReading)
+    );
   }
 
   #dayPending(): boolean {
@@ -845,7 +859,16 @@ export class AttendanceCorrectionsScreen extends LitElement {
     const selected = this.#selected;
     const editor = this.#editor;
     const dayPending = !editor.open && this.#dayPending();
-    const readError = this.readError ?? this.dayError;
+    const readError = panelReadFailure(
+      ...[this.#queries.failure("lookups"), this.#queries.failure("hours"), this.dayError].map(
+        (failure) =>
+          failure
+            ? dashboardReadError(failure.error, t("attendance.corrections_load_failed"))
+            : undefined,
+      ),
+      this.exportError &&
+        dashboardReadError(this.exportError.error, t("attendance_export.options_load_failed")),
+    );
     const disabled = this.#blocked || editor.open || !this.lookups;
     const ownDay = this.view?.personId === this.lookups?.viewer.personId;
     const editItem =
@@ -869,7 +892,8 @@ export class AttendanceCorrectionsScreen extends LitElement {
         select: (field, value) => this.#select(field, value),
         openDay: () => void this.#openDay(this.date),
       })}
-      ${!editor.open && this.#hoursPending() ? this.#hoursRead.render() : nothing}
+      ${readError ? html`<div data-read-error>${firstReadNotice(readError.unreachable ? "unreachable" : { failed: readError.message }, readStateCopy(currentLocale()), () => this.#retryFailed(), true, commands.busy)}</div>` : nothing}
+      ${!editor.open && this.#hoursPending() ? this.#hoursRead.render("loading", !readError) : nothing}
       ${
         this.lookups && this.hours
           ? html`<div>
@@ -880,6 +904,7 @@ export class AttendanceCorrectionsScreen extends LitElement {
       }
       ${(["waiting-manager", "waiting-worker", "disputed"] as const).map((status) => {
         const items = this.lookups ? this.queue.filter((item) => item.status === status) : [];
+        if (!items.length) return nothing;
         const heading = statusLabel(status);
         return html`<section aria-label=${heading}>
           <h2>${heading}</h2>
@@ -906,7 +931,7 @@ export class AttendanceCorrectionsScreen extends LitElement {
           })}
         </section>`;
       })}
-      ${dayPending ? this.#dayRead.render("day-loading", !this.#hoursPending()) : nothing}
+      ${dayPending ? this.#dayRead.render("day-loading", !readError && !this.#hoursPending()) : nothing}
       ${
         this.view && !dayPending
           ? html`<section data-day>
@@ -934,13 +959,11 @@ export class AttendanceCorrectionsScreen extends LitElement {
             </section>`
           : nothing
       }
-      ${readError ? html`<div data-read-error>${dashboardReadNotice(readError.error, () => editor.retryRead(), t("attendance.corrections_load_failed"), commands.busy)}</div>` : nothing}
       ${commands.actionError ? html`<p class="error" data-action-error role="alert">${commands.actionError}</p>` : nothing}
       ${editor.staleNotice()}
       ${commands.recovery ? html`<p role="status">${t(commands.uncertain ? "attendance.uncertain" : "attendance.retry_response_message")}</p>` : nothing}
       ${!readError && commands.uncertain ? html`<wt-button data-retry-read variant="secondary" .disabled=${commands.busy} @click=${() => void this.#editor.retryRead()}>${t("attendance.retry_read")}</wt-button>` : nothing}
       ${commands.retry ? html`<wt-button data-retry-command variant="primary" .disabled=${commands.busy} @click=${() => commands.retryCommand()}>${t("attendance.retry_response")}</wt-button>` : nothing}
-      ${this.exportError ? html`<p class="error" role="alert" data-export-error>${this.exportError}</p>` : nothing}
       <dashboard-attendance-export-dialog
         mode="manager"
         .open=${this.exportOpen}

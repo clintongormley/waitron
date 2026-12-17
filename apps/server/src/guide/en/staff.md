@@ -392,6 +392,10 @@ dispute, or open a row under **Finished days**. The whole day opens: change the 
 and check the new worked total, then choose **Save and send to** the worker. The worker can accept
 or disagree at their next sign-in.
 
+If **Hours** or **To approve** fails to load, choose **Try again** below the filters.
+If you see **Try again** in a correction after sending it, it checks whether the box received
+your proposal without sending it again.
+
 In the dashboard, Ctrl-click a row under **Finished days** (Cmd-click on a Mac) to open the day
 in another tab and keep your place in the list. The same shortcut works on **Edit** on a request
 or dispute, and on **Open day to propose a change** after you choose a worker and date. In the new

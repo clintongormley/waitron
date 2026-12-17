@@ -122,6 +122,7 @@ export class AttendanceCorrectionDialog extends LitElement {
   @property({ type: Boolean }) busy = false;
   @property({ type: Boolean }) blocked = false;
   @property({ attribute: false }) recovery: "uncertain" | "retry" | null = null;
+  @property({ attribute: false }) retryRead?: () => Promise<void>;
   @property({ attribute: false }) receiptReadError?: { message: string; unreachable: boolean };
   @property() reasonRefusal = "";
   @property({ type: Boolean }) reasonOnly = false;
@@ -907,7 +908,7 @@ export class AttendanceCorrectionDialog extends LitElement {
       ? firstReadNotice(
           receiptFailed.unreachable ? "unreachable" : { failed: receiptFailed.message },
           readStateCopy(this.locale),
-          () => this.#retry(null, false),
+          this.retryRead ?? (() => this.#retry(null, false)),
           true,
           this.busy,
         )
@@ -974,7 +975,9 @@ export class AttendanceCorrectionDialog extends LitElement {
                   @wt-back=${this.#cancel}
                 ></wt-top-bar>
               </section>
-              <div class="fields manager-fields">${fields}${receiptNotice}</div>
+              <div class="fields manager-fields">
+                ${this.dashboard ? receiptNotice : nothing}${fields}${this.dashboard ? nothing : receiptNotice}
+              </div>
               <div slot="footer" class="manager-actions">${actions}</div>
             </wt-full-screen-panel>`
           : html`${worker && this.tillUse ? tillUseTop(this.locale, this.tillUse, worker.date) : nothing}
