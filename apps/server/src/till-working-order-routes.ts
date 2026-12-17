@@ -1,3 +1,4 @@
+import { withIssuanceTransaction } from "@waitron/core";
 import type { AllergyPatch } from "@waitron/module";
 import { normaliseAllergyPatch } from "./party-allergy.js";
 import { type Transaction, withTransaction, workingOrders } from "@waitron/db";
@@ -496,36 +497,41 @@ export function mountTillWorkingOrderRoutes(
         approval,
       );
       const result = await withLateSendCheck(deps.db, session, pinThrottle, late, (lateSend) =>
-        withTransaction(deps.db, async (tx) => {
-          await checkZones(tx, session, subjects);
-          return sendCounterRound(
-            tx,
-            fiscal,
-            cfg,
-            id,
-            {
-              submissionId,
-              allergy: body.allergy === undefined ? undefined : normaliseAllergyPatch(body.allergy),
-              label: body.label === undefined ? undefined : requireString(body.label, "label"),
-              revision,
-              saveOnly,
-              lines,
-              expectedEdit: body.expectedEdit,
-              operatorId: session.personId,
-              zoneConfirmation,
-              lateSend,
-              customItemConfirmation,
-            },
-            {
-              lines: body.lines,
-              lateSend: late && { menuIds: late.menuIds, approver: late.override?.personId },
-              customItemApprover: approval?.override.personId,
-            },
-            deps.attendance === undefined
-              ? undefined
-              : { recorder: deps.attendance, clock: deps.clock },
-          );
-        }),
+        withIssuanceTransaction(
+          deps.db,
+          async (tx) => {
+            await checkZones(tx, session, subjects);
+            return sendCounterRound(
+              tx,
+              fiscal,
+              cfg,
+              id,
+              {
+                submissionId,
+                allergy:
+                  body.allergy === undefined ? undefined : normaliseAllergyPatch(body.allergy),
+                label: body.label === undefined ? undefined : requireString(body.label, "label"),
+                revision,
+                saveOnly,
+                lines,
+                expectedEdit: body.expectedEdit,
+                operatorId: session.personId,
+                zoneConfirmation,
+                lateSend,
+                customItemConfirmation,
+              },
+              {
+                lines: body.lines,
+                lateSend: late && { menuIds: late.menuIds, approver: late.override?.personId },
+                customItemApprover: approval?.override.personId,
+              },
+              deps.attendance === undefined
+                ? undefined
+                : { recorder: deps.attendance, clock: deps.clock },
+            );
+          },
+          log,
+        ),
       );
       return c.json(result);
     }),

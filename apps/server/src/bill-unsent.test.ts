@@ -1,4 +1,6 @@
-import { billPayments } from "@waitron/db";
+import { IssuanceRefusal } from "@waitron/core";
+import { AppError } from "@waitron/shared";
+import { billPayments, incidents } from "@waitron/db";
 import { offerProducts } from "./testing/zone-offers.js";
 import { parkOrder } from "./working-order-open.js";
 import { saveCounterAddition } from "./testing/counter-addition.js";
@@ -472,12 +474,28 @@ it("blocks Pay and receipt checks with a saved Counter addition and issues on Se
     .orderBy(workingOrderLines.lineNo)
     .offset(1)
     .limit(1);
-  const result = await send(venue.app, venue.cookie, "POST", `/api/working-orders/${id}/rounds`, {
+  const body = {
     submissionId: randomUUID(),
     revision,
     expectedEdit: null,
     lines: [{ menuItemId, workingOrderLineId: addition!.id, quantity: "1" }],
-  });
+  };
+  const submit = () =>
+    send(venue.app, venue.cookie, "POST", `/api/working-orders/${id}/rounds`, body);
+  const mismatch = "fiscal.fingerprint_mismatch";
+  const refusing = vi.spyOn(venue.backend, "recordSale").mockRejectedValueOnce(
+    new IssuanceRefusal(new AppError(mismatch, {}), {
+      origin: venue.cfg.origin,
+      detectedAt: new Date(),
+    }),
+  );
+  const refused = await submit().finally(() => refusing.mockRestore());
+  expect(refused.json).toMatchObject({ code: mismatch });
+  expect(fiscalRecordCount(venue, id)).toBe(0);
+  expect(await venue.db.select().from(incidents).where(eq(incidents.code, mismatch))).toHaveLength(
+    1,
+  );
+  const result = await submit();
   expect(result.json).toMatchObject({ revision: revision + 1 });
   expect(fiscalRecordCount(venue, id)).toBe(1);
   expect(await issue()).toBeNull();
