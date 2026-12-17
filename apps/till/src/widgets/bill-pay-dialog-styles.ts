@@ -199,7 +199,7 @@ export const billPayDialogStyles = css`
   }
 
   .payment:has([data-check-pending]) > .payment-text:has(.nowrap) {
-    flex-basis: 9rem;
+    flex-basis: var(--wt-till-pending-payment-text-width);
   }
 
   .payment-head [data-no-answer] {
