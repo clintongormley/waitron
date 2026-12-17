@@ -728,10 +728,10 @@ for (const locale of ["en", "es"] as const)
       api,
     });
     await flush(el);
-    expect(el.shadowRoot!.textContent).toContain(
+    expect(el.shadowRoot!.querySelector("wt-notice")?.textContent).toContain(
       locale === "en"
-        ? "Lunch changed after import and was not published."
-        : "La carta Lunch cambió tras la importación y no se publicó.",
+        ? "Lunch changed after import and was left offline at the switch."
+        : "La carta Lunch cambió tras la importación y no se publicó al pasar a ventas reales.",
     );
     expect(el.shadowRoot!.textContent).toContain(locale === "en" ? "Working" : "Funcionando");
     expect(el.shadowRoot!.textContent).toContain(

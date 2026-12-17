@@ -2,6 +2,7 @@ import { LitElement, html, css, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import { ChangeObserver, baseStyles, pageTitleStyles } from "@waitron/ui";
 import "@waitron/ui/src/components/wt-card.js";
+import "@waitron/ui/src/components/wt-notice.js";
 import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-form-actions.js";
 import "@waitron/ui/src/components/wt-dialog.js";
@@ -1057,7 +1058,7 @@ export class CloudServicesScreen extends LitElement {
                         ${s.demo ? nothing : html`<p>${t("cloud.ended_help")}</p>`}
                         ${s.isPrimary && !s.demo ? button("connect-again", t("cloud.connect_again"), () => this.api.reconnectCloudConnection()) : nothing}`
                     : html`<p role="status">${t("cloud.connected")}</p>
-                        ${s.skippedMenus?.map((menu) => html`<p role="status">${fill("cloud.skipped_menu", { menu })}</p>`)}
+                        ${s.skippedMenus?.map((menu) => html`<p><wt-notice duration="0">${fill("cloud.skipped_menu", { menu })}</wt-notice></p>`)}
                         ${s.legalBusinessName ? html`<p>${s.legalBusinessName}</p>` : nothing}
                         ${this.#installation(s, s.installation)}
                         ${readsBilling(s) ? html`${this.#recoveryPanel(s)}${this.#billing(s)}${this.#emergency(s)}` : nothing}`

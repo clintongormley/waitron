@@ -1,7 +1,13 @@
 import { isRemoteStaffRequest, managementOriginFor } from "./request-from-box.js";
 import type { Context, Hono } from "hono";
 import { bodyLimit } from "hono/body-limit";
-import { readVenueSettings, withTransaction, type Database } from "@waitron/db";
+import {
+  readSettings,
+  VENUE_SETTINGS,
+  readVenueSettings,
+  withTransaction,
+  type Database,
+} from "@waitron/db";
 import {
   authorizeManager,
   requireFreshManagementSignIn,
@@ -88,6 +94,10 @@ export function mountCloudApi(app: Hono, deps: CloudApiDeps, log: Logger): void 
   const primary = () => {
     if (!deps.isPrimary()) throw new AppError("cloud.not_primary", {});
   };
+  const skippedMenus = async (state: string) =>
+    state === "complete"
+      ? (await readSettings(deps.db, VENUE_SETTINGS)).doc.skippedMenus
+      : undefined;
   const connection = () => {
     if (!deps.connection) throw new AppError("cloud.not_configured", {});
     return deps.connection;
@@ -211,6 +221,7 @@ export function mountCloudApi(app: Hono, deps: CloudApiDeps, log: Logger): void 
       await authorize(c, true);
       return c.json({
         ...status,
+        skippedMenus: await skippedMenus(status.state),
         ...(errorReportsEnabled === undefined
           ? {}
           : { errorReportsEnabled, ...errorReportExampleField() }),
@@ -301,6 +312,7 @@ export function mountCloudApi(app: Hono, deps: CloudApiDeps, log: Logger): void 
         const replacementApproval = (await deps.replacement.approval()) ?? null;
         return c.json({
           ...status,
+          skippedMenus: await skippedMenus(status.state),
           replacement,
           replacementPending: true,
           replacementApproval,
@@ -349,6 +361,7 @@ export function mountCloudApi(app: Hono, deps: CloudApiDeps, log: Logger): void 
       });
       return c.json({
         ...status,
+        skippedMenus: await skippedMenus(status.state),
         configured: true,
         isPrimary: deps.isPrimary(),
         isRemote: isRemoteStaffRequest(c),
@@ -435,6 +448,7 @@ export function mountCloudApi(app: Hono, deps: CloudApiDeps, log: Logger): void 
         await authorize(c, true);
         return c.json({
           ...result,
+          skippedMenus: await skippedMenus(result.state),
           configured: true,
           isPrimary: deps.isPrimary(),
           isRemote: isRemoteStaffRequest(c),

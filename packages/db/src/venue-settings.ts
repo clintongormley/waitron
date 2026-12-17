@@ -76,6 +76,7 @@ export function isPreparationSource(value: unknown, saved = false): value is Pre
 
 export interface VenueSettings {
   preparation?: ImportedPreparation;
+  skippedMenus?: string[];
   privacyNoticeUrl: string | null;
   privacyEmail: string | null;
   cloudVenueId: string | null;
@@ -156,6 +157,7 @@ export const VENUE_SETTINGS = defineSettingsDocument<VenueSettings>({
         field !== "privacyEmail" &&
         field !== "cloudVenueId" &&
         field !== "preparation" &&
+        field !== "skippedMenus" &&
         field !== "streamId" &&
         field !== "name" &&
         field !== "fiscalTerritory" &&
@@ -225,6 +227,12 @@ export const VENUE_SETTINGS = defineSettingsDocument<VenueSettings>({
       )
         return { ok: false, field };
     }
+    const skippedMenus = value.skippedMenus;
+    if (
+      skippedMenus !== undefined &&
+      (!Array.isArray(skippedMenus) || !skippedMenus.every((name) => typeof name === "string"))
+    )
+      return { ok: false, field: "skippedMenus" };
     const preparation = value.preparation;
     if (preparation !== undefined && !isPreparationSource(preparation, true))
       return { ok: false, field: "preparation" };
@@ -236,6 +244,7 @@ export const VENUE_SETTINGS = defineSettingsDocument<VenueSettings>({
         privacyNoticeUrl: value.privacyNoticeUrl as string | null,
         privacyEmail: value.privacyEmail as string | null,
         cloudVenueId: (value.cloudVenueId as string | null | undefined) ?? null,
+        ...(skippedMenus && { skippedMenus }),
         ...(preparation && { preparation: preparation as ImportedPreparation }),
         streamId: (value.streamId as string | null | undefined) ?? null,
         name: value.name.trim(),

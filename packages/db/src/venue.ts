@@ -52,7 +52,7 @@ export async function saveCloudVenueId(tx: Transaction, venueId: string): Promis
 }
 
 export async function forgetCloudVenueId(tx: Transaction): Promise<void> {
-  await saveVenueFields(tx, { cloudVenueId: null }, null);
+  await saveVenueFields(tx, { cloudVenueId: null, skippedMenus: undefined }, null);
 }
 
 export async function readStreamId(tx: Transaction): Promise<string | null> {

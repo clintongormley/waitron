@@ -148,11 +148,11 @@ export function preparationGoLive(
       }),
     finish: (venueId: string, personId: string) =>
       turns(async () => {
-        const skipped: string[] = [];
         const backups = await withTransaction(db, async (tx) => {
           const source = (await readVenueSettings(tx)).doc.preparation;
           if (!source || source.venueId !== venueId || source.nodeId !== nodeId)
             throw new AppError("cloud.binding_conflict", {});
+          const skipped: string[] = [];
           for (const menu of source.menus) {
             if (!menu.published) continue;
             const name = await changedMenu(tx, menu);
@@ -187,11 +187,18 @@ export function preparationGoLive(
               personId,
             );
           }
-          await saveVenueFields(tx, { cloudVenueId: venueId, preparation: undefined }, personId);
+          await saveVenueFields(
+            tx,
+            {
+              cloudVenueId: venueId,
+              preparation: undefined,
+              skippedMenus: skipped.length ? skipped : undefined,
+            },
+            personId,
+          );
           return source.cloudBackups;
         });
         if (backups) await reload();
-        return skipped;
       }),
   };
 }

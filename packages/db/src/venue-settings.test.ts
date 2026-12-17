@@ -292,6 +292,10 @@ describe("the venue document", () => {
       api.saveCloudVenueId(tx, "33333333-3333-4333-8333-333333333333"),
     );
     const before = (await api.readVenueSettings(suite.db)).doc;
+    await withTransaction(suite.db, (tx) =>
+      api.saveVenueFields(tx, { skippedMenus: ["Lunch"] }, null),
+    );
+    expect((await api.readVenueSettings(suite.db)).doc.skippedMenus).toEqual(["Lunch"]);
     await withTransaction(suite.db, api.forgetCloudVenueId);
     expect(await api.readCloudVenueId(suite.db)).toBeNull();
     expect((await api.readVenueSettings(suite.db)).doc).toEqual({ ...before, cloudVenueId: null });

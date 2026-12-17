@@ -8,7 +8,7 @@ import {
   updateMenuItem,
   readCustomerMenuOnlineSettings,
 } from "@waitron/menu";
-import { menus, readVenueSettings } from "@waitron/db";
+import { menus, settings, readVenueSettings } from "@waitron/db";
 import { readArchiveSettings } from "./archive-settings.js";
 import { createTurns } from "./backup-turns.js";
 import { createCloudBootConnection, preparationGoLive } from "./cloud-boot-connection.js";
@@ -2044,32 +2044,26 @@ it.each([
       await setRights(["system.manage", "menu.manage"]);
       const price = (grossPrice: string | null) =>
         withTransaction(suite.db, (tx) => updateMenuItem(tx, id, item.id, { grossPrice }));
-      if (scenario === "address before") {
-        await address("changed", true);
-        expect((await confirm()).status).toBe(409);
-        expect(f.requests.map((r) => r[2])).not.toContain("complete");
-        return;
-      }
-      await price("7.25");
+      if (scenario === "address before") await address("changed", true);
+      else await price("7.25");
       const changed = await confirm();
       expect(changed.status).toBe(409);
       expect(await changed.json()).toMatchObject({
         error: { code: "cloud.menu_changed", params: { menu: "Lunch" } },
       });
       expect(f.requests.map((r) => r[2])).not.toContain("complete");
+      if (scenario === "address before") return;
       await price(null);
       f.conflict(true);
       expect((await confirm()).status).toBe(409);
       expect(await suite.db.select().from(menuVersions)).toEqual([]);
       expect(await readArchiveSettings(suite.db, ring)).toBeNull();
       f.conflict(false);
-      if (scenario === "reload failure") {
+      const failReload = async (send: typeof confirm) => {
         reload.mockRejectedValueOnce(new Error("reload"));
-        expect((await confirm()).ok).toBe(false);
-        expect((await confirm()).status).toBe(200);
-        expect(reload).toHaveBeenCalledTimes(2);
-        return;
-      }
+        expect((await send()).ok).toBe(false);
+      };
+      if (scenario === "reload failure") await failReload(confirm);
       if (lost || edited) {
         f.loseCompletion();
         expect((await confirm()).status).toBe(503);
@@ -2089,6 +2083,7 @@ it.each([
             },
             body: "{}",
           });
+        if (scenario === "price edit") await failReload(check);
         const checked = await check();
         expect(checked.status).toBe(200);
         if (edited) {
@@ -2102,7 +2097,15 @@ it.each([
             enabled: true,
             cloud: true,
           });
-          expect(reload).toHaveBeenCalledOnce();
+          expect(
+            await suite.db
+              .select({ by: settings.updatedBy })
+              .from(settings)
+              .where(eq(settings.module, "backup")),
+          ).toEqual([{ by: manager.id }]);
+          expect(reload).toHaveBeenCalledTimes(scenario === "price edit" ? 2 : 1);
+          await writeFile(file, pending);
+          expect(await (await check()).json()).toMatchObject({ skippedMenus: ["Lunch"] });
           return;
         }
         // A stop between committing the venue and saving the connection file leaves this pending attempt.
@@ -2125,7 +2128,7 @@ it.each([
           cloud: true,
           schedule: { days: "daily" },
         });
-      expect(reload).toHaveBeenCalledTimes(lost ? 0 : 1);
+      expect(reload).toHaveBeenCalledTimes(lost ? 0 : scenario === "reload failure" ? 2 : 1);
     } finally {
       await f.close();
     }
