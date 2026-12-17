@@ -114,7 +114,7 @@ export class TillAccountVisit extends LitElement {
         min-block-size: var(--wt-menu-row-height);
       }
       :host([kitchen]) {
-        --wt-menu-row-height: 3.625rem;
+        --wt-menu-row-height: var(--wt-till-kitchen-account-row-height);
         --wt-menu-row-label-size: var(--wt-font-size-lg);
       }
       :host([kitchen]) wt-full-screen-panel {
@@ -132,8 +132,8 @@ export class TillAccountVisit extends LitElement {
       }
       :host([kitchen]) .visit-clock,
       :host([kitchen]) .floor-clock-actions wt-button {
-        --wt-tap-min: 4rem;
-        min-block-size: 4rem;
+        --wt-tap-min: var(--wt-till-kitchen-clock-height);
+        min-block-size: var(--wt-till-kitchen-clock-height);
       }
       :host([kitchen]) header {
         grid-template-columns: auto 1fr;
