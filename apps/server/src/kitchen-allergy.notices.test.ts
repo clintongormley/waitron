@@ -1,4 +1,5 @@
-import { moveBill } from "./move-bill.js";
+import { reprintOrderTickets } from "./kitchen-ticket-reprint.js";
+import { moveBill, moveSettledBillToCounter } from "./move-bill.js";
 import { copyAllergyWorkingTicks, resolveKitchenAllergyBlocks } from "./kitchen-allergy.js";
 import { ticketItemsWithBill } from "./testing/ticket-items-with-bill.js";
 import { seedPersons } from "@waitron/identity/test/person-rows.js";
@@ -285,16 +286,84 @@ describe("A669 notices", () => {
       expect(await copies(p)).toEqual({ originalBlock: original, currentBlock });
     },
   );
+  it.each([true, false])(
+    "keeps the latest warning on an unanswered Counter move, paid=%s",
+    async (paid) => {
+      await printer();
+      const p = await sent("fire", false);
+      await edit(p, patch(p, { who: "May" }));
+      const expectedPartyRevision = await revisionOf(v, p.partyId);
+      if (paid)
+        await v.db
+          .update(workingOrders)
+          .set({ status: "settled", settledAt: new Date().toISOString() })
+          .where(eq(workingOrders.id, p.tabId));
+      await inTx(v, async (tx) => {
+        const expected = await readBillEditState(tx, p.tabId);
+        if (paid)
+          await moveSettledBillToCounter(
+            tx,
+            v.cfg,
+            p.tabId,
+            { partyId: p.partyId },
+            expected,
+            OPERATOR,
+          );
+        else
+          await moveBill(
+            tx,
+            v.cfg,
+            p.tabId,
+            { counter: { zoneId: null } },
+            {
+              partyId: p.partyId,
+              expectedPartyRevision,
+              expectedEdits: [expected],
+              operatorId: OPERATOR,
+            },
+          );
+      });
+      const jobs = await v.db
+        .select()
+        .from(printJobs)
+        .orderBy(sql`${printJobs}.rowid`);
+      const moved = printedLines(jobs.at(-1)!.payload).join(" ");
+      expect(moved).toContain("May");
+      expect(moved).not.toContain(KITCHEN_ALLERGY_WORDS.es.tableHeading);
+      expect((await copies(p))!.currentBlock).toEqual({
+        forTable: false,
+        guests: [{ ...tableWarning.guests[0], who: "May" }],
+      });
+      expect((await notices()).map((n) => n.kind)).not.toContain("allergy_removed");
+    },
+  );
   it("removes a shared warning when the guest no longer avoids milk", async () => {
+    await printer();
     const p = await sent("fire", false);
-    await edit(p, patch(p, { allergens: { eggs: {} } }));
+    const command = {
+      submissionId: randomUUID(),
+      expectedPartyRevision: await revisionOf(v, p.partyId),
+      allergy: patch(p, { allergens: { eggs: {} } }),
+    };
+    const send = () => request(`/api/parties/${p.partyId}/allergy`, command, "PUT");
+    const result = await send();
+    expect(await send()).toEqual(result);
+    await inTx(v, (tx) => reprintOrderTickets(tx, v.cfg, p.tabId));
+    const jobs = await v.db
+      .select()
+      .from(printJobs)
+      .orderBy(sql`${printJobs}.rowid`);
+    expect(jobs).toHaveLength(3);
+    expect(printedLines(jobs[1]!.payload).join(" ")).toContain(KITCHEN_ALLERGY_WORDS.es.removed);
+    expect(printedLines(jobs[2]!.payload).join(" ")).toContain(guest.who);
     expect(await copies(p)).toEqual({ originalBlock: tableWarning, currentBlock: null });
     expect((await notices()).map((n) => n.kind)).toEqual(["allergy_removed"]);
   });
-  it("adds a warning to an arriving table's unassigned dishes when the tables join", async () => {
+  it.each(["join", "move"])("adds a warning to arriving shared dishes on %s", async (action) => {
     const p = await sent("fire", false);
     await edit(p, { party: { answer: "none", guests: [] }, ticks: [] });
-    const into = await seat(v, await v.table("Milk guest"));
+    const tableId = await v.table("Milk guest");
+    const into = await seat(v, tableId);
     await inTx(v, (tx) =>
       VENUE_SERVICE.writePartyAllergy(
         tx,
@@ -305,13 +374,34 @@ describe("A669 notices", () => {
     );
     const command = await commandFor(v, into.partyId);
     const expectedOtherPartyRevision = await revisionOf(v, p.partyId);
-    await inTx(v, (tx) =>
-      joinTables(tx, v.cfg, into.partyId, p.tableId, {
-        ...command,
-        otherPartyId: p.partyId,
-        expectedOtherPartyRevision,
-      }),
-    );
+    if (action === "move") {
+      await inTx(v, async (tx) =>
+        moveBill(
+          tx,
+          v.cfg,
+          p.tabId,
+          { tableId },
+          {
+            partyId: p.partyId,
+            expectedPartyRevision: expectedOtherPartyRevision,
+            otherPartyId: into.partyId,
+            expectedOtherPartyRevision: command.expectedPartyRevision,
+            operatorId: OPERATOR,
+            expectedEdits: [
+              await readBillEditState(tx, p.tabId),
+              await readBillEditState(tx, into.tabId),
+            ],
+          },
+        ),
+      );
+    } else
+      await inTx(v, (tx) =>
+        joinTables(tx, v.cfg, into.partyId, p.tableId, {
+          ...command,
+          otherPartyId: p.partyId,
+          expectedOtherPartyRevision,
+        }),
+      );
     expect((await copies(p))!.currentBlock).toEqual({
       forTable: true,
       guests: [{ ...tableWarning.guests[0], who: "May" }],

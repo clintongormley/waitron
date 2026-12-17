@@ -98,9 +98,13 @@ describe("A669 boards acknowledgement", () => {
     const reading = snapshot();
     reading.items[0]!.items[0]!.allergy = sharedWarning;
     const { el } = await mount(false, { getStationQueue: async () => reading });
-    const text = queue(el).shadowRoot!.querySelector(
+    const warning = queue(el).shadowRoot!.querySelector(
       '[data-item="ticked"] [data-kitchen-allergy]',
-    )!.textContent;
+    )!;
+    const text = warning.textContent;
+    const [, heading, may, tom] = warning.children;
+    for (const guest of [may, tom])
+      expect(guest!.getBoundingClientRect().left - heading!.getBoundingClientRect().left).toBe(14);
     expect(text).toContain("For the table");
     expect(text).toContain("May: milk");
     expect(text).toContain("Tom: eggs");

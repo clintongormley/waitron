@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import {
+  products,
   printJobs,
   sales,
   ticketItems,
@@ -9,6 +10,7 @@ import {
 } from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
+import { updateProduct } from "@waitron/menu";
 import { insertCapturedPayment } from "@waitron/payments";
 import { decimal, workingOrderId } from "@waitron/shared";
 import { setRoutingCell } from "@waitron/venue-service";
@@ -43,9 +45,16 @@ const deps = ({ db, backend, clock }: BillVenue) => ({
   admission: testTradingAdmission(),
 });
 
-async function sentOrder(paidWhen: "prepay" | "ticket_then_pay" = "ticket_then_pay") {
+async function sentOrder(paidWhen: "prepay" | "ticket_then_pay" = "ticket_then_pay", milk = false) {
   const venue = await provisionBillVenue(suite.db);
   const { zoneId, printerId } = await withTransaction(venue.db, async (tx) => {
+    if (milk) {
+      const [dish] = await tx
+        .select({ id: products.id })
+        .from(products)
+        .where(eq(products.name, "Croquettes"));
+      await updateProduct(tx, dish!.id, { allergens: { milk: {} } });
+    }
     const { zoneId } = await offerProducts(tx, { zone: "counter", paidWhen });
     const { station, printerId } = await attachedPrinter(
       tx,
@@ -99,6 +108,34 @@ const postRound = (venue: BillVenue, id: string, body: unknown) =>
 const readPlaced = (venue: BillVenue, id: string) =>
   send(venue.app, venue.cookie, "GET", `/api/working-orders/${id}/placed`);
 
+it("warns the kitchen once for outstanding Croquettes when the second round first declares milk", async () => {
+  const { venue, id } = await sentOrder("ticket_then_pay", true);
+  const [dish] = await orderLines(venue, id);
+  const [ticket] = await venue.db
+    .select()
+    .from(ticketItems)
+    .where(eq(ticketItems.workingOrderLineId, dish!.id));
+  const body = {
+    ...(await roundRequest(venue, id)),
+    allergy: {
+      party: { answer: "allergies", guests: [{ who: "May", allergens: { milk: {} }, note: null }] },
+      ticks: [],
+    },
+  };
+  const response = await postRound(venue, id, body);
+  expect(response.status).toBe(200);
+  expect(await postRound(venue, id, body)).toEqual(response);
+  const notices = await withTransaction(venue.db, (tx) =>
+    VENUE_SERVICE.listStationNotices(tx, ticket!.stationId),
+  );
+  expect(notices.filter((n) => n.kind === "allergy_changed")).toMatchObject([
+    {
+      lineName: "CROQ",
+      quantity: "1.000",
+      allergyBlock: { forTable: false, guests: [{ who: "May", clashes: { milk: {} } }] },
+    },
+  ]);
+});
 it("assigns the first allergy answer before firing a later round and matches it on retry", async () => {
   const { venue, id } = await sentOrder();
   const guest = { who: "Window guest", allergens: { milk: {} }, note: "Separate pan" };

@@ -269,6 +269,7 @@ async function readMovedSlipPrinting(
     cfg,
     [...new Set(items.map((item) => item.workingOrderLineId))],
     language,
+    "currentBlock",
   );
   return { byStation, itemsByLine, stationNames, language };
 }

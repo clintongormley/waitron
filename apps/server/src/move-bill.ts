@@ -466,6 +466,7 @@ export async function moveSettledBillToCounter(
   );
   await relocateBillEditor(tx, billId, expectedEdit);
   await VENUE_SERVICE.withdrawPendingDepartmentTransfers(tx, [billId]);
+  await refreshSharedWarnings(tx, cfg, { orderId: billId });
   await enqueueMovedSlips(tx, cfg, before, billId);
 }
 

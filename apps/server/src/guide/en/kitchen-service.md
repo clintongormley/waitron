@@ -72,6 +72,11 @@ Adding or removing an extra, or correcting a dish's allergens with **Patch live 
 dish's clash warning too. If the warning changes for work
 your station still holds, you receive a correction while the original copy stays with the dish.
 
+A name change also brings a correction if the name appears in the warning. A **Moved** slip
+shows the current warning. When a bill moves to the counter without an allergy answer, the kitchen
+keeps the last shared warning without the table heading. The first answer there also applies to
+dishes still outstanding from earlier rounds.
+
 Read the correction alongside the original dish before you acknowledge it. For example, changing
 Alex's note to Fresh tools leaves Separate pan on the original card and puts Fresh tools in the
 notice. Acknowledging dismisses the notice; it does not rewrite the original card. An unacknowledged

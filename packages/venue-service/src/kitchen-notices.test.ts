@@ -125,8 +125,8 @@ describe("A669 storage notice payload", () => {
     const read = () => inTx((tx) => listStationNotices(tx, v.grill));
     const notices = await read();
     expect(
-      notices.filter((row) => row.kind === "allergy_changed").map((row) => row.allergyBlock?.who),
-    ).toEqual(Array.from({ length: 55 }, (_, n) => `Guest ${n}`));
+      notices.filter((row) => row.kind === "allergy_changed").map((row) => row.allergyBlock),
+    ).toEqual(Array.from({ length: 55 }, (_, n) => ({ ...block, who: `Guest ${n}` })));
     const removed = notices.filter((row) => row.kind === "allergy_removed");
     expect(removed.map((row) => row.allergyBlock)).toEqual([null]);
     expect(notices.filter((row) => row.kind === "void")).toHaveLength(50);

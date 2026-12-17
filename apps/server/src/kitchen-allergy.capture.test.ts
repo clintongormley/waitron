@@ -864,7 +864,7 @@ describe("A669 capture", () => {
     expect(replacement.lineId).toBe(old.lineId);
   });
 
-  it("keeps counter entry free of party allergy copies", async () => {
+  it("freezes an empty original for an unanswered Counter dish", async () => {
     const orderId = randomUUID();
     await inTx(v, async (tx) => {
       await createOpenOrder(
@@ -883,7 +883,8 @@ describe("A669 capture", () => {
     });
     const rows = copies(orderId);
     expect(rows).not.toHaveLength(0);
-    expect(rows.every((row) => row.frozen === null)).toBe(true);
+    for (const row of rows)
+      expect(row).toMatchObject({ frozen: row.id, original: null, current: null });
   });
 
   it("keeps the confirmation on each portion of a confirmed dish", async () => {

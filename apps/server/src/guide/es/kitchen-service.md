@@ -77,6 +77,11 @@ también puede cambiar el aviso de conflicto de un plato. Si cambia para
 un trabajo que tu estación aún tiene pendiente, recibes una corrección y la copia original sigue
 acompañando al plato.
 
+Si cambia un nombre que aparece en el aviso, también recibirás una corrección. El ticket de
+traslado muestra el aviso actual. Si la cuenta pasa al mostrador sin respuesta sobre alergias,
+la cocina conserva el último aviso compartido sin el título de la mesa. La primera respuesta
+en el mostrador también se aplica a los platos pendientes de rondas anteriores.
+
 Lee la corrección junto al plato original antes de confirmar el aviso. Por ejemplo, cambiar la
 nota de Alex a Utensilios limpios deja Sartén aparte en la tarjeta original y pone Utensilios
 limpios en el aviso. Confirmar retira el aviso; no reescribe la tarjeta original. Un aviso de

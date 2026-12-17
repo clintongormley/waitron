@@ -1,4 +1,4 @@
-import { and, eq, inArray, isNotNull, or, isNull } from "drizzle-orm";
+import { and, eq, inArray, or, isNull } from "drizzle-orm";
 import {
   ticketItems,
   orderGroups,
@@ -135,13 +135,7 @@ export async function resolveKitchenAllergyBlocks(
     .from(ticketItems)
     .innerJoin(workingOrderLines, eq(workingOrderLines.id, ticketItems.workingOrderLineId))
     .innerJoin(workingOrders, eq(workingOrders.id, workingOrderLines.workingOrderId))
-    .where(
-      and(
-        inArray(ticketItems.id, [...ticketItemIds]),
-        or(isNotNull(workingOrders.partyId), eq(workingOrders.allergyAnswer, "allergies")),
-        eq(ticketItems.madeHere, false),
-      ),
-    );
+    .where(and(inArray(ticketItems.id, [...ticketItemIds]), eq(ticketItems.madeHere, false)));
   if (tickets.length === 0) return new Map();
   const parents = [...new Set(tickets.map((ticket) => ticket.parentId ?? ticket.lineId))];
   const byParent = await readAsServedAllergens(tx, parents);
@@ -397,6 +391,7 @@ async function enqueueKitchenAllergyUpdates(
       orderStatus: workingOrders.status,
       collectedAt: workingOrders.collectedAt,
       partyState: parties.state,
+      counterAnswer: workingOrders.allergyAnswer,
       group: orderGroups.displayNumber,
       groupState: orderGroups.state,
       holdPrintedAt: orderGroups.holdPrintedAt,
@@ -450,9 +445,13 @@ async function enqueueKitchenAllergyUpdates(
     (CorrectionItem & { allergyBlock: KitchenAllergyBlock | null })[]
   >();
   for (const row of selected) {
-    const block = after.get(row.id) ?? null;
-    if (fingerprint({ block: frozen.get(row.id)!.currentBlock }) === fingerprint({ block }))
-      continue;
+    const current = frozen.get(row.id)!.currentBlock;
+    // Moving to the Counter can leave the answer unknown. Only an answer can clear the warning.
+    const block =
+      partyId === null && row.counterAnswer === null && current && "forTable" in current
+        ? { ...current, forTable: false }
+        : (after.get(row.id) ?? null);
+    if (fingerprint({ block: current }) === fingerprint({ block })) continue;
     await VENUE_SERVICE.setTicketAllergyCurrent(tx, row.id, block);
     const remaining = Math.min(
       row.firedQuantity ?? row.quantity,

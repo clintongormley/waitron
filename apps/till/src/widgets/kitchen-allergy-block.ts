@@ -22,6 +22,9 @@ export const kitchenAllergyStyles = css`
     font-weight: normal;
     color: var(--wt-color-text);
   }
+  .kitchen-allergy-guest {
+    margin-inline-start: 14px;
+  }
   .kitchen-allergy-clash {
     font-size: calc(var(--wt-font-size-md) * 16 / 14);
     font-weight: var(--wt-font-weight-bold);
@@ -73,7 +76,9 @@ export function kitchenAllergyBlock(
           language === "en" || language === "es"
             ? guest.labels[language].join(", ")
             : regionalList(guest.clashes);
-        return html`<span>${guest.who}: ${labels.toLocaleLowerCase(language)}</span>`;
+        return html`<span class="kitchen-allergy-guest"
+          >${guest.who}: ${labels.toLocaleLowerCase(language)}</span
+        >`;
       })}
     </span>`;
   const avoids =
