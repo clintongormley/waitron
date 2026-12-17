@@ -670,6 +670,8 @@ Set `back-disabled` while the editor is saving. The `action` slot holds a named 
 `wrap-heading` when a long title should wrap onto more lines rather than be cut short; the title
 then leaves the same width clear on each side for the Back button and a short label, and its words
 are balanced across the lines they take (`text-wrap: balance`).
+When the bar’s width is less than 18.7 times the title font size, the default title and subtitle
+wrap without moving the controls down. Set `single-line` on Order to prevent automatic wrapping.
 `focusHeading()` focuses the heading without making it a Tab stop.
 Style `::part(bar)` when the approved screen uses the Back control on a transparent surface.
 The till’s `renderDishOptionsPanel` uses `wt-top-bar`’s icon-only Back with the dialog’s leave
@@ -2227,6 +2229,9 @@ holds one element with the label, the field and what goes under it, then the key
 the keypad at its foot. On a phone held sideways the words, the amount and the keypad stand side by side, and
 `data-words-above` on `layout` puts the words above the other two below 740 px wide (`NARROW_LANDSCAPE_PHONE`).
 `data-words-above="small"`, for words that fit a narrower column, does so only below 660 px (`SMALL_LANDSCAPE_PHONE`).
+On a sideways phone, the centred amount fields share a starting text size based on the narrowest
+column. The box keeps its height as you type. The digits and currency can shrink together once
+you enter a fifth whole digit.
 Set `placeholderChosen` when the placeholder is an amount already chosen, such as a quick amount, which the first
 key replaces: it is drawn in the text colour. The field uses `inputmode="none"` to keep the device
 keyboard shut and accepts physical keys in the editable text box. The shared `till-numeric-pad`

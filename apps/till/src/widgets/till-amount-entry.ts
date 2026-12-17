@@ -1,4 +1,5 @@
 import { css, html, nothing, unsafeCSS } from "lit";
+import { styleMap } from "lit/directives/style-map.js";
 import { live } from "lit/directives/live.js";
 import { createRef, ref } from "lit/directives/ref.js";
 import { FormFeedback, formatDecimalInput, type WtPriceInput } from "@waitron/ui";
@@ -310,18 +311,44 @@ export function centeredAmountColumnStyles(layout: string, entry: string) {
         max-inline-size: none;
       }
 
+      ${inner} wt-price-input[data-centered-amount] {
+        --wt-price-field-width: var(--wt-amount-entry-field-column);
+        /* Reserve four whole digits in the narrowest layout, even before typing. */
+        --place-size: calc(
+          (var(--figure-column, var(--wt-amount-entry-field-column)) - var(--wt-space-6)) / 0.73
+        );
+        --starting-size: min(
+          calc(var(--wt-font-size-payment-amount) - var(--wt-space-1) / 2),
+          calc(var(--place-size) / 8)
+        );
+        --wt-text-control-font-size: min(
+          var(--starting-size),
+          calc(var(--place-size) / var(--amount-places))
+        );
+      }
+
+      ${inner} wt-price-input[data-centered-amount]::part(field) {
+        font-size: var(--starting-size);
+        line-height: normal;
+        min-block-size: calc(1lh + var(--wt-space-4) + 2 * var(--wt-field-line-width-active));
+        align-items: center;
+      }
+
       ${inner} > till-numeric-pad {
         margin-block-start: 0;
       }
     }
 
     @media ${unsafeCSS(`${LANDSCAPE_PHONE} and (min-width: ${SMALL_LANDSCAPE_WIDTH}px)`)} {
-      ${outer}[data-words-above="small"] {
-        --wt-amount-entry-field-column: clamp(
+      ${outer} {
+        --figure-column: clamp(
           calc(5 * var(--wt-tap-min)),
           calc(100vw - 9.1 * var(--wt-tap-min)),
           calc(7 * var(--wt-tap-min))
         );
+      }
+      ${outer}[data-words-above="small"] {
+        --wt-amount-entry-field-column: var(--figure-column);
       }
     }
 
@@ -371,6 +398,14 @@ export function amountEntry(options: AmountEntryOptions) {
       class=${options.className ?? nothing}
       fixed-unit
       ?align-amount-end=${!options.centered}
+      style=${
+        options.centered
+          ? styleMap({
+              "--amount-places":
+                (options.value || options.placeholder || "").split(/[.,]/)[0]!.length + 4,
+            })
+          : nothing
+      }
       ?data-centered-amount=${options.centered}
       data-reserve-error=${options.reserveError ?? nothing}
       ?data-amount-error=${!!options.error}

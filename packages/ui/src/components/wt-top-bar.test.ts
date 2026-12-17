@@ -1,4 +1,6 @@
-import { afterAll, afterEach, beforeAll, describe, expect, test, vi } from "vitest";
+import { WAITRON_CHOICES, themeSheet } from "@waitron/ui-core/theme";
+import { deriveTheme } from "@waitron/ui-core/theme/waitron";
+import { afterAll, afterEach, beforeAll, describe, expect, onTestFinished, test, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { cleanup, host, loadPhoneFont, mountInShadowRoot, PHONE_FONT } from "../test-helpers.js";
 import { mountThemed } from "../a11y-helpers.js";
@@ -217,13 +219,78 @@ test("focusHeading puts focus on the heading without making it a Tab stop", asyn
   expect(heading.hasAttribute("tabindex")).toBe(false);
 });
 
-describe("a wrapping heading at 390 px, in the phone font", () => {
+describe("a wrapping heading in the phone font", () => {
   let phoneFont: FontFace;
   beforeAll(async () => {
     phoneFont = await loadPhoneFont();
   });
   afterAll(() => {
     document.fonts.delete(phoneFont);
+  });
+
+  test.each([
+    [390, 125],
+    [390, 130],
+    [390, 200],
+    [412, 130],
+    [430, 125],
+  ])("large titles fit between Back and actions at %i px, %i percent", async (width, scale) => {
+    const bar = (await mountThemed(
+      `<wt-top-bar single-line back-label="Back" heading="Pay">
+        <wt-icon-button slot="action" icon="check" label="Equipment"></wt-icon-button>
+      </wt-top-bar>`,
+      "light",
+    )) as WtTopBar;
+    host.style.inlineSize = width + "px";
+    bar.style.setProperty("--wt-font-family", PHONE_FONT);
+    if (scale === 200) {
+      const root = document.documentElement.style;
+      const previous = root.fontSize;
+      onTestFinished(() => {
+        root.fontSize = previous;
+      });
+      root.fontSize = "32px";
+    } else {
+      const sheet = new CSSStyleSheet();
+      sheet.replaceSync(
+        themeSheet(deriveTheme({ ...WAITRON_CHOICES, textScale: scale === 125 ? 125 : 130 })),
+      );
+      document.adoptedStyleSheets = [...document.adoptedStyleSheets, sheet];
+      onTestFinished(() => {
+        document.adoptedStyleSheets = document.adoptedStyleSheets.filter((item) => item !== sheet);
+      });
+    }
+    const back = bar.shadowRoot!.querySelector<HTMLElement>(".back-label")!;
+    if (scale !== 200) expect(getComputedStyle(back).fontSize).toBe("18px");
+    const action = bar.querySelector("[slot=action]")!;
+    const positions = () =>
+      [back, action].map((el) => {
+        const { x, y } = el.getBoundingClientRect();
+        return [x, y];
+      });
+    const before = positions();
+    bar.singleLine = false;
+    bar.heading = "Enter the amount of cash in the drawer";
+    bar.subtitle = "The drawer at the far end of the bar";
+    await bar.updateComplete;
+    for (const part of bar.shadowRoot!.querySelectorAll(".title, .subtitle")) {
+      expect(part.scrollWidth).toBe(part.clientWidth);
+      const range = document.createRange();
+      range.selectNodeContents(part.querySelector("slot") ?? part);
+      for (const line of range.getClientRects()) {
+        expect(line.left).toBeGreaterThan(back.getBoundingClientRect().right);
+        expect(line.right).toBeLessThan(action.getBoundingClientRect().left);
+        expect(line.bottom).toBeLessThanOrEqual(bar.getBoundingClientRect().bottom + 1);
+      }
+    }
+    expect(back.scrollWidth).toBe(back.clientWidth);
+    expect(positions()).toEqual(before);
+    bar.singleLine = true;
+    bar.innerHTML =
+      '<span slot="title">An unusually long name for a table by the front door</span>';
+    await bar.updateComplete;
+    const title = bar.shadowRoot!.querySelector(".title")!;
+    expect(title.scrollWidth).toBeGreaterThan(title.clientWidth);
   });
 
   test.each([

@@ -107,6 +107,7 @@ export function tableOrderLoading({
       ${embedded ? nothing : html`<h1 class="order-screen-heading">${t("table.title")}</h1>`}
       <wt-top-bar
         data-order-top-bar
+        single-line
         ?data-beside=${wide}
         .heading=${table === undefined ? t("table.title") : detailsHeading(table, table.today?.joinName ?? null)}
         .subtitle=${guests == null ? "" : countText(guests, "table.menu_guests", "table.menu_guest")}

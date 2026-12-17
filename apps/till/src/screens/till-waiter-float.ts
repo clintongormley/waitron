@@ -87,7 +87,8 @@ export class TillWaiterFloat extends LitElement {
         --wt-radius-lg: var(--wt-radius-md);
         --wt-space-4: var(--wt-space-3);
         font-size: var(--wt-text-control-font-size);
-        line-height: calc(
+        line-height: max(
+          1.2 * var(--wt-text-control-font-size),
           var(--wt-dropdown-row-height) - 2 * (var(--wt-space-3) + var(--wt-field-line-width))
         );
       }
@@ -112,6 +113,12 @@ export class TillWaiterFloat extends LitElement {
       }
       ${centeredAmountColumnStyles(".typing", ".amount-entry")}
       @media ${unsafeCSS(NARROW_LANDSCAPE_PHONE)} {
+        .quick {
+          container-type: inline-size;
+        }
+        .quick wt-choice-tile::part(label) {
+          font-size: min(var(--wt-font-size-lg), 7cqi);
+        }
         .quick wt-choice-tile::part(button) {
           padding-inline: var(--wt-space-1);
         }
