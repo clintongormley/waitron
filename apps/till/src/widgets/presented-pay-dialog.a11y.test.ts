@@ -168,10 +168,14 @@ describe.each(["light", "dark"] as const)("till-presented-pay-dialog a11y (%s th
     await expectNoA11yViolations(picked.host);
     cleanupWidgets();
     const locked = await mount({
-      notice: { message: codeMessage("device.equipment_held"), tone: "error" },
+      notice: { message: codeMessage("device.equipment_held"), tone: "refusal" },
       confirmation: { tender: { method: "cash", amount: "70.00" }, outstanding: "62.40" },
     });
-    expect(locked.el.shadowRoot!.querySelector("[data-pay-notice]")).not.toBeNull();
+    expect(
+      locked.el
+        .shadowRoot!.querySelector("wt-dialog")!
+        .shadowRoot!.querySelector(".footer .form-message")?.textContent,
+    ).toContain(codeMessage("device.equipment_held"));
     await expectNoA11yViolations(locked.host);
   });
 
@@ -194,7 +198,7 @@ describe.each(["light", "dark"] as const)("till-presented-pay-dialog a11y (%s th
               },
             }
           : {
-              notice: { message: codeMessage("device.equipment_held"), tone: "error" },
+              notice: { message: codeMessage("device.equipment_held"), tone: "refusal" },
               confirmation: { tender: { method: "cash", amount: "70.00" }, outstanding: "62.40" },
             },
       );
@@ -214,7 +218,10 @@ describe.each(["light", "dark"] as const)("till-presented-pay-dialog a11y (%s th
         path: `__screenshots__/look/a796-notice-presented-${view}-${theme}-${width}.png`,
       });
       const box = panel.getBoundingClientRect();
-      const line = el.shadowRoot!.querySelector<HTMLElement>("[data-pay-notice]")!;
+      const line =
+        view === "locked"
+          ? panel.querySelector(".footer .form-message")!
+          : el.shadowRoot!.querySelector<HTMLElement>("[data-pay-notice]")!;
       const shown = line.getBoundingClientRect();
       await commands.writeFile(
         `src/widgets/${shot}.json`,

@@ -76,6 +76,7 @@ export function partPaidScreen(paid: PartPaid): TemplateResult | null {
       paid.close();
     }}
   >
+    ${paid.warnings}
     <div class="part-paid">
       <div class="share-paid-notices">${paid.notices}</div>
       <dl class="part-paid-box">

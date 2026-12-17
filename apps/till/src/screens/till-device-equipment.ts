@@ -196,7 +196,7 @@ export class TillDeviceEquipment {
   readonly #equipmentNfc = new EquipmentNfc(
     (code) => {
       if (code === null)
-        this.callbacks.setNfcNotice({ message: t("equipment.nfc_not_ours"), tone: "error" });
+        this.callbacks.setNfcNotice({ message: t("equipment.nfc_not_ours"), tone: "refusal" });
       else {
         this.callbacks.onInteraction();
         if (this.callbacks.operatorName() === "" || this.callbacks.loginPending())
@@ -205,10 +205,10 @@ export class TillDeviceEquipment {
       }
     },
     () => {
-      this.callbacks.setNfcNotice({ message: t("equipment.nfc_read_error"), tone: "error" });
+      this.callbacks.setNfcNotice({ message: t("equipment.nfc_read_error"), tone: "refusal" });
     },
     () => {
-      this.callbacks.setNfcNotice({ message: t("equipment.nfc_unavailable"), tone: "error" });
+      this.callbacks.setNfcNotice({ message: t("equipment.nfc_unavailable"), tone: "refusal" });
     },
     (state) => {
       if (state === "granted" && this.#nfcAsked)
@@ -240,7 +240,7 @@ export class TillDeviceEquipment {
     if (name === null) {
       this.callbacks.setNfcNotice({
         message: t("equipment.scan_not_available"),
-        tone: "error",
+        tone: "refusal",
         scanUnavailable: true,
       });
       return;
@@ -500,7 +500,7 @@ export class TillDeviceEquipment {
       if (nfc !== undefined)
         this.callbacks.setNfcNotice({
           message: codeMessage(typeof code === "string" ? code : "server.internal"),
-          tone: "error",
+          tone: "refusal",
         });
       if (
         sheet !== undefined &&

@@ -587,6 +587,20 @@ it("shows a reader's pick-up notice on Other card machine", async () => {
   expect(text(root(el).querySelector("[data-pay-notice]"))).toBe(picked);
 });
 
+it("keeps the previous short charge above Other card machine's actions", async () => {
+  const el = await mount({
+    quiet: true,
+    way: "whole",
+    handheld: true,
+    takesManualCard: true,
+    balance: balanceOf({ captureWarning: { requestedAmount: "120.00", reportedAmount: "50.00" } }),
+  });
+  await click(el, "[data-quiet-pay-manual]");
+  expect(text(root(el).querySelector(".other-card-actions .form-message"))).toContain(
+    money("50.00"),
+  );
+});
+
 it("links a refusal on Other card machine to the recovery page it names", async () => {
   const el = await mount({ quiet: true, way: "whole", handheld: true, takesManualCard: true });
   await click(el, "[data-quiet-pay-manual]");
@@ -3515,6 +3529,22 @@ describe("till-bill-pay-dialog: the card at the table (A796)", () => {
     expect(inWaiting(el, "[data-pay-waiting-since]")).toBe(since("1:12"));
   });
 
+  it.each(["refused", "unavailable"] as const)(
+    "shows a %s stop on the shared line while waiting for the card",
+    async (readerStop) => {
+      const { el } = await sent({ readerStop });
+      const line = root(el).querySelector("[data-pay-stop-status] .form-message[role=alert]");
+      expect(text(line)).toBe(
+        t(
+          readerStop === "refused"
+            ? "bill_pay.stop_refused"
+            : "bill_pay.stop_unavailable_at_reader",
+        ),
+      );
+      expect(inWaiting(el, "[data-pay-waiting-amount]")).toBe(money("20.80"));
+    },
+  );
+
   it("keeps Cancel payment visible on a phone held sideways", async () => {
     await page.viewport(844, 390);
     onTestFinished(() => {
@@ -4291,10 +4321,11 @@ it.each(
         },
         theme,
       );
-      const warning = el.shadowRoot!.querySelector("[data-capture-warning]");
+      const warning = el
+        .shadowRoot!.querySelector("wt-dialog")!
+        .shadowRoot!.querySelector(".footer .form-message[role=alert]");
       expect(warning?.textContent).toContain(formatMoney("120.00", locale));
       expect(warning?.textContent).toContain(formatMoney("50.00", locale));
-      expect(warning?.getAttribute("role")).toBe("alert");
       await expectNoA11yViolations(host);
     } finally {
       setLocale("en");
@@ -5321,23 +5352,20 @@ describe("till-bill-pay-dialog: Pay on a phone", () => {
   );
 });
 
-it("leaves the tiles' own gap under a refusal on Pay, without a list button", async () => {
+it("shows a sticker refusal in the Pay foot above the tender buttons", async () => {
   await page.viewport(390, 844);
-  const el = await mount({
-    quiet: true,
-    handheld: true,
-    way: "whole",
-    notice: { message: t("equipment.scan_not_available"), tone: "error" },
-  });
-  const notice = root(el).querySelector<HTMLElement>("[data-pay-notice]")!;
-  expect(text(notice)).toBe(t("equipment.scan_not_available"));
-  const { fontSize, marginBlockStart } = getComputedStyle(notice);
-  expect({ fontSize, marginBlockStart }).toEqual({ fontSize: "14px", marginBlockStart: "0px" });
-  const tiles = [...root(el).querySelectorAll<HTMLElement>(".quiet-pay-ways wt-choice-tile")];
-  const tileGap = tiles[1]!.getBoundingClientRect().top - tiles[0]!.getBoundingClientRect().bottom;
-  expect(tileGap).toBeGreaterThan(0);
-  const below = tiles[0]!.getBoundingClientRect().top - notice.getBoundingClientRect().bottom;
-  expect(below).toBe(tileGap);
+  const el = await mount({ quiet: true, handheld: true, way: "whole" });
+  const button = root(el).querySelector("[data-quiet-pay-cash]")!;
+  const before = button.getBoundingClientRect().top;
+  el.notice = { message: t("equipment.scan_not_available"), tone: "refusal" };
+  await el.updateComplete;
+  const line = root(el).querySelector("wt-foot-button-bar > .form-message[slot=message]")!;
+  expect(text(line)).toBe(t("equipment.scan_not_available"));
+  expect(getComputedStyle(line).fontSize).toBe("16px");
+  expect(line.getBoundingClientRect().bottom).toBeLessThanOrEqual(
+    button.getBoundingClientRect().top,
+  );
+  expect(button.getBoundingClientRect().top).toBe(before);
 });
 
 it.each([
@@ -5356,12 +5384,12 @@ it.each([
       quiet: true,
       handheld: true,
       way: "whole",
-      notice: { message: t("equipment.scan_not_available"), tone: "error" },
+      notice: { message: t("equipment.scan_not_available"), tone: "refusal" },
     });
     el.style.setProperty("--wt-font-family", PHONE_FONT);
     await el.updateComplete;
     const notice = root(el).querySelector<HTMLElement>("[data-pay-notice]")!;
-    const words = notice.querySelector("span")!;
+    const words = notice;
     const node = [...words.childNodes].find((child) => child.nodeType === Node.TEXT_NODE)!;
     const message = node.textContent!;
     const lineOf = (from: number, to: number) => {
@@ -5380,7 +5408,7 @@ it("shows just the sticker refusal on opening and confirmation", async () => {
   await page.viewport(1280, 800);
   const notice = {
     message: t("equipment.scan_not_available"),
-    tone: "error",
+    tone: "refusal",
   } as const;
   const opening = await mount({ quiet: true, way: "whole", notice });
   expect(text(root(opening).querySelector("[data-pay-notice]"))).toBe(notice.message);
@@ -5395,7 +5423,13 @@ it("shows just the sticker refusal on opening and confirmation", async () => {
   });
   expect(root(confirming).querySelector("[data-pay-confirm]")).not.toBeNull();
   expect(root(confirming).querySelector("till-device-sheet")).toBeNull();
-  expect(text(root(confirming).querySelector("[data-pay-notice]"))).toBe(notice.message);
+  expect(
+    text(
+      root(confirming)
+        .querySelector("wt-dialog")!
+        .shadowRoot!.querySelector(".footer .form-message"),
+    ),
+  ).toBe(notice.message);
 });
 
 it("keeps Other card machine closed for a contribution while the balance is unknown", async () => {

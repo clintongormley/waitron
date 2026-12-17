@@ -35,7 +35,7 @@ import {
 } from "@waitron/ui";
 import "@waitron/ui/src/components/wt-form-actions.js";
 import "@waitron/ui/src/components/wt-input.js";
-import { payNotice, payNoticeStyles, type SheetView } from "./pay-equipment.js";
+import { payNotice, payRefusal, payNoticeStyles, type SheetView } from "./pay-equipment.js";
 import {
   cardWaitingStyles,
   cardWaitingView,
@@ -511,7 +511,7 @@ export class TillPresentedPayDialog extends LitElement {
               ? this.#otherCardPay()
               : this.#pay()))
         : html`<div class="body">${locked.body}</div>
-            ${locked.actions}`;
+            ${locked.actions}${payRefusal(this.notice, "footer")}`;
     return html`<wt-dialog
       ${trackDialog()}
       .panelInset=${this.panelInset}
@@ -566,6 +566,7 @@ export class TillPresentedPayDialog extends LitElement {
       change,
       error: errors.get("tendered") ?? "",
       ...shown,
+      warnings: payRefusal(this.notice, "message"),
       recovery: recoveryLink(this.shownRefusal),
       busy: this.busy,
       ready: this.takesCash && !this.#held("cash"),
@@ -654,10 +655,10 @@ export class TillPresentedPayDialog extends LitElement {
         </div>
         ${noMethod === null ? nothing : html`<p data-pay-no-method>${noMethod}</p>`}`,
       actions: quietTenderActions(amount, this.busy, this.#landscape.matches, {
-        message: footLine(
+        message: html`${payRefusal(this.notice, "message")}${footLine(
           orManagerFinalises(this.#bottomMessage(), unavailable ? "unavailable" : null),
           recoveryLink(this.shownRefusal),
-        ),
+        )}`,
         card: this.takesReaderCard
           ? {
               retry: retry && !this.checkingReader,

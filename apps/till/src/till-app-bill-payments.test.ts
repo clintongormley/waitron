@@ -5726,11 +5726,11 @@ describe("till-app: a partly paid order at the counter", () => {
       "till-settlement-document-dialog",
     )!;
     expect(ticket.result.invoiceNumber).toBe("F-0007");
-    const warning = el.shadowRoot!.querySelector<HTMLElement & { open: boolean; message: string }>(
-      "[data-capture-warning]",
-    );
-    expect(warning?.open).toBe(true);
-    expect(warning?.message).toContain(money("50.00"));
+    const warning = ticket
+      .shadowRoot!.querySelector("till-paid-screen")!
+      .shadowRoot!.querySelector("wt-foot-button-bar .form-message");
+    expect(text(warning)).toContain(money("120.00"));
+    expect(text(warning)).toContain(money("50.00"));
     expect(vi.mocked(api.listWorkingOrders).mock.calls.length).toBeGreaterThan(listReads);
   });
 
@@ -5947,13 +5947,13 @@ describe("till-app: a partly paid order at the counter", () => {
         "till-settlement-document-dialog",
       ),
     ).not.toBeNull();
-    const warning = el.shadowRoot!.querySelector<
-      HTMLElement & { open: boolean; duration: number; message: string }
-    >("[data-capture-warning]");
-    expect(warning?.open).toBe(true);
-    expect(warning?.duration).toBe(0);
-    expect(warning?.message).toContain(money("120.00"));
-    expect(warning?.message).toContain(money("125.00"));
+    const receipt = el.shadowRoot!.querySelector("till-settlement-document-dialog")!;
+    const warning = receipt
+      .shadowRoot!.querySelector("wt-dialog")!
+      .shadowRoot!.querySelector(".footer .form-message");
+    expect(text(warning)).toContain(money("120.00"));
+    expect(text(warning)).toContain(money("125.00"));
+    expect(el.shadowRoot!.querySelector("wt-toast[data-capture-warning]")).toBeNull();
   });
 
   it("pays a retrieved Counter bill on a reader and starts a new sale from Paid", async () => {

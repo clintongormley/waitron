@@ -29,6 +29,7 @@ export interface PaidContinuation {
   readonly fullInvoice: boolean;
   /** Above the list: warnings and notices that stay whatever the screen. */
   readonly notices: TemplateResult;
+  readonly warnings?: TemplateResult;
   readonly refusal: TemplateResult | typeof nothing;
   readonly next: () => void;
   readonly close: () => void;
@@ -141,6 +142,7 @@ export function sharePaidScreen(paid: SharePaid): TemplateResult {
       paid.close();
     }}
   >
+    ${paid.warnings}
     ${atReader ? html`<div slot="result">${pendingRow ? paid.payments : paid.result}</div>` : nothing}
     <div class="share-paid">
       <div class="share-paid-notices">${paid.notices}</div>

@@ -1,3 +1,4 @@
+import { captureText } from "./page-toasts.js";
 import { html, nothing, type TemplateResult } from "lit";
 import { compareDecimal, decimal, formatAbsoluteDate, formatMoney } from "@waitron/shared";
 import { currentLocale, fill, t, vatSplitText } from "../i18n/t.js";
@@ -10,7 +11,7 @@ import { lateCardRefusal, paymentTaken, pendingCheck, refundNotice } from "./pay
 import type { PayRefusal } from "./pay-refusal.js";
 import { outsideCardSummary } from "./outside-card.js";
 import { billTotalPair } from "./bill-total-pair.js";
-import type { SheetView } from "./pay-equipment.js";
+import { payLine, type SheetView } from "./pay-equipment.js";
 
 export interface PaymentsListHost {
   readonly balance: BillBalance | null;
@@ -76,22 +77,19 @@ export function paymentResult(
       pay.showsTaken ? pay.paymentSlip : undefined,
       way === "items" && pay.balance?.beingPaidOn !== undefined,
     );
-  const body = html`${billPayBalance(pay.balance)} ${payCaptureWarning(pay.balance?.captureWarning)}
-  ${taken} ${refundNotice(pay.refunded)} ${payments}
+  const body = html`${billPayBalance(pay.balance)} ${taken} ${refundNotice(pay.refunded)}
+  ${payments}
   ${next ? nothing : unreadPayConfirmation(pay.confirmationLocked, pay.refusal)}${step.body}`;
   return { body, actions: step.actions };
 }
 
 export function payCaptureWarning(
   warning: BillBalance["captureWarning"],
+  slot?: string,
 ): TemplateResult | typeof nothing {
   return warning === undefined
     ? nothing
-    : html`<p role="alert" data-capture-warning>
-        ${t("card.capture_warning")
-          .replace("{requested}", () => money(warning.requestedAmount))
-          .replace("{actual}", () => money(warning.reportedAmount))}
-      </p>`;
+    : payLine(html`<span data-capture-warning> ${captureText(warning)} </span>`, slot);
 }
 
 export function billPayBalance(balance: BillBalance | null): TemplateResult {

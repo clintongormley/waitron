@@ -1,5 +1,6 @@
+import { captureText } from "../widgets/page-toasts.js";
 import { html, nothing } from "lit";
-import type { TillSaleResult } from "../api/payments-api.js";
+import type { CaptureWarning, TillSaleResult } from "../api/payments-api.js";
 import type { EquipmentChange } from "../api/device-session-api.js";
 import type { PaymentSlipAction } from "../widgets/pay-equipment.js";
 import type { SettlementDocumentClose } from "../widgets/settlement-document-dialog.js";
@@ -9,6 +10,7 @@ import type { SettlementDocument } from "../state/till-app-types.js";
 import type { TillDocumentDelivery } from "./till-document-delivery.js";
 
 export function settlementDocumentView({
+  capture,
   document,
   result,
   paidTable,
@@ -22,6 +24,7 @@ export function settlementDocumentView({
   documentDelivery,
   close,
 }: {
+  capture: CaptureWarning | null;
   document: SettlementDocument;
   result: TillSaleResult;
   paidTable: PaidTable;
@@ -38,6 +41,7 @@ export function settlementDocumentView({
   const delivery = documentDelivery.view;
   return html`<till-settlement-document-dialog
     slot=${counterPaid === undefined ? nothing : "counter-paid"}
+    .captureMessage=${captureText(capture)}
     .counterPaid=${counterPaid}
     .paidTendered=${document.cashTendered}
     .result=${result}

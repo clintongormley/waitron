@@ -1,3 +1,4 @@
+import { appRefusal } from "../test/order-refusal.js";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { page } from "vitest/browser";
 import {
@@ -220,8 +221,9 @@ describe("NFC throughout the till", () => {
     await signOut(el);
     (await reader()).read(`waitron-equipment:reader:${READER_ID}`);
     await signIn(el);
-    await vi.waitFor(() => expect(notice(el)?.tone).toBe("error"));
-    expect(notice(el)?.message).toBe(codeMessage("device.binding_invalid"));
+    await vi.waitFor(() => expect(appRefusal(el)).not.toBeNull());
+    expect(notice(el)?.open).toBe(false);
+    expect(appRefusal(el)?.textContent?.trim()).toBe(codeMessage("device.binding_invalid"));
     expect(calls).toEqual([{ kind: "reader", selection: { id: READER_ID }, via: "scan" }]);
   });
   it.each(["success", "lost answer"])(
@@ -540,7 +542,9 @@ describe("NFC throughout the till", () => {
         },
       }),
     );
-    await vi.waitFor(() => expect(notice(el)?.message).toBe(t("equipment.nfc_not_ours")));
+    await vi.waitFor(() =>
+      expect(appRefusal(el)?.textContent?.trim()).toBe(t("equipment.nfc_not_ours")),
+    );
     expect(requests).toEqual([]);
     nfc.read(`waitron-equipment:reader:${READER_ID}`);
     await vi.waitFor(() => expect(requests).toHaveLength(1));
@@ -586,7 +590,9 @@ describe("NFC throughout the till", () => {
         );
       visibility.mockReturnValue("visible");
       document.dispatchEvent(new Event("visibilitychange"));
-      await vi.waitFor(() => expect(notice(el)?.message).toContain("NFC is not available"));
+      await vi.waitFor(() =>
+        expect(appRefusal(el)?.textContent?.trim()).toContain("NFC is not available"),
+      );
       expect(requests).toEqual([]);
       visibility.mockReturnValue("hidden");
       document.dispatchEvent(new Event("visibilitychange"));
@@ -654,7 +660,7 @@ describe("NFC throughout the till", () => {
       await signIn(el);
       const nfc = await reader();
       nfc.read(text, type, encoding);
-      await vi.waitFor(() => expect(notice(el)?.message).toBe(t(key)));
+      await vi.waitFor(() => expect(appRefusal(el)?.textContent?.trim()).toBe(t(key)));
       expect(requests).toEqual([]);
       nfc.read(`waitron-equipment:reader:${READER_ID}`);
       await vi.waitFor(() => expect(requests).toHaveLength(1));
@@ -668,8 +674,8 @@ describe("NFC throughout the till", () => {
     await signIn(el, locale);
     const nfc = await reader();
     nfc.read("not-equipment");
-    await vi.waitFor(() => expect(notice(el)?.message).toBe(words));
-    expect(notice(el)?.message).toContain("hardware");
+    await vi.waitFor(() => expect(appRefusal(el)?.textContent?.trim()).toBe(words));
+    expect(appRefusal(el)?.textContent?.trim()).toContain("hardware");
   });
   it("floats a non-sticker refusal on the Counter list too", async () => {
     const { el } = await mountEquipmentApp();
@@ -697,8 +703,10 @@ describe("NFC throughout the till", () => {
     const box = () => el.shadowRoot!.querySelector("[data-refusal-stack] wt-banner");
 
     nfc.read("not-a-waitron-tag");
-    await vi.waitFor(() => expect(notice(el)?.message).toBe(t("equipment.nfc_not_ours")));
-    expect(box()).toBeNull();
+    await vi.waitFor(() =>
+      expect(appRefusal(el)?.textContent?.trim()).toBe(t("equipment.nfc_not_ours")),
+    );
+    expect(notice(el)?.open).toBe(false);
 
     nfc.read("waitron-equipment:printer:c45f83b1-3333-4333-8333-333333333333");
     await expect
@@ -724,7 +732,9 @@ describe("NFC throughout the till", () => {
     await signIn(el);
     const nfc = await reader();
     nfc.dispatchEvent(new Event("readingerror"));
-    await vi.waitFor(() => expect(notice(el)?.message).toContain("could not be read"));
+    await vi.waitFor(() =>
+      expect(appRefusal(el)?.textContent?.trim()).toContain("could not be read"),
+    );
     expect(requests).toEqual([]);
     nfc.read(`waitron-equipment:reader:${READER_ID}`);
     await vi.waitFor(() => expect(requests).toHaveLength(1));
@@ -746,12 +756,14 @@ describe("NFC throughout the till", () => {
     });
     await signIn(el);
     (await reader()).read(`waitron-equipment:reader:${READER_ID}`);
-    await vi.waitFor(() => expect(notice(el)?.tone).toBe("error"));
-    expect(notice(el)?.message).toBe(codeMessage(code));
+    await vi.waitFor(() => expect(appRefusal(el)).not.toBeNull());
+    expect(notice(el)?.open).toBe(false);
+    expect(appRefusal(el)?.textContent?.trim()).toBe(codeMessage(code));
     expect(el.shadowRoot!.querySelector("till-equipment-dialog")).toBeNull();
     accept = true;
     (await reader()).read(`waitron-equipment:reader:${READER_ID}`);
     await vi.waitFor(() => expect(notice(el)?.message).toBe("Picked up Portable reader"));
+    expect(appRefusal(el)).toBeNull();
   });
   it.each(["stored", "refused"])("a tap in the Equipment window that is %s", async (outcome) => {
     let answer!: () => void;

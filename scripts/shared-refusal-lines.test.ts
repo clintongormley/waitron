@@ -98,6 +98,15 @@ test("new refusal lines use the shared form message", () => {
         )
       )
         failures.push(`${path}: use formMessage for a sheet refusal`);
+      if (/\btone:\s*"error"|<wt-toast\b[^>]*\btone="error"/.test(source))
+        failures.push(`${path}: use a refusal line or box instead of an error toast`);
+      if (/\/(pay-equipment|card-waiting|bill-payments-list|page-toasts)\.ts$/.test(path)) {
+        const actions = source
+          .replace('role="alert" data-pay-card-ask', "")
+          .replace('<p role="alert">${t("payment_slip.capture_failed")}</p>', "");
+        if (/role="alert"|\.pay-notice\[role=/.test(actions))
+          failures.push(`${path}: local payment refusal`);
+      }
       // Split's field error and Print's confirmation question are not action refusals.
       if (
         /\/(split-joined-dialog|table-bill-print-panel|till-table-order-bill-documents)\.ts$/.test(

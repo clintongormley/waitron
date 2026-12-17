@@ -1,6 +1,12 @@
 import { LitElement, css, html, nothing, type TemplateResult } from "lit";
 import { customElement, property } from "lit/decorators.js";
-import { baseStyles, registerIcons, TickingClock } from "@waitron/ui";
+import {
+  baseStyles,
+  formMessage,
+  formMessageStyles,
+  registerIcons,
+  TickingClock,
+} from "@waitron/ui";
 import "@waitron/ui/src/components/wt-spinner.js";
 import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-foot-button-bar.js";
@@ -9,7 +15,7 @@ import "@waitron/ui/src/components/wt-icon.js";
 import "@waitron/ui/src/components/wt-top-bar.js";
 import { formatMoney } from "@waitron/shared";
 import { currentLocale, t } from "../i18n/t.js";
-import { payNotice, type PayNotice } from "./pay-equipment.js";
+import { payNotice, payRefusal, type PayNotice } from "./pay-equipment.js";
 import { refusalText, type PayRefusal } from "./pay-refusal.js";
 import type { BillReaderStopOutcome } from "../api/payments-api.js";
 import type { CollectCardDetail } from "./tender-pay.js";
@@ -53,10 +59,18 @@ export function readerStopPending(status?: BillReaderStopStatus | null): boolean
   return status === "sending" || status === "requested" || status === "unknown";
 }
 
+function stopFailure({ status, refusal }: ReaderStopControl, atReader: boolean): string {
+  if (refusal !== undefined) return refusalText(refusal, { billPayment: true });
+  if (status === "unavailable")
+    return t(atReader ? "bill_pay.stop_unavailable_at_reader" : "bill_pay.stop_unavailable");
+  return status === "refused" ? t("bill_pay.stop_refused") : "";
+}
+
 export function readerStopControl(stop?: ReaderStopControl): TemplateResult | typeof nothing {
   if (stop === undefined) return nothing;
-  const { status, refusal, request } = stop;
+  const { status, request } = stop;
   return html`<div>
+    ${formMessage(stopFailure(stop, false))}
     <wt-button
       data-pay-cancel-reader
       variant="secondary"
@@ -66,13 +80,7 @@ export function readerStopControl(stop?: ReaderStopControl): TemplateResult | ty
       >${t("bill_pay.cancel_reader")}</wt-button
     >
     <p class="muted" role="status" data-pay-stop-status>
-      ${
-        refusal !== undefined
-          ? refusalText(refusal, { billPayment: true })
-          : status === "ready" || status === "sending"
-            ? ""
-            : t(`bill_pay.stop_${status}`)
-      }
+      ${status === "requested" || status === "unknown" ? t(`bill_pay.stop_${status}`) : ""}
     </p>
   </div>`;
 }
@@ -90,6 +98,7 @@ export function sentCard(reader: { name: string }, amount: string): SentCard {
 }
 
 export const cardWaitingStyles = css`
+  ${formMessageStyles}
   .reader-waiting::part(body) {
     display: grid;
   }
@@ -115,7 +124,7 @@ export const cardWaitingStyles = css`
     text-align: center;
   }
 
-  .reader-waiting-stop p {
+  .reader-waiting-stop .form-message {
     margin: 0;
   }
 
@@ -237,15 +246,14 @@ export class DemoReaderStep {
 }
 
 function waitingStop(stop: ReaderStopControl): TemplateResult {
-  const { status, refusal, request } = stop;
+  const { status, request } = stop;
+  const failure = stopFailure(stop, true);
   const message =
-    refusal !== undefined
-      ? refusalText(refusal, { billPayment: true })
-      : status === "ready"
-        ? ""
-        : status === "unavailable"
-          ? t("bill_pay.stop_unavailable_at_reader")
-          : t(`bill_pay.stop_${status === "sending" ? "requested" : status}`);
+    status === "unknown"
+      ? t("bill_pay.stop_unknown")
+      : readerStopPending(status)
+        ? t("bill_pay.stop_requested")
+        : "";
   return html`<div class="reader-waiting-stop">
     ${
       status === "ready"
@@ -261,7 +269,9 @@ function waitingStop(stop: ReaderStopControl): TemplateResult {
           >`
         : nothing
     }
-    <p role="status" tabindex="-1" data-pay-stop-status>${message}</p>
+    <div role=${failure ? nothing : "status"} tabindex="-1" data-pay-stop-status>
+      ${failure ? formMessage(failure) : message}
+    </div>
   </div>`;
 }
 
@@ -293,7 +303,7 @@ export function cardWaitingView(
         .since=${sent.at}
         .promptForCard=${!checking && !readerStopPending(stop?.status)}
       ></till-card-waiting>
-      ${stop === undefined ? nothing : waitingStop(stop)} ${payNotice(notice)}
+      ${payRefusal(notice)} ${stop === undefined ? nothing : waitingStop(stop)} ${payNotice(notice)}
       ${credited == null ? nothing : html`<p class="credited" role="status" data-pay-credited>${credited}</p>`}
     </div>
   </wt-full-screen-panel>`;

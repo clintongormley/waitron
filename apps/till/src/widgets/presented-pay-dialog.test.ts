@@ -560,6 +560,17 @@ describe("till-presented-pay-dialog: Other card machine is the shared screen", (
     expect(text(root(el).querySelector("[data-pay-notice]"))).toBe(picked);
   });
 
+  it("keeps the reference when a sticker refusal reaches Other card machine", async () => {
+    const el = await openOther();
+    await type(el, "externalRef", "4821");
+    el.notice = { message: "Reader busy", tone: "refusal" };
+    await el.updateComplete;
+    expect(text(root(el).querySelector(".other-card-actions .form-message[slot=message]"))).toBe(
+      "Reader busy",
+    );
+    expect(field(el, "externalRef")!.value).toBe("4821");
+  });
+
   it("a refusal naming the operation number shows on the screen's bottom line, and goes at the next request", async () => {
     const el = await mount({
       refusal: { code: "management.request_invalid", field: "externalRef" },

@@ -7,9 +7,28 @@ import type { PayNotice } from "./pay-equipment.js";
 import { makeNowNotice } from "./page-notices.js";
 import "@waitron/ui/src/components/wt-toast.js";
 
+export function captureText(warning: CaptureWarning | null) {
+  return warning === null
+    ? ""
+    : t("card.capture_warning")
+        .replace("{requested}", () => formatMoney(warning.requestedAmount, currentLocale()))
+        .replace("{actual}", () => formatMoney(warning.reportedAmount, currentLocale()));
+}
+
+export function pagePayRefusals(view: PageToastsView) {
+  const { warning, closeWarning, closeNfcNotice } = view;
+  const tag = view.paySheetOpen() ? null : view.nfcNotice;
+  return [
+    tag?.tone === "refusal" && !tag.scanUnavailable
+      ? { value: tag, said: tag.message, close: closeNfcNotice }
+      : undefined,
+    warning ? { value: warning, said: captureText(warning), close: closeWarning } : undefined,
+  ];
+}
+
 export interface PageToastsView {
-  captureWarning: CaptureWarning | null;
-  closeCaptureWarning: () => void;
+  warning: CaptureWarning | null;
+  closeWarning: () => void;
   keepNotice: boolean;
   submittedNotice: string | null;
   served: object | null;
@@ -24,7 +43,7 @@ export interface PageToastsView {
 }
 
 function showsNfcToast(notice: PayNotice | null, paySheetOpen: () => boolean): boolean {
-  return notice !== null && !notice.scanUnavailable && !paySheetOpen();
+  return notice?.tone === "info" && !paySheetOpen();
 }
 
 export function showNfcToast(
@@ -39,26 +58,6 @@ export function showNfcToast(
 /** The toasts the till draws over any page, and the dishes to make now that sit among them. */
 export function pageToasts(view: PageToastsView): TemplateResult {
   return html`<wt-toast
-      class="submitted-toast"
-      data-capture-warning
-      tone="error"
-      .duration=${0}
-      .open=${view.captureWarning !== null}
-      .message=${
-        view.captureWarning === null
-          ? ""
-          : t("card.capture_warning")
-              .replace("{requested}", () =>
-                formatMoney(view.captureWarning!.requestedAmount, currentLocale()),
-              )
-              .replace("{actual}", () =>
-                formatMoney(view.captureWarning!.reportedAmount, currentLocale()),
-              )
-      }
-      close-label=${t("equipment.close")}
-      @wt-close=${view.closeCaptureWarning}
-    ></wt-toast>
-    <wt-toast
       class="submitted-toast"
       data-submitted-toast
       .duration=${view.keepNotice ? 0 : 8000}
@@ -89,9 +88,9 @@ export function pageToasts(view: PageToastsView): TemplateResult {
     <wt-toast
       class="equipment-toast"
       data-nfc-notice
-      .tone=${view.nfcNotice?.tone ?? "info"}
+      tone="info"
       .open=${showsNfcToast(view.nfcNotice, view.paySheetOpen)}
-      .message=${view.nfcNotice?.message ?? ""}
+      .message=${view.nfcNotice?.tone === "info" ? view.nfcNotice.message : ""}
       close-label=${t("equipment.close")}
       @wt-close=${view.closeNfcNotice}
     ></wt-toast>`;

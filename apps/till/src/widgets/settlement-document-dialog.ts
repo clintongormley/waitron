@@ -1,7 +1,7 @@
 import { renderOpenInvoiceEmailDialog } from "./invoice-email-dialog.js";
 import { css, html, nothing, unsafeCSS, type TemplateResult, type PropertyValues } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
-import { formMessage, formMessageStyles, type WtDialog } from "@waitron/ui";
+import { bottomMessage, formMessage, formMessageStyles, type WtDialog } from "@waitron/ui";
 import { deliveryWords } from "../screens/ticket-delivery.js";
 import { TillTicketView } from "../screens/till-ticket-view.js";
 import { currentLocale, fill, t } from "../i18n/t.js";
@@ -26,6 +26,11 @@ export type SettlementDocumentClose = SettlementNext | { done: true } | { counte
 
 @customElement("till-settlement-document-dialog")
 export class TillSettlementDocumentDialog extends TillTicketView {
+  @property() captureMessage = "";
+  get #feedback() {
+    return bottomMessage(this.captureMessage, this.actionError);
+  }
+
   @property({ attribute: false }) actionError: string | TemplateResult = "";
   static override styles = [
     ...TillTicketView.styles,
@@ -453,7 +458,7 @@ export class TillSettlementDocumentDialog extends TillTicketView {
       ?data-counter-docked=${inline}
       ?data-items-paid=${itemView !== undefined}
       .heading=${heading}
-      .refusal=${this.paidDelivery ? nothing : this.actionError || nothing}
+      .refusal=${this.paidDelivery ? nothing : this.#feedback || nothing}
       .subtitle=${itemView?.subtitle ?? bill}
       .backLabel=${counter === undefined ? table || t("action.back") : t("tab.counter")}
       .back=${counter === undefined ? undefined : backToCounter}
@@ -638,7 +643,7 @@ export class TillSettlementDocumentDialog extends TillTicketView {
           : html`<div class="payment-slip">${paymentSlipButton(this.paymentSlip)}</div>`
       }
       ${this.renderDrawer("md")} ${this.#closingLine()}
-      <wt-form-actions slot="footer" .error=${this.actionError}>
+      <wt-form-actions slot="footer" .error=${this.#feedback}>
         <wt-button
           data-settlement-done
           slot="cancel"

@@ -455,7 +455,7 @@ export class BillPaymentResults {
         : {
             lateDecline: true,
             message: t("bill_pay.late_not_charged").replace("{amount}", () => amount),
-            tone: "error",
+            tone: "refusal",
           },
     );
     dialog()?.cardEnded(taken, payment.state === "received");

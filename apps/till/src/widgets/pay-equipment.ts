@@ -3,7 +3,7 @@ import { customElement, property, state } from "lit/decorators.js";
 import type { DirectiveResult } from "lit/directive.js";
 import { live } from "lit/directives/live.js";
 import { ref } from "lit/directives/ref.js";
-import { baseStyles } from "@waitron/ui";
+import { baseStyles, formMessage, formMessageStyles } from "@waitron/ui";
 import type { ComboboxOption } from "@waitron/ui/src/components/wt-combobox.js";
 import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-combobox.js";
@@ -41,21 +41,29 @@ export interface PayEquipmentPick {
 export interface PayNotice {
   lateDecline?: true;
   message: string;
-  tone: "info" | "error";
+  tone: "info" | "refusal";
   /** Outside Pay this refusal belongs to the page, not the equipment toast. */
   scanUnavailable?: true;
 }
 
+export function payLine(message: TemplateResult, slot?: string) {
+  return slot === "footer"
+    ? html`<wt-form-actions slot="footer" .error=${message}></wt-form-actions>`
+    : formMessage(message, slot);
+}
+
+export function payRefusal(notice: PayNotice | null, slot?: string) {
+  return notice?.tone === "refusal"
+    ? payLine(html`<span data-pay-notice>${notice.message}</span>`, slot)
+    : nothing;
+}
+
 export function payNotice(notice: PayNotice | null): TemplateResult | typeof nothing {
-  if (notice === null) return nothing;
-  // Two templates, so a change of tone puts in a new live region rather than retyping one.
-  return notice.tone === "error"
-    ? html`<p class="pay-notice" role="alert" data-pay-notice>
-        <span>${notice.message}</span>
-      </p>`
-    : html`<p class="pay-notice" role="status" data-pay-notice>
+  return notice?.tone === "info"
+    ? html`<p class="pay-notice" role="status" data-pay-notice>
         <wt-icon name="check" aria-hidden="true"></wt-icon>${notice.message}
-      </p>`;
+      </p>`
+    : nothing;
 }
 
 export function readerButtonLabel(reader: string, amount: string): string {
@@ -71,6 +79,7 @@ export const paymentSlipStyles = css`
 `;
 
 export const payNoticeStyles = css`
+  ${formMessageStyles}
   .pay-notice {
     display: flex;
     align-items: center;
@@ -88,14 +97,6 @@ export const payNoticeStyles = css`
   .pay-notice wt-icon {
     flex: none;
     color: var(--wt-color-success);
-  }
-  .pay-notice[role="alert"] > span {
-    text-wrap: pretty;
-  }
-  .pay-notice[role="alert"] {
-    border: 1px solid var(--wt-color-danger);
-    background: var(--wt-color-surface);
-    color: var(--wt-color-danger);
   }
 `;
 

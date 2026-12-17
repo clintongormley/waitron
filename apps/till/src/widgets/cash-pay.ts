@@ -366,6 +366,7 @@ export interface CashScreen {
   recovery: TemplateResult | typeof nothing;
   /** What Pay says over any screen, each `nothing` when it has nothing to say: a credited bill, a
    * refund, a sticker's tap, a card still in progress, money held for cards. */
+  warnings?: TemplateResult | typeof nothing;
   notices: (TemplateResult | typeof nothing)[];
   busy: boolean;
   ready: boolean;
@@ -486,7 +487,7 @@ export function cashPay(screen: CashScreen): TemplateResult {
     </div>
     <div class="cash-pay-footer" slot="footer">
       <wt-foot-button-bar>
-        ${footLine(screen.refusal, screen.recovery)}
+        ${screen.warnings}${footLine(screen.refusal, screen.recovery)}
         <wt-button
           data-pay-continue
           variant=${enabled || screen.busy ? "primary" : "secondary"}

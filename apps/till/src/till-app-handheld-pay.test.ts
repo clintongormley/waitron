@@ -5436,7 +5436,7 @@ describe("till-app: a sticker's notice inside the sheet", () => {
     await vi.waitFor(() =>
       expect(text(inDialog(el, "[data-pay-notice]"))).toBe(codeMessage("device.equipment_held")),
     );
-    expect(inDialog(el, "[data-pay-notice]")!.getAttribute("role")).toBe("alert");
+    expect(inDialog(el, ".form-message[role=alert] [data-pay-notice]")).not.toBeNull();
     expect(toast(el).open).toBe(false);
   });
 

@@ -2142,7 +2142,7 @@ it.each([
   const message = t("bill_pay.late_not_charged").replace("{amount}", money("20.00"));
   if (el.handheld) {
     el.taken = null;
-    el.notice = { message, tone: "error", lateDecline: true };
+    el.notice = { message, tone: "refusal", lateDecline: true };
     el.cardEnded(first, false);
   }
   const declined = cardPaymentOf({
