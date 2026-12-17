@@ -2245,6 +2245,11 @@ it("shows Late then Forgotten on the folded course and clears it with the wait",
     "uppercase",
   );
   expect(heading.querySelector('wt-icon[name="floor-timer"]')).toBeTruthy();
+  el.style.setProperty("--sent-row-bleed", "32px");
+  expect(heading.getBoundingClientRect().width).toBe(el.getBoundingClientRect().width + 64);
+  const timerColour = () => getComputedStyle(heading.querySelector("wt-icon")!).color;
+  const waitColour = () => getComputedStyle(heading.querySelector("[data-course-alert]")!).color;
+  expect(timerColour()).toBe(waitColour());
   const lateTint = getComputedStyle(heading).backgroundColor;
   expect(find(el, ".course-count")).toBeTruthy();
   el.now = now + 11 * 60_000;
@@ -2255,6 +2260,7 @@ it("shows Late then Forgotten on the folded course and clears it with the wait",
   await el.updateComplete;
   expect(title()).toBe("Forgotten 23 min");
   expect(getComputedStyle(heading).backgroundColor).not.toBe(lateTint);
+  expect(timerColour()).toBe(waitColour());
   el.snapshot = { ...el.snapshot!, current: data };
   await el.updateComplete;
   expect(title()).not.toMatch(/Forgotten|Late/);

@@ -59,6 +59,7 @@ export const sentOrdersStyles = [
       font-weight: var(--wt-font-weight-medium);
     }
     wt-course-heading:has([data-course-alert]) {
+      margin-inline: calc(-1 * var(--sent-row-bleed, 0px));
       background: var(--wt-color-tab-warning-tint);
       --wait-ink: var(--wt-color-warning);
     }
@@ -71,6 +72,7 @@ export const sentOrdersStyles = [
       font-weight: var(--wt-font-weight-bold);
     }
     .section-title wt-icon {
+      color: var(--wait-ink);
       vertical-align: text-bottom;
       margin-inline-end: var(--wt-space-1);
     }
