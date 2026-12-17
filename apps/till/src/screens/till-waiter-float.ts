@@ -326,7 +326,7 @@ export class TillWaiterFloat extends LitElement {
             !this.input.trim()
               ? "amount.required"
               : this.stage === "withdraw"
-                ? "drawer_entry.amount_error"
+                ? "amount.invalid"
                 : "drawer_close.amount",
           )
         : "",

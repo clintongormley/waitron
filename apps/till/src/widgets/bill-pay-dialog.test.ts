@@ -489,7 +489,7 @@ it("keeps Other card machine from opening while the edited contribution is inval
   await type(el, "amount", "0");
   expect(button(el, otherCard).disabled).toBe(false);
   await click(el, otherCard);
-  expect(field(el, "amount")!.error).toBe(t("bill_pay.amount_invalid"));
+  expect(field(el, "amount")!.error).toBe(t("amount.invalid"));
   expect(button(el, otherCard).disabled).toBe(true);
   await type(el, "amount", "25");
   expect(button(el, otherCard).disabled).toBe(false);
@@ -1728,7 +1728,7 @@ describe("till-bill-pay-dialog: contributing and splitting equally", () => {
     await type(el, "amount", "0");
     expect(field(el, "amount")!.error).toBe("");
     await click(el, "[data-pay-continue]");
-    expect(field(el, "amount")!.error).toBe(t("bill_pay.amount_invalid"));
+    expect(field(el, "amount")!.error).toBe(t("amount.invalid"));
     expect(field(el, "amount")!.error).toMatch(/\.$/);
 
     el.balance = balanceOf({ workingOrderId: "wo-next" });
@@ -1849,7 +1849,7 @@ describe("till-bill-pay-dialog: its own checks", () => {
       .soft(itemsError.getBoundingClientRect().top - items.getBoundingClientRect().bottom)
       .toBe(4);
     expect(items.getAttribute("aria-describedby")).toBe(itemsError.id);
-    expect(field(el, "tendered")!.error).toBe(t("bill_pay.tendered_invalid"));
+    expect(field(el, "tendered")!.error).toBe(t("amount.invalid"));
     await expect.poll(() => root(el).activeElement).toBe(items);
     const cashBox = field(el, "tendered")!.shadowRoot!.querySelector('[part~="field"]')!;
     expect.soft(getComputedStyle(cashBox).outlineStyle).toBe("none");
@@ -1867,8 +1867,8 @@ describe("till-bill-pay-dialog: its own checks", () => {
   });
 
   it.each([
-    ["contribution", "amount", "0", "bill_pay.amount_invalid"],
-    ["contribution", "amount", "abc", "bill_pay.amount_invalid"],
+    ["contribution", "amount", "0", "amount.invalid"],
+    ["contribution", "amount", "abc", "amount.invalid"],
   ] as const)("refuses a %s %s of %s on Counter", async (way, name, value, key) => {
     const el = await mount({ way, counter: true });
     await type(el, name, value);
@@ -5434,6 +5434,6 @@ it("a cash-only till checks the contribution before opening Cash", async () => {
   const cash = button(el, "[data-quiet-pay-cash]");
   expect(cash.disabled).toBe(false);
   await userEvent.click(cash.shadowRoot!.querySelector("button")!);
-  expect(field(el, "amount")!.error).toBe(t("bill_pay.amount_invalid"));
+  expect(field(el, "amount")!.error).toBe(t("amount.invalid"));
   expect(cash.disabled).toBe(true);
 });

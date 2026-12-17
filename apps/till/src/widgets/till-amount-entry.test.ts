@@ -545,7 +545,7 @@ it("keeps the first press available with no amount error", async () => {
 it("focuses the invalid amount and blocks another press", async () => {
   const { amount, input, save } = await zeroCash();
   await userEvent.click(save);
-  expect(amount.error).toBe(t("drawer_entry.amount_error"));
+  expect(amount.error).toBe(t("amount.invalid"));
   expect(amount.shadowRoot!.activeElement).toBe(input);
   expect(save.disabled).toBe(true);
 });

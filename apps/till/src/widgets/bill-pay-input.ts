@@ -67,7 +67,7 @@ export function payInput(options: PayInputOptions): TemplateResult {
     : name === "cardTip"
       ? t("bill_pay.tip_invalid")
       : name === "amount"
-        ? t("bill_pay.amount_invalid")
+        ? t("amount.invalid")
         : undefined;
   const entry = amountEntry({ ...options, reserveError, change });
   return html`<div

@@ -358,7 +358,7 @@ it.each(["12.501", ""])("holds drawer Save for invalid amount %s", async (value)
   const native = field!.shadowRoot!.querySelector("input")!;
   await userEvent.fill(native, value);
   await userEvent.click(action(el, "save"));
-  expect(field!.error).toBe(en[value ? "drawer_entry.amount_error" : "amount.required"]);
+  expect(field!.error).toBe(en[value ? "amount.invalid" : "amount.required"]);
   expect(key.getBoundingClientRect().top).toBe(before);
   expect(action(el, "save").disabled).toBe(true);
   await userEvent.fill(native, "12.50");
@@ -372,7 +372,7 @@ it("shows the server's amount refusal under the amount, not as a request failure
     .mockRejectedValue({ code: "drawer.entry_invalid_field", field: "amount" });
   const el = await mountFilled(saveDrawerEntry);
   await userEvent.click(action(el, "save"));
-  await expect.poll(() => amountField(el).error).toBe(en["drawer_entry.amount_error"]);
+  await expect.poll(() => amountField(el).error).toBe(en["amount.invalid"]);
   expect(action(el, "save").disabled).toBe(false);
   expect(input(el, "amount").getAttribute("aria-invalid")).toBe("true");
   expect(
@@ -394,7 +394,7 @@ it("shows the server's reason refusal on the reason field", async () => {
 });
 
 it.each([
-  ["amount", "drawer_entry.amount_error"],
+  ["amount", "amount.invalid"],
   ["reason", "drawer_entry.reason_error"],
 ] as const)(
   "marks the %s field when the real client relays the server's refusal of it",

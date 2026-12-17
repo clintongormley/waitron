@@ -1601,12 +1601,17 @@ describe("till-presented-pay-dialog: the Cash screen", () => {
     },
   );
 
-  it.each(["notice", "refusal"] as const)(
+  it.each(["notice", "notice in phone font", "refusal"] as const)(
     "keeps Cash's full-size keys at 390×844 while a notice shows, its foot's buttons and every key in reach while a refusal shows, and the keys' size and spacing when either clears (%s)",
     async (shown) => {
       await page.viewport(390, 844);
       onTestFinished(() => page.viewport(414, 896));
       const el = await mount({ amount: "80.52" });
+      if (shown === "notice in phone font") {
+        const font = await loadPhoneFont();
+        onTestFinished(() => void document.fonts.delete(font));
+        el.parentElement!.style.setProperty("--wt-font-family", PHONE_FONT);
+      }
       await openCash(el);
       const heights = () => keyBoxes(el).map(({ height }) => height);
       const padShape = () => {
@@ -1614,7 +1619,7 @@ describe("till-presented-pay-dialog: the Cash screen", () => {
         return keys.map(({ top, height }) => ({ top: top - keys[0]!.top, height }));
       };
       const show = async (on: boolean) => {
-        if (shown === "notice")
+        if (shown !== "refusal")
           el.notice = on ? { message: t("bill_pay.reader_not_held"), tone: "info" } : null;
         else el.refusal = on ? { code: "clock.unconfirmed" } : null;
         await el.updateComplete;
@@ -1629,7 +1634,7 @@ describe("till-presented-pay-dialog: the Cash screen", () => {
       await show(true);
       await settled(el);
       expect(showing()).toBe(true);
-      if (shown === "notice") {
+      if (shown !== "refusal") {
         expect(Math.min(...heights())).toBeGreaterThanOrEqual(62);
         expect(Math.max(...keyBoxes(el).map((key) => key.bottom))).toBeLessThanOrEqual(footTop(el));
       } else await expectCashRoomGivenUp(el, buttonsAt);

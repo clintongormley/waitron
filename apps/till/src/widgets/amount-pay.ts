@@ -144,7 +144,7 @@ export function amountPay(
   const error = feedback.error(
     amount !== null && compareDecimal(amount, decimal("0")) > 0
       ? ""
-      : t(screen.value.trim() ? "bill_pay.amount_invalid" : "amount.required"),
+      : t(screen.value.trim() ? "amount.invalid" : "amount.required"),
   );
   const disabled = source.busy || source.confirmationLocked;
   const blocked =

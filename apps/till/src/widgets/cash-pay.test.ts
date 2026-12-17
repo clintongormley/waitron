@@ -64,7 +64,9 @@ async function withCash(typed: string): Promise<CashPayHost> {
 }
 
 describe("CashPayHost's check of the cash chosen", () => {
-  afterEach(cleanupWidgets);
+  afterEach(() => {
+    cleanupWidgets();
+  });
 
   it("starts fresh after closing Cash with a failed press", async () => {
     const { el } = await mountWidget<CashHostTest>("cash-host-test", {});
@@ -81,7 +83,7 @@ describe("CashPayHost's check of the cash chosen", () => {
 
   it.each([
     ["", "amount.required"],
-    ["1.234", "bill_pay.tendered_invalid"],
+    ["1.234", "amount.invalid"],
     ["50", "bill_pay.tendered_short"],
   ] as const)("checks %j on the first press and accepts an exact tile", async (value, message) => {
     const { el } = await mountWidget<CashHostTest>("cash-host-test", {});

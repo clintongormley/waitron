@@ -185,6 +185,10 @@ export const cashPayStyles = css`
     margin: 0 var(--wt-space-3) var(--wt-space-2);
   }
 
+  .cash-notices > .pay-notice {
+    padding-block: var(--wt-space-1);
+  }
+
   .cash-notices > :is(.own-bill, .credited, .muted) {
     font-size: var(--wt-font-size-sm);
   }
@@ -412,7 +416,7 @@ export function cashPay(screen: CashScreen): TemplateResult {
   const typed = screen.tendered !== "" && !tiled;
   const invalid = !cashCheck(screen.tendered, null).valid;
   const message = invalid
-    ? t(screen.tendered.trim() ? "bill_pay.tendered_invalid" : "amount.required")
+    ? t(screen.tendered.trim() ? "amount.invalid" : "amount.required")
     : screen.short
       ? t("bill_pay.tendered_short")
       : "";
