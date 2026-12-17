@@ -300,6 +300,9 @@ A sticker tapped or scanned makes that device the phone's own from then on, as t
 Pay's refusal of a sticker this device cannot use carries a "Show the list" link that opens the
 sheet (2026-12-01, owner via session waitron-3e: "agreed"; A1768).
 
+> 17 December 2026 · The [9 December decision](../plans/2026-12-09-a1976-refusal-box.md)
+> removes this link. Pay shows the reason alone.
+
 ### 7.4 The full invoice's details
 
 A full screen with today's fields, tax number first: Customer NIF, NIE or CIF; legal name; street

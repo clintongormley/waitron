@@ -2686,7 +2686,7 @@ it("printing the payment slip keeps the line saying the reader never answered, w
   expect((await windowRedLine(el)).textContent!.trim()).toBe(t("find_bill.reader_unanswered"));
 });
 
-it("Cash refused for unsent dishes on a bill named Lucy says so on Pay by that name", async () => {
+it("Cash refused for unsent dishes on a bill named Lucy omits that name in Pay", async () => {
   const { el } = await findBill(
     [
       refusal("bill.unsent_dishes", 409, {
@@ -2702,7 +2702,7 @@ it("Cash refused for unsent dishes on a bill named Lucy says so on Pay by that n
   emit(shown, "presented-pay", { method: "cash", tendered: "60.00" });
 
   await vi.waitFor(() =>
-    expect(shown.refusal?.text).toBe("Lucy. This bill cannot be paid while it has unsent dishes."),
+    expect(shown.refusal?.text).toBe("This bill cannot be paid while it has unsent dishes."),
   );
   expect(pay(el)).toBe(shown);
   expect(ticket(el)).toBeNull();

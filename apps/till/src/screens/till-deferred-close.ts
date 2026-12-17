@@ -312,7 +312,7 @@ export class TillDeferredClose {
       return await this.#sendDeferred(id, this.#counterDeferredRequest(asked), send);
     if (this.options.unsentOnScreen(billId)) {
       event.preventDefault();
-      this.#closing = { ...open, refusal: billUnsentText(this.options.paymentBillLabel(billId)) };
+      this.#closing = { ...open, refusal: billUnsentText() };
       return;
     }
     this.#closing = { ...open, busy: true, refusal: "" };

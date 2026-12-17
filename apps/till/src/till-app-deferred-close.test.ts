@@ -16,7 +16,6 @@ import {
 import { currentLocale, setLocale, t } from "./i18n/t.js";
 import { es } from "./i18n/strings.js";
 import { codeMessage } from "./i18n/codes.js";
-import { billUnsentText } from "./state/bill-unsent.js";
 import {
   balanceOf,
   billOf,
@@ -314,7 +313,7 @@ it("refuses unsent dishes before sending anything", async () => {
   await flush(el);
   await confirm(el);
   expect(api.closeDeferred).not.toHaveBeenCalled();
-  expect(closing(el)!.refusal).toBe(billUnsentText("4 · Bill 1"));
+  expect(closing(el)!.refusal).toBe(t("bill_pay.unsent"));
 });
 
 it("sends once the unsent dishes are removed, however often the refusal came", async () => {
