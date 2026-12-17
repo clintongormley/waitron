@@ -1,4 +1,3 @@
-import { modifierUsageTable } from "./modifier-usage-table.js";
 import {
   dashboardReadNotice,
   dashboardReadNoticeStyles,
@@ -11,6 +10,7 @@ import {
   itemEditLink,
   tableTextLinkStyles,
   rowActionTail,
+  rowLinkColumn,
   UrlStateController,
   navigationGuardFor,
   baseStyles,
@@ -55,6 +55,8 @@ import {
   leftToBrowser,
   modifierListPath,
   modifierUsagePath,
+  productAddress,
+  requestProductEdit,
   usedBy,
   optionEditor,
 } from "../navigation.js";
@@ -73,6 +75,7 @@ type Modal = "view" | "delete";
 type ModifierList = ExtraListRow | OptionListRow;
 
 type Dependant = { id: string; name: string };
+type UsageDependant = Dependant & { type: "product" };
 
 /**
  * No order count: options never touch an order, and an extras-list delete leaves an open order's
@@ -704,6 +707,16 @@ export class ModifiersScreen extends LitElement {
       },
     ];
   }
+  #nameColumn<T extends Dependant>(): DataTableColumn<T> {
+    return {
+      key: "name",
+      label: t("modifiers.name"),
+      cell: (entry) => entry.name,
+      searchValue: (entry) => entry.name,
+      sortValue: (entry) => entry.name,
+    };
+  }
+  /** An options list is carried by products alone, so its table has no Type column. */
   #renderUsage(viewing: Target) {
     if (this.usageError)
       return html`<div data-test="usage-error">
@@ -713,13 +726,32 @@ export class ModifiersScreen extends LitElement {
           t("modifiers.usage_error"),
         )}
       </div>`;
-    return modifierUsageTable(
-      this,
-      this.usage?.products ?? null,
-      viewing.kind,
-      this.#usedByHeading(viewing),
-      this.canEditProducts,
-    );
+    const canEdit = this.canEditProducts;
+    const columns = [this.#nameColumn<UsageDependant>()];
+    if (canEdit) columns.push(rowLinkColumn(t("action.edit")));
+    const rows: UsageDependant[] = (this.usage?.products ?? []).map((entry) => ({
+      ...entry,
+      type: "product" as const,
+    }));
+    return html`<wt-data-table
+      noMatchesMessage=${tableNoMatches()}
+      data-test="list-usage"
+      aria-label=${this.#usedByHeading(viewing)}
+      searchable
+      searchLabel=${t("modifiers.search_products")}
+      viewKey=${`waitron.modifiers.${viewing.kind}.usage.table`}
+      sortKey="name"
+      sortDirection="ascending"
+      .loading=${this.usage === null}
+      loadingMessage=${t("products.loading")}
+      .rows=${rows}
+      .columns=${columns}
+      .rowHref=${canEdit ? (entry: UsageDependant) => productAddress(entry.id) : undefined}
+      .rowClick=${canEdit ? (entry: UsageDependant) => requestProductEdit(this, entry.id) : undefined}
+      .rowClickLabel=${(entry: UsageDependant) => `${t("action.edit")}: ${entry.name}`}
+      .rowKey=${(entry: UsageDependant) => `${entry.type}:${entry.id}`}
+      .emptyMessage=${t("modifiers.no_product_usage")}
+    ></wt-data-table>`;
   }
   #usedByHeading(list: { name: string }): string {
     return fill("modifiers.used_by_named", { name: list.name });
