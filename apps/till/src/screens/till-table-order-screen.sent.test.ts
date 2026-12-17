@@ -472,8 +472,8 @@ it.each([
 it("neither lists nor offers to Fire another bill's dish in a held group that is already made and ready", async () => {
   const held = {
     ...groups[2]!,
-    lineIds: ["own-croq", "other-hake"],
-    summary: "Croquettes\u00a0×\u00a02, Hake",
+    lineIds: ["own-croq", "other-hake", "other-croq"],
+    summary: "Croquettes\u00a0×\u00a02, Hake, Croquettes\u00a01\u00a0kg",
   };
   const { el } = await sent({
     groups: [held],
@@ -483,6 +483,12 @@ it("neither lists nor offers to Fire another bill's dish in a held group that is
           row("own-croq", "Croquettes", "2.000", { released: false }),
           row("other-hake", "Hake", "1.000", {
             workingOrderId: "other-bill",
+            readyAt: "2026-09-28T20:10:00.000Z",
+          }),
+          row("other-croq", "Croquettes", "1.000", {
+            workingOrderId: "other-bill",
+            countsWholePortions: false,
+            unitName: { en: "kg" },
             readyAt: "2026-09-28T20:10:00.000Z",
           }),
         ]),
