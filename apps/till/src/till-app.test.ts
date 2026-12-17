@@ -10555,7 +10555,7 @@ describe("till-app", () => {
   });
 
   describe("live floor", () => {
-    it("selecting the floor tab loads the zones + occupancy read-model and shows the floor (basket preserved)", async () => {
+    it("selecting Floor parks the basket and shows the zones and occupied tables", async () => {
       const { el } = await mountApp({
         getTablesState: vi.fn().mockResolvedValue([freeTable]),
         listZones: vi.fn().mockResolvedValue([floorZone]),
@@ -10574,8 +10574,10 @@ describe("till-app", () => {
       expect(currentApi.listZones).toHaveBeenCalledOnce();
       expect(floor(el)!.zones).toEqual([floorZone]);
       expect(floor(el)!.tables).toEqual([freeTable]);
-      // Basket-preserving like the schedule nav: the half-built order survives the round trip.
-      expect(store.lines).toHaveLength(1);
+      expect(currentApi.parkOrder).toHaveBeenCalledExactlyOnceWith(
+        expect.objectContaining({ lines: [expect.objectContaining({ quantity: "2" })] }),
+      );
+      expect(store.lines).toHaveLength(0);
     });
 
     it("selecting the floor tab shows an empty floor when the occupancy load fails (never blocks)", async () => {
@@ -14985,7 +14987,6 @@ describe("till-app", () => {
       // On the shell the station display is a DRILL overlaying the counter tab, which stays mounted
       // (inert) underneath — the drill is what the operator sees.
       expect(counter(el)).not.toBeNull();
-      // The basket survives the trip (till-owned store, not per-counter), like the schedule/floor nav.
       expect(c.store.lines).toHaveLength(1);
 
       // Back returns to the counter with the basket intact.
@@ -15007,7 +15008,6 @@ describe("till-app", () => {
       expect(el.shadowRoot!.querySelector("till-pass-screen")).not.toBeNull();
       // On the shell the expo/pass display is a DRILL overlaying the still-mounted counter tab.
       expect(counter(el)).not.toBeNull();
-      // The basket survives the trip (till-owned store), like the station/schedule/floor nav.
       expect(c.store.lines).toHaveLength(1);
 
       // Back returns to the counter with the basket intact.
@@ -17055,9 +17055,16 @@ describe("remembered dietary filters", () => {
   it.each(["vegetarian", "vegan", "no-meat", "no-fish"])(
     "remembers %s across screen changes, then clears it on a new login",
     async (predicate) => {
-      const { el } = await mountApp({ listDefaultZoneOffers: listDefaultZoneOffers() });
+      const { el } = await mountApp({
+        listDefaultZoneOffers: listDefaultZoneOffers(),
+        retrieveWorkingOrder: vi.fn(async (id: string) => ({
+          ...counterOrderAfterCard(id),
+          lines: [{ menuItemId: mixed.menuItemId, productId: mixed.id, quantity: "1.000" }],
+        })),
+      });
       const c = await toCounter(el);
       c.store.addProduct(mixed, "1");
+      const id = c.store.id;
       const push = vi.spyOn(history, "pushState");
       const path = location.href;
       await pick(c, predicate);
@@ -17071,6 +17078,8 @@ describe("remembered dietary filters", () => {
       await flush(el);
       expect(pressed(counter(el)!, predicate)).toBe("true");
       expect(names(el)).toEqual(["Ensalada"]);
+      emit(counter(el)!, "retrieve-order", { id });
+      await flush(el);
       expect(counter(el)!.store.lines[0]!.product.id).toBe("mixed");
       expect(sessionStorage.getItem("waitron.dietFilter")).toBeNull();
       emit(counter(el)!, "logout");
@@ -22912,6 +22921,10 @@ describe("W69 till shell leave routes", () => {
     await flush(el);
     expect(counter(el)!.store.lines).toEqual(lines);
     expect(counter(el)!.store.label).toBe("Lunch");
+    expect(currentApi.parkOrder).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ label: "Lunch" }),
+    );
+    vi.mocked(currentApi.parkOrder).mockClear();
     emit(shell(el)!, "logout");
     await flush(el);
     expect(lock(el)).not.toBeNull();
@@ -23426,7 +23439,9 @@ describe("basket unsaved replacement", () => {
     expect(currentApi.abandonWorkingOrder).not.toHaveBeenCalled();
   });
   it("retained basket remains unload-protected through tabs and logout without asking", async () => {
-    const { el } = await mountApp();
+    const { el } = await mountApp({
+      parkOrder: vi.fn().mockRejectedValue({ code: "service_zone.closed" }),
+    });
     const c = await toCounter(el);
     c.store.addProduct(coffee, "2");
     selectTab(el, "floor");
@@ -23679,7 +23694,7 @@ describe("basket native replacement warning", () => {
         });
 });
 
-it("retained basket traverses indexed and unindexed history without a discard warning", async () => {
+it("parked basket traverses indexed and unindexed history without a discard warning", async () => {
   async function traverse(direction: "back" | "forward"): Promise<void> {
     const arrived = new Promise<void>((resolve) =>
       window.addEventListener("popstate", () => resolve(), { once: true }),
@@ -23688,7 +23703,12 @@ it("retained basket traverses indexed and unindexed history without a discard wa
     await arrived;
     await flush(el);
   }
-  const { el } = await mountApp();
+  const { el } = await mountApp({
+    retrieveWorkingOrder: vi.fn(async (id: string) => ({
+      ...counterOrderAfterCard(id),
+      label: "History basket",
+    })),
+  });
   const c = await toCounter(el);
   c.store.addProduct(coffee, "2");
   c.store.label = "History basket";
@@ -23697,7 +23717,10 @@ it("retained basket traverses indexed and unindexed history without a discard wa
   await flush(el);
   await traverse("back");
   await expect.poll(() => counter(el)).not.toBeNull();
-  expect(counter(el)!.store.id).toBe(id);
+  expect(currentApi.parkOrder).toHaveBeenCalledExactlyOnceWith(
+    expect.objectContaining({ id, label: "History basket" }),
+  );
+  expect(counter(el)!.store.lines).toHaveLength(0);
   expect(el.shadowRoot!.querySelector("wt-unsaved-changes")!.open).toBe(false);
   await traverse("forward");
   await expect.poll(() => shell(el)!.activeScreen).toBe("floor");
@@ -23712,8 +23735,13 @@ it("retained basket traverses indexed and unindexed history without a discard wa
   expect(el.shadowRoot!.querySelector("wt-unsaved-changes")!.open).toBe(false);
   selectTab(el, "counter");
   await flush(el);
-  expect(counter(el)!.store.id).toBe(id);
+  emit(counter(el)!, "retrieve-order", { id });
+  await expect.poll(() => counter(el)!.store.id).toBe(id);
   expect(counter(el)!.store.label).toBe("History basket");
+  const saved = new Event("beforeunload", { cancelable: true });
+  window.dispatchEvent(saved);
+  expect(saved.defaultPrevented).toBe(false);
+  counter(el)!.store.addProduct(coffee, "1");
   const unload = new Event("beforeunload", { cancelable: true });
   window.dispatchEvent(unload);
   expect(unload.defaultPrevented).toBe(true);
@@ -23990,6 +24018,11 @@ describe("closed floor zone counter refusals", () => {
       [coffee.id, "2"],
     ]);
     expect(alertShown(el)?.textContent).toContain(codeMessage("service_zone.closed", "es"));
+    vi.mocked(currentApi.parkOrder).mockResolvedValueOnce({
+      id: c.store.id,
+      orderNumber: 5,
+      serviceMode: null,
+    });
     selectTab(el, "floor");
     await flush(el);
     expect(floor(el)!.zones[0]).toMatchObject({ closed: true });
@@ -24018,6 +24051,11 @@ describe("closed floor zone counter refusals", () => {
     emit(c, "logout");
     await flush(el);
     await toCounter(el);
+    vi.mocked(currentApi.parkOrder).mockResolvedValueOnce({
+      id: c.store.id,
+      orderNumber: 5,
+      serviceMode: null,
+    });
     selectTab(el, "floor");
     await flush(el);
     expect(floor(el)!.zones[0]?.name).toBe("Fresh floor");
@@ -25525,6 +25563,8 @@ describe("A767 card outcome belongs to its order", () => {
             selectTab(el, "floor");
             await flush(el);
             selectTab(el, "counter");
+            await flush(el);
+            emit(counter(el)!, "retrieve-order", { id: "declined-order" });
             await flush(el);
             expect(tenderPay(el).shadowRoot!.querySelector(".retry")).not.toBeNull();
             await expectNoA11yViolations(tenderPay(el));

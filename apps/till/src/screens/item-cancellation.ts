@@ -120,9 +120,7 @@ interface ItemCancellationHost {
   reloadCounterOrder(billId: string, session: number): Promise<Reread>;
   heldOrders(): readonly { id: string; partyId?: string | null }[];
   counterExpectedEdit(billId: string): BillEditExpected | null;
-  /** The listing the Counter's basket adjusts (`adjustableListing`). */
   counterListing(): StoredLines | null;
-  /** The Counter order's discounts as last read, with their revision, and its set menus. */
   counterOrderRead(billId: string): {
     read: { revision: number; discounts: readonly PendingDiscountView[] } | undefined;
     setMenus: BillSetMenuState | undefined;
@@ -143,6 +141,12 @@ interface ItemCancellationHost {
 
 export class ItemCancellation {
   constructor(private readonly host: ItemCancellationHost) {}
+
+  #sentCounterCancel?: CancellationScope;
+
+  get waitingForCounterCancel(): boolean {
+    return this.#sentCounterCancel !== undefined && this.#counterOrderHeld(this.#sentCounterCancel);
+  }
 
   cancellationCurrent(open: CancellationScope): boolean {
     return open.counter !== undefined
@@ -166,8 +170,6 @@ export class ItemCancellation {
     return open.counter !== undefined && this.#holdsLoad({ ...open, load: open.counter.load });
   }
 
-  /** The Counter is shown, for the same api and session, its basket still holding the stored order
-   * `billId` as loaded at `load`. */
   counterOrderCurrent(open: CounterLoad): boolean {
     return this.host.counterShown && this.#holdsLoad(open);
   }
@@ -519,8 +521,6 @@ export class ItemCancellation {
     await this.#applyItemCancellation(open, choice, command);
   }
 
-  /** The stop's button: the cancel the box said would close the bill, sent again as it was, saying
-   * it may. */
   async onCancelItemConfirm(event: Event): Promise<void> {
     event.stopPropagation();
     const open = this.host.cancellingItem;
@@ -545,6 +545,7 @@ export class ItemCancellation {
     this.host.cancellingItem = { ...open, busy: true, refusal: "", refusalField: null };
     const limit = limited(TABLE_REQUEST_LIMIT_MS);
     try {
+      if (open.counter !== undefined) this.#sentCounterCancel = open;
       const answer = await this.host.resend(
         (signal) =>
           open.selected
@@ -622,11 +623,11 @@ export class ItemCancellation {
         approver?.personId,
       );
     } finally {
+      if (this.#sentCounterCancel === open) this.#sentCounterCancel = undefined;
       limit.done();
     }
   }
 
-  /** `closed`: the cancellation issued the order's invoice, so the basket lets it go. */
   async #refreshCounterOrder(billId: string, session: number, closed: boolean): Promise<void> {
     if (!closed) {
       await this.host.reloadCounterOrder(billId, session);
@@ -738,7 +739,6 @@ export class ItemCancellation {
     }
   }
 
-  /** Of `ids`, the dishes the Counter's basket lists for `billId` and can adjust. */
   counterListed(billId: string, ids: readonly string[]): string[] {
     const listing = this.host.counterListing();
     if (listing?.orderId !== billId) return [];

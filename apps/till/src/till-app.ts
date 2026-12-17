@@ -1,4 +1,5 @@
 import { TillCounterBillPay } from "./screens/till-counter-bill-pay.js";
+import { beforeFloor } from "./till-tab-switch.js";
 import { TillLateSend } from "./screens/till-late-send.js";
 import { BillPaymentChecks } from "./state/bill-payment-checks.js";
 import { BillPaymentResults } from "./state/bill-payment-results.js";
@@ -7846,12 +7847,14 @@ export class TillApp extends LitElement {
                               !this.#deviceNavigation()?.floorZoneIds.includes(zone)
                             )
                               return;
-                            this.#requestLeave(() => {
-                              this.#floorZoneChoice += 1;
-                              this.floorAllZones = zone === null;
-                              if (zone !== null) this.floorReturnZoneId = zone;
-                              this.#onTabSelect("floor");
-                            });
+                            this.#requestLeave(
+                              beforeFloor(this, this.#itemCancellation, () => {
+                                this.#floorZoneChoice += 1;
+                                this.floorAllZones = zone === null;
+                                if (zone !== null) this.floorReturnZoneId = zone;
+                                this.#onTabSelect("floor");
+                              }),
+                            );
                           }}
                           .allowedZoneCount=${this.deviceZoneSelection?.zones.length}
                           .floorKitchenRows=${floorKitchenRows(this.profileKitchenScreen, this.#affordanceList, this.#kitchenEntryCounts.counts)}
@@ -7923,13 +7926,13 @@ export class TillApp extends LitElement {
                               (!e.detail.counterFloor || this.showCounterFloor)
                             )
                               return;
-                            this.#requestLeave(() =>
-                              this.#onTabSelect(
-                                e.detail.screen,
-                                false,
-                                false,
-                                e.detail.counterFloor,
-                              ),
+                            const { screen, counterFloor } = e.detail;
+                            const open = () =>
+                              this.#onTabSelect(screen, false, false, counterFloor);
+                            this.#requestLeave(
+                              screen === "floor"
+                                ? beforeFloor(this, this.#itemCancellation, open)
+                                : open,
                             );
                           }}
                         >

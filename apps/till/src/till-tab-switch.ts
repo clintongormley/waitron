@@ -1,3 +1,4 @@
+import type { ItemCancellation } from "./screens/item-cancellation.js";
 import type { TillCounterScreen } from "./screens/till-counter-screen.js";
 import type { LitElement } from "lit";
 import { navigationGuardFor, type NavigationLeave } from "@waitron/ui";
@@ -134,13 +135,35 @@ export function parksOnLeave(counter: TillCounterScreen): boolean {
   );
 }
 
-export function leaveCounterBasket(counter: TillCounterScreen): void {
+export function beforeFloor(
+  host: LitElement,
+  cancellation: ItemCancellation,
+  open: () => void,
+): () => void {
+  return () => {
+    const counter = host.shadowRoot?.querySelector("till-counter-screen");
+    // Cancel retries and refreshes only while the same basket visit is loaded.
+    if (
+      !counter ||
+      counter.paidPane ||
+      !parksOnLeave(counter) ||
+      cancellation.waitingForCounterCancel
+    )
+      return open();
+    if (!counter.orderInFlight) leaveCounterBasket(counter, open);
+  };
+}
+
+export function leaveCounterBasket(
+  counter: TillCounterScreen,
+  returnToCounter = () => counter.returnToOverview(),
+): void {
   const name = parksOnLeave(counter) ? "park-order" : "new-sale";
   counter.dispatchEvent(
     new CustomEvent(name, {
       bubbles: true,
       composed: true,
-      detail: { returnToCounter: () => counter.returnToOverview() },
+      detail: { returnToCounter },
     }),
   );
 }

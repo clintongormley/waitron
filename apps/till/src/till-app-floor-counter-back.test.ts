@@ -872,6 +872,26 @@ async function idleBasket(parkOrder: ReturnType<typeof vi.fn>) {
   return { el, store, api, idle, product: products[0]! };
 }
 
+it("waits for the park before leaving Counter for Floor and keeps a refused basket open", async () => {
+  const answer = deferred<{ orderNumber: number }>();
+  const parkOrder = vi
+    .fn()
+    .mockRejectedValueOnce({ code: "service_zone.closed" })
+    .mockReturnValueOnce(answer.promise);
+  const { el, store } = await idleBasket(parkOrder);
+  emit(shell(el), "select-floor-zone", null);
+  await flush(el);
+  expect(parkOrder).toHaveBeenCalledOnce();
+  expect(counter(el)?.store.lines).toHaveLength(1);
+  emit(shell(el), "screen-select", { screen: "floor" });
+  await flush(el);
+  expect(floor(el)).toBeNull();
+  answer.resolve({ orderNumber: 5 });
+  await expect.poll(() => floor(el)).toBeTruthy();
+  expect(parkOrder).toHaveBeenCalledTimes(2);
+  expect(store.lines).toHaveLength(0);
+});
+
 it.each(["idle expiry", "sign-out"])(
   "locks immediately and parks unsent Counter dishes once on %s",
   async (exit) => {
