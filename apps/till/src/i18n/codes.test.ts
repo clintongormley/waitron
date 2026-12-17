@@ -618,7 +618,7 @@ it("explains a card reader a bill payment cannot use, in both languages, naming 
 });
 
 it.each([
-  ["en", "You do not have permission to do that."],
+  ["en", "You don't have permission to do that."],
   ["es", "No tienes permiso para hacer eso."],
   ["ca-ES", "No tens permís per fer-ho."],
   ["ca-ES-valencia", "No tens permís per a fer-ho."],

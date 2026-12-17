@@ -346,7 +346,7 @@ it.each([true, false])("Remove past a limit, approved: %s", async (allowed) => {
   });
   expect(el.shadowRoot!.querySelector("[data-discount-approval]")).toBeNull();
   if (!allowed) {
-    expect(appRefusal(el)!.textContent).toContain("You do not have permission to do that.");
+    expect(appRefusal(el)!.textContent).toContain("You don't have permission to do that.");
     expect(footRows(order.shadowRoot!)).toHaveLength(2);
     return;
   }

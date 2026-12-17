@@ -316,7 +316,7 @@ export const gl: Record<AeatCertificateKey, string> = {
     "Este abono anulou un tícket ao convertelo nunha factura completa. Cando o tícket e a factura completa consten na AEAT, substitúe aquí o abono. Se Waitron non pode corrixilos, decide a asesoría fiscal.",
   "fiscal_filing.put_right.none.reissued":
     "A AEAT rexeitou a factura completa {invoice} creada a partir do tícket {receipt}. Waitron non pode corrixila. A asesoría fiscal decide que emitir.",
-  "fiscal_filing.refused.signed_out": "A sesión está pechada.",
+  "fiscal_filing.refused.signed_out": "Non iniciaches sesión.",
   "fiscal_filing.refused.admin": "Só un administrador pode facer esta corrección.",
   "fiscal_filing.refused.fresh_sign_in":
     "Waitron precisa que volvas iniciar sesión antes do envío.",

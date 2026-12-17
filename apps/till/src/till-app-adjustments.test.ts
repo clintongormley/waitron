@@ -1244,7 +1244,7 @@ describe("till-app: a refused adjustment", () => {
   it.each([
     [
       { code: "authorization.not_permitted", permission: "adjustment.apply" },
-      "You do not have permission to do that.",
+      "You don't have permission to do that.",
     ],
     [
       { code: "adjustment.approval_required", approval: "reason" },

@@ -3352,7 +3352,7 @@ describe("sending", () => {
   });
 
   it.each([
-    [false, "authorization.not_permitted", "You do not have permission to do that."],
+    [false, "authorization.not_permitted", "You don't have permission to do that."],
     [false, "give_back.refund_failed", codeMessage("give_back.refund_failed", "en")],
     [
       true,

@@ -314,7 +314,7 @@ const en = {
     "This is the credit that cancelled a receipt when it was made a full invoice. Once the tax agency holds both the receipt and the full invoice, replace this credit here; if Waitron cannot put them right, your tax adviser decides.",
   "fiscal_filing.put_right.none.reissued":
     "The tax agency refused full invoice {invoice}, made from receipt {receipt}. Waitron cannot put it right; your tax adviser decides what to issue.",
-  "fiscal_filing.refused.signed_out": "You are signed out.",
+  "fiscal_filing.refused.signed_out": "You are not logged in.",
   "fiscal_filing.refused.admin":
     "Only an administrator can fix this. Sign in as one with the button below.",
   "fiscal_filing.refused.fresh_sign_in":
@@ -749,7 +749,7 @@ const es: Record<AeatCertificateKey, string> = {
     "Este es el abono que anuló un tique al pasarlo a factura completa. Cuando la Agencia Tributaria tenga el tique y la factura, sustituye aquí este abono; si Waitron no puede corregirlos, tu asesor fiscal decide.",
   "fiscal_filing.put_right.none.reissued":
     "La Agencia Tributaria rechazó la factura {invoice}, hecha a partir del tique {receipt}. Waitron no puede corregirla; tu asesor fiscal decide qué emitir.",
-  "fiscal_filing.refused.signed_out": "Se ha cerrado tu sesión.",
+  "fiscal_filing.refused.signed_out": "No has iniciado sesión.",
   "fiscal_filing.refused.admin":
     "Solo un administrador puede corregirlo. Inicia sesión como administrador con el botón de abajo.",
   "fiscal_filing.refused.fresh_sign_in":
@@ -870,7 +870,11 @@ export const AEAT_CERTIFICATE_STRINGS = {
   en,
   es,
   "gl-ES": gl,
-  "ca-ES": { "nav.fiscal_filing": "Enviament fiscal", "fiscal_filing.title": "Enviament fiscal" },
+  "ca-ES": {
+    "nav.fiscal_filing": "Enviament fiscal",
+    "fiscal_filing.title": "Enviament fiscal",
+    "fiscal_filing.refused.signed_out": "No has iniciat la sessió.",
+  },
 };
 
 registerCatalogue(AEAT_CERTIFICATE_STRINGS);
