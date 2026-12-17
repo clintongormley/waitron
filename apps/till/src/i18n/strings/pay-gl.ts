@@ -238,7 +238,7 @@ export const galicianPay = {
   "bill_pay.taken_off_on": "Descontado en {number}",
   "bill_pay.taken_on_reader": "{amount} con tarxeta en {reader}",
   "bill_pay.tendered": "Efectivo recibido",
-  "bill_pay.tendered_invalid": "O importe non é válido.",
+  "bill_pay.tendered_invalid": "Máis de 0, ata 2 decimais.",
   "bill_pay.tendered_short": "O importe é inferior ao total do pagamento.",
   "bill_pay.ticket_unread": "Rexistrouse o pagamento. Non se puido cargar o tícket.",
   "bill_pay.tip": "Propina",

@@ -375,13 +375,10 @@ it("opens Cash from Pay at the bill's amount, with nothing chosen", async () => 
   expect(giveBack(el)).toBe(`${t("bill_pay.change")} –`);
   expect(foot(el).disabled).toBe(false);
   expect(text(foot(el))).toBe(t("bill_pay.take"));
-  expect(cashField(el).required).toBe(true);
-  const top = keyBoxes(el)[0]!.top;
   foot(el).click();
   await el.updateComplete;
   expect(cashField(el).error).toBe(t("amount.required"));
   await expect.poll(deepActive).toBe(cashField(el).shadowRoot!.querySelector("input"));
-  expect(keyBoxes(el)[0]!.top).toBe(top);
   expect(foot(el).disabled).toBe(true);
 });
 

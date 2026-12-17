@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { LitElement, nothing } from "lit";
 import { currentLocale, setLocale, t } from "../i18n/t.js";
-import { CashPayHost, cashCheck } from "./cash-pay.js";
+import { CashPayHost, cashCheck, cashPayStyles } from "./cash-pay.js";
 import { cleanupWidgets, mountWidget } from "./test-helpers.js";
 import {
   cashField,
@@ -33,6 +33,7 @@ describe("cashCheck", () => {
 
 /** A bare host for the Cash screen, so its check can be read with cash chosen as a person would. */
 class CashHostTest extends LitElement {
+  static override styles = [cashPayStyles];
   readonly cash = new CashPayHost(this);
   override render() {
     return this.cash.shown
@@ -86,6 +87,11 @@ describe("CashPayHost's check of the cash chosen", () => {
     const { el } = await mountWidget<CashHostTest>("cash-host-test", {});
     el.cash.open(undefined);
     await el.updateComplete;
+    expect(cashField(el)!.hasAttribute("required")).toBe(true);
+    const key = el
+      .shadowRoot!.querySelector("till-numeric-pad")!
+      .shadowRoot!.querySelector("[data-key]")!;
+    const top = key.getBoundingClientRect().top;
     if (value) await typeCash(el, value);
     expect(cashFoot(el).disabled).toBe(false);
     expect(cashField(el)!.error).toBe("");
@@ -93,10 +99,12 @@ describe("CashPayHost's check of the cash chosen", () => {
     expect(cashField(el)!.error).toBe(t(message));
     expect(cashFoot(el).disabled).toBe(true);
     await expect.poll(deepActive).toBe(cashField(el)!.shadowRoot!.querySelector("input"));
+    expect(key.getBoundingClientRect().top).toBe(top);
     cashTiles(el)[0]!.click();
     await el.updateComplete;
     expect(cashField(el)!.error).toBe("");
     expect(cashFoot(el).disabled).toBe(false);
+    expect(key.getBoundingClientRect().top).toBe(top);
     expect(el.cash.toSend("80.52")).toBe("80.52");
   });
 
