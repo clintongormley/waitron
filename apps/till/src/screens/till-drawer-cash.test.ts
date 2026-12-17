@@ -58,47 +58,51 @@ async function enterAmount(dialog: HTMLElement, amount: string) {
   }
 }
 
-it("Spanish zero and 2412,30 fit beside € at 667 × 375 at 200%", async () => {
-  const root = document.documentElement.style;
-  const previous = root.fontSize;
-  try {
-    await pageAt(667, 375);
-    root.fontSize = "32px";
-    await usePhoneFont();
-    setLocale("es-ES");
-    const { el } = await mountWidget<HTMLElementTagNameMap["till-drawer-cash"]>(
-      "till-drawer-cash",
-      { printerId: "bar" },
-    );
-    await choose(el, 1);
-    const { typed, field } = await amountScreen(el);
-    const sign = field.shadowRoot!.querySelector('[part="currency"]')!;
-    await document.fonts.ready;
-    const context = document.createElement("canvas").getContext("2d")!;
-    for (const expected of ["0,00", "2412,30", "123456789012,30"]) {
-      if (expected !== "0,00") {
-        typed.select();
-        await userEvent.keyboard(expected.replace(",", "."));
+it.each(["phone", "wide"])(
+  "Spanish zero and 2412,30 fit beside € at 667 × 375 at 200 percent in the %s font",
+  async (font) => {
+    const root = document.documentElement.style;
+    const previous = root.fontSize;
+    try {
+      await pageAt(667, 375);
+      root.fontSize = "32px";
+      if (font === "phone") await usePhoneFont();
+      setLocale("es-ES");
+      const { el } = await mountWidget<HTMLElementTagNameMap["till-drawer-cash"]>(
+        "till-drawer-cash",
+        { printerId: "bar" },
+      );
+      await choose(el, 1);
+      if (font === "wide") el.style.setProperty("--wt-font-family", WIDE_FONT);
+      const { typed, field } = await amountScreen(el);
+      const sign = field.shadowRoot!.querySelector('[part="currency"]')!;
+      await document.fonts.ready;
+      const context = document.createElement("canvas").getContext("2d")!;
+      for (const expected of ["0,00", "2412,30", "123456789012,30"]) {
+        if (expected !== "0,00") {
+          typed.select();
+          await userEvent.keyboard(expected.replace(",", "."));
+        }
+        expect(typed.value || typed.placeholder).toBe(expected);
+        await vi.waitFor(() => {
+          const style = getComputedStyle(typed);
+          context.font = `${style.fontWeight} ${style.fontSize} ${style.fontFamily}`;
+          const content = inputContentBox(typed);
+          const right = content.left + context.measureText(expected).width;
+          const box = sign.getBoundingClientRect();
+          expect(right).toBeLessThanOrEqual(content.right + 1);
+          expect(right).toBeLessThanOrEqual(box.left + 1);
+          expect(box.right).toBeLessThanOrEqual(field.getBoundingClientRect().right);
+          expect(box.width).toBeGreaterThan(0);
+          expect(getComputedStyle(sign).fontSize).toBe(getComputedStyle(typed).fontSize);
+        });
       }
-      expect(typed.value || typed.placeholder).toBe(expected);
-      await vi.waitFor(() => {
-        const style = getComputedStyle(typed);
-        context.font = `${style.fontWeight} ${style.fontSize} ${style.fontFamily}`;
-        const content = inputContentBox(typed);
-        const right = content.left + context.measureText(expected).width;
-        const box = sign.getBoundingClientRect();
-        expect(right).toBeLessThanOrEqual(content.right + 1);
-        expect(right).toBeLessThanOrEqual(box.left + 1);
-        expect(box.right).toBeLessThanOrEqual(field.getBoundingClientRect().right);
-        expect(box.width).toBeGreaterThan(0);
-        expect(getComputedStyle(sign).fontSize).toBe(getComputedStyle(typed).fontSize);
-      });
+    } finally {
+      root.fontSize = previous;
+      await resetPage();
     }
-  } finally {
-    root.fontSize = previous;
-    await resetPage();
-  }
-});
+  },
+);
 
 it.each([
   [390, 844, "en-GB", 200],

@@ -670,7 +670,7 @@ Set `back-disabled` while the editor is saving. The `action` slot holds a named 
 `wrap-heading` when a long title should wrap onto more lines rather than be cut short; the title
 then leaves the same width clear on each side for the Back button and a short label, and its words
 are balanced across the lines they take (`text-wrap: balance`).
-When the bar’s inner width is less than 17 times the title font size, the default title and subtitle
+When the bar’s width is less than 18.7 times the title font size, the default title and subtitle
 wrap without moving the controls down. Set `single-line` on Order to prevent automatic wrapping.
 `focusHeading()` focuses the heading without making it a Tab stop.
 Style `::part(bar)` when the approved screen uses the Back control on a transparent surface.

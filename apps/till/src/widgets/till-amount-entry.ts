@@ -318,7 +318,7 @@ export function centeredAmountColumnStyles(layout: string, entry: string) {
           calc(var(--wt-font-size-payment-amount) - var(--wt-space-1) / 2),
           calc(
             (var(--wt-amount-entry-field-column) - var(--wt-space-6)) /
-              (0.68 * var(--amount-places))
+              (0.74 * var(--amount-places))
           )
         );
       }

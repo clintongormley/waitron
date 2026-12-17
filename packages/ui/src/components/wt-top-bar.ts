@@ -12,12 +12,15 @@ export class WtTopBar extends LitElement {
     css`
       :host {
         display: block;
+        container: top-bar / inline-size;
+        /* Measure the query in title sizes without enlarging slotted actions. */
+        line-height: var(--wt-font-size-lg);
       }
 
       header {
         display: grid;
+        line-height: normal;
         container-type: inline-size;
-        font-size: var(--wt-font-size-lg);
         grid-template-columns: minmax(min-content, 1fr) minmax(0, max-content) minmax(
             min-content,
             1fr
@@ -94,15 +97,22 @@ export class WtTopBar extends LitElement {
         text-wrap: balance;
       }
 
-      @container (width < 17em) {
-        :host(:not([single-line], [wrap-heading])) :is(.title, .subtitle) {
-          text-wrap: balance;
-          overflow-wrap: anywhere;
+      @container top-bar (width < 18.7lh) {
+        :host(:not([single-line], [wrap-heading])) header {
+          grid-template-rows: calc(
+              var(--wt-tap-min) + var(--wt-space-3) - var(--wt-field-line-width)
+            ) auto;
+          row-gap: 0;
         }
 
-        :host(:not([single-line], [wrap-heading])) :is(.back, .action) {
-          align-self: start;
-          margin-block-start: calc((var(--wt-space-3) - var(--wt-field-line-width)) / 2);
+        :host(:not([single-line], [wrap-heading])) h2 {
+          grid-column: 2;
+          grid-row: 1 / 3;
+        }
+
+        :host(:not([single-line], [wrap-heading])) :is(.title, .subtitle) {
+          overflow-wrap: anywhere;
+          text-wrap: balance;
         }
       }
 
@@ -139,7 +149,6 @@ export class WtTopBar extends LitElement {
   @property({ attribute: "close-label" }) closeLabel: string | null = "";
   @property({ type: Boolean, attribute: "back-disabled" }) backDisabled = false;
   @property({ type: Boolean, attribute: "wrap-heading", reflect: true }) wrapHeading = false;
-
   @property({ type: Boolean, attribute: "single-line", reflect: true }) singleLine = false;
 
   focusHeading(): void {

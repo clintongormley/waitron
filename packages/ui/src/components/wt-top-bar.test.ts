@@ -1,4 +1,4 @@
-import { afterAll, afterEach, beforeAll, describe, expect, test, vi } from "vitest";
+import { afterAll, afterEach, beforeAll, describe, expect, onTestFinished, test, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { cleanup, host, loadPhoneFont, mountInShadowRoot, PHONE_FONT } from "../test-helpers.js";
 import { mountThemed } from "../a11y-helpers.js";
@@ -217,7 +217,7 @@ test("focusHeading puts focus on the heading without making it a Tab stop", asyn
   expect(heading.hasAttribute("tabindex")).toBe(false);
 });
 
-describe("a wrapping heading at 390 px, in the phone font", () => {
+describe("a wrapping heading in the phone font", () => {
   let phoneFont: FontFace;
   beforeAll(async () => {
     phoneFont = await loadPhoneFont();
@@ -226,50 +226,63 @@ describe("a wrapping heading at 390 px, in the phone font", () => {
     document.fonts.delete(phoneFont);
   });
 
-  test.each([125, 130, 200])(
-    "large titles fit between Back and actions at 390 px, %i%%",
-    async (scale) => {
-      const bar = (await mountThemed(
-        `<wt-top-bar back-label="Back" heading="Pay">
+  test.each([
+    [390, 125],
+    [390, 130],
+    [390, 200],
+    [412, 130],
+    [430, 125],
+  ])("large titles fit between Back and actions at %i px, %i percent", async (width, scale) => {
+    const bar = (await mountThemed(
+      `<wt-top-bar single-line back-label="Back" heading="Pay">
         <wt-icon-button slot="action" icon="check" label="Equipment"></wt-icon-button>
       </wt-top-bar>`,
-        "light",
-      )) as WtTopBar;
-      host.style.inlineSize = "390px";
-      bar.style.setProperty("--wt-font-family", PHONE_FONT);
+      "light",
+    )) as WtTopBar;
+    host.style.inlineSize = width + "px";
+    bar.style.setProperty("--wt-font-family", PHONE_FONT);
+    if (scale === 200) {
+      const root = document.documentElement.style;
+      const previous = root.fontSize;
+      onTestFinished(() => {
+        root.fontSize = previous;
+      });
+      root.fontSize = "32px";
+    } else {
       bar.style.setProperty("--wt-font-size-lg", Math.round((18 * scale) / 100) + "px");
       bar.style.setProperty("--wt-font-size-sm", Math.round((14 * scale) / 100) + "px");
-      const back = bar.shadowRoot!.querySelector<HTMLElement>(".back-label")!;
-      const action = bar.querySelector("[slot=action]")!;
-      const positions = () =>
-        [back, action].map((el) => {
-          const { x, y } = el.getBoundingClientRect();
-          return [x, y];
-        });
-      const before = positions();
-      bar.heading = "Enter the amount of cash in the drawer";
-      bar.subtitle = "The drawer at the far end of the bar";
-      await bar.updateComplete;
-      for (const part of bar.shadowRoot!.querySelectorAll(".title, .subtitle")) {
-        expect(part.scrollWidth).toBe(part.clientWidth);
-        const range = document.createRange();
-        range.selectNodeContents(part.querySelector("slot") ?? part);
-        for (const line of range.getClientRects()) {
-          expect(line.left).toBeGreaterThan(back.getBoundingClientRect().right);
-          expect(line.right).toBeLessThan(action.getBoundingClientRect().left);
-          expect(line.bottom).toBeLessThanOrEqual(bar.getBoundingClientRect().bottom + 1);
-        }
+    }
+    const back = bar.shadowRoot!.querySelector<HTMLElement>(".back-label")!;
+    const action = bar.querySelector("[slot=action]")!;
+    const positions = () =>
+      [back, action].map((el) => {
+        const { x, y } = el.getBoundingClientRect();
+        return [x, y];
+      });
+    const before = positions();
+    bar.singleLine = false;
+    bar.heading = "Enter the amount of cash in the drawer";
+    bar.subtitle = "The drawer at the far end of the bar";
+    await bar.updateComplete;
+    for (const part of bar.shadowRoot!.querySelectorAll(".title, .subtitle")) {
+      expect(part.scrollWidth).toBe(part.clientWidth);
+      const range = document.createRange();
+      range.selectNodeContents(part.querySelector("slot") ?? part);
+      for (const line of range.getClientRects()) {
+        expect(line.left).toBeGreaterThan(back.getBoundingClientRect().right);
+        expect(line.right).toBeLessThan(action.getBoundingClientRect().left);
+        expect(line.bottom).toBeLessThanOrEqual(bar.getBoundingClientRect().bottom + 1);
       }
-      expect(back.scrollWidth).toBe(back.clientWidth);
-      expect(positions()).toEqual(before);
-      bar.singleLine = true;
-      bar.innerHTML =
-        '<span slot="title">An unusually long name for a table by the front door</span>';
-      await bar.updateComplete;
-      const title = bar.shadowRoot!.querySelector(".title")!;
-      expect(title.scrollWidth).toBeGreaterThan(title.clientWidth);
-    },
-  );
+    }
+    expect(back.scrollWidth).toBe(back.clientWidth);
+    expect(positions()).toEqual(before);
+    bar.singleLine = true;
+    bar.innerHTML =
+      '<span slot="title">An unusually long name for a table by the front door</span>';
+    await bar.updateComplete;
+    const title = bar.shadowRoot!.querySelector(".title")!;
+    expect(title.scrollWidth).toBeGreaterThan(title.clientWidth);
+  });
 
   test.each([
     ["Mark the bill unpaid"],
