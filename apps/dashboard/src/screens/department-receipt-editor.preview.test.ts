@@ -88,7 +88,19 @@ it("keeps the last paper when the newest preview refuses, then recovers without 
   api.putDepartmentReceipt.mockRejectedValueOnce({ code: "server.internal" });
   await userEvent.click(page.elementLocator(receiptSave(el)));
   await expect.poll(() => receiptRoot(el).querySelector("wt-form-actions")!.error).not.toBe("");
+  await editReceipt(el, "footerMessage-es-ES", "Again");
+  await expect.poll(() => receiptRoot(el).querySelector(".preview [role=alert]")).toBeNull();
+});
+it("retries the unchanged draft without dropping the Save refusal", async () => {
+  const { el, api } = await mountReceiptEditor();
   const root = receiptRoot(el);
+  await expect.poll(() => root.querySelector(".paper")).toBeTruthy();
+  api.previewReceiptDraft.mockRejectedValueOnce({ code: "server.internal" });
+  api.putDepartmentReceipt.mockRejectedValueOnce({ code: "server.internal" });
+  await editReceipt(el, "email", "draft@example.com");
+  await userEvent.click(page.elementLocator(receiptSave(el)));
+  await expect.poll(() => root.querySelector("wt-form-actions")!.error).not.toBe("");
+  await expect.poll(() => root.querySelector(".preview [role=alert]")).toBeTruthy();
   const savedError = root.querySelector("wt-form-actions")!.error;
   const failedDraft = api.previewReceiptDraft.mock.lastCall;
   api.previewReceiptDraft.mockResolvedValueOnce(preview("Retried"));
@@ -100,8 +112,6 @@ it("keeps the last paper when the newest preview refuses, then recovers without 
   expect(root.querySelector("wt-form-actions")!.error).toBe(savedError);
   expect(api.putDepartmentReceipt).toHaveBeenCalledOnce();
   expect(root.querySelector(".preview [data-first-read-failed]")).toBeNull();
-  await editReceipt(el, "footerMessage-es-ES", "Again");
-  await expect.poll(() => receiptRoot(el).querySelector(".preview [role=alert]")).toBeNull();
 });
 it("keeps the chosen preview language and width through typed text and passive live snapshots", async () => {
   const { el, api, app } = await mountReceiptEditor();

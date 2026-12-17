@@ -1194,7 +1194,8 @@ describe("the status watcher's read alerts", () => {
 
   describe("one failed-load panel for the reads that cannot reach the box", () => {
     const down = { code: "connection.failed" };
-    const SETTINGS_OFF = {
+    const SETTINGS_OFF: StreamSettingsView = {
+      revision: null,
       isPrimary: true,
       configured: false,
       bucket: null,
@@ -1233,6 +1234,30 @@ describe("the status watcher's read alerts", () => {
       await flush(el);
       return { api, el };
     }
+
+    it("retries failed refreshes together without repeating or losing the refused action", async () => {
+      const { el, api } = await mountReads(
+        {
+          getStreamSettings: vi.fn().mockResolvedValue(SETTINGS_OFF),
+          runBackupNow: vi.fn().mockRejectedValue({ code: "backup.run_in_progress" }),
+        },
+        ENABLED,
+      );
+      vi.mocked(api.getBackupStatus).mockRejectedValue(down);
+      vi.mocked(api.getStreamSettings).mockRejectedValue(down);
+      q(el, "[data-test=run-now]")!.click();
+      await vi.waitFor(() => expect(failedPanels(el)).toEqual([`page: ${unreachable()}`]));
+      await flush(el);
+      expect(q(el, "[data-test=run-now]")!.previousElementSibling!.textContent).toBe(
+        codeMessage("backup.run_in_progress"),
+      );
+      vi.mocked(api.getBackupStatus).mockResolvedValue(ENABLED);
+      vi.mocked(api.getStreamSettings).mockResolvedValue(SETTINGS_OFF);
+      groupRetry(el)!.click();
+      await vi.waitFor(() => expect(failedPanels(el)).toEqual([]));
+      expect(api.runBackupNow).toHaveBeenCalledOnce();
+      expect(alertText(el)).toBe(codeMessage("backup.run_in_progress"));
+    });
 
     it("puts the status's lone unreachable read in the panel at the top, keeps the bucket copy's own failure apart, and Try again reads only the status", async () => {
       const { api, el } = await mountReads({
@@ -1486,7 +1511,9 @@ describe("the status watcher's read alerts", () => {
     await flush(el);
     vi.mocked(api.getBackupStatus).mockRejectedValue({ code: "connection.failed" });
     api.liveData.invalidate([{ type: "backup_status" }]);
-    await vi.waitFor(() => expect(alertText(el)?.trim()).toBe(codeMessage("connection.failed")));
+    await vi.waitFor(() =>
+      expect(alertText(el)?.trim()).toBe(readStateCopy(currentLocale()).unreachable),
+    );
     return el;
   }
 
@@ -1517,14 +1544,14 @@ describe("the status watcher's read alerts", () => {
     api.liveData.invalidate([{ type: "backup_status" }]);
     await vi.waitFor(() => expect(api.getBackupStatus).toHaveBeenCalledTimes(readsBeforeApply + 1));
     await flush(el);
-    expect(alertText(el)?.trim()).toBe(codeMessage("connection.failed"));
+    expect(alertText(el)?.trim()).toBe(readStateCopy(currentLocale()).unreachable);
   });
 
   async function enterEditAfterAFailedRead(api: DashboardApi): Promise<BackupScreen> {
     const el = await mountThenFailARead(api);
     q(el, "[data-test=edit-settings]")!.click();
     await vi.waitFor(() => expect(q(el, "[data-test=save-settings]")).not.toBeNull());
-    expect(alertText(el)?.trim()).toBe(codeMessage("connection.failed"));
+    expect(alertText(el)?.trim()).toBe(readStateCopy(currentLocale()).unreachable);
     return el;
   }
 
@@ -1552,7 +1579,7 @@ describe("the status watcher's read alerts", () => {
     api.liveData.invalidate([{ type: "backup_status" }]);
     await vi.waitFor(() => expect(api.getBackupStatus).toHaveBeenCalledTimes(readsBeforeSave + 1));
     await flush(el);
-    expect(alertText(el)?.trim()).toBe(codeMessage("connection.failed"));
+    expect(alertText(el)?.trim()).toBe(readStateCopy(currentLocale()).unreachable);
   });
 
   it("keeps the failed-read alert through Edit and Cancel edit", async () => {
@@ -1561,7 +1588,7 @@ describe("the status watcher's read alerts", () => {
 
     q(el, "[data-test=cancel-edit]")!.click();
     await el.updateComplete;
-    expect(alertText(el)?.trim()).toBe(codeMessage("connection.failed"));
+    expect(alertText(el)?.trim()).toBe(readStateCopy(currentLocale()).unreachable);
   });
 });
 

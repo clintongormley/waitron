@@ -258,7 +258,6 @@ export class BackupScreen extends LitElement {
 
   @property({ attribute: false }) api!: DashboardApi;
   @property({ type: Boolean }) canManage = false;
-  /** The server serves the configuration export only on a box in preparation or live. */
   @property({ attribute: false }) onboardingIntent?: "demo" | "prepare" | "live";
   readonly #queries = new QueryController(
     this,
@@ -278,7 +277,7 @@ export class BackupScreen extends LitElement {
     this,
     () => this.status === undefined && this.refreshError === null,
   );
-  readonly #reads = new BackupReadGroup(this, () => !this.status && this.refreshError?.error, {
+  readonly #reads = new BackupReadGroup(this, () => this.refreshError?.error, {
     status: () => this.#load(),
     pack: () => this.renderRoot.querySelector("dashboard-recovery-pack-card")?.retryRead(),
     stream: () => this.renderRoot.querySelector("dashboard-stream-settings")?.retryRead(),
@@ -290,16 +289,13 @@ export class BackupScreen extends LitElement {
   @state() private folderOn = true;
   @state() private bucket: BucketChoice = "none";
   @state() private folder = "";
-  /** The server refused the folder, and it has not changed since. */
   @state() private folderRefused = false;
   @state() private folderRefusalReason = "";
   @state() private folderScratchRoot = "";
   /** Another bucket's fields. The secret lives in memory only, and is cleared once saved. */
   @state() private custom: CustomBucket = { ...EMPTY_CUSTOM };
-  /** The bucket field the server refused, until that field changes. */
   @state() private customRefused: CustomField | null = null;
   @state() private secretSentRefused = false;
-  /** The server refused to keep the saved secret for this place. */
   @state() private secretDemanded = false;
   /** A refusal naming no field the form shows, for the bottom message until the next submission;
    * `sentence` replaces the code's own message. */
@@ -319,7 +315,6 @@ export class BackupScreen extends LitElement {
   @state() private retainCount = "7";
   @state() private retainDays = "30";
   readonly #feedback = new FormFeedback(this);
-  /** The server refused the retention the boxes hold, and neither box has changed since. */
   @state() private retentionRefused = false;
 
   @state() private submitting = false;
@@ -451,6 +446,7 @@ export class BackupScreen extends LitElement {
       },
     });
     this.#trackArchive();
+    this.actionFailure = null;
     void this.#load();
   }
 
@@ -478,7 +474,6 @@ export class BackupScreen extends LitElement {
 
   async #load(): Promise<void> {
     this.refreshError = null;
-    this.actionFailure = null;
     const query = dashboardQuery(this.api, "getBackupStatus", []);
     try {
       await this.#queries.watch(
@@ -987,8 +982,14 @@ export class BackupScreen extends LitElement {
   override render(): TemplateResult {
     const s = this.status;
     const refresh = this.refreshError;
-    const readFailed = !s && refresh !== null && refresh.code !== "authorization.not_permitted";
-    const alertKey = this.actionFailure?.code ?? (readFailed ? null : (refresh?.code ?? null));
+    const readFailed = refresh !== null && refresh.code !== "authorization.not_permitted";
+    const alertKey = this.actionFailure?.code ?? (readFailed ? null : refresh?.code);
+    const notice =
+      readFailed && !this.#reads.hides("status")
+        ? html`<div class="card read-failed">
+            ${dashboardReadNotice(refresh.error, () => this.#load(), t("backup.status_load_error"))}
+          </div>`
+        : nothing;
     const feedback = alertKey
       ? html`
           ${formMessage(codeMessage(alertKey))}
@@ -998,11 +999,11 @@ export class BackupScreen extends LitElement {
     return html`
       <h1 class="title">${t("backup.title")}</h1>
       <p><a class="guide" href=${guideHref("backups.overview")}>${t("backup.guide")}</a></p>
-      ${this.#reads.notice()}
+      ${this.#reads.notice()} ${s ? notice : nothing}
       ${this.canManage ? html`<div class="card recovery-pack"><dashboard-recovery-pack-card .hideReadFailure=${this.#reads.hides("pack")} @backup-read-failure=${this.#reads.listen.pack} .openRequested=${new URL(location.href).searchParams.get("recovery-pack") === "make"} .api=${this.api} .canManage=${this.canManage} @recovery-pack-make=${() => this.#disarmTurnOff()}></dashboard-recovery-pack-card></div>` : nothing}
       ${this.onboardingIntent === "prepare" || this.onboardingIntent === "live" ? this.#renderConfigurationExport() : nothing}
-      ${readFailed && !this.#reads.hides("status") ? html`<div class="card read-failed">${dashboardReadNotice(refresh!.error, () => this.#load(), t("backup.status_load_error"))}</div>` : s ? this.#renderBody(s, feedback) : refresh === null ? this.#statusRead.render() : nothing}
-      ${!s ? feedback : nothing}
+      ${s ? this.#renderBody(s, feedback) : refresh === null ? this.#statusRead.render() : nothing}
+      ${!s ? notice : nothing} ${!s ? feedback : nothing}
       <dashboard-backup-settings-evidence
         .api=${this.api}
         .open=${this.evidenceOpen}
