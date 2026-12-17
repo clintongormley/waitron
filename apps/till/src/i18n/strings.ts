@@ -2116,9 +2116,9 @@ export const en = {
   "table.move_station": "Move to station…",
   "table.move_to_another_bill": "Move to another bill…",
   "move_station.refused.ticket.already_started":
-    "Work on this item has already started, so it stays where it is",
+    "Work on this item has already started, so it stays where it is.",
   "move_station.refused.ticket.already_started_named":
-    "{name} has already started this item, so it stays where it is",
+    "{name} has already started this item, so it stays where it is.",
   "move_station.refused.working_order.not_open": "This order has been discarded",
   "move_station.refused.working_order.already_collected": "This order has already been handed over",
   "move_station.refused.tab.line_not_found": "This item is no longer on this bill",
@@ -5198,9 +5198,9 @@ export const es: Record<StringKey, string> = {
   "table.move_station": "Cambiar de estación…",
   "table.move_to_another_bill": "Mover a otra cuenta…",
   "move_station.refused.ticket.already_started":
-    "Este artículo ya se ha empezado a preparar, así que se queda donde está",
+    "Este artículo ya se ha empezado a preparar, así que se queda donde está.",
   "move_station.refused.ticket.already_started_named":
-    "{name} ya ha empezado este artículo, así que se queda donde está",
+    "{name} ya ha empezado este artículo, así que se queda donde está.",
   "move_station.refused.working_order.not_open": "Este pedido se ha descartado",
   "move_station.refused.working_order.already_collected": "Este pedido ya se ha entregado",
   "move_station.refused.tab.line_not_found": "Este artículo ya no está en esta cuenta",

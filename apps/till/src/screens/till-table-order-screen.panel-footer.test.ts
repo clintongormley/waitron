@@ -490,6 +490,10 @@ describe("A803 no tab panel", () => {
       ).toBeTruthy();
       const take = q(el, "[data-finish-refusal] [data-take-payment]")!;
       const line = refusal.querySelector(".form-message")!;
+      expect(getComputedStyle(refusal).borderTopWidth).toBe("1px");
+      expect(
+        line.getBoundingClientRect().top - refusal.getBoundingClientRect().top - refusal.clientTop,
+      ).toBe(16);
       expect(take.getBoundingClientRect().top - line.getBoundingClientRect().bottom).toBe(8);
       expect(take.getAttribute("size")).toBe("md");
       expect(refusal.querySelector(".finish-refusal-actions span")).toBeNull();

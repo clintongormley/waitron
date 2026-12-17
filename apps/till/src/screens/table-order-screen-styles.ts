@@ -285,6 +285,7 @@ export const tableOrderScreenStyles = css`
   }
 
   .finish-refusal {
+    border-block-start: 1px solid var(--wt-color-border);
     --wt-form-message-margin: var(--wt-space-4) 0 var(--wt-space-2);
     display: flex;
     flex-direction: column;

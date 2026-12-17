@@ -237,8 +237,8 @@ describe("till-station-choice-dialog", () => {
   it.each([
     [
       "ticket.already_started",
-      "Work on this item has already started, so it stays where it is",
-      "Este artículo ya se ha empezado a preparar, así que se queda donde está",
+      "Work on this item has already started, so it stays where it is.",
+      "Este artículo ya se ha empezado a preparar, así que se queda donde está.",
     ],
     ["working_order.not_open", "This order has been discarded", "Este pedido se ha descartado"],
     [

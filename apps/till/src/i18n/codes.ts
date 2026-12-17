@@ -285,6 +285,13 @@ const CODE_MESSAGES: Record<string, { en: string; es: string } & RegionalStaffTe
     es: "La estación de un plato ya no admite pedidos.",
     "gl-ES": "A estación dun dos pratos xa non admite pedidos.",
   },
+  "department_transfer.not_pending": {
+    en: "This transfer request is no longer pending.",
+    es: "Esta solicitud de traspaso ya no está pendiente.",
+    "ca-ES": "Aquesta sol·licitud de traspàs ja no està pendent.",
+    "ca-ES-valencia": "Esta sol·licitud de traspàs ja no està pendent.",
+    "gl-ES": "Esta solicitude de traspaso xa non está pendente.",
+  },
   "department_transfer.destination_invalid": {
     en: "That destination cannot receive the transfer.",
     es: "Ese destino no puede recibir el traspaso.",

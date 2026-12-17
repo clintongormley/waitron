@@ -244,9 +244,9 @@ export const galicianOrderEntry = {
     "Aínda non se enviou un prato deste pedido. Non se moveu ningún.",
   "move_station.refused.tab.line_not_found": "Este prato xa non está nesta conta",
   "move_station.refused.ticket.already_started":
-    "Xa se comezou a preparar este prato e non se pode mover",
+    "Xa se comezou a preparar este prato e non se pode mover.",
   "move_station.refused.ticket.already_started_named":
-    "{name} xa comezou a preparar este prato e non se pode mover",
+    "{name} xa comezou a preparar este prato e non se pode mover.",
   "move_station.refused.ticket.made_here":
     "Este prato prepárase no punto de venda e non ten un tícket de estación que se poida mover",
   "move_station.refused.ticket.not_sent": "Este prato aínda non se enviou",

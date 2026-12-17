@@ -258,9 +258,9 @@ export const catalanOrderEntry = {
     "Encara no s’ha enviat un plat de la comanda. No se n’ha mogut cap.",
   "move_station.refused.tab.line_not_found": "El plat ja no és en aquest compte",
   "move_station.refused.ticket.already_started":
-    "Ja s’ha començat a preparar el plat i no es pot moure",
+    "Ja s’ha començat a preparar el plat i no es pot moure.",
   "move_station.refused.ticket.already_started_named":
-    "{name} ja ha començat a preparar el plat i no es pot moure",
+    "{name} ja ha començat a preparar el plat i no es pot moure.",
   "move_station.refused.ticket.made_here":
     "El plat es prepara al punt de venda i no té cap tiquet d’estació per moure",
   "move_station.refused.ticket.not_sent": "El plat encara no s’ha enviat",
