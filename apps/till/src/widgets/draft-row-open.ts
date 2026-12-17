@@ -392,7 +392,7 @@ const openedRowStyles = css`
   }
   .draft-family-controls > wt-row-actions .draft-family-row {
     min-height: calc(var(--wt-tap-min) + var(--wt-space-3) - var(--wt-field-line-width));
-    grid-template-columns: fit-content(40%) minmax(0, 1fr) auto;
+    grid-template-columns: minmax(0, 1fr) auto;
     column-gap: 0;
     box-shadow: none;
   }

@@ -87,6 +87,12 @@ describe.each(["en", "es"] as const)("Split quantity %s", (locale) => {
       const firstPortion = assigned.nextElementSibling as HTMLElement;
       const firstRow = firstPortion.getBoundingClientRect();
       expect(firstPortion.hasAttribute("data-draft-portion")).toBe(true);
+      const priceEnd = (row: Element) => {
+        const range = document.createRange();
+        range.selectNodeContents(row.querySelector(".row-price")!);
+        return range.getBoundingClientRect().right;
+      };
+      expect(priceEnd(family)).toBeCloseTo(priceEnd(firstPortion), 0);
       expect(getComputedStyle(firstPortion).paddingInlineStart).toBe("24px");
       expect(getComputedStyle(assigned.assignedElements()[0]!).borderBlockEndWidth).toBe("1px");
       expect(assigned.assignedElements()[0]!.getBoundingClientRect().height).toBeGreaterThanOrEqual(
