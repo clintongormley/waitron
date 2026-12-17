@@ -242,7 +242,7 @@ it("beside the menu, paints the sent section the page colour across the whole or
   const pane = find(el, "[data-draft-pane]");
   const box = panel(el);
   const paneStyle = getComputedStyle(pane);
-  expect(paneStyle.backgroundColor).toBe("rgb(4, 5, 6)");
+  expect(paneStyle.backgroundColor).toBe("rgb(1, 2, 3)");
   expect(getComputedStyle(box).backgroundColor).toBe("rgb(1, 2, 3)");
   const column = pane.getBoundingClientRect();
   const section = box.getBoundingClientRect();
