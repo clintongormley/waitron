@@ -976,6 +976,7 @@ describe("till-guest-bill on a sideways phone", () => {
     fits();
     pad.querySelector<HTMLElement>('[data-key="5"]')!.click();
     await el.updateComplete;
+    await press(el, "[data-guest-tip-done]");
     await measured();
     expect(root(el).querySelector("wt-price-input")!.error).toBe(
       guestBillLabelsFor("en-GB").customShort,
@@ -1236,6 +1237,7 @@ describe("till-guest-bill on a sideways phone", () => {
       // With the line under the field that says the amount is short of the bill.
       pad.shadowRoot!.querySelector<HTMLElement>('[data-key="5"]')!.click();
       await el.updateComplete;
+      await press(el, "[data-guest-tip-done]");
       await measured();
       expect(root(el).querySelector("wt-price-input")!.error).not.toBe("");
       fits();
@@ -1444,6 +1446,7 @@ describe("till-guest-bill on a sideways phone", () => {
         expect(field.error).toBe("");
         const [validKeys, validRow] = [keys(), rowTop()];
         await type(["backspace", "backspace", "9"]);
+        await press(el, "[data-guest-tip-done]");
         expect(field.error).toBe(guestBillLabelsFor(language).customShort);
         expect(keys()).toEqual(validKeys);
         const message = field.shadowRoot!.querySelector('[part="error"]')!;
@@ -1523,6 +1526,7 @@ describe("till-guest-bill on a sideways phone", () => {
         fits();
         pad.querySelector<HTMLElement>('[data-key="5"]')!.click();
         await el.updateComplete;
+        await press(el, "[data-guest-tip-done]");
         await measured();
         expect(root(el).querySelector("wt-price-input")!.error).toBe(
           guestBillLabelsFor(language).customShort,
@@ -1602,6 +1606,7 @@ describe("till-guest-bill on a sideways phone", () => {
         fits();
         pad.querySelector<HTMLElement>('[data-key="5"]')!.click();
         await el.updateComplete;
+        await press(el, "[data-guest-tip-done]");
         await measured();
         expect(root(el).querySelector("wt-price-input")!.error).toBe(
           guestBillLabelsFor(language).customShort,
@@ -1750,7 +1755,7 @@ describe("till-guest-bill's custom amount", () => {
     expect(tile.getAttribute("check-position")).toBe("none");
   });
 
-  it("opens step 3 with the bill, the field, Bill and Tip, the keypad and Done off", async () => {
+  it("opens step 3 with the bill, the field, Bill and Tip, the keypad and Done enabled", async () => {
     const { el } = await custom();
     await press(el, "[data-guest-custom]");
     expect(text(el, "h2")).toBe("How much would you like to pay?");
@@ -1763,7 +1768,7 @@ describe("till-guest-bill's custom amount", () => {
     expect(root(el).querySelector("[data-guest-tip]")).toBeNull();
     expect(root(el).querySelector("[data-guest-skip]")).toBeNull();
     expect(foot(el)).toEqual([
-      { text: "Done", variant: "secondary", disabled: true },
+      { text: "Done", variant: "primary", disabled: false },
       { text: "Back", variant: "ghost", disabled: false },
     ]);
   });
@@ -1781,10 +1786,14 @@ describe("till-guest-bill's custom amount", () => {
     expect(handBacks).toEqual([]);
   });
 
-  it("keeps one Done, off, below the bill, and hands back with no tip at the bill", async () => {
+  it("keeps one Done, off after a failed press below the bill, and hands back with no tip at the bill", async () => {
     const { el, tips, handBacks } = await custom();
     await press(el, "[data-guest-custom]");
     await type(el, "39.1");
+    expect(foot(el)[0]).toMatchObject({ disabled: false });
+    expect(root(el).querySelector("wt-price-input")!.error).toBe("");
+    await press(el, "[data-guest-tip-done]");
+    await vi.waitFor(() => expect(field(el).matches(":focus")).toBe(true));
     expect(foot(el).filter(({ text }) => text === english.tipDone)).toEqual([
       { text: english.tipDone, variant: "secondary", disabled: true },
     ]);
@@ -1796,12 +1805,13 @@ describe("till-guest-bill's custom amount", () => {
     expect(handBacks).toEqual([true]);
   });
 
-  it("says beside the field that an amount below the bill is less than it, and nothing at the bill, above it or empty", async () => {
+  it("marks short and cleared totals after Done and clears the error at or above the bill", async () => {
     const { el } = await custom();
     await press(el, "[data-guest-custom]");
     const error = () => root(el).querySelector("wt-price-input")!.error;
     expect(error()).toBe("");
     await type(el, "39.14");
+    await press(el, "[data-guest-tip-done]");
     expect(error()).toBe(english.customShort);
     expect(foot(el)[0]).toMatchObject({ variant: "secondary", disabled: true });
     await erase(el, 1);
@@ -1814,7 +1824,7 @@ describe("till-guest-bill's custom amount", () => {
     expect(error()).toBe("");
     await erase(el, 2);
     expect(field(el).value).toBe("");
-    expect(error()).toBe("");
+    expect(error()).toBe(english.customInvalid);
   });
 
   it("says an amount below the bill is less than it, in the guest's language", async () => {
@@ -1822,6 +1832,7 @@ describe("till-guest-bill's custom amount", () => {
     await pick(el, "es-ES");
     await press(el, "[data-guest-custom]");
     await type(el, "5");
+    await press(el, "[data-guest-tip-done]");
     expect(root(el).querySelector("wt-price-input")!.error).toBe(
       guestBillLabelsFor("es-ES").customShort,
     );
@@ -1848,6 +1859,7 @@ describe("till-guest-bill's custom amount", () => {
     await el.updateComplete;
     expect(input.value).toBe("45.123");
     expect(text(el, "[data-guest-custom-row]")).toBe("Bill €39.15 Tip €0.00");
+    await press(el, "[data-guest-tip-done]");
     expect(root(el).querySelector("wt-price-input")!.error).toBe(english.customInvalid);
     expect(foot(el)[0]).toMatchObject({ variant: "secondary", disabled: true });
     await press(el, "[data-guest-tip-done]");
@@ -1867,7 +1879,7 @@ describe("till-guest-bill's custom amount", () => {
     await el.updateComplete;
     expect(input.value).toBe("45,");
     expect(root(el).querySelector("wt-price-input")!.error).toBe("");
-    expect(foot(el)[0]).toMatchObject({ disabled: true });
+    expect(foot(el)[0]).toMatchObject({ disabled: false });
     await userEvent.keyboard("5");
     await el.updateComplete;
     expect(foot(el)[0]).toMatchObject({ disabled: false });
@@ -1909,6 +1921,18 @@ describe("till-guest-bill's custom amount", () => {
     expect(handBacks).toEqual([true]);
   });
 
+  it("starts each visit to Other amount with Done enabled", async () => {
+    const { el } = await custom();
+    await press(el, "[data-guest-custom]");
+    await press(el, "[data-guest-tip-done]");
+    const amount = root(el).querySelector("wt-price-input")!;
+    expect(amount.error).toBe("The amount is missing or invalid.");
+    await press(el, "[data-guest-custom-back]");
+    await press(el, "[data-guest-custom]");
+    expect(foot(el)[0]?.disabled).toBe(false);
+    expect(root(el).querySelector("wt-price-input")!.error).toBe("");
+  });
+
   it("goes Back to the percentages and keeps what was typed", async () => {
     const steps: unknown[] = [];
     const { el } = await custom();
@@ -1925,7 +1949,7 @@ describe("till-guest-bill's custom amount", () => {
     expect(steps).toEqual([{ custom: true }, { custom: false }, { custom: true }]);
   });
 
-  it("keeps the typed total when the bill grows above it, turning Done off", async () => {
+  it("keeps the typed total when the bill grows above it, turning Done off after a press", async () => {
     const { el } = await custom();
     await press(el, "[data-guest-custom]");
     await type(el, "40");
@@ -1933,6 +1957,7 @@ describe("till-guest-bill's custom amount", () => {
     el.view = view({ total: "41.00" });
     await el.updateComplete;
     expect(field(el).value).toBe("40");
+    await press(el, "[data-guest-tip-done]");
     expect(foot(el)[0]).toMatchObject({ disabled: true });
   });
 

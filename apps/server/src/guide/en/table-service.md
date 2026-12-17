@@ -1628,8 +1628,8 @@ send or remove any unsent items first. **To pay** shows the amount at the top of
 screen to the guest. **Skip** or the guest's **Done** (**No tip** where a tip is offered) goes on to Pay.
 With tips on and a card method available, **Leave a tip?** opens **Your bill**, with the total and the
 venue's [suggested tips](modules.md#payment-settings). The guest taps a rate to return to Pay,
-which shows the bill and the tip. With **Other amount**, the guest types the total they want to pay
-and taps **Done**. The tip is what they entered above the bill. **Back** from **Other amount** keeps
+which shows the bill and the tip. With **Other amount**, the guest enters the total, including the tip,
+and taps **Done**. **Back** from **Other amount** keeps
 the typed total. On **Your bill**, **Back** returns to the bill, where the guest can choose **No tip**.
 The tip is charged with the card payment that follows. A cash payment takes the bill only, and
 **An amount** drops the tip. With **Split equally** or **Items**, the tip is shared out among the guests.

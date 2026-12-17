@@ -1726,7 +1726,7 @@ cuenta. Gira la pantalla hacia el cliente. **Omitir** o su botón **Listo**
 Si están activadas las propinas y puedes cobrar con tarjeta, **¿Dejar propina?** abre **Su cuenta**
 con el total y las [propinas sugeridas](modules.md#payment-settings) del local. El cliente toca un
 porcentaje para volver a Cobrar, donde ves la cuenta y la propina. Con **Otro importe**, escribe el
-total que quiere pagar y pulsa **Listo**. La propina es lo que supera la cuenta. **Volver** desde
+total con la propina incluida y pulsa **Listo**. **Volver** desde
 **Otro importe** conserva el total escrito. En **Su cuenta**, **Volver** lleva a la cuenta,
 donde el cliente puede elegir **Sin propina**. La propina se cobra con el pago con tarjeta que
 sigue. Un pago en efectivo cobra solo la cuenta, y **Una cantidad** quita la propina. Con

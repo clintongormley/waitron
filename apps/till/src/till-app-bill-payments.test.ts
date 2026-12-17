@@ -8906,6 +8906,8 @@ describe("till-app: giving back a bill payment", () => {
         await refundDialog(el)!.updateComplete;
       };
       await changeAmount("31.00");
+      inRefund(el, "[data-refund-continue]")!.click();
+      await refundDialog(el)!.updateComplete;
       expect(amount().error).toBe(
         t("bill_refund.amount_invalid").replace("{amount}", money("30.00")),
       );

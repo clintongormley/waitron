@@ -13,7 +13,7 @@ export const galicianCorrections = {
     "O servidor non respondeu. Pode que se gardase o cambio. Volveuse ler a conta.",
   "adjust.unconfirmed_unread": "O servidor non respondeu. Pode que se gardase o cambio.",
   "bill_refund.amount": "Importe que se devolve",
-  "bill_refund.amount_invalid": "Introduce un importe superior a cero, ata {amount}",
+  "bill_refund.amount_invalid": "O importe debe ser maior ca 0 e de ata {amount}.",
   "bill_refund.approval_next":
     "Se non podes facer devolucións, unha persoa responsable autorízala no seguinte paso co seu PIN.",
   "bill_refund.approvers_failed": "Non se puido cargar a lista de persoas que o poden autorizar.",
@@ -178,7 +178,6 @@ export const galicianCorrections = {
   "full_invoice.no_answer":
     "O servidor non respondeu. Se xa se emitiu a factura completa, ao repetir a solicitude ábrese a mesma factura.",
   "give_back.amount": "Importe que se devolve",
-  "give_back.amount_invalid": "Introduce un importe superior a cero, ata {amount}.",
   "give_back.approval_prompt": "Unha persoa responsable debe autorizar a devolución co seu PIN.",
   "give_back.approval_title": "Precísase a autorización dunha persoa responsable",
   "give_back.approvers_failed":

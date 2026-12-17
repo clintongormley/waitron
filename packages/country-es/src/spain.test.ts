@@ -481,7 +481,7 @@ describe("receipt labels", () => {
     expect(SPAIN.guestBillLabels?.["ca-ES-valencia"]).toEqual({
       ...SPAIN.guestBillLabels?.["ca-ES"],
       heading: "Ací té el seu compte",
-      customInvalid: "Introduïsca un import, com ara 50 o 50,00",
+      customInvalid: "Falta l’import o no és vàlid.",
       shareHeading: "La seua part",
       customOnShare: "La seua part és de {amount}. Tot el que hi ha per sobre és propina.",
       customShareShort: "És menys que la seua part.",

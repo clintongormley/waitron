@@ -38,9 +38,11 @@ import { guestLanguage, type GuestBillDiscount, type GuestBillView } from "../st
 import {
   chosenGuestTip,
   customGuestTip,
+  customGuestShort,
   guestTipShown,
   type CustomGuestTip,
 } from "../state/guest-tip.js";
+import { AmountFeedback } from "./till-amount-entry.js";
 import { PanelKeysFit, compactKeys } from "./compact-keys.js";
 import { LANDSCAPE_PHONE } from "./chooser-styles.js";
 import { SidewaysFoot, mainLast } from "./sideways-foot.js";
@@ -205,6 +207,7 @@ export class TillGuestBill extends LitElement {
   @state() private typed = "";
   /** Whether this guest chose or typed anything, so a share's opening tip no longer replaces it. */
   #touched = false;
+  readonly #feedback = new AmountFeedback(this);
   #shownStep?: string;
   #headingFocus = false;
   #focusedPart: Element | null = null;
@@ -278,6 +281,7 @@ export class TillGuestBill extends LitElement {
     )
       ? focused
       : null;
+    if (shown !== this.#shownStep) this.#feedback.reset();
     this.#shownStep = shown;
   }
 
@@ -336,7 +340,9 @@ export class TillGuestBill extends LitElement {
   /** Step 3's Done, null while it stays off. */
   #customDone(custom: CustomGuestTip | null): (() => void) | null {
     const amount = custom?.tip;
-    if (custom === null) return null;
+    if (this.#tippedOn === null) return null;
+    if (custom === null)
+      return this.#feedback.attempted ? null : () => this.#feedback.refuse(this.shadowRoot!);
     return amount ? () => this.#tipDone({ amount, percent: null }) : () => this.#done();
   }
 
@@ -486,6 +492,13 @@ export class TillGuestBill extends LitElement {
         labels,
         total: this.#tippedOn,
         typed: this.typed,
+        error: this.#feedback.error(
+          custom !== null || this.#tippedOn === null
+            ? ""
+            : customGuestShort(this.#tippedOn, this.typed)
+              ? labels.customShort
+              : labels.customInvalid,
+        ),
         tip: custom?.tip ?? null,
         language,
         compact: this.#fit.compactKeys,

@@ -88,7 +88,6 @@ export const catalanCorrections = {
   "give_back.why": "Motiu",
   "give_back.up_to": "Es poden retornar fins a {amount}.",
   "give_back.dish_limit": "Es pot retornar un màxim de {amount} per aquests plats.",
-  "give_back.amount_invalid": "Introdueix un import superior a zero i de fins a {amount}.",
   "give_back.extra_amount": "Import pagat de més per retornar",
   "give_back.extra_too": "Retorna també l’import pagat de més ({amount})",
   "give_back.how": "Com retornar",
@@ -265,7 +264,7 @@ export const catalanCorrections = {
   "bill_refund.whole_tip": "Tot el pagament: {amount}, amb {tip} de propina",
   "bill_refund.part": "Una part",
   "bill_refund.amount": "Import per retornar",
-  "bill_refund.amount_invalid": "Introdueix un import superior a zero i de fins a {amount}",
+  "bill_refund.amount_invalid": "L’import ha de ser superior a 0 i de fins a {amount}.",
   "bill_refund.reason_long": "El motiu pot tenir fins a 500 caràcters",
   "bill_refund.continue": "Retorna {amount}",
   "bill_refund.approval_next":
@@ -548,7 +547,6 @@ export const valencianCorrections = {
   "give_back.use_cancel":
     "Si el plat no s’ha servit, usa Cancel·la en la comanda quan estiga disponible.",
   "give_back.dish_limit": "Es pot retornar un màxim de {amount} per a estos plats.",
-  "give_back.amount_invalid": "Introduïx un import superior a zero i de fins a {amount}.",
   "give_back.way_terminal": "En l’altre datàfon",
   "give_back.change_amount": "Este import no es pot retornar així.",
   "give_back.corrective_printed_a4": "Correcció de factura: s’imprimix en A4 · {printer}",
@@ -611,7 +609,7 @@ export const valencianCorrections = {
   "give_back.uw_cancel": "Cancel·la esta devolució",
   "bill_refund.no_eligible_payment": "No es pot retornar cap pagament d’este compte.",
   "bill_refund.overpaid_title": "Retorna {amount} pagats de més en {bill}",
-  "bill_refund.amount_invalid": "Introduïx un import superior a zero i de fins a {amount}",
+  "bill_refund.amount_invalid": "L’import ha de ser superior a 0 i de fins a {amount}.",
   "bill_refund.reason_long": "El motiu pot tindre fins a 500 caràcters",
   "bill_refund.terminal_next":
     "Fes la devolució en el datàfon on es va fer el pagament. Després l’aprova un responsable o encarregat amb el seu PIN.",

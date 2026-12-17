@@ -8,6 +8,7 @@ import {
   mountWidget,
   pageAt,
   resetPage,
+  usePhoneFont,
 } from "./test-helpers.js";
 import { currentLocale, setLocale, t } from "../i18n/t.js";
 import { es } from "../i18n/strings.js";
@@ -802,12 +803,17 @@ describe("till-bill-refund-dialog: the part amount on the till keypad", () => {
     ]);
   });
 
-  it("marks a part over what the payment took as it is typed, and refunds nothing", async () => {
+  it("marks a part over what the payment took on the first press, and refunds nothing", async () => {
     const el = await mount();
     const asked = capture<RefundAsk>(el, "bill-refund-continue");
     await pick(el, "part");
     await choose(el, "much");
     await pressPad(el, "50.01");
+    expect(button(el, "[data-refund-continue]").disabled).toBe(false);
+    expect(field(el, "amount")!.error).toBe("");
+    button(el, "[data-refund-continue]").click();
+    await el.updateComplete;
+    await expect.poll(() => root(el).activeElement).toBe(field(el, "amount")!);
     expect(field(el, "amount")!.error).toBe(
       t("bill_refund.amount_invalid").replace("{amount}", money("50.00")),
     );
@@ -817,7 +823,7 @@ describe("till-bill-refund-dialog: the part amount on the till keypad", () => {
     expect(asked).toEqual([]);
   });
 
-  it("opens the part quiet, marks it once typed and cleared again, and refunds nothing", async () => {
+  it("opens the part quiet, marks it on pressing after clearing, and refunds nothing", async () => {
     const el = await mount();
     const asked = capture<RefundAsk>(el, "bill-refund-continue");
     await pick(el, "part");
@@ -825,6 +831,8 @@ describe("till-bill-refund-dialog: the part amount on the till keypad", () => {
     expect(field(el, "amount")!.error).toBe("");
     await pressPad(el, ["5", "backspace"]);
     expect(field(el, "amount")!.value).toBe("");
+    button(el, "[data-refund-continue]").click();
+    await el.updateComplete;
     expect(field(el, "amount")!.error).toBe(
       t("bill_refund.amount_invalid").replace("{amount}", money("50.00")),
     );
@@ -986,6 +994,7 @@ describe("till-bill-refund-dialog: the part refund window's layout", () => {
     expect(restingGap).toBeLessThanOrEqual(24);
 
     await type(el, "amount", "50.01");
+    await click(el, "[data-refund-continue]");
     await settled(el);
     const error = amount.shadowRoot!.querySelector('[part="error"]')!;
     expect(error.textContent).toBe(amount.error);
@@ -1052,6 +1061,7 @@ describe("till-bill-refund-dialog: the part refund window's layout", () => {
   ])(
     "at $width × $height shows the heading, the field, all four key rows and the buttons together, at rest and with an error",
     async ({ width, height }) => {
+      await usePhoneFont();
       await pageAt(width, height);
       const el = await mount();
       await pick(el, "part");
@@ -1064,6 +1074,7 @@ describe("till-bill-refund-dialog: the part refund window's layout", () => {
           .click();
         await el.updateComplete;
       }
+      await click(el, "[data-refund-continue]");
       expect(field(el, "amount")!.error).not.toBe("");
       await inView(el);
     },
@@ -1090,6 +1101,7 @@ describe("till-bill-refund-dialog: the part refund window's layout", () => {
       expect(edges(pad)).toEqual(reasonEdges);
       expect(field(el, "note") !== null).toBe(reason === "other");
       await type(el, "amount", "50.01");
+      await click(el, "[data-refund-continue]");
       expect(field(el, "amount")!.error).not.toBe("");
       await settled(el);
       const scroller = root(el).querySelector("wt-dialog")!.shadowRoot!.querySelector(".body")!;
@@ -1130,6 +1142,7 @@ describe("till-bill-refund-dialog: the part refund window's layout", () => {
       const errors: string[] = [];
       for (const key of "12.5") {
         pad.shadowRoot!.querySelector<HTMLElement>(`[data-key="${key}"]`)!.click();
+        if (key === ".") await click(el, "[data-refund-continue]");
         await settled(el);
         errors.push(field(el, "amount")!.error);
         expect(keys(), `after ${key}`).toEqual(atRest);
@@ -1192,6 +1205,7 @@ describe("till-bill-refund-dialog: the part refund window's layout", () => {
       expect(body(el).getBoundingClientRect().width).toBeCloseTo(expected, 0);
       await pick(el, "part");
       await type(el, "amount", "50.01");
+      await click(el, "[data-refund-continue]");
       expect(field(el, "amount")!.error).not.toBe("");
       expect(body(el).getBoundingClientRect().width).toBeCloseTo(expected, 0);
     },

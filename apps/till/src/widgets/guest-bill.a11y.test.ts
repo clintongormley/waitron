@@ -318,6 +318,8 @@ describe.each(["light", "dark"] as const)("a guest's share a11y (%s theme)", (th
       .shadowRoot!.querySelector<HTMLElement>('[data-key="5"]')!
       .click();
     await el.updateComplete;
+    inner(el, "[data-guest-tip-done]").click();
+    await el.updateComplete;
     expect(el.shadowRoot!.querySelector("wt-price-input")!.error).not.toBe("");
     await expectNoA11yViolations(host);
   });

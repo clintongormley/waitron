@@ -197,6 +197,7 @@ describe("a guest's share", () => {
       words.customOnShare.replace("{amount}", money("24.44")),
     );
     await type(el, "20");
+    await press(el, "[data-guest-tip-done]");
     expect(root(el).querySelector("wt-price-input")!.error).toBe(words.customShareShort);
   });
 
@@ -418,6 +419,7 @@ describe("a custom amount on a guest's share", () => {
     const { el, heard } = await mount({ opens: { percent: 10 } });
     await press(el, "[data-guest-custom]");
     await type(el, "24.4");
+    await press(el, "[data-guest-tip-done]");
     expect(root(el).querySelector("wt-price-input")!.error).toBe("That is less than your share.");
     expect(doneOn(el)).toBe(false);
     await type(el, "4");
@@ -442,6 +444,18 @@ describe("a custom amount on a guest's share", () => {
 
 describe("the next guest's share in the same window", () => {
   const second = { amount: "24.43", guest: 2 };
+
+  it("forgets a failed press for the next guest and waits for their share", async () => {
+    const { el } = await mount();
+    await press(el, "[data-guest-custom]");
+    await press(el, "[data-guest-tip-done]");
+    expect(doneOn(el)).toBe(false);
+    await setShare(el, { guest: 2, amount: null });
+    expect(doneOn(el)).toBe(false);
+    expect(root(el).querySelector("wt-price-input")!.error).toBe("");
+    await setShare(el, second);
+    expect(doneOn(el)).toBe(true);
+  });
 
   it("starts with nothing the last guest chose or typed, focus on its heading", async () => {
     const { el } = await mount();
@@ -567,6 +581,7 @@ describe("a guest's share on a phone", () => {
         }
         await press(el, "[data-guest-custom]");
         await type(el, "\b\b\b\b\b");
+        await press(el, "[data-guest-tip-done]");
         await measured();
         expect(root(el).querySelector("wt-price-input")!.error).toBe(
           guestBillLabelsFor(language).customShareShort,
