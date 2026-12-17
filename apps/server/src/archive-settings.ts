@@ -282,7 +282,7 @@ export async function readArchiveSettings(
   return withTransaction(db, (tx) => readArchiveSettingsIn(tx, ring));
 }
 
-async function readArchiveSettingsIn(
+export async function readArchiveSettingsIn(
   tx: Transaction,
   ring: KeyRing,
 ): Promise<ArchiveSettings | null> {

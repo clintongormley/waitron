@@ -2,11 +2,16 @@ import { LitElement, html, css, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import { ChangeObserver, baseStyles, pageTitleStyles } from "@waitron/ui";
 import "@waitron/ui/src/components/wt-card.js";
+import "@waitron/ui/src/components/wt-notice.js";
 import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-form-actions.js";
 import "@waitron/ui/src/components/wt-dialog.js";
 import "@waitron/ui/src/components/wt-text-preview.js";
-import { QueryController } from "@waitron/dashboard-kit";
+import {
+  QueryController,
+  signInInPlace,
+  type DashboardPermissionContinuation,
+} from "@waitron/dashboard-kit";
 import {
   subscribeLocalDay,
   centsToDecimal,
@@ -24,7 +29,7 @@ import type {
 } from "../api/cloud-api.js";
 import { dashboardQuery } from "../api/live-queries.js";
 import { currentLocale, fill, t } from "../i18n/t.js";
-import { codeMessage, codeOf } from "../i18n/codes.js";
+import { codeMessage, codeOf, paramsOf, refusedPermission } from "../i18n/codes.js";
 import { lastIncludedDay } from "./cloud-billing-day.js";
 import { FirstListRead } from "../widgets/first-list-read.js";
 import {
@@ -348,6 +353,8 @@ export class CloudServicesScreen extends LitElement {
   }
   @state() private status: CloudConnectionStatus | undefined;
   @state() private busy = false;
+  @property({ attribute: false }) permissionContinuation?: DashboardPermissionContinuation;
+  private actionFailure?: unknown;
   @state() private error: string | undefined;
   @state() private requestUnavailable = false;
   @state() private signInResult?: "retry" | "cancelled";
@@ -525,6 +532,7 @@ export class CloudServicesScreen extends LitElement {
   async #run(request: () => Promise<CloudConnectionStatus>, readAfterFailure = false) {
     if (this.busy) return;
     this.busy = true;
+    this.actionFailure = undefined;
     this.error = undefined;
     this.readError = null;
     const generation = this.#generation;
@@ -542,6 +550,7 @@ export class CloudServicesScreen extends LitElement {
       }
     } catch (error) {
       if (generation === this.#generation) {
+        this.actionFailure = error;
         this.error = codeOf(error);
         if (this.error === "cloud.request_unavailable") this.requestUnavailable = true;
         if (readAfterFailure || this.error === "cloud.request_not_found") {
@@ -889,11 +898,22 @@ export class CloudServicesScreen extends LitElement {
       }`;
   }
   #errorLine(code: string | null | undefined) {
-    return code
-      ? html`<p class="error" role="alert" tabindex="-1" data-test="cloud-error">
-          ${codeMessage(code)}
-        </p>`
-      : nothing;
+    if (!code) return nothing;
+    const permission = this.actionFailure ? refusedPermission(this.actionFailure) : undefined;
+    const continuation = this.permissionContinuation;
+    return html`<p class="error" role="alert" tabindex="-1" data-test="cloud-error">
+        ${permission === "menu.manage" ? t("cloud.menu_permission") : codeMessage(code, currentLocale(), paramsOf(this.actionFailure))}
+      </p>
+      ${
+        permission && continuation
+          ? html`<wt-button
+              id="permission-sign-in"
+              variant="secondary"
+              @click=${() => void signInInPlace(continuation, permission)}
+              >${t("permission_sign_in.heading")}</wt-button
+            >`
+          : nothing
+      }`;
   }
   override render() {
     // One heading for both views, so a successful Try again can still move focus to it.
@@ -1038,6 +1058,7 @@ export class CloudServicesScreen extends LitElement {
                         ${s.demo ? nothing : html`<p>${t("cloud.ended_help")}</p>`}
                         ${s.isPrimary && !s.demo ? button("connect-again", t("cloud.connect_again"), () => this.api.reconnectCloudConnection()) : nothing}`
                     : html`<p role="status">${t("cloud.connected")}</p>
+                        ${s.skippedMenus?.map((menu) => html`<p><wt-notice duration="0">${fill("cloud.skipped_menu", { menu })}</wt-notice></p>`)}
                         ${s.legalBusinessName ? html`<p>${s.legalBusinessName}</p>` : nothing}
                         ${this.#installation(s, s.installation)}
                         ${readsBilling(s) ? html`${this.#recoveryPanel(s)}${this.#billing(s)}${this.#emergency(s)}` : nothing}`

@@ -21,6 +21,7 @@ export async function cloudFixture(
   const stateDir = await mkdtemp(join(tmpdir(), "waitron-cloud-client-"));
   const requests: unknown[][] = [];
   let replyPatch: Record<string, unknown> = {};
+  let conflict: boolean | "placement_conflict" = false;
   let reject = false;
   let bad = false;
   let approved = false;
@@ -95,7 +96,8 @@ export async function cloudFixture(
       await accountPairing(values, saved, req, res, sent);
       return;
     }
-    expect(values[0]).toBe("waitron-cloud-pair-v3");
+    const goLive = values[0] === "waitron-cloud-pair-go-live-v1";
+    if (!goLive) expect(values[0]).toBe("waitron-cloud-pair-v3");
     expect(req.url).toBe(`/api/pairing/${values[2]}`);
     const saved = JSON.parse(await readFile(join(stateDir, "cloud/connection.json"), "utf8"));
     expect(saved.requestId).toBe(values[3]);
@@ -116,13 +118,15 @@ export async function cloudFixture(
       res.end();
       return;
     }
+    if (conflict && values[2] === "complete")
+      return refuse(409, conflict === true ? "binding_conflict" : conflict);
     if (reject) {
       res.writeHead(503);
       res.end("{}");
       return;
     }
     if (values[2] === "complete") {
-      expect(values.slice(8, 10)).toEqual([organisationId, legalBusinessId]);
+      expect(goLive ? values[11] : values.slice(8, 10)).toEqual([organisationId, legalBusinessId]);
       complete = true;
       if (lose) {
         lose = false;
@@ -133,8 +137,8 @@ export async function cloudFixture(
     res.setHeader("Content-Type", "application/json");
     const reply = JSON.stringify({
       requestId: bad ? randomUUID() : values[3],
-      venueId: values[5],
-      environment: values[6],
+      venueId: goLive ? values[7] : values[5],
+      environment: goLive ? values[5] : values[6],
       expiresAt: new Date(Date.now() + 600000).toISOString(),
       state: complete ? "complete" : approved ? "awaiting_local" : "awaiting_cloud",
       ...(approved
@@ -201,6 +205,9 @@ export async function cloudFixture(
     },
     onStatus: (fn: () => Promise<void>) => {
       onStatus = fn;
+    },
+    conflict: (value: boolean | "placement_conflict") => {
+      conflict = value;
     },
     reject: () => {
       reject = true;

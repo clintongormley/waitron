@@ -505,6 +505,11 @@ volver a comprobar la conexión.
 Activar el acceso remoto pide la [confirmación de identidad compartida](staff.md#account-access).
 Desactivarlo no pide una nueva confirmación de identidad.
 
+Si cambias una carta importada o su dirección web antes de que Cloud acepte el paso a ventas reales,
+el servidor rechaza el cambio. Si Cloud ya lo ha aceptado pero se pierde la respuesta, elige
+**Comprobar conexión**. **Servicios Cloud** indica qué cartas modificadas quedaron sin publicar.
+Las demás cartas publicadas conservan sus direcciones impresas.
+
 Si restauras una copia hecha antes de conectarlo con Cloud, abre **Servicios Cloud** en **Sistema** y elige **Conectar con Cloud** de nuevo.
 
 Si alguien detiene el acceso a Cloud en el servidor o elimina el local en Waitron Cloud, **Servicios Cloud** indica que el acceso ha terminado. Cuando aparece **Volver a conectar** en el servidor principal, esa opción añade el local a Waitron Cloud como un local nuevo.

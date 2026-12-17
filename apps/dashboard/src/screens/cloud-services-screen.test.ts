@@ -679,6 +679,7 @@ for (const locale of ["en", "es"] as const)
       isPrimary: true,
       code: "",
       legalBusinessName: "Sun SL",
+      skippedMenus: ["Lunch"],
       installation: {
         state: "active",
         revision: 2,
@@ -727,6 +728,11 @@ for (const locale of ["en", "es"] as const)
       api,
     });
     await flush(el);
+    expect(el.shadowRoot!.querySelector("wt-notice")?.textContent).toContain(
+      locale === "en"
+        ? "Lunch changed after import and was left offline at the switch."
+        : "La carta Lunch cambió tras la importación y no se publicó al pasar a ventas reales.",
+    );
     expect(el.shadowRoot!.textContent).toContain(locale === "en" ? "Working" : "Funcionando");
     expect(el.shadowRoot!.textContent).toContain(
       locale === "en" ? "Not configured" : "Sin configurar",
@@ -1558,4 +1564,56 @@ it("offers to start again, with no expiry, when the Cloud code request has no ex
   expect(el.shadowRoot!.textContent).not.toContain(t("cloud.expires"));
   expect(el.shadowRoot!.querySelector("time")).toBeNull();
   expect(el.shadowRoot!.querySelector("#restart")).toBeNull();
+});
+
+it("names the missing menu right and offers in-place sign-in at Cloud confirmation", async () => {
+  setLocale("en");
+  const api = new DashboardApi("", async (url) =>
+    String(url).endsWith("/complete")
+      ? Response.json(
+          { error: { code: "authorization.not_permitted", params: { permission: "menu.manage" } } },
+          { status: 403 },
+        )
+      : Response.json({
+          ...awaitingCloud,
+          state: "awaiting_local",
+          organisationId,
+          legalBusinessId,
+          organisationName: "Sun Cafe",
+          legalBusinessName: "Sun SL",
+        }),
+  );
+  let requested: string | undefined;
+  const { el } = await mountWidget<CloudServicesScreen>("dashboard-cloud-services-screen", {
+    api,
+    permissionContinuation: {
+      async signIn({ permission }: { permission: string }) {
+        requested = permission;
+        return "stopped";
+      },
+    } as CloudServicesScreen["permissionContinuation"],
+  });
+  await expect.poll(() => el.shadowRoot!.querySelector("#confirm")).not.toBeNull();
+  click(el, "confirm");
+  await expect.poll(() => cloudError(el)).not.toBeNull();
+  expect(cloudError(el)!.textContent).toContain("Manage menus");
+  click(el, "permission-sign-in");
+  expect(requested).toBe("menu.manage");
+});
+
+it("names an edited imported menu before the Cloud switch", async () => {
+  setLocale("en");
+  const api = new DashboardApi("", async (url) =>
+    String(url).endsWith("/start")
+      ? Response.json(
+          { error: { code: "cloud.menu_changed", params: { menu: "Lunch" } } },
+          { status: 409 },
+        )
+      : Response.json({ state: "not_connected", configured: true, isPrimary: true, code: "" }),
+  );
+  const { el } = await mountWidget<CloudServicesScreen>("dashboard-cloud-services-screen", { api });
+  await expect.poll(() => el.shadowRoot!.querySelector("#connect")).not.toBeNull();
+  click(el, "connect");
+  await expect.poll(() => cloudError(el)).not.toBeNull();
+  expect(cloudError(el)!.textContent).toContain("Lunch has changed since import.");
 });

@@ -52,6 +52,8 @@ export const galicianCloudServices = {
   "cloud.organisation": "Organización",
   "cloud.business": "Empresa titular",
   "cloud.connected": "Conectado",
+  "cloud.skipped_menu":
+    "A carta {menu} cambiou tras a importación e non se publicou ao pasar a vendas reais.",
   "cloud.demo_expired": "Caducou a demostración de Cloud.",
   "cloud.demo_ended": "Rematou o acceso a Cloud desta demostración.",
   "cloud.ended": "Rematou o acceso deste servidor a Cloud. Detívose aquí ou en Waitron Cloud.",
@@ -138,6 +140,7 @@ export const galicianCloudServices = {
     "Estas persoas teñen permiso, pero aínda deben configurar a verificación en dous pasos:",
   "cloud.emergency_nobody": "Ninguén",
   "cloud.emergency_people_unavailable": "Non se puido saber quen pode arrancar o local.",
+  "cloud.menu_permission": `Para publicar estas cartas cómpre o permiso «${galicianUsersAndAccessRoles["permission.menu.manage"]}».`,
   "cloud.emergency_permission": `Para consultar quen pode arrancar este local cómpre o permiso «${galicianUsersAndAccessRoles["permission.node.manage"]}».`,
   "cloud.emergency_sign_in": "Inicia sesión como administrador",
   "cloud.emergency_open": "Cloud indica que o arranque de emerxencia está dispoñible.",

@@ -450,6 +450,11 @@ starting it, choose **Refresh status** to check the connection again.
 Turning remote access on asks for the [shared sign-in confirmation](staff.md#account-access).
 Turning it off needs no new sign-in confirmation.
 
+If you change an imported menu or its web address before Cloud accepts the switch to live sales,
+the box refuses the switch. If Cloud has already accepted it but the reply is lost, choose
+**Check connection**. **Cloud services** names each changed menu the box skipped. The other
+published menus keep their printed addresses.
+
 If you restore a backup made before connecting to Cloud, open **Cloud services** in **System** and choose **Connect to Cloud** again.
 
 If someone stops Cloud access on the box or removes the venue in Waitron Cloud, **Cloud services** says access has ended. When **Connect again** appears on the main box, it adds the venue to Waitron Cloud as a new venue.

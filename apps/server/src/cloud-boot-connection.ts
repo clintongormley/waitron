@@ -1,4 +1,33 @@
-import { readNodeMembership } from "@waitron/db";
+import {
+  buildMenuDocument,
+  publishMenu,
+  readCustomerMenuOnlineSettings,
+  saveCustomerMenuOnlineSettings,
+} from "@waitron/menu";
+import { AppError } from "@waitron/shared";
+import {
+  isAtLeastDaily,
+  readArchiveSettings,
+  readArchiveSettingsIn,
+  writeArchiveSettings,
+} from "./archive-settings.js";
+import { DEFAULT_DESTINATION_TIMEOUT_MS } from "./backup-config.js";
+import type { Turns } from "./backup-turns.js";
+
+import {
+  readNodeMembership,
+  readCloudVenueId,
+  saveCloudVenueId,
+  forgetCloudVenueId,
+  type Database,
+  menus,
+  type Transaction,
+  type PreparationSource,
+  readVenueSettings,
+  saveVenueFields,
+  withTransaction,
+} from "@waitron/db";
+import { eq } from "drizzle-orm";
 import { routableServers, standingOf } from "@waitron/membership";
 import { readPairLink } from "@waitron/node-db";
 import { codeOf } from "@waitron/server-kit";
@@ -23,11 +52,16 @@ export function createCloudBootConnection(
   peer: PeerStatusApiDeps & { log: Logger },
   membership: Parameters<typeof applyCloudEmergencyChart>[0],
   isPrimary: () => boolean,
+  backup?: { turns: Turns; reload: () => Promise<void> },
 ) {
   if (!origin) return;
   const { log } = peer;
   return createCloudConnection({
     ...venue,
+    preparation:
+      config.environment === "production" && backup
+        ? preparationGoLive(peer, backup.turns, backup.reload)
+        : undefined,
     stateDir: config.stateDir,
     managementOrigin: config.managementOrigin,
     tunnelDir: config.tunnelControlDir,
@@ -68,4 +102,103 @@ export function createCloudBootConnection(
           }
         : undefined,
   });
+}
+
+export function cloudVenueSettings(db: () => Database) {
+  return {
+    readVenueId: () => readCloudVenueId(db()),
+    readVenueName: async () => (await readVenueSettings(db())).doc.name,
+    recordVenueId: (id: string) => withTransaction(db(), (tx) => saveCloudVenueId(tx, id)),
+    forgetVenueId: () => withTransaction(db(), forgetCloudVenueId),
+  };
+}
+
+async function changedMenu(
+  tx: Transaction,
+  menu: PreparationSource["menus"][number] & { hash: string },
+) {
+  const [row] = await tx
+    .select({ name: menus.name, active: menus.active, address: menus.onlineAddress })
+    .from(menus)
+    .where(eq(menus.id, menu.id));
+  if (!row?.active || row.address !== menu.address) return row?.name ?? menu.id;
+  return (await buildMenuDocument(tx, menu.id)).workingHash === menu.hash ? undefined : row.name;
+}
+
+export function preparationGoLive(
+  { db, ring, nodeId }: Pick<PeerStatusApiDeps, "db" | "ring" | "nodeId">,
+  turns: Turns,
+  reload: () => Promise<void>,
+) {
+  return {
+    nodeId,
+    resume: () =>
+      turns(async () => {
+        if ((await readArchiveSettings(db, ring))?.cloud) await reload();
+      }),
+    read: (checkMenus = true) =>
+      withTransaction(db, async (tx) => {
+        const source = (await readVenueSettings(tx)).doc.preparation;
+        if (checkMenus)
+          for (const menu of source?.menus ?? []) {
+            const name = await changedMenu(tx, menu);
+            if (name !== undefined) throw new AppError("cloud.menu_changed", { menu: name });
+          }
+        return source;
+      }),
+    finish: (venueId: string, personId: string) =>
+      turns(async () => {
+        const backups = await withTransaction(db, async (tx) => {
+          const source = (await readVenueSettings(tx)).doc.preparation;
+          if (!source || source.venueId !== venueId || source.nodeId !== nodeId)
+            throw new AppError("cloud.binding_conflict", {});
+          const skipped: string[] = [];
+          for (const menu of source.menus) {
+            if (!menu.published) continue;
+            const name = await changedMenu(tx, menu);
+            if (name !== undefined) {
+              skipped.push(name);
+              continue;
+            }
+            await publishMenu(tx, menu.id, menu.hash, personId);
+            if (menu.online)
+              await saveCustomerMenuOnlineSettings(tx, menu.id, {
+                ...(await readCustomerMenuOnlineSettings(tx, menu.id)),
+                enabled: true,
+                address: menu.address,
+              });
+          }
+          if (source.cloudBackups) {
+            const held = await readArchiveSettingsIn(tx, ring);
+            await writeArchiveSettings(
+              tx,
+              ring,
+              {
+                enabled: true,
+                cloud: true,
+                destinations: held?.destinations ?? [],
+                schedule:
+                  held && isAtLeastDaily(held.schedule)
+                    ? held.schedule
+                    : { kind: "wall-clock", days: "daily", at: "auto" },
+                retention: held?.retention ?? { count: 7, days: 30 },
+                destinationTimeoutMs: held?.destinationTimeoutMs ?? DEFAULT_DESTINATION_TIMEOUT_MS,
+              },
+              personId,
+            );
+          }
+          await saveVenueFields(
+            tx,
+            {
+              cloudVenueId: venueId,
+              preparation: undefined,
+              skippedMenus: skipped.length ? skipped : undefined,
+            },
+            personId,
+          );
+          return source.cloudBackups;
+        });
+        if (backups) await reload();
+      }),
+  };
 }

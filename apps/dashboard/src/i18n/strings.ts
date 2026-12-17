@@ -803,6 +803,7 @@ export const en = {
   "cloud.organisation": "Organisation",
   "cloud.business": "Legal business",
   "cloud.connected": "Connected",
+  "cloud.skipped_menu": "{menu} changed after import and was left offline at the switch.",
   "cloud.demo_expired": "Cloud demo expired.",
   "cloud.demo_ended": "Cloud access for this demo has ended.",
   "cloud.ended": "Cloud access for this box has ended. It was stopped here or in Waitron Cloud.",
@@ -889,6 +890,7 @@ export const en = {
     "The following users have permission but still need to set up two-factor authorisation:",
   "cloud.emergency_nobody": "Nobody",
   "cloud.emergency_people_unavailable": "Who can start could not be read.",
+  "cloud.menu_permission": "Publishing these menus requires Manage menus permission.",
   "cloud.emergency_permission":
     "Viewing who can start this venue requires Manage boxes permission.",
   "cloud.emergency_sign_in": "Sign in as an administrator",
@@ -6179,6 +6181,8 @@ export const es: Record<StringKey, string> = {
   "cloud.organisation": "Organización",
   "cloud.business": "Negocio legal",
   "cloud.connected": "Conectado",
+  "cloud.skipped_menu":
+    "La carta {menu} cambió tras la importación y no se publicó al pasar a ventas reales.",
   "cloud.demo_expired": "La demo de Cloud ha caducado.",
   "cloud.demo_ended": "El acceso a Cloud de esta demo ha terminado.",
   "cloud.ended":
@@ -6269,6 +6273,8 @@ export const es: Record<StringKey, string> = {
     "Los siguientes usuarios tienen permiso, pero todavía tienen que configurar la verificación en dos pasos:",
   "cloud.emergency_nobody": "Nadie",
   "cloud.emergency_people_unavailable": "No se pudo consultar quién puede iniciar el local.",
+  "cloud.menu_permission":
+    "Para publicar estas cartas se necesita el permiso Gestionar las cartas.",
   "cloud.emergency_permission":
     "Para ver quién puede iniciar el local se necesita el permiso Gestionar servidores.",
   "cloud.emergency_sign_in": "Iniciar sesión como administrador",

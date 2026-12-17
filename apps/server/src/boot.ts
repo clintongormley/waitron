@@ -52,7 +52,7 @@ import { mountCloudPublic, startStaffListener } from "./cloud-remote.js";
 import { startCustomerMenuListener } from "./customer-menu-public.js";
 import { createPublicMenuView } from "./customer-menu-public-view.js";
 import { cloudConnectionJob } from "./cloud-worker.js";
-import { createCloudBootConnection } from "./cloud-boot-connection.js";
+import { createCloudBootConnection, cloudVenueSettings } from "./cloud-boot-connection.js";
 import { emergencySpareReader } from "./cloud-emergency-spare.js";
 import { cloudMove } from "./cloud-handover-box.js";
 import { cloudErrorReportsJob, createCloudErrorReports } from "./cloud-error-reports.js";
@@ -83,11 +83,8 @@ import {
   outgoingMail,
   applicationVersion,
   nodes,
-  readCloudVenueId,
   readTaxpayer,
   readVenueSettings,
-  saveCloudVenueId,
-  forgetCloudVenueId,
   type Database,
   type Transaction,
 } from "@waitron/db";
@@ -1018,12 +1015,7 @@ async function bootServer(
           }),
       }
     : undefined;
-  const cloudVenue = {
-    readVenueId: () => readCloudVenueId(db),
-    readVenueName: async () => (await readVenueSettings(db)).doc.name,
-    recordVenueId: (id: string) => withTransaction(db, (tx) => saveCloudVenueId(tx, id)),
-    forgetVenueId: () => withTransaction(db, forgetCloudVenueId),
-  };
+  const cloudVenue = cloudVenueSettings(() => db);
   // The addresses this box tells the LAN to reach it on: the leaf's IP SANs, discovery's URLs and the
   // mDNS answers all read this one resolver.
   //
@@ -2386,6 +2378,9 @@ async function bootServer(
     holders.mode.current === "primary" && holders.singletonRole.current === "primary" && !fenced;
   const installedCloudSignIn =
     !publicDemoSignIn || config.onboardingIntent === "demo" ? cloudAccountSignIn : undefined;
+  // The backup routes write `backup.env` in these turns too: two writes side by side would share its
+  // staging name.
+  const backupTurns = createTurns();
   const cloudConnection = createCloudBootConnection(
     config,
     cloudOrigin,
@@ -2395,6 +2390,13 @@ async function bootServer(
     { ...peerDeps, log },
     membershipDeps,
     cloudPrimary,
+    {
+      turns: backupTurns,
+      reload: async () => {
+        await sealedState.refresh();
+        await backupSupervisor.reload();
+      },
+    },
   );
   const deviceChooserEnabled = config.devMode || config.onboardingIntent === "demo";
   const captureAccountEmail = config.devMode || config.onboardingIntent === "demo";
@@ -2925,9 +2927,6 @@ async function bootServer(
     log,
     () => handoverDestinationDuty?.wake(),
   );
-  // The backup routes write `backup.env` in these turns too: two writes side by side would share its
-  // staging name.
-  const backupTurns = createTurns();
   const diskTurn = createTurns();
   const spareDisk = {
     stateDir: config.stateDir,

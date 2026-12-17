@@ -24,6 +24,21 @@ export interface CloudPairingView {
 }
 
 export interface CloudConnectionOptions {
+  preparation?: {
+    finish(venueId: string, personId: string): Promise<void>;
+    resume?(): Promise<void>;
+    nodeId: string;
+    read(checkMenus: boolean): Promise<
+      | {
+          origin: string;
+          venueId: string;
+          installationId: string;
+          nodeId: string;
+          remoteAccess: boolean;
+        }
+      | undefined
+    >;
+  };
   managementOrigin?: string;
   signIn?: {
     callback: string;
@@ -70,6 +85,12 @@ export interface SavedCloudState extends CloudInstallationCredentials {
   emailRelayEnabled?: boolean;
   paidEmailRelayEnabled?: boolean;
   emergencyHints?: SavedEmergencyHints;
+  goLive?: {
+    confirmedBy?: string;
+    sourceInstallationId: string;
+    nodeId: string;
+    tunnelPublicKey: string;
+  };
   version: 2;
   signedIn?: true;
   demo?: true;

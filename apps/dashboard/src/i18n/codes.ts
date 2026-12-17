@@ -310,6 +310,11 @@ export const CODE_MESSAGES: Readonly<
     "ca-ES-valencia": "No s’ha pogut llegir la connexió guardada a Waitron Cloud.",
     "gl-ES": "Non se pode ler a conexión gardada con Cloud.",
   },
+  "cloud.menu_changed": {
+    en: "{menu} has changed since import.",
+    es: "La carta {menu} ha cambiado desde la importación.",
+    "gl-ES": "A carta {menu} cambiou desde a importación.",
+  },
   "cloud.binding_conflict": {
     en: "The connection details changed or the previous request is still active.",
     es: "Los datos de conexión han cambiado o la solicitud anterior sigue activa.",
@@ -3778,6 +3783,7 @@ export function codeMessage(
   code: string,
   locale: string = currentLocale(),
   params?: {
+    menu?: unknown;
     reason?: unknown;
     field?: unknown;
     name?: unknown;
@@ -3795,6 +3801,8 @@ export function codeMessage(
     productRate?: unknown;
   },
 ): string {
+  if (code === "cloud.menu_changed" && typeof params?.menu === "string")
+    return registeredCodeMessage(code, locale).replace("{menu}", () => params.menu as string);
   if (code === "product.takeaway_vat_changed" && params && "rate" in params) {
     if (typeof params.rate === "string") return takeawayVatWords("changed_to", locale, params.rate);
     if (params.rate === null) return takeawayVatWords("changed_to_product", locale);

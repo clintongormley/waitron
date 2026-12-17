@@ -1,0 +1,106 @@
+import { generateKeyPairSync, randomInt, randomUUID } from "node:crypto";
+import {
+  pairingPayload,
+  pairingVenueName,
+  pairingGoLivePayload,
+  type PairingAction,
+} from "@waitron/contract";
+import { AppError } from "@waitron/shared";
+import type { CloudChoice } from "./cloud-client.js";
+import type { CloudConnectionOptions, SavedCloudState } from "./cloud-client-types.js";
+import { freshHandoverTunnelKey, readTunnelPublicKey } from "./cloud-tunnel.js";
+
+async function preparation(options: CloudConnectionOptions, checkMenus = true) {
+  const source = await options.preparation?.read(checkMenus);
+  if (
+    source &&
+    (options.environment !== "production" ||
+      source.origin !== options.origin ||
+      source.nodeId !== options.preparation?.nodeId)
+  )
+    throw new AppError("cloud.binding_conflict", {});
+  return source;
+}
+
+export async function newPairing(
+  options: CloudConnectionOptions,
+  remoteAccessOff: boolean,
+): Promise<SavedCloudState> {
+  const venueId = await options.readVenueId();
+  const source = venueId === null ? await preparation(options) : undefined;
+  let goLive;
+  if (source) {
+    const tunnelPublicKey =
+      options.tunnelDir &&
+      (await freshHandoverTunnelKey(options.tunnelDir, AbortSignal.timeout(8000)));
+    if (!tunnelPublicKey) throw new AppError("cloud.tunnel_unavailable", {});
+    goLive = {
+      sourceInstallationId: source.installationId,
+      nodeId: source.nodeId,
+      tunnelPublicKey,
+    };
+  }
+  const key = generateKeyPairSync("ed25519");
+  return {
+    version: 2,
+    origin: options.origin,
+    venueId: source?.venueId ?? venueId ?? "",
+    ...(goLive && { goLive }),
+    environment: options.environment,
+    requestId: randomUUID(),
+    code: randomInt(0, 100000000).toString().padStart(8, "0"),
+    privateKey: key.privateKey.export({ format: "der", type: "pkcs8" }).toString("base64url"),
+    publicKey: key.publicKey.export({ format: "der", type: "spki" }).toString("base64url"),
+    ...(source
+      ? { remoteAccessEnabled: source.remoteAccess }
+      : remoteAccessOff
+        ? { remoteAccessEnabled: false }
+        : {}),
+  };
+}
+
+export async function pairingBytes(
+  options: CloudConnectionOptions,
+  state: SavedCloudState,
+  action: PairingAction,
+  choice?: CloudChoice,
+) {
+  if (state.goLive) {
+    const source = await preparation(options, action !== "status" || !state.goLive.confirmedBy);
+    // The venue transaction clears the source before the connection file can be replaced.
+    if (
+      state.goLive.nodeId !== options.preparation?.nodeId ||
+      (source
+        ? state.venueId !== source.venueId ||
+          state.goLive.sourceInstallationId !== source.installationId
+        : action !== "status" ||
+          !state.goLive.confirmedBy ||
+          (await options.readVenueId()) !== state.venueId)
+    )
+      throw new AppError("cloud.binding_conflict", {});
+    if (
+      !options.tunnelDir ||
+      (await readTunnelPublicKey(options.tunnelDir)) !== state.goLive.tunnelPublicKey
+    )
+      throw new AppError("cloud.tunnel_unavailable", {});
+  }
+  // Read before stamping issuedAt: a slow read must not age the proof past Cloud's 60-second window.
+  const venueName = action === "start" ? pairingVenueName(await options.readVenueName()) : "";
+  const claims = {
+    origin: state.origin,
+    action,
+    requestId: state.requestId,
+    publicKey: state.publicKey,
+    venueId: state.view?.venueId ?? state.venueId,
+    environment: state.environment,
+    code: action === "start" ? state.code : "",
+    organisationId: choice?.organisationId ?? "",
+    legalBusinessId: choice?.legalBusinessId ?? "",
+    issuedAt: Date.now(),
+    venueName,
+  };
+
+  return state.goLive
+    ? pairingGoLivePayload({ ...claims, environment: "production" }, state.goLive)
+    : pairingPayload(claims);
+}

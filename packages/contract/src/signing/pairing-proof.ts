@@ -398,3 +398,31 @@ function verifyPairingVersionProof<Operation extends PairingV4Operation | Pairin
     throw new PairingError("invalid_proof");
   }
 }
+
+export function pairingGoLivePayload(
+  c: PairingClaims & { environment: "production" },
+  target: { sourceInstallationId: string; nodeId: string; tunnelPublicKey: string },
+): Buffer {
+  const args =
+    c.action === "start"
+      ? [c.code, c.venueName]
+      : c.action === "complete"
+        ? [c.organisationId, c.legalBusinessId]
+        : [];
+  return Buffer.from(
+    JSON.stringify([
+      "waitron-cloud-pair-go-live-v1",
+      c.origin,
+      c.action,
+      c.requestId,
+      c.publicKey,
+      c.environment,
+      c.issuedAt,
+      c.venueId,
+      target.sourceInstallationId,
+      target.nodeId,
+      target.tunnelPublicKey,
+      args,
+    ]),
+  );
+}
