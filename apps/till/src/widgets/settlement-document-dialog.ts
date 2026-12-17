@@ -33,12 +33,12 @@ export class TillSettlementDocumentDialog extends TillTicketView {
     ...TillTicketView.styles,
     formMessageStyles,
     css`
-      .receipt-actions {
+      .settlement-footer {
         width: 100%;
         display: grid;
         gap: var(--wt-space-3);
       }
-      .receipt-actions > .form-message {
+      .settlement-footer > .form-message {
         margin: 0;
         contain: inline-size;
       }
@@ -667,7 +667,7 @@ export class TillSettlementDocumentDialog extends TillTicketView {
       ${this.renderDrawer("md")} ${this.#closingLine()}
       ${
         this.captureMessage
-          ? html`<div class="receipt-actions" slot="footer">
+          ? html`<div class="settlement-footer" slot="footer">
               ${formMessage(this.actionError)}${formMessage(this.captureMessage)}
               <wt-form-actions>${done}</wt-form-actions>
             </div>`

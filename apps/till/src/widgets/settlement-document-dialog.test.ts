@@ -219,6 +219,9 @@ it("separates the reader warning from a drawer refusal in the receipt window", a
     "Reader took less",
   ]);
   expect(lines[1]!.getBoundingClientRect().top - lines[0]!.getBoundingClientRect().bottom).toBe(12);
+  const footer = el.shadowRoot!.querySelector("wt-dialog")!.shadowRoot!.querySelector(".footer")!;
+  const done = el.shadowRoot!.querySelector("[data-settlement-done]")!;
+  expect(footer.getBoundingClientRect().bottom - done.getBoundingClientRect().bottom).toBe(12);
 });
 
 it("draws Retry original at Print's size in the window and large on the paid delivery screen", async () => {
