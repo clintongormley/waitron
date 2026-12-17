@@ -615,6 +615,7 @@ describe("Management API staff + session routes", () => {
     expect(await res.json()).toMatchObject({ invitationSent: true });
     await app.flushMail();
     expect(sent).toHaveLength(1);
+    expect(sent[0]).not.toHaveProperty("token");
     expect(sent[0]).toMatchObject({
       purpose: "invitation",
       email: "invited@x.com",
@@ -973,10 +974,7 @@ describe("Management API staff + session routes", () => {
     }
   });
 
-  it.each([
-    { proof: "a legacy invitation token alone", coded: false },
-    { proof: "a legacy invitation token and a valid code", coded: true },
-  ])("refuses $proof at Save without changing the pending account", async ({ coded }) => {
+  it("leaves an invitation pending when Save receives the wrong code", async () => {
     const { staffId } = await setupVenue();
     const issued = await withTransaction(suite.db, async (tx) => {
       await tx
@@ -986,7 +984,7 @@ describe("Management API staff + session routes", () => {
       return issueAccountAction(tx, {
         personId: staffId,
         purpose: "invitation",
-        ...(coded ? { keyRing: { current: { version: 1, key: TOTP_KEY } } } : {}),
+        keyRing: { current: { version: 1, key: TOTP_KEY } },
       });
     });
     const app = mountApp();
@@ -995,8 +993,8 @@ describe("Management API staff + session routes", () => {
       headers: { "content-type": "application/json" },
       body: JSON.stringify({
         purpose: "invitation",
-        token: issued.token,
-        ...(coded ? { email: issued.email, code: issued.code } : {}),
+        email: issued.email,
+        code: issued.code === "000000" ? "111111" : "000000",
         password: "a replacement password",
         pin: "4321",
       }),
@@ -1279,7 +1277,8 @@ describe("Management API staff + session routes", () => {
     await suite.db.insert(accountActions).values({
       personId: staffId,
       purpose: "password_reset",
-      tokenHash: "a".repeat(64),
+      codeHash: "a".repeat(64),
+      codeExpiresAt: "2099-01-01T00:00:00.000Z",
       expiresAt: "2099-01-01T00:00:00.000Z",
     });
     const queuedBefore = await suite.db.select().from(outgoingMail);

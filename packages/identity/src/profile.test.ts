@@ -748,7 +748,7 @@ describe("your profile", () => {
       issueQueuedAccountAction(
         tx,
         { personId: f.personId, params: { purpose: "email_change" } },
-        { now: new Date() },
+        { now: new Date(), keyRing: TOTP_KEY_RING },
       ),
     );
     await expect(

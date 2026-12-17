@@ -9,7 +9,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 import { CORE_MIGRATIONS, withTransaction, accountActions, outgoingMail } from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { seedTaxpayer } from "@waitron/db/testing/seed.js";
-import { seedManager } from "../test/fixtures.js";
+import { seedManager, TOTP_KEY_RING } from "../test/fixtures.js";
 import {
   queueAccountRecovery,
   issueQueuedAccountAction,
@@ -71,7 +71,7 @@ describe("account-action issuance under concurrent requests", () => {
             issueQueuedAccountAction(
               tx,
               { personId: row.personId!, params: row.params as AccountMailParams },
-              { now: new Date() },
+              { now: new Date(), keyRing: TOTP_KEY_RING },
             ),
           ),
         ),

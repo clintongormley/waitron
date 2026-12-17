@@ -9,8 +9,8 @@ export interface AccountEmail {
   email: string;
   displayName: string;
   actionUrl: string;
-  code?: string;
-  codeExpiresAt?: string;
+  code: string;
+  codeExpiresAt: string;
   expiresAt: string;
   locale: string;
   roles?: readonly { builtInKey: BuiltInRoleKey | null; name: string | null }[];
@@ -45,16 +45,12 @@ export function composeAccountEmail(
     return `${formatAbsoluteTime(at, message.locale, { timeZone })} ${formatZoneName(at, message.locale, timeZone)}`;
   };
   const expiry = expiryInVenue(message.expiresAt);
-  const codeExpiry = expiryInVenue(message.codeExpiresAt ?? message.expiresAt);
+  const codeExpiry = expiryInVenue(message.codeExpiresAt);
   const privacy =
     config.privacyNoticeUrl === undefined
       ? ""
       : `<p><a href="${escapeHtml(config.privacyNoticeUrl)}">${escapeHtml(copy.privacy)}</a></p>`;
   if (message.purpose === "password_reset" || message.purpose === "pin_recovery") {
-    if (message.code === undefined)
-      throw new Error(
-        `Missing ${message.purpose === "pin_recovery" ? "PIN recovery" : "password reset"} code`,
-      );
     const lines =
       message.purpose === "pin_recovery"
         ? [
@@ -83,8 +79,6 @@ export function composeAccountEmail(
         .join("\n"),
     };
   }
-  const codeCopy =
-    message.code !== undefined ? copy.emailChangeCode(message.code, codeExpiry) : undefined;
   const roleNames = (message.roles ?? []).map((role) =>
     role.builtInKey === null
       ? role.name!
@@ -92,7 +86,6 @@ export function composeAccountEmail(
   );
   const rolesLine = roleNames.length === 0 ? undefined : copy.yourRoles(roleNames.join(", "));
   if (message.purpose === "invitation") {
-    if (message.code === undefined) throw new Error("Missing invitation code");
     const lines = [
       copy.hello(message.displayName),
       ...(rolesLine === undefined ? [] : [rolesLine]),
@@ -114,12 +107,14 @@ export function composeAccountEmail(
         .join("\n"),
     };
   }
+  const codeCopy = copy.emailChangeCode(message.code, codeExpiry);
   const text = [
     copy.hello(message.displayName),
     "",
     `${copy.useLink} ${copy.emailChangeAction}:`,
     message.actionUrl,
-    ...(codeCopy === undefined ? [] : ["", codeCopy]),
+    "",
+    codeCopy,
     "",
     copy.expires(expiry),
     copy.ignore,
@@ -127,7 +122,7 @@ export function composeAccountEmail(
   ].join("\n");
   const html = `<p>${escapeHtml(copy.hello(message.displayName))}</p>
 <p><a href="${escapeHtml(message.actionUrl)}">${copy.emailChangeLink}</a></p>
-${codeCopy === undefined ? "" : `<p>${escapeHtml(codeCopy)}</p>`}
+<p>${escapeHtml(codeCopy)}</p>
 <p>${escapeHtml(copy.expires(expiry))}</p>
 <p>${escapeHtml(copy.ignore)}</p>
 ${privacy}`;

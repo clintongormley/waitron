@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "5ae85fa6-481e-4217-bb2f-6613e32d7c03",
+  "id": "aa5f197f-52e3-4fbf-90a6-78aee5d1780e",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "tables": {
     "activity_log": {
@@ -13365,25 +13365,18 @@
           "notNull": true,
           "autoincrement": false
         },
-        "token_hash": {
-          "name": "token_hash",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
         "code_hash": {
           "name": "code_hash",
           "type": "text",
           "primaryKey": false,
-          "notNull": false,
+          "notNull": true,
           "autoincrement": false
         },
         "code_expires_at": {
           "name": "code_expires_at",
           "type": "text",
           "primaryKey": false,
-          "notNull": false,
+          "notNull": true,
           "autoincrement": false
         },
         "code_attempts": {
@@ -13417,13 +13410,6 @@
         }
       },
       "indexes": {
-        "account_actions_token_hash_uq": {
-          "name": "account_actions_token_hash_uq",
-          "columns": [
-            "token_hash"
-          ],
-          "isUnique": true
-        },
         "account_actions_person_idx": {
           "name": "account_actions_person_idx",
           "columns": [
@@ -13455,13 +13441,9 @@
           "name": "account_actions_purpose_ck",
           "value": "\"account_actions\".\"purpose\" in ('invitation', 'password_reset', 'email_change', 'pin_recovery')"
         },
-        "account_actions_token_hash_ck": {
-          "name": "account_actions_token_hash_ck",
-          "value": "length(\"account_actions\".\"token_hash\") = 64"
-        },
         "account_actions_code_hash_ck": {
           "name": "account_actions_code_hash_ck",
-          "value": "\"account_actions\".\"code_hash\" is null or length(\"account_actions\".\"code_hash\") = 64"
+          "value": "length(\"account_actions\".\"code_hash\") = 64"
         },
         "account_actions_code_attempts_ck": {
           "name": "account_actions_code_attempts_ck",

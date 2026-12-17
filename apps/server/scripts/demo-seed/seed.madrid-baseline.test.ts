@@ -401,6 +401,7 @@ const PERIOD_CHANGES: Record<"en" | "es", MadridPeriodChange> = {
 };
 
 const DROPPED_COLUMNS: MadridColumnDrops = {
+  account_actions: ["token_hash"],
   invoice_series: ["next_number"],
   webauthn_credentials: ["name"],
   card_readers: ["active"],
@@ -3707,6 +3708,9 @@ for (const locale of ["en", "es"] as const) {
         (column) => column.name === "display_name_folded",
       )!.notnull = 1;
       const actions = expected[phase].tables.account_actions!;
+      for (const column of actions.columns) {
+        if (column.name === "code_hash" || column.name === "code_expires_at") column.notnull = 1;
+      }
       actions.columns = actions.columns.filter((column) => column.name !== "target_email");
       for (const row of Object.values(actions.rows)) delete row.target_email;
       for (const name of ["till_sessions", "dashboard_sessions"]) {

@@ -149,7 +149,6 @@ beforeEach(async () => {
       id: person,
       personId: person,
       purpose: "password_reset",
-      tokenHash: digest,
       codeHash: digest,
       codeExpiresAt: end,
       codeAttempts: 2,
@@ -288,7 +287,6 @@ describe("identity offline backup owner", () => {
     ["till_sessions", "token_hash='" + "z".repeat(64) + "'"],
     ["dashboard_sessions", "token_hash='" + "z".repeat(64) + "'"],
     ["account_actions", "code_hash='" + "z".repeat(64) + "'"],
-    ["account_actions", "token_hash='" + "z".repeat(64) + "'"],
     ["webauthn_credentials", "public_key='AQID'"],
     ["webauthn_credentials", "credential_id='@bad'"],
     ["webauthn_credentials", "counter=-1"],
@@ -439,10 +437,6 @@ it.each(["not-json", '["usb",1]', '[""]'])(
     expect(await run()).toEqual(verdict("invalid"));
   },
 );
-it("permits an absent optional email code", async () => {
-  damage("update account_actions set code_hash=null,code_expires_at=null");
-  expect(await run()).toEqual(passed);
-});
 it("retains a legitimate pending Google link to a suspended person", async () => {
   damage(
     `update sign_in_challenges set kind='google_link',person_id='${second}' where kind='google_login'`,

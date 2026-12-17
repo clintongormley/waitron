@@ -68,7 +68,7 @@ async function queuedRecoveryAction(
     : issueQueuedAccountAction(
         tx,
         { personId: queued.personId!, params: queued.params as AccountMailParams },
-        { now: input.now ?? new Date(), keyRing: input.keyRing },
+        { now: input.now ?? new Date(), keyRing: input.keyRing ?? TOTP_KEY_RING },
       );
 }
 
@@ -92,6 +92,7 @@ describe("management account actions", () => {
         { keyRing, now: new Date() },
       ),
     );
+    expect(issued).not.toHaveProperty("token");
     await suite.db.execute(
       sql`update persons set pending_email='hash-b@x.com', pending_email_folded = 'hash-b@x.com' where id=${personId}`,
     );
@@ -197,6 +198,7 @@ describe("management account actions", () => {
       issueAccountAction(tx, { personId, purpose: "invitation", keyRing: TOTP_KEY_RING, now }),
     );
 
+    expect(issued).not.toHaveProperty("token");
     expect(issued.code).toBe("012345");
     expect(issued.codeExpiresAt).toBe("2026-12-15T08:30:00.000Z");
     expect(suite.db.get(sql`select code_hash from account_actions where id=${issued.id}`)).toEqual({
@@ -669,7 +671,7 @@ describe("management account actions", () => {
     ).toEqual([]);
   });
 
-  it("stores only a token hash and consumes an invitation into a fresh session", async () => {
+  it("stores only a code hash and consumes an invitation into a fresh session", async () => {
     await seedManager(suite.db, { email: "usable-admin@example.test", role: "admin" });
     const personId = await seedManager(suite.db, {
       email: "new-person@x.com",
@@ -686,10 +688,10 @@ describe("management account actions", () => {
       issueAccountAction(tx, { personId, purpose: "invitation", keyRing: TOTP_KEY_RING }),
     );
 
-    const stored = await suite.db.execute<{ token_hash: string; used_at: string | null }>(
-      sql`select token_hash, used_at from account_actions where id = ${issued.id}`,
+    const stored = await suite.db.execute<{ code_hash: string; used_at: string | null }>(
+      sql`select code_hash, used_at from account_actions where id = ${issued.id}`,
     );
-    expect(stored.rows[0]!.token_hash).not.toContain(issued.token);
+    expect(stored.rows[0]!.code_hash).not.toBe(issued.code);
     expect(stored.rows[0]!.used_at).toBeNull();
 
     const completion = await run((tx) =>
@@ -937,8 +939,8 @@ describe("management account actions", () => {
     const error = await captureError(() =>
       run(async (tx) => {
         await tx.execute(sql`insert into account_actions
-          (id, person_id, purpose, token_hash, created_at, expires_at)
-          values (${ghostId}, ${randomUUID()}, 'password_reset', ${"0".repeat(64)},
+          (id, person_id, purpose, code_hash, code_expires_at, created_at, expires_at)
+          values (${ghostId}, ${randomUUID()}, 'password_reset', ${"0".repeat(64)}, '2026-10-01T00:10:00.000Z',
                   '2026-10-01T00:00:00.000Z', '2026-10-02T00:00:00.000Z')`);
         await tx.execute(sql`delete from account_actions where id = ${ghostId}`);
       }),
@@ -960,7 +962,9 @@ describe("issuing an account action refuses an account that cannot receive one",
   it("refuses a person id that matches nobody", async () => {
     const personId = randomUUID();
     await expect(
-      run((tx) => issueAccountAction(tx, { personId, purpose: "password_reset" })),
+      run((tx) =>
+        issueAccountAction(tx, { personId, purpose: "password_reset", keyRing: TOTP_KEY_RING }),
+      ),
     ).rejects.toMatchObject({ code: "person.not_found", params: { personId } });
   });
 
@@ -971,7 +975,7 @@ describe("issuing an account action refuses an account that cannot receive one",
     });
     for (const purpose of ["password_reset", "invitation", "email_change"] as const) {
       await expect(
-        run((tx) => issueAccountAction(tx, { personId, purpose })),
+        run((tx) => issueAccountAction(tx, { personId, purpose, keyRing: TOTP_KEY_RING })),
       ).rejects.toMatchObject({ code: "person.suspended", params: { personId } });
     }
   });
@@ -980,7 +984,13 @@ describe("issuing an account action refuses an account that cannot receive one",
     const activeId = await seedManager(suite.db, { email: "issue-active@x.com" });
     expect(
       await codeOf(() =>
-        run((tx) => issueAccountAction(tx, { personId: activeId, purpose: "invitation" })),
+        run((tx) =>
+          issueAccountAction(tx, {
+            personId: activeId,
+            purpose: "invitation",
+            keyRing: TOTP_KEY_RING,
+          }),
+        ),
       ),
     ).toBe("person.transition_invalid");
     const pendingId = await seedManager(suite.db, { email: "issue-pending@x.com" });
@@ -990,6 +1000,7 @@ describe("issuing an account action refuses an account that cannot receive one",
         run((tx) =>
           issueAccountAction(tx, {
             personId: pendingId,
+            keyRing: TOTP_KEY_RING,
             purpose: "email_change",
           }),
         ),
@@ -1001,7 +1012,9 @@ describe("issuing an account action refuses an account that cannot receive one",
     const personId = await seedPerson(suite.db, "manager");
     expect(
       await codeOf(() =>
-        run((tx) => issueAccountAction(tx, { personId, purpose: "password_reset" })),
+        run((tx) =>
+          issueAccountAction(tx, { personId, purpose: "password_reset", keyRing: TOTP_KEY_RING }),
+        ),
       ),
     ).toBe("person.email_invalid");
   });
@@ -1014,7 +1027,9 @@ describe("issuing an account action refuses an account that cannot receive one",
       );
       expect(
         await codeOf(() =>
-          run((tx) => issueAccountAction(tx, { personId, purpose: "email_change" })),
+          run((tx) =>
+            issueAccountAction(tx, { personId, purpose: "email_change", keyRing: TOTP_KEY_RING }),
+          ),
         ),
       ).toBe("person.email_invalid");
     }
@@ -1037,8 +1052,8 @@ describe("issuing an account action keeps a person's history of that purpose bou
     const expiresAt = state === "expired" ? "2026-10-01T11:00:00.000Z" : "2026-10-01T13:00:00.000Z";
     const usedAt = state === "used" ? "2026-10-01T10:30:00.000Z" : null;
     await suite.db.execute(sql`insert into account_actions
-      (id, person_id, purpose, token_hash, created_at, expires_at, used_at)
-      values (${id}, ${personId}, ${purpose}, ${randomBytes(32).toString("hex")},
+      (id, person_id, purpose, code_hash, code_expires_at, created_at, expires_at, used_at)
+      values (${id}, ${personId}, ${purpose}, ${randomBytes(32).toString("hex")}, ${expiresAt},
               '2026-10-01T10:00:00.000Z', ${expiresAt}, ${usedAt})`);
     return id;
   }
@@ -1073,7 +1088,14 @@ describe("issuing an account action keeps a person's history of that purpose bou
   it("retires a still-live link rather than deleting it, and deletes it on the issue after", async () => {
     const personId = await seedManager(suite.db, { email: "history-retired@x.com" });
     const issue = (now: Date) =>
-      run((tx) => issueAccountAction(tx, { personId, purpose: "password_reset", now }));
+      run((tx) =>
+        issueAccountAction(tx, {
+          personId,
+          purpose: "password_reset",
+          now,
+          keyRing: TOTP_KEY_RING,
+        }),
+      );
     const first = await issue(NOW);
     const second = await issue(new Date(NOW.getTime() + 1_000));
     expect(await actionsOf(personId, "password_reset")).toEqual([
@@ -1104,7 +1126,14 @@ describe("issuing an account action keeps a person's history of that purpose bou
         await seedAction(otherId, "password_reset", "expired"),
       ],
     };
-    await run((tx) => issueAccountAction(tx, { personId, purpose: "password_reset", now: NOW }));
+    await run((tx) =>
+      issueAccountAction(tx, {
+        personId,
+        purpose: "password_reset",
+        now: NOW,
+        keyRing: TOTP_KEY_RING,
+      }),
+    );
     const ids = async (person: string, purpose: string) =>
       (await actionsOf(person, purpose)).map((row) => row.id).sort();
     expect(await ids(personId, "invitation")).toEqual([...kept.invitation].sort());
@@ -1283,7 +1312,12 @@ describe("an account action issued before a backward clock step", () => {
   async function issueReset(email: string, issuedAt: Date) {
     const personId = await seedManager(suite.db, { email });
     const issued = await run((tx) =>
-      issueAccountAction(tx, { personId, purpose: "password_reset", now: issuedAt }),
+      issueAccountAction(tx, {
+        personId,
+        purpose: "password_reset",
+        now: issuedAt,
+        keyRing: TOTP_KEY_RING,
+      }),
     );
     return { personId, issued };
   }
@@ -1318,7 +1352,12 @@ describe("an account action issued before a backward clock step", () => {
   it("retires, rather than deletes, a link whose expiry is exactly its lifetime ahead when the next one is issued", async () => {
     const { personId, issued } = await issueReset("step-history-at@x.com", NOW);
     const next = await run((tx) =>
-      issueAccountAction(tx, { personId, purpose: "password_reset", now: NOW }),
+      issueAccountAction(tx, {
+        personId,
+        purpose: "password_reset",
+        now: NOW,
+        keyRing: TOTP_KEY_RING,
+      }),
     );
     const rows = await suite.db.execute<{ id: string; used_at: string | null }>(
       sql`select id, used_at from account_actions
@@ -1333,7 +1372,12 @@ describe("an account action issued before a backward clock step", () => {
   it("deletes a proof stamped beyond its lifetime on the next issue", async () => {
     const { personId, issued } = await issueReset("step-history@x.com", later(400 * DAY_MS));
     const next = await run((tx) =>
-      issueAccountAction(tx, { personId, purpose: "password_reset", now: NOW }),
+      issueAccountAction(tx, {
+        personId,
+        purpose: "password_reset",
+        now: NOW,
+        keyRing: TOTP_KEY_RING,
+      }),
     );
     const rows = await suite.db.execute<{ id: string }>(
       sql`select id from account_actions
@@ -1365,7 +1409,7 @@ describe("queued account actions", () => {
                     : "password_reset",
             },
           },
-          { now },
+          { now, keyRing: TOTP_KEY_RING },
         ),
       ),
     ).toBeNull();
@@ -1390,7 +1434,11 @@ describe("queued account actions", () => {
     );
     expect(
       await run((tx) =>
-        issueQueuedAccountAction(tx, { personId, params: { purpose: "email_change" } }, { now }),
+        issueQueuedAccountAction(
+          tx,
+          { personId, params: { purpose: "email_change" } },
+          { now, keyRing: TOTP_KEY_RING },
+        ),
       ),
     ).toMatchObject({ email: "new-address@x.com", purpose: "email_change" });
   });

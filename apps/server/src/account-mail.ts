@@ -59,9 +59,9 @@ export function accountActionMail(deps: {
           displayName: issued.displayName,
           locale: cloudEmailLocale(issued.locale ?? deps.venueLocale),
           timeZone,
-          expiresAt: issued.purpose === "email_change" ? issued.expiresAt : issued.codeExpiresAt!,
-          code: issued.code!,
-          ...(issued.purpose === "email_change" ? { codeExpiresAt: issued.codeExpiresAt! } : {}),
+          expiresAt: issued.purpose === "email_change" ? issued.expiresAt : issued.codeExpiresAt,
+          code: issued.code,
+          ...(issued.purpose === "email_change" ? { codeExpiresAt: issued.codeExpiresAt } : {}),
         },
       };
     },

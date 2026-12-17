@@ -2,14 +2,7 @@ import { purposeKeys, type KeyRing } from "@waitron/credentials";
 import { checkManagerPassword } from "./manager-login.js";
 import { queueSecurityChangeMail } from "./security-change-mail.js";
 import "./errors.js";
-import {
-  createHash,
-  createHmac,
-  randomBytes,
-  randomInt,
-  randomUUID,
-  timingSafeEqual,
-} from "node:crypto";
+import { createHash, createHmac, randomInt, randomUUID, timingSafeEqual } from "node:crypto";
 import { and, eq, gt, inArray, isNotNull, isNull, lt, lte, or, sql } from "drizzle-orm";
 import {
   enqueueMail,
@@ -54,10 +47,6 @@ function latestLiveExpiry(nowIso: string, purpose: AccountActionPurpose): string
   return new Date(Date.parse(nowIso) + ACCOUNT_ACTION_TTL_MS[purpose]).toISOString();
 }
 
-function hashToken(token: string): string {
-  return createHash("sha256").update(token, "utf8").digest("hex");
-}
-
 function hashCode(key: Buffer, email: string, purpose: string, code: string): string {
   return createHmac("sha256", key)
     .update(`${normalizeEmail(email)}\0${purpose}\0${code}`, "utf8")
@@ -85,9 +74,8 @@ export interface IssuedAccountAction {
   displayName: string;
   locale: string | null;
   purpose: AccountActionPurpose;
-  token: string;
-  code?: string;
-  codeExpiresAt?: string;
+  code: string;
+  codeExpiresAt: string;
   expiresAt: string;
 }
 
@@ -101,7 +89,7 @@ export async function issueAccountAction(
   input: {
     personId: string;
     purpose: AccountActionPurpose;
-    keyRing?: KeyRing;
+    keyRing: KeyRing;
     now?: Date;
   },
 ): Promise<IssuedAccountAction> {
@@ -136,12 +124,7 @@ export async function issueAccountAction(
     input.purpose === "email_change" ? normalizeEmail(person.pendingEmail ?? "") : person.email;
   if (!isValidEmail(deliveryEmail)) throw new AppError("person.email_invalid", {});
 
-  if (input.purpose === "pin_recovery" && input.keyRing === undefined)
-    throw new AppError("account_action.invalid", {});
-  if (
-    (input.purpose === "password_reset" || input.purpose === "pin_recovery") &&
-    input.keyRing !== undefined
-  )
+  if (input.purpose === "password_reset" || input.purpose === "pin_recovery")
     await assertRecoveryAttemptAvailable(tx, deliveryEmail, input.purpose, now);
   await deleteDeadActions(tx, input.personId, input.purpose, nowIso);
   await tx
@@ -155,32 +138,24 @@ export async function issueAccountAction(
       ),
     );
 
-  const token = randomBytes(32).toString("base64url");
-  const code =
-    input.keyRing === undefined ? undefined : String(randomInt(1_000_000)).padStart(6, "0");
+  const code = String(randomInt(1_000_000)).padStart(6, "0");
   const expiresAt = latestLiveExpiry(nowIso, input.purpose);
   const codeExpiresAt =
-    code === undefined
-      ? undefined
-      : input.purpose === "invitation"
-        ? expiresAt
-        : new Date(now.getTime() + ACCOUNT_ACTION_CODE_TTL_MS).toISOString();
+    input.purpose === "invitation"
+      ? expiresAt
+      : new Date(now.getTime() + ACCOUNT_ACTION_CODE_TTL_MS).toISOString();
   const [row] = await tx
     .insert(accountActions)
     .values({
       personId: input.personId,
       purpose: input.purpose,
-      tokenHash: hashToken(token),
-      codeHash:
-        code === undefined
-          ? null
-          : hashCode(
-              purposeKeys(input.keyRing!, "account-action-code")[0]!,
-              deliveryEmail,
-              input.purpose,
-              code,
-            ),
-      codeExpiresAt: codeExpiresAt ?? null,
+      codeHash: hashCode(
+        purposeKeys(input.keyRing, "account-action-code")[0]!,
+        deliveryEmail,
+        input.purpose,
+        code,
+      ),
+      codeExpiresAt,
       createdAt: nowIso,
       expiresAt,
     })
@@ -192,8 +167,8 @@ export async function issueAccountAction(
     displayName: person.displayName,
     locale: person.locale,
     purpose: input.purpose,
-    token,
-    ...(code === undefined ? {} : { code, codeExpiresAt }),
+    code,
+    codeExpiresAt,
     expiresAt,
   };
 }
@@ -252,8 +227,7 @@ export async function confirmEmailChangeByCode(
     )
     .orderBy(sql`${accountActions.createdAt} desc`)
     .limit(1);
-  if (action?.codeHash === null || action?.pendingEmail === null || action === undefined)
-    return null;
+  if (action === undefined || action.pendingEmail === null) return null;
   if (
     !matchesCode(input.keyRing, action.pendingEmail, "email_change", input.code, action.codeHash)
   ) {
@@ -469,7 +443,7 @@ async function findRecoveryCode(
     input.code,
     action?.codeHash ?? MISSING_RESET_CODE_HASH,
   );
-  if (action?.codeHash == null || !valid) {
+  if (action === undefined || !valid) {
     // Count a refused code even when there is no usable proof.
     const count = (attempts?.count ?? 0) + 1;
     // A resend near the old deadline must not give a live code a fresh count.
@@ -649,7 +623,7 @@ export async function queueInvitation(
 export async function issueQueuedAccountAction(
   tx: Transaction,
   mail: { personId: string; params: AccountMailParams },
-  input: { keyRing?: KeyRing; now: Date },
+  input: { keyRing: KeyRing; now: Date },
 ): Promise<IssuedAccountAction | null> {
   try {
     const [person] = await tx

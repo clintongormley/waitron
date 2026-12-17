@@ -203,11 +203,8 @@ async function checkIdentity(query: BackupQuery) {
           if (!digest(row.token_hash)) data = merge(data, "invalid");
           break;
         case "recovery_codes":
-          if (!digest(row.code_hash)) data = merge(data, "invalid");
-          break;
         case "account_actions":
-          if (!digest(row.token_hash) || (row.code_hash !== null && !digest(row.code_hash)))
-            data = merge(data, "invalid");
+          if (!digest(row.code_hash)) data = merge(data, "invalid");
           break;
         case "sign_in_challenges":
           switch (row.kind) {
