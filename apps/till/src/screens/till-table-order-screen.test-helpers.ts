@@ -213,11 +213,12 @@ export const draftRows = (root: ParentNode) =>
 export const draftRow = (el: TillTableOrderScreen, index: number) =>
   draftRows(el.shadowRoot!).find((row) => row.dataset.draftRow === String(index)) ?? null;
 
-/** A row's dish name and quantity, as "<name> ×<quantity>". */
 export function draftRowLabel(row: Element): string {
-  const name = row.querySelector(".row-name .product-name")?.textContent ?? "";
-  const quantity = row.querySelector(".row-qty")?.textContent ?? "";
-  return `${name.trim()} ×${quantity.trim()}`;
+  return [...row.querySelectorAll(".row-name .product-name, .row-name .row-qty")]
+    .map((part) => part.textContent)
+    .join("")
+    .replace(/\s+/g, " ")
+    .trim();
 }
 
 /** Opens the dish sheet and waits for its controls to be ready for a pointer action. */

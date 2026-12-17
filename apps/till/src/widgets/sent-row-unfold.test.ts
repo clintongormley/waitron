@@ -106,10 +106,10 @@ const opened = (el: Panel) =>
     li.querySelector(".row-more") && text(li.querySelector(".row-more")!),
     [...li.querySelectorAll("[data-sent-serve]")].map(text),
   ]);
-/** Each unfolded portion's quantity, its state words and price. */
+/** Each unfolded portion's dish name, its state words and price. */
 const portionTexts = (el: Panel) =>
   portions(el).map((li) => [
-    text(li.querySelector(".row-qty")!),
+    text(li.querySelector(".row-name")!),
     li.querySelector(".row-more") && text(li.querySelector(".row-more")!),
     text(li.querySelector(".row-price")!),
   ]);
@@ -152,11 +152,11 @@ it("unfolds the two unserved dishes of a split row, keeping the served dish and 
   );
   await tap(el, arrow("bravas"));
   expect(expanded(el, "bravas")).toBe("true");
-  expect(text(find(el, "li:not([data-sent-portion]) .row-qty")!)).toBe("2");
+  expect(text(find(el, "li:not([data-sent-portion]) .row-name")!)).toBe("bravas × 2");
   expect(text(find(el, "li:not([data-sent-portion]) .row-price")!)).toBe("€6.67");
   expect(portionTexts(el)).toEqual([
-    ["1", null, "€3.33"],
-    ["1", null, "€3.34"],
+    ["bravas", null, "€3.33"],
+    ["bravas", null, "€3.34"],
   ]);
   await tap(el, arrow("bravas"));
   expect(portions(el)).toEqual([]);
@@ -306,7 +306,8 @@ it("holding one unfolded burger ticks only it, then a tap ticks its neighbour wi
   const family = find(el, "[data-sent-select=burger-1]")!.closest(".sent-row")!;
   const middle = (selector: string) =>
     middleOf(family.querySelector(selector)!.getBoundingClientRect());
-  for (const cell of [".row-qty", ".row-price"]) {
+  expect(middle(".row-qty")).toBeCloseTo(middle(".product-name"), 0);
+  for (const cell of [".row-text", ".row-price"]) {
     expect(Math.abs(middle(cell) - middle(".draft-select-box"))).toBeLessThan(2);
   }
   await userEvent.click(portions(el)[2]!.querySelector<HTMLElement>("[data-sent-row]")!);
@@ -468,11 +469,11 @@ it("keeps the row unfolded when serving its first portion moves that portion to 
     },
   );
   const readyRow = find(el, 'li:not([data-sent-portion]) [data-sent-row="burger-0"]')!;
-  expect(text(readyRow.closest("li")!.querySelector(".row-qty")!)).toBe("1");
+  expect(text(readyRow.closest("li")!.querySelector(".row-name")!)).toBe("Burger");
   expect(expanded(el, "burger-2")).toBe("true");
   expect(portionTexts(el)).toEqual([
-    ["1", null, "€9.50"],
-    ["1", null, "€9.50"],
+    ["Burger", null, "€9.50"],
+    ["Burger", null, "€9.50"],
   ]);
   await expect.poll(() => opened(el)).toEqual([[false, null, []]]);
   expect(find(el, "li[data-served][data-open]")).not.toBeNull();
@@ -751,7 +752,7 @@ it("puts an identical served dish beside the waiting row and separates dishes wi
   const rows = () =>
     [...root(el).querySelectorAll<HTMLElement>("li:not([data-sent-portion])")].map((li) => [
       li.querySelector("[data-sent-row]")!.getAttribute("data-sent-row"),
-      text(li.querySelector(".row-qty")!),
+      text(li.querySelector(".row-name")!),
     ]);
   el.lines = [servedLine(burgers[0]!), ...burgers.slice(1)];
   el.snapshot = {
@@ -764,15 +765,15 @@ it("puts an identical served dish beside the waiting row and separates dishes wi
   };
   await el.updateComplete;
   expect(rows()).toEqual([
-    ["burger-2", "2"],
-    ["burger-1", "1"],
+    ["burger-2", "Burger × 2"],
+    ["burger-1", "Burger"],
   ]);
   // A note makes the served burger a different dish while its served row stays visible.
   el.lines = [{ ...servedLine(burgers[0]!), note: "no onion" }, ...burgers.slice(1)];
   await el.updateComplete;
   expect(rows()).toEqual([
-    ["burger-2", "2"],
-    ["burger-1", "1"],
+    ["burger-2", "Burger × 2"],
+    ["burger-1", "Burger"],
   ]);
   // So does a waiting burger the bill reads with a note, the current orders not yet read again.
   el.lines = [
@@ -782,9 +783,9 @@ it("puts an identical served dish beside the waiting row and separates dishes wi
   ];
   await el.updateComplete;
   expect(rows()).toEqual([
-    ["burger-2", "1"],
-    ["burger-3", "1"],
-    ["burger-1", "1"],
+    ["burger-2", "Burger"],
+    ["burger-3", "Burger"],
+    ["burger-1", "Burger"],
   ]);
 });
 
@@ -793,7 +794,7 @@ it("puts an identical served dish beside the waiting row and separates dishes wi
 const shown = (el: Panel) => [
   [...root(el).querySelectorAll<HTMLElement>("li:not([data-sent-portion])")].map((li) => [
     li.querySelector("[data-sent-row]")!.getAttribute("data-sent-row"),
-    text(li.querySelector(".row-qty")!),
+    text(li.querySelector(".row-name")!),
   ]),
   [...root(el).querySelectorAll<HTMLElement>("[data-sent-unfold]")].map((button) => [
     button.dataset.sentUnfold,
@@ -828,10 +829,10 @@ it("keeps a row unfolded through an Undo whose current orders arrive before the 
     ]),
   };
   await el.updateComplete;
-  expect(shown(el)).toEqual([[["burger-1", "3"]], [["burger-1", "true"]], 3]);
+  expect(shown(el)).toEqual([[["burger-1", "Burger × 3"]], [["burger-1", "true"]], 3]);
   el.lines = burgers;
   await el.updateComplete;
-  expect(shown(el)).toEqual([[["burger-1", "3"]], [["burger-1", "true"]], 3]);
+  expect(shown(el)).toEqual([[["burger-1", "Burger × 3"]], [["burger-1", "true"]], 3]);
 });
 
 /** Three burgers unfolded, burger 2's portion opened and served, the serve drawn to its end. */
@@ -863,7 +864,7 @@ const unservedAgain = () =>
 async function openOnBurger2(el: Panel) {
   await expect.poll(() => opened(el)).toEqual([[true, null, ["Serve 1"]]]);
   expect(portions(el)[1]!.hasAttribute("data-open")).toBe(true);
-  expect(shown(el)).toEqual([[["burger-1", "3"]], [["burger-1", "true"]], 3]);
+  expect(shown(el)).toEqual([[["burger-1", "Burger × 3"]], [["burger-1", "true"]], 3]);
 }
 
 it("keeps a served portion's box open through an Undo whose current orders arrive before the bill's lines", async () => {
@@ -898,7 +899,7 @@ it("keeps a row unfolded through a failed read of the bill's lines", async () =>
   await el.updateComplete;
   el.lines = burgers;
   await el.updateComplete;
-  expect(shown(el)).toEqual([[["burger-1", "3"]], [["burger-1", "true"]], 3]);
+  expect(shown(el)).toEqual([[["burger-1", "Burger × 3"]], [["burger-1", "true"]], 3]);
 });
 
 it("does not unfold a row nobody unfolded when the kitchen readies a dish of an unfolded row into it", async () => {
@@ -924,8 +925,8 @@ it("does not unfold a row nobody unfolded when the kitchen readies a dish of an 
   await el.updateComplete;
   expect(shown(el)).toEqual([
     [
-      ["burger-0", "2"],
-      ["burger-2", "1"],
+      ["burger-0", "Burger × 2"],
+      ["burger-2", "Burger"],
     ],
     [["burger-0", "false"]],
     0,
@@ -947,10 +948,10 @@ it("folds an unfolded row that a newly sent identical dish joins", async () => {
     ]),
   };
   await el.updateComplete;
-  expect(shown(el)).toEqual([[["burger-1", "3"]], [["burger-1", "false"]], 0]);
+  expect(shown(el)).toEqual([[["burger-1", "Burger × 3"]], [["burger-1", "false"]], 0]);
   // Its arrow unfolds it again, the new dish included.
   await tap(el, arrow("burger-1"));
-  expect(shown(el)).toEqual([[["burger-1", "3"]], [["burger-1", "true"]], 3]);
+  expect(shown(el)).toEqual([[["burger-1", "Burger × 3"]], [["burger-1", "true"]], 3]);
 });
 
 it("keeps a row unfolded while the current orders are not to hand", async () => {
@@ -1002,12 +1003,11 @@ it("draws the arrow muted, and turned up in the brand colour once unfolded, with
     return getComputedStyle(probe).color;
   };
   expect(getComputedStyle(icon()).color).toBe(colour(token("--wt-color-text-muted")));
-  // Measured closed: once open, the row's own quantity moves into its box.
-  const row = find(el, "li:not([data-sent-portion]) .row-qty")!.getBoundingClientRect();
+  const row = find(el, "li:not([data-sent-portion]) .row-name")!.getBoundingClientRect();
   await tap(el, arrow("bravas"));
   expect(getComputedStyle(icon()).color).toBe(colour(token("--wt-color-primary")));
   expect(getComputedStyle(icon()).transform).not.toBe("none");
-  const sub = portions(el)[0]!.querySelector(".row-qty")!.getBoundingClientRect();
+  const sub = portions(el)[0]!.querySelector(".row-name")!.getBoundingClientRect();
   expect(sub.left - row.left).toBeCloseTo(Number.parseFloat(token("--wt-space-5")), 0);
   probe.remove();
 });
@@ -1081,7 +1081,7 @@ it("draws the arrow level with the price on a row whose name wraps, with or with
   const icon = (line: string) => iconMiddle(el, line);
   const lines = (line: string) => {
     const name = li(line).querySelector(".row-name")!;
-    return name.getClientRects().length;
+    return new Set([...name.getClientRects()].map((rect) => rect.top)).size;
   };
   for (const line of ["cola", "tonic"]) {
     expect(lines(line)).toBeGreaterThan(1);

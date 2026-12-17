@@ -23,7 +23,7 @@ import {
 } from "./screens/till-table-order-screen.test-helpers.js";
 import type { OrderGroup } from "./api/kitchen-api.js";
 
-import { spanishBeer, spanishBeerLine } from "../test/i18n/till-app-text.js";
+import { spanishBeer } from "../test/i18n/till-app-text.js";
 import {
   offer,
   zoneOffers,
@@ -1015,7 +1015,7 @@ describe("till-app: another device's save arriving while the draft is shown", ()
 
     expect(banner(el)!.textContent).toContain(t("table.draft_changed_elsewhere"));
     expect(visible(el, "[data-draft-pane]")).toBe(true);
-    expect(displayedLines(el)).toEqual(["Steak ×2"]);
+    expect(displayedLines(el)).toEqual(["Steak × 2"]);
     expect(tableOrder(el)!.shadowRoot!.querySelectorAll("[data-draft-select]")).toHaveLength(0);
     expect(bar(el)).toBeUndefined();
     expect(api.saveDraft).toHaveBeenCalledOnce();
@@ -1177,7 +1177,7 @@ describe("till-app: other people's drafts and taking one over", () => {
     await onOrder(el);
     expect(panelOf(el)).toMatchObject({
       heading: "Alex has an unsent order",
-      lines: ["Beer ×1"],
+      lines: ["Beer"],
       sends: false,
     });
 
@@ -1232,7 +1232,7 @@ describe("till-app: other people's drafts and taking one over", () => {
     await onOrder(el);
     expect(panelOf(el)).toMatchObject({
       heading: "Taken over by Sam",
-      lines: ["Beer ×1", "Flan ×1"],
+      lines: ["Beer", "Flan"],
       sends: false,
     });
     await onOrder(el);
@@ -1309,7 +1309,7 @@ describe("till-app: other people's drafts and taking one over", () => {
     expect(draft(el).editsLocked).toBe(true);
     expect(retainedCandidate(el)?.lines.map((line) => line.product.name)).toEqual(["Beer", "Flan"]);
     await onOrder(el);
-    expect(panelOf(el)).toMatchObject({ heading: "Taken over by Sam", lines: ["Beer ×1"] });
+    expect(panelOf(el)).toMatchObject({ heading: "Taken over by Sam", lines: ["Beer"] });
     await vi.advanceTimersByTimeAsync(DRAFT_SAVE_DELAY_MS + 50);
     expect(api.saveDraft).toHaveBeenCalledTimes(2);
 
@@ -1599,7 +1599,7 @@ describe("till-app: other people's drafts and taking one over", () => {
       savedBy(ALEX, "Alex", "offer-beer");
       await openAs(el, SAM, "Sam");
       await onOrder(el);
-      expect(panelOf(el).lines).toEqual(["Beer ×1"]);
+      expect(panelOf(el).lines).toEqual(["Beer"]);
       const v2 = zoneOffers("v2");
       api.listZoneOffers.mockResolvedValue({
         ...v2,
@@ -1614,7 +1614,7 @@ describe("till-app: other people's drafts and taking one over", () => {
 
       await onOrder(el);
 
-      expect(panelOf(el).lines).toEqual([spanishBeerLine]);
+      expect(panelOf(el).lines).toEqual([spanishBeer]);
     } finally {
       vi.useRealTimers();
     }
@@ -1641,7 +1641,7 @@ describe("till-app: other people's drafts and taking one over", () => {
     expect(banner(el)!.textContent).toContain(t("table.take_over_changed"));
     expect(dialogOpen(el)).toBe(false);
     await onOrder(el);
-    expect(panelOf(el)).toMatchObject({ heading: "Alex has an unsent order", lines: ["Beer ×2"] });
+    expect(panelOf(el)).toMatchObject({ heading: "Alex has an unsent order", lines: ["Beer × 2"] });
     expect(rows(el)).toEqual(["Beer ×2"]);
     expect(draft(el).editsLocked).toBe(true);
     await new Promise((resolve) => setTimeout(resolve, DRAFT_SAVE_DELAY_MS + 50));
