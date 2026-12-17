@@ -9,7 +9,7 @@ import { currentLocale, fill, t } from "../i18n/t.js";
 import type { BillBalance } from "../api/payments-api.js";
 import { moneyPlus } from "../state/bill-payment.js";
 import type { PaidShare, ShareRun } from "../state/share-run.js";
-import { guest, holdsOtherPayments, shareList } from "./share-pay.js";
+import { guest, shareList } from "./share-pay.js";
 import { recoveryLink } from "./recovery-refusal.js";
 import type { PayRefusal } from "./pay-refusal.js";
 
@@ -40,7 +40,6 @@ export interface SharePaid extends PaidContinuation {
   readonly change: string | null;
   /** A card still at the reader: in the tick and sentence's place, and the screen is titled Split equally. */
   readonly result: TemplateResult | typeof nothing;
-  /** The bill's payments, shown only while the bill holds one that is not the split's. */
   readonly payments: TemplateResult | typeof nothing;
   readonly changeCount: () => void;
 }
@@ -99,7 +98,8 @@ export function sharePaidScreen(paid: SharePaid): TemplateResult {
   const { run, balance } = paid;
   const last = run.paid.at(-1)!;
   const nextShare = equalShare(decimal(balance.outstanding), run.left);
-  const atReader = paid.result !== nothing;
+  const pendingRow = last.state === "card" && paid.result === nothing;
+  const atReader = pendingRow || paid.result !== nothing;
   return html`<till-paid-screen
     ${ref(focusOnArrival)}
     .backLabel=${paid.back ? t("action.pay") : paid.place}
@@ -109,9 +109,13 @@ export function sharePaidScreen(paid: SharePaid): TemplateResult {
       bill: paid.billName,
       amount: money(balance.outstanding),
     })}
-    .label=${fill(t(atReader ? "split_equally.guest_at_reader" : "split_equally.guest_paid"), {
-      guest: guest(run.paidCount),
-    })}
+    .label=${
+      pendingRow
+        ? guest(run.paidCount)
+        : fill(t(atReader ? "split_equally.guest_at_reader" : "split_equally.guest_paid"), {
+            guest: guest(run.paidCount),
+          })
+    }
     .sentence=${fill(t(last.method === "card" ? "paid.by_card" : "paid.in_cash"), {
       amount: money(moneyPlus(last.amount, last.tip)),
     })}
@@ -137,14 +141,14 @@ export function sharePaidScreen(paid: SharePaid): TemplateResult {
       paid.close();
     }}
   >
-    ${atReader ? html`<div slot="result">${paid.result}</div>` : nothing}
+    ${atReader ? html`<div slot="result">${pendingRow ? paid.payments : paid.result}</div>` : nothing}
     <div class="share-paid">
       <div class="share-paid-notices">${paid.notices}</div>
       ${shareList(run, run.left, nextShare, balance.outstanding, "split_equally.next")}
       <wt-button variant="link" data-paid-change-count @click=${paid.changeCount}
         >${t("split_equally.change_count")}</wt-button
       >
-      ${holdsOtherPayments(balance, run) ? paid.payments : nothing}
+      ${pendingRow ? nothing : paid.payments}
     </div>
   </till-paid-screen>`;
 }

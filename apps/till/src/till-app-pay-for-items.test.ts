@@ -1913,9 +1913,8 @@ describe("till-app: Pay for items by card reader, after no answer, and at the Co
     await takeBillPaymentFromDialog(el);
     await flush(el, 6);
 
-    expect(text(inDialog(el, "[data-pay-taken]"))).toBe(
-      t("bill_pay.card_pending_items").replace("{amount}", money("30.00")),
-    );
+    expect(text(inDialog(el, "[data-no-answer]"))).toBe("No answer yet");
+    expect(text(inDialog(el, "[data-check-pending]")!.closest("li"))).toContain(money("30.00"));
     expect(tableOrder(el).orderId).toBe("wo-5");
     expect(text(tableOrder(el).shadowRoot!.querySelector("[data-bill-gone]"))).toBe(
       creditedNotice("Bill 2"),
@@ -2235,6 +2234,10 @@ describe("till-app: Pay for items by card reader, after no answer, and at the Co
     const table = balanceOf({ total: "90.00", outstanding: "90.00" });
     const { el } = await mountApp({
       ...withReader(),
+      checkBillReaderPayment: vi
+        .fn()
+        .mockRejectedValueOnce({ code: "network" })
+        .mockResolvedValue(onWo9("failed", "failed", putBack).payment),
       previewItemPayment: vi.fn().mockResolvedValue(itemsPreview({ change: null })),
       payForItems: vi.fn().mockResolvedValue({
         ...onWo9("timeout", "pending", { reserved: "30.00", outstanding: "0.00" }),
@@ -2248,13 +2251,24 @@ describe("till-app: Pay for items by card reader, after no answer, and at the Co
     await takeBillPaymentFromDialog(el);
     await flush(el);
 
-    expect(text(inDialog(el, "[data-pay-taken]"))).toBe(
-      t("bill_pay.card_pending_items").replace("{amount}", money("30.00")),
-    );
+    const row = inDialog(el, "[data-check-pending]")!.closest("li");
+    expect(text(row)).toContain(money("30.00"));
+    expect(text(row)).toContain("No answer yet");
+    expect(inDialog(el, ".tone[data-pay-uncertain]")).toBeNull();
     expect(dialog(el)!.balance).toEqual(table);
     expect(tableOrder(el).billBalance).toEqual(table);
     expect(vi.mocked(api.getBillBalance).mock.calls.slice(balanceReads)).toEqual([]);
     expect(vi.mocked(api.getTabLines).mock.calls.length).toBeGreaterThan(lineReads);
+
+    expect(text(inDialog(el, "[data-check-pending]"))).toBe(t("bill_pay.recheck"));
+    await press(el, "[data-check-pending]");
+    expect(dialog(el)?.refusal?.code).toBe("unread");
+    expect(dialog(el)?.balance).toEqual(table);
+    await press(el, "[data-check-pending]");
+    await expect.poll(() => dialog(el)?.refusal?.code).toBe("payment_failed");
+    expect(inDialog(el, "[data-check-pending]")).toBeNull();
+    expect(api.checkBillReaderPayment).toHaveBeenCalledWith("wo-9", "sub-1", expect.anything());
+    expect(api.payForItems).toHaveBeenCalledOnce();
   });
 
   it.each(["readable", "unreadable", "left Pay"])("late Items Paid: %s", async (view) => {
@@ -2325,7 +2339,7 @@ describe("till-app: Pay for items by card reader, after no answer, and at the Co
     await choosePayMethod(el, "card");
     vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
     await takeBillPaymentFromDialog(el);
-    await vi.waitFor(() => expect(inDialog(el, "[data-pay-uncertain]")).not.toBeNull());
+    await vi.waitFor(() => expect(inDialog(el, "[data-check-pending]")).not.toBeNull());
     await expect.poll(() => tableOrder(el).orderId).toBe("wo-5");
     getBillBalance.mockImplementation(async (billId: string) =>
       billId === "wo-9"
@@ -2404,6 +2418,9 @@ describe("till-app: Pay for items by card reader, after no answer, and at the Co
         .mockResolvedValue({ deviceId: "d1", name: "Phone", formFactor: "pos" }),
       getDeviceEquipment: vi.fn().mockResolvedValue(equipmentWith(SECOND_READER)),
       getBillBalance,
+      checkBillReaderPayment: vi
+        .fn()
+        .mockResolvedValue({ ...timeout.payment, balance: pendingOn9 }),
       getFiledTicket: vi.fn().mockResolvedValue(invoiceOf("30.00")),
       previewItemPayment: vi.fn().mockResolvedValue(itemsPreview({ change: null })),
       payForItems: vi.fn().mockResolvedValue(timeout),
@@ -2427,15 +2444,19 @@ describe("till-app: Pay for items by card reader, after no answer, and at the Co
     await choosePayMethod(el, "card");
     vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
     await takeBillPaymentFromDialog(el);
-    await vi.waitFor(() => expect(inDialog(el, "[data-pay-uncertain]")).not.toBeNull());
+    await vi.waitFor(() => expect(inDialog(el, "[data-check-pending]")).not.toBeNull());
     await flush(el);
     expect(dialog(el)!.balance?.workingOrderId).toBe("wo-4");
+    await press(el, "[data-check-pending]");
+    expect(api.checkBillReaderPayment).toHaveBeenCalledWith("wo-9", "sub-1", expect.anything());
+    expect(api.payForItems).toHaveBeenCalledOnce();
+    expect(inDialog(el, "[data-check-pending]")).not.toBeNull();
     getBillBalance.mockClear();
 
     await vi.advanceTimersByTimeAsync(5_000);
     await flush(el);
     expect(getBillBalance).toHaveBeenCalledWith("wo-9", expect.anything());
-    expect(inDialog(el, "[data-pay-uncertain]")).not.toBeNull();
+    expect(inDialog(el, "[data-check-pending]")).not.toBeNull();
 
     getBillBalance.mockImplementation(async (billId: string) =>
       billId === "wo-9"

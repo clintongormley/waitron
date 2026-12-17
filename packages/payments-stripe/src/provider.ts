@@ -332,7 +332,6 @@ export class StripeTerminalProvider implements PaymentProvider {
       });
       piId = intent.id;
     } catch {
-      await this.cancelReaderAction(readerId);
       return { kind: "failed", failureReason: "reader_unavailable" };
     }
 
@@ -390,7 +389,7 @@ export class StripeTerminalProvider implements PaymentProvider {
         return { kind: "unknown" };
       }
     }
-    if (outcome === undefined) await this.cancelReaderAction(readerId);
+    if (outcome === undefined) await this.stopReader(readerId, piId, () => true);
     return outcome ?? { kind: "unknown" };
   }
 
@@ -409,14 +408,6 @@ export class StripeTerminalProvider implements PaymentProvider {
       return { result: "requested", attempted };
     } catch (error) {
       return { result: stripeReaderStopFailure(error), attempted };
-    }
-  }
-
-  private async cancelReaderAction(readerId: string): Promise<void> {
-    try {
-      await this.opts.client.cancelReaderAction(readerId);
-    } catch {
-      // Best-effort: a reader that refuses the cancel changes nothing about the payment's outcome.
     }
   }
 

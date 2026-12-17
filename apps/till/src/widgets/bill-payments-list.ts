@@ -6,7 +6,7 @@ import type { AdvanceTicket, BillBalance, BillPaymentView } from "../api/payment
 import { PAYMENT_STATES, moneyPlus, refundOffered, refundableOf } from "../state/bill-payment.js";
 import { overpaidOf, reservedOf } from "../state/bill-state.js";
 import type { PayWay, TillBillPayDialog } from "./bill-pay-dialog.js";
-import { lateCardRefusal, paymentTaken, refundNotice } from "./payment-taken.js";
+import { lateCardRefusal, paymentTaken, pendingCheck, refundNotice } from "./payment-taken.js";
 import type { PayRefusal } from "./pay-refusal.js";
 import { outsideCardSummary } from "./outside-card.js";
 import { billTotalPair } from "./bill-total-pair.js";
@@ -17,6 +17,7 @@ export interface PaymentsListHost {
   readonly busy: boolean;
   readonly showHeading: boolean;
   readonly refunded: TillBillPayDialog["refunded"];
+  readonly checkPending?: (submissionId: string) => Promise<void>;
   emit(type: string, detail: unknown): void;
 }
 
@@ -67,12 +68,14 @@ export function paymentResult(
   step: SheetView,
   next: boolean,
 ): SheetView {
-  const taken = paymentTaken(
-    lateCardRefusal(pay) ? null : pay.taken,
-    pay.handheld,
-    pay.showsTaken ? pay.paymentSlip : undefined,
-    way === "items" && pay.balance?.beingPaidOn !== undefined,
-  );
+  const taken =
+    separateRow(pay) ??
+    paymentTaken(
+      lateCardRefusal(pay) ? null : pay.taken,
+      pay.handheld,
+      pay.showsTaken ? pay.paymentSlip : undefined,
+      way === "items" && pay.balance?.beingPaidOn !== undefined,
+    );
   const body = html`${billPayBalance(pay.balance)} ${payCaptureWarning(pay.balance?.captureWarning)}
   ${taken} ${refundNotice(pay.refunded)} ${payments}
   ${next ? nothing : unreadPayConfirmation(pay.confirmationLocked, pay.refusal)}${step.body}`;
@@ -128,6 +131,39 @@ function advanceTicket(ticket: AdvanceTicket): string {
   ].join(" · ");
 }
 
+export function cardInProgress(balance: BillBalance | null): boolean {
+  return (balance?.payments ?? []).some(
+    (payment) => payment.method === "card" && payment.state === "pending",
+  );
+}
+
+export function separateRow(pay: TillBillPayDialog) {
+  const payment = pay.taken?.separatePayment;
+  if (!payment || !pay.taken?.check) return;
+  return html`<section class="payments">
+    <ol>
+      ${paymentRow({ busy: pay.busy, checkPending: pay.taken.check }, payment, 1, "open", false)}
+    </ol>
+  </section>`;
+}
+
+export function pendingRows(host: Pick<PaymentsListHost, "balance" | "checkPending" | "busy">) {
+  const { balance, checkPending } = host;
+  if (!balance || !checkPending) return nothing;
+  const rows = balance.payments.flatMap((payment, index) =>
+    payment.state === "pending" && payment.entry === "reader"
+      ? [paymentRow(host, payment, index + 1, balance.status, false)]
+      : [],
+  );
+  return rows.length
+    ? html`<section class="payments">
+        <ol>
+          ${rows}
+        </ol>
+      </section>`
+    : nothing;
+}
+
 /** The bill's payments, oldest first, each with a Refund while it has money to give back. */
 export function paymentsList(host: PaymentsListHost): TemplateResult | typeof nothing {
   const balance = host.balance;
@@ -152,7 +188,7 @@ export function paymentsList(host: PaymentsListHost): TemplateResult | typeof no
 }
 
 function paymentRow(
-  host: PaymentsListHost,
+  host: Pick<PaymentsListHost, "checkPending" | "busy"> & Partial<Pick<PaymentsListHost, "emit">>,
   payment: BillPaymentView,
   n: number,
   status: BillBalance["status"],
@@ -179,7 +215,10 @@ function paymentRow(
         ${t("bill_pay.payment")
           .replace("{n}", String(n))
           .replace("{method}", () => method)}
-        · ${t(PAYMENT_STATES[payment.state])}
+        ·
+        <span ?data-no-answer=${payment.state === "pending"}
+          >${t(PAYMENT_STATES[payment.state])}</span
+        >
       </span>
       ${
         choosingRefund && canRefund
@@ -221,13 +260,18 @@ function paymentRow(
                     size="sm"
                     data-payment-refund-ack=${refund.id}
                     .disabled=${host.busy}
-                    @click=${() => host.emit("bill-refund-acknowledgment", { refundId: refund.id })}
+                    @click=${() => host.emit?.("bill-refund-acknowledgment", { refundId: refund.id })}
                     >${t("refund_ack.open")}</wt-button
                   >`
                 : nothing
             }`,
       )}
     </div>
+    ${
+      payment.state === "pending" && payment.entry === "reader" && host.checkPending
+        ? pendingCheck(() => host.checkPending!(payment.submissionId), host.busy)
+        : nothing
+    }
     ${
       canRefund
         ? html`<wt-button
@@ -238,7 +282,7 @@ function paymentRow(
               .replace("{n}", String(n))
               .replace("{amount}", () => money(leftTotal))}
             .disabled=${host.busy}
-            @click=${() => host.emit("bill-refund", { paymentId: payment.id })}
+            @click=${() => host.emit?.("bill-refund", { paymentId: payment.id })}
           >
             ${t("bill_pay.refund")}
           </wt-button>`

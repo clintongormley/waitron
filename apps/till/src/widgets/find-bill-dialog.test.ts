@@ -370,6 +370,9 @@ describe("Find a bill", () => {
 
     it("greys Defer payment and Reopen bill, which then do nothing", async () => {
       const { el, sent } = await mountCardUnanswered();
+      expect(el.shadowRoot!.querySelector("wt-form-actions")!.error).toBe(
+        t("deferred_close.payment_unconfirmed"),
+      );
       const closeAsked = vi.spyOn(
         el.shadowRoot!.querySelector<WtDialog>("wt-dialog")!,
         "requestClose",
@@ -398,7 +401,11 @@ describe("Find a bill", () => {
         "wt-form-actions > wt-button[slot=cancel]",
         { type: "find-bill-close", detail: null },
       ],
-      ["Pay", "[data-pay]", { type: "find-bill-open-pay", detail: { workingOrderId: "wo-1" } }],
+      [
+        "Check again",
+        "[data-pay]",
+        { type: "find-bill-open-pay", detail: { workingOrderId: "wo-1", check: true } },
+      ],
     ])("leaves %s usable", async (_, selector, event) => {
       const { el, sent } = await mountCardUnanswered();
       const control = el.shadowRoot!.querySelector<

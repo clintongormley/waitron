@@ -342,10 +342,7 @@ describe("sharePaidScreen", () => {
       { taken: { pending: "24.44" } },
       { result: html`<p>We don't know yet</p>` },
     );
-    expect([pending.heading, pending.label]).toEqual([
-      "Split equally",
-      "Guest 1: card at the reader",
-    ]);
+    expect([pending.heading, pending.label]).toEqual(["Split equally", "Guest 1: No answer yet"]);
 
     const paid = shown();
     expect([paid.heading, paid.label]).toEqual(["Paid", "Guest 1 paid"]);

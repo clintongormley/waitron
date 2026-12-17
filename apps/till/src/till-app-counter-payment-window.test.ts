@@ -47,6 +47,7 @@ import {
   lock,
   press,
   resetBillPayDrafts,
+  expectReaderChecks,
   reviewAmount,
   reviewItems,
   roleOf,
@@ -1804,7 +1805,7 @@ it("shows the full Counter zone name on the shared Back button at phone width", 
   expect(label.scrollWidth).toBeLessThanOrEqual(label.clientWidth);
 });
 
-it("checks Charge again before sending and repeats the exact unanswered payment", async () => {
+it("checks Charge again before sending and looks up the exact unanswered payment", async () => {
   const allocation = (amount: string) => ({
     ...cash(amount, "0.00"),
     change: null,
@@ -1815,7 +1816,7 @@ it("checks Charge again before sending and repeats the exact unanswered payment"
     .mockResolvedValueOnce(allocation("35.00"))
     .mockResolvedValue(allocation("32.00"));
   const takeBillPayment = vi.fn().mockRejectedValue(new TypeError("Failed to fetch"));
-  const { el } = await sentWaitingOrder(() => "no", {
+  const { el, api } = await sentWaitingOrder(() => "no", {
     getTill: vi.fn().mockResolvedValue({
       ...till,
       cardProvider: "simulator",
@@ -1824,6 +1825,7 @@ it("checks Charge again before sending and repeats the exact unanswered payment"
     }),
     previewBillPayment,
     takeBillPayment,
+    checkBillReaderPayment: vi.fn().mockResolvedValue(undefined),
   });
   const charge = () => inDialog(el, "[data-quiet-pay-card]");
   await expect.poll(() => text(charge())).toContain(money("35.00"));
@@ -1848,11 +1850,10 @@ it("checks Charge again before sending and repeats the exact unanswered payment"
   await expect
     .poll(() => text(inDialog(el, "[data-pay-confirm]")), { timeout: 10_000 })
     .toBe(t("bill_pay.recheck"));
-  const sendsBeforeCheck = takeBillPayment.mock.calls.length;
+  expectReaderChecks(api, 1);
   await press(el, "[data-pay-confirm]");
-  await expect
-    .poll(() => takeBillPayment.mock.calls[sendsBeforeCheck]?.slice(0, 2))
-    .toEqual(first.slice(0, 2));
+  await expect.poll(() => vi.mocked(api.checkBillReaderPayment).mock.calls.length).toBe(2);
+  expectReaderChecks(api, 2);
 });
 
 it("keeps the current Counter amount when the previous choice answers late", async () => {
@@ -2255,7 +2256,7 @@ it.each(counterItemsPaidScenarios)(
         vi.useRealTimers();
       });
       await takeBillPaymentFromDialog(el);
-      await expect.poll(() => inDialog(el, "[data-pay-uncertain]")).not.toBeNull();
+      await expect.poll(() => inDialog(el, "[data-check-pending]")).not.toBeNull();
       await expect
         .poll(() => waitingShown(el).find(([number]) => number === 8)?.[1])
         .toBe("placed");

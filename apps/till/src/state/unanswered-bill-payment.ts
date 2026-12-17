@@ -12,10 +12,11 @@ export function unansweredBillPayment(
     pending && submission.pendingRefusal !== undefined
       ? { ...submission, pendingRefusal: afterCheckAgain(submission.pendingRefusal) }
       : unansweredAfter(submission, error, noAnswer);
-  if (error !== undefined && checking) unanswered = { ...submission, unconfirmed: true };
-  if (error !== undefined && submission.pendingRefusal?.code === "sale.charged_not_recorded")
-    unanswered = { ...submission, unconfirmed: true };
   const code = (error as { code?: unknown } | undefined)?.code;
+  const keepCheck = checking && (submission.request.items || code === "not_checked");
+  const charged = submission.pendingRefusal?.code === "sale.charged_not_recorded";
+  if (error !== undefined && (keepCheck || charged))
+    unanswered = { ...submission, unconfirmed: true };
   if (
     unanswered !== null &&
     (code === "storage.disk_full" || code === "sale.charged_not_recorded")

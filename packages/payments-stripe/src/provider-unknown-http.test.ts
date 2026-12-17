@@ -233,16 +233,17 @@ describe("stopping a Stripe reader through the installed HTTP client", () => {
           : undefined,
       );
       expect(await stop!()).toBe("unavailable");
-      expect(reads).toBe(scenario.stop === "requested" && scenario.race === undefined ? 2 : 3);
+      const emptyReader = "readerClears" in scenario || "readerReadFailed" in scenario;
+      expect(reads).toBe(
+        emptyReader ? 4 : scenario.stop === "requested" && scenario.race === undefined ? 2 : 3,
+      );
       expect(intentReads).toBe(scenario.stop === "requested" || "lost" in scenario ? 1 : 0);
       expect(cancels).toBe(
-        scenario.stop === "unavailable"
+        scenario.stop === "unavailable" || "readerReadFailed" in scenario
           ? 0
           : "lost" in scenario
             ? staffCancels
-            : "readerClears" in scenario
-              ? 2
-              : 1,
+            : 1,
       );
     } finally {
       await new Promise<void>((resolve, reject) =>
@@ -332,7 +333,7 @@ describe("unknown Stripe payments through the installed HTTP client", () => {
           "POST /v1/payment_intents",
           "POST /v1/terminal/readers/reader_http/process_payment_intent",
           "GET /v1/terminal/readers/reader_http",
-          "POST /v1/terminal/readers/reader_http/cancel_action",
+          "GET /v1/terminal/readers/reader_http",
           "GET /v1/payment_intents/pi_http",
           "POST /v1/payment_intents/pi_http/cancel",
           "GET /v1/payment_intents/pi_http",

@@ -68,7 +68,12 @@ type FoundEnd =
 /** Cash or a hand-keyed card, from the window or from Pay (`payId`); or Pay's reader card. */
 type FoundWay =
   | { payId?: number; tender: Tender }
-  | { payId: number; reader: Pick<ReaderRequest, "readerId" | "simulationOutcome">; owed: string };
+  | {
+      payId: number;
+      reader: Pick<ReaderRequest, "readerId" | "simulationOutcome">;
+      owed: string;
+      checkSubmissionId?: string;
+    };
 
 export interface FoundBillPayHost {
   submitting(): boolean;
@@ -105,7 +110,11 @@ export interface FoundBillPayHost {
     request: ReaderRequest,
     here: () => boolean,
     id: number,
-    options: { owed: string; onSubmission: (submissionId: string) => void },
+    options: {
+      owed: string;
+      checkSubmissionId?: string;
+      onSubmission: (submissionId: string) => void;
+    },
   ): Promise<ReaderAnswer>;
   readerAnswers(id: number, here: () => boolean): PresentedReaderHost;
   reader(readerId: string | undefined): { name: string | undefined; printsSlip: boolean };
@@ -129,9 +138,20 @@ export class FoundBillPay {
   /** Pay `payId` just opened on a bill whose card may be unconfirmed: {@link settleCardMark}. The
    * window keeps the amount it read, so unless the bill still owes that, it closes, and opens again
    * on a bill that still owes, saying that the bill changed. */
-  opened(payId: number, marks: Map<string, CardOutcomeMark>): void {
+  opened(payId: number, marks: Map<string, CardOutcomeMark>, check?: boolean): void {
     const { host } = this;
-    const { workingOrderId: billId, stillOwed } = host.collectionBill()!;
+    const { workingOrderId: billId, stillOwed, invoiceNumber } = host.collectionBill()!;
+    if (check) {
+      const checkSubmissionId = marks.get(billId)?.submissionId;
+      if (checkSubmissionId !== undefined && !host.unanswered.has(billId))
+        void this.#run(billId, invoiceNumber !== null, {
+          payId,
+          reader: {},
+          owed: stillOwed,
+          checkSubmissionId,
+        });
+      return;
+    }
     const session = host.session();
     void settleCardMark(marks, host.api(), billId, {
       idle: () => !host.submitting() && host.payOpen(payId) && session === host.session(),
@@ -345,7 +365,7 @@ export class FoundBillPay {
   async #onReader(
     request: ReaderRequest,
     invoiced: boolean,
-    { payId, owed }: { payId: number; owed: string },
+    { payId, owed, checkSubmissionId }: { payId: number; owed: string; checkSubmissionId?: string },
     current: () => boolean,
   ): Promise<FoundEnd> {
     const host = this.host;
@@ -358,7 +378,8 @@ export class FoundBillPay {
       { ...answers, showRefusal: (refusal) => answers.showRefusal((said = refusal)) },
       { billId, owed },
       reader.printsSlip,
-      (onSubmission) => host.payOnReader(request, here, payId, { owed, onSubmission }),
+      (onSubmission) =>
+        host.payOnReader(request, here, payId, { owed, onSubmission, checkSubmissionId }),
     );
     if (ended?.end === "paid")
       host.paid(

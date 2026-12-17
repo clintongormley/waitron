@@ -4326,6 +4326,7 @@ export class TillApp extends LitElement {
         .checkedQuote=${open.quote ?? null}
         .refusal=${open.refusal}
         .taken=${open.taken}
+        .checkPending=${(submissionId: string) => results.checkPending(open, submissionId)}
         .guestBill=${this.#guestBill(open, bill, guestFacts)}
         .guestFacts=${guestFacts}
         .tableTip=${this.#tableTip}
@@ -5261,7 +5262,7 @@ export class TillApp extends LitElement {
       paymentsPaused: () => this.#paymentsPaused(),
       goOn: (id, here) => this.#copiedBills.goOn(id, "table", here),
       openPay: (id) => this.#navigation.openPay(id, "table"),
-      opened: (id) => this.#foundBillPay.opened(id, this.#unknownCardOutcome),
+      opened: (id, check) => this.#foundBillPay.opened(id, this.#unknownCardOutcome, check),
       readForSheet: (idle) => this.#equipmentFlow.readForSheet(idle),
       sayBillPayments: (amount) => this.#sayBillPayments(amount, true),
       flushNote: () => this.#partyKitchenNote.flush(),
@@ -6510,7 +6511,6 @@ export class TillApp extends LitElement {
   #serverSignOut: Promise<void> | undefined;
   readonly #untilSignedOut = (): Promise<void> | undefined => this.#serverSignOut;
 
-  /** Keeps the basket: it belongs to the till. */
   async #onLogout({
     endServerSession = true,
     pinChanged = false,
@@ -7481,7 +7481,7 @@ export class TillApp extends LitElement {
         @open-drawer=${() => void this.#manualDrawer.open()}
         @find-bill=${() => this.#opening.findBill()}
         @find-bill-pay=${(event: CustomEvent<FindBillPayDetail>) => void this.#foundBillPay.pay(event.detail)}
-        @find-bill-open-pay=${(event: CustomEvent<{ workingOrderId: string }>) => this.#wholePay.openFoundPay(event.detail.workingOrderId)}
+        @find-bill-open-pay=${(event: CustomEvent<{ workingOrderId: string; check?: boolean }>) => this.#wholePay.openFoundPay(event.detail.workingOrderId, event.detail.check)}
         @find-bill-reopen=${(event: CustomEvent) => this.#foundReopen.onWindow(event)}
         @find-bill-close=${(event: CustomEvent<FindBillCloseDetail | null>) => this.#opening.closeWindow(event.detail)}
         @override-confirm=${(event: Event) => void this.#manualDrawer.confirmOverride(event)}

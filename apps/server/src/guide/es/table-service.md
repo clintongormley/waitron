@@ -1196,8 +1196,8 @@ Si la cuenta se emitió al terminar el día de trabajo, selecciona el día en qu
 en las facturas pueden situar la cuenta en otro período.
 
 Si un cobro consta como no cobrado, puedes volver a cobrarlo. Si su resultado no se ha confirmado,
-elige **Comprobar de nuevo** para continuar ese mismo cobro antes de cobrar otro. Si no estaba
-registrado, puede cobrar la tarjeta o registrar el efectivo.
+elige **Comprobar de nuevo** antes de iniciar otro cobro. Si usaste un lector, esta opción solo
+consulta el pago original. Nunca hace un cargo en la tarjeta.
 Si un pago sigue pendiente, o la tarjeta ya se ha cobrado pero el pago no se ha registrado, abre
 **Comprobar pagos con tarjeta** en **Ventas e impuestos** del panel. No vuelvas a cobrar una tarjeta ya cobrada.
 Allí, en **Pagos de cuentas**, consulta o registra el resultado confirmado por el proveedor. Después
@@ -1919,7 +1919,11 @@ mensaje indica que se puede cobrar.
 
 Después de pulsar **Cobrar**, comprueba el importe en la pantalla de espera e indica al cliente en
 qué lector debe acercar o insertar la tarjeta. Si el lector rechaza la tarjeta, pulsa **Reintentar**.
-Si el lector no responde, o el servidor no responde una vez enviado el cobro con tarjeta, la pantalla de cobro de esta caja muestra **Comprobar de nuevo** en lugar de **Cobrar** para esa cuenta, con **Efectivo** y **Otro datáfono** en gris. Pulsa **Comprobar de nuevo**. **Efectivo** y **Otro datáfono** vuelven cuando el lector responde a un **Comprobar de nuevo** posterior de esa cuenta, o al abrir de nuevo la pantalla de cobro cuando el servidor ya ha terminado con ese pago.
+Si el lector o el servidor no responde, pulsa **Comprobar de nuevo** en el pago o en
+**Buscar cuenta o ticket**. La caja consulta el pago original sin volver a cobrar la tarjeta.
+Si la tarjeta cubre todo lo que queda por pagar, **Efectivo** y **Otro datáfono** siguen en
+gris mientras esperas. Si un pago de 40 € aparece **Sin respuesta aún** en una cuenta de 120 €, puedes cobrar
+los otros 80 € con tarjeta, en efectivo o con otro datáfono.
 
 Si el cliente cambia de idea mientras el lector espera la tarjeta, prueba **Cancelar cobro**.
 Si la caja te pide que canceles en el lector, hazlo allí. Espera a que la caja confirme que no se
@@ -1956,9 +1960,8 @@ propina antes de confirmar.
 
 **Se perdió el wifi o no llegó el resultado.** No empieces otro cobro solo porque el teléfono
 perdió la conexión. Reconecta y mira los pagos de la cuenta. Si sigue **Cobro sin confirmar**,
-usa **Comprobar de nuevo** para continuar ese mismo cobro. No es solo una consulta: si el primer
-pago no estaba registrado, puede cobrar la tarjeta o registrar el efectivo. Conserva los datos
-del efectivo y del lector mientras averiguas el resultado.
+elige **Comprobar de nuevo**. Si usaste un lector, esta opción solo consulta el pago original.
+Si el servidor no lo encuentra, el cobro sigue sin confirmar.
 
 Si el pago figura como no cobrado o la caja indica que la tarjeta anterior no se ha cobrado,
 puedes cobrar ese pago de nuevo. Si sigue pendiente, o la tarjeta se

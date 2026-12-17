@@ -154,6 +154,16 @@ export const quietPayStyles = css`
     background: var(--wt-color-surface);
   }
 
+  .quiet-pay-controls > .payments:has([data-check-pending]) {
+    margin-block: var(--wt-space-2) var(--wt-space-4);
+  }
+
+  .quiet-pay-footer > wt-form-actions {
+    padding-inline: var(--wt-space-3);
+    box-sizing: border-box;
+    --wt-form-actions-surface: transparent;
+  }
+
   .quiet-pay-footer > [data-pay-card-ask] {
     margin: var(--wt-space-2) var(--wt-space-3);
     --question-height: ${unsafeCSS(WINDOW_BUTTON_HEIGHT)};
@@ -303,7 +313,7 @@ export function secondCardPay(
     equipment,
     amount: charged ? formatMoney(charged, currentLocale()) : undefined,
     body: html`${payments}`,
-    actions: html`${question}
+    actions: html`${footLine(t("deferred_close.payment_unconfirmed"))} ${question}
     ${pay.takesCash ? quietTenderActions("", pay.busy, false, { cash: { run: cash } }) : nothing}`,
   });
 }

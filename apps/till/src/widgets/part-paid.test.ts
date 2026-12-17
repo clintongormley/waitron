@@ -93,8 +93,12 @@ it("shows the original payment and change above the bill’s net payments, pendi
     ],
   };
   const { el } = await mountWidget<HTMLDivElement>("div", {});
+  const checked: string[] = [];
   render(
     partPaidScreen({
+      checkPending: async (id) => {
+        checked.push(id);
+      },
       balance,
       payment: received,
       billName: "Bill 1",
@@ -117,6 +121,10 @@ it("shows the original payment and change above the bill’s net payments, pendi
   expect(paid.extraLine).toBe("Give €3.00 in change");
   expect(paid.receiptLine).toBe("Receipt at the end, with the bill");
   expect(paid.querySelector('[role="alert"]')?.textContent).toBe("Check the card payment");
+  const buttons = paid.querySelectorAll<HTMLElement>("[data-check-pending]");
+  expect(buttons).toHaveLength(1);
+  buttons[0]!.click();
+  expect(checked).toEqual(["sub-card"]);
   const box = paid.querySelector("dl");
   expect(
     Array.from(box?.querySelectorAll("dt, dd") ?? [], (cell) => cell.textContent?.trim()),
@@ -125,7 +133,7 @@ it("shows the original payment and change above the bill’s net payments, pendi
     "€65.50",
     "An amount, cash",
     "−\u2060€20.00",
-    "Split equally, card · Pending",
+    "Split equally, card · No answer yet",
     "−\u2060€10.00",
     "Still to pay",
     "€35.50",

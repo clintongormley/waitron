@@ -1134,8 +1134,8 @@ For tax reporting, use [VAT return (modelo 303)](invoices.md#vat-return). The da
 bill in a different period.
 
 If a payment is recorded as not taken, you can try it again. If its result is unconfirmed, choose
-**Check again** to continue the same payment before taking another. If it was not recorded, this
-may charge the card or record the cash payment.
+**Check again** before taking another payment. For a card reader, this only checks the original
+payment. It never charges the card.
 If a payment stays pending, or the card was charged but the payment was not recorded, open
 **Check card payments** under **Sales and tax** in the dashboard. Do not charge an already charged card again.
 Check or record the provider’s confirmed outcome there under **Bill payments**. After recording it, reopen the
@@ -1810,7 +1810,11 @@ tip. If the venue does not take tips, use the amount the refusal says can be cha
 
 After **Charge**, check the amount and reader on the waiting screen, then ask the guest to tap or
 insert their card on that reader. If the reader declines the card, choose **Try again**.
-If the reader does not answer, or the box does not answer once the card payment is sent, **Pay** on this till shows **Check again** in place of **Charge** for that bill, with **Cash** and **Other card machine** greyed out. Choose **Check again**. **Cash** and **Other card machine** return once the reader answers a later **Check again** for that bill, or when you open **Pay** again after the box has finished with that payment.
+If the reader or the box does not answer, choose **Check again** on the payment or in
+**Find a bill or receipt**. This checks the original payment without charging the card again.
+If the card covers the whole amount due, **Cash** and **Other card machine** stay grey while
+you wait. If a €40 card shows **No answer yet** on a €120 bill, you can collect the other €80 by card,
+in cash or on another card machine.
 
 If the guest changes their mind while the reader waits for their card, try **Cancel payment**.
 If the till asks you to cancel on the reader, do it there. Wait for the till to confirm no payment
@@ -1845,9 +1849,8 @@ amount paid off the bill and any tip before confirming.
 
 **Wi-Fi dropped or no result arrived.** Do not start a fresh payment just because the phone lost
 its connection. Reconnect and look at the bill's payments. If **Payment not confirmed** remains,
-use **Check again** to continue that same payment. This is not just a lookup: if the first
-payment was not recorded, it may charge the card or record the cash payment. Keep the same cash
-and reader details while you establish the result.
+choose **Check again**. For a card reader, this only checks the original payment. If the box
+cannot find it, the result stays unconfirmed.
 
 If the payment is shown as not taken, or the till says the earlier card was not charged,
 you can take that payment again. If it stays pending, or the card was

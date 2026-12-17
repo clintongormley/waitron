@@ -442,6 +442,7 @@ export class TillApi extends FindBillApi {
     },
     options: {
       onSubmission?: (id: string, checking?: boolean) => void;
+      checkSubmissionId?: string;
       /** The amount Pay showed. With no `lines`, a new submission is sent only while the bill is
        * placed, has no payment pending and owes exactly this; an unanswered reader payment is checked by submission id. */
       owed?: string;
@@ -641,6 +642,7 @@ export class TillApi extends FindBillApi {
     basket?: CounterPaymentBasket,
     options: {
       onSubmission?: (id: string, checking?: boolean) => void;
+      checkSubmissionId?: string;
       closeZero?: true;
       owed?: string;
     } = {},
@@ -691,14 +693,17 @@ export class TillApi extends FindBillApi {
         ? pending
         : undefined;
     const earlier = matched?.request;
-    if (earlier?.entry === "reader" && !matched?.needsZoneAnswer) {
-      options.onSubmission?.(earlier.submissionId, true);
-      const checked = await this.checkBillReaderPayment(id, earlier.submissionId);
+    const checkId =
+      options.checkSubmissionId ??
+      (earlier?.entry === "reader" && !matched?.needsZoneAnswer ? earlier.submissionId : undefined);
+    if (checkId !== undefined) {
+      options.onSubmission?.(checkId, true);
+      const checked = await this.checkBillReaderPayment(id, checkId);
       if (!checked) return { outcome: "unknown" };
       if (checked.outcome === "pending") return checked;
       if (checked.balance.status === "settled")
         checked.invoice = await this.getFiledTicket(checked.balance.workingOrderId);
-      this.dropWholeBill(id, earlier.submissionId);
+      this.dropWholeBill(id, checkId);
       return checked.outcome === "failed" ? { ...checked, noPaymentTaken: true } : checked;
     }
     // A closed-zone refusal can take a new answer. Other tenders repeat their original body.

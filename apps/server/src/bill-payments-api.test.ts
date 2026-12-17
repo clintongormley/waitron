@@ -4717,6 +4717,23 @@ function drawerJobCount(): number {
   )[0]!.n;
 }
 
+async function signInWithoutPermissions() {
+  return inTx(async (tx) => {
+    const [runner] = await seedPersons(tx, {
+      displayName: `Runner-${randomUUID().slice(0, 8)}`,
+      pinHash: fixturePinHash("5555"),
+    });
+    const name = `Runner ${randomUUID().slice(0, 8)}`;
+    const [role] = await tx
+      .insert(roles)
+      .values({ name, nameFolded: name.toLowerCase(), permissions: [] })
+      .returning();
+    await tx.delete(personRoles).where(eq(personRoles.personId, runner!.id));
+    await tx.insert(personRoles).values({ personId: runner!.id, roleId: role!.id });
+    return loginWithPin(tx, { deviceId: venue.deviceId, personId: runner!.id, pin: "5555" });
+  });
+}
+
 /** A bill payment written straight to the table, for the states and tips no route here can make. */
 async function insertBillPayment(
   billId: string,
@@ -5483,20 +5500,7 @@ describe("the limit on wrong refund PINs", () => {
 
     // A runner on the same till, whose only role does not open the drawer, so the drawer asks
     // for the manager's PIN.
-    const runnerSession = await inTx(async (tx) => {
-      const [runner] = await seedPersons(tx, {
-        displayName: `Runner-${randomUUID().slice(0, 8)}`,
-        pinHash: fixturePinHash("5555"),
-      });
-      const name = `Runner ${randomUUID().slice(0, 8)}`;
-      const [role] = await tx
-        .insert(roles)
-        .values({ name, nameFolded: name.toLowerCase(), permissions: [] })
-        .returning();
-      await tx.delete(personRoles).where(eq(personRoles.personId, runner!.id));
-      await tx.insert(personRoles).values({ personId: runner!.id, roleId: role!.id });
-      return loginWithPin(tx, { deviceId: venue.deviceId, personId: runner!.id, pin: "5555" });
-    });
+    const runnerSession = await signInWithoutPermissions();
     const runnerCookie = `${SESSION_COOKIE}=${runnerSession.token}; ${deviceCookie()}`;
 
     for (let i = 0; i < 4; i += 1) {
@@ -5789,6 +5793,45 @@ describe("the ticket after a refund", () => {
 });
 
 describe("checking a card payment again", () => {
+  it("requires permission to take payments before checking a submission", async () => {
+    const billId = await bill120();
+    const session = await signInWithoutPermissions();
+    const device = venue.cookie.split("; ").find((part) => part.startsWith(`${DEVICE_COOKIE}=`));
+    const refused = await request(
+      "POST",
+      `/api/working-orders/${billId}/payments/${randomUUID()}/check`,
+      undefined,
+      `${SESSION_COOKIE}=${session.token}; ${device}`,
+    );
+    expect(refused.status).toBe(403);
+    expect(refused.json).toMatchObject({
+      code: "authorization.not_permitted",
+      params: { permission: "payment.take" },
+    });
+  });
+
+  it("keeps a pending card reserved when its provider row is missing", async () => {
+    const billId = await bill120();
+    const submissionId = randomUUID();
+    await insertBillPayment(billId, {
+      submissionId,
+      method: "card",
+      tendered: null,
+      state: "pending",
+      receivedAt: null,
+    });
+    const result = await request(
+      "POST",
+      `/api/working-orders/${billId}/payments/${submissionId}/check`,
+    );
+    expect(result).toEqual({ status: 200, json: { outcome: "unknown" } });
+    expect(await paymentRows(billId)).toMatchObject([{ submissionId, state: "pending" }]);
+    expect((await balance(billId)).json).toMatchObject({
+      reserved: "10.00",
+      outstanding: "110.00",
+    });
+  });
+
   it("does not report cash as a reader charge", async () => {
     const billId = await bill120();
     const submissionId = randomUUID();

@@ -132,7 +132,7 @@ export class TillFindBillDialog extends LitElement {
   }
 
   #payable(bill: BillLookupRow): boolean {
-    if (this.unconfirmed) return true;
+    if (this.unconfirmed || this.cardUnanswered) return true;
     return this.#owes(bill)
       ? this.takesCash || this.takesManualCard || this.takesReaderCard
       : this.#zeroTender(bill) !== null;
@@ -192,8 +192,11 @@ export class TillFindBillDialog extends LitElement {
     const bill = this.selected;
     if (!this.isConnected || !this.active || bill === null || this.busy) return;
     this.shownReopenRefusal = null;
-    if (this.#owes(bill)) {
-      this.#emit("find-bill-open-pay", { workingOrderId: bill.workingOrderId });
+    if (this.#owes(bill) || this.cardUnanswered) {
+      this.#emit("find-bill-open-pay", {
+        workingOrderId: bill.workingOrderId,
+        ...(this.cardUnanswered ? { check: true } : {}),
+      });
       return;
     }
     // An unanswered payment is resent as it was first sent, whatever this tender says.
@@ -333,7 +336,8 @@ export class TillFindBillDialog extends LitElement {
             ? codeMessage(this.shownReopenRefusal)
             : !this.#payable(bill) && !deferred
               ? codeMessage("device.forbidden_action")
-              : this.#errorText(bill)
+              : this.#errorText(bill) ||
+                (this.cardUnanswered ? t("deferred_close.payment_unconfirmed") : "")
         }
       >
         <wt-button
@@ -353,7 +357,7 @@ export class TillFindBillDialog extends LitElement {
                 .disabled=${this.busy}
                 @click=${() => this.#pay()}
               >
-                ${t("bill_pay.amount_pay").replace("{amount}", amount)}</wt-button
+                ${this.cardUnanswered ? t("bill_pay.recheck") : t("bill_pay.amount_pay").replace("{amount}", amount)}</wt-button
               >`
             : nothing
         }

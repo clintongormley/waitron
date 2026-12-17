@@ -10,10 +10,11 @@ import type { PayPrinter } from "../state/pay-equipment.js";
 import type { PayInvoice } from "./pay-invoice-line.js";
 import { focusOnArrival, receiptLine, type PaidContinuation } from "./share-paid.js";
 import { takenOnReaderText, type PayTaken } from "./payment-taken.js";
-import { PAYMENT_METHODS } from "./bill-payments-list.js";
+import { PAYMENT_METHODS, pendingRows } from "./bill-payments-list.js";
 
 interface PartPaid extends PaidContinuation {
   readonly payment: BillPaymentView;
+  readonly checkPending?: (submissionId: string) => Promise<void>;
   readonly printer?: PayPrinter;
   readonly invoice?: PayInvoice;
   readonly reader?: string;
@@ -88,6 +89,7 @@ export function partPaidScreen(paid: PartPaid): TemplateResult | null {
           <dd>${amount}</dd>
         </div>
       </dl>
+      ${pendingRows({ ...paid, busy: false })}
     </div>
   </till-paid-screen>`;
 }
