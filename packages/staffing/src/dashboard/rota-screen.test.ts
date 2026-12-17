@@ -296,13 +296,13 @@ it.each([
 });
 
 it.each([
-  [shiftWeek + "everyone/shift/missing", managers, false],
-  [shiftWeek + "everyone/shift/filled", managers, true],
-  ["/rota/view/week/shift/filled", managers, false],
-  [shiftWeek + "everyone/shift/filled", ["venue.view"], false],
+  [shiftWeek + "everyone/shift/missing", managers, false, "This shift is no longer available."],
+  [shiftWeek + "everyone/shift/filled", managers, true, "This week is already published."],
+  ["/rota/view/week/shift/filled", managers, false, "This week is no longer available."],
+  [shiftWeek + "everyone/shift/filled", ["venue.view"], false, null],
 ] as const)(
   "refuses an unavailable shift at %s (%j, published %s) without opening Add",
-  async (url, rights, published) => {
+  async (url, rights, published, message) => {
     const replace = vi.spyOn(history, "replaceState");
     onTestFinished(() => {
       replace.mockRestore();
@@ -315,6 +315,16 @@ it.each([
     });
     const notice = () => screen.shadowRoot!.querySelector("wt-banner");
     await expect.poll(notice).toBeTruthy();
+    if (message) {
+      await expect
+        .poll(() => week(screen)?.shadowRoot?.querySelector("[data-test=state]"))
+        .toBeTruthy();
+      const bar = week(screen)!.shadowRoot!.querySelector("[data-test=bar]")!;
+      expect.soft(notice()!.message).toBe(message);
+      expect(notice()!.getBoundingClientRect().top).toBeGreaterThanOrEqual(
+        bar.getBoundingClientRect().bottom,
+      );
+    }
     expect(editor(screen)?.open).toBeFalsy();
     expect(location.pathname).toBe(url.split("/shift/")[0]);
     expect(replace.mock.calls).toHaveLength(2);

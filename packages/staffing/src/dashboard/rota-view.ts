@@ -352,7 +352,7 @@ export class RotaView extends LitElement {
     this.#swipe.stop();
   }
   @property({ attribute: false }) linkedShift: string | null = null;
-  @property({ attribute: false }) refuseShift!: (code: string) => void;
+  @property({ attribute: false }) refuseShift!: (message: string) => void;
   @property({ attribute: false }) moveShiftLink!: (area: string) => void;
   #closing?: string;
   @property({ attribute: false }) openShift?: (id: string, week: string, area: string) => void;
@@ -386,10 +386,11 @@ export class RotaView extends LitElement {
     }
     const read = this.read;
     if (!read || read.week !== this.week || id === this.#closing || this.busy) return;
-    if (read.version?.status === "published") return this.refuseShift("roster.not_draft");
+    if (read.version?.status === "published")
+      return this.refuseShift(t("staffing.rota.already_published"));
     if (this.editor?.shiftId === id) return;
     const shift = read.shifts.find((s) => s.shiftId === id);
-    if (!shift) return this.refuseShift("shift.not_found");
+    if (!shift) return this.refuseShift(t("staffing.rota.shift_unavailable"));
     const loose = read.days.find((day) => day.notInSlot.some((n) => n.shiftId === id));
     this.day = loose?.businessDay ?? shift.businessDay;
     const show = this.#showOf(read);
@@ -966,6 +967,7 @@ export class RotaView extends LitElement {
             : nothing
         }
       </div>
+      <slot></slot>
       <span class="visually-hidden" role="status" data-test="attention-status"
         >${attention?.words ?? ""}</span
       >

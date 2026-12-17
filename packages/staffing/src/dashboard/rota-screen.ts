@@ -95,11 +95,11 @@ export class RotaScreen extends LitElement {
   });
 
   private refusing?: string;
-  private readonly refuseShift = async (code: string) => {
+  private readonly refuseShift = async (message: string) => {
     const id = this.url.read("shift");
     if (!id || id === this.refusing) return;
     this.refusing = id;
-    this.refusal = codeMessage(code);
+    this.refusal = message;
     // A published week closes the editor. Let it release its draft before navigating.
     await this.renderRoot.querySelector<RotaView>("staffing-rota")?.editorUpdated();
     if (this.url.read("shift") === id) await this.closeShift();
@@ -110,8 +110,9 @@ export class RotaScreen extends LitElement {
       this.refusing = undefined;
       return;
     }
-    if (!this.canWeek) void this.refuseShift("authorization.not_permitted");
-    else if (!validWeek(this.url.read("week"))) void this.refuseShift("roster.not_found");
+    if (!this.canWeek) void this.refuseShift(codeMessage("authorization.not_permitted"));
+    else if (!validWeek(this.url.read("week")))
+      void this.refuseShift(t("staffing.rota.week_unavailable"));
   }
 
   private get canWeek() {
@@ -270,6 +271,7 @@ export class RotaScreen extends LitElement {
     const painter = this.url.read("painter");
     const season = this.url.read("season");
     const special = this.url.read("special-day");
+    const notice = this.notices.render(this.refusal, t("staffing.role.close_notice"));
     return html`<header>
         <h1 tabindex="-1">${t("staffing.rota.tab")}</h1>
         ${
@@ -309,7 +311,6 @@ export class RotaScreen extends LitElement {
             : nothing
         }
       </header>
-      ${this.notices.render(this.refusal, t("staffing.role.close_notice"))}
       ${
         view === "week" && this.canWeek && week
           ? html`<staffing-rota
@@ -332,8 +333,9 @@ export class RotaScreen extends LitElement {
               .canWriteStaffing=${this.canMonth && this.canWeek}
               .canOpenStaffing=${this.canMonth}
               .open=${this.open}
-            ></staffing-rota>`
-          : nothing
+              >${notice}</staffing-rota
+            >`
+          : notice
       }
       ${
         view === "month" && this.canMonth && month
