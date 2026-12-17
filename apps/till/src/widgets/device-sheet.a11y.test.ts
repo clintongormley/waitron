@@ -112,6 +112,11 @@ describe.each(["light", "dark"] as const)("till-device-sheet a11y (%s theme)", (
     expect(
       el.shadowRoot!.querySelector(".done .form-message + [data-device-sheet-done]"),
     ).not.toBeNull();
+    const done = el.shadowRoot!.querySelector<HTMLElement>(".done")!;
+    expect(
+      parseFloat(getComputedStyle(done).paddingTop) +
+        parseFloat(getComputedStyle(done.querySelector(".form-message")!).marginTop),
+    ).toBe(16);
     await expectNoA11yViolations(host);
   });
 

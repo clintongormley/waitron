@@ -118,7 +118,7 @@ export const cardWaitingStyles = css`
     display: grid;
     place-items: center;
     min-block-size: var(--wt-tap-min);
-    margin-block-start: var(--wt-space-3);
+    margin-block-start: var(--wt-space-1);
     color: var(--wt-color-text-muted);
     font-size: var(--wt-font-size-md);
     text-align: center;
@@ -128,8 +128,13 @@ export const cardWaitingStyles = css`
     margin: 0;
   }
 
-  .reader-waiting-stop > * {
-    grid-area: 1 / 1;
+  .reader-waiting-stop [data-pay-stop-status] {
+    grid-row: 1;
+  }
+
+  .reader-waiting-stop:has(.form-message) {
+    gap: var(--wt-space-3);
+    justify-items: start;
   }
 
   .reader-waiting-stop wt-button::part(button) {
@@ -257,7 +262,7 @@ function waitingStop(stop: ReaderStopControl): TemplateResult {
   const answer = failure ? formMessage(failure) : message;
   return html`<div class="reader-waiting-stop">
     ${
-      status === "ready"
+      status === "ready" || status === "refused"
         ? html`<wt-button
             data-pay-cancel-reader
             variant="link"

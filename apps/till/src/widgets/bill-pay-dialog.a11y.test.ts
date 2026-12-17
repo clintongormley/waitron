@@ -1295,7 +1295,7 @@ describe.each(["light", "dark"] as const)("till-bill-pay-dialog a11y (%s theme)"
         path: `__screenshots__/look/a796-late-notice-${theme}-390.png`,
       });
       const box = panel.getBoundingClientRect();
-      const notice = el.shadowRoot!.querySelector<HTMLElement>("[data-pay-notice]")!;
+      const notice = panel.querySelector<HTMLElement>(".footer .form-message [data-pay-notice]")!;
       const shown = notice.getBoundingClientRect();
       await commands.writeFile(
         `src/widgets/${shot}.json`,
@@ -1421,7 +1421,9 @@ describe.each(["light", "dark"] as const)("till-bill-pay-dialog a11y (%s theme)"
       await el.updateComplete;
       const shown =
         tone === "info" ? el.shadowRoot! : el.shadowRoot!.querySelector("wt-dialog")!.shadowRoot!;
-      expect(shown.querySelector("[data-pay-notice]")?.textContent).toBe(message());
+      await expect
+        .poll(() => shown.querySelector("[data-pay-notice]")?.textContent?.trim())
+        .toBe(message());
       await expectNoA11yViolations(host);
     },
   );

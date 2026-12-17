@@ -2217,7 +2217,7 @@ describe("a presented bill on a handheld", () => {
               ? codeMessage("reader.not_held")
               : t(stopOutcome === "unknown" ? "bill_pay.stop_unknown" : "bill_pay.stop_requested"),
           );
-        expect(stop()).toBeNull();
+        expect(stop() !== null).toBe(stopOutcome === "refused");
         expect(inPresented(el, "[data-pay-stop-status]")).toBe(status);
         expect(presented(el)!.shadowRoot!.activeElement).toBe(status);
         expect(presented(el)!.busy).toBe(true);

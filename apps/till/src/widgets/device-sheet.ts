@@ -241,6 +241,10 @@ export class TillDeviceSheet extends LitElement {
         padding: var(--wt-space-2) var(--wt-space-4) calc(var(--wt-space-5) - var(--wt-space-3));
       }
 
+      .done .form-message {
+        margin-top: var(--wt-space-2);
+      }
+
       .done wt-button {
         width: 100%;
         --wt-tap-min: var(--done-height);
