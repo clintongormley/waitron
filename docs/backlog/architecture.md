@@ -27,6 +27,9 @@ the shared shapes, sentence and panel. So do the windows that print or reprint a
 invoice, the SumUp comparison, Check card payments, Approvals, Planned vs actual, Email and
 Periods. An open period includes Last orders in its page retry. Calendar and its day window
 use the shared shapes and panel. Calendar, its day window and Periods keep keyboard focus after a retry.
+Alerts retries both failed lists together. Sales gives the report, category sales and printers
+one retry when they lose the connection together. Drawer close history still shows its own retry
+during the same outage. Include it in the Sales retry in the last part and update both Sales guides.
 Convert the remaining first reads and empty lists by area.
 Card readers, the Venue tab, Translations, the Menus editor, Box status, the Backups page, Devices, Printers, Handover intervals, Check card payments, Approvals, Email and the till's Department transfers each use one retry for reads
 that lose the box connection together. Check card payments does not while

@@ -14,6 +14,7 @@ import { DashboardQueries } from "../api/query-controller.js";
 import { guideHref } from "../help-guide.js";
 import { codeMessage, codeOf } from "../i18n/codes.js";
 import { currentLocale, fill, t } from "../i18n/t.js";
+import { dashboardReadNotice, dashboardReadNoticeStyles } from "./dashboard-read-notice.js";
 import { FirstListRead } from "./first-list-read.js";
 
 type Close = DrawerCloseHistoryDto["closes"][number];
@@ -23,12 +24,16 @@ export class DrawerCloseHistory extends LitElement {
   static override styles = [
     baseStyles,
     FirstListRead.styles,
+    dashboardReadNoticeStyles,
     css`
       :host {
         display: block;
       }
       h2 {
         font-size: var(--wt-font-size-md);
+      }
+      [data-first-read-failed] {
+        margin-block-end: var(--wt-space-3);
       }
       wt-disclosure {
         border-bottom: 1px solid var(--wt-color-border);
@@ -64,7 +69,7 @@ export class DrawerCloseHistory extends LitElement {
   @property({ attribute: false }) showWaitingNotice = true;
   @state() private report: DrawerCloseHistoryDto | null = null;
   @state() private drawerId = "";
-  @state() private readingError = "";
+  @state() private readingError: { error: unknown } | null = null;
   @state() private printing = "";
   @state() private printError = "";
   @state() private sentTo = "";
@@ -74,7 +79,7 @@ export class DrawerCloseHistory extends LitElement {
     this,
     () => this.api,
     (error) => {
-      this.readingError = codeOf(error);
+      this.readingError = { error };
     },
   );
 
@@ -88,10 +93,14 @@ export class DrawerCloseHistory extends LitElement {
     if (!changed.has("from") && !changed.has("to") && !changed.has("api")) return;
     this.#rangeVersion += 1;
     this.report = null;
-    this.readingError = "";
+    this.readingError = null;
     this.sentTo = "";
     this.printError = "";
-    void this.#queries
+    void this.#load();
+  }
+
+  #load(): Promise<void> {
+    return this.#queries
       .watch(
         "getDrawerCloses",
         [this.from, this.to],
@@ -103,7 +112,7 @@ export class DrawerCloseHistory extends LitElement {
             this.drawerId = "";
           }
           this.report = report;
-          this.readingError = "";
+          this.readingError = null;
         },
         { passive: true },
       )
@@ -130,7 +139,7 @@ export class DrawerCloseHistory extends LitElement {
   }
 
   #pending(): boolean {
-    return this.report === null && this.readingError === "";
+    return this.report === null && this.readingError === null;
   }
 
   override render() {
@@ -150,6 +159,7 @@ export class DrawerCloseHistory extends LitElement {
     return html`
       <section aria-labelledby="drawer-history">
         <h2 id="drawer-history">${t("sales.drawer_history")}</h2>
+        ${this.readingError ? dashboardReadNotice(this.readingError.error, () => this.#load(), t("sales.drawer_load_failed")) : nothing}
         ${
           drawers.length === 0
             ? nothing
@@ -167,7 +177,6 @@ export class DrawerCloseHistory extends LitElement {
                 }}
               ></wt-combobox>`
         }
-        ${this.readingError ? html`<p class="error" role="alert">${codeMessage(this.readingError)}</p>` : nothing}
         ${this.#pending() ? this.#firstRead.render("drawer-loading", this.showWaitingNotice) : nothing}
         ${
           pending.length === 0

@@ -17,6 +17,11 @@ import {
 import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-data-table.js";
 import "@waitron/ui/src/components/wt-tabs.js";
+import {
+  dashboardReadError,
+  dashboardReadNotice,
+  dashboardReadNoticeStyles,
+} from "../widgets/dashboard-read-notice.js";
 import { dashboardPath } from "../navigation.js";
 import { fill, t } from "../i18n/t.js";
 import { codeMessage, codeOf } from "../i18n/codes.js";
@@ -49,6 +54,7 @@ type View = (typeof VIEWS)[number];
 export class AlertsScreen extends LitElement {
   static override styles = [
     baseStyles,
+    dashboardReadNoticeStyles,
     pageTitleStyles,
     wholeTimesStyles,
     tableTextLinkStyles,
@@ -63,6 +69,9 @@ export class AlertsScreen extends LitElement {
         --alerts-side-columns-width: calc(
           4 * var(--wt-tap-min) + var(--alerts-label-columns-width)
         );
+      }
+      [data-first-read-failed] {
+        margin-block-end: var(--wt-space-3);
       }
       .title {
         margin: 0 0 var(--wt-space-4);
@@ -115,24 +124,16 @@ export class AlertsScreen extends LitElement {
   @state() private visible: boolean | null = null;
   @state() private openLoading = true;
   @state() private handledLoading = true;
-  /** Failed reads, one per list, so one list's success never hides the other's failure. Kept apart
-   * from `actionError`: a refresh failing after a successful write is a load failure, not a failed
-   * save. */
-  @state() private openError: string | null = null;
-  @state() private handledError: string | null = null;
+  @state() private openError: { error: unknown } | null = null;
+  @state() private handledError: { error: unknown } | null = null;
   @state() private actionError: string | null = null;
   @state() private busyKey: string | null = null;
-  /** Whether each list has ever read successfully. Until it has, its empty message would claim an
-   * empty list the failed read never showed. */
-  #openLoaded = false;
-  #handledLoaded = false;
-
   // One controller per list: a controller's error callback does not say which query failed.
   readonly #openQueries = new DashboardQueries(
     this,
     () => this.api,
     (error) => {
-      this.openError = codeOf(error);
+      this.openError = { error };
       this.openLoading = false;
     },
   );
@@ -140,7 +141,7 @@ export class AlertsScreen extends LitElement {
     this,
     () => this.api,
     (error) => {
-      this.handledError = codeOf(error);
+      this.handledError = { error };
       this.handledLoading = false;
     },
   );
@@ -163,23 +164,25 @@ export class AlertsScreen extends LitElement {
 
   override connectedCallback(): void {
     super.connectedCallback();
-    this.#load();
+    void this.#loadOpen();
+    void this.#loadHandled();
   }
 
-  #load(): void {
-    void this.#openQueries
+  #loadOpen(): Promise<void> {
+    return this.#openQueries
       .watch("listAlerts", [], (response) => {
         this.visible = response.visible;
         this.open = response.alerts;
-        this.#openLoaded = true;
         this.openLoading = false;
         this.openError = null;
       })
       .catch(() => undefined);
-    void this.#handledQueries
+  }
+
+  #loadHandled(): Promise<void> {
+    return this.#handledQueries
       .watch("listHandledAlerts", [], (response) => {
         this.handled = response.alerts;
-        this.#handledLoaded = true;
         this.handledLoading = false;
         this.handledError = null;
       })
@@ -323,12 +326,19 @@ export class AlertsScreen extends LitElement {
     ];
   }
 
+  readonly #retry = () =>
+    Promise.all([this.openError && this.#loadOpen(), this.handledError && this.#loadHandled()]);
+
+  #readError(failure: { error: unknown } | null) {
+    if (!failure) return undefined;
+    return {
+      ...dashboardReadError(failure.error, t("alerts.load_error")),
+      retry: this.#retry,
+    };
+  }
+
   override render(): TemplateResult {
     const error = html`${
-      this.openError === null && this.handledError === null
-        ? nothing
-        : html`<p role="alert" data-test="alerts-load-error">${t("alerts.load_error")}</p>`
-    }${
       this.actionError === null
         ? nothing
         : html`<p role="alert" data-test="alerts-error">${codeMessage(this.actionError)}</p>`
@@ -351,6 +361,11 @@ export class AlertsScreen extends LitElement {
         }}
       >
         <div slot="open">
+          ${
+            this.open.length && this.openError
+              ? dashboardReadNotice(this.openError.error, this.#retry, t("alerts.load_error"))
+              : nothing
+          }
           <wt-data-table
             noMatchesMessage=${tableNoMatches()}
             filterSearchPlaceholder=${t("categories.combobox_search")}
@@ -382,7 +397,8 @@ export class AlertsScreen extends LitElement {
             .rowKey=${(a: AlertView) => a.key}
             .loading=${this.openLoading}
             .loadingMessage=${t("alerts.loading")}
-            .emptyMessage=${this.openError !== null && !this.#openLoaded ? "" : t("alerts.none")}
+            .readError=${this.open.length ? undefined : this.#readError(this.openError)}
+            .emptyMessage=${t("alerts.none")}
           ></wt-data-table>
         </div>
         <div slot="handled">
@@ -415,9 +431,8 @@ export class AlertsScreen extends LitElement {
             .rowKey=${(a: AlertView) => a.key}
             .loading=${this.handledLoading}
             .loadingMessage=${t("alerts.loading")}
-            .emptyMessage=${
-              this.handledError !== null && !this.#handledLoaded ? "" : t("alerts.no_handled")
-            }
+            .readError=${this.#readError(this.handledError)}
+            .emptyMessage=${t("alerts.no_handled")}
           ></wt-data-table>
         </div>
       </wt-tabs>`;

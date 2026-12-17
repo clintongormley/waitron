@@ -14,7 +14,7 @@ import { setLocale, t } from "../i18n/t.js";
 import { es } from "../i18n/strings.js";
 import { galicianSales } from "../i18n/strings/sales-gl.js";
 import { catalanSales } from "../i18n/strings/sales.js";
-import { codeMessage } from "../i18n/codes.js";
+import { codeMessage, codeOf } from "../i18n/codes.js";
 import { today } from "../date-utils.js";
 import { SalesScreen } from "./dashboard-sales-screen.js";
 import type { WtButton } from "@waitron/ui";
@@ -100,6 +100,12 @@ function overview(businessDay: string): SalesOverview {
     topSellers: [],
   };
 }
+
+const failedRead = "[data-first-read-failed]";
+const reportPanel = `.read-kept > ${failedRead}`;
+const reportTitle = `${reportPanel} [data-danger-title]`;
+const reportCode = (el: SalesScreen) =>
+  codeOf((el as unknown as { errorKey: { error: unknown } }).errorKey.error);
 
 function stubApi(overrides: Partial<DashboardApi> = {}): DashboardApi {
   return {
@@ -418,6 +424,7 @@ describe("dashboard-sales-screen", () => {
   });
 
   it("keeps the daily close available when Overview refuses", async () => {
+    setLocale("en-GB");
     const api = stubApi({
       getSalesOverview: vi.fn().mockRejectedValue({ code: "server.internal" }),
     });
@@ -427,8 +434,35 @@ describe("dashboard-sales-screen", () => {
     expect(api.getDailyClose).toHaveBeenCalledWith(today());
     expect(api.getCategorySales).toHaveBeenCalledWith(today(), today(), "at_time_of_sale", false);
     expect(el.shadowRoot!.querySelector("[data-test=tender-table]")).not.toBeNull();
-    expect(el.shadowRoot!.querySelector("[data-test=error]")).not.toBeNull();
+    const panel = el.shadowRoot!.querySelector(reportPanel)!;
+    expect(panel.textContent).toContain("The business day could not be loaded.");
+    expect(panel.classList.contains("inline")).toBe(true);
   });
+
+  it.each([true, false])(
+    "drops the preset retry on Custom with report failure %s",
+    async (failed) => {
+      const api = stubApi();
+      if (failed) vi.mocked(api.getDailyClose).mockRejectedValueOnce({ code: "connection.failed" });
+      const { el } = await mountWidget<SalesScreen>("dashboard-sales-screen", { api });
+      await flush(el);
+      vi.mocked(api.getSalesOverview).mockRejectedValueOnce({ code: "server.internal" });
+      dateFilter(el).dispatchEvent(
+        new CustomEvent("wt-date-preset", { detail: { key: "business-day" } }),
+      );
+      await flush(el);
+      const retry = () => el.shadowRoot!.querySelector("[data-first-read-retry]");
+      expect(retry()).not.toBeNull();
+      await openCustomDates(el);
+      if (failed) {
+        await userEvent.click(retry() as HTMLElement);
+        await vi.waitFor(() =>
+          expect(el.shadowRoot!.querySelector("[data-test=tender-table]")).not.toBeNull(),
+        );
+      }
+      expect(retry()).toBeNull();
+    },
+  );
 
   it("keeps reports available while Overview has not answered", async () => {
     const api = stubApi({ getSalesOverview: vi.fn().mockReturnValue(new Promise(() => {})) });
@@ -870,16 +904,20 @@ describe("dashboard-sales-screen", () => {
     expect(el.shadowRoot!.querySelector("[data-test=period-note]")).toBeNull();
   });
 
-  // The next three tests mock codes the server never sends. The screen renders whatever code it gets
-  // without inspecting it, so these pin that ANY rejection reaches the `errorKey` banner and clears
-  // stale state, not which code triggers it.
-
   it("shows the error banner when the daily-close load rejects", async () => {
-    const api = stubApi({ getDailyClose: vi.fn().mockRejectedValue({ code: "report.forbidden" }) });
+    setLocale("en-GB");
+    const api = stubApi();
+    vi.mocked(api.getDailyClose).mockRejectedValueOnce({ code: "report.forbidden" });
     const { el } = await mountWidget<SalesScreen>("dashboard-sales-screen", { api });
     await flush(el);
-    expect(el.shadowRoot!.querySelector("[data-test=error]")).not.toBeNull();
-    expect((el as unknown as { errorKey: string | null }).errorKey).toBe("report.forbidden");
+    expect(el.shadowRoot!.querySelector(reportPanel)).not.toBeNull();
+    expect(reportCode(el)).toBe("report.forbidden");
+    const root = el.shadowRoot!;
+    expect(root.querySelector("[role=alert]")?.textContent).toContain("Sales could not be loaded.");
+    await userEvent.click(root.querySelector<HTMLElement>("[data-first-read-retry]")!);
+    await vi.waitFor(() => expect(root.querySelector("[data-test=tender-table]")).not.toBeNull());
+    expect(api.getCategorySales).toHaveBeenCalledOnce();
+    expect(api.getReportPrinters).toHaveBeenCalledOnce();
   });
 
   it("shows the error banner when the period load rejects (e.g. from > to → 400 management.request_invalid)", async () => {
@@ -888,7 +926,7 @@ describe("dashboard-sales-screen", () => {
     await flush(el);
     await setDate(el, "to", "2030-06-15");
     await flush(el);
-    expect((el as unknown as { errorKey: string | null }).errorKey).toBe("report.range");
+    expect(reportCode(el)).toBe("report.range");
     // The previous single-day view must NOT survive the rejection beside the banner: #load clears
     // both branches up-front, so no stale close (tender/VAT tables) renders on the error path.
     const root = el.shadowRoot!;
@@ -913,7 +951,7 @@ describe("dashboard-sales-screen", () => {
     expect(el.shadowRoot!.querySelector("[data-test=period]")).not.toBeNull();
     await setDate(el, "from", "2030-06-15"); // from === to → single-day load rejects
     await flush(el);
-    expect((el as unknown as { errorKey: string | null }).errorKey).toBe("report.forbidden");
+    expect(reportCode(el)).toBe("report.forbidden");
     const root = el.shadowRoot!;
     expect(root.querySelector("[data-test=period]")).toBeNull();
     expect(root.querySelector("[data-test=period-note]")).toBeNull();
@@ -924,7 +962,7 @@ describe("dashboard-sales-screen", () => {
     const api = stubApi({ getDailyClose: vi.fn().mockRejectedValue(new Error("network down")) });
     const { el } = await mountWidget<SalesScreen>("dashboard-sales-screen", { api });
     await flush(el);
-    expect((el as unknown as { errorKey: string | null }).errorKey).toBe("server.internal");
+    expect(reportCode(el)).toBe("server.internal");
   });
 
   it("ignores a cleared date input (Invalid Date) without reloading", async () => {
@@ -955,7 +993,46 @@ it("refreshes the selected daily report after a sale", async () => {
 describe("dashboard-sales-screen after the server comes back", () => {
   const down = { code: "connection.failed" };
 
+  it("keeps the last report dimmed through a failed outage retry", async () => {
+    const api = Object.assign(stubApi(), { liveData: new LiveData() });
+    const { el } = await mountWidget<SalesScreen>("dashboard-sales-screen", { api });
+    await flush(el);
+    vi.mocked(api.getDailyClose).mockRejectedValue(down);
+    vi.mocked(api.getCategorySales).mockRejectedValue(down);
+    api.liveData.refresh();
+    const root = el.shadowRoot!;
+    await vi.waitFor(() => expect(root.querySelector("[data-first-read-retry]")).toBeTruthy());
+    await userEvent.click(root.querySelector<HTMLElement>("[data-first-read-retry]")!);
+    await vi.waitFor(() => expect(api.getDailyClose).toHaveBeenCalledTimes(3));
+    expect(root.querySelector("[data-test=tender-table]")).not.toBeNull();
+    const content = root.querySelector(".read-kept-content")!;
+    expect(Number(getComputedStyle(content).opacity)).toBeLessThan(1);
+    const heading = content.querySelector("h2")!.getBoundingClientRect();
+    expect(root.querySelector(reportPanel)!.getBoundingClientRect().top).toBeGreaterThanOrEqual(
+      heading.bottom,
+    );
+  });
+
+  it("retries the business day, report, categories and printers from one outage panel", async () => {
+    const api = Object.assign(stubApi(), { liveData: new LiveData() });
+    vi.mocked(api.getSalesOverview).mockRejectedValueOnce(down);
+    vi.mocked(api.getDailyClose).mockRejectedValueOnce(down);
+    vi.mocked(api.getCategorySales).mockRejectedValueOnce(down);
+    vi.mocked(api.getReportPrinters).mockRejectedValueOnce(down);
+    const { el } = await mountWidget<SalesScreen>("dashboard-sales-screen", { api });
+    await flush(el);
+    const root = el.shadowRoot!;
+    expect(root.querySelectorAll(failedRead)).toHaveLength(1);
+    await userEvent.click(root.querySelector<HTMLElement>("[data-first-read-retry]")!);
+    await vi.waitFor(() => expect(root.querySelector("[data-test=tender-table]")).not.toBeNull());
+    expect(root.querySelector(failedRead)).toBeNull();
+    expect(root.querySelector("[data-test=categories-empty]")).not.toBeNull();
+    expect(root.querySelector("[data-test=no-printers]")).not.toBeNull();
+    expect(api.getSalesOverview).toHaveBeenCalledTimes(2);
+  });
+
   it("clears the could-not-connect messages and shows the reports once the server answers again", async () => {
+    setLocale("en-GB");
     const api = Object.assign(
       stubApi({
         getSalesOverview: vi.fn().mockRejectedValue(down),
@@ -968,12 +1045,11 @@ describe("dashboard-sales-screen after the server comes back", () => {
     const { el } = await mountWidget<SalesScreen>("dashboard-sales-screen", { api });
     const root = el.shadowRoot!;
     await vi.waitFor(() =>
-      expect(root.querySelector("[data-test=error]")?.textContent?.trim()).toBe(
-        codeMessage("connection.failed"),
-      ),
+      expect(root.querySelector(reportTitle)?.textContent?.trim()).toBe("Can't reach the box."),
     );
-    expect(root.querySelector("[data-test=categories-error]")).not.toBeNull();
-    expect(root.querySelector("[data-test=printers-error]")).not.toBeNull();
+    expect(root.querySelectorAll(failedRead)).toHaveLength(1);
+    expect(root.querySelector("[data-test=no-printers]")).toBeNull();
+    expect(root.querySelector("[data-test=categories-empty]")).toBeNull();
 
     vi.mocked(api.getSalesOverview).mockResolvedValue(overview(today()));
     vi.mocked(api.getDailyClose).mockResolvedValue(close);
@@ -988,7 +1064,7 @@ describe("dashboard-sales-screen after the server comes back", () => {
     vi.mocked(api.getReportPrinters).mockResolvedValue([]);
     api.liveData.refresh();
 
-    await vi.waitFor(() => expect(root.querySelector("[data-test=error]")).toBeNull());
+    await vi.waitFor(() => expect(root.querySelector(failedRead)).toBeNull());
     expect(root.querySelector("[data-test=tender-table]")).not.toBeNull();
     expect(root.querySelector("[data-test=categories-error]")).toBeNull();
     expect(root.querySelector("[data-test=printers-error]")).toBeNull();
@@ -1005,20 +1081,19 @@ describe("dashboard-sales-screen after the server comes back", () => {
       { liveData: new LiveData() },
     );
     const { el } = await mountWidget<SalesScreen>("dashboard-sales-screen", { api });
-    await vi.waitFor(() =>
-      expect(el.shadowRoot!.querySelector("[data-test=error]")).not.toBeNull(),
-    );
+    await vi.waitFor(() => expect(el.shadowRoot!.querySelector(reportPanel)).not.toBeNull());
 
     vi.mocked(api.getSalesOverview).mockResolvedValue(overview("2026-09-26"));
     vi.mocked(api.getDailyClose).mockResolvedValue(close);
     api.liveData.refresh();
 
     await vi.waitFor(() => expect(api.getDailyClose).toHaveBeenLastCalledWith("2026-09-26"));
-    await vi.waitFor(() => expect(el.shadowRoot!.querySelector("[data-test=error]")).toBeNull());
+    await vi.waitFor(() => expect(el.shadowRoot!.querySelector(failedRead)).toBeNull());
     expect(el.shadowRoot!.querySelector("[data-test=tender-table]")).not.toBeNull();
   });
 
   it("moves to Overview's business day once the server answers again when only Overview failed", async () => {
+    setLocale("en-GB");
     vi.useFakeTimers({ toFake: ["Date"] });
     vi.setSystemTime(new Date("2026-09-27T01:00:00Z"));
     const api = Object.assign(stubApi({ getSalesOverview: vi.fn().mockRejectedValue(down) }), {
@@ -1027,9 +1102,7 @@ describe("dashboard-sales-screen after the server comes back", () => {
     const { el } = await mountWidget<SalesScreen>("dashboard-sales-screen", { api });
     const root = el.shadowRoot!;
     await vi.waitFor(() =>
-      expect(root.querySelector("[data-test=error]")?.textContent?.trim()).toBe(
-        codeMessage("connection.failed"),
-      ),
+      expect(root.querySelector(reportTitle)?.textContent?.trim()).toBe("Can't reach the box."),
     );
     expect(api.getDailyClose).toHaveBeenLastCalledWith("2026-09-27");
 
@@ -1044,7 +1117,7 @@ describe("dashboard-sales-screen after the server comes back", () => {
       false,
     );
     expect(dateFilter(el).from?.value).toBe("2026-09-26");
-    await vi.waitFor(() => expect(root.querySelector("[data-test=error]")).toBeNull());
+    await vi.waitFor(() => expect(root.querySelector(failedRead)).toBeNull());
     expect(root.querySelector("[data-test=tender-table]")).not.toBeNull();
   });
 
@@ -1054,12 +1127,12 @@ describe("dashboard-sales-screen after the server comes back", () => {
     });
     const { el } = await mountWidget<SalesScreen>("dashboard-sales-screen", { api });
     const root = el.shadowRoot!;
-    await vi.waitFor(() => expect(root.querySelector("[data-test=error]")).not.toBeNull());
+    await vi.waitFor(() => expect(root.querySelector(reportPanel)).not.toBeNull());
 
     vi.mocked(api.getSalesOverview).mockResolvedValue(overview(today()));
     api.liveData.refresh();
 
-    await vi.waitFor(() => expect(root.querySelector("[data-test=error]")).toBeNull());
+    await vi.waitFor(() => expect(root.querySelector(failedRead)).toBeNull());
     expect(api.getDailyClose).toHaveBeenLastCalledWith(today());
     expect(root.querySelector("[data-test=tender-table]")).not.toBeNull();
   });
@@ -1069,12 +1142,10 @@ describe("dashboard-sales-screen after the server comes back", () => {
       liveData: new LiveData(),
     });
     const { el } = await mountWidget<SalesScreen>("dashboard-sales-screen", { api });
-    await vi.waitFor(() =>
-      expect(el.shadowRoot!.querySelector("[data-test=error]")).not.toBeNull(),
-    );
+    await vi.waitFor(() => expect(el.shadowRoot!.querySelector(reportPanel)).not.toBeNull());
     vi.mocked(api.getSalesOverview).mockResolvedValue(overview(today()));
     api.liveData.refresh();
-    await vi.waitFor(() => expect(el.shadowRoot!.querySelector("[data-test=error]")).toBeNull());
+    await vi.waitFor(() => expect(el.shadowRoot!.querySelector(failedRead)).toBeNull());
     const reads = vi.mocked(api.getSalesOverview).mock.calls.length;
 
     api.liveData.refresh();
@@ -1433,7 +1504,7 @@ describe("dashboard-sales-screen accountant workbook", () => {
     await vi.waitFor(() => expect(api.getSalesPeriod).toHaveBeenCalledTimes(reads + 1));
     await flush(el);
     expect(error(el)).toBe(codeMessage("authorization.not_permitted"));
-    expect(el.shadowRoot!.querySelector("[data-test=error]")).toBeNull();
+    expect(el.shadowRoot!.querySelector(failedRead)).toBeNull();
     expect(button(el)!.disabled).toBe(false);
     button(el)!.click();
     await flush(el);

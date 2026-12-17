@@ -7,7 +7,6 @@ import type { DrawerCloseHistoryDto } from "../api/reporting-api.js";
 import type { SalesScreen } from "../screens/dashboard-sales-screen.js";
 import "../screens/dashboard-sales-screen.js";
 import { useLocale } from "../testing/locale-setup.js";
-import { codeMessage } from "../i18n/codes.js";
 import { setLocale, t } from "../i18n/t.js";
 import {
   cleanupWidgets,
@@ -221,16 +220,50 @@ it("shows shapes until the dates are confirmed to have no drawer counts", async 
   expect(body(el)!.querySelector('wt-combobox[name="drawerId"]')).toBeNull();
 });
 
-it("says why the drawer counts could not be read", async () => {
-  const { api, getDrawerCloses } = fixture();
-  getDrawerCloses.mockRejectedValue({ code: "connection.failed" });
-  const { el } = await mountWidget<SalesScreen>("dashboard-sales-screen", { api });
-  await vi.waitFor(() =>
-    expect(body(el)?.querySelector("p[role=alert]")?.textContent).toBe(
-      codeMessage("connection.failed"),
-    ),
-  );
+it("retries a failed count read and keeps the counts if a refresh fails", async () => {
+  const { api, getDrawerCloses, liveData } = fixture();
+  getDrawerCloses.mockRejectedValueOnce({ code: "connection.failed" });
+  const { el } = await mountWidget<SalesScreen>("dashboard-sales-screen", {
+    api,
+    reportDay: "2026-11-20",
+  });
+  await vi.waitFor(() => expect(body(el)?.querySelector("[data-stage=unreachable]")).toBeTruthy());
   expect(text(el)).not.toContain(t("sales.drawer_empty"));
+  await userEvent.click(body(el)!.querySelector<HTMLElement>("[data-first-read-retry]")!);
+  await vi.waitFor(() => expect(text(el)).toContain("Kitchen drawer"));
+  expect(body(el)!.querySelector("[data-first-read-failed]")).toBeNull();
+
+  getDrawerCloses.mockRejectedValue({ code: "server.internal" });
+  liveData.invalidate([{ type: "drawer_entries" }]);
+  await vi.waitFor(() => expect(text(el)).toContain("Drawer close history could not be loaded."));
+  expect(text(el)).toContain("Kitchen drawer");
+  const panel = body(el)!.querySelector("[data-first-read-failed]")!;
+  const { bottom } = panel.getBoundingClientRect();
+  const field = body(el)!.querySelector("wt-combobox")!;
+  expect(field.getBoundingClientRect().top - bottom).toBe(12);
+  const heading = body(el)!.querySelector("[slot=heading]")!;
+  expect(bottom).toBeLessThanOrEqual(heading.getBoundingClientRect().top);
+});
+
+it("drops a failed count read when a different range starts loading", async () => {
+  const { api, getDrawerCloses } = fixture();
+  getDrawerCloses
+    .mockRejectedValueOnce({ code: "server.internal" })
+    .mockReturnValue(new Promise(() => {}));
+  const { el } = await mountWidget<SalesScreen>("dashboard-sales-screen", {
+    api,
+    reportDay: "2026-11-20",
+  });
+  await vi.waitFor(() => expect(body(el)?.querySelector("[data-first-read-failed]")).toBeTruthy());
+  dateFilterField(el, "to").dispatchEvent(
+    new CustomEvent("wt-change", {
+      detail: { value: "2026-11-21" },
+      bubbles: true,
+      composed: true,
+    }),
+  );
+  await vi.waitFor(() => expect(body(el)?.querySelector("wt-placeholder")).toBeTruthy());
+  expect(body(el)!.querySelector("[data-first-read-failed]")).toBeNull();
 });
 
 it("marks a deleted drawer and shows cash taken out after the count without a plus sign", async () => {

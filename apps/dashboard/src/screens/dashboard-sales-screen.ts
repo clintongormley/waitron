@@ -1,3 +1,9 @@
+import { isUnreachableReadError } from "@waitron/dashboard-kit";
+import { keptRead } from "@waitron/ui/src/first-read-notice.js";
+import {
+  dashboardReadNotice,
+  dashboardReadNoticeStyles,
+} from "../widgets/dashboard-read-notice.js";
 import { FirstListRead } from "../widgets/first-list-read.js";
 import "../widgets/handover-report-warning.js";
 import "../widgets/drawer-close-history.js";
@@ -73,6 +79,7 @@ export class SalesScreen extends LitElement {
     metricStyles,
     topSellersStyles,
     FirstListRead.styles,
+    dashboardReadNoticeStyles,
     categorySalesStyles,
     emptyReadMessageStyles,
     css`
@@ -87,6 +94,9 @@ export class SalesScreen extends LitElement {
         margin: var(--wt-space-4) 0 var(--wt-space-2);
         font-size: var(--wt-font-size-md);
         color: var(--wt-color-text-muted);
+      }
+      .read-kept {
+        --wt-floating-refusal-offset: calc(var(--wt-space-4) + 1lh + var(--wt-space-2));
       }
       .pickers {
         margin-bottom: var(--wt-space-4);
@@ -166,9 +176,13 @@ export class SalesScreen extends LitElement {
         gap: var(--wt-space-2) var(--wt-space-4);
         margin-top: var(--wt-space-4);
       }
+      .printer-failure + .print {
+        margin-top: var(--wt-space-3);
+      }
       .export {
         margin-bottom: var(--wt-space-4);
       }
+      .printer-failure,
       .print-action {
         margin-top: var(--wt-space-4);
       }
@@ -188,10 +202,10 @@ export class SalesScreen extends LitElement {
     this,
     () => this.api,
     (error) => {
-      this.errorKey = codeOf(error);
+      this.errorKey = { error };
     },
-    (error) => {
-      if (this.errorKey === codeOf(error)) this.errorKey = null;
+    () => {
+      this.errorKey = this.#queries.anyFailure ?? null;
       // Released here rather than in its own apply, which would stop this callback from firing.
       if (this.#rangeChosen) this.#queries.release("getSalesOverview");
       else void this.#loadInitialRange();
@@ -205,14 +219,14 @@ export class SalesScreen extends LitElement {
     () => this.api,
     (error) => {
       this.categories = null;
-      this.categoryErrorKey = codeOf(error);
+      this.categoryErrorKey = { error };
     },
   );
   readonly #printerQueries = new DashboardQueries(
     this,
     () => this.api,
     (error) => {
-      this.printersErrorKey = codeOf(error);
+      this.printersErrorKey = { error };
     },
   );
 
@@ -220,17 +234,17 @@ export class SalesScreen extends LitElement {
   @state() private to = today();
   @state() private close: DailyCloseDto | null = null;
   @state() private period: SalesPeriodDto | null = null;
-  @state() private errorKey: string | null = null;
+  @state() private errorKey: { error: unknown } | null = null;
   @state() private mode: CategoryReportMode = "at_time_of_sale";
   @state() private extrasIntoDish = false;
   @state() private categories: CategorySalesDto | null = null;
-  @state() private categoryErrorKey: string | null = null;
+  @state() private categoryErrorKey: { error: unknown } | null = null;
   @state() private printers: ReportPrinter[] | null = null;
   @state() private printerId: string | null = null;
   @state() private printing = false;
   @state() private printSentTo: string | null = null;
   @state() private printErrorKey: string | null = null;
-  @state() private printersErrorKey: string | null = null;
+  @state() private printersErrorKey: { error: unknown } | null = null;
   @state() private accountantExporting = false;
   @state() private accountantErrorKey: string | null = null;
   @state() private incompleteDates: Readonly<Record<"from" | "to", boolean>> = {
@@ -259,7 +273,11 @@ export class SalesScreen extends LitElement {
     void this.#load();
     void this.#loadCategories();
     void this.#loadInitialRange();
-    void this.#printerQueries
+    void this.#loadPrinters();
+  }
+
+  #loadPrinters(): Promise<void> {
+    return this.#printerQueries
       .watch("getReportPrinters", [], (value) => {
         this.printers = value;
         this.printersErrorKey = null;
@@ -318,6 +336,7 @@ export class SalesScreen extends LitElement {
         this.resettingBusinessDay = false;
         this.#rangeChosen = true;
         this.#queries.release("getSalesOverview");
+        this.errorKey = this.#queries.anyFailure ?? null;
       }
       return;
     }
@@ -329,7 +348,6 @@ export class SalesScreen extends LitElement {
     void this.#loadInitialRange();
   }
 
-  /** Cleared before the request, like `#load`, so a refusal never sits beside an older report. */
   async #loadCategories(): Promise<void> {
     this.#categoryGeneration += 1;
     this.categories = null;
@@ -422,12 +440,12 @@ export class SalesScreen extends LitElement {
     }
   }
 
-  /** BOTH branches' state is cleared before the request, so a rejection can never leave a stale close
-   * or period rendering beside the error banner. */
-  async #load(): Promise<void> {
-    this.errorKey = null;
-    this.close = null;
-    this.period = null;
+  async #load(keepReport = false): Promise<void> {
+    if (!keepReport) {
+      this.errorKey = null;
+      this.close = null;
+      this.period = null;
+    }
     if (this.#rangeRunsBackwards()) {
       this.#queries.release("getDailyClose");
       this.#queries.release("getSalesPeriod");
@@ -446,7 +464,7 @@ export class SalesScreen extends LitElement {
         });
       }
     } catch (error) {
-      this.errorKey = codeOf(error);
+      this.errorKey = { error };
     }
   }
 
@@ -477,7 +495,35 @@ export class SalesScreen extends LitElement {
     return this.categories === null && !this.categoryErrorKey && !this.#rangeRunsBackwards();
   }
 
+  get #reportFailed() {
+    return this.#queries.failing("getDailyClose") || this.#queries.failing("getSalesPeriod");
+  }
+
+  #retryReport() {
+    return Promise.all([
+      this.#queries.failing("getSalesOverview") && this.#loadInitialRange(),
+      this.#reportFailed && this.#load(true),
+    ]);
+  }
+
+  get #sharedOutage() {
+    const failures = [this.errorKey, this.categoryErrorKey, this.printersErrorKey].filter(
+      (failure) => failure && isUnreachableReadError(failure.error),
+    );
+    return failures.length > 1 ? failures[0] : null;
+  }
+
+  #retryOutage() {
+    return Promise.all([
+      isUnreachableReadError(this.errorKey?.error) && this.#retryReport(),
+      isUnreachableReadError(this.categoryErrorKey?.error) && this.#loadCategories(),
+      isUnreachableReadError(this.printersErrorKey?.error) && this.#loadPrinters(),
+    ]);
+  }
+
   override render(): TemplateResult {
+    const outage = this.#sharedOutage;
+    const sharedReport = outage && isUnreachableReadError(this.errorKey?.error);
     return html`
       <h1>${t("sales.title")}</h1>
       <dashboard-handover-report-warning .api=${this.api}></dashboard-handover-report-warning>
@@ -503,14 +549,23 @@ export class SalesScreen extends LitElement {
         >${!this.customDates && this.businessDay ? html`<span class="muted">${formatAbsoluteDate(this.businessDay, currentLocale())}</span>` : nothing}</wt-date-range-filter
       >
       ${(this.#exportsDailyReport() ? this.canViewReport : this.canExport) ? this.#renderExport() : nothing}
-      ${
+      ${outage && !sharedReport ? dashboardReadNotice(outage.error, () => this.#retryOutage()) : nothing}
+      ${keptRead(
         this.errorKey
-          ? html`<p class="error" role="alert" data-test="error">${codeMessage(this.errorKey)}</p>`
-          : nothing
-      }
-      ${this.#reportPending() ? this.#reportRead.render("sales-loading") : nothing}
-      ${this.close ? this.#renderClose(this.close) : nothing}
-      ${this.period ? this.#renderPeriod(this.period) : nothing}
+          ? dashboardReadNotice(
+              this.errorKey.error,
+              () => (sharedReport ? this.#retryOutage() : this.#retryReport()),
+              t(this.#reportFailed ? "sales.load_failed" : "sales.day_load_failed"),
+              false,
+              !this.#reportFailed || (!this.close && !this.period),
+            )
+          : nothing,
+        html`
+          ${this.#reportPending() ? this.#reportRead.render("sales-loading") : nothing}
+          ${this.close ? this.#renderClose(this.close) : nothing}
+          ${this.period ? this.#renderPeriod(this.period) : nothing}
+        `,
+      )}
       ${
         this.#rangeRunsBackwards()
           ? nothing
@@ -587,10 +642,11 @@ export class SalesScreen extends LitElement {
           </label>
         </div>
         ${
-          this.categoryErrorKey
-            ? html`<p class="error" role="alert" data-test="categories-error">
-                ${codeMessage(this.categoryErrorKey)}
-              </p>`
+          this.categoryErrorKey &&
+          !(this.#sharedOutage && isUnreachableReadError(this.categoryErrorKey.error))
+            ? html`<div data-test="categories-error">
+                ${dashboardReadNotice(this.categoryErrorKey.error, () => this.#loadCategories(), t("sales.categories_load_failed"))}
+              </div>`
             : nothing
         }
         ${this.#categoryPending() ? this.#categoryRead.render("categories-loading", !this.#reportPending()) : nothing}
@@ -602,6 +658,14 @@ export class SalesScreen extends LitElement {
   #renderReportPrinter(): TemplateResult {
     const printers = this.printers ?? [];
     return html`
+      ${
+        this.printersErrorKey &&
+        !(this.#sharedOutage && isUnreachableReadError(this.printersErrorKey.error))
+          ? html`<div class="printer-failure" data-test="printers-error">
+              ${dashboardReadNotice(this.printersErrorKey.error, () => this.#loadPrinters(), t("orders.reprint.load_failed"))}
+            </div>`
+          : nothing
+      }
       <div class="print">
         ${
           printers.length > 0
@@ -625,13 +689,6 @@ export class SalesScreen extends LitElement {
         }
       </div>
       ${this.printers !== null && printers.length === 0 ? this.#renderNoPrinters() : nothing}
-      ${
-        this.printersErrorKey
-          ? html`<p class="error" role="alert" data-test="printers-error">
-              ${codeMessage(this.printersErrorKey)}
-            </p>`
-          : nothing
-      }
     `;
   }
 

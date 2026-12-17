@@ -75,6 +75,11 @@ const flush = async (el: AlertsScreen) => {
   await new Promise((r) => setTimeout(r, 0));
   await el.updateComplete;
 };
+const failure = (el: AlertsScreen, view: "open" | "handled") =>
+  el.shadowRoot!.querySelector(`[slot=${view}] > [data-first-read-failed]`) ??
+  el
+    .shadowRoot!.querySelector(`[data-test=${view}-alerts-table]`)!
+    .shadowRoot!.querySelector("[data-first-read-failed]");
 const rows = (el: AlertsScreen, test: string) =>
   el.shadowRoot!.querySelector(`[data-test=${test}]`)!.shadowRoot!.querySelectorAll("tbody tr");
 /** A list row's text, read inside its alert row too. */
@@ -819,11 +824,11 @@ describe("dashboard-alerts-screen", () => {
     history.replaceState(null, "", "/alerts/view/handled");
     const { el } = await mountWidget<AlertsScreen>("dashboard-alerts-screen", { api });
     await flush(el);
-    expect(el.shadowRoot!.querySelector("[data-test=alerts-load-error]")).not.toBeNull();
+    expect(failure(el, "handled")).not.toBeNull();
     api.liveData.invalidate([{ type: "incidents" }]);
     await vi.waitFor(() => expect(listAlerts).toHaveBeenCalledTimes(2));
     await flush(el);
-    expect(el.shadowRoot!.querySelector("[data-test=alerts-load-error]")).not.toBeNull();
+    expect(failure(el, "handled")).not.toBeNull();
   });
 
   it("shows the loading message on Handled until its own read arrives", async () => {
@@ -844,14 +849,15 @@ describe("dashboard-alerts-screen", () => {
     });
     const { el } = await mountWidget<AlertsScreen>("dashboard-alerts-screen", { api });
     await flush(el);
-    expect(el.shadowRoot!.querySelector("[data-test=alerts-load-error]")).not.toBeNull();
+    expect(failure(el, "open")).not.toBeNull();
+    expect(failure(el, "handled")).not.toBeNull();
     const text = (test: string) =>
       el.shadowRoot!.querySelector(`[data-test=${test}]`)!.shadowRoot!.textContent!;
     expect(text("handled-alerts-table")).not.toContain("Nothing was handled");
     expect(text("open-alerts-table")).not.toContain("Nothing needs attention");
   });
 
-  it("keeps the empty message after a list that loaded empty fails to refresh", async () => {
+  it("replaces the empty message after a list that loaded empty fails to refresh", async () => {
     const api = stubApi({
       listHandledAlerts: vi
         .fn()
@@ -860,13 +866,14 @@ describe("dashboard-alerts-screen", () => {
     });
     const { el } = await mountWidget<AlertsScreen>("dashboard-alerts-screen", { api });
     await flush(el);
+    expect(
+      el.shadowRoot!.querySelector("[data-test=handled-alerts-table]")!.shadowRoot!.textContent,
+    ).toContain("Nothing was handled");
     api.liveData.invalidate([{ type: "incidents" }]);
-    await vi.waitFor(() =>
-      expect(el.shadowRoot!.querySelector("[data-test=alerts-load-error]")).not.toBeNull(),
-    );
+    await vi.waitFor(() => expect(failure(el, "handled")).not.toBeNull());
     await flush(el);
     const handledTable = el.shadowRoot!.querySelector("[data-test=handled-alerts-table]")!;
-    expect(handledTable.shadowRoot!.textContent).toContain("Nothing was handled");
+    expect(handledTable.shadowRoot!.textContent).not.toContain("Nothing was handled");
   });
 
   it("says so when the session may see no alerts", async () => {
@@ -877,14 +884,57 @@ describe("dashboard-alerts-screen", () => {
     expect(el.shadowRoot!.querySelector("wt-tabs")).toBeNull();
   });
 
-  it("shows a load error", async () => {
-    const api = stubApi({ listAlerts: vi.fn().mockRejectedValue({ code: "server.internal" }) });
+  it("retries both failed lists from Open and returns focus to the heading", async () => {
+    const api = stubApi();
+    for (const read of [api.listAlerts, api.listHandledAlerts])
+      vi.mocked(read).mockRejectedValueOnce({ code: "server.internal" });
     const { el } = await mountWidget<AlertsScreen>("dashboard-alerts-screen", { api });
     await flush(el);
-    expect(el.shadowRoot!.querySelector("[data-test=alerts-load-error]")!.textContent).toContain(
-      "Alerts could not be loaded",
-    );
+    expect(failure(el, "open")?.textContent).toContain("Alerts could not be loaded");
     expect(el.shadowRoot!.querySelector("[data-test=alerts-error]")).toBeNull();
+    const retry = failure(el, "open")!.querySelector<HTMLElement>("[data-first-read-retry]")!;
+    retry.focus();
+    await userEvent.click(retry);
+    await vi.waitFor(() =>
+      expect(el.shadowRoot!.activeElement).toBe(el.shadowRoot!.querySelector("h1")),
+    );
+    expect(rows(el, "open-alerts-table")).toHaveLength(2);
+    expect(rows(el, "handled-alerts-table")).toHaveLength(1);
+    expect(failure(el, "open")).toBeNull();
+    expect(failure(el, "handled")).toBeNull();
+  });
+
+  it("keeps handled rows under the table panel after a failed refresh", async () => {
+    await widePage();
+    const api = stubApi();
+    const { el } = await mountWidget<AlertsScreen>("dashboard-alerts-screen", { api });
+    await flush(el);
+    vi.mocked(api.listHandledAlerts).mockRejectedValue({ code: "server.internal" });
+    api.liveData.invalidate([{ type: "incidents" }]);
+    const list = el.shadowRoot!.querySelector("[data-test=handled-alerts-table]")!.shadowRoot!;
+    await vi.waitFor(() => expect(list.querySelector("[data-first-read-failed]")).not.toBeNull());
+    expect(el.shadowRoot!.querySelector("[slot=handled] > [data-first-read-failed]")).toBeNull();
+    expect(rows(el, "handled-alerts-table")).toHaveLength(1);
+  });
+
+  it("keeps the open rows when their refresh fails", async () => {
+    await widePage();
+    const api = stubApi();
+    const { el } = await mountWidget<AlertsScreen>("dashboard-alerts-screen", { api });
+    await flush(el);
+    vi.mocked(api.listAlerts).mockRejectedValue({ code: "server.internal" });
+    api.liveData.invalidate([{ type: "incidents" }]);
+    await vi.waitFor(() => expect(failure(el, "open")).not.toBeNull());
+    expect(rows(el, "open-alerts-table")).toHaveLength(2);
+    expect(failure(el, "handled")).toBeNull();
+    const button = rows(el, "open-alerts-table")[0]!.querySelector("[data-test=alert-handle]")!;
+    const table = el.shadowRoot!.querySelector("[data-test=open-alerts-table]")!;
+    expect(
+      table.getBoundingClientRect().top - failure(el, "open")!.getBoundingClientRect().bottom,
+    ).toBeGreaterThanOrEqual(12);
+    expect(failure(el, "open")!.getBoundingClientRect().bottom).toBeLessThanOrEqual(
+      button.getBoundingClientRect().top,
+    );
   });
 
   it("wraps long wording so a desktop-width screen keeps Mark handled in view", async () => {
