@@ -136,6 +136,7 @@ export function mountTillOrderLineRoutes(
           })
           .from(workingOrders)
           .where(eq(workingOrders.id, id));
+        // The paid Counter has no table party to supply the menu groups for its dishes.
         const menus =
           order?.status === "settled" && order.partyId === null
             ? await readBillSetMenus(tx, id)
