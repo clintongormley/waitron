@@ -220,7 +220,7 @@ export const receiptScreenStyles = css`
   }
 
   wt-foot-button-bar ::slotted(.page-notice) {
-    max-inline-size: var(--wt-till-ticket-column-width);
+    inline-size: var(--receipt-rows-width);
     margin-inline: auto;
     --wt-form-message-margin: 0 0 var(--wt-space-1);
   }

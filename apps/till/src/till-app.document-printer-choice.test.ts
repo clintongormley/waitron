@@ -563,6 +563,12 @@ it.each(["en-GB", "es-ES"])(
     expect(message.getBoundingClientRect().top).toBeGreaterThanOrEqual(
       bar.getBoundingClientRect().top,
     );
+    await document.fonts.ready;
+    const action = bar.querySelector(":scope > :not(slot)")!;
+    expect(message.getBoundingClientRect().left).toBeCloseTo(
+      action.getBoundingClientRect().left,
+      0,
+    );
     const reads = vi.mocked(api.getTransactionReceiptPrint).mock.calls.length;
     await press(el, "retry-receipt");
     expect(api.retryTransactionReceipt).toHaveBeenCalledWith("sale-history");

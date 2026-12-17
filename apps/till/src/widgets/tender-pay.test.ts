@@ -1152,6 +1152,16 @@ describe("till-tender-pay", () => {
       expect(line!.getBoundingClientRect().bottom).toBeLessThanOrEqual(
         button.getBoundingClientRect().top,
       );
+      await document.fonts.ready;
+      const prompt = query(el, ".prompt")!.getBoundingClientRect();
+      const warning = line!.getBoundingClientRect();
+      const cancel = button.getBoundingClientRect();
+      const panel = el.getBoundingClientRect();
+      expect(warning.top - prompt.bottom).toBeCloseTo(16, 0);
+      expect(cancel.top - warning.bottom).toBeCloseTo(12, 0);
+      for (const box of [prompt, warning, cancel]) {
+        expect(box.left + box.width / 2).toBeCloseTo(panel.left + panel.width / 2, 0);
+      }
     });
 
     it("Cancel on collecting returns to idle (client-side abort, no event)", async () => {

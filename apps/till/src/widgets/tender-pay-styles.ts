@@ -24,6 +24,28 @@ export const tenderPayStyles = css`
     font-weight: var(--wt-font-weight-bold);
   }
 
+  .collecting {
+    align-items: center;
+    margin-bottom: 0;
+  }
+
+  .collecting .prompt {
+    margin: 0;
+    text-align: center;
+  }
+
+  .collecting + .actions {
+    margin-block-start: var(--wt-space-4);
+    padding-inline: var(--wt-space-4);
+    align-items: center;
+    text-align: center;
+  }
+
+  .collecting + .actions .form-message {
+    width: fit-content;
+    --wt-form-message-margin: 0 auto var(--wt-space-3);
+  }
+
   .pending-check {
     margin: 0;
     color: var(--wt-color-text-muted);
