@@ -280,7 +280,11 @@ async function search(el: TillMenuBrowser, text: string): Promise<void> {
 }
 
 function notice(el: TillMenuBrowser): string | null {
-  return root(el).querySelector("[role='alert']")?.textContent?.trim() ?? null;
+  return (
+    root(el)
+      .querySelector("wt-banner[variant=floating-dismissible][role='alert']")
+      ?.textContent?.trim() ?? null
+  );
 }
 
 afterEach(() => {

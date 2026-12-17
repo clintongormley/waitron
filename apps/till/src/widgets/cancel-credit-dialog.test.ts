@@ -260,7 +260,7 @@ describe("till-cancel-credit-dialog: Reopen bill", () => {
     });
     const asked = capture(el, "split-mark-served");
 
-    expect(text(unservedBox(el)!.querySelector("span"))).toBe(
+    expect(text(unservedBox(el)!.querySelector(".form-message[role=alert] span"))).toBe(
       "Some dishes on this bill are not marked served, so it cannot be reopened yet.",
     );
     expect([...root(el).querySelectorAll("[data-unserved-dish]")].map(text)).toEqual([
@@ -340,7 +340,9 @@ describe("till-cancel-credit-dialog: Reopen bill", () => {
           canMarkServed: true,
         });
 
-        expect(text(unservedBox(el)!.querySelector("span"))).toBe(t("split.unserved_held"));
+        expect(text(unservedBox(el)!.querySelector(".form-message[role=alert] span"))).toBe(
+          t("split.unserved_held"),
+        );
         expect(text(stopNote(el))).toBe(t("split.unserved_stop"));
         expect(text(stopButton(el))).toBe(t("split.stop_unserved"));
         expect(markServed(el)).not.toBeNull();
@@ -373,7 +375,9 @@ describe("till-cancel-credit-dialog: Reopen bill", () => {
       canMarkServed: false,
     });
 
-    expect(text(unservedBox(el)!.querySelector("span"))).toBe(t("split.unserved_no_mark"));
+    expect(text(unservedBox(el)!.querySelector(".form-message[role=alert] span"))).toBe(
+      t("split.unserved_no_mark"),
+    );
     expect(stopButton(el)).not.toBeNull();
     expect(markServed(el)).toBeNull();
   });
@@ -491,7 +495,7 @@ describe("till-cancel-credit-dialog: Reopen bill", () => {
       canMarkServed: true,
     });
 
-    expect(text(unservedBox(el)!.querySelector("span"))).toBe(
+    expect(text(unservedBox(el)!.querySelector(".form-message[role=alert] span"))).toBe(
       "Algunos platos de esta cuenta no están marcados como servidos, así que aún no se puede reabrir.",
     );
     expect(text(confirm(el))).toBe("Reabrir cuenta");

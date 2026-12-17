@@ -2,7 +2,13 @@ import { LitElement, css, html, nothing, type PropertyValues } from "lit";
 import { live } from "lit/directives/live.js";
 import { customElement, property, state } from "lit/decorators.js";
 import { trackDialog } from "./track-dialog.js";
-import { baseStyles, focusFirstInvalid, draftScopeFor } from "@waitron/ui";
+import {
+  formMessage,
+  formMessageStyles,
+  baseStyles,
+  focusFirstInvalid,
+  draftScopeFor,
+} from "@waitron/ui";
 import type { DraftScope, LeaveCoordinator } from "@waitron/ui";
 import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-step-sheet.js";
@@ -36,6 +42,7 @@ interface Draft {
 export class TillSplitJoinedDialog extends LitElement {
   static override styles = [
     baseStyles,
+    formMessageStyles,
     floorQuestionStyles,
     choiceControlRowStyles,
     css`
@@ -61,8 +68,7 @@ export class TillSplitJoinedDialog extends LitElement {
       wt-foot-button-bar:only-child {
         padding-block-start: var(--wt-space-4);
       }
-      .choice-error,
-      [data-split-refusal] {
+      .choice-error {
         color: var(--wt-color-danger);
       }
       p {
@@ -389,8 +395,8 @@ export class TillSplitJoinedDialog extends LitElement {
               )
             : nothing
         }
-        ${footError ? html`<p data-split-refusal role="alert">${footError}</p>` : nothing}
         <wt-foot-button-bar layout="row">
+          ${formMessage(footError, "message")}
           <wt-button
             data-split-cancel
             variant="secondary"

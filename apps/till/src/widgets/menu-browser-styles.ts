@@ -91,16 +91,6 @@ export const menuBrowserStyles = css`
     text-align: start;
   }
 
-  .notice {
-    margin: 0;
-    padding: var(--wt-space-2) var(--wt-space-3);
-    border: 1px solid var(--wt-color-border);
-    border-radius: var(--wt-radius-md);
-    background: var(--wt-color-surface-raised);
-    color: var(--wt-color-text);
-    font-weight: var(--wt-font-weight-bold);
-  }
-
   .weigh {
     position: sticky;
     bottom: 0;

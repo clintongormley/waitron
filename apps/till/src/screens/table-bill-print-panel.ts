@@ -1,5 +1,5 @@
 import { html, nothing, type TemplateResult } from "lit";
-import type { WtDialog } from "@waitron/ui";
+import { formMessage, type WtDialog } from "@waitron/ui";
 import "@waitron/ui/src/components/wt-full-screen-panel.js";
 import "@waitron/ui/src/components/wt-foot-button-bar.js";
 import "@waitron/ui/src/components/wt-top-bar.js";
@@ -57,14 +57,8 @@ export function tableBillPrintPanel(choice: {
       </div>
       <div slot="footer">
         ${choice.servedToast}
-        ${
-          choice.refusal === null
-            ? nothing
-            : html`<p class="table-action-message" role="alert" data-print-choice-refusal>
-                ${choice.refusal}
-              </p>`
-        }
         <wt-foot-button-bar>
+          ${formMessage(choice.refusal ?? "", "message")}
           ${
             choice.markServed === undefined
               ? nothing

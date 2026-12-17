@@ -105,7 +105,9 @@ const action = (el: TillSplitJoinedDialog) =>
 const cancelButton = (el: TillSplitJoinedDialog) =>
   el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-button"]>("[data-split-cancel]")!;
 const footError = (el: TillSplitJoinedDialog) =>
-  el.renderRoot.querySelector("[data-split-refusal]")?.textContent?.trim() ?? "";
+  el.renderRoot
+    .querySelector("wt-foot-button-bar > .form-message[slot=message]")
+    ?.textContent?.trim() ?? "";
 const heading = (el: TillSplitJoinedDialog) => el.renderRoot.querySelector("h2")!.textContent;
 const choiceLabels = (el: TillSplitJoinedDialog) =>
   splitChoices(el).map((input) => input.labels![0]!.textContent!.trim().replace(/\s+/g, " "));

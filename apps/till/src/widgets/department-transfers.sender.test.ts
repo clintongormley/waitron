@@ -241,7 +241,13 @@ it("a refused withdrawal keeps the pending request actionable and displays its r
   const { el, calls } = await mount([sent], true);
   click(el, "[data-withdraw-transfer]");
   await vi.waitFor(() => expect(calls).toHaveLength(1));
-  await vi.waitFor(() => expect(el.shadowRoot!.querySelector("[role=alert]")).not.toBeNull());
+  await expect
+    .poll(() =>
+      el
+        .shadowRoot!.querySelector("wt-dialog")
+        ?.shadowRoot?.querySelector(".footer > .form-message[role=alert]"),
+    )
+    .toBeTruthy();
   expect(
     el.shadowRoot!.querySelector<HTMLElement & { disabled: boolean }>("[data-withdraw-transfer]")!
       .disabled,

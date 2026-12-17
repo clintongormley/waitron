@@ -448,12 +448,14 @@ export class RefusalFoot implements ReactiveController {
     this.#box = detail.box;
     this.#host.renderRoot.addEventListener("transitionend", this.#moved);
     if (!this.drawsLine) return;
+    this.#host.addEventListener("menu-section-missing", this.#missingSection);
     // Capturing, so the press's own action can raise a refusal again before anything is drawn.
     this.#host.addEventListener("click", this.#pressed, true);
     this.#host.addEventListener("click", this.#pressedLine);
   }
 
   hostDisconnected(): void {
+    this.#host.removeEventListener("menu-section-missing", this.#missingSection);
     this.#host.removeEventListener("click", this.#pressed, true);
     this.#host.removeEventListener("click", this.#pressedLine);
     this.#host.renderRoot.removeEventListener("transitionend", this.#moved);
@@ -488,12 +490,25 @@ export class RefusalFoot implements ReactiveController {
    * reaches this listener before the app has drawn what the button changed, so it waits for that. */
   #pressOnLine?: { event: Event; lines: readonly Refusal[] } | undefined;
 
+  #missing = false;
+
+  readonly #missingSection = (event: Event): void => {
+    if (!this.#foot || this.#foot.matches(".loading-screen")) return;
+    event.preventDefault();
+    this.#missing = true;
+    this.#host.requestUpdate();
+  };
+
   readonly #pressed = (event: Event): void => {
     const foot = this.#foot;
     const path = event.composedPath();
     if (this.#inWindowOver(path)) {
       this.#pressOnLine = undefined;
       return;
+    }
+    if (this.#missing) {
+      this.#missing = false;
+      this.#host.requestUpdate();
     }
     const onLine = path.some(
       (node) =>
@@ -541,9 +556,9 @@ export class RefusalFoot implements ReactiveController {
 
   /** The app's refusals, each the shared red line for a foot bar's message slot. */
   get lines(): TemplateResult | typeof nothing {
-    return this.#lines.length === 0
-      ? nothing
-      : html`${this.#lines.map((line) => formMessage(line.said, "message"))}`;
+    if (!this.#missing && this.#lines.length === 0) return nothing;
+    return html`${this.#lines.map((line) => formMessage(line.said, "message"))}
+    ${this.#missing ? formMessage(t("menu.not_found"), "message") : nothing}`;
   }
 
   /** Whether the app's refusal says `error`, or did until the person ended it. */

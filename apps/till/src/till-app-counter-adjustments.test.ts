@@ -1,3 +1,4 @@
+import { formMessageOf } from "@waitron/ui/src/test-helpers.js";
 import { sheetRefusal } from "./widgets/test-helpers.js";
 import { appRefusal, appText } from "../test/order-refusal.js";
 import { invoiceDeliveryShown, invoiceScreen } from "../test/invoice-screen.js";
@@ -1068,10 +1069,9 @@ describe("till-app: counter station choice", () => {
     });
     await flush(el);
     const chooser = el.shadowRoot!.querySelector("till-station-choice-dialog")!;
-    expect(chooser.shadowRoot!.querySelector(".body > :last-child")!.getAttribute("role")).toBe(
-      "alert",
-    );
-    expect(chooser.shadowRoot!.querySelector(".refusal")!.textContent).toContain("started");
+    const line = await formMessageOf(chooser.shadowRoot!.querySelector("wt-form-actions")!);
+    expect(line?.getAttribute("role")).toBe("alert");
+    expect(line?.textContent).toContain("started");
   });
   it("saves Make at on an unsent line with the next pay request", async () => {
     const el = await retrieved({

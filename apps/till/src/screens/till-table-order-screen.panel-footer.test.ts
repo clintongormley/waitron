@@ -471,7 +471,7 @@ describe("A803 no tab panel", () => {
       const refusal = q(el, "[data-finish-refusal]")!;
       expect(refusal).not.toBeNull();
       expect(refusal.checkVisibility()).toBe(true);
-      expect(refusal.getAttribute("role")).toBe("alert");
+      expect(refusal.querySelector(".form-message")?.getAttribute("role")).toBe("alert");
       expect(refusal.textContent).toContain(codeMessage("party.bill_outstanding"));
       await expect
         .poll(() => {
@@ -487,6 +487,8 @@ describe("A803 no tab panel", () => {
           Node.DOCUMENT_POSITION_FOLLOWING,
       ).toBeTruthy();
       const take = q(el, "[data-finish-refusal] [data-take-payment]")!;
+      const line = refusal.querySelector(".form-message")!;
+      expect(take.getBoundingClientRect().top - line.getBoundingClientRect().bottom).toBe(12);
       const hint = refusal.querySelector<HTMLElement>(".finish-refusal-actions span")!;
       expect(take.checkVisibility()).toBe(true);
       expect(hint.checkVisibility()).toBe(true);

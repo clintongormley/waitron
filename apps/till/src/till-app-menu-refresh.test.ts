@@ -2538,9 +2538,11 @@ describe("a device behind the live version (menus spec §9)", () => {
     await poll(el);
     expect(dialog(el)).not.toBeNull();
     expect(browser(el).menu!.versionId).toBe("v2");
-    expect(browser(el).shadowRoot!.querySelector("[role='alert']")!.textContent).toContain(
-      "Not found",
-    );
+    expect(
+      tenderPay(el).shadowRoot!.querySelector(".form-message[role=alert][slot=message]")
+        ?.textContent,
+    ).toBe("Not found");
+    expect(browser(el).shadowRoot!.querySelector("wt-banner")).toBeNull();
   });
 });
 

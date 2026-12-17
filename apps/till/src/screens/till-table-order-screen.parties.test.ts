@@ -393,7 +393,7 @@ describe("till-table-order-screen: Finish table", () => {
     const asked = capture(el, "take-payment");
 
     const refusal = shadow(el).querySelector<HTMLElement>("[data-finish-refusal]")!;
-    expect(refusal.getAttribute("role")).toBe("alert");
+    expect(refusal.querySelector(".form-message")?.getAttribute("role")).toBe("alert");
     expect(refusal.textContent).toContain(codeMessage("party.bill_outstanding"));
     refusal.querySelector<HTMLElement>("[data-take-payment]")!.click();
 

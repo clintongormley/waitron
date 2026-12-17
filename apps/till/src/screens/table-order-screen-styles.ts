@@ -287,11 +287,6 @@ export const tableOrderScreenStyles = css`
   .finish-refusal {
     display: flex;
     flex-direction: column;
-    gap: var(--wt-space-2);
-    margin: var(--wt-space-2) 0 0;
-    padding: var(--wt-space-2) var(--wt-space-3);
-    border: 1px solid var(--wt-color-danger);
-    border-radius: var(--wt-radius-md);
     scroll-margin-block-end: calc(var(--order-dock-size, 0px) + var(--wt-space-2));
   }
 
@@ -303,7 +298,6 @@ export const tableOrderScreenStyles = css`
   .finish-refusal-actions {
     display: flex;
     flex-wrap: wrap;
-    justify-content: flex-end;
     gap: var(--wt-space-2);
   }
 
