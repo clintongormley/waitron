@@ -7865,6 +7865,17 @@ describe("till-app: a bill payment on the card reader", () => {
     return { el, confirm, decline, printPaymentSlip, getBillBalance, payment, held };
   }
 
+  it("clears a failed balance read when Check again returns the balance", async () => {
+    const { el, getBillBalance, held } = await lateContribution();
+    getBillBalance.mockRejectedValueOnce(new TypeError("Failed to fetch"));
+    await dialog(el)!.keep!.reread();
+    await flush(el);
+    expect(dialog(el)?.refusal?.code).toBe("unread");
+    api.checkBillReaderPayment = vi.fn().mockResolvedValue(held);
+    await press(el, '[data-payment="pay-1"] [data-check-pending]');
+    expect(dialog(el)?.refusal).toBeNull();
+  });
+
   it("distinguishes a refused pending row check from an unknown payment and clears it on a reply", async () => {
     const { el, held } = await lateContribution();
     api.checkBillReaderPayment = vi

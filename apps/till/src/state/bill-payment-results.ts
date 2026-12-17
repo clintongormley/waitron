@@ -322,7 +322,7 @@ export class BillPaymentResults {
 
   #checked(open: BillPaying, result: BillPaymentResult | PayRefusal): result is BillPaymentResult {
     const checked = "payment" in result;
-    if (!open.refusal || open.refusal === this.#checkRefusal) {
+    if (!open.refusal || open.refusal.code === "unread" || open.refusal === this.#checkRefusal) {
       this.#checkRefusal = checked ? undefined : result;
       if (open.refusal || !checked)
         this.app.billPaying = { ...open, refusal: this.#checkRefusal ?? null };
