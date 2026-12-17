@@ -483,7 +483,7 @@ export const startCa: Record<keyof typeof startEn, string> = {
   "emergency.invalid": "El correu electrònic, la contrasenya o el codi són incorrectes.",
   "emergency.permission": "El teu rol no et permet iniciar el local en un altre servidor.",
   "emergency.expired": "La sessió ha caducat. No s’ha iniciat res.",
-  "emergency.throttled": "Massa intents d’iniciar sessió.",
+  "emergency.throttled": "Hi ha hagut massa intents d’inici de sessió.",
   "emergency.unavailable": "No s’ha pogut completar la sol·licitud. Torna-ho a provar.",
   "emergency.account": "Inicia sessió al compte del propietari al Cloud",
   "emergency.not_started":

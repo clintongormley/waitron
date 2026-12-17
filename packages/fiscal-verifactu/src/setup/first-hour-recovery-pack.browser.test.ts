@@ -317,16 +317,8 @@ it.each(["password.invalid", "setup.attempt_conflict"])(
 );
 
 it.each([
-  [
-    "en",
-    "The box no longer holds the master key it made. Make a new one to carry on.",
-    "Make a new master key",
-  ],
-  [
-    "es",
-    "El servidor ya no guarda la clave maestra que creó. Crea una nueva para seguir.",
-    "Crear una clave maestra nueva",
-  ],
+  ["en", "The box no longer holds the master key it made.", "Make a new master key"],
+  ["es", "El servidor ya no guarda la clave maestra que creó.", "Crear una clave maestra nueva"],
 ] as const)(
   "%s: a key the box lost when it restarted is replaced with a new one, which the step then shows once",
   async (locale, lost, replace) => {

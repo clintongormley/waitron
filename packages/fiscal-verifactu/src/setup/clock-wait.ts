@@ -99,7 +99,7 @@ export const clockWaitStrings = {
       "The box's time was not changed: this device's time is earlier than a time already used for this venue's invoice series, so it is probably wrong.",
     deviceFailed: "The box could not set its clock from this device.",
     laterAfterSet:
-      "The invoice series cannot be created: the box's time is now earlier than a time already used for this venue's invoice series, so this device's time is probably wrong. Correct the time on this device, reconnect to the box and choose which time is correct again.",
+      "The invoice series cannot be created: the box's time is now earlier than a time already used for this venue's invoice series, so this device's time is probably wrong.",
     confirmWhy:
       "The box could not check its time over the internet. Check that both times below are right, then press Confirm the time.",
     confirm: "Confirm the time",
@@ -131,7 +131,7 @@ export const clockWaitStrings = {
       "La hora del servidor no ha cambiado: la hora de este dispositivo es anterior a una hora que ya se usó para las series de facturas de este local, así que probablemente está mal.",
     deviceFailed: "El servidor no ha podido ponerse en hora con este dispositivo.",
     laterAfterSet:
-      "No se pueden crear las series de facturas: la hora del servidor es ahora anterior a una hora que ya se usó para las series de facturas de este local, así que probablemente la hora de este dispositivo está mal. Corrige la hora de este dispositivo, vuelve a conectarte al servidor y elige de nuevo qué hora es la correcta.",
+      "No se pueden crear las series de facturas: la hora del servidor es ahora anterior a una hora que ya se usó para las series de facturas de este local, así que probablemente la hora de este dispositivo está mal.",
     confirmWhy:
       "El servidor no ha podido comprobar su hora por internet. Comprueba que las dos horas de abajo son correctas y pulsa Confirmar la hora.",
     confirm: "Confirmar la hora",
@@ -176,7 +176,7 @@ export const clockWaitCa: Record<keyof typeof clockWaitStrings.en, string> = {
     "L’hora del servidor no ha canviat. L’hora d’aquest dispositiu és anterior a una que ja s’ha fet servir per crear sèries de factures del local i probablement és incorrecta.",
   deviceFailed: "El servidor no ha pogut ajustar el rellotge a l’hora d’aquest dispositiu.",
   laterAfterSet:
-    "No es poden crear les sèries de factures. El servidor ara marca una hora anterior a una que ja s’ha fet servir per crear sèries del local. Probablement l’hora d’aquest dispositiu és incorrecta. Corregeix-la, torna’t a connectar al servidor i torna a triar quina hora és la correcta.",
+    "No es poden crear les sèries de factures. El servidor ara marca una hora anterior a una que ja s’ha fet servir per crear sèries del local. Probablement l’hora d’aquest dispositiu és incorrecta.",
   confirmWhy:
     "El servidor no ha pogut comprovar l’hora per internet. Comprova que les dues hores que es mostren són correctes i prem Confirma l’hora.",
   confirm: "Confirma l’hora",
@@ -205,7 +205,7 @@ export const clockWaitValencia = {
     "L’hora del servidor no ha canviat. L’hora d’este dispositiu és anterior a una que ja s’ha fet servir per a crear sèries de factures del local i probablement és incorrecta.",
   deviceFailed: "El servidor no ha pogut ajustar el rellotge a l’hora d’este dispositiu.",
   laterAfterSet:
-    "No es poden crear les sèries de factures. El servidor ara marca una hora anterior a una que ja s’ha fet servir per a crear sèries del local. Probablement l’hora d’este dispositiu és incorrecta. Corregix-la, torna’t a connectar al servidor i torna a triar quina hora és la correcta.",
+    "No es poden crear les sèries de factures. El servidor ara marca una hora anterior a una que ja s’ha fet servir per a crear sèries del local. Probablement l’hora d’este dispositiu és incorrecta.",
 } satisfies Partial<typeof clockWaitCa>;
 
 /** "02:30": the taken-minute wait's figure, `formatRemaining` with two-digit minutes. */

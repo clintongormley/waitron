@@ -274,8 +274,8 @@ for (const [locale, line] of [
   });
 
 for (const [locale, line] of [
-  ["en", "The master key was refused."],
-  ["es", "La clave maestra se ha rechazado."],
+  ["en", "The master key was not accepted."],
+  ["es", "No se ha aceptado la clave maestra."],
 ] as const)
   it(`a refusal that names no key says the master key was refused (${locale})`, async () => {
     const { screen } = await mount(async () => {
@@ -494,9 +494,10 @@ it("does not select or activate when the second clock disagrees", async () => {
   await inspect(screen);
   await compare(screen);
   await vi.waitFor(() =>
-    expect(screen.shadowRoot!.querySelector("wt-form-actions")!.shadowRoot!.textContent).toContain(
-      "The clocks do not agree",
-    ),
+    expect(
+      screen.shadowRoot!.querySelector("wt-form-actions")!.shadowRoot!.querySelector("[role=alert]")
+        ?.textContent,
+    ).toBe("The clocks do not agree."),
   );
   expect(calls).toHaveLength(3);
   expect(screen.shadowRoot!.querySelector("[data-action=switch]")).toBeNull();
@@ -583,9 +584,10 @@ it("a press whose fresh comparison disagrees shows the disagreement and sends no
   );
   await click(screen, "confirm-time");
   await vi.waitFor(() =>
-    expect(screen.shadowRoot!.querySelector("wt-form-actions")!.shadowRoot!.textContent).toContain(
-      "The clocks do not agree",
-    ),
+    expect(
+      screen.shadowRoot!.querySelector("wt-form-actions")!.shadowRoot!.querySelector("[role=alert]")
+        ?.textContent,
+    ).toBe("The clocks do not agree."),
   );
   expect(proposals(calls).filter((p) => p.action === "select")).toEqual([]);
   expect(screen.shadowRoot!.querySelector("[data-confirm-time]")).toBeNull();
@@ -794,9 +796,10 @@ it("keeps a rate-limit refusal actionable without starting an automatic retry lo
   await key(screen, "current-key");
   await click(screen, "inspect");
   await vi.waitFor(() =>
-    expect(screen.shadowRoot!.querySelector("wt-form-actions")!.shadowRoot!.textContent).toContain(
-      "Wait a minute",
-    ),
+    expect(
+      screen.shadowRoot!.querySelector("wt-form-actions")!.shadowRoot!.querySelector("[role=alert]")
+        ?.textContent,
+    ).toBe("Too many recovery requests are running or have arrived recently."),
   );
   expect(calls).toHaveLength(1);
   expect(nativeKey(screen).value).toBe("");
@@ -958,17 +961,20 @@ function refusedHttp(code: string, reason?: string) {
 }
 
 it.each([
-  { code: "node.operation_page_required", words: "HTTPS recovery address directly" },
-  { code: "node.read_only", words: "cannot write invoices" },
+  {
+    code: "node.operation_page_required",
+    words: "Recovery needs a direct secure connection to this box.",
+  },
+  { code: "node.read_only", words: "This box cannot write invoices in its current role." },
   {
     code: "sif.allocation_invalid",
     reason: "old_machine_active",
-    words: "Confirm both isolation answers",
+    words: "Both confirmations are required.",
   },
   {
     code: "sif.allocation_invalid",
     reason: "parallel_recovery",
-    words: "Confirm both isolation answers",
+    words: "Both confirmations are required.",
   },
 ])("explains an actionable recovery refusal: $code/$reason", async ({ code, reason, words }) => {
   const request = refusedHttp(code, reason);
@@ -989,7 +995,7 @@ it.each([
     expect(
       (screen.shadowRoot!.querySelector("wt-form-actions") as HTMLElement & { error: string })
         .error,
-    ).toContain(words),
+    ).toBe(words),
   );
   expect(screen.shadowRoot!.querySelector("[data-action=stop]")).not.toBeNull();
 });
@@ -1014,6 +1020,9 @@ it("reconciles an uncertain preparation before offering a new attempt", async ()
   await click(screen, "inspect");
   await vi.waitFor(() =>
     expect(screen.shadowRoot!.querySelector("[data-action=again]")).not.toBeNull(),
+  );
+  expect(screen.shadowRoot!.textContent).toContain(
+    "This attempt cannot be continued. Invoices stay stopped until an identity switch is confirmed.",
   );
   expect(calls.at(-1)!.eventId).toBe(eventId);
   expect(calls.at(-1)!.command).toEqual({ kind: "status" });

@@ -507,10 +507,10 @@ it("keeps a refused named key beside its native field and leaves Proceed enabled
   await vi.waitFor(() =>
     expect(
       (el.shadowRoot!.querySelector("wt-form-actions") as HTMLElement & { error: string }).error,
-    ).toBe("Could not complete this step."),
+    ).toBe("Request unsuccessful, please try again."),
   );
   const field = await keyInput(el);
-  expect(field.error).toBe("Check the key for this backup.");
+  expect(field.error).toBe("The master key was not accepted.");
   expect(button(el, "compare").disabled).toBe(false);
 });
 it("draws its own master-key field when the page supplies no key", async () => {
@@ -576,7 +576,7 @@ it("draws its own master-key field, with the page's named line, once the page sa
 });
 it.each([
   ["the page supplied the key", "", true],
-  ["the page supplied no key", "Could not complete this step.", false],
+  ["the page supplied no key", "Request unsuccessful, please try again.", false],
 ])(
   "after a refusal naming the copy's current master key, when %s, the form's own line reads %j",
   async (_, line, pageKey) => {
@@ -615,7 +615,7 @@ it("does not accept selected material for a different operation", async () => {
   await vi.waitFor(() =>
     expect(
       (el.shadowRoot!.querySelector("wt-form-actions") as HTMLElement & { error: string }).error,
-    ).toBe("Could not complete this step."),
+    ).toBe("Request unsuccessful, please try again."),
   );
   expect(el.readCredentials()).toBeNull();
 });
@@ -635,7 +635,7 @@ it.each([
   await vi.waitFor(() =>
     expect(
       (el.shadowRoot!.querySelector("wt-form-actions") as HTMLElement & { error: string }).error,
-    ).toBe("Could not complete this step."),
+    ).toBe("Request unsuccessful, please try again."),
   );
   expect(action(el)).toBe("Try again");
   expect(el.shadowRoot!.querySelector("[data-test=selected-hour]")).toBeNull();
@@ -759,7 +759,7 @@ it("explains a missing key at its real field and focuses it after an attempted r
   el.readCredentials();
   await el.updateComplete;
   const field = await keyInput(el);
-  expect(field.error).not.toBe("");
+  expect(field.error).toBe("Complete this field.");
   await vi.waitFor(() =>
     expect(field.shadowRoot!.activeElement).toBe(field.shadowRoot!.querySelector("input")),
   );
@@ -831,7 +831,7 @@ it("places the recovery authenticator's real refusal beside the key and leaves P
     ).not.toBe(""),
   );
   const field = await keyInput(el);
-  expect(field.error).toBe("Check the key for this backup.");
+  expect(field.error).toBe("The master key was not accepted.");
   expect(button(el, "compare").disabled).toBe(false);
 });
 it.each([
@@ -1495,14 +1495,14 @@ it("says in Spanish that the series code already exists, with the countdown", as
 it.each([
   [
     "en",
-    "The invoice series cannot be created. This is a fault in Waitron. Reload this page and start the restore again: a new restore creates new invoice series.",
+    "The invoice series cannot be created. This is a fault in Waitron. A new restore creates new invoice series.",
   ],
   [
     "es",
-    "No se pueden crear las series de facturas. Es un fallo de Waitron. Recarga esta página y vuelve a empezar la restauración: una restauración nueva crea series de facturas nuevas.",
+    "No se pueden crear las series de facturas. Es un fallo de Waitron. Una restauración nueva crea series de facturas nuevas.",
   ],
 ] as const)(
-  "a stored pick found taken names the fault and how to start the restore again (%s)",
+  "a stored pick found taken names the fault and the effect of a new restore (%s)",
   async (locale, words) => {
     const { prepare } = scripted([
       { code: "sif.allocation_invalid", params: { reason: "minute_in_use" } },
@@ -2096,24 +2096,27 @@ it("compares and selects a promotion without a recovery key or recovery declarat
   await el.updateComplete;
   await vi.waitFor(() =>
     expect(el.shadowRoot!.querySelector("wt-form-actions")!.shadowRoot!.textContent).toContain(
-      "Check your password and code",
+      "The email, password or code is incorrect.",
     ),
   );
   expect(button(el, "compare").disabled).toBe(false);
 });
 
 it.each([
-  [{ code: "password.throttled", params: {} }, "Wait before trying your password again"],
-  [{ code: "node.operation_page_required", params: {} }, "Open the box's HTTPS address"],
+  [{ code: "password.throttled", params: {} }, "Too many sign-in attempts."],
   [
-    { code: "authorization.not_permitted", params: {} },
-    "Use an administrator account allowed to hand over",
+    { code: "node.operation_page_required", params: {} },
+    "This operation needs an encrypted connection from this box's own page.",
   ],
+  [{ code: "authorization.not_permitted", params: {} }, "This account cannot hand over the venue."],
   [
     { code: "sif.allocation_invalid", params: { reason: "clock_stale" } },
-    "The clock check is too old",
+    "The clock check is too old.",
   ],
-  [{ code: "promotion.break_glass_invalid", params: {} }, "Check your password and code"],
+  [
+    { code: "promotion.break_glass_invalid", params: {} },
+    "Request unsuccessful, please try again.",
+  ],
 ] as const)("explains the promotion preparation refusal: %s", async (refusal, message) => {
   const host = document.createElement("main");
   applyTokens(host);
@@ -2131,7 +2134,7 @@ it.each([
   host.append(el);
   await el.updateComplete;
   await vi.waitFor(() =>
-    expect(el.shadowRoot!.querySelector("wt-form-actions")!.error).toContain(message),
+    expect(el.shadowRoot!.querySelector("wt-form-actions")!.error).toBe(message),
   );
   expect(button(el, "compare").disabled).toBe(false);
 });
@@ -2164,7 +2167,7 @@ it.each(["en", "es"] as const)(
     expect(actions.error).toBe("");
     explained = false;
     await userEvent.click(button(el, "compare"));
-    await vi.waitFor(() => expect(actions.error).toBe(recoveryHourStrings[locale].promotionFailed));
+    await vi.waitFor(() => expect(actions.error).toBe(recoveryHourStrings[locale].failed));
   },
 );
 
@@ -2223,7 +2226,7 @@ it("a Spanish switch page calls the box «servidor», never «equipo»", async (
   );
   expect(text(el)).not.toMatch(/equipo/i);
   expect(el.refusalMessage({ code: "node.operation_page_required", params: {} })).toContain(
-    "Abre la dirección HTTPS del servidor",
+    "Esta operación necesita una conexión cifrada desde la página del propio servidor.",
   );
 });
 
@@ -2505,11 +2508,11 @@ it("names the restore page's buttons in Spanish", async () => {
   state.decision = clock;
   await userEvent.click(button(el, "compare"));
   await vi.waitFor(() => expect(action(el)).toBe("Volver a intentarlo"));
-  expect(formError(el)).toBe("No se pudo completar este paso.");
+  expect(formError(el)).toBe("No se pudo completar la solicitud. Inténtalo de nuevo.");
 });
-it("says only that the step could not be completed when it fails", async () => {
+it("uses the generic refusal when the cause is unknown", async () => {
   const { el } = await pressed([{ code: "setup.attempt_conflict" }]);
-  await vi.waitFor(() => expect(formError(el)).toBe("Could not complete this step."));
+  await vi.waitFor(() => expect(formError(el)).toBe("Request unsuccessful, please try again."));
 });
 it("Compare the clocks again after Proceed carries on to the series once the clocks agree", async () => {
   const { el, prepare, state } = await pressed(undefined, differing);
@@ -2836,7 +2839,7 @@ it("a restore's later minute after the set says this device's time is probably w
   await userEvent.click(button(el, "device-correct"));
   await vi.waitFor(() =>
     expect(el.shadowRoot!.querySelector("[data-test=minute-not-later]")?.textContent?.trim()).toBe(
-      "The invoice series cannot be created: the box's time is now earlier than a time already used for this venue's invoice series, so this device's time is probably wrong. Correct the time on this device, reconnect to the box and choose which time is correct again.",
+      "The invoice series cannot be created: the box's time is now earlier than a time already used for this venue's invoice series, so this device's time is probably wrong.",
     ),
   );
   expect(deviceLine(el)).toBe("The box's time is now set from this device.");
@@ -3187,29 +3190,29 @@ it.each([
   [
     "en",
     "synchronised",
-    "The box keeps its time over the internet, so its time is right. Correct the time on this device, then press Check again.",
+    "The box keeps its time over the internet, so its time is right.",
     "Check again",
   ],
   [
     "es",
     "synchronised",
-    "El servidor se pone en hora por internet, así que su hora es correcta. Corrige la hora de este dispositivo y pulsa Volver a comprobar.",
+    "El servidor se pone en hora por internet, así que su hora es correcta.",
     "Volver a comprobar",
   ],
   [
     "en",
     "later",
-    "The box's time was not changed: this device's time is earlier than a time this venue has already used, so it is probably wrong. Correct the time on this device, press Check again, then choose which time is correct.",
+    "The box's time was not changed: this device's time is earlier than a time this venue has already used, so it is probably wrong.",
     "Check again",
   ],
   [
     "es",
     "later",
-    "La hora del servidor no ha cambiado: la hora de este dispositivo es anterior a una hora que este local ya ha usado, así que probablemente está mal. Corrige la hora de este dispositivo, pulsa Volver a comprobar y elige qué hora es la correcta.",
+    "La hora del servidor no ha cambiado: la hora de este dispositivo es anterior a una hora que este local ya ha usado, así que probablemente está mal.",
     "Volver a comprobar",
   ],
 ] as const)(
-  "an emergency switch's refused clock set (%s, %s) names the button it offers",
+  "an emergency switch's refused clock set (%s, %s) keeps the retry button",
   async (locale, reason, line, again) => {
     const answer = settable({ status: "refused", reason });
     const prepare = vi.fn(async (proposal: unknown) => answer(proposal));
@@ -3223,16 +3226,16 @@ it.each([
 it.each([
   [
     "en",
-    "The venue cannot start: the box's time is now earlier than a time this venue has already used, so this device's time is probably wrong. Correct the time on this device, press Check again, then choose which time is correct.",
+    "The venue cannot start: the box's time is now earlier than a time this venue has already used, so this device's time is probably wrong.",
     "Check again",
   ],
   [
     "es",
-    "El local no puede iniciarse: la hora del servidor es ahora anterior a una hora que este local ya ha usado, así que probablemente la hora de este dispositivo está mal. Corrige la hora de este dispositivo, pulsa Volver a comprobar y elige qué hora es la correcta.",
+    "El local no puede iniciarse: la hora del servidor es ahora anterior a una hora que este local ya ha usado, así que probablemente la hora de este dispositivo está mal.",
     "Volver a comprobar",
   ],
 ] as const)(
-  "an emergency switch's later minute after the set names the button it offers (%s)",
+  "an emergency switch's later minute after the set keeps the retry button (%s)",
   async (locale, line, again) => {
     const answer = settable({ status: "set" }, () => {
       throw { code: "sif.allocation_invalid", params: { reason: "minute_not_later" } };
@@ -3381,14 +3384,14 @@ it.each([
 it.each([
   [
     "en",
-    "Starting the venue took too long after this box's time was checked, twice in a row, so the venue has not started. Press Try again.",
+    "Starting the venue took too long after this box's time was checked, twice in a row, so the venue has not started.",
   ],
   [
     "es",
-    "Iniciar el local tardó demasiado después de comprobar la hora de este servidor, dos veces seguidas, así que el local no se ha iniciado. Pulsa Volver a intentarlo.",
+    "Iniciar el local tardó demasiado después de comprobar la hora de este servidor, dos veces seguidas, así que el local no se ha iniciado.",
   ],
 ] as const)(
-  "an emergency switch explains a stale clock reading by what happened and the button it offers (%s); a planned handover keeps its own words",
+  "an emergency switch explains a stale clock reading by what happened (%s); a planned handover keeps its own words",
   (locale, line) => {
     const stale = { code: "sif.allocation_invalid", params: { reason: "clock_stale" } };
     const entry = (scenario: "controlled" | "emergency") =>
@@ -3831,7 +3834,7 @@ it.each([
   [
     "names no key",
     { code: "promotion.break_glass_invalid", params: {}, status: 403 },
-    "Check the key for this backup.",
+    "The master key was not accepted.",
   ],
 ])("a refusal that %s says so under the field until the key changes", async (_, refusal, line) => {
   const { prepare } = scripted();
@@ -3885,7 +3888,7 @@ it("the parent's refusal of the master key shows under the field, and twice", as
   expect(await keyFieldError(el)).toBe(WRONG_KEY);
   expect(
     (el.shadowRoot!.querySelector("wt-form-actions") as HTMLElement & { error: string }).error,
-  ).toBe("Could not complete this step.");
+  ).toBe("Request unsuccessful, please try again.");
   await enterKey(el);
   expect(await keyFieldError(el)).toBe("");
   expect(edited).toEqual(["nodeRecoverySecret"]);

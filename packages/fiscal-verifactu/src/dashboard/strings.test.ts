@@ -57,3 +57,58 @@ it.each([
   setLocale(language);
   expect(t("fiscal_filing.refused.signed_out")).toBe(message);
 });
+
+it.each([
+  ["fiscal_filing.refused.admin", "Only an administrator can fix this."],
+  [
+    "fiscal_filing.refused.fresh_sign_in",
+    "Your sign-in is no longer recent enough. Nothing was sent.",
+  ],
+  ["fiscal_filing.refused.clock_unusable", "The box's clock is wrong, so nothing was sent."],
+  ["fiscal_filing.refused.not_main", "This box no longer files the venue's invoices."],
+  ["fiscal_filing.refused.disk_full", "The box's disk is full, so nothing was sent."],
+  [
+    "fiscal_filing.refused.try_again",
+    "The box could not add the new record to its invoice records this time, so nothing was sent.",
+  ],
+] as const)("reports the cause without instructions for %s", (key, message) => {
+  expect(t(key)).toBe(message);
+});
+
+it.each([
+  ["fiscal_filing.refused.admin", "Solo un administrador puede corregirlo."],
+  [
+    "fiscal_filing.refused.fresh_sign_in",
+    "Tu inicio de sesión ya no es lo bastante reciente. No se ha enviado nada.",
+  ],
+  [
+    "fiscal_filing.refused.clock_unconfirmed",
+    "El servidor está esperando a que se confirme su hora.",
+  ],
+  [
+    "fiscal_filing.refused.clock_unusable",
+    "La hora del servidor es incorrecta, así que no se ha enviado nada.",
+  ],
+  ["fiscal_filing.refused.not_main", "Este servidor ya no presenta las facturas del local."],
+  [
+    "fiscal_filing.refused.disk_full",
+    "El disco del servidor está lleno, así que no se ha enviado nada.",
+  ],
+  [
+    "fiscal_filing.refused.try_again",
+    "El servidor no ha podido añadir el registro a sus registros de facturación esta vez, así que no se ha enviado nada.",
+  ],
+] as const)("reports the cause without instructions in Spanish for %s", (key, message) => {
+  setLocale("es");
+  expect(t(key)).toBe(message);
+});
+
+it.each([
+  ["en", "The time check failed."],
+  ["es", "Falló la comprobación de la hora."],
+  ["ca-ES", "Ha fallat la comprovació de l’hora."],
+  ["ca-ES-valencia", "Ha fallat la comprovació de l’hora."],
+  ["gl-ES", "Fallou a comprobación da hora."],
+] as const)("does not assume a second clock was missing in %s", (language, message) => {
+  expect(recovery[language]["conflict_recovery.clock_missing"]).toBe(message);
+});

@@ -1561,16 +1561,15 @@ it("a second stale clock reading in a row is explained and not retried, until th
   q(el, "[data-test=authenticate]").click();
   await startVenue(el);
   const staleTwice =
-    "Starting the venue took too long after this box's time was checked, twice in a row, so the venue has not started. Press Try again.";
+    "Starting the venue took too long after this box's time was checked, twice in a row, so the venue has not started.";
   await vi.waitFor(() =>
     expect(actions(el).includes(staleTwice) || activations(posts) > 2).toBe(true),
   );
   expect(activations(posts)).toBe(2);
   expect(actions(el)).toBe(staleTwice);
   expect(q(el, "vf-recovery-hour")).toBeNull();
-  // The sentence names the button the page now offers.
   const again = q(el, "[data-test=authenticate]");
-  expect(staleTwice).toContain(again.textContent!.trim());
+  expect(again.textContent!.trim()).toBe("Try again");
   again.click();
   await vi.waitFor(() =>
     expect(el.shadowRoot!.textContent).toContain(t("handover.emergency.done_heading")),

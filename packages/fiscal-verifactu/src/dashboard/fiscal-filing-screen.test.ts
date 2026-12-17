@@ -1279,14 +1279,14 @@ describe("putting a case right", () => {
     const { screen } = await mount(request, continuation(["fiscal.remedy"]).value);
     const details = await openDetails(screen);
     expect(flat(details.querySelector("[data-test=put-right-none]"))).toBe(
-      "This is the credit that cancelled receipt FS/123 when it was made full invoice FF/12. Once the tax agency holds both, replace this credit here; if Waitron cannot put them right, your tax adviser decides.",
+      "This is the credit that cancelled receipt FS/123 when it was made full invoice FF/12. Waitron has no confirmation that the tax agency holds both documents.",
     );
     expect(action(details)).toBeNull();
 
     setLocale("es");
     const spanish = await openDetails((await mount(request)).screen);
     expect(flat(spanish.querySelector("[data-test=put-right-none]"))).toBe(
-      "Este es el abono que anuló el tique FS/123 al pasarlo a la factura completa FF/12. Cuando la Agencia Tributaria tenga los dos, sustituye aquí este abono; si Waitron no puede corregirlos, tu asesor fiscal decide.",
+      "Este es el abono que anuló el tique FS/123 al pasarlo a la factura completa FF/12. Waitron no tiene confirmación de que la Agencia Tributaria tenga ambos documentos.",
     );
   });
 
@@ -1299,13 +1299,13 @@ describe("putting a case right", () => {
     const { screen } = await mount(request, continuation(["fiscal.remedy"]).value);
     const details = await openDetails(screen);
     expect(flat(details.querySelector("[data-test=put-right-none]"))).toBe(
-      "This is the credit that cancelled a receipt when it was made a full invoice. Once the tax agency holds both the receipt and the full invoice, replace this credit here; if Waitron cannot put them right, your tax adviser decides.",
+      "This is the credit that cancelled a receipt when it was made a full invoice. Waitron has no confirmation that the tax agency holds both documents.",
     );
 
     setLocale("es");
     const spanish = await openDetails((await mount(request)).screen);
     expect(flat(spanish.querySelector("[data-test=put-right-none]"))).toBe(
-      "Este es el abono que anuló un tique al pasarlo a factura completa. Cuando la Agencia Tributaria tenga el tique y la factura, sustituye aquí este abono; si Waitron no puede corregirlos, tu asesor fiscal decide.",
+      "Este es el abono que anuló un tique al pasarlo a factura completa. Waitron no tiene confirmación de que la Agencia Tributaria tenga ambos documentos.",
     );
   });
 
@@ -1321,7 +1321,7 @@ describe("putting a case right", () => {
     const { screen } = await mount(request, continuation(["fiscal.remedy"]).value);
     const details = await openDetails(screen);
     expect(words()).toBe(
-      "The tax agency refused full invoice FF/12, made from receipt FS/123. Waitron cannot put it right; your tax adviser decides what to issue.",
+      "The tax agency refused full invoice FF/12, made from receipt FS/123. Waitron cannot put it right.",
     );
     expect(flat(details.querySelector("[data-test=put-right-none]"))).toBe(words());
     expect(action(details)).toBeNull();
@@ -1329,7 +1329,7 @@ describe("putting a case right", () => {
     setLocale("es");
     const spanish = await openDetails((await mount(request)).screen);
     expect(words()).not.toBe(
-      "The tax agency refused full invoice FF/12, made from receipt FS/123. Waitron cannot put it right; your tax adviser decides what to issue.",
+      "The tax agency refused full invoice FF/12, made from receipt FS/123. Waitron cannot put it right.",
     );
     expect(flat(spanish.querySelector("[data-test=put-right-none]"))).toBe(words());
   });
@@ -1605,9 +1605,7 @@ describe("putting a case right", () => {
     action(details).click();
     const actions = details.querySelector("wt-form-actions") as HTMLElement & { error: string };
     await vi.waitFor(() =>
-      expect(actions.error).toBe(
-        "The box is waiting for its time to be confirmed. Confirm it on a till or on the Box status page, then send again.",
-      ),
+      expect(actions.error).toBe("The box is waiting for its time to be confirmed."),
     );
     expect(action(details).disabled).toBe(false);
     action(details).click();
@@ -1856,7 +1854,7 @@ function replacementServer(
 
 /** The bottom message when the box's day and the venue's day by this device's clock differ. */
 const differs = (server: string, device: string) =>
-  `The box's date, ${calendar(server)}, and the venue's date by this device's clock, ${calendar(device)}, differ. Choose Stop, then Refresh, and open this case again. If the dates still differ, check the time on the Box status page.`;
+  `The box's date, ${calendar(server)}, and the venue's date by this device's clock, ${calendar(device)}, differ.`;
 
 /** The element focus is on, looking through shadow roots. */
 function focused(): Element | null {

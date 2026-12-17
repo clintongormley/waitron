@@ -311,15 +311,15 @@ export const gl: Record<AeatCertificateKey, string> = {
   "fiscal_filing.put_right.none.set-aside":
     "A factura que se anula nunca constou na AEAT. Non hai nada que enviar nin corrixir. O caso segue aberto.",
   "fiscal_filing.put_right.none.credit":
-    "Este abono anulou o tícket {receipt} ao convertelo na factura completa {invoice}. Cando ambos consten na AEAT, substitúe aquí o abono. Se Waitron non pode corrixilos, decide a asesoría fiscal.",
+    "Este abono anulou o tícket {receipt} ao convertelo na factura completa {invoice}. Waitron non ten confirmación de que a AEAT teña os dous documentos.",
   "fiscal_filing.put_right.none.credit_unnamed":
-    "Este abono anulou un tícket ao convertelo nunha factura completa. Cando o tícket e a factura completa consten na AEAT, substitúe aquí o abono. Se Waitron non pode corrixilos, decide a asesoría fiscal.",
+    "Este abono anulou un tícket ao convertelo nunha factura completa. Waitron non ten confirmación de que a AEAT teña os dous documentos.",
   "fiscal_filing.put_right.none.reissued":
-    "A AEAT rexeitou a factura completa {invoice} creada a partir do tícket {receipt}. Waitron non pode corrixila. A asesoría fiscal decide que emitir.",
+    "A AEAT rexeitou a factura completa {invoice} creada a partir do tícket {receipt}. Waitron non pode corrixila.",
   "fiscal_filing.refused.signed_out": "Non iniciaches sesión.",
   "fiscal_filing.refused.admin": "Só un administrador pode facer esta corrección.",
   "fiscal_filing.refused.fresh_sign_in":
-    "Waitron precisa que volvas iniciar sesión antes do envío.",
+    "O teu inicio de sesión xa non é recente abondo. Non se enviou nada.",
   "fiscal_filing.refused.clock_unconfirmed": "O servidor está á espera de que se confirme a hora.",
   "fiscal_filing.refused.clock_unusable": "A hora do servidor é incorrecta. Non se enviou nada.",
   "fiscal_filing.refused.time_zone":

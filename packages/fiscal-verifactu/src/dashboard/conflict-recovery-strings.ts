@@ -3,7 +3,7 @@ const catalan = {
   "conflict_recovery.inspect": "Comprova el conflicte",
   "conflict_recovery.stop": "Atura",
   "conflict_recovery.key_required": "Falta la clau mestra actual del local.",
-  "conflict_recovery.key_refused": "S’ha rebutjat la clau mestra.",
+  "conflict_recovery.key_refused": "No s’ha acceptat la clau mestra.",
   "conflict_recovery.failed": "No s’ha pogut completar la sol·licitud. Torna-ho a provar.",
   "conflict_recovery.connection_refused":
     "La recuperació requereix una connexió segura directa amb aquest servidor.",
@@ -23,7 +23,7 @@ const catalan = {
     "El servidor no ha pogut comprovar l’hora per internet. Comprova que totes dues hores siguin correctes i prem «Confirma l’hora».",
   "conflict_recovery.confirm_time": "Confirma l’hora",
   "conflict_recovery.clock_disagrees": "Les hores dels rellotges no coincideixen.",
-  "conflict_recovery.clock_missing": "Cap altre rellotge ha confirmat l’hora del servidor.",
+  "conflict_recovery.clock_missing": "Ha fallat la comprovació de l’hora.",
   "conflict_recovery.complete": "S’ha canviat la identitat. Noves sèries de factures",
   "conflict_recovery.uncertain":
     "No s’ha confirmat el resultat del canvi. «Atura» no pot desfer un canvi ja aplicat.",
@@ -46,10 +46,10 @@ export const CONFLICT_RECOVERY_STRINGS = {
     "conflict_recovery.inspect": "Check conflict",
     "conflict_recovery.stop": "Stop",
     "conflict_recovery.key_required": "Enter the venue's current master key.",
-    "conflict_recovery.key_refused": "The master key was refused.",
+    "conflict_recovery.key_refused": "The master key was not accepted.",
     "conflict_recovery.failed": "Request unsuccessful, please try again.",
     "conflict_recovery.connection_refused":
-      "Recovery needs a direct secure connection to this box. Open this box's HTTPS recovery address directly in your browser, then try again or choose Stop.",
+      "Recovery needs a direct secure connection to this box.",
     "conflict_recovery.not_primary": "This box cannot write invoices in its current role.",
     "conflict_recovery.no_conflict": "This box has no active invoice identity conflict.",
     "conflict_recovery.explanation":
@@ -58,24 +58,21 @@ export const CONFLICT_RECOVERY_STRINGS = {
       "Switching keeps your orders, payments and history. Existing filing results and cases stay unchanged. Switching does not repair missing history or stop another box.",
     "conflict_recovery.offline": "I have taken the old or copied box offline *",
     "conflict_recovery.parallel": "Nobody else is recovering this identity *",
-    "conflict_recovery.confirm": "Confirm both isolation answers before continuing.",
+    "conflict_recovery.confirm": "Both confirmations are required.",
     "conflict_recovery.compare": "Compare clocks",
     "conflict_recovery.switch": "Switch identity",
     "conflict_recovery.confirm_why":
       "The box could not check its time over the internet. Check that both times below are right, then press Confirm the time.",
     "conflict_recovery.confirm_time": "Confirm the time",
-    "conflict_recovery.clock_disagrees":
-      "The clocks do not agree. Check this box's clock and this device's clock, then compare again or choose Stop.",
-    "conflict_recovery.clock_missing":
-      "A second clock has not confirmed the box's time. Check this device's clock and compare again, or choose Stop.",
+    "conflict_recovery.clock_disagrees": "The clocks do not agree.",
+    "conflict_recovery.clock_missing": "The time check failed.",
     "conflict_recovery.complete": "Identity switched. New invoice series:",
     "conflict_recovery.uncertain":
       "The switch result is not confirmed. Stop cannot undo a switch already committed.",
     "conflict_recovery.restart":
-      "This attempt cannot be continued. Start a new attempt with a fresh clock comparison, or choose Stop. Invoices stay stopped until an identity switch is confirmed.",
+      "This attempt cannot be continued. Invoices stay stopped until an identity switch is confirmed.",
     "conflict_recovery.again": "Start a new attempt",
-    "conflict_recovery.limited":
-      "Too many recovery requests are running or have arrived recently. Wait a minute, enter the current key again and try again, or choose Stop.",
+    "conflict_recovery.limited": "Too many recovery requests are running or have arrived recently.",
     "conflict_recovery.wait":
       "Waiting for an available minute: {seconds} seconds. The box checks every five seconds. Compare clocks again when the wait ends; switching always needs your choice.",
     "conflict_recovery.leave_title": "Leave recovery?",
@@ -117,7 +114,7 @@ export const CONFLICT_RECOVERY_STRINGS = {
     "conflict_recovery.inspect": "Comproba o conflito",
     "conflict_recovery.stop": "Detén",
     "conflict_recovery.key_required": "Introduce a chave mestra actual do local.",
-    "conflict_recovery.key_refused": "Rexeitouse a chave mestra.",
+    "conflict_recovery.key_refused": "Non se aceptou a chave mestra.",
     "conflict_recovery.failed": "Non se puido completar a solicitude. Téntao de novo.",
     "conflict_recovery.connection_refused":
       "A recuperación precisa unha conexión segura directa con este servidor.",
@@ -138,7 +135,7 @@ export const CONFLICT_RECOVERY_STRINGS = {
       "O servidor non puido comprobar a hora por internet. Comproba que as dúas horas sexan correctas e preme «Confirma a hora».",
     "conflict_recovery.confirm_time": "Confirma a hora",
     "conflict_recovery.clock_disagrees": "As horas dos reloxos non coinciden.",
-    "conflict_recovery.clock_missing": "Un segundo reloxo non confirmou a hora do servidor.",
+    "conflict_recovery.clock_missing": "Fallou a comprobación da hora.",
     "conflict_recovery.complete": "Cambiouse a identidade. Novas series de facturación",
     "conflict_recovery.uncertain":
       "Non se confirmou o resultado do cambio. «Detén» non pode desfacer un cambio xa aplicado.",
@@ -159,10 +156,10 @@ export const CONFLICT_RECOVERY_STRINGS = {
     "conflict_recovery.inspect": "Consultar conflicto",
     "conflict_recovery.stop": "Detener",
     "conflict_recovery.key_required": "Introduce la clave maestra actual del local.",
-    "conflict_recovery.key_refused": "La clave maestra se ha rechazado.",
+    "conflict_recovery.key_refused": "No se ha aceptado la clave maestra.",
     "conflict_recovery.failed": "No se pudo completar la solicitud. Inténtalo de nuevo.",
     "conflict_recovery.connection_refused":
-      "La recuperación necesita una conexión segura directa con este servidor. Abre su dirección HTTPS de recuperación directamente en el navegador y vuelve a intentarlo, o elige Detener.",
+      "La recuperación necesita una conexión segura directa con este servidor.",
     "conflict_recovery.not_primary":
       "Este servidor no puede emitir facturas con su función actual.",
     "conflict_recovery.no_conflict":
@@ -173,25 +170,21 @@ export const CONFLICT_RECOVERY_STRINGS = {
       "El cambio conserva tus pedidos, pagos e historial. Los resultados de envío y las incidencias existentes no cambian. El cambio no repara el historial que falta ni detiene otro servidor.",
     "conflict_recovery.offline": "He desconectado el servidor antiguo o copiado *",
     "conflict_recovery.parallel": "Nadie más está recuperando esta identidad *",
-    "conflict_recovery.confirm":
-      "Confirma las dos respuestas sobre el aislamiento antes de continuar.",
+    "conflict_recovery.confirm": "Se necesitan ambas confirmaciones.",
     "conflict_recovery.compare": "Comparar relojes",
     "conflict_recovery.switch": "Cambiar identidad",
     "conflict_recovery.confirm_why":
       "El servidor no ha podido comprobar su hora por internet. Comprueba que las dos horas de abajo son correctas y pulsa Confirmar la hora.",
     "conflict_recovery.confirm_time": "Confirmar la hora",
-    "conflict_recovery.clock_disagrees":
-      "Los relojes no coinciden. Comprueba el reloj de este servidor y el de este dispositivo y vuelve a compararlos, o elige Detener.",
-    "conflict_recovery.clock_missing":
-      "Un segundo reloj no ha confirmado la hora del servidor. Comprueba el reloj de este dispositivo y vuelve a compararlos, o elige Detener.",
+    "conflict_recovery.clock_disagrees": "Los relojes no coinciden.",
+    "conflict_recovery.clock_missing": "Falló la comprobación de la hora.",
     "conflict_recovery.complete": "Identidad cambiada. Nuevas series de facturas:",
     "conflict_recovery.uncertain":
       "No se ha confirmado el resultado del cambio. Detener no puede deshacer un cambio ya confirmado en el servidor.",
     "conflict_recovery.restart":
-      "No se puede continuar este intento. Inicia otro con una nueva comparación de relojes, o elige Detener. La facturación sigue detenida hasta que se confirme el cambio de identidad.",
+      "No se puede continuar este intento. La facturación sigue detenida hasta que se confirme el cambio de identidad.",
     "conflict_recovery.again": "Iniciar otro intento",
-    "conflict_recovery.limited":
-      "Hay demasiadas solicitudes de recuperación en curso o recientes. Espera un minuto, vuelve a introducir la clave actual e inténtalo de nuevo, o elige Detener.",
+    "conflict_recovery.limited": "Hay demasiadas solicitudes de recuperación en curso o recientes.",
     "conflict_recovery.wait":
       "Esperando un minuto disponible: {seconds} segundos. El servidor comprueba cada cinco segundos. Vuelve a comparar los relojes cuando termine la espera; el cambio siempre requiere tu elección.",
     "conflict_recovery.leave_title": "¿Salir de la recuperación?",

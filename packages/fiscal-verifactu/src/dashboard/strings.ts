@@ -12,7 +12,7 @@ const en = {
   "aeat_certificate.diagnosis.again": "Check again",
   "aeat_certificate.diagnosis.stop": "Stop",
   "aeat_certificate.diagnosis.revision_changed":
-    "The installed certificate changed. Stop and reload the saved card, then reopen diagnosis and choose the certificate again. Nothing was changed by this check.",
+    "The installed certificate changed. Nothing was changed by this check.",
   "aeat_certificate.diagnosis.reload_card": "Stop and reload saved card",
   "aeat_certificate.diagnosis.edit": "Edit selected file",
   "aeat_certificate.diagnosis.sign_in": "Sign in with permission to manage the system",
@@ -286,7 +286,7 @@ const en = {
   "fiscal_filing.put_right.replace.order":
     "It goes to AEAT after any earlier invoices Waitron is holding back. The refused invoice stays as it is.",
   "fiscal_filing.put_right.replace.day_differs":
-    "The box's date, {server}, and the venue's date by this device's clock, {device}, differ. Choose Stop, then Refresh, and open this case again. If the dates still differ, check the time on the Box status page.",
+    "The box's date, {server}, and the venue's date by this device's clock, {device}, differ.",
   "fiscal_filing.put_right.replace.send": "Send the replacement",
   "fiscal_filing.put_right.replace.send_full": "Send the replacement",
   "fiscal_filing.put_right.replace.issued":
@@ -309,20 +309,17 @@ const en = {
   "fiscal_filing.put_right.none.set-aside":
     "AEAT never held the invoice this cancels, so there is nothing to send or correct. The case stays open.",
   "fiscal_filing.put_right.none.credit":
-    "This is the credit that cancelled receipt {receipt} when it was made full invoice {invoice}. Once the tax agency holds both, replace this credit here; if Waitron cannot put them right, your tax adviser decides.",
+    "This is the credit that cancelled receipt {receipt} when it was made full invoice {invoice}. Waitron has no confirmation that the tax agency holds both documents.",
   "fiscal_filing.put_right.none.credit_unnamed":
-    "This is the credit that cancelled a receipt when it was made a full invoice. Once the tax agency holds both the receipt and the full invoice, replace this credit here; if Waitron cannot put them right, your tax adviser decides.",
+    "This is the credit that cancelled a receipt when it was made a full invoice. Waitron has no confirmation that the tax agency holds both documents.",
   "fiscal_filing.put_right.none.reissued":
-    "The tax agency refused full invoice {invoice}, made from receipt {receipt}. Waitron cannot put it right; your tax adviser decides what to issue.",
+    "The tax agency refused full invoice {invoice}, made from receipt {receipt}. Waitron cannot put it right.",
   "fiscal_filing.refused.signed_out": "You are not logged in.",
-  "fiscal_filing.refused.admin":
-    "Only an administrator can fix this. Sign in as one with the button below.",
+  "fiscal_filing.refused.admin": "Only an administrator can fix this.",
   "fiscal_filing.refused.fresh_sign_in":
-    "Waitron needs you to sign in again before sending this. Send again to be asked.",
-  "fiscal_filing.refused.clock_unconfirmed":
-    "The box is waiting for its time to be confirmed. Confirm it on a till or on the Box status page, then send again.",
-  "fiscal_filing.refused.clock_unusable":
-    "The box's clock is wrong, so nothing was sent. If the box's time service is running, it puts the clock right by itself once it reaches a time server over the internet; until then, or if the service is not running, set it on the Box status page, then send again.",
+    "Your sign-in is no longer recent enough. Nothing was sent.",
+  "fiscal_filing.refused.clock_unconfirmed": "The box is waiting for its time to be confirmed.",
+  "fiscal_filing.refused.clock_unusable": "The box's clock is wrong, so nothing was sent.",
   "fiscal_filing.refused.time_zone":
     "The box could not check the venue's time zone. Nothing was sent.",
   "fiscal_filing.refused.zone_missing": "The venue has no time zone set. Nothing was sent.",
@@ -335,20 +332,18 @@ const en = {
   "fiscal_filing.refused.zone_box":
     "This box is missing from the venue's list of boxes. Nothing was sent.",
   "fiscal_filing.refused.set_zone": "Set time zone",
-  "fiscal_filing.refused.not_main":
-    "This box no longer files the venue's invoices. Open this page on the box that does.",
+  "fiscal_filing.refused.not_main": "This box no longer files the venue's invoices.",
   "fiscal_filing.refused.changed":
     "This case was already put right, it changed, or its invoice was cancelled in Waitron; nothing more was sent.",
   "fiscal_filing.refused.not_sent":
     "Waitron could not accept this request, so nothing was sent. This is a fault in Waitron; the case stays open.",
-  "fiscal_filing.refused.disk_full":
-    "The box's disk is full, so nothing was sent. Follow the disk alert, then send again.",
+  "fiscal_filing.refused.disk_full": "The box's disk is full, so nothing was sent.",
   "fiscal_filing.refused.record_invalid":
     "The record Waitron built failed its own check, so nothing was sent. This is a fault in Waitron; the case stays open.",
   "fiscal_filing.refused.fingerprint":
     "The fingerprint check of the box's invoice records failed, so nothing was sent. This is a fault in Waitron; the case stays open.",
   "fiscal_filing.refused.try_again":
-    "The box could not add the new record to its invoice records this time, so nothing was sent. Send again.",
+    "The box could not add the new record to its invoice records this time, so nothing was sent.",
   "fiscal_filing.refused.setup":
     "The box found a problem with its own invoicing setup, so nothing was sent. This is a fault in Waitron; the case stays open.",
   "fiscal_filing.refused.operation_date":
@@ -440,7 +435,7 @@ const es: Record<AeatCertificateKey, string> = {
   "aeat_certificate.diagnosis.again": "Comprobar de nuevo",
   "aeat_certificate.diagnosis.stop": "Parar",
   "aeat_certificate.diagnosis.revision_changed":
-    "El certificado instalado ha cambiado. Para y recarga la ficha guardada; después, abre el diagnóstico y vuelve a elegir el certificado. Esta comprobación no ha cambiado nada.",
+    "El certificado instalado ha cambiado. Esta comprobación no ha cambiado nada.",
   "aeat_certificate.diagnosis.reload_card": "Parar y recargar la ficha guardada",
   "aeat_certificate.diagnosis.edit": "Cambiar archivo",
   "aeat_certificate.diagnosis.sign_in": "Iniciar sesión con permiso para gestionar el sistema",
@@ -720,7 +715,7 @@ const es: Record<AeatCertificateKey, string> = {
   "fiscal_filing.put_right.replace.order":
     "Se envía a la AEAT después de las facturas anteriores que Waitron tenga detenidas. La factura rechazada se queda como está.",
   "fiscal_filing.put_right.replace.day_differs":
-    "La fecha del servidor, {server}, y la del local según el reloj de este dispositivo, {device}, no coinciden. Elige Parar, después Actualizar, y vuelve a abrir este caso. Si las fechas siguen sin coincidir, revisa la hora en Estado del servidor.",
+    "La fecha del servidor, {server}, y la del local según el reloj de este dispositivo, {device}, no coinciden.",
   "fiscal_filing.put_right.replace.send": "Enviar el rectificativo",
   "fiscal_filing.put_right.replace.send_full": "Enviar la factura rectificativa",
   "fiscal_filing.put_right.replace.issued":
@@ -744,20 +739,19 @@ const es: Record<AeatCertificateKey, string> = {
   "fiscal_filing.put_right.none.set-aside":
     "La AEAT nunca tuvo la factura que esta anula, así que no hay nada que enviar ni corregir. El caso sigue abierto.",
   "fiscal_filing.put_right.none.credit":
-    "Este es el abono que anuló el tique {receipt} al pasarlo a la factura completa {invoice}. Cuando la Agencia Tributaria tenga los dos, sustituye aquí este abono; si Waitron no puede corregirlos, tu asesor fiscal decide.",
+    "Este es el abono que anuló el tique {receipt} al pasarlo a la factura completa {invoice}. Waitron no tiene confirmación de que la Agencia Tributaria tenga ambos documentos.",
   "fiscal_filing.put_right.none.credit_unnamed":
-    "Este es el abono que anuló un tique al pasarlo a factura completa. Cuando la Agencia Tributaria tenga el tique y la factura, sustituye aquí este abono; si Waitron no puede corregirlos, tu asesor fiscal decide.",
+    "Este es el abono que anuló un tique al pasarlo a factura completa. Waitron no tiene confirmación de que la Agencia Tributaria tenga ambos documentos.",
   "fiscal_filing.put_right.none.reissued":
-    "La Agencia Tributaria rechazó la factura {invoice}, hecha a partir del tique {receipt}. Waitron no puede corregirla; tu asesor fiscal decide qué emitir.",
+    "La Agencia Tributaria rechazó la factura {invoice}, hecha a partir del tique {receipt}. Waitron no puede corregirla.",
   "fiscal_filing.refused.signed_out": "No has iniciado sesión.",
-  "fiscal_filing.refused.admin":
-    "Solo un administrador puede corregirlo. Inicia sesión como administrador con el botón de abajo.",
+  "fiscal_filing.refused.admin": "Solo un administrador puede corregirlo.",
   "fiscal_filing.refused.fresh_sign_in":
-    "Waitron necesita que vuelvas a iniciar sesión antes de enviarlo. Envía de nuevo para que te lo pida.",
+    "Tu inicio de sesión ya no es lo bastante reciente. No se ha enviado nada.",
   "fiscal_filing.refused.clock_unconfirmed":
-    "El servidor está esperando a que se confirme su hora. Confírmala en una caja o en Estado del servidor y envía de nuevo.",
+    "El servidor está esperando a que se confirme su hora.",
   "fiscal_filing.refused.clock_unusable":
-    "La hora del servidor es incorrecta, así que no se ha enviado nada. Si el servicio de hora del servidor funciona, corrige la hora solo en cuanto contacta con un servidor de hora por internet; mientras tanto, o si el servicio no funciona, ponla en hora en Estado del servidor y envía de nuevo.",
+    "La hora del servidor es incorrecta, así que no se ha enviado nada.",
   "fiscal_filing.refused.time_zone":
     "El servidor no ha podido comprobar la zona horaria del local. No se ha enviado nada.",
   "fiscal_filing.refused.zone_missing":
@@ -771,20 +765,19 @@ const es: Record<AeatCertificateKey, string> = {
   "fiscal_filing.refused.zone_box":
     "Este servidor no figura en la lista de servidores del local. No se ha enviado nada.",
   "fiscal_filing.refused.set_zone": "Definir zona horaria",
-  "fiscal_filing.refused.not_main":
-    "Este servidor ya no presenta las facturas del local. Abre esta página en el servidor que las presenta.",
+  "fiscal_filing.refused.not_main": "Este servidor ya no presenta las facturas del local.",
   "fiscal_filing.refused.changed":
     "Este caso ya se había corregido, ha cambiado o su factura se anuló en Waitron; no se ha enviado nada más.",
   "fiscal_filing.refused.not_sent":
     "Waitron no ha podido aceptar esta petición, así que no se ha enviado nada. Es un fallo de Waitron; el caso sigue abierto.",
   "fiscal_filing.refused.disk_full":
-    "El disco del servidor está lleno, así que no se ha enviado nada. Sigue el aviso del disco y envía de nuevo.",
+    "El disco del servidor está lleno, así que no se ha enviado nada.",
   "fiscal_filing.refused.record_invalid":
     "El registro que ha preparado Waitron no ha pasado su propia comprobación, así que no se ha enviado nada. Es un fallo de Waitron; el caso sigue abierto.",
   "fiscal_filing.refused.fingerprint":
     "Ha fallado la comprobación de la huella de los registros de facturación del servidor, así que no se ha enviado nada. Es un fallo de Waitron; el caso sigue abierto.",
   "fiscal_filing.refused.try_again":
-    "El servidor no ha podido añadir el registro a sus registros de facturación esta vez, así que no se ha enviado nada. Envía de nuevo.",
+    "El servidor no ha podido añadir el registro a sus registros de facturación esta vez, así que no se ha enviado nada.",
   "fiscal_filing.refused.setup":
     "El servidor ha encontrado un problema en su propia configuración de facturación, así que no se ha enviado nada. Es un fallo de Waitron; el caso sigue abierto.",
   "fiscal_filing.refused.operation_date":

@@ -7214,7 +7214,7 @@ describe("a recovery request refused because another setup holds the server", ()
     ["archive", "preview", "Request unsuccessful, please try again."],
     ["cloud", "preview", "Request unsuccessful, please try again."],
     ["archive", "stage", "Request unsuccessful, please try again."],
-    ["bucket", "preparation", "Could not complete this step."],
+    ["bucket", "preparation", "Request unsuccessful, please try again."],
   ] as const)(
     "a %s recovery whose %s request is refused for another reason keeps the screen and its words",
     async (source, refused, words) => {

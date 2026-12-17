@@ -112,17 +112,16 @@ const emergencyClockCa: EmergencyClockWords = {
   correctDevice: "Corregeix l’hora d’aquest dispositiu i prem Torna\u2011ho a comprovar.",
   compareAgain: "Torna-ho a comprovar",
   deviceFailed: "El servidor no ha pogut ajustar el rellotge a l’hora d’aquest dispositiu.",
-  deviceSynchronised:
-    "El servidor ajusta el rellotge per internet i l’hora és correcta. Corregeix l’hora d’aquest dispositiu i prem Torna\u2011ho a comprovar.",
+  deviceSynchronised: "El servidor ajusta el rellotge per internet i l’hora és correcta.",
   deviceLater:
-    "L’hora del servidor no ha canviat. L’hora d’aquest dispositiu és anterior a una que el local ja ha fet servir i probablement és incorrecta. Corregeix\u2011la, prem Torna\u2011ho a comprovar i tria quina hora és la correcta.",
+    "L’hora del servidor no ha canviat. L’hora d’aquest dispositiu és anterior a una que el local ja ha fet servir i probablement és incorrecta.",
   laterAfterSet:
-    "No es pot obrir el local. El servidor ara marca una hora anterior a una que el local ja ha fet servir. Probablement l’hora d’aquest dispositiu és incorrecta. Corregeix\u2011la, prem Torna\u2011ho a comprovar i tria quina hora és la correcta.",
+    "No es pot obrir el local. El servidor ara marca una hora anterior a una que el local ja ha fet servir. Probablement l’hora d’aquest dispositiu és incorrecta.",
   later:
     "Encara no es pot obrir el local. El servidor marca una hora anterior a una que el local ja ha fet servir.",
   inUse: "No es pot obrir el local per un error de Waitron.",
   staleTwice:
-    "En dos intents seguits ha passat massa temps entre la comprovació de l’hora del servidor i l’inici del local. El local encara no s’ha obert. Prem Torna\u2011ho a provar.",
+    "En dos intents seguits ha passat massa temps entre la comprovació de l’hora del servidor i l’inici del local. El local encara no s’ha obert.",
   zoneNote: (zone) =>
     `Fus horari del teu dispositiu: ${zone}. Les dues hores es mostren en el fus horari del local.`,
 };
@@ -138,12 +137,11 @@ export const emergencyClockValencia = {
   serverTime: "Este servidor",
   correctDevice: "Corregix l’hora d’este dispositiu i prem Torna\u2011ho a comprovar.",
   deviceFailed: "El servidor no ha pogut ajustar el rellotge a l’hora d’este dispositiu.",
-  deviceSynchronised:
-    "El servidor ajusta el rellotge per internet i l’hora és correcta. Corregix l’hora d’este dispositiu i prem Torna\u2011ho a comprovar.",
+  deviceSynchronised: "El servidor ajusta el rellotge per internet i l’hora és correcta.",
   deviceLater:
-    "L’hora del servidor no ha canviat. L’hora d’este dispositiu és anterior a una que el local ja ha fet servir i probablement és incorrecta. Corregix\u2011la, prem Torna\u2011ho a comprovar i tria quina hora és la correcta.",
+    "L’hora del servidor no ha canviat. L’hora d’este dispositiu és anterior a una que el local ja ha fet servir i probablement és incorrecta.",
   laterAfterSet:
-    "No es pot obrir el local. El servidor ara marca una hora anterior a una que el local ja ha fet servir. Probablement l’hora d’este dispositiu és incorrecta. Corregix\u2011la, prem Torna\u2011ho a comprovar i tria quina hora és la correcta.",
+    "No es pot obrir el local. El servidor ara marca una hora anterior a una que el local ja ha fet servir. Probablement l’hora d’este dispositiu és incorrecta.",
 } satisfies Partial<EmergencyClockWords>;
 export const emergencyClockWords = {
   en: {
@@ -164,17 +162,16 @@ export const emergencyClockWords = {
     correctDevice: "Set this device's clock to the right time, then press Check again.",
     compareAgain: "Check again",
     deviceFailed: "The box could not set its clock from this device.",
-    deviceSynchronised:
-      "The box keeps its time over the internet, so its time is right. Correct the time on this device, then press Check again.",
+    deviceSynchronised: "The box keeps its time over the internet, so its time is right.",
     deviceLater:
-      "The box's time was not changed: this device's time is earlier than a time this venue has already used, so it is probably wrong. Correct the time on this device, press Check again, then choose which time is correct.",
+      "The box's time was not changed: this device's time is earlier than a time this venue has already used, so it is probably wrong.",
     laterAfterSet:
-      "The venue cannot start: the box's time is now earlier than a time this venue has already used, so this device's time is probably wrong. Correct the time on this device, press Check again, then choose which time is correct.",
+      "The venue cannot start: the box's time is now earlier than a time this venue has already used, so this device's time is probably wrong.",
     later:
       "The venue cannot start yet: this box's time is earlier than a time this venue has already used.",
     inUse: "The venue cannot be started. This is a fault in Waitron.",
     staleTwice:
-      "Starting the venue took too long after this box's time was checked, twice in a row, so the venue has not started. Press Try again.",
+      "Starting the venue took too long after this box's time was checked, twice in a row, so the venue has not started.",
     zoneNote: (zone) =>
       `Your device’s time zone: ${zone}. Both times are shown in the venue’s time zone.`,
   },
@@ -196,17 +193,16 @@ export const emergencyClockWords = {
     correctDevice: "Pon este dispositivo en la hora correcta y pulsa Volver a comprobar.",
     compareAgain: "Volver a comprobar",
     deviceFailed: "El servidor no ha podido ponerse en hora con este dispositivo.",
-    deviceSynchronised:
-      "El servidor se pone en hora por internet, así que su hora es correcta. Corrige la hora de este dispositivo y pulsa Volver a comprobar.",
+    deviceSynchronised: "El servidor se pone en hora por internet, así que su hora es correcta.",
     deviceLater:
-      "La hora del servidor no ha cambiado: la hora de este dispositivo es anterior a una hora que este local ya ha usado, así que probablemente está mal. Corrige la hora de este dispositivo, pulsa Volver a comprobar y elige qué hora es la correcta.",
+      "La hora del servidor no ha cambiado: la hora de este dispositivo es anterior a una hora que este local ya ha usado, así que probablemente está mal.",
     laterAfterSet:
-      "El local no puede iniciarse: la hora del servidor es ahora anterior a una hora que este local ya ha usado, así que probablemente la hora de este dispositivo está mal. Corrige la hora de este dispositivo, pulsa Volver a comprobar y elige qué hora es la correcta.",
+      "El local no puede iniciarse: la hora del servidor es ahora anterior a una hora que este local ya ha usado, así que probablemente la hora de este dispositivo está mal.",
     later:
       "El local todavía no puede iniciarse: la hora de este servidor es anterior a una hora que este local ya ha usado.",
     inUse: "No se puede iniciar el local. Es un fallo de Waitron.",
     staleTwice:
-      "Iniciar el local tardó demasiado después de comprobar la hora de este servidor, dos veces seguidas, así que el local no se ha iniciado. Pulsa Volver a intentarlo.",
+      "Iniciar el local tardó demasiado después de comprobar la hora de este servidor, dos veces seguidas, así que el local no se ha iniciado.",
     zoneNote: (zone) =>
       `Zona horaria de tu dispositivo: ${zone}. Las dos horas se muestran en la zona horaria del local.`,
   },
@@ -217,21 +213,20 @@ const recoveryHourCa = {
   ...clockWaitCa,
   ...checkVenueCa,
   timeCheckIncomplete: "La comprovació de l’hora de recuperació no s’ha completat.",
-  restoreInUse: `${clockWaitCa.inUse} Torna a carregar aquesta pàgina i comença la restauració de nou. Cada restauració crea sèries de factures noves.`,
+  restoreInUse: `${clockWaitCa.inUse} Cada restauració crea sèries de factures noves.`,
   heading: "Recupera aquest servidor",
   promotionHeading: "Obre el local en aquest servidor",
-  promotionFailed:
-    "Comprova la contrasenya i torna\u2011ho a provar amb un codi nou de l’autenticador.",
+  promotionCredentials: "El correu electrònic, la contrasenya o el codi són incorrectes.",
   promotionConnection:
-    "Aquesta operació necessita una connexió xifrada des de la pàgina del mateix servidor. Obre l’adreça HTTPS del servidor i torna\u2011ho a provar.",
-  promotionThrottled: "Espera abans de tornar a provar la contrasenya.",
-  promotionPermission: "Fes servir un compte d’administració amb permís per traspassar el local.",
-  promotionClock:
-    "La comprovació de l’hora ha caducat. Torna a comprovar els rellotges abans d’obrir el local.",
+    "Aquesta operació necessita una connexió xifrada des de la pàgina del mateix servidor.",
+  promotionThrottled: "Hi ha hagut massa intents d’inici de sessió.",
+  promotionPermission: "Aquest compte no pot traspassar el local.",
+  promotionClock: "La comprovació de l’hora ha caducat.",
   stopped: "El servidor anterior està apagat.",
   sole: "Soc l’única persona que està recuperant aquest local.",
   continue: "Continua",
-  key: "Comprova la clau d’aquesta còpia de seguretat.",
+  key: "Completa aquest camp.",
+  keyRefused: "No s’ha acceptat la clau mestra.",
   secondClockLead:
     "És molt important que l’hora del servidor sigui correcta i ara mateix no es pot comprovar per internet. Pots fer una d’aquestes dues coses:",
   secondClockFix: "restableix la connexió a internet i aquesta pàgina continuarà sola, o bé",
@@ -242,14 +237,13 @@ const recoveryHourCa = {
 export const recoveryHourValencia = {
   ...clockWaitValencia,
   ...checkVenueValencia,
-  restoreInUse: `${clockWaitCa.inUse} Torna a carregar esta pàgina i comença la restauració de nou. Cada restauració crea sèries de factures noves.`,
+  key: "Completa este camp.",
   heading: "Recupera este servidor",
   promotionHeading: "Obri el local en este servidor",
-  promotionPermission: "Fes servir un compte d’administració amb permís per a traspassar el local.",
+  promotionPermission: "Este compte no pot traspassar el local.",
   promotionConnection:
-    "Esta operació necessita una connexió xifrada des de la pàgina del mateix servidor. Obri l’adreça HTTPS del servidor i torna\u2011ho a provar.",
+    "Esta operació necessita una connexió xifrada des de la pàgina del mateix servidor.",
   sole: "Soc l’única persona que està recuperant este local.",
-  key: "Comprova la clau d’esta còpia de seguretat.",
   secondClockLead:
     "És molt important que l’hora del servidor siga correcta i ara mateix no es pot comprovar per internet. Pots fer una d’estes dos coses:",
   secondClockFix: "restablix la connexió a internet i esta pàgina continuarà sola, o bé",
@@ -262,20 +256,19 @@ export const recoveryHourStrings = {
     ...clockWaitStrings.en,
     ...checkVenueStrings.en,
     timeCheckIncomplete: "The recovery time check is incomplete.",
-    restoreInUse: `${clockWaitStrings.en.inUse} Reload this page and start the restore again: a new restore creates new invoice series.`,
+    restoreInUse: `${clockWaitStrings.en.inUse} A new restore creates new invoice series.`,
     heading: "Recover this box",
     promotionHeading: "Start the venue on this box",
-    promotionFailed:
-      "Check your password and code, then try again. Use a fresh authenticator code.",
-    promotionConnection:
-      "This operation needs an encrypted connection from this box's own page. Open the box's HTTPS address, then try again.",
-    promotionThrottled: "Wait before trying your password again.",
-    promotionPermission: "Use an administrator account allowed to hand over the venue.",
-    promotionClock: "The clock check is too old. Check the clocks again before starting the venue.",
+    promotionCredentials: "The email, password or code is incorrect.",
+    promotionConnection: "This operation needs an encrypted connection from this box's own page.",
+    promotionThrottled: "Too many sign-in attempts.",
+    promotionPermission: "This account cannot hand over the venue.",
+    promotionClock: "The clock check is too old.",
     stopped: "The old box has been shut down.",
     sole: "I am the only person recovering this venue.",
     continue: "Continue",
-    key: "Check the key for this backup.",
+    key: "Complete this field.",
+    keyRefused: "The master key was not accepted.",
     secondClockLead:
       "It is very important that the box's time is correct, and it can't check its time over the Internet right now. Either:",
     secondClockFix: "fix the Internet connection, and this page carries on by itself, or",
@@ -287,21 +280,20 @@ export const recoveryHourStrings = {
     ...clockWaitStrings.es,
     ...checkVenueStrings.es,
     timeCheckIncomplete: "La comprobación de la hora de recuperación está incompleta.",
-    restoreInUse: `${clockWaitStrings.es.inUse} Recarga esta página y vuelve a empezar la restauración: una restauración nueva crea series de facturas nuevas.`,
+    restoreInUse: `${clockWaitStrings.es.inUse} Una restauración nueva crea series de facturas nuevas.`,
     heading: "Recuperar este servidor",
     promotionHeading: "Iniciar el local en este servidor",
-    promotionFailed:
-      "Revisa la contraseña y usa un código nuevo del autenticador. Después, vuelve a intentarlo.",
+    promotionCredentials: "El correo, la contraseña o el código son incorrectos.",
     promotionConnection:
-      "Esta operación necesita una conexión cifrada desde la página del propio servidor. Abre la dirección HTTPS del servidor y vuelve a intentarlo.",
-    promotionThrottled: "Espera antes de volver a probar la contraseña.",
-    promotionPermission: "Usa una cuenta de administrador con permiso para traspasar el local.",
-    promotionClock:
-      "La comprobación del reloj ha caducado. Vuelve a comprobar los relojes antes de iniciar el local.",
+      "Esta operación necesita una conexión cifrada desde la página del propio servidor.",
+    promotionThrottled: "Demasiados intentos de acceso.",
+    promotionPermission: "Esta cuenta no puede traspasar el local.",
+    promotionClock: "La comprobación del reloj ha caducado.",
     stopped: "El servidor anterior se ha apagado.",
     sole: "Soy la única persona recuperando este local.",
     continue: "Continuar",
-    key: "Revisa la clave de esta copia.",
+    key: "Completa este campo.",
+    keyRefused: "No se ha aceptado la clave maestra.",
     secondClockLead:
       "Es muy importante que la hora del servidor sea correcta, y ahora mismo no puede comprobar su hora por internet. Puedes:",
     secondClockFix: "arreglar la conexión a internet, y esta página seguirá sola, o",

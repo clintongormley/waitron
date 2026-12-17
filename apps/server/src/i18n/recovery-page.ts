@@ -174,10 +174,8 @@ const MALFORMED_PRODUCER_EN =
   "This copy of Waitron was built with its producer's details incomplete or in the wrong form, so it cannot be used.";
 const MALFORMED_PRODUCER_ES =
   "Esta copia de Waitron se creó con los datos de quien la produce incompletos o mal escritos, así que no puede usarse.";
-const PRODUCER_ACTION_EN =
-  "Install an official Waitron update on this box. If you build Waitron yourself, build it with your own producer's details.";
-const PRODUCER_ACTION_ES =
-  "Instala en este servidor una actualización oficial de Waitron. Si creas Waitron tú mismo, créalo con los datos de tu propio productor.";
+const SALES_NOT_STARTED_EN = "This box did not start selling.";
+const SALES_NOT_STARTED_ES = "Este servidor no ha empezado a vender.";
 
 /**
  * Every string in this table is fixed and chosen by code. The strings on the page that are not —
@@ -295,33 +293,33 @@ export const OPERATOR_WORDS: Readonly<Partial<Record<RecoveryCode, OperatorWords
     "en-GB": {
       title:
         "This box and its database do not belong to the same system: one is set up for real sales, the other for testing.",
-      action: "This box did not start selling.",
+      action: SALES_NOT_STARTED_EN,
     },
     "es-ES": {
       title:
         "Este servidor y su base de datos no pertenecen al mismo sistema: uno está configurado para ventas reales y el otro para pruebas.",
-      action: "Este servidor no ha empezado a vender.",
+      action: SALES_NOT_STARTED_ES,
     },
   },
   "sif.producer_unset": {
     "en-GB": {
       title:
         "This copy of Waitron was built without the name, tax number and address of its producer, so it cannot be used for real sales.",
-      action: PRODUCER_ACTION_EN,
+      action: SALES_NOT_STARTED_EN,
     },
     "es-ES": {
       title:
         "Esta copia de Waitron se creó sin el nombre, el NIF y la dirección de quien la produce, así que no puede usarse para ventas reales.",
-      action: PRODUCER_ACTION_ES,
+      action: SALES_NOT_STARTED_ES,
     },
   },
   "software_producer.invalid": {
-    "en-GB": { title: MALFORMED_PRODUCER_EN, action: PRODUCER_ACTION_EN },
-    "es-ES": { title: MALFORMED_PRODUCER_ES, action: PRODUCER_ACTION_ES },
+    "en-GB": { title: MALFORMED_PRODUCER_EN, action: SALES_NOT_STARTED_EN },
+    "es-ES": { title: MALFORMED_PRODUCER_ES, action: SALES_NOT_STARTED_ES },
   },
   "sif.producer_invalid": {
-    "en-GB": { title: MALFORMED_PRODUCER_EN, action: PRODUCER_ACTION_EN },
-    "es-ES": { title: MALFORMED_PRODUCER_ES, action: PRODUCER_ACTION_ES },
+    "en-GB": { title: MALFORMED_PRODUCER_EN, action: SALES_NOT_STARTED_EN },
+    "es-ES": { title: MALFORMED_PRODUCER_ES, action: SALES_NOT_STARTED_ES },
   },
   "sif.producer_changed": {
     "en-GB": {
