@@ -30,6 +30,7 @@ export interface PayTaken {
   slipBillId?: string;
   items?: PaidItems;
   pending?: string;
+  check?: () => Promise<void>;
   settled?: true;
   reader?: string;
   charged?: string;
@@ -89,7 +90,12 @@ export function payHeldNotices(
     notice =
       !pay.handheld && payment?.kind === "share" && payment.state === "received"
         ? paymentTaken(settledTaken(payment, taken), false, undefined, false)
-        : uncertainPayment(taken.pending, true, !pay.handheld && taken.slipBillId !== undefined);
+        : uncertainPayment(
+            taken.pending,
+            true,
+            !pay.handheld && taken.slipBillId !== undefined,
+            taken.check,
+          );
   if (notice === nothing && reserved === null) return nothing;
   return html`${notice}
   ${
@@ -116,12 +122,13 @@ export function paymentTaken(
   itemsWaiting: boolean,
 ): TemplateResult | typeof nothing {
   if (taken === null) return nothing;
-  if (handheld && taken.pending !== undefined) return uncertainPayment(taken.pending);
+  if (handheld && taken.pending !== undefined)
+    return uncertainPayment(taken.pending, true, false, taken.check);
   const line = html`<p class="taken" role="status" data-pay-taken>
     ${takenText(taken, itemsWaiting)}
   </p>`;
   const slip = paymentSlipButton(paymentSlip);
-  if (!handheld) return html`${line} ${slip}`;
+  if (!handheld) return html`${line} ${pendingCheck(taken.check)} ${slip}`;
   return html`<div class="taken-block">
     ${line}
     ${
@@ -135,12 +142,37 @@ export function paymentTaken(
   </div>`;
 }
 
-export function uncertainPayment(pending: string, announced = true, items = false): TemplateResult {
+function pendingCheck(check: PayTaken["check"]) {
+  if (!check) return nothing;
+  return html`<wt-button
+    variant="secondary"
+    data-check-pending
+    @click=${async (event: Event) => {
+      const button = event.currentTarget as HTMLElementTagNameMap["wt-button"];
+      if (button.loading) return;
+      button.loading = true;
+      try {
+        await check();
+      } finally {
+        button.loading = false;
+      }
+    }}
+    >${t("bill_pay.recheck")}</wt-button
+  >`;
+}
+
+export function uncertainPayment(
+  pending: string,
+  announced = true,
+  items = false,
+  check?: PayTaken["check"],
+): TemplateResult {
   return html`<div class="tone" role=${announced ? "status" : nothing} data-pay-uncertain>
     <p class="tone-title" data-pay-uncertain-title>${t("bill_pay.uncertain_title")}</p>
     <p class="tone-body" data-pay-taken>
       ${t(items ? "bill_pay.card_pending_items" : "bill_pay.uncertain").replace("{amount}", () => money(pending))}
     </p>
+    ${pendingCheck(check)}
   </div>`;
 }
 

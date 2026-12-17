@@ -290,10 +290,48 @@ export class BillPaymentResults {
         notCharged ||= payment?.state === "failed";
       } else reread.retry = true;
     }
-    const open = this.app.billPayingNow(reread.dialogId);
-    if (!ended || reread.billId === undefined || open === null) return;
+    if (ended && reread.billId !== undefined)
+      await this.#afterItemsCheck(reread.dialogId, reread.billId, balance, notCharged);
+  }
+
+  async #checkItems(dialogId: number, taken: PayTaken, billId: string, submissionId: string) {
+    const limit = limited(TABLE_REQUEST_LIMIT_MS);
+    const result = await this.app
+      .api()
+      .checkBillReaderPayment(billId, submissionId, { signal: limit.signal })
+      .catch(() => undefined)
+      .finally(() => limit.done());
+    const open = this.app.billPayingNow(dialogId);
+    if (!open || open.taken !== taken) return;
+    if (!result) {
+      this.app.billPaying = { ...open, refusal: { code: "unread" } };
+      return;
+    }
+    const { payment, balance } = result;
+    if (payment.state === "pending") {
+      if (open.refusal?.code === "unread") this.app.billPaying = { ...open, refusal: null };
+      return;
+    }
+    const watch = this.#pendingReread;
+    if (watch?.pending.get(payment.id) === taken) {
+      watch.pending.delete(payment.id);
+      if (!watch.pending.size) this.stopPendingReread();
+    }
+    this.app.seen(balance.payments);
+    await this.#onPendingEnded({ dialogId, billId }, taken, payment, balance);
+    await this.#afterItemsCheck(dialogId, billId, balance, payment.state === "failed");
+  }
+
+  async #afterItemsCheck(
+    dialogId: number,
+    billId: string,
+    balance: BillBalance,
+    notCharged: boolean,
+  ) {
+    const open = this.app.billPayingNow(dialogId);
+    if (open === null) return;
     const reopen = this.#reopenedByItems;
-    if (reopen?.to === open.billId && keptOnOwnBill(balance, reread.billId, notCharged)) {
+    if (reopen?.to === open.billId && keptOnOwnBill(balance, billId, notCharged)) {
       this.#reopenedByItems = { ...reopen, to: balance.workingOrderId };
       await this.#moveToReopened(open, balance);
     } else await this.#rereadAfterPaid(open);
@@ -302,7 +340,7 @@ export class BillPaymentResults {
 
   // A late answer must leave the next guest’s form alone.
   async #onPendingEnded(
-    reread: PendingReread,
+    reread: Pick<PendingReread, "dialogId" | "billId">,
     taken: PayTaken,
     payment: BillPaymentView,
     balance: BillBalance,
@@ -497,6 +535,9 @@ export class BillPaymentResults {
       .querySelector<TillBillPayDialog>("till-bill-pay-dialog")
       ?.paymentAccepted();
     const taken = paymentTaken(result.payment, result.paidOn, readerName, readerMakesSlip, dishes);
+    const paidOn = result.paidOn;
+    if (paidOn !== undefined && result.payment.state === "pending")
+      taken.check = () => this.#checkItems(open.id, taken, paidOn, result.payment.submissionId);
     if (result.invoice !== undefined)
       this.app.setCaptureWarning(result.balance.captureWarning ?? null);
     if (
