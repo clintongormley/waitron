@@ -199,6 +199,7 @@ it.each([
     };
     const result = await round(body);
     expect(result.status).toBe(200);
+    expect(result.json.revision).toBe(await revisionOf(id));
     expect(result.json).toMatchObject({ status: paid ? "settled" : "placed" });
     const issued = await receipts();
     expect(issued).toHaveLength(paid ? 1 : 0);

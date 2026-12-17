@@ -44,6 +44,7 @@ import {
   type WorkingOrderDeps,
   type OrderAttendance,
   captureOrderEdit,
+  readOrderRevision,
 } from "./working-order-context.js";
 import {
   readEditableOrder,
@@ -259,7 +260,7 @@ export function sendCounterRound(
       return {
         id,
         status: invoice ? ("settled" as const) : ("placed" as const),
-        revision: savedRevision,
+        revision: invoice ? await readOrderRevision(tx, id) : savedRevision,
       };
     },
     cfg.madeHereSink,
