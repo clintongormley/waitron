@@ -23,6 +23,7 @@ import {
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { createPrinter } from "@waitron/printing";
 import { resolveSnapshotText } from "@waitron/shared";
+import { readOrderPreviewItems } from "./order-preview.js";
 import { readCurrentOrders } from "./order-group-reads.js";
 import { readScopedPassBoard } from "./pass-board.js";
 import { createStation } from "./kitchen.js";
@@ -89,6 +90,7 @@ function staffReads({ v, partyId, tabId, stationId }: Awaited<ReturnType<typeof 
     const current = await readCurrentOrders(tx, partyId);
     const board = await readScopedPassBoard(tx, { stationIds: null, zoneIds: null });
     return {
+      preview: (await readOrderPreviewItems(tx, [tabId])).get(tabId)![0]!.unitName,
       sentRow: current.groups.flatMap((group) => group.rows)[0]!.unitName,
       pass: board.inProgress.flatMap((card) => card.items)[0]!.unitName,
       station: (await listStationQueue(tx, stationId))[0]!.items[0]!.unitName,
@@ -97,7 +99,13 @@ function staffReads({ v, partyId, tabId, stationId }: Awaited<ReturnType<typeof 
   });
 }
 
-const everyRead = <T>(words: T) => ({ sentRow: words, pass: words, station: words, bill: words });
+const everyRead = <T>(words: T) => ({
+  preview: words,
+  sentRow: words,
+  pass: words,
+  station: words,
+  bill: words,
+});
 
 async function printedReceipt(v: PartyVenue, tabId: string): Promise<string> {
   await inTx(v, async (tx) => {

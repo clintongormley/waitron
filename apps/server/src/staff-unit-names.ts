@@ -55,3 +55,38 @@ export async function readStaffUnitNames(
     }),
   );
 }
+
+export const staffUnitColumns = {
+  unitName: workingOrderLines.unitName,
+  soldInEach: workingOrderLines.soldInEach,
+  countAsPortions: workingOrderLines.countAsPortions,
+};
+
+interface StaffLine {
+  id: string;
+  parentLineId?: string | null;
+  unitName: Words | null;
+  soldInEach: boolean | null;
+  countAsPortions: boolean;
+}
+
+// An extra's per-dish count belongs to its parent. Its own sale unit decides whether it is measured.
+export function staffDishUnit(line: StaffLine) {
+  return line.soldInEach || (line.parentLineId == null && line.countAsPortions)
+    ? null
+    : line.unitName;
+}
+
+export async function readStaffDishUnits(tx: Transaction, lines: readonly StaffLine[]) {
+  const saved = new Map<string, Words>();
+  const translatable: string[] = [];
+  for (const line of lines) {
+    const unit = staffDishUnit(line);
+    if (unit === null) continue;
+    saved.set(line.id, unit);
+    if (line.soldInEach === false) translatable.push(line.id);
+  }
+  const names = await readStaffUnitNames(tx, translatable);
+  for (const [id, words] of names) saved.set(id, words);
+  return saved;
+}

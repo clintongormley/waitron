@@ -1189,6 +1189,10 @@ describe("department transfer durable reads", () => {
     const f = await ready();
     f.tab = await counterOrder(v, "Burger");
     await withTransaction(suite.db, (tx) => retargetOrderServiceContext(tx, f.tab, f.az));
+    await suite.db
+      .update(workingOrderLines)
+      .set({ unitName: { en: "kg" }, soldInEach: false, countAsPortions: false })
+      .where(eq(workingOrderLines.workingOrderId, f.tab));
     await placeOrder(
       { admission: testTradingAdmission(), db: suite.db, backend: v.backend, clock: v.clock },
       requestCfg(v.cfg, f.source),
@@ -1216,7 +1220,15 @@ describe("department transfer durable reads", () => {
         body: {
           request: { id, status: "pending" },
           tab: { id: f.tab, revision: 7, status: "placed" },
-          lines: [{ id: line!.id, name: "Burger", quantity: "1.000", unitPriceGross: "12.00" }],
+          lines: [
+            {
+              id: line!.id,
+              name: "Burger",
+              unitName: { en: "kg" },
+              quantity: "1.000",
+              unitPriceGross: "12.00",
+            },
+          ],
           outstandingWork: [
             {
               id: ticket!.id,

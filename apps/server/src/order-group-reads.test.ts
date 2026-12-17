@@ -50,6 +50,16 @@ describe("a group's summary", () => {
     expect((await groupsOf(s.partyId)).groups[0]!.summary).toBe(
       "Steak (Rare), Fish\u00a0×\u00a012.5",
     );
+    expect((await linesIn(s.partyId, groups[0]!.id)).filter((l) => l.name === "Fish")).toHaveLength(
+      12,
+    );
+    await db
+      .update(workingOrderLines)
+      .set({ soldInEach: false, countAsPortions: false, unitName: { es: "kg" } })
+      .where(eq(workingOrderLines.id, fish!.id));
+    expect((await groupsOf(s.partyId)).groups[0]!.summary).toBe(
+      "Steak (Rare), Fish\u00a01.5\u00a0kg, Fish\u00a0×\u00a011",
+    );
   });
 });
 

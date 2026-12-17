@@ -773,6 +773,8 @@ Busca **Marchar platos principales** u otro grupo en espera en **Mesas**. Abre e
 busca el aviso justo encima de ese grupo. Toca **Marchar** para enviarlo a cocina o
 **Posponer 5 min** para volver más tarde.
 
+Antes de confirmar, comprueba la cantidad junto a cada plato. `Pescado 1 kg` indica un kilo y `Pescado` indica una ración.
+
 El grupo pasa a **Servidos**, arriba del pedido, diez segundos después de que marques el último
 plato como servido. Así puedes deshacer el toque mientras el grupo sigue entre los activos. Cuando añades un
 plato, los grupos anteriores se pliegan. Toca su encabezado para abrirlos mientras tomas el pedido.

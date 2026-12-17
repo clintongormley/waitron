@@ -221,6 +221,17 @@ describe("the Floor’s station collection rows", () => {
       { name: "Pizza", quantity: "2.000" },
       { name: "Pizza", quantity: "1.000" },
     ]);
+    await inTx(venue, (tx) =>
+      tx
+        .update(workingOrderLines)
+        .set({ soldInEach: false, countAsPortions: false, unitName: { en: "kg" } })
+        .where(eq(workingOrderLines.id, lines[2]!.id)),
+    );
+    expect((await rowsFor(order))[0]?.collection?.dishes).toEqual([
+      { name: "Pizza", quantity: "1.000" },
+      { name: "Pizza", quantity: "1.000" },
+      { name: "Pizza", quantity: "1.000", unitName: { en: "kg" } },
+    ]);
     const readyLines = lines.map(({ id }) => ({ lineId: id, quantity: "1.000" }));
     expect(row?.collection?.stationItems).toHaveLength(readyLines.length);
     expect(row?.collection?.stationItems).toEqual(expect.arrayContaining(readyLines));

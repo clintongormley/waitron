@@ -6177,6 +6177,7 @@ describe("department transfers across operator lifetimes", () => {
             id: "beans",
             name: "Coffee beans",
             pricingUnit: "weight",
+            unit: productUnit({ pricingUnit: "weight" }),
           },
           quantity: "2.500",
         },
@@ -6209,7 +6210,7 @@ describe("department transfers across operator lifetimes", () => {
       expect(copy()?.textContent).toContain("Decaf");
       expect(copy()?.querySelectorAll("[data-local-line]")).toHaveLength(2);
       expect(copy()?.querySelector("[data-local-line]")?.textContent).toContain(
-        locale === "es-ES" ? "Coffee beans\u00a0×\u00a02,5" : "Coffee beans\u00a0×\u00a02.5",
+        locale === "es-ES" ? "Coffee beans\u00a02,5\u00a0kg" : "Coffee beans\u00a02.5\u00a0kg",
       );
       const single = copy()?.querySelectorAll("[data-local-line]")[1]?.textContent;
       expect(single).toContain(coffee.name);

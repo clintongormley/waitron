@@ -1,3 +1,4 @@
+import { readStaffDishUnits, staffUnitColumns } from "./staff-unit-names.js";
 import { and, inArray } from "drizzle-orm";
 import { workingOrderLines, type Transaction } from "@waitron/db";
 import { staffPresentationName } from "@waitron/menu";
@@ -8,6 +9,7 @@ export interface OrderPreviewItem {
   lineId: string;
   name: string;
   quantity: string;
+  unitName?: Record<string, string>;
   note: string | null;
   extras: { lineId: string; name: string; quantity: string; unitName?: Record<string, string> }[];
 }
@@ -26,13 +28,13 @@ export async function readOrderPreviewItems(
       name: workingOrderLines.name,
       variantName: workingOrderLines.variantName,
       quantity: workingOrderLines.quantity,
-      unitName: workingOrderLines.unitName,
-      soldInEach: workingOrderLines.soldInEach,
+      ...staffUnitColumns,
       note: workingOrderLines.note,
     })
     .from(workingOrderLines)
     .where(and(inArray(workingOrderLines.workingOrderId, [...orderIds]), notSetMenuLine()))
     .orderBy(workingOrderLines.lineNo);
+  const units = await readStaffDishUnits(tx, rows);
   const children = new Map<string, OrderPreviewItem["extras"]>();
   for (const row of rows) {
     if (row.parentLineId === null) continue;
@@ -41,7 +43,7 @@ export async function readOrderPreviewItems(
       lineId: row.id,
       name: staffPresentationName(row),
       quantity: thousandthsToDecimal(row.quantity),
-      ...(row.unitName !== null && !row.soldInEach ? { unitName: row.unitName } : {}),
+      ...(units.has(row.id) && { unitName: units.get(row.id)! }),
     });
     children.set(row.parentLineId, extras);
   }
@@ -51,6 +53,7 @@ export async function readOrderPreviewItems(
       lineId: row.id,
       name: staffPresentationName(row),
       quantity: thousandthsToDecimal(row.quantity),
+      ...(units.has(row.id) && { unitName: units.get(row.id)! }),
       note: row.note,
       extras: children.get(row.id) ?? [],
     });

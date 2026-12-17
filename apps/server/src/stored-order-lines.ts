@@ -50,7 +50,7 @@ import { stillMovable } from "./station-move.js";
 import type { TradingContext } from "./trading-context.js";
 import { dishesWithHeldExtra, dishWaitsInHeldGroup } from "./working-order-serving.js";
 import type { TicketState } from "./kitchen-ticket-state.js";
-import { readStaffUnitNames } from "./staff-unit-names.js";
+import { readStaffDishUnits, staffUnitColumns } from "./staff-unit-names.js";
 import { isReopenedIn } from "./reopened-party-guard.js";
 
 export const productActive = sql<number>`(${products.active} and (${parentProducts.id} is null or ${parentProducts.active}))`;
@@ -514,9 +514,7 @@ export async function readBillLines(
       quantity: workingOrderLines.quantity,
       priceQuantity: workingOrderLines.priceQuantity,
       unitPrecision: workingOrderLines.unitPrecision,
-      countsWholePortions: workingOrderLines.countAsPortions,
-      soldInEach: workingOrderLines.soldInEach,
-      unitName: workingOrderLines.unitName,
+      ...staffUnitColumns,
       unitPriceGross: workingOrderLines.unitPriceGross,
       listUnitPriceGross: workingOrderLines.listUnitPriceGross,
       servedAt: workingOrderLines.servedAt,
@@ -555,12 +553,7 @@ export async function readBillLines(
     .orderBy(workingOrderLines.lineNo);
   const contexts = await VENUE_SERVICE.listLineContexts(tx, tabId);
   const nutrition = await readDisplayLineNutrition(tx, rows);
-  const unitNames = await readStaffUnitNames(
-    tx,
-    rows
-      .filter((row) => row.unitName !== null && !row.soldInEach && !row.countsWholePortions)
-      .map((row) => row.id),
-  );
+  const unitNames = await readStaffDishUnits(tx, rows);
   const menuItemByLine = new Map(
     contexts.map((context) => [context.workingOrderLineId, context.menuItemId]),
   );
@@ -614,10 +607,8 @@ export async function readBillLines(
         : {}),
       priceQuantity: thousandthsToDecimal(row.priceQuantity),
       unitPrecision: row.unitPrecision,
-      countsWholePortions: row.countsWholePortions,
-      ...(!row.soldInEach && !row.countsWholePortions && row.unitName !== null
-        ? { unitName: unitNames.get(row.id) ?? row.unitName }
-        : {}),
+      countsWholePortions: row.countAsPortions,
+      ...(unitNames.has(row.id) && { unitName: unitNames.get(row.id)! }),
       unitPriceGross: centsToDecimal(row.unitPriceGross),
       ...(row.listUnitPriceGross === null
         ? {}
