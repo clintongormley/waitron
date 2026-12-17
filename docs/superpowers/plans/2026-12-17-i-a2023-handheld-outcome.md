@@ -16,6 +16,9 @@
 
 - App paths start in `src/`. Till `widgets/{find-bill-dialog,bill-payments-list,approval-step,supervisor-override-dialog}.ts`. Use a `wt-button` link action within the till. Reuse `wt-step-sheet`, `wt-combobox`, `wt-input`, `wt-form-actions` from `packages/ui/src/components/` and `formatMoney` from `packages/shared/src/money-format.ts`. Follow dashboard `screens/payments-screen.ts:1762–1853` for outcome and required note. Each app keeps its translations and PIN controls.
 
+- 17 Dec drawing review. Put the small outlined **Record confirmed outcome** button and the **Restored bill** line in `widgets/bill-payments-list.ts` itself. Keep **Pay** available while the card has no answer and the bill still has a balance.
+- On **Paid**, use the part-paid screen’s sizing for **Back** so the Spanish label fits at 390 px.
+
 ## One pull request · 3 hours · about 320 product lines including translations and guides, 300 test lines
 
 1. **Build the restored-bill step first.** Start with failing tests in `till-app-{find-bill-pay,handheld-pay}.test.ts` and `find-bill-bills.test.ts`. Keep eligible bills reachable in `find-bill-bills.ts`. Open the selected card through `screens/{found-bill-opening,till-find-bill-screen}.ts`. Use `overrideToCheck(…, checkedAnyway = true)` (`pin-check-ahead.ts:55`) to ask even a signed-in manager for their PIN. Add no new PIN check. Check Cancel, two cards, no reader, another device and balance refresh.
