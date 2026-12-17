@@ -667,7 +667,7 @@ cuts the work into pull requests. Every point below is the owner's unless marked
 
 **17 December 2026** · [A2037 part 3](../superpowers/plans/2026-12-17-a2037-till-errors.md)
 moves the till’s page errors onto the shared boxes on the floor and Counter list and the shared
-line above order buttons. The remaining work is listed in PRs 2–8 of the plan.
+line above order buttons. Boards, shift swaps and More use dismissible boxes. Clock in puts action errors above its buttons. PRs 3–8 of the plan cover the remaining screens.
 
 **13 December 2026: A2037 changes where the box goes**
 (`docs/superpowers/specs/2026-12-13-a2037-one-look-per-error-design.md`). Wherever there is a row of

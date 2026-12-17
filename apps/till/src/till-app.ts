@@ -9453,7 +9453,8 @@ export class TillApp extends LitElement {
     const nfcRefused = this.nfcNotice?.toList === true && !this.#paySheetOpen();
     const pageError = pageRefusal(this.errorKey, this.#noBoxSpeaks(), nfcRefused);
     const covered = this.drill !== undefined && this.drill.kind !== "table-order";
-    const messages = this.#refusals.render(refusal, this.#printBill, pageError, covered);
+    const access = this.#ownTime.accessRefusal();
+    const messages = this.#refusals.render(refusal, this.#printBill, pageError, covered, access);
     const onReceipt = this.drill?.kind === "ticket" && this.historicalReceipt?.kind === "invoice";
     const conflicts = this.billEditConflicts;
     return html`

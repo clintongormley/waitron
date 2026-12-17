@@ -1,4 +1,3 @@
-import { localRefusals, refusalBox } from "../widgets/refusal-box.js";
 import { formMessage, formMessageStyles } from "@waitron/ui/src/components/wt-form-actions.js";
 import { LitElement, css, html, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
@@ -20,22 +19,6 @@ import type { ClockingSnapshot } from "../state/clocking.js";
 import { LocaleChangeController } from "../state/locale-controller.js";
 import { storedAttendanceTime, withHourArticle } from "../widgets/attendance-history.js";
 import { localIsoDate, scheduleWindow } from "./till-schedule-screen.js";
-
-export class ClockAccess {
-  lost = false;
-  #closed = false;
-
-  render(host: LitElement, snapshot: ClockingSnapshot) {
-    if (!this.lost || this.#closed) return nothing;
-    const said = clockMessage(snapshot);
-    if (!said) return nothing;
-    const close = () => {
-      this.#closed = true;
-      host.requestUpdate();
-    };
-    return localRefusals(refusalBox({ said, close }, { resting: () => host }));
-  }
-}
 
 export const signInClockLayout = css`
   .app:has(> :is(till-clock-in-screen, workforce-attendance-questions)) {

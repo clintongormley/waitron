@@ -309,6 +309,7 @@ describe("till clocking integration", () => {
     expect(f.api.clockOut).not.toHaveBeenCalled();
   });
   it("a clock refusal for one person does not disable the next admitted person's clock", async () => {
+    await page.viewport(390, 844);
     const f = await clockApp();
     f.api.getClockState.mockRejectedValueOnce({ code: "attendance.not_permitted" });
     await signIn(f.el);
@@ -317,8 +318,9 @@ describe("till clocking integration", () => {
     const box = f.el.shadowRoot!.querySelector('wt-banner[variant="floating-dismissible"]');
     expect(box?.textContent).toContain(codeMessage("attendance.not_permitted"));
     const bar = f.el
-      .shadowRoot!.querySelector("till-shell")!
-      .shadowRoot!.querySelector(".floor-controls")!;
+      .shadowRoot!.querySelector("till-counter-screen")!
+      .shadowRoot!.querySelector("till-counter-floor")!
+      .shadowRoot!.querySelector(".new-order")!;
     await expect
       .poll(() => box!.getBoundingClientRect().bottom)
       .toBeLessThanOrEqual(bar.getBoundingClientRect().top - 8);

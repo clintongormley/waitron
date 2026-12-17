@@ -101,7 +101,7 @@ export const refusalBoxStyles = [
   refusalStackStyles,
   formMessageStyles,
   css`
-    [data-refusal-stack]:not([data-local-refusals]) {
+    [data-refusal-stack] {
       position: fixed;
       left: calc(var(--till-foot-left, 0px) + var(--wt-space-3));
       width: calc(var(--till-foot-width, 100%) - 2 * var(--wt-space-3));
@@ -187,9 +187,7 @@ export class RefusalBox implements ReactiveController {
   }
 
   hostUpdated(): void {
-    const stack = this.#host.renderRoot.querySelector<HTMLElement>(
-      "[data-refusal-stack]:not([data-local-refusals])",
-    );
+    const stack = this.#host.renderRoot.querySelector<HTMLElement>("[data-refusal-stack]");
     if (stack !== this.#stack) {
       if (this.#stack !== null) this.#resize.unobserve(this.#stack);
       this.#stack = stack;
@@ -276,6 +274,7 @@ export class RefusalBox implements ReactiveController {
     printBill: Pick<PrintBill, "errorShown" | "closeError"> | undefined,
     error: CounterError | undefined,
     tabCovered = false,
+    access?: Refusal,
   ) {
     // The shell keeps the tab mounted behind a drill-in. Its foot belongs to the hidden tab.
     const foot = tabCovered ? undefined : this.#foot;
@@ -299,6 +298,7 @@ export class RefusalBox implements ReactiveController {
         said: said!,
         close: error === "boot.error" ? undefined : closeError,
       },
+      access,
     ];
     if (unsent !== undefined && !shown.some((refusal) => refusal?.said === unsent))
       shown.push({ value: "bill_pay.unsent", said: unsent, close: endUnsent });

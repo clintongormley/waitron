@@ -890,6 +890,7 @@ What each element sends, and what its code does not show at a glance:
   `FloorRefusalBox` can place the app’s boxes and the floor’s own message together. Close uses a thin
   16 px mark and a 44 px target. If a till refusal is transient, its `RefusalBox` clear callback
   returns `false` so it preserves the last closed app error.
+  For a board or schedule, include `localRefusalStyles` and pass each `refusalBox` to `localRefusals`. Give each box a `close` callback and a `resting` target for focus.
   `holds` says what its message slot holds. `sentence`, the default, is one message, however many
   sentences, with or without a link: the warning sign and Close are centred on the box, and the words
   keep at least 4 px clear above and below. `parts` is for a button, or a second, separate message under a

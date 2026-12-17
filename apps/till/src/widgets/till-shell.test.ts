@@ -150,6 +150,9 @@ describe("the Point of Sale shell", () => {
     ).toBe(true);
     expect(el.shadowRoot!.querySelector(".logout")?.hasAttribute("disabled")).toBe(false);
     expect(message.textContent).toBe("Could not read the clock");
+    expect(message.getBoundingClientRect().bottom).toBeLessThanOrEqual(
+      more.querySelector(".logout")!.getBoundingClientRect().top,
+    );
     expect(more.querySelector("[data-clock-state]")).toBeNull();
     message.dispatchEvent(new CustomEvent("wt-close"));
     await el.updateComplete;

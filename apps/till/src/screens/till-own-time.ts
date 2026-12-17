@@ -20,6 +20,7 @@ import { currentLocale, t } from "../i18n/t.js";
 import { AttendanceController, type AttendanceSnapshot } from "../state/attendance.js";
 import {
   breakPromptCanClose,
+  ClockAccess,
   clockActionUnavailable,
   clockMessage,
   matchesClockIntent,
@@ -47,7 +48,7 @@ import {
   type FixMyHoursOpening,
 } from "@waitron/workforce/attendance-correction-dialog";
 import { questionDay, questionListeners } from "./own-time-questions.js";
-import { ClockAccess, renderClockInScreen } from "./till-clock-in-screen.js";
+import { renderClockInScreen } from "./till-clock-in-screen.js";
 import "./till-hours-screen.js";
 
 interface AttendanceEditor {
@@ -990,11 +991,10 @@ export class TillOwnTime {
       },
     );
   }
-
+  accessRefusal = () => this.#clockAccess.refusal(this.clockSnapshot, this.host);
   renderStatus() {
-    return html`
-      ${this.clockedOut ? clockedOutNotice(`${t("clock.recorded_out")} · ${t("clock.logout_failed")}`) : nothing}
-      ${this.#clockAccess.render(this.host, this.clockSnapshot)}
-    `;
+    return this.clockedOut
+      ? clockedOutNotice(`${t("clock.recorded_out")} · ${t("clock.logout_failed")}`)
+      : nothing;
   }
 }
