@@ -104,7 +104,17 @@ test("new refusal lines use the shared form message", () => {
     const fullPath = join(file.parentPath, file.name);
     const path = relative(root, fullPath);
     if (shared.has(path)) continue;
-    const lines = errorRuleLines(readFileSync(fullPath, "utf8"));
+    const source = readFileSync(fullPath, "utf8");
+    if (path.startsWith("apps/till/src/")) {
+      if (/message-tone=|data-sheet-message[^>]*data-tone="danger"/.test(source))
+        failures.push(`${path}: use formMessage for a sheet refusal`);
+      if (
+        /widgets\/(changed-dish-dialog|discounts-check-dialog|sent-change-step)\.ts$/.test(path) &&
+        /\.refusal\s*\{|role="alert"/.test(source)
+      )
+        failures.push(`${path}: local refusal line`);
+    }
+    const lines = errorRuleLines(source);
     const expected = existing[path] ?? 0;
     unseen.delete(path);
     if (lines.length !== expected) {

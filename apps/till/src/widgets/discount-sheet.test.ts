@@ -1,3 +1,4 @@
+import { sheetRefusal } from "./test-helpers.js";
 // Layer: the Discount sheet's steps, taps and events. Every money and choice case lives in
 // state/discount-answers.test.ts; these check only which step shows what and what each tap sends.
 import { formatMoney, formatPercent } from "@waitron/shared";
@@ -647,14 +648,17 @@ it.each([
       "true",
       "false",
     ]);
-    const { x, y, width, height } = free.getBoundingClientRect();
     await press();
     try {
       el.busy = false;
       el.refusal = "management.request_invalid";
       await settle(el);
-      if (gesture === "pointer")
+      if (gesture === "pointer") {
+        // Release over Free so the sheet moving under the pointer cannot suppress the click for us.
+        await userEvent.hover(free);
+        const { x, y, width, height } = free.getBoundingClientRect();
         expect(bar.shadowRoot!.elementFromPoint(x + width / 2, y + height / 2)).toBe(free);
+      }
     } finally {
       await release();
     }
@@ -897,7 +901,7 @@ it("a Space press begun on a chosen What tile while its preview is read and ende
   await userEvent.keyboard("{/ }");
   await settle(el);
   expect(previews).toHaveLength(2);
-  expect(sheet(el).message).toBe("Request unsuccessful, please try again.");
+  expect(sheetRefusal(sheet(el))).toBe("Request unsuccessful, please try again.");
   await userEvent.keyboard(" ");
   await settle(el);
   expect(previews).toHaveLength(3);
@@ -943,8 +947,21 @@ it.each([
     const { el } = await mount();
     await tap(el, `[data-reason="${picked}"]`);
     await answer(el, null, code);
-    expect(sheet(el).message).toBe(words);
-    expect(sheet(el).messageTone).toBe("danger");
+    expect(sheetRefusal(sheet(el))).toBe(words);
+    expect(sheet(el).querySelector(".form-message [data-danger-icon]")).not.toBeNull();
+    if (step === "how-much") {
+      const line = sheet(el).querySelector(".form-message")!;
+      const bar = find(el, "[data-how-much]")!;
+      expect(
+        line.getBoundingClientRect().top -
+          bar.getBoundingClientRect().bottom +
+          parseFloat(getComputedStyle(bar).paddingBottom),
+      ).toBeCloseTo(16, 0);
+      expect(
+        find(el, "[data-discount-confirm]")!.getBoundingClientRect().top -
+          line.getBoundingClientRect().bottom,
+      ).toBeCloseTo(12, 0);
+    }
     const shown = {
       reasons: find(el, "[data-reason]") !== null && find(el, "[data-discount-confirm]") === null,
       "few-words": find(el, "[data-few-words-confirm]") !== null,
@@ -963,7 +980,7 @@ it("the refusal of a missing note lands on few words beside the note, not as the
   await tap(el, "[data-few-words-confirm]");
   await answer(el, null, "adjustment.note_required");
   expect(find(el, "[data-few-words-confirm]")).not.toBeNull();
-  expect(sheet(el).message).toBe("");
+  expect(sheetRefusal(sheet(el))).toBe("");
   const note = find<HTMLElement & { error: string }>(el, "wt-input")!;
   expect(note.error).toBe(codeMessage("adjustment.note_required"));
   note.dispatchEvent(
@@ -977,7 +994,7 @@ it("a refusal after a one-tap Free stays on the reasons", async () => {
   const { el } = await mount();
   await tap(el, '[data-reason="Staff meal"]');
   await answer(el, null, "adjustment.no_reduction");
-  expect(sheet(el).message).toBe(codeMessage("adjustment.no_reduction"));
+  expect(sheetRefusal(sheet(el))).toBe(codeMessage("adjustment.no_reduction"));
   expect(find(el, "[data-discount-confirm]")).toBeNull();
   expect(find(el, '[data-reason="Staff meal"]')).not.toBeNull();
 });
@@ -1253,7 +1270,7 @@ describe("the approval step", () => {
         step(el)!.shadowRoot!.querySelector("[data-override-reason]")!.textContent!.trim(),
       ).toBe("Over the bill's limit");
       expect(find(el, "[data-discount-confirm], [data-how-much], [data-reason]")).toBeNull();
-      expect(sheet(el).message).toBe("");
+      expect(sheetRefusal(sheet(el))).toBe("");
       expect(sheet(el).backLabel).toBe("");
     },
   );

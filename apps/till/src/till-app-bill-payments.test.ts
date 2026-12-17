@@ -1,3 +1,4 @@
+import { sheetRefusal } from "./widgets/test-helpers.js";
 import { liveReadFixture } from "../test/live-connection.js";
 import { openPayInvoice, payInvoiceLine } from "../test/invoice-choice-requests-app.js";
 import { appRefusal, appRefusals, pressOrder, appText } from "../test/order-refusal.js";
@@ -5040,7 +5041,7 @@ describe("till-app: a change refused on a bill that holds money", () => {
       reasonId: cancelReason.id,
     });
     await flush(el);
-    expect(adjust.shadowRoot!.querySelector("wt-step-sheet")!.message).toBe(
+    expect(sheetRefusal(adjust.shadowRoot!.querySelector("wt-step-sheet")!)).toBe(
       codeMessage("product.unavailable"),
     );
     expectReadAgain(reads);

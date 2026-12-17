@@ -1,3 +1,4 @@
+import { sheetRefusal } from "./widgets/test-helpers.js";
 import { appRefusal, appText } from "../test/order-refusal.js";
 import { invoiceDeliveryShown, invoiceScreen } from "../test/invoice-screen.js";
 import { deviceZonesFixture } from "../test/device-zones.js";
@@ -3496,7 +3497,7 @@ describe("till-app: comping a stored counter order", () => {
       await sheet.updateComplete;
       expect(counter(el).store.revision).toBe(5);
       expect(sheet.consent!.billRevision).toBe(5);
-      expect(sheet.shadowRoot!.querySelector<WtStepSheet>("wt-step-sheet")!.message).toBe(
+      expect(sheetRefusal(sheet.shadowRoot!.querySelector<WtStepSheet>("wt-step-sheet")!)).toBe(
         codeMessage("working_order.out_of_date"),
       );
       expect(
@@ -3884,7 +3885,7 @@ describe("till-app: comping a stored counter order", () => {
         ),
       )
       .toEqual(["The bill goes from €8.50 to €2.50"]);
-    expect(cancelSheet(el)!.shadowRoot!.querySelector("wt-step-sheet")!.message).toBe("");
+    expect(sheetRefusal(cancelSheet(el)!.shadowRoot!.querySelector("wt-step-sheet")!)).toBe("");
     expect(banner(el)).toBeNull();
     expect(cancelItem).toHaveBeenCalledTimes(1);
     expect(documents(el)).toHaveLength(0);
@@ -4066,7 +4067,7 @@ describe("till-app: comping a stored counter order", () => {
     expect(api.retrieveWorkingOrder).toHaveBeenCalledTimes(2);
     expect(counter(el).store.revision).toBe(5);
     await dialog.updateComplete;
-    expect(dialog.shadowRoot!.querySelector<WtStepSheet>("wt-step-sheet")!.message).toBe(
+    expect(sheetRefusal(dialog.shadowRoot!.querySelector<WtStepSheet>("wt-step-sheet")!)).toBe(
       codeMessage("product.unavailable"),
     );
   });

@@ -1,3 +1,4 @@
+import { sheetRefusal } from "./test-helpers.js";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import type { AdjustmentPreview, AdjustmentReason } from "../api/payments-api.js";
@@ -152,7 +153,7 @@ describe.each(["light", "dark"] as const)("Discount sheet accessibility (%s)", (
     await tap(el, '[data-reason="Queja"]');
     el.refusal = "adjustment.no_reduction";
     await settle(el);
-    expect(root(el).querySelector("wt-step-sheet")!.message).not.toBe("");
+    expect(sheetRefusal(root(el).querySelector("wt-step-sheet")!)).not.toBe("");
     await expectNoA11yViolations(el);
   });
 

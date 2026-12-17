@@ -1,3 +1,4 @@
+import { formMessage } from "@waitron/ui";
 import { html, nothing, type TemplateResult } from "lit";
 import { styleMap } from "lit/directives/style-map.js";
 import type { Station } from "../api/kitchen-api.js";
@@ -26,8 +27,6 @@ export function moveStationSheet(view: MoveStationSheetView): TemplateResult {
     heading=${t("table.move_station_heading")}
     back-label=${open.selection ? "" : open.name}
     ?busy=${open.busy}
-    message=${open.refusal === null ? "" : moveRefusalText(open.refusal, Boolean(open.selection && (open.lineIds?.length ?? 0) > 1), open.stationName ?? "")}
-    message-tone="danger"
     @wt-step-sheet-back=${view.back}
     @wt-step-sheet-dismiss=${view.dismiss}
   >
@@ -46,6 +45,7 @@ export function moveStationSheet(view: MoveStationSheetView): TemplateResult {
         @click=${() => view.choose(station.id)}
       ></wt-answer-row>`;
     })}
+    ${formMessage(open.refusal === null ? "" : moveRefusalText(open.refusal, Boolean(open.selection && (open.lineIds?.length ?? 0) > 1), open.stationName ?? ""))}
   </wt-step-sheet>`;
 }
 

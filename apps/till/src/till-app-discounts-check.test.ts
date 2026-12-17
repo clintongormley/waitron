@@ -515,7 +515,7 @@ describe("answering the sheet", () => {
     await sheet(el)!.updateComplete;
 
     expect(api.removeDiscount).toHaveBeenCalledOnce();
-    const refusals = inSheet(el, "[data-check-refusal]");
+    const refusals = inSheet(el, ".form-message[role=alert]");
     expect(refusals.map((node) => node.textContent!.trim())).toEqual([
       codeMessage("working_order.out_of_date"),
     ]);

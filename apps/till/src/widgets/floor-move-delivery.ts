@@ -102,8 +102,6 @@ export class FloorDeliveryMove {
       ?busy=${move.busy === true}
       heading=${t(target ? "floor.delivery_confirm" : order ? "floor.delivery_table" : "floor.choose_delivery")}
       back-label=${order === undefined ? "" : target === undefined ? t("floor.choose_delivery") : t("floor.delivery_table")}
-      message=${move.refusal ?? ""}
-      message-tone="danger"
       @wt-step-sheet-dismiss=${() => {
         if (!move.busy) this.#set();
       }}
@@ -146,6 +144,7 @@ export class FloorDeliveryMove {
                 t("floor.move_delivery"),
                 move.busy === true,
                 () => void this.#send(move, order, target),
+                move.refusal ?? "",
               )
       }
     </wt-step-sheet>`;

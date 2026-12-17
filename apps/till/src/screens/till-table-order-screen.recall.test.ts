@@ -864,18 +864,18 @@ it.each([
   },
 );
 
-it("draws the refusal as the sheet's danger message above the question, and the question as the sheet's question", async () => {
+it("draws the refusal as the shared line below the answers, and the question as the sheet's question", async () => {
   const previous = [innerWidth, innerHeight] as const;
   try {
     const { panel } = await refusedOnTheQuestion(390, 844, changedElsewhere);
     const refusal = inSheet(panel, '[role="alert"]')!;
     const question = inSheet(panel, "[data-sent-change-question]")!;
-    expect(refusal.hasAttribute("data-sheet-message")).toBe(true);
-    expect(refusal.getAttribute("data-tone")).toBe("danger");
+    expect(refusal.matches(".form-message")).toBe(true);
     expect(question.hasAttribute("data-sheet-question")).toBe(true);
-    expect(refusal.getBoundingClientRect().bottom).toBeLessThanOrEqual(
-      question.getBoundingClientRect().top,
-    );
+    expect(
+      refusal.getBoundingClientRect().top -
+        inSheet(panel, "[data-sent-change-answers]")!.getBoundingClientRect().bottom,
+    ).toBeCloseTo(16, 0);
     const drawn = getComputedStyle(question);
     expect([drawn.fontSize, drawn.borderBottomWidth]).toEqual(["16px", "1px"]);
     const first = inSheet(panel, "[data-sent-change-answer]")!;
@@ -1077,7 +1077,11 @@ it("leaves focus where it was when a refusal keeps the dish's rows", async () =>
   const { panel } = opened;
   const change = inSheet<HTMLButtonElement>(panel, "[data-sent-line-change]")!;
   await refusedFrom(opened, change, changedElsewhere);
-  expect(inSheet(panel, '[role="alert"]')).not.toBeNull();
+  const refusal = inSheet(panel, ".form-message[role=alert]")!;
+  expect(
+    refusal.getBoundingClientRect().top -
+      refusal.previousElementSibling!.getBoundingClientRect().bottom,
+  ).toBeCloseTo(16, 0);
   expect(inSheet(panel, "[data-sent-line-change]")).toBe(change);
   // A refocus would land only after the screen and the panel finish drawing.
   for (let frame = 0; frame < 3; frame += 1)
@@ -1150,41 +1154,6 @@ it("moves focus to Change… when a live update takes away the focused answer un
   expect(inSheet(panel, '[role="alert"]')?.textContent?.trim()).toBe(changedElsewhere.text);
   expect(inSheet(panel, "[data-sent-change-answer]")).toBeNull();
   expect(deepActive()).toBe(inSheet(panel, "[data-sent-line-change]"));
-});
-
-/** Where the words in `element` start and end on screen, top to bottom. */
-function wordsBox(element: Element): DOMRect {
-  const range = document.createRange();
-  range.selectNodeContents(element);
-  return range.getBoundingClientRect();
-}
-
-it("leaves the same room under a refusal above the question as above the dish's first action", async () => {
-  const previous = [innerWidth, innerHeight] as const;
-  try {
-    const { panel: asked } = await refusedOnTheQuestion(390, 844, changedElsewhere);
-    const overQuestion =
-      wordsBox(inSheet(asked, "[data-sent-change-question]")!).top -
-      wordsBox(inSheet(asked, '[role="alert"]')!).bottom;
-    cleanupWidgets();
-    const opened = await openFlan();
-    await refusedFrom(
-      opened,
-      inSheet<HTMLButtonElement>(opened.panel, "[data-sent-line-change]")!,
-      changedElsewhere,
-    );
-    const row = inSheet<WtMenuRow>(opened.panel, "[data-sent-action] wt-menu-row")!;
-    await row.updateComplete;
-    const overRow =
-      wordsBox(row.shadowRoot!.querySelector(".label")!).top -
-      wordsBox(inSheet(opened.panel, '[role="alert"]')!).bottom;
-    expect(
-      Math.abs(overQuestion - overRow),
-      `${overQuestion} against ${overRow}`,
-    ).toBeLessThanOrEqual(1);
-  } finally {
-    await page.viewport(...previous);
-  }
 });
 
 /** The kitchen step's The kitchen can change it, as focus lands inside it. */

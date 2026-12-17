@@ -170,6 +170,7 @@ function fewWords(over: Partial<FewWordsStepView> = {}) {
     note: "",
     confirm: "Cancel 2 Croquettes",
     busy: false,
+    refusal: "",
     error: "",
     input: (note) => typed.push(note),
     send: (note) => sent.push(note),
@@ -259,6 +260,7 @@ describe("the go step's button", () => {
     let presses = 0;
     const host = await draw(
       goStep({
+        refusal: "",
         facts: ["The bill goes from €8.50 to €2.50"],
         mark: literal`data-fact`,
         button: html`<wt-button data-go variant="danger" @click=${() => (presses += 1)}

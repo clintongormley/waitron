@@ -3,7 +3,12 @@ import { page, userEvent } from "vitest/browser";
 import type { AdjustmentPreview, AdjustmentReason } from "../api/payments-api.js";
 import { setLocale } from "../i18n/t.js";
 import type { AdjustTarget } from "../state/adjust-target.js";
-import { cleanupWidgets, expectNoA11yViolations, mountWidget } from "./test-helpers.js";
+import {
+  sheetRefusal,
+  cleanupWidgets,
+  expectNoA11yViolations,
+  mountWidget,
+} from "./test-helpers.js";
 import type { TillExtraCancelSheet } from "./extra-cancel-sheet.js";
 import "./extra-cancel-sheet.js";
 
@@ -115,7 +120,7 @@ describe.each(["light", "dark"] as const)("Extra's Cancel sheet accessibility (%
     await tap(el, '[data-reason="Order error"]');
     el.refusal = "adjustment_reason.not_found";
     await settle(el);
-    expect(root(el).querySelector("wt-step-sheet")!.message).not.toBe("");
+    expect(sheetRefusal(root(el).querySelector("wt-step-sheet")!)).not.toBe("");
     await expectNoA11yViolations(el);
   });
 });

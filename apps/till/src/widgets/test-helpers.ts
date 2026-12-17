@@ -1770,3 +1770,7 @@ export function shadowStrength(boxShadow: string): { painted: string[]; alpha: n
   const painted = layers.filter((layer) => alphaOf(layer) > 0);
   return { painted, alpha: 1 - painted.reduce((clear, layer) => clear * (1 - alphaOf(layer)), 1) };
 }
+
+export function sheetRefusal(sheet: Element): string {
+  return sheet.querySelector(".form-message[role=alert]")?.textContent ?? "";
+}

@@ -1,3 +1,4 @@
+import { sheetRefusal } from "./widgets/test-helpers.js";
 import { afterEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import type { PendingDiscountView } from "@waitron/shared";
@@ -592,7 +593,7 @@ describe("a table's sent dish cancels in a step sheet", () => {
       if (order === "after") release([cancelReason]);
       await flush(el);
       await cancelSheet(el)!.updateComplete;
-      expect(stepSheet(el).message).toBe(codeMessage("server.internal"));
+      expect(sheetRefusal(stepSheet(el))).toBe(codeMessage("server.internal"));
       expect(stepSheet(el).busy).toBe(false);
       const sheet = cancelSheet(el)!.shadowRoot!;
       expect(sheet.querySelector("[data-reasons-retry]")!.hasAttribute("busy")).toBe(false);
@@ -627,7 +628,9 @@ describe("a table's sent dish cancels in a step sheet", () => {
 
     await tapInSheet(el, '[data-answer="cancel.started_charge"]');
     await tapInSheet(el, "[data-no-reason]");
-    await expect.poll(() => stepSheet(el).message).toBe(codeMessage("tab.cancel_context_changed"));
+    await expect
+      .poll(() => sheetRefusal(stepSheet(el)))
+      .toBe(codeMessage("tab.cancel_context_changed"));
     await cancelSheet(el)!.updateComplete;
     expect(amount()).toBe("−\u2060€24.00");
   });
@@ -822,7 +825,9 @@ describe("a table's sent dish cancels in a step sheet", () => {
 
     await tapInSheet(el, '[data-answer="cancel.started_charge"]');
     await tapInSheet(el, "[data-no-reason]");
-    await expect.poll(() => stepSheet(el).message).toBe(codeMessage("tab.cancel_context_changed"));
+    await expect
+      .poll(() => sheetRefusal(stepSheet(el)))
+      .toBe(codeMessage("tab.cancel_context_changed"));
     await cancelSheet(el)!.updateComplete;
     expect(getCancellation).toHaveBeenCalledTimes(2);
     expect(cancelSheet(el)!.amounts).toBeUndefined();
@@ -862,7 +867,7 @@ describe("a table's sent dish cancels in a step sheet", () => {
       await tapInSheet(el, '[data-answer="cancel.started_charge"]');
       await tapInSheet(el, "[data-no-reason]");
 
-      await expect.poll(() => stepSheet(el).message).toBe(codeMessage("server.internal"));
+      await expect.poll(() => sheetRefusal(stepSheet(el))).toBe(codeMessage("server.internal"));
       expect(readCurrentOrders.mock.calls.length).toBeGreaterThan(1);
       expect(getCancellation).toHaveBeenCalledTimes(1);
       const sheet = cancelSheet(el)!;
@@ -909,7 +914,9 @@ describe("a table's sent dish cancels in a step sheet", () => {
     await tapInSheet(el, '[data-answer="cancel.started_charge"]');
     await tapInSheet(el, "[data-no-reason]");
 
-    await expect.poll(() => stepSheet(el).message).toBe(codeMessage("tab.cancel_context_changed"));
+    await expect
+      .poll(() => sheetRefusal(stepSheet(el)))
+      .toBe(codeMessage("tab.cancel_context_changed"));
     expect(getCancellation).toHaveBeenLastCalledWith(expect.anything(), "line-1", {
       signal: expect.any(AbortSignal),
       lineIds: ["line-1", "line-2"],
@@ -948,7 +955,9 @@ describe("a table's sent dish cancels in a step sheet", () => {
 
     await tapInSheet(el, '[data-answer="cancel.started_charge"]');
     await tapInSheet(el, "[data-no-reason]");
-    await expect.poll(() => stepSheet(el).message).toBe(codeMessage("tab.cancel_context_changed"));
+    await expect
+      .poll(() => sheetRefusal(stepSheet(el)))
+      .toBe(codeMessage("tab.cancel_context_changed"));
     expect(getCancellation).toHaveBeenLastCalledWith(expect.anything(), "line-2", {
       signal: expect.any(AbortSignal),
     });
@@ -1091,7 +1100,7 @@ describe("a table's sent dish cancels in a step sheet", () => {
     await flush(el);
     await expect.poll(() => cancelSheet(el)?.consent).not.toBe(first);
     await cancelSheet(el)!.updateComplete;
-    expect(stepSheet(el).message).toBe(codeMessage("tab.cancel_context_changed"));
+    expect(sheetRefusal(stepSheet(el))).toBe(codeMessage("tab.cancel_context_changed"));
     expect(cancelSheet(el)!.busy).toBe(false);
   });
 
@@ -1179,7 +1188,7 @@ describe("a table's sent dish cancels in a step sheet", () => {
     await flush(el);
     await expect.poll(() => cancelSheet(el)?.consent).not.toBe(first);
     await cancelSheet(el)!.updateComplete;
-    expect(stepSheet(el).message).toBe(codeMessage("working_order.out_of_date"));
+    expect(sheetRefusal(stepSheet(el))).toBe(codeMessage("working_order.out_of_date"));
     expect(cancelSheet(el)!.busy).toBe(false);
     expect(
       cancelSheet(el)!.shadowRoot!.querySelector('[data-answer="cancel.started_no_charge"]'),
@@ -1289,7 +1298,9 @@ describe("a table's sent dish cancels in a step sheet", () => {
     await expect.poll(() => cancelSheet(el)).not.toBeNull();
     await tapInSheet(el, '[data-answer="cancel.paid_still_charge"]');
     await tapInSheet(el, "[data-no-reason]");
-    await expect.poll(() => stepSheet(el).message).toBe(codeMessage("tab.cancel_context_changed"));
+    await expect
+      .poll(() => sheetRefusal(stepSheet(el)))
+      .toBe(codeMessage("tab.cancel_context_changed"));
     expect(getCancellation).toHaveBeenCalledTimes(2);
     expect(getCancellation).toHaveBeenLastCalledWith(expect.anything(), "line-1", {
       signal: expect.any(AbortSignal),
@@ -1320,7 +1331,9 @@ describe("a table's sent dish cancels in a step sheet", () => {
     await expect.poll(() => cancelSheet(el)).not.toBeNull();
     await tapInSheet(el, '[data-answer="cancel.started_charge"]');
     await tapInSheet(el, "[data-no-reason]");
-    await expect.poll(() => stepSheet(el).message).toBe(codeMessage("tab.cancel_context_changed"));
+    await expect
+      .poll(() => sheetRefusal(stepSheet(el)))
+      .toBe(codeMessage("tab.cancel_context_changed"));
     expect(getCancellation).toHaveBeenLastCalledWith(expect.anything(), "line-1", {
       signal: expect.any(AbortSignal),
       lineIds: ["line-1", "line-2"],
@@ -1355,7 +1368,9 @@ describe("a table's sent dish cancels in a step sheet", () => {
     await expect.poll(() => cancelSheet(el)).not.toBeNull();
     await tapInSheet(el, '[data-answer="cancel.started_charge"]');
     await tapInSheet(el, "[data-no-reason]");
-    await expect.poll(() => stepSheet(el).message).toBe(codeMessage("tab.cancel_context_changed"));
+    await expect
+      .poll(() => sheetRefusal(stepSheet(el)))
+      .toBe(codeMessage("tab.cancel_context_changed"));
     expect(getCancellation).toHaveBeenLastCalledWith(expect.anything(), "line-1", {
       signal: expect.any(AbortSignal),
       lineIds: ["line-1", "line-2"],
@@ -1414,7 +1429,7 @@ describe("a table's dish cancel the box says would close the bill", () => {
     await tapInSheet(el, '[data-answer="cancel.off_bill"]');
     await expect.poll(() => stopFacts(el)).toEqual(["The bill goes from €8.50 to €2.50"]);
     expect(confirmButton(el)!.variant).toBe("danger");
-    expect(stepSheet(el).message).toBe("");
+    expect(sheetRefusal(stepSheet(el))).toBe("");
     expect(banner(el)).toBeNull();
     expect(cancelItem).toHaveBeenCalledTimes(1);
     expect(sentBody(cancelItem, 0)).not.toHaveProperty("closeConfirmed");
@@ -1500,7 +1515,9 @@ describe("a table's dish cancel the box says would close the bill", () => {
     const el = await tableWithSentWine({ getCancellation: vi.fn(unfiredReads()), cancelItem });
     await openCancelSheet(el);
     await tapInSheet(el, '[data-answer="cancel.off_bill"]');
-    await expect.poll(() => stepSheet(el).message).toBe("Request unsuccessful, please try again.");
+    await expect
+      .poll(() => sheetRefusal(stepSheet(el)))
+      .toBe("Request unsuccessful, please try again.");
     expect(cancelSheet(el)!.stop).toBeNull();
     expect(confirmButton(el)).toBeNull();
     expect(cancelItem).toHaveBeenCalledTimes(1);
@@ -2220,7 +2237,7 @@ describe("a table's dish cancel the box says would close the bill", () => {
     await tapInSheet(el, '[data-answer="cancel.off_bill"]');
     await expect.poll(() => confirmButton(el)).not.toBeNull();
     await tapInSheet(el, "[data-cancel-confirm]");
-    await expect.poll(() => stepSheet(el).message).toBe(codeMessage("tab.portions_too_many"));
+    await expect.poll(() => sheetRefusal(stepSheet(el))).toBe(codeMessage("tab.portions_too_many"));
     expect(cancelItem).toHaveBeenCalledTimes(2);
     expect(cancelSheet(el)).not.toBeNull();
   });

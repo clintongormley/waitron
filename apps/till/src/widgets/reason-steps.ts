@@ -1,3 +1,4 @@
+import { formMessage, formMessageStyles } from "@waitron/ui";
 import { css, html, nothing, type TemplateResult } from "lit";
 import { directive, Directive, PartType, type ElementPart, type PartInfo } from "lit/directive.js";
 import { live } from "lit/directives/live.js";
@@ -73,6 +74,7 @@ export function reasonStep(view: ReasonStepView): TemplateResult {
 }
 
 export interface FewWordsStepView {
+  refusal: string;
   note: string;
   /** The button's words. */
   confirm: string;
@@ -104,6 +106,7 @@ export function fewWordsStep(view: FewWordsStepView): TemplateResult {
         view.input(event.detail.value);
       }}
     ></wt-input>
+    ${formMessage(view.refusal)}
     <wt-button
       data-few-words-confirm
       variant=${view.variant ?? "danger"}
@@ -120,6 +123,7 @@ export function fewWordsStep(view: FewWordsStepView): TemplateResult {
 
 export const fewWordsStyles = css`
   .few-words {
+    --wt-form-message-margin: var(--wt-space-1) 0 0;
     display: grid;
     gap: var(--wt-space-3);
     padding: var(--wt-space-2) var(--wt-menu-row-padding-start);
@@ -127,6 +131,7 @@ export const fewWordsStyles = css`
 `;
 
 export interface GoStepView {
+  refusal: string;
   /** The muted lines above the button. */
   facts: readonly string[];
   /** The attribute each fact line carries, as a `literal`. */
@@ -136,11 +141,11 @@ export interface GoStepView {
 
 /** A sheet's last rows, drawn inside a `wt-step-sheet`: the facts, then the one button, its row
  * marked `data-sheet-keep`. */
-export function goStep({ facts, mark, button }: GoStepView): TemplateResult {
+export function goStep({ facts, mark, button, refusal }: GoStepView): TemplateResult {
   return staticHtml`${facts.map(
     (line) => staticHtml`<p data-sheet-message class="fact" ${mark}>${line}</p>`,
   )}<div class="go" data-sheet-keep @keydown=${ignoreHeldKey} ${ignoreEarlyPress()}>
-    ${button}
+    ${formMessage(refusal)}${button}
   </div>`;
 }
 
@@ -209,6 +214,14 @@ function ignoreHeldKey(event: KeyboardEvent): void {
 }
 
 export const goStyles = css`
+  ${formMessageStyles}
+  wt-step-sheet > .form-message {
+    padding-inline: var(--wt-menu-row-padding-start);
+    margin-block-end: 0;
+  }
+  .go:has(.form-message) {
+    padding-block-start: 0;
+  }
   .fact {
     color: var(--wt-color-text-muted);
   }

@@ -1,3 +1,4 @@
+import { sheetRefusal } from "./widgets/test-helpers.js";
 import { discardUnsavedLeave } from "../test/bill-pay-app.js";
 import { NFC_EQUIPMENT } from "../test/equipment-nfc.js";
 import type { TillNoticeStrip } from "./widgets/notice-strip.js";
@@ -852,7 +853,7 @@ describe("till-app: the party's bills and Finish table", () => {
     });
     await flush(el);
     await dialog.updateComplete;
-    expect(dialog.shadowRoot!.querySelector("wt-step-sheet")!.message).toBe(
+    expect(sheetRefusal(dialog.shadowRoot!.querySelector("wt-step-sheet")!)).toBe(
       codeMessage("adjustment.quantity_invalid"),
     );
     expect(api.getTabLines).toHaveBeenCalledTimes(lineReads);

@@ -2,7 +2,7 @@ import { LitElement, css, html, nothing, type PropertyValues } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import { literal } from "lit/static-html.js";
 import { decimal, formatMoney, negateDecimal } from "@waitron/shared";
-import { baseStyles } from "@waitron/ui";
+import { formMessage, baseStyles } from "@waitron/ui";
 import "@waitron/ui/src/components/wt-answer-row.js";
 import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-count-row.js";
@@ -353,6 +353,7 @@ export class TillCancelSheet extends LitElement {
   }
   #stopStep({ bill }: Extract<Step, { kind: "stop" }>) {
     return goStep({
+      refusal: this.shownRefusal,
       facts: [billGoes({ billTotal: bill })],
       mark: literal`data-cancel-fact`,
       button: html`<wt-button
@@ -471,8 +472,6 @@ export class TillCancelSheet extends LitElement {
       aria-label=${approval === null && step.kind === "stop" ? this.#heading() : nothing}
       back-label=${approval === null ? backLabel : ""}
       ?busy=${approval === null ? busy : this.busy}
-      message=${approval !== null || (step.kind === "few-words" && this.shownRefusalField === "note") ? "" : this.shownRefusal}
-      message-tone="danger"
       @wt-step-sheet-back=${(event: Event) => {
         event.stopPropagation();
         this.#back();
@@ -502,6 +501,7 @@ export class TillCancelSheet extends LitElement {
               : step.kind === "stop"
                 ? this.#stopStep(step)
                 : fewWordsStep({
+                    refusal: this.shownRefusalField === "note" ? "" : this.shownRefusal,
                     note: this.note,
                     confirm:
                       step.answer.choice.outcome === "refund"
@@ -517,7 +517,7 @@ export class TillCancelSheet extends LitElement {
                     send: (note) =>
                       this.#send({ kind: "few-words" }, step.answer, step.reason, note),
                   })
-      }${approval === null ? cancelBelowPaid(this.belowPaid, this.counter) : nothing}</wt-step-sheet
+      }${approval === null && (step.kind === "answers" || step.kind === "reasons") ? formMessage(this.shownRefusal) : nothing}${approval === null ? cancelBelowPaid(this.belowPaid, this.counter) : nothing}</wt-step-sheet
     >`;
   }
 }

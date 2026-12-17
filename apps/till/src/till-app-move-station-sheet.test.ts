@@ -3,7 +3,7 @@ import { commands, page, userEvent } from "vitest/browser";
 import type { WtAnswerRow, WtStepSheet } from "@waitron/ui";
 import { flush, mountApp, openPartyTable, tabLine } from "../test/party-app-fixture.js";
 import { openSentDetails } from "../test/open-sent-row.js";
-import { expectNoA11yViolations, expectSlidesAway } from "./widgets/test-helpers.js";
+import { sheetRefusal, expectNoA11yViolations, expectSlidesAway } from "./widgets/test-helpers.js";
 import {
   actionSheetPart,
   expectShownOnlyAt,
@@ -479,8 +479,8 @@ describe("a table's sent dish moves station in a step sheet", () => {
     const sheet = stationSheet(el)!;
     expect(sheet.open).toBe(true);
     expect(sheet.busy).toBe(false);
-    expect(sheet.message).toBe(t("move_station.refused.ticket.already_started"));
-    const alert = sheet.shadowRoot!.querySelector("[role='alert']")!;
+    expect(sheetRefusal(sheet)).toBe(t("move_station.refused.ticket.already_started"));
+    const alert = sheet.querySelector(".form-message[role=alert]")!;
     expect(alert.textContent).toBe(t("move_station.refused.ticket.already_started"));
     // In the danger colour, as every refusal in a sheet is.
     const probe = document.createElement("span");
@@ -583,7 +583,9 @@ it("moves a mixed selection together including the portion already at the destin
   moveDishStation.mockRejectedValueOnce({ code: "ticket.already_started" });
   await userEvent.click(stationRow(el, "bar"));
   await flush(el);
-  expect(stationSheet(el)!.message).toBe(t("move_station.order_refused.ticket.already_started"));
+  expect(sheetRefusal(stationSheet(el)!)).toBe(
+    t("move_station.order_refused.ticket.already_started"),
+  );
   expect(screen.sentSelection.count).toBe(2);
   await userEvent.click(stationRow(el, "bar"));
   await flush(el);

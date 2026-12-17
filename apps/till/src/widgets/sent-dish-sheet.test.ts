@@ -129,7 +129,7 @@ it.each([true, false])(
   "says why the dish did not go back to New order as an alert (asking: %s)",
   (ask) => {
     const host = changeSheet(step({ ask, refusal: "Rare is no longer offered for Flan." }));
-    const alert = host.querySelector('[role="alert"]');
+    const alert = host.querySelector('.form-message[role="alert"]');
     expect(alert?.textContent?.trim()).toBe("Rare is no longer offered for Flan.");
   },
 );

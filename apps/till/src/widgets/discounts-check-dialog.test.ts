@@ -148,7 +148,7 @@ describe("till-discounts-check-dialog", () => {
       }),
     });
 
-    const refusals = all(el, "[data-check-refusal]");
+    const refusals = all(el, ".form-message[role=alert]");
     expect(refusals.map(text)).toEqual(["Someone else changed this order."]);
     expect(refusals[0]!.closest("[data-discount-check]")!.getAttribute("data-discount-check")).toBe(
       "d-10",
@@ -163,7 +163,7 @@ describe("till-discounts-check-dialog", () => {
     );
     host.style.setProperty("--wt-color-danger", "rgb(13, 14, 15)");
 
-    expect(getComputedStyle(one(el, "[data-check-refusal]")).color).toBe("rgb(13, 14, 15)");
+    expect(getComputedStyle(one(el, ".form-message[role=alert]")).color).toBe("rgb(13, 14, 15)");
   });
 
   it("dt-c 1: one discount, its sentence, Remove it teal, and no label above it", async () => {

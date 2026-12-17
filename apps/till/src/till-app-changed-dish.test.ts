@@ -299,9 +299,9 @@ describe("the counter's save, refused because it changes the price of a dish hol
     await flush(el, 6);
     await choose(el, "remove");
 
-    expect(inSheet(el, "[data-check-refusal]").map((node) => node.textContent!.trim())).toEqual([
-      "You may not change or remove discounts.",
-    ]);
+    expect(
+      inSheet(el, ".form-message[role=alert]").map((node) => node.textContent!.trim()),
+    ).toEqual(["You may not change or remove discounts."]);
     await choose(el, "keep");
 
     expect(answersSent(updateWorkingOrder)).toEqual([
@@ -434,9 +434,9 @@ describe("the counter's save, refused because it changes the price of a dish hol
       await flush(el, 6);
       await choose(el, "remove");
 
-      expect(inSheet(el, "[data-check-refusal]").map((node) => node.textContent!.trim())).toEqual([
-        words,
-      ]);
+      expect(
+        inSheet(el, ".form-message[role=alert]").map((node) => node.textContent!.trim()),
+      ).toEqual([words]);
       setLocale("en");
       await flush(el);
       expect(shown(el)).toEqual({ heading: "Save blocked by a discount", sentences: [said] });
@@ -599,9 +599,9 @@ describe("the counter's payment, refused because it changes the price of a dish 
     confirmButton(el).click();
     await flush(el, 6);
 
-    expect(inSheet(el, "[data-check-refusal]").map((node) => node.textContent!.trim())).toEqual([
-      "The new amount is more than the discount now takes off.",
-    ]);
+    expect(
+      inSheet(el, ".form-message[role=alert]").map((node) => node.textContent!.trim()),
+    ).toEqual(["The new amount is more than the discount now takes off."]);
     expect(
       (inSheet(el, "wt-price-input")[0] as HTMLElementTagNameMap["wt-price-input"]).error,
     ).toBe("");
