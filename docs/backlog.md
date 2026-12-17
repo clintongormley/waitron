@@ -550,8 +550,7 @@ _Formerly the kitchen entries in the opening part of the old Track A (before A1)
   [Detail](backlog/till.md#overpaid-open-bills-overpaid-bills-lane-f)
 
 - **Small files in the till, after the device screens redesign (SPLIT-TILL-APP-REST, lane F).**
-  For kitchen screens and table refreshes, see `screens/till-kitchen-screens.ts` and
-  `state/till-table-reads.ts` in `apps/till/src`.
+  Bill requests and checks on table changes now live in `apps/till/src/state/table-action-checks.ts`.
   The Till app, Table Order screen and Bill pay dialog still exceed 1,000 lines.
   Size each subsequent move to open within three hours. [Detail](backlog/till.md#small-files-in-the-till-after-the-device-screens-redesign-split-till-app-rest-lane-f)
 

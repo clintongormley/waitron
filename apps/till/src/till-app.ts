@@ -38,9 +38,7 @@ import {
   billPaymentsNotice,
   billWriteError,
   counterError,
-  isPartyOutOfDate,
   lineWriteError,
-  refusedBillIn,
   tableWriteError,
   zoneLoadError,
 } from "./state/refusal-errors.js";
@@ -56,10 +54,9 @@ import {
 import {
   floorFireDue,
   type FloorOrderAction,
-  type FloorJobSettled,
   type OpenTableDetail,
 } from "./state/floor-job-actions.js";
-import { tableBillRequests } from "./state/table-bill-request.js";
+import { TableActionChecks } from "./state/table-action-checks.js";
 import { floorViewChoices, type FloorViewChoices } from "./state/floor-view-memory.js";
 import { counterReadyZones } from "./state/counter-ready.js";
 import { counterZoneSummaries } from "./state/counter-zone-summaries.js";
@@ -154,12 +151,9 @@ import { focusOutward, takesFocus } from "@waitron/ui/src/tabbable.js";
 import { isPermanentSaleRefusal } from "./state/meal-end-refusals.js";
 import type {
   Adjusting,
-  BillComposition,
   CancellingItem,
   FinishRefunds,
   FinishingTable,
-  PartyComposition,
-  Sent,
 } from "./state/bill-windows.js";
 import {
   isReaderRefusal,
@@ -391,7 +385,6 @@ import {
   counterPaymentWindow,
 } from "./state/bill-state.js";
 import { portionWireLines } from "./state/counter-portion-rows.js";
-import { describePartyChange, partyOf } from "./state/party-change.js";
 import type { CarriedRevision } from "./state/floor-today.js";
 import type { BillLookupRow } from "./api/find-bill-api.js";
 import type {
@@ -400,17 +393,10 @@ import type {
   HeldOrderSummary,
   OrderFlow,
 } from "./api/orders-api.js";
-import type {
-  FloorZone,
-  TableState,
-  TableParty,
-  PartyBill,
-  BillRevisions,
-} from "./api/floor-api.js";
+import type { FloorZone, TableState, TableParty, PartyBill } from "./api/floor-api.js";
 import type { Draft as PartyDraft, LateSend, SplitSources } from "./api/drafts-api.js";
 import type {
   BillBalance,
-  BillParty,
   BillPaymentView,
   ShownInvoice,
   TillSaleResult,
@@ -431,7 +417,7 @@ import type {
   DiningChoice,
   ZoneDining,
 } from "./api/menu-api.js";
-import type { CustomItemApproval, GroupCommand, SaleLine } from "./api/order-types.js";
+import type { CustomItemApproval, SaleLine } from "./api/order-types.js";
 import { kindOfFormFactor, presentationOf, isSmallScreen } from "./layout.js";
 import { TillKitchenScreens } from "./screens/till-kitchen-screens.js";
 import {
@@ -1067,7 +1053,7 @@ export class TillApp extends LitElement {
   readonly #billDiscounts = new BillDiscountsController(this, {
     removal: (counter) => (counter ? this.#counterRemoval() : this.#tableRemoval()),
     send: (write, signal, live) => this.#box.resend(write, signal, live),
-    noteParty: (party) => this.#noteBillParty(party),
+    noteParty: (party) => this.#tableChecks.noteBillParty(party),
     removed: (words) => this.#sayDone(words),
     refused: (error) => (this.errorKey = error),
     held: (counter) => this.#discountsOn(counter ? this.#store.id : this.activeTabId, counter),
@@ -1146,10 +1132,12 @@ export class TillApp extends LitElement {
 
   #tableRemoval(): DiscountRemoval | null {
     const orderId = this.activeTabId;
-    const bill = this.orderParty === null ? null : this.#billComposition([orderId ?? ""]);
+    const bill =
+      this.orderParty === null ? null : this.#tableChecks.billComposition([orderId ?? ""]);
     if (orderId === undefined || (this.orderParty !== null && bill === null)) return null;
     const [session, visit] = [this.#operatorSession, this.#orderVisit];
-    const current = () => session === this.#operatorSession && !this.#hasLeftOrder(orderId, visit);
+    const current = () =>
+      session === this.#operatorSession && !this.#tableChecks.hasLeftOrder(orderId, visit);
     const reread = () =>
       this.#tableReads.rereadAmounts(orderId, visit).then(() => this.#tableDraftFlow.refresh());
     const expectedEdit = bill?.expectedEdits[0] ?? null;
@@ -1445,8 +1433,8 @@ export class TillApp extends LitElement {
     partyBillsRead: () => this.#tableReads.partyBillsRead,
     newBillsOut: () => this.newBillsOut,
     setNewBillsOut: (value) => (this.newBillsOut = value),
-    onTableRefusal: (error, live) => this.#onTableRefusal(error, live),
-    notePartyRevision: (id, revision) => this.#notePartyRevision(id, revision),
+    onTableRefusal: (error, live) => this.#tableChecks.onTableRefusal(error, live),
+    notePartyRevision: (id, revision) => this.#tableChecks.notePartyRevision(id, revision),
   };
   readonly #tableOpener = new TillTableOpening(this.#openingHost);
   readonly #billNavigation = new TableBillNavigation(this.#openingHost, this.#tableOpener);
@@ -1478,16 +1466,16 @@ export class TillApp extends LitElement {
     setFloorCarried: (value) => (this.floorCarried = value),
     setBillGone: (value) => (this.billGone = value),
     setBillAfterSplit: (value) => (this.#tableReads.billAfterSplit = value),
-    partyComposition: (...args) => this.#partyComposition(...args),
-    billCompositionCurrent: (...args) => this.#billCompositionCurrent(...args),
-    billCompositionUnchanged: (...args) => this.#billCompositionUnchanged(...args),
-    billEditIfReady: (...args) => this.#billEditIfReady(...args),
-    billChoiceMatches: (...args) => this.#billChoiceMatches(...args),
+    partyComposition: (...args) => this.#tableChecks.partyComposition(...args),
+    billCompositionCurrent: (...args) => this.#tableChecks.billCompositionCurrent(...args),
+    billCompositionUnchanged: (...args) => this.#tableChecks.billCompositionUnchanged(...args),
+    billEditIfReady: (...args) => this.#tableChecks.billEditIfReady(...args),
+    billChoiceMatches: (...args) => this.#tableChecks.billChoiceMatches(...args),
     ownBillsChange: (...args) => this.#tableReads.ownBillsChange(...args),
     askDifferentPeople: (...args) => this.#differentPeople.ask(...args),
-    hasLeftParty: (...args) => this.#hasLeftParty(...args),
-    refusedBill: (...args) => this.#refusedBill(...args),
-    onPartyOutOfDate: (...args) => this.#onPartyOutOfDate(...args),
+    hasLeftParty: (...args) => this.#tableChecks.hasLeftParty(...args),
+    refusedBill: (...args) => this.#tableChecks.refusedBill(...args),
+    onPartyOutOfDate: (...args) => this.#tableChecks.onPartyOutOfDate(...args),
     reloadTables: (...args) => this.#tableReads.reloadTables(...args),
     rememberOrderParty: (...args) => this.#tableReads.rememberOrderParty(...args),
     loadPartyBills: (...args) => this.#tableReads.loadPartyBills(...args),
@@ -1918,11 +1906,11 @@ export class TillApp extends LitElement {
     setStations: (stations) => (this.stations = stations),
     tableDraft: () => this.#tableDraft(),
     coordinator: () => this.leave.coordinator,
-    billCompositionCurrent: (asked) => this.#billCompositionCurrent(asked),
-    hasLeftOrder: (id, visit) => this.#hasLeftOrder(id, visit),
+    billCompositionCurrent: (asked) => this.#tableChecks.billCompositionCurrent(asked),
+    hasLeftOrder: (id, visit) => this.#tableChecks.hasLeftOrder(id, visit),
     retryLine: (event) => this.#tableSentLineChange.onChangeLine(event),
-    billChoiceEdit: (id) => this.#billChoiceEdit(id),
-    billChoiceCurrent: (edit) => this.#billChoiceCurrent(edit),
+    billChoiceEdit: (id) => this.#tableChecks.billChoiceEdit(id),
+    billChoiceCurrent: (edit) => this.#tableChecks.billChoiceCurrent(edit),
     resend: (write, signal, live) => this.#box.resend(write, signal, live),
     reloadCounterOrder: (id, session, owner) =>
       this.#loading.reloadCounterOrder(id, session, owner),
@@ -1987,11 +1975,11 @@ export class TillApp extends LitElement {
     partyBills: () => this.partyBills,
     setPartyBills: (bills) => (this.partyBills = bills),
     orderParty: () => this.orderParty,
-    billChoiceEdit: (id) => this.#billChoiceEdit(id),
-    billChoiceCurrent: (expected) => this.#billChoiceCurrent(expected),
-    billChoiceMatches: (expected) => this.#billChoiceMatches(expected),
-    sentNow: () => this.#sentNow(),
-    hasLeftParty: (partyId, sent) => this.#hasLeftParty(partyId, sent),
+    billChoiceEdit: (id) => this.#tableChecks.billChoiceEdit(id),
+    billChoiceCurrent: (expected) => this.#tableChecks.billChoiceCurrent(expected),
+    billChoiceMatches: (expected) => this.#tableChecks.billChoiceMatches(expected),
+    sentNow: () => this.#tableChecks.sentNow(),
+    hasLeftParty: (partyId, sent) => this.#tableChecks.hasLeftParty(partyId, sent),
     activeTabId: () => this.activeTabId,
     tabRevision: () => this.tabRevision,
     setTabRevision: (revision) => (this.tabRevision = revision),
@@ -2162,10 +2150,10 @@ export class TillApp extends LitElement {
     presentedNow: () => this.#wholePay.presentedNow(),
     presentedHeld: (...args) => this.#wholePay.presentedHeld(...args),
     unsentOnScreen: (...args) => this.#unsentOnScreen(...args),
-    hasLeftOrder: (...args) => this.#hasLeftOrder(...args),
+    hasLeftOrder: (...args) => this.#tableChecks.hasLeftOrder(...args),
     hasLeftCounterOrder: (...args) => this.#hasLeftCounterOrder(...args),
-    sentNow: () => this.#sentNow(),
-    partyComposition: (...args) => this.#partyComposition(...args),
+    sentNow: () => this.#tableChecks.sentNow(),
+    partyComposition: (...args) => this.#tableChecks.partyComposition(...args),
     counterExpectedEdit: (...args) => this.#counterExpectedEdit(...args),
     payLinesOnScreen: () => this.#payLinesOnScreen(),
     counterPayLines: () => this.#counterPayLines(),
@@ -2177,7 +2165,7 @@ export class TillApp extends LitElement {
     closePresented: (...args) => this.#wholePay.closePresented(...args),
     flushDraft: () => this.#tableDraftFlow.flush(),
     loadPartyBills: () => this.#tableReads.loadPartyBills(),
-    onTableClosed: (...args) => this.#onTableClosed(...args),
+    onTableClosed: (...args) => this.#tableChecks.onTableClosed(...args),
     releaseCounterOrder: (...args) => this.#releaseCounterOrder(...args),
     releaseFoundCounterBill: (...args) => this.#releaseFoundCounterBill(...args),
     reloadCounterOrder: (...args) => this.#loading.reloadCounterOrder(...args),
@@ -2279,7 +2267,7 @@ export class TillApp extends LitElement {
       setCaptureWarning: (value) => (app.captureWarning = value),
       setNfcNotice: (value) => (app.nfcNotice = value),
       billPayingNow: (...args) => app.#billPayingNow(...args),
-      hasLeftOrder: (...args) => app.#hasLeftOrder(...args),
+      hasLeftOrder: (...args) => app.#tableChecks.hasLeftOrder(...args),
       rereadPayingOrder: (...args) => app.#rereadPayingOrder(...args),
       rereadWaitingFor: (...args) => app.#rereadWaitingFor(...args),
       showCounterPaid: (...args) => app.#showCounterPaid(...args),
@@ -2459,9 +2447,9 @@ export class TillApp extends LitElement {
     orderParty: () => this.orderParty,
     partyBillsRead: () => this.#tableReads.partyBillsRead,
     loadPartyBills: () => this.#tableReads.loadPartyBills(),
-    billChoiceEdit: (id) => this.#billChoiceEdit(id),
-    billChoiceCurrent: (expected) => this.#billChoiceCurrent(expected),
-    billChoiceMatches: (expected) => this.#billChoiceMatches(expected),
+    billChoiceEdit: (id) => this.#tableChecks.billChoiceEdit(id),
+    billChoiceCurrent: (expected) => this.#tableChecks.billChoiceCurrent(expected),
+    billChoiceMatches: (expected) => this.#tableChecks.billChoiceMatches(expected),
     billPaying: () => this.billPaying,
     setBillPaying: (open) => (this.billPaying = open),
     billPayingNow: (id) => this.#billPayingNow(id),
@@ -2725,7 +2713,7 @@ export class TillApp extends LitElement {
       this.#stationChoices.askStoredDeadEnds(orderId, asked, toZoneId),
     presentLateSend: (prompt) => this.#lateSend.presentLateSend(prompt),
     askDiscounts: (error, moving) => this.#billDiscounts.ask(error, moving),
-    onTableRefusal: (error, live) => this.#onTableRefusal(error, live, seatingError),
+    onTableRefusal: (error, live) => this.#tableChecks.onTableRefusal(error, live, seatingError),
     sayMoved: (table) => this.#sayDone(fill(t("counter.moved_to_table"), { table })),
     refreshHeld: (message) => this.#refreshAfterWrite("held", message),
     resend: (write, signal, live) => this.#box.resend(write, signal, live),
@@ -4292,8 +4280,8 @@ export class TillApp extends LitElement {
     setPartylessDining: (value) => (this.#partylessDining = value),
     say: (value) => (this.errorKey = value),
     counterExpectedEdit: (id) => this.#counterExpectedEdit(id),
-    billChoiceEdit: (id) => this.#billChoiceEdit(id),
-    onTableRefusal: (error, live) => this.#onTableRefusal(error, live),
+    billChoiceEdit: (id) => this.#tableChecks.billChoiceEdit(id),
+    onTableRefusal: (error, live) => this.#tableChecks.onTableRefusal(error, live),
     refreshDraft: () => this.#tableDraftFlow.refresh(),
     loadPartyBills: () => this.#tableReads.loadPartyBills(),
     requestUpdate: () => this.requestUpdate(),
@@ -5281,7 +5269,8 @@ export class TillApp extends LitElement {
   readonly #payPrinter = new PayInvoicePrinter(this, this.#store, {
     paying: () => this.billPaying,
     facts: () => this.#payInvoiceFacts(),
-    edit: (id, table) => (table ? this.#billChoiceEdit(id) : this.#counterExpectedEdit(id)),
+    edit: (id, table) =>
+      table ? this.#tableChecks.billChoiceEdit(id) : this.#counterExpectedEdit(id),
     choose: (choice) => (this.invoiceChoice = choice),
     readOptions: (billId) => readInvoiceDeliveryOptions(this.api, billId),
     readPay: (open) => this.#readPayInvoiceOrder(open),
@@ -5658,9 +5647,9 @@ export class TillApp extends LitElement {
     setOrdersUnread: (unread) => (this.currentOrdersUnread = unread),
     setBills: (bills) => (this.partyBills = bills),
     refreshOpenPayLines: (billId) => this.#refreshOpenPayLines(billId),
-    hasLeftOrder: (...args) => this.#hasLeftOrder(...args),
-    hasLeftParty: (...args) => this.#hasLeftParty(...args),
-    sentNow: () => this.#sentNow(),
+    hasLeftOrder: (...args) => this.#tableChecks.hasLeftOrder(...args),
+    hasLeftParty: (...args) => this.#tableChecks.hasLeftParty(...args),
+    sentNow: () => this.#tableChecks.sentNow(),
     tableAllergy: this.#tableAllergy,
     payResults: this.#payResults,
     tableOpener: this.#tableOpener,
@@ -5759,48 +5748,6 @@ export class TillApp extends LitElement {
     );
   }
 
-  /** Keeps the revision a command on the party answered with, while the screen still shows that
-   * party. A later revision already noted stays: answers can arrive out of order. */
-  #notePartyRevision(partyId: string, revision: number): void {
-    const party = this.orderParty;
-    if (party?.id === partyId && revision > party.revision)
-      this.orderParty = { ...party, revision };
-  }
-
-  /** The order `orderId` is no longer the open one, or {@link #orderVisit} has moved on from `visit`
-   * and the waiter has not come back to the order. */
-  #hasLeftOrder(orderId: string, visit: number): boolean {
-    return this.activeTabId !== orderId || this.#leftSince(visit);
-  }
-
-  /** Since `sent`, the order's party ({@link orderParty}) is no longer `partyId`, a table open has
-   * begun and one is still under way, or the operator session has ended. A visit to the floor alone
-   * is not leaving the party. */
-  #hasLeftParty(partyId: string | undefined, sent: Sent): boolean {
-    return (
-      this.orderParty?.id !== partyId ||
-      (sent.opens !== this.#tableOpener.tableOfferRequest &&
-        this.#tableOpener.tableOpensPending > 0) ||
-      sent.session !== this.#operatorSession
-    );
-  }
-
-  #sentNow(): Sent {
-    return { session: this.#operatorSession, opens: this.#tableOpener.tableOfferRequest };
-  }
-
-  #leftSince(visit: number): boolean {
-    return (
-      this.#orderVisit !== visit &&
-      (this.#shownOnVisit !== this.#orderVisit || this.#tableOpener.tableOpensPending > 0)
-    );
-  }
-
-  /** A void or line edit moves its bill's party on without a revision of its own to send. */
-  #noteBillParty(party: BillParty): void {
-    if (party !== null) this.#notePartyRevision(party.id, party.revision);
-  }
-
   /** The draft the open order shows belongs to the bill on screen. It waits for the party's own
    * groups, since the screen decides from them whether its first line is a later addition. */
   #tableDraft(): WorkingOrderStore | null {
@@ -5813,52 +5760,6 @@ export class TillApp extends LitElement {
       this.#tableReads.groupsReadFor === party
       ? sync.store
       : null;
-  }
-
-  #billRevisions(): BillRevisions {
-    const own = this.orderParty;
-    return own === null ? {} : { expectedPartyRevision: own.revision, partyId: own.id };
-  }
-
-  /**
-   * Another device changed a party this screen was acting on. The floor, the order and the bills are
-   * read again and the message says what changed; the command is not sent again on its own, because
-   * the person has to see the new state and decide. Nothing is said once `live` is false.
-   */
-  async #onPartyOutOfDate(
-    error: unknown,
-    live: () => boolean = () => true,
-    say: (said: CounterError) => void = (said) => {
-      this.errorKey = said;
-    },
-  ): Promise<void> {
-    const named = (error as { partyId?: unknown }).partyId;
-    const before = this.tables;
-    const shown = this.#tableMenuActive() ? this.orderParty : null;
-    const was =
-      typeof named === "string" && named !== shown?.id
-        ? partyOf(before, named)
-        : (shown ?? undefined);
-    if (this.#tableMenuActive()) await this.#tableReads.reloadOrder();
-    else await this.#tableReads.reloadTables();
-    if (!live()) return;
-    say(
-      was === undefined
-        ? { code: "party.out_of_date" }
-        : { partyChanged: describePartyChange(was, before, this.tables) },
-    );
-  }
-
-  async #onTableRefusal(
-    error: unknown,
-    live?: () => boolean,
-    words: (error: unknown) => CounterError = tableWriteError,
-  ): Promise<void> {
-    if (isPartyOutOfDate(error)) {
-      await this.#onPartyOutOfDate(error, live);
-      return;
-    }
-    this.errorKey = words(error);
   }
 
   readonly #lateSend = new TillLateSend(this.#openingHost, this.#store, {
@@ -5923,67 +5824,9 @@ export class TillApp extends LitElement {
    * how much, with the offer to give that back first. */
   #lineOrExcessError(error: unknown, cause: "line" | "send"): CounterError {
     return (error as { code?: unknown } | undefined)?.code === "bill.received_exceeds_total"
-      ? this.#excessOnBill(billWriteError(error, cause), error)
+      ? this.#tableChecks.excessOnBill(billWriteError(error, cause), error)
       : lineWriteError(error);
   }
-
-  async #partyRequest(
-    party: TableParty,
-    revision: number,
-    request: (command: GroupCommand) => Promise<{ revision: number }>,
-    current: () => boolean = () => true,
-  ): Promise<number> {
-    const answer = await request({
-      submissionId: crypto.randomUUID(),
-      expectedPartyRevision: revision,
-    });
-    if (current()) this.#notePartyRevision(party.id, answer.revision);
-    return answer.revision;
-  }
-
-  readonly #billRequests = tableBillRequests(
-    () => this.api,
-    this.#partyRequest.bind(this),
-    this.#box.resend.bind(this.#box),
-    ({ api, session }) => this.isConnected && this.api === api && this.#operatorSession === session,
-  );
-
-  async #onRequestBill(event: Event): Promise<void> {
-    const { requested } = (event as CustomEvent<{ requested: boolean }>).detail;
-    const party = this.orderParty;
-    if (party === null || this.groupCommandBusy) return;
-    const sent = this.#sentNow();
-    const live = () => sent.session === this.#operatorSession;
-    this.groupCommandBusy = true;
-    this.errorKey = undefined;
-    try {
-      await this.#billRequests.send(party, requested, live);
-      if (this.#hasLeftParty(party.id, sent)) return;
-      await this.#tableReads.retakePartyFromFloor();
-    } catch (error) {
-      if (this.#hasLeftParty(party.id, sent)) return;
-      if (isNetworkFailure(error)) {
-        await this.#tableReads.retakePartyFromFloor();
-        if (this.#hasLeftParty(party.id, sent)) return;
-      }
-      await this.#onTableRefusal(error, live);
-    } finally {
-      this.groupCommandBusy = false;
-    }
-  }
-
-  readonly #floorJobSettled: FloorJobSettled = async ({ api, session }, partyId, answer) => {
-    const current = () => this.isConnected && api === this.api && session === this.#operatorSession;
-    if (!current()) return;
-    const read = this.#floorRead.refresh();
-    const showing = () => this.orderParty?.id === partyId && this.#orderScreenShown();
-    if (answer === undefined || !showing()) await read;
-    if (answer === undefined || !current()) return;
-    this.#notePartyRevision(partyId, answer.revision);
-    if (answer.items !== null)
-      this.#printBill.takeServed(partyId, answer.items, answer.sent, answer.revision);
-    await Promise.all([read, showing() ? this.#tableReads.loadTabLines() : undefined]);
-  };
 
   /** Once the basket shows the order as it now is, focus goes back to the Cancel of the dish the
    * Counter's Cancel sheet `open` was for while the dish is still listed; otherwise, as `wt-dialog`
@@ -6082,7 +5925,7 @@ export class TillApp extends LitElement {
           noteRevisions: ({ revision, partyRevision }) => {
             if (this.activeTabId === sync.billId && revision > this.tabRevision)
               this.tabRevision = revision;
-            this.#notePartyRevision(sync.partyId, partyRevision);
+            this.#tableChecks.notePartyRevision(sync.partyId, partyRevision);
           },
           reread: () => this.#tableReads.loadLinesAndBills(),
         },
@@ -6124,111 +5967,32 @@ export class TillApp extends LitElement {
     this.renderRoot.querySelector<WtToast>("wt-toast[data-submitted-toast]")?.show();
   }
 
-  /** An excess refusal naming another bill of the party says that bill's label and carries its id,
-   * so Refund acts on that bill; one naming a bill the party does not list offers no Refund. */
-  #excessOnBill(said: CounterError, error: unknown): CounterError {
-    if (typeof said !== "object" || !("excess" in said)) return said;
-    const { billId } = refusedBillIn(error);
-    if (billId === undefined || billId === this.activeTabId) return said;
-    const bill = this.partyBills.find((each) => each.workingOrderId === billId);
-    if (bill === undefined) return { code: "bill.received_exceeds_total" };
-    return { ...said, billId, bill: billLabel(bill) };
-  }
-
   @state() private billEditConflicts: ActiveBillEditConflict | null = null;
 
-  #billComposition(billIds: string[]): BillComposition | null {
-    const billId = this.activeTabId;
-    if (billId === undefined) return null;
-    const composition = this.#partyComposition(billIds);
-    return composition === null ? null : { ...composition, billId };
-  }
-
-  /** {@link #billComposition} for a party that may show no bill, which a split still acts on. */
-  #partyComposition(billIds: string[]): PartyComposition | null {
-    const party = this.orderParty;
-    if (party === null) return null;
-    const expectedEdits: BillEditExpected[] = [];
-    for (const id of [...new Set(billIds)].sort()) {
-      const edit = this.#billChoiceEdit(id);
-      if (edit === null) return null;
-      expectedEdits.push(edit);
-    }
-    return {
-      api: this.api,
-      session: this.#operatorSession,
-      visit: this.#orderVisit,
-      sync: this.#draftSync,
-      sent: this.#sentNow(),
-      partyId: party.id,
-      billId: this.activeTabId,
-      revisions: this.#billRevisions(),
-      expectedEdits,
-    };
-  }
-
-  #billCompositionCurrent(asked: PartyComposition): boolean {
-    return (
-      this.api === asked.api &&
-      this.#operatorSession === asked.session &&
-      this.#draftSync === asked.sync &&
-      !this.#hasLeftParty(asked.partyId, asked.sent) &&
-      this.orderParty?.id === asked.partyId &&
-      this.activeTabId === asked.billId
-    );
-  }
-
-  #billCompositionUnchanged(asked: PartyComposition): boolean {
-    if (!this.#billCompositionCurrent(asked) || this.#orderVisit !== asked.visit) return false;
-    if (asked.expectedEdits.every((edit) => this.#billChoiceCurrent(edit))) return true;
-    this.errorKey = { code: "draft.out_of_date" };
-    return false;
-  }
-
-  /** The label of the bill among `billIds` a refusal names, when that is not the bill on screen: the
-   * code's own words speak of "this order" or "this bill", and those read as the bill on screen. */
-  #refusedBill(
-    error: unknown,
-    billIds: readonly string[],
-    codes: ReadonlySet<string>,
-  ): string | undefined {
-    const refused = error as { code?: unknown; workingOrderId?: unknown } | undefined;
-    const billId = refused?.workingOrderId;
-    if (
-      typeof billId !== "string" ||
-      !billIds.includes(billId) ||
-      billId === this.activeTabId ||
-      typeof refused?.code !== "string" ||
-      !codes.has(refused.code)
-    )
-      return undefined;
-    const bill = this.partyBills.find((each) => each.workingOrderId === billId);
-    return bill === undefined ? undefined : billLabel(bill);
-  }
-
-  #finishCurrent(composition: BillComposition): boolean {
-    return (
-      this.isConnected &&
-      this.#billCompositionCurrent(composition) &&
-      this.#orderVisit === composition.visit
-    );
-  }
-
-  async #onTableClosed(partyId: string, visit: number, sent: Sent): Promise<void> {
-    // Logout and a server switch leave `orderParty` set; a server switch leaves `#orderVisit` too,
-    // so without this `#leaveTable` would unlock the till.
-    // Unlike #hasLeftParty, an open under way does not drop the answer: an open that fails would
-    // leave the finished party on screen.
-    if (sent.session !== this.#operatorSession || this.orderParty?.id !== partyId) return;
-    if (!this.#leftSince(visit)) {
-      this.#leaveTable();
-      return;
-    }
-    this.#forgetParty();
-    await this.#floorRead.refresh();
-  }
-
   readonly #billActionHost = this.#createBillActionHost(this);
+
+  readonly #tableChecks = this.#createTableChecks(this);
+  #createTableChecks(app: TillApp) {
+    return new TableActionChecks(this.#billActionHost, this.#openingHost, {
+      get shownOnVisit() {
+        return app.#shownOnVisit;
+      },
+      get tableOpensPending() {
+        return app.#tableOpener.tableOpensPending;
+      },
+      get currentOrders() {
+        return app.currentOrders;
+      },
+      get groupCommandBusy() {
+        return app.groupCommandBusy;
+      },
+      set groupCommandBusy(value) {
+        app.groupCommandBusy = value;
+      },
+      forgetParty: () => app.#forgetParty(),
+      takeServed: (...args) => app.#printBill.takeServed(...args),
+    });
+  }
 
   readonly #paymentChecks = this.#createPaymentChecks(this);
   #createPaymentChecks(app: TillApp) {
@@ -6245,7 +6009,7 @@ export class TillApp extends LitElement {
       equipmentFlow: app.#equipmentFlow,
       payResults: app.#payResults,
       counterExpectedEdit: app.#counterExpectedEdit.bind(app),
-      billRevisions: app.#billRevisions.bind(app),
+      billRevisions: app.#tableChecks.billRevisions.bind(app.#tableChecks),
       unsentOnScreen: app.#unsentOnScreen.bind(app),
       saidInDialog: app.#saidInDialog.bind(app),
       hasLeftCounterOrder: app.#hasLeftCounterOrder.bind(app),
@@ -6480,16 +6244,16 @@ export class TillApp extends LitElement {
       },
       askDifferentPeople: (...args) => app.#differentPeople.ask(...args),
       askStoredDeadEnds: (...args) => app.#stationChoices.askStoredDeadEnds(...args),
-      billChoiceEdit: (...args) => app.#billChoiceEdit(...args),
-      billChoiceMatches: (...args) => app.#billChoiceMatches(...args),
+      billChoiceEdit: (...args) => app.#tableChecks.billChoiceEdit(...args),
+      billChoiceMatches: (...args) => app.#tableChecks.billChoiceMatches(...args),
       billPayingNow: (id) => app.#billPayingNow(id),
       chooseBill: (...args) => app.#tableReads.chooseBill(...args),
-      excessOnBill: (...args) => app.#excessOnBill(...args),
-      finishCurrent: (...args) => app.#finishCurrent(...args),
-      hasLeftOrder: (...args) => app.#hasLeftOrder(...args),
+      excessOnBill: (...args) => app.#tableChecks.excessOnBill(...args),
+      finishCurrent: (...args) => app.#tableChecks.finishCurrent(...args),
+      hasLeftOrder: (...args) => app.#tableChecks.hasLeftOrder(...args),
       leaveTable: (...args) => app.#leaveTable(...args),
       loadLinesAndBills: (...args) => app.#tableReads.loadLinesAndBills(...args),
-      notePartyRevision: (...args) => app.#notePartyRevision(...args),
+      notePartyRevision: (...args) => app.#tableChecks.notePartyRevision(...args),
       payPanelInset: (billId) => app.#payOrderPanePlacement({ billId }).start,
       orderScreenShown: (...args) => app.#orderScreenShown(...args),
       ownBillsChange: (...args) => app.#tableReads.ownBillsChange(...args),
@@ -6497,7 +6261,7 @@ export class TillApp extends LitElement {
       recoverSettlingEdit: (...args) => app.#recoverSettlingEdit(...args),
       refreshAfterWrite: (...args) => app.#refreshAfterWrite(...args),
       refreshFloor: (...args) => app.#floorRead.refresh(...args),
-      refusedBill: (...args) => app.#refusedBill(...args),
+      refusedBill: (...args) => app.#tableChecks.refusedBill(...args),
       reloadOrder: (...args) => app.#tableReads.reloadOrder(...args),
       reloadTables: (...args) => app.#tableReads.reloadTables(...args),
       rememberOrderParty: (...args) => app.#tableReads.rememberOrderParty(...args),
@@ -6590,20 +6354,20 @@ export class TillApp extends LitElement {
       set finishRefused(value: boolean) {
         app.finishRefused = value;
       },
-      billChoiceCurrent: (...args) => app.#billChoiceCurrent(...args),
-      billComposition: (...args) => app.#billComposition(...args),
-      billCompositionCurrent: (...args) => app.#billCompositionCurrent(...args),
-      billCompositionUnchanged: (...args) => app.#billCompositionUnchanged(...args),
-      hasLeftParty: (...args) => app.#hasLeftParty(...args),
+      billChoiceCurrent: (...args) => app.#tableChecks.billChoiceCurrent(...args),
+      billComposition: (...args) => app.#tableChecks.billComposition(...args),
+      billCompositionCurrent: (...args) => app.#tableChecks.billCompositionCurrent(...args),
+      billCompositionUnchanged: (...args) => app.#tableChecks.billCompositionUnchanged(...args),
+      hasLeftParty: (...args) => app.#tableChecks.hasLeftParty(...args),
       holdRefusal: (...args) => app.#holdRefusal(...args),
       loadBillBalance: (...args) => app.#tableReads.loadBillBalance(...args),
       loadPartyBills: app.#tableReads.loadPartyBills.bind(app.#tableReads),
       loadTabLines: (...args) => app.#tableReads.loadTabLines(...args),
-      onPartyOutOfDate: (...args) => app.#onPartyOutOfDate(...args),
-      onTableClosed: (...args) => app.#onTableClosed(...args),
+      onPartyOutOfDate: (...args) => app.#tableChecks.onPartyOutOfDate(...args),
+      onTableClosed: (...args) => app.#tableChecks.onTableClosed(...args),
       onTableRefusal: (...args: Parameters<TableBillActionsHost["onTableRefusal"]>) =>
-        app.#onTableRefusal(...args),
-      partyRequest: (...args) => app.#partyRequest(...args),
+        app.#tableChecks.onTableRefusal(...args),
+      partyRequest: (...args) => app.#tableChecks.partyRequest(...args),
       payInvoiceFacts: (...args) => app.#payInvoiceFacts(...args),
       refreshBillDraft: (...args) => app.#tableDraftFlow.refresh(...args),
       rereadBillDraftNow: () => app.#tableDraftFlow.rereadNow(),
@@ -6611,7 +6375,7 @@ export class TillApp extends LitElement {
         app.#tableReads.rereadAmounts(...args),
       resend: app.#box.resend.bind(app.#box),
       retakePartyFromFloor: (...args) => app.#tableReads.retakePartyFromFloor(...args),
-      sentNow: (...args) => app.#sentNow(...args),
+      sentNow: (...args) => app.#tableChecks.sentNow(...args),
       closePayForBill: (billId) => {
         if (app.billPaying?.surface === "table" && app.billPaying.billId === billId)
           app.#closeBillPaying();
@@ -6737,7 +6501,7 @@ export class TillApp extends LitElement {
       openLateSend: (asked, purpose, retry, remove) =>
         app.#lateSend.openLateSend(asked, purpose, retry, remove),
       removeDraftLines: (store, listed) => app.#removeDraftLines(store, listed),
-      hasLeftOrder: (orderId, visit) => app.#hasLeftOrder(orderId, visit),
+      hasLeftOrder: (orderId, visit) => app.#tableChecks.hasLeftOrder(orderId, visit),
       reloadTables: () => app.#tableReads.reloadTables(),
       retakePartyFromFloor: () => app.#tableReads.retakePartyFromFloor(),
       loadTabLines: () => app.#tableReads.loadTabLines(),
@@ -6748,17 +6512,18 @@ export class TillApp extends LitElement {
       draftRefusal: (refusal) => app.#tableDraftFlow.refusal(refusal),
       tableBillDining: (billId) => app.#dining.tableBillDining(billId),
       rereadAmounts: (orderId, visit) => app.#tableReads.rereadAmounts(orderId, visit),
-      onPartyOutOfDate: (error, live) => app.#onPartyOutOfDate(error, live),
+      onPartyOutOfDate: (error, live) => app.#tableChecks.onPartyOutOfDate(error, live),
       lineOrExcessError: (error, cause) => app.#lineOrExcessError(error, cause),
-      notePartyRevision: (partyId, revision) => app.#notePartyRevision(partyId, revision),
+      notePartyRevision: (partyId, revision) =>
+        app.#tableChecks.notePartyRevision(partyId, revision),
       showTicket: (billId, issued, settlement) => app.#showTicket(billId, issued, settlement),
       chooseBill: (billId) => app.#tableReads.chooseBill(billId),
       rememberOrderParty: () => app.#tableReads.rememberOrderParty(),
-      billChoiceCurrent: (expected) => app.#billChoiceCurrent(expected),
-      billComposition: (billIds) => app.#billComposition(billIds),
+      billChoiceCurrent: (expected) => app.#tableChecks.billChoiceCurrent(expected),
+      billComposition: (billIds) => app.#tableChecks.billComposition(billIds),
       discountsOn: (billId, counter) => app.#discountsOn(billId, counter),
       loadLinesAndBills: () => app.#tableReads.loadLinesAndBills(),
-      noteBillParty: (party) => app.#noteBillParty(party),
+      noteBillParty: (party) => app.#tableChecks.noteBillParty(party),
       recoverSettlingEdit: (billId, error, surface, current, wording) =>
         app.#recoverSettlingEdit(billId, error, surface, current, wording),
       refreshBillDraft: () => app.#tableDraftFlow.refresh(),
@@ -6820,21 +6585,22 @@ export class TillApp extends LitElement {
       set servedCommand(value) {
         app.servedCommand = value;
       },
-      onPartyOutOfDate: (error) => app.#onPartyOutOfDate(error),
+      onPartyOutOfDate: (error) => app.#tableChecks.onPartyOutOfDate(error),
       retakePartyFromFloor: () => app.#tableReads.retakePartyFromFloor(),
       loadTabLines: () => app.#tableReads.loadTabLines(),
       lineOrExcessError: (error, cause) => app.#lineOrExcessError(error, cause),
       refuseWithGroupsUnread: () => app.#tableReads.refuseWithGroupsUnread(),
-      notePartyRevision: (partyId, revision) => app.#notePartyRevision(partyId, revision),
-      billChoiceCurrent: (expected) => app.#billChoiceCurrent(expected),
-      billComposition: (billIds) => app.#billComposition(billIds),
-      billCompositionCurrent: (composition) => app.#billCompositionCurrent(composition),
-      billChoiceEdit: (billId) => app.#billChoiceEdit(billId),
+      notePartyRevision: (partyId, revision) =>
+        app.#tableChecks.notePartyRevision(partyId, revision),
+      billChoiceCurrent: (expected) => app.#tableChecks.billChoiceCurrent(expected),
+      billComposition: (billIds) => app.#tableChecks.billComposition(billIds),
+      billCompositionCurrent: (composition) => app.#tableChecks.billCompositionCurrent(composition),
+      billChoiceEdit: (billId) => app.#tableChecks.billChoiceEdit(billId),
       orderScreenShown: () => app.#orderScreenShown(),
       takeServedFromMealEnd: (partyId, items, sent, answer) =>
         app.#printBill.takeServed(partyId, items, sent, answer),
       partyRequest: (party, revision, request, current) =>
-        app.#partyRequest(party, revision, request, current),
+        app.#tableChecks.partyRequest(party, revision, request, current),
     });
   }
 
@@ -6915,13 +6681,14 @@ export class TillApp extends LitElement {
       set errorKey(value: CounterError | undefined) {
         app.errorKey = value;
       },
-      finishCurrent: (composition) => app.#finishCurrent(composition),
-      billComposition: (billIds) => app.#billComposition(billIds),
-      billCompositionUnchanged: (composition) => app.#billCompositionUnchanged(composition),
-      hasLeftParty: (partyId, sent) => app.#hasLeftParty(partyId, sent),
-      onTableRefusal: (error, live) => app.#onTableRefusal(error, live),
+      finishCurrent: (composition) => app.#tableChecks.finishCurrent(composition),
+      billComposition: (billIds) => app.#tableChecks.billComposition(billIds),
+      billCompositionUnchanged: (composition) =>
+        app.#tableChecks.billCompositionUnchanged(composition),
+      hasLeftParty: (partyId, sent) => app.#tableChecks.hasLeftParty(partyId, sent),
+      onTableRefusal: (error, live) => app.#tableChecks.onTableRefusal(error, live),
       refreshBillDraft: () => app.#tableDraftFlow.refresh(),
-      onTableClosed: (partyId, visit, sent) => app.#onTableClosed(partyId, visit, sent),
+      onTableClosed: (partyId, visit, sent) => app.#tableChecks.onTableClosed(partyId, visit, sent),
       rereadAmounts: (orderId, visit) => app.#tableReads.rereadAmounts(orderId, visit),
       loadPartyBills: () => app.#tableReads.loadPartyBills(),
       paymentBillLabel: (billId) => app.#paymentBillLabel(billId),
@@ -7030,16 +6797,16 @@ export class TillApp extends LitElement {
       openCounterCancellation: (target) => app.#itemCancellation.openCounter(target),
       counterStillAdjustable: (open) => app.#counterStillAdjustable(open),
       counterOrderCurrent: (open) => app.#itemCancellation.counterOrderCurrent(open),
-      billComposition: (billIds) => app.#billComposition(billIds),
-      billCompositionCurrent: (bill) => app.#billCompositionCurrent(bill),
-      billCompositionUnchanged: (bill) => app.#billCompositionUnchanged(bill),
+      billComposition: (billIds) => app.#tableChecks.billComposition(billIds),
+      billCompositionCurrent: (bill) => app.#tableChecks.billCompositionCurrent(bill),
+      billCompositionUnchanged: (bill) => app.#tableChecks.billCompositionUnchanged(bill),
       hasLeftCounterOrder: (id, session) => app.#hasLeftCounterOrder(id, session),
-      hasLeftOrder: (id, visit) => app.#hasLeftOrder(id, visit),
+      hasLeftOrder: (id, visit) => app.#tableChecks.hasLeftOrder(id, visit),
       reloadCounterOrder: (id, visit) => app.#loading.reloadCounterOrder(id, visit),
       rereadAmounts: (id, visit) => app.#tableReads.rereadAmounts(id, visit),
       counterExpectedEdit: (id) => app.#counterExpectedEdit(id),
       resend: (send, signal, live) => app.#box.resend(send, signal, live),
-      noteBillParty: (party) => app.#noteBillParty(party),
+      noteBillParty: (party) => app.#tableChecks.noteBillParty(party),
       showTicket: (id, issued, settlement) => app.#showTicket(id, issued, settlement),
       releaseCounterOrder: (id) => app.#releaseCounterOrder(id),
       refreshHeldAfterSale: () => app.#refreshAfterWrite("held", "refresh.held_after_sale"),
@@ -7136,15 +6903,17 @@ export class TillApp extends LitElement {
       setResult: (result) => {
         app.result = result;
       },
-      billComposition: (billIds) => app.#billComposition(billIds),
-      billCompositionCurrent: (composition) => app.#billCompositionCurrent(composition),
-      billCompositionUnchanged: (composition) => app.#billCompositionUnchanged(composition),
-      hasLeftOrder: (billId, visit) => app.#hasLeftOrder(billId, visit),
+      billComposition: (billIds) => app.#tableChecks.billComposition(billIds),
+      billCompositionCurrent: (composition) => app.#tableChecks.billCompositionCurrent(composition),
+      billCompositionUnchanged: (composition) =>
+        app.#tableChecks.billCompositionUnchanged(composition),
+      hasLeftOrder: (billId, visit) => app.#tableChecks.hasLeftOrder(billId, visit),
       hasLeftCounterOrder: (billId, session) => app.#hasLeftCounterOrder(billId, session),
       refundMethodAllowed: (row) => app.#refundMethodAllowed(row),
       counterStillAdjustable: (open) => app.#counterStillAdjustable(open),
       resend: (send, signal, live) => app.#box.resend(send, signal, live),
-      notePartyRevision: (partyId, revision) => app.#notePartyRevision(partyId, revision),
+      notePartyRevision: (partyId, revision) =>
+        app.#tableChecks.notePartyRevision(partyId, revision),
       showTicket: (billId, issued, settlement) => app.#showTicket(billId, issued, settlement),
       reloadCounterOrder: (billId, session) => app.#loading.reloadCounterOrder(billId, session),
       heldOrders: () => app.heldOrders,
@@ -7207,60 +6976,6 @@ export class TillApp extends LitElement {
 
   #orderPartyTitle(): string {
     return this.orderParty === null ? "" : partyTitle(this.orderParty, this.tables);
-  }
-
-  #tableBillEdits(): BillEditExpected[] {
-    if (!this.#draftReady) return [];
-    const ids = new Set([
-      ...(this.activeTabId === undefined ? [] : [this.activeTabId]),
-      ...this.partyBills.map((bill) => bill.workingOrderId),
-      ...(this.currentOrders?.groups.flatMap((group) =>
-        group.rows.map((row) => row.workingOrderId),
-      ) ?? []),
-    ]);
-    return [...ids].sort().flatMap((id) => {
-      const edit = this.#draftSync?.expectedEditFor(id);
-      return edit == null ? [] : [edit];
-    });
-  }
-
-  #billChoiceEdit(billId: string): BillEditExpected | null {
-    const edit = this.#knownBillEdit(billId);
-    if (edit === null) this.errorKey = { code: "draft.out_of_date" };
-    return edit;
-  }
-
-  #knownBillEdit(billId: string): BillEditExpected | null {
-    const sync = this.#draftSync;
-    const ready = sync?.partyId === this.orderParty?.id && this.#draftReady;
-    return (ready ? sync?.expectedEditFor(billId) : null) ?? null;
-  }
-
-  #billChoiceCurrent(expected: BillEditExpected): boolean {
-    const current = this.#billChoiceEdit(expected.billId);
-    return (
-      current !== null &&
-      current.editorVersion === expected.editorVersion &&
-      current.draftId === expected.draftId &&
-      current.draftRevision === expected.draftRevision
-    );
-  }
-
-  #billEditIfReady(billId: string): BillEditExpected | null {
-    const sync = this.#draftSync;
-    return this.#draftReady && sync?.partyId === this.orderParty?.id
-      ? (sync?.expectedEditFor(billId) ?? null)
-      : null;
-  }
-
-  #billChoiceMatches(expected: BillEditExpected): boolean {
-    const current = this.#billEditIfReady(expected.billId);
-    return (
-      current != null &&
-      current.editorVersion === expected.editorVersion &&
-      current.draftId === expected.draftId &&
-      current.draftRevision === expected.draftRevision
-    );
   }
 
   async #onReprintBill(event: Event): Promise<void> {
@@ -7414,16 +7129,16 @@ export class TillApp extends LitElement {
     } catch (error) {
       const tip = checkWording("tip");
       if (
-        !this.#hasLeftOrder(billId, visit) &&
+        !this.#tableChecks.hasLeftOrder(billId, visit) &&
         !this.#billDiscounts.ask(error, { counter: false, wording: tip })
       )
-        await this.#onTableRefusal(error);
+        await this.#tableChecks.onTableRefusal(error);
     } finally {
       limit.done();
       this.overpaidBusy = false;
     }
     if (kept?.status === "settled") void this.#documentDelivery.printOwedReceipt(billId);
-    if (!this.#hasLeftOrder(billId, visit))
+    if (!this.#tableChecks.hasLeftOrder(billId, visit))
       await this.#tableReads.rereadAmounts(billId, visit, kept);
   }
 
@@ -7634,7 +7349,7 @@ export class TillApp extends LitElement {
         if (outstanding !== undefined && !this.#hasLeftCounterOrder(open.billId, open.visit))
           this.#sayBillPayments(outstanding);
       }
-    } else if (!this.#hasLeftOrder(open.billId, open.visit)) {
+    } else if (!this.#tableChecks.hasLeftOrder(open.billId, open.visit)) {
       await this.#tableReads.rereadAmounts(open.billId, open.visit, balance);
     }
   }
@@ -7747,7 +7462,8 @@ export class TillApp extends LitElement {
     }
     const bill = this.partyBills.find((row) => row.workingOrderId === billId);
     const found = this.collectionBill?.workingOrderId === billId ? this.collectionBill : undefined;
-    const edit = surface === "table" && bill !== undefined ? this.#knownBillEdit(billId) : null;
+    const edit =
+      surface === "table" && bill !== undefined ? this.#tableChecks.knownBillEdit(billId) : null;
     return {
       fromCopy: surface === "table" && bill?.fromCopy === true,
       label: bill && billLabel(bill),
@@ -7790,7 +7506,7 @@ export class TillApp extends LitElement {
       (open.found !== undefined ||
         (open.surface === "counter"
           ? !this.#hasLeftCounterOrder(billId, open.visit)
-          : !this.#hasLeftOrder(billId, open.visit)));
+          : !this.#tableChecks.hasLeftOrder(billId, open.visit)));
     try {
       const ticket = await api.getFiledTicket(billId);
       if (current())
@@ -7863,7 +7579,7 @@ export class TillApp extends LitElement {
       ),
       asked,
       open.expectedEdit,
-      quote?.revisions ?? (open.surface === "table" ? this.#billRevisions() : {}),
+      quote?.revisions ?? (open.surface === "table" ? this.#tableChecks.billRevisions() : {}),
     );
     // Named now: a tap while the card is out may change the phone's reader before the answer.
     const ready = this.handheldMode
@@ -8530,9 +8246,9 @@ export class TillApp extends LitElement {
         .pendingDraftSave=${this.#tableDraftFlow.pendingFloorDraft}
         .canCollectFloorJobs=${!signingIn && this.capabilities.includes("hand-over-orders")}
         .canPayFloorJobs=${!signingIn && this.#canPayFromFloor()}
-        .floorBillRequest=${this.#billRequests.fromFloor}
+        .floorBillRequest=${this.#tableChecks.billRequests.fromFloor}
         .hasFloorDraft=${this.#billNavigation.hasFloorDraft}
-        .floorJobSettled=${this.#floorJobSettled}
+        .floorJobSettled=${this.#tableChecks.floorJobSettled}
         .handheld=${this.#handheld()}
         .viewMemory=${this.#floorViewChoices()}
       ></till-floor-screen>`;
@@ -8590,7 +8306,7 @@ export class TillApp extends LitElement {
       .zones=${this.zones}
       .counterZoneId=${this.counterServiceZoneId}
       .orderId=${this.activeTabId}
-      .billEdits=${this.#tableBillEdits()}
+      .billEdits=${this.#tableChecks.tableBillEdits()}
       .billEdit=${this.#draftReady ? (this.#draftSync?.expectedEdit ?? null) : null}
       .discountRemoving=${this.#billDiscounts.removing}
       .routingRevision=${this.#tableDraftSend.draftRoutingRevision(draft)}
@@ -8737,7 +8453,7 @@ export class TillApp extends LitElement {
           .zones=${this.zones}
           .counterZoneId=${this.counterServiceZoneId}
           .orderId=${this.activeTabId}
-          .billEdits=${this.#tableBillEdits()}
+          .billEdits=${this.#tableChecks.tableBillEdits()}
           .billEdit=${this.#draftReady ? (this.#draftSync?.expectedEdit ?? null) : null}
           .discountRemoving=${this.#billDiscounts.removing}
           .routingRevision=${this.#tableDraftSend.draftRoutingRevision(draft)}
@@ -9318,7 +9034,7 @@ export class TillApp extends LitElement {
         @end-meal=${(event: Event) => void this.#printBill.onEndMeal(event)}
         @meal-end-declined=${(event: CustomEvent<MealEndDeclinedDetail>) => this.#printBill.onDeclined(event.detail)}
         @split-after-print-bill=${(event: Event) => this.#cancelCredit.open(event)}
-        @request-bill=${(event: Event) => void this.#onRequestBill(event)}
+        @request-bill=${(event: Event) => void this.#tableChecks.onRequestBill(event)}
         @take-payment=${(event: Event) => void this.#billNavigation.onSwitchBill(event)}
         @switch-bill=${(event: Event) => void this.#billNavigation.onSwitchBill(event)}
         @new-bill=${(event: CustomEvent<{ menu?: boolean; pick?: MenuPick }>) => void this.#billNavigation.onNewBill(event.detail?.menu, event.detail?.pick)}
