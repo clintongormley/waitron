@@ -32,6 +32,7 @@ import { type OrderStateCounts, readOrderProgress } from "./order-state-counts.j
 import { runServiceCommand, readDeferredBillIds } from "./parties.js";
 import { enqueueCollectionTicket } from "./receipt-print.js";
 import { readIssuedSales } from "./sale-due.js";
+import { issueIfFullyPaid } from "./bill-payment-settlement.js";
 import { hasInvoice, sentUnpaidCounterOrder, withSentOrderOpen } from "./sent-order-open.js";
 import { stillMovable } from "./station-move.js";
 import { readInvoiceNumbers } from "./stored-order-lines.js";
@@ -150,13 +151,13 @@ interface CounterRoundRequest extends OrderEditAuthority {
 
 export function sendCounterRound(
   tx: Transaction,
-  deps: Pick<TillSaleDeps, "admission">,
+  deps: TillSaleDeps,
   cfg: DeviceRequestConfig,
   id: string,
   request: CounterRoundRequest,
   wire: { lines: unknown; lateSend: unknown; customItemApprover: string | undefined },
   attendance?: OrderAttendance,
-): Promise<PlaceOrderResult & { revision: number }> {
+): Promise<{ id: string; status: "placed" | "settled"; revision: number }> {
   const { operatorId, submissionId, revision, expectedEdit } = request;
   return runServiceCommand(
     tx,
@@ -203,7 +204,7 @@ export function sendCounterRound(
       }
       await refuseBillPaymentInFlight(tx, id, "placed");
       await refusePendingItemsPayment(tx, [id]);
-      return withSentOrderOpen(
+      const savedRevision = await withSentOrderOpen(
         tx,
         id,
         async () => {
@@ -247,10 +248,19 @@ export function sendCounterRound(
             (name !== null && !current.billName);
           const saved = await countEdit(tx, id, revision, edited, chargesUnchanged);
           if (edited) await captureOrderEdit(tx, attendance, id, operatorId, saved, "save", at);
-          return { id, status: "placed" as const, revision: saved };
+          return saved;
         },
         true,
       );
+      const invoice =
+        !request.saveOnly || request.lines.length === 0
+          ? await issueIfFullyPaid(tx, deps, cfg, id, operatorId)
+          : null;
+      return {
+        id,
+        status: invoice ? ("settled" as const) : ("placed" as const),
+        revision: savedRevision,
+      };
     },
     cfg.madeHereSink,
   );

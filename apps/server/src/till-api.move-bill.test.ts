@@ -1536,7 +1536,7 @@ it("sends a saved Counter addition when moving the order to a table", async () =
   });
   await placeOrder(deps, venue.cfg, id, venue.operatorId);
   await inTx(venue, (tx) =>
-    saveCounterAddition(tx, venue.cfg, venue.operatorId, id, venue.offerFor("Croquettes")),
+    saveCounterAddition(tx, venue, venue.operatorId, id, venue.offerFor("Croquettes")),
   );
   const stamps = () =>
     venue.db.all(

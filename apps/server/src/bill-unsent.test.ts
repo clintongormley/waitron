@@ -415,7 +415,7 @@ describe("unsent dishes block new payments on their own bill", () => {
   );
 });
 
-it("blocks Pay and receipt checks with a saved Counter addition and allows a separate check after Send", async () => {
+it("blocks Pay and receipt checks with a saved Counter addition and issues on Send", async () => {
   const id = randomUUID();
   const { zoneId } = await inTx(venue, (tx) =>
     offerProducts(tx, { zone: "counter", paidWhen: "ticket_then_pay" }),
@@ -430,7 +430,7 @@ it("blocks Pay and receipt checks with a saved Counter addition and allows a sep
   });
   await placeOrder(fiscal, venue.cfg, id, venue.operatorId);
   const { revision } = await inTx(venue, (tx) =>
-    saveCounterAddition(tx, venue.cfg, venue.operatorId, id, menuItemId),
+    saveCounterAddition(tx, venue, venue.operatorId, id, menuItemId),
   );
   const pay = await send(
     venue.app,
@@ -479,7 +479,8 @@ it("blocks Pay and receipt checks with a saved Counter addition and allows a sep
     lines: [{ menuItemId, workingOrderLineId: addition!.id, quantity: "1" }],
   });
   expect(result.json).toMatchObject({ revision: revision + 1 });
-  expect(await issue()).toMatchObject({ total: "36.00" });
+  expect(fiscalRecordCount(venue, id)).toBe(1);
+  expect(await issue()).toBeNull();
 });
 
 it("allows payment for a table course already sent on hold", async () => {

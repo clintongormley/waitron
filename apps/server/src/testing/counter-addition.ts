@@ -3,12 +3,13 @@ import { workingOrders, type Transaction } from "@waitron/db";
 import { eq } from "drizzle-orm";
 import { readBillEditState } from "../bill-editing.js";
 import { sendCounterRound } from "../working-order-counter.js";
+import type { TillSaleDeps } from "../working-order-context.js";
 import type { DeviceRequestConfig } from "../trading-context.js";
 import { testTradingAdmission } from "./trading-admission.js";
 
 export async function saveCounterAddition(
   tx: Transaction,
-  cfg: DeviceRequestConfig,
+  venue: Pick<TillSaleDeps, "db" | "backend" | "clock"> & { cfg: DeviceRequestConfig },
   operatorId: string,
   id: string,
   menuItemId: string,
@@ -20,8 +21,8 @@ export async function saveCounterAddition(
   const lines = [{ menuItemId, quantity: "1" }];
   return sendCounterRound(
     tx,
-    { admission: testTradingAdmission() },
-    cfg,
+    { db: venue.db, backend: venue.backend, clock: venue.clock, admission: testTradingAdmission() },
+    venue.cfg,
     id,
     {
       lines,

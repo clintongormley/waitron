@@ -1089,7 +1089,7 @@ it("refuses Pay later without issuing a receipt for a saved Counter addition", a
   onTestFinished(() => set(null));
   const id = await t.counterOrder("placed");
   await inTx(venue, (tx) =>
-    saveCounterAddition(tx, venue.cfg, venue.operatorId, id, venue.offerFor("Tarta")),
+    saveCounterAddition(tx, venue, venue.operatorId, id, venue.offerFor("Tarta")),
   );
   const request = await t.requestFor(id, "36.00", null);
   expect(await refusedWithNothingWritten(() => t.close(request))).toMatchObject({

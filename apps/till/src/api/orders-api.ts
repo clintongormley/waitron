@@ -502,7 +502,7 @@ export class OrdersApi extends FloorApi {
   sendCounterRound(
     id: string,
     request: CounterRoundRequest,
-  ): Promise<PlaceOrderResult & { revision: number }> {
+  ): Promise<{ id: string; status: "placed" | "settled"; revision: number }> {
     return this.#request(`/api/working-orders/${id}/rounds`, "POST", request);
   }
   /**

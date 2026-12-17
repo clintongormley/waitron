@@ -7617,8 +7617,8 @@ Both requests carry the complete list of remaining additions. Omitting a saved a
 The zone check applies to new dishes. Sending an unchanged saved dish still checks availability and
 late orders. While additions remain, Pay, Pay for items and Pay later refuse `bill.unsent_dishes`.
 `issueHeldBill` waits even when money has moved. `readyToIssue` skips this check when
-`moneyMoved` is true or a refund has completed on a bill with a receipt. Sending the dishes does
-not itself run a receipt check.
+`moneyMoved` is true or a refund has completed on a bill with a receipt. After Send or an empty save, `issueIfFullyPaid` checks the bill once it is back at `placed`.
+If it issues the receipt, the round answers `settled`.
 
 The same file holds the second reopen. A placed order with no sale keeps its discounts held until
 its invoice, and crystallising them (`crystalliseBillDiscounts`,

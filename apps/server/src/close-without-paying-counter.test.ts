@@ -856,7 +856,7 @@ describe("the cancel ending on a Counter order", () => {
   it("closes a Counter order with a saved dish without sending its cancellation to the kitchen", async () => {
     const id = await payLaterOrder();
     await inTx(venue, (tx) =>
-      saveCounterAddition(tx, venue.cfg, venue.operator.personId, id, venue.counterItem("Paella")),
+      saveCounterAddition(tx, venue, venue.operator.personId, id, venue.counterItem("Paella")),
     );
     expect(await read(id)).toMatchObject({
       held: { dishes: [{ name: "Paella" }], cancelSlip: false },

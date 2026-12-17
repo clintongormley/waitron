@@ -883,7 +883,7 @@ describe("Pay for items on a sent Counter order", () => {
 
 it("refuses Pay for items before splitting a sent dish from an order with additions", async () => {
   const id = await sentOrder("Burger", "Paella");
-  await inTx(v, (tx) => saveCounterAddition(tx, v.cfg, OPERATOR, id, v.counterItem("Burger")));
+  await inTx(v, (tx) => saveCounterAddition(tx, v, OPERATOR, id, v.counterItem("Burger")));
   await expect(
     payInCash(id, [{ lineId: await lineOf(id, "Paella") }], "20.00"),
   ).rejects.toMatchObject({ code: "bill.unsent_dishes" });
