@@ -819,7 +819,7 @@ _Formerly entries spread across the old sections, C125 among them; part of A9._ 
   initial setup, including the producer guidance for `sif.producer_unset`, `software_producer.invalid`
   and `sif.producer_invalid`. In Setup’s restore screens, say when the master key is wrong even if
   the backup names no key (A1897 follow-up).
-  [Plan](superpowers/plans/2026-12-05-a1879-refusal-copy.md)
+  [Fiscal and Setup plan](superpowers/plans/2026-12-17-i-a1879-fiscal.md)
 
 - **Native speaker review** (bundle of 3, size S, needs a third party). [Detail](backlog/languages.md#bundle-native-speaker-review)
 
