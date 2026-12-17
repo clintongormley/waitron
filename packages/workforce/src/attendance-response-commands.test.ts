@@ -1713,6 +1713,24 @@ it("a whole-day request with the shift's clock-in and clock-out answers a rota q
     (await run((tx) => listPendingAttendanceQuestions(tx, personId))).map((q) => q.id),
   ).toEqual([questionId]);
 });
+it("keeps a till-use card on its own date even with a night shift pair", async () => {
+  const { questionId } = await tillUseDay();
+  await expect(
+    send(
+      await command({
+        action: "request",
+        questionId,
+        date: "2026-01-06",
+        reason: "Worked overnight",
+        changes: [
+          { target: { missingKind: "in" }, at: "2026-01-05T22:50:00Z", offsetMinutes: 60 },
+          { target: { missingKind: "out" }, at: "2026-01-06T02:00:00Z", offsetMinutes: 60 },
+        ],
+      }),
+    ),
+  ).rejects.toMatchObject({ code: "correction.invalid", params: { reason: "target_scope" } });
+});
+
 it.each([
   ["2026-01-05T22:50:00.000Z", false, 190],
   ["2026-01-05T22:50:00.000Z", true, 190],
@@ -1752,7 +1770,9 @@ it.each([
       params: { reason: "target_scope" },
     });
     const value = await request(at);
-    const result = await send(value);
+    await send(value);
+    const requests = await readRecordedEntries(suite.db, { personId });
+    expect(requests).toHaveLength(2);
     await send(await command({ action: "approve", itemId: value.commandId }), manager);
     expect(
       (await suite.db.select().from(timeEntries)).filter((e) => e.entryKind === "day_approval"),
@@ -1763,7 +1783,7 @@ it.each([
     expect(day.record.sessions.map((s) => s.workedMinutes)).toEqual([minutes]);
     expect(day.approval?.status).toBe(pending ? "approved" : "pending");
     const history = await readRecordedEntries(suite.db, { personId });
-    expect(history.map((e) => e.entryId)).toEqual(expect.arrayContaining(result.entryIds));
+    expect(history).toEqual(expect.arrayContaining(requests));
   },
 );
 
@@ -1795,6 +1815,16 @@ it("accepts the rota shift's local start date for the whole day and approves bot
     code: "correction.invalid",
     params: { reason: "target_scope" },
   });
+  await expect(
+    send(
+      await request("2026-01-06", [
+        { ...changes[0]!, at: "2026-01-05T22:50:00Z" },
+        changes[1]!,
+        { ...changes[0]!, at: "2026-01-06T11:00:00Z" },
+        { ...changes[1]!, at: "2026-01-06T14:00:00Z" },
+      ]),
+    ),
+  ).rejects.toMatchObject({ code: "correction.invalid", params: { reason: "target_scope" } });
   const value = await request("2026-01-06");
   const result = await send(value);
   expect(await resolvedBy(questionId)).toBe(result.entryIds[0]);
