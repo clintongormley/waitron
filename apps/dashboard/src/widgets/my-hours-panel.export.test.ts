@@ -130,8 +130,13 @@ it("offers export again after Refresh recovers from a refused Hours read", async
 it("shows one connection notice and re-reads both hours and export options", async () => {
   setLocale("en-GB");
   let offline = true;
+  let exportFailed = true;
+  const paths: string[] = [];
   const request = createRequest({
     fetchImpl: async (path) => {
+      paths.push(path);
+      if (exportFailed && path.includes("export-options"))
+        return new Response(null, { status: 500 });
       if (offline) throw new Error("offline");
       if (path.includes("export-options"))
         return Response.json({ available: true, canExportAll: false });
@@ -154,11 +159,19 @@ it("shows one connection notice and re-reads both hours and export options", asy
   await expect
     .poll(() => root.querySelector("[data-read-error] [role=alert]")?.textContent?.trim())
     .toBe("Can't reach the box.");
-  expect(root.querySelector("[data-export-error]")).toBeNull();
+  expect(root.querySelectorAll("[role=alert]")).toHaveLength(1);
   expect(root.querySelectorAll("[data-first-read-retry]")).toHaveLength(1);
   offline = false;
   await click(root, "[data-first-read-retry]");
+  await expect.poll(() => paths.filter((p) => p.includes("export-options")).length).toBe(2);
+  await expect
+    .poll(() => root.querySelector("[role=alert]")?.textContent?.trim())
+    .toBe("Export options could not be loaded.");
+  paths.length = 0;
+  exportFailed = false;
+  await click(root, "[data-first-read-retry]");
   await expect.poll(() => root.querySelector("[data-export]")).toBeTruthy();
+  expect(paths).toEqual(["/management-api/me/attendance/export-options"]);
   expect(root.querySelector("[data-read-error]")).toBeNull();
 });
 it.each(["inactive", "person", "disconnect"])("retires a held download after %s", async (kind) => {

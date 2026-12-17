@@ -136,7 +136,11 @@ it("closes a successfully saved dirty request before a refresh refusal and leave
   await userEvent.click(editor.shadowRoot!.querySelector("[data-save]")!);
   await vi.waitFor(() => expect(editor.open).toBe(false));
   await vi.waitFor(() =>
-    expect(panel.shadowRoot!.querySelector("[data-read-error]")).not.toBeNull(),
+    expect(
+      panel
+        .shadowRoot!.querySelector("workforce-hours-day-dialog")!
+        .shadowRoot!.querySelector("[data-first-read-failed] [data-first-read-retry]"),
+    ).not.toBeNull(),
   );
   expect(app.leave.coordinator.isDirty()).toBe(false);
   expect(panel.shadowRoot!.querySelector("[data-action-error]")).toBeNull();

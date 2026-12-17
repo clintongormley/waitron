@@ -363,6 +363,7 @@ export const en = {
   "attendance_export.invalid_person": "Choose a person from this workplace or Everyone.",
   "attendance_export.invalid_choice": "Choose one of the available options.",
   "attendance_export.unavailable": "Working-time export is unavailable for this venue.",
+  "attendance_export.options_load_failed": "Export options could not be loaded.",
   "attendance_export.retry_options": "Try loading export options again",
   "hours.tab": "Hours",
   "clock.on_break": "On a break",
@@ -5743,6 +5744,7 @@ export const es: Record<StringKey, string> = {
   "attendance_export.invalid_choice": "Elige una de las opciones disponibles.",
   "attendance_export.unavailable":
     "La exportación del registro no está disponible para este local.",
+  "attendance_export.options_load_failed": "No se han podido cargar las opciones de exportación.",
   "attendance_export.retry_options": "Volver a cargar las opciones de exportación",
   "hours.tab": "Horas",
   "clock.on_break": "En descanso",

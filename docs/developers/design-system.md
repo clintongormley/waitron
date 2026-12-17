@@ -562,6 +562,13 @@ an eligible request or dispute as a link. A plain click on either still emits `h
 that supplies the address opens the editor and handles its history. On the dashboard, give the
 queue’s `row-refusal` slot the result of `ListRefusalActions.render` to float a saved-link refusal
 above the first group’s rows.
+
+On My hours, draw the inline panel with `firstReadNotice` in the `read-error` slot of
+`workforce-hours-view`.
+Pass `retryRead` to `workforce-hours-day-dialog` and `workforce-attendance-questions` to
+return the Dashboard read promise for keyboard focus. Without that callback, the panel
+dispatches `retry-attendance`.
+
 On Dashboard **To approve**, pass the same day address as `openDayHref` to
 `ManagerDayEditor.picker` once the worker and date are available. Plain click and Enter use the
 picker’s `openDay` callback. The browser handles opening the link in another tab.

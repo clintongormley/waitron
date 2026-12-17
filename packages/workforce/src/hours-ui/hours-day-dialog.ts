@@ -8,7 +8,12 @@ import {
 } from "@waitron/shared";
 import { baseStyles, cardFrameStyles, visuallyHiddenStyles, type WtDialog } from "@waitron/ui";
 import { watchFirstRead, type FirstReadView } from "@waitron/ui/src/first-read.js";
-import { firstReadNotice, firstReadNoticeStyles } from "@waitron/ui/src/first-read-notice.js";
+import { emptyReadMessage, emptyReadMessageStyles } from "@waitron/ui/src/empty-read-message.js";
+import {
+  firstReadNotice,
+  firstReadNoticeStyles,
+  listReadShapes,
+} from "@waitron/ui/src/first-read-notice.js";
 import { readStateCopy } from "@waitron/ui/src/i18n/read-state-strings.js";
 import "@waitron/ui/src/components/wt-foot-button-bar.js";
 import "@waitron/ui/src/components/wt-full-screen-panel.js";
@@ -42,6 +47,7 @@ export class HoursDayDialog extends LitElement {
     baseStyles,
     hoursAmountStyles,
     firstReadNoticeStyles,
+    emptyReadMessageStyles,
     attendanceQuestionBodyStyles,
     timeRowStyles,
     css`
@@ -51,6 +57,9 @@ export class HoursDayDialog extends LitElement {
       }
       :host([dashboard]) .body {
         inline-size: 100%;
+      }
+      :host([dashboard]) wt-dialog::part(dialog) {
+        inline-size: var(--wt-dialog-max-width);
       }
       wt-foot-button-bar > wt-button {
         inline-size: 100%;
@@ -71,7 +80,7 @@ export class HoursDayDialog extends LitElement {
       .times {
         margin: 0;
       }
-      :host([dashboard]) .times:has(> .time-row) {
+      :host([dashboard]) .times:has(> .time-row, > .empty-read-message) {
         ${cardFrameStyles}
         margin: 0;
         padding: 0;
@@ -86,8 +95,12 @@ export class HoursDayDialog extends LitElement {
       .first-content-read {
         margin: var(--wt-space-3) var(--wt-space-4);
       }
-      :host([dashboard]) .first-content-read:has(> [data-first-read-failed]) {
-        margin-inline: 0;
+      :host([dashboard]) .first-content-read {
+        margin: 0;
+        min-block-size: 0;
+      }
+      :host([dashboard]) .empty-read-message {
+        margin: 0;
       }
       .time-row small {
         margin-block-start: calc(var(--wt-space-1) / 2);
@@ -250,6 +263,7 @@ export class HoursDayDialog extends LitElement {
   @property({ type: Boolean }) blocked = false;
   @property({ type: Boolean }) canRetry = false;
   @property() error = "";
+  @property({ attribute: false }) retryRead?: () => Promise<void>;
   @property({ type: Boolean }) actionFailure = false;
   @property({ type: Boolean }) readUnreachable = false;
   readonly #beforeClose = (): boolean => !this.busy;
@@ -423,17 +437,22 @@ export class HoursDayDialog extends LitElement {
     const drawn = [...entryRows.filter((row) => row !== null), ...questionRows].sort(
       (a, b) => a.at - b.at,
     );
-    return html`<dl class="times">${drawn.map(({ row }) => row)}</dl>
-      ${entries.length || drawn.length ? nothing : html`<p class="message">${this.#t("attendance.no_times")}</p>`}
-      ${outcomes
-        .filter(
-          (item) =>
-            !item.changes.some(
-              ({ target }) =>
-                "entryId" in target && entries.some(({ entryId }) => entryId === target.entryId),
-            ),
-        )
-        .map((item) => html`<p class="message">${this.#outcome(item)}</p>`)}`;
+    const empty = !entries.length && !drawn.length;
+    const times =
+      empty && this.dashboard
+        ? html`<div class="times">${emptyReadMessage(this.#t("attendance.no_times"))}</div>`
+        : html`<dl class="times">${drawn.map(({ row }) => row)}</dl>`;
+    return html`${times}
+    ${empty && !this.dashboard ? html`<p class="message">${this.#t("attendance.no_times")}</p>` : nothing}
+    ${outcomes
+      .filter(
+        (item) =>
+          !item.changes.some(
+            ({ target }) =>
+              "entryId" in target && entries.some(({ entryId }) => entryId === target.entryId),
+          ),
+      )
+      .map((item) => html`<p class="message">${this.#outcome(item)}</p>`)}`;
   }
 
   #outcome(item: CorrectionItem) {
@@ -470,7 +489,7 @@ export class HoursDayDialog extends LitElement {
               ${firstReadNotice(
                 this.readUnreachable ? "unreachable" : { failed: this.error },
                 readStateCopy(this.locale),
-                (event) => this.#retry(event, false),
+                this.retryRead ?? ((event) => this.#retry(event, false)),
                 true,
                 this.busy || this.reading,
               )}
@@ -503,8 +522,10 @@ export class HoursDayDialog extends LitElement {
                 ${
                   stage === "unreachable"
                     ? nothing
-                    : html`<wt-placeholder></wt-placeholder><wt-placeholder></wt-placeholder
-                        ><wt-placeholder></wt-placeholder>`
+                    : this.dashboard
+                      ? listReadShapes()
+                      : html`<wt-placeholder></wt-placeholder><wt-placeholder></wt-placeholder
+                          ><wt-placeholder></wt-placeholder>`
                 }
                 ${firstReadNotice(stage, readStateCopy(this.locale), undefined, stage === "unreachable")}
               </div>`
