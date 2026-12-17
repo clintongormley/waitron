@@ -139,11 +139,11 @@ const receivedCash = () =>
     balance: settled,
     invoice: invoiceOf("52.00"),
   });
-const receivedCard = (entry: "reader" | "manual") =>
+const receivedCard = (entry: "reader" | "manual", balance = settled) =>
   json({
     outcome: "received",
     payment: cardPaymentOf({ applied: "52.00", entry }),
-    balance: settled,
+    balance,
     invoice: invoiceOf("52.00"),
   });
 const readerAnswer = (
@@ -338,12 +338,19 @@ it("Other card machine sends the listed machine and the operation number as a ha
 });
 
 it("a captured reader payment sends what the box says is owed with no dining, then Paid names the reader", async () => {
-  const { el, posts } = await findBill([() => receivedCard("reader")]);
+  const { el, posts } = await findBill([
+    () =>
+      receivedCard("reader", {
+        ...settled,
+        captureWarning: { requestedAmount: "52.00", reportedAmount: "53.00" },
+      }),
+  ]);
   const shown = await openPay(el);
 
   emit(shown, "presented-pay", { method: "card", readerId: "r-1" });
 
   await vi.waitFor(() => expect(ticket(el)).not.toBeNull());
+  expect(ticket(el)!.captureMessage).toContain("53.00");
   expect(posts).toHaveLength(1);
   expect(posts[0]!.body).toMatchObject({
     method: "card",

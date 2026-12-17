@@ -26,7 +26,7 @@ export type ReaderAnswer = PayOutcome & { noPaymentTaken?: true };
  * when Pay already shows the answer, or was left.
  */
 export type ReaderEnd =
-  | { end: "paid"; ticket: TillSaleResult }
+  | { end: "paid"; ticket: TillSaleResult; warning?: PayOutcome["captureWarning"] }
   | { end: "partial"; balance: BillBalance; slipPaymentId?: string }
   | { end: "reread"; uncharged?: true }
   | { end: "reader_lost" }
@@ -197,11 +197,11 @@ export async function answerReader(
         ...(slip === undefined ? {} : { slipPaymentId: slip }),
       };
     }
-    host.setCaptureWarning(out.captureWarning ?? null);
     if (out.outcome === "captured") {
       host.closePay();
-      return { end: "paid", ticket: out.ticket };
+      return { end: "paid", ticket: out.ticket, warning: out.captureWarning };
     }
+    host.setCaptureWarning(out.captureWarning ?? null);
     const owedWas = "owedChanged" in out ? { owedWas: owed } : undefined;
     host.showRefusal(
       out.noPaymentTaken

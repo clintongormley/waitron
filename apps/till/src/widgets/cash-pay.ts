@@ -364,8 +364,6 @@ export interface CashScreen {
   compactKeys: boolean;
   crowded: boolean;
   recovery: TemplateResult | typeof nothing;
-  /** What Pay says over any screen, each `nothing` when it has nothing to say: a credited bill, a
-   * refund, a sticker's tap, a card still in progress, money held for cards. */
   warnings?: TemplateResult | typeof nothing;
   notices: (TemplateResult | typeof nothing)[];
   busy: boolean;

@@ -2502,7 +2502,15 @@ describe("a presented bill on a handheld", () => {
   });
 
   it("Charge sends the whole presented bill to the chosen reader, then shows the document choice", async () => {
-    const { el } = await openPresented();
+    const { el } = await openPresented({
+      pay: vi
+        .fn()
+        .mockResolvedValue({
+          outcome: "captured",
+          ticket: ticket(),
+          captureWarning: { requestedAmount: "120.00", reportedAmount: "125.00" },
+        }),
+    });
     const charge = inPresented(el, "[data-quiet-pay-card]");
     expect(text(charge)).toContain(money("120.00"));
     await userEvent.click(charge!);
@@ -2521,6 +2529,7 @@ describe("a presented bill on a handheld", () => {
     expect(vi.mocked(api.collectOrder)).not.toHaveBeenCalled();
     expect(presented(el)).toBeNull();
     expect(documentChoice(el)).not.toBeNull();
+    expect(documentChoice(el)!.captureMessage).toContain(money("125.00"));
   });
 
   it.each([

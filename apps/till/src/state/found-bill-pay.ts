@@ -381,13 +381,15 @@ export class FoundBillPay {
       (onSubmission) =>
         host.payOnReader(request, here, payId, { owed, onSubmission, checkSubmissionId }),
     );
-    if (ended?.end === "paid")
+    if (ended?.end === "paid") {
+      answers.setCaptureWarning(ended.warning ?? null);
       host.paid(
         billId,
         ended.ticket,
         invoiced,
         settlementForTicket("counter", ended.ticket, reader),
       );
+    }
     return ended?.end === "reread" ? { ...ended, owed, said } : ended;
   }
 }

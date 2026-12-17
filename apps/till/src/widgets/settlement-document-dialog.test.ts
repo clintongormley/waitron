@@ -258,6 +258,7 @@ it("draws Retry original at Print's size in the window and large on the paid del
   await paid.updateComplete;
   const refusal = paid.shadowRoot!.querySelector<HTMLElement>(".paid-delivery .form-message");
   expect(refusal?.textContent?.trim()).toBe(t("receipt.error"));
+  expect(refusal?.nextElementSibling?.textContent?.trim()).toBe("Reader took less");
   const panel = paid.shadowRoot!.querySelector(".original-delivery")!.getBoundingClientRect();
   const line = refusal!.getBoundingClientRect();
   expect(line.top - panel.bottom).toBeCloseTo(16, 0);

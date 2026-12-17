@@ -144,6 +144,10 @@ export class TillSettlementDocumentDialog extends TillTicketView {
         margin-inline: auto;
       }
 
+      .paid-delivery > .form-message + .form-message {
+        margin-top: var(--wt-space-3);
+      }
+
       .paid-delivery [data-test="retry-receipt"] {
         inline-size: 100%;
         margin-block-end: var(--wt-space-2);
@@ -401,7 +405,9 @@ export class TillSettlementDocumentDialog extends TillTicketView {
             void bar.closest<WtDialog>("wt-dialog")?.requestClose("navigation");
           }}
         ></wt-top-bar>
-        <div class="paid-delivery">${this.#deliveryControls()}${formMessage(this.actionError)}</div>
+        <div class="paid-delivery">
+          ${this.#deliveryControls()}${formMessage(this.actionError)}${formMessage(this.captureMessage)}
+        </div>
       </wt-full-screen-panel>
     </wt-dialog>`;
   }
