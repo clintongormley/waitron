@@ -3149,7 +3149,9 @@ describe("sending", () => {
       api.retryTenderRefund.mockRejectedValue(refused);
       again(el).click();
       await approve(el);
-      await vi.waitFor(() => expect(bottom(el)).toBe(t("override.not_permitted")));
+      await vi.waitFor(() =>
+        expect(bottom(el)).toBe("This person does not have permission to grant approval."),
+      );
     });
 
     it("asks an approver when the person signed in may not, asks with their PIN, then sends the rest", async () => {
