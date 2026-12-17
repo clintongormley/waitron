@@ -1,3 +1,4 @@
+import { deferred } from "./testing/department-receipt-editor-fixture.js";
 import { observeNavigation } from "@waitron/ui/src/navigation-guard.js";
 import { mediaTestReference, useMediaPresentations } from "@waitron/ui/src/test-helpers.js";
 import { render } from "lit";
@@ -2470,7 +2471,7 @@ async function editFloorPlanName(save = async () => {}) {
 it.each(["saved", "refused"])(
   "blocks Back while saving a floor plan set name (%s)",
   async (outcome) => {
-    const pending = Promise.withResolvers<void>();
+    const pending = deferred<void>();
     const save = vi.fn(() => pending.promise);
     const { m, address, form, field } = await editFloorPlanName(save);
     await userEvent.click(form()!.querySelector<HTMLElement>('[data-test="save-set"]')!);

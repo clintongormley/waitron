@@ -62,7 +62,7 @@ Run `pnpm --filter @waitron/<package> exec vitest run <files>` for the suites ab
 Keep Lane H’s fiscal gates `packages/fiscal-verifactu/src/{write-path.e2e,inmutabilidad}.test.ts`
 and Task 7 gates `apps/server/src/till-api.sell-published.test.ts` (Review Focus 1 and 2)
 and `apps/till/src/till-app-menu-refresh.test.ts` green unchanged. Run
-`pnpm exec vitest run scripts/product-file-size.test.ts` (screen now 913 lines, keep under 1,000).
+`pnpm exec vitest run scripts/product-file-size.test.ts` (keep the screen under 1,000 lines).
 
 Update `apps/server/src/guide/{en,es}/table-service.md#floor-plan-sets` and [A1844](../../backlog/dashboard.md#a1844-every-item-the-dashboard-opens-is-a-real-link).
 Try Ctrl/Cmd-click, middle-click, right-click → Open in new tab and Copy link. Show the unchanged

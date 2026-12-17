@@ -379,14 +379,9 @@ export class FloorPlansScreen extends LitElement {
       this.edit("rename", department, set);
       return;
     }
+    const unavailable = set ? "floor_plans.no_service_zones" : "floor_plans.set_gone";
     this.actionError = {
-      message: t(
-        this.readOnly
-          ? "floor_plans.rename_not_allowed"
-          : set
-            ? "floor_plans.no_service_zones"
-            : "floor_plans.set_gone",
-      ),
+      message: t(this.readOnly ? "floor_plans.rename_not_allowed" : unavailable),
     };
     void this.#rename.clear(id);
   }

@@ -873,6 +873,27 @@ it("follows the live read while Delete… is open, and closes once the set is go
   await expect.poll(() => dialogOf(screen)?.mode).toBe("rename");
 });
 
+it("clears a bad Rename link refusal when a department menu opens", async () => {
+  history.replaceState(null, "", "/floor-plans/rename/gone");
+  const { root } = await mountScreen();
+  expect(root.querySelector("wt-banner")?.message).toBe("This set no longer exists.");
+  await page.getByRole("button", { name: "Dinner, Restaurant: Actions", exact: true }).click();
+  await expect.poll(() => root.querySelector("wt-banner")).toBeNull();
+});
+
+it("clears a Rename address without replacing an open Copy window", async () => {
+  const guard = new NavigationGuard(window, { isDirty: () => false, request: vi.fn() });
+  onTestFinished(() => guard.dispose());
+  const { root, screen } = await mountScreen();
+  menuItems(root, "dinner")[1]!.click();
+  await screen.updateComplete;
+  const copy = dialogOf(screen);
+  expect(copy?.mode).toBe("copy");
+  await guard.write("/floor-plans/rename/standard");
+  await expect.poll(() => location.pathname).toBe("/floor-plans");
+  expect(dialogOf(screen)).toBe(copy);
+});
+
 it("shows only the latest refusal when Rename and Make default both fail", async () => {
   const guard = new NavigationGuard(window, { isDirty: () => false, request: vi.fn() });
   onTestFinished(() => guard.dispose());
