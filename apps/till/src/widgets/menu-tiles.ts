@@ -174,14 +174,16 @@ export const compactDishNameStyles: CSSResult = css`
     :host([wrap-dish-names]) .grid {
       --menu-tile-min-width: ${dishColumnWidth};
     }
-    :host([wrap-dish-names]) [data-kind="product"] .name {
+    :host([order-menu]) [data-kind="product"] .name {
       --name-ellipsis-room: 0px;
+    }
+    :host([wrap-dish-names]) [data-kind="product"] .name {
       display: flow-root;
       overflow: visible;
       overflow-wrap: normal;
       text-overflow: clip;
     }
-    :host([wrap-dish-names]) [data-kind="product"]::part(button) {
+    :host([order-menu]) [data-kind="product"]::part(button) {
       padding-inline: calc(var(--wt-space-1) / 4);
     }
   }

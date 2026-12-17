@@ -65,6 +65,7 @@ export class OrderMenuBrowser {
       menus.some((menu) => menu.id === product.menuId && menu.orderable),
     );
     return html`<till-menu-browser
+      order-menu
       .hasMenuBox=${hasMenuBox}
       .locked=${options.locked}
       .openRoundFor=${options.openRoundFor}
