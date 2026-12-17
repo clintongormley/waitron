@@ -98,6 +98,7 @@ export class TillCancelSheet extends LitElement {
       }
     `,
   ];
+  @property({ attribute: false }) selected?: import("../screens/cancel-selected.js").SelectedCancel;
   @property() name = "";
   @property() lineId = "";
   /** Every portion line of the row the till shows as one, `lineId` among them; absent on a single
@@ -159,10 +160,13 @@ export class TillCancelSheet extends LitElement {
     };
   }
   #answers() {
-    return cancelAnswers(this.#facts(), {
-      quantity: this.quantity,
-      preparationStarted: this.started,
-    });
+    return (
+      this.selected?.answers ??
+      cancelAnswers(this.#facts(), {
+        quantity: this.quantity,
+        preparationStarted: this.started,
+      })
+    );
   }
   #paid(): boolean {
     return this.consent?.context.billStatus === "settled";
@@ -287,8 +291,21 @@ export class TillCancelSheet extends LitElement {
     this.shownRefusalField = null;
   }
 
+  #words(key: string) {
+    if (this.selected && this.selected.count > 1) {
+      const plural: Record<string, StringKey> = {
+        "table.sent_not_started": "cancel.many_waiting",
+        "cancel.off_bill": "cancel.many_off",
+        "cancel.started_charge": "cancel.many_charge",
+        "cancel.started_charge_says": "cancel.many_keep",
+        "cancel.started_no_charge": "cancel.many_free",
+      };
+      return t(plural[key] ?? (key as StringKey));
+    }
+    return t(key as StringKey);
+  }
   #answerLabel(answer: CancelAnswer): string {
-    if (answer.choice.outcome !== "refund") return t(answer.words as StringKey);
+    if (answer.choice.outcome !== "refund") return this.#words(answer.words);
     const amount = answer.amount === undefined ? "" : formatMoney(answer.amount, currentLocale());
     return t(answer.words as StringKey)
       .replace("{amount}", () => amount)
@@ -303,6 +320,10 @@ export class TillCancelSheet extends LitElement {
     return formatMoney(amount, currentLocale());
   }
   #named(key: "cancel.answer_back" | "cancel.confirm", answer: string): string {
+    if (this.selected)
+      return key === "cancel.confirm"
+        ? this.#heading()
+        : [answer, this.selected.summary].join(" · ");
     return fill(t(key), {
       answer,
       n: quantityText(cancelQuantityValue(this.quantity), this.unitName),
@@ -350,7 +371,7 @@ export class TillCancelSheet extends LitElement {
     const paid = this.#paid();
     const question = asksStarted && paid;
     const tapped = busy ? this.tapped : null;
-    return html`${this.#quantityLine(remaining)}${
+    return html`${this.selected ? html`<p data-sheet-message>${this.selected.summary}</p>` : this.#quantityLine(remaining)}${
       question
         ? sentChangeQuestion(
             null,
@@ -382,7 +403,7 @@ export class TillCancelSheet extends LitElement {
                       )
                     : answer.does === null
                       ? ""
-                      : t(answer.does as StringKey)
+                      : this.#words(answer.does)
                 }
                 amount=${this.#answerAmount(answer)}
                 ?chevron=${answer.reason !== "none"}
@@ -408,6 +429,11 @@ export class TillCancelSheet extends LitElement {
     const named = this.#named("cancel.answer_back", this.#answerLabel(sent.answer));
     return sent.reason === undefined ? named : `${named} · ${sent.reason.name}`;
   }
+  #heading() {
+    return this.selected && this.selected.count > 1
+      ? fill(t("cancel.many"), { n: String(this.selected.count) })
+      : fill(t("cancel.heading"), { dish: this.name });
+  }
   override render() {
     const approval = this.approval;
     const step = this.step;
@@ -417,8 +443,8 @@ export class TillCancelSheet extends LitElement {
       step.kind !== "answers" && step.answer.reason === "required" ? "required" : "optional";
     const heading =
       step.kind === "answers"
-        ? this.counter
-          ? fill(t("cancel.heading"), { dish: this.name })
+        ? this.counter || this.selected
+          ? this.#heading()
           : t("table.cancel_line")
         : step.kind === "reasons"
           ? reasonStepHeading(need)
@@ -442,7 +468,7 @@ export class TillCancelSheet extends LitElement {
       .clear=${this.clear}
       heading=${approval === null ? heading : t("override.title")}
       name-detail=${what}
-      aria-label=${approval === null && step.kind === "stop" ? fill(t("cancel.heading"), { dish: this.name }) : nothing}
+      aria-label=${approval === null && step.kind === "stop" ? this.#heading() : nothing}
       back-label=${approval === null ? backLabel : ""}
       ?busy=${approval === null ? busy : this.busy}
       message=${approval !== null || (step.kind === "few-words" && this.shownRefusalField === "note") ? "" : this.shownRefusal}

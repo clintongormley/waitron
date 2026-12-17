@@ -760,6 +760,11 @@ the others. Tap a course’s checkbox to select the whole course. To pick just o
 a group, unfold the row before you hold the burger. Tap **Station**, then the station that
 should make the dishes. If any dish can’t move, they all stay where they are.
 
+To cancel several sent dishes, select them the same way and tap **Cancel** with the number
+of dishes. Choose one answer for all of them. If a reason or a manager’s PIN is needed,
+enter it once. If cancelling would close the bill, compare the two totals before you confirm.
+If any dish can’t be cancelled, all the dishes stay as they were.
+
 If you mark a dish served by mistake on an open bill, tap its row and choose
 **Undo served**. Once you have served any portion, tap **Options**
 on its sheet to see the recorded choices.

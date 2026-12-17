@@ -83,3 +83,9 @@ export interface CancelWouldClose {
   workingOrderId: string;
   billTotal: { before: string; after: string };
 }
+
+export interface CancelDish {
+  lineId: string;
+  lineIds?: string[];
+  expectedContext: CancellationContext;
+}

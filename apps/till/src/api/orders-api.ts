@@ -18,7 +18,12 @@ import {
   FloorApi,
 } from "./floor-api.js";
 import type { InvoiceDeliveryChoice } from "./invoice-delivery-api.js";
-import type { CancellationRead, CancelItemRequest, CancelItemAnswer } from "./line-cancel-types.js";
+import type {
+  CancellationRead,
+  CancelItemRequest,
+  CancelItemAnswer,
+  CancelDish,
+} from "./line-cancel-types.js";
 import type { DiningChoice, TillProduct } from "./menu-api.js";
 import type {
   BillEditExpected,
@@ -641,6 +646,44 @@ export class OrdersApi extends FloorApi {
       options.signal,
     );
   }
+  cancelItems(
+    partyId: string,
+    command: CancelItemRequest,
+    dishes: CancelDish[],
+    options: ReadOptions = {},
+  ): Promise<CancelItemAnswer & { invoice?: TillSaleResult }> {
+    const {
+      expectedEdit,
+      expectedPartyRevision,
+      expectedBillRevision,
+      submissionId,
+      outcome,
+      preparationStarted,
+      reasonId,
+      note,
+      approver,
+      closeConfirmed,
+    } = command;
+    return this.#request(
+      `/api/parties/${partyId}/cancel-items`,
+      "POST",
+      {
+        expectedEdit,
+        expectedPartyRevision,
+        expectedBillRevision,
+        submissionId,
+        outcome,
+        preparationStarted,
+        reasonId,
+        note,
+        approver,
+        closeConfirmed,
+        dishes,
+      },
+      options.signal,
+    );
+  }
+
   cancelItem(
     target: string | { billId: string },
     lineId: string,

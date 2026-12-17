@@ -346,7 +346,7 @@ export class TableOrderSentDishes {
     if (served === undefined) return;
     if (members.length === 1 && served.length === 1 && members[0]!.row === served[0]!.row)
       return served;
-    return formsOneSentRow(members, this.#sentPortionKey(), served) ? served : undefined;
+    return formsOneSentRow(members, this.sentPortionKey(), served) ? served : undefined;
   }
 
   /** The served portions the sheet's row joins to other lines, for Cancel and Discount to take alone;
@@ -390,7 +390,7 @@ export class TableOrderSentDishes {
 
   /** {@link sentRowPortionKey} as the sent rows draw it once the bill's lines and current orders
    * agree, with each portion's allergy, set menu and held discounts. */
-  #sentPortionKey(): (slice: SentSlice) => SentRowPortionKey | null {
+  sentPortionKey(): (slice: SentSlice) => SentRowPortionKey | null {
     const discounts = this.options.shownBill()?.discounts ?? [];
     const shown = sentPortionsApart(this.options.allergy(), this.#menuDishes(), discounts);
     return (slice) =>
@@ -417,7 +417,7 @@ export class TableOrderSentDishes {
       members.push(member);
     }
     members.sort((a, b) => a.row.lineNo - b.row.lineNo);
-    return formsOneSentRow(members, this.#sentPortionKey()) ? members : undefined;
+    return formsOneSentRow(members, this.sentPortionKey()) ? members : undefined;
   }
 
   #unserveFromSentLine(pending: SentLinePending | null, asked = false): void {

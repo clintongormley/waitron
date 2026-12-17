@@ -4,6 +4,7 @@ import {
   type BillSetMenuState,
   type PendingDiscountView,
 } from "@waitron/shared";
+import { cancelRefusal, readSelected, type CancelSelection } from "./cancel-selected.js";
 import type { BillEditExpected } from "../api/order-types.js";
 import type { StoredLines } from "../widgets/basket.js";
 import { isNetworkFailure, type TillApi } from "../api/client.js";
@@ -46,6 +47,7 @@ import { approverRefusal } from "../widgets/supervisor-override-dialog.js";
  * lines' revision; without it the sheet shows no amounts. */
 export type CancelItemDetail = Pick<CancellingItem, "lineId" | "lineIds" | "preparationStarted"> & {
   amountsKnown?: true;
+  selection?: CancelSelection;
 };
 
 /** The bill's total before and after, when the box refused a cancel because it would close the
@@ -216,6 +218,14 @@ export class ItemCancellation {
   }
 
   async onCancelItem(event: CustomEvent<CancelItemDetail>): Promise<void> {
+    try {
+      await this.#open(event);
+    } finally {
+      event.detail.selection?.settled();
+    }
+  }
+
+  async #open(event: CustomEvent<CancelItemDetail>) {
     if (
       this.host.cancellingItem !== null ||
       this.host.cancelItemRead !== undefined ||
@@ -248,6 +258,31 @@ export class ItemCancellation {
     this.host.cancelItemRead = opening;
     this.host.errorKey = undefined;
     try {
+      const selection = event.detail.selection;
+      if (selection) {
+        const result = await readSelected(selection, bill, opening.controller.signal, (ids) =>
+          this.#amountsAt(bill.billId, ids, selection.revision),
+        );
+        if (
+          this.host.cancelItemRead !== opening ||
+          !selection.current() ||
+          !this.cancellationCurrent(opening) ||
+          !this.host.billCompositionUnchanged(bill)
+        )
+          return;
+        this.host.cancellingItem = {
+          ...opening,
+          ...result,
+          id: ++this.host.cancelItems,
+          lineId,
+          name: line?.name ?? recorded?.name ?? "",
+          wholeLine: true,
+          refundableTenders: [],
+          busy: false,
+          refusal: "",
+        };
+        return;
+      }
       const consent = await opening.api.getCancellation(opening.partyId, lineId, {
         signal: opening.controller.signal,
         ...lineIds,
@@ -288,9 +323,10 @@ export class ItemCancellation {
       };
     } catch (error) {
       if (this.host.cancelItemRead === opening && this.cancellationCurrent(opening))
-        this.host.errorKey = {
-          code: (error as { code?: string } | undefined)?.code ?? "server.internal",
-        };
+        this.host.errorKey = cancelRefusal(
+          (error as { code?: string } | undefined)?.code ?? "server.internal",
+          event.detail.selection?.count,
+        );
     } finally {
       if (this.host.cancelItemRead === opening) this.host.cancelItemRead = undefined;
     }
@@ -312,6 +348,7 @@ export class ItemCancellation {
     const choice = event.detail;
     if (open.reasonsLoading === true) open = { ...open, reasonsLoading: false };
     if (open.stop !== undefined) open = { ...open, stop: undefined };
+    if (open.selected) return this.#sendItemCancellation(open, choice);
     if (choice.outcome === "remove_charge") {
       if (choice.consent.context.stage === "started" || choice.preparationStarted === true)
         await this.#previewItemCancellation(open, choice);
@@ -510,9 +547,11 @@ export class ItemCancellation {
     try {
       const answer = await this.host.resend(
         (signal) =>
-          open.api.cancelItem(open.partyId ?? { billId: open.billId }, open.lineId, command, {
-            signal,
-          }),
+          open.selected
+            ? open.api.cancelItems(open.partyId!, command, open.selected.dishes, { signal })
+            : open.api.cancelItem(open.partyId ?? { billId: open.billId }, open.lineId, command, {
+                signal,
+              }),
         limit.signal,
         () =>
           open.counter !== undefined
@@ -527,6 +566,7 @@ export class ItemCancellation {
         return;
       }
       if (open.partyId !== null) this.host.notePartyRevision(open.partyId, answer.revision);
+      open.selected?.done();
       this.closeCancelItem();
       if (answer.invoice !== undefined) {
         this.host.setResult(answer.invoice);
@@ -797,6 +837,15 @@ export class ItemCancellation {
       code === "tab.cancel_context_changed" ||
       (code === "tab.free_item_with_dish" && reason === "not_listed")
     ) {
+      if (open.selected) {
+        this.closeCancelItem();
+        this.host.errorKey = cancelRefusal(
+          outOfDate ? "working_order.out_of_date" : code,
+          open.selected.count,
+        );
+        await this.host.rereadAmounts(open.billId, open.visit);
+        return;
+      }
       if (open.counter !== undefined) return void (await this.#reopenCounter(open, { code, said }));
       try {
         const members = after ?? (await this.#membersAfterChange(open));
@@ -865,13 +914,15 @@ export class ItemCancellation {
       }
     } else if (
       stage === "apply" &&
-      choice.outcome === "refund" &&
-      code === "authorization.not_permitted"
+      ((choice.outcome === "refund" && code === "authorization.not_permitted") ||
+        (open.selected && code === "adjustment.approval_required"))
     ) {
       this.host.cancellingItem = { ...open, busy: true, refusal: "" };
       const limit = limited(TABLE_REQUEST_LIMIT_MS);
       try {
-        const authorizers = await open.api.listRefundAuthorizers({ signal: limit.signal });
+        const authorizers = open.selected
+          ? await open.api.listApprovers("adjustment.approve", { signal: limit.signal })
+          : await open.api.listRefundAuthorizers({ signal: limit.signal });
         if (!this.#cancellationReady(open)) return;
         this.host.cancellingItem = {
           ...open,

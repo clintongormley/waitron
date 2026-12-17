@@ -1,3 +1,5 @@
+import { selectedRows } from "./cancel-selected.js";
+import { sentSections } from "../state/sent-sections.js";
 import { sentDetailsButton } from "../../test/open-sent-row.js";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
@@ -1119,7 +1121,7 @@ it("keeps the selection when Escape belongs to a dialog", async () => {
   expect(dialog.open).toBe(false);
 });
 
-it("keeps Serve all Undo above the full-width Station action", async () => {
+it("keeps Serve all Undo above the full-width pair of sent actions", async () => {
   const { el } = await open();
   const undo = document.createElement("button");
   undo.slot = "served-undo";
@@ -1128,7 +1130,19 @@ it("keeps Serve all Undo above the full-width Station action", async () => {
   el.servedUndoPending = true;
   await startSent(el);
   const station = q(el, "[data-selected-station]").getBoundingClientRect();
-  expect.soft(station.width).toBeGreaterThan(foot(el).getBoundingClientRect().width * 0.9);
+  const cancel = q(el, "[data-selected-cancel]").getBoundingClientRect();
+  expect(cancel.right).toBeLessThanOrEqual(station.left);
+  expect(cancel.width).toBeGreaterThan(foot(el).getBoundingClientRect().width * 0.4);
+  expect
+    .soft(station.width + cancel.width)
+    .toBeGreaterThan(foot(el).getBoundingClientRect().width * 0.9);
   expect(undo.checkVisibility()).toBe(true);
   expect(undo.getBoundingClientRect().bottom).toBeLessThanOrEqual(station.top);
+});
+
+it("never submits just the surviving row when a selected dish is missing", async () => {
+  const { el } = await open();
+  const rows = sentSections(el.currentOrders!, el.orderId!).flatMap((section) => section.rows);
+  expect(selectedRows(rows, new Set(["l-coffee"]))).toEqual([{ lineId: "l-coffee" }]);
+  expect(selectedRows(rows, new Set(["l-coffee", "gone"]))).toEqual([]);
 });

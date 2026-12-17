@@ -79,6 +79,7 @@ export const orderFootStyles = css`
     --wt-foot-actions-wrap: nowrap;
   }
 
+  .foot-bar [data-selected-cancel],
   .foot-bar [data-selected-station],
   .foot-bar .send,
   .foot-bar [data-pay-and-send],
@@ -96,6 +97,8 @@ export const orderFootStyles = css`
   .foot-bar [data-selected-bin] {
     inline-size: calc(var(--wt-tap-min) + var(--wt-space-2));
     --wt-action-padding: 0;
+  }
+  .foot-bar :is([data-selected-bin], [data-selected-cancel]) {
     --wt-action-border-color: var(--wt-color-danger);
     --wt-action-text: var(--wt-color-danger);
   }

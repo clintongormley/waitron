@@ -92,6 +92,9 @@ Send and then Pay.
 
 ## 4. The order screen
 
+2026-12-17 · [A2085 Cancel](../plans/2026-12-16-h-a2085-sent-selection.md) puts Cancel
+before Station. One answer covers all the ticked dishes.
+
 2026-12-16 · [A2085](../plans/2026-12-16-h-a2085-sent-selection.md) changes the hold on a
 sent dish on an open table bill. It starts selection for Station. Cancel follows separately.
 The owner left Discount out of sent selection.

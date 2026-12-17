@@ -624,6 +624,34 @@ it("marks a shared station for 100 portions, retains ticks on dismissal and expl
   expect(screen.shadowRoot!.querySelector("[slot=message][role=alert]")?.textContent).toContain(
     "Too many dishes to move",
   );
+  const cancel = () => screen.shadowRoot!.querySelector<HTMLElement>("[data-selected-cancel]")!;
+  await userEvent.click(cancel());
+  expect(screen.shadowRoot!.querySelector("[slot=message][role=alert]")?.textContent).toContain(
+    "Too many dishes to cancel",
+  );
+  // The first two portions now share a row. Station still counts both.
+  screen.lines = dishes.map(({ lineId, lineNo }, index) => ({
+    ...sentWine,
+    portion: true,
+    unitPrecision: 0,
+    priceQuantity: "1.000",
+    id: lineId,
+    lineNo,
+    productId: index < 2 ? "wine" : lineId,
+  }));
+  await screen.updateComplete;
+  expect(station().hasAttribute("unavailable")).toBe(true);
+  expect(cancel().hasAttribute("unavailable")).toBe(false);
+  const opened = vi.fn((event: Event) => event.stopPropagation());
+  screen.addEventListener("cancel-item", opened);
+  await userEvent.click(cancel());
+  const rows = (
+    opened.mock.calls[0]![0] as CustomEvent<
+      import("./screens/item-cancellation.js").CancelItemDetail
+    >
+  ).detail.selection!.rows;
+  expect(rows).toHaveLength(100);
+  expect(rows).toContainEqual({ lineId: "wine-0", lineIds: ["wine-0", "wine-1"] });
   expect(stationSheet(el)).toBeNull();
 });
 

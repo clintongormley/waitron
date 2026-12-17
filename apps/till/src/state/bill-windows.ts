@@ -44,6 +44,7 @@ export interface BillComposition extends PartyComposition {
 }
 
 export interface CancellingItem {
+  selected?: import("../screens/cancel-selected.js").SelectedCancel;
   bill: BillComposition | null;
   counter?: { load: number; revision: number; expectedEdit: BillEditExpected | null };
   id: number;
