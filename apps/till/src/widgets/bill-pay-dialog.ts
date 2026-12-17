@@ -230,15 +230,13 @@ export class TillBillPayDialog extends LitElement {
   @property({ attribute: false }) itemsBarred: StringKey | null = null;
   /** A Counter bill with no receipt; read with a `placed` balance. */
   @property({ type: Boolean }) sentWithoutReceipt = false;
-  /** A Counter order: an equal share asks for the people still to pay, where a table's Pay opens
-   * Split equally. */
+  /** Counter asks how many people still owe a share. A table opens Split equally. */
   @property({ type: Boolean }) counter = false;
   /** The printed bill this window paid from was credited, as the till words it; null if not. */
   @property({ attribute: false }) credited: string | null = null;
   @property({ type: Boolean }) tipsEnabled = true;
   @property({ attribute: false }) tipRates: readonly string[] = DEFAULT_TIP_RATES;
-  /** The provider of this device's card reader, which a card is charged on; `none` takes a card on
-   * a separate terminal, keyed by hand. */
+  /** With `none`, staff key in payments taken on a separate terminal. */
   @property() cardReader: CardProvider = "none";
   @property({ type: Boolean }) takesCash = true;
   @property({ attribute: false }) receiptGuests: number | null = null;
