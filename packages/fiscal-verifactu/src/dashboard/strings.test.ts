@@ -76,6 +76,34 @@ it.each([
 });
 
 it.each([
+  ["fiscal_filing.refused.admin", "Solo un administrador puede corregirlo."],
+  [
+    "fiscal_filing.refused.fresh_sign_in",
+    "Waitron necesita que vuelvas a iniciar sesión antes de enviarlo.",
+  ],
+  [
+    "fiscal_filing.refused.clock_unconfirmed",
+    "El servidor está esperando a que se confirme su hora.",
+  ],
+  [
+    "fiscal_filing.refused.clock_unusable",
+    "La hora del servidor es incorrecta, así que no se ha enviado nada.",
+  ],
+  ["fiscal_filing.refused.not_main", "Este servidor ya no presenta las facturas del local."],
+  [
+    "fiscal_filing.refused.disk_full",
+    "El disco del servidor está lleno, así que no se ha enviado nada.",
+  ],
+  [
+    "fiscal_filing.refused.try_again",
+    "El servidor no ha podido añadir el registro a sus registros de facturación esta vez, así que no se ha enviado nada.",
+  ],
+] as const)("reports the cause without instructions in Spanish for %s", (key, message) => {
+  setLocale("es");
+  expect(t(key)).toBe(message);
+});
+
+it.each([
   ["en", "The time check failed."],
   ["es", "Falló la comprobación de la hora."],
   ["ca-ES", "Ha fallat la comprovació de l’hora."],
