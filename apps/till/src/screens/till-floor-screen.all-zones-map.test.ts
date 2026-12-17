@@ -193,8 +193,8 @@ it("shows only a due home booking below higher alerts", async () => {
   await settle(el);
   expect(row.getAttribute("data-mark")).toBe("forgotten");
 });
-it("shows parked balances and disables retrieval below the offline retry", async () => {
-  const parkedOrder = {
+function partPaidOrder() {
+  return {
     id: "parked",
     orderNumber: 51,
     label: "Parked coffee",
@@ -211,6 +211,31 @@ it("shows parked balances and disables retrieval below the offline retry", async
     hasPayments: true,
     openedAt: "2026-11-27T09:00:00.000Z",
   };
+}
+
+it("keeps a part-paid parked order’s balance to the right on a narrow phone", async () => {
+  const language = currentLocale();
+  onTestFinished(() => setLocale(language));
+  setLocale("ca-ES");
+  const order = { ...partPaidOrder(), total: "7.80", outstanding: "3.90", parkedBy: "David" };
+  const el = await mount(
+    {
+      counterCards: [
+        { id: "bar", name: "Bar", ready: [], preparing: 0, parked: 1, parkedOrders: [order] },
+      ],
+    },
+    360,
+    800,
+  );
+  const row = root(el).querySelector("[data-parked]")!;
+  const hint = row.shadowRoot!.querySelector('[part="hint"]')!;
+  const label = row.shadowRoot!.querySelector('[part="label"]')!;
+  expect(hint.getBoundingClientRect().left).toBeGreaterThan(label.getBoundingClientRect().right);
+  expect(row.getBoundingClientRect().height).toBeLessThanOrEqual(56);
+});
+
+it("shows parked balances and disables retrieval below the offline retry", async () => {
+  const parkedOrder = partPaidOrder();
   const el = await mount({
     offlineAt: now,
     counterCards: [

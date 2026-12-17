@@ -29,6 +29,12 @@ export function parkedRow(o: HeldOrderSummary, now: number, open?: () => void) {
 }
 
 export const parkedRowStyles = css`
+  [data-parked]::part(label) {
+    contain: inline-size;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
   [data-parked]::part(detail) {
     contain: inline-size;
   }
