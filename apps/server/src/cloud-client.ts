@@ -12,7 +12,7 @@ import { createCloudClientSignIn } from "./cloud-client-sign-in.js";
 import { readCloudResponseBytes, signCloudPayload } from "./cloud-signed-request.js";
 import { mkdirDurable, writeFileDurable } from "@waitron/provisioning";
 import { CLOUD_DIR, CLOUD_CONNECTION_FILE } from "@waitron/store";
-import { newPairing, pairingBytes } from "./cloud-pairing.js";
+import { newPairing, pairingBytes, resumeGoLive } from "./cloud-pairing.js";
 import {
   reserveCloudCapture,
   publishCloudCapture,
@@ -302,8 +302,6 @@ export function createCloudConnection(options: CloudConnectionOptions) {
         if (!options.preparation || !uuid(state.goLive.confirmedBy))
           throw new AppError("cloud.binding_conflict", {});
         if (heldId === null) await options.preparation.finish(venueId, state.goLive.confirmedBy);
-        else await options.preparation.resume?.();
-        delete state.goLive;
       } else if (heldId === null) await options.recordVenueId(venueId);
       state.venueId = venueId;
     }
@@ -319,6 +317,10 @@ export function createCloudConnection(options: CloudConnectionOptions) {
       return;
     }
     heldEmergencyHints = state.emergencyHints;
+  }
+  async function savePairing(state: SavedCloudState) {
+    await save(state);
+    await resumeGoLive(state, options, writeState, project);
   }
   function project(state: SavedCloudState | undefined): CloudConnectionStatus {
     if (!state && localDemoSignIn) return { state: "not_connected", code: "", configured: false };
@@ -824,6 +826,7 @@ export function createCloudConnection(options: CloudConnectionOptions) {
           if (!state?.view?.registration) return project(state);
           const client = installationClient(state, save, options, rememberPaidEmailConfiguration);
           await client.refresh(signal);
+          await resumeGoLive(state, options, writeState, project, true);
           if (options.tunnelDir && !state.lifecycle?.revoked && remoteAccessEnabledFor(state)) {
             const peerPublicKey = await readTunnelPublicKey(options.tunnelDir);
             if (peerPublicKey === undefined) return project(state);
@@ -897,7 +900,7 @@ export function createCloudConnection(options: CloudConnectionOptions) {
             const latest = await exchange(state, "status");
             if (latest.state === "complete") {
               state.view = latest;
-              await save(state);
+              await savePairing(state);
               return project(state);
             }
             throw new AppError("cloud.binding_conflict", {});
@@ -921,7 +924,7 @@ export function createCloudConnection(options: CloudConnectionOptions) {
           await save(state);
         }
         state.view = await exchange(state, "start");
-        await save(state);
+        await savePairing(state);
         return project(state);
       });
     },
@@ -930,7 +933,7 @@ export function createCloudConnection(options: CloudConnectionOptions) {
         const state = await read();
         if (!state || state.signedIn) return project(state);
         state.view = await exchange(state, "status");
-        await save(state);
+        await savePairing(state);
         return project(state);
       });
     },
@@ -966,7 +969,7 @@ export function createCloudConnection(options: CloudConnectionOptions) {
           state.goLive && view.state === "complete"
             ? view
             : await exchange(state, "complete", choice);
-        await save(state);
+        await savePairing(state);
         return project(state);
       });
     },
