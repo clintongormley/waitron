@@ -15,7 +15,6 @@ import {
 import { setLocale, t } from "../i18n/t.js";
 import { es } from "../i18n/strings.js";
 import { catalanSignInAndShell } from "../i18n/strings/sign-in.js";
-import { codeMessage } from "../i18n/codes.js";
 import {
   TillSupervisorOverrideDialog,
   approverRefusal,
@@ -366,7 +365,9 @@ describe("till-supervisor-override-dialog", () => {
     el.error = { code: "authorization.not_permitted", personId: "sup-1" };
     await el.updateComplete;
     const alert = await shownError(el);
-    expect(alert!.textContent!.trim()).toBe(codeMessage("authorization.not_permitted"));
+    expect(alert!.textContent!.trim()).toBe(
+      "This person does not have permission to grant approval.",
+    );
   });
 
   it("shows the words the parent passes in place of the code's", async () => {
@@ -419,7 +420,7 @@ it("hands a refusal to the footer row while Authorise remains usable for retry",
   el.error = { code: "authorization.not_permitted", personId: "sup-1" };
   await el.updateComplete;
   const alert = root(el).querySelector('[slot="footer"] wt-foot-button-bar [role="alert"]');
-  expect(alert!.textContent!.trim()).toBe(codeMessage("authorization.not_permitted"));
+  expect(alert!.textContent!.trim()).toBe(t("override.not_permitted"));
   expect(root(el).querySelector(".error")).toBeNull();
   expect(root(el).querySelector<HTMLElement & { disabled: boolean }>(".authorize")!.disabled).toBe(
     false,
@@ -1439,7 +1440,7 @@ describe("every form of the prompt draws alike", () => {
         const el = await settled(form);
         await refusedAfter(el, "1234", { code: "authorization.not_permitted", personId: "sup-1" });
         const foot = root(el).querySelector("wt-foot-button-bar [role='alert']");
-        expect(foot!.textContent!.trim()).toBe(codeMessage("authorization.not_permitted"));
+        expect(foot!.textContent!.trim()).toBe(t("override.not_permitted"));
         expect(line(el).textContent!.trim()).toBe("");
         expect(dots(el)).toBe(0);
       },

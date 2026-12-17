@@ -9662,6 +9662,17 @@ describe("till-app: giving back a bill payment", () => {
     expect(inRefund(el, "wt-form-actions")!.error).toBe(codeMessage("bill.refund_unsupported"));
   });
 
+  it("names the refused approver on Refund", async () => {
+    const el = await askRefund(
+      { refundBillPayment: needsApproval(() => Promise.reject(notPermitted)) },
+      cashPaid,
+    );
+    await pinPad(el, "7777");
+    expect(inRefund(el, "wt-form-actions")!.error).toBe(
+      "This person does not have permission to grant approval.",
+    );
+  });
+
   it("keeps the PIN prompt open after a wrong PIN, saying so, and reads the bill again", async () => {
     const getBillBalance = vi.fn().mockResolvedValue(holding(cashPaid));
     const el = await askRefund(

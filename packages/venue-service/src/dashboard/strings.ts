@@ -831,7 +831,7 @@ const en = {
   "menu.actions": "Actions",
   "period.title": "Periods",
   "period.link_unavailable": "This period is no longer available.",
-  "period.edit_not_allowed": "You do not have permission to edit this period.",
+  "period.edit_not_allowed": "You don't have permission to edit this period.",
   "period.floor_plans_load_error": "Floor plans could not be loaded.",
   "period.add_button": "Add period",
   "period.column.period": "Period",

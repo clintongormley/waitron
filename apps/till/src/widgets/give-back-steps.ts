@@ -2,7 +2,7 @@ import { html, nothing, type TemplateResult } from "lit";
 import { decimal, negateDecimal, subtractDecimal } from "@waitron/shared";
 import { currentLocale, fill, t } from "../i18n/t.js";
 import type { StringKey } from "../i18n/strings.js";
-import { codeMessage, giveBackReasonMessage } from "../i18n/codes.js";
+import { codeMessage, refusalForDisplay, giveBackReasonMessage } from "../i18n/codes.js";
 import { documentWent } from "../state/document-went.js";
 import { APPROVER_REFUSALS } from "../state/late-send.js";
 import type { OverrideConfirmDetail } from "./supervisor-override-dialog.js";
@@ -171,6 +171,7 @@ export type Step =
   | {
       kind: "done";
       outcome: GiveBackOutcome;
+      withApprover?: boolean;
       way: string;
       /** Why the last Check again, or the rest it sent, failed, with the refusal when it was one. */
       notice: string | null;
@@ -467,12 +468,18 @@ const restAmount = ({ rest }: GiveBackOutcome) =>
 const pendingText = (amount: string) => fill(t("give_back.pending"), { amount: money(amount) });
 
 /** Why a press, or a Check again on it, did not give everything back, for the foot's message. */
-function pressRefusal({ outcome, notice, refused }: Done): Pick<RefundFoot, "error" | "recovery"> {
+function pressRefusal(step: Done): Pick<RefundFoot, "error" | "recovery"> {
+  const { outcome, notice, refused, withApprover } = step;
   const { refusal } = outcome;
   const said =
     refusal === null
       ? null
-      : (recoveryText(refusal) ?? codeMessage(refusal.code, currentLocale(), refusal.params));
+      : (recoveryText(refusal) ??
+        codeMessage(
+          refusalForDisplay(refusal.code, withApprover === true),
+          currentLocale(),
+          refusal.params,
+        ));
   return {
     error: [
       said,

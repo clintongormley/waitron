@@ -84,7 +84,11 @@ export class TillLateSend {
         this.options.setApproval({ ...open, busy: false, error: pinError });
       else {
         this.options.setApproval(null);
-        this.host.setErrorKey(pinRefusalKey(pinError.code) ?? { code: pinError.code });
+        this.host.setErrorKey(
+          pinError.code === "authorization.not_permitted"
+            ? "override.not_permitted"
+            : (pinRefusalKey(pinError.code) ?? { code: pinError.code }),
+        );
       }
       return;
     }

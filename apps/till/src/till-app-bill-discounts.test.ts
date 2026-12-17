@@ -124,12 +124,13 @@ it("Remove under a table's dish sends that dish's own discount, drawn by its val
   expect(said(bar(el))).toBe("10% off the Paella removed");
 });
 
-it("a refused Remove says the code's words and keeps the discount", async () => {
+const refusals = ["bill.payment_in_flight", "authorization.not_permitted"];
+it.each(refusals)("Remove keeps the discount on %s", async (code) => {
   const api = stubApi({
     getPartyBills: vi
       .fn()
       .mockResolvedValue([billOf({ discounts: [tenPercent], total: "108.00" })]),
-    removeDiscount: vi.fn().mockRejectedValue({ code: "bill.payment_in_flight" }),
+    removeDiscount: vi.fn().mockRejectedValue({ code }),
   });
   const { el } = await mountWidget<TillApp>("till-app", { api });
   const order = await openTable(el);
@@ -137,7 +138,7 @@ it("a refused Remove says the code's words and keeps the discount", async () => 
   removeOf(footRows(order.shadowRoot!)[0]!).click();
   await flush(el, 6);
 
-  expect(appRefusal(el)!.textContent).toContain(codeMessage("bill.payment_in_flight"));
+  expect(appRefusal(el)!.textContent).toContain(codeMessage(code));
   expect(footRows(order.shadowRoot!).map((row) => row.label)).toEqual(["10%"]);
   expect(bar(el).open).toBe(false);
 });
@@ -275,13 +276,17 @@ it("dt-d: a placed Counter order waiting for payment keeps Remove on its foot, a
   expect(said(bar(el))).toBe("10% removed");
 });
 
-it("a Remove that would take another discount past its limit asks for an approver's PIN, saying which and by how much, and sends the Remove again with it", async () => {
+it.each([true, false])("Remove past a limit, approved: %s", async (allowed) => {
   const complaint = { ...tenPercent, id: "d-50", reasonName: "Guest complaint" };
   const getPartyBills = vi
     .fn()
     .mockResolvedValueOnce([billOf({ discounts: [tenPercent, complaint], total: "100.00" })])
     .mockResolvedValueOnce([billOf({ discounts: [tenPercent, complaint], total: "100.00" })])
     .mockResolvedValue([billOf({ discounts: [complaint], total: "60.00" })]);
+  if (!allowed)
+    getPartyBills.mockResolvedValue([
+      billOf({ discounts: [tenPercent, complaint], total: "100.00" }),
+    ]);
   const martha = { personId: "p-m", displayName: "Martha" };
   const api = stubApi({
     getPartyBills,
@@ -294,7 +299,11 @@ it("a Remove that would take another discount past its limit asks for an approve
         approval: "limit",
         discounts: [{ discountId: "d-50", reasonId: "r-complaint", takes: "50.00", over: "20.00" }],
       })
-      .mockResolvedValue({ revision: 1, party: { id: "v1", revision: 4 } }),
+      .mockImplementation(() =>
+        allowed
+          ? Promise.resolve({ revision: 1, party: { id: "v1", revision: 4 } })
+          : Promise.reject({ code: "authorization.not_permitted", permission: "adjustment.apply" }),
+      ),
   });
   const { el } = await mountWidget<TillApp>("till-app", { api });
   const order = await openTable(el);
@@ -336,6 +345,11 @@ it("a Remove that would take another discount past its limit asks for an approve
     approver: { personId: "p-m", pin: "7777" },
   });
   expect(el.shadowRoot!.querySelector("[data-discount-approval]")).toBeNull();
+  if (!allowed) {
+    expect(appRefusal(el)!.textContent).toContain("You don't have permission to do that.");
+    expect(footRows(order.shadowRoot!)).toHaveLength(2);
+    return;
+  }
   expect(footRows(order.shadowRoot!)).toHaveLength(1);
   expect(bar(el).message).toBe("10% removed");
 });

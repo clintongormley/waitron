@@ -1,6 +1,6 @@
 import { en, es } from "./strings.js";
 import { afterEach, expect, it } from "vitest";
-import { setLocale } from "./t.js";
+import { setLocale, t } from "./t.js";
 import {
   codeMessage,
   freeItemAtFinishMessage,
@@ -617,7 +617,27 @@ it("explains a card reader a bill payment cannot use, in both languages, naming 
   }
 });
 
-it("explains an approver who may not approve, in both languages, naming no identifier", () => {
+it.each([
+  ["en", "You don't have permission to do that."],
+  ["es", "No tienes permiso para hacer eso."],
+  ["ca-ES", "No tens permís per fer-ho."],
+  ["ca-ES-valencia", "No tens permís per a fer-ho."],
+  ["gl-ES", "Non tes permiso para facer iso."],
+])("names the operator in %s", (locale, words) => {
+  expect(codeMessage("authorization.not_permitted", locale)).toBe(words);
+});
+
+it.each([
+  ["en", "This person does not have permission to grant approval."],
+  ["es", "Esta persona no tiene permiso para dar la aprobación."],
+  ["ca-ES", "Aquesta persona no té permís per donar l’aprovació."],
+  ["ca-ES-valencia", "Esta persona no té permís per a donar l’aprovació."],
+  ["gl-ES", "Esta persoa non ten permiso para dar a aprobación."],
+])("names the approver in %s", (locale, words) => {
+  expect(t("override.not_permitted", locale)).toBe(words);
+});
+
+it("explains a missing permission, in both languages, naming no identifier", () => {
   for (const locale of ["en", "es"] as const) {
     expect(codeMessage("authorization.not_permitted", locale)).not.toBe(
       codeMessage("server.internal", locale),

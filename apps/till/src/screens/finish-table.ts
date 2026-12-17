@@ -17,7 +17,7 @@ import type { BillBalance, KeepAsTipAsk } from "../api/payments-api.js";
 import type { RefundableTender } from "../api/tender-refund-types.js";
 import type { BuiltInScreen } from "../built-in-screens.js";
 import { finishFreeItems } from "../finish-free-items.js";
-import { codeMessage, freeItemAtFinishMessage } from "../i18n/codes.js";
+import { codeMessage, refusalForDisplay, freeItemAtFinishMessage } from "../i18n/codes.js";
 import type { StringKey } from "../i18n/strings.js";
 import { t } from "../i18n/t.js";
 import {
@@ -758,7 +758,7 @@ export class FinishTable {
             : undefined,
           refusal: isNetworkFailure(error)
             ? t("adjust.unconfirmed")
-            : codeMessage(code, undefined, {
+            : codeMessage(refusalForDisplay(code, approver !== undefined), undefined, {
                 reason: (error as { reason?: unknown } | undefined)?.reason,
               }),
         };

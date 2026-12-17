@@ -148,10 +148,14 @@ it("explains in Valencian why a started VAT change cannot be removed", () => {
   ).toBe("El canvi ja ha començat i no es pot traure.");
 });
 
-it("uses the Valencian wording when sign-in is required", () => {
-  expect(codeMessage("management_session.required", "ca-ES-valencia")).toBe(
-    "Inicia la sessió per a continuar",
-  );
+it.each([
+  ["en", "You are not logged in."],
+  ["es", "No has iniciado sesión."],
+  ["ca-ES", "No has iniciat la sessió."],
+  ["ca-ES-valencia", "No has iniciat la sessió."],
+  ["gl-ES", "Non iniciaches sesión."],
+])("says the person is signed out in %s", (locale, words) => {
+  expect(codeMessage("management_session.required", locale)).toBe(words);
 });
 
 it("keeps the Valencian wording for a handover after settings changed", () => {

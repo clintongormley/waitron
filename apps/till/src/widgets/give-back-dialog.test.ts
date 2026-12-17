@@ -3144,6 +3144,16 @@ describe("sending", () => {
       },
     );
 
+    it("names the refused approver after Check again", async () => {
+      const { el, api } = await waiting();
+      api.retryTenderRefund.mockRejectedValue(refused);
+      again(el).click();
+      await approve(el);
+      await vi.waitFor(() =>
+        expect(bottom(el)).toBe("This person does not have permission to grant approval."),
+      );
+    });
+
     it("asks an approver when the person signed in may not, asks with their PIN, then sends the rest", async () => {
       const { el, api } = await waiting();
       api.retryTenderRefund.mockRejectedValueOnce(refused);
@@ -3341,7 +3351,15 @@ describe("sending", () => {
     expect(signedOut.mock.calls[0]![0]).toMatchObject({ bubbles: true, composed: true });
   });
 
-  it("says what went back and why the rest did not when a later part is refused", async () => {
+  it.each([
+    [false, "authorization.not_permitted", "You don't have permission to do that."],
+    [false, "give_back.refund_failed", codeMessage("give_back.refund_failed", "en")],
+    [
+      true,
+      "authorization.not_permitted",
+      "This person does not have permission to grant approval.",
+    ],
+  ] as const)("later part refused, approval %s, code %s", async (approved, code, words) => {
     const api = fakeGiveBackApi();
     api.giveBack.mockImplementationOnce(async (_saleId: string, body: GiveBackWrite) => ({
       ...completedFor(body),
@@ -3349,11 +3367,13 @@ describe("sending", () => {
         { kind: "refund", amount: "2.00", state: "completed", refundId: "refund-1" },
         { kind: "correction", amount: "0.00", left: "3.00", state: "failed" },
       ],
-      refusal: { code: "give_back.refund_failed", params: {} },
+      refusal: { code, params: {} },
     }));
+    if (approved) answering(api, { needs: ["sale.refund"] });
     const el = await press(api, "card-1");
+    if (approved) await approve(el, "1234");
     await vi.waitFor(() => expect(outcomeText(el)).toBe("€2.00 refunded on card ··4242"));
-    expect(bottom(el)).toBe(codeMessage("give_back.refund_failed", "en"));
+    expect(bottom(el)).toBe(words);
     expect(root(el).querySelector("[data-check-again]")).toBeNull();
     expect(heading(el)).toBe("Partly refunded");
     expect(root(el).querySelector(".large-success-mark")).toBeNull();

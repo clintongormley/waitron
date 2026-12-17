@@ -1050,7 +1050,7 @@ it.each(["removed", "removed while leaving", "view-only"])(
       .poll(refusalMessage)
       .toBe(
         changeTo === "view-only"
-          ? "You do not have permission to edit this period."
+          ? "You don't have permission to edit this period."
           : "This period is no longer available.",
       );
     expect(table(screen)!.closest("[hidden]")).toBeNull();
@@ -1243,7 +1243,7 @@ it.each(["/periods/period/p1", "/periods/view/new"])("a viewer cannot open %s", 
   expect(dialogOf(el)).toBeNull();
   const refusal = tableRefusal(el);
   if (path.endsWith("/p1")) {
-    expect(refusal?.message).toBe("You do not have permission to edit this period.");
+    expect(refusal?.message).toBe("You don't have permission to edit this period.");
     expect(refusal?.parentElement?.slot).toBe("row-refusal");
     expect(refusal).toBeVisible();
     const headings = table(el)!.shadowRoot!.querySelector("tr[data-repeated-headings]")!;
@@ -1264,7 +1264,7 @@ it("returns an open period page to its list when access becomes view-only", asyn
   expect(dialogOf(el)).toBeNull();
   expect(el.shadowRoot!.querySelector("a.parent")).toBeNull();
   expect(table(el)!.closest("[hidden]")).toBeNull();
-  expect(tableRefusal(el)?.message).toBe("You do not have permission to edit this period.");
+  expect(tableRefusal(el)?.message).toBe("You don't have permission to edit this period.");
 });
 it("Edit opens the period once and Back focuses its menu", async () => {
   history.replaceState({}, "", "/periods");

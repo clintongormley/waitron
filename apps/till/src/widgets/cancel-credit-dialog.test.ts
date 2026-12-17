@@ -225,7 +225,7 @@ describe("till-cancel-credit-dialog: Reopen bill", () => {
     const refusal = { code: "authorization.not_permitted", permission: "payment.take" };
     const el = await mount({ refusal });
 
-    expect(actions(el).error).toBe("You do not have permission to take payments");
+    expect(actions(el).error).toBe("You don't have permission to take payments");
 
     setLocale("es");
     el.requestUpdate();

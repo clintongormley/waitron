@@ -46,3 +46,14 @@ it.each([
   setLocale(language);
   expect(t("fiscal_filing.refused.zone_box")).toBe(message);
 });
+
+it.each([
+  ["en", "You are not logged in."],
+  ["es", "No has iniciado sesión."],
+  ["ca-ES", "No has iniciat la sessió."],
+  ["ca-ES-valencia", "No has iniciat la sessió."],
+  ["gl-ES", "Non iniciaches sesión."],
+])("uses the Dashboard signed-out message in %s", (language, message) => {
+  setLocale(language);
+  expect(t("fiscal_filing.refused.signed_out")).toBe(message);
+});

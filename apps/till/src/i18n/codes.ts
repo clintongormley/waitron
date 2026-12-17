@@ -1459,11 +1459,11 @@ const CODE_MESSAGES: Record<string, { en: string; es: string } & RegionalStaffTe
     "gl-ES": "O importe supera o que queda por devolver deste pagamento con tarxeta.",
   },
   "authorization.not_permitted": {
-    en: "The person who approved this may not do it.",
-    es: "La persona que lo ha aprobado no tiene permiso para hacerlo.",
-    "ca-ES": "La persona que ho ha aprovat no té permís per fer-ho.",
-    "ca-ES-valencia": "La persona que ho ha aprovat no té permís per a fer-ho.",
-    "gl-ES": "A persoa que o aprobou non ten permiso para facelo.",
+    en: "You don't have permission to do that.",
+    es: "No tienes permiso para hacer eso.",
+    "ca-ES": "No tens permís per fer-ho.",
+    "ca-ES-valencia": "No tens permís per a fer-ho.",
+    "gl-ES": "Non tes permiso para facer iso.",
   },
   "bill.refund_in_progress": {
     en: "A card refund on this bill is still waiting for the card provider.",
@@ -2431,6 +2431,10 @@ function paidByAdvanceMessage(locale: string, params?: { invoiceNumbers?: unknow
   return pickLocale(PAID_BY_ADVANCES, locale).replace("{invoiceNumbers}", () => listed);
 }
 
+export function refusalForDisplay(code: string, withApprover: boolean): string {
+  return withApprover && code === "authorization.not_permitted" ? "override.not_permitted" : code;
+}
+
 /** Always a readable sentence, never the raw code. `locale` may be a full BCP-47 tag ("es-ES"). */
 export function codeMessage(
   code: string,
@@ -2454,6 +2458,7 @@ export function codeMessage(
     invoiceNumbers?: unknown;
   },
 ): string {
+  if (code === "override.not_permitted") return t(code, locale);
   if (
     code === "department_transfer.destination_invalid" &&
     (params?.field === "zoneId" || params?.field === "tableId")
