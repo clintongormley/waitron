@@ -2229,8 +2229,9 @@ holds one element with the label, the field and what goes under it, then the key
 the keypad at its foot. On a phone held sideways the words, the amount and the keypad stand side by side, and
 `data-words-above` on `layout` puts the words above the other two below 740 px wide (`NARROW_LANDSCAPE_PHONE`).
 `data-words-above="small"`, for words that fit a narrower column, does so only below 660 px (`SMALL_LANDSCAPE_PHONE`).
-The sideways amount field uses its column width. The digits and currency share a size limit based on
-that width and the places needed for the amount.
+On a sideways phone, the centred amount fields share a starting text size based on the narrowest
+column. The box keeps its height as you type. The digits and currency can shrink together once
+you enter a fifth whole digit.
 Set `placeholderChosen` when the placeholder is an amount already chosen, such as a quick amount, which the first
 key replaces: it is drawn in the text colour. The field uses `inputmode="none"` to keep the device
 keyboard shut and accepts physical keys in the editable text box. The shared `till-numeric-pad`

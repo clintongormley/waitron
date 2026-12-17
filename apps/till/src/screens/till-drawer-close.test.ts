@@ -895,9 +895,11 @@ it.each(
       )!;
       await field.updateComplete;
       await expectAmountInView(el, shown, { allKeys: true });
-      // Shows the wide font was really used.
+      // Compare at 40 px because the shared amount shrinks to fit the narrowest column.
       const typed = field.shadowRoot!.querySelector('[part~="amount"]')!;
-      expect(typed.scrollWidth).toBeGreaterThan(200);
+      const style = getComputedStyle(typed);
+      expect(style.fontFamily).toBe(WIDE_FONT);
+      expect((typed.scrollWidth * 40) / parseFloat(style.fontSize)).toBeGreaterThan(200);
       const top = root.querySelector("wt-top-bar")!.getBoundingClientRect().bottom;
       const footTop = root.querySelector("[slot=footer]")!.getBoundingClientRect().top;
       const keys = [

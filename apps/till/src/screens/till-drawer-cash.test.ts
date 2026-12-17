@@ -78,12 +78,17 @@ it.each(["phone", "wide"])(
       const sign = field.shadowRoot!.querySelector('[part="currency"]')!;
       await document.fonts.ready;
       const context = document.createElement("canvas").getContext("2d")!;
+      const box = field.shadowRoot!.querySelector('[part="field"]')!;
+      const height = box.getBoundingClientRect().height;
+      const size = getComputedStyle(typed).fontSize;
       for (const expected of ["0,00", "2412,30", "123456789012,30"]) {
         if (expected !== "0,00") {
           typed.select();
           await userEvent.keyboard(expected.replace(",", "."));
         }
         expect(typed.value || typed.placeholder).toBe(expected);
+        expect(box.getBoundingClientRect().height).toBe(height);
+        if (expected === "2412,30") expect(getComputedStyle(typed).fontSize).toBe(size);
         await vi.waitFor(() => {
           const style = getComputedStyle(typed);
           context.font = `${style.fontWeight} ${style.fontSize} ${style.fontFamily}`;

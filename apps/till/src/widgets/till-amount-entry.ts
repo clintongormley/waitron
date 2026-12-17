@@ -313,14 +313,25 @@ export function centeredAmountColumnStyles(layout: string, entry: string) {
 
       ${inner} wt-price-input[data-centered-amount] {
         --wt-price-field-width: var(--wt-amount-entry-field-column);
-        /* Allow for both insets and borders, then one wide digit per place. */
-        --wt-text-control-font-size: min(
-          calc(var(--wt-font-size-payment-amount) - var(--wt-space-1) / 2),
-          calc(
-            (var(--wt-amount-entry-field-column) - var(--wt-space-6)) /
-              (0.74 * var(--amount-places))
-          )
+        /* Reserve four whole digits in the narrowest layout, even before typing. */
+        --place-size: calc(
+          (var(--figure-column, var(--wt-amount-entry-field-column)) - var(--wt-space-6)) / 0.73
         );
+        --starting-size: min(
+          calc(var(--wt-font-size-payment-amount) - var(--wt-space-1) / 2),
+          calc(var(--place-size) / 8)
+        );
+        --wt-text-control-font-size: min(
+          var(--starting-size),
+          calc(var(--place-size) / var(--amount-places))
+        );
+      }
+
+      ${inner} wt-price-input[data-centered-amount]::part(field) {
+        font-size: var(--starting-size);
+        line-height: normal;
+        min-block-size: calc(1lh + var(--wt-space-4) + 2 * var(--wt-field-line-width-active));
+        align-items: center;
       }
 
       ${inner} > till-numeric-pad {
@@ -329,12 +340,15 @@ export function centeredAmountColumnStyles(layout: string, entry: string) {
     }
 
     @media ${unsafeCSS(`${LANDSCAPE_PHONE} and (min-width: ${SMALL_LANDSCAPE_WIDTH}px)`)} {
-      ${outer}[data-words-above="small"] {
-        --wt-amount-entry-field-column: clamp(
+      ${outer} {
+        --figure-column: clamp(
           calc(5 * var(--wt-tap-min)),
           calc(100vw - 9.1 * var(--wt-tap-min)),
           calc(7 * var(--wt-tap-min))
         );
+      }
+      ${outer}[data-words-above="small"] {
+        --wt-amount-entry-field-column: var(--figure-column);
       }
     }
 
