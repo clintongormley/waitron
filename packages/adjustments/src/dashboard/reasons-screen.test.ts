@@ -864,8 +864,32 @@ describe("the reasons list", () => {
     expect(root.querySelector(".empty-read-message")).toBeNull();
   });
 
+  it.each(["listReasons", "getSettings"])(
+    "keeps only the failure notice when %s fails while the other read waits",
+    async (failed) => {
+      const pending = () => new Promise<never>(() => {});
+      vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+      try {
+        const mounting = mount(
+          fakeApi({
+            listReasons: pending,
+            getSettings: pending,
+            [failed]: vi.fn().mockRejectedValue({ code: "connection.failed" }),
+          }),
+        );
+        await vi.advanceTimersByTimeAsync(6000);
+        const root = (await mounting).shadowRoot!;
+        expect(root.querySelectorAll(".read-list-shapes")).toHaveLength(1);
+        expect(root.querySelector("[data-first-read-failed]")).not.toBeNull();
+        expect(root.querySelector('[data-stage="waiting"]')).toBeNull();
+      } finally {
+        vi.useRealTimers();
+      }
+    },
+  );
+
   it("retries both failures together then only the remaining failure from the keyboard", async () => {
-    const api = fakeApi();
+    const api = fakeApi({ background: fakeApi() });
     api.listReasons.mockRejectedValueOnce({ status: 500 }).mockResolvedValue([]);
     api.getSettings
       .mockRejectedValueOnce({ code: "connection.failed" })

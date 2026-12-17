@@ -485,8 +485,7 @@ export class AdjustmentReasonsScreen extends LitElement {
     super.disconnectedCallback();
   }
 
-  async #loadSettings(): Promise<void> {
-    const initial = !this.#settingsLoaded;
+  async #loadSettings(initial = !this.#settingsLoaded): Promise<void> {
     this.#settingsLoaded = true;
     try {
       await this.#settingsQueries.watch(
@@ -532,8 +531,7 @@ export class AdjustmentReasonsScreen extends LitElement {
     }
   }
 
-  async #load(): Promise<void> {
-    const initial = !this.#loaded;
+  async #load(initial = !this.#loaded): Promise<void> {
     this.#loaded = true;
     try {
       await this.#queries.watch(
@@ -1076,7 +1074,7 @@ export class AdjustmentReasonsScreen extends LitElement {
     return html`<section class="limit" data-test="limit" aria-labelledby="limit-heading">
       <h2 id="limit-heading">${t("adjustments.limit.heading")}</h2>
       <p class="hint">${t("adjustments.limit.intro")}</p>
-      ${this.settings ? this.#limitForm() : this.#limitRead.render("loading-limit", this.#listRead.view !== "waiting")}
+      ${this.settings ? this.#limitForm() : this.#limitRead.render("loading-limit", !this.loadError && this.#listRead.view !== "waiting")}
     </section>`;
   }
 
@@ -1445,13 +1443,12 @@ export class AdjustmentReasonsScreen extends LitElement {
   });
 
   override render() {
-    // A read's failure never replaces an action's; a read's recovery clears only its own.
     const alert = this.actionError;
     const failure = panelReadFailure(this.loadError, this.limitLoadError);
     return html`<h1>${t("adjustments.title")}</h1>
       <p class="intro">${t("adjustments.intro")}</p>
       ${alert ? html`<p class="alert" role="alert" data-test="page-alert">${alert}</p>` : nothing}
-      ${failure ? firstReadNotice(failure.unreachable ? "unreachable" : { failed: failure.message }, readStateCopy(currentLocale()), () => Promise.all([this.loadError && this.#load(), this.limitLoadError && this.#loadSettings()]), true) : nothing}
+      ${failure ? firstReadNotice(failure.unreachable ? "unreachable" : { failed: failure.message }, readStateCopy(currentLocale()), () => Promise.all([this.loadError && this.#load(true), this.limitLoadError && this.#loadSettings(true)]), true) : nothing}
       <div class="toolbar">${this.#renderSearch()}</div>
       ${
         this.reasons
@@ -1473,7 +1470,7 @@ export class AdjustmentReasonsScreen extends LitElement {
                 }),
               )}
             </div>`
-          : this.#listRead.render()
+          : this.#listRead.render("loading", !this.limitLoadError)
       }
       ${this.#limitSection()} ${this.#modal()} ${this.#deleteDialog()}`;
   }
