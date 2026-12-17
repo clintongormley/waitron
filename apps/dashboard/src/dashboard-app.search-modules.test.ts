@@ -1,3 +1,4 @@
+import { deferred } from "./testing/backup-settings-evidence-fixture.js";
 import { page, userEvent } from "vitest/browser";
 import { afterEach, expect, it, vi } from "vitest";
 import { LiveData, type DashboardRequest } from "@waitron/dashboard-kit";
@@ -1055,7 +1056,7 @@ it.each(["edit", "save", "delete", "publication", "direct publication", "removal
   "Back protects a shift during %s",
   async (action) => {
     const { rotaWeek } = await import("@waitron/dashboard-modules/src/testing/rota.js");
-    const pending = Promise.withResolvers<void>();
+    const pending = deferred<void>();
     const write = vi.fn(() => pending.promise);
     const direct = action === "direct publication";
     const publication = direct || action === "publication";
@@ -1077,7 +1078,7 @@ it.each(["edit", "save", "delete", "publication", "direct publication", "removal
           }
           return read;
         }
-        return request(url);
+        return request(url, "GET");
       }) as DashboardRequest,
     });
     const root = () =>
