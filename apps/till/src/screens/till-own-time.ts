@@ -920,6 +920,7 @@ export class TillOwnTime {
       }}
     ></workforce-attendance-questions>`;
   }
+
   renderHours(backLabel: string, visitLocale?: string) {
     const attendanceMessage = this.attendanceMessage();
     const hoursError = this.hoursSnapshot?.readError;

@@ -1,7 +1,7 @@
 import { css, html, nothing } from "lit";
 import { customElement, property } from "lit/decorators.js";
 import { HoursView } from "@waitron/workforce/hours-ui";
-import { currentLocale, t } from "../i18n/t.js";
+import { currentLocale, renderInLocale, t } from "../i18n/t.js";
 import type { FirstReadView } from "../state/first-read.js";
 import { LocaleChangeController } from "../state/locale-controller.js";
 import { firstReadNotice, firstReadNoticeStyles } from "../widgets/first-read-notice.js";
@@ -41,7 +41,7 @@ export class TillHoursScreen extends HoursView {
         : html`<div class="first-content-read">
             <wt-placeholder></wt-placeholder><wt-placeholder></wt-placeholder
             ><wt-placeholder></wt-placeholder>
-            ${firstReadNotice(this.firstRead, () => this.send("hours-refresh"))}
+            ${renderInLocale(this.visitLocale, () => firstReadNotice(this.firstRead, () => this.send("hours-refresh")))}
           </div>`
     }`;
   }

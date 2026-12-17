@@ -607,9 +607,9 @@ describe("A773 pass screen: app", () => {
       expect(you).toHaveProperty("label", es["floor.menu_you"]);
       expect(you!.nextElementSibling).toBe(language);
       await userEvent.click(you!.shadowRoot!.querySelector("button")!);
-      await page
-        .getByRole("button", { name: person.displayName, exact: true })
-        .click({ timeout: 2000 });
+      const click = (name: string) =>
+        page.getByRole("button", { name, exact: true }).click({ timeout: 2000 });
+      await click(person.displayName);
       const lock = deviceHeader(el)!.shadowRoot!.querySelector("till-lock-screen")!;
       const pad = lock.shadowRoot!.querySelector("till-numeric-pad")!;
       for (const key of "0123") {
@@ -628,25 +628,23 @@ describe("A773 pass screen: app", () => {
       ).toBeGreaterThanOrEqual(58);
       expect(heading()).toBe(original);
       expect(currentLocale()).toBe("es-ES");
-      await page.getByRole("button", { name: "My hours", exact: true }).click({ timeout: 2000 });
+      await click("My hours");
       await vi.waitFor(() =>
         expect(
           visit.querySelector("till-hours-screen")?.shadowRoot?.querySelector("wt-top-bar")
             ?.heading,
         ).toBe("My hours"),
       );
-      await page.getByRole("button", { name: "Back", exact: true }).click({ timeout: 2000 });
+      await click("Back");
       if (changePin) {
-        await page
-          .getByRole("button", { name: "Change PIN", exact: true })
-          .click({ timeout: 2000 });
+        await click("Change PIN");
         for (const [digits, name] of [
           ["0123", "Next"],
           ["5678", "Next"],
           ["5678", "Save"],
         ] as const) {
           await userEvent.keyboard(digits);
-          await page.getByRole("button", { name, exact: true }).click({ timeout: 2000 });
+          await click(name);
         }
       } else await done.click();
       await vi.waitFor(() => expect(lock.isConnected).toBe(false));
