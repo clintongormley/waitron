@@ -2652,15 +2652,24 @@ describe("a presented bill on a handheld", () => {
     expect(inPresented(el, "[data-pay-continue]")).toHaveProperty("loading", true);
   });
 
-  it("omits the presented bill's own name when unsent dishes block Cash", async () => {
-    const { el } = await openPresented({
-      collectOrder: vi
-        .fn()
-        .mockRejectedValue({ code: "bill.unsent_dishes", status: 409, billId: "wo-4" }),
-    });
-    await payFromSheet(el, { method: "cash", tendered: "120.00" });
-    expect(presented(el)!.refusal?.text).toBe(t("bill_pay.unsent"));
-  });
+  it.each([
+    ["wo-4", ""],
+    ["wo-5", "4 · Bill 2. "],
+  ])(
+    "names only another bill when unsent dishes on %s block presented Cash",
+    async (billId, prefix) => {
+      const { el } = await openPresented({
+        getPartyBills: vi
+          .fn()
+          .mockResolvedValue([placedBill, billOf({ workingOrderId: "wo-5", billNumber: 2 })]),
+        collectOrder: vi
+          .fn()
+          .mockRejectedValue({ code: "bill.unsent_dishes", status: 409, billId }),
+      });
+      await payFromSheet(el, { method: "cash", tendered: "120.00" });
+      expect(presented(el)!.refusal?.text).toBe(prefix + t("bill_pay.unsent"));
+    },
+  );
 
   it("cash is collected with what was handed over, then the document choice shows", async () => {
     const { el } = await openPresented();
