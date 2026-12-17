@@ -247,6 +247,7 @@ export class TillCopiedBillDialog extends LitElement {
     return html`<wt-step-sheet
       ${trackDialog()}
       modal
+      ?focus-sheet=${this.step === "question"}
       open
       aria-label=${name}
       style=${styleMap(this.orderSheetInsets ? orderSheetPlacement(this.orderSheetInsets) : {})}

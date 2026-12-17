@@ -87,6 +87,14 @@ describe("askIfPaid", () => {
     },
   );
 
+  it("opens on the sheet and reaches the unpaid choice with Tab", async () => {
+    const { sheet, one } = await ask();
+    await slidIn(nativeDialog(sheet));
+    expect(deepActive()).toBe(one("wt-step-sheet").shadowRoot!.querySelector('[part="sheet"]'));
+    await userEvent.keyboard("{Tab}");
+    expect(deepActive()).toBe(one("[data-copied-normal]").shadowRoot!.querySelector("button"));
+  });
+
   it("asks whether the table has paid, and Not paid answers normal and takes the sheet away", async () => {
     const { host, one, press, answer } = await ask();
 
