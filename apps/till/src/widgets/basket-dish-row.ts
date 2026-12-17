@@ -1,6 +1,6 @@
 import { html, nothing, type TemplateResult } from "lit";
 import { currentContentLanguages } from "@waitron/ui";
-import { decimal, formatMoney, multiplyDecimal } from "@waitron/shared";
+import { formatMoney } from "@waitron/shared";
 import type { TabLine } from "../api/kitchen-api.js";
 import { currentLocale, t } from "../i18n/t.js";
 import { extraGross, quantityLabel } from "../state/order-line.js";
@@ -12,7 +12,7 @@ import {
   type dishAndExtraLineIds,
 } from "./bill-discount-row.js";
 import { extraNutrition } from "./diet-badges.js";
-import { quantityText } from "./dish-format.js";
+import { draftDishText } from "./dish-format.js";
 import { lineMarks, notOfferedMarker, orderExtraLabel } from "./draft-row.js";
 import { renderLineExtrasEditor } from "./line-extras-editor.js";
 import type { StagedRemoval } from "./modifier-picker.js";
@@ -104,6 +104,11 @@ export function renderBasketDishRow(row: DishRow) {
     onRemove,
     onMakeAt,
   } = row;
+  const fixed =
+    readOnly ||
+    (row.counterRound && (sent || counterSent)) ||
+    line.setMenuId !== undefined ||
+    (!soldByTheUnit(line.product) && (!lineDetails || sent || counterSent));
   return html`
     ${heading}<slot name=${`before-${index}`}></slot>
     <div
@@ -121,11 +126,11 @@ export function renderBasketDishRow(row: DishRow) {
           <span class="name" part="name"
             ><slot name=${`lead-${index}`}
               ><span class="product-name" lang=${currentContentLanguages().defaultLanguage}
-                >${name}</span
+                >${fixed ? draftDishText(name, line) : name}</span
               ></slot
             >${setMenuTag(setMenuPrice)}${nutrition}${lineMarks(line)}</span
           >
-          ${quantityCell(row)}
+          ${fixed ? nothing : quantityCell(row)}
           ${dishTotal(line, listed, line.setMenuId === undefined ? undefined : (setMenuPrice ?? ungroupedSetMenuPrice() ?? "0.00"))}
           ${
             lineDetails
@@ -188,8 +193,7 @@ export function renderBasketDishRow(row: DishRow) {
             const listedExtra = listExtra(extra);
             return html`
               <div class="option">
-                <span class="name">${lineDetails ? extra.name : orderExtraLabel(extra)}</span>
-                ${lineDetails ? html`<span class="qty">${quantityText(multiplyDecimal(decimal(line.quantity), decimal(String(extra.quantity))))}</span>` : nothing}
+                <span class="name">${orderExtraLabel(extra)}</span>
                 ${extraTotal(line, extra, listedExtra)}
                 ${
                   lineDetails && allowPickRemoval && !lineReadOnly
@@ -283,11 +287,8 @@ function extrasEditor({ line, editing, onNoteChange }: DishRow) {
  * kitchen has has no `−`: less of it leaves only through Cancel. */
 function quantityCell({
   line,
-  sent: dishSent,
+  sent,
   counterSent,
-  readOnly,
-  counterRound,
-  lineDetails,
   rowBlocked,
   quantityBlocked,
   canSelectProduct,
@@ -295,29 +296,24 @@ function quantityCell({
   onOpenDetails,
   onSetQuantity,
 }: DishRow) {
-  const sent = dishSent || counterSent;
-  if (readOnly || (counterRound && sent) || line.setMenuId !== undefined)
-    return html`<span class="qty">${quantityLabel(line)}</span>`;
   if (!soldByTheUnit(line.product)) {
     const amount = quantityLabel(line);
-    return lineDetails && !sent
-      ? html`<wt-button
-          class="qty"
-          data-edit-amount
-          variant="ghost"
-          size="sm"
-          aria-label=${`${amount} · ${t("line.options.button")} · ${name}`}
-          ?disabled=${rowBlocked}
-          @click=${onOpenDetails}
-          >${amount}</wt-button
-        >`
-      : html`<span class="qty">${amount}</span>`;
+    return html`<wt-button
+      class="qty"
+      data-edit-amount
+      variant="ghost"
+      size="sm"
+      aria-label=${`${amount} · ${t("line.options.button")} · ${name}`}
+      ?disabled=${rowBlocked}
+      @click=${onOpenDetails}
+      >${amount}</wt-button
+    >`;
   }
   const count = Number(line.quantity);
   return html`
     <span class="qty stepper">
       ${
-        sent
+        sent || counterSent
           ? html`<wt-button class="step-gap" variant="ghost" size="sm" inert
               ><span aria-hidden="true">−</span></wt-button
             >`

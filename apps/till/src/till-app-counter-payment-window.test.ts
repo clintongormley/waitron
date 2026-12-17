@@ -2304,7 +2304,7 @@ it.each(counterItemsPaidScenarios)(
             ["Daily menu", "", money("5.00")],
             ["Beer", "", ""],
           ]
-        : [["Beer", "1", money("5.00")]],
+        : [["Beer", "", money("5.00")]],
     );
     if (method === "another till sends") {
       roundSent = true;

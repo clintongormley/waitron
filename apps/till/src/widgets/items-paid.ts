@@ -1,5 +1,4 @@
 import { css, html, nothing, type TemplateResult } from "lit";
-import { styleMap } from "lit/directives/style-map.js";
 import { decimal, formatMoney, sumDecimals, type BillSetMenuState } from "@waitron/shared";
 import "@waitron/ui/src/components/wt-dish-pick-row.js";
 import { codeMessage } from "../i18n/codes.js";
@@ -11,15 +10,12 @@ import type { TabLine } from "../api/kitchen-api.js";
 import type { HandOverRefusal } from "../state/counter-hand-over.js";
 import { orderLabelFor, type CounterPaidView } from "../state/counter-paid-settlement.js";
 import { counterHandOverButton } from "./counter-waiting.js";
-import { dishQuantityText, dishSummaryLabel, quantityText } from "./dish-format.js";
+import { dishQuantityText } from "./dish-format.js";
 import { dotPartStyles, dotParts } from "@waitron/ui/src/dot-parts.js";
 import type { PayLine } from "./bill-pay-dialog.js";
-import { rowQuantitiesText } from "./row-quantities.js";
 import { sentCells } from "./sent-row.js";
-import { dishPickQuantityStyles, setMenuCount } from "./row-text.js";
 import {
   setMenuDishAmount,
-  setMenuHeadingCount,
   setMenuHeadingRow,
   setMenuPayRowStyles,
   underSetMenus,
@@ -29,7 +25,6 @@ import type { PaidTable } from "../state/paid-settlement.js";
 
 export const itemsPaidStyles = css`
   ${dotPartStyles}
-  ${dishPickQuantityStyles}
   ${setMenuPayRowStyles}
 
   .items-paid-card,
@@ -98,7 +93,7 @@ export const itemsPaidStyles = css`
     font-size: var(--wt-font-size-md);
   }
   .items-paid-remaining wt-dish-pick-row::part(row) {
-    grid-template-columns: var(--dish-pick-quantity-track) minmax(0, 1fr) auto;
+    grid-template-columns: minmax(0, 1fr) auto;
   }
   .items-paid-remaining wt-dish-pick-row::part(mark) {
     display: none;
@@ -114,7 +109,7 @@ function paidDishNames(dishes: PaidDishes): string {
   return payPortionGroups(dishes)
     .map((group) => {
       const { name, quantity, unitName } = group[0]!;
-      return dishSummaryLabel(name, group.length > 1 ? String(group.length) : quantity, unitName);
+      return dishQuantityText(name, group.length > 1 ? String(group.length) : quantity, unitName);
     })
     .join(", ");
 }
@@ -153,11 +148,6 @@ export function remainingDishes(
   });
   const groupQuantity = (group: PayLine[]) =>
     group.length > 1 ? String(group.length) : group[0]!.quantity;
-  const shownQuantity = (group: PayLine[]) => {
-    const { unitName, setMenu } = group[0]!;
-    const shown = quantityText(groupQuantity(group), unitName);
-    return setMenu === undefined ? shown : setMenuCount(shown);
-  };
   const added = (group: readonly { lineId: string }[]) =>
     group.some(({ lineId }) => addedLines?.has(lineId) === true);
   const row = (group: PayLine[]) => {
@@ -183,9 +173,7 @@ export function remainingDishes(
       ?data-set-menu-dish=${setMenu !== undefined}
       .displayOnly=${true}
       ?highlighted=${added(group)}
-      .keepQuantityColumn=${keepCounts}
-      .label=${name}
-      .quantity=${shownQuantity(group)}
+      .label=${dishQuantityText(name, groupQuantity(group), group[0]!.unitName)}
       .amount=${amount}
       >${
         description.length === 0
@@ -208,29 +196,12 @@ export function remainingDishes(
               ${entry.dishes.map(row)}`,
       )}
     </div>`;
-  const counts = entries.flatMap((entry) =>
-    entry.kind === "line"
-      ? [shownQuantity(entry.group)]
-      : [setMenuHeadingCount(entry.menu), ...entry.dishes.map(shownQuantity)],
-  );
-  const keepCounts = counts.some((count) => count !== "");
-  const quantities = tagged.some(({ unitName }) => unitName !== undefined)
-    ? rowQuantitiesText(counts)
-    : undefined;
-  return html`<section
-    class="items-paid-remaining"
-    data-set-menu-unmarked
-    style=${styleMap({ "--row-quantities": quantities })}
-  >
+  return html`<section class="items-paid-remaining" data-set-menu-unmarked>
     <h2>${label}</h2>
     ${entries.map((entry) =>
       entry.kind === "line"
         ? row(entry.group)
-        : html`${setMenuHeadingRow(entry.menu, {
-            keepQuantityColumn: keepCounts,
-            highlighted: added([entry.menu]),
-          })}
-          ${entry.dishes.map(row)}`,
+        : html`${setMenuHeadingRow(entry.menu, added([entry.menu]))} ${entry.dishes.map(row)}`,
     )}
   </section>`;
 }

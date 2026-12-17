@@ -4555,8 +4555,8 @@ describe("till-app: service cancellation consent", () => {
           'wt-dish-pick-row[data-line="wine-line"]',
         )!;
         expect([dish.quantity, dish.label, dish.amount]).toEqual([
-          shownQuantity,
-          "Filed wine",
+          "",
+          shownQuantity === "1" ? "Filed wine" : `Filed wine\u00a0×\u00a0${shownQuantity}`,
           formatMoney("30.00", locale),
         ]);
       },

@@ -42,7 +42,7 @@ describe("the roll", () => {
     const lines = roll(correctiveWithPartLine("R5", locale), width);
     const spanish = locale === "es-ES";
     expect(collapsed(lineOf(lines, names.croquetas[locale]))).toBe(
-      `-1 × ${names.croquetas[locale]} ${spanish ? "-6,00" : "-6.00"}`,
+      `${names.croquetas[locale]} × -1 ${spanish ? "-6,00" : "-6.00"}`,
     );
     const paella = lineOf(lines, names.paella);
     expect(paella.startsWith(names.paella), JSON.stringify(paella)).toBe(true);

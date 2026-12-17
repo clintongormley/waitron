@@ -4,7 +4,6 @@ import { formatMoney } from "@waitron/shared";
 import { LitElement, css, html, nothing } from "lit";
 import { customElement, property } from "lit/decorators.js";
 import { repeat } from "lit/directives/repeat.js";
-import { styleMap } from "lit/directives/style-map.js";
 import { currentLocale, t } from "../i18n/t.js";
 import { LocaleChangeController } from "../state/locale-controller.js";
 import {
@@ -20,41 +19,26 @@ import {
   discountsUnder,
   setMenuDiscountsUnder,
 } from "./bill-discount-row.js";
-import { quantityText, snapshotDescriptionFor } from "./dish-format.js";
-import { rowQuantitiesText } from "./row-quantities.js";
-import { quantityCell, quantitySizerStyles, rowQuantity } from "./row-text.js";
+import { dishQuantityText } from "./dish-format.js";
 import { setMenuCourseName } from "./set-menu-presentation.js";
 
-const dishQuantity = (dish: BillDish) => quantityText(dish.quantity, dish.unitName);
 const money = (amount: BillDish["amount"] | string) => formatMoney(amount, currentLocale());
 const savedIds = (dishes: readonly BillDish[]) =>
   dishes.flatMap(({ lineIds = [], extraIds = [] }) => [...lineIds, ...extraIds]);
 const menuDishes = (menu: BillMenu) => menu.places.flatMap(({ dishes }) => dishes);
-// The hidden measure keeps a menu's name, and its included and unfilled rows, in the names' column.
-const emptyQuantity = html`<span class="quantity" aria-hidden="true"
-  >${rowQuantity("", false)}</span
->`;
 
 @customElement("till-set-menu-bill-view")
 export class TillSetMenuBillView extends LitElement {
   static override styles = [
     baseStyles,
-    quantitySizerStyles,
     css`
       :host {
         display: block;
         min-width: 0;
-        --bill-quantity-track: calc(var(--wt-space-5) + var(--wt-space-1));
-      }
-      section[data-measured] {
-        --bill-quantity-track: fit-content(40%);
-      }
-      section[data-measured] .row > .quantity {
-        ${quantityCell}
       }
       .row {
         display: grid;
-        grid-template-columns: var(--wt-space-4) var(--bill-quantity-track) minmax(0, 1fr) auto;
+        grid-template-columns: var(--wt-space-4) minmax(0, 1fr) auto;
         padding-inline-end: var(--wt-space-4);
         align-items: center;
         min-height: calc(var(--wt-tap-min) + var(--wt-space-2));
@@ -68,13 +52,8 @@ export class TillSetMenuBillView extends LitElement {
         padding-inline-start: calc(var(--wt-space-5) - var(--wt-space-1) / 2);
         background: var(--wt-color-bg);
       }
-      .quantity {
-        grid-column: 2;
-        font-variant-numeric: tabular-nums;
-        font-weight: var(--wt-font-weight-bold);
-      }
       .name {
-        grid-column: 3;
+        grid-column: 2;
         min-width: 0;
       }
       .row:not(.free) .name {
@@ -95,7 +74,7 @@ export class TillSetMenuBillView extends LitElement {
         font-size: var(--wt-font-size-md);
       }
       .amount {
-        grid-column: 4;
+        grid-column: 3;
         font-size: var(--wt-font-size-md);
         margin-inline-start: var(--wt-space-2);
         font-variant-numeric: tabular-nums;
@@ -142,15 +121,8 @@ export class TillSetMenuBillView extends LitElement {
       ? discountsUnder(this.discounts, savedIds([dish]), false, dish.extraIds)
       : nothing;
     return html`<div class=${!included ? "row" : "row plate"} data-bill-dish>
-        ${
-          included
-            ? emptyQuantity
-            : html`<span class="quantity"
-                >${rowQuantity(dishQuantity(dish), dish.unitName !== undefined)}</span
-              >`
-        }
         <span class="name"
-          >${dish.name}${more.length === 0 ? nothing : html`<span class="more">${more.join(" · ")}</span>`}</span
+          >${dishQuantityText(dish.name, dish.quantity, dish.unitName)}${more.length === 0 ? nothing : html`<span class="more">${more.join(" · ")}</span>`}</span
         >
         ${
           !included || Number(dish.amount) !== 0
@@ -171,7 +143,6 @@ export class TillSetMenuBillView extends LitElement {
         { length: Math.max(0, term.count - dishes.length) },
         () => html`
           <div class="row plate free">
-            ${emptyQuantity}
             <span class="name"
               >${course}<span class="more">${t("set_menu.still_to_order")}</span></span
             >
@@ -180,7 +151,7 @@ export class TillSetMenuBillView extends LitElement {
       )}`;
     });
     return html`<section data-bill-menu>
-      <div class="row heading">${emptyQuantity}${heading}</div>
+      <div class="row heading">${heading}</div>
       ${places}
     </section>`;
   }
@@ -189,15 +160,7 @@ export class TillSetMenuBillView extends LitElement {
     const bill = this.bill;
     if (bill === undefined) return nothing;
     const menus = [...billMenusByKind(bill.menus).values()].flatMap(namedBillMenus);
-    const measured = bill.other.some(
-      ({ unitName }) => unitName !== undefined && snapshotDescriptionFor(unitName, "") !== "",
-    );
-    const quantities = measured ? rowQuantitiesText(bill.other.map(dishQuantity)) : undefined;
-    return html`<section
-      aria-label=${t("set_menu.view_bill")}
-      ?data-measured=${measured}
-      style=${styleMap({ "--row-quantities": quantities })}
-    >
+    return html`<section aria-label=${t("set_menu.view_bill")}>
       ${bill.exact ? nothing : html`<p class="notice" data-not-cheapest><wt-icon name="info" size="lg" aria-hidden="true"></wt-icon>${t("set_menu.bill_not_cheapest")}</p>`}
       ${repeat(
         menus,

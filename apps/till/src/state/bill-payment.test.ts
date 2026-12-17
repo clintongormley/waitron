@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import type { BillPaymentView } from "../api/payments-api.js";
 import type { TabLine } from "../api/kitchen-api.js";
 import { NO_BOX_ANSWERING } from "../api/server-router.js";
-import { pickedDishNames, shownPickQuantity } from "../widgets/items-pay.js";
+import { pickedDishNames, pickLabel } from "../widgets/items-pay.js";
 import {
   afterCheckAgain,
   chargedRefusal,
@@ -754,8 +754,8 @@ describe("payLines", () => {
 
     const pay = payLines(lines, (line) => line.name!, undefined);
     const juice = pay.find((line) => line.name === "Juice")!;
-    expect(pickedDishNames([juice], new Map([[6, 1]]))).toBe("250 ml Juice");
-    expect(shownPickQuantity(juice, 1)).toBe("250 ml");
+    expect(pickedDishNames([juice], new Map([[6, 1]]))).toBe("Juice\u00a0250\u00a0ml");
+    expect(pickLabel(juice, 1)).toBe("Juice\u00a0250\u00a0ml");
     expect(pay).toEqual([
       {
         lineNo: 1,
@@ -769,7 +769,7 @@ describe("payLines", () => {
         lineNo: 2,
         lineId: "line-2",
         name: "Burger",
-        description: ["2 × Cheese"],
+        description: ["Cheese\u00a0×\u00a02"],
         quantity: "2",
         total: "23.00",
         unitTotal: null,

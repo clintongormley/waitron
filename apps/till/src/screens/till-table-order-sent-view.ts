@@ -1,10 +1,4 @@
-import {
-  decimal,
-  formatNameWithQuantity,
-  multiplyDecimal,
-  type BillSetMenuState,
-  type Decimal,
-} from "@waitron/shared";
+import { decimal, multiplyDecimal, type BillSetMenuState, type Decimal } from "@waitron/shared";
 import { html, nothing, type TemplateResult } from "lit";
 import type { TillCourse } from "../api/device-session-api.js";
 import type { OrderGroup, TabLine } from "../api/kitchen-api.js";
@@ -174,7 +168,7 @@ export class TableOrderSentView {
     const isDish = parentQuantity === undefined;
     const label = isDish
       ? dishQuantityText(name, times(decimal(line.quantity)), line.unitName)
-      : storedExtraLabel({ ...line, name }, parentQuantity, formatNameWithQuantity);
+      : storedExtraLabel({ ...line, name }, parentQuantity);
     return html`<div class="sent-fallback-row">
       <span class="sent-fallback-name"
         >${label}${this.options.nutrition(line)}${isDish ? allergyMark(this.options.allergy, { kind: "working", id: line.id }) : nothing}

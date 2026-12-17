@@ -492,9 +492,7 @@ describe("Reopen bill on a printed bill with an advance", () => {
     ]);
     const words = await caption(advanceId);
     const lines = printed(await readTicket(xReceipt), true);
-    expect(lines.filter((line) => line.includes(words))).toEqual([
-      expect.stringMatching(new RegExp(`^1 .*-50,00`)),
-    ]);
+    expect(lines.filter((line) => line.includes(words))).toEqual([`${words} -50,00 A`]);
   });
 
   it("a second advance taken on the reopened bill: each receipt takes both off, and only the last receipt counts as having taken them off", async () => {
@@ -1449,7 +1447,7 @@ describe("the line beneath an advance taken off: the advance's own base and VAT"
       advance: { base: "18.18", tax: "1.82" },
     });
     expect(await advanceAndBeneath(xReceipt, advanceId)).toEqual([
-      `1 × ${await caption(advanceId)} -20,00`,
+      `${await caption(advanceId)} -20,00`,
       ownFigures("18,18", "10 %", "1,82"),
     ]);
   });
@@ -1466,7 +1464,7 @@ describe("the line beneath an advance taken off: the advance's own base and VAT"
       advance: { base: "27.27", tax: "2.73" },
     });
     expect(await advanceAndBeneath(y.correctiveId, advanceId)).toEqual([
-      `-1 × ${await caption(advanceId)} 30,00`,
+      `${await caption(advanceId)} × -1 30,00`,
       ownFigures("27,27", "10 %", "2,73"),
     ]);
   });
@@ -1487,7 +1485,7 @@ describe("the line beneath an advance taken off: the advance's own base and VAT"
     expect(await advanceAndBeneath(y.correctiveId, advanceId)).toEqual(creditBefore);
     const final = await payRestOf(y.billId, "100.00");
     expect(await advanceAndBeneath(final, advanceId)).toEqual([
-      `1 × ${await caption(advanceId)} -20,00`,
+      `${await caption(advanceId)} -20,00`,
       ownFigures("18,18", "10 %", "1,82"),
     ]);
   });
@@ -1528,7 +1526,7 @@ describe("the line beneath an advance taken off: the advance's own base and VAT"
 
       expect((await issuedAt(correction)) - (await issuedAt(xReceipt))).toBe(offset);
       expect(before).toEqual([
-        `1 × ${await caption(advanceId)} -30,00`,
+        `${await caption(advanceId)} -30,00`,
         ownFigures("27,27", "10 %", "2,73"),
       ]);
       expect(await advanceAndBeneath(xReceipt, advanceId)).toEqual(before);
@@ -1548,7 +1546,7 @@ describe("the line beneath an advance taken off: the advance's own base and VAT"
 
     expect(await issuedAt(final)).toBeLessThan(await issuedAt(correction));
     expect(await advanceAndBeneath(final, advanceId)).toEqual([
-      `1 × ${await caption(advanceId)} -20,00`,
+      `${await caption(advanceId)} -20,00`,
       ownFigures("18,18", "10 %", "1,82"),
     ]);
   });

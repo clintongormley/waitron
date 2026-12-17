@@ -93,7 +93,7 @@ export function draftDishText(name: string, line: Pick<OrderLine, "product" | "q
 }
 
 export function unservedDishText(dish: { dishName: string; quantity: string }): string {
-  return dishSummaryLabel(dish.dishName, dish.quantity);
+  return dishQuantityText(dish.dishName, dish.quantity);
 }
 
 export function reopenUnservedText(
@@ -141,14 +141,6 @@ export function dishLineParts(
 
 export function dishLine(line: Parameters<typeof dishLineParts>[0], name: string): string {
   return `${dishLineParts(line, name).quantity} ${name}`;
-}
-
-export function dishSummaryLabel(
-  name: string,
-  quantity: string,
-  unitName?: Record<string, string>,
-): string {
-  return quantityText(quantity, unitName) === "1" ? name : dishLine({ quantity, unitName }, name);
 }
 
 export function kitchenExtraLabel(extra: {
@@ -201,15 +193,13 @@ export function extraLine(extra: {
 export function storedExtraLabel(
   extra: { name: string; quantity: string; unitName?: Record<string, string> | null | undefined },
   dishQuantity: string,
-  label = formatQuantityName,
 ): string {
   const unitName = extra.unitName ?? undefined;
   const amount =
     unitName === undefined
       ? String(perDishOptionQuantity(extra.quantity, dishQuantity))
       : divideDecimal(decimal(extra.quantity), decimal(dishQuantity), QUANTITY_SCALE);
-  if (unitName === undefined && amount === "1") return extra.name;
-  return label(quantityText(amount), extra.name, unitText(unitName));
+  return dishQuantityText(extra.name, amount, unitName);
 }
 
 /** Resolve live menu text against enabled languages and the configured content default. */

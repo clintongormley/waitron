@@ -229,8 +229,8 @@ it("prints a free Daily's Free of 19.00 under the Daily, its lines adding up", a
     .slice(rules[2]! + 1, rules[3])
     .flatMap((element) => (element.kind === "amount" ? [[element.caption, element.amount]] : []));
   expect(printed).toEqual([
-    ["1 × Sirloin", "+5.00"],
-    ["1 × Daily menu", "14.00"],
+    ["Sirloin", "+5.00"],
+    ["Daily menu", "14.00"],
     ["  Discount 100%", "-19.00"],
   ]);
   expect(ticket.lines.flatMap(({ adjustments }) => adjustments ?? [])).toEqual([

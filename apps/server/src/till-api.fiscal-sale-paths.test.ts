@@ -4066,8 +4066,8 @@ describe("a weighed line's filed rows and hash input stay as they are while its 
     const paper = await print("Jamón");
     expect(await filedRows(saleId)).toEqual(before);
     expect(paper).toEqual({
-      es: ["0,35 kg Jamón cortado                 8,72"],
-      en: ["0.35 kg Jamón cortado                 8.72"],
+      es: ["Jamón cortado 0,35 kg                 8,72"],
+      en: ["Jamón cortado 0.35 kg                 8.72"],
       a4: [["Jamón cortado", "0,35 kg", "", "8,72 €"]],
     });
   });
@@ -4159,8 +4159,8 @@ describe("a weighed line's filed rows and hash input stay as they are while its 
     const paper = await print("Jamón");
     expect(await filedRows(saleId)).toEqual(before);
     expect(paper).toEqual({
-      es: ["  0,35 kg Jamón ibérico               3,50"],
-      en: ["  0.35 kg Jamón ibérico               3.50"],
+      es: ["  Jamón ibérico 0,35 kg               3,50"],
+      en: ["  Jamón ibérico 0.35 kg               3.50"],
       a4: [["Jamón ibérico", "0,35 kg", "", "3,50 €"]],
     });
   });

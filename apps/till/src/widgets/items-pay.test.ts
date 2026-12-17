@@ -65,6 +65,30 @@ const ham = {
   unitTotal: null,
 };
 
+it("reviews only the two picked portions of a group and of a counted line", () => {
+  const beer = { ...ham, name: "Beer", quantity: "3", unitTotal: "3.00", total: "9.00" };
+  const burgers = [1, 2, 3].map((lineNo) => ({
+    ...beer,
+    lineNo,
+    lineId: String(lineNo),
+    name: "Burger",
+    quantity: "1",
+    total: "3.00",
+    portionKey: "burger",
+  }));
+  const { row } = picker(
+    [...burgers, beer],
+    true,
+    new Map([
+      [1, 1],
+      [2, 1],
+      [4, 2],
+    ]),
+  );
+  expect.soft(row(1).label).toBe("Burger\u00a0×\u00a02");
+  expect(row(4).label).toBe("Beer\u00a0×\u00a02");
+});
+
 it("takes the whole group first and keeps the first two line IDs when one portion is removed", async () => {
   const burgers = [1, 2, 3].map((lineNo) => ({
     lineNo,
@@ -108,7 +132,7 @@ it("offers the weighed dish whole and uses the till's decimal mark", async () =>
     const { row, choice } = picker([ham, { ...ham, lineNo: 5, lineId: "line-5", name: "Cheese" }]);
     const dish = row(4);
     await dish.updateComplete;
-    expect(dish.quantity).toBe("0,35");
+    expect(dish.label).toBe("Ham\u00a0×\u00a00,35");
     await userEvent.click(dish.shadowRoot!.querySelector("input")!);
     expect(choice()).toEqual({ kind: "items", picks: [{ lineNo: 4, lineId: "line-4" }] });
     expect(dish.querySelector("wt-stepper")).toBeNull();
@@ -144,8 +168,8 @@ it("shows the saved dish's measure in the priced review", async () => {
   host.style.width = "390px";
   const bill = host.querySelector("till-set-menu-bill-view")!;
   await bill.updateComplete;
-  const quantity = bill.shadowRoot!.querySelector("[data-bill-dish] .quantity")!;
-  expect(quantity.textContent).toBe("250 ml");
+  const quantity = bill.shadowRoot!.querySelector("[data-bill-dish] .name")!;
+  expect(quantity.textContent).toBe("Juice\u00a0250\u00a0ml");
   const measure = document.createRange();
   measure.selectNodeContents(quantity);
   const lines = [...measure.getClientRects()].filter((rect) => rect.width > 0 && rect.height > 0);
@@ -236,8 +260,8 @@ it("A1913: draws a set menu and its dishes without a count of one, and a supplem
   expect([menuRow.quantity, menuRow.amount]).toEqual(["", money("20.00")]);
   expect([row(6).quantity, row(6).amount]).toEqual(["", ""]);
   expect([row(7).quantity, row(7).amount]).toEqual(["", "+" + money("1.50")]);
-  expect(row(8).quantity).toBe("2");
-  expect([row(1).quantity, row(1).amount]).toEqual(["1", money("40.00")]);
+  expect(row(8).label).toBe("Bread\u00a0×\u00a02");
+  expect([row(1).quantity, row(1).amount]).toEqual(["", money("40.00")]);
 });
 
 it("A1913: groups a set menu's dishes under its bold name, a step in on the page's grey", async () => {
@@ -340,7 +364,7 @@ it("A1913: keeps the count on a set menu folded above one", async () => {
   const menuRow = host.querySelector<HTMLElementTagNameMap["wt-dish-pick-row"]>(
     "wt-dish-pick-row[data-set-menu]",
   )!;
-  expect(menuRow.quantity).toBe("2");
+  expect(menuRow.label).toBe("Daily menu\u00a0×\u00a02");
 });
 
 it("draws an ordinary dish's options as parts that each end in their dot, in the picker and its review", async () => {

@@ -51,21 +51,6 @@ Counter's order screens and the box pages' forms) and 2 (a wrong PIN) of the spe
 remain. Spec and full inventory:
 `docs/superpowers/specs/2026-12-13-a2037-one-look-per-error-design.md`.
 
-## A2086. A dish's amount after its name, and who sent it (owner, 2026-12-16)
-
-For who took the order, see [Decisions and deliberate limits](#decisions-and-deliberate-limits).
-Square’s bill reads "VICHY CATALAN × 2". Every till screen should put a dish’s amount after its name
-on the same line: `Croqueta × 2`, `Pulpo 0,5 kg`, a single counted dish by its name alone as today.
-A long name wraps and the amount stays after its last word, never on a line of its own (owner: "on
-the same line as the dish, not on the next line"); the reason is that "quantities like "0.355 kg"
-can cause a wide left column otherwise". Receipts and the printed bill do the same ("on receipts we
-keep the quantity inline after the name"); invoices keep their quantity column ("for invoices we
-can keep the quantity column"), A4 pages and the full invoice's table on paper and on screen; the
-kitchen cards keep the amount first in its own column ("yes": cooks read the count first). Kitchen
-paper keeps the amount first like the kitchen cards, and Dashboard screens follow the till (owner,
-asked afterwards: "y and y"). Today's rule is DESIGN.md "Quantities and weights" (`formatQuantityName`, `quantityLead`);
-lane P rewrites it from the PR's `Design rule change:` line.
-
 ## A1569. Dish information and sold-out wording on the till
 
 On hold until the device screens are reviewed (owner, 2026-11-24). The owner had seen the dish
@@ -728,6 +713,11 @@ A1988 spec. The owner's box may predate #5953 and other A1988 PRs, so check each
   An age over an hour still reads “21 h 7 min ago”. Late, Forgotten and Check the table
   read “21 h 7 min” (A1974).
 
+- **Dish amounts (A2086, 2026-12-16).** The owner asked for the amount “on the same line
+  as the dish, not on the next line”. Keep it with the last word on the till, Dashboard,
+  simplified receipts and printed bills. Keep the quantity column on invoices and A4 pages.
+  Kitchen cards and kitchen paper put the amount first.
+  [Plan](../superpowers/plans/2026-12-16-a2086-dish-amount.md)
 - **Who took the order (A2086, 2026-12-17).** The owner wanted staff to find “who took the
   order” without giving the name prominence. Keep the name off the order list (owner, 16 Dec). The watcher
   suggested “Taken by” on the dish’s sheet, including served and cancelled dishes (09:52),

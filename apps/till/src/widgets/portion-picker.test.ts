@@ -190,11 +190,13 @@ describe("till-portion-picker", () => {
   it("A803 picker: an unticked grouped row shows how many it holds; a ticked one shows the count control instead", async () => {
     const lines = [...BEERS, dish("h1", 5, "Ham", "9.00")];
     const { el } = await picker(lines);
-    expect(q(el, '[data-pick-qty="c1"]')!.textContent!.trim()).toBe("4");
-    expect(q(el, '[data-pick-qty="h1"]')).toBeNull();
+    expect(q(el, '[data-pick-row="c1"] .name')!.textContent!.trim()).toBe(
+      BEERS[0]!.name + "\u00a0×\u00a04",
+    );
+    expect(q(el, '[data-pick-row="h1"] .name')!.textContent!.trim()).toBe("Ham");
     await userEvent.click(tick(el, "c1"));
     await el.updateComplete;
-    expect(q(el, '[data-pick-qty="c1"]')).toBeNull();
+    expect(q(el, '[data-pick-row="c1"] .name')!.textContent!.trim()).toBe(BEERS[0]!.name);
     expect(q(el, '[data-pick-count="c1"]')).not.toBeNull();
   });
 
@@ -474,7 +476,7 @@ describe("till-portion-picker", () => {
     const tickNamed = (name: RegExp) => page.getByRole("checkbox", { name }).element();
     expect(tickNamed(/^Burger\s+Cheese\s/)).toBe(tick(el, "b1"));
     expect(tickNamed(/^Burger\s+Bacon\s+Pickles\s/)).toBe(tick(el, "b5"));
-    expect(tickNamed(/^Burger\s+Onion ×2\s/)).toBe(tick(el, "b7"));
+    expect(tickNamed(/^Burger\s+Onion × 2\s/)).toBe(tick(el, "b7"));
     expect(text("b1")).not.toContain("Bacon");
     expect(text("b5")).not.toContain("Cheese");
     expect(text("b1")).not.toContain("×");
@@ -510,6 +512,7 @@ describe("till-portion-picker", () => {
         priceQuantity: quantity,
         unitPrecision: 3,
         unitPriceGross: "89.00",
+        unitName: { en: "kg", es: "kg" },
         portion: false,
       });
     const lines = [ham("h1", 1, "0.320"), ham("h2", 2, "0.320"), ham("h3", 3, "1.000")];
@@ -520,12 +523,12 @@ describe("till-portion-picker", () => {
       setLocale("en-GB");
       const { el } = await picker(lines);
       expect(el.rows).toHaveLength(3);
-      expect(text(el, "h1")).toContain("Iberian ham ×0.32");
-      expect(text(el, "h2")).toContain("Iberian ham ×0.32");
-      expect(text(el, "h3")).toContain("Iberian ham ×1");
+      expect(text(el, "h1")).toContain("Iberian ham 0.32 kg");
+      expect(text(el, "h2")).toContain("Iberian ham 0.32 kg");
+      expect(text(el, "h3")).toContain("Iberian ham 1 kg");
       setLocale("es-ES");
       await el.updateComplete;
-      expect(text(el, "h1")).toContain("Iberian ham ×0,32");
+      expect(text(el, "h1")).toContain("Iberian ham 0,32 kg");
     } finally {
       setLocale(previous);
     }
@@ -582,8 +585,8 @@ describe("till-portion-picker's mark", () => {
     await el.updateComplete;
 
     expect(mark(el, "c1")).toBe("Held · Mains");
-    expect(q(el, '[data-pick-row="c1"] .name')!.textContent).toMatch(/Caña\s+Held · Mains/);
-    expect(page.getByRole("checkbox", { name: /Caña\s+Held · Mains/ }).element()).toBe(
+    expect(q(el, '[data-pick-row="c1"] .name')!.textContent).toMatch(/Caña\s+×\s+4\s+Held · Mains/);
+    expect(page.getByRole("checkbox", { name: /Caña\s+×\s+4\s+Held · Mains/ }).element()).toBe(
       tick(el, "c1"),
     );
   });
@@ -771,7 +774,9 @@ describe("till-portion-picker whole", () => {
     expect(dec(el, "c1")).toBeNull();
     expect(inc(el, "c1")).toBeNull();
     expect(q(el, '[data-pick-count="c1"]')).toBeNull();
-    expect(q(el, '[data-pick-qty="c1"]')!.textContent!.trim()).toBe("4");
+    expect(q(el, '[data-pick-row="c1"] .name')!.textContent!.trim()).toBe(
+      BEERS[0]!.name + "\u00a0×\u00a04",
+    );
     expect(q(el, '[data-pick-amount="c1"]')!.textContent!.trim()).toBe(money("20.00"));
     const nameBox = q(el, '[data-pick-row="c1"] .name')!;
     const muted = document.createElement("span");

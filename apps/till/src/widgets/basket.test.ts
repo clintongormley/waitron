@@ -1,3 +1,4 @@
+import { dish as listedDish } from "../screens/till-table-order-screen.sent-prices.test-helpers.js";
 import { page, userEvent } from "vitest/browser";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { endSlideOf } from "@waitron/ui/src/test-helpers.js";
@@ -201,12 +202,41 @@ describe("till-basket", () => {
     expect(rows[0]!.textContent).toContain(formatMoney("3.00", currentLocale()));
   });
 
+  it("keeps the amount button for a weighed dish until it is sent", async () => {
+    const store = new WorkingOrderStore();
+    store.addProduct(ham, "0.320");
+    const { el } = await mountWidget<TillBasket>("till-basket", { store, lineDetails: true });
+    const button = () => el.shadowRoot!.querySelector("wt-button[data-edit-amount]");
+    expect(button()?.textContent?.trim()).toBe("0.32 kg");
+    store.loadFrom("bill", [{ ...store.lines[0]!, workingOrderLineId: "sent" }], undefined, 4);
+    el.storedLines = {
+      orderId: "bill",
+      revision: 4,
+      lines: [
+        {
+          ...listedDish,
+          id: "sent",
+          productId: ham.id,
+          quantity: "0.320",
+          unitPrecision: 3,
+          unitName: { en: "kg" },
+          sentAt: "2026-11-12T08:00:00Z",
+        },
+      ],
+    };
+    await el.updateComplete;
+    expect(button()).toBeNull();
+    expect(el.shadowRoot!.querySelector(".product-name")?.textContent).toBe(
+      ham.name + "\u00a00.32\u00a0kg",
+    );
+  });
+
   it("labels a weight line's quantity in kg and prices it by weight", async () => {
     const store = new WorkingOrderStore();
     store.addProduct(ham, "0.320");
     const { el } = await mountWidget<TillBasket>("till-basket", { store });
     const row = el.shadowRoot!.querySelector(".line")!;
-    expect(row.textContent).toContain("0.32 kg");
+    expect(row.textContent).toContain("0.32\u00a0kg");
     expect(row.textContent).toContain("kg");
     // 10.00 × 0.320 = 3.20.
     expect(row.textContent).toContain(formatMoney("3.20", currentLocale()));
@@ -282,7 +312,7 @@ describe("till-basket", () => {
     store.addProduct(ham, "0.320");
     const { el } = await mountWidget<TillBasket>("till-basket", { store });
     const row = el.shadowRoot!.querySelector(".line")!;
-    expect(row.textContent).toContain("0.32 kg");
+    expect(row.textContent).toContain("0.32\u00a0kg");
     expect(row.textContent).toContain("kg");
     expect(row.querySelector(".step-inc")).toBeNull();
     expect(row.querySelector(".step-dec")).toBeNull();
@@ -306,7 +336,7 @@ describe("till-basket", () => {
     store.addProduct(portion, "0.25");
     const { el } = await mountWidget<TillBasket>("till-basket", { store });
     const row = el.shadowRoot!.querySelector(".line")!;
-    expect(row.textContent).toContain("0.25 tray");
+    expect(row.textContent).toContain("0.25\u00a0tray");
     expect(row.querySelector(".step-inc")).toBeNull();
     expect(row.querySelector(".step-dec")).toBeNull();
   });

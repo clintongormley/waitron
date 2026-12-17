@@ -1085,10 +1085,10 @@ it("prints a comped Daily's Hake at its a la carte price with its comp, and noth
     .flatMap((element) => (element.kind === "amount" ? [[element.caption, element.amount]] : []));
   // A comp prints as a 100% discount, as on any dish (owner, 2026-10-28).
   expect(printed).toEqual([
-    ["1 × Soup", "6.00"],
-    ["1 × Hake", "16.00"],
+    ["Soup", "6.00"],
+    ["Hake", "16.00"],
     ["  Discount 100%", "-16.00"],
-    ["1 × Daily menu", "14.00"],
+    ["Daily menu", "14.00"],
   ]);
   expect(ticket.lines.flatMap(({ adjustments }) => adjustments ?? [])).toEqual([
     { kind: "comp", amount: "16.00" },

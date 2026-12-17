@@ -272,7 +272,7 @@ describe("POST /management-api/receipt-preview", () => {
     expect(name).toBeGreaterThanOrEqual(0);
     expect(lines[name - 1]).toBe("Calle Mayor 1, Madrid");
     expect(lines.slice(name + 1, name + 5)).toEqual([nif(), "Calle Mayor 1", "28013 Madrid", RULE]);
-    expect(lines.some((line) => line.startsWith("1 × Café y tostada"))).toBe(true);
+    expect(lines.some((line) => line.startsWith("Café y tostada"))).toBe(true);
     const change = lines.findIndex((line) => line.startsWith("Cambio"));
     expect(lines.slice(change + 1).filter(Boolean)).toEqual([RULE, "Gracias por su visita"]);
     expect(result.preview.text).toContain("5,50 €");

@@ -198,7 +198,7 @@ describe("an advance made a full invoice before the table's bill is printed", ()
     const lines = printed(invoice);
     const words = await caption(invoiceSaleId);
     expect(words).toContain(`${fullInvoice}, 25/11/2026`);
-    expect(lines).toContain(`1 × ${words} -30,00`);
+    expect(lines).toContain(`${words} -30,00`);
     expect(lines.some((line) => line.includes("19/11/2026"))).toBe(false);
     expect(invoice.lines.at(-1)).toMatchObject({
       gross: "-30.00",
@@ -223,7 +223,7 @@ describe("an advance made a full invoice before the table's bill is printed", ()
 
     const words = await caption(advanceId);
     expect(words).toContain(`${receipt}, 19/11/2026`);
-    expect(printed(invoice)).toContain(`1 × ${words} -30,00`);
+    expect(printed(invoice)).toContain(`${words} -30,00`);
     const rest = await restId(billId);
     expect(await storedBreakdown(rest)).toEqual({
       total: 9000,
@@ -797,7 +797,7 @@ describe("the table's invoice that took an advance off made a full invoice", () 
     expect(meal, JSON.stringify(creditLines)).not.toBe(-1);
     expect(creditLines.slice(meal, meal + 4)).toEqual([
       `${spanish.restaurantService} -120,00`,
-      `-1 × ${words} 30,00`,
+      `${words} × -1 30,00`,
       ownFigures("27,27", "10 %", "2,73"),
       "TOTAL -90,00 €",
     ]);

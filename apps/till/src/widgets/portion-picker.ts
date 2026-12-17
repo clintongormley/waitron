@@ -2,13 +2,13 @@ import { emptyReadMessage, emptyReadMessageStyles } from "@waitron/ui/src/empty-
 import { LitElement, css, html, nothing, type PropertyValues, type TemplateResult } from "lit";
 import { customElement, property } from "lit/decorators.js";
 import { live } from "lit/directives/live.js";
-import { baseStyles, formatDecimalInput } from "@waitron/ui";
+import { baseStyles } from "@waitron/ui";
 import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-lozenge.js";
 import "@waitron/ui/src/components/wt-stepper.js";
 import { MONEY_SCALE, decimal, multiplyDecimal, toScale } from "@waitron/shared";
 import type { TabLine } from "../api/kitchen-api.js";
-import { currentLocale, fill, t } from "../i18n/t.js";
+import { fill, t } from "../i18n/t.js";
 import { LocaleChangeController } from "../state/locale-controller.js";
 import {
   pickedCount,
@@ -18,7 +18,7 @@ import {
   type PickRow,
   type Picks,
 } from "../state/portion-selection.js";
-import { dishSummaryLabel, trimQuantity } from "./dish-format.js";
+import { dishQuantityText } from "./dish-format.js";
 import { dotPartStyles, dotParts } from "@waitron/ui/src/dot-parts.js";
 import { staffDishDetails } from "./option-snapshot.js";
 
@@ -126,7 +126,6 @@ export class TillPortionPicker extends LitElement {
         color: var(--wt-color-text-muted);
       }
       .pale .name,
-      .pale .qty,
       .pale .amount {
         opacity: var(--wt-opacity-disabled);
       }
@@ -148,7 +147,6 @@ export class TillPortionPicker extends LitElement {
       .set-menu-details .dot-part:first-child {
         display: inline;
       }
-      .qty,
       .amount {
         font-variant-numeric: tabular-nums;
       }
@@ -234,15 +232,6 @@ export class TillPortionPicker extends LitElement {
     return fill(t("table.move_dishes_floor"), { amount: this.money(row.blocked.kept) });
   }
 
-  /** A line's name, and its quantity unless it is one whole unit. */
-  #what(line: TabLine): string {
-    const quantity = trimQuantity(line.quantity);
-    const name = this.nameOf(line);
-    return line.unitPrecision === 0 && quantity === "1"
-      ? name
-      : `${name} ×${formatDecimalInput(quantity, currentLocale())}`;
-  }
-
   #row(row: PickRow): TemplateResult {
     const id = row.members[0]!.id;
     const count = this.whole ? row.members.length : pickedCount(row, this.picks);
@@ -250,10 +239,16 @@ export class TillPortionPicker extends LitElement {
     const off = row.blocked !== null && (count === 0 || this.whole);
     const look = row.blocked?.reason === "presented" ? "pale" : this.whole ? "quiet" : "";
     const line = row.members[0]!;
-    const dish = this.#what(line);
+    const dish = dishQuantityText(
+      this.nameOf(line),
+      row.counted && !stepped ? String(row.members.length) : line.quantity,
+      line.unitName,
+    );
     const contents = this.contentsOf(line);
     const mark = contents === "" ? this.markOf(line) : "";
-    const extras = row.extras.map((extra) => this.#what(extra));
+    const extras = row.extras.map((extra) =>
+      dishQuantityText(this.nameOf(extra), extra.quantity, extra.unitName),
+    );
     const details = contents === "" ? extras : [contents, ...extras];
     const name = [dish, ...extras].join(", ");
     const reason = this.#reason(row);
@@ -276,11 +271,6 @@ export class TillPortionPicker extends LitElement {
         <span class="name"
           >${marked(dish, mark, id)}${details.map((detail) => html`<span class="extra">${detail}</span>`)}</span
         >
-        ${
-          row.counted && !stepped
-            ? html`<span class="qty" data-pick-qty=${id}>${row.members.length}</span>`
-            : nothing
-        }
         <span class="amount" data-pick-amount=${id}
           >${this.dishPrice?.(line, amount) ?? this.money(amount)}</span
         >
@@ -338,7 +328,7 @@ export class TillPortionPicker extends LitElement {
   #quantityRow(row: PickRow): TemplateResult {
     const line = row.members[0]!;
     const count = pickedCount(row, this.picks);
-    const name = dishSummaryLabel(this.nameOf(line), line.quantity, line.unitName);
+    const name = dishQuantityText(this.nameOf(line), line.quantity, line.unitName);
     const contents = this.contentsOf(line);
     const mark = contents === "" ? this.markOf(line) : "";
     const reason = this.#reason(row);
@@ -347,7 +337,7 @@ export class TillPortionPicker extends LitElement {
       this.menuOf(line),
       ...staffDishDetails(
         row.extras.map((extra) =>
-          dishSummaryLabel(this.nameOf(extra), extra.quantity, extra.unitName),
+          dishQuantityText(this.nameOf(extra), extra.quantity, extra.unitName),
         ),
         line.optionSnapshots,
       ),

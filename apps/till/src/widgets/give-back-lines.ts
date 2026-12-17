@@ -17,7 +17,7 @@ import type {
 import { payoutAvailable, refundsCancellationFirst, startOf } from "./give-back-draft.js";
 import { wayName } from "./give-back-steps.js";
 import { lineName } from "../screens/till-ticket-view.js";
-import { quantityText, unservedDishText } from "./dish-format.js";
+import { dishQuantityText, unservedDishText } from "./dish-format.js";
 
 const positive = (value: string) => compareDecimal(decimal(value), decimal("0")) > 0;
 
@@ -95,8 +95,7 @@ export function dishLines(view: GiveBackView, options: DishLinesOptions) {
             name="dish"
             data-line=${line.givenFree ? nothing : line.id}
             data-free=${line.givenFree ? line.id : nothing}
-            .label=${label}
-            .quantity=${quantityText(line.quantity)}
+            .label=${dishQuantityText(label, line.quantity)}
             .amount=${formatMoney(shown, currentLocale())}
             .description=${description}
             .displayOnly=${line.givenFree}

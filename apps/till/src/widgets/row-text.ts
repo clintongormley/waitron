@@ -43,25 +43,12 @@ export const rowQuantity = (quantity: string, unit: boolean): TemplateResult =>
   html`<span class="row-qty" ?data-unit=${unit}
     >${quantity}<span class="row-sizer" aria-hidden="true"></span
   ></span>`;
-/**
- * Blanks a count of one, which frame sm-ab 3 leaves off a set menu and its dishes; any other count
- * stays.
- */
-export const setMenuCount = (quantity: string): string => (quantity === "1" ? "" : quantity);
 export const quantitySizerStyles = css`
   .row-sizer {
     display: block;
   }
   .row-sizer::after {
     ${quantityWidth}
-  }
-`;
-
-export const dishPickQuantityStyles = css`
-  wt-dish-pick-row::part(quantity)::after {
-    ${quantityWidth}
-    content: var(--row-quantities, none);
-    font: inherit;
   }
 `;
 

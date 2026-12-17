@@ -67,7 +67,9 @@ it("shows the unit on an unsent weighed dish in the bill view", async () => {
   };
   const bill = tableSetMenuBill({ total: "0.00" }, [], [dish], undefined, [], () => "");
   const { el } = await mountWidget<TillSetMenuBillView>("till-set-menu-bill-view", { bill });
-  expect(el.shadowRoot!.querySelector("[data-bill-dish] .quantity")?.textContent).toBe("0.5 kg");
+  expect(el.shadowRoot!.querySelector("[data-bill-dish] .name")?.textContent).toMatch(
+    /^Sea bass\u00a00\.5\u00a0kg/,
+  );
 });
 
 it("shows the options, unfilled places and a charged cancellation in the itemised review", async () => {
@@ -454,8 +456,8 @@ it("A1913: draws a set menu's heading with no count of one and its name and pric
   const headings = [...root.querySelectorAll("[data-bill-menu] > .row:first-child")];
   expect(headings).toHaveLength(2);
   for (const heading of headings) {
-    expect(heading.querySelector(".quantity")!.textContent!.trim()).toBe("");
-    expect(heading.querySelector(".quantity")!.getAttribute("aria-hidden")).toBe("true");
+    expect(heading.querySelector(".quantity")).toBeNull();
+    expect(heading.querySelector(".name")!.textContent).not.toContain("×");
     const name = heading.querySelector(".name")!;
     expect(getComputedStyle(name).fontWeight).toBe(
       getComputedStyle(el).getPropertyValue("--wt-font-weight-bold").trim(),
@@ -467,7 +469,9 @@ it("A1913: draws a set menu's heading with no count of one and its name and pric
       root.querySelector("[data-bill-dish]:not(.plate) .name")!.getBoundingClientRect().left,
     );
   }
-  expect(root.querySelector("[data-bill-dish]:not(.plate) .quantity")!.textContent).toBe("12");
+  expect(root.querySelector("[data-bill-dish]:not(.plate) .name")!.textContent).toBe(
+    "Burger\u00a0×\u00a012",
+  );
   expect(
     getComputedStyle(root.querySelector("[data-bill-dish]:not(.plate) .amount")!).fontWeight,
   ).toBe("400");

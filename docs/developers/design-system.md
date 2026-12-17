@@ -1263,9 +1263,8 @@ keeps the action, its checked state and focus. A busy choice is `aria-disabled="
 
 `wt-dish-pick-row`: for a part of one row, supply `portion-label`, `portion-amount` and a
 `wt-stepper variant="portion"` in the `stepper` slot, with a translated `formatCount(value, max)`.
-For a till list with measured quantities, include `dishPickQuantityStyles` from
-`apps/till/src/widgets/row-text.ts` and set `--row-quantities` on the list from `rowQuantitiesText`
-with each displayed quantity. The styles size each row's `quantity` part to the longest text, up to 40%.
+On the till, pass the result of `dishQuantityText` as `label` and leave `quantity` empty.
+This keeps the count or measure with the last word of the dish name.
 A row with a blank `quantity` drops its quantity column; set `keep-quantity-column` to keep it empty.
 Set `--wt-dish-pick-row-surface` on the row to change its background, except on a row ticked in full or a
 `display-only` row marked `highlighted`, which keep their lifted colour.

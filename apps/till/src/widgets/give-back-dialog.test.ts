@@ -520,9 +520,9 @@ describe("Dishes", () => {
         dish(el, id)!.amount,
       ]),
     ).toEqual([
-      ["2", "Croquetas", "", "€8.00"],
-      ["1", "Paella", "Cancelled, not served", "€18.50"],
-      ["1", "Salad", "Cancelled, refunded", "€9.50"],
+      ["", "Croquetas\u00a0×\u00a02", "", "€8.00"],
+      ["", "Paella", "Cancelled, not served", "€18.50"],
+      ["", "Salad", "Cancelled, refunded", "€9.50"],
     ]);
     const croquetas = dish(el, "croquetas")!;
     expect(text(croquetas.querySelector('[slot="details"]'))).toBe("Medium · No onion");
@@ -533,7 +533,7 @@ describe("Dishes", () => {
     expect(dish(el, "cake")).toBeNull();
     const cake = freeDish(el, "cake");
     expect([cake.quantity, cake.label, cake.amount, cake.description]).toEqual([
-      "1",
+      "",
       "Cake",
       "€0.00",
       "Given free",
@@ -562,8 +562,8 @@ describe("Dishes", () => {
 
     const row = dish(el, "croquetas")!;
     expect([row.label, row.quantity, row.amount, row.description]).toEqual([
-      "Croquetas",
-      "2",
+      "Croquetas\u00a0×\u00a02",
+      "",
       "€5.00",
       "Discounted €3.00",
     ]);

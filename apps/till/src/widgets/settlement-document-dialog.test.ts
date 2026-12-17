@@ -1650,7 +1650,9 @@ it.each([
     const heading = row.closest(".items-paid-remaining")!.querySelector("h2")!;
     expect(getComputedStyle(heading).fontSize).toBe("14px");
     const tap = slip.getBoundingClientRect();
-    const rowText = ["#dish-quantity", "#dish-label", "#dish-amount"].map((part) =>
+    expect(row.shadowRoot!.querySelector("#dish-label")!.textContent).toBe("Sparkling water");
+    expect(row.shadowRoot!.querySelector("#dish-quantity")!.hasAttribute("hidden")).toBe(true);
+    const rowText = ["#dish-label", "#dish-amount"].map((part) =>
       textBox(row.shadowRoot!.querySelector(part)!),
     );
     expect({

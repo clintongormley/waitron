@@ -1,5 +1,4 @@
 import { css, html, nothing, type TemplateResult } from "lit";
-import { styleMap } from "lit/directives/style-map.js";
 import {
   MONEY_SCALE,
   decimal,
@@ -17,14 +16,11 @@ import type { AllocationPreview, BillBalance } from "../api/payments-api.js";
 import { itemsChoiceOf, owesNothing, paysOnNewBill } from "../state/pay-for-items.js";
 import { tableSetMenuBill } from "../state/table-set-menu-bill.js";
 import { billDiscountsViews } from "./bill-discount-row.js";
-import { dishSummaryLabel, quantityText, storedExtraLabel } from "./dish-format.js";
+import { dishQuantityText, storedExtraLabel } from "./dish-format.js";
 import { dotPartStyles, dotParts } from "@waitron/ui/src/dot-parts.js";
-import { rowQuantitiesText } from "./row-quantities.js";
-import { dishPickQuantityStyles, setMenuCount } from "./row-text.js";
 import "./set-menu-bill-view.js";
 import {
   setMenuDishAmount,
-  setMenuHeadingCount,
   setMenuHeadingRow,
   setMenuPayRowStyles,
   underSetMenus,
@@ -52,7 +48,6 @@ const money = (value: string): string => formatMoney(value, currentLocale());
 
 export const itemsPayStyles = css`
   ${dotPartStyles}
-  ${dishPickQuantityStyles}
   ${setMenuPayRowStyles}
 
   .items-question {
@@ -82,7 +77,7 @@ export const itemsPayStyles = css`
   }
 
   [data-items-review] wt-dish-pick-row::part(row) {
-    grid-template-columns: var(--dish-pick-quantity-track) minmax(0, 1fr) auto;
+    grid-template-columns: minmax(0, 1fr) auto;
   }
 
   [data-items-review] wt-dish-pick-row::part(mark) {
@@ -139,7 +134,7 @@ export function pickedDishNames(picked: PayLine[], picks: ReadonlyMap<number, nu
       const line = group[0]!;
       const quantity =
         group.length > 1 ? String(group.length) : pickQuantity(line, picks.get(line.lineNo)!);
-      return dishSummaryLabel(line.name, quantity, line.unitName);
+      return dishQuantityText(line.name, quantity, line.unitName);
     })
     .join(", ");
 }
@@ -177,8 +172,8 @@ function pickQuantity(line: PayLine, units: number): string {
   return line.unitName !== undefined || line.unitTotal === null ? line.quantity : String(units);
 }
 
-export function shownPickQuantity(line: PayLine, units: number): string {
-  return quantityText(pickQuantity(line, units), line.unitName);
+export function pickLabel(line: PayLine, units: number): string {
+  return dishQuantityText(line.name, pickQuantity(line, units), line.unitName);
 }
 
 export function itemsReceiptWarning(
@@ -223,26 +218,6 @@ export function itemsField(field: ItemsField): TemplateResult {
   const bill = review ? quote?.itemsBill : undefined;
   const rows = review ? { ...field, picks: reviewedPicks(lines, field.picks) } : field;
   const groups = payPortionGroups(lines);
-  const counts = groups.flatMap((group) => {
-    const line = group[0]!;
-    if (!review) {
-      const quantity = shownGroupQuantity(
-        group,
-        group.length > 1 ? group.length : pickableUnits(line),
-      );
-      const menu = line.setMenu;
-      return menu === undefined ? [quantity] : [setMenuCount(quantity), setMenuHeadingCount(menu)];
-    }
-    const units =
-      group.length > 1
-        ? group.filter(({ lineNo }) => rows.picks.has(lineNo)).length
-        : (rows.picks.get(line.lineNo) ?? 0);
-    return units === 0 ? [] : [shownGroupQuantity(group, units)];
-  });
-  const quantities = lines.some(({ unitName }) => unitName !== undefined)
-    ? rowQuantitiesText(counts)
-    : undefined;
-  const keepCounts = counts.some((count) => count !== "");
   const choices = html`<fieldset
     class="choice"
     data-pay-lines
@@ -253,7 +228,6 @@ export function itemsField(field: ItemsField): TemplateResult {
     aria-invalid=${error === undefined ? nothing : "true"}
     aria-describedby=${error === undefined ? nothing : "lines-error"}
     tabindex=${error === undefined ? nothing : "-1"}
-    style=${styleMap({ "--row-quantities": quantities })}
   >
     <legend class=${field.wholeFirst && !review ? "quiet-pay-ways-label" : nothing}>
       ${t(review ? "bill_pay.items_review" : "bill_pay.items")}
@@ -265,8 +239,8 @@ export function itemsField(field: ItemsField): TemplateResult {
           : underSetMenus(groups).map((entry) =>
               entry.kind === "line"
                 ? lineRow(entry.group, rows)
-                : html`${setMenuHeadingRow(entry.menu, { keepQuantityColumn: keepCounts })}
-                  ${entry.dishes.map((dish) => lineRow(dish, field, keepCounts))}`,
+                : html`${setMenuHeadingRow(entry.menu)}
+                  ${entry.dishes.map((dish) => lineRow(dish, field))}`,
             )
         : html`<till-set-menu-bill-view
             .courseNames=${field.courseNames ?? {}}
@@ -293,15 +267,7 @@ export function itemsField(field: ItemsField): TemplateResult {
   </div>`;
 }
 
-function shownGroupQuantity(group: PayLine[], units: number): string {
-  return group.length > 1 ? String(units) : shownPickQuantity(group[0]!, units);
-}
-
-function lineRow(
-  group: PayLine[],
-  field: ItemsField,
-  keepCount = false,
-): TemplateResult | typeof nothing {
+function lineRow(group: PayLine[], field: ItemsField): TemplateResult | typeof nothing {
   const { picks, busy, review } = field;
   const line = group[0]!;
   const grouped = group.length > 1;
@@ -309,7 +275,7 @@ function lineRow(
   const selected = group.filter((member) => picks.has(member.lineNo));
   const units = grouped ? selected.length : (picks.get(line.lineNo) ?? 0);
   if (review && units === 0) return nothing;
-  const quantity = shownGroupQuantity(group, review ? units : remaining);
+  const count = review ? units : remaining;
   const total = review
     ? grouped
       ? sumDecimals(selected.map((member) => decimal(member.total)))
@@ -355,9 +321,7 @@ function lineRow(
     data-pay-line=${line.lineNo}
     ?data-set-menu-dish=${!review && line.setMenu !== undefined}
     .displayOnly=${(review ?? false) || free}
-    .keepQuantityColumn=${keepCount}
-    .label=${line.name}
-    .quantity=${review || line.setMenu === undefined ? quantity : setMenuCount(quantity)}
+    .label=${grouped ? dishQuantityText(line.name, String(count), line.unitName) : pickLabel(line, count)}
     .amount=${
       (review && field.unpriced) || covered
         ? ""
