@@ -239,7 +239,9 @@ export function floorJobs(
   const calm = tables.filter(
     (table) => table.party !== null && kinds.get(table)!.every((kind) => kind === "nothing-needed"),
   );
-  const free = tables.filter((table) => kinds.get(table)!.includes("free"));
+  const free = tables.filter(
+    (table) => kinds.get(table)!.includes("free") && !kinds.get(table)!.includes("moving"),
+  );
   const nextChange = Math.min(
     nextJobMinute(counterJobs, now),
     nextJobMinute(other, now),

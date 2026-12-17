@@ -103,11 +103,7 @@ import { FloorRefusalBox, floorRefusalStyles, floorScroller } from "./floor-refu
 import { floorRefusalText } from "./till-floor-refusal-text.js";
 import { FloorZones, type ZoneOnScreen } from "./till-floor-zones.js";
 
-export type {
-  FloorJoinRefusal,
-  FloorRefreshDetail,
-  TodayAction,
-} from "./till-floor-layout-edits.js";
+export type { FloorJoinRefusal, FloorRefreshDetail } from "./till-floor-layout-edits.js";
 
 @customElement("till-floor-screen")
 export class TillFloorScreen extends LitElement {
@@ -685,7 +681,7 @@ export class TillFloorScreen extends LitElement {
             move: this.canChangeToday ? (table) => this.#tableDialogs.markMoved(table) : undefined,
             moveDelivery: this.canChangeToday ? this.#deliveryMove.open : undefined,
             moveBooking: this.canChangeToday ? this.#bookingMove : undefined,
-            moving: (table) => this.#layoutEdits.pendingAction(table.id) !== undefined,
+            moving: (table) => this.#layoutEdits.isSending(table.id),
             answer: this.canAnswerWarnings
               ? (table, reply) => this.#onWarningAnswer(table, reply)
               : undefined,
@@ -914,11 +910,7 @@ export class TillFloorScreen extends LitElement {
     return floorListCard(table, {
       tables: this.tables,
       offline: this.offlineAt !== undefined,
-      pendingAction: this.#layoutEdits.pendingAction(table.id),
-      canMove: this.canChangeToday,
       open: (shown) => this.#tableDialogs.openTable(shown),
-      leaveHere: (shown) => this.#tableDialogs.leaveHere(shown),
-      markMoved: (shown) => this.#tableDialogs.markMoved(shown),
     });
   }
 

@@ -308,7 +308,7 @@ export class FloorTableDialogs {
   markMoved(table: TableState): void {
     if (this.options.host.offlineAt !== undefined) return;
     this.options.setMoving(null);
-    this.options.layoutEdits.sendTodayAction(table, "mark-moved", (api, sent) =>
+    this.options.layoutEdits.sendTodayAction(table, (api, sent) =>
       api.markMovedToday(table.id, sent),
     );
   }
@@ -316,7 +316,7 @@ export class FloorTableDialogs {
   leaveHere(table: TableState): void {
     if (this.options.host.offlineAt !== undefined) return;
     this.options.setMoving(null);
-    this.options.layoutEdits.sendTodayAction(table, "leave-here", (api, sent) =>
+    this.options.layoutEdits.sendTodayAction(table, (api, sent) =>
       api.leaveHereToday(table.id, sent),
     );
   }

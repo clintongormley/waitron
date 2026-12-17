@@ -3,14 +3,12 @@ import { decimal, formatMoney, isZeroDecimal } from "@waitron/shared";
 import type { TableState } from "../api/floor-api.js";
 import { countText, currentLocale, t } from "../i18n/t.js";
 import { floorPartySummary, seatsFor } from "../state/floor-map.js";
-import { needsMovingToday, shownUnder, tableSentence } from "../state/floor-today.js";
+import { shownUnder, tableSentence } from "../state/floor-today.js";
 import { helpBadge } from "../widgets/help-badge.js";
 import { paidWords, partyPaid } from "../widgets/table-details-sheet.js";
 import { trackDialog } from "../widgets/track-dialog.js";
 import "@waitron/ui/src/components/wt-form-actions.js";
 import { shownPartyName, WAITING, type Waiting } from "./floor-table-indicators.js";
-
-import type { TodayAction } from "./till-floor-screen.js";
 
 interface WaitingActions {
   close(): void;
@@ -22,11 +20,7 @@ interface CardOptions {
   /** The floor, to name a party with no name by its tables. */
   tables: readonly TableState[];
   offline: boolean;
-  pendingAction: TodayAction | undefined;
-  canMove: boolean;
   open(table: TableState): void;
-  leaveHere(table: TableState): void;
-  markMoved(table: TableState): void;
 }
 
 /** The question a table that needs clearing or moving asks when it is tapped. */
@@ -92,54 +86,6 @@ export function floorWaitingDialog(
   </wt-dialog>`;
 }
 
-/** A button cannot hold a button, so a table that needs moving is a plain box instead. */
-function movingCard(table: TableState, options: CardOptions): TemplateResult {
-  const needsMoving = t("floor.needs_moving");
-  const sending = options.pendingAction;
-  return html`<div class="card state-${table.state} moving" data-table=${table.id}>
-    <span class="card-head">${cardName(table)} ${seats(table)}</span>
-    <span class="occupancy" data-needs-moving>${needsMoving}</span>
-    ${
-      options.canMove
-        ? html`<wt-button
-              size="sm"
-              variant="secondary"
-              data-leave-here
-              .loading=${sending === "leave-here"}
-              .disabled=${options.offline || sending !== undefined}
-              @click=${() => options.leaveHere(table)}
-            >
-              ${t("floor.leave_here")}
-            </wt-button>
-            <wt-button
-              size="sm"
-              variant="secondary"
-              data-mark-moved
-              data-floor-table=${table.id}
-              .loading=${sending === "mark-moved"}
-              .disabled=${options.offline || sending !== undefined}
-              @click=${() => options.markMoved(table)}
-            >
-              ${t(WAITING.move.action)}
-            </wt-button>`
-        : html`<button
-            type="button"
-            class="card-open"
-            data-floor-table=${table.id}
-            aria-disabled=${options.offline ? "true" : nothing}
-            aria-label=${`${spokenName(table)}, ${needsMoving}`}
-            @click=${() => options.open(table)}
-          ></button>`
-    }
-  </div>`;
-}
-
-/** What {@link cardName} reads aloud. */
-function spokenName(table: TableState): string {
-  const shown = shownUnder(table);
-  return shown === table.label ? shown : `${shown} ${table.label}`;
-}
-
 /** Today's name, with the saved name small after it when they differ. */
 function cardName(table: TableState): TemplateResult {
   const shown = shownUnder(table);
@@ -161,7 +107,6 @@ function seats(table: TableState): TemplateResult | typeof nothing {
 
 /** A table in the jobs list's "nothing needed" or "free" group: `floorJobs` puts no other there. */
 export function floorListCard(table: TableState, options: CardOptions): TemplateResult {
-  if (needsMovingToday(table)) return movingCard(table, options);
   const calm = table.party !== null;
   return html`<button
     class="card state-${table.state}${calm ? " calm" : ""}"

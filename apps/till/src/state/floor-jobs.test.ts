@@ -62,6 +62,42 @@ it("groups shared jobs once and includes a reserved table in the free count", ()
   expect(jobs.free.map(({ id }) => id)).toEqual(["t6"]);
 });
 
+it.each([
+  ["on its own", null],
+  ["joined to another that needs moving too", "join-1"],
+])(
+  "leaves a table that needs moving %s out of the free tables and keeps its row",
+  (_how, joinId) => {
+    const needsMoving = (id: string, label: string) =>
+      table({
+        id,
+        label,
+        today: {
+          placement: { x: 16, y: 14, width: 8, height: 8, shape: "rect", rotation: 0 },
+          seats: 4,
+          fixed: false,
+          takenOff: false,
+          joinId,
+          joinSeats: joinId === null ? null : 8,
+          zoneRevision: 7,
+          needsMoving: true,
+        },
+      });
+    const tables = [
+      needsMoving("t4", "4"),
+      needsMoving("t5", "5"),
+      table({ id: "t6", label: "6" }),
+    ];
+
+    const jobs = floorJobs(tables, now);
+    expect(jobs.free.map(({ id }) => id)).toEqual(["t6"]);
+    expect(jobs.other.map(({ kind, table: { id } }) => [kind, id])).toEqual([
+      ["moving", "t4"],
+      ["moving", "t5"],
+    ]);
+  },
+);
+
 it("names a delivery destination in List by the table's name for today", () => {
   const destination = table({
     label: "4",
