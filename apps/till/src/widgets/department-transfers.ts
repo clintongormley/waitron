@@ -25,7 +25,6 @@ import type {
 import type { TableState } from "../api/floor-api.js";
 import type { ServiceZoneSummary } from "../api/menu-api.js";
 import { canRequestTransfer, type TransferSnapshot } from "../state/department-transfer-monitor.js";
-import { allergyFieldRefusal } from "../till-app-helpers.js";
 import { definitelyRefused } from "../state/write-answer.js";
 import { limited, TABLE_REQUEST_LIMIT_MS, asRefusal } from "../state/draft-sync.js";
 import { writeWithClosedZone, type LateSendPrompt } from "./late-send-prompts.js";
@@ -92,7 +91,6 @@ export function transferLocalCopy(
 interface AllergyFailure {
   refusal: string;
   retryOnly?: boolean;
-  fieldRefusal?: ReturnType<typeof allergyFieldRefusal>;
 }
 
 @customElement("till-department-transfers")
@@ -446,7 +444,7 @@ export class TillDepartmentTransfers extends LitElement {
               if (!definitelyRefused(error))
                 failure = { refusal: t("table.error"), retryOnly: true };
               else if (code === "allergy.invalid") {
-                failure = { refusal: codeMessage(code), fieldRefusal: allergyFieldRefusal(error) };
+                failure = { refusal: codeMessage(code) };
               } else if (code === "party.out_of_date" || code === "allergy.out_of_date") {
                 view = await preview(choice.tableId);
                 if (!current()) return;
@@ -870,7 +868,6 @@ export class TillDepartmentTransfers extends LitElement {
         dialog
           ? html`<till-party-allergy-dialog
               .refusal=${dialog.refusal ?? ""}
-              .fieldRefusal=${dialog.fieldRefusal ?? null}
               .retryOnly=${dialog.retryOnly ?? false}
               .busy=${dialog.busy}
               .view=${dialog.view}

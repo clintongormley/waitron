@@ -1302,7 +1302,10 @@ it.each(["allergy.invalid", "party.out_of_date", "offline"])(
     await vi.waitFor(() => expect(dialog.refusal).not.toBe(""));
     expect(dialog.isConnected).toBe(true);
     expect(who().value).toBe("Sam");
-    if (code === "allergy.invalid") expect(who().error).toBe(dialog.refusal);
+    if (code === "allergy.invalid") {
+      expect(root.querySelector("wt-form-actions")!.error).toBe(dialog.refusal);
+      expect(who().error).toBe("");
+    }
     await press("[data-primary]");
     await vi.waitFor(() =>
       expect(writes[0]?.body).toMatchObject({
