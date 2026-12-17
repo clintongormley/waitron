@@ -1433,7 +1433,7 @@ export class TillBillPayDialog extends LitElement {
         sharePay && base !== null && this.balance !== null
           ? shareList(this.#run, stillToPay, base, this.balance.outstanding)
           : undefined,
-      body: html`${this.#notices(this.#held(), !this.rowOpen, true)}
+      body: html`${this.#notices(this.#held(), !this.rowOpen)}
       ${
         this.quietTip
           ? partItems
@@ -1879,25 +1879,20 @@ export class TillBillPayDialog extends LitElement {
     return payHeldNotices(this, this.#afterTaken === "editing");
   }
 
-  #notices(
-    between: TemplateResult | typeof nothing = nothing,
-    notice = true,
-    withList = false,
-  ): TemplateResult {
-    return html`${this.#noticeList([between], notice, withList)}`;
+  #notices(between: TemplateResult | typeof nothing = nothing, notice = true): TemplateResult {
+    return html`${this.#noticeList([between], notice)}`;
   }
 
   #noticeList(
     between: (TemplateResult | typeof nothing)[],
     notice = true,
-    withList = false,
   ): (TemplateResult | typeof nothing)[] {
     return [
       payCreditNotice(this.credited),
       payCaptureWarning(this.balance?.captureWarning),
       refundNotice(this.refunded),
       ...between,
-      notice ? this.#notice(withList) : nothing,
+      notice ? payNotice(this.notice) : nothing,
     ];
   }
 
@@ -2002,7 +1997,7 @@ export class TillBillPayDialog extends LitElement {
   #nextActions(): SheetView {
     const left = this.taken?.pending === undefined ? this.#sharesLeft() : 0;
     return nextPaymentActions({
-      body: this.#notice(),
+      body: payNotice(this.notice),
       label: left > 0 ? nextShareLabel(this.#run.paidCount + 1, this.#run.of!) : t("bill_pay.next"),
       error: this.#messages.bottom(),
       recovery: recoveryLink(this.#shownRefusal),
@@ -2136,7 +2131,7 @@ export class TillBillPayDialog extends LitElement {
       wayFields: this.#wayFields(errors),
       methodFields: this.#methodFields(errors, methods, offered),
       secondCard: this.askingSecondCard ? this.#secondCard() : nothing,
-      notice: methods.length === 0 ? this.#notice() : nothing,
+      notice: methods.length === 0 ? payNotice(this.notice) : nothing,
       recovery: recoveryLink(this.#shownRefusal),
       bottom: this.#messages.entryFeedback(offered, this.tipsEnabled) || this.#late,
       disabled:
@@ -2274,8 +2269,8 @@ export class TillBillPayDialog extends LitElement {
   }
 
   #equipmentRow(cardRequired: boolean): TemplateResult | typeof nothing {
-    if (!this.handheld) return this.#notice();
-    return html`${this.#notice(true)}${payEquipmentRow(
+    if (!this.handheld) return payNotice(this.notice);
+    return html`${payNotice(this.notice)}${payEquipmentRow(
       this,
       cardRequired,
       this.rowOpen,
@@ -2294,12 +2289,6 @@ export class TillBillPayDialog extends LitElement {
       this.#separatePayHistory?.retirePayChild("qr");
       this.leavePayChild("qr");
     } else this.scanning = false;
-  }
-
-  /** `withList` where the list it links to is drawn: the opening Pay's device sheet, or the
-   * handheld's equipment row. */
-  #notice(withList = false): TemplateResult | typeof nothing {
-    return payNotice(this.notice, withList ? () => this.openEquipmentRow() : undefined);
   }
 
   #manualCard(): Extract<CardEntry, { entry: "manual" }> | undefined {

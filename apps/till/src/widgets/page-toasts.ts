@@ -24,7 +24,7 @@ export interface PageToastsView {
 }
 
 function showsNfcToast(notice: PayNotice | null, paySheetOpen: () => boolean): boolean {
-  return notice !== null && !notice.toList && !paySheetOpen();
+  return notice !== null && !notice.scanUnavailable && !paySheetOpen();
 }
 
 export function showNfcToast(

@@ -635,7 +635,7 @@ export class TillPresentedPayDialog extends LitElement {
       close: () => this.#requestClose(),
       equipment: this.open ? payDeviceSheet(this, this.busy) : undefined,
       amount,
-      body: html`${payNotice(this.notice, () => this.openEquipmentRow())}
+      body: html`${payNotice(this.notice)}
         <div class="whole-actions">
           ${
             this.canPayInParts

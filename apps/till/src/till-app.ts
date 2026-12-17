@@ -1987,7 +1987,7 @@ export class TillApp extends LitElement {
   }
   #errorKey?: CounterError;
   readonly #refusals = new RefusalBox(this, () => {
-    const closedTag = this.nfcNotice?.toList === true && !this.#paySheetOpen();
+    const closedTag = this.nfcNotice?.scanUnavailable === true && !this.#paySheetOpen();
     const remembered = this.errorKey !== undefined;
     if (closedTag) this.nfcNotice = null;
     if (closedTag && !remembered) return false;
@@ -2065,7 +2065,7 @@ export class TillApp extends LitElement {
     setDeviceEquipment: (value) => (this.deviceEquipment = value),
     equipmentOpen: () => this.equipmentOpen,
     setEquipmentOpen: (value) => {
-      if (value && !this.#paySheetOpen() && this.nfcNotice?.toList) this.nfcNotice = null;
+      if (value && !this.#paySheetOpen() && this.nfcNotice?.scanUnavailable) this.nfcNotice = null;
       this.equipmentOpen = value;
     },
     setEquipmentError: (value) => (this.equipmentError = value),
@@ -3959,7 +3959,7 @@ export class TillApp extends LitElement {
     closePay: (id) => this.#wholePay.closePresented(id),
     showRefusal: (id, refusal) => this.#wholePay.showPresentedRefusal(id, refusal),
     rereadSetup: () => this.#noteSetupRevision(undefined, true),
-    payRefused: (id, error) => this.#wholePay.showPresentedRefusal(id, this.#foundRefusal(error)),
+    payRefused: (id, error) => this.#wholePay.showPresentedRefusal(id, this.#counterRefusal(error)),
     started: () => void this.#paymentsStarted++,
     payOnReader: (request, here, id, options) =>
       this.#withReaderPayment(
@@ -3970,7 +3970,7 @@ export class TillApp extends LitElement {
     readerAnswers: (id, here) => ({
       ...this.#wholePay.readerAnswers(id, here),
       copiedRefused: (error, billId) => this.#copiedBills.refused(error, billId, "found"),
-      refuse: (error) => this.#wholePay.showPresentedRefusal(id, this.#foundRefusal(error)),
+      refuse: (error) => this.#wholePay.showPresentedRefusal(id, this.#counterRefusal(error)),
     }),
     reader: (id) => ({ name: this.#readerName(id), printsSlip: this.#readerMakesSlip(id) }),
     offerSlip: (billId, paymentId) =>
@@ -4016,12 +4016,6 @@ export class TillApp extends LitElement {
     const slip = this.foundSlip;
     if (slip !== null && slip.billId === this.collectionBill?.workingOrderId)
       return this.#paymentSlip(slip.billId, slip.paymentId);
-  }
-
-  /** A refusal on Pay over Find a bill's window, naming its bill as Pay does. */
-  #foundRefusal(error: CounterError): PayRefusal {
-    const bill = this.collectionBill;
-    return this.#counterRefusal(error, bill === null ? undefined : foundPayView(bill).billName);
   }
 
   #setSavedCounterFlow(mode: HeldOrder["serviceMode"]): void {
@@ -6429,13 +6423,13 @@ export class TillApp extends LitElement {
     this.#operatorSession++;
   }
 
-  /** `billLabel`: the name an unsent-dishes refusal gives its bill, when not the party's bill's. */
-  #counterRefusal(
-    error: CounterError,
-    billLabel = typeof error === "object" && "unsentBill" in error
-      ? this.#paymentBillLabel(error.unsentBill.billId)
-      : undefined,
-  ): PayRefusal {
+  #counterRefusal(error: CounterError): PayRefusal {
+    const billLabel =
+      typeof error === "object" &&
+      "unsentBill" in error &&
+      error.unsentBill.billId !== this.presentedPaying?.billId
+        ? this.#paymentBillLabel(error.unsentBill.billId)
+        : undefined;
     return payRefusalOf(
       error,
       errorText(error, this.tableMenus, this.tables, billLabel, this.checkTimeOffered),
@@ -8149,7 +8143,7 @@ export class TillApp extends LitElement {
           : undefined,
         this.checkTimeOffered,
       );
-    const nfcRefused = this.nfcNotice?.toList === true && !this.#paySheetOpen();
+    const nfcRefused = this.nfcNotice?.scanUnavailable === true && !this.#paySheetOpen();
     const pageError = pageRefusal(this.errorKey, this.#noBoxSpeaks(), nfcRefused);
     const covered = this.drill !== undefined && this.drill.kind !== "table-order";
     const access = this.#ownTime.accessRefusal();
@@ -8175,7 +8169,7 @@ export class TillApp extends LitElement {
       <div
         class="app"
         @counter-new-order=${() => {
-          if (this.nfcNotice?.toList) this.nfcNotice = null;
+          if (this.nfcNotice?.scanUnavailable) this.nfcNotice = null;
         }}
         @open-problem-report=${(event: CustomEvent<{ opener: HTMLElement }>) => {
           event.stopPropagation();

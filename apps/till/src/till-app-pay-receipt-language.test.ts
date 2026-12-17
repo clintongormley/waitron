@@ -244,7 +244,7 @@ describe("Pay's receipt language on a bill that can no longer change it", () => 
 });
 
 describe("Pay's refusal of a sticker this device cannot use", () => {
-  it("offers the list, which opens the device sheet", async () => {
+  it("shows the refusal alone and leaves the device sheet closed", async () => {
     const { el } = await openTablePay();
     await dialog(el)!.updateComplete;
     emit(dialog(el)!, "pay-equipment-sticker", { kind: "printer", id: "pp-elsewhere" });
@@ -252,13 +252,8 @@ describe("Pay's refusal of a sticker this device cannot use", () => {
     const notice = () => dialog(el)!.shadowRoot!.querySelector<HTMLElement>("[data-pay-notice]");
     await vi.waitFor(() => expect(text(notice())).toContain(t("equipment.scan_not_available")));
     expect(appRefusal(el)).toBeNull();
-    const link = notice()!.querySelector<HTMLElement>("[data-pay-notice-list]")!;
-    expect(text(link)).toBe("Show the list");
+    expect(text(notice())).toBe(t("equipment.scan_not_available"));
+    expect(notice()!.querySelector("wt-button")).toBeNull();
     expect(deviceSheetOpen(el)).toBe(false);
-
-    await userEvent.click(link);
-    await flush(el);
-
-    await vi.waitFor(() => expect(deviceSheetOpen(el)).toBe(true));
   });
 });

@@ -400,7 +400,7 @@ const tillOrderCodes = Object.fromEntries(
 const tillPayKeys = [
   /^(bill_pay|card|card_reader|other_card|paid|payment_slip|pay_equipment|presented_pay|receipt_language|split_equally|tender)\./,
   /^invoice\.(choose_receipt|full(?:_instead)?|pay_[a-z0-9_]+)$/,
-  /^equipment\.(card_terminal|receipt|scan_qr|nfc_allow|show_list|switched_off|take(?:_title|_question(?:_person)?)?|taken(?:_person)?)$/,
+  /^equipment\.(card_terminal|receipt|scan_qr|nfc_allow|switched_off|take(?:_title|_question(?:_person)?)?|taken(?:_person)?)$/,
   /^sale\.(?!refund$)[a-z_]+$/,
   /^meal_end\.|^bill\.(print|issued|take_rest)$/,
   /^action\.(confirm_payment|pay_and_send|place|use_different_reader)$/,

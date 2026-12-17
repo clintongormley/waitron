@@ -5321,16 +5321,16 @@ describe("till-bill-pay-dialog: Pay on a phone", () => {
   );
 });
 
-it("leaves the tiles' own gap under a refusal on Pay, and offers the list where the sheet is shut", async () => {
+it("leaves the tiles' own gap under a refusal on Pay, without a list button", async () => {
   await page.viewport(390, 844);
   const el = await mount({
     quiet: true,
     handheld: true,
     way: "whole",
-    notice: { message: t("equipment.scan_not_available"), tone: "error", toList: true },
+    notice: { message: t("equipment.scan_not_available"), tone: "error" },
   });
   const notice = root(el).querySelector<HTMLElement>("[data-pay-notice]")!;
-  expect(text(notice.querySelector("[data-pay-notice-list]"))).toBe(t("equipment.show_list"));
+  expect(text(notice)).toBe(t("equipment.scan_not_available"));
   const { fontSize, marginBlockStart } = getComputedStyle(notice);
   expect({ fontSize, marginBlockStart }).toEqual({ fontSize: "14px", marginBlockStart: "0px" });
   const tiles = [...root(el).querySelectorAll<HTMLElement>(".quiet-pay-ways wt-choice-tile")];
@@ -5345,7 +5345,7 @@ it.each([
   ["es", 360, 100],
   ["en", 375, 100],
 ] as const)(
-  "lets a refusal's words run up to Show the list, with no word alone on their last line, in %s at %i px, text at %i per cent",
+  "wraps a refusal with no word alone on their last line, in %s at %i px, text at %i per cent",
   async (locale, width, scale) => {
     setLocale(locale);
     await pageAt(width, 844, scale);
@@ -5356,24 +5356,12 @@ it.each([
       quiet: true,
       handheld: true,
       way: "whole",
-      notice: { message: t("equipment.scan_not_available"), tone: "error", toList: true },
+      notice: { message: t("equipment.scan_not_available"), tone: "error" },
     });
     el.style.setProperty("--wt-font-family", PHONE_FONT);
     await el.updateComplete;
     const notice = root(el).querySelector<HTMLElement>("[data-pay-notice]")!;
     const words = notice.querySelector("span")!;
-    const list = notice.querySelector<HTMLElement>("[data-pay-notice-list]")!;
-    const range = document.createRange();
-    range.selectNodeContents(list);
-    const gap = parseFloat(getComputedStyle(notice).columnGap);
-    expect(gap).toBeGreaterThan(0);
-    expect(
-      range.getBoundingClientRect().left - words.getBoundingClientRect().right,
-    ).toBeLessThanOrEqual(gap + 1);
-    const tapMin = parseFloat(getComputedStyle(list).getPropertyValue("--wt-tap-min"));
-    expect(tapMin).toBeGreaterThan(0);
-    expect(list.getBoundingClientRect().height).toBeGreaterThanOrEqual(tapMin);
-
     const node = [...words.childNodes].find((child) => child.nodeType === Node.TEXT_NODE)!;
     const message = node.textContent!;
     const lineOf = (from: number, to: number) => {
@@ -5388,26 +5376,14 @@ it.each([
   },
 );
 
-it("offers the list beside a refusal only where Pay can show it", async () => {
+it("shows just the sticker refusal on opening and confirmation", async () => {
   await page.viewport(1280, 800);
   const notice = {
     message: t("equipment.scan_not_available"),
     tone: "error",
-    toList: true,
   } as const;
-  const link = (el: TillBillPayDialog) =>
-    root(el).querySelector<HTMLElement>("[data-pay-notice] [data-pay-notice-list]");
-  const sheetOpen = (el: TillBillPayDialog) =>
-    root(el)
-      .querySelector("till-device-sheet")
-      ?.shadowRoot?.querySelector("wt-row-actions")
-      ?.shadowRoot?.querySelector('[part="trigger"]')
-      ?.getAttribute("aria-expanded") === "true";
-
   const opening = await mount({ quiet: true, way: "whole", notice });
-  expect(text(link(opening))).toBe(t("equipment.show_list"));
-  await userEvent.click(link(opening)!);
-  await expect.poll(() => sheetOpen(opening)).toBe(true);
+  expect(text(root(opening).querySelector("[data-pay-notice]"))).toBe(notice.message);
   cleanupWidgets();
 
   const confirming = await mount({
@@ -5419,8 +5395,7 @@ it("offers the list beside a refusal only where Pay can show it", async () => {
   });
   expect(root(confirming).querySelector("[data-pay-confirm]")).not.toBeNull();
   expect(root(confirming).querySelector("till-device-sheet")).toBeNull();
-  expect(text(root(confirming).querySelector("[data-pay-notice]"))).toContain(notice.message);
-  expect(link(confirming)).toBeNull();
+  expect(text(root(confirming).querySelector("[data-pay-notice]"))).toBe(notice.message);
 });
 
 it("keeps Other card machine closed for a contribution while the balance is unknown", async () => {

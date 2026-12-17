@@ -794,11 +794,12 @@ describe("A1976 a refusal goes at the person's next change to a dish", () => {
       nfcNotice: {
         message: "Old tag",
         tone: "error",
-        toList: true,
+        scanUnavailable: true,
       },
     });
     await flush(el);
     expect(words(lines(el)[0])).toBe(t("equipment.scan_not_available"));
+    expect(el.shadowRoot!.querySelector<WtToast>("[data-nfc-notice]")?.open).toBe(false);
     await refuse(el, "held.stale");
     await press(el);
     expect(lines(el)).toEqual([]);
@@ -812,7 +813,7 @@ describe("A1976 a refusal goes at the person's next change to a dish", () => {
       nfcNotice: {
         message: "Old tag",
         tone: "error",
-        toList: true,
+        scanUnavailable: true,
       },
     });
     await flush(el);

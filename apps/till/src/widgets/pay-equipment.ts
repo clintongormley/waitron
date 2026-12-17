@@ -42,27 +42,16 @@ export interface PayNotice {
   lateDecline?: true;
   message: string;
   tone: "info" | "error";
-  /** The refusal sends staff to the equipment list. */
-  toList?: true;
+  /** Outside Pay this refusal belongs to the page, not the equipment toast. */
+  scanUnavailable?: true;
 }
 
-/** The line for a {@link PayNotice} in the pay sheets and the device sheet; each adds
- * {@link payNoticeStyles}. `showList`, where the list is not on screen, adds a link to it. */
-export function payNotice(
-  notice: PayNotice | null,
-  showList?: () => void,
-): TemplateResult | typeof nothing {
+export function payNotice(notice: PayNotice | null): TemplateResult | typeof nothing {
   if (notice === null) return nothing;
   // Two templates, so a change of tone puts in a new live region rather than retyping one.
   return notice.tone === "error"
     ? html`<p class="pay-notice" role="alert" data-pay-notice>
-        <span>${notice.message}</span>${
-          notice.toList === true && showList !== undefined
-            ? html`<wt-button variant="ghost" data-pay-notice-list @click=${showList}
-                >${t("equipment.show_list")}</wt-button
-              >`
-            : nothing
-        }
+        <span>${notice.message}</span>
       </p>`
     : html`<p class="pay-notice" role="status" data-pay-notice>
         <wt-icon name="check" aria-hidden="true"></wt-icon>${notice.message}
@@ -100,19 +89,8 @@ export const payNoticeStyles = css`
     flex: none;
     color: var(--wt-color-success);
   }
-  .pay-notice [data-pay-notice-list] {
-    flex: none;
-    margin-inline-start: auto;
-    --wt-button-padding-inline: 0;
-    --wt-action-text: var(--wt-color-primary-text);
-    --wt-action-weight: var(--wt-font-weight-bold);
-    --wt-action-border-color: transparent;
-  }
   .pay-notice[role="alert"] > span {
     text-wrap: pretty;
-  }
-  .pay-notice[role="alert"]:has([data-pay-notice-list]) > span {
-    text-wrap: balance;
   }
   .pay-notice[role="alert"] {
     border: 1px solid var(--wt-color-danger);
