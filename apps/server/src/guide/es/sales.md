@@ -4,6 +4,8 @@ Al consultar un día anterior, las cifras de **Ventas** pueden cambiar si se reg
 con esa fecha. En **Historial de cierres de caja**, cada cierre terminado conserva el recuento y la
 retirada que guardaste.
 
+Si no se carga un informe, pulsa **Reintentar**. Si tampoco se cargan los recuentos, pulsa **Reintentar** en **Historial de cierres de caja** para volver a consultarlos.
+
 ## Abre los ajustes de una persona {#open-adjustment-entries}
 
 En **Informe de ajustes**, usa **Por persona** para abrir los ajustes de alguien. Para comparar a dos personas, abre una fila en una pestaña nueva desde el menú del enlace del navegador. Si has elegido **Desde / Hasta**, el enlace abre esas fechas. Pulsa **Cerrar la lista** para cerrar los ajustes y mantener las fechas. Si abres la fila en la misma pestaña, también puedes volver atrás en el navegador.
@@ -53,6 +55,8 @@ El importe de tarjeta muestra los cobros antes de las devoluciones.
 Si queda un cajón por cerrar después del horario de apertura, revisa **Avisos** en el panel. En la
 caja asignada, elige **Más → Efectivo → Cerrar el cajón**. Si el aviso indica que el cajón no tiene un terminal asignado,
 asígnalo primero en **Dispositivos**.
+
+Si no se carga ninguna de las dos listas de **Avisos**, pulsa **Reintentar** en cualquiera de las pestañas para volver a cargar ambas.
 
 ## Descarga el informe diario {#daily-report-download}
 

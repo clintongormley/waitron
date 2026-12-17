@@ -3,6 +3,8 @@
 When you review a past day, its Sales figures can change if a new entry is dated to that day.
 In **Drawer close history**, each finished close keeps the count and withdrawal you saved.
 
+If a report fails to load, choose **Try again**. If the drawer counts also fail to load, use **Try again** in **Drawer close history** for those counts.
+
 ## Open someone’s adjustments {#open-adjustment-entries}
 
 In **Adjustment report**, use **By person** to open someone’s entries. To compare two people side by side, open a row in a new tab from the browser’s link menu. A link from **From / To** opens on those dates. Choose **Close the list** to close the entries and keep the dates. When you open a row in place, browser Back closes the entries too.
@@ -48,6 +50,8 @@ figure shows payments taken before refunds.
 If a cash drawer still needs a close after hours, check **Alerts** on the dashboard. On the assigned
 till, choose **More → Cash → Close the drawer**. If the alert says the drawer has no till, assign it to a till
 in **Devices** first.
+
+If neither list in **Alerts** loads, choose **Try again** on either tab to reload both.
 
 ## Download the daily report {#daily-report-download}
 

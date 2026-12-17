@@ -677,13 +677,13 @@ describe("dashboard-sales-screen — category report", () => {
     const el = await mount(api);
     pickMode(el, "current");
     await flush(el);
-    const message = q(el, "categories-error")!;
+    const message = q(el, "categories-error")!.querySelector("[role=alert]")!;
     expect(message.getAttribute("role")).toBe("alert");
     expect(message.textContent!.trim()).toBe(
-      "Current categories could not be read: a product's category setup is inconsistent.",
+      "Category sales could not be loaded. Current categories could not be read: a product's category setup is inconsistent.",
     );
     expect(q(el, "category-table")).toBeNull();
-    expect(q(el, "error")).toBeNull();
+    expect(el.shadowRoot!.querySelector(".read-kept > [data-first-read-failed]")).toBeNull();
     expect(q(el, "daily-close")).not.toBeNull();
     // Back at time of sale, the report returns and the message goes.
     pickMode(el, "at_time_of_sale");
@@ -734,8 +734,8 @@ describe("dashboard-sales-screen — category report", () => {
     vi.mocked(api.getCategorySales).mockRejectedValue({ code: "sale_classification.invalid" });
     liveData.invalidate([{ type: "categories", id: "edited" }]);
     await vi.waitFor(() => expect(q(el, "categories-error")).not.toBeNull());
-    expect(q(el, "categories-error")!.textContent!.trim()).toBe(
-      codeMessage("sale_classification.invalid", "en"),
+    expect(q(el, "categories-error")!.querySelector("[role=alert]")!.textContent!.trim()).toBe(
+      "Category sales could not be loaded. " + codeMessage("sale_classification.invalid", "en"),
     );
     expect(q(el, "category-table")).toBeNull();
     expect(q(el, "categories-empty")).toBeNull();
@@ -1004,6 +1004,21 @@ describe("dashboard-sales-screen — printing the category report", () => {
     );
   });
 
+  it("keeps the picker usable during a failed refresh and retries just the printers", async () => {
+    const api = Object.assign(stubApi(), { liveData: new LiveData() });
+    const el = await mount(api);
+    vi.mocked(api.getReportPrinters).mockRejectedValueOnce({ code: "connection.failed" });
+    api.liveData.invalidate([{ type: "printers", id: "p-bar" }]);
+    await vi.waitFor(() => expect(q(el, "printers-error")).not.toBeNull());
+    await chooseOption(q<PrinterField>(el, "print-printer")!, "p-kitchen");
+    await userEvent.click(
+      q(el, "printers-error")!.querySelector<HTMLElement>("[data-first-read-retry]")!,
+    );
+    await vi.waitFor(() => expect(q(el, "printers-error")).toBeNull());
+    expect(q<PrinterField>(el, "print-printer")!.value).toBe("p-kitchen");
+    expect(api.getCategorySales).toHaveBeenCalledOnce();
+  });
+
   it("drops the printer list's failure when a later read succeeds", async () => {
     const liveData = new LiveData();
     const api = Object.assign(
@@ -1024,8 +1039,8 @@ describe("dashboard-sales-screen — printing the category report", () => {
       getReportPrinters: vi.fn().mockRejectedValue({ code: "authorization.not_permitted" }),
     });
     const el = await mount(api);
-    expect(q(el, "printers-error")!.textContent!.trim()).toBe(
-      codeMessage("authorization.not_permitted", "en"),
+    expect(q(el, "printers-error")!.querySelector("[role=alert]")!.textContent!.trim()).toBe(
+      "Printers could not be loaded. " + codeMessage("authorization.not_permitted", "en"),
     );
     expect(q<HTMLElement & { disabled: boolean }>(el, "print-categories")!.disabled).toBe(true);
     // A new question about the report leaves the list's failure standing.
