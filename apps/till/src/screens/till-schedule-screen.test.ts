@@ -413,6 +413,7 @@ describe("till-schedule-screen", () => {
   });
 
   it("surfaces a codeless rejection as the generic banner", async () => {
+    await page.viewport(390, 844);
     const api = stubApi({ acceptSwap: vi.fn().mockRejectedValue(new Error("offline")) });
     const { el } = await mount(api);
     expect(root(el).querySelector("[data-refusal=accept]")).toBeNull();
@@ -424,6 +425,16 @@ describe("till-schedule-screen", () => {
       ).toBe(codeMessage("server.internal")),
     );
     expect(api.listMySwaps).toHaveBeenCalledOnce();
+    const host = el.parentElement!;
+    host.style.cssText += ";position:fixed;inset:0;overflow:auto";
+    const button = root(el).querySelector(".abs-submit")!;
+    const box = root(el).querySelector("[data-refusal=accept]")!;
+    await expect
+      .poll(() => {
+        host.scrollTop = host.scrollHeight;
+        return box.getBoundingClientRect().top - button.getBoundingClientRect().bottom;
+      })
+      .toBeGreaterThanOrEqual(7.5);
   });
 
   it("does not offer a shift until both the shift and the colleague are chosen", async () => {

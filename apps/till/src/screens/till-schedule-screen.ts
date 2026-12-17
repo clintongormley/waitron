@@ -95,7 +95,7 @@ export class TillScheduleScreen extends LitElement {
          padding (--wt-screen-edge, where the shell gives the drill the window's edges). */
       .screen {
         --schedule-edge: calc(var(--wt-space-4) + var(--wt-screen-edge, 0px));
-        padding: 0 var(--schedule-edge) var(--wt-space-4);
+        padding: 0 var(--schedule-edge) calc(var(--wt-space-4) + var(--board-messages, 0px));
         --wt-form-actions-surface: var(--wt-color-bg);
       }
 

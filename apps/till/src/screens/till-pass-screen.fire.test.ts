@@ -944,6 +944,10 @@ describe("A773 pass screen: a refusal line after a press low in a long column", 
           return last().getBoundingClientRect().bottom - stack.getBoundingClientRect().top;
         })
         .toBeLessThanOrEqual(0);
+      const card = last().closest("[data-card]")!;
+      expect(
+        stack.getBoundingClientRect().top - card.getBoundingClientRect().bottom,
+      ).toBeGreaterThanOrEqual(7.5);
     });
 
     it(`at ${width} px, brings a refused reprint into view`, async () => {

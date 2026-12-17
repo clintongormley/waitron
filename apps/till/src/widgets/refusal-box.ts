@@ -100,7 +100,7 @@ const stopMeasuring = new WeakMap<HTMLElement, () => void>();
 /** Keep the same ref across redraws. Removing the scroll room even briefly moves the last card. */
 function boardRoom(this: HTMLElement, stack?: Element) {
   stopMeasuring.get(this)?.();
-  if (!stack || !this.matches("till-pass-screen, till-station-screen, till-station-today")) return;
+  if (!stack) return;
   const opening = this.localName === "till-station-today";
   const name = opening ? "--opening-messages" : "--board-messages";
   let screen: HTMLElement | null = null;

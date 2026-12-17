@@ -1,3 +1,4 @@
+import { actionSheetPart } from "@waitron/ui/src/test-helpers.js";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import type { LitElement } from "lit";
@@ -150,6 +151,11 @@ describe("the Point of Sale shell", () => {
     ).toBe(true);
     expect(el.shadowRoot!.querySelector(".logout")?.hasAttribute("disabled")).toBe(false);
     expect(message.textContent).toBe("Could not read the clock");
+    const sheet = actionSheetPart(more.shadowRoot);
+    expect(sheet.getBoundingClientRect().top - message.getBoundingClientRect().bottom).toBeCloseTo(
+      8,
+      0,
+    );
     expect(message.getBoundingClientRect().bottom).toBeLessThanOrEqual(
       more.querySelector(".logout")!.getBoundingClientRect().top,
     );
