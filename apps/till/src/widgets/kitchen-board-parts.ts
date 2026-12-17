@@ -406,7 +406,7 @@ export const kitchenBoardStyles = css`
   }
 
   .overview-name {
-    padding-inline-end: calc(1em + var(--wt-space-3));
+    padding-inline-end: calc(var(--wt-font-size-kitchen-detail) + var(--wt-space-3));
     display: block;
     overflow-wrap: anywhere;
     font-size: var(--wt-font-size-kitchen-detail);
@@ -435,18 +435,22 @@ export const kitchenBoardStyles = css`
 
   @container kitchen-overview (inline-size < 13rem) {
     .overview-row {
-      display: grid;
-      grid-template-columns: minmax(0, 1fr) auto;
+      display: flex;
+      flex-flow: row-reverse wrap;
       align-items: baseline;
     }
 
     .overview-name {
-      grid-area: 1 / 1;
+      flex: 1 1 min-content;
+      max-width: 100%;
       padding-inline-end: 0;
+      overflow-wrap: break-word;
     }
 
     .overview-held {
-      grid-column: 1 / -1;
+      order: 1;
+      flex-basis: 100%;
+      margin-inline-start: 0;
     }
   }
 

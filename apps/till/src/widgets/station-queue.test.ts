@@ -4380,12 +4380,15 @@ describe("the Overview column", () => {
     expect(pork.textContent!.replace(/\s+/g, " ")).toContain(", 2 held");
   });
 
-  it.each([176, 250])("fits the name and stacked counts in %i px", async (width) => {
+  it.each([
+    [176, "Tortilla"],
+    [176, "Cheeseburger"],
+    [250, "Cheeseburger"],
+  ] as const)("fits the name and stacked counts in %i px with %s", async (width, short) => {
     const before = currentLocale();
     onTestFinished(() => setLocale(before));
     setLocale("es-ES");
     const long = "Grilled vegetables with roasted peppers";
-    const short = width === 176 ? "Tortilla" : "Cheeseburger";
     const { el } = await mountBoard([
       ageBill(1, [named(long, 1), named(short, 1)]),
       ageBill(2, [held(long), held(short, { quantity: "12.000" })]),
@@ -4427,7 +4430,11 @@ describe("the Overview column", () => {
       else expect(lines).toHaveLength(1);
       expect.soft(getComputedStyle(making).fontVariantNumeric).toContain("tabular-nums");
       const count = textRects(making)[0]!;
-      for (const line of lines) expect(line.right).toBeLessThanOrEqual(count.left - 12);
+      for (const line of lines) {
+        if (width === 176 && name.textContent === "Cheeseburger")
+          expect(line.top).toBeGreaterThanOrEqual(count.bottom);
+        else expect(line.right).toBeLessThanOrEqual(count.left - 12);
+      }
       const heldLines = textRects(waiting);
       expect(heldLines).toHaveLength(1);
       expect(heldLines[0]!.top).toBeGreaterThanOrEqual(count.bottom);
