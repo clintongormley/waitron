@@ -101,7 +101,7 @@ export class RotaScreen extends LitElement {
     this.refusing = id;
     this.refusal = codeMessage(code);
     // A published week closes the editor. Let it release its draft before navigating.
-    await this.updateComplete;
+    await this.renderRoot.querySelector<RotaView>("staffing-rota")?.editorUpdated();
     if (this.url.read("shift") === id) await this.closeShift();
   };
 
@@ -110,8 +110,8 @@ export class RotaScreen extends LitElement {
       this.refusing = undefined;
       return;
     }
-    if (!this.canWeek) this.refuseShift("authorization.not_permitted");
-    else if (!validWeek(this.url.read("week"))) this.refuseShift("roster.not_found");
+    if (!this.canWeek) void this.refuseShift("authorization.not_permitted");
+    else if (!validWeek(this.url.read("week"))) void this.refuseShift("roster.not_found");
   }
 
   private get canWeek() {

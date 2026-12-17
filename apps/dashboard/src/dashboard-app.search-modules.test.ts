@@ -1051,22 +1051,26 @@ it("refuses to mount with two enabled menu usage providers", async () => {
   }
 });
 
-it.each(["edit", "save", "delete", "publication", "removal"])(
+it.each(["edit", "save", "delete", "publication", "direct publication", "removal"])(
   "Back protects a shift during %s",
   async (action) => {
     const { rotaWeek } = await import("@waitron/dashboard-modules/src/testing/rota.js");
     const pending = Promise.withResolvers<void>();
     const write = vi.fn(() => pending.promise);
-    const path = "/rota/view/week/area/everyone";
+    const direct = action === "direct publication";
+    const publication = direct || action === "publication";
+    const path = direct
+      ? "/rota/view/week/week/2026-11-30/area/everyone"
+      : "/rota/view/week/area/everyone";
     let refreshed = false;
     const { el, liveData } = await mount({
-      path,
+      path: direct ? path + "/shift/filled" : path,
       waitForScreen: "dashboard-rota-screen",
       request: (async (url: string) => {
         if (url.includes("/rota/shifts/")) return write();
         if (url.includes("/staffing/rota?")) {
           const read = rotaWeek(new URL(url, location.origin).searchParams.get("week")!);
-          if (refreshed && action === "publication") read.version!.status = "published";
+          if (refreshed && publication) read.version!.status = "published";
           if (refreshed && action === "removal") {
             read.shifts = read.shifts.filter((s) => s.shiftId !== "filled");
             read.days[1]!.areas[0]!.match.slots[0]!.status = { kind: "unfilled" };
@@ -1087,9 +1091,11 @@ it.each(["edit", "save", "delete", "publication", "removal"])(
     await expect.poll(card).toBeTruthy();
     const link = card()!.getAttribute("href");
     const push = vi.spyOn(history, "pushState");
-    await userEvent.click(card()!);
+    const position = () => navigationGuardFor(window)!.position.index;
+    const before = position();
+    if (!direct) await userEvent.click(card()!);
     await expect.poll(() => location.pathname).toBe(link);
-    expect(push).toHaveBeenCalledTimes(1);
+    expect(push).toHaveBeenCalledTimes(direct ? 0 : 1);
     const dialog = () => root()?.querySelector("rota-shift-dialog")?.shadowRoot;
     const end = () => dialog()?.querySelector<WtInput>("[name=endsAt]");
     await expect.poll(end).toBeTruthy();
@@ -1097,12 +1103,15 @@ it.each(["edit", "save", "delete", "publication", "removal"])(
       end()!.dispatchEvent(new CustomEvent("wt-change", { detail: { value: "18:00" } }));
       await expect.poll(() => end()?.value).toBe("18:00");
     }
-    if (action === "publication" || action === "removal") {
+    if (publication || action === "removal") {
       refreshed = true;
       liveData.invalidate([{ type: "shifts" }]);
-      if (action === "publication") await expect.poll(() => location.pathname).toBe(path);
-      else {
+      if (publication) {
+        await expect.poll(() => location.pathname).toBe(path);
+        expect(position()).toBe(before);
+      } else {
         await expect.poll(card).toBeNull();
+        await new Promise((resolve) => requestAnimationFrame(resolve));
         expect(end()?.value).toBe("18:00");
         expect(location.pathname).toBe(link);
       }

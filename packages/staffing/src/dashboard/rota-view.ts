@@ -357,6 +357,11 @@ export class RotaView extends LitElement {
   #closing?: string;
   @property({ attribute: false }) openShift?: (id: string, week: string, area: string) => void;
 
+  async editorUpdated() {
+    await this.updateComplete;
+    await this.renderRoot.querySelector<ShiftEditDialog>("rota-shift-dialog")?.updateComplete;
+  }
+
   blocksNavigation() {
     return this.renderRoot.querySelector<ShiftEditDialog>("rota-shift-dialog")?.submitting ?? false;
   }
