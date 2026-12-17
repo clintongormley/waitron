@@ -51,31 +51,31 @@ dades antiga que Waitron aparta. Conserva-la si hi pot haver vendes d’aquell p
 ## Si s’ha interromput la primera configuració {#interrupted-setup}
 
 Fins que comença l’activació, pots reprendre la configuració tornant a carregar la pestanya on la feies. Si no, la
-pàgina ofereix **Torna a començar** i **Recupera des d’una còpia de seguretat**. Totes dues opcions esborren de la
-mateixa manera la configuració a mig fer. La segona obre després la restauració d’un servidor nou. No cal contrasenya.
+pàgina ofereix **Torna a començar** i **Recupera una còpia de seguretat**. Totes dues opcions esborren de la mateixa
+manera la configuració a mig fer. La segona obre després la restauració d’un servidor nou. No cal contrasenya.
 Qualsevol persona que pugui obrir la pàgina de reparació pot triar una opció i veure’n el resultat. Quan en tries una,
 el servidor comprova què esborraria i la pàgina t’ho mostra.
 
-Si encara veus les pantalles de configuració, totes dues opcions et demanen primer que l’aturis. **Atura aquesta
+Si encara veus les pantalles de configuració, totes dues opcions et demanen primer que l’aturis. **Atura la
 configuració** posa fi a la configuració de qui l’està fent. No es pot desfer. No esborra res i reinicia el servidor.
-Després de **Torna a connectar**, **Torna a començar** i **Recupera des d’una còpia de seguretat** mostren què
-esborrarien. **Cancel·la** ho deixa tot com està.
+Després de **Torna a connectar**, **Torna a començar** i **Recupera una còpia de seguretat** mostren què esborrarien.
+**Cancel·la** ho deixa tot com està.
 
-Si tries **Torna a començar**, veuràs «Torna a començar esborra les dades introduïdes durant la configuració a mig
-fer. No s’ha enviat cap factura a l’AEAT.» Marca «Esborra l’intent anterior i torna a començar.» i torna a triar
-**Torna a començar** per esborrar-ho tot.
+Si tries **Torna a començar**, veuràs «L’opció Torna a començar esborra les dades que vas introduir abans que s’aturés
+la configuració. No es va enviar cap factura a l’AEAT.» Marca «Esborra l’intent anterior i torna a començar.» i torna
+a triar **Torna a començar** per esborrar-ho tot.
 
-Si tries **Recupera des d’una còpia de seguretat**, veuràs «Recupera des d’una còpia de seguretat esborra primer les
-dades introduïdes durant la configuració a mig fer. No s’ha enviat cap factura a l’AEAT. Després tries la còpia.»
-Marca «Esborra l’intent anterior i recupera des d’una còpia de seguretat.» i torna a triar **Recupera des d’una còpia
-de seguretat** per esborrar-ho tot.
+Si tries **Recupera una còpia de seguretat**, veuràs «L’opció Recupera una còpia de seguretat esborra primer les dades
+que vas introduir abans que s’aturés la configuració. No es va enviar cap factura a l’AEAT. Després podràs triar la
+còpia de seguretat.» Marca «Esborra l’intent anterior i recupera una còpia de seguretat.» i torna a triar **Recupera
+una còpia de seguretat** per esborrar-ho tot.
 
 Si falta la base de dades de la configuració, les dues opcions mostren fins on va arribar segons el registre de
-configuració. No hi veuràs «No s’ha enviat cap factura a l’AEAT.» Per esborrar-ho tot, marca «No s’ha enviat res a
-l’AEAT ni s’ha venut res.» i torna a prémer el mateix botó.
+configuració. No hi veuràs «No es va enviar cap factura a l’AEAT.» Per esborrar-ho tot, marca «No es va enviar res a
+l’AEAT ni es va fer cap venda.» i torna a prémer el mateix botó.
 
-Si no es pot llegir una part de la base de dades, veuràs «La configuració anterior no s’ha completat correctament.»
-Tampoc hi veuràs «No s’ha enviat cap factura a l’AEAT.», perquè pot ser que el servidor no hagi pogut comprovar si hi
+Si no es pot llegir una part de la base de dades, veuràs «La configuració anterior no es va completar correctament.»
+Tampoc hi veuràs «No es va enviar cap factura a l’AEAT.», perquè pot ser que el servidor no hagi pogut comprovar si hi
 ha factures. Totes dues opcions esborren igualment la base de dades.
 
 Si la configuració ja ha acabat o la base de dades conté una factura o un altre registre que Waitron no esborra mai,
@@ -86,11 +86,11 @@ confirmació següent. Cap opció funciona sense una connexió segura. Configura
 Si el registre està malmès, la pàgina pot oferir les dues opcions amb un avís després de comprovar que no hi ha vendes
 ni registres fiscals a la base de dades. Waitron no pot saber si la configuració va arribar a l’AEAT. Amb qualsevol de
 les dues opcions, si marques la confirmació i tornes a prémer el botó, esborres la base de dades de configuració,
-incloses les dades de la carta i del personal. Tria **Cancel·la** per conservar-ho tot. Després de **Recupera des
-d’una còpia de seguretat**, tries la còpia que la substituirà.
+incloses les dades de la carta i del personal. Tria **Cancel·la** per conservar-ho tot. Després de **Recupera una
+còpia de seguretat**, tries la còpia que la substituirà.
 
-Quan s’esborra la configuració, el servidor es reinicia. Després de **Recupera des d’una còpia de seguretat**, **Torna
-a connectar** obre «Uneix-te a un restaurant existent o recupera’l». Tria **Restaura des d’una còpia de seguretat** o
+Quan s’esborra la configuració, el servidor es reinicia. Després de **Recupera una còpia de seguretat**, **Torna a
+connectar** obre «Uneix-te a un restaurant existent o recupera’l». Tria **Restaura des d’una còpia de seguretat** o
 **Restaura des de la meva ubicació de la còpia de seguretat**, com en un servidor nou. Necessites la clau mestra de la
 còpia i, si fas servir la teva ubicació, les dades d’emmagatzematge i les claus d’accés.
 
@@ -188,7 +188,7 @@ el fitxer.
 
 Conserva els paquets de recuperació anteriors. Potser et caldrà una de les claus mestres per obrir una còpia.
 
-En un servidor de proves restaurat des de Waitron Cloud, si **Serveis de Cloud** indica que no es pot llegir la
+En un servidor de proves restaurat des de Waitron Cloud, si **Serveis al núvol** indica que no es pot llegir la
 sol·licitud de reconnexió desada, tria **Obtén una sol·licitud de reconnexió nova** i demana al propietari de Cloud
 que l’aprovi a Cloud.
 
