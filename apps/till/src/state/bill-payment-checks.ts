@@ -1,3 +1,12 @@
+import type { PendingDiscountView } from "@waitron/shared";
+import type { CounterPlacementOptions } from "../screens/till-counter-placement.js";
+import type { BillPayDetail } from "../screens/till-table-order-screen.js";
+import type { StringKey } from "../i18n/strings.js";
+import type { PayLine, PayWay } from "../widgets/bill-pay-dialog.js";
+import { NO_DISCOUNTS } from "../widgets/bill-discount-row.js";
+import type { CopiedBillQuestion } from "./copied-bill-question.js";
+import type { CounterSetMenuBill } from "./till-menu-offers.js";
+import type { storedInvoiceOf } from "./bill-state.js";
 import type { BillPaymentResults } from "./bill-payment-results.js";
 import type { BillEditExpected } from "../api/order-types.js";
 import type { TillDeviceEquipment } from "../screens/till-device-equipment.js";
@@ -13,8 +22,14 @@ import type { TillPresentedPayDialog } from "../widgets/presented-pay-dialog.js"
 import { changedRefusal } from "./presented-tender.js";
 import type { TillBillPayDialog, PayRequest } from "../widgets/bill-pay-dialog.js";
 import type { PayRefusal } from "../widgets/pay-refusal.js";
-import { refusalOf } from "./bill-payment.js";
-import { counterItemsEditFor, itemsRefusal, previewEdit, previewPayment } from "./pay-for-items.js";
+import { payWindowRows, refusalOf } from "./bill-payment.js";
+import {
+  billPaymentsBannerOutstanding,
+  counterItemsEditFor,
+  itemsRefusal,
+  previewEdit,
+  previewPayment,
+} from "./pay-for-items.js";
 import {
   afterChangedBill,
   readCashQuote,
@@ -25,16 +40,22 @@ import {
   tablePayContext,
   quietPayOf,
   type BillPaying,
+  type PayingOrder,
   type TablePayQuote,
   type TablePayQuoteRequest,
 } from "./table-pay-quote.js";
 import type { TableBillActionsHost } from "../screens/table-bill-actions.js";
 import type { BillRevisions } from "../api/floor-api.js";
 import type { AllocationPreview, BillBalance } from "../api/payments-api.js";
-import type { PendingBillPayment } from "./till-app-types.js";
+import type { BillPaymentInFlight, PendingBillPayment } from "./till-app-types.js";
 
 type Actions = Pick<
   PrintBillHost & TableBillActionsHost & CancelCreditHost & CloseWithoutPayingHost,
+  | "tabLines"
+  | "hasLeftOrder"
+  | "rereadAmounts"
+  | "errorKey"
+  | "wholePaymentUnanswered"
   | "api"
   | "activeTabId"
   | "partyBills"
@@ -53,6 +74,22 @@ type Shared = Pick<
 >;
 
 interface Host {
+  readonly paymentsOut: Pick<Map<string, BillPaymentInFlight>, "get" | "has">;
+  readonly placement: Pick<
+    CounterPlacementOptions,
+    "counterLines" | "reloadCounterOrder" | "navigation"
+  >;
+  readonly copiedBills: Pick<CopiedBillQuestion, "goOn">;
+  counterSetMenuBill(): CounterSetMenuBill | undefined;
+  counterStoredInvoice(): ReturnType<typeof storedInvoiceOf> | undefined;
+  discountsOn(id: string | undefined): readonly PendingDiscountView[];
+  billBalance(): BillBalance | null;
+  liveRefund(): boolean | undefined;
+  paymentsPaused(): boolean;
+  flushNote(): Promise<boolean>;
+  splitOpen(): boolean;
+  scheduleRefresh(): void;
+  sayBillPayments(amount: string): void;
   readonly handheldMode: boolean;
   readonly draftSync: Pick<DraftSync, "expectedEditFor"> | undefined;
   readonly store: Pick<WorkingOrderStore, "loadGeneration" | "revision">;
@@ -60,7 +97,7 @@ interface Host {
   readonly unknownCardOutcome: Pick<Set<string>, "has">;
   readonly equipmentFlow: Pick<
     TillDeviceEquipment,
-    "setPayEquipmentError" | "readEquipmentBounded"
+    "setPayEquipmentError" | "readForSheet" | "readEquipmentBounded"
   >;
   readonly payResults: Pick<BillPaymentResults, "rereadBillPaying">;
   counterExpectedEdit(id: string): BillEditExpected | null;
@@ -69,10 +106,8 @@ interface Host {
   saidInDialog(): PayRefusal | null;
   hasLeftCounterOrder(id: string, session: number): boolean;
   closeBillPaying(): void;
-  rereadPayingOrder(open: BillPaying, balance?: BillBalance): Promise<void>;
   dropChangedChoice(id: string, error: unknown): boolean;
   paymentBillLabel(id: string): string | undefined;
-  refreshOpenPayLines(id: string): void;
 }
 
 export class BillPaymentChecks {
@@ -192,7 +227,7 @@ export class BillPaymentChecks {
     return this.actions.billDiscounts.ask(refusal, {
       counter: open.surface === "counter",
       close: () => this.host.closeBillPaying(),
-      reread: () => this.host.rereadPayingOrder(open),
+      reread: () => this.rereadPayingOrder(open),
     });
   }
 
@@ -334,7 +369,7 @@ export class BillPaymentChecks {
     )
       return;
     const balance = await this.host.payResults.rereadBillPaying(id, now.billId);
-    await this.host.rereadPayingOrder(now, balance);
+    await this.rereadPayingOrder(now, balance);
     await equipmentRead;
   }
 
@@ -388,6 +423,188 @@ export class BillPaymentChecks {
       return;
     }
     this.billPaying = { ...this.billPaying!, asked: null, preview: null, refusal: null };
-    if (open.billId === this.actions.activeTabId) this.host.refreshOpenPayLines(open.billId);
+    if (open.billId === this.actions.activeTabId) this.refreshOpenPayLines(open.billId);
+  }
+
+  #billPays = 0;
+
+  billPaymentHeld(billId: string): boolean {
+    return (
+      this.host.unansweredPayments.get(billId)?.unconfirmed === true ||
+      this.host.paymentsOut.has(billId)
+    );
+  }
+
+  holdRefusal(billId: string): StringKey | null {
+    if (!this.billPaymentHeld(billId)) return null;
+    if (this.host.paymentsOut.has(billId)) return "bill_pay.sending";
+    return this.host.handheldMode
+      ? "bill_pay.unconfirmed_elsewhere_handheld"
+      : "bill_pay.unconfirmed_elsewhere";
+  }
+
+  lockedMachineName(open: BillPaying): string | undefined {
+    if (!this.billPayLocked(open)) return undefined;
+    const sent =
+      this.host.paymentsOut.get(open.billId) ?? this.host.unansweredPayments.get(open.billId);
+    return sent?.shown.asked.machineName;
+  }
+
+  billPayLocked(open: BillPaying): boolean {
+    return (
+      this.host.unansweredPayments.get(open.billId)?.unconfirmed === true ||
+      this.#paymentOutElsewhere(open.billId, open.id)
+    );
+  }
+
+  #paymentOutElsewhere(billId: string, dialogId: number): boolean {
+    const out = this.host.paymentsOut.get(billId);
+    return out !== undefined && out.dialogId !== dialogId;
+  }
+
+  async onBillPay(event: Event): Promise<void> {
+    const { way, lines, amount } = (event as CustomEvent<BillPayDetail>).detail;
+    const visit = this.actions.orderVisit;
+    const session = this.actions.operatorSession;
+    const api = this.actions.api;
+    const id = this.actions.activeTabId;
+    const unconfirmed = id !== undefined && this.billPaymentHeld(id);
+    if (
+      (!unconfirmed && !(await this.shared.flushDraft())) ||
+      visit !== this.actions.orderVisit ||
+      session !== this.actions.operatorSession ||
+      api !== this.actions.api ||
+      id !== this.actions.activeTabId ||
+      (!unconfirmed && !(await this.host.flushNote())) ||
+      visit !== this.actions.orderVisit ||
+      session !== this.actions.operatorSession ||
+      api !== this.actions.api ||
+      id !== this.actions.activeTabId
+    )
+      return;
+    await this.openBillPaying(way, lines, amount);
+  }
+
+  /** After an answer to a payment or a refund, the order the dialog pays is read again: the table's
+   * bill with its party and what it owes, taking the bill's `balance` when one was just read or
+   * answered, or the counter's order into the basket with the held orders. Nothing is read once the
+   * waiter has left the order. */
+  async rereadPayingOrder(open: PayingOrder, balance?: BillBalance): Promise<void> {
+    if (open.surface === "counter") {
+      if (!this.host.hasLeftCounterOrder(open.billId, open.visit)) {
+        await this.host.placement.reloadCounterOrder(open.billId, open.visit);
+        this.refreshOpenPayLines(open.billId);
+        const outstanding = billPaymentsBannerOutstanding(
+          this.actions.errorKey,
+          balance,
+          open.billId,
+        );
+        if (outstanding !== undefined && !this.host.hasLeftCounterOrder(open.billId, open.visit))
+          this.host.sayBillPayments(outstanding);
+      }
+    } else if (!this.actions.hasLeftOrder(open.billId, open.visit)) {
+      await this.actions.rereadAmounts(open.billId, open.visit, balance);
+    }
+  }
+
+  payLinesOnScreen(refunding = false): PayLine[] {
+    const bill = this.actions.partyBills.find(
+      ({ workingOrderId }) => workingOrderId === this.actions.activeTabId,
+    );
+    return payWindowRows(
+      refunding,
+      this.actions.tabLines,
+      bill?.setMenus,
+      bill?.discounts ?? NO_DISCOUNTS,
+    );
+  }
+
+  counterPayLines(refunding = false): PayLine[] {
+    const lines = this.host.placement.counterLines();
+    const bill = this.host.counterSetMenuBill();
+    const setMenus = bill !== undefined && bill.id === lines?.orderId ? bill.setMenus : undefined;
+    const held = this.host.discountsOn(lines?.orderId);
+    return payWindowRows(refunding, lines?.lines ?? [], setMenus, held);
+  }
+
+  refreshOpenPayLines(billId: string): void {
+    const open = this.billPaying;
+    if (open === null || open.billId !== billId || open.asked !== null || open.busy) return;
+    if (open.surface === "table")
+      this.billPaying = { ...open, lines: this.payLinesOnScreen(open.refunding) };
+    else if (this.host.placement.counterLines()?.orderId === billId)
+      this.billPaying = { ...open, lines: this.counterPayLines(open.refunding) };
+  }
+
+  async openBillPaying(
+    way: PayWay,
+    lines: PayLine[],
+    amount?: string,
+    order: PayingOrder | undefined = this.actions.activeTabId === undefined
+      ? undefined
+      : { surface: "table", billId: this.actions.activeTabId, visit: this.actions.orderVisit },
+    refunding = false,
+    liveRefund?: () => boolean,
+  ): Promise<BillPaying | null> {
+    if (order === undefined || this.billPaying !== null || this.host.liveRefund()) return null;
+    const { billId } = order;
+    if (this.actions.wholePaymentUnanswered(billId)) {
+      this.actions.errorKey = "sale.unconfirmed";
+      return null;
+    }
+    const pending = this.host.unansweredPayments.get(billId);
+    const out = this.host.paymentsOut.get(billId);
+    if (
+      !refunding &&
+      pending?.unconfirmed !== true &&
+      out === undefined &&
+      this.host.paymentsPaused()
+    )
+      return null;
+    // The box refuses to answer while a payment is under way, so that payment is shown instead.
+    const here = () => order.surface !== "table" || this.actions.activeTabId === billId;
+    const going =
+      refunding || pending !== undefined || out !== undefined
+        ? true
+        : this.host.copiedBills.goOn(billId, order.surface, here);
+    if (going !== true && !(await going)) return null;
+    if (this.billPaying !== null) return null;
+    const open: BillPaying = {
+      id: ++this.#billPays,
+      openingRefund: liveRefund,
+      ...order,
+      printed:
+        order.printed ??
+        (order.surface === "table"
+          ? this.actions.partyBills.find((bill) => bill.workingOrderId === billId)
+              ?.invoiceNumber !== undefined
+          : this.host.counterStoredInvoice()?.orderId === billId &&
+            this.host.counterStoredInvoice()?.invoiced === true),
+      way,
+      amount: amount ?? "",
+      lines,
+      balance: this.host.billBalance()?.workingOrderId === billId ? this.host.billBalance() : null,
+      asked: null,
+      preview: null,
+      expectedEdit: null,
+      ...(pending?.unconfirmed === true ? pending.shown : {}),
+      refusal:
+        pending?.unconfirmed === true ? (pending.pendingRefusal ?? { code: "network" }) : null,
+      taken: null,
+      refunded: null,
+      busy: false,
+      ...(refunding ? { refunding: true } : {}),
+      ...(out === undefined ? {} : { ...out.shown, busy: true, refusal: { code: "sending" } }),
+    };
+    this.billPaying = open;
+    if (!refunding) this.host.placement.navigation.openPay(billId, open.surface);
+    if (open.surface === "table" && this.host.draftSync === undefined && !this.host.splitOpen())
+      this.host.scheduleRefresh();
+    void this.host.equipmentFlow.readForSheet(() => {
+      const now = this.actions.billPayingNow(open.id);
+      return now !== null && !now.busy && !this.billPayLocked(now);
+    });
+    await this.host.payResults.rereadBillPaying(open.id, billId, order, liveRefund);
+    return open;
   }
 }
