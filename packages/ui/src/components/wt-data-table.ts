@@ -780,7 +780,7 @@ export class WtDataTable<Row = unknown> extends LitElement {
   @property({ attribute: false }) rowClick?: (row: Row, opener: HTMLElement) => void;
   /** The address of a clickable row. A null address keeps its button. */
   @property({ attribute: false }) rowHref?: (row: Row) => string | null;
-  /** Return false on rows with their own drag or hold action. */
+  /** false, or a function returning false, for rows with their own drag or hold action */
   @property({ attribute: false }) rowLinkDraggable?: boolean | ((row: Row) => boolean);
   @property({ attribute: false }) rowClickLabel: (row: Row) => string = () => "Open row";
   /** What a row's activator does: "click" calls `rowClick`, "none" draws no activator and leaves the
