@@ -12,7 +12,7 @@ type MasterKeyFieldWords = {
   damaged: string;
   damagedNoScan: string;
   notWhole: string;
-  wrongKey: (keyName: string) => string;
+  wrongKey: (keyName: string | null) => string;
   elsewhere: (heldBy: number | null) => string;
   scan: string;
   scanning: string;
@@ -33,14 +33,17 @@ const catalan: MasterKeyFieldWords = {
   },
   loaded: "Clau carregada",
   notPack: "Aquest PDF no és un paquet de recuperació.",
-  damaged: "El PDF del paquet de recuperació està malmès. Escriu la clau o escaneja-la.",
-  damagedNoScan: "El PDF del paquet de recuperació està malmès. Escriu la clau.",
+  damaged: "El PDF del paquet de recuperació està malmès.",
+  damagedNoScan: "El PDF del paquet de recuperació està malmès.",
   notWhole: "La clau mestra no és completa.",
-  wrongKey: (keyName) => `La clau mestra és incorrecta. La clau esperada és la del ${keyName}.`,
+  wrongKey: (keyName) =>
+    keyName === null
+      ? "La clau mestra és incorrecta."
+      : `La clau mestra és incorrecta. La clau esperada és la del ${keyName}.`,
   elsewhere: (heldBy) =>
     heldBy === null
-      ? "Aquest paquet de recuperació no conté la clau mestra. Tria el paquet que la conté o escriu-ne la clau."
-      : `Aquest paquet de recuperació no conté la clau mestra. És al paquet de recuperació ${heldBy}. Tria’l o escriu-ne la clau.`,
+      ? "Aquest paquet de recuperació no conté la clau mestra."
+      : `Aquest paquet de recuperació no conté la clau mestra. És al paquet de recuperació ${heldBy}.`,
   scan: "Escaneja el paquet de recuperació",
   scanning: "Posa el codi QR de la clau mestra davant de la càmera.",
   notKeyCode: "Aquest no és el codi QR de la clau mestra.",
@@ -64,14 +67,17 @@ export const MASTER_KEY_FIELD_WORDS: Record<
     },
     loaded: "Key loaded",
     notPack: "This PDF is not a recovery pack.",
-    damaged: "This recovery pack PDF is damaged. Type the key or scan it.",
-    damagedNoScan: "This recovery pack PDF is damaged. Type the key.",
+    damaged: "This recovery pack PDF is damaged.",
+    damagedNoScan: "This recovery pack PDF is damaged.",
     notWhole: "Not a whole master key.",
-    wrongKey: (keyName) => `Wrong master key. The expected key is dated ${keyName}.`,
+    wrongKey: (keyName) =>
+      keyName === null
+        ? "Wrong master key."
+        : `Wrong master key. The expected key is dated ${keyName}.`,
     elsewhere: (heldBy) =>
       heldBy === null
-        ? "This recovery pack does not hold the master key: choose the pack that holds it, or type the key from it."
-        : `This recovery pack does not hold the master key. It is on recovery pack ${heldBy}: choose that pack, or type the key from it.`,
+        ? "This recovery pack does not hold the master key."
+        : `This recovery pack does not hold the master key. It is on recovery pack ${heldBy}.`,
     scan: "Scan the recovery pack",
     scanning: "Hold the master key's QR code up to the camera.",
     notKeyCode: "That is not the master key's QR code.",
@@ -90,14 +96,17 @@ export const MASTER_KEY_FIELD_WORDS: Record<
     },
     loaded: "Clave cargada",
     notPack: "Este PDF no es un paquete de recuperación.",
-    damaged: "Este PDF del paquete de recuperación está dañado. Escribe la clave o escanéala.",
-    damagedNoScan: "Este PDF del paquete de recuperación está dañado. Escribe la clave.",
+    damaged: "Este PDF del paquete de recuperación está dañado.",
+    damagedNoScan: "Este PDF del paquete de recuperación está dañado.",
     notWhole: "No es una clave maestra completa.",
-    wrongKey: (keyName) => `Clave maestra incorrecta. La clave esperada es la del ${keyName}.`,
+    wrongKey: (keyName) =>
+      keyName === null
+        ? "Clave maestra incorrecta."
+        : `Clave maestra incorrecta. La clave esperada es la del ${keyName}.`,
     elsewhere: (heldBy) =>
       heldBy === null
-        ? "Este paquete de recuperación no tiene la clave maestra: elige el paquete que la tiene o introduce su clave."
-        : `Este paquete de recuperación no tiene la clave maestra. Está en el paquete de recuperación ${heldBy}: elige ese paquete o introduce su clave.`,
+        ? "Este paquete de recuperación no tiene la clave maestra."
+        : `Este paquete de recuperación no tiene la clave maestra. Está en el paquete de recuperación ${heldBy}.`,
     scan: "Escanear el paquete de recuperación",
     scanning: "Pon el código QR de la clave maestra delante de la cámara.",
     notKeyCode: "Ese no es el código QR de la clave maestra.",
@@ -119,7 +128,10 @@ export const MASTER_KEY_FIELD_WORDS: Record<
     damaged: "O PDF do paquete de recuperación está danado.",
     damagedNoScan: "O PDF do paquete de recuperación está danado.",
     notWhole: "A chave mestra está incompleta.",
-    wrongKey: (keyName) => `A chave mestra é incorrecta. A chave esperada é a do ${keyName}.`,
+    wrongKey: (keyName) =>
+      keyName === null
+        ? "A chave mestra é incorrecta."
+        : `A chave mestra é incorrecta. A chave esperada é a do ${keyName}.`,
     elsewhere: (heldBy) =>
       heldBy === null
         ? "Este paquete de recuperación non contén a chave mestra."
@@ -135,16 +147,32 @@ export const MASTER_KEY_FIELD_WORDS: Record<
   "ca-ES-valencia": {
     ...catalan,
     notPack: "Este PDF no és un paquet de recuperació.",
-    damaged: "El PDF del paquet de recuperació està danyat. Escriu la clau o escaneja-la.",
-    damagedNoScan: "El PDF del paquet de recuperació està danyat. Escriu la clau.",
+    damaged: "El PDF del paquet de recuperació està danyat.",
+    damagedNoScan: "El PDF del paquet de recuperació està danyat.",
     elsewhere: (heldBy) =>
       heldBy === null
-        ? "Este paquet de recuperació no conté la clau mestra. Tria el paquet que la conté o escriu-ne la clau."
-        : `Este paquet de recuperació no conté la clau mestra. Està en el paquet de recuperació ${heldBy}. Tria’l o escriu-ne la clau.`,
+        ? "Este paquet de recuperació no conté la clau mestra."
+        : `Este paquet de recuperació no conté la clau mestra. Està en el paquet de recuperació ${heldBy}.`,
     notKeyCode: "Este no és el codi QR de la clau mestra.",
   },
 };
 
 export function masterKeyFieldWords(locale: string): MasterKeyFieldWords {
   return MASTER_KEY_FIELD_WORDS[locale === "gl-ES" ? locale : packCoverLocaleFor(locale)];
+}
+
+type KeyRefusal = { code?: unknown; params?: Record<string, unknown> } | undefined;
+
+export function refusedKeyName(refusal: KeyRefusal): string | undefined;
+export function refusedKeyName(refusal: KeyRefusal, supplied: boolean): string | null | undefined;
+/** A name identifies the expected key. Null means a confirmed mismatch without a name.
+ * A missing opening key can give the same refusal and id, so needs the neutral line. */
+export function refusedKeyName(refusal: KeyRefusal, supplied = false): string | null | undefined {
+  if (refusal?.code !== "promotion.break_glass_invalid") return undefined;
+  const { keyName, masterKeyId } = refusal.params ?? {};
+  if (keyName !== undefined)
+    return typeof keyName === "string" && keyName.trim() ? keyName : undefined;
+  return supplied && typeof masterKeyId === "string" && /^[a-f0-9]{16}$/i.test(masterKeyId)
+    ? null
+    : undefined;
 }

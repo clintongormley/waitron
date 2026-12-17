@@ -3793,12 +3793,12 @@ it.each([
   [
     "a pack that does not hold the master key",
     () => attachedPack({ masterKey: null, masterKeyHeldBy: 1 }),
-    "This recovery pack does not hold the master key. It is on recovery pack 1: choose that pack, or type the key from it.",
+    "This recovery pack does not hold the master key. It is on recovery pack 1.",
   ],
   [
     "a pack whose file still carries archiveCode and backupKey",
     () => packWithArchiveFields({ masterKey: null, masterKeyHeldBy: 1 }),
-    "This recovery pack PDF is damaged. Type the key or scan it.",
+    "This recovery pack PDF is damaged.",
   ],
   [
     "a PDF that is not a recovery pack",
@@ -3830,6 +3830,15 @@ it("a pack whose file still carries archiveCode and backupKey is refused for its
   );
 });
 it.each([
+  [
+    "identifies the key without a date",
+    {
+      code: "promotion.break_glass_invalid",
+      params: { masterKeyId: "1caa45f2d2fe567b", keyNumber: 2 },
+      status: 403,
+    },
+    "Wrong master key.",
+  ],
   ["names another key than the preview's", REFUSED_KEY, WRONG_KEY],
   [
     "names no key",

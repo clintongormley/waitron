@@ -214,6 +214,18 @@ describe("the backup location's page before", () => {
     expect(await bottomOf(el)).toBe("1 field is not valid.");
   });
 
+  it("shows a wrong key without exposing the backup key id at Review", async () => {
+    const { el, previewBucketRestore } = await mountFilled();
+    previewBucketRestore.mockRejectedValueOnce({
+      code: "promotion.break_glass_invalid",
+      params: { masterKeyId: "13b5f8e1798205df" },
+    });
+    press(el);
+    await vi.waitFor(() =>
+      expect(q<WtMasterKeyInput>(el, "wt-master-key-input")!.error).toBe("Wrong master key."),
+    );
+  });
+
   it("offers the folders the box found, and reviews the one chosen", async () => {
     const { el, previewBucketRestore } = await mountFilled();
     previewBucketRestore.mockRejectedValueOnce({
@@ -427,6 +439,20 @@ describe("the backup location's check page", () => {
     expect(q(el, "[data-test=review]")).toBeNull();
     expect(text(check.shadowRoot)).toContain("Saved venue (89890001K)");
     expect(text(check.shadowRoot)).not.toContain(REVIEWED_BUCKET.bucket.secretAccessKey);
+  });
+
+  it("identifies a wrong key when the location refuses it during countdown", async () => {
+    const { el, prepareRecovery } = await mountFilled();
+    prepareRecovery.mockRejectedValueOnce({
+      code: "promotion.break_glass_invalid",
+      params: { masterKeyId: "1caa45f2d2fe567b", keyNumber: 2 },
+    });
+    await confirmCheckPage(el);
+    await vi.waitFor(() =>
+      expect(inCheck<WtMasterKeyInput>(el, "[data-test=other-key]")?.error).toBe(
+        "Wrong master key.",
+      ),
+    );
   });
 
   it("a confirmed check sends the reviewed tax number and both answers", async () => {

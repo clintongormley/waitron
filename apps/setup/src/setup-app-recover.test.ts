@@ -1008,6 +1008,22 @@ it.each([
   },
 );
 
+it("does not blame a different current key for an opening key refusal", async () => {
+  const { app, form, api } = await mountFileRestore();
+  const code = "promotion.break_glass_invalid";
+  api.restore
+    .mockRejectedValueOnce({ code, params: { keyName: NAMED_KEY } })
+    .mockRejectedValueOnce({ code, params: { masterKeyId: "13b5f8e1798205df" } });
+  await confirmCheckPage(form);
+  await expect.poll(() => otherKeyField(app)).not.toBeNull();
+  const check = checkPage(app)!;
+  await typeMasterKey(check, encodeMasterKeyCode(new Uint8Array(16).fill(8)));
+  await check.updateComplete;
+  check.shadowRoot!.querySelector<HTMLElement>("[data-test=restore]")!.click();
+  await expect.poll(() => api.restore.mock.calls.length).toBe(2);
+  await expect.poll(() => otherKeyField(app)?.error).toBe("The master key was not accepted.");
+});
+
 it("the other master key asked for after a refused send is kept through a language change, and is not asked for again once entered and sent", async () => {
   const { app, form, api } = await mountFileRestore();
   api.restore
@@ -1090,9 +1106,12 @@ it("a send refused naming another master key asks for it only on the same backup
   expect(await checkBottom(swapped)).toBe(say("shell.restore.copy_changed"));
 });
 
-it("a wrong master key returns to the page before with the field marked", async () => {
+it.each([
+  [{}, "The master key was not accepted."],
+  [{ masterKeyId: "13b5f8e1798205df" }, "Wrong master key."],
+] as const)("a refused file key marks the field (%j)", async (params, line) => {
   const { app, form, api } = await mountFileRestore();
-  api.restore.mockRejectedValueOnce({ code: "promotion.break_glass_invalid" });
+  api.restore.mockRejectedValueOnce({ code: "promotion.break_glass_invalid", params });
   await confirmCheckPage(form);
   await expect.poll(() => api.restore.mock.calls.length).toBe(1);
   await expect
@@ -1101,8 +1120,8 @@ it("a wrong master key returns to the page before with the field marked", async 
   const returned = restoreScreen(app)!;
   await returned.updateComplete;
   const key = returned.shadowRoot!.querySelector<WtMasterKeyInput>("[data-test=master-key]")!;
-  expect(returned.errorMessage).toBe(say("restore.check.master_key"));
-  expect(key.error).toBe(say("restore.check.master_key"));
+  expect(returned.errorMessage).toBe(line);
+  expect(key.error).toBe(line);
   expect(checkPage(app)).toBeNull();
   await new Promise((resolve) => setTimeout(resolve, 50));
   expect(checkPage(app)).toBeNull();
@@ -1335,16 +1354,19 @@ it.each([
   },
 );
 
-it("a location send refusing the master key that opened the copy marks it on the page before", async () => {
+it.each([
+  [{}, "The master key was not accepted."],
+  [{ masterKeyId: "1caa45f2d2fe567b", keyNumber: 2 }, "Wrong master key."],
+] as const)("a refused location key marks the field (%j)", async (params, line) => {
   const { app, form, api } = await mountLocationRestore();
-  api.restoreFromBucket.mockRejectedValueOnce({ code: "promotion.break_glass_invalid" });
+  api.restoreFromBucket.mockRejectedValueOnce({ code: "promotion.break_glass_invalid", params });
   await confirmCheckPage(form);
   await expect.poll(() => locationScreen(app) !== null && locationScreen(app) !== form).toBe(true);
   const returned = locationScreen(app)!;
   await returned.updateComplete;
   expect(
     returned.shadowRoot!.querySelector<WtMasterKeyInput>("[data-test=master-key]")!.error,
-  ).toBe(say("restore.check.master_key"));
+  ).toBe(line);
   await new Promise((resolve) => setTimeout(resolve, 50));
   expect(locationCheck(app)).toBeNull();
   expect(api.previewBucketRestore).toHaveBeenCalledOnce();
@@ -1674,7 +1696,7 @@ it.each([
   [
     "the key that opens the copy",
     { code: "promotion.break_glass_invalid", params: { masterKeyId: "13b5f8e1798205df" } },
-    () => say("restore.check.master_key"),
+    (): string => "Wrong master key.",
   ],
   [
     "the copy's current key",

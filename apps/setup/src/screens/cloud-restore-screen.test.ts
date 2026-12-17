@@ -454,6 +454,12 @@ describe("Cloud restore screen", () => {
         "The snapshot was made by a different version of Waitron. This box's version cannot restore it.",
       ),
     );
+    previewCloudRestore.mockRejectedValueOnce({
+      code: "promotion.break_glass_invalid",
+      params: { masterKeyId: "13b5f8e1798205df" },
+    });
+    review(el)!.click();
+    await vi.waitFor(() => expect(keyField(el).error).toBe("Wrong master key."));
     previewCloudRestore.mockRejectedValueOnce({ code: "promotion.break_glass_invalid" });
     review(el)!.click();
     await vi.waitFor(() => expect(keyField(el).error).toBe("The master key was not accepted."));

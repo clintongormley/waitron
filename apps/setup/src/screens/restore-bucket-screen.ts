@@ -126,7 +126,7 @@ export class SetupRestoreBucketScreen extends LitElement {
   }
 
   @state() private previewField?: BucketLocationField | "masterKey";
-  @state() private previewKeyName?: string;
+  @state() private previewKeyName?: string | null;
   @state() private folders?: string[];
   private readonly feedback = new FormFeedback(this);
   readonly #oldBoxPrompt = new OldBoxPrompt();
@@ -486,7 +486,8 @@ export class SetupRestoreBucketScreen extends LitElement {
         @preview-refusal=${(event: CustomEvent<{ cause?: ApiError; field?: string }>) => {
           event.stopPropagation();
           const { cause, field } = event.detail;
-          this.previewKeyName = field === "masterKey" ? refusedKeyName(cause) : undefined;
+          this.previewKeyName =
+            field === "masterKey" ? refusedKeyName(cause, Boolean(this.masterKey)) : undefined;
           this.previewField =
             field === "masterKey" ? field : bucketFields.find((name) => name === field);
           if (

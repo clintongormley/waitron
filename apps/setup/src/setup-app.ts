@@ -95,7 +95,7 @@ import { currentLocale, format, setLocale, t } from "./i18n/t.js";
 import {
   diskFullKey,
   finishRefusalKey,
-  keyNamedInRefusal,
+  keyRefusalMessage,
   manifestRefusalKey,
   oldBoxLiveAnswer,
   restoreRefusalWords,
@@ -2473,6 +2473,7 @@ export class SetupApp extends LitElement {
           this.restoreInvalidField === undefined
             ? undefined
             : RESTORE_FIELD_CHECKS[this.restoreInvalidField],
+          Boolean(request.masterKey),
         );
       }
       this.screen = "restore";
@@ -2550,7 +2551,7 @@ export class SetupApp extends LitElement {
           : refusedField(code, params, BUCKET_FIELD_CODES, BUCKET_FIELD_PATHS));
         this.#askOnCheckPage(code, params, field);
         this.bucketRestoreError =
-          keyNamedInRefusal(code, params) ??
+          keyRefusalMessage(code, params, Boolean(request.masterKey)) ??
           (field === undefined
             ? describeBucketRefusal(code, params)
             : say(BUCKET_FIELD_CHECKS[field]));
@@ -2681,7 +2682,11 @@ export class SetupApp extends LitElement {
         } else {
           this.cloudInvalidField = field;
           this.cloudRecoveryError =
-            keyNamedInRefusal(code, params) ??
+            keyRefusalMessage(
+              code,
+              params,
+              event.detail.action === "restore" && Boolean(event.detail.masterKey),
+            ) ??
             say(
               (field === undefined ? undefined : CLOUD_FIELD_CHECKS[field]) ??
                 (code === "setup.request_invalid" && params?.field === "pointId"

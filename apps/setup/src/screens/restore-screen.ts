@@ -83,7 +83,7 @@ export class SetupRestoreScreen extends LitElement {
   @state() private masterKey = "";
   @state() private previewRefusal?: RestoreField;
   /** The master key Review's refusal named, when the typed one did not open the file. */
-  @state() private previewKeyName?: string;
+  @state() private previewKeyName?: string | null;
 
   private readonly feedback = new FormFeedback(this);
   readonly #return = new RestoreReturn(this, {
@@ -355,7 +355,7 @@ export class SetupRestoreScreen extends LitElement {
         @preview-refusal=${(event: CustomEvent<{ cause?: ApiError; field?: RestoreField }>) => {
           event.stopPropagation();
           this.previewRefusal = event.detail.field;
-          this.previewKeyName = refusedKeyName(event.detail.cause);
+          this.previewKeyName = refusedKeyName(event.detail.cause, Boolean(this.masterKey));
           this.requestUpdate();
         }}
       ></setup-recovery-copy>
