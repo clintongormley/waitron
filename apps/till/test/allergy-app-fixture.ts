@@ -1,3 +1,4 @@
+import { pastEarlyPress } from "../src/widgets/early-press.test-helpers.js";
 import { vi } from "vitest";
 import "../src/till-app.js";
 import { userEvent } from "vitest/browser";
@@ -355,6 +356,7 @@ export async function addDish(el: TillApp): Promise<void> {
   await flush(el);
   await showView(tableOrder(el)!, "order", { ifShown: true });
   await flush(el);
+  pastEarlyPress();
 }
 export const dialog = (el: TillApp) =>
   el.shadowRoot!.querySelector<TillPartyAllergyDialog>("till-party-allergy-dialog");

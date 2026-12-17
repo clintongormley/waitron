@@ -1,3 +1,4 @@
+import { pastEarlyPress, usePressClock } from "./widgets/early-press.test-helpers.js";
 import { appRefusal, appRefusals } from "../test/order-refusal.js";
 import { actionSheetPart, slidIn } from "@waitron/ui/src/test-helpers.js";
 import { waitForTableExit } from "../test/open-test-table.js";
@@ -2109,6 +2110,7 @@ it("disconnecting the application retires its editor before reconnecting and reo
 });
 
 describe("a handheld's zones", () => {
+  usePressClock();
   const handhelds = ["phone-portrait"] as const;
   const orderedFloorZones: FloorZone[] = floorZones.map((zone, index) => ({
     ...zone,
@@ -2189,6 +2191,7 @@ describe("a handheld's zones", () => {
   const floor = (el: TillApp) => el.shadowRoot!.querySelector("till-floor-screen")!;
   async function tapFloor(el: TillApp) {
     const order = el.shadowRoot!.querySelector("till-table-order-screen")!;
+    pastEarlyPress();
     await showView(order, "order", { ifShown: true });
     await userEvent.click(orderBackButton(order));
     await waitForTableExit(el);

@@ -1615,6 +1615,7 @@ describe("a table's dish cancel the box says would close the bill", () => {
     const foot = el.shadowRoot!.querySelector("till-table-order-screen")!.shadowRoot!;
     const cancel = foot.querySelector<HTMLElement>("[data-selected-cancel]");
     expect(cancel?.textContent?.trim()).toBe("Cancel 2");
+    pastEarlyPress();
     await userEvent.click(cancel!);
     await flush(el);
     return { el, foot };

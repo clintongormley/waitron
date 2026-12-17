@@ -1,3 +1,4 @@
+import { usePressClock } from "./widgets/early-press.test-helpers.js";
 import { actionSheetPart, slidIn } from "@waitron/ui/src/test-helpers.js";
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
@@ -103,6 +104,7 @@ async function poll(el: TillApp): Promise<void> {
   await settle(el);
 }
 
+usePressClock();
 describe("the staff notices an open till keeps", () => {
   beforeEach(() => vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] }));
   afterEach(() => {
