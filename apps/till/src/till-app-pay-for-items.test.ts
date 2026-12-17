@@ -2105,9 +2105,11 @@ describe("till-app: Pay for items by card reader, after no answer, and at the Co
     expect(windowCredited(el)).toBe(creditedNotice("Bill 2"));
   });
 
-  it.each(["cash", "card"] as const)("Check again replays %s Items", async (method) => {
+  it.each(["cash", "card"] as const)("Check again recovers %s Items", async (method) => {
     let party = 3;
     const payForItems = vi.fn().mockRejectedValue(new TypeError("Failed to fetch"));
+    const lookup = deferred<void>();
+    const checkBillReaderPayment = vi.fn().mockReturnValueOnce(lookup.promise);
     const { el } = await mountApp({
       ...(method === "card" ? withReader("sumup_cloud") : {}),
       getTablesState: vi.fn(async () => [heldTable({ revision: party })]),
@@ -2115,6 +2117,8 @@ describe("till-app: Pay for items by card reader, after no answer, and at the Co
         .fn()
         .mockResolvedValue(itemsPreview(method === "card" ? { change: null } : {})),
       payForItems,
+      checkBillReaderPayment,
+      getFiledTicket: vi.fn(),
     });
     await chooseItems(el, [4, 5]);
     party = 4;
@@ -2125,29 +2129,68 @@ describe("till-app: Pay for items by card reader, after no answer, and at the Co
       await type(el, "tendered", "50");
       await press(el, "[data-pay-continue]");
     }
+    if (method === "card") {
+      try {
+        await expect.poll(() => checkBillReaderPayment.mock.calls.length).toBe(1);
+        await el.updateComplete;
+        expect(dialog(el)!.readerStop).toBeNull();
+        const waiting = inDialog(el, "till-card-waiting")!;
+        expect.soft(waiting.shadowRoot!.querySelector("[data-pay-collecting]")).toBeNull();
+        expect
+          .soft(
+            waiting.shadowRoot!.querySelector(
+              "wt-icon, [data-pay-waiting-reader], [data-pay-waiting-since]",
+            ),
+          )
+          .toBeNull();
+      } finally {
+        lookup.resolve(undefined);
+      }
+    }
     await expect
       .poll(() => formError(el) ?? "", { timeout: 10_000 })
       .toBe(t("bill_pay.unconfirmed"));
     expect(
       (el as unknown as { orderParty: { revision: number } | null }).orderParty?.revision,
     ).toBe(4);
+    const recheck = deferred<void>();
     const first = payForItems.mock.calls.length;
-    payForItems.mockResolvedValueOnce(
-      paidOnWo9(
-        method === "cash"
-          ? {}
-          : {
-              method: "card",
-              entry: "reader",
-              tendered: null,
-              change: null,
-            },
-      ),
-    );
+    if (method === "cash") payForItems.mockResolvedValueOnce(paidOnWo9());
+    else {
+      expect(first).toBe(1);
+      const paid = paidOnWo9({ method: "card", entry: "reader", tendered: null, change: null });
+      const { invoice, ...payment } = paid.payment;
+      checkBillReaderPayment.mockReturnValueOnce(
+        recheck.promise.then(() => ({
+          ...payment,
+          paidOn: paid.billId,
+          sourceBalance: paid.sourceBalance,
+        })),
+      );
+      vi.mocked(api.getFiledTicket).mockResolvedValueOnce(invoice!);
+    }
     expect(text(inDialog(el, "[data-pay-confirm]"))).toContain("Check again");
     await press(el, "[data-pay-confirm]");
 
-    await expect.poll(() => payForItems.mock.calls.length).toBe(first + 1);
+    if (method === "cash") {
+      await expect.poll(() => payForItems.mock.calls.length).toBe(first + 1);
+      expect(checkBillReaderPayment).not.toHaveBeenCalled();
+    } else {
+      try {
+        await expect.poll(() => checkBillReaderPayment.mock.calls.length).toBe(2);
+        expect(inDialog(el, "[data-pay-collecting]")).toBeNull();
+      } finally {
+        recheck.resolve(undefined);
+      }
+      await expect.poll(() => vi.mocked(api.getFiledTicket).mock.calls.length).toBe(1);
+      expect(api.getFiledTicket).toHaveBeenCalledWith("wo-9");
+      expect(payForItems).toHaveBeenCalledOnce();
+      expect(checkBillReaderPayment).toHaveBeenCalledWith(
+        "wo-4",
+        itemsSent()[0]!.submissionId,
+        expect.anything(),
+      );
+    }
     const bodies = itemsSent();
     expect(bodies[0]).toMatchObject({ expectedPartyRevision: 3, partyId: "v1" });
     for (const body of bodies) expect(body).toEqual(bodies[0]);

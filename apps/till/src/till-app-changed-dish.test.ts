@@ -621,7 +621,7 @@ describe("an answered counter payment whose response was lost", () => {
       invoice: invoiceOf("24.00"),
     });
   const bodies = (fetch: ReturnType<typeof vi.fn>) =>
-    fetch.mock.calls.map(([, init]) => JSON.parse((init as RequestInit).body as string));
+    fetch.mock.calls.map(([, init]) => init.body && JSON.parse(init.body as string));
   const taps = {
     cash: ["confirm-payment", { method: "cash", amount: "30" }],
     "hand-keyed card": ["confirm-payment", { method: "card", amount: "24.00" }],
@@ -629,7 +629,7 @@ describe("an answered counter payment whose response was lost", () => {
   } as const;
 
   it.each(Object.keys(taps) as (keyof typeof taps)[])(
-    "a %s re-tap repeats the answered request, its submission and its answers",
+    "a %s re-tap checks the reader submission or repeats the original non-reader request",
     async (method) => {
       const fetch = vi
         .fn()
@@ -654,7 +654,12 @@ describe("an answered counter payment whose response was lost", () => {
       expect(answered.basket.changedDishDiscounts).toEqual([
         { discountId: "d-burger", choice: "keep" },
       ]);
-      expect(again).toEqual(answered);
+      if (method === "reader") {
+        expect(fetch.mock.calls[2]![0]).toBe(
+          `${fetch.mock.calls[1]![0]}/${answered.submissionId}/check`,
+        );
+        expect(again).toBeUndefined();
+      } else expect(again).toEqual(answered);
     },
   );
 });

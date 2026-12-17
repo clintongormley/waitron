@@ -51,6 +51,35 @@ async function row(paymentRef: string) {
 }
 
 describe("Stripe unknown outcomes", () => {
+  it.each([
+    ["succeeded", "captured"],
+    ["canceled", "failed"],
+  ] as const)("checks without cancelling until Stripe reports %s", async (status, expected) => {
+    const client = new FakeStripe();
+    const stripe = provider(client);
+    const p = await params();
+    const paymentRef = randomUUID();
+    const externalRef = "pi_waiting";
+    await withTransaction(suite.db, (tx) =>
+      insertAttempting(tx, { ...p, provider: "stripe", paymentRef, externalRef }),
+    );
+    const owners = await ownsEveryPayment(suite.db);
+    client.setIntent(externalRef, { status: "requires_payment_method", amount: 1210 });
+    const retrieve = vi.spyOn(client, "retrievePaymentIntent");
+    await stripe.checkPayment(paymentRef, now, owners);
+    expect(retrieve).toHaveBeenCalledWith(externalRef);
+    expect(client.cancelledIntents).toEqual([]);
+    expect((await row(paymentRef))?.state).toBe("attempting");
+
+    client.setIntent(externalRef, {
+      status,
+      amount: 1210,
+      amountReceived: status === "succeeded" ? 1210 : 0,
+    });
+    await stripe.checkPayment(paymentRef, now, owners);
+    expect((await row(paymentRef))?.state).toBe(expected);
+  });
+
   it("does not count a stale listed row that a manager resolved while another row was checked", async () => {
     const client = new FakeStripe();
     const refs = [randomUUID(), randomUUID()];

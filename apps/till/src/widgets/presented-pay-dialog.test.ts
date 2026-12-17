@@ -1333,13 +1333,13 @@ describe("till-presented-pay-dialog: while a card payment is unconfirmed", () =>
     expect(actions(el).error).toBe(said());
   });
 
-  it("labels the reader's button Check again, sending the card as Charge does, until the card is answered", async () => {
+  it("labels the reader button Check again without the charge icon until the card is answered", async () => {
     const el = await mount({ readerOnly: true, refusal: { code: "card_timeout" } });
     const sent = capture<PresentedPayDetail>(el, "presented-pay");
 
     expect(text(charge(el))).toBe(es["bill_pay.recheck"]);
     expect(charge(el).getAttribute("variant")).toBe("primary");
-    expect(charge(el).querySelector("wt-icon")?.getAttribute("name")).toBe("pay-card");
+    expect(charge(el).querySelector("wt-icon")).toBeNull();
     await take(el);
     expect(sent).toEqual([{ method: "card", readerId: "r2" }]);
 
@@ -1418,15 +1418,10 @@ describe("till-presented-pay-dialog: while a card payment is unconfirmed", () =>
     );
   };
 
-  it("says nothing of a manager until Check again has come back with no outcome, then offers both", async () => {
+  it("keeps Check again and the unconfirmed message when the check has no outcome", async () => {
     const el = await mount({ readerOnly: true, refusal: null });
     expect(line(el)).toBe(said());
-
-    el.checkedAgain = true;
-    await el.updateComplete;
-
-    expect(line(el)).toBe(`${said()} ${t("bill_pay.recheck_or_manager")}`);
-    expect(actions(el).error).toBe(`${said()} ${t("bill_pay.recheck_or_manager")}`);
+    expect(actions(el).error).toBe(said());
     expect(await drawnAsLine(el)).toBe(true);
     expect(text(charge(el))).toBe(t("bill_pay.recheck"));
     expect(recovery(el)).toBeNull();
@@ -1461,7 +1456,7 @@ describe("till-presented-pay-dialog: while a card payment is unconfirmed", () =>
   ] as { device: string; over: Partial<TillPresentedPayDialog> }[])(
     "asks for a manager alone, with no link, where the device $device, so Check again cannot be pressed",
     async ({ over }) => {
-      const el = await mount({ readerOnly: true, checkedAgain: true, ...over });
+      const el = await mount({ readerOnly: true, ...over });
 
       const card = tender(el, "card");
       expect(card === null || card.disabled).toBe(true);
@@ -1480,7 +1475,6 @@ describe("till-presented-pay-dialog: while a card payment is unconfirmed", () =>
     async ({ over }) => {
       const el = await mount({
         readerOnly: true,
-        checkedAgain: true,
         recordedLater: true,
         ...over,
       });
@@ -1491,7 +1485,7 @@ describe("till-presented-pay-dialog: while a card payment is unconfirmed", () =>
 
   it("leaves the manager out over a refusal that names a recovery page", async () => {
     const refusal = { code: "sif.allocation_invalid", recoveryUrl: "/recovery/fiscal-conflict" };
-    const el = await mount({ readerOnly: true, checkedAgain: true, refusal });
+    const el = await mount({ readerOnly: true, refusal });
 
     expect(line(el)).toBe(refusalText(refusal));
     expect(recovery(el)?.getAttribute("href")).toBe("/recovery/fiscal-conflict");

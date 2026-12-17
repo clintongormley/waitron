@@ -279,6 +279,10 @@ export class StripeTerminalProvider implements PaymentProvider {
     }
   }
 
+  async checkPayment(paymentRef: string, now: Date, owners: CollectionOwners): Promise<void> {
+    await this.resolveInactiveAttempt(paymentRef, now, null, owners);
+  }
+
   async resolvePending(
     now: Date,
     owners: CollectionOwners,
@@ -430,6 +434,7 @@ export class StripeTerminalProvider implements PaymentProvider {
     paymentRef: string,
     now: Date,
     personId: string | null,
+    lookupOwners?: CollectionOwners,
   ): Promise<Resolution> {
     const activity = activityOf(this.opts.db);
     if (activity.collecting.has(paymentRef) || activity.resolving.has(paymentRef)) {
@@ -437,7 +442,7 @@ export class StripeTerminalProvider implements PaymentProvider {
     }
     activity.resolving.add(paymentRef);
     try {
-      return await this.resolveOwnedAttempt(paymentRef, now, personId);
+      return await this.resolveOwnedAttempt(paymentRef, now, personId, lookupOwners);
     } finally {
       activity.resolving.delete(paymentRef);
     }
@@ -447,12 +452,22 @@ export class StripeTerminalProvider implements PaymentProvider {
     paymentRef: string,
     now: Date,
     personId: string | null,
+    lookupOwners?: CollectionOwners,
   ): Promise<Resolution> {
     const key = { provider: PROVIDER, paymentRef };
+    const settle = { key, now, personId };
+    if (lookupOwners !== undefined) {
+      const [lookup] = await this.inTransaction((tx) =>
+        listAttempting(tx, PROVIDER, lookupOwners, paymentRef),
+      );
+      if (lookup?.externalRef == null) return { outcome: "unknown", reason: "ambiguous" };
+      const intent = await this.readIntent(lookup.externalRef);
+      return intent === undefined
+        ? { outcome: "unknown", reason: "unreachable" }
+        : this.settleFrom(settle, lookup.amount, intent);
+    }
     const row = await this.inTransaction((tx) => getPaymentByRef(tx, key));
     if (row?.state !== "attempting") throw new AppError("payment.not_found", key);
-
-    const settle = { key, now, personId };
     if (row.externalRef === null) {
       return this.resolveRow(settle, { outcome: "failed", cancelledAtProvider: false }, null);
     }

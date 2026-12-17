@@ -350,7 +350,9 @@ Remaining Stripe qualification and maintenance.
 
 - **An uncertain bill payment keeps its original confirmation** (A1399, watcher answer,
   2026-11-06 23:12). A server error or code-less answer that does not prove the payment was refused
-  uses the existing hold and **Check again**, with the same complete request. An empty balance
+  keeps the payment on hold. For a matching whole bill or selected dishes paid by reader,
+  **Check again** looks up the original payment by its submission id (A2092). Other ways of
+  paying still repeat the complete request. An empty balance
   read never releases it. Repeated server errors keep the bill held until the box answers; there
   is no timeout. The watcher’s 2026-11-07 00:09 answer keeps known-charge advice while its row
   is pending, including after reopening or rechecking. A coded refusal whose balance names the
@@ -367,7 +369,9 @@ Remaining Stripe qualification and maintenance.
   Once the box has answered **Check again** with the payment still pending or charged but not
   recorded, or where the device cannot press **Check again**, the till says a manager can finalise
   the payment in the dashboard, except where the box records the payment by itself or the refusal
-  names its own recovery page.
+  names its own recovery page. A2092 changes this for whole bills and selected dishes paid
+  by reader. When you can check again and the result is still unknown, the till keeps the
+  message and **Check again** without directing you to the dashboard.
 
 - **Handheld reader selection** (owner decisions 2026-09-18)
   ([2026-09-18-handheld-and-till-hardware-decisions.md](../superpowers/specs/2026-09-18-handheld-and-till-hardware-decisions.md)

@@ -530,8 +530,9 @@ _Formerly the kitchen entries in the opening part of the old Track A (before A1)
   (TILL-REDESIGN-1).**
   On the floor, turning tables, the undo notice and the tinted layout banner remain open.
   Moving a delivery and its bill across zones remains open, as does starting the move from the bill.
-  [A2092](superpowers/specs/2026-12-16-a2092-card-no-answer.md) covers checking an unanswered
-  card, paying the rest and choosing what to do when the reader gives up.
+  [A2092](superpowers/specs/2026-12-16-a2092-card-no-answer.md) checks a lost reader reply
+  for a matching whole bill or selected dishes. Other part payments, Check again on each
+  pending row, paying the rest and the choice when the reader gives up remain open.
   Bring the venue's Other card machines picker to ordinary Counter payments.
   The older Pay window remains for overpaid table bills, payment confirmation and locked retries,
   a payment in another dialog, unprinted parked Counter bills (A1988-2) and a reader timeout

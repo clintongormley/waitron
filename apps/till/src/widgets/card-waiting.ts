@@ -272,12 +272,14 @@ export function cardWaitingView(
     subtitle,
     notice,
     stop,
+    checking,
     credited,
   }: {
     heading: string;
     subtitle: string;
     notice: PayNotice | null;
     stop?: ReaderStopControl;
+    checking: boolean;
     credited?: string | null;
   },
 ): TemplateResult {
@@ -286,9 +288,10 @@ export function cardWaitingView(
     <div class="reader-waiting-content">
       <till-card-waiting
         .amount=${formatMoney(sent.amount, currentLocale())}
+        .checking=${checking}
         .reader=${sent.readerName}
         .since=${sent.at}
-        .promptForCard=${!readerStopPending(stop?.status)}
+        .promptForCard=${!checking && !readerStopPending(stop?.status)}
       ></till-card-waiting>
       ${stop === undefined ? nothing : waitingStop(stop)} ${payNotice(notice)}
       ${credited == null ? nothing : html`<p class="credited" role="status" data-pay-credited>${credited}</p>`}
@@ -393,12 +396,13 @@ export class TillCardWaiting extends LitElement {
   @property() reader = "";
   /** When the payment was sent, in epoch milliseconds. */
   @property({ type: Number }) since = 0;
+  @property({ type: Boolean }) checking = false;
   @property({ type: Boolean }) promptForCard = true;
   @property({ type: Boolean }) demo = false;
 
   constructor() {
     super();
-    new TickingClock(this, 1000, () => !this.demo);
+    new TickingClock(this, 1000, () => !this.demo && !this.checking);
   }
 
   override render() {
@@ -406,7 +410,7 @@ export class TillCardWaiting extends LitElement {
     return html`<div class="panel" data-pay-waiting>
       <div class="indicator" aria-hidden="true">
         <wt-spinner decorative class=${this.demo ? "still" : nothing}></wt-spinner>
-        <wt-icon name="reader-card"></wt-icon>
+        ${this.checking ? nothing : html`<wt-icon name="reader-card"></wt-icon>`}
       </div>
       <div role="status">
         ${
@@ -415,10 +419,10 @@ export class TillCardWaiting extends LitElement {
             : nothing
         }
         <p class="amount" data-pay-waiting-amount>${this.amount}</p>
-        <p class="reader" data-pay-waiting-reader>${this.reader}</p>
+        ${this.checking ? nothing : html`<p class="reader" data-pay-waiting-reader>${this.reader}</p>`}
       </div>
       ${
-        this.demo
+        this.demo || this.checking
           ? nothing
           : html`<p class="time" data-pay-waiting-since>
               ${t("bill_pay.waiting_since").replace("{time}", () => elapsed(seconds))}

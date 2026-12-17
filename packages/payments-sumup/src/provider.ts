@@ -26,6 +26,7 @@ import {
   captureAttempting,
   fillCapturedCard,
   getPaymentByRef,
+  recordAttemptResolution,
   recordCaptureMismatch,
   recordRefund,
   failAttempting,
@@ -537,7 +538,22 @@ export class SumUpCloudProvider implements PaymentProvider {
     owners: CollectionOwners,
     signal?: AbortSignal,
   ): Promise<ForwardResult> {
-    const rows = await this.inTransaction((tx) => listAttempting(tx, SUMUP_PROVIDER, owners));
+    return this.resolveAttempts(now, owners, signal);
+  }
+
+  async checkPayment(paymentRef: string, now: Date, owners: CollectionOwners): Promise<void> {
+    await this.resolveAttempts(now, owners, undefined, paymentRef);
+  }
+
+  private async resolveAttempts(
+    now: Date,
+    owners: CollectionOwners,
+    signal?: AbortSignal,
+    paymentRef?: string,
+  ): Promise<ForwardResult> {
+    const rows = await this.inTransaction((tx) =>
+      listAttempting(tx, SUMUP_PROVIDER, owners, paymentRef),
+    );
     if (rows.length === 0) {
       return { nextDueAt: null, forwarded: 0, declined: 0, incidentsRaised: 0 };
     }
@@ -564,10 +580,20 @@ export class SumUpCloudProvider implements PaymentProvider {
     const failWith = (
       key: { provider: string; paymentRef: string },
       status: string | null,
+      confirmedStatus?: string,
     ): Promise<{ resolved: boolean; raised: boolean }> =>
       this.inTransaction(async (tx) => {
         if ((await resolve(() => failAttempting(tx, key))) === undefined)
           return { resolved: false, raised: false };
+        if (confirmedStatus !== undefined) {
+          await recordAttemptResolution(tx, key, {
+            personId: null,
+            outcome: "failed",
+            cancelledAtProvider: confirmedStatus === "CANCELLED",
+            providerStatus: confirmedStatus,
+            resolvedAt: now,
+          });
+        }
         if (status === null) return { resolved: true, raised: false };
         const raised = await unresolved(tx, key.paymentRef, status);
         return { resolved: true, raised };
@@ -590,7 +616,10 @@ export class SumUpCloudProvider implements PaymentProvider {
         continue;
       }
       if (t === null) {
-        if (now.getTime() - new Date(row.createdAt).getTime() < NOT_FOUND_GRACE_MS) {
+        if (
+          paymentRef !== undefined ||
+          now.getTime() - new Date(row.createdAt).getTime() < NOT_FOUND_GRACE_MS
+        ) {
           deferred = true;
           continue;
         }
@@ -663,9 +692,16 @@ export class SumUpCloudProvider implements PaymentProvider {
         if (captured) forwarded++;
         continue;
       }
+      if (outcome.kind === "deferred" && paymentRef !== undefined) continue;
       // Unknown transaction statuses need a provider check.
       const status = outcome.kind === "deferred" ? t.status : null;
-      const failed = await failWith(key, status);
+      const failed = await failWith(
+        key,
+        status,
+        paymentRef !== undefined && outcome.kind === "failed" && row.billPaymentId !== null
+          ? t.status
+          : undefined,
+      );
       if (failed.raised) incidentsRaised++;
       if (failed.resolved) declined++;
     }

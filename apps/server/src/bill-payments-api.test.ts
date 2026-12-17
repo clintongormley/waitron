@@ -111,7 +111,7 @@ import { resolveOtherCardMachine } from "./outside-card.js";
 import { SESSION_COOKIE } from "./till-session.js";
 import { BASIC_ACTIONS, revokedDeviceSessionCookie } from "./testing/session-device.js";
 import "./errors.js";
-import { openPartyTab, serveLine } from "./testing/serve-line.js";
+import { fireAll, openPartyTab, serveLine } from "./testing/serve-line.js";
 import { writeGroupedLines } from "./testing/grouped-counter-order.js";
 import { todayLine } from "./testing/adjustment-venue.js";
 import {
@@ -5788,6 +5788,29 @@ describe("the ticket after a refund", () => {
   });
 });
 
+describe("checking a card payment again", () => {
+  it("does not report cash as a reader charge", async () => {
+    const billId = await bill120();
+    const submissionId = randomUUID();
+    expect((await contribute(billId, "10.00", submissionId)).status).toBe(200);
+    const checked = await request(
+      "POST",
+      `/api/working-orders/${billId}/payments/${submissionId}/check`,
+    );
+    expect(checked.json).toEqual({ outcome: "unknown" });
+  });
+
+  it("keeps a missing submission unknown without starting a payment", async () => {
+    const billId = await bill120();
+    const result = await request(
+      "POST",
+      `/api/working-orders/${billId}/payments/${randomUUID()}/check`,
+    );
+    expect(result).toEqual({ status: 200, json: { outcome: "unknown" } });
+    expect(await paymentRows(billId)).toEqual([]);
+  });
+});
+
 describe("a payment no card provider stands behind", () => {
   it("refuses a refund of a card payment with no provider row as unsupported, changing nothing", async () => {
     const billId = await bill120();
@@ -5931,6 +5954,16 @@ describe("a reader payment on a device that changes profile while it is starting
         );
         return `${SESSION_COOKIE}=${other.token}; ${DEVICE_COOKIE}=${device.deviceId}.${device.token}`;
       },
+      check: (submissionId: string, id = billId) =>
+        app.request(`/api/working-orders/${id}/payments/${submissionId}/check`, {
+          method: "POST",
+          headers: { cookie },
+        }),
+      loseReader: () =>
+        suite.db
+          .update(cardReaders)
+          .set({ heldByDeviceId: null })
+          .where(eq(cardReaders.id, reader!.id)),
       cancel: (submissionId: string, as = cookie) =>
         app.request(
           `/api/working-orders/${billId}/payments/${encodeURIComponent(submissionId)}/cancel`,
@@ -6060,6 +6093,24 @@ describe("a reader payment on a device that changes profile while it is starting
       outcome: "declined",
       requestId: "reader-payment",
     });
+  });
+
+  it("checks only the named bill after losing the reader and records the charge once", async () => {
+    const { billId, client, pay, check, loseReader } = await readerOnStripe();
+    const submission = randomUUID();
+    client.throwOnPollNext();
+    await pay("30.00", submission);
+    expect(await billPaymentStates(billId)).toEqual([{ state: "pending" }]);
+    await loseReader();
+    const other = await check(submission, await bill120());
+    expect(other.status).toBe(200);
+    expect(await other.json()).toEqual({ outcome: "unknown" });
+    expect(await billPaymentStates(billId)).toEqual([{ state: "pending" }]);
+    for (let i = 0; i < 2; i++) {
+      expect(await (await check(submission)).json()).toMatchObject({ outcome: "received", billId });
+    }
+    expect(await billPaymentStates(billId)).toEqual([{ state: "received" }]);
+    expect(client.processedReaders).toHaveLength(1);
   });
 
   it("charges the card and receives the bill payment when the device stays on its profile", async () => {
@@ -6847,6 +6898,47 @@ describe("A1515 pay for items over HTTP", () => {
     expect(await lineTotals(billId)).toEqual(["24.00", "35.00"]);
     expect(await lineTotals(newBill)).toEqual(["12.00"]);
     expect(await paymentRows(billId)).toEqual([]);
+  });
+
+  it("checks a reader payment from the original bill without moving the dishes again", async () => {
+    const { billId, partyId } = await threeSaladsAndPaella();
+    await inTx(async (tx) => {
+      await fireAll(tx, venue.cfg, billId);
+      await serveLine(tx, venue.cfg, billId, 1);
+      await serveLine(tx, venue.cfg, billId, 2);
+    });
+    await printOrderForTest(
+      { db: suite.db, backend, clock, admission: testTradingAdmission() },
+      { ...venue.cfg, origin: deviceOrigin(venue.deviceId) },
+      billId,
+      venue.staffId,
+    );
+    const [salad] = await lineIdsOf(billId, [1]);
+    const submissionId = randomUUID();
+    const paid = await request("POST", `/api/working-orders/${billId}/item-payments`, {
+      submissionId,
+      picks: [{ lineId: salad, quantity: "1" }],
+      partyId,
+      expectedPartyRevision: await partyRevisionOf(billId),
+      expectedEdits: [await inTx((tx) => readBillEditState(tx, billId))],
+      method: "card",
+      entry: "reader",
+      applied: "12.00",
+      tip: "0.00",
+    });
+    expect(paid.status, JSON.stringify(paid.json)).toBe(200);
+    const sourceId = (paid.json.sourceBalance as { workingOrderId: string }).workingOrderId;
+    expect(sourceId).not.toBe(billId);
+    const checked = await request(
+      "POST",
+      `/api/working-orders/${billId}/payments/${submissionId}/check`,
+    );
+    expect(checked.json).toEqual({
+      outcome: "received",
+      billId: paid.json.billId,
+      sourceId,
+    });
+    expect(await lineTotals(sourceId)).toEqual(["24.00", "35.00"]);
   });
 
   it("refuses a tip on a cash payment for items, moving no dish, though card takes it", async () => {

@@ -376,7 +376,7 @@ function retryPrintOf(req: PayForItemsRequest): string {
  * those items came from, as it is now: the last bill reopened from that one, if it was printed and
  * reopened again since.
  */
-async function earlierItemsBill(
+export async function earlierItemsBill(
   tx: Transaction,
   fromBillId: string,
   submissionId: string,

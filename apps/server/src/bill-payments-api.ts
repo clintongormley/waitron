@@ -4,7 +4,7 @@ import type { Hono } from "hono";
 import { withTransaction } from "@waitron/db";
 import { withIssuanceTransaction } from "@waitron/core";
 import { listActivePersonsWithPermission, type PinThrottle } from "@waitron/identity";
-import type { RequestReaderStop } from "@waitron/payments";
+import { findPaymentByBillPayment, type RequestReaderStop } from "@waitron/payments";
 import { AppError, compareDecimal, decimal, diskFullIn } from "@waitron/shared";
 import { readRawJsonBody, requireString, requireUuidParam } from "@waitron/server-kit";
 import { parseChangedDishDiscounts } from "./bill-discounts-rewrite.js";
@@ -32,6 +32,7 @@ import type {
 import type { DeviceRequestConfig } from "./trading-context.js";
 import { settleFromProviderRow } from "./bill-payments-loop.js";
 import {
+  earlierItemsBill,
   payForItems,
   previewPayForItems,
   type ItemPick,
@@ -680,6 +681,64 @@ export function mountBillPaymentsApi(
       ).finally(reading.done);
       logCollectionFailed(c.get("requestId"), id, paid.payment.outcome);
       return c.json(paid);
+    }),
+  );
+
+  app.post("/api/working-orders/:id/payments/:submissionId/check", (c) =>
+    run(c, log, async () => {
+      const session = await requireSession(deps, c, { permission: "payment.take" });
+      await assertRequestDevice(deps, c, session);
+      assertTakesTender(session.device, "reader-card");
+      const id = requireBillParam(c.req.param("id"));
+      await gateZones(deps, session, [{ orderId: id }]);
+      const submissionId = submissionIdOf({ submissionId: c.req.param("submissionId") });
+      const { payment, sourceId } = await withTransaction(deps.db, async (tx) => {
+        const direct = await findSubmission(tx, id, submissionId);
+        if (direct.payment !== undefined) return { payment: direct.payment, sourceId: undefined };
+        const earlier = await earlierItemsBill(tx, id, submissionId);
+        return {
+          payment: earlier && (await findSubmission(tx, earlier.billId, submissionId)).payment,
+          sourceId: earlier?.sourceId,
+        };
+      });
+      if (!payment || payment.method !== "card") return c.json({ outcome: "unknown" });
+      const billId = payment.workingOrderId;
+      if (billId !== id) await gateZones(deps, session, [{ orderId: billId }]);
+      if (sourceId && sourceId !== id) await gateZones(deps, session, [{ orderId: sourceId }]);
+      if (payment.state !== "pending") return c.json({ outcome: payment.state, billId, sourceId });
+      const row = await withTransaction(deps.db, (tx) => findPaymentByBillPayment(tx, payment.id));
+      if (!row) return c.json({ outcome: "unknown" });
+      deps.admission.require();
+      if (row.state === "attempting") {
+        const provider = await refundProvidersOf({ simulator: deps.cardProvider, pool: deps.pool })(
+          row.provider,
+        );
+        await provider?.checkPayment?.(
+          row.paymentRef,
+          deps.clock.now().instant,
+          deps.collectionOwners?.() ?? {
+            nodeId: deps.cfg.nodeId,
+            takenOverFrom: [],
+            unowned: false,
+          },
+        );
+      }
+      const result = await withIssuanceTransaction(
+        deps.db,
+        (tx) =>
+          settleFromProviderRow(
+            tx,
+            { ...fiscal, cfg: deps.cfg },
+            payment.id,
+            deps.clock.now().instant,
+          ),
+        log,
+      );
+      return c.json({
+        outcome: result.settled === "left" ? "unknown" : result.settled,
+        billId,
+        sourceId,
+      });
     }),
   );
 

@@ -2131,6 +2131,21 @@ describe("a presented bill on a handheld", () => {
     expect(stubs.getDeviceEquipment).toHaveBeenCalledTimes(readsBefore + 1);
   });
 
+  it("does not offer Stop while checking an earlier card submission", async () => {
+    const pay = vi.fn((_req, options: { onSubmission(id: string, checking: boolean): void }) => {
+      options.onSubmission("table-submission", true);
+      return new Promise<PayOutcome>(() => {});
+    });
+    const { el } = await openPresented({ pay });
+    await takeOnReader(el);
+    expect(pay).toHaveBeenCalledOnce();
+    expect(inPresented(el, "till-card-waiting")).toBeNull();
+    expect(inPresented(el, "[data-pay-collecting]")).toBeNull();
+    expect(inPresented(el, "[data-quiet-pay-card]")).toHaveProperty("loading", true);
+    expect(cardLabel(el)).toBe(t("bill_pay.recheck"));
+    expect(inPresented(el, "[data-pay-cancel-reader]")).toBeNull();
+  });
+
   it.each([
     ["requested", "declined", "stripe"],
     ["unknown", "declined", "stripe"],
@@ -3037,7 +3052,7 @@ describe("a presented bill on a handheld", () => {
     },
   );
 
-  it("Check again answered as still pending adds that a manager can finalise the payment, kept once Pay is opened again", async () => {
+  it("Check again answered as still pending keeps the unconfirmed message even after reopening Pay", async () => {
     const pay = readerSend("timeout");
     const { el } = await openPresented({ pay });
     const line = () =>
@@ -3055,15 +3070,15 @@ describe("a presented bill on a handheld", () => {
     });
     await takeOnReader(el);
 
-    const both = `${t("deferred_close.payment_unconfirmed")} ${t("bill_pay.recheck_or_manager")}`;
-    expect(line()).toBe(both);
+    const unconfirmed = t("deferred_close.payment_unconfirmed");
+    expect(line()).toBe(unconfirmed);
     expect(inPresented(el, "[data-recovery]")).toBeNull();
     emit(presented(el)!, "presented-pay-close");
     await vi.waitFor(() => expect(presented(el)).toBeNull());
     emit(tableOrder(el), "pay-presented", { workingOrderId: "wo-4" });
     await vi.waitFor(() => expect(presented(el)).not.toBeNull());
     await flush(el);
-    expect(line()).toBe(both);
+    expect(line()).toBe(unconfirmed);
 
     pay.mockImplementation(readerSend("declined"));
     await takeOnReader(el);

@@ -27,8 +27,7 @@ import { limited, TABLE_REQUEST_LIMIT_MS } from "./draft-sync.js";
 import { payInvoiceDeliveryOf } from "./pay-invoice-choice.js";
 import type { HeldInvoice } from "./held-invoice.js";
 
-/** What Pay for items sends beyond a bill payment's confirmation, fixed when the waiter confirms:
- * the server's retry fingerprint reads all of it, so a resend after no answer sends the same. */
+/** Cash and hand-keyed retries must match the original picks and revisions. */
 export type ItemsPart = {
   picks: ItemPick[];
   expectedEdits: BillEditExpected[];
@@ -409,9 +408,16 @@ export async function takePayment(
   billId: string,
   choice: PayChoice,
   request: Confirmation & { submissionId: string; shownInvoice: ShownInvoice },
-  options: ReadOptions,
+  { checking, ...options }: ReadOptions & { checking?: boolean },
 ): Promise<BillPaymentResult & { paidOn?: string; sourceBalance?: BillBalance }> {
   const { items } = request;
+  if (checking) {
+    const checked = await api.checkBillReaderPayment(billId, request.submissionId, options);
+    if (!checked) throw { code: "not_checked" };
+    if (checked.balance.status === "settled")
+      checked.invoice = await api.getFiledTicket(checked.balance.workingOrderId);
+    return checked;
+  }
   // An items choice is asked for as a whole bill, so the bill's own route would charge all of it.
   if (items === undefined && choice.kind === "items")
     throw new Error("Pay for items needs its items part");

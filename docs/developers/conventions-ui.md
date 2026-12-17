@@ -65,6 +65,11 @@ check again), stated at `orManagerFinalises` in `apps/till/src/widgets/recovery-
 owner's words: “don't link to the dashboard. either add "or ask a manager to finalise the payment in
 the dashboard." or add the ability to do so to the handheld in find a bill, and link to that”.
 
+On 17 December the watcher narrowed the fifth exception for A2092. When you check a reader
+payment for a whole bill or selected dishes and still have no answer, the till keeps **Check
+again** and says what failed. The separate wording for a device that cannot check stays.
+See `presented-pay-dialog.ts` and `bill-pay-messages.ts` in `apps/till/src/widgets/`.
+
 Since 2026-12-05 the third and fourth exceptions are the general rule: no refusal names a next
 step. The second and the fifth still stand as exceptions, because they send the person to somebody
 else.
