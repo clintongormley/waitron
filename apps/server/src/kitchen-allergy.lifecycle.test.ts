@@ -47,7 +47,7 @@ import { setStationPrinting } from "./testing/station-printing.js";
 const suite = useVenueDb({ migrations: migrationOptionsFor(manifestSets(), null) });
 let v: PartyVenue;
 let stationId: string;
-const original: KitchenAllergyBlock = {
+const original: Extract<KitchenAllergyBlock, { who: string }> = {
   who: "Window guest",
   allergens: { milk: {} },
   note: "Separate pan",
@@ -57,7 +57,11 @@ const original: KitchenAllergyBlock = {
     es: { avoids: [ALLERGEN_NAMES.milk.es], clashes: [] },
   },
 };
-const current: KitchenAllergyBlock = { ...original, who: "Corrected guest", note: "New tools" };
+const current: Extract<KitchenAllergyBlock, { who: string }> = {
+  ...original,
+  who: "Corrected guest",
+  note: "New tools",
+};
 beforeEach(async () => {
   v = await setupPartyVenue(suite.db);
   const [station] = await v.db

@@ -27,7 +27,7 @@ import { boardItems } from "./testing/pass-board-probe.js";
 import { noteSessionPerson } from "./testing/tab-person.js";
 
 const suite = useVenueDb({ migrations: migrationOptionsFor(manifestSets(), null) });
-const original: KitchenAllergyBlock = {
+const original: Extract<KitchenAllergyBlock, { who: string }> = {
   who: "Window guest",
   allergens: { milk: {} },
   note: "Separate pan",
@@ -37,7 +37,7 @@ const original: KitchenAllergyBlock = {
     es: { avoids: [ALLERGEN_NAMES.milk.es], clashes: [] },
   },
 };
-const changed: KitchenAllergyBlock = {
+const changed: Extract<KitchenAllergyBlock, { who: string }> = {
   ...original,
   who: "Guest corrected",
   note: "Separate tools",

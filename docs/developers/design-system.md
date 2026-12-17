@@ -2194,7 +2194,8 @@ option answers, extras, dish notes and guest allergy warnings. The warning uses
 `kitchenExtraAllergens` draws their named icons. Use `dishNote` for the recorded note with its
 speech-mark icon and `kitchenAllergyBlock` for the guest's warning. Pass the saved
 block with `sentAnyway` only for a confirmed match. A match in `clashes` alone does not
-show the label. Draw options and extras
+show the label. For a shared dish pass the matching guests in order. Set `forTable` to false
+on Counter orders to omit the table heading. Draw options and extras
 before the note, other-station references, Contains and the warning. Align these with the name
 and indent the extras beneath them.
 

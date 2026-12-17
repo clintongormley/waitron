@@ -739,6 +739,7 @@ you entered. It checks a chosen dish against its guest’s allergies.
 to review your choices or **Send anyway** to confirm the order. Check ingredients yourself when the
 till marks a dish or extra **Not reviewed**.
 
+On a shared dish, the kitchen sees each affected guest’s name and only the allergens that match.
 If you confirm a clash for May’s dish, the kitchen sees **Sent anyway** when the same
 allergens still match. Editing May’s dishes alone never confirms a clash.
 

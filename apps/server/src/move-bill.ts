@@ -40,7 +40,7 @@ import {
 } from "./order-group-transfer.js";
 import { printHoldTickets } from "./order-group-hold-paper.js";
 import { type Firer } from "./order-group-records.js";
-import { enqueueKitchenAllergyChanges } from "./kitchen-allergy.js";
+import { enqueueKitchenAllergyChanges, refreshSharedWarnings } from "./kitchen-allergy.js";
 import {
   applyPartyAllergyPatch,
   normaliseAllergyPatch,
@@ -404,6 +404,11 @@ async function moveBillOnce(
     result = { partyId, billId };
   }
 
+  await refreshSharedWarnings(
+    tx,
+    cfg,
+    result.partyId === null ? { orderId: billId } : { partyId: result.partyId },
+  );
   if (result.partyId !== null && expectedEdit.draftId !== null)
     await keepDraftPlaces(tx, expectedEdit.draftId, result.partyId);
   if (source !== null) await ensureFamilyBill(tx, cfg, source.id);

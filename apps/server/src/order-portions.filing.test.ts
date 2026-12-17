@@ -1587,7 +1587,7 @@ describe("A803 portions: raising a dish", () => {
         return items.map((item) => [item.quantity, blocks.get(item.id) ?? null] as const);
       });
     const [[quantity, block]] = await dishItems(today.billId);
-    expect([quantity, block?.who]).toEqual([3000, "Green coat"]);
+    expect([quantity, block]).toEqual([3000, expect.objectContaining({ who: "Green coat" })]);
     expect(await dishItems(bound.billId)).toEqual([
       [1000, block],
       [1000, block],

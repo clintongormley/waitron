@@ -800,6 +800,7 @@ En **Alerta de alergia** aparecen los platos cuyos ingredientes o extras coincid
 Elige **Atrás** para revisar tus elecciones o **Enviar de todos modos** para confirmar el pedido.
 Comprueba los ingredientes por tu cuenta si un plato o un extra figura como **Sin revisar**.
 
+En un plato compartido, la cocina ve el nombre de cada persona afectada y solo los alérgenos que coinciden.
 Si confirmas un conflicto en el plato de May, la cocina ve **Enviado de todos modos** cuando
 siguen coincidiendo los mismos alérgenos. Editar los platos de May no confirma un conflicto.
 

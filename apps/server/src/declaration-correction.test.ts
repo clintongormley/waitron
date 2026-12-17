@@ -259,12 +259,30 @@ describe("Update the live menus now", () => {
     expect((await liveVersion()).versionId).toBe(live.versionId);
   });
 
-  it("a guest at the table who is not ticked on the dish gets none", async () => {
+  it("a new clash on a shared dish reaches the station and paper", async () => {
     await sent("unticked");
     await declareMilk();
     const before = await jobs();
     await correct();
-    await expectNoSlip(before);
+    const after = await jobs();
+    expect(after).toHaveLength(before.length + 1);
+    expect(printedLines(after.at(-1)!.payload).join(" ")).toContain(guest.who);
+    expect(await noticeFacts()).toEqual([
+      {
+        kind: "allergy_changed",
+        quantity: "3.000",
+        allergyBlock: {
+          forTable: true,
+          guests: [
+            {
+              who: guest.who,
+              clashes: { milk: {} },
+              labels: { en: ["Milk"], es: [ALLERGEN_NAMES.milk.es] },
+            },
+          ],
+        },
+      },
+    ]);
   });
 
   it("a served dish gets none", async () => {

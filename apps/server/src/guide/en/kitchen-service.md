@@ -42,6 +42,10 @@ guest's instructions to its own station.
 
 On Station, you can still read the warning under the dish after you mark it **Ready**.
 
+For a shared dish, read **For the table**. If May avoids milk and eggs and the dish contains
+only milk, you see May’s name with milk. The list includes matches from extras. At the counter
+you see the same list without the table heading. With no matches, the dish carries no warning.
+
 Look for **For Alex** and read the full list under **Allergies**. **Sent anyway** means the
 waiter confirmed the same clash for Alex, including the specific kinds of nuts or cereals.
 A clash can still exist without that label. For example, an extra might have changed since
@@ -60,8 +64,8 @@ line shows its published allergens when the ticket was made; a reprint reads the
 ## Read and acknowledge a correction {#corrections}
 
 If the waiter changes instructions for a dish your station still has to prepare or hand over,
-you receive an **Allergy changed** notice with the new block. Removing the assignment, deleting
-its guest or choosing No allergies produces **Allergy removed** instead. Configured station
+you receive an **Allergy changed** notice with the new block. If you remove an assignment, the dish becomes shared.
+You receive **Allergy removed** when no warning remains. Configured station
 printers receive a correction slip as well.
 
 Adding or removing an extra, or correcting a dish's allergens with **Patch live menu**, can change a

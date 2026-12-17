@@ -39,6 +39,7 @@ import {
   readNamesOnPaper,
 } from "./kitchen-ticket-moves.js";
 import { readPartiesSentWork } from "./kitchen-ticket-paper.js";
+import { refreshSharedWarnings } from "./kitchen-allergy.js";
 import { inheritKitchenNote } from "./order-kitchen-note.js";
 import { regroupBills } from "./set-menu-regroup.js";
 import { refuseOrderOverSimplifiedLimit, totalBeforeEdit } from "./stored-order-lines.js";
@@ -346,6 +347,7 @@ export async function combineParties(
     .set({ state: "closed", closedAt: at, closedBy: args.operatorId, mergedIntoPartyId: into })
     .where(eq(parties.id, from));
   await closePartyTables(tx, from);
+  await refreshSharedWarnings(tx, cfg, { partyId: into });
 }
 
 export interface SplitGuestCounts {

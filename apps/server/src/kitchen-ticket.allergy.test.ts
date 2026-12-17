@@ -86,6 +86,19 @@ function expectArea(bytes: Uint8Array, width: number) {
   ]);
 }
 
+it("separates table and Counter warnings even when the same guests clash", () => {
+  const guests = [
+    { who: "May", clashes: { milk: {} }, labels: { en: ["Milk"], es: [ALLERGEN_NAMES.milk.es] } },
+  ];
+  const items = [true, false].map((forTable) => ({ ...item, allergy: { forTable, guests } }));
+  expect(arrangeTicketItems(items, "combined")).toHaveLength(2);
+  const text = words(
+    printedLines(formatKitchenTicket({ ...ticket(), items }, layouts[0]!, TEST_TIME_ZONE)),
+  );
+  expect(text.match(/FOR THE TABLE/g)).toHaveLength(1);
+  expect(text.match(/ALLERGIES: May: MILK/g)).toHaveLength(2);
+});
+
 describe.each(layouts)("A669 paper $paperWidth $resolution", (layout) => {
   it("prints the guest block after dish details and before the next dish", () => {
     const bytes = formatKitchenTicket(

@@ -815,7 +815,7 @@ const cardOf = async (by: PassActor, groupId: string) =>
 
 const mover = (venue: Venue) => ({ deviceId: venue.cfg.origin.deviceId, personId: OPERATOR });
 
-const ORIGINAL: KitchenAllergyBlock = {
+const ORIGINAL: Extract<KitchenAllergyBlock, { who: string }> = {
   who: "Window guest",
   allergens: { milk: {} },
   note: "Separate pan",
@@ -825,7 +825,11 @@ const ORIGINAL: KitchenAllergyBlock = {
     es: { avoids: [ALLERGEN_NAMES.milk.es], clashes: [] },
   },
 };
-const CURRENT: KitchenAllergyBlock = { ...ORIGINAL, who: "Corrected guest", note: "New tools" };
+const CURRENT: Extract<KitchenAllergyBlock, { who: string }> = {
+  ...ORIGINAL,
+  who: "Corrected guest",
+  note: "New tools",
+};
 
 describe("A773 pass release: paper", () => {
   it("prints once at each of a waiting station's printers, and only at the release", async () => {
@@ -940,7 +944,7 @@ describe("A773 pass release: paper", () => {
     });
     const p = await seat(v, await v.table("Allergy"));
     const submit = (
-      guests: { who: string; allergens: KitchenAllergyBlock["allergens"]; note: string }[],
+      guests: { who: string; allergens: typeof ORIGINAL.allergens; note: string }[],
     ) =>
       inTx(v, async (tx) =>
         submitGroups(tx, v.cfg, p.partyId, {

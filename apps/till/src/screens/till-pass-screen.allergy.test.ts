@@ -5,7 +5,7 @@ import { currentLocale, fill, setLocale, t } from "../i18n/t.js";
 import { catalanKitchen, galicianKitchen, valencianKitchen } from "../i18n/strings/kitchen.js";
 import { cleanupWidgets, expectNoA11yViolations, mountWidget } from "../widgets/test-helpers.js";
 import type { TillPassBoard } from "../widgets/pass-board.js";
-import { allergyBlock, allergyBoard } from "../../test/kitchen-allergy-fixtures.js";
+import { sharedWarning, allergyBlock, allergyBoard } from "../../test/kitchen-allergy-fixtures.js";
 import { passCard, passItem } from "../../test/pass-board-fixtures.js";
 import type { TillPassScreen } from "./till-pass-screen.js";
 import "./till-pass-screen.js";
@@ -53,6 +53,16 @@ async function mount(mode: Mode, board: PassBoard, theme: "light" | "dark" = "li
 }
 
 describe("A669 boards pass", () => {
+  it("lists only the matching allergens per guest on a shared dish", async () => {
+    setLocale("en");
+    const board = allergyBoard();
+    board.inProgress[0]!.items[0]!.allergy = { ...sharedWarning, forTable: false };
+    const { root } = await mount("pass", board);
+    const text = root().querySelector('[data-item="ticked"] [data-kitchen-allergy]')!.textContent;
+    expect(text).not.toContain("For the table");
+    expect(text).toContain("May: milk");
+    expect(text).toContain("Tom: eggs");
+  });
   it("names the allergy for staff viewing Pass in Galician", async () => {
     setLocale("gl-ES");
     const { root } = await mount("monitor", allergyBoard());
