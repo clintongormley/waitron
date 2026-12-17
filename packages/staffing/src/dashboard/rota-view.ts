@@ -10,6 +10,7 @@ import { QueryController, codeMessage, codeOf, currentLocale } from "@waitron/da
 import { businessDayAt, formatDayNumber, formatWeekday } from "@waitron/shared";
 import {
   baseStyles,
+  ListRefusalActions,
   HorizontalSwipe,
   periodStepper,
   periodStepperStyles,
@@ -80,6 +81,7 @@ function businessDayNow(read: RotaWeek): string {
 export class RotaView extends LitElement {
   static override styles = [
     baseStyles,
+    ListRefusalActions.styles,
     emptyReadMessageStyles,
     firstReadNoticeBaseStyles,
     periodStepperStyles,
@@ -319,8 +321,14 @@ export class RotaView extends LitElement {
     // pass, which the browser reports as a resize loop.
     this.#narrowing = requestAnimationFrame(() => (this.narrow = narrow));
   });
+  readonly #refusals = new ListRefusalActions(this, ".head", () => {
+    this.actionError = "";
+    this.changingError = "";
+  });
   #placeNotice() {
-    const notice = this.querySelector<HTMLElement>(".list-refusal");
+    const notice =
+      this.renderRoot.querySelector<HTMLElement>(".list-refusal") ??
+      this.querySelector<HTMLElement>(".list-refusal");
     if (!notice) return;
     const grid = this.renderRoot.querySelector("rota-day, rota-by-person, rota-by-area");
     const heading = grid?.shadowRoot?.querySelector("[data-day-head]");
@@ -548,6 +556,7 @@ export class RotaView extends LitElement {
     return undefined;
   }
   override updated() {
+    this.#placeNotice();
     const popup = this.renderRoot.querySelector("rota-popup");
     const pick = this.#pick();
     if (!pick) {
@@ -983,10 +992,9 @@ export class RotaView extends LitElement {
         >${attention?.words ?? ""}</span
       >
       ${this.swapNotice ? html`<p class="swap" role="status" data-test="swap-notice">${tf(this.swapNotice === 1 ? "staffing.rota.open_swap_one" : "staffing.rota.open_swaps", { count: String(this.swapNotice) })}</p>` : nothing}
-      ${this.changingError ? html`<p role="alert">${this.changingError}</p>` : nothing}
       ${this.warningsError ? html`<p role="alert">${this.warningsError}</p>` : nothing}
       ${this.loadError ? html`<p class="error" role="alert" data-test="load-error">${this.loadError}</p>` : nothing}
-      ${this.actionError && !this.#pick() ? html`<p class="error" role="alert" data-test="fill-error">${this.actionError}</p>` : nothing}
+      ${this.#refusals.render(this.changingError || (this.#pick() ? "" : this.actionError), t("staffing.role.close_notice"))}
       ${
         read && setup
           ? rotaSetupSteps(read, setup, {

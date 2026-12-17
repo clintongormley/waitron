@@ -461,8 +461,10 @@ describe("links into the painter", () => {
     await userEvent.click(confirm);
 
     await expect.poll(() => el.shadowRoot!.querySelector("season-delete-dialog")).toBeNull();
-    expect(el.shadowRoot!.querySelector('[role="alert"]')?.textContent).toBe(
-      "This season no longer exists.",
+    const alert = el.shadowRoot!.querySelector("wt-banner");
+    expect(alert?.message).toBe("This season no longer exists.");
+    expect(alert!.closest(".list-refusal")?.previousElementSibling).toBe(
+      el.shadowRoot!.querySelector(".title"),
     );
     expect(save).toHaveBeenCalledExactlyOnceWith({ save: [], delete: ["spring"] }, 4);
     await expect
@@ -948,7 +950,7 @@ describe("leaving a painter with edits", () => {
       await settle(painter);
       expect(painterOf(el)).toBe(painter);
       expect(painter.edited()).toEqual({ departments: [], zones: [] });
-      expect(frame(painter).refusal).toBe(`${name} was removed; its changes were dropped.`);
+      expect(frame(painter).notice).toBe(`${name} was removed; its changes were dropped.`);
     },
   );
 
@@ -979,7 +981,7 @@ describe("leaving a painter with edits", () => {
       await settle(painter);
       expect(painter.seasonId).toBe("spring");
       expect(painter.edited()).toEqual({ departments: [], zones: [] });
-      expect(frame(painter).refusal).toBe("Winter was removed; its changes were dropped.");
+      expect(frame(painter).notice).toBe("Winter was removed; its changes were dropped.");
       await app.updateComplete;
       expect(
         app.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-unsaved-changes"]>(

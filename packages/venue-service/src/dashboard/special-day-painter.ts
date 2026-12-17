@@ -4,6 +4,7 @@ import { cutoverForBusinessDay, formatAbsoluteDate, formatWeekday } from "@waitr
 import { codeOf, currentLocale } from "@waitron/dashboard-kit";
 import {
   baseStyles,
+  fieldFeedbackStyles,
   bottomMessage,
   draftScopeFor,
   FormFeedback,
@@ -253,6 +254,7 @@ const columnLabel = (date: LocalDate) =>
 export class SpecialDayPainter extends LitElement {
   static override styles = [
     baseStyles,
+    fieldFeedbackStyles,
     emptyReadMessageStyles,
     firstReadNoticeBaseStyles,
     periodColourStyles,
@@ -323,13 +325,6 @@ export class SpecialDayPainter extends LitElement {
       }
       p {
         margin: 0;
-      }
-      .notice {
-        color: var(--wt-color-text-muted);
-        font-size: var(--wt-font-size-sm);
-      }
-      .error {
-        color: var(--wt-color-danger);
       }
       .closure-ticks {
         display: flex;
@@ -813,7 +808,7 @@ export class SpecialDayPainter extends LitElement {
     this.scope?.commit(copyDraft(this.baseline));
   }
   /** An edited owner's paint goes back to its saved state when the owner is gone from `this.model`
-   *  or no longer active, and the notice beside Save names it. True when it dropped any. */
+   *  or no longer active, and the notice names it. True when it dropped any. */
   private dropUnpaintable(previous: Model): boolean {
     const paintable = new Set(
       this.model.departments
@@ -1459,7 +1454,7 @@ export class SpecialDayPainter extends LitElement {
     const shut = this.closedDates();
     const notices = html`${
       this.seasonFailed
-        ? html`<p class="notice error" role="status" data-test="season-error">
+        ? html`<p class="error" role="status" data-test="season-error">
             ${t("special.season_error")}
           </p>`
         : nothing
@@ -1623,12 +1618,6 @@ export class SpecialDayPainter extends LitElement {
         : format("painter.special_day_undated", { name });
     }
     return t(this.specialDayId === null ? "special.new" : "special.edit");
-  }
-  private message(): string {
-    if (this.refused && this.refused.field !== "repeatsYearly") return this.refused.message;
-    return this.loadFailed
-      ? t("special.load_error")
-      : bottomMessage(this.notice, this.vacated ? t("special.replacement_pending") : "");
   }
 
   private panel(locked: boolean) {
@@ -1809,7 +1798,8 @@ export class SpecialDayPainter extends LitElement {
           !this.blocked()
         }
         .busy=${this.saving}
-        .refusal=${this.message()}
+        .refusal=${this.refused?.field === "repeatsYearly" ? "" : (this.refused?.message ?? "")}
+        .notice=${this.loadFailed ? t("special.load_error") : bottomMessage(this.notice, this.vacated ? t("special.replacement_pending") : "")}
         .readOnly=${this.readOnly}
         @painter-save=${() => void this.save()}
         @painter-close=${() => {

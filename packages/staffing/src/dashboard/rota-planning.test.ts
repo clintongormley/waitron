@@ -306,7 +306,9 @@ describe("planning request failures", () => {
     });
     click(el.shadowRoot!, "[data-test=change-week]");
     await vi.waitFor(() =>
-      expect(el.shadowRoot!.textContent).toContain("Could not change this week"),
+      expect(el.shadowRoot!.querySelector("wt-banner")?.message).toContain(
+        "Could not change this week",
+      ),
     );
     refuse = false;
     click(el.shadowRoot!, "[data-test=change-week]");

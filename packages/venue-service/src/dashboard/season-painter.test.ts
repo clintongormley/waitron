@@ -742,7 +742,7 @@ it("a refresh that removes the open season drops its edits, says so beside Save 
   };
   await settle(painter);
   expect(frame(painter).heading).toBe("Spring: standard week");
-  expect(frame(painter).refusal).toBe("Winter was removed; its changes were dropped.");
+  expect(frame(painter).notice).toBe("Winter was removed; its changes were dropped.");
   expect(frame(painter).dirty).toBe(false);
   expect(painter.edited()).toEqual({ departments: [], zones: [] });
   expect(navigations).toEqual([{ seasonId: "spring", departmentId: "d1", zoneId: null }]);
@@ -764,7 +764,7 @@ it("a refresh that removes an edited zone drops only that zone's edits, with a n
     ],
   };
   await settle(painter);
-  expect(frame(painter).refusal).toBe("Terrace was removed; its changes were dropped.");
+  expect(frame(painter).notice).toBe("Terrace was removed; its changes were dropped.");
   expect(painter.edited()).toEqual({ departments: ["d1"], zones: [] });
   expect(frame(painter).dirty).toBe(true);
 });
@@ -782,7 +782,7 @@ it("a refresh that makes an edited department inactive drops its edits, and noth
     ),
   };
   await settle(painter);
-  expect(frame(painter).refusal).toBe("Bar is no longer active; its changes were dropped.");
+  expect(frame(painter).notice).toBe("Bar is no longer active; its changes were dropped.");
   expect(painter.edited()).toEqual({ departments: [], zones: [] });
   expect(frame(painter).dirty).toBe(false);
   expect(frame(painter).heading).toBe("Winter: standard week");
@@ -924,7 +924,7 @@ it("a refresh that removes the open season of a clean painter moves on without a
   };
   await settle(painter);
   expect(frame(painter).heading).toBe("Spring: standard week");
-  expect(frame(painter).refusal).toBe("");
+  expect(frame(painter).notice).toBe("");
   expect(frame(painter).dirty).toBe(false);
 });
 
@@ -1126,7 +1126,7 @@ it("a refresh that removes two edited zones names both in one notice", async () 
     departments: [{ ...next.departments[0]!, zones: [] }, ...next.departments.slice(1)],
   };
   await settle(painter);
-  expect(frame(painter).refusal).toBe(
+  expect(frame(painter).notice).toBe(
     "Dining room and Terrace were removed; their changes were dropped.",
   );
   expect(painter.edited()).toEqual({ departments: [], zones: [] });

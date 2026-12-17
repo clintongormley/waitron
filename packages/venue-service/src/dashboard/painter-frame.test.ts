@@ -135,7 +135,7 @@ test("a phone footer keeps the refusal above Save and both buttons below the scr
     const before = save(frame).getBoundingClientRect();
     const error = part(frame, '[role="alert"]');
     expect(before.top).toBeGreaterThanOrEqual(grid.getBoundingClientRect().bottom);
-    expect(error.getBoundingClientRect().bottom).toBeLessThanOrEqual(before.top);
+    expect(before.top - error.getBoundingClientRect().bottom).toBe(12);
     expect(error.textContent).toBe("Try saving again.");
     expect(cancel(frame).getBoundingClientRect().top).toBe(before.top);
     expect(before.bottom).toBeLessThanOrEqual(window.innerHeight);
@@ -218,6 +218,7 @@ test("a refusal shows beside Save", async () => {
   frame.refusal = "The change could not be saved.";
   await frame.updateComplete;
   const message = part(frame, "[data-error]");
+  expect(message.matches("header > .form-message")).toBe(true);
   expect(message.getAttribute("role")).toBe("alert");
   expect(message.textContent?.trim()).toBe("The change could not be saved.");
   const said = message.getBoundingClientRect();

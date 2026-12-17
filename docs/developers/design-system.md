@@ -2484,6 +2484,10 @@ follows it too (A762 plan, Decision 10). Nothing guards it across screens. A sec
 directly before that line, or let the row take the full width while it has a message. The sign-in screens put their own way in outside `wt-form-actions`; see
 "Dashboard authentication".
 
+In `painter-frame`, pass a failed Save in `refusal` and refresh information in `notice`.
+The frame shows the notice in the header. It draws the refusal with `formMessage` under the
+top bar or, when the buttons move to the phone footer, directly above them.
+
 Outside a dialog's footer, the row stays at the bottom of whatever scrolls while the form above it
 scrolls, its message included (owner, 2026-11-14, A1530). It sits on an opaque background read from
 `--wt-form-actions-surface`, which a container sets to the colour it paints. The row moves only

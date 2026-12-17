@@ -765,7 +765,8 @@ export class SeasonPainter extends LitElement {
         .coordinator=${this.coordinator}
         .dirty=${this.scope?.isDirty() ?? false}
         .busy=${this.saving}
-        .refusal=${this.refused?.message ?? this.notice}
+        .refusal=${this.refused?.message ?? ""}
+        .notice=${this.refused ? "" : this.notice}
         .readOnly=${this.readOnly}
         @painter-save=${() => void this.save()}
         @painter-close=${() => {

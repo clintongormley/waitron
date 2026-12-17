@@ -199,7 +199,7 @@ it("a new day whose only edit a refresh drops no longer asks before leaving", as
   app.requestUpdate();
   await app.updateComplete;
   await settle(painter);
-  expect(frame(painter).refusal).toBe("Old bar is no longer active; its changes were dropped.");
+  expect(frame(painter).notice).toBe("Old bar is no longer active; its changes were dropped.");
   expect(unload()).toBe(false);
 });
 

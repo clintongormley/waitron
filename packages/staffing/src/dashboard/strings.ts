@@ -240,8 +240,7 @@ const en = {
   "staffing.grid.delete": "Delete",
   "staffing.grid.people_one": "1 person",
   "staffing.grid.people_other": "{count} people",
-  "staffing.painter.crosses_start":
-    "Change this block so it does not cross the {time} business-day start.",
+  "staffing.painter.crosses_start": "This block crosses the {time} business-day start.",
   "staffing.painter.fix_blocks": "Staffing blocks cross the start of the working day in {areas}.",
   "staffing.painter.start_changes": "The business day starts at {time} from {date}.",
   "staffing.painter.heading": "Staffing",
@@ -255,7 +254,7 @@ const en = {
     "Shaded: when {station} gets orders, one lane per department that sends it dishes",
   "staffing.grid.closed": "Closed",
   "staffing.grid.copy_crosses_start":
-    "The copied blocks do not fit the business-day start on {date}. Paint that date separately.",
+    "The copied blocks do not fit the business-day start on {date}.",
   "staffing.grid.no_orders": "Closed",
   "staffing.painter.previous_season": "Previous season",
   "staffing.painter.next_season": "Next season",
@@ -519,8 +518,7 @@ const es: Record<keyof typeof en, string> = {
   "staffing.grid.delete": "Eliminar",
   "staffing.grid.people_one": "1 persona",
   "staffing.grid.people_other": "{count} personas",
-  "staffing.painter.crosses_start":
-    "Cambia este bloque para que no cruce el inicio del día de trabajo a las {time}.",
+  "staffing.painter.crosses_start": "Este bloque cruza el inicio de la jornada a las {time}.",
   "staffing.painter.fix_blocks":
     "Hay bloques de personal que cruzan el inicio del día de trabajo en {areas}.",
   "staffing.painter.start_changes": "El día de trabajo empieza a las {time} desde el {date}.",
@@ -536,7 +534,7 @@ const es: Record<keyof typeof en, string> = {
     "Sombreado: cuándo recibe pedidos {station}, un carril por cada departamento que le envía platos",
   "staffing.grid.closed": "Cerrado",
   "staffing.grid.copy_crosses_start":
-    "Los bloques que quieres copiar no encajan con el inicio de la jornada del {date}. Pinta ese día por separado.",
+    "Los bloques que quieres copiar no encajan con el inicio de la jornada del {date}.",
   "staffing.grid.no_orders": "Cerrada",
   "staffing.painter.previous_season": "Temporada anterior",
   "staffing.painter.next_season": "Temporada siguiente",
@@ -799,8 +797,7 @@ const gl: Record<keyof typeof en, string> = {
   "staffing.grid.delete": "Elimina",
   "staffing.grid.people_one": "1 persoa",
   "staffing.grid.people_other": "{count} persoas",
-  "staffing.painter.crosses_start":
-    "Axusta este bloque para que non atravese o inicio da xornada ás {time}.",
+  "staffing.painter.crosses_start": "Este bloque atravesa o inicio da xornada ás {time}.",
   "staffing.painter.fix_blocks":
     "Hai bloques de persoal que cruzan o inicio da xornada en {areas}.",
   "staffing.painter.start_changes": "A partir de {date}, a xornada comeza ás {time}.",

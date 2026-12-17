@@ -228,6 +228,7 @@ describe("a day's open slots", () => {
     expect(root.querySelector("[role=alert]")).toBeNull();
     el.error = "Could not fill the slot. Try again.";
     await el.updateComplete;
+    expect(root.querySelector(".form-message + [data-test=another-shift]")).toBeTruthy();
     expect(root.querySelector("[role=alert]")!.textContent).toBe(
       "Could not fill the slot. Try again.",
     );
