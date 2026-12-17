@@ -919,6 +919,28 @@ it("asks for the other master key after the box refused this one", async () => {
   expect(await bottomOf(el)).toBe("1 field is not valid.");
 });
 
+it("a refusal without a key name marks the key until it is replaced and Restore succeeds", async () => {
+  const prepare = fakeBox();
+  prepare.mockRejectedValueOnce({ code: "promotion.break_glass_invalid", params: {}, status: 403 });
+  const { el } = await mount({ prepare, kept: true });
+  const confirmed = confirmations(el);
+  await press(el, "restore");
+  await vi.waitFor(() =>
+    expect(q<WtMasterKeyInput>(el, "wt-master-key-input")?.error).toBe(
+      t("restore.check.master_key"),
+    ),
+  );
+  expect(confirmed).toEqual([]);
+  expect(restoreDisabled(el)).toBe(true);
+  await typeMasterKey(el, OTHER_KEY);
+  await el.updateComplete;
+  expect(q<WtMasterKeyInput>(el, "wt-master-key-input")!.error).toBe("");
+  expect(restoreDisabled(el)).toBe(false);
+  await press(el, "restore");
+  await vi.waitFor(() => expect(confirmed).toHaveLength(1));
+  expect(confirmed[0]!.credentials).toMatchObject({ nodeRecoverySecret: OTHER_KEY });
+});
+
 it("a second press while the old box is being checked starts nothing more", async () => {
   const { checkSource, answer } = heldCheck();
   const prepare = fakeBox();

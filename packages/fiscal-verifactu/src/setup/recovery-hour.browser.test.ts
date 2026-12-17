@@ -1,7 +1,7 @@
 import { afterEach, expect, it, vi } from "vitest";
-import { page, userEvent } from "vitest/browser";
-import { applyTokens, LeaveController } from "@waitron/ui";
-import { LitElement, html } from "lit";
+import { userEvent } from "vitest/browser";
+import { applyTokens } from "@waitron/ui";
+import type { LitElement } from "lit";
 import type { Mock } from "vitest";
 import type {
   ModuleRecoveryEntry,
@@ -9,7 +9,6 @@ import type {
 } from "@waitron/module/src/setup-contract.js";
 import { FISCAL_SETUP } from "./first-fiscal-screen.js";
 import { recoveryHourStrings } from "./recovery-hour-words.js";
-import { encodeMasterKeyCode } from "@waitron/shared";
 import {
   MASTER_KEY,
   binding,
@@ -25,12 +24,9 @@ afterEach(() => {
   hosts.splice(0).forEach((host) => host.remove());
   vi.restoreAllMocks();
 });
-async function mount(
+async function mountRestore(
   prepare: Mock<(request: { proposal: unknown }) => Promise<unknown>> = fakeBox(),
-  extra: { boxAddress?: string } & (
-    | { masterKey?: string; confirmed?: undefined }
-    | { masterKey: string; confirmed: { oldBoxGone: boolean; soleRecovery: boolean } }
-  ) = {},
+  extra: { boxAddress?: string } = {},
 ) {
   const factory = FISCAL_SETUP.createRecovery;
   expect(factory, "the fiscal contribution offers an hour recovery form").toBeTypeOf("function");
@@ -43,54 +39,19 @@ async function mount(
     selection: { ...selection },
     binding: { ...binding },
     prepare,
+    masterKey: MASTER_KEY,
+    confirmed: { oldBoxGone: true, soleRecovery: true },
     ...extra,
   }) as Entry;
   host.append(el);
   await el.updateComplete;
   return { el, prepare, host };
 }
-function mountRestore(
-  prepare: Mock<(request: { proposal: unknown }) => Promise<unknown>> = fakeBox(),
-  extra: { boxAddress?: string } = {},
-) {
-  return mount(prepare, {
-    ...extra,
-    masterKey: MASTER_KEY,
-    confirmed: { oldBoxGone: true, soleRecovery: true },
-  });
-}
 function check(el: LitElement, name: string, value = true) {
   const input = el.shadowRoot!.querySelector<HTMLInputElement>(`input[name="${name}"]`);
   expect(input, `visible ${name} declaration`).not.toBeNull();
   input!.checked = value;
   input!.dispatchEvent(new Event("change", { bubbles: true }));
-}
-/** The master-key field's own text field, whose `error` is the line drawn under it. */
-async function keyInput(el: Entry) {
-  const key = el.shadowRoot!.querySelector<LitElement>("wt-master-key-input")!;
-  await key.updateComplete;
-  const field = key.shadowRoot!.querySelector<LitElement & { error: string }>(
-    '[name="master-key"]',
-  )!;
-  await field.updateComplete;
-  return field;
-}
-async function typeKey(el: Entry, value: string) {
-  const field = await keyInput(el);
-  const input = field.shadowRoot!.querySelector<HTMLInputElement>("input")!;
-  input.value = value;
-  input.dispatchEvent(new Event("input", { bubbles: true, composed: true }));
-}
-async function enterKey(el: Entry) {
-  await typeKey(el, MASTER_KEY.replaceAll(" ", "").toLowerCase());
-}
-/** The key, both statements and the details tick, which on their own send nothing. */
-async function fill(el: Entry) {
-  await enterKey(el);
-  check(el, "recovery-old-box-stopped");
-  check(el, "recovery-sole-operation");
-  check(el, "recovery-details-confirmed");
-  await el.updateComplete;
 }
 /** The page's one button's words, or undefined when it draws none. */
 const action = (el: LitElement) =>
@@ -102,10 +63,6 @@ async function proceed(el: LitElement) {
   });
   await userEvent.click(button(el, "compare"));
   await el.updateComplete;
-}
-async function ready(el: Entry) {
-  await fill(el);
-  await proceed(el);
 }
 function button(el: LitElement, name: string) {
   const value = el.shadowRoot!.querySelector<HTMLElement & { disabled: boolean }>(
@@ -173,22 +130,6 @@ function scripted(answers: unknown[] = [selected]) {
   });
   return { state, prepare };
 }
-it("explains why restore is held when all recovery fields are filled before the time check", async () => {
-  const { el, prepare } = await mount();
-  const invalid = vi.fn();
-  el.addEventListener("recovery-invalid", (event) => invalid((event as CustomEvent).detail));
-  expect(el.readCredentials()).toBeNull();
-  expect(invalid).toHaveBeenLastCalledWith({ invalid: true, invalidCount: 4 });
-  await fill(el);
-  expect(el.readCredentials()).toBeNull();
-  expect(invalid).toHaveBeenLastCalledWith({ invalid: true, invalidCount: 0 });
-  await el.updateComplete;
-  expect(el.shadowRoot!.querySelector("wt-form-actions")!.error).toBe(
-    "The recovery time check is incomplete.",
-  );
-  expect(prepare).not.toHaveBeenCalled();
-});
-
 it("sends the reviewed key and both declarations before selecting automatically", async () => {
   const { el, prepare } = await mountRestore();
   expect(el.shadowRoot!.querySelector("wt-textarea")).toBeNull();
@@ -226,55 +167,19 @@ it("sends the reviewed key and both declarations before selecting automatically"
   expect(el.shadowRoot!.textContent).not.toContain(MASTER_KEY);
 });
 it.each([
-  ["the old box has stopped", "recovery-old-box-stopped", "recovery-sole-operation"],
-  ["this is the only restore", "recovery-sole-operation", "recovery-old-box-stopped"],
-])(
-  "with the key and the details tick in, Proceed needs the statement that %s, and a press without it sends nothing",
-  async (_what, missing, given) => {
-    const { el, prepare } = await mount();
-    fakeClock();
-    try {
-      await enterKey(el);
-      check(el, "recovery-details-confirmed");
-      check(el, given);
-      await el.updateComplete;
-      const compare = button(el, "compare");
-      await (compare as unknown as LitElement).updateComplete;
-      expect(action(el)).toBe("Proceed");
-      expect(compare.disabled).toBe(true);
-      compare.shadowRoot!.querySelector("button")!.click();
-      vi.advanceTimersByTime(200_000);
-      await new Promise((resolve) => setTimeout(resolve, 0));
-      await el.updateComplete;
-      expect(prepare).not.toHaveBeenCalled();
-      check(el, missing);
-      await el.updateComplete;
-      expect(button(el, "compare").disabled).toBe(false);
-      expect(prepare).not.toHaveBeenCalled();
-    } finally {
-      vi.useRealTimers();
-    }
-  },
-);
-it.each([
   ["en", "These details are correct."],
   ["es", "Estos datos son correctos."],
 ] as const)(
-  "%s: Proceed also needs the details tick, and ticking it sends nothing",
+  "%s: handover Proceed needs the details tick, and ticking it sends nothing",
   async (locale, words) => {
-    const { el, prepare } = await mount();
-    el.locale = locale;
-    await el.updateComplete;
+    const prepare = answering(clock);
+    const el = await mountPromotion(prepare, "controlled", { locale });
     const tick = el.shadowRoot!.querySelector<HTMLInputElement>(
       'input[name="recovery-details-confirmed"]',
     )!;
     expect(tick.closest("label")!.textContent!.replace(/\s+/g, " ").trim()).toBe(`${words} *`);
-    await enterKey(el);
-    check(el, "recovery-old-box-stopped");
-    check(el, "recovery-sole-operation");
-    await el.updateComplete;
     expect(button(el, "compare").disabled).toBe(true);
-    expect(el.readCredentials()).toBeNull();
+    expect(el.readOperation()).toBeNull();
     check(el, "recovery-details-confirmed");
     await el.updateComplete;
     expect(button(el, "compare").disabled).toBe(false);
@@ -284,151 +189,16 @@ it.each([
     expect(prepare).not.toHaveBeenCalled();
   },
 );
-it("the key, both statements and the details tick send nothing until Proceed", async () => {
-  const { prepare } = scripted();
-  const { el } = await mount(prepare);
-  fakeClock();
-  try {
-    await fill(el);
-    vi.advanceTimersByTime(200_000);
-    await new Promise((resolve) => setTimeout(resolve, 0));
-    await el.updateComplete;
-    expect(prepare).not.toHaveBeenCalled();
-    await proceed(el);
-    await vi.waitFor(() => expect(selects(prepare)).toHaveLength(1));
-    await vi.waitFor(() => expect(el.readCredentials()).not.toBeNull());
-  } finally {
-    vi.useRealTimers();
-  }
-});
-const statement = (el: LitElement, name: string) =>
-  el
-    .shadowRoot!.querySelector(`input[name="${name}"]`)
-    ?.closest("label")
-    ?.textContent?.replace(/\s+/g, " ")
-    .trim();
-it.each([
-  ["en", "The old box has been shut down. *", "I am the only person recovering this venue. *"],
-  ["es", "El servidor anterior se ha apagado. *", "Soy la única persona recuperando este local. *"],
-] as const)(
-  "%s: the statements say the old box has been shut down and name this venue, and no line says new series will be made",
-  async (locale, stopped, sole) => {
-    const { prepare } = scripted([
-      { status: "waiting", targetMs: instant + 84_000, remainingMs: 84_000 },
-      selected,
-    ]);
-    const { el } = await mount(prepare);
-    el.locale = locale;
-    await el.updateComplete;
-    fakeClock();
-    try {
-      expect(statement(el, "recovery-old-box-stopped")).toBe(stopped);
-      expect(statement(el, "recovery-sole-operation")).toBe(sole);
-      await fill(el);
-      expect(text(el)).not.toContain("invoice series for this box");
-      expect(text(el)).not.toContain("series de facturas nuevas para este servidor");
-      await proceed(el);
-      await vi.waitFor(() => expect(remaining(el)).toBe("1:24"));
-      expect(text(el)).not.toContain("invoice series for this box");
-      expect(text(el)).not.toContain("series de facturas nuevas para este servidor");
-    } finally {
-      vi.useRealTimers();
-    }
-  },
-);
-it("Clear hides an empty master key the person chose to show, so the next one typed is hidden", async () => {
-  const { el } = await mount();
-  const input = (await keyInput(el)).shadowRoot!.querySelector<HTMLInputElement>("input")!;
-  await page.getByRole("button", { name: "Show key", exact: true }).click();
-  expect(input.type).toBe("text");
-  await userEvent.click(button(el, "clear"));
-  await keyInput(el);
-  expect(input.type).toBe("password");
-  input.focus();
-  await userEvent.keyboard("8");
-  await keyInput(el);
-  expect(input.value).toBe("8");
-  expect(input.type).toBe("password");
-});
-/** The key the box names, which is not the previewed backup's (`2026-10-17 · K7QX`). */
-const REFUSED_NAME = "2026-11-02 · QZJV";
-const REFUSED_KEY = {
-  code: "promotion.break_glass_invalid",
-  params: { keyName: REFUSED_NAME },
-  status: 403,
-};
-const WRONG_KEY = `Wrong master key. The expected key is dated ${REFUSED_NAME}.`;
-/** The words under the printed key's own field. */
-async function keyFieldError(el: Entry) {
-  await el.updateComplete;
-  return (await keyInput(el)).error;
-}
-/** Proceed's enabled state, read on the host and on the native button inside it. */
-async function proceedEnabled(el: Entry) {
-  await el.updateComplete;
-  const compare = button(el, "compare");
-  await (compare as unknown as LitElement).updateComplete;
-  expect(action(el)).toBe("Proceed");
-  const native = compare.shadowRoot!.querySelector("button")!.disabled;
-  expect(native).toBe(compare.disabled);
-  return !compare.disabled;
-}
-it("after the box refuses the key, Proceed stays enabled, and pressing it sends the key again and makes the series", async () => {
-  const { prepare } = scripted();
-  prepare.mockImplementationOnce(async () => {
-    throw REFUSED_KEY;
-  });
-  const { el } = await mount(prepare);
-  await ready(el);
-  await vi.waitFor(async () => expect(await keyFieldError(el)).toBe(WRONG_KEY));
-  expect(await proceedEnabled(el)).toBe(true);
-  expect(prepare).toHaveBeenCalledTimes(1);
-  await userEvent.click(button(el, "compare"));
-  await vi.waitFor(() => expect(selects(prepare)).toHaveLength(1));
-  await vi.waitFor(() => expect(el.readCredentials()).not.toBeNull());
-  expect(actionsOf(prepare)).toEqual([
-    "clock-challenge",
-    "clock-challenge",
-    "compare-clocks",
-    "select",
-  ]);
-});
-it.each([
-  ["a statement", "recovery-sole-operation"],
-  ["the details tick", "recovery-details-confirmed"],
-])(
-  "after the box refuses the key, unticking %s disables Proceed and ticking it again enables it, and the key's error stays under the key until the key changes",
-  async (_what, name) => {
-    const { prepare } = scripted();
-    prepare.mockImplementation(async () => {
-      throw REFUSED_KEY;
-    });
-    const { el } = await mount(prepare);
-    await ready(el);
-    await vi.waitFor(async () => expect(await keyFieldError(el)).toBe(WRONG_KEY));
-    expect(await proceedEnabled(el)).toBe(true);
-    check(el, name, false);
-    expect(await proceedEnabled(el)).toBe(false);
-    expect(await keyFieldError(el)).toBe(WRONG_KEY);
-    check(el, name, true);
-    expect(await proceedEnabled(el)).toBe(true);
-    expect(await keyFieldError(el)).toBe(WRONG_KEY);
-    expect(prepare).toHaveBeenCalledTimes(1);
-    await userEvent.click(button(el, "compare"));
-    await vi.waitFor(() => expect(prepare).toHaveBeenCalledTimes(2));
-    await vi.waitFor(async () => expect(await keyFieldError(el)).toBe(WRONG_KEY));
-    await enterKey(el);
-    expect(await keyFieldError(el)).toBe("");
-    expect(await proceedEnabled(el)).toBe(true);
-    expect(prepare).toHaveBeenCalledTimes(2);
-  },
-);
-it("while Proceed's request is sent, Proceed stays on screen in its own colour, busy, and a second press sends nothing", async () => {
-  const { state, prepare } = scripted();
+it("during handover, while Proceed's request is sent, Proceed stays on screen in its own colour, busy, and a second press sends nothing", async () => {
   let release!: () => void;
-  state.hold = new Promise<void>((resolve) => (release = resolve));
-  const { el } = await mount(prepare);
-  await ready(el);
+  const held = new Promise<void>((resolve) => (release = resolve));
+  const prepare = answering(clock, async () => {
+    await held;
+    return promotionSelected;
+  });
+  const el = await mountPromotion(prepare);
+  check(el, "recovery-details-confirmed");
+  await proceed(el);
   const compare = button(el, "compare") as HTMLElement & {
     disabled: boolean;
     loading: boolean;
@@ -442,10 +212,10 @@ it("while Proceed's request is sent, Proceed stays on screen in its own colour, 
   expect(compare.shadowRoot!.querySelector("button")!.getAttribute("aria-busy")).toBe("true");
   compare.click();
   await el.updateComplete;
-  expect(actionsOf(prepare)).toEqual(["clock-challenge", "compare-clocks"]);
+  expect(promotionActions(prepare)).toEqual(["clock-challenge", "compare-clocks", "select"]);
   release();
-  await vi.waitFor(() => expect(el.readCredentials()).not.toBeNull());
-  expect(actionsOf(prepare)).toEqual(["clock-challenge", "compare-clocks", "select"]);
+  await vi.waitFor(() => expect(seriesRows(el)).toHaveLength(4));
+  expect(promotionActions(prepare)).toEqual(["clock-challenge", "compare-clocks", "select"]);
   expect(el.shadowRoot!.querySelector("[data-test=compare]")).toBeNull();
 });
 it("asks no last-hour question and offers no clock confirmation while the internet time service vouches for the clock", async () => {
@@ -479,126 +249,16 @@ it("keeps the server's wait", async () => {
   expect(el.readCredentials()).toBeNull();
   expect(action(el)).toBeUndefined();
 });
-it.each(["key", "isolation", "clear", "disconnect"])(
+it.each(["clear", "disconnect"])(
   "invalidates the selected input after %s changes",
   async (fault) => {
-    const { el } = await mount();
-    await ready(el);
+    const { el } = await mountRestore();
     await vi.waitFor(() => expect(el.readCredentials()).not.toBeNull());
-    if (fault === "key") {
-      await typeKey(el, "bad");
-    }
-    if (fault === "isolation") check(el, "recovery-sole-operation", false);
     if (fault === "clear") el.clear();
     if (fault === "disconnect") el.remove();
     expect(el.readCredentials()).toBeNull();
     await el.updateComplete;
     expect(el.shadowRoot!.querySelector("[data-test=clock-times]")).toBeNull();
-  },
-);
-it("keeps a refused named key beside its native field and leaves Proceed enabled to send it again", async () => {
-  const prepare = vi.fn(async () => {
-    throw { code: "setup.request_invalid", params: { field: "nodeRecoverySecret" }, status: 400 };
-  });
-  const { el } = await mount(prepare);
-  await ready(el);
-  await vi.waitFor(() =>
-    expect(
-      (el.shadowRoot!.querySelector("wt-form-actions") as HTMLElement & { error: string }).error,
-    ).toBe("Request unsuccessful, please try again."),
-  );
-  const field = await keyInput(el);
-  expect(field.error).toBe("The master key was not accepted.");
-  expect(button(el, "compare").disabled).toBe(false);
-});
-it("draws its own master-key field when the page supplies no key", async () => {
-  const { el } = await mount();
-  expect(el.shadowRoot!.querySelectorAll("wt-master-key-input")).toHaveLength(1);
-});
-it("draws no master-key field when the page supplies the key, and sends that key on every request and in its credentials", async () => {
-  const { el, prepare } = await mount(undefined, { masterKey: MASTER_KEY });
-  expect(el.shadowRoot!.querySelector("wt-master-key-input")).toBeNull();
-  check(el, "recovery-old-box-stopped");
-  check(el, "recovery-sole-operation");
-  check(el, "recovery-details-confirmed");
-  await el.updateComplete;
-  await proceed(el);
-  await vi.waitFor(() => expect(el.readCredentials()?.nodeRecoverySecret).toBe(MASTER_KEY));
-  expect(actionsOf(prepare)).toEqual(["clock-challenge", "compare-clocks", "select"]);
-  for (const [request] of prepare.mock.calls)
-    expect((request as unknown as { nodeRecoverySecret: string }).nodeRecoverySecret).toBe(
-      MASTER_KEY,
-    );
-  expect(el.shadowRoot!.querySelector("wt-master-key-input")).toBeNull();
-});
-it("leaves a key refusal to the page's own field when the page supplies the key, and Proceed sends it again", async () => {
-  const { prepare } = scripted();
-  prepare.mockImplementationOnce(async () => {
-    throw REFUSED_KEY;
-  });
-  const { el } = await mount(prepare, { masterKey: MASTER_KEY });
-  check(el, "recovery-old-box-stopped");
-  check(el, "recovery-sole-operation");
-  check(el, "recovery-details-confirmed");
-  await el.updateComplete;
-  await proceed(el);
-  await vi.waitFor(() => expect(prepare).toHaveBeenCalledTimes(1));
-  expect(await proceedEnabled(el)).toBe(true);
-  const actions = el.shadowRoot!.querySelector("wt-form-actions") as HTMLElement & {
-    error: string;
-  };
-  expect(actions.error).toBe("");
-  expect(text(el)).not.toContain(WRONG_KEY);
-  await userEvent.click(button(el, "compare"));
-  await vi.waitFor(() => expect(selects(prepare)).toHaveLength(1));
-  await vi.waitFor(() => expect(el.readCredentials()?.nodeRecoverySecret).toBe(MASTER_KEY));
-});
-it("draws its own master-key field, with the page's named line, once the page says the copy needs another master key, and sends the key typed there", async () => {
-  const pageKey = encodeMasterKeyCode(new Uint8Array(16).fill(3));
-  const { el, prepare } = await mount(undefined, { masterKey: pageKey });
-  expect(el.shadowRoot!.querySelector("wt-master-key-input")).toBeNull();
-  el.refusedField = "nodeRecoverySecret";
-  el.errorMessage = WRONG_KEY;
-  await el.updateComplete;
-  expect(await keyFieldError(el)).toBe(WRONG_KEY);
-  await ready(el);
-  await vi.waitFor(() => expect(el.readCredentials()?.nodeRecoverySecret).toBe(MASTER_KEY));
-  for (const [request] of prepare.mock.calls)
-    expect((request as unknown as { nodeRecoverySecret: string }).nodeRecoverySecret).toBe(
-      MASTER_KEY,
-    );
-  el.refusedField = undefined;
-  el.errorMessage = undefined;
-  await el.updateComplete;
-  expect(el.shadowRoot!.querySelector("wt-master-key-input")).not.toBeNull();
-});
-it.each([
-  ["the page supplied the key", "", true],
-  ["the page supplied no key", "Request unsuccessful, please try again.", false],
-])(
-  "after a refusal naming the copy's current master key, when %s, the form's own line reads %j",
-  async (_, line, pageKey) => {
-    const { prepare } = scripted();
-    prepare.mockImplementationOnce(async () => {
-      throw { ...REFUSED_KEY, status: 400 };
-    });
-    const { el } = await mount(
-      prepare,
-      pageKey ? { masterKey: encodeMasterKeyCode(new Uint8Array(16).fill(3)) } : {},
-    );
-    if (pageKey) {
-      check(el, "recovery-old-box-stopped");
-      check(el, "recovery-sole-operation");
-      check(el, "recovery-details-confirmed");
-      await el.updateComplete;
-      await proceed(el);
-    } else await ready(el);
-    await vi.waitFor(() => expect(prepare).toHaveBeenCalledTimes(1));
-    el.refusedField = "nodeRecoverySecret";
-    el.errorMessage = WRONG_KEY;
-    await el.updateComplete;
-    expect(await keyFieldError(el)).toBe(WRONG_KEY);
-    expect(formError(el)).toBe(line);
   },
 );
 it("does not accept selected material for a different operation", async () => {
@@ -637,198 +297,26 @@ it.each([
   expect(el.shadowRoot!.querySelector("[data-test=selected-hour]")).toBeNull();
   expect(el.readCredentials()).toBeNull();
 });
-it("ignores a selected response after the sole-recovery declaration changes", async () => {
+it("ignores a late selection after the review discards the restore step", async () => {
   let release!: (value: unknown) => void;
   const held = new Promise<unknown>((resolve) => {
     release = resolve;
   });
-  const prepare = vi.fn(async (request: { proposal: unknown }) => {
-    const action = (request.proposal as { action: string }).action;
-    if (action === "clock-challenge") return { id: "challenge" };
-    if (action === "compare-clocks") return { id: "comparison", clock };
-    return held;
-  });
-  const { el } = await mount(prepare);
-  await enterKey(el);
-  check(el, "recovery-old-box-stopped");
-  check(el, "recovery-sole-operation");
-  check(el, "recovery-details-confirmed");
-  await proceed(el);
+  const prepare = fakeBox([held]);
+  const { el } = await mountRestore(prepare);
   await vi.waitFor(() =>
     expect(prepare.mock.calls.at(-1)?.[0].proposal).toEqual({
       action: "select",
       comparisonId: "comparison",
     }),
   );
-  check(el, "recovery-sole-operation", false);
+  el.remove();
   release(selected);
   await held;
   await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
   await el.updateComplete;
   expect(el.readCredentials()).toBeNull();
   expect(el.shadowRoot!.querySelector("[data-test=selected-hour]")).toBeNull();
-});
-it("marks each missing declaration after an attempted recovery", async () => {
-  const { el } = await mount();
-  expect(el.readCredentials()).toBeNull();
-  await el.updateComplete;
-  for (const name of [
-    "recovery-old-box-stopped",
-    "recovery-sole-operation",
-    "recovery-details-confirmed",
-  ]) {
-    const input = el.shadowRoot!.querySelector<HTMLInputElement>(`[name="${name}"]`)!;
-    expect(input.getAttribute("aria-invalid")).toBe("true");
-    expect(
-      el
-        .shadowRoot!.querySelector(`#${input.getAttribute("aria-describedby")}`)!
-        .textContent!.trim(),
-    ).not.toBe("");
-  }
-});
-it("clears a parent request's key refusal when the printed control is edited", async () => {
-  const { el } = await mount();
-  await ready(el);
-  el.errorMessage = "This backup needs its older key.";
-  el.refusedField = "nodeRecoverySecret";
-  await el.updateComplete;
-  const edited: string[] = [];
-  el.addEventListener("recovery-field-edited", (event) =>
-    edited.push((event as CustomEvent).detail.field),
-  );
-  const field = await keyInput(el);
-  expect(field.error).toBe("This backup needs its older key.");
-  expect(
-    (el.shadowRoot!.querySelector("wt-form-actions") as HTMLElement & { error: string }).error,
-  ).not.toContain("This backup needs its older key.");
-  const input = field.shadowRoot!.querySelector<HTMLInputElement>("input")!;
-  input.value = input.value.toUpperCase();
-  input.dispatchEvent(new Event("input", { bubbles: true, composed: true }));
-  await el.updateComplete;
-  await field.updateComplete;
-  expect(field.error).toBe("");
-  expect(edited).toEqual(["nodeRecoverySecret"]);
-});
-it("drops a late selected answer after the matching printed key changes", async () => {
-  let release!: (value: unknown) => void;
-  const held = new Promise<unknown>((resolve) => {
-    release = resolve;
-  });
-  const prepare = vi.fn(async (request: { proposal: unknown }) => {
-    const action = (request.proposal as { action: string }).action;
-    if (action === "clock-challenge") return { id: "challenge" };
-    if (action === "compare-clocks") return { id: "comparison", clock };
-    return held;
-  });
-  const { el } = await mount(prepare);
-  await enterKey(el);
-  check(el, "recovery-old-box-stopped");
-  check(el, "recovery-sole-operation");
-  check(el, "recovery-details-confirmed");
-  await proceed(el);
-  await vi.waitFor(() =>
-    expect(prepare.mock.calls.at(-1)?.[0].proposal).toEqual({
-      action: "select",
-      comparisonId: "comparison",
-    }),
-  );
-  await typeKey(el, "bad");
-  release(selected);
-  await held;
-  await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
-  await el.updateComplete;
-  expect(el.readCredentials()).toBeNull();
-  expect(el.shadowRoot!.querySelector("[data-test=selected-hour]")).toBeNull();
-});
-it("both actions expose a visible native button", async () => {
-  const { el } = await mount();
-  for (const name of ["compare", "clear"]) {
-    const action = button(el, name) as LitElement & { disabled: boolean };
-    await action.updateComplete;
-    const native = action.shadowRoot!.querySelector("button")!;
-    expect(native.getBoundingClientRect().width).toBeGreaterThan(0);
-    expect(native.getBoundingClientRect().height).toBeGreaterThan(0);
-  }
-});
-it("explains a missing key at its real field and focuses it after an attempted recovery", async () => {
-  const { el } = await mount();
-  el.readCredentials();
-  await el.updateComplete;
-  const field = await keyInput(el);
-  expect(field.error).toBe("Complete this field.");
-  await vi.waitFor(() =>
-    expect(field.shadowRoot!.activeElement).toBe(field.shadowRoot!.querySelector("input")),
-  );
-});
-class RecoveryShell extends LitElement {
-  readonly leave = new LeaveController(this);
-  override render() {
-    return html`<slot></slot
-      >${this.leave.render({ heading: "Discard?", message: "Unsaved recovery", keepLabel: "Keep editing", discardLabel: "Discard" })}`;
-  }
-}
-customElements.define("recovery-hour-test-shell", RecoveryShell);
-it("tracks declarations and clears native fields and selected input on Discard", async () => {
-  const shell = document.createElement("recovery-hour-test-shell") as RecoveryShell;
-  document.body.append(shell);
-  hosts.push(shell);
-  await shell.updateComplete;
-  const { el } = await mount();
-  shell.append(el);
-  await el.updateComplete;
-  await ready(el);
-  await vi.waitFor(() => expect(el.readCredentials()).not.toBeNull());
-  expect(shell.leave.coordinator.isDirty([el])).toBe(true);
-  const pending = shell.leave.coordinator.request({
-    scopes: [el],
-    reason: "navigation",
-    proceed() {},
-  });
-  await shell.updateComplete;
-  shell.shadowRoot!.querySelector("wt-unsaved-changes")!.dispatchEvent(
-    new CustomEvent("wt-unsaved-choice", {
-      detail: { decision: "discard" },
-      bubbles: true,
-      composed: true,
-    }),
-  );
-  expect(await pending).toBe("proceeded");
-  await el.updateComplete;
-  expect(el.readCredentials()).toBeNull();
-  const field = await keyInput(el);
-  expect(field.shadowRoot!.querySelector<HTMLInputElement>("input")!.value).toBe("");
-  expect(
-    el.shadowRoot!.querySelector<HTMLInputElement>('[name="recovery-old-box-stopped"]')!.checked,
-  ).toBe(false);
-  expect(shell.leave.coordinator.isDirty([el])).toBe(false);
-});
-it("counts a partly typed key as the recovery form's draft", async () => {
-  const shell = document.createElement("recovery-hour-test-shell") as RecoveryShell;
-  document.body.append(shell);
-  hosts.push(shell);
-  await shell.updateComplete;
-  const { el } = await mount();
-  shell.append(el);
-  await el.updateComplete;
-  await typeKey(el, "ABCD");
-  await el.updateComplete;
-  expect(shell.leave.coordinator.isDirty([el])).toBe(true);
-});
-it("places the recovery authenticator's real refusal beside the key and leaves Proceed enabled to send it again", async () => {
-  const { el } = await mount(
-    vi.fn(async () => {
-      throw { code: "promotion.break_glass_invalid", params: {}, status: 403 };
-    }),
-  );
-  await ready(el);
-  await vi.waitFor(() =>
-    expect(
-      (el.shadowRoot!.querySelector("wt-form-actions") as HTMLElement & { error: string }).error,
-    ).not.toBe(""),
-  );
-  const field = await keyInput(el);
-  expect(field.error).toBe("The master key was not accepted.");
-  expect(button(el, "compare").disabled).toBe(false);
 });
 it.each([
   { releaseBlocked: true, rangeBlocked: false },
@@ -3217,39 +2705,6 @@ it("on an emergency switch a refused check shows its refusal and Try again with 
   expect(actions.error).toBe(recoveryHourStrings.en.promotionThrottled);
 });
 
-it.each([
-  ["names another key than the preview's", REFUSED_KEY, WRONG_KEY],
-  [
-    "names no key",
-    { code: "promotion.break_glass_invalid", params: {}, status: 403 },
-    "The master key was not accepted.",
-  ],
-])("a refusal that %s says so under the field until the key changes", async (_, refusal, line) => {
-  const { prepare } = scripted();
-  prepare.mockImplementation(async () => {
-    throw refusal;
-  });
-  const { el } = await mount(prepare);
-  await ready(el);
-  await vi.waitFor(async () => expect(await keyFieldError(el)).toBe(line));
-  await typeKey(el, "q");
-  expect(await keyFieldError(el)).toBe("");
-});
-it("a key refused twice shows the wrong-key line both times", async () => {
-  const { prepare } = scripted();
-  prepare.mockImplementation(async () => {
-    throw REFUSED_KEY;
-  });
-  const { el } = await mount(prepare);
-  await ready(el);
-  await vi.waitFor(async () => expect(await keyFieldError(el)).toBe(WRONG_KEY));
-  await enterKey(el);
-  expect(await keyFieldError(el)).toBe("");
-  const before = prepare.mock.calls.length;
-  await proceed(el);
-  await vi.waitFor(() => expect(prepare.mock.calls.length).toBeGreaterThan(before));
-  await vi.waitFor(async () => expect(await keyFieldError(el)).toBe(WRONG_KEY));
-});
 it.each(["controlled", "emergency"] as const)(
   "promoting draws no master-key field (%s)",
   async (scenario) => {
@@ -3260,28 +2715,3 @@ it.each(["controlled", "emergency"] as const)(
     expect(el.shadowRoot!.querySelector("wt-master-key-input")).toBeNull();
   },
 );
-it("the parent's refusal of the master key shows under the field, and twice", async () => {
-  const { el } = await mount();
-  await fill(el);
-  const edited: string[] = [];
-  el.addEventListener("recovery-field-edited", (event) =>
-    edited.push((event as CustomEvent).detail.field),
-  );
-  const refuse = async () => {
-    el.errorMessage = WRONG_KEY;
-    el.refusedField = "nodeRecoverySecret";
-    await el.updateComplete;
-  };
-  await refuse();
-  expect(await keyFieldError(el)).toBe(WRONG_KEY);
-  expect(
-    (el.shadowRoot!.querySelector("wt-form-actions") as HTMLElement & { error: string }).error,
-  ).toBe("Request unsuccessful, please try again.");
-  await enterKey(el);
-  expect(await keyFieldError(el)).toBe("");
-  expect(edited).toEqual(["nodeRecoverySecret"]);
-  el.refusedField = undefined;
-  await el.updateComplete;
-  await refuse();
-  expect(await keyFieldError(el)).toBe(WRONG_KEY);
-});
