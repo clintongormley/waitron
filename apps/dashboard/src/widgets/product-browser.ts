@@ -1043,7 +1043,7 @@ export class ProductBrowser extends LitElement {
     const actionNotice = this.operation || this.colorTarget ? null : this.#actionNotice;
     const batchFailed = batchNotice && ("error" in batchNotice || "refusalWords" in batchNotice);
     const failure = batchFailed ? batchNotice : this.#availability.refusal;
-    return html`${productBatchNotice(
+    return html`<slot name="toolbar-bottom"></slot>${productBatchNotice(
         batchFailed ? null : batchNotice,
         this.#dismissBatchNotice,
         this.#takeawayVatActions.noticeAction(batchNotice),

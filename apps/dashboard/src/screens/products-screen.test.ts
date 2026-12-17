@@ -1058,6 +1058,9 @@ describe("menu-screen", () => {
     const el = await editDuringOutage(api);
     expect(api.updateProductEditor).not.toHaveBeenCalled();
     const retry = () => el.shadowRoot!.querySelector<HTMLElement>("[data-first-read-retry]");
+    const panel = el.shadowRoot!.querySelector("[data-first-read-failed]")!;
+    const products = list(el).shadowRoot!.querySelector("dashboard-product-list")!;
+    expect(products.getBoundingClientRect().top - panel.getBoundingClientRect().bottom).toBe(12);
     retry()!.focus();
     retry()!.click();
     await vi.waitFor(() => expect(api.getProductEditor).toHaveBeenCalledTimes(2));

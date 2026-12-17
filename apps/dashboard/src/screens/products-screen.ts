@@ -641,16 +641,6 @@ export class ProductsScreen extends LitElement {
             )
           : nothing
       }
-      ${
-        related && !(tableOffline && relatedOffline)
-          ? dashboardReadNotice(
-              related.error,
-              () => this.#retryTable(!!(relatedOffline && routingOffline), false, true),
-              related.subject,
-              this.retrying !== null,
-            )
-          : nothing
-      }
       <dashboard-product-browser
         .tableHidden=${tableHidden}
         .tableLoading=${tableHidden && readError === null}
@@ -695,7 +685,20 @@ export class ProductsScreen extends LitElement {
           event.stopPropagation();
           this.#openDelete(event.detail.productId);
         }}
-      ></dashboard-product-browser>
+      >
+        <div slot="toolbar-bottom">
+          ${
+            related && !(tableOffline && relatedOffline)
+              ? dashboardReadNotice(
+                  related.error,
+                  () => this.#retryTable(!!(relatedOffline && routingOffline), false, true),
+                  related.subject,
+                  this.retrying !== null,
+                )
+              : nothing
+          }
+        </div>
+      </dashboard-product-browser>
       ${this.#editor.render(this.#editorChoices(), this.busy)}
       <dashboard-add-to-menus
         @wt-close=${() => this.#refocusAdd()}
