@@ -76,12 +76,15 @@ export const refusalStackStyles = css`
 export const localRefusalStyles = [
   refusalStackStyles,
   css`
+    :host(till-station-today) {
+      --opening-offset: var(--board-messages, 0px);
+    }
     [data-local-refusals] {
       width: auto;
       position: fixed;
       inset-inline: var(--wt-space-3);
       bottom: calc(
-        var(--wt-space-2) + var(--wt-till-page-bottom, 0px) +
+        var(--opening-offset, 0px) + var(--wt-space-2) + var(--wt-till-page-bottom, 0px) +
           max(
             var(--wt-floor-controls-height, 0px),
             var(--wt-order-dock-height, 0px),
@@ -93,26 +96,30 @@ export const localRefusalStyles = [
   `,
 ];
 
-/** Let the last kitchen card scroll above the boxes without moving earlier cards. */
-function boardRoom() {
-  let resize: ResizeObserver | undefined;
-  return ref((stack) => {
-    resize?.disconnect();
-    const screen = stack?.closest<HTMLElement>(".screen");
-    if (!stack || !screen) return;
-    resize = new ResizeObserver(([entry]) => {
-      screen.style.setProperty("--board-messages", `${entry!.contentRect.height}px`);
-    });
-    resize.observe(stack);
+const stopMeasuring = new WeakMap<HTMLElement, () => void>();
+/** Keep the same ref across redraws. Removing the scroll room even briefly moves the last card. */
+function boardRoom(this: HTMLElement, stack?: Element) {
+  stopMeasuring.get(this)?.();
+  if (!stack || !this.matches("till-pass-screen, till-station-screen, till-station-today")) return;
+  const opening = this.localName === "till-station-today";
+  const name = opening ? "--opening-messages" : "--board-messages";
+  let screen: HTMLElement | null = null;
+  const resize = new ResizeObserver(([entry]) => {
+    screen = (opening ? this : stack).closest<HTMLElement>(".screen");
+    screen?.style.setProperty(name, `calc(${entry!.contentRect.height}px + var(--wt-space-2))`);
+  });
+  resize.observe(stack);
+  stopMeasuring.set(this, () => {
+    resize.disconnect();
+    screen?.style.removeProperty(name);
+    stopMeasuring.delete(this);
   });
 }
 
 export const localRefusals = (...messages: (TemplateResult | typeof nothing)[]) =>
   messages.every((message) => message === nothing)
     ? nothing
-    : html`<div ${boardRoom()} part="local-refusals" data-local-refusals data-refusal-stack>
-        ${messages}
-      </div>`;
+    : html`<div ${ref(boardRoom)} data-local-refusals data-refusal-stack>${messages}</div>`;
 
 export const refusalBoxStyles = [
   refusalStackStyles,

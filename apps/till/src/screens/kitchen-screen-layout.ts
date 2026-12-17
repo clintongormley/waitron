@@ -11,17 +11,13 @@ export const kitchenScreenLayout = css`
     flex-direction: column;
     gap: var(--wt-space-4);
     padding: var(--wt-space-4);
-  }
-
-  .screen:has([data-local-refusals])::after {
-    content: "";
-    flex: none;
-    height: var(--board-messages, 0px);
+    --extra-room: calc(var(--board-messages, 0px) + var(--opening-messages, 0px));
+    padding-bottom: calc(var(--wt-space-4) + var(--extra-room));
   }
 
   .screen[data-device-header] {
     gap: var(--wt-space-2);
-    padding-block: 0 var(--wt-space-5);
+    padding-block: 0 calc(var(--wt-space-5) + var(--extra-room));
     padding-inline: max(0px, calc(var(--wt-space-5) - var(--wt-page-padding, 0px)));
   }
 

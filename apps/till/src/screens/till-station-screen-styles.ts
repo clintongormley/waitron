@@ -1,13 +1,6 @@
 import { css } from "lit";
 
 export const tillStationScreenStyles = css`
-  [data-local-refusals] {
-    anchor-name: --station-errors;
-  }
-  .screen:has([data-local-refusals]) till-station-today::part(local-refusals) {
-    position-anchor: --station-errors;
-    bottom: calc(anchor(top) + var(--wt-space-2));
-  }
   /* Leave room for the localized Counter label when the station name fills the middle. */
   wt-top-bar[data-counter-back]::part(heading) {
     max-inline-size: calc(

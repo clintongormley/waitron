@@ -5248,9 +5248,12 @@ describe("operator station-today controls", () => {
     const opening = control()!.shadowRoot!.querySelector("wt-banner")!;
     expect(opening.textContent).toContain(codeMessage("server.internal"));
     expect(board.textContent).toContain(codeMessage("storage.disk_full"));
-    expect(opening.getBoundingClientRect().bottom).toBeLessThanOrEqual(
-      board.getBoundingClientRect().top - 8,
-    );
+    await expect
+      .poll(() => board.getBoundingClientRect().top - opening.getBoundingClientRect().bottom)
+      .toBeCloseTo(8, 0);
+    const screen = board.closest(".screen")!;
+    const height = screen.scrollHeight;
+    const openingHeight = opening.getBoundingClientRect().height;
     const close = opening
       .shadowRoot!.querySelector("wt-icon-button")!
       .shadowRoot!.querySelector("button")!;
@@ -5259,6 +5262,7 @@ describe("operator station-today controls", () => {
     await control()!.updateComplete;
     expect(opening.isConnected).toBe(false);
     expect(board.isConnected).toBe(true);
+    await expect.poll(() => height - screen.scrollHeight).toBeGreaterThanOrEqual(openingHeight);
     expect(control()!.shadowRoot!.activeElement).toBe(
       control()!.shadowRoot!.querySelector("[data-action]"),
     );
@@ -5429,6 +5433,32 @@ describe("kitchen display station-today controls", () => {
       },
     };
   }
+  it("keeps a failed reopening above a device ticket error with the header", async () => {
+    const { el, control } = await kitchen(true);
+    el.deviceHeader = { loadLocales: async () => [], canChooseDevice: false };
+    await flush(el);
+    vi.spyOn(el.api, "deviceAdvance").mockRejectedValue({ code: "storage.disk_full" });
+    vi.spyOn(el.api, "deviceStationToday").mockRejectedValue({ code: "network.error" });
+    queueWidget(el)!.dispatchEvent(
+      new CustomEvent("advance-ticket-item", {
+        detail: { itemId: "ti-1", stationId: "grill", to: "preparing" },
+        bubbles: true,
+        composed: true,
+      }),
+    );
+    await flush(el);
+    const today = control()!.shadowRoot!;
+    today.querySelector<HTMLElement>("[data-action]")!.click();
+    await flush(el);
+    const board = el.shadowRoot!.querySelector("[data-refusal=bumpErrorCode]")!;
+    await expect
+      .poll(
+        () =>
+          board.getBoundingClientRect().top -
+          today.querySelector("wt-banner")!.getBoundingClientRect().bottom,
+      )
+      .toBeCloseTo(8, 0);
+  });
   it.each([false, true])(
     "renders device status above its queue (cold boot answer: %s)",
     async (initial) => {
