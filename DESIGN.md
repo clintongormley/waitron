@@ -1615,9 +1615,17 @@ these approvals are in [design-decisions.md](docs/developers/design-decisions.md
     Each group's name, "Note" and "Contains" are group labels: small, bold, capitals, muted. Menu
     Add and a sent dish's Options draw their group names the same way.
   - **Foot:** Remove and Done at equal widths. Remove has red text and the ordinary border, and the
-    order's Undo brings the dish back. Done is greyed until every required choice is made (owner,
-    26 Nov 2026, for Add; the same for Done, the cleared A2057 plan) and returns to the order,
-    saving any change.
+    order's Undo brings the dish back. Done returns to the order, saving any change. Done, and Menu
+    Add's Add, follow Required (Inputs): each works until its first press. A press with a required
+    choice missing puts '‹group name› — choose one.' in red under that group's last choice; a group
+    allowing several says '‹group name› — choose at least ‹n›.', ‹n› being its minimum. The
+    sentence uses the venue's own name for the group. The press marks every such group, moves the
+    cursor to the first (whose focus ring runs 4 px round the whole group, inside the sheet's side
+    margins), and only then greys the button until every required choice is made. A required group
+    that cannot be met, with every choice sold out or too few left for its minimum, keeps the button
+    greyed from the start, with no sentence. Owner, 17 Dec 2026 10:14, "Follow the 13 Dec rule"
+    (A2097, desk `done/20261217-0522-g-required-choice-groups.md`); the group that cannot be met and
+    the wording for several, the watcher, 17 Dec 2026 22:43, not an owner decision (#6396).
 - **Set menus on the order:** the price column of `mockups/2026-11-27-set-menus-on-the-till/`
   `sm-ab` 2 (a covered dish says "in menu", a supplement or paid extra "+€5.00", an à la carte dish
   its own price) on the order screen as `mockups/2026-12-09-order-screen-quieter/` `b1` and `b6`
@@ -2000,6 +2008,10 @@ these approvals are in [design-decisions.md](docs/developers/design-decisions.md
   of the next refund window, or of the payments list when several payments are left, until the
   next refund starts; other bills show no such line (the watcher, 17 Dec 2026 05:02, A1986, #6294;
   no frame).
+  Next works until its first press. Pressed with no dish ticked under Which dishes? (marked *, in
+  the same small muted label as Why and Refund), it puts 'Choose at least one item.' in red under
+  the list, moves the cursor to the list, whose focus ring runs 4 px round it, and greys Next until a
+  dish is ticked (A2097, the watcher's clearance of 17 Dec 2026 22:15, not an owner decision; #6396).
 - **Booking payments (recorded on the dashboard before the day, taken off the bill on the till):**
   `mockups/2026-12-07-booking-payments/index.html` `B1` to `B4-receipt` (dashboard) and `T1` to
   `T6-unsent` (till), with their `-es` frames; pictures in
