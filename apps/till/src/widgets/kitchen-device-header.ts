@@ -20,6 +20,8 @@ import "@waitron/ui/src/components/wt-lozenge.js";
 import "@waitron/ui/src/components/wt-menu-row.js";
 import { actionChoiceStyles } from "@waitron/ui/src/components/wt-row-actions.js";
 import "@waitron/ui/src/components/wt-waitron-lockup.js";
+import type { TillApi } from "../api/client.js";
+import { trackDialog } from "./track-dialog.js";
 import type { GuideLink } from "../help-guide.js";
 import { helpText } from "../i18n/help-strings.js";
 import { currentLocale, t } from "../i18n/t.js";
@@ -33,6 +35,7 @@ import { themeLabels } from "./theme-chooser.js";
 export interface KitchenHeaderControls {
   loadLocales: () => Promise<{ code: string; label: string }[]>;
   canChooseDevice: boolean;
+  account?: { api: TillApi; clockingAvailable: boolean; sayDone(words: string): void };
   stations?: { summary: string; open(opener: HTMLElement): void };
 }
 
@@ -69,6 +72,10 @@ export class TillKitchenDeviceHeader extends LitElement {
       :host {
         display: block;
         margin-block-end: var(--wt-space-1);
+      }
+      till-lock-screen {
+        --wt-color-surface: var(--wt-dialog-surface);
+        --wt-color-bg: var(--wt-dialog-surface);
       }
       header {
         display: grid;
@@ -135,6 +142,11 @@ export class TillKitchenDeviceHeader extends LitElement {
       wt-row-actions::part(popup) {
         width: min(300px, calc(100vw - 2 * var(--wt-space-2)));
       }
+      till-lock-screen {
+        --wt-page-padding: 0px;
+        max-block-size: 80dvh;
+        overflow: auto;
+      }
       .choices {
         padding: var(--wt-space-2);
       }
@@ -164,6 +176,7 @@ export class TillKitchenDeviceHeader extends LitElement {
 
   @property({ attribute: false }) board!: KitchenHeaderBoard;
   @property() counts = "";
+  @state() private visiting = false;
   @state() private choices?: "language" | "theme";
   @query("wt-row-actions") private menu!: WtRowActions;
   @query("header") private header!: HTMLElement;
@@ -237,6 +250,19 @@ export class TillKitchenDeviceHeader extends LitElement {
       }}
     >
       ${screenMenuIcon}
+      ${
+        this.board.controls.account && !this.board.viewOnly
+          ? html`<wt-menu-row
+                action
+                chevron
+                data-kitchen-you
+                label=${t("floor.menu_you")}
+                description=${t("visit.kitchen")}
+                @click=${() => (this.visiting = true)}
+              ></wt-menu-row>
+              <hr />`
+          : nothing
+      }
       <wt-menu-row
         action
         chevron
@@ -329,13 +355,32 @@ export class TillKitchenDeviceHeader extends LitElement {
   override render() {
     const { heading, columnsGuide, viewOnly } = this.board;
     return html`<header>
-      <wt-waitron-lockup></wt-waitron-lockup>
-      <h1>${heading}</h1>
-      ${this.counts ? html`<p class="info">${this.counts}</p>` : nothing}
-      <div class="station"><slot></slot></div>
-      ${viewOnly ? html`<wt-lozenge class="view-only">${t("expo.view_only")}</wt-lozenge>` : nothing}
-      ${columnsGuide === undefined ? nothing : this.#columns(columnsGuide)} ${this.#settings()}
-    </header>`;
+        <wt-waitron-lockup></wt-waitron-lockup>
+        <h1>${heading}</h1>
+        ${this.counts ? html`<p class="info">${this.counts}</p>` : nothing}
+        <div class="station"><slot></slot></div>
+        ${viewOnly ? html`<wt-lozenge class="view-only">${t("expo.view_only")}</wt-lozenge>` : nothing}
+        ${columnsGuide === undefined ? nothing : this.#columns(columnsGuide)} ${this.#settings()}
+      </header>
+      ${
+        this.visiting && !viewOnly && this.board.controls.account
+          ? html`<wt-dialog
+              ${trackDialog()}
+              form-width
+              .open=${true}
+              aria-label=${t("floor.menu_you")}
+              .dismissible=${false}
+              ><till-lock-screen
+                .api=${this.board.controls.account.api}
+                .clockingAvailable=${this.board.controls.account.clockingAvailable}
+                .closeKitchenVisit=${(pinConfirmation?: string) => {
+                  this.visiting = false;
+                  if (pinConfirmation) this.board.controls.account?.sayDone(pinConfirmation);
+                }}
+              ></till-lock-screen
+            ></wt-dialog>`
+          : nothing
+      }`;
   }
 }
 

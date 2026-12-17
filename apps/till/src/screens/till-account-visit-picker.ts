@@ -1,4 +1,5 @@
 import { searchBy } from "@waitron/shared";
+import "@waitron/ui/src/components/wt-form-actions.js";
 import "@waitron/ui/src/components/wt-full-screen-panel.js";
 import "@waitron/ui/src/components/wt-initials.js";
 import "@waitron/ui/src/components/wt-input.js";
@@ -20,6 +21,20 @@ export const visitPickerStyles = css`
   .find-yourself :is(wt-input, .first-content-read, .visit-roster) {
     inline-size: min(calc(100% - 2 * var(--wt-space-4)), var(--wt-form-max-width));
     margin: var(--wt-space-3) auto;
+  }
+  .find-yourself[data-kitchen] {
+    background: var(--wt-color-surface);
+    --wt-menu-row-label-size: var(--wt-font-size-lg);
+  }
+  .find-yourself[data-kitchen] h1 {
+    margin: 0;
+    font-size: var(--wt-font-size-kitchen-dish);
+  }
+  .find-yourself[data-kitchen] :is(wt-input, .visit-roster) {
+    inline-size: 100%;
+  }
+  .find-yourself[data-kitchen] wt-menu-row::part(label) {
+    font-weight: var(--wt-font-weight-bold);
   }
   .visit-roster {
     border: var(--wt-field-line-width) solid var(--wt-color-border);
@@ -63,6 +78,7 @@ export const visitPickerStyles = css`
 `;
 
 export function visitPicker(options: {
+  kitchen: boolean;
   staff: StaffMember[] | undefined;
   read: FirstReadView;
   query: string;
@@ -74,13 +90,20 @@ export function visitPicker(options: {
   const search = t("login.search_name");
   const matches =
     options.staff && searchBy(options.query, options.staff, ({ displayName }) => displayName);
-  return html`<wt-full-screen-panel class="visit-edge find-yourself">
+  return html`<wt-full-screen-panel
+    class="visit-edge find-yourself"
+    ?data-kitchen=${options.kitchen}
+  >
     <header slot="header">
-      <wt-top-bar
-        .heading=${t("login.find_yourself")}
-        .backLabel=${t("action.back")}
-        @wt-back=${options.back}
-      ></wt-top-bar>
+      ${
+        options.kitchen
+          ? html`<h1>${t("login.find_yourself")}</h1>`
+          : html`<wt-top-bar
+              .heading=${t("login.find_yourself")}
+              .backLabel=${t("action.back")}
+              @wt-back=${options.back}
+            ></wt-top-bar>`
+      }
       <wt-input
         name="search"
         type="search"
@@ -121,6 +144,15 @@ export function visitPicker(options: {
                     )
             }
           </div>`
+    }
+    ${
+      options.kitchen
+        ? html`<wt-form-actions slot="footer">
+            <wt-button slot="cancel" variant="secondary" @click=${options.back}
+              >${t("action.cancel")}</wt-button
+            >
+          </wt-form-actions>`
+        : nothing
     }
   </wt-full-screen-panel>`;
 }

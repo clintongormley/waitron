@@ -35,6 +35,17 @@ export function elapsedAgo(since: number, now: number): string {
   return formatElapsedAgo(since, now, locale);
 }
 
+/** A visit draws over a live board. Broadcasting a language change would replace that board. */
+export function renderInLocale<T>(language: string | undefined, draw: () => T): T {
+  const previous = locale;
+  try {
+    locale = language ?? previous;
+    return draw();
+  } finally {
+    locale = previous;
+  }
+}
+
 export function currentLocale(): string {
   return locale;
 }

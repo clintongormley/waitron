@@ -1058,7 +1058,6 @@ export class TillApp extends LitElement {
 
   @state() private screen: Screen = "lock";
   @state() private activeTabKey?: BuiltInScreen;
-  /** The drill-in stacked over the shell's active tab, or undefined when the tab body is on top. */
   @state() private drill?: Drill;
   @state() private tableOpening = false;
   @state() private tableMenuFirstRead?: FirstReadView;
@@ -1195,7 +1194,6 @@ export class TillApp extends LitElement {
   @state() private initialDevicePass?: DevicePassBoard;
   @state() private initialDevicePassMonitor?: DevicePassBoard;
   @state() private kitchenScreenNotice?: KitchenScreenNotice;
-  /** The screen a kitchen display switched to after a refused press, shown for a while. */
   @state() private kitchenScreenSwitched?: KitchenScreenKind;
   #switchedTimer?: ReturnType<typeof setTimeout>;
   @state() private issuer?: TicketIssuer;
@@ -1816,7 +1814,6 @@ export class TillApp extends LitElement {
   /** Whether the receipt offers Give money back: read when its payments or windows change. */
   @state() private giveBackOffered = false;
   @state() private givingBack: GivingBack | null = null;
-  /** The open window that has a press out or an answer to read. */
   @state() private givingBackHeld: object | null = null;
   @state() private findBillError?: FoundBillError;
   /** The waiting orders whose hand over is out, each pressed once until it answers. */
@@ -1874,7 +1871,6 @@ export class TillApp extends LitElement {
   @state() private activeTabId?: string;
   @state() private activeTableId?: string;
   @state() private billGone: BillNotice | null = null;
-  /** Parties whose + New bill this till has sent and not yet had answered. */
   @state() private newBillsOut: ReadonlySet<string> = new Set();
   /** The tab's lines at their locked add-time prices; a tab does not re-price. */
   @state() private tabLines: TabLine[] = [];
@@ -1920,7 +1916,6 @@ export class TillApp extends LitElement {
   /** Moved on each time a take-over the table screen asked for has answered, or failed. */
   @state() private takeOversAnswered = 0;
   @state() private splitTakeOverRefusal: string | TemplateResult | null = null;
-  /** Finish table was refused because a bill of the party is unpaid. */
   @state() private finishRefused = false;
   @state() private nameRefusal: { name: string; message: string } | null = null;
   @state() private billNameRefusal: { billId: string; name: string; message: string } | null = null;
@@ -4900,7 +4895,6 @@ export class TillApp extends LitElement {
       : (activeReaderOf(this.deviceEquipment!)?.provider ?? "none");
   }
 
-  /** Reads the device again; a failed read keeps the profiles last known. */
   #identityRequest = 0;
 
   async #readIdentity(signal?: AbortSignal): Promise<void> {
@@ -8965,7 +8959,15 @@ export class TillApp extends LitElement {
         .notice=${this.kitchenScreenNotice}
       ></till-kitchen-screen-notice>`;
     const header = this.deviceMode
-      ? { loadLocales: this.#loadLocales, canChooseDevice: this.#canChooseKitchenDevice() }
+      ? {
+          loadLocales: this.#loadLocales,
+          canChooseDevice: this.#canChooseKitchenDevice(),
+          account: {
+            api: this.api,
+            clockingAvailable: this.#clockingAvailable,
+            sayDone: (words: string) => this.#sayDone(words),
+          },
+        }
       : undefined;
     const monitor = this.initialDevicePassMonitor !== undefined;
     const passBoard = this.initialDevicePassMonitor ?? this.initialDevicePass;

@@ -109,6 +109,7 @@ export class TillLockScreen extends LitElement {
 
   /** The HTTP face of the till. Set before the element connects (its lifecycle fetches the roster). */
   @property({ attribute: false }) api!: TillApi;
+  @property({ attribute: false }) closeKitchenVisit?: (pinConfirmation?: string) => void;
 
   /** What a sign-in waits for before it asks the server for a session; it never rejects. */
   @property({ attribute: false }) untilSignedOut: () => Promise<void> | undefined = () => undefined;
@@ -187,11 +188,23 @@ export class TillLockScreen extends LitElement {
   #initialStaffRead?: Promise<void>;
   #stopKitchenRead?: () => void;
   #cancelVisitRead?: () => void;
+  #pickerTimer?: ReturnType<typeof setTimeout>;
+  readonly #touchPicker = () => {
+    clearTimeout(this.#pickerTimer);
+    if (this.closeKitchenVisit && !this.visit)
+      this.#pickerTimer = setTimeout(this.closeKitchenVisit, pageSignIn.VISIT_IDLE_MS);
+  };
   #visitIdle?: pageSignIn.AccountVisitIdle;
   #endingVisit?: Promise<void>;
 
   override connectedCallback(): void {
     super.connectedCallback();
+    if (this.closeKitchenVisit) {
+      this.addEventListener("pointerdown", this.#touchPicker, true);
+      this.addEventListener("keydown", this.#touchPicker, true);
+      this.#touchPicker();
+      return void this.#findYourself();
+    }
     if (!this.live?.up) this.#initialStaffRead = this.#loadStaff();
     if (this.hasUpdated) this.#watchKitchenRead();
   }
@@ -246,6 +259,9 @@ export class TillLockScreen extends LitElement {
   }
 
   override disconnectedCallback(): void {
+    clearTimeout(this.#pickerTimer);
+    this.removeEventListener("pointerdown", this.#touchPicker, true);
+    this.removeEventListener("keydown", this.#touchPicker, true);
     this.#cancelVisitRead?.();
     this.#stopKitchenRead?.();
     this.#stopKitchenRead = undefined;
@@ -345,20 +361,21 @@ export class TillLockScreen extends LitElement {
     }
   }
 
-  async #closeVisitPicker(): Promise<void> {
+  async #closeVisitPicker(pinConfirmation?: string): Promise<void> {
     this.#cancelVisitRead?.();
+    if (this.closeKitchenVisit) return this.closeKitchenVisit(pinConfirmation);
     this.finding = false;
     this.visitSearch = "";
     await this.updateComplete;
     this.#button(".someone-else")?.focus();
   }
 
-  #endVisit(pinChanged?: true): void {
+  #endVisit(pinConfirmation?: string): void {
     const visit = this.visit;
     if (visit === undefined) return;
     this.#visitIdle?.stop();
     this.visit = undefined;
-    this.pinFeedback = pinChanged ? "visit.pin_changed" : undefined;
+    this.pinFeedback = pinConfirmation ? "visit.pin_changed" : undefined;
     pageSignIn.clear(pageSignIn.VISIT_KEY);
     const ending = this.api
       .logout(visit)
@@ -367,7 +384,7 @@ export class TillLockScreen extends LitElement {
         if (this.#endingVisit === ending) this.#endingVisit = undefined;
       });
     this.#endingVisit = ending;
-    void this.#closeVisitPicker();
+    void this.#closeVisitPicker(pinConfirmation);
   }
 
   #showVisit(visit: AccountVisitor, idleBy: number): void {
@@ -377,6 +394,7 @@ export class TillLockScreen extends LitElement {
     this.#visitApi = this.api.forAccountVisit(visit, () => {
       if (this.visit === visit) this.#endVisit();
     });
+    clearTimeout(this.#pickerTimer);
     this.visit = visit;
     this.#visitIdle = new pageSignIn.AccountVisitIdle(this.api, visit, () => this.#endVisit());
     this.#visitIdle.arm(idleBy);
@@ -526,10 +544,11 @@ export class TillLockScreen extends LitElement {
     if (this.visit)
       return html`<till-account-visit
         class="visit-edge"
+        .kitchen=${!!this.closeKitchenVisit}
         .person=${this.visit}
         .api=${this.#visitApi!}
         .clockingAvailable=${this.clockingAvailable}
-        .done=${(pinChanged?: true) => this.#endVisit(pinChanged)}
+        .done=${(pinConfirmation?: string) => this.#endVisit(pinConfirmation)}
         @pointerdown=${() => this.#visitIdle?.touch()}
         @keydown=${() => this.#visitIdle?.touch()}
         @wt-change=${() => this.#visitIdle?.touch()}
@@ -539,6 +558,7 @@ export class TillLockScreen extends LitElement {
     if (salesWait !== undefined) return this.#renderSalesWait(salesWait);
     if (this.finding && !this.selected && !this.#kitchen())
       return visitPicker({
+        kitchen: !!this.closeKitchenVisit,
         staff: this.visitStaff,
         read: this.visitStaffRead,
         query: this.visitSearch,
@@ -547,6 +567,10 @@ export class TillLockScreen extends LitElement {
         back: () => void this.#closeVisitPicker(),
         retry: () => this.#findYourself(),
       });
+    if (this.closeKitchenVisit && this.selected)
+      return html`<div class="screen pin-screen kitchen-pin">
+        ${this.#renderPin(this.selected)}
+      </div>`;
     const pinScreen = this.selected !== undefined && !this.#kitchen();
     const noBox = this.#noBoxCausedFailure()
       ? serverConnectionNotice(true, undefined, {
@@ -817,7 +841,7 @@ export class TillLockScreen extends LitElement {
           .disabled=${this.finding && this.signingIn}
           @click=${() => this.#cancel()}
         >
-          ${t("login.not_person").replace("{name}", () => person.displayName)}
+          ${this.closeKitchenVisit ? t("action.cancel") : t("login.not_person").replace("{name}", () => person.displayName)}
         </wt-button>
         <wt-button
           class="submit"
@@ -828,7 +852,7 @@ export class TillLockScreen extends LitElement {
           .loading=${this.signingIn}
           @click=${() => void this.#submit()}
         >
-          ${t("action.login")}
+          ${t(this.closeKitchenVisit ? "visit.next" : "action.login")}
         </wt-button>
       </div>
     `;

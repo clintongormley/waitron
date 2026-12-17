@@ -115,6 +115,15 @@ export const tillLockScreenStyles = css`
     color: var(--wt-color-text-muted);
   }
 
+  .kitchen-pin .pin-heading {
+    font-size: var(--wt-font-size-kitchen-dish);
+  }
+  .kitchen-pin .pin-dots {
+    margin-block-end: var(--wt-space-6);
+  }
+  .kitchen-pin .pin-notices:not([role]) {
+    display: none;
+  }
   .pin-screen .pin-heading {
     overflow-wrap: anywhere;
     text-align: center;

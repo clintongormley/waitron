@@ -5,7 +5,7 @@ import { customElement, property, state } from "lit/decorators.js";
 import type { TillApi } from "../api/client.js";
 import { codeMessage } from "../i18n/codes.js";
 import type { StringKey } from "../i18n/strings.js";
-import { currentLocale, fill, setLocale, t } from "../i18n/t.js";
+import { renderInLocale, currentLocale, fill, setLocale, t } from "../i18n/t.js";
 import { CountdownController } from "../state/countdown-controller.js";
 import { pressIfEnabled } from "../state/pad-keys.js";
 import { menuPanelButtonStyles } from "../widgets/menu-panel-button-styles.js";
@@ -125,12 +125,14 @@ export class TillOwnAccountEditor extends LitElement {
     `,
   ];
 
+  @property({ attribute: false }) visitLocale?: string;
   @property({ attribute: false }) api!: TillApi;
   @property({ attribute: false }) view!: OwnAccountSetting;
   @property({ attribute: false }) telephone: string | null = null;
   @property({ attribute: false }) done!: () => void;
   @property({ attribute: false }) phoneSaved!: (phone: string | null) => void;
   @property({ attribute: false }) pinChanged!: () => void;
+  @property({ attribute: false }) localeSaved = setLocale;
   @property({ type: Boolean }) signedIn = false;
   @state() private draft = "";
   @state() private error = "";
@@ -168,13 +170,15 @@ export class TillOwnAccountEditor extends LitElement {
     } catch (error) {
       if (!this.isConnected) return;
       const { code, retryAfterSeconds } = error as { code?: string; retryAfterSeconds?: number };
-      if (phone && code === "person.telephone_invalid") this.phoneError = t("visit.phone_invalid");
+      if (phone && code === "person.telephone_invalid")
+        this.phoneError = t("visit.phone_invalid", this.visitLocale);
       else if (this.view === "pin" && (code === "pin.invalid" || code === "pin.throttled")) {
         this.wrongPin = code === "pin.invalid";
         this.#sent = this.currentPin?.length ?? 0;
         this.#shake.shake();
         if (code === "pin.throttled") this.#throttle.start(retryAfterSeconds ?? 1);
-      } else this.error = codeMessage(code ?? "server.internal");
+      } else
+        this.error = renderInLocale(this.visitLocale, () => codeMessage(code ?? "server.internal"));
       if (this.view === "pin") {
         this.currentPin = undefined;
         this.draft = "";
@@ -197,7 +201,7 @@ export class TillOwnAccountEditor extends LitElement {
     if (result === undefined) {
       this.draft = this.error = "";
     } else if ("mismatch" in result) {
-      this.error = t("visit.pin_mismatch");
+      this.error = t("visit.pin_mismatch", this.visitLocale);
       this.#sent = this.draft.length;
       this.#shake.shake();
       this.draft = "";
@@ -250,6 +254,10 @@ export class TillOwnAccountEditor extends LitElement {
   };
 
   override render() {
+    return renderInLocale(this.visitLocale, () => this.#content());
+  }
+
+  #content() {
     switch (this.view) {
       case "language":
         return this.#editor(
@@ -268,7 +276,7 @@ export class TillOwnAccountEditor extends LitElement {
                 const { code } = event.detail;
                 void this.#save(async () => {
                   await this.api.putLocale(code);
-                  if (this.isConnected) setLocale(code);
+                  if (this.isConnected) this.localeSaved(code);
                 });
               }}
             ></wt-language-chooser
@@ -286,7 +294,8 @@ export class TillOwnAccountEditor extends LitElement {
               .error=${this.phoneError}
               @focusout=${() => {
                 const value = this.draft.trim();
-                if (value && !isValidTelephone(value)) this.phoneError = t("visit.phone_invalid");
+                if (value && !isValidTelephone(value))
+                  this.phoneError = t("visit.phone_invalid", this.visitLocale);
               }}
               @wt-change=${(event: CustomEvent<{ value: string }>) => {
                 this.draft = event.detail.value;

@@ -366,6 +366,12 @@ tapping its heading.
 
 ## Get help on a station screen {#kitchen-help}
 
+On **Station** or **Pass**, open **☰ → You**, choose your name and enter your PIN. You can
+check your schedule, change your PIN, language or phone number and, if your venue uses clocking,
+clock in or check your hours. Your language applies inside **You**. The board keeps its own language.
+Tap **Done** to return to the board. The window closes after 30 seconds without activity.
+**Pass display** has no **You** menu.
+
 On a dedicated kitchen screen, open **☰** at the end of the top row. Use **Language** or **Theme** to
 change how the screen looks, or tap **Help** to turn help on. **?** marks show on the first card and
 where **Columns** is offered, on **Changes to

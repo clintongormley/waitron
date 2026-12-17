@@ -46,9 +46,11 @@ it.each(["ca-ES", "ca-ES-valencia"])("localises the first-read Retry in %s", asy
   const { el } = await mount({ view: null, reading: true, firstRead: "unreachable" });
   setLocale(locale);
   await el.updateComplete;
-  expect(el.shadowRoot!.querySelector("[data-first-read-retry]")?.textContent?.trim()).toBe(
-    "Torna-ho a provar",
-  );
+  const retry = () => el.shadowRoot!.querySelector("[data-first-read-retry]")?.textContent?.trim();
+  expect(retry()).toBe("Torna-ho a provar");
+  el.visitLocale = "en-GB";
+  await el.updateComplete;
+  expect(retry()).toBe("Try again");
 });
 it.each([
   ["ca-ES", "Les meves hores", "Enrere", "Setmana"],

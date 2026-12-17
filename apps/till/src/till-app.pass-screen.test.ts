@@ -1,3 +1,6 @@
+import { clockState } from "../test/clock-app.js";
+import { hoursView } from "../test/hours-fixtures.js";
+import { attendanceInbox } from "../test/attendance-fixtures.js";
 import { page, userEvent } from "vitest/browser";
 import { actionSheetPart, endSlideOf, slidIn } from "@waitron/ui/src/test-helpers.js";
 import {
@@ -30,7 +33,7 @@ import type { TillPassScreen } from "./screens/till-pass-screen.js";
 import type { TillPassBoard } from "./widgets/pass-board.js";
 import type { TillShell } from "./widgets/till-shell.js";
 import type { CapabilityFlag } from "./layout.js";
-import type { TillApi } from "./api/client.js";
+import { TillApi } from "./api/client.js";
 import type { ReadOptions } from "./api/till-request.js";
 import type { DevicePassBoard } from "./api/kitchen-api.js";
 import type { DeviceEquipmentRead, KitchenScreenKind } from "./api/device-session-api.js";
@@ -543,6 +546,155 @@ describe("A773 pass screen: app", () => {
     expect(menu.querySelector("[data-kitchen-about]")).toBeVisible();
     expect(menu.querySelector("[data-switch-device]")).toBeNull();
   });
+
+  it("ends an unattended personal visit before PIN entry", async () => {
+    const { el } = await mountDisplay("pass", [], {
+      listVisitStaff: async () => [{ personId: "p", displayName: "Sam West" }],
+    });
+    const header = deviceHeader(el)!.shadowRoot!;
+    await userEvent.click(
+      header.querySelector("wt-row-actions")!.shadowRoot!.querySelector("button")!,
+    );
+    await userEvent.click(
+      header.querySelector("[data-kitchen-you]")!.shadowRoot!.querySelector("button")!,
+    );
+    await page.getByRole("button", { name: "Sam West" }).click({ timeout: 2000 });
+    const lock = header.querySelector("till-lock-screen")!;
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    onTestFinished(() => void vi.useRealTimers());
+    lock.dispatchEvent(new KeyboardEvent("keydown", { bubbles: true }));
+    await vi.advanceTimersByTimeAsync(30000);
+    expect(lock.isConnected).toBe(false);
+  });
+
+  it.each([
+    ["station", false],
+    ["pass", false],
+    ["pass_monitor", false],
+    ["pass", true],
+  ] as const)(
+    "offers a personal visit only on an interactive board (%s, change PIN %s)",
+    async (kind, changePin) => {
+      const person = { personId: "p2", displayName: "Ben Cook" };
+      const { el } = await mountDisplay(kind, [], {
+        getTill: async () => ({ ...till, formFactor: "kds", clockingAvailable: true }),
+        listVisitStaff: async () => [person],
+        noteVisitActivity: async () => undefined,
+        loginVisit: async () => ({ ...person, permissions: [], locale: "en-GB", visit: true }),
+        forAccountVisit: () =>
+          new TillApi("", async (url) =>
+            Response.json(
+              String(url).includes("attendance/hours")
+                ? hoursView({ personId: person.personId, selection: { kind: "week" } })
+                : String(url).includes("clock/state")
+                  ? clockState("out", null, person.personId)
+                  : String(url).includes("attendance/inbox")
+                    ? { ...attendanceInbox([]), personId: person.personId }
+                    : [],
+            ),
+          ),
+      });
+      const heading = () => deviceHeader(el)!.shadowRoot!.querySelector("h1")!.textContent;
+      const original = heading();
+      const menu = deviceHeader(el)!.shadowRoot!.querySelector("wt-row-actions")!;
+      await userEvent.click(menu.shadowRoot!.querySelector("button")!);
+      const language = menu.querySelector("[data-kitchen-language]")!;
+      if (kind === "pass_monitor") {
+        expect(menu.querySelector("[data-kitchen-you]")).toBeNull();
+        return;
+      }
+      const you = menu.querySelector("[data-kitchen-you]");
+      expect(you).toHaveProperty("label", es["floor.menu_you"]);
+      expect.soft(you!.nextElementSibling?.localName).toBe("hr");
+      expect.soft(you!.nextElementSibling?.nextElementSibling).toBe(language);
+      el.parentElement!.setAttribute("data-theme", "dark");
+      await userEvent.click(you!.shadowRoot!.querySelector("button")!);
+      const click = (name: string) =>
+        page.getByRole("button", { name, exact: true }).click({ timeout: 2000 });
+      const lock = deviceHeader(el)!.shadowRoot!.querySelector("till-lock-screen")!;
+      await vi.waitFor(() =>
+        expect(lock.shadowRoot!.querySelector(".visit-roster wt-menu-row")).toBeTruthy(),
+      );
+      expect.soft(lock.getBoundingClientRect().height).toBeLessThan(400);
+      expect.soft(lock.shadowRoot!.querySelector("wt-top-bar")).toBeNull();
+      expect
+        .soft(lock.shadowRoot!.querySelector("wt-form-actions wt-button")?.textContent?.trim())
+        .toBe(es["action.cancel"]);
+      const dialog = lock.closest("wt-dialog")!.shadowRoot!.querySelector("dialog")!;
+      const surface = getComputedStyle(dialog).backgroundColor;
+      const picker = lock.shadowRoot!.querySelector(".find-yourself")!;
+      expect.soft(getComputedStyle(picker).backgroundColor).toBe(surface);
+      const title = picker.querySelector("h1")!;
+      expect.soft(parseFloat(getComputedStyle(title).fontSize)).toBeGreaterThanOrEqual(26);
+      expect
+        .soft(picker.querySelector("wt-button")!.getBoundingClientRect().left)
+        .toBeCloseTo(title.getBoundingClientRect().left, 0);
+      await click(person.displayName);
+      const rect = (selector: string) =>
+        lock.shadowRoot!.querySelector(selector)!.getBoundingClientRect();
+      expect.soft(rect(".pad-wrap").top - rect(".pin-dots").bottom).toBeGreaterThanOrEqual(24);
+      expect.soft(rect(".pad-wrap").top - rect(".pin-dots").bottom).toBeLessThan(48);
+      expect
+        .soft(
+          parseFloat(getComputedStyle(lock.shadowRoot!.querySelector(".pin-heading")!).fontSize),
+        )
+        .toBeGreaterThanOrEqual(26);
+      const pad = lock.shadowRoot!.querySelector("till-numeric-pad")!;
+      for (const key of "0123") {
+        pad.shadowRoot!.querySelector<HTMLElement>('[data-key="' + key + '"]')!.click();
+        await lock.updateComplete;
+      }
+      lock.shadowRoot!.querySelector<HTMLElement>(".submit")!.click();
+      const done = page.getByRole("button", { name: "Done", exact: true });
+      await expect.element(done, { timeout: 1000 }).toBeVisible();
+      const visit = lock.shadowRoot!.querySelector("till-account-visit")!.shadowRoot!;
+      expect(
+        visit.querySelector(".visit-clock")?.getBoundingClientRect().height,
+      ).toBeGreaterThanOrEqual(64);
+      expect(
+        visit.querySelector("wt-menu-row")?.getBoundingClientRect().height,
+      ).toBeGreaterThanOrEqual(58);
+      expect
+        .soft(visit.querySelector("[data-visit-done]")?.getAttribute("variant"))
+        .toBe("secondary");
+      expect(
+        visit.querySelector("[data-visit-done]")!.getBoundingClientRect().top,
+      ).toBeGreaterThanOrEqual(visit.querySelector("main")!.getBoundingClientRect().bottom);
+      const label = visit.querySelector("wt-menu-row")!.shadowRoot!.querySelector("[part=label]")!;
+      expect.soft(parseFloat(getComputedStyle(label).fontSize)).toBeGreaterThanOrEqual(17);
+      expect.soft(Number(getComputedStyle(label).fontWeight)).toBeGreaterThanOrEqual(600);
+      expect(heading()).toBe(original);
+      expect(currentLocale()).toBe("es-ES");
+      await click("My hours");
+      await vi.waitFor(() =>
+        expect(
+          visit.querySelector("till-hours-screen")?.shadowRoot?.querySelector("wt-top-bar")
+            ?.heading,
+        ).toBe("My hours"),
+      );
+      const hours = visit.querySelector("till-hours-screen")!.shadowRoot!;
+      await vi.waitFor(() => expect(hours.querySelector(".content")).toBeTruthy());
+      expect.soft(getComputedStyle(hours.querySelector(".content")!).backgroundColor).toBe(surface);
+      await click("Back");
+      if (changePin) {
+        await click("Change PIN");
+        for (const [digits, name] of [
+          ["0123", "Next"],
+          ["5678", "Next"],
+          ["5678", "Save"],
+        ] as const) {
+          await userEvent.keyboard(digits);
+          await click(name);
+        }
+      } else await done.click();
+      await vi.waitFor(() => expect(lock.isConnected).toBe(false));
+      if (changePin)
+        await expect
+          .element(page.getByText("PIN changed", { exact: true }), { timeout: 1200 })
+          .toBeVisible();
+      expect(heading()).toBe(original);
+    },
+  );
 
   it("keeps settings reachable on a station display with no stations", async () => {
     const { el } = await mountDisplay("station", ["prepare-orders"]);

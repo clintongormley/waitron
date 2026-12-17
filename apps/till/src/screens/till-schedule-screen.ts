@@ -16,7 +16,7 @@ import {
 import "@waitron/ui/src/components/wt-combobox.js";
 import "@waitron/ui/src/components/wt-form-actions.js";
 import "@waitron/ui/src/components/wt-top-bar.js";
-import { currentLocale, t } from "../i18n/t.js";
+import { renderInLocale, currentLocale, t } from "../i18n/t.js";
 import { codeMessage } from "../i18n/codes.js";
 import type { TillApi } from "../api/client.js";
 import type { AbsenceKind, MyAbsence, MyShift, MySwap } from "../api/attendance-api.js";
@@ -41,9 +41,9 @@ const COVER_FIELDS: ReadonlySet<string> = new Set(["fromShiftId", "toPersonId"])
 const ABSENCE_FIELDS: ReadonlySet<string> = new Set(["kind", "startsOn", "endsOn", "note"]);
 
 /** The till's client spreads the error's `params` onto what it throws, so `field` sits at the top. */
-function refusalFor(error: unknown, fields: ReadonlySet<string>): Errors {
+function refusalFor(error: unknown, fields: ReadonlySet<string>, locale?: string): Errors {
   const { code, field } = (error ?? {}) as { code?: unknown; field?: unknown };
-  const message = codeMessage(typeof code === "string" ? code : "server.internal");
+  const message = codeMessage(typeof code === "string" ? code : "server.internal", locale);
   return { [typeof field === "string" && fields.has(field) ? field : "refusal"]: message };
 }
 
@@ -189,6 +189,7 @@ export class TillScheduleScreen extends LitElement {
   ];
 
   /** The HTTP face of the till. Set before the element connects (its lifecycle loads the schedule). */
+  @property({ attribute: false }) visitLocale?: string;
   @property({ attribute: false }) api!: TillApi;
   @property({ attribute: false }) staff: StaffMember[] = [];
   @property() operatorPersonId = "";
@@ -458,7 +459,7 @@ export class TillScheduleScreen extends LitElement {
         } else this.#coverScope?.commit(submitted);
       },
       (error) => {
-        this.coverRefusals = refusalFor(error, COVER_FIELDS);
+        this.coverRefusals = refusalFor(error, COVER_FIELDS, this.visitLocale);
         this.#coverFeedback.newRefusal();
         if (!this.coverRefusals.refusal) this.#focusFirstInvalid(this.#coverFeedback, "cover");
       },
@@ -489,7 +490,7 @@ export class TillScheduleScreen extends LitElement {
         } else this.#absenceScope?.commit(submitted);
       },
       (error) => {
-        this.absRefusals = refusalFor(error, ABSENCE_FIELDS);
+        this.absRefusals = refusalFor(error, ABSENCE_FIELDS, this.visitLocale);
         this.#absenceFeedback.newRefusal();
         if (!this.absRefusals.refusal)
           this.#focusFirstInvalid(this.#absenceFeedback, "request-absence");
@@ -532,6 +533,10 @@ export class TillScheduleScreen extends LitElement {
   }
 
   override render() {
+    return renderInLocale(this.visitLocale, () => this.#content());
+  }
+
+  #content() {
     const back = t(this.backKey);
     const backToCounter = this.backKey === "schedule.back";
     return html`
