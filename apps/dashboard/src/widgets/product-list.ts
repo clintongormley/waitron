@@ -1686,7 +1686,8 @@ export class ProductList extends LitElement {
           row.kind === "product"
             ? productAddress((row.variant ?? row.product).id, this.addressCategoryId)
             : null}
-        .rowLinkDraggable=${false}
+        .rowLinkDraggable=${(r: ListRow) =>
+          !(this.view === "tree" && this.reordering && r.kind === "product" && r.variant === null)}
         .rowClickLabel=${(row: ListRow) =>
           row.kind === "product" ? `${t("action.edit")}: ${(row.variant ?? row.product).name}` : ""}
         .readError=${this.readError}
