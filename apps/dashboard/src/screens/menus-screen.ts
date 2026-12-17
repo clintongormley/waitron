@@ -2083,8 +2083,7 @@ export class MenusScreen extends LitElement {
   }
 
   #retryLoad(): Promise<unknown> {
-    if (this.editFailure && isUnreachableReadError(this.editFailure.error))
-      this.editFailure.retry();
+    if (this.editFailure && this.#editOffline) this.editFailure.retry();
     if (this.menuId === null || !this.#editorConnection) {
       this.#followStatus(true);
       return this.#load();
@@ -2102,12 +2101,21 @@ export class MenusScreen extends LitElement {
     return this.retryingConnection || isUnreachableReadError(this.loadError?.error);
   }
 
+  get #editOffline(): boolean {
+    return isUnreachableReadError(this.editFailure?.error);
+  }
+
   #renderLoadState() {
     const failure = this.retryingConnection
       ? { error: { code: "connection.failed" } }
       : this.loadError;
     const edit = this.editFailure;
-    return html`${edit && !(this.#editorConnection && isUnreachableReadError(edit.error)) ? dashboardReadNotice(edit.error, edit.retry, t("products.load_error")) : nothing}
+    const retryEdit = () => {
+      if (this.#editOffline && isUnreachableReadError(this.structureError?.error))
+        void this.#watchMenu(true);
+      edit?.retry();
+    };
+    return html`${edit && !(this.#editorConnection && this.#editOffline) ? dashboardReadNotice(edit.error, retryEdit, t("extras.new_product_load")) : nothing}
     ${
       failure
         ? html`<div data-test="load-error">
@@ -2129,7 +2137,10 @@ export class MenusScreen extends LitElement {
     const busy = this.busy || this.#structureSave.saving;
     const error =
       this.structureError &&
-      !(this.#editorConnection && isUnreachableReadError(this.structureError.error))
+      !(
+        (this.#editorConnection || this.#editOffline) &&
+        isUnreachableReadError(this.structureError.error)
+      )
         ? html`<div data-test="structure-error">
             ${dashboardReadNotice(this.structureError.error, () => this.#watchMenu(true), t("menus.structure_error"))}
           </div>`

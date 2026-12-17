@@ -82,9 +82,11 @@ export class MenuStructureProductEditor {
       clearError: () => effects.showError(null),
       readError: (error) => {
         const target = this.#target;
-        if (target && this.#dialog.reading && effects.failedEdit)
-          effects.failedEdit({ error, retry: () => this.open(target) });
-        else effects.showError(codeMessage(codeOf(error)));
+        if (target && this.#dialog.reading && effects.failedEdit) {
+          const fromAddress = this.#linked !== null;
+          this.#target = null;
+          effects.failedEdit({ error, retry: () => this.open(target, fromAddress) });
+        } else effects.showError(codeMessage(codeOf(error)));
       },
       unavailableFromAddress: effects.showAddressError,
       draftParent: effects.draftParent,
@@ -213,6 +215,7 @@ export class MenuStructureProductEditor {
     }
     if (next === null) {
       this.#linked = null;
+      this.effects.failedEdit?.(null);
       if (this.#dialog.open || this.#dialog.reading) {
         this.#target = null;
         this.#returning = true;
