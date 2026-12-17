@@ -1008,6 +1008,22 @@ it.each([
   },
 );
 
+it("does not blame a different current key for an opening key refusal", async () => {
+  const { app, form, api } = await mountFileRestore();
+  const code = "promotion.break_glass_invalid";
+  api.restore
+    .mockRejectedValueOnce({ code, params: { keyName: NAMED_KEY } })
+    .mockRejectedValueOnce({ code, params: { masterKeyId: "13b5f8e1798205df" } });
+  await confirmCheckPage(form);
+  await expect.poll(() => otherKeyField(app)).not.toBeNull();
+  const check = checkPage(app)!;
+  await typeMasterKey(check, encodeMasterKeyCode(new Uint8Array(16).fill(8)));
+  await check.updateComplete;
+  check.shadowRoot!.querySelector<HTMLElement>("[data-test=restore]")!.click();
+  await expect.poll(() => api.restore.mock.calls.length).toBe(2);
+  await expect.poll(() => otherKeyField(app)?.error).toBe("The master key was not accepted.");
+});
+
 it("the other master key asked for after a refused send is kept through a language change, and is not asked for again once entered and sent", async () => {
   const { app, form, api } = await mountFileRestore();
   api.restore
