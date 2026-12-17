@@ -1,3 +1,5 @@
+import { WAITRON_CHOICES, themeSheet } from "@waitron/ui-core/theme";
+import { deriveTheme } from "@waitron/ui-core/theme/waitron";
 import { afterAll, afterEach, beforeAll, describe, expect, onTestFinished, test, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { cleanup, host, loadPhoneFont, mountInShadowRoot, PHONE_FONT } from "../test-helpers.js";
@@ -249,10 +251,17 @@ describe("a wrapping heading in the phone font", () => {
       });
       root.fontSize = "32px";
     } else {
-      bar.style.setProperty("--wt-font-size-lg", Math.round((18 * scale) / 100) + "px");
-      bar.style.setProperty("--wt-font-size-sm", Math.round((14 * scale) / 100) + "px");
+      const sheet = new CSSStyleSheet();
+      sheet.replaceSync(
+        themeSheet(deriveTheme({ ...WAITRON_CHOICES, textScale: scale === 125 ? 125 : 130 })),
+      );
+      document.adoptedStyleSheets = [...document.adoptedStyleSheets, sheet];
+      onTestFinished(() => {
+        document.adoptedStyleSheets = document.adoptedStyleSheets.filter((item) => item !== sheet);
+      });
     }
     const back = bar.shadowRoot!.querySelector<HTMLElement>(".back-label")!;
+    if (scale !== 200) expect(getComputedStyle(back).fontSize).toBe("18px");
     const action = bar.querySelector("[slot=action]")!;
     const positions = () =>
       [back, action].map((el) => {
