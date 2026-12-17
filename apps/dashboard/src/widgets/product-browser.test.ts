@@ -6675,9 +6675,9 @@ it("names a deleted product, refreshes the list and keeps the selection when the
   await selectKeys(el, ["bread"]);
   const vat = await saveTakeawayVat(el);
   await vi.waitFor(() =>
-    expect(batchRefusal(el)?.message).toBe("No takeaway VAT was changed: Bread was deleted."),
+    expect(availabilityBanner(el)?.message).toBe("No takeaway VAT was changed: Bread was deleted."),
   );
-  expect(batchRefusal(el)?.tone).toBe("error");
+  expect(availabilityBanner(el)?.role).toBe("alert");
   expect(api.liveData.invalidate).toHaveBeenCalledExactlyOnceWith([{ type: "products" }]);
   expect(vat.open).toBe(false);
   expect(count(el)).toBe("1 selected");
@@ -6745,11 +6745,11 @@ it("names a product refused as not found, refreshes the list and keeps the selec
   await selectKeys(el, ["bread"]);
   const vat = await saveTakeawayVat(el);
   await vi.waitFor(() =>
-    expect(batchRefusal(el)?.message).toBe(
+    expect(availabilityBanner(el)?.message).toBe(
       `No takeaway VAT was changed. ${codeMessage("product.not_found")}`,
     ),
   );
-  expect(batchRefusal(el)?.tone).toBe("error");
+  expect(availabilityBanner(el)?.role).toBe("alert");
   expect(api.liveData.invalidate).toHaveBeenCalledExactlyOnceWith([{ type: "products" }]);
   expect(vat.open).toBe(false);
   expect(count(el)).toBe("1 selected");
@@ -6765,7 +6765,7 @@ it("names a deleted product the list dropped while the change was being sent", a
   await el.updateComplete;
   saved.reject({ code: "product.deleted", params: { productId: "bread" } });
   await vi.waitFor(() =>
-    expect(batchRefusal(el)?.message).toBe("No takeaway VAT was changed: Bread was deleted."),
+    expect(availabilityBanner(el)?.message).toBe("No takeaway VAT was changed: Bread was deleted."),
   );
 });
 
@@ -6965,10 +6965,10 @@ it("closes the change, saying nothing was changed, when a list update leaves no 
   await pressTakeawayVatSave(vat);
   await vi.waitFor(() => expect(vat.open).toBe(false));
   expect(api.scheduleTakeawayVatRates).not.toHaveBeenCalled();
-  expect(batchRefusal(el)?.message).toBe(
+  expect(availabilityBanner(el)?.message).toBe(
     "No takeaway VAT was changed: the selection no longer holds any product.",
   );
-  expect(batchRefusal(el)?.tone).toBe("error");
+  expect(availabilityBanner(el)?.role).toBe("alert");
   expect(count(el)).toBe("1 selected");
 });
 
@@ -7100,15 +7100,18 @@ it("downloads the report of the recording the notice names, busy while it downlo
   expect(batchRefusal(el)?.open).toBe(true);
 });
 
+const reportError = (el: ProductBrowser) =>
+  batchRefusal(el)?.querySelector(
+    '.form-message[role="alert"]:has(+ [data-test=takeaway-vat-download-report])',
+  );
+
 it("puts a refused report download on the notice in its code's words", async () => {
   const { el, api } = await mountTakeawayVat({ canExport: true });
   api.downloadWrongVatRates.mockRejectedValue({ code: "authorization.not_permitted" });
   await recordTakeawayVat(el);
   reportButton(el)!.click();
   await vi.waitFor(() =>
-    expect(batchRefusal(el)?.message).toBe(
-      `${RECORDED} ${codeMessage("authorization.not_permitted")}`,
-    ),
+    expect(reportError(el)?.textContent?.trim()).toBe(codeMessage("authorization.not_permitted")),
   );
   expect(reportButton(el)!.loading).toBe(false);
 });
@@ -7221,7 +7224,7 @@ it("keeps the recorded-correction notice across a row's availability change and 
   expect(reportButton(el)).not.toBeNull();
 });
 
-it("shows a refused report download as an error alert that keeps the words and the button, and as information again once a retry works", async () => {
+it("shows a refused report download as an error alert that keeps the words and the button, and clears the alert once a retry works", async () => {
   onTestFinished(() => {
     vi.restoreAllMocks();
   });
@@ -7234,16 +7237,16 @@ it("shows a refused report download as an error alert that keeps the words and t
   el.addEventListener("click", clicks);
   reportButton(el)!.click();
   expect(clicks).not.toHaveBeenCalled();
-  await vi.waitFor(() => expect(notice.tone).toBe("error"));
-  expect(notice.message).toBe(`${RECORDED} ${codeMessage("authorization.not_permitted")}`);
-  await notice.updateComplete;
-  expect(notice.shadowRoot!.querySelector('[role="alert"] .toast')).not.toBeNull();
+  await vi.waitFor(() => expect(reportError(el)).toBeTruthy());
+  expect(notice.tone).toBe("info");
+  expect(notice.message).toBe(RECORDED);
   expect(reportButton(el)?.loading).toBe(false);
   vi.spyOn(URL, "createObjectURL").mockReturnValue("blob:report");
   vi.spyOn(URL, "revokeObjectURL").mockImplementation(() => {});
   vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => {});
   reportButton(el)!.click();
   await vi.waitFor(() => expect(api.downloadWrongVatRates).toHaveBeenCalledTimes(2));
+  await vi.waitFor(() => expect(reportError(el)).toBeNull());
   await vi.waitFor(() => expect(notice.tone).toBe("info"));
   expect(notice.message).toBe(RECORDED);
   await el.updateComplete;

@@ -319,7 +319,7 @@ export class ProductBrowser extends LitElement {
     "dashboard-product-list",
     () => {
       const notice = this.#availability.batchNotice;
-      if (notice && "error" in notice) {
+      if (notice && ("error" in notice || "refusalWords" in notice)) {
         if (this.renderRoot.querySelector(".list-refusal:focus-within"))
           queueMicrotask(() => this.#focusSelectionExit());
         this.#availability.dismissBatchNotice();
@@ -1034,7 +1034,7 @@ export class ProductBrowser extends LitElement {
       ? null
       : this.#availability.noticeFor(this.selecting, this.#selectionVersion);
     const actionNotice = this.operation || this.colorTarget ? null : this.#actionNotice;
-    const batchFailed = batchNotice && "error" in batchNotice;
+    const batchFailed = batchNotice && ("error" in batchNotice || "refusalWords" in batchNotice);
     const failure = batchFailed ? batchNotice : this.#availability.refusal;
     return html`${productBatchNotice(
         batchFailed ? null : batchNotice,
@@ -1185,7 +1185,9 @@ export class ProductBrowser extends LitElement {
         ${
           !actionNotice && failure
             ? this.#availabilityRefusals.render(
-                availabilityRefusalText(failure),
+                "refusalWords" in failure
+                  ? failure.refusalWords()
+                  : availabilityRefusalText(failure),
                 t("action.close"),
                 "row-refusal",
               )

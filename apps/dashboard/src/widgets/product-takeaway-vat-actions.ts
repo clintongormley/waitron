@@ -1,4 +1,4 @@
-import { saveFile } from "@waitron/ui";
+import { formMessage, saveFile } from "@waitron/ui";
 import { html, nothing } from "lit";
 import type { ReactiveControllerHost } from "lit";
 import { formatAbsoluteDate } from "@waitron/shared";
@@ -99,29 +99,18 @@ export class ProductTakeawayVatActions {
         });
   }
 
-  #recordedWords({ rate, from }: TakeawayVatChange, recorded: Recorded): string {
-    const words = fill("editor.takeaway_vat_recorded", {
+  #recordedWords({ rate, from }: TakeawayVatChange): string {
+    return fill("editor.takeaway_vat_recorded", {
       rate: vatRateText(rate),
       day: formatAbsoluteDate(from, currentLocale()),
     });
-    const { refusal } = recorded;
-    return refusal === null
-      ? words
-      : `${words} ${codeMessage(codeOf(refusal), currentLocale(), paramsOf(refusal))}`;
   }
 
   async #record(ids: string[], sent: TakeawayVatChange): Promise<ProductBatchNotice> {
     const { recordingId } = await this.host.api.correctTakeawayVatRates(ids, sent.rate, sent.from);
     const recorded: Recorded = { recordingId, downloading: false, refusal: null };
     this.#recorded = recorded;
-    return {
-      words: () => this.#recordedWords(sent, recorded),
-      // A refused download turns the notice into an alert, keeping its words and button.
-      get refused() {
-        return recorded.refusal !== null;
-      },
-      recordingId,
-    };
+    return { words: () => this.#recordedWords(sent), recordingId };
   }
 
   async #download(recorded: Recorded): Promise<void> {
@@ -151,18 +140,21 @@ export class ProductTakeawayVatActions {
       notice.recordingId !== recorded.recordingId
     )
       return nothing;
-    return html`<wt-button
-      slot="action"
-      data-test="takeaway-vat-download-report"
-      variant="secondary"
-      size="sm"
-      ?loading=${recorded.downloading}
-      @click=${(event: Event) => {
-        event.stopPropagation();
-        void this.#download(recorded);
-      }}
-      >${t("editor.takeaway_vat_download_report")}</wt-button
-    >`;
+    const { refusal } = recorded;
+    return html`<div slot="action">
+      ${formMessage(refusal === null ? "" : codeMessage(codeOf(refusal), currentLocale(), paramsOf(refusal)))}
+      <wt-button
+        data-test="takeaway-vat-download-report"
+        variant="secondary"
+        size="sm"
+        ?loading=${recorded.downloading}
+        @click=${(event: Event) => {
+          event.stopPropagation();
+          void this.#download(recorded);
+        }}
+        >${t("editor.takeaway_vat_download_report")}</wt-button
+      >
+    </div>`;
   }
 
   async #save(event: CustomEvent<TakeawayVatSave>): Promise<void> {
@@ -175,7 +167,7 @@ export class ProductTakeawayVatActions {
     if (!chosen) {
       this.#chosen = null;
       this.availability.notify(
-        { words: () => t("takeaway_vat_change.selection_empty"), refused: true },
+        { refusalWords: () => t("takeaway_vat_change.selection_empty") },
         opened.version,
       );
       return;
@@ -202,7 +194,7 @@ export class ProductTakeawayVatActions {
       if (sent.correction) notice = await this.#record(chosen.ids, sent);
       else {
         await this.host.api.scheduleTakeawayVatRates(chosen.ids, sent.rate, sent.from);
-        notice = { words: () => this.#savedWords(chosen.ids.length, sent), refused: false };
+        notice = { words: () => this.#savedWords(chosen.ids.length, sent) };
       }
       if (!this.host.isConnected) return;
       dialog.closeSaved(sent);
@@ -219,7 +211,7 @@ export class ProductTakeawayVatActions {
       this.host.api.liveData?.invalidate([{ type: "products" }]);
       this.#chosen = null;
       this.availability.notify(
-        { words: () => this.#refusedWords(error, names), refused: true },
+        { refusalWords: () => this.#refusedWords(error, names) },
         chosen.version,
       );
     } finally {

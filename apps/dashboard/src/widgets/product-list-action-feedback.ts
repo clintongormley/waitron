@@ -36,12 +36,14 @@ export function availabilityRefusalText({
 }
 
 export function productBatchNotice(
-  notice: Exclude<ProductBatchNotice, ProductAvailabilityRefusal> | null,
+  notice: Exclude<
+    ProductBatchNotice,
+    ProductAvailabilityRefusal | { refusalWords: () => string }
+  > | null,
   dismiss: (event: Event) => void,
   action: unknown = nothing,
 ) {
   const kept = notice !== null && "recordingId" in notice;
-  const result = notice !== null && (!("words" in notice) || !notice.refused);
   const message =
     notice === null
       ? ""
@@ -55,9 +57,9 @@ export function productBatchNotice(
     class="page-toast"
     data-test="batch-availability-notice"
     popover="manual"
-    tone=${result ? "info" : "error"}
-    .duration=${result && !kept ? 8000 : 0}
-    .held=${result}
+    tone="info"
+    .duration=${notice && !kept ? 8000 : 0}
+    .held=${notice !== null}
     .open=${notice !== null}
     .message=${message}
     close-label=${t("action.close")}
