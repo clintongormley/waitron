@@ -3,6 +3,7 @@ import { isUnansweredCopy, reopenedColumn } from "./copied-bill-mark.js";
 import "./errors.js";
 import { refuseReopenedBills } from "./reopened-party-guard.js";
 import {
+  withRecoverableWrite,
   withTransaction,
   workingOrders,
   workingOrderLines,
@@ -267,13 +268,14 @@ export function sendCounterRound(
         !clockUnusableAt(deps.backend, deps.clock.now())
       ) {
         // A clock hold rolls back only issuance. Recovery can issue from the received payments.
-        try {
-          invoice = await tx.transaction((inner) =>
-            issueIfFullyPaid(inner, deps, cfg, id, operatorId),
-          );
-        } catch (error) {
-          if (!clockUnconfirmedRefusal(error)) throw error;
-        }
+        invoice = await withRecoverableWrite(
+          tx,
+          () => issueIfFullyPaid(tx, deps, cfg, id, operatorId),
+          (error) => {
+            if (!clockUnconfirmedRefusal(error)) throw error;
+            return null;
+          },
+        );
       }
       return {
         id,
