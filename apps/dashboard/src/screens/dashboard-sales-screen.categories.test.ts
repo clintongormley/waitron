@@ -1010,6 +1010,8 @@ describe("dashboard-sales-screen — printing the category report", () => {
     vi.mocked(api.getReportPrinters).mockRejectedValueOnce({ code: "connection.failed" });
     api.liveData.invalidate([{ type: "printers", id: "p-bar" }]);
     await vi.waitFor(() => expect(q(el, "printers-error")).not.toBeNull());
+    const top = q(el, "print-printer")!.getBoundingClientRect().top;
+    expect(top - q(el, "printers-error")!.getBoundingClientRect().bottom).toBe(12);
     await chooseOption(q<PrinterField>(el, "print-printer")!, "p-kitchen");
     await userEvent.click(
       q(el, "printers-error")!.querySelector<HTMLElement>("[data-first-read-retry]")!,

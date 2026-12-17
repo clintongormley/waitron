@@ -32,6 +32,9 @@ export class DrawerCloseHistory extends LitElement {
       h2 {
         font-size: var(--wt-font-size-md);
       }
+      [data-first-read-failed] {
+        margin-block-end: var(--wt-space-3);
+      }
       wt-disclosure {
         border-bottom: 1px solid var(--wt-color-border);
       }
@@ -156,6 +159,7 @@ export class DrawerCloseHistory extends LitElement {
     return html`
       <section aria-labelledby="drawer-history">
         <h2 id="drawer-history">${t("sales.drawer_history")}</h2>
+        ${this.readingError ? dashboardReadNotice(this.readingError.error, () => this.#load(), t("sales.drawer_load_failed")) : nothing}
         ${
           drawers.length === 0
             ? nothing
@@ -173,7 +177,6 @@ export class DrawerCloseHistory extends LitElement {
                 }}
               ></wt-combobox>`
         }
-        ${this.readingError ? dashboardReadNotice(this.readingError.error, () => this.#load(), t("sales.drawer_load_failed")) : nothing}
         ${this.#pending() ? this.#firstRead.render("drawer-loading", this.showWaitingNotice) : nothing}
         ${
           pending.length === 0

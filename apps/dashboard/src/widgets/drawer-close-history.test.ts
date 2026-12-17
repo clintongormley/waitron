@@ -238,10 +238,11 @@ it("retries a failed count read and keeps the counts if a refresh fails", async 
   await vi.waitFor(() => expect(text(el)).toContain("Drawer close history could not be loaded."));
   expect(text(el)).toContain("Kitchen drawer");
   const panel = body(el)!.querySelector("[data-first-read-failed]")!;
+  const { bottom } = panel.getBoundingClientRect();
+  const field = body(el)!.querySelector("wt-combobox")!;
+  expect(field.getBoundingClientRect().top - bottom).toBe(12);
   const heading = body(el)!.querySelector("[slot=heading]")!;
-  expect(panel.getBoundingClientRect().bottom).toBeLessThanOrEqual(
-    heading.getBoundingClientRect().top,
-  );
+  expect(bottom).toBeLessThanOrEqual(heading.getBoundingClientRect().top);
 });
 
 it("drops a failed count read when a different range starts loading", async () => {

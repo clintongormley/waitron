@@ -173,9 +173,13 @@ export class SalesScreen extends LitElement {
         gap: var(--wt-space-2) var(--wt-space-4);
         margin-top: var(--wt-space-4);
       }
+      .printer-failure + .print {
+        margin-top: var(--wt-space-3);
+      }
       .export {
         margin-bottom: var(--wt-space-4);
       }
+      .printer-failure,
       .print-action {
         margin-top: var(--wt-space-4);
       }
@@ -197,8 +201,8 @@ export class SalesScreen extends LitElement {
     (error) => {
       this.errorKey = { error };
     },
-    (error) => {
-      if (this.errorKey && codeOf(this.errorKey.error) === codeOf(error)) this.errorKey = null;
+    () => {
+      this.errorKey = this.#queries.anyFailure ?? null;
       // Released here rather than in its own apply, which would stop this callback from firing.
       if (this.#rangeChosen) this.#queries.release("getSalesOverview");
       else void this.#loadInitialRange();
@@ -341,7 +345,6 @@ export class SalesScreen extends LitElement {
     void this.#loadInitialRange();
   }
 
-  /** Cleared before the request, like `#load`, so a refusal never sits beside an older report. */
   async #loadCategories(): Promise<void> {
     this.#categoryGeneration += 1;
     this.categories = null;
@@ -652,6 +655,14 @@ export class SalesScreen extends LitElement {
   #renderReportPrinter(): TemplateResult {
     const printers = this.printers ?? [];
     return html`
+      ${
+        this.printersErrorKey &&
+        !(this.#sharedOutage && isUnreachableReadError(this.printersErrorKey.error))
+          ? html`<div class="printer-failure" data-test="printers-error">
+              ${dashboardReadNotice(this.printersErrorKey.error, () => this.#loadPrinters(), t("orders.reprint.load_failed"))}
+            </div>`
+          : nothing
+      }
       <div class="print">
         ${
           printers.length > 0
@@ -675,14 +686,6 @@ export class SalesScreen extends LitElement {
         }
       </div>
       ${this.printers !== null && printers.length === 0 ? this.#renderNoPrinters() : nothing}
-      ${
-        this.printersErrorKey &&
-        !(this.#sharedOutage && isUnreachableReadError(this.printersErrorKey.error))
-          ? html`<div data-test="printers-error">
-              ${dashboardReadNotice(this.printersErrorKey.error, () => this.#loadPrinters(), t("orders.reprint.load_failed"))}
-            </div>`
-          : nothing
-      }
     `;
   }
 

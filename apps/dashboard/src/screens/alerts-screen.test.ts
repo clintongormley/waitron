@@ -911,7 +911,9 @@ describe("dashboard-alerts-screen", () => {
     await flush(el);
     vi.mocked(api.listHandledAlerts).mockRejectedValue({ code: "server.internal" });
     api.liveData.invalidate([{ type: "incidents" }]);
-    await vi.waitFor(() => expect(failure(el, "handled")).not.toBeNull());
+    const list = el.shadowRoot!.querySelector("[data-test=handled-alerts-table]")!.shadowRoot!;
+    await vi.waitFor(() => expect(list.querySelector("[data-first-read-failed]")).not.toBeNull());
+    expect(el.shadowRoot!.querySelector("[slot=handled] > [data-first-read-failed]")).toBeNull();
     expect(rows(el, "handled-alerts-table")).toHaveLength(1);
   });
 
