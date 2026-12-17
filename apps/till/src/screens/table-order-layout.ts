@@ -88,8 +88,6 @@ export const orderLayoutStyles = css`
       --sent-row-bleed: calc(var(--order-end-reach) + ${PHONE_ORDER_INLINE});
     }
 
-    /* The pane's narrow-screen padding too, as for the sent rows: the heading has no negative margin,
-       unlike the draft rows below. */
     .screen:not(.columns) .draft-course-header {
       --draft-row-bleed: calc(var(--order-end-reach) + ${PHONE_ORDER_INLINE});
     }

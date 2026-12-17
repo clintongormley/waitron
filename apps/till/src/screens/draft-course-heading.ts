@@ -16,7 +16,6 @@ import type { OrderLine, WorkingOrderStore } from "../state/working-order.js";
 import { courseHeadingDragStyles } from "../widgets/course-heading-drag-paint.js";
 import { courseSelectBox } from "../widgets/row-selection.js";
 import { headingName } from "../widgets/group-name.js";
-import { WIDE_ORDER_INLINE } from "../widgets/row-text.js";
 
 interface CourseSelection {
   selected: OrderSelection;
@@ -168,13 +167,15 @@ export const draftCourseHeadingStyles = css`
     grid-template-columns: minmax(0, 1fr);
     align-items: center;
     background: var(--wt-color-bg);
-    /* Out to the order area's sides with the draft rows below it. */
-    border-image: linear-gradient(var(--wt-color-bg) 0 0) 0 1 / 0 var(--draft-row-bleed, 0px) / 0
-      var(--draft-row-bleed, 0px);
   }
-  @media (forced-colors: active) {
-    .draft-course-header {
-      border-image: none;
+  .draft-course-header:not(:has(> .draft-course-select)) {
+    margin-inline: calc(-1 * var(--draft-row-bleed, 0px));
+  }
+  /* A course checkbox lines up with the dish checkboxes below it. */
+  @media (forced-colors: none) {
+    .draft-course-header:has(> .draft-course-select) {
+      border-image: linear-gradient(var(--wt-color-bg) 0 0) 0 1 / 0 var(--draft-row-bleed, 0px) / 0
+        var(--draft-row-bleed, 0px);
     }
   }
 
@@ -185,28 +186,25 @@ export const draftCourseHeadingStyles = css`
   .draft-course-header[data-course-drag-source] {
     visibility: visible;
     background: transparent;
-    border-image: none;
   }
 
   .draft-course-header[data-course-drag-source] > * {
     opacity: 0;
   }
 
-  /* Drawn in the heading's own side padding, so its words start where every other heading's do: the
-     tap area reaches out beside the order, as far as the wide order's pane shows, and over the
-     first letters. */
+  /* The grip's dots fit in the title padding. Its tap target extends over the first letters. */
   button[data-draft-course-grip] {
-    --grip-reach: min(var(--draft-row-bleed, 0px), ${WIDE_ORDER_INLINE});
     position: relative;
     z-index: 1;
     justify-items: start;
     box-sizing: border-box;
     inline-size: var(--wt-tap-min);
-    margin-inline-start: calc(-1 * var(--grip-reach));
     border: 0;
     padding: 0;
-    padding-inline-start: calc(var(--grip-reach) - var(--wt-space-1));
     background: transparent;
+  }
+  button[data-draft-course-grip] > wt-icon {
+    inline-size: var(--wt-space-4);
   }
   button[data-draft-course-grip]:focus-visible {
     outline: none;
