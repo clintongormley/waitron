@@ -211,7 +211,7 @@ for (const locale of ["en-GB", "es-ES"])
           const extra = el.shadowRoot!.querySelector(".option")!;
           expect(extra.querySelector(".qty")).toBeNull();
           expect(extra.querySelector(".name")?.textContent?.trim()).toBe(
-            "Mature farmhouse sheep cheese\u00a0×\u00a04",
+            "Mature farmhouse sheep cheese\u00a0×\u00a02",
           );
           expect(extra.querySelector(".option-total")?.textContent?.trim()).toBe(
             locale === "es-ES" ? "5,00\u00a0€" : "€5.00",

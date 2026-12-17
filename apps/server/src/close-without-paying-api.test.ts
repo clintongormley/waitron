@@ -1856,7 +1856,7 @@ describe("closing it", () => {
         spanish;
       expect(paper.slice(paper.findIndex((row) => row.startsWith(takeawayGoods)))).toEqual([
         `${takeawayGoods} -30,00 A`,
-        expect.stringMatching(/^-1 .* 5,00 B$/),
+        expect.stringMatching(/^.+ × -1 5,00 B$/),
         ownFigures("4,55", "10 %", "0,45"),
         "TOTAL -25,00 €",
         `${taxRateColumn} ${taxBaseColumn} ${taxAmountColumn} ${taxTotalColumn}`,

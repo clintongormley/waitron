@@ -505,9 +505,7 @@ it.each([
         ],
       },
     });
-    expect(el.shadowRoot!.querySelector(".option .name")?.textContent?.trim()).toBe(
-      "Side\u00a0×\u00a02",
-    );
+    expect(el.shadowRoot!.querySelector(".option .name")?.textContent?.trim()).toBe("Side");
     store.refreshDeclarations([
       { ...dish, allergens: { sesame: {} }, dietaryDeclarations: ["halal"] },
     ]);

@@ -139,7 +139,7 @@ export function drawReceipt({ printer, logo = null, ...input }: FormatReceiptInp
           indentation(element.indent, columns),
           element.gap,
         )) {
-          b.line(line, { bold: style.bold });
+          b.line(line.replaceAll("\u00a0", " "), { bold: style.bold });
         }
         break;
       }

@@ -273,7 +273,7 @@ describe("a custom item parked on the Counter", () => {
     // A stored unit word prints on the ticket ("1 ud x …"); the receipt prints none whether or not
     // the line stores one, so only the ticket can show it is absent.
     expect(ticket, ticket.join("\n")).toContain("2 × Bottle of Albarino");
-    expect(receipt, receipt.join("\n")).toContain("2 × Bottle of Albarino               49,00");
+    expect(receipt, receipt.join("\n")).toContain("Bottle of Albarino × 2               49,00");
   });
 
   it("three of one custom item are three portions of one cohort", async () => {

@@ -702,7 +702,7 @@ describe("till-table-order-screen: Print the bill's outcome", () => {
     expect(
       dishes.map((dish) => [...dish.children].map((part) => part.textContent?.trim())),
     ).toEqual([
-      ["2 × Paella", "Sent to the kitchen"],
+      ["Paella\u00a0×\u00a02", "Sent to the kitchen"],
       ["Flan", "Still on hold"],
     ]);
     expect(dishes[0]!.getBoundingClientRect().width).toBe(block.getBoundingClientRect().width);

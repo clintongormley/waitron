@@ -1,6 +1,6 @@
 import { html, nothing, type TemplateResult } from "lit";
 import { currentContentLanguages } from "@waitron/ui";
-import { decimal, formatMoney, multiplyDecimal } from "@waitron/shared";
+import { formatMoney } from "@waitron/shared";
 import type { TabLine } from "../api/kitchen-api.js";
 import { currentLocale, t } from "../i18n/t.js";
 import { extraGross, quantityLabel } from "../state/order-line.js";
@@ -12,7 +12,7 @@ import {
   type dishAndExtraLineIds,
 } from "./bill-discount-row.js";
 import { extraNutrition } from "./diet-badges.js";
-import { dishQuantityText, draftDishText } from "./dish-format.js";
+import { draftDishText } from "./dish-format.js";
 import { lineMarks, notOfferedMarker, orderExtraLabel } from "./draft-row.js";
 import { renderLineExtrasEditor } from "./line-extras-editor.js";
 import type { StagedRemoval } from "./modifier-picker.js";
@@ -193,9 +193,7 @@ export function renderBasketDishRow(row: DishRow) {
             const listedExtra = listExtra(extra);
             return html`
               <div class="option">
-                <span class="name"
-                  >${lineDetails ? dishQuantityText(extra.name, multiplyDecimal(decimal(line.quantity), decimal(String(extra.quantity)))) : orderExtraLabel(extra)}</span
-                >
+                <span class="name">${orderExtraLabel(extra)}</span>
                 ${extraTotal(line, extra, listedExtra)}
                 ${
                   lineDetails && allowPickRemoval && !lineReadOnly

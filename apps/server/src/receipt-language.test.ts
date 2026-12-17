@@ -868,7 +868,7 @@ describe("a sale prints its goods in the default content language its lines stor
   function expectGoods(receipt: string[], language: GoodsLanguage): void {
     const lines = flat(receipt);
     const words = GOODS[language];
-    expect(startsWith(lines, `2 ${words.unit} ${words.name}`)).toBe(true);
+    expect(startsWith(lines, `${words.name} 2 ${words.unit}`)).toBe(true);
     expect(lines).toContain(`${words.list}: ${words.label}`);
     for (const other of otherWords(language)) {
       expect(

@@ -523,13 +523,13 @@ describe("A803 portions: a discount or comp on a whole row of identical portions
       ],
       printed: [
         [
-          '["1 × Country bread                   2,50 B"]',
-          '["1 × Ham croquettes                  3,33 A"]',
-          '["2 × Ham croquettes                  6,66 A","    3,33 € por unidad","  Descuento 10 %                   -1,00 A"]',
+          '["Country bread                       2,50 B"]',
+          '["Ham croquettes                      3,33 A"]',
+          '["Ham croquettes × 2                  6,66 A","  3,33 € por unidad","  Descuento 10 %                   -1,00 A"]',
         ],
         [
-          '["1 × Country bread                   2,50 B"]',
-          '["3 × Ham croquettes                  9,99 A","    3,33 € por unidad","  Descuento 10 %                   -0,99 A"]',
+          '["Country bread                       2,50 B"]',
+          '["Ham croquettes × 3                  9,99 A","  3,33 € por unidad","  Descuento 10 %                   -0,99 A"]',
         ],
       ],
       printedTotal: ["TOTAL         11,49 €", "TOTAL         11,50 €"],
@@ -547,22 +547,15 @@ describe("A803 portions: a discount or comp on a whole row of identical portions
       ["Croquettes", "3.00", "3.33"],
       ["Bread", "2.50", null],
     ]);
-    // One line's cheaper part is numbered, and printed, after the Bread. Each goods row as its count,
-    // its amount before the discount line under it, and its rate's letter: the 21% Croquettes are
-    // filed first, so take A, and the 10% Bread B.
-    const countAndAmount = (blocks: string[][]) =>
-      blocks.map((block) => {
-        const words = block[0]!.split(" ");
-        return [words[0], words.at(-2), words.at(-1)];
-      });
-    expect(countAndAmount(grouped.blocks)).toEqual([
-      ["2", "6,66", "A"],
-      ["1", "2,50", "B"],
-      ["1", "3,33", "A"],
+    // The cheaper part follows the bread, but keeps the croquettes’ tax letter.
+    expect(grouped.blocks.map(([line]) => line!.replace(/ +/g, " "))).toEqual([
+      "Ham croquettes × 2 6,66 A",
+      "Country bread 2,50 B",
+      "Ham croquettes 3,33 A",
     ]);
-    expect(countAndAmount(portions.blocks)).toEqual([
-      ["3", "9,99", "A"],
-      ["1", "2,50", "B"],
+    expect(portions.blocks.map(([line]) => line!.replace(/ +/g, " "))).toEqual([
+      "Ham croquettes × 3 9,99 A",
+      "Country bread 2,50 B",
     ]);
   });
 
@@ -620,14 +613,14 @@ describe("A803 portions: a discount or comp on a whole row of identical portions
       ],
       printed: [
         [
-          '["1 × Country bread                     2,50"]',
-          '["2 × Ham croquettes                    6,66","    3,33 € por unidad"]',
-          '["5 × Ham croquettes                   16,65","    3,33 € por unidad","  Descuento 4,29 %                   -1,00"]',
+          '["Country bread                         2,50"]',
+          '["Ham croquettes × 2                    6,66","  3,33 € por unidad"]',
+          '["Ham croquettes × 5                   16,65","  3,33 € por unidad","  Descuento 4,29 %                   -1,00"]',
         ],
         [
-          '["1 × Country bread                     2,50"]',
-          '["2 × Ham croquettes                    6,66","    3,33 € por unidad","  Descuento 4,29 %                   -1,00"]',
-          '["5 × Ham croquettes                   16,65","    3,33 € por unidad"]',
+          '["Country bread                         2,50"]',
+          '["Ham croquettes × 2                    6,66","  3,33 € por unidad","  Descuento 4,29 %                   -1,00"]',
+          '["Ham croquettes × 5                   16,65","  3,33 € por unidad"]',
         ],
       ],
     });
@@ -1105,15 +1098,15 @@ describe("A803 portions: part of a row, and a row's extras", () => {
       ],
       printed: [
         [
-          '["1 × Country bread                     2,50"]',
-          '["1 × Ham croquettes                    3,33","  Descuento 10 %                     -0,67"]',
-          '["1 × Ham croquettes                    3,33"]',
-          '["1 × Ham croquettes                    3,33"]',
+          '["Country bread                         2,50"]',
+          '["Ham croquettes                        3,33","  Descuento 10 %                     -0,67"]',
+          '["Ham croquettes                        3,33"]',
+          '["Ham croquettes                        3,33"]',
         ],
         [
-          '["1 × Country bread                     2,50"]',
-          '["1 × Ham croquettes                    3,33"]',
-          '["2 × Ham croquettes                    6,66","    3,33 € por unidad","  Descuento 10 %                     -0,66"]',
+          '["Country bread                         2,50"]',
+          '["Ham croquettes                        3,33"]',
+          '["Ham croquettes × 2                    6,66","  3,33 € por unidad","  Descuento 10 %                     -0,66"]',
         ],
       ],
       printedTotal: ["TOTAL         11,82 €", "TOTAL         11,83 €"],
