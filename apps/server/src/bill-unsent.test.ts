@@ -421,14 +421,20 @@ describe("unsent dishes block new payments on their own bill", () => {
   );
 });
 
-it.each([true, false])("issues once after Counter Send (clock held: %s)", async (held) => {
+const clocks = ["unconfirmed", "unusable", "ready"];
+it.each(clocks)("issues once after Counter Send (clock: %s)", async (state) => {
+  const held = state !== "ready";
   const id = randomUUID();
   const { zoneId } = await inTx(venue, (tx) =>
     offerProducts(tx, { zone: "counter", paidWhen: "ticket_then_pay" }),
   );
   if (held)
     await inTx(venue, async (tx) => {
-      const { station } = await attachedPrinter(tx, { name: "Kitchen" }, "Kitchen printer");
+      const { station } = await attachedPrinter(
+        tx,
+        { name: "Kitchen " + state },
+        "Kitchen printer " + state,
+      );
       await setRoutingCell(
         tx,
         { row: { kind: "all" }, zoneId },
@@ -497,26 +503,54 @@ it.each([true, false])("issues once after Counter Send (clock held: %s)", async 
     send(venue.app, venue.cookie, "POST", `/api/working-orders/${id}/rounds`, body);
   if (held) {
     let waiting = true;
-    const holds = () => waiting;
+    const holds = () => waiting && state === "unconfirmed";
+    const clock = {
+      ...venue.clock,
+      now: () => {
+        const reading = venue.clock.now();
+        return waiting && state === "unusable"
+          ? { ...reading, instant: new Date("2024-10-27T12:00:00Z") }
+          : reading;
+      },
+    };
+    const counterReceipts = { due: true };
     const backend = gateSeatOnStartClock(venue.backend, holds);
-    const app = venue.appWith({ backend, clockUnconfirmed: holds });
+    const app = venue.appWith({ backend, clock, clockUnconfirmed: holds });
     const recover = () =>
       settlePendingBillPayments({
         ...fiscal,
         cfg: venue.cfg,
         backend,
         clockUnconfirmed: holds,
+        clock,
+        counterReceipts,
       });
     const jobs = () => venue.db.select({ id: printJobs.id }).from(printJobs);
     const before = await jobs();
     const sent = await send(app, venue.cookie, "POST", `/api/working-orders/${id}/rounds`, body);
-    expect(sent).toMatchObject({ status: 200, json: { status: "placed", revision: revision + 1 } });
+    expect(sent).toMatchObject({
+      status: 200,
+      json: { status: "placed", revision: revision + 1 },
+    });
     expect(await jobs()).toHaveLength(before.length + 1);
     expect(await recover()).toMatchObject({ errors: [] });
     expect(fiscalRecordCount(venue, id)).toBe(0);
+    expect(counterReceipts.due).toBe(true);
     waiting = false;
+    counterReceipts.due = false;
+    expect(await recover()).toMatchObject({ errors: [] });
+    expect(fiscalRecordCount(venue, id)).toBe(0);
+    counterReceipts.due = true;
+    const failure = vi
+      .spyOn(venue.backend, "recordSale")
+      .mockRejectedValueOnce(new Error("write failed"));
+    const failed = await recover().finally(() => failure.mockRestore());
+    expect(failed.errors).toHaveLength(1);
+    expect(counterReceipts.due).toBe(true);
     expect(await recover()).toMatchObject({ errors: [] });
     expect(fiscalRecordCount(venue, id)).toBe(1);
+    expect(counterReceipts.due).toBe(false);
+    counterReceipts.due = true;
     expect(await statusOf(venue, id)).toBe("settled");
     expect(await jobs()).toHaveLength(before.length + 1);
     expect(await recover()).toMatchObject({ errors: [] });

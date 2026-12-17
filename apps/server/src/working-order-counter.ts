@@ -1,3 +1,4 @@
+import { clockUnusableAt } from "./clock-unusable.js";
 import { isUnansweredCopy, reopenedColumn } from "./copied-bill-mark.js";
 import "./errors.js";
 import { refuseReopenedBills } from "./reopened-party-guard.js";
@@ -260,7 +261,11 @@ export function sendCounterRound(
         true,
       );
       let invoice: TillSaleResult | null = null;
-      if (!request.saveOnly || request.lines.length === 0) {
+      if (
+        (!request.saveOnly || request.lines.length === 0) &&
+        cfg.clockUnconfirmed?.() !== true &&
+        !clockUnusableAt(deps.backend, deps.clock.now())
+      ) {
         // A clock hold rolls back only issuance. Recovery can issue from the received payments.
         try {
           invoice = await tx.transaction((inner) =>
