@@ -26,6 +26,9 @@ export const attendanceCorrectionsStyles = css`
   .selectors {
     grid-template-columns: repeat(auto-fit, minmax(min(100%, var(--wt-form-max-width)), 1fr));
   }
+  [data-read-error] {
+    margin-block: var(--wt-space-1);
+  }
   .screen[hidden] {
     display: none;
   }
