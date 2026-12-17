@@ -323,7 +323,18 @@ export const gl: Record<AeatCertificateKey, string> = {
   "fiscal_filing.refused.clock_unconfirmed": "O servidor está á espera de que se confirme a hora.",
   "fiscal_filing.refused.clock_unusable": "A hora do servidor é incorrecta. Non se enviou nada.",
   "fiscal_filing.refused.time_zone":
-    "O fuso horario do local aínda non está dispoñible. Non se enviou nada.",
+    "O servidor non puido comprobar o fuso horario do local. Non se enviou nada.",
+  "fiscal_filing.refused.zone_missing":
+    "O local non ten un fuso horario definido. Non se enviou nada.",
+  "fiscal_filing.refused.zone_invalid":
+    "O servidor non recoñece o fuso horario gardado para o local. Non se enviou nada.",
+  "fiscal_filing.refused.zone_restart":
+    "O servidor necesita reiniciarse para usar o fuso horario gardado. Non se enviou nada.",
+  "fiscal_filing.refused.zone_unchecked":
+    "O servidor aínda non comprobou o fuso horario do local. Non se enviou nada.",
+  "fiscal_filing.refused.zone_box":
+    "Este servidor non figura na lista de servidores do local. Non se enviou nada.",
+  "fiscal_filing.refused.set_zone": "Definir fuso horario",
   "fiscal_filing.refused.not_main": "Este servidor xa non envía as facturas do local á AEAT.",
   "fiscal_filing.refused.changed":
     "O caso xa se corrixiu, cambiou ou se anulou a factura en Waitron. Non se enviou nada máis.",

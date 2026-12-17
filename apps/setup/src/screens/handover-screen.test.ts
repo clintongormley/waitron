@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { formatZoneName } from "@waitron/shared";
 import type { LitElement } from "lit";
 import { SetupApi } from "../api/client.js";
 import { currentLocale, setLocale, t } from "../i18n/t.js";
@@ -132,7 +133,9 @@ it.each([
       expect((entry as unknown as { context: { timeZone: string } }).context.timeZone).toBe(
         venueZone,
       );
-      expect(entry.shadowRoot!.textContent).toContain(venueZone);
+      expect(entry.shadowRoot!.textContent).toContain(
+        formatZoneName(Date.now(), locale, venueZone, "longGeneric"),
+      );
       expect(entry.shadowRoot!.textContent).toContain(heading);
       expect(el.shadowRoot!.textContent).toContain(intro);
       if (locale === "ca-ES-valencia") {

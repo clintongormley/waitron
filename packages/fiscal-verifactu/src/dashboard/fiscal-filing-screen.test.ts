@@ -1534,6 +1534,65 @@ describe("putting a case right", () => {
     expect(signIn.mock.calls[0]![0].signal.aborted).toBe(false);
   });
 
+  it.each([
+    ["venue.time_zone_not_ready", "missing", "The venue has no time zone set.", true],
+    [
+      "venue.time_zone_not_ready",
+      "invalid",
+      "The box cannot recognise the venue's saved time zone.",
+      true,
+    ],
+    [
+      "venue.time_zone_not_ready",
+      "restart_required",
+      "The box needs to restart to use the saved time zone.",
+      false,
+    ],
+    [
+      "venue.time_zone_not_ready",
+      "unchecked",
+      "The box has not checked the venue's time zone yet.",
+      false,
+    ],
+    ["venue.time_zone_invalid", "missing", "The venue has no time zone set.", false],
+    [
+      "venue.time_zone_invalid",
+      "invalid",
+      "The box cannot recognise the venue's saved time zone.",
+      false,
+    ],
+    [
+      "venue.time_zone_target_invalid",
+      "node",
+      "This box is missing from the venue's list of boxes.",
+      false,
+    ],
+  ] as const)(
+    "explains %s (%s) and links only to an available repair",
+    async (code, reason, message, repair) => {
+      const request = server(refusedCase(1100, NAMES_DESCRIPTION), async () => {
+        throw { code, params: { reason } };
+      });
+      const { screen } = await mount(request, continuation(["fiscal.remedy"]).value);
+      applyTokens(screen);
+      const details = await openDetails(screen);
+      await type(screen, details, "Corrected description");
+      action(details).click();
+      await vi.waitFor(() => expect(bottomMessage(details)).toBe(message + " Nothing was sent."));
+      const link = details.querySelector<HTMLAnchorElement>("wt-form-actions a");
+      if (repair) {
+        expect(link?.getAttribute("href")).toBe("/");
+        expect(link?.target).toBe("_blank");
+        expect(link!.getBoundingClientRect().height).toBeGreaterThanOrEqual(44);
+        expect(link?.textContent?.trim()).toBe("Set time zone");
+        const line = details.shadowRoot!.querySelector("[data-error]")!;
+        const box = link!.getBoundingClientRect();
+        expect(box.top - line.getBoundingClientRect().bottom).toBe(8);
+        expect(action(details).getBoundingClientRect().top - box.bottom).toBe(12);
+      } else expect(link).toBeNull();
+    },
+  );
+
   it("shows a refusal under the actions, keeps Send, and sends the same request again", async () => {
     const remedy = vi
       .fn<() => Promise<unknown>>()

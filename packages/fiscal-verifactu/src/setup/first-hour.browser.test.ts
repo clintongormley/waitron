@@ -264,7 +264,7 @@ it("automatically compares clocks and shows combined country, place and zone, wi
   expect(el.shadowRoot!.textContent).toContain("Spain");
   expect(el.shadowRoot!.textContent).toContain("Production");
   expect(el.shadowRoot!.textContent).toContain("Madrid");
-  expect(el.shadowRoot!.textContent).toContain("Europe/Madrid");
+  expect(el.shadowRoot!.textContent).toContain("Central European Time");
   expect(el.shadowRoot!.textContent).not.toContain("14:30");
   const heading = el.shadowRoot!.querySelector("h2");
   expect(heading?.textContent).toBe("Check this venue");
@@ -292,7 +292,7 @@ it("shows Canary local time rather than the browser or Madrid zone", async () =>
   const { el } = await mount({ request, decision: { ...clock, disagreement: true } });
   await ready(el);
   expect(el.shadowRoot!.textContent).toContain("Las Palmas");
-  expect(el.shadowRoot!.textContent).toContain("Atlantic/Canary");
+  expect(el.shadowRoot!.textContent).toContain("Western European Time");
   await proceed(el);
   await vi.waitFor(() => expect(clockDialog(el)?.open).toBe(true));
   expect(detailRows(el, "clock-times")).toEqual([
@@ -2379,7 +2379,7 @@ it("Check this venue puts each detail on a row of its own, label then value", as
     ["Country", "Spain"],
     ["Place", "Olivo · Madrid"],
     ["Taxpayer NIF", "B12345674"],
-    ["Time zone", "Europe/Madrid"],
+    ["Time zone", "Central European Time"],
   ]);
   const list = el.shadowRoot!.querySelector("[data-test=venue-review]")!;
   expect(getComputedStyle(list).display).toBe("grid");

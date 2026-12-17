@@ -529,6 +529,13 @@ export class FiscalFilingScreen extends LitElement {
       a {
         color: var(--wt-color-primary-text);
       }
+      /* Keep the dialog’s 8px gap without its extra message margin above this link. */
+      wt-form-actions a {
+        margin-block: calc(-1 * var(--wt-space-1)) var(--wt-space-3);
+        display: inline-flex;
+        align-items: center;
+        min-block-size: var(--wt-tap-min);
+      }
       dl:not(.counts) {
         display: grid;
         gap: var(--wt-space-3);
@@ -627,6 +634,7 @@ export class FiscalFilingScreen extends LitElement {
   @state() private attempted = false;
   @state() private sending = false;
   @state() private refusal = "";
+  @state() private refusalReason: unknown;
   @state() private caseChanged = false;
   @state() private caseUnavailable = false;
   @state() private replacementIssued:
@@ -820,7 +828,7 @@ export class FiscalFilingScreen extends LitElement {
   #bottom(): string {
     // A refused day is said under its field.
     const unsaid = this.refusal === "" || this.refusal === DAY_REFUSED;
-    const key = unsaid ? undefined : refusalKey(this.refusal);
+    const key = unsaid ? undefined : refusalKey(this.refusal, this.refusalReason);
     const said = unsaid ? "" : key ? t(key) : codeMessage(this.refusal);
     const replaces = this.#replaces();
     const today = this.#serverDay();
@@ -931,6 +939,7 @@ export class FiscalFilingScreen extends LitElement {
       if (!sameOpening()) return;
       this.sending = false;
       this.refusal = code;
+      this.refusalReason = (error as { params?: { reason?: unknown } } | null)?.params?.reason;
       return;
     }
     void this.#read();
@@ -1061,7 +1070,12 @@ export class FiscalFilingScreen extends LitElement {
     const replaces = this.#replaces();
     const blocked = replaces ? this.#replacementBlocked(problem) : this.#descriptionError() !== "";
     const variant = replaces && this.#replacementRuledOut() ? "secondary" : action.variant;
+    // A fresh Dashboard session opens zone repair only while the box restricts trading.
+    const repair =
+      this.refusal === "venue.time_zone_not_ready" &&
+      (this.refusalReason === "missing" || this.refusalReason === "invalid");
     return html`<wt-form-actions slot="footer" .error=${this.#bottom()}>
+      ${repair ? html`<a slot="above" href="/" target="_blank" rel="noopener">${t("fiscal_filing.refused.set_zone")}</a>` : nothing}
       <wt-button
         slot="cancel"
         variant="secondary"
