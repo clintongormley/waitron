@@ -644,16 +644,13 @@ const newProof = (): SwitchProof => ({
   keptAlive: new Map(),
   refusals: [],
 });
-/**
- * The device's passkey answers whatever challenge a prompt hands it; an autofill request waits
- * until it is cancelled. The WebAuthn library stays real.
- */
 function stubPasskey() {
-  return vi
-    .spyOn(navigator.credentials, "get")
-    .mockImplementation(async (request) =>
-      request?.mediation === "conditional" ? cancelledOnly(request) : credentialFor(request),
-    );
+  return vi.spyOn(navigator.credentials, "get").mockImplementation(async (request) => {
+    if (request?.mediation === "conditional") return cancelledOnly(request);
+    if (request?.publicKey?.rpId === "waitron.local")
+      throw new DOMException("refused", "SecurityError");
+    return credentialFor(request);
+  });
 }
 /** Settles only by rejecting when the request is cancelled, as a waiting autofill request does. */
 function cancelledOnly(request: CredentialRequestOptions): Promise<never> {
@@ -3713,10 +3710,7 @@ it("a refused sign-in goes back to how to sign in, keeping the email, and does n
 });
 
 it("a passkey the browser refuses at this address names the box's address as a link", async () => {
-  const realGet = navigator.credentials.get.bind(navigator.credentials);
-  vi.spyOn(navigator.credentials, "get").mockImplementation(async (request) =>
-    request?.mediation === "conditional" ? cancelledOnly(request) : realGet(request),
-  );
+  stubPasskey();
   const origin = "https://box-a1.waitron.local";
   const { el } = await mount({
     proof: newProof(),
@@ -3732,8 +3726,7 @@ it("a passkey the browser refuses at this address names the box's address as a l
 });
 
 it("a passkey the browser refuses at this address while the drives are read names the box's address", async () => {
-  const realGet = navigator.credentials.get.bind(navigator.credentials);
-  const get = stubPasskey();
+  stubPasskey();
   const proof = newProof();
   const options: NonNullable<Parameters<typeof mount>[0]> = { proof, later: failedAutomaticCopy };
   const { el } = await mount(options);
@@ -3741,7 +3734,6 @@ it("a passkey the browser refuses at this address while the drives are read name
   await vi.waitFor(() => expect(actions(el)).toContain(t("handover.emergency.copy_unchecked")));
   await useDifferentCopy(el);
   await driveRadios(el);
-  get.mockImplementationOnce((request) => realGet(request));
   const origin = "https://box-a1.waitron.local";
   options.challengeSite = { rpId: "waitron.local", origin };
   proof.cookie = false;
@@ -3778,13 +3770,7 @@ it("a passkey refused as insecure at this page's own host keeps the failed sign-
 });
 
 it("on Ready to switch, a passkey the browser refuses at this address names the box's address and opens the sign-in", async () => {
-  const realGet = navigator.credentials.get.bind(navigator.credentials);
-  vi.spyOn(navigator.credentials, "get").mockImplementation(async (request) => {
-    if (request?.mediation === "conditional") return cancelledOnly(request);
-    return request?.publicKey?.rpId === location.hostname
-      ? credentialFor(request)
-      : realGet(request);
-  });
+  stubPasskey();
   const proof = newProof();
   const options: NonNullable<Parameters<typeof mount>[0]> = { proof };
   const { el } = await mount(options);
