@@ -314,6 +314,18 @@ describe("till clocking integration", () => {
     await signIn(f.el);
     await working(f.el);
     expect(clockPage(f.el)).toBeNull();
+    const box = f.el.shadowRoot!.querySelector('wt-banner[variant="floating-dismissible"]');
+    expect(box?.textContent).toContain(codeMessage("attendance.not_permitted"));
+    const bar = f.el
+      .shadowRoot!.querySelector("till-shell")!
+      .shadowRoot!.querySelector(".floor-controls")!;
+    await expect
+      .poll(() => box!.getBoundingClientRect().bottom)
+      .toBeLessThanOrEqual(bar.getBoundingClientRect().top - 8);
+    box!.dispatchEvent(new CustomEvent("wt-close"));
+    await f.el.updateComplete;
+    expect(box!.isConnected).toBe(false);
+    expect(f.el.shadowRoot!.querySelector("till-shell")!.clockAvailable).toBe(false);
     await shellAction(f.el, ".logout");
     await vi.waitFor(() =>
       expect(f.el.shadowRoot!.querySelector("till-lock-screen")).not.toBeNull(),
@@ -1373,7 +1385,11 @@ describe("till clocking integration", () => {
       await pageButton(f.el, "[data-clock-in]");
       await vi.waitFor(() =>
         expect(
-          clockPage(f.el)!.shadowRoot!.querySelector("[role=status]")?.textContent?.trim(),
+          clockPage(f.el)!
+            .shadowRoot!.querySelector(
+              'wt-foot-button-bar > .form-message[slot="message"][role="alert"]',
+            )
+            ?.textContent?.trim(),
         ).toBe(shown),
       );
     },

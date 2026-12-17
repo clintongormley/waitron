@@ -72,11 +72,36 @@ export const refusalStackStyles = css`
   }
 `;
 
+export const localRefusalStyles = [
+  refusalStackStyles,
+  css`
+    [data-local-refusals] {
+      width: auto;
+      position: fixed;
+      inset-inline: var(--wt-space-3);
+      bottom: calc(
+        var(--wt-space-2) + var(--wt-till-page-bottom, 0px) +
+          max(
+            var(--wt-floor-controls-height, 0px),
+            var(--wt-order-dock-height, 0px),
+            env(safe-area-inset-bottom)
+          )
+      );
+      z-index: 4;
+    }
+  `,
+];
+
+export const localRefusals = (...messages: (TemplateResult | typeof nothing)[]) =>
+  messages.every((message) => message === nothing)
+    ? nothing
+    : html`<div data-local-refusals data-refusal-stack>${messages}</div>`;
+
 export const refusalBoxStyles = [
   refusalStackStyles,
   formMessageStyles,
   css`
-    [data-refusal-stack] {
+    [data-refusal-stack]:not([data-local-refusals]) {
       position: fixed;
       left: calc(var(--till-foot-left, 0px) + var(--wt-space-3));
       width: calc(var(--till-foot-width, 100%) - 2 * var(--wt-space-3));
@@ -162,7 +187,9 @@ export class RefusalBox implements ReactiveController {
   }
 
   hostUpdated(): void {
-    const stack = this.#host.renderRoot.querySelector<HTMLElement>("[data-refusal-stack]");
+    const stack = this.#host.renderRoot.querySelector<HTMLElement>(
+      "[data-refusal-stack]:not([data-local-refusals])",
+    );
     if (stack !== this.#stack) {
       if (this.#stack !== null) this.#resize.unobserve(this.#stack);
       this.#stack = stack;
@@ -322,7 +349,7 @@ function linesOf(
   ];
 }
 
-type Drawn = Omit<Refusal, "value"> & { value?: CounterError | undefined };
+type Drawn = Omit<Refusal, "value"> & { action?: string; value?: CounterError | undefined };
 
 /** `errorText` words a refusal shown by its code with nothing more than a link. */
 const holds = ({ value, said }: Drawn): WtBannerHolds =>
@@ -337,6 +364,7 @@ export const refusalBox = (
   html`<wt-banner
     class="error"
     variant="floating-dismissible"
+    data-refusal=${refusal.action ?? nothing}
     holds=${holds(refusal)}
     close-label=${refusal.close ? t("refusal.close_message") : ""}
     @wt-close=${(event: Event) => {

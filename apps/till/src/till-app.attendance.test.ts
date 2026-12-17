@@ -778,7 +778,9 @@ describe("till attendance at sign-in and Clock in", () => {
     const shell = f.el.shadowRoot!.querySelector("till-shell")!;
     await vi.waitFor(() =>
       expect(
-        shell.shadowRoot!.querySelector(".clock-message[role=status]")?.textContent?.trim(),
+        shell
+          .shadowRoot!.querySelector("wt-banner[variant='floating-dismissible'][role=alert]")
+          ?.textContent?.trim(),
       ).toBe(t("clock.read_error")),
     );
     expect(f.api.clockIn).not.toHaveBeenCalled();

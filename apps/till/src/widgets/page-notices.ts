@@ -35,10 +35,6 @@ export const menuChangedNotice = (review: () => void) =>
 export const clockedOutNotice = (said: string) =>
   html`<p class="refresh-message ${PAGE_NOTICE}" role="status" data-clocked-out>${said}</p>`;
 
-/** Why the person's clock-in or clock-out was refused. */
-export const clockRefusalNotice = (said: string) =>
-  html`<p class="refresh-message ${PAGE_NOTICE}" role="status" data-clock-refusal>${said}</p>`;
-
 /** The dishes staff make here now, until Done. */
 export const makeNowNotice = (items: MadeHereItem[], dismiss: () => void) =>
   html`<till-make-now

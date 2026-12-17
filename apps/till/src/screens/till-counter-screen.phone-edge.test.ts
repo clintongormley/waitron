@@ -8,7 +8,6 @@ import type { TillProduct } from "../api/menu-api.js";
 import { tillAppSheets } from "../till-app-styles.js";
 import {
   clockedOutNotice,
-  clockRefusalNotice,
   makeNowNotice,
   menuChangedNotice,
   pendingZonesNotice,
@@ -220,7 +219,6 @@ const pageNotices: [string, () => HTMLElement, ((notice: HTMLElement) => Element
   ],
   ["the menu change notice", () => drawn(menuChangedNotice(() => {}))],
   ["the clock-out notice", () => drawn(clockedOutNotice("Clocked out · Could not log out"))],
-  ["a clock refusal", () => drawn(clockRefusalNotice("Clocking is not available"))],
   ["the box connection notice", () => drawn(serverConnectionNotice(false))],
   [
     "the main box's strip",

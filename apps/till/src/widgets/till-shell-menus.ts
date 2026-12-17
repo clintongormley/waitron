@@ -1,3 +1,4 @@
+import { refusalBox } from "./refusal-box.js";
 import { html, nothing, type TemplateResult } from "lit";
 import { live } from "lit/directives/live.js";
 import {
@@ -121,7 +122,26 @@ function operatorActions({ shell, emit }: ShellMenus): TemplateResult {
   const clockAction = (action: TillClockAction) => emit("clock-action", { action });
   return html` ${
     shell.clockAvailable
-      ? html`${shell.clockError ? html`<span class="clock-message" role="status">${shell.clockError}</span>` : nothing}
+      ? html`${
+          shell.clockError && !shell.clockMessageClosed
+            ? html`<div class="clock-message">
+                ${refusalBox(
+                  {
+                    said: shell.clockError,
+                    close: () => {
+                      shell.clockMessageClosed = true;
+                    },
+                  },
+                  {
+                    resting: () =>
+                      shell.renderRoot.querySelector<HTMLElement>(
+                        "[data-clock-retry], [data-clock-action]",
+                      ) ?? shell,
+                  },
+                )}
+              </div>`
+            : nothing
+        }
         ${
           state === null
             ? floorMoreRow(t("clock.retry"), () => emit("retry-clock-read"), {

@@ -10,7 +10,7 @@ import { tillAppLayoutStyles } from "./till-app-layout-styles.js";
 import { finishOverpaidStyles } from "./widgets/finish-overpaid-sheet.js";
 import { firstReadNoticeStyles } from "./widgets/first-read-notice.js";
 import { floorToastStyles } from "./widgets/floor-bar-styles.js";
-import { refusalBoxStyles, refusalPartStyles } from "./widgets/refusal-box.js";
+import { localRefusalStyles, refusalBoxStyles, refusalPartStyles } from "./widgets/refusal-box.js";
 
 const COUNTER_PANEL =
   'wt-banner[data-server-notice][variant="panel"]:has(~ till-shell > till-counter-screen[data-counter-floor])';
@@ -126,6 +126,7 @@ export const tillAppSheets = [
   firstReadNoticeStyles,
   floorToastStyles,
   ...refusalBoxStyles,
+  ...localRefusalStyles,
   baseStyles,
   tillAppStyles,
   choicesBesideClose("wt-button[data-merge-cancel]"),

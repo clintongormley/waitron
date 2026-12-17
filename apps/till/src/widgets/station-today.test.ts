@@ -667,9 +667,10 @@ it("device opening gives up reading its managers at the time limit and shows the
     await el.updateComplete;
 
     expect(action().disabled).toBe(false);
-    expect(el.shadowRoot!.querySelector('[role="alert"]')!.textContent).toBe(
-      codeMessage("network.error"),
-    );
+    expect(
+      el.shadowRoot!.querySelector('wt-banner[variant="floating-dismissible"][role="alert"]')!
+        .textContent,
+    ).toBe(codeMessage("network.error"));
     expect(el.shadowRoot!.querySelector("till-supervisor-override-dialog")).toBeNull();
   } finally {
     vi.useRealTimers();

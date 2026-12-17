@@ -67,10 +67,14 @@ export const tillShellStyles = css`
     gap: var(--wt-space-2);
   }
 
-  .clock-message {
-    display: block;
-    margin-inline: var(--wt-menu-row-padding-start);
-    white-space: normal;
+  .clock-message wt-banner {
+    --wt-floating-refusal-position: fixed;
+    --wt-floating-refusal-offset: auto;
+    bottom: calc(
+      var(--wt-menu-sheet-bottom-offset, 0px) + var(--wt-till-page-bottom, 0px) + var(--wt-space-2)
+    );
+    inset-inline: calc(var(--wt-menu-row-padding-start) + var(--wt-field-line-width));
+    --wt-floating-refusal-font-size: calc((var(--wt-font-size-md) + var(--wt-font-size-lg)) / 2);
   }
 
   .floor-menu [data-clock-retry]:last-child {

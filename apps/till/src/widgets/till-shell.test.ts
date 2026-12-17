@@ -140,7 +140,8 @@ describe("the Point of Sale shell", () => {
     const retry = more.querySelector("[data-clock-retry]")!;
     expect(retry).not.toBeNull();
     const group = retry.closest("section")!;
-    const message = group.querySelector(".clock-message")!;
+    const message = group.querySelector('wt-banner[variant="floating-dismissible"]')!;
+    expect(message).not.toBeNull();
     expect.soft(message.getBoundingClientRect().left - group.getBoundingClientRect().left).toBe(20);
     const line = (el: Element) => parseFloat(getComputedStyle(el).borderBottomWidth);
     expect(line(group) + line(retry)).toBe(1);
@@ -148,8 +149,12 @@ describe("the Point of Sale shell", () => {
       el.shadowRoot!.querySelector("[data-clock-action]")?.hasAttribute("disabled") ?? true,
     ).toBe(true);
     expect(el.shadowRoot!.querySelector(".logout")?.hasAttribute("disabled")).toBe(false);
-    expect(more.querySelector(".clock-message")?.textContent).toBe("Could not read the clock");
+    expect(message.textContent).toBe("Could not read the clock");
     expect(more.querySelector("[data-clock-state]")).toBeNull();
+    message.dispatchEvent(new CustomEvent("wt-close"));
+    await el.updateComplete;
+    expect(message.isConnected).toBe(false);
+    expect(retry.isConnected).toBe(true);
   });
   it("omits the language chooser when loadLocales is not supplied (no throw-on-open surface)", async () => {
     const { el } = await mountWidget<TillShell>("till-shell", {

@@ -1,3 +1,5 @@
+import { codeMessage } from "../i18n/codes.js";
+import { localRefusals, refusalBox } from "../widgets/refusal-box.js";
 import { html, nothing, type TemplateResult } from "lit";
 import { keyed } from "lit/directives/keyed.js";
 import type { TillLiveConnection } from "../api/live-connection.js";
@@ -15,7 +17,6 @@ import type {
   TillApi,
 } from "../api/client.js";
 import type { DeviceStationScreen, Station } from "../api/kitchen-api.js";
-import { codeMessage } from "../i18n/codes.js";
 import { clockTime, currentLocale, fill, t } from "../i18n/t.js";
 import { emptiedScreenGuidance, lostSlotLine } from "../kitchen-screen-notice.js";
 import type { ColumnState } from "../state/kitchen-columns.js";
@@ -458,6 +459,7 @@ function printersDown(
   });
 }
 
+type StationError = "bumpErrorCode" | "reprintErrorCode" | "moveErrorCode" | "acknowledgeError";
 export function renderStationStatus(view: {
   stale: boolean;
   lastGoodAt: Date;
@@ -465,7 +467,11 @@ export function renderStationStatus(view: {
   reprintErrorCode?: string;
   moveErrorCode?: string;
   acknowledgeError?: { code: string };
+  resting: () => HTMLElement;
+  clear: (key: StationError) => void;
 }): TemplateResult {
+  const box = (key: StationError, said: string) =>
+    refusalBox({ action: key, said, close: () => view.clear(key) }, view);
   return html`<div class="actions">
       <p class="stale" role="status" ?data-stale=${view.stale}>
         ${
@@ -475,26 +481,17 @@ export function renderStationStatus(view: {
         }
       </p>
     </div>
-    ${
-      view.bumpErrorCode
-        ? html`<p class="error" role="alert">${codeMessage(view.bumpErrorCode)}</p>`
-        : nothing
-    }
-    ${
-      view.reprintErrorCode
-        ? html`<p class="error" role="alert">${codeMessage(view.reprintErrorCode)}</p>`
-        : nothing
-    }
-    ${
-      view.moveErrorCode
-        ? html`<p class="error" role="alert" data-move-error>${codeMessage(view.moveErrorCode)}</p>`
-        : nothing
-    }
-    ${
+    ${localRefusals(
+      view.bumpErrorCode ? box("bumpErrorCode", codeMessage(view.bumpErrorCode)) : nothing,
+      view.reprintErrorCode ? box("reprintErrorCode", codeMessage(view.reprintErrorCode)) : nothing,
+      view.moveErrorCode ? box("moveErrorCode", codeMessage(view.moveErrorCode)) : nothing,
       view.acknowledgeError
-        ? html`<p class="error" role="alert">
-            ${view.acknowledgeError.code === "storage.disk_full" ? codeMessage(view.acknowledgeError.code) : t("station.acknowledge_error")}
-          </p>`
-        : nothing
-    } `;
+        ? box(
+            "acknowledgeError",
+            view.acknowledgeError.code === "storage.disk_full"
+              ? codeMessage(view.acknowledgeError.code)
+              : t("station.acknowledge_error"),
+          )
+        : nothing,
+    )}`;
 }

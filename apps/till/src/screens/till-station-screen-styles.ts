@@ -52,7 +52,7 @@ export const tillStationScreenStyles = css`
     gap: var(--wt-space-3);
   }
 
-  [slot="status"] :is(.stale[data-stale], .printer-down, .unavailable, .error),
+  [slot="status"] :is(.stale[data-stale], .printer-down, .unavailable),
   .printer-down[slot="status"] {
     margin-block-end: var(--wt-space-2);
   }
@@ -72,16 +72,5 @@ export const tillStationScreenStyles = css`
     padding: var(--wt-space-4);
     color: var(--wt-color-text-muted);
     text-align: center;
-  }
-
-  /* The reprint error banner — the same danger-on-surface pairing the app + lock screen use (a11y-safe
-     in both themes), never behind muted text. */
-  .error {
-    margin: 0;
-    padding: var(--wt-space-2) var(--wt-space-3);
-    border-radius: var(--wt-radius-md);
-    background: var(--wt-color-danger);
-    color: var(--wt-color-on-danger);
-    font-weight: var(--wt-font-weight-bold);
   }
 `;

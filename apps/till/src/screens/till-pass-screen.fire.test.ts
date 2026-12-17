@@ -133,7 +133,7 @@ const fireButton = (el: TillPassScreen, key = "group:g-1") =>
 const tableChanged = (el: TillPassScreen) =>
   el.shadowRoot!.querySelector<HTMLElement>("[data-table-changed]");
 const leverError = (el: TillPassScreen) =>
-  el.shadowRoot!.querySelector<HTMLElement>("[data-lever-error]");
+  el.shadowRoot!.querySelector<HTMLElement>("[data-refusal=lever]");
 
 async function pressFire(el: TillPassScreen): Promise<void> {
   await userEvent.click(fireButton(el)!);
@@ -932,7 +932,7 @@ describe("A773 pass screen: a refusal line after a press low in a long column", 
       const el = await mountTill(api);
       await pressLow(el, '[data-card="group:g-12"] [data-reprint="order-12"]');
       expect(reprint).toHaveBeenCalledWith("order-12");
-      expectInView(el.shadowRoot!.querySelector<HTMLElement>("[data-reprint-error]"));
+      expectInView(el.shadowRoot!.querySelector<HTMLElement>("[data-refusal=reprint]"));
     });
   }
 });

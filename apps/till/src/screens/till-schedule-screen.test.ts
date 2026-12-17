@@ -237,7 +237,9 @@ describe("till-schedule-screen", () => {
     await vi.waitFor(() =>
       expect(root(el).querySelector<HTMLElement>("wt-button.accept")).toBeNull(),
     );
-    expect(root(el).querySelector('.notice[role="alert"]')?.textContent?.trim()).toBeTruthy();
+    expect(
+      root(el).querySelector('[data-refusal=accept][role="alert"]')?.textContent?.trim(),
+    ).toBeTruthy();
   });
 
   it("renders my time off with its kind, dates and status", async () => {
@@ -413,12 +415,13 @@ describe("till-schedule-screen", () => {
   it("surfaces a codeless rejection as the generic banner", async () => {
     const api = stubApi({ acceptSwap: vi.fn().mockRejectedValue(new Error("offline")) });
     const { el } = await mount(api);
-    expect(root(el).querySelector(".notice")).toBeNull();
+    expect(root(el).querySelector("[data-refusal=accept]")).toBeNull();
     root(el).querySelector<HTMLElement>("wt-button.accept")!.click();
     await vi.waitFor(() =>
-      expect(root(el).querySelector('.notice[role="alert"]')?.textContent).toBe(
-        codeMessage("server.internal"),
-      ),
+      expect(
+        root(el).querySelector('wt-banner[variant="floating-dismissible"][role="alert"]')
+          ?.textContent,
+      ).toBe(codeMessage("server.internal")),
     );
     expect(api.listMySwaps).toHaveBeenCalledOnce();
   });

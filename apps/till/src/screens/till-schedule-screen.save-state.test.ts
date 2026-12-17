@@ -304,7 +304,7 @@ describe("the forms contract", () => {
     expect(fieldError(el, "cover-colleague")).toBe("");
     expect(actions(el, "cover").error).toBe("");
     expect(actions(el, "request-absence").error).toBe("");
-    expect(q(el, ".notice")).toBeNull();
+    expect(q(el, "[data-refusal=accept]")).toBeNull();
     await vi.waitFor(() => expect(focused(el)).toBe("cover-shift"));
     expect(q<HTMLElement & { value: string }>(el, "[name=cover-colleague]")!.value).toBe("col1");
     expect(await state(el, "cover-submit")).toEqual(blocked);
@@ -404,7 +404,7 @@ describe("the forms contract", () => {
     await vi.waitFor(() =>
       expect(actions(el, "cover").error).toBe(codeMessage("swap.not_permitted")),
     );
-    expect(q(el, ".notice")).toBeNull();
+    expect(q(el, "[data-refusal=accept]")).toBeNull();
     expect(actions(el, "request-absence").error).toBe("");
     expect(fieldError(el, "cover-shift")).toBe("");
     expect(fieldError(el, "cover-colleague")).toBe("");
@@ -459,7 +459,7 @@ describe("the forms contract", () => {
     await vi.waitFor(() =>
       expect(actions(el, "request-absence").error).toBe(codeMessage("absence.overlaps")),
     );
-    expect(q(el, ".notice")).toBeNull();
+    expect(q(el, "[data-refusal=accept]")).toBeNull();
     expect(actions(el, "cover").error).toBe("");
     expect(await state(el, "abs-submit")).toEqual(ready);
     await press(el, "abs-submit");
@@ -552,7 +552,7 @@ describe("the forms contract", () => {
       for (const other of formFields[form].filter((name) => name !== marked))
         expect(fieldError(el, other)).toBe("");
       expect(actions(el, form).error).toBe("");
-      expect(q(el, ".notice")).toBeNull();
+      expect(q(el, "[data-refusal=accept]")).toBeNull();
       await vi.waitFor(() => expect(focused(el)).toBe(marked));
       expect(await state(el, submit)).toEqual(ready);
       await unrelated(el);

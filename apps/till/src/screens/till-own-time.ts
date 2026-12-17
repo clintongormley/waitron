@@ -15,7 +15,7 @@ import type { StaffMember } from "../api/device-session-api.js";
 import type { TillLiveConnection } from "../api/live-connection.js";
 import { NO_BOX_ANSWERING, type ServerRouter } from "../api/server-router.js";
 import { codeMessage } from "../i18n/codes.js";
-import { clockRefusalNotice, clockedOutNotice } from "../widgets/page-notices.js";
+import { clockedOutNotice } from "../widgets/page-notices.js";
 import { currentLocale, t } from "../i18n/t.js";
 import { AttendanceController, type AttendanceSnapshot } from "../state/attendance.js";
 import {
@@ -47,7 +47,7 @@ import {
   type FixMyHoursOpening,
 } from "@waitron/workforce/attendance-correction-dialog";
 import { questionDay, questionListeners } from "./own-time-questions.js";
-import { renderClockInScreen } from "./till-clock-in-screen.js";
+import { ClockAccess, renderClockInScreen } from "./till-clock-in-screen.js";
 import "./till-hours-screen.js";
 
 interface AttendanceEditor {
@@ -112,7 +112,7 @@ export class TillOwnTime {
     prompts: () => this.attendanceSnapshot?.inbox?.prompts ?? [],
   });
   #clockNeedsInitialRead = false;
-  #clockAccessLost = false;
+  #clockAccess = new ClockAccess();
   #clockedOut = false;
   #clockSnapshot = IDLE_CLOCK;
   #clockOutOpen = false;
@@ -125,11 +125,11 @@ export class TillOwnTime {
   ) {}
 
   get clockAccessLost(): boolean {
-    return this.#clockAccessLost;
+    return this.#clockAccess.lost;
   }
 
   clearClockAccessLost(): void {
-    this.#clockAccessLost = false;
+    this.#clockAccess = new ClockAccess();
   }
 
   clearClockedOut(): void {
@@ -141,7 +141,7 @@ export class TillOwnTime {
   }
 
   get clockAvailable(): boolean {
-    return this.#clocking !== undefined && !this.#clockAccessLost;
+    return this.#clocking !== undefined && !this.#clockAccess.lost;
   }
 
   get canClockOut(): boolean {
@@ -331,7 +331,7 @@ export class TillOwnTime {
         ) {
           this.signInTillUse.release();
           this.#stopAttendance();
-          this.#clockAccessLost = true;
+          this.#clockAccess.lost = true;
           this.#clocking = undefined;
           this.#clockIntent = undefined;
           this.#clockNeedsInitialRead = false;
@@ -474,7 +474,7 @@ export class TillOwnTime {
         code === "device.unauthorized" ||
         code === "attendance.not_permitted"
       ) {
-        this.#clockAccessLost = true;
+        this.#clockAccess.lost = true;
         this.#stopAttendance();
         this.#clocking = undefined;
         clocking?.stop();
@@ -994,7 +994,7 @@ export class TillOwnTime {
   renderStatus() {
     return html`
       ${this.clockedOut ? clockedOutNotice(`${t("clock.recorded_out")} · ${t("clock.logout_failed")}`) : nothing}
-      ${this.#clockAccessLost && clockMessage(this.clockSnapshot) ? clockRefusalNotice(clockMessage(this.clockSnapshot)) : nothing}
+      ${this.#clockAccess.render(this.host, this.clockSnapshot)}
     `;
   }
 }

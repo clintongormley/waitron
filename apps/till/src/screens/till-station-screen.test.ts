@@ -1091,6 +1091,9 @@ describe("till-station-screen device mode", () => {
       .map((node) => node.textContent!.trim())
       .filter(Boolean);
     expect(lines).toEqual([codeMessage("storage.disk_full")]);
+    expect(
+      el.shadowRoot!.querySelector('wt-banner[variant="floating-dismissible"]')?.textContent,
+    ).toContain(codeMessage("storage.disk_full"));
     expect(api.getDeviceStationScreen).toHaveBeenCalledTimes(2);
   });
 
@@ -5937,7 +5940,7 @@ describe("till-station-screen moves a dish to another station (A439)", () => {
   });
 
   const moveError = (el: TillStationScreen) =>
-    el.shadowRoot!.querySelector<HTMLElement>("[data-move-error]");
+    el.shadowRoot!.querySelector<HTMLElement>("[data-refusal=moveErrorCode]");
 
   it.each([
     ["no answer", new TypeError("Failed to fetch")],

@@ -1,3 +1,4 @@
+import { localRefusals, localRefusalStyles, refusalBox } from "../widgets/refusal-box.js";
 import { formatDateRange } from "@waitron/shared";
 import { formatScheduledShift, hasSwapShiftTimes } from "@waitron/workforce/hours-time";
 import { LitElement, css, html, nothing } from "lit";
@@ -82,6 +83,7 @@ export function scheduleWindow(now: Date, days: number): { from: string; to: str
 @customElement("till-schedule-screen")
 export class TillScheduleScreen extends LitElement {
   static override styles = [
+    localRefusalStyles,
     baseStyles,
     firstReadNoticeStyles,
     css`
@@ -108,15 +110,6 @@ export class TillScheduleScreen extends LitElement {
         z-index: 1;
         margin-block-end: var(--wt-space-4);
         margin-inline: calc(-1 * var(--schedule-edge));
-      }
-
-      .notice {
-        margin: 0 0 var(--wt-space-3);
-        padding: var(--wt-space-2) var(--wt-space-3);
-        border-radius: var(--wt-radius-md);
-        background: var(--wt-color-danger);
-        color: var(--wt-color-on-danger);
-        font-weight: var(--wt-font-weight-bold);
       }
 
       .schedule-read > .first-read-notice.inline {
@@ -553,7 +546,18 @@ export class TillScheduleScreen extends LitElement {
         ></wt-top-bar>
         ${
           this.noticeCode
-            ? html`<p class="notice" role="alert">${codeMessage(this.noticeCode)}</p>`
+            ? localRefusals(
+                refusalBox(
+                  {
+                    action: "accept",
+                    said: codeMessage(this.noticeCode),
+                    close: () => {
+                      this.noticeCode = undefined;
+                    },
+                  },
+                  { resting: () => this },
+                ),
+              )
             : nothing
         }
         ${this.#body()}

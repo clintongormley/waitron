@@ -221,6 +221,7 @@ export class TillShell extends LitElement {
   @property({ type: Boolean }) floorApprovalPending = false;
   @property({ type: Boolean }) clockBusy = false;
   @property() clockError = "";
+  @state() clockMessageClosed = false;
   @property({ attribute: false }) transferCount?: number;
   @property({ type: Boolean }) transferAvailable = false;
   @property({ attribute: false }) floorTransferActionable?: boolean;
@@ -278,6 +279,7 @@ export class TillShell extends LitElement {
 
   override willUpdate(changed: PropertyValues): void {
     super.willUpdate(changed);
+    if (changed.has("clockError") || this.clockBusy) this.clockMessageClosed = false;
     this.floatReader.update(this.waiterFloat);
     markOrderEdge(this, this.drillNodes ?? [], this.drillEdge);
   }
@@ -296,7 +298,9 @@ export class TillShell extends LitElement {
         for (const entry of entries) {
           if (entry.target !== this) {
             if (entry.target !== this.#floorControls) continue;
-            this.#emit("floor-controls-resized", measureFloorControls(this.#floorControls));
+            const height = measureFloorControls(this.#floorControls);
+            this.style.setProperty("--wt-floor-controls-height", `${height}px`);
+            this.#emit("floor-controls-resized", height);
             continue;
           }
           // The bar can move when the shell resizes without changing the bar's height.
@@ -309,7 +313,10 @@ export class TillShell extends LitElement {
     if (controls !== this.#floorControls) {
       if (this.#floorControls) this.#observer.unobserve(this.#floorControls);
       if (controls) this.#observer.observe(controls, { box: "border-box" });
-      else this.#emit("floor-controls-resized", 0);
+      else {
+        this.style.removeProperty("--wt-floor-controls-height");
+        this.#emit("floor-controls-resized", 0);
+      }
       this.#floorControls = controls;
     }
   }
