@@ -38,9 +38,8 @@ discontinuo. También puedes enfocar el asa y usar las flechas arriba y abajo.
 
 Usa **Opciones** cuando el comensal elige exactamente una opción, como una taza o un vaso. Una opción
 solo lleva nombres: no tiene precio, ni IVA, ni alérgenos. Cada opción tiene su propio interruptor
-**Disponible** y, mientras haya alguna opción disponible, una de ellas es siempre la
-**Predeterminada** una vez guardada la lista (el editor elige la primera opción disponible cuando abres
-una lista que no tiene ninguna).
+**Disponible**. Deja **Predeterminada** sin marcar si quieres que el personal pregunte cada vez,
+por ejemplo, qué punto de cocción prefiere el comensal.
 
 Para añadir una opción, escribe su nombre en **Nueva opción** y pulsa Intro o selecciona **Añadir**.
 Para cambiar sus nombres o su disponibilidad, selecciona su fila o elige **Editar** en el menú.
@@ -76,15 +75,11 @@ guarda una lista de extras activa sin productos ni una lista de opciones activa 
 disponible. Te pide que añadas uno (o, para las opciones, que añadas o habilites una), o que
 deshabilites la lista.
 
-Una opción **Predeterminada** rellena una selección nueva una sola vez. Cambiarla no cambia un pedido
-que ya has empezado. Mientras tu opción preferida está agotada, se preselecciona la primera opción
-disponible. Vuelve a poner la preferida a la venta para usarla de nuevo. Si la eliminas, queda
-preseleccionada la primera opción disponible. Un elemento de extras está preseleccionado o no: no hay una cantidad
-inicial que fijar.
+La opción **Predeterminada** se aplica a las nuevas selecciones. Si se agota, sigue marcada en
+la lista, pero la caja deja la selección en blanco hasta que vuelva a estar disponible. Puedes
+elegir otra opción disponible como predeterminada. Si eliminas la predeterminada, se borra la selección.
 
-Si quieres que la opción de sustitución sea la preferida mientras la anterior está agotada,
-primero vuelve a poner la preferida anterior a la venta y guarda. Después elige la nueva opción
-predeterminada y vuelve a guardar. Por último, marca la preferida anterior como agotada y guarda.
+Puedes preseleccionar un extra, pero no fijar una cantidad inicial.
 
 ## Asigna una lista a un producto {#attach}
 
@@ -165,9 +160,8 @@ según el mínimo y el máximo que fijaste: **Elige uno**, **Opcional**, **Elige
 **Elige 2**, **Elige al menos 2** o **Elige de 1 a 3**. Un extra de pago muestra su precio por
 porción, como **+1,50 €**. Bajo el nombre de cada extra aparecen la cantidad que añade cada
 selección, como **200 g**, y sus propios alérgenos. Un extra que permitiste más de una vez es una fila con − y + en lugar de un
-botón. Una lista de opciones empieza con tu opción predeterminada ya elegida. Mientras la opción
-predeterminada está desactivada, se elige en su lugar la primera opción disponible. Si no hay
-ninguna opción disponible, la pantalla dice que no se puede añadir el plato.
+botón. Si no hay una opción predeterminada disponible, elige una opción antes de añadir
+el plato. Si todas las opciones están agotadas, no puedes añadir el plato.
 
 Bajo las listas hay un campo **Nota para la cocina**. Al pie, **Añadir** muestra lo que
 cuesta el plato con lo elegido, como **Añadir · 23,50 €**. Si pulsas **Añadir** o **Listo** y falta

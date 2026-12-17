@@ -1798,6 +1798,11 @@ it("transfers the extras and options lists, remaps their ids and preserves menu 
       },
       "es",
     );
+    await createOptionList(
+      tx,
+      { name: "Cooking", labels: [{ name: "Rare" }, { name: "Medium" }] },
+      "es",
+    );
     const withDefault = await updateOptionList(
       tx,
       optionList.id,
@@ -1864,8 +1869,8 @@ it("transfers the extras and options lists, remaps their ids and preserves menu 
     new Date("2026-09-12T12:00:00Z"),
     versions,
   );
-  expect(transferred.tables.option_lists).toHaveLength(1);
-  expect(transferred.tables.option_labels).toHaveLength(2);
+  expect(transferred.tables.option_lists).toHaveLength(2);
+  expect(transferred.tables.option_labels).toHaveLength(4);
   expect(transferred.tables.extra_lists).toHaveLength(1);
   expect(transferred.tables.extra_list_items).toHaveLength(1);
   expect(transferred.tables.product_modifiers).toHaveLength(2);
@@ -1876,8 +1881,9 @@ it("transfers the extras and options lists, remaps their ids and preserves menu 
   });
   await withTransaction(targetSuite.db, async (tx) => {
     const optionLists = await listOptionLists(tx);
-    expect(optionLists).toHaveLength(1);
-    const imported = optionLists[0]!;
+    expect(optionLists).toHaveLength(2);
+    expect(optionLists.find((list) => list.name === "Cooking")!.defaultLabelId).toBeNull();
+    const imported = optionLists.find((list) => list.name === "Milk")!;
     // Every id is minted fresh on import, and the default still names a label of its OWN list.
     expect(imported.id).not.toBe(original.optionList.id);
     expect(imported.labels.map((label) => label.id)).not.toContain(

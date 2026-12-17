@@ -892,6 +892,7 @@ export const en = {
   // A group's rule, at the end of its heading on the dish options screen.
   "modifier.choose_one": "{name} — choose one.",
   "modifier.choose_minimum": "{name} — choose at least {n}.",
+  "modifier.choose_exact": "{name} — choose {n}.",
   "modifier.rule_one": "Choose one",
   "modifier.rule_optional": "Optional",
   "modifier.rule_up_to": "Choose up to {n}",
@@ -3998,6 +3999,7 @@ export const es: Record<StringKey, string> = {
   "modifier.unavailable_choices": "No hay opciones disponibles. No se puede añadir este producto.",
   "modifier.choose_one": "{name} — elige una opción.",
   "modifier.choose_minimum": "{name} — elige al menos {n}.",
+  "modifier.choose_exact": "{name} — elige {n}.",
   "modifier.rule_one": "Elige uno",
   "modifier.rule_optional": "Opcional",
   "modifier.rule_up_to": "Elige hasta {n}",

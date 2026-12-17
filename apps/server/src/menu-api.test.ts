@@ -3972,7 +3972,7 @@ describe("mountMenuApi — option lists", () => {
       kitchenName: "COOK",
       active: true,
     });
-    expect(list.defaultLabelId).toBe(list.labels[0]!.id);
+    expect(list.defaultLabelId).toBeNull();
     expect(list.labels.map((label) => label.name)).toEqual(["Rare", "Medium"]);
     expect(list.labels[0]).toMatchObject({
       customerName: { es: "Rare hecha" },

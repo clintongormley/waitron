@@ -116,6 +116,9 @@ control's name once.
 
 ### 3.4 Adding options
 
+> 18 Dec 2026 · [9 Dec §4](2026-12-09-phone-order-screen-quieter-design.md) supersedes the
+> automatic default below. A new list starts without a selection.
+
 Under the options table sits a **New option** field (a `wt-input` with the hint "Type a name and
 press Enter", as wide as the Name field above it) and an **Add** button (secondary, quiet until
 something is typed). Enter or Add puts the option at the end of the list, empties the field and

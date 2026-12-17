@@ -900,27 +900,11 @@ describe("applyLiveFields", () => {
       expect(await servedDefault([WITH_ICE])).toBe(NO_ICE);
     });
 
-    it("is the first available label in the published order while the published default is unavailable", async () => {
-      expect(await servedDefault([NO_ICE])).toBe(WITH_ICE);
-    });
-
-    it("skips every unavailable label, not only the published default", async () => {
-      expect(await servedDefault([NO_ICE, WITH_ICE])).toBe(CRUSHED_ICE);
-    });
-
-    it("is null while every label is unavailable", async () => {
-      expect(await servedDefault([NO_ICE, WITH_ICE, CRUSHED_ICE])).toBeNull();
-    });
-
-    it("is the first available label while the published version names no default", async () => {
-      expect(await servedDefault([NO_ICE], null)).toBe(WITH_ICE);
-    });
-
     it.each([NO_ICE, null])(
-      "carries the published default %s beside the fallback it serves while that default is unavailable",
+      "carries the published default %s without substituting another answer",
       async (publishedDefault) => {
         const options = await servedOptions([NO_ICE], publishedDefault);
-        expect(options.defaultLabelId).toBe(WITH_ICE);
+        expect(options.defaultLabelId).toBeNull();
         expect(options.publishedDefaultLabelId).toBe(publishedDefault);
       },
     );

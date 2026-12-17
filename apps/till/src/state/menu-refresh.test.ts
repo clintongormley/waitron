@@ -191,7 +191,7 @@ describe("withUnavailable", () => {
       ["rare", false],
       ["medium", true],
     ]);
-    expect(cooked!.kind === "options" && cooked.defaultLabelId).toBe("medium");
+    expect(cooked!.kind === "options" && cooked.defaultLabelId).toBeNull();
     expect(greyWine!.variants.map((v) => [v.id, v.available])).toEqual([
       ["glass", true],
       ["bottle", false],
@@ -202,45 +202,6 @@ describe("withUnavailable", () => {
   });
 
   describe("the default label", () => {
-    const defaultWith = (unavailable: string[], publishedDefault: string | null = "rare") => {
-      const steak = offer({
-        id: "offer-steak",
-        productId: "steak",
-        offeredModifiers: [
-          optionsList(
-            "list-cooked",
-            [label("rare"), label("medium"), label("well-done")],
-            publishedDefault,
-          ),
-        ],
-      });
-      const [served] = withUnavailable([steak], { ...NOTHING, optionLabels: unavailable });
-      const [cooked] = served!.offeredModifiers;
-      if (cooked?.kind !== "options") throw new Error("options");
-      return cooked.defaultLabelId;
-    };
-
-    it("stays the published default while it is available", () => {
-      expect(defaultWith(["medium"])).toBe("rare");
-    });
-
-    it("is the first available label while the published default is not", () => {
-      expect(defaultWith(["rare"])).toBe("medium");
-    });
-
-    it("skips every unavailable label, not only the published default", () => {
-      expect(defaultWith(["rare", "medium"])).toBe("well-done");
-    });
-
-    it("is null while every label is unavailable", () => {
-      expect(defaultWith(["rare", "medium", "well-done"])).toBeNull();
-    });
-
-    it("is the first available label while the published version names no default", () => {
-      expect(defaultWith(["rare"], null)).toBe("medium");
-    });
-
-    /** Loaded while "rare", the first label, was unavailable, so the served default was a fallback. */
     const loadedDuringWithdrawal = (published: string | null) =>
       offer({
         id: "offer-steak",
@@ -249,7 +210,7 @@ describe("withUnavailable", () => {
           optionsList(
             "list-cooked",
             [label("rare", false), label("medium"), label("well-done")],
-            "medium",
+            null,
             published,
           ),
         ],
@@ -260,12 +221,12 @@ describe("withUnavailable", () => {
       return cooked.defaultLabelId;
     };
 
-    it("returns to the published default once it is available again, not the fallback it was loaded with", () => {
+    it("returns to the published default once it is available again", () => {
       expect(polledDefault(loadedDuringWithdrawal("rare"))).toBe("rare");
     });
 
-    it("is the first available label, not the loaded fallback, once available again when the published version names no default", () => {
-      expect(polledDefault(loadedDuringWithdrawal(null))).toBe("rare");
+    it("leaves the choice blank after restocking when no default was published", () => {
+      expect(polledDefault(loadedDuringWithdrawal(null))).toBeNull();
     });
   });
 

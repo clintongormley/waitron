@@ -537,12 +537,12 @@ describe("till-modifier-picker", () => {
     addButton(picker).click();
     await picker.updateComplete;
     expect(store.lines).toHaveLength(0);
-    expect(errors()).toEqual(["Bread — choose one.", "Extras — choose at least 2."]);
+    expect(errors()).toEqual(["Bread — choose one.", "Extras — choose 2."]);
     await expect.poll(() => root.activeElement).toBe(root.querySelector(".choice-group"));
     expect(addButton(picker).disabled).toBe(true);
     pickBox(picker, "list-bread", "p-white")!.click();
     await picker.updateComplete;
-    expect(errors()).toEqual(["Extras — choose at least 2."]);
+    expect(errors()).toEqual(["Extras — choose 2."]);
     incButton(picker, "list-extras", "p-cheese")!.click();
     await picker.updateComplete;
     expect(addButton(picker).disabled).toBe(true);
@@ -709,7 +709,10 @@ describe("till-modifier-picker", () => {
       ...burger,
       offeredModifiers: [{ ...cookedList, defaultLabelId: null }],
     };
-    const { picker } = await openPicker(undecided, "Burger", new WorkingOrderStore());
+    const store = new WorkingOrderStore();
+    const { picker } = await openPicker(undecided, "Burger", store);
+    for (const label of ["label-rare", "label-medium"])
+      expect(choiceSelected(labelRadio(picker, "list-cooked", label))).toBe(false);
     expect(addButton(picker).disabled).toBe(false);
     addButton(picker).click();
     await picker.updateComplete;
@@ -717,9 +720,15 @@ describe("till-modifier-picker", () => {
     await expect.poll(() => picker.shadowRoot!.activeElement).toBe(group);
     expect(group.querySelector(".error")?.textContent).toContain("Cooking — choose one");
     expect(addButton(picker).disabled).toBe(true);
+    expect(store.lines).toHaveLength(0);
     labelRadio(picker, "list-cooked", "label-rare").click();
     await picker.updateComplete;
     expect(addButton(picker).disabled).toBe(false);
+    addButton(picker).click();
+    await picker.updateComplete;
+    expect(store.lines.map((line) => line.options)).toEqual([
+      [{ listId: "list-cooked", labelId: "label-rare" }],
+    ]);
   });
 
   it("says so, and blocks Add, when an options list offers no label at all", async () => {

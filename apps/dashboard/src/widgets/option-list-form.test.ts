@@ -239,7 +239,7 @@ it("adds trimmed available options from Enter and Add and keeps focus in New opt
   );
   expect(field(el, "new-option").value).toBe("");
   expect(text(el, "label-0-name")).toBe("Rare");
-  expect(checkedDefault(el)).toEqual([0]);
+  expect(checkedDefault(el)).toEqual([]);
   await userEvent.keyboard("{Enter}");
   expect(submitted).toEqual([]);
   await input.fill("Medium");
@@ -1049,26 +1049,26 @@ it("changes nothing when the option editor is cancelled", async () => {
   expect(submitted[0]!.labels[0]!.name).toBe("Rare");
 });
 
-it("offers no Clear default: an available option is always the default", async () => {
+it("offers no Clear default on a saved preference", async () => {
   const { el } = await mount({ value: cooked });
   expect(el.shadowRoot!.querySelector('[data-test="clear-default"]')).toBeNull();
   expect(checkedDefault(el)).toEqual([1]);
 });
 
-it("makes a new list's first option its default", async () => {
+it("leaves a new list without a default", async () => {
   const { el, host } = await mount();
   const submitted = record(host);
 
   await type(el, "name", "Cooked");
   await addOption(el, "Rare");
   await addOption(el, "Medium");
-  expect(checkedDefault(el)).toEqual([0]);
+  expect(checkedDefault(el)).toEqual([]);
   await click(el, "save");
 
-  expect(submitted[0]!.defaultLabelId).toBe(submitted[0]!.labels[0]!.id);
+  expect(submitted[0]!.defaultLabelId).toBeNull();
 });
 
-it("makes a newly added option the default when no option was available", async () => {
+it("leaves the first available addition unpicked", async () => {
   const { el, host } = await mount({
     value: {
       ...cooked,
@@ -1083,10 +1083,10 @@ it("makes a newly added option the default when no option was available", async 
   await addOption(el, "Medium");
   await click(el, "save");
 
-  expect(submitted[0]!.defaultLabelId).toBe(submitted[0]!.labels[1]!.id);
+  expect(submitted[0]!.defaultLabelId).toBeNull();
 });
 
-it("moves the default to the first available option when the default option is removed", async () => {
+it("clears a deleted preference", async () => {
   const { el, host } = await mount({
     value: {
       ...cooked,
@@ -1100,18 +1100,18 @@ it("moves the default to the first available option when the default option is r
   await click(el, "save");
 
   expect(submitted[0]!.labels.map((label) => label.id)).toEqual([RARE, MEDIUM]);
-  expect(submitted[0]!.defaultLabelId).toBe(MEDIUM);
+  expect(submitted[0]!.defaultLabelId).toBeNull();
 });
 
-it("moves the default to the first available option when the option editor switches it off", async () => {
+it("keeps a sold-out preference checked", async () => {
   const { el, host } = await mount({ value: cooked });
   const submitted = record(host);
 
   await editOption(el, 1, (form) => toggle(form, "label-available", false));
-  expect(checkedDefault(el)).toEqual([0]);
+  expect(checkedDefault(el)).toEqual([1]);
   await click(el, "save");
 
-  expect(submitted[0]!.defaultLabelId).toBe(RARE);
+  expect(submitted[0]!.defaultLabelId).toBe(MEDIUM);
   expect(await bottomOf(el)).toBe("");
 });
 
@@ -1139,18 +1139,18 @@ it("leaves no default once the last available option is removed", async () => {
   expect(submitted[0]!.defaultLabelId).toBeNull();
 });
 
-it("opens a list whose stored default is empty with the default the server would store", async () => {
+it("reopens a blank preference without selecting a label", async () => {
   const { el, host } = await mount({ value: { ...cooked, defaultLabelId: null } });
   const submitted = record(host);
 
-  expect(checkedDefault(el)).toEqual([0]);
+  expect(checkedDefault(el)).toEqual([]);
   expectSaveQuiet(el);
   await type(el, "kitchen-name", "CK");
   await click(el, "save");
-  expect(submitted[0]!.defaultLabelId).toBe(RARE);
+  expect(submitted[0]!.defaultLabelId).toBeNull();
 });
 
-it("opens a list whose default is unavailable on the first available option, not as an error", async () => {
+it("shows an unavailable default checked and disabled", async () => {
   const withdrawn: OptionList = {
     ...cooked,
     labels: [cooked.labels[0]!, { ...cooked.labels[1]!, available: false }],
@@ -1158,16 +1158,16 @@ it("opens a list whose default is unavailable on the first available option, not
   const { el, host } = await mount({ value: withdrawn });
   const submitted = record(host);
 
-  expect(radio(el, 1).checked).toBe(false);
+  expect(radio(el, 1).checked).toBe(true);
   expect(radio(el, 1).disabled).toBe(true);
-  expect(radio(el, 0).checked).toBe(true);
+  expect(radio(el, 0).checked).toBe(false);
   expect(await bottomOf(el)).toBe("");
   expect(el.shadowRoot!.querySelector('[data-test="labels-error"]')).toBeNull();
   expectSaveQuiet(el);
 
   await type(el, "kitchen-name", "CK");
   await click(el, "save");
-  expect(submitted[0]!.defaultLabelId).toBe(RARE);
+  expect(submitted[0]!.defaultLabelId).toBe(MEDIUM);
 });
 
 it("shows a refusal naming an option's field under its row, and beside the field in its editor, with Save working once anything changes", async () => {
@@ -1223,6 +1223,7 @@ it("submits the options in the order the operator moved them into", async () => 
 
   expect(submitted[0]!.labels.map((label) => label.id)).toEqual([MEDIUM, RARE]);
   expect(submitted[0]!.labels.map((label) => label.name)).toEqual(["Medium", "Rare"]);
+  expect(submitted[0]!.defaultLabelId).toBe(MEDIUM);
 });
 
 it("removes an option, and the list it submits no longer carries it", async () => {
@@ -1233,7 +1234,7 @@ it("removes an option, and the list it submits no longer carries it", async () =
   await click(el, "save");
 
   expect(submitted[0]!.labels.map((label) => label.id)).toEqual([RARE]);
-  expect(submitted[0]!.defaultLabelId).toBe(RARE);
+  expect(submitted[0]!.defaultLabelId).toBeNull();
 });
 
 it("emits one wt-cancel, and neither event while it is saving", async () => {

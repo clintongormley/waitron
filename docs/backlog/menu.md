@@ -134,8 +134,6 @@ the 2026-09-30 folders design; what remains:
 
 [integration contract](../developers/modifiers.md).
 
-- **A stored empty options default is still possible** through configuration transfer, which
-  copies rows without re-parsing them (the spec's D8).
 - **The two list forms still share about a hundred lines of per-form plumbing**
   (`#primaryLanguage`, `#mapFieldErrors`, `#edit`, `#emit`, `#cancel`, the `willUpdate` reseed
   guard, the Escape-while-busy handler and the footer). **Next action:** decide whether a shared
@@ -316,8 +314,8 @@ layout at 768 px. Smaller changes can still leave enough room for the wide layou
 
 - **Sold-out choices (A1516 and A1622).** The owner moved availability changes to the dashboard on
   2026-11-27. Restoration is manual. A running-down quantity ("only 5 left") stays parked.
-  A save naming the effective fallback retains the stored preference, so making that fallback the
-  new preference requires separate saves.
+  Existing lists keep their saved preference, including choices previously set automatically.
+  A new list starts blank ([9 Dec §4](../superpowers/specs/2026-12-09-phone-order-screen-quieter-design.md)).
 
 - **Allergen choices (A1517, owner 2026-11-11, “As recommended”).** Hide unchecked dishes while
   excluding allergens, then extend filtering to extras/options; print live declarations on every
@@ -594,8 +592,8 @@ column and filter were deleted.)
 From "Extras and Options — deliberate limits, and what is left open"
 ([integration contract](../developers/modifiers.md)):
 
-- **An options list is always required.** It asks for exactly one pick, with the default
-  preselected; an unanswered ACTIVE list refuses the order with `options.label_required`. An
+- **An options list is always required.** Only an available published default starts selected.
+  An unanswered active list refuses the order with `options.label_required`. An
   optional options list is a possible future change, not built.
 - **A variant offers its parent's lists and cannot override them**; a per-variant attachment row
   is a possible later addition.

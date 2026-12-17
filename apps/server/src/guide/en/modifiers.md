@@ -34,8 +34,8 @@ You can also focus the handle and use the up and down arrow keys.
 
 Use **Options** when the diner picks exactly one option, such as a cup or a glass. An option carries
 names and nothing else: no price, no tax treatment and no allergens. Each option has its own
-**Available** switch, and while any option is available, one of them is always the **Default** once the list is saved (the editor picks the first available
-option when you open a list that has none).
+**Available** switch. Leave **Default** blank if you want staff to ask each time, for example
+how a diner wants a steak cooked.
 
 To add an option, type its name in **New option** and press Enter or select **Add**. To change its
 names or availability, select its row or choose **Edit** from its menu. Select **Done** to apply
@@ -70,14 +70,11 @@ its page. An active list needs something to answer it with, so the form refuses 
 active extras list with no products on it, or an active options list with no available option. It
 tells you to add one (or, for options, add or enable one), or to disable this list.
 
-A **Default** seeds a new selection once. Changing it does not change an order you already started.
-While your preferred option is sold out, the first available option is preselected instead.
-Put the preferred option back on sale to use it again. Deleting it leaves the first available
-option preselected. An extras entry is either preselected or not; there is no starting quantity to set.
+Choosing a **Default** affects new selections. If that option sells out, it stays marked in
+the list but the till leaves the choice blank until the option is available again. You can
+choose another available option as the default. Deleting the default clears the selection.
 
-To make the replacement choice your preferred option while the old preference is sold out, first
-put the old preference back on sale and save. Then choose the new default and save again.
-Finally, mark the old preference sold out again and save.
+An extra can start selected, but you cannot set a starting quantity.
 
 ## Attach a list to a product {#attach}
 
@@ -152,9 +149,8 @@ the fewest and most picks you set: **Choose one**, **Optional**, **Choose up to 
 **Choose at least 2** or **Choose 1 to 3**. A paid extra shows its price per portion, such as
 **+€1.50**. Under each extra's name are the amount one pick adds, such as **200 g**, and its own
 allergens. An extra you allowed more than
-once is a row with − and + instead of a button. An options list starts with your default already
-chosen. While the default is switched off, the first available option is chosen instead. If no
-option is available, the screen says the dish cannot be added.
+once is a row with − and + instead of a button. If the list has no available default, choose
+one option before you add the dish. If every option is sold out, you cannot add the dish.
 
 Under the lists is a **Note for the kitchen** field. At the foot, **Add** shows what the dish
 comes to with its choices, such as **Add · €23.50**. If you tap **Add** or **Done** with a required
