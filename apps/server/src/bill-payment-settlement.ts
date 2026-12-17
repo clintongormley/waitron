@@ -314,7 +314,7 @@ async function readyToIssue(
   // An issued receipt already fixes the dishes and total covered by a completed refund.
   if (
     options.moneyMoved !== true &&
-    (await billHasUnsent(tx, workingOrderId)) &&
+    (await billHasUnsent(tx, workingOrderId, order)) &&
     (options.refundCompletedAt === undefined || !(await hasInvoice(tx, workingOrderId)))
   )
     return notYet;

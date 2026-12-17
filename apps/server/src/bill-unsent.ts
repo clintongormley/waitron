@@ -38,12 +38,20 @@ export async function readBillUnsent(tx: Transaction, billId: string) {
   );
 }
 
-export async function billHasUnsent(tx: Transaction, billId: string): Promise<boolean> {
+export async function billHasUnsent(
+  tx: Transaction,
+  billId: string,
+  current?: { status: string; partyId: string | null },
+): Promise<boolean> {
   if ((await readBillUnsent(tx, billId)).length > 0) return true;
-  const [order] = await tx
-    .select({ status: workingOrders.status, partyId: workingOrders.partyId })
-    .from(workingOrders)
-    .where(eq(workingOrders.id, billId));
+  const order =
+    current ??
+    (
+      await tx
+        .select({ status: workingOrders.status, partyId: workingOrders.partyId })
+        .from(workingOrders)
+        .where(eq(workingOrders.id, billId))
+    )[0];
   return (
     order !== undefined &&
     (await sentUnpaidCounterOrder(tx, billId, order)) &&
