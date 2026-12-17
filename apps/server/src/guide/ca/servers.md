@@ -490,6 +490,11 @@ la connexió.
 Per activar l’accés remot cal [confirmar l’inici de sessió](staff.md#account-access).
 Per desactivar-lo no cal tornar-lo a confirmar.
 
+Si canvies un menú importat o la seva adreça web abans que Cloud accepti el pas a les vendes
+reals, el servidor rebutja el canvi. Si Cloud ja l’ha acceptat però es perd la resposta,
+comprova la connexió a **Serveis al núvol**. Hi veuràs quins menús modificats han quedat
+sense publicar. Els altres menús publicats conserven les adreces impreses.
+
 Si restaures una còpia anterior a la connexió amb Cloud, obre **Serveis al núvol** a **Sistema**
 i torna a connectar el local a Cloud.
 
