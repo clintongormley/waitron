@@ -80,7 +80,7 @@ export class StaffingMonthView extends LitElement {
         }
       }
       .load-error {
-        margin-bottom: var(--wt-space-3);
+        margin-block: var(--wt-space-3);
       }
       table {
         width: 100%;
