@@ -359,7 +359,7 @@ it("says why the staff roles could not be read", async () => {
   const { painter } = await mount({
     staffRoles: () => Promise.reject({ code: "connection.failed" }),
   });
-  expect(byTest(painter, "roles-error")!.textContent).toContain("Could not load the staff roles");
+  expect(byTest(painter, "roles-error")!.textContent).toContain("Can't reach the box.");
 });
 
 it("Save sends only the edited area dates in one write, Follow the season as null and Clear as empty, then reads again", async () => {
@@ -538,7 +538,7 @@ it("says it is loading, then why the special day could not be read", async () =>
   fail({ code: "special_day.not_found" });
   await settle(painter);
   expect(byTest(painter, "loading")).toBeNull();
-  expect(byTest(painter, "load-error")!.textContent).toContain("Could not load the staffing");
+  expect(byTest(painter, "load-error")!.textContent).toContain("The staffing could not be loaded.");
 });
 
 it("ignores a read that answers after the address has moved to another special day", async () => {
@@ -630,9 +630,12 @@ it("says the save went through but the staffing could not be read again, until a
   expect(byTest(painter, "load-error")).toBeNull();
   expect(grid(painter).days.get("day")).toEqual([dinner]);
   expect(saveButton(painter).disabled).toBe(true);
-  expect(byTest(painter, "refresh-error")!.textContent).toContain(
-    "Saved. Could not refresh the staffing.",
-  );
+  expect(
+    byTest(painter, "refresh-error")!
+      .querySelector('[role="alert"]')!
+      .textContent!.trim()
+      .replace(/\s+/g, " "),
+  ).toBe("Can't reach the box. Saved.");
   await paint(painter, "eve", []);
   saveButton(painter).click();
   await settle(painter);
@@ -1235,11 +1238,13 @@ it("retries both failures together then only the remaining roles read, returning
   const panels = () => root(painter).querySelectorAll("[data-first-read-failed]");
   const retry = () => root(painter).querySelector<HTMLElement>("[data-first-read-retry]")!;
   expect(panels()).toHaveLength(1);
-  expect(panels()[0]!.textContent).toContain("Can't reach the box.");
+  expect(panels()[0]!.querySelector('[role="alert"]')!.textContent!.trim()).toBe(
+    "Can't reach the box.",
+  );
   retry().focus();
   await userEvent.keyboard("{Enter}");
   await expect.poll(() => root(painter).activeElement).toBe(retry());
-  expect(panels()[0]!.textContent).toContain("Could not load the staff roles.");
+  expect(panels()[0]!.textContent).toContain("The staff roles could not be loaded.");
   expect(grid(painter)).toBeTruthy();
   await userEvent.keyboard("{Enter}");
   await expect.poll(() => frame(painter).shadowRoot!.activeElement?.localName).toBe("h2");

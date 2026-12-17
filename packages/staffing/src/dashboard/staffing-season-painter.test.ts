@@ -502,7 +502,7 @@ it("says why the staff roles could not be read", async () => {
   const { painter } = await mount({
     staffRoles: () => Promise.reject({ code: "connection.failed" }),
   });
-  expect(byTest(painter, "roles-error")!.textContent).toContain("Could not load the staff roles");
+  expect(byTest(painter, "roles-error")!.textContent).toContain("Can't reach the box.");
 });
 
 it("Save sends only the edited area weekdays in one write, then reads the season again", async () => {
@@ -681,7 +681,7 @@ it("says it is loading, then why the season could not be read", async () => {
   fail({ code: "season.not_found" });
   await settle(painter);
   expect(byTest(painter, "loading")).toBeNull();
-  expect(byTest(painter, "load-error")!.textContent).toContain("Could not load the staffing");
+  expect(byTest(painter, "load-error")!.textContent).toContain("The staffing could not be loaded.");
 });
 
 it("ignores a read that answers after the address has stepped to another season", async () => {
@@ -877,18 +877,17 @@ it("says the save went through but the staffing could not be read again, until a
   await paint(painter, "3", [dinner]);
   saveButton(painter).click();
   await settle(painter);
-  expect(byTest(painter, "refresh-error")!.textContent).toContain(
-    "Saved. Could not refresh the staffing.",
-  );
+  const refreshMessage = () =>
+    byTest(painter, "refresh-error")!
+      .querySelector('[role="alert"]')!
+      .textContent!.trim()
+      .replace(/\s+/g, " ");
+  expect(refreshMessage()).toBe("Can't reach the box. Saved.");
   await paint(painter, "4", [{ ...dinner, startsAt: "05:00", endsAt: "07:00" }]);
-  expect(byTest(painter, "refresh-error")!.textContent).toContain(
-    "Saved. Could not refresh the staffing.",
-  );
+  expect(refreshMessage()).toBe("Can't reach the box. Saved.");
   expect(saveButton(painter).disabled).toBe(true);
   await paint(painter, "4", [dinner]);
-  expect(byTest(painter, "refresh-error")!.textContent).toContain(
-    "Saved. Could not refresh the staffing.",
-  );
+  expect(refreshMessage()).toBe("Can't reach the box. Saved.");
   saveButton(painter).click();
   await settle(painter);
   expect(reads).toBe(3);
@@ -1252,6 +1251,13 @@ it("retries only the failed refresh and keeps the next edit without saving again
   await paint(painter, "3", [dinner]);
   saveButton(painter).click();
   await settle(painter);
+  expect(byTest(painter, "refresh-error")!.textContent).toContain(
+    "Saved. The staffing could not be reloaded.",
+  );
+  expect(
+    byTest(painter, "refresh-error")!.getBoundingClientRect().top -
+      byTest(painter, "covers")!.getBoundingClientRect().bottom,
+  ).toBeCloseTo(12, 0);
   await paint(painter, "4", [dinner]);
   const retry = root(painter).querySelector<HTMLElement>("[data-first-read-retry]")!;
   expect(retry).toBeTruthy();

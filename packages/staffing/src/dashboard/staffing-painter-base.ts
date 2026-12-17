@@ -217,7 +217,10 @@ export abstract class StaffingPainterBase<
     return html`<div slot="row" class="read-error" data-test=${source}>
       ${firstReadNotice(
         failure.unreachable ? "unreachable" : { failed: failure.message },
-        { ...readStateCopy(currentLocale()), connectionDetail: failure.message },
+        {
+          ...readStateCopy(currentLocale()),
+          ...(this.read && this.loadError ? { connectionDetail: t("staffing.painter.saved") } : {}),
+        },
         () => Promise.all([this.loadError && this.load(), this.rolesError && this.#loadRoles()]),
         true,
       )}

@@ -85,6 +85,9 @@ export const painterStyles = css`
       text-align: start;
     }
   }
+  .covers ~ .read-error {
+    margin-top: var(--wt-space-3);
+  }
   .read-error {
     margin-bottom: var(--wt-space-3);
   }

@@ -146,7 +146,7 @@ const states: Record<string, () => Promise<void>> = {
     const frame = await save(el);
     await expect
       .poll(() => shadow(el).querySelector("[data-first-read-failed]")?.textContent)
-      .toContain("Saved. Could not refresh the staffing.");
+      .toContain("Saved.");
     await frame.updateComplete;
   },
   "an area's edits dropped": async () => {
