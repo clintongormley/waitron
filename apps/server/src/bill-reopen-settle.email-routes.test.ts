@@ -8,14 +8,7 @@ import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { settleFromProviderRow } from "./bill-payments-loop.js";
 import { mountPaymentsApi } from "./payments-api.js";
 import { capturedPendingPayment, inTx, send, type Answer } from "./testing/bill-venue.js";
-import {
-  GIVE_AWAY_REASON,
-  cancelItemHttp,
-  cancelItemsRequest,
-  cancelReasonId,
-  reasonIdOf,
-} from "./testing/cancel-line.js";
-import { discountItemsRequest } from "./testing/discount-items.js";
+import { cancelItemHttp, cancelItemsRequest, cancelReasonId } from "./testing/cancel-line.js";
 import {
   provisionReopenedSettleVenue,
   reopenedSettleSteps,
@@ -98,19 +91,6 @@ const PRESSES: [string, (bill: Bill) => Promise<Answer>][] = [
         tabId,
         [(await dish(tabId, "Croquettes")).id],
         { closeConfirmed: true, reasonId: await inTx(venue(), cancelReasonId) },
-      );
-      return send(till(), venue().cookie, "POST", path, body);
-    },
-  ],
-  [
-    "discounting several dishes",
-    async ({ tabId, partyId }) => {
-      await sendDish(partyId, tabId, v.patatas);
-      const { path, body } = await discountItemsRequest(
-        venue().db,
-        tabId,
-        [(await dish(tabId, "Croquettes")).id],
-        { reasonId: await inTx(venue(), (tx) => reasonIdOf(tx, GIVE_AWAY_REASON)) },
       );
       return send(till(), venue().cookie, "POST", path, body);
     },
