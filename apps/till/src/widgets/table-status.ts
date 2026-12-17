@@ -1,5 +1,5 @@
 import type { OrderAlert } from "../state/order-alerts.js";
-import { scrollAreaOf } from "./row-text.js";
+import { scrollAreaOf, scrollEventTarget } from "./row-text.js";
 import { alertWords } from "./order-alert.js";
 import { LitElement, css, html, nothing } from "lit";
 import { customElement, property } from "lit/decorators.js";
@@ -353,7 +353,7 @@ export class TillTableStatus extends LitElement {
     // A taller pane can clamp its scroll position and move Fire under a finger.
     if (pane && scroller && scroller.scrollTop < top) {
       const end = scroller.scrollTop;
-      const target = scroller === document.scrollingElement ? document : scroller;
+      const target = scrollEventTarget(scroller);
       pane.style.setProperty("--order-scroll-room", `${top - end}px`);
       scroller.scrollTop = top;
       const release = () => {
@@ -402,6 +402,7 @@ export class TillTableStatus extends LitElement {
     }
     const partyId = this.party!.id;
     if (partyId === this.#judgedPartyId) return;
+    this.#releaseRoom?.();
     this.#judgedPartyId = partyId;
     if (this.#message !== "") {
       this.setAttribute("open", "");

@@ -204,15 +204,16 @@ export function scrollAreaOf(element: Element): Element {
   return scroller ?? document.scrollingElement ?? document.documentElement;
 }
 
+export const scrollEventTarget = (scroller: Element) =>
+  scroller === document.scrollingElement ? document : scroller;
+
 /** Reveal immediately for the next tap and follow changes until input or expiry, since scroll
  * anchoring can hold another part of the list in place. */
 export function revealAddedRow(row: HTMLElement, current: () => boolean): void {
   const reveal = () =>
     row.scrollIntoView({ block: "nearest", inline: "nearest", behavior: "instant" });
   let area = scrollAreaOf(row);
-  const targetOf = (scroller: Element) =>
-    scroller === document.scrollingElement ? document : scroller;
-  let target = targetOf(area);
+  let target = scrollEventTarget(area);
   const touches = ["wheel", "touchstart", "pointerdown", "keydown"];
   const placeOf = () => row.getBoundingClientRect().top - areaTop(area) + area.scrollTop;
   const listen = (on: boolean) => {
@@ -239,7 +240,7 @@ export function revealAddedRow(row: HTMLElement, current: () => boolean): void {
       if (inner !== area) {
         listen(false);
         area = inner;
-        target = targetOf(area);
+        target = scrollEventTarget(area);
         listen(true);
         reveal();
         place = placeOf();

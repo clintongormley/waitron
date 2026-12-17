@@ -4,7 +4,13 @@ import { setLocale } from "../i18n/t.js";
 import { cleanupWidgets } from "../widgets/test-helpers.js";
 import type { TillSentOrders } from "../widgets/sent-orders.js";
 import { seated } from "../../test/party-app-fixture.js";
-import { inWideShell, mount, resized, showView } from "./till-table-order-screen.test-helpers.js";
+import {
+  inWideShell,
+  mount,
+  resized,
+  scrollSettled,
+  showView,
+} from "./till-table-order-screen.test-helpers.js";
 import { current, groups, now } from "./till-table-order-screen.current-orders.test-helpers.js";
 import type { TillTableOrderScreen } from "./till-table-order-screen.js";
 import { CLOSED_NOTICE_GUARD_MS } from "../widgets/table-status.js";
@@ -73,10 +79,14 @@ it.each([
     await document.fonts.ready;
     const fire = panel.shadowRoot!.querySelector<HTMLElement>("[data-group-fire]")!;
     const foot = el.shadowRoot!.querySelector("[data-order-foot-bar]")!;
-    await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
-    const box = notice.getBoundingClientRect();
     const pane = el.shadowRoot!.querySelector<HTMLElement>("[data-draft-pane]")!;
+    await scrollSettled(pane);
+    const box = notice.getBoundingClientRect();
     if (el.wide) {
+      const below = [...panel.shadowRoot!.querySelectorAll("li")].filter(
+        (row) => row.getBoundingClientRect().bottom > box.top + 0.5,
+      );
+      expect(below.length).toBeLessThanOrEqual(1);
       const rowColour = getComputedStyle(panel).backgroundColor;
       expect(getComputedStyle(pane).backgroundColor).toBe(rowColour);
       expect(getComputedStyle(foot.closest("[data-order-dock]")!).backgroundColor).toBe(rowColour);
@@ -110,13 +120,13 @@ it.each([
   },
 );
 
-it("on a phone, a tap at the ready-dish notice's close just after it closes itself serves nothing", async () => {
+it("on a scrolled phone, the closed notice catches a late tap and Fire stays put", async () => {
   vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
   const { el, notice, close, panel, serves } = await phoneWithReadyDish();
-  const page = document.scrollingElement!;
-  page.scrollTop = page.scrollHeight;
+  const scroller = document.scrollingElement!;
+  scroller.scrollTop = scroller.scrollHeight;
   await new Promise((resolve) => requestAnimationFrame(resolve));
-  expect(page.scrollTop).toBeGreaterThan(0);
+  expect(scroller.scrollTop).toBeGreaterThan(0);
   const spot = middle(close);
   const serve = panel.shadowRoot!.querySelector("[data-serve-all]")!;
   const fire = [...panel.shadowRoot!.querySelectorAll("[data-group-fire]")].at(-1)!;
@@ -136,7 +146,7 @@ it("on a phone, a tap at the ready-dish notice's close just after it closes itse
   vi.advanceTimersByTime(CLOSED_NOTICE_GUARD_MS);
   expect(root.elementFromPoint(spot.x, spot.y)).not.toBe(notice);
   expect(fire.getBoundingClientRect().top).toBeCloseTo(top, 0);
-  page.scrollTop = 0;
+  scroller.scrollTop = 0;
   await new Promise((resolve) => requestAnimationFrame(resolve));
   expect(
     el
@@ -146,6 +156,30 @@ it("on a phone, a tap at the ready-dish notice's close just after it closes itse
   await userEvent.click(panel.shadowRoot!.querySelector<HTMLElement>("[data-serve-all]")!);
   await el.updateComplete;
   expect(serves).toHaveLength(1);
+});
+
+it("releases the previous order's scroll room on a new party and on leaving", async () => {
+  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+  const { el, notice } = await phoneWithReadyDish();
+  const pane = el.shadowRoot!.querySelector<HTMLElement>("[data-draft-pane]")!;
+  const room = () => pane.style.getPropertyValue("--order-scroll-room");
+  const expire = async () => {
+    const scroller = document.scrollingElement!;
+    scroller.scrollTop = scroller.scrollHeight;
+    vi.advanceTimersByTime(4000);
+    await notice.updateComplete;
+    expect(room()).not.toBe("");
+  };
+  await expire();
+  const next = seated({ readyToServe: 1 }, { id: "another" });
+  el.party = next.party;
+  el.tables = [next];
+  await el.updateComplete;
+  await notice.updateComplete;
+  expect(room()).toBe("");
+  await expire();
+  el.remove();
+  expect(room()).toBe("");
 });
 
 it("on a phone, a tap at the notice's close just after a new reading of the tables clears it serves nothing", async () => {

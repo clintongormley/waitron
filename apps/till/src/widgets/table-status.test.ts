@@ -457,7 +457,12 @@ describe("till-table-status", () => {
     el.tables = [row(p, { readyToServe: 2 })];
     await settled(el);
     expect(toast(el)!.open).toBe(true);
+  });
 
+  it("removes the notice's space when its table disappears", async () => {
+    const p = party();
+    const { el } = await mount({ party: p, tables: [row(p, { readyToServe: 2 })] });
+    await settled(el);
     expect(el.hasAttribute("open")).toBe(true);
     el.tables = [];
     await settled(el);
