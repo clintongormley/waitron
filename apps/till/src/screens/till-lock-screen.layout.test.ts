@@ -1,3 +1,4 @@
+import "../till-app-icons.js";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { applyTokens, startVenueTheme, VENUE_THEME_STORAGE_KEY } from "@waitron/ui";
@@ -35,6 +36,47 @@ afterEach(async () => {
 
 const PHONE = 390;
 const SIDE = 16;
+
+it.each([
+  ["es-ES", 390],
+  ["es-ES", 1024],
+  ["en-GB", 390],
+  ["en-GB", 1024],
+] as const)("keeps %s sign-in actions readable at %i px", async (locale, width) => {
+  setLocale(locale);
+  await pageAt(width, 844);
+  const { el } = await mountWidget<TillLockScreen>("till-lock-screen", {
+    deviceId: "paired-till",
+    api: {
+      login: () => new Promise<never>(() => {}),
+      listStaff: async () => [
+        { personId: "p1", displayName: "Marta Ruiz" },
+        { personId: "p2", displayName: "Maria Jose Fernandez-Castellanos" },
+      ],
+    } as unknown as TillApi,
+  });
+  await expect.poll(() => el.shadowRoot!.querySelector("[data-person]")).not.toBeNull();
+  await userEvent.click(el.shadowRoot!.querySelector("[data-person]")!);
+  await document.fonts.ready;
+  for (const selector of [".cancel", ".submit"]) {
+    const range = document.createRange();
+    range.selectNodeContents(el.shadowRoot!.querySelector(selector)!);
+    expect(range.getClientRects().length).toBe(1);
+  }
+  await userEvent.click(el.shadowRoot!.querySelector(".cancel")!);
+  await userEvent.click(el.shadowRoot!.querySelector("[data-person=p2]")!);
+  const submit = el.shadowRoot!.querySelector(".submit")!;
+  const label = document.createRange();
+  label.selectNodeContents(submit);
+  expect(label.getClientRects().length).toBe(1);
+  expect(
+    submit.getBoundingClientRect().width - label.getBoundingClientRect().width,
+  ).toBeGreaterThanOrEqual(16);
+  const restingWidth = submit.getBoundingClientRect().width;
+  await userEvent.keyboard("1234{Enter}");
+  await expect.poll(() => submit.hasAttribute("loading")).toBe(true);
+  expect(submit.getBoundingClientRect().width).toBe(restingWidth);
+});
 
 it.each([
   ["the venue logo", true, "en-GB", "Alex"],
@@ -87,6 +129,11 @@ it.each([
       .shadowRoot!.querySelector("till-numeric-pad")!
       .shadowRoot!.querySelector('[data-key="1"]')!
       .getBoundingClientRect().height;
+  const clear = el
+    .shadowRoot!.querySelector("till-numeric-pad")!
+    .shadowRoot!.querySelector('[data-key="clear"]')!
+    .shadowRoot!.querySelector("button")!;
+  expect(getComputedStyle(clear).fontSize).toBe("14px");
   const nameBottom = el.shadowRoot!.querySelector(".pin-heading")!.getBoundingClientRect().bottom;
   const promptTop = el
     .shadowRoot!.querySelector('.pin-line [role="status"]')!
@@ -265,6 +312,7 @@ it.each([
   ["low storage", 550, 100],
   ["signed out by another device", 560, 100],
   ["low storage", 650, 130],
+  ["low storage", 620, 130],
 ] as const)(
   "keeps Log in and Not Alex still when the full-disk refusal shows under a %s notice on a 390 × %i px phone in gl-ES at %i per cent text, the keys and then the notice giving up its room",
   async (notice, height, scale) => {
@@ -281,8 +329,8 @@ it.each([
   },
 );
 
-it("keeps every key at 44 px and lets the page scroll to Log in when the full-disk refusal cannot fit, on a 390 × 620 px phone in gl-ES at 130 per cent text", async () => {
-  const { el, rect, resting, keyHeights } = await underNotice("low storage", 620, 130);
+it("keeps every key at 44 px and lets the page scroll to Log in when the full-disk refusal cannot fit, on a 390 × 564 px phone in gl-ES at 130 per cent text", async () => {
+  const { el, rect, resting, keyHeights } = await underNotice("low storage", 564, 130);
 
   for (const key of keyHeights()) expect(key).toBeCloseTo(44, 0);
   expect(rect(".pin-notices").height).toBeLessThan(44);
@@ -293,7 +341,7 @@ it("keeps every key at 44 px and lets the page scroll to Log in when the full-di
     expect(getComputedStyle(part).overflowY).toBe("visible");
   el.shadowRoot!.querySelector(".cancel")!.scrollIntoView({ block: "end" });
   expect(rect(".submit").top).toBeGreaterThanOrEqual(0);
-  expect(rect(".cancel").bottom).toBeLessThanOrEqual(620);
+  expect(rect(".cancel").bottom).toBeLessThanOrEqual(564);
 });
 
 it("keeps Forgot PIN's keys at 48 px when its code is refused on a 390 × 550 px phone", async () => {
@@ -333,7 +381,7 @@ it("keeps Forgot PIN's keys at 48 px when its code is refused on a 390 × 550 px
   for (const height of keyHeights()) expect(height).toBeGreaterThanOrEqual(48);
 });
 
-it("keeps the sign-in's notice, heading and language button 16 px from both edges on a 390 px phone", async () => {
+it("keeps the sign-in's notice, heading and menu button 16 px from both edges on a 390 px phone", async () => {
   await pageAt(PHONE, 844);
   const { el } = await mountWidget<TillLockScreen>("till-lock-screen", {
     api: {
@@ -350,7 +398,7 @@ it("keeps the sign-in's notice, heading and language button 16 px from both edge
 
   const notice = part("wt-banner[data-no-box]");
   const heading = part("h1.heading");
-  const language = part("wt-language-chooser");
+  const language = part("wt-row-actions");
 
   expect(notice.left).toBeCloseTo(SIDE, 0);
   expect(notice.right).toBeCloseTo(PHONE - SIDE, 0);

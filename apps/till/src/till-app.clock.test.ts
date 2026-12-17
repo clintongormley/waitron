@@ -90,7 +90,7 @@ describe("till clocking integration", () => {
           "16px",
         );
         const main = shown()!.shadowRoot!.querySelector("main")!;
-        await vi.waitFor(() => expect(main.querySelector(".subheading")).toBeTruthy());
+        await vi.waitFor(() => expect(primary.hasAttribute("disabled")).toBe(false));
         const area = main.getBoundingClientRect();
         const top = main.firstElementChild!.getBoundingClientRect().top;
         const bottom = main.lastElementChild!.getBoundingClientRect().bottom;
@@ -1415,7 +1415,9 @@ it("the signed-in clock follows live time entries on the device connection", asy
     expect((clockPage(f.el) as HTMLElement & { canAct: boolean }).canAct).toBe(false),
   );
   await vi.waitFor(() =>
-    expect(clockPage(f.el)!.shadowRoot!.querySelector(".subheading")).toBeNull(),
+    expect(
+      clockPage(f.el)!.shadowRoot!.querySelector("[data-clock-in]")!.hasAttribute("disabled"),
+    ).toBe(true),
   );
   expect(stream.reads.at(-1)!.types).toContain("time_entries");
 });

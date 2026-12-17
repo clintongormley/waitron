@@ -1,4 +1,5 @@
 import { css } from "lit";
+import { screenMenuIconStyles } from "../widgets/screen-menu-icon.js";
 import { floatingServerNotice } from "../widgets/server-connection-notice.js";
 import { tillLockPhoneStyles } from "./till-lock-phone-styles.js";
 
@@ -18,7 +19,6 @@ export const tillLockScreenStyles = css`
 
   ${tillLockPhoneStyles}
 
-  /* Both full-screen steps fill the window, so the device choice sits in one place on each. */
   .pin-screen,
   .chooser-screen {
     display: flex;
@@ -38,6 +38,7 @@ export const tillLockScreenStyles = css`
      What is above gives up exactly this much, so the buttons neither drop nor rise until that
      content reaches its floor. */
   .pin-screen {
+    --wt-till-keypad-clear-font-size: var(--wt-font-size-md);
     --pin-refusal-room: max(
       0px,
       calc(
@@ -68,12 +69,12 @@ export const tillLockScreenStyles = css`
 
   /* Under Choose your name the panel overlaps only the card's top edge, whatever its words wrap
      to, and the card's grey shapes start below it. */
-  .heading + wt-banner[data-server-notice] {
+  .names-bar + wt-banner[data-server-notice] {
     block-size: auto;
     margin-block-end: calc(-1 * var(--wt-space-5));
   }
 
-  .heading + wt-banner[data-server-notice] + .first-content-read .read-list-shapes {
+  .names-bar + wt-banner[data-server-notice] + .first-content-read .read-list-shapes {
     padding-block-start: calc(var(--wt-space-4) + var(--wt-space-5));
   }
 
@@ -236,6 +237,46 @@ export const tillLockScreenStyles = css`
 
   .chooser-screen .roster {
     grid-auto-rows: minmax(var(--wt-till-keypad-row-height), auto);
+  }
+
+  ${screenMenuIconStyles}
+
+  [data-mode] {
+    align-self: flex-end;
+  }
+
+  .names-bar {
+    display: flex;
+    align-items: center;
+    gap: var(--wt-space-2);
+    margin-block-end: var(--wt-space-3);
+  }
+
+  .names-bar .heading {
+    flex: 1;
+    margin: 0;
+    overflow-wrap: anywhere;
+  }
+
+  [data-paired-till] .names-bar::before {
+    content: "";
+    flex: 0 0 var(--wt-tap-min);
+  }
+
+  .names-bar wt-row-actions::part(trigger) {
+    background: var(--wt-color-surface);
+    border: var(--wt-field-line-width) solid var(--wt-color-border);
+  }
+
+  .roster.names {
+    display: block;
+    background: var(--wt-color-surface);
+    border-block-start: var(--wt-field-line-width) solid var(--wt-color-border);
+    --wt-menu-row-label-size: var(--wt-font-size-md);
+    --wt-menu-row-height: calc(var(--wt-tap-min) + var(--wt-space-1));
+    --wt-menu-row-padding-start: var(--wt-space-4);
+    margin-inline: calc(-1 * var(--wt-space-4));
+    overflow-wrap: anywhere;
   }
 
   .status.error {

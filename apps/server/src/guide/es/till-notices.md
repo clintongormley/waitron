@@ -166,9 +166,10 @@ o **Ningún servidor acepta ventas ahora mismo**, déjala abierta.
 
 ## Guarda un informe sobre un problema {#problem-report}
 
-Si la caja se comporta de forma inesperada, abre **Más** (☰), **Este dispositivo** e **Informar de un problema**. En la página de inicio de sesión, de fichaje o
-de asistencia, usa el botón encima de la página cuando aparezca. Abre la caja por HTTPS para ver
-el botón.
+En la pantalla donde eliges tu nombre, abre **Más** (☰) y pulsa **Informar de un problema**.
+Una vez iniciada la sesión, abre **Más**, **Este dispositivo** e **Informar de un problema**.
+En la página de fichaje o de asistencia, usa el botón encima de la página. Abre la caja por HTTPS
+para ver la opción.
 
 Si aparece **Enviar a Waitron Cloud**, revisa el informe adjunto antes de enviarlo. Incluye los
 códigos de error, la versión de Waitron y datos básicos de la instalación. El servidor te avisa

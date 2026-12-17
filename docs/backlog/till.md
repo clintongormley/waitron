@@ -647,8 +647,6 @@ cuts the work into pull requests. Every point below is the owner's unless marked
 - **Type sizes.** Check the remaining 13 px text against the till scale in the floor zone mark,
   station line, clock state, portion picker, paid items and set-menu bill. Check the menu switcher’s
   list and the sent order reminder too.
-- **PIN screen (critique).** Report a problem, ⓘ, theme, language, "Not Marta Ruiz?" and "Choose
-  another device" sit round the keypad. Drawn and approved: `p0`–`p3` of the mock-ups.
 - **Device chooser (critique):** "Choose a device" and "Select a device" say the same thing, and five
   filled teal buttons break the one-teal rule.
 - **Allergy question (critique):** two small answers and Cancel alone on a third row; make the two

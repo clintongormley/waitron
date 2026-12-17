@@ -27,7 +27,7 @@ async function flush(el: TillLockScreen): Promise<void> {
 }
 
 async function enterPin(el: TillLockScreen, digits: string): Promise<void> {
-  el.shadowRoot!.querySelector<HTMLElement>('wt-button.operator-button[data-person="p1"]')!.click();
+  el.shadowRoot!.querySelector('[data-person="p1"]')!.shadowRoot!.querySelector("button")!.click();
   await el.updateComplete;
   for (const digit of digits) {
     const pad = el.shadowRoot!.querySelector("till-numeric-pad")!;
@@ -57,9 +57,9 @@ describe.each(["light", "dark"] as const)("till-lock-screen a11y (%s theme)", (t
       theme,
     );
     await flush(el);
-    el.shadowRoot!.querySelector<HTMLElement>(
-      'wt-button.operator-button[data-person="p1"]',
-    )!.click();
+    el.shadowRoot!.querySelector('[data-person="p1"]')!
+      .shadowRoot!.querySelector("button")!
+      .click();
     await el.updateComplete;
     await expectNoA11yViolations(host);
   });
@@ -215,9 +215,9 @@ describe.each(["light", "dark"] as const)(
 
     it("has no violations on the PIN entry view with a logo and Powered by", async () => {
       const { el, host } = await mountWithLogo();
-      el.shadowRoot!.querySelector<HTMLElement>(
-        'wt-button.operator-button[data-person="p1"]',
-      )!.click();
+      el.shadowRoot!.querySelector('[data-person="p1"]')!
+        .shadowRoot!.querySelector("button")!
+        .click();
       await el.updateComplete;
       await expectNoA11yViolations(host);
     });

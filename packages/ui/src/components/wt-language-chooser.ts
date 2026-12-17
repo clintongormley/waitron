@@ -72,7 +72,7 @@ export class WtLanguageChooser extends LitElement {
 
       :host([layout="segmented"]) .choice-group-label {
         color: var(--wt-color-text);
-        font-size: calc((var(--wt-font-size-md) + var(--wt-font-size-lg)) / 2);
+        font-size: var(--wt-menu-row-label-size);
       }
 
       :host([layout="segmented"]) wt-segmented-control::part(button) {

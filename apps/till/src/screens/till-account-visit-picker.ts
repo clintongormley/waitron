@@ -52,10 +52,12 @@ export const visitPickerStyles = css`
   }
   .chooser-screen .operator-button {
     --wt-action-text-align: start;
-    --wt-action-padding: var(--wt-space-2) var(--wt-space-3);
   }
 
   .chooser-screen .operator-button::part(button) {
+    padding: var(--wt-space-2) var(--wt-space-3);
+    font-size: var(--wt-font-size-till-action);
+    overflow-wrap: anywhere;
     block-size: 100%;
   }
   [data-paired-till] .heading {

@@ -352,7 +352,7 @@ solicitudes pendientes de aprobación.
 
 ## Horas y descansos {#hours}
 
-Cuando inicies sesión y aparezca **Fichar entrada**, comprueba tu turno si aparece y pulsa
+Al iniciar sesión, comprueba el turno que aparece bajo tu nombre si lo hay. Pulsa
 **Fichar entrada**, o pulsa **No estoy trabajando** para abrir el TPV sin fichar la entrada; ese
 inicio de sesión no cuenta como uso de la caja. Si inicias sesión durante un descanso, pulsa
 **Terminar descanso** para reanudar el trabajo, o **Ahora no** para abrir el TPV; ese inicio de

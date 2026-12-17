@@ -1,5 +1,7 @@
 import { refusalBox } from "./refusal-box.js";
 import { html, nothing, type TemplateResult } from "lit";
+import { createRef, ref } from "lit/directives/ref.js";
+import type { TillAboutButton } from "./about-button.js";
 import { live } from "lit/directives/live.js";
 import {
   THEME_SELECTED_EVENT,
@@ -10,6 +12,7 @@ import {
 } from "@waitron/ui";
 import { currentLocale, t } from "../i18n/t.js";
 import { helpText } from "../i18n/help-strings.js";
+import type { TillApi } from "../api/client.js";
 import type { TillShell } from "./till-shell.js";
 import { canPressBuzz } from "../press-buzz.js";
 import { pressBuzzOn, setPressBuzz } from "../press-buzz-choice.js";
@@ -18,6 +21,7 @@ import type { TillClockAction } from "../state/clocking.js";
 import { floorHoursRows, floorMoreRow, floorMoreSheet, floorTransferRow } from "./floor-bar.js";
 import { floorOperatorLine, floorShiftActions } from "./floor-clock-controls.js";
 import { floorMoreLayers } from "./floor-menu-layers.js";
+import { screenMenuIcon } from "./screen-menu-icon.js";
 import { menuThemeChoices } from "./theme-chooser.js";
 import { accountTimeRows } from "../screens/till-own-account-editor.js";
 import { managerPinLayer } from "./till-manager-pin.js";
@@ -242,7 +246,44 @@ export function floorMenu(context: ShellMenus, helpInBar = false): TemplateResul
   );
 }
 
-function reportOption({ emit }: ShellMenus): TemplateResult | typeof nothing {
+export function signInMenu(host: HTMLElement, api: TillApi, switchDevice?: () => void) {
+  const about = createRef<TillAboutButton>();
+  const emit = (type: string, detail?: unknown) => {
+    host.dispatchEvent(new CustomEvent(type, { detail, bubbles: true, composed: true }));
+  };
+  return html`<wt-row-actions
+      @wt-row-actions-toggle=${(event: CustomEvent<{ open: boolean }>) => {
+        const menu = event.currentTarget as WtRowActions;
+        if (event.detail.open) menu.querySelector("wt-language-chooser")!.layout = "segmented";
+      }}
+      bottom-sheet
+      focus-sheet
+      label=${t("shell.more")}
+    >
+      ${screenMenuIcon}
+      <wt-language-chooser
+        label=${t("shell.language")}
+        active=${currentLocale()}
+        .loadLocales=${() => api.getLocales().then((r) => r.locales)}
+      ></wt-language-chooser>
+      ${menuThemeChoices((choice) => emit(THEME_SELECTED_EVENT, { choice }))}
+      ${reportOption({ emit })}
+      ${floorMoreRow(t("about.title"), () => about.value!.open(), { className: "about" })}
+      ${
+        switchDevice
+          ? html`<wt-menu-row
+              action
+              chevron
+              data-switch-device
+              label=${t("device.switch")}
+              @click=${switchDevice}
+            ></wt-menu-row>`
+          : nothing
+      } </wt-row-actions
+    ><till-about-button external-trigger ${ref(about)}></till-about-button>`;
+}
+
+function reportOption({ emit }: Pick<ShellMenus, "emit">): TemplateResult | typeof nothing {
   if (!reportAvailable()) return nothing;
   const open = (event: Event) =>
     emit("open-problem-report", {

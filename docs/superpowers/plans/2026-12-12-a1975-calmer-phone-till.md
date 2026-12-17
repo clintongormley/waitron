@@ -595,10 +595,12 @@ within the minute.
 
 ## PR 5 · Your name, your PIN, the device and the greeting (~180 product lines)
 
-**Scope.** Names (p0): the device's name at 18, one ☰ at the top right, the names as 14 px rows edge to edge. That
+**Scope.** On paired tills keep the centred device name, two columns of cards with initials and
+Someone else… from s1 (11 Dec). On unpaired tills use p0’s 18 px heading and 14 px rows edge to edge.
+Both have one ☰ at the top right (watcher, 17 Dec 00:19). That
 ☰ (p0b): Language, Theme, Report a problem, About Waitron and, only where the box allows it, Choose another
-device. PIN (p1a–p1c): ‹ at the top left named "Choose your name" in place of "Not {name}?", no ☰, no corner of
-buttons, Clear at 14. Device chooser (p2): one 18 px heading with the same ☰ at the top right (without Choose
+device. On the PIN screen keep "Not {name}?" and Log in below Forgot PIN? where recovery is available.
+Keep Back on the recovery code step. No ☰ or corner of buttons on the PIN screen. Clear at 14. Device chooser (p2): one 18 px heading with the same ☰ at the top right (without Choose
 another device, which this screen is), rows grouped Point of Sale and Station screens, a tap uses the device, a
 quiet Pair another device. Greeting (p3): "Hello, Marta" at 18, today's shift, Clock in the only teal, and one plain
 16 px button under it: **Not now**, or **I'm not working** for someone Waitron knows is clocked out. That second
@@ -610,21 +612,22 @@ logo, which the frames do not draw.
 first, with their a11y files; the This device rows shared from `till-shell-menus.ts`; then each screen. If the
 diff passes about 200 lines, the device chooser (a demo or development box only) goes in its own PR.
 
-**Current design.** `p0`–`p3`, approved 10 Dec 15:59; the first drawings for these screens (DESIGN.md "Screens with
-no approved drawing" names the PIN screen).
+**Current design.** The owner approved `p0`–`p3` on 10 Dec at 15:59. For PIN navigation, the 11 Dec
+drawings `s4` and `s5` in DESIGN.md, “PIN and approval steps”, supersede the back arrow in `p1a`–`p1c`
+(watcher, 17 Dec 00:15). Keep the 11 Dec `h8` choice of clock actions under `p3`’s greeting.
 
 **Pieces used.** `wt-menu-row`, `wt-icon-button`, `wt-row-actions bottom-sheet`, `wt-language-chooser` and the theme
 choices as ☰ has them, `wt-lozenge`, `till-numeric-pad`, `wt-button`, `wt-foot-button-bar`. The group labels use
 `menuSheetSectionHeadingStyles`; no piece draws a label over a till list (NOTES-start gives the search).
 
-**Test checks known to change, and why.** Those screens' own tests (name buttons become rows, "Not {name}?"
-becomes ‹); `till-app` tests that press them or the corner's language and theme buttons.
+**Test checks known to change, and why.** The greeting drops the initials and repeated status.
+Check the new menu on these screens and in `till-app` tests that press them or the corner's language and theme buttons.
 
 **Pictures.** Every p frame at 390 and 1024, both languages and themes; a list of 30 names; the PIN screen with a
 refusal and with each notice; no box answering; the greeting on a break (Not now) and, once A1979 P6 has landed,
 clocked out (I'm not working).
 
-**Design rule change** (the PIN screen leaves "Screens with no approved drawing" for `p0`–`p3`): ☰ before sign-in; the PIN screen's ‹; the device chooser. **Review weight.** These are
+**Design rule change.** The menu before sign-in, the device chooser and the greeting. **Review weight.** These are
 sign-in screens: full ceremony, though no request changes.
 
 ---

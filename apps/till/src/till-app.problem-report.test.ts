@@ -34,10 +34,11 @@ it.each([
   ["chooser", { frontDoor: "chooser", devDevices: { devices: [], devMode: true } }],
   ["clock", { clockPage: "in" }],
   ["attendance", { attendancePage: true }],
-] as const)("opens from the persistent strip beside %s", async (_name, state) => {
+] as const)("opens a report from %s", async (_name, state) => {
   const { el } = await clockApp();
   Object.assign(el, state);
   await el.updateComplete;
+  if (_name === "lock") expect(reportOf(el).triggerVisible).toBe(false);
   const dialog = await openStrip(el);
   expect(data(preview(dialog)).app).toBe("till");
   expect(dialogOpenUnder(el)).toBe(true);

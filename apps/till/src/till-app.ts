@@ -8723,15 +8723,14 @@ export class TillApp extends LitElement {
       this.#floorRead.firstView === undefined &&
       this.drill === undefined &&
       !this.#deviceSettings.handheldWithoutZones();
-    const salesWait =
+    const signInScreen =
       this.screen === "lock" &&
       shellFormFactor === undefined &&
       this.formFactor !== "kds" &&
       this.frontDoor === undefined &&
       !this.attendancePage &&
-      !this.clockPage
-        ? this.router?.salesWait
-        : undefined;
+      !this.clockPage;
+    const salesWait = signInScreen ? this.router?.salesWait : undefined;
     const coveringSignIn = salesWait !== undefined && mainServerStrip === undefined;
     const lockKey = `${this.#lockLanguagePicks}:${this.#operatorSession}`;
     const label =
@@ -9226,7 +9225,7 @@ export class TillApp extends LitElement {
             : nothing
         }
         <till-problem-report
-          .triggerVisible=${shellFormFactor === undefined && !coveringSignIn}
+          .triggerVisible=${shellFormFactor === undefined && (!signInScreen || mainServerStrip !== undefined)}
           .api=${this.operatorName !== "" ? this.api : undefined}
         ></till-problem-report>
         ${

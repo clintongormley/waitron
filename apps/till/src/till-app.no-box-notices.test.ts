@@ -230,7 +230,7 @@ describe("the sign-in screen while no box answers", () => {
 
   const nameShapes = (el: TillApp) =>
     lock(el).shadowRoot!.querySelectorAll(
-      ".heading ~ .first-content-read .read-list-shapes wt-placeholder",
+      "header:has(h1) ~ .first-content-read .read-list-shapes wt-placeholder",
     );
 
   it("draws grey list shapes under the heading where the names go while staff are unread because no box answers", async () => {

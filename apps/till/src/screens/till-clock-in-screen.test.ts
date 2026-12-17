@@ -32,9 +32,15 @@ describe("first-sign-in clock page", () => {
       vi.setSystemTime(at(27, 17, 2));
       const { el } = await mount({ displayName: "Javier Torres" });
       expect(el.shadowRoot!.querySelector("h1")?.textContent?.trim()).toBe("Hello, Javier");
-      expect(el.shadowRoot!.querySelector(".subheading")?.textContent?.trim()).toBe(
-        "You are not clocked in.",
-      );
+      expect(el.shadowRoot!.textContent).not.toContain("You are not clocked in.");
+      expect(el.shadowRoot!.querySelector("wt-initials")).toBeNull();
+      const heading = getComputedStyle(el.shadowRoot!.querySelector("h1")!);
+      expect(heading.fontSize).toBe("18px");
+      const other = el
+        .shadowRoot!.querySelector("[slot=link]")!
+        .shadowRoot!.querySelector("button")!;
+      expect(getComputedStyle(other).fontSize).toBe("16px");
+      expect(getComputedStyle(other).color).toBe(heading.color);
       const buttons = [...el.shadowRoot!.querySelectorAll("wt-foot-button-bar wt-button")];
       expect(buttons.map((b) => b.textContent?.trim())).toEqual([
         "Clock in · 17:02",
@@ -92,6 +98,7 @@ describe("first-sign-in clock page", () => {
       ]);
     const { el } = await mount({ api: { listMyShifts } });
     await vi.waitFor(() => expect(el.shadowRoot!.textContent).toContain(expected));
+    expect(getComputedStyle(el.shadowRoot!.querySelector("strong")!).fontSize).toBe("16px");
     expect(listMyShifts).toHaveBeenCalledExactlyOnceWith("2026-11-26", "2026-11-28");
   });
 
@@ -106,8 +113,11 @@ describe("first-sign-in clock page", () => {
       breakStart: { eventAt: "2026-11-27T20:30:00Z", offsetMinutes: 60 },
     });
     expect(el.shadowRoot!.querySelector("h1")?.textContent?.trim()).toBe("Welcome back, Javier");
-    expect(el.shadowRoot!.querySelector(".subheading")?.textContent?.trim()).toBe(
-      "You are on a break.",
+    expect(el.shadowRoot!.textContent).not.toContain("You are on a break.");
+    const other = el.shadowRoot!.querySelector("[slot=link]")!.shadowRoot!.querySelector("button")!;
+    expect(getComputedStyle(other).fontSize).toBe("16px");
+    expect(getComputedStyle(other).color).toBe(
+      getComputedStyle(el.shadowRoot!.querySelector("h1")!).color,
     );
     expect(el.shadowRoot!.querySelector("time")?.textContent?.trim()).toBe("21:30");
     expect(el.shadowRoot!.querySelector("strong")?.textContent?.replace(/\s+/gu, " ").trim()).toBe(

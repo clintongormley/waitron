@@ -17,17 +17,12 @@ export const tillLockPhoneStyles = css`
       min-block-size: 0;
     }
 
-    .language-corner:has(+ .pin-screen .recovery-link),
     .pin-screen:has(.recovery-link) {
       --pin-space-reduction: clamp(
         0px,
         calc((832px - 100dvh + var(--wt-till-page-bottom, 0px)) / 5),
         var(--wt-space-5)
       );
-    }
-
-    .language-corner {
-      padding-block-end: max(0px, calc(var(--wt-space-3) - var(--pin-space-reduction, 0px)));
     }
 
     .pin-screen {
@@ -81,8 +76,13 @@ export const tillLockPhoneStyles = css`
       );
     }
 
+    .chooser-screen:not([data-paired-till]) {
+      max-width: none;
+    }
+
     /* The page pads a phone less than the till keeps its text from the edge. */
     .language-corner,
+    [data-mode],
     .screen {
       inline-size: auto;
       margin-inline: calc(var(--wt-space-4) - var(--wt-page-padding, 0px));
@@ -98,7 +98,14 @@ export const tillLockActionStyles = css`
   }
 
   .actions wt-button {
-    flex: 1;
+    flex: auto;
+  }
+
+  .actions .submit {
+    flex-shrink: 0;
+  }
+
+  .actions .cancel {
     min-inline-size: 0;
   }
 
@@ -111,9 +118,19 @@ export const tillLockActionStyles = css`
   }
 
   @media ${unsafeCSS(PHONE_WIDTH)} {
-    .actions .submit {
-      flex: none;
+    .actions wt-button::part(button) {
+      padding-inline: var(--wt-space-2);
     }
+  }
+
+  /* Reserve the spinner and gap so a name cannot wrap and move the keys during sign-in. */
+  .actions .submit:not([loading])::part(button) {
+    padding-inline: calc(var(--wt-space-1) + (var(--wt-font-size-lg) + var(--wt-space-1)) / 2);
+  }
+
+  .actions .submit[loading]::part(button) {
+    gap: var(--wt-space-1);
+    padding-inline: var(--wt-space-1);
   }
 
   .recovery-link,
