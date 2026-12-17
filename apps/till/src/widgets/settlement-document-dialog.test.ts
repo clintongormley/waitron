@@ -215,8 +215,8 @@ it("separates the reader warning from a drawer refusal in the receipt window", a
   );
   const lines = el.shadowRoot!.querySelectorAll("[slot=footer] .form-message");
   expect(Array.from(lines, (line) => line.textContent?.trim())).toEqual([
-    "Reader took less",
     t("drawer.error"),
+    "Reader took less",
   ]);
   expect(lines[1]!.getBoundingClientRect().top - lines[0]!.getBoundingClientRect().bottom).toBe(12);
 });

@@ -3556,6 +3556,9 @@ describe("till-bill-pay-dialog: the card at the table (A796)", () => {
     const cancel = root(el).querySelector<WtButton>("[data-pay-cancel-reader]")!;
     await cancel.updateComplete;
     expect(cancel.getBoundingClientRect().bottom).toBeLessThanOrEqual(390);
+    expect(
+      cancel.getBoundingClientRect().top - waiting(el)!.getBoundingClientRect().bottom,
+    ).toBeCloseTo(24, 0);
   });
 
   it("keeps naming the reader the payment was sent to when the phone's reader changes", async () => {

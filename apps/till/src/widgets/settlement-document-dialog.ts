@@ -668,7 +668,7 @@ export class TillSettlementDocumentDialog extends TillTicketView {
       ${
         this.captureMessage
           ? html`<div class="receipt-actions" slot="footer">
-              ${formMessage(this.captureMessage)}${formMessage(this.actionError)}
+              ${formMessage(this.actionError)}${formMessage(this.captureMessage)}
               <wt-form-actions>${done}</wt-form-actions>
             </div>`
           : html`<wt-form-actions slot="footer" .error=${this.actionError}

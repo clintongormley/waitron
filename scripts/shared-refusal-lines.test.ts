@@ -108,7 +108,7 @@ test("new refusal lines use the shared form message", () => {
         const actions = source
           .replace('role="alert" data-pay-card-ask', "")
           .replace('<p role="alert">${t("payment_slip.capture_failed")}</p>', "");
-        if (/role="alert"|\.pay-notice\[role=/.test(actions))
+        if (/role="alert"|\.(?:refusal|alert)\s*\{|\.pay-notice\[role=/.test(actions))
           failures.push(`${path}: local payment refusal`);
       }
       // Split's field error and Print's confirmation question are not action refusals.

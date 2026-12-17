@@ -118,7 +118,7 @@ export const cardWaitingStyles = css`
     display: grid;
     place-items: center;
     min-block-size: var(--wt-tap-min);
-    margin-block-start: var(--wt-space-1);
+    margin-block-start: var(--wt-space-3);
     color: var(--wt-color-text-muted);
     font-size: var(--wt-font-size-md);
     text-align: center;
@@ -133,6 +133,7 @@ export const cardWaitingStyles = css`
   }
 
   .reader-waiting-stop:has(.form-message) {
+    margin-block-start: var(--wt-space-1);
     gap: var(--wt-space-3);
     justify-items: start;
   }

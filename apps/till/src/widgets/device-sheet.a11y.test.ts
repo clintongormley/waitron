@@ -112,12 +112,13 @@ describe.each(["light", "dark"] as const)("till-device-sheet a11y (%s theme)", (
     expect(
       el.shadowRoot!.querySelector(".done .form-message + [data-device-sheet-done]"),
     ).not.toBeNull();
-    const done = el.shadowRoot!.querySelector<HTMLElement>(".done")!;
-    expect(
-      parseFloat(getComputedStyle(done).paddingTop) +
-        parseFloat(getComputedStyle(done.querySelector(".form-message")!).marginTop),
-    ).toBe(16);
     await expectNoA11yViolations(host);
+    await page.viewport(1024, 768);
+    const fields = el.shadowRoot!.querySelector(".fields")!;
+    const line = el.shadowRoot!.querySelector(".done .form-message")!;
+    await expect
+      .poll(() => line.getBoundingClientRect().top - fields.getBoundingClientRect().bottom)
+      .toBe(16);
   });
 
   it("r 3, the Invoice printer row open with a refusal under it, has no violations", async () => {
