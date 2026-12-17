@@ -10,6 +10,7 @@ import {
   decimal,
   divideDecimal,
   formatIban,
+  formatNameWithQuantity,
   MONEY_SCALE,
   negateDecimal,
   quantityLead,
@@ -265,15 +266,18 @@ export function buildReceiptDocument(input: ReceiptDocumentInput): ReceiptDocume
     };
   };
   const withVatGroup = (group: WithVatFigures): void => {
-    const lead = quantityLead(group.quantity.amount, group.quantity.unit);
+    const lead = simplified ? "" : quantityLead(group.quantity.amount, group.quantity.unit);
+    const dish = simplified
+      ? formatNameWithQuantity(group.quantity.amount, group.item, group.quantity.unit ?? "")
+      : lead + group.item;
     const included = simplified ? "" : ` (${label.vatIncluded})`;
     const plus = group.surcharge ? "+" : "";
     row(
-      `${lead}${group.item}${included}`,
+      `${dish}${included}`,
       group.amount === undefined
         ? group.rateLetter && group.rateLetter.padEnd(markWidth)
         : `${plus}${itemAmount(group.amount)}${lettered(group.rateLetter)}`,
-      { after: lead },
+      simplified ? 0 : { after: lead },
     );
     if (group.perUnit !== undefined) {
       const price = `${plus}${formatMoney(group.perUnit.price, locale)}`;
@@ -281,11 +285,21 @@ export function buildReceiptDocument(input: ReceiptDocumentInput): ReceiptDocume
         group.perUnit.unitName === undefined
           ? label.perUnit.replace("{price}", () => price)
           : `${price} / ${group.perUnit.unitName}`;
-      text(`${" ".repeat(lead.length)}${each}`, lead.length);
+      const indent = simplified ? 2 : lead.length;
+      text(`${" ".repeat(indent)}${each}`, indent);
     }
     for (const answer of group.answers) text(`  ${answer}`, 2);
     for (const option of group.options) {
       const amount = `${itemAmount(option.amount)}${lettered(option.rateLetter)}`;
+      if (simplified) {
+        const name = formatNameWithQuantity(
+          option.quantity.amount,
+          option.item,
+          option.quantity.unit ?? "",
+        );
+        row(`  ${name}`, amount, 2);
+        continue;
+      }
       const optionLead = quantityLead(option.quantity.amount, option.quantity.unit);
       const prefix = `  ${optionLead}`;
       row(`${prefix}${option.item}`, amount, optionLead === "" ? 2 : { after: prefix });

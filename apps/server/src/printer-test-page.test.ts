@@ -66,7 +66,7 @@ describe("formatPrinterTestPage", () => {
     expect(printed).toContain("VERI*FACTU");
     expect(printed.some((line) => /^Outside 6 +Order 41$/.test(line))).toBe(true);
     expect(printed.some((line) => /^MUESTRA\/1 +01\/10\/2026 14:05$/.test(line))).toBe(true);
-    expect(printed.some((line) => /^1 × Coffee and toast +5\.50$/.test(line))).toBe(true);
+    expect(printed.some((line) => /^Coffee and toast +5\.50$/.test(line))).toBe(true);
     expect(printed.some((line) => /^TOTAL +€5\.50$/.test(line))).toBe(true);
     expect(printed.some((line) => /^Change +€4\.50$/.test(line))).toBe(true);
   });
@@ -102,8 +102,8 @@ describe("formatPrinterTestPage", () => {
     expect(printed.filter((line) => line === "DOCUMENTO DE PRUEBA")).toHaveLength(2);
     expect(printed.filter((line) => line === "Este documento no es una")).toHaveLength(2);
     expect(printed).toContain("Waitron - Recibo de muestra");
-    expect(printed.some((line) => /^1 × Café y tostada +5,50$/.test(line))).toBe(true);
-    expect(printed.some((line) => /^1 × Jamón con melón +2,20$/.test(line))).toBe(true);
+    expect(printed.some((line) => /^Café y tostada +5,50$/.test(line))).toBe(true);
+    expect(printed.some((line) => /^Jamón con melón +2,20$/.test(line))).toBe(true);
     expect(printed.some((line) => /^TOTAL +9,90 €$/.test(line))).toBe(true);
     expect(printed.some((line) => /^10 % +9,00 +0,90 +9,90$/.test(line))).toBe(true);
     expect(printed.some((line) => /^Cambio +0,10 €$/.test(line))).toBe(true);
@@ -140,8 +140,10 @@ describe("formatPrinterTestPage", () => {
         line.replace(/ +/g, " "),
       );
       const amount = (value: string) => formatAmount(value, locale);
-      expect(printed.filter((line) => line.startsWith("1 "))).toEqual(
-        names.map((name, at) => `1 × ${name} ${amount(at === 0 ? "5.50" : "2.20")}`),
+      const start = printed.findIndex((line) => line.startsWith("MUESTRA/1 "));
+      const end = printed.findIndex((line) => line.startsWith(`${labels.total} `));
+      expect(printed.slice(start + 1, end)).toEqual(
+        names.map((name, at) => `${name} ${amount(at === 0 ? "5.50" : "2.20")}`),
       );
       expect(printed).toContain(`${labels.total} ${formatMoney(sums.total, locale)}`);
       expect(printed).toContain(

@@ -106,10 +106,10 @@ it("a simplified ticket lists the set menus and surcharges and no covered dish",
   const ticket = await settled(tabId);
   expect(ticket.invoiceType).toBe("F2");
   expect(items(ticket)).toEqual([
-    ["1 × Sirloin", "+5,00"],
-    ["1 × Sirloin", "+5,00"],
-    ["3 × Daily menu", "42,00"],
-    ["1 × Special menu", "20,00"],
+    ["Sirloin", "+5,00"],
+    ["Sirloin", "+5,00"],
+    ["Daily menu\u00a0×\u00a03", "42,00"],
+    ["Special menu", "20,00"],
   ]);
   const printed = JSON.stringify(
     buildReceiptDocument({ ...FULL_INVOICE_DOCUMENT_FIXTURE, result: ticket }),
@@ -138,9 +138,9 @@ it("a covered soup with bread prints the soup with no amount and the bread under
     ["set_menu", "14.00"],
   ]);
   expect(items(ticket)).toEqual([
-    ["1 × Soup", ""],
+    ["Soup", ""],
     ["  Bread", "1,50"],
-    ["1 × Daily menu", "14,00"],
+    ["Daily menu", "14,00"],
   ]);
 });
 
@@ -159,8 +159,8 @@ it("a comped bread under a covered soup still prints", () => {
     "14.00",
   );
   expect(items(result)).toEqual([
-    ["1 × Daily menu", "14,00"],
-    ["1 × Soup", ""],
+    ["Daily menu", "14,00"],
+    ["Soup", ""],
     ["  Bread", "1,50"],
     [expect.stringMatching(/^ {2}\S/u), "-1,50"],
   ]);
@@ -180,7 +180,7 @@ it("a comped set menu prints its comp", () => {
     "0.00",
   );
   expect(items(result)).toEqual([
-    ["1 × Daily menu", "14,00"],
+    ["Daily menu", "14,00"],
     [expect.stringMatching(/^ {2}\S/u), "-14,00"],
   ]);
 });
@@ -199,8 +199,8 @@ it.each([
       "19.00",
     );
     expect(items(result, locale)).toEqual([
-      ["1 × Daily menu", menu],
-      ["1 × Sirloin", surcharge],
+      ["Daily menu", menu],
+      ["Sirloin", surcharge],
     ]);
   },
 );
@@ -215,9 +215,9 @@ it("a surcharge does not merge with the same dish ordered on its own", () => {
     "24.00",
   );
   expect(items(result)).toEqual([
-    ["1 × Daily menu", "14,00"],
-    ["1 × Sirloin", "+5,00"],
-    ["1 × Sirloin", "5,00"],
+    ["Daily menu", "14,00"],
+    ["Sirloin", "+5,00"],
+    ["Sirloin", "5,00"],
   ]);
 });
 
@@ -235,7 +235,7 @@ it("a corrected dish with an amount prints, alone and below zero", () => {
       issuedOffsetMinutes: 120,
     },
   };
-  expect(items(result)).toEqual([["-1 × Sirloin", "-5,00"]]);
+  expect(items(result)).toEqual([["Sirloin\u00a0×\u00a0-1", "-5,00"]]);
 });
 
 it.each([
@@ -258,10 +258,10 @@ it.each([
     result,
   });
   const at = elements.findIndex(
-    (element) => element.kind === "amount" && element.caption === "2 × Sirloin",
+    (element) => element.kind === "amount" && element.caption === "Sirloin\u00a0×\u00a02",
   );
   expect(elements[at]).toMatchObject({ amount: total });
-  expect(elements[at + 1]).toMatchObject({ kind: "text", text: `${" ".repeat(4)}${each}` });
+  expect(elements[at + 1]).toMatchObject({ kind: "text", text: `${" ".repeat(2)}${each}` });
 });
 
 /** The item rows of `bill`'s first ticket as printed, and as reprinted through each receipt read. */
@@ -422,8 +422,8 @@ it("a surcharge reduced inside its set menu by a whole-bill discount prints its 
   const { saleId, original, settled, bySaleId } = await printedItemRows(bill);
   expect(original).toHaveLength(6);
   expect(original.filter((row) => row.includes("Sirloin"))).toEqual([
-    expect.stringMatching(/^1 × Sirloin +\+5,00$/u),
-    expect.stringMatching(/^1 × Sirloin +\+5,00$/u),
+    expect.stringMatching(/^Sirloin +\+5,00$/u),
+    expect.stringMatching(/^Sirloin +\+5,00$/u),
   ]);
   expect(settled).toEqual(original);
   expect(bySaleId).toEqual(original);
@@ -484,12 +484,12 @@ it("after a set menu leaves the bill, a reprint by sale id prints each discount 
     readTransactionReceipt(venue.backend, tx, venue.cfg, sale!.id),
   );
   expect(items(bySaleId)).toEqual([
-    ["1 × Sirloin", "+5,00"],
-    ["1 × Sirloin", "+5,00"],
-    ["1 × Daily menu", "14,00"],
-    ["1 × Daily menu", "14,00"],
+    ["Sirloin", "+5,00"],
+    ["Sirloin", "+5,00"],
+    ["Daily menu", "14,00"],
+    ["Daily menu", "14,00"],
     ["  Descuento 100\u00a0%", "-19,00"],
-    ["1 × Special menu", "20,00"],
+    ["Special menu", "20,00"],
     ["  Descuento 10\u00a0%", "-2,00"],
   ]);
   const adjusted = (result: Result) =>

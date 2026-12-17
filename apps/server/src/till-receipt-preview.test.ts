@@ -70,9 +70,9 @@ describe("tillReceiptPreview", () => {
     );
     expect(receiptPreview).toContainEqual({
       kind: "amount",
-      caption: "  2 × Extra cheese",
+      caption: "  Extra cheese\u00a0×\u00a02",
       amount: "2.00",
-      indent: { after: "  2 × " },
+      indent: 2,
     });
   });
 

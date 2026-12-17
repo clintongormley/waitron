@@ -1252,7 +1252,7 @@ describe("formatReceipt — the faithful, legally-complete customer receipt", ()
         printer: PRINTER_80,
       }),
     );
-    expect(text).toMatch(/0,375 kg Jamón[^\n]*4,50/u);
+    expect(text).toMatch(/Jamón 0,375 kg[^\n]*4,50/u);
   });
 
   it("prints a weighted extra's filed physical amount and frozen unit beneath its dish", () => {
@@ -1286,12 +1286,12 @@ describe("formatReceipt — the faithful, legally-complete customer receipt", ()
         printer: PRINTER_80,
       }),
     );
-    expect(text).toMatch(/Tostada[\s\S]*^ {2}0,15 kg Jamón[^\n]*0,03/mu);
+    expect(text).toMatch(/Tostada[\s\S]*^ {2}Jamón 0,15 kg[^\n]*0,03/mu);
   });
 
   it.each([
-    ["es-ES", /0,35 kg Pescado[^\n]*9,10/u, /^ {2}1 rac Ensalada[^\n]*2,00/mu],
-    ["en-GB", /0\.35 kg Fish[^\n]*9\.10/u, /^ {2}1 srv Salad[^\n]*2\.00/mu],
+    ["es-ES", /Pescado 0,35 kg[^\n]*9,10/u, /^ {2}Ensalada 1 rac[^\n]*2,00/mu],
+    ["en-GB", /Fish 0\.35 kg[^\n]*9\.10/u, /^ {2}Salad 1 srv[^\n]*2\.00/mu],
   ])(
     "writes a weighed dish and a portioned extra with the %s decimal mark",
     (invoiceLocale, dish, extra) => {
@@ -1360,8 +1360,8 @@ describe("formatReceipt — the faithful, legally-complete customer receipt", ()
         printer: PRINTER_80,
       }),
     );
-    expect(text).toMatch(/^ *2 × Agua mineral /mu);
-    expect(text).toMatch(/^ *3 copa Vino de la casa /mu);
+    expect(text).toMatch(/^ *Agua mineral × 2 /mu);
+    expect(text).toMatch(/^ *Vino de la casa 3 copa /mu);
     expect(text).not.toMatch(/\b(ud|ea|u|gl\.|cop\.|kop\.)\s+(Agua|Vino)/u);
   });
 
@@ -1398,7 +1398,7 @@ describe("formatReceipt — the faithful, legally-complete customer receipt", ()
           printer,
         }),
       );
-      expect(text).toMatch(/^ {2}3 × Queso +1,50$/mu);
+      expect(text).toMatch(/^ {2}Queso × 3 +1,50$/mu);
       expect(text).not.toContain("3 pzas");
     },
   );
@@ -1428,8 +1428,8 @@ describe("formatReceipt — the faithful, legally-complete customer receipt", ()
         printer: PRINTER_80,
       }),
     );
-    expect(text).toContain("150 ml Milk");
-    expect(text).not.toContain("150 × Milk");
+    expect(text).toContain("Milk 150 ml");
+    expect(text).not.toContain("Milk × 150");
   });
 
   it("groups modifier lines under their dish — dish at its price, options indented at their delta, and the lines reconcile with the filed desglose", () => {
@@ -1469,13 +1469,8 @@ describe("formatReceipt — the faithful, legally-complete customer receipt", ()
       }),
     );
 
-    // The dish renders as a normal goods row: quantity, name, its OWN gross (never the dish+options
-    // running total) — all on one LF-separated line.
-    expect(s).toMatch(/1 × Hamburguesa[^\n]*10,00/u);
+    expect(s).toMatch(/Hamburguesa[^\n]*10,00/u);
 
-    // Each option renders INDENTED beneath the dish (leading spaces, no quantity prefix) at its
-    // delta; the free option shows 0,00. The `\n {2,}<name>` anchor pins the indent: a flat
-    // `1 × <name>` render would put a digit right after the newline.
     expect(s).toMatch(/\n {2,}Extra queso[^\n]*0,50/u);
     expect(s).toMatch(/\n {2,}Sin cebolla[^\n]*0,00/u);
 
@@ -1493,11 +1488,11 @@ describe("formatReceipt — the faithful, legally-complete customer receipt", ()
   it.each([
     {
       printer: PRINTER_58,
-      wrapped: /^ {2}2 × Salsa de pimientos\n {6}asados y cebolla\n {6}caramelizada +0,00$/mu,
+      wrapped: /^ {2}Salsa de pimientos asados y\n {2}cebolla caramelizada × 2\n {26}0,00$/mu,
     },
     {
       printer: PRINTER_80,
-      wrapped: /^ {2}2 × Salsa de pimientos asados y cebolla\n {6}caramelizada +0,00$/mu,
+      wrapped: /^ {2}Salsa de pimientos asados y cebolla\n {2}caramelizada × 2 +0,00$/mu,
     },
   ])(
     "prints and wraps the combined extra count on $printer.paperWidth paper",
@@ -1535,8 +1530,8 @@ describe("formatReceipt — the faithful, legally-complete customer receipt", ()
           printer,
         }),
       );
-      expect(text).toMatch(/^2 × Pollo asado con patatas\n? +19,00$/mu);
-      expect(text).toMatch(/^ {2}2 × Pimientos de Padrón +4,00$/mu);
+      expect(text).toMatch(/^Pollo asado con patatas × 2\n? +19,00$/mu);
+      expect(text).toMatch(/^ {2}Pimientos de Padrón × 2 +4,00$/mu);
       expect(text).toMatch(wrapped);
       expect(text).toMatch(/^TOTAL +23,00 €/mu);
     },
@@ -1938,8 +1933,8 @@ describe("formatReceipt — printer layout", () => {
             "        NIF: B12345678",
             "Terraza mesa del fondo junto a",
             "la fuente            Pedido 41",
-            "1 × Tostada con tomate y jamón",
-            "    ibérico de bellota   12,50",
+            "Tostada con tomate y jamón",
+            "ibérico de bellota       12,50",
             "  Aceite de oliva virgen extra",
             "  de la casa              0,50",
             "¡Gracias por su visita! Vuelva",
@@ -1953,8 +1948,8 @@ describe("formatReceipt — printer layout", () => {
             "              NIF: B12345678",
             "Terraza mesa del fondo junto a la fuente",
             "                                 Pedido 41",
-            "1 × Tostada con tomate y jamón ibérico de",
-            "    bellota                          12,50",
+            "Tostada con tomate y jamón ibérico de",
+            "bellota                              12,50",
             "  Aceite de oliva virgen extra de la casa",
             "                                      0,50",
             "¡Gracias por su visita! Vuelva pronto… “La",
@@ -1974,11 +1969,11 @@ describe("formatReceipt — printer layout", () => {
         printer: PRINTER_58,
       }),
     );
-    const first = lines.indexOf("1 × Tostada con tomate y jamón");
+    const first = lines.indexOf("Tostada con tomate y jamón");
     expect(first).toBeGreaterThanOrEqual(0);
     expect(lines.slice(first, first + 4)).toEqual([
-      "1 × Tostada con tomate y jamón",
-      "    ibérico de bellota   12,50",
+      "Tostada con tomate y jamón",
+      "ibérico de bellota       12,50",
       "  Aceite de oliva virgen extra",
       `  de la casa${" ".repeat(14)}0,50`,
     ]);
@@ -2063,9 +2058,7 @@ describe("formatReceipt — printer layout", () => {
     ]);
   });
 
-  it("wraps a long unit name at a small continuation indent, not one glyph per line", () => {
-    // A quantity+unit prefix wider than half the paper must NOT drag the product name's continuation
-    // indent out to the edge, or the name wraps a single glyph per line (an unreadable column).
+  it("wraps a long unit name from the left margin, not one glyph per line", () => {
     const result: TillSaleResult = {
       ...FILED_SALE,
       total: "9.99",
@@ -2091,18 +2084,16 @@ describe("formatReceipt — printer layout", () => {
         printer: PRINTER_58,
       }),
     );
-    const quantityAt = lines.indexOf("123456,789");
-    expect(quantityAt).toBeGreaterThanOrEqual(0);
-    expect(lines.slice(quantityAt, quantityAt + 4)).toEqual([
-      "123456,789",
-      "  kilogramos-de-queso-manchego",
-      "  -curado Queso manchego",
-      "  curado en aceite        9,99",
+    const dishAt = lines.indexOf("Queso manchego curado en");
+    expect(dishAt, lines.join("\n")).toBeGreaterThanOrEqual(0);
+    const rows = lines.slice(dishAt, dishAt + 3);
+    expect(rows).toEqual([
+      "Queso manchego curado en",
+      "aceite 123456,789 kilogramos-d",
+      "e-queso-manchego-curado   9,99",
     ]);
-    // The name must NOT wrap one glyph per line: no line is an indent followed by a single character.
-    expect(lines.filter((l) => /^ +\S$/u.test(l))).toEqual([]);
-    // The name's continuation lines exist, stay at the 2-space cap, and each carries a real word.
-    const cont = lines.filter((l) => /^ {2}\S/u.test(l) && /[a-z]/u.test(l));
+    expect(lines.filter((l) => /^ *\S$/u.test(l))).toEqual([]);
+    const cont = rows.slice(1);
     expect(cont.length).toBeGreaterThan(0);
     for (const l of cont) expect(l.trimStart().length, l).toBeGreaterThan(2);
   });
@@ -2557,21 +2548,21 @@ describe("a comped or discounted dish (owner decision 2026-09-30)", () => {
 
   it("prints each dish at its list price, with its comp or discount on its own line beneath", () => {
     const lines = printed80(ADJUSTED);
-    const first = lines.indexOf(at80("1 × Hamburguesa", "12,00"));
+    const first = lines.indexOf(at80("Hamburguesa", "12,00"));
     expect(first).toBeGreaterThanOrEqual(0);
     expect(lines.slice(first, first + 13)).toEqual([
-      at80("1 × Hamburguesa", "12,00"),
+      at80("Hamburguesa", "12,00"),
       at80("  Descuento 100 %", "-12,00"),
-      at80("1 × Tabla de quesos", "12,00"),
+      at80("Tabla de quesos", "12,00"),
       at80("  Descuento 20 %", "-2,40"),
-      at80("2 × Agua mineral", "4,00"),
-      "    2,00 € por unidad",
-      at80("1 × Pizza margarita", "9,00"),
+      at80("Agua mineral × 2", "4,00"),
+      "  2,00 € por unidad",
+      at80("Pizza margarita", "9,00"),
       // The comp covers the dish and its extras, so it prints after them.
       at80("  Aceitunas", "1,50"),
       at80("  Descuento 100 %", "-10,50"),
-      at80("3 × Croquetas", "9,99"),
-      "    3,33 € por unidad",
+      at80("Croquetas × 3", "9,99"),
+      "  3,33 € por unidad",
       at80("  Descuento", "-0,99"),
       rule(PRINTER_80),
     ]);
@@ -2580,12 +2571,12 @@ describe("a comped or discounted dish (owner decision 2026-09-30)", () => {
 
   it("prints a whole-bill discount once, after the goods and before the VAT breakdown", () => {
     const lines = printed80(BILL_DISCOUNT);
-    const first = lines.indexOf(at80("2 × Agua mineral", "4,00"));
+    const first = lines.indexOf(at80("Agua mineral × 2", "4,00"));
     expect(first).toBeGreaterThanOrEqual(0);
     expect(lines.slice(first, first + 9)).toEqual([
-      at80("2 × Agua mineral", "4,00"),
-      "    2,00 € por unidad",
-      at80("1 × Pan de pueblo", "2,50"),
+      at80("Agua mineral × 2", "4,00"),
+      "  2,00 € por unidad",
+      at80("Pan de pueblo", "2,50"),
       at80("Descuento 12,5 %", "-0,81"),
       rule(PRINTER_80),
       `TOTAL${" ".repeat(10)}5,69 €`,
@@ -2651,11 +2642,11 @@ describe("a comped or discounted dish (owner decision 2026-09-30)", () => {
         printer: PRINTER_58,
       }),
     );
-    const first = lines.indexOf("1 × Tostada con tomate y jamón");
+    const first = lines.indexOf("Tostada con tomate y jamón");
     expect(first).toBeGreaterThanOrEqual(0);
     expect(lines.slice(first, first + 3)).toEqual([
-      "1 × Tostada con tomate y jamón",
-      `    ibérico de bellota${" ".repeat(3)}12,50`,
+      "Tostada con tomate y jamón",
+      "ibérico de bellota       12,50",
       `  Descuento 100 %${" ".repeat(7)}-12,50`,
     ]);
   });
@@ -2690,45 +2681,45 @@ describe("a comped or discounted dish (owner decision 2026-09-30)", () => {
         printer,
       }),
     );
-    const goodsAt = lines.findIndex((line) => line.startsWith("1 × Hamburguesa"));
+    const goodsAt = lines.findIndex((line) => line.startsWith("Hamburguesa"));
     expect(lines.slice(goodsAt, lines.indexOf(rule(printer), goodsAt))).toEqual(
       printer.paperWidth === "58mm"
         ? [
-            "1 × Hamburguesa          12,00",
+            "Hamburguesa              12,00",
             "  Descuento 100 %       -12,00",
-            "1 × Tabla de quesos      12,00",
+            "Tabla de quesos          12,00",
             "  Descuento 20 %         -2,40",
-            "2 × Agua mineral          4,00",
-            "    2,00 € por unidad",
-            "1 × Pizza margarita       9,00",
+            "Agua mineral × 2          4,00",
+            "  2,00 € por unidad",
+            "Pizza margarita           9,00",
             "  Aceitunas               1,50",
             "  Descuento 100 %       -10,50",
-            "3 × Croquetas             9,99",
-            "    3,33 € por unidad",
+            "Croquetas × 3             9,99",
+            "  3,33 € por unidad",
             "  Descuento              -0,99",
-            "12 × Chuletón de buey madurado",
-            "     a la brasa con guarnición",
+            "Chuletón de buey madurado a la",
+            "brasa con guarnición × 12",
             "                       1234,56",
-            "     102,88 € por unidad",
+            "  102,88 € por unidad",
             "  Descuento 10 %       -123,45",
             "Descuento 12,5 %      -1000,00",
           ]
         : [
-            "1 × Hamburguesa                      12,00",
+            "Hamburguesa                          12,00",
             "  Descuento 100 %                   -12,00",
-            "1 × Tabla de quesos                  12,00",
+            "Tabla de quesos                      12,00",
             "  Descuento 20 %                     -2,40",
-            "2 × Agua mineral                      4,00",
-            "    2,00 € por unidad",
-            "1 × Pizza margarita                   9,00",
+            "Agua mineral × 2                      4,00",
+            "  2,00 € por unidad",
+            "Pizza margarita                       9,00",
             "  Aceitunas                           1,50",
             "  Descuento 100 %                   -10,50",
-            "3 × Croquetas                         9,99",
-            "    3,33 € por unidad",
+            "Croquetas × 3                         9,99",
+            "  3,33 € por unidad",
             "  Descuento                          -0,99",
-            "12 × Chuletón de buey madurado a la brasa",
-            "     con guarnición                1234,56",
-            "     102,88 € por unidad",
+            "Chuletón de buey madurado a la brasa con",
+            "guarnición × 12                    1234,56",
+            "  102,88 € por unidad",
             "  Descuento 10 %                   -123,45",
             "Descuento 12,5 %                  -1000,00",
           ],
@@ -2746,12 +2737,12 @@ describe("a comped or discounted dish (owner decision 2026-09-30)", () => {
       lines: BILL_DISCOUNT.lines.map((line) => ({ ...line, gross: "0.00" })),
       billAdjustments: [{ kind: "comp", amount: "6.50" }],
     });
-    const first = lines.indexOf(at80("2 × Agua mineral", "4,00"));
+    const first = lines.indexOf(at80("Agua mineral × 2", "4,00"));
     expect(first).toBeGreaterThanOrEqual(0);
     expect(lines.slice(first, first + 5)).toEqual([
-      at80("2 × Agua mineral", "4,00"),
-      "    2,00 € por unidad",
-      at80("1 × Pan de pueblo", "2,50"),
+      at80("Agua mineral × 2", "4,00"),
+      "  2,00 € por unidad",
+      at80("Pan de pueblo", "2,50"),
       at80("Descuento 100 %", "-6,50"),
       rule(PRINTER_80),
     ]);
@@ -3171,9 +3162,9 @@ describe("a receipt's goods names can be looked up in another language than its 
     expect(text).toContain("Tipus Base IVA Total");
     expect(text).toContain("10 % 3,64 0,36 4,00");
     expect(text).toContain("Efectiu 4,00 €");
-    expect(text).toMatch(/^2 rebanada Pan con tomate 3,50$/mu);
+    expect(text).toMatch(/^Pan con tomate 2 rebanada 3,50$/mu);
     expect(text).toContain("Tipo de pan: Centeno entero");
-    expect(text).toMatch(/^2 × Jamón extra 0,50$/mu);
+    expect(text).toMatch(/^Jamón extra × 2 0,50$/mu);
     for (const other of [
       "Pa amb tomàquet",
       "llesca",
@@ -3200,9 +3191,9 @@ describe("a receipt's goods names can be looked up in another language than its 
     )
       .map((line) => line.trim().replace(/\s+/g, " "))
       .join("\n");
-    expect(text).toMatch(/^2 llesca Pa amb tomàquet 3,50$/mu);
+    expect(text).toMatch(/^Pa amb tomàquet 2 llesca 3,50$/mu);
     expect(text).toContain("Tipus de pa: Sègol sencer");
-    expect(text).toMatch(/^2 × Pernil extra 0,50$/mu);
+    expect(text).toMatch(/^Pernil extra × 2 0,50$/mu);
   });
 });
 
@@ -3404,14 +3395,7 @@ describe("the top block is centred: logo, names, slogan, legal name and NIF, add
       }),
     );
     const { columns } = textGrid(PRINTER_80.paperWidth, PRINTER_80.resolution);
-    for (const start of [
-      "1 × Menú del día",
-      "2 × Agua mineral",
-      "Tipo",
-      "A 21 %",
-      "B 10 %",
-      "TOTAL",
-    ]) {
+    for (const start of ["Menú del día", "Agua mineral × 2", "Tipo", "A 21 %", "B 10 %", "TOTAL"]) {
       const line = lines.find((l) => l.startsWith(start));
       expect(line, start).toBeDefined();
       expect(line!.length, start).toBe(start === "TOTAL" ? Math.floor(columns / 2) : columns);
@@ -3497,24 +3481,22 @@ describe("relative variant names on paper", () => {
           printer,
         }),
       );
-      const pairAt = lines.findIndex((line) => line.startsWith("1 × Seagrams"));
+      const pairAt = lines.findIndex((line) => line.startsWith("Seagrams"));
       expect(
         lines.slice(
           pairAt,
-          lines.findIndex((line, at) => at > pairAt && line.startsWith("2 × ")),
+          lines.findIndex((line, at) => at > pairAt && line.startsWith("Agua mineral × 2")),
         ),
       ).toEqual(
         printer.paperWidth === "58mm"
           ? [
-              "1 × Seagrams Gin reserva",
-              "    especial de la casa",
-              "    (Single con hielo y rodaja",
-              "    de lima)             12,10",
+              "Seagrams Gin reserva especial",
+              "de la casa (Single con hielo y",
+              "rodaja de lima)          12,10",
             ]
           : [
-              "1 × Seagrams Gin reserva especial de la",
-              "    casa (Single con hielo y rodaja de",
-              "    lima)                            12,10",
+              "Seagrams Gin reserva especial de la casa",
+              "(Single con hielo y rodaja de lima)  12,10",
             ],
       );
       expect(lines.map((line) => line.trim()).join(" ")).toContain(
@@ -3546,8 +3528,8 @@ describe("the roll's spacing and rule (A497)", () => {
       const { columns } = textGrid(printer.paperWidth, printer.resolution);
       const total = lines.findIndex((line) => line.startsWith("TOTAL"));
       expect(lines[total - 1]).toBe("-".repeat(columns));
-      expect(lines[total - 2]).toBe("    4,40 € por unidad");
-      expect(lines[total - 3]).toMatch(/^2 × Agua mineral +8,80$/u);
+      expect(lines[total - 2]).toBe("  4,40 € por unidad");
+      expect(lines[total - 3]).toMatch(/^Agua mineral × 2 +8,80$/u);
     },
   );
 
@@ -3839,16 +3821,16 @@ describe("the simplified receipt's own layout (A663)", () => {
       }
       const heading = lines.indexOf("Mesa 12 Pedido 112");
       expect(heading).toBe(number - 1);
-      expect(lines).toContain("1 × Bloody Mary 15,00");
-      expect(lines).toContain("4 × Agua, pan y aceite 24,00");
+      expect(lines).toContain("Bloody Mary 15,00");
+      expect(lines).toContain("Agua, pan y aceite × 4 24,00");
       expect(lines).toContain("TOTAL 39,00 €");
       expect(lines).toContain("Tipo Base IVA Total");
       expect(lines).toContain("10 % 35,45 3,55 39,00");
       expect(lines).not.toContain("Factura T-2026/000112");
       expect(lines.some((line) => line.startsWith("Fecha"))).toBe(false);
       expect(lines.some((line) => line.startsWith("Factura simplificada"))).toBe(false);
-      expect(number).toBeLessThan(at("1 × Bloody Mary"));
-      expect(at("1 × Bloody Mary")).toBeLessThan(at("TOTAL"));
+      expect(number).toBeLessThan(at("Bloody Mary"));
+      expect(at("Bloody Mary")).toBeLessThan(at("TOTAL"));
       expect(at("TOTAL")).toBeLessThan(at("Tipo"));
       expect(at("Tipo")).toBeLessThan(at("10 %"));
       expect(at("10 %")).toBeLessThan(at("Efectivo"));
@@ -3875,8 +3857,8 @@ describe("the simplified receipt's own layout (A663)", () => {
         },
         printer,
       );
-      expect(lines.some((line) => line.startsWith("4 × Agua, pan y aceite"))).toBe(true);
-      expect(lines.some((line) => line.startsWith("0,35 kg Jamón ibérico"))).toBe(true);
+      expect(lines.some((line) => line.startsWith("Agua, pan y aceite × 4"))).toBe(true);
+      expect(lines.some((line) => line.startsWith("Jamón ibérico 0,35 kg"))).toBe(true);
       expect(lines.some((line) => line.includes("4 ud"))).toBe(false);
     },
   );
@@ -3932,7 +3914,7 @@ describe("the simplified receipt's own layout (A663)", () => {
     expect(commands[total - 1]!.text!.trim()).toMatch(/^-+$/);
     expect(commands[total - 2]!.text!.trim()).toBe("6,00 € por unidad");
     expect(commands[total - 3]!.text!.trim().replace(/\s+/g, " ")).toBe(
-      "4 × Agua, pan y aceite 24,00",
+      "Agua, pan y aceite × 4 24,00",
     );
     const grid = esc(PRINTER_80).grid;
     expect(commands[total]!.bytes.subarray(8)).not.toEqual(
@@ -3990,7 +3972,7 @@ describe("the simplified receipt's own layout (A663)", () => {
         printer,
       );
       const discount = lines.indexOf("Descuento 10 % -3,90");
-      expect(discount).toBeGreaterThan(lines.indexOf("4 × Agua, pan y aceite 24,00"));
+      expect(discount).toBeGreaterThan(lines.indexOf("Agua, pan y aceite × 4 24,00"));
       expect(lines[discount + 1]).toMatch(/^-+$/);
       expect(lines[discount + 2]).toBe("TOTAL 35,10 €");
     },
@@ -4014,7 +3996,7 @@ describe("the simplified receipt's own layout (A663)", () => {
       },
       PRINTER_58,
     );
-    expect(lines).toContain("0,35 kg Jamón ibérico 8,40");
+    expect(lines).toContain("Jamón ibérico 0,35 kg 8,40");
   });
 });
 
@@ -4315,7 +4297,7 @@ describe("simplified receipt: price each and rate letters", () => {
       },
     );
     const lines = print(corrective);
-    expect(lineWith(lines, "Croquetas")).toMatch(/^-1 × Croquetas +-\d,00$/u);
+    expect(lineWith(lines, "Croquetas")).toMatch(/^Croquetas × -1 +-\d,00$/u);
     expect(lines.join("\n")).not.toContain("por unidad");
   });
 
@@ -4442,12 +4424,12 @@ describe("simplified receipt: price each and rate letters", () => {
     );
     const rules = lines.flatMap((line, at) => (/^-+$/u.test(line) ? [at] : []));
     expect(lines.slice(rules[2]! + 1, rules[3])).toEqual([
-      "1 × Tortilla            5,00 A",
+      "Tortilla                5,00 A",
       "  Extra queso           1,00 A",
       "  Descuento 10 %       -0,50 A",
-      "1 × Mahou caña       1234,56 B",
-      "2 × Mahou caña          5,40 B",
-      "    2,70 € por unidad",
+      "Mahou caña           1234,56 B",
+      "Mahou caña × 2          5,40 B",
+      "  2,70 € por unidad",
     ]);
   });
 });
