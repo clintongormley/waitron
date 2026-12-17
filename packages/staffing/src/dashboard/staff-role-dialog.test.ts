@@ -564,7 +564,7 @@ describe("staff-role dialog", () => {
     await press();
     await expect.poll(bottom).toBe("That staff role could not be found. It may have been deleted");
     expect(panel()?.textContent).toContain(
-      "Could not load the venue's people. Some of the details are not valid",
+      "The venue's people could not be loaded. Some of the details are not valid",
     );
   });
 
@@ -592,7 +592,7 @@ describe("staff-role dialog", () => {
     expect(panel()?.textContent).toContain("Can't reach the box.");
     retry().focus();
     await userEvent.keyboard("{Enter}");
-    await expect.poll(() => panel()?.textContent).toContain("Could not load places.");
+    await expect.poll(() => panel()?.textContent).toContain("The places could not be loaded.");
     expect(field("wt-combobox", "people").disabled).toBe(false);
     await expect.poll(() => el.shadowRoot!.activeElement === retry()).toBe(true);
     await userEvent.keyboard("{Enter}");
@@ -723,7 +723,7 @@ describe("staff-role dialog", () => {
       fakeApi(Promise.reject({ code: "authorization.not_permitted" })),
     );
     expect(field("wt-combobox", "people").disabled).toBe(true);
-    expect(panel()?.textContent).toContain("Could not load the venue's people.");
+    expect(panel()?.textContent).toContain("The venue's people could not be loaded.");
     await typeName("Head waiter");
     const close = closed();
     await press();

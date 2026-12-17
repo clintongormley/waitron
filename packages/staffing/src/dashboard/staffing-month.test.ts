@@ -401,7 +401,7 @@ describe("the Staffing view's month", () => {
     const { el } = await mount({ api });
     const alert = root(el).querySelector("[data-test=load-error]")!;
     expect(alert.querySelector("[role=alert]")).toBeTruthy();
-    expect(alert.textContent).toContain("Could not load the staffing");
+    expect(alert.textContent).toContain("The staffing could not be loaded.");
     fail = false;
     const heading = document.createElement("h1");
     heading.textContent = "Rota";

@@ -903,8 +903,8 @@ it("says the save went through but the staffing could not be read again, until a
   byTest(painter, "new-staff-role")!.click();
   await settle(painter);
   const role = root(painter).querySelector("staff-role-dialog")!;
-  expect(role.shadowRoot!.querySelector("[data-first-read-failed]")?.textContent).toContain(
-    "Saved.",
+  expect(role.shadowRoot!.querySelector('[role="alert"]')?.textContent?.trim()).toBe(
+    "Can't reach the box.",
   );
   role.dispatchEvent(new CustomEvent("staff-role-close", { detail: { wrote: false } }));
   await settle(painter);
@@ -1283,6 +1283,14 @@ it("retries only the failed refresh and keeps the next edit without saving again
     byTest(painter, "refresh-error")!.getBoundingClientRect().top -
       byTest(painter, "covers")!.getBoundingClientRect().bottom,
   ).toBeCloseTo(12, 0);
+  byTest(painter, "new-staff-role")!.click();
+  await settle(painter);
+  const role = root(painter).querySelector("staff-role-dialog")!;
+  expect(role.shadowRoot!.querySelector('[role="alert"]')?.textContent?.trim()).toBe(
+    "The staffing could not be loaded.",
+  );
+  role.dispatchEvent(new CustomEvent("staff-role-close", { detail: { wrote: false } }));
+  await settle(painter);
   await paint(painter, "4", [dinner]);
   const retry = root(painter).querySelector<HTMLElement>("[data-first-read-retry]")!;
   expect(retry).toBeTruthy();

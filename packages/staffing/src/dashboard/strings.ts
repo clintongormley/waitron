@@ -185,7 +185,7 @@ const en = {
   "staffing.role.areas_in_use":
     "{role} still has staffing painted in {places}. Remove it there first, then take those places off.",
   "staffing.role.areas_invalid": "Choose departments or prep stations that are still available.",
-  "staffing.role.areas_error": "Could not load places.",
+  "staffing.role.areas_error": "The places could not be loaded.",
   "staffing.role.delete": "Delete",
   "staffing.role.delete_dialog": "Delete…",
   "staffing.role.delete_question_one":
@@ -209,7 +209,7 @@ const en = {
   "staffing.role.people": "People",
   "staffing.role.people_placeholder": "Choose people",
   "staffing.role.people_invalid": "Some of these people no longer exist",
-  "staffing.role.people_error": "Could not load the venue's people.",
+  "staffing.role.people_error": "The venue's people could not be loaded.",
   "staffing.role.people_not_saved":
     "The staff role is saved, but not its people. Save again to retry: {reason}",
   "staffing.role.search": "Search",
@@ -222,7 +222,6 @@ const en = {
   "staffing.month.season": "{name} · {from} – {to}",
   "staffing.month.area": "Show",
   "staffing.month.all_areas": "All areas",
-  "staffing.month.load_error": "Could not load the staffing.",
   "staffing.month.today": "Today",
   "staffing.month.closed": "Closed",
   "staffing.day.standard": "{season} standard staffing",
@@ -501,7 +500,6 @@ const es: Record<keyof typeof en, string> = {
   "staffing.month.season": "{name} · {from} – {to}",
   "staffing.month.area": "Mostrar",
   "staffing.month.all_areas": "Todas las áreas",
-  "staffing.month.load_error": "No se pudo cargar el personal.",
   "staffing.month.today": "Hoy",
   "staffing.month.closed": "Cerrado",
   "staffing.day.standard": "Personal habitual de {season}",
@@ -781,7 +779,6 @@ const gl: Record<keyof typeof en, string> = {
   "staffing.month.season": "{name} · {from} – {to}",
   "staffing.month.area": "Amosa",
   "staffing.month.all_areas": "Todas as zonas",
-  "staffing.month.load_error": "Non se puido cargar o plan de persoal.",
   "staffing.month.today": "Hoxe",
   "staffing.month.closed": "Pechado",
   "staffing.day.standard": "Persoal habitual de {season}",

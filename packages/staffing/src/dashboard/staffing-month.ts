@@ -288,7 +288,7 @@ export class StaffingMonthView extends LitElement {
     this,
     () => this.api.liveData,
     (error) => {
-      this.loadError = readFailure(error, t("staffing.month.load_error"));
+      this.loadError = readFailure(error, t("staffing.painter.load_error"));
     },
     () => {
       this.loadError = undefined;

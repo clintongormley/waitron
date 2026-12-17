@@ -75,7 +75,7 @@ export abstract class StaffingPainterBase<
   }
 
   @state() protected read?: R;
-  @state() private loadError?: ReturnType<typeof readFailure>;
+  @state() private loadError?: () => ReturnType<typeof readFailure>;
   @state() protected draft: D = new Map() as D;
   @state() protected shown = "";
   @state() protected chosen?: string;
@@ -201,16 +201,21 @@ export abstract class StaffingPainterBase<
       (error: unknown) => {
         if (token !== this.latestRead) return;
         this.#stopFirstRead?.();
-        this.loadError = readFailure(
-          error,
-          t(this.read ? "staffing.painter.refresh_error" : "staffing.painter.load_error"),
-        );
+        this.loadError = () =>
+          readFailure(
+            error,
+            t(
+              this.read && !this.dialogOpen
+                ? "staffing.painter.refresh_error"
+                : "staffing.painter.load_error",
+            ),
+          );
       },
     );
   }
 
   private get failedRead() {
-    const failure = panelReadFailure(this.loadError, this.rolesError);
+    const failure = panelReadFailure(this.loadError?.(), this.rolesError);
     return (
       failure && {
         ...failure,
