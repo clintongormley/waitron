@@ -493,8 +493,8 @@ disponible para devolver.
 
 En la ventana de pagos de la cuenta, elige **Devolver** junto al pago. La ventana **Devolver un
 pago** te pide cuánto se devuelve y por qué. Para **Una parte**, escribe el **Importe a devolver** en el teclado numérico.
+Si **Devolver** muestra un límite, corrige el importe y pulsa **Devolver** de nuevo.
 Elige el **Motivo** de la lista. Un motivo que necesita una nota te pide que la escribas, y la nota queda registrada como motivo.
-Si el importe es demasiado alto, **Devolver** muestra el límite debajo del campo.
 
 Mientras la cuenta no tenga factura, o cuando su factura ya ha descontado ese pago, **Devolver**
 junto a un pago que tiene su propio ticket o factura abre [Devolución desde un ticket](table-service.md#give-money-back)
@@ -660,7 +660,7 @@ su propina, salvo que la cuenta sea un pedido de mostrador cuyo ticket se emiti�
 nada más en él.
 
 Elige un motivo en **Por qué**. Si eliges uno como **Otro motivo**, escribe también una nota. Pulsa
-**Siguiente**. Si el importe es demasiado alto, verás el límite debajo del campo.
+**Siguiente**. Si aparece un límite, corrige el importe y pulsa **Siguiente** de nuevo.
 
 En **Cómo devolver**, elige una opción. Cada una muestra su importe máximo.
 Con **Platos** o **Un importe**, si el pago elegido también tiene algo pagado de más, activa
@@ -1727,8 +1727,8 @@ cuenta. Gira la pantalla hacia el cliente. **Omitir** o su botón **Listo**
 Si están activadas las propinas y puedes cobrar con tarjeta, **¿Dejar propina?** abre **Su cuenta**
 con el total y las [propinas sugeridas](modules.md#payment-settings) del local. El cliente toca un
 porcentaje para volver a Cobrar, donde ves la cuenta y la propina. Con **Otro importe**, escribe el
-total que quiere pagar y pulsa **Listo**. La propina es lo que supera la cuenta. Si el total es inferior al de la cuenta,
-**Listo** muestra el motivo debajo del importe y mantiene abierto el teclado. **Volver** desde
+total que quiere pagar y pulsa **Listo**. Para no dejar propina, puede indicar el importe exacto
+de la cuenta o de su parte. La propina es lo que supera ese importe. **Volver** desde
 **Otro importe** conserva el total escrito. En **Su cuenta**, **Volver** lleva a la cuenta,
 donde el cliente puede elegir **Sin propina**. La propina se cobra con el pago con tarjeta que
 sigue. Un pago en efectivo cobra solo la cuenta, y **Una cantidad** quita la propina. Con

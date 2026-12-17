@@ -376,8 +376,9 @@ export class TillGiveBackDialog extends LitElement {
     if (amount === null || !positive(amount) || compareDecimal(decimal(amount), decimal(limit)) > 0)
       errors.set(
         "amount",
-        t(forDishes ? "give_back.dish_limit" : "give_back.amount_invalid").replace("{amount}", () =>
-          money(limit),
+        t(forDishes ? "give_back.dish_limit" : "bill_refund.amount_invalid").replace(
+          "{amount}",
+          () => money(limit),
         ),
       );
     const reason = this.reasons?.find((row) => row.id === this.draft.reasonId);
@@ -748,7 +749,7 @@ export class TillGiveBackDialog extends LitElement {
       footer: refundDetailsActions(
         this.draft.amount,
         own.has("amount") || errors.has("amount"),
-        own.size === 0,
+        own.size === 0 || (!this.#feedback.attempted && own.size === 1 && own.has("amount")),
         shownOwn.size > 0 || (purpose === "dishes" && this.draft.lineIds.length === 0),
         () => this.#next(),
       ),

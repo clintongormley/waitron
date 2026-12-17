@@ -229,7 +229,6 @@ export const en = {
   "give_back.why": "Why",
   "give_back.up_to": "Refund up to {amount}.",
   "give_back.dish_limit": "The maximum refund for these dishes is {amount}.",
-  "give_back.amount_invalid": "Enter an amount above zero and up to {amount}.",
   "give_back.extra_amount": "Extra to refund",
   "give_back.extra_too": "Refund the extra paid on top too ({amount})",
   "give_back.how": "Refund method",
@@ -2803,7 +2802,7 @@ export const en = {
   "bill_refund.whole_tip": "The whole payment: {amount}, with its {tip} tip",
   "bill_refund.part": "Part of it",
   "bill_refund.amount": "Amount to refund",
-  "bill_refund.amount_invalid": "Enter an amount above zero and no more than {amount}",
+  "bill_refund.amount_invalid": "The amount must be over 0 and up to {amount}.",
   "bill_refund.reason_long": "Keep the reason to 500 characters or fewer",
   "bill_refund.continue": "Refund {amount}",
   "bill_refund.approval_next":
@@ -3322,7 +3321,6 @@ export const es: Record<StringKey, string> = {
   "give_back.why": "Por qué",
   "give_back.up_to": "Se pueden devolver hasta {amount}.",
   "give_back.dish_limit": "La devolución máxima para estos platos es de {amount}.",
-  "give_back.amount_invalid": "Escribe un importe mayor que cero y de hasta {amount}.",
   "give_back.extra_amount": "Pagado de más a devolver",
   "give_back.extra_too": "Devolver también lo pagado de más ({amount})",
   "give_back.how": "Cómo devolver",
@@ -5893,7 +5891,7 @@ export const es: Record<StringKey, string> = {
   "bill_refund.whole_tip": "El pago entero: {amount}, con su propina de {tip}",
   "bill_refund.part": "Una parte",
   "bill_refund.amount": "Importe a devolver",
-  "bill_refund.amount_invalid": "Introduce un importe mayor que cero y de {amount} como mucho",
+  "bill_refund.amount_invalid": "El importe debe ser mayor que 0 y de hasta {amount}.",
   "bill_refund.reason_long": "Usa 500 caracteres como mucho para el motivo",
   "bill_refund.continue": "Devolver {amount}",
   "bill_refund.approval_next":

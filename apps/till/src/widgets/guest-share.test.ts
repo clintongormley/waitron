@@ -445,6 +445,18 @@ describe("a custom amount on a guest's share", () => {
 describe("the next guest's share in the same window", () => {
   const second = { amount: "24.43", guest: 2 };
 
+  it("forgets a failed press for the next guest and waits for their share", async () => {
+    const { el } = await mount();
+    await press(el, "[data-guest-custom]");
+    await press(el, "[data-guest-tip-done]");
+    expect(doneOn(el)).toBe(false);
+    await setShare(el, { guest: 2, amount: null });
+    expect(doneOn(el)).toBe(false);
+    expect(root(el).querySelector("wt-price-input")!.error).toBe("");
+    await setShare(el, second);
+    expect(doneOn(el)).toBe(true);
+  });
+
   it("starts with nothing the last guest chose or typed, focus on its heading", async () => {
     const { el } = await mount();
     await press(el, "[data-guest-custom]");

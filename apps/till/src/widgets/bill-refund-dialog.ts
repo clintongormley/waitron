@@ -92,7 +92,7 @@ export class TillBillRefundDialog extends LitElement {
 
       /* With compact keys under a part amount the window is short of room. */
       .body[data-compact] {
-        gap: var(--wt-space-3);
+        gap: var(--wt-space-2);
       }
 
       wt-step-sheet .body {

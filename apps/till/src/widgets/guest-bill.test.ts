@@ -1921,6 +1921,18 @@ describe("till-guest-bill's custom amount", () => {
     expect(handBacks).toEqual([true]);
   });
 
+  it("starts each visit to Other amount with Done enabled", async () => {
+    const { el } = await custom();
+    await press(el, "[data-guest-custom]");
+    await press(el, "[data-guest-tip-done]");
+    const amount = root(el).querySelector("wt-price-input")!;
+    expect(amount.error).toBe("The amount is missing or invalid.");
+    await press(el, "[data-guest-custom-back]");
+    await press(el, "[data-guest-custom]");
+    expect(foot(el)[0]?.disabled).toBe(false);
+    expect(root(el).querySelector("wt-price-input")!.error).toBe("");
+  });
+
   it("goes Back to the percentages and keeps what was typed", async () => {
     const steps: unknown[] = [];
     const { el } = await custom();

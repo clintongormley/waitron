@@ -125,6 +125,7 @@ export function refundDetails(
     required: true,
     compact: true,
     value: draft.amount,
+    reserveError: fill(t("bill_refund.amount_invalid"), { amount: options.limit }),
     padValue: options.amountTyped ? draft.amount : "",
     error: errors.get("amount") ?? "",
     change: (event) => {

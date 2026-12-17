@@ -8,6 +8,7 @@ import {
   mountWidget,
   pageAt,
   resetPage,
+  usePhoneFont,
 } from "./test-helpers.js";
 import { currentLocale, setLocale, t } from "../i18n/t.js";
 import { es } from "../i18n/strings.js";
@@ -1060,6 +1061,7 @@ describe("till-bill-refund-dialog: the part refund window's layout", () => {
   ])(
     "at $width × $height shows the heading, the field, all four key rows and the buttons together, at rest and with an error",
     async ({ width, height }) => {
+      await usePhoneFont();
       await pageAt(width, height);
       const el = await mount();
       await pick(el, "part");
