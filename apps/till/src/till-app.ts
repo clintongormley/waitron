@@ -369,7 +369,7 @@ import {
   type BuiltInScreen,
 } from "./built-in-screens.js";
 import type { FormFactor, CapabilityFlag, DeviceKind, NavigationScreen } from "./layout.js";
-import { parkAtLock } from "./screens/park-counter-basket.js";
+import { saveAtLock, type SignOutOptions } from "./screens/park-counter-basket.js";
 import { SessionActivity } from "./session-activity.js";
 import { MenuStatePoll } from "./state/menu-state-poll.js";
 import { pausingNotice } from "./state/staff-notices.js";
@@ -6502,8 +6502,7 @@ export class TillApp extends LitElement {
     );
   }
 
-  /** Sign-in waits for a sign-out held by a save or an owed receipt, since signing in replaces the cookie
-   * that identifies the session to end. */
+  /** Sign-in must not replace the session cookie before sign-out sends it. */
   #serverSignOut: Promise<void> | undefined;
   readonly #untilSignedOut = (): Promise<void> | undefined => this.#serverSignOut;
 
@@ -6513,32 +6512,17 @@ export class TillApp extends LitElement {
     pinChanged = false,
     pinHandover,
     signOutDashboard = false,
-  }: {
-    parkBasket?: boolean;
-    endServerSession?: boolean;
-    pinChanged?: boolean;
-    pinHandover?: "manager_pin.saved" | "";
-    signOutDashboard?: boolean;
-  } = {}): Promise<void> {
+  }: SignOutOptions = {}): Promise<void> {
     this.ownPinChangedFor = pinChanged ? this.operatorPersonId : undefined;
-    const park =
+    const { pendingSave, parkedVisit } = saveAtLock(
+      this.#documentDelivery,
       parkBasket &&
-      this.#shellActive() &&
-      this.#activeTab() === "counter" &&
-      !this.#receiptLanguage.hasUnsavedChoice(this.#store.id)
-        ? parkAtLock(this.#placementOptions)
-        : undefined;
-    const owedReceipt = this.#documentDelivery.askForOwedReceipt();
-    let parked = false;
-    const pendingSave =
-      park === undefined
-        ? owedReceipt
-        : Promise.all([
-            owedReceipt,
-            park.answer.then((saved) => {
-              parked = saved;
-            }),
-          ]);
+        this.#shellActive() &&
+        this.#activeTab() === "counter" &&
+        !this.#receiptLanguage.hasUnsavedChoice(this.#store.id)
+        ? this.#placementOptions
+        : undefined,
+    );
     // Lock locally before the server request, which can fail or hang.
     this.#tableToResume =
       this.#inShell() &&
@@ -6586,7 +6570,7 @@ export class TillApp extends LitElement {
       const sent = (async () => {
         if (pendingSave !== undefined) await settledWithin(pendingSave, OWED_RECEIPT_WAIT_MS);
         if (stale()) return;
-        if (parked && park?.visit === this.#store.loadGeneration) this.#clearBasket();
+        if (parkedVisit() === this.#store.loadGeneration) this.#clearBasket();
         // A failure is not reported: the device is already locked locally.
         answered = (
           signOutDashboard ? api.logout(undefined, { signOutDashboard }) : api.logout()

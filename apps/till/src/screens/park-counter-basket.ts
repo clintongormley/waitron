@@ -1,3 +1,4 @@
+import type { TillDocumentDelivery } from "./till-document-delivery.js";
 import type { LateSend } from "../api/drafts-api.js";
 import type { SaleLine } from "../api/order-types.js";
 import { portionWireLines } from "../state/counter-portion-rows.js";
@@ -41,7 +42,7 @@ export function basketEdit(
   };
 }
 
-export function parkAtLock(options: CounterPlacementOptions) {
+function parkAtLock(options: CounterPlacementOptions) {
   const { store } = options;
   if (
     options.stage() !== "order" ||
@@ -82,4 +83,28 @@ export function parkAtLock(options: CounterPlacementOptions) {
       () => false,
     ),
   };
+}
+
+export interface SignOutOptions {
+  parkBasket?: boolean;
+  endServerSession?: boolean;
+  pinChanged?: boolean;
+  pinHandover?: "manager_pin.saved" | "";
+  signOutDashboard?: boolean;
+}
+
+export function saveAtLock(delivery: TillDocumentDelivery, options?: CounterPlacementOptions) {
+  const park = options && parkAtLock(options);
+  const receipt = delivery.askForOwedReceipt();
+  let visit: number | undefined;
+  const pendingSave =
+    park === undefined
+      ? receipt
+      : Promise.all([
+          receipt,
+          park.answer.then((saved) => {
+            if (saved) visit = park.visit;
+          }),
+        ]);
+  return { pendingSave, parkedVisit: () => visit };
 }
