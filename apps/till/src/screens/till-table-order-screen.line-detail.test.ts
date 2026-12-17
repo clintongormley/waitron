@@ -165,7 +165,9 @@ it("keeps the staged note until a missing extra is restored on Done", async () =
   save(picker).click();
   await picker.updateComplete;
   await expect.poll(() => root.activeElement).toBe(tile.closest(".choice-group"));
-  expect(root.querySelector(".choice-group .error")?.textContent).toContain("Extras — choose one");
+  expect(root.querySelector(".choice-group .error")?.textContent).toContain(
+    "Extras — choose at least 1",
+  );
   expect(draft.lines[0]!.note).toBeUndefined();
   expect(save(picker).disabled).toBe(true);
   tile.click();

@@ -502,6 +502,21 @@ describe("till-modifier-picker", () => {
     expect(decButton(picker, "list-extras", "p-cheese")!.disabled).toBe(true);
   });
 
+  it("keeps Add blocked when the last bread cannot meet the minimum", async () => {
+    const list = {
+      ...breadList,
+      minPicks: 2,
+      maxPicks: 2,
+      items: [{ ...breadList.items[0]!, maxQuantity: 1 }],
+    };
+    const { picker } = await openPicker(
+      { ...sandwich, offeredModifiers: [list] },
+      "Bocadillo",
+      new WorkingOrderStore(),
+    );
+    expect(addButton(picker).disabled).toBe(true);
+  });
+
   it("marks both missing lists on Add and clears each as it is filled", async () => {
     const store = new WorkingOrderStore();
     const { picker } = await openPicker(

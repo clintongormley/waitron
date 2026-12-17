@@ -1,5 +1,6 @@
 import type { AllergenCode, DietaryLabel, Kind, ProductAllergens } from "@waitron/shared";
 import { nutritionDietLabels } from "./diet-labels.js";
+import type { OfferedExtrasList } from "./api/client.js";
 import type { TillProduct } from "./api/menu-api.js";
 import { offeredListsOf } from "./state/order-line.js";
 
@@ -83,16 +84,20 @@ export function allowsAllergenChoice(
   );
 }
 
+export function canMeetMinimum(entry: OfferedExtrasList, filters = EMPTY_MENU_FILTERS): boolean {
+  return (
+    entry.items.reduce(
+      (capacity, item) =>
+        capacity +
+        (allowsAllergenChoice(item.addAllergens, filters) ? (item.maxQuantity ?? Infinity) : 0),
+      0,
+    ) >= entry.minPicks
+  );
+}
+
 function hasCompatibleExtras(product: TillProduct, filters: MenuFilters): boolean {
   return offeredListsOf(product).every(
-    (entry) =>
-      entry.kind !== "extras" ||
-      entry.items.reduce(
-        (capacity, item) =>
-          capacity +
-          (allowsAllergenChoice(item.addAllergens, filters) ? (item.maxQuantity ?? Infinity) : 0),
-        0,
-      ) >= entry.minPicks,
+    (entry) => entry.kind !== "extras" || canMeetMinimum(entry, filters),
   );
 }
 

@@ -188,7 +188,7 @@ function renderGroup(
       <span class="choice-heading-rule">${rule}</span>
     </div>
     <div class="choice-tiles">${choices}</div>
-    ${errorId ? html`<p class="error" id=${errorId}>${fill(t(min === 1 ? "modifier.choose_one" : "modifier.choose_minimum"), { name, n: String(min) })}</p>` : nothing}
+    ${errorId ? html`<p class="error" id=${errorId}>${fill(t(source.kind === "extras" && source.maxPicks !== 1 ? "modifier.choose_minimum" : "modifier.choose_one"), { name, n: String(min) })}</p>` : nothing}
   </div>`;
 }
 

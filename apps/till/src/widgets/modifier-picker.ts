@@ -31,7 +31,12 @@ import {
 } from "./product-name.js";
 import type { OrderSheetInsets } from "../screens/table-action-panel-placement.js";
 import { renderPanelNutrition, renderRecordedGroups } from "./dish-options-recorded.js";
-import { allowsAllergenChoice, EMPTY_MENU_FILTERS, type MenuFilters } from "../menu-filter.js";
+import {
+  allowsAllergenChoice,
+  canMeetMinimum,
+  EMPTY_MENU_FILTERS,
+  type MenuFilters,
+} from "../menu-filter.js";
 import type { LineNutrition } from "../api/kitchen-api.js";
 import type { CoursePrice } from "../state/table-set-menu-bill.js";
 import { coursePriceText } from "./set-menu-presentation.js";
@@ -384,7 +389,7 @@ export class TillModifierPicker extends LitElement {
         );
       const total = totals.get(entry.id) ?? 0;
       return (
-        (allowMissing || total >= entry.minPicks) &&
+        (total >= entry.minPicks || (allowMissing && canMeetMinimum(entry))) &&
         (entry.maxPicks === null || total <= entry.maxPicks) &&
         entry.items.every(
           (item) =>
