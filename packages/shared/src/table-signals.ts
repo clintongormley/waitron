@@ -46,7 +46,7 @@ export interface ReadyAtStation {
   readyWarningAfterMinutes: number;
   /** Station labels and collectable batches for the Floor. */
   collection?: {
-    dishes: { name: string; quantity: string }[];
+    dishes: { name: string; quantity: string; unitName?: Record<string, string> }[];
     /** Every fully ready dish at the table, when this station has one. */
     items: { lineId: string; quantity: string }[] | null;
     /** Fully ready whole dishes shown on this station’s row. */

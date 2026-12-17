@@ -48,7 +48,7 @@ import type { LineNutrition } from "./line-nutrition.js";
 import { cancellingIds } from "./corrective-to-zero.js";
 import { invoiceTypeSql } from "./invoice-typing.js";
 import { VENUE_SERVICE } from "./modules.js";
-import { readStaffUnitNames } from "./staff-unit-names.js";
+import { readStaffDishUnits, staffUnitColumns } from "./staff-unit-names.js";
 import { type OrderRow, type OrderListFilter, listOrders } from "./orders-list.js";
 import "./errors.js";
 
@@ -305,9 +305,7 @@ async function readBillLines(tx: Transaction, billId: string): Promise<OrderLine
       name: workingOrderLines.name,
       variantName: workingOrderLines.variantName,
       quantity: workingOrderLines.quantity,
-      unitName: workingOrderLines.unitName,
-      soldInEach: workingOrderLines.soldInEach,
-      countAsPortions: workingOrderLines.countAsPortions,
+      ...staffUnitColumns,
       total: workingOrderLines.lineTotal,
       listUnitPrice: workingOrderLines.listUnitPriceGross,
       creditedTo: workingOrderLines.creditedTo,
@@ -319,15 +317,10 @@ async function readBillLines(tx: Transaction, billId: string): Promise<OrderLine
     tx,
     stored.map((line) => line.id),
   );
-  const showsUnit = (line: (typeof stored)[number]) =>
-    line.unitName !== null && !line.soldInEach && !line.countAsPortions;
-  const unitNames = await readStaffUnitNames(
-    tx,
-    stored.filter(showsUnit).map((line) => line.id),
-  );
+  const unitNames = await readStaffDishUnits(tx, stored);
   const lines = stored.map((line) => ({
     ...line,
-    unitName: showsUnit(line) ? (unitNames.get(line.id) ?? line.unitName) : null,
+    unitName: unitNames.get(line.id) ?? null,
     measured: line.wholePortion === null ? null : !line.wholePortion,
     sentNutrition: saved.get(line.id) ?? null,
   }));

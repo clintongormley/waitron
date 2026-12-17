@@ -417,7 +417,10 @@ it("shows the chosen collection station across the device’s zones until staff 
     ...bar,
     oldestReadyAt: new Date(Date.now() - 9 * 60_000).toISOString(),
     collection: {
-      dishes: [...bar.collection!.dishes, { name: "Soda", quantity: "2.000" }],
+      dishes: [
+        { ...bar.collection!.dishes[0]!, unitName: { en: "l" } },
+        { name: "Soda", quantity: "2.000" },
+      ],
       items: tableItems,
       stationItems: items,
     },
@@ -474,7 +477,7 @@ it("shows the chosen collection station across the device’s zones until staff 
   await expect.element(table4).toBeVisible();
   await expect.element(table7Row).toBeVisible();
   const dishes = table7Row.element().querySelector(".floor-job-detail")!;
-  expect(dishes.textContent).toBe("Lager\u00a0×\u00a01.5 · Soda\u00a0×\u00a02");
+  expect(dishes.textContent).toBe("Lager\u00a01.5\u00a0l · Soda\u00a0×\u00a02");
   expect(dishes.querySelector("strong")).toBeNull();
   expect(page.getByRole("button", { name: "Collected · 8", exact: true }).query()).toBeNull();
   expect(page.getByRole("button", { name: "Map", exact: true }).query()).toBeNull();

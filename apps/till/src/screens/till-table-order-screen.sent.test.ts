@@ -406,24 +406,24 @@ it("keeps a due group's Fire behind the same confirmation", async () => {
 });
 
 it.each([
-  ["en", "held", "It goes to the station now: Fish 1.5, 2 × small × 0.375, Bread × 2"],
+  ["en", "held", "It goes to the station now: Fish 1.5, 2 × small 0.375 lb, Bread × 2"],
   [
     "es",
     "held",
-    es["table.fire_group_body"].replace("{summary}", "Fish 1.5, 2 × small × 0,375, Bread × 2"),
+    es["table.fire_group_body"].replace("{summary}", "Fish 1.5, 2 × small 0,375 libra, Bread × 2"),
   ],
-  ["en", "reminder", "It goes to the station now: Fish 1.5, 2 × small × 0.375, Bread × 2"],
+  ["en", "reminder", "It goes to the station now: Fish 1.5, 2 × small 0.375 lb, Bread × 2"],
   [
     "es",
     "reminder",
-    es["table.fire_group_body"].replace("{summary}", "Fish 1.5, 2 × small × 0,375, Bread × 2"),
+    es["table.fire_group_body"].replace("{summary}", "Fish 1.5, 2 × small 0,375 libra, Bread × 2"),
   ],
 ] as const)("shows %s quantities before the native %s Fire", async (locale, entry, expected) => {
   setLocale(locale);
   const held = {
     ...groups[2]!,
     lineIds: ["own-fish", "other-fish", "bread"],
-    summary: "Fish 1.5, 2 × small\u00a0×\u00a00.375, Bread\u00a0×\u00a02",
+    summary: "Fish 1.5, 2 × small\u00a00.375\u00a0lb, Bread\u00a0×\u00a02",
   };
   const { el } = await sent({
     groups: [held],
@@ -433,12 +433,16 @@ it.each([
         currentGroup("g3", 3, "held", [
           row("own-fish", "Fish 1.5, 2 × small", "0.375", {
             unitPrecision: 3,
+            countsWholePortions: false,
+            unitName: { en: "lb", es: "libra" },
             cancelledQuantity: "0.125",
             released: false,
           }),
           row("other-fish", "Fish 1.5, 2 × small", "0.125", {
             workingOrderId: "other-bill",
             unitPrecision: 3,
+            countsWholePortions: false,
+            unitName: { en: "lb", es: "libra" },
             released: false,
           }),
           row("bread", "Bread", "2.000", { released: false }),

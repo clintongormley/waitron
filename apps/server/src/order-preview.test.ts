@@ -73,6 +73,8 @@ describe("A738 order previews", () => {
             descriptions: { "es-ES": "Customer soup" },
             kitchenName: "KITCHEN SOUP",
             quantity: 375,
+            countAsPortions: false,
+            unitName: { en: "l" },
             unitPriceGross: 400,
             lineTotal: 150,
             note: "No salt <please>",
@@ -150,6 +152,7 @@ describe("A738 order previews", () => {
           lineId: ids[i]![0],
           name: "Staff soup (Large)",
           quantity: "0.375",
+          unitName: { en: "l" },
           note: "No salt <please>",
           extras: [
             {

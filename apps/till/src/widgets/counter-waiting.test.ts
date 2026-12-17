@@ -271,7 +271,12 @@ describe("A738 order item previews", () => {
     onTestFinished(() => setLocale(previousLocale));
     setLocale(locale);
     const paidItems = [
-      { ...items[0]!, quantity: "1.000", extras: [{ ...items[0]!.extras[0]!, quantity: "0.375" }] },
+      {
+        ...items[0]!,
+        unitName: { en: "l" },
+        quantity: "1.000",
+        extras: [{ ...items[0]!.extras[0]!, quantity: "0.375" }],
+      },
       { ...items[1]!, quantity: "2.000" },
     ];
     const { el } = await mountWidget<TillCounterWaiting>("till-counter-waiting", {
@@ -280,7 +285,7 @@ describe("A738 order item previews", () => {
     });
     const row = rowOf(el, paid.id);
     expect(row.querySelector(".summary .state")?.textContent?.trim()).toBe(
-      "Staff soup (Large), Staff water\u00a0×\u00a02",
+      "Staff soup (Large)\u00a01\u00a0l, Staff water\u00a0×\u00a02",
     );
     await userEvent.click(row.querySelector<HTMLButtonElement>("button.summary")!);
     await el.updateComplete;
@@ -288,7 +293,7 @@ describe("A738 order item previews", () => {
       [...row.querySelectorAll("[data-preview-dish] > .preview-quantity")].map((cell) =>
         cell.textContent!.trim(),
       ),
-    ).toEqual(["Staff soup (Large)", "Staff water\u00a0×\u00a02"]);
+    ).toEqual(["Staff soup (Large)\u00a01\u00a0l", "Staff water\u00a0×\u00a02"]);
     expect(row.querySelector("[data-preview-extra]")?.textContent?.trim()).toBe(
       `+ Staff cheese\u00a0${fraction}\u00a0kg`,
     );

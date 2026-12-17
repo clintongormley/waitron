@@ -53,6 +53,7 @@ export interface OrderPreviewItem {
   lineId: string;
   name: string;
   quantity: string;
+  unitName?: Record<string, string>;
   note: string | null;
   extras: { lineId: string; name: string; quantity: string; unitName?: Record<string, string> }[];
 }

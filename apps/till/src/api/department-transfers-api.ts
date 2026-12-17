@@ -44,6 +44,7 @@ export interface DepartmentTransferDetail {
     name: string;
     variantName: string | null;
     quantity: string;
+    unitName?: Record<string, string>;
     unitPriceGross: string;
     note: string | null;
     parentLineId: string | null;

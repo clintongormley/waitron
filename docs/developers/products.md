@@ -413,7 +413,7 @@ The server prepares these through `prepareUnitSnapshot` and `newCustomerText`; t
 the same preparation for previews. Changing a unit requires publication before new orders use
 it. Retained lines and reprints keep their recorded maps. For a sent
 dish, `readStaffUnitNames` (`apps/server/src/staff-unit-names.ts`) adds the unit's words in the menu's
-other languages to what the box sends the table's and bill's rows, the pass, the station queue and Make now,
+other languages to what the box sends the table's and bill's rows, Counter previews, floor collection jobs, incoming transfers, the pass, the station queue and Make now,
 while the unit's word in the recorded language is unchanged; nothing it adds is stored or printed. When you reopen a parked order, the
 till uses the saved abbreviation and whether the line was counted in portions. The parent, added-extra, retained-pick
 cases in `apps/server/src/working-order.test.ts` and `working-order-held-write.test.ts`,

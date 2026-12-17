@@ -40,7 +40,9 @@ export function counterBalance(outstanding: string) {
 }
 
 export function counterDishSummary(order: RowOrder) {
-  return order.items.map(({ quantity, name }) => dishQuantityText(name, quantity)).join(", ");
+  return order.items
+    .map(({ quantity, name, unitName }) => dishQuantityText(name, quantity, unitName))
+    .join(", ");
 }
 
 export function counterFloorRow(order: RowOrder, now: number, options: CounterFloorRowOptions) {

@@ -1,3 +1,4 @@
+import { readStaffDishUnits, staffUnitColumns } from "./staff-unit-names.js";
 import { and, asc, eq, gt } from "drizzle-orm";
 import type { Hono } from "hono";
 import {
@@ -212,6 +213,7 @@ export function mountDepartmentTransferApi(
             id: workingOrderLines.id,
             name: workingOrderLines.name,
             variantName: workingOrderLines.variantName,
+            ...staffUnitColumns,
             quantity: workingOrderLines.quantity,
             unitPriceGross: workingOrderLines.unitPriceGross,
             note: workingOrderLines.note,
@@ -220,8 +222,14 @@ export function mountDepartmentTransferApi(
           .from(workingOrderLines)
           .where(eq(workingOrderLines.workingOrderId, request.tabId))
           .orderBy(asc(workingOrderLines.lineNo));
+        const units = await readStaffDishUnits(tx, storedLines);
         const lines = storedLines.map((line) => ({
-          ...line,
+          id: line.id,
+          name: line.name,
+          variantName: line.variantName,
+          note: line.note,
+          parentLineId: line.parentLineId,
+          ...(units.has(line.id) && { unitName: units.get(line.id)! }),
           quantity: thousandthsToDecimal(line.quantity),
           unitPriceGross: centsToDecimal(line.unitPriceGross),
         }));

@@ -1,5 +1,5 @@
 import { html, nothing, type TemplateResult } from "lit";
-import { formatDecimalInput, leaveCoordinatorFor } from "@waitron/ui";
+import { leaveCoordinatorFor } from "@waitron/ui";
 import type { DraftScope, LeaveCoordinator, LeaveReason, WtDialog } from "@waitron/ui";
 import {
   addDecimal,
@@ -11,11 +11,16 @@ import {
 } from "@waitron/shared";
 import type { TillApi } from "../api/client.js";
 import type { CurrentOrderRow, OrderGroup } from "../api/kitchen-api.js";
-import { currentLocale, t } from "../i18n/t.js";
+import { t } from "../i18n/t.js";
 import { waitsForFire } from "../state/sent-panel.js";
 import { partlyServed, type SentWindowCount } from "../state/sent-window.js";
 import { decreaseLabel, increaseLabel } from "../widgets/count-row.js";
-import { sentDishText, servedOfText, trimQuantity } from "../widgets/dish-format.js";
+import {
+  dishQuantityText,
+  sentDishText,
+  servedOfText,
+  trimQuantity,
+} from "../widgets/dish-format.js";
 import { trackDialog } from "../widgets/track-dialog.js";
 import type { FireGroupDetail, ServeLinesDetail } from "./table-service-details.js";
 import type { TillTableOrderScreen } from "./till-table-order-screen.js";
@@ -376,21 +381,29 @@ export class TableOrderServiceDialogs {
     if (group.lineIds.length === 0 || !group.lineIds.every((id) => byId.has(id)))
       return group.summary;
     const tally = (rows: readonly CurrentOrderRow[]) => {
-      const counts = new Map<string, Decimal>();
+      const counts = new Map<string, { row: CurrentOrderRow; quantity: Decimal; unit: string }>();
       for (const row of rows) {
         const quantity = subtractDecimal(
           decimal(row.quantity),
           decimal(row.cancelledQuantity ?? "0"),
         );
-        counts.set(row.name, addDecimal(counts.get(row.name) ?? decimal("0"), quantity));
+        const unit = Object.values(row.unitName ?? {})[0] ?? "";
+        const key = JSON.stringify([row.name, unit]);
+        counts.set(key, {
+          row,
+          unit,
+          quantity: addDecimal(counts.get(key)?.quantity ?? decimal("0"), quantity),
+        });
       }
-      return [...counts].map(([name, quantity]) => [name, trimQuantity(quantity)] as const);
+      return [...counts.values()];
     };
     const rowsOf = group.lineIds.map((id) => byId.get(id)!);
     // The two reads can arrive separately; a stale row must not change what Fire confirms.
     if (
       tally(rowsOf)
-        .map(([name, quantity]) => formatNameWithQuantity(quantity, name))
+        .map(({ row, quantity, unit }) =>
+          formatNameWithQuantity(trimQuantity(quantity), row.name, unit),
+        )
         .join(", ") !== group.summary
     )
       return group.summary;
@@ -399,9 +412,7 @@ export class TableOrderServiceDialogs {
     const quantities = tally(rowsOf.filter(waitsForFire));
     if (quantities.length === 0) return group.summary;
     return quantities
-      .map(([name, quantity]) =>
-        formatNameWithQuantity(formatDecimalInput(quantity, currentLocale()), name),
-      )
+      .map(({ row, quantity }) => dishQuantityText(row.name, quantity, row.unitName))
       .join(", ");
   }
 

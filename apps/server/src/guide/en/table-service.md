@@ -735,6 +735,8 @@ Use **Serve all** on a sent group's heading once you have served all its dishes.
 **Fire the mains** or another held course on **Tables**. Open the table's order and look just above
 the held course. Tap **Fire** to send it or **Snooze 5 min** to come back to it.
 
+Before you confirm, check the amount beside each dish. `Fish 1 kg` means a kilo and `Fish` means one portion.
+
 A course moves to **Done** at the top of the order ten seconds after you mark its last dish served.
 That gives you time to undo a tap while the course is still among the active ones. When you add a new dish, earlier
 courses fold to their headings. Tap a heading to open it while you take the order.

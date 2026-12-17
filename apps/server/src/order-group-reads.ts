@@ -47,7 +47,7 @@ import { notSetMenuLine } from "./set-menu-bill.js";
 import { stillMovable } from "./station-move.js";
 import { earliestTime, latestTime } from "./time-order.js";
 import { dishesWithHeldExtra, isReleased, dishReleased } from "./working-order-serving.js";
-import { readStaffUnitNames } from "./staff-unit-names.js";
+import { readStaffDishUnits, staffUnitColumns, staffDishUnit } from "./staff-unit-names.js";
 
 export interface OrderGroup {
   id: string;
@@ -100,6 +100,7 @@ export async function readGroups(
       groupId: workingOrderLines.groupId,
       name: workingOrderLines.name,
       variantName: workingOrderLines.variantName,
+      ...staffUnitColumns,
       quantity: workingOrderLines.quantity,
       servedQuantity: workingOrderLines.servedQuantity,
       courseId: workingOrderLines.courseId,
@@ -163,10 +164,12 @@ export async function readGroups(
       (group.state === "fired" &&
         !kitchenWaiting.has(group.id) &&
         quantities.some(({ remaining }) => remaining > 0));
-    const counts = new Map<string, number>();
+    const counts = new Map<string, { label: string; unit: string; quantity: number }>();
     for (const line of active) {
       const label = staffPresentationName(line);
-      counts.set(label, (counts.get(label) ?? 0) + line.quantity);
+      const unit = Object.values(staffDishUnit(line) ?? {})[0] ?? "";
+      const key = JSON.stringify([label, unit]);
+      counts.set(key, { label, unit, quantity: (counts.get(key)?.quantity ?? 0) + line.quantity });
     }
     return {
       ...group,
@@ -178,9 +181,13 @@ export async function readGroups(
       courseIds: [
         ...new Set(own.flatMap((line) => (line.courseId === null ? [] : [line.courseId]))),
       ],
-      summary: [...counts]
-        .map(([label, quantity]) =>
-          formatNameWithQuantity(trimQuantityForDisplay(thousandthsToDecimal(quantity)), label),
+      summary: [...counts.values()]
+        .map(({ label, quantity, unit }) =>
+          formatNameWithQuantity(
+            trimQuantityForDisplay(thousandthsToDecimal(quantity)),
+            label,
+            unit,
+          ),
         )
         .join(", "),
     };
@@ -567,10 +574,8 @@ export async function readCurrentOrdersWithState(tx: Transaction, partyId: strin
       variantName: workingOrderLines.variantName,
       quantity: workingOrderLines.quantity,
       unitPrecision: workingOrderLines.unitPrecision,
-      unitName: workingOrderLines.unitName,
-      soldInEach: workingOrderLines.soldInEach,
+      ...staffUnitColumns,
       servedQuantity: workingOrderLines.servedQuantity,
-      countAsPortions: workingOrderLines.countAsPortions,
       servedAt: workingOrderLines.servedAt,
       cancelledQuantity: sql<number>`coalesce(${lineServiceCancellations.quantity}, 0)`,
       cancelledAt: lineServiceCancellations.cancelledAt,
@@ -601,16 +606,7 @@ export async function readCurrentOrdersWithState(tx: Transaction, partyId: strin
       asc(workingOrderLines.lineNo),
     );
   const nutrition = await readDisplayLineNutrition(tx, lines);
-  const unitNames = await readStaffUnitNames(
-    tx,
-    lines
-      .filter((line) =>
-        line.parentLineId === null
-          ? !line.countAsPortions
-          : line.unitName !== null && !line.soldInEach,
-      )
-      .map((line) => line.id),
-  );
+  const unitNames = await readStaffDishUnits(tx, lines);
   const cancellations = await readLineCancellations(
     tx,
     lines.map((line) => line.id),
@@ -689,11 +685,11 @@ export async function readCurrentOrdersWithState(tx: Transaction, partyId: strin
           lineId: extra.id,
           name: staffPresentationName(extra),
           quantity: extraQuantity,
-          ...(extra.unitName === null || extra.soldInEach
+          ...(!unitNames.has(extra.id)
             ? { perDish: perDishOptionQuantity(extraQuantity, quantity) }
             : {
                 amount: divideDecimal(extraQuantity, quantity, QUANTITY_SCALE),
-                unitName: unitNames.get(extra.id) ?? extra.unitName,
+                unitName: unitNames.get(extra.id)!,
               }),
           netAmount: centsToDecimal(extra.lineTotal),
           unitPriceGross: centsToDecimal(extra.unitPriceGross),
@@ -728,9 +724,7 @@ export async function readCurrentOrdersWithState(tx: Transaction, partyId: strin
         : {}),
       unitPrecision: line.unitPrecision,
       countsWholePortions: line.countAsPortions,
-      ...(!line.countAsPortions && line.unitName !== null
-        ? { unitName: unitNames.get(line.id) ?? line.unitName }
-        : {}),
+      ...(unitNames.has(line.id) && { unitName: unitNames.get(line.id)! }),
       servedQuantity: thousandthsToDecimal(line.servedQuantity),
       servedAt: line.servedAt,
       released: dishReleased(line, heldExtras.has(line.id)),

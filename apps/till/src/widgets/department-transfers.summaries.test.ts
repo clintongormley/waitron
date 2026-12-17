@@ -49,6 +49,7 @@ const detail = {
       name: "Soup / Sopa",
       variantName: "Half",
       quantity: "0.500",
+      unitName: { en: "l" },
       unitPriceGross: "2.80",
       note: "No salt / Sin sal",
       parentLineId: null,
@@ -125,7 +126,7 @@ for (const locale of ["en-GB", "es-ES"]) {
             ),
           );
           expect(el.shadowRoot!.querySelector("[data-current-lines]")?.textContent).toContain(
-            `Soup / Sopa (Half)\u00a0×\u00a0${locale === "es-ES" ? "0,5" : "0.5"}`,
+            `Soup / Sopa (Half)\u00a0${locale === "es-ES" ? "0,5" : "0.5"}\u00a0l`,
           );
           expect(el.shadowRoot!.querySelector("[data-current-work]")?.textContent).toContain(
             "Soup / Sopa (Half)",

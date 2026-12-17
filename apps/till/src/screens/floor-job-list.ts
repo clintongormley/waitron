@@ -182,8 +182,8 @@ function collectionRows(
         const { table, station, since } = job;
         const label = job.name;
         const items = stationOnly ? station.collection?.stationItems : station.collection?.items;
-        const dishes = station.collection?.dishes.map(({ name, quantity }) =>
-          dishQuantityText(name, quantity),
+        const dishes = station.collection?.dishes.map(({ name, quantity, unitName }) =>
+          dishQuantityText(name, quantity, unitName),
         );
         const detail = dishes?.length ? dishes.join(" · ") : readyText(station.count);
         const minutes = Number.isFinite(since) ? elapsedMinutes(since, now) : undefined;
