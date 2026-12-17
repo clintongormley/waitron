@@ -195,7 +195,7 @@ deliberately wide set of status colours that only ever mean something.
 
 ### Primary
 
-- **Waitron Teal** (`waitron-teal`): the main action's fill (Pay, Continue, Use this device),
+- **Waitron Teal** (`waitron-teal`): the main action's fill (Pay, Continue),
   focus rings, a focused field's bottom line, the selected item's edge in navigation and tabs.
   Text in the brand colour uses the separate primary-text token, which happens to share the value
   today, so that a venue theme can tune the two apart.
@@ -1278,9 +1278,10 @@ file alone is in `docs/superpowers/specs/`.
 - **Before sign-in:** the names screen has ☰ at the right of the device name. It opens the same
   menu, as a bottom sheet on a phone and a panel under ☰ on a wide screen: Language and Theme as
   compact rows (a label at the menu row size, the joined pick-one bar beside it), then Report a
-  problem, About Waitron, and Choose another device where offered. The PIN steps have no menu, and
-  kitchen screens keep their corner controls. Owner decision: `p0b`
-  (`mockups/2026-12-09-calmer-phone-till/`), 10 Dec 2026; the compact rows, "Keep compact rows
+  problem, About Waitron, and Choose another device where offered. The device chooser on a demo
+  venue or a development box has the same ☰ at the right of its heading, without Choose another
+  device. The PIN steps have no menu, and kitchen screens keep their corner controls. Owner
+  decision: `p0b` (`mockups/2026-12-09-calmer-phone-till/`), 10 Dec 2026; the compact rows, "Keep compact rows
   (Recommended)", 17 Dec 2026 (the watcher's 09:53 note in lane G's questions); built in #6320.
 - **Demo and Preparation:** a demo venue shows a grey `wt-lozenge` reading "Demo" / "Demostración",
   and a venue in preparation "Preparation" / "Preparación", beside the person's name in ☰ and at the
@@ -2106,7 +2107,12 @@ these approvals are in [design-decisions.md](docs/developers/design-decisions.md
   Before sign-in). The PIN step is `s5` (Patterns, "PIN and approval steps"), with the person's
   name small and no initials circle. Approved: `p0`, `p0b`, 10 Dec; `s1`–`s5`, 11 Dec. `s1`'s cards
   on a paired till with `p0b`'s ☰ beside the title, and `p0`'s rows elsewhere: the watcher, 17 Dec
-  2026 00:19 (lane G's questions), not an owner decision; built in #6320.
+  2026 00:19 (lane G's questions), not an owner decision; built in #6320. On a demo venue or a
+  development box, an unpaired till first opens on `p2` (same folder, approved 10 Dec): one 18 px
+  heading, "Choose a device", with the names screen's ☰ at its right; the devices as 14 px rows edge
+  to edge with ›, grouped under the 12 px uppercase labels "Point of Sale" and "Station screens", in
+  the names screen's column, with no teal; a tap on a row uses that device; a quiet ＋ Pair another
+  device under the list. The owner landed it in #6364, 17 Dec 2026.
 - **You, Someone else…, PIN codes and Set someone's PIN (till, handheld, kitchen):**
   `mockups/2026-12-11-a2010-account-section/png/` `t1`–`t5`, `s1`–`s5`, `m1`, `m2`, `k1`, `k2a`,
   `k2`, `k3`. Spec: `2026-12-11-a2010-account-section-design.md` §1–4, §6–7. Approved 11 Dec. Later
