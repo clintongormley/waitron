@@ -1694,8 +1694,9 @@ y toca el pedido para retomarlo. Toca **Nuevo pedido** abajo para empezar una ce
 Toca la casa o pulsa **Atrás** para volver a la lista. Si la cesta tiene platos sin cobrar
 que aún no has enviado, Waitron aparca el pedido automáticamente.
 Si cierras la sesión o la caja se bloquea mientras tomas un pedido de mostrador,
-Waitron también intenta aparcarlo. Si la caja no puede confirmar que se ha guardado,
-la cesta se queda en esa caja.
+Waitron también intenta aparcarlo. Si la caja no puede guardar los datos de la factura o el idioma
+del ticket con el pedido, la cesta se queda en esa caja. También se queda allí si la caja no puede
+confirmar que se ha guardado el pedido.
 
 Busca el número del pedido en **Aparcados**. Si hace falta un nombre para la recogida, Waitron te lo pide al pulsar
 **Cobrar** o **Enviar**.

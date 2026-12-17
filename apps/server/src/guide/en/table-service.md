@@ -1602,7 +1602,8 @@ then tap the order to resume it.
 **New order** at the bottom starts a basket. Tap the house or press **Back** to return to the list.
 If the basket has unpaid dishes you haven’t sent, Waitron parks the order automatically.
 If you sign out or the till locks while you’re taking a Counter order, Waitron tries to park it too.
-If the till can’t confirm the save, it keeps the basket on that till.
+If the till can’t save your invoice choice or receipt language with the order, it keeps the basket
+on that till. It also keeps the basket there if it can’t confirm the save.
 
 Look for the order number under **Parked**. If the order needs a name for collection,
 Waitron asks when you choose **Pay** or **Send**.

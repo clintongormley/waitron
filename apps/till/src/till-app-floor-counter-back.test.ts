@@ -81,6 +81,7 @@ async function onPhone(
   overrides: Record<string, unknown> = {},
   extra: string[] = [],
   activity?: TillApp["sessionActivity"],
+  simplifiedInvoiceLimit?: string,
 ): Promise<{ el: TillApp; before: HistoryEntry }> {
   await pageAt(width, height);
   onTestFinished(resetPage);
@@ -89,6 +90,7 @@ async function onPhone(
       ...overrides,
       getTill: vi.fn().mockResolvedValue({
         ...till("pos"),
+        ...(simplifiedInvoiceLimit && { simplifiedInvoiceLimit, fullInvoices: true }),
         capabilities: ["print-receipt", "take-orders", ...extra],
       }),
       getTablesState: vi.fn().mockResolvedValue([table4, table7, table("t9", "9", null)]),
@@ -860,10 +862,10 @@ it("Back to a basket in an unavailable Counter zone leaves the floor address cle
   expect(floor(el)).toBeTruthy();
 });
 
-async function idleBasket(parkOrder: ReturnType<typeof vi.fn>) {
+async function idleBasket(parkOrder: ReturnType<typeof vi.fn>, limit?: string) {
   const activity = fakeSessionActivity();
   const api = { parkOrder, logout: vi.fn().mockResolvedValue(undefined) };
-  const { el } = await onPhone("counter", 390, 844, api, [], activity as never);
+  const { el } = await onPhone("counter", 390, 844, api, [], activity as never, limit);
   await startCounterBasket(el);
   const { store, products } = counter(el)!;
   store.addProduct(products[0]!, "2");
@@ -1034,5 +1036,21 @@ it.each(["invoice", "language"])(
       await show(el, "counter");
       expect(counter(el)!.receiptLanguage).toBe("es-ES");
     }
+  },
+);
+
+it.each([false, true])(
+  "carries an over-limit invoice choice at idle lock and keeps it locally on replay (%s)",
+  async (replayed) => {
+    const parkOrder = vi.fn().mockResolvedValue({ orderNumber: 5, replayed });
+    const { el, store, api, idle } = await idleBasket(parkOrder, "0.50");
+    const invoice = { invoiceType: "F1", recipient: { legalName: "Alex" } };
+    Object.assign(el, { invoiceChoice: { orderId: store.id, invoice } });
+    idle.onIdle();
+    await expect.poll(() => api.logout.mock.calls.length).toBe(1);
+    expect(parkOrder).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ invoiceChoice: invoice }),
+    );
+    expect(store.lines).toHaveLength(replayed ? 1 : 0);
   },
 );
