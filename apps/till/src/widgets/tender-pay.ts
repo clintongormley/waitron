@@ -47,6 +47,7 @@ import type { TillActiveReader } from "../api/device-session-api.js";
 import type { TillProduct } from "../api/menu-api.js";
 import type { WorkingOrderStore } from "../state/working-order.js";
 import type { PropertyValues } from "lit";
+import { AmountFeedback } from "./till-amount-entry.js";
 import {
   refreshWeighedDish,
   renderWeighedDishOptions,
@@ -384,6 +385,7 @@ export class TillTenderPay extends LitElement {
   constructor() {
     super();
     this.#weighing = {
+      feedback: new AmountFeedback(this),
       host: this,
       getView: () => this.view,
       setView: (value) => (this.view = value),
@@ -654,7 +656,6 @@ export class TillTenderPay extends LitElement {
     this.view = "card";
   }
 
-  /** Escape presses Cancel; Enter in the weight field presses Add. */
   #onFormKey(event: KeyboardEvent): void {
     if (event.defaultPrevented || event.repeat) return;
     if (padInputFor(event, "decimal")?.kind === "escape") {
@@ -683,7 +684,6 @@ export class TillTenderPay extends LitElement {
     return this.#collects || this.store.lineCount > 0 ? "actions" : "top";
   }
 
-  /** A placed order is collected rather than paid or placed. */
   get #collects(): boolean {
     return this.mode !== "prepay" && this.stage === "collect";
   }

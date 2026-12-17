@@ -5,7 +5,7 @@ import { t } from "../i18n/t.js";
 import { refreshProductDeclarations } from "../state/menu-refresh.js";
 import { needsModifierPicker } from "../state/order-line.js";
 import { pressIfEnabled } from "../state/pad-keys.js";
-import { amountEntry } from "./till-amount-entry.js";
+import { amountEntry, type AmountFeedback } from "./till-amount-entry.js";
 import { leavingSheet } from "./leaving-sheet.js";
 import { lineProductName, productUnit, soldByTheUnit, unitName } from "./product-name.js";
 import { sayEditRefused } from "./order-edit-refused.js";
@@ -16,6 +16,7 @@ import type { View, TillTenderPay } from "./tender-pay.js";
 export type WeighedDishDraft = { product: TillProduct; quantity: string };
 export interface WeighedDishOptions {
   host: TillTenderPay;
+  feedback: AmountFeedback;
   getView: () => View;
   setView: (value: View) => void;
   getEntry: () => string;
@@ -49,6 +50,7 @@ export function selectWeighedDish(options: WeighedDishOptions, product: TillProd
   const select = () => {
     if (!canOpen()) return;
     options.finishEntry();
+    options.feedback.reset();
     options.setSelected(product);
     options.setEntry("");
     options.setView("weighing");
@@ -100,7 +102,8 @@ function addWeight(options: WeighedDishOptions, product: TillProduct): void {
   const { host } = options;
   if (!host.isConnected || quantityBlocked(options) || options.getView() !== "weighing") return;
   const quantity = quantityEntry(options);
-  if (!quantityFitsUnit(options.getEntry(), product, quantity)) return;
+  if (!quantityFitsUnit(options.getEntry(), product, quantity))
+    return options.feedback.refuse(host.shadowRoot!);
   options.finishEntry();
   options.setSelected(undefined);
   options.setEntry("");
@@ -133,8 +136,8 @@ export function renderWeighing(options: WeighedDishOptions) {
   const quantity = quantityEntry(options);
   const invalid = !quantityFitsUnit(options.getEntry(), product, quantity);
   const blocked = quantityBlocked(options);
-  const canAdd = !invalid && !blocked;
-  const showError = invalid && quantity !== "" && quantity !== "0";
+  const error = options.feedback.error(invalid ? t("line.quantity_invalid") : "");
+  const canAdd = !error && !blocked;
   const weight = amountEntry({
     name: "quantity",
     label: lineProductName(product),
@@ -142,7 +145,7 @@ export function renderWeighing(options: WeighedDishOptions) {
     value: options.getEntry(),
     placeholder: " ",
     required: true,
-    error: showError ? t("line.quantity_invalid") : "",
+    error,
     disabled: blocked,
     change: (event) => onPadChange(options, event),
     keydown: (event) => options.onFormKey(event),

@@ -547,7 +547,7 @@ export class TillModifierPicker extends LitElement {
   override updated(): void {
     if (!this.inline || !this.product || !this.#scope) return;
     const { saveAction, satisfied } = this.#checks;
-    const quantityRefused = this.#quantityShown() && this.lineDetails && this.#quantityInvalid();
+    const quantityRefused = this.feedback.attempted && this.lineDetails && this.#quantityInvalid();
     const extras = selectedExtras(this.#selections);
     const report: ModifierChangeDetail = {
       changed: !saveAction.unchanged,
@@ -640,7 +640,7 @@ export class TillModifierPicker extends LitElement {
     const editingDraft = this.removeDraft !== undefined && !this.readOnly;
     const amount =
       editingDraft || (!adding && this.#quantityInvalid()) ? null : lineGross(this.#previewLine());
-    const quantityRefused = this.#quantityShown() && !adding && this.#quantityInvalid();
+    const quantityRefused = this.feedback.attempted && !adding && this.#quantityInvalid();
     const addDisabled =
       this.disabled ||
       !satisfied ||
@@ -752,7 +752,7 @@ export class TillModifierPicker extends LitElement {
 
   #renderQuantityField() {
     const error =
-      !this.#quantityShown() || !this.#quantityInvalid()
+      !this.feedback.attempted || !this.#quantityInvalid()
         ? ""
         : this.#quantityBelowMinimum()
           ? this.minQuantityMessage
@@ -776,13 +776,6 @@ export class TillModifierPicker extends LitElement {
     this.editedQuantity = value;
     this.#quantityTyped = true;
     this.#scope?.changed();
-  }
-
-  /** A weighed amount's own error shows once a key is pressed, even an entered 0 or a cleared
-   * field; any other only after Save. */
-  #quantityShown(): boolean {
-    if (this.feedback.attempted) return true;
-    return !soldByTheUnit(this.product) && this.#quantityTyped;
   }
 
   get #countsQuantity(): boolean {

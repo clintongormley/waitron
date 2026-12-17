@@ -93,6 +93,7 @@ que no está en la carta. Escribe su **Nombre** y su **Precio**, elige en **Envi
 que lo prepara, o **A ningún sitio**, y pulsa **Añadir**. En un pedido para llevar, elige también su
 **IVA para llevar**. Si después cambias el pedido a **Para llevar**, la caja te lo pide: en ese
 momento si el pedido ya está guardado y, si no, antes de guardarlo o de cobrarlo.
+Si el precio tiene demasiados decimales, **Añadir** devuelve el cursor a **Precio**.
 
 Si aparece **Ahora no se puede pedir nada** y tu zona sigue abierta, encontrarás **Artículo libre**
 debajo del aviso.
@@ -841,6 +842,7 @@ zumo vendido por ml, toca el plato, escribe la cantidad en su campo o usa el tec
 y elige **Añadir**. Por ejemplo, 250 ml van en una sola línea. Antes de enviar, toca su fila y
 elige **Opciones** para editar la cantidad en el teclado numérico. En una mesa, **Servir** en la fila del plato enviado
 sirve toda la cantidad.
+Si introduces cero, **Añadir** o **Guardar** muestra el error debajo de la cantidad. Corrígela para volver a activar el botón.
 
 En una mesa o en el mostrador puedes añadir hasta 99 porciones de un mismo plato cada vez.
 

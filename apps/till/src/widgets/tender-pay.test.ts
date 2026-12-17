@@ -557,8 +557,12 @@ describe("till-tender-pay", () => {
     const { el } = await mountWidget<TillTenderPay>("till-tender-pay", { store });
     store.emit("product-selected", ham);
     await el.updateComplete;
-    expect(query(el, ".add")!.hasAttribute("disabled")).toBe(true); // empty
-    click(el, ".add"); // force-click the disabled Add: the guard must no-op
+    expect(query(el, ".add")).toHaveProperty("disabled", false);
+    click(el, ".add");
+    await expect
+      .poll(() => el.shadowRoot!.activeElement)
+      .toBe(query(el, 'wt-price-input[name="quantity"]'));
+    expect(query(el, ".add")).toHaveProperty("disabled", true);
     await el.updateComplete;
     expect(store.lines).toHaveLength(0);
     await type(el, "0"); // an explicit zero is still non-positive
@@ -573,8 +577,13 @@ describe("till-tender-pay", () => {
     store.emit("product-selected", ham);
     await el.updateComplete;
     await type(el, "0.1234");
-    expect(query(el, ".add")!.hasAttribute("disabled")).toBe(true);
+    expect(query(el, ".add")).toHaveProperty("disabled", false);
+    const field = query(el, 'wt-price-input[name="quantity"]');
+    expect(field).toHaveProperty("error", "");
     click(el, ".add");
+    await el.updateComplete;
+    expect(field).toHaveProperty("error", t("line.quantity_invalid"));
+    expect(query(el, ".add")).toHaveProperty("disabled", true);
     expect(store.lines).toHaveLength(0);
   });
 
@@ -2521,7 +2530,11 @@ describe("typing cash and weights with a keyboard", () => {
     await userEvent.keyboard("{Enter}");
     await el.updateComplete;
     expect(store.lines).toEqual([]);
-    expect(query(el, ".add")).not.toBeNull();
+    expect(query(el, ".add")).toHaveProperty("disabled", true);
+    expect(query(el, 'wt-price-input[name="quantity"]')).toHaveProperty(
+      "error",
+      t("line.quantity_invalid"),
+    );
   });
 
   it("Escape on the weight returns to the payment buttons, adding nothing", async () => {
