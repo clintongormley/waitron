@@ -1299,8 +1299,10 @@ posteriores no aparezcan en él.
 ## Mover platos a otra cuenta {#move-dishes}
 
 Si el plato está en **Nuevo pedido**, tócalo y elige **Mover a otra cuenta**. Si la fila
-muestra varias porciones, elige cuántas quieres mover. Elige otra cuenta abierta de esta mesa
-o **Cuenta nueva** y confirma. Los platos siguen en **Nuevo pedido** en esa cuenta.
+muestra varias porciones, elige cuántas quieres mover. Elige otra cuenta abierta de esta mesa,
+**Cuenta nueva** u **Otra mesa…** y confirma. Si eliges otra mesa, los platos
+van a una cuenta nueva allí y sigues en la mesa de origen. Los platos siguen en **Nuevo pedido**.
+Para mover la cuenta entera, elige **Mover esta cuenta**.
 No puedes mover un plato de un menú mientras esté en **Nuevo pedido**.
 
 Para los platos que ya has enviado, abre el menú

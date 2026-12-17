@@ -677,6 +677,103 @@ it("keeps direct Send available when the automatic station question fails", asyn
 });
 
 describe("till-app: a table's draft is kept on the server", () => {
+  async function moveToSeven(splitDraft: ReturnType<typeof vi.fn>) {
+    const { el } = await mountApp({ ...relocatedBillReads(), splitDraft });
+    const order = await openTable(el);
+    await tap(el, "Beer");
+    const prompt = {};
+    const ready = vi.fn();
+    emit(order, "table-relocation-open", { verb: "move-dishes", table: table7, prompt, ready });
+    await vi.waitFor(() => expect(ready).toHaveBeenCalledOnce());
+    emit(order, "move-dishes", {
+      lineIds: [],
+      draftLines: [draft(el).lines[0]!],
+      toBillId: null,
+      toTableId: "t7",
+      prompt,
+    });
+    await vi.waitFor(() => expect(splitDraft).toHaveBeenCalledOnce());
+    return el;
+  }
+
+  it("names the destination table that needs moving", async () => {
+    const el = await moveToSeven(
+      vi.fn().mockRejectedValue({ code: "table.needs_moving", tableId: "t7", status: 409 }),
+    );
+    await expect.poll(() => banner(el)?.textContent).toContain("7 needs moving.");
+  });
+
+  it("names the changed destination after an unsent table move is refused", async () => {
+    const el = await moveToSeven(
+      vi.fn().mockRejectedValue({
+        code: "party.out_of_date",
+        partyId: "v7",
+        revision: 10,
+        status: 409,
+      }),
+    );
+    await expect
+      .poll(() => banner(el)?.textContent)
+      .toContain(t("party.changed").replace("{table}", "7"));
+    expect(rows(el)).toEqual(["Beer ×1"]);
+  });
+
+  it.each(["agree", "cancel"])("unsent table move to a closed zone (%s)", async (answer) => {
+    const splitDraft = vi
+      .fn()
+      .mockRejectedValueOnce({
+        code: "service_zone.closed",
+        status: 409,
+        zoneId: "z2",
+        closedZoneName: "Terrace",
+        closesAt: "22:00",
+      })
+      .mockRejectedValueOnce(new TypeError("Failed to fetch"))
+      .mockImplementationOnce(async () => {
+        const saved = server.drafts[0]!;
+        saved.billId = "new-at-seven";
+        saved.partyId = "v7";
+        return {
+          billId: saved.billId,
+          revision: 4,
+          source: { ...server.snapshot(null, "wo-4"), invoice: invoiceOf("8.00") },
+          destination: server.snapshot(saved),
+        };
+      });
+    const el = await moveToSeven(splitDraft);
+    const shown = vi.spyOn(tableOrder(el)!, "orderId", "set");
+    const command = splitDraft.mock.calls[0]![2];
+    expect(command).toMatchObject({
+      toTableId: "t7",
+      otherPartyId: "v7",
+      expectedOtherPartyRevision: 9,
+      expectedEdits: [{ billId: "wo-7" }],
+      submissionId: expect.any(String),
+    });
+    expect(command.destinationEdit).toBeUndefined();
+    const dialog = () => el.shadowRoot!.querySelector("till-late-send-dialog")?.shadowRoot;
+    const selector = answer === "agree" ? "[data-late-agreed]" : 'wt-button[slot="cancel"]';
+    await vi.waitFor(() => expect(dialog()?.querySelector(selector)).toBeTruthy());
+    expect(draft(el).sending).toBe(false);
+    await userEvent.click(dialog()!.querySelector<HTMLElement>(selector)!);
+    await expect.poll(() => draft(el).sending).toBe(false);
+    await flush(el);
+    expect(tableOrder(el)!.orderId).toBe("wo-4");
+    if (answer === "cancel") {
+      expect(splitDraft).toHaveBeenCalledOnce();
+      expect(rows(el)).toEqual(["Beer ×1"]);
+      expect(banner(el)).toBeNull();
+      return;
+    }
+    expect(shown).not.toHaveBeenCalledWith("new-at-seven");
+    const confirmed = { ...command, closedZoneId: "z2" };
+    expect(splitDraft.mock.calls.slice(1).map((call) => call[2])).toEqual([confirmed, confirmed]);
+    expect(rows(el)).toEqual([]);
+    expect(
+      el.shadowRoot!.querySelector("till-settlement-document-dialog")?.result.invoiceNumber,
+    ).toBe("F-0007");
+  });
+
   it.each(["wo-check", null])(
     "reads the moved dish on the destination and shows the original receipt for %s",
     async (toBillId) => {

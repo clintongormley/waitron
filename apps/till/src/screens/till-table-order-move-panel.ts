@@ -644,7 +644,7 @@ export class TableOrderMoveDishes {
       menuOf: setMenuNameOf(sources.setMenus?.dishes ?? [], sources.lines, options.nameForLine),
       freeOf: this.#freePickRows(options.dishGroupsFor(sources), sources.lines, sources.discounts),
       money: (amount) => options.money(amount),
-      hasTableTargets: () => !draft && options.tableTargets().length > 0,
+      hasTableTargets: () => options.tableTargets().length > 0,
       tableName: table === undefined ? undefined : shownTableName(table),
       onDestination: (to, event) => {
         if (!options.actionControlCurrent(event)) return;
@@ -678,14 +678,9 @@ export class TableOrderMoveDishes {
     if (!options.actionControlCurrent(event) || button.disabled) return;
     const draft = this.#draft;
     if (draft) {
-      const toBillId = this.chosen();
-      if (
-        !draft.current() ||
-        !options.moveDishesPicks.size ||
-        toBillId === undefined ||
-        (toBillId !== null && typeof toBillId === "object")
-      )
-        return;
+      const destination = this.chosen();
+      if (!draft.current() || !options.moveDishesPicks.size || destination === undefined) return;
+      const toTable = destination !== null && typeof destination === "object";
       const picks = options.moveDishesPicks;
       const split = draft.split();
       if (split.length !== draft.ids.length) return;
@@ -696,11 +691,14 @@ export class TableOrderMoveDishes {
           return;
         options.actionVerb = "move-dishes";
         options.actionStep = "move-dishes";
-        options.moveDishesTo = toBillId;
+        options.moveDishesTo = toTable ? undefined : destination;
         options.focusStep();
         options.watchActions();
       };
-      options.dispatch("move-dishes", { lineIds: [], draftLines, toBillId, review });
+      const detail: MoveDishesDetail = toTable
+        ? { lineIds: [], draftLines, toBillId: null, ...destination, review }
+        : { lineIds: [], draftLines, toBillId: destination, review };
+      options.dispatch("move-dishes", detail);
       return;
     }
     const rows = this.#moveDishesRows();

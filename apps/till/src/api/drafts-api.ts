@@ -404,6 +404,11 @@ export class DraftsApi extends PaymentsApi {
     command: GroupCommand & {
       expectedEdit: BillEditExpected;
       destinationEdit?: BillEditExpected;
+      toTableId?: string;
+      otherPartyId?: string | null;
+      expectedOtherPartyRevision?: number;
+      expectedEdits?: BillEditExpected[];
+      closedZoneId?: string;
       lineIds: string[];
     },
     options: ReadOptions = {},
