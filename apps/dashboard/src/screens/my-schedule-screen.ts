@@ -136,11 +136,6 @@ export class MyScheduleScreen extends LitElement {
       .form wt-combobox[name="cover-shift"] {
         flex-basis: calc(var(--wt-space-6) * 10);
       }
-
-      .notice {
-        margin: 0 0 var(--wt-space-3);
-        color: var(--wt-color-danger);
-      }
     `,
   ];
 
@@ -494,12 +489,6 @@ export class MyScheduleScreen extends LitElement {
     `;
   }
 
-  #listFailed(read: ScheduleRead, message: string): TemplateResult | typeof nothing {
-    return this.failed.has(read)
-      ? html`<p class="notice" role="alert" data-test=${`${read}-failed`}>${message}</p>`
-      : nothing;
-  }
-
   #shiftsSection(): TemplateResult {
     const shifts = this.shifts;
     return html`<section class="shifts" aria-labelledby="shifts-h">
@@ -528,7 +517,6 @@ export class MyScheduleScreen extends LitElement {
     return html`<section class="swaps" aria-labelledby="swaps-h">
       <h2 id="swaps-h">${t("myschedule.swaps_title")}</h2>
       ${this.#listRefusals.render(this.noticeCode ? codeMessage(this.noticeCode) : null, t("action.close"))}
-      ${this.#listFailed("swaps", t("myschedule.swaps_failed"))}
       ${
         swaps === undefined
           ? this.failed.size > 0
@@ -664,7 +652,6 @@ export class MyScheduleScreen extends LitElement {
     const absences = this.absences;
     return html`<section class="absences" aria-labelledby="absences-h">
       <h2 id="absences-h">${t("myschedule.absences_title")}</h2>
-      ${this.#listFailed("absences", t("myschedule.absences_failed"))}
       ${
         absences === undefined
           ? this.failed.size > 0

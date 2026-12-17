@@ -770,44 +770,25 @@ describe("my-schedule-screen — dropdowns that keep their choice", () => {
 });
 
 describe("my-schedule-screen — each list's own load failure", () => {
-  it.each(["connection.failed", "server.internal"])(
-    "shows %s once for shifts, with room between Try again and the heading",
-    async (code) => {
-      const { el } = await mount(stubApi({ listMyShifts: vi.fn().mockRejectedValue({ code }) }));
-      await flush(el);
-      const root = el.shadowRoot!;
-      const panel = root.querySelector("[data-first-read-failed]")!;
-      expect(panel.querySelector("[data-first-read-retry]")).not.toBeNull();
-      expect(root.querySelector("section [role=alert]")).toBeNull();
-      const heading = root.querySelector("#shifts-h")!;
-      expect(heading.getBoundingClientRect().top - panel.getBoundingClientRect().bottom).toBe(16);
-    },
-  );
+  describe.each(["listMyShifts", "listMySwaps", "listMyAbsences"] as const)("%s", (method) => {
+    it.each(["connection.failed", "server.internal"])(
+      "shows %s once, with room between Try again and the heading",
+      async (code) => {
+        const { el } = await mount(stubApi({ [method]: vi.fn().mockRejectedValue({ code }) }));
+        await flush(el);
+        const root = el.shadowRoot!;
+        const panels = root.querySelectorAll("[data-first-read-failed]");
+        expect(panels).toHaveLength(1);
+        const panel = panels[0]!;
+        expect(panel.querySelectorAll("[data-first-read-retry]")).toHaveLength(1);
+        expect(root.querySelector("section [role=alert]")).toBeNull();
+        const heading = root.querySelector("#shifts-h")!;
+        expect(heading.getBoundingClientRect().top - panel.getBoundingClientRect().bottom).toBe(16);
+      },
+    );
+  });
 
-  const lists = [
-    ["swaps", "listMySwaps", "No se pudieron cargar tus cambios de turno"],
-    ["absences", "listMyAbsences", "No se pudieron cargar tus ausencias"],
-  ] as const;
-
-  it.each(lists)(
-    "says under %s, and only there, that its read failed",
-    async (list, method, text) => {
-      const { el } = await mount(
-        stubApi({ [method]: vi.fn().mockRejectedValue({ code: "server.internal" }) }),
-      );
-      await flush(el);
-      const notice = el.shadowRoot!.querySelector(`section.${list} [data-test=${list}-failed]`);
-      expect(notice?.textContent ?? "").toContain(text);
-      expect(notice?.getAttribute("role")).toBe("alert");
-      for (const other of ["shifts", "swaps", "absences"]) {
-        if (other !== list) {
-          expect(el.shadowRoot!.querySelector(`[data-test=${other}-failed]`)).toBeNull();
-        }
-      }
-    },
-  );
-
-  it("clears a list's notice, and the page's, when a later refresh delivers its rows", async () => {
+  it("clears the failure panel when a later refresh delivers its rows", async () => {
     const liveData = new LiveData();
     const api = Object.assign(
       stubApi({
@@ -820,16 +801,16 @@ describe("my-schedule-screen — each list's own load failure", () => {
     );
     const { el } = await mount(api);
     await flush(el);
-    expect(el.shadowRoot!.querySelector("[data-test=swaps-failed]")).not.toBeNull();
+    expect(el.shadowRoot!.querySelector("[data-first-read-retry]")).not.toBeNull();
     liveData.invalidate([{ type: "shift_swaps", id: "changed-elsewhere" }]);
     await vi.waitFor(() =>
       expect(el.shadowRoot!.querySelector("[data-test=swap-sw-offered]")).not.toBeNull(),
     );
-    expect(el.shadowRoot!.querySelector("[data-test=swaps-failed]")).toBeNull();
+    expect(el.shadowRoot!.querySelector("[data-first-read-retry]")).toBeNull();
     expect(el.shadowRoot!.querySelector("[data-test=load-failed]")).toBeNull();
   });
 
-  it("keeps a sibling's notice when another list's refresh arrives", async () => {
+  it("keeps the failed read's panel when another list's refresh arrives", async () => {
     const liveData = new LiveData();
     const api = Object.assign(
       stubApi({ listMyAbsences: vi.fn().mockRejectedValue({ code: "server.internal" }) }),
@@ -842,11 +823,11 @@ describe("my-schedule-screen — each list's own load failure", () => {
     await vi.waitFor(() =>
       expect(el.shadowRoot!.querySelector("[data-test=swaps-empty]")).not.toBeNull(),
     );
-    expect(el.shadowRoot!.querySelector("[data-test=absences-failed]")).not.toBeNull();
+    expect(el.shadowRoot!.querySelector("section [role=alert]")).toBeNull();
     expect(el.shadowRoot!.querySelector("[data-test=load-failed]")).not.toBeNull();
   });
 
-  it("says so under a list whose refresh fails after it had loaded, keeping its rows", async () => {
+  it("shows the panel after a failed refresh and keeps the previous rows", async () => {
     const liveData = new LiveData();
     const api = Object.assign(stubApi(), { liveData });
     const { el } = await mount(api);
@@ -854,10 +835,9 @@ describe("my-schedule-screen — each list's own load failure", () => {
     vi.mocked(api.listMySwaps).mockRejectedValue({ code: "server.internal" });
     liveData.invalidate([{ type: "shift_swaps", id: "changed-elsewhere" }]);
     await vi.waitFor(() =>
-      expect(el.shadowRoot!.querySelector("[data-test=swaps-failed]")).not.toBeNull(),
+      expect(el.shadowRoot!.querySelector("[data-first-read-retry]")).not.toBeNull(),
     );
-    expect(el.shadowRoot!.querySelector("[data-test=shifts-failed]")).toBeNull();
-    expect(el.shadowRoot!.querySelector("[data-test=absences-failed]")).toBeNull();
+    expect(el.shadowRoot!.querySelector("section [role=alert]")).toBeNull();
     expect(el.shadowRoot!.querySelector("[data-test=swap-sw-offered]")).not.toBeNull();
   });
 
@@ -876,7 +856,7 @@ describe("my-schedule-screen — each list's own load failure", () => {
     await flush(el);
     expect(api.listMyAbsences).toHaveBeenCalledTimes(2);
     expect(el.shadowRoot!.querySelector("[data-test=absence-a1]")).not.toBeNull();
-    expect(el.shadowRoot!.querySelector("[data-test=absences-failed]")).toBeNull();
+    expect(el.shadowRoot!.querySelector("section [role=alert]")).toBeNull();
     expect(el.shadowRoot!.querySelector("[data-test=load-failed]")).toBeNull();
     expect(el.shadowRoot!.querySelector("[data-first-read-retry]")).toBeNull();
   });
@@ -893,7 +873,7 @@ describe("my-schedule-screen — each list's own load failure", () => {
     el.shadowRoot!.querySelector<HTMLElement>("[data-first-read-retry]")!.click();
     await flush(el);
     expect(el.shadowRoot!.querySelector("[data-test=absences-loading]")).not.toBeNull();
-    expect(el.shadowRoot!.querySelector("[data-test=absences-failed]")).toBeNull();
+    expect(el.shadowRoot!.querySelector("[data-first-read-retry]")).toBeNull();
     expect(el.shadowRoot!.querySelector("[data-test=load-failed]")).toBeNull();
   });
 
