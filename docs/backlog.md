@@ -1041,12 +1041,11 @@ The owner accepts the [quiet-box backup read limits](backlog/box.md#quiet-box-ba
   rules (with A1437 and Cloud's D608), then the message list and texts (with Cloud's D610 and the
   email relay). [Detail](backlog/replication-cloud.md#a1438-code-waitron-and-cloud-share-published-like-ui-core-owner-2026-11-08)
 
-- **A2003. Public Demo pilot and going live (owner, 2026-12-11).** Verify public Demo signup on a
+- **A2003. Public Demo pilot (owner, 2026-12-11).** Verify public Demo signup on a
   released on-prem box after following its trust guide, before opening signup in Cloud.
-  Before enabling the switch, verify it locally on release builds with both Cloud gateways. Check the original printed
-  HTTPS link after a menu edit on the new box, fresh sales history, the first scheduled Cloud upload
-  and restoration of that backup. Include suspended imported staff in the backup check.
-  Check that the preparation box has lost access.
+  Keep deployment closed. The
+  [local switch rehearsal](developers/cloud-connection.md#local-prepare-to-live-check)
+  used synthetic release stamps. The
   [Go-live plan](superpowers/plans/2026-12-16-i-a2003-preparation-go-live.md)
   covers switching the imported venue. Copying its setup to open a second venue remains separate.
 

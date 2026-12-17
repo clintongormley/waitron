@@ -617,12 +617,29 @@ installed checkout. It needs a Cloud that supports `servicesVersion` 2 (see
 roots and exercises actual signatures, temporary storage access and Waitron restore hooks.
 The fixture is not an operator command for a real venue.
 
-
 The byte-array uploader accepts at most 512 MiB and has a 30-second request deadline.
 Scheduled captures use `uploadCloudCaptureFile`, which streams the saved archive with a
 deadline capped at fourteen minutes and by the grant's expiry. Each upload call
 makes one attempt. The next scheduled run retries from the saved file. The upload follows the
 backup job's stop signal so shutdown does not record an upload failure.
+
+### Local Prepare to Live check
+
+On 17 December 2026, with Waitron
+`48e35e01140cc0afe4d9f7b7e5ea6fee4abf01ba` and Cloud
+`58d3f5ed288f15df5110cccfa862390aecc6f731`, the same printed HTTPS link
+showed 3.25 through the Prepare gateway and 12.50 after a price edit through
+the Live gateway. Cloud recorded the old installation as revoked and one
+active successor. Live kept the product and started with none of the four Prepare sales.
+
+The first scheduled backup reused the storage location with key version 2.
+Cloud verified it. After owner-account confirmation in the fixture, Setup restored
+the product and one suspended staff account with a disabled imported PIN.
+The replacement reconnected to the same venue under a new installation ID.
+
+This check used synthetic release stamps, local DNS, certificates and storage,
+a simulated host clock and tunnel key rotation, and stand-ins for fiscal certificate
+validation and filing. It did not exercise public Demo signup or deploy either service.
 
 ## A951 build intake
 
