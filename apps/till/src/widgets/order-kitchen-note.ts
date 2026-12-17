@@ -143,9 +143,6 @@ export class TillOrderKitchenNote extends LitElement {
       .table-foot [data-clear] {
         --wt-action-text: var(--wt-color-danger);
       }
-      .table-foot .form-message {
-        padding-inline: var(--wt-space-4);
-      }
       .fields {
         display: grid;
         gap: var(--wt-space-3);
@@ -430,8 +427,9 @@ export class TillOrderKitchenNote extends LitElement {
                 <p class="note-guidance" data-note-guidance aria-hidden="true">${guidance}</p>
               </div>
               <div class="table-foot" slot="footer">
-                ${formMessage(this.refusal)}
-                <wt-foot-button-bar layout="row">${clear} ${save}</wt-foot-button-bar>
+                <wt-foot-button-bar layout="row">
+                  ${formMessage(this.refusal, "message")} ${clear} ${save}
+                </wt-foot-button-bar>
               </div>
             </wt-full-screen-panel>`
           : html`<div class="fields">

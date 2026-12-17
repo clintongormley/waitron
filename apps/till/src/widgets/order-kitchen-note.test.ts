@@ -118,6 +118,19 @@ it("shows the length error beside the field, then recovers on edit", async () =>
   expect(button(el, "save").disabled).toBe(false);
 });
 
+it("keeps a table note refusal below the divider and above Save", async () => {
+  const el = await mount({ tableLabel: "Table 3" });
+  el.openEditor();
+  await el.updateComplete;
+  await fill(el, "No salt");
+  el.refusal = "The note could not be saved. ".repeat(3);
+  await el.updateComplete;
+  const line = el.shadowRoot!.querySelector("[role=alert]")!.getBoundingClientRect();
+  const save = button(el, "save");
+  expect(line.top).toBeGreaterThan(save.closest("wt-foot-button-bar")!.getBoundingClientRect().top);
+  expect(save.getBoundingClientRect().top - line.bottom).toBeCloseTo(12, 0);
+});
+
 it("retains a refused draft and allows the same value to be retried", async () => {
   const el = await mount();
   const sent: unknown[] = [];

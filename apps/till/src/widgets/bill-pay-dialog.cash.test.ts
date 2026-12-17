@@ -1149,6 +1149,11 @@ async function refuseCash(
   expect(message.getAttribute("role")).toBe("alert");
   expect(text(message)).toBe(refusalText(refusal, { billPayment: true }));
   expect(message.checkVisibility()).toBe(true);
+  expect(message.getBoundingClientRect().left).toBeCloseTo(
+    find(el, "[data-cash-pay] [data-pay-continue]")!.getBoundingClientRect().left,
+    0,
+  );
+
   const range = document.createRange();
   range.selectNodeContents(message.querySelector("span")!);
   const count = () => new Set([...range.getClientRects()].map((line) => Math.round(line.top))).size;

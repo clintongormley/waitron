@@ -145,6 +145,14 @@ describe("Keep the difference", () => {
     await vi.waitFor(() =>
       expect(refusalLine(el)).toBe("What stays on the booking's payment has changed."),
     );
+    const action = button(el, "keep")!;
+    const line = root(el)
+      .querySelector("[data-take-off-refusal] [role=alert]")!
+      .getBoundingClientRect();
+    expect(line.top).toBeGreaterThan(
+      action.closest("wt-foot-button-bar")!.getBoundingClientRect().top,
+    );
+    expect(action.getBoundingClientRect().top - line.bottom).toBeCloseTo(12, 0);
     expect(reread).toHaveBeenCalledTimes(1);
     expect(takeOff).toHaveBeenNthCalledWith(2, "sale-f3", { expectedKept: "200.00" });
     expect(heading(el)).toBe("Keep the difference");
