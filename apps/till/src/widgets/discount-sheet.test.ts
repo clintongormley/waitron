@@ -430,12 +430,16 @@ it.each([
     error: () => t("adjust.percent_invalid"),
   },
 ])(
-  "a typed $kind $value that fails its own check greys the button and says so under the field as soon as it is typed",
+  "a typed $kind $value that fails its own check greys the button and says so under the field on the first press",
   async ({ open, name, value, error }) => {
     const { el, previews, confirms } = await mount({ target: single });
     await tap(el, '[data-reason="Regular"]');
     await tap(el, open === "amount" ? discountKindRadio(el, open) : open);
     const field = await type(el, name, value);
+    expect(disabled(el)).toBe(false);
+    expect(field.error).toBe("");
+    await tap(el, "[data-discount-confirm]");
+    expect(root(el).activeElement).toBe(field);
     expect(field.error).toBe(error());
     expect(disabled(el)).toBe(true);
     expect(previews).toEqual([]);
@@ -443,30 +447,45 @@ it.each([
   },
 );
 
-it("a typed value put right enables the button and clears the field's message; emptied, it greys the button with no message", async () => {
+it("after a failed press a correction enables the button until the field is emptied", async () => {
   const { el } = await mount({ target: single });
   await tap(el, '[data-reason="Regular"]');
   await tap(el, discountKindRadio(el, "amount"));
   let field = await type(el, "amount", "99");
+  await tap(el, "[data-discount-confirm]");
   expect([field.error !== "", disabled(el)]).toEqual([true, true]);
   field = await type(el, "amount", "3");
   expect([field.error, disabled(el)]).toEqual(["", false]);
   field = await type(el, "amount", "");
-  expect([field.error, disabled(el)]).toEqual(["", true]);
+  expect([field.error, disabled(el)]).toEqual([t("adjust.amount_invalid"), true]);
 });
 
-it("the button stays disabled while the typed value is empty, and Enter says nothing under the field", async () => {
+it("starts a new reason with a fresh amount after a failed press", async () => {
+  const { el } = await mount({ target: single, reasons: [reason("Only", ["discount_amount"])] });
+  await tap(el, '[data-reason="Only"]');
+  await tap(el, "[data-discount-confirm]");
+  expect(disabled(el)).toBe(true);
+  sheet(el).shadowRoot!.querySelector<HTMLElement>(".back")!.click();
+  await tap(el, '[data-reason="Only"]');
+  expect(disabled(el)).toBe(false);
+});
+
+it("Enter checks a blank amount and switching to a typed percentage starts fresh", async () => {
   const { el, previews } = await mount({ target: single });
   await tap(el, '[data-reason="Regular"]');
   await tap(el, discountKindRadio(el, "amount"));
-  expect(disabled(el)).toBe(true);
+  expect(disabled(el)).toBe(false);
   const field = find<HTMLElement & { error: string }>(el, 'wt-price-input[name="amount"]')!;
   field.dispatchEvent(
     new KeyboardEvent("keydown", { key: "Enter", bubbles: true, composed: true, cancelable: true }),
   );
   await settle(el);
-  expect(field.error).toBe("");
+  expect(field.error).toBe(t("adjust.amount_invalid"));
+  expect(disabled(el)).toBe(true);
   expect(previews).toEqual([]);
+  await tap(el, discountKindRadio(el, "percent"));
+  await tap(el, "[data-quick-more]");
+  expect(disabled(el)).toBe(false);
 });
 
 describe("the button's amount on a 390 px phone", () => {

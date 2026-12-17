@@ -102,6 +102,12 @@ describe("till-changed-dish-dialog", () => {
     });
 
     const field = one<HTMLElementTagNameMap["wt-price-input"]>(el, "wt-price-input");
+    const confirm = one<Button>(el, "[data-changed-confirm]");
+    expect(confirm.disabled).toBe(false);
+    expect(field.error).toBe("");
+    confirm.click();
+    await el.updateComplete;
+    await vi.waitFor(() => expect(el.shadowRoot!.activeElement).toBe(field));
     expect(field.required).toBe(true);
     expect(field.label).toBe("New amount off");
     expect(field.error).toBe("Enter no more");
@@ -157,6 +163,9 @@ describe("till-changed-dish-dialog", () => {
       confirm: true,
     });
     await el.updateComplete;
+    expect(state()).toEqual(["primary", false]);
+    confirm().click();
+    await el.updateComplete;
     expect(state()).toEqual(["secondary", true]);
   });
 
@@ -168,6 +177,8 @@ describe("till-changed-dish-dialog", () => {
     const { el } = await mountWidget<TillChangedDishDialog>("till-changed-dish-dialog", {
       view: invalid,
     });
+    one<Button>(el, "[data-changed-confirm]").click();
+    await el.updateComplete;
     const messages = () => all(el, "[data-error]");
 
     expect(one<HTMLElementTagNameMap["wt-price-input"]>(el, "wt-price-input").error).toBe(
@@ -266,6 +277,65 @@ describe("till-changed-dish-dialog", () => {
       return label.getClientRects().length;
     });
     expect(lineCounts).toEqual([1, 1, 1]);
+  });
+
+  it("keeps a failed amount marked when another dish changes to Keep", async () => {
+    const bad = item(burger, { choice: "edit", value: "0", error: "Too low" });
+    const keep = item(soup, { choice: "keep" });
+    const { el } = await mountWidget<TillChangedDishDialog>("till-changed-dish-dialog", {
+      view: viewOf({
+        items: [bad, item(soup, { choice: "edit", error: "Missing" })],
+        confirm: true,
+      }),
+    });
+    const confirm = () => one<Button>(el, "[data-changed-confirm]");
+    confirm().click();
+    await el.updateComplete;
+    el.view = viewOf({ items: [bad, keep], confirm: true });
+    await el.updateComplete;
+    expect(one<HTMLElementTagNameMap["wt-price-input"]>(el, "wt-price-input").error).toBe(
+      "Too low",
+    );
+    expect(confirm().disabled).toBe(true);
+    el.view = viewOf({
+      items: [item(burger, { choice: "remove" }), keep],
+      confirm: true,
+      ready: true,
+    });
+    await el.updateComplete;
+    el.view = viewOf({ items: [bad, keep], confirm: true });
+    await el.updateComplete;
+    expect(confirm().disabled).toBe(false);
+  });
+
+  it.each([
+    [390, 844],
+    [1024, 768],
+  ])("keeps Remove and Back in view after a failed press at %i × %i", async (width, height) => {
+    const size = { width: window.innerWidth, height: window.innerHeight };
+    await page.viewport(width, height);
+    onTestFinished(() => page.viewport(size.width, size.height));
+    const { el } = await mountWidget<TillChangedDishDialog>("till-changed-dish-dialog", {
+      view: viewOf({
+        items: [item(burger, { choice: "edit", value: "9", error: "Too much" })],
+        confirm: true,
+      }),
+    });
+    await slidIn(
+      one(el, "wt-step-sheet")
+        .shadowRoot!.querySelector("wt-dialog")!
+        .shadowRoot!.querySelector("dialog")!,
+    );
+    one<Button>(el, "[data-changed-confirm]").click();
+    await el.updateComplete;
+    expect(one<HTMLElement & { compact: boolean }>(el, "till-numeric-pad").compact).toBe(true);
+    expect(one(el, "[data-check-back]").getBoundingClientRect().bottom).toBeLessThanOrEqual(
+      window.innerHeight,
+    );
+    const remove = one(el, '[data-changed-choice="remove"]').getBoundingClientRect();
+    expect(remove.bottom).toBeLessThanOrEqual(
+      one(el, "wt-form-actions").getBoundingClientRect().top,
+    );
   });
 
   it("types each amount on one till keypad, under the amount it is typing into", async () => {

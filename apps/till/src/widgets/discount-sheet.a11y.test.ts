@@ -133,7 +133,7 @@ describe.each(["light", "dark"] as const)("Discount sheet accessibility (%s)", (
       .toHaveAccessibleName("Porcentaje de descuento");
   });
 
-  it("has no violations on the amount's typed field showing its own check as it is typed", async () => {
+  it("has no violations on the amount's typed field showing its own check after a press", async () => {
     const { el } = await mount();
     await tap(el, '[data-reason="Regular customer"]');
     await tap(el, discountKindRadio(el, "amount"));
@@ -143,6 +143,9 @@ describe.each(["light", "dark"] as const)("Discount sheet accessibility (%s)", (
     field.dispatchEvent(
       new CustomEvent("wt-change", { detail: { value: "0" }, bubbles: true, composed: true }),
     );
+    await settle(el);
+    expect(field.error).toBe("");
+    field.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
     await settle(el);
     expect(field.error).not.toBe("");
     await expectNoA11yViolations(el);

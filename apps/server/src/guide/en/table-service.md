@@ -38,7 +38,8 @@ supervisors, managers and administrators can approve them.
 When a discount brings the bill to zero, Waitron closes the bill and issues the invoice straight away. Give the guest that invoice.
 
 If you change the extras or variant of a dish with an amount off, choose **Keep**, **Change amount**
-or **Remove**. With **Change amount**, type the new amount off on the keypad. If you cannot change discounts, or the change would take a discount past its limit,
+or **Remove**. With **Change amount**, type the new amount off on the keypad and tap **Confirm**.
+If you cannot change discounts, or the change would take a discount past its limit,
 choose **Ask for approval** and ask someone with **Approve discounts** to enter their PIN.
 
 In **Cancellations and discounts**, open a saved reason in a new tab to keep your place in the

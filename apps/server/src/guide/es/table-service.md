@@ -56,7 +56,7 @@ Si un descuento deja la cuenta a cero, Waitron la cierra y emite la factura en e
 
 Si cambias los extras o la variante de un plato con un importe descontado, elige **Mantener**,
 **Cambiar importe** o **Quitar**. Con **Cambiar importe**, escribe el nuevo importe descontado en el
-teclado numérico. Si no puedes cambiar descuentos, o el cambio supera un límite,
+teclado numérico y pulsa **Confirmar**. Si no puedes cambiar descuentos, o el cambio supera un límite,
 elige **Pedir aprobación** y pide a alguien con **Aprobar descuentos** que introduzca su PIN.
 
 ## Repartir una cuenta del mostrador {#counter-part-payments}

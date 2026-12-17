@@ -49,6 +49,8 @@ export interface ChangedDishItem {
   value: string;
   /** Why the typed total cannot be sent. */
   error: string | null;
+  /** The box already refused this amount, so show its limit without another press. */
+  boxLimit?: boolean;
 }
 
 export interface ChangedDishView {
@@ -379,13 +381,13 @@ export class ChangedDishQuestion implements ReactiveController {
     const items = asked.discounts.map((changed) => {
       const draft = asked.drafts.get(changed.discountId)!;
       const most = draft.limit ?? changed.amount;
-      const typed = draft.choice === "edit" && draft.value.trim() !== "";
-      const invalid = typed && editAmount(draft.value, most) === null;
+      const invalid = draft.choice === "edit" && editAmount(draft.value, most) === null;
       return {
         discountId: changed.discountId,
         ...changedDishWords(changed),
         choice: draft.choice,
         value: draft.value,
+        boxLimit: draft.limit !== null,
         error: invalid
           ? fill(t("discount_check.new_amount_invalid"), { amount: money(most) })
           : null,

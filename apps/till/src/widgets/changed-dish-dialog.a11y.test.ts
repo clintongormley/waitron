@@ -61,6 +61,7 @@ const states: [string, () => ChangedDishView][] = [
         item(burger, {
           choice: "edit",
           value: "0",
+          boxLimit: true,
           error: "Enter an amount above zero and no more than €2.00",
         }),
       ],

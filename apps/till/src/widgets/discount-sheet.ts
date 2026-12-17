@@ -44,7 +44,7 @@ import { decreaseLabel, increaseLabel } from "./count-row.js";
 import { quantityText } from "./dish-format.js";
 import "./numeric-pad.js";
 import { fewWordsStep, fewWordsStyles, goStep, goStyles, reasonStep } from "./reason-steps.js";
-import { amountEntry, typedAmountEntryStyles } from "./till-amount-entry.js";
+import { amountEntry, AmountFeedback, typedAmountEntryStyles } from "./till-amount-entry.js";
 
 /** `adjust-preview`'s detail: the choice, marked when one tap on a reason sent it. */
 export type DiscountPreviewDetail = AdjustmentChoice & { oneTap?: true };
@@ -295,6 +295,8 @@ export class TillDiscountSheet extends LitElement {
   #emit(name: string, detail: unknown = {}): void {
     this.dispatchEvent(new CustomEvent(name, { detail, bubbles: true, composed: true }));
   }
+  readonly #feedback = new AmountFeedback(this);
+
   #resetValue(): void {
     this.kind = "free";
     this.extraId = null;
@@ -342,6 +344,7 @@ export class TillDiscountSheet extends LitElement {
     else this.#openHowMuch();
   }
   #openHowMuch(): void {
+    this.#feedback.reset();
     this.step = "how-much";
     if (this.kind === "free") this.#ask();
   }
@@ -354,6 +357,7 @@ export class TillDiscountSheet extends LitElement {
   #pickKind(kind: DiscountKind): void {
     if (this.busy || !reasonKinds(this.reason!, this.target!).includes(kind)) return;
     if (kind !== this.kind) {
+      this.#feedback.reset();
       this.kind = kind;
       this.value = "";
       this.typing = false;
@@ -372,6 +376,7 @@ export class TillDiscountSheet extends LitElement {
   #openTyped(): void {
     if (this.busy) return;
     if (!this.typing) {
+      this.#feedback.reset();
       this.typing = true;
       this.value = "";
     }
@@ -382,13 +387,15 @@ export class TillDiscountSheet extends LitElement {
     this.renderRoot.querySelector<HTMLElement>("wt-price-input")?.focus();
   }
   #enter(): void {
-    if (!this.busy) this.#ask();
+    if (this.busy) return;
+    if (!this.#whole()) this.#feedback.refuse(this.renderRoot);
+    else this.#ask();
   }
   #press(): void {
     const state = this.#state();
     if (this.busy || state === null) return;
     if (this.#current() === null) {
-      this.#ask();
+      this.#enter();
       return;
     }
     this.shownRefusal = "";
@@ -502,7 +509,7 @@ export class TillDiscountSheet extends LitElement {
       ...(percent ? { unit: "%" } : {}),
       required: true,
       value: this.value,
-      error: this.value.trim() === "" ? "" : (valueError(state) ?? ""),
+      error: this.#feedback.error(valueError(state) ?? ""),
       disabled: this.busy,
       change: (event) => {
         event.stopPropagation();
@@ -529,6 +536,10 @@ export class TillDiscountSheet extends LitElement {
     const tiles = whatTiles(target);
     const current = this.#current();
     const locale = currentLocale();
+    const typed = this.kind === "amount" || (this.kind === "percent" && this.typing);
+    const ready =
+      countError(state) === null &&
+      ((typed && !this.#feedback.attempted) || valueError(state) === null);
     const go = goStep({
       refusal: this.shownRefusal,
       facts: current === null ? [] : factLines(this.#asked!, current, this.received),
@@ -538,7 +549,7 @@ export class TillDiscountSheet extends LitElement {
         variant="primary"
         size="lg"
         .loading=${this.busy}
-        .disabled=${!this.busy && current === null && !this.#whole()}
+        .disabled=${!this.busy && !ready}
         @click=${() => this.#press()}
         >${this.#buttonLabel(state, this.busy ? null : current)}</wt-button
       >`,
@@ -613,11 +624,7 @@ export class TillDiscountSheet extends LitElement {
             ></wt-choice-tile>
           </div>`
         : nothing
-    }${
-      (this.kind === "percent" && this.typing) || this.kind === "amount"
-        ? this.#typedField()
-        : nothing
-    }${go}`;
+    }${typed ? this.#typedField() : nothing}${go}`;
   }
 
   #buttonLabel(state: DiscountState, preview: AdjustmentPreview | null) {
