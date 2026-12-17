@@ -5,6 +5,7 @@ import { keyed } from "lit/directives/keyed.js";
 import { live } from "lit/directives/live.js";
 import {
   QueryController,
+  panelReadFailure,
   readFailure,
   codeMessage,
   codeOf,
@@ -1075,7 +1076,7 @@ export class AdjustmentReasonsScreen extends LitElement {
     return html`<section class="limit" data-test="limit" aria-labelledby="limit-heading">
       <h2 id="limit-heading">${t("adjustments.limit.heading")}</h2>
       <p class="hint">${t("adjustments.limit.intro")}</p>
-      ${this.settings ? this.#limitForm() : this.limitLoadError ? nothing : this.#limitRead.render("loading-limit", this.#listRead.view !== "waiting")}
+      ${this.settings ? this.#limitForm() : this.#limitRead.render("loading-limit", this.#listRead.view !== "waiting")}
     </section>`;
   }
 
@@ -1446,9 +1447,7 @@ export class AdjustmentReasonsScreen extends LitElement {
   override render() {
     // A read's failure never replaces an action's; a read's recovery clears only its own.
     const alert = this.actionError;
-    const failure = this.limitLoadError?.unreachable
-      ? this.limitLoadError
-      : (this.loadError ?? this.limitLoadError);
+    const failure = panelReadFailure(this.loadError, this.limitLoadError);
     return html`<h1>${t("adjustments.title")}</h1>
       <p class="intro">${t("adjustments.intro")}</p>
       ${alert ? html`<p class="alert" role="alert" data-test="page-alert">${alert}</p>` : nothing}
@@ -1474,9 +1473,7 @@ export class AdjustmentReasonsScreen extends LitElement {
                 }),
               )}
             </div>`
-          : this.loadError
-            ? nothing
-            : this.#listRead.render()
+          : this.#listRead.render()
       }
       ${this.#limitSection()} ${this.#modal()} ${this.#deleteDialog()}`;
   }

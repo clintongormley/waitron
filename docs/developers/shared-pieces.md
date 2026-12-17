@@ -318,6 +318,7 @@ Use the existing hint for the name of the guest who already has the dish.
   [Dashboard version](../../apps/dashboard/src/widgets/first-list-read.ts)
 
 - `dashboardReadNotice` turns a rejected Dashboard read into the shared panel. Pass the original error and the screen’s retry callback that returns the read; it receives the click event. Pass `inline` as `false` and draw the panel through `keptRead` to float it, with its shadow, over content kept on screen. Use `dashboardReadError` for the same classification and wording in a table’s `readError`. In a module package, `readFailure` (`@waitron/dashboard-kit`) gives the same classification. [Source](../../apps/dashboard/src/widgets/dashboard-read-notice.ts)
+- [`panelReadFailure`](../../packages/dashboard-kit/src/codes.ts) chooses the failure to show when several reads share a panel. A lost connection takes priority over other failures.
 
 - `keptRead(notice, content)` floats a failed read's panel over the content already on screen and greys that content. An `inline` panel sits above the content instead, which stays ungreyed unless the third argument, `greyUnderInline`, is `true`. How to pass the notice and place the panel: [design-system.md](design-system.md), beside `firstReadNotice`. [Source](../../packages/ui/src/first-read-notice.ts)
 

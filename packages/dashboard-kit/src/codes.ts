@@ -58,3 +58,7 @@ export function readFailure(
     unreachable: isUnreachableReadError(error),
   };
 }
+
+export function panelReadFailure(...reads: (ReturnType<typeof readFailure> | undefined)[]) {
+  return reads.find((read) => read?.unreachable) ?? reads.find((read) => read !== undefined);
+}

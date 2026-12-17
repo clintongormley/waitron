@@ -4,6 +4,7 @@ import {
   codeOf,
   hasCodeMessage,
   readFailure,
+  panelReadFailure,
   readFailureText,
   registerCodeMessages,
 } from "./codes.js";
@@ -129,4 +130,14 @@ it("explains a settings clash in English and Spanish", () => {
   expect(codeMessage("settings.out_of_date", "es")).toBe(
     "Otra persona guardó estos ajustes mientras editabas. Vuelve a guardar para sustituir su cambio por el tuyo.",
   );
+});
+
+it("one panel gives a lost connection priority, otherwise names the first failed read", () => {
+  const reasons = readFailure({ status: 500 }, "Reasons");
+  const limit = readFailure({ status: 500 }, "Limit");
+  const offline = readFailure({ code: "connection.failed" }, "Limit");
+  expect(panelReadFailure(reasons, limit)).toBe(reasons);
+  expect(panelReadFailure(reasons, offline)).toBe(offline);
+  expect(panelReadFailure(undefined, limit)).toBe(limit);
+  expect(panelReadFailure(undefined, undefined)).toBeUndefined();
 });

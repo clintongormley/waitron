@@ -546,6 +546,9 @@ wording. It covers English and Spanish and includes staged wording for Catalan a
 Keep the last content available through a failed refresh.
 In the Dashboard, pass the original read error to `dashboardReadNotice` or `dashboardReadError`.
 In a module package, `readFailure` from `@waitron/dashboard-kit` gives the same classification.
+For one panel covering several reads, pass each `readFailure` result or `undefined` to
+`panelReadFailure` in display order. It returns the first connection failure, otherwise the first
+failure, or `undefined` if none failed. Retry every failed read.
 `dashboardReadNotice` draws the in-page panel unless its `inline` argument is `false`.
 Draw a floating one through `keptRead`.
 `isUnreachableReadError` in `@waitron/dashboard-kit` picks the connection icon for `connection.failed` or `connection.timed_out` without a response status. Keeping the status lets a refusal from the box use the warning icon.

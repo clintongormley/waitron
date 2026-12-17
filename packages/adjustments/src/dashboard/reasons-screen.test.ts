@@ -243,7 +243,6 @@ function besideField(el: AdjustmentReasonsScreen, key: string): string {
   return el.shadowRoot!.querySelector(`[data-field-error="${key}"]`)?.textContent?.trim() ?? "";
 }
 
-/** The screen's own alert, outside any form. */
 function readAlert(el: AdjustmentReasonsScreen) {
   return (
     el.shadowRoot!.querySelector("[data-first-read-failed] [role=alert]")?.textContent?.trim() ?? ""
@@ -909,9 +908,6 @@ describe("the reasons list", () => {
   it("says the list could not be loaded", async () => {
     const el = await mount(fakeApi({ listReasons: vi.fn().mockRejectedValue({ code: "x" }) }));
     expect(readAlert(el)).toBe("The cancellations and discounts could not be loaded.");
-    expect(
-      el.shadowRoot!.querySelector("[data-first-read-failed] [role=alert]")!.getAttribute("role"),
-    ).toBe("alert");
   });
 });
 
@@ -2956,9 +2952,6 @@ describe("the bill comp limit", () => {
       withLimit(null, { getSettings: vi.fn().mockRejectedValue({ code: "x" }) }),
     );
     expect(readAlert(el)).toBe("The bill’s discount limit could not be loaded.");
-    expect(
-      el.shadowRoot!.querySelector("[data-first-read-failed] [role=alert]")!.getAttribute("role"),
-    ).toBe("alert");
     expect(alert(el)).toBe("");
     expect(el.shadowRoot!.querySelector('[name="maxBillComp"]')).toBeNull();
     expect(el.shadowRoot!.querySelector('[name="billApproverRoles"]')).toBeNull();
