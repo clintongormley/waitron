@@ -2010,7 +2010,7 @@ it("says plainly when the image is not used anywhere", async () => {
   const modal = await openedViewer();
   await vi.waitFor(() =>
     expect(modal.querySelector(".uses wt-card .empty-read-message")?.textContent).toBe(
-      "Not used anywhere yet.",
+      "Nothing uses this photo yet.",
     ),
   );
   expect(modal.querySelector(".uses li")).toBeNull();

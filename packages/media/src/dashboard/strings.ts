@@ -140,7 +140,6 @@ const en = {
   "image.retry": "Try again",
   "image.preview_open": "Preview",
   "image.uses": "Where it is used",
-  "image.no_uses": "Not used anywhere yet.",
   "image.uses_error": "The places that use this photo could not be loaded.",
 } as const;
 const es: Record<keyof typeof en, string> = {
@@ -283,7 +282,6 @@ const es: Record<keyof typeof en, string> = {
   "image.retry": "Reintentar",
   "image.preview_open": "Vista previa",
   "image.uses": "Dónde se usa",
-  "image.no_uses": "Todavía no se usa en ningún sitio.",
   "image.uses_error": "No se pudieron cargar los sitios donde se usa esta foto.",
 };
 const catalanMedia = {
@@ -423,7 +421,6 @@ const catalanMedia = {
   "image.retry": "Torna-ho a provar",
   "image.preview_open": "Vista prèvia",
   "image.uses": "On es fa servir",
-  "image.no_uses": "Encara no es fa servir enlloc.",
   "image.uses_error": "No s’han pogut carregar els llocs on es fa servir aquesta foto.",
 };
 
@@ -465,7 +462,6 @@ const valencianMedia = {
   "image.delete_blocked_help": "La foto encara s’usa en estos llocs.",
   "image.in_use": "Esta imatge encara s’usa.",
   "image.uses": "On s’usa",
-  "image.no_uses": "Encara no s’usa en cap lloc.",
   "image.uses_error": "No s’han pogut carregar els llocs on s’usa esta foto.",
 } satisfies Partial<Record<keyof typeof catalanMedia, string>>;
 
@@ -606,7 +602,6 @@ const galicianMedia = {
   "image.retry": "Téntao de novo",
   "image.preview_open": "Vista previa",
   "image.uses": "Onde se usa",
-  "image.no_uses": "Aínda non se usa en ningún sitio.",
   "image.uses_error": "Non se puideron cargar os sitios onde se usa esta foto.",
 } satisfies Record<keyof typeof en, string>;
 

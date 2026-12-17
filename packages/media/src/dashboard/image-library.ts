@@ -931,7 +931,7 @@ export class ImageLibrary extends LitElement {
             viewing.uses === null
               ? this.#usesFeedback(viewing.failure, () => this.#view(viewing.image))
               : viewing.uses.length === 0
-                ? html`<wt-card>${emptyReadMessage(t("image.no_uses"))}</wt-card>`
+                ? html`<wt-card>${emptyReadMessage(t("image.nothing_uses"))}</wt-card>`
                 : html`<ul aria-labelledby="uses-heading">
                     ${viewing.uses.map((use) => html`<li>${this.#usage(use)}</li>`)}
                   </ul>`
