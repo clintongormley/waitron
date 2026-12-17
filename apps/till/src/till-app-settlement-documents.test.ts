@@ -127,7 +127,7 @@ it.each([
       expect(getComputedStyle(printed.element()).fontSize).toBe("14px");
       expect(chooser.shadowRoot!.querySelector("[data-paid-delivery]")).toBeNull();
       expect(getComputedStyle(chooser.shadowRoot!.querySelector(".paid-facts dt")!).fontSize).toBe(
-        "15px",
+        "14px",
       );
       return;
     }

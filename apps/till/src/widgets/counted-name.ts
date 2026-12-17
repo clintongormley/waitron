@@ -1,6 +1,6 @@
-import { css, nothing, type CSSResult } from "lit";
+import { css, nothing, unsafeCSS, type CSSResult } from "lit";
 import { AsyncDirective, directive, type ElementPart } from "lit/async-directive.js";
-import { visuallyHiddenStyles } from "@waitron/ui";
+import { MENU_WIDE_SCREEN, visuallyHiddenStyles } from "@waitron/ui";
 import { oncePerFrame } from "./edge-fade.js";
 
 /**
@@ -51,6 +51,10 @@ export const countedNameStyles: CSSResult = css`
 
   .in-order::part(badge) {
     box-shadow: 0 0 0 var(--count-ring) var(--wt-color-bg);
+    /* The ring must clear a centred one-line name even with a two-digit count. */
+    @media not all and ${unsafeCSS(MENU_WIDE_SCREEN)} {
+      line-height: calc(var(--wt-space-5) - var(--wt-space-1));
+    }
   }
 
   .in-order-words {

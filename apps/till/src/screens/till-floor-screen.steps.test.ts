@@ -442,7 +442,8 @@ describe("till-floor-screen: a table's order warning", () => {
 
   it.each([
     ["12px", "14px", "5 min ago"],
-    ["14px", "16px", "5′"],
+    ["14px", "16px", "5 min ago"],
+    ["15px", "17px", "5′"],
   ])("keeps the warning and a whole age line at %s", async (small, medium, visibleAge) => {
     const font = await loadPhoneFont();
     try {
