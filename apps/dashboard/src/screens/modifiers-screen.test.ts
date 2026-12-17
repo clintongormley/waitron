@@ -427,23 +427,26 @@ describe("a path naming one list", () => {
     expect(optionForm(el).open).toBe(false);
   });
 
-  it("opens nothing for a list it does not hold, and drops it from the path without a history entry", async () => {
-    setLocale("en-GB");
-    history.replaceState(null, "", "/options/list/gone");
-    const push = vi.spyOn(history, "pushState");
-    onTestFinished(() => push.mockRestore());
-    const el = await mount();
-    await vi.waitFor(() => expect(location.pathname).toBe("/options"));
-    expect(optionForm(el).open).toBe(false);
-    expect(push).not.toHaveBeenCalled();
-    const banner = table(el, "option-lists").querySelector('[slot="row-refusal"] wt-banner') as
-      HTMLElementTagNameMap["wt-banner"] | null;
-    expect(banner?.message).toBe("This options list is no longer available.");
-    const notice = page.getByText("This options list is no longer available.", { exact: true });
-    await expect.element(notice).toBeVisible();
-    await page.getByRole("button", { name: "Add options list", exact: true }).click();
-    expect(notice.query()).toBeNull();
-  });
+  it.each(["", "/view/used-by"])(
+    "opens nothing for a list it does not hold (%s), and drops it from the path without a history entry",
+    async (suffix) => {
+      setLocale("en-GB");
+      history.replaceState(null, "", "/options/list/gone" + suffix);
+      const push = vi.spyOn(history, "pushState");
+      onTestFinished(() => push.mockRestore());
+      const el = await mount();
+      await vi.waitFor(() => expect(location.pathname).toBe("/options"));
+      expect(optionForm(el).open).toBe(false);
+      expect(push).not.toHaveBeenCalled();
+      const banner = table(el, "option-lists").querySelector('[slot="row-refusal"] wt-banner') as
+        HTMLElementTagNameMap["wt-banner"] | null;
+      expect(banner?.message).toBe("This options list is no longer available.");
+      const notice = page.getByText("This options list is no longer available.", { exact: true });
+      await expect.element(notice).toBeVisible();
+      await page.getByRole("button", { name: "Add options list", exact: true }).click();
+      expect(notice.query()).toBeNull();
+    },
+  );
 
   it("drops the list from the path, without a history entry, when its editor closes", async () => {
     history.replaceState(null, "", "/options/list/o1");
@@ -810,8 +813,8 @@ describe("in English", () => {
     expect((name as unknown as { cell: (row: unknown) => unknown }).cell(extraList)).toBe("Breads");
     expect(extras.shadowRoot.querySelector('[data-test="open-extra-e1"]')).toBeNull();
     const count = extras.shadowRoot.querySelector<HTMLElement>('[data-test="used-by-extra-e1"]')!;
-    expect(count.localName).toBe("wt-button");
-    expect(count.getAttribute("variant")).toBe("ghost");
+    expect(count.localName).toBe("a");
+    expect(count.getAttribute("href")).toBe("/extras/list/e1/view/used-by");
     expect(count.textContent!.trim()).toBe("2 products");
     count.click();
     await el.updateComplete;
@@ -820,7 +823,7 @@ describe("in English", () => {
   });
 
   // Two lists used by the same number of things would otherwise read the same to a screen reader.
-  it("names each count button after its own list, keeping the count as its visible text", async () => {
+  it("names each count link after its own list, keeping the count as its visible text", async () => {
     const el = await mount(
       api({
         listExtraLists: vi
@@ -835,7 +838,7 @@ describe("in English", () => {
     const named = (id: string) => {
       const count = extras.shadowRoot.querySelector(`[data-test="used-by-extra-${id}"]`)!;
       return {
-        name: count.shadowRoot!.querySelector("button")!.getAttribute("aria-label"),
+        name: count.getAttribute("aria-label"),
         text: count.textContent!.trim(),
       };
     };
@@ -857,9 +860,7 @@ describe("in English", () => {
     await vi.waitFor(() =>
       expect(extras.shadowRoot.querySelector('[data-test="used-by-extra-e1"]')).not.toBeNull(),
     );
-    const button = extras.shadowRoot
-      .querySelector('[data-test="used-by-extra-e1"]')!
-      .shadowRoot!.querySelector("button")!;
+    const button = extras.shadowRoot.querySelector('[data-test="used-by-extra-e1"]')!;
     const style = getComputedStyle(button);
     expect(style.textDecorationLine).toBe("underline");
     expect(style.fontWeight).toBe("400");
@@ -876,9 +877,7 @@ describe("in English", () => {
       await vi.waitFor(() =>
         expect(extras.shadowRoot.querySelector('[data-test="used-by-extra-e1"]')).not.toBeNull(),
       );
-      const button = extras.shadowRoot
-        .querySelector('[data-test="used-by-extra-e1"]')!
-        .shadowRoot!.querySelector("button")!;
+      const button = extras.shadowRoot.querySelector('[data-test="used-by-extra-e1"]')!;
       expect(getComputedStyle(button).textAlign).toBe("start");
       expect(
         extras.shadowRoot.querySelector('[data-test="used-by-extra-e1"]')!.textContent!.trim(),
@@ -938,9 +937,7 @@ it("counts in Spanish, with the singular forms", async () => {
   const count = table(el, "extra-lists").shadowRoot.querySelector(
     '[data-test="used-by-extra-e1"]',
   )!;
-  expect(count.shadowRoot!.querySelector("button")!.getAttribute("aria-label")).toBe(
-    "Dónde se usa Breads: 2 productos",
-  );
+  expect(count.getAttribute("aria-label")).toBe("Dónde se usa Breads: 2 productos");
 });
 
 // ---------------------------------------------------------------------------
@@ -1090,6 +1087,7 @@ describe.each([
     const links = [...tr.querySelectorAll<HTMLAnchorElement>('a[href]:not([aria-hidden="true"])')];
     expect(links.map((link) => [link.pathname, link.getAttribute("aria-label")])).toEqual([
       [`/${tab}/list/${id}`, `${t("action.edit")}: ${list.name}`],
+      [`/${tab}/list/${id}/view/used-by`, expect.stringContaining(list.name)],
       [`/${tab}/list/${id}`, null],
     ]);
     expect(links[0]!.draggable).toBe(true);
@@ -1133,12 +1131,12 @@ describe.each([
 
   it("Edit list opens the current list once", async () => {
     const el = await mount(api(), tab);
+    const push = vi.spyOn(history, "pushState");
+    onTestFinished(() => push.mockRestore());
     await clickInTable(el, tableId, `used-by-${row}-${id}`);
     const host = el.shadowRoot!.querySelector('[data-test="detail-edit"]')!;
     const link = host.shadowRoot!.querySelector("a");
     expect(link?.pathname).toBe(`/${tab}/list/${id}`);
-    const push = vi.spyOn(history, "pushState");
-    onTestFinished(() => push.mockRestore());
     el.addEventListener(
       "click",
       (event) => {
@@ -1152,14 +1150,18 @@ describe.each([
     );
     await el.updateComplete;
     expect(detailModal(el).open).toBe(true);
-    expect(location.pathname).toBe(`/${tab}`);
+    expect(location.pathname).toBe(`/${tab}/list/${id}/view/used-by`);
     await userEvent.click(link!);
     await el.updateComplete;
     expect(push).toHaveBeenCalledOnce();
     expect(formOf(el).value).toEqual(list);
     expect(formOf(el).open).toBe(true);
     expect(detailModal(el).open).toBe(false);
+    expect(location.pathname).toBe(`/${tab}/list/${id}`);
     expect(host.shadowRoot!.querySelector("a[href]")).toBeNull();
+    history.back();
+    await vi.waitFor(() => expect(location.pathname).toBe(`/${tab}`));
+    expect(formOf(el).open).toBe(false);
   });
 
   it("keeps its row menu's Edit opening the editor once", async () => {
@@ -2033,6 +2035,64 @@ it("refreshes with the passive client without replacing an open draft", async ()
 // ---------------------------------------------------------------------------
 // The detail modal
 
+it("leaves modified clicks to the browser and opens Used by on Enter, Back and Forward", async () => {
+  const el = await mount(
+    api({ listOptionLists: vi.fn().mockResolvedValue([{ ...optionList, id: "o/1" }]) }),
+    "options",
+  );
+  const count = table(el, "option-lists").shadowRoot.querySelector<HTMLAnchorElement>(
+    '[data-test="used-by-option-o/1"]',
+  )!;
+  const address = "/options/list/o%2F1/view/used-by";
+  expect(count.pathname).toBe(address);
+  el.addEventListener(
+    "click",
+    (event) => {
+      expect(event.defaultPrevented).toBe(false);
+      event.preventDefault();
+    },
+    { once: true },
+  );
+  count.dispatchEvent(
+    new MouseEvent("click", { ctrlKey: true, bubbles: true, composed: true, cancelable: true }),
+  );
+  expect(location.pathname).toBe("/options");
+  expect(detailModal(el).open).toBe(false);
+  count.focus();
+  await userEvent.keyboard("{Enter}");
+  await vi.waitFor(() => expect(detailModal(el).open).toBe(true));
+  expect(location.pathname).toBe(address);
+  history.back();
+  await vi.waitFor(() => expect(detailModal(el).open).toBe(false));
+  expect(location.pathname).toBe("/options");
+  history.forward();
+  await vi.waitFor(() => expect(detailModal(el).open).toBe(true));
+  expect(optionForm(el).open).toBe(false);
+  await userEvent.keyboard("{Escape}");
+  await vi.waitFor(() => expect(location.pathname).toBe("/options"));
+  expect(detailModal(el).open).toBe(false);
+});
+
+it("opens a copied Used by address even with no products and closes in place", async () => {
+  history.replaceState(null, "", "/extras/list/e1/view/used-by");
+  const push = vi.spyOn(history, "pushState");
+  onTestFinished(() => push.mockRestore());
+  const el = await mount(
+    api({
+      listExtraLists: vi.fn().mockResolvedValue([{ ...extraList, usage: { products: 0 } }]),
+      getExtraListDependants: vi.fn().mockResolvedValue({ products: [] }),
+    }),
+  );
+  expect(detailModal(el).open).toBe(true);
+  expect(extraForm(el).open).toBe(false);
+  await vi.waitFor(() => expect(table(el, "list-usage").loading).toBe(false));
+  expect(table(el, "list-usage").rows).toEqual([]);
+  el.shadowRoot!.querySelector<HTMLElement>('[data-test="close-detail"]')!.click();
+  await vi.waitFor(() => expect(location.pathname).toBe("/extras"));
+  expect(detailModal(el).open).toBe(false);
+  expect(push).not.toHaveBeenCalled();
+});
+
 it("opens a compact Used by window with searchable products and Edit list", async () => {
   setLocale("en-GB");
   const client = api({
@@ -2115,8 +2175,8 @@ it("shows the products table loading, then Close in the detail modal, and closes
   await vi.waitFor(() => expect(usage()!.loading).toBe(false));
   expect(usage()!.rows).toEqual([]);
   el.shadowRoot!.querySelector<HTMLElement>('[data-test="close-detail"]')!.click();
-  await el.updateComplete;
-  expect(modal.open).toBe(false);
+  await vi.waitFor(() => expect(location.pathname).toBe("/extras"));
+  expect(detailModal(el).open).toBe(false);
 });
 
 it("says the detail modal's read failed rather than showing an empty list", async () => {
@@ -2137,8 +2197,8 @@ it("keeps the detail modal's failed-load panel until Try again loads the product
     .fn()
     .mockRejectedValueOnce({ code: "server.internal", status: 500 })
     .mockReturnValueOnce(new Promise<ExtraListDependants>((resolve) => (answer = resolve)));
+  history.replaceState(null, "", "/extras/list/e1/view/used-by");
   const el = await mount(api({ getExtraListDependants: read }));
-  await clickInTable(el, "extra-lists", "used-by-extra-e1");
   await vi.waitFor(() => expect(usageMessage(el)).toBe(t("modifiers.usage_error")));
   usageRetry(el).click();
   await el.updateComplete;
@@ -2200,7 +2260,8 @@ it("ignores a retry that fails after the detail modal was closed and opened agai
   await vi.waitFor(() => expect(usageMessage(el)).toBe(t("modifiers.usage_error")));
   usageRetry(el).click();
   el.shadowRoot!.querySelector<HTMLElement>('[data-test="close-detail"]')!.click();
-  await el.updateComplete;
+  await vi.waitFor(() => expect(location.pathname).toBe("/extras"));
+  expect(detailModal(el).open).toBe(false);
   await clickInTable(el, "extra-lists", "used-by-extra-e1");
   expect(read).toHaveBeenCalledTimes(3);
   refuse({ code: "server.internal" });
@@ -2218,8 +2279,8 @@ it("dismisses the detail modal when it closes itself", async () => {
   const modal = detailModal(el);
   expect(modal.open).toBe(true);
   modal.dispatchEvent(new CustomEvent("wt-close", { bubbles: true, composed: true }));
-  await el.updateComplete;
-  expect(modal.open).toBe(false);
+  await vi.waitFor(() => expect(location.pathname).toBe("/extras"));
+  expect(detailModal(el).open).toBe(false);
 });
 
 // ---------------------------------------------------------------------------
@@ -2517,6 +2578,9 @@ it("ignores a stale detail read from an earlier open of the same list", async ()
   });
   const el = await mount(client);
   await clickInTable(el, "extra-lists", "used-by-extra-e1");
+  el.shadowRoot!.querySelector<HTMLElement>('[data-test="close-detail"]')!.click();
+  await vi.waitFor(() => expect(location.pathname).toBe("/extras"));
+  expect(detailModal(el).open).toBe(false);
   await clickInTable(el, "extra-lists", "used-by-extra-e1");
   const modal = detailModal(el);
   rejectSecond(new Error("offline"));
@@ -2851,8 +2915,8 @@ it("opens no editor from the detail modal when a refresh has removed the list", 
   const edit = el.shadowRoot!.querySelector<HTMLElement>('[data-test="detail-edit"]')!;
   expect(edit.shadowRoot!.querySelector("a[href]")).toBeNull();
   edit.click();
-  await el.updateComplete;
-  expect(modal.open).toBe(false);
+  await vi.waitFor(() => expect(location.pathname).toBe("/extras"));
+  expect(detailModal(el).open).toBe(false);
   expect(extraForm(el).open).toBe(false);
 });
 
@@ -2972,7 +3036,7 @@ describe("the modifier list tables at phone width", () => {
     for (const id of ids) {
       const count = found.shadowRoot.querySelector(`[data-test="used-by-option-${id}"]`)!;
       const detail = count.closest('[part="phone-row-detail"]')!;
-      const button = getComputedStyle(count.shadowRoot!.querySelector("button")!);
+      const button = getComputedStyle(count);
       expect(button.color).toBe(getComputedStyle(colour).color);
       expect(button.fontSize).toBe(getComputedStyle(detail).fontSize);
       expect(button.textDecorationLine).toBe("underline");
@@ -3027,8 +3091,8 @@ describe("the modifier list tables at phone width", () => {
       );
       const row = found.shadowRoot.querySelector<HTMLElement>(`tr[data-row-key="${id}"]`)!;
       const count = row.querySelector<HTMLElement>(`[data-test="${control}"]`)!;
-      const button = count.shadowRoot!.querySelector("button")!;
-      return { el, found, row, count, button };
+      expect(count.getAttribute("href")).toBe(`/${kind}/list/${id}/view/used-by`);
+      return { el, found, row, count };
     }
 
     const textBox = (node: Node) => {
@@ -3038,8 +3102,8 @@ describe("the modifier list tables at phone width", () => {
     };
 
     it("leaves the name above it to open the list, and opens only its Used by window", async () => {
-      const { el, found, row, count, button } = await oneRow(0);
-      const hit = button.getBoundingClientRect();
+      const { el, found, row, count } = await oneRow(0);
+      const hit = count.getBoundingClientRect();
       const words = textBox(count);
       const text = textBox(row.querySelector('[part="phone-row-title"]')!);
       // The name runs across the whole count, so every point below is over both.
@@ -3064,7 +3128,7 @@ describe("the modifier list tables at phone width", () => {
     });
 
     it.each([0, 12])("can be pressed over more than 24 px (%i items before it)", async (items) => {
-      const { found, row, count, button } = await oneRow(items);
+      const { found, row, count } = await oneRow(items);
       const words = textBox(count);
       const box = row.getBoundingClientRect();
       for (const x of [words.left + 1, words.left + words.width / 2, words.right - 1]) {
@@ -3078,7 +3142,7 @@ describe("the modifier list tables at phone width", () => {
         expect(box.bottom - pressed.at(-1)!).toBeGreaterThan(3);
       }
       const opened = vi.fn();
-      button.addEventListener("click", opened);
+      count.addEventListener("click", opened);
       await userEvent.click(row, {
         position: {
           x: words.left + words.width / 2 - box.left,
@@ -3100,7 +3164,7 @@ describe("the modifier list tables at phone width", () => {
       ["name", 0],
       ["details line", 12],
     ] as const)("draws no hover or focus box through the %s above it", async (above, items) => {
-      const { row, count, button } = await oneRow(items);
+      const { row, count } = await oneRow(items);
       const words = textBox(count);
       const context = document.createElement("canvas").getContext("2d")!;
       const style = getComputedStyle(count);
@@ -3116,19 +3180,19 @@ describe("the modifier list tables at phone width", () => {
         );
 
       await userEvent.hover(count);
-      const hovered = getComputedStyle(button);
+      const hovered = getComputedStyle(count);
       const drawn =
         hovered.borderTopWidth !== "0px" || hovered.backgroundColor !== "rgba(0, 0, 0, 0)";
-      expect(drawn ? button.getBoundingClientRect().top : limit).toBeGreaterThanOrEqual(limit);
+      expect(drawn ? count.getBoundingClientRect().top : limit).toBeGreaterThanOrEqual(limit);
       await userEvent.unhover(count);
 
       row.querySelector<HTMLElement>("a.row-activate")!.focus();
       await userEvent.keyboard("{Tab}");
-      expect(button.matches(":focus-visible")).toBe(true);
-      const { outlineStyle, outlineWidth, outlineOffset } = getComputedStyle(button);
+      expect(count.matches(":focus-visible")).toBe(true);
+      const { outlineStyle, outlineWidth, outlineOffset } = getComputedStyle(count);
       expect(outlineStyle).toBe("solid");
       const reach = parseFloat(outlineWidth) + parseFloat(outlineOffset);
-      const box = button.getBoundingClientRect();
+      const box = count.getBoundingClientRect();
       expect(box.top - reach).toBeGreaterThanOrEqual(limit);
       // The inside of the outline clears the count's own words.
       const inset = -parseFloat(outlineOffset);

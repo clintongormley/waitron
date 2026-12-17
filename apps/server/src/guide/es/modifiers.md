@@ -108,8 +108,9 @@ estos cambios lleguen a la caja.
 ## Consulta qué usa una lista {#used-by}
 
 En cada página, **Usado en** cuenta los productos que llevan la lista. Selecciona el
-número para ver y buscar esos productos, o pulsa **Editar lista** para abrir el editor. Si ningún
-producto lleva la lista, verás **Sin usar**.
+número para ver y buscar esos productos. Para mantener tu sitio en la biblioteca, pulsa Ctrl
+(Cmd en Mac) y haz clic en el número para abrir los productos en otra pestaña. Pulsa
+**Editar lista** para cambiar la lista. Si ningún producto lleva la lista, verás **Sin usar**.
 
 ## Eliminar una lista la quita de los productos, y nada impide eliminarla {#deleting}
 

@@ -64,6 +64,12 @@ export function modifierListPath(kind: "extras" | "options", id?: string): strin
   return id === undefined ? base : `${base}/list/${encodePathSegment(id)}`;
 }
 
+export const usedBy = "used-by";
+
+export function modifierUsagePath(kind: "extras" | "options", id: string): string {
+  return `${modifierListPath(kind, id)}/view/${usedBy}`;
+}
+
 export const optionEditor = "edit-option";
 
 export function optionEditorPath(listId: string, labelId: string): string {
@@ -156,8 +162,8 @@ export const dashboardPath: UrlPathConfig = {
     appearance: { theme: "theme" },
     translations: { language: "language", view: "view" },
     courses: { course: "course", names: "names" },
-    extras: { list: "list" },
-    options: { list: "list", [optionEditor]: optionEditor },
+    extras: { list: "list", view: "view" },
+    options: { list: "list", [optionEditor]: optionEditor, view: "view" },
     orders: {
       order: "order",
       status: "status",

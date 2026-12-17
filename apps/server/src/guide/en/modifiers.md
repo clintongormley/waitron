@@ -99,8 +99,9 @@ Publish each menu to make these changes available on the till.
 ## See what uses a list {#used-by}
 
 On each page, **Used by** counts the products carrying the list. Select the count to see and
-search those products, or choose **Edit list** to open the list's editor. An unused list reads
-**Not used**.
+search those products. To keep your place in the library, Ctrl-click the count (Cmd-click on
+a Mac) to open the products in a new tab. Choose **Edit list** to change the list.
+An unused list reads **Not used**.
 
 ## Deleting a list detaches it, and nothing refuses the delete {#deleting}
 

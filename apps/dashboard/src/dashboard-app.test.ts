@@ -8711,20 +8711,22 @@ it.each([false, true])(
   },
 );
 
-it.each(["/extras/list/e1", "/options/list/o1"])(
-  "requires menu.manage to open %s directly",
-  async (address) => {
-    history.replaceState(null, "", address);
-    const { el } = await mountWidget<DashboardApp>("dashboard-app", {
-      api: stubApi({ getMe: vi.fn().mockResolvedValue(venueViewer([])) }),
-    });
-    await flush(el);
-    expect(location.pathname).toBe("/overview");
-    expect(navItem(el, "extras")).toBeNull();
-    expect(navItem(el, "options")).toBeNull();
-    expect(el.shadowRoot!.querySelector("dashboard-modifiers-screen")).toBeNull();
-  },
-);
+it.each([
+  "/extras/list/e1",
+  "/options/list/o1",
+  "/extras/list/e1/view/used-by",
+  "/options/list/o1/view/used-by",
+])("requires menu.manage to open %s directly", async (address) => {
+  history.replaceState(null, "", address);
+  const { el } = await mountWidget<DashboardApp>("dashboard-app", {
+    api: stubApi({ getMe: vi.fn().mockResolvedValue(venueViewer([])) }),
+  });
+  await flush(el);
+  expect(location.pathname).toBe("/overview");
+  expect(navItem(el, "extras")).toBeNull();
+  expect(navItem(el, "options")).toBeNull();
+  expect(el.shadowRoot!.querySelector("dashboard-modifiers-screen")).toBeNull();
+});
 
 describe("alerts in the shell", () => {
   const alert = (id: string, severity: AlertView["severity"] = "warning"): AlertView => ({
