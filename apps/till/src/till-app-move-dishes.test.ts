@@ -19,7 +19,7 @@ import {
   resetPage,
   usePhoneFont,
 } from "./widgets/test-helpers.js";
-import { leaveMenuSheet } from "./screens/till-table-order-screen.test-helpers.js";
+import { openTableMenu } from "./screens/till-table-order-screen.bill-switcher.test-helpers.js";
 import type { TillApp } from "./till-app.js";
 import type { TillPortionPicker } from "./widgets/portion-picker.js";
 import {
@@ -191,7 +191,7 @@ async function openSetMenuMove(overrides: Record<string, unknown> = {}) {
   });
   const root = order.shadowRoot!;
   const menu = root.querySelector<HTMLElement>("[data-table-menu]")!;
-  await userEvent.click(menu);
+  await openTableMenu(order);
   await userEvent.click(menu.querySelector<HTMLElement>('[data-action="move-dishes"]')!);
   const picker = () => root.querySelector<TillPortionPicker>("till-portion-picker")!;
   await vi.waitFor(() => expect(picker()).not.toBeNull());
@@ -256,7 +256,7 @@ it("moves the selected dish to the shown table once and stays on the source bill
   const root = order.shadowRoot!;
   const control = (selector: string) => root.querySelector<HTMLElement>(selector)!;
   const menu = control("[data-table-menu]");
-  await userEvent.click(menu);
+  await openTableMenu(order);
   await userEvent.click(menu.querySelector<HTMLElement>('[data-action="move-dishes"]')!);
   await vi.waitFor(() => expect(control('[data-move-dishes-to="table"]')).not.toBeNull());
   const picker = root.querySelector<TillPortionPicker>("till-portion-picker")!;
@@ -920,7 +920,7 @@ describe("A803 move dishes app:", () => {
       getBillBalance: vi.fn().mockResolvedValue(balance()),
     });
     const menu = order.shadowRoot!.querySelector<HTMLElement>("[data-table-menu]")!;
-    await userEvent.click(menu);
+    await openTableMenu(order);
     await flush(el);
     api.getPartyBills.mockResolvedValue(partPaid());
     const read = heldRead<BillBalance>();
@@ -956,7 +956,7 @@ describe("A803 move dishes app:", () => {
     expect(moving.call).toHaveBeenCalledOnce();
     try {
       const menu = order.shadowRoot!.querySelector<HTMLElement>("[data-table-menu]")!;
-      await userEvent.click(menu);
+      await openTableMenu(order);
       await userEvent.click(menu.querySelector<HTMLElement>('[data-action="move-dishes"]')!);
       await flush(el, 6);
       expect(order.shadowRoot!.querySelector("[data-move-dishes]")).not.toBeNull();
@@ -973,7 +973,7 @@ describe("A803 move dishes app:", () => {
       getBillBalance: vi.fn().mockResolvedValue(balance()),
     });
     const menu = order.shadowRoot!.querySelector<HTMLElement>("[data-table-menu]")!;
-    await userEvent.click(menu);
+    await openTableMenu(order);
     await flush(el);
     const read = heldRead<PartyBill[]>();
     api.getPartyBills.mockImplementationOnce(read.call);
@@ -1011,7 +1011,7 @@ describe("A803 move dishes app:", () => {
         getBillBalance: vi.fn().mockResolvedValue(balance()),
       });
       const menu = order.shadowRoot!.querySelector<HTMLElement>("[data-table-menu]")!;
-      await userEvent.click(menu);
+      await openTableMenu(order);
       await flush(el);
       (read === "bills" ? api.getPartyBills : api.getBillBalance).mockRejectedValueOnce(
         new TypeError("offline"),
@@ -1020,7 +1020,7 @@ describe("A803 move dishes app:", () => {
       await flush(el, 6);
       expect(order.shadowRoot!.querySelector("[data-move-dishes]")).toBeNull();
       expect(bannerText(el)).toContain(t("table.reread_failed"));
-      await userEvent.click(menu);
+      await openTableMenu(order);
       expect(menu.querySelector('[data-action="move-dishes"]')).not.toBeNull();
       await userEvent.click(menu.querySelector<HTMLElement>('[data-action="move-dishes"]')!);
       await flush(el, 6);
@@ -1272,7 +1272,7 @@ describe("A803 move dishes app:", () => {
     const menu = () => root.querySelector<HTMLElement>("[data-table-menu]")!;
     const picker = () => root.querySelector<TillPortionPicker>("till-portion-picker");
     const move = () => root.querySelector<HTMLElement>("[data-move-dishes-confirm]")!;
-    await userEvent.click(menu());
+    await openTableMenu(order);
     await userEvent.click(menu().querySelector<HTMLElement>('[data-action="move-dishes"]')!);
     await vi.waitFor(() => expect(picker()).not.toBeNull());
     await userEvent.click(
@@ -1361,7 +1361,7 @@ describe("A803 move dishes app:", () => {
       const root = order.shadowRoot!;
       const menu = () => root.querySelector<HTMLElement>("[data-table-menu]")!;
       const picker = () => root.querySelector<TillPortionPicker>("till-portion-picker");
-      await userEvent.click(menu());
+      await openTableMenu(order);
       await userEvent.click(menu().querySelector<HTMLElement>('[data-action="move-dishes"]')!);
       await vi.waitFor(() => expect(picker()).not.toBeNull());
       await userEvent.click(
@@ -1438,7 +1438,7 @@ describe("A803 move dishes app:", () => {
     });
     const menu = () => order.shadowRoot!.querySelector<HTMLElement>("[data-table-menu]")!;
     const picker = () => order.shadowRoot!.querySelector<TillPortionPicker>("till-portion-picker");
-    await userEvent.click(menu());
+    await openTableMenu(order);
     await userEvent.click(menu().querySelector<HTMLElement>('[data-action="move-dishes"]')!);
     await order.updateComplete;
     await picker()!.updateComplete;
@@ -1455,7 +1455,7 @@ describe("A803 move dishes app:", () => {
     expect(tableOrder(el)!.orderId).toBe("wo-4");
     expect(order.shadowRoot!.querySelector("[data-move-dishes]")).toBeNull();
 
-    await userEvent.click(menu());
+    await openTableMenu(order);
     await userEvent.click(menu().querySelector<HTMLElement>('[data-action="move-dishes"]')!);
     await order.updateComplete;
     await picker()!.updateComplete;
@@ -1699,8 +1699,7 @@ describe("A803 move dishes app:", () => {
       const menu = () => shown.shadowRoot!.querySelector<HTMLElement>("[data-table-menu]")!;
       const picker = () =>
         shown.shadowRoot!.querySelector<TillPortionPicker>("till-portion-picker");
-      await leaveMenuSheet(shown);
-      await userEvent.click(menu());
+      await openTableMenu(shown);
       await userEvent.click(menu().querySelector<HTMLElement>('[data-action="move-dishes"]')!);
       await shown.updateComplete;
       await picker()!.updateComplete;
