@@ -42,7 +42,8 @@ In Purchases, the phone row and both Edit links open the received invoice over i
 In Bookings, the phone row and both Edit links open the reservation over its selected day.
 Payment numbers open the document over Invoices on its issue date for staff with Invoices access.
 Device profiles, Devices, Extras, Options, Orders, Card readers, Printers, Units, Periods, Departments, Users,
-Access roles, Prep stations and Print agents support dragging their row links to another browser tab. Other tables and
+Access roles, Prep stations, Print agents, Menus, Set menus and the dishes in a set menu support
+dragging their row links to another browser tab. Other tables and
 item mentions are still open. A saved invoice address opens its preview over the dated Invoices
 list. If the invoice cannot be found, the list stays open with a dismissible notice. Invoice
 numbers in Order details and invoice rows in customer search open the preview for their issue

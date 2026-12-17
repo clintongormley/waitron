@@ -350,6 +350,7 @@ export class SetMenuDishes extends LitElement {
               key: dish.menuItemId,
               id: dish.productId,
               href: productAddress(dish.productId),
+              draggable: true,
               inPlace: true,
               busy: false,
               label: t("product.edit"),
@@ -390,7 +391,6 @@ export class SetMenuDishes extends LitElement {
       .rowKey=${rowKey}
       .rowHref=${(dish: Dish) => productAddress(dish.productId)}
       .rowClick=${(dish: Dish) => this.#openProduct(dish)}
-      .rowLinkDraggable=${false}
       .rowClickLabel=${(dish: Dish) => dish.name}
       >${rows.some((dish) => dish.menuItemId === this.#removedId) ? this.#refusals.render(this.actionError, t("action.close"), "row-refusal") : nothing}</wt-data-table
     >`;

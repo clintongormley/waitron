@@ -1394,6 +1394,31 @@ test.each([false, true])("drag follows the row setting, tree %s", async (tree) =
   expect(link("eggs").draggable).toBe(false);
 });
 
+test("a row link drags its address by default and opens once on a slight move", async () => {
+  const open = vi.fn();
+  const el = await table({
+    rowClick: open,
+    rowHref: (row: Row) => `/items/${row.id}`,
+  });
+  const link = el.shadowRoot!.querySelector<HTMLAnchorElement>(
+    'tr[data-row-key="food"] a.row-activate',
+  )!;
+  let url: string | undefined;
+  link.addEventListener("dragstart", (event) => {
+    url = event.dataTransfer?.getData("text/uri-list");
+  });
+  const move = (distance: number) =>
+    userEvent.dragAndDrop(link, link, {
+      sourcePosition: { x: 8, y: 12 },
+      targetPosition: { x: 8 + distance, y: 12 },
+    });
+  await move(24);
+  expect(url).toBe(new URL("/items/food", location.origin).href);
+  expect(open).not.toHaveBeenCalled();
+  await move(2);
+  expect(open.mock.calls).toEqual([[rows[0], link]]);
+});
+
 test("opens a linked row when the pointer moves slightly during a click", async () => {
   const open = vi.fn();
   const el = await table({

@@ -11,6 +11,7 @@ export function structureProductEditLink(options: {
   key: string;
   id: string;
   href?: string | null;
+  draggable?: boolean;
   inPlace: boolean;
   busy: boolean;
   label: string;
@@ -21,7 +22,7 @@ export function structureProductEditLink(options: {
     href: options.href ?? `/products/product/${encodeURIComponent(options.id)}`,
     ownClick: options.inPlace,
     disabled: options.inPlace && options.busy,
-    draggable: false,
+    ...(options.draggable ? {} : { draggable: false as const }),
     content: options.label,
     open: options.open,
   });

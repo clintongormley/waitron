@@ -1477,7 +1477,7 @@ describe("a menus list row", () => {
     const lunch = row(el, "menu-lunch");
     const activator = lunch.querySelector<HTMLAnchorElement>("a.row-activate");
     expect(activator?.getAttribute("href")).toBe(LUNCH_PATH);
-    expect(activator!.draggable).toBe(false);
+    expect(activator!.draggable).toBe(true);
     expect(activator!.getAttribute("aria-label")).toBe(`${t("menus.open")}: Lunch Menu`);
     expect(lunch.querySelector('[part="name"]')?.tagName).toBe("SPAN");
     activator!.focus();
