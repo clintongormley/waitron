@@ -2082,7 +2082,6 @@ export class TillApp extends LitElement {
    * screens offer the reader the boot read named. */
   @state() private deviceEquipment: DeviceEquipment | null = null;
   @state() private staffNotices: readonly StaffNotice[] = [];
-  /** The box offers this till "Check the time", from the latest equipment read applied. */
   @state() private checkTimeOffered = false;
   readonly #manualDrawer = new ManualDrawer(this, {
     api: () => this.api,
