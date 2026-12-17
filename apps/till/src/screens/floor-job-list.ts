@@ -514,6 +514,7 @@ export const floorJobListStyles = css`
   .floor-job[data-job="bill"] {
     --job-color: var(--wt-color-table-bill);
   }
+  .floor-job[data-job="nothing-needed"],
   .floor-job:is([data-job="not-sent"], [data-job="delivery"], [data-transfer-job]) {
     --job-color: var(--wt-color-table-seated);
   }

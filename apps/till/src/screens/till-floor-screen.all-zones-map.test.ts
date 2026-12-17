@@ -632,5 +632,10 @@ it.each([390, 1024])(
     probe.style.color = "var(--wt-color-danger)";
     card.append(probe);
     expect(getComputedStyle(surface).borderLeftColor).toBe(getComputedStyle(probe).color);
+    if (width === 390) {
+      const calm = root(el).querySelector('[data-floor-table="t7"]')!.closest(".floor-job")!;
+      probe.style.color = "var(--wt-color-table-seated)";
+      expect(getComputedStyle(calm).borderInlineStartColor).toBe(getComputedStyle(probe).color);
+    }
   },
 );
