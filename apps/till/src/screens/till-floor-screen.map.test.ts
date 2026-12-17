@@ -232,7 +232,8 @@ it("gives the phone map top space and fills both paging dots", async () => {
     const root = el.shadowRoot!;
     const area = root.querySelector(".screen")!.getBoundingClientRect();
     const map = mapOf(el).getBoundingClientRect();
-    expect(map.top - area.top).toBeCloseTo(map.left - area.left);
+    const title = root.querySelector(".screen > h1")!.getBoundingClientRect();
+    expect(map.top - title.bottom).toBeCloseTo(map.left - area.left);
     expect(map.top).toBeGreaterThan(area.top);
     expect(map.bottom).toBeLessThanOrEqual(paging.getBoundingClientRect().top);
     const [active, inactive] = controls.querySelectorAll<HTMLElement>("[data-zone-dot]");

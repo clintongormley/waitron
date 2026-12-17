@@ -135,6 +135,12 @@ it("shows the transfer once above the narrow map or in the jobs list", async () 
   await el.updateComplete;
   await expect.element(job, { timeout: 2000 }).toBeVisible();
   expect(job.all()).toHaveLength(1);
+  expect(
+    job.element().compareDocumentPosition(root.querySelector("[data-floor-overview]")!) &
+      Node.DOCUMENT_POSITION_FOLLOWING,
+  ).toBeTruthy();
+  el.allZones = false;
+  await el.updateComplete;
   (await floorRoomControls(el)).querySelector<HTMLElement>("[data-view-toggle]")!.click();
   await el.updateComplete;
   expect(job.element().closest("ul")?.previousElementSibling?.textContent?.trim()).toBe("Jobs");
@@ -208,7 +214,7 @@ it.each([
         ],
         tablesAnswered: true,
         handheld: width === 390,
-        allZones: true,
+        allZones: false,
         wideFloor: width === 1024,
         useFloorFooter: true,
         canChangeToday: true,
@@ -257,67 +263,37 @@ it.each([
   },
 );
 
-it.each([false, true])(
-  "puts a due booking's own row below every other job (Counter jobs: %s)",
-  async (counter) => {
-    try {
-      await pageAt(390, 844);
-      const { el } = await mountWidget<TillFloorScreen>("till-floor-screen", {
-        zones: [zone],
-        tables: [
-          seated({
-            timingBand: "overdue",
-            waitingSince: new Date(now - 12 * 60_000).toISOString(),
-            nextReservation: { time: "22:00", due: true },
-          }),
-          table({ id: "t6", label: "6", nextReservation: { time: "21:30" } }),
-        ],
-        counterCards: counter
-          ? [
-              {
-                id: "bar",
-                name: "Downstairs bar",
-                ready: [],
-                preparing: 1,
-                parked: 0,
-                timedPreparing: [
-                  {
-                    id: "waiting-43",
-                    orderNumber: 43,
-                    label: null,
-                    since: now - 20 * 60_000,
-                    preparationTiming: {
-                      overdueAt: now - 5 * 60_000,
-                      forgottenAt: now + 60_000,
-                      forgottenStationName: "Bar",
-                    },
-                  },
-                ],
-              },
-            ]
-          : [],
-        tablesAnswered: true,
-        allZones: true,
-        handheld: true,
-        useFloorFooter: true,
-        now,
-      });
-      const rows = () => [...el.shadowRoot!.querySelectorAll<HTMLElement>(".floor-job-rows > li")];
-      await expect.poll(() => rows().length).toBeGreaterThan(0);
-      expect(
-        rows().map(({ dataset }) => `${dataset.job} ${dataset.jobTable ?? "counter"}`),
-      ).toEqual([
-        ...(counter ? ["overdue counter"] : []),
-        "overdue t4",
-        "reserved t6",
-        "reserved t4",
-      ]);
-    } finally {
-      cleanupWidgets();
-      await resetPage();
-    }
-  },
-);
+it("puts a due booking's own row below every other room job", async () => {
+  try {
+    await pageAt(390, 844);
+    const { el } = await mountWidget<TillFloorScreen>("till-floor-screen", {
+      zones: [zone],
+      tables: [
+        seated({
+          timingBand: "overdue",
+          waitingSince: new Date(now - 12 * 60_000).toISOString(),
+          nextReservation: { time: "22:00", due: true },
+        }),
+        table({ id: "t6", label: "6", nextReservation: { time: "21:30" } }),
+      ],
+      tablesAnswered: true,
+      allZones: false,
+      handheld: true,
+      useFloorFooter: true,
+      now,
+    });
+    const rows = () => [...el.shadowRoot!.querySelectorAll<HTMLElement>(".floor-job-rows > li")];
+    await expect.poll(() => rows().length).toBeGreaterThan(0);
+    expect(rows().map(({ dataset }) => `${dataset.job} ${dataset.jobTable ?? "counter"}`)).toEqual([
+      "overdue t4",
+      "reserved t6",
+      "reserved t4",
+    ]);
+  } finally {
+    cleanupWidgets();
+    await resetPage();
+  }
+});
 
 it("ticks a transfer's wait even when there are no table jobs", async () => {
   vi.useFakeTimers({ toFake: ["Date", "setTimeout", "clearTimeout"] });
@@ -340,7 +316,7 @@ it("ticks a transfer's wait even when there are no table jobs", async () => {
   }
 });
 
-it("groups All zones collection by station, most urgent first, without repeating shared actions", async () => {
+it("collects and undoes across rooms from the Bar station", async () => {
   const markServed = vi.fn().mockResolvedValue({ revision: 4 });
   const unmarkServed = vi.fn().mockResolvedValue({ revision: 5 });
   const { el } = await mountWidget<TillFloorScreen>("till-floor-screen", {
@@ -392,13 +368,9 @@ it("groups All zones collection by station, most urgent first, without repeating
     api: { markServed, unmarkServed } as unknown as TillFloorScreen["api"],
     now,
   });
-  const jobs = el.shadowRoot!.querySelector("[data-floor-job-list]")!;
-  const stations = [...jobs.querySelectorAll(".floor-job-station")];
-  expect(stations.map((station) => station.textContent?.trim().replace(/\s+/g, " "))).toEqual([
-    "Kitchen 1 table",
-    "Bar 2 tables",
-  ]);
-  const barJobs = stations[1]!.nextElementSibling!;
+  Object.assign(el, { collectionStation: { id: "bar", name: "Bar" } });
+  await el.updateComplete;
+  const barJobs = el.shadowRoot!.querySelector(".station-collection")!;
   expect(
     [...barJobs.querySelectorAll<HTMLElement>("[data-job-table]")].map(
       (row) => row.dataset.jobTable,
@@ -407,9 +379,6 @@ it("groups All zones collection by station, most urgent first, without repeating
   expect(barJobs.textContent).toContain("Lager\u00a0×\u00a02");
   expect(barJobs.querySelector('[data-job-table="t4"]')?.textContent).toContain("Comedor");
   expect(barJobs.querySelector('[data-job-table="t9"]')?.textContent).toContain("Terrace");
-  expect(jobs.querySelector('[data-job-table="t8"]')).not.toBeNull();
-  expect(page.getByRole("button", { name: /Counter.*1 order ready/ }).all()).toHaveLength(1);
-  expect(page.getByRole("button", { name: /Incoming tab transfer/ }).all()).toHaveLength(1);
   await page.getByRole("button", { name: /Collected.*\b4\b/ }).click();
   expect(markServed).toHaveBeenCalledOnce();
   const undo = page.getByRole("button", { name: /Undo.*\b4\b/ });
@@ -418,7 +387,7 @@ it("groups All zones collection by station, most urgent first, without repeating
   expect(unmarkServed).toHaveBeenCalledOnce();
 });
 
-it("opens another room’s joined table from an All zones job", async () => {
+it("opens the joined table from its room job", async () => {
   const joined = (id: string, label: string, x: number) =>
     table({
       id,
@@ -437,12 +406,12 @@ it("opens another room’s joined table from an All zones job", async () => {
     });
   const { el } = await mountWidget<TillFloorScreen>("till-floor-screen", {
     zones: [zone, { ...zone, id: "z2", name: "Terrace" }],
-    selectedZoneId: zone.id,
+    selectedZoneId: "z2",
     tables: [table(), joined("t7", "7", 0), joined("t8", "8", 3)],
     tablesAnswered: true,
     useFloorFooter: true,
     wideFloor: true,
-    allZones: true,
+    allZones: false,
     canChangeToday: true,
     now,
   });
@@ -1254,7 +1223,7 @@ describe.each([
       ],
       tablesAnswered: true,
       handheld: width === 390,
-      allZones: true,
+      allZones: false,
       wideFloor: width === 1024,
       useFloorFooter: true,
       canAnswerWarnings: true,

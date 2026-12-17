@@ -19,7 +19,7 @@ export const floorRefusalStyles = css`
   }
 `;
 
-/** Where the refusal is drawn: its top, up from the window's foot, and the floor's left edge and
+/** Where the refusal is drawn: its top, up from the window's foot, and the controls’ left edge and
  * width, which it is inset from. */
 export interface FloorRefusalPlace {
   top: number;
@@ -94,18 +94,20 @@ export class FloorRefusalBox implements ReactiveController {
   #place(): void {
     const box = this.#in("[data-floor-refusal]");
     if (box === null) return this.#tell(null);
-    const screen = this.#in(".screen")!.getBoundingClientRect();
+    const controls =
+      this.#shell?.shadowRoot?.querySelector(".floor-controls") ?? this.#in(".screen")!;
+    const bounds = controls.getBoundingClientRect();
     const foot = innerHeight - this.#area().getBoundingClientRect().bottom;
-    box.style.left = `calc(${screen.left}px + var(--wt-space-3))`;
-    box.style.width = `calc(${screen.width}px - 2 * var(--wt-space-3))`;
+    box.style.left = `calc(${bounds.left}px + var(--wt-space-3))`;
+    box.style.width = `calc(${bounds.width}px - 2 * var(--wt-space-3))`;
     box.style.bottom = `calc(${foot}px + var(--wt-space-2))`;
     const hidden = (this.#in("till-drag-bin")?.offsetHeight ?? 0) > 0;
     box.style.visibility = hidden ? "hidden" : "";
     if (hidden) return this.#tell(null);
     this.#tell({
       top: innerHeight - box.getBoundingClientRect().top,
-      left: screen.left,
-      width: screen.width,
+      left: bounds.left,
+      width: bounds.width,
     });
   }
 

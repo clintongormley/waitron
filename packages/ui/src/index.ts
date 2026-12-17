@@ -140,7 +140,6 @@ export {
   cropToTables,
   firstFreeSpot,
   fitScale,
-  fitSmallMap,
   gridExtent,
   rotatedRect,
   showsCue,

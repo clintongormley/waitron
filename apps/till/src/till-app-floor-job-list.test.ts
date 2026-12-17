@@ -323,8 +323,6 @@ it.each([true, false])(
     });
     const el = await phone({ getTablesState, listGroups, fireGroup });
     const fire = page.getByRole("button", { name: "Fire · 4", exact: true });
-    await openZones("Comedor");
-    await page.getByRole("menuitemradio", { name: "All zones", exact: true }).click();
     await expect.element(fire).toBeVisible();
     (fire.element() as HTMLElement).focus();
     await userEvent.keyboard("{Enter}");
@@ -342,7 +340,7 @@ it.each([true, false])(
       );
       await expect.element(fire).not.toBeInTheDocument();
       await expect
-        .element(page.getByRole("button", { name: "All zones", exact: true }))
+        .element(page.getByRole("button", { name: "Comedor", exact: true }))
         .toBeVisible();
     } else {
       await vi.waitFor(() => expect(listGroups).toHaveBeenCalled());

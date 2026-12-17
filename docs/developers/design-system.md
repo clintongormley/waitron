@@ -1271,7 +1271,7 @@ size, then cut.
 `wt-floor-map` refits when `fitKey` changes. Tables sharing a `joinId` are one button whose
 `data-table-id` is its first member's; a table's id in an event is that attribute. The `allergy` flag
 describes the party, not a dish. Set `unsent` on any member to draw one corner pencil for the
-joined table. On a turned rectangular table the pencil sits on the corner furthest up and to the right, or the top one when two tie. The All zones overview sets `--wt-floor-pencil-size` and `--wt-floor-pencil-icon` to shrink the pencil and its icon. Fitted maps with a Key
+joined table. Set `--wt-floor-pencil-size` and `--wt-floor-pencil-icon` on the map to size the badge and its icon. On a turned rectangular table the pencil sits on the corner furthest up and to the right, or the top one when two tie. Fitted maps with a Key
 reserve space for the pencil even before an order starts. Supply `copy.unsent(name)` to localise the spoken name. By default the map says the name followed by “unsent”.
 A tap sends `wt-table-tap` at once; a press held 500 ms sends
 `wt-table-details` on release, or `wt-table-drag-end` if it was dragged, after which the table is
@@ -1355,7 +1355,7 @@ its own open state: put one where a floor map shows and it draws the button and 
 `covered` while a notice covers the button: the button is hidden, an open sheet closes, and the button
 keeps its size, so a map that has it as `corner` moves no table. Its
 `tap` part is the 44 px area around the 36 px button; a page that lines the button up with something
-else adjusts that part, as All zones does. A new map fill, outline or state needs a row in
+else adjusts that part. A new map fill, outline or state needs a row in
 `apps/till/src/state/floor-key.ts`, which `floor-key.test.ts` beside it checks. A list-row icon the Key
 names goes in that file's `KEY_ICONS`; icons it leaves out are named by their job's words (`jobMarks` in
 `apps/till/src/state/floor-jobs.ts`).
@@ -3201,72 +3201,19 @@ the heading. For a paid order, send `open-paid-order` with its ID. `CounterPaidO
 Paid screen's list. Both views group set menus. The order column uses `sentCells` for the quantity,
 name, details and kitchen note, and `readyToHandOver` for the footer.
 
-Use `floorCounterCards(counters, select, now)` and `floorCounterCardStyles` in **All zones**. Pass the
-device's allowed counters with their Ready orders and Preparing and Parked counts. `select` opens
-that counter's list. Use `counterZoneSummaries` so the counts and the list use the same order rows.
-Pass the same summaries to `floorJobs` in **All zones** to include late Preparing orders in
-`floorJobList`. It uses the table jobs' alert title and elapsed time, with the order number and
-counter name below. Forgotten orders come before Late ones, oldest first within each.
-The cards keep each ready order number together and share row heights with neighbouring counter
-cards. A card's name and count labels start at the same inset. On a phone the cards use the floor's
-side inset. Pass the most urgent preparation alert to
-`counterZoneAlertDot` for the same dot as the zone chooser.
+Use `floorZoneDot(kind, warning, words)` with `floorZoneMarkStyles` for chooser alerts.
+The dot follows the Ready count on a counter row. Pass the alert words for screen readers.
 
-Use `floorZoneDot(kind, warning, words)` with `floorZoneMarkStyles` for the chooser and room- or counter-card
-alerts. The dot is 12 px in both places; the chooser puts it after the Ready count on a Counter row.
-`words` is required: it is the alert a screen reader speaks for the dot.
+### All zones (till)
 
-### All zones on a narrow floor (till)
-
-On a floor narrower than the wide till's, **All zones** has the bar's Map / List button when any of its
-seating areas has a placed table. `FloorZones` (`apps/till/src/screens/till-floor-zones.ts`) puts the
-choice in `overviewView`, Map until the device remembers List, and keeps it under `ALL_ZONES_KEY`,
-apart from each room's. A wide till, or a device with no placed table, leaves it unset.
-
-List is `floorOverview` with no rooms: the counter cards above the jobs. Map is
-`floorOverviewMap(rooms, marks, select, transfers, counters, selectCounter, now, mapWidth, mapRoom)`
-(`apps/till/src/screens/floor-overview.ts`): waiting transfers, the Key, a card for each seating area
-in zone order, then the counter cards. Each area's card is drawn one of three ways, and a tap
-anywhere on it calls `select` with the area's key:
-
-- Its name, its dot and its small map, which is inert: its tables do not open on their own.
-- A block, when the map's tables would be too small. It has no dot. The card takes the fill, text and
-  outline colours `floorZoneMarkStyles` gives its most urgent alert, and is plain without one; the
-  alert's words stay for a screen reader. While the box can't be reached, the fill and the alert's
-  outline fade halfway to the card's surface colour, and the name takes the normal text colour. The
-  focus ring does not fade. A small map fades whole.
-- Its name and dot alone, when no table is placed, or until `mapWidth` is known.
-
-Each piece has a row to itself, except on a phone held sideways (`LANDSCAPE_PHONE`). There, blocks next
-to each other in zone order share a row: as many as fit at 176 px or wider, three at most, and they
-fill the row between them. Blocks in one row are equally tall, and a long name
-wraps. A map, a name alone, the Key, the transfers and the counter cards keep their own row, and no
-block moves ahead of one.
-
-`mapWidth` is the width every small map has. `smallMapWidth(host, stackWidth)` works it out: the width of
-`.overview-stack` less a card's padding and border. Never measure a card for it: a block that shares a
-row is narrower, and other rooms could lose their maps. `mapRoom` is
-the tallest a map may be. `smallMapRoom(host, pageHeight, nameHeight)` works it out: the page's height
-less the name, the gap under it and the card's padding and border, so that a card just fits the page.
-The page is the till shell's scrolling body. Its height does not change with what the floor draws, so
-neither the "Can't reach the box" notice, a waiting transfer nor a map becoming a block changes
-`mapRoom`. A staff notice does take height from the page, because the shell draws it above the body.
-The name's height is the first card's, or sideways one line (`.overview-name-probe`), because there the
-first name can wrap more once its room is a block. So a card whose name takes more lines can be taller
-than the page. The floor screen measures all three with `FirstWidth`
-(`apps/till/src/widgets/first-width.ts`). Outside a till shell there is no page to measure, and
-`mapRoom` has no limit.
-
-`fitSmallMap(placements, width, maxHeight)` from `@waitron/ui` decides between map and block. Pass an area's table
-placements, the width in pixels its map would have and the greatest height it may have, which is
-unlimited when left out. It returns `null` with no placements, else
-`height`, the map's height in pixels, and `isMap`, true when the longer side of every table, as drawn,
-is at least 44 px. The height is never more than `width` or `maxHeight`, nor more than the plan needs once it is drawn
-at its largest, 15 px a grid square: 180 px for one new table. The answer holds only for a `wt-floor-map` of
-exactly that width and height, with no `compact`, `corner`, border or padding. So set the returned
-height as its `block-size`, unrounded, and turn off any `aspect-ratio`, `min-block-size` and
-`max-block-size`. Scrolling must not change the width either: the till reserves the scrollbar's room
-while Map shows, or a map could become a block and back without end.
+Use `floorOverview` in `apps/till/src/screens/floor-overview.ts` with the device’s seating areas,
+listed tables, `floorZoneMarks` and `counterZoneSummaries`. `floorZoneMarks` returns `marks` for
+the chooser and `homeMarks` for the home rows. On home, Forgotten and Late take priority
+over Collect, in that order.
+Counters come before seating areas at every width. Each zone opens from a
+`wt-choice-tile` row. Its hint shows the top alert or the free or ready count. Parked orders
+follow the zones and open by order and counter id. Pending transfers sit above the rows.
+Map and List apply inside rooms.
 
 ### The order's sent rows (till)
 

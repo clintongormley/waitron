@@ -110,7 +110,7 @@ async function mountFloor(
     now,
     handheld: true,
     useFloorFooter: true,
-    allZones: true,
+    viewMemory: { read: () => "list", remember: () => {} },
     tablesAnswered: true,
     ...over,
   });

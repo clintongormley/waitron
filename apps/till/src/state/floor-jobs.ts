@@ -3,8 +3,6 @@ import type { FloorCueIcon } from "@waitron/ui";
 import type { DepartmentTransfer } from "../api/department-transfers-api.js";
 import { t } from "../i18n/t.js";
 import type { TableState } from "../api/floor-api.js";
-import { counterPreparationAlert } from "./counter-ready.js";
-import type { CounterZoneSummary } from "./counter-zone-summaries.js";
 import {
   floorJob,
   jobMinuteStart,
@@ -102,15 +100,6 @@ export function nextJobMinute(rows: readonly { since: number }[], now: number): 
   );
 }
 
-function counterPreparationJobs(counters: readonly CounterZoneSummary[], now: number) {
-  return counters.flatMap(({ id: zoneId, name, timedPreparing }) =>
-    (timedPreparing ?? []).flatMap((order) => {
-      const kind = counterPreparationAlert(order.preparationTiming, now);
-      return kind === undefined ? [] : [{ ...order, zoneId, name, kind }];
-    }),
-  );
-}
-
 function listedKinds(table: TableState, kinds: readonly MapKind[]): MapKind[] {
   const collecting = signalOf(table.signals, "ready")?.byStation.length;
   return kinds.filter(
@@ -146,7 +135,7 @@ export function showsNotSent({ kind, marks }: Pick<FloorOtherJob, "kind" | "mark
   return kind === "not-sent" || marks.some(({ icon }) => icon === "floor-unsent");
 }
 
-export function compareOtherJobs(
+function compareOtherJobs(
   a: { kind: MapKind; dueBookingRow?: true },
   b: { kind: MapKind; dueBookingRow?: true },
 ): number {
@@ -193,12 +182,7 @@ function otherJob(
   };
 }
 
-export function floorJobs(
-  tables: readonly TableState[],
-  now: number,
-  counters: readonly CounterZoneSummary[] = [],
-) {
-  const counterJobs = counterPreparationJobs(counters, now);
+export function floorJobs(tables: readonly TableState[], now: number) {
   const kinds = new Map(tables.map((table) => [table, mapKinds(table, now)]));
   const listed = new Map(tables.map((table) => [table, listedKinds(table, kinds.get(table)!)]));
   const members = new Map<string, TableState[]>();
@@ -243,9 +227,8 @@ export function floorJobs(
     (table) => kinds.get(table)!.includes("free") && !kinds.get(table)!.includes("moving"),
   );
   const nextChange = Math.min(
-    nextJobMinute(counterJobs, now),
     nextJobMinute(other, now),
     ...stations.map((rows) => nextJobMinute(rows, now)),
   );
-  return { stations, other, calm, free, counterJobs, nextChange };
+  return { stations, other, calm, free, nextChange };
 }

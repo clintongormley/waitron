@@ -1178,10 +1178,8 @@ export class TillApp extends LitElement {
   }
   @state() private issuer?: TicketIssuer;
   @state() cloudEmergency?: TillInfo["cloudEmergency"];
-  /** Offers available in the counter's current service zone. Each carries a distinct menu-item ID,
-   * even when two menus offer the same product. Table ordering keeps its own zone-specific set. */
+  /** Counter menus put the default first. Offers of the same product have distinct menu-item IDs. */
   @state() private products: TillProduct[] = [];
-  /** Menus available in the counter's current service zone, default first. */
   @state() private menus: TillZoneMenu[] = [];
   @state() private tableProducts: TillProduct[] = [];
   @state() private tableMenus: TillZoneMenu[] = [];
@@ -3403,7 +3401,7 @@ export class TillApp extends LitElement {
     );
   }
 
-  async #selectCounterZone(zoneId: string, counterFloor = false, fromHistory = false) {
+  async #selectCounterZone(zoneId: string, floor = false, fromHistory = false, parked?: Event) {
     if (!this.#canOpenCounterZone(zoneId)) return;
     const hasItems = this.#counterHasItems;
     if (hasItems || this.#counterOrderInFlight()) {
@@ -3414,7 +3412,7 @@ export class TillApp extends LitElement {
         )
           this.errorKey = undefined;
         if (this.activeTabKey !== "counter" || this.drill !== undefined)
-          this.#onTabSelect("counter", fromHistory, fromHistory, counterFloor);
+          this.#onTabSelect("counter", fromHistory, fromHistory, floor);
         return;
       }
       this.errorKey = hasItems ? "service_zone.basket_active" : "service_zone.order_in_progress";
@@ -3423,7 +3421,7 @@ export class TillApp extends LitElement {
     }
     const request = ++this.#counterOfferRequest;
     if (fromHistory && zoneId === this.counterServiceZoneId) {
-      this.#onTabSelect("counter", true, true, counterFloor);
+      this.#onTabSelect("counter", true, true, floor);
       return;
     }
     const session = this.#operatorSession;
@@ -3452,9 +3450,10 @@ export class TillApp extends LitElement {
       if (context.serviceMode !== "table_tab") this.orderFlow = context.serviceMode;
       this.stage = "order";
       this.collectFlow = undefined;
-      this.#onTabSelect("counter", fromHistory, fromHistory, counterFloor);
+      this.#onTabSelect("counter", fromHistory, fromHistory, floor);
       this.#menuOffers.followDefault();
       this.errorKey = undefined;
+      if (parked && this.activeTabKey === "counter") void this.#loading.onRetrieveOrder(parked);
     } catch (error) {
       if (current()) this.errorKey = zoneLoadError(error);
     }
@@ -9192,6 +9191,7 @@ export class TillApp extends LitElement {
         @device-unauthorized=${() => void this.#onDeviceUnauthorized()}
         @show-expo=${(event: Event) => this.#requestLeave(() => this.#onShowKitchen("expo", event))}
         @park-order=${(event: Event) => void this.#counterPlacement.hold(event)}
+        @open-parked=${(event: CustomEvent<{ zoneId: string }>) => this.#replaceBasket(() => this.#selectCounterZone(event.detail.zoneId, false, false, event))}
         @retrieve-order=${(event: Event) => this.#replaceBasket(() => this.#loading.onRetrieveOrder(event))}
         @discard-order=${(event: Event) => void this.#loading.onDiscardOrder(event)}
         @new-sale=${(event: CustomEvent<{ returnToCounter?: () => void }>) => this.#replaceBasket(() => this.#onNewSale(event.detail?.returnToCounter))}

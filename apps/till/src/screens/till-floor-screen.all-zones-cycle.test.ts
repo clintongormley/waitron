@@ -366,25 +366,13 @@ describe("till-floor-screen: All zones is a page in the zone cycle", () => {
     expect(shown(el)).toBe("z1");
   });
 
-  it("a swipe that starts on the Key, its open sheet or a window leaves All zones open", async () => {
+  it("a swipe that starts in a window leaves All zones open", async () => {
     await resizeTestWindow(1280, 800);
     const el = await mount({
       allZones: true,
       wideFloor: true,
       tables: [{ ...tables[0]!, condition: "needs_clearing" }, ...tables.slice(1)],
     });
-    const key = el.shadowRoot!.querySelector("till-floor-key")!.shadowRoot!;
-    await swipeOn(el, key.querySelector(".button-swatch")!, -120, "mouse");
-    expect(shown(el)).toBe(ALL);
-    await userEvent.click(key.querySelector("[data-floor-key-button]")!);
-    const sheet = key.querySelector("wt-step-sheet")!;
-    await expect.poll(() => sheet.open).toBe(true);
-    for (const part of ["[data-floor-key-title]", '[data-floor-key-group="borders"]'])
-      await swipeOn(el, key.querySelector(part)!, -120, "mouse");
-    expect([shown(el), sheet.open]).toEqual([ALL, true]);
-    await userEvent.keyboard("{Escape}");
-    await expect.poll(() => sheet.open).toBe(false);
-
     (el as unknown as { clearing: TableState | null }).clearing = el.tables[0]!;
     await el.updateComplete;
     const dialog = el.shadowRoot!.querySelector("wt-dialog[open]")!;

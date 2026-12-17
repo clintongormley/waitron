@@ -165,7 +165,7 @@ it("keeps the first job visible in the offline phone list", async ({ onTestFinis
   const el = await mount({
     handheld: true,
     useFloorFooter: true,
-    allZones: true,
+    viewMemory: { read: () => "list", remember: () => {} },
     tablesAnswered: true,
     tables: [table2(3)],
     offlineAt: Date.now(),
@@ -220,7 +220,7 @@ it("blocks keyboard activation of stale table jobs until a fresh read", async ()
   const el = await mount({
     handheld: true,
     useFloorFooter: true,
-    allZones: true,
+    viewMemory: { read: () => "list", remember: () => {} },
     tablesAnswered: true,
     zones: [zone()],
     tables: [table2(3)],
@@ -252,7 +252,7 @@ it("keeps keyboard focus on a table's row when a refresh changes the table's top
   const el = await mount({
     handheld: true,
     useFloorFooter: true,
-    allZones: true,
+    viewMemory: { read: () => "list", remember: () => {} },
     tablesAnswered: true,
     zones: [zone()],
     tables: held([]),
@@ -415,7 +415,7 @@ describe("till-floor-screen's guest count and re-read", () => {
       const el = await mount({
         handheld: true,
         useFloorFooter: true,
-        allZones: true,
+        viewMemory: { read: () => "list", remember: () => {} },
         tablesAnswered: true,
         tables: [table(), table2(0)],
       });

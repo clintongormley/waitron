@@ -7,8 +7,8 @@ import { listedTables, mapTables } from "../state/floor-map.js";
 import { seatsGuests } from "../state/floor-today.js";
 import type { FloorView, FloorViewChoices } from "../state/floor-view-memory.js";
 import { floorZoneMarks, type FloorCollectionChoice, type ZoneJob } from "../widgets/floor-bar.js";
-import { floorOverviewRooms, type OverviewRoom } from "./floor-overview.js";
-import { ALL_ZONES_KEY } from "./floor-zone-paging.js";
+import { floorOverviewRooms } from "./floor-overview.js";
+
 import type { ZonedTable } from "./till-floor-layout-edits.js";
 
 function placedAt(table: TableState, pending: Map<string, TodayPlacement>): TableState {
@@ -21,6 +21,7 @@ function placedAt(table: TableState, pending: Map<string, TodayPlacement>): Tabl
 export interface ZoneOnScreen {
   tabs: ZoneTab[];
   marks: ReadonlyMap<string, ZoneJob>;
+  homeMarks: ReadonlyMap<string, ZoneJob>;
   refusedZone: FloorZone | undefined;
   activeKey: string | undefined;
   planned: boolean;
@@ -30,10 +31,7 @@ export interface ZoneOnScreen {
   listed: TableState[];
   onMap: FloorMapTable[];
   unplaced: TableState[];
-  overviewRooms?: OverviewRoom[];
-  /** All zones' own Map or List; unset on a wide till and where no seating area has a placed table.
-   * `view` stays "list" for All zones either way. */
-  overviewView?: FloorView;
+  overviewRooms?: ZoneTab[];
   collection: FloorCollectionJob[][];
 }
 
@@ -89,7 +87,7 @@ export class FloorZones {
       (zone) => zone.id === options.refusedZoneId && (zone.closed || !seatsGuests(zone)),
     );
     const activeKey = resolveActiveTabKey(options.activeZone, tabs);
-    const marks = floorZoneMarks(options.tables, tabs, options.drawnAt);
+    const { marks, homeMarks } = floorZoneMarks(options.tables, tabs, options.drawnAt);
     const visible = options.tables.filter(
       (table): table is ZonedTable => table.zoneId === activeKey,
     );
@@ -117,18 +115,11 @@ export class FloorZones {
           (activeKey === undefined ? undefined : options.viewMemory?.read(activeKey)) ??
           (onMap.length > 0 ? "map" : "list"));
     const overviewRooms =
-      options.showAllZones && roomKeys !== null
-        ? floorOverviewRooms(tabs, roomKeys, options.tables, options.drawnAt)
-        : undefined;
-    const overviewView =
-      !options.wideFloor && overviewRooms?.some(({ tables }) => tables.length > 0)
-        ? (options.viewOverride.get(ALL_ZONES_KEY) ??
-          options.viewMemory?.read(ALL_ZONES_KEY) ??
-          "map")
-        : undefined;
+      options.showAllZones && roomKeys !== null ? floorOverviewRooms(tabs, roomKeys) : undefined;
     this.#zone = {
       tabs,
       marks,
+      homeMarks,
       refusedZone,
       activeKey,
       planned,
@@ -137,8 +128,7 @@ export class FloorZones {
       listed,
       onMap,
       unplaced,
-      overviewRooms: options.wideFloor || overviewView === "map" ? overviewRooms : undefined,
-      overviewView,
+      overviewRooms,
       // Only the station screen reads notSent, which needs the whole of floorJobs.
       collection: options.collectionStation
         ? floorJobs(listedTables(roomTables), options.drawnAt).stations

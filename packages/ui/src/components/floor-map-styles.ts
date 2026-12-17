@@ -2,6 +2,8 @@ import { css } from "lit";
 
 export const floorMapStyles = css`
   :host {
+    --wt-floor-pencil-size: calc(var(--wt-space-1) * 6.5);
+    --wt-floor-pencil-icon: var(--wt-font-size-md);
     display: block;
     position: relative;
     isolation: isolate;
@@ -211,22 +213,21 @@ export const floorMapStyles = css`
   [part="unsent"] {
     z-index: 1;
     left: auto;
-    --pencil-size: var(--wt-floor-pencil-size, calc(var(--wt-space-1) * 6.5));
-    --pencil-clearance: calc(var(--pencil-size) / 2 + var(--wt-space-3) / 2);
+    --pencil-clearance: calc(var(--wt-floor-pencil-size) / 2 + var(--wt-space-3) / 2);
     --pencil-inset: min(0px, 50% - var(--pencil-clearance));
     top: var(--pencil-inset);
     right: var(--pencil-inset);
     transform: translate(50%, -50%);
-    width: var(--pencil-size);
-    height: var(--pencil-size);
+    width: var(--wt-floor-pencil-size);
+    height: var(--wt-floor-pencil-size);
     background-color: var(--wt-color-surface);
     border-color: var(--wt-color-field-line);
     color: var(--wt-color-text);
     font-size: var(--wt-font-size-sm);
   }
   [part="unsent"] wt-icon {
-    width: var(--wt-floor-pencil-icon, var(--wt-font-size-md));
-    height: var(--wt-floor-pencil-icon, var(--wt-font-size-md));
+    width: var(--wt-floor-pencil-icon);
+    height: var(--wt-floor-pencil-icon);
   }
   [part="unsent"][data-round] {
     --pencil-inset: min(14.645%, 50% - var(--pencil-clearance));

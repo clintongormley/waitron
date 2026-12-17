@@ -159,14 +159,6 @@ async function allZones(
   return { el, root, controls, dots: zoneDots(), arrow };
 }
 
-/** Presses the bar's List button, as a phone's All zones opens on Map. */
-async function chooseList(el: TillApp): Promise<void> {
-  const button = shell(el).shadowRoot!.querySelector("[data-view-toggle]")!;
-  expect(button.textContent?.trim()).toBe("List");
-  await userEvent.click(button);
-  await floor(el)!.updateComplete;
-}
-
 const box = (element: Element) => element.getBoundingClientRect();
 const sides = ["previous", "next"] as const;
 
@@ -174,13 +166,14 @@ for (const [width, height] of [
   [390, 844],
   [360, 640],
 ] as const) {
-  it(`at ${width}×${height} All zones' rows run edge to edge and its arrows stay at the ends of the dots line, clear of every row`, async () => {
+  it(`at ${width}×${height} All zones' rows keep their margins and its arrows stay at the ends of the dots line, clear of every row`, async () => {
     const { el, root, controls, dots, arrow } = await allZones(width, height, longList);
-    await chooseList(el);
-    const rows = [...root.querySelectorAll(".floor-job, .floor-job-tables")];
-    expect(rows.length).toBeGreaterThan(40);
+    const rows = [...root.querySelectorAll("[data-floor-overview-zone]")];
+    expect(rows).toHaveLength(3);
     const scroller = controls.querySelector<HTMLElement>("main.body")!;
-    expect(scroller.scrollHeight).toBeGreaterThan(2 * scroller.clientHeight);
+    const extra = document.createElement("div");
+    extra.style.height = "1800px";
+    root.querySelector("[data-floor-overview]")!.prepend(extra);
     const bar = box(controls.querySelector("[data-floor-bar]")!);
     const places = () =>
       sides.map((side) => {
@@ -195,10 +188,9 @@ for (const [width, height] of [
       expect(scroller.scrollTop > 0).toBe(end === "bottom");
       expect(places()).toEqual(atTop);
       for (const row of rows) {
-        expect([box(row).left, box(row).right]).toEqual([0, width]);
+        expect([box(row).left, box(row).right]).toEqual([16, scroller.clientWidth - 16]);
       }
-      const visibleRows = rows.filter((row) => box(row).top < box(scroller).bottom);
-      expect(visibleRows.length).toBeGreaterThan(5);
+
       for (const { top } of atTop) expect(box(scroller).bottom).toBeLessThanOrEqual(top);
     }
     expect(box(rows.at(-1)!).bottom).toBeLessThanOrEqual(atTop[0]!.top);
@@ -265,15 +257,16 @@ it("draws the icons of All zones' arrows in the muted text colour", async () => 
   }
 });
 
-it("at 390 px a quiet All zones gives its one sentence the page's width, less its own margins", async () => {
-  const { el, root } = await allZones(390, 844, [
+it("at 390 px a quiet All zones gives each room its free count", async () => {
+  const { root } = await allZones(390, 844, [
     ...free,
     ...[4, 5, 6].map((at) => tableIn("z1", at, { shortName: String(at) })),
   ]);
-  await chooseList(el);
-  const sentence = root.querySelector("[data-floor-calm] p")!;
-  expect(sentence.textContent?.trim()).toBe("0 tables seated, nothing needed. 6 tables free.");
-  expect([box(sentence).left, box(sentence).right]).toEqual([16, 390 - 16]);
+  expect(
+    [...root.querySelectorAll("[data-floor-overview-zone]")].map(
+      (row) => row.shadowRoot!.querySelector('[part="hint"]')?.textContent,
+    ),
+  ).toEqual(["4 free", "1 free", "1 free"]);
 });
 
 it("at 1280 px All zones draws its dots and no arrows", async () => {
@@ -787,7 +780,7 @@ for (const [width, height] of [
   [390, 844],
   [360, 640],
 ] as const) {
-  it(`at ${width}×${height} All zones' map cards, blocks and counter cards sit 16 px from the screen's edges`, async () => {
+  it(`at ${width}×${height} All zones' room and counter rows sit 16 px from the screen's edges`, async () => {
     const far = {
       ...free[1]!.today!,
       placement: { ...free[1]!.today!.placement!, x: 90 },
@@ -798,30 +791,16 @@ for (const [width, height] of [
       [...free, tableIn("z2", 4, { today: far })],
       ["c1"],
     );
-    await vi.waitFor(() =>
-      expect(
-        ["z1", "z2", "z3"].map((id) => {
-          const card = root.querySelector(`[data-floor-overview-zone="${id}"]`)?.closest("article");
-          return [
-            card?.querySelector("wt-floor-map") != null,
-            card?.hasAttribute("data-overview-block"),
-          ];
-        }),
-      ).toEqual([
-        [true, false],
-        [false, true],
-        [true, false],
-      ]),
-    );
-    const cards = [...root.querySelectorAll(".overview-room, .floor-counter-card")];
+    const cards = [...root.querySelectorAll("[data-floor-overview] wt-choice-tile")];
     expect(cards).toHaveLength(4);
     // Where a scrollbar takes room, as in Chromium on Linux, the page ends where that room starts.
     const pageWidth = controls.querySelector<HTMLElement>("main.body")!.clientWidth;
     expect([width, width - 15]).toContain(pageWidth);
     for (const card of cards)
       expect([box(card).left, box(card).right]).toEqual([16, pageWidth - 16]);
-    expect(box(root.querySelector("till-floor-key")!).right).toBeCloseTo(pageWidth - 16);
-    for (const [at, card] of cards.slice(1).entries())
-      expect(box(card).top - box(cards[at]!).bottom).toBeCloseTo(16);
+    const rooms = root.querySelectorAll("[data-floor-overview-zone]");
+    expect(box(cards[0]!).height).toBe(56);
+    expect(box(rooms[0]!).height).toBe(56);
+    expect(box(rooms[1]!).top - box(rooms[0]!).bottom).toBeCloseTo(8);
   });
 }

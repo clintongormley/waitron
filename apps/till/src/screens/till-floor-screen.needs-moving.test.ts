@@ -179,6 +179,25 @@ async function toList(el: TillFloorScreen): Promise<void> {
   );
 }
 
+async function openRoomFromHome(el: TillFloorScreen): Promise<void> {
+  Object.assign(el, {
+    allZones: true,
+    tablesAnswered: true,
+    useFloorFooter: true,
+    viewMemory: { read: () => "list", remember: () => {} },
+    setAllZones: (all: boolean) => {
+      el.allZones = all;
+    },
+  });
+  await el.updateComplete;
+  const room = el.shadowRoot!.querySelector<HTMLElement>('[data-floor-overview-zone="z1"]')!;
+  expect(room).toHaveProperty("hint", t("floor.job_move"));
+  expect(room.dataset.mark).toBe("moving");
+  expect(el.shadowRoot!.querySelector("[data-floor-job-list]")).toBeNull();
+  await userEvent.click(room);
+  await el.updateComplete;
+}
+
 async function refuseMarkMoved(el: TillFloorScreen): Promise<void> {
   await tap(el, "t3");
   moveDialog(el)!.querySelector<HTMLElement>("[data-mark-moved]")!.click();
@@ -276,17 +295,11 @@ describe("till-floor-screen: a table that needs moving", () => {
 
   it.each([
     ["one zone", false],
-    ["All zones", true],
+    ["the room opened from All zones", true],
   ] as const)("is not counted or listed as free in %s", async (_where, allZones) => {
     const api = stubApi();
     const el = await mount([moving("t3", 12), planned("t4", 30), planned("t5", 50)], api);
-    if (allZones)
-      Object.assign(el, {
-        allZones,
-        tablesAnswered: true,
-        useFloorFooter: true,
-        viewMemory: { read: () => "list", remember: () => {} },
-      });
+    if (allZones) await openRoomFromHome(el);
     else await toList(el);
     await vi.waitFor(() => expect(row(el, "t3")).not.toBeNull());
     expect(el.shadowRoot!.querySelector("wt-floor-map")).toBeNull();
@@ -305,16 +318,10 @@ describe("till-floor-screen: a table that needs moving", () => {
   });
 
   it.each([false, true])(
-    "leaves no free group when nothing else is free (All zones: %s)",
+    "leaves no free group when nothing else is free (opened from All zones: %s)",
     async (allZones) => {
       const el = await mount([moving("t3", 12)]);
-      if (allZones)
-        Object.assign(el, {
-          allZones,
-          tablesAnswered: true,
-          useFloorFooter: true,
-          viewMemory: { read: () => "list", remember: () => {} },
-        });
+      if (allZones) await openRoomFromHome(el);
       else await toList(el);
       await vi.waitFor(() => expect(row(el, "t3")).not.toBeNull());
 

@@ -1,7 +1,7 @@
 import { css, unsafeCSS } from "lit";
 import { menuSheetSectionHeadingStyles } from "@waitron/ui";
 import { floorZonePagingStyles } from "../screens/floor-zone-paging.js";
-import { PHONE_WIDTH, POS_WIDE } from "./chooser-styles.js";
+import { LANDSCAPE_PHONE, PHONE_WIDTH, POS_WIDE } from "./chooser-styles.js";
 import { floorMenuLayerStyles } from "./floor-menu-layers.js";
 import { floorZoneDotStyles } from "./floor-zone-dot.js";
 import { screenMenuIconStyles } from "./screen-menu-icon.js";
@@ -70,11 +70,6 @@ export const floorToastStyles = css`
   till-shell:has(> till-floor-screen[data-floor-job-list]) {
     --wt-floor-job-list-margin: calc(-1 * var(--wt-page-padding, 0px));
   }
-  /* A scrollbar that takes room would narrow the cards, and a narrower card can turn its map into a
-     block, which ends the scrolling: without this the two repeat for ever. */
-  till-shell:has(> till-floor-screen[data-floor-overview-map]) {
-    --till-body-scrollbar-gutter: stable;
-  }
   .submitted-toast {
     position: fixed;
     left: calc(var(--till-floor-refusal-left, var(--till-foot-left, 0px)) + var(--wt-space-3));
@@ -97,7 +92,7 @@ export const floorScreenLayoutStyles = css`
     --floor-map-radius: var(--wt-radius-md);
   }
   wt-floor-map,
-  :is(.map, .overview-stack) [data-transfer-job] {
+  :is(.map, [data-all-zones-paging]) [data-transfer-job] {
     border-radius: var(--floor-map-radius);
     outline: 1px solid var(--wt-color-border);
     outline-offset: -1px;
@@ -127,7 +122,7 @@ export const floorScreenLayoutStyles = css`
     inset-inline-end: var(--wt-space-2);
     z-index: 1;
   }
-  :is(.map, .overview-stack) > .transfer-jobs {
+  :is(.map, [data-all-zones-paging]) > .transfer-jobs {
     display: grid;
     gap: var(--wt-space-3);
   }
@@ -146,6 +141,12 @@ export const floorScreenLayoutStyles = css`
 export const floorBarStyles = css`
   ${floorZonePagingStyles}
   ${floorMenuLayerStyles}
+  @media not all and ${unsafeCSS(LANDSCAPE_PHONE)} {
+    .shell:has(> [data-room-title]) > .region {
+      margin-block-start: calc(-1 * var(--wt-page-padding, 0px));
+      margin-inline: calc(-1 * var(--wt-page-padding, 0px));
+    }
+  }
   .floor-controls {
     container-type: inline-size;
     display: flex;
