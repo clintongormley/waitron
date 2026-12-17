@@ -1,4 +1,5 @@
-import { DialogEntryHistory, type UrlStateController } from "@waitron/ui";
+import { DialogEntryHistory } from "./dialog-entry-history.js";
+import type { UrlStateController } from "./url-state.js";
 
 export class ItemAddress {
   readonly #entry: DialogEntryHistory;

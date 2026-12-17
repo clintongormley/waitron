@@ -13,6 +13,7 @@ import "./venue-operations-screen.js";
 import { OpeningHoursApi } from "./opening-hours-client.js";
 import "./opening-hours-screen.js";
 import "./periods-list.js";
+import type { FloorPlansScreen } from "./floor-plans-screen.js";
 import "./floor-plans-screen.js";
 import { ModelWatches } from "./model-watch.js";
 import { QUERY_DEPENDENCIES } from "./live-queries.js";
@@ -146,9 +147,12 @@ export const VENUE_SERVICE_DASHBOARD: DashboardContribution & DashboardFurtherSc
       },
       create(ctx) {
         const api = new VenueServiceApi(ctx.request, ctx.liveData);
+        const screen = createRef<FloorPlansScreen>();
         return {
+          blocksNavigation: () => screen.value?.blocksNavigation() ?? false,
           render: (readOnly = false) =>
             html`<dashboard-floor-plans-screen
+              ${ref(screen)}
               .api=${api}
               .readOnly=${readOnly}
             ></dashboard-floor-plans-screen>`,

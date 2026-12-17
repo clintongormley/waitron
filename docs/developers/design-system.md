@@ -472,6 +472,10 @@ For a text link inside a Dashboard table cell, add `tableTextLinkStyles` from `@
 screen styles and place `part="table-text-link"` on the anchor. It applies the primary text colour
 and keyboard focus ring. The screen sets the underline and target size to suit the link's design.
 
+For a dashboard window over a list, pass the URL controller, screen and child key to
+[`ItemAddress`](../../packages/ui/src/item-address.ts). Read `id` when navigation changes.
+Call `open(id)` for a click, `close(id)` when the window closes and `clear(id)` for an invalid link.
+
 Use `itemEditLink` from `@waitron/ui` for Edit links in the menu. Pass `href` for the item’s address
 and `open` for the in-place action. The handler receives the anchor on a plain click.
 Pass `className` for card styles and `data` with optional `shift`, `slot` and `kind` for the matching `data-*` attributes.

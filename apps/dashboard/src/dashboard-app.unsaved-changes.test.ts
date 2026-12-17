@@ -2412,3 +2412,91 @@ it("keeps a Rename draft on Back, discards it and reopens saved details on Forwa
   await expect.poll(() => location.pathname).toBe(address);
   await expect.poll(() => field()?.value).toBe("Lunch");
 });
+
+async function editFloorPlanName(save = async () => {}) {
+  const m = await mount(
+    {
+      getMe: async () => ({
+        personId: "p1",
+        displayName: "Ada",
+        email: "ada@example.com",
+        roleIds: ["manager"],
+        locale: "en-GB",
+        venueLocale: "en-GB",
+        sessionDefault: "en-GB",
+        venueName: "Venue",
+        permissions: ["venue.view", "venue.configure"],
+        modules: ["venue-service"],
+      }),
+    },
+    async (url, method) => {
+      if (url === "/management-api/venue-service/floor-plan-sets")
+        return {
+          departments: [
+            {
+              id: "bar",
+              name: "Bar",
+              zones: [{ id: "inside", name: "Inside", tableCount: 1 }],
+              sets: [
+                {
+                  id: "one",
+                  name: "Lunch",
+                  isDefault: true,
+                  usedBy: [],
+                  layouts: [{ zoneId: "inside", onPlan: 1, spare: 0 }],
+                },
+              ],
+            },
+          ],
+        } as never;
+      if (method === "PATCH" && url.endsWith("/floor-plan-sets/one"))
+        return (await save()) as never;
+      throw new Error(url);
+    },
+  );
+  const address = "/floor-plans/rename/one";
+  await navigationGuardFor(window)!.write("/floor-plans");
+  await navigationGuardFor(window)!.write(address);
+  const form = () =>
+    m.app
+      .shadowRoot!.querySelector("dashboard-floor-plans-screen")
+      ?.shadowRoot?.querySelector("dashboard-floor-plan-set-dialog")?.shadowRoot;
+  const field = () => form()?.querySelector('[name="name"]')?.shadowRoot?.querySelector("input");
+  await expect.poll(() => field()?.value).toBe("Lunch");
+  await userEvent.fill(field()!, "New lunch");
+  return { m, address, field, form };
+}
+
+it("blocks Back while saving a floor plan set name", async () => {
+  const pending = Promise.withResolvers<void>();
+  const save = vi.fn(() => pending.promise);
+  const { m, address, form } = await editFloorPlanName(save);
+  await userEvent.click(form()!.querySelector<HTMLElement>('[data-test="save-set"]')!);
+  await expect.poll(() => save.mock.calls.length).toBe(1);
+  const popped = new Promise<void>((resolve) =>
+    window.addEventListener("popstate", () => resolve(), { once: true }),
+  );
+  history.back();
+  await popped;
+  await expect.poll(() => location.pathname).toBe(address);
+  await m.question.updateComplete;
+  expect(m.question.open).toBe(false);
+  pending.resolve();
+  await expect.poll(() => location.pathname).toBe("/floor-plans");
+});
+
+it("keeps a floor plan name on Back, discards it and restores the saved name on Forward", async () => {
+  const { m, address, field } = await editFloorPlanName();
+  history.back();
+  await expect.poll(() => m.question.open).toBe(true);
+  await choose(m, "keep");
+  expect(location.pathname).toBe(address);
+  expect(field()?.value).toBe("New lunch");
+  history.back();
+  await expect.poll(() => m.question.open).toBe(true);
+  await choose(m, "discard");
+  await expect.poll(() => location.pathname).toBe("/floor-plans");
+  history.forward();
+  await expect.poll(() => location.pathname).toBe(address);
+  await expect.poll(() => field()?.value).toBe("Lunch");
+});

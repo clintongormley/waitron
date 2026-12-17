@@ -1,3 +1,4 @@
+import { ItemAddress } from "@waitron/ui/src/item-address.js";
 import { ListRefusalActions } from "@waitron/ui/src/list-refusal-actions.js";
 import { LitElement, css, html, nothing, unsafeCSS } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
@@ -6,6 +7,9 @@ import { repeat } from "lit/directives/repeat.js";
 import { styleMap } from "lit/directives/style-map.js";
 import {
   CALENDAR_COLOUR_TOKENS,
+  encodePathSegment,
+  itemEditLink,
+  UrlStateController,
   rowActionTail,
   rowLinkChevron,
   baseStyles,
@@ -333,16 +337,69 @@ export class FloorPlansScreen extends LitElement {
   @state() private confirmingDefault?: SetTarget;
   @state() private defaultError = "";
   @state() private deleting?: Deletion;
-  @state() private actionError?: { departmentId: string; message: string };
+  @state() private actionError?: { departmentId?: string; message: string };
   // The heading wrapper comes first for Close focus. Its siblings carry the list actions.
-  readonly #refusals = new ListRefusalActions(this, "section:has(.list-refusal) > *", () => {
-    this.actionError = undefined;
-  });
-  private refusal(department: Department, slot?: string) {
-    return this.actionError?.departmentId === department.id
+  readonly #refusals = new ListRefusalActions(
+    this,
+    ":is(section:has(.list-refusal), .list-refusal ~ section) > *",
+    () => {
+      this.actionError = undefined;
+    },
+  );
+  private refusal(department?: Department, slot?: string) {
+    return this.actionError && this.actionError.departmentId === department?.id
       ? this.#refusals.render(this.actionError.message, t("venue.close_notice"), slot)
       : nothing;
   }
+  readonly #url = new UrlStateController(this, () => this.restoreRename(), {
+    basePath: "",
+    primary: "dashboard",
+    children: { "floor-plans": { rename: "rename" } },
+  });
+  readonly #rename = new ItemAddress(this.#url, "floor-plans", "rename");
+  #pendingRename?: Promise<void>;
+  blocksNavigation() {
+    return this.#pendingRename ?? false;
+  }
+
+  private restoreRename() {
+    const id = this.#rename.id;
+    if (this.editing?.mode === "rename") {
+      if (this.editing.set?.id === id) return;
+      this.editing = undefined;
+    }
+    if (id === null || !this.model) return;
+    if (this.editing || this.confirmingDefault || this.deleting || this.busy) {
+      void this.#rename.clear(id);
+      return;
+    }
+    const department = this.model.departments.find((d) => d.sets.some((set) => set.id === id));
+    const set = department?.sets.find((set) => set.id === id);
+    if (!this.readOnly && department?.zones.length && set) {
+      this.edit("rename", department, set);
+      return;
+    }
+    this.actionError = {
+      message: t(
+        this.readOnly
+          ? "floor_plans.rename_not_allowed"
+          : set
+            ? "floor_plans.no_service_zones"
+            : "floor_plans.set_gone",
+      ),
+    };
+    void this.#rename.clear(id);
+  }
+
+  private async closeEdit() {
+    const id = this.editing?.mode === "rename" && this.editing.set?.id;
+    this.editing = undefined;
+    if (id) {
+      await this.updateComplete;
+      void this.#rename.close(id);
+    }
+  }
+
   private detach?: () => void;
 
   override connectedCallback() {
@@ -354,7 +411,9 @@ export class FloorPlansScreen extends LitElement {
     this.detach = this.api.watchFloorPlanSets(
       (model) => {
         this.stopFirstRead?.();
+        const first = !this.model;
         this.model = model;
+        if (first) this.restoreRename();
         if (this.deleting && !this.liveSet(model, this.deleting)) this.deleting = undefined;
         if (this.confirmingDefault) {
           const live = this.liveSet(model, this.confirmingDefault);
@@ -608,12 +667,14 @@ export class FloorPlansScreen extends LitElement {
         actions: t("venue.actions"),
       })}
     >
-      <wt-button
-        icon="menu-rename"
-        data-test="rename-set"
-        @click=${() => this.edit("rename", department, set)}
-        >${t("floor_plans.rename")}</wt-button
-      >
+      ${itemEditLink({
+        test: "rename-set",
+        icon: "menu-rename",
+        content: t("floor_plans.rename"),
+        href: `/floor-plans/rename/${encodePathSegment(set.id)}`,
+        disabled: this.busy,
+        open: () => void this.#rename.open(set.id).then(() => this.restoreRename()),
+      })}
       <wt-button
         icon="menu-copy"
         data-test="copy-set"
@@ -831,15 +892,16 @@ export class FloorPlansScreen extends LitElement {
           ...(detail.fromSetId === undefined ? {} : { fromSetId: detail.fromSetId }),
         });
       else if (detail.mode === "rename")
-        await this.api.renameFloorPlanSet(detail.setId, detail.name);
+        await (this.#pendingRename = this.api.renameFloorPlanSet(detail.setId, detail.name));
       else await this.api.copyFloorPlanSet(detail.setId, detail.name);
     } catch (error) {
       if (this.editing === editing) dialog.refusal = refusalOf(error);
       return;
     } finally {
+      this.#pendingRename = undefined;
       this.busy = false;
     }
-    if (this.editing === editing && dialog.commitSubmitted()) this.editing = undefined;
+    if (this.editing === editing && dialog.commitSubmitted()) void this.closeEdit();
     this.api.rereadFloorPlanSets();
   }
 
@@ -864,7 +926,7 @@ export class FloorPlansScreen extends LitElement {
         @floor-plan-set-save=${(event: CustomEvent<FloorPlanSetSave>) => void this.save(event)}
         @floor-plan-set-close=${(event: Event) => {
           event.stopPropagation();
-          if (this.editing === editing && !this.busy) this.editing = undefined;
+          if (this.editing === editing && !this.busy) void this.closeEdit();
         }}
       ></dashboard-floor-plan-set-dialog>`,
     );
@@ -906,6 +968,7 @@ export class FloorPlansScreen extends LitElement {
             </div>`
           : nothing
       }
+      ${this.refusal()}
       ${
         model && this.#layout.narrow !== undefined
           ? model.departments.length

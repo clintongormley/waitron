@@ -42,7 +42,7 @@ Watch each new check fail first, then rerun the whole file.
    open the addressed set across departments. Preserve edits on refresh. Clear the Rename
    address if another window is open. For an invalid link, return to the list keeping query and
    fragment and show one dismissible floating refusal below the headings. Reuse #6372’s
-   ListRefusalActions and leave its Make default errors beside the action. Test direct opening
+   ListRefusalActions and leave its Make default errors beside the action. Both refusals share one actionError so each replaces the other. Test this, direct opening
    and each refusal. Use these strings in `strings.ts` with Galician equivalents.
    - Deleted, reuse `floor_plans.set_gone` — “This set no longer exists.” / “Este conjunto ya no existe.”
    - No table-service zones — “This department has no table-service zones.” / “Este departamento no tiene zonas con servicio en mesa.”
