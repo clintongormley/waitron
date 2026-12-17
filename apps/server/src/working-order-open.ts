@@ -136,6 +136,7 @@ export async function createOpenOrder(
     copyServiceContextFrom?: string;
     receiptLocale?: string;
     creditedTo?: string;
+    parkedBy?: string;
     invalidMakeAt?: "ignore";
     lateSend?: LateSendConfirmation;
     /** The way the till showed; refused `order.dining_fixed` where the department sells otherwise. */
@@ -267,6 +268,8 @@ export async function createOpenOrder(
     billName: placement.billName ?? null,
     status: "open",
     openedAt,
+    parkedAt: placement.parkedBy ? openedAt : null,
+    parkedBy: placement.parkedBy,
     // Read under the write lock, which the close-of-day job's release stamp also takes.
     trustedOpenedAt: cfg.clockUnconfirmed?.() === true ? null : openedAt,
     invoiceType: recipient === null ? "F2" : "F1",
@@ -337,6 +340,7 @@ export async function parkOrder(
           kitchenNote: req.kitchenNote,
           zoneId: req.zoneId,
           creditedTo: req.operatorId,
+          parkedBy: req.operatorId,
           lateSend: req.lateSend,
           zoneConfirmation: req.zoneConfirmation,
           dining: req.dining,

@@ -1332,8 +1332,9 @@ describe("picking a Counter zone while the basket has lines or an order is in fl
     expect(counter(el)!.selectedServiceZoneId).toBe("bar");
   });
 
-  it("returns from Floor to the counter with the basket's lines kept, and one Back reaches the floor", async () => {
-    const { el, api } = await mount(selection(["bar", "shop", "room"], "bar"));
+  it("parks once on leaving for Floor, returns to an empty counter, and one Back reaches the floor", async () => {
+    const parkOrder = vi.fn().mockResolvedValue({ orderNumber: 51 });
+    const { el, api } = await mount(selection(["bar", "shop", "room"], "bar"), { parkOrder });
     const store = counter(el)!.store!;
     store.addProduct(counter(el)!.products[0]!, "1");
     emit(shell(el), "screen-select", { screen: "floor" });
@@ -1354,9 +1355,10 @@ describe("picking a Counter zone while the basket has lines or an order is in fl
     }
     expect(location.pathname).toBe("/app/tabs/counter/zone/bar");
     expect(counter(el)!.store).toBe(store);
-    expect(store.lines).toHaveLength(1);
+    expect(store.lines).toHaveLength(0);
+    expect(parkOrder).toHaveBeenCalledOnce();
     expect(alert(el)).toBeNull();
-    expect(api.listZoneOffers).not.toHaveBeenCalled();
+    expect(api.listZoneOffers).toHaveBeenCalledExactlyOnceWith("bar");
     expect(page.getByRole("button", { name: "Bar", exact: true }).query()).not.toBeNull();
 
     await browserBack(el);
@@ -1369,9 +1371,10 @@ describe("picking a Counter zone while the basket has lines or an order is in fl
     expect(location.pathname).toBe("/app/tabs/counter");
     await vi.waitFor(() => expect(counter(el)).not.toBeNull());
     expect(counter(el)!.store).toBe(store);
-    expect(store.lines).toHaveLength(1);
+    expect(store.lines).toHaveLength(0);
+    expect(parkOrder).toHaveBeenCalledOnce();
     expect(alert(el)).toBeNull();
-    expect(api.listZoneOffers).not.toHaveBeenCalled();
+    expect(api.listZoneOffers).toHaveBeenCalledExactlyOnceWith("bar");
     expect(page.getByRole("button", { name: "Bar", exact: true }).query()).not.toBeNull();
   });
 
@@ -1389,7 +1392,7 @@ describe("picking a Counter zone while the basket has lines or an order is in fl
     await vi.waitFor(() => expect(counter(el)?.store?.id).toBe(heldOrder.id));
   });
 
-  it("leaves a retrieved order out of Parked on All zones", async () => {
+  it("returns a retrieved order to Parked on All zones once", async () => {
     const { el } = await mount(selection(["bar", "room"], "bar"), {
       listWorkingOrders: vi
         .fn()
@@ -1408,7 +1411,7 @@ describe("picking a Counter zone while the basket has lines or an order is in fl
         [...floor.shadowRoot!.querySelectorAll("[data-parked]")].map((row) =>
           row.getAttribute("data-parked"),
         ),
-      ).toEqual([parkedOrder.id]),
+      ).toEqual([parkedOrder.id, heldOrder.id]),
     );
   });
 
@@ -3916,6 +3919,7 @@ describe("a handheld's zones", () => {
       }));
       drafts.bills.add(table.party.openingBillId);
       const { el } = await mount(selection(["bar", "room", "garden"], "bar"), {
+        parkOrder: vi.fn().mockResolvedValue({ orderNumber: 51 }),
         listZones: vi.fn().mockResolvedValue(orderedFloorZones),
         getTablesState: vi.fn().mockResolvedValue([table]),
         getTabLines: vi.fn().mockResolvedValue({ lines: [], revision: 0 }),
@@ -3925,10 +3929,12 @@ describe("a handheld's zones", () => {
         saveDraft: drafts.saveDraft,
         submitDraft: drafts.submitDraft,
       });
-      counter(el)!.store.addProduct(counter(el)!.products[0]!, "1");
+      const { store, products } = counter(el)!;
+      store.addProduct(products[0]!, "1");
       await vi.waitFor(() => expect(zoneChooser(el)).toBeNull());
       shell(el).dispatchEvent(new CustomEvent("select-floor-zone", { detail: "room" }));
       await vi.waitFor(() => expect(floor(el)?.tables.map((row) => row.id)).toEqual([table.id]));
+      store.addProduct(products[0]!, "1");
       floor(el).dispatchEvent(
         new CustomEvent("open-table", {
           detail: { tableId: table.id, seated: true },

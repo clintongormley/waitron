@@ -1,7 +1,13 @@
 import "./errors.js";
 import { refuseReopenedBills } from "./reopened-party-guard.js";
 import { withIssuanceTransaction } from "@waitron/core";
-import { type Database, withTransaction, workingOrders, type Transaction } from "@waitron/db";
+import {
+  type Database,
+  nowIso,
+  withTransaction,
+  workingOrders,
+  type Transaction,
+} from "@waitron/db";
 import type { ClosedZoneConfirmation } from "@waitron/module";
 import {
   AppError,
@@ -11,7 +17,7 @@ import {
   normalisePartyName,
   subtractDecimal,
 } from "@waitron/shared";
-import { eq } from "drizzle-orm";
+import { and, eq, isNotNull, isNull } from "drizzle-orm";
 import { type OrderEditAuthority, requireOrderBillEditor } from "./bill-editing.js";
 import { issueIfFullyPaid } from "./bill-payment-settlement.js";
 import { refuseBillHoldingMoney } from "./bill-payment-rows.js";
@@ -116,10 +122,35 @@ export async function updateHeldOrder(
   return withIssuanceTransaction(deps.db, async (tx) => {
     await requireEconomicWrite(tx, cfg, deps.admission);
     const { revision, changed, at } = await saveHeldOrderIn(tx, cfg, id, req, attendance);
+    if (changed && req.operatorId) {
+      await tx
+        .update(workingOrders)
+        .set({ parkedBy: req.operatorId, parkedAt: nowIso() })
+        .where(
+          and(
+            eq(workingOrders.id, id),
+            isNull(workingOrders.partyId),
+            isNotNull(workingOrders.parkedAt),
+          ),
+        );
+    }
     const invoice =
       issue === undefined
         ? null
-        : await issueIfFullyPaid(tx, issue.fiscal, issue.saleCfg, id, req.operatorId);
+        : await issueIfFullyPaid(
+            tx,
+            issue.fiscal,
+            issue.saleCfg,
+            id,
+            req.operatorId,
+            issue.automatic
+              ? {
+                  beforeClosing: async () => {
+                    throw new AppError("working_order.automatic_settlement", {});
+                  },
+                }
+              : undefined,
+          );
     if (changed) await captureOrderEdit(tx, attendance, id, req.operatorId, revision, "save", at);
     return issue === undefined ? revision : { revision, ...(invoice === null ? {} : { invoice }) };
   });

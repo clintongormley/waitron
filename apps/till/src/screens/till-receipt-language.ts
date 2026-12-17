@@ -82,6 +82,10 @@ export class TillReceiptLanguage {
     this.host.requestUpdate();
   }
 
+  hasUnsavedChoice(id: string): boolean {
+    return this.#choice?.orderId === id && !this.#choice.saved;
+  }
+
   chosen(orderId: string): string | undefined {
     const choice = this.#choice;
     return choice?.orderId === orderId ? choice.language : undefined;

@@ -1,3 +1,4 @@
+import { parkedDetail, parkedRowStyles } from "./parked-row.js";
 import { actionChoiceStyles } from "@waitron/ui/src/components/wt-row-actions.js";
 import { repeat } from "lit/directives/repeat.js";
 import {
@@ -45,6 +46,7 @@ export class TillHeldOrders extends LitElement {
     orderNumberStyles,
     actionChoiceStyles,
     counterListRowStyles,
+    parkedRowStyles,
   ];
 
   @property({ type: Boolean }) ready = false;
@@ -146,6 +148,7 @@ export class TillHeldOrders extends LitElement {
               ? { outstanding: parked ? order.outstanding : amountToPay(order.outstanding) }
               : {}),
           }),
+      ...(parked && !this.ready ? { detail: parkedDetail(order, this.now) } : {}),
       preparationTiming: this.ready ? undefined : order.preparationTiming,
       minutesSince: this.ready ? (order.readyAt ?? order.sentAt ?? null) : (order.sentAt ?? null),
       unpaid: !parked && !this.ready,

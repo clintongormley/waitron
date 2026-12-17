@@ -4623,8 +4623,9 @@ describe("till-app logout while a request is waiting for the server", () => {
     const parkOrder = vi
       .fn()
       .mockRejectedValueOnce({ code: "station.no_replacement" })
-      .mockResolvedValue(undefined);
+      .mockResolvedValue({ id: "wo-1", orderNumber: 5 });
     const { el } = await mountApp({
+      placeOrder: vi.fn(),
       parkOrder,
       askSaleDeadEnds: vi.fn(() => new Promise((resolve) => (answerDeadEnds = resolve))),
     });
@@ -4634,12 +4635,19 @@ describe("till-app logout while a request is waiting for the server", () => {
     await flush(el);
     expect(answerDeadEnds).toBeTypeOf("function");
 
+    expect(parkOrder).toHaveBeenCalledOnce();
     emit(shell(el)!, "logout");
     await flush(el);
+    expect(parkOrder).toHaveBeenCalledTimes(2);
+    expect(parkOrder.mock.calls[0]![0]).toMatchObject({ label: "Later" });
+    expect(parkOrder.mock.calls[1]![0].label).toBeUndefined();
     answerDeadEnds({ sends: false, deadEnds: [] });
     await flush(el);
 
-    expect(parkOrder).toHaveBeenCalledOnce();
+    expect(parkOrder).toHaveBeenCalledTimes(2);
+    expect(api.recordSale).not.toHaveBeenCalled();
+    expect(api.pay).not.toHaveBeenCalled();
+    expect(api.placeOrder).not.toHaveBeenCalled();
   });
 
   it("an edit that settles a counter bill opens documents without taking another payment", async () => {
@@ -4821,12 +4829,14 @@ describe("till-app logout while a request is waiting for the server", () => {
     let answerDeadEnds!: (result: { sends: false; deadEnds: [] }) => void;
     const recordSale = vi.fn().mockRejectedValue({ code: "station.no_replacement" });
     const { el } = await mountApp({
-      updateWorkingOrder: vi.fn(),
+      placeOrder: vi.fn(),
+      updateWorkingOrder: vi.fn().mockResolvedValue({ revision: 2 }),
       recordSale,
       askSaleDeadEnds: vi.fn(() => new Promise((resolve) => (answerDeadEnds = resolve))),
     });
     const c = await toCounter(el);
     c.store.addProduct(c.products[0]!, "1");
+    const id = c.store.id;
     c.store.markPersisted();
     c.store.setLineQuantity(0, "2");
     emit(c, "confirm-payment", { method: "cash", amount: "5" });
@@ -4835,23 +4845,31 @@ describe("till-app logout while a request is waiting for the server", () => {
 
     emit(shell(el)!, "logout");
     await flush(el);
+    expect(api.updateWorkingOrder).toHaveBeenCalledExactlyOnceWith(
+      id,
+      expect.objectContaining({ automatic: true }),
+    );
     answerDeadEnds({ sends: false, deadEnds: [] });
     await flush(el);
 
     expect(recordSale).toHaveBeenCalledOnce();
-    expect(api.updateWorkingOrder).not.toHaveBeenCalled();
+    expect(api.updateWorkingOrder).toHaveBeenCalledOnce();
+    expect(api.pay).not.toHaveBeenCalled();
+    expect(api.placeOrder).not.toHaveBeenCalled();
   });
 
   it("does not retry a card sale after its save-refusal recheck outlives sign-out", async () => {
     let answerDeadEnds!: (result: { sends: false; deadEnds: [] }) => void;
     const pay = vi.fn().mockRejectedValue({ code: "station.no_replacement" });
     const { el } = await mountApp({
-      updateWorkingOrder: vi.fn(),
+      placeOrder: vi.fn(),
+      updateWorkingOrder: vi.fn().mockResolvedValue({ revision: 2 }),
       pay,
       askSaleDeadEnds: vi.fn(() => new Promise((resolve) => (answerDeadEnds = resolve))),
     });
     const c = await toCounter(el);
     c.store.addProduct(c.products[0]!, "1");
+    const id = c.store.id;
     c.store.markPersisted();
     c.store.setLineQuantity(0, "2");
     emit(c, "collect-card", {});
@@ -4860,11 +4878,17 @@ describe("till-app logout while a request is waiting for the server", () => {
 
     emit(shell(el)!, "logout");
     await flush(el);
+    expect(api.updateWorkingOrder).toHaveBeenCalledExactlyOnceWith(
+      id,
+      expect.objectContaining({ automatic: true }),
+    );
     answerDeadEnds({ sends: false, deadEnds: [] });
     await flush(el);
 
     expect(pay).toHaveBeenCalledOnce();
-    expect(api.updateWorkingOrder).not.toHaveBeenCalled();
+    expect(api.updateWorkingOrder).toHaveBeenCalledOnce();
+    expect(api.recordSale).not.toHaveBeenCalled();
+    expect(api.placeOrder).not.toHaveBeenCalled();
   });
 
   it("does not show a place refusal to the next operator", async () => {

@@ -1166,8 +1166,10 @@ describe("a refresh overtaken by a change of service area", () => {
 });
 
 describe("an offers load", () => {
-  it("checks a basket kept across a sign-out against the version it loads", async () => {
-    const { el } = await mountApp();
+  it("checks a basket kept after a refused park at sign-out against the version it loads", async () => {
+    const { el } = await mountApp({
+      parkOrder: vi.fn().mockRejectedValue({ code: "service_zone.closed" }),
+    });
     await toCounter(el);
     add(el, "Lemonade");
     emit(counter(el), "logout");
@@ -1576,7 +1578,9 @@ describe("the poll's own costs", () => {
 
 describe("a sign-in whose offers fail to load", () => {
   it("marks no kept line as gone, and keeps Pay shut", async () => {
-    const { el } = await mountApp();
+    const { el } = await mountApp({
+      parkOrder: vi.fn().mockRejectedValue({ code: "service_zone.closed" }),
+    });
     await toCounter(el);
     add(el, "Lemonade");
     emit(counter(el), "logout");

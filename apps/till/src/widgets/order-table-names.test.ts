@@ -150,6 +150,9 @@ describe("A765 visible order table names", () => {
       parked: [{ ...held, label, tableLabel: label ?? undefined }],
     });
     const row = el.shadowRoot!.querySelector("till-held-orders")!;
+    expect(row.shadowRoot!.querySelector(".number")?.textContent?.trim()).toBe(
+      label === null ? "No. 12" : `No. 12 · ${label}`,
+    );
     expect(row.shadowRoot!.querySelector(".order-name")?.textContent?.trim() ?? null).toBe(
       label === null ? null : `· ${label}`,
     );

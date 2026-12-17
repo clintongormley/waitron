@@ -36,16 +36,20 @@ function sectionFor(order: CounterFloorOrder): CounterSection {
   return readyToHandOver(order) ? "ready" : "preparing";
 }
 
+export function parkedTime(order: HeldOrderSummary) {
+  return order.parkedAt ?? order.openedAt;
+}
+
 function sectionTime(order: CounterFloorOrder, section: CounterSection): string {
   if (section === "ready") return order.readyAt ?? order.sentAt ?? order.openedAt;
   if (section === "preparing") return order.sentAt ?? order.openedAt;
-  return order.openedAt;
+  return isHeldCounterOrder(order) ? parkedTime(order) : order.openedAt;
 }
 
 export function sortCounterSection(orders: CounterFloorOrder[], section: CounterSection): void {
   orders.sort((left, right) => {
     const time = sectionTime(left, section).localeCompare(sectionTime(right, section));
-    return (section === "ready" ? -time : time) || left.orderNumber - right.orderNumber;
+    return (section === "preparing" ? time : -time) || left.orderNumber - right.orderNumber;
   });
 }
 

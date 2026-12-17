@@ -1,20 +1,17 @@
+import { parkedRow, parkedRowStyles } from "../widgets/parked-row.js";
+import { parkedTime } from "../state/counter-zone-summaries.js";
 import { css, html, nothing, type TemplateResult } from "lit";
 import { repeat } from "lit/directives/repeat.js";
 import { keyed } from "lit/directives/keyed.js";
 import { cardFrameStyles, type ZoneTab } from "@waitron/ui";
 import type { TableState } from "../api/floor-api.js";
-import { orderNumberWords } from "../widgets/order-number.js";
 
 import type { ZoneJob } from "../widgets/floor-bar.js";
 import { floorZoneMarkStyles } from "../widgets/floor-bar-styles.js";
 import type { CounterZoneSummary } from "../state/counter-zone-summaries.js";
 import "../widgets/floor-key.js";
 
-import { formatMoney, formatDayLength } from "@waitron/shared";
-import { countText, currentLocale, t } from "../i18n/t.js";
-import { orderLabel } from "../widgets/order-label.js";
-import { paidInPart } from "../state/bill-state.js";
-import { counterBalance, counterDishSummary } from "../widgets/counter-floor-row.js";
+import { countText, t } from "../i18n/t.js";
 import { counterPreparationAlert, counterZoneAlert } from "../state/counter-ready.js";
 import { latenessJob, readyText, mapKinds } from "../state/floor-look.js";
 
@@ -35,7 +32,7 @@ export function floorOverview(
   const both = rooms.length > 0 && counters.length > 0;
   const parked = counters
     .flatMap((c) => (c.parkedOrders ?? []).map((order) => ({ order, zoneId: c.id })))
-    .sort((a, b) => b.order.openedAt.localeCompare(a.order.openedAt));
+    .sort((a, b) => parkedTime(b.order).localeCompare(parkedTime(a.order)));
   const row = (id: string, name: string, room: boolean, hint: string, mark?: ZoneJob) =>
     html`<wt-choice-tile
       size="row"
@@ -93,26 +90,7 @@ export function floorOverview(
       parked,
       ({ order }) => order.id,
       ({ order: o, zoneId }) => {
-        const dishes = counterDishSummary(o);
-        const { label, was } = orderNumberWords(o.orderNumber, o.formerNumbers, true);
-        const number = was ? label + " " + was : label;
-        const place = orderLabel({ ...o, label: null });
-        const amount = formatMoney(o.total, currentLocale());
-        const age = formatDayLength(
-          Math.max(0, Math.floor((now - Date.parse(o.openedAt)) / 60000)),
-        );
-        return html`<wt-choice-tile
-          size="row"
-          check-position="none"
-          chevron
-          data-parked=${o.id}
-          .label=${place ? number + " · " + place : number}
-          .hint=${paidInPart(o) ? amount + "\n" + counterBalance(o.outstanding) : amount}
-          ?disabled=${!open}
-          @click=${() => open?.(o.id, zoneId)}
-        >
-          <span slot="detail"> ${dishes ? html`<span>${dishes}</span> · ` : nothing}${age} </span>
-        </wt-choice-tile>`;
+        return parkedRow(o, now, open && (() => open(o.id, zoneId)));
       },
     )}
   </div>`;
@@ -192,28 +170,7 @@ export const floorOverviewStyles = css`
     color: var(--wt-color-text-muted);
     font-weight: var(--wt-font-weight-normal);
   }
-  [data-parked]::part(detail) {
-    contain: inline-size;
-  }
-  [data-parked] [slot="detail"] {
-    display: flex;
-    gap: var(--wt-space-1);
-    white-space: nowrap;
-  }
-  [data-parked] [slot="detail"] > span {
-    overflow: hidden;
-    text-overflow: ellipsis;
-  }
-  [data-floor-overview] [data-parked]::part(hint) {
-    white-space: pre-line;
-    font-variant-numeric: tabular-nums;
-    font-size: var(--wt-font-size-sm);
-  }
-  [data-floor-overview] [data-parked]::part(hint)::first-line {
-    font-size: calc((var(--wt-font-size-sm) + var(--wt-font-size-md)) / 2);
-    color: var(--wt-color-text);
-    font-weight: var(--wt-font-weight-medium);
-  }
+  ${parkedRowStyles}
   [data-floor-overview] [data-mark]::part(hint) {
     max-inline-size: 80%;
     font-size: calc(var(--wt-font-size-md) * 15 / 14);

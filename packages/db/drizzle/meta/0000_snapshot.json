@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "aa5f197f-52e3-4fbf-90a6-78aee5d1780e",
+  "id": "019105e0-813d-4acc-9497-d7306bd7041b",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "tables": {
     "activity_log": {
@@ -1246,6 +1246,20 @@
           "autoincrement": false,
           "default": "'open'"
         },
+        "parked_at": {
+          "name": "parked_at",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "parked_by": {
+          "name": "parked_by",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
         "opened_at": {
           "name": "opened_at",
           "type": "text",
@@ -1645,6 +1659,19 @@
           "tableTo": "working_orders",
           "columnsFrom": [
             "reopened_from"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        },
+        "working_orders_parked_by_fk": {
+          "name": "working_orders_parked_by_fk",
+          "tableFrom": "working_orders",
+          "tableTo": "persons",
+          "columnsFrom": [
+            "parked_by"
           ],
           "columnsTo": [
             "id"

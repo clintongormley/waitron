@@ -1,6 +1,4 @@
 /**
- * The till's in-browser basket. It belongs to the TILL, not to a login session: only
- * {@link WorkingOrderStore.clear} empties it, so a shift change never loses a half-built order.
  * Widgets never hold references to one another; they coordinate through this store's events.
  *
  * The `@waitron/menu` imports are DEEP, bypassing the barrel, which re-exports `operations.ts`

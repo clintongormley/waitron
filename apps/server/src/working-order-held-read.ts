@@ -1,6 +1,7 @@
 import { isUnansweredCopy, reopenedColumn } from "./copied-bill-mark.js";
 import "./errors.js";
 import {
+  persons,
   workingOrders,
   workingOrderLines,
   readOrderPlaces,
@@ -84,6 +85,8 @@ export interface HeldOrderSummary {
   /** The name staff gave the bill at its table; null for a counter order or an unnamed bill. */
   billName: string | null;
   openedAt: string;
+  parkedAt?: string;
+  parkedBy?: string;
   sentAt: string | null;
   preparationTiming?: CounterPreparationTiming;
   readyAt: string | null;
@@ -223,8 +226,11 @@ export async function listHeldOrders(deps: WorkingOrderDeps): Promise<HeldOrderS
         partyId: workingOrders.partyId,
         total: heldTotalCents(off),
         openedAt: workingOrders.openedAt,
+        parkedAt: workingOrders.parkedAt,
+        parkedBy: persons.displayName,
       })
       .from(workingOrders)
+      .leftJoin(persons, eq(persons.id, workingOrders.parkedBy))
       .leftJoin(workingOrderLines, eq(workingOrderLines.workingOrderId, workingOrders.id))
       // Venue-wide: `node_id` records the writer and is never filtered on here.
       .where(eq(workingOrders.status, "open"))
@@ -233,6 +239,8 @@ export async function listHeldOrders(deps: WorkingOrderDeps): Promise<HeldOrderS
         workingOrders.orderNumber,
         workingOrders.partyId,
         workingOrders.openedAt,
+        workingOrders.parkedAt,
+        persons.displayName,
       )
       .orderBy(workingOrders.orderNumber);
     const ids = rows.map((row) => row.id);
@@ -266,6 +274,8 @@ export async function listHeldOrders(deps: WorkingOrderDeps): Promise<HeldOrderS
         billName: identity?.name ?? null,
         counts,
         openedAt: row.openedAt,
+        ...optional("parkedAt", row.parkedAt ?? undefined),
+        ...optional("parkedBy", row.parkedBy ?? undefined),
         sentAt,
         readyAt,
         zoneId: zones.get(row.id) ?? null,

@@ -469,7 +469,9 @@ describe("device and zone period memory", () => {
         api.getDeviceZones.mockResolvedValue(deviceZonesFixture(["zone-barra"]));
         api.listZoneOffers.mockRejectedValue({ code: "service_zone.not_allowed" });
       }
+      api.parkOrder.mockRejectedValueOnce({ code: "service_zone.closed" });
       await signInAgain(el, "p2");
+      expect(api.parkOrder).toHaveBeenCalledOnce();
       expect(counter(el).selectedServiceZoneId).toBe("zone-terraza");
       expect(
         counter(el).store.lines.map((line) => [
@@ -480,7 +482,6 @@ describe("device and zone period memory", () => {
       ).toEqual(before);
       expect(api.setServiceZone).toHaveBeenLastCalledWith("zone-terraza");
       expect(api.recordSale).not.toHaveBeenCalled();
-      expect(api.parkOrder).not.toHaveBeenCalled();
       if (refused) {
         counter(el).store.addProduct(menuOfferToTillProduct(offer(DINNER), "v1"), "1");
         expect(
@@ -1107,7 +1108,9 @@ describe("the remembered default", () => {
     await poll(el);
     expect(selected(el)).toBe("desayunos");
 
+    api.parkOrder.mockRejectedValueOnce({ code: "service_zone.closed" });
     await signInAgain(el);
+    expect(api.parkOrder).toHaveBeenCalledOnce();
     expect(counter(el).store.lineCount).toBe(1);
     expect(selected(el)).toBe("desayunos");
     await park(el);

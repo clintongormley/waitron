@@ -1,4 +1,5 @@
 import { TillCounterBillPay } from "./screens/till-counter-bill-pay.js";
+import { beforeFloor } from "./till-tab-switch.js";
 import { TillLateSend } from "./screens/till-late-send.js";
 import { BillPaymentChecks } from "./state/bill-payment-checks.js";
 import { BillPaymentResults } from "./state/bill-payment-results.js";
@@ -368,6 +369,7 @@ import {
   type BuiltInScreen,
 } from "./built-in-screens.js";
 import type { FormFactor, CapabilityFlag, DeviceKind, NavigationScreen } from "./layout.js";
+import { saveAtLock, type SignOutOptions } from "./screens/park-counter-basket.js";
 import { SessionActivity } from "./session-activity.js";
 import { MenuStatePoll } from "./state/menu-state-poll.js";
 import { pausingNotice } from "./state/staff-notices.js";
@@ -436,20 +438,11 @@ const NO_PARTY_DRAFTS: readonly PartyDraft[] = Object.freeze([]);
  * bill's refresh waits this long for a save that is out, so one with no answer holds up what follows
  * the refresh, such as the tables after Move guests, by no more than a floor poll's limit. */
 const FLOOR_POLL_LIMIT_MS = 25_000;
-/** How long a sign-out waits for the request for the owed receipt before ending the server session,
- * which would refuse the request if it arrived first. */
 export const OWED_RECEIPT_WAIT_MS = 3_000;
 export const SIGN_OUT_ANSWER_WAIT_MS = 3_000;
 
-/**
- * Owns the one {@link WorkingOrderStore}, which belongs to the till and survives a change of operator,
- * and the one {@link TillApi}. Screens emit composed events; this element decides what happens next. A
- * rejected sale leaves the basket intact: a till must never lose a sale in progress.
- *
- * Disconnect guards protect shared browser state: post-await locale switches, menu storage writes,
- * and URL updates must not overwrite a replacement app's state. Reactive fields belong to this
- * element; Lit does not paint them after it disconnects.
- */
+/** After an await, a disconnected till must leave its replacement’s locale, stored menu and URL
+ * alone. Reactive fields belong to this element. */
 @customElement("till-app")
 export class TillApp extends LitElement {
   static override styles = tillAppSheets;
@@ -654,7 +647,7 @@ export class TillApp extends LitElement {
     this.#restore.stamp();
   };
 
-  readonly #onIdle = (): void => void this.#onLogout();
+  readonly #onIdle = (): void => void this.#onLogout({ parkBasket: true });
   readonly #restore = new PageSignInRestore({
     api: () => this.api,
     moment: () => [this.api, this.#bootGeneration, this.#signIns, this.#operatorSession],
@@ -6506,24 +6499,27 @@ export class TillApp extends LitElement {
     );
   }
 
-  /** Sign-in waits for a sign-out held by an owed receipt, since signing in replaces the cookie
-   * that identifies the session to end. */
+  /** Sign-in must not replace the session cookie before sign-out sends it. */
   #serverSignOut: Promise<void> | undefined;
   readonly #untilSignedOut = (): Promise<void> | undefined => this.#serverSignOut;
 
   async #onLogout({
+    parkBasket = false,
     endServerSession = true,
     pinChanged = false,
     pinHandover,
     signOutDashboard = false,
-  }: {
-    endServerSession?: boolean;
-    pinChanged?: boolean;
-    pinHandover?: "manager_pin.saved" | "";
-    signOutDashboard?: boolean;
-  } = {}): Promise<void> {
+  }: SignOutOptions = {}): Promise<void> {
     this.ownPinChangedFor = pinChanged ? this.operatorPersonId : undefined;
-    const owedReceipt = this.#documentDelivery.askForOwedReceipt();
+    const { pendingSave, parkedVisit } = saveAtLock(
+      this.#documentDelivery,
+      parkBasket &&
+        this.#shellActive() &&
+        this.#activeTab() === "counter" &&
+        !this.#receiptLanguage.hasUnsavedChoice(this.#store.id)
+        ? this.#placementOptions
+        : undefined,
+    );
     // Lock locally before the server request, which can fail or hang.
     this.#tableToResume =
       this.#inShell() &&
@@ -6569,15 +6565,16 @@ export class TillApp extends LitElement {
     if (endServerSession) {
       let answered: Promise<void> = Promise.resolve();
       const sent = (async () => {
-        if (owedReceipt !== undefined) await settledWithin(owedReceipt, OWED_RECEIPT_WAIT_MS);
+        if (pendingSave !== undefined) await settledWithin(pendingSave, OWED_RECEIPT_WAIT_MS);
         if (stale()) return;
+        if (parkedVisit() === this.#store.loadGeneration) this.#clearBasket();
         // A failure is not reported: the device is already locked locally.
         answered = (
           signOutDashboard ? api.logout(undefined, { signOutDashboard }) : api.logout()
         ).catch(() => undefined);
         await settledWithin(answered, SIGN_OUT_ANSWER_WAIT_MS);
       })();
-      if (owedReceipt !== undefined) this.#serverSignOut = sent;
+      if (pendingSave !== undefined) this.#serverSignOut = sent;
       await sent;
       if (this.#serverSignOut === sent) this.#serverSignOut = undefined;
       await answered;
@@ -7646,7 +7643,10 @@ export class TillApp extends LitElement {
         @open-device-zones=${() => this.#deviceSettings.openZones()}
         @open-profile=${() => void this.#deviceSettings.openProfile()}
         @logout=${() =>
-          this.#requestLeave(() => this.#onLogout({ signOutDashboard: true }), "signout")}
+          this.#requestLeave(
+            () => this.#onLogout({ signOutDashboard: true, parkBasket: true }),
+            "signout",
+          )}
         @wt-locale-selected=${(e: CustomEvent<{ code: string }>) => {
           if (e.detail.code === currentLocale()) return;
           this.#requestLeave(() => this.#onLocaleSelected(e));
@@ -7827,12 +7827,14 @@ export class TillApp extends LitElement {
                               !this.#deviceNavigation()?.floorZoneIds.includes(zone)
                             )
                               return;
-                            this.#requestLeave(() => {
-                              this.#floorZoneChoice += 1;
-                              this.floorAllZones = zone === null;
-                              if (zone !== null) this.floorReturnZoneId = zone;
-                              this.#onTabSelect("floor");
-                            });
+                            this.#requestLeave(
+                              beforeFloor(this, this.#itemCancellation, () => {
+                                this.#floorZoneChoice += 1;
+                                this.floorAllZones = zone === null;
+                                if (zone !== null) this.floorReturnZoneId = zone;
+                                this.#onTabSelect("floor");
+                              }),
+                            );
                           }}
                           .allowedZoneCount=${this.deviceZoneSelection?.zones.length}
                           .floorKitchenRows=${floorKitchenRows(this.profileKitchenScreen, this.#affordanceList, this.#kitchenEntryCounts.counts)}
@@ -7904,13 +7906,13 @@ export class TillApp extends LitElement {
                               (!e.detail.counterFloor || this.showCounterFloor)
                             )
                               return;
-                            this.#requestLeave(() =>
-                              this.#onTabSelect(
-                                e.detail.screen,
-                                false,
-                                false,
-                                e.detail.counterFloor,
-                              ),
+                            const { screen, counterFloor } = e.detail;
+                            const open = () =>
+                              this.#onTabSelect(screen, false, false, counterFloor);
+                            this.#requestLeave(
+                              screen === "floor"
+                                ? beforeFloor(this, this.#itemCancellation, open)
+                                : open,
                             );
                           }}
                         >

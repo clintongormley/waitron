@@ -87,6 +87,7 @@ const NOT_YET: Record<string, string> = Object.fromEntries(
     "bill_reopenings.authorized_by",
     "bill_reopenings.closed_by",
     "bill_reopenings.reopened_by",
+    "working_orders.parked_by",
   ].map((column) => [column, NOT_YET_REASON]),
 );
 

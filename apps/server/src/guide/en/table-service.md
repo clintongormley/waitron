@@ -1596,10 +1596,16 @@ order under **Preparing** to see its full dish list and available actions, or to
 Once the guest has paid, you can still open the order and use **⋮** for a **Kitchen note**.
 If the guest wants another dish, start a **New order**. **Handed over** appears when the food is ready.
 
-Tap a **Parked** order to resume it.
+To pick up a colleague’s order, look under **Parked** here or in **All zones**.
+Check who parked it and how long ago,
+then tap the order to resume it.
 **New order** at the bottom starts a basket. Tap the house or press **Back** to return to the list.
 If the basket has unpaid dishes you haven’t sent, Waitron parks the order automatically.
-You can find it by number under **Parked**. If the order needs a name for collection,
+If you sign out or the till locks while you’re taking a Counter order, Waitron tries to park it too.
+If the till can’t save your invoice choice or receipt language with the order, it keeps the basket
+on that till. It also keeps the basket there if it can’t confirm the save.
+
+Look for the order number under **Parked**. If the order needs a name for collection,
 Waitron asks when you choose **Pay** or **Send**.
 On the list, tap the counter’s name at the bottom to choose another counter, a table zone or
 **All zones**.

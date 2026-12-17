@@ -86,6 +86,7 @@ export interface UpdateHeldOrderRequest {
 }
 /** What {@link updateHeldOrder} needs to issue the bill's invoice when the save leaves it fully paid. */
 export interface IssueOnSave {
+  automatic?: boolean;
   fiscal: TillSaleDeps;
   saleCfg: DeviceRequestConfig;
 }

@@ -906,6 +906,9 @@ BEGIN
   WHERE (old.copied_fingerprint IS NOT NULL
          AND new.copied_fingerprint IS NOT old.copied_fingerprint)
     OR (old.status <> 'open'
+        AND (new.parked_at IS NOT old.parked_at
+          OR new.parked_by IS NOT old.parked_by))
+    OR (old.status <> 'open'
         AND NOT (old.status = 'placed' AND new.status = 'placed'
           AND old.party_id IS NULL AND new.party_id IS NULL
           AND new.collected_at IS old.collected_at
@@ -1068,6 +1071,8 @@ BEGIN
     -- A settled delivery without a party may change its destination alone until collected.
     OR (old.status = 'settled' AND new.status = 'settled'
         AND new.kitchen_ticketed IS old.kitchen_ticketed
+        AND new.parked_at IS old.parked_at
+        AND new.parked_by IS old.parked_by
         AND (new.party_id IS NOT old.party_id
           OR new.bill_number IS NOT old.bill_number
           OR new.bill_name IS NOT old.bill_name

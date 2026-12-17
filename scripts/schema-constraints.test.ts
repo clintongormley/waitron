@@ -36,6 +36,7 @@ const EXPECTED_FOREIGN_KEYS = [
   ["menu_releases", ["cancelled_by"], "persons"],
   ["parties", ["opened_by"], "persons"],
   ["parties", ["closed_by"], "persons"],
+  ["working_orders", ["parked_by"], "persons"],
   ["working_orders", ["allergy_answered_by"], "persons"],
   ["party_allergy_guests", ["working_order_id"], "working_orders"],
   ["parties", ["allergy_answered_by"], "persons"],

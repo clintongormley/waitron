@@ -516,10 +516,11 @@ it("a page into a counter refused because the basket has items leaves the room a
   await toFloor(el);
   await openCounter(el, "c2");
   await startCounterBasket(el);
-  counterScreen(el)!.store.addProduct(espresso, "1");
+  const { store } = counterScreen(el)!;
   expect(bar(el).querySelector("[data-floor-zone]")).toBeNull();
   emit(shell(el), "select-floor-zone", "z3");
   await vi.waitFor(() => expect(shown(el)).toBe("z3"));
+  store.addProduct(espresso, "1");
   await settle(el);
   expect(arrowNames(el)[1]).toBe("Next: c1");
 
