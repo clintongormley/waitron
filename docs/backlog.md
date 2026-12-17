@@ -489,11 +489,12 @@ _Formerly the kitchen entries in the opening part of the old Track A (before A1)
   columns and kitchen amounts first.
   [Detail](backlog/till.md#a2086-a-dishs-amount-after-its-name-and-who-sent-it-owner-2026-12-16) · [Plan](superpowers/plans/2026-12-16-a2086-dish-amount.md)
 
-- **Show weight units in short dish lists.** Without a unit, half a kilo reads `Fish × 0.5`
+- **A2096. Show weight units in short dish lists.** Without a unit, half a kilo reads `Fish × 0.5`
   and one kilo reads `Fish`, just like one portion. Supply and show the dish’s unit in Fire,
   Counter previews and folded summaries, floor jobs, transfers, allergy checks, blocked dishes,
-  Cancel, Finish table and Close without paying. The [order preview](../apps/server/src/order-preview.ts#L46)
+  Cancel, Finish table and Close without paying. The [order preview](../apps/server/src/order-preview.ts#L44)
   supplies units for extras only. Keep the units already shown in Order details and the late-send window.
+  [Plan](superpowers/plans/2026-12-17-a2096-weight-units.md)
 
 - **A1975. Calmer phone till screens (owner, 2026-12-09).** Simplify the order screens. See the remaining layout, wording and type checks in the
   [plan and detail](backlog/till.md#a1975-calmer-phone-till-screens).
