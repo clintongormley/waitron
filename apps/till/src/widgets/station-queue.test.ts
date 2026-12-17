@@ -4649,13 +4649,13 @@ describe("the board's narrow tabs", () => {
     ...shadow(el).querySelectorAll<HTMLElement>("[data-tab-panel]"),
   ];
 
-  it("gives Large Overview room for its count at the scaled minimum width", async () => {
+  it("gives Extra large Overview room for its count at the scaled minimum width", async () => {
     await pageAt(1250, 900);
     const { el } = await mountBoard();
-    el.textScale = 1.15;
+    el.textScale = 1.3;
     await el.updateComplete;
     const overview = shadow(el).querySelector(".column-overview")!;
-    expect(overview.getBoundingClientRect().width).toBeCloseTo(202.4, 1);
+    expect(overview.getBoundingClientRect().width).toBeCloseTo(228.8, 1);
     expect(getComputedStyle(overview.querySelector(".overview-row")!).display).toBe("flex");
   });
 
