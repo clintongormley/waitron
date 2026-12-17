@@ -78,6 +78,7 @@ export class TillTableReads {
   /** Group and printing answers each keep their own sequence, so an older read cannot replace either. */
   groupsRead = 0;
   #groupsShown = 0;
+  #ordersShown = 0;
   /** Identifies the latest {@link rereadAmounts} or the settlement read, so once a
    * newer one has started, an older one works out no "Still to pay" from its bills and says nothing. */
   amountsReread = 0;
@@ -190,15 +191,22 @@ export class TillTableReads {
     if (!this.showGroups(read, groups ?? [], orders)) return;
     this.groupsUnread = groups === null;
     this.groupsReadFor = partyId;
-    this.host.setOrdersUnread(partyId !== null && orders === null);
+    if (read === this.#ordersShown) this.host.setOrdersUnread(partyId !== null && orders === null);
   }
 
   showGroups(read: number, groups: OrderGroup[], orders: CurrentOrders | null): boolean {
     if (read <= this.#groupsShown) return false;
     this.#groupsShown = read;
     this.host.setGroups(groups);
-    this.host.setOrders(orders);
+    this.#showOrders(read, orders);
     return true;
+  }
+
+  // A later order-only refresh leaves the older reply’s groups and printing information useful.
+  #showOrders(read: number, orders: CurrentOrders | null): void {
+    if (read <= this.#ordersShown) return;
+    this.#ordersShown = read;
+    this.host.setOrders(orders);
   }
 
   /** A failed read answers null: the screen then offers nothing to mark served. */
@@ -262,15 +270,9 @@ export class TillTableReads {
         )
       )
         return;
-      const read = this.groupsRead;
+      const read = ++this.groupsRead;
       const orders = await this.#readCurrentOrders();
-      if (
-        orders &&
-        current() &&
-        read === this.groupsRead &&
-        shown === this.nav.orderScreen()?.currentOrders
-      )
-        this.host.setOrders(orders);
+      if (orders && current() && read === this.groupsRead) this.#showOrders(read, orders);
       return;
     }
     const read = ++this.groupsRead;

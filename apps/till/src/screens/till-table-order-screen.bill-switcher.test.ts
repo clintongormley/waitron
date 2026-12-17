@@ -1,3 +1,4 @@
+import { table4 } from "../../test/party-app-fixture.js";
 import { sentCurrent } from "../../test/sent-row-fixtures.js";
 import { actionSheetPart, slidIn } from "@waitron/ui/src/test-helpers.js";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -887,4 +888,20 @@ it("opens the most urgent other bill, including a paid one, and marks each affec
   const switches = capture(el, "switch-bill");
   await userEvent.click(links[0]!);
   expect(switches).toEqual([{ workingOrderId: "wo-3", keepOrder: true }]);
+});
+
+it("falls back to the table wait only while the course read is unavailable", async () => {
+  const el = await mountScreen(one, "wo-1");
+  el.tables = [{ ...table4, party: switcherParty, timingBand: "forgotten" }];
+  el.currentOrdersUnread = true;
+  const warnings = async () => {
+    await el.updateComplete;
+    const band = el.shadowRoot!.querySelector("till-table-warning-band")!;
+    await band.updateComplete;
+    return band.shadowRoot!.textContent;
+  };
+  expect(await warnings()).toContain("Forgotten");
+  el.currentOrdersUnread = false;
+  el.currentOrders = sentCurrent();
+  expect(await warnings()).not.toContain("Forgotten");
 });

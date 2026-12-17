@@ -753,8 +753,9 @@ export class TillSentOrders extends LitElement {
     const names = headingName(this.#sectionName(section));
     const { state } = section.title;
     const waiting = this.#waitingForPayment(section);
-    const separator = !waiting && state === "fired" ? " ·\u00a0" : "\u00a0· ";
-    return html`${names === "" ? nothing : html`<span class="course-name">${names}</span>${separator}`}${waiting ? t("table.awaiting_payment") : courseState(section, this.#current()?.courseLateness, this.#heldNow())}`;
+    const waits = this.#current()?.courseLateness;
+    const separator = !waits && !waiting && state === "fired" ? " ·\u00a0" : "\u00a0· ";
+    return html`${names === "" ? nothing : html`<span class="course-name">${names}</span>${separator}`}${courseState(section, waits, this.#heldNow(), waiting)}`;
   }
   #waitingForPayment(section: SentSection): boolean {
     return this.tablePayFirst && section.group === null && section.rows.some(rowAwaitsPayment);

@@ -21,6 +21,7 @@ import {
 } from "../../test/sent-row-fixtures.js";
 
 type Panel = LitElement & {
+  tablePayFirst: boolean;
   scope: string;
   billId: string;
   snapshot: { scope: string; billId: string; current: CurrentOrders } | null;
@@ -2238,4 +2239,21 @@ it("shows Late then Forgotten on the folded course and clears it with the wait",
   el.snapshot = { ...el.snapshot!, current: data };
   await el.updateComplete;
   expect(title()).not.toMatch(/Forgotten|Late/);
+});
+
+it("keeps Forgotten beside Waiting for payment on a mixed pay-first round", async () => {
+  const data = current([row("tea"), row("coffee", { lineNo: 2, released: false, firedAt: null })]);
+  data.courseLateness = [
+    {
+      workingOrderId: "b1",
+      groupId: null,
+      courseId: null,
+      band: "forgotten",
+      waitingSince: at(37),
+    },
+  ];
+  const el = await mount(data, { tablePayFirst: true });
+  const title = text(find(el, "[data-section-title]"));
+  expect(title).toContain("Waiting for payment");
+  expect(title).toContain("Forgotten 23 min");
 });

@@ -596,6 +596,11 @@ it("refreshes waiting courses while connected without rereading drafts and stops
   stream.event("ready");
   await flush(el);
   expect(order.currentOrders?.courseLateness?.[0]?.band).toBe("overdue");
+  const slow = deferred<CurrentOrders>();
+  api.readCurrentOrders!.mockReturnValueOnce(slow.promise);
+  stream.event("change", '[{"type":"working_order_lines"}]');
+  await flush(el);
+  expect(api.readCurrentOrders!.mock.results.at(-1)?.value).toBe(slow.promise);
   const drafts = api.listDrafts!.mock.calls.length;
   api.readCurrentOrders!.mockResolvedValue({
     ...data,
@@ -606,6 +611,9 @@ it("refreshes waiting courses while connected without rereading drafts and stops
   await flush(el);
   expect(order.currentOrders?.courseLateness?.[0]?.band).toBe("forgotten");
   expect(api.listDrafts).toHaveBeenCalledTimes(drafts);
+  slow.resolve(data);
+  await flush(el);
+  expect(order.currentOrders?.courseLateness?.[0]?.band).toBe("forgotten");
   api.readCurrentOrders!.mockResolvedValue(
     sentCurrent([{ ...dish, servedAt: dish.firedAt, servedQuantity: "1.000" }]),
   );

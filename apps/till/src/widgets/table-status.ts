@@ -1,6 +1,5 @@
 import type { OrderAlert } from "../state/order-alerts.js";
 import { alertWords } from "./order-alert.js";
-type BillLink = { wait: OrderAlert; label: string; open(id: string): void };
 import { LitElement, css, html, nothing } from "lit";
 import { customElement, property } from "lit/decorators.js";
 import { type WtToast, baseStyles } from "@waitron/ui";
@@ -79,7 +78,16 @@ export const tableWarningBandStyles = css`
   .table-warning-band[data-fill="ready"] {
     background: var(--wt-color-tab-ready-tint);
   }
-  button.table-warning-band {
+  .table-warning-band:has(> button) {
+    padding: 0;
+  }
+  .table-warning-band > button {
+    display: flex;
+    align-items: center;
+    gap: var(--wt-space-2);
+    background: transparent;
+    color: inherit;
+    padding: var(--wt-space-2);
     width: 100%;
     border: 0;
     font: inherit;
@@ -108,6 +116,7 @@ export const tableWarningBandStyles = css`
   }
 `;
 
+type BillLink = { wait: OrderAlert; label: string; open(id: string): void };
 type WarningTarget = { table: TableState; warning: TableWarning; pending: ReadonlySet<string> };
 
 export function showsTableWarningBand(fill: PinLook["fill"]): boolean {
@@ -132,21 +141,7 @@ export function tableWarningBand(
     .sort((a, b) => Date.parse(a.warning.dueAt) - Date.parse(b.warning.dueAt))[0];
   const answers = canAnswer ? target : undefined;
   return html`<div class="table-warning-bands">
-    ${
-      link
-        ? html`<button
-            type="button"
-            class="table-warning-band"
-            data-table-warning-band
-            data-keep-open
-            data-fill=${link.wait.band === "forgotten" ? "danger" : "warning"}
-            @click=${() => link.open(link.wait.workingOrderId)}
-          >
-            <span>${link.label} · ${alertWords(link.wait, now)}</span
-            ><wt-icon name="chevron-right" aria-hidden="true"></wt-icon>
-          </button>`
-        : nothing
-    }
+    ${link ? warningStrip({ fill: link.wait.band === "forgotten" ? "danger" : "warning", icon: null, text: link.label }, undefined, { ...link, now }) : nothing}
     ${showsTableWarningBand(fill) ? warningStrip(primary, top === "table-warning" ? answers : undefined) : nothing}
     ${
       top === "table-warning" || target === undefined
@@ -159,16 +154,27 @@ export function tableWarningBand(
   </div>`;
 }
 
-function warningStrip({ fill, icon, text }: Omit<PinLook, "top">, answers?: WarningTarget) {
+function warningStrip(
+  { fill, icon, text }: Omit<PinLook, "top">,
+  answers?: WarningTarget,
+  link?: BillLink & { now: number },
+) {
   return html`<div
     class="table-warning-band"
     data-table-warning-band
     data-fill=${fill}
     data-keep-open
   >
-    <span
-      >${icon === null ? nothing : html`<wt-icon name=${icon} size="sm" aria-hidden="true"></wt-icon>`}${text}</span
-    >
+    ${
+      link
+        ? html`<button type="button" @click=${() => link.open(link.wait.workingOrderId)}>
+            <span>${text} · ${alertWords(link.wait, link.now)}</span>
+            <wt-icon name="chevron-right" aria-hidden="true"></wt-icon>
+          </button>`
+        : html`<span
+            >${icon === null ? nothing : html`<wt-icon name=${icon} size="sm" aria-hidden="true"></wt-icon>`}${text}</span
+          >`
+    }
     ${answers === undefined ? nothing : warningAnswers(answers)}
   </div>`;
 }
