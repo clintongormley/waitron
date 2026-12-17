@@ -460,6 +460,16 @@ it("after a failed press a correction enables the button until the field is empt
   expect([field.error, disabled(el)]).toEqual([t("adjust.amount_invalid"), true]);
 });
 
+it("starts a new reason with a fresh amount after a failed press", async () => {
+  const { el } = await mount({ target: single, reasons: [reason("Only", ["discount_amount"])] });
+  await tap(el, '[data-reason="Only"]');
+  await tap(el, "[data-discount-confirm]");
+  expect(disabled(el)).toBe(true);
+  sheet(el).shadowRoot!.querySelector<HTMLElement>(".back")!.click();
+  await tap(el, '[data-reason="Only"]');
+  expect(disabled(el)).toBe(false);
+});
+
 it("Enter checks a blank amount and switching to a typed percentage starts fresh", async () => {
   const { el, previews } = await mount({ target: single });
   await tap(el, '[data-reason="Regular"]');

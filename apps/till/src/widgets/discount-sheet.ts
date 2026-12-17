@@ -298,7 +298,6 @@ export class TillDiscountSheet extends LitElement {
   readonly #feedback = new AmountFeedback(this);
 
   #resetValue(): void {
-    this.#feedback.reset();
     this.kind = "free";
     this.extraId = null;
     this.value = "";

@@ -121,6 +121,14 @@ async function typeAmount(el: TillApp, value: string): Promise<string> {
   return (inSheet(el, "wt-price-input")[0] as HTMLElementTagNameMap["wt-price-input"]).error;
 }
 
+async function refuseZero(el: TillApp): Promise<string> {
+  expect(await typeAmount(el, "0")).toBe("");
+  expect(confirmButton(el).disabled).toBe(false);
+  confirmButton(el).click();
+  await flush(el);
+  return (inSheet(el, "wt-price-input")[0] as HTMLElementTagNameMap["wt-price-input"]).error;
+}
+
 const confirmButton = (el: TillApp) =>
   inSheet(el, "[data-changed-confirm]")[0] as HTMLElementTagNameMap["wt-button"];
 
@@ -216,7 +224,7 @@ describe("the counter's save, refused because it changes the price of a dish hol
     await choose(el, "edit");
 
     const tooBig = "Enter an amount above zero and no more than €2.00";
-    expect(await typeAmount(el, "0")).toBe(tooBig);
+    expect(await refuseZero(el)).toBe(tooBig);
     expect(confirmButton(el).disabled).toBe(true);
     expect(await typeAmount(el, "2.50")).toBe(tooBig);
     expect(confirmButton(el).disabled).toBe(true);
@@ -254,6 +262,9 @@ describe("the counter's save, refused because it changes the price of a dish hol
     await press("2", ".", "5");
     const error = () =>
       (inSheet(el, "wt-price-input")[0] as HTMLElementTagNameMap["wt-price-input"]).error;
+    expect(error()).toBe("");
+    confirmButton(el).click();
+    await flush(el);
     expect(error()).toBe("Enter an amount above zero and no more than €2.00");
     expect(confirmButton(el).disabled).toBe(true);
     confirmButton(el).click();
@@ -521,7 +532,7 @@ describe("the counter's payment, refused because it changes the price of a dish 
     await flush(el, 6);
     await choose(el, "edit");
 
-    expect(await typeAmount(el, "0")).not.toBe("");
+    expect(await refuseZero(el)).not.toBe("");
     expect(await typeAmount(el, "2.01")).not.toBe("");
     expect(confirmButton(el).disabled).toBe(true);
     expect(await typeAmount(el, "1.50")).toBe("");
@@ -710,7 +721,7 @@ describe("a sent dish's change, refused because it changes the price of a dish h
     const el = await opened(updateOrderLine);
     await choose(el, "edit");
 
-    expect(await typeAmount(el, "0")).not.toBe("");
+    expect(await refuseZero(el)).not.toBe("");
     expect(await typeAmount(el, "3")).not.toBe("");
     expect(confirmButton(el).disabled).toBe(true);
     expect(await typeAmount(el, "1.50")).toBe("");

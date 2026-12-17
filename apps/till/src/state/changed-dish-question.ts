@@ -49,6 +49,7 @@ export interface ChangedDishItem {
   value: string;
   /** Why the typed total cannot be sent. */
   error: string | null;
+  /** The box already refused this amount, so show its limit without another press. */
   boxLimit?: boolean;
 }
 

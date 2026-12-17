@@ -1,5 +1,5 @@
-import { formMessage } from "@waitron/ui";
-import { css, html, nothing, type LitElement } from "lit";
+import { formMessage, MediaQueryController } from "@waitron/ui";
+import { css, html, nothing, type PropertyValues, type LitElement } from "lit";
 import { leavingSheet } from "./leaving-sheet.js";
 import { customElement, property, state } from "lit/decorators.js";
 import { repeat } from "lit/directives/repeat.js";
@@ -72,14 +72,16 @@ export class TillChangedDishDialog extends DiscountSheet {
 
   readonly #feedback = new AmountFeedback(this);
 
-  override willUpdate(changed: Map<PropertyKey, unknown>): void {
-    const previous = changed.get("view") as ChangedDishView | undefined;
+  readonly #sideways = new MediaQueryController(this, "(orientation: landscape)");
+
+  override willUpdate(changed: PropertyValues<this>): void {
+    const previous = changed.get("view");
     if (
       previous &&
-      this.view.items.some(
-        (item, index) =>
-          item.discountId !== previous.items[index]?.discountId ||
-          item.choice !== previous.items[index]?.choice,
+      !this.view.items.some(
+        (item) =>
+          item.choice === "edit" &&
+          previous.items.some((old) => old.discountId === item.discountId && old.choice === "edit"),
       )
     )
       this.#feedback.reset();
@@ -200,7 +202,7 @@ export class TillChangedDishDialog extends DiscountSheet {
                     (choice) =>
                       html`${this.#action(item, choice)}${
                         choice === "edit" && item.choice === "edit"
-                          ? this.#field(item, item.discountId === typing, false)
+                          ? this.#field(item, item.discountId === typing, this.#sideways.matches)
                           : nothing
                       }`,
                   )
