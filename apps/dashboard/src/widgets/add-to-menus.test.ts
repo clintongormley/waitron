@@ -145,7 +145,11 @@ const button = (el: AddToMenus, test: string) =>
 
 async function bottomOf(el: AddToMenus): Promise<string> {
   const actions = root(el).querySelector("wt-form-actions")!;
-  return (await formMessageOf(actions))?.textContent?.trim() ?? "";
+  return (
+    (
+      actions.querySelector("[role=alert]") ?? (await formMessageOf(actions))
+    )?.textContent?.trim() ?? ""
+  );
 }
 
 async function tick(el: AddToMenus, box: HTMLInputElement): Promise<void> {
@@ -370,13 +374,14 @@ describe("dashboard-add-to-menus", () => {
     ];
     await el.updateComplete;
     const alert = button(el, "placement-error")!;
-    expect(alert.getAttribute("role")).toBe("alert");
-    expect(alert.textContent).toContain(t("add_to_menus.failed").replace("{name}", "Croquette"));
-    expect(alert.textContent).toContain("Drinks");
-    expect(alert.textContent).toContain("The server could not do that.");
-    expect(alert.textContent).toContain(
-      t("add_to_menus.place_top_level").replace("{menu}", "Dinner Menu"),
+    expect(alert.matches("wt-form-actions[slot=footer] > [slot=above]")).toBe(true);
+    const lines = alert.querySelectorAll(".form-message[role=alert]");
+    expect(lines).toHaveLength(2);
+    expect(lines[0]!.textContent).toContain(
+      "Croquette could not be added to Drinks. The server could not do that.",
     );
+    expect(lines[1]!.textContent).toContain("Top level of Dinner Menu. Try again.");
+    expect(root(el).textContent).toContain("Croquette is saved.");
     expect(boxes(el, "m-lunch", "s-starters")[0]!.checked).toBe(false);
     expect(boxes(el, "m-lunch", "s-drinks")[0]!.checked).toBe(true);
     expect(boxes(el, "m-dinner", "root-dinner")[0]!.checked).toBe(true);
@@ -388,7 +393,7 @@ describe("dashboard-add-to-menus", () => {
     el.failures = [{ sectionId: "s-gone", reason: "Try again." }];
     await el.updateComplete;
     expect(button(el, "placement-error")!.textContent).toContain(
-      `${t("members.missing")}: Try again.`,
+      `${t("members.missing")}. Try again.`,
     );
   });
 
@@ -405,14 +410,14 @@ describe("dashboard-add-to-menus", () => {
       expect(button(el, "loading")?.querySelector("wt-placeholder")).toBeTruthy(),
     );
     expect(button(el, "add-to-menus")).toBeNull();
-    el.loadError = "The server could not do that.";
+    el.loadError = { error: { code: "server.internal" } };
     await el.updateComplete;
     const alert = button(el, "load-error")!;
-    expect(alert.getAttribute("role")).toBe("alert");
+    expect(alert.querySelector("[data-first-read-failed] [role=alert]")).not.toBeNull();
     expect(alert.textContent).toContain(
       t("add_to_menus.load_error").replace("{name}", "Croquette"),
     );
-    expect(alert.textContent).toContain("The server could not do that.");
+    expect(alert.querySelector("[role=alert]")!.textContent).toContain(t("menus.load_error"));
     expect(button(el, "add-to-menus")).toBeNull();
     expect(button(el, "skip")!.textContent!.trim()).toBe(t("action.close"));
   });
@@ -551,16 +556,17 @@ describe("names holding replacement patterns", () => {
     el.failures = [{ sectionId: "root-dinner", reason: "Try again." }];
     await el.updateComplete;
     const alert = button(el, "placement-error")!.textContent!;
-    expect(alert).toContain("Croquette $& is saved, but it could not be added to these places:");
-    expect(alert).toContain("Top level of Dinner $& Menu: Try again.");
+    expect(alert).toContain(
+      "Croquette $& could not be added to Top level of Dinner $& Menu. Try again.",
+    );
   });
 
   it("names the product as written when the menus could not be loaded", async () => {
     const el = await mount({ productName: "Croquette $&", menus: null });
-    el.loadError = "Try again.";
+    el.loadError = { error: { code: "server.internal" } };
     await el.updateComplete;
     expect(button(el, "load-error")!.textContent).toContain(
-      "Croquette $& is saved, but your menus could not be loaded",
+      "Croquette $& is saved, but it has not been added to any menu.",
     );
   });
 });

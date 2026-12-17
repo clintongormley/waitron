@@ -419,7 +419,8 @@ deben resolverse antes de publicar la carta. Pulsa el enlace para verlos en **Es
 Cuando guardas un producto nuevo, el editor se cierra y una ventana como **Añadir Flat white a las
 cartas** pregunta dónde va. Muestra el **Nivel principal** de cada carta y sus secciones: marca los
 sitios que quieras y elige **Añadir a las cartas**, o elige **Omitir** y colócalo más tarde. Para
-entonces el producto ya está guardado, así que un sitio que lo rechaza no deshace el guardado. La
+entonces el producto ya está guardado, así que un sitio que lo rechaza no deshace el guardado. Si
+las cartas no se cargan, elige **Reintentar** para volver a cargar solo las cartas. La
 ventana nombra los sitios que fallaron y los deja marcados para que puedas volver a intentarlo. Las
 secciones de una carta se crean en **Productos y cartas → Cartas**.
 

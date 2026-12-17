@@ -92,7 +92,11 @@ const recordedLine = (el: ProductEditor) =>
 const downloadButton = (el: ProductEditor) =>
   el.shadowRoot!.querySelector<WtButton>("[data-test=takeaway-vat-download-report]");
 const recordedError = (el: ProductEditor) =>
-  el.shadowRoot!.querySelector("[data-test=takeaway-vat-recorded-error]")?.textContent?.trim();
+  el
+    .shadowRoot!.querySelector(
+      ".takeaway-vat-recorded > .form-message:has(+ [data-test=takeaway-vat-download-report])",
+    )
+    ?.textContent?.trim();
 
 async function settled(el: ProductEditor) {
   for (let turn = 0; turn < 5; turn++) {
@@ -218,6 +222,12 @@ it("puts a refused download on the line in its code's words", async () => {
   await record(el);
   downloadButton(el)!.click();
   await settled(el);
+  const message = downloadButton(el)!.previousElementSibling!;
+  const bounds = message.getBoundingClientRect();
+  expect(bounds.top - message.previousElementSibling!.getBoundingClientRect().bottom).toBeCloseTo(
+    16,
+  );
+  expect(downloadButton(el)!.getBoundingClientRect().top - bounds.bottom).toBeCloseTo(12);
   expect(recordedError(el)).toBe(codeMessage("authorization.not_permitted"));
   expect(downloadButton(el)!.loading).toBe(false);
   expect(recordedLine(el)).toBe(RECORDED);

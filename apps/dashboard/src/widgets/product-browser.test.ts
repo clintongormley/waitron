@@ -2329,6 +2329,10 @@ async function clickSelectionControl(el: ProductBrowser, id: string): Promise<vo
     await page.getByRole("menuitem", { name: button().textContent!.trim(), exact: true }).click();
   } else await userEvent.click(button());
 }
+const availabilityBanner = (el: ProductBrowser) =>
+  el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-banner"]>(
+    '[slot="row-refusal"] wt-banner',
+  );
 const batchRefusal = (el: ProductBrowser) =>
   el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-toast"]>(
     '[data-test="batch-availability-notice"]',
@@ -2375,9 +2379,7 @@ it("keeps a phone row's availability action pending and reports a refusal", asyn
   await trigger.click();
   await expect.element(action).toBeDisabled();
   saved.reject({ code: "authorization.not_permitted" });
-  await vi.waitFor(() =>
-    expect(el.shadowRoot!.querySelector(".availability-error")?.textContent).toContain("Cola"),
-  );
+  await vi.waitFor(() => expect(availabilityBanner(el)?.message).toContain("Cola"));
   await expect.element(action).toBeEnabled();
 });
 
@@ -2606,7 +2608,7 @@ it.each([
     expect(followingTap()).toBe(tick("cola"));
     saved.reject({ code: "authorization.not_permitted" });
     await vi.waitFor(() =>
-      expect(batchRefusal(el)?.message).toContain(codeMessage("authorization.not_permitted")),
+      expect(availabilityBanner(el)?.message).toContain(codeMessage("authorization.not_permitted")),
     );
     await tableOf(el);
     expect(followingTap()).toBe(tick("cola"));
@@ -2658,7 +2660,7 @@ it.each(availabilityTicks)("keeps a new tick during a batch for %s", async (sele
   expect(checkbox.checked).toBe(true);
   await userEvent.click(burger);
   other.reject({ code: "authorization.not_permitted" });
-  const rowRefusal = () => el.shadowRoot!.querySelector(".availability-error")?.textContent;
+  const rowRefusal = () => availabilityBanner(el)?.message;
   await vi.waitFor(() => expect(rowRefusal()).toContain("Burger"));
   expect(batchRefusal(el)?.message).toBe(category ? "Marked 2 products unavailable." : "");
   await press(el, "cancel-selection");
@@ -2702,20 +2704,36 @@ it.each(["Done", "view switch"])(
   },
 );
 
+it("does not bring an older switch refusal back after closing a batch refusal", async () => {
+  const api = bulkApi();
+  api.setProductAvailability.mockRejectedValueOnce({ code: "authorization.not_permitted" });
+  api.setProductsAvailability.mockRejectedValueOnce({ code: "server.internal" });
+  const el = await mountBrowser({ api: api as unknown as DashboardApi });
+  await userEvent.click(await availabilitySwitch(el, "bread"));
+  await vi.waitFor(() => expect(availabilityBanner(el)?.message).toContain("Bread"));
+  await selectKeys(el, ["folder:d"]);
+  await clickSelectionControl(el, "mark-available");
+  await vi.waitFor(() =>
+    expect(availabilityBanner(el)?.message).toBe(codeMessage("server.internal")),
+  );
+  await userEvent.click(availabilityBanner(el)!.shadowRoot!.querySelector("wt-icon-button")!);
+  expect(availabilityBanner(el)).toBeNull();
+});
+
 it.each(["bread", "cola"])("keeps only unrelated switch refusals for %s", async (id) => {
   const api = bulkApi();
   api.setProductAvailability.mockRejectedValueOnce({ code: "authorization.not_permitted" });
   const el = await mountBrowser({ api: api as unknown as DashboardApi });
   await toggleCategory(el, "d");
   await userEvent.click(await availabilitySwitch(el, id));
-  const refusal = () => el.shadowRoot!.querySelector(".availability-error");
+  const refusal = () => availabilityBanner(el);
   const name = id === "bread" ? "Bread" : "Cola";
-  await vi.waitFor(() => expect(refusal()?.textContent).toContain(name));
+  await vi.waitFor(() => expect(refusal()?.message).toContain(name));
   await selectKeys(el, ["folder:d"]);
   await clickSelectionControl(el, "mark-available");
   await vi.waitFor(() => expect(batchRefusal(el)?.message).toBe("Marked 1 product available."));
   if (id === "bread") {
-    expect(refusal()?.textContent).toContain(name);
+    expect(refusal()?.message).toContain(name);
     await press(el, "cancel-selection");
     await userEvent.click(await availabilitySwitch(el, "cola"));
   }
@@ -2735,9 +2753,9 @@ it.each(["cola", "folder:d"])("refreshes a deleted product from %s", async (sele
   await selectKeys(el, [selected]);
   bulkButton(el, "available")!.focus();
   await userEvent.keyboard(" ");
-  const notice = () => batchRefusal(el)?.shadowRoot?.querySelector("[role=alert] .message");
+  const notice = () => availabilityBanner(el);
   await vi.waitFor(() =>
-    expect(notice()?.textContent?.trim()).toBe(
+    expect(notice()?.message).toBe(
       "Nothing was changed. Cola was deleted and can no longer be changed.",
     ),
   );
@@ -2754,7 +2772,7 @@ it.each(["cola", "folder:d"])("refreshes a deleted product from %s", async (sele
   await el.updateComplete;
   await clickSelectionControl(el, "mark-unavailable");
   await vi.waitFor(() =>
-    expect(notice()?.textContent?.trim()).toBe(
+    expect(notice()?.message).toBe(
       `Nothing was changed. ${codeMessage("authorization.not_permitted")}`,
     ),
   );
@@ -2766,7 +2784,7 @@ it.each(["cola", "folder:d"])("refreshes a deleted product from %s", async (sele
 });
 
 it.each(["Close", "the next change", "Done", "leaving Products"])(
-  "dismisses the bottom batch refusal on %s",
+  "dismisses the floating batch refusal on %s",
   async (dismiss) => {
     const viewport = [innerWidth, innerHeight] as const;
     onTestFinished(() => page.viewport(...viewport));
@@ -2784,26 +2802,24 @@ it.each(["Close", "the next change", "Done", "leaving Products"])(
       expect(selectionHeader(el).shadowRoot!.querySelector("wt-row-actions")).not.toBeNull(),
     );
     await clickSelectionControl(el, "mark-unavailable");
-    await vi.waitFor(() => expect(batchRefusal(el)?.open).toBe(true));
-    const toast = batchRefusal(el)!;
-    await toast.updateComplete;
+    await vi.waitFor(() => expect(availabilityBanner(el)?.role).toBe("alert"));
+    const banner = availabilityBanner(el)!;
+    await banner.updateComplete;
     if (dismiss === "leaving Products") {
       el.requestUpdate();
       el.remove();
       await el.updateComplete;
-      expect(toast.matches(":popover-open")).toBe(false);
+      expect(banner.isConnected).toBe(false);
       return;
     }
-    expect(toast.duration).toBe(0);
-    const bar = el.shadowRoot!.querySelector('[data-test="selection-bar"]')!;
-    expect(toast.getBoundingClientRect().top).toBeGreaterThanOrEqual(
-      bar.getBoundingClientRect().bottom,
+    expect(batchRefusal(el)?.open).toBe(false);
+    const heading = (await tableOf(el)).shadowRoot!.querySelector("thead")!;
+    expect(banner.getBoundingClientRect().top).toBeGreaterThanOrEqual(
+      heading.getBoundingClientRect().bottom - 0.5,
     );
-    const inset = parseFloat(getComputedStyle(toast).insetBlockEnd);
-    expect(inset).toBeGreaterThan(0);
-    expect(toast.getBoundingClientRect().bottom).toBeCloseTo(innerHeight - inset, 0);
-    const close = toast.shadowRoot!.querySelector<HTMLButtonElement>("button.close")!;
-    expect(close.getAttribute("aria-label")).toBe("Close");
+    expect(banner.getBoundingClientRect().bottom).toBeLessThanOrEqual(innerHeight);
+    const close = banner.shadowRoot!.querySelector("wt-icon-button")!;
+    expect(close.label).toBe("Close");
     expect(close.getBoundingClientRect().height).toBeGreaterThanOrEqual(44);
     expect(close.getBoundingClientRect().width).toBeGreaterThanOrEqual(44);
     if (dismiss === "Close") {
@@ -2816,7 +2832,7 @@ it.each(["Close", "the next change", "Done", "leaving Products"])(
       await clickSelectionControl(el, "mark-available");
       expect(api.setProductsAvailability).toHaveBeenCalledTimes(2);
     }
-    await vi.waitFor(() => expect(batchRefusal(el)?.open).toBe(false));
+    await vi.waitFor(() => expect(availabilityBanner(el)).toBeNull());
     saved.resolve();
   },
 );
@@ -2824,7 +2840,7 @@ it.each(["Close", "the next change", "Done", "leaving Products"])(
 it("leaves no empty refusal strip above the Products table during Select", async () => {
   const el = await mountBrowser();
   await selectKeys(el, ["bread"]);
-  expect(el.shadowRoot!.querySelector(".availability-error")).toBeNull();
+  expect(availabilityBanner(el)).toBeNull();
 });
 
 it("reports a lost availability reply without saying the box changed nothing", async () => {
@@ -2833,7 +2849,9 @@ it("reports a lost availability reply without saying the box changed nothing", a
   const el = await mountBrowser({ api: api as unknown as DashboardApi });
   await selectKeys(el, ["bread"]);
   await clickSelectionControl(el, "mark-unavailable");
-  await vi.waitFor(() => expect(batchRefusal(el)?.message).toBe(codeMessage("connection.failed")));
+  await vi.waitFor(() =>
+    expect(availabilityBanner(el)?.message).toBe(codeMessage("connection.failed")),
+  );
 });
 
 it("keeps the phone action bar in place while Delete reads a category", async () => {
@@ -4903,10 +4921,17 @@ it("saves a second name, and its box answers Enter, Esc and leaving it, while an
   expect(el.shadowRoot!.querySelector('[role="alert"]')).toBeNull();
 });
 
-it.each(["typed blur", "blank blur", "Escape"])(
+it.each(["typed blur", "blank blur", "Escape", "Escape after switch", "Escape then switch"])(
   "keeps a late name refusal above the table when the newer name box ends by %s",
   async (exit) => {
     const el = await mountBrowser();
+    if (exit === "Escape after switch") {
+      el.api.setProductAvailability = vi
+        .fn()
+        .mockRejectedValue({ code: "authorization.not_permitted" });
+      await userEvent.click(await availabilitySwitch(el, "bread"));
+      await vi.waitFor(() => expect(availabilityBanner(el)?.message).toContain("Bread"));
+    }
     let refuse!: (reason: unknown) => void;
     vi.mocked(el.api.createCategory).mockImplementationOnce(
       () =>
@@ -4925,7 +4950,7 @@ it.each(["typed blur", "blank blur", "Escape"])(
     expect(panel()?.getAttribute("role")).toBe("alert");
     expect(panel()!.getBoundingClientRect().width).toBeGreaterThan(0);
     expect(box.error).toBe("");
-    if (exit === "Escape") await userEvent.keyboard("{Escape}");
+    if (exit.startsWith("Escape")) await userEvent.keyboard("{Escape}");
     else {
       if (exit === "typed blur") await userEvent.keyboard("Fresh");
       el.shadowRoot!.querySelector<HTMLElement>('[name="menu-search"]')!.focus();
@@ -4935,6 +4960,19 @@ it.each(["typed blur", "blank blur", "Escape"])(
       expect(el.api.updateCategory).toHaveBeenCalledExactlyOnceWith("f", { name: "Fresh" });
     else expect(el.api.createCategory).toHaveBeenCalledOnce();
     expect(panel()?.message).toBe(codeMessage("category.invalid"));
+    if (exit === "Escape after switch") {
+      await userEvent.click(panel()!.shadowRoot!.querySelector("wt-icon-button")!);
+      expect(panel()).toBeNull();
+      return;
+    }
+    if (exit === "Escape then switch") {
+      el.api.setProductAvailability = vi
+        .fn()
+        .mockRejectedValue({ code: "authorization.not_permitted" });
+      await userEvent.click(await availabilitySwitch(el, "bread"));
+      await vi.waitFor(() => expect(panel()?.message).toContain("Bread"));
+      return;
+    }
     await menuAction(el, "add-category-d");
     expect(panel()).toBeNull();
   },
@@ -5512,17 +5550,15 @@ it("keeps a row availability refusal visible while scrolling with selected produ
   pane.style.setProperty("--wt-table-max", "none");
   await chooseView(el, "List");
   await userEvent.click(await availabilitySwitch(el, "item-0"));
-  const refusal = () => el.shadowRoot!.querySelector<HTMLElement>(".availability-error");
-  await vi.waitFor(() => expect(refusal()?.textContent).toContain("Product 0"));
+  const refusal = () => availabilityBanner(el);
+  await vi.waitFor(() => expect(refusal()?.message).toContain("Product 0"));
   await selectKeys(el, ["item-1"]);
   const top = pane.getBoundingClientRect().top;
   const bar = selectionHeader(el);
   pane.scrollTop = bar.getBoundingClientRect().top - top + 60;
   expect(bar.getBoundingClientRect().top).toBeCloseTo(top, 0);
   const { x, y, height } = refusal()!.getBoundingClientRect();
-  expect(el.shadowRoot!.elementFromPoint(x + 16, y + height / 2)?.className).toBe(
-    "availability-error",
-  );
+  expect(el.shadowRoot!.elementFromPoint(x + 16, y + height / 2)?.localName).toBe("wt-banner");
 });
 
 const routingLine = (el: ProductBrowser) =>
@@ -6668,6 +6704,9 @@ it("names a variant keeping its own rate, even one equal to its product's, and s
 
 it("names a deleted product, refreshes the list and keeps the selection when the change is refused", async () => {
   const { el, api } = await mountTakeawayVat();
+  api.setProductAvailability.mockRejectedValueOnce({ code: "authorization.not_permitted" });
+  await userEvent.click(await availabilitySwitch(el, "bread"));
+  await vi.waitFor(() => expect(availabilityBanner(el)?.message).toContain("Bread"));
   api.scheduleTakeawayVatRates.mockRejectedValueOnce({
     code: "product.deleted",
     params: { productId: "bread" },
@@ -6675,12 +6714,14 @@ it("names a deleted product, refreshes the list and keeps the selection when the
   await selectKeys(el, ["bread"]);
   const vat = await saveTakeawayVat(el);
   await vi.waitFor(() =>
-    expect(batchRefusal(el)?.message).toBe("No takeaway VAT was changed: Bread was deleted."),
+    expect(availabilityBanner(el)?.message).toBe("No takeaway VAT was changed: Bread was deleted."),
   );
-  expect(batchRefusal(el)?.tone).toBe("error");
+  expect(availabilityBanner(el)?.role).toBe("alert");
   expect(api.liveData.invalidate).toHaveBeenCalledExactlyOnceWith([{ type: "products" }]);
   expect(vat.open).toBe(false);
   expect(count(el)).toBe("1 selected");
+  await userEvent.click(availabilityBanner(el)!.shadowRoot!.querySelector("wt-icon-button")!);
+  expect(availabilityBanner(el)).toBeNull();
 });
 
 it("keeps the dialog open with the clock's own words while the box waits for its time", async () => {
@@ -6745,11 +6786,11 @@ it("names a product refused as not found, refreshes the list and keeps the selec
   await selectKeys(el, ["bread"]);
   const vat = await saveTakeawayVat(el);
   await vi.waitFor(() =>
-    expect(batchRefusal(el)?.message).toBe(
+    expect(availabilityBanner(el)?.message).toBe(
       `No takeaway VAT was changed. ${codeMessage("product.not_found")}`,
     ),
   );
-  expect(batchRefusal(el)?.tone).toBe("error");
+  expect(availabilityBanner(el)?.role).toBe("alert");
   expect(api.liveData.invalidate).toHaveBeenCalledExactlyOnceWith([{ type: "products" }]);
   expect(vat.open).toBe(false);
   expect(count(el)).toBe("1 selected");
@@ -6765,7 +6806,7 @@ it("names a deleted product the list dropped while the change was being sent", a
   await el.updateComplete;
   saved.reject({ code: "product.deleted", params: { productId: "bread" } });
   await vi.waitFor(() =>
-    expect(batchRefusal(el)?.message).toBe("No takeaway VAT was changed: Bread was deleted."),
+    expect(availabilityBanner(el)?.message).toBe("No takeaway VAT was changed: Bread was deleted."),
   );
 });
 
@@ -6965,10 +7006,10 @@ it("closes the change, saying nothing was changed, when a list update leaves no 
   await pressTakeawayVatSave(vat);
   await vi.waitFor(() => expect(vat.open).toBe(false));
   expect(api.scheduleTakeawayVatRates).not.toHaveBeenCalled();
-  expect(batchRefusal(el)?.message).toBe(
+  expect(availabilityBanner(el)?.message).toBe(
     "No takeaway VAT was changed: the selection no longer holds any product.",
   );
-  expect(batchRefusal(el)?.tone).toBe("error");
+  expect(availabilityBanner(el)?.role).toBe("alert");
   expect(count(el)).toBe("1 selected");
 });
 
@@ -7100,15 +7141,18 @@ it("downloads the report of the recording the notice names, busy while it downlo
   expect(batchRefusal(el)?.open).toBe(true);
 });
 
+const reportError = (el: ProductBrowser) =>
+  batchRefusal(el)?.querySelector(
+    '.form-message[role="alert"]:has(+ [data-test=takeaway-vat-download-report])',
+  );
+
 it("puts a refused report download on the notice in its code's words", async () => {
   const { el, api } = await mountTakeawayVat({ canExport: true });
   api.downloadWrongVatRates.mockRejectedValue({ code: "authorization.not_permitted" });
   await recordTakeawayVat(el);
   reportButton(el)!.click();
   await vi.waitFor(() =>
-    expect(batchRefusal(el)?.message).toBe(
-      `${RECORDED} ${codeMessage("authorization.not_permitted")}`,
-    ),
+    expect(reportError(el)?.textContent?.trim()).toBe(codeMessage("authorization.not_permitted")),
   );
   expect(reportButton(el)!.loading).toBe(false);
 });
@@ -7221,7 +7265,7 @@ it("keeps the recorded-correction notice across a row's availability change and 
   expect(reportButton(el)).not.toBeNull();
 });
 
-it("shows a refused report download as an error alert that keeps the words and the button, and as information again once a retry works", async () => {
+it("shows a refused report download as an error alert that keeps the words and the button, and clears the alert once a retry works", async () => {
   onTestFinished(() => {
     vi.restoreAllMocks();
   });
@@ -7234,16 +7278,16 @@ it("shows a refused report download as an error alert that keeps the words and t
   el.addEventListener("click", clicks);
   reportButton(el)!.click();
   expect(clicks).not.toHaveBeenCalled();
-  await vi.waitFor(() => expect(notice.tone).toBe("error"));
-  expect(notice.message).toBe(`${RECORDED} ${codeMessage("authorization.not_permitted")}`);
-  await notice.updateComplete;
-  expect(notice.shadowRoot!.querySelector('[role="alert"] .toast')).not.toBeNull();
+  await vi.waitFor(() => expect(reportError(el)).toBeTruthy());
+  expect(notice.tone).toBe("info");
+  expect(notice.message).toBe(RECORDED);
   expect(reportButton(el)?.loading).toBe(false);
   vi.spyOn(URL, "createObjectURL").mockReturnValue("blob:report");
   vi.spyOn(URL, "revokeObjectURL").mockImplementation(() => {});
   vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => {});
   reportButton(el)!.click();
   await vi.waitFor(() => expect(api.downloadWrongVatRates).toHaveBeenCalledTimes(2));
+  await vi.waitFor(() => expect(reportError(el)).toBeNull());
   await vi.waitFor(() => expect(notice.tone).toBe("info"));
   expect(notice.message).toBe(RECORDED);
   await el.updateComplete;

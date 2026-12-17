@@ -390,7 +390,8 @@ published: choose the link to open **Structure** filtered to those clashes.
 When you save a new product, the editor closes and a window such as **Add Flat white to menus** asks where it goes. It
 lists each menu's **Top level** and the sections inside it: tick the places you want and choose
 **Add to menus**, or choose **Skip** and place it later. The product is already saved by then, so a
-place that refuses it does not undo the save. The window names the places that failed and keeps
+place that refuses it does not undo the save. If the menus don’t load, choose **Try again** to reload just the menus.
+The window names the places that failed and keeps
 them ticked so you can try again. A menu's sections themselves are built under **Products and menus →
 Menus**.
 
