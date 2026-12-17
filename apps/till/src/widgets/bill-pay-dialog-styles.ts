@@ -194,6 +194,10 @@ export const billPayDialogStyles = css`
     overflow-wrap: anywhere;
   }
 
+  .payment:has([data-check-pending]) > .payment-text {
+    flex: 1 1 0;
+  }
+
   .payment-head [data-no-answer] {
     color: var(--wt-color-warning);
   }

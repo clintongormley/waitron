@@ -774,6 +774,8 @@ describe("till-bill-pay-dialog: the share's Pay on a table", () => {
   });
 
   it("on a phone, the next guest's share keeps saying the earlier card is still at the reader", async () => {
+    await page.viewport(390, 844);
+    onTestFinished(() => page.viewport(414, 896));
     const el = await onPhone();
     const checked: string[] = [];
     el.checkPending = async (id) => {
@@ -799,6 +801,9 @@ describe("till-bill-pay-dialog: the share's Pay on a table", () => {
     expect(payTopBar(el).heading).toBe("Guest 2 of 3");
     const check = root(el).querySelector<HTMLElement>("[data-check-pending]");
     expect(check).not.toBeNull();
+    await document.fonts.ready;
+    const words = check!.closest("li")!.querySelector(".payment-text")!.getBoundingClientRect();
+    expect(check!.getBoundingClientRect().left).toBeGreaterThan(words.right);
     check!.click();
     expect(checked).toEqual(["sub-p1"]);
     expect(uncertain(el)).toBeUndefined();

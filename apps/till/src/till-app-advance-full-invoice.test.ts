@@ -14,6 +14,7 @@ import {
   cash,
   dialog,
   emit,
+  expectReaderChecks,
   flush,
   inDialog,
   line,
@@ -457,8 +458,6 @@ describe("till-app: a part payer's own full invoice", () => {
     hasTicket: true,
   });
 
-  /** Pay on table 4 for a card part payment of 30.00 on the reader, on `bill`, Separate receipt
-   * chosen; every send gets no answer until `chargeUnansweredThenAgain` lets the next one through. */
   async function cardSeparateChosen(bill: Partial<PartyBill> = {}): Promise<TillApp> {
     const reader = { id: "5b1c3a52-0000-4000-8000-000000000001", name: "Barra reader" };
     const el = await mountApp({
@@ -479,6 +478,7 @@ describe("till-app: a part payer's own full invoice", () => {
         .fn()
         .mockResolvedValue({ kind: "allocated", applied: "30.00", tip: "0.00", change: null }),
       takeBillPayment: vi.fn().mockRejectedValue(new TypeError("Failed to fetch")),
+      checkBillReaderPayment: vi.fn().mockResolvedValue(null),
     });
     await openTable(el);
     await openDialog(el, "contribution");
@@ -496,14 +496,12 @@ describe("till-app: a part payer's own full invoice", () => {
     await expect
       .poll(() => inDialog(el, "wt-form-actions")?.error ?? "", { timeout: 10_000 })
       .toBe(t("bill_pay.unconfirmed"));
-    const first = structuredClone(sent()[0]);
-    const before = sent().length;
-    vi.mocked(api.takeBillPayment).mockResolvedValueOnce(
+    expectReaderChecks(api, 1);
+    vi.mocked(api.checkBillReaderPayment).mockResolvedValueOnce(
       takenOf(cardOwn, { received: "30.00", outstanding: "90.00", payments: [cardOwn] }),
     );
     await press(el, "[data-pay-confirm]");
-    expect(sent()).toHaveLength(before + 1);
-    expect(sent().at(-1)).toEqual(first);
+    expectReaderChecks(api, 2);
     await vi.waitFor(() => expect(paidScreen(el)).not.toBeNull());
   }
 

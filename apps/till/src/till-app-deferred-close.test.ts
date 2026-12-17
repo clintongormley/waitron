@@ -20,6 +20,7 @@ import {
   balanceOf,
   billOf,
   emit,
+  expectReaderChecks,
   flush,
   floor,
   invoiceOf,
@@ -755,9 +756,9 @@ it("switches the button off while a card payment's outcome is unknown, saying wh
       change: null,
       charged: "120.00",
     }),
-    takeBillPayment: vi
+    takeBillPayment: vi.fn().mockRejectedValueOnce({ code: "server.internal", status: 502 }),
+    checkBillReaderPayment: vi
       .fn()
-      .mockRejectedValueOnce({ code: "server.internal", status: 502 })
       .mockRejectedValueOnce({ code: "device.profile_changed", status: 409 }),
   });
   const { el } = await mountWidget<TillApp>("till-app", { api });
@@ -767,7 +768,7 @@ it("switches the button off while a card payment's outcome is unknown, saying wh
   await takeBillPaymentFromDialog(el);
   await press(el, "[data-demo-reader-captured]");
   await press(el, "[data-pay-confirm]");
-  expect(api.takeBillPayment).toHaveBeenCalledTimes(2);
+  expectReaderChecks(api, 1);
   const button = payDialog(el)!.shadowRoot!.querySelector<HTMLElement & { disabled: boolean }>(
     "[data-pay-deferred]",
   )!;
