@@ -126,6 +126,7 @@ change your PIN, choose your language, or update your phone number. When you cha
 till returns to sign-in. Use your new PIN there.
 
 On the dashboard, open the account menu to choose your language or see **My schedule**.
+To copy the link, right-click **Account settings…** and choose **Copy link address**.
 In **Account settings**, open **Your details** and choose **Edit** to change your name,
 display name, email or phone. To change your PIN, choose **Change** beside **PIN**.
 Open **Sign-in** for your password, passkeys, authenticator app and Google where available.

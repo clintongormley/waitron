@@ -133,6 +133,8 @@ cambiar el PIN, elegir tu idioma o actualizar tu teléfono. Cuando cambias el PI
 vuelve a la pantalla de inicio de sesión. Usa allí tu nuevo PIN.
 
 En el panel, abre el menú de cuenta para elegir tu idioma o consultar **Mi horario**.
+Para copiar el enlace, haz clic con el botón derecho en **Configuración de la cuenta…**
+y elige **Copiar dirección de enlace**.
 En **Configuración de la cuenta**, abre **Tus datos** y pulsa **Editar** para cambiar tu nombre,
 apellidos, nombre visible, correo o teléfono. Para cambiar el PIN, pulsa **Cambiar** junto a **PIN**.
 Abre **Inicio de sesión** para gestionar tu contraseña, las passkeys, la aplicación de

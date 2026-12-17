@@ -390,8 +390,38 @@ it("with help on, the account menu shows a badge beside Account settings", async
   expect(menuPopup(el).matches(":popover-open")).toBe(true);
   expect(q(el, "dashboard-profile-screen")).toBeNull();
 
-  await userEvent.click(q(el, "[data-test=profile]")!.shadowRoot!.querySelector("button")!);
+  const link = page.getByRole("link", { name: "Account settings…" });
+  await expect.element(link).toHaveAttribute("href", "/profile");
+  const push = vi.spyOn(history, "pushState");
+  await userEvent.click(link);
   await vi.waitFor(() => expect(q(el, "dashboard-profile-screen")).not.toBeNull());
+  expect(location.pathname).toBe("/profile");
+  expect(push).toHaveBeenCalledTimes(1);
+});
+
+it("Account settings leaves Ctrl-click to the browser", async () => {
+  const { el } = await signedIn();
+  await openAccountMenu(el);
+  const original = location.href;
+  let cancelled: boolean | undefined;
+  profileRow(el)!.addEventListener(
+    "click",
+    (event) => {
+      cancelled = event.defaultPrevented;
+      event.preventDefault();
+    },
+    { once: true },
+  );
+  const link = page.getByRole("link", { name: "Account settings…" });
+  link
+    .element()
+    .dispatchEvent(
+      new MouseEvent("click", { bubbles: true, composed: true, cancelable: true, ctrlKey: true }),
+    );
+  await flush(el);
+  expect(cancelled).toBe(false);
+  expect(location.href).toBe(original);
+  expect(q(el, "dashboard-profile-screen")).toBeNull();
 });
 
 it("a keyboard user can turn help on with the account menu open, and the menu stays open and inside the window", async () => {
