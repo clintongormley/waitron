@@ -415,7 +415,7 @@ describe("unsent dishes block new payments on their own bill", () => {
   );
 });
 
-it("blocks Pay and automatic issuance on a saved Counter addition until it is sent", async () => {
+it("blocks Pay and receipt checks with a saved Counter addition and allows a separate check after Send", async () => {
   const id = randomUUID();
   const { zoneId } = await inTx(venue, (tx) =>
     offerProducts(tx, { zone: "counter", paidWhen: "ticket_then_pay" }),

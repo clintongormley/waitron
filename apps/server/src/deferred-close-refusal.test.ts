@@ -1,5 +1,3 @@
-import { setZoneSalePolicyOverride } from "@waitron/venue-service";
-import { saveCounterAddition } from "./testing/counter-addition.js";
 import { randomUUID } from "node:crypto";
 import { and, eq, inArray } from "drizzle-orm";
 import { describe, expect, it, onTestFinished } from "vitest";
@@ -19,6 +17,7 @@ import { recordCorrection } from "@waitron/core";
 import { payments } from "@waitron/payments";
 import { loginWithPin } from "@waitron/identity";
 import { saleId as brandSaleId, seriesId as brandSeriesId } from "@waitron/shared";
+import { setZoneSalePolicyOverride } from "@waitron/venue-service";
 import { readBillEditState } from "./bill-editing.js";
 import { saveDraft } from "./order-drafts.js";
 import { readDeferredClosure } from "./deferred-close.js";
@@ -42,6 +41,7 @@ import {
   withTablePayFirst,
   type Answer,
 } from "./testing/bill-venue.js";
+import { saveCounterAddition } from "./testing/counter-addition.js";
 import { testTradingAdmission } from "./testing/trading-admission.js";
 import { setTipsForTest } from "./testing/payment-settings.js";
 import { seedPendingCardPayment } from "./testing/bill-payment-fixture.js";
