@@ -277,8 +277,17 @@ export const kitchenCardStyles = [
       overflow-wrap: anywhere;
     }
 
+    wt-button.card-action {
+      --wt-action-font-size: calc(var(--wt-font-size-md) * 23 / 14);
+      --wt-action-weight: var(--wt-font-weight-kitchen-allergy);
+    }
+
+    wt-button.card-action::part(button) {
+      min-height: calc(2 * var(--wt-space-6));
+    }
+
     .ticket-actions {
-      padding-block: var(--wt-space-2) var(--wt-space-3);
+      padding-block: var(--wt-space-3);
       border-top: 1px solid var(--wt-color-border);
     }
   `,

@@ -1,3 +1,4 @@
+import type { WtButton } from "@waitron/ui";
 import { es } from "../i18n/strings.js";
 import { liveConnectionFixture } from "../../test/live-connection.js";
 import { page, userEvent } from "vitest/browser";
@@ -722,9 +723,7 @@ describe("A773 pass screen", () => {
         const el = await mount({ api, deviceMode: true, initialBoard: deviceBoard(fireBoard) });
         await vi.advanceTimersByTimeAsync(15_000);
         expect(api.getDevicePassBoard).toHaveBeenCalledOnce();
-        boardOf(el)!
-          .shadowRoot!.querySelector<HTMLButtonElement>('[data-pass-fire="group:g-1"]')!
-          .click();
+        boardOf(el)!.shadowRoot!.querySelector<WtButton>('[data-pass-fire="group:g-1"]')!.click();
         await flush(el);
         expect(api.releaseDevicePass).toHaveBeenCalledOnce();
         expect(stale(el)).not.toBeNull();
@@ -1719,7 +1718,7 @@ describe("A773 pass screen", () => {
         initialBoard: deviceBoard(passBoard({ toFire: [toFire] })),
       });
       await userEvent.click(
-        boardOf(el)!.shadowRoot!.querySelector<HTMLButtonElement>('[data-pass-fire="group:g-1"]')!,
+        boardOf(el)!.shadowRoot!.querySelector<WtButton>('[data-pass-fire="group:g-1"]')!,
       );
       await vi.waitFor(() => expect(api.getDevicePassBoard).toHaveBeenCalledOnce());
       await flush(el);

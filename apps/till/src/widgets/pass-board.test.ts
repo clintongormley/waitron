@@ -1,3 +1,4 @@
+import type { WtButton } from "@waitron/ui";
 import { page, userEvent } from "vitest/browser";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { currentLocale, setLocale, t } from "../i18n/t.js";
@@ -43,7 +44,7 @@ const cardOf = (el: TillPassBoard, key: string) =>
 const itemOf = (el: TillPassBoard, id: string) =>
   root(el).querySelector<HTMLElement>(`[data-item="${id}"]`)!;
 const fireOf = (el: TillPassBoard, key: string) =>
-  cardOf(el, key).querySelector<HTMLButtonElement>("[data-pass-fire]");
+  cardOf(el, key).querySelector<WtButton>("[data-pass-fire]");
 
 function eventsOf(el: TillPassBoard, name: string): unknown[] {
   const seen: unknown[] = [];
@@ -234,7 +235,7 @@ describe("A773 pass board widget", () => {
     expect(itemOf(el, "req-1").textContent).toContain("Grill");
 
     const fire = fireOf(el, toFireCard.key)!;
-    expect(fire.tagName).toBe("BUTTON");
+    expect(fire.shadowRoot!.querySelector("button")!.disabled).toBe(false);
     expect(fire.disabled).toBe(false);
     expect(fire.textContent!.trim()).toBe(t("pass.fire"));
     expect(fire.classList.contains("lever")).toBe(false);
@@ -350,7 +351,7 @@ describe("A773 pass board widget", () => {
       ],
     });
     const el = await mountBoard({ board: passBoard({ inProgress: [bill] }) });
-    const levers = [...cardOf(el, bill.key).querySelectorAll<HTMLButtonElement>("[data-ready]")];
+    const levers = [...cardOf(el, bill.key).querySelectorAll<WtButton>("[data-ready]")];
     expect(levers).toHaveLength(1);
     expect(levers[0]!.textContent!.trim()).toBe(t("expo.ready"));
     expect(levers[0]!.getAttribute("data-ready")).toBe("order-5");
@@ -481,6 +482,26 @@ describe("A773 pass board widget", () => {
     expect(el.showReprint).toBe(false);
     expect(root(el).querySelector("[data-reprint]")).toBeNull();
     expect(root(el).querySelector("[data-ready]")).not.toBeNull();
+  });
+
+  it("gives Fire and both Ready actions a full-width 64 px target", async () => {
+    const el = await mountBoard({
+      board: passBoard({ toFire: [toFireCard], inProgress: [groupInProgress, billInProgress] }),
+    });
+    for (const selector of ["[data-pass-fire]", "[data-group-ready]", "[data-ready]"]) {
+      const action = root(el).querySelector<HTMLElement>(selector)!;
+      const button = action.shadowRoot!.querySelector("button")!;
+      expect(button.getBoundingClientRect().height, selector).toBe(64);
+      expect(getComputedStyle(button).fontSize).toBe("23px");
+      expect(getComputedStyle(button).fontWeight).toBe("800");
+      const footer = action.closest("footer")!;
+      const style = getComputedStyle(footer);
+      expect(button.getBoundingClientRect().width).toBeCloseTo(
+        footer.getBoundingClientRect().width -
+          parseFloat(style.paddingLeft) -
+          parseFloat(style.paddingRight),
+      );
+    }
   });
 
   it("dispatches Fire and both Readys composed and bubbling", async () => {
@@ -1201,7 +1222,7 @@ describe("A773 pass board widget", () => {
         );
       }
       const fires = () => [
-        ...root(el).querySelectorAll<HTMLButtonElement>(`[data-pass-fire="${toFireCard.key}"]`),
+        ...root(el).querySelectorAll<WtButton>(`[data-pass-fire="${toFireCard.key}"]`),
       ];
       expect(fires()).toHaveLength(2);
       expect(toFire.contains(fires()[0]!)).toBe(true);

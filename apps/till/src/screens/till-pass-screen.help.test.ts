@@ -220,7 +220,7 @@ const cards = (el: TillPassScreen) => [
   ...inBoard(el).querySelectorAll<HTMLElement>("article[data-card]"),
 ];
 const levers = (el: TillPassScreen) => [
-  ...inBoard(el).querySelectorAll<HTMLElement>("button.lever"),
+  ...inBoard(el).querySelectorAll<HTMLElement>("wt-button.lever"),
 ];
 
 /** Every element in `root` and in each shadow root below it. */

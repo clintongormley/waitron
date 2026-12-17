@@ -1,3 +1,4 @@
+import type { WtButton } from "@waitron/ui";
 import { userEvent } from "vitest/browser";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { codeMessage } from "../i18n/codes.js";
@@ -129,7 +130,7 @@ const mountTill = (api: FakeApi) => mount({ api });
 const boardOf = (el: TillPassScreen) =>
   el.shadowRoot!.querySelector<TillPassBoard>("till-pass-board");
 const fireButton = (el: TillPassScreen, key = "group:g-1") =>
-  boardOf(el)!.shadowRoot!.querySelector<HTMLButtonElement>(`[data-pass-fire="${key}"]`);
+  boardOf(el)!.shadowRoot!.querySelector<WtButton>(`[data-pass-fire="${key}"]`);
 const tableChanged = (el: TillPassScreen) =>
   el.shadowRoot!.querySelector<HTMLElement>("[data-table-changed]");
 const leverError = (el: TillPassScreen) =>
