@@ -2387,7 +2387,8 @@ was the last timing trial. Size each subsequent move to open within three hours.
 [Counter payments and reader retry plan](../superpowers/plans/2026-12-17-f-split-till-70.md),
 [bill payment confirmation and results plan](../superpowers/plans/2026-12-17-f-split-till-71.md),
 [opening Pay from Table Order and Counter](../superpowers/plans/2026-12-17-f-split-till-72.md),
-[Find a bill from selection to receipt](../superpowers/plans/2026-12-17-f-split-till-73.md).
+[Find a bill from selection to receipt](../superpowers/plans/2026-12-17-f-split-till-73.md) and
+[till language choices and refreshes](../superpowers/plans/2026-12-17-f-split-till-74.md).
 
 The Floor map, today’s layout edits and the Table Order draft templates have their
 own files. Split a table and Move dishes each keep their selection, live re-reads and

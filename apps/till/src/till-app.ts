@@ -100,7 +100,6 @@ import {
   applyThemePick,
   THEME_SELECTED_EVENT,
   followVenueTheme,
-  setContentLanguages,
   setHelpMode,
   canFilm,
   MediaQueryController,
@@ -109,11 +108,11 @@ import {
   DEFAULT_TIP_RATES,
   compareDecimal,
   decimal,
-  resolveActiveLocale,
   type Dining,
   type PendingDiscountView,
 } from "@waitron/shared";
-import { currentLocale, fill, setLocale, t } from "./i18n/t.js";
+import { TillLanguages } from "./state/till-languages.js";
+import { currentLocale, fill, t } from "./i18n/t.js";
 import { type SentItemRefusal } from "./i18n/sent-item-refusal.js";
 import { BUILD_CHANGED_EVENT } from "@waitron/diagnostics";
 import { TillBoxConnection } from "./till-box-connection.js";
@@ -403,12 +402,7 @@ import type {
   KitchenScreenKind,
   ResolvedKitchenScreen,
 } from "./api/device-session-api.js";
-import {
-  readDevDeviceId,
-  clearDevDeviceId,
-  readDeviceLocale,
-  clearDeviceLocale,
-} from "./api/dev-device.js";
+import { readDevDeviceId, clearDevDeviceId } from "./api/dev-device.js";
 import type { TicketIssuer } from "./screens/till-ticket-view.js";
 import { tenderAgreement, type CardOutcome, type CollectCardDetail } from "./widgets/tender-pay.js";
 import { defaultReceiptGuestCount } from "./state/receipt-guests.js";
@@ -551,7 +545,11 @@ export class TillApp extends LitElement {
 
   readonly #onSalesWait = (): void => {
     if (this.screen !== "lock" || this.formFactor === "kds") return;
-    if (!this.router?.waiting && !this.#venueLocaleReady && this.errorKey === "boot.error") {
+    if (
+      !this.router?.waiting &&
+      !this.#languages.venueLocaleReady &&
+      this.errorKey === "boot.error"
+    ) {
       this.errorKey = undefined;
       void this.#boot();
     }
@@ -753,8 +751,7 @@ export class TillApp extends LitElement {
     this.#tableSplit.endOffPage();
     this.#tableDraftFlow.dropOnDisconnect();
     this.#counterListRefresh.abandonListRefreshes();
-    this.#contentLanguageGeneration++;
-    clearTimeout(this.#contentLanguageTimer);
+    this.#languages.stopContent();
     this.kitchenScreens.clearTimer();
     this.#box.detach();
     this.removeEventListener("pointerdown", this.#onInteraction);
@@ -841,20 +838,10 @@ export class TillApp extends LitElement {
       });
   }
 
-  /** A stable field, so the shell's `loadLocales` property does not change on every render. */
-  readonly #loadLocales = () =>
-    this.#localeList === undefined
-      ? this.api.getLocales().then((r) => r.locales)
-      : Promise.resolve(this.#localeList);
-
   /** Recomputed in {@link willUpdate}, so the shell's `affordances` property is not a fresh array on
    * every render. */
   #affordanceList: ShellAffordance[] = [];
 
-  #venueLocale = "es-ES";
-  #browserLocale?: string;
-  #browserLocaleVenue?: string;
-  #localeList?: Awaited<ReturnType<TillApi["getLocales"]>>["locales"];
   #bootGeneration = 0;
   #identityBoot = 0;
   #setupRevision?: string;
@@ -867,11 +854,6 @@ export class TillApp extends LitElement {
   #setupApplied = 0;
   #profileSetupApplied = 0;
   #pendingProfileSetup?: { till: TillInfo; asked: number };
-  #preLoginChoice?: string;
-  /** Keys the lock screen: a language picked there draws it afresh, dropping a typed PIN, but one the
-   * till puts back itself must not, or a sign-in still waiting for its answer is lost. */
-  #lockLanguagePicks = 0;
-  #venueLocaleReady = false;
   #loginPending = false;
   @state() private signInReadView?: FirstReadView;
   #signInRead?: SignInRead;
@@ -880,46 +862,6 @@ export class TillApp extends LitElement {
     this.#signInRead?.cancel();
     this.#signInRead = undefined;
     this.signInReadView = undefined;
-  }
-
-  #preLoginLocale(): string {
-    if (!this.#venueLocaleReady)
-      return this.#browserLocale ?? this.#browserLocaleVenue ?? this.#venueLocale;
-    if (this.deviceMode) return this.#storedDisplayLanguage() ?? this.#unchosenLocale();
-    return this.#unchosenLocale();
-  }
-
-  /** Where nobody has chosen a language: the browser's, as the server matched it for this venue. */
-  #unchosenLocale(): string {
-    return this.#browserLocaleVenue === this.#venueLocale
-      ? (this.#browserLocale ?? this.#venueLocale)
-      : this.#venueLocale;
-  }
-
-  /** A kitchen display has no session to save a language to, so it keeps its pick itself. */
-  #displayLanguageKey(): string | null {
-    return this.deviceId === undefined ? null : `waitron.kitchenDisplayLanguage.${this.deviceId}`;
-  }
-
-  #storedDisplayLanguage(): string | undefined {
-    const key = this.#displayLanguageKey();
-    if (key === null) return undefined;
-    try {
-      const code = localStorage.getItem(key);
-      return this.#localeList?.find((each) => each.code === code)?.code;
-    } catch {
-      return undefined;
-    }
-  }
-
-  #saveDisplayLanguage(code: string): void {
-    const key = this.#displayLanguageKey();
-    if (key === null) return;
-    try {
-      localStorage.setItem(key, code);
-    } catch {
-      /* Site data may be blocked; the pick then lasts until reload. */
-    }
   }
 
   #tableToResume?: { personId: string; tableId: string; partyId: string };
@@ -1969,10 +1911,21 @@ export class TillApp extends LitElement {
     deviceId: () => this.deviceId,
     deviceMode: () => this.deviceMode,
   };
+  readonly #languages = new TillLanguages({
+    device: this.#deviceHost,
+    opening: this.#openingHost,
+    operatorName: () => this.operatorName,
+    loginPending: () => this.#loginPending,
+    devTab: () => this.devTab,
+    locked: () => this.screen === "lock",
+    clearPinHandover: () => (this.pinHandover = undefined),
+    splitRefusal: () => this.splitRefusal,
+    dropSplitRefusalForLanguage: (asked) => this.#tableSplit.dropSplitRefusalForLanguage(asked),
+  });
   private readonly kitchenScreens = new TillKitchenScreens({
     ...this.#deviceHost,
     requestUpdate: () => this.requestUpdate(),
-    loadLocales: this.#loadLocales,
+    loadLocales: this.#languages.loadLocales,
     kitchenBackKey: (counterKey) => {
       const destination = this.drill?.fromFloorChooser ? this.#activeTab() : this.#homeScreen();
       if (destination === "counter") return counterKey;
@@ -2779,23 +2732,6 @@ export class TillApp extends LitElement {
       this.giveBackOffered = this.#opening.offersGiveBack();
   }
 
-  #contentLanguageGeneration = 0;
-  #contentLanguageTimer?: ReturnType<typeof setTimeout>;
-
-  async #refreshContentLanguages(generation: number): Promise<void> {
-    try {
-      const config = await this.api.getContentLanguages();
-      if (this.isConnected && generation === this.#contentLanguageGeneration)
-        setContentLanguages(config);
-    } finally {
-      if (this.isConnected && generation === this.#contentLanguageGeneration) {
-        this.#contentLanguageTimer = setTimeout(() => {
-          void this.#refreshContentLanguages(generation).catch(() => undefined);
-        }, 60_000);
-      }
-    }
-  }
-
   @state() private booting = true;
 
   /** `from`: the kind of screen a kitchen display showed when a press on it was refused. */
@@ -2828,38 +2764,19 @@ export class TillApp extends LitElement {
     // writes nothing either: `setLocale` is module-global, and `disconnectedCallback` has already run,
     // so nothing would stop a battery reporter started now.
     const overtaken = () => !this.isConnected || bootGeneration !== this.#bootGeneration;
-    this.#browserLocale = undefined;
-    this.#browserLocaleVenue = undefined;
-    this.#localeList = undefined;
-    this.#venueLocaleReady = false;
-    void this.api
-      .getLocales()
-      .then(({ locales, loginDefault, venueDefault }) => {
-        if (overtaken()) return;
-        this.#browserLocale = loginDefault;
-        this.#browserLocaleVenue = venueDefault;
-        this.#localeList = locales;
-        if (this.operatorName === "" && !this.#loginPending && this.#preLoginChoice === undefined)
-          setLocale(this.#preLoginLocale());
-      })
-      .catch(() => undefined);
+    this.#languages.readLocales(overtaken);
     this.#counterListRefresh.abandonListRefreshes();
-    clearTimeout(this.#contentLanguageTimer);
-    const contentGeneration = ++this.#contentLanguageGeneration;
+    const contentGeneration = this.#languages.resetContent();
     try {
       const asked = ++this.#setupAsked;
       const [till] = await Promise.all([
         this.api.getTill(),
-        this.#refreshContentLanguages(contentGeneration),
+        this.#languages.refreshContentLanguages(contentGeneration),
       ]);
       if (overtaken()) return;
       this.router?.setServers(till.servers);
       this.router?.offerChart(till.membership);
-      this.#venueLocale = till.locale;
-      this.#venueLocaleReady = true;
-      // A login can begin while `getTill` is in flight; its saved language wins.
-      if (this.operatorName === "" && !this.#loginPending && this.#preLoginChoice === undefined)
-        setLocale(this.#preLoginLocale());
+      this.#languages.setVenue(till.locale);
       this.orderFlow = "prepay";
       this.#applyVenueSetup(till, asked);
       this.#applyProfileSetup(till, asked);
@@ -2911,16 +2828,7 @@ export class TillApp extends LitElement {
       this.#makeNow.selectDevice(identity.deviceId);
       void this.#refreshMakeNow();
       this.#deviceKind = kind ?? "pos";
-      if (this.devTab) {
-        if (kind === "kds_station") clearDeviceLocale();
-        else if (!this.operatorName && !this.#loginPending && !this.#preLoginChoice) {
-          const picked = readDeviceLocale();
-          if (picked) {
-            this.#preLoginChoice = picked;
-            setLocale(picked);
-          }
-        }
-      }
+      this.#languages.restoreDevice(kind);
       this.#box.startLive(kind, previousDeviceId, identity.deviceId);
       const presentation = presentationOf(identity.formFactor, this.smallScreen ?? false);
       this.handheldMode = presentation === "phone-portrait";
@@ -2938,7 +2846,7 @@ export class TillApp extends LitElement {
         this.kitchenScreens.sayIfSwitched(from);
         this.deviceMode = true;
         this.kitchenScreens.poll.start();
-        if (this.#preLoginChoice === undefined) setLocale(this.#preLoginLocale());
+        if (this.#languages.preLoginChoice === undefined) this.#languages.showPreLogin();
         this.#setScreen("station");
         this.#navigation.onHistory();
       }
@@ -3001,9 +2909,7 @@ export class TillApp extends LitElement {
   async #onLoggedIn(event: Event): Promise<void> {
     this.ownPinChangedFor = undefined;
     const { locale, ...signedIn } = (event as CustomEvent<LoggedInDetail>).detail;
-    if (this.devTab) clearDeviceLocale();
-    setLocale(resolveActiveLocale(locale, this.#preLoginChoice ?? this.#unchosenLocale()));
-    this.#preLoginChoice = undefined;
+    this.#languages.signIn(locale);
     this.#tabPerson = { personId: signedIn.personId };
     this.dashboardEnrolled = signedIn.dashboardEnrolled;
     this.#restore.save(signedIn);
@@ -6536,7 +6442,7 @@ export class TillApp extends LitElement {
     if (pending !== undefined) this.#applyProfileSetup(pending.till, pending.asked);
     this.operatorName = "";
     this.#loginPending = false;
-    this.#preLoginChoice = undefined;
+    this.#languages.clearChoice();
     this.permissions = [];
     this.#orderVisit++;
     this.#endOperatorSession(true);
@@ -6582,37 +6488,7 @@ export class TillApp extends LitElement {
     // After the round trip, so guarded: a detached till must not change a live sibling's module-global
     // locale.
     if (!this.isConnected || stale()) return;
-    setLocale(this.#preLoginLocale());
-  }
-
-  /**
-   * Before login a pick only switches the UI: there is no session to save it to. A kitchen display also
-   * keeps it on the device. Logged in, the preference is saved first and the UI switches only after that
-   * succeeds.
-   */
-  async #onLocaleSelected(event: CustomEvent<{ code: string }>): Promise<void> {
-    const { code } = event.detail;
-    if (this.screen === "lock" || this.deviceMode) {
-      this.pinHandover = undefined;
-      if (this.operatorName === "") this.#preLoginChoice = code;
-      if (this.deviceMode) this.#saveDisplayLanguage(code);
-      this.#lockLanguagePicks += 1;
-      setLocale(code);
-      return;
-    }
-    this.errorKey = undefined;
-    const refusalAsked = this.splitRefusal;
-    const session = this.#operatorSession;
-    try {
-      await this.api.putLocale(code);
-      // The preference is saved. A detached till must leave the shared locale alone.
-      if (!this.isConnected) return;
-      if (session === this.#operatorSession)
-        this.#tableSplit.dropSplitRefusalForLanguage(refusalAsked);
-      setLocale(code);
-    } catch (error) {
-      this.errorKey = counterError(error, "locale.save_failed");
-    }
+    this.#languages.showPreLogin();
   }
 
   /** The front-door screens are handled ahead of this in {@link render}, and guarded here too so the
@@ -7301,7 +7177,7 @@ export class TillApp extends LitElement {
       !this.clockPage;
     const salesWait = signInScreen ? this.router?.salesWait : undefined;
     const coveringSignIn = salesWait !== undefined && mainServerStrip === undefined;
-    const lockKey = `${this.#lockLanguagePicks}:${this.#operatorSession}`;
+    const lockKey = `${this.#languages.lockLanguagePicks}:${this.#operatorSession}`;
     const label =
       this.onboardingIntent && this.onboardingIntent !== "live"
         ? t(`mode.${this.onboardingIntent}`)
@@ -7649,7 +7525,7 @@ export class TillApp extends LitElement {
           )}
         @wt-locale-selected=${(e: CustomEvent<{ code: string }>) => {
           if (e.detail.code === currentLocale()) return;
-          this.#requestLeave(() => this.#onLocaleSelected(e));
+          this.#requestLeave(() => this.#languages.onLocaleSelected(e));
         }}
         @menu-filters-selected=${(e: CustomEvent<{ filters: MenuFilters }>) =>
           this.#selectFilters(e.detail.filters)}
@@ -7787,7 +7663,7 @@ export class TillApp extends LitElement {
             ? html`<till-device-chooser
                 .api=${this.api}
                 .list=${this.devDevices}
-                .pickedLocale=${() => this.#preLoginChoice}
+                .pickedLocale=${() => this.#languages.preLoginChoice}
                 .venueDisplayName=${this.venueDisplayName}
               ></till-device-chooser>`
             : this.frontDoor === "enrol"
@@ -7891,7 +7767,7 @@ export class TillApp extends LitElement {
                           .floorTransferActionable=${this.#transfers.actionable}
                           @open-transfers=${this.#transfers.open}
                           .transferCount=${this.#transfers.incoming?.length}
-                          .loadLocales=${this.#loadLocales}
+                          .loadLocales=${this.#languages.loadLocales}
                           @screen-select=${(
                             e: CustomEvent<{ screen: BuiltInScreen; counterFloor?: boolean }>,
                           ) => {
