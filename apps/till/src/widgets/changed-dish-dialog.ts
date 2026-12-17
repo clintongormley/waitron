@@ -1,4 +1,4 @@
-import { formMessage, MediaQueryController } from "@waitron/ui";
+import { formMessage } from "@waitron/ui";
 import { css, html, nothing, type PropertyValues, type LitElement } from "lit";
 import { leavingSheet } from "./leaving-sheet.js";
 import { customElement, property, state } from "lit/decorators.js";
@@ -45,9 +45,8 @@ export class TillChangedDishDialog extends DiscountSheet {
       section > .form-message + * {
         margin-block-start: 0;
       }
-      wt-price-input,
-      till-numeric-pad {
-        margin-block-end: var(--wt-space-2);
+      .block:has([data-changed-choice]) .sentence {
+        margin-block-end: 0;
       }
       [data-changed-confirm],
       [data-changed-approve] {
@@ -57,8 +56,8 @@ export class TillChangedDishDialog extends DiscountSheet {
       [data-changed-approve] {
         margin-block-start: var(--wt-space-4);
       }
-      wt-form-actions {
-        margin-block-start: var(--wt-space-2);
+      wt-form-actions + [data-check-back] {
+        margin-block-start: 0;
       }
     `,
   ];
@@ -71,8 +70,6 @@ export class TillChangedDishDialog extends DiscountSheet {
   #typed: string | undefined;
 
   readonly #feedback = new AmountFeedback(this);
-
-  readonly #sideways = new MediaQueryController(this, "(orientation: landscape)");
 
   override willUpdate(changed: PropertyValues<this>): void {
     const previous = changed.get("view");
@@ -130,12 +127,12 @@ export class TillChangedDishDialog extends DiscountSheet {
     return (editing.find((item) => item.discountId === this.selected) ?? editing[0])?.discountId;
   }
 
-  #field(item: ChangedDishItem, typing: boolean, compact: boolean) {
+  #field(item: ChangedDishItem, typing: boolean) {
     const entry = amountEntry({
       name: "amount",
       label: t("discount_check.new_amount"),
       required: true,
-      compact,
+      compact: true,
       value: item.value,
       error: item.boxLimit ? (item.error ?? "") : this.#feedback.error(item.error ?? ""),
       active: typing,
@@ -194,15 +191,13 @@ export class TillChangedDishDialog extends DiscountSheet {
             ${
               many
                 ? html`${this.#choices(item)}${
-                    item.choice === "edit"
-                      ? this.#field(item, item.discountId === typing, true)
-                      : nothing
+                    item.choice === "edit" ? this.#field(item, item.discountId === typing) : nothing
                   }`
                 : CHOICES.map(
                     (choice) =>
                       html`${this.#action(item, choice)}${
                         choice === "edit" && item.choice === "edit"
-                          ? this.#field(item, item.discountId === typing, this.#sideways.matches)
+                          ? this.#field(item, item.discountId === typing)
                           : nothing
                       }`,
                   )

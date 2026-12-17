@@ -308,9 +308,12 @@ describe("till-changed-dish-dialog", () => {
     expect(confirm().disabled).toBe(false);
   });
 
-  it("keeps Remove above the foot after a failed press on a sideways till", async () => {
+  it.each([
+    [390, 844],
+    [1024, 768],
+  ])("keeps Remove and Back in view after a failed press at %i × %i", async (width, height) => {
     const size = { width: window.innerWidth, height: window.innerHeight };
-    await page.viewport(1024, 768);
+    await page.viewport(width, height);
     onTestFinished(() => page.viewport(size.width, size.height));
     const { el } = await mountWidget<TillChangedDishDialog>("till-changed-dish-dialog", {
       view: viewOf({
@@ -325,6 +328,10 @@ describe("till-changed-dish-dialog", () => {
     );
     one<Button>(el, "[data-changed-confirm]").click();
     await el.updateComplete;
+    expect(one<HTMLElement & { compact: boolean }>(el, "till-numeric-pad").compact).toBe(true);
+    expect(one(el, "[data-check-back]").getBoundingClientRect().bottom).toBeLessThanOrEqual(
+      window.innerHeight,
+    );
     const remove = one(el, '[data-changed-choice="remove"]').getBoundingClientRect();
     expect(remove.bottom).toBeLessThanOrEqual(
       one(el, "wt-form-actions").getBoundingClientRect().top,
