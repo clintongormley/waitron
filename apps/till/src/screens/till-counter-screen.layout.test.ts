@@ -239,24 +239,16 @@ it.each(["es", "en"])("one long word in a 70 px box under lang=%s", async (lang)
   }
 });
 
-const COUNTED_NAME_SIZE: Record<"wide" | "compact" | "sheet", Record<number, string>> = {
-  wide: { 100: "16px", 130: "20.5px" },
-  compact: { 100: "14px", 130: "18px" },
-  sheet: { 100: "12px", 130: "16px" },
-};
+type MenuLayout = "wide" | "compact" | "sheet";
 
 /** A 130% case must draw scaled text. */
-function expectDrawnAt(
-  el: HTMLElement,
-  scale: number,
-  where: keyof typeof COUNTED_NAME_SIZE = "wide",
-): void {
+function expectDrawnAt(el: HTMLElement, scale: number): void {
   const name = inShadow(
     el.shadowRoot!.querySelector("till-menu-browser"),
     '[data-kind="product"][data-in-order] .name',
   );
   expect(getComputedStyle(name).fontSize, `counted name at ${scale}%`).toBe(
-    COUNTED_NAME_SIZE[where][scale],
+    scale === 130 ? "20.5px" : "16px",
   );
 }
 
@@ -295,7 +287,7 @@ it.each([100, 130])(
   async (scale) => {
     const el = await mountCounter(390, 844, "15", scale);
     await document.fonts.ready;
-    expectDrawnAt(el, scale, "sheet");
+    expectDrawnAt(el, scale);
     expect(box(el, "till-basket").width).toBeGreaterThan(300);
     expect(box(el, "till-menu-browser").width).toBe(0);
     expect(await placement(el)).toEqual(allWhole);
@@ -325,7 +317,7 @@ async function mountLongNames(
   height: number,
   lang: string,
   scale: number,
-  layout: keyof typeof COUNTED_NAME_SIZE,
+  layout: MenuLayout,
 ): Promise<HTMLElement> {
   setContentLanguages({ defaultLanguage: lang, languages: [lang] });
   await pageAt(width, height, scale);
@@ -351,7 +343,7 @@ async function mountLongNames(
   await inPhoneFont(el);
   expect(el.wide).toBe(layout !== "sheet");
   if (layout !== "sheet") {
-    expectDrawnAt(el, scale, layout);
+    expectDrawnAt(el, scale);
     return el;
   }
   await userEvent.click(
@@ -360,7 +352,7 @@ async function mountLongNames(
   await el.shadowRoot!.querySelector("till-menu-browser")!.updateComplete;
   await new Promise((resolve) => requestAnimationFrame(resolve));
   await new Promise((resolve) => requestAnimationFrame(resolve));
-  expectDrawnAt(el, scale, "sheet");
+  expectDrawnAt(el, scale);
   return el;
 }
 
@@ -429,7 +421,7 @@ function brokenWords(names: DrawnName[]): string[] {
   });
 }
 
-it.each<[number, number, number, keyof typeof COUNTED_NAME_SIZE]>([
+it.each<[number, number, number, MenuLayout]>([
   [1280, 800, 130, "wide"],
   [1024, 768, 130, "wide"],
   [800, 1280, 130, "compact"],
@@ -501,6 +493,7 @@ it("opens Menu on a phone and returns to the same Counter order after adding a d
 });
 
 const countedDishSizes = [
+  [1024, 768],
   [390, 844],
   [800, 1280],
   [844, 390],

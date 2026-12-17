@@ -46,7 +46,6 @@ interface OrderMenuBrowserOptions {
   mergeUnitDishes: boolean;
   mergeableIds?: ReadonlySet<string>;
   wrapDishNames: boolean;
-  besideOrder: boolean;
 }
 
 export class OrderMenuBrowser {
@@ -91,7 +90,6 @@ export class OrderMenuBrowser {
       .mergeableIds=${options.mergeableIds}
       ?mergeUnitDishes=${options.mergeUnitDishes}
       ?wrap-dish-names=${options.wrapDishNames}
-      ?beside-order=${options.besideOrder}
     >
       ${hasMenuBox ? menuSwitcher(menus, menuId, options.service, true) : nothing}
       ${

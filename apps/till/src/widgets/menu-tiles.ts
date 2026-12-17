@@ -155,35 +155,34 @@ export function customItemTile(host: EventTarget): TemplateResult {
   >`;
 }
 
+const dishColumnWidth = css`calc(var(--menu-name-size) * 100 / 14)`;
+
 export const compactDishNameStyles: CSSResult = css`
-  :host([wrap-dish-names]) [data-kind="product"] .name {
-    /* Leave room for the ellipsis while keeping Hamburguesa whole on a 1280 px Counter. */
-    --name-ellipsis-room: var(--wt-space-1);
+  @media ${unsafeCSS(MENU_WIDE_SCREEN)} and (height > 480px) {
+    .grid {
+      --menu-tile-min-width: ${dishColumnWidth};
+    }
+    [data-kind="product"] .name {
+      /* Leave room for the ellipsis while keeping Hamburguesa whole on a 1280 px till. */
+      --name-ellipsis-room: var(--wt-space-1);
+    }
   }
 
   @media ${unsafeCSS(PHONE_WIDTH)},
     ${unsafeCSS(LANDSCAPE_PHONE)},
     (orientation: portrait) and (width <= 900px) {
-    /* A name drawn whole spills from a tile too narrow for its longest word, so the 100 px a
-       column may shrink to at 14 px text grows with the text. */
     :host([wrap-dish-names]) .grid {
-      --menu-tile-min-width: calc(var(--wt-font-size-md) * 100 / 14);
+      --menu-tile-min-width: ${dishColumnWidth};
     }
-
     :host([wrap-dish-names]) [data-kind="product"] .name {
       --name-ellipsis-room: 0px;
       display: flow-root;
       overflow: visible;
       overflow-wrap: normal;
       text-overflow: clip;
-      font-size: var(--wt-font-size-md);
-    }
-
-    :host([wrap-dish-names]:not([beside-order])) [data-kind="product"][data-in-order] .name {
-      font-size: var(--wt-font-size-sm);
     }
     :host([wrap-dish-names]) [data-kind="product"]::part(button) {
-      padding-inline: calc(var(--wt-space-1) / 2);
+      padding-inline: calc(var(--wt-space-1) / 4);
     }
   }
 `;
