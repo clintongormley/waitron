@@ -9735,7 +9735,7 @@ export class TillApp extends LitElement {
         @counter-zone-selected=${({ detail }: CustomEvent<{ zoneId: string; counterFloor?: boolean }>) => this.#requestLeave(() => void this.#selectCounterZone(detail.zoneId, detail.counterFloor))}
         @menu-selected=${(e: CustomEvent<{ id: string }>) => this.#menuOffers.onMenuSelected(e)}
       >
-        ${this.#box.renderUpdate()} ${this.#refusals.render(refusal, this.#printBill, pageError)}
+        ${this.#box.renderUpdate()} ${this.#refusals.render(refusal, this.#printBill, pageError, this.drill !== undefined && this.drill.kind !== "table-order")}
         ${this.#deviceSettings.zoneNotice()} ${this.#deviceSettings.pendingZoneLine()}
         ${
           this.deviceSettingsOpen

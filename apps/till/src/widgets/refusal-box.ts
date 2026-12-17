@@ -7,7 +7,7 @@ import {
   type TemplateResult,
 } from "lit";
 import "@waitron/ui/src/components/wt-banner.js";
-import { formMessage } from "@waitron/ui/src/components/wt-form-actions.js";
+import { formMessage, formMessageStyles } from "@waitron/ui/src/components/wt-form-actions.js";
 import type { WtBannerHolds } from "@waitron/ui/src/components/wt-banner.js";
 import { drawnInside, modalOpen, onModalChange, openWindows } from "@waitron/ui/src/modal-layer.js";
 import { composedContains, deepActiveElement } from "@waitron/ui/src/tabbable.js";
@@ -74,12 +74,12 @@ export const refusalStackStyles = css`
 
 export const refusalBoxStyles = [
   refusalStackStyles,
+  formMessageStyles,
   css`
     [data-refusal-stack] {
       position: fixed;
       left: calc(var(--till-foot-left, 0px) + var(--wt-space-3));
       width: calc(var(--till-foot-width, 100%) - 2 * var(--wt-space-3));
-      bottom: calc(var(--wt-tap-min) + 2 * var(--wt-space-3) + env(safe-area-inset-bottom));
       z-index: 4;
     }
   `,
@@ -110,7 +110,9 @@ export function pageRefusal(
  * in that foot. The floor draws its own stack including the app’s boxes. */
 export class RefusalBox implements ReactiveController {
   readonly #host: ReactiveElement;
-  #from?: RefusalFoot;
+  // Opening a table leaves the floor mounted. It won't report its unchanged bar again on return.
+  readonly #feet = new Map<RefusalFoot, HTMLElement>();
+  #from?: RefusalFoot | undefined;
   #foot?: HTMLElement;
   /** The app's error the person ended (✕ on the box, or the next press where its screen draws
    * lines), which the disk-full stop screen still words the payment from; the app forgets it when
@@ -175,7 +177,10 @@ export class RefusalBox implements ReactiveController {
   };
 
   report(from: RefusalFoot, foot: HTMLElement | undefined): void {
-    this.#from = from;
+    if (foot === undefined) this.#feet.delete(from);
+    else this.#feet.set(from, foot);
+    this.#from = [...this.#feet.keys()].at(-1);
+    foot = this.#from && this.#feet.get(this.#from);
     if (foot !== this.#foot) {
       if (this.#foot !== undefined) this.#resize.unobserve(this.#foot);
       this.#foot = foot;
@@ -188,9 +193,7 @@ export class RefusalBox implements ReactiveController {
   readonly drawn = (): Promise<unknown> => this.#host.updateComplete;
 
   leave(from: RefusalFoot): void {
-    if (from !== this.#from) return;
     this.report(from, undefined);
-    this.#from = undefined;
   }
 
   readonly place = (): void => {
@@ -211,19 +214,14 @@ export class RefusalBox implements ReactiveController {
       return;
     }
     const height = stack.offsetHeight;
-    if (foot === undefined) {
-      stack.style.removeProperty("bottom");
-      style.setProperty(
-        "--till-refusal-top",
-        `${innerHeight - stack.getBoundingClientRect().top}px`,
-      );
-      return;
-    }
+    if (foot === undefined) return;
     const tokens = getComputedStyle(foot);
     const gap = parseFloat(tokens.getPropertyValue("--wt-space-2"));
     // The box's shadow (`--wt-shadow-2`: 0 8px 24px) reaches at most 16 px above it.
     const clear = parseFloat(tokens.getPropertyValue("--wt-space-4"));
-    const bottom = innerHeight - foot.getBoundingClientRect().top + gap;
+    const bounds = foot.getBoundingClientRect();
+    const bottom =
+      innerHeight - (foot.matches(".loading-screen") ? bounds.bottom : bounds.top) + gap;
     stack.style.bottom = `${bottom}px`;
     style.setProperty("--till-refusal-top", `${bottom + height}px`);
     const shown = `${height} ${stack.textContent}`;
@@ -238,6 +236,7 @@ export class RefusalBox implements ReactiveController {
     printBill: Pick<PrintBill, "errorShown" | "closeError">,
     error: CounterError | undefined,
   ): void {
+    if (this.#waiting) return;
     if (printBill.errorShown() !== undefined) printBill.closeError();
     if (error !== undefined && error !== "boot.error" && !saysPaymentOutcome(error)) this.#clear();
   }
@@ -246,8 +245,11 @@ export class RefusalBox implements ReactiveController {
     wordsOf: (error: CounterError) => string | TemplateResult,
     printBill: Pick<PrintBill, "errorShown" | "closeError"> | undefined,
     error: CounterError | undefined,
+    tabCovered = false,
   ) {
-    const unsent = this.#from?.unsent === true ? billUnsentText() : undefined;
+    // The shell keeps the tab mounted behind a drill-in. Its foot belongs to the hidden tab.
+    const foot = tabCovered ? undefined : this.#foot;
+    const unsent = !tabCovered && this.#from?.unsent === true ? billUnsentText() : undefined;
     const endUnsent = () => this.#from?.sayUnsent(false);
     const said = error && wordsOf(error);
     const closeError = () => {
@@ -270,7 +272,7 @@ export class RefusalBox implements ReactiveController {
     ];
     if (unsent !== undefined && !shown.some((refusal) => refusal?.said === unsent))
       shown.push({ value: "bill_pay.unsent", said: unsent, close: endUnsent });
-    const saying = this.#foot === undefined ? undefined : (error ?? this.closed);
+    const saying = foot === undefined ? undefined : (error ?? this.closed);
     if (saying !== this.saying) {
       this.saying = saying;
       this.#from?.changed();
@@ -283,11 +285,15 @@ export class RefusalBox implements ReactiveController {
     this.#waiting = shown.some((refusal, at) => refusal !== boxes[at]);
     const visible = boxes.filter((box): box is Refusal => box !== undefined);
     const from = this.#from;
-    if (this.#foot !== undefined && (from?.drawsLine || from?.inStack)) {
+    if (foot && !foot.matches(".loading-screen") && (from?.drawsLine || from?.inStack)) {
       from.show(from.inStack ? visible : visible.flatMap((box) => linesOf(box, wordsOf)));
       return nothing;
     }
     from?.show([]);
+    if (!foot)
+      return visible
+        .flatMap((box) => linesOf(box, wordsOf))
+        .map((line) => html`<div class="page-notice error">${formMessage(line.said)}</div>`);
     return visible.length === 0
       ? nothing
       : html`<div data-refusal-stack>
@@ -508,7 +514,7 @@ export class RefusalFoot implements ReactiveController {
 export const orderRefusals = (host: ReactiveElement, steps?: string): RefusalFoot =>
   new RefusalFoot(
     host,
-    ".order-dock, .loading-foot, .menu-sheet-footer, .menu-sheet:has(.menu-sheet-footer[hidden]) till-menu-browser",
+    ".order-dock, .loading-foot, .loading-screen:has(> .side-by-side), .menu-sheet-footer, .menu-sheet:has(.menu-sheet-footer[hidden]) till-menu-browser",
     { steps, drawsLine: true },
   );
 

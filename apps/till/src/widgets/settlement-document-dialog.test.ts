@@ -223,6 +223,13 @@ it("draws Retry original at Print's size in the window and large on the paid del
     { ...props, paid: { amount: "30.00", method: "cash", change: null, tip: "0.00" } },
   );
   expect(getComputedStyle(paid.shadowRoot!.querySelector(".paid-facts dt")!).fontSize).toBe("14px");
+  paid.actionError = t("drawer.error");
+  await paid.updateComplete;
+  const screen = paid.shadowRoot!.querySelector("till-paid-screen")!;
+  await screen.updateComplete;
+  expect(
+    screen.shadowRoot!.querySelector("wt-foot-button-bar .form-message")?.textContent?.trim(),
+  ).toBe(t("drawer.error"));
   paid.shadowRoot!.querySelector<HTMLElement>("[data-paid-delivery]")!.click();
   await paid.updateComplete;
   expect(retrySize(paid)).toBe("lg");

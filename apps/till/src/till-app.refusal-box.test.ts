@@ -38,7 +38,13 @@ import type { TillTableOrderScreen } from "./screens/till-table-order-screen.js"
 import type { CounterError } from "./state/counter-error.js";
 import type { TillApp } from "./till-app.js";
 import { scrollAreaOf } from "./widgets/row-text.js";
-import { lineNoteBox, rgb, startCounterBasket, type Theme } from "./widgets/test-helpers.js";
+import {
+  lineNoteBox,
+  tokenColour,
+  rgb,
+  startCounterBasket,
+  type Theme,
+} from "./widgets/test-helpers.js";
 
 const dish: TillProduct = {
   id: "flan",
@@ -317,7 +323,7 @@ describe("A2037 moving between an order and the floor", () => {
     await expect.poll(() => box(el)?.querySelector(".error-part")?.checkVisibility()).toBe(true);
     const line = getComputedStyle(box(el)!.querySelector(".error-part + .error-part")!);
     expect(parseFloat(line.borderTopWidth)).toBeGreaterThan(0);
-    expect(line.borderTopColor).not.toBe("rgba(0, 0, 0, 0)");
+    expect(line.borderTopColor).toBe(tokenColour(el.shadowRoot!, "--wt-color-danger-pulse-dim"));
   });
 
   it("keeps the loading order’s Menu button clear of the line", async () => {
@@ -924,7 +930,7 @@ describe("A2037 at the Counter, a refusal goes at the person's next change to a 
     expect(box(el)).toBeNull();
   });
 
-  it("choosing the dish's usual station ends it", async () => {
+  it("choosing a station leaves a new refusal visible until the next press", async () => {
     const { el, counter } = await atCounter(WIDE);
     counter.store.setLineMakeAt(0, "grill");
     emit(counter, "open-make-at", 0);
@@ -936,6 +942,8 @@ describe("A2037 at the Counter, a refusal goes at the person's next change to a 
     emit(choice()!, "station-chosen", { stationId: null });
     await flush(el);
     expect(counter.store.lines[0]!.makeAt).toBeUndefined();
+    await expect.poll(() => lines(el).map(words)).toEqual([t("sale.error")]);
+    await press(el);
     expect(lines(el)).toEqual([]);
     expect(box(el)).toBeNull();
   });
@@ -978,7 +986,9 @@ describe("A2037 at the Counter, a refusal goes at the person's next change to a 
 });
 
 describe("A1976 a refusal around an open window", () => {
-  const bands = (el: TillApp) => [...el.shadowRoot!.querySelectorAll<HTMLElement>("p.error")];
+  const bands = (el: TillApp) => [
+    ...el.shadowRoot!.querySelectorAll<HTMLElement>("p.error, .error > .form-message"),
+  ];
 
   async function settings(el: TillApp, open: boolean): Promise<void> {
     Object.assign(el, { deviceSettingsOpen: open });
@@ -1095,6 +1105,16 @@ describe("A1976 what else is above the buttons", () => {
       await flush(el);
       Object.assign(el, { submittedNotice: "Bill 1 cancelled" });
       await flush(el);
+      const floorBox = box(el)!;
+      const bounds = floorBox.getBoundingClientRect();
+      expect(notice.getBoundingClientRect()).toMatchObject({
+        left: bounds.left,
+        right: bounds.right,
+      });
+      expect(notice.getBoundingClientRect().bottom).toBeLessThan(bounds.top);
+      emit(floorBox, "wt-close");
+      await flush(el);
+      expect(box(el)).toBeNull();
       const { left, right } = notice.getBoundingClientRect();
       expect([left, innerWidth - right]).toEqual([12, 12]);
     },

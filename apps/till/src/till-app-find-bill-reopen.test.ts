@@ -309,7 +309,7 @@ describe("Reopen bill from Find a bill", () => {
       }),
     );
     expect(getFindBill).not.toHaveBeenCalledWith("wo-10", expect.anything());
-    expect(root(el).querySelector('wt-banner.error[role="alert"]')).toBeNull();
+    expect(root(el).querySelector('.error > .form-message[role="alert"]')).toBeNull();
     const receipt = await pageEntry(/\/view\/find-bill\/document\/open$/);
     emit(shell(el), "open-problem-report", { opener: shell(el) });
     await expect.poll(openDialogs).toHaveLength(1);
@@ -374,7 +374,7 @@ describe("Reopen bill from Find a bill", () => {
 
     await vi.waitFor(() => expect(getFindBill).toHaveBeenCalledWith("wo-10", expect.anything()));
     await vi.waitFor(() =>
-      expect(root(el).querySelector('wt-banner.error[role="alert"]')?.textContent).toContain(
+      expect(root(el).querySelector('.error > .form-message[role="alert"]')?.textContent).toContain(
         t("held.stale"),
       ),
     );

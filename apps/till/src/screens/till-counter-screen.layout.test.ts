@@ -1,3 +1,4 @@
+import { besideRefusals } from "../widgets/refusal-box.test-helpers.js";
 import { actionSheetPart, slidIn } from "@waitron/ui/src/test-helpers.js";
 import { afterAll, afterEach, beforeAll, expect, it, describe, onTestFinished } from "vitest";
 import { currentLocale, setLocale } from "../i18n/t.js";
@@ -555,6 +556,10 @@ it("enters a weighed dish in Menu and can remove it from the ticket", async () =
   await userEvent.click(browser.shadowRoot!.querySelector<HTMLElement>('[data-kind="product"]')!);
   const entry = browser.shadowRoot!.querySelector("till-tender-pay[weighonly]");
   const amount = entry?.shadowRoot?.querySelector("wt-price-input");
+  besideRefusals().say("held.stale");
+  await expect
+    .poll(() => entry?.shadowRoot?.querySelector(".form-message")?.textContent?.trim())
+    .toBe("held.stale");
   expect(amount).toBeVisible();
   expect(pay.shadowRoot!.querySelector("wt-price-input")).toBeNull();
   await userEvent.fill(amount!.shadowRoot!.querySelector("input")!, "0.350");

@@ -25034,7 +25034,9 @@ describe("A737 Find a bill page", () => {
     await flush(el);
     await new Promise(requestAnimationFrame);
     await flush(el);
-    expect(el.shadowRoot!.querySelector(".error[role=alert]")).toBeNull();
+    expect(
+      el.shadowRoot!.querySelector(".error[role=alert], .error > .form-message[role=alert]"),
+    ).toBeNull();
     expect(refundView(el)!.busy).toBe(false);
   });
   it("Back cancels an original-invoice read from a refund and a late invoice cannot replace Transactions", async () => {

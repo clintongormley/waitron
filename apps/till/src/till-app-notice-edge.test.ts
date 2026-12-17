@@ -69,7 +69,9 @@ describe("on a 1024x768 till the app's notices stay whole above an open table's 
     const box = notice(el, "[data-refusal-stack] wt-banner");
     expect(box.checkVisibility()).toBe(true);
     const rect = box.getBoundingClientRect();
-    expect(rect.top).toBeGreaterThanOrEqual(0);
+    expect(rect.top).toBeGreaterThanOrEqual(
+      order.shadowRoot!.querySelector("[data-order-top-bar]")!.getBoundingClientRect().bottom,
+    );
     expect(rect.bottom).toBeLessThan(innerHeight);
   });
 
