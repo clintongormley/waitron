@@ -13,7 +13,7 @@ import type {
   ChangedDishView,
 } from "../state/changed-dish-question.js";
 import { approverPinStep, DiscountSheet } from "./discounts-check-dialog.js";
-import { amountEntry, typedAmountEntryStyles } from "./till-amount-entry.js";
+import { amountEntry, AmountFeedback, typedAmountEntryStyles } from "./till-amount-entry.js";
 
 /** The sheet while `view` asks something; nothing once it is closed. */
 export function changedDishQuestion(view: ChangedDishView | null): unknown {
@@ -34,7 +34,7 @@ const SHOWN = {
 
 /**
  * Asks, for each fixed amount off a dish whose price a save changed, whether to keep it, change its
- * amount or remove it. It sends events and keeps no state.
+ * amount or remove it.
  */
 @customElement("till-changed-dish-dialog")
 export class TillChangedDishDialog extends DiscountSheet {
@@ -69,6 +69,21 @@ export class TillChangedDishDialog extends DiscountSheet {
   @state() private selected: string | null = null;
   /** The dish the keypad sat under at the last render. */
   #typed: string | undefined;
+
+  readonly #feedback = new AmountFeedback(this);
+
+  override willUpdate(changed: Map<PropertyKey, unknown>): void {
+    const previous = changed.get("view") as ChangedDishView | undefined;
+    if (
+      previous &&
+      this.view.items.some(
+        (item, index) =>
+          item.discountId !== previous.items[index]?.discountId ||
+          item.choice !== previous.items[index]?.choice,
+      )
+    )
+      this.#feedback.reset();
+  }
 
   #action(item: ChangedDishItem, choice: ChangedDishChoice) {
     const chosen = item.choice === choice;
@@ -120,7 +135,7 @@ export class TillChangedDishDialog extends DiscountSheet {
       required: true,
       compact,
       value: item.value,
-      error: item.error ?? "",
+      error: item.boxLimit ? (item.error ?? "") : this.#feedback.error(item.error ?? ""),
       active: typing,
       change: (event) => {
         event.stopPropagation();
@@ -158,6 +173,10 @@ export class TillChangedDishDialog extends DiscountSheet {
 
   override render() {
     const { heading, back, items, confirm, ready, refusal, approve } = this.view;
+    const enabled =
+      ready ||
+      (!this.#feedback.attempted &&
+        items.every((item) => item.choice !== null && !(item.boxLimit && item.error)));
     const many = items.length > 1;
     const typing = this.#typing(items);
     return this.sheet(
@@ -204,9 +223,9 @@ export class TillChangedDishDialog extends DiscountSheet {
           ? html`<wt-form-actions stacked>
               <wt-button
                 data-changed-confirm
-                variant=${ready ? "primary" : "secondary"}
-                ?disabled=${!ready}
-                @click=${() => this.emit("changed-dish-confirm")}
+                variant=${enabled ? "primary" : "secondary"}
+                ?disabled=${!enabled}
+                @click=${() => (ready ? this.emit("changed-dish-confirm") : this.#feedback.refuse(this.renderRoot))}
                 >${t("discount_check.confirm")}</wt-button
               >
             </wt-form-actions>`

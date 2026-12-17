@@ -102,6 +102,12 @@ describe("till-changed-dish-dialog", () => {
     });
 
     const field = one<HTMLElementTagNameMap["wt-price-input"]>(el, "wt-price-input");
+    const confirm = one<Button>(el, "[data-changed-confirm]");
+    expect(confirm.disabled).toBe(false);
+    expect(field.error).toBe("");
+    confirm.click();
+    await el.updateComplete;
+    await vi.waitFor(() => expect(el.shadowRoot!.activeElement).toBe(field));
     expect(field.required).toBe(true);
     expect(field.label).toBe("New amount off");
     expect(field.error).toBe("Enter no more");
@@ -157,6 +163,9 @@ describe("till-changed-dish-dialog", () => {
       confirm: true,
     });
     await el.updateComplete;
+    expect(state()).toEqual(["primary", false]);
+    confirm().click();
+    await el.updateComplete;
     expect(state()).toEqual(["secondary", true]);
   });
 
@@ -168,6 +177,8 @@ describe("till-changed-dish-dialog", () => {
     const { el } = await mountWidget<TillChangedDishDialog>("till-changed-dish-dialog", {
       view: invalid,
     });
+    one<Button>(el, "[data-changed-confirm]").click();
+    await el.updateComplete;
     const messages = () => all(el, "[data-error]");
 
     expect(one<HTMLElementTagNameMap["wt-price-input"]>(el, "wt-price-input").error).toBe(

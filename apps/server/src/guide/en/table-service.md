@@ -11,7 +11,8 @@ At the Counter, once you open a parked order or a
 table's bill in the basket, choose **Discount…** beside a dish (the sheet also offers its extras), or **Discount the bill**. On a row of several dishes, set how many first. Choose a reason: the line under each
 says whether it allows Free, a percentage or an amount, and its limits. If the reason asks for a few
 words, type them. If your reason offers a choice, tap **Free**, **%** or **€**. The button says what
-comes off. On a dish with no extras, a reason that allows only Free, and asks for no words, applies as soon
+comes off. If the amount or percentage is missing or out of range when you tap the button,
+the till shows what to correct under the field. On a dish with no extras, a reason that allows only Free, and asks for no words, applies as soon
 as you tap it. If the sheet stops instead and shows what will change, tap the button to apply it.
 
 On a parked **Counter** order, tap an unsent dish and choose **Discount**.
@@ -38,7 +39,9 @@ supervisors, managers and administrators can approve them.
 When a discount brings the bill to zero, Waitron closes the bill and issues the invoice straight away. Give the guest that invoice.
 
 If you change the extras or variant of a dish with an amount off, choose **Keep**, **Change amount**
-or **Remove**. With **Change amount**, type the new amount off on the keypad. If you cannot change discounts, or the change would take a discount past its limit,
+or **Remove**. With **Change amount**, type the new amount off on the keypad.
+If you tap **Confirm** with a missing or invalid amount, the cursor moves to the first amount to correct.
+If you cannot change discounts, or the change would take a discount past its limit,
 choose **Ask for approval** and ask someone with **Approve discounts** to enter their PIN.
 
 In **Cancellations and discounts**, open a saved reason in a new tab to keep your place in the

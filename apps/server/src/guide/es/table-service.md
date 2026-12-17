@@ -11,7 +11,8 @@ el mismo **⋮** y luego el menú. En el mostrador, cuando abres en la cesta un 
 **Descuento…** junto a un plato (la hoja también ofrece sus extras), o **Descuento en la cuenta**. En una línea de varios platos, indica primero cuántos. Elige un
 motivo: la línea bajo cada uno dice si permite Gratis, un porcentaje o un importe, y sus límites. Si
 el motivo pide unas palabras, escríbelas. Si el motivo ofrece varias opciones, elige **Gratis**,
-**%** o **€**. El botón indica lo que se descuenta. En un plato sin extras, un motivo que solo permite
+**%** o **€**. El botón indica lo que se descuenta. Si al pulsarlo falta el importe o el porcentaje
+o está fuera de los límites, verás qué corregir bajo el campo. En un plato sin extras, un motivo que solo permite
 Gratis, y que no pide palabras, se aplica en cuanto lo pulsas. Si la hoja se detiene y muestra lo que va a cambiar, pulsa
 el botón para aplicarlo.
 
@@ -56,7 +57,8 @@ Si un descuento deja la cuenta a cero, Waitron la cierra y emite la factura en e
 
 Si cambias los extras o la variante de un plato con un importe descontado, elige **Mantener**,
 **Cambiar importe** o **Quitar**. Con **Cambiar importe**, escribe el nuevo importe descontado en el
-teclado numérico. Si no puedes cambiar descuentos, o el cambio supera un límite,
+teclado numérico. Si pulsas **Confirmar** y falta un importe o no es válido, el cursor pasa al
+primer importe que debes corregir. Si no puedes cambiar descuentos, o el cambio supera un límite,
 elige **Pedir aprobación** y pide a alguien con **Aprobar descuentos** que introduzca su PIN.
 
 ## Repartir una cuenta del mostrador {#counter-part-payments}

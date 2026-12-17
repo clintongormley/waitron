@@ -135,7 +135,7 @@ describe("the question about an amount off a dish whose price changed", () => {
     expect(question.view!.confirm).toBe(true);
     expect(question.view!.ready).toBe(false);
 
-    for (const typed of ["0", "0.00", "2.01", "abc"]) {
+    for (const typed of ["", "0", "0.00", "2.01", "abc"]) {
       fire("changed-dish-amount", { discountId: "d-burger", value: typed });
       expect(question.view!.items[0]!.error, typed).toBe(
         "Enter an amount above zero and no more than €2.00",
@@ -199,6 +199,7 @@ describe("the question about an amount off a dish whose price changed", () => {
 
     const item = question.view!.items[0]!;
     expect(item.value).toBe("1.90");
+    expect(item.boxLimit).toBe(true);
     expect(item.error).toBe("Enter an amount above zero and no more than €1.50");
   });
 
