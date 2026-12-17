@@ -2264,7 +2264,7 @@ it("names the page's buttons in Spanish", async () => {
     failing.el.shadowRoot!.querySelector<HTMLElement & { error: string }>("wt-form-actions")!.error,
   ).toBe("No se pudo completar la solicitud. Inténtalo de nuevo.");
 });
-it("says only that the step could not be completed when it fails", async () => {
+it("uses the generic refusal when the cause is unknown", async () => {
   const { el } = await mount({ prepare: async () => null });
   await failed(el);
   expect(

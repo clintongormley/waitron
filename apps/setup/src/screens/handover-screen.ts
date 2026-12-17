@@ -811,10 +811,8 @@ export class SetupHandoverScreen extends LitElement {
             this.#click !== undefined && this.#click.eventPhase !== Event.NONE ? "prompt" : "ask";
         if (!this.#valid()) {
           this.attempted = true;
-          // ClockWait.settle takes a TypeError with no code as a lost request: during a wait the
-          // entry keeps waiting and checks again at its next turn; a check the person pressed shows
-          // the entry's failure. Nothing is sent either way.
-          throw new TypeError("sign-in fields incomplete");
+          // Keep the uncoded TypeError so a clock wait can retry. The fields explain the refusal.
+          throw Object.assign(new TypeError("sign-in fields incomplete"), { explained: true });
         }
         try {
           const answer = await this.#step(

@@ -2510,7 +2510,7 @@ it("names the restore page's buttons in Spanish", async () => {
   await vi.waitFor(() => expect(action(el)).toBe("Volver a intentarlo"));
   expect(formError(el)).toBe("No se pudo completar la solicitud. Inténtalo de nuevo.");
 });
-it("says only that the step could not be completed when it fails", async () => {
+it("uses the generic refusal when the cause is unknown", async () => {
   const { el } = await pressed([{ code: "setup.attempt_conflict" }]);
   await vi.waitFor(() => expect(formError(el)).toBe("Request unsuccessful, please try again."));
 });

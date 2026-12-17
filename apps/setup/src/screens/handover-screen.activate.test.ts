@@ -425,17 +425,13 @@ it("sends nothing when Proceed is pressed with an empty password, and the clock 
   await edit(el, "handover-password", "");
   const clockEntry = q<LitElement>(el, "vf-recovery-hour");
   await select(el);
-  await vi.waitFor(() =>
-    expect(q<HTMLElement & { error: string }>(clockEntry, "wt-form-actions").error).toBe(
-      "Request unsuccessful, please try again.",
-    ),
-  );
+  const retry = q<HTMLElement & { disabled: boolean }>(clockEntry, "[data-test=compare]");
+  await vi.waitFor(() => expect(retry.textContent!.trim()).toBe("Try again"));
   expect(requests).toHaveLength(0);
   expect(q<HTMLElement & { error: string }>(el, '[name="handover-password"]').error).toBe(
     "Complete this field.",
   );
-  const retry = q<HTMLElement & { disabled: boolean }>(clockEntry, "[data-test=compare]");
-  expect(retry.textContent!.trim()).toBe("Try again");
+  expect(q<HTMLElement & { error: string }>(clockEntry, "wt-form-actions").error).toBe("");
   await edit(el, "handover-password", "new password");
   expect(q(el, "vf-recovery-hour")).toBe(clockEntry);
   await clockEntry.updateComplete;

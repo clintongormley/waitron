@@ -483,7 +483,7 @@ export class FirstSetupHour extends LitElement {
     }
     if (again && current()) await this.#run(true);
   }
-  #clockView(words: (typeof firstHourStrings)["en"]): ClockView | undefined {
+  #clockView(words: (typeof firstHourStrings)[FiscalSetupLocale]): ClockView | undefined {
     const sending = this.sending;
     if (
       this.#clockInFlight &&
@@ -641,7 +641,7 @@ export class FirstSetupHour extends LitElement {
     }
   }
   #packControls(
-    t: (typeof firstHourStrings)["en"],
+    t: (typeof firstHourStrings)[FiscalSetupLocale],
     made: { masterKey: string; masterKeyName: string },
     pdfUrl: string,
   ) {
