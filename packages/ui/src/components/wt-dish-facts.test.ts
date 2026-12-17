@@ -14,6 +14,13 @@ const part = (el: Element, name: string) =>
   el.shadowRoot!.querySelector<HTMLElement>(`[part="${name}"]`);
 
 describe("content", () => {
+  it("separates the price, state and order taker without a trailing dot", async () => {
+    const el = await mount(
+      '<wt-dish-facts heading="Salad" subtitle="€2.00 · Served · Taken by David"></wt-dish-facts>',
+    );
+    expect(part(el, "subtitle")?.textContent).toBe("€2.00 · Served · Taken by David");
+  });
+
   it("keeps the sheet heading without a blank line for a dish with no supplement", async () => {
     const el = await mount('<wt-dish-facts heading="Salad" subtitle=""></wt-dish-facts>');
     expect(part(el, "title")?.textContent).toBe("Salad");

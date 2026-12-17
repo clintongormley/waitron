@@ -1686,6 +1686,7 @@ describe("readCurrentOrders (spec §4)", () => {
           sentBy: "Round operator",
           rows: [
             row({
+              takenBy: "Round operator",
               netAmount: "8.00",
               lineId: croqLine!.id,
               sentAt: expect.any(String),
@@ -1706,6 +1707,7 @@ describe("readCurrentOrders (spec §4)", () => {
               },
             }),
             row({
+              takenBy: "Round operator",
               netAmount: "8.00",
               lineId: untouched!.id,
               sentAt: expect.any(String),
@@ -1724,6 +1726,7 @@ describe("readCurrentOrders (spec §4)", () => {
               },
             }),
             row({
+              takenBy: "Round operator",
               netAmount: "2.00",
               lineId: named("water", s.tabId).id,
               sentAt: expect.any(String),
@@ -1733,6 +1736,7 @@ describe("readCurrentOrders (spec §4)", () => {
               name: "water",
             }),
             row({
+              takenBy: "Round operator",
               netAmount: "8.00",
               lineId: split.id,
               sentAt: expect.any(String),
@@ -1762,6 +1766,7 @@ describe("readCurrentOrders (spec §4)", () => {
           sentBy: "Round operator",
           rows: [
             row({
+              takenBy: "Round operator",
               netAmount: "23.50",
               lineId: steak.id,
               firedAt: null,

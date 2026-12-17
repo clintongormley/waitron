@@ -746,10 +746,11 @@ A1988 spec. The owner's box may predate #5953 and other A1988 PRs, so check each
   An age over an hour still reads “21 h 7 min ago”. Late, Forgotten and Check the table
   read “21 h 7 min” (A1974).
 
-- **Who took the order (A2086, owner, 2026-12-17).** Keep the name off the order list.
-  Show “Taken by David” in the grey line on the dish’s sheet, including served and cancelled
-  dishes. Use the person credited when the dish was submitted (watcher, 17 Dec, 10:38).
-  This updates the name in frame 5 of the 16 Dec guest drawings.
+- **Who took the order (A2086, 2026-12-17).** The owner wanted staff to find “who took the
+  order” without giving the name prominence. Keep the name off the order list. The watcher
+  suggested “Taken by” on the dish’s sheet, including served and cancelled dishes (09:52),
+  and confirmed that the name is the person credited at submission (10:38). This updates
+  frame 5 of the 16 Dec guest drawings.
 
 - **Moving a served portion (watcher, 15 December 2026).** If you serve portions of a dish at
   different times on one line, moving one from the partly served line uses the latest serving
