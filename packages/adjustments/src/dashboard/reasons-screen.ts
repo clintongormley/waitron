@@ -225,6 +225,9 @@ export class AdjustmentReasonsScreen extends LitElement {
       .limit p {
         margin: 0;
       }
+      .no-limit::part(currency) {
+        visibility: hidden;
+      }
       .limit-fields {
         display: grid;
         grid-template-columns: minmax(0, 320px) minmax(0, 1fr);
@@ -1089,6 +1092,7 @@ export class AdjustmentReasonsScreen extends LitElement {
     return html`<div class="limit-fields">
         <wt-price-input
           name="maxBillComp"
+          class=${value.amount ? "" : "no-limit"}
           fixed-unit
           locale=${currentLocale()}
           label=${t("adjustments.limit.field")}

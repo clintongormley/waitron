@@ -2824,6 +2824,21 @@ describe("the bill comp limit", () => {
     expect(limit(el).value).toBe("");
   });
 
+  it("shows euros for a Spanish amount but not for the no-limit placeholder", async () => {
+    setLocale("es");
+    const el = await mount(withLimit(null));
+    const root = limit(el).shadowRoot!;
+    const sign = () => root.querySelector("[part=currency]")!;
+    expect(sign().checkVisibility({ visibilityProperty: true })).toBe(false);
+    const input = root.querySelector("input")!;
+    await userEvent.click(input);
+    await userEvent.keyboard("12,5");
+    expect(input.value).toBe("12,5");
+    expect(sign().checkVisibility({ visibilityProperty: true })).toBe(true);
+    await userEvent.clear(input);
+    expect(sign().checkVisibility({ visibilityProperty: true })).toBe(false);
+  });
+
   it("saves a €40.00 bill limit", async () => {
     const api = withLimit(null);
     const el = await mount(api);
