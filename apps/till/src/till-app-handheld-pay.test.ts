@@ -6091,10 +6091,12 @@ describe("till-app: a card the reader has not answered, on a handheld", () => {
     } else {
       vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
       await userEvent.click(charge);
-      await vi.waitFor(() => expect(inDialog(el, "[data-pay-uncertain]")).not.toBeNull());
+      await vi.waitFor(() =>
+        expect(inDialog(el, "[data-pay-uncertain], [data-check-pending]")).not.toBeNull(),
+      );
       await flush(el);
     }
-    expect(inDialog(el, "[data-pay-uncertain]")).not.toBeNull();
+    expect(inDialog(el, "[data-pay-uncertain], [data-check-pending]")).not.toBeNull();
     getBillBalance.mockImplementation(async () => ownIs("pending"));
     const before = getBillBalance.mock.calls.length;
     return { el, order, reads: () => getBillBalance.mock.calls.length - before };
@@ -6375,7 +6377,7 @@ describe("till-app: a card the reader has not answered, on a handheld", () => {
     expect(reads()).toBe(1);
     await tick(el);
     expect(reads()).toBe(2);
-    expect(inDialog(el, "[data-pay-uncertain]")).not.toBeNull();
+    expect(inDialog(el, "[data-check-pending]")).not.toBeNull();
   });
 
   it("reads a pending card on a ready feed or payment change and skips a healthy tick", async () => {
@@ -6393,7 +6395,7 @@ describe("till-app: a card the reader has not answered, on a handheld", () => {
     await flush(el);
 
     expect(reads()).toBe(1);
-    expect(inDialog(el, "[data-pay-uncertain]")).toBeNull();
+    expect(inDialog(el, "[data-pay-uncertain], [data-check-pending]")).toBeNull();
     expect(paidScreen(el)?.sentence).toBe(t("paid.by_card").replace("{amount}", money("40.00")));
     stream.event("change", '[{"type":"bill_payments"}]');
     await flush(el);
@@ -6424,7 +6426,7 @@ describe("till-app: a card the reader has not answered, on a handheld", () => {
     getBillBalance.mockResolvedValue(ownIs("received"));
     stream.event("ready");
     await flush(el);
-    expect(inDialog(el, "[data-pay-uncertain]")).toBeNull();
+    expect(inDialog(el, "[data-pay-uncertain], [data-check-pending]")).toBeNull();
   });
 
   it("retries a failed live payment read at the next tick", async () => {
@@ -6441,12 +6443,12 @@ describe("till-app: a card the reader has not answered, on a handheld", () => {
     await flush(el);
     expect(reads()).toBe(1);
     expect(vi.mocked(api.getBillBalance).mock.lastCall?.[1]?.signal).toBeInstanceOf(AbortSignal);
-    expect(inDialog(el, "[data-pay-uncertain]")).not.toBeNull();
+    expect(inDialog(el, "[data-check-pending]")).not.toBeNull();
     expect(dialog(el)?.refusal).toBeNull();
     await tick(el);
 
     expect(reads()).toBe(2);
-    expect(inDialog(el, "[data-pay-uncertain]")).toBeNull();
+    expect(inDialog(el, "[data-pay-uncertain], [data-check-pending]")).toBeNull();
   });
 
   it("queues the latest live payment read behind the one already out", async () => {
@@ -6466,7 +6468,7 @@ describe("till-app: a card the reader has not answered, on a handheld", () => {
     await flush(el);
 
     expect(reads()).toBe(2);
-    expect(inDialog(el, "[data-pay-uncertain]")).toBeNull();
+    expect(inDialog(el, "[data-pay-uncertain], [data-check-pending]")).toBeNull();
   });
 
   it("reads on connection loss and recovery and polls only while down", async () => {
@@ -7405,7 +7407,7 @@ describe("till-app: a card the reader has not answered, on a handheld", () => {
 
       expect(getBillBalance.mock.calls.length - before).toBe(5);
       expect(signedIn(el)).not.toBe("");
-      expect(inDialog(el, "[data-pay-uncertain]")).not.toBeNull();
+      expect(inDialog(el, "[data-check-pending]")).not.toBeNull();
 
       await vi.advanceTimersByTimeAsync(PENDING_REREAD_MS);
       await settle(el);
