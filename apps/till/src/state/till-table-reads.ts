@@ -78,6 +78,7 @@ export class TillTableReads {
   /** Group and printing answers each keep their own sequence, so an older read cannot replace either. */
   groupsRead = 0;
   #groupsShown = 0;
+  #ordersShown = 0;
   /** Identifies the latest {@link rereadAmounts} or the settlement read, so once a
    * newer one has started, an older one works out no "Still to pay" from its bills and says nothing. */
   amountsReread = 0;
@@ -190,15 +191,22 @@ export class TillTableReads {
     if (!this.showGroups(read, groups ?? [], orders)) return;
     this.groupsUnread = groups === null;
     this.groupsReadFor = partyId;
-    this.host.setOrdersUnread(partyId !== null && orders === null);
+    if (read === this.#ordersShown) this.host.setOrdersUnread(partyId !== null && orders === null);
   }
 
   showGroups(read: number, groups: OrderGroup[], orders: CurrentOrders | null): boolean {
     if (read <= this.#groupsShown) return false;
     this.#groupsShown = read;
     this.host.setGroups(groups);
-    this.host.setOrders(orders);
+    this.#showOrders(read, orders);
     return true;
+  }
+
+  // A later order-only refresh leaves the older reply’s groups and printing information useful.
+  #showOrders(read: number, orders: CurrentOrders | null): void {
+    if (read <= this.#ordersShown) return;
+    this.#ordersShown = read;
+    this.host.setOrders(orders);
   }
 
   /** A failed read answers null: the screen then offers nothing to mark served. */
@@ -234,7 +242,7 @@ export class TillTableReads {
     }
   }
 
-  async rereadOpenTableOrder(timed = false, printOnly = false): Promise<void> {
+  async rereadOpenTableOrder(timed = false, printOnly = false, waitsOnly = false): Promise<void> {
     const partyId = this.nav.orderParty()?.id;
     const billId = this.nav.activeTabId();
     if (
@@ -253,6 +261,26 @@ export class TillTableReads {
       this.nav.isConnected() &&
       !this.host.hasLeftOrder(billId, visit) &&
       !this.host.hasLeftParty(partyId, sent);
+    if (waitsOnly) {
+      const shown = this.nav.orderScreen()?.currentOrders;
+      if (
+        !shown ||
+        ![...shown.ungrouped, ...shown.groups.flatMap((group) => group.rows)].some(
+          (row) => row.servedAt === null && (row.released || row.requestedAt !== null),
+        )
+      )
+        return;
+      const read = ++this.groupsRead;
+      const orders = await this.#readCurrentOrders();
+      if (
+        orders &&
+        current() &&
+        read === this.groupsRead &&
+        shown === this.nav.orderScreen()?.currentOrders
+      )
+        this.#showOrders(read, orders);
+      return;
+    }
     const read = ++this.groupsRead;
     if (printOnly) {
       const answer = await this.#readGroups();

@@ -3275,6 +3275,13 @@ start. In forced colours a border image keeps its own colours, so every styleshe
 `rowLineBleed`, and the course heading's band, turns it off in a `@media (forced-colors: active)`
 block, and the row draws within its own box.
 
+Use `orderAlert(waits, section)` to pick the most urgent wait for a course heading.
+For a bill, pass its waits without a section. Forgotten comes before Late, then the oldest
+wait wins. Pass that wait and the current time in milliseconds to `alertWords`.
+On Order, `till-table-warning-band` takes the other bill’s label, wait and switch action
+in `otherBill`. Set `courseWaitsShown` once the order read succeeds. The band still shows other jobs
+such as Bill requested. If the read fails, the table’s own wait stays visible.
+
 When both Sent and New order have dishes, the table order gives `till-sent-orders` zero end padding
 through `--sent-panel-padding-end` and draws a divider across the order before the New order heading.
 The heading uses the same band at every width (`table-order-screen-styles.ts`).

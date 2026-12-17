@@ -27,7 +27,6 @@ export function orderTopBar(options: {
   back: (() => void) | undefined;
   title: TemplateResult;
   actions: Content;
-  notice?: Content;
 }) {
   return html`<wt-top-bar
     data-order-top-bar
@@ -39,7 +38,7 @@ export function orderTopBar(options: {
     .backLabel=${options.backLabel}
     @wt-back=${options.back}
   >
-    ${options.title} ${options.actions} ${options.notice}
+    ${options.title} ${options.actions}
   </wt-top-bar>`;
 }
 

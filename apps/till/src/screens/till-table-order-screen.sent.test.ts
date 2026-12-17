@@ -249,7 +249,8 @@ it("beside the menu, paints the sent section the page colour across the whole or
   expect(section.left).toBeCloseTo(column.left + parseFloat(paneStyle.borderInlineStartWidth), 1);
   expect(section.right).toBeCloseTo(column.right, 1);
   const heading = box.shadowRoot!.querySelector("wt-course-heading")!.getBoundingClientRect();
-  expect(heading.left - section.left).toBeCloseTo(12, 1);
+  expect(heading.left).toBeCloseTo(section.left, 1);
+  expect(heading.right).toBeCloseTo(section.right, 1);
 });
 
 it.each([1280, 844])(

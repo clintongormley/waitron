@@ -685,7 +685,6 @@ The owner, 9 December 2026, on an Android phone, with an Impeccable critique at 
 think: less is more". Approved drawings and every decision are in the spec
 `docs/superpowers/specs/2026-12-09-phone-order-screen-quieter-design.md`; build from it.
 
-- **Alerts:** lateness sits on its course heading in place of the Forgotten band.
 - **Menu details:** match the Bill requested switch to b2 frame 5. Check the bill picker icon sizes
   against b2 frame 6. Use the same leading
   icon size for Full invoice on the Counter's bill menu.
@@ -693,13 +692,6 @@ think: less is more". Approved drawings and every decision are in the spec
 - **Floor unsent count:** count whole dishes by the product’s unit and a weighed dish once, using
   the existing Floor response. Keep its saved row count for other readers. Watcher, 11 Dec 19:47.
 - **Faults:** counts and totals that disagree, and the other smaller faults in the spec, §8.3.
-- **Alerts on the order screen (PR 5):** lateness on the course heading, another bill's line
-  ("Forgotten · Bill 2", opening that bill) and Check the table's line with Snooze 5 min and Checked.
-  The owner, 13 December 2026, on a phone at C3 · Bill 2 while Bill 1
-  was the forgotten one: "I think we need to flag which Bill is forgotten, and allow switching to that
-  bill by clicking the Forgotten banner". The same table also showed the old white "forgotten order"
-  pop-up that fades after a few seconds, which the owner expected gone; PR 5 removes it if nothing
-  earlier has.
 
 ## A1988. The Counter on the new order column
 

@@ -1171,7 +1171,7 @@ export class TillApp extends LitElement {
         app.#tableSplit.panel !== undefined ||
         (app.billPaying?.surface === "table" && app.billPaying.billId === app.activeTabId),
       rereadBillsOnTimer: () => app.#tableReads.rereadBillsOnTimer(true),
-      rereadOpenTableOrder: () => app.#tableReads.rereadOpenTableOrder(true),
+      rereadOpenTableOrder: (live) => app.#tableReads.rereadOpenTableOrder(true, false, live),
       splitOpen: () => app.#tableSplit.panel !== undefined,
       draftReadBounds: (splitRead) => app.#tableSplit.draftReadBounds(splitRead),
       observeSplitTakeover: (prompt, billId) => app.#tableSplit.observeAnew(prompt, billId),

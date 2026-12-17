@@ -1366,8 +1366,8 @@ export class TillTableOrderScreen extends LitElement {
       label: t("table.title"),
       heading: html`${this.embedded ? nothing : html`<h1 class="order-screen-heading">${t("table.title")}</h1>`}
       ${this.#topBar.selectingHeader(draft)}`,
-      top: this.sentSelection.selecting ? nothing : this.#topBar.orderTopBar(sheetUp, columns),
-      notices: columns && this.#band.headScrolls ? nothing : this.#head(sheetUp, columns),
+      top: this.sentSelection.selecting ? nothing : this.#topBar.orderTopBar(sheetUp),
+      notices: columns && this.#band.headScrolls ? nothing : this.#head(sheetUp),
       menu: draft === null ? undefined : (hidden) => this.#menuPane.render(draft, hidden),
       rows:
         draft === null
@@ -1388,24 +1388,16 @@ export class TillTableOrderScreen extends LitElement {
    * scrolls with the rows. */
   readonly #headBox = Object.assign(document.createElement("div"), { className: "screen-head" });
 
-  #head(sheetUp: boolean, columns: boolean): HTMLElement {
+  #head(sheetUp: boolean): HTMLElement {
     this.#headBox.inert = sheetUp;
     render(
       html`${
         this.sentSelection.selecting
           ? nothing
-          : html`<till-table-warning-band
-                .tables=${this.tables}
-                .party=${this.party}
-                .canAnswerWarnings=${this.canAnswerWarnings}
-                .answeringWarnings=${this.answeringWarnings}
-              ></till-table-warning-band>
-              <div class="head-actions">
-                ${columns ? nothing : tableStatusNotice(this.tables, this.party)}
-              </div>`
+          : html`${this.#topBar.warnings()}
+              <div class="head-actions">${tableStatusNotice(this.tables, this.party)}</div>`
       }
-      ${sheetUp ? nothing : columns ? printProblem(this) : this.#notices()}
-      ${this.#allergyHeading()}`,
+      ${sheetUp ? nothing : this.#notices()} ${this.#allergyHeading()}`,
       this.#headBox,
       { host: this },
     );
@@ -1440,8 +1432,7 @@ export class TillTableOrderScreen extends LitElement {
   #orderRows(draft: WorkingOrderStore): TemplateResult {
     const separate = !this.wide;
     return html`
-      ${separate || !this.#band.headScrolls ? nothing : this.#head(false, true)}
-      ${this.#orderLead()} ${separate ? nothing : this.#notices(false)}
+      ${separate || !this.#band.headScrolls ? nothing : this.#head(false)} ${this.#orderLead()}
       ${kitchenNoteEditor(this, draft, this.#kitchenNoteVisit, this.#topBar.focusNoteMenu)}
       ${this.#setMenu.estimateNotice()}
       <div class="order-dishes">
@@ -1495,8 +1486,8 @@ export class TillTableOrderScreen extends LitElement {
 
   /** Notices that can arrive while Menu is up: drawn in the menu sheet's header then, since the
    * sheet covers the screen's head. */
-  #notices(includePrint = true): TemplateResult | typeof nothing {
-    const problem = includePrint ? printProblem(this) : nothing;
+  #notices(): TemplateResult | typeof nothing {
+    const problem = printProblem(this);
     if (this.billGone === null && problem === nothing) return nothing;
     return html`${
       this.billGone === null

@@ -1,3 +1,5 @@
+import { groups } from "./screens/till-table-order-screen.current-orders.test-helpers.js";
+import { sentCurrent, sentDish } from "../test/sent-row-fixtures.js";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { cleanupWidgets } from "./widgets/test-helpers.js";
 import { currentLocale, setLocale } from "./i18n/t.js";
@@ -574,3 +576,56 @@ it.each(["focus", "visibilitychange"])(
     }
   },
 );
+
+it("refreshes waiting courses while connected without rereading drafts and stops after service", async () => {
+  const stream = liveReadFixture();
+  const dish = sentDish("tea", { workingOrderId: "wo-4" });
+  const data = sentCurrent([dish]);
+  const wait = {
+    workingOrderId: "wo-4",
+    groupId: null,
+    courseId: null,
+    waitingSince: dish.firedAt!,
+  };
+  data.courseLateness = [{ ...wait, band: "overdue" }];
+  const { el } = await mountApp({
+    readLiveEvents: stream.read,
+    readCurrentOrders: vi.fn().mockResolvedValue(data),
+  });
+  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"], shouldAdvanceTime: true });
+  const order = await openTable(el);
+  stream.event("ready");
+  await flush(el);
+  expect(order.currentOrders?.courseLateness?.[0]?.band).toBe("overdue");
+  api.listGroups!.mockResolvedValueOnce({ revision: 4, groups: [groups[0]!], printProblems: [] });
+  const slow = deferred<CurrentOrders>();
+  api.readCurrentOrders!.mockReturnValueOnce(slow.promise);
+  stream.event("change", '[{"type":"working_order_lines"}]');
+  await flush(el);
+  expect(api.readCurrentOrders!.mock.results.at(-1)?.value).toBe(slow.promise);
+  const drafts = api.listDrafts!.mock.calls.length;
+  api.readCurrentOrders!.mockResolvedValue({
+    ...data,
+    courseLateness: [{ ...wait, band: "forgotten" }],
+  });
+  await vi.advanceTimersByTimeAsync(15_000);
+  stream.event("keepalive");
+  await flush(el);
+  expect(order.currentOrders?.courseLateness?.[0]?.band).toBe("forgotten");
+  expect(api.listDrafts).toHaveBeenCalledTimes(drafts);
+  slow.resolve(data);
+  await flush(el);
+  expect(order.groups).toEqual([groups[0]]);
+  expect(order.currentOrders?.courseLateness?.[0]?.band).toBe("forgotten");
+  api.readCurrentOrders!.mockResolvedValue(
+    sentCurrent([{ ...dish, servedAt: dish.firedAt, servedQuantity: "1.000" }]),
+  );
+  await vi.advanceTimersByTimeAsync(15_000);
+  stream.event("keepalive");
+  await flush(el);
+  expect(order.currentOrders?.courseLateness).toBeUndefined();
+  const reads = api.readCurrentOrders!.mock.calls.length;
+  await vi.advanceTimersByTimeAsync(15_000);
+  stream.event("keepalive");
+  expect(api.readCurrentOrders).toHaveBeenCalledTimes(reads);
+});

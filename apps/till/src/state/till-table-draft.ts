@@ -57,7 +57,7 @@ interface TillTableDraftHost {
   live(): boolean;
   pollWithoutDraft(): boolean;
   rereadBillsOnTimer(): Promise<void>;
-  rereadOpenTableOrder(): Promise<void>;
+  rereadOpenTableOrder(live: boolean): Promise<void>;
   splitOpen(): boolean;
   draftReadBounds: TillTableSplit["draftReadBounds"];
   observeSplitTakeover: TillTableSplit["observeAnew"];
@@ -374,11 +374,11 @@ export class TillTableDraft {
     clearTimeout(this.#billDraftTimer);
     this.#billDraftTimer = setTimeout(() => {
       const refresh = this.host.live()
-        ? Promise.resolve()
+        ? this.host.rereadOpenTableOrder(true)
         : Promise.all([
             this.refresh(),
             this.host.rereadBillsOnTimer(),
-            this.host.rereadOpenTableOrder(),
+            this.host.rereadOpenTableOrder(false),
           ]);
       void refresh.finally(() => {
         if (

@@ -21,6 +21,7 @@ import {
 } from "../../test/sent-row-fixtures.js";
 
 type Panel = LitElement & {
+  tablePayFirst: boolean;
   scope: string;
   billId: string;
   snapshot: { scope: string; billId: string; current: CurrentOrders } | null;
@@ -1103,6 +1104,18 @@ it.each(["en", "es"] as const)(
       `Drinks ·\u00a0${locale === "en" ? "Fired\u00a012\u00a0min\u00a0ago" : "Marchado\u00a0hace\u00a012\u00a0min"}`,
     );
     expect(words.split(" ")).toHaveLength(2);
+    data.courseLateness = [
+      {
+        workingOrderId: "b2",
+        groupId: "fired",
+        courseId: "drink",
+        band: "overdue",
+        waitingSince: at(48),
+      },
+    ];
+    el.snapshot = { ...el.snapshot!, current: { ...data } };
+    await el.updateComplete;
+    expect(find(el, "[data-section-title]").textContent!.trim()).toBe(words);
   },
 );
 
@@ -2217,4 +2230,59 @@ it("ignores both a tap and a hold on a busy sent list", async () => {
   await userEvent.click(button, { delay: 600 });
   await new Promise(requestAnimationFrame);
   expect(ticks).toEqual([]);
+});
+
+it("shows Late then Forgotten on the folded course and clears it with the wait", async () => {
+  const data = current([row("tea")]);
+  const wait = { workingOrderId: "b1", groupId: null, courseId: null, waitingSince: at(48) };
+  const el = await mount(
+    { ...data, courseLateness: [{ ...wait, band: "overdue" }] },
+    { hasDraft: true },
+  );
+  const title = () => text(find(el, "[data-section-title]"));
+  expect(title()).toBe("Late 12 min");
+  const heading = find(el, "[data-section-title]").closest("wt-course-heading")!;
+  expect(getComputedStyle(heading.querySelector("[data-course-alert]")!).textTransform).toBe(
+    "uppercase",
+  );
+  expect(heading.querySelector('wt-icon[name="floor-timer"]')).toBeTruthy();
+  el.style.setProperty("--sent-row-bleed", "32px");
+  expect(heading.getBoundingClientRect().width).toBe(el.getBoundingClientRect().width + 64);
+  const timerColour = () => getComputedStyle(heading.querySelector("wt-icon")!).color;
+  const waitColour = () => getComputedStyle(heading.querySelector("[data-course-alert]")!).color;
+  expect(timerColour()).toBe(waitColour());
+  const lateTint = getComputedStyle(heading).backgroundColor;
+  expect(find(el, ".course-count")).toBeTruthy();
+  el.now = now + 11 * 60_000;
+  el.snapshot = {
+    ...el.snapshot!,
+    current: { ...data, courseLateness: [{ ...wait, band: "forgotten" }] },
+  };
+  await el.updateComplete;
+  expect(title()).toBe("Forgotten 23 min");
+  expect(getComputedStyle(heading).backgroundColor).not.toBe(lateTint);
+  expect(timerColour()).toBe(waitColour());
+  el.snapshot = { ...el.snapshot!, current: data };
+  await el.updateComplete;
+  expect(title()).not.toMatch(/Forgotten|Late/);
+  expect(find(el, "wt-course-heading").getBoundingClientRect().width).toBe(
+    el.getBoundingClientRect().width + 64,
+  );
+});
+
+it("keeps Forgotten beside Waiting for payment on a mixed pay-first round", async () => {
+  const data = current([row("tea"), row("coffee", { lineNo: 2, released: false, firedAt: null })]);
+  data.courseLateness = [
+    {
+      workingOrderId: "b1",
+      groupId: null,
+      courseId: null,
+      band: "forgotten",
+      waitingSince: at(37),
+    },
+  ];
+  const el = await mount(data, { tablePayFirst: true });
+  const title = text(find(el, "[data-section-title]"));
+  expect(title).toContain("Waiting for payment");
+  expect(title).toContain("Forgotten 23 min");
 });

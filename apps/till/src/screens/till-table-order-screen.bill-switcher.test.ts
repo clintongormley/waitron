@@ -1,3 +1,5 @@
+import { table4 } from "../../test/party-app-fixture.js";
+import { sentCurrent } from "../../test/sent-row-fixtures.js";
 import { actionSheetPart, slidIn } from "@waitron/ui/src/test-helpers.js";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
@@ -856,4 +858,70 @@ describe("the title picker shares one line with Tables and the bill menu", () =>
     expect(switcher(el)).toBeNull();
     expect(title.querySelector("wt-icon")).toBeNull();
   });
+});
+
+it("opens the most urgent other bill, including a paid one, and marks each affected picker row", async () => {
+  const el = await mountScreen(three, "wo-1");
+  const wait = {
+    groupId: null,
+    courseId: null,
+    waitingSince: new Date(Date.now() - 16 * 60_000).toISOString(),
+  };
+  el.currentOrders = {
+    ...sentCurrent(),
+    retainedCourses: [{ id: "tea", name: "Drinks", displayOrder: 1, fireNowZoneIds: [] }],
+    courseLateness: [
+      { ...wait, courseId: "tea", workingOrderId: "wo-2", band: "overdue" },
+      { ...wait, workingOrderId: "wo-3", band: "forgotten" },
+    ],
+  };
+  await el.updateComplete;
+  const band = el.shadowRoot!.querySelector("till-table-warning-band")!;
+  await band.updateComplete;
+  const links = band.shadowRoot!.querySelectorAll("button");
+  expect(links).toHaveLength(1);
+  expect(links[0]!.textContent!.trim()).toBe("Bill 3 · Forgotten 16 min");
+  expect(links[0]!.getAttribute("aria-description")).toBe("Opens this bill");
+  expect.soft(links[0]!.querySelector('wt-icon[name="floor-timer"]')).toBeTruthy();
+  const picker = switcher(el)!;
+  const late = picker.querySelector('[data-switch-bill="wo-2"]')!;
+  expect.soft(late.querySelector('wt-icon[name="floor-timer"]')).toBeTruthy();
+  expect(late.textContent).toContain("Drinks · Late 16 min");
+  expect(picker.querySelector('[data-switch-bill="wo-3"]')!.textContent).toContain(
+    "Forgotten 16 min",
+  );
+  const switches = capture(el, "switch-bill");
+  await userEvent.click(links[0]!);
+  expect(switches).toEqual([{ workingOrderId: "wo-3", keepOrder: true }]);
+});
+
+it("falls back to the table wait while orders or bills are unavailable", async () => {
+  const el = await mountScreen(one, "wo-1");
+  el.tables = [{ ...table4, party: switcherParty, timingBand: "forgotten" }];
+  el.currentOrdersUnread = true;
+  const warnings = async () => {
+    await el.updateComplete;
+    const band = el.shadowRoot!.querySelector("till-table-warning-band")!;
+    await band.updateComplete;
+    return band.shadowRoot!.textContent;
+  };
+  expect(await warnings()).toContain("Forgotten");
+  el.currentOrders = sentCurrent();
+  expect(await warnings()).toContain("Forgotten");
+  el.currentOrdersUnread = false;
+  expect(await warnings()).not.toContain("Forgotten");
+  el.bills = [];
+  el.currentOrders = {
+    ...sentCurrent(),
+    courseLateness: [
+      {
+        workingOrderId: "wo-2",
+        groupId: null,
+        courseId: null,
+        band: "forgotten",
+        waitingSince: new Date().toISOString(),
+      },
+    ],
+  };
+  expect(await warnings()).toContain("Forgotten");
 });

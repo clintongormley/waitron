@@ -728,6 +728,9 @@ the dashboard. Choose **Off** to turn the warning off there, then select **Save*
 
 ## Fire a held course {#held-course-warning}
 
+Look for **Late** or **Forgotten** beside the course name, even when the course is folded.
+If another bill is waiting, tap its line under the table name to open that bill.
+
 Use **Serve all** on a sent group's heading once you have served all its dishes. Look for
 **Fire the mains** or another held course on **Tables**. Open the table's order and look just above
 the held course. Tap **Fire** to send it or **Snooze 5 min** to come back to it.

@@ -58,6 +58,30 @@ export const sentOrdersStyles = [
       color: var(--wt-color-text-muted);
       font-weight: var(--wt-font-weight-medium);
     }
+    [data-done],
+    .draft-course-header {
+      margin-inline: calc(-1 * var(--sent-row-bleed, 0px));
+    }
+    [data-done]::part(body) {
+      padding-inline: var(--sent-row-bleed, 0px);
+    }
+    wt-course-heading:has([data-course-alert]) {
+      background: var(--wt-color-tab-warning-tint);
+      --wait-ink: var(--wt-color-warning);
+    }
+    wt-course-heading:has([data-course-alert="forgotten"]) {
+      background: var(--wt-color-tab-danger-tint);
+      --wait-ink: var(--wt-color-danger);
+    }
+    wt-course-heading:has([data-course-alert]) :is(.course-count, .section-title, .course-name) {
+      color: var(--wait-ink);
+      font-weight: var(--wt-font-weight-bold);
+    }
+    .section-title wt-icon {
+      color: var(--wait-ink);
+      vertical-align: text-bottom;
+      margin-inline-end: var(--wt-space-1);
+    }
     .course-name {
       font-weight: var(--wt-font-weight-bold);
       color: var(--wt-color-text);
