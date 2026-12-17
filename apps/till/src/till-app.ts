@@ -300,9 +300,8 @@ import { foundBillEdit, partPaidTableBill } from "./state/bill-edit.js";
 import { FoundBillReopen } from "./screens/found-bill-reopen.js";
 import "./widgets/bill-edit-conflicts-dialog.js";
 import { recallResultOf, recallSentLine, type RecallLineDetail } from "./state/recall-command.js";
+import { unansweredBillPayment } from "./state/unanswered-bill-payment.js";
 import {
-  afterCheckAgain,
-  chargedRefusal,
   confirmationOf,
   isLatestSend,
   isPaymentsReceived,
@@ -312,7 +311,6 @@ import {
   paymentAsk,
   paymentNotRecorded,
   submissionFor,
-  unansweredAfter,
 } from "./state/bill-payment.js";
 import { CounterBillBalanceRead } from "./state/counter-overpaid.js";
 import { owedChangedRefusal, owedChangedWords } from "./state/counter-owed.js";
@@ -8197,28 +8195,11 @@ export class TillApp extends LitElement {
     const settle = (error?: unknown, pending = false) => {
       if (!isLatestSend(this.#paymentSends, key, turn)) return;
       this.#payResults.sendEnded(key);
-      let unanswered =
-        pending && submission.pendingRefusal !== undefined
-          ? { ...submission, pendingRefusal: afterCheckAgain(submission.pendingRefusal) }
-          : unansweredAfter(submission, error, noAnswer);
-      if (error !== undefined && out.checking) unanswered = { ...submission, unconfirmed: true };
-      if (error !== undefined && submission.pendingRefusal?.code === "sale.charged_not_recorded")
-        unanswered = { ...submission, unconfirmed: true };
-      const code = (error as { code?: unknown } | undefined)?.code;
-      if (
-        unanswered !== null &&
-        (code === "storage.disk_full" || code === "sale.charged_not_recorded")
-      ) {
-        const refusal = chargedRefusal(submission.pendingRefusal, error);
-        const manual = asked.pay.method === "card" && asked.card?.entry === "manual";
-        if (manual) refusal.manualCard = true;
-        unanswered = {
-          ...unanswered,
-          pendingRefusal: refusal,
-          unconfirmed:
-            refusal.code === "sale.charged_not_recorded" || asked.card?.entry === "reader",
-        };
-      }
+      const unanswered = unansweredBillPayment(submission, asked, error, {
+        pending,
+        noAnswer,
+        checking: out.checking,
+      });
       if (unanswered === null) this.#unansweredPayments.delete(key);
       else this.#unansweredPayments.set(key, unanswered);
       release();
