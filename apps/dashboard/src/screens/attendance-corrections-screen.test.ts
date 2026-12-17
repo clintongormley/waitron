@@ -78,7 +78,7 @@ async function mount(
     admin?: boolean;
     empty?: boolean;
     live?: boolean;
-    lookupFailure?: boolean;
+    lookupFailure?: boolean | "server";
     exportFailure?: boolean;
     heldLookups?: Promise<typeof lookups>;
     workerName?: string;
@@ -152,6 +152,8 @@ async function mount(
       }
       if (failRead && !path.endsWith("lookups")) throw new Error("offline");
       if (path.endsWith("lookups")) {
+        if (lookupFailure === "server")
+          return Response.json({ error: { code: "server.internal" } }, { status: 500 });
         if (lookupFailure) throw new Error("lookup offline");
         return Response.json(await (options.heldLookups ?? data.lookups));
       }
@@ -1033,6 +1035,18 @@ it("the proposal's own recovery controls check a lost command before explicitly 
     .toBe(false);
   expect(form.shadowRoot!.querySelector(".manager-fields")!.firstElementChild).toBe(panel());
   expect(form.shadowRoot!.querySelector("[data-retry-command]")).toBeNull();
+  const why = form
+    .shadowRoot!.querySelector("wt-textarea")!
+    .shadowRoot!.querySelector("[part=field]")!;
+  const time = form
+    .shadowRoot!.querySelector("[name=attendanceTime0]")!
+    .shadowRoot!.querySelector("[part=field]")!;
+  expect(getComputedStyle(why.querySelector("textarea")!).color).toBe(
+    getComputedStyle(time.querySelector("input")!).color,
+  );
+  expect(getComputedStyle(why).borderStyle).toBe("dashed");
+  expect(getComputedStyle(why).backgroundColor).toBe(getComputedStyle(time).backgroundColor);
+  expect(getComputedStyle(why, "::after").content).toBe("none");
   m.receipt(null);
   form.shadowRoot!.querySelector<HTMLElement>("[data-first-read-retry]")!.focus();
   await userEvent.keyboard("{Enter}");
@@ -1172,11 +1186,24 @@ it("with live data, an approved request reads the period and the day once more, 
   expect([count("/hours?"), count("/day?")]).toEqual([hours + 1, days + 1]);
 });
 
+it("names Hours when the box refuses the staff list", async () => {
+  const m = await mount({ lookupFailure: "server" });
+  expect(m.root.querySelector("[data-read-error]")?.textContent).toContain(
+    "Hours could not be loaded.",
+  );
+});
+
 it("Try again reads a lookups read that failed after the page loaded", async () => {
   const m = await mount({ live: true });
   m.failLookups();
   m.liveData!.invalidate([{ type: "persons" }]);
   await expect.poll(() => m.root.querySelector("[data-read-error]")).not.toBeNull();
+  const panel = m.root.querySelector("[data-read-error]")!;
+  const bounds = panel.getBoundingClientRect();
+  expect([
+    bounds.top - panel.previousElementSibling!.getBoundingClientRect().bottom,
+    panel.nextElementSibling!.getBoundingClientRect().top - bounds.bottom,
+  ]).toEqual([16, 16]);
   m.allowReads();
   await click(m.root, "[data-read-error] [data-first-read-retry]");
   await expect.poll(() => m.root.querySelector("[data-read-error]")).toBeNull();

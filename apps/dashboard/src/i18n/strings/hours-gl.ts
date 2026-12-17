@@ -60,8 +60,7 @@ export const galicianHours = {
   "attendance.author_manager": "Responsable",
   "attendance.queue_heading": "Por aprobar",
   "attendance.approvals_load_failed": "Non se puideron cargar as horas por aprobar.",
-  "attendance.corrections_load_failed":
-    "Non se puideron cargar as correccións do rexistro de horas.",
+  "attendance.corrections_load_failed": "Non se puideron cargar as horas.",
   "attendance.own_hours_load_failed": "Non se puideron cargar as túas horas.",
   "attendance.questions_load_failed": "Non se puideron cargar as preguntas.",
   "attendance.receipt_load_failed": "Non se puido cargar o estado da resposta.",
