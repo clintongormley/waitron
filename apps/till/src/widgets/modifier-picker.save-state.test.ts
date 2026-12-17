@@ -161,6 +161,9 @@ it("a change that leaves a required list short keeps Save primary but disabled",
   const el = await mount({ initialSelections: stored });
   await pick(el, "pick-list-sides-p-chips");
   expect(await saveState(el)).toEqual(blocked);
+  el.confirm();
+  await el.updateComplete;
+  expect(el.shadowRoot!.querySelector(".choice-group .error")).toBeNull();
 });
 
 it("a change made before the picker turns busy keeps Save primary but disabled", async () => {

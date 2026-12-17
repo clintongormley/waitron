@@ -698,9 +698,9 @@ describe("till-modifier-picker", () => {
     expect(addButton(picker).disabled).toBe(false);
     addButton(picker).click();
     await picker.updateComplete;
-    await expect
-      .poll(() => picker.shadowRoot!.activeElement?.textContent)
-      .toContain("Cooking — choose one");
+    const group = picker.shadowRoot!.querySelector(".choice-group")!;
+    await expect.poll(() => picker.shadowRoot!.activeElement).toBe(group);
+    expect(group.querySelector(".error")?.textContent).toContain("Cooking — choose one");
     expect(addButton(picker).disabled).toBe(true);
     labelRadio(picker, "list-cooked", "label-rare").click();
     await picker.updateComplete;
@@ -935,10 +935,13 @@ describe("till-modifier-picker", () => {
         await el.updateComplete;
         expect(addButton(el).disabled).toBe(false);
         expect(choiceSelected(labelRadio(el, "list-cooked", "label-other")!)).toBe(false);
+        const sent = vi.fn();
+        el.addEventListener("wt-modifier-confirm", sent);
         addButton(el).click();
-        await expect
-          .poll(() => el.shadowRoot!.activeElement?.textContent)
-          .toContain("Cooking — choose one");
+        expect(sent).not.toHaveBeenCalled();
+        const group = el.shadowRoot!.querySelector(".choice-group")!;
+        await expect.poll(() => el.shadowRoot!.activeElement).toBe(group);
+        expect(group.querySelector(".error")?.textContent).toContain("Cooking — choose one");
         expect(addButton(el).disabled).toBe(true);
         expect(el.isConnected).toBe(true);
       },

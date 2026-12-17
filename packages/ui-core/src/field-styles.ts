@@ -49,7 +49,7 @@ export function fieldLabel(forId: string, label: string, required: boolean): Tem
   >`;
 }
 
-export function groupError(errorId: string | undefined) {
+export function groupError(errorId: string | undefined): ReturnType<typeof ref> {
   return ref((group) => {
     if (!group) return;
     if (errorId === undefined) {
