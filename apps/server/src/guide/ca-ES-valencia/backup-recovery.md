@@ -170,21 +170,24 @@ còpia** trobaràs la resta de dades. Mantín separades la producció i la prepr
 incomplet, tria una altra còpia completa. Si el format no és compatible, instal·la una versió de Waitron que l’admeta
 abans de tornar-ho a provar.
 
-Per a un fitxer, a «Vols restaurar esta còpia de seguretat?», comprova i marca les tres caselles d’**Abans de
-restaurar**.
+A «Vols restaurar esta còpia de seguretat?», comprova de quan és la còpia. Si la data de la còpia de la
+teua ubicació figura com a **Desconeguda**, el servidor no sap quan s’hi van escriure dades per última vegada.
+Hi poden faltar vendes i canvis recents. La restauració substituïx la base de dades d’este servidor.
+Perdràs les vendes i els canvis posteriors a la còpia.
+
+A **Abans de restaurar**, marca cada casella només quan hages comprovat que l’afirmació és certa.
 
 - Cap altre servidor en funcionament té vendes més recents.
 - El servidor anterior i els de reserva estan apagats.
 - Ningú més està configurant ni restaurant un servidor d’esta empresa.
 
-Tria **Restaura la còpia**. El servidor comprova si l’anterior encara escriu a la ubicació de la còpia de seguretat.
-Si és així o no ho pot determinar, veuràs «Pot ser que el servidor anterior encara funcione». Comprova i marca «El
-servidor anterior està apagat definitivament.» i torna a triar **Restaura la còpia**.
+Tria **Restaura la còpia**. Si veus «Pot ser que el servidor anterior encara funcione», comprova que està apagat
+definitivament abans de marcar la casella addicional. Si restaures des de la teua ubicació de la còpia de seguretat,
+pot ser que ja et demane esta confirmació en triar **Revisa la còpia**.
 
-A «S’està preparant la restauració» veuràs el compte enrere fins que el servidor puga crear els números de factura
-nous. La restauració comença sola. **Cancel·la** torna a «Vols restaurar esta còpia de seguretat?» i conserva les
-marques. Si veus «Este servidor no pot restaurar esta còpia», **Tria una altra còpia** et permet tornar a triar el
-fitxer.
+Si veus «Este servidor no pot restaurar esta còpia», **Tria una altra còpia** et torna a la tria del fitxer
+o a les dades de la ubicació. A Waitron Cloud, **Torna al fitxer de còpia de seguretat** et porta a la pàgina
+de restauració des d’un fitxer.
 
 Conserva els paquets de recuperació anteriors. Potser et caldrà una de les claus mestres per obrir una còpia.
 
@@ -198,10 +201,10 @@ Al final de la preparació, el pas **Paquet de recuperació** mostra la clau mes
 **Descarrega**, **Imprimix** o **Copia**. Guarda el paquet o la clau copiada fora del servidor i tria **Continua**.
 Obri **Còpies de seguretat** des de l’avís del tauler per configurar les còpies.
 
-La recuperació fa servir la clau mestra que has introduït per revisar la còpia. Si el local restaurat en necessita una
-altra, la pàgina te la demana. Per a un fitxer veuràs «Esta còpia necessita una altra clau mestra». Per a la teua
-ubicació o Waitron Cloud veuràs **Recupera este servidor**. Tria el PDF del paquet de recuperació corresponent,
-escaneja’n el codi QR o escriu la clau. Marca cada confirmació després de comprovar-la.
+El servidor fa servir la clau mestra que has introduït per revisar la còpia. Si restaures des d’un fitxer o
+des de la teua ubicació de la còpia de seguretat, pot ser que a «Vols restaurar esta còpia de seguretat?»
+et demane una altra clau mestra. Tria el PDF del paquet de recuperació corresponent, escaneja’n el codi QR
+o escriu la clau. Si Waitron Cloud rebutja una clau, tornaràs al camp **Clau mestra** de la pàgina de Cloud.
 
 Si **Còpies de seguretat** no pot confirmar la clau guardada, conserva tant l’anterior com la que acabes de guardar.
 Si estàs canviant la clau, encara pots copiar o descarregar les dues claus que veus. Interromp el canvi i ix de la
@@ -254,10 +257,10 @@ vendre durant el reinici.
 
 Si un altre servidor ha substituït este, apaga este servidor perquè només un atenga el local.
 
-## Crea les sèries de factures noves {#series}
+## Després de triar Restaura la còpia {#series}
 
 Si este navegador ha guardat dades de factures del contribuent i l’entorn seleccionats, veuràs **Factures vistes en este
-dispositiu** al formulari de recuperació. Per a un fitxer, ho trobaràs a **Més sobre esta còpia**. Cada entrada mostra
+dispositiu** a **Més sobre esta còpia**. Cada entrada mostra
 l’últim número de factura guardat per a aquella sèrie, la data d’emissió i l’empremta. Compara’ls amb el teu
 historial. La llista pot ser incompleta i es perd si esborres les dades del navegador.
 
@@ -265,21 +268,13 @@ Pots fer la recuperació amb un dispositiu nou o sense accés a l’emmagatzemat
 este navegador i no s’envien amb la sol·licitud de recuperació. L’informe només llig les dades disponibles en esta
 adreça de Waitron. No en busca en altres dispositius.
 
-La restauració substituïx la base de dades que ja hi ha en este servidor.
+Mantín oberta la pàgina «S’està preparant la restauració». El servidor comprova l’hora i espera per poder
+crear una sèrie de factures nova sense repetir cap número anterior. La restauració comença automàticament
+quan s’acaba el compte enrere. **Cancel·la** et torna a «Vols restaurar esta còpia de seguretat?» i conserva
+les caselles marcades. Si tornes a triar **Restaura la còpia**, el compte enrere torna a començar.
 
-Per a la teua ubicació de la còpia de seguretat o Waitron Cloud, escriu la clau a **Clau mestra**, marca les dues
-declaracions i «Estes dades són correctes.» i tria **Continua**. La pàgina compara els rellotges i crea les sèries de
-factures automàticament, també després de qualsevol espera que indique. No cal escriure cap codi d’instal·lació.
-
-Si el servidor no pot comprovar l’hora per internet, primer veuràs l’hora del servidor i la d’este dispositiu. Comprova
-que totes dues són correctes i tria **Confirma l’hora**. Després veuràs «Hem creat estes sèries de factures:» amb cada
-sèrie nova i per a què servix. Si canvies la clau o desmarques una casella, la pàgina es para fins que tornes a triar
-**Continua**. Abans de triar **Continua**, pots tornar a triar la còpia amb **Edita estes dades**.
-
-Comprova i marca les confirmacions que mostra la pàgina.
-
-- Per a la teua ubicació, «Confirme que no hi ha cap altre servidor en funcionament amb dades més recents del restaurant.» i «Esta és la meua empresa. Restaura-la en este servidor.» Tria **Restaura des de la meua ubicació de la còpia de seguretat**.
-- Per a Waitron Cloud, «Confirme que el servidor antic i la resta de servidors estan parats i accepte perdre els canvis posteriors a la instantània.» Tria **Restaura la instantània**.
+Si el servidor no pot comprovar l’hora per internet, compara les dues hores que veus a la pàgina.
+Tria **Confirma l’hora** només si totes dues són correctes.
 
 Encara que la clau obri la còpia, cal passar les comprovacions de l’historial i de l’hora. Si falla la comprovació de
 l’hora, resol el problema i tria **Torna a comparar els rellotges**. Si el servidor no pot comprovar l’hora per
