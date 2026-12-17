@@ -10,6 +10,8 @@ import { restoreFacts, restoreFactsStyles, restoreMore } from "./restore-facts.j
 
 const SOURCE_ID = "a1b2c3d4".repeat(8);
 const CREATED = new Date(2026, 11, 10, 7, 51).toISOString();
+const REFUSED = new Date(2026, 11, 11, 9, 5).toISOString();
+const LAST_WRITE = new Date(2026, 11, 12, 20, 14).toISOString();
 
 const preview = (overrides: Partial<RecoveryBackupPreview> = {}): RecoveryBackupPreview => ({
   fiscalSelection: {
@@ -81,6 +83,38 @@ it("an empty last-written date shows when the backup was made", () => {
   const made = row(root, t("restore.preview_date"));
   expect(text(made)).toBe(localTime(CREATED, "absolute"));
   expect(made.querySelector("time")?.dateTime).toBe(CREATED);
+});
+
+it.each([
+  ["its last write", LAST_WRITE, REFUSED, LAST_WRITE],
+  ["the time the box gave on refusing", undefined, REFUSED, REFUSED],
+  ["the time the box gave on refusing, for an empty last write", "", REFUSED, REFUSED],
+])("a location's date is %s, and later sales will be missing", (_, written, refused, shown) => {
+  const root = mount(
+    restoreFacts(preview({ locationWrittenAt: written }), {
+      lossLine: true,
+      location: { lastWriteAt: refused },
+    }),
+  );
+  expect(lines(row(root, t("restore.preview_date")))).toEqual([
+    localTime(shown, "absolute"),
+    "Sales and changes made after this will be missing.",
+  ]);
+});
+
+it.each([
+  ["en-GB", "Unknown"],
+  ["es-ES", "Desconocida"],
+  ["ca-ES", "Desconeguda"],
+])("a location's date nobody knows says so in %s, with a warning", (locale, word) => {
+  setLocale(locale);
+  const root = mount(restoreFacts(preview(), { lossLine: true, location: {} }));
+  expect(lines(row(root, t("restore.preview_date")))).toEqual([
+    word,
+    locale === "en-GB"
+      ? "Recent sales and changes may be missing."
+      : t("restore.facts.may_be_missing"),
+  ]);
 });
 
 it("says later sales will be missing only where asked", () => {

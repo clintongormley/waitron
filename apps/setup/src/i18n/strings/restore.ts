@@ -27,7 +27,9 @@ export const restoreEn = {
   "restore.preview_date": "Backup made",
   "restore.preview_node_key": "Master key",
   "restore.preview_node": "Box",
+  "restore.facts.may_be_missing": "Recent sales and changes may be missing.",
   "restore.facts.missing": "Sales and changes made after this will be missing.",
+  "restore.facts.date_unknown": "Unknown",
   "restore.facts.mode": "Mode",
   "restore.facts.more": "More about this backup",
   "restore.facts.key_note":
@@ -51,9 +53,10 @@ export const restoreEn = {
   "restore.cannot.heading": "This box cannot restore this backup",
   "restore.cannot.reason": "It cannot use the backup's invoicing settings.",
   "restore.cannot.another": "Choose another backup",
+  "restore.cannot.back_to_file": "Back to backup file",
   "restore.wait.heading": "Getting ready to restore",
   "restore.wait.cancel": "Cancel",
-  "restore.preview_no_master_key": "This backup holds no master key, so it cannot be restored.",
+  "restore.preview_no_master_key": "This backup holds no master key.",
   "restore.preview_file_error": "The backup file was not accepted.",
   "restore.heading": "Restore from backup",
   "restore.replace_warning": "Restoring replaces the database already on this box.",
@@ -110,8 +113,7 @@ export const restoreEn = {
   "restore_bucket.submit": "Restore from my backup location",
 
   "cloud_restore.heading": "Restore from Waitron Cloud",
-  "cloud_restore.intro":
-    "Use a verified snapshot for a preparation or demo venue. Stop the old box and any surviving peers before restoring. Changes after the snapshot time will be lost.",
+  "cloud_restore.intro": "Use a verified snapshot of your venue.",
   "cloud_restore.start": "Start Cloud recovery",
   "cloud_restore.expired": "This recovery request has expired.",
   "cloud_restore.start_again": "Start a new request",
@@ -121,20 +123,14 @@ export const restoreEn = {
   "cloud_restore.check": "Check approval",
   "cloud_restore.choose_copy": "Choose the copy to restore",
   "cloud_restore.no_checked_copies": "Waitron Cloud has no checked copy of this venue yet.",
-  "cloud_restore.review_fixes_choice": "Reviewing fixes this choice.",
+  "cloud_restore.review_fixes_choice": "After Review backup, this choice cannot be changed.",
   "cloud_restore.selection.stale": "The copy choice is out of date.",
   "cloud_restore.selection.fixed": "The copy choice is fixed for this recovery request.",
   "cloud_restore.selection.approve_again":
     "The Waitron Cloud sign-in that approved this request no longer authorises it.",
-  "cloud_restore.later_changes": "Later changes will not be in this restored venue.",
-  "cloud_restore.acknowledge":
-    "I confirm the old box and surviving peers are stopped, and I accept losing changes after this snapshot.",
-  "cloud_restore.acknowledge_missing":
-    "Confirm that the old box and surviving peers are stopped, and that you accept losing changes after this snapshot.",
   "cloud_restore.check.point": "The approved snapshot was not accepted.",
   "cloud_restore.check.old_box": "Your answer about the old box was not accepted.",
-  "cloud_restore.restore": "Restore this snapshot",
-  "cloud_restore.back": "Back to backup file",
+  "cloud_restore.back": "Back",
 
   "live_source.heading": "Import a configuration",
   "live_source.intro":
@@ -221,7 +217,9 @@ export const restoreEs: Record<keyof typeof restoreEn, string> = {
   "restore.preview_date": "Fecha de la copia",
   "restore.preview_node_key": "Clave maestra",
   "restore.preview_node": "Servidor",
+  "restore.facts.may_be_missing": "Pueden faltar ventas y cambios recientes.",
   "restore.facts.missing": "Faltarán las ventas y los cambios posteriores.",
+  "restore.facts.date_unknown": "Desconocida",
   "restore.facts.mode": "Modo",
   "restore.facts.more": "Más sobre esta copia",
   "restore.facts.key_note":
@@ -248,10 +246,10 @@ export const restoreEs: Record<keyof typeof restoreEn, string> = {
   "restore.cannot.heading": "Este servidor no puede restaurar esta copia",
   "restore.cannot.reason": "No puede usar la configuración de facturación de la copia.",
   "restore.cannot.another": "Elegir otra copia",
+  "restore.cannot.back_to_file": "Volver al archivo de copia de seguridad",
   "restore.wait.heading": "Preparando la restauración",
   "restore.wait.cancel": "Cancelar",
-  "restore.preview_no_master_key":
-    "Esta copia no contiene clave maestra, así que no se puede restaurar.",
+  "restore.preview_no_master_key": "Esta copia no contiene ninguna clave maestra.",
   "restore.preview_file_error": "No se ha aceptado el archivo de copia de seguridad.",
   "restore.heading": "Restaurar desde una copia de seguridad",
   "restore.replace_warning":
@@ -313,8 +311,7 @@ export const restoreEs: Record<keyof typeof restoreEn, string> = {
   "restore_bucket.submit": "Restaurar desde mi ubicación de la copia de seguridad",
 
   "cloud_restore.heading": "Restaurar desde Waitron Cloud",
-  "cloud_restore.intro":
-    "Usa una instantánea verificada de un local de preparación o de demostración. Antes de restaurar, detén el servidor anterior y los demás servidores que queden. Se perderán los cambios posteriores a la hora de la instantánea.",
+  "cloud_restore.intro": "Usa una instantánea verificada de tu local.",
   "cloud_restore.start": "Iniciar la recuperación desde Cloud",
   "cloud_restore.expired": "Esta solicitud de recuperación ha caducado.",
   "cloud_restore.start_again": "Iniciar una nueva solicitud",
@@ -325,21 +322,16 @@ export const restoreEs: Record<keyof typeof restoreEn, string> = {
   "cloud_restore.choose_copy": "Elige la copia que quieres restaurar",
   "cloud_restore.no_checked_copies":
     "Waitron Cloud todavía no tiene ninguna copia comprobada de este local.",
-  "cloud_restore.review_fixes_choice": "Al revisar, esta elección queda fijada.",
+  "cloud_restore.review_fixes_choice":
+    "Después de Revisar copia, esta elección no se puede cambiar.",
   "cloud_restore.selection.stale": "La elección de la copia está desactualizada.",
   "cloud_restore.selection.fixed":
     "La elección de la copia está fijada para esta solicitud de recuperación.",
   "cloud_restore.selection.approve_again":
     "La sesión de Waitron Cloud que aprobó esta solicitud ya no la autoriza.",
-  "cloud_restore.later_changes": "Los cambios posteriores no estarán en este local restaurado.",
-  "cloud_restore.acknowledge":
-    "Confirmo que el servidor anterior y los demás servidores que queden están detenidos, y acepto perder los cambios posteriores a esta instantánea.",
-  "cloud_restore.acknowledge_missing":
-    "Confirma que el servidor anterior y los demás servidores que queden están detenidos, y que aceptas perder los cambios posteriores a esta instantánea.",
   "cloud_restore.check.point": "No se ha aceptado la instantánea aprobada.",
   "cloud_restore.check.old_box": "No se ha aceptado tu respuesta sobre el servidor anterior.",
-  "cloud_restore.restore": "Restaurar esta instantánea",
-  "cloud_restore.back": "Volver al archivo de copia de seguridad",
+  "cloud_restore.back": "Volver",
 
   "live_source.heading": "Importar una configuración",
   "live_source.intro":
@@ -426,7 +418,9 @@ export const restoreCa: Record<keyof typeof restoreEn, string> = {
   "restore.preview_date": "Data de la còpia",
   "restore.preview_node_key": "Clau mestra",
   "restore.preview_node": "Servidor",
+  "restore.facts.may_be_missing": "Hi poden faltar vendes i canvis recents.",
   "restore.facts.missing": "Hi faltaran les vendes i els canvis posteriors.",
+  "restore.facts.date_unknown": "Desconeguda",
   "restore.facts.mode": "Mode",
   "restore.facts.more": "Més sobre aquesta còpia",
   "restore.facts.key_note":
@@ -451,9 +445,10 @@ export const restoreCa: Record<keyof typeof restoreEn, string> = {
   "restore.cannot.heading": "Aquest servidor no pot restaurar aquesta còpia",
   "restore.cannot.reason": "No pot fer servir la configuració de facturació de la còpia.",
   "restore.cannot.another": "Tria una altra còpia",
+  "restore.cannot.back_to_file": "Torna al fitxer de còpia de seguretat",
   "restore.wait.heading": "S’està preparant la restauració",
   "restore.wait.cancel": "Cancel·la",
-  "restore.preview_no_master_key": "Aquesta còpia no té clau mestra i no es pot restaurar.",
+  "restore.preview_no_master_key": "Aquesta còpia no conté cap clau mestra.",
   "restore.preview_file_error": "No s’ha acceptat el fitxer de còpia de seguretat.",
   "restore.heading": "Restaura des d’una còpia de seguretat",
   "restore.replace_warning":
@@ -515,8 +510,7 @@ export const restoreCa: Record<keyof typeof restoreEn, string> = {
   "restore_bucket.submit": "Restaura des de la meva ubicació de la còpia de seguretat",
 
   "cloud_restore.heading": "Restaura des de Waitron Cloud",
-  "cloud_restore.intro":
-    "Fes servir una instantània verificada d’un local en preparació o de demostració. Atura el servidor antic i els altres servidors que continuïn en funcionament abans de restaurar-la. Es perdran els canvis posteriors a la instantània.",
+  "cloud_restore.intro": "Fes servir una instantània verificada del teu local.",
   "cloud_restore.start": "Inicia la recuperació de Cloud",
   "cloud_restore.expired": "La sol·licitud de recuperació ha caducat.",
   "cloud_restore.start_again": "Inicia una sol·licitud nova",
@@ -527,21 +521,16 @@ export const restoreCa: Record<keyof typeof restoreEn, string> = {
   "cloud_restore.choose_copy": "Tria la còpia que vols restaurar",
   "cloud_restore.no_checked_copies":
     "Waitron Cloud encara no té cap còpia verificada d’aquest local.",
-  "cloud_restore.review_fixes_choice": "Quan revisis la còpia, la tria quedarà fixada.",
+  "cloud_restore.review_fixes_choice":
+    "Després de Revisa la còpia, aquesta tria no es pot canviar.",
   "cloud_restore.selection.stale": "La tria de la còpia ha quedat desactualitzada.",
   "cloud_restore.selection.fixed":
     "La tria de la còpia ha quedat fixada per a aquesta sol·licitud de recuperació.",
   "cloud_restore.selection.approve_again":
     "La sessió de Waitron Cloud que va aprovar aquesta sol·licitud ja no l’autoritza.",
-  "cloud_restore.later_changes": "El local restaurat no inclourà els canvis posteriors.",
-  "cloud_restore.acknowledge":
-    "Confirmo que el servidor antic i la resta de servidors estan aturats i accepto perdre els canvis posteriors a la instantània.",
-  "cloud_restore.acknowledge_missing":
-    "Confirma que el servidor antic i la resta de servidors estan aturats i que acceptes perdre els canvis posteriors a la instantània.",
   "cloud_restore.check.point": "No s’ha acceptat la instantània aprovada.",
   "cloud_restore.check.old_box": "No s’ha acceptat la resposta sobre el servidor antic.",
-  "cloud_restore.restore": "Restaura la instantània",
-  "cloud_restore.back": "Torna al fitxer de còpia de seguretat",
+  "cloud_restore.back": "Enrere",
 
   "live_source.heading": "Importa una configuració",
   "live_source.intro":
@@ -613,7 +602,7 @@ export const restoreValencia = {
   "restore.allocation_request_warning":
     "Esta sol·licitud no confirma l’activació. Guarda també el registre extern de la incidència que se’n genere.",
   "restore.allocation_download": "Guarda la sol·licitud",
-  "restore.preview_no_master_key": "Esta còpia no té clau mestra i no es pot restaurar.",
+  "restore.preview_no_master_key": "Esta còpia no conté cap clau mestra.",
   "restore.replace_warning": "La restauració substituïx la base de dades que ja hi ha al servidor.",
   "restore.backup_file_help":
     "La llista mostra les còpies de les memòries USB o les unitats connectades a este servidor. Tria la còpia del servidor que vols recuperar.",
@@ -636,21 +625,15 @@ export const restoreValencia = {
   "restore_bucket.venue_confirm": "Esta és la meua empresa. Restaura-la en este servidor.",
   "restore_bucket.venue_missing": "Confirma que esta és la teua empresa.",
   "restore_bucket.check.venue": "No s’ha acceptat la confirmació que és la teua empresa.",
-  "cloud_restore.intro":
-    "Fes servir una instantània verificada d’un local en preparació o de demostració. Para el servidor antic i els altres servidors que continuen en funcionament abans de restaurar-la. Es perdran els canvis posteriors a la instantània.",
   "cloud_restore.enter_code": "Introduïx este codi en el compte de Waitron Cloud:",
   "cloud_restore.open_cloud": "Obri Waitron Cloud",
   "cloud_restore.no_checked_copies":
     "Waitron Cloud encara no té cap còpia verificada d’este local.",
-  "cloud_restore.review_fixes_choice": "Quan revises la còpia, la tria quedarà fixada.",
+  "cloud_restore.review_fixes_choice": "Després de Revisa la còpia, esta tria no es pot canviar.",
   "cloud_restore.selection.fixed":
     "La tria de la còpia ha quedat fixada per a esta sol·licitud de recuperació.",
   "cloud_restore.selection.approve_again":
     "La sessió de Waitron Cloud que va aprovar esta sol·licitud ja no l’autoritza.",
-  "cloud_restore.acknowledge":
-    "Confirme que el servidor antic i la resta de servidors estan parats i accepte perdre els canvis posteriors a la instantània.",
-  "cloud_restore.acknowledge_missing":
-    "Confirma que el servidor antic i la resta de servidors estan parats i que acceptes perdre els canvis posteriors a la instantània.",
   "live_source.passphrase_short": "Introduïx una frase de pas de 12 caràcters com a mínim.",
   "live_source.empty_intro":
     "Crea un restaurant nou en funcionament i introduïx-ne la configuració.",

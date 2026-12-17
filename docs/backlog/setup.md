@@ -386,16 +386,11 @@ A1605 gives newly made roots distinct names. Update both boxes to a build that a
   shipped backups, and of each box's retained
   `<state>/module-records/fiscal-verifactu.json` retained `hour-history` section, finds none
   carrying it.
-- **The setup and restore pages, and the handover start, carry on to the invoice series by themselves once the person
-  confirms and presses Proceed** (owner, 2026-11-07, on A1385; 2026-11-09 and 2026-11-10, A1466):
-  making a series and throwing it away unused costs nothing, because the first invoice is what
-  commits a series, so nobody is asked whether a new one is needed. The person's part is the details
-  tick (setup), the master key, both statements and the "These details are correct." tick (a
-  restore from the backup location or Waitron Cloud), or that tick alone (the handover start), then
-  **Proceed**; everything after that — the countdown, the second-clock checks and a used code's
-  countdown — runs by itself. A restore from a backup file has no Proceed: three ticks on "Restore
-  this backup?" and **Restore backup**, then a countdown on "Getting ready to restore" that starts
-  the restore by itself, with **Cancel** back to the ticks (owner, 2026-12-13 13:38, A1612 PR 5). A
+- **First setup and controlled handover start the invoice series after the details tick and
+  Proceed** (owner, 2026-11-07, A1385 and 2026-11-09 and 2026-11-10, A1466). The first invoice
+  commits a series, so nobody is asked whether to make one. **Every restore** uses three ticks
+  on "Restore this backup?" and **Restore backup**. The countdown starts the restore by itself.
+  **Cancel** returns to the ticks (owner, 2026-12-13 13:38, A1612). A
   wait the setup box recorded before a reload carries on with no tick and no press. (Since A1420 PR
   3a, 2026-11-15: when the box cannot check its time over the internet, a page whose clocks agree
   shows both times and waits for the person to confirm them. First setup asks in the shared **Check

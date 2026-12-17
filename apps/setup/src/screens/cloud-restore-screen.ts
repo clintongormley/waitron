@@ -1,4 +1,4 @@
-import { LitElement, type PropertyValues, css, html, nothing } from "lit";
+import { LitElement, type PropertyValues, type TemplateResult, css, html, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import { live } from "lit/directives/live.js";
 import {
@@ -7,8 +7,6 @@ import {
   baseStyles,
   pageTitleStyles,
   bottomMessage,
-  tickGroup,
-  tickListStyles,
   focusFirstInvalid,
 } from "@waitron/ui";
 import "@waitron/ui/src/components/wt-button.js";
@@ -19,28 +17,28 @@ import { loadRecoveryPackReader } from "@waitron/recovery-pack/src/load-pack-rea
 import { masterKeyFieldWords, refusedKeyName } from "../i18n/master-key-words.js";
 import type { ApiError } from "../api/client.js";
 import { SetupApi } from "../api/client.js";
-import type { RecoveryEntryField } from "./recovery-allocation.js";
-import { SetupRecoveryCopy } from "./recovery-copy.js";
+import "./recovery-copy.js";
+import type { RestoreCheckConfirmedDetail } from "./restore-check.js";
+import { RestoreReturn } from "./restore-return.js";
 import type { CloudRecoveryView, RecoveryBackupPreview } from "../api/client.js";
 import { dispatchSetupGoto, type CloudRestoreActionDetail } from "../events.js";
-import { errorStyles, fieldStyles } from "../form-styles.js";
+import { backupChoiceStyles, errorStyles, fieldStyles } from "../form-styles.js";
 import { invalidFieldsMessage, localTime, t } from "../i18n/t.js";
 import { LocaleChangeController } from "../i18n/locale-controller.js";
-import {
-  OldBoxPrompt,
-  beforeRestoreHeading,
-  oldBoxQuestion,
-  oldBoxStyles,
-  revealUnansweredTick,
-} from "./old-box-question.js";
 
-export type CloudField = "oldBoxGone" | "masterKey" | RecoveryEntryField;
+export type CloudField = "oldBoxGone" | "masterKey" | "recoveryOperation";
 
+/** What a send leaves with the shell, taken back only for the same approved request and copy. */
 export interface CloudRestoreConfirmation {
   approvalBinding: string | undefined;
-  acknowledged: boolean;
-  oldBoxGone: boolean;
-  masterKey?: string;
+  masterKey: string;
+  /** The backup the person confirmed on the check page. */
+  sourceId: string | undefined;
+}
+
+export interface CloudRestoreRetry extends CloudRestoreConfirmation {
+  /** The refusal is one the check page answers, so the copy is reviewed again by itself. */
+  reviewAgain: boolean;
 }
 
 @customElement("setup-cloud-restore-screen")
@@ -50,8 +48,7 @@ export class SetupCloudRestoreScreen extends LitElement {
     pageTitleStyles,
     fieldStyles,
     errorStyles,
-    tickListStyles,
-    oldBoxStyles,
+    backupChoiceStyles,
     css`
       :host {
         display: block;
@@ -62,41 +59,49 @@ export class SetupCloudRestoreScreen extends LitElement {
         font-weight: var(--wt-font-weight-bold);
       }
       fieldset {
-        display: grid;
-        gap: var(--wt-space-2);
         margin-block: var(--wt-space-4);
-        border: 1px solid var(--wt-color-border);
+      }
+      a {
+        display: inline-flex;
+        align-items: center;
+        min-height: var(--wt-tap-min);
+        color: var(--wt-color-primary-text);
+      }
+      /* Draws nothing before Review and is the whole check page after it, so its gap would only
+         sit under the buttons. */
+      setup-recovery-copy {
+        margin-block: 0;
       }
     `,
   ];
   @property({ attribute: false }) api: SetupApi = new SetupApi();
   @property({ attribute: false }) boxAddress?: string;
   @property({ attribute: false }) view?: CloudRecoveryView;
-  @property({ attribute: false }) retryConfirmation?: CloudRestoreConfirmation;
+  @property({ attribute: false }) retryConfirmation?: CloudRestoreRetry;
   @property() errorMessage?: string;
   /** A new value means a new refusal: it shows `errorMessage` again after the person pressed it away. A language change rewords `errorMessage` without changing this. */
   @property({ attribute: false }) refusal?: unknown;
   /** The field `errorMessage` is about. */
   @property() invalidField?: CloudField;
   @property({ type: Boolean }) busy = false;
-  /** Set by the shell from `restore.stream_source_live`: when the old server last wrote to its bucket. */
+  /** When the old box last wrote to its backup location, from the send's refusal. */
   @property() liveSince?: string;
-  /** Whether the old server is still writing could not be checked (`restore.stream_source_unchecked`, or `restore.stream_source_live` without a time). */
+  /** Whether the old box still writes could not be checked at the send. */
   @property({ type: Boolean }) liveUnknown = false;
-  @state() private acknowledged = false;
+  /** The send was refused because the replacement box was not confirmed off. */
+  @property({ type: Boolean }) successorRefused = false;
   @state() private masterKey = "";
   @state() private previewKeyRefusal?: ApiError;
-  #syncKeyField = false;
-  @state() private oldBoxGone = false;
-  /** As `setup-recovery-copy` last announced. */
-  @state() private reviewNeeded = false;
-  @state() private recoveryInvalid = false;
-  @state() private recoveryInvalidCount = 0;
-  @state() private reviewing = false;
   @state() private reviewed = false;
   private readonly feedback = new FormFeedback(this);
-  readonly #oldBoxPrompt = new OldBoxPrompt();
+  readonly #return = new RestoreReturn(this, {
+    masterKey: () => this.masterKey,
+    review: (copy) => void copy.review(),
+  });
+  #syncKeyField = false;
   #approvalBinding?: string;
+  /** The backup the refused send named, for the approval on screen. */
+  #refusedSourceId?: string;
   #returnChoiceFocus = false;
 
   constructor() {
@@ -113,9 +118,8 @@ export class SetupCloudRestoreScreen extends LitElement {
   readConfirmation(): CloudRestoreConfirmation {
     return {
       approvalBinding: this.#approvalBinding,
-      acknowledged: this.acknowledged,
-      oldBoxGone: this.oldBoxGone,
       masterKey: this.masterKey,
+      sourceId: this.#return.preview?.sourceId,
     };
   }
 
@@ -133,21 +137,15 @@ export class SetupCloudRestoreScreen extends LitElement {
       this.masterKey = confirmation?.masterKey ?? "";
       this.previewKeyRefusal = undefined;
       this.#syncKeyField = true;
-      this.acknowledged = confirmation?.acknowledged ?? false;
-      this.oldBoxGone = confirmation?.oldBoxGone ?? false;
-      this.reviewing = false;
-      this.reviewed = false;
+      this.reviewed = confirmation !== undefined;
+      this.#refusedSourceId = confirmation?.sourceId;
+      this.#return.arrive(confirmation?.reviewAgain ?? false);
       this.feedback.reset();
       this.#approvalBinding = binding;
     }
-    this.#oldBoxPrompt.sync(
-      this.#asksOldBoxNow,
-      (changed.has("refusal") || changed.has("errorMessage")) && this.errorMessage !== undefined,
-    );
   }
 
   override updated(changed: PropertyValues<this>): void {
-    this.#oldBoxPrompt.focus(this.shadowRoot!);
     if (this.#syncKeyField) {
       this.#syncKeyField = false;
       this.shadowRoot!.querySelector("wt-master-key-input")?.fill(this.masterKey);
@@ -164,7 +162,7 @@ export class SetupCloudRestoreScreen extends LitElement {
         )?.focus();
       }
     }
-    if (changed.has("invalidField") && this.#refusalUnder(this.#shownRefusal) !== undefined) {
+    if (changed.has("invalidField") && this.#keyRefusal !== undefined) {
       void focusFirstInvalid(this.shadowRoot!);
     }
   }
@@ -176,71 +174,18 @@ export class SetupCloudRestoreScreen extends LitElement {
       : undefined;
   }
 
-  /** The field showing `refusal`, if any. */
-  #refusalUnder(refusal: string | undefined): CloudField | undefined {
-    return refusal === undefined || !this.#shows(this.invalidField) ? undefined : this.invalidField;
+  get #approved(): boolean {
+    return this.view?.state === "approved" && Boolean(this.view.point);
   }
 
-  /** Whether `field` is on the screen. */
-  #shows(field: CloudField | undefined): boolean {
-    return (
-      field !== undefined &&
-      this.view?.state === "approved" &&
-      Boolean(this.view.point) &&
-      (field !== "oldBoxGone" || this.#askingOldBox)
-    );
+  /** The server's refusal of the master key, the one field of this page it can name. */
+  get #keyRefusal(): string | undefined {
+    return this.#approved && this.invalidField === "masterKey" ? this.#shownRefusal : undefined;
   }
 
-  get #askingOldBox(): boolean {
-    return this.liveSince !== undefined || this.liveUnknown;
-  }
-
-  /** The question is on the screen: it is drawn only beside an approved snapshot. */
-  get #asksOldBoxNow(): boolean {
-    return this.view?.state === "approved" && Boolean(this.view.point) && this.#askingOldBox;
-  }
-
-  get #oldBoxUnanswered(): boolean {
-    return this.#askingOldBox && !this.oldBoxGone;
-  }
-
-  get #oldBoxMarked(): boolean {
-    return this.feedback.attempted && this.#oldBoxPrompt.pressed && this.#oldBoxUnanswered;
-  }
-
-  #incomplete(oldBoxCounts = true): boolean {
-    return (
-      !this.acknowledged ||
-      this.masterKey === "" ||
-      this.recoveryInvalid ||
-      (oldBoxCounts && this.#oldBoxUnanswered) ||
-      this.#oldBoxPrompt.successorInvalid
-    );
-  }
-
-  #action(action: "start" | "status" | "start-again" | "restore"): void {
-    if (this.busy || this.reviewing) return;
-    if (action === "restore") {
-      if (
-        this.view?.state !== "approved" ||
-        !this.view.point ||
-        this.#currentApprovalBinding() !== this.#approvalBinding
-      )
-        return;
-      this.feedback.press();
-      this.#oldBoxPrompt.press();
-      if (this.#incomplete()) {
-        this.feedback.dismiss("refusal");
-        void this.feedback
-          .focus(this.shadowRoot!)
-          .then(() => revealUnansweredTick(this.shadowRoot!));
-        return;
-      }
-    }
-    const detail: CloudRestoreActionDetail | undefined =
-      action === "restore" ? this.#restoreDetail() : { action };
-    if (!detail) return;
-    this.#dispatchAction(detail);
+  #action(action: "start" | "status" | "start-again"): void {
+    if (this.busy || this.#return.reviewing) return;
+    this.#dispatchAction({ action });
   }
 
   #dispatchAction(detail: CloudRestoreActionDetail): void {
@@ -250,67 +195,103 @@ export class SetupCloudRestoreScreen extends LitElement {
     );
   }
 
-  #restoreDetail(): CloudRestoreActionDetail | undefined {
-    const credentials = this.shadowRoot!.querySelector<SetupRecoveryCopy>(
-      "setup-recovery-copy",
-    )?.readCredentials({
-      cloudPointId: this.view?.point?.id,
-      masterKey: this.masterKey,
-      selectionId: this.#currentApprovalBinding(),
-    });
-    return credentials
-      ? {
-          action: "restore",
-          ...this.#oldBoxPrompt.credentials(credentials),
-          pointId: this.view!.point!.id,
-          masterKey: this.masterKey,
-          oldBoxGone: this.#askingOldBox && this.oldBoxGone,
-        }
-      : undefined;
+  #review(): void {
+    if (this.busy || this.#return.reviewing) return;
+    this.feedback.press("refusal");
+    if (this.masterKey === "") {
+      void this.feedback.focus(this.shadowRoot!);
+      return;
+    }
+    void this.#return.copy?.review();
   }
 
-  override render() {
+  #confirmed({ credentials, oldBoxGone }: RestoreCheckConfirmedDetail): void {
+    const point = this.view?.point;
+    if (
+      this.busy ||
+      point === undefined ||
+      this.#currentApprovalBinding() !== this.#approvalBinding
+    )
+      return;
+    this.#dispatchAction({
+      action: "restore",
+      ...credentials,
+      pointId: point.id,
+      masterKey: this.masterKey,
+      oldBoxGone,
+    });
+  }
+
+  override render(): TemplateResult {
+    return html`${this.#return.preview === undefined ? this.#pageBefore() : nothing}
+    ${this.#approved ? this.#copy() : nothing}`;
+  }
+
+  #copy(): TemplateResult {
+    return html`<setup-recovery-copy
+      .checkStep=${true}
+      .kept=${this.#return.returned}
+      .errorMessage=${this.#return.returned ? this.errorMessage : undefined}
+      .refusal=${this.refusal}
+      .liveSince=${this.liveSince}
+      .liveUnknown=${this.liveUnknown}
+      .successorRefused=${this.successorRefused}
+      .refusedSourceId=${this.#refusedSourceId}
+      .api=${this.api}
+      .boxAddress=${this.boxAddress}
+      .cloudPointId=${this.view!.point!.id}
+      .masterKey=${this.masterKey}
+      .selectionId=${this.#currentApprovalBinding()}
+      .reviewDisabled=${this.busy}
+      @recovery-preview=${(
+        event: CustomEvent<{ preview?: RecoveryBackupPreview; reviewing: boolean }>,
+      ) => {
+        this.#return.announced(event);
+        if (event.detail.preview !== undefined) this.reviewed = true;
+      }}
+      @restore-check-confirmed=${(event: CustomEvent<RestoreCheckConfirmedDetail>) => {
+        event.stopPropagation();
+        this.#confirmed(event.detail);
+      }}
+      @preview-refusal=${(event: CustomEvent<{ field?: string; cause?: ApiError }>) => {
+        event.stopPropagation();
+        this.previewKeyRefusal =
+          event.detail.field === "masterKey" ? event.detail.cause : undefined;
+        this.requestUpdate();
+      }}
+    ></setup-recovery-copy>`;
+  }
+
+  #pageBefore(): TemplateResult {
     const approved = this.view?.state === "approved" && this.view.point;
     const choices = this.view?.state === "approved" ? this.view.points : undefined;
     const notice = this.view?.selectionNotice;
-    const selectionLocked = this.busy || this.reviewing || this.reviewed || notice === "fixed";
-    const acknowledgeInvalid = this.feedback.attempted && !this.acknowledged;
-    const fieldsInvalid =
-      Boolean(approved) && this.feedback.attempted && this.#incomplete(this.#oldBoxPrompt.pressed);
-    const shownRefusal = this.#shownRefusal;
-    const refused = this.#refusalUnder(shownRefusal);
+    const selectionLocked =
+      this.busy || this.#return.reviewing || this.reviewed || notice === "fixed";
+    const keyRefusal = this.#keyRefusal;
+    const keyMissing = Boolean(approved) && this.feedback.attempted && this.masterKey === "";
     const previewKeyName = refusedKeyName(this.previewKeyRefusal);
     const keyError =
-      refused === "masterKey"
-        ? shownRefusal
-        : this.previewKeyRefusal !== undefined
-          ? previewKeyName === undefined
-            ? t("restore.check.master_key")
-            : masterKeyFieldWords().wrongKey(previewKeyName)
-          : this.feedback.attempted && this.masterKey === ""
-            ? t("restore.master_key_missing")
-            : undefined;
+      keyRefusal ??
+      (this.previewKeyRefusal !== undefined
+        ? previewKeyName === undefined
+          ? t("restore.check.master_key")
+          : masterKeyFieldWords().wrongKey(previewKeyName)
+        : keyMissing
+          ? t("restore.master_key_missing")
+          : undefined);
+    const refusal =
+      keyRefusal === undefined
+        ? (this.#shownRefusal ?? (notice ? t(`cloud_restore.selection.${notice}`) : null))
+        : null;
     const bottom = bottomMessage(
-      this.#shows(this.invalidField)
-        ? null
-        : (shownRefusal ?? (notice ? t(`cloud_restore.selection.${notice}`) : null)),
-      approved
-        ? invalidFieldsMessage(
-            [
-              keyError,
-              acknowledgeInvalid,
-              refused === "oldBoxGone" || this.#oldBoxMarked,
-              this.#oldBoxPrompt.successorInvalid,
-              refused !== undefined && refused !== "masterKey" && refused !== "oldBoxGone",
-            ].filter(Boolean).length + this.recoveryInvalidCount,
-          )
-        : "",
-      approved && this.reviewNeeded ? t("restore.review_first") : null,
+      refusal,
+      this.#return.reviewRefusal(refusal),
+      invalidFieldsMessage(Number(keyError !== undefined)),
     );
     return html`
       <h1>${t("cloud_restore.heading")}</h1>
       <p>${t("cloud_restore.intro")}</p>
-      <p>${t("restore.replace_warning")}</p>
       ${
         !this.view
           ? html`
@@ -353,34 +334,45 @@ export class SetupCloudRestoreScreen extends LitElement {
                 </p>
                 <wt-button
                   data-test="check"
-                  ?disabled=${this.busy || this.reviewing}
+                  ?disabled=${this.busy || this.#return.reviewing}
                   @click=${() => this.#action("status")}
                   >${t("cloud_restore.check")}</wt-button
                 >
                 ${
                   choices?.length
-                    ? html`<fieldset ?disabled=${selectionLocked} aria-describedby="review-choice">
+                    ? html`<fieldset
+                          class="backup-choices"
+                          ?disabled=${selectionLocked}
+                          aria-describedby="review-choice"
+                        >
                           <legend>${t("cloud_restore.choose_copy")}</legend>
-                          ${choices.map(
-                            (point) =>
-                              html`<label>
-                                <input
-                                  type="radio"
-                                  name="backup-copy"
-                                  .value=${point.id}
-                                  .checked=${live(!!approved && point.id === approved.id)}
-                                  @change=${(event: Event) => {
-                                    if (selectionLocked) return;
-                                    this.#returnChoiceFocus =
-                                      this.shadowRoot!.activeElement === event.currentTarget;
-                                    this.#dispatchAction({ action: "select", pointId: point.id });
-                                  }}
-                                />
-                                <time datetime=${point.capturedAt}
-                                  >${localTime(point.capturedAt) ?? point.capturedAt}</time
-                                >
-                              </label>`,
-                          )}
+                          <ul>
+                            ${choices.map(
+                              (point) =>
+                                html`<li>
+                                  <label>
+                                    <input
+                                      type="radio"
+                                      name="backup-copy"
+                                      .value=${point.id}
+                                      .checked=${live(!!approved && point.id === approved.id)}
+                                      @change=${(event: Event) => {
+                                        if (selectionLocked) return;
+                                        this.#returnChoiceFocus =
+                                          this.shadowRoot!.activeElement === event.currentTarget;
+                                        this.#dispatchAction({
+                                          action: "select",
+                                          pointId: point.id,
+                                        });
+                                      }}
+                                    />
+                                    <time datetime=${point.capturedAt}
+                                      >${localTime(point.capturedAt) ?? point.capturedAt}</time
+                                    >
+                                  </label>
+                                </li>`,
+                            )}
+                          </ul>
                         </fieldset>
                         <p id="review-choice">${t("cloud_restore.review_fixes_choice")}</p>`
                     : choices
@@ -411,104 +403,34 @@ export class SetupCloudRestoreScreen extends LitElement {
                           .error=${keyError ?? ""}
                           @wt-change=${(event: CustomEvent<MasterKeyChangeDetail>) => {
                             event.stopPropagation();
+                            if (this.#return.emptiedByCheckPage(event)) return;
                             this.masterKey = event.detail.masterKey ?? "";
+                            this.#return.edited();
                             this.previewKeyRefusal = undefined;
                             if (this.invalidField === "masterKey") this.feedback.dismiss("field");
                           }}
                         ></wt-master-key-input>
-                        <setup-recovery-copy
-                          .errorMessage=${shownRefusal}
-                          .refusedField=${this.invalidField}
-                          @recovery-field-edited=${(
-                            event: CustomEvent<{ field: RecoveryEntryField }>,
-                          ) => {
-                            event.stopPropagation();
-                            if (event.detail.field === this.invalidField)
-                              this.feedback.dismiss("field");
-                          }}
-                          @recovery-invalid=${(
-                            event: CustomEvent<{ invalid: boolean; invalidCount?: number }>,
-                          ) => {
-                            event.stopPropagation();
-                            this.recoveryInvalid = event.detail.invalid;
-                            this.recoveryInvalidCount = event.detail.invalidCount ?? 0;
-                          }}
-                          @recovery-review-needed=${(event: CustomEvent<{ needed: boolean }>) => {
-                            event.stopPropagation();
-                            this.reviewNeeded = event.detail.needed;
-                          }}
-                          @recovery-preview=${(
-                            event: CustomEvent<{
-                              preview?: RecoveryBackupPreview;
-                              reviewing: boolean;
-                            }>,
-                          ) => {
-                            this.#oldBoxPrompt.review(event.detail.preview);
-                            this.reviewing = event.detail.reviewing;
-                            if (event.detail.preview !== undefined) this.reviewed = true;
-                          }}
-                          .api=${this.api}
-                          .boxAddress=${this.boxAddress}
-                          .cloudPointId=${approved.id}
-                          .masterKey=${this.masterKey}
-                          @preview-refusal=${(
-                            event: CustomEvent<{ field?: string; cause?: ApiError }>,
-                          ) => {
-                            event.stopPropagation();
-                            this.previewKeyRefusal =
-                              event.detail.field === "masterKey" ? event.detail.cause : undefined;
-                          }}
-                          .selectionId=${this.#currentApprovalBinding()}
-                          .reviewDisabled=${this.busy}
-                        ></setup-recovery-copy>
-                        ${beforeRestoreHeading()}
-                        ${tickGroup({
-                          name: "no-running-server",
-                          inputIdPrefix: "",
-                          rows: [
-                            {
-                              id: "acknowledge",
-                              label: t("cloud_restore.acknowledge"),
-                              description: t("cloud_restore.later_changes"),
-                              required: true,
-                              error: acknowledgeInvalid
-                                ? t("cloud_restore.acknowledge_missing")
-                                : undefined,
-                            },
-                          ],
-                          getSelected: () => new Set(this.acknowledged ? ["acknowledge"] : []),
-                          change: (selected) => {
-                            this.acknowledged = selected.has("acknowledge");
-                          },
-                        })}
-                        ${oldBoxQuestion({
-                          liveSince: this.liveSince,
-                          liveUnknown: this.liveUnknown,
-                          checked: this.oldBoxGone,
-                          invalid: this.#oldBoxMarked,
-                          refusal: refused === "oldBoxGone" ? this.errorMessage : undefined,
-                          onChange: (checked) => {
-                            this.oldBoxGone = checked;
-                            if (this.invalidField === "oldBoxGone") this.feedback.dismiss("field");
-                          },
-                        })}
-                        ${this.#oldBoxPrompt.successorQuestion(() => this.requestUpdate())}
                       `
                     : nothing
                 }
               `
       }
       <wt-form-actions .error=${bottom}
-        ><wt-button slot="cancel" variant="ghost" @click=${() => dispatchSetupGoto(this, "restore")}
+        ><wt-button
+          slot="cancel"
+          variant="ghost"
+          data-test="back"
+          @click=${() => dispatchSetupGoto(this, "restore")}
           >${t("cloud_restore.back")}</wt-button
         >${
           approved
             ? html`<wt-button
                 variant="primary"
-                data-test="restore"
-                ?disabled=${this.busy || this.reviewing || fieldsInvalid || this.reviewNeeded}
-                @click=${() => this.#action("restore")}
-                >${t("cloud_restore.restore")}</wt-button
+                data-test="review"
+                ?disabled=${this.busy || keyMissing}
+                ?loading=${this.#return.reviewing}
+                @click=${() => this.#review()}
+                >${t("restore.preview_action")}</wt-button
               >`
             : nothing
         }</wt-form-actions

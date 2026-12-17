@@ -1714,12 +1714,14 @@ scrolling body sets `--wt-tabs-sticky-height` on its host to that row's height p
 and, with `back-label`, the back arrow.
 The restore time check uses that part to place the language links at the trailing edge.
 
+For the drive and Cloud backup lists, Setup’s `backupChoiceStyles` styles a `fieldset.backup-choices` with a legend and a `ul` of radio labels. Each label is at least `--wt-tap-min` tall.
+
 Use `tickList` and `tickListStyles` from `@waitron/ui` for a searchable tick list. Include
 `baseStyles` in the component for the shared keyboard focus ring and row sizing. **Select all
 listed** changes only visible choices that can be ticked. Keep the selection in the caller's draft. Set `--tick-list-footer-height` on the host to leave room for a sticky footer when a row
 receives focus. Use `tickListRows` with `tickListStyles` in shorter groups; give the group a
 fieldset and legend. Add `tick-list-full-size` beside `tick-list` for 20 px checkboxes on rows
-that are at least `--wt-tap-min` tall, with room for a reason under the label and no dividers.
+whose labels are at least `--wt-tap-min` tall, including when a reason appears under the name. These rows have no dividers.
 A full-size row with a reason or an error under it stands 16 px (`--wt-space-4`) above the next
 row; one-line rows still touch.
 A row's `required: true` adds a red `*` after its label and the box's native `required`.

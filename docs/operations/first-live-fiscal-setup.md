@@ -249,8 +249,9 @@ again.
 refused in the same cases, and runs the same deletion. Its confirmation says "Recover from backup
 first deletes what was entered in the setup that stopped part way. No invoice was sent to AEAT.
 Then you choose the backup." After the box restarts, **Reconnect** opens "Join or recover an
-existing restaurant", where the [ordinary restore](hour-recovery.md) takes an archive, bucket or
-supported Cloud copy, as on a new box. After Start again, **Reconnect** opens "Set up this box"
+existing restaurant", where the [ordinary restore](hour-recovery.md) opens the same check page for a
+backup file, your backup location or Waitron Cloud. Choose **Review backup**, check the business
+and the three statements, then choose **Restore backup**. After Start again, **Reconnect** opens "Set up this box"
 instead. A reload before Reconnect forgets which was chosen and opens the page's first
 screen; if that asks "Is this page secure?", choose **Join or recover** there.
 Secure-connection repair is available:

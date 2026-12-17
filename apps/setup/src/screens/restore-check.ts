@@ -21,6 +21,7 @@ import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-form-actions.js";
 import "@waitron/ui/src/components/wt-master-key-input.js";
 import type { RecoveryBackupPreview, RecoveryRestoreCredentials } from "../api/client.js";
+import { dispatchSetupGoto } from "../events.js";
 import { actionsStyles, errorStyles, fieldStyles } from "../form-styles.js";
 import { LocaleChangeController } from "../i18n/locale-controller.js";
 import { masterKeyFieldWords } from "../i18n/master-key-words.js";
@@ -144,6 +145,8 @@ export class SetupRestoreCheck extends LitElement {
   ) => Promise<void>;
   /** When the old box last wrote to its backup location, from the box's refusal. */
   @property() liveSince?: string;
+  /** The last write reported when the box refused Review or the restore itself. */
+  @property() lastWriteAt?: string;
   /** Whether the old box still writes could not be checked. */
   @property({ type: Boolean }) liveUnknown = false;
   /** A refused request came back: the person had ticked all three. */
@@ -450,18 +453,30 @@ export class SetupRestoreCheck extends LitElement {
       </fieldset>`;
   }
 
+  #facts(preview: RecoveryBackupPreview, lossLine: boolean): TemplateResult {
+    return restoreFacts(preview, {
+      lossLine,
+      ...(this.source === "location" ? { location: { lastWriteAt: this.lastWriteAt } } : {}),
+    });
+  }
+
   #cannotRestore(preview: RecoveryBackupPreview): TemplateResult {
+    // Cloud's approved copy is fixed, so its page before has no other backup to choose.
+    const cloud = this.source === "cloud";
     const reason =
       preview.fiscalSelection && !preview.nodeRecoveryKeyName
         ? "restore.preview_no_master_key"
         : "restore.cannot.reason";
     return html`<h1 tabindex="-1">${t("restore.cannot.heading")}</h1>
-      ${restoreFacts(preview, { lossLine: false })}
+      ${this.#facts(preview, false)}
       <div class="cannot-foot">
         ${redLine(t(reason), { test: "cannot-reason" })}
         <wt-form-actions>
-          <wt-button variant="primary" data-test="another" @click=${() => this.#back()}
-            >${this.source === "cloud" ? t("cloud_restore.back") : t("restore.cannot.another")}</wt-button
+          <wt-button
+            variant="primary"
+            data-test="another"
+            @click=${() => (cloud ? dispatchSetupGoto(this, "restore") : this.#back())}
+            >${t(cloud ? "restore.cannot.back_to_file" : "restore.cannot.another")}</wt-button
           >
         </wt-form-actions>
       </div>`;
@@ -471,7 +486,7 @@ export class SetupRestoreCheck extends LitElement {
     return html`<h1 tabindex="-1">${t("restore.wait.heading")}</h1>
       ${entry}
       <p>${t("provisioning.keep_open")}</p>
-      ${restoreFacts(preview, { lossLine: false })}
+      ${this.#facts(preview, false)}
       <wt-form-actions>
         <wt-button
           variant="ghost"
@@ -499,8 +514,8 @@ export class SetupRestoreCheck extends LitElement {
     );
     return html`<h1 tabindex="-1">${t("restore.review.heading")}</h1>
       <p>${t("restore.review.replaces")}</p>
-      ${restoreFacts(preview, { lossLine: true })} ${restoreMore(preview, this.#evidence)}
-      ${this.#otherKeyField()} ${this.#ticks()}
+      ${this.#facts(preview, true)} ${restoreMore(preview, this.#evidence)} ${this.#otherKeyField()}
+      ${this.#ticks()}
       ${oldBoxQuestion({
         liveSince: this.#askingOldBox ? this.liveSince : undefined,
         liveUnknown: this.#askingOldBox && this.liveUnknown,

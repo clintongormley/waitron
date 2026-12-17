@@ -38,7 +38,7 @@ const q = <T extends HTMLElement>(el: SetupRestoreScreen, selector: string): T |
 const BACKUP = driveChoice(DRIVE_BACKUP);
 const OTHER = driveChoice(OLDER_DRIVE_BACKUP);
 
-/** A whole master key, as the field prints it; the recovery details `reviewBackup` enters use it too. */
+/** A whole master key, as the field prints it. */
 const KEY = REVIEWED_CREDENTIALS.nodeRecoverySecret;
 const OTHER_KEY = encodeMasterKeyCode(new Uint8Array(16).fill(3));
 
@@ -1235,6 +1235,72 @@ describe("the backup file's check page", () => {
       restore().click();
       await vi.waitFor(() => expect(requests).toHaveLength(1));
       expect(checkRecoverySource).toHaveBeenCalledOnce();
+    },
+  );
+
+  it("a file that changed while the minute is chosen is reviewed again, saying so, with no ticks", async () => {
+    const { el, requests, ...box } = await mountFile();
+    const { previewRestore, stageRecovery, prepareRecovery, discardStagedRecovery } = box;
+    prepareRecovery.mockRejectedValueOnce({ code: "restore.copy_changed", params: {} });
+    await review(el);
+    const reviewed = checkOf(el)!;
+    await tickAll(el);
+    previewRestore.mockResolvedValueOnce({ ...RESTORABLE_PREVIEW, sourceId: "swapped-copy" });
+    inCheck(el, "[data-test=restore]")!.click();
+    await vi.waitFor(() => expect(checkOf(el)?.preview?.sourceId).toBe("swapped-copy"));
+    const check = checkOf(el)!;
+    await check.updateComplete;
+    expect(check).not.toBe(reviewed);
+    expect(stageRecovery).toHaveBeenCalledOnce();
+    await vi.waitFor(() =>
+      expect(discardStagedRecovery.mock.calls).toEqual([
+        [`staged-${stageRecovery.mock.calls[0]![2]}`],
+      ]),
+    );
+    expect(inCheck(el, "[data-test=cancel]")).toBeNull();
+    for (const id of ["newer", "off", "alone"])
+      expect(inCheck<HTMLInputElement>(el, `#restore-before-${id}`)!.checked).toBe(false);
+    const bottom = () => inCheck<HTMLElement & { error: string }>(el, "wt-form-actions")!.error;
+    expect(bottom()).toBe("The backup file changed after you reviewed it.");
+    expect(requests).toEqual([]);
+
+    await tickAll(el);
+    inCheck(el, "[data-test=restore]")!.click();
+    await vi.waitFor(() => expect(requests).toHaveLength(1));
+    expect(requests[0]!.selectedSourceId).toBe("swapped-copy");
+    expect(stageRecovery).toHaveBeenCalledTimes(2);
+
+    inCheck(el, "[data-test=cancel]")?.click();
+    await vi.waitFor(() => expect(inCheck(el, "[data-test=back]")).not.toBeNull());
+    inCheck(el, "[data-test=back]")!.click();
+    await vi.waitFor(() => expect(q(el, "[data-test=review]")).not.toBeNull());
+    await review(el);
+    expect(bottom()).toBe("");
+  });
+
+  it.each([
+    ["the same words", "restore.connection_interrupted", ""],
+    ["other words", "restore.something_else", " Request unsuccessful, please try again."],
+  ])(
+    "a send and the Review after it refused in %s say each sentence once above Review backup",
+    async (_, code, second) => {
+      const words = "The connection to the box dropped before it finished.";
+      const { api, previewRestore } = fakeFileRestoreApi();
+      previewRestore.mockRejectedValueOnce({ code });
+      stubRestoreDrives(DRIVE_BACKUP);
+      const { el } = await mountWidget<SetupRestoreScreen>("setup-restore-screen", {
+        api,
+        errorMessage: words,
+        request: {
+          file: BACKUP,
+          masterKey: KEY,
+          selectedSourceId: RESTORABLE_PREVIEW.sourceId,
+          oldBoxGone: false,
+        },
+      });
+      await vi.waitFor(() => expect(copyOf(el).reviewRefusal).not.toBe(""));
+      await el.updateComplete;
+      expect(await bottomOf(el)).toBe(words + second);
     },
   );
 

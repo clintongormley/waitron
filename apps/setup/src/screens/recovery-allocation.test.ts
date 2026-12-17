@@ -6,7 +6,10 @@ import {
   REVIEWED_CREDENTIALS,
   REVIEWED_PREVIEW,
   REVIEWED_BUCKET,
+  RESTORABLE_PREVIEW,
+  fakeFileRestoreApi,
   cleanupWidgets,
+  confirmCheckPage,
   enterBucket,
   enterRecoveryDetails,
   mountWidget,
@@ -14,6 +17,7 @@ import {
 } from "../widgets/test-helpers.js";
 import { SetupRestoreBucketScreen } from "./restore-bucket-screen.js";
 import { SetupCloudRestoreScreen } from "./cloud-restore-screen.js";
+import type { SetupRecoveryCopy } from "./recovery-copy.js";
 import { setLocale } from "../i18n/t.js";
 import { MAX_PACK_PDF } from "@waitron/recovery-pack/src/pack-file.js";
 import { encodeMasterKeyCode } from "@waitron/shared";
@@ -33,42 +37,43 @@ afterEach(() => {
   setLocale("en-GB");
 });
 
-/** Reviews a copy on the backup location screen. */
+const approved = {
+  state: "approved" as const,
+  requestId: "request",
+  code: "12345678",
+  expiresAt: "2026-10-14T23:00:00Z",
+  openCloudUrl: "https://cloud.example.test/recover",
+  point: { id: "point", venueId: "venue", capturedAt: preview.createdAt, modules: {} },
+};
+
+/** Reviews a copy that draws this form, which no screen does: each opens the check page. */
 async function selected(extra: Record<string, unknown> = {}) {
   const api = new SetupApi("", async () => new Response(JSON.stringify({ ...preview, ...extra })));
-  const { el, host } = await mountWidget<SetupRestoreBucketScreen>("setup-restore-bucket-screen", {
+  const { el: copy, host } = await mountWidget<SetupRecoveryCopy>("setup-recovery-copy", {
     api,
+    cloudPointId: "point",
+    selectionId: "request",
+    masterKey: nodeKey,
   });
-  enterBucket(el);
-  await el.updateComplete;
-  const copy = el.shadowRoot!.querySelector<LitElement>("setup-recovery-copy")!;
-  await copy.updateComplete;
+  // As a screen does once the person edits the field a refusal named.
+  host.addEventListener("recovery-field-edited", () => (copy.errorMessage = undefined));
   copy.shadowRoot!.querySelector<HTMLElement>("[data-test=preview]")!.click();
   await vi.waitFor(() => expect(copy.shadowRoot!.textContent).toContain("Amber Hill"));
   const entry = copy.shadowRoot!.querySelector<Entry>("setup-recovery-allocation");
   expect(entry, "selected-copy preview offers recovery allocation input").not.toBeNull();
   await entry!.updateComplete;
-  return { el, host, copy, entry: entry! };
+  return { host, copy, entry: entry! };
 }
 
 async function selectedWithSeparateKey() {
   const selectedCopy = await selected();
-  const { el, copy, entry } = selectedCopy;
-  Object.assign(el, { invalidField: "nodeRecoverySecret" });
-  await el.updateComplete;
+  const { copy, entry } = selectedCopy;
+  copy.refusedField = "nodeRecoverySecret";
   await copy.updateComplete;
   await entry.updateComplete;
   return selectedCopy;
 }
 
-/** Ticks the backup location page's own confirmations, the tick and the venue's. */
-function confirmBucketPage(el: LitElement): void {
-  for (const field of ["acknowledge", "venue-confirmed"]) {
-    const input = el.shadowRoot!.querySelector<HTMLInputElement>(`[data-test=${field}]`)!;
-    input.checked = true;
-    input.dispatchEvent(new Event("change"));
-  }
-}
 function change(el: LitElement, field: string, value: string) {
   const input = el.shadowRoot!.querySelector(`[data-test=${field}]`)!;
   input.dispatchEvent(new CustomEvent("wt-change", { detail: { value } }));
@@ -158,55 +163,43 @@ it("requires the master key and both operator confirmations after entering a rec
   });
 });
 it("clears the key and public record when leaving or changing the selected copy", async () => {
-  const { el, entry, host } = await selected();
+  const { copy, entry, host } = await selected();
   await fill(entry);
-  el.shadowRoot!.querySelector("wt-master-key-input")!.dispatchEvent(
-    new CustomEvent("wt-change", {
-      detail: { masterKey: encodeMasterKeyCode(new Uint8Array(16).fill(4)) },
-    }),
-  );
-  await el.updateComplete;
+  copy.masterKey = encodeMasterKeyCode(new Uint8Array(16).fill(4));
+  await copy.updateComplete;
   await vi.waitFor(() => expect(entry.isConnected).toBe(false));
   expect(entry.readCredentials()).toBeNull();
   host.remove();
 });
 
-it("refuses an old allocation even when Restore follows a new bucket before rendering", async () => {
-  const { el, entry } = await selected();
+it("refuses an old allocation even when Restore follows a new recovery point before rendering", async () => {
+  const { copy, entry } = await selected();
   await fill(entry);
-  confirmBucketPage(el);
-  const listener = vi.fn();
-  el.addEventListener("bucket-restore-requested", listener);
-  enterBucket(el, { ...REVIEWED_BUCKET.bucket, bucket: "other-backups" });
-  el.shadowRoot!.querySelector<HTMLElement>("[data-test=restore]")!.click();
-  expect(listener).not.toHaveBeenCalled();
+  expect(copy.readCredentials({ cloudPointId: "point" })).not.toBeNull();
+  expect(copy.readCredentials({ cloudPointId: "other-point" })).toBeNull();
 });
 
-it("holds Restore after an invalid record and releases it after the fields are fixed", async () => {
-  const { el, entry } = await selected();
-  confirmBucketPage(el);
+it("announces an invalid record once asked for, and its end after the fields are fixed", async () => {
+  const { copy, host, entry } = await selected();
+  const invalid: boolean[] = [];
+  host.addEventListener("recovery-invalid", (event) =>
+    invalid.push((event as CustomEvent<{ invalid: boolean }>).detail.invalid),
+  );
   change(entry, "record", "broken");
-  const button = el.shadowRoot!.querySelector<HTMLElement & { disabled: boolean }>(
-    "[data-test=restore]",
-  )!;
-  const listener = vi.fn();
-  el.addEventListener("bucket-restore-requested", listener);
-  button.click();
-  await el.updateComplete;
-  expect(listener).not.toHaveBeenCalled();
-  expect(button.disabled).toBe(true);
+  expect(copy.readCredentials()).toBeNull();
+  await entry.updateComplete;
+  expect(invalid.at(-1)).toBe(true);
   await fill(entry);
-  await el.updateComplete;
-  expect(button.disabled).toBe(false);
+  expect(invalid.at(-1)).toBe(false);
 });
 
 it("shows a request's master-key refusal beside that field and clears it when edited", async () => {
-  const { el, entry } = await selected();
-  Object.assign(el, {
-    invalidField: "nodeRecoverySecret",
+  const { copy, entry } = await selected();
+  Object.assign(copy, {
+    refusedField: "nodeRecoverySecret",
     errorMessage: "Check the selected backup's master key.",
   });
-  await el.updateComplete;
+  await copy.updateComplete;
   await entry.updateComplete;
   const field = await keyField(entry);
   await vi.waitFor(() => expect(field.error).toBe("Check the selected backup's master key."));
@@ -216,69 +209,72 @@ it("shows a request's master-key refusal beside that field and clears it when ed
   expect(field.error).toBe("");
 });
 
-it.each(["bucket", "cloud"])("forwards the selected %s copy's credentials", async (kind) => {
-  const api = new SetupApi(
-    "",
-    async () =>
-      new Response(
-        JSON.stringify({
-          ...preview,
-          sourceId: "stream:generation",
-          activationSourceId: preview.sourceId,
-        }),
-      ),
-  );
-  const { el } =
-    kind === "bucket"
-      ? await mountWidget<SetupRestoreBucketScreen>("setup-restore-bucket-screen", { api })
-      : await mountWidget<SetupCloudRestoreScreen>("setup-cloud-restore-screen", {
-          api,
-          view: {
-            state: "approved",
-            requestId: "request",
-            code: "12345678",
-            expiresAt: "2026-10-14T23:00:00Z",
-            openCloudUrl: "https://cloud.example.test/recover",
-            point: { id: "point", venueId: "venue", capturedAt: preview.createdAt, modules: {} },
-          },
-        });
-  if (kind === "bucket") enterBucket(el);
-  else await typeMasterKey(el, nodeKey);
-  await el.updateComplete;
-  const copy = el.shadowRoot!.querySelector<LitElement>("setup-recovery-copy")!;
-  await copy.updateComplete;
-  copy.shadowRoot!.querySelector<HTMLElement>("[data-test=preview]")!.click();
-  await vi.waitFor(() => expect(copy.shadowRoot!.textContent).toContain("Amber Hill"));
-  const entry = copy.shadowRoot!.querySelector<Entry>("setup-recovery-allocation")!;
-  await entry.updateComplete;
-  await fill(entry);
-  const acknowledged = el.shadowRoot!.querySelector<HTMLInputElement>("[data-test=acknowledge]")!;
-  acknowledged.checked = true;
-  acknowledged.dispatchEvent(new Event("change"));
-  if (kind === "bucket") {
-    const confirmed = el.shadowRoot!.querySelector<HTMLInputElement>(
-      "[data-test=venue-confirmed]",
-    )!;
-    confirmed.checked = true;
-    confirmed.dispatchEvent(new Event("change"));
-  }
-  const listener = vi.fn();
-  el.addEventListener(
-    kind === "bucket" ? "bucket-restore-requested" : "cloud-restore-action",
-    listener,
-  );
-  el.shadowRoot!.querySelector<HTMLElement>("[data-test=restore]")!.click();
-  const detail = listener.mock.calls[0]?.[0].detail;
-  expect(kind === "bucket" ? detail?.request : detail).toMatchObject({
-    recoveryOperation: operation,
-    nodeRecoverySecret: nodeKey,
+it("forwards the selected cloud copy's credentials", async () => {
+  const { api } = fakeFileRestoreApi({
+    preview: {
+      ...RESTORABLE_PREVIEW,
+      sourceId: "stream:generation",
+      activationSourceId: preview.sourceId,
+    },
   });
-  if (kind === "bucket")
-    expect(detail.request).toMatchObject({
-      bucket: REVIEWED_BUCKET.bucket,
-      masterKey: REVIEWED_BUCKET.masterKey,
-      selectedSourceId: "stream:generation",
-    });
+  const { el } = await mountWidget<SetupCloudRestoreScreen>("setup-cloud-restore-screen", {
+    api,
+    view: approved,
+  });
+  await typeMasterKey(el, nodeKey);
+  await el.updateComplete;
+  const listener = vi.fn();
+  el.addEventListener("cloud-restore-action", listener);
+  await confirmCheckPage(el);
+  await vi.waitFor(() => expect(listener).toHaveBeenCalledOnce());
+  expect(listener.mock.calls[0]![0].detail).toMatchObject({
+    action: "restore",
+    pointId: approved.point.id,
+    recoveryOperation: {
+      binding: {
+        module: "fiscal-verifactu",
+        action: "restore",
+        sourceId: preview.sourceId,
+        targetNodeId: preview.nodeId,
+      },
+    },
+    nodeRecoverySecret: nodeKey,
+    masterKey: nodeKey,
+    recoveryContext: { selectedSourceId: "stream:generation" },
+  });
+});
+
+it("forwards the selected bucket copy's credentials", async () => {
+  const { api } = fakeFileRestoreApi({
+    preview: {
+      ...RESTORABLE_PREVIEW,
+      sourceId: "stream:generation",
+      activationSourceId: preview.sourceId,
+    },
+  });
+  const { el } = await mountWidget<SetupRestoreBucketScreen>("setup-restore-bucket-screen", {
+    api,
+  });
+  enterBucket(el);
+  await el.updateComplete;
+  const listener = vi.fn();
+  el.addEventListener("bucket-restore-requested", listener);
+  await confirmCheckPage(el);
+  await vi.waitFor(() => expect(listener).toHaveBeenCalledOnce());
+  expect(listener.mock.calls[0]![0].detail.request).toMatchObject({
+    recoveryOperation: {
+      binding: {
+        module: "fiscal-verifactu",
+        action: "restore",
+        sourceId: preview.sourceId,
+        targetNodeId: preview.nodeId,
+      },
+    },
+    nodeRecoverySecret: nodeKey,
+    bucket: REVIEWED_BUCKET.bucket,
+    masterKey: REVIEWED_BUCKET.masterKey,
+    selectedSourceId: "stream:generation",
+  });
 });
 
 it("allocation draws the master-key field labelled Master key with no hint, and sends its printed key", async () => {
@@ -304,10 +300,10 @@ it("allocation draws the master-key field labelled Master key with no hint, and 
 });
 const WRONG_KEY = "Wrong master key. Use the one dated 2026-11-02 · QZJV.";
 it("a refused key shows the refusal's line under the field until the key changes", async () => {
-  const { el, entry } = await selected();
+  const { copy, entry } = await selected();
   await fill(entry);
-  Object.assign(el, { invalidField: "nodeRecoverySecret", errorMessage: WRONG_KEY });
-  await el.updateComplete;
+  Object.assign(copy, { refusedField: "nodeRecoverySecret", errorMessage: WRONG_KEY });
+  await copy.updateComplete;
   const field = await keyField(entry);
   await vi.waitFor(() => expect(field.error).toBe(WRONG_KEY));
   await typeMasterKey(entry, "q");
@@ -315,15 +311,11 @@ it("a refused key shows the refusal's line under the field until the key changes
   expect(field.error).toBe("");
 });
 it("a key refused twice shows the refusal's line both times", async () => {
-  const { el, entry } = await selected();
+  const { copy, entry } = await selected();
   await fill(entry);
   const refuse = async () => {
-    Object.assign(el, {
-      invalidField: "nodeRecoverySecret",
-      errorMessage: WRONG_KEY,
-      refusal: {},
-    });
-    await el.updateComplete;
+    Object.assign(copy, { refusedField: "nodeRecoverySecret", errorMessage: WRONG_KEY });
+    await copy.updateComplete;
   };
   await refuse();
   const field = await keyField(entry);
@@ -331,8 +323,8 @@ it("a key refused twice shows the refusal's line both times", async () => {
   await typeMasterKey(entry, nodeKey);
   await field.updateComplete;
   expect(field.error).toBe("");
-  Object.assign(el, { invalidField: undefined });
-  await el.updateComplete;
+  copy.refusedField = undefined;
+  await copy.updateComplete;
   await refuse();
   await vi.waitFor(async () => expect((await keyField(entry)).error).toBe(WRONG_KEY));
 });

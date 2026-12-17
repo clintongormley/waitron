@@ -5,6 +5,7 @@ import type {
 } from "./api/client.js";
 import type { DeepPartial, Screen } from "./setup-app.js";
 import type { ProvisionBody } from "./api/client.js";
+import type { OldBoxLive } from "./restore-refusal.js";
 
 /** Typed dispatchers for the events the wizard screens emit up to the shell. */
 
@@ -86,13 +87,20 @@ export type KeptBucketRestoreRequest = Omit<
   keyof RecoveryRestoreCredentials
 >;
 
+export interface BucketRestoreRequested {
+  request: BucketRestoreRequestDetail;
+  /** What Review was refused for, when `request.oldBoxGone` answers it. Never sent to the box. */
+  answered?: OldBoxLive;
+}
+
 export function dispatchBucketRestoreRequested(
   el: EventTarget,
   request: BucketRestoreRequestDetail,
+  answered?: OldBoxLive,
 ): void {
   el.dispatchEvent(
-    new CustomEvent("bucket-restore-requested", {
-      detail: { request },
+    new CustomEvent<BucketRestoreRequested>("bucket-restore-requested", {
+      detail: { request, ...(answered === undefined ? {} : { answered }) },
       bubbles: true,
       composed: true,
     }),

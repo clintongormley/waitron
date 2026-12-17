@@ -308,7 +308,7 @@ const WRONG_KEY = "Wrong master key. The expected key is dated 2026-11-02 · QZJ
 it.each([
   ["archive", {}, KEY_MISSING],
   ["bucket", {}, KEY_MISSING],
-  ["cloud", {}, KEY_MISSING],
+  ["cloud", {}, "The master key was not accepted."],
   ["archive", { keyName: "2026-11-02 · QZJV" }, WRONG_KEY],
   ["bucket", { keyName: "2026-11-02 · QZJV" }, WRONG_KEY],
   ["cloud", { keyName: "2026-11-02 · QZJV" }, WRONG_KEY],
@@ -385,7 +385,10 @@ it.each([
     const screen = () =>
       el.shadowRoot!.querySelector(selector) as
         (HTMLElement & { invalidField?: string; errorMessage?: string }) | null;
-    await vi.waitFor(() => expect(screen()?.invalidField).toBe("nodeRecoverySecret"));
+    // Cloud's page asks for one key, so either key's refusal is under it.
+    await vi.waitFor(() =>
+      expect(screen()?.invalidField).toBe(kind === "cloud" ? "masterKey" : "nodeRecoverySecret"),
+    );
     expect(screen()!.errorMessage).toBe(line);
   },
 );

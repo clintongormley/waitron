@@ -1,6 +1,15 @@
 import { page } from "vitest/browser";
-import { afterEach, describe, expect, it } from "vitest";
-import { cleanupWidgets, expectNoA11yViolations, mountWidget } from "../widgets/test-helpers.js";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import {
+  cleanupWidgets,
+  confirmCheckPage,
+  expectNoA11yViolations,
+  fakeFileRestoreApi,
+  mountWidget,
+  REVIEWED_CREDENTIALS,
+  typeMasterKey,
+} from "../widgets/test-helpers.js";
+import type { SetupRestoreCheck } from "./restore-check.js";
 import type { SetupCloudRestoreScreen } from "./cloud-restore-screen.js";
 import "./cloud-restore-screen.js";
 
@@ -11,6 +20,15 @@ const newest = {
   venueId: "fe78bc70-b66f-4b2f-970d-7acbd3739977",
   capturedAt: "2026-09-24T10:00:00.000Z",
   modules: { core: 1 },
+};
+
+const approved = {
+  requestId: "be9c200d-d6ae-4dad-8895-e5eb50fa8ea3",
+  code: "12345678",
+  openCloudUrl: "https://cloud.example.test/recover#request=be9c200d-d6ae-4dad-8895-e5eb50fa8ea3",
+  expiresAt: "2026-09-24T12:00:00.000Z",
+  state: "approved" as const,
+  point: newest,
 };
 
 /** The form's one message, which `wt-form-actions` draws in its own shadow root. */
@@ -53,7 +71,7 @@ describe.each(["light", "dark"] as const)("Cloud restore screen at phone width (
     await expectNoA11yViolations(host);
   });
 
-  it("has no axe violations with the field marked and the message above Restore", async () => {
+  it("has no axe violations with the field marked and the message above Review backup", async () => {
     await page.viewport(375, 812);
     const { el, host } = await mountWidget<SetupCloudRestoreScreen>(
       "setup-cloud-restore-screen",
@@ -75,10 +93,12 @@ describe.each(["light", "dark"] as const)("Cloud restore screen at phone width (
       },
       theme,
     );
-    el.shadowRoot!.querySelector<HTMLElement>("[data-test=restore]")!.click();
+    el.shadowRoot!.querySelector<HTMLElement>("[data-test=review]")!.click();
     await el.updateComplete;
-    expect(await bottomOf(el)).toMatch(/[1-9]\d* fields? (?:is|are) not valid\./);
-    expect(el.shadowRoot!.querySelector("#acknowledge-error")).not.toBeNull();
+    expect(await bottomOf(el)).toBe("1 field is not valid.");
+    expect(el.shadowRoot!.querySelector("wt-master-key-input")!.error).toBe(
+      "Enter the master key.",
+    );
     expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(375);
     await expectNoA11yViolations(host);
   });
@@ -109,70 +129,53 @@ describe.each(["light", "dark"] as const)("Cloud restore screen at phone width (
     await expectNoA11yViolations(host);
   });
 
-  it("has no axe violations while asking about the old server, before and after an unanswered restore", async () => {
+  it("has no axe violations on the check page asking about the old box, before and after an unanswered restore", async () => {
     await page.viewport(375, 812);
-    for (const live of [{ liveSince: "2026-09-23T11:58:00.000Z" }, { liveUnknown: true }]) {
+    for (const refusal of [
+      {
+        code: "restore.stream_source_live",
+        params: { lastChangeAt: "2026-09-23T11:58:00.000Z" },
+      },
+      { code: "restore.stream_source_unchecked", params: {} },
+    ]) {
+      const { api, checkRecoverySource } = fakeFileRestoreApi();
+      checkRecoverySource.mockRejectedValueOnce(refusal);
       const { el, host } = await mountWidget<SetupCloudRestoreScreen>(
         "setup-cloud-restore-screen",
-        {
-          view: {
-            requestId: "be9c200d-d6ae-4dad-8895-e5eb50fa8ea3",
-            code: "12345678",
-            openCloudUrl:
-              "https://cloud.example.test/recover#request=be9c200d-d6ae-4dad-8895-e5eb50fa8ea3",
-            expiresAt: "2026-09-24T12:00:00.000Z",
-            state: "approved",
-            point: {
-              id: "e8722eb0-3f02-4f35-920b-9b5f6bfb05e8",
-              venueId: "fe78bc70-b66f-4b2f-970d-7acbd3739977",
-              capturedAt: "2026-09-24T10:00:00.000Z",
-              modules: { core: 1 },
-            },
-          },
-          ...live,
-        },
+        { api, view: approved },
         theme,
       );
-      expect(el.shadowRoot!.querySelector("[data-test=old-box-heading]")).not.toBeNull();
+      // Room at the sides for the check page's disclosure, which reaches past its column.
+      host.style.paddingInline = "var(--wt-space-4)";
+      await typeMasterKey(el, REVIEWED_CREDENTIALS.nodeRecoverySecret);
+      await el.updateComplete;
+      await confirmCheckPage(el);
+      const check = () =>
+        el
+          .shadowRoot!.querySelector("setup-recovery-copy")!
+          .shadowRoot!.querySelector<SetupRestoreCheck>("setup-restore-check")!;
+      const find = (selector: string) => check().shadowRoot!.querySelector<HTMLElement>(selector);
+      await vi.waitFor(() => expect(find("[data-test=old-box-heading]")).not.toBeNull());
       expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(375);
       await expectNoA11yViolations(host);
-      el.shadowRoot!.querySelector<HTMLElement>("[data-test=restore]")!.click();
-      await el.updateComplete;
-      expect(el.shadowRoot!.querySelector("#old-box-gone-error")).not.toBeNull();
-      expect(await bottomOf(el)).toMatch(/[1-9]\d* fields? (?:is|are) not valid\./);
+      find("[data-test=restore]")!.click();
+      await check().updateComplete;
+      expect(find("#old-box-gone-error")).not.toBeNull();
+      expect(await bottomOf(check())).toBe("1 field is not valid.");
       await expectNoA11yViolations(host);
       cleanupWidgets();
     }
   });
 
-  it("has no axe violations with the server's refusal under the old-server tick box", async () => {
+  it("has no axe violations with the server's refusal under the master key", async () => {
     await page.viewport(375, 812);
+    const line = "The master key was not accepted.";
     const { el, host } = await mountWidget<SetupCloudRestoreScreen>(
       "setup-cloud-restore-screen",
-      {
-        view: {
-          requestId: "be9c200d-d6ae-4dad-8895-e5eb50fa8ea3",
-          code: "12345678",
-          openCloudUrl:
-            "https://cloud.example.test/recover#request=be9c200d-d6ae-4dad-8895-e5eb50fa8ea3",
-          expiresAt: "2026-09-24T12:00:00.000Z",
-          state: "approved",
-          point: {
-            id: "e8722eb0-3f02-4f35-920b-9b5f6bfb05e8",
-            venueId: "fe78bc70-b66f-4b2f-970d-7acbd3739977",
-            capturedAt: "2026-09-24T10:00:00.000Z",
-            modules: { core: 1 },
-          },
-        },
-        liveUnknown: true,
-        errorMessage: "Your answer about the old box was not accepted.",
-        invalidField: "oldBoxGone",
-      },
+      { view: approved, errorMessage: line, invalidField: "masterKey" },
       theme,
     );
-    expect(el.shadowRoot!.querySelector("#old-box-gone-error")!.textContent).toBe(
-      "Your answer about the old box was not accepted.",
-    );
+    expect(el.shadowRoot!.querySelector("wt-master-key-input")!.error).toBe(line);
     expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(375);
     await expectNoA11yViolations(host);
   });

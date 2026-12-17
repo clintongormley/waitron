@@ -632,21 +632,27 @@ describe("selected-hour admission before archive placement", () => {
     }
   });
 
-  it.each(["source", "node", "module", "isolation", "parallel"])(
+  it.each([
+    ["source", { code: "restore.copy_changed" }],
+    ["binding", { code: "module.operation_invalid" }],
+    ["node", { code: "module.operation_invalid" }],
+    ["module", { code: "module.operation_invalid" }],
+    ["isolation", { code: "module.operation_invalid" }],
+    ["parallel", { code: "module.operation_invalid" }],
+  ])(
     "interactive preparation refuses changed %s before spending an hour",
-    async (fault) => {
+    async (fault, refusal) => {
       const f = await interactiveHost();
       await f.compare();
       const changed = structuredClone(f.request);
       if (fault === "source") changed.context.selectedSourceId = "different-selected-copy";
+      if (fault === "binding") changed.binding.sourceId = "different-selected-copy";
       if (fault === "node") changed.binding.targetNodeId = "00000000-0000-4000-8000-000000000002";
       if (fault === "module") changed.binding.module = "fiscal-none";
       if (fault === "isolation") changed.context.oldBoxGone = false;
       if (fault === "parallel") changed.context.soleRecovery = false;
       const history = await readModulePreparationHistory(f.roots, binding.module);
-      await expect(f.select(changed)).rejects.toMatchObject({
-        code: "module.operation_invalid",
-      });
+      await expect(f.select(changed)).rejects.toMatchObject(refusal);
       expect(await readModulePreparationHistory(f.roots, binding.module)).toEqual(history);
     },
   );

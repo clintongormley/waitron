@@ -10,7 +10,7 @@ import {
   type DriveFileChoice,
   sameDriveFile,
 } from "../api/client.js";
-import { errorStyles } from "../form-styles.js";
+import { backupChoiceStyles, errorStyles } from "../form-styles.js";
 import { LocaleChangeController } from "../i18n/locale-controller.js";
 import type { StringKey } from "../i18n/strings.js";
 import { currentLocale, localTime, t } from "../i18n/t.js";
@@ -65,59 +65,20 @@ export class SetupDriveBackups extends LitElement {
   static override styles = [
     baseStyles,
     errorStyles,
+    backupChoiceStyles,
     css`
       :host {
         display: block;
-      }
-      fieldset {
-        margin: 0;
-        padding: 0;
-        border: 0;
-        min-inline-size: 0;
       }
       fieldset:focus-visible {
         outline: var(--wt-focus-ring);
         outline-offset: var(--wt-focus-offset);
       }
-      legend {
-        display: flex;
-        align-items: center;
-        gap: var(--wt-space-1);
-        padding: 0;
-        margin-bottom: var(--wt-space-1);
-        font-weight: var(--wt-font-weight-bold);
-        color: var(--wt-color-text);
-      }
       .required {
         color: var(--wt-color-danger);
       }
-      ul {
-        list-style: none;
-        margin: 0 0 var(--wt-space-2);
-        padding: 0;
-        border: 1px solid var(--wt-color-border);
-        border-radius: var(--wt-radius-md);
-      }
       fieldset[aria-invalid="true"] ul {
         border-color: var(--wt-color-danger);
-      }
-      li + li {
-        border-top: 1px solid var(--wt-color-border);
-      }
-      label {
-        display: grid;
-        grid-template-columns: auto minmax(0, 1fr);
-        align-items: center;
-        column-gap: var(--wt-space-3);
-        min-height: var(--wt-tap-min);
-        padding: var(--wt-space-2) var(--wt-space-3);
-        font-size: var(--wt-font-size-sm);
-        color: var(--wt-color-text);
-        cursor: pointer;
-      }
-      input {
-        margin: 0;
-        accent-color: var(--wt-color-primary);
       }
       .first,
       .name,
@@ -288,6 +249,7 @@ export class SetupDriveBackups extends LitElement {
   override render(): TemplateResult {
     const rows = this.rows ?? [];
     return html`<fieldset
+      class="backup-choices"
       tabindex="-1"
       aria-invalid=${this.error === "" ? "false" : "true"}
       aria-describedby=${this.error === "" ? nothing : this.#errorId}

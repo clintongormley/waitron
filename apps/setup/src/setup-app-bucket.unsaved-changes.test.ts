@@ -8,10 +8,11 @@ import type { WtUnsavedChanges } from "@waitron/ui/src/components/wt-unsaved-cha
 import {
   cleanupWidgets,
   enterBucket,
+  RESTORABLE_PREVIEW,
   REVIEWED_BUCKET,
   mountWidget,
-  REVIEWED_CREDENTIALS,
-  reviewBackup,
+  confirmCheckPage,
+  fakeFileRestoreApi,
 } from "./widgets/test-helpers.js";
 import { setLocale } from "./i18n/t.js";
 
@@ -27,13 +28,13 @@ const q = <T extends HTMLElement>(form: SetupRestoreBucketScreen, selector: stri
   form.shadowRoot!.querySelector<T>(selector)!;
 const folder = (form: SetupRestoreBucketScreen) => q<WtInput>(form, "[data-test=prefix]");
 async function mount() {
-  const api = {
+  const api = Object.assign(fakeFileRestoreApi().api, {
     firstSetupStatus: vi.fn().mockResolvedValue({ claimed: false }),
     firstSetupOfferings: vi.fn().mockResolvedValue({ modules: [] }),
     getDiscovery: vi.fn().mockResolvedValue({ caDownloadAvailable: false }),
     getStatus: vi.fn().mockResolvedValue({ environment: "preproduction", needs: ["venue"] }),
     restoreFromBucket: vi.fn().mockResolvedValue({ restoreStaged: true, restarting: true }),
-  } as unknown as SetupApi;
+  }) as SetupApi;
   const { el, host } = await mountWidget<SetupApp>("setup-app", { api });
   await vi.waitFor(() => expect(screen(el)).toBe("mode"));
   Object.assign(el, { screen: "restore-bucket" });
@@ -68,19 +69,8 @@ function unload() {
   window.dispatchEvent(event);
   return event.defaultPrevented;
 }
-/** Presses Review backup, enters its recovery details and confirms the business it names. */
-async function review(form: SetupRestoreBucketScreen) {
-  await reviewBackup(form);
-  const confirmed = q<HTMLInputElement>(form, "[data-test=venue-confirmed]");
-  confirmed.checked = true;
-  confirmed.dispatchEvent(new Event("change"));
-  await form.updateComplete;
-}
 async function fill(form: SetupRestoreBucketScreen) {
   enterBucket(form, { ...REVIEWED_BUCKET.bucket, prefix: "restaurant/new-folder" });
-  const ack = q<HTMLInputElement>(form, "[data-test=acknowledge]");
-  ack.checked = true;
-  ack.dispatchEvent(new Event("change"));
   await form.updateComplete;
 }
 
@@ -120,18 +110,27 @@ describe("setup bucket restore unsaved changes", () => {
     await expect.poll(() => screen(el)).toBe("role");
     expect(warning(el).open).toBe(false);
   });
-  it("safety acknowledgements alone stay exempt", async () => {
+  it("the old-box answer alone stays exempt", async () => {
     const { el, form } = await mount();
-    Object.assign(form, {
-      liveUnknown: true,
-      venue: { legalName: "Example", taxId: "B12345678", venueName: "Main" },
-    });
+    form.request = {
+      bucket: {
+        endpoint: "",
+        bucket: "",
+        region: "",
+        prefix: "",
+        accessKeyId: "",
+        secretAccessKey: "",
+      },
+      masterKey: "",
+      selectedSourceId: "reviewed-copy",
+      oldBoxGone: false,
+      venueConfirmed: null,
+    };
+    form.answered = { liveSince: undefined, liveUnknown: true };
     await form.updateComplete;
-    for (const name of ["acknowledge", "old-box-gone", "venue-confirmed"]) {
-      const input = q<HTMLInputElement>(form, `[data-test=${name}]`);
-      input.checked = true;
-      input.dispatchEvent(new Event("change"));
-    }
+    const tick = q<HTMLInputElement>(form, "[data-test=old-box-gone]");
+    tick.click();
+    expect(tick.checked).toBe(true);
     await form.updateComplete;
     expect(unload()).toBe(false);
     back(form);
@@ -175,15 +174,35 @@ describe("setup bucket restore unsaved changes", () => {
     const { el, form, api } = await mount();
     await fill(form);
     expect(unload()).toBe(true);
-    await review(form);
-    q(form, "[data-test=restore]").click();
+    await confirmCheckPage(form);
     await expect.poll(() => screen(el)).toBe("done");
     expect(api.restoreFromBucket).toHaveBeenCalledExactlyOnceWith({
       ...REVIEWED_BUCKET,
       bucket: { ...REVIEWED_BUCKET.bucket, prefix: "restaurant/new-folder" },
       oldBoxGone: false,
-      venueConfirmed: "89890001K",
-      ...REVIEWED_CREDENTIALS,
+      selectedSourceId: RESTORABLE_PREVIEW.sourceId,
+      venueConfirmed: RESTORABLE_PREVIEW.taxpayer.taxId,
+      recoveryOperation: {
+        binding: {
+          module: "fiscal-verifactu",
+          action: "restore",
+          eventId: expect.any(String),
+          sourceId: RESTORABLE_PREVIEW.sourceId,
+          targetNodeId: RESTORABLE_PREVIEW.nodeId,
+        },
+        input: {
+          allocation: {
+            installationIdentity: "0CRHE",
+            series: [{ code: "A-0CRHE", purpose: "standard" }],
+          },
+        },
+      },
+      nodeRecoverySecret: REVIEWED_BUCKET.masterKey,
+      recoveryContext: {
+        oldBoxGone: true,
+        selectedSourceId: RESTORABLE_PREVIEW.sourceId,
+        soleRecovery: true,
+      },
     });
     expect(warning(el).open).toBe(false);
     expect(unload()).toBe(false);
@@ -192,8 +211,7 @@ describe("setup bucket restore unsaved changes", () => {
     const { el, form, api } = await mount();
     vi.mocked(api.restoreFromBucket).mockRejectedValue({ code: "restore.copy_changed" });
     await fill(form);
-    await review(form);
-    q(form, "[data-test=restore]").click();
+    await confirmCheckPage(form);
     await expect
       .poll(
         () =>
@@ -214,7 +232,7 @@ describe("setup bucket restore unsaved changes", () => {
   it("invalid submission retains typed folder", async () => {
     const { el, form, api } = await mount();
     await edit(form);
-    q(form, "[data-test=restore]").click();
+    q(form, "[data-test=review]").click();
     await form.updateComplete;
     expect(api.restoreFromBucket).not.toHaveBeenCalled();
     back(form);
@@ -260,8 +278,7 @@ describe("setup bucket restore unsaved changes", () => {
           }),
         );
         await fill(form);
-        await review(form);
-        q(form, "[data-test=restore]").click();
+        await confirmCheckPage(form);
         await expect.poll(() => screen(el)).toBe("provisioning");
         if (lifetime === "reconnected") {
           el.remove();
@@ -281,8 +298,7 @@ describe("setup bucket restore unsaved changes", () => {
                 resolveSecond = () => yes({ restoreStaged: true, restarting: true });
               }),
             );
-            await review(replacement);
-            q(replacement, "[data-test=restore]").click();
+            await confirmCheckPage(replacement);
             await expect.poll(() => screen(el)).toBe("provisioning");
           }
         }

@@ -647,9 +647,7 @@ it("a Cloud review refused for its environment shows Cloud's sentence", async ()
   el.shadowRoot!.querySelector<HTMLElement>("[data-test=preview]")!.click();
   await expect
     .poll(() => reviewRefusalOf(el))
-    .toBe(
-      "This snapshot is not from a preparation or demo venue, and Cloud recovery restores only those.",
-    );
+    .toBe("This backup is from a venue in a different mode.");
 });
 
 it.each([

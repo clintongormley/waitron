@@ -24,6 +24,16 @@ interface StagedCopy {
   id: Promise<string>;
 }
 
+/** A refusal of either master key a restore sends: the copy's own, or the one that opens it. */
+function refusesKey(cause: unknown): boolean {
+  const { code, params } = (cause ?? {}) as Partial<ApiError>;
+  return (
+    code === "promotion.break_glass_invalid" ||
+    params?.field === "nodeRecoverySecret" ||
+    params?.field === "masterKey"
+  );
+}
+
 @customElement("setup-recovery-copy")
 export class SetupRecoveryCopy extends LitElement {
   static override styles = [
@@ -61,8 +71,11 @@ export class SetupRecoveryCopy extends LitElement {
   @property({ attribute: false }) cloudPointId?: string;
   @property({ attribute: false }) selectionId?: string;
   @property({ type: Boolean }) reviewDisabled = false;
+  /** The person's answer to the old-box question, given before Review. */
   @property({ type: Boolean }) oldBoxGone = false;
-  /** A backup file's Review opens the check page; the host page draws Review backup. */
+  /** When the old box last wrote to the location, from the refusal `oldBoxGone` answers. */
+  @property() answeredLastWriteAt?: string;
+  /** Review opens the check page; the host page draws Review backup. */
   @property({ type: Boolean }) checkStep = false;
   /** A refused send came back; the check page keeps its ticks only for the backup it named. */
   @property({ type: Boolean }) kept = false;
@@ -91,7 +104,10 @@ export class SetupRecoveryCopy extends LitElement {
     | "unsupported"
     | "version"
     | "noMasterKey"
+    | "changed"
     | "failed";
+  /** The check page opened on a file that changed after the person reviewed it. */
+  @state() private fileChanged = false;
   #attempt = 0;
   #previewCurrent?: () => boolean;
   #staged?: StagedCopy;
@@ -112,7 +128,7 @@ export class SetupRecoveryCopy extends LitElement {
     } catch (cause) {
       if (current()) {
         this.#endIfSetupConflict(cause);
-        if (this.#backWithFileRefused(cause)) throw cause;
+        if (this.#leavesCheckPage(cause)) throw cause;
         const error = cause as ApiError | undefined;
         const fileRefused = fileRefusal(error);
         if (error?.code === "restore.connection_interrupted") this.error = "interrupted";
@@ -181,17 +197,37 @@ export class SetupRecoveryCopy extends LitElement {
     try {
       await this.#checkCopy(eventId, current);
     } catch (cause) {
-      if (current() && !this.#backWithFileRefused(cause)) this.#endIfSetupConflict(cause);
+      if (current() && !this.#leavesCheckPage(cause)) this.#endIfSetupConflict(cause);
       throw cause;
     }
   }
   /**
    * The check page has no file field: a file refused there goes back to the page before, which
-   * draws the refusal under its list.
+   * draws the refusal under its list. A copy that changed is no longer the one on the check page: a
+   * file is reviewed again, and any other copy, which Review downloads whole, goes back.
    */
-  #backWithFileRefused(cause: unknown): boolean {
+  #leavesCheckPage(cause: unknown): boolean {
+    if (!this.checkStep) return false;
+    if ((cause as ApiError | undefined)?.code === "restore.copy_changed") {
+      if (this.#fileSource) {
+        this.#discardStaged();
+        void this.#review({ fileChanged: true });
+      } else {
+        this.back();
+        this.error = "changed";
+        this.#notifyRefusal(cause as ApiError);
+      }
+      return true;
+    }
+    // Cloud's check page asks for no other key.
+    if (this.cloudPointId !== undefined && refusesKey(cause)) {
+      this.back();
+      this.error = "key";
+      this.#notifyRefusal(cause as ApiError);
+      return true;
+    }
     const refused = fileRefusal(cause);
-    if (!this.checkStep || refused === undefined) return false;
+    if (refused === undefined) return false;
     this.back();
     this.error = refused;
     this.#notifyRefusal(cause as ApiError);
@@ -252,9 +288,11 @@ export class SetupRecoveryCopy extends LitElement {
 
   override willUpdate(changed: PropertyValues<this>): void {
     if (
-      (
-        ["api", "file", "masterKey", "bucket", "cloudPointId", "selectionId", "oldBoxGone"] as const
-      ).some((key) => changed.has(key))
+      (["api", "file", "masterKey", "bucket", "cloudPointId", "selectionId"] as const).some((key) =>
+        changed.has(key),
+      ) ||
+      // A new check-page preview can itself retire the answer for the previous copy.
+      (!this.checkStep && changed.has("oldBoxGone"))
     ) {
       // With its stick pulled out, a file refused on the check page is dropped by the list the page
       // before draws; the refusal still says why.
@@ -276,6 +314,7 @@ export class SetupRecoveryCopy extends LitElement {
     this.preview = undefined;
     this.#previewCurrent = undefined;
     this.ownKeyName = undefined;
+    this.fileChanged = false;
     this.#notifyPreview();
     this.error = undefined;
     this.busy = false;
@@ -329,6 +368,9 @@ export class SetupRecoveryCopy extends LitElement {
   get #fileSource(): boolean {
     return this.bucket === undefined && this.cloudPointId === undefined;
   }
+  get #changedKey(): "shell.remote.copy_changed" | "shell.restore.copy_changed" {
+    return this.#fileSource ? "shell.restore.copy_changed" : "shell.remote.copy_changed";
+  }
   get #canReview(): boolean {
     return this.bucket !== undefined
       ? this.masterKey !== "" &&
@@ -343,12 +385,15 @@ export class SetupRecoveryCopy extends LitElement {
         : this.file !== undefined && this.masterKey !== "";
   }
 
-  /** As the Review backup button does. */
-  review(): Promise<void> {
-    return this.#review();
+  /**
+   * As the Review backup button does. `skipLiveCheck` only keeps the box from refusing this read
+   * while the old box still writes; it answers nothing for the restore.
+   */
+  review({ skipLiveCheck = this.oldBoxGone } = {}): Promise<void> {
+    return this.#review({ skipLiveCheck });
   }
 
-  /** Leaves the check page for the page before, which still holds the file and key. */
+  /** Leaves the check page for the page before, which still holds its entries. */
   back(): void {
     this.#invalidate();
   }
@@ -366,7 +411,7 @@ export class SetupRecoveryCopy extends LitElement {
     return this.preview === undefined ? this.#refusalText() : "";
   }
 
-  async #review(): Promise<void> {
+  async #review({ skipLiveCheck = this.oldBoxGone, fileChanged = false } = {}): Promise<void> {
     if (!this.#canReview || this.busy || this.reviewDisabled) return;
     const file = this.file;
     const bucket = this.bucket;
@@ -383,23 +428,24 @@ export class SetupRecoveryCopy extends LitElement {
       this.bucket === bucket &&
       this.cloudPointId === cloudPointId &&
       this.selectionId === selectionId &&
-      this.oldBoxGone === oldBoxGone &&
+      (this.checkStep || this.oldBoxGone === oldBoxGone) &&
       sameDriveFile(this.file, file) &&
       this.masterKey === masterKey;
     this.busy = true;
     this.error = undefined;
     this.preview = undefined;
     this.ownKeyName = undefined;
+    this.fileChanged = fileChanged;
     this.#notifyPreview();
     this.#notifyRefusal();
     try {
       const preview =
         bucket !== undefined
-          ? await api.previewBucketRestore({ bucket, masterKey }, oldBoxGone)
+          ? await api.previewBucketRestore({ bucket, masterKey }, skipLiveCheck)
           : cloudPointId !== undefined
             ? await api.previewCloudRestore(cloudPointId, masterKey)
             : await api.previewRestore(file!, masterKey);
-      // The check page says why a backup file without a master key cannot be restored.
+      // The check page says why a backup without a master key cannot be restored.
       if (
         current() &&
         !this.checkStep &&
@@ -497,6 +543,7 @@ export class SetupRecoveryCopy extends LitElement {
       file: "restore.preview_file_error",
       failed: "shell.provision.failed",
       noMasterKey: "restore.preview_no_master_key",
+      changed: this.#changedKey,
       capacity: "shell.restore.archive_resource_limit",
       interrupted: "shell.restore.connection_interrupted",
       unreadable: "shell.restore.drive_file_unreadable",
@@ -521,13 +568,14 @@ export class SetupRecoveryCopy extends LitElement {
     const refusal = this.#refusalText();
     const kept = this.kept && this.#refusedBackup;
     const otherKey = kept ? this.otherKey : undefined;
-    const anotherBackup = this.kept && !kept;
+    const changed = this.fileChanged || (this.kept && !kept);
+    const { liveSince } = this;
     if (this.checkStep)
       return preview === undefined
         ? nothing
         : html`<setup-restore-check
             .preview=${preview}
-            source="file"
+            source=${this.#fileSource ? "file" : this.bucket !== undefined ? "location" : "cloud"}
             .masterKey=${this.masterKey}
             .prepare=${this.#prepare}
             .checkSource=${(eventId: string, pressCurrent: () => boolean) =>
@@ -537,14 +585,17 @@ export class SetupRecoveryCopy extends LitElement {
             .otherKey=${otherKey}
             .successorRefused=${kept && this.successorRefused}
             .errorMessage=${
-              anotherBackup
-                ? t("shell.restore.copy_changed")
-                : otherKey === undefined
-                  ? this.errorMessage
-                  : undefined
+              changed ? t(this.#changedKey) : otherKey === undefined ? this.errorMessage : undefined
             }
             .refusal=${this.refusal}
-            .liveSince=${this.#asksOldBox ? this.liveSince : undefined}
+            .lastWriteAt=${
+              this.oldBoxGone
+                ? this.answeredLastWriteAt
+                : this.#refusedBackup
+                  ? liveSince
+                  : undefined
+            }
+            .liveSince=${this.#asksOldBox ? liveSince : undefined}
             .liveUnknown=${this.#asksOldBox && this.liveUnknown}
             @restore-check-back=${(event: Event) => {
               event.stopPropagation();
