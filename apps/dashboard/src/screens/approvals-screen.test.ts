@@ -76,7 +76,8 @@ async function flush(el: ApprovalsScreen): Promise<void> {
 }
 const find = <E extends HTMLElement = HTMLElement>(el: ApprovalsScreen, selector: string) =>
   el.shadowRoot!.querySelector<E>(selector);
-const errorText = (el: ApprovalsScreen) => find(el, "[data-test=error]")?.textContent?.trim();
+const errorText = (el: ApprovalsScreen) =>
+  find<HTMLElementTagNameMap["wt-banner"]>(el, "h1 + .list-refusal > wt-banner")?.message;
 const panelCount = (el: ApprovalsScreen) =>
   el.shadowRoot!.querySelectorAll("[data-first-read-failed]").length;
 /** The words of the page's panel, `undefined` when it is not shown. */

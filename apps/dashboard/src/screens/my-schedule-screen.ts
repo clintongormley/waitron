@@ -1,3 +1,4 @@
+import { ListRefusalActions } from "@waitron/ui/src/list-refusal-actions.js";
 import {
   dashboardReadNotice,
   dashboardReadNoticeStyles,
@@ -65,6 +66,7 @@ export class MyScheduleScreen extends LitElement {
     baseStyles,
     pageTitleStyles,
     FirstListRead.styles,
+    ListRefusalActions.styles,
     emptyReadMessageStyles,
     css`
       :host {
@@ -156,6 +158,9 @@ export class MyScheduleScreen extends LitElement {
   @state() private roster: RosterEntry[] = [];
   @state() private failed: ReadonlyMap<ScheduleRead, unknown> = new Map();
   @state() private noticeCode?: string;
+  readonly #listRefusals = new ListRefusalActions(this, ".swaps", () => {
+    this.noticeCode = undefined;
+  });
   @state() private busy = false;
   @state() private rosterLoaded = false;
 
@@ -456,13 +461,7 @@ export class MyScheduleScreen extends LitElement {
   override render(): TemplateResult {
     return html`
       <h1>${t("myschedule.title")}</h1>
-      ${
-        this.noticeCode
-          ? html`<p class="notice" role="alert" data-test="notice">
-              ${codeMessage(this.noticeCode)}
-            </p>`
-          : nothing
-      }
+      ${this.#listRefusals.render(this.noticeCode ? codeMessage(this.noticeCode) : null, t("action.close"))}
       ${this.#body()}
     `;
   }

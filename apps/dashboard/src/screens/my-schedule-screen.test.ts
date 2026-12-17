@@ -227,7 +227,11 @@ describe("my-schedule-screen", () => {
     await vi.waitFor(() =>
       expect(el.shadowRoot!.querySelector<HTMLElement>("[data-test=accept-sw-offered]")).toBeNull(),
     );
-    expect(el.shadowRoot!.querySelector("[data-test=notice]")?.textContent?.trim()).toBeTruthy();
+    expect(
+      el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-banner"]>(
+        "h1 + .list-refusal > wt-banner",
+      )?.message,
+    ).toBe(codeMessage(code));
   });
 
   it("offers one of my shifts to a colleague → requestSwap with a null return leg, never a personId", async () => {
@@ -320,9 +324,11 @@ describe("my-schedule-screen", () => {
     await flush(el);
     el.shadowRoot!.querySelector<HTMLElement>("[data-test=accept-sw-offered]")!.click();
     await flush(el);
-    const banner = el.shadowRoot!.querySelector("[data-test=notice]");
-    expect(banner?.textContent ?? "").toContain("Ese cambio de turno ya no se puede aceptar");
-    expect(banner?.textContent ?? "").not.toContain("swap.not_acceptable");
+    const banner = el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-banner"]>(
+      "h1 + .list-refusal > wt-banner",
+    );
+    expect(banner?.message ?? "").toContain("Ese cambio de turno ya no se puede aceptar");
+    expect(banner?.message ?? "").not.toContain("swap.not_acceptable");
     el.shadowRoot!.querySelector<HTMLElement>("[data-test=accept-sw-offered]")!.click();
     await flush(el);
     expect(api.acceptSwap).toHaveBeenCalledTimes(2);
@@ -345,7 +351,11 @@ describe("my-schedule-screen", () => {
     await actions.updateComplete;
     expect(actions.shadowRoot!.textContent).toContain(codeMessage("absence.overlaps"));
     expect(actions.shadowRoot!.textContent).not.toContain("absence.overlaps");
-    expect(el.shadowRoot!.querySelector("[data-test=notice]")).toBeNull();
+    expect(
+      el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-banner"]>(
+        "h1 + .list-refusal > wt-banner",
+      ),
+    ).toBeNull();
     expect(
       el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-form-actions"]>(
         ".cover wt-form-actions",

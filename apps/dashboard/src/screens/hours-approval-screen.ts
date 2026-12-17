@@ -1,4 +1,8 @@
-import { dashboardReadError } from "../widgets/dashboard-read-notice.js";
+import {
+  dashboardReadError,
+  dashboardReadNotice,
+  dashboardReadNoticeStyles,
+} from "../widgets/dashboard-read-notice.js";
 import { isCalendarDate, subscribeLocalDay } from "@waitron/shared";
 import { LitElement, css, html, type PropertyValues } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
@@ -77,6 +81,7 @@ export class HoursApprovalScreen extends LitElement {
     baseStyles,
     pageTitleStyles,
     ListRefusalActions.styles,
+    dashboardReadNoticeStyles,
     css`
       :host {
         display: block;
@@ -137,9 +142,12 @@ export class HoursApprovalScreen extends LitElement {
   @state() private personId = "";
   @state() private date = "";
   @state() private view: AttendanceDayView | null = null;
+  @state() private failedEdit?: { error: unknown; retry: () => Promise<void> };
   @state() private addressRefusal = "";
   readonly #listRefusals = new ListRefusalActions(this, "workforce-hours-approval-queue", () => {
     this.addressRefusal = "";
+    this.failedEdit = undefined;
+    this.#commands.actionError = "";
   });
   #api?: AttendanceApi;
   #generation = 0;
@@ -221,7 +229,7 @@ export class HoursApprovalScreen extends LitElement {
     });
   }
   async #retryFailed() {
-    this.#listRefusals.clear();
+    const edit = this.failedEdit;
     if (this.#commands.pending) return this.#editor.retryRead();
     await this.#commands.hold(async () => {
       await Promise.allSettled([
@@ -229,6 +237,7 @@ export class HoursApprovalScreen extends LitElement {
         this.#queries.failing("queue") && this.#watchQueue(),
       ]);
     });
+    if (edit && this.failedEdit === edit) await edit.retry();
   }
   #watchQueue(): Promise<void> {
     return this.#queries.watch("queue", this.#api!.queueQuery(), (value) => {
@@ -315,6 +324,8 @@ export class HoursApprovalScreen extends LitElement {
     this.#commands.actionError = this.#commands.reasonRefusal = "";
     const viewerId = this.lookups.viewer.personId;
     let view: AttendanceDayView | null = null;
+    let failedEdit: typeof this.failedEdit;
+    const retry = () => this.#edit(personId, date, source, item, requestId);
     let refusal: string | null = null;
     try {
       await this.#dayQueries.watch("day", this.#api!.dayQuery(personId, date), (value) => {
@@ -322,17 +333,19 @@ export class HoursApprovalScreen extends LitElement {
           throw new TypeError("Attendance day does not match the selection");
         this.view = view = value;
       });
+      const loaded = view as AttendanceDayView | null;
+      if (
+        loaded &&
+        finished &&
+        generation === this.#generation &&
+        !(await finishedDayCurrent(viewerId, loaded, () => this.#api!.background.queue()))
+      )
+        refusal = "attendance.state_changed";
     } catch (error) {
       refusal = codeOf(error);
+      if (!dayReadRefusal(refusal, { keepForRetry: true })) failedEdit = { error, retry };
     }
     const read = view as AttendanceDayView | null;
-    if (read && finished && generation === this.#generation)
-      try {
-        if (!(await finishedDayCurrent(viewerId, read, () => this.#api!.background.queue())))
-          refusal = "attendance.state_changed";
-      } catch (error) {
-        refusal = codeOf(error);
-      }
     if (generation === this.#generation) this.#commands.busy = false;
     if (generation !== this.#generation || opening !== this.#opening || !this.isConnected) return;
     const day = { personId, date, requestId };
@@ -351,6 +364,10 @@ export class HoursApprovalScreen extends LitElement {
     }
     if (refusal !== null) {
       this.#dayQueries.release("day");
+      if (failedEdit) {
+        this.failedEdit = failedEdit;
+        return;
+      }
       if (source === "address") this.#refuseAddress(day, dayReadRefusal(refusal)!);
       else this.#commands.actionError = codeMessage(refusal);
       if (finished) await this.#refresh();
@@ -446,6 +463,7 @@ export class HoursApprovalScreen extends LitElement {
     );
     const screen = html`<div class="screen" ?hidden=${editor.open}>
       <h1>${t("attendance.queue_heading")}</h1>
+      ${!failed && this.failedEdit && dashboardReadNotice(this.failedEdit.error, this.failedEdit.retry, t("attendance.corrections_load_failed"), disabled)}
       <div class="chooser">
         ${editor.picker({
           personId: this.personId,
@@ -481,9 +499,8 @@ export class HoursApprovalScreen extends LitElement {
         .retryRead=${() => this.#retryFailed()}
         .readError=${failed?.message ?? ""}
         .readUnreachable=${failed?.unreachable ?? false}
-        .actionError=${commands.actionError}
       >
-        ${this.#listRefusals.render(this.addressRefusal, t("action.close"), "row-refusal")}
+        ${this.#listRefusals.render(this.addressRefusal || commands.actionError, t("action.close"), "row-refusal")}
       </workforce-hours-approval-queue>
     </div>`;
     return html`${screen} ${editor.dialog(t("attendance.queue_heading"))}`;

@@ -199,7 +199,11 @@ for (const kind of ["cover", "absence"] as const) {
     await expect
       .poll(() => screen.shadowRoot!.querySelector("[data-test=load-failed]"))
       .toBeTruthy();
-    expect(screen.shadowRoot!.querySelector("[data-test=notice]")).toBeNull();
+    expect(
+      screen.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-banner"]>(
+        "h1 + .list-refusal > wt-banner",
+      ),
+    ).toBeNull();
     expect(formError(screen, kind)).toBe("");
     expect(body).toEqual(
       kind === "cover"

@@ -1,3 +1,4 @@
+import { ListRefusalActions } from "@waitron/ui/src/list-refusal-actions.js";
 import { formatScheduledShift } from "@waitron/dashboard-modules";
 import { DashboardQueries } from "../api/query-controller.js";
 import { LitElement, type TemplateResult, css, html, nothing } from "lit";
@@ -38,6 +39,7 @@ export class ApprovalsScreen extends LitElement {
     baseStyles,
     pageTitleStyles,
     FirstListRead.styles,
+    ListRefusalActions.styles,
     dashboardReadNoticeStyles,
     emptyReadMessageStyles,
     css`
@@ -99,10 +101,6 @@ export class ApprovalsScreen extends LitElement {
       .swap-pause {
         max-inline-size: 45%;
       }
-      .error {
-        color: var(--wt-color-danger);
-        margin-top: var(--wt-space-3);
-      }
     `,
   ];
 
@@ -118,6 +116,9 @@ export class ApprovalsScreen extends LitElement {
   @state() private absences: PendingAbsence[] | null = null;
   /** Why a decision was refused; a failed read is held by the queries. */
   @state() private errorKey: string | null = null;
+  readonly #listRefusals = new ListRefusalActions(this, ".queues", () => {
+    this.errorKey = null;
+  });
   @state() private busy = false;
   #names = new Map<string, string>();
   @state() private staffLoaded = false;
@@ -242,15 +243,11 @@ export class ApprovalsScreen extends LitElement {
   override render(): TemplateResult {
     return html`
       <h1>${t("approvals.title")}</h1>
+      ${this.#listRefusals.render(this.errorKey ? codeMessage(this.errorKey) : null, t("action.close"))}
       ${
         this.#waiting
           ? this.#firstRead.render("approvals-loading")
           : html`${this.#renderPagePanel()}${this.#renderQueues()}`
-      }
-      ${
-        this.errorKey
-          ? html`<p class="error" role="alert" data-test="error">${codeMessage(this.errorKey)}</p>`
-          : nothing
       }
     `;
   }
