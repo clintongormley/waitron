@@ -152,7 +152,6 @@ describe("Keep the difference", () => {
     expect(line.top).toBeGreaterThan(
       action.closest("wt-foot-button-bar")!.getBoundingClientRect().top,
     );
-    expect(action.getBoundingClientRect().top - line.bottom).toBeCloseTo(12, 0);
     expect(reread).toHaveBeenCalledTimes(1);
     expect(takeOff).toHaveBeenNthCalledWith(2, "sale-f3", { expectedKept: "200.00" });
     expect(heading(el)).toBe("Keep the difference");

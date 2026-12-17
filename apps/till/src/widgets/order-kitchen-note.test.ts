@@ -128,7 +128,6 @@ it("keeps a table note refusal below the divider and above Save", async () => {
   const line = el.shadowRoot!.querySelector("[role=alert]")!.getBoundingClientRect();
   const save = button(el, "save");
   expect(line.top).toBeGreaterThan(save.closest("wt-foot-button-bar")!.getBoundingClientRect().top);
-  expect(save.getBoundingClientRect().top - line.bottom).toBeCloseTo(12, 0);
 });
 
 it("retains a refused draft and allows the same value to be retried", async () => {

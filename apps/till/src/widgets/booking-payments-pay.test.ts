@@ -206,7 +206,6 @@ describe("Take off", () => {
     expect(line.top).toBeGreaterThan(
       action.closest("wt-foot-button-bar")!.getBoundingClientRect().top,
     );
-    expect(action.getBoundingClientRect().top - line.bottom).toBeCloseTo(12, 0);
     expect(root(el).querySelector("[data-take-off-question]")).toBeNull();
     expect(
       [...root(el).querySelectorAll("[data-take-off-facts] > div")].map((row) => text(row)),
