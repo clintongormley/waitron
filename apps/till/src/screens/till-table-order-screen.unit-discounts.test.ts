@@ -121,7 +121,7 @@ it.each([390, 1280])(
     for (const dish of DISHES) expect(starts(dish)).toEqual({ name: 36, discount: 36 });
     for (const dish of DISHES) {
       await open(dish);
-      expect(starts(dish).discount, `${dish} open`).toBe(36);
+      expect(starts(dish), `${dish} open`).toEqual({ name: 36, discount: 36 });
     }
   },
 );

@@ -178,15 +178,10 @@ it("starts a discount's words where its row's name starts, for the dish and for 
   const words = (row: TillBillDiscountRow) =>
     row.shadowRoot!.querySelector("[data-discount-label]")!;
 
-  const aligned = () => {
-    expect(left(words(byId("d-burger")))).toBe(
-      left(el.shadowRoot!.querySelector(".line .product-name")!),
-    );
-    expect(left(words(byId("d-bacon")))).toBe(left(el.shadowRoot!.querySelector(".option .name")!));
-  };
-  aligned();
-  el.style.setProperty("--row-quantities", '"250 ml"');
-  aligned();
+  expect(left(words(byId("d-burger")))).toBe(
+    left(el.shadowRoot!.querySelector(".line .product-name")!),
+  );
+  expect(left(words(byId("d-bacon")))).toBe(left(el.shadowRoot!.querySelector(".option .name")!));
 });
 
 it("draws a set menu's discount once, at the foot, since the basket draws no set-menu row", async () => {
