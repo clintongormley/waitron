@@ -115,6 +115,7 @@ async function mount(
   const writes: { url: string; body: unknown }[] = [];
   const api = new TillApi("", async (url, init) => {
     if (String(url).endsWith("/incoming-1/allergy-preview")) {
+      expect(init?.signal).toBeInstanceOf(AbortSignal);
       expect(JSON.parse(String(init?.body))).toEqual({ tableId: "table-one" });
       return json({
         billId: request.tabId,
@@ -423,24 +424,8 @@ it("a table outside the chosen zone is refused locally beside the table field", 
   ).toBe(true);
 });
 
-it("acceptance sends a selected table in its chosen zone", async () => {
-  const table: TableState = {
-    id: "table-one",
-    label: "1",
-    shortName: "1",
-    zoneId: "terrace",
-    state: "free",
-    hasOpenTab: false,
-    condition: "free",
-    pendingDeliveries: 0,
-    pendingToServe: 0,
-    readyToServe: 0,
-    timingBand: "fresh",
-    nextReservation: null,
-    today: null,
-    party: null,
-    signals: [],
-  };
+async function acceptAtTable() {
+  const table = { ...tableRow(), id: "table-one", label: "1", shortName: "1" };
   const { el, writes } = await mount(undefined, [table]);
   click(el, "[data-accept]");
   await vi.waitFor(() =>
@@ -450,6 +435,13 @@ it("acceptance sends a selected table in its chosen zone", async () => {
     ).toBe(false),
   );
   await change(el, "zoneId", "terrace");
+  const question = () =>
+    vi.waitUntil(() => el.shadowRoot!.querySelector("till-party-allergy-dialog"));
+  return { el, writes, question };
+}
+
+it("acceptance sends a selected table in its chosen zone", async () => {
+  const { el, writes, question } = await acceptAtTable();
   expect(
     el.shadowRoot!.querySelector<HTMLElement & { options: { value: string; label: string }[] }>(
       "[name=tableId]",
@@ -460,12 +452,6 @@ it("acceptance sends a selected table in its chosen zone", async () => {
   ]);
   await change(el, "tableId", "table-one");
   click(el, "[data-save-transfer]");
-  const question = () =>
-    vi.waitFor(() => {
-      const node = el.shadowRoot!.querySelector("till-party-allergy-dialog");
-      expect(node).not.toBeNull();
-      return node!;
-    });
   const first = await question();
   await userEvent.click(first.shadowRoot!.querySelector<HTMLElement>("[data-cancel]")!);
   await vi.waitFor(() => expect(first.isConnected).toBe(false));
@@ -1296,3 +1282,32 @@ it("an acceptance keeps Save enabled after its tables failed to load, since the 
       .disabled,
   ).toBe(false);
 });
+
+it.each(["allergy.invalid", "party.out_of_date", "offline"])(
+  "keeps the guest after %s on Accept",
+  async (code) => {
+    const { el, writes, question } = await acceptAtTable();
+    const error = code === "offline" ? new TypeError() : { code, field: "guests.0.who" };
+    vi.spyOn(el.api, "acceptDepartmentTransfer").mockRejectedValueOnce(error);
+    await change(el, "tableId", "table-one");
+    click(el, "[data-save-transfer]");
+    const dialog = await question();
+    const root = dialog.shadowRoot!;
+    const press = (selector: string) => userEvent.click(root.querySelector<HTMLElement>(selector)!);
+    await press("[data-allergies]");
+    const who = () => root.querySelector("wt-input")!;
+    await userEvent.fill(who().shadowRoot!.querySelector("input")!, "Sam");
+    await press('[data-code="milk"]');
+    await press("[data-primary]");
+    await vi.waitFor(() => expect(dialog.refusal).not.toBe(""));
+    expect(dialog.isConnected).toBe(true);
+    expect(who().value).toBe("Sam");
+    if (code === "allergy.invalid") expect(who().error).toBe(dialog.refusal);
+    await press("[data-primary]");
+    await vi.waitFor(() =>
+      expect(writes[0]?.body).toMatchObject({
+        allergy: { party: { guests: [{ who: "Sam", allergens: { milk: {} } }] } },
+      }),
+    );
+  },
+);

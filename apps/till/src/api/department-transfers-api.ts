@@ -132,11 +132,13 @@ export class DepartmentTransfersApi extends OrdersApi {
   previewTransferAllergy(
     requestId: string,
     tableId: string,
+    options: ReadOptions = {},
   ): Promise<AllergyMoveRead & { expectedOtherPartyRevision?: number }> {
     return this.#request(
       `/api/department-transfers/${encodeURIComponent(requestId)}/allergy-preview`,
       "POST",
       { tableId },
+      options.signal,
     );
   }
   acceptDepartmentTransfer(
@@ -150,11 +152,13 @@ export class DepartmentTransfersApi extends OrdersApi {
       otherPartyId?: string | null;
       expectedOtherPartyRevision?: number;
     },
+    options: ReadOptions = {},
   ): Promise<DepartmentTransfer> {
     return this.#request(
       `/api/department-transfers/${encodeURIComponent(requestId)}/accept`,
       "POST",
       choice,
+      options.signal,
     );
   }
   declineDepartmentTransfer(requestId: string, reason: string): Promise<DepartmentTransfer> {

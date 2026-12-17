@@ -4204,16 +4204,15 @@ describe("a handheld's zones", () => {
         otherPartyId: null,
         allergy: { party: { answer: "none", guests: [] }, ticks: [] },
       };
-      await vi.waitFor(() => expect(accept).toHaveBeenCalledWith("incoming-1", choice));
+      const options = { signal: expect.any(AbortSignal) };
+      await vi.waitFor(() => expect(accept).toHaveBeenCalledWith("incoming-1", choice, options));
       if (closed) {
         const dialog = () => el.shadowRoot!.querySelector("till-late-send-dialog");
         await vi.waitFor(() => expect(dialog()?.closedZone?.closedZoneName).toBe("Garden"));
         dialog()!.shadowRoot!.querySelector<HTMLElement>("[data-late-agreed]")!.click();
+        const confirmed = { ...choice, closedZoneId: "garden" };
         await vi.waitFor(() =>
-          expect(accept).toHaveBeenNthCalledWith(2, "incoming-1", {
-            ...choice,
-            closedZoneId: "garden",
-          }),
+          expect(accept).toHaveBeenNthCalledWith(2, "incoming-1", confirmed, options),
         );
       }
     },
