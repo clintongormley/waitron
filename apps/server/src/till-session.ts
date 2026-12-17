@@ -1,4 +1,3 @@
-import { VENUE_SERVICE } from "./modules.js";
 import type { Context } from "hono";
 import type { ContentfulStatusCode } from "hono/utils/http-status";
 import { deleteCookie, getCookie, setCookie } from "hono/cookie";
@@ -165,6 +164,7 @@ export async function signedInPersonOn(
 }
 
 export async function interactiveKitchen(tx: Transaction, deviceId: string): Promise<boolean> {
+  const { VENUE_SERVICE } = await import("./modules.js");
   const screens = await VENUE_SERVICE.readDeviceKitchenScreens(tx, deviceId);
   return screens.some(
     (screen) => screen.available && (screen.kind === "station" || screen.kind === "pass"),
