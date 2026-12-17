@@ -676,7 +676,7 @@ const gbVenue = {
 describe("Prepare to Live", () => {
   const live = useVenueDb({ migrations: migrationOptionsFor(manifestSets(), null) });
 
-  it("binds the printed address to the imported menu and records its Live working hash", async () => {
+  async function prepare() {
     const modules = enabledModules(ALL_MODULES, venueFiscalSelection(ALL_MODULES, "GB-vat").config);
     const source = await applyVenue(planVenue(gbVenue, modules), { db: suite.db, modules });
     const versions = Object.fromEntries(modulesWithSets(modules).map((m) => [m.name, 1]));
@@ -705,12 +705,24 @@ describe("Prepare to Live", () => {
       menus: [menu],
     };
     const nodeId = randomUUID();
-    await applyVenue(planVenue(gbVenue, modules), {
-      db: live.db,
-      modules,
-      beforeCommit: (tx) => importConfigurationTables(tx, bundle, modules, versions, nodeId),
-    });
+    const importVenue = () =>
+      applyVenue(planVenue(gbVenue, modules), {
+        db: live.db,
+        modules,
+        beforeCommit: (tx) => importConfigurationTables(tx, bundle, modules, versions, nodeId),
+      });
+    return { bundle, menu, nodeId, importVenue };
+  }
 
+  it("refuses a printed address for a menu absent from the transfer", async () => {
+    const { menu, importVenue } = await prepare();
+    menu.id = randomUUID();
+    await expect(importVenue()).rejects.toMatchObject(unreadable);
+  });
+
+  it("binds the printed address to the imported menu and records its Live working hash", async () => {
+    const { bundle, menu, nodeId, importVenue } = await prepare();
+    await importVenue();
     const [imported] = await live.db.select().from(menus);
     expect(imported!.id).not.toBe(menu.id);
     expect(imported!.onlineEnabled).toBe(false);
