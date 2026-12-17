@@ -116,10 +116,16 @@ export async function resumeGoLive(
   refreshed = false,
 ) {
   if (!state.goLive || !state.view?.registration) return;
-  await options.preparation?.resume?.(async () => {
-    if (!refreshed) await installationClient(state, write, options).refresh();
-    if (!cloudArchiveAvailable(project(state))) throw new AppError("cloud.unavailable", {});
+  const resumed = await options.preparation?.resume?.(async () => {
+    try {
+      if (!refreshed) await installationClient(state, write, options).refresh();
+    } catch (error) {
+      if (error instanceof AppError && error.code === "cloud.unavailable") return false;
+      throw error;
+    }
+    return cloudArchiveAvailable(project(state));
   });
+  if (resumed === false) return;
   delete state.goLive;
   await write(state);
 }

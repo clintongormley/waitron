@@ -1918,6 +1918,7 @@ it.each([
   "address before",
   "reload failure",
   "refresh failure",
+  "no storage",
 ])(
   "checks permission for the publications and records the confirming manager (%s)",
   async (scenario) => {
@@ -1927,7 +1928,7 @@ it.each([
     const f = await installationFixture(undefined, {
       environment: "production",
       unpaired: true,
-      snapshots: "provisioning",
+      snapshots: scenario === "no storage" ? "unconfigured" : "provisioning",
     });
     try {
       const manager = await person("manager");
@@ -2073,13 +2074,18 @@ it.each([
         expect((await send()).ok).toBe(false);
       };
       if (scenario === "reload failure") await failReload(confirm);
-      if (scenario === "refresh failure") {
-        f.offline();
-        expect((await confirm()).status).toBe(503);
+      if (scenario === "refresh failure" || scenario === "no storage") {
+        if (scenario === "refresh failure") f.offline();
+        expect((await confirm()).status).toBe(200);
         expect(reload).not.toHaveBeenCalled();
         expect((await connection.status()).registration?.installationId).toBe(f.installationId);
         f.online();
         await connection.refresh();
+        if (scenario === "no storage") {
+          expect(reload).not.toHaveBeenCalled();
+          expect(JSON.parse(await readFile(file, "utf8")).goLive).toBeDefined();
+          return;
+        }
       } else if (lost || edited) {
         f.loseCompletion();
         expect((await confirm()).status).toBe(503);

@@ -132,10 +132,11 @@ export function preparationGoLive(
 ) {
   return {
     nodeId,
-    resume: async (ensureAvailable: () => Promise<void>) => {
-      if (!(await readArchiveSettings(db, ring))?.cloud) return;
-      await ensureAvailable();
+    resume: async (available: () => Promise<boolean>) => {
+      if (!(await readArchiveSettings(db, ring))?.cloud) return true;
+      if (!(await available())) return false;
       await turns(reload);
+      return true;
     },
     read: (checkMenus = true) =>
       withTransaction(db, async (tx) => {

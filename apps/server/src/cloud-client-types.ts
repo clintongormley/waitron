@@ -26,7 +26,7 @@ export interface CloudPairingView {
 export interface CloudConnectionOptions {
   preparation?: {
     finish(venueId: string, personId: string): Promise<void>;
-    resume?(ensureAvailable: () => Promise<void>): Promise<void>;
+    resume?(available: () => Promise<boolean>): Promise<boolean>;
     nodeId: string;
     read(checkMenus: boolean): Promise<
       | {
