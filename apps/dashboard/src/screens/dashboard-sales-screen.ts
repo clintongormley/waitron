@@ -329,6 +329,7 @@ export class SalesScreen extends LitElement {
         this.resettingBusinessDay = false;
         this.#rangeChosen = true;
         this.#queries.release("getSalesOverview");
+        this.errorKey = this.#queries.anyFailure ?? null;
       }
       return;
     }
@@ -433,12 +434,12 @@ export class SalesScreen extends LitElement {
     }
   }
 
-  /** BOTH branches' state is cleared before the request, so a rejection can never leave a stale close
-   * or period rendering beside the error banner. */
-  async #load(): Promise<void> {
-    this.errorKey = null;
-    this.close = null;
-    this.period = null;
+  async #load(keepReport = false): Promise<void> {
+    if (!keepReport) {
+      this.errorKey = null;
+      this.close = null;
+      this.period = null;
+    }
     if (this.#rangeRunsBackwards()) {
       this.#queries.release("getDailyClose");
       this.#queries.release("getSalesPeriod");
@@ -488,11 +489,14 @@ export class SalesScreen extends LitElement {
     return this.categories === null && !this.categoryErrorKey && !this.#rangeRunsBackwards();
   }
 
+  get #reportFailed() {
+    return this.#queries.failing("getDailyClose") || this.#queries.failing("getSalesPeriod");
+  }
+
   #retryReport() {
     return Promise.all([
       this.#queries.failing("getSalesOverview") && this.#loadInitialRange(),
-      (this.#queries.failing("getDailyClose") || this.#queries.failing("getSalesPeriod")) &&
-        this.#load(),
+      this.#reportFailed && this.#load(true),
     ]);
   }
 
@@ -512,6 +516,8 @@ export class SalesScreen extends LitElement {
   }
 
   override render(): TemplateResult {
+    const outage = this.#sharedOutage;
+    const sharedReport = outage && isUnreachableReadError(this.errorKey?.error);
     return html`
       <h1>${t("sales.title")}</h1>
       <dashboard-handover-report-warning .api=${this.api}></dashboard-handover-report-warning>
@@ -537,15 +543,15 @@ export class SalesScreen extends LitElement {
         >${!this.customDates && this.businessDay ? html`<span class="muted">${formatAbsoluteDate(this.businessDay, currentLocale())}</span>` : nothing}</wt-date-range-filter
       >
       ${(this.#exportsDailyReport() ? this.canViewReport : this.canExport) ? this.#renderExport() : nothing}
-      ${this.#sharedOutage ? dashboardReadNotice(this.#sharedOutage.error, () => this.#retryOutage()) : nothing}
+      ${outage && !sharedReport ? dashboardReadNotice(outage.error, () => this.#retryOutage()) : nothing}
       ${keptRead(
-        this.errorKey && !(this.#sharedOutage && isUnreachableReadError(this.errorKey.error))
+        this.errorKey
           ? dashboardReadNotice(
               this.errorKey.error,
-              () => this.#retryReport(),
-              t("sales.load_failed"),
+              () => (sharedReport ? this.#retryOutage() : this.#retryReport()),
+              t(this.#reportFailed ? "sales.load_failed" : "sales.day_load_failed"),
               false,
-              !this.close && !this.period,
+              !this.#reportFailed || (!this.close && !this.period),
             )
           : nothing,
         html`

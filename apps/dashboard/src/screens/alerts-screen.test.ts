@@ -904,6 +904,17 @@ describe("dashboard-alerts-screen", () => {
     expect(failure(el, "handled")).toBeNull();
   });
 
+  it("keeps handled rows under the table panel after a failed refresh", async () => {
+    await widePage();
+    const api = stubApi();
+    const { el } = await mountWidget<AlertsScreen>("dashboard-alerts-screen", { api });
+    await flush(el);
+    vi.mocked(api.listHandledAlerts).mockRejectedValue({ code: "server.internal" });
+    api.liveData.invalidate([{ type: "incidents" }]);
+    await vi.waitFor(() => expect(failure(el, "handled")).not.toBeNull());
+    expect(rows(el, "handled-alerts-table")).toHaveLength(1);
+  });
+
   it("keeps the open rows when their refresh fails", async () => {
     await widePage();
     const api = stubApi();

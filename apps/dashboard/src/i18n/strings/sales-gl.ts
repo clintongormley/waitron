@@ -84,6 +84,7 @@ export const galicianSales = {
   "sales.accountant_dates":
     "O intervalo inclúe ambas as datas. Os pagamentos aprazados usan a xornada na que se pechou a conta. As outras follas usan datas do calendario. As facturas emitidas máis tarde figuran na data da venda.",
   "sales.drawer_history": "Historial de peches de caixón",
+  "sales.day_load_failed": "Non se puido cargar a xornada.",
   "sales.load_failed": "Non se puideron cargar as vendas.",
   "sales.categories_load_failed": "Non se puideron cargar as vendas por categoría.",
   "sales.drawer_load_failed": "Non se puido cargar o historial de peches de caixón.",

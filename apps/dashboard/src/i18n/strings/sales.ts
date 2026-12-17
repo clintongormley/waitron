@@ -75,6 +75,7 @@ export const catalanSales = {
   "sales.accountant_dates":
     "L’interval inclou totes dues dates. Els pagaments ajornats es compten a la jornada en què es va tancar el compte. Els altres fulls fan servir dates del calendari. Si la factura es va emetre més tard, es fa servir la data de la venda.",
   "sales.drawer_history": "Historial de tancaments de calaix",
+  "sales.day_load_failed": "No s’ha pogut carregar la jornada.",
   "sales.load_failed": "No s’han pogut carregar les vendes.",
   "sales.categories_load_failed": "No s’han pogut carregar les vendes per categoria.",
   "sales.drawer_load_failed": "No s’ha pogut carregar l’historial de tancaments de calaix.",
