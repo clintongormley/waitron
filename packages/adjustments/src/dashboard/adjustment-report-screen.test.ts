@@ -481,6 +481,7 @@ describe("the adjustment report", () => {
 
   it("says so in words when there were no adjustments, and keeps the guests' row", async () => {
     const el = await mount(fakeApi({ getReport: vi.fn().mockResolvedValue(emptyReport()) }));
+    expect(el.shadowRoot!.querySelectorAll(".empty-read-message")).toHaveLength(2);
     expect(text(part(el, "none"))).toBe("No adjustments on these days.");
     expect(rows(part(el, "people")!).map((each) => each.key)).toEqual(["guests"]);
     expect(text(part(el, "no-reasons"))).toBe("No reason was used on these days.");
@@ -690,14 +691,14 @@ describe("the range", () => {
       .mockRejectedValueOnce({ code: "x" })
       .mockImplementation((range?: Range) => Promise.resolve(answer(fixtureReport, range)));
     const el = await mount(fakeApi({ getReport }));
-    expect(part(el, "load-error")).not.toBeNull();
+    expect(el.shadowRoot!.querySelector("[data-first-read-failed] [role=alert]")).not.toBeNull();
     await openCustomDates(el);
     expect(day(el, "from").value).toBe("");
     await pick(el, "from", "2026-09-01");
     expect(getReport).toHaveBeenCalledTimes(1);
     await pick(el, "to", "2026-09-03");
     expect(getReport).toHaveBeenLastCalledWith({ from: "2026-09-01", to: "2026-09-03" });
-    expect(part(el, "load-error")).toBeNull();
+    expect(el.shadowRoot!.querySelector("[data-first-read-failed] [role=alert]")).toBeNull();
     expect(part(el, "people")).not.toBeNull();
   });
 
@@ -806,11 +807,9 @@ describe("the range", () => {
       .mockRejectedValue({ code: "management.forbidden" });
     const el = await mount(fakeApi({ getReport }));
     await pick(el, "from", "2026-09-28");
-    const alert = part(el, "load-error")!;
+    const alert = el.shadowRoot!.querySelector("[data-first-read-failed] [role=alert]")!;
     expect(alert.getAttribute("role")).toBe("alert");
-    expect(text(alert)).toBe(
-      "The adjustment report could not be loaded: Request unsuccessful, please try again.",
-    );
+    expect(text(alert)).toBe("The adjustment report could not be loaded.");
     expect(part(el, "people")).toBeNull();
     expect(part(el, "summary")).toBeNull();
   });
@@ -1010,14 +1009,23 @@ describe("the drill-down", () => {
     expect(part(el, "entries")).not.toBeNull();
   });
 
-  it("shows a refused list in words inside the list", async () => {
-    const api = fakeApi({ listEntries: vi.fn().mockRejectedValue({ code: "x" }) });
+  it("names a refused list and retries it alone without claiming it is empty", async () => {
+    const api = fakeApi();
+    api.listEntries.mockRejectedValueOnce({ status: 500 });
     const el = await mount(api);
     await open(el, ALEX);
-    const table = part(el, "entries") as HTMLElement & { errorMessage: string };
-    expect(table.errorMessage).toBe(
-      "These adjustments could not be loaded: Request unsuccessful, please try again.",
+    const root = el.shadowRoot!;
+    expect(text(root.querySelector("[role=alert][data-first-read-status]"))).toBe(
+      "These adjustments could not be loaded.",
     );
+    expect(part(el, "entries")).toBeNull();
+    root.querySelector<HTMLElement>("[data-first-read-retry]")!.click();
+    await settle(el);
+    expect(rows(part(el, "entries")!)).toHaveLength(3);
+    expect(api.getReport).toHaveBeenCalledTimes(1);
+    expect(api.listEntries).toHaveBeenLastCalledWith("2026-09-29", "2026-09-29", {
+      personId: ALEX,
+    });
   });
 
   it("names each row's opener after its person", async () => {
@@ -1302,6 +1310,45 @@ describe("more of a long list", () => {
   }
 
   const EVERYONE = ["2026-09-29", "2026-09-29", "everyone"] as const;
+
+  it("keeps the cursor and paged rows when both refreshes fail and retries only outstanding reads", async () => {
+    const { el, liveData, api, refresh } = await watchedList(
+      twoPages(),
+      vi.fn().mockRejectedValue({ code: "connection.failed" }),
+    );
+    try {
+      refresh.getReport.mockRejectedValueOnce({ status: 500 });
+      await refreshed(el, liveData, refresh, 1);
+      expect(part(el, "summary")).not.toBeNull();
+      expect(keys(el)).toEqual(["e3", "e2", "e1"]);
+      const root = el.shadowRoot!;
+      const retry = () => root.querySelector<HTMLElement>("[data-first-read-retry]")!;
+      expect(root.querySelectorAll("[data-first-read-failed].inline")).toHaveLength(1);
+      expect(root.textContent).toContain("Can't reach the box.");
+      await showMore(el);
+      expect(keys(el)).toEqual(["e3", "e2", "e1", "e4"]);
+      api.getReport.mockRejectedValueOnce({ status: 500 });
+      retry().focus();
+      await userEvent.keyboard("{Enter}");
+      await expect
+        .poll(() => root.textContent)
+        .toContain("The adjustment report could not be loaded.");
+      await expect.poll(() => root.activeElement).toBe(retry());
+      expect(keys(el)).toEqual(["e3", "e2", "e1", "e4"]);
+      await userEvent.keyboard("{Enter}");
+      await expect.poll(() => root.activeElement).toBe(part(el, "heading"));
+      expect(retry()).toBeNull();
+      expect(api.getReport).toHaveBeenCalledTimes(3);
+      expect(api.listEntries.mock.calls).toEqual([
+        [...EVERYONE],
+        [...EVERYONE, { after: "c1" }],
+        [...EVERYONE],
+      ]);
+    } finally {
+      liveData.clear();
+    }
+  });
+
   const newer = (id: string) => ({ ...samEntry(), id, createdAt: "2026-09-29T21:30:00.000Z" });
   const many = (from: number, count: number) =>
     Array.from({ length: count }, (_, i) => newer(`m${from + i}`));

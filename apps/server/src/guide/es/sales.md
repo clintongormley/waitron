@@ -10,6 +10,8 @@ Si no se carga un informe, pulsa **Reintentar**. Si tampoco se cargan los recuen
 
 En **Informe de ajustes**, usa **Por persona** para abrir los ajustes de alguien. Para comparar a dos personas, abre una fila en una pestaña nueva desde el menú del enlace del navegador. Si has elegido **Desde / Hasta**, el enlace abre esas fechas. Pulsa **Cerrar la lista** para cerrar los ajustes y mantener las fechas. Si abres la fila en la misma pestaña, también puedes volver atrás en el navegador.
 
+Si falla la actualización del informe o de la lista, puedes seguir usando **Mostrar más**. **Reintentar** vuelve a cargar solo lo que ha fallado.
+
 ## Ordena las tablas de los informes {#sort-report-tables}
 
 Pulsa el encabezado de una columna para ordenar las filas de **Por departamento**,

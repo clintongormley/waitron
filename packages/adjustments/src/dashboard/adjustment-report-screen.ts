@@ -1,7 +1,8 @@
+import { emptyReadMessage, emptyReadMessageStyles } from "@waitron/ui/src/empty-read-message.js";
 import { watchFirstRead, type FirstReadView } from "@waitron/ui/src/first-read.js";
 import {
   firstReadNotice,
-  firstReadNoticeBaseStyles,
+  firstReadNoticeStyles,
   listReadShapes,
 } from "@waitron/ui/src/first-read-notice.js";
 import { readStateCopy } from "@waitron/ui/src/i18n/read-state-strings.js";
@@ -9,6 +10,8 @@ import { LitElement, css, html, nothing, type TemplateResult } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import {
   QueryController,
+  panelReadFailure,
+  readFailure,
   codeMessage,
   codeOf,
   currentLocale,
@@ -59,6 +62,7 @@ import {
   focusEntryOpener,
   money,
   NONE,
+  NO_TOTALS,
   peopleCell,
   personName,
   personRows,
@@ -80,24 +84,6 @@ const STAGES: readonly AdjustmentStageGroup[] = [
   "afterServing",
   "billDiscount",
 ];
-const NO_TALLY: AdjustmentTally = { count: 0, reduction: "0.00", cancelledNominalValue: "0.00" };
-/** The breakdowns of a person the range holds no row for. */
-const NO_TOTALS: AdjustmentTotals = {
-  ...NO_TALLY,
-  byAction: {
-    cancel: NO_TALLY,
-    comp: NO_TALLY,
-    discount_percent: NO_TALLY,
-    discount_amount: NO_TALLY,
-  },
-  byStage: {
-    beforeFiring: NO_TALLY,
-    afterFiring: NO_TALLY,
-    afterServing: NO_TALLY,
-    billDiscount: NO_TALLY,
-  },
-  byReason: [],
-};
 interface BreakdownRow {
   key: string;
   label: string;
@@ -146,7 +132,8 @@ export class AdjustmentReportScreen extends LitElement {
   static override styles = [
     baseStyles,
     pageTitleStyles,
-    firstReadNoticeBaseStyles,
+    firstReadNoticeStyles,
+    emptyReadMessageStyles,
     css`
       :host {
         display: block;
@@ -284,13 +271,13 @@ export class AdjustmentReportScreen extends LitElement {
   @state() private firstRead: FirstReadView = "quiet";
   #stopFirstRead?: () => void;
   @state() private report?: AdjustmentReport;
-  @state() private loadError?: string;
+  @state() private loadError?: ReturnType<typeof readFailure>;
   @state() private entriesOf?: EntriesOf;
   /** The person's name as the report showed it when their list was opened: a later range may
    * hold no row for them. */
   @state() private entriesName = "";
   @state() private entries?: AdjustmentEntry[];
-  @state() private entriesError?: string;
+  @state() private entriesError?: ReturnType<typeof readFailure>;
   /** The cursor of the list's next page; null when the rows shown end the list. */
   @state() private entriesNext: string | null = null;
   @state() private loadingMore = false;
@@ -310,19 +297,14 @@ export class AdjustmentReportScreen extends LitElement {
     this,
     () => this.api.liveData,
     (error) => {
-      this.report = undefined;
-      this.loadError = tf("adjustment_report.load_error", { reason: codeMessage(codeOf(error)) });
+      this.loadError = readFailure(error, t("adjustment_report.load_error"));
     },
   );
   readonly #entryQueries = new QueryController(
     this,
     () => this.api.liveData,
     (error) => {
-      this.#firstPage();
-      this.entries = [];
-      this.entriesError = tf("adjustment_report.entries.error", {
-        reason: codeMessage(codeOf(error)),
-      });
+      this.entriesError = readFailure(error, t("adjustment_report.entries.error"));
     },
   );
 
@@ -405,24 +387,24 @@ export class AdjustmentReportScreen extends LitElement {
     return this.from !== undefined && this.to !== undefined && this.from > this.to;
   }
 
-  /** Cleared before the request, so a refusal never sits beside an older report. */
   #load(): void {
     this.#stopFirstRead?.();
     this.firstRead = "quiet";
     this.report = undefined;
-    this.loadError = undefined;
-    const { from, to } = this;
-    let range: { from: string; to: string } | undefined;
-    if (this.#rangeChosen) {
-      if (from === undefined || to === undefined || this.#backwards()) {
-        this.#reports.release("report");
-        this.#entryQueries.release("entries");
-        return;
-      }
-      range = { from, to };
+    this.loadError = this.entriesError = undefined;
+    const range = this.#range();
+    if (this.#rangeChosen && !range) {
+      this.#reports.release("report");
+      this.#entryQueries.release("entries");
+      return;
     }
+    void this.#watchReport(range);
+    if (range && this.entriesOf !== undefined) this.#loadEntries(this.entriesOf);
+  }
+
+  #watchReport(range?: ReportRange) {
     const stop = (this.#stopFirstRead = watchFirstRead((stage) => (this.firstRead = stage)));
-    void this.#reports
+    return this.#reports
       .watch(
         "report",
         {
@@ -443,7 +425,6 @@ export class AdjustmentReportScreen extends LitElement {
         stop();
         if (this.#stopFirstRead === stop) this.firstRead = "quiet";
       });
-    if (range !== undefined && this.entriesOf !== undefined) this.#loadEntries(this.entriesOf);
   }
 
   /** Until a day is chosen, the answer's days are the range, and a new business day moves it. */
@@ -471,7 +452,12 @@ export class AdjustmentReportScreen extends LitElement {
     const reasonId = this.reasonFilter?.id;
     const listed: Listed = { from, to, of, ...(reasonId === undefined ? {} : { reasonId }) };
     this.#listed = listed;
-    void this.#entryQueries
+    void this.#watchEntries(listed);
+  }
+
+  #watchEntries(listed: Listed) {
+    const { from, to, of, reasonId } = listed;
+    return this.#entryQueries
       .watch(
         "entries",
         {
@@ -986,7 +972,9 @@ export class AdjustmentReportScreen extends LitElement {
     return html`<section>
       <h2 id="summary-heading">${t("adjustment_report.summary")}</h2>
       ${
-        overall.count === 0 ? html`<p data-test="none">${t("adjustment_report.none")}</p>` : nothing
+        overall.count === 0
+          ? html`<div data-test="none">${emptyReadMessage(t("adjustment_report.none"))}</div>`
+          : nothing
       }
       <dl class="summary" data-test="summary">
         ${figure("count", t("adjustment_report.figure.count"), count(overall.count))}
@@ -1082,7 +1070,9 @@ export class AdjustmentReportScreen extends LitElement {
         totals.byReason.length === 0
           ? html`<section class="wide">
               <h2 id="by-reason-heading" data-test="by-reason-heading">${heading("reason")}</h2>
-              <p class="hint" data-test="no-reasons">${t("adjustment_report.no_reasons")}</p>
+              <div data-test="no-reasons">
+                ${emptyReadMessage(t("adjustment_report.no_reasons"))}
+              </div>
             </section>`
           : this.#breakdown(
               "by-reason",
@@ -1147,29 +1137,32 @@ export class AdjustmentReportScreen extends LitElement {
         .value=${this.reasonFilter?.id ?? ALL_REASONS}
         @wt-change=${(event: CustomEvent<{ value: string }>) => this.#onReasonChange(event, report)}
       ></wt-combobox>
-      <wt-data-table
-        data-test="entries"
-        aria-label=${heading}
-        viewKey="waitron.adjustments.report.entries"
-        customiseColumnsLabel=${t("adjustments.customise_columns")}
-        customiseLabel=${t("adjustments.customise")}
-        restoreColumnsLabel=${t("adjustments.restore_columns")}
-        doneLabel=${t("adjustments.done")}
-        moveColumnLabel=${t("adjustments.move_column")}
-        showColumnLabel=${t("adjustments.show_column")}
-        hideColumnLabel=${t("adjustments.hide_column")}
-        alwaysShownColumnLabel=${t("adjustments.column_always_shown")}
-        lastShownColumnLabel=${t("adjustments.column_last_shown")}
-        columnPositionLabel=${t("adjustments.column_position")}
-        .rows=${this.entries ?? []}
-        .columns=${this.#entryColumns()}
-        .rowKey=${(entry: AdjustmentEntry) => entry.id}
-        .loading=${this.entries === undefined}
-        .loadingMessage=${t("adjustment_report.loading")}
-        .emptyMessage=${this.reasonFilter === undefined ? t("adjustment_report.none") : tableNoMatches()}
-        .noMatchesMessage=${tableNoMatches()}
-        .errorMessage=${this.entriesError ?? ""}
-      ></wt-data-table>
+      ${
+        this.entriesError && !this.entries
+          ? nothing
+          : html`<wt-data-table
+              data-test="entries"
+              aria-label=${heading}
+              viewKey="waitron.adjustments.report.entries"
+              customiseColumnsLabel=${t("adjustments.customise_columns")}
+              customiseLabel=${t("adjustments.customise")}
+              restoreColumnsLabel=${t("adjustments.restore_columns")}
+              doneLabel=${t("adjustments.done")}
+              moveColumnLabel=${t("adjustments.move_column")}
+              showColumnLabel=${t("adjustments.show_column")}
+              hideColumnLabel=${t("adjustments.hide_column")}
+              alwaysShownColumnLabel=${t("adjustments.column_always_shown")}
+              lastShownColumnLabel=${t("adjustments.column_last_shown")}
+              columnPositionLabel=${t("adjustments.column_position")}
+              .rows=${this.entries ?? []}
+              .columns=${this.#entryColumns()}
+              .rowKey=${(entry: AdjustmentEntry) => entry.id}
+              .loading=${this.entries === undefined}
+              .loadingMessage=${t("adjustment_report.loading")}
+              .emptyMessage=${this.reasonFilter === undefined ? t("adjustment_report.none") : tableNoMatches()}
+              .noMatchesMessage=${tableNoMatches()}
+            ></wt-data-table>`
+      }
       ${
         this.entriesNext === null
           ? nothing
@@ -1191,6 +1184,7 @@ export class AdjustmentReportScreen extends LitElement {
   }
 
   override render(): TemplateResult {
+    const failure = panelReadFailure(this.loadError, this.entriesError);
     const backwards = this.#backwards();
     const report = this.report;
     const picker = (field: "from" | "to") => ({
@@ -1219,8 +1213,17 @@ export class AdjustmentReportScreen extends LitElement {
       >
       ${this.entryNotice ? html`<wt-notice duration="0" data-test="entry-address-notice">${t(this.entryNotice)}</wt-notice>` : nothing}
       ${
-        this.loadError
-          ? html`<p class="alert" role="alert" data-test="load-error">${this.loadError}</p>`
+        failure
+          ? firstReadNotice(
+              failure.unreachable ? "unreachable" : { failed: failure.message },
+              readStateCopy(currentLocale()),
+              () =>
+                Promise.all([
+                  this.loadError && this.#watchReport(this.#range()),
+                  this.entriesError && this.#watchEntries(this.#listed!),
+                ]),
+              true,
+            )
           : nothing
       }
       ${

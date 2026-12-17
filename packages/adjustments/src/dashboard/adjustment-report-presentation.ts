@@ -6,12 +6,32 @@ import type {
   AdjustmentEntry,
   AdjustmentReport,
   AdjustmentTotals,
+  AdjustmentTally,
   EntriesOf,
   PersonRef,
 } from "./client.js";
 import { entryKey } from "./adjustment-report-address.js";
 import { perLocale } from "./per-locale.js";
 import { t, tf } from "./strings.js";
+
+const NO_TALLY: AdjustmentTally = { count: 0, reduction: "0.00", cancelledNominalValue: "0.00" };
+/** The breakdowns of a person the range holds no row for. */
+export const NO_TOTALS: AdjustmentTotals = {
+  ...NO_TALLY,
+  byAction: {
+    cancel: NO_TALLY,
+    comp: NO_TALLY,
+    discount_percent: NO_TALLY,
+    discount_amount: NO_TALLY,
+  },
+  byStage: {
+    beforeFiring: NO_TALLY,
+    afterFiring: NO_TALLY,
+    afterServing: NO_TALLY,
+    billDiscount: NO_TALLY,
+  },
+  byReason: [],
+};
 
 /** Shown where a value does not apply: a guest's sales, a rate without sales, a missing note. */
 export const NONE = "—";

@@ -20,7 +20,7 @@ Bookings retries only failed reads. Departments and zones offers one retry for f
 Prep stations uses the shared loading shapes and keeps tabs available after a failed refresh.
 Venue settings, department receipt settings, Appearance, Departments and zones, the
 special-day painter and Bookings use the shared loading shapes. Bookings shows the shared empty
-sentence after the selected day has loaded. Adjustment report, Rota, Staffing month and painters,
+sentence after the selected day has loaded. Rota, Staffing month and painters,
 Hours approvals and Fiscal filing use the shared loading shapes. The Rota without active areas,
 Hours approvals and filing case history use the shared empty sentence. The catalogue's Courses, Modifiers' Used by, Units,
 Copy dishes, Add products, Translations, menu preview, Online settings and Move folder windows use
@@ -33,7 +33,8 @@ one retry when they lose the connection together. Drawer close history still sho
 during the same outage. Include it in the Sales retry in the last part and update both Sales guides.
 Cancellations and discounts uses the shared shapes and empty sentence. One retry covers the reasons
 and the bill’s discount limit without replacing an unsaved limit.
-Convert the remaining first reads and empty lists by area, including the adjustment report.
+Adjustment report keeps the list and Show more during a failed refresh. One retry covers both reads.
+Convert the remaining first reads and empty lists by area.
 Card readers, the Venue tab, Translations, the Menus editor, Box status, the Backups page, Devices, Printers, Handover intervals, Check card payments, Approvals, Email and the till's Department transfers each use one retry for reads
 that lose the box connection together. Check card payments does not while
 its SumUp comparison is open, which shows a second panel; A1799's last part gives that page one

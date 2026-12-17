@@ -141,7 +141,7 @@ describe.each(["light", "dark"] as const)("adjustment report accessibility (%s)"
 
   test("a report that could not be loaded", async () => {
     const el = await screen(theme, { getReport: vi.fn().mockRejectedValue({ code: "x" }) });
-    expect(el.shadowRoot!.querySelector('[data-test="load-error"]')).not.toBeNull();
+    expect(el.shadowRoot!.querySelector("[data-first-read-failed]")).not.toBeNull();
     await expectNoA11yViolations(host);
   });
 
