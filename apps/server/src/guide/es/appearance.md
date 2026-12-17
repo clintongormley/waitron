@@ -212,6 +212,8 @@ imprimen ningún logotipo, en lugar de uno que podría no ser el correcto.
 
 En la vista previa de **Recibos** de un departamento, las palabras fijas del ticket siguen el idioma de ticket elegido. El idioma de los controles del panel no cambia esas palabras.
 
+Si falla la vista previa, elige **Reintentar** para ver el borrador sin guardarlo. Hasta que se cargue, seguirás viendo la última vista previa disponible.
+
 Si añades un teléfono extranjero en **Recibos**, empieza con `+` y el prefijo del país,
 por ejemplo `+44 7700 900123`.
 

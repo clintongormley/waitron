@@ -30,7 +30,7 @@ Para usar **Almacenamiento compatible con S3**, introduce el nombre del bucket, 
 
 Elige los días y la hora y establece cuántas copias guardar y qué antigüedad pueden tener. Deja seleccionado **Que lo decida el servidor** si quieres hacer las copias tras el cierre y los informes del día. Después elige **Activar las copias**.
 
-Si el servidor no ha podido cargar los ajustes guardados y puedes elegir **Activar las copias**, vuelve a seleccionarlo.
+Si el aviso sobre los controles de las copias indica que el servidor no ha podido cargar los ajustes nuevos y puedes elegir **Activar las copias**, vuelve a seleccionarlo.
 
 Si puedes elegir **Waitron Cloud**, usa la conexión del servidor con Cloud. Selecciona **Todos los días** para que Cloud reciba las copias según la programación de tu local. Waitron Cloud decide cuándo caducan sus copias antiguas.
 

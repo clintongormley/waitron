@@ -18,7 +18,6 @@ export const galicianLanguageSettings = {
   "receipts.preview": "Vista previa",
   "receipts.preview_language": "Idioma da vista previa",
   "receipts.translation_warning": "Falta texto do tícket neste idioma.",
-  "receipts.preview_error": "Non se puido actualizar a vista previa.",
   "receipts.trim_too_long": "Usa como máximo {max} caracteres.",
   "receipts.language_invalid": "Escolle un dos idiomas dispoñibles.",
   "receipts.language_orders_open":

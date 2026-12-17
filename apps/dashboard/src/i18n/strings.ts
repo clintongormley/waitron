@@ -1065,7 +1065,6 @@ export const en = {
   "receipts.preview": "Preview",
   "receipts.preview_language": "Preview language",
   "receipts.translation_warning": "Some receipt text is missing in this language.",
-  "receipts.preview_error": "The preview could not be updated.",
   "receipts.trim_too_long": "Use at most {max} characters.",
   "receipts.language_invalid": "Choose one of the languages offered.",
   "receipts.language_orders_open":
@@ -6463,7 +6462,6 @@ export const es: Record<StringKey, string> = {
   "receipts.preview": "Vista previa",
   "receipts.preview_language": "Idioma de la vista previa",
   "receipts.translation_warning": "Falta texto del recibo en este idioma.",
-  "receipts.preview_error": "No se ha podido actualizar la vista previa.",
   "receipts.trim_too_long": "Usa como máximo {max} caracteres.",
   "receipts.language_invalid": "Elige uno de los idiomas ofrecidos.",
   "receipts.language_orders_open":

@@ -1,3 +1,4 @@
+import { readStateCopy } from "@waitron/ui/src/i18n/read-state-strings.js";
 import { formMessageOf } from "@waitron/ui/src/test-helpers.js";
 import { LiveData } from "@waitron/dashboard-kit";
 import { page } from "vitest/browser";
@@ -775,7 +776,9 @@ describe("stream-settings-panel: once set up", () => {
     await press(el, "test");
     await refresh(el, api, { code: "connection.failed" });
     expect(await bottomOf(el)).toBe(codeMessage("backup.stream_test_failed"));
-    expect(text(el, "[data-test=read-failure]")).toBe(codeMessage("connection.failed"));
+    expect(text(el, "[data-test=read-failure] [role=alert]")).toBe(
+      readStateCopy(currentLocale()).unreachable,
+    );
     await refresh(el, api, OFF);
     expect(q(el, "[data-test=read-failure]")).toBeNull();
     expect(await bottomOf(el)).toBe(codeMessage("backup.stream_test_failed"));
@@ -828,7 +831,7 @@ describe("stream-settings-panel: once set up", () => {
     const api = stubApi({}, ON);
     const { el } = await mount(api);
     await refresh(el, api, { code: "connection.failed" });
-    expect(text(el, "[role=alert]")).toBe(codeMessage("connection.failed"));
+    expect(text(el, "[role=alert]")).toBe(readStateCopy(currentLocale()).unreachable);
     await refresh(el, api, ON);
     expect(q(el, "[role=alert]")).toBeNull();
   });
@@ -1050,7 +1053,7 @@ describe("stream-settings-panel: once set up", () => {
       getStreamSettings: vi.fn().mockRejectedValue({ code: "authorization.not_permitted" }),
     });
     const { el } = await mount(api);
-    expect(text(el, "[role=alert]")).toBe(codeMessage("authorization.not_permitted"));
+    expect(text(el, "[data-error][role=alert]")).toBe(codeMessage("authorization.not_permitted"));
     expect(q(el, "wt-input")).toBeNull();
   });
 

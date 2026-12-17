@@ -78,7 +78,7 @@ it("an unchanged live snapshot leaves an in-flight preview current and does not 
   await new Promise<void>((resolve) => setTimeout(resolve, PREVIEW_DELAY_MS + 50));
   expect(api.previewReceiptDraft).toHaveBeenCalledTimes(1);
 });
-it("keeps the last paper when the newest preview refuses, then recovers without clearing a save refusal", async () => {
+it("keeps the last paper when the newest preview refuses, then recovers on the next edit", async () => {
   const { el, api } = await mountReceiptEditor();
   await expect.poll(() => receiptRoot(el).querySelector(".paper")?.textContent).toContain("Sample");
   api.previewReceiptDraft.mockRejectedValueOnce({ code: "server.internal" });
@@ -90,6 +90,39 @@ it("keeps the last paper when the newest preview refuses, then recovers without 
   await expect.poll(() => receiptRoot(el).querySelector("wt-form-actions")!.error).not.toBe("");
   await editReceipt(el, "footerMessage-es-ES", "Again");
   await expect.poll(() => receiptRoot(el).querySelector(".preview [role=alert]")).toBeNull();
+});
+it("retries the unchanged draft without dropping the Save refusal", async () => {
+  const { el, api } = await mountReceiptEditor();
+  const root = receiptRoot(el);
+  await expect.poll(() => root.querySelector(".paper")).toBeTruthy();
+  const width = () => root.querySelector(".preview")!.getBoundingClientRect().width;
+  const before = width();
+  api.previewReceiptDraft.mockRejectedValueOnce({ code: "server.internal" });
+  api.putDepartmentReceipt.mockRejectedValueOnce({ code: "server.internal" });
+  await editReceipt(el, "email", "draft@example.com");
+  await userEvent.click(page.elementLocator(receiptSave(el)));
+  await expect.poll(() => root.querySelector("wt-form-actions")!.error).not.toBe("");
+  await expect.poll(() => root.querySelector(".preview [role=alert]")).toBeTruthy();
+  expect(width()).toBe(before);
+  const panel = root.querySelector(".preview [data-first-read-failed]")!;
+  expect(panel.textContent).toContain("The preview could not be loaded.");
+  expect(panel.getBoundingClientRect().top).toBeLessThan(
+    root.querySelector(".paper")!.getBoundingClientRect().bottom,
+  );
+  expect(
+    Number(getComputedStyle(root.querySelector(".paper")!.closest(".read-kept-content")!).opacity),
+  ).toBeLessThan(1);
+  const savedError = root.querySelector("wt-form-actions")!.error;
+  const failedDraft = api.previewReceiptDraft.mock.lastCall;
+  api.previewReceiptDraft.mockResolvedValueOnce(preview("Retried"));
+  const retry = root.querySelector<HTMLElement>(".preview [data-first-read-retry]");
+  expect(retry).not.toBeNull();
+  retry!.click();
+  await expect.poll(() => root.querySelector(".paper")?.textContent).toContain("Retried");
+  expect(api.previewReceiptDraft.mock.lastCall).toEqual(failedDraft);
+  expect(root.querySelector("wt-form-actions")!.error).toBe(savedError);
+  expect(api.putDepartmentReceipt).toHaveBeenCalledOnce();
+  expect(root.querySelector(".preview [data-first-read-failed]")).toBeNull();
 });
 it("keeps the chosen preview language and width through typed text and passive live snapshots", async () => {
   const { el, api, app } = await mountReceiptEditor();
@@ -277,8 +310,8 @@ it("renders chosen paper dimensions and preserves the old paper after a width re
   api.previewReceiptDraft.mockRejectedValue({ code: "management.failed" });
   await chooseOption(width, "80mm");
   await expect
-    .poll(() => receiptRoot(el).querySelector(".preview [role=alert]")?.textContent)
-    .toBe(t("receipts.preview_error"));
+    .poll(() => receiptRoot(el).querySelector(".preview [role=alert]")?.textContent?.trim())
+    .toBe(t("home.preview_error"));
   expect(width.value).toBe("80mm");
   expect(receiptRoot(el).querySelector<HTMLElement>(".paper")!.style.width).toBe("30ch");
   expect(app.leave.coordinator.isDirty()).toBe(false);

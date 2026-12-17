@@ -1,3 +1,4 @@
+import { keptRead } from "@waitron/ui/src/first-read-notice.js";
 import { FirstListRead } from "../widgets/first-list-read.js";
 import {
   dashboardReadNotice,
@@ -95,6 +96,9 @@ export class DepartmentReceiptEditor extends LitElement {
         max-width: 100%;
         overflow: auto;
       }
+      .preview .read-kept {
+        contain: inline-size;
+      }
       h3,
       p {
         margin: 0;
@@ -109,13 +113,6 @@ export class DepartmentReceiptEditor extends LitElement {
       }
       .note {
         color: var(--wt-color-text-muted);
-      }
-      .error[data-local-error] {
-        contain: none;
-        overflow-wrap: inherit;
-        font-size: inherit;
-        margin: 0;
-        color: var(--wt-color-danger);
       }
     `,
   ];
@@ -158,7 +155,7 @@ export class DepartmentReceiptEditor extends LitElement {
   @state() private errors: Record<string, string> = {};
   @state() private actionError = "";
   @state() private readError: { error: unknown } | null = null;
-  @state() private previewError = "";
+  @state() private previewError: { error: unknown } | null = null;
   @state() private preview?: ReceiptPreview;
   @state() private previewLanguage = "";
   @state() private previewWidth: PrintPaperWidth | undefined;
@@ -273,7 +270,8 @@ export class DepartmentReceiptEditor extends LitElement {
     this.busy = false;
     this.#feedback.reset();
     this.errors = {};
-    this.actionError = this.previewError = "";
+    this.actionError = "";
+    this.previewError = null;
     this.readError = null;
     this.preview = this.#knownWidths = undefined;
     this.previewLanguage = "";
@@ -620,9 +618,9 @@ export class DepartmentReceiptEditor extends LitElement {
       if (generation !== this.#previewGeneration) return;
       this.preview = answer;
       this.#knownWidths = answer.paperWidths;
-      this.previewError = "";
-    } catch {
-      if (generation === this.#previewGeneration) this.previewError = t("receipts.preview_error");
+      this.previewError = null;
+    } catch (error) {
+      if (generation === this.#previewGeneration) this.previewError = { error };
     } finally {
       if (this.#previewFlight === flight) {
         this.#previewFlight = undefined;
@@ -899,8 +897,18 @@ export class DepartmentReceiptEditor extends LitElement {
                     ></wt-combobox>`
                   : nothing
               }
-              ${this.previewError ? html`<p class="error" data-local-error role="alert">${this.previewError}</p>` : nothing}
-              ${this.preview ? this.#paper.render(this.preview.preview, marks) : nothing}
+              ${keptRead(
+                this.previewError
+                  ? dashboardReadNotice(
+                      this.previewError.error,
+                      () => this.#drawPreview(this.#previewGeneration),
+                      t("home.preview_error"),
+                      false,
+                      !this.preview,
+                    )
+                  : nothing,
+                this.preview ? this.#paper.render(this.preview.preview, marks) : nothing,
+              )}
               ${paperStrut(columnsFor("80mm"))}
             </section>
           </div>`

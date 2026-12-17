@@ -161,9 +161,6 @@ export class BackupSettingsEvidenceDialog extends LitElement {
       dd {
         margin: 0;
       }
-      .error {
-        color: var(--wt-color-danger);
-      }
     `,
   ];
   @property({ type: Boolean }) open = false;
@@ -394,10 +391,7 @@ export class BackupSettingsEvidenceDialog extends LitElement {
       </p>`;
   }
   #body() {
-    if (this.failure === "refused")
-      return html`<p class="error" role="alert" data-test="evidence-refused">
-        ${t("backup_evidence.not_permitted")}
-      </p>`;
+    if (this.failure === "refused") return nothing;
     if (this.failure !== null)
       return dashboardReadNotice(
         this.failure.error,
@@ -416,7 +410,10 @@ export class BackupSettingsEvidenceDialog extends LitElement {
       }}
     >
       ${this.open ? html`<div class="body">${this.#body()}</div>` : nothing}
-      <wt-form-actions slot="footer">
+      <wt-form-actions
+        slot="footer"
+        .error=${this.failure === "refused" ? t("backup_evidence.not_permitted") : ""}
+      >
         <wt-button
           slot="cancel"
           variant="secondary"

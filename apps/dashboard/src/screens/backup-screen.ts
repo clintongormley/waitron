@@ -19,6 +19,9 @@ import {
   pageTitleStyles,
   draftScopeFor,
   FormFeedback,
+  formMessage,
+  formMessageStyles,
+  bottomMessage,
   leaveCoordinatorFor,
   saveActionState,
   submitOnEnter,
@@ -148,6 +151,7 @@ export class BackupScreen extends LitElement {
   static override styles = [
     baseStyles,
     fieldFeedbackStyles,
+    formMessageStyles,
     FirstListRead.styles,
     dashboardReadNoticeStyles,
     pageTitleStyles,
@@ -187,6 +191,13 @@ export class BackupScreen extends LitElement {
         border-radius: var(--wt-radius-md);
         display: grid;
         gap: var(--wt-space-1);
+      }
+      .status:has(+ .form-message, + [data-test="reload-failed"]) {
+        margin-block-end: 0;
+      }
+      .card > .form-message,
+      [data-test="reload-failed"] > .form-message {
+        --wt-form-message-margin: var(--wt-space-1) 0 0;
       }
       .status dt {
         color: var(--wt-color-text-muted);
@@ -249,20 +260,11 @@ export class BackupScreen extends LitElement {
       .guide {
         color: var(--wt-color-primary-text);
       }
-      .error[data-local-error] {
-        contain: none;
-        overflow-wrap: inherit;
-        font-size: inherit;
-        margin: revert;
-        color: var(--wt-color-danger);
-        margin-top: var(--wt-space-3);
-      }
     `,
   ];
 
   @property({ attribute: false }) api!: DashboardApi;
   @property({ type: Boolean }) canManage = false;
-  /** The server serves the configuration export only on a box in preparation or live. */
   @property({ attribute: false }) onboardingIntent?: "demo" | "prepare" | "live";
   readonly #queries = new QueryController(
     this,
@@ -275,35 +277,31 @@ export class BackupScreen extends LitElement {
   #writeAnswers = 0;
 
   @state() private status?: BackupStatusView;
-  @state() private errorKey: string | null = null;
-  /** Kept apart from `errorKey` so a later good read clears its own failure and never an action's. */
+  @state() private actionFailure: { code: string; action: "run" | "off" } | null = null;
+  /** Kept apart from `actionFailure` so a later good read clears its own failure and never an action's. */
   @state() private refreshError: { code: string; error: unknown } | null = null;
   readonly #statusRead = new FirstListRead(
     this,
     () => this.status === undefined && this.refreshError === null,
   );
-  readonly #reads = new BackupReadGroup(this, () => !this.status && this.refreshError?.error, {
+  readonly #reads = new BackupReadGroup(this, () => this.refreshError?.error, {
     status: () => this.#load(),
     pack: () => this.renderRoot.querySelector("dashboard-recovery-pack-card")?.retryRead(),
     stream: () => this.renderRoot.querySelector("dashboard-stream-settings")?.retryRead(),
   });
 
-  // The configure and settings forms share this draft: only ONE of them renders at a time.
   @state() private cloudOn = false;
   @state() private cloudRefused: "cloud" | "schedule" | null = null;
   @state() private folderOn = true;
   @state() private bucket: BucketChoice = "none";
   @state() private folder = "";
-  /** The server refused the folder, and it has not changed since. */
   @state() private folderRefused = false;
   @state() private folderRefusalReason = "";
   @state() private folderScratchRoot = "";
   /** Another bucket's fields. The secret lives in memory only, and is cleared once saved. */
   @state() private custom: CustomBucket = { ...EMPTY_CUSTOM };
-  /** The bucket field the server refused, until that field changes. */
   @state() private customRefused: CustomField | null = null;
   @state() private secretSentRefused = false;
-  /** The server refused to keep the saved secret for this place. */
   @state() private secretDemanded = false;
   /** A refusal naming no field the form shows, for the bottom message until the next submission;
    * `sentence` replaces the code's own message. */
@@ -323,7 +321,6 @@ export class BackupScreen extends LitElement {
   @state() private retainCount = "7";
   @state() private retainDays = "30";
   readonly #feedback = new FormFeedback(this);
-  /** The server refused the retention the boxes hold, and neither box has changed since. */
   @state() private retentionRefused = false;
 
   @state() private submitting = false;
@@ -356,7 +353,6 @@ export class BackupScreen extends LitElement {
     return { mode: this.editSettings ? "settings" : "configure", ...this.#fields() };
   }
 
-  /** Backups that are on and not being edited show no form, so there is no draft to keep. */
   get #formShown(): boolean {
     return this.editSettings || this.configureAfterApply || !this.status?.enabled;
   }
@@ -455,6 +451,7 @@ export class BackupScreen extends LitElement {
       },
     });
     this.#trackArchive();
+    this.actionFailure = null;
     void this.#load();
   }
 
@@ -482,7 +479,6 @@ export class BackupScreen extends LitElement {
 
   async #load(): Promise<void> {
     this.refreshError = null;
-    this.errorKey = null;
     const query = dashboardQuery(this.api, "getBackupStatus", []);
     try {
       await this.#queries.watch(
@@ -576,7 +572,6 @@ export class BackupScreen extends LitElement {
     return this.submitting || this.#destinationHeld || this.#policyHeld;
   }
 
-  /** Marks the form as submitted; `false` when a field fails the form's own check. */
   #checkForm(): boolean {
     this.#feedback.press();
     this.retentionRefused = false;
@@ -693,7 +688,7 @@ export class BackupScreen extends LitElement {
     if (this.#applyAction().unchanged) return;
     if (this.#saveDisabled) return;
     if (!this.#checkForm()) return;
-    this.errorKey = null;
+    this.actionFailure = null;
     this.refreshError = null;
     this.submitting = true;
     const body = this.#applyBody();
@@ -726,14 +721,15 @@ export class BackupScreen extends LitElement {
     )
       return;
     this.#disarmTurnOff();
-    this.errorKey = null;
+    this.actionFailure = null;
     this.refreshError = null;
     this.submitting = true;
     const generation = this.#generation;
     try {
       await this.api.runBackupNow();
     } catch (error) {
-      if (generation === this.#generation) this.errorKey = codeOf(error);
+      if (generation === this.#generation)
+        this.actionFailure = { code: codeOf(error), action: "run" };
     } finally {
       if (generation === this.#generation) {
         this.submitting = false;
@@ -748,7 +744,7 @@ export class BackupScreen extends LitElement {
       this.turnOffArmed = true;
       return;
     }
-    this.errorKey = null;
+    this.actionFailure = null;
     this.refreshError = null;
     this.submitting = true;
     this.#editOpenings++;
@@ -764,14 +760,13 @@ export class BackupScreen extends LitElement {
       await this.#openStoredOff(true);
     } catch (error) {
       if (generation !== this.#generation) return;
-      this.errorKey = codeOf(error);
+      this.actionFailure = { code: codeOf(error), action: "off" };
       this.turnOffArmed = false;
     } finally {
       if (generation === this.#generation) this.submitting = false;
     }
   }
 
-  /** Fills the turn-on form from the switched-off stored settings, unless the form holds a change. */
   async #openStoredOff(afterTurnOff: boolean): Promise<void> {
     const generation = this.#generation;
     const s = this.status;
@@ -801,8 +796,6 @@ export class BackupScreen extends LitElement {
     if (keepHiddenFolder && hidden !== null && !this.folderOn) this.folder = hidden;
   }
 
-  /** A write's answer is the box's state after it; a status read begun before it is taken may be
-   * older, so it is dropped. */
   #takeWriteAnswer(status: BackupStatusView): void {
     this.#writeAnswers++;
     this.#packSettingsChanged();
@@ -814,7 +807,6 @@ export class BackupScreen extends LitElement {
     this.renderRoot.querySelector("dashboard-recovery-pack-card")?.reload();
   }
 
-  /** Takes back an armed turn-off, except while the turn-off's own request is out. */
   #disarmTurnOff(): void {
     if (!this.submitting) this.turnOffArmed = false;
   }
@@ -834,7 +826,7 @@ export class BackupScreen extends LitElement {
   }
 
   #openSettings(): void {
-    this.errorKey = null;
+    this.actionFailure = null;
     this.#feedback.reset();
     this.retentionRefused = false;
     this.folderRefused = false;
@@ -849,7 +841,7 @@ export class BackupScreen extends LitElement {
     if (this.#settingsAction().unchanged) return;
     if (this.#saveDisabled) return;
     if (!this.#checkForm()) return;
-    this.errorKey = null;
+    this.actionFailure = null;
     this.refreshError = null;
     this.submitting = true;
     const body = this.#applyBody();
@@ -876,7 +868,7 @@ export class BackupScreen extends LitElement {
   async #leaveSettings(reason: "cancel" | "navigation"): Promise<void> {
     const proceed = () => {
       this.editSettings = false;
-      this.errorKey = null;
+      this.actionFailure = null;
       this.formRefusal = null;
     };
     if (this.#leave) await this.#leave.request({ scopes: [this], reason, proceed });
@@ -990,17 +982,31 @@ export class BackupScreen extends LitElement {
   override render(): TemplateResult {
     const s = this.status;
     const refresh = this.refreshError;
-    const readFailed = !s && refresh !== null && refresh.code !== "authorization.not_permitted";
-    const alertKey = this.errorKey ?? (readFailed ? null : (refresh?.code ?? null));
+    const readFailed = refresh !== null && refresh.code !== "authorization.not_permitted";
+    const alertKey = this.actionFailure?.code ?? (readFailed ? null : refresh?.code);
+    const notice =
+      readFailed && !this.#reads.hides("status")
+        ? html`<div class="card read-failed">
+            ${dashboardReadNotice(refresh.error, () => this.#load(), t("backup.status_load_error"))}
+          </div>`
+        : nothing;
+    const denied = alertKey === "authorization.not_permitted";
+    const sharedDenial = !this.actionFailure && denied && this.streamPermissionRefused;
+    const feedback =
+      alertKey && !sharedDenial
+        ? html`
+            ${formMessage(codeMessage(alertKey))}
+            ${denied && !this.streamPermissionRefused && !this.#formNeedsAdmin ? this.#adminAction() : nothing}
+          `
+        : nothing;
     return html`
       <h1 class="title">${t("backup.title")}</h1>
       <p><a class="guide" href=${guideHref("backups.overview")}>${t("backup.guide")}</a></p>
-      ${this.#reads.notice()}
+      ${this.#reads.notice()} ${s ? notice : nothing}
       ${this.canManage ? html`<div class="card recovery-pack"><dashboard-recovery-pack-card .hideReadFailure=${this.#reads.hides("pack")} @backup-read-failure=${this.#reads.listen.pack} .openRequested=${new URL(location.href).searchParams.get("recovery-pack") === "make"} .api=${this.api} .canManage=${this.canManage} @recovery-pack-make=${() => this.#disarmTurnOff()}></dashboard-recovery-pack-card></div>` : nothing}
       ${this.onboardingIntent === "prepare" || this.onboardingIntent === "live" ? this.#renderConfigurationExport() : nothing}
-      ${readFailed && !this.#reads.hides("status") ? html`<div class="card read-failed">${dashboardReadNotice(refresh!.error, () => this.#load(), t("backup.status_load_error"))}</div>` : s ? this.#renderBody(s) : refresh === null ? this.#statusRead.render() : nothing}
-      ${alertKey ? html`<p class="error" data-local-error role="alert">${codeMessage(alertKey)}</p>` : nothing}
-      ${alertKey === "authorization.not_permitted" && !this.streamPermissionRefused && !this.#formNeedsAdmin ? this.#adminAction() : nothing}
+      ${s ? this.#renderBody(s, feedback) : refresh === null ? this.#statusRead.render() : nothing}
+      ${!s ? notice : nothing} ${!s ? feedback : nothing}
       <dashboard-backup-settings-evidence
         .api=${this.api}
         .open=${this.evidenceOpen}
@@ -1015,6 +1021,7 @@ export class BackupScreen extends LitElement {
               </section>`
             : html`<dashboard-stream-settings
                   .api=${this.api}
+                  ?first-section=${!s && !this.canManage && sharedDenial}
                   .hideReadFailure=${this.#reads.hides("stream")}
                   @backup-read-failure=${this.#reads.listen.stream}
                   @stream-permission-refused=${(event: CustomEvent<{ refused: boolean }>) => (this.streamPermissionRefused = event.detail.refused)}
@@ -1094,19 +1101,21 @@ export class BackupScreen extends LitElement {
     `;
   }
 
-  #renderBody(s: BackupStatusView): TemplateResult {
+  #renderBody(s: BackupStatusView, feedback: TemplateResult | typeof nothing): TemplateResult {
     const writable = s.isPrimary;
+    const showActions = writable && s.enabled && !this.editSettings && !this.configureAfterApply;
+    const atTurnOff = showActions && this.actionFailure?.action === "off";
     return html`
       <div class="card" id="backup-body">
         ${this.#renderStatus(s)}
         ${
           this.reloadErrorCode === null
             ? nothing
-            : html`<p class="error" data-local-error role="status" data-test="reload-failed">
-                ${t("backup.reload_failed_after_save")}
-                ${this.#reloadFailedDetail(s, this.reloadErrorCode)}
-              </p>`
+            : html`<div data-test="reload-failed">
+                ${formMessage(bottomMessage(t("backup.reload_failed_after_save"), this.#reloadFailedDetail(s, this.reloadErrorCode)))}
+              </div>`
         }
+        ${atTurnOff ? nothing : feedback}
         ${
           !s.isPrimary
             ? html`<p class="hint" data-test="not-primary">${t("backup.status.not_primary")}</p>`
@@ -1115,7 +1124,7 @@ export class BackupScreen extends LitElement {
         ${writable && (!s.enabled || this.configureAfterApply) ? this.#renderConfigure() : nothing}
         ${writable && s.enabled && this.editSettings ? this.#renderEditSettings() : nothing}
         ${
-          writable && s.enabled && !this.editSettings && !this.configureAfterApply
+          showActions
             ? html` ${
                   this.canManage
                     ? html`<wt-button
@@ -1134,14 +1143,13 @@ export class BackupScreen extends LitElement {
                   @click=${() => void this.#startEdit()}
                   >${t("backup.edit.button")}</wt-button
                 >
-                ${this.#renderTurnOff()}`
+                ${atTurnOff ? feedback : nothing} ${this.#renderTurnOff()}`
             : nothing
         }
       </div>
     `;
   }
 
-  // The apply route answers a load failure as its reload code too (backup-api.ts), so the status line already says it.
   #reloadFailedDetail(s: BackupStatusView, code: string): string {
     if (code === s.loadErrorCode) return "";
     if (hasCodeMessage(code)) return codeMessage(code);
@@ -1280,7 +1288,6 @@ export class BackupScreen extends LitElement {
     `;
   }
 
-  /** One destination's own result: another destination's success is never shown as this one's. */
   #renderOutcome(r: BackupDestinationStatus | undefined): TemplateResult {
     if (r?.readErrorCode)
       return html`<span class="line stale"

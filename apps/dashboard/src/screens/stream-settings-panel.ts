@@ -124,6 +124,9 @@ export class StreamSettingsPanel extends LitElement {
         flex-direction: column;
         gap: var(--wt-space-3);
       }
+      :host([first-section]) h2 {
+        margin-top: 0;
+      }
       h2 {
         margin: var(--wt-space-6) 0 0;
         font-size: var(--wt-font-size-md);
@@ -174,9 +177,6 @@ export class StreamSettingsPanel extends LitElement {
       }
       .status-action {
         margin-block-start: var(--wt-space-2);
-      }
-      .error {
-        color: var(--wt-color-danger);
       }
       .passed {
         color: var(--wt-color-text);
@@ -268,7 +268,7 @@ export class StreamSettingsPanel extends LitElement {
         }),
       );
     }
-    this.#readReport.send(isUnreachableReadError(this.#firstReadFailure?.error));
+    this.#readReport.send(isUnreachableReadError(this.readFailure?.error));
   }
 
   override connectedCallback(): void {
@@ -495,39 +495,25 @@ export class StreamSettingsPanel extends LitElement {
     return reasonKey === undefined ? message : `${message} ${t(reasonKey)}`;
   }
 
-  /** A failed read with no settings yet to show, drawn as the failed-load panel. */
-  get #firstReadFailure(): { error: unknown } | null {
-    const failure = this.readFailure;
-    return this.settings === undefined && codeOf(failure?.error) !== "authorization.not_permitted"
-      ? failure
-      : null;
-  }
-
   override render(): TemplateResult {
     const s = this.settings;
-    const firstReadFailure = this.#firstReadFailure;
+    const failure = this.readFailure;
+    const denied = codeOf(failure?.error) === "authorization.not_permitted";
     const refusal = this.failure === null ? "" : this.#failureText(this.failure);
     return html`
       <section aria-labelledby="stream-title">
         <h2 id="stream-title">${t("stream.title")}</h2>
+        ${
+          failure && !denied && !this.hideReadFailure
+            ? html`<div data-test=${s ? "read-failure" : nothing}>
+                ${dashboardReadNotice(failure.error, () => this.retryRead(), t("stream.settings_load_error"))}
+              </div>`
+            : nothing
+        }
         <p class="hint">${t("stream.explanation")}</p>
         ${s === undefined ? nothing : this.#renderBody(s, refusal)}
-        ${refusal && !s?.isPrimary ? html`<p class="error" role="alert">${refusal}</p>` : nothing}
-        ${
-          this.readFailure === null
-            ? nothing
-            : firstReadFailure !== null
-              ? this.hideReadFailure
-                ? nothing
-                : dashboardReadNotice(
-                    firstReadFailure.error,
-                    () => this.retryRead(),
-                    t("stream.settings_load_error"),
-                  )
-              : html`<p class="error" role="alert" data-test="read-failure">
-                  ${this.#failureText(failureOf(this.readFailure.error))}
-                </p>`
-        }
+        ${!s?.isPrimary ? formMessage(refusal) : nothing}
+        ${denied ? formMessage(codeMessage("authorization.not_permitted")) : nothing}
       </section>
     `;
   }

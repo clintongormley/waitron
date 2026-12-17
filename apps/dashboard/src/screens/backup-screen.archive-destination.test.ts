@@ -276,9 +276,11 @@ describe("a write whose reload failed", () => {
     expect(api.applyBackup).toHaveBeenCalledOnce();
     const notice = q(el, "[data-test=reload-failed]");
     expect(notice).not.toBeNull();
+    expect(notice!.querySelector("[data-error]")).not.toBeNull();
+    expect(notice!.nextElementSibling).toBe(q(el, "[data-test=edit-settings]"));
     expect(text(notice!)).toContain(t("backup.reload_failed_after_save"));
     expect(text(notice!)).toContain(codeMessage("backup.archive_settings_invalid"));
-    expect(q(el, "[role=alert]:not([data-test])")).toBeNull();
+    expect(q(el, "[role=alert]:not([data-test=reload-failed] *)")).toBeNull();
     expect(q(el, "[data-test=edit-settings]")).not.toBeNull();
   });
 
@@ -309,7 +311,7 @@ describe("a write whose reload failed", () => {
       expect.objectContaining({ destinations: [{ kind: "local-fs", dir: "/mnt/usb/waitron" }] }),
     );
     expect(q(el, "[data-test=apply]")).toBeNull();
-    expect(q(el, "[role=alert]:not([data-test])")).toBeNull();
+    expect(q(el, "[role=alert]:not([data-test=reload-failed] *)")).toBeNull();
   });
 
   it("when the saved settings can't be used, shows no refusal and leaves Apply quiet", async () => {
@@ -339,7 +341,7 @@ describe("a write whose reload failed", () => {
     await el.updateComplete;
     q(el, "[data-test=apply]")!.click();
     await vi.waitFor(() => expect(q(el, "[data-test=reload-failed]")).not.toBeNull());
-    expect(q(el, "[role=alert]:not([data-test])")).toBeNull();
+    expect(q(el, "[role=alert]:not([data-test=reload-failed] *)")).toBeNull();
     const apply = q(el, "[data-test=apply]") as HTMLElementTagNameMap["wt-button"];
     expect(apply).not.toBeNull();
     await apply.updateComplete;
@@ -369,7 +371,7 @@ describe("a write whose reload failed", () => {
     q(el, "[data-test=save-settings]")!.click();
     await vi.waitFor(() => expect(q(el, "[data-test=save-settings]")).toBeNull());
     await vi.waitFor(() => expect(q(el, "[data-test=apply]")).not.toBeNull());
-    expect(q(el, "[role=alert]:not([data-test])")).toBeNull();
+    expect(q(el, "[role=alert]:not([data-test=reload-failed] *)")).toBeNull();
     const apply = q(el, "[data-test=apply]") as HTMLElementTagNameMap["wt-button"];
     await apply.updateComplete;
     expect([apply.variant, apply.disabled]).toEqual(["secondary", true]);
@@ -474,7 +476,8 @@ async function bottomOf(el: BackupScreen, test: string): Promise<string | null> 
   return actions.shadowRoot!.querySelector("[role=alert]")?.textContent ?? null;
 }
 
-const banner = (el: BackupScreen) => q(el, ".error[role=alert]");
+const banner = (el: BackupScreen) =>
+  q(el, "[data-error][role=alert]:not([data-test=reload-failed] *)");
 
 async function openConfigure(overrides: Partial<DashboardApi> = {}) {
   const { el, api } = await mount(OFF_WITH_KEY, {
@@ -1599,6 +1602,7 @@ describe("switching off", () => {
     await vi.waitFor(() =>
       expect(text(banner(el)!)).toContain(codeMessage("backup.archive_settings_unreadable")),
     );
+    expect(banner(el)!.nextElementSibling).toBe(q(el, "[data-test=turn-off]")!.parentElement);
     expect(await buttonState(el, "turn-off")).toEqual(["ghost", false]);
     await press(el, "turn-off");
     await press(el, "turn-off");

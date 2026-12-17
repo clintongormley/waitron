@@ -369,7 +369,8 @@ async function flush(el: BackupScreen): Promise<void> {
 }
 
 const q = (el: BackupScreen, sel: string) => el.shadowRoot!.querySelector<HTMLElement>(sel);
-const alertText = (el: BackupScreen) => q(el, "[role=alert]:not([data-test])")?.textContent;
+const alertText = (el: BackupScreen) =>
+  q(el, "[role=alert]:not([data-test=reload-failed] *)")?.textContent;
 const archiveAlertText = (el: BackupScreen) =>
   el
     .shadowRoot!.querySelector("[data-test=apply-actions], [data-test=settings-actions]")
@@ -509,7 +510,7 @@ describe("backup-screen", () => {
     expect(q(el, "[data-first-read-failed] [role=alert]")?.textContent?.trim()).toBe(
       readStateCopy(currentLocale()).unreachable,
     );
-    expect(q(el, "[data-local-error]")).toBeNull();
+    expect(q(el, "[data-error]")).toBeNull();
     expect(q(el, "[data-test=apply]")).toBeNull();
     const panel = q(el, "dashboard-stream-settings") as StreamSettingsPanel;
     expect(panel).not.toBeNull();
@@ -1138,7 +1139,7 @@ describe("the status watcher's read alerts", () => {
     expect(q(el, "[data-first-read-failed] [role=alert]")?.textContent?.trim()).toBe(
       t("backup.status_load_error"),
     );
-    expect(q(el, "[data-local-error]")).toBeNull();
+    expect(q(el, "[data-error]")).toBeNull();
     q(el, "[data-first-read-retry]")!.focus();
     await userEvent.keyboard("{Enter}");
     expect(getBackupStatus).toHaveBeenCalledTimes(2);
@@ -1193,7 +1194,8 @@ describe("the status watcher's read alerts", () => {
 
   describe("one failed-load panel for the reads that cannot reach the box", () => {
     const down = { code: "connection.failed" };
-    const SETTINGS_OFF = {
+    const SETTINGS_OFF: StreamSettingsView = {
+      revision: null,
       isPrimary: true,
       configured: false,
       bucket: null,
@@ -1232,6 +1234,60 @@ describe("the status watcher's read alerts", () => {
       await flush(el);
       return { api, el };
     }
+
+    it("retries failed refreshes together without repeating or losing the refused action", async () => {
+      const { el, api } = await mountReads(
+        {
+          getStreamSettings: vi.fn().mockResolvedValue(SETTINGS_OFF),
+          runBackupNow: vi.fn().mockRejectedValue({ code: "backup.run_in_progress" }),
+        },
+        ENABLED,
+      );
+      vi.mocked(api.getBackupStatus).mockRejectedValue(down);
+      vi.mocked(api.getStreamSettings).mockRejectedValue(down);
+      q(el, "[data-test=run-now]")!.click();
+      await vi.waitFor(() => expect(failedPanels(el)).toEqual([`page: ${unreachable()}`]));
+      await vi.waitFor(() => expect(api.getStreamSettings).toHaveBeenCalledTimes(2));
+      await flush(el);
+      expect(q(el, "[data-test=run-now]")!.previousElementSibling!.textContent).toBe(
+        codeMessage("backup.run_in_progress"),
+      );
+      vi.mocked(api.getBackupStatus).mockResolvedValue(ENABLED);
+      vi.mocked(api.getStreamSettings).mockResolvedValue(SETTINGS_OFF);
+      groupRetry(el)!.click();
+      await vi.waitFor(() => expect(failedPanels(el)).toEqual([]));
+      expect(api.getStreamSettings).toHaveBeenCalledTimes(3);
+      expect(api.runBackupNow).toHaveBeenCalledOnce();
+      expect(alertText(el)).toBe(codeMessage("backup.run_in_progress"));
+    });
+
+    it("keeps the settings under their own failed refresh notices when the box answers", async () => {
+      const { el, api } = await mountReads({}, ENABLED);
+      const rejected = { code: "server.internal" };
+      vi.mocked(api.getBackupStatus).mockRejectedValueOnce(rejected);
+      vi.mocked(api.getStreamSettings).mockRejectedValueOnce(rejected);
+      api.liveData.invalidate([{ type: "backup_status" }]);
+      await vi.waitFor(() =>
+        expect(failedPanels(el)).toEqual([
+          `status: ${t("backup.status_load_error")}`,
+          `stream: ${t("stream.settings_load_error")}`,
+        ]),
+      );
+      expect(q(el, ".read-failed")!.nextElementSibling).toBe(q(el, ".recovery-pack"));
+      expect(q(el, "[data-test=edit-settings]")).not.toBeNull();
+      expect(
+        panelOf(el)
+          .querySelector("h2")!
+          .nextElementSibling!.querySelector("[data-first-read-failed]"),
+      ).not.toBeNull();
+      expect(panelOf(el).querySelector("wt-input")).not.toBeNull();
+      q(el, "[data-first-read-retry]")!.click();
+      await vi.waitFor(() =>
+        expect(failedPanels(el)).toEqual([`stream: ${t("stream.settings_load_error")}`]),
+      );
+      panelOf(el).querySelector<HTMLElement>("[data-first-read-retry]")!.click();
+      await vi.waitFor(() => expect(failedPanels(el)).toEqual([]));
+    });
 
     it("puts the status's lone unreachable read in the panel at the top, keeps the bucket copy's own failure apart, and Try again reads only the status", async () => {
       const { api, el } = await mountReads({
@@ -1284,12 +1340,19 @@ describe("the status watcher's read alerts", () => {
       expect(failedPanels(el)).toEqual([`page: ${unreachable()}`]);
       q(el, "[data-test=run-now]")!.click();
       await vi.waitFor(() =>
-        expect(q(el, "[data-local-error]")?.textContent).toBe(
-          codeMessage("backup.run_in_progress"),
-        ),
+        expect(
+          q(el, "[data-test=run-now]")?.previousElementSibling?.closest("[data-error]")
+            ?.textContent,
+        ).toBe(codeMessage("backup.run_in_progress")),
       );
       await flush(el);
       expect(failedPanels(el)).toEqual([`page: ${unreachable()}`]);
+      const run = q(el, "[data-test=run-now]")!;
+      const line = run.previousElementSibling!.getBoundingClientRect();
+      expect(line.top - q(el, "[data-test=status]")!.getBoundingClientRect().bottom).toBeCloseTo(
+        16,
+      );
+      expect(run.getBoundingClientRect().top - line.bottom).toBeCloseTo(12);
       const reads = () =>
         [api.getBackupStatus, getStreamSettings, getRecoveryPackStatus].map(
           (read) => vi.mocked(read).mock.calls.length,
@@ -1302,7 +1365,9 @@ describe("the status watcher's read alerts", () => {
       await flush(el);
       expect(reads()).toEqual([status, settings + 1, pack + 1]);
       expect(failedPanels(el)).toEqual([]);
-      expect(q(el, "[data-local-error]")?.textContent).toBe(codeMessage("backup.run_in_progress"));
+      expect(
+        q(el, "[data-test=run-now]")?.previousElementSibling?.closest("[data-error]")?.textContent,
+      ).toBe(codeMessage("backup.run_in_progress"));
     });
 
     it("names the status as not loaded, never as the box out of reach, when the box answered its read with a failure", async () => {
@@ -1482,7 +1547,9 @@ describe("the status watcher's read alerts", () => {
     await flush(el);
     vi.mocked(api.getBackupStatus).mockRejectedValue({ code: "connection.failed" });
     api.liveData.invalidate([{ type: "backup_status" }]);
-    await vi.waitFor(() => expect(alertText(el)?.trim()).toBe(codeMessage("connection.failed")));
+    await vi.waitFor(() =>
+      expect(alertText(el)?.trim()).toBe(readStateCopy(currentLocale()).unreachable),
+    );
     return el;
   }
 
@@ -1513,14 +1580,14 @@ describe("the status watcher's read alerts", () => {
     api.liveData.invalidate([{ type: "backup_status" }]);
     await vi.waitFor(() => expect(api.getBackupStatus).toHaveBeenCalledTimes(readsBeforeApply + 1));
     await flush(el);
-    expect(alertText(el)?.trim()).toBe(codeMessage("connection.failed"));
+    expect(alertText(el)?.trim()).toBe(readStateCopy(currentLocale()).unreachable);
   });
 
   async function enterEditAfterAFailedRead(api: DashboardApi): Promise<BackupScreen> {
     const el = await mountThenFailARead(api);
     q(el, "[data-test=edit-settings]")!.click();
     await vi.waitFor(() => expect(q(el, "[data-test=save-settings]")).not.toBeNull());
-    expect(alertText(el)?.trim()).toBe(codeMessage("connection.failed"));
+    expect(alertText(el)?.trim()).toBe(readStateCopy(currentLocale()).unreachable);
     return el;
   }
 
@@ -1548,7 +1615,7 @@ describe("the status watcher's read alerts", () => {
     api.liveData.invalidate([{ type: "backup_status" }]);
     await vi.waitFor(() => expect(api.getBackupStatus).toHaveBeenCalledTimes(readsBeforeSave + 1));
     await flush(el);
-    expect(alertText(el)?.trim()).toBe(codeMessage("connection.failed"));
+    expect(alertText(el)?.trim()).toBe(readStateCopy(currentLocale()).unreachable);
   });
 
   it("keeps the failed-read alert through Edit and Cancel edit", async () => {
@@ -1557,7 +1624,7 @@ describe("the status watcher's read alerts", () => {
 
     q(el, "[data-test=cancel-edit]")!.click();
     await el.updateComplete;
-    expect(alertText(el)?.trim()).toBe(codeMessage("connection.failed"));
+    expect(alertText(el)?.trim()).toBe(readStateCopy(currentLocale()).unreachable);
   });
 });
 
@@ -2876,6 +2943,15 @@ it("offers one administrator sign-in for permission refusals", async () => {
   await flush(el);
   const buttons = el.shadowRoot!.querySelectorAll<HTMLElement>("[data-test=backup-admin-sign-in]");
   expect(buttons).toHaveLength(1);
+  expect(q(el, ".form-message")).toBeNull();
+  const heading = q(el, "dashboard-stream-settings")!.shadowRoot!.querySelector("h2")!;
+  expect(
+    heading.getBoundingClientRect().top -
+      q(el, ".guide")!.parentElement!.getBoundingClientRect().bottom,
+  ).toBeLessThanOrEqual(24);
+  expect(
+    q(el, "dashboard-stream-settings")!.shadowRoot!.querySelector(".form-message")?.textContent,
+  ).toBe(codeMessage("authorization.not_permitted"));
   expect(buttons[0]!.textContent!.trim()).toBe(t("staff.sign_in_as_admin"));
   const heard = vi.fn();
   document.body.addEventListener("admin-sign-in", heard);
@@ -2885,6 +2961,28 @@ it("offers one administrator sign-in for permission refusals", async () => {
   } finally {
     document.body.removeEventListener("admin-sign-in", heard);
   }
+});
+
+it("keeps a refused Turn off beside its button when continuous copy also refuses permission", async () => {
+  const denied = { code: "authorization.not_permitted", params: { permission: "system.manage" } };
+  const api = stubApi(
+    {
+      getStreamSettings: vi.fn().mockRejectedValue(denied),
+      disableBackup: vi.fn().mockRejectedValue(denied),
+    },
+    ENABLED,
+  );
+  const { el } = await mountWidget<BackupScreen>("dashboard-backup-screen", { api });
+  await flush(el);
+  q(el, "[data-test=turn-off]")!.click();
+  await flush(el);
+  q(el, "[data-test=turn-off]")!.click();
+  await flush(el);
+  expect(api.disableBackup).toHaveBeenCalledOnce();
+  expect(
+    q(el, ".turn-off-actions")!.previousElementSibling?.closest("[data-error]")?.textContent,
+  ).toBe(codeMessage(denied.code));
+  expect(el.shadowRoot!.querySelectorAll("[data-test=backup-admin-sign-in]")).toHaveLength(1);
 });
 
 it("offers administrator sign-in when only the stream panel refuses permission", async () => {
