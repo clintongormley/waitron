@@ -205,8 +205,7 @@ torna a obrir la pàgina i comprova el resultat.
 ## Com alliberar espai al servidor {#free-space}
 
 A **Espai al disc**, el botó **Allibera** indica quant espai pots recuperar abans de prémer-lo,
-per exemple **Allibera 120 MB**. Quan gairebé no queda res per eliminar, hi diu **No hi ha res
-per alliberar** i no el pots prémer.
+per exemple **Allibera 120 MB**. Quan gairebé no queda res per eliminar, hi diu **No hi ha res per alliberar** i no el pots prémer.
 
 **Allibera** només elimina fitxers que el servidor ja no necessita.
 
@@ -283,8 +282,8 @@ Amb el permís **Gestiona els servidors**, que els administradors tenen per defe
 el rellotge des del teu dispositiu o autoritzar l’ajust en una caixa. Mentre l’arrencada espera
 la confirmació de l’hora, el personal també la pot confirmar des d’una caixa.
 
-Si el rellotge marca una data anterior al 28 d’octubre de 2024, les caixes avisen que no es
-poden registrar vendes perquè l’hora del servidor és incorrecta. La campana també ho indica
+Si el rellotge marca una data anterior al 28 d’octubre de 2024, les caixes mostren
+**No es poden registrar vendes perquè l’hora del servidor és incorrecta**. La campana també ho indica
 amb la data que marca el servidor. En aquest cas cal corregir l’hora abans de poder confirmar-la.
 
 Si funciona el [servei d’hora](box-status.md#clock-service), ajusta el rellotge quan contacta
@@ -300,8 +299,8 @@ la del dispositiu.
   utilitzar l’hora del dispositiu. Prem **Fes servir aquesta hora**. El servidor adopta l’hora
   del dispositiu i es reprenen els cobraments. Veuràs **S’ha posat en hora el rellotge del servidor.**
   El servidor només pot fer aquest ajust quan no està sincronitzat per internet.
-- En cas contrari, si el servidor no pot comprovar que la diferència sigui d’un minut com a
-  màxim, només pots triar **Tanca**. El temps que triga a arribar la resposta pot fer que això
+- Si veus **El servidor no ha pogut comprovar que la diferència amb el rellotge d’aquest
+  dispositiu sigui d’un minut com a màxim.** només pots triar **Tanca**. El temps que triga a arribar la resposta pot fer que això
   passi fins i tot si falta poc per al minut. Si els cobraments
   [esperen la confirmació de l’hora](box-status.md#clock-waiting) i el component que consulta
   l’hora d’internet no respon, la finestra indica que no es pot corregir l’hora fins que respongui.
@@ -312,13 +311,18 @@ sessió per continuar.** Un avanç més petit redueix en la mateixa mesura el te
 una sessió sense activitat. Si s’endarrereix mitja hora o menys, les sessions continuen obertes.
 Els dispositius del punt de venda mantenen la sessió.
 
-Si el servidor rebutja l’ajust, veuràs el motiu sobre els botons. Si el servei que ajusta el
-rellotge no respon, el servei d’hora encara el pot corregir si té internet. Si l’hora ha
+Si el servidor rebutja l’ajust, veuràs el motiu sobre els botons.
+Per exemple, si el servei no respon, veuràs aquest missatge.
+
+**Aquest servidor no pot ajustar el seu rellotge perquè el servei que ho fa no respon. Si té
+connexió a internet, pot ser que el servei d’hora encara corregeixi el rellotge tot sol.**
+
+Si l’hora ha
 canviat durant la comprovació o encara no s’ha acabat de desar l’últim canvi, tanca la finestra
 i torna a comprovar-la.
 
 Comprova abans l’hora del mòbil o l’ordinador. El servidor es refia del teu dispositiu.
-A la pantalla del servidor tots dos rellotges són el mateix i el servidor rebutja l’ajust.
+A la pantalla del servidor, en canvi, veuràs **Aquesta pantalla és del mateix servidor i mostra l’hora del seu propi rellotge.**
 
 Cada vegada que el servidor ajusta el rellotge, la campana indica l’hora anterior, la nova i
 la diferència, per exemple un avanç de dos dies i tres hores. El servidor envia un
@@ -466,7 +470,7 @@ Cada ajust del rellotge té el seu correu. Si se’n fa un altre en menys d’un
 avís queda resolt. Un cop resolt, si el servidor de correu rebutja definitivament l’adreça
 d’un responsable, no es torna a intentar l’enviament a aquella persona. Si el servidor es
 reinicia durant el minut abans que el correu entri a la cua, es perd el correu. L’avís queda
-a **Avisos**, entre els avisos resolts.
+a **Avisos**, a la pestanya **Resolts**.
 
 Amb una data anterior al 28 d’octubre de 2024, el servidor normalment no pot enviar el correu
 perquè no pot comprovar el certificat del servidor de correu.
