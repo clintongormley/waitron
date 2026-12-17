@@ -4921,10 +4921,17 @@ it("saves a second name, and its box answers Enter, Esc and leaving it, while an
   expect(el.shadowRoot!.querySelector('[role="alert"]')).toBeNull();
 });
 
-it.each(["typed blur", "blank blur", "Escape", "Escape then switch"])(
+it.each(["typed blur", "blank blur", "Escape", "Escape after switch", "Escape then switch"])(
   "keeps a late name refusal above the table when the newer name box ends by %s",
   async (exit) => {
     const el = await mountBrowser();
+    if (exit === "Escape after switch") {
+      el.api.setProductAvailability = vi
+        .fn()
+        .mockRejectedValue({ code: "authorization.not_permitted" });
+      await userEvent.click(await availabilitySwitch(el, "bread"));
+      await vi.waitFor(() => expect(availabilityBanner(el)?.message).toContain("Bread"));
+    }
     let refuse!: (reason: unknown) => void;
     vi.mocked(el.api.createCategory).mockImplementationOnce(
       () =>
@@ -4953,6 +4960,11 @@ it.each(["typed blur", "blank blur", "Escape", "Escape then switch"])(
       expect(el.api.updateCategory).toHaveBeenCalledExactlyOnceWith("f", { name: "Fresh" });
     else expect(el.api.createCategory).toHaveBeenCalledOnce();
     expect(panel()?.message).toBe(codeMessage("category.invalid"));
+    if (exit === "Escape after switch") {
+      await userEvent.click(panel()!.shadowRoot!.querySelector("wt-icon-button")!);
+      expect(panel()).toBeNull();
+      return;
+    }
     if (exit === "Escape then switch") {
       el.api.setProductAvailability = vi
         .fn()
@@ -6692,6 +6704,9 @@ it("names a variant keeping its own rate, even one equal to its product's, and s
 
 it("names a deleted product, refreshes the list and keeps the selection when the change is refused", async () => {
   const { el, api } = await mountTakeawayVat();
+  api.setProductAvailability.mockRejectedValueOnce({ code: "authorization.not_permitted" });
+  await userEvent.click(await availabilitySwitch(el, "bread"));
+  await vi.waitFor(() => expect(availabilityBanner(el)?.message).toContain("Bread"));
   api.scheduleTakeawayVatRates.mockRejectedValueOnce({
     code: "product.deleted",
     params: { productId: "bread" },
@@ -6705,6 +6720,8 @@ it("names a deleted product, refreshes the list and keeps the selection when the
   expect(api.liveData.invalidate).toHaveBeenCalledExactlyOnceWith([{ type: "products" }]);
   expect(vat.open).toBe(false);
   expect(count(el)).toBe("1 selected");
+  await userEvent.click(availabilityBanner(el)!.shadowRoot!.querySelector("wt-icon-button")!);
+  expect(availabilityBanner(el)).toBeNull();
 });
 
 it("keeps the dialog open with the clock's own words while the box waits for its time", async () => {

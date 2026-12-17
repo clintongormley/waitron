@@ -257,6 +257,8 @@ export class ProductBrowser extends LitElement {
     }
     if (!this.#hasRowsToActOn) this.selecting = false;
     if (changed.has("search")) this.hiddenSave = null;
+    if (!this.operation && !this.colorTarget && this.#actionNotice)
+      this.#availabilityRefusals.clear();
     if (this.operation === null) this.#releaseOperation();
     else if (!this.#operationScope) {
       this.#operationLeave = leaveCoordinatorFor(this);
