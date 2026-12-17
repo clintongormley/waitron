@@ -1,3 +1,4 @@
+import { readStateCopy } from "@waitron/ui/src/i18n/read-state-strings.js";
 import { page, userEvent } from "vitest/browser";
 import type { WtBanner } from "@waitron/ui/src/components/wt-banner.js";
 import { LiveData } from "@waitron/dashboard-kit";
@@ -359,10 +360,11 @@ describe("bookings-screen", () => {
       api: stubApi({ listBookings }),
     });
     const root = el.shadowRoot!;
-    await expect.poll(() => root.querySelector("[role=alert]")).not.toBeNull();
+    await expect.poll(() => root.querySelector("[data-first-read-failed]")).not.toBeNull();
     const picker = root.querySelector("wt-input")!;
     picker.dispatchEvent(new CustomEvent("wt-change", { detail: { value: "2026-08-21" } }));
     await expect.poll(() => root.querySelector("[data-test=edit-bk-next]")).not.toBeNull();
+    expect(root.querySelector("[data-first-read-failed]")).toBeNull();
     await click(el, "edit-bk-next");
     await expect.poll(() => form(el).booking?.id).toBe("bk-next");
     await form(el).shadowRoot!.querySelector("wt-modal")!.requestClose("cancel");
@@ -376,8 +378,8 @@ describe("bookings-screen", () => {
     const api = stubApi({ listBookings: vi.fn().mockRejectedValue({ code: "server.internal" }) });
     const { el } = await mountWidget<BookingsScreen>("dashboard-bookings-screen", { api });
     await expect
-      .poll(() => el.shadowRoot!.querySelector("p[role=alert]")?.textContent)
-      .toBe(codeMessage("server.internal", "es-ES"));
+      .poll(() => el.shadowRoot!.querySelector("[data-first-read-failed]")?.textContent)
+      .toContain(t("booking.load_failed"));
     expect(location.pathname).toBe("/bookings");
   });
 
@@ -415,7 +417,7 @@ describe("bookings-screen", () => {
     const { el } = await mountWidget<BookingsScreen>("dashboard-bookings-screen", { api });
     await expect
       .poll(() => el.shadowRoot!.querySelector("[role=alert]")?.textContent)
-      .toContain(codeMessage("server.internal"));
+      .toContain(t("booking.load_failed"));
     expect(location.pathname).toBe(address);
     expect(form(el).open).toBe(false);
     liveData.invalidate([{ type: "bookings", id: "bk-late" }]);
@@ -480,14 +482,35 @@ describe("bookings-screen", () => {
     const { el } = await mountWidget<BookingsScreen>("dashboard-bookings-screen", { api });
     await flush(el);
     const alert = el.shadowRoot!.querySelector("[role=alert]")!;
-    expect(alert.textContent).toContain(codeMessage("server.internal", "es-ES"));
+    expect(alert.textContent).toContain(t("booking.load_failed"));
     await click(el, "add-booking");
     expect(form(el).open).toBe(true);
     await form(el).shadowRoot!.querySelector("wt-modal")!.requestClose("cancel");
     await expect.poll(() => form(el).open).toBe(false);
     expect(el.shadowRoot!.querySelector("[role=alert]")?.textContent ?? "").toContain(
-      codeMessage("server.internal", "es-ES"),
+      t("booking.load_failed"),
     );
+  });
+
+  it("retries both failed reads from a single panel", async () => {
+    const api = stubApi({
+      listBookings: vi
+        .fn()
+        .mockRejectedValueOnce({ code: "connection.failed" })
+        .mockResolvedValue(BOOKINGS),
+      listTables: vi
+        .fn()
+        .mockRejectedValueOnce({ code: "connection.failed" })
+        .mockResolvedValue(TABLES),
+    });
+    const { el } = await mountWidget<BookingsScreen>("dashboard-bookings-screen", { api });
+    await flush(el);
+    const root = el.shadowRoot!;
+    expect(root.querySelectorAll("[data-first-read-retry]")).toHaveLength(1);
+    root.querySelector<HTMLElement>("[data-first-read-retry]")!.click();
+    await expect.poll(() => root.querySelectorAll("[data-test=row]").length).toBe(2);
+    expect(api.listTables).toHaveBeenCalledTimes(2);
+    expect(root.querySelector("[data-first-read-failed]")).toBeNull();
   });
 
   it("surfaces a table-load failure even when the bookings load succeeds", async () => {
@@ -499,7 +522,7 @@ describe("bookings-screen", () => {
     await flush(el);
     const alert = el.shadowRoot!.querySelector("[role=alert]");
     expect(alert).not.toBeNull();
-    expect(alert!.textContent).toContain(codeMessage("server.internal", "es-ES"));
+    expect(alert!.textContent).toContain(t("booking.tables_load_failed"));
   });
 
   it("opens the create form and, on create-booking, creates then closes and reloads", async () => {
@@ -1037,7 +1060,8 @@ describe("bookings-screen", () => {
       await click(el, button);
       await vi.waitFor(() => expect(api.listBookings).toHaveBeenCalledTimes(2));
       await flush(el);
-      expect(el.shadowRoot!.querySelector("[role=alert]")!.textContent).toContain(
+      expect(el.shadowRoot!.querySelector(".read-kept > [data-first-read-failed]")).not.toBeNull();
+      expect(el.shadowRoot!.querySelector("p.error[role=alert]")!.textContent).toContain(
         codeMessage("booking.invalid_transition", "es-ES"),
       );
     },
@@ -1318,7 +1342,7 @@ it("clears a failed load's message once the server answers again", async () => {
   const { el } = await mountWidget<BookingsScreen>("dashboard-bookings-screen", { api });
   await vi.waitFor(() =>
     expect(el.shadowRoot!.querySelector("[role=alert]")?.textContent).toContain(
-      codeMessage("connection.failed", "es-ES"),
+      readStateCopy("es-ES").unreachable,
     ),
   );
   vi.mocked(api.listBookings).mockResolvedValue(BOOKINGS);
@@ -1391,7 +1415,7 @@ it.each([
     await act(el);
     await vi.waitFor(() =>
       expect(el.shadowRoot!.querySelector("[role=alert]")?.textContent).toContain(
-        codeMessage("connection.failed", "es-ES"),
+        readStateCopy("es-ES").unreachable,
       ),
     );
     vi.mocked(api.listBookings).mockResolvedValue(BOOKINGS);

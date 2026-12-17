@@ -2,6 +2,7 @@ import { QUERY_DEPENDENCIES } from "./live-queries.js";
 import {
   subscribeLocale,
   QueryController,
+  readFailure,
   type DashboardModuleContext,
 } from "@waitron/dashboard-kit";
 import { LitElement, type TemplateResult, css, html, nothing } from "lit";
@@ -23,7 +24,8 @@ import { emptyReadMessage, emptyReadMessageStyles } from "@waitron/ui/src/empty-
 import { watchFirstRead, type FirstReadView } from "@waitron/ui/src/first-read.js";
 import {
   firstReadNotice,
-  firstReadNoticeBaseStyles,
+  firstReadNoticeStyles,
+  keptRead,
   listReadShapes,
 } from "@waitron/ui/src/first-read-notice.js";
 import { readStateCopy } from "@waitron/ui/src/i18n/read-state-strings.js";
@@ -118,7 +120,7 @@ export class BookingsScreen extends LitElement {
     pageTitleStyles,
     phoneRowLayoutStyles,
     emptyReadMessageStyles,
-    firstReadNoticeBaseStyles,
+    firstReadNoticeStyles,
     ListRefusalActions.styles,
     bookingsScreenStyles,
     css`
@@ -143,9 +145,8 @@ export class BookingsScreen extends LitElement {
   readonly #queries = new QueryController(
     this,
     () => this.api.liveData,
-    (error) => this.#showReadError(error),
     () => {
-      if (this.#readErrorShown) this.#showError(null);
+      if (this.bookingsDate !== this.date) this.#listRefusal.clear();
     },
   );
 
@@ -182,8 +183,6 @@ export class BookingsScreen extends LitElement {
   @state() private emailBusy = false;
   @state() private emailRefusal?: EmailDialogRefusal;
   #emailOpening = 0;
-  /** Whether `errorKey` is a read's failure, the only message the reads' recovery may clear. */
-  #readErrorShown = false;
   // Single-flight, so a double-fired event makes at most one call.
   @state() private busy = false;
 
@@ -205,11 +204,6 @@ export class BookingsScreen extends LitElement {
     this.firstRead = "quiet";
   }
 
-  #showError(code: string | null, fromRead = false): void {
-    this.errorKey = code;
-    this.#readErrorShown = fromRead;
-  }
-
   #showSaveRefusal(error: unknown): void {
     const code = codeOf(error);
     const params = (
@@ -226,17 +220,12 @@ export class BookingsScreen extends LitElement {
     } else this.formRefusal = code;
   }
 
-  /** A read's failure never replaces an action's message. */
-  #showReadError(error: unknown): void {
-    if (this.errorKey === null || this.#readErrorShown) {
-      if (this.bookingsDate !== this.date) this.#listRefusal.clear();
-      this.#showError(codeOf(error), true);
-    }
-  }
-
-  /** Bookings load first because `#load()` clears `errorKey`, which would hide a table-load failure. */
   async #init(): Promise<void> {
     await this.#load();
+    await this.#watchTables();
+  }
+
+  async #watchTables(): Promise<void> {
     try {
       let initial = true;
       await this.#queries.watch(
@@ -256,31 +245,22 @@ export class BookingsScreen extends LitElement {
           this.#keepSeatTableOffered();
         },
       );
-    } catch (error) {
-      this.#showReadError(error);
+    } catch {
+      // QueryController keeps the failure for the panel.
     }
   }
 
-  async #load(): Promise<void> {
-    this.#showError(null);
-    try {
-      await this.#observeBookings();
-    } catch (error) {
-      this.#showReadError(error);
-    }
-  }
-
-  /** Throws, so the mutation's own catch shows a reload failure. */
-  async #reload(): Promise<void> {
-    await this.#observeBookings();
+  #load(): Promise<void> {
+    this.errorKey = null;
+    this.#queries.release("bookings");
+    return this.#reload();
   }
 
   #rereadIfStatusChanged(error: unknown): void {
-    if (codeOf(error) === "booking.invalid_transition")
-      void this.#reload().catch((e: unknown) => this.#showReadError(e));
+    if (codeOf(error) === "booking.invalid_transition") void this.#reload();
   }
 
-  async #observeBookings(): Promise<void> {
+  async #reload(): Promise<void> {
     const date = this.date;
     this.#clearFirstRead();
     const stop =
@@ -307,6 +287,7 @@ export class BookingsScreen extends LitElement {
           this.#resolveAddress();
         },
       )
+      .catch(() => undefined)
       .finally(() => {
         if (stop && this.#stopFirstRead === stop) this.#clearFirstRead();
       });
@@ -377,7 +358,7 @@ export class BookingsScreen extends LitElement {
 
   #openForm(booking: Booking | null = null): void {
     this.#listRefusal.clear();
-    if (booking || !this.#readErrorShown) this.#showError(null);
+    this.errorKey = null;
     this.tableRefusal = null;
     this.formRefusal = null;
     this.editingBooking = booking;
@@ -411,18 +392,15 @@ export class BookingsScreen extends LitElement {
     if (this.busy) return;
     const write = this.shadowRoot!.querySelector("dashboard-booking-form")!.writeCompletion();
     this.busy = true;
-    if (!this.#readErrorShown) this.#showError(null);
+    this.errorKey = null;
     this.tableRefusal = null;
     this.formRefusal = null;
-    let written = false;
     try {
       await this.api.createBooking(event.detail);
-      written = true;
       if (write.succeeded()) this.formOpen = false;
       await this.#reload();
     } catch (error) {
-      if (written) this.#showReadError(error);
-      else if (write.isCurrent()) this.#showSaveRefusal(error);
+      if (write.isCurrent()) this.#showSaveRefusal(error);
     } finally {
       this.busy = false;
     }
@@ -433,21 +411,16 @@ export class BookingsScreen extends LitElement {
     if (this.busy) return;
     const write = this.shadowRoot!.querySelector("dashboard-booking-form")!.writeCompletion();
     this.busy = true;
-    this.#showError(null);
+    this.errorKey = null;
     this.tableRefusal = null;
     this.formRefusal = null;
-    let written = false;
     try {
       await this.api.updateBooking(event.detail.id, event.detail.patch);
-      written = true;
       if (write.succeeded()) this.#closeForm();
       await this.#reload();
     } catch (error) {
-      if (written) this.#showReadError(error);
-      else {
-        if (write.isCurrent()) this.#showSaveRefusal(error);
-        this.#rereadIfStatusChanged(error);
-      }
+      if (write.isCurrent()) this.#showSaveRefusal(error);
+      this.#rereadIfStatusChanged(error);
     } finally {
       this.busy = false;
     }
@@ -463,10 +436,10 @@ export class BookingsScreen extends LitElement {
     }
     if (this.tables.length === 0) {
       this.seatingId = null;
-      this.#showError("booking.table_required");
+      this.errorKey = "booking.table_required";
       return;
     }
-    this.#showError(null);
+    this.errorKey = null;
     this.seatingId = b.id;
     this.seatTableId = this.tables[0]!.id;
   }
@@ -478,7 +451,7 @@ export class BookingsScreen extends LitElement {
     const [first] = this.tables;
     if (first === undefined) {
       this.seatingId = null;
-      this.#showError("booking.table_required");
+      this.errorKey = "booking.table_required";
     } else this.seatTableId = first.id;
   }
 
@@ -489,21 +462,16 @@ export class BookingsScreen extends LitElement {
   async #seat(id: string, tableId?: string): Promise<void> {
     if (this.busy) return;
     this.busy = true;
-    this.#showError(null);
-    let written = false;
+    this.errorKey = null;
     try {
       await (tableId === undefined
         ? this.api.seatBooking(id)
         : this.api.seatBooking(id, { tableId }));
-      written = true;
       this.seatingId = null;
       await this.#reload();
     } catch (error) {
-      if (written) this.#showReadError(error);
-      else {
-        this.#showError(codeOf(error));
-        this.#rereadIfStatusChanged(error);
-      }
+      this.errorKey = codeOf(error);
+      this.#rereadIfStatusChanged(error);
     } finally {
       this.busy = false;
     }
@@ -513,18 +481,13 @@ export class BookingsScreen extends LitElement {
     this.#listRefusal.clear();
     if (this.busy) return;
     this.busy = true;
-    this.#showError(null);
-    let written = false;
+    this.errorKey = null;
     try {
       await op(id);
-      written = true;
       await this.#reload();
     } catch (error) {
-      if (written) this.#showReadError(error);
-      else {
-        this.#showError(codeOf(error));
-        this.#rereadIfStatusChanged(error);
-      }
+      this.errorKey = codeOf(error);
+      this.#rereadIfStatusChanged(error);
     } finally {
       this.busy = false;
     }
@@ -532,7 +495,7 @@ export class BookingsScreen extends LitElement {
 
   #openPayment(b: Booking): void {
     this.#listRefusal.clear();
-    this.#showError(null);
+    this.errorKey = null;
     this.paymentRefusal = null;
     this.paymentBooking = b;
     this.paymentOpen = true;
@@ -545,20 +508,15 @@ export class BookingsScreen extends LitElement {
       "dashboard-booking-payment-dialog",
     )!.writeCompletion();
     this.busy = true;
-    this.#showError(null);
+    this.errorKey = null;
     this.paymentRefusal = null;
-    let written = false;
     try {
       await this.api.recordBookingPayment(event.detail.bookingId, event.detail.body);
-      written = true;
       if (write.succeeded()) this.paymentOpen = false;
       await this.#reload();
     } catch (error) {
-      if (written) this.#showReadError(error);
-      else {
-        if (write.isCurrent()) this.paymentRefusal = refusalOf(error);
-        this.#rereadIfStatusChanged(error);
-      }
+      if (write.isCurrent()) this.paymentRefusal = refusalOf(error);
+      this.#rereadIfStatusChanged(error);
     } finally {
       this.busy = false;
     }
@@ -832,7 +790,7 @@ export class BookingsScreen extends LitElement {
       .dismissible=${!this.busy}
       @wt-close=${() => {
         this.seatingId = null;
-        this.#showError(null);
+        this.errorKey = null;
       }}
     >
       ${this.#seatPicker(booking.id)}
@@ -873,6 +831,23 @@ export class BookingsScreen extends LitElement {
     </div>`;
   }
 
+  #readPanel(inline: boolean) {
+    const day = this.#queries.failure("bookings");
+    const tables = this.#queries.failure("tables");
+    const failure = day ?? tables;
+    if (!failure) return nothing;
+    const { message, unreachable } = readFailure(
+      failure.error,
+      t(day ? "booking.load_failed" : "booking.tables_load_failed"),
+    );
+    return firstReadNotice(
+      unreachable ? "unreachable" : { failed: message },
+      readStateCopy(currentLocale()),
+      () => Promise.all([day && this.#reload(), tables && this.#watchTables()]),
+      inline,
+    );
+  }
+
   override render(): TemplateResult {
     const linkRefusal =
       this.linkRefusal === "missing"
@@ -904,26 +879,29 @@ export class BookingsScreen extends LitElement {
       ></wt-input>
 
       ${this.#listRefusal.render(linkRefusal, t("action.close"))}
-      <div class="list">
-        ${
-          answered
-            ? ordered.length > 0
-              ? this.#layout.narrow === undefined
-                ? nothing
-                : this.#layout.narrow
-                  ? this.#phoneList(ordered)
-                  : ordered.map((b) => this.#renderRow(b))
-              : html`<wt-card data-test="no-bookings"
-                  >${emptyReadMessage(t("booking.empty"))}</wt-card
-                >`
-            : this.#stopFirstRead
-              ? html`<div class=${this.firstRead === "quiet" ? "" : "first-content-read"}>
-                  ${this.firstRead === "quiet" ? nothing : listReadShapes()}
-                  ${firstReadNotice(this.firstRead, readStateCopy(currentLocale()))}
-                </div>`
-              : nothing
-        }
-      </div>
+      ${keptRead(
+        this.#readPanel(!ordered.length),
+        html`<div class="list">
+          ${
+            answered
+              ? ordered.length > 0
+                ? this.#layout.narrow === undefined
+                  ? nothing
+                  : this.#layout.narrow
+                    ? this.#phoneList(ordered)
+                    : ordered.map((b) => this.#renderRow(b))
+                : html`<wt-card data-test="no-bookings"
+                    >${emptyReadMessage(t("booking.empty"))}</wt-card
+                  >`
+              : this.#stopFirstRead && !this.#queries.failing("bookings")
+                ? html`<div class=${this.firstRead === "quiet" ? "" : "first-content-read"}>
+                    ${this.firstRead === "quiet" ? nothing : listReadShapes()}
+                    ${firstReadNotice(this.firstRead, readStateCopy(currentLocale()))}
+                  </div>`
+                : nothing
+          }
+        </div>`,
+      )}
       ${
         phoneSeating
           ? this.#phoneSeatDialog(phoneSeating)
