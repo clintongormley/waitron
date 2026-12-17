@@ -2048,6 +2048,7 @@ it("reports a failed lookup in the preview and shows the uses after Try again", 
   await userEvent.keyboard("{Enter}");
   await vi.waitFor(() => expect(deepActiveElement()).toBe(modal.shadowRoot!.querySelector("h2")));
   await vi.waitFor(() => expect(usesShown()).toEqual([["Toast", "/products/product/toast"]]));
+  expect(client.listImages).toHaveBeenCalledOnce();
   expect(client.getImage).toHaveBeenCalledTimes(2);
   expect(client.getImage).toHaveBeenLastCalledWith("one");
   expect(modal.querySelector(".uses [role=alert]")).toBeNull();
@@ -2553,24 +2554,29 @@ it("retries only the editor's uses, keeping the draft and returning focus to the
   expect(client.updateImage).not.toHaveBeenCalled();
 });
 
-it("offers one retry in the viewer when the library and Uses both lose the connection", async () => {
-  const liveData = new LiveData();
-  const background = api();
-  const client = Object.assign(api(), { background, liveData });
-  await mount(client);
-  const offline = { code: "connection.failed" };
-  background.listImages.mockRejectedValueOnce(offline);
-  liveData.invalidate([{ type: "media_images" }]);
-  const retries = () => el.shadowRoot!.querySelectorAll("[data-first-read-retry]");
-  await vi.waitFor(() => expect(retries()).toHaveLength(1));
-  client.getImage.mockRejectedValueOnce(offline);
-  thumbnail().click();
-  const modal = await openedViewer();
-  await vi.waitFor(() => expect(modal.querySelector("[data-first-read-retry]")).not.toBeNull());
-  expect(retries()).toHaveLength(1);
-  click("wt-modal [data-first-read-retry]");
-  await vi.waitFor(() => expect(modal.querySelector(".empty-read-message")).not.toBeNull());
-  expect(client.listImages).toHaveBeenCalledTimes(2);
-  expect(client.getImage).toHaveBeenCalledTimes(2);
-  expect(retries()).toHaveLength(0);
-});
+it.each(["viewer", "editor"])(
+  "offers one retry in the %s when the library and Uses both lose the connection",
+  async (windowName) => {
+    const liveData = new LiveData();
+    const background = api();
+    const client = Object.assign(api(), { background, liveData });
+    await mount(client);
+    const offline = { code: "connection.failed" };
+    background.listImages.mockRejectedValueOnce(offline);
+    liveData.invalidate([{ type: "media_images" }]);
+    const retries = () => el.shadowRoot!.querySelectorAll("[data-first-read-retry]");
+    await vi.waitFor(() => expect(retries()).toHaveLength(1));
+    client.getImage.mockRejectedValueOnce(offline);
+    if (windowName === "viewer") thumbnail().click();
+    else click("[data-test=edit-one]");
+    await el.updateComplete;
+    const modal = el.shadowRoot!.querySelector("wt-modal")!;
+    await vi.waitFor(() => expect(modal.querySelector("[data-first-read-retry]")).not.toBeNull());
+    expect(retries()).toHaveLength(1);
+    click("wt-modal [data-first-read-retry]");
+    await vi.waitFor(() => expect(modal.querySelector(".empty-read-message")).not.toBeNull());
+    expect(client.listImages).toHaveBeenCalledTimes(2);
+    expect(client.getImage).toHaveBeenCalledTimes(2);
+    expect(retries()).toHaveLength(0);
+  },
+);

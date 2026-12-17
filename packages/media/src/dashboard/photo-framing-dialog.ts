@@ -224,9 +224,8 @@ export class PhotoFramingDialog extends LitElement {
     this.failed = false;
     return new Promise<void>((resolve) => {
       this.#finishRetry = resolve;
-      this.shadowRoot!.querySelector<PhotoPreview>("[data-test=frame-image]")!.requestUpdate(
-        "source",
-      );
+      for (const preview of this.shadowRoot!.querySelectorAll("media-photo-preview"))
+        preview.requestUpdate("source");
     });
   }
   #pointer?: { id: number; x: number; y: number };

@@ -447,3 +447,25 @@ it.each(["blob:missing", "/media/missing.png"])(
     });
   },
 );
+
+it("retry brings back both customer previews with the main photo and focuses the heading", async () => {
+  const root = await mount();
+  const source = el.source;
+  const broken = vi.spyOn(HTMLImageElement.prototype, "src", "set").mockImplementation(function (
+    this: HTMLImageElement,
+  ) {
+    this.setAttribute("src", "data:image/png;base64,invalid");
+  });
+  el.source = source + "#replacement";
+  const loaded = () =>
+    [...root.querySelectorAll("media-photo-preview")].map(
+      (preview) => preview.shadowRoot!.querySelector("canvas")!.dataset.loaded,
+    );
+  await vi.waitFor(() => expect(root.querySelector("[data-first-read-retry]")).not.toBeNull());
+  expect(loaded()).toEqual(["false", "false", "false"]);
+  broken.mockRestore();
+  root.querySelector<HTMLElement>("[data-first-read-retry]")!.focus();
+  await userEvent.keyboard("{Enter}");
+  await vi.waitFor(() => expect(loaded()).toEqual(["true", "true", "true"]));
+  expect(root.querySelector("wt-modal")!.shadowRoot!.activeElement?.localName).toBe("h2");
+});
