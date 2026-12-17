@@ -68,8 +68,15 @@ export class TillDeviceChooser extends LitElement {
       }
 
       .setup {
+        container-type: inline-size;
         --wt-action-font-size: var(--wt-font-size-till-action);
         padding-block: var(--wt-space-5);
+      }
+
+      @container (width < 320px) {
+        [data-setup-new] {
+          --wt-button-padding-inline: var(--wt-space-2);
+        }
       }
 
       wt-dialog {
