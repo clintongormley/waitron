@@ -6872,24 +6872,31 @@ describe("till-app: a bill payment on the card reader", () => {
     },
   );
 
-  it("keeps checking the original reader submission when the box has no record", async () => {
-    const el = await takeOnReader(
-      vi
-        .fn()
-        .mockRejectedValueOnce({ code: "server.internal", status: 502 })
-        .mockResolvedValueOnce(undefined)
-        .mockResolvedValueOnce(
-          onReader("received", "received", { received: "40.00", outstanding: "80.00" }),
-        ),
-    );
-    await press(el, "[data-pay-confirm]");
-    expectReaderChecks(api, 1);
-    expect(dialog(el)!.confirmationLocked).toBe(true);
-    expect(inDialog(el, "wt-form-actions")!.error).toBe(t("bill_pay.unconfirmed"));
-    await press(el, "[data-pay-confirm]");
-    expectReaderChecks(api, 2);
-    expect(text(inDialog(el, "[data-pay-taken]"))).toBe(t("bill_pay.taken"));
-  });
+  it.each(["lost request", "server error"])(
+    "keeps checking the original reader submission when the box has no record after a %s",
+    async (failure) => {
+      const lost = failure === "lost request";
+      const el = await takeOnReader(
+        vi
+          .fn()
+          .mockRejectedValueOnce(
+            lost ? new TypeError("Failed to fetch") : { code: "server.internal", status: 502 },
+          )
+          .mockResolvedValueOnce(undefined)
+          .mockResolvedValueOnce(
+            onReader("received", "received", { received: "40.00", outstanding: "80.00" }),
+          ),
+      );
+      if (lost) await expect.poll(() => dialog(el)?.busy, { timeout: 10_000 }).toBe(false);
+      else await press(el, "[data-pay-confirm]");
+      expectReaderChecks(api, 1);
+      expect(dialog(el)!.confirmationLocked).toBe(true);
+      expect(inDialog(el, "wt-form-actions")!.error).toBe(t("bill_pay.unconfirmed"));
+      await press(el, "[data-pay-confirm]");
+      expectReaderChecks(api, 2);
+      expect(text(inDialog(el, "[data-pay-taken]"))).toBe(t("bill_pay.taken"));
+    },
+  );
 
   it("A1399: checks a cash payment under its original id after a server error", async () => {
     const takeBillPayment = vi
