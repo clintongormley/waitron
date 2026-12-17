@@ -9,9 +9,9 @@ import {
 } from "@waitron/ui";
 import type { OrderLine, WorkingOrderStore } from "../state/working-order.js";
 import { LocaleChangeController } from "../state/locale-controller.js";
-import { currentLocale, fill, t } from "../i18n/t.js";
-import { lineProductName, soldByTheUnit, unitName } from "./product-name.js";
-import { dishLine, dishSummaryLabel, kitchenExtraLabel } from "./dish-format.js";
+import { fill, t } from "../i18n/t.js";
+import { lineProductName, soldByTheUnit } from "./product-name.js";
+import { draftDishText, dishQuantityText } from "./dish-format.js";
 import { optionAnswers } from "./option-snapshot.js";
 import { nutritionIcons, nutritionIconStyles } from "./nutrition-icons.js";
 import { unsentNutrition } from "./unsent-nutrition.js";
@@ -176,14 +176,7 @@ export class TillLastAdded extends LitElement {
     const icons = nutritionIcons(own.allergens, own.dietaryDeclarations);
     const stepped = line.setMenuId === undefined && soldByTheUnit(line.product);
     // With a stepper drawn, its count is the quantity.
-    const label = stepped
-      ? name
-      : soldByTheUnit(line.product) || unitName(line.product) === ""
-        ? dishSummaryLabel(name, line.quantity)
-        : dishLine(
-            { quantity: line.quantity, unitName: { [currentLocale()]: unitName(line.product) } },
-            name,
-          );
+    const label = stepped ? name : draftDishText(name, line);
     const count = Number(line.quantity);
     return html`<div
       class="last-added"
@@ -210,7 +203,7 @@ export class TillLastAdded extends LitElement {
           ${(line.extras ?? []).map(
             (extra) =>
               html`<span class="modifier-answer"
-                >${kitchenExtraLabel({ name: extra.name || t("basket.not_offered"), perDish: extra.quantity })}</span
+                >${dishQuantityText(extra.name || t("basket.not_offered"), String(extra.quantity))}</span
               >`,
           )}
           ${line.note === undefined ? nothing : html`<span class="line-note">${t("line.note.kitchen")}: ${line.note}</span>`}

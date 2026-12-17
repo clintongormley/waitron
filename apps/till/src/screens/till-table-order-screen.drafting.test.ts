@@ -139,7 +139,7 @@ describe("till-table-order-screen: the last-added bar", () => {
     await el.updateComplete;
 
     expect(rows(el)).toEqual(["Jamón ×0.250"]);
-    expect(barText(el)).toContain("0.25 kg Jamón");
+    expect(barText(el)).toContain("Jamón 0.25 kg");
     const weighed = draftRow(el, 0)!;
     expect(weighed.querySelector(".row-name .product-name")!.textContent).toBe("Jamón");
     expect(weighed.querySelector(".row-qty")!.textContent).toBe("0.25 kg");
@@ -188,7 +188,7 @@ describe("till-table-order-screen: the last-added bar", () => {
     expect(measured.querySelector(".row-name .product-name")!.textContent).toBe("Juice");
     expect(measured.querySelector(".row-qty")!.textContent).toBe("250 ml");
     expect(el.shadowRoot!.querySelector("[data-split-draft-line]")).toBeNull();
-    expect(barText(el)).toContain("250 ml Juice");
+    expect(barText(el)).toContain("Juice 250 ml");
     expect(lastAddedStepper(bar(el)!)).toBeNull();
 
     await userEvent.click(bar(el)!.querySelector<HTMLElement>("[data-last-added-detail]")!);
@@ -376,7 +376,7 @@ describe("till-table-order-screen: a note being written while other lines move",
   it("keeps its dish and note when another section loses a line", async () => {
     const el = await writingColasNote();
     el.shadowRoot!.querySelector<HTMLElement>(
-      '[data-draft-select][aria-label="Select · Flan ×1"]',
+      '[data-draft-select][aria-label="Select · Flan"]',
     )!.click();
     await el.updateComplete;
     el.shadowRoot!.querySelector<HTMLElement>("[data-draft-remove]")!.click();

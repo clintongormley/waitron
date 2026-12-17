@@ -1414,7 +1414,7 @@ it("moves focus to the count when Change dish is pressed with a lower one", asyn
 it.each([
   ["to serve", null, "Bravas", 2, "€6.00", "1 of 3 served"],
   ["served", "served", "Bravas", 1, "€3.00", null],
-  ["cancelled", "cancelled", "1 Bravas", undefined, "€3.00", null],
+  ["cancelled", "cancelled", "Bravas", undefined, "€3.00", null],
 ] as const)(
   "speaks in a dish's %s row's window, the dish served and cancelled in part, for that row alone",
   async (_row, fold, heading, stepper, total, served) => {
@@ -1537,8 +1537,8 @@ it("localises the sent dish, extras and served quantity", async () => {
     "l-weighed",
     null,
   );
-  expect(facts(el).getAttribute("heading")).toBe("0,5 kg Fish");
-  expect(facts(el).textContent).toContain("0,5 kg Sauce");
+  expect(facts(el).getAttribute("heading")).toBe("Fish\u00a00,5\u00a0kg");
+  expect(facts(el).textContent).toContain("Sauce\u00a00,5\u00a0kg");
   expect(facts(el).subtitle).toMatch(/^2,00\s€ \/ kg · /);
   expect(facts(el).subtitle).toContain("0,25");
 });

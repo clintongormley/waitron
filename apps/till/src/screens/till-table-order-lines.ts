@@ -1,6 +1,5 @@
 import { html, nothing, type TemplateResult } from "lit";
 import { conjunctionList, type Decimal, type PlacedDish } from "@waitron/shared";
-import { formatDecimalInput } from "@waitron/ui";
 import type { TabLine, LineNutrition } from "../api/kitchen-api.js";
 import type { TillProduct } from "../api/menu-api.js";
 import type { OrderLine } from "../state/working-order.js";
@@ -13,7 +12,7 @@ import { nutritionIcons } from "../widgets/nutrition-icons.js";
 import { nutritionDietLabels } from "../diet-labels.js";
 import { optionAnswers } from "../widgets/option-snapshot.js";
 import { lineProductName, productName } from "../widgets/product-name.js";
-import { kitchenExtraLabel, trimQuantity } from "../widgets/dish-format.js";
+import { draftDishText, dishQuantityText, trimQuantity } from "../widgets/dish-format.js";
 import { apartInSetMenus } from "../state/portion-groups.js";
 import { type DishSources, fallbackPortionKeys, sameSources } from "./table-order-sources.js";
 
@@ -138,16 +137,17 @@ export class TableOrderLines {
 
   lineSummary(line: OrderLine, nameClass: string): TemplateResult {
     const name = shownName(line.product);
-    const quantity = formatDecimalInput(this.displayQty(line.quantity), currentLocale());
     const mark = this.options.draftAllergyMark(line);
-    return html`<span class=${nameClass}>${name}${this.nutrition(line)}${mark} ×${quantity}</span>
+    return html`<span class=${nameClass}
+        >${draftDishText(name, line)}${this.nutrition(line)}${mark}</span
+      >
       ${optionAnswers(line.optionSnapshots, { reads: "staff" }).map(
         (answer) => html`<span class="modifier-answer">${answer}</span>`,
       )}
       ${(line.extras ?? []).map(
         (extra) =>
           html`<span class="modifier-answer"
-            >${kitchenExtraLabel({ name: extra.name || t("basket.not_offered"), perDish: extra.quantity })}</span
+            >${dishQuantityText(extra.name || t("basket.not_offered"), String(extra.quantity))}</span
           >`,
       )}
       ${

@@ -12,6 +12,8 @@ import {
   thousandthsToDecimal,
 } from "@waitron/shared";
 import { currentContentLanguages, formatDecimalInput } from "@waitron/ui";
+import type { OrderLine } from "../state/working-order.js";
+import { soldByTheUnit, unitName } from "./product-name.js";
 import { currentLocale, fill, t } from "../i18n/t.js";
 
 /** "2.000" → "2", "0.320" → "0.32"; a bare integer is untouched. */
@@ -80,6 +82,14 @@ export function dishQuantityText(
   unitName?: Record<string, string> | null,
 ): string {
   return formatNameWithQuantity(quantityText(quantity), name, unitText(unitName));
+}
+
+export function draftDishText(name: string, line: Pick<OrderLine, "product" | "quantity">): string {
+  return formatNameWithQuantity(
+    quantityText(line.quantity),
+    name,
+    soldByTheUnit(line.product) ? "" : unitName(line.product),
+  );
 }
 
 export function unservedDishText(dish: { dishName: string; quantity: string }): string {
@@ -151,6 +161,22 @@ export function kitchenExtraLabel(extra: {
     return dishLine({ quantity: extra.amount, unitName: extra.unitName }, extra.name);
   return extra.perDish !== undefined && extra.perDish > 1
     ? formatQuantityName(String(extra.perDish), extra.name)
+    : extra.name;
+}
+
+export function sentDishText(dish: SentUnit & { name: string }, quantity: string): string {
+  return dishQuantityText(
+    dish.name,
+    quantity,
+    dish.countsWholePortions === false ? dish.unitName : undefined,
+  );
+}
+
+export function sentExtraText(extra: Parameters<typeof kitchenExtraLabel>[0]): string {
+  if (extra.amount !== undefined && extra.unitName !== undefined)
+    return dishQuantityText(extra.name, extra.amount, extra.unitName);
+  return extra.perDish !== undefined && extra.perDish > 1
+    ? dishQuantityText(extra.name, String(extra.perDish))
     : extra.name;
 }
 

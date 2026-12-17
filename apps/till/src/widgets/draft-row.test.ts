@@ -204,7 +204,7 @@ describe("a new dish's compact row", () => {
     const money = (amount: string) => formatMoney(amount, currentLocale());
     expect(rowsOf(el)).toEqual([
       `1 Steak ${money("10.00")}`,
-      `2 Steak 2 × Cheese · Medium Note for the kitchen: No salt ${money("24.00")}`,
+      `2 Steak Cheese × 2 · Medium Note for the kitchen: No salt ${money("24.00")}`,
       `250 ml House wine ${money("5.00")}`,
       `1 Hake +${money("5.00")}`,
     ]);
@@ -256,8 +256,8 @@ describe("a new dish's compact row", () => {
       draftSelectLabel(cooked("Medium"), "Ana"),
       draftSelectLabel(cooked("Rare"), "Ana"),
     ]).toEqual([
-      `${t("table.select_line")} · Steak ×1 · Ana · Cooking: Medium`,
-      `${t("table.select_line")} · Steak ×1 · Ana · Cooking: Rare`,
+      `${t("table.select_line")} · Steak · Ana · Cooking: Medium`,
+      `${t("table.select_line")} · Steak · Ana · Cooking: Rare`,
     ]);
   });
 

@@ -93,7 +93,9 @@ it.each(["weight", "fractional"])(
             },
           };
     const { el, store } = await mount("0.375", product);
-    expect(el.shadowRoot!.textContent).toContain(kind === "weight" ? "0.375 kg" : "0.375 ml");
+    expect(el.shadowRoot!.textContent).toContain(
+      kind === "weight" ? "Staff soup\u00a00.375\u00a0kg" : "Staff soup\u00a00.375\u00a0ml",
+    );
     expect(lastAddedStepper(el.shadowRoot!)).toBeNull();
     expect(store.lines[0]!.quantity).toBe("0.375");
   },
@@ -121,7 +123,7 @@ async function mountUnofferedDraftDish(quantity: string) {
   return el;
 }
 it.each([
-  ["2", "2 × Not offered now"],
+  ["2", "Not offered now\u00a0×\u00a02"],
   ["1", "Not offered now"],
 ])(
   "A1913 a draft dish no longer offered, its unit unknown, %s of it, reads %s in Last added",
@@ -129,7 +131,7 @@ it.each([
     expect(nameText(await mountUnofferedDraftDish(quantity))).toBe(text);
   },
 );
-it("A1913 a weighed dish no longer offered, read back from a held order, reads its amount in kg before its name", async () => {
+it("A1913 a weighed dish no longer offered, read back from a held order, reads its amount in kg after its name", async () => {
   const pulpo: TillProduct = {
     ...dish,
     id: "pulpo",
@@ -167,7 +169,7 @@ it("A1913 a weighed dish no longer offered, read back from a held order, reads i
   expect(store.lastAdded).toBe(lines[0]);
   expect(lines[0]!.notOffered).toBe(true);
   const { el } = await mountWidget<TillLastAdded>("till-last-added", { store });
-  expect(nameText(el)).toBe("0.5 kg Pulpo");
+  expect(nameText(el)).toBe("Pulpo\u00a00.5\u00a0kg");
 });
 it("A1913 a dish sold by the unit, with its stepper drawn, reads its name alone", async () => {
   const { el } = await mount("2");
@@ -178,12 +180,12 @@ it("A1913 a set menu's dish sold by the unit reads by the shared form in Last ad
   const { el, store } = await mount("1");
   store.addProduct({ ...dish, name: "Set-menu soup" }, "2", { setMenu: { id: "daily" } });
   await el.updateComplete;
-  expect(nameText(el)).toBe("2 × Set-menu soup");
+  expect(nameText(el)).toBe("Set-menu soup\u00a0×\u00a02");
 });
 it.each([
-  ["en", "0.5 kg Staff soup"],
-  ["es", "0,5 kg Staff soup"],
-])("A1913 a weighed dish reads its amount and unit before its name in %s", async (locale, text) => {
+  ["en", "Staff soup\u00a00.5\u00a0kg"],
+  ["es", "Staff soup\u00a00,5\u00a0kg"],
+])("A1913 a weighed dish reads its amount and unit after its name in %s", async (locale, text) => {
   const previous = currentLocale();
   setLocale(locale);
   try {
@@ -201,7 +203,9 @@ it("shows the number of repeated extras per dish on Last added", async () => {
     ],
   });
   const { el } = await mountWidget<TillLastAdded>("till-last-added", { store });
-  expect(detail(el).querySelector(".modifier-answer")?.textContent?.trim()).toBe("2 × Cheese");
+  expect(detail(el).querySelector(".modifier-answer")?.textContent?.trim()).toBe(
+    "Cheese\u00a0×\u00a02",
+  );
 });
 
 it("A738 last-added hold emits one matching detail and never changes quantity", async () => {

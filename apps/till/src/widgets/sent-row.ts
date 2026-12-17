@@ -8,7 +8,7 @@ import { elapsedAgo, fill, t } from "../i18n/t.js";
 import type { StringKey } from "../i18n/strings.js";
 import type { SentRow, SentRowState, SentSectionTitle } from "../state/sent-sections.js";
 import { type BillDiscountsView, discountsUnder } from "./bill-discount-row.js";
-import { kitchenExtraLabel, sentQuantityText, sentUnitText } from "./dish-format.js";
+import { sentDishText, sentExtraText, sentQuantityText, sentUnitText } from "./dish-format.js";
 import {
   GRIP_WIDTH,
   OPEN_BORDER,
@@ -99,7 +99,7 @@ export function sentRowStateWords(
 }
 
 function extraWords(dish: CurrentOrderRow) {
-  return dish.extras.map(kitchenExtraLabel);
+  return dish.extras.map(sentExtraText);
 }
 
 /** The quantity and text cells both kinds of sent row draw. */
@@ -177,7 +177,7 @@ export function sentRow(view: SentRowView): TemplateResult {
             data-sent-select=${dish.lineId}
             ?data-until-focused=${!selecting}
             aria-checked=${checked}
-            aria-label=${[t("table.select_line"), dish.name, sentQuantityText(dish, row.quantity), ...extraWords(dish), ...view.options, dish.note].filter(Boolean).join(" · ")}
+            aria-label=${[t("table.select_line"), sentDishText(dish, row.quantity), ...extraWords(dish), ...view.options, dish.note].filter(Boolean).join(" · ")}
             ?disabled=${view.selection.busy}
             @click=${() => view.selection?.toggleSent?.(ids)}
           >

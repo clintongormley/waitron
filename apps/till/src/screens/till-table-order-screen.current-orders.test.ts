@@ -268,7 +268,7 @@ describe("Current orders and Sent service", () => {
       ),
     ).toEqual(["l-burger"]);
     expect(sq(el, '[data-fired-line="l-bacon"]')).toBeNull();
-    expect(text(sq(el, '[data-fired-line="l-burger"]')!)).toContain("2 × Bacon");
+    expect(text(sq(el, '[data-fired-line="l-burger"]')!)).toContain("Bacon × 2");
     const serves = capture(el, "serve-lines");
     await serveSentRow(panel, "l-burger", "one");
     expect(serves.map((event) => event.detail)).toEqual([
@@ -548,7 +548,7 @@ describe("Current orders and Sent service", () => {
       lines,
       groups: [{ ...orderGroup("g1", 1, "fired"), lineIds: ["l-beer"] }],
     });
-    expect(text(q(el, '[data-sent-fallback-line="l-beer"]')!)).toContain("0.75 × Beer");
+    expect(text(q(el, '[data-sent-fallback-line="l-beer"]')!)).toContain("Beer × 0.75");
     expect(q(el, "[data-serve-row]")).toBeNull();
     expect(q(el, "[data-serve-group]")).toBeNull();
     expect(q(el, "[data-group-summary]")).toBeNull();
@@ -558,7 +558,7 @@ describe("Current orders and Sent service", () => {
     try {
       el.requestUpdate();
       await el.updateComplete;
-      expect(text(q(el, '[data-sent-fallback-line="l-beer"]')!)).toContain("0,75 × Beer");
+      expect(text(q(el, '[data-sent-fallback-line="l-beer"]')!)).toContain("Beer × 0,75");
     } finally {
       setLocale(previous);
     }

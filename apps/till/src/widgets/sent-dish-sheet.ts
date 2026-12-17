@@ -18,9 +18,9 @@ import type { SentSlice } from "../state/sent-panel.js";
 import { sentWindowShare } from "../state/sent-window.js";
 import {
   dishUnitPrice,
-  kitchenExtraLabel,
+  sentExtraText,
   quantityText,
-  sentQuantityText,
+  sentDishText,
   sentUnitText,
 } from "./dish-format.js";
 import { optionAnswers } from "./option-snapshot.js";
@@ -94,7 +94,7 @@ export interface SentPartStep {
 }
 
 /** An extra as a dish sheet's facts name it. */
-export type SheetExtra = Parameters<typeof kitchenExtraLabel>[0];
+export type SheetExtra = Parameters<typeof sentExtraText>[0];
 
 /** What a dish sheet's facts read of its dish: a sent row, or a dish not yet sent. */
 export type SheetDish<E extends SheetExtra> = Pick<
@@ -180,7 +180,7 @@ export function dishFacts<E extends SheetExtra>(
   const picks: (string | TemplateResult)[] = [
     ...(line === undefined ? [] : optionAnswers(line.optionSnapshots, { reads: "staff" })),
     ...row.extras.map((extra) => {
-      const name = kitchenExtraLabel(extra);
+      const name = sentExtraText(extra);
       const line = view.extraLine(extra);
       const said: (string | TemplateResult)[] = [
         ...optionAnswers(line?.optionSnapshots, { reads: "staff" }),
@@ -218,7 +218,7 @@ export function dishFacts<E extends SheetExtra>(
     caption=${caption}
     heading=${
       header?.control === nothing || header === undefined
-        ? `${sentQuantityText(row, view.quantity)} ${row.name}`
+        ? sentDishText(row, view.quantity)
         : row.name
     }
     price=${header === undefined ? view.price : nothing}

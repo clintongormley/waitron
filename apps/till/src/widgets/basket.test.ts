@@ -368,7 +368,9 @@ describe("till-basket", () => {
     });
     const { el } = await mountWidget<TillBasket>("till-basket", { store });
     const optionRows = el.shadowRoot!.querySelectorAll(".option");
-    expect(optionRows[0]!.querySelector(".name")?.textContent?.trim()).toBe("2 × Extra chupito");
+    expect(optionRows[0]!.querySelector(".name")?.textContent?.trim()).toBe(
+      "Extra chupito\u00a0×\u00a02",
+    );
     expect(optionRows[0]!.textContent).toContain(formatMoney("2.00", currentLocale()));
     expect(optionRows[1]!.querySelector(".name")?.textContent?.trim()).toBe("Sin cebolla");
 
@@ -376,7 +378,7 @@ describe("till-basket", () => {
     el.counterTicket = el.counterRound = true;
     await el.updateComplete;
     expect(el.shadowRoot!.querySelector("[data-draft-extra]")?.textContent?.trim()).toBe(
-      "2 × Extra chupito",
+      "Extra chupito\u00a0×\u00a02",
     );
   });
 
@@ -689,7 +691,7 @@ describe("till-basket", () => {
 
     const tag = t("basket.not_offered");
     const pickRow = el.shadowRoot!.querySelector(".option")!;
-    expect(pickRow.textContent).toContain("2 × Leche de avena");
+    expect(pickRow.textContent).toContain("Leche de avena\u00a0×\u00a02");
     // 0.40 × 2 cafés × 2 per café.
     expect(pickRow.textContent).toContain(formatMoney("1.60", currentLocale()));
     expect(pickRow.textContent).toContain(tag);
@@ -701,7 +703,7 @@ describe("till-basket", () => {
     el.lineDetails = true;
     await el.updateComplete;
     expect(el.shadowRoot!.querySelector(".option .name")?.textContent).toContain(
-      "2 × Leche de avena",
+      "Leche de avena\u00a0×\u00a02",
     );
   });
 

@@ -232,10 +232,10 @@ it("offers The kitchen can change it and Cancel it instead… on the kitchen ste
 });
 
 it.each([
-  ["en", "250 ml Juice", "0.35 kg Ham", "2 Croquettes"],
-  ["es", "250 ml Juice", "0,35 kg Ham", "2 Croquettes"],
+  ["en", "Juice\u00a0250\u00a0ml", "Ham\u00a00.35\u00a0kg", "Croquettes\u00a0×\u00a02"],
+  ["es", "Juice\u00a0250\u00a0ml", "Ham\u00a00,35\u00a0kg", "Croquettes\u00a0×\u00a02"],
 ] as const)(
-  "heads the sheet with a measured dish's unit after its quantity, a counted dish's bare (%s)",
+  "heads the sheet with the dish name followed by its measure or count (%s)",
   (locale, juice, ham, croquettes) => {
     setLocale(locale);
     const heading = (dish: ReturnType<typeof row>, quantity: string) => {

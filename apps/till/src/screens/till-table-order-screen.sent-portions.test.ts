@@ -152,7 +152,7 @@ async function openGrouped(kind: Kind, over: Partial<TillTableOrderScreen> = {},
   const shown = panel.shadowRoot!.querySelector<HTMLElement>(`[data-${kind}-line="s-1"]`)!;
   expect(shown.querySelector(".row-qty")!.textContent!.trim()).toBe(String(count));
   expect(shown.querySelector(".row-name")!.textContent!.trim()).toBe("Steak");
-  expect(shown.querySelector(".row-more")!.textContent!.trim()).toMatch(/^2 × Lime/);
+  expect(shown.querySelector(".row-more")!.textContent!.trim()).toMatch(/^Lime\u00a0×\u00a02/);
   await openSentDetails(panel, "s-1");
   await el.updateComplete;
   return el;
@@ -193,7 +193,7 @@ it("A803 portion grouping: the sheet of a grouped row shows the group's count an
   const sheet = facts(el);
   expect(sheet.getAttribute("heading")).toBe("Steak");
   expect(sheet.querySelector("wt-stepper")!.value).toBe(2);
-  expect(text(sheet)).toContain("2 × Lime");
+  expect(text(sheet)).toContain("Lime × 2");
   expect(openedSentRowPrice(sheet)).toBe("€21.00");
   expect(sheet.subtitle).toContain("€10.50 each");
 });
@@ -235,10 +235,10 @@ it("shows each dish’s extras and the shared options and note on a folded sent 
   });
   const panel = el.shadowRoot!.querySelector<TillSentOrders>("till-sent-orders")!;
   const sheet = facts(el);
-  expect(text(sheet)).toContain("2 × Lime");
+  expect(text(sheet)).toContain("Lime × 2");
   expect(openedSentRowPrice(sheet)).toBe("€21.00");
   const summary = panel.shadowRoot!.querySelector<HTMLElement>('[data-held-line="s-1"] .row-more')!;
-  expect(text(summary)).toBe("2 × Lime · Medium · No salt");
+  expect(text(summary)).toBe("Lime × 2 · Medium · No salt");
   summary.style.inlineSize = "max-content";
   const walker = document.createTreeWalker(summary, NodeFilter.SHOW_TEXT);
   let note = walker.nextNode();
@@ -258,8 +258,8 @@ it("shows each dish’s extras and the shared options and note on a folded sent 
   await panel.updateComplete;
   const portions = [...panel.shadowRoot!.querySelectorAll("[data-sent-portion] .row-more")];
   expect(portions.map((portion) => text(portion))).toEqual([
-    `2 × Lime · Medium · ${t("table.group_held")}`,
-    `2 × Lime · Medium · ${t("table.group_held")}`,
+    `Lime × 2 · Medium · ${t("table.group_held")}`,
+    `Lime × 2 · Medium · ${t("table.group_held")}`,
   ]);
 });
 
@@ -406,6 +406,7 @@ it("A803 portion grouping: Undo served on a grouped row asks how many and takes 
   await el.updateComplete;
   const count = undoServedCount(el);
   expect(countShown(count)).toBe("3");
+  expect(text(q(el, "[data-serve-dialog] .move-dish"))).toBe("Steak × 3");
   expect(q(el, "[data-serve-dialog] .serve-so-far")).toBeNull();
   await userEvent.click(countButton(count, -1));
   expect(countButton(count, 1).disabled).toBe(false);
@@ -503,7 +504,7 @@ it("A803 portion grouping: a part-served row shows the remaining quantity and it
   const sheet = facts(el);
   expect(sheet.getAttribute("heading")).toBe("Steak");
   expect(sheet.querySelector("wt-stepper")!.value).toBe(2);
-  expect(text(sheet)).toContain("2 × Lime");
+  expect(text(sheet)).toContain("Lime × 2");
   expect(openedSentRowPrice(sheet)).toBe("€21.00");
   expect(sheet.subtitle).toContain("€10.50 each");
   expect(sheet.subtitle).toContain("1 of 3 served");

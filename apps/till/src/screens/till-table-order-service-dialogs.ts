@@ -15,7 +15,7 @@ import { currentLocale, t } from "../i18n/t.js";
 import { waitsForFire } from "../state/sent-panel.js";
 import { partlyServed, type SentWindowCount } from "../state/sent-window.js";
 import { decreaseLabel, increaseLabel } from "../widgets/count-row.js";
-import { quantityText, servedOfText, trimQuantity } from "../widgets/dish-format.js";
+import { sentDishText, servedOfText, trimQuantity } from "../widgets/dish-format.js";
 import { trackDialog } from "../widgets/track-dialog.js";
 import type { FireGroupDetail, ServeLinesDetail } from "./table-service-details.js";
 import type { TillTableOrderScreen } from "./till-table-order-screen.js";
@@ -301,9 +301,7 @@ export class TableOrderServiceDialogs {
       ${
         pending === null
           ? nothing
-          : html`<p class="move-dish">
-                ${pending.row.name} ×${quantityText(pending.shown.quantity)}
-              </p>
+          : html`<p class="move-dish">${sentDishText(pending.row, pending.shown.quantity)}</p>
               ${
                 partlyServed(pending.shown)
                   ? html`<p class="serve-so-far">${servedOfText(pending.shown, pending.row)}</p>`

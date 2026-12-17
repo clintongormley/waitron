@@ -643,7 +643,7 @@ it("labels companions by bill without a price or line action, and fires the whol
   );
   const el = await mount(data);
   const companion = find(el, "[data-held-group=g] [data-companion=guest]");
-  expect(companion.textContent).toContain("2 × Lime");
+  expect(companion.textContent).toContain("Lime\u00a0×\u00a02");
   expect(companion.textContent).toContain("Patio guests");
   expect(companion.textContent).not.toContain("888.88");
   expect(companion.querySelector("wt-button")).toBeNull();
@@ -1311,7 +1311,7 @@ it.each([
     const qty = (selector: string) => text(find(el, `${selector} .row-qty`));
     expect(qty("[data-fired-line=ready]")).toBe(ready);
     expect(text(find(el, "[data-fired-line=ready] .row-name"))).toBe("Queso 1.5, × maduro");
-    expect(second(el, "[data-fired-line=with-extra]")).toContain(`${firing} kg Salsa 0.5, × suave`);
+    expect(second(el, "[data-fired-line=with-extra]")).toContain(`Salsa 0.5, × suave ${firing} kg`);
     expect(qty("[data-fired-line=firing]")).toBe(firing);
     expect(qty("[data-served-line=served]")).toBe(served);
     expect(qty("[data-served-line=charged]")).toBe(ready);
@@ -2121,7 +2121,7 @@ it("offers keyboard selection for a sent dish and a mixed course", async () => {
     },
   );
   const beer = find(el, '[data-sent-select="Beer"]');
-  expect(beer).not.toBeNull();
+  expect(beer.getAttribute("aria-label")).toBe("Select · Beer");
   beer.focus();
   await userEvent.keyboard(" ");
   expect(ticks).toEqual([["Beer"]]);
