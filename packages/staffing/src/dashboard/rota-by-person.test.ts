@@ -465,7 +465,7 @@ describe("filling the rota from Everyone", () => {
         Math.abs(popupBox().top - dayAdd(root, "marc", "2026-12-04").getBoundingClientRect().top),
       ).toBeLessThanOrEqual(1),
     );
-    expect(el.shadowRoot!.querySelector("[data-test=fill-error]")).toBeNull();
+    expect(el.shadowRoot!.querySelector("wt-banner")).toBeNull();
     refuse = undefined as unknown as typeof refuse;
     found.shadowRoot!.querySelector<HTMLElement>("[data-slot=empty]")!.click();
     await vi.waitFor(() => expect(refuse).toBeTypeOf("function"));
@@ -473,13 +473,13 @@ describe("filling the rota from Everyone", () => {
     await vi.waitFor(() => expect(el.shadowRoot!.querySelector("rota-open-slots")).toBeNull());
     refuse({ code: "connection.failed" });
     await vi.waitFor(() =>
-      expect(el.shadowRoot!.querySelector("[data-test=fill-error]")?.textContent).toContain(
+      expect(el.shadowRoot!.querySelector("wt-banner")?.message).toContain(
         "Could not fill the slot",
       ),
     );
     await userEvent.click(dayAdd(root, "marc", "2026-12-04"));
     found = await menu(el);
-    expect(el.shadowRoot!.querySelector("[data-test=fill-error]")).toBeNull();
+    expect(el.shadowRoot!.querySelector("wt-banner")).toBeNull();
   });
   it("Another shift… opens the shift editor for that person and day", async () => {
     const { el, root } = await mount();
@@ -599,7 +599,7 @@ describe("filling the rota from Everyone", () => {
     expect(el.shadowRoot!.querySelector("rota-open-slots")).toBeNull();
     refuse({ code: "connection.failed" });
     await vi.waitFor(() =>
-      expect(el.shadowRoot!.querySelector("[data-test=fill-error]")?.textContent).toContain(
+      expect(el.shadowRoot!.querySelector("wt-banner")?.message).toContain(
         "Could not fill the slot",
       ),
     );
