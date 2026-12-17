@@ -161,15 +161,6 @@ export function remainingDishes(
     const shown = quantityText(groupQuantity(group), unitName);
     return setMenu === undefined ? shown : setMenuCount(shown);
   };
-  const counts = entries.flatMap((entry) =>
-    entry.kind === "line"
-      ? [shownQuantity(entry.group)]
-      : [setMenuHeadingCount(entry.menu), ...entry.dishes.map(shownQuantity)],
-  );
-  const keepCounts = counts.some((count) => count !== "");
-  const quantities = tagged.some(({ unitName }) => unitName !== undefined)
-    ? rowQuantitiesText(counts)
-    : undefined;
   const added = (group: readonly { lineId: string }[]) =>
     group.some(({ lineId }) => addedLines?.has(lineId) === true);
   const row = (group: PayLine[]) => {
@@ -220,6 +211,15 @@ export function remainingDishes(
               ${entry.dishes.map(row)}`,
       )}
     </div>`;
+  const counts = entries.flatMap((entry) =>
+    entry.kind === "line"
+      ? [shownQuantity(entry.group)]
+      : [setMenuHeadingCount(entry.menu), ...entry.dishes.map(shownQuantity)],
+  );
+  const keepCounts = counts.some((count) => count !== "");
+  const quantities = tagged.some(({ unitName }) => unitName !== undefined)
+    ? rowQuantitiesText(counts)
+    : undefined;
   return html`<section
     class="items-paid-remaining"
     data-set-menu-unmarked

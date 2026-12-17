@@ -942,7 +942,8 @@ it("opens a counter's floor and moves food to Ready as the kitchen finishes it",
     await expect.poll(dish).not.toBeNull();
     const cake = page.elementLocator(dish()!);
     await expect.element(cake.getByText("Cake", { exact: true })).toBeVisible();
-    await expect.element(cake.getByText("2", { exact: true })).toBeVisible();
+    await expect.element(cake.getByText("× 2", { exact: true })).toBeVisible();
+    expect(dish()!.querySelector(".row-name")?.textContent?.trim()).toBe("Cake\u00a0×\u00a02");
     await page.getByRole("button", { name: "Bar", exact: true }).click();
     expect(page.getByText("Other counter pie").query()).toBeNull();
     await expect.element(page.getByRole("heading", { name: "Ready to hand over 1" })).toBeVisible();

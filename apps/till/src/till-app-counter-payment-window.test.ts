@@ -4115,7 +4115,8 @@ it.each(["prepay", "ticket_then_pay"] as const)(
             id: "water",
             lineNo: 3,
             name: "Water",
-            quantity: "2.000",
+            quantity: "250.000",
+            unitName: { en: "ml" },
             unitPriceGross: "0.00",
           }),
           line({
@@ -4191,7 +4192,7 @@ it.each(["prepay", "ticket_then_pay"] as const)(
       root
         .querySelector(".sent-row:not([data-set-menu], [data-set-menu-dish]) .row-name")
         ?.textContent?.trim(),
-    ).toBe("Water\u00a0×\u00a02");
+    ).toBe("Water\u00a0250\u00a0ml");
     expect(dish.querySelector(".row-name")?.textContent?.trim()).toBe("Lunch");
     expect(dish.querySelector(".row-price")?.textContent?.trim()).toBe("€30.00");
     expect(
