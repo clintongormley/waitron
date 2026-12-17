@@ -482,7 +482,6 @@ const actionRoutes = [
   ["POST", "/api/orders/:id/ready", 401],
   ["POST", "/api/orders/:id/collect", 401],
   ["POST", "/api/orders/:id/reprint", 401],
-  ["POST", "/api/working-orders/:id/cancel", 401],
   ["POST", "/api/tables/:id/seat", 401],
   ["POST", "/api/parties/:id/finish", 401],
   ["POST", "/api/parties/:id/bill-request", 401],

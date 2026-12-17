@@ -19,6 +19,11 @@ import { answerCopiedBill } from "./copied-bill-answer.js";
 import { closeInvoiceCorrection } from "./invoice-corrections.js";
 import { endMeal } from "./meal-end.js";
 import {
+  cancelBillOnTill,
+  cancelBillRequest,
+  closeWithoutPayingPath,
+} from "./testing/cancel-bill.js";
+import {
   cashPayment,
   inTx,
   send,
@@ -357,17 +362,18 @@ describe("a marked bill refuses money and invoices until it is answered", () => 
 
   it("a placed Counter order's cancel is refused copied_bill.unanswered with nothing written, and served after a normal answer", async () => {
     const billId = await t.counterOrder("placed", true);
+    const override = { personId: venue.adminId, pin: "1234" };
+    const path = closeWithoutPayingPath(billId);
+    const { shown } = (await send(venue.app, venue.cookie, "GET", path)).json;
     await mark(billId);
-    const cancel = () =>
-      send(venue.app, venue.cookie, "POST", `/api/working-orders/${billId}/cancel`, {
-        reason: "Wrong order",
-        override: { personId: venue.adminId, pin: "1234" },
-      });
+    const request = await cancelBillRequest(venue.db, billId, shown, override);
 
-    await refusedWithNothingWritten(billId, cancel);
+    await refusedWithNothingWritten(billId, () =>
+      send(venue.app, venue.cookie, "POST", path, request),
+    );
 
     await answerNormal(billId);
-    const served = await cancel();
+    const served = await cancelBillOnTill(venue, billId, { override });
     expect(served.status, JSON.stringify(served.json)).toBe(200);
     expect(await statusOf(venue, billId)).toBe("abandoned");
   });

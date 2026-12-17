@@ -642,7 +642,6 @@ it("words each refusal cancelling a placed bill's receipt can meet, in both lang
   };
   for (const code of [
     "working_order.not_placed",
-    "working_order.reason_required",
     "series.no_corrective_for_node",
     "sale.correction_exceeds_total",
     "sale.correction_not_whole",

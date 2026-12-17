@@ -34,6 +34,8 @@ import {
   tabWith,
   tendersOfBill,
 } from "./testing/bill-venue.js";
+import { pressCancelOnTill } from "./testing/cancel-bill.js";
+import { creditsOf, invoiceOf } from "./testing/split-after-print-fixture.js";
 import { testTradingAdmission } from "./testing/trading-admission.js";
 import { placeOrder } from "./testing/order-writer-fixture.js";
 import { issueOrderInvoice } from "./testing/issue-order.js";
@@ -44,14 +46,21 @@ const suite = useVenueDb({
 });
 const poll = { maxAttempts: 1, intervalMs: 0, sleep: () => Promise.resolve() };
 
+const short = { captured: 3400, asked: "35.00", actual: "34.00" };
+const shortCorrected = { captured: 2900, asked: "30.00", actual: "29.00" };
+const takesRest = { credits: null, then: "takes the rest with a new reader key" };
+const creditsIt = "credits its receipt when cancelled";
+
 it.each([
-  { mode: "open", captured: 3400, asked: "35.00", actual: "34.00", records: 0 },
-  { mode: "placed", captured: 3400, asked: "35.00", actual: "34.00", records: 0 },
-  { mode: "invoiced", captured: 3400, asked: "35.00", actual: "34.00", records: 1 },
-  { mode: "corrected", captured: 2900, asked: "30.00", actual: "29.00", records: 1 },
+  { mode: "open", ...short, records: 0, ...takesRest },
+  { mode: "placed", ...short, records: 0, ...takesRest },
+  { mode: "invoiced", ...short, records: 1, ...takesRest },
+  { mode: "corrected", ...shortCorrected, records: 1, ...takesRest },
+  { mode: "invoiced", ...short, records: 1, credits: -3500, then: creditsIt },
+  { mode: "corrected", ...shortCorrected, records: 1, credits: -3000, then: creditsIt },
 ])(
-  "keeps a short whole-order charge on a $mode bill and takes the remainder with a new reader key",
-  async ({ mode, captured, asked, actual: actualMoney, records }) => {
+  "keeps a short whole-order charge on a $mode bill and $then",
+  async ({ mode, captured, asked, actual: actualMoney, records, credits }) => {
     const venue = await provisionBillVenue(suite.db);
     const id = await tabWith(venue, "Seafood rice");
     const deps = { ...venue, admission: testTradingAdmission() };
@@ -178,14 +187,28 @@ it.each([
     );
     expect(checked.orphan).toEqual([]);
     expect(reverse).not.toHaveBeenCalled();
-    if (mode !== "open") {
-      const cancelled = await send(
-        venue.app,
-        venue.cookie,
-        "POST",
-        `/api/working-orders/${id}/cancel`,
-        { reason: "Guest changed their mind", override: { personId: venue.adminId, pin: "1234" } },
-      );
+    const cancel = () =>
+      pressCancelOnTill({ app: venue.app, cookie: venue.cookie, db: suite.db }, id, {
+        override: { personId: venue.adminId, pin: "1234" },
+      });
+    if (credits !== null) {
+      const { id: invoiceId } = await invoiceOf(venue, id);
+      const before = (await creditsOf(venue, invoiceId)).length;
+      expect(await cancel()).toEqual({ status: 200, json: { state: "open", departures: [] } });
+      expect((await creditsOf(venue, invoiceId)).slice(before)).toEqual([
+        expect.objectContaining({ total: credits }),
+      ]);
+      expect(await statusOf(venue, id)).toBe("placed");
+      expect(await getBillBalance(venue, id, { now: new Date() })).toMatchObject({
+        received: actualMoney,
+        overpaid: actualMoney,
+        cancelled: true,
+        captureWarning: { requestedAmount: asked, reportedAmount: actualMoney },
+      });
+      return;
+    }
+    if (mode === "placed") {
+      const cancelled = await cancel();
       expect(cancelled.json).toMatchObject({ code: "bill.payments_received" });
       expect(cancelled.status).toBe(409);
     }

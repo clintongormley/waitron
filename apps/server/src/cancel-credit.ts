@@ -28,7 +28,6 @@ import { holdsPayment } from "./bill-payment-rows.js";
 import { readShownCorrectiveDelivery } from "./corrective-delivery.js";
 import type { InvoiceCorrectionDeps } from "./invoice-corrections.js";
 import { deliverPartialCorrective } from "./partial-corrective.js";
-import { servedOrCharged } from "./served-dishes.js";
 import type { DeviceRequestConfig } from "./trading-context.js";
 
 /** The invoice a working order issued, as {@link creditWholeInvoice} credits it. */
@@ -68,12 +67,6 @@ export async function cancelPermission(
     .where(eq(sales.correctsSaleId, invoice.id))
     .limit(1);
   return corrective === undefined ? "sale.void" : "sale.rectify";
-}
-
-/** Refuses `bill.served_dishes` while {@link servedOrCharged} names any of the bill's rows. */
-export async function refuseServedDishes(tx: Transaction, workingOrderId: string): Promise<void> {
-  const dishes = await servedOrCharged(tx, workingOrderId);
-  if (dishes.length > 0) throw new AppError("bill.served_dishes", { workingOrderId, dishes });
 }
 
 /**

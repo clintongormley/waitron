@@ -165,7 +165,6 @@ import { setStationsWaitForPass } from "./testing/pass-waiting.js";
  * | POST /api/sales/:id/deliveries/:deliveryId/retry        | order                  | refuses POST .../deliveries/:deliveryId/retry        |
  * | POST /api/sales/:id/receipt                             | order                  | refuses POST /api/sales/:id/receipt                  |
  * | POST /api/sales/:id/reprint                             | order                  | refuses POST /api/sales/:id/reprint                  |
- * | POST /api/working-orders/:id/cancel                     | order                  | refuses POST /api/working-orders/:id/cancel          |
  * | POST /api/working-orders/:id/split-after-print          | order; body table, inside the write | refuses POST /api/working-orders/:id/split-after-print; table: "refuses Reopen naming a table in another department's zone, filing nothing" |
  * | GET  /api/tables/state, /api/zones                      | list, by table or zone | "lists only the profile's zones, tables and orders"  |
  * | GET  /api/tables/:id/seat-booking                       | table                  | refuses a seating booking read outside the profile's zones |
@@ -265,7 +264,7 @@ import { setStationsWaitForPass } from "./testing/pass-waiting.js";
  * Where the check runs: first inside the route's own transaction, except where the route's work
  * runs in a helper that opens its own transaction — POST
  * `/api/working-orders`, GET, PUT and DELETE `/api/working-orders/:id`, `/placed`,
- * `/invoice-choice`, `/receipt-language`, `/place`, `/rounds`, `/collect`, `/cancel`, `/split-after-print`,
+ * `/invoice-choice`, `/receipt-language`, `/place`, `/rounds`, `/collect`, `/split-after-print`,
  * `/api/sales/:id/receipt`, `/reprint` and the four bill-payment routes — where it reads just
  * before, outside any transaction. `/split-after-print` checks a table its body names inside its
  * write.
@@ -805,13 +804,6 @@ const ROUTES: readonly Row[] = [
     "POST",
     (x) => `/api/sales/${x.deliOrder}/reprint`,
     () => ({}),
-    deliOrderZone,
-  ],
-  [
-    "POST /api/working-orders/:id/cancel",
-    "POST",
-    (x) => `/api/working-orders/${x.deliOrder}/cancel`,
-    () => ({ reason: "Test" }),
     deliOrderZone,
   ],
   [

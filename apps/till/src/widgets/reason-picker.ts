@@ -5,7 +5,6 @@ import "@waitron/ui/src/components/wt-combobox.js";
 import "@waitron/ui/src/components/wt-input.js";
 import type { AdjustmentReason } from "../api/payments-api.js";
 import { t } from "../i18n/t.js";
-import { codeMessage } from "../i18n/codes.js";
 import type { FailedReadView } from "../state/first-read.js";
 import { firstReadNotice } from "./first-read-notice.js";
 
@@ -62,7 +61,7 @@ export function reasonPicker(picker: ReasonPicker) {
             required
             autocomplete="off"
             .label=${t("adjust.note")}
-            .placeholder=${codeMessage("working_order.reason_required")}
+            .placeholder=${t("adjust.note_placeholder")}
             .value=${live(picker.note)}
             .disabled=${picker.disabled}
             .error=${picker.noteError}

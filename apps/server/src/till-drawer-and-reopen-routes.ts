@@ -21,7 +21,6 @@ import {
   parseDrawerOverride,
   overridePinAttempts,
   requireUuidId,
-  parseOverrideField,
   requireMoveTarget,
   otherPartyRead,
   parseClosedZoneConfirmation,
@@ -29,7 +28,6 @@ import {
 import { run } from "./till-api-errors.js";
 import type { TillApiDeps } from "./till-api-deps.js";
 import { requireSession, assertRequestDevice, canonicaliseUuid } from "./till-session.js";
-import { cancelPlacedOrder } from "./working-order-counter.js";
 import { gateZones } from "./zone-access.js";
 import type { Logger } from "./logger.js";
 import "./errors.js";
@@ -48,7 +46,7 @@ async function drawerOverrideToCheck(
   return overrideToCheck(db, { sessionId, permission: "cash.drawer" }, override);
 }
 
-export function mountTillDrawerAndCancelRoutes(
+export function mountTillDrawerAndReopenRoutes(
   app: Hono,
   deps: TillApiDeps,
   log: Logger,
@@ -109,47 +107,6 @@ export function mountTillDrawerAndCancelRoutes(
         }),
       );
       return c.body(null, 200);
-    }),
-  );
-
-  // Like the refund's list: any operator may see who could approve cancelling an invoiced bill.
-  app.get("/api/cancel-credit-authorizers", (c) =>
-    run(c, log, async () => {
-      await requireSession(deps, c);
-      return c.json(
-        await deps.db.withWriteLock(() => listActivePersonsWithPermission(deps.db, "sale.rectify")),
-      );
-    }),
-  );
-
-  app.post("/api/working-orders/:id/cancel", (c) =>
-    run(c, log, async () => {
-      const session = await requireSession(deps, c, { action: "take-orders" });
-      const { personId, sessionId } = session;
-      const cfg = requestCfg(deps.cfg, session);
-      const id = requireUuidId(c.req.param("id"), "working_order.not_placed");
-      await gateZones(deps, session, [{ orderId: id }]);
-      const body = await readJsonBody<{ reason: string; override?: unknown }>(c);
-      if (typeof body.reason !== "string")
-        throw new AppError("working_order.reason_required", { workingOrderId: id });
-      const override = parseOverrideField(body.override);
-      const filed = await cancelPlacedOrder(
-        {
-          db: deps.db,
-          backend: deps.backend,
-          admission: deps.admission,
-          clock: deps.clock,
-          log,
-          attendance: deps.attendance,
-          invoiceEmailAvailable: deps.invoiceEmailAvailable,
-        },
-        cfg,
-        id,
-        body.reason,
-        { personId, sessionId, attempts: overridePinAttempts(pinThrottle, session.deviceId) },
-        override,
-      );
-      return c.json({ filed: filed ?? null });
     }),
   );
 

@@ -42,6 +42,7 @@ import { startClockState } from "./start-clock-check.js";
 import { gateSeatOnStartClock, startClockGateHolds } from "./start-clock-gate.js";
 import { recoverTenderRefunds } from "./tender-refund-recovery.js";
 import { attestBillCardRefund, attestTenderRefund } from "./tender-refund-sends.js";
+import { cancelBillRequest, closeWithoutPayingPath } from "./testing/cancel-bill.js";
 import { REASONS } from "./testing/adjustment-venue.js";
 import {
   openedCorrection as openedCorrectionOn,
@@ -796,9 +797,11 @@ const moneyRoutes: Record<string, () => Promise<MoneyRoute>> = {
   },
   "a cancel of an order whose invoice was filed": async () => {
     const id = await counterOrder(true);
-    const body = { reason: "Wrong order", override: OVERRIDE() };
+    const path = closeWithoutPayingPath(id);
+    const { shown } = (await as(venue.app, "GET", path)).json;
+    const body = await cancelBillRequest(venue.db, id, shown, OVERRIDE());
     return {
-      send: (app) => as(app, "POST", `/api/working-orders/${id}/cancel`, body),
+      send: (app) => as(app, "POST", path, body),
       grows: ["records"],
     };
   },

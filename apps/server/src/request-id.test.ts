@@ -123,12 +123,13 @@ describe("requestIdMiddleware", () => {
   it.each([
     "/api/transactions/:saleId/deliveries/:deliveryId/retry",
     "/api/transactions/:saleId/deliveries/:deliveryId/to-receipt",
-  ])("logs the sale and delivery ids of %s", async (template) => {
+    "/api/bills/:id/close-without-paying",
+  ])("logs the ids of %s", async (template) => {
     const { a, lines } = app();
     const saleId = "2ecbbef3-e05d-4c56-9b52-81d596ebc74c";
     const deliveryId = "7a4c35e2-79e0-41c2-b0ac-64cfd6d91ef1";
     a.post(template, (c) => c.json({ ok: true }));
-    const path = template.replace(":saleId", saleId).replace(":deliveryId", deliveryId);
+    const path = template.replace(/:(saleId|id)\b/, saleId).replace(":deliveryId", deliveryId);
     expect((await a.request(path, { method: "POST" })).status).toBe(200);
     expect(JSON.parse(lines[0]!).routePath).toBe(path);
   });

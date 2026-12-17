@@ -1,7 +1,6 @@
 import { isUnansweredCopy, reopenedColumn } from "./copied-bill-mark.js";
 import "./errors.js";
 import { refuseReopenedBills } from "./reopened-party-guard.js";
-import { recordVoid, withIssuanceTransaction } from "@waitron/core";
 import {
   withTransaction,
   workingOrders,
@@ -14,20 +13,13 @@ import {
   unpaidDepartures,
 } from "@waitron/db";
 import type { TrustedClock } from "@waitron/fiscal";
-import { type PinAttempts, type Override, authorize } from "@waitron/identity";
 import type { AllergyPatch, ClosedZoneConfirmation, ServiceMode } from "@waitron/module";
 import { AppError, normalisePartyName, partyTablesName, rawCentsToDecimal } from "@waitron/shared";
 import { eq, and, isNull, sql, isNotNull, gt, inArray } from "drizzle-orm";
 import { type AttendanceRecorder, captureKitchenActivity } from "./attendance-capture.js";
 import { type OrderEditAuthority, requireOrderBillEditor } from "./bill-editing.js";
-import { refuseBillWithPayments, refuseBillHoldingMoney } from "./bill-payment-rows.js";
-import {
-  cancelPermission,
-  creditWholeInvoice,
-  readOrderInvoice,
-  refuseServedDishes,
-  type IssuedInvoice as OrderInvoice,
-} from "./cancel-credit.js";
+import { refuseBillWithPayments } from "./bill-payment-rows.js";
+import { readOrderInvoice, type IssuedInvoice as OrderInvoice } from "./cancel-credit.js";
 import type { CustomItemConfirmation, CustomOrderLine } from "./custom-item.js";
 import { readFormerNumbers } from "./former-numbers.js";
 import { enqueueCorrectionSlips } from "./kitchen-ticket-corrections.js";
@@ -37,19 +29,13 @@ import { captureSentLineNutrition } from "./line-nutrition.js";
 import { VENUE_SERVICE } from "./modules.js";
 import { type OrderPreviewItem, readOrderPreviewItems } from "./order-preview.js";
 import { type OrderStateCounts, readOrderProgress } from "./order-state-counts.js";
-import {
-  runServiceCommand,
-  ensureFamilyBill,
-  bumpPartyRevision,
-  readDeferredBillIds,
-} from "./parties.js";
-import { withPinCheckAhead, withCheck } from "./pin-check-ahead.js";
+import { runServiceCommand, readDeferredBillIds } from "./parties.js";
 import { enqueueCollectionTicket } from "./receipt-print.js";
 import { readIssuedSales } from "./sale-due.js";
 import { hasInvoice, sentUnpaidCounterOrder, withSentOrderOpen } from "./sent-order-open.js";
 import { stillMovable } from "./station-move.js";
 import { readInvoiceNumbers } from "./stored-order-lines.js";
-import { ordersWithUnfiledPayment, refuseBillPaymentInFlight } from "./till-sale.js";
+import { refuseBillPaymentInFlight } from "./till-sale.js";
 import { requireEconomicWrite } from "./trading-admission.js";
 import type { DeviceRequestConfig, OriginConfig, TradingContext } from "./trading-context.js";
 import {
@@ -62,7 +48,6 @@ import {
   readEditableOrder,
   refusePaymentInFlight,
   refusePendingItemsPayment,
-  refusePendingPartPayment,
   requireEditableOrder,
   type RequestedLine,
 } from "./working-order-edit-state.js";
@@ -303,66 +288,6 @@ export async function markOrderPlaced(
   });
   await captureOrderAmendment(tx, attendance, amendment.id, operatorId, now.instant);
 }
-/** What a cancel filed for the order's receipt; undefined when the order had none. */
-export type CancelFiled = "cancellation" | "corrective" | undefined;
-
-/** Cancel a placed order, cancelling or crediting an issued invoice as {@link cancelPermission} says. */
-export async function cancelPlacedOrder(
-  deps: TillSaleDeps,
-  cfg: DeviceRequestConfig,
-  id: string,
-  reason: string,
-  operator: { personId: string; sessionId: string; attempts: PinAttempts },
-  override?: Override,
-): Promise<CancelFiled> {
-  // The reason is the amendment's accountable content. Checked before the status, so a missing reason
-  // is a request-shape error, not the state conflict `not_placed` names.
-  if (reason.trim() === "") {
-    throw new AppError("working_order.reason_required", { workingOrderId: id });
-  }
-  return withCancelPinAhead(deps, operator, override, (checkedOverride) =>
-    withIssuanceTransaction(deps.db, async (tx) => {
-      const authz = { sessionId: operator.sessionId, override: checkedOverride };
-      const { partyId, invoice } = await lockPlacedOrder(tx, deps, cfg, id);
-      const permission = invoice && (await cancelPermission(tx, id, invoice));
-      if (permission !== undefined)
-        await authorize(tx, { ...authz, permission }, operator.attempts);
-      await refusePlacedOrderMoney(tx, id);
-      if (invoice !== undefined) await refuseServedDishes(tx, id);
-      // `recordVoid` and `recordCorrection` check `authz` and count nothing.
-      if (permission === "sale.void") {
-        await recordVoid(tx, deps.backend, invoice!.id, reason, authz, cfg.nodeId);
-      } else if (invoice !== undefined) {
-        await creditWholeInvoice(tx, deps, cfg, invoice, authz, {
-          reason: "article_80",
-          personId: operator.personId,
-        });
-      }
-      await abandonPlacedOrder(tx, cfg, id);
-      if (partyId !== null && (await ensureFamilyBill(tx, cfg, partyId))) {
-        await bumpPartyRevision(tx, partyId);
-      }
-      await recordOrderCancelled(tx, deps, cfg, id, operator.personId, reason);
-      if (permission === "sale.void") return "cancellation";
-      return invoice === undefined ? undefined : "corrective";
-    }),
-  );
-}
-/**
- * Runs `transaction` with the override, its PIN checked ahead ({@link withPinCheckAhead}) whatever
- * the order and the operator hold: whether the cancel needs a permission, and which, is read in the
- * transaction, which a receipt, payment or corrective arriving first can change.
- */
-export async function withCancelPinAhead<T>(
-  deps: Pick<TillSaleDeps, "db">,
-  operator: { attempts: PinAttempts },
-  override: Override | undefined,
-  transaction: (override: Override | undefined) => Promise<T>,
-): Promise<T> {
-  return withPinCheckAhead(deps.db, override, operator.attempts, (checked) =>
-    transaction(withCheck(override, checked)),
-  );
-}
 /** A bill's status, party and copy mark, as a caller has read them in this transaction. */
 export type BillRead = Pick<
   typeof workingOrders.$inferSelect,
@@ -400,14 +325,6 @@ export async function lockPlacedOrder(
   if (isUnansweredCopy({ ...locked, reopened: false }))
     throw new AppError("copied_bill.unanswered", { workingOrderId: id });
   return { partyId: locked.partyId, invoice: await readOrderInvoice(tx, id) };
-}
-/** Refuses a placed order holding money, or with a payment on its way. */
-export async function refusePlacedOrderMoney(tx: Transaction, id: string): Promise<void> {
-  await refusePendingPartPayment(tx, [id], "any");
-  await refuseBillHoldingMoney(tx, [id]);
-  if ((await ordersWithUnfiledPayment(tx, [id])).has(id)) {
-    throw new AppError("order.payment_in_flight", { workingOrderId: id });
-  }
 }
 /** Tells each station still making the order's dishes, then marks the order abandoned. */
 export async function abandonPlacedOrder(

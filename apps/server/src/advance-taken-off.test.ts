@@ -7,6 +7,7 @@ import { remedyRequestBody } from "@waitron/fiscal-verifactu/test/remedy-request
 import { refusedWithCaseOpen } from "@waitron/fiscal-verifactu/test/write-path-fixtures.js";
 import { registerModulePermissions, startManagementSession } from "@waitron/identity";
 import { MANAGEMENT_COOKIE } from "@waitron/server-kit";
+import { cancelBillOnTill } from "./testing/cancel-bill.js";
 import { setFreshManagementSignIn } from "./testing/fresh-management-sign-in.js";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
@@ -101,15 +102,12 @@ describe("a placed order whose ticket took a deposit off", () => {
   it("cannot be cancelled: no credit is filed and the ticket still takes the deposit off", async () => {
     const { id, saleId, advanceId } = await placedWithDeposit();
 
-    const cancelled = await send(
-      venue().app,
-      venue().cookie,
-      "POST",
-      `/api/working-orders/${id}/cancel`,
-      { reason: "Customer left", override: { personId: venue().adminId, pin: "1234" } },
-    );
+    const cancelled = await cancelBillOnTill(venue(), id, {
+      override: { personId: venue().adminId, pin: "1234" },
+    });
 
-    expect(cancelled).toEqual({
+    expect(cancelled.view?.ending).toBe("cancel");
+    expect({ status: cancelled.status, json: cancelled.json }).toEqual({
       status: 409,
       json: expect.objectContaining({
         code: "bill.payments_received",

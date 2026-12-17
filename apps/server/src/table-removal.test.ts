@@ -899,7 +899,7 @@ describe("tablesTied", () => {
       order,
       OPERATOR,
     );
-    // What cancelling a placed order leaves (`cancelPlacedOrder`): abandoned, its items fired.
+    // What a copied order paid on the old box leaves (`endCopiedBillAsPaid`): abandoned, its items fired.
     await inTx(v, (tx) =>
       tx.update(workingOrders).set({ status: "abandoned" }).where(eq(workingOrders.id, order)),
     );

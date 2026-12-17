@@ -10,7 +10,6 @@ import type { CancellationContext } from "./line-cancel-context.js";
 import type { BillEditState } from "./order-drafts.js";
 import type { UnservedDish } from "./finish-party-service.js";
 import type { UnservedBillDish } from "./meal-end.js";
-import type { ServedBillDish } from "./served-dishes.js";
 
 /**
  * This host's contribution to the shared error registry, by declaration merging. A code names the
@@ -626,16 +625,10 @@ declare module "@waitron/shared" {
     /** A switch to takeaway names, in `lineIds`, the custom lines still needing a takeaway rate. */
     "order.custom_item_rate_required": { workingOrderId: string; lineIds: string[] };
     /**
-     * A working order this caller tried to CANCEL or AMEND is not `placed` (still open, settled,
+     * A working order this caller tried to REOPEN or AMEND is not `placed` (still open, settled,
      * abandoned, or absent — one code for all).
      */
     "working_order.not_placed": { workingOrderId: string };
-    /**
-     * A cancel was requested with no reason (absent, empty or whitespace-only). The app enforces it
-     * because `order_amendments`' reason column is nullable. Its own code, not `not_placed`: the
-     * reason is checked before the order's status is read, so the order's state is unknown here.
-     */
-    "working_order.reason_required": { workingOrderId: string };
 
     "working_order.not_settled": { workingOrderId: string };
     /**
@@ -1015,8 +1008,6 @@ declare module "@waitron/shared" {
       dishes: UnservedBillDish[];
       canStop: boolean;
     };
-    /** The receipt cannot be cancelled: these dishes were served or their charge kept. */
-    "bill.served_dishes": { workingOrderId: string; dishes: ServedBillDish[] };
     /**
      * A merge, or a move of every dish, would move `workingOrderId`'s full invoice onto
      * `intoWorkingOrderId` without the till saying which customer the dishes are invoiced to, or

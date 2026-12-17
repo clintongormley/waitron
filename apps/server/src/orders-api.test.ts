@@ -18,6 +18,7 @@ import { seriesId as brandSeriesId } from "@waitron/shared";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { seedNode } from "@waitron/db/testing/seed.js";
+import { cancelBillOnTill } from "./testing/cancel-bill.js";
 import { seatedWith, send } from "./testing/bill-venue.js";
 import { mountOrdersApi } from "./orders-api.js";
 import { decodeTicket } from "./testing/decode-ticket.js";
@@ -109,17 +110,7 @@ describe("Orders routes", () => {
     expect((await collect(venue, paid, "3.00")).status).toBe(200);
     const cancelled = await placedIssuedBill(venue, "Small beer");
     expect(
-      (
-        await send(
-          venue.app,
-          venue.supervisorTill,
-          "POST",
-          `/api/working-orders/${cancelled}/cancel`,
-          {
-            reason: "Error",
-          },
-        )
-      ).status,
+      (await cancelBillOnTill({ ...venue, cookie: venue.supervisorTill }, cancelled)).status,
     ).toBe(200);
     const sale = await billlessSale(venue);
 

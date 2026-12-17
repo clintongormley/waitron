@@ -22,7 +22,6 @@ import "@waitron/ui/src/components/wt-form-actions.js";
 import type { AdjustmentReason } from "../api/payments-api.js";
 import type { FinishCancellation, UnservedDish } from "../api/finish-table-types.js";
 import { currentLocale, t } from "../i18n/t.js";
-import { codeMessage } from "../i18n/codes.js";
 import { dishQuantityText, quantityText } from "./dish-format.js";
 import { tickStyles } from "./portion-picker.js";
 import { footLine } from "./recovery-refusal.js";
@@ -464,7 +463,7 @@ export class TillFinishTableDialog extends LitElement {
                 required
                 autocomplete="off"
                 .label=${t("adjust.note")}
-                .placeholder=${codeMessage("working_order.reason_required")}
+                .placeholder=${t("adjust.note_placeholder")}
                 .value=${live(this.draft.note)}
                 .disabled=${this.#busy() || this.confirmationLocked}
                 .error=${serverField === "note" ? this.refusal : invalidNote ? t("adjust.note_required") : ""}

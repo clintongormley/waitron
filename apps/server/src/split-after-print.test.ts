@@ -58,6 +58,11 @@ import { VENUE_SERVICE } from "./modules.js";
 import { createStation } from "./kitchen.js";
 import { fireGroup } from "./order-group-release.js";
 import { attachPrinterToStation } from "./station-printers.js";
+import {
+  cancelBillOnTill,
+  cancelBillRequest,
+  closeWithoutPayingPath,
+} from "./testing/cancel-bill.js";
 import { setStationsWaitForPass } from "./testing/pass-waiting.js";
 import { setStationPrinting } from "./testing/station-printing.js";
 import { takeOver } from "./testing/taken-over.js";
@@ -808,17 +813,14 @@ describe("POST /api/working-orders/:id/split-after-print", () => {
     const party = await printed("Tarta");
     const unserved = await seat("Tarta");
     expect((await printBill(unserved, unserved.tabId, true)).status).toBe(200);
+    const path = closeWithoutPayingPath(unserved.tabId);
+    const { shown } = (await send(venue.app, venue.supervisorTill, "GET", path)).json;
+    const request = await cancelBillRequest(venue.db, unserved.tabId, shown);
     const waiting = venue.appWith({
       backend: gateSeatOnStartClock(venue.backend, () => true),
       clockUnconfirmed: () => true,
     });
-    const cancel = await send(
-      waiting,
-      venue.supervisorTill,
-      "POST",
-      `/api/working-orders/${unserved.tabId}/cancel`,
-      { reason: "Wrong" },
-    );
+    const cancel = await send(waiting, venue.supervisorTill, "POST", path, request);
     expect({ status: cancel.status, code: cancel.json.code }).toEqual({
       status: 409,
       code: "clock.unconfirmed",
@@ -1131,12 +1133,9 @@ describe("Nothing was served on a printed table bill", () => {
       );
     expect(await groups()).toEqual([{ lines: 1, ready: true }]);
 
-    const cancelled = await send(
-      venue.app,
-      venue.supervisorTill,
-      "POST",
-      `/api/working-orders/${party.tabId}/cancel`,
-      { reason: "Wrong table" },
+    const cancelled = await cancelBillOnTill(
+      { ...venue, cookie: venue.supervisorTill },
+      party.tabId,
     );
 
     expect(cancelled.status, JSON.stringify(cancelled.json)).toBe(200);
@@ -1261,12 +1260,9 @@ describe("the Given free sheet for a printed bill", () => {
     expect((await printBill(party, party.tabId, true)).status).toBe(200);
     expect(await freeOn(party.tabId)).toHaveLength(1);
 
-    const cancelled = await send(
-      venue.app,
-      venue.supervisorTill,
-      "POST",
-      `/api/working-orders/${party.tabId}/cancel`,
-      { reason: "Wrong table" },
+    const cancelled = await cancelBillOnTill(
+      { ...venue, cookie: venue.supervisorTill },
+      party.tabId,
     );
 
     expect(cancelled.status, JSON.stringify(cancelled.json)).toBe(200);

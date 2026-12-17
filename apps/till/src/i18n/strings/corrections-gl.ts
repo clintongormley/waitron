@@ -4,6 +4,7 @@ export const galicianCorrections = {
   "action.new_sale": "Venda nova",
   "adjust.no_reasons": "Aínda non hai ningún motivo dispoñible.",
   "adjust.note": "Nota",
+  "adjust.note_placeholder": "Indica o motivo",
   "adjust.note_required": "Este motivo precisa unha nota.",
   "adjust.reason": "Motivo",
   "adjust.reason_required": "Escolle un motivo",

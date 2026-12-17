@@ -1,3 +1,4 @@
+import { cancelBillRequest, closeWithoutPayingPath } from "./testing/cancel-bill.js";
 import { testTradingAdmission } from "./testing/trading-admission.js";
 import { closingEditsForTest } from "./testing/party-close-fixture.js";
 import { placeOrder } from "./testing/order-writer-fixture.js";
@@ -96,27 +97,34 @@ async function prepare(action: Action) {
     );
   return id;
 }
-function command(app: Hono, id: string, action: Action) {
+async function command(app: Hono, id: string, action: Action) {
   const extra = {
     personId: v.adminId,
     operatorId: v.adminId,
     at: "2026-01-06T22:00:00Z",
     offsetMinutes: -600,
   };
+  if (action === "cancel") {
+    const route = closeWithoutPayingPath(id);
+    const { shown } = (await send(app, v.cookie, "GET", route)).json;
+    const request = await cancelBillRequest(suite.db, id, shown, {
+      personId: v.adminId,
+      pin: "1234",
+    });
+    return send(app, v.cookie, "POST", route, { ...request, ...extra });
+  }
   const body =
-    action === "cancel"
-      ? { reason: "Guest left" }
-      : action === "invoice-choice"
-        ? { revision: 0, invoiceType: "F2", recipient: null, delivery: { medium: "receipt" } }
-        : action === "receipt-language"
-          ? { revision: 0, language: "es-ES" }
-          : action === "dining"
-            ? { revision: 0, dining: "takeaway", expectedEdit: null }
-            : {};
+    action === "invoice-choice"
+      ? { revision: 0, invoiceType: "F2", recipient: null, delivery: { medium: "receipt" } }
+      : action === "receipt-language"
+        ? { revision: 0, language: "es-ES" }
+        : action === "dining"
+          ? { revision: 0, dining: "takeaway", expectedEdit: null }
+          : {};
   return send(
     app,
     v.cookie,
-    action === "place" || action === "cancel" ? "POST" : "PUT",
+    action === "place" ? "POST" : "PUT",
     `/api/working-orders/${id}/${action}`,
     { ...body, ...extra },
   );

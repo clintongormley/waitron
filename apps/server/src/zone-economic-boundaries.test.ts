@@ -1,3 +1,4 @@
+import { cancelBillDirectly } from "./testing/cancel-bill.js";
 import { observedCancelItem } from "./testing/cancel-line.js";
 import { cancelItem } from "./line-cancel.js";
 import { randomUUID } from "node:crypto";
@@ -21,7 +22,7 @@ import { TradingAdmission } from "./trading-admission.js";
 import { zoneRepairGate } from "./zone-repair-serving.js";
 import { mountTillApi } from "./till-api.js";
 import { overridePinAttempts } from "./till-request-fields.js";
-import { cancelPlacedOrder, markOrderPlaced } from "./working-order-counter.js";
+import { markOrderPlaced } from "./working-order-counter.js";
 import { priceForIssuance, issueUnpaidInvoice } from "./working-order-invoice.js";
 import { updateHeldOrder, updateOrderLine } from "./working-order-held-write.js";
 import { parkOrder } from "./working-order-open.js";
@@ -257,8 +258,7 @@ describe("direct economic orchestration before startup admission", () => {
             revision: 0,
             lines: [{ workingOrderLineId: line.id, menuItemId: offer, quantity: "1" }],
           });
-        if (operation === "cancel")
-          return cancelPlacedOrder(deps, venue.cfg, id, "Guest request", actor);
+        if (operation === "cancel") return cancelBillDirectly(deps, venue.cfg, id, actor);
         return withTransaction(venue.db, async (tx) => {
           if (operation === "line")
             return updateOrderLine(

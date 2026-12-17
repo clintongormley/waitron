@@ -377,26 +377,13 @@ describe("abandoning a bill reopened in place", () => {
     return p;
   }
 
-  it.each([
-    [
-      "Delete order",
-      async (p: Fixture) =>
-        send(venue.app, venue.cookie, "DELETE", `/api/working-orders/${p.id}`, {
-          expectedEdit: await edit(p.id),
-        }),
-    ],
-    [
-      "Cancel order",
-      async (p: Fixture) =>
-        send(venue.app, venue.cookie, "POST", `/api/working-orders/${p.id}/cancel`, {
-          reason: "Left",
-        }),
-    ],
-  ])("%s is refused bill.reopened, writing nothing", async (_, abandon) => {
+  it("Delete order is refused bill.reopened, writing nothing", async () => {
     const p = await reopened();
     const before = frozen(true);
 
-    const answer = await abandon(p);
+    const answer = await send(venue.app, venue.cookie, "DELETE", `/api/working-orders/${p.id}`, {
+      expectedEdit: await edit(p.id),
+    });
 
     expect({ status: answer.status, json: answer.json }).toEqual({
       status: 409,

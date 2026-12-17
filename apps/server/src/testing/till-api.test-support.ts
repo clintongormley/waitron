@@ -257,7 +257,7 @@ function systemClock(): TrustedClock {
       };
     },
     anchor: () => {
-      throw new Error("till-api.test: anchor() is not used by placeOrder/cancelPlacedOrder");
+      throw new Error("till-api.test: anchor() is not used by placing or cancelling an order");
     },
     currentAnchor: () => null,
   };

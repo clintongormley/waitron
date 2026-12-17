@@ -9,12 +9,11 @@ import {
   readLiveSeriesIdTx,
   roles,
   saleVoids,
-  workingOrderLines,
   workingOrders,
   writeNodeMembership,
 } from "@waitron/db";
+import { BILL_CANCELLED_REASON } from "@waitron/adjustments";
 import { recordReplacement } from "@waitron/core";
-import { createExtraList, writeProductModifiers } from "@waitron/menu";
 import {
   correctiveRecordsOf,
   filedRecordsOf,
@@ -26,25 +25,25 @@ import {
 import { seedPersons } from "@waitron/identity/test/person-rows.js";
 import { hashPin, loginWithPin } from "@waitron/identity";
 import { saleId as brandSaleId, seriesId as brandSeriesId, type SaleId } from "@waitron/shared";
-import { readBillEditState } from "./bill-editing.js";
+import type { CloseWithoutPayingView } from "./close-without-paying.js";
 import { gateSeatOnStartClock } from "./start-clock-gate.js";
+import { cancelBillOnTill, pressCancelOnTill } from "./testing/cancel-bill.js";
 import { cancelItemHttp, cancelReasonId } from "./testing/cancel-line.js";
 import { inTx, seatedWith, send, statusOf, type Answer } from "./testing/bill-venue.js";
-import { departed, provisionOrderVenue, type OrderVenue } from "./testing/order-venue.js";
+import { provisionOrderVenue, type OrderVenue } from "./testing/order-venue.js";
 import * as fixture from "./testing/split-after-print-fixture.js";
 import { takeOver } from "./testing/taken-over.js";
 import { offerProducts } from "./testing/zone-offers.js";
 import "./errors.js";
 
 let venue: OrderVenue;
-/** Steak's extras list, offering Croquettes at 1.00. */
-let extraListId: string;
-let croquettesId: string;
-/** A person whose only role grants `sale.void`, and one whose only role grants `sale.rectify`. */
+/** A person whose only role grants `sale.void`. */
 let voider: string;
-let rectifier: string;
 const PIN = "4321";
-const REASON = "Wrong table";
+/** What the box writes as the reason, in the venue's language. */
+const REASON = BILL_CANCELLED_REASON.names.es!;
+/** The answer for a bill at a table. */
+const CANCELLED = { status: 200, json: { state: "open", departures: [] } };
 
 async function personHolding(permission: string): Promise<string> {
   return inTx(venue, async (tx) => {
@@ -72,81 +71,23 @@ useVenueDb({
   timeoutMs: 60_000,
   setup: async (db) => {
     venue = await provisionOrderVenue(db);
-    await inTx(venue, async (tx) => {
-      const ids = new Map(
-        db
-          .all<{ id: string; name: string }>(sql`select id, name from products`)
-          .map((row) => [row.name, row.id]),
-      );
-      croquettesId = ids.get("Croquettes")!;
-      const extras = await createExtraList(
-        tx,
-        {
-          name: "Sides",
-          customerName: null,
-          kitchenName: null,
-          minPicks: 0,
-          maxPicks: 1,
-          active: true,
-          items: [{ productId: croquettesId, maxQuantity: 1, preselected: false, price: "1.00" }],
-        },
-        venue.cfg.locale,
-      );
-      extraListId = extras.id;
-      await writeProductModifiers(tx, ids.get("Steak")!, [{ kind: "extras", id: extras.id }]);
-      await offerProducts(tx, { zone: "tables" });
-    });
+    await inTx(venue, (tx) => offerProducts(tx, { zone: "tables" }));
     db.run(sql`update device_profiles set capabilities = json_insert(capabilities, '$[#]', 'print-receipt')
       where name = 'Counter till'`);
     voider = await personHolding("sale.void");
-    rectifier = await personHolding("sale.rectify");
   },
 });
 
 type Party = { partyId: string; tabId: string };
 
 /** A party seated with the dishes, sent to the kitchen, none served, its bill printed anyway. */
-async function printedUnserved(
-  ...lines: (string | { name: string; extras: unknown[] })[]
-): Promise<Party> {
-  const names = lines.filter((line): line is string => typeof line === "string");
-  const party =
-    names.length === lines.length
-      ? await seatedWith(venue, ...names)
-      : await seatedWithLines(lines);
-  return printAnyway(party);
+async function printedUnserved(...dishes: string[]): Promise<Party> {
+  return printAnyway(await seatedWith(venue, ...dishes));
 }
 
 async function printAnyway(party: Party): Promise<Party> {
   const ticket = await fixture.printBill(venue, party, party.tabId, true);
   expect(ticket.status, JSON.stringify(ticket.json)).toBe(200);
-  return party;
-}
-
-async function seatedWithLines(lines: (string | { name: string; extras: unknown[] })[]) {
-  const party = await seatedWith(venue);
-  const ordered = await send(
-    venue.app,
-    venue.cookie,
-    "POST",
-    `/api/parties/${party.partyId}/groups`,
-    {
-      expectedEdit: await inTx(venue, (tx) => readBillEditState(tx, party.tabId)),
-      submissionId: randomUUID(),
-      expectedPartyRevision: fixture.revisionOf(venue, party.partyId),
-      groups: [
-        {
-          lines: lines.map((line) =>
-            typeof line === "string"
-              ? { menuItemId: venue.offerFor(line), quantity: "1" }
-              : { menuItemId: venue.offerFor(line.name), quantity: "1", extras: line.extras },
-          ),
-          release: "fire",
-        },
-      ],
-    },
-  );
-  expect(ordered.status, JSON.stringify(ordered.json)).toBe(200);
   return party;
 }
 
@@ -183,13 +124,13 @@ function handOver(billId: string): void {
   venue.db.run(sql`update working_orders set collected_at = ${minuteAgo} where id = ${billId}`);
 }
 
+/** Cancels the bill as the till does. */
 function cancel(billId: string, cookie = venue.supervisorTill, app = venue.app): Promise<Answer> {
-  return send(app, cookie, "POST", `/api/working-orders/${billId}/cancel`, { reason: REASON });
+  return pressCancelOnTill({ app, cookie, db: venue.db }, billId);
 }
 
 function cancelApprovedBy(billId: string, personId: string): Promise<Answer> {
-  return send(venue.app, venue.cookie, "POST", `/api/working-orders/${billId}/cancel`, {
-    reason: REASON,
+  return pressCancelOnTill({ app: venue.app, cookie: venue.cookie, db: venue.db }, billId, {
     override: { personId, pin: PIN },
   });
 }
@@ -232,6 +173,26 @@ async function expectRefused(
   return answered;
 }
 
+/** Asks to cancel a bill the till offers to leave unpaid instead, checking it writes nothing;
+ * answers the dishes the till is told were served. */
+async function servedInstead(billId: string) {
+  let shown: CloseWithoutPayingView | undefined;
+  await expectRefused(
+    billId,
+    async () => {
+      const { view, ...answer } = await cancelBillOnTill(
+        { app: venue.app, cookie: venue.supervisorTill, db: venue.db },
+        billId,
+      );
+      shown = view;
+      return answer;
+    },
+    { status: 409, code: "bill.changed" },
+  );
+  expect(shown?.ending).toBe("unpaid");
+  return shown!.served.dishes.map(({ lineId, name, quantity }) => ({ lineId, name, quantity }));
+}
+
 describe("Nothing was served on a printed bill nobody paid", () => {
   it("files a cancellation of the receipt, no corrective, and abandons the bill", async () => {
     const party = await printedUnserved("Tarta");
@@ -239,7 +200,7 @@ describe("Nothing was served on a printed bill nobody paid", () => {
 
     const answer = await cancel(party.tabId);
 
-    expect(answer).toEqual({ status: 200, json: { filed: "cancellation" } });
+    expect(answer).toEqual(CANCELLED);
     expect(await voidsOf(saleId)).toEqual([{ reason: REASON, voidedBy: venue.supervisorId }]);
     expect(await filedRecordsOf(venue.db, saleId)).toEqual([
       { kind: "invoice", state: "pendiente" },
@@ -284,7 +245,7 @@ describe("Nothing was served on a printed bill nobody paid", () => {
 
     const answer = await cancel(party.tabId);
 
-    expect(answer).toEqual({ status: 200, json: { filed: "cancellation" } });
+    expect(answer).toEqual(CANCELLED);
     expect(await filedRecordsOf(venue.db, saleId)).toEqual([
       { kind: "invoice", state: "aceptado" },
       { kind: "cancellation", state: "pendiente" },
@@ -300,30 +261,6 @@ describe("Nothing was served on a printed bill nobody paid", () => {
     expect(await voidsOf(await saleOf(party.tabId))).toEqual([
       { reason: REASON, voidedBy: voider },
     ]);
-  });
-
-  it("refuses someone holding only sale.rectify, naming sale.void, writing nothing", async () => {
-    const party = await printedUnserved("Tarta");
-
-    const answer = await expectRefused(
-      party.tabId,
-      () => cancelApprovedBy(party.tabId, rectifier),
-      {
-        status: 403,
-        code: "authorization.not_permitted",
-      },
-    );
-    expect(answer.json.params).toEqual({ permission: "sale.void" });
-  });
-
-  it("cancels a bill its party left without paying: the departure's own stops are not served", async () => {
-    const party = await departed(venue, "Tarta");
-    expect(await statusOf(venue, party.tabId)).toBe("placed");
-
-    const answer = await cancel(party.tabId);
-
-    expect(answer.status, JSON.stringify(answer.json)).toBe(200);
-    expect(await voidsOf(await saleOf(party.tabId))).toHaveLength(1);
   });
 
   it("tells the kitchen to stop the dishes it is making", async () => {
@@ -344,37 +281,8 @@ describe("Nothing was served refuses a cancellation", () => {
     await printAnyway(party);
     const [tarta] = await fixture.dishesOf(venue, party.tabId);
 
-    const answer = await expectRefused(party.tabId, () => cancel(party.tabId), {
-      status: 409,
-      code: "bill.served_dishes",
-    });
-    expect(answer.json.params).toEqual({
-      workingOrderId: party.tabId,
-      dishes: [{ lineId: tarta!.id, dishName: "Tarta", quantity: "1.000" }],
-    });
-  });
-
-  it("of a bill with only an extra served", async () => {
-    const party = await printedUnserved({
-      name: "Steak",
-      extras: [{ listId: extraListId, picks: [{ productId: croquettesId, quantity: 1 }] }],
-    });
-    const extra = (await fixture.dishesOf(venue, party.tabId)).find(
-      (line) => line.parentLineId !== null,
-    )!;
-    await inTx(venue, (tx) =>
-      tx
-        .update(workingOrderLines)
-        .set({ servedQuantity: 1000, servedAt: new Date().toISOString() })
-        .where(eq(workingOrderLines.id, extra.id)),
-    );
-
-    const answer = await expectRefused(party.tabId, () => cancel(party.tabId), {
-      status: 409,
-      code: "bill.served_dishes",
-    });
-    expect((answer.json.params as { dishes: { lineId: string }[] }).dishes).toEqual([
-      expect.objectContaining({ lineId: extra.id }),
+    expect(await servedInstead(party.tabId)).toEqual([
+      { lineId: tarta!.id, name: "Tarta", quantity: "1.000" },
     ]);
   });
 
@@ -396,13 +304,7 @@ describe("Nothing was served refuses a cancellation", () => {
     expect(kept.status, JSON.stringify(kept.json)).toBe(200);
     await printAnyway(party);
 
-    const answer = await expectRefused(party.tabId, () => cancel(party.tabId), {
-      status: 409,
-      code: "bill.served_dishes",
-    });
-    expect((answer.json.params as { dishes: { dishName: string }[] }).dishes).toEqual([
-      expect.objectContaining({ dishName: "Tarta" }),
-    ]);
+    expect(await servedInstead(party.tabId)).toEqual([expect.objectContaining({ name: "Tarta" })]);
   });
 
   it("of a replaced receipt with a dish served, instead of crediting the replacement", async () => {
@@ -411,28 +313,16 @@ describe("Nothing was served refuses a cancellation", () => {
     await printAnyway(party);
     await replacedAfterRefusal(await saleOf(party.tabId));
 
-    const answer = await expectRefused(party.tabId, () => cancel(party.tabId), {
-      status: 409,
-      code: "bill.served_dishes",
-    });
-    expect((answer.json.params as { dishes: { dishName: string }[] }).dishes).toEqual([
-      expect.objectContaining({ dishName: "Tarta" }),
-    ]);
+    expect(await servedInstead(party.tabId)).toEqual([expect.objectContaining({ name: "Tarta" })]);
   });
 
   it("of a bill handed over before it came to the table, naming every dish", async () => {
     const party = await printedUnserved("Tarta", "Steak");
     handOver(party.tabId);
 
-    const answer = await expectRefused(party.tabId, () => cancel(party.tabId), {
-      status: 409,
-      code: "bill.served_dishes",
-    });
-    expect(
-      (answer.json.params as { dishes: { dishName: string; quantity: string }[] }).dishes,
-    ).toEqual([
-      expect.objectContaining({ dishName: "Tarta", quantity: "1.000" }),
-      expect.objectContaining({ dishName: "Steak", quantity: "1.000" }),
+    expect(await servedInstead(party.tabId)).toEqual([
+      expect.objectContaining({ name: "Tarta", quantity: "1.000" }),
+      expect.objectContaining({ name: "Steak", quantity: "1.000" }),
     ]);
   });
 
@@ -441,32 +331,7 @@ describe("Nothing was served refuses a cancellation", () => {
     await replacedAfterRefusal(await saleOf(party.tabId));
     handOver(party.tabId);
 
-    await expectRefused(party.tabId, () => cancel(party.tabId), {
-      status: 409,
-      code: "bill.served_dishes",
-    });
-  });
-
-  it("of a bill handed over before its party left without paying", async () => {
-    const party = await seatedWith(venue, "Tarta");
-    handOver(party.tabId);
-    const departure = await send(
-      venue.app,
-      venue.supervisorTill,
-      "POST",
-      `/api/parties/${party.partyId}/unpaid-departure`,
-      {
-        billId: party.tabId,
-        expectedPartyRevision: fixture.revisionOf(venue, party.partyId),
-        reason: "Se marcharon sin pagar",
-      },
-    );
-    expect(departure.status, JSON.stringify(departure.json)).toBe(200);
-
-    await expectRefused(party.tabId, () => cancel(party.tabId), {
-      status: 409,
-      code: "bill.served_dishes",
-    });
+    expect(await servedInstead(party.tabId)).toEqual([expect.objectContaining({ name: "Tarta" })]);
   });
 
   it("of a receipt AEAT refused and that was never replaced, writing no cancellation", async () => {
@@ -534,33 +399,6 @@ describe("Nothing was served files the corrective, as before, on any other print
       code: "authorization.not_permitted",
     });
     expect(answer.json.params).toEqual({ permission: "sale.rectify" });
-  });
-
-  it("one whose payment was given back in full", async () => {
-    const party = await seatedWith(venue, "Tarta");
-    const paymentId = await fixture.payInCash(venue, party.tabId, "5.00");
-    const givenBack = await send(
-      venue.app,
-      venue.cookie,
-      "POST",
-      `/api/working-orders/${party.tabId}/payments/${paymentId}/refunds`,
-      {
-        submissionId: randomUUID(),
-        appliedAmount: "5.00",
-        tipAmount: "0.00",
-        reason: "Overcharged",
-        override: { personId: venue.adminId, pin: "1234" },
-      },
-    );
-    expect(givenBack.status, JSON.stringify(givenBack.json)).toBe(200);
-    await printAnyway(party);
-    const saleId = await saleOf(party.tabId);
-
-    const answer = await cancel(party.tabId);
-
-    expect(answer.status, JSON.stringify(answer.json)).toBe(200);
-    expect(await fixture.creditsOf(venue, saleId)).toHaveLength(1);
-    expect(await voidsOf(saleId)).toEqual([]);
   });
 
   it("one whose payment was given back in full and whose receipt another box issued, which AEAT has not answered, credited at once", async () => {

@@ -45,7 +45,7 @@ import { mountTillMenuRoutes } from "./till-menu-routes.js";
 import { mountTillWorkingOrderRoutes } from "./till-working-order-routes.js";
 import { mountTillKitchenCounterRoutes } from "./till-kitchen-counter-routes.js";
 import { mountTillSaleReceiptRoutes } from "./till-sale-receipt-routes.js";
-import { mountTillDrawerAndCancelRoutes } from "./till-drawer-and-cancel-routes.js";
+import { mountTillDrawerAndReopenRoutes } from "./till-drawer-and-reopen-routes.js";
 import { mountTillTableRoutes } from "./till-table-routes.js";
 import { mountTillGroupRoutes } from "./till-group-routes.js";
 import { mountTillDraftRoutes } from "./till-draft-routes.js";
@@ -179,7 +179,7 @@ export function mountTillApi(root: Hono, deps: TillApiDeps, log: Logger): void {
 
   mountTillSaleReceiptRoutes(app, deps, log, readEmailTransport);
 
-  mountTillDrawerAndCancelRoutes(app, deps, log, pinThrottle);
+  mountTillDrawerAndReopenRoutes(app, deps, log, pinThrottle);
 
   mountTillTableRoutes(app, deps, log, pinThrottle, catchUpFloor, fiscal);
 

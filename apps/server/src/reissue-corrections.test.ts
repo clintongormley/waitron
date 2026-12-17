@@ -25,6 +25,7 @@ import { describeDepartmentOf, filedDescriptions } from "./testing/department-de
 import * as fixture from "./testing/full-invoice-give-back.js";
 import { ask, type Part } from "./testing/full-invoice-give-back.js";
 import { inTx, provisionBillVenue, send, tabWith, type BillVenue } from "./testing/bill-venue.js";
+import { pressCancelOnTill } from "./testing/cancel-bill.js";
 import { addTabRound } from "./testing/order-writer-fixture.js";
 import { REISSUE_CUSTOMER, reissue } from "./testing/reissued-receipt.js";
 import { storedAndFiledFigures } from "./testing/stored-and-filed-figures.js";
@@ -477,9 +478,7 @@ describe("the full invoice after one of two chips was given back", () => {
 
 describe("Cancel and Reopen of FS/123's bill after the swap", () => {
   const cancelAndReopen = async (billId: string) => ({
-    cancel: await send(venue.app, adminCookie, "POST", `/api/working-orders/${billId}/cancel`, {
-      reason: "Wrong table",
-    }),
+    cancel: await pressCancelOnTill({ app: venue.app, cookie: adminCookie, db: venue.db }, billId),
     reopen: await send(
       venue.app,
       adminCookie,
@@ -490,19 +489,19 @@ describe("Cancel and Reopen of FS/123's bill after the swap", () => {
   });
 
   // A paid bill is neither cancelled nor reopened, whatever its invoice.
-  it("refuses both as working_order.not_placed, as for a paid full invoice's bill and a paid receipt's, writing nothing", async () => {
+  it("refuses the cancel as bill.nothing_outstanding and the reopen as working_order.not_placed, as for a paid full invoice's bill and a paid receipt's, writing nothing", async () => {
     const swappedBill = (await swapped({ cash: "9.00" })).billId;
     const fullBill = (await fixture.fullInvoice(venue, { cash: "37.00" })).billId;
     const receiptBill = (await receipt({ cash: "9.00" })).billId;
     const before = written();
-    const notPlaced = (billId: string) => ({
+    const refused = (code: string, billId: string) => ({
       status: 409,
-      json: { code: "working_order.not_placed", params: { workingOrderId: billId } },
+      json: { code, params: { workingOrderId: billId } },
     });
     for (const billId of [swappedBill, fullBill, receiptBill])
       expect(await cancelAndReopen(billId)).toEqual({
-        cancel: notPlaced(billId),
-        reopen: notPlaced(billId),
+        cancel: refused("bill.nothing_outstanding", billId),
+        reopen: refused("working_order.not_placed", billId),
       });
     expect(written()).toEqual(before);
   });

@@ -16,6 +16,11 @@ import {
 } from "@waitron/db";
 import { createPrinter } from "@waitron/printing";
 import { attachPrinterToStation } from "./station-printers.js";
+import {
+  cancelBillOnTill,
+  cancelBillRequest,
+  closeWithoutPayingPath,
+} from "./testing/cancel-bill.js";
 import { issueOrderInvoice } from "./testing/issue-order.js";
 import { placeOrder } from "./testing/order-writer-fixture.js";
 import { testTradingAdmission } from "./testing/trading-admission.js";
@@ -25,6 +30,7 @@ import {
   provisionBillVenue,
   seedHandOverBeforePayment,
   send,
+  statusOf,
   type BillVenue,
 } from "./testing/bill-venue.js";
 import { offerProducts } from "./testing/zone-offers.js";
@@ -48,6 +54,16 @@ useVenueDb({
     });
   },
 });
+
+/** The answer for a bill at no table. */
+const CANCELLED = { status: 200, json: { state: "closed", departures: [] } };
+const ADMIN = () => ({ personId: venue.adminId, pin: "1234" });
+
+/** Cancels the order as the till does, on an administrator's PIN. */
+const cancel = (id: string) =>
+  cancelBillOnTill({ app: venue.app, cookie: venue.cookie, db: venue.db }, id, {
+    override: ADMIN(),
+  });
 
 const deps = () => ({ db: venue.db, backend: venue.backend, clock: venue.clock });
 
@@ -94,19 +110,28 @@ describe("cancelling a counter order the kitchen already has", () => {
         return printer.id;
       });
 
-      const answer = await send(
-        venue.app,
-        venue.cookie,
-        "POST",
-        `/api/working-orders/${id}/cancel`,
-        {
-          reason: "guest left",
-        },
-      );
+      const { view, ...answer } = await cancel(id);
 
-      expect(answer.status).toBe(200);
-      const [order] = await venue.db.select().from(workingOrders).where(eq(workingOrders.id, id));
-      expect(order!.status).toBe("abandoned");
+      if (stage === "fired" || stage === "unfired") expect(answer).toEqual(CANCELLED);
+      else {
+        expect(view).toMatchObject({
+          ending: "unpaid",
+          served: { dishes: [{ name: "Steak", quantity: "1.000" }] },
+          sent: { dishes: [], cancelSlip: false },
+        });
+        expect({ status: answer.status, code: answer.json.code }).toEqual({
+          status: 409,
+          code: "bill.changed",
+        });
+        const left = await send(venue.app, venue.cookie, "POST", closeWithoutPayingPath(id), {
+          ...(await cancelBillRequest(venue.db, id, view!.shown, ADMIN())),
+          ending: "unpaid",
+        });
+        expect(left.status, JSON.stringify(left.json)).toBe(200);
+      }
+      expect(await statusOf(venue, id)).toBe(
+        stage === "fired" || stage === "unfired" ? "abandoned" : "placed",
+      );
       expect(
         await venue.db
           .select({ kind: kitchenNotices.kind })
@@ -136,12 +161,10 @@ describe("cancelling a counter order whose receipt nobody paid and nothing was s
     await issueOrderInvoice(tillDeps, venue.cfg, id, venue.operatorId);
     await placeOrder(tillDeps, venue.cfg, id, venue.operatorId);
 
-    const answer = await send(venue.app, venue.cookie, "POST", `/api/working-orders/${id}/cancel`, {
-      reason: "guest left",
-      override: { personId: venue.adminId, pin: "1234" },
-    });
+    const { view, ...answer } = await cancel(id);
 
-    expect(answer.status, JSON.stringify(answer.json)).toBe(200);
+    expect(view).toMatchObject({ ending: "cancel" });
+    expect(answer).toEqual(CANCELLED);
     const [sale] = await venue.db.select().from(sales).where(eq(sales.workingOrderId, id));
     expect(
       await venue.db
@@ -174,19 +197,16 @@ describe("cancelling a counter order whose receipt nobody paid and nothing was s
       .from(workingOrderLines)
       .where(eq(workingOrderLines.workingOrderId, id));
 
-    const answer = await send(venue.app, venue.cookie, "POST", `/api/working-orders/${id}/cancel`, {
-      reason: "guest left",
-      override: { personId: venue.adminId, pin: "1234" },
-    });
+    const { view, ...answer } = await cancel(id);
 
-    expect({ status: answer.status, params: answer.json.params }).toEqual({
-      status: 409,
-      params: {
-        workingOrderId: id,
-        dishes: [{ lineId: line!.id, dishName: "Steak", quantity: "1.000" }],
-      },
+    expect(view).toMatchObject({
+      ending: "unpaid",
+      served: { dishes: [{ lineId: line!.id, name: "Steak", quantity: "1.000" }] },
     });
-    expect(answer.json.code).toBe("bill.served_dishes");
+    expect({ status: answer.status, code: answer.json.code }).toEqual({
+      status: 409,
+      code: "bill.changed",
+    });
     const [sale] = await venue.db.select().from(sales).where(eq(sales.workingOrderId, id));
     expect(await venue.db.select().from(saleVoids).where(eq(saleVoids.saleId, sale!.id))).toEqual(
       [],

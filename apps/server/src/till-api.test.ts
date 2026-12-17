@@ -1,4 +1,5 @@
 import { seedPendingCardPayment } from "./testing/bill-payment-fixture.js";
+import { closeWithoutPayingPath } from "./testing/cancel-bill.js";
 import { fixturePinHash, fixturePasswordHash } from "./testing/known-secret-hashes.js";
 import { seedPersons } from "@waitron/identity/test/person-rows.js";
 import { seedZone, attachStationPrinterForTest } from "@waitron/db/testing/seed.js";
@@ -954,11 +955,7 @@ describe("/api/working-orders (session-guarded park & retrieve)", () => {
       app.request(`/api/working-orders/${id}`, { method: "DELETE" }),
       // The prep surface.
       app.request(`/api/working-orders/${id}/place`, { method: "POST" }),
-      app.request(`/api/working-orders/${id}/cancel`, {
-        method: "POST",
-        headers: json,
-        body: JSON.stringify({ reason: "changed mind" }),
-      }),
+      app.request(closeWithoutPayingPath(id), { method: "POST", headers: json, body: "{}" }),
     ];
     for (const res of await Promise.all(cases)) {
       expect(res.status).toBe(401);
@@ -1789,90 +1786,20 @@ describe("station-display operate routes", () => {
   });
 });
 
-describe("/api/working-orders/:id/cancel", () => {
-  it.each([{}, { reason: null }, { reason: 42 }])(
-    "refuses a cancellation with no text reason in %j",
-    async (body) => {
-      const app = new Hono();
-      mountTillApi(app, deps(suite.db), collect([]));
-      const cookie = `${SESSION_COOKIE}=${await openSession(suite.db)}; ${sessionDeviceCookie}`;
-      const id = randomUUID();
-      const res = await app.request(`/api/working-orders/${id}/cancel`, {
-        method: "POST",
-        headers: { "content-type": "application/json", cookie },
-        body: JSON.stringify(body),
-      });
-      expect(res.status).toBe(400);
-      expect(await res.json()).toMatchObject({
-        error: { code: "working_order.reason_required", params: { workingOrderId: id } },
-      });
-    },
-  );
-
-  it("POST cancels a PLACED order (placed → abandoned) given a reason", async () => {
-    const app = new Hono();
-    mountTillApi(app, deps(suite.db), collect([]));
-    const cookie = `${SESSION_COOKIE}=${await openSession(suite.db)}; ${sessionDeviceCookie}`;
-    const id = randomUUID();
-    await park(app, cookie, { id, lines: [{ menuItemId: waterOfferId, quantity: "1" }] });
-    await app.request(`/api/working-orders/${id}/place`, {
-      method: "POST",
-      headers: { cookie: `${cookie}; ${sessionDeviceCookie}` },
-    });
-
-    const cancel = await app.request(`/api/working-orders/${id}/cancel`, {
-      method: "POST",
-      headers: { "content-type": "application/json", cookie },
-      body: JSON.stringify({ reason: "customer left" }),
-    });
-    expect(cancel.status).toBe(200);
-    expect(await cancel.json()).toEqual({ filed: null });
-
-    const order = await suite.db.execute<{ status: string }>(
-      sql`select status from working_orders where id = ${id}`,
-    );
-    expect(order.rows[0]).toEqual({ status: "abandoned" });
-  });
-
-  it("POST with an empty reason is 400 working_order.reason_required, changing nothing", async () => {
-    const app = new Hono();
-    mountTillApi(app, deps(suite.db), collect([]));
-    const cookie = `${SESSION_COOKIE}=${await openSession(suite.db)}; ${sessionDeviceCookie}`;
-    const id = randomUUID();
-    await park(app, cookie, { id, lines: [{ menuItemId: waterOfferId, quantity: "1" }] });
-    await app.request(`/api/working-orders/${id}/place`, {
-      method: "POST",
-      headers: { cookie: `${cookie}; ${sessionDeviceCookie}` },
-    });
-
-    const cancel = await app.request(`/api/working-orders/${id}/cancel`, {
-      method: "POST",
-      headers: { "content-type": "application/json", cookie },
-      body: JSON.stringify({ reason: "" }),
-    });
-    expect(cancel.status).toBe(400);
-    expect(await cancel.json()).toMatchObject({ error: { code: "working_order.reason_required" } });
-
-    // Refused BEFORE any transition — still `placed`, the guard `cancelPlacedOrder` itself enforces.
-    const order = await suite.db.execute<{ status: string }>(
-      sql`select status from working_orders where id = ${id}`,
-    );
-    expect(order.rows[0]).toEqual({ status: "placed" });
-  });
-
-  it("POST with a malformed id is 409 working_order.not_placed", async () => {
+describe("/api/bills/:id/close-without-paying", () => {
+  it("POST with a malformed id is 409 tab.not_open", async () => {
     const app = new Hono();
     mountTillApi(app, deps(suite.db), collect([]));
     const cookie = `${SESSION_COOKIE}=${await openSession(suite.db)}; ${sessionDeviceCookie}`;
 
-    const res = await app.request("/api/working-orders/not-a-uuid/cancel", {
+    const res = await app.request(closeWithoutPayingPath("not-a-uuid"), {
       method: "POST",
       headers: { "content-type": "application/json", cookie },
-      body: JSON.stringify({ reason: "changed mind" }),
+      body: "{}",
     });
     expect(res.status).toBe(409);
     expect(await res.json()).toMatchObject({
-      error: { code: "working_order.not_placed", params: { workingOrderId: "not-a-uuid" } },
+      error: { code: "tab.not_open", params: { tabId: "not-a-uuid" } },
     });
   });
 });

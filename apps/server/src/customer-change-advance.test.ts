@@ -5,6 +5,7 @@ import { saleLines, sales, workingOrders } from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { listAccountantExport } from "./accountant-export.js";
+import { cancelBillOnTill } from "./testing/cancel-bill.js";
 import { advanceBills, provisionAdvanceVenue, type AdvanceVenue } from "./testing/advance-bills.js";
 import { inTx, send } from "./testing/bill-venue.js";
 import { adminTillCookie, chooseFullInvoice } from "./testing/full-invoice-give-back.js";
@@ -253,9 +254,7 @@ describe("Nothing was served on a printed full invoice nobody paid, moved to ano
   }
 
   const nothingServed = (billId: string) =>
-    send(venue().app, adminCookie, "POST", `/api/working-orders/${billId}/cancel`, {
-      reason: "Wrong table",
-    });
+    cancelBillOnTill({ ...venue(), cookie: adminCookie }, billId);
 
   it("credits the new invoice line for line", async () => {
     const billId = await tastingMenuBill();
@@ -282,6 +281,7 @@ describe("Nothing was served on a printed full invoice nobody paid, moved to ano
 
     expect(answer.status, JSON.stringify(answer.json)).toBe(409);
     expect(answer.json).toMatchObject({ code: "bill.payments_received" });
+    expect(answer.view?.ending).toBe("cancel");
     expect(await creditTotalsOf(invoiceSaleId)).toEqual([]);
   });
 });
