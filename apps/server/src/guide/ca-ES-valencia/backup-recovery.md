@@ -1,0 +1,351 @@
+# Recupera el local des d’una còpia de seguretat
+
+Conserva el paquet de recuperació de cada clau mestra que encara necessites per obrir les còpies.
+
+Tria carpetes separades per a les còpies programades i per a la còpia contínua. Cap de les dues no pot ser dins de
+l’altra. Waitron fa servir les carpetes que tries sense afegir-hi cap carpeta per al local.
+
+Una vegada activades les còpies programades, tria **Fes una còpia ara** a **Còpies de seguretat** per fer una còpia a
+les destinacions guardades. Consulta’n el resultat a la mateixa pàgina. La còpia compta per al límit que has triat. Si
+el límit és de dues, dues còpies manuals substituïxen les anteriors.
+
+Reserva una carpeta per a cada còpia contínua. Si Waitron t’avisa que la carpeta conté una còpia que no pot fer
+servir, tria **Canvia la ubicació de la còpia de seguretat** i indica una altra carpeta.
+
+Pots compartir una carpeta de còpies programades entre servidors. Cadascun només esborra les seues còpies. Després
+d’una restauració, tria una carpeta nova si vols conservar totes les còpies anteriors, perquè el servidor restaurat
+encara les pot esborrar. Si et cal més espai, gestiona tu les còpies d’altres servidors i els fitxers que Waitron no
+reconeix. Waitron no els toca.
+
+## Desbloqueja el servidor principal {#disk-unlock}
+
+Si a la pantalla del servidor hi diu **Disk locked**, escriu la clau mestra del paquet de recuperació amb el teclat
+connectat al servidor. Pots separar els grups amb espais. Els caràcters es veuen a mesura que els escrius.
+
+Si falla la creació d’una clau nova mentre Waitron prepara el disc, conserva les dues claus.
+
+## Si un altre servidor ha pres el relleu {#replaced-box}
+
+El servidor de substitució és ara el principal del local. Deixa este servidor apagat.
+
+Per tornar a treballar amb este servidor, conserva la còpia més recent del servidor de substitució i apaga’l. En este
+servidor, para el servei de Waitron i executa l’ordre de restauració de l’apartat **The operator CLIs** de la guia
+d’instal·lació. Fes servir les credencials que permeten obrir la còpia triada i autoritzar la restauració. Quan
+l’ordre acabe correctament, torna a iniciar el servei.
+
+Si l’ordre s’interromp, torna-la a executar abans d’iniciar el servei.
+
+Abans d’afegir `--confirm-old-box-gone`, comprova que el servidor de substitució està apagat. Si fa temps que no envia
+res a la ubicació de la còpia de seguretat, pot passar la comprovació encara que continue funcionant.
+
+Si només tens una còpia anterior al traspàs, perdràs tota la faena posterior. Si este servidor encara pot llegir el
+registre del traspàs, la configuració et demana que confirmes que el servidor de substitució està apagat
+definitivament. El registre pot quedar després d’una restauració i et poden tornar a demanar la confirmació. A la
+línia d’ordres cal autoritzar la recuperació amb la clau mestra i afegir `--confirm-successor-gone`. En un disc nou o
+restablert pot ser que no hi haja cap registre del traspàs.
+
+Si este servidor va fer vendes entre el moment en què l’altre va prendre el relleu i el moment en què este es va parar,
+la còpia de l’altre servidor no les inclou. Després de la restauració només queden a la còpia de la base de dades
+antiga que Waitron aparta. Conserva-la si hi pot haver vendes d’aquell període. Si l’esborres, les perdràs.
+
+## Si s’ha interromput la primera configuració {#interrupted-setup}
+
+Fins que comença l’activació, pots reprendre la configuració tornant a carregar la pestanya on la feies. Si no, la
+pàgina oferix **Torna a començar** i **Recupera des d’una còpia de seguretat**. Totes dues opcions esborren de la
+mateixa manera la configuració a mig fer. La segona obri després la restauració d’un servidor nou. No cal contrasenya.
+Qualsevol persona que puga obrir la pàgina de reparació pot triar una opció i veure’n el resultat. Quan en tries una,
+el servidor comprova què esborraria i la pàgina t’ho mostra.
+
+Si encara veus les pantalles de configuració, totes dues opcions et demanen primer que el pares. **Para esta
+configuració** posa fi a la configuració de qui l’està fent. No es pot desfer. No esborra res i reinicia el servidor.
+Després de **Torna a connectar**, **Torna a començar** i **Recupera des d’una còpia de seguretat** mostren què
+esborrarien. **Cancel·la** ho deixa tot com està.
+
+Si tries **Torna a començar**, veuràs «Torna a començar esborra les dades introduïdes durant la configuració a mig
+fer. No s’ha enviat cap factura a l’AEAT.» Marca «Esborra l’intent anterior i torna a començar.» i torna a triar
+**Torna a començar** per esborrar-ho tot.
+
+Si tries **Recupera des d’una còpia de seguretat**, veuràs «Recupera des d’una còpia de seguretat esborra primer les
+dades introduïdes durant la configuració a mig fer. No s’ha enviat cap factura a l’AEAT. Després tries la còpia.»
+Marca «Esborra l’intent anterior i recupera des d’una còpia de seguretat.» i torna a triar **Recupera des d’una còpia
+de seguretat** per esborrar-ho tot.
+
+Si falta la base de dades de la configuració, les dues opcions mostren fins on va arribar segons el registre de
+configuració. No hi veuràs «No s’ha enviat cap factura a l’AEAT.» Per esborrar-ho tot, marca «No s’ha enviat res a
+l’AEAT ni s’ha venut res.» i torna a prémer el mateix botó.
+
+Si no es pot llegir una part de la base de dades, veuràs «La configuració anterior no s’ha completat correctament.»
+Tampoc hi veuràs «No s’ha enviat cap factura a l’AEAT.», perquè pot ser que el servidor no haja pogut comprovar si hi
+ha factures. Totes dues opcions esborren igualment la base de dades.
+
+Si la configuració ja ha acabat o la base de dades conté una factura o un altre registre que Waitron no esborra mai,
+la pàgina explica el motiu i no oferix cap de les dues opcions. Tampoc no les oferix si el servidor no pot confirmar
+que siga segur esborrar la configuració. Això inclou un registre de configuració il·legible, tret que aparega la
+confirmació següent. Cap opció funciona sense una connexió segura. Configura-la primer.
+
+Si el registre està malmés, la pàgina pot oferir les dues opcions amb un avís després de comprovar que no hi ha vendes
+ni registres fiscals a la base de dades. Waitron no pot saber si la configuració va arribar a l’AEAT. Amb qualsevol de
+les dues opcions, si marques la confirmació i tornes a prémer el botó, esborres la base de dades de configuració,
+incloses les dades de la carta i del personal. Tria **Cancel·la** per conservar-ho tot. Després de **Recupera des
+d’una còpia de seguretat**, tries la còpia que la substituirà.
+
+Quan s’esborra la configuració, el servidor es reinicia. Després de **Recupera des d’una còpia de seguretat**, **Torna
+a connectar** obri «Unix-te a un restaurant existent o recupera’l». Tria **Restaura des d’una còpia de seguretat** o
+**Restaura des de la meua ubicació de la còpia de seguretat**, com en un servidor nou. Necessites la clau mestra de la
+còpia i, si fas servir la teua ubicació, les dades d’emmagatzematge i les claus d’accés.
+
+Després de **Torna a començar**, **Torna a connectar** obri «Configura este servidor», on tries com configurar-lo. Si
+tornes a carregar la pàgina abans de prémer **Torna a connectar**, s’obri la primera pantalla sense recordar la tria.
+Si et pregunta «És segura esta pàgina?», tria **Unix-te o recupera** per restaurar.
+
+Si després de qualsevol de les dues opcions veus «S’ha interromput l’esborrament», torna a carregar la pàgina per
+continuar.
+
+Si s’interromp **Torna a començar** i el servidor troba fitxers que esta operació no ha creat, com ara un local copiat
+d’una còpia de seguretat, el servidor no arranca. Si la pàgina mostra els fitxers, també et demana, per la connexió
+segura del servidor, la contrasenya d’administrador que vas triar durant la configuració.
+
+**Conserva-ho tot i para’t** deixa els fitxers com estan. La pàgina es manté fins que tornes a instal·lar Waitron.
+**Aparta estos fitxers i acaba de tornar a començar** trasllada els fitxers sense canviar-los a una carpeta nova del
+servidor i completa l’operació. El servidor inicia una primera configuració nova. La carpeta també conté una còpia del
+fitxer de claus del servidor. Qui copie la carpeta fora del servidor podrà llegir els secrets guardats als fitxers.
+
+Si s’afig, s’esborra o es modifica algun fitxer després d’obrir la pàgina, el servidor rebutja la tria i no canvia
+res. Prem **Torna a provar l’arrancada normal** per tornar a veure els fitxers. A partir del sisé intent amb una
+contrasenya incorrecta, hauràs d’esperar abans de tornar-ho a provar, com a màxim 15 minuts. Cada 15 minuts sense
+errors es descompta un intent fallet. Si la pàgina diu que encara no s’han acabat d’apartar els fitxers, prem **Torna
+a provar l’arrancada normal** per acabar de moure’ls. El servidor inicia una primera configuració nova.
+
+Fes servir la connexió segura del servidor. Si el navegador no hi confia, tria primer **Configura la connexió segura**
+a la pàgina de reparació. **Torna a comprovar** revisa la connexió sense fer cap reparació. **Para** acaba este intent.
+Pots tancar la pestanya o tornar a fer la comprovació.
+
+Si la reparació continua fallant, para’t ací. La pàgina no pot reparar totes les configuracions de certificats ni
+substituir un certificat instal·lat per separat. En este últim cas, comprova l’adreça HTTPS del servidor i para’t si hi
+veus un avís. Si el dispositiu bloqueja la instal·lació de certificats, fes servir un dispositiu del local que la
+permeta. Abans de llevar un certificat, compara’n el nom i l’empremta amb els que mostra este servidor.
+
+Para el servidor anterior i coordina’t amb els altres locals. Només una persona alhora ha de fer la recuperació per al
+mateix contribuent.
+
+## Tria la còpia {#source}
+
+En un servidor nou no cal instal·lar el certificat. Accepta una vegada l’avís del navegador i tria **Unix-te o
+recupera** a la primera pantalla. A «Unix-te a un restaurant existent o recupera’l», tria segons on tens la còpia.
+
+Per a un fitxer, tria **Restaura des d’una còpia de seguretat**. Connecta al servidor la memòria USB o la unitat que
+conté el fitxer. Tria’l a **Fitxer de còpia de seguretat**. Escriu la clau a **Clau mestra** o tria el paquet de
+recuperació que la conté.
+
+Per a la còpia contínua al teu emmagatzematge, tria **Restaura des de la meua ubicació de la còpia de seguretat**.
+Ompli **Nom del contenidor**, **Regió** i **Carpeta** i introduïx les dues claus d’accés del proveïdor. Si no fas
+servir Amazon S3, indica també l’adreça d’emmagatzematge. Escriu la **Clau mestra** de la còpia o tria el paquet de
+recuperació. Si a la carpeta no hi ha cap còpia, **Revisa la còpia** busca a les subcarpetes del primer nivell. Si en
+troba diverses, tria la carpeta que feia servir el servidor anterior i torna a revisar la còpia.
+
+Per a Waitron Cloud, tria **Restaura des d’una còpia de seguretat** i després **Restaura des de Waitron Cloud**. Tria
+**Inicia la recuperació de Cloud**. Amb **Obri Waitron Cloud**, introduïx al compte de Waitron Cloud el codi que
+mostra la pàgina i aprova la sol·licitud. Torna al servidor i tria **Comprova l’aprovació**.
+
+El servidor selecciona la còpia indicada a l’aprovació o, si no se n’ha indicat cap, l’última còpia verificada.
+Comprova’n la data i l’hora. Escriu la **Clau mestra** d’esta còpia o tria el paquet de recuperació. Pots canviar de
+còpia fins que tries **Revisa la còpia**. Per canviar-la després, tria **Tanca l’accés de recuperació** a Waitron
+Cloud i inicia una sol·licitud nova. Si encara no hi ha cap còpia verificada, torna a triar **Comprova l’aprovació**
+quan n’hi haja una.
+
+Amb **Afig un node rèplica**, este servidor s’unix al principal i manté una còpia de les dades del restaurant. Una
+vegada incorporat, pot prendre el relleu. Consulta [Traspassa el local a un servidor de reserva](servers.md#hand-over)
+i [Si falla el servidor principal, comença ací](servers.md#emergency). Un servidor nou no es pot unir a un principal
+que ja no hi és. En este cas, tria una opció de restauració.
+
+Tria un servidor amb prou espai lliure al disc per a la base de dades recuperada i les còpies temporals necessàries
+per obrir la còpia de seguretat.
+
+Si restaures un fitxer, mantín la pàgina oberta mentre el servidor el copia de la memòria USB. Si es tanca abans
+d’acabar, el servidor deixa de copiar i no restaura res. Torna a obrir la pàgina i repetix la restauració.
+
+Tria **Revisa la còpia**. Comprova el local, l’empresa, la data i l’hora de la còpia i el **Mode** abans de continuar.
+El servidor restaurat funcionarà en el mode indicat, **Real** o **Preparació o demostració**. A **Més sobre esta
+còpia** trobaràs la resta de dades. Mantín separades la producció i la preproducció. Si el manifest està malmés o
+incomplet, tria una altra còpia completa. Si el format no és compatible, instal·la una versió de Waitron que l’admeta
+abans de tornar-ho a provar.
+
+Per a un fitxer, a «Vols restaurar esta còpia de seguretat?», comprova i marca les tres caselles d’**Abans de
+restaurar**.
+
+- Cap altre servidor en funcionament té vendes més recents.
+- El servidor anterior i els de reserva estan apagats.
+- Ningú més està configurant ni restaurant un servidor d’esta empresa.
+
+Tria **Restaura la còpia**. El servidor comprova si l’anterior encara escriu a la ubicació de la còpia de seguretat.
+Si és així o no ho pot determinar, veuràs «Pot ser que el servidor anterior encara funcione». Comprova i marca «El
+servidor anterior està apagat definitivament.» i torna a triar **Restaura la còpia**.
+
+A «S’està preparant la restauració» veuràs el compte enrere fins que el servidor puga crear els números de factura
+nous. La restauració comença sola. **Cancel·la** torna a «Vols restaurar esta còpia de seguretat?» i conserva les
+marques. Si veus «Este servidor no pot restaurar esta còpia», **Tria una altra còpia** et permet tornar a triar el
+fitxer.
+
+Conserva els paquets de recuperació anteriors. Potser et caldrà una de les claus mestres per obrir una còpia.
+
+En un servidor de proves restaurat des de Waitron Cloud, si **Serveis de Cloud** indica que no es pot llegir la
+sol·licitud de reconnexió guardada, tria **Obtín una sol·licitud de reconnexió nova** i demana al propietari de Cloud
+que l’aprove a Cloud.
+
+## Acredita l’accés a la còpia triada {#proof}
+
+Al final de la preparació, el pas **Paquet de recuperació** mostra la clau mestra una sola vegada. Tria
+**Descarrega**, **Imprimix** o **Copia**. Guarda el paquet o la clau copiada fora del servidor i tria **Continua**.
+Obri **Còpies de seguretat** des de l’avís del tauler per configurar les còpies.
+
+La recuperació fa servir la clau mestra que has introduït per revisar la còpia. Si el local restaurat en necessita una
+altra, la pàgina te la demana. Per a un fitxer veuràs «Esta còpia necessita una altra clau mestra». Per a la teua
+ubicació o Waitron Cloud veuràs **Recupera este servidor**. Tria el PDF del paquet de recuperació corresponent,
+escaneja’n el codi QR o escriu la clau. Marca cada confirmació després de comprovar-la.
+
+Si **Còpies de seguretat** no pot confirmar la clau guardada, conserva tant l’anterior com la que acabes de guardar.
+Si estàs canviant la clau, encara pots copiar o descarregar les dues claus que veus. Interromp el canvi i ix de la
+pàgina sense tornar a enviar res. La pàgina no pot diagnosticar conflictes entre els ajustos de les claus ni confirmar
+quina clau obre una còpia concreta. No substituïsques cap de les dues claus guardades basant-te en este avís.
+
+Si les còpies programades estan desactivades perquè no es poden fer servir els ajustos guardats, obri **Còpies de
+seguretat** i llig l’error al costat de l’estat de les còpies. Torna a triar les destinacions i la programació.
+**Activa les còpies** substituïx els ajustos guardats. Per conservar-los, ix sense aplicar els canvis.
+
+Tria una carpeta fora de la carpeta temporal del servidor, que es buida en arrancar. Si el servidor rebutja una
+carpeta, corregix-la abans de tornar a aplicar els canvis. Encara que els canvis s’hagen guardat, pot aparéixer un
+error de càrrega. Comprova l’estat abans de confiar en la còpia nova.
+
+Si **Còpies de seguretat** indica que no es poden fer servir els ajustos guardats, tria **Què ha registrat el
+servidor**. El tauler mostra fins a cinc errors des de l’última arrancada, del més recent al més antic. Per a cadascun
+indica quan ha passat i què ha fallat, per exemple, el número de la clau que protegia els ajustos i els números de les
+claus que té el servidor.
+
+Després veuràs quan es va escriure per última vegada el registre actual i, si es pot llegir, les carpetes i
+l’emmagatzematge fora del servidor que indica i si existix cada carpeta. També veuràs si el servidor té una clau de
+xifratge de còpies que puga fer servir. El tauler mostra l’identificador de la clau d’accés a l’emmagatzematge, mai el
+secret. De la clau de xifratge només en mostra l’empremta.
+
+**Torna a llegir** actualitza les dades sense canviar res ni activar les còpies. **Para** tanca el tauler. El tauler
+no repara res. Per substituir els ajustos guardats, torna a triar les destinacions i aplica els canvis. Conserva les
+claus de xifratge i els fitxers de les còpies.
+
+Si la còpia contínua indica que no s’han pogut fer servir els ajustos amb seguretat, tria **Canvia la ubicació de la
+còpia de seguretat** a **Còpies de seguretat**. Corregix els camps marcats. **Prova** comprova la ubicació sense
+guardar els ajustos. Abans d’aplicar-los, **Guarda i activa** també comprova que es puga llegir un fitxer de prova amb
+la clau correcta i que es rebutge la lectura amb una clau incorrecta o sense clau.
+
+Si es rebutja la ubicació en guardar, seguix el missatge per activar les claus de xifratge aportades pel client o tria
+un altre proveïdor. En guardar es pot activar l’ús d’estes claus a la ubicació de la còpia de seguretat. El canvi es
+manté encara que falle una comprovació posterior. **Cancel·la** conserva els ajustos guardats. El formulari no pot
+diagnosticar un error de configuració del servidor mateix. Si el problema continua, conserva les claus de xifratge i
+les còpies que ja tens.
+
+Si la còpia contínua es para o es rebutja, consulta el motiu i les opcions disponibles a [Còpies de
+seguretat](backups.md#bucket-copy).
+
+Si la campana o **Estat del servidor** avisa que no s’estan eliminant les còpies antigues de la ubicació de la còpia
+de seguretat o del servidor de reserva, les còpies es conserven. Mentre la còpia funciona amb normalitat, Waitron ho
+torna a provar cada dia i retira l’avís quan troba el marcador.
+
+Per demanar abans un marcador nou, un encarregat o administrador pot triar **Reinicia el servidor** a **Estat del
+servidor** fora de les hores de servei. Això inicia una còpia completa amb un marcador nou. Les caixes deixen de
+vendre durant el reinici.
+
+Si un altre servidor ha substituït este, apaga este servidor perquè només un atenga el local.
+
+## Crea les sèries de factures noves {#series}
+
+Si este navegador ha guardat dades de factures del contribuent i l’entorn seleccionats, veuràs **Factures vistes en este
+dispositiu** al formulari de recuperació. Per a un fitxer, ho trobaràs a **Més sobre esta còpia**. Cada entrada mostra
+l’últim número de factura guardat per a aquella sèrie, la data d’emissió i l’empremta. Compara’ls amb el teu
+historial. La llista pot ser incompleta i es perd si esborres les dades del navegador.
+
+Pots fer la recuperació amb un dispositiu nou o sense accés a l’emmagatzematge del navegador. Les dades es queden en
+este navegador i no s’envien amb la sol·licitud de recuperació. L’informe només llig les dades disponibles en esta
+adreça de Waitron. No en busca en altres dispositius.
+
+La restauració substituïx la base de dades que ja hi ha en este servidor.
+
+Per a la teua ubicació de la còpia de seguretat o Waitron Cloud, escriu la clau a **Clau mestra**, marca les dues
+declaracions i «Estes dades són correctes.» i tria **Continua**. La pàgina compara els rellotges i crea les sèries de
+factures automàticament, també després de qualsevol espera que indique. No cal escriure cap codi d’instal·lació.
+
+Si el servidor no pot comprovar l’hora per internet, primer veuràs l’hora del servidor i la d’este dispositiu. Comprova
+que totes dues són correctes i tria **Confirma l’hora**. Després veuràs «Hem creat estes sèries de factures:» amb cada
+sèrie nova i per a què servix. Si canvies la clau o desmarques una casella, la pàgina es para fins que tornes a triar
+**Continua**. Abans de triar **Continua**, pots tornar a triar la còpia amb **Edita estes dades**.
+
+Comprova i marca les confirmacions que mostra la pàgina.
+
+- Per a la teua ubicació, «Confirme que no hi ha cap altre servidor en funcionament amb dades més recents del restaurant.» i «Esta és la meua empresa. Restaura-la en este servidor.» Tria **Restaura des de la meua ubicació de la còpia de seguretat**.
+- Per a Waitron Cloud, «Confirme que el servidor antic i la resta de servidors estan parats i accepte perdre els canvis posteriors a la instantània.» Tria **Restaura la instantània**.
+
+Encara que la clau obri la còpia, cal passar les comprovacions de l’historial i de l’hora. Si falla la comprovació de
+l’hora, resol el problema i tria **Torna a comparar els rellotges**. Si el servidor no pot comprovar l’hora per
+internet i els rellotges no coincidixen, veuràs les dues hores i hauràs de triar quina és correcta.
+
+**Este dispositiu** ajusta el rellotge del servidor a l’hora del dispositiu que fas servir. La pàgina continua sola. Si
+tries **El servidor** o **Cap de les dues hores és correcta**, corregix l’hora del dispositiu, torna’t a connectar al
+servidor i tria **Torna a comparar els rellotges**.
+
+Si després de prémer el botó de restauració cal tornar a confirmar l’hora, la mateixa pàgina mostra l’hora del
+servidor i la del dispositiu. Si totes dues són correctes, tria **Confirma l’hora**. Si la del servidor és incorrecta
+i la del dispositiu és correcta, tria **Este dispositiu**.
+
+Si has tancat la pàgina, obri qualsevol pàgina del servidor en un telèfon, ordinador o caixa de la xarxa del local. A
+**Comprova l’hora** veuràs els dos rellotges. Tria **Sí** si coincidixen i són correctes o **Este dispositiu** si només
+és correcta l’hora del dispositiu. Quan s’obri **Clau mestra**, escriu la clau de la còpia triada i tria **Continua**.
+La restauració continua sola.
+
+Si el servidor indica que no ha pogut crear les sèries de factures noves, tria **Torna a provar l’arrancada normal**
+o, si la pàgina ho oferix, **Descarta esta restauració** i torna a restaurar.
+
+Si la còpia no té cap administrador actiu amb contrasenya, tria una altra còpia.
+
+## Si s’interromp la recuperació {#resume}
+
+Si la còpia descarregada no ha passat les comprovacions, torna-ho a provar o tria una altra còpia.
+
+Si encara hi ha una restauració anterior guardada, s’executarà quan arranque el servidor. Tria una altra restauració
+per substituir-la.
+
+Fins que prems el botó de restauració, la pàgina només conserva el que has introduït mentre està oberta. Si canvies el
+fitxer, les dades de la ubicació o la clau, es descarta el resultat de les comprovacions. Si tornes a carregar la
+pàgina, veuràs la primera pantalla.
+
+Tria **Unix-te o recupera** o, a «Configura este servidor», **Unix-te a un restaurant o recupera’l** (**Recupera un
+restaurant** si la pàgina ha trobat un altre servidor de Waitron) i torna a començar la restauració. Si el servidor la
+rebutja, tornaràs al formulari o a «Vols restaurar esta còpia de seguretat?». La pàgina conserva la clau que has fet
+servir per obrir un fitxer o una còpia contínua. Torna a escriure-la quan el formulari de recuperació te la demane.
+
+Quan comença la restauració, veuràs «S’està configurant este servidor» i la pàgina et demanarà que la mantingues
+oberta. El servidor guarda la sol·licitud i es reinicia. Si es para després de guardar-la, l’executa a l’arrancada
+següent. Si es para mentre escriu les dades de la còpia, ho torna a provar a cada arrancada posterior.
+
+Mantín oberta la configuració fins que t’indique que el servidor està a punt o et demane que faces algun pas.
+
+## Després de la recuperació {#after-recovery}
+
+Deixa el servidor anterior apagat i desconnectat de la xarxa. Si torna a arrancar abans de poder verificar la
+substitució, encara pot vendre i emetre factures amb les sèries anteriors.
+
+Obri **Vendes i impostos → Enviament fiscal** i consulta [Possibles buits a
+l’historial](fiscal-filing.md#missing-history). A **Canvis d’identitat sense traspàs** veuràs la restauració amb
+l’última factura que conté la còpia, si n’hi ha cap. El servidor anterior pot haver emès factures posteriors que no
+són a la còpia.
+
+A la caixa, abans de cobrar un compte que estava obert a la còpia, el personal ha de respondre [**La taula ja ha
+pagat?**](table-service.md#copied-bill). Consulta els [comptes anteriors al canvi o la restauració](servers.md#reconciliation), a **Intervals del traspàs**.
+
+Quan tinga connexió, el servidor comprovarà els registres de l’AEAT. Les factures de les sèries anteriors que té
+l’AEAT i que este servidor no ha emès apareixeran a **Factures que té l’AEAT i que este servidor no ha emès**. Tria
+**Exporta estos casos per a l’assessor fiscal** i dona-li el fitxer. No tornes a introduir estes vendes. L’AEAT ja les
+té.
+
+## Conflicte de facturació en un servidor en funcionament {#invoice-conflict}
+
+Si el servidor conserva les comandes i els pagaments però deixa d’emetre factures per un conflicte d’identitat, fes
+servir [Recupera una identitat de facturació](box-status.md#invoice-conflict) amb la clau mestra actual del local. Este
+procediment canvia la identitat en ús sense restaurar cap còpia. Conserva el registre rebutjat i el cas obert. Abans
+de continuar, desconnecta de la xarxa qualsevol servidor antic o copiat.
