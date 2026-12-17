@@ -155,6 +155,10 @@ it("shows Forgotten before Late and Late before Collect on home", async () => {
   const late = table({ id: "late", zoneId: "z1", timingBand: "overdue" });
   const forgotten = table({ id: "forgotten", zoneId: "z1", timingBand: "forgotten" });
   const el = await mount({ tables: [ready, late, forgotten] });
+  const menu = await floorRoomControls(el);
+  expect(menu.querySelector('[data-floor-zone="z1"] [data-mark]')?.textContent?.trim()).toBe(
+    "Collect",
+  );
   const row = root(el).querySelector('[data-floor-overview-zone="z1"]')!;
   expect(row.getAttribute("data-mark")).toBe("forgotten");
   el.tables = [ready, late];

@@ -87,7 +87,7 @@ export class FloorZones {
       (zone) => zone.id === options.refusedZoneId && (zone.closed || !seatsGuests(zone)),
     );
     const activeKey = resolveActiveTabKey(options.activeZone, tabs);
-    const marks = floorZoneMarks(options.tables, tabs, options.drawnAt);
+    const { marks, homeMarks } = floorZoneMarks(options.tables, tabs, options.drawnAt);
     const visible = options.tables.filter(
       (table): table is ZonedTable => table.zoneId === activeKey,
     );
@@ -119,9 +119,7 @@ export class FloorZones {
     this.#zone = {
       tabs,
       marks,
-      homeMarks: overviewRooms
-        ? floorZoneMarks(options.tables, overviewRooms, options.drawnAt, "home")
-        : marks,
+      homeMarks,
       refusedZone,
       activeKey,
       planned,

@@ -291,7 +291,7 @@ export function floorControls(
       }),
   };
   const tabs = counterZoneTabs(context);
-  const marks = floorZoneMarks(context?.tables ?? [], tabs, now);
+  const { marks } = floorZoneMarks(context?.tables ?? [], tabs, now);
   const select = (zoneId: string | null) => emit("select-floor-zone", zoneId);
   const onlyZone =
     floor === undefined &&
@@ -618,8 +618,7 @@ export function floorZoneMarks(
   tables: readonly TableState[],
   tabs: readonly ZoneTab[],
   now: number,
-  surface: "menu" | "home" = "menu",
-): Marks {
+): { marks: Marks; homeMarks: Marks } {
   const shown = new Set(tabs.map((tab) => tab.key));
   const byZone = new Map<string, { table: TableState; kinds: MapKind[] }[]>();
   for (const table of tables) {
@@ -629,24 +628,26 @@ export function floorZoneMarks(
     byZone.set(table.zoneId, rows);
   }
   const marks = new Map<string, ZoneJob>();
+  const homeMarks = new Map<string, ZoneJob>();
   for (const [zoneId, rows] of byZone) {
     const kinds = new Set(rows.flatMap((row) => row.kinds));
-    const kind =
-      surface === "home" && kinds.has("forgotten")
-        ? "forgotten"
-        : surface === "home" && kinds.has("overdue")
-          ? "overdue"
-          : topTabKind(kinds);
+    const kind = topTabKind(kinds);
     if (kind === null) continue;
-    const members = rows.filter((row) => row.kinds.includes(kind)).map((row) => row.table);
-    const job = floorJob(kind, members, now);
-    const ready = kind === "ready";
-    const words = job
-      ? [ready ? t("floor.job_collect_short") : job.text, job.time].filter(Boolean).join(" ")
-      : kindWords(kind, members, now);
-    marks.set(zoneId, { kind, words, warning: ready && readyJobWarns(members, now) });
+    const markFor = (alert: MapKind): ZoneJob => {
+      const members = rows.filter((row) => row.kinds.includes(alert)).map((row) => row.table);
+      const job = floorJob(alert, members, now);
+      const ready = alert === "ready";
+      const words = job
+        ? [ready ? t("floor.job_collect_short") : job.text, job.time].filter(Boolean).join(" ")
+        : kindWords(alert, members, now);
+      return { kind: alert, words, warning: ready && readyJobWarns(members, now) };
+    };
+    const mark = markFor(kind);
+    marks.set(zoneId, mark);
+    const home = kinds.has("forgotten") ? "forgotten" : kinds.has("overdue") ? "overdue" : kind;
+    homeMarks.set(zoneId, home === kind ? mark : markFor(home));
   }
-  return marks;
+  return { marks, homeMarks };
 }
 
 export function floorCollectionMark({ station, since }: FloorCollectionJob, now: number): ZoneJob {

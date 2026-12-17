@@ -3200,8 +3200,8 @@ The dot follows the Ready count on a counter row. Pass the alert words for scree
 ### All zones (till)
 
 Use `floorOverview` in `apps/till/src/screens/floor-overview.ts` with the device’s seating areas,
-listed tables, `floorZoneMarks` and `counterZoneSummaries`. Pass `"home"` as the fourth argument
-to `floorZoneMarks` so Forgotten and Late take priority over Collect, in that order.
+listed tables, `floorZoneMarks` and `counterZoneSummaries`. Use its `homeMarks` for the rows
+so Forgotten and Late take priority over Collect, in that order. The chooser uses `marks`.
 Counters come before seating areas at every width. Each zone opens from a
 `wt-choice-tile` row. Its hint shows the top alert or the free or ready count. Parked orders
 follow the zones and open by order and counter id. Pending transfers sit above the rows.
