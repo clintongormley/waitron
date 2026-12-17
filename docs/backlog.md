@@ -328,18 +328,13 @@ _Formerly A1 (with A1a–A1e, A231, A231d, A275 and W41s), and the old Track C's
 - **A1089: setup and backup recovery must distinguish waiting from missing capability.** Separate absent callbacks/services and incompatible or refused retained artifacts from temporary work; offer a supported source, image or recovery choice and any required sign-in there.
   [Audit](backlog/self-service-refusals.md#setup-readiness).
 
-- **A1089: setup state refusals need a usable resume or recovery route.** Read A1042's S7l change first. A1159 and A1161 list what still refuses.
+- **A1089: setup state refusals need a usable resume or recovery route.** Read A1042's S7l change first. A1159 lists the database refusals.
   [Audit](backlog/self-service-refusals.md#setup-state).
 
 - **A1159: some setup databases the box cannot read still refuse Start again.** Unreadable,
   oversized and rollback-journal cases, a damaged node database, and missing databases with
   uncertain setup evidence still refuse.
   [Audit](backlog/self-service-refusals.md#a1159-some-setup-databases-the-box-cannot-read-still-refuse-start-again).
-
-- **A1161: with the database present, a public record or documents file still dead-ends Start
-  again**, damaged or intact, and since A1206 so does the summary. Left
-  open by A1099; the owner asked for a safe self-service way out of damaged evidence (2026-10-25); intact files are not answered.
-  [Audit](backlog/self-service-refusals.md#a1161-with-the-database-present-a-public-record-or-documents-file-still-dead-ends-start-again).
 
 _Formerly A2 and B1._ Detail: [backlog/setup.md](backlog/setup.md).
 

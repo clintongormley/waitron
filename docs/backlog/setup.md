@@ -339,6 +339,17 @@ Ask the owner then which fire immediately and which wait. Left open by A1458.
 
 ## Decisions and deliberate limits
 
+### A1161. Start again keeps unexpected fiscal evidence
+
+On 17 December 2026 the owner closed the request to let Start again discard damaged fiscal
+evidence. Even with an empty venue database, an unreadable record does not prove that the box
+never filed anything.
+
+Veri\*Factu setup has had no document confirmation step since #1752
+(`packages/fiscal-verifactu/src/initial-hour-setup.ts:303–309`). The box saves the setup record
+as a whole. When #3099 combined the setup records, boxes with an older record required a venue
+reset before updating. An unfinished setup could use Start again instead.
+
 ### A1573. A box certificate that cannot vouch for other websites on Android
 
 The owner said “yes” to queueing the change on 25 November 2026 after [the Oppo run](#androidios-on-device-install-and-trust-rows). Devices install the public root. The box keeps only the signing key for the intermediate certificate whose name limits cover `waitron.local`, `localhost` and private IPv4 addresses. The B3 preboot certificate is covered by the separate [box image constraint](box.md#box-image-constraints-b3).

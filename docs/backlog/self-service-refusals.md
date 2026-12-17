@@ -46,7 +46,7 @@ referrals, not completed recovery experiments.
 | [Public connection](#tls-repair), #2055 | Referral reworked in #2064: read-only Check again and Stop, applicable HTTPS/device choices, pending actions and no-JavaScript guidance are covered in its dated addendum. Authenticated certificate replacement and linked-layout repair remain open. |
 | [Certificate](#certificate), #2056 | Referral reworked: file changes, another check with Save and Cancel are explained. Persistent connection/configuration diagnosis and its repair choice remain open below. |
 | [Backup key](#backup-key), #2058 | Referral reworked: retain both key records and stop changing keys; the page states its diagnostic limit. Authenticated inspection and correction of effective configuration remain open below. |
-| [Setup state](#setup-state) | Offer a next step and any required authentication. A1042's S7l change is in; since 2026-11-16 the `attempt_invalid` words name reload, Reconnect, a new tab, Start again and Recover from backup instead of support; the repair page can still refuse Start again (A1159, A1161). |
+| [Setup state](#setup-state) | Offer a next step and any required authentication. A1042's S7l change is in; since 2026-11-16 the `attempt_invalid` words name reload, Reconnect, a new tab, Start again and Recover from backup instead of support; the repair page can still refuse Start again (A1159). |
 | [Setup readiness](#setup-readiness) | Explain the missing capability or refused source and offer an applicable source/image/recovery choice. Replace administrator referrals in repeated status failures too. |
 | [Archive settings](#backup-settings) | Referral reworked: Backups shows the load error, accepts replacement choices, retains a field refusal and permits leaving without applying. The **What the box recorded** panel shows what the box recorded; repair (key numbers, an old credentials key, rewriting the record) remains open. |
 | [Bucket stream](#backup-stream) | Box status, the bell and Backups explain the reported stop or refusal and name the applicable next step. Host-configuration diagnosis and a decision about who may resume a disputed copy remain open. |
@@ -730,21 +730,10 @@ These cases still refuse `setup.not_ready`:
   different node ID cannot tie the settings to this attempt. A damaged setup record cannot
   establish either fact. A nonempty venue write-ahead log can still hold committed records.
 
-#### A1161: with the database present, a public record or documents file still dead-ends Start again
+_2026-12-17. The owner closed [A1161](setup.md#a1161-start-again-keeps-unexpected-fiscal-evidence).
+The refusal for unexpected fiscal evidence remains in place._
 
-Left open by A1099 (plan difference D-4, owner point 2). With the venue database present and
-holding no venue rows, Start again needs a provably unused attempt, and that proof refuses `setup.not_ready`
-whenever a public fiscal record (`state/module-operation-public.json`) or an unexpected
-fiscal-documents file exists, damaged or intact (`firstSetupUnusedAssignment` in
-`apps/server/src/first-setup-unused-assignment.ts` and `noOtherHistory` in
-`apps/server/src/first-setup-resolution.ts`, both from #1752). Since A1206 (2026-10-29) the summary
-makes the same check and refuses `setup.not_ready` too
-(`apps/server/src/first-setup-start-again.test.ts`, "with the database present and empty, a %s
-public fiscal record refuses the summary and Start again setup.not_ready, and nothing is
-written", ported in A1131bc slice 4). The owner asked for a safe self-service way out of
-damaged evidence, planned first (2026-10-25); intact files are not answered.
-
-A1159 and A1161 list what still refuses. Start again (former A1158) and Recover from backup still have no warned way out when a damaged setup retains its installed box row, even without sales or fiscal records. A refusal at Provision still leaves the setup page stuck, because the recovery pack's grant is used up before the module's checks run (`packages/provisioning/src/first-setup-activation.ts:116-120`); since SETUP-STALE-CLOCK a clock refusal there needs a reboot, a server restart or a clock step after the series step, or a time service that does not answer.
+Start again (former A1158) and Recover from backup still have no warned way out when a damaged setup retains its installed box row, even without sales or fiscal records. A refusal at Provision still leaves the setup page stuck, because the recovery pack's grant is used up before the module's checks run (`packages/provisioning/src/first-setup-activation.ts:116-120`); since SETUP-STALE-CLOCK a clock refusal there needs a reboot, a server restart or a clock step after the series step, or a time service that does not answer.
 
 ### setup-readiness
 
