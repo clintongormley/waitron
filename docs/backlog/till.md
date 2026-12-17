@@ -747,7 +747,7 @@ A1988 spec. The owner's box may predate #5953 and other A1988 PRs, so check each
   read “21 h 7 min” (A1974).
 
 - **Who took the order (A2086, 2026-12-17).** The owner wanted staff to find “who took the
-  order” without giving the name prominence. Keep the name off the order list. The watcher
+  order” without giving the name prominence. Keep the name off the order list (owner, 16 Dec). The watcher
   suggested “Taken by” on the dish’s sheet, including served and cancelled dishes (09:52),
   and confirmed that the name is the person credited at submission (10:38). This updates
   frame 5 of the 16 Dec guest drawings.
