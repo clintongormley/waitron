@@ -284,3 +284,16 @@ it("reads the device profile a device profiles address names", () => {
   expect(url.read("dashboard")).toBe("device-profiles");
   expect(url.read("profile")).toBe("p1");
 });
+
+it("round-trips a Rename address only on Menus", async () => {
+  history.replaceState(null, "", "/menus");
+  const host = new NavigationHost();
+  hosts.push(host);
+  const url = new UrlStateController(host, () => {}, dashboardPath);
+  document.body.append(host);
+  await url.write({ rename: "late lunch" }, true);
+  expect(location.pathname).toBe("/menus/rename/late%20lunch");
+  expect(url.read("rename")).toBe("late lunch");
+  await url.write({ dashboard: "staff" }, true);
+  expect(url.read("rename")).toBeNull();
+});

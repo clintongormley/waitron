@@ -408,7 +408,7 @@ export class StaffScreen extends LitElement {
   }
 
   #closeEdit(): void {
-    const id = this.address.person;
+    const id = this.address.id;
     this.#addressRead = undefined;
     this.addressFailure = null;
     this.#clearEditor();
@@ -428,7 +428,7 @@ export class StaffScreen extends LitElement {
   }
 
   #restoreAddress(): void {
-    const id = this.address.person;
+    const id = this.address.id;
     if (id === this.#addressId) return;
     this.#addressId = id;
     this.#addressRead = undefined;
@@ -475,7 +475,7 @@ export class StaffScreen extends LitElement {
   }
 
   async #openPerson(person: PersonSummary, opener: HTMLElement | null): Promise<void> {
-    if (!this.address.onList || this.address.person === person.personId) {
+    if (!this.address.onList || this.address.id === person.personId) {
       this.#addressRead = undefined;
       this.addressFailure = null;
       this.#showEditor(person, opener);

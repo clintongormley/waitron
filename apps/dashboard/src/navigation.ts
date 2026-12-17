@@ -152,6 +152,7 @@ export const dashboardPath: UrlPathConfig = {
     },
     "venue-operations": { department: "department", view: "view", zone: "zone" },
     menus: {
+      rename: "rename",
       menu: "menu",
       view: "view",
       section: "section",

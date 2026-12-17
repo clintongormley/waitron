@@ -362,6 +362,7 @@ allergens and dietary suitability in **Products**.
 Select a row in **Menus** or **Set menus** to open its editor. To keep your place, Ctrl-click
 the row or **Open** in its row menu (Cmd-click on a Mac). You can also right-click either link to open the editor in a new tab or
 copy its address from the browser’s menu.
+In **Menus**, Ctrl-click **Rename…** (Cmd-click on a Mac) to edit the saved menu’s details above the list in a new tab.
 
 If the menu list and the open tab both lose the box connection, choose **Try again** to reload both.
 

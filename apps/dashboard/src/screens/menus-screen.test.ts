@@ -1500,7 +1500,7 @@ describe("a menus list row", () => {
       table(el).shadowRoot.querySelector<HTMLElement>('[data-test="rename-menu-lunch"]')!,
     );
     await vi.waitFor(() => expect(modal(el, "menu-form").open).toBe(true));
-    expect(location.pathname).toBe("/menus");
+    expect(location.pathname).toBe("/menus/rename/menu-lunch");
     expect(opens()).toHaveLength(0);
   });
 
@@ -3084,6 +3084,7 @@ describe("unique menu names on Create and Rename", () => {
     await el.updateComplete;
     inModal(el, "menu-form", '[data-test="menu-save"]').click();
     await vi.waitFor(() => expect(modal(el, "menu-form").open).toBe(false));
+    await expect.poll(() => location.pathname).toBe("/menus");
     expect(client.updateMenuDetails).toHaveBeenCalledExactlyOnceWith("menu-lunch", {
       internalName: "Lunch Menu",
       names: { en: "Midday" },
@@ -11630,3 +11631,135 @@ it.each(["home", "preview"])(
     }
   },
 );
+
+describe("saved menu Rename", () => {
+  const address = "/menus/rename/menu-lunch";
+
+  it("links to details, reads and pushes once and closes once", async () => {
+    const client = api();
+    const el = await mount(client);
+    const link = table(el).shadowRoot.querySelector('a[data-test="rename-menu-lunch"]');
+    expect(link?.getAttribute("href")).toBe(address);
+    const push = vi.spyOn(history, "pushState");
+    const back = vi.spyOn(history, "back");
+    onTestFinished(() => {
+      push.mockRestore();
+      back.mockRestore();
+    });
+    await inTable(el, "rename-menu-lunch");
+    expect(push).toHaveBeenCalledOnce();
+    expect(client.getMenuStructure).toHaveBeenCalledOnce();
+    inModal(el, "menu-form", '[data-test="cancel"]').click();
+    await expect.poll(() => location.pathname).toBe("/menus");
+    expect(back).toHaveBeenCalledOnce();
+  });
+
+  it("keeps Add on a list restore after interrupting a pasted Rename", async () => {
+    const held = deferred<MenuStructure>();
+    const client = api();
+    client.getMenuStructure.mockReturnValueOnce(held.promise);
+    const el = await mount(client, address);
+    expect(client.getMenuStructure).toHaveBeenCalledOnce();
+    await click(el, "add-menu");
+    type(inModal(el, "menu-form", '[name="internalName"]'), "Brunch");
+    held.resolve(await api().getMenuStructure("menu-lunch"));
+    await held.promise;
+    window.dispatchEvent(new PopStateEvent("popstate"));
+    await el.updateComplete;
+    expect(modal(el, "menu-form").open).toBe(true);
+    expect(location.pathname).toBe("/menus");
+    expect(
+      inModal<HTMLElementTagNameMap["wt-input"]>(el, "menu-form", '[name="internalName"]').value,
+    ).toBe("Brunch");
+    expect(client.getMenuStructure).toHaveBeenCalledOnce();
+  });
+
+  it("prefers the open menu when a link also names Rename", async () => {
+    await mount(api(), "/menus/menu/menu-lunch/view/structure/rename/menu-dinner");
+    await expect.poll(() => location.pathname).toBe("/menus/menu/menu-lunch/view/structure");
+  });
+
+  it.each(["missing", "inactive", "set_menu", "authorization.not_permitted"] as const)(
+    "clears a %s target and explains why",
+    async (reason) => {
+      const client = api();
+      if (reason === "authorization.not_permitted")
+        client.getMenuStructure.mockRejectedValue({ code: reason });
+      else
+        client.listMenus.mockResolvedValue(
+          reason === "missing"
+            ? []
+            : [
+                {
+                  ...menus[0]!,
+                  active: reason !== "inactive",
+                  kind: reason === "set_menu" ? "set_menu" : "menu",
+                },
+              ],
+        );
+      const el = await mount(client, address);
+      await expect.poll(() => location.pathname).toBe("/menus");
+      const before = currentLocale();
+      onTestFinished(() => setLocale(before));
+      setLocale("en-GB");
+      el.requestUpdate();
+      const message =
+        reason === "authorization.not_permitted"
+          ? codeMessage(reason)
+          : t(reason === "set_menu" ? "menus.unavailable" : "menus.link_unavailable");
+      await expect
+        .poll(
+          () =>
+            q<HTMLElementTagNameMap["wt-banner"]>(el, '[slot="row-refusal"] wt-banner')?.message,
+        )
+        .toContain(message);
+    },
+  );
+
+  it("retries the pasted address after losing the connection", async () => {
+    const client = api();
+    client.getMenuStructure.mockRejectedValueOnce({ code: "connection.failed" });
+    const el = await mount(client, address);
+    expect(location.pathname).toBe(address);
+    await click(el, "retry");
+    await expect.poll(() => modal(el, "menu-form").open).toBe(true);
+    expect(client.getMenuStructure).toHaveBeenCalledTimes(2);
+  });
+
+  it.each([true, false])("ignores a late read after Back (success %s)", async (success) => {
+    const client = api();
+    const held = deferred<MenuStructure>();
+    const value = await api().getMenuStructure("menu-lunch");
+    client.getMenuStructure.mockReturnValueOnce(held.promise);
+    const el = await mount(client, address);
+    expect(client.getMenuStructure).toHaveBeenCalledOnce();
+    history.replaceState(null, "", "/menus");
+    window.dispatchEvent(new PopStateEvent("popstate"));
+    if (success) held.resolve(value);
+    else held.reject({ code: "connection.failed" });
+    await held.promise.catch(() => undefined);
+    await el.updateComplete;
+    expect(modal(el, "menu-form").open).toBe(false);
+    expect(q(el, '[data-test="retry"]')).toBeNull();
+  });
+});
+
+it("blocks Back only while Rename is writing and retains a refused draft", async () => {
+  const held = deferred<never>();
+  const el = await mount(api({ updateMenuDetails: () => held.promise }));
+  await inTable(el, "rename-menu-lunch");
+  const field = inModal<HTMLElementTagNameMap["wt-input"]>(
+    el,
+    "menu-form",
+    'wt-input[name="name"]',
+  );
+  type(field, "New lunch");
+  await el.updateComplete;
+  inModal(el, "menu-form", '[data-test="menu-save"]').click();
+  await el.updateComplete;
+  expect(el.blocksNavigation()).toBe(true);
+  held.reject({ code: "menu.name_taken" });
+  await expect.poll(() => el.blocksNavigation()).toBeUndefined();
+  expect(field.value).toBe("New lunch");
+  expect(location.pathname).toBe("/menus/rename/menu-lunch");
+});
