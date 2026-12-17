@@ -2151,6 +2151,35 @@ it("opens a copied Used by address even with no products and closes in place", a
   expect(push).not.toHaveBeenCalled();
 });
 
+it.each([
+  ["extras", "extra", "e1"],
+  ["options", "option", "o1"],
+] as const)("Each Used by product has one keyboard stop in %s", async (kind, row, id) => {
+  const dependants = vi.fn().mockResolvedValue({ products: [{ id: "p/1", name: "Burger" }] });
+  const el = await mount(
+    api({ getExtraListDependants: dependants, getOptionListDependants: dependants }),
+    kind,
+  );
+  el.canEditProducts = true;
+  const edits: string[] = [];
+  el.addEventListener("wt-edit-product", (event) =>
+    edits.push((event as CustomEvent).detail.productId),
+  );
+  await clickInTable(el, `${row}-lists`, `used-by-${row}-${id}`);
+  const root = table(el, "list-usage").shadowRoot;
+  await expect.poll(() => root.textContent).toContain("Burger");
+  const links = [...root.querySelectorAll<HTMLAnchorElement>("tbody a")];
+  expect(links.map((link) => link.getAttribute("href"))).toEqual([
+    "/products/product/p%2F1",
+    "/products/product/p%2F1",
+  ]);
+  expect(links.map((link) => link.tabIndex)).toEqual([0, -1]);
+  expect(links[0]!.ariaLabel).toBe(`${t("action.edit")}: Burger`);
+  links[0]!.focus();
+  await userEvent.keyboard("{Enter}");
+  expect(edits).toEqual(["p/1"]);
+});
+
 it("opens a compact Used by window with searchable products and Edit list", async () => {
   setLocale("en-GB");
   const client = api({

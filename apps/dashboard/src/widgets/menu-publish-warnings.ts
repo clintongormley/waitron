@@ -5,7 +5,7 @@ import { localizedName } from "../i18n/localized.js";
 import { fill, t } from "../i18n/t.js";
 import { conjunctionList } from "../i18n/list.js";
 import { publicationBlockerCount } from "./menu-publication-actions.js";
-import { leftToBrowser } from "../navigation.js";
+import { leftToBrowser, requestProductEdit } from "../navigation.js";
 import "@waitron/ui/src/components/wt-dialog.js";
 import "@waitron/ui/src/components/wt-disclosure.js";
 import "@waitron/ui/src/components/wt-form-actions.js";
@@ -33,13 +33,7 @@ export function openProduct(event: MouseEvent, id: string): void {
   if (leftToBrowser(event)) return;
   event.preventDefault();
   event.stopPropagation();
-  event.currentTarget!.dispatchEvent(
-    new CustomEvent("wt-edit-product", {
-      detail: { productId: id },
-      bubbles: true,
-      composed: true,
-    }),
-  );
+  requestProductEdit(event.currentTarget!, id);
 }
 
 export function renderMenuWarnings(

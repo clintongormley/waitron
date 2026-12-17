@@ -2363,6 +2363,81 @@ describe("dashboard-app", () => {
     expect(requestPasswordReset).toHaveBeenCalledExactlyOnceWith("manager@example.com");
   });
 
+  describe.each([
+    ["extras", "extra", "e1"],
+    ["options", "option", "o1"],
+  ] as const)("%s products", (kind, row, id) => {
+    async function openUsage(allowed: boolean) {
+      history.replaceState(null, "", `/${kind}`);
+      const list = {
+        id,
+        name: "Choices",
+        active: true,
+        items: [],
+        labels: [],
+        usage: { products: 1 },
+      };
+      const dependants = vi
+        .fn()
+        .mockResolvedValue({ products: [{ id: "p1", name: "Croquettes" }] });
+      const api = stubApi({
+        getMe: vi.fn().mockResolvedValue({
+          ...meResponse,
+          permissions: ["menu.manage", ...(allowed ? ["venue.view"] : [])],
+        }),
+        listUnits: vi.fn().mockResolvedValue([]),
+        listExtraLists: vi.fn().mockResolvedValue(kind === "extras" ? [list] : []),
+        listOptionLists: vi.fn().mockResolvedValue(kind === "options" ? [list] : []),
+        listProducts: vi.fn().mockResolvedValue([menuProduct]),
+        getProductEditor: vi.fn().mockResolvedValue(productEditorValue),
+        getExtraListDependants: dependants,
+        getOptionListDependants: dependants,
+      });
+      const { el } = await mountWidget<DashboardApp>("dashboard-app", { api });
+      const screen = () => el.shadowRoot!.querySelector("dashboard-modifiers-screen")?.shadowRoot;
+      const count = () =>
+        screen()
+          ?.querySelector<HTMLElementTagNameMap["wt-data-table"]>(`[data-test=${row}-lists]`)
+          ?.shadowRoot?.querySelector<HTMLElement>(`[data-test=used-by-${row}-${id}]`);
+      await expect.poll(count).toBeTruthy();
+      count()!.click();
+      const modal = () =>
+        screen()?.querySelector<HTMLElementTagNameMap["wt-modal"]>("[data-test=detail-modal]");
+      const table = () => modal()?.querySelector("wt-data-table");
+      await expect.poll(() => table()?.shadowRoot?.textContent).toContain("Croquettes");
+      return { el, modal, table: table()! };
+    }
+    it("Back returns to Used by", async () => {
+      const { el, modal, table } = await openUsage(true);
+      const push = vi.spyOn(history, "pushState");
+      onTestFinished(() => push.mockRestore());
+      table.shadowRoot!.querySelector<HTMLAnchorElement>("a.row-activate")!.click();
+      await expect
+        .poll(
+          () =>
+            menu(el)
+              ?.shadowRoot?.querySelector("dashboard-product-editor")
+              ?.shadowRoot?.querySelector("wt-modal")?.open,
+        )
+        .toBe(true);
+      expect(location.pathname).toBe("/products/product/p1");
+      expect(push).toHaveBeenCalledTimes(1);
+      history.back();
+      await expect.poll(() => modal()?.open).toBe(true);
+      expect(location.pathname).toBe(`/${kind}/list/${id}/view/used-by`);
+      history.back();
+      await expect.poll(() => modal()?.open).toBe(false);
+      expect(location.pathname).toBe(`/${kind}`);
+    });
+    it("Menu access alone keeps product names plain", async () => {
+      const { table } = await openUsage(false);
+      expect(table.searchable).toBe(true);
+      expect(
+        table.shadowRoot!.querySelector("tbody :is(a,button,wt-button,[part=row-link-chevron])"),
+      ).toBeNull();
+    });
+  });
+
   it("opens a product from Units and reopens that unit's Products when Back returns", async () => {
     history.replaceState(null, "", "/overview");
     const api = stubApi({

@@ -102,6 +102,8 @@ Publish each menu to make these changes available on the till.
 products. In that window, choose **Edit list** to change the list. To open **Used by** in a
 new tab, Ctrl-click the count (Cmd-click on a Mac). An unused list reads **Not used**.
 
+If you have access to **Products**, select a product to open its editor. Back returns you to **Used by**. To keep the list open, Ctrl-click the product (Cmd-click on a Mac).
+
 ## Deleting a list detaches it, and nothing refuses the delete {#deleting}
 
 Deleting a list removes it from every product carrying it. The confirmation dialog lists those

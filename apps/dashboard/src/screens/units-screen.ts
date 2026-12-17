@@ -26,7 +26,7 @@ import type {
 } from "../api/catalog-api.js";
 import { DashboardQueries } from "../api/query-controller.js";
 import { codeMessage, codeOf } from "../i18n/codes.js";
-import { dashboardPath, productAddress } from "../navigation.js";
+import { dashboardPath, productAddress, requestProductEdit } from "../navigation.js";
 import {
   unitAddress,
   unitMenuLinks,
@@ -600,16 +600,6 @@ export class UnitsScreen extends LitElement {
     }
   }
 
-  #editProduct(productId: string): void {
-    this.dispatchEvent(
-      new CustomEvent("wt-edit-product", {
-        detail: { productId },
-        bubbles: true,
-        composed: true,
-      }),
-    );
-  }
-
   #productColumnsMemo?: { locale: string; columns: DataTableColumn<ProductUsingUnit>[] };
 
   /** The same array while the language is unchanged, so a typed search does not make the table
@@ -895,7 +885,7 @@ export class UnitsScreen extends LitElement {
           .phoneRow=${productPhoneRow}
           .rowKey=${productKey}
           .rowHref=${(product: ProductUsingUnit) => productAddress(product.id)}
-          .rowClick=${(product: ProductUsingUnit) => this.#editProduct(product.id)}
+          .rowClick=${(product: ProductUsingUnit) => requestProductEdit(this, product.id)}
           .rowClickLabel=${(product: ProductUsingUnit) => `${t("action.edit")}: ${product.name}`}
           .selectable=${this.selectingProducts && !this.busy}
           .selected=${this.selectedProducts}

@@ -10,6 +10,7 @@ import {
   itemEditLink,
   tableTextLinkStyles,
   rowActionTail,
+  rowLinkColumn,
   UrlStateController,
   navigationGuardFor,
   baseStyles,
@@ -54,6 +55,8 @@ import {
   leftToBrowser,
   modifierListPath,
   modifierUsagePath,
+  productAddress,
+  requestProductEdit,
   usedBy,
   optionEditor,
 } from "../navigation.js";
@@ -147,6 +150,7 @@ export class ModifiersScreen extends LitElement {
     `,
   ];
   @property({ attribute: false }) api!: DashboardApi;
+  @property({ type: Boolean }) canEditProducts = false;
   @property() kind: Kind = "extras";
   @property({ type: Boolean }) canReadCourses = true;
   readonly #url = new UrlStateController(this, () => this.#restore(), dashboardPath);
@@ -722,6 +726,9 @@ export class ModifiersScreen extends LitElement {
           t("modifiers.usage_error"),
         )}
       </div>`;
+    const canEdit = this.canEditProducts;
+    const columns = [this.#nameColumn<UsageDependant>()];
+    if (canEdit) columns.push(rowLinkColumn(t("action.edit")));
     const rows: UsageDependant[] = (this.usage?.products ?? []).map((entry) => ({
       ...entry,
       type: "product" as const,
@@ -738,7 +745,10 @@ export class ModifiersScreen extends LitElement {
       .loading=${this.usage === null}
       loadingMessage=${t("products.loading")}
       .rows=${rows}
-      .columns=${[this.#nameColumn<UsageDependant>()]}
+      .columns=${columns}
+      .rowHref=${canEdit ? (entry: UsageDependant) => productAddress(entry.id) : undefined}
+      .rowClick=${canEdit ? (entry: UsageDependant) => requestProductEdit(this, entry.id) : undefined}
+      .rowClickLabel=${(entry: UsageDependant) => `${t("action.edit")}: ${entry.name}`}
       .rowKey=${(entry: UsageDependant) => `${entry.type}:${entry.id}`}
       .emptyMessage=${t("modifiers.no_product_usage")}
     ></wt-data-table>`;

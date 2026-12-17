@@ -43,6 +43,16 @@ export function productAddress(productId: string, categoryId: string | null = nu
   return categoryId === null ? product : `${product}/category/${encodePathSegment(categoryId)}`;
 }
 
+export function requestProductEdit(target: EventTarget, productId: string): void {
+  target.dispatchEvent(
+    new CustomEvent("wt-edit-product", {
+      detail: { productId },
+      bubbles: true,
+      composed: true,
+    }),
+  );
+}
+
 const dayAddressSuffix = { day: null, request: null };
 export const dayAddressFields = Object.keys(dayAddressSuffix);
 export const hoursTimesEditor = "times";

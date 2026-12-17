@@ -112,6 +112,8 @@ esos productos. En esa ventana, pulsa **Editar lista** para cambiar la lista. Pa
 **Usado en** en otra pestaña, pulsa Ctrl (Cmd en Mac) y haz clic en el número. Si ningún
 producto lleva la lista, verás **Sin usar**.
 
+Si tienes acceso a **Productos**, selecciona un producto para editarlo. Con el botón Atrás vuelves a **Usado en**. Para mantener la lista abierta, pulsa Ctrl (Cmd en Mac) y haz clic en el producto.
+
 ## Eliminar una lista la quita de los productos, y nada impide eliminarla {#deleting}
 
 Eliminar una lista la quita de todos los productos que la llevan. La ventana de confirmación muestra
