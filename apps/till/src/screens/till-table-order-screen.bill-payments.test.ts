@@ -675,6 +675,11 @@ describe("till-table-order-screen: a bill paid elsewhere or paid too much", () =
         }),
       });
       const full = money("7.00");
+      const button = el.shadowRoot!.querySelector("[data-give-back]")!;
+      const totals = el.shadowRoot!.querySelector("[data-bill-totals]")!;
+      expect(button.getBoundingClientRect().top).toBeGreaterThan(
+        totals.getBoundingClientRect().bottom,
+      );
       const row = (id: string) =>
         el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-menu-row"]>(
           `[data-switch-bill="${id}"] wt-menu-row`,

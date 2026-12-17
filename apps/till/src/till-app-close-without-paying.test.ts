@@ -873,6 +873,7 @@ describe("a bill cancelled while it holds money", () => {
       if (count) expect(toast(el)!.duration).not.toBe(0);
       if (count === 0) {
         await expect.poll(() => tableOrder(el).orderId).toBe("wo-5");
+        expect(tableOrder(el).shadowRoot!.querySelector("[data-bill-gone]")).toBeNull();
         expect(toast(el)).toMatchObject({ open: true, message, duration: 0 });
         emit(toast(el)!, "wt-close");
         await flush(el);
@@ -1200,6 +1201,7 @@ describe("a bill cancelled while it holds money", () => {
     const order = tableOrder(el).shadowRoot!;
     expect(text(order.querySelector("[data-bill-totals] [data-last] dt"))).toBe("Overpaid");
     expect(text(order.querySelector("[data-bill-totals] [data-last] dd"))).toBe("€2.00");
+    expect(order.querySelector("[data-pay-sheet]")).toBeNull();
     order.querySelector<HTMLElement>("[data-view-payments]")!.click();
     await flush(el, 5);
     inDialog(el, '[data-payment-refund="pay-1"]')!.click();

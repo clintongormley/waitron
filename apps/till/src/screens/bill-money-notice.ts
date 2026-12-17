@@ -336,9 +336,6 @@ export const billMoneyNoticeStyles = css`
       minmax(min(100%, var(--wt-till-settlement-action-min-width)), 1fr)
     );
     grid-auto-rows: 1fr;
-  }
-
-  .bill-order-totals [data-view-payments] {
     margin-block-start: var(--wt-space-2);
   }
 

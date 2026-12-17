@@ -399,7 +399,7 @@ type RefundActions = Pick<
   Pick<TableBillConflictsHost, "tableMenus" | "tables"> & { errorKey: CounterError | undefined };
 
 interface RefundHost {
-  sayRefunded(words: string): void;
+  sayRefunded(words: string, billId: string): void;
   readonly element: LitElement;
   readonly navigation: TillNavigation;
   readonly documentDelivery: TillDocumentDelivery;
@@ -830,7 +830,7 @@ export class BillRefunds {
       refunded.state === "completed" &&
       (result.balance.status === "abandoned" || result.balance.status === "settled")
     )
-      this.app.sayRefunded(refundedText(refunded));
+      this.app.sayRefunded(refundedText(refunded), open.billId);
     const current = open.live?.current ?? paying?.openingRefund;
     if (paying !== null && !paying.openingRefund)
       this.app.billPaying = { ...paying, balance: result.balance, taken: null, refunded };
