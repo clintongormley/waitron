@@ -89,7 +89,8 @@ describe.each(["light", "dark"] as const)("add to menus (%s)", (theme) => {
         productName: "Croquette",
         menus:
           state === "loading" || state === "load-error" ? null : placementMenus(menus, structures),
-        loadError: state === "load-error" ? "The server could not do that." : null,
+        loadError: state === "load-error" ? { error: { code: "server.internal" } } : null,
+        retryLoad: async () => {},
         busy: state === "busy",
       },
       theme,

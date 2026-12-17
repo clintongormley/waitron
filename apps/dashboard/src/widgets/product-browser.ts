@@ -53,10 +53,10 @@ import {
   clearProductSearch,
   hiddenProductSave,
   productRoutingFeedback,
-  productAvailabilityFeedback,
-  productListActionFeedbackStyles,
+  availabilityRefusalText,
   productBatchNotice,
 } from "./product-list-action-feedback.js";
+import { dashboardReadNoticeStyles } from "./dashboard-read-notice.js";
 import { pageToastStyles, syncPageToast } from "./page-toast.js";
 import { selectionEscape } from "@waitron/ui/src/components/wt-selecting-header.js";
 import { ProductAvailabilityActions, productSelectionOf } from "./product-availability-actions.js";
@@ -100,7 +100,7 @@ export class ProductBrowser extends LitElement {
     deleteExtraListWarningStyles,
     ProductMovePreview.styles,
     formMessageStyles,
-    productListActionFeedbackStyles,
+    dashboardReadNoticeStyles,
     pageToastStyles,
     productCategoryDeleteStyles,
     productsToolbarStyles,
@@ -109,9 +109,6 @@ export class ProductBrowser extends LitElement {
         display: block;
         min-width: 0;
         container-type: inline-size;
-      }
-      .error {
-        color: var(--wt-color-danger);
       }
       dashboard-product-list[hidden] {
         display: none;
@@ -316,6 +313,23 @@ export class ProductBrowser extends LitElement {
     this.actionError = null;
     this.nameError = "";
   });
+
+  readonly #availabilityRefusals = new ListRefusalActions(
+    this,
+    "dashboard-product-list",
+    () => {
+      const notice = this.#availability.batchNotice;
+      if (notice && "error" in notice) {
+        if (this.renderRoot.querySelector(".list-refusal:focus-within"))
+          queueMicrotask(() => this.#focusSelectionExit());
+        this.#availability.dismissBatchNotice();
+      } else if (this.#availability.refusal) {
+        this.#availability.refusal = null;
+        this.requestUpdate();
+      }
+    },
+    (event) => event.type === "wt-selection-change" || event.type === "wt-row-actions-toggle",
+  );
 
   get #actionNotice() {
     const nameError = this.nameError ? { message: this.nameError, announced: false } : null;
@@ -1020,8 +1034,10 @@ export class ProductBrowser extends LitElement {
       ? null
       : this.#availability.noticeFor(this.selecting, this.#selectionVersion);
     const actionNotice = this.operation || this.colorTarget ? null : this.#actionNotice;
-    return html`${productAvailabilityFeedback(this.#availability.refusal)}${productBatchNotice(
-        batchNotice,
+    const batchFailed = batchNotice && "error" in batchNotice;
+    const failure = batchFailed ? batchNotice : this.#availability.refusal;
+    return html`${productBatchNotice(
+        batchFailed ? null : batchNotice,
         this.#dismissBatchNotice,
         this.#takeawayVatActions.noticeAction(batchNotice),
       )}<dashboard-product-list
@@ -1166,12 +1182,20 @@ export class ProductBrowser extends LitElement {
             ? clearProductSearch(this.#clearProductSearch, "no-matches-action")
             : hiddenProductSave(this.hiddenSave.name, this.#clearProductSearch)
         }
-        ${this.#listRefusals.render(
-          actionNotice?.message ?? null,
-          t("action.close"),
-          "row-refusal",
-          !actionNotice?.announced,
-        )}
+        ${
+          !actionNotice && failure
+            ? this.#availabilityRefusals.render(
+                availabilityRefusalText(failure),
+                t("action.close"),
+                "row-refusal",
+              )
+            : this.#listRefusals.render(
+                actionNotice?.message ?? null,
+                t("action.close"),
+                "row-refusal",
+                !actionNotice?.announced,
+              )
+        }
       </dashboard-product-list>
       ${this.#operationDialog()}${this.#takeawayVatActions.render({ vatRates: this.vatRates, today: this.takeawayVatToday })}<dashboard-category-color-form
         .open=${this.colorTarget !== null}

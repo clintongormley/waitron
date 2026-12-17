@@ -1,10 +1,10 @@
-import { css, html, nothing } from "lit";
+import { html, nothing } from "lit";
 import "@waitron/ui/src/components/wt-toast.js";
 import { codeOf } from "../i18n/codes.js";
 import { refusalText } from "./delete-refusal.js";
 import { fill, t } from "../i18n/t.js";
 import { countOf } from "./count-text.js";
-import { dashboardReadNotice, dashboardReadNoticeStyles } from "./dashboard-read-notice.js";
+import { dashboardReadNotice } from "./dashboard-read-notice.js";
 import type {
   ProductAvailabilityRefusal,
   ProductBatchNotice,
@@ -16,23 +16,11 @@ export function productRoutingFeedback(error: unknown, retry?: () => void) {
   </div>`;
 }
 
-export const productListActionFeedbackStyles = css`
-  ${dashboardReadNoticeStyles}
-
-  .availability-error {
-    position: sticky;
-    inset-block-start: 0;
-    /* A refusal remains readable above the selection bar when both stick to the pane. */
-    z-index: 5;
-    margin: 0;
-    padding: var(--wt-space-2) var(--wt-space-3);
-    background: var(--wt-color-surface);
-    color: var(--wt-color-danger);
-    overflow-wrap: anywhere;
-  }
-`;
-
-function availabilityRefusalText({ batch, name, error }: ProductAvailabilityRefusal): string {
+export function availabilityRefusalText({
+  batch,
+  name,
+  error,
+}: ProductAvailabilityRefusal): string {
   const code = codeOf(error);
   const reason = refusalText(code, (error as { params?: unknown })?.params);
   const message =
@@ -47,30 +35,22 @@ function availabilityRefusalText({ batch, name, error }: ProductAvailabilityRefu
     : message;
 }
 
-export function productAvailabilityFeedback(refusal: ProductAvailabilityRefusal | null) {
-  return refusal === null
-    ? nothing
-    : html`<p class="availability-error" role="alert">${availabilityRefusalText(refusal)}</p>`;
-}
-
 export function productBatchNotice(
-  notice: ProductBatchNotice | null,
+  notice: Exclude<ProductBatchNotice, ProductAvailabilityRefusal> | null,
   dismiss: (event: Event) => void,
   action: unknown = nothing,
 ) {
   const kept = notice !== null && "recordingId" in notice;
-  const result = notice !== null && ("words" in notice ? !notice.refused : !("error" in notice));
+  const result = notice !== null && (!("words" in notice) || !notice.refused);
   const message =
     notice === null
       ? ""
       : "words" in notice
         ? notice.words()
-        : "error" in notice
-          ? availabilityRefusalText(notice)
-          : countOf(
-              notice.available ? "product.marked_available" : "product.marked_unavailable",
-              notice.count,
-            );
+        : countOf(
+            notice.available ? "product.marked_available" : "product.marked_unavailable",
+            notice.count,
+          );
   return html`<wt-toast
     class="page-toast"
     data-test="batch-availability-notice"

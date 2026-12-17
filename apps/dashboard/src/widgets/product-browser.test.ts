@@ -2329,6 +2329,10 @@ async function clickSelectionControl(el: ProductBrowser, id: string): Promise<vo
     await page.getByRole("menuitem", { name: button().textContent!.trim(), exact: true }).click();
   } else await userEvent.click(button());
 }
+const availabilityBanner = (el: ProductBrowser) =>
+  el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-banner"]>(
+    '[slot="row-refusal"] wt-banner',
+  );
 const batchRefusal = (el: ProductBrowser) =>
   el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-toast"]>(
     '[data-test="batch-availability-notice"]',
@@ -2375,9 +2379,7 @@ it("keeps a phone row's availability action pending and reports a refusal", asyn
   await trigger.click();
   await expect.element(action).toBeDisabled();
   saved.reject({ code: "authorization.not_permitted" });
-  await vi.waitFor(() =>
-    expect(el.shadowRoot!.querySelector(".availability-error")?.textContent).toContain("Cola"),
-  );
+  await vi.waitFor(() => expect(availabilityBanner(el)?.message).toContain("Cola"));
   await expect.element(action).toBeEnabled();
 });
 
@@ -2606,7 +2608,7 @@ it.each([
     expect(followingTap()).toBe(tick("cola"));
     saved.reject({ code: "authorization.not_permitted" });
     await vi.waitFor(() =>
-      expect(batchRefusal(el)?.message).toContain(codeMessage("authorization.not_permitted")),
+      expect(availabilityBanner(el)?.message).toContain(codeMessage("authorization.not_permitted")),
     );
     await tableOf(el);
     expect(followingTap()).toBe(tick("cola"));
@@ -2658,7 +2660,7 @@ it.each(availabilityTicks)("keeps a new tick during a batch for %s", async (sele
   expect(checkbox.checked).toBe(true);
   await userEvent.click(burger);
   other.reject({ code: "authorization.not_permitted" });
-  const rowRefusal = () => el.shadowRoot!.querySelector(".availability-error")?.textContent;
+  const rowRefusal = () => availabilityBanner(el)?.message;
   await vi.waitFor(() => expect(rowRefusal()).toContain("Burger"));
   expect(batchRefusal(el)?.message).toBe(category ? "Marked 2 products unavailable." : "");
   await press(el, "cancel-selection");
@@ -2708,14 +2710,14 @@ it.each(["bread", "cola"])("keeps only unrelated switch refusals for %s", async 
   const el = await mountBrowser({ api: api as unknown as DashboardApi });
   await toggleCategory(el, "d");
   await userEvent.click(await availabilitySwitch(el, id));
-  const refusal = () => el.shadowRoot!.querySelector(".availability-error");
+  const refusal = () => availabilityBanner(el);
   const name = id === "bread" ? "Bread" : "Cola";
-  await vi.waitFor(() => expect(refusal()?.textContent).toContain(name));
+  await vi.waitFor(() => expect(refusal()?.message).toContain(name));
   await selectKeys(el, ["folder:d"]);
   await clickSelectionControl(el, "mark-available");
   await vi.waitFor(() => expect(batchRefusal(el)?.message).toBe("Marked 1 product available."));
   if (id === "bread") {
-    expect(refusal()?.textContent).toContain(name);
+    expect(refusal()?.message).toContain(name);
     await press(el, "cancel-selection");
     await userEvent.click(await availabilitySwitch(el, "cola"));
   }
@@ -2735,9 +2737,9 @@ it.each(["cola", "folder:d"])("refreshes a deleted product from %s", async (sele
   await selectKeys(el, [selected]);
   bulkButton(el, "available")!.focus();
   await userEvent.keyboard(" ");
-  const notice = () => batchRefusal(el)?.shadowRoot?.querySelector("[role=alert] .message");
+  const notice = () => availabilityBanner(el);
   await vi.waitFor(() =>
-    expect(notice()?.textContent?.trim()).toBe(
+    expect(notice()?.message).toBe(
       "Nothing was changed. Cola was deleted and can no longer be changed.",
     ),
   );
@@ -2754,7 +2756,7 @@ it.each(["cola", "folder:d"])("refreshes a deleted product from %s", async (sele
   await el.updateComplete;
   await clickSelectionControl(el, "mark-unavailable");
   await vi.waitFor(() =>
-    expect(notice()?.textContent?.trim()).toBe(
+    expect(notice()?.message).toBe(
       `Nothing was changed. ${codeMessage("authorization.not_permitted")}`,
     ),
   );
@@ -2766,7 +2768,7 @@ it.each(["cola", "folder:d"])("refreshes a deleted product from %s", async (sele
 });
 
 it.each(["Close", "the next change", "Done", "leaving Products"])(
-  "dismisses the bottom batch refusal on %s",
+  "dismisses the floating batch refusal on %s",
   async (dismiss) => {
     const viewport = [innerWidth, innerHeight] as const;
     onTestFinished(() => page.viewport(...viewport));
@@ -2784,26 +2786,24 @@ it.each(["Close", "the next change", "Done", "leaving Products"])(
       expect(selectionHeader(el).shadowRoot!.querySelector("wt-row-actions")).not.toBeNull(),
     );
     await clickSelectionControl(el, "mark-unavailable");
-    await vi.waitFor(() => expect(batchRefusal(el)?.open).toBe(true));
-    const toast = batchRefusal(el)!;
-    await toast.updateComplete;
+    await vi.waitFor(() => expect(availabilityBanner(el)?.role).toBe("alert"));
+    const banner = availabilityBanner(el)!;
+    await banner.updateComplete;
     if (dismiss === "leaving Products") {
       el.requestUpdate();
       el.remove();
       await el.updateComplete;
-      expect(toast.matches(":popover-open")).toBe(false);
+      expect(banner.isConnected).toBe(false);
       return;
     }
-    expect(toast.duration).toBe(0);
-    const bar = el.shadowRoot!.querySelector('[data-test="selection-bar"]')!;
-    expect(toast.getBoundingClientRect().top).toBeGreaterThanOrEqual(
-      bar.getBoundingClientRect().bottom,
+    expect(batchRefusal(el)?.open).toBe(false);
+    const heading = (await tableOf(el)).shadowRoot!.querySelector("thead")!;
+    expect(banner.getBoundingClientRect().top).toBeGreaterThanOrEqual(
+      heading.getBoundingClientRect().bottom - 0.5,
     );
-    const inset = parseFloat(getComputedStyle(toast).insetBlockEnd);
-    expect(inset).toBeGreaterThan(0);
-    expect(toast.getBoundingClientRect().bottom).toBeCloseTo(innerHeight - inset, 0);
-    const close = toast.shadowRoot!.querySelector<HTMLButtonElement>("button.close")!;
-    expect(close.getAttribute("aria-label")).toBe("Close");
+    expect(banner.getBoundingClientRect().bottom).toBeLessThanOrEqual(innerHeight);
+    const close = banner.shadowRoot!.querySelector("wt-icon-button")!;
+    expect(close.label).toBe("Close");
     expect(close.getBoundingClientRect().height).toBeGreaterThanOrEqual(44);
     expect(close.getBoundingClientRect().width).toBeGreaterThanOrEqual(44);
     if (dismiss === "Close") {
@@ -2816,7 +2816,7 @@ it.each(["Close", "the next change", "Done", "leaving Products"])(
       await clickSelectionControl(el, "mark-available");
       expect(api.setProductsAvailability).toHaveBeenCalledTimes(2);
     }
-    await vi.waitFor(() => expect(batchRefusal(el)?.open).toBe(false));
+    await vi.waitFor(() => expect(availabilityBanner(el)).toBeNull());
     saved.resolve();
   },
 );
@@ -2824,7 +2824,7 @@ it.each(["Close", "the next change", "Done", "leaving Products"])(
 it("leaves no empty refusal strip above the Products table during Select", async () => {
   const el = await mountBrowser();
   await selectKeys(el, ["bread"]);
-  expect(el.shadowRoot!.querySelector(".availability-error")).toBeNull();
+  expect(availabilityBanner(el)).toBeNull();
 });
 
 it("reports a lost availability reply without saying the box changed nothing", async () => {
@@ -2833,7 +2833,9 @@ it("reports a lost availability reply without saying the box changed nothing", a
   const el = await mountBrowser({ api: api as unknown as DashboardApi });
   await selectKeys(el, ["bread"]);
   await clickSelectionControl(el, "mark-unavailable");
-  await vi.waitFor(() => expect(batchRefusal(el)?.message).toBe(codeMessage("connection.failed")));
+  await vi.waitFor(() =>
+    expect(availabilityBanner(el)?.message).toBe(codeMessage("connection.failed")),
+  );
 });
 
 it("keeps the phone action bar in place while Delete reads a category", async () => {
@@ -5512,17 +5514,15 @@ it("keeps a row availability refusal visible while scrolling with selected produ
   pane.style.setProperty("--wt-table-max", "none");
   await chooseView(el, "List");
   await userEvent.click(await availabilitySwitch(el, "item-0"));
-  const refusal = () => el.shadowRoot!.querySelector<HTMLElement>(".availability-error");
-  await vi.waitFor(() => expect(refusal()?.textContent).toContain("Product 0"));
+  const refusal = () => availabilityBanner(el);
+  await vi.waitFor(() => expect(refusal()?.message).toContain("Product 0"));
   await selectKeys(el, ["item-1"]);
   const top = pane.getBoundingClientRect().top;
   const bar = selectionHeader(el);
   pane.scrollTop = bar.getBoundingClientRect().top - top + 60;
   expect(bar.getBoundingClientRect().top).toBeCloseTo(top, 0);
   const { x, y, height } = refusal()!.getBoundingClientRect();
-  expect(el.shadowRoot!.elementFromPoint(x + 16, y + height / 2)?.className).toBe(
-    "availability-error",
-  );
+  expect(el.shadowRoot!.elementFromPoint(x + 16, y + height / 2)?.localName).toBe("wt-banner");
 });
 
 const routingLine = (el: ProductBrowser) =>

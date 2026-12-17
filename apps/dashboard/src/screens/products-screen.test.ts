@@ -828,21 +828,24 @@ describe("menu-screen", () => {
     expect(control!.checked).toBe(false);
     expect(setProductAvailability).toHaveBeenCalledExactlyOnceWith("p29", false);
     refusal.resolve();
-    const message = () => list(el).shadowRoot!.querySelector<HTMLElement>('[role="alert"]');
+    const message = () =>
+      list(el).shadowRoot!.querySelector<HTMLElementTagNameMap["wt-banner"]>(
+        '[slot="row-refusal"] wt-banner',
+      );
     await vi.waitFor(() =>
-      expect(message()?.textContent?.trim()).toBe(
+      expect(message()?.message?.trim()).toBe(
         `Could not change availability for Dish 39. ${codeMessage("authorization.not_permitted")}`,
       ),
     );
     setLocale("es");
     await vi.waitFor(() =>
-      expect(message()?.textContent).toContain(codeMessage("authorization.not_permitted")),
+      expect(message()?.message).toContain(codeMessage("authorization.not_permitted")),
     );
     expect(control!.checked).toBe(true);
     expect(root.activeElement).toBe(control);
     expect(scroll.scrollTop).toBeGreaterThan(0);
-    expect(message()!.getBoundingClientRect().bottom).toBeLessThanOrEqual(
-      scroll.getBoundingClientRect().top,
+    expect(message()!.getBoundingClientRect().top).toBeGreaterThanOrEqual(
+      root.querySelector("thead")!.getBoundingClientRect().bottom - 0.5,
     );
 
     await page.viewport(844, 334);
@@ -856,7 +859,7 @@ describe("menu-screen", () => {
       const box = message()!.getBoundingClientRect();
       expect(
         browserRoot.elementFromPoint(box.right - 12, box.top + box.height / 2)?.localName,
-      ).toBe("p");
+      ).toBe("wt-banner");
     }
   });
 
@@ -3959,9 +3962,11 @@ describe("menu-screen", () => {
       setProductAvailability.mockRejectedValueOnce({ code: "authorization.not_permitted" });
       await userEvent.keyboard(" ");
       await vi.waitFor(() =>
-        expect(list(el).shadowRoot!.querySelector('[role="alert"]')?.textContent).toContain(
-          "Croquettes, Half portion",
-        ),
+        expect(
+          list(el).shadowRoot!.querySelector<HTMLElementTagNameMap["wt-banner"]>(
+            '[slot="row-refusal"] wt-banner[role="alert"]',
+          )?.message,
+        ).toContain("Croquettes, Half portion"),
       );
       expect(list(el).products[0]!.variants[0]!.available).toBe(false);
     });
