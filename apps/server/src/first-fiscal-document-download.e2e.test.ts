@@ -333,19 +333,19 @@ it.each(["en", "es"] as const)(
       } finally {
         await task.destroy();
       }
-      // The allocation screen is mounted only to reach the shared master-key field: for a filing
-      // backup the app draws the restore review instead.
       await page.evaluate(
         async (preview) => {
-          const allocation = document.createElement("setup-recovery-allocation") as HTMLElement & {
-            preview: unknown;
+          const check = document.createElement("setup-restore-check") as HTMLElement & {
+            preview: typeof preview;
+            otherKey: { keyName: string };
             updateComplete: Promise<unknown>;
           };
-          allocation.preview = preview;
+          check.preview = preview;
+          check.otherKey = { keyName: preview.nodeRecoveryKeyName };
           document.querySelector("setup-app")!.remove();
-          document.body.append(allocation);
-          await allocation.updateComplete;
-          allocation
+          document.body.append(check);
+          await check.updateComplete;
+          check
             .shadowRoot!.querySelector("wt-master-key-input")!
             .addEventListener("wt-change", (event) => {
               (window as unknown as { recovered?: string }).recovered = (
@@ -369,7 +369,7 @@ it.each(["en", "es"] as const)(
           },
         },
       );
-      const keyField = "setup-recovery-allocation wt-master-key-input";
+      const keyField = "setup-restore-check wt-master-key-input";
       const picker = page.locator(`${keyField} input[type="file"]`);
       const recovered = () =>
         page.evaluate(() => (window as unknown as { recovered?: string }).recovered);

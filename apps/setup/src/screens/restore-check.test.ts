@@ -388,7 +388,7 @@ it("can restore only a backup with a master key, whose invoicing module this box
 });
 
 it("makes the module's entry under a new event each time", () => {
-  const backup = preview();
+  const backup = preview({ sourceId: "copy", activationSourceId: SOURCE_ID });
   if (!canRestore(backup)) throw new Error("the fixture must be restorable");
   const binding = recoveryBinding(backup);
   expect(binding).toMatchObject({
@@ -405,6 +405,8 @@ it("makes the module's entry under a new event each time", () => {
     confirmed: { oldBoxGone: true, soleRecovery: true },
   });
   expect(entry).toBeInstanceOf(HTMLElement);
+  const { context } = entry as typeof entry & { context: { binding: unknown } };
+  expect(context.binding).toEqual(binding);
 });
 
 it("opens with its heading focused, and a language change leaves the focus where the person put it", async () => {
