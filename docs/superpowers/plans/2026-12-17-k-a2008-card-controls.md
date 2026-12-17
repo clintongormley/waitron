@@ -9,29 +9,26 @@ Paths start in `apps/till/src/`, **box** in `apps/server/src/`, **editor** in `p
 
 ## Current design
 
-- [Current drawings](../../../DESIGN.md#current-drawings) · [A2008](../specs/2026-12-11-a2008-kitchen-boards-design.md) §§3.6, 3.9, 4.2, 4.4–5. Owner approved Station k3/k5/k15/k16, Undo k4 and Pass k1/k6/k8/k9/k19 on 11 December 2026. Keep 12 December’s dish Undo layout.
-- [Prep stations §3](../specs/2026-11-29-prep-stations-design.md) f1/f2, approved 29 November 2026. A2008 answer 12 supersedes **Done on the screen**.
+- [Current drawings](../../../DESIGN.md#current-drawings) and [A2008](../specs/2026-12-11-a2008-kitchen-boards-design.md) §§3.6, 3.9, 4.2, 4.4–5. Owner decisions on 11 December 2026 cover Station k3/k5/k15, Undo k4, Pass k1/k6/k8/k9/k19 and the dish buttons. The watcher accepted redrawn k16 without a further showing. Follow DESIGN.md:1477–1480 for finished rows. A1913 landed in #5736.
+- [Prep stations §3](../specs/2026-11-29-prep-stations-design.md) f1/f2, approved 29 November 2026. A2008 answer 12 removes **Done on the screen**.
 
 ## Pieces used
 
-- Keep `widgets/kitchen-card.ts` for heading, age and footer, `widgets/kitchen-board-parts.ts` for dishes and notes, `widgets/kitchen-allergy-block.ts` for warnings and `widgets/refusal-box.ts` for refusals.
-- Use `packages/ui-core/src/components/wt-button.ts` and `packages/ui/src/components/{wt-disclosure,wt-toast}.ts`.
+Keep heading, age and footer in `widgets/kitchen-card.ts`. Share one action there using `kitchenCardStyles` and `packages/ui-core/src/components/wt-button.ts`. Keep `widgets/{kitchen-board-parts,kitchen-allergy-block,refusal-box}.ts` for dishes, notes, warnings and refusals. Use `packages/ui/src/components/wt-toast.ts` directly for Undo.
 
-## PR 1 · Cook one dish or the whole card on every Station · 2½ h
+## PR 1 · Visible Station and Pass buttons · under 3 h
 
-Allow 180–240 production and 280–380 test lines. Run each named case first, see it fail on the old behaviour, then rerun each changed file with `pnpm --filter @waitron/<package> exec vitest run src/<file>`.
+Allow 250–310 production and 370–470 test lines. Run each named case first, see it fail on the old behaviour, then rerun each changed file with `pnpm --filter @waitron/<package> exec vitest run src/<file>`.
 
-1. **Only buttons move dishes** in `widgets/station-queue.test.ts`. Remove heading and row taps in `widgets/{kitchen-card,station-queue}.ts`. One row gets **Start** or **Ready** below. Several get row buttons plus **Start all** for fired Waiting dishes, otherwise **All ready** for those Preparing. Skip held and requested dishes. Keep **Undo** on each finished row outside Ready. Ready cards get **Back to Preparing**. Preserve Move per row, Collect and Reprint.
-2. **Both stored modes target the same portions** in `screens/till-station-screen.test.ts`. Check grouped rows, mixed stages, joined bills and station scope on till and device. Extend Undo’s wrapping in `widgets/station-queue-styles.ts` for outlined Start and teal Ready (64 px card, 52 × 110 px minimum row, 52 px Back). Retain focus, help and allergy checks in `widgets/station-queue.{a11y,help,allergy}.test.ts`.
-3. **Timings save without changing mode** in editor `{station-editor,prep-stations-screen}.test.ts`. Remove the choice and summary words in `{station-editor,station-editor-timings,strings}.ts`. Leave storage and API unchanged.
+1. **Only buttons move dishes** in `widgets/station-queue.test.ts`. Remove heading and row taps in `widgets/{kitchen-card,station-queue}.ts`. Count grouped portions as one dish moving together. One row gets **Start** or **Ready** below. Several get row buttons plus **Start all** for fired Waiting dishes, otherwise **All ready** for those Preparing. Skip held and requested dishes. Keep finished-row **Undo** outside Ready. Ready cards get **Back to Preparing**. Keep Collect and Reprint. Flag temporary per-row Move beside Start for Lane P at 390.
+2. **Both stored modes target the same portions** in `screens/till-station-screen.test.ts`. Check groups, mixed stages, joined bills and station scope on till and device. Extend Undo wrapping in `widgets/station-queue-styles.ts` (52 × 110 px minimum rows, 52 px Back). Retain focus, help and allergy checks in `widgets/station-queue.{a11y,help,allergy}.test.ts`.
+3. Use the same 64 px action (outlined Start, teal Ready and Fire) in `widgets/pass-board.ts`. Keep `state/pass-view.ts` rules and `screens/till-pass-screen.ts` handlers. Check view-only, waiter-held and retry cases in `screens/till-pass-screen.{levers,fire}.test.ts`.
+4. **Timings save without changing mode** in editor `{station-editor,prep-stations-screen}.test.ts`. Remove choice and summary in `{station-editor,station-editor-timings,strings}.ts` across locales. Run editor unsaved, save-state and a11y tests. Ignore the stored mode on Station. Keep storage and API because removing a column would require a venue reset for a display change (§4.4).
 
-Update `i18n/{strings,strings/kitchen,help-strings,help-strings.test}.ts`, box `guide/{en,es}/kitchen-service.md`, `docs/developers/{shared-pieces,design-system}.md` and the completed part of `docs/backlog.md`. Each visual PR needs `Design rule change:` and Lane P’s side-by-side pass in both themes at 1512, 1024 and 390, including Extra large.
+Update `i18n/{strings,strings.test,strings/kitchen,help-strings,help-strings.test}.ts`, box `guide/{en,es}/kitchen-service.md`, `docs/developers/{shared-pieces,design-system}.md` and the completed part of `docs/backlog.md`. Each visual PR needs `Design rule change:` and Lane P’s comparisons in both themes at 1512, 1024 and 390, including Extra large.
 
-## Remaining PRs · estimates in production/test lines
+## Later PRs · production/test lines
 
-- **Station Undo · 2½ h · 190/240.** Box `working-order-kitchen-service.ts:428–511` allows Ready → Preparing for outstanding kitchen work and Preparing → Ready, but rejects Waiting. Add and test Undo Start for still-Preparing kitchen work through both `api/kitchen-api.ts` paths. Keep station checks and original queue time. In `screens/till-station-screen.test.ts` check only the latest successful card step’s changed items, expiry, partial refusal and scroll stability. Centre the 60 px bar 26 px above the bottom (`variant="bar"`, `duration="0"`, five-second screen timer).
-- **Move · 2 h · 120/150.** One permitted Waiting-card **Move…** opens `widgets/station-choice-dialog.ts`. Box `station-move.ts:334–354` accepts one bill. **Decision** — For joined bills, may cooks pick the bill first? Recommend yes.
-- **Pass buttons · 1½ h · 70/90.** Size Ready and Fire in `widgets/pass-board.ts`. Keep `state/pass-view.ts` rules and `screens/till-pass-screen.ts` handlers. Check view-only, waiter-held and retry cases in `screens/till-pass-screen.{levers,fire}.test.ts`.
-- **Pass Ready Undo · 2½ h · 230/260.** Box `order-group-readiness.ts` and `working-order-kitchen-service.ts:341–378` can skip Preparing and reach hidden stations. Neither returns prior states. Plan and test a Pass-authorised reversal restoring only changed items to their actual steps before offering Undo.
-
-**Fire decision** — May Fire stay immediate without Undo? Recommend yes. Box `pass-release.ts:122–181` records release and can queue tickets and allergy notices. `line-recall.ts:147–155` moves dishes into a draft. Neither restores **To fire**. Otherwise settle what cooks and printers receive before sizing that PR.
+- **Station Undo · 2½ h · 190/240.** Box `working-order-kitchen-service.ts:428–511` rejects Waiting. Test and allow only fired, outstanding Preparing → queued, clearing preparingAt and retaining queue time. Keep station checks in `device-api.ts` and `till-kitchen-counter-routes.ts`. Widen both `api/kitchen-api.ts` targets. The five seconds limit the screen offer only. Undo Back stamps Ready anew. Test the latest successful card step’s changed items, expiry, partial refusal and scroll stability in `screens/till-station-screen.test.ts`. Centre the 60 px toast bar 26 px above the bottom with duration zero and a screen timer.
+- **Move · 2 h · 120/150.** One permitted Waiting-card **Move…** opens `widgets/station-choice-dialog.ts`. Box `station-move.ts:334–354` accepts one bill. Propose one request per bill in turn, stopping on refusal and refreshing.
+- **Pass Undo · owner decision through watcher before build.** §3.6 includes Ready and Fire. Box `order-group-readiness.ts` and `working-order-kitchen-service.ts:341–378` can skip Preparing and reach hidden stations. Restoring prior steps needs a Pass-authorised reversal (2½ h, 230/260). Fire can queue paper and allergy notices (`pass-release.ts:122–181`). Settle what cooks and printers receive before sizing Fire.
