@@ -661,7 +661,7 @@ string pieces. Where a kind says UNDECIDED, the owner has not yet picked between
   `hace 3 días`. Produced by `formatElapsedAgo` in `packages/shared/src/duration-format.ts`, or
   `wt-relative-time`. In its first minute a waiting pairing request says
   `Asked a few seconds ago` or `Solicitó hace unos segundos`.
-- **Owner decision:** 2 Dec 2026, round 3, decision 2; the first minute, 11 Dec 2026, A1851 ([receipts](docs/developers/design-decisions.md#how-long-ago)). Exception, 4 Dec 2026: only where the Floor map has no room, `9′` and `75′`. Exception, 12 Dec 2026: a kitchen card's age label is the duration alone, `8 min` or `Ready 3 min` (Patterns, "The kitchen card"). Exception, 13 Dec 2026 (#5888): on the till's floor a lateness label and Check the table's time say how long, with no "ago": `Late 12 min`, `Check the table 14 min`; every other floor job keeps "ago", and a small map table keeps `9′`.
+- **Owner decision:** 2 Dec 2026, round 3, decision 2; the first minute, 11 Dec 2026, A1851 ([receipts](docs/developers/design-decisions.md#how-long-ago)). Exception, 4 Dec 2026: only where the Floor map has no room, `9′` and `75′`. Exception, 12 Dec 2026: a kitchen card's age label is the duration alone, `8 min` or `Ready 3 min` (Patterns, "The kitchen card"). Exception, 13 Dec 2026 (#5888): on the till's floor and a table's order screen a lateness label and Check the table's time say how long, with no "ago": `Late 12 min`, `Check the table 14 min`; every other floor job keeps "ago", and a small map table keeps `9′`.
 
 ### Durations
 
@@ -1357,6 +1357,30 @@ file alone is in `docs/superpowers/specs/`.
 - **A room's title line:** 60 px, white, across the full width at the top, the room's name 20 px in and 18 px semibold, nothing at the right, a hairline under it. On a phone held sideways it is left out while the bar names the room.
 - **One zone chosen, nothing from another zone:** no line naming another zone's job or a counter's ready orders, under the map, under the list or at the top of the jobs column. Ready orders show in the zone list, on All zones and on the Counter's own list.
 - **Owner decision:** drawings `a1`–`a7` approved 9 to 12 Dec 2026 ("Current drawings", "One alert per table"); "Grey" for food on its way, 9 Dec; the bigger dots, 9 Dec ("accept, but make the dots bigger"); "It goes", 9 Dec, and "Yes, the line goes", 12 Dec 12:07; built in #5888, landed 13 Dec 2026. The dashed edge on a Move the table row, 16 Dec 2026 09:48, "Dashed amber (Recommended)" (#6205). All zones as a short home, the venue's order within each group and "5 free": owner, 16 Dec 2026, A2084 spec §1 and §3, frames 1 and 16. Counters above Seating, then Parked, at every width, and the screens as built: owner, 17 Dec 2026 09:49, "Put counters first, then land it" (desk `done/20261216-1926-j-a2084-pr1-look.md`; #6245). Forgotten, then Late, then dishes ready to collect on All zones' rows: owner, 17 Dec 2026 09:42, "Forgotten first (Recommended)" (desk `done/20261216-1849-j-a2084-home-alert.md`). The room's title line: the same spec, §4, frame 2 without its Map/List switch. Not owner decisions, the watcher, 16 Dec 2026: the transfer row (12:13), no List until 2a (15:16), no title on a sideways phone (18:02), Parked for this device's counters only (18:54). The due booking's fallback and the switched-off parked rows: lane P's first read of #6245, cleared by the watcher ([receipts](docs/developers/design-decisions.md#lateness-on-the-tills-floor-till)).
+
+### Lateness on the order screen (till)
+
+- **A late course:** a sent course that is late shows Late in amber or Forgotten in red with its
+  minutes, as the floor says them (`Late 12 min`, `Forgotten 23 min`; `Retraso 12 min`,
+  `Olvidado 23 min`), in the heading's small spaced capitals on one line, on the heading's amber
+  or red tint, which runs to the edges of the dish rows, with the timer before the course name.
+  The timer, the name, the state and a folded course's count (`2 to serve`) take the same colour,
+  and the course keeps all of it while folded.
+- **Another bill's late course:** when another bill at the table has a late or forgotten course,
+  one line under the top names it, `Bill 2 · Drinks · Forgotten 16 min`, with the timer and an
+  arrow; a tap opens that bill. That line is the shared warning strip, red for Forgotten and amber
+  for Late.
+- **The Bills picker:** each affected bill shows its course, when known, and its wait under its
+  name, `Drinks · Forgotten 16 min`; the bill on screen keeps its tick, and each other waiting bill
+  shows the timer in its wait's colour in the tick's place.
+- **Check the table:** at the top of the order, the shared warning strip with Snooze 5 min and
+  Checked under its words. No fading Forgotten pop-up.
+- **Owner decision:** the late course, owner boards `b1` frames 1–2, `b3` frame 12 and `b6` frame
+  13, 9 Dec 2026; the line naming another bill and its tap, 13 Dec 2026 ("flag which Bill is
+  forgotten, and allow switching to that bill by clicking the Forgotten banner"; `b1` frame 3); the
+  Bills picker, `b2` frame 6; no pop-up, 13 Dec 2026. That line as the shared warning strip, lane
+  K's build read by lane P, not an owner decision; Check the table as the floor list's `a1b` strip
+  (#5792) in place of `b3` frame 12's single line, the watcher, 17 Dec 2026 08:40. Built in #6316.
 
 ### The floor map's Key (till)
 
