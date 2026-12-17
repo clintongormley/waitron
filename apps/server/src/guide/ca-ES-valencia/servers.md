@@ -173,7 +173,7 @@ A **Preparat per al canvi**, marca les tres declaracions i escriu el motiu. Tria
 **Passa a este servidor**. A **S’està passant a este servidor**, el servidor comprova l’hora
 i obri el local automàticament. Deixa la pàgina oberta durant el reinici. Només si no pot
 comprovar l’hora per internet veuràs **Comprova l’hora** amb l’hora del servidor i la del dispositiu.
-Si totes dos són correctes, tria **Confirma l’hora**. Si només ho és la del dispositiu, tria
+Si totes dues són correctes, tria **Confirma l’hora**. Si només ho és la del dispositiu, tria
 **El teu dispositiu té l’hora correcta**. Si tampoc ho és, corregix-la i tria **Torna-ho a comprovar**.
 
 Només cal escriure la contrasenya i el codi una vegada. Si el codi caduca, introduïx el nou
@@ -286,7 +286,7 @@ Si el servidor de reserva no pot comprovar l’hora per internet, primer veuràs
 del dispositiu en el fus horari del local. Comprova-les i tria **Confirma l’hora**.
 Si són diferents, la pàgina et pregunta quina és correcta. **Este dispositiu** posa el servidor
 de reserva a l’hora del dispositiu i el traspàs continua. Si tries **El servidor** o indiques
-que totes dos són incorrectes, corregix l’hora del dispositiu i torna a connectar-t’hi.
+que totes dues són incorrectes, corregix l’hora del dispositiu i torna a connectar-t’hi.
 Tria **Continua** per obrir el local al servidor de reserva.
 
 El codi d’autenticació dura menys d’un minut. Si caduca abans que la pàgina el faça servir,
