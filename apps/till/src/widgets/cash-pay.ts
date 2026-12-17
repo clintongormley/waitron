@@ -130,12 +130,8 @@ export const cashPayStyles = css`
   ${cashChangePanelStyles}
   ${typedAmountEntryStyles}
   /* Frame ah 3's column, with the page margin either side. */
-  .cash-pay,
-  .cash-pay-footer {
-    --wt-cash-pay-column: ${compactPadWidth};
-  }
-
   .cash-pay {
+    --wt-cash-pay-column: ${compactPadWidth};
     max-inline-size: calc(var(--wt-cash-pay-column) + 2 * var(--wt-space-3));
     margin-inline: auto;
   }
@@ -200,18 +196,6 @@ export const cashPayStyles = css`
     background: var(--wt-color-surface);
   }
 
-  /* The line keeps to the keys' column with the page margin either side, reaching into the foot's
-     own padding where the screen is narrower than that. */
-  .cash-pay-footer wt-form-actions {
-    --wt-cash-line-room: calc(100% + 2 * var(--wt-foot-padding-inline));
-    justify-self: unsafe center;
-    inline-size: min(
-      calc(var(--wt-cash-pay-column) + 2 * var(--wt-space-3)),
-      var(--wt-cash-line-room)
-    );
-    padding-inline: var(--wt-space-3);
-  }
-
   .cash-pay-footer wt-foot-button-bar {
     --wt-foot-action-font-size: var(--wt-text-control-font-size);
   }
@@ -256,10 +240,6 @@ export const cashPayStyles = css`
     /* Nothing fills the breakdown here; as a flex item its gap would push the amount off centre. */
     .cash-pay-figures wt-amount-block::part(breakdown) {
       display: none;
-    }
-
-    .cash-pay-footer wt-form-actions {
-      inline-size: var(--wt-cash-line-room);
     }
 
     .cash-pay-figures {

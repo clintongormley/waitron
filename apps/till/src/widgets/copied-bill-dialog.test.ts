@@ -224,6 +224,13 @@ describe("askIfPaid", () => {
       });
       const said = sheet.shadowRoot!.querySelector<HTMLElement>('[role="alert"]')!;
       expect(text(said)).toBe("This bill has received payments.");
+      await slidIn(nativeDialog(sheet));
+      const line = said.getBoundingClientRect();
+      expect(line.top - said.previousElementSibling!.getBoundingClientRect().bottom).toBeCloseTo(
+        16,
+        0,
+      );
+      expect(one(first).getBoundingClientRect().top - line.bottom).toBeCloseTo(12, 0);
       expect(said.nextElementSibling).toBe(one(first));
       expect(said.compareDocumentPosition(one("[data-copied-body]"))).toBe(
         Node.DOCUMENT_POSITION_PRECEDING,

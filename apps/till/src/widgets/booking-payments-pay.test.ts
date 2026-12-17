@@ -199,6 +199,13 @@ describe("Take off", () => {
         "This booking's payment is no longer waiting.",
       ),
     );
+    const action = button(el, "stop")!;
+    const line = root(el)
+      .querySelector("[data-take-off-refusal] [role=alert]")!
+      .getBoundingClientRect();
+    expect(line.top).toBeGreaterThan(
+      action.closest("wt-foot-button-bar")!.getBoundingClientRect().top,
+    );
     expect(root(el).querySelector("[data-take-off-question]")).toBeNull();
     expect(
       [...root(el).querySelectorAll("[data-take-off-facts] > div")].map((row) => text(row)),

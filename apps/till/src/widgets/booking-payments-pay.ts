@@ -243,15 +243,15 @@ export class BookingTakeOff {
           ${fact(fill(t(stays), { number: payment.invoiceNumber }), difference)}
         </dl>
       </div>`,
-      actions: html`<div class="take-off-refusal" data-take-off-refusal>
+      actions: html`<wt-foot-button-bar>
+        <div slot="message" data-take-off-refusal>
           ${formMessage(this.#refusal === null ? "" : refusalText(this.#refusal))}
         </div>
-        <wt-foot-button-bar>
-          ${this.#keepButton(
-            () => void this.#take(view.take, { expectedKept: difference }, view.keep),
-          )}
-          ${this.#stopButton()}
-        </wt-foot-button-bar>`,
+        ${this.#keepButton(
+          () => void this.#take(view.take, { expectedKept: difference }, view.keep),
+        )}
+        ${this.#stopButton()}
+      </wt-foot-button-bar>`,
     })}${this.#signIn(view.take, view.keep, difference)}`;
   }
 
@@ -333,33 +333,31 @@ export class BookingTakeOff {
           ${fact(paymentName(payment), payment.left)} ${second}
         </dl>
       </div>`,
-      actions: html`<div class="take-off-refusal" data-take-off-refusal>
-          ${formMessage(refusal)}
-        </div>
-        <wt-foot-button-bar>
-          ${
-            exceeds
-              ? this.#keepButton(() => {
-                  this.#keeping = true;
-                  this.#refusal = null;
-                  this.host.requestUpdate();
-                })
-              : nothing
-          }
-          ${
-            settled
-              ? nothing
-              : html`<wt-button
-                  variant="primary"
-                  data-take-off-confirm
-                  .loading=${this.#sending}
-                  .disabled=${this.#sending}
-                  @click=${() => void this.#take(view.take)}
-                  >${t("bill_pay.take_off")}</wt-button
-                >`
-          }
-          ${this.#stopButton()}
-        </wt-foot-button-bar>`,
+      actions: html`<wt-foot-button-bar>
+        <div slot="message" data-take-off-refusal>${formMessage(refusal)}</div>
+        ${
+          exceeds
+            ? this.#keepButton(() => {
+                this.#keeping = true;
+                this.#refusal = null;
+                this.host.requestUpdate();
+              })
+            : nothing
+        }
+        ${
+          settled
+            ? nothing
+            : html`<wt-button
+                variant="primary"
+                data-take-off-confirm
+                .loading=${this.#sending}
+                .disabled=${this.#sending}
+                @click=${() => void this.#take(view.take)}
+                >${t("bill_pay.take_off")}</wt-button
+              >`
+        }
+        ${this.#stopButton()}
+      </wt-foot-button-bar>`,
     });
   }
 }
@@ -376,8 +374,8 @@ export const bookingPaymentsStyles = [
       margin: 0;
       font-size: var(--wt-font-size-md);
     }
-    .take-off-refusal {
-      padding-inline: var(--wt-space-3);
+    [data-take-off-refusal] {
+      display: contents;
     }
     .take-off-question {
       margin: 0 0 var(--wt-space-4);

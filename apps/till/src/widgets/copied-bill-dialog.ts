@@ -115,6 +115,12 @@ export class TillCopiedBillDialog extends LitElement {
       wt-input {
         margin-block-end: var(--wt-space-3);
       }
+      :is(p, wt-input):has(+ .form-message) {
+        margin-block-end: var(--wt-space-2);
+      }
+      .form-message {
+        --wt-form-message-margin: 0 0 var(--wt-space-1);
+      }
       .action {
         --wt-tap-min: var(--copied-action-height);
         --wt-action-font-size: var(--wt-form-actions-button-font-size);

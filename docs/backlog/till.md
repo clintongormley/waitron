@@ -656,7 +656,7 @@ cuts the work into pull requests. Every point below is the owner's unless marked
 
 **17 December 2026** · [A2037 part 3](../superpowers/plans/2026-12-17-a2037-till-errors.md)
 moves the till’s page errors onto the shared boxes on the floor and Counter list and the shared
-line above order buttons. Boards, shift swaps and More use dismissible boxes. Clock in puts action errors above its buttons. Cancel, Discount, Move and sent dish sheets use the shared line above a button or below the choices. Orders and windows use the shared line for station changes, taking over a draft, splitting joined tables, withdrawing a transfer, reopening, printing and finishing a table. PRs 5–8 cover spacing, payments and failed reads.
+line above order buttons. Boards, shift swaps and More use dismissible boxes. Clock in puts action errors above its buttons. Cancel, Discount, Move and sent dish sheets use the shared line above a button or below the choices. Orders and windows use the shared line for station changes, taking over a draft, splitting joined tables, withdrawing a transfer, reopening, printing and finishing a table. Booking payments and table notes show the line under the divider. Paid on the old box uses the shared gaps, and Cash aligns the line with its button. PRs 6–8 cover payments and failed reads.
 
 **13 December 2026: A2037 changes where the box goes**
 (`docs/superpowers/specs/2026-12-13-a2037-one-look-per-error-design.md`). Wherever there is a row of
