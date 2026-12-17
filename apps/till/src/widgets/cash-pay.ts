@@ -196,13 +196,6 @@ export const cashPayStyles = css`
     background: var(--wt-color-surface);
   }
 
-  .cash-pay-footer wt-form-actions {
-    inline-size: auto;
-    max-inline-size: calc(${compactPadWidth} + 2 * var(--wt-space-4));
-    margin-inline: calc(-1 * var(--wt-space-4));
-    padding-inline: var(--wt-space-4);
-  }
-
   .cash-pay-footer wt-foot-button-bar {
     --wt-foot-action-font-size: var(--wt-text-control-font-size);
   }
@@ -247,10 +240,6 @@ export const cashPayStyles = css`
     /* Nothing fills the breakdown here; as a flex item its gap would push the amount off centre. */
     .cash-pay-figures wt-amount-block::part(breakdown) {
       display: none;
-    }
-
-    .cash-pay-footer wt-form-actions {
-      max-inline-size: none;
     }
 
     .cash-pay-figures {

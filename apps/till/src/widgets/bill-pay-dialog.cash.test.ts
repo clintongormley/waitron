@@ -1149,10 +1149,9 @@ async function refuseCash(
   expect(message.getAttribute("role")).toBe("alert");
   expect(text(message)).toBe(refusalText(refusal, { billPayment: true }));
   expect(message.checkVisibility()).toBe(true);
-  expect(message.getBoundingClientRect().left).toBeCloseTo(
-    find(el, "[data-cash-pay] [data-pay-continue]")!.getBoundingClientRect().left,
-    0,
-  );
+  const button = find(el, "[data-cash-pay] [data-pay-continue]")!.getBoundingClientRect();
+  expect(message.getBoundingClientRect().left).toBeCloseTo(button.left, 0);
+  expect(message.getBoundingClientRect().right).toBeCloseTo(button.right, 0);
 
   const range = document.createRange();
   range.selectNodeContents(message.querySelector("span")!);
@@ -1168,7 +1167,7 @@ const chargedClockRefusal = {
 };
 const refusals = [
   ["one line", { code: "bill.paid" }, "one"],
-  ["more than one line", chargedClockRefusal, "several"],
+  ["more than one line", { code: "card_timeout" }, "several"],
 ] as const;
 const refusalCases = (sizes: [number, number][]) =>
   sizes.flatMap(([width, height]) =>
@@ -1458,9 +1457,10 @@ it("draws its foot from its own styles, outside Pay", async () => {
   const footer = el.shadowRoot!.querySelector<HTMLElement>("[data-cash-pay] [slot=footer]")!;
 
   expect(getComputedStyle(footer).backgroundColor).not.toBe("rgba(0, 0, 0, 0)");
-  expect(getComputedStyle(footer.querySelector("wt-form-actions")!).paddingInlineStart).not.toBe(
-    "0px",
-  );
+  const line = (await formMessageOf(footer.querySelector("wt-form-actions")!))!;
+  const button = footer.querySelector("[data-pay-continue]")!.getBoundingClientRect();
+  expect(line.getBoundingClientRect().left).toBeCloseTo(button.left, 0);
+  expect(line.getBoundingClientRect().right).toBeCloseTo(button.right, 0);
 });
 
 /** Edges of the tiles, the change, the typed field and the keypad's keys, as frame ah 3 draws them. */
