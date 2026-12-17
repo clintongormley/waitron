@@ -7,11 +7,6 @@ import {
   type DraftScope,
   type MasterKeyChangeDetail,
 } from "@waitron/ui";
-import {
-  readInvoiceEvidenceReport,
-  type InvoiceEvidence,
-} from "@waitron/fiscal/src/invoice-evidence.js";
-import "./device-invoices.js";
 import { countryNameFor } from "@waitron/country-packs";
 import { browserTimeZone, classifySavedTimeZone, formatZoneName } from "@waitron/shared";
 import type {
@@ -164,21 +159,12 @@ export class RecoveryHourEntry extends LitElement {
    * `clear()` alone does not: the page clears a step it is about to discard.
    */
   #autoStart = false;
-  #observations: readonly InvoiceEvidence[] = [];
-  #observationsStale = true;
-  /** Another tab of this browser, such as the till, may keep an invoice while the review is open. */
-  #storageChanged = () => {
-    this.#observationsStale = true;
-    this.requestUpdate();
-  };
   constructor() {
     super();
     this.addEventListener("focusin", () => (this.#focusInside = true));
   }
   override connectedCallback(): void {
     super.connectedCallback();
-    window.addEventListener("storage", this.#storageChanged);
-    this.#observationsStale = true;
     this.#register();
     this.#autoStart = true;
     this.requestUpdate();
@@ -189,17 +175,6 @@ export class RecoveryHourEntry extends LitElement {
       this.clear();
       this.#autoStart = true;
       this.ownKeyAsked = false;
-      this.#observationsStale = true;
-    }
-    if (this.#observationsStale) {
-      this.#observationsStale = false;
-      this.#observations =
-        isPromotion(this.context) || isAutomaticRestore(this.context)
-          ? []
-          : readInvoiceEvidenceReport({
-              taxpayerId: this.context.selection.taxId,
-              environment: this.context.selection.environment,
-            });
     }
     if (
       this.refusedField === "nodeRecoverySecret" &&
@@ -281,7 +256,6 @@ export class RecoveryHourEntry extends LitElement {
     }
   }
   override disconnectedCallback(): void {
-    window.removeEventListener("storage", this.#storageChanged);
     this.clear();
     this.#scope?.dispose();
     this.#scope = undefined;
@@ -599,7 +573,7 @@ export class RecoveryHourEntry extends LitElement {
           ] as const,
           ...(isAutomaticRestore(context) ? restoreWaitWords[locale] : {}),
         };
-    const observations = this.#observations;
+
     const zone = classifySavedTimeZone(promote ? context.timeZone : context.selection.timeZone);
     const displayZone = zone.kind === "valid" ? zone.timeZone : "UTC";
     const clock = this.comparison?.clock;
@@ -651,13 +625,6 @@ export class RecoveryHourEntry extends LitElement {
           promote || isAutomaticRestore(context)
             ? nothing
             : html`${
-                  observations.length === 0
-                    ? nothing
-                    : html`<vf-device-invoices
-                        .locale=${locale}
-                        .observations=${observations}
-                      ></vf-device-invoices>`
-                }${
                   this.#pageKey !== undefined
                     ? nothing
                     : html`<wt-master-key-input

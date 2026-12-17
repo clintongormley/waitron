@@ -14,11 +14,8 @@ import {
   MASTER_KEY,
   binding,
   clock,
-  deviceInvoices,
   fakeBox,
   instant,
-  observation,
-  observationKey,
   selected,
   selection,
 } from "../testing/recovery-hour-fixtures.js";
@@ -1639,105 +1636,6 @@ it("names the box's own clock reading «Servidor» in Spanish, apart from a till
   expect(labels).toEqual(["Hora del servidor", "Este dispositivo"]);
 });
 
-afterEach(() => localStorage.removeItem(observationKey));
-
-it("the invoices seen on this device keep their plain list; only Check this venue's rows sit in a label and value grid", async () => {
-  localStorage.setItem(observationKey, JSON.stringify(observation));
-  const { el } = await mount();
-  const invoices = (await deviceInvoices(el))!;
-  const style = (selector: string, root: ParentNode = el.shadowRoot!) =>
-    getComputedStyle(root.querySelector(selector)!);
-  expect(style("dl > dd", invoices).textAlign).toBe("start");
-  expect(style("dl > dd", invoices).minWidth).toBe("auto");
-  expect(style("[data-test=venue-review]").display).toBe("grid");
-  expect(style("[data-test=venue-review] > div").display).toBe("contents");
-  expect(style("[data-test=venue-review] dd").textAlign).toBe("start");
-  const space = getComputedStyle(el).getPropertyValue("--wt-space-3").trim();
-  expect(space).toMatch(/px$/);
-  for (const [list, root] of [
-    ["[data-test=device-invoices] dl", invoices.parentNode!],
-    ["[data-test=venue-review]", el.shadowRoot!],
-  ] as const) {
-    expect(style(list, root).marginBlockStart, list).toBe(space);
-    expect(style(list, root).marginBlockEnd, list).toBe(space);
-  }
-});
-it("shows the returning device's old-series observation without sending it as recovery authority", async () => {
-  localStorage.setItem(observationKey, JSON.stringify(observation));
-  const { el, prepare } = await mount();
-  const report = await deviceInvoices(el);
-  expect(report, "the recovery form reports this browser's retained invoice").not.toBeNull();
-  expect(report!.textContent).toContain("A-0CNNY/9007199254740993");
-  await ready(el);
-  await vi.waitFor(() => expect(el.readCredentials()).not.toBeNull());
-  expect(el.readCredentials()).toEqual({
-    recoveryOperation: { binding, input: selected.input },
-    nodeRecoverySecret: MASTER_KEY,
-    recoveryContext: { selectedSourceId: selection.sourceId, oldBoxGone: true, soleRecovery: true },
-  });
-  expect(JSON.stringify(prepare.mock.calls)).not.toContain("9007199254740993");
-  expect(localStorage.getItem(observationKey)).toBe(JSON.stringify(observation));
-});
-
-it.each(["missing", "corrupt", "blocked"])(
-  "allows recovery with %s device invoice storage",
-  async (kind) => {
-    if (kind === "corrupt") localStorage.setItem(observationKey, "{");
-    if (kind === "blocked")
-      vi.spyOn(Storage.prototype, "length", "get").mockImplementation(() => {
-        throw new Error("site data unavailable");
-      });
-    const { el } = await mount();
-    expect(el.shadowRoot!.querySelector("vf-device-invoices")).toBeNull();
-    await ready(el);
-    await vi.waitFor(() => expect(el.readCredentials()).not.toBeNull());
-    expect(el.readCredentials()?.recoveryOperation?.input).toEqual(selected.input);
-  },
-);
-
-it("reads this browser's invoices again only when told, not as the countdown ticks", async () => {
-  localStorage.setItem(observationKey, JSON.stringify(observation));
-  const { prepare } = scripted([
-    { status: "waiting", targetMs: instant + 84_000, remainingMs: 84_000 },
-    selected,
-  ]);
-  const { el } = await mount(prepare);
-  fakeClock();
-  try {
-    await ready(el);
-    await vi.waitFor(() => expect(remaining(el)).toBe("1:24"));
-    const read = vi.spyOn(Storage.prototype, "length", "get");
-    vi.advanceTimersByTime(2_000);
-    await el.updateComplete;
-    expect(remaining(el)).toBe("1:22");
-    expect(read).not.toHaveBeenCalled();
-    expect((await deviceInvoices(el))?.textContent).toContain(observation.invoiceNumber);
-  } finally {
-    vi.useRealTimers();
-  }
-});
-it("drops a returning device's report when the selected backup scope changes", async () => {
-  localStorage.setItem(observationKey, JSON.stringify(observation));
-  const { el } = await mount();
-  expect(await deviceInvoices(el)).not.toBeNull();
-  const recovery = el as Entry & {
-    context: Parameters<NonNullable<typeof FISCAL_SETUP.createRecovery>>[0];
-  };
-  const context = recovery.context;
-  recovery.context = { ...context, selection: { ...selection, taxId: "OTHER" } };
-  await recovery.updateComplete;
-  expect(el.shadowRoot!.querySelector("vf-device-invoices")).toBeNull();
-  recovery.context = {
-    ...context,
-    selection: { ...selection, environment: "preproduction" },
-  };
-  await recovery.updateComplete;
-  expect(el.shadowRoot!.querySelector("vf-device-invoices")).toBeNull();
-  recovery.context = context;
-  await recovery.updateComplete;
-  expect((await deviceInvoices(el))!.textContent).toContain(observation.invoiceNumber);
-});
-
 type Promotion = LitElement & ModulePromotionEntry;
 const promotionBinding = { ...binding, action: "promote" };
 const promotionSelected = { ...selected, binding: promotionBinding };
@@ -2589,6 +2487,18 @@ it("in Spanish the restore page asks which clock is correct and offers Editar es
     "Corrige la hora de este dispositivo y vuelve a conectarte al servidor.",
   );
 });
+it("lays out the handover venue details in a label and value grid", async () => {
+  const el = await mountPromotion(vi.fn());
+  const list = el.shadowRoot!.querySelector("[data-test=venue-review]")!;
+  const space = getComputedStyle(el).getPropertyValue("--wt-space-3").trim();
+  expect(space).toMatch(/px$/);
+  expect(getComputedStyle(list).display).toBe("grid");
+  expect(getComputedStyle(list.querySelector("div")!).display).toBe("contents");
+  expect(getComputedStyle(list.querySelector("dd")!).textAlign).toBe("start");
+  expect(getComputedStyle(list).marginBlockStart).toBe(space);
+  expect(getComputedStyle(list).marginBlockEnd).toBe(space);
+});
+
 it("a handover start offers Edit these details, which sends nothing", async () => {
   const prepare = vi.fn(async () => {
     throw new Error("nothing is sent before Proceed");
