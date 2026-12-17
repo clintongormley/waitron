@@ -1,15 +1,20 @@
 import { css, html, nothing } from "lit";
 import { emptyReadMessage, emptyReadMessageStyles } from "@waitron/ui/src/empty-read-message.js";
-import { firstReadNotice, listReadShapes } from "@waitron/ui/src/first-read-notice.js";
+import {
+  firstReadNotice,
+  firstReadNoticeStyles,
+  listReadShapes,
+} from "@waitron/ui/src/first-read-notice.js";
 import type { FirstReadView } from "@waitron/ui/src/first-read.js";
 import { readStateCopy } from "@waitron/ui/src/i18n/read-state-strings.js";
-import { currentLocale } from "@waitron/dashboard-kit";
+import { currentLocale, readFailure } from "@waitron/dashboard-kit";
 import "@waitron/ui/src/components/wt-card.js";
 import { t } from "./strings.js";
 
 export type ImageShow = "all" | "unused" | "low_resolution";
 
 export const imageReadFeedbackStyles = css`
+  ${firstReadNoticeStyles}
   ${emptyReadMessageStyles}
   .empty-results {
     text-align: center;
@@ -53,4 +58,14 @@ export function imageReadFeedback(
       >${t(label)}</wt-button
     >
   </wt-card>`;
+}
+
+export function imageReadFailure(error: unknown, subject: string, retry: () => Promise<unknown>) {
+  const failure = readFailure(error, subject);
+  return firstReadNotice(
+    failure.unreachable ? "unreachable" : { failed: failure.message },
+    readStateCopy(currentLocale()),
+    retry,
+    true,
+  );
 }

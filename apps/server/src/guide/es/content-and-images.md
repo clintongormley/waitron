@@ -184,6 +184,10 @@ borrosas en la carta para clientes. Para volver a la biblioteca completa despué
 filtrar, selecciona **Borrar búsqueda y filtro**. Si sigues el enlace a un sitio que usa la foto,
 el botón Atrás del navegador recupera la búsqueda, el orden, el filtro y la página que dejaste.
 
+Si no se carga la lista de sitios que usan la foto, elige **Reintentar** en la vista previa o en el
+editor. Puedes seguir cambiando los nombres y el encuadre mientras esperas. En la ventana de
+encuadre, **Reintentar** vuelve a cargar la foto y conserva el recorte.
+
 En la página propia de un producto o de una variante, selecciona el cuadrado junto al nombre y
 después **Elegir imagen** en el panel que se abre, para abrir la misma biblioteca. Sin foto, el
 cuadrado de un producto muestra su color y un lápiz. Una variante sin foto propia muestra la

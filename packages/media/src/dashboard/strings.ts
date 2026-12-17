@@ -9,7 +9,6 @@ const en = {
   "image.photo_position": "Photo position",
   "image.framing_instruction":
     "Drag the photo to choose what shows. Arrow keys move it 1%; Shift and an arrow, 10%.",
-  "image.photo_loading": "Loading photo…",
   "image.photo_load_error": "The photo could not be loaded.",
   "image.reload_photo": "Discard changes and reload photo",
   "image.reload_error": "The photo could not be reloaded.",
@@ -142,7 +141,6 @@ const en = {
   "image.preview_open": "Preview",
   "image.uses": "Where it is used",
   "image.no_uses": "Not used anywhere yet.",
-  "image.uses_loading": "Looking up where it is used…",
   "image.uses_error": "Could not look up where this image is used.",
 } as const;
 const es: Record<keyof typeof en, string> = {
@@ -154,7 +152,6 @@ const es: Record<keyof typeof en, string> = {
   "image.photo_position": "Posición de la foto",
   "image.framing_instruction":
     "Arrastra la foto para elegir qué se ve. Las flechas la mueven un 1%; Mayús y una flecha, un 10%.",
-  "image.photo_loading": "Cargando foto…",
   "image.photo_load_error": "No se pudo cargar la foto.",
   "image.reload_photo": "Descartar cambios y volver a cargar la foto",
   "image.reload_error": "No se pudo volver a cargar la foto.",
@@ -287,7 +284,6 @@ const es: Record<keyof typeof en, string> = {
   "image.preview_open": "Vista previa",
   "image.uses": "Dónde se usa",
   "image.no_uses": "Todavía no se usa en ningún sitio.",
-  "image.uses_loading": "Buscando dónde se usa…",
   "image.uses_error": "No se pudo consultar dónde se usa esta imagen.",
 };
 const catalanMedia = {
@@ -299,7 +295,6 @@ const catalanMedia = {
   "image.photo_position": "Posició de la foto",
   "image.framing_instruction":
     "Arrossega la foto per triar què es veu. Les fletxes la mouen un 1 %. Si prems Maj, la mouen un 10 %.",
-  "image.photo_loading": "S’està carregant la foto…",
   "image.photo_load_error": "No s’ha pogut carregar la foto.",
   "image.reload_photo": "Descarta els canvis i torna a carregar la foto",
   "image.reload_error": "No s’ha pogut tornar a carregar la foto.",
@@ -429,7 +424,6 @@ const catalanMedia = {
   "image.preview_open": "Vista prèvia",
   "image.uses": "On es fa servir",
   "image.no_uses": "Encara no es fa servir enlloc.",
-  "image.uses_loading": "S’està cercant on es fa servir…",
   "image.uses_error": "No s’ha pogut comprovar on es fa servir aquesta imatge.",
 };
 
@@ -472,7 +466,6 @@ const valencianMedia = {
   "image.in_use": "Esta imatge encara s’usa.",
   "image.uses": "On s’usa",
   "image.no_uses": "Encara no s’usa en cap lloc.",
-  "image.uses_loading": "S’està buscant on s’usa…",
   "image.uses_error": "No s’ha pogut comprovar on s’usa esta imatge.",
 } satisfies Partial<Record<keyof typeof catalanMedia, string>>;
 
@@ -485,7 +478,6 @@ const galicianMedia = {
   "image.photo_position": "Posición da foto",
   "image.framing_instruction":
     "Arrastra a foto para escoller o que se ve. As frechas móvena un 1 % e con Maiús e unha frecha, un 10 %.",
-  "image.photo_loading": "Cargando a foto…",
   "image.photo_load_error": "Non se puido cargar a foto.",
   "image.reload_photo": "Descarta os cambios e volve cargar a foto",
   "image.reload_error": "Non se puido volver cargar a foto.",
@@ -615,7 +607,6 @@ const galicianMedia = {
   "image.preview_open": "Vista previa",
   "image.uses": "Onde se usa",
   "image.no_uses": "Aínda non se usa en ningún sitio.",
-  "image.uses_loading": "Comprobando onde se usa…",
   "image.uses_error": "Non se puido comprobar onde se usa esta imaxe.",
 } satisfies Record<keyof typeof en, string>;
 

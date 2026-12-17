@@ -174,18 +174,26 @@ it("a failed source can retry and a late old image cannot paint over a replaceme
   const root = await mount();
   el.source = "data:image/png;base64,invalid";
   await el.updateComplete;
-  await vi.waitFor(() => expect(root.querySelector("[role=alert]")).not.toBeNull());
+  await vi.waitFor(() =>
+    expect(root.querySelector("[data-first-read-failed] [role=alert]")).not.toBeNull(),
+  );
   expect(root.querySelector<HTMLElementTagNameMap["wt-slider"]>("wt-slider")!.disabled).toBe(true);
   const frame = root.querySelector("[data-test=frame-image]")!;
   const failedAgain = vi.fn();
   frame.addEventListener("photo-error", failedAgain, { once: true });
-  root.querySelector<HTMLElement>("[role=alert] wt-button")!.click();
+  expect(root.querySelector("[data-first-read-failed] [role=alert]")?.textContent).toContain(
+    "The photo could not be loaded.",
+  );
+  root.querySelector<HTMLElement>("[data-first-read-retry]")!.focus();
+  await userEvent.keyboard("{Enter}");
   await el.updateComplete;
-  expect(root.querySelector("[role=alert]")).toBeNull();
-  expect(root.querySelector("[role=status]")?.textContent?.trim()).toBe("Loading photo…");
+
   await vi.waitFor(() => expect(failedAgain).toHaveBeenCalledOnce());
   await el.updateComplete;
-  expect(root.querySelector("[role=alert]")).not.toBeNull();
+  expect(root.querySelector("[data-first-read-failed] [role=alert]")).not.toBeNull();
+  await vi.waitFor(() =>
+    expect(root.activeElement).toBe(root.querySelector("[data-first-read-retry]")),
+  );
   const c = document.createElement("canvas");
   c.width = 1;
   c.height = 1;
@@ -193,7 +201,9 @@ it("a failed source can retry and a late old image cannot paint over a replaceme
   c.getContext("2d")!.fillRect(0, 0, 1, 1);
   el.source = c.toDataURL();
   await el.updateComplete;
-  await vi.waitFor(() => expect(root.querySelector("[role=alert]")).toBeNull());
+  await vi.waitFor(() =>
+    expect(root.querySelector("[data-first-read-failed] [role=alert]")).toBeNull(),
+  );
   await vi.waitFor(() =>
     expect(
       pixel(root.querySelector("[data-test=lists]")!.shadowRoot!.querySelector("canvas")!, 0),
@@ -400,4 +410,24 @@ it("fills a short phone and keeps both previews reachable", async () => {
   } finally {
     await page.viewport(viewport.width, viewport.height);
   }
+});
+
+it("shows shared shapes while retrying the photo and keeps the chosen crop", async () => {
+  const root = await mount({ x: 2000, y: 6000, zoom: 180 });
+  el.source = "data:image/png;base64,invalid";
+  await vi.waitFor(() => expect(root.querySelector("[data-first-read-retry]")).not.toBeNull());
+  const NativeImage = Image;
+  vi.spyOn(window, "Image").mockImplementation(function () {
+    const photo = new NativeImage();
+    Object.defineProperty(photo, "src", { value: "", writable: true });
+    return photo;
+  });
+  root.querySelector<HTMLElement>("[data-first-read-retry]")!.click();
+  await vi.waitFor(() => expect(root.querySelector(".read-list-shapes")).not.toBeNull());
+  expect(root.querySelector("[data-first-read-failed]")).toBeNull();
+  expect(root.querySelector("media-photo-preview")!.framing).toEqual({
+    x: 2000,
+    y: 6000,
+    zoom: 180,
+  });
 });

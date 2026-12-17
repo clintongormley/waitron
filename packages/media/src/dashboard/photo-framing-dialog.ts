@@ -2,6 +2,10 @@ import { LitElement, css, html, nothing, type PropertyValues } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import { baseStyles, draftScopeFor, type DraftScope } from "@waitron/ui";
 import { cropRect, DEFAULT_FRAMING, rasterCrop, type ImageFraming } from "../framing.js";
+import { FirstListRead } from "@waitron/ui/src/first-list-read.js";
+import { firstReadNoticeStyles } from "@waitron/ui/src/first-read-notice.js";
+import { currentLocale } from "@waitron/dashboard-kit";
+import { imageReadFailure } from "./image-read-feedback.js";
 import { t } from "./strings.js";
 import "@waitron/ui/src/components/wt-modal.js";
 import "@waitron/ui/src/components/wt-slider.js";
@@ -109,6 +113,7 @@ export class PhotoPreview extends LitElement {
 export class PhotoFramingDialog extends LitElement {
   static override styles = [
     baseStyles,
+    firstReadNoticeStyles,
     css`
       :host {
         display: block;
@@ -196,9 +201,6 @@ export class PhotoFramingDialog extends LitElement {
       .instruction {
         margin: 0;
       }
-      .error {
-        color: var(--wt-color-danger);
-      }
     `,
   ];
   @property() source = "";
@@ -208,6 +210,19 @@ export class PhotoFramingDialog extends LitElement {
   @state() private draft: ImageFraming = { ...DEFAULT_FRAMING };
   @state() private dimensions?: { width: number; height: number };
   @state() private failed = false;
+  readonly #photoRead = new FirstListRead(this, () => !this.failed && !this.dimensions, {
+    locale: currentLocale,
+  });
+  #finishRetry?: () => void;
+  #retryPhoto() {
+    this.failed = false;
+    return new Promise<void>((resolve) => {
+      this.#finishRetry = resolve;
+      this.shadowRoot!.querySelector<PhotoPreview>("[data-test=frame-image]")!.requestUpdate(
+        "source",
+      );
+    });
+  }
   #pointer?: { id: number; x: number; y: number };
   @state() private dragging = false;
   #scope?: DraftScope<ImageFraming>;
@@ -231,6 +246,7 @@ export class PhotoFramingDialog extends LitElement {
     this.#scope.commit(this.#baseline);
   }
   override disconnectedCallback(): void {
+    this.#finishRetry?.();
     this.#phone.removeEventListener("change", this.#resize);
     this.#scope?.dispose();
     this.#scope = undefined;
@@ -245,6 +261,7 @@ export class PhotoFramingDialog extends LitElement {
       this.#scope?.commit(this.draft);
     }
     if (changed.has("source")) {
+      this.#finishRetry?.();
       this.dimensions = undefined;
       this.failed = false;
       this.#end();
@@ -382,12 +399,14 @@ export class PhotoFramingDialog extends LitElement {
             @photo-load=${(event: CustomEvent<{ width: number; height: number }>) => {
               event.stopPropagation();
               this.dimensions = event.detail;
+              this.#finishRetry?.();
               this.failed = false;
             }}
             @photo-error=${(event: Event) => {
               event.stopPropagation();
               this.dimensions = undefined;
               this.failed = true;
+              this.#finishRetry?.();
             }}
           ></media-photo-preview>
         </div>
@@ -395,21 +414,9 @@ export class PhotoFramingDialog extends LitElement {
           <p class="instruction" id="framing-instruction">${t("image.framing_instruction")}</p>
           ${
             this.failed
-              ? html`<p class="error" role="alert">
-                  ${t("image.photo_load_error")}
-                  <wt-button
-                    variant="secondary"
-                    @click=${() => {
-                      this.failed = false;
-                      this.shadowRoot!.querySelector<PhotoPreview>(
-                        "[data-test=frame-image]",
-                      )!.requestUpdate("source");
-                    }}
-                    >${t("image.retry")}</wt-button
-                  >
-                </p>`
+              ? imageReadFailure(undefined, t("image.photo_load_error"), () => this.#retryPhoto())
               : !this.dimensions
-                ? html`<p role="status">${t("image.photo_loading")}</p>`
+                ? this.#photoRead.render()
                 : nothing
           }
           <wt-slider

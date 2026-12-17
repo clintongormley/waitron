@@ -175,6 +175,10 @@ Use **Show** to find photos you can delete or replace. **Not used** lists photos
 library after a search and filter, select **Clear search and filter**. If you follow a photo's use
 link, your browser's Back button restores the search, sort, filter and page you left.
 
+If the list of places using a photo fails to load, choose **Try again** in the preview or editor.
+You can keep editing the photo's names and framing while you wait. In the framing window,
+**Try again** reloads the photo and keeps your crop.
+
 On a product's or a variant's own page, select the square beside the name, then **Choose image** in
 the panel that opens, to open the same library. With no photo, a product's square shows its colour
 and a pencil. A variant without its own photo shows the main product's photo. In a variant's
