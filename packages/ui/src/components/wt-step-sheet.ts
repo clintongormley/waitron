@@ -10,7 +10,7 @@ import { headingBack, headingBackStyles } from "./dialog-heading-back.js";
 import type { WtDialog } from "./wt-dialog.js";
 import { closeLayer, endLeaving, layerLeaving, leaveLayer } from "../leaving-layer.js";
 import { surfaceShown, windowToggled } from "../modal-layer.js";
-import { contentEnd, measuredWith, scrollersOf } from "./step-sheet-measure.js";
+import { contentEnd, measuredWith, revealRefusal, scrollersOf } from "./step-sheet-measure.js";
 import {
   drawnBox,
   forgetMenuPanel,
@@ -352,8 +352,12 @@ export class WtStepSheet extends LitElement {
   #roomIn: HTMLElement | null = null;
   #pointerInput = false;
   // A step replaces its rows while `open` stays true; the removed row took focus with it.
-  readonly #rowsWatch = new MutationObserver(() => {
-    if (this.#isShown() && !this.#holdsFocus()) this.#focusStart(true);
+  readonly #rowsWatch = new MutationObserver((changes) => {
+    if (!this.#isShown()) return;
+    if (!this.#holdsFocus()) this.#focusStart(true);
+    for (const change of changes) {
+      if (change.target === this) revealRefusal(this.rows, change.addedNodes);
+    }
   });
 
   constructor() {

@@ -39,3 +39,13 @@ export function measuredWith<T>(
   for (const [name, value, priority] of own) style.setProperty(name, value, priority);
   return result;
 }
+
+export function revealRefusal(rows: HTMLElement, added: NodeList): void {
+  for (const line of added) {
+    if (!(line instanceof Element && line.matches(".form-message[data-error]"))) continue;
+    const box = line.getBoundingClientRect();
+    const view = rows.getBoundingClientRect();
+    if (box.bottom > view.bottom) rows.scrollTop += Math.ceil(box.bottom - view.bottom);
+    else if (box.top < view.top) rows.scrollTop -= Math.ceil(view.top - box.top);
+  }
+}

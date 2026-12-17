@@ -990,6 +990,28 @@ it("the refusal of a missing note lands on few words beside the note, not as the
   expect(find<HTMLElement & { error: string }>(el, "wt-input")!.error).toBe("");
 });
 
+it("shows a refused one-tap discount below a long list on a short phone", async () => {
+  const previous = [innerWidth, innerHeight] as const;
+  try {
+    await page.viewport(390, 667);
+    const { el } = await mount({
+      reasons: [staffMeal, ...Array.from({ length: 10 }, (_, i) => reason(`Offer ${i}`, ["comp"]))],
+    });
+    await tap(el, '[data-reason="Staff meal"]');
+    await answer(el, null, "adjustment.no_reduction");
+    const rows = sheet(el).shadowRoot!.querySelector(".rows")!;
+    const line = sheet(el).querySelector(".form-message")!;
+    await expect
+      .poll(() => line.getBoundingClientRect().bottom)
+      .toBeLessThanOrEqual(rows.getBoundingClientRect().bottom);
+    expect(line.getBoundingClientRect().top).toBeGreaterThanOrEqual(
+      rows.getBoundingClientRect().top,
+    );
+  } finally {
+    await page.viewport(...previous);
+  }
+});
+
 it("a refusal after a one-tap Free stays on the reasons", async () => {
   const { el } = await mount();
   await tap(el, '[data-reason="Staff meal"]');
