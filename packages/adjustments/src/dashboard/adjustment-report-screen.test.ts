@@ -1013,36 +1013,34 @@ describe("the drill-down", () => {
     expect(part(el, "entries")).not.toBeNull();
   });
 
-  it("keeps a failed list’s retry when the report reconnects on the same day", async () => {
-    const api = fakeApi();
-    api.listEntries.mockRejectedValueOnce({ status: 500 });
-    const el = await mount(api);
-    await open(el, ALEX);
-    const host = el.parentElement!;
-    el.remove();
-    host.appendChild(el);
-    await settle(el);
-    expect(el.shadowRoot!.querySelector("[data-first-read-retry]")).not.toBeNull();
-  });
-
-  it("names a refused list and retries it alone without claiming it is empty", async () => {
-    const api = fakeApi();
-    api.listEntries.mockRejectedValueOnce({ code: "authorization.not_permitted" });
-    const el = await mount(api);
-    await open(el, ALEX);
-    const root = el.shadowRoot!;
-    expect(text(root.querySelector("[role=alert][data-first-read-status]"))).toBe(
-      "These adjustments could not be loaded.",
-    );
-    expect(part(el, "entries")).toBeNull();
-    root.querySelector<HTMLElement>("[data-first-read-retry]")!.click();
-    await settle(el);
-    expect(rows(part(el, "entries")!)).toHaveLength(3);
-    expect(api.getReport).toHaveBeenCalledTimes(1);
-    expect(api.listEntries).toHaveBeenLastCalledWith("2026-09-29", "2026-09-29", {
-      personId: ALEX,
-    });
-  });
+  it.each(["in place", "after reconnecting"])(
+    "names a refused list and retries it alone %s",
+    async (when) => {
+      const api = fakeApi();
+      api.listEntries.mockRejectedValueOnce({ code: "authorization.not_permitted" });
+      const el = await mount(api);
+      await open(el, ALEX);
+      if (when === "after reconnecting") {
+        const host = el.parentElement!;
+        el.remove();
+        host.appendChild(el);
+        await settle(el);
+      }
+      const root = el.shadowRoot!;
+      expect(text(root.querySelector("[role=alert][data-first-read-status]"))).toBe(
+        "These adjustments could not be loaded.",
+      );
+      expect(part(el, "entries")).toBeNull();
+      api.getReport.mockClear();
+      root.querySelector<HTMLElement>("[data-first-read-retry]")!.click();
+      await settle(el);
+      expect(rows(part(el, "entries")!)).toHaveLength(3);
+      expect(api.getReport).not.toHaveBeenCalled();
+      expect(api.listEntries).toHaveBeenLastCalledWith("2026-09-29", "2026-09-29", {
+        personId: ALEX,
+      });
+    },
+  );
 
   it("names each row's opener after its person", async () => {
     const el = await mount(fakeApi());
