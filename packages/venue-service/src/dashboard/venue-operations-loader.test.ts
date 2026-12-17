@@ -241,14 +241,19 @@ it("a failed live read keeps the shown list and its recovery clears the load err
   await expect
     .poll(() =>
       shell
-        .shadowRoot!.querySelector(".read-kept > [data-first-read-failed] [role=alert]")
+        .shadowRoot!.querySelector("departments-list > [data-first-read-failed] [role=alert]")
         ?.textContent?.trim(),
     )
     .toBe("The venue configuration could not be loaded.");
   expect(loader.shadowRoot!.querySelector("[data-first-read-failed]")).toBeNull();
   const panel = shell.shadowRoot!.querySelector("[data-first-read-failed]")!;
+  const list = shell.shadowRoot!.querySelector("departments-list")!.shadowRoot!;
+  expect(list.querySelector(".toolbar")!.getBoundingClientRect().bottom).toBeLessThanOrEqual(
+    panel.getBoundingClientRect().top,
+  );
   expect(
-    panel.nextElementSibling!.getBoundingClientRect().top - panel.getBoundingClientRect().bottom,
+    list.querySelector("wt-data-table")!.getBoundingClientRect().top -
+      panel.getBoundingClientRect().bottom,
   ).toBeCloseTo(12);
 
   expect(shell.model.departments[0]!.name).toBe("Restaurant");
@@ -315,7 +320,7 @@ it("an action refresh updates another cached observer when the change feed is si
     )
     .toBe("Saved without feed");
 });
-it("an initial load failure recovers through a passive live read", async () => {
+it.each(["live", "retry"])("an initial load failure recovers via %s", async (via) => {
   history.replaceState(null, "", "/venue-operations");
   const liveData = new LiveData();
   let failed = true;
@@ -336,15 +341,30 @@ it("an initial load failure recovers through a passive live read", async () => {
   ).not.toBeNull();
   expect(loader.shadowRoot!.querySelector("venue-departments-shell")).toBeNull();
   failed = false;
-  await invalidate(liveData, request);
+  request.mockClear();
+  if (via === "live") await invalidate(liveData, request);
+  else {
+    const button = loader.shadowRoot!.querySelector<HTMLElement>("[data-first-read-retry]")!;
+    button.focus();
+    button.click();
+  }
   await expect
     .poll(
       () => loader.shadowRoot!.querySelector("venue-departments-shell")?.model.departments[0]!.name,
     )
     .toBe("Restaurant");
   expect(loader.shadowRoot!.querySelector("[role=alert]")).toBeNull();
+  if (via === "retry") {
+    const shell = loader.shadowRoot!.querySelector("venue-departments-shell")!;
+    await expect
+      .poll(
+        () =>
+          shell.shadowRoot?.querySelector("departments-list")?.shadowRoot?.activeElement?.localName,
+      )
+      .toBe("h2");
+  }
   expect(request).toHaveBeenCalledWith("/management-api/venue-service", "GET", undefined, {
-    passive: true,
+    passive: via === "live",
   });
 });
 it("live recovery clears a refresh failure without clearing a later action refusal", async () => {
@@ -503,7 +523,7 @@ it.each([
     await expect
       .poll(() =>
         shell
-          .shadowRoot!.querySelector(".read-kept > [data-first-read-failed] [role=alert]")
+          .shadowRoot!.querySelector("departments-list > [data-first-read-failed] [role=alert]")
           ?.textContent?.trim(),
       )
       .toBe(loadError);
@@ -539,7 +559,7 @@ it("a live failure behind an unsaved dialog leaves its Save message empty", asyn
   await expect
     .poll(() =>
       shell
-        .shadowRoot!.querySelector(".read-kept > [data-first-read-failed] [role=alert]")
+        .shadowRoot!.querySelector("departments-list > [data-first-read-failed] [role=alert]")
         ?.textContent?.trim(),
     )
     .toBe("The venue configuration could not be loaded.");

@@ -1978,13 +1978,14 @@ it("routing recovery clears a read failure and retains an action refusal", async
   expect(stationRow(el, "bar").getBoundingClientRect().top).toBeGreaterThan(
     panel.getBoundingClientRect().bottom,
   );
+  await page.elementLocator(q(el, '[data-test="new-station"]')!).click();
+  await settle(el);
+  const name = editorQ<WtInput>(el, 'wt-input[name="stationName"]');
+  expect(name).toBeTruthy();
   load.mockResolvedValue(view);
   liveData.invalidate([{ type: "categories" }]);
   await settle(el);
   expect(q(el, "[data-first-read-failed]")).toBeNull();
-  q(el, '[data-test="new-station"]')!.click();
-  await settle(el);
-  const name = editorQ<WtInput>(el, 'wt-input[name="stationName"]');
   name!.dispatchEvent(new CustomEvent("wt-change", { detail: { value: "New bar" } }));
   await settle(el);
   q(el, '[data-test="save-station-edit"]')!.click();

@@ -583,6 +583,7 @@ export class DepartmentsList extends LitElement {
           >${t("venue.add_department")}</wt-button
         >
       </div>
+      <slot></slot>
       ${model.readiness.some((issue) => issue.code === "venue.default_station_missing") ? html`<p class="issue" data-test="default-station-missing">${t("venue.readiness.default_station_missing")} <a href="/prep-stations">${t("nav.prep_stations")}</a></p>` : nothing}
       ${model.readiness.map((issue) =>
         issue.code === "special_day.date_shared"

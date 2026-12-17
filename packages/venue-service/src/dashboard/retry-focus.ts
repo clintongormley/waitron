@@ -8,8 +8,7 @@ const focusLost = () => {
   return focused === null || focused === document.body;
 };
 
-/** These retries start watched reads without returning a promise. Only a later draw
- * can tell whether to focus a replacement retry or the page or window heading. */
+/** A redraw can replace the panel or reveal a heading inside a newly mounted list. */
 export class RetryFocus implements ReactiveController {
   /** The keyboard was on Try again as a draw began, and has not been placed since. */
   #owed = false;
@@ -17,7 +16,7 @@ export class RetryFocus implements ReactiveController {
 
   constructor(
     private readonly host: LitElement,
-    private readonly heading = "h1",
+    private readonly heading: string | (() => Promise<HTMLElement | null | undefined>) = "h1",
   ) {
     host.addController(this);
   }
@@ -56,9 +55,13 @@ export class RetryFocus implements ReactiveController {
     this.#owed = false;
     if (!focusLost()) return;
     const button = this.#button();
-    const heading = this.host.renderRoot.querySelector<HTMLElement>(this.heading);
-    if (button) button.focus();
-    else if (heading) focusAsHeading(heading);
+    if (button) return button.focus();
+    const heading =
+      typeof this.heading === "string"
+        ? this.host.renderRoot.querySelector<HTMLElement>(this.heading)
+        : await this.heading();
+    if (draw !== this.#draw || !focusLost()) return;
+    if (heading) focusAsHeading(heading);
     else this.host.renderRoot.querySelector("wt-modal")?.focusHeading();
   }
 }

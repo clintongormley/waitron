@@ -70,6 +70,9 @@ async function flush(el: BookingsScreen): Promise<void> {
   await el.updateComplete;
 }
 
+const actionWarning = (el: BookingsScreen) =>
+  el.shadowRoot!.querySelector<WtBanner>('wt-banner[variant="floating-dismissible"][role="alert"]');
+
 const form = (el: BookingsScreen): BookingForm =>
   el.shadowRoot!.querySelector("dashboard-booking-form")!;
 
@@ -799,9 +802,7 @@ describe("bookings-screen", () => {
     await flush(el);
     await click(el, "seat-bk-early");
     await flush(el);
-    expect(el.shadowRoot!.querySelector("[role=alert]")!.textContent).toContain(
-      codeMessage("tab.already_open", "es-ES"),
-    );
+    expect(actionWarning(el)?.message).toContain(codeMessage("tab.already_open", "es-ES"));
   });
 
   it("keeps the form open and shows the error when a create fails", async () => {
@@ -1025,7 +1026,7 @@ describe("bookings-screen", () => {
     await flush(el);
     await click(el, "no-show-bk-late");
     await flush(el);
-    expect(el.shadowRoot!.querySelector("[role=alert]")!.textContent?.trim()).toBe(
+    expect(actionWarning(el)?.message).toBe(
       "El estado de esta reserva ha cambiado mientras esta página estaba abierta, así que no se puede hacer ese cambio.",
     );
   });
@@ -1049,7 +1050,7 @@ describe("bookings-screen", () => {
       await vi.waitFor(() => expect(api.listBookings).toHaveBeenCalledTimes(2));
       await flush(el);
       expect(q(el, button)).toBeNull();
-      expect(el.shadowRoot!.querySelector("[role=alert]")!.textContent).toContain(
+      expect(actionWarning(el)?.message).toContain(
         codeMessage("booking.invalid_transition", "es-ES"),
       );
     },
@@ -1072,9 +1073,13 @@ describe("bookings-screen", () => {
           panel.getBoundingClientRect().bottom,
       ).toBeCloseTo(12);
 
-      expect(el.shadowRoot!.querySelector("p.error[role=alert]")!.textContent).toContain(
+      expect(actionWarning(el)?.message).toContain(
         codeMessage("booking.invalid_transition", "es-ES"),
       );
+      actionWarning(el)!.dispatchEvent(new CustomEvent("wt-close"));
+      await el.updateComplete;
+      expect(actionWarning(el)).toBeNull();
+      expect(el.shadowRoot!.querySelector("[data-first-read-failed]")).not.toBeNull();
     },
   );
 
@@ -1115,9 +1120,7 @@ describe("bookings-screen", () => {
     await click(el, button);
     await flush(el);
     await flush(el);
-    expect(el.shadowRoot!.querySelector("[role=alert]")!.textContent).toContain(
-      codeMessage("booking.not_found", "es-ES"),
-    );
+    expect(actionWarning(el)?.message).toContain(codeMessage("booking.not_found", "es-ES"));
     expect(api.listBookings).toHaveBeenCalledTimes(1);
   });
 
@@ -1175,9 +1178,7 @@ describe("bookings-screen", () => {
     await flush(el);
     expect(api.seatBooking).not.toHaveBeenCalled();
     expect(el.shadowRoot!.querySelector("[data-test=confirm-seat-bk-late]")).toBeNull();
-    expect(el.shadowRoot!.querySelector("[role=alert]")!.textContent).toContain(
-      codeMessage("booking.table_required", "es-ES"),
-    );
+    expect(actionWarning(el)?.message).toContain(codeMessage("booking.table_required", "es-ES"));
   });
 
   it("ignores an edit for a booking no longer in the list (a stale click)", async () => {
@@ -1385,9 +1386,7 @@ it("keeps a failed move's connection message through a later failed refresh and 
   liveData.refresh();
   await vi.waitFor(() => expect(api.listBookings).toHaveBeenCalledTimes(4));
   await flush(el);
-  expect(el.shadowRoot!.querySelector("[role=alert]")?.textContent).toContain(
-    codeMessage("connection.failed", "es-ES"),
-  );
+  expect(actionWarning(el)?.message).toContain(codeMessage("connection.failed", "es-ES"));
 });
 
 it.each([
@@ -1449,9 +1448,7 @@ it.each(["dining_tables", "floor_zones"])(
     await flush(el);
     expect(api.seatBooking).not.toHaveBeenCalled();
     expect(el.shadowRoot!.querySelector("[data-test=confirm-seat-bk-late]")).toBeNull();
-    expect(el.shadowRoot!.querySelector("[role=alert]")!.textContent).toContain(
-      codeMessage("booking.table_required", "es-ES"),
-    );
+    expect(actionWarning(el)?.message).toContain(codeMessage("booking.table_required", "es-ES"));
   },
 );
 
@@ -1485,9 +1482,7 @@ it("closes an open seat picker and asks for a table when a refresh leaves none",
   await vi.waitFor(() => expect(api.listTables).toHaveBeenCalledTimes(2));
   await flush(el);
   expect(el.shadowRoot!.querySelector("[data-test=confirm-seat-bk-late]")).toBeNull();
-  expect(el.shadowRoot!.querySelector("[role=alert]")!.textContent).toContain(
-    codeMessage("booking.table_required", "es-ES"),
-  );
+  expect(actionWarning(el)?.message).toContain(codeMessage("booking.table_required", "es-ES"));
   expect(api.seatBooking).not.toHaveBeenCalled();
 });
 

@@ -127,10 +127,6 @@ export class BookingsScreen extends LitElement {
       .read-kept > [data-first-read-failed] {
         margin-bottom: var(--wt-space-3);
       }
-      .error {
-        color: var(--wt-color-danger);
-        margin-top: var(--wt-space-3);
-      }
     `,
   ];
 
@@ -167,6 +163,7 @@ export class BookingsScreen extends LitElement {
   readonly #history = new DialogEntryHistory(this.#url, "booking");
   readonly #listRefusal = new ListRefusalActions(this, ".list", () => {
     this.linkRefusal = null;
+    this.errorKey = null;
   });
   /** Null for a create. */
   @state() private editingBooking: Booking | null = null;
@@ -882,37 +879,31 @@ export class BookingsScreen extends LitElement {
         @wt-change=${(e: CustomEvent<{ value: string }>) => this.#onDateChange(e)}
       ></wt-input>
 
-      ${this.#listRefusal.render(linkRefusal, t("action.close"))}
       ${keptRead(
         this.#readPanel(),
-        html`<div class="list">
-          ${
-            answered
-              ? ordered.length > 0
-                ? this.#layout.narrow === undefined
-                  ? nothing
-                  : this.#layout.narrow
-                    ? this.#phoneList(ordered)
-                    : ordered.map((b) => this.#renderRow(b))
-                : html`<wt-card data-test="no-bookings"
-                    >${emptyReadMessage(t("booking.empty"))}</wt-card
-                  >`
-              : this.#stopFirstRead && !this.#queries.failing("bookings")
-                ? html`<div class=${this.firstRead === "quiet" ? "" : "first-content-read"}>
-                    ${this.firstRead === "quiet" ? nothing : listReadShapes()}
-                    ${firstReadNotice(this.firstRead, readStateCopy(currentLocale()))}
-                  </div>`
-                : nothing
-          }
-        </div>`,
+        html`${this.#listRefusal.render(linkRefusal ?? (!phoneSeating && this.errorKey ? codeMessage(this.errorKey) : null), t("action.close"))}
+          <div class="list">
+            ${
+              answered
+                ? ordered.length > 0
+                  ? this.#layout.narrow === undefined
+                    ? nothing
+                    : this.#layout.narrow
+                      ? this.#phoneList(ordered)
+                      : ordered.map((b) => this.#renderRow(b))
+                  : html`<wt-card data-test="no-bookings"
+                      >${emptyReadMessage(t("booking.empty"))}</wt-card
+                    >`
+                : this.#stopFirstRead && !this.#queries.failing("bookings")
+                  ? html`<div class=${this.firstRead === "quiet" ? "" : "first-content-read"}>
+                      ${this.firstRead === "quiet" ? nothing : listReadShapes()}
+                      ${firstReadNotice(this.firstRead, readStateCopy(currentLocale()))}
+                    </div>`
+                  : nothing
+            }
+          </div>`,
       )}
-      ${
-        phoneSeating
-          ? this.#phoneSeatDialog(phoneSeating)
-          : this.errorKey && !this.linkRefusal
-            ? html`<p class="error" role="alert">${codeMessage(this.errorKey)}</p>`
-            : nothing
-      }
+      ${phoneSeating ? this.#phoneSeatDialog(phoneSeating) : nothing}
 
       <dashboard-booking-form
         .open=${this.formOpen}

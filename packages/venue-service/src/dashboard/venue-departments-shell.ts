@@ -1,9 +1,6 @@
+import { RetryFocus } from "./retry-focus.js";
 import { ListRefusalActions } from "@waitron/ui/src/list-refusal-actions.js";
-import {
-  firstReadNotice,
-  firstReadNoticeStyles,
-  keptRead,
-} from "@waitron/ui/src/first-read-notice.js";
+import { firstReadNotice, firstReadNoticeStyles } from "@waitron/ui/src/first-read-notice.js";
 import { readStateCopy } from "@waitron/ui/src/i18n/read-state-strings.js";
 import { currentLocale, readFailure, type DashboardPanelRenderer } from "@waitron/dashboard-kit";
 import { LitElement, css, html, nothing, type PropertyValues } from "lit";
@@ -43,10 +40,7 @@ const tabOf = (view: View | null): DepartmentTab | undefined =>
       ? view
       : undefined;
 
-export function venueReadPanel(
-  failure: { error: unknown } | null,
-  retry: (event: Event) => Promise<void>,
-) {
+export function venueReadPanel(failure: { error: unknown } | null, retry: () => Promise<void>) {
   if (!failure) return nothing;
   const { message, unreachable } = readFailure(failure.error, t("venue.load_error"), "");
   return firstReadNotice(
@@ -68,7 +62,7 @@ export class VenueDepartmentsShell extends LitElement {
         display: block;
         min-width: 0;
       }
-      .read-kept > [data-first-read-failed] {
+      departments-list > [data-first-read-failed] {
         margin-bottom: var(--wt-space-3);
       }
       nav {
@@ -94,9 +88,8 @@ export class VenueDepartmentsShell extends LitElement {
   @state() private dialog?: DepartmentDialog;
   @state() private busy = false;
   @property({ attribute: false }) readFailure: { error: unknown } | null = null;
-  @property({ attribute: false }) retry!: (event: Event) => Promise<void>;
+  @property({ attribute: false }) retry!: () => Promise<void>;
   @state() private loadError: { error: unknown } | null = null;
-  @state() private actionError = "";
   @state() private missing?: "department" | "zone";
   readonly #listRefusals = new ListRefusalActions(this, "departments-list", () => {
     this.missing = undefined;
@@ -118,6 +111,16 @@ export class VenueDepartmentsShell extends LitElement {
   #editorOrigin?: EditorOrigin;
   #refreshOnClose = false;
   #closeTraversal?: AbortController;
+  constructor() {
+    super();
+    new RetryFocus(this, () => this.listHeading());
+  }
+  async listHeading() {
+    await this.updateComplete;
+    const list = this.renderRoot.querySelector("departments-list");
+    await list?.updateComplete;
+    return list?.shadowRoot?.querySelector("h2");
+  }
   override disconnectedCallback() {
     this.#generation = {};
     this.#refreshAgain = false;
@@ -594,6 +597,7 @@ export class VenueDepartmentsShell extends LitElement {
         @edit-zone=${this.#openZone}
         @edit-description=${this.#openDescription}
       >
+        ${venueReadPanel(this.loadError ?? this.readFailure, this.retry)}
         ${this.#listRefusals.render(
           this.missing
             ? t(
@@ -657,7 +661,7 @@ export class VenueDepartmentsShell extends LitElement {
         @zone-change=${this.#openZone}
         ?inert=${this.busy}
       >
-        ${this.actionError ? html`<p role="alert">${this.actionError}</p>` : nothing}${keptRead(venueReadPanel(this.loadError ?? this.readFailure, this.retry), this.#content())}
+        ${this.#content()}
       </div>
       <department-dialogs
         .api=${this.api}
