@@ -1,4 +1,4 @@
-import { and, eq, inArray, or, isNull } from "drizzle-orm";
+import { and, eq, inArray, or, isNull, sql } from "drizzle-orm";
 import {
   ticketItems,
   orderGroups,
@@ -43,8 +43,14 @@ async function readAsServedAllergens(
     .from(workingOrderLines)
     .where(
       or(
-        inArray(workingOrderLines.id, [...parents]),
-        inArray(workingOrderLines.parentLineId, [...parents]),
+        inArray(
+          workingOrderLines.id,
+          sql`(select value from json_each(${JSON.stringify(parents)}))`,
+        ),
+        inArray(
+          workingOrderLines.parentLineId,
+          sql`(select value from json_each(${JSON.stringify(parents)}))`,
+        ),
       ),
     );
   const nutrition = await readLineNutrition(
@@ -135,7 +141,15 @@ export async function resolveKitchenAllergyBlocks(
     .from(ticketItems)
     .innerJoin(workingOrderLines, eq(workingOrderLines.id, ticketItems.workingOrderLineId))
     .innerJoin(workingOrders, eq(workingOrders.id, workingOrderLines.workingOrderId))
-    .where(and(inArray(ticketItems.id, [...ticketItemIds]), eq(ticketItems.madeHere, false)));
+    .where(
+      and(
+        inArray(
+          ticketItems.id,
+          sql`(select value from json_each(${JSON.stringify(ticketItemIds)}))`,
+        ),
+        eq(ticketItems.madeHere, false),
+      ),
+    );
   if (tickets.length === 0) return new Map();
   const parents = [...new Set(tickets.map((ticket) => ticket.parentId ?? ticket.lineId))];
   const byParent = await readAsServedAllergens(tx, parents);

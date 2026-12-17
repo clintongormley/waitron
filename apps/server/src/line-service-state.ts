@@ -1,4 +1,4 @@
-import { eq, inArray } from "drizzle-orm";
+import { eq, inArray, sql } from "drizzle-orm";
 import { lineServiceCancellations, nowIso, workingOrderLines, type Transaction } from "@waitron/db";
 import {
   AppError,
@@ -66,7 +66,9 @@ export async function readLineCancellations(
       parentId: workingOrderLines.parentLineId,
     })
     .from(workingOrderLines)
-    .where(inArray(workingOrderLines.id, [...lineIds]));
+    .where(
+      inArray(workingOrderLines.id, sql`(select value from json_each(${JSON.stringify(lineIds)}))`),
+    );
   const parentIds = [
     ...new Set(lines.flatMap((line) => (line.parentId === null ? [] : [line.parentId]))),
   ];
@@ -76,15 +78,21 @@ export async function readLineCancellations(
       : await tx
           .select({ id: workingOrderLines.id, quantity: workingOrderLines.quantity })
           .from(workingOrderLines)
-          .where(inArray(workingOrderLines.id, parentIds));
+          .where(
+            inArray(
+              workingOrderLines.id,
+              sql`(select value from json_each(${JSON.stringify(parentIds)}))`,
+            ),
+          );
   const parentQuantities = new Map(parents.map((parent) => [parent.id, parent.quantity]));
   const rows = await tx
     .select()
     .from(lineServiceCancellations)
     .where(
-      inArray(lineServiceCancellations.lineId, [
-        ...new Set(lines.map((line) => line.parentId ?? line.id)),
-      ]),
+      inArray(
+        lineServiceCancellations.lineId,
+        sql`(select value from json_each(${JSON.stringify(lines.map((line) => line.parentId ?? line.id))}))`,
+      ),
     );
   const byParent = new Map(rows.map((row) => [row.lineId, row.quantity]));
   const result = new Map<string, number>();
