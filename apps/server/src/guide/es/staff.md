@@ -137,7 +137,7 @@ En **Configuración de la cuenta**, abre **Tus datos** y pulsa **Editar** para c
 apellidos, nombre visible, correo o teléfono. Para cambiar el PIN, pulsa **Cambiar** junto a **PIN**.
 Abre **Inicio de sesión** para gestionar tu contraseña, las passkeys, la aplicación de
 autenticación y Google si está disponible.
-En **Configuración de la cuenta…**, usa el menú de enlaces del navegador para copiar la dirección
+Usa el menú de enlaces del navegador sobre **Configuración de la cuenta…** para copiar su dirección
 o abrirla en otra pestaña.
 
 Estos cambios usan la misma confirmación de 15 minutos que las otras acciones protegidas. Si usas
