@@ -1976,6 +1976,15 @@ for (const locale of ["en", "es"] as const) {
         const table = expected[phase].tables[name!]!;
         table.foreignKeys.push(personKey(column!, table.foreignKeys.length));
       }
+      const allergyTicks = expected[phase].tables.allergy_line_ticks!;
+      allergyTicks.columns.push({
+        name: "accepted_clashes",
+        type: "TEXT",
+        notnull: 0,
+        dflt_value: null,
+        pk: 0,
+      });
+      for (const row of Object.values(allergyTicks.rows)) row.accepted_clashes = null;
       const guests = expected[phase].tables.party_allergy_guests!;
       const guestParty = guests.columns.find((column) => column.name === "party_id")!;
       guestParty.notnull = 0;

@@ -419,7 +419,13 @@ describe("A669 counter move refusal recovery", () => {
         answer: "allergies",
         guests: [{ id: "guest", who: "Corrected guest", allergens: { milk: {} }, note: "Severe" }],
       },
-      ticks: [{ line: { kind: "working", id: "arriving-line" }, guestIndex: 0 }],
+      ticks: [
+        {
+          line: { kind: "working", id: "arriving-line" },
+          guestIndex: 0,
+          acceptedClashes: { milk: {} },
+        },
+      ],
     });
   }, 15_000);
 
@@ -605,7 +611,13 @@ describe("A669 counter-to-table allergy confirmation", () => {
     expect(api.moveBill!.mock.calls[0]![3]).toEqual({
       submissionId: expect.any(String),
       allergy: {
-        ticks: [{ line: { kind: "working", id: "arriving-line" }, guestIndex: 0 }],
+        ticks: [
+          {
+            line: { kind: "working", id: "arriving-line" },
+            guestIndex: 0,
+            acceptedClashes: { milk: {} },
+          },
+        ],
       },
     });
   });
@@ -756,7 +768,13 @@ describe("A669 counter-to-table allergy confirmation", () => {
         ],
       });
       expect(write.mock.calls[1]![3].allergy).toEqual({
-        ticks: [{ line: { kind: "working", id: "arriving-line" }, guestIndex: 0 }],
+        ticks: [
+          {
+            line: { kind: "working", id: "arriving-line" },
+            guestIndex: 0,
+            acceptedClashes: { milk: {} },
+          },
+        ],
       });
       expect(write.mock.calls[1]![3].submissionId).not.toBe(write.mock.calls[0]![3].submissionId);
     },
