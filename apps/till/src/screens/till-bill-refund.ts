@@ -278,6 +278,7 @@ export function chooseRefundPayment(
 export function renderBillRefunding(view: {
   open: BillRefunding;
   balance: BillBalance | null;
+  previous?: RefundNotice | null;
   billLabel: string | undefined;
   panelInset: number;
   takesCash: boolean;
@@ -309,6 +310,7 @@ export function renderBillRefunding(view: {
     : t("bill_refund.counter_order");
   return html`<till-bill-refund-dialog
       .panelInset=${view.panelInset}
+      .previous=${view.previous ?? null}
       .payment=${open.payment}
       .suggested=${open.suggested ?? (overpaid && balance ? refundSuggested(balance, open.payment) : null)}
       .needsApproval=${{
@@ -397,6 +399,7 @@ type RefundActions = Pick<
   Pick<TableBillConflictsHost, "tableMenus" | "tables"> & { errorKey: CounterError | undefined };
 
 interface RefundHost {
+  sayRefunded(words: string): void;
   readonly element: LitElement;
   readonly navigation: TillNavigation;
   readonly documentDelivery: TillDocumentDelivery;
@@ -477,6 +480,7 @@ export class BillRefunds {
       renderBillRefunding({
         open,
         balance: refundBalance(open, this.app.billPaying),
+        previous: this.app.billPaying?.balance?.cancelled ? this.app.billPaying.refunded : null,
         billLabel: this.app.label(open),
         panelInset: this.app.panelInset(open),
         takesCash: this.app.takesCash(),
@@ -633,6 +637,7 @@ export class BillRefunds {
   onBillRefund(event: Event): void {
     const { paymentId } = (event as CustomEvent<{ paymentId: string }>).detail;
     const open = this.app.billPaying!;
+    if (open.balance?.cancelled) this.app.billPaying = { ...open, refunded: null };
     this.#refundPayment(
       open,
       open.balance!.payments.find((row) => row.id === paymentId)!,
@@ -690,6 +695,8 @@ export class BillRefunds {
     const hidden = open?.payId !== undefined && !!this.app.billPayingNow(open.payId)?.openingRefund;
     if (open && !saved) {
       if (hidden) this.app.closeBillPaying();
+      else if (this.app.billPaying?.balance?.cancelled)
+        this.app.billPaying = { ...this.app.billPaying, refunded: null };
       this.app.refundClosed(open.billId, open.payId, null);
     }
     if (back && open) {
@@ -813,10 +820,17 @@ export class BillRefunds {
     this.app.navigation.retirePayChild("refund");
     if (this.actions.activeTabId === open.billId) this.app.billBalance = result.balance;
     const paying = open.payId === undefined ? null : this.app.billPayingNow(open.payId);
-    const before = (paying?.balance ?? open.live?.balance)?.status;
+    const prior = paying?.balance ?? open.live?.balance;
+    const before = prior?.status;
     if (before !== undefined && before !== "settled" && result.balance.status === "settled")
       void this.app.documentDelivery.printOwedReceipt(open.billId);
     const refunded = refundNoticeOf(open, result.refund);
+    if (
+      prior?.cancelled &&
+      refunded.state === "completed" &&
+      (result.balance.status === "abandoned" || result.balance.status === "settled")
+    )
+      this.app.sayRefunded(refundedText(refunded));
     const current = open.live?.current ?? paying?.openingRefund;
     if (paying !== null && !paying.openingRefund)
       this.app.billPaying = { ...paying, balance: result.balance, taken: null, refunded };

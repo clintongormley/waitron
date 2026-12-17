@@ -651,6 +651,44 @@ describe("till-table-order-screen: a bill paid elsewhere or paid too much", () =
     }
   });
 
+  it.each(["open", "placed"] as const)(
+    "waiting refund includes the remaining tip (%s)",
+    async (status) => {
+      const bill: PartyBill = {
+        ...overpaidBill,
+        status,
+        cancelled: true,
+        total: "0.00",
+        overpaid: "6.00",
+      };
+      const el = await mountScreen({
+        bills: [bill, { ...bill, workingOrderId: "wo-5", billNumber: 2 }],
+        billBalance: balance({
+          status,
+          cancelled: true,
+          total: "0.00",
+          received: "6.00",
+          tips: "1.00",
+          outstanding: "0.00",
+          overpaid: "6.00",
+          payments: [cardPaymentOf({ applied: "6.00", tip: "1.00" })],
+        }),
+      });
+      const full = money("7.00");
+      const row = (id: string) =>
+        el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-menu-row"]>(
+          `[data-switch-bill="${id}"] wt-menu-row`,
+        )!;
+      expect.soft(totalsOf(el)).toEqual(["Total", money("0.00"), "Paid", full, "Overpaid", full]);
+      expect.soft(text(el.shadowRoot!.querySelector("[data-give-back]"))).toBe(`Refund ${full}`);
+      expect
+        .soft(el.shadowRoot!.querySelector("[data-table-menu]")?.getAttribute("sheet-heading"))
+        .toBe(`Bill 1 · ${full} overpaid`);
+      expect.soft(row("wo-4").value).toBe(`${full} overpaid`);
+      expect(row("wo-5").value).toBeUndefined();
+    },
+  );
+
   it("a bill that comes to nothing is offered Give back but not Keep as tip", async () => {
     const el = await mountScreen({
       bills: [{ ...overpaidBill, total: "0.00", overpaid: "15.00" }],

@@ -189,7 +189,6 @@ export class TillBillPayDialog extends LitElement {
   @property({ attribute: false }) refusal: PayRefusal | null = null;
   @property({ attribute: false }) taken: PayTaken | null = null;
   @property({ attribute: false }) guestBill: GuestBillView | null = null;
-  /** What a guest's own share shows around it; null asks no guest on their share. */
   @property({ attribute: false }) guestFacts: GuestBillFacts | null = null;
   @property({ attribute: false }) refunded: RefundNotice | null = null;
   @property({ type: Boolean }) showsRefundAcknowledgment = false;
@@ -207,14 +206,12 @@ export class TillBillPayDialog extends LitElement {
   @property({ type: Boolean }) invoiceChoiceOffered = false;
   @property({ type: Boolean }) invoiceReadOnly = false;
   @property({ attribute: false }) invoice: PayInvoice | null = null;
-  /** The full invoice the bill holds, offered or not: what a payer's own one is and how it goes. */
   @property({ attribute: false }) savedInvoice: PayInvoice | null = null;
   /** Pay for items' choice where the box says the items start as a full invoice; null elsewhere. */
   @property({ attribute: false }) itemsInvoice: PayItemsInvoice | null = null;
   /** A part payer's own receipt, the bill's until they choose otherwise; null leaves it the bill's. */
   @property({ attribute: false }) ownInvoice: PayItemsInvoice | null = null;
   @property({ attribute: false }) simplifiedLimit: string | null = null;
-  /** The customer a printed bill's full invoice names; null for a receipt or a bill not printed. */
   @property({ attribute: false }) printedCustomer: string | null = null;
   @property({ attribute: false }) receiptLanguage: string | null = null;
   // Null sends a newly needed receipt choice to cash confirmation or holds a separate-machine payment.
@@ -227,7 +224,6 @@ export class TillBillPayDialog extends LitElement {
   /** A Counter order: an equal share asks for the people still to pay, where a table's Pay opens
    * Split equally. */
   @property({ type: Boolean }) counter = false;
-  /** The printed bill this window paid from was credited, as the till words it; null if not. */
   @property({ attribute: false }) credited: string | null = null;
   @property({ type: Boolean }) tipsEnabled = true;
   @property({ attribute: false }) tipRates: readonly string[] = DEFAULT_TIP_RATES;
@@ -1143,7 +1139,11 @@ export class TillBillPayDialog extends LitElement {
       : this.showsRefundAcknowledgment
         ? { body: html`<slot name="refund-acknowledgment"></slot>`, actions: nothing }
         : this.paymentsOnly
-          ? paymentsOnlyView(this.#payments(), this.#messages.bottom(), () => this.#requestClose())
+          ? paymentsOnlyView(
+              html`${refundNotice(this.refunded)}${this.#payments()}`,
+              this.#messages.bottom(),
+              () => this.#requestClose(),
+            )
           : this.scanning
             ? payScanView(
                 this,

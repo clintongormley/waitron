@@ -1500,23 +1500,26 @@ describe("till-app table ordering: refused and failed table actions", () => {
       ).toBe(t("bill.refund_excess").replace("{amount}", amount));
     });
 
-  it.each(["bill.presented", "bill.paid", "bill.other_party", "bill.payments_received"])(
-    "a merge refused %s says so in that code's own words",
-    async (code) => {
-      const { el } = await mountApp({
-        ...seatedFloor(),
-        mergeBills: vi.fn().mockRejectedValue({ code }),
-      });
-      const screen = await toTableOrder(el);
+  it.each([
+    "bill.presented",
+    "bill.paid",
+    "bill.other_party",
+    "bill.payments_received",
+    "tab.not_open",
+  ])("a merge refused %s says so in that code's own words", async (code) => {
+    const { el } = await mountApp({
+      ...seatedFloor(),
+      mergeBills: vi.fn().mockRejectedValue({ code }),
+    });
+    const screen = await toTableOrder(el);
 
-      emit(screen, "merge-bills", { fromBillId: "wo-9" });
-      await flush(el);
+    emit(screen, "merge-bills", { fromBillId: "wo-9" });
+    await flush(el);
 
-      const text = banner(el)!.textContent!;
-      expect(text).toContain(codeMessage(code));
-      expect(text).not.toContain(t("table.error"));
-    },
-  );
+    const text = banner(el)!.textContent!;
+    expect(text).toContain(codeMessage(code));
+    expect(text).not.toContain(t("table.error"));
+  });
 
   it.each([
     ["move-dishes", { lineIds: ["line-1"], toBillId: "wo-9" }, "moveDishes"],

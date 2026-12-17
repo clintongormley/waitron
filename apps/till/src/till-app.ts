@@ -2030,6 +2030,7 @@ export class TillApp extends LitElement {
     this.errorKey = undefined;
   });
   /** What a complete submission of a draft did, said once the till is back on the floor. */
+  @state() private keepNotice = false;
   @state() private submittedNotice: string | null = null;
   @state() private servedCommand: ServedCommand | null = null;
   /** The device's equipment as the server last said; `null` until it has been read, while the pay
@@ -6125,7 +6126,8 @@ export class TillApp extends LitElement {
       : undefined;
   }
 
-  #sayDone(words: string): void {
+  #sayDone(words: string, keep = false): void {
+    this.keepNotice = keep;
     this.submittedNotice = words;
     this.renderRoot.querySelector<WtToast>("wt-toast[data-submitted-toast]")?.show();
   }
@@ -6350,6 +6352,7 @@ export class TillApp extends LitElement {
       set billBalance(value: BillBalance) {
         app.billBalance = value;
       },
+      sayRefunded: (words) => app.#sayDone(words, true),
       set refundedOn(value: BillRefundOutcome | undefined) {
         app.refundedOn = value;
       },
@@ -9398,6 +9401,7 @@ export class TillApp extends LitElement {
           captureWarning: this.captureWarning,
           closeCaptureWarning: () => (this.captureWarning = null),
           submittedNotice: this.submittedNotice,
+          keepNotice: this.keepNotice,
           served,
           closeSubmittedNotice: () => (this.submittedNotice = null),
           makeNow: this.#makeNow,

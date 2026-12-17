@@ -1,3 +1,5 @@
+import { cancelledRefundAmount } from "../state/bill-payment.js";
+import type { BillBalance } from "../api/payments-api.js";
 import { orderBillSheet, orderBillSheetStyles, billActionRow } from "./order-bill-sheet.js";
 import { type TemplateResult, css, html, nothing } from "lit";
 import "@waitron/ui/src/components/wt-icon.js";
@@ -21,15 +23,19 @@ import type { AdjustTarget } from "../state/adjust-target.js";
 function owes(
   bill: PartyBill,
   amount: string | null = amountToPay(stillOwed(bill)),
+  balance: BillBalance | null = null,
 ): string | undefined {
   if (bill.deferred === true) return t("table.bill_deferred");
   if (bill.leftUnpaid && bill.status !== "settled") return t("departure.left_unpaid");
   if (bill.status === "settled") return t("table.bill_paid");
   if (amount === null) return undefined;
-  return bill.overpaid === undefined
+  const full = cancelledRefundAmount(balance);
+  if (bill.cancelled && full === undefined) return undefined;
+  const overpaid = full ?? bill.overpaid;
+  return overpaid === undefined
     ? formatMoney(decimal(amount), currentLocale())
     : fill(t("table.bill_overpaid"), {
-        amount: formatMoney(decimal(bill.overpaid), currentLocale()),
+        amount: formatMoney(decimal(overpaid), currentLocale()),
       });
 }
 
@@ -76,6 +82,7 @@ function billUnsentDetails(
 }
 
 export interface BillSwitcherOptions {
+  balance: BillBalance | null;
   party: TableParty | null;
   /** The floor, for the full table names in the picker. */
   tables: readonly TableState[];
@@ -105,7 +112,7 @@ export function billSwitcher(options: BillSwitcherOptions): TemplateResult | typ
   const name =
     shown === undefined ? t("table.bills_title") : (shown.billName ?? billNumberLabel(shown));
   const owedBy = (bill: PartyBill) =>
-    owes(bill, bill.workingOrderId === billId ? options.shownOwes : undefined);
+    bill.workingOrderId === billId ? owes(bill, options.shownOwes, options.balance) : owes(bill);
   const tables = tablesLabel(party.tableIds, options.tables) || party.displayName;
   const heading = `${t("table.bills_title")} · ${tables}`;
   const marked = othersUnsent(bills, party, billId, options.personId);
@@ -181,9 +188,10 @@ export function billActions(
   items: readonly (TemplateResult | typeof nothing)[],
   place: () => void,
   /** What Pay shows for this bill, its unsent dishes counted, `null` while Pay shows no amount. */
-  payOwes?: string | null,
+  payOwes: string | null,
+  balance: BillBalance | null,
 ): TemplateResult {
-  const owed = owes(bill, payOwes);
+  const owed = owes(bill, payOwes, balance);
   const number = billNumberLabel(bill);
   return orderBillSheet({
     heading: owed === undefined ? number : `${number} · ${owed}`,

@@ -463,6 +463,7 @@ export class TableBillActions {
       this.host.errorKey = "table.bills_served_differently";
     else if (code === "draft.out_of_date" || code === "draft.taken_over")
       this.host.errorKey = { code };
+    else if (cause === "merge" && code === "tab.not_open") this.host.errorKey = { code };
     else if (isBillMoneyRefusal(error)) await this.#onBillMoneyRefusal(error, cause);
     else await this.host.onTableRefusal(error);
   }
