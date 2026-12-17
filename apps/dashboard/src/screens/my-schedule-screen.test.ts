@@ -770,8 +770,21 @@ describe("my-schedule-screen — dropdowns that keep their choice", () => {
 });
 
 describe("my-schedule-screen — each list's own load failure", () => {
+  it.each(["connection.failed", "server.internal"])(
+    "shows %s once for shifts, with room between Try again and the heading",
+    async (code) => {
+      const { el } = await mount(stubApi({ listMyShifts: vi.fn().mockRejectedValue({ code }) }));
+      await flush(el);
+      const root = el.shadowRoot!;
+      const panel = root.querySelector("[data-first-read-failed]")!;
+      expect(panel.querySelector("[data-first-read-retry]")).not.toBeNull();
+      expect(root.querySelector("section [role=alert]")).toBeNull();
+      const heading = root.querySelector("#shifts-h")!;
+      expect(heading.getBoundingClientRect().top - panel.getBoundingClientRect().bottom).toBe(16);
+    },
+  );
+
   const lists = [
-    ["shifts", "listMyShifts", "No se pudieron cargar tus turnos"],
     ["swaps", "listMySwaps", "No se pudieron cargar tus cambios de turno"],
     ["absences", "listMyAbsences", "No se pudieron cargar tus ausencias"],
   ] as const;
@@ -786,7 +799,7 @@ describe("my-schedule-screen — each list's own load failure", () => {
       const notice = el.shadowRoot!.querySelector(`section.${list} [data-test=${list}-failed]`);
       expect(notice?.textContent ?? "").toContain(text);
       expect(notice?.getAttribute("role")).toBe("alert");
-      for (const [other] of lists) {
+      for (const other of ["shifts", "swaps", "absences"]) {
         if (other !== list) {
           expect(el.shadowRoot!.querySelector(`[data-test=${other}-failed]`)).toBeNull();
         }

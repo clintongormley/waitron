@@ -8,8 +8,7 @@ their full text.
 Owner, 2026-12-02. Grey shapes while loading on every app (the till's first read, timer and notice), a pale red notice box
 with Try again for a failed load, a grey sentence centred in the list's frame for nothing here.
 Shared tables and the Menus and Set menus lists show the loading shapes. Servers and the alerts
-popup offer Try again after a failed list read. Review My Schedule’s local messages for failed
-list reads alongside its shared retry panel.
+popup offer Try again after a failed list read.
 Catalogue editors and previews use shared first-read shapes. Products, Units, Extras and Options
 put the only Add action for an empty list in its heading. Shared loading shapes also appear in
 the shell, Modules, Cloud services, Backups, Box status, upgrade settings, Diagnostics, Devices

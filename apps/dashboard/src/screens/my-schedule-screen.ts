@@ -73,6 +73,10 @@ export class MyScheduleScreen extends LitElement {
         display: block;
       }
 
+      .load-error {
+        margin-block-end: var(--wt-space-4);
+      }
+
       h1 {
         margin: 0 0 var(--wt-space-4);
         color: var(--wt-color-text);
@@ -480,7 +484,7 @@ export class MyScheduleScreen extends LitElement {
     return html`
       ${
         this.failed.size > 0
-          ? html`<div data-test="load-failed">
+          ? html`<div class="load-error" data-test="load-failed">
               ${dashboardReadNotice(this.failed.values().next().value, () => this.#retry(), t("myschedule.load_failed"))}
             </div>`
           : nothing
@@ -500,7 +504,6 @@ export class MyScheduleScreen extends LitElement {
     const shifts = this.shifts;
     return html`<section class="shifts" aria-labelledby="shifts-h">
       <h2 id="shifts-h">${t("myschedule.shifts_title")}</h2>
-      ${this.#listFailed("shifts", t("myschedule.shifts_failed"))}
       ${
         shifts === undefined
           ? nothing

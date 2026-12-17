@@ -132,7 +132,6 @@ export const galicianHours = {
   "planned.load_failed": "Non se puideron cargar as horas previstas e traballadas.",
   "myschedule.title": galicianSignInAndShell["nav.my_schedule"],
   "myschedule.load_failed": "Non se puido cargar o teu horario.",
-  "myschedule.shifts_failed": "Non se puideron cargar as túas quendas",
   "myschedule.swaps_failed": "Non se puideron cargar os teus cambios de quenda",
   "myschedule.absences_failed": "Non se puideron cargar as túas ausencias",
   "myschedule.shifts_title": "As miñas próximas quendas",
