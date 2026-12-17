@@ -510,10 +510,10 @@ describe("A725 Calendar station month, migrated from Times", () => {
           .toEqual([
             failed === "month"
               ? locale === "en"
-                ? "Opening hours could not be loaded. It will be tried again."
-                : "No se ha podido cargar el horario de apertura. Se volverá a intentar."
+                ? "Opening hours could not be loaded."
+                : VENUE_SERVICE_STRINGS.es["opening.load_error"]
               : locale === "en"
-                ? "This station's times could not be loaded. It will be tried again."
+                ? "This station's times could not be loaded."
                 : VENUE_SERVICE_STRINGS.es["prep.times.load_error"],
           ]);
         expect(monthRoot(el)?.querySelectorAll("[data-date]").length ?? 0).toBe(0);

@@ -1,6 +1,11 @@
 import { LitElement, css, html, nothing } from "lit";
 import { customElement, property, query, state } from "lit/decorators.js";
 import { baseStyles, popupSurfaceStyles, visuallyHiddenStyles } from "@waitron/ui";
+import { currentLocale, type readFailure } from "@waitron/dashboard-kit";
+import { FirstListRead } from "@waitron/ui/src/first-list-read.js";
+import { firstReadNotice, firstReadNoticeStyles } from "@waitron/ui/src/first-read-notice.js";
+import { readStateCopy } from "@waitron/ui/src/i18n/read-state-strings.js";
+import { RetryFocus } from "./retry-focus.js";
 import type { DayPoint } from "./day-picking.js";
 import {
   popupAnchorVisible,
@@ -20,6 +25,7 @@ export interface DayBoxRow {
   /** Starts a section when the box uses sectioned rows. */
   strong?: boolean;
   note?: string;
+  noteLoading?: boolean;
 }
 
 /** Sends `calendar-day-box-close` when it closes. */
@@ -27,6 +33,9 @@ export interface DayBoxRow {
 export class CalendarDayBox extends LitElement {
   static override styles = [
     baseStyles,
+    FirstListRead.styles,
+    FirstListRead.insideCardStyles,
+    firstReadNoticeStyles,
     css`
       [popover] {
         position: fixed;
@@ -75,10 +84,8 @@ export class CalendarDayBox extends LitElement {
         font-size: var(--wt-font-size-sm);
         color: var(--wt-color-text-muted);
       }
-      .error {
-        margin: var(--wt-space-1) 0 0;
-        font-size: var(--wt-font-size-sm);
-        color: var(--wt-color-danger);
+      section wt-placeholder {
+        block-size: var(--wt-font-size-sm);
       }
       dl {
         display: grid;
@@ -162,7 +169,15 @@ export class CalendarDayBox extends LitElement {
   @property() message = "";
   @property() detailLine = "";
   /** A failed read, drawn as an alert beside the rows it leaves shown, if any. */
-  @property() error = "";
+  @property({ attribute: false }) failure: ReturnType<typeof readFailure> | null = null;
+  @property({ attribute: false }) retry?: () => void;
+  @property({ type: Boolean }) loading = false;
+  readonly #read = new FirstListRead(this, () => this.loading, { locale: currentLocale });
+
+  constructor() {
+    super();
+    new RetryFocus(this, "h2");
+  }
 
   @query("[popover]") private popup!: HTMLElement;
   @query("h2") private headingEl!: HTMLElement;
@@ -321,17 +336,24 @@ export class CalendarDayBox extends LitElement {
           : nothing
       }
       ${this.line ? html`<p class="line" data-test="line">${this.line}</p>` : nothing}
-      ${this.error ? html`<p class="error" data-test="error" role="alert">${this.error}</p>` : nothing}
+      ${this.failure ? firstReadNotice(this.failure.unreachable ? "unreachable" : { failed: this.failure.message }, readStateCopy(currentLocale()), this.retry, true) : nothing}
+      ${this.loading ? this.#read.render() : nothing}
       ${
         this.message
           ? html`<p class="message" data-test="message" role="status">${this.message}</p>`
-          : this.rows.length === 0
+          : this.loading || this.rows.length === 0
             ? nothing
             : this.sectioned
               ? this.#sections().map((rows) => {
                   const { name, note, station } = rows[0]!;
-                  return html`<section aria-label=${name} ?data-stations=${station}>
-                    ${this.#rows(rows)} ${note ? html`<p class="line">${note}</p>` : nothing}
+                  return html`<section
+                    aria-label=${name}
+                    ?data-stations=${station}
+                    aria-busy=${rows[0]!.noteLoading ? "true" : nothing}
+                  >
+                    ${this.#rows(rows)}
+                    ${rows[0]!.noteLoading ? html`<wt-placeholder></wt-placeholder>` : nothing}
+                    ${note ? html`<p class="line">${note}</p>` : nothing}
                     ${
                       station
                         ? html`<p class="line">

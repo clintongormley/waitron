@@ -96,11 +96,13 @@ describe.each(["light", "dark"] as const)("Opening hours (%s)", (theme) => {
     wrapper.appendChild(screen);
     if (state === "load-failed") {
       await expect
-        .poll(() => screen.shadowRoot!.querySelector("[data-test=read-error]"))
+        .poll(() => screen.shadowRoot!.querySelector("[data-first-read-failed] [role=alert]"))
         .not.toBeNull();
-      expect(screen.shadowRoot!.querySelector("[data-test=read-error]")!.textContent).toBe(
-        "Opening hours could not be loaded. It will be tried again.",
-      );
+      expect(
+        screen
+          .shadowRoot!.querySelector("[data-first-read-failed] [role=alert]")!
+          .textContent?.trim(),
+      ).toBe("Opening hours could not be loaded.");
       await expectNoA11yViolations(host);
       return;
     }
@@ -352,7 +354,7 @@ describe.each(["light", "dark"] as const)("Opening hours (%s)", (theme) => {
       .not.toBeNull();
     const box = screen.shadowRoot!.querySelector("calendar-day-box")!;
     if (answered) await expect.poll(() => box.line).not.toBe("");
-    else expect(box.message).not.toBe("");
+    else expect(box.loading).toBe(true);
     await box.updateComplete;
     expect(box.shadowRoot!.querySelector("[popover]")!.matches(":popover-open")).toBe(true);
     await expectNoA11yViolations(host);

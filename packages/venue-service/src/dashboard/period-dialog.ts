@@ -1,4 +1,7 @@
-import { calendarColourName } from "@waitron/dashboard-kit";
+import { firstReadNotice, firstReadNoticeStyles } from "@waitron/ui/src/first-read-notice.js";
+import { readStateCopy } from "@waitron/ui/src/i18n/read-state-strings.js";
+import { RetryFocus } from "./retry-focus.js";
+import { calendarColourName, currentLocale, readFailure } from "@waitron/dashboard-kit";
 import { LitElement, css, html, nothing } from "lit";
 import { keyed } from "lit/directives/keyed.js";
 import { repeat } from "lit/directives/repeat.js";
@@ -98,6 +101,7 @@ const fields: Field[] = [
 export class PeriodDialog extends LitElement {
   static override styles = [
     baseStyles,
+    firstReadNoticeStyles,
     css`
       :host {
         display: block;
@@ -172,10 +176,6 @@ export class PeriodDialog extends LitElement {
         margin: 0;
         color: var(--wt-color-text-muted);
       }
-      .last-orders-error {
-        margin: 0;
-        color: var(--wt-color-danger);
-      }
       @container (max-width: 420px) {
         .station-row {
           grid-template-columns: minmax(0, 1fr);
@@ -203,7 +203,18 @@ export class PeriodDialog extends LitElement {
   @property({ attribute: false }) floorPlans?: PeriodFloorPlans["departments"];
   @property({ attribute: false }) watchLastOrderChoices?: OpeningHoursApi["watchLastOrderChoices"];
   @state() private lastOrderChoices?: readonly LastOrderChoice[];
-  @state() private lastOrderReadFailed = false;
+  @property({ attribute: false }) retryLastOrders?: () => void;
+  @state() lastOrderFailure?: { error: unknown };
+
+  constructor() {
+    super();
+    new RetryFocus(this);
+  }
+
+  protected override updated(changed: Map<PropertyKey, unknown>) {
+    if (this.page && changed.has("lastOrderFailure"))
+      this.dispatchEvent(new Event("last-order-read"));
+  }
   @state() private lastOrdersOpen = false;
   private lastOrderRead?: {
     key: string;
@@ -294,7 +305,7 @@ export class PeriodDialog extends LitElement {
     this.lastOrderRead = undefined;
     read?.stop?.();
     this.lastOrderChoices = undefined;
-    this.lastOrderReadFailed = false;
+    this.lastOrderFailure = undefined;
   }
   private syncLastOrderRead() {
     const watch = this.watchLastOrderChoices;
@@ -316,12 +327,12 @@ export class PeriodDialog extends LitElement {
       (choices) => {
         if (this.lastOrderRead !== read) return;
         this.lastOrderChoices = choices;
-        this.lastOrderReadFailed = false;
+        this.lastOrderFailure = undefined;
       },
-      () => {
+      (error) => {
         if (this.lastOrderRead !== read) return;
         this.lastOrderChoices = undefined;
-        this.lastOrderReadFailed = true;
+        this.lastOrderFailure = { error };
       },
     );
   }
@@ -589,11 +600,15 @@ export class PeriodDialog extends LitElement {
       value: String(minutes),
       label: adjustmentLabel(minutes),
     }));
+    const failure =
+      !this.page &&
+      this.lastOrderFailure &&
+      readFailure(this.lastOrderFailure.error, t("period.last_orders_read_failed"), "");
     return html`<wt-disclosure
       card
       heading=${t("period.last_orders")}
       .open=${this.lastOrdersOpen}
-      .hasError=${this.lastOrderReadFailed}
+      .hasError=${!!this.lastOrderFailure}
       @wt-toggle=${(event: CustomEvent<{ open: boolean }>) => {
         this.lastOrdersOpen = event.detail.open;
       }}
@@ -615,10 +630,13 @@ export class PeriodDialog extends LitElement {
           : nothing
       }
       ${
-        this.lastOrderReadFailed
-          ? html`<p class="last-orders-error" role="alert">
-              ${t("period.last_orders_read_failed")}
-            </p>`
+        failure
+          ? firstReadNotice(
+              failure.unreachable ? "unreachable" : { failed: failure.message },
+              readStateCopy(currentLocale()),
+              this.retryLastOrders,
+              true,
+            )
           : nothing
       }
       <div class="station-rows">

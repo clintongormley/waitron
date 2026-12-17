@@ -3,6 +3,7 @@ import { calendarRadios, spanOption } from "../testing/dashboard-choices.js";
 import { html } from "lit";
 import { userEvent } from "vitest/browser";
 import {
+  LiveData,
   registerCatalogue,
   setLocale,
   type DashboardCalendarView,
@@ -132,11 +133,15 @@ function stationTimes(_stationId: string, from: string, to: string) {
   return { days };
 }
 interface Answers {
+  liveData?: LiveData;
+  monthFail?: unknown;
   stations?: typeof STATIONS;
   /** Thrown by the station list read, or by every station-times read. */
   stationsFail?: unknown;
   /** The station list never answers. */
   holdStations?: boolean;
+  /** The combined station times read never answers. */
+  holdBatch?: boolean;
   timesFail?: unknown;
   /** Stations whose times reads never answer. */
   holdTimes?: readonly string[];
@@ -169,6 +174,7 @@ async function mount(
     }
     const batch = /\/stations\/service-times\?from=([\d-]+)&to=([\d-]+)$/.exec(path);
     if (batch) {
+      if (answers.holdBatch) return new Promise(() => {});
       if (answers.timesFail) throw answers.timesFail;
       return Object.fromEntries(
         (answers.stations ?? STATIONS)
@@ -187,6 +193,7 @@ async function mount(
     const month = /\/opening-hours\/month\?month=([\d-]+)$/.exec(path);
     if (month) {
       months.push(month[1]!);
+      if (answers.monthFail) throw answers.monthFail;
       if (answers.holdMonths?.includes(month[1]!)) return new Promise(() => {});
       return monthModel({ month: month[1]! });
     }
@@ -196,7 +203,7 @@ async function mount(
     return model();
   }) as DashboardRequest;
   const el = document.createElement("dashboard-opening-hours-screen") as Screen;
-  el.api = new OpeningHoursApi(request);
+  el.api = new OpeningHoursApi(request, answers.liveData);
   el.readOnly = answers.readOnly ?? false;
   if (calendar) el.calendar = { ...calendar, ctx: { request } };
   applyTokens(el);
@@ -276,8 +283,9 @@ describe("the Week at its address", () => {
     applyTokens(el);
     hosts.push(el);
     document.body.append(el);
-    const alert = () => el.shadowRoot!.querySelector("[data-test=month-read-error]")?.textContent;
-    await expect.poll(alert).toBe("Opening hours could not be loaded. It will be tried again.");
+    const alert = () =>
+      el.shadowRoot!.querySelector("[data-first-read-failed] [role=alert]")?.textContent?.trim();
+    await expect.poll(alert).toContain("Can't reach the box.");
     expect(week(el)!.date).toBe("2026-12-09");
     expect(week(el)!.model).toBeUndefined();
   });
@@ -699,7 +707,7 @@ describe("Open this week from the day box", () => {
     const el = await mountView("/opening-hours/view/year/year/2026", { holdMonths: true });
     await userEvent.click(dateIn(yearView(el)!, "2026-12-10"));
     await expect.poll(() => boxOpen(el)).toBe(true);
-    expect(dayBox(el)!.message).toBe("Loading…");
+    expect(dayBox(el)!.loading).toBe(true);
     expect(boxButtons(el)).toEqual(["Make a special day", "Open this week"]);
     const pushed = pushedPaths();
     const close = closed(dayBox(el)!, "calendar-day-box-close");
@@ -832,7 +840,7 @@ describe("a prep station in the Calendar", () => {
     ].map((row) => row.dataset["row"]);
   const timesReads = (paths: readonly string[]) =>
     paths.filter((path) => path.includes("/service-times"));
-  const STATION_LOAD_ERROR = "This station's times could not be loaded. It will be tried again.";
+  const STATION_LOAD_ERROR = "This station's times could not be loaded.";
 
   it("A725 offers stations by name in Calendar Week and Month with Default in place", async () => {
     const { el } = await mount(grillWeek, undefined, false, {
@@ -990,10 +998,18 @@ describe("a prep station in the Calendar", () => {
     ["is refused", REFUSED],
   ])("a station-times read that %s shows the load error above the view", async (_, error) => {
     const { el } = await mount(grillWeek, undefined, false, { timesFail: error });
-    const alert = () => el.shadowRoot!.querySelector("[data-test=station-read-error]");
-    await expect.poll(() => alert()?.textContent).toBe(STATION_LOAD_ERROR);
+    const alert = () => el.shadowRoot!.querySelector("[data-first-read-failed] [role=alert]");
+    await expect
+      .poll(
+        () =>
+          alert()?.querySelector("[data-danger-title]")?.textContent ??
+          alert()?.textContent?.trim(),
+      )
+      .toBe(error === REFUSED ? STATION_LOAD_ERROR : "Can't reach the box.");
     expect(alert()!.getAttribute("role")).toBe("alert");
-    expect(alert()!.nextElementSibling).toBe(week(el));
+    expect(
+      alert()!.compareDocumentPosition(week(el)!) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
     expect(week(el)!.station?.state).toBe("loading");
   });
 
@@ -1283,6 +1299,30 @@ it("choosing a group, station or department keeps only that choice in the addres
   await expect.poll(() => week(el)!.station?.id).toBe("s1");
 });
 
+it("retries the month and station times together when both lose the box", async () => {
+  const answers: Answers = { liveData: new LiveData() };
+  const { el, paths } = await mount(
+    "/opening-hours/view/week/show/all/week/2026-12-09",
+    undefined,
+    false,
+    answers,
+  );
+  await expect.poll(() => week(el)!.station?.state).toBe("ready");
+  answers.monthFail = answers.timesFail = { code: "connection.failed" };
+  el.api.rereadWatches();
+  const panels = () => el.shadowRoot!.querySelectorAll("[data-first-read-failed]");
+  await expect.poll(() => panels().length).toBe(1);
+  expect(panels()[0]!.textContent).toContain("Can't reach the box.");
+  expect(week(el)!.model).toBeDefined();
+  answers.monthFail = answers.timesFail = undefined;
+  paths.length = 0;
+  await userEvent.click(el.shadowRoot!.querySelector("[data-first-read-retry]")!);
+  await expect.poll(() => panels().length).toBe(0);
+  expect(paths.some((path) => path.includes("/opening-hours/month?"))).toBe(true);
+  expect(paths.some((path) => path.includes("/stations/service-times?"))).toBe(true);
+  await expect.poll(() => el.shadowRoot!.activeElement).toBe(el.shadowRoot!.querySelector("h1"));
+});
+
 it("keeps loaded departments visible when Show all's station times fail, then adds recovered stations", async () => {
   const answers: Answers = { timesFail: REFUSED };
   const { el } = await mount(
@@ -1293,9 +1333,9 @@ it("keeps loaded departments visible when Show all's station times fail, then ad
   );
   await expect
     .poll(() =>
-      el.shadowRoot!.querySelector('[data-test="station-read-error"]')?.textContent?.trim(),
+      el.shadowRoot!.querySelector("[data-first-read-failed] [role=alert]")?.textContent?.trim(),
     )
-    .toBe("Prep-station times could not be loaded. They will be tried again.");
+    .toBe("Prep-station times could not be loaded.");
   const rows = () =>
     [
       ...week(el)!.shadowRoot!.querySelectorAll<HTMLElement>(
@@ -1307,17 +1347,18 @@ it("keeps loaded departments visible when Show all's station times fail, then ad
   await userEvent.click(dayName(el, "2026-12-09"));
   await expect.poll(() => boxOpen(el)).toBe(true);
   expect(dayBox(el)!.rows.map((row) => row.name)).toEqual(["Restaurant", "Bar", "Prep stations"]);
-  expect(dayBox(el)!.error).toBe(
-    "Prep-station times could not be loaded. They will be tried again.",
-  );
+  expect(dayBox(el)!.failure?.message).toBe("Prep-station times could not be loaded.");
+  expect(dayBox(el)!.shadowRoot!.querySelector("[data-first-read-retry]")).not.toBeNull();
+  expect(el.shadowRoot!.querySelector("[data-first-read-retry]")).toBeNull();
   expect(dayBox(el)!.rows.at(-1)!.text).toBe("");
   expect(dayBox(el)!.rows.at(-1)!.note).toBeUndefined();
   dayBox(el)!.hide();
   await expect.poll(() => boxOpen(el)).toBe(false);
+  await expect.poll(() => el.shadowRoot!.querySelector("[data-first-read-retry]")).not.toBeNull();
   answers.timesFail = undefined;
   el.api.rereadWatches();
   await expect.poll(rows).toEqual(["rest", "bar", "s2", "s1"]);
-  expect(el.shadowRoot!.querySelector('[data-test="station-read-error"]')).toBeNull();
+  expect(el.shadowRoot!.querySelector("[data-first-read-failed] [role=alert]")).toBeNull();
 });
 
 it("keeps departments distinct from station orders on a closed phone day, and keeps every station row", async () => {
@@ -1436,6 +1477,21 @@ it.each(["en", "es"])("groups stations with confirmed matching hours in %s", asy
     ]);
 });
 
+it("shows a bar in the day window while station times are pending", async () => {
+  const { el } = await mount("/opening-hours/view/year/year/2026", undefined, false, {
+    readOnly: true,
+    holdBatch: true,
+  });
+  const year = yearView(el)!;
+  await year.updateComplete;
+  await userEvent.click(
+    year.shadowRoot!.querySelector<HTMLElement>('td[data-date="2026-12-09"] button')!,
+  );
+  await expect
+    .poll(() => dayBox(el)?.shadowRoot?.querySelector("section wt-placeholder"))
+    .toBeTruthy();
+});
+
 it("names a failed Year station batch in the day box", async () => {
   const { el } = await mount("/opening-hours/view/year/show/stations/year/2026", undefined, false, {
     readOnly: true,
@@ -1447,8 +1503,8 @@ it("names a failed Year station batch in the day box", async () => {
     year.shadowRoot!.querySelector<HTMLElement>('td[data-date="2026-12-09"] button')!,
   );
   await expect
-    .poll(() => dayBox(el)?.shadowRoot?.querySelector('[role="alert"]')?.textContent)
-    .toBe("Prep-station times could not be loaded. They will be tried again.");
+    .poll(() => dayBox(el)?.shadowRoot?.querySelector('[role="alert"]')?.textContent?.trim())
+    .toBe("Prep-station times could not be loaded.");
 });
 
 it("a manager goes straight to the special-day editor from a special station day", async () => {

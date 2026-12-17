@@ -1,14 +1,15 @@
 import { conjunctionList, formatTimeRange } from "@waitron/shared";
 import { css, html, nothing } from "lit";
-import { currentLocale } from "@waitron/dashboard-kit";
+import { currentLocale, type readFailure } from "@waitron/dashboard-kit";
 import { leftToBrowser } from "@waitron/ui";
-import type { LocalDate } from "../hours-types.js";
+import type { HolidayFact, LocalDate } from "../hours-types.js";
 import { holidayDateName, holidayDateNames, holidayDisplayName } from "../holiday-naming.js";
-import type { OpeningHoursMonth } from "../opening-hours-calendar.js";
+import type { OpeningHoursMonth, OpeningHoursYear } from "../opening-hours-calendar.js";
 import type { ClosedRange } from "../service-day.js";
 import type { StationsServiceTimes } from "../station-service-times.js";
 import { joinPlacedRanges, placeOnDay, zoneOwnHours, type Placed } from "../zone-own-hours.js";
 import type { DayBoxRow } from "./calendar-day-box.js";
+import type { CalendarShow } from "./calendar-show.js";
 import { formatDayHeading, format, formatLocale, zoneEdgeCaption } from "./hours-view.js";
 import { periodsPath } from "./opening-hours-paths.js";
 import type { MonthDepartment } from "./opening-hours-month.js";
@@ -191,7 +192,7 @@ export function dayStationRows(
       strong: true,
       station: true,
       text: "",
-      ...(missing && !failed ? { note: t("day.loading") } : {}),
+      ...(missing && !failed ? { noteLoading: true } : {}),
     },
     ...Array.from(groups, ([text, names]) => ({
       name: names.join(" · "),
@@ -215,8 +216,9 @@ interface CalendarDayBoxView {
   date: LocalDate;
   source: ReturnType<typeof daySource>;
   rows: readonly DayBoxRow[];
-  message: string;
-  error: string;
+  loading: boolean;
+  failure: ReturnType<typeof readFailure> | null;
+  retry: () => void;
   readOnly: boolean;
   close: (event: Event) => void;
   special?: { name: string; open: () => void };
@@ -234,7 +236,7 @@ function followDayLink(open: () => void) {
   };
 }
 
-export function calendarDayBox(view: CalendarDayBoxView) {
+function calendarDayBox(view: CalendarDayBoxView) {
   const { source, special, season, readOnly, addSpecial, openWeek, openPeriods } = view;
   const heading = formatDayHeading(view.date);
   return html`<calendar-day-box
@@ -244,8 +246,9 @@ export function calendarDayBox(view: CalendarDayBoxView) {
     .line=${source.line}
     .rows=${view.rows}
     .sectioned=${true}
-    .message=${view.message}
-    .error=${view.error}
+    .loading=${view.loading}
+    .failure=${view.failure}
+    .retry=${view.retry}
     @calendar-day-box-close=${view.close}
   >
     ${
@@ -291,4 +294,119 @@ export function calendarDayBox(view: CalendarDayBoxView) {
         : nothing
     }
   </calendar-day-box>`;
+}
+
+interface DayBoxReads {
+  date: LocalDate;
+  /** Set while the Year is shown; `month` is then the read behind its box. */
+  year?: OpeningHoursYear;
+  month?: OpeningHoursMonth;
+  monthError: ReturnType<typeof readFailure> | null;
+  departments: readonly MonthDepartment[];
+  departmentId: string;
+  chosen?: ShowStation;
+  group: CalendarShow;
+  stations?: readonly ShowStation[];
+  stationTimes?: StationsServiceTimes;
+  stationError: ReturnType<typeof readFailure> | null;
+  retry: () => void;
+}
+
+function dayBoxContent(reads: DayBoxReads) {
+  const { date, year, month: read, monthError: error, chosen, group, stations } = reads;
+  const day = read?.days.find((row) => row.date === date);
+  if (day && read) {
+    const departmentId = year || chosen || group ? "" : reads.departmentId;
+    const visibleDay = chosen || group === "stations" ? { ...day, departments: [] } : day;
+    const shown = openingHoursDay(visibleDay, read.seasons, reads.departments, departmentId);
+    if (stations?.length) {
+      shown.rows.push(
+        ...dayStationRows(
+          read,
+          day,
+          chosen ? [chosen] : stations,
+          reads.stationTimes,
+          Boolean(reads.stationError),
+        ),
+      );
+    }
+    return {
+      shown,
+      loading: false,
+      failure: error ?? reads.stationError,
+      day,
+      seasons: read.seasons,
+      holidays: read.days.flatMap((row) => row.holidays),
+    };
+  }
+  if (!year || year.year !== Number(date.slice(0, 4))) return undefined;
+  return {
+    shown: undefined,
+    loading: !error,
+    failure: error,
+    day: year.days.find((row) => row.date === date),
+    seasons: year.seasons,
+    holidays: year.days.flatMap((row) => row.holidays),
+  };
+}
+
+interface DayBoxView extends DayBoxReads {
+  department?: { id: string; active: boolean };
+  readOnly: boolean;
+  close: (event: Event) => void;
+  /** Hides the box and runs `run` once it has closed. */
+  hideThen: (run: () => unknown) => void;
+  openSpecial: (
+    address: { specialDayId: string | null; date: LocalDate | null },
+    holidays?: readonly HolidayFact[],
+  ) => unknown;
+  seasonHref: (address: { seasonId: string; departmentId: string; zoneId: string }) => string;
+  openSeason: (seasonId: string) => unknown;
+  openWeek?: () => unknown;
+  openPeriods: () => unknown;
+}
+
+export function dayBoxTemplate(view: DayBoxView) {
+  const content = dayBoxContent(view);
+  if (!content) return nothing;
+  const { date, department, readOnly, openSpecial, openWeek } = view;
+  const { shown, day, holidays } = content;
+  const specialDayId = day?.specialDay?.id ?? null;
+  const season = content.seasons.find(({ id }) => id === day?.seasonId);
+  const act = (run: () => unknown) => () => view.hideThen(run);
+  return calendarDayBox({
+    date,
+    source: shown ?? daySource(day, season?.name),
+    rows: shown?.rows ?? [],
+    loading: content.loading,
+    failure: content.failure,
+    retry: view.retry,
+    readOnly,
+    close: view.close,
+    special:
+      !readOnly && specialDayId
+        ? {
+            name: day!.specialDay!.name,
+            open: act(() => openSpecial({ specialDayId, date: null })),
+          }
+        : undefined,
+    season:
+      season && (readOnly || !specialDayId)
+        ? {
+            name: season.name,
+            href: view.seasonHref({
+              seasonId: season.id,
+              departmentId: department?.active ? department.id : "",
+              zoneId: "",
+            }),
+            open: act(() => view.openSeason(season.id)),
+          }
+        : undefined,
+    addSpecial:
+      !readOnly && !specialDayId
+        ? act(() => openSpecial({ specialDayId: null, date }, holidays))
+        : undefined,
+    openWeek: openWeek && act(openWeek),
+    openPeriods: view.stations?.length ? act(view.openPeriods) : undefined,
+  });
 }

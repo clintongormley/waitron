@@ -409,13 +409,19 @@ export class PeriodsList extends LitElement {
   private nowMark(row: ListedPeriod) {
     return row.running ? html`<span part="now">${t("period.now")}</span>` : nothing;
   }
-  /** The one panel's words for this page's three reads: an unreachable box first, else the first
+  /** The one panel's words for this page's reads: an unreachable box first, else the first
    *  read that failed. */
   #failure() {
     const failures = [
       { read: this.readError, subject: t("period.load_error") },
       { read: this.paintedInError, subject: t("period.painted_in_error") },
       { read: this.periods.floorPlansFailure, subject: t("period.floor_plans_load_error") },
+      {
+        read: this.address
+          ? this.renderRoot.querySelector("period-dialog")?.lastOrderFailure
+          : undefined,
+        subject: t("period.last_orders_read_failed"),
+      },
     ].flatMap(({ read, subject }) => (read ? [readFailure(read.error, subject, "")] : []));
     return failures.find(({ unreachable }) => unreachable) ?? failures[0];
   }

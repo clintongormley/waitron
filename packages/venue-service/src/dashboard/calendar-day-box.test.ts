@@ -105,21 +105,30 @@ describe("calendar-day-box", () => {
 
   it("shows a message instead of the rows, and nothing for an empty name or line", async () => {
     box.rows = [{ name: "Front Bar", text: "Open" }];
-    box.message = "Loading…";
+    box.message = "Closed";
     await box.updateComplete;
     const root = box.shadowRoot!;
     expect(root.querySelector("dl")).toBeNull();
-    expect(root.querySelector("[data-test=message]")!.textContent!.trim()).toBe("Loading…");
+    expect(root.querySelector("[data-test=message]")!.textContent!.trim()).toBe("Closed");
     expect(root.querySelector("[data-test=name]")).toBeNull();
     expect(root.querySelector("[data-test=line]")).toBeNull();
   });
 
+  it("shows loading shapes until the day arrives", async () => {
+    box.loading = true;
+    const shape = () => box.shadowRoot!.querySelector("wt-placeholder");
+    await expect.poll(shape).not.toBeNull();
+    box.loading = false;
+    await box.updateComplete;
+    expect(shape()).toBeNull();
+  });
+
   it("draws an error as an alert beside its rows, instead of them when there are none, and drops it when cleared", async () => {
     box.rows = [{ name: "Front Bar", text: "Open" }];
-    box.error = "Opening hours could not be loaded.";
+    box.failure = { message: "Opening hours could not be loaded.", unreachable: false };
     await box.updateComplete;
     const root = box.shadowRoot!;
-    const error = () => root.querySelector<HTMLElement>("[data-test=error]");
+    const error = () => root.querySelector<HTMLElement>("[data-first-read-failed] [role=alert]");
     expect(error()!.getAttribute("role")).toBe("alert");
     expect(error()!.textContent!.trim()).toBe("Opening hours could not be loaded.");
     expect(root.querySelector("[data-test=message]")).toBeNull();
@@ -130,7 +139,7 @@ describe("calendar-day-box", () => {
     await box.updateComplete;
     expect(error()!.textContent!.trim()).toBe("Opening hours could not be loaded.");
     expect(root.querySelector("dl")).toBeNull();
-    box.error = "";
+    box.failure = null;
     await box.updateComplete;
     expect(error()).toBeNull();
   });
@@ -482,6 +491,16 @@ it("calendar day fallback layout is positioned, hittable and light dismisses", a
   await userEvent.click(outside);
   await expect.poll(() => closes).toBe(1);
   expect(popup().getBoundingClientRect().height).toBe(0);
+});
+
+it("reserves visible space for station times while they load", async () => {
+  box.sectioned = true;
+  box.rows = [{ name: "Prep stations", text: "", strong: true, station: true, noteLoading: true }];
+  await box.updateComplete;
+  box.show(anchor);
+  const bar = box.shadowRoot!.querySelector("section wt-placeholder")!;
+  expect(bar.getBoundingClientRect().height).toBeGreaterThan(0);
+  expect(bar.closest("section")!.getAttribute("aria-busy")).toBe("true");
 });
 
 it("shows a zone summary after the differing zone and wraps the times", async () => {

@@ -284,6 +284,20 @@ it("opens the saved period’s week while its changed station choices are still 
   expect(writes[0]).not.toHaveProperty("lastOrders");
 });
 
+it("shows a Last orders failure from a menu change alone", async () => {
+  const el = await mount((async (url: string) => {
+    if (!url.includes("/last-order-choices?")) return model();
+    if (new URL(url, location.origin).searchParams.get("menuId") === "desserts")
+      throw { code: "connection.failed" };
+    return [];
+  }) as DashboardRequest);
+  const dialog = await edit(el, "p1");
+  await change(dialog, "menuId", "desserts");
+  await expect.poll(() => failedWords(el)).toEqual(["Can't reach the box."]);
+  await change(dialog, "menuId", "lunch");
+  await expect.poll(() => failedWords(el)).toEqual([]);
+});
+
 it("keeps an unsaved offset through a failed refresh without sending an empty second patch", async () => {
   let refused = false;
   const readChoices = vi.fn();
@@ -309,9 +323,8 @@ it("keeps an unsaved offset through a failed refresh without sending an empty se
   await change(dialog, "name", "Late Lunch");
   refused = true;
   el.api!.rereadWatches();
-  await expect
-    .poll(() => dialog.shadowRoot!.querySelector("wt-disclosure [role=alert]")?.textContent)
-    .toContain("Could not load Last orders");
+  await expect.poll(() => failedWords(el)).toEqual(["Last orders could not be loaded."]);
+  expect(dialog.shadowRoot!.querySelector("wt-disclosure [role=alert]")).toBeNull();
   submit(dialog);
   await expect.poll(() => writes).toHaveLength(1);
   await expect.poll(() => dialog.busy).toBe(false);
@@ -320,7 +333,8 @@ it("keeps an unsaved offset through a failed refresh without sending an empty se
   expect(dialogOf(el)).toBe(dialog);
   expect(saveButton(dialog).disabled).toBe(true);
   refused = false;
-  el.api!.rereadWatches();
+  failedPanels(el)[0]!.querySelector<HTMLElement>("[data-first-read-retry]")!.click();
+  await expect.poll(() => failedWords(el)).toEqual([]);
   await expect
     .poll(
       () =>
@@ -455,6 +469,7 @@ it.each(["p1", undefined])(
     );
     expect(el.shadowRoot!.querySelectorAll("[data-first-read-failed]")).toHaveLength(1);
     expect(table(el)!.readError).toBeUndefined();
+    expect(dialog.shadowRoot!.querySelector("wt-disclosure [role=alert]")).toBeNull();
     expect(dialogOf(el)).toBe(dialog);
     down = false;
     panel.querySelector<HTMLElement>("[data-first-read-retry]")!.click();

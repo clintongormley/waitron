@@ -1307,8 +1307,10 @@ it.each(["pending", "refused", "outdated"] as const)(
   "keeps Last orders through %s choices without sending unavailable offsets",
   async (readState) => {
     const watches: LastOrderRead[] = [];
+    const retry = vi.fn();
     const el = await mount(true, (dialog) => {
       lastOrderDraft(dialog);
+      dialog.retryLastOrders = retry;
       dialog.watchLastOrderChoices = (...args) => {
         watches.push(args);
         return () => {};
@@ -1322,7 +1324,12 @@ it.each(["pending", "refused", "outdated"] as const)(
     if (readState === "refused") {
       watches[0]![2](new Error("read failed"));
       await el.updateComplete;
-      expect(fold!.textContent).toContain("Could not load Last orders");
+      expect(fold!.textContent).toContain("Last orders could not be loaded");
+      const button = fold!.querySelector<HTMLElement>("[data-first-read-retry]");
+      expect(button).not.toBeNull();
+      button!.focus();
+      await userEvent.keyboard("{Enter}");
+      expect(retry).toHaveBeenCalledOnce();
       expect(fold!.open).toBe(true);
       expect(fold!.hasError).toBe(true);
       expect(el.shadowRoot!.querySelector("wt-form-actions")!.error).toBe("");
@@ -1348,6 +1355,8 @@ it.each(["pending", "refused", "outdated"] as const)(
     if (readState === "refused") {
       watches[0]![1](choices);
       await el.updateComplete;
+      const root = el.shadowRoot!.querySelector("wt-modal")!.shadowRoot!;
+      await expect.poll(() => root.activeElement?.localName).toBe("h2");
       expect(lastOrders(el)).toBe(fold);
       expect(fold!.open).toBe(true);
       expect(fold!.hasError).toBe(false);

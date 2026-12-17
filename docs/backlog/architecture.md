@@ -25,8 +25,8 @@ case history use the shared empty sentence. The catalogue's Courses, Modifiers' 
 Copy dishes, Add products, Translations, menu preview, Online settings and Move folder windows use
 the shared shapes, sentence and panel. So do the windows that print or reprint a receipt or
 invoice, the SumUp comparison, Check card payments, Approvals, Planned vs actual, Email and
-Periods, whose one panel speaks for its three reads. In an open period, Last orders still shows a
-red line alongside the panel when the box is unreachable. Part 3d moves that read to the shared panel.
+Periods. An open period includes Last orders in its page retry. Calendar and its day window
+use the shared shapes and panel. Calendar, its day window and Periods keep keyboard focus after a retry.
 Convert the remaining first reads and empty lists by area.
 Card readers, the Venue tab, Translations, the Menus editor, Box status, the Backups page, Devices, Printers, Handover intervals, Check card payments, Approvals, Email and the till's Department transfers each use one retry for reads
 that lose the box connection together. Check card payments does not while
