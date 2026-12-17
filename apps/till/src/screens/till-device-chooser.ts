@@ -61,6 +61,7 @@ export class TillDeviceChooser extends LitElement {
       }
 
       .setup {
+        --wt-action-font-size: var(--wt-font-size-till-action);
         padding: var(--wt-space-5) var(--wt-space-4);
       }
 

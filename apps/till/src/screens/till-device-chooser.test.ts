@@ -166,6 +166,7 @@ describe("till-device-chooser", () => {
     const setup = el.shadowRoot!.querySelector<HTMLElement>(".setup")!;
     const action = setup.querySelector("wt-button")!;
     expect(action.variant).toBe("secondary");
+    expect(getComputedStyle(action.shadowRoot!.querySelector("button")!).fontSize).toBe("16px");
     expect(action.getBoundingClientRect().left).toBeCloseTo(screenBounds.left + 16, 0);
   });
 
