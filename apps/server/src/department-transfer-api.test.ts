@@ -1,4 +1,6 @@
 import { cancelBillOnTill } from "./testing/cancel-bill.js";
+import { reopenBill } from "./bill-reopen.js";
+import { holderOf } from "./parties.js";
 import { seedPendingCardPayment } from "./testing/bill-payment-fixture.js";
 import { seedDepartmentReceipt } from "@waitron/db/testing/seed.js";
 import { ticketItemsWithBill } from "./testing/ticket-items-with-bill.js";
@@ -14,9 +16,11 @@ import { and, eq } from "drizzle-orm";
 import { beforeAll, describe, expect, it, vi } from "vitest";
 import {
   activityLog,
+  billPayments,
   deviceProfiles,
   parties,
   devices,
+  diningTables,
   floorResetTables,
   workingOrders,
   workingOrderLines,
@@ -392,7 +396,7 @@ describe("department transfer till writes", () => {
     }
   });
 
-  it("Mark moved names the split group member that accepted an open delivery", async () => {
+  it("refuses seating before Mark moved and names the member with an outstanding delivery", async () => {
     const now = new Date("2026-10-10T12:00:00Z");
     const z = await standardAndDinner(
       v,
@@ -429,7 +433,11 @@ describe("department transfer till writes", () => {
         zoneId: f.bz,
         tableId: second,
       }),
-    ).toMatchObject({ status: 200 });
+    ).toMatchObject({ status: 409, body: { error: { code: "table.needs_moving" } } });
+    expect((await state(f.tab)).requests).toMatchObject([{ id, status: "pending" }]);
+    await inTx(v, (tx) =>
+      tx.update(workingOrders).set({ deliveryTableId: second }).where(eq(workingOrders.id, f.tab)),
+    );
     expect((await state(f.tab)).tab).toMatchObject({ status: "open", deliveryTableId: second });
     const before = await todayRow(v, first);
     const resetRows = () =>
@@ -501,7 +509,12 @@ describe("department transfer till writes", () => {
       expect(accepted.status).toBe(200);
       const after = await state(f.tab);
       expect(after.context).toMatchObject({ departmentId: f.b, serviceMode });
-      expect(after.tab).toMatchObject({ dining: "eat_in", deliveryTableId: tableId });
+      expect(after.tab).toMatchObject({ dining: "eat_in", deliveryTableId: null });
+      if (tableId !== null) {
+        const partyId = await inTx(v, (tx) => holderOf(tx, tableId));
+        expect(partyId).not.toBeNull();
+        expect(after.tab).toMatchObject({ partyId, billNumber: 1, revision: 1 });
+      }
     },
   );
   it("declines with the receiver's reason while keeping source responsibility", async () => {
@@ -552,7 +565,7 @@ describe("department transfer till writes", () => {
     });
     expect((await state(f.tab)).requests[0]!.status).toBe("pending");
   });
-  for (const action of ["request", "withdraw", "accept", "decline"] as const)
+  for (const action of ["request", "withdraw", "accept", "allergy-preview", "decline"] as const)
     it(`refuses ${action} without the take-orders profile action`, async () => {
       const f = await ready();
       const id = action === "request" ? null : await pending(f);
@@ -747,6 +760,130 @@ describe("department transfer till writes", () => {
     });
     expect((await state(f.tab)).requests[0]!.status).toBe("pending");
   });
+
+  it("keeps the request pending if the table was taken off today's floor", async () => {
+    const f = await ready();
+    const tableId = await v.table(randomUUID(), f.bz);
+    const id = await pending(f);
+    await inTx(v, (tx) =>
+      tx.update(diningTables).set({ takenOff: true }).where(eq(diningTables.id, tableId)),
+    );
+    const before = await state(f.tab);
+    const result = await post(f.desk.cookie, resolutionPath(id, "accept"), {
+      revision: 0,
+      zoneId: f.bz,
+      tableId,
+    });
+    expect(result.body).toMatchObject({ error: { code: "table.taken_off" } });
+    expect(await state(f.tab)).toEqual(before);
+    expect(await inTx(v, (tx) => holderOf(tx, tableId))).toBeNull();
+  });
+
+  it("seats a parked Counter order and sends its burger once", async () => {
+    const f = await ready();
+    await inTx(v, (tx) => setDepartmentSalePolicyField(tx, f.a, "orderStart", "counter"));
+    f.tab = await counterOrder(v, "Burger");
+    await inTx(v, (tx) => retargetOrderServiceContext(tx, f.tab, f.az));
+    const tableId = await v.table(randomUUID(), f.bz);
+    const id = await pending(f);
+    const before = await state(f.tab);
+    expect(before.tab).toMatchObject({ allergyAnswer: null, partyId: null });
+    expect(before.context.serviceMode).toBe("prepay");
+    const preview = resolutionPath(id, "allergy-preview");
+    expect((await post(f.other.cookie, preview, { tableId })).status).toBe(403);
+    const outside = await v.table(randomUUID(), f.az);
+    expect(await post(f.desk.cookie, preview, { tableId: outside })).toMatchObject({
+      status: 403,
+      body: { error: { code: "service_zone.not_allowed" } },
+    });
+    const read = await post(f.desk.cookie, preview, { tableId });
+    expect(read.body).toMatchObject({ billId: f.tab, tableId, partyId: null, snapshot: null });
+    expect(await state(f.tab)).toEqual(before);
+    const result = await post(f.desk.cookie, resolutionPath(id, "accept"), {
+      otherPartyId: read.body.partyId,
+      allergy: { party: { answer: "none", guests: [] }, ticks: [] },
+      revision: before.tab!.revision,
+      zoneId: f.bz,
+      tableId,
+    });
+    expect(result.body).toMatchObject({ status: "accepted" });
+    const partyId = await inTx(v, (tx) => holderOf(tx, tableId));
+    expect(partyId).not.toBeNull();
+    expect((await state(f.tab)).tab!.partyId).toBe(partyId);
+    expect(await inTx(v, (tx) => VENUE_SERVICE.readPartyAllergy(tx, partyId!))).toMatchObject({
+      answer: "none",
+    });
+    expect(
+      await inTx(v, (tx) =>
+        ticketItemsWithBill(tx).where(eq(workingOrderLines.workingOrderId, f.tab)),
+      ),
+    ).toHaveLength(1);
+  });
+
+  it.each(["part-paid", "reopened"])(
+    "accepts only a movable %s bill at an occupied table",
+    async (kind) => {
+      const f = await ready();
+      f.tab = await counterOrder(v, "Burger");
+      await inTx(v, (tx) => retargetOrderServiceContext(tx, f.tab, f.az));
+      const deps = { ...v, admission: testTradingAdmission() };
+      await inTx(v, async (tx) => {
+        const priced = await priceForIssuance(tx, v.clock, v.backend, v.cfg, f.tab, {
+          asked: true,
+        });
+        await issueUnpaidInvoice(tx, v.backend, v.cfg, priced, personId, deps.admission);
+      });
+      await placeOrder(deps, v.cfg, f.tab, personId);
+      if (kind === "reopened") {
+        const revision = (await state(f.tab)).tab!.revision;
+        await inTx(v, (tx) => reopenBill(tx, deps, v.cfg, f.tab, revision, operator));
+      } else {
+        await takeBillPayment(
+          deps,
+          v.cfg,
+          f.tab,
+          {
+            submissionId: randomUUID(),
+            kind: "contribution",
+            amount: "1.00",
+            method: "cash",
+            tendered: "1.00",
+            applied: "1.00",
+            tip: "0.00",
+          },
+          operator,
+        );
+      }
+      const tableId = await v.table(randomUUID(), f.bz);
+      const seated = await seat(v, tableId);
+      const id = await pending(f);
+      const before = await state(f.tab);
+      const payments = () =>
+        suite.db.select().from(billPayments).where(eq(billPayments.workingOrderId, f.tab));
+      const paid = await payments();
+      const result = await post(f.desk.cookie, resolutionPath(id, "accept"), {
+        revision: before.tab!.revision,
+        zoneId: f.bz,
+        tableId,
+      });
+      if (kind === "reopened") {
+        expect(result.body).toMatchObject({
+          error: { code: "department_transfer.structure_unsupported" },
+        });
+        expect(await state(f.tab)).toEqual(before);
+        return;
+      }
+      expect(paid).toHaveLength(1);
+      expect(result.body).toMatchObject({ status: "accepted" });
+      expect((await state(f.tab)).tab).toMatchObject({
+        partyId: seated.partyId,
+        billNumber: 2,
+        status: "placed",
+        deliveryTableId: null,
+      });
+      expect(await payments()).toEqual(paid);
+    },
+  );
 
   it("preserves issued fiscal rows, recorded line contexts and outstanding kitchen work", async () => {
     const f = await ready();

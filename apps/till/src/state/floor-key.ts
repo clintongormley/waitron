@@ -23,7 +23,6 @@ export const KEY_COLOURS: readonly KeyRow<Exclude<FloorMapFill, "plain">>[] = [
   {
     fill: "seated",
     label: "floor.job_not_sent",
-    detail: "floor.key_unsent_detail",
     kinds: ["not-sent", "delivery"],
   },
   { fill: "bill", label: "floor.job_bill", kinds: ["bill"] },

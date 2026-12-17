@@ -1703,6 +1703,7 @@ it.each([
 
 it.each([
   "department_transfer.desk_unavailable",
+  "department_transfer.structure_unsupported",
   "reader.not_found",
   "reader.provider_disconnected",
   "device.forbidden_station",

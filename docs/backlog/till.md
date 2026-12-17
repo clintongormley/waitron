@@ -599,12 +599,10 @@ attaches the bill to that table: a free table gets a new party, and a seated tab
 bill. The bill keeps its payments; a paid bill shows as paid with food still to serve, its receipt
 kept and nothing left to pay. These orders then follow the floor's ordinary kitchen states, and the
 Key's "Or dishes to deliver" note on Not sent (`floor.key_unsent_detail`) goes in the same change.
-Today accepting a transfer sets the bill's delivery table
-(`packages/venue-service/src/department-transfers.ts`) and refuses a bill that already has a party
-(`department_transfer.structure_unsupported`); deliveries feed the map's delivery state, the floor's
-Move delivery, Find a bill and the handover return (`rg -n "deliveryTableId|delivery_table_id"`).
-It changes how bills move, so it takes the full review. What happens to deliveries already open when
-it ships is still to decide. Built after A1974 PR 3 (one row per table). Scope:
+Open and placed bills now join the table on acceptance. Fully paid Counter orders with food
+still to serve remain. Show Transfers beside Note and keep the destination table optional
+(owner, 15 Dec 11:04, “Transfers; table optional”). Check free item reporting with lane L
+before changing where a paid bill belongs. See
 [the A1974 plan](../superpowers/plans/2026-12-11-a1974-one-alert-per-table.md#a-counter-order-sent-to-a-table-owner-10-dec-1557-if-it-comes-to-a1974).
 
 The transfer’s destination table picker stays (owner, 2026-12-01; see Decisions and deliberate

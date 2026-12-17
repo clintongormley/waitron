@@ -407,10 +407,13 @@ export async function acceptDepartmentTransfer(
     status: "accepted",
     destinationZoneId: input.zoneId,
   });
+  // For a table the caller moves the bill in this transaction. It needs the source
+  // service mode to decide which dishes to send and advances the revision itself.
+  if (input.tableId !== null) return accepted;
   await retargetOrderServiceContext(tx, tab.id, input.zoneId);
   await tx
     .update(workingOrders)
-    .set({ deliveryTableId: input.tableId, revision: sql`${workingOrders.revision} + 1` })
+    .set({ deliveryTableId: null, revision: sql`${workingOrders.revision} + 1` })
     .where(eq(workingOrders.id, tab.id));
   return accepted;
 }

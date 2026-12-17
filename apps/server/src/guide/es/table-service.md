@@ -1364,7 +1364,11 @@ Para revisar una cuenta entrante, toca **Aceptar traspaso** en **Mesas** o en la
 **Mostrador**. También puedes abrir **Traspasos entre departamentos** y elegir **Ver cuenta actual** junto a la
 solicitud. Revisa **Productos pedidos** y **Trabajo pendiente en la estación**, y elige
 **Aceptar traspaso**. Confirma o elige la **Zona de destino** y, si hace falta, una **Mesa de
-destino**, y toca **Guardar**. Para rechazarla, elige **Rechazar traspaso**, introduce el
+destino**, y toca **Guardar**. Si eliges una mesa, confirma las alergias si se te pregunta.
+El pedido pasa a ser una cuenta de esa mesa y conserva los pagos.
+Si la mesa ya tiene una cuenta, la nueva queda aparte.
+
+Para rechazar el traspaso, elige **Rechazar traspaso**, introduce el
 **Motivo del rechazo** y toca **Guardar**.
 
 Si **Traspasos entre departamentos** no puede cargar una lista, una cuenta o sus opciones, pulsa **Reintentar** en el panel.

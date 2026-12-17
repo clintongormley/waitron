@@ -163,7 +163,6 @@ export const catalanFloor = {
   "floor.key_borders": "Vores",
   "floor.key_icons": "Icones",
   "floor.key_seated": "Ocupada, res pendent",
-  "floor.key_unsent_detail": "O plats per lliurar",
   "floor.key_needs_you": "Necessita atenció",
   "floor.key_needs_you_detail":
     "Envia el torn de plats següent a la cuina, avisa que un plat s’ha exhaurit, pren nota o passa per la taula",
@@ -537,7 +536,6 @@ export const galicianFloor = {
   "floor.key_borders": "Bordos",
   "floor.key_icons": "Iconas",
   "floor.key_seated": "Ocupada, sen tarefas",
-  "floor.key_unsent_detail": "Ou pratos por entregar",
   "floor.key_needs_you": "Precisa atención",
   "floor.key_needs_you_detail":
     "Envía á cociña a seguinte quenda de pratos, avisa se se esgotou algún, toma nota ou pasa pola mesa",

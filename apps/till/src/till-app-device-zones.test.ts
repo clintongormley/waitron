@@ -4142,6 +4142,13 @@ describe("a handheld's zones", () => {
             lines: [],
             outstandingWork: [],
           }),
+          previewTransferAllergy: vi.fn().mockResolvedValue({
+            billId: request.tabId,
+            tableId: "table-garden",
+            partyId: null,
+            snapshot: null,
+            dishes: [],
+          }),
           acceptDepartmentTransfer: accept,
           getTablesState: vi.fn().mockResolvedValue([tableIn("table-garden", "garden")]),
           listDefaultZoneOffers: vi.fn().mockResolvedValue(routeOffers()),
@@ -4183,24 +4190,29 @@ describe("a handheld's zones", () => {
       );
       await choose("tableId", "table-garden");
       panel().querySelector<HTMLElement>("[data-save-transfer]")!.click();
-      await vi.waitFor(() =>
-        expect(accept).toHaveBeenCalledWith("incoming-1", {
-          revision: 9,
-          zoneId: "garden",
-          tableId: "table-garden",
-        }),
-      );
+      const none = await vi.waitFor(() => {
+        const dialog = panel().querySelector("till-party-allergy-dialog");
+        const button = dialog?.shadowRoot?.querySelector<HTMLElement>("[data-none]");
+        expect(button).toBeTruthy();
+        return button!;
+      });
+      await userEvent.click(none);
+      const choice = {
+        revision: 9,
+        zoneId: "garden",
+        tableId: "table-garden",
+        otherPartyId: null,
+        allergy: { party: { answer: "none", guests: [] }, ticks: [] },
+      };
+      const options = { signal: expect.any(AbortSignal) };
+      await vi.waitFor(() => expect(accept).toHaveBeenCalledWith("incoming-1", choice, options));
       if (closed) {
         const dialog = () => el.shadowRoot!.querySelector("till-late-send-dialog");
         await vi.waitFor(() => expect(dialog()?.closedZone?.closedZoneName).toBe("Garden"));
         dialog()!.shadowRoot!.querySelector<HTMLElement>("[data-late-agreed]")!.click();
+        const confirmed = { ...choice, closedZoneId: "garden" };
         await vi.waitFor(() =>
-          expect(accept).toHaveBeenNthCalledWith(2, "incoming-1", {
-            revision: 9,
-            zoneId: "garden",
-            tableId: "table-garden",
-            closedZoneId: "garden",
-          }),
+          expect(accept).toHaveBeenNthCalledWith(2, "incoming-1", confirmed, options),
         );
       }
     },

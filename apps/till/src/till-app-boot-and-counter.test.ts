@@ -5291,11 +5291,11 @@ describe("department transfers across operator lifetimes", () => {
     );
     transferRoot(el)!.querySelector<HTMLElement>("[data-save-transfer]")!.click();
     await vi.waitFor(() =>
-      expect(accept).toHaveBeenCalledWith("request-1", {
-        revision: 9,
-        zoneId: "terrace",
-        tableId: null,
-      }),
+      expect(accept).toHaveBeenCalledWith(
+        "request-1",
+        { revision: 9, zoneId: "terrace", tableId: null },
+        { signal: expect.any(AbortSignal) },
+      ),
     );
     await vi.waitFor(() =>
       expect(status()).toBe(t("department_transfer.open").replace("{count}", "0")),
