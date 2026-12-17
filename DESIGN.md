@@ -281,7 +281,8 @@ larger sizes and weights of its own (Patterns, "The kitchen card").
   the menu path, Find a bill's row heading and its amount, the ways to pay, Cash's amount tiles, the
   menu switcher, the zone box); an order row's quantity, new or sent. Headline 18: a screen's title,
   a sheet's own title, a table's name on the map. Title 22. Kept for money only: Cash's typed amount
-  and its € 24, the change to give 26, Paid's amount 30, Pay's amount and Cash's "To pay" 42. A few
+  and its € 24, the change to give 26, Paid's amount 30, the centred typed amount (An amount, Cash
+  in or out, the float, the drawer count) 40, Pay's amount and Cash's "To pay" 42. A few
   places still draw 13 px text until A1975 checks them (`docs/backlog/till.md`, "Type sizes"). On
   phone menu tiles the count badge's line is 20 px inside its border, 4 px shorter than the shared
   badge, so its ring clears a 16 px name centred across the whole tile; the wide menu keeps the
@@ -1195,12 +1196,21 @@ file alone is in `docs/superpowers/specs/`.
   the € alone. A chosen quick amount is in the ordinary text colour, and the first key replaces it.
   An error turns the whole box red, with its sentence centred under it. The box has no line inside it
   and its label no required star. Cash at Pay, the card tip and the guest's custom amount draw the
-  plain field.
+  plain field. Its figure and € are 40 px at normal text (Pay's 42 px amount less 2). On a phone held
+  sideways, Pay's An amount, Cash in or out, the waiter's float and the drawer close share one
+  starting size: the largest that leaves room for four whole-euro digits, the decimals and the € in
+  the narrowest of their columns, never above 40 px. Five or more whole-euro digits make the figure
+  smaller at any text size, and the box keeps one height while typing, so nothing under it moves.
+  The float's quick amounts shrink to keep each € beside its number. The field shows the digits as
+  typed, with no thousands separator; the button shows the grouped amount (typing 123456,30 shows
+  "123456,30 €" in the field and "Añadir 123.456,30 €" on the button).
 - **Decision:** the watcher, 15 Dec 2026 11:57, from the rule to reuse the shared piece; the card tip
   and the guest's custom amount keeping the plain field, the watcher, 16 Dec 2026 10:04 (the guest's
   screen is the owner's approved frame G3, 13 Dec 2026); the red box, lane P's read of #6179, from the
   look every boxed field has; **An amount**'s keypad at the foot, the watcher, 16 Dec 2026 12:14
-  (A2081). The centred look on these screens and the keypad's place are not owner decisions.
+  (A2081); the shared sideways size and steady box, the watcher, 17 Dec 2026 03:55, and the digits
+  as typed, the watcher, 17 Dec 2026 04:44 (A2095, #6292). The centred look on these screens, the
+  keypad's place and these sizes are not owner decisions.
 
 ### A code or temporary password from an email
 
@@ -1324,6 +1334,8 @@ file alone is in `docs/superpowers/specs/`.
 
 - **A title that may wrap** (the seat dialog, Name this bill, the refund panel, Station, Pass, Close without paying; `wt-top-bar`'s `wrap-heading`): the title stays centred and wraps, balanced across its lines, rather than crowd the back button. Each side keeps room for the ‹ and about 64 px of label, so a short one such as "Cuenta 1" or "Compte 1" is whole; a longer one is cut with "…", except on the refund panel, where it may wrap. The bar grows to fit, with a small space (`space-1`) above and below.
 - **Decision:** the watcher, 14 Dec 2026 03:48 and 04:30 (#5992), not the owner.
+- **Larger text** (every till `wt-top-bar` without `wrap-heading`, except the order screen's): in a bar narrower than 18.7 lines of its title (`18.7lh`: under 337 px at normal text, 431 px at 125% and 130%, 673 px at 200%, so every phone held sideways at 200%), a title or subtitle too long for one line wraps onto balanced lines instead of ending in "…". Back and the action stay level in the bar's usual 56 px top row and the bar grows downward; on a phone held sideways at 200% with a subtitle, that puts Back about 9 px higher, and the keypad's last row may need scrolling. The title is centred between Back and the action, not on the screen. A bar narrower than 337 px wraps even at normal text: a 320 px phone, or a narrow panel on a wide till. A wider bar keeps a long title on one line ending in "…", which at 125% and 130% includes screens from 431 px (such as a 440 px phone). The order screen's top stays one line at every size (`single-line`), its name ending in "…".
+- **Decision:** the watcher, 17 Dec 2026 01:15 (lane G, A2095; plan cleared 00:28), built in #6292; not the owner.
 
 ### Sub-page heading
 
