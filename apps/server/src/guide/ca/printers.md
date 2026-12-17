@@ -142,7 +142,7 @@ imprimir l’etiqueta des d’aquest ordinador.
 
 Obre la **Cua d’impressió** per saber per què espera un treball. Filtra per impressora
 per veure’n tots els treballs junts. Per afegir o treure un ordinador que imprimeix,
-consulta [Agents d’impressió](printers.md#print-agents). Si cap agent detecta una
+consulta [Agents d’impressió](printers.md#print-agents). Si cap agent no detecta una
 impressora USB o Bluetooth, comprova la connexió de la impressora i l’agent.
 Pots veure un missatge de connexió al costat de l’últim error d’impressió.
 Si falla l’enviament, el treball indica el motiu i els intents fallits.
@@ -197,8 +197,8 @@ es poden tornar a imprimir a la impressora original.
 
 Durant set dies pots tornar a imprimir un tiquet de devolució.
 
-Pots traslladar un treball pendent si la impressora està desactivada o cap agent
-la detecta. Quan el trasllades, la cua en cancel·la la impressió a la primera
+Pots traslladar un treball pendent si la impressora està desactivada o no la
+detecta cap agent. Quan el trasllades, la cua en cancel·la la impressió a la primera
 impressora. Per buscar més enllà dels últims 100 treballs, tria **Treballs d’impressió més antics**.
 
 Si la cua indica que les dades del document han caducat, obre **Comandes** per

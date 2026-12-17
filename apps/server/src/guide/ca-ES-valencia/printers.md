@@ -69,7 +69,7 @@ Si falla una prova, veuràs el motiu damunt dels botons de la part inferior de l
 ## Detalls de la impressora {#printer-details}
 
 Tria la fila de la impressora a **Impressores** o el nom a la taula ampla de la
-**Cua d’impressió**. Per obrir els detalls en una altra pestanya, mantén premuda
+**Cua d’impressió**. Per obrir els detalls en una altra pestanya, mantín premuda
 la tecla Ctrl (Cmd al Mac) mentre fas clic a l’enllaç. Fes el mateix amb **Edita…**
 al menú de la fila o amb **Edita** als detalls per obrir l’editor en una altra pestanya.
 Si és una impressora de tiquets, també ho pots fer amb **Calibra la impressora** als detalls.
@@ -142,7 +142,7 @@ imprimir l’etiqueta des d’este ordinador.
 
 Obri la **Cua d’impressió** per saber per què espera un treball. Filtra per impressora
 per veure’n tots els treballs junts. Per afegir o llevar un ordinador que imprimix,
-consulta [Agents d’impressió](printers.md#print-agents). Si cap agent detecta una
+consulta [Agents d’impressió](printers.md#print-agents). Si cap agent no detecta una
 impressora USB o Bluetooth, comprova la connexió de la impressora i l’agent.
 Pots veure un missatge de connexió al costat de l’últim error d’impressió.
 Si falla l’enviament, el treball indica el motiu i els intents fallits.
@@ -197,8 +197,8 @@ es poden tornar a imprimir a la impressora original.
 
 Durant set dies pots tornar a imprimir un tiquet de devolució.
 
-Pots traslladar un treball pendent si la impressora està desactivada o cap agent
-la detecta. Quan el trasllades, la cua en cancel·la la impressió a la primera
+Pots traslladar un treball pendent si la impressora està desactivada o no la
+detecta cap agent. Quan el trasllades, la cua en cancel·la la impressió a la primera
 impressora. Per buscar més enllà dels últims 100 treballs, tria **Treballs d’impressió més antics**.
 
 Si la cua indica que les dades del document han caducat, obri **Comandes** per
@@ -213,7 +213,7 @@ impressores arriba. **S’executa a** indica si és en este servidor, al de rese
 o en un altre dispositiu. Comprova **Bluetooth** abans d’aparellar-hi una impressora.
 
 Per canviar el nom d’un agent, tria la fila o **Edita** al menú. Per obrir l’editor
-en una altra pestanya, mantén premuda la tecla Ctrl (Cmd al Mac) mentre fas clic
+en una altra pestanya, mantín premuda la tecla Ctrl (Cmd al Mac) mentre fas clic
 a la fila o a **Edita**.
 
 El servidor principal i el de reserva tenen un agent integrat cadascun. Si connectes una
