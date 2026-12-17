@@ -51,9 +51,11 @@ export const menuEditorHeadingStyles = css`
     max-width: none;
     --wt-form-message-margin: var(--wt-space-3) 0 var(--wt-space-2);
   }
-  .heading:has(> .form-message) .heading-actions {
-    margin-inline-start: 0;
-    justify-content: start;
+  @media (min-width: 641px) {
+    .heading > .form-message {
+      order: 1;
+      --wt-form-message-margin: var(--wt-space-3) 0 0;
+    }
   }
   .heading-actions {
     margin-inline-start: auto;

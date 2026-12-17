@@ -532,8 +532,6 @@ Cuando tengas todo listo, elige **Publicar ahora** o **Publicar más tarde** en 
 consultar o cambiar una publicación pendiente, búscala en **Versiones programadas**, debajo de
 la vista previa. Tras publicar, comprueba la versión y la hora en el encabezado de la carta.
 
-Si falla **Publicar ahora**, verás el motivo en el encabezado de **Vista previa**, encima de los botones.
-
 ## Comprueba la carta publicada para clientes {#customer-menu}
 
 En **Carta para clientes**, elige **En línea** para configurar la dirección y el tamaño de las fotos.

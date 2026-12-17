@@ -4684,6 +4684,7 @@ export const en = {
   "menu_preview.includers_note":
     "include this menu. They keep their live version until each of them is published.",
   "menu_preview.published": "{menu} version {number} is now live.",
+  "menu_preview.failed_late": "{menu} was not published. {reason}",
   "menu_preview.failed_kept":
     "{menu} was not published: version {number} is still live. Your changes are still saved. {reason}",
   "menu_preview.failed":
@@ -10168,6 +10169,7 @@ export const es: Record<StringKey, string> = {
   "menu_preview.includers_note":
     "incluyen esta carta. Mantienen su versión publicada hasta que se publique cada una.",
   "menu_preview.published": "La versión {number} de {menu} ya está publicada.",
+  "menu_preview.failed_late": "No se ha publicado {menu}. {reason}",
   "menu_preview.failed_kept":
     "No se ha publicado {menu}: la versión {number} sigue publicada. Tus cambios siguen guardados. {reason}",
   "menu_preview.failed":

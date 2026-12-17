@@ -121,6 +121,7 @@ export const catalanMenuEditor = {
   "menu_preview.includers_note":
     "inclouen aquesta carta. Cadascuna manté la versió actual fins que es publiqui.",
   "menu_preview.published": "Ja s’ha publicat la versió {number} de {menu}.",
+  "menu_preview.failed_late": "No s’ha pogut publicar {menu}. {reason}",
   "menu_preview.failed_kept":
     "No s’ha pogut publicar {menu}. La versió {number} continua publicada i els canvis segueixen desats. {reason}",
   "menu_preview.failed": "No s’ha pogut publicar {menu}. Els canvis segueixen desats. {reason}",
@@ -286,6 +287,7 @@ export const valencianMenuEditor = {
     "Els canvis d’al·lèrgens o dietes de {names} encara no estan en la carta publicada.",
   "menu_preview.extra_portion_precision":
     "La porció guardada de {product} en {list} és de {amount} i supera els {precision} decimals de la unitat.",
+  "menu_preview.failed_late": "No s’ha pogut publicar {menu}. {reason}",
   "menu_preview.failed_kept":
     "No s’ha pogut publicar {menu}. La versió {number} continua publicada i els canvis seguixen guardats. {reason}",
   "menu_preview.failed": "No s’ha pogut publicar {menu}. Els canvis seguixen guardats. {reason}",

@@ -238,9 +238,7 @@ it("pushes the product address only after a successful read", async () => {
   const menu = await openMenu({ getProductEditor: read });
   const push = vi.spyOn(history, "pushState");
   await menu.rowAction('[data-test="edit-product-m-burger"]');
-  await expect
-    .element(page.getByText(codeMessage("connection.failed"), { exact: true }))
-    .toBeVisible();
+  await expect.element(page.getByText("Can't reach the box.", { exact: true })).toBeVisible();
   expect(push).not.toHaveBeenCalled();
   await menu.open();
   await expect.poll(() => location.pathname).toBe(productAddress);
@@ -534,22 +532,24 @@ it.each(["add", "remove", "select"] as const)(
   },
 );
 
-it("leaves the tree available and reports an editor lookup refusal", async () => {
-  const menu = await openMenu({
-    listExtraLists: async () => {
-      throw { code: "connection.failed" };
-    },
-  });
+it("keeps the tree available and retries a failed product lookup under the heading", async () => {
+  const listExtraLists = vi
+    .fn<DashboardApi["listExtraLists"]>()
+    .mockRejectedValueOnce({ code: "connection.failed" })
+    .mockResolvedValue([]);
+  const menu = await openMenu({ listExtraLists });
   await menu.rowAction('[data-test="edit-product-m-burger"]');
-  await expect
-    .poll(
-      () =>
-        menu.root.querySelector<HTMLElementTagNameMap["wt-banner"]>(
-          '[slot="row-refusal"] wt-banner',
-        )?.message,
-    )
-    .toBe(codeMessage("connection.failed"));
+  const retry = page.getByRole("button", { name: "Try again" });
+  await expect.element(retry).toBeVisible();
+  expect(menu.root.querySelector(".heading + [data-first-read-failed]")?.textContent).toContain(
+    "Can't reach the box.",
+  );
   expect(menu.editor()?.open ?? false).toBe(false);
+  expect(menu.row()).toBeTruthy();
+  await userEvent.click(retry);
+  await expect.poll(() => menu.editor()?.open).toBe(true);
+  expect(listExtraLists).toHaveBeenCalledTimes(2);
+  expect(menu.root.querySelector("[data-first-read-failed]")).toBeNull();
 });
 
 it("passes the menus lookups into the editor and can create a related unit", async () => {
@@ -643,8 +643,11 @@ it.each(["saved", "other menu", "Home page"] as const)(
       await expect
         .poll(
           () =>
-            menu.root.querySelector<HTMLElementTagNameMap["wt-banner"]>(".list-refusal wt-banner")
-              ?.message ?? "",
+            menu.root.querySelector<HTMLElementTagNameMap["wt-banner"]>(
+              home
+                ? '[slot="home"] .list-refusal wt-banner'
+                : '[slot="structure"] .list-refusal wt-banner',
+            )?.message ?? "",
         )
         .toContain("Burger");
     }

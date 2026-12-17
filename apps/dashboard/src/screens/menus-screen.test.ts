@@ -8613,6 +8613,23 @@ describe("publishing", () => {
     });
   });
 
+  it("keeps Publish in place on a wide screen when the box refuses it", async () => {
+    await at([1440, 850], "en-GB", async () => {
+      const el = await mountPreview(
+        api({ publishMenu: vi.fn().mockRejectedValue({ code: "server.internal" }) }),
+      );
+      const button = () => inPanel(el, "publish")!.getBoundingClientRect();
+      const before = button();
+      await publish(el);
+      await vi.waitFor(() => expect(q(el, ".heading .form-message")).not.toBeNull());
+      expect(button().left).toBeCloseTo(before.left, 0);
+      expect(button().top).toBeCloseTo(before.top, 0);
+      expect(q(el, ".heading .form-message")!.getBoundingClientRect().top).toBeGreaterThan(
+        button().bottom,
+      );
+    });
+  });
+
   it("says a failed publish left the live version in place and the changes saved", async () => {
     const client = api({
       publishMenu: vi.fn().mockRejectedValue({ code: "server.internal", status: 500 }),
@@ -8774,7 +8791,7 @@ describe("publishing", () => {
       out.reject(OVERTAKEN);
       await vi.waitFor(() =>
         expect(q<HTMLElementTagNameMap["wt-banner"]>(el, ".list-refusal wt-banner")?.message).toBe(
-          "Lunch Menu was not published: version 1 is still live. Your changes are still saved. Version 2, scheduled for 8 Oct 2026, 08:00, must go live first.",
+          "Lunch Menu was not published. Version 2, scheduled for 8 Oct 2026, 08:00, must go live first.",
         ),
       );
     });
@@ -8789,7 +8806,7 @@ describe("publishing", () => {
     out.reject({ code: "server.internal" });
     await vi.waitFor(() =>
       expect(q<HTMLElementTagNameMap["wt-banner"]>(el, ".list-refusal wt-banner")?.message).toBe(
-        `Lunch Menu was not published: version 2 is still live. Your changes are still saved. ${codeMessage("server.internal")}`,
+        `Lunch Menu was not published. ${codeMessage("server.internal")}`,
       ),
     );
   });
@@ -8813,7 +8830,7 @@ describe("publishing", () => {
     stale.reject({ code: "menu.changed_since_preview" });
     await vi.waitFor(() =>
       expect(q<HTMLElementTagNameMap["wt-banner"]>(other, ".list-refusal wt-banner")?.message).toBe(
-        `Lunch Menu was not published: version 2 is still live. Your changes are still saved. ${codeMessage("menu.changed_since_preview")}`,
+        `Lunch Menu was not published. ${codeMessage("menu.changed_since_preview")}`,
       ),
     );
   });

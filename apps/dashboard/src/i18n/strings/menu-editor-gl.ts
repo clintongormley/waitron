@@ -119,6 +119,7 @@ export const galicianMenuEditor = {
   "menu_preview.includers_note":
     "inclúen esta carta. Cada unha mantén a versión actual ata que se publique.",
   "menu_preview.published": "Xa está publicada a versión {number} de {menu}.",
+  "menu_preview.failed_late": "Non se publicou {menu}. {reason}",
   "menu_preview.failed_kept":
     "Non se publicou {menu}. A versión {number} segue publicada. Os cambios seguen gardados. {reason}",
   "menu_preview.failed":

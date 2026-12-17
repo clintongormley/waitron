@@ -492,8 +492,6 @@ Use **Publish now** or **Publish later** in the heading when you are ready. To c
 a waiting publication, find it under **Scheduled versions** below the menu preview. After you
 publish, check the version and publication time in the menu heading.
 
-If **Publish now** fails, you’ll see why in the **Preview** heading, above the buttons.
-
 ## Check the published customer menu {#customer-menu}
 
 In **Customer menu**, choose **Online** to set the address and photo size. Publish the menu from the

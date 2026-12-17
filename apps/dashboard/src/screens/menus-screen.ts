@@ -518,6 +518,7 @@ export class MenusScreen extends LitElement {
   @state() private addingShortcut = false;
 
   readonly #structureRefusal = new MenuStructureRefusal(this);
+  @state() private editFailure: { error: unknown; retry: () => void } | null = null;
   readonly #productEditor = new MenuStructureProductEditor(this, {
     api: () => this.api,
     address: () => this.#structureAddress,
@@ -527,6 +528,9 @@ export class MenusScreen extends LitElement {
     categories: () => this.categories,
     settings: () => this.menuSettings,
     languages: () => this.contentLanguages,
+    failedEdit: (failure) => {
+      this.editFailure = failure;
+    },
     showAddressError: (code) => this.#structureRefusal.productUnavailable(code),
     showError: (message) => {
       if (message === null) this.memberError = null;
@@ -1400,7 +1404,6 @@ export class MenusScreen extends LitElement {
     const menuId = this.menuId!;
     if (this.publishing.has(menuId)) return;
     const name = this.#menuName();
-    const live = this.status;
     const warnings = this.preview?.warnings ?? [];
     this.publishing = new Set([...this.publishing, menuId]);
     this.publishResult = null;
@@ -1420,11 +1423,11 @@ export class MenusScreen extends LitElement {
     this.publishing = new Set([...this.publishing].filter((id) => id !== menuId));
     if (this.menuId !== menuId) {
       if (result.kind !== "published")
-        this.memberError = publishFailure(
-          name,
-          live,
-          result.kind === "stale" ? codeMessage("menu.changed_since_preview") : result.reason,
-        );
+        this.memberError = fill("menu_preview.failed_late", {
+          menu: name,
+          reason:
+            result.kind === "stale" ? codeMessage("menu.changed_since_preview") : result.reason,
+        });
       return;
     }
     this.publishResult = result;
@@ -2080,6 +2083,8 @@ export class MenusScreen extends LitElement {
   }
 
   #retryLoad(): Promise<unknown> {
+    if (this.editFailure && isUnreachableReadError(this.editFailure.error))
+      this.editFailure.retry();
     if (this.menuId === null || !this.#editorConnection) {
       this.#followStatus(true);
       return this.#load();
@@ -2101,11 +2106,15 @@ export class MenusScreen extends LitElement {
     const failure = this.retryingConnection
       ? { error: { code: "connection.failed" } }
       : this.loadError;
-    return failure
-      ? html`<div data-test="load-error">
-          ${dashboardReadNotice(failure.error, () => this.#retryLoad(), t("menus.load_error"))}
-        </div>`
-      : nothing;
+    const edit = this.editFailure;
+    return html`${edit && !(this.#editorConnection && isUnreachableReadError(edit.error)) ? dashboardReadNotice(edit.error, edit.retry, t("products.load_error")) : nothing}
+    ${
+      failure
+        ? html`<div data-test="load-error">
+            ${dashboardReadNotice(failure.error, () => this.#retryLoad(), t("menus.load_error"))}
+          </div>`
+        : nothing
+    }`;
   }
 
   readonly #memberRefusals = new ListRefusalActions(this, '[data-test="menus"], wt-tabs', () => {
@@ -3226,8 +3235,8 @@ export class MenusScreen extends LitElement {
           ? this.#renderPublicationActions(menuId, name)
           : this.#renderReviewAction(),
     })}
-    ${this.#renderLoadState()} ${this.#memberRefusals.render(this.memberError, t("action.close"))}
-    ${this.#structureSave.dropNotice()} ${this.#renderFullMenuEditor(menuId, name)}
+    ${this.#renderLoadState()} ${this.#structureSave.dropNotice()}
+    ${this.#renderFullMenuEditor(menuId, name)}
     ${
       this.view === "structure" && this.#structureSave.draft.structure !== null
         ? this.#structureSave.actions(
@@ -3253,6 +3262,7 @@ export class MenusScreen extends LitElement {
   }
 
   #renderFullMenuEditor(menuId: string, name: string) {
+    const refusal = this.#memberRefusals.render(this.memberError, t("action.close"));
     const previewHref = tabAddress(menuId, "preview");
     const openPreview = (event: MouseEvent) => this.#openTab(event, menuId, "preview");
     return html`${this.#renderClashes(menuId)}
@@ -3279,11 +3289,16 @@ export class MenusScreen extends LitElement {
         }}
       >
         <div slot="structure" @keydown=${this.#keepTabStopAboveUndo}>
-          ${this.#renderStructure()}
+          ${this.view === "structure" ? refusal : nothing} ${this.#renderStructure()}
         </div>
-        <div slot="home" class="home">${this.#renderHome()}</div>
-        <div slot="preview">${this.#renderPreview()}</div>
+        <div slot="home" class="home">
+          ${this.view === "home" ? refusal : nothing}${this.#renderHome()}
+        </div>
+        <div slot="preview">
+          ${this.view === "preview" ? refusal : nothing}${this.#renderPreview()}
+        </div>
         <div slot="customer-menu" class="online-editor">
+          ${this.view === "customer-menu" ? refusal : nothing}
           ${
             this.view === "customer-menu"
               ? renderCustomerOnlineEditor({
