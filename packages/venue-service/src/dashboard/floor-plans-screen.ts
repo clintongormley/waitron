@@ -359,7 +359,7 @@ export class FloorPlansScreen extends LitElement {
   readonly #rename = new ItemAddress(this.#url, "floor-plans", "rename");
   #pendingRename?: Promise<void>;
   blocksNavigation() {
-    return this.#pendingRename ?? false;
+    return this.#pendingRename?.catch(() => {}) ?? false;
   }
 
   private restoreRename() {

@@ -1597,8 +1597,7 @@ Si hay periodos que siguen el conjunto predeterminado, **Hacer predeterminado…
 pasarán al nuevo conjunto y cuáles conservarán el que tienen elegido. Confirma cuando quieras
 aplicar el cambio.
 
-Para comparar dos conjuntos, abre **Renombrar…** desde el menú del conjunto en una pestaña nueva.
-Cierra la ventana para ver la lista en esa pestaña.
+Haz Ctrl-clic en **Renombrar…** en el menú del conjunto (Cmd-clic en un Mac) para cambiar su nombre en una pestaña nueva.
 
 Para eliminar un conjunto, elige **Eliminar…** en su menú. Si algún periodo lo usa, puedes elegir
 otro conjunto o dejar que use el predeterminado. Las mesas se conservan. Confirma con **Eliminar**.

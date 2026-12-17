@@ -2467,23 +2467,37 @@ async function editFloorPlanName(save = async () => {}) {
   return { m, address, field, form };
 }
 
-it("blocks Back while saving a floor plan set name", async () => {
-  const pending = Promise.withResolvers<void>();
-  const save = vi.fn(() => pending.promise);
-  const { m, address, form } = await editFloorPlanName(save);
-  await userEvent.click(form()!.querySelector<HTMLElement>('[data-test="save-set"]')!);
-  await expect.poll(() => save.mock.calls.length).toBe(1);
-  const popped = new Promise<void>((resolve) =>
-    window.addEventListener("popstate", () => resolve(), { once: true }),
-  );
-  history.back();
-  await popped;
-  await expect.poll(() => location.pathname).toBe(address);
-  await m.question.updateComplete;
-  expect(m.question.open).toBe(false);
-  pending.resolve();
-  await expect.poll(() => location.pathname).toBe("/floor-plans");
-});
+it.each(["saved", "refused"])(
+  "blocks Back while saving a floor plan set name (%s)",
+  async (outcome) => {
+    const pending = Promise.withResolvers<void>();
+    const save = vi.fn(() => pending.promise);
+    const { m, address, form, field } = await editFloorPlanName(save);
+    await userEvent.click(form()!.querySelector<HTMLElement>('[data-test="save-set"]')!);
+    await expect.poll(() => save.mock.calls.length).toBe(1);
+    const popped = new Promise<void>((resolve) =>
+      window.addEventListener("popstate", () => resolve(), { once: true }),
+    );
+    history.back();
+    await popped;
+    await expect.poll(() => location.pathname).toBe(address);
+    await m.question.updateComplete;
+    expect(m.question.open).toBe(false);
+    if (outcome === "refused") {
+      pending.reject(new Error("save failed"));
+      await expect.poll(() => m.question.open).toBe(true);
+      await choose(m, "keep");
+      expect(location.pathname).toBe(address);
+      expect(field()?.value).toBe("New lunch");
+      expect(form()?.querySelector("wt-form-actions")?.error).toBe(
+        "Request unsuccessful, please try again.",
+      );
+    } else {
+      pending.resolve();
+      await expect.poll(() => location.pathname).toBe("/floor-plans");
+    }
+  },
+);
 
 it("keeps a floor plan name on Back, discards it and restores the saved name on Forward", async () => {
   const { m, address, field } = await editFloorPlanName();
