@@ -412,22 +412,38 @@ it("fills a short phone and keeps both previews reachable", async () => {
   }
 });
 
-it("shows shared shapes while retrying the photo and keeps the chosen crop", async () => {
-  const root = await mount({ x: 2000, y: 6000, zoom: 180 });
-  el.source = "data:image/png;base64,invalid";
-  await vi.waitFor(() => expect(root.querySelector("[data-first-read-retry]")).not.toBeNull());
-  const NativeImage = Image;
-  vi.spyOn(window, "Image").mockImplementation(function () {
-    const photo = new NativeImage();
-    Object.defineProperty(photo, "src", { value: "", writable: true });
-    return photo;
-  });
-  root.querySelector<HTMLElement>("[data-first-read-retry]")!.click();
-  await vi.waitFor(() => expect(root.querySelector(".read-list-shapes")).not.toBeNull());
-  expect(root.querySelector("[data-first-read-failed]")).toBeNull();
-  expect(root.querySelector("media-photo-preview")!.framing).toEqual({
-    x: 2000,
-    y: 6000,
-    zoom: 180,
-  });
-});
+it.each(["blob:missing", "/media/missing.png"])(
+  "keeps the crop and only waits for the box for a remote photo (%s)",
+  async (source) => {
+    const root = await mount({ x: 2000, y: 6000, zoom: 180 });
+    const NativeImage = Image;
+    vi.spyOn(window, "Image").mockImplementation(function () {
+      const photo = new NativeImage();
+      Object.defineProperty(photo, "src", { value: "", writable: true });
+      return photo;
+    });
+    vi.useFakeTimers();
+    try {
+      el.source = source;
+      await el.updateComplete;
+      root.querySelector("[data-test=frame-image]")!.dispatchEvent(new CustomEvent("photo-error"));
+      await el.updateComplete;
+      root.querySelector<HTMLElement>("[data-first-read-retry]")!.click();
+      await el.updateComplete;
+      await vi.advanceTimersByTimeAsync(5100);
+      await el.updateComplete;
+      expect(root.textContent?.includes("Still waiting for the box")).toBe(
+        source.startsWith("/media/"),
+      );
+      expect(root.querySelector(".frame wt-placeholder")).not.toBeNull();
+    } finally {
+      vi.useRealTimers();
+    }
+    expect(root.querySelector("[data-first-read-failed]")).toBeNull();
+    expect(root.querySelector("media-photo-preview")!.framing).toEqual({
+      x: 2000,
+      y: 6000,
+      zoom: 180,
+    });
+  },
+);

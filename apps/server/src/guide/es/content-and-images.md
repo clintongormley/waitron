@@ -184,10 +184,6 @@ borrosas en la carta para clientes. Para volver a la biblioteca completa despué
 filtrar, selecciona **Borrar búsqueda y filtro**. Si sigues el enlace a un sitio que usa la foto,
 el botón Atrás del navegador recupera la búsqueda, el orden, el filtro y la página que dejaste.
 
-Si no se carga la lista de sitios que usan la foto, elige **Reintentar** en la vista previa o en el
-editor. Puedes seguir cambiando los nombres y el encuadre mientras esperas. En la ventana de
-encuadre, **Reintentar** vuelve a cargar la foto y conserva el recorte.
-
 En la página propia de un producto o de una variante, selecciona el cuadrado junto al nombre y
 después **Elegir imagen** en el panel que se abre, para abrir la misma biblioteca. Sin foto, el
 cuadrado de un producto muestra su color y un lápiz. Una variante sin foto propia muestra la
@@ -205,8 +201,11 @@ Abre el menú **⋮** de la fotografía y elige **Editar** para cambiar un nombr
 variante regional, encuadrar la imagen o reemplazarla. También puedes cambiar nombres regionales
 abriendo la fila de esa variante en **Traducciones**. Puedes abrir **Editar** desde la foto
 a tamaño completo.
-El editor muestra sus dimensiones originales, el nombre de archivo si está registrado y enlaces
-a cada sitio donde se usa. Fíjate en **Subida** para ver cuándo se añadió la foto.
+El editor muestra sus dimensiones originales y el nombre de archivo si está registrado.
+Fíjate en **Subida** para ver cuándo se añadió la foto.
+
+Antes de reemplazar una foto, comprueba dónde más la usas. Si no se carga la lista,
+elige **Reintentar** en el editor para revisarla antes de guardar.
 
 ## Encuadra o reemplaza una foto {#framing}
 

@@ -175,10 +175,6 @@ Use **Show** to find photos you can delete or replace. **Not used** lists photos
 library after a search and filter, select **Clear search and filter**. If you follow a photo's use
 link, your browser's Back button restores the search, sort, filter and page you left.
 
-If the list of places using a photo fails to load, choose **Try again** in the preview or editor.
-You can keep editing the photo's names and framing while you wait. In the framing window,
-**Try again** reloads the photo and keeps your crop.
-
 On a product's or a variant's own page, select the square beside the name, then **Choose image** in
 the panel that opens, to open the same library. With no photo, a product's square shows its colour
 and a pencil. A variant without its own photo shows the main product's photo. In a variant's
@@ -194,8 +190,11 @@ that entry or choose another file.
 Open the photograph's **⋮** menu and choose **Edit** to change a name, including a regional
 version, frame the picture or replace it. You can also change regional names in **Translations**
 by opening that version’s row. You can open **Edit** from the full-size photo too. The editor
-shows its original dimensions, file name if recorded and links to each place that uses it. Check
-**Uploaded** to see how recently the photo was added.
+shows its original dimensions and file name if recorded. Check **Uploaded** to see how recently
+the photo was added.
+
+Before replacing a photo, check where else you use it. If the list fails to load, choose
+**Try again** in the editor so you can check the list before saving.
 
 ## Frame or replace a photo {#framing}
 

@@ -3,7 +3,8 @@ import { customElement, property, state } from "lit/decorators.js";
 import { baseStyles, draftScopeFor, type DraftScope } from "@waitron/ui";
 import { cropRect, DEFAULT_FRAMING, rasterCrop, type ImageFraming } from "../framing.js";
 import { FirstListRead } from "@waitron/ui/src/first-list-read.js";
-import { firstReadNoticeStyles } from "@waitron/ui/src/first-read-notice.js";
+import { readStateCopy } from "@waitron/ui/src/i18n/read-state-strings.js";
+import { firstReadNotice, firstReadNoticeStyles } from "@waitron/ui/src/first-read-notice.js";
 import { currentLocale } from "@waitron/dashboard-kit";
 import { imageReadFailure } from "./image-read-feedback.js";
 import { t } from "./strings.js";
@@ -134,7 +135,12 @@ export class PhotoFramingDialog extends LitElement {
           );
         align-items: start;
       }
+      .frame wt-placeholder {
+        position: absolute;
+        inset: 0;
+      }
       .frame {
+        position: relative;
         width: min(100%, calc(var(--wt-tap-min) * 9.5));
         justify-self: center;
         touch-action: none;
@@ -409,15 +415,19 @@ export class PhotoFramingDialog extends LitElement {
               this.#finishRetry?.();
             }}
           ></media-photo-preview>
+          ${this.#photoRead.view !== "quiet" ? html`<wt-placeholder></wt-placeholder>` : nothing}
+          ${
+            this.#photoRead.view === "waiting" && !this.source.startsWith("blob:")
+              ? firstReadNotice("waiting", readStateCopy(currentLocale()))
+              : nothing
+          }
         </div>
         <div class="controls">
           <p class="instruction" id="framing-instruction">${t("image.framing_instruction")}</p>
           ${
             this.failed
               ? imageReadFailure(undefined, t("image.photo_load_error"), () => this.#retryPhoto())
-              : !this.dimensions
-                ? this.#photoRead.render()
-                : nothing
+              : nothing
           }
           <wt-slider
             name="photo-zoom"
