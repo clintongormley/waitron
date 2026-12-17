@@ -1,3 +1,4 @@
+import { readStateCopy } from "@waitron/ui/src/i18n/read-state-strings.js";
 import type { RetiredFallbackPrepStationsView as PrepStationsView } from "../../test/retired-routing-fixture-types.js";
 import { afterEach, describe, expect, it } from "vitest";
 import { userEvent } from "vitest/browser";
@@ -324,7 +325,7 @@ describe("a pending routing cell choice", () => {
     refresh.reject({ code: "connection.failed" });
     await expect
       .poll(() => screen.shadowRoot!.textContent)
-      .toContain("Prep stations could not be loaded.");
+      .toContain(readStateCopy("en").unreachable);
     // The write succeeded, so the cell keeps showing it until a read replaces the model.
     expect(await shown(screen, "c:drinks", "terrace")).toBe("station:kitchen");
     expect(unload()).toBe(false);

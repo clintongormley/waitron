@@ -1,3 +1,4 @@
+import { readStateCopy } from "@waitron/ui/src/i18n/read-state-strings.js";
 import { expect, it, vi } from "vitest";
 import { userEvent } from "vitest/browser";
 import { setLocale } from "@waitron/dashboard-kit";
@@ -540,7 +541,7 @@ it("shell closes successful Delete before a failed refresh and reports only a lo
   await expect.poll(() => screen.dialog).toBeUndefined();
   await expect
     .poll(() => shell.shadowRoot!.querySelector('[role="alert"]')?.textContent)
-    .toContain("could not be loaded");
+    .toContain(readStateCopy("en").unreachable);
   expect(writes).toEqual(["/management-api/venue-service/departments/d1"]);
   expect(screen.shadowRoot!.querySelector("wt-delete-dialog")).toBeNull();
 });

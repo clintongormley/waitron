@@ -1,3 +1,4 @@
+import { readStateCopy } from "@waitron/ui/src/i18n/read-state-strings.js";
 import { CALENDAR_COLOURS } from "../hours-types.js";
 import type { RetiredFallbackPrepStationsView as PrepStationsView } from "../../test/retired-routing-fixture-types.js";
 import { page, userEvent } from "vitest/browser";
@@ -1704,6 +1705,40 @@ it("guards repeated Enter rename saves while a station write is pending and allo
   expect(updateStation).toHaveBeenLastCalledWith("bar", { name: "Bar" });
 });
 
+it("keeps the heading above the shapes until Try again can load stations", async () => {
+  let reject!: (error: unknown) => void;
+  const pending = new Promise((_, fail) => {
+    reject = fail;
+  });
+  const el = await mount(
+    api({ load: vi.fn().mockReturnValueOnce(pending).mockResolvedValue(view) }),
+  );
+  await expect.poll(() => q(el, ".first-content-read wt-placeholder")).toBeTruthy();
+  expect(q(el, "h1")).toBeTruthy();
+  reject(new Error("offline"));
+  await expect.poll(() => q(el, "[data-first-read-retry]")).toBeTruthy();
+  expect(q(el, "wt-placeholder")).toBeNull();
+  q(el, "[data-first-read-retry]")!.click();
+  await expect
+    .poll(() => stationTable(el)?.querySelector('[data-test="station-menu-bar"]'))
+    .toBeTruthy();
+  expect(q(el, "[data-first-read-failed]")).toBeNull();
+});
+
+it("keeps the routing grid under its retry and leaves tabs available", async () => {
+  history.replaceState(null, "", "/prep-stations/view/routing");
+  const liveData = new LiveData();
+  const load = vi.fn().mockResolvedValue(view);
+  const el = await mount(api({ liveData, load }));
+  load.mockRejectedValueOnce(new Error("offline"));
+  liveData.refresh();
+  await expect.poll(() => q(el, '[slot="routing"] [data-first-read-retry]')).toBeTruthy();
+  expect(await routingGrid(el)).not.toBeNull();
+  expect(q(el, "wt-tabs")!.closest(".read-kept")).toBeNull();
+  q(el, "[data-first-read-retry]")!.click();
+  await expect.poll(() => q(el, "[data-first-read-failed]")).toBeNull();
+});
+
 it("reports an initial routing load failure and recovers when live data refreshes", async () => {
   setLocale("en");
   const liveData = new LiveData();
@@ -1732,7 +1767,7 @@ it("keeps a failed save's message through a later failed refresh and the recover
   load.mockRejectedValue({ code: "connection.failed" });
   liveData.refresh();
   await vi.waitFor(() =>
-    expect(q(el, '[role="alert"]')?.textContent).toContain("could not be loaded"),
+    expect(q(el, '[role="alert"]')?.textContent).toContain(readStateCopy("en").unreachable),
   );
   await saveDefault(el, "terrace");
   const cell = gridCombo((await routingGrid(el))!, "all", "every")!;
@@ -1922,11 +1957,20 @@ it("routing recovery clears a read failure and retains an action refusal", async
   load.mockRejectedValue(new Error("offline"));
   liveData.invalidate([{ type: "categories" }]);
   await settle(el);
-  expect(el.shadowRoot!.textContent).toContain("Prep stations could not be loaded.");
+  expect(q(el, "[data-first-read-failed]")?.textContent).toContain(
+    "Prep stations could not be loaded.",
+  );
+  const panel = q(el, "[data-first-read-failed]")!;
+  expect(q(el, '[data-test="new-station"]')!.getBoundingClientRect().bottom).toBeLessThanOrEqual(
+    panel.getBoundingClientRect().top,
+  );
+  expect(stationRow(el, "bar").getBoundingClientRect().top).toBeGreaterThan(
+    panel.getBoundingClientRect().bottom,
+  );
   load.mockResolvedValue(view);
   liveData.invalidate([{ type: "categories" }]);
   await settle(el);
-  expect(el.shadowRoot!.textContent).not.toContain("Prep stations could not be loaded.");
+  expect(q(el, "[data-first-read-failed]")).toBeNull();
   q(el, '[data-test="new-station"]')!.click();
   await settle(el);
   const name = editorQ<WtInput>(el, 'wt-input[name="stationName"]');
@@ -2752,7 +2796,7 @@ it("renames from Stations without submitting timing settings and closes before a
   await settle(el);
   expect(a.updateStation).toHaveBeenCalledWith("upstairs", { name: "Cold kitchen" });
   expect(q(el, '[data-test="station-editor"]')).toBeNull();
-  expect(q(el, '[role="alert"]')!.textContent).toContain("could not be loaded");
+  expect(q(el, '[role="alert"]')!.textContent).toContain(readStateCopy("en").unreachable);
 });
 it("keeps a refused station name editable, marks duplicates and validates a corrected blank locally", async () => {
   const { el, a } = await mountToday(withUpstairs({ open: true, why: "open" }), {
@@ -3158,7 +3202,9 @@ it("the station editor closes after the write succeeds even if its following ref
   await pickPrinters(el, ["next"]);
   editorSave(el).click();
   await vi.waitFor(() =>
-    expect(el.shadowRoot!.textContent).toContain("Prep stations could not be loaded."),
+    expect(q(el, "[data-first-read-failed]")?.textContent).toContain(
+      "Prep stations could not be loaded.",
+    ),
   );
   expect(printersOf(el)).toBeNull();
   expect(el.shadowRoot!.textContent).not.toContain("The change could not be saved.");
@@ -4541,7 +4587,7 @@ describe("Routing grid", () => {
       await gridOf(el).updateComplete;
     };
     await reread("fails");
-    expect(pageAlert()).toContain("could not be loaded");
+    expect(pageAlert()).toContain(readStateCopy("en").unreachable);
     await reread("succeeds");
     expect(pageAlert()).toBe("");
 
@@ -4552,7 +4598,7 @@ describe("Routing grid", () => {
       expect(cellCombo(el, "c:drinks", "terrace").error).toBe("The change could not be saved."),
     );
     await reread("fails");
-    expect(pageAlert()).toContain("could not be loaded");
+    expect(pageAlert()).toContain(readStateCopy("en").unreachable);
     expect(formActions(el).error).toBe("Drinks, Terrace: The change could not be saved.");
     await reread("succeeds");
     expect(pageAlert()).toBe("");
@@ -6269,7 +6315,7 @@ describe("A773 station policy: the pass coverage warning", () => {
     load.mockRejectedValueOnce({ code: "connection.failed" });
     liveData.invalidate([{ type: "routing_cells" }]);
     await vi.waitFor(() =>
-      expect(q(el, '[role="alert"]')?.textContent).toContain("could not be loaded"),
+      expect(q(el, '[role="alert"]')?.textContent).toContain(readStateCopy("en").unreachable),
     );
     expect(lines(el)).toEqual([failed]);
     liveData.invalidate([{ type: "routing_cells" }]);

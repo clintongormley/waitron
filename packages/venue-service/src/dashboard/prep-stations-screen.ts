@@ -1,3 +1,5 @@
+import { FirstListRead } from "@waitron/ui/src/first-list-read.js";
+import { firstReadNotice, firstReadNoticeStyles } from "@waitron/ui/src/first-read-notice.js";
 import {
   routingPreviewTable,
   routingPreviewStyles,
@@ -7,6 +9,7 @@ import {
 } from "./routing-preview.js";
 import {
   QueryController,
+  readFailure,
   codeOf,
   currentLocale,
   isUnreachableReadError,
@@ -132,6 +135,8 @@ export class PrepStationsScreen extends LitElement {
   static override styles = [
     ListRefusalActions.styles,
     baseStyles,
+    FirstListRead.styles,
+    firstReadNoticeStyles,
     routingPreviewStyles,
     pageTitleStyles,
     css`
@@ -169,6 +174,9 @@ export class PrepStationsScreen extends LitElement {
       .error {
         color: var(--wt-color-danger);
       }
+      [slot] > [data-first-read-failed] {
+        margin-bottom: var(--wt-space-3);
+      }
       .warning {
         color: var(--wt-color-warning);
       }
@@ -180,8 +188,11 @@ export class PrepStationsScreen extends LitElement {
   @property({ attribute: false }) api!: PrepStationsApi;
   @state() private view?: PrepStationsView;
   @state() private error = "";
-  /** Whether `error` is a read's failure, the only message a read's success may clear. */
-  #readErrorShown = false;
+  readonly #firstRead = new FirstListRead(
+    this,
+    () => !this.view && !this.#queries.failing("routing"),
+    { locale: currentLocale },
+  );
   @state() private busy = false;
   @state() private stationAction?: StationAction;
   @state() private tab: PrepTab = "stations";
@@ -258,7 +269,7 @@ export class PrepStationsScreen extends LitElement {
     }
     const station = this.view?.stations.find((each) => each.active && each.id === id);
     if (station && !this.stationEdit) {
-      this.#showError("");
+      this.error = "";
       this.#editStation(station);
       this.#linkedEdit = this.stationEdit!.token;
     } else {
@@ -284,10 +295,7 @@ export class PrepStationsScreen extends LitElement {
   readonly #queries = new QueryController(
     this,
     () => this.api.liveData,
-    () => this.#showReadError(t("prep.load_error")),
-    () => {
-      if (this.#readErrorShown) this.#showError("");
-    },
+    () => {},
   );
   @state() private passCoverage: PassCoverageGap[] = [];
   @state() private passCoverageFailed = false;
@@ -383,14 +391,6 @@ export class PrepStationsScreen extends LitElement {
   }
 
   #loaded = false;
-  #showError(message: string, fromRead = false): void {
-    this.error = message;
-    this.#readErrorShown = fromRead;
-  }
-  /** A read's failure never replaces an action's message. */
-  #showReadError(message: string): void {
-    if (this.error === "" || this.#readErrorShown) this.#showError(message, true);
-  }
   protected override willUpdate(changed: PropertyValues<this>) {
     if (!this.isConnected) return;
     if (
@@ -568,7 +568,7 @@ export class PrepStationsScreen extends LitElement {
         },
       );
     } catch {
-      this.#showReadError(t("prep.load_error"));
+      // QueryController keeps the failure for both tabs.
     }
   }
   #stationName(id: string): string {
@@ -627,7 +627,7 @@ export class PrepStationsScreen extends LitElement {
   /** A product's own choice, or one that moves nothing, is saved at once; otherwise its preview asks first. */
   async #preview(change: RoutingChange, save: () => Promise<unknown>, isCurrent: () => boolean) {
     this.busy = true;
-    this.#showError("");
+    this.error = "";
     let moves: RoutingMove[];
     try {
       moves = await this.api.preview(change);
@@ -848,7 +848,7 @@ export class PrepStationsScreen extends LitElement {
       if (edit.station.id && codeOf(error) === "station.not_found") {
         this.#stationGone(edit.station.id);
         this.stationEditBusy = false;
-        this.#showError(t("prep.station_not_found"));
+        this.error = t("prep.station_not_found");
         void this.#load({ coverage: true });
         return;
       }
@@ -928,7 +928,7 @@ export class PrepStationsScreen extends LitElement {
   }
   #openStation() {
     const printerIds = this.#printersOnEveryStation();
-    this.#showError("");
+    this.error = "";
     this.#openStationEditor(
       {
         id: "",
@@ -1088,7 +1088,7 @@ export class PrepStationsScreen extends LitElement {
         return;
       if (codeOf(error) === "station.not_found") {
         this.#stationGone(id);
-        this.#showError(t("prep.station_not_found"));
+        this.error = t("prep.station_not_found");
         void this.#load({ coverage: true });
       } else {
         this.stationAction = {
@@ -1324,6 +1324,17 @@ export class PrepStationsScreen extends LitElement {
   }
   override render() {
     if (!this.isConnected) return nothing;
+    const failed = this.#queries.failure("routing");
+    const failure = failed && readFailure(failed.error, t("prep.load_error"), "");
+    const retry = () => this.#load();
+    const panel = failure
+      ? firstReadNotice(
+          failure.unreachable ? "unreachable" : { failed: failure.message },
+          readStateCopy(currentLocale()),
+          retry,
+          true,
+        )
+      : nothing;
     const source = this.view;
     const view = source && {
       ...source,
@@ -1369,6 +1380,7 @@ export class PrepStationsScreen extends LitElement {
                     </div>`
               }
               <div slot="stations">
+                ${this.tab === "stations" ? panel : nothing}
                 <prep-station-table
                   .stations=${view.stations}
                   .disabled=${this.busy}
@@ -1392,6 +1404,7 @@ export class PrepStationsScreen extends LitElement {
                 >
               </div>
               <div slot="routing">
+                ${this.tab === "routing" ? panel : nothing}
                 ${
                   view.routing.defaultStationId === null
                     ? html`<p data-test="default-repair">
@@ -1412,7 +1425,9 @@ export class PrepStationsScreen extends LitElement {
                 ></venue-routing-grid>
               </div>
             </wt-tabs>`
-          : nothing
+          : failure
+            ? panel
+            : this.#firstRead.render()
       }${this.error ? html`<p class="error" role="alert">${this.error}</p>` : nothing}${this.#previewDialog()}${this.#stationActionDialog()}${this.#stationEditor()}`;
   }
 }

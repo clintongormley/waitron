@@ -126,7 +126,7 @@ it("a successful editor write followed by a failed refresh closes and reports on
   );
   await expect.poll(() => shell.shadowRoot!.querySelector("department-edit-dialog")).toBeNull();
   await expect
-    .poll(() => shell.shadowRoot!.querySelector('[role="alert"]')?.textContent)
+    .poll(() => shell.shadowRoot!.querySelector('[role="alert"]')?.textContent?.trim())
     .toBe("The venue configuration could not be loaded.");
   expect(shell.shadowRoot!.querySelector("departments-list")).not.toBeNull();
 });
