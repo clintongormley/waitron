@@ -4937,6 +4937,28 @@ describe("till-app logout while a request is waiting for the server", () => {
     expect(api.listCounterWaiting).toHaveBeenCalledTimes(waitingReads);
   });
 
+  it("continues to collection after sending an order saved as pay-first", async () => {
+    let answer!: () => void;
+    const { el } = await mountApp({
+      parkOrder: vi.fn().mockResolvedValue({ serviceMode: "prepay" }),
+      placeOrder: vi.fn(() => new Promise<void>((resolve) => (answer = resolve))),
+    });
+    const c = await toCounter(el);
+    c.store.addProduct(c.products[0]!, "1");
+    emit(c, "place-order");
+    await flush(el);
+    expect(api.parkOrder).toHaveBeenCalledOnce();
+    expect(api.placeOrder).toHaveBeenCalledOnce();
+    const foot = c.shadowRoot!.querySelector("till-tender-pay")!.shadowRoot!;
+    expect(
+      foot.querySelector('[data-foot="send"]')!.shadowRoot!.querySelector("wt-spinner"),
+    ).toBeVisible();
+    answer();
+    await flush(el);
+    expect(c.orderFlow).toBe("ticket_then_pay");
+    expect(c.stage).toBe("collect");
+  });
+
   it("does not reload the waiting list for a place answered after sign-out", async () => {
     let answer!: () => void;
     const { el } = await mountApp({

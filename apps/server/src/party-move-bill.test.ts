@@ -1087,7 +1087,7 @@ describe("the service area of a moved bill", () => {
     const placed = await placedCounterOrder("Tarta");
     const linesBefore = await lineRows(placed);
     const before = await inTx(v, (tx) => VENUE_SERVICE.findOrderContext(tx, placed));
-    expect(before!.serviceMode).toBe("prepay");
+    expect(before!.serviceMode).toBe("ticket_then_pay");
     expect(before!.departmentId).not.toBe(diningRoomDepartment);
 
     const result = await move(placed, { tableId: table });

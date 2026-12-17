@@ -57,7 +57,7 @@ function mount(over: Partial<TillCounterScreen> = {}) {
   });
 }
 
-it("draws the basket total on the prepay foot with no Send", async () => {
+it("offers a smaller unpaid Send before the primary Pay total on a pay-first counter", async () => {
   const { el } = await mount();
   expect(el.shadowRoot!.querySelector("till-menu-browser")).not.toBeNull();
   expect(el.shadowRoot!.querySelector("till-basket")).not.toBeNull();
@@ -66,8 +66,47 @@ it("draws the basket total on the prepay foot with no Send", async () => {
   const pay = tender.shadowRoot!.querySelector('[data-foot="pay"]');
   expect(pay?.textContent).toContain("7,80");
   expect(pay?.getAttribute("variant")).toBe("primary");
-  expect(tender.shadowRoot!.querySelector('[data-foot="send"]')).toBeNull();
+  const send = tender.shadowRoot!.querySelector<HTMLElement>('[data-foot="send"]')!;
+  expect(send).toBeVisible();
+  expect(send.textContent?.trim()).toBe(t("action.send"));
+  expect(send.getAttribute("variant")).toBe("secondary");
+  expect(send.getBoundingClientRect().left).toBeLessThan(pay!.getBoundingClientRect().left);
+  expect(pay!.getBoundingClientRect().width / send.getBoundingClientRect().width).toBeCloseTo(
+    1.3,
+    1,
+  );
+  const placed = vi.fn();
+  el.addEventListener("place-order", placed);
+  await userEvent.click(send);
+  expect(placed).toHaveBeenCalledOnce();
   expect(el.shadowRoot!.querySelector("till-card-grid")).toBeNull();
+});
+
+it("keeps Send secondary beside the usual free order controls on a pay-first counter", async () => {
+  const store = new WorkingOrderStore();
+  store.addProduct({ ...dish, unitPrice: "0.00" }, "1");
+  const { el } = await mount({ store, takesCash: true });
+  const tender = el.shadowRoot!.querySelector("till-tender-pay")!;
+  await tender.updateComplete;
+  expect(tender.shadowRoot!.querySelector(".pay")).toBeVisible();
+  const send = tender.shadowRoot!.querySelector('[data-foot="send"]')!;
+  expect(send.getAttribute("variant")).toBe("secondary");
+  expect(send.textContent?.trim()).toBe(t("action.send"));
+});
+
+it("keeps Send and its count primary on a pay-later counter", async () => {
+  const { el } = await mount({ orderFlow: "ticket_then_pay", wide: true });
+  const tender = el.shadowRoot!.querySelector("till-tender-pay")!;
+  await tender.updateComplete;
+  const pay = tender.shadowRoot!.querySelector('[data-foot="pay"]')!;
+  const send = tender.shadowRoot!.querySelector('[data-foot="send"]')!;
+  expect(pay.getAttribute("variant")).toBe("secondary");
+  expect(send.getAttribute("variant")).toBe("primary");
+  expect(send.textContent?.trim()).toBe(t("table.foot_send").replace("{n}", "1"));
+  expect(send.getBoundingClientRect().width / pay.getBoundingClientRect().width).toBeCloseTo(
+    1.3,
+    1,
+  );
 });
 
 it("shows a waiting order when no order is held, and removes the lists when both are empty", async () => {
@@ -90,7 +129,7 @@ it("shows a waiting order when no order is held, and removes the lists when both
   expect(floor.querySelector("till-held-orders")).toBeNull();
 });
 
-it("shows the remaining amount and blocks Pay while its request is busy", async () => {
+it("keeps Send out after part payment, shows the remaining amount and blocks Pay while busy", async () => {
   const { el } = await mount({ payRest: "7.80" });
   const tender = el.shadowRoot!.querySelector("till-tender-pay")!;
   await tender.updateComplete;
@@ -98,6 +137,7 @@ it("shows the remaining amount and blocks Pay while its request is busy", async 
   expect(el.shadowRoot!.querySelector("[data-counter-bill-payments]")!.textContent).toContain(
     "7,80",
   );
+  expect(tender.shadowRoot!.querySelector('[data-foot="send"]')).toBeNull();
   expect(button).not.toBeNull();
   const seen = vi.fn();
   el.addEventListener("counter-bill-pay", seen);
@@ -110,6 +150,20 @@ it("shows the remaining amount and blocks Pay while its request is busy", async 
   await el.updateComplete;
   await (button as HTMLElement & { updateComplete: Promise<unknown> }).updateComplete;
   expect(button!.shadowRoot!.querySelector<HTMLButtonElement>("button")!.disabled).toBe(true);
+});
+
+it("keeps Send available for new dishes on a pay-later round with a balance", async () => {
+  const { el } = await mount({
+    payRest: "2.80",
+    orderFlow: "ticket_then_pay",
+    stage: "collect",
+    roundNumber: 11,
+  });
+  const tender = el.shadowRoot!.querySelector("till-tender-pay")!;
+  await tender.updateComplete;
+  const send = tender.shadowRoot!.querySelector('[data-foot="send"]')!;
+  expect(send).toBeVisible();
+  expect(send.shadowRoot!.querySelector("button")).toBeEnabled();
 });
 
 it("keeps Pay available while a partly paid order's balance loads", async () => {

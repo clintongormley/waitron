@@ -14,7 +14,7 @@ import {
 import { VENUE_SERVICE } from "./modules.js";
 import { paysAfterSending } from "./working-order-context.js";
 
-/** A Counter order (no party) sent to the kitchen, in a zone that takes payment after sending. */
+/** A Counter order (no party) sent to the kitchen, marked for payment after sending. */
 export async function sentUnpaidCounterOrder(
   tx: Transaction,
   id: string,

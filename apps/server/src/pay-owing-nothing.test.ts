@@ -447,9 +447,10 @@ describe("other ways a bill owing nothing is paid", () => {
   it.each(["cash", "card"] as const)(
     "collects a presented counter order given away before it was presented, by %s",
     async (method) => {
-      const id = await presentedGivenAway();
-
       const numbers = readyNumberCount();
+      const id = await presentedGivenAway();
+      expect(readyNumberCount()).toBe(numbers + 1);
+
       const answer = await send(
         venue.app,
         venue.cookie,

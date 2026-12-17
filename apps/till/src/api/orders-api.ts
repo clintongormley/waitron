@@ -87,7 +87,7 @@ export interface CounterWaitingOrder {
   total: string;
   counts: OrderStateCounts;
   canHandOver: boolean;
-  /** A placed order's own service mode, frozen when it was opened, or `prepay` when it has none;
+  /** A placed order's own service mode, or `prepay` when it has none;
    * null on a settled one. */
   serviceMode: OrderFlow | "table_tab" | null;
   /** Only on a placed order whose invoice is issued: its number ("A/12"). */

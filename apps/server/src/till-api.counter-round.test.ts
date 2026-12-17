@@ -312,12 +312,26 @@ it.each([
   },
 );
 
+it("accepts another round after sending unpaid at a pay-first counter", async () => {
+  const { venue, id } = await sentOrder("prepay");
+  expect((await readPlaced(venue, id)).json.canAddRound).toBe(true);
+  const added = await postRound(venue, id, await roundRequest(venue, id));
+  expect(added.status).toBe(200);
+  expect(await orderLines(venue, id)).toHaveLength(3);
+});
+
 it.each([
   ["prepay", "bill.pay_before_send"],
   [null, "bill.pay_before_send"],
   ["issued receipt", "meal_end.already_issued"],
 ])("keeps a placed pay-first Counter order (%s) out of the round flow", async (mode, code) => {
   const { venue, id } = await sentOrder("prepay");
+  if (mode === "prepay") {
+    await venue.db
+      .update(workingOrders)
+      .set({ serviceMode: "prepay" })
+      .where(eq(workingOrders.id, id));
+  }
   if (mode === null) {
     await venue.db
       .update(workingOrders)

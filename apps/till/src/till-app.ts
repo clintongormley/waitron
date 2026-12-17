@@ -1793,7 +1793,6 @@ export class TillApp extends LitElement {
   @state() private splitRowsUnread: SplitRefusal | null = null;
   /** Rows and their press revision. "failed" means there is no answer to keep. */
   @state() private splitRead: SplitSources | "failed" | null = null;
-  /** Defaults to prepay, so an unresolved boot never shows the Place/Collect controls. */
   @state() private orderFlow: OrderFlow = "prepay";
   @state() private onboardingIntent?: TillInfo["onboardingIntent"];
   /** Defaults to `"none"`, so an unresolved boot never shows the integrated-card controls. */
@@ -1810,7 +1809,6 @@ export class TillApp extends LitElement {
   @state() private otherCardMachines: NonNullable<TillInfo["otherCardMachines"]> = [];
   @state() private activeReaders: TillActiveReader[] = [];
   @state() private defaultReaderId?: string;
-  /** Where the current basket sits in an order-then-collect flow; unused under prepay. */
   @state() private stage: "order" | "collect" = "order";
   /** The lines of the stored order last loaded into the basket, as the server lists them; null
    * before any load, or when they could not be read. */
@@ -3527,7 +3525,6 @@ export class TillApp extends LitElement {
     stage: () => this.stage,
     submitting: () => this.submitting,
     counterService: () => this.counterService,
-    collectFlow: () => this.collectFlow,
     fullInvoices: () => this.fullInvoices,
     products: () => this.products,
     capabilities: () => this.capabilities,
@@ -6769,6 +6766,7 @@ export class TillApp extends LitElement {
         .paymentWindow=${counterPaymentWindow(this.#store.id, this.counterWaiting, this.#counterStoredInvoice, this.stage === "collect")}
         .busy=${this.submitting || this.placing || this.#invoiceRecipient.reading}
         .sendingTender=${this.sendingTender}
+        .placing=${this.placing}
         .payHeld=${this.basketHeld}
         .payRest=${this.#basketPaidInPart()?.outstanding ?? null}
         .overpaidBalance=${this.#counterBillBalance.balanceFor(this.#basketPaidInPart())}

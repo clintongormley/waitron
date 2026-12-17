@@ -1337,7 +1337,7 @@ export function orderInZones(orderId: SQL, zoneIds: readonly string[]): SQL {
     where wz.id = ${orderId} and wz.zone_id is not null${outside})`;
 }
 
-/** Each named order's frozen service mode, read at once; an order with no context is absent. */
+/** Each named order's stored service mode, read at once; an order with no context is absent. */
 export async function findOrderServiceModes(
   tx: Transaction,
   workingOrderIds: readonly string[],

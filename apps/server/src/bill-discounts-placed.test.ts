@@ -332,13 +332,13 @@ describe("a Counter order placed in a pay-after-sending zone keeps its discount 
   });
 });
 
-describe("a placed order outside a pay-after-sending zone files the 10% it holds", () => {
+describe("a sent order from a pay-first counter files the 10% it holds", () => {
   async function placedPrepayOrder(): Promise<string> {
     const id = await parked(prepayZone);
     await place(id);
     await tenPercentHeldOn(id);
     expect(await statusOf(venue, id)).toBe("placed");
-    expect(serviceModeOf(id)).toBe("prepay");
+    expect(serviceModeOf(id)).toBe("ticket_then_pay");
     return id;
   }
 

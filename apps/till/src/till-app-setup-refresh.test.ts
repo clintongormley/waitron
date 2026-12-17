@@ -456,18 +456,18 @@ describe("A768 the till follows the venue's setup revision", () => {
 
   it("updates the payment controls without dropping the dishes in an unsaved counter basket", async () => {
     const { el, counter, send } = await counterBasket();
-    expect(send()).not.toBeNull();
+    expect(send()).toHaveAttribute("variant", "primary");
     expect(counter.store.lines.map((line) => line.product.name)).toEqual(["Beer"]);
 
     changeToPrepay();
     await poll(el);
 
-    expect(send()).toBeNull();
+    expect(send()).toHaveAttribute("variant", "secondary");
     expect(counter.store.lines.map((line) => line.product.name)).toEqual(["Beer"]);
   });
 
-  it("uses the mode recorded by first save before sending an order", async () => {
-    const placeOrder = vi.fn().mockResolvedValue(undefined);
+  it("keeps the first save’s payment preference when Send is refused", async () => {
+    const placeOrder = vi.fn().mockRejectedValue({ code: "place.refused" });
     const parkOrder = vi.fn(async ({ id }) => ({ id, orderNumber: 1, serviceMode: "prepay" }));
     const { el, counter, send } = await counterBasket({
       parkOrder,
@@ -476,7 +476,7 @@ describe("A768 the till follows the venue's setup revision", () => {
       setOrderReceiptLanguage: vi.fn().mockResolvedValue({ revision: 1 }),
       askSaleDeadEnds: vi.fn().mockResolvedValue({ sends: true, deadEnds: [], stations: [] }),
     });
-    expect(send()).not.toBeNull();
+    expect(send()).toHaveAttribute("variant", "primary");
 
     emit(counter, "choose-receipt-language");
     await flush(el);
@@ -491,8 +491,8 @@ describe("A768 the till follows the venue's setup revision", () => {
     await flush(el);
 
     expect(parkOrder).toHaveBeenCalledOnce();
-    expect(placeOrder).not.toHaveBeenCalled();
-    expect(send()).toBeNull();
+    expect(placeOrder).toHaveBeenCalledExactlyOnceWith(counter.store.id, null);
+    expect(send()).toHaveAttribute("variant", "secondary");
     expect(counter.store.persisted).toBe(true);
     expect(api.setOrderReceiptLanguage).toHaveBeenCalledWith(counter.store.id, {
       expectedEdit: null,
@@ -507,7 +507,7 @@ describe("A768 the till follows the venue's setup revision", () => {
     await startCounterBasket(el);
     counter.store.addProduct(counter.products[0]!, "1");
     await flush(el);
-    expect(send()).not.toBeNull();
+    expect(send()).toHaveAttribute("variant", "primary");
   });
 
   it("applies the polled flow after a refused tender finishes", async () => {
@@ -524,7 +524,7 @@ describe("A768 the till follows the venue's setup revision", () => {
       getDeviceZones: vi.fn().mockResolvedValue(deviceZonesFor(prepay)),
       listDefaultZoneOffers: vi.fn().mockResolvedValue(prepay),
     });
-    expect(send()).toBeNull();
+    expect(send()).toHaveAttribute("variant", "secondary");
     emit(counter, "confirm-payment", { method: "cash", amount: "5" });
     await flush(el);
     expect(recordSale).toHaveBeenCalledOnce();
@@ -532,11 +532,11 @@ describe("A768 the till follows the venue's setup revision", () => {
     const collection = counterMenu("ticket_then_pay");
     api.getDeviceZones.mockResolvedValue({ ...deviceZonesFor(collection), snapshot: "collection" });
     await poll(el);
-    expect(send()).toBeNull();
+    expect(send()).toHaveAttribute("variant", "secondary");
 
     refuse({ code: "cash.insufficient" });
     await flush(el);
-    expect(send()).not.toBeNull();
+    expect(send()).toHaveAttribute("variant", "primary");
     expect(counter.store.lines.map((line) => line.product.name)).toEqual(["Beer"]);
   });
 
@@ -572,7 +572,7 @@ describe("A768 the till follows the venue's setup revision", () => {
         capabilities: ["integrated-card-payment"],
       }),
     });
-    expect(send()).not.toBeNull();
+    expect(send()).toHaveAttribute("variant", "primary");
     emit(counter, "collect-card", { readerId: "reader-2" });
     await flush(el);
     expect(pay).toHaveBeenCalledOnce();
@@ -587,7 +587,7 @@ describe("A768 the till follows the venue's setup revision", () => {
     await flush(el);
 
     expect(counter.store.persisted).toBe(true);
-    expect(send()).toBeNull();
+    expect(send()).toHaveAttribute("variant", "secondary");
     expect(counter.store.lines.map((line) => line.product.name)).toEqual(["Beer"]);
   });
 

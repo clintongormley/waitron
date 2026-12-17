@@ -197,6 +197,7 @@ export class TillCounterScreen extends LitElement {
   @property({ attribute: false }) selectedFilters: MenuFilters = EMPTY_MENU_FILTERS;
   /** A sale or order is being sent: the visible half of the app's guard against a second send. */
   @property({ type: Boolean }) busy = false;
+  @property({ type: Boolean }) placing = false;
   @property({ attribute: false }) sendingTender: "cash" | "card" | "pay" | null = null;
   /** Holds payment: a basket line must be resolved first, or the retrieved order has a payment on it. */
   @property({ type: Boolean }) payHeld = false;
@@ -748,12 +749,8 @@ export class TillCounterScreen extends LitElement {
           ).flat();
     const draftItems = newOrderItems(draftLines);
     const sentUnread = roundLabel !== undefined && this.store.editsHeldFor === "unread";
-    const sendCount =
-      this.#editsDraft && this.orderFlow === "ticket_then_pay"
-        ? sentUnread
-          ? 0
-          : draftItems
-        : null;
+    const canSend = this.#editsDraft && (this.orderFlow !== "prepay" || this.payRest === null);
+    const sendCount = canSend ? (sentUnread ? 0 : draftItems) : null;
     const narrow = !this.wide;
     const menuUp = narrow && this.menuOpen && this.#editsDraft;
     const menuAmount =
@@ -913,6 +910,7 @@ export class TillCounterScreen extends LitElement {
                 sendCount,
                 round: roundLabel !== undefined,
                 busy: this.busy || this.orderInFlight,
+                sendLoading: this.placing,
                 openMenu: narrow && this.#editsDraft ? () => void this.#showMenu(true) : undefined,
                 message: this.#refusals.lines,
               }}

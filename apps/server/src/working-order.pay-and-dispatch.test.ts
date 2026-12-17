@@ -49,6 +49,9 @@ import { planVenue } from "@waitron/provisioning";
 import type { VenueResult } from "@waitron/provisioning";
 import { BILL_CANCELLED_REASON } from "@waitron/adjustments";
 import {
+  devices,
+  floorZones,
+  printJobs,
   diningTables,
   nowIso,
   orderAmendments,
@@ -102,7 +105,7 @@ describe("counter handover timing", () => {
     expect(paysAfterSending("ticket_then_pay")).toBe(true);
   });
 
-  it("uses prepay when an order has no frozen service mode", () => {
+  it("uses prepay when an order has no stored service mode", () => {
     expect(paysAfterSending(undefined)).toBe(false);
     expect(paysAfterSending("ticket_then_pay")).toBe(true);
   });
@@ -1417,7 +1420,7 @@ describe("placing and cancelling an order (amendment log)", () => {
     expect(await ticketStateOf(id)).toBe("queued");
   });
 
-  it("placing never files an invoice even when handed a retired frozen mode", async () => {
+  it("placing a bill stored as pay-later sends the dish without issuing an invoice", async () => {
     const { cfg, coffee, zoneId } = await setupVenue();
     const id = randomUUID();
     await parkOrder({ db: suite.db }, cfg, {
@@ -2071,6 +2074,56 @@ describe("prepare & collect — zone payment timing", () => {
     expect(await fiscalRecordCount(id)).toBe(1);
     expect(await tendersFor(id)).toEqual([{ method: "cash", amount: "1.50" }]); // one settlement
     expect(await outstanding()).toEqual([]);
+  });
+
+  it("sends once on a pay-first counter and takes payment later for that bill alone", async () => {
+    const { cfg, coffee, zoneId } = await modeVenue("prepay");
+    const deps = { admission: testTradingAdmission(), db: suite.db, backend, clock };
+    const park = async () => {
+      const id = randomUUID();
+      await parkOrder({ db: suite.db }, cfg, {
+        id,
+        zoneId,
+        lines: [{ menuItemId: coffee.menuItemId, quantity: "1" }],
+      });
+      return id;
+    };
+    const printerId = await kitchenPrinter();
+    await suite.db
+      .update(devices)
+      .set({ receiptPrinterId: printerId })
+      .where(eq(devices.id, cfg.origin.deviceId));
+    await suite.db
+      .update(floorZones)
+      .set({ collectionNumber: "numbered" })
+      .where(eq(floorZones.id, zoneId));
+    const slips = () =>
+      suite.db
+        .select({ id: printJobs.id })
+        .from(printJobs)
+        .where(eq(printJobs.printoutKind, "collection_ticket"));
+    const id = await park();
+    const send = () => placeOrder(deps, cfg, id, OPERATOR);
+    await send();
+    const items = await ticketItemIdsFor(id);
+    expect(items).toHaveLength(1);
+    const numbers = await slips();
+    expect(numbers).toHaveLength(1);
+    await send();
+    expect(await saleCount(id)).toBe(0);
+    const mode = async (bill: string) =>
+      (
+        await suite.db
+          .select({ mode: workingOrders.serviceMode })
+          .from(workingOrders)
+          .where(eq(workingOrders.id, bill))
+      )[0]!.mode;
+    expect(await mode(id)).toBe("ticket_then_pay");
+    expect(await mode(await park())).toBe("prepay");
+    await paySavedBillInCash(deps, cfg, await paymentOperator(cfg), id, "1.50");
+    expect(await saleCount(id)).toBe(1);
+    expect(await ticketItemIdsFor(id)).toEqual(items);
+    expect(await slips()).toEqual(numbers);
   });
 
   // MODE T (ticket_then_pay): at PLACE no fiscal doc, open → placed; at COLLECT `recordSale` immediate

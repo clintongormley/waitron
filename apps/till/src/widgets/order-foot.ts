@@ -15,6 +15,8 @@ export interface OrderFoot {
   readonly payAmountPending?: boolean;
   readonly payDisabled?: boolean;
   readonly payPrimary?: boolean;
+  /** Keep Send secondary without a count, before Pay when both are shown. */
+  readonly preferPay?: boolean;
   /** Draws Pay greyed out but still tappable, so the screen can say why it cannot be paid now. */
   readonly payUnavailable?: boolean;
   readonly payLoading?: boolean;
@@ -43,6 +45,7 @@ export interface CounterFoot {
   readonly amount: string | null;
   readonly sendCount: number | null;
   readonly round?: boolean;
+  readonly sendLoading?: boolean;
   readonly busy: boolean;
   readonly openMenu?: (() => void) | undefined;
   /** The app's refusals: in the foot bar above its buttons, or above whatever else is drawn. */
@@ -87,7 +90,7 @@ export const orderFootStyles = css`
     flex: 1 1 auto;
   }
 
-  /* Send's spinner and its gap take their room from Send's own padding, so a 390 px Spanish foot
+  /* Send's spinner and its gap take their room from Send's own padding, so a 390 px Spanish table foot
      keeps Pay's and Send's words on one line while it sends. */
   .foot-bar .send[loading]::part(button) {
     gap: var(--wt-space-1);
@@ -138,6 +141,14 @@ export const orderFootStyles = css`
     font-weight: var(--wt-font-weight-medium);
   }
 
+  [data-counter-choice] :is([data-foot="pay"], [data-foot="send"]) {
+    flex: 1 1 0;
+    --wt-action-padding: 0 var(--wt-space-2);
+  }
+  [data-counter-choice] [data-foot]:last-of-type {
+    flex-grow: 1.3;
+  }
+
   [data-counter-order-foot] .help-anchor {
     align-self: center;
   }
@@ -175,11 +186,64 @@ export function renderOrderFoot(foot: OrderFoot): TemplateResult {
     () => {
       if (!busy && !off) action();
     };
+  const pay =
+    foot.payAmount === null
+      ? nothing
+      : html`<wt-button
+          data-foot="pay"
+          data-pay-sheet
+          ?data-counter-pay=${foot.counter}
+          ?data-pay-and-send=${foot.payAndSend}
+          variant=${
+            (foot.payPrimary || foot.payAndSend) && (!payOff || foot.payLoading)
+              ? "primary"
+              : "secondary"
+          }
+          .unavailable=${foot.payUnavailable === true}
+          .loading=${foot.payLoading === true}
+          .disabled=${busy || payOff}
+          @click=${run(() => foot.onPay?.(), payOff)}
+          ><span class="pay-label"
+            >${t(foot.payAndSend ? "action.pay_and_send" : "action.pay")}
+            <span
+              class=${held ? "foot-amount-held" : "foot-amount"}
+              aria-hidden=${held ? "true" : nothing}
+              >${formatMoney(decimal(foot.payAmount), currentLocale())}</span
+            ></span
+          ></wt-button
+        >`;
+  const send =
+    foot.onFinish !== undefined
+      ? html`<wt-button
+          class="send"
+          data-foot="finish"
+          variant="primary"
+          .disabled=${busy}
+          @click=${run(foot.onFinish)}
+          >${t("table.finish")}</wt-button
+        >`
+      : foot.sendCount === null
+        ? nothing
+        : html`<wt-button
+            class="send"
+            data-foot="send"
+            data-draft-action="send-all"
+            variant=${foot.preferPay || (sendOff && !foot.sendLoading) ? "secondary" : "primary"}
+            .loading=${foot.sendLoading === true}
+            .disabled=${busy || sendOff}
+            @click=${run(foot.onSend, sendOff)}
+            >${
+              foot.preferPay || foot.sendCount === 0
+                ? t("action.send")
+                : t("table.foot_send").replace("{n}", String(foot.sendCount))
+            }</wt-button
+          >`;
   return html`<wt-foot-button-bar
     class="foot-bar"
     part="order-foot"
     data-order-foot-bar
     ?data-counter-order-foot=${foot.counter}
+    ?data-counter-choice=${foot.counter && !foot.counterRound && foot.payAmount !== null && foot.sendCount !== null}
     ?data-counter-round-foot=${foot.counterRound}
     layout="row"
   >
@@ -195,58 +259,6 @@ export function renderOrderFoot(foot: OrderFoot): TemplateResult {
             >${t("table.view_menu")}</wt-button
           >`
         : nothing
-    }${
-      foot.payAmount === null
-        ? nothing
-        : html`<wt-button
-            data-foot="pay"
-            data-pay-sheet
-            ?data-counter-pay=${foot.counter}
-            ?data-pay-and-send=${foot.payAndSend}
-            variant=${
-              (foot.payPrimary || foot.payAndSend) && (!payOff || foot.payLoading)
-                ? "primary"
-                : "secondary"
-            }
-            .unavailable=${foot.payUnavailable === true}
-            .loading=${foot.payLoading === true}
-            .disabled=${busy || payOff}
-            @click=${run(() => foot.onPay?.(), payOff)}
-            ><span class="pay-label"
-              >${t(foot.payAndSend ? "action.pay_and_send" : "action.pay")}
-              <span
-                class=${held ? "foot-amount-held" : "foot-amount"}
-                aria-hidden=${held ? "true" : nothing}
-                >${formatMoney(decimal(foot.payAmount), currentLocale())}</span
-              ></span
-            ></wt-button
-          >`
-    }${
-      foot.onFinish !== undefined
-        ? html`<wt-button
-            class="send"
-            data-foot="finish"
-            variant="primary"
-            .disabled=${busy}
-            @click=${run(foot.onFinish)}
-            >${t("table.finish")}</wt-button
-          >`
-        : foot.sendCount === null
-          ? nothing
-          : html`<wt-button
-              class="send"
-              data-foot="send"
-              data-draft-action="send-all"
-              variant=${sendOff && !foot.sendLoading ? "secondary" : "primary"}
-              .loading=${foot.sendLoading === true}
-              .disabled=${busy || sendOff}
-              @click=${run(foot.onSend, sendOff)}
-              >${
-                foot.sendCount === 0
-                  ? t("action.send")
-                  : t("table.foot_send").replace("{n}", String(foot.sendCount))
-              }</wt-button
-            >`
-    }${foot.help ?? nothing}
+    }${foot.preferPay ? send : pay}${foot.preferPay ? pay : send}${foot.help ?? nothing}
   </wt-foot-button-bar>`;
 }
