@@ -352,10 +352,12 @@ describe("bookings-screen", () => {
   it("leaves a failed link behind when staff pick another day and edit there", async () => {
     startAt("/bookings/date/2026-08-20/booking/bk-late");
     const next = booking({ id: "bk-next", bookingDate: "2026-08-21", contactName: "Riley" });
+    let answer!: (rows: Booking[]) => void;
+    const pending = new Promise<Booking[]>((resolve) => (answer = resolve));
     const listBookings = vi
       .fn()
       .mockRejectedValueOnce({ code: "server.internal" })
-      .mockImplementation(async (date: string) => (date === "2026-08-21" ? [next] : BOOKINGS));
+      .mockImplementation(async (date: string) => (date === "2026-08-21" ? pending : BOOKINGS));
     const { el } = await mountWidget<BookingsScreen>("dashboard-bookings-screen", {
       api: stubApi({ listBookings }),
     });
@@ -363,6 +365,9 @@ describe("bookings-screen", () => {
     await expect.poll(() => root.querySelector("[data-first-read-failed]")).not.toBeNull();
     const picker = root.querySelector("wt-input")!;
     picker.dispatchEvent(new CustomEvent("wt-change", { detail: { value: "2026-08-21" } }));
+    await el.updateComplete;
+    expect(root.querySelector("[data-first-read-failed]")).toBeNull();
+    answer([next]);
     await expect.poll(() => root.querySelector("[data-test=edit-bk-next]")).not.toBeNull();
     expect(root.querySelector("[data-first-read-failed]")).toBeNull();
     await click(el, "edit-bk-next");
@@ -517,12 +522,12 @@ describe("bookings-screen", () => {
     // #init loads the tables (form picker + seat prompt) AND the day's bookings. A `listTables` failure
     // must not be hidden by a successful `listBookings` — the picker and the seat prompt are broken, so
     // the banner must show rather than the screen reporting no error.
-    const api = stubApi({ listTables: vi.fn().mockRejectedValue({ code: "server.internal" }) });
+    const api = stubApi({ listTables: vi.fn().mockRejectedValue({ code: "booking.not_found" }) });
     const { el } = await mountWidget<BookingsScreen>("dashboard-bookings-screen", { api });
     await flush(el);
     const alert = el.shadowRoot!.querySelector("[role=alert]");
     expect(alert).not.toBeNull();
-    expect(alert!.textContent).toContain(t("booking.tables_load_failed"));
+    expect(alert!.textContent?.trim()).toBe(t("booking.tables_load_failed"));
   });
 
   it("opens the create form and, on create-booking, creates then closes and reloads", async () => {

@@ -270,9 +270,16 @@ it("retries a failed refresh after a save together with the failed live read", a
   expect(buttons).toHaveLength(1);
   readFailure(false);
   value(model("Recovered"));
+  request.mockClear();
+  buttons[0]!.focus();
   buttons[0]!.click();
   await expect.poll(() => shell.model.departments[0]!.name).toBe("Recovered");
   expect(shell.shadowRoot!.querySelector("[role=alert]")).toBeNull();
+  const list = shell.shadowRoot!.querySelector("departments-list")!;
+  await expect.poll(() => list.shadowRoot!.activeElement?.localName).toBe("h2");
+  expect(request).toHaveBeenCalledWith("/management-api/venue-service", "GET", undefined, {
+    passive: false,
+  });
 });
 it("detaching the load wrapper releases reads and rejects a pending snapshot", async () => {
   const { shell, loader, liveData, request, deferRead } = await mount();

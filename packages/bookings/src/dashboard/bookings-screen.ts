@@ -842,6 +842,7 @@ export class BookingsScreen extends LitElement {
     const { message, unreachable } = readFailure(
       failure.error,
       t(day ? "booking.load_failed" : "booking.tables_load_failed"),
+      "",
     );
     return firstReadNotice(
       unreachable ? "unreachable" : { failed: message },

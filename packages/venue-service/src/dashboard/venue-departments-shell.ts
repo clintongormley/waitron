@@ -43,7 +43,10 @@ const tabOf = (view: View | null): DepartmentTab | undefined =>
       ? view
       : undefined;
 
-export function venueReadPanel(failure: { error: unknown } | null, retry: () => Promise<void>) {
+export function venueReadPanel(
+  failure: { error: unknown } | null,
+  retry: (event: Event) => Promise<void>,
+) {
   if (!failure) return nothing;
   const { message, unreachable } = readFailure(failure.error, t("venue.load_error"), "");
   return firstReadNotice(
@@ -91,7 +94,7 @@ export class VenueDepartmentsShell extends LitElement {
   @state() private dialog?: DepartmentDialog;
   @state() private busy = false;
   @property({ attribute: false }) readFailure: { error: unknown } | null = null;
-  @property({ attribute: false }) retry!: () => Promise<void>;
+  @property({ attribute: false }) retry!: (event: Event) => Promise<void>;
   @state() private loadError: { error: unknown } | null = null;
   @state() private actionError = "";
   @state() private missing?: "department" | "zone";

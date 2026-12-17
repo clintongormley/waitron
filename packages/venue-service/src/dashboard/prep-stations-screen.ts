@@ -526,10 +526,10 @@ export class PrepStationsScreen extends LitElement {
     </section>`;
   }
   /** `coverage` only for a change that can alter the pass coverage's answer (D104's tables). */
-  async #load({ coverage = false } = {}) {
+  async #load({ coverage = false, retry = false } = {}) {
     if (coverage) void this.#loadPassCoverage();
     try {
-      let initial = !this.#loaded;
+      let initial = retry || !this.#loaded;
       this.#loaded = true;
       await this.#queries.watch(
         "routing",
@@ -1326,7 +1326,7 @@ export class PrepStationsScreen extends LitElement {
     if (!this.isConnected) return nothing;
     const failed = this.#queries.failure("routing");
     const failure = failed && readFailure(failed.error, t("prep.load_error"), "");
-    const retry = () => this.#load();
+    const retry = () => this.#load({ retry: true });
     const panel = failure
       ? firstReadNotice(
           failure.unreachable ? "unreachable" : { failed: failure.message },

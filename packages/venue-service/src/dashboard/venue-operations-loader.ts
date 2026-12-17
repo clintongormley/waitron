@@ -1,3 +1,5 @@
+import { focusAsHeading } from "@waitron/ui/src/heading-focus.js";
+import { composedContains, deepActiveElement } from "@waitron/ui/src/tabbable.js";
 import type { DashboardPanelRenderer } from "@waitron/dashboard-kit";
 import { LitElement, css, html, nothing } from "lit";
 import { property, state } from "lit/decorators.js";
@@ -62,13 +64,25 @@ export class VenueOperationsLoader extends LitElement {
       void this.#load();
     }
   }
-  readonly #retry = () => this.#load();
-  async #load() {
+  readonly #retry = async (event: Event) => {
+    const focused = composedContains(event.currentTarget as Element, deepActiveElement());
+    await this.#load(true);
+    if (!focused || this.loadError) return;
+    // The title lives inside the newly rendered list, outside the panel's heading search.
+    await this.updateComplete;
+    const shell = this.renderRoot.querySelector("venue-departments-shell");
+    await shell?.updateComplete;
+    const list = shell?.shadowRoot?.querySelector("departments-list");
+    await list?.updateComplete;
+    const heading = list?.shadowRoot?.querySelector("h2");
+    if (heading && document.activeElement === document.body) focusAsHeading(heading);
+  };
+  async #load(retry = false) {
     const data = this.api.liveData;
     const snapshot = data ? (operationSnapshots.get(data) ?? {}) : {};
     if (data) operationSnapshots.set(data, snapshot);
     this.#snapshot = snapshot;
-    let initial = !this.#loaded;
+    let initial = retry || !this.#loaded;
     this.#loaded = true;
     await this.#queries
       .watch(

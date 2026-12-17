@@ -1711,7 +1711,10 @@ it("keeps the heading above the shapes until Try again can load stations", async
     reject = fail;
   });
   const el = await mount(
-    api({ load: vi.fn().mockReturnValueOnce(pending).mockResolvedValue(view) }),
+    api({
+      load: vi.fn().mockReturnValueOnce(pending).mockResolvedValue(view),
+      background: api({ load: vi.fn().mockRejectedValue(new Error("passive")) }),
+    }),
   );
   await expect.poll(() => q(el, ".first-content-read wt-placeholder")).toBeTruthy();
   expect(q(el, "h1")).toBeTruthy();
@@ -1734,7 +1737,15 @@ it("keeps the routing grid under its retry and leaves tabs available", async () 
   liveData.refresh();
   await expect.poll(() => q(el, '[slot="routing"] [data-first-read-retry]')).toBeTruthy();
   expect(await routingGrid(el)).not.toBeNull();
-  expect(q(el, "wt-tabs")!.closest(".read-kept")).toBeNull();
+  const panel = q(el, "[data-first-read-failed]")!;
+  expect(
+    panel.nextElementSibling!.getBoundingClientRect().top - panel.getBoundingClientRect().bottom,
+  ).toBeCloseTo(12);
+  const tabs = q(el, "wt-tabs")!.shadowRoot!;
+  tabs.querySelector<HTMLButtonElement>('[data-key="stations"]')!.click();
+  await expect.poll(() => q(el, '[slot="stations"] [data-first-read-retry]')).toBeTruthy();
+  tabs.querySelector<HTMLButtonElement>('[data-key="routing"]')!.click();
+  await settle(el);
   q(el, "[data-first-read-retry]")!.click();
   await expect.poll(() => q(el, "[data-first-read-failed]")).toBeNull();
 });
