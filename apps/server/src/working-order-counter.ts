@@ -36,7 +36,7 @@ import { issueIfFullyPaid } from "./bill-payment-settlement.js";
 import { hasInvoice, sentUnpaidCounterOrder, withSentOrderOpen } from "./sent-order-open.js";
 import { stillMovable } from "./station-move.js";
 import { readInvoiceNumbers } from "./stored-order-lines.js";
-import { refuseBillPaymentInFlight } from "./till-sale.js";
+import { refuseBillPaymentInFlight, type TillSaleResult } from "./till-sale.js";
 import { requireEconomicWrite } from "./trading-admission.js";
 import type { DeviceRequestConfig, OriginConfig, TradingContext } from "./trading-context.js";
 import {
@@ -158,7 +158,12 @@ export function sendCounterRound(
   request: CounterRoundRequest,
   wire: { lines: unknown; lateSend: unknown; customItemApprover: string | undefined },
   attendance?: OrderAttendance,
-): Promise<{ id: string; status: "placed" | "settled"; revision: number }> {
+): Promise<{
+  id: string;
+  status: "placed" | "settled";
+  revision: number;
+  invoice?: TillSaleResult;
+}> {
   const { operatorId, submissionId, revision, expectedEdit } = request;
   return runServiceCommand(
     tx,
@@ -261,6 +266,7 @@ export function sendCounterRound(
         id,
         status: invoice ? ("settled" as const) : ("placed" as const),
         revision: invoice ? await readOrderRevision(tx, id) : savedRevision,
+        ...(invoice === null ? {} : { invoice }),
       };
     },
     cfg.madeHereSink,

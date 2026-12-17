@@ -204,6 +204,8 @@ it.each([
     const issued = await receipts();
     expect(issued).toHaveLength(paid ? 1 : 0);
     if (paid && action === "Send") expect(issued).toEqual(["A/1"]);
+    if (paid) expect(result.json.invoice).toMatchObject({ invoiceNumber: issued[0] });
+    else expect(result.json).not.toHaveProperty("invoice");
     expect((await round(body)).json).toEqual(result.json);
     expect(await receipts()).toEqual(issued);
   },

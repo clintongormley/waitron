@@ -7618,7 +7618,8 @@ The zone check applies to new dishes. Sending an unchanged saved dish still chec
 late orders. While additions remain, Pay, Pay for items and Pay later refuse `bill.unsent_dishes`.
 `issueHeldBill` waits even when money has moved. `readyToIssue` skips this check when
 `moneyMoved` is true or a refund has completed on a bill with a receipt. After Send or an empty save, `issueIfFullyPaid` checks the bill once it is back at `placed`.
-If it issues the receipt, the round answers `settled`.
+If it issues the receipt, the round answers `settled` and returns the invoice. If the box is waiting
+for time confirmation, a round that would issue a receipt rolls back, including the kitchen send.
 
 The same file holds the second reopen. A placed order with no sale keeps its discounts held until
 its invoice, and crystallising them (`crystalliseBillDiscounts`,
