@@ -1205,6 +1205,10 @@ describe("A931 a clash carried by an extra", () => {
     expect(result.reason).toContain("cereals containing gluten (wheat)");
     expect(result.primary).toBe("Send anyway");
     const results = confirmations(el);
+    await click(el, "[data-back]");
+    expect(results).toHaveLength(0);
+    await click(el, "[data-primary]");
+    expect(results).toHaveLength(0);
     await click(el, "[data-primary]");
     expect(results[0]!.patch.ticks).toEqual([
       {
@@ -1213,6 +1217,11 @@ describe("A931 a clash carried by an extra", () => {
         acceptedClashes: { gluten: { kinds: ["wheat"] } },
       },
     ]);
+    el.retryOnly = true;
+    await el.updateComplete;
+    await click(el, "[data-primary]");
+    expect(results).toHaveLength(2);
+    expect(results[1]).toEqual(results[0]);
   });
 
   it("warns when the dish itself carries the allergen", async () => {

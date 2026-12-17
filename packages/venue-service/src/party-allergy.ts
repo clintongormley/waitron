@@ -197,12 +197,6 @@ export async function writePartyAllergy(
       await tx.delete(partyAllergyGuests).where(eq(partyAllergyGuests.id, old.id));
   for (const guest of guests) {
     if (known.has(guest.id)) {
-      const old = current.find((g) => g.id === guest.id)!;
-      if (JSON.stringify(old.allergens) !== JSON.stringify(guest.allergens))
-        await tx
-          .update(allergyLineTicks)
-          .set({ acceptedClashes: null })
-          .where(eq(allergyLineTicks.guestId, guest.id));
       await tx.update(partyAllergyGuests).set(guest).where(eq(partyAllergyGuests.id, guest.id));
     } else await tx.insert(partyAllergyGuests).values(guest);
   }

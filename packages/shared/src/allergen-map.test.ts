@@ -17,7 +17,7 @@ describe("A669 clash codes", () => {
     expect(allergyClashes({ milk: {} }, {})).toEqual({});
   });
 
-  it("keeps selected-variant and extra nutrition separate from the parent", () => {
+  it("returns only the allergens shared with each individual list", () => {
     const avoids = { milk: {}, eggs: {}, fish: {} };
     expect(allergyClashes({ milk: {} }, avoids)).toEqual({ milk: {} });
     expect(allergyClashes({ eggs: {} }, avoids)).toEqual({ eggs: {} });

@@ -336,6 +336,26 @@ it("rejects an empty, malformed or unassigned confirmation", async () => {
   expect((await read()).ticks).toEqual([]);
 });
 
+it("keeps a confirmation when the same allergies and kinds arrive in a different order", async () => {
+  const state = await save({
+    answer: "allergies",
+    guests: [{ ...guest, allergens: { milk: {}, gluten: { kinds: ["rye", "wheat"] } } }],
+  });
+  const draftLineId = await draftLine();
+  const tick = { guestId: state.guests[0]!.id, draftLineId, acceptedClashes: { milk: {} } };
+  await tx((t) => allergy.setAllergyLineTicks(t, partyId, [tick]));
+  await save(
+    {
+      answer: "allergies",
+      guests: [
+        { ...state.guests[0]!, allergens: { gluten: { kinds: ["wheat", "rye"] }, milk: {} } },
+      ],
+    },
+    1,
+  );
+  expect((await read()).ticks).toEqual([{ ...tick, workingLineId: null }]);
+});
+
 it("moves a draft tick to its corresponding working dish and keeps unsubmitted ticks", async () => {
   const state = await save({ answer: "allergies", guests: [guest] });
   const a = await draftLine();
@@ -376,15 +396,6 @@ it("moves a draft tick to its corresponding working dish and keeps unsubmitted t
   );
   await tx((t) => t.delete(orderDraftLines).where(eq(orderDraftLines.id, a)));
   expect((await read()).ticks).toHaveLength(2);
-  await save(
-    { answer: "allergies", guests: [{ ...state.guests[0]!, allergens: { milk: {} } }] },
-    1,
-  );
-  expect((await read()).ticks.find((t) => t.workingLineId === workingLineId)).toEqual({
-    guestId: state.guests[0]!.id,
-    draftLineId: null,
-    workingLineId,
-  });
 });
 
 it("merges guests with identical Who labels without losing ids or ticks", async () => {

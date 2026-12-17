@@ -63,7 +63,7 @@ describe("A669 boards pass", () => {
       fill(t("allergy.for_guest"), { who: allergyBlock.who }),
     );
     expect(root().querySelector("[data-kitchen-allergy]")!.textContent).toContain(
-      `${t("allergy.allergies_label")} Leite`,
+      `${t("allergy.allergies_label")} leite`,
     );
   });
 
@@ -78,7 +78,7 @@ describe("A669 boards pass", () => {
       fill(t("allergy.for_guest"), { who: allergyBlock.who }),
     );
     expect(root().querySelector("[data-kitchen-allergy]")!.textContent).toContain(
-      `${t("allergy.allergies_label")} Llet`,
+      `${t("allergy.allergies_label")} llet`,
     );
   });
   for (const kind of ["bill", "group"] as const)
@@ -127,7 +127,7 @@ describe("A669 boards pass", () => {
         const instructions = line.querySelector("[data-kitchen-allergy]");
         expect(instructions).not.toBeNull();
         expect(instructions!.textContent).toContain(allergyBlock.who);
-        expect(line.textContent).toContain(allergyBlock.labels[language].avoids[0]);
+        expect(line.textContent).toContain(allergyBlock.labels[language].avoids[0]!.toLowerCase());
         expect(instructions!.querySelector(".kitchen-allergy-clash")).toBeNull();
         expect(line.textContent).toContain(allergyBlock.note);
         expect(line.querySelector("script, guest")).toBeNull();

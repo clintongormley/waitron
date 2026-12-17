@@ -22,7 +22,7 @@ import type {
   AllergyPatch,
   PartyAllergyRead,
 } from "@waitron/module";
-import { allergenKinds, type Kind, allergenName } from "@waitron/shared";
+import { canonicalAllergens, allergenKinds, type Kind, allergenName } from "@waitron/shared";
 import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-dialog.js";
 import { type WtStepSheetDismissReason } from "@waitron/ui/src/components/wt-step-sheet.js";
@@ -75,11 +75,7 @@ function normalizedGuest(g: AllergyGuestInput): AllergyGuestInput {
   return {
     ...(g.id === undefined ? {} : { id: g.id }),
     who: printable(g.who),
-    allergens: Object.fromEntries(
-      Object.entries(g.allergens)
-        .sort(([a], [b]) => a.localeCompare(b))
-        .map(([code, v]) => [code, v.kinds ? { kinds: [...v.kinds].sort() } : {}]),
-    ),
+    allergens: canonicalAllergens([g.allergens]),
     note: printable(g.note ?? "") || null,
   };
 }

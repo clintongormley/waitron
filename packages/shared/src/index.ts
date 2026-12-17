@@ -616,7 +616,7 @@ export type {
   LanguageTranslationGaps,
   LanguageTranslationGapCount,
 } from "./content-translation-report-types.js";
-export { allergyClashes, type AllergenMap } from "./allergen-map.js";
+export { allergyClashes, canonicalAllergens, type AllergenMap } from "./allergen-map.js";
 export type { KitchenAllergyBlock, KitchenNoteChange } from "./kitchen-notice-types.js";
 export {
   REASON_KINDS,

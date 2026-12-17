@@ -1,3 +1,4 @@
+import { kitchenNoteText } from "./row-text.js";
 import { kitchenNoteIcon } from "./kitchen-note-icon.js";
 import { css, html, nothing, type TemplateResult } from "lit";
 import type { KitchenAllergyBlock } from "@waitron/module";
@@ -68,11 +69,11 @@ export function kitchenAllergyBlock(
     language === "en" || language === "es"
       ? block.labels[language].avoids.join(", ")
       : regionalList(block.allergens);
-  const list = `${t("allergy.allergies_label", language)} ${avoids}`;
+  const list = `${t("allergy.allergies_label", language)} ${avoids.toLocaleLowerCase(language)}`;
   return html`<span class="kitchen-allergy" data-kitchen-allergy>
     <span>${fill(t("allergy.for_guest", language), { who: block.who })}</span>
     <span>${list}</span>
-    ${block.note ? html`<span class="kitchen-allergy-note line-note" data-note>${kitchenNoteIcon}${block.note}</span>` : nothing}
+    ${block.note ? html`<span class="kitchen-allergy-note line-note" data-note>${kitchenNoteIcon}${kitchenNoteText(block.note)}</span>` : nothing}
     ${block.sentAnyway ? html`<span class="kitchen-allergy-clash">${t("kitchen_allergy.clash", language)}</span>` : nothing}
   </span>`;
 }

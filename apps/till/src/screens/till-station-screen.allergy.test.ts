@@ -107,7 +107,7 @@ describe("A669 boards acknowledgement", () => {
       fill(t("allergy.for_guest"), { who: allergyBlock.who }),
     );
     expect(warning.children[1]!.textContent).toBe(
-      `${t("allergy.allergies_label")} ${nuts} e ${cereal}`,
+      `${t("allergy.allergies_label")} ${nuts.toLowerCase()} e ${cereal.toLowerCase()}`,
     );
     expect(warning.querySelector(".kitchen-allergy-clash")!.textContent).toBe(
       galicianKitchen["kitchen_allergy.clash"],
@@ -132,7 +132,7 @@ describe("A669 boards acknowledgement", () => {
       fill(t("allergy.for_guest"), { who: allergyBlock.who }),
     );
     expect(warning.children[1]!.textContent).toBe(
-      `${t("allergy.allergies_label")} ${nuts} i Cereals que continguin gluten (Blat)`,
+      `${t("allergy.allergies_label")} ${nuts.toLowerCase()} i cereals que continguin gluten (blat)`,
     );
     const clash = ".kitchen-allergy-clash";
     expect(warning.querySelector(clash)!.textContent).toBe(catalanKitchen["kitchen_allergy.clash"]);

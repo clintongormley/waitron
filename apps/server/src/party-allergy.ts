@@ -42,7 +42,11 @@ import { readCurrentOrders, type CurrentOrderRow } from "./order-group-reads.js"
 import { requireGroup } from "./order-group-records.js";
 import { fingerprint, partyFamily, partyZone } from "./parties.js";
 import { extraQuantityFor } from "./order-line-quantities.js";
-import { copyAllergyWorkingTicks, enqueueKitchenAllergyChanges } from "./kitchen-allergy.js";
+import {
+  clearChangedClashes,
+  copyAllergyWorkingTicks,
+  enqueueKitchenAllergyChanges,
+} from "./kitchen-allergy.js";
 import { readLineCancellations } from "./line-service-state.js";
 import "./errors.js";
 import { notSetMenuLine } from "./set-menu-bill.js";
@@ -505,6 +509,7 @@ export async function applyCounterAllergyPatch(
   await copyAllergyWorkingTicks(
     tx,
     portions.flatMap(([first, ...rest]) => rest.map((to) => ({ from: first!, to }))),
+    "split",
   );
 }
 
@@ -575,6 +580,7 @@ async function writeAllergyPatch(
     ticks.filter((tick) => tick.workingLineId !== null),
   );
   const after = await VENUE_SERVICE.readPartyAllergy(tx, owner);
+  await clearChangedClashes(tx, owner, after);
   return { before, after };
 }
 

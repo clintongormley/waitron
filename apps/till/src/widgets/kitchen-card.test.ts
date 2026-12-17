@@ -1,3 +1,4 @@
+import { currentLocale, setLocale } from "../i18n/t.js";
 import { applyTokens } from "@waitron/ui";
 import { html, nothing, render } from "lit";
 import { afterEach, expect, it } from "vitest";
@@ -41,6 +42,25 @@ function draw(options: Partial<Parameters<typeof kitchenCard>[0]> = {}, theme = 
 afterEach(async () => {
   for (const host of mounted.splice(0)) host.remove();
   await commands.emulateReducedMotion(false);
+});
+
+it("wraps the age before breaking the Spanish Counter label", async () => {
+  const previous = currentLocale();
+  try {
+    setLocale("es");
+    const { host, card } = draw({
+      orders: [{ orderNumber: 1, dining: "eat_in", counter: true, places: ["4"] }],
+      now: 120000,
+    });
+    host.style.width = "230px";
+    await document.fonts.ready;
+    const range = document.createRange();
+    range.selectNodeContents(card.querySelector(".counter")!);
+    expect(range.getClientRects()).toHaveLength(1);
+    expect(card.scrollWidth).toBeLessThanOrEqual(card.clientWidth);
+  } finally {
+    setLocale(previous);
+  }
 });
 
 it("keeps the station dot and rounded corners when the name wraps", () => {

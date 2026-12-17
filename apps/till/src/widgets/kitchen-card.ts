@@ -197,6 +197,22 @@ export const kitchenCardStyles = [
       line-height: 1.15;
     }
 
+    .ticket-head:has(.counter) {
+      display: flex;
+      flex-wrap: wrap;
+    }
+    .ticket-head:has(.counter) .ticket-title {
+      flex: 1 1 min-content;
+      overflow-wrap: break-word;
+      min-width: 0;
+    }
+    .ticket-head:has(.counter) .age {
+      margin-inline-start: auto;
+    }
+    .ticket-head:has(.counter) .ticket-meta {
+      flex-basis: 100%;
+    }
+
     .course-name {
       font-size: calc(var(--wt-font-size-md) * 21 / 14);
       font-weight: var(--wt-font-weight-bold);

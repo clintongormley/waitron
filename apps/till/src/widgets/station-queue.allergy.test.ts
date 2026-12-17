@@ -78,7 +78,7 @@ describe("A669 boards station", () => {
       ).toBe(t("kitchen_allergy.marker", "es"));
       const instructions = el.shadowRoot!.querySelector("[data-kitchen-allergy]");
       expect(instructions).not.toBeNull();
-      expect(instructions!.textContent).toContain(allergyBlock.labels.es.avoids[0]);
+      expect(instructions!.textContent).toContain(allergyBlock.labels.es.avoids[0]!.toLowerCase());
     },
   );
 
@@ -97,7 +97,7 @@ describe("A669 boards station", () => {
     const block = el.shadowRoot!.querySelector("[data-kitchen-allergy]");
     expect(block).not.toBeNull();
     expect(block!.textContent).toContain("For Window <guest> {allergens}");
-    expect(block!.textContent).toContain("Allergies: Old captured label");
+    expect(block!.textContent).toContain("Allergies: old captured label");
     expect(block!.querySelector(".kitchen-allergy-note, .kitchen-allergy-clash")).toBeNull();
   });
 
@@ -112,7 +112,7 @@ describe("A669 boards station", () => {
       const instructions = line.querySelector("[data-kitchen-allergy]");
       expect(instructions).not.toBeNull();
       expect(instructions!.textContent).toContain(allergyBlock.who);
-      expect(line.textContent).toContain(allergyBlock.labels[language].avoids[0]);
+      expect(line.textContent).toContain(allergyBlock.labels[language].avoids[0]!.toLowerCase());
       expect(instructions!.querySelector(".kitchen-allergy-clash")).toBeNull();
       expect(instructions!.querySelector(".kitchen-allergy-note svg")).not.toBeNull();
       expect(line.textContent).toContain(allergyBlock.note);
@@ -206,7 +206,7 @@ describe("A669 boards station", () => {
         (node) => node.nodeType === Node.TEXT_NODE,
       )!;
       expect(warning.firstElementChild!.textContent).toBe("For Seat 2");
-      expect(heading.textContent).toBe("Allergies: Cereals containing gluten (Wheat)");
+      expect(heading.textContent).toBe("Allergies: cereals containing gluten (wheat)");
       const card = row.closest("[data-card]")!.getBoundingClientRect();
       const range = document.createRange();
       for (const word of heading.textContent!.matchAll(/\S+/g)) {
@@ -219,7 +219,9 @@ describe("A669 boards station", () => {
       }
 
       const note = warning.querySelector(".kitchen-allergy-note")!;
-      expect(note.textContent!.trim()).toBe("Check the sauce ingredients before plating.");
+      expect(note.querySelector("span")!.lastChild!.textContent).toBe(
+        "Check the sauce ingredients before plating.",
+      );
       for (const bounds of textRects(note)) {
         expect(bounds.right).toBeLessThanOrEqual(card.right);
       }

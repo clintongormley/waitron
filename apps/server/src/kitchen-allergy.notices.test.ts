@@ -500,6 +500,30 @@ describe("A669 notices", () => {
       })),
     ).toEqual([{ kind: "allergy_removed", quantity: "3.000", allergyBlock: null }]);
   });
+  it("keeps a milk confirmation when eggs are added but never revives it after milk is removed", async () => {
+    const p = await sent();
+    const [line] = await dishLines(p);
+    await inTx(v, (tx) =>
+      VENUE_SERVICE.setAllergyLineTicks(tx, p.partyId, [
+        {
+          workingLineId: line!.id,
+          guestId: p.guest.id,
+          acceptedClashes: { milk: {} },
+        },
+      ]),
+    );
+    const confirmation = async () =>
+      (await inTx(v, (tx) => VENUE_SERVICE.readPartyAllergy(tx, p.partyId))).ticks.find(
+        (tick) => tick.workingLineId === line!.id,
+      )?.acceptedClashes;
+    await edit(p, patch(p, { allergens: { milk: {}, eggs: {} } }));
+    expect(await confirmation()).toEqual({ milk: {} });
+    await edit(p, patch(p, { allergens: { eggs: {} } }));
+    expect(await confirmation()).toBeUndefined();
+    await edit(p, patch(p));
+    expect(await confirmation()).toBeUndefined();
+    expect((await copies(p))!.currentBlock!.sentAnyway).toBeUndefined();
+  });
   it("reordered kinds with the same presentation do not create another correction", async () => {
     const p = await sent();
     await edit(p, patch(p, { allergens: { gluten: { kinds: ["wheat", "rye"] }, milk: {} } }));
@@ -862,7 +886,7 @@ it("copies a Counter guest to another portion of their dish", async () => {
         operatorId: OPERATOR,
       },
     );
-    await copyAllergyWorkingTicks(tx, [{ from: first!.id, to: second!.id }]);
+    await copyAllergyWorkingTicks(tx, [{ from: first!.id, to: second!.id }], "split");
     expect((await VENUE_SERVICE.readPartyAllergy(tx, { orderId: p.tabId })).ticks).toContainEqual(
       expect.objectContaining({ workingLineId: second!.id }),
     );

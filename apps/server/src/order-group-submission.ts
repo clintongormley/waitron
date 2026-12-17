@@ -6,7 +6,11 @@ import { AppError } from "@waitron/shared";
 import { and, eq, or, inArray } from "drizzle-orm";
 import type { AttendanceRecorder } from "./attendance-capture.js";
 import { parseBillEditExpected, requireBillEditor } from "./bill-editing.js";
-import { copyAllergyWorkingTicks, enqueueKitchenAllergyChanges } from "./kitchen-allergy.js";
+import {
+  clearChangedClashes,
+  copyAllergyWorkingTicks,
+  enqueueKitchenAllergyChanges,
+} from "./kitchen-allergy.js";
 import type { LateSendConfirmation } from "./late-send.js";
 import { VENUE_SERVICE } from "./modules.js";
 import type { BillEditExpected } from "./order-drafts.js";
@@ -126,7 +130,7 @@ export async function submitGroups(
             const pairs = portionIds.flatMap(([first, ...rest]) =>
               rest.map((to) => ({ from: first!, to })),
             );
-            await copyAllergyWorkingTicks(tx, pairs);
+            await copyAllergyWorkingTicks(tx, pairs, "split");
             const copied = new Set(changes.workingLineIds);
             await enqueueKitchenAllergyChanges(tx, cfg, {
               ...changes,
@@ -325,9 +329,16 @@ export async function placeGroups(
       partyId,
       portionsOfLine.map(([first], i) => ({ draftLineId: draftIds[i]!, workingLineId: first! })),
     );
+    await clearChangedClashes(
+      tx,
+      partyId,
+      await VENUE_SERVICE.readPartyAllergy(tx, partyId),
+      portionsOfLine.map(([first]) => first!),
+    );
     await copyAllergyWorkingTicks(
       tx,
       portionsOfLine.flatMap(([first, ...rest]) => rest.map((to) => ({ from: first!, to }))),
+      "split",
     );
   }
   await beforeOutput?.(portionsOfLine);
