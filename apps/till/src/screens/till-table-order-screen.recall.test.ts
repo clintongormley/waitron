@@ -871,6 +871,10 @@ it("draws the refusal as the shared line below the answers, and the question as 
     const refusal = inSheet(panel, '[role="alert"]')!;
     const question = inSheet(panel, "[data-sent-change-question]")!;
     expect(refusal.matches(".form-message")).toBe(true);
+    expect(
+      refusal.querySelector("[data-danger-icon]")!.getBoundingClientRect().left -
+        refusal.getBoundingClientRect().left,
+    ).toBeCloseTo(20, 0);
     expect(question.hasAttribute("data-sheet-question")).toBe(true);
     expect(
       refusal.getBoundingClientRect().top -

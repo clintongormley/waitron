@@ -365,7 +365,6 @@ async function tapSheet(el: TillApp, selector: string): Promise<void> {
   await flush(el);
   await sheet(el)?.updateComplete;
 }
-/** The refusal the Discount sheet shows above its rows. */
 const sheetMessage = (el: TillApp) =>
   sheetRefusal(sheet(el)!.shadowRoot!.querySelector("wt-step-sheet")!);
 const confirmSheet = (el: TillApp) => inSheet(el, "[data-discount-confirm]")!;

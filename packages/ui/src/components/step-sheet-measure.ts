@@ -40,7 +40,7 @@ export function measuredWith<T>(
   return result;
 }
 
-export function revealRefusal(rows: HTMLElement, added: NodeList): void {
+export function revealRefusal(rows: HTMLElement, added: Iterable<Node>): void {
   for (const line of added) {
     if (!(line instanceof Element && line.matches(".form-message[data-error]"))) continue;
     const box = line.getBoundingClientRect();

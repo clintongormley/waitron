@@ -725,6 +725,7 @@ export class WtStepSheet extends LitElement {
       const options =
         unlessInside && this.#pointerInput ? ({ focusVisible: false } as FocusOptions) : undefined;
       this.#focusFirst(options);
+      revealRefusal(this.rows, this.children);
     }));
   }
 

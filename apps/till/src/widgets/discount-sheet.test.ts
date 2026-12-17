@@ -1001,9 +1001,10 @@ it("shows a refused one-tap discount below a long list on a short phone", async 
     await answer(el, null, "adjustment.no_reduction");
     const rows = sheet(el).shadowRoot!.querySelector(".rows")!;
     const line = sheet(el).querySelector(".form-message")!;
-    await expect
-      .poll(() => line.getBoundingClientRect().bottom)
-      .toBeLessThanOrEqual(rows.getBoundingClientRect().bottom);
+    await sheet(el).updateComplete;
+    expect(line.getBoundingClientRect().bottom).toBeLessThanOrEqual(
+      rows.getBoundingClientRect().bottom,
+    );
     expect(line.getBoundingClientRect().top).toBeGreaterThanOrEqual(
       rows.getBoundingClientRect().top,
     );

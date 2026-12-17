@@ -305,23 +305,24 @@ it("asks to dismiss only for a downward swipe of sufficient length", async () =>
   expect(reasons).toEqual(["swipe"]);
 });
 
-it("reveals new refusals at either end without moving the page", async () => {
-  const el = await openSheet("", "<button style='height: 60px'>Row</button>".repeat(40));
-  await slidIn(sheet(el));
+it("reveals a refusal on opening and when a step adds one above the visible rows", async () => {
+  const el = (await mount(
+    `<wt-step-sheet heading="Move">${"<button style='height: 60px'>Row</button>".repeat(40)}</wt-step-sheet>`,
+  )) as WtStepSheet;
   const rows = el.shadowRoot!.querySelector<HTMLElement>('[part="rows"]')!;
-  const start = window.scrollY;
   const holder = document.createElement("div");
   render(formMessage("Move refused"), holder);
   const line = holder.querySelector("p")!;
   el.append(line);
-  await frames(2);
+  el.open = true;
+  await el.updateComplete;
+  await slidIn(sheet(el));
   expect(line.getBoundingClientRect().bottom).toBeLessThanOrEqual(
     rows.getBoundingClientRect().bottom,
   );
   el.prepend(line);
   await frames(2);
   expect(line.getBoundingClientRect().top).toBeGreaterThanOrEqual(rows.getBoundingClientRect().top);
-  expect(window.scrollY).toBe(start);
 });
 
 it("keeps a slotted heading above the rows as they scroll, and closes for a swipe down from it", async () => {

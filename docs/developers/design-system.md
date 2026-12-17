@@ -1109,7 +1109,7 @@ What each element sends, and what its code does not show at a glance:
   after `heading` in the dialog's name, for a title the page draws in the rows.
   `slot="heading"` takes a title you draw yourself, modal or not: it stays above the rows as they
   scroll. Name the sheet with `aria-label` then.
-  When you add a refusal with `formMessage` as a row, the sheet scrolls its rows to show it.
+  The sheet scrolls to a `formMessage` refusal you supply as a direct row on opening or add while open.
   Add `heading-back` with `back-label` to draw the dialog's icon-only Back before the sheet heading.
   It uses the same `wt-step-sheet-back` event as the sheet's labelled Back. Set `back-disabled`
   to disable the heading button while leaving the other actions available.
