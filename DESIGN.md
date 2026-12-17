@@ -275,21 +275,28 @@ larger sizes and weights of its own (Patterns, "The kitchen card").
   Label 12: group labels, map captions, small lines. Body 14: running text, the line under a name,
   a menu or list row that holds only its label, every price on a tile or an order row (new and
   sent), Find a bill's hint and the strip over its list, Paid's rows, "Change to give", the seat
-  sheet's labels, and menu tile names on a wide screen. Control 16: a full-size button, including
+  sheet's labels. Control 16: a full-size button, including
   every till window's and sheet's buttons (52 px tall) and the foot buttons on Pay and Paid; text in
-  a field, typed or chosen; a name that heads a tile or row (dish names, menu tile names on a phone,
-  the menu path, Find a bill's row heading and its amount, the ways to pay, Cash's amount tiles, the
+  a field, typed or chosen; a name that heads a tile or row (dish names, menu tile names on Counter
+  and table orders at every width, counted ones included, the menu path, Find a bill's row heading and its amount, the ways to pay, Cash's amount tiles, the
   menu switcher, the zone box); an order row's quantity, new or sent. Headline 18: a screen's title,
   a sheet's own title, a table's name on the map. Title 22. Kept for money only: Cash's typed amount
   and its € 24, the change to give 26, Paid's amount 30, the centred typed amount (An amount, Cash
-  in or out, the float, the drawer count) 40, Pay's amount and Cash's "To pay" 42. A few
+  in or out, the float, the drawer count) 40, Pay's amount and Cash's "To pay" 42. On a tablet or
+  till a menu column is never narrower than 100 px for each 14 px of name size, about 114 px, so a
+  one-word name stays whole: four columns at 1024 px and six at 1280 px, as `b6` frame 13 draws
+  them. On a phone, a sideways phone and an upright screen up to 900 px, the Counter keeps the same
+  minimum. A name too long for two lines ends in "…" and a word is never broken. The table's menu
+  on a phone or sideways phone still ends a long one-word name in "…". A few
   places still draw 13 px text until A1975 checks them (`docs/backlog/till.md`, "Type sizes"). On
   phone menu tiles the count badge's line is 20 px inside its border, 4 px shorter than the shared
   badge, so its ring clears a 16 px name centred across the whole tile; the wide menu keeps the
   shared badge. Decision: phone sizes, the till spec frame `t1` and `NOTES-start.md` (the menu path,
   line 205), built in #6282; menu tile names centred across the whole tile, order-row quantities at
-  16 px and prices at 14 px, the watcher, 17 Dec 2026 02:20 and 03:00, not owner decisions. Whether
-  wide menu tile names go to tablet frame `b6`'s 16 px is with the owner.
+  16 px and prices at 14 px, the watcher, 17 Dec 2026 02:20 and 03:00, not owner decisions. Menu
+  tile names at 16 px as `b6` frame 13 draws them: the owner, 17 Dec 2026, "16 px, as drawn
+  (Recommended)", relayed by the watcher at 09:57; matching the Counter and widening the columns,
+  the watcher at 15:36 (A1975, #6345).
 
 Waitron's own weights are 400 (normal), 500 (medium) and 600 (bold), and the sizes above are its
 own. A venue's Appearance can set each of the four sizes and each of the three weights (from 400
