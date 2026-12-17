@@ -132,6 +132,10 @@ export const tillAppSheets = [
   ...refusalBoxStyles,
   baseStyles,
   css`
+    till-ticket-view > .page-notice .form-message {
+      text-wrap: wrap;
+    }
+
     [data-move-station-sheet] > .form-message {
       padding-inline: var(--wt-menu-row-padding-start);
       margin-block-end: 0;
