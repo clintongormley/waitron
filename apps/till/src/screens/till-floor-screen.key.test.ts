@@ -161,7 +161,7 @@ describe("till-floor-screen: the map's Key", () => {
     );
   });
 
-  it("puts busy and quiet counters after the room rows and opens the tapped counter", async () => {
+  it("puts busy and quiet counters before the room rows and opens the tapped counter", async () => {
     await pageAt(1024, 768);
     const el = await mount({
       wideFloor: true,
@@ -212,7 +212,7 @@ describe("till-floor-screen: the map's Key", () => {
           target.getAttribute("data-floor-overview-zone") ??
           target.getAttribute("data-floor-overview-counter"),
       ),
-    ).toEqual(["z1", "z2", "bar", "shop"]);
+    ).toEqual(["bar", "shop", "z1", "z2"]);
     const [bar, shop] = root.querySelectorAll("[data-floor-overview-counter]");
     expect(bar!.getAttribute("data-mark")).toBe("forgotten");
     expect(bar!).toHaveProperty("hint", "Forgotten 0 min");
@@ -314,7 +314,7 @@ describe("till-floor-screen: the map's Key", () => {
       await el.updateComplete;
       expect(
         [...root.querySelectorAll("wt-choice-tile")].map((tile) => tile.getAttribute("data-mark")),
-      ).toEqual(["forgotten", "forgotten", "forgotten", null]);
+      ).toEqual(["forgotten", null, "forgotten", "forgotten"]);
       const jobs = () => [...root.querySelectorAll("[data-floor-job-list] li.floor-job")];
       el.allZones = false;
       await el.updateComplete;

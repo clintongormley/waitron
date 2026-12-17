@@ -798,7 +798,9 @@ for (const [width, height] of [
     expect([width, width - 15]).toContain(pageWidth);
     for (const card of cards)
       expect([box(card).left, box(card).right]).toEqual([16, pageWidth - 16]);
+    const rooms = root.querySelectorAll("[data-floor-overview-zone]");
     expect(box(cards[0]!).height).toBe(56);
-    expect(box(cards[1]!).top - box(cards[0]!).bottom).toBeCloseTo(8);
+    expect(box(rooms[0]!).height).toBe(56);
+    expect(box(rooms[1]!).top - box(rooms[0]!).bottom).toBeCloseTo(8);
   });
 }
