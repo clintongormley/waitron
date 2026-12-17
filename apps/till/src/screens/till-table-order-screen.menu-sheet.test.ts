@@ -1334,6 +1334,7 @@ describe("till-table-order-screen: notices that arrive while the sheet is up", (
       await el.updateComplete;
 
       const notice = el.shadowRoot!.querySelector<HTMLElement>("[data-print-problem]")!;
+      expect(getComputedStyle(notice.querySelector(".print-problem-title")!).fontSize).toBe("16px");
       const words = notice.querySelector(".print-problem-text")!.getBoundingClientRect();
       const reprint = notice.querySelector("[data-print-problem-reprint]")!.getBoundingClientRect();
       const box = notice.getBoundingClientRect();

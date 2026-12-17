@@ -205,7 +205,10 @@ it.each(["counter", "floor"] as const)(
 );
 
 it("counts only zones in a counter list's paging dots, never the kitchen or To collect rows", async () => {
-  const kitchen = [{ label: "Pase" }, { label: "Para recoger", stationId: "collect" }];
+  const kitchen = [
+    { label: "Pase" },
+    { label: "Para recoger", stationId: "collect", words: "2 orders" },
+  ];
   const bar = await counterBar({
     counterZones: [deli, { id: "bar", name: "Bar" }],
     allowedZoneCount: 3,
@@ -218,6 +221,7 @@ it("counts only zones in a counter list's paging dots, never the kitchen or To c
     counterList: true,
   });
   const rows = bar.querySelectorAll("[data-floor-kitchen-row] wt-menu-row");
+  expect(getComputedStyle(rows[1]!.querySelector(".floor-zone-mark")!).fontSize).toBe("12px");
   expect([...rows].map((row) => row.getAttribute("label"))).toEqual(
     kitchen.map(({ label }) => label),
   );

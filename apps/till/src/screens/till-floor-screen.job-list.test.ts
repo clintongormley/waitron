@@ -655,6 +655,7 @@ it("ticks the minutes of a second job even when collection leads the same table"
       return [style.paddingInlineStart, style.fontSize, style.backgroundColor, style.borderBottom];
     };
     expect(paint(count)).toEqual(paint(station));
+    expect(getComputedStyle(station.querySelector("span")!).fontSize).toBe("12px");
     await vi.advanceTimersByTimeAsync(11_000);
     await el.updateComplete;
     expect((await pay()).textContent).toContain("2 min");

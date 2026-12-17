@@ -189,7 +189,7 @@ export const tableOrderScreenStyles = css`
 
   .print-problem-title {
     display: block;
-    font-size: calc(var(--wt-font-size-md) + var(--wt-space-1) / 4);
+    font-size: var(--wt-text-control-font-size);
     font-weight: var(--wt-font-weight-bold);
   }
 

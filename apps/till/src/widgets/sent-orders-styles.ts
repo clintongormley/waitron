@@ -146,7 +146,7 @@ export const sentOrdersStyles = [
     .reminder[data-group-reminder="due"] {
       background: var(--wt-color-notice-warning-tint);
       color: var(--wt-color-notice-text);
-      font-size: calc(var(--wt-font-size-md) + var(--wt-space-1) / 4);
+      font-size: var(--wt-font-size-md);
       line-height: 1.25;
       font-weight: var(--wt-font-weight-bold);
     }

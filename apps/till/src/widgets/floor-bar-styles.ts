@@ -53,7 +53,7 @@ export const floorZoneMarkStyles = css`
     background: var(--floor-mark-color, var(--wt-color-field-fill));
     color: var(--floor-mark-text, var(--wt-color-text));
     outline: var(--floor-mark-outline, none);
-    font-size: calc((var(--wt-font-size-sm) + var(--wt-font-size-md)) / 2);
+    font-size: var(--wt-font-size-sm);
     font-weight: var(--wt-font-weight-bold);
   }
   .floor-zone-mark[data-mark="clearing"] {

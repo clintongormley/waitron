@@ -469,7 +469,7 @@ export const floorJobListStyles = css`
   }
   .floor-job-station span {
     color: var(--wt-color-text-muted);
-    font-size: calc((var(--wt-font-size-sm) + var(--wt-font-size-md)) / 2);
+    font-size: var(--wt-font-size-sm);
     font-weight: var(--wt-font-weight-normal);
   }
   .floor-job-undo {
