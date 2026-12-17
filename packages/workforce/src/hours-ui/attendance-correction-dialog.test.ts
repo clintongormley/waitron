@@ -121,7 +121,7 @@ it("keeps an added break inside its shift and dates a new overnight shift before
   await edit("attendanceTime7", "16:00");
   expect(error("attendanceTime6").error).toBe("This shift overlaps another shift.");
   await edit("attendanceDate6", "2026-01-06");
-  expect(error("attendanceDate6").error).toBe("Use the work date for a new clock-in.");
+  expect(error("attendanceDate6").error).toBe("This clock-in isn't on the work date.");
   await edit("attendanceDate6", "2026-01-05");
   await edit("attendanceTime6", "21:00");
   await edit("attendanceTime7", "00:45");
@@ -129,7 +129,7 @@ it("keeps an added break inside its shift and dates a new overnight shift before
   await edit("attendanceDate7", "2026-01-05");
   expect(error("attendanceTime7").error).toContain("The end must be after the start");
   await edit("attendanceDate7", "2026-01-07");
-  expect(error("attendanceDate7").error).toBe("Use the work date or the following date.");
+  expect(error("attendanceDate7").error).toBe("This time isn't on the work date or the day after.");
   expect(sent).toEqual([]);
   await edit("attendanceDate7", "2026-01-06");
   await userEvent.click(save(el));
