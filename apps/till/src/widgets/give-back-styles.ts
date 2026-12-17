@@ -127,6 +127,10 @@ export const giveBackDialogStyles = css`
     font-weight: var(--wt-font-weight-normal);
   }
 
+  legend:has([data-which]) {
+    font-size: var(--wt-font-size-sm);
+  }
+
   [data-how] + wt-switch {
     margin-block-start: calc(-1 * var(--wt-space-2));
   }

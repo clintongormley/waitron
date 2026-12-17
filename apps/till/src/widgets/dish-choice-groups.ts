@@ -26,8 +26,19 @@ import type { OfferedExtraItem, OfferedExtrasList, OfferedOptionsList } from "..
 
 export const dishChoiceGroupStyles = css`
   ${fieldFeedbackStyles}
+  .choice-group[aria-invalid] {
+    margin: var(--wt-space-4) var(--dish-options-inset);
+    scroll-margin-block: var(--wt-space-1);
+  }
+  .choice-group[aria-invalid] .choice-heading {
+    padding-block-start: 0;
+  }
+  .choice-group[aria-invalid] .choice-tiles {
+    padding-inline: 0;
+  }
+  .choice-group[aria-invalid] .choice-heading,
   .choice-group .error {
-    padding-inline: var(--dish-options-text-inset, var(--wt-space-4));
+    padding-inline: calc(var(--dish-options-text-inset) - var(--dish-options-inset));
   }
   .choice-heading {
     display: flex;
@@ -178,6 +189,7 @@ function renderGroup(
     class="choice-group"
     role="group"
     aria-label=${`${name}, ${rule}`}
+    aria-description=${min ? t("form.required") : nothing}
     ${groupError(errorId)}
   >
     <div class="choice-heading" aria-hidden="true">

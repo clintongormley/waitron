@@ -537,12 +537,12 @@ describe("till-modifier-picker", () => {
     addButton(picker).click();
     await picker.updateComplete;
     expect(store.lines).toHaveLength(0);
-    expect(errors()).toEqual(["Bread — choose one", "Extras — choose at least 2"]);
+    expect(errors()).toEqual(["Bread — choose one.", "Extras — choose at least 2."]);
     await expect.poll(() => root.activeElement).toBe(root.querySelector(".choice-group"));
     expect(addButton(picker).disabled).toBe(true);
     pickBox(picker, "list-bread", "p-white")!.click();
     await picker.updateComplete;
-    expect(errors()).toEqual(["Extras — choose at least 2"]);
+    expect(errors()).toEqual(["Extras — choose at least 2."]);
     incButton(picker, "list-extras", "p-cheese")!.click();
     await picker.updateComplete;
     expect(addButton(picker).disabled).toBe(true);
