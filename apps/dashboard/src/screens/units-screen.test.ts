@@ -143,7 +143,10 @@ async function flush(el: UnitsScreen): Promise<void> {
 }
 
 async function mount(api = stubApi()): Promise<UnitsScreen> {
-  const { el } = await mountWidget<UnitsScreen>("dashboard-units-screen", { api });
+  const { el } = await mountWidget<UnitsScreen>("dashboard-units-screen", {
+    api,
+    canEditProducts: true,
+  });
   await flush(el);
   return el;
 }
@@ -814,6 +817,18 @@ describe("units-screen", () => {
     expect(productTable.shadowRoot!.querySelector(".empty .message")!.textContent).toBe(
       tableNoMatches(),
     );
+  });
+
+  it("shows plain unit products without Products access", async () => {
+    const el = await mount(inUseApi());
+    el.canEditProducts = false;
+    const dialog = await openInUseModal(el);
+    const table = dialog.querySelector("wt-data-table")!;
+    await table.updateComplete;
+    expect(table.shadowRoot!.textContent).toContain(inUseProducts[0]!.name);
+    expect(
+      table.shadowRoot!.querySelector("tbody a, .row-activate, [part=row-link-chevron]"),
+    ).toBeNull();
   });
 
   it("opens a product from the single draggable link in its row", async () => {

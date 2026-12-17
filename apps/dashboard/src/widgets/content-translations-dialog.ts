@@ -40,7 +40,7 @@ import {
 import type { DashboardApi } from "../api/client.js";
 import { QUERY_DEPENDENCIES } from "../api/live-queries.js";
 import { codeMessage, codeOf } from "../i18n/codes.js";
-import { leftToBrowser } from "../navigation.js";
+import { leftToBrowser, requestProductEdit } from "../navigation.js";
 import { currentLocale, fill, t } from "../i18n/t.js";
 import { sameValue } from "./product-editor-model.js";
 import { TranslationDrafts, type ReviewChoice } from "./content-translations-model.js";
@@ -580,15 +580,7 @@ export class ContentTranslationsDialog extends LitElement {
       });
   }
   #openProduct(row: TranslationRef): void {
-    const proceed = () => {
-      this.dispatchEvent(
-        new CustomEvent("wt-edit-product", {
-          detail: { productId: row.id },
-          bubbles: true,
-          composed: true,
-        }),
-      );
-    };
+    const proceed = () => requestProductEdit(this, row.id);
     if (this.#leave) void this.#leave.request({ scopes: [this], reason: "navigation", proceed });
     else proceed();
   }

@@ -126,13 +126,17 @@ describe.each(["light", "dark"] as const)("Extras and Options pages (%s)", (them
     history.replaceState(null, "", `/${kind}`);
     const { el, host } = await mountWidget<ModifiersScreen>(
       "dashboard-modifiers-screen",
-      { api: api("populated"), kind },
+      { api: api("populated"), kind, canEditProducts: true },
       theme,
     );
     await settle(el);
     await clickInTable(el, testId, control);
     const modal = el.shadowRoot!.querySelector('wt-modal[data-test="detail-modal"]')!;
-    await vi.waitFor(() => expect(modal.querySelector('[data-test="list-usage"]')).not.toBeNull());
+    await vi.waitFor(() =>
+      expect(
+        modal.querySelector("wt-data-table")?.shadowRoot?.querySelector("a.row-activate"),
+      ).toBeTruthy(),
+    );
     await expectNoA11yViolations(host);
   });
 

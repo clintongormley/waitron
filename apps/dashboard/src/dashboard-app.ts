@@ -3589,6 +3589,7 @@ export class DashboardApp extends LitElement {
         return html`${keyed(
           this.screen,
           html`<dashboard-modifiers-screen
+            .canEditProducts=${this.#canOpenScreen("products")}
             .api=${this.api}
             .kind=${this.screen}
             .canReadCourses=${this.#sessionPermissions.includes("venue.view")}
@@ -3616,6 +3617,7 @@ export class DashboardApp extends LitElement {
         ></dashboard-products-screen>`;
       case "units":
         return html`<dashboard-units-screen
+          .canEditProducts=${this.#canOpenScreen("products")}
           .api=${this.api}
           .address=${this.#unitsAddress}
         ></dashboard-units-screen>`;
