@@ -4649,6 +4649,16 @@ describe("the board's narrow tabs", () => {
     ...shadow(el).querySelectorAll<HTMLElement>("[data-tab-panel]"),
   ];
 
+  it("gives Large Overview room for its count at the scaled minimum width", async () => {
+    await pageAt(1250, 900);
+    const { el } = await mountBoard();
+    el.textScale = 1.15;
+    await el.updateComplete;
+    const overview = shadow(el).querySelector(".column-overview")!;
+    expect(overview.getBoundingClientRect().width).toBeCloseTo(202.4, 1);
+    expect(getComputedStyle(overview.querySelector(".overview-row")!).display).toBe("flex");
+  });
+
   it("refits columns when text grows", async () => {
     await pageAt(960, 844);
     const { el } = await mountBoard();
@@ -5662,6 +5672,14 @@ describe("A803 portion grouping: the station queue", () => {
     expect(card.width).toBeLessThan(300);
     expect(undo.left).toBeGreaterThanOrEqual(body.right);
     expect(undo.top).toBeLessThan(body.bottom);
+
+    const ticket = row.closest<HTMLElement>("[data-card]")!;
+    ticket.style.width = "330px";
+    const name = row.querySelector(".line-copy > .line-name")!;
+    expect(getComputedStyle(name).display).toBe("flex");
+    el.textScale = 1.15;
+    await el.updateComplete;
+    expect(getComputedStyle(name).display).toBe("block");
   });
 
   it("Undo on a mixed Whole ticket card returns only the named row and restores keyboard focus", async () => {
