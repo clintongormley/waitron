@@ -679,6 +679,7 @@ for (const locale of ["en", "es"] as const)
       isPrimary: true,
       code: "",
       legalBusinessName: "Sun SL",
+      skippedMenus: ["Lunch"],
       installation: {
         state: "active",
         revision: 2,
@@ -727,6 +728,11 @@ for (const locale of ["en", "es"] as const)
       api,
     });
     await flush(el);
+    expect(el.shadowRoot!.textContent).toContain(
+      locale === "en"
+        ? "Lunch changed after import and was not published."
+        : "La carta Lunch cambió tras la importación y no se publicó.",
+    );
     expect(el.shadowRoot!.textContent).toContain(locale === "en" ? "Working" : "Funcionando");
     expect(el.shadowRoot!.textContent).toContain(
       locale === "en" ? "Not configured" : "Sin configurar",

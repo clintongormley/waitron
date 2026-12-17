@@ -8,7 +8,7 @@ import {
   updateMenuItem,
   readCustomerMenuOnlineSettings,
 } from "@waitron/menu";
-import { readVenueSettings } from "@waitron/db";
+import { menus, readVenueSettings } from "@waitron/db";
 import { readArchiveSettings } from "./archive-settings.js";
 import { createTurns } from "./backup-turns.js";
 import { createCloudBootConnection, preparationGoLive } from "./cloud-boot-connection.js";
@@ -1908,10 +1908,19 @@ it("returns only emergency display facts and rechecks permission and primary aft
   }
 });
 
-it.each(["direct", "lost reply", "draft only"])(
+it.each([
+  "direct",
+  "lost reply",
+  "draft only",
+  "price edit",
+  "reassigned",
+  "address before",
+  "reload failure",
+])(
   "checks permission for the publications and records the confirming manager (%s)",
   async (scenario) => {
     const lost = scenario === "lost reply";
+    const edited = scenario === "price edit" || scenario === "reassigned";
     const draft = scenario === "draft only";
     const f = await cloudFixture(undefined, "production");
     try {
@@ -1941,8 +1950,25 @@ it.each(["direct", "lost reply", "draft only"])(
         installationId: randomUUID(),
         remoteAccess: false,
         cloudBackups: !lost && !draft,
-        menus: [{ id, address: "printed", published: !draft, online: !lost && !draft, hash }],
+        menus: [
+          {
+            id,
+            address: lost ? null : "printed",
+            published: !draft,
+            online: !lost && !draft,
+            hash,
+          },
+        ],
       };
+      const address = (value: string, reassign = false) =>
+        withTransaction(suite.db, async (tx) => {
+          await tx.update(menus).set({ onlineAddress: value }).where(eq(menus.id, id));
+          if (reassign) {
+            const other = await createMenu(tx, { name: "Dinner" });
+            await tx.update(menus).set({ onlineAddress: "printed" }).where(eq(menus.id, other.id));
+          }
+        });
+      if (!lost) await address("printed");
       await seedVenueSettings(suite.db, { preparation: source });
       const client = createCloudConnection(f.options);
       const begun = await client.start();
@@ -1968,8 +1994,9 @@ it.each(["direct", "lost reply", "draft only"])(
         tunnelDir: f.stateDir,
         preparation: {
           nodeId,
-          read: async () => {
-            const saved = await live.read();
+          resume: live.resume,
+          read: async (...args) => {
+            const saved = await live.read(...args);
             return saved && { ...saved, origin: f.options.origin };
           },
           finish,
@@ -2017,6 +2044,12 @@ it.each(["direct", "lost reply", "draft only"])(
       await setRights(["system.manage", "menu.manage"]);
       const price = (grossPrice: string | null) =>
         withTransaction(suite.db, (tx) => updateMenuItem(tx, id, item.id, { grossPrice }));
+      if (scenario === "address before") {
+        await address("changed", true);
+        expect((await confirm()).status).toBe(409);
+        expect(f.requests.map((r) => r[2])).not.toContain("complete");
+        return;
+      }
       await price("7.25");
       const changed = await confirm();
       expect(changed.status).toBe(409);
@@ -2030,10 +2063,19 @@ it.each(["direct", "lost reply", "draft only"])(
       expect(await suite.db.select().from(menuVersions)).toEqual([]);
       expect(await readArchiveSettings(suite.db, ring)).toBeNull();
       f.conflict(false);
-      if (lost) {
+      if (scenario === "reload failure") {
+        reload.mockRejectedValueOnce(new Error("reload"));
+        expect((await confirm()).ok).toBe(false);
+        expect((await confirm()).status).toBe(200);
+        expect(reload).toHaveBeenCalledTimes(2);
+        return;
+      }
+      if (lost || edited) {
         f.loseCompletion();
         expect((await confirm()).status).toBe(503);
         expect(await suite.db.select().from(menuVersions)).toEqual([]);
+        if (scenario === "price edit") await price("7.25");
+        if (scenario === "reassigned") await address("changed", true);
         const pending = await readFile(file);
         const other = await person("manager", "Second manager");
         await setRights(["system.manage"]);
@@ -2047,7 +2089,22 @@ it.each(["direct", "lost reply", "draft only"])(
             },
             body: "{}",
           });
-        expect((await check()).status).toBe(200);
+        const checked = await check();
+        expect(checked.status).toBe(200);
+        if (edited) {
+          expect(await checked.json()).toMatchObject({
+            state: "complete",
+            skippedMenus: ["Lunch"],
+          });
+          expect(await suite.db.select().from(menuVersions)).toEqual([]);
+          expect((await readVenueSettings(suite.db)).doc.cloudVenueId).toBe(f.venueId);
+          expect(await readArchiveSettings(suite.db, ring)).toMatchObject({
+            enabled: true,
+            cloud: true,
+          });
+          expect(reload).toHaveBeenCalledOnce();
+          return;
+        }
         // A stop between committing the venue and saving the connection file leaves this pending attempt.
         await writeFile(file, pending);
         expect((await check()).status).toBe(200);

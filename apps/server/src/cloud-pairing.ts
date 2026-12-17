@@ -10,8 +10,8 @@ import type { CloudChoice } from "./cloud-client.js";
 import type { CloudConnectionOptions, SavedCloudState } from "./cloud-client-types.js";
 import { freshHandoverTunnelKey, readTunnelPublicKey } from "./cloud-tunnel.js";
 
-async function preparation(options: CloudConnectionOptions) {
-  const source = await options.preparation?.read();
+async function preparation(options: CloudConnectionOptions, checkMenus = true) {
+  const source = await options.preparation?.read(checkMenus);
   if (
     source &&
     (options.environment !== "production" ||
@@ -66,7 +66,7 @@ export async function pairingBytes(
   choice?: CloudChoice,
 ) {
   if (state.goLive) {
-    const source = await preparation(options);
+    const source = await preparation(options, action !== "status" || !state.goLive.confirmedBy);
     // The venue transaction clears the source before the connection file can be replaced.
     if (
       state.goLive.nodeId !== options.preparation?.nodeId ||

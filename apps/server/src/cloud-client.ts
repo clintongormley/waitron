@@ -62,6 +62,7 @@ export interface CloudConnectionStatus extends Partial<Omit<CloudPairingView, "s
   demo?: true;
   configured?: false;
   remoteAccessPlanRequired?: true;
+  skippedMenus?: string[];
   state: "not_connected" | "awaiting_cloud" | "awaiting_local" | "complete";
   code: string;
   installation?: CloudInstallationStatus;
@@ -301,7 +302,10 @@ export function createCloudConnection(options: CloudConnectionOptions) {
       if (state.goLive) {
         if (!options.preparation || !uuid(state.goLive.confirmedBy))
           throw new AppError("cloud.binding_conflict", {});
-        if (heldId === null) await options.preparation.finish(venueId, state.goLive.confirmedBy);
+        if (heldId === null) {
+          const skipped = await options.preparation.finish(venueId, state.goLive.confirmedBy);
+          if (skipped?.length) state.skippedMenus = skipped;
+        } else await options.preparation.resume?.();
         delete state.goLive;
       } else if (heldId === null) await options.recordVenueId(venueId);
       state.venueId = venueId;
@@ -347,6 +351,7 @@ export function createCloudConnection(options: CloudConnectionOptions) {
       ...(state.view?.registration
         ? {
             installation,
+            ...(state.skippedMenus && { skippedMenus: state.skippedMenus }),
             ...(isCloudDemo(state) ? { demo: true } : {}),
             remoteAccessEnabled,
             ...(planRequired ? { remoteAccessPlanRequired: true } : {}),

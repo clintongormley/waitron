@@ -5,7 +5,12 @@ import {
   saveCustomerMenuOnlineSettings,
 } from "@waitron/menu";
 import { AppError } from "@waitron/shared";
-import { isAtLeastDaily, readArchiveSettingsIn, writeArchiveSettings } from "./archive-settings.js";
+import {
+  isAtLeastDaily,
+  readArchiveSettings,
+  readArchiveSettingsIn,
+  writeArchiveSettings,
+} from "./archive-settings.js";
 import { DEFAULT_DESTINATION_TIMEOUT_MS } from "./backup-config.js";
 import type { Turns } from "./backup-turns.js";
 
@@ -15,10 +20,14 @@ import {
   saveCloudVenueId,
   forgetCloudVenueId,
   type Database,
+  menus,
+  type Transaction,
+  type PreparationSource,
   readVenueSettings,
   saveVenueFields,
   withTransaction,
 } from "@waitron/db";
+import { eq } from "drizzle-orm";
 import { routableServers, standingOf } from "@waitron/membership";
 import { readPairLink } from "@waitron/node-db";
 import { codeOf } from "@waitron/server-kit";
@@ -104,6 +113,18 @@ export function cloudVenueSettings(db: () => Database) {
   };
 }
 
+async function changedMenu(
+  tx: Transaction,
+  menu: PreparationSource["menus"][number] & { hash: string },
+) {
+  const [row] = await tx
+    .select({ name: menus.name, active: menus.active, address: menus.onlineAddress })
+    .from(menus)
+    .where(eq(menus.id, menu.id));
+  if (!row?.active || row.address !== menu.address) return row?.name ?? menu.id;
+  return (await buildMenuDocument(tx, menu.id)).workingHash === menu.hash ? undefined : row.name;
+}
+
 export function preparationGoLive(
   { db, ring, nodeId }: Pick<PeerStatusApiDeps, "db" | "ring" | "nodeId">,
   turns: Turns,
@@ -111,24 +132,34 @@ export function preparationGoLive(
 ) {
   return {
     nodeId,
-    read: () =>
+    resume: () =>
+      turns(async () => {
+        if ((await readArchiveSettings(db, ring))?.cloud) await reload();
+      }),
+    read: (checkMenus = true) =>
       withTransaction(db, async (tx) => {
         const source = (await readVenueSettings(tx)).doc.preparation;
-        for (const menu of source?.menus ?? []) {
-          const current = await buildMenuDocument(tx, menu.id);
-          if (current.workingHash !== menu.hash)
-            throw new AppError("cloud.menu_changed", { menu: current.document.menuName });
-        }
+        if (checkMenus)
+          for (const menu of source?.menus ?? []) {
+            const name = await changedMenu(tx, menu);
+            if (name !== undefined) throw new AppError("cloud.menu_changed", { menu: name });
+          }
         return source;
       }),
     finish: (venueId: string, personId: string) =>
       turns(async () => {
+        const skipped: string[] = [];
         const backups = await withTransaction(db, async (tx) => {
           const source = (await readVenueSettings(tx)).doc.preparation;
           if (!source || source.venueId !== venueId || source.nodeId !== nodeId)
             throw new AppError("cloud.binding_conflict", {});
           for (const menu of source.menus) {
             if (!menu.published) continue;
+            const name = await changedMenu(tx, menu);
+            if (name !== undefined) {
+              skipped.push(name);
+              continue;
+            }
             await publishMenu(tx, menu.id, menu.hash, personId);
             if (menu.online)
               await saveCustomerMenuOnlineSettings(tx, menu.id, {
@@ -160,6 +191,7 @@ export function preparationGoLive(
           return source.cloudBackups;
         });
         if (backups) await reload();
+        return skipped;
       }),
   };
 }

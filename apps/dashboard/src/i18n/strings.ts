@@ -803,6 +803,7 @@ export const en = {
   "cloud.organisation": "Organisation",
   "cloud.business": "Legal business",
   "cloud.connected": "Connected",
+  "cloud.skipped_menu": "{menu} changed after import and was not published.",
   "cloud.demo_expired": "Cloud demo expired.",
   "cloud.demo_ended": "Cloud access for this demo has ended.",
   "cloud.ended": "Cloud access for this box has ended. It was stopped here or in Waitron Cloud.",
@@ -6180,6 +6181,7 @@ export const es: Record<StringKey, string> = {
   "cloud.organisation": "Organización",
   "cloud.business": "Negocio legal",
   "cloud.connected": "Conectado",
+  "cloud.skipped_menu": "La carta {menu} cambió tras la importación y no se publicó.",
   "cloud.demo_expired": "La demo de Cloud ha caducado.",
   "cloud.demo_ended": "El acceso a Cloud de esta demo ha terminado.",
   "cloud.ended":
