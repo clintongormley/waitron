@@ -4382,13 +4382,13 @@ describe("the Overview column", () => {
 
   it.each([
     [176, "Tortilla"],
-    [176, "Cheeseburger"],
-    [250, "Cheeseburger"],
+    [176, "Marshmallow"],
+    [250, "Marshmallow"],
   ] as const)("fits the name and stacked counts in %i px with %s", async (width, short) => {
     const before = currentLocale();
     onTestFinished(() => setLocale(before));
     setLocale("es-ES");
-    const long = "Grilled vegetables with roasted peppers";
+    const long = "Grilled fish with roasted peppers";
     const { el } = await mountBoard([
       ageBill(1, [named(long, 1), named(short, 1)]),
       ageBill(2, [held(long), held(short, { quantity: "12.000" })]),
@@ -4431,7 +4431,7 @@ describe("the Overview column", () => {
       expect.soft(getComputedStyle(making).fontVariantNumeric).toContain("tabular-nums");
       const count = textRects(making)[0]!;
       for (const line of lines) {
-        if (width === 176 && name.textContent === "Cheeseburger")
+        if (width === 176 && name.textContent === "Marshmallow")
           expect(line.top).toBeGreaterThanOrEqual(count.bottom);
         else expect(line.right).toBeLessThanOrEqual(count.left - 12);
       }
