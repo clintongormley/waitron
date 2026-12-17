@@ -97,7 +97,7 @@ interface Check {
   focusReplace?: string | null;
 }
 
-type RemoveRefusal = "override.not_permitted" | "adjust.unconfirmed" | { code: string };
+type RemoveRefusal = "adjust.unconfirmed" | { code: string };
 
 const saidOf = (error: RemoveRefusal) =>
   typeof error === "string" ? t(error) : codeMessage(error.code);
@@ -541,9 +541,7 @@ export class BillDiscountsController implements ReactiveController {
       return;
     }
     this.#settle(false);
-    asking.refused(
-      code === "authorization.not_permitted" ? "override.not_permitted" : refusalOf(sent.error),
-    );
+    asking.refused(refusalOf(sent.error));
   }
 
   async #askAgain(asking: Asking): Promise<void> {

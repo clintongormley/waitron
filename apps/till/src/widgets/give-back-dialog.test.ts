@@ -3144,6 +3144,14 @@ describe("sending", () => {
       },
     );
 
+    it("names the refused approver after Check again", async () => {
+      const { el, api } = await waiting();
+      api.retryTenderRefund.mockRejectedValue(refused);
+      again(el).click();
+      await approve(el);
+      await vi.waitFor(() => expect(bottom(el)).toBe(t("override.not_permitted")));
+    });
+
     it("asks an approver when the person signed in may not, asks with their PIN, then sends the rest", async () => {
       const { el, api } = await waiting();
       api.retryTenderRefund.mockRejectedValueOnce(refused);
@@ -3342,13 +3350,14 @@ describe("sending", () => {
   });
 
   it.each([
+    [false, "authorization.not_permitted", "You do not have permission to do that."],
     [false, "give_back.refund_failed", codeMessage("give_back.refund_failed", "en")],
     [
       true,
       "authorization.not_permitted",
       "This person does not have permission to grant approval.",
     ],
-  ] as const)("later part refused, approval %s", async (approved, code, words) => {
+  ] as const)("later part refused, approval %s, code %s", async (approved, code, words) => {
     const api = fakeGiveBackApi();
     api.giveBack.mockImplementationOnce(async (_saleId: string, body: GiveBackWrite) => ({
       ...completedFor(body),

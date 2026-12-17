@@ -819,9 +819,10 @@ export class ItemCancellation {
         : "server.internal";
     const reason = refused?.reason;
     const display = refusalForDisplay(code, stage === "approved");
-    const said = codeMessage(outOfDate ? "working_order.out_of_date" : display, undefined, {
-      reason,
-    });
+    const said =
+      code === "tab.free_item_with_dish"
+        ? codeMessage(code, undefined, { reason })
+        : codeMessage(outOfDate ? "working_order.out_of_date" : display);
     const checking = this.host.billDiscounts.ask(error, {
       counter: open.counter !== undefined,
       wording: checkWording("cancel"),

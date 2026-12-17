@@ -571,10 +571,10 @@ export class TillGiveBackDialog extends LitElement {
         ...sending,
         rights: approverRights(sending.needs, refusal.permission),
       });
+    else if (override !== undefined && refusal.code === "authorization.not_permitted")
+      this.#refused({ ...refusal, code: "override.not_permitted" }, sending.check);
     else this.#refused(refusal, sending.check);
   }
-  /** What an earlier send saved, first forgetting a first press refused for its PIN when asked;
-   * null when the storage cannot be read, which the next press then says. */
   #saved(abandon = false) {
     try {
       if (abandon) this.session.abandon(this.saleId);

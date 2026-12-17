@@ -1243,14 +1243,14 @@ describe("till-app: a refused adjustment", () => {
 
   it.each([
     [
-      { code: "authorization.not_permitted" },
-      "This person does not have permission to grant approval.",
+      { code: "authorization.not_permitted", permission: "adjustment.apply" },
+      "You do not have permission to do that.",
     ],
     [
       { code: "adjustment.approval_required", approval: "reason" },
       codeMessage("adjustment.approval_required", "en"),
     ],
-  ] as const)("closes approval and shows $code above the action", async (error, words) => {
+  ] as const)("closes approval and shows %j above the action", async (error, words) => {
     const { el } = await mountApp({
       previewAdjustment: vi.fn().mockResolvedValue(preview({ needsApproval: byReason })),
       applyAdjustment: vi.fn().mockRejectedValue(error),

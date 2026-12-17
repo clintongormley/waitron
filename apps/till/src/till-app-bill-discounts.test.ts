@@ -302,7 +302,7 @@ it.each([true, false])("Remove past a limit, approved: %s", async (allowed) => {
       .mockImplementation(() =>
         allowed
           ? Promise.resolve({ revision: 1, party: { id: "v1", revision: 4 } })
-          : Promise.reject({ code: "authorization.not_permitted" }),
+          : Promise.reject({ code: "authorization.not_permitted", permission: "adjustment.apply" }),
       ),
   });
   const { el } = await mountWidget<TillApp>("till-app", { api });
@@ -346,9 +346,7 @@ it.each([true, false])("Remove past a limit, approved: %s", async (allowed) => {
   });
   expect(el.shadowRoot!.querySelector("[data-discount-approval]")).toBeNull();
   if (!allowed) {
-    expect(appRefusal(el)!.textContent).toContain(
-      "This person does not have permission to grant approval.",
-    );
+    expect(appRefusal(el)!.textContent).toContain("You do not have permission to do that.");
     expect(footRows(order.shadowRoot!)).toHaveLength(2);
     return;
   }
