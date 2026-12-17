@@ -51,7 +51,7 @@ export class TillChangedDishDialog extends DiscountSheet {
       [data-changed-confirm],
       [data-changed-approve] {
         --wt-tap-min: var(--check-action-height);
-        --wt-action-font-size: var(--wt-font-size-lg);
+        --wt-action-font-size: var(--wt-form-actions-button-font-size);
       }
       [data-changed-approve] {
         margin-block-start: var(--wt-space-4);

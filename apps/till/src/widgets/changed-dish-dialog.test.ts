@@ -15,6 +15,7 @@ import {
   cleanupWidgets,
   expectSlidesAway,
   mountWidget,
+  sizeActionsAsTheTill,
   segmentedButton,
   segmentedButtons,
 } from "./test-helpers.js";
@@ -204,6 +205,11 @@ describe("till-changed-dish-dialog", () => {
 
     const height = (node: HTMLElement) => node.getBoundingClientRect().height;
     const keep = height(one(el, '[data-changed-choice="keep"]'));
+    sizeActionsAsTheTill(el);
+    expect(
+      getComputedStyle(one(el, "[data-changed-confirm]").shadowRoot!.querySelector("button")!)
+        .fontSize,
+    ).toBe("16px");
     expect(keep).toBeGreaterThanOrEqual(44);
     expect(all(el, "[data-changed-choice]").map(height)).toEqual([keep, keep, keep]);
     expect(height(one(el, "[data-changed-confirm]"))).toBe(keep);

@@ -5,7 +5,12 @@ import type { MouseDragOptions, TouchGesture } from "@waitron/ui/src/vitest-poin
 import { en, es, type StringKey } from "../i18n/strings.js";
 import { setLocale, t } from "../i18n/t.js";
 import { askIfPaid, type CopiedBill, type TillCopiedBillDialog } from "./copied-bill-dialog.js";
-import { cleanupWidgets, expectSlidesAway, mountWidget } from "./test-helpers.js";
+import {
+  cleanupWidgets,
+  expectSlidesAway,
+  mountWidget,
+  sizeActionsAsTheTill,
+} from "./test-helpers.js";
 import { dialogOpenUnder } from "./track-dialog.js";
 
 declare module "vitest/browser" {
@@ -72,6 +77,11 @@ describe("askIfPaid", () => {
       "This bill came from the copy this box started from. It may have been paid on the old box after that.",
     );
     expect(text(one("[data-copied-normal]"))).toBe("Not paid: treat as a normal bill");
+    sizeActionsAsTheTill(host);
+    expect(
+      getComputedStyle(one<Button>("[data-copied-normal]").shadowRoot!.querySelector("button")!)
+        .fontSize,
+    ).toBe("16px");
     expect(one<Button>("[data-copied-normal]").variant).toBe("primary");
     expect(text(one("[data-copied-paid]"))).toBe("Paid on the old box");
     expect(one<Button>("[data-copied-paid]").variant).toBe("secondary");

@@ -147,7 +147,7 @@ export abstract class DiscountSheet extends LitElement {
       }
       .block wt-button {
         --wt-tap-min: var(--check-action-height);
-        --wt-action-font-size: var(--wt-font-size-lg);
+        --wt-action-font-size: var(--wt-form-actions-button-font-size);
       }
       [data-check-back] {
         justify-self: center;

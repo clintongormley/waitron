@@ -15,6 +15,7 @@ import {
   loadPhoneFont,
   menuOpen,
   mountWidget,
+  sizeActionsAsTheTill,
   PHONE_FONT,
   shownOptions,
 } from "./test-helpers.js";
@@ -308,6 +309,8 @@ describe("till-device-sheet", () => {
         await open(el);
         const panel = actionSheetPart(sheet(el).shadowRoot!, "sheet");
         const done = el.shadowRoot!.querySelector("[data-device-sheet-done]")!;
+        sizeActionsAsTheTill(el);
+        expect(getComputedStyle(done.shadowRoot!.querySelector("button")!).fontSize).toBe("16px");
         if (height > width) {
           const top = panel.getBoundingClientRect().top;
           expect(top).toBe(56 + 12);

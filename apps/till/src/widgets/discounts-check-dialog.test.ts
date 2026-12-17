@@ -14,7 +14,12 @@ import {
   type TillDiscountsCheckDialog,
 } from "./discounts-check-dialog.js";
 import type { TillSupervisorOverrideDialog } from "./supervisor-override-dialog.js";
-import { cleanupWidgets, expectSlidesAway, mountWidget } from "./test-helpers.js";
+import {
+  cleanupWidgets,
+  expectSlidesAway,
+  mountWidget,
+  sizeActionsAsTheTill,
+} from "./test-helpers.js";
 
 declare module "vitest/browser" {
   interface BrowserCommands {
@@ -172,6 +177,8 @@ describe("till-discounts-check-dialog", () => {
     ]);
     expect(all(el, "[data-check-label]")).toEqual([]);
     const remove = one<Button>(el, "[data-check-remove]");
+    sizeActionsAsTheTill(el);
+    expect(getComputedStyle(remove.shadowRoot!.querySelector("button")!).fontSize).toBe("16px");
     expect(remove.variant).toBe("primary");
     expect(text(remove)).toBe("Remove it");
     expect(remove.getAttribute("aria-label")).toBe("Remove it: the 50% off the Set lunch");

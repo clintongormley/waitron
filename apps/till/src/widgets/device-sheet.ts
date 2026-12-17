@@ -234,7 +234,7 @@ export class TillDeviceSheet extends LitElement {
       .done wt-button {
         width: 100%;
         --wt-tap-min: var(--done-height);
-        --wt-action-font-size: var(--wt-font-size-lg);
+        --wt-action-font-size: var(--wt-form-actions-button-font-size);
       }
     `,
   ];

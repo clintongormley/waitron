@@ -117,7 +117,7 @@ export class TillCopiedBillDialog extends LitElement {
       }
       .action {
         --wt-tap-min: var(--copied-action-height);
-        --wt-action-font-size: var(--wt-font-size-lg);
+        --wt-action-font-size: var(--wt-form-actions-button-font-size);
       }
       [data-copied-back] {
         justify-self: center;
