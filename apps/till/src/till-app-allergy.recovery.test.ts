@@ -1,3 +1,4 @@
+import { usePressClock } from "./widgets/early-press.test-helpers.js";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { appRefusal } from "../test/order-refusal.js";
 import { userEvent } from "vitest/browser";
@@ -23,6 +24,7 @@ import {
 import { menuGone, refused, sentences, sheet } from "./till-app-discounts.test-helpers.js";
 
 const originalLocale = currentLocale();
+usePressClock();
 beforeEach(() => {
   setLocale("en");
   resetAllergyFixture();

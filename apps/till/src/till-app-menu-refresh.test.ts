@@ -1,3 +1,4 @@
+import { pastEarlyPress, usePressClock } from "./widgets/early-press.test-helpers.js";
 import { idleLiveReadFor, showCounterMenu } from "./widgets/test-helpers.js";
 import { appRefusal } from "../test/order-refusal.js";
 import { showView } from "./screens/till-table-order-screen.test-helpers.js";
@@ -1806,6 +1807,7 @@ describe("a round line's mark", () => {
 });
 
 describe("a round at phone width", () => {
+  usePressClock();
   it("keeps each round line's remove control on screen", async () => {
     await page.viewport(390, 844);
     try {
@@ -1853,6 +1855,7 @@ describe("a round at phone width", () => {
       expect(box.left).toBeGreaterThanOrEqual(0);
       expect(box.right).toBeLessThanOrEqual(window.innerWidth);
       expect(remove.disabled).toBe(false);
+      pastEarlyPress();
       remove.click();
       await flush(el);
       expect(roundStore(el).lineCount).toBe(0);
