@@ -34,8 +34,8 @@ You can also focus the handle and use the up and down arrow keys.
 
 Use **Options** when the diner picks exactly one option, such as a cup or a glass. An option carries
 names and nothing else: no price, no tax treatment and no allergens. Each option has its own
-**Available** switch. Leave **Default** blank if you want staff to ask each time, for example
-how a diner wants a steak cooked.
+**Available** switch. On a new list, leave **Default** blank if you want staff to ask each time,
+for example how a diner wants a steak cooked.
 
 To add an option, type its name in **New option** and press Enter or select **Add**. To change its
 names or availability, select its row or choose **Edit** from its menu. Select **Done** to apply

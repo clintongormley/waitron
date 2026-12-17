@@ -63,8 +63,7 @@ whose every label is withdrawn, is refused. A default is optional. `parseOptionL
 or sending null saves no preference.
 The stored preference is `option_labels.is_default`; a partial unique index allows at most one
 flagged label per list. Reads return that label's id as `defaultLabelId`, including when it is
-unavailable. Configuration transfer can carry a list with no flagged label, so a reader still
-accepts a null default. Import refuses two flagged labels in one list, blank list or label names,
+unavailable. Import refuses two flagged labels in one list, blank list or label names,
 and an extras maximum below one; the database also refuses blank names and a maximum of zero.
 
 On dashboard update, `OptionListSaveBody` omits availability flags unchanged from the

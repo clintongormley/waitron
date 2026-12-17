@@ -38,8 +38,8 @@ discontinuo. También puedes enfocar el asa y usar las flechas arriba y abajo.
 
 Usa **Opciones** cuando el comensal elige exactamente una opción, como una taza o un vaso. Una opción
 solo lleva nombres: no tiene precio, ni IVA, ni alérgenos. Cada opción tiene su propio interruptor
-**Disponible**. Deja **Predeterminada** sin marcar si quieres que el personal pregunte cada vez,
-por ejemplo, qué punto de cocción prefiere el comensal.
+**Disponible**. En una lista nueva, deja **Predeterminada** sin marcar si quieres que el personal
+pregunte cada vez, por ejemplo, qué punto de cocción prefiere el comensal.
 
 Para añadir una opción, escribe su nombre en **Nueva opción** y pulsa Intro o selecciona **Añadir**.
 Para cambiar sus nombres o su disponibilidad, selecciona su fila o elige **Editar** en el menú.
