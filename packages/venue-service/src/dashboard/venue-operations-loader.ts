@@ -123,7 +123,7 @@ export class VenueOperationsLoader extends LitElement {
               @model-change=${this.#modelChange}
             ></venue-departments-shell>`
           : this.loadError
-            ? venueReadPanel(this.loadError, this.#retry, true)
+            ? venueReadPanel(this.loadError, this.#retry)
             : this.#firstRead.render()
       }
     `;

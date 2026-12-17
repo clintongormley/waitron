@@ -43,18 +43,14 @@ const tabOf = (view: View | null): DepartmentTab | undefined =>
       ? view
       : undefined;
 
-export function venueReadPanel(
-  failure: { error: unknown } | null,
-  retry: () => Promise<void>,
-  inline = false,
-) {
+export function venueReadPanel(failure: { error: unknown } | null, retry: () => Promise<void>) {
   if (!failure) return nothing;
   const { message, unreachable } = readFailure(failure.error, t("venue.load_error"), "");
   return firstReadNotice(
     unreachable ? "unreachable" : { failed: message },
     readStateCopy(currentLocale()),
     retry,
-    inline,
+    true,
   );
 }
 
@@ -68,6 +64,9 @@ export class VenueDepartmentsShell extends LitElement {
       :host {
         display: block;
         min-width: 0;
+      }
+      .read-kept > [data-first-read-failed] {
+        margin-bottom: var(--wt-space-3);
       }
       nav {
         margin-block-end: var(--wt-space-3);

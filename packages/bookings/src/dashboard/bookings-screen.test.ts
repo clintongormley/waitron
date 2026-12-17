@@ -1061,6 +1061,12 @@ describe("bookings-screen", () => {
       await vi.waitFor(() => expect(api.listBookings).toHaveBeenCalledTimes(2));
       await flush(el);
       expect(el.shadowRoot!.querySelector(".read-kept > [data-first-read-failed]")).not.toBeNull();
+      const panel = el.shadowRoot!.querySelector("[data-first-read-failed]")!;
+      expect(
+        panel.nextElementSibling!.getBoundingClientRect().top -
+          panel.getBoundingClientRect().bottom,
+      ).toBeCloseTo(12);
+
       expect(el.shadowRoot!.querySelector("p.error[role=alert]")!.textContent).toContain(
         codeMessage("booking.invalid_transition", "es-ES"),
       );

@@ -246,6 +246,11 @@ it("a failed live read keeps the shown list and its recovery clears the load err
     )
     .toBe("The venue configuration could not be loaded.");
   expect(loader.shadowRoot!.querySelector("[data-first-read-failed]")).toBeNull();
+  const panel = shell.shadowRoot!.querySelector("[data-first-read-failed]")!;
+  expect(
+    panel.nextElementSibling!.getBoundingClientRect().top - panel.getBoundingClientRect().bottom,
+  ).toBeCloseTo(12);
+
   expect(shell.model.departments[0]!.name).toBe("Restaurant");
   expect(shell.shadowRoot!.querySelector("departments-list")).not.toBeNull();
   readFailure(false);

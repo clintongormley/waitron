@@ -124,6 +124,9 @@ export class BookingsScreen extends LitElement {
     ListRefusalActions.styles,
     bookingsScreenStyles,
     css`
+      .read-kept > [data-first-read-failed] {
+        margin-bottom: var(--wt-space-3);
+      }
       .error {
         color: var(--wt-color-danger);
         margin-top: var(--wt-space-3);
@@ -831,7 +834,7 @@ export class BookingsScreen extends LitElement {
     </div>`;
   }
 
-  #readPanel(inline: boolean) {
+  #readPanel() {
     const day = this.#queries.failure("bookings");
     const tables = this.#queries.failure("tables");
     const failure = day ?? tables;
@@ -844,7 +847,7 @@ export class BookingsScreen extends LitElement {
       unreachable ? "unreachable" : { failed: message },
       readStateCopy(currentLocale()),
       () => Promise.all([day && this.#reload(), tables && this.#watchTables()]),
-      inline,
+      true,
     );
   }
 
@@ -880,7 +883,7 @@ export class BookingsScreen extends LitElement {
 
       ${this.#listRefusal.render(linkRefusal, t("action.close"))}
       ${keptRead(
-        this.#readPanel(!ordered.length),
+        this.#readPanel(),
         html`<div class="list">
           ${
             answered
