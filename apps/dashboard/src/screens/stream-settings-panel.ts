@@ -124,6 +124,9 @@ export class StreamSettingsPanel extends LitElement {
         flex-direction: column;
         gap: var(--wt-space-3);
       }
+      :host([first-section]) h2 {
+        margin-top: 0;
+      }
       h2 {
         margin: var(--wt-space-6) 0 0;
         font-size: var(--wt-font-size-md);

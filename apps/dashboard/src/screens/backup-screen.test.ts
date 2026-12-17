@@ -2944,6 +2944,11 @@ it("offers one administrator sign-in for permission refusals", async () => {
   const buttons = el.shadowRoot!.querySelectorAll<HTMLElement>("[data-test=backup-admin-sign-in]");
   expect(buttons).toHaveLength(1);
   expect(q(el, ".form-message")).toBeNull();
+  const heading = q(el, "dashboard-stream-settings")!.shadowRoot!.querySelector("h2")!;
+  expect(
+    heading.getBoundingClientRect().top -
+      q(el, ".guide")!.parentElement!.getBoundingClientRect().bottom,
+  ).toBeLessThanOrEqual(24);
   expect(
     q(el, "dashboard-stream-settings")!.shadowRoot!.querySelector(".form-message")?.textContent,
   ).toBe(codeMessage("authorization.not_permitted"));
@@ -2956,6 +2961,28 @@ it("offers one administrator sign-in for permission refusals", async () => {
   } finally {
     document.body.removeEventListener("admin-sign-in", heard);
   }
+});
+
+it("keeps a refused Turn off beside its button when continuous copy also refuses permission", async () => {
+  const denied = { code: "authorization.not_permitted", params: { permission: "system.manage" } };
+  const api = stubApi(
+    {
+      getStreamSettings: vi.fn().mockRejectedValue(denied),
+      disableBackup: vi.fn().mockRejectedValue(denied),
+    },
+    ENABLED,
+  );
+  const { el } = await mountWidget<BackupScreen>("dashboard-backup-screen", { api });
+  await flush(el);
+  q(el, "[data-test=turn-off]")!.click();
+  await flush(el);
+  q(el, "[data-test=turn-off]")!.click();
+  await flush(el);
+  expect(api.disableBackup).toHaveBeenCalledOnce();
+  expect(
+    q(el, ".turn-off-actions")!.previousElementSibling?.closest("[data-error]")?.textContent,
+  ).toBe(codeMessage(denied.code));
+  expect(el.shadowRoot!.querySelectorAll("[data-test=backup-admin-sign-in]")).toHaveLength(1);
 });
 
 it("offers administrator sign-in when only the stream panel refuses permission", async () => {

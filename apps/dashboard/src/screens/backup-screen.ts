@@ -990,11 +990,13 @@ export class BackupScreen extends LitElement {
             ${dashboardReadNotice(refresh.error, () => this.#load(), t("backup.status_load_error"))}
           </div>`
         : nothing;
+    const denied = alertKey === "authorization.not_permitted";
+    const sharedDenial = !this.actionFailure && denied && this.streamPermissionRefused;
     const feedback =
-      alertKey && !(alertKey === "authorization.not_permitted" && this.streamPermissionRefused)
+      alertKey && !sharedDenial
         ? html`
             ${formMessage(codeMessage(alertKey))}
-            ${alertKey === "authorization.not_permitted" && !this.#formNeedsAdmin ? this.#adminAction() : nothing}
+            ${denied && !this.streamPermissionRefused && !this.#formNeedsAdmin ? this.#adminAction() : nothing}
           `
         : nothing;
     return html`
@@ -1019,6 +1021,7 @@ export class BackupScreen extends LitElement {
               </section>`
             : html`<dashboard-stream-settings
                   .api=${this.api}
+                  ?first-section=${!s && !this.canManage && sharedDenial}
                   .hideReadFailure=${this.#reads.hides("stream")}
                   @backup-read-failure=${this.#reads.listen.stream}
                   @stream-permission-refused=${(event: CustomEvent<{ refused: boolean }>) => (this.streamPermissionRefused = event.detail.refused)}
@@ -1147,7 +1150,6 @@ export class BackupScreen extends LitElement {
     `;
   }
 
-  // The apply route answers a load failure as its reload code too (backup-api.ts), so the status line already says it.
   #reloadFailedDetail(s: BackupStatusView, code: string): string {
     if (code === s.loadErrorCode) return "";
     if (hasCodeMessage(code)) return codeMessage(code);
