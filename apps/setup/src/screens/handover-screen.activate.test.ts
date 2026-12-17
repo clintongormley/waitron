@@ -339,7 +339,7 @@ it("reports rejected credentials when a code runs out during the automatic clock
     await vi.advanceTimersByTimeAsync(15_000);
     await vi.waitFor(() =>
       expect(q<HTMLElement & { error: string }>(clockEntry, "wt-form-actions").error).toContain(
-        "The password or code is incorrect.",
+        "The email, password or code is incorrect.",
       ),
     );
     expect(requests.length).toBeGreaterThan(before);
@@ -451,7 +451,7 @@ it("reports rejected credentials when a code runs out just before the venue star
   await continueOn(el);
   await vi.waitFor(() =>
     expect(q<HTMLElement & { error: string }>(el, "wt-form-actions").error).toContain(
-      "The password or code is incorrect.",
+      "The email, password or code is incorrect.",
     ),
   );
   expect(activations(requests)).toHaveLength(1);

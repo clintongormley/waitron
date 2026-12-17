@@ -319,7 +319,7 @@ export const gl: Record<AeatCertificateKey, string> = {
   "fiscal_filing.refused.signed_out": "Non iniciaches sesión.",
   "fiscal_filing.refused.admin": "Só un administrador pode facer esta corrección.",
   "fiscal_filing.refused.fresh_sign_in":
-    "Waitron precisa que volvas iniciar sesión antes do envío.",
+    "O teu inicio de sesión xa non é recente abondo. Non se enviou nada.",
   "fiscal_filing.refused.clock_unconfirmed": "O servidor está á espera de que se confirme a hora.",
   "fiscal_filing.refused.clock_unusable": "A hora do servidor é incorrecta. Non se enviou nada.",
   "fiscal_filing.refused.time_zone":

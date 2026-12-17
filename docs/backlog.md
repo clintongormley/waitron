@@ -810,8 +810,7 @@ Detail: [backlog/dashboard.md](backlog/dashboard.md).
 _Formerly entries spread across the old sections, C125 among them; part of A9._ Detail: [backlog/languages.md](backlog/languages.md).
 
 - **A1879. Refusals say what failed.** In Setup’s restore screens, say when the master key is wrong
-  even if the backup names no key (A1897 follow-up). Keep the shared master-key messages in Setup
-  and the Dashboard consistent.
+  even if the backup names no key (A1897 follow-up).
   [Fiscal and Setup plan](superpowers/plans/2026-12-17-i-a1879-fiscal.md)
 
 - **Native speaker review** (bundle of 3, size S, needs a third party). [Detail](backlog/languages.md#bundle-native-speaker-review)

@@ -62,7 +62,7 @@ it.each([
   ["fiscal_filing.refused.admin", "Only an administrator can fix this."],
   [
     "fiscal_filing.refused.fresh_sign_in",
-    "Waitron needs you to sign in again before sending this.",
+    "Your sign-in is no longer recent enough. Nothing was sent.",
   ],
   ["fiscal_filing.refused.clock_unusable", "The box's clock is wrong, so nothing was sent."],
   ["fiscal_filing.refused.not_main", "This box no longer files the venue's invoices."],
@@ -79,7 +79,7 @@ it.each([
   ["fiscal_filing.refused.admin", "Solo un administrador puede corregirlo."],
   [
     "fiscal_filing.refused.fresh_sign_in",
-    "Waitron necesita que vuelvas a iniciar sesión antes de enviarlo.",
+    "Tu inicio de sesión ya no es lo bastante reciente. No se ha enviado nada.",
   ],
   [
     "fiscal_filing.refused.clock_unconfirmed",

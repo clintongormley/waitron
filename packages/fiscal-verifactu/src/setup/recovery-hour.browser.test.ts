@@ -759,7 +759,7 @@ it("explains a missing key at its real field and focuses it after an attempted r
   el.readCredentials();
   await el.updateComplete;
   const field = await keyInput(el);
-  expect(field.error).toBe("Master key required.");
+  expect(field.error).toBe("Complete this field.");
   await vi.waitFor(() =>
     expect(field.shadowRoot!.activeElement).toBe(field.shadowRoot!.querySelector("input")),
   );
@@ -2096,7 +2096,7 @@ it("compares and selects a promotion without a recovery key or recovery declarat
   await el.updateComplete;
   await vi.waitFor(() =>
     expect(el.shadowRoot!.querySelector("wt-form-actions")!.shadowRoot!.textContent).toContain(
-      "The password or code is incorrect.",
+      "The email, password or code is incorrect.",
     ),
   );
   expect(button(el, "compare").disabled).toBe(false);

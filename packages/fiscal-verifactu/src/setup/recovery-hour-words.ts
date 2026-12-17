@@ -216,7 +216,7 @@ const recoveryHourCa = {
   restoreInUse: `${clockWaitCa.inUse} Cada restauració crea sèries de factures noves.`,
   heading: "Recupera aquest servidor",
   promotionHeading: "Obre el local en aquest servidor",
-  promotionCredentials: "La contrasenya o el codi són incorrectes.",
+  promotionCredentials: "El correu electrònic, la contrasenya o el codi són incorrectes.",
   promotionConnection:
     "Aquesta operació necessita una connexió xifrada des de la pàgina del mateix servidor.",
   promotionThrottled: "Hi ha hagut massa intents d’inici de sessió.",
@@ -225,7 +225,7 @@ const recoveryHourCa = {
   stopped: "El servidor anterior està apagat.",
   sole: "Soc l’única persona que està recuperant aquest local.",
   continue: "Continua",
-  key: "Falta la clau mestra.",
+  key: "Completa aquest camp.",
   keyRefused: "No s’ha acceptat la clau mestra.",
   secondClockLead:
     "És molt important que l’hora del servidor sigui correcta i ara mateix no es pot comprovar per internet. Pots fer una d’aquestes dues coses:",
@@ -237,6 +237,7 @@ const recoveryHourCa = {
 export const recoveryHourValencia = {
   ...clockWaitValencia,
   ...checkVenueValencia,
+  key: "Completa este camp.",
   heading: "Recupera este servidor",
   promotionHeading: "Obri el local en este servidor",
   promotionPermission: "Este compte no pot traspassar el local.",
@@ -258,7 +259,7 @@ export const recoveryHourStrings = {
     restoreInUse: `${clockWaitStrings.en.inUse} A new restore creates new invoice series.`,
     heading: "Recover this box",
     promotionHeading: "Start the venue on this box",
-    promotionCredentials: "The password or code is incorrect.",
+    promotionCredentials: "The email, password or code is incorrect.",
     promotionConnection: "This operation needs an encrypted connection from this box's own page.",
     promotionThrottled: "Too many sign-in attempts.",
     promotionPermission: "This account cannot hand over the venue.",
@@ -266,7 +267,7 @@ export const recoveryHourStrings = {
     stopped: "The old box has been shut down.",
     sole: "I am the only person recovering this venue.",
     continue: "Continue",
-    key: "Master key required.",
+    key: "Complete this field.",
     keyRefused: "The master key was not accepted.",
     secondClockLead:
       "It is very important that the box's time is correct, and it can't check its time over the Internet right now. Either:",
@@ -282,16 +283,16 @@ export const recoveryHourStrings = {
     restoreInUse: `${clockWaitStrings.es.inUse} Una restauración nueva crea series de facturas nuevas.`,
     heading: "Recuperar este servidor",
     promotionHeading: "Iniciar el local en este servidor",
-    promotionCredentials: "La contraseña o el código son incorrectos.",
+    promotionCredentials: "El correo, la contraseña o el código son incorrectos.",
     promotionConnection:
       "Esta operación necesita una conexión cifrada desde la página del propio servidor.",
-    promotionThrottled: "Demasiados intentos de inicio de sesión.",
+    promotionThrottled: "Demasiados intentos de acceso.",
     promotionPermission: "Esta cuenta no puede traspasar el local.",
     promotionClock: "La comprobación del reloj ha caducado.",
     stopped: "El servidor anterior se ha apagado.",
     sole: "Soy la única persona recuperando este local.",
     continue: "Continuar",
-    key: "Falta la clave maestra.",
+    key: "Completa este campo.",
     keyRefused: "No se ha aceptado la clave maestra.",
     secondClockLead:
       "Es muy importante que la hora del servidor sea correcta, y ahora mismo no puede comprobar su hora por internet. Puedes:",

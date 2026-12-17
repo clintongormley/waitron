@@ -274,8 +274,8 @@ for (const [locale, line] of [
   });
 
 for (const [locale, line] of [
-  ["en", "The master key was refused."],
-  ["es", "La clave maestra se ha rechazado."],
+  ["en", "The master key was not accepted."],
+  ["es", "No se ha aceptado la clave maestra."],
 ] as const)
   it(`a refusal that names no key says the master key was refused (${locale})`, async () => {
     const { screen } = await mount(async () => {

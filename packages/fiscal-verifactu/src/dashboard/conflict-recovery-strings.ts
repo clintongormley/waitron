@@ -3,7 +3,7 @@ const catalan = {
   "conflict_recovery.inspect": "Comprova el conflicte",
   "conflict_recovery.stop": "Atura",
   "conflict_recovery.key_required": "Falta la clau mestra actual del local.",
-  "conflict_recovery.key_refused": "S’ha rebutjat la clau mestra.",
+  "conflict_recovery.key_refused": "No s’ha acceptat la clau mestra.",
   "conflict_recovery.failed": "No s’ha pogut completar la sol·licitud. Torna-ho a provar.",
   "conflict_recovery.connection_refused":
     "La recuperació requereix una connexió segura directa amb aquest servidor.",
@@ -46,7 +46,7 @@ export const CONFLICT_RECOVERY_STRINGS = {
     "conflict_recovery.inspect": "Check conflict",
     "conflict_recovery.stop": "Stop",
     "conflict_recovery.key_required": "Enter the venue's current master key.",
-    "conflict_recovery.key_refused": "The master key was refused.",
+    "conflict_recovery.key_refused": "The master key was not accepted.",
     "conflict_recovery.failed": "Request unsuccessful, please try again.",
     "conflict_recovery.connection_refused":
       "Recovery needs a direct secure connection to this box.",
@@ -114,7 +114,7 @@ export const CONFLICT_RECOVERY_STRINGS = {
     "conflict_recovery.inspect": "Comproba o conflito",
     "conflict_recovery.stop": "Detén",
     "conflict_recovery.key_required": "Introduce a chave mestra actual do local.",
-    "conflict_recovery.key_refused": "Rexeitouse a chave mestra.",
+    "conflict_recovery.key_refused": "Non se aceptou a chave mestra.",
     "conflict_recovery.failed": "Non se puido completar a solicitude. Téntao de novo.",
     "conflict_recovery.connection_refused":
       "A recuperación precisa unha conexión segura directa con este servidor.",
@@ -156,7 +156,7 @@ export const CONFLICT_RECOVERY_STRINGS = {
     "conflict_recovery.inspect": "Consultar conflicto",
     "conflict_recovery.stop": "Detener",
     "conflict_recovery.key_required": "Introduce la clave maestra actual del local.",
-    "conflict_recovery.key_refused": "La clave maestra se ha rechazado.",
+    "conflict_recovery.key_refused": "No se ha aceptado la clave maestra.",
     "conflict_recovery.failed": "No se pudo completar la solicitud. Inténtalo de nuevo.",
     "conflict_recovery.connection_refused":
       "La recuperación necesita una conexión segura directa con este servidor.",

@@ -316,7 +316,8 @@ const en = {
     "The tax agency refused full invoice {invoice}, made from receipt {receipt}. Waitron cannot put it right.",
   "fiscal_filing.refused.signed_out": "You are not logged in.",
   "fiscal_filing.refused.admin": "Only an administrator can fix this.",
-  "fiscal_filing.refused.fresh_sign_in": "Waitron needs you to sign in again before sending this.",
+  "fiscal_filing.refused.fresh_sign_in":
+    "Your sign-in is no longer recent enough. Nothing was sent.",
   "fiscal_filing.refused.clock_unconfirmed": "The box is waiting for its time to be confirmed.",
   "fiscal_filing.refused.clock_unusable": "The box's clock is wrong, so nothing was sent.",
   "fiscal_filing.refused.time_zone":
@@ -746,7 +747,7 @@ const es: Record<AeatCertificateKey, string> = {
   "fiscal_filing.refused.signed_out": "No has iniciado sesión.",
   "fiscal_filing.refused.admin": "Solo un administrador puede corregirlo.",
   "fiscal_filing.refused.fresh_sign_in":
-    "Waitron necesita que vuelvas a iniciar sesión antes de enviarlo.",
+    "Tu inicio de sesión ya no es lo bastante reciente. No se ha enviado nada.",
   "fiscal_filing.refused.clock_unconfirmed":
     "El servidor está esperando a que se confirme su hora.",
   "fiscal_filing.refused.clock_unusable":
