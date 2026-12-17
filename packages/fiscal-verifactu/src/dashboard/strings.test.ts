@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, expect, it } from "vitest";
 import { currentLocale, setLocale } from "@waitron/dashboard-kit";
+import { CONFLICT_RECOVERY_STRINGS as recovery } from "./conflict-recovery-strings.js";
 import { t } from "./strings.js";
 
 let locale = "";
@@ -23,4 +24,9 @@ it("names the till search after issuing a replacement in Galician", () => {
   expect(t("fiscal_filing.put_right.replace.issued_not_emailed")).toContain(
     "«Busca unha conta ou tícket»",
   );
+});
+
+it.each(["ca-ES", "ca-ES-valencia"] as const)("names Stop in %s recovery", (locale) => {
+  const words = recovery[locale];
+  expect(words["conflict_recovery.stop"]).toBe(locale === "ca-ES" ? "Atura" : "Para");
 });
