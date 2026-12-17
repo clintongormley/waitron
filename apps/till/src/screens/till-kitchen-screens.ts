@@ -27,7 +27,9 @@ interface KitchenHost {
   themeHash(): string | undefined;
   canChooseKitchenDevice(): boolean;
   loadLocales(): Promise<Awaited<ReturnType<TillApi["getLocales"]>>["locales"]>;
-  kitchenBackKey(key: "station.back" | "expo.back"): string;
+  kitchenBackKey<K extends "station.back" | "expo.back">(
+    key: K,
+  ): K | "action.back_to_floor" | "action.back";
   requestUpdate(): void;
 }
 export class TillKitchenScreens {

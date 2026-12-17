@@ -861,7 +861,6 @@ describe("till-app: reopening tables on a handheld", () => {
     await toFloor(el);
     api.getTablesState!.mockRejectedValue(new TypeError("Failed to fetch"));
 
-    // Seating re-reads the floor through `#reloadTables`, which empties `tables` when it fails.
     emit(floor(el)!, "open-table", { tableId: "t5", seated: false, guestCount: 2 });
     await flush(el, 6);
     expect(api.seatTable).toHaveBeenCalledOnce();
@@ -1436,7 +1435,6 @@ describe("till-app: Not sent after leaving a table", () => {
     answer();
     await flush(el, 6);
 
-    // Seating re-reads the floor through `#reloadTables`, which applies a failed read as no tables.
     await toFloor(el);
     emit(floor(el)!, "open-table", { tableId: "t5", seated: false, guestCount: 2 });
     await flush(el, 6);
