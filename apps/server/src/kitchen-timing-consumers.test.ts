@@ -7,7 +7,8 @@ import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { computeOverdueOrders } from "@waitron/reporting";
 import { createStation } from "./kitchen.js";
 import { fireGroup } from "./order-group-release.js";
-import { readBillSignals } from "./table-signals.js";
+import { readCurrentOrders } from "./order-group-reads.js";
+import { readCourseLateness, readBillSignals } from "./table-signals.js";
 import { placeGroups } from "./testing/group-submit-fixture.js";
 import {
   commandFor,
@@ -125,7 +126,7 @@ describe("each station's own minutes across consumers", () => {
   it("shows food on its way from five minutes only while the station's limit is later", async () => {
     const v = await setupPartyVenue(suite.db);
     const table = await v.table("Grill");
-    const { tabId } = await seat(v, table);
+    const { partyId, tabId } = await seat(v, table);
     await order(v, tabId, "Burger");
     const now = Date.now();
     const waitingSince = new Date(now - 5 * 60_000).toISOString();
@@ -142,6 +143,8 @@ describe("each station's own minutes across consumers", () => {
       waitingSince,
       signals: [{ kind: "long_wait", band: "warm" }],
     });
+    const orders = await inTx(v, (tx) => readCurrentOrders(tx, partyId));
+    expect(await inTx(v, (tx) => readCourseLateness(tx, orders, now))).toEqual([]);
     clock.mockReturnValue(now - 1);
     expect.soft(await floorRow(v, table)).toMatchObject({ timingBand: "fresh", signals: [] });
   });

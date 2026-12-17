@@ -267,7 +267,7 @@ describe("D65 a dish waiting for the pass ages on the floor", () => {
 });
 
 describe("the floor names the course of the late dish", () => {
-  it("names the course of the dish whose extra waits longest", async () => {
+  it("names the dish’s course when a newer Forgotten extra outranks it", async () => {
     vi.useFakeTimers({ toFake: ["Date"], now: new Date(AT) });
     const venue = await setupSplitExtrasVenue();
     await withTransaction(db, async (tx) => {

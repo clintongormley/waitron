@@ -1826,7 +1826,7 @@ async function remindAts(partyId: string) {
 describe("POST /api/parties/:id/groups/:gid/snooze and GET /api/parties/:id/current-orders", () => {
   it("crosses into Forgotten without another send and drops the warning on closure", async () => {
     const start = Date.now();
-    vi.useFakeTimers({ toFake: ["Date"], now: start });
+    vi.setSystemTime(start);
     try {
       const course = await inTx(venue, (tx) => createCourse(tx, { name: randomUUID() }));
       const party = await withGroups(course.id);
@@ -1844,6 +1844,9 @@ describe("POST /api/parties/:id/groups/:gid/snooze and GET /api/parties/:id/curr
         courseId: course.id,
         waitingSince: new Date(start).toISOString(),
       };
+      const fresh = await call("GET", url);
+      expect(fresh.status).toBe(200);
+      expect(fresh.json).not.toHaveProperty("courseLateness");
       const forgotten = start + station!.limit * 60_000;
       vi.setSystemTime(forgotten - 1);
       expect((await call("GET", url)).json.courseLateness).toEqual([{ ...wait, band: "overdue" }]);
