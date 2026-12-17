@@ -1,4 +1,4 @@
-import { localRefusals, localRefusalStyles, refusalBox } from "./refusal-box.js";
+import { localRefusalStyles, missingSectionBox, showMissingSectionBox } from "./refusal-box.js";
 import "@waitron/ui/src/components/wt-input.js";
 import { emptyReadMessage } from "@waitron/ui/src/empty-read-message.js";
 import type { FirstReadView } from "../state/first-read.js";
@@ -212,7 +212,6 @@ export class TillMenuBrowser extends LitElement {
   @state() private path: SectionStep[] = [];
 
   @state() private query = "";
-
   @state() private notFound = false;
 
   @state() private pickerProduct?: TillProduct;
@@ -372,7 +371,7 @@ export class TillMenuBrowser extends LitElement {
         (!arrived && this.menu.id !== pending.sourceId)
       ) {
         this.#pendingSection = undefined;
-        this.#missingSection();
+        this.notFound = showMissingSectionBox(this);
         this.path = [];
       } else if (arrived) {
         this.#pendingSection = undefined;
@@ -381,16 +380,10 @@ export class TillMenuBrowser extends LitElement {
     }
     const trail = sectionTrail(this.path, this.#index(this.menu));
     if (trail === null) {
-      this.#missingSection();
+      this.notFound = showMissingSectionBox(this);
       this.path = [];
     }
     this.#trailShown = trail ?? [];
-  }
-
-  #missingSection(): void {
-    this.notFound = this.dispatchEvent(
-      new Event("menu-section-missing", { bubbles: true, composed: true, cancelable: true }),
-    );
   }
 
   #pathAvailable(path: SectionStep[], index: MenuIndex): boolean {
@@ -945,22 +938,7 @@ export class TillMenuBrowser extends LitElement {
 
   #menuContent(view: TemplateResult | typeof nothing): TemplateResult {
     return html`
-      ${
-        this.notFound
-          ? localRefusals(
-              refusalBox(
-                {
-                  said: t("menu.not_found"),
-                  close: () => {
-                    this.notFound = false;
-                  },
-                },
-                { resting: () => this },
-              ),
-            )
-          : nothing
-      }
-      ${view}
+      ${this.notFound ? missingSectionBox(this, () => (this.notFound = false)) : nothing} ${view}
       ${
         this.infoProduct
           ? html`<till-product-info

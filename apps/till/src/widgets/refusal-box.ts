@@ -373,6 +373,17 @@ function linesOf(
   ];
 }
 
+const MISSING_SECTION = "menu-section-missing";
+
+/** The order foot cancels the event when it takes the message. */
+export const showMissingSectionBox = (menu: HTMLElement): boolean =>
+  menu.dispatchEvent(
+    new Event(MISSING_SECTION, { bubbles: true, composed: true, cancelable: true }),
+  );
+
+export const missingSectionBox = (menu: HTMLElement, close: () => void) =>
+  localRefusals(refusalBox({ said: t("menu.not_found"), close }, { resting: () => menu }));
+
 type Drawn = Omit<Refusal, "value"> & { action?: string; value?: CounterError | undefined };
 
 /** `errorText` words a refusal shown by its code with nothing more than a link. */
@@ -448,14 +459,14 @@ export class RefusalFoot implements ReactiveController {
     this.#box = detail.box;
     this.#host.renderRoot.addEventListener("transitionend", this.#moved);
     if (!this.drawsLine) return;
-    this.#host.addEventListener("menu-section-missing", this.#missingSection);
+    this.#host.addEventListener(MISSING_SECTION, this.#missingSection);
     // Capturing, so the press's own action can raise a refusal again before anything is drawn.
     this.#host.addEventListener("click", this.#pressed, true);
     this.#host.addEventListener("click", this.#pressedLine);
   }
 
   hostDisconnected(): void {
-    this.#host.removeEventListener("menu-section-missing", this.#missingSection);
+    this.#host.removeEventListener(MISSING_SECTION, this.#missingSection);
     this.#host.removeEventListener("click", this.#pressed, true);
     this.#host.removeEventListener("click", this.#pressedLine);
     this.#host.renderRoot.removeEventListener("transitionend", this.#moved);
