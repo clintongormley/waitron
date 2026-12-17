@@ -1738,6 +1738,10 @@ it("a handover start lists each new series with what it is for, and hands over n
   expect(el.shadowRoot!.activeElement).toBe(
     el.shadowRoot!.querySelector("[data-test=selected-hour] h4"),
   );
+  const result = el.shadowRoot!.querySelector("[data-test=selected-hour]")!;
+  expect(result.getAttribute("role")).toBe("status");
+  expect(result.querySelector("h4")!.tabIndex).toBe(-1);
+  expect(result.textContent!.replace(/[A-Z]+-0CSQW/g, "")).not.toContain("0CSQW");
   await continueOn(el);
   expect(el.readOperation()).toEqual({ binding: promotionBinding, input: selected.input });
   expect(ready.at(-1)).toBe(true);
@@ -1826,27 +1830,6 @@ it("a Spanish handover start names each new series' use and offers Continuar", a
     ]),
   );
   expect(button(el, "continue").textContent!.trim()).toBe("Continuar");
-});
-it("a restore lists each new series with what it is for, in the chosen language and draws no Continue", async () => {
-  const { el } = await pressed();
-  await vi.waitFor(() =>
-    expect(seriesRows(el)).toEqual([
-      "A-0CSQW — Simplified invoices (tickets)",
-      "FF-0CSQW — Full invoices",
-      "R-0CSQW — Corrective receipts",
-      "RF-0CSQW — Corrective invoices",
-    ]),
-  );
-  expect(el.shadowRoot!.querySelector("[data-test=continue]")).toBeNull();
-  expect(el.readCredentials()).not.toBeNull();
-  el.locale = "es";
-  await el.updateComplete;
-  expect(seriesRows(el)).toEqual([
-    "A-0CSQW — Facturas simplificadas (tickets)",
-    "FF-0CSQW — Facturas completas",
-    "R-0CSQW — Tickets rectificativos",
-    "RF-0CSQW — Facturas rectificativas",
-  ]);
   for (const locale of ["ca-ES", "ca-ES-valencia"]) {
     el.locale = locale;
     await el.updateComplete;
@@ -1857,7 +1840,14 @@ it("a restore lists each new series with what it is for, in the chosen language 
       "RF-0CSQW — Factures rectificatives",
     ]);
   }
+});
+it("a selected restore returns its credentials without a series screen or Continue", async () => {
+  const { el } = await startRestore();
+  await vi.waitFor(() => expect(el.readCredentials()).not.toBeNull());
+  await el.updateComplete;
+  expect(el.shadowRoot!.querySelector("[data-test=selected-hour]")).toBeNull();
   expect(el.shadowRoot!.querySelector("[data-test=continue]")).toBeNull();
+  expect(el.shadowRoot!.querySelector("[data-test=edit-details]")).toBeNull();
 });
 it("compares and selects a promotion without a recovery key or recovery declarations, by itself on an emergency switch", async () => {
   let decision = clock;
@@ -2110,56 +2100,18 @@ const deviceOnly = {
   usable: clock.usable.filter((r) => r.source !== "internet"),
   unavailable: [{ source: "internet", result: "unavailable" as const, reason: "offline" }],
 };
-/** Mounts with `scripted`'s double, gives the key and both statements and presses Proceed. */
-async function pressed(answers?: unknown[], decision: typeof clock = clock) {
+async function startRestore(answers?: unknown[], decision: typeof clock = clock) {
   const { state, prepare } = scripted(answers);
   state.decision = decision;
-  const { el } = await mount(prepare);
-  await ready(el);
-  return { el, prepare, state };
+  return mountRestore(prepare);
 }
 const waitingAnswer = { status: "waiting", targetMs: instant + 61_000, remainingMs: 61_000 };
-it.each<[string, string | undefined, boolean, () => Promise<Entry>]>([
-  ["nothing is in yet", "Proceed", true, async () => (await mount()).el],
+it.each<[string, string | undefined, () => Promise<Entry>]>([
   [
-    "the key and one statement are in",
-    "Proceed",
-    true,
-    async () => {
-      const { el } = await mount();
-      await enterKey(el);
-      check(el, "recovery-old-box-stopped");
-      return el;
-    },
-  ],
-  [
-    "the key and both statements are in, without the details tick",
-    "Proceed",
-    true,
-    async () => {
-      const { el } = await mount();
-      await enterKey(el);
-      check(el, "recovery-old-box-stopped");
-      check(el, "recovery-sole-operation");
-      return el;
-    },
-  ],
-  [
-    "the key, both statements and the details tick are in",
-    "Proceed",
-    false,
-    async () => {
-      const { el } = await mount();
-      await fill(el);
-      return el;
-    },
-  ],
-  [
-    "the clocks differ after a press",
+    "the clocks differ",
     "Compare the clocks again",
-    false,
     async () => {
-      const { el } = await pressed(undefined, differing);
+      const { el } = await startRestore(undefined, differing);
       await vi.waitFor(() => expect(text(el)).toContain(DIFFER));
       return el;
     },
@@ -2167,9 +2119,8 @@ it.each<[string, string | undefined, boolean, () => Promise<Entry>]>([
   [
     "the box time is before this release",
     "Compare the clocks again",
-    false,
     async () => {
-      const { el } = await pressed(undefined, { ...clock, releaseBlocked: true });
+      const { el } = await startRestore(undefined, { ...clock, releaseBlocked: true });
       await vi.waitFor(() =>
         expect(text(el)).toContain("The box's time is earlier than this Waitron release."),
       );
@@ -2179,9 +2130,8 @@ it.each<[string, string | undefined, boolean, () => Promise<Entry>]>([
   [
     "the date is out of range",
     "Compare the clocks again",
-    false,
     async () => {
-      const { el } = await pressed(undefined, { ...clock, rangeBlocked: true });
+      const { el } = await startRestore(undefined, { ...clock, rangeBlocked: true });
       await vi.waitFor(() => expect(text(el)).toContain("outside the range"));
       return el;
     },
@@ -2189,9 +2139,8 @@ it.each<[string, string | undefined, boolean, () => Promise<Entry>]>([
   [
     "a later minute is already in use",
     "Compare the clocks again",
-    false,
     async () => {
-      const { el } = await pressed([
+      const { el } = await startRestore([
         { code: "sif.allocation_invalid", params: { reason: "minute_not_later" } },
       ]);
       await vi.waitFor(() =>
@@ -2201,26 +2150,10 @@ it.each<[string, string | undefined, boolean, () => Promise<Entry>]>([
     },
   ],
   [
-    "a run after a press failed",
+    "a clock check failed",
     "Try again",
-    false,
     async () => {
-      const { el } = await pressed([{ code: "setup.attempt_conflict" }]);
-      await vi.waitFor(() => expect(formError(el)).not.toBe(""));
-      return el;
-    },
-  ],
-  [
-    "the box refused the key",
-    "Proceed",
-    false,
-    async () => {
-      const { el } = await mount(
-        vi.fn(async () => {
-          throw { code: "promotion.break_glass_invalid", params: {}, status: 403 };
-        }),
-      );
-      await ready(el);
+      const { el } = await startRestore([{ code: "setup.attempt_conflict" }]);
       await vi.waitFor(() => expect(formError(el)).not.toBe(""));
       return el;
     },
@@ -2228,9 +2161,8 @@ it.each<[string, string | undefined, boolean, () => Promise<Entry>]>([
   [
     "this attempt's own name is found taken",
     undefined,
-    false,
     async () => {
-      const { el } = await pressed([
+      const { el } = await startRestore([
         { code: "sif.allocation_invalid", params: { reason: "minute_in_use" } },
       ]);
       await vi.waitFor(() =>
@@ -2240,30 +2172,28 @@ it.each<[string, string | undefined, boolean, () => Promise<Entry>]>([
     },
   ],
   [
-    "the page is sending Proceed's request",
-    "Proceed",
-    true,
+    "the clock check is waiting for selection",
+    undefined,
     async () => {
-      const { el } = await pressed([new Promise(() => {})]);
+      const { el, prepare } = await startRestore([new Promise(() => {})]);
+      await vi.waitFor(() => expect(selects(prepare)).toHaveLength(1));
       return el;
     },
   ],
   [
-    "a countdown after a press",
+    "a countdown",
     undefined,
-    false,
     async () => {
-      const { el } = await pressed([waitingAnswer]);
+      const { el } = await startRestore([waitingAnswer]);
       await vi.waitFor(() => expect(remaining(el)).toBe("1:01"));
       return el;
     },
   ],
   [
-    "a wait for a second clock after a press",
+    "a wait for a second clock",
     undefined,
-    false,
     async () => {
-      const { el } = await pressed(undefined, noSecondClock);
+      const { el } = await startRestore(undefined, noSecondClock);
       await vi.waitFor(() => expect(text(el)).toContain(RESTORE_OPEN));
       return el;
     },
@@ -2271,9 +2201,8 @@ it.each<[string, string | undefined, boolean, () => Promise<Entry>]>([
   [
     "only this device agrees, with no internet time, and both times are shown for Confirm the time",
     undefined,
-    false,
     async () => {
-      const { el } = await pressed(undefined, deviceOnly);
+      const { el } = await startRestore(undefined, deviceOnly);
       await vi.waitFor(() =>
         expect(button(el, "confirm-time").textContent?.trim()).toBe("Confirm the time"),
       );
@@ -2284,52 +2213,24 @@ it.each<[string, string | undefined, boolean, () => Promise<Entry>]>([
   [
     "the series are made",
     undefined,
-    false,
     async () => {
-      const { el } = await pressed();
+      const { el } = await startRestore();
       await vi.waitFor(() => expect(el.readCredentials()).not.toBeNull());
       return el;
     },
   ],
-  [
-    "the details tick changed since a press",
-    "Proceed",
-    true,
-    async () => {
-      const { el } = await pressed([waitingAnswer]);
-      await vi.waitFor(() => expect(remaining(el)).toBe("1:01"));
-      check(el, "recovery-details-confirmed", false);
-      return el;
-    },
-  ],
-  [
-    "a statement changed since a press",
-    "Proceed",
-    true,
-    async () => {
-      const { el } = await pressed([waitingAnswer]);
-      await vi.waitFor(() => expect(remaining(el)).toBe("1:01"));
-      check(el, "recovery-sole-operation", false);
-      return el;
-    },
-  ],
-])("while %s the restore page's one button reads %s", async (_state, label, disabled, reach) => {
+])("while %s the restore clock action is %s", async (_state, label, reach) => {
   const el = await reach();
   await el.updateComplete;
   expect(action(el)).toBe(label);
-  if (label) expect(button(el, "compare").disabled).toBe(disabled);
+  if (label) expect(button(el, "compare").disabled).toBe(false);
 });
 it("names the restore page's buttons in Spanish", async () => {
-  const first = await mount();
-  first.el.locale = "es";
-  await first.el.updateComplete;
-  expect(action(first.el)).toBe("Continuar");
   const { state, prepare } = scripted([{ code: "setup.attempt_conflict" }]);
   state.decision = differing;
-  const { el } = await mount(prepare);
+  const { el } = await mountRestore(prepare);
   el.locale = "es";
   await el.updateComplete;
-  await ready(el);
   await vi.waitFor(() => expect(action(el)).toBe("Volver a comparar los relojes"));
   state.decision = clock;
   await userEvent.click(button(el, "compare"));
@@ -2337,7 +2238,7 @@ it("names the restore page's buttons in Spanish", async () => {
   expect(formError(el)).toBe("No se pudo completar la solicitud. Inténtalo de nuevo.");
 });
 it("uses the generic refusal when the cause is unknown", async () => {
-  const { el } = await pressed([{ code: "setup.attempt_conflict" }]);
+  const { el } = await startRestore([{ code: "setup.attempt_conflict" }]);
   await vi.waitFor(() => expect(formError(el)).toBe("Request unsuccessful, please try again."));
 });
 it("Compare the clocks again carries on to the series once the clocks agree", async () => {
@@ -2351,37 +2252,6 @@ it("Compare the clocks again carries on to the series once the clocks agree", as
   await vi.waitFor(() => expect(selects(prepare)).toHaveLength(1));
   await vi.waitFor(() => expect(el.readCredentials()).not.toBeNull());
 });
-it.each([
-  ["en", "We've created these invoice series:"],
-  ["es", "Hemos creado estas series de facturas:"],
-] as const)(
-  "%s: the made series are listed by code and use under the invoice series heading, with no bare name",
-  async (locale, heading) => {
-    const { el } = await mount();
-    el.locale = locale;
-    await el.updateComplete;
-    await ready(el);
-    await vi.waitFor(() => expect(el.readCredentials()).not.toBeNull());
-    const section = el.shadowRoot!.querySelector("[data-test=selected-hour]")!;
-    expect(section.querySelector("h4")!.textContent!.trim()).toBe(heading);
-    expect([...section.querySelectorAll("li")].map((li) => li.textContent!.trim())).toEqual(
-      locale === "en"
-        ? [
-            "A-0CSQW — Simplified invoices (tickets)",
-            "FF-0CSQW — Full invoices",
-            "R-0CSQW — Corrective receipts",
-            "RF-0CSQW — Corrective invoices",
-          ]
-        : [
-            "A-0CSQW — Facturas simplificadas (tickets)",
-            "FF-0CSQW — Facturas completas",
-            "R-0CSQW — Tickets rectificativos",
-            "RF-0CSQW — Facturas rectificativas",
-          ],
-    );
-    expect(section.textContent!.replace(/[A-Z]+-0CSQW/g, "")).not.toContain("0CSQW");
-  },
-);
 it.each([
   [
     "en",
@@ -2407,41 +2277,6 @@ const detailRows = (el: LitElement, list: string) =>
     row.querySelector("dt")?.textContent?.trim(),
     row.querySelector("dd")?.textContent?.replace(/\s+/g, " ").trim(),
   ]);
-it("Check this venue lists the backup's details one to a row, and no clock rows", async () => {
-  const { el } = await pressed();
-  expect(el.shadowRoot!.querySelector("h4")?.textContent?.trim()).toBe("Check this venue");
-  expect(detailRows(el, "venue-review")).toEqual([
-    ["Environment", "Production"],
-    ["Country", "Spain"],
-    ["Taxpayer NIF", "B12345674"],
-    ["Time zone", "Central European Time"],
-  ]);
-  await vi.waitFor(() => expect(el.shadowRoot!.querySelector("[data-clock=read]")).not.toBeNull());
-  expect(el.shadowRoot!.querySelectorAll("[data-test=check-venue] dl.details")).toHaveLength(1);
-  for (const gone of ["Box time", "Server time", "matches", "14:30"])
-    expect(text(el)).not.toContain(gone);
-  expect(text(el)).not.toContain(new Date(instant).toISOString());
-});
-it.each(["", "E1"])(
-  "a backup whose country code %j the browser cannot name shows the code as stored",
-  async (country) => {
-    const host = document.createElement("main");
-    applyTokens(host);
-    document.body.append(host);
-    hosts.push(host);
-    const el = FISCAL_SETUP.createRecovery!({
-      locale: "en",
-      selection: { ...selection, country },
-      binding: { ...binding },
-      prepare: vi.fn(async () => {
-        throw new Error("nothing is sent before Proceed");
-      }),
-    }) as Entry;
-    host.append(el);
-    await el.updateComplete;
-    expect(detailRows(el, "venue-review")).toContainEqual(["Country", country]);
-  },
-);
 it("clocks that differ show one time per clock and ask which is correct; The box and Both times are wrong send nothing", async () => {
   const decision = {
     ...clock,
@@ -2473,58 +2308,10 @@ it("clocks that differ show one time per clock and ask which is correct; The box
     expect(action(el)).toBe("Compare the clocks again");
   }
 });
-it("Edit these details sends nothing and asks to go back to choosing the backup", async () => {
-  const { el, prepare, host } = await mount();
-  await fill(el);
-  const asked: Event[] = [];
-  host.addEventListener("recovery-edit-details", (event) => asked.push(event));
-  const change = button(el, "edit-details");
-  expect(change.textContent?.trim()).toBe("Edit these details");
-  expect(change.getAttribute("variant")).toBe("secondary");
-  await userEvent.click(change);
-  expect(asked).toHaveLength(1);
-  expect(asked[0]!.composed).toBe(true);
-  expect(prepare).not.toHaveBeenCalled();
-});
-it("after Proceed the second screen says which series were created, and the restore can still read its credentials", async () => {
-  const { el } = await pressed();
-  await vi.waitFor(() =>
-    expect(el.shadowRoot!.querySelector("[data-test=selected-hour] h4")?.textContent?.trim()).toBe(
-      "We've created these invoice series:",
-    ),
-  );
-  expect(
-    [...el.shadowRoot!.querySelectorAll("[data-test=selected-hour] li")].map((li) =>
-      li.textContent?.trim(),
-    ),
-  ).toEqual([
-    "A-0CSQW — Simplified invoices (tickets)",
-    "FF-0CSQW — Full invoices",
-    "R-0CSQW — Corrective receipts",
-    "RF-0CSQW — Corrective invoices",
-  ]);
-  expect(el.shadowRoot!.querySelector<HTMLElement>("[data-test=check-venue]")?.hidden).toBe(true);
-  expect(el.shadowRoot!.querySelector("[data-test=edit-details]")).toBeNull();
-  expect(el.readCredentials()).not.toBeNull();
-});
-it("in Spanish the restore page asks which clock is correct and offers Editar estos datos, never pide ayuda", async () => {
-  const { state, prepare } = scripted();
-  state.decision = { ...clock, disagreement: true };
-  const host = document.createElement("main");
-  applyTokens(host);
-  document.body.append(host);
-  hosts.push(host);
-  const el = FISCAL_SETUP.createRecovery!({
-    locale: "es",
-    selection: { ...selection },
-    binding: { ...binding },
-    prepare,
-  }) as Entry;
-  host.append(el);
+it("in Spanish the restore page asks which clock is correct, never pide ayuda", async () => {
+  const { el } = await startRestore(undefined, differing);
+  el.locale = "es";
   await el.updateComplete;
-  await fill(el);
-  expect(button(el, "edit-details").textContent?.trim()).toBe("Editar estos datos");
-  await proceed(el);
   await vi.waitFor(() =>
     expect(text(el)).toContain(
       "Es muy importante que la hora del servidor sea correcta. ¿Cuál es la correcta?",
@@ -2560,34 +2347,23 @@ it("a handover start offers Edit these details, which sends nothing", async () =
   const asked: Event[] = [];
   el.addEventListener("recovery-edit-details", (event) => asked.push(event));
   expect(button(el, "edit-details").textContent?.trim()).toBe("Edit these details");
+  expect(button(el, "edit-details").getAttribute("variant")).toBe("secondary");
   await userEvent.click(button(el, "edit-details"));
   expect(asked).toHaveLength(1);
+  expect(asked[0]!.composed).toBe(true);
   expect(prepare).not.toHaveBeenCalled();
   expect(detailRows(el, "venue-review")).toEqual([["Time zone", "Eastern Time"]]);
 });
-it("after Proceed focus moves to the second screen's heading, and the screen is announced", async () => {
-  const { el } = await pressed();
-  await vi.waitFor(() =>
-    expect(el.shadowRoot!.querySelector("[data-test=selected-hour]")).not.toBeNull(),
-  );
-  const result = el.shadowRoot!.querySelector<HTMLElement>("[data-test=selected-hour]")!;
-  const heading = result.querySelector<HTMLElement>("h4")!;
-  await vi.waitFor(() => expect(el.shadowRoot!.activeElement).toBe(heading));
-  expect(heading.tabIndex).toBe(-1);
-  expect(result.getAttribute("role")).toBe("status");
-});
-it("series that arrive while the person is in another field leave focus in that field", async () => {
+it("a restore selected while the person is in another field leaves focus there", async () => {
   let answer: ((value: unknown) => void) | undefined;
-  const { el } = await pressed([new Promise((resolve) => (answer = resolve))]);
+  const { el, prepare } = await startRestore([new Promise((resolve) => (answer = resolve))]);
   const elsewhere = document.createElement("input");
   document.body.append(elsewhere);
   hosts.push(elsewhere);
-  await vi.waitFor(() => expect(answer).toBeTypeOf("function"));
+  await vi.waitFor(() => expect(selects(prepare)).toHaveLength(1));
   elsewhere.focus();
   answer!(selected);
-  await vi.waitFor(() =>
-    expect(el.shadowRoot!.querySelector("[data-test=selected-hour]")).not.toBeNull(),
-  );
+  await vi.waitFor(() => expect(el.readCredentials()).not.toBeNull());
   await el.updateComplete;
   expect(document.activeElement).toBe(elsewhere);
 });
