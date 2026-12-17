@@ -54,14 +54,15 @@ export class TillRefundAcknowledgment extends LitElement {
       .total {
         font-weight: var(--wt-font-weight-bold);
       }
-      .form-message + .actions {
-        margin-block-start: 0;
+      article,
+      p[role="status"] {
+        margin-block-end: var(--wt-space-4);
       }
       .actions {
         display: flex;
         flex-wrap: wrap;
         gap: var(--wt-space-2);
-        margin-block: var(--wt-space-4);
+        margin-block-end: var(--wt-space-4);
       }
     `,
   ];
@@ -119,6 +120,7 @@ export class TillRefundAcknowledgment extends LitElement {
               ${t(r.state === "failed" ? "tender_refund.failed" : "tender_refund.pending")}
             </p>`
       }
+      <slot></slot>
       ${formMessage(this.error)}
       <div class="actions">
         ${

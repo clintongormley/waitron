@@ -24889,6 +24889,10 @@ describe("A737 Find a bill page", () => {
     expect(refundView(el)).toBe(receipt);
     refuse(new TypeError("printer offline"));
     await vi.waitFor(() => expect(appText(el)).toContain(t("refund_ack.print_failed")));
+    const line = receipt.querySelector(".form-message")!;
+    expect(line?.textContent).toContain(t("refund_ack.print_failed"));
+    const actions = receipt.shadowRoot!.querySelector(".actions")!;
+    expect(actions.getBoundingClientRect().top - line.getBoundingClientRect().bottom).toBe(12);
     expect(receipt.busy).toBe(false);
     const print = receipt.shadowRoot!.querySelector<HTMLElement>("[data-refund-reprint]")!;
     expect(print.textContent!.trim()).toBe(t("refund_ack.print"));

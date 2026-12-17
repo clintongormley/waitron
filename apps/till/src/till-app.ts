@@ -7258,7 +7258,7 @@ export class TillApp extends LitElement {
     const covered = this.drill !== undefined && this.drill.kind !== "table-order";
     const extra = [this.#ownTime.accessRefusal(), ...pagePayRefusals(notices)];
     const messages = this.#refusals.render(refusal, this.#printBill, pageError, covered, ...extra);
-    const onReceipt = this.drill?.kind === "ticket" && this.historicalReceipt?.kind === "invoice";
+    const onReceipt = this.drill?.kind === "ticket" && this.historicalReceipt !== null;
     const conflicts = this.billEditConflicts;
     return html`
       ${this.leave.confirmation()} ${this.#transfers.renderCopy()}
