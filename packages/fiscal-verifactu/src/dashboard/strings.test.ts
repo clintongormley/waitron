@@ -57,3 +57,30 @@ it.each([
   setLocale(language);
   expect(t("fiscal_filing.refused.signed_out")).toBe(message);
 });
+
+it.each([
+  ["fiscal_filing.refused.admin", "Only an administrator can fix this."],
+  [
+    "fiscal_filing.refused.fresh_sign_in",
+    "Waitron needs you to sign in again before sending this.",
+  ],
+  ["fiscal_filing.refused.clock_unusable", "The box's clock is wrong, so nothing was sent."],
+  ["fiscal_filing.refused.not_main", "This box no longer files the venue's invoices."],
+  ["fiscal_filing.refused.disk_full", "The box's disk is full, so nothing was sent."],
+  [
+    "fiscal_filing.refused.try_again",
+    "The box could not add the new record to its invoice records this time, so nothing was sent.",
+  ],
+] as const)("reports the cause without instructions for %s", (key, message) => {
+  expect(t(key)).toBe(message);
+});
+
+it.each([
+  ["en", "The time check failed."],
+  ["es", "Falló la comprobación de la hora."],
+  ["ca-ES", "Ha fallat la comprovació de l’hora."],
+  ["ca-ES-valencia", "Ha fallat la comprovació de l’hora."],
+  ["gl-ES", "Fallou a comprobación da hora."],
+] as const)("does not assume a second clock was missing in %s", (language, message) => {
+  expect(recovery[language]["conflict_recovery.clock_missing"]).toBe(message);
+});

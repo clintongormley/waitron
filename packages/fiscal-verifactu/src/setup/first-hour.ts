@@ -92,7 +92,7 @@ const shippedFirstHourStrings = {
     printFailed: "Your browser blocked printing.",
     confirmKept: "Continue",
     complete: "Recovery pack confirmed.",
-    keyLost: "The box no longer holds the master key it made. Make a new one to carry on.",
+    keyLost: "The box no longer holds the master key it made.",
     replace: "Make a new master key",
   },
   es: {
@@ -119,7 +119,7 @@ const shippedFirstHourStrings = {
     printFailed: "El navegador ha bloqueado la impresión.",
     confirmKept: "Continuar",
     complete: "Paquete de recuperación confirmado.",
-    keyLost: "El servidor ya no guarda la clave maestra que creó. Crea una nueva para seguir.",
+    keyLost: "El servidor ya no guarda la clave maestra que creó.",
     replace: "Crear una clave maestra nueva",
   },
 };
@@ -148,7 +148,7 @@ export const firstHourCa: Record<keyof typeof shippedFirstHourStrings.en, string
   printFailed: "El navegador ha bloquejat la impressió.",
   confirmKept: "Continua",
   complete: "Paquet de recuperació confirmat.",
-  keyLost: "El servidor ja no té la clau mestra que va crear. Crea’n una de nova per continuar.",
+  keyLost: "El servidor ja no té la clau mestra que va crear.",
   replace: "Crea una clau mestra nova",
 };
 
@@ -163,7 +163,6 @@ export const firstHourValencia = {
     "Descarrega, imprimix o copia la clau mestra i guarda\u2011la en un lloc segur, lluny d’este servidor.",
   packWarning: "La clau mestra només es mostra esta vegada.",
   print: "Imprimix",
-  keyLost: "El servidor ja no té la clau mestra que va crear. Crea’n una de nova per a continuar.",
 } satisfies Partial<typeof firstHourCa>;
 
 export const firstHourStrings = {

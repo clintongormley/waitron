@@ -1,5 +1,6 @@
 import { detailListStyles } from "@waitron/ui";
 import { css } from "lit";
+import { fiscalSetupStrings } from "./strings.js";
 
 /** The Check this venue words the setup, restore and handover pages share. */
 export const checkVenueStrings = {
@@ -16,7 +17,7 @@ export const checkVenueStrings = {
     editDetails: "Edit these details",
     compareAgain: "Compare the clocks again",
     tryAgain: "Try again",
-    failed: "Could not complete this step.",
+    failed: fiscalSetupStrings.en.refusal,
     chosen: "We've created these invoice series:",
     blocked: "The box's time is earlier than this Waitron release.",
     rangeBlocked:
@@ -35,7 +36,7 @@ export const checkVenueStrings = {
     editDetails: "Editar estos datos",
     compareAgain: "Volver a comparar los relojes",
     tryAgain: "Volver a intentarlo",
-    failed: "No se pudo completar este paso.",
+    failed: fiscalSetupStrings.es.refusal,
     chosen: "Hemos creado estas series de facturas:",
     blocked: "La hora del servidor es anterior a esta versión de Waitron.",
     rangeBlocked:
@@ -68,7 +69,7 @@ export const checkVenueCa: Record<keyof typeof checkVenueStrings.en, string> = {
   editDetails: "Edita aquestes dades",
   compareAgain: "Torna a comparar els rellotges",
   tryAgain: "Torna-ho a provar",
-  failed: "No s’ha pogut completar aquest pas.",
+  failed: "No s’ha pogut completar la sol·licitud. Torna-ho a provar.",
   chosen: "Hem creat aquestes sèries de factures:",
   blocked: "L’hora del servidor és anterior a la data d’aquesta versió de Waitron.",
   rangeBlocked:
@@ -79,7 +80,6 @@ export const checkVenueValencia = {
   checkHeading: "Comprova este local",
   detailsCorrect: "Estes dades són correctes.",
   editDetails: "Edita estes dades",
-  failed: "No s’ha pogut completar este pas.",
   chosen: "Hem creat estes sèries de factures:",
   blocked: "L’hora del servidor és anterior a la data d’esta versió de Waitron.",
   rangeBlocked:

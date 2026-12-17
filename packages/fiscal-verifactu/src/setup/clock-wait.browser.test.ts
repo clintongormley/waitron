@@ -809,14 +809,14 @@ describe("This device sets the box's clock", () => {
     await wait.setFromDevice(box({ status: "set" }).send);
     wait.show({ kind: "later" });
     expect(text(draw(wait).querySelector("[data-test=minute-not-later]"))).toBe(
-      "The invoice series cannot be created: the box's time is now earlier than a time already used for this venue's invoice series, so this device's time is probably wrong. Correct the time on this device, reconnect to the box and choose which time is correct again.",
+      "The invoice series cannot be created: the box's time is now earlier than a time already used for this venue's invoice series, so this device's time is probably wrong.",
     );
     wait.show();
     wait.show({ kind: "later" });
     expect(
       text(draw(wait, undefined, differing, "es").querySelector("[data-test=minute-not-later]")),
     ).toBe(
-      "No se pueden crear las series de facturas: la hora del servidor es ahora anterior a una hora que ya se usó para las series de facturas de este local, así que probablemente la hora de este dispositivo está mal. Corrige la hora de este dispositivo, vuelve a conectarte al servidor y elige de nuevo qué hora es la correcta.",
+      "No se pueden crear las series de facturas: la hora del servidor es ahora anterior a una hora que ya se usó para las series de facturas de este local, así que probablemente la hora de este dispositivo está mal.",
     );
   });
 });

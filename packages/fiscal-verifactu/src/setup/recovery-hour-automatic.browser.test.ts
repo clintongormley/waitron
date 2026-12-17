@@ -408,7 +408,7 @@ describe("automatic restore", () => {
     await vi.waitFor(() =>
       expect(
         el.shadowRoot!.querySelector<HTMLElement & { error: string }>("wt-form-actions")!.error,
-      ).toBe("Could not complete this step."),
+      ).toBe("Request unsuccessful, please try again."),
     );
     const again = el.shadowRoot!.querySelector<HTMLElement>("[data-test=compare]");
     expect(again?.textContent?.trim()).toBe("Try again");

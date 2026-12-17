@@ -478,10 +478,8 @@ describe("the page's language", () => {
 
 describe("the producer the build does not name, or names wrongly", () => {
   const action = {
-    "en-GB":
-      "Install an official Waitron update on this box. If you build Waitron yourself, build it with your own producer's details.",
-    "es-ES":
-      "Instala en este servidor una actualización oficial de Waitron. Si creas Waitron tú mismo, créalo con los datos de tu propio productor.",
+    "en-GB": "This box did not start selling.",
+    "es-ES": "Este servidor no ha empezado a vender.",
   };
   const unset = {
     "en-GB":

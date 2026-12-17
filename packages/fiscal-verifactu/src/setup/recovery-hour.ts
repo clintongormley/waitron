@@ -425,11 +425,12 @@ export class RecoveryHourEntry extends LitElement {
     if (record(cause)) {
       if (cause.explained === true) return "";
       if (cause.code === "node.operation_page_required") return words.promotionConnection;
+      if (cause.code === "password.invalid") return words.promotionCredentials;
       if (cause.code === "password.throttled") return words.promotionThrottled;
       if (cause.code === "authorization.not_permitted") return words.promotionPermission;
       if (stale(cause)) return words.promotionClock;
     }
-    return words.promotionFailed;
+    return words.failed;
   }
   readOperation(): ReturnType<ModulePromotionEntry["readOperation"]> {
     if (
@@ -673,7 +674,7 @@ export class RecoveryHourEntry extends LitElement {
                         .readPack=${loadRecoveryPackReader}
                         .maxPdfBytes=${MAX_PACK_PDF}
                         .attempted=${this.attempted}
-                        .error=${this.keyError && this.#refusedKeyName !== undefined ? keyWords.wrongKey(this.#refusedKeyName) : this.keyError || (this.attempted && !this.#secret) ? words.key : !this.refusalDismissed && this.refusedField === "nodeRecoverySecret" ? (this.errorMessage ?? "") : ""}
+                        .error=${this.keyError && this.#refusedKeyName !== undefined ? keyWords.wrongKey(this.#refusedKeyName) : this.keyError ? words.keyRefused : this.attempted && !this.#secret ? words.key : !this.refusalDismissed && this.refusedField === "nodeRecoverySecret" ? (this.errorMessage ?? "") : ""}
                         @wt-change=${(event: CustomEvent<MasterKeyChangeDetail>) => {
                           event.stopPropagation();
                           this.#secret = event.detail.masterKey;

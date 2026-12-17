@@ -118,8 +118,8 @@ it.each(["en", "es"])(
     await vi.waitFor(() =>
       expect(panel.shadowRoot!.textContent).toContain(
         language === "en"
-          ? "The installed certificate changed"
-          : "El certificado instalado ha cambiado",
+          ? "The installed certificate changed. Nothing was changed by this check."
+          : "El certificado instalado ha cambiado. Esta comprobación no ha cambiado nada.",
       ),
     );
     expect(query(panel.shadowRoot!, "diagnosis-inspect").disabled).toBe(true);

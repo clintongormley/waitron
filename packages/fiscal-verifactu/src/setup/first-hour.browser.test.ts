@@ -2262,14 +2262,14 @@ it("names the page's buttons in Spanish", async () => {
   await vi.waitFor(() => expect(action(failing.el)).toBe("Volver a intentarlo"));
   expect(
     failing.el.shadowRoot!.querySelector<HTMLElement & { error: string }>("wt-form-actions")!.error,
-  ).toBe("No se pudo completar este paso.");
+  ).toBe("No se pudo completar la solicitud. Inténtalo de nuevo.");
 });
 it("says only that the step could not be completed when it fails", async () => {
   const { el } = await mount({ prepare: async () => null });
   await failed(el);
   expect(
     el.shadowRoot!.querySelector<HTMLElement & { error: string }>("wt-form-actions")!.error,
-  ).toBe("Could not complete this step.");
+  ).toBe("Request unsuccessful, please try again.");
 });
 it("clocks that disagree before Proceed offer Proceed, not Compare the clocks again, and never ask for the series", async () => {
   const decision: typeof clock = { ...clock, disagreement: true };
@@ -2906,11 +2906,11 @@ it("a box that already agrees shows no line and makes the series", async () => {
 it.each([
   [
     "en",
-    "The invoice series cannot be created: the box's time is now earlier than a time already used for this venue's invoice series, so this device's time is probably wrong. Correct the time on this device, reconnect to the box and choose which time is correct again.",
+    "The invoice series cannot be created: the box's time is now earlier than a time already used for this venue's invoice series, so this device's time is probably wrong.",
   ],
   [
     "es",
-    "No se pueden crear las series de facturas: la hora del servidor es ahora anterior a una hora que ya se usó para las series de facturas de este local, así que probablemente la hora de este dispositivo está mal. Corrige la hora de este dispositivo, vuelve a conectarte al servidor y elige de nuevo qué hora es la correcta.",
+    "No se pueden crear las series de facturas: la hora del servidor es ahora anterior a una hora que ya se usó para las series de facturas de este local, así que probablemente la hora de este dispositivo está mal.",
   ],
 ] as const)(
   "in %s a later minute after the set says this device's time is probably wrong",

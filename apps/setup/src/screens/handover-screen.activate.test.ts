@@ -324,7 +324,7 @@ it("recovers an activation whose answer was lost by reading status", async () =>
 });
 const sentCodes = (requests: { body: Record<string, unknown> }[]) =>
   requests.map((row) => (row.body.signIn as { totp?: string }).totp);
-it("asks for a fresh code when one runs out during the automatic clock check, and carries on with it", async () => {
+it("reports rejected credentials when a code runs out during the automatic clock check, and carries on with it", async () => {
   vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
   try {
     const { el, requests, expireCode, secondClockArrives } = await mount({
@@ -339,7 +339,7 @@ it("asks for a fresh code when one runs out during the automatic clock check, an
     await vi.advanceTimersByTimeAsync(15_000);
     await vi.waitFor(() =>
       expect(q<HTMLElement & { error: string }>(clockEntry, "wt-form-actions").error).toContain(
-        "Use a fresh authenticator code",
+        "The password or code is incorrect.",
       ),
     );
     expect(requests.length).toBeGreaterThan(before);
@@ -427,7 +427,7 @@ it("sends nothing when Proceed is pressed with an empty password, and the clock 
   await select(el);
   await vi.waitFor(() =>
     expect(q<HTMLElement & { error: string }>(clockEntry, "wt-form-actions").error).toBe(
-      "Check your password and code, then try again. Use a fresh authenticator code.",
+      "Request unsuccessful, please try again.",
     ),
   );
   expect(requests).toHaveLength(0);
@@ -448,14 +448,14 @@ it("sends nothing when Proceed is pressed with an empty password, and the clock 
   expect(activations(requests)).toHaveLength(1);
   expect(new Set(sentPasswords(requests))).toEqual(new Set(["new password"]));
 });
-it("asks for a fresh code when one runs out just before the venue starts, keeping the chosen minute", async () => {
+it("reports rejected credentials when a code runs out just before the venue starts, keeping the chosen minute", async () => {
   const { el, requests, expireCode } = await mount();
   expireCode("activate");
   await select(el);
   await continueOn(el);
   await vi.waitFor(() =>
     expect(q<HTMLElement & { error: string }>(el, "wt-form-actions").error).toContain(
-      "Use a fresh authenticator code",
+      "The password or code is incorrect.",
     ),
   );
   expect(activations(requests)).toHaveLength(1);
@@ -529,15 +529,15 @@ it("focuses the first missing field after an empty clock-check submission", asyn
 });
 
 it.each([
-  [{ code: "password.throttled", params: {} }, "Wait before trying your password again"],
-  [{ code: "node.operation_page_required", params: {} }, "Open the box's HTTPS address"],
+  [{ code: "password.throttled", params: {} }, "Too many sign-in attempts."],
   [
-    { code: "authorization.not_permitted", params: {} },
-    "Use an administrator account allowed to hand over",
+    { code: "node.operation_page_required", params: {} },
+    "This operation needs an encrypted connection from this box's own page.",
   ],
+  [{ code: "authorization.not_permitted", params: {} }, "This account cannot hand over the venue."],
   [
     { code: "sif.allocation_invalid", params: { reason: "clock_stale" } },
-    "The clock check is too old",
+    "The clock check is too old.",
   ],
 ] as const)(
   "explains an activation refusal and returns to clock comparison: %s",
@@ -546,7 +546,7 @@ it.each([
     await select(el);
     await continueOn(el);
     await vi.waitFor(() => expect(q(el, "vf-recovery-hour")).toBeNull());
-    expect(q<HTMLElement & { error: string }>(el, "wt-form-actions").error).toContain(message);
+    expect(q<HTMLElement & { error: string }>(el, "wt-form-actions").error).toBe(message);
     expect(q<HTMLElement & { disabled: boolean }>(el, "[data-test=authenticate]").disabled).toBe(
       false,
     );
