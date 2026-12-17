@@ -1271,6 +1271,7 @@ export class OpeningHoursScreen extends LitElement {
     const stationsOnly = group === "stations" || !!this.shownStation();
     const today = this.civilToday();
     return html`<div slot="calendar-header">
+        ${this.#seasonRefusals.render(this.seasonActionError, t("venue.close_notice"))}
         ${this.now.render(model, department, stationsOnly)}
         <season-chips
           .seasons=${this.seasonChips()}
@@ -1648,7 +1649,6 @@ export class OpeningHoursScreen extends LitElement {
   }
   override render() {
     return html`${this.calendarHeading()}
-    ${this.#seasonRefusals.render(this.seasonActionError, t("venue.close_notice"))}
     ${this.pageNotice()}${
       this.moduleView && (this.model || this.readError)
         ? this.moduleContent(this.moduleView)

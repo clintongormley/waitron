@@ -65,6 +65,9 @@ export class OpenSlotsMenu extends LitElement {
         cursor: pointer;
         overflow-wrap: anywhere;
       }
+      section:has(+ .form-message) button:last-child {
+        margin-block-end: 0;
+      }
       button:hover {
         border-color: var(--wt-color-primary);
       }

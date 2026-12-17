@@ -463,8 +463,10 @@ describe("links into the painter", () => {
     await expect.poll(() => el.shadowRoot!.querySelector("season-delete-dialog")).toBeNull();
     const alert = el.shadowRoot!.querySelector("wt-banner");
     expect(alert?.message).toBe("This season no longer exists.");
-    expect(alert!.closest(".list-refusal")?.previousElementSibling).toBe(
-      el.shadowRoot!.querySelector(".title"),
+    const year = el.shadowRoot!.querySelector("opening-hours-year")!;
+    const toolbar = year.shadowRoot!.querySelector("[data-calendar-toolbar]")!;
+    expect(alert!.getBoundingClientRect().top).toBeGreaterThanOrEqual(
+      toolbar.getBoundingClientRect().bottom,
     );
     expect(save).toHaveBeenCalledExactlyOnceWith({ save: [], delete: ["spring"] }, 4);
     await expect
