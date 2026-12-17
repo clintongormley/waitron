@@ -227,7 +227,7 @@ describe("a new dish's compact row", () => {
     };
     expect(drawn(".row-name .row-qty")).toEqual([
       "16px",
-      font("--wt-font-weight-bold", "fontWeight"),
+      font("--wt-font-weight-medium", "fontWeight"),
     ]);
     expect(drawn(".row-name")).toEqual(["16px", font("--wt-font-weight-medium", "fontWeight")]);
     expect(drawn(".row-more")[0]).toBe(font("--wt-font-size-sm", "fontSize"));

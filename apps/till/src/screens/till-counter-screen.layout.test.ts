@@ -204,8 +204,8 @@ const allWhole = Object.fromEntries(
   [
     "Café solo price",
     "Café solo row",
-    "Croquetas price",
-    "Croquetas row",
+    "Croquetas\u00a0×\u00a015 price",
+    "Croquetas\u00a0×\u00a015 row",
     "total",
     "pay button",
   ].map((name) => [name, "whole"]),

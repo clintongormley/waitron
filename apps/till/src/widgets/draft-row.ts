@@ -511,9 +511,6 @@ export const draftRowStyles = css`
     cursor: default;
   }
   ${rowTextStyles}
-  .draft-row .row-qty {
-    font-weight: var(--wt-font-weight-bold);
-  }
   /* The grip reaches out over the box's margin, so the grip and selection box move only by the
      box's border. */
   :host .draft-row[data-open] > .draft-row-grip {
@@ -815,9 +812,6 @@ export const draftOnlyStyles = css`
   }
   .draft-family-row .draft-select-box:not([data-ticked]) {
     border-color: var(--wt-color-border);
-  }
-  .draft-family-row .row-qty {
-    font-weight: var(--wt-font-weight-bold);
   }
   .draft-family-row .row-name {
     font-size: var(--wt-font-size-till-action);
