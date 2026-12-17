@@ -197,6 +197,7 @@ describe("a guest's share", () => {
       words.customOnShare.replace("{amount}", money("24.44")),
     );
     await type(el, "20");
+    await press(el, "[data-guest-tip-done]");
     expect(root(el).querySelector("wt-price-input")!.error).toBe(words.customShareShort);
   });
 
@@ -418,6 +419,7 @@ describe("a custom amount on a guest's share", () => {
     const { el, heard } = await mount({ opens: { percent: 10 } });
     await press(el, "[data-guest-custom]");
     await type(el, "24.4");
+    await press(el, "[data-guest-tip-done]");
     expect(root(el).querySelector("wt-price-input")!.error).toBe("That is less than your share.");
     expect(doneOn(el)).toBe(false);
     await type(el, "4");
@@ -567,6 +569,7 @@ describe("a guest's share on a phone", () => {
         }
         await press(el, "[data-guest-custom]");
         await type(el, "\b\b\b\b\b");
+        await press(el, "[data-guest-tip-done]");
         await measured();
         expect(root(el).querySelector("wt-price-input")!.error).toBe(
           guestBillLabelsFor(language).customShareShort,

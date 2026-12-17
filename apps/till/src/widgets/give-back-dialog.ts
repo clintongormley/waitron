@@ -62,7 +62,6 @@ import {
   type GiveBackFill,
 } from "./give-back-draft.js";
 import { failedTillRead, type FailedReadView } from "../state/first-read.js";
-import { shownErrors } from "../state/shown-errors.js";
 import { APPROVER_REFUSALS } from "../state/late-send.js";
 import type { StringKey } from "../i18n/strings.js";
 import { REASON_MAX, moneyPlus, refusalOf, typedMoney } from "../state/bill-payment.js";
@@ -715,13 +714,7 @@ export class TillGiveBackDialog extends LitElement {
   }
   #details(view: GiveBackView, purpose: GiveBackPurpose) {
     const own = this.#errors(true);
-    const shownOwn = shownErrors(
-      own,
-      this.#feedback.attempted,
-      "amount",
-      this.draft.amount,
-      this.amountTyped,
-    );
+    const shownOwn = this.#feedback.attempted ? own : new Map<Field, string>();
     const errors = new Map<Field, string>(shownOwn);
     const shown = this.sendRefusal;
     if (amountRefusal(shown))
@@ -754,7 +747,7 @@ export class TillGiveBackDialog extends LitElement {
       }),
       footer: refundDetailsActions(
         this.draft.amount,
-        errors.has("amount"),
+        own.has("amount") || errors.has("amount"),
         own.size === 0,
         shownOwn.size > 0 || (purpose === "dishes" && this.draft.lineIds.length === 0),
         () => this.#next(),

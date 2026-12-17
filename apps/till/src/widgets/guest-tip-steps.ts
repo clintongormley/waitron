@@ -2,14 +2,14 @@ import { css, html, nothing, unsafeCSS, type TemplateResult } from "lit";
 import { repeat } from "lit/directives/repeat.js";
 import type { GuestBillLabels } from "@waitron/country";
 import { formatMoney, formatPercent } from "@waitron/shared";
-import { formatDecimalInput, submitOnEnter } from "@waitron/ui";
+import { submitOnEnter } from "@waitron/ui";
 import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-choice-tile.js";
 import { fill } from "../i18n/t.js";
 import { LANDSCAPE_PHONE } from "./chooser-styles.js";
 import { mainLast } from "./sideways-foot.js";
 import { cashTyped } from "../state/cash-amounts.js";
-import { customGuestShort, guestTipOptions, type GuestTipOption } from "../state/guest-tip.js";
+import { guestTipOptions, type GuestTipOption } from "../state/guest-tip.js";
 import {
   amountEntry,
   keypadAmountEntryStyles,
@@ -203,6 +203,7 @@ export interface GuestCustomEntry {
   /** The total typed, in the dot-decimal form the field and keypad hand back, or the field's own
    * text when that is not a number. */
   typed: string;
+  error: string;
   /** The tip above the bill that `typed` comes to, null while there is none. */
   tip: string | null;
   language: string;
@@ -226,6 +227,7 @@ export function guestCustomEntry({
   labels,
   total,
   typed,
+  error,
   tip,
   language,
   compact,
@@ -233,16 +235,11 @@ export function guestCustomEntry({
   done,
   type,
 }: GuestCustomEntry): TemplateResult {
-  const invalid = !cashTyped(formatDecimalInput(typed, "en"));
   const entry = amountEntry({
     name: "guest-pays",
     label: labels.customPays,
     value: typed,
-    error: invalid
-      ? labels.customInvalid
-      : customGuestShort(total, typed)
-        ? labels.customShort
-        : "",
+    error,
     locale: language,
     compact,
     wideField: true,

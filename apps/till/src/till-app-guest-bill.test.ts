@@ -1068,6 +1068,7 @@ describe("the guest's tip, charged once with the card", () => {
             .find((key) => key.getAttribute("data-key") === typed)!
             .dispatchEvent(new MouseEvent("click", { bubbles: true, composed: true }));
           await settle();
+          await tap("[data-guest-tip-done]");
         }
         for (const language of languages) {
           await pickLanguage(language);

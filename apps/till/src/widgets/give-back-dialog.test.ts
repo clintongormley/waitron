@@ -4819,11 +4819,16 @@ describe("till-give-back-dialog: the amount on the till keypad", () => {
     });
   });
 
-  it("marks an amount over what is left as it is typed, and Next does nothing", async () => {
+  it("marks an amount over what is left on the first press, and Next does nothing", async () => {
     const { el } = await mount();
     await choose(el, "goodwill");
     await reason(el, "complaint");
     await pressPad(el, "47.01");
+    expect(nextButton(el).disabled).toBe(false);
+    expect(amountField(el).error).toBe("");
+    nextButton(el).click();
+    await el.updateComplete;
+    await vi.waitFor(() => expect(root(el).activeElement).toBe(amountField(el)));
     expect(amountField(el).error).toBe(t("give_back.amount_invalid").replace("{amount}", "€47.00"));
     expect(nextButton(el).disabled).toBe(true);
     await userEvent.keyboard("{Enter}");
@@ -4887,7 +4892,7 @@ describe("till-give-back-dialog: the amount on the till keypad", () => {
     },
   );
 
-  it("opens the amount quiet, marks it once typed and cleared again, and Next does nothing", async () => {
+  it("opens the amount quiet, marks it on pressing after clearing, and Next does nothing", async () => {
     const { el } = await mount();
     await choose(el, "goodwill");
     await reason(el, "complaint");
@@ -4895,6 +4900,8 @@ describe("till-give-back-dialog: the amount on the till keypad", () => {
     await pressPad(el, "5");
     await backspace(el);
     expect(amountField(el).value).toBe("");
+    nextButton(el).click();
+    await el.updateComplete;
     expect(amountField(el).error).toBe(t("give_back.amount_invalid").replace("{amount}", "€47.00"));
     expect(nextButton(el).disabled).toBe(true);
     await userEvent.keyboard("{Enter}");
@@ -4907,6 +4914,8 @@ describe("till-give-back-dialog: the amount on the till keypad", () => {
     await choose(el, "goodwill");
     await reason(el, "complaint");
     await pressPad(el, "47.01");
+    nextButton(el).click();
+    await el.updateComplete;
     expect(amountField(el).error).not.toBe("");
     expect(text(nextButton(el))).toBe("Next");
     await backspace(el);
@@ -4918,6 +4927,8 @@ describe("till-give-back-dialog: the amount on the till keypad", () => {
     const { el } = await mount();
     await choose(el, "goodwill");
     await pressPad(el, "47.01");
+    nextButton(el).click();
+    await el.updateComplete;
     expect(amountField(el).error).not.toBe("");
     expect(root(el).querySelector("[data-up-to]")).toBeNull();
     await backspace(el);

@@ -6,7 +6,6 @@ import { MONEY_SCALE, compareDecimal, decimal, formatMoney, toScale } from "@wai
 import {
   baseStyles,
   FormFeedback,
-  focusFirstInvalid,
   submitOnEnter,
   leaveCoordinatorFor,
   type DraftScope,
@@ -26,7 +25,6 @@ import { trackDialog } from "./track-dialog.js";
 import { amountEntry, typedAmountEntryStyles } from "./till-amount-entry.js";
 import { DialogKeysFit } from "./compact-keys.js";
 import { pressIfEnabled } from "../state/pad-keys.js";
-import { shownErrors } from "../state/shown-errors.js";
 import { clockTime, currentLocale, fill, t } from "../i18n/t.js";
 import { codeMessage } from "../i18n/codes.js";
 import type { AdjustmentReason, BillPaymentView } from "../api/payments-api.js";
@@ -544,8 +542,7 @@ export class TillBillRefundDialog extends LitElement {
     this.#feedback.press();
     this.shownRefusal = null;
     if (this.#ownErrors().size > 0) {
-      await this.updateComplete;
-      await focusFirstInvalid(this.shadowRoot!);
+      await this.#feedback.focus(this.shadowRoot!);
       return;
     }
     this.#emit("bill-refund-continue", this.#ask());
@@ -670,18 +667,8 @@ export class TillBillRefundDialog extends LitElement {
     </wt-button>`;
   }
 
-  #shownOwnErrors(): Map<Field, string> {
-    return shownErrors(
-      this.#ownErrors(),
-      this.#feedback.attempted,
-      "amount",
-      this.typedAmountValue,
-      this.#amountTyped,
-    );
-  }
-
   #form(): { fields: TemplateResult; actions: TemplateResult } {
-    const own = this.#shownOwnErrors();
+    const own = this.#feedback.attempted ? this.#ownErrors() : new Map<Field, string>();
     const errors = this.#fieldErrors(own);
     const left = this.#left();
     const giving = this.#part() ? this.#partAmount() : left.total;

@@ -477,8 +477,8 @@ _Formerly the kitchen entries in the opening part of the old Track A (before A1)
   orders with food still to serve remain.
   [Detail](backlog/till.md#a-counter-order-sent-to-a-table-becomes-that-tables-bill).
 
-- **A2081. Check the remaining amount screens against Required.** Guest tips, refunds,
-  give-back, discounts, custom and changed dishes, modifiers and weights still use their own rules.
+- **A2081. Check the remaining amount screens against Required.** Discounts,
+  custom and changed dishes, modifiers and weights still use their own rules.
 
 - **A2084. Order first, place it later, and one bar on every till screen (owner, 2026-12-16).** Any
   till can take an order before choosing where it goes; Send then asks for a table, an open bill or a
