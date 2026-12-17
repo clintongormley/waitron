@@ -226,6 +226,7 @@ export class TillStationQueue extends LitElement {
   /** Set once a render has drawn the one card that carries the help badge. */
   #cardBadgeDrawn = false;
   /** The host's width and sizes, read before each drawing so the first is already tabs or columns. */
+  @property({ attribute: false }) textScale = 1;
   #measured?: BoardMeasure;
   @state() private chosenTab?: ColumnKey;
   /** A collapsed column whose heading was just tapped: chosen if opening it turns the board to tabs. */
@@ -235,7 +236,8 @@ export class TillStationQueue extends LitElement {
   #drewTabs = false;
 
   override willUpdate(): void {
-    this.#measured = measureBoard(this);
+    this.style.setProperty("--board-scale", String(this.textScale));
+    this.#measured = measureBoard(this, this.textScale);
     const tabs = this.groups.length > 0 && !this.#fits();
     if (this.#opening !== undefined && tabs && !this.#drewTabs) this.chosenTab = this.#opening;
     this.#opening = undefined;

@@ -1,4 +1,6 @@
 import { html, nothing, type TemplateResult } from "lit";
+import { readSetting, writeSetting } from "../state/local-storage.js";
+import type { BoardSize } from "../widgets/kitchen-device-header.js";
 import { keyed } from "lit/directives/keyed.js";
 import { followVenueTheme } from "@waitron/ui";
 import type { TillApi } from "../api/client.js";
@@ -145,6 +147,8 @@ export class TillKitchenScreens {
       ${this.#kitchenBoard()}
     `;
   }
+  #sizeKey: string | null = null;
+  #size: BoardSize = "normal";
   #kitchenBoard(): TemplateResult {
     if (this.kitchenScreenNotice !== undefined)
       return html`<till-kitchen-screen-notice
@@ -153,8 +157,21 @@ export class TillKitchenScreens {
         .api=${this.host.api()}
         .notice=${this.kitchenScreenNotice}
       ></till-kitchen-screen-notice>`;
+    const id = this.host.deviceId();
+    const key = id ? `waitron.kitchenTextSize.${id}` : null;
+    if (key !== this.#sizeKey) {
+      this.#sizeKey = key;
+      const saved = readSetting(key);
+      this.#size = saved === "large" || saved === "extra" ? saved : "normal";
+    }
     const header = this.host.deviceMode()
       ? {
+          size: this.#size,
+          pickSize: (size: BoardSize) => {
+            this.#size = size;
+            writeSetting(key, size);
+            this.host.requestUpdate();
+          },
           loadLocales: this.host.loadLocales,
           canChooseDevice: this.host.canChooseKitchenDevice(),
           account: {

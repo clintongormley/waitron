@@ -5,7 +5,7 @@ import { queuedLiveRefresh } from "../state/live-gate.js";
 import { limited } from "../state/draft-request.js";
 import { LitElement, type PropertyValues, type TemplateResult, html, nothing } from "lit";
 import { kitchenScreenLayout } from "./kitchen-screen-layout.js";
-import type { KitchenHeaderControls } from "../widgets/kitchen-device-header.js";
+import { boardScales, type KitchenHeaderControls } from "../widgets/kitchen-device-header.js";
 import {
   stationIds,
   StationScreenSettings,
@@ -919,6 +919,7 @@ export class TillStationScreen extends LitElement {
 
   get #boardHost(): StationBoardHost {
     return {
+      textScale: boardScales[this.deviceHeader?.size ?? "normal"],
       canMove: () => this.#canMove(),
       columnsFor: (stationId) => this.#columnsFor(stationId),
       onToggleColumn: (event, stationId) => this.#onToggleColumn(event, stationId),
@@ -931,6 +932,7 @@ export class TillStationScreen extends LitElement {
       <section
         class="screen"
         aria-label=${t("station.title")}
+        style=${`--board-scale:${this.#boardHost.textScale}`}
         ?data-device-header=${this.deviceHeader !== undefined}
         @advance-ticket-item=${(event: Event) => void this.#onAdvanceTicketItem(event)}
         @advance-dishes=${(event: Event) => void this.#onAdvanceDishes(event)}

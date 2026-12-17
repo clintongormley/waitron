@@ -175,11 +175,12 @@ async function mountDisplay(
   kind: KitchenScreenKind,
   capabilities: CapabilityFlag[],
   overrides: Record<string, unknown> = {},
+  id: string | null = "kd-1",
 ) {
   const api = stubApi({
     getTill: vi.fn().mockResolvedValue({ ...till, formFactor: "kds", capabilities }),
     getDeviceIdentity: vi.fn().mockResolvedValue({
-      deviceId: "kd-1",
+      deviceId: id ?? undefined,
       name: "Pantalla Pase",
       formFactor: "kds",
       kitchenScreens: [{ kind, available: true, stations: [], zones: null }],
@@ -735,6 +736,68 @@ describe("A773 pass screen: app", () => {
     expect(deviceHeader(reopened.el)!.shadowRoot!.querySelector("h1")!.textContent!.trim()).toBe(
       "Pass",
     );
+  });
+
+  async function sizeMenu(el: TillApp) {
+    const menu = deviceHeader(el)!.shadowRoot!.querySelector("wt-row-actions")!;
+    const trigger = menu.shadowRoot!.querySelector("button")!;
+    await userEvent.click(trigger);
+    const row = menu.querySelector("[data-kitchen-size]");
+    expect(row).toBeVisible();
+    return { menu, trigger, row: row! };
+  }
+
+  it("chooses board text size from ☰ and remembers it only on this device", async () => {
+    const key = "waitron.kitchenTextSize.kd-1";
+    onTestFinished(() => localStorage.removeItem(key));
+    localStorage.setItem(key, "bad");
+    const { el } = await mountDisplay("pass", []);
+    const { menu, trigger, row } = await sizeMenu(el);
+    expect(row).toHaveProperty("value", es["kitchen.normal"]);
+    await userEvent.click(row.shadowRoot!.querySelector("button")!);
+    segmentedButton(menu, "wt-segmented-control", "normal")!.focus();
+    await userEvent.keyboard("{ArrowRight}");
+    expect(menu.querySelector("wt-segmented-control")!.shadowRoot!.activeElement).toBe(
+      segmentedButton(menu, "wt-segmented-control", "large"),
+    );
+    expect(localStorage.getItem(key)).toBe("bad");
+    await userEvent.keyboard("{Enter}");
+    await vi.waitFor(() => expect(menu.shadowRoot!.activeElement).toBe(trigger));
+    expect(row).not.toBeVisible();
+    expect(localStorage.getItem(key)).toBe("large");
+    el.remove();
+    const station = await mountDisplay("station", ["prepare-orders"]);
+    expect((await sizeMenu(station.el)).row).toHaveProperty("value", es["kitchen.large"]);
+    station.el.remove();
+    for (const id of ["other", null]) {
+      const other = await mountDisplay("pass", [], {}, id);
+      const pick = await sizeMenu(other.el);
+      expect(pick.row).toHaveProperty("value", es["kitchen.normal"]);
+      if (!id) {
+        await userEvent.click(pick.row.shadowRoot!.querySelector("button")!);
+        await userEvent.click(segmentedButton(pick.menu, "wt-segmented-control", "large")!);
+        expect((await sizeMenu(other.el)).row).toHaveProperty("value", es["kitchen.large"]);
+        expect(localStorage.getItem("waitron.kitchenTextSize.undefined")).toBeNull();
+      }
+      other.el.remove();
+    }
+  });
+
+  it.each(["pass", "pass_monitor"] as const)("scales only the board on %s", async (kind) => {
+    onTestFinished(() => localStorage.removeItem("waitron.kitchenTextSize.kd-1"));
+    const { el } = await mountDisplay(kind, []);
+    const heading = deviceHeader(el)!.shadowRoot!.querySelector("h1")!;
+    const original = getComputedStyle(heading).fontSize;
+    const board = boardOf(el)!.shadowRoot!;
+    const font = (selector: string) => getComputedStyle(board.querySelector(selector)!).fontSize;
+    expect(font(".item-name")).toBe("26px");
+    const { menu, row } = await sizeMenu(el);
+    await userEvent.click(row.shadowRoot!.querySelector("button")!);
+    await userEvent.click(segmentedButton(menu, "wt-segmented-control", "extra")!);
+    await flush(el);
+    expect(font(".item-name")).toBe("33.8px");
+    expect(font(".column-title")).toBe("24.7px");
+    expect(getComputedStyle(heading).fontSize).toBe(original);
   });
 
   it("saves the theme picked from the kitchen menu", async () => {

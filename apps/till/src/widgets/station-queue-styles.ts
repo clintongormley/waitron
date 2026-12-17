@@ -139,7 +139,7 @@ export const stationQueueStyles = css`
     overflow-wrap: normal;
   }
 
-  @container kitchen-ticket (inline-size < 300px) {
+  @container kitchen-ticket (inline-size < ${300 / 14}em) {
     .line-copy > .line-name {
       display: block;
     }

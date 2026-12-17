@@ -211,6 +211,7 @@ export class TillPassBoard extends LitElement {
   readonly #help = new HelpModeController(this);
   #cardBadgeDrawn = false;
   #leverBadgeDrawn = false;
+  @property({ attribute: false }) textScale = 1;
   #measured?: BoardMeasure;
   /** The card views and their rows, rebuilt only when what they read changes; the locale is one,
    * since a card's kind word is worded when its view is built. */
@@ -222,7 +223,8 @@ export class TillPassBoard extends LitElement {
   #overview: OverviewRow[] = [];
 
   override willUpdate(): void {
-    this.#measured = measureBoard(this);
+    this.style.setProperty("--board-scale", String(this.textScale));
+    this.#measured = measureBoard(this, this.textScale);
     const from = [this.board, this.mode, this.runsPass, this.now, currentLocale()];
     if (this.#viewsFrom?.every((input, at) => input === from[at]) !== true) {
       this.#viewsFrom = from;

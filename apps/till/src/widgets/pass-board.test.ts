@@ -984,6 +984,27 @@ describe("A773 pass board widget", () => {
     );
   });
 
+  it("refits columns when text grows", async () => {
+    await page.viewport(800, 900);
+    const el = await mountBoard({ board: everyColumnBoard, columns: PASS_COLUMNS });
+    expect(root(el).querySelector(".kanban")).not.toBeNull();
+    el.textScale = 1.15;
+    await el.updateComplete;
+    expect(root(el).querySelector(".list")).not.toBeNull();
+    expect(getComputedStyle(root(el).querySelector(".item-name")!).fontSize).toBe("29.9px");
+  });
+
+  it("stacks quantity above the dish sooner for Large", async () => {
+    await page.viewport(330, 900);
+    const el = await mountBoard({ board: everyColumnBoard, columns: PASS_COLUMNS });
+    const tracks = () =>
+      getComputedStyle(root(el).querySelector(".item")!).gridTemplateColumns.split(" ");
+    expect(tracks()).toHaveLength(2);
+    el.textScale = 1.15;
+    await el.updateComplete;
+    expect(tracks()).toHaveLength(1);
+  });
+
   it("turns to the narrow list when the screen narrows, also after it is moved", async () => {
     const el = await mountBoard({ board: everyColumnBoard, columns: withOverview });
     expect(root(el).querySelector(".kanban")).not.toBeNull();

@@ -42,6 +42,7 @@ type DeviceStation = DeviceStationScreen["stations"][number];
 type WorkedStation = TabStation;
 
 export interface StationBoardHost {
+  textScale?: number;
   canMove(): boolean;
   columnsFor(stationId?: string): ColumnState;
   onToggleColumn(event: Event, stationId?: string): void;
@@ -368,6 +369,7 @@ function mergedBody(
     ${stationWarnings(stations)}`;
   return html`${externalHeader ? nothing : html`${status}${notices}`}
     <till-station-queue
+      .textScale=${host.textScale ?? 1}
       .groups=${queue}
       .notices=${drawn.flatMap((station) => station.notices)}
       .relatedStationColours=${host.relatedStations}
@@ -445,6 +447,7 @@ export function renderStationQueue(
   } = {},
 ): TemplateResult {
   return html`<till-station-queue
+    .textScale=${host.textScale ?? 1}
     .groups=${relatedGroups(station.queue, host)}
     .notices=${station.notices}
     .relatedStationColours=${host.relatedStations}

@@ -1894,6 +1894,12 @@ the Columns guide link to show Columns and handle its `open-columns` event with 
 Columns dialog. Pass `controls.account` with the device API and the venue’s `clockingAvailable` setting
 to open **You** in a dialog. A dedicated Pass display supplies `viewOnly`, omits **You** and uses
 the default work columns.
+
+Pass `controls.size` and `controls.pickSize` for **Text size**. The device keeps one selection
+across boards. Use the board’s body, small, kitchen dish, count, note and detail font tokens for
+new content. They scale together at 100%, 115% or 130%. Keep the header and dialogs at their
+usual sizes.
+
 For a Station device, supply `controls.stations` with the summary and the callback that opens
 `kitchenStationSettings`. Pass the current layout and its change handler for the Merged and Tabs
 choice. Give the sheet the header’s menu opener and the effective Control, Watch

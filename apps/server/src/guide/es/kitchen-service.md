@@ -408,6 +408,10 @@ el mismo orden; una sección se pliega tocando su cabecera.
 
 ## Ayuda en la pantalla de estación {#kitchen-help}
 
+Para leer la pantalla desde más lejos, abre **☰ → Tamaño del texto** y elige **Grande** o
+**Muy grande**. Elige **Normal** para volver al tamaño inicial. El dispositivo conserva el tamaño
+cuando cambias de pantalla.
+
 En **Estación** o **Pase**, abre **☰ → Tú**, elige tu nombre e introduce tu PIN. Puedes consultar
 tu horario, cambiar tu PIN, idioma o teléfono y, si tu local usa el fichaje, fichar o consultar tus
 horas. Tu idioma se aplica dentro de **Tú**. La pantalla de cocina conserva su idioma.

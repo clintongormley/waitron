@@ -32,7 +32,11 @@ import { helpBadge, kitchenHelpStyles } from "./help-badge.js";
 import { screenMenuIcon, screenMenuIconStyles } from "./screen-menu-icon.js";
 import { themeLabels } from "./theme-chooser.js";
 
+export const boardScales = { normal: 1, large: 1.15, extra: 1.3 };
+export type BoardSize = keyof typeof boardScales;
 export interface KitchenHeaderControls {
+  size?: BoardSize;
+  pickSize?(size: BoardSize): void;
   loadLocales: () => Promise<{ code: string; label: string }[]>;
   canChooseDevice: boolean;
   account?: { api: TillApi; clockingAvailable: boolean; sayDone(words: string): void };
@@ -177,7 +181,7 @@ export class TillKitchenDeviceHeader extends LitElement {
   @property({ attribute: false }) board!: KitchenHeaderBoard;
   @property() counts = "";
   @state() private visiting = false;
-  @state() private choices?: "language" | "theme";
+  @state() private choices?: "language" | "theme" | "size";
   @query("wt-row-actions") private menu!: WtRowActions;
   @query("header") private header!: HTMLElement;
   @query("h1") private titleElement!: HTMLElement;
@@ -240,6 +244,8 @@ export class TillKitchenDeviceHeader extends LitElement {
   #settings() {
     const locale = currentLocale();
     const theme = currentThemeChoice();
+    const size = this.board.controls.size ?? "normal";
+    const label = t("kitchen.size");
     const labels = themeLabels();
     return html`<wt-row-actions
       label=${t("shell.more")}
@@ -307,6 +313,38 @@ export class TillKitchenDeviceHeader extends LitElement {
                   this.#emit(THEME_SELECTED_EVENT, { choice });
                 },
               })}
+            </div>`
+          : nothing
+      }
+      <wt-menu-row
+        action
+        chevron
+        data-keep-open
+        data-kitchen-size
+        label=${label}
+        value=${t(`kitchen.${size}`)}
+        @click=${() => (this.choices = this.choices === "size" ? undefined : "size")}
+      ></wt-menu-row>
+      ${
+        this.choices === "size"
+          ? html`<div class="choices" data-keep-open>
+              <div class="choice-group">
+                <span class="choice-group-label" aria-hidden="true">${label}</span>
+                <wt-segmented-control
+                  name="size"
+                  label=${label}
+                  hide-label
+                  manual-activation
+                  reselect
+                  .value=${size}
+                  .options=${(Object.keys(boardScales) as BoardSize[]).map((value) => ({ value, label: t(`kitchen.${value}`) }))}
+                  @wt-change=${(event: CustomEvent<{ value: BoardSize }>) => {
+                    event.stopPropagation();
+                    this.menu.hide({ restoreFocus: true });
+                    this.board.controls.pickSize?.(event.detail.value);
+                  }}
+                ></wt-segmented-control>
+              </div>
             </div>`
           : nothing
       }

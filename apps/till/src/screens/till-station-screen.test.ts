@@ -1568,10 +1568,15 @@ describe("till-station-screen device mode with several stations (A366 decision 7
       expect(
         [
           ...header.querySelectorAll(
-            "[data-kitchen-language], [data-kitchen-theme], [data-kitchen-stations]",
+            "[data-kitchen-language], [data-kitchen-theme], [data-kitchen-size], [data-kitchen-stations]",
           ),
         ].map((row) => row.getAttributeNames().find((name) => name.startsWith("data-kitchen-"))),
-      ).toEqual(["data-kitchen-language", "data-kitchen-theme", "data-kitchen-stations"]);
+      ).toEqual([
+        "data-kitchen-language",
+        "data-kitchen-theme",
+        "data-kitchen-size",
+        "data-kitchen-stations",
+      ]);
       await userEvent.click(header.querySelector("[data-kitchen-stations]")!);
       await flush(el);
       const sheet = el.shadowRoot!.querySelector("wt-step-sheet")!;
@@ -1700,6 +1705,26 @@ describe("till-station-screen device mode with several stations (A366 decision 7
     );
     expect(header.querySelector("[data-columns-open]")).toBeNull();
     expect(header.querySelector("[data-kitchen-stations]")).not.toBeNull();
+  });
+
+  it("keeps Extra large text on the empty Pass display when every station is watched", async () => {
+    const stations = [available("st-1", "Kitchen", kitchenQueue)];
+    const { el } = await mountWidget<TillStationScreen>("till-station-screen", {
+      api: {
+        getDeviceStationScreen: vi.fn().mockResolvedValue({ stations, canControl: false }),
+        getDeviceStationWatchBoard: vi.fn().mockResolvedValue({
+          stations,
+          zones: null,
+          display: { showNonPassStations: true },
+          board: { toFire: [], held: [], inProgress: [], ready: [], overview: [] },
+        }),
+      } as unknown as TillApi,
+      deviceMode: true,
+      deviceHeader: { loadLocales: async () => [], canChooseDevice: false, size: "extra" },
+    });
+    await flush(el);
+    const pass = el.shadowRoot!.querySelector("till-pass-screen")!.shadowRoot!;
+    expect(getComputedStyle(pass.querySelector("[data-empty]")!).fontSize).toBe("18.2px");
   });
 
   it("Station settings restores the watched Pass display after a brief read failure", async () => {

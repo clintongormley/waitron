@@ -4649,6 +4649,21 @@ describe("the board's narrow tabs", () => {
     ...shadow(el).querySelectorAll<HTMLElement>("[data-tab-panel]"),
   ];
 
+  it("refits columns when text grows", async () => {
+    await pageAt(960, 844);
+    const { el } = await mountBoard();
+    expect(shadow(el).querySelector(".kanban")).not.toBeNull();
+    el.textScale = 1.15;
+    await el.updateComplete;
+    expect(tabs(el)).toHaveLength(4);
+    tab(el, "waiting").click();
+    await el.updateComplete;
+    expect(getComputedStyle(shadow(el).querySelector(".line-name")!).fontSize).toBe("29.9px");
+    el.textScale = 1;
+    await el.updateComplete;
+    expect(shadow(el).querySelector(".kanban")).not.toBeNull();
+  });
+
   it("the board's narrow tabs: at 390 px the board draws a tab per shown column, in order, the first chosen", async () => {
     await pageAt(390, 844);
     const { el } = await mountBoard();
