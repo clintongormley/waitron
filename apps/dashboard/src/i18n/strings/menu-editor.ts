@@ -31,7 +31,6 @@ export const catalanMenuEditor = {
 
   "menu_preview.set_menu_problem_count_one": "{name} té 1 problema",
   "menu_preview.set_menu_problem_count": "{name} té {count} problemes",
-  "menu_preview.set_menu_problems_in_editor": "Els detalls dels problemes són a l’editor.",
   "menu_preview.group_added": "Afegits",
   "menu_preview.group_removed": "Retirats",
   "menu_preview.pane_label": "Previsualització",
@@ -272,7 +271,6 @@ export const valencianMenuEditor = {
   "home.results": "Resultats de la busca",
   "home.no_results": "Cap producte coincidix amb la busca",
   "home.breadcrumb": "Ubicació en la previsualització",
-  "menu_preview.set_menu_problems_in_editor": "Els detalls dels problemes estan en l’editor.",
   "menu_preview.changed_in_products": "canviat en Productes",
   "menu_preview.changed_in_modifiers": "canviat en Extres",
   "menu_preview.override_set": "{name}: preu fixat en esta carta",

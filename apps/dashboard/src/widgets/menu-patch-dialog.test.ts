@@ -1113,7 +1113,7 @@ it("keeps following the live menu, and its staged changes, when moved on the pag
 
 it("says so when the menu has never been published", async () => {
   const el = await mount(stubApi({ getLiveMenu: vi.fn(async () => null) }));
-  expect(el.shadowRoot!.querySelector('[data-test="read-error"]')!.textContent).toContain(
+  expect(el.shadowRoot!.querySelector('.empty-read-message[role="status"]')!.textContent).toContain(
     codeMessage("menu_patch.not_published"),
   );
   expect(el.shadowRoot!.querySelector('[data-test="tree"]')).toBeNull();

@@ -4,7 +4,7 @@ import { page } from "vitest/browser";
 import type { MenuChange, MenuPreview, MenuStatus } from "../api/client.js";
 import { codeMessage } from "../i18n/codes.js";
 import { currentLocale, fill, setLocale, t } from "../i18n/t.js";
-import { MenuPreviewPanel, type PublishResult } from "./menu-preview.js";
+import { MenuPreviewPanel, publishFailure, type PublishResult } from "./menu-preview.js";
 import type { MenuDocumentTree } from "./menu-document-tree.js";
 import {
   cleanupWidgets,
@@ -971,8 +971,14 @@ const results: [string, PublishResult, MenuStatus | null, () => string][] = [
 it.each(results)("reports %s", async (_name, result, status, message) => {
   const el = await mount({ status, result });
   const shown = q(el, '[data-test="result"]')!;
+  if (result.kind !== "published") {
+    expect(shown).toBeNull();
+    if (result.kind === "failed")
+      expect(publishFailure("Lunch Menu", status, result.reason)).toBe(message());
+    return;
+  }
   expect(text(shown)).toBe(message());
-  expect(shown.getAttribute("role")).toBe(result.kind === "published" ? "status" : "alert");
+  expect(shown.getAttribute("role")).toBe("status");
 });
 
 function documentView(el: MenuPreviewPanel): MenuDocumentTree {

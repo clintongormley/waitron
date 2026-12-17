@@ -13,7 +13,7 @@ export class MenuStructureRefusal {
     this.#actions = new ListRefusalActions(
       host,
       "dashboard-menu-structure-table",
-      () => this.#show(null),
+      () => this.show(null),
       (event) => this.#temporaryFilter && event.type === "wt-filter-change",
     );
   }
@@ -21,20 +21,20 @@ export class MenuStructureRefusal {
   readonly clear = () => this.#actions.clear();
 
   folderMissing(key: "edit-section" | "edit-placement"): void {
-    this.#show(
+    this.show(
       t(key === "edit-section" ? "menus.section_unavailable" : "menus.include_unavailable"),
     );
   }
 
   productUnavailable(code: string): void {
-    this.#show(
+    this.show(
       code === "product.not_found" || code === "product.deleted"
         ? t("menus.product_link_unavailable")
         : codeMessage(code),
     );
   }
 
-  #show(message: string | null): void {
+  show(message: string | null): void {
     if (message === this.#message) return;
     this.#message = message;
     this.host.requestUpdate();

@@ -7,9 +7,8 @@ their full text.
 
 Move the remaining local lines in Dashboard, Till, Setup and
 other staff surfaces onto shared feedback. In Dashboard, the remaining work includes
-feature-package forms, painters, and list and page actions. The menu-preview Publish refusal belongs with the Menus page header
-actions. Review the Backups page alert and reload notice, the receipt preview error, Menu patch's failed read,
-and Add to menus' failed read and structured placement result at their own surfaces. Check Split
+feature-package forms, painters, and list and page actions. Review the Backups page alert and
+reload notice, the receipt preview error, and Add to menus' failed read and structured placement result at their own surfaces. Check Split
 joined’s field styles after
 [A1976 PR 2b](../superpowers/plans/2026-12-09-a1976-refusal-box.md#pr-2b-paid-the-sheets-and-the-windows-with-their-own-red-line),
 which covers Split joined’s request refusal and Department transfers’ Withdraw refusal. A1976 PR 2c covers app-level refusals. Its PR 3 covers the boards and Counter list.

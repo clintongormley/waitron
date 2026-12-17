@@ -33,6 +33,8 @@ import { guard } from "lit/directives/guard.js";
 import {
   baseStyles,
   ListRefusalActions,
+  formMessage,
+  formMessageStyles,
   ChangeObserver,
   subscribeContentLanguages,
   pageTitleStyles,
@@ -254,6 +256,7 @@ export class MenusScreen extends LitElement {
     menuListStyles,
     menuListCellStyles,
     ListRefusalActions.styles,
+    formMessageStyles,
     menuEditorHeadingStyles,
     css`
       [data-test="included-by"] a {
@@ -434,7 +437,6 @@ export class MenusScreen extends LitElement {
   #moveScope?: DraftScope<string>;
   readonly #moveId = {};
   @state() private memberError: string | null = null;
-  @state() private structureWriteError: string | null = null;
   @state() private view: Tab = TABS[0];
   readonly #structureRead = new FirstListRead(
     this,
@@ -527,11 +529,8 @@ export class MenusScreen extends LitElement {
     languages: () => this.contentLanguages,
     showAddressError: (code) => this.#structureRefusal.productUnavailable(code),
     showError: (message) => {
-      if (message === null) {
-        this.memberError = null;
-        this.#structureRefusal.clear();
-      }
-      this.structureWriteError = message;
+      if (message === null) this.memberError = null;
+      this.#structureRefusal.show(message);
     },
     reportRefusal: (name, error) => this.#reportRefused(name, error),
     // The query reports a failed refresh through the screen's load state.
@@ -1221,7 +1220,6 @@ export class MenusScreen extends LitElement {
     this.structure = null;
     this.structureError = null;
     this.memberError = null;
-    this.structureWriteError = null;
     this.publishResult = null;
     this.patching = null;
     this.#releasePreview();
@@ -1440,7 +1438,7 @@ export class MenusScreen extends LitElement {
     if (code === "set_menu.not_publishable") {
       const params = (error as { params?: { menuId?: unknown; count?: unknown } }).params;
       const name = this.menus.find(({ id }) => id === params?.menuId)?.name;
-      return `${codeMessage(code, undefined, { name, count: params?.count })} ${t("menu_preview.set_menu_problems_in_editor")}`;
+      return codeMessage(code, undefined, { name, count: params?.count });
     }
     if (code !== "menu_publication.overtakes_queued") return codeMessage(code);
     const overtaken = (error as { params?: { overtaken?: unknown } }).params?.overtaken;
@@ -1474,7 +1472,7 @@ export class MenusScreen extends LitElement {
     )
       return false;
     if (!this.#structureSave.draft.move(members, this.#targetAt(to).listId, position)) {
-      this.structureWriteError = codeMessage("menu_section.member_duplicate");
+      this.#structureRefusal.show(codeMessage("menu_section.member_duplicate"));
       return false;
     }
     this.#structureSave.changed();
@@ -1494,7 +1492,6 @@ export class MenusScreen extends LitElement {
     this.#structureRefusal.clear();
     this.path = path;
     this.memberError = null;
-    this.structureWriteError = null;
   }
 
   /** Opens an add's window on the list the tree row at `path` holds, which becomes current. */
@@ -1999,7 +1996,6 @@ export class MenusScreen extends LitElement {
         <h1>${t("menus.title")}</h1>
         ${loaded && (this.#rows.length || this.statusFiltered) ? this.#renderAddMenu() : nothing}
       </div>
-      ${this.#renderMemberError()}
       <div class="list">
         <wt-data-table
           .noMatchesMessage=${tableNoMatches()}
@@ -2041,7 +2037,7 @@ export class MenusScreen extends LitElement {
           filtersClearAllLabel=${t("table.filters_clear_all")}
           filtersCloseLabel=${t("table.filters_close")}
           @wt-filter-change=${() => void this.#syncStatusFilter()}
-          >${loaded && this.#rows.length === 0 && !this.statusFiltered ? this.#renderAddMenu("empty-action") : nothing}${this.#menuLinkRefusals.render(this.unavailableMenu ? t(this.unavailableMenu) : null, t("action.close"), "row-refusal")}</wt-data-table
+          >${loaded && this.#rows.length === 0 && !this.statusFiltered ? this.#renderAddMenu("empty-action") : nothing}${this.#memberRefusals.render(this.memberError, t("action.close"), "row-refusal")}${this.#menuLinkRefusals.render(this.unavailableMenu ? t(this.unavailableMenu) : null, t("action.close"), "row-refusal")}</wt-data-table
         >
       </div>
       ${this.#renderMenuForm()} ${this.#renderPatchDialog()}
@@ -2112,11 +2108,9 @@ export class MenusScreen extends LitElement {
       : nothing;
   }
 
-  #renderMemberError() {
-    return this.memberError
-      ? html`<p class="error" role="alert" data-test="member-error">${this.memberError}</p>`
-      : nothing;
-  }
+  readonly #memberRefusals = new ListRefusalActions(this, '[data-test="menus"], wt-tabs', () => {
+    this.memberError = null;
+  });
 
   #renderStructure() {
     const draft = this.#structureSave.draft;
@@ -2137,13 +2131,6 @@ export class MenusScreen extends LitElement {
       }`;
     return html`${error}
       ${(structure.includedBy ?? []).length ? html`<p data-test="included-by">${t("menus.included_in")}: ${structure.includedBy.map((menu, index) => html`${index ? ", " : ""}<a href=${`/menus/menu/${menu.id}/view/structure`}>${menu.name}${this.statuses?.[menu.id]?.clashes ? ` (${this.statuses[menu.id]!.clashes} ${t(this.statuses[menu.id]!.clashes === 1 ? "menus.clash" : "menus.clashes")})` : ""}</a>`)}</p>` : nothing}
-      ${
-        this.structureWriteError
-          ? html`<p class="error" role="alert" data-test="structure-write-error">
-              ${this.structureWriteError}
-            </p>`
-          : nothing
-      }
       <dashboard-menu-structure-table
         .nodes=${structure.nodes}
         .sectionEditHref=${(id: string) => (draft.hasSavedSection(id) ? this.#structureAddress.href("edit-section", id) : null)}
@@ -3224,13 +3211,23 @@ export class MenusScreen extends LitElement {
       </h1>`,
       back: () => this.#backToList(),
       status: this.#renderLiveWords(),
+      refusal:
+        this.view === "preview"
+          ? formMessage(
+              this.publishResult?.kind === "stale"
+                ? codeMessage("menu.changed_since_preview")
+                : this.publishResult?.kind === "failed"
+                  ? publishFailure(name, this.status, this.publishResult.reason)
+                  : "",
+            )
+          : nothing,
       actions:
         this.view === "preview"
           ? this.#renderPublicationActions(menuId, name)
           : this.#renderReviewAction(),
     })}
-    ${this.#renderLoadState()} ${this.#renderMemberError()} ${this.#structureSave.dropNotice()}
-    ${this.#renderFullMenuEditor(menuId, name)}
+    ${this.#renderLoadState()} ${this.#memberRefusals.render(this.memberError, t("action.close"))}
+    ${this.#structureSave.dropNotice()} ${this.#renderFullMenuEditor(menuId, name)}
     ${
       this.view === "structure" && this.#structureSave.draft.structure !== null
         ? this.#structureSave.actions(

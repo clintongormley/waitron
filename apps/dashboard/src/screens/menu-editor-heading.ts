@@ -46,6 +46,15 @@ export const menuEditorHeadingStyles = css`
     align-items: center;
     gap: var(--wt-space-1) var(--wt-space-3);
   }
+  .heading > .form-message {
+    flex-basis: 100%;
+    max-width: none;
+    --wt-form-message-margin: var(--wt-space-3) 0 var(--wt-space-2);
+  }
+  .heading:has(> .form-message) .heading-actions {
+    margin-inline-start: 0;
+    justify-content: start;
+  }
   .heading-actions {
     margin-inline-start: auto;
     justify-content: end;
@@ -80,6 +89,7 @@ export function menuEditorHeading({
   help,
   status,
   actions,
+  refusal,
 }: {
   href: string;
   parent: string;
@@ -89,6 +99,7 @@ export function menuEditorHeading({
   help?: unknown;
   status?: unknown;
   actions?: unknown;
+  refusal?: unknown;
 }) {
   return html`<div class="heading">
     <div class="title">
@@ -105,7 +116,7 @@ export function menuEditorHeading({
       </div>
       ${title} ${help ?? nothing}
     </div>
-    ${status ? html`<div class="heading-status">${status}</div>` : nothing}
+    ${status ? html`<div class="heading-status">${status}</div>` : nothing} ${refusal ?? nothing}
     ${actions && actions !== nothing ? html`<div class="heading-actions">${actions}</div>` : nothing}
   </div>`;
 }

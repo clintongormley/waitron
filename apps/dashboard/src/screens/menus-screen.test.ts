@@ -3246,7 +3246,7 @@ describe("copying a menu from the list", () => {
     expect(client.duplicateMenu).toHaveBeenCalledExactlyOnceWith("menu-lunch", "Weekday lunch");
     expect(form(el).open).toBe(false);
     expect(location.pathname).toBe("/menus");
-    expect(q(el, '[data-test="member-error"]')).toBeNull();
+    expect(q<HTMLElementTagNameMap["wt-banner"]>(el, ".list-refusal wt-banner")).toBeNull();
     expect(writeCalls(client)).toEqual(["duplicateMenu"]);
   });
   it("refuses taken and blank names inline, then enables Copy when corrected", async () => {
@@ -3393,7 +3393,7 @@ describe("copying a menu from the list", () => {
     action(el).click();
     await vi.waitFor(() => expect(q(el, '[data-test="load-error"]')).not.toBeNull());
     expect(form(el).open).toBe(false);
-    expect(q(el, '[data-test="member-error"]')).toBeNull();
+    expect(q<HTMLElementTagNameMap["wt-banner"]>(el, ".list-refusal wt-banner")).toBeNull();
     expect(client.duplicateMenu).toHaveBeenCalledOnce();
   });
 });
@@ -3791,7 +3791,7 @@ it("corrects the address without asking to leave when an open section form loses
   expect(client.addSectionMember.mock.calls).toEqual([]);
   expect(writeCalls(client)).toEqual([]);
   expect(modal(el, "new-section").open).toBe(false);
-  expect(text(q(el, '[data-test="member-error"]'))).toBe(
+  expect(q<HTMLElementTagNameMap["wt-banner"]>(el, ".list-refusal wt-banner")?.message).toBe(
     t("menus.list_gone").replace("{name}", "Drinks"),
   );
 });
@@ -4091,9 +4091,9 @@ it("explains a drag that would add a second copy to the destination", async () =
     to: ["m-drinks", "m-beer"],
   });
   await vi.waitFor(() =>
-    expect(text(q(el, '[data-test="structure-write-error"]'))).toBe(
-      codeMessage("menu_section.member_duplicate"),
-    ),
+    expect(
+      q<HTMLElementTagNameMap["wt-banner"]>(el, '[slot="row-refusal"] wt-banner')?.message,
+    ).toBe(codeMessage("menu_section.member_duplicate")),
   );
   expect(childKeys(el, "m-drinks")).toContain("m-drinks/m-lager");
   expect(childKeys(el, "m-drinks/m-beer")).toEqual(["m-drinks/m-beer/m-lager-2"]);
@@ -4198,7 +4198,7 @@ it("closes the product picker, sending nothing, when another change takes its se
   await new Promise((resolve) => setTimeout(resolve));
   expect(client.addSectionProducts.mock.calls).toEqual([]);
   expect(modal(el, "add-products").open).toBe(false);
-  expect(text(q(el, '[data-test="member-error"]'))).toBe(
+  expect(q<HTMLElementTagNameMap["wt-banner"]>(el, ".list-refusal wt-banner")?.message).toBe(
     t("menus.list_gone").replace("{name}", "Drinks"),
   );
 });
@@ -4221,13 +4221,13 @@ it("closes an open window without a message when the person goes to another menu
   );
   await visit(el, DINNER_PATH, "Dinner Menu");
   expect(modal(el, "new-section").open).toBe(false);
-  expect(q(el, '[data-test="member-error"]')).toBeNull();
+  expect(q<HTMLElementTagNameMap["wt-banner"]>(el, ".list-refusal wt-banner")).toBeNull();
 
   await emptyAdd(el, "open-add-products");
   await visit(el, LUNCH_PATH, "Lunch Menu");
   await editDrinks(el);
   expect(modal(el, "add-products").open).toBe(false);
-  expect(q(el, '[data-test="member-error"]')).toBeNull();
+  expect(q<HTMLElementTagNameMap["wt-banner"]>(el, ".list-refusal wt-banner")).toBeNull();
 });
 
 it("cancels a section deletion and lets staff reopen the same confirmation", async () => {
@@ -4354,7 +4354,7 @@ it("opens a copied section editor once the Structure retry loads it", async () =
   const el = await mount(client, address);
   await expect.poll(() => q(el, '[data-test="structure-error"]')).not.toBeNull();
   expect(location.pathname).toBe(address);
-  expect(q(el, '[data-test="member-error"]')).toBeNull();
+  expect(q<HTMLElementTagNameMap["wt-banner"]>(el, ".list-refusal wt-banner")).toBeNull();
   await click(el, "structure-retry");
   await expect.poll(() => modal(el, "new-section").open).toBe(true);
   expect(location.pathname).toBe(address);
@@ -4463,7 +4463,7 @@ it("reports a failed Structure refresh after an accepted Save as a load failure"
   expect(writeCalls(client)).toEqual([]);
   await saveStructure(el);
   await vi.waitFor(() => expect(q(el, '[data-test="structure-error"]')).not.toBeNull());
-  expect(q(el, '[data-test="member-error"]')).toBeNull();
+  expect(q<HTMLElementTagNameMap["wt-banner"]>(el, ".list-refusal wt-banner")).toBeNull();
   expect(client.saveMenuStructure).toHaveBeenCalledOnce();
 });
 
@@ -6693,7 +6693,9 @@ describe("the Structure tree", () => {
       el.requestUpdate();
       await el.updateComplete;
       expect(q<ProductEditor>(el, "dashboard-product-editor")?.open ?? false).toBe(false);
-      expect(q(el, '[data-test="structure-write-error"]')).toBeNull();
+      expect(
+        q<HTMLElementTagNameMap["wt-banner"]>(el, '[slot="row-refusal"] wt-banner'),
+      ).toBeNull();
       await visit(el, LUNCH_PATH, "Lunch Menu");
       await rowAction(el, "m-burger", "edit-product");
       await vi.waitFor(() =>
@@ -7406,7 +7408,7 @@ describe("publishing", () => {
           .toBe(false);
         pending.reject({ code: "connection.failed" });
         await expect
-          .poll(() => text(q(el, '[data-test="member-error"]')))
+          .poll(() => q<HTMLElementTagNameMap["wt-banner"]>(el, ".list-refusal wt-banner")?.message)
           .toBe("The schedule change for Lunch Menu was not confirmed.");
         expect(write).toHaveBeenCalledTimes(1);
       });
@@ -7528,8 +7530,8 @@ describe("publishing", () => {
           >("wt-form-actions")!.error,
       )
       .toBe(codeMessage("connection.failed"));
-    expect(q(el, '[data-test="member-error"]')).toBeNull();
-    expect(sq('[data-test="late-refusal"]')).toBeNull();
+    expect(q<HTMLElementTagNameMap["wt-banner"]>(el, ".list-refusal wt-banner")).toBeNull();
+    expect(sq(".list-refusal wt-banner")).toBeNull();
   });
 
   it.each([false, true])(
@@ -8569,7 +8571,9 @@ describe("publishing", () => {
     });
     await publish(el);
     await vi.waitFor(() =>
-      expect(text(inPanel(el, "result"))).toBe(codeMessage("menu.changed_since_preview")),
+      expect(text(q(el, '.heading .form-message[role="alert"]'))).toBe(
+        codeMessage("menu.changed_since_preview"),
+      ),
     );
     await vi.waitFor(() =>
       expect(text(inPanel(el, "changes"))).toBe(
@@ -8577,6 +8581,8 @@ describe("publishing", () => {
       ),
     );
     expect(client.getMenuPreview.mock.calls.length).toBe(reads + 1);
+    expect(text(q(el, ".heading .form-message"))).toBe(codeMessage("menu.changed_since_preview"));
+    expect(inPanel(el, "result")).toBeNull();
     await publish(el);
     expect(client.publishMenu).toHaveBeenLastCalledWith("menu-lunch", "e".repeat(64));
   });
@@ -8600,7 +8606,8 @@ describe("publishing", () => {
     const el = await mountPreview(client);
     await publish(el);
     await vi.waitFor(() => {
-      const result = text(inPanel(el, "result"));
+      const result = text(q(el, '.heading .form-message[role="alert"]'));
+      expect(result).not.toContain("Open its editor");
       expect(result).toContain("Daily menu has 2 problems");
       expect(result).toContain("version 2 is still live");
     });
@@ -8613,7 +8620,7 @@ describe("publishing", () => {
     const el = await mountPreview(client);
     await publish(el);
     await vi.waitFor(() =>
-      expect(text(inPanel(el, "result"))).toBe(
+      expect(text(q(el, '.heading .form-message[role="alert"]'))).toBe(
         `Lunch Menu was not published: version 2 is still live. Your changes are still saved. ${codeMessage("server.internal")}`,
       ),
     );
@@ -8684,7 +8691,9 @@ describe("publishing", () => {
       const client = refusedClient([]);
       const el = await mountPreview(client);
       await publish(el);
-      await vi.waitFor(() => expect(text(inPanel(el, "result"))).toBe(expected));
+      await vi.waitFor(() =>
+        expect(text(q(el, '.heading .form-message[role="alert"]'))).toBe(expected),
+      );
       expect(client.publishMenu.mock.calls).toEqual([["menu-lunch", LUNCH_HASH]]);
       expect(client.getMenuPublications).toHaveBeenLastCalledWith("menu-lunch");
       expect(writeCalls(client)).toEqual(["publishMenu"]);
@@ -8700,7 +8709,7 @@ describe("publishing", () => {
       inPanel(el, "publish-confirm")!.click();
       await el.updateComplete;
       await vi.waitFor(() =>
-        expect(text(inPanel(el, "result"))).toBe(
+        expect(text(q(el, '.heading .form-message[role="alert"]'))).toBe(
           "Lunch Menu was not published: version 1 is still live. Your changes are still saved. Version 2, scheduled for 8 Oct 2026, 08:00, must go live first.",
         ),
       );
@@ -8717,7 +8726,7 @@ describe("publishing", () => {
       client.getMenuPublications.mockRejectedValue(new Error("offline"));
       await publish(el);
       await vi.waitFor(() =>
-        expect(text(inPanel(el, "result"))).toBe(
+        expect(text(q(el, '.heading .form-message[role="alert"]'))).toBe(
           `Lunch Menu was not published: version 1 is still live. Your changes are still saved. ${codeMessage("menu_publication.overtakes_queued")}`,
         ),
       );
@@ -8732,7 +8741,7 @@ describe("publishing", () => {
       const reads = client.getMenuPublications.mock.calls.length;
       await publish(el);
       await vi.waitFor(() =>
-        expect(text(inPanel(el, "result"))).toBe(
+        expect(text(q(el, '.heading .form-message[role="alert"]'))).toBe(
           `Lunch Menu was not published: version 1 is still live. Your changes are still saved. ${codeMessage("menu_publication.overtakes_queued")}`,
         ),
       );
@@ -8747,7 +8756,7 @@ describe("publishing", () => {
       const reads = client.getMenuPublications.mock.calls.length;
       await publish(el);
       await vi.waitFor(() =>
-        expect(text(inPanel(el, "result"))).toBe(
+        expect(text(q(el, '.heading .form-message[role="alert"]'))).toBe(
           `Lunch Menu was not published: version 1 is still live. Your changes are still saved. ${codeMessage("server.internal")}`,
         ),
       );
@@ -8764,7 +8773,7 @@ describe("publishing", () => {
       await click(el, "back");
       out.reject(OVERTAKEN);
       await vi.waitFor(() =>
-        expect(text(q(el, '[data-test="member-error"]'))).toBe(
+        expect(q<HTMLElementTagNameMap["wt-banner"]>(el, ".list-refusal wt-banner")?.message).toBe(
           "Lunch Menu was not published: version 1 is still live. Your changes are still saved. Version 2, scheduled for 8 Oct 2026, 08:00, must go live first.",
         ),
       );
@@ -8779,7 +8788,7 @@ describe("publishing", () => {
     await click(el, "back");
     out.reject({ code: "server.internal" });
     await vi.waitFor(() =>
-      expect(text(q(el, '[data-test="member-error"]'))).toBe(
+      expect(q<HTMLElementTagNameMap["wt-banner"]>(el, ".list-refusal wt-banner")?.message).toBe(
         `Lunch Menu was not published: version 2 is still live. Your changes are still saved. ${codeMessage("server.internal")}`,
       ),
     );
@@ -8793,7 +8802,7 @@ describe("publishing", () => {
     await click(el, "back");
     published.resolve({ versionId: "v-lunch-3", number: 3, publishedAt: NEXT_PUBLISHED_AT });
     await new Promise((resolve) => setTimeout(resolve, 50));
-    expect(q(el, '[data-test="member-error"]')).toBeNull();
+    expect(q<HTMLElementTagNameMap["wt-banner"]>(el, ".list-refusal wt-banner")).toBeNull();
     cleanupWidgets();
 
     const stale = deferred<never>();
@@ -8803,7 +8812,7 @@ describe("publishing", () => {
     await click(other, "back");
     stale.reject({ code: "menu.changed_since_preview" });
     await vi.waitFor(() =>
-      expect(text(q(other, '[data-test="member-error"]'))).toBe(
+      expect(q<HTMLElementTagNameMap["wt-banner"]>(other, ".list-refusal wt-banner")?.message).toBe(
         `Lunch Menu was not published: version 2 is still live. Your changes are still saved. ${codeMessage("menu.changed_since_preview")}`,
       ),
     );
@@ -9097,7 +9106,7 @@ describe("patching the live menu", () => {
     announcePatch(el);
     await vi.waitFor(() => expect(q(el, '[data-test="statuses-error"]')).not.toBeNull());
     expect(patch(el)).toBeNull();
-    expect(q(el, '[data-test="member-error"]')).toBeNull();
+    expect(q<HTMLElementTagNameMap["wt-banner"]>(el, ".list-refusal wt-banner")).toBeNull();
   });
 
   it("leaves the list's Patch dialog closed when returning from an editor", async () => {
@@ -9939,7 +9948,7 @@ describe("review fix: inclusion target and validation", () => {
     await takeDrinksOff(el, client, live);
     expect(modal(el, "include").open).toBe(false);
     expect(client.addSectionMember).not.toHaveBeenCalled();
-    expect(text(q(el, '[data-test="member-error"]'))).toBe(
+    expect(q<HTMLElementTagNameMap["wt-banner"]>(el, ".list-refusal wt-banner")?.message).toBe(
       t("menus.list_gone").replace("{name}", "Drinks"),
     );
   });
@@ -9951,7 +9960,7 @@ describe("review fix: inclusion target and validation", () => {
     await visit(el, DINNER_PATH, "Dinner Menu");
     expect(modal(el, "include").open).toBe(false);
     expect(client.addSectionMember).not.toHaveBeenCalled();
-    expect(q(el, '[data-test="member-error"]')).toBeNull();
+    expect(q<HTMLElementTagNameMap["wt-banner"]>(el, ".list-refusal wt-banner")).toBeNull();
   });
   it("closes Include without a write when no menu is chosen, then reopens empty", async () => {
     const client = includeApi();
@@ -11170,7 +11179,7 @@ describe("a name put into a sentence", () => {
     await rowAction(el, "m-drinks", "new-section");
     await takeDrinksOff(el, client, live);
     await vi.waitFor(() => expect(modal(el, "new-section").open).toBe(false));
-    expect(text(q(el, '[data-test="member-error"]'))).toBe(
+    expect(q<HTMLElementTagNameMap["wt-banner"]>(el, ".list-refusal wt-banner")?.message).toBe(
       "Another change took Drinks $& away from where you were editing it, so its window was closed.",
     );
   });

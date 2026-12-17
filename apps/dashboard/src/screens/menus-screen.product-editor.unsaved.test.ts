@@ -542,7 +542,12 @@ it("leaves the tree available and reports an editor lookup refusal", async () =>
   });
   await menu.rowAction('[data-test="edit-product-m-burger"]');
   await expect
-    .poll(() => menu.root.querySelector('[data-test="structure-write-error"]')?.textContent?.trim())
+    .poll(
+      () =>
+        menu.root.querySelector<HTMLElementTagNameMap["wt-banner"]>(
+          '[slot="row-refusal"] wt-banner',
+        )?.message,
+    )
     .toBe(codeMessage("connection.failed"));
   expect(menu.editor()?.open ?? false).toBe(false);
 });
@@ -637,7 +642,9 @@ it.each(["saved", "other menu", "Home page"] as const)(
     } else {
       await expect
         .poll(
-          () => menu.root.querySelector('[data-test="member-error"]')?.textContent?.trim() ?? "",
+          () =>
+            menu.root.querySelector<HTMLElementTagNameMap["wt-banner"]>(".list-refusal wt-banner")
+              ?.message ?? "",
         )
         .toContain("Burger");
     }
@@ -648,7 +655,7 @@ it.each(["saved", "other menu", "Home page"] as const)(
       window.dispatchEvent(new PopStateEvent("popstate"));
       await expect.poll(menu.row).toBeTruthy();
       await menu.open();
-      expect(menu.root.querySelector('[data-test="member-error"]')).toBeNull();
+      expect(menu.root.querySelector(".list-refusal wt-banner")).toBeNull();
     }
   },
 );
@@ -720,7 +727,7 @@ it("clears a post-save read failure when the product list retry succeeds", async
   await expect
     .poll(() => menu.table()?.querySelector('[data-test="name"]')?.textContent?.trim())
     .toBe("Double burger");
-  expect(menu.root.querySelector('[data-test="structure-write-error"]')).toBeNull();
+  expect(menu.root.querySelector('[slot="row-refusal"] wt-banner')).toBeNull();
 });
 
 it("returns from Add category to Category, then back to the same Structure row", async () => {

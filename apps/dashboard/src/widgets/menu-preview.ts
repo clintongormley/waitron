@@ -23,7 +23,6 @@ import "@waitron/ui/src/components/wt-form-actions.js";
 import { conjunctionListParts, formatMoney, contentLanguageDisplayName } from "@waitron/shared";
 import type { DashboardApi, MenuChange, MenuPreview, MenuStatus } from "../api/client.js";
 import { relativeTime } from "./relative-time.js";
-import { codeMessage } from "../i18n/codes.js";
 import {
   renderFoldedMenuWarnings,
   renderDeclarationsAdvisory,
@@ -258,9 +257,6 @@ export class MenuPreviewPanel extends LitElement {
       .result.ok {
         border-inline-start-color: var(--wt-color-success);
       }
-      .result.alert {
-        border-inline-start-color: var(--wt-color-danger);
-      }
       a {
         color: var(--wt-color-primary-text);
       }
@@ -424,20 +420,14 @@ export class MenuPreviewPanel extends LitElement {
 
   #renderResult() {
     const result = this.result;
-    if (result === null) return nothing;
-    if (result.kind === "published")
-      return html`<div class="result ok" role="status" data-test="result">
-        ${fill("menu_preview.published", {
-          menu: this.menuName,
-          number: String(result.number),
-        })}
-        ${renderMenuWarnings(result.warnings ?? this.#publishedWarnings, this.menuName)}
-      </div>`;
-    const message =
-      result.kind === "stale"
-        ? codeMessage("menu.changed_since_preview")
-        : publishFailure(this.menuName, this.status, result.reason);
-    return html`<p class="result alert" role="alert" data-test="result">${message}</p>`;
+    if (result?.kind !== "published") return nothing;
+    return html`<div class="result ok" role="status" data-test="result">
+      ${fill("menu_preview.published", {
+        menu: this.menuName,
+        number: String(result.number),
+      })}
+      ${renderMenuWarnings(result.warnings ?? this.#publishedWarnings, this.menuName)}
+    </div>`;
   }
 
   retryPublicationConnection(): Promise<void> | undefined {

@@ -32,7 +32,6 @@ export const galicianMenuEditor = {
   "home.breadcrumb_home": "Inicio",
   "menu_preview.set_menu_problem_count_one": "{name} ten 1 problema",
   "menu_preview.set_menu_problem_count": "{name} ten {count} problemas",
-  "menu_preview.set_menu_problems_in_editor": "Podes ver os detalles no editor.",
   "menu_preview.group_added": "Engadido",
   "menu_preview.group_removed": "Retirado",
   "menu_preview.pane_label": "Modo de vista previa",

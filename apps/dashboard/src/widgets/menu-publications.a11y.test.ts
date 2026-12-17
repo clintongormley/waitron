@@ -256,7 +256,7 @@ describe.each(["light", "dark"] as const)("a refusal arriving after its window (
     el.remove();
     parent.append(el);
     await vi.waitFor(() =>
-      expect(el.shadowRoot!.querySelector('[data-test="late-refusal"]')).not.toBeNull(),
+      expect(el.shadowRoot!.querySelector(".list-refusal wt-banner")).not.toBeNull(),
     );
     await settle(el);
     await expectNoA11yViolations(host);
