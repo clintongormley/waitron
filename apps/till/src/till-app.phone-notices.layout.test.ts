@@ -160,7 +160,7 @@ it("draws the both-lists notice on a 390 px phone Counter as the danger panel wi
   expect(painted.borderTopLeftRadius).toBe("10px");
   const message = notice.querySelector(".refresh-message")!;
   expect(getComputedStyle(message).fontWeight).toBe("600");
-  expect(getComputedStyle(message).fontSize).toBe("15px");
+  expect(getComputedStyle(message).fontSize).toBe("16px");
   const retry = notice.querySelector<LitElement>("[data-refresh-retry]")!;
   await retry.updateComplete;
   expect(retry.textContent!.trim()).toBe(t("server.try_again"));

@@ -10,6 +10,10 @@ import type { FirstReadView } from "../state/first-read.js";
 import { serverConnectionNotice } from "./server-connection-notice.js";
 
 const tillReadStyles = css`
+  .first-read-notice[data-first-read-failed] :is([data-danger-title], [data-danger-icon]) {
+    font-size: var(--wt-text-control-font-size);
+  }
+
   .first-floor-read {
     position: relative;
     display: flex;

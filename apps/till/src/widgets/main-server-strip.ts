@@ -103,6 +103,10 @@ export class TillMainServerStrip extends LitElement {
       :host([panel]) .carries-on {
         font-size: var(--wt-font-size-md);
       }
+      ${dangerPanelStyles(".strip[data-danger-panel]")}
+      .strip[data-danger-panel] :is([data-danger-title], [data-danger-icon]) {
+        font-size: var(--wt-text-control-font-size);
+      }
       .strip[data-danger-panel] p {
         margin: 0;
       }
@@ -110,7 +114,6 @@ export class TillMainServerStrip extends LitElement {
         font-size: inherit;
       }
     `,
-    dangerPanelStyles(".strip[data-danger-panel]"),
   ];
 
   @property({ type: Boolean }) spareAnswering = false;
