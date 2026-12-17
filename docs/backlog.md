@@ -548,7 +548,8 @@ _Formerly the kitchen entries in the opening part of the old Track A (before A1)
 - **Small files in the till, after the device screens redesign (SPLIT-TILL-APP-REST, lane F).**
   Counter tender and reader retries live in `till-counter-tender.ts`. Bill payment confirmation,
   Stop and the result share `bill-payment-results.ts`. Table Order and Counter now
-  open Pay through `bill-payment-checks.ts`.
+  open Pay through `bill-payment-checks.ts`. Find a bill keeps selection, the collection window
+  and the receipt in `found-bill-opening.ts`.
   The Till app, Table Order screen and Bill pay dialog still exceed 1,000 lines.
   Size each subsequent move to open within three hours. [Detail](backlog/till.md#small-files-in-the-till-after-the-device-screens-redesign-split-till-app-rest-lane-f)
 
