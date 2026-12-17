@@ -3307,7 +3307,9 @@ describe("till-app: Pay for items by card reader, after no answer, and at the Co
       await flush(el);
 
       expect(dialog(el)).not.toBeNull();
-      const warning = inDialog(el, ".form-message [data-capture-warning]");
+      const warning = inDialog(el, "wt-dialog")!.shadowRoot!.querySelector(
+        ".footer .form-message [data-capture-warning]",
+      );
       expect(text(warning)).toContain(money("30.00"));
       expect(text(warning)).toContain(money("25.00"));
     });

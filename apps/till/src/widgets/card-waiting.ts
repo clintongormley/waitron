@@ -254,6 +254,7 @@ function waitingStop(stop: ReaderStopControl): TemplateResult {
       : readerStopPending(status)
         ? t("bill_pay.stop_requested")
         : "";
+  const answer = failure ? formMessage(failure) : message;
   return html`<div class="reader-waiting-stop">
     ${
       status === "ready"
@@ -269,9 +270,7 @@ function waitingStop(stop: ReaderStopControl): TemplateResult {
           >`
         : nothing
     }
-    <div role=${failure ? nothing : "status"} tabindex="-1" data-pay-stop-status>
-      ${failure ? formMessage(failure) : message}
-    </div>
+    <div role=${failure ? nothing : "status"} tabindex="-1" data-pay-stop-status>${answer}</div>
   </div>`;
 }
 
