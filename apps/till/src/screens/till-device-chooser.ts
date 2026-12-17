@@ -4,7 +4,7 @@ import { trackDialog } from "../widgets/track-dialog.js";
 import { signInMenu } from "../widgets/till-shell-menus.js";
 import { signInHeaderStyles } from "../widgets/screen-menu-icon.js";
 import { LocaleChangeController } from "../state/locale-controller.js";
-import { baseStyles, menuSheetSectionHeadingStyles } from "@waitron/ui";
+import { baseStyles, menuSheetSectionHeadingStyles, ThemeChoiceController } from "@waitron/ui";
 import "@waitron/ui/src/components/wt-dialog.js";
 import { setDevDeviceId } from "../api/dev-device.js";
 import { t } from "../i18n/t.js";
@@ -90,6 +90,7 @@ export class TillDeviceChooser extends LitElement {
   constructor() {
     super();
     new LocaleChangeController(this);
+    new ThemeChoiceController(this);
   }
 
   override connectedCallback(): void {

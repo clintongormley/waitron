@@ -1,3 +1,4 @@
+import { chooseTheme, currentThemeChoice, THEME_STORAGE_KEY } from "@waitron/ui";
 import { userEvent } from "vitest/browser";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { setLocale, t } from "../i18n/t.js";
@@ -89,6 +90,27 @@ describe("till-device-chooser", () => {
     expect(getComputedStyle(el.shadowRoot!.querySelector("h1")!).fontSize).toBe("18px");
   });
 
+  it("keeps the menu selection in step with the theme", async () => {
+    const previous = currentThemeChoice();
+    const stored = localStorage.getItem(THEME_STORAGE_KEY);
+    try {
+      chooseTheme("light");
+      const { el } = await mountWidget<TillDeviceChooser>("till-device-chooser", {
+        api: stubApi(),
+      });
+      chooseTheme("dark");
+      await el.updateComplete;
+      expect(
+        el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-segmented-control"]>(
+          '[data-test="theme-choices"]',
+        )!.value,
+      ).toBe("dark");
+    } finally {
+      chooseTheme(previous);
+      if (stored === null) localStorage.removeItem(THEME_STORAGE_KEY);
+    }
+  });
+
   it("uses a pre-fetched `list` without re-reading getDevDevices", async () => {
     const getDevDevices = vi.fn();
     const list: DevDeviceList = {
@@ -171,7 +193,7 @@ describe("till-device-chooser", () => {
   });
 
   it.each(["en-GB", "es-ES"] as const)(
-    "fits device actions on one line at phone width in %s",
+    "fits names, headings and the pairing action on one line at phone width in %s",
     async (locale) => {
       setLocale(locale);
       const { el, host } = await mountWidget<TillDeviceChooser>("till-device-chooser", {
@@ -185,16 +207,20 @@ describe("till-device-chooser", () => {
       host.style.width = "320px";
       await flush(el);
       await document.fonts.ready;
+      const root = el.shadowRoot!;
+      const labels = [...root.querySelectorAll("h2, [data-setup-new]")];
       for (const id of ["station", "terrace"]) {
-        const row = el.shadowRoot!.querySelector<HTMLElement>(`[data-use=${id}]`)!;
-        const button = row.shadowRoot!.querySelector('[part="label"]')!;
+        const row = root.querySelector<HTMLElement>(`[data-use=${id}]`)!;
+        labels.push(row.shadowRoot!.querySelector('[part="label"]')!);
+        expect(row.scrollWidth, id).toBeLessThanOrEqual(row.clientWidth + 1);
+      }
+      for (const text of labels) {
         const label = document.createRange();
-        label.selectNodeContents(button);
+        label.selectNodeContents(text);
         expect(
           [...label.getClientRects()].filter((rect) => rect.width > 0),
-          id,
+          text.textContent,
         ).toHaveLength(1);
-        expect(row.scrollWidth, id).toBeLessThanOrEqual(row.clientWidth + 1);
       }
     },
   );
