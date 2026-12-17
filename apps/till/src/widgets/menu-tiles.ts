@@ -22,16 +22,15 @@ export const tillMenuTileStyles = css`
   .price {
     font-size: var(--wt-font-size-md);
   }
+  .grid {
+    --menu-name-size: var(--wt-font-size-till-action);
+  }
+  .tile::part(button) {
+    padding-inline: calc(var(--wt-space-1) / 2);
+  }
   @media not all and ${unsafeCSS(MENU_WIDE_SCREEN)} {
-    .tile::part(button) {
-      padding-inline: calc(var(--wt-space-1) / 2);
-    }
-    .grid,
     .breadcrumb {
-      --menu-name-size: var(--wt-font-size-till-action);
-    }
-    .breadcrumb {
-      --wt-action-font-size: var(--menu-name-size);
+      --wt-action-font-size: var(--wt-font-size-till-action);
     }
   }
 `;

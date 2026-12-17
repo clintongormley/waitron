@@ -226,9 +226,9 @@ describe("menu tiles", () => {
     expect(paintedPrice.opacity).toBe("1");
   });
 
-  it("writes a name 14 px from 720 px, where the till's tiles are narrower than drawn", async () => {
+  it("writes a wide menu tile name at 16 px", async () => {
     const { el } = await mount(1280);
-    expect(getComputedStyle(tile(el, "Bravas").querySelector(".name")!).fontSize).toBe("14px");
+    expect(getComputedStyle(tile(el, "Bravas").querySelector(".name")!).fontSize).toBe("16px");
   });
 
   it("draws a section's folder 22 px, in the muted colour, 4 px above its name", async () => {
@@ -557,7 +557,7 @@ describe("menu tiles", () => {
 
   it("places a counted name again after the menu moves in the page, and drops the placement with the count", async () => {
     try {
-      await pageAt(844, 390);
+      await pageAt(932, 430);
       const { el, host } = await inPhoneFont(
         mountWidget<TillMenuBrowser>("till-menu-browser", {
           menu: { ...menu, structure: { members: [member("croq")] } },
