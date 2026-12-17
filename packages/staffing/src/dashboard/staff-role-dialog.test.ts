@@ -569,13 +569,12 @@ describe("staff-role dialog", () => {
   });
 
   it("marks a pending People list while the role remains editable", async () => {
-    const api = fakeApi();
-    const people = Promise.withResolvers<StaffPerson[]>();
-    api.listPeople.mockReturnValueOnce(people.promise);
-    const opened = mount(waiter, api);
+    let finish!: (people: StaffPerson[]) => void;
+    const people = new Promise<StaffPerson[]>((resolve) => (finish = resolve));
+    const opened = mount(waiter, fakeApi(people));
     await expect.poll(() => el.shadowRoot!.querySelector("wt-placeholder")).toBeTruthy();
     await typeName("Head waiter");
-    people.resolve([ana]);
+    finish([ana]);
     await opened;
     expect(el.shadowRoot!.querySelector("wt-placeholder")).toBeNull();
     expect(field("wt-input", "name").value).toBe("Head waiter");
