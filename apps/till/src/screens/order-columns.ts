@@ -558,7 +558,11 @@ export class OrderOpeningPlace implements ReactiveController {
       if (endWithGap <= top) return uncutOffset(pane, root, top, endWithGap - gap(pane));
     }
     const row = lastDish(root, this.draft());
-    return row === undefined ? 0 : footOffset(pane, row);
+    if (row === undefined) return 0;
+    const end = footOffset(pane, row);
+    return entries.length === 0 && root.querySelector("till-table-status[open]")?.checkVisibility()
+      ? uncutOffset(pane, root, end, end - gap(pane))
+      : end;
   }
 }
 

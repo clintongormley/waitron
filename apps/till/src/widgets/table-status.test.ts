@@ -457,6 +457,12 @@ describe("till-table-status", () => {
     el.tables = [row(p, { readyToServe: 2 })];
     await settled(el);
     expect(toast(el)!.open).toBe(true);
+
+    expect(el.hasAttribute("open")).toBe(true);
+    el.tables = [];
+    await settled(el);
+    expect(toast(el)).toBeNull();
+    expect(el.hasAttribute("open")).toBe(false);
   });
 
   it("flashes the same party again after being put back on the page", async () => {

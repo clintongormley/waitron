@@ -76,8 +76,14 @@ it.each([
     await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
     const box = notice.getBoundingClientRect();
     const pane = el.shadowRoot!.querySelector<HTMLElement>("[data-draft-pane]")!;
+    if (el.wide) {
+      const rowColour = getComputedStyle(panel).backgroundColor;
+      expect(getComputedStyle(pane).backgroundColor).toBe(rowColour);
+      expect(getComputedStyle(foot.closest("[data-order-dock]")!).backgroundColor).toBe(rowColour);
+    }
     const padding = getComputedStyle(pane).paddingBottom;
     const top = fire.getBoundingClientRect().top;
+    expect(top).toBeGreaterThanOrEqual(pane.getBoundingClientRect().top);
     expect(box.height).toBeGreaterThan(0);
     expect(box.top).toBeGreaterThanOrEqual(fire.getBoundingClientRect().bottom);
     expect(box.bottom).toBeLessThanOrEqual(foot.getBoundingClientRect().top);
@@ -107,18 +113,36 @@ it.each([
 it("on a phone, a tap at the ready-dish notice's close just after it closes itself serves nothing", async () => {
   vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
   const { el, notice, close, panel, serves } = await phoneWithReadyDish();
+  const page = document.scrollingElement!;
+  page.scrollTop = page.scrollHeight;
+  await new Promise((resolve) => requestAnimationFrame(resolve));
+  expect(page.scrollTop).toBeGreaterThan(0);
   const spot = middle(close);
-  expect(spot.y).toBeGreaterThan(
-    panel.shadowRoot!.querySelector("[data-serve-all]")!.getBoundingClientRect().bottom,
-  );
+  const serve = panel.shadowRoot!.querySelector("[data-serve-all]")!;
+  const fire = [...panel.shadowRoot!.querySelectorAll("[data-group-fire]")].at(-1)!;
+  const top = fire.getBoundingClientRect().top;
+  expect(top).toBeGreaterThan(0);
+  expect(fire.getBoundingClientRect().bottom).toBeLessThan(spot.y);
+  expect(spot.y).toBeGreaterThan(serve.getBoundingClientRect().bottom);
   vi.advanceTimersByTime(4000);
   await notice.updateComplete;
   expect(notice.open).toBe(false);
+  const root = notice.getRootNode() as ShadowRoot;
+  expect(root.elementFromPoint(spot.x, spot.y)).toBe(notice);
   await tapAt(el, spot.x, spot.y);
   await el.updateComplete;
   expect(serves).toEqual([]);
 
   vi.advanceTimersByTime(CLOSED_NOTICE_GUARD_MS);
+  expect(root.elementFromPoint(spot.x, spot.y)).not.toBe(notice);
+  expect(fire.getBoundingClientRect().top).toBeCloseTo(top, 0);
+  page.scrollTop = 0;
+  await new Promise((resolve) => requestAnimationFrame(resolve));
+  expect(
+    el
+      .shadowRoot!.querySelector<HTMLElement>("[data-draft-pane]")!
+      .style.getPropertyValue("--order-scroll-room"),
+  ).toBe("");
   await userEvent.click(panel.shadowRoot!.querySelector<HTMLElement>("[data-serve-all]")!);
   await el.updateComplete;
   expect(serves).toHaveLength(1);
