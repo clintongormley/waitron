@@ -1,6 +1,7 @@
+import { gateSeatOnStartClock } from "./start-clock-gate.js";
 import { IssuanceRefusal } from "@waitron/core";
 import { AppError } from "@waitron/shared";
-import { billPayments, incidents } from "@waitron/db";
+import { billPayments, incidents, printJobs } from "@waitron/db";
 import { offerProducts } from "./testing/zone-offers.js";
 import { parkOrder } from "./working-order-open.js";
 import { saveCounterAddition } from "./testing/counter-addition.js";
@@ -482,6 +483,28 @@ it("blocks Pay and receipt checks with a saved Counter addition and issues on Se
   };
   const submit = () =>
     send(venue.app, venue.cookie, "POST", `/api/working-orders/${id}/rounds`, body);
+  const holds = () => true;
+  const waiting = venue.appWith({
+    backend: gateSeatOnStartClock(venue.backend, holds),
+    clockUnconfirmed: holds,
+  });
+  const jobs = () => venue.db.select({ id: printJobs.id }).from(printJobs);
+  const before = await jobs();
+  const blocked = await send(
+    waiting,
+    venue.cookie,
+    "POST",
+    `/api/working-orders/${id}/rounds`,
+    body,
+  );
+  expect(blocked).toMatchObject({ status: 409, json: { code: "clock.unconfirmed" } });
+  expect(await jobs()).toEqual(before);
+  expect(
+    await venue.db
+      .select({ sentAt: workingOrderLines.sentAt })
+      .from(workingOrderLines)
+      .where(eq(workingOrderLines.id, addition!.id)),
+  ).toEqual([{ sentAt: null }]);
   const mismatch = "fiscal.fingerprint_mismatch";
   const refusing = vi.spyOn(venue.backend, "recordSale").mockRejectedValueOnce(
     new IssuanceRefusal(new AppError(mismatch, {}), {

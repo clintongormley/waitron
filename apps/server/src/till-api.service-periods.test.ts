@@ -2153,7 +2153,7 @@ describe("a dish whose period ended earlier today", () => {
     it.each(["menu_period.ended", "product.unavailable"])(
       "rechecks a saved Counter addition on Send for %s",
       async (code) => {
-        const { v, id } = await parkedAtLunch("13:50", undefined, [1], true);
+        const { v, id, printerId } = await parkedAtLunch("13:50", undefined, [1], true);
         expect((await place(v, id)).status).toBe(200);
         const round = async (workingOrderLineId?: string) => {
           const [order] = await suite.db
@@ -2180,8 +2180,15 @@ describe("a dish whose period ended earlier today", () => {
             .update(products)
             .set({ active: false })
             .where(eq(products.id, addition!.productId!));
+        const before = await printed(printerId);
         expect(await round(addition!.id)).toMatchObject({ body: { error: { code } } });
-        expect((await sentState(id)).lines).toContainEqual({ sentAt: null });
+        expect(
+          await suite.db
+            .select({ sentAt: workingOrderLines.sentAt })
+            .from(workingOrderLines)
+            .where(eq(workingOrderLines.id, addition!.id)),
+        ).toEqual([{ sentAt: null }]);
+        expect(await printed(printerId)).toEqual(before);
       },
     );
 

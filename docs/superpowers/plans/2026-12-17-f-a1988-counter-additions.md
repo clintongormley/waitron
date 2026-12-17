@@ -45,3 +45,5 @@ Extend api/orders-api with saveOnly. Include every remaining addition on Save an
 - `till-app-counter-owed.test.ts` — “House and Back retain additions from Preparing and Ready”, including refusal, Not sent, reopen and no Park. `till-app-counter-payment-window.test.ts` — “Grey Pay explains why without taking payment”, then Send restores Pay.
 
 Update the backlog in both PRs. In 5b update box `guide/{en,es}/table-service.md` and `docs/{backlog,backlog/till,developers/shared-pieces,developers/design-system}.md`. Check English and Spanish at 390 and 1024 px in both themes for lane P and the owner.
+
+**5b amendment, watcher 17 Dec 15:41.** Show the returned invoice on the existing result screen for delivery. When saved additions exist, send explicit `saveOnly: false` on Send and refuse an omitted flag in the box route. In `till-api.counter-round.test.ts` check that an older till sending only fresh dishes without the flag leaves saved rows intact. Check the result screen after settlement in the till payment window tests.

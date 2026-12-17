@@ -41,6 +41,7 @@ export async function readBillUnsent(tx: Transaction, billId: string) {
 export async function billHasUnsent(
   tx: Transaction,
   billId: string,
+  // Only reuse a row read for this bill in this transaction, before any intervening edits.
   current?: { status: string; partyId: string | null },
 ): Promise<boolean> {
   if ((await readBillUnsent(tx, billId)).length > 0) return true;

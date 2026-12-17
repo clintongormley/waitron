@@ -1,3 +1,4 @@
+import { gateSeatOnStartClock } from "./start-clock-gate.js";
 import { randomUUID } from "node:crypto";
 import {
   products,
@@ -460,7 +461,12 @@ it("sends saved and fresh additions together once, keeping the saved dish id", a
       { menuItemId: venue.offerFor("House salad"), quantity: "1" },
     ],
   };
-  const sent = await postRound(venue, id, body);
+  const holds = () => true;
+  const waiting = venue.appWith({
+    backend: gateSeatOnStartClock(venue.backend, holds),
+    clockUnconfirmed: holds,
+  });
+  const sent = await send(waiting, venue.cookie, "POST", `/api/working-orders/${id}/rounds`, body);
   expect(sent).toMatchObject({ status: 200, json: { revision: next.revision + 1 } });
   expect(await postRound(venue, id, body)).toEqual(sent);
   const rows = await orderLines(venue, id);
