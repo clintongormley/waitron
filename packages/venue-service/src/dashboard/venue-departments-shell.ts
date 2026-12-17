@@ -91,8 +91,10 @@ export class VenueDepartmentsShell extends LitElement {
   @property({ attribute: false }) retry!: () => Promise<void>;
   @state() private loadError: { error: unknown } | null = null;
   @state() private missing?: "department" | "zone";
+  @state() private moveFailure: string | null = null;
   readonly #listRefusals = new ListRefusalActions(this, "departments-list", () => {
     this.missing = undefined;
+    this.moveFailure = null;
   });
   readonly #publishSaved = (answer: VenueServiceModel): void => {
     this.model = { ...this.model, ...answer };
@@ -593,6 +595,10 @@ export class VenueDepartmentsShell extends LitElement {
         .api=${this.api}
         .model=${this.model}
         .receiptAvailable=${(row: { id: string; name: string }) => offersReceiptEditor(this.renderPanel?.("department-receipt", row))}
+        .onMoveFailure=${(message: string | null) => {
+          this.missing = undefined;
+          this.moveFailure = message;
+        }}
         @open-department=${this.#open}
         @edit-zone=${this.#openZone}
         @edit-description=${this.#openDescription}
@@ -605,7 +611,7 @@ export class VenueDepartmentsShell extends LitElement {
                   ? "venue.department_link_unavailable"
                   : "venue.zone_not_found",
               )
-            : null,
+            : this.moveFailure,
           t("venue.close_notice"),
           "row-refusal",
         )}

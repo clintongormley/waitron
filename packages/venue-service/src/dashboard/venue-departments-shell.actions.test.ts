@@ -3,7 +3,7 @@ import {
   departmentCancel,
   departmentActions,
 } from "../testing/department-edit-fixture.js";
-import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, expect, it, onTestFinished, vi } from "vitest";
 import { applyTokens } from "@waitron/ui";
 import { page, userEvent } from "vitest/browser";
 import { setLocale, type DashboardRequest } from "@waitron/dashboard-kit";
@@ -650,4 +650,26 @@ it("a retained zone draft cannot save twice while its first write is refreshing"
   expect(save.variant).toBe("primary");
   expect(field.value).toBe("Newer");
   expect(field.isConnected).toBe(true);
+});
+
+it.each([390, 1440])("a refused move can be dismissed at %i px", async (width) => {
+  const previous = [innerWidth, innerHeight] as const;
+  onTestFinished(() => page.viewport(...previous));
+  await page.viewport(width, 900);
+  const model = view();
+  model.departments[1]!.active = true;
+  const { shell, failWrite } = await mount(undefined, model);
+  failWrite({ code: "zone.profile_in_use" });
+  const { table } = await listTable(shell);
+  table.shadowRoot!.querySelector<HTMLElement>("[data-test=zone-grip-z1]")!.focus();
+  await userEvent.keyboard("{Enter}{ArrowDown}{ArrowDown}{Enter}");
+  const warning = () =>
+    shell.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-banner"]>(
+      '[slot="row-refusal"] wt-banner',
+    );
+  await expect
+    .poll(() => warning()?.message)
+    .toBe("A device profile would have no allowed zone left in its department.");
+  await userEvent.click(warning()!.shadowRoot!.querySelector("wt-icon-button")!);
+  await expect.poll(warning).toBeNull();
 });

@@ -178,18 +178,18 @@ async function action(el: List, key: string) {
 }
 
 describe("department list", () => {
-  it("explains how to move a zone that a device profile still needs", async () => {
+  it("explains why a device profile prevents the move", async () => {
     const el = await setup();
     const request = vi.fn().mockRejectedValue({ code: "zone.profile_in_use" });
+    const refusal = vi.fn();
+    el.onMoveFailure = refusal;
     el.api = new VenueServiceApi(request);
     find(el, "[data-test=zone-grip-z1]")!.focus();
     await userEvent.keyboard("{Enter}{ArrowDown}{ArrowDown}{Enter}");
 
     await expect
-      .poll(() => find(el, "[role=alert]")?.textContent)
-      .toBe(
-        "Add another allowed zone or change the device profile’s department, then move this zone.",
-      );
+      .poll(() => refusal.mock.lastCall?.[0])
+      .toBe("A device profile would have no allowed zone left in its department.");
     expect(request).toHaveBeenCalledWith("/management-api/venue-service/zones/z1", "PUT", {
       departmentId: "d2",
       beforeZoneId: null,

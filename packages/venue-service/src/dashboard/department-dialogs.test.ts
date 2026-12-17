@@ -177,7 +177,7 @@ it("creates a department with name only and emits the saved id", async () => {
   expect(saved.mock.calls[0]![0].detail).toEqual({ departmentId: "new" });
 });
 
-it("tells the manager how to move a zone still needed by a device profile", async () => {
+it("explains why a device profile prevents the move", async () => {
   const { el } = await mount(
     { kind: "add-to-department", row: view.floorZones[0]! },
     vi.fn().mockRejectedValue({ code: "zone.profile_in_use" }),
@@ -186,9 +186,7 @@ it("tells the manager how to move a zone still needed by a device profile", asyn
   save(el).click();
   await expect
     .poll(() => bottom(el))
-    .toBe(
-      "Add another allowed zone or change the device profile’s department, then move this zone.",
-    );
+    .toBe("A device profile would have no allowed zone left in its department.");
   expect(save(el).disabled).toBe(false);
 });
 

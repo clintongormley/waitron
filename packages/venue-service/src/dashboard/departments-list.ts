@@ -244,7 +244,7 @@ export class DepartmentsList extends LitElement {
   ];
   @state() private moving = new Set<string>();
   private moveFocus = "";
-  @state() private moveFailure = "";
+  @property({ attribute: false }) onMoveFailure!: (message: string | null) => void;
   @state() private moveAnnouncement = "";
   private generation = {};
   private readonly drag = new DepartmentsZonesDrag(
@@ -265,7 +265,7 @@ export class DepartmentsList extends LitElement {
     if (!this.api || this.moving.has(zoneId) || !this.isConnected) return;
     const generation = this.generation;
     this.moving = new Set([...this.moving, zoneId]);
-    this.moveFailure = "";
+    this.onMoveFailure(null);
     if (keyboard) this.moveFocus = zoneId;
     try {
       await this.api.configureZone(zoneId, placement);
@@ -273,11 +273,12 @@ export class DepartmentsList extends LitElement {
         this.#emit("zone-moved", { zoneId, focus: keyboard && this.moveFocus === zoneId });
     } catch (error) {
       if (this.isConnected && this.generation === generation)
-        this.moveFailure =
+        this.onMoveFailure(
           counterZoneRefusal(error, "departmentId") ??
-          ((error as { code?: string } | undefined)?.code === "zone.profile_in_use"
-            ? t("venue.move_zone_profile_in_use")
-            : t("venue.save_error"));
+            ((error as { code?: string } | undefined)?.code === "zone.profile_in_use"
+              ? t("venue.move_zone_profile_in_use")
+              : t("venue.save_error")),
+        );
     } finally {
       if (this.generation === generation) {
         if (this.moveFocus === zoneId) this.moveFocus = "";
@@ -591,7 +592,6 @@ export class DepartmentsList extends LitElement {
           : nothing,
       )}
       ${model.departments.length > 0 && model.readiness.some((issue) => issue.code === "venue.department_missing") ? html`<p class="issue" data-test="no-enabled-department">${t("venue.no_enabled_department")}</p>` : nothing}
-      ${this.moveFailure ? html`<p role="alert">${this.moveFailure}</p>` : nothing}
       <span class="visually-hidden" role="status">${this.moveAnnouncement}</span>
       <wt-data-table
         viewKey="waitron.venue.departments-zones"
