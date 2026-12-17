@@ -11,11 +11,12 @@ import type { TabLine } from "../api/kitchen-api.js";
 import type { HandOverRefusal } from "../state/counter-hand-over.js";
 import { orderLabelFor, type CounterPaidView } from "../state/counter-paid-settlement.js";
 import { counterHandOverButton } from "./counter-waiting.js";
-import { dishSummaryLabel, quantityText } from "./dish-format.js";
+import { dishQuantityText, dishSummaryLabel, quantityText } from "./dish-format.js";
 import { dotPartStyles, dotParts } from "./dot-parts.js";
 import type { PayLine } from "./bill-pay-dialog.js";
 import { rowQuantitiesText } from "./row-quantities.js";
-import { rowNote, dishPickQuantityStyles, setMenuCount } from "./row-text.js";
+import { sentCells } from "./sent-row.js";
+import { dishPickQuantityStyles, setMenuCount } from "./row-text.js";
 import {
   setMenuDishAmount,
   setMenuHeadingCount,
@@ -136,12 +137,12 @@ function paidCard(label: string, { amount, dishes, tip }: PaidItems, handOver?: 
 }
 
 export function remainingDishes(
-  label: string,
+  label: string | undefined,
   lines: readonly TabLine[],
   setMenus: BillSetMenuState | undefined,
   addedLines?: ReadonlySet<string>,
-  showNotes = false,
 ) {
+  const sent = label === undefined;
   const tagged = setMenuPayLines(lines, (line) => line.name ?? "", setMenus);
   const withDishes = new Set(tagged.flatMap(({ setMenu }) => (setMenu ? [setMenu.lineId] : [])));
   const menuIds = new Set(setMenus?.setMenus.map(({ lineId }) => lineId));
@@ -153,9 +154,11 @@ export function remainingDishes(
       ? { kind: "menu", menu: setMenuOfRow(line), dishes: [] }
       : entry;
   });
+  const groupQuantity = (group: PayLine[]) =>
+    group.length > 1 ? String(group.length) : group[0]!.quantity;
   const shownQuantity = (group: PayLine[]) => {
-    const { quantity, unitName, setMenu } = group[0]!;
-    const shown = quantityText(group.length > 1 ? String(group.length) : quantity, unitName);
+    const { unitName, setMenu } = group[0]!;
+    const shown = quantityText(groupQuantity(group), unitName);
     return setMenu === undefined ? shown : setMenuCount(shown);
   };
   const counts = entries.flatMap((entry) =>
@@ -170,14 +173,24 @@ export function remainingDishes(
   const added = (group: readonly { lineId: string }[]) =>
     group.some(({ lineId }) => addedLines?.has(lineId) === true);
   const row = (group: PayLine[]) => {
-    const note = showNotes
-      ? rowNote(lines.find((line) => line.id === group[0]!.lineId)?.note)
-      : nothing;
     const { name, description = [], setMenu } = group[0]!;
     const total =
       group.length > 1
         ? sumDecimals(group.map((line) => decimal(line.total)))
         : decimal(group[0]!.total);
+    const amount = setMenu === undefined ? money(total) : setMenuDishAmount(total);
+    if (sent)
+      return html`<div class="sent-row" ?data-set-menu-dish=${setMenu !== undefined}>
+        <div class="sent-row-open">
+          ${sentCells(
+            name,
+            dishQuantityText(name, groupQuantity(group), group[0]!.unitName),
+            description,
+            lines.find((line) => line.id === group[0]!.lineId)?.note,
+          )}
+          <span class="row-price">${amount}</span>
+        </div>
+      </div>`;
     return html`<wt-dish-pick-row
       ?data-set-menu-dish=${setMenu !== undefined}
       .displayOnly=${true}
@@ -185,14 +198,28 @@ export function remainingDishes(
       .keepQuantityColumn=${keepCounts}
       .label=${name}
       .quantity=${shownQuantity(group)}
-      .amount=${setMenu === undefined ? money(total) : setMenuDishAmount(total)}
+      .amount=${amount}
       >${
-        description.length === 0 && note === nothing
+        description.length === 0
           ? nothing
-          : html`<span slot="details">${dotParts(description)}${note}</span>`
+          : html`<span slot="details">${dotParts(description)}</span>`
       }</wt-dish-pick-row
     >`;
   };
+  if (sent)
+    return html`<div class="sent-list">
+      ${entries.map((entry) =>
+        entry.kind === "line"
+          ? row(entry.group)
+          : html` <div class="sent-row" data-set-menu>
+                <div class="sent-row-open">
+                  ${sentCells(entry.menu.name, dishQuantityText(entry.menu.name, entry.menu.quantity), [])}
+                  <span class="row-price">${money(entry.menu.total)}</span>
+                </div>
+              </div>
+              ${entry.dishes.map(row)}`,
+      )}
+    </div>`;
   return html`<section
     class="items-paid-remaining"
     data-set-menu-unmarked

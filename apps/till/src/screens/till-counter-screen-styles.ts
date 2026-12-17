@@ -1,7 +1,8 @@
+import { firstReadNoticeStyles } from "../widgets/first-read-notice.js";
 import { orderBillSheetStyles } from "./order-bill-sheet.js";
 import { css, unsafeCSS } from "lit";
 import { baseStyles, floorChipStyles } from "@waitron/ui";
-import { itemsPaidStyles } from "../widgets/items-paid.js";
+import { sentRowStyles } from "../widgets/sent-row.js";
 import { billMoneyNoticeStyles } from "./bill-money-notice.js";
 import { tableMenuSheetStyles } from "./table-menu-sheet.js";
 import { LANDSCAPE_PHONE, PHONE_WIDTH } from "../widgets/chooser-styles.js";
@@ -12,7 +13,6 @@ import { refusalLineStyles } from "../widgets/order-foot.js";
 import { orderNumberStyles } from "../widgets/order-number.js";
 import {
   ORDER_END,
-  rowTextStyles,
   PHONE_ORDER_END,
   PHONE_SENT_QUANTITY_START,
   SENT_QUANTITY_START,
@@ -22,7 +22,8 @@ import {
 
 export const counterScreenStyles = [
   baseStyles,
-  itemsPaidStyles,
+  ...sentRowStyles,
+  firstReadNoticeStyles,
   orderBillSheetStyles,
   floorChipStyles,
   billMoneyNoticeStyles,
@@ -32,7 +33,6 @@ export const counterScreenStyles = [
   tillMenuTileStyles,
   customItemTileStyles,
   orderNumberStyles,
-  rowTextStyles,
   orderColumnStyles,
   orderColumnShared(
     ":host([wide]) .sale-grid, :host([wide]) .screen[data-order-id]",
@@ -59,6 +59,17 @@ export const counterScreenStyles = [
       min-height: 0;
     }
 
+    .sent-list .sent-row {
+      grid-template-columns: var(--till-counter-row-start) minmax(0, 1fr) var(
+          --till-counter-bar-end
+        );
+    }
+    .sent-list [data-set-menu] :is(.row-name, .row-price) {
+      font-weight: var(--wt-font-weight-bold);
+    }
+    .sent-list [data-set-menu-dish] {
+      padding-inline-start: var(--wt-space-5);
+    }
     .screen[data-order-id] .layout {
       flex: 1;
       min-height: 0;
@@ -218,16 +229,16 @@ export const counterScreenStyles = [
     }
     /* The Counter starts its rows' quantity where the table screen starts a sent row's, and ends
        its ⋮ where the table screen ends its bill's. */
-    till-basket {
+    :is(till-basket, .sent-list) {
       --till-counter-row-start: ${WIDE_SENT_QUANTITY_START};
       --till-counter-bar-end: ${WIDE_ORDER_INLINE};
     }
-    :host(:not([wide])) till-basket {
+    :host(:not([wide])) :is(till-basket, .sent-list) {
       --till-counter-row-start: ${SENT_QUANTITY_START};
       --till-counter-bar-end: ${ORDER_END};
     }
     @media ${unsafeCSS(PHONE_WIDTH)} {
-      :host(:not([wide])) till-basket {
+      :host(:not([wide])) :is(till-basket, .sent-list) {
         --till-counter-row-start: ${PHONE_SENT_QUANTITY_START};
         --till-counter-bar-end: ${PHONE_ORDER_END};
       }

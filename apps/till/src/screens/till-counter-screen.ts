@@ -347,7 +347,7 @@ export class TillCounterScreen extends LitElement {
       this.#openBasket();
     this.#paidOrder.sync();
     const list = this.#showsQueue() && !this.#paidOrder.order;
-    const live = !this.paidPane && !list;
+    const live = !this.paidPane && !list && !(this.wide && this.#paidOrder.order);
     const listChanged = list !== this.hasAttribute("data-counter-floor");
     const liveChanged = live !== this.hasAttribute("data-live-ticket");
     if (listChanged) this.toggleAttribute("data-counter-floor", list);

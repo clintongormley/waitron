@@ -1,6 +1,13 @@
+import { orderLabelFor } from "../state/counter-paid-settlement.js";
 import { formatMoney } from "@waitron/shared";
 import { billActionRow, orderBillSheet } from "./order-bill-sheet.js";
-import { formMessage } from "@waitron/ui/src/components/wt-form-actions.js";
+import {
+  failedTillRead,
+  firstReadFailed,
+  watchFirstRead,
+  type FirstReadView,
+} from "../state/first-read.js";
+import { firstOrderRead, firstReadNotice } from "../widgets/first-read-notice.js";
 import { html, nothing, type TemplateResult } from "lit";
 import type { TabLines } from "../api/kitchen-api.js";
 import type { CounterWaitingOrder } from "../api/orders-api.js";
@@ -17,7 +24,8 @@ import type { TillCounterScreen } from "./till-counter-screen.js";
 export class CounterPaidOrder {
   order: CounterWaitingOrder | undefined;
   #saleId: string | undefined;
-  #tab: TabLines | null | undefined;
+  #tab: TabLines | undefined;
+  #stage: FirstReadView = "quiet";
   #watch: ReturnType<typeof watchCounterOrders> | undefined;
   #read: AbortController | undefined;
 
@@ -64,7 +72,15 @@ export class CounterPaidOrder {
   }
 
   async #load(id: string) {
+    this.#read?.abort();
+    this.#stage = "quiet";
+    this.host.requestUpdate();
     const read = (this.#read = new AbortController());
+    const stop = watchFirstRead((stage) => {
+      this.#stage = stage;
+      this.host.requestUpdate();
+    });
+    read.signal.addEventListener("abort", stop, { once: true });
     const limit = limited(TABLE_REQUEST_LIMIT_MS, read.signal);
     if (this.host.fullInvoices && this.host.canEditKitchenNote) {
       const invoice = limited(TABLE_REQUEST_LIMIT_MS, read.signal);
@@ -82,10 +98,13 @@ export class CounterPaidOrder {
     }
     try {
       const tab = await this.host.api.getTabLines(id, { signal: limit.signal });
-      if (read === this.#read) this.#tab = tab.settled ? tab : null;
-    } catch {
-      if (read === this.#read) this.#tab = null;
+      if (read !== this.#read) return;
+      if (tab.settled) this.#tab = tab;
+      else this.#stage = { failed: "counter.dishes_failed" };
+    } catch (error) {
+      if (read === this.#read) this.#stage = failedTillRead(error, "counter.dishes_failed");
     } finally {
+      stop();
       limit.done();
       this.host.requestUpdate();
     }
@@ -146,6 +165,7 @@ export class CounterPaidOrder {
           })
         : nothing,
     ] as const;
+    const name = orderLabel(order);
     const ready = readyToHandOver(order) && !host.ordersUnreachable;
     return orderColumn({
       wide: host.wide,
@@ -157,21 +177,33 @@ export class CounterPaidOrder {
         backLabel: host.zoneName || t("counter.floor_back"),
         back: () => this.back(),
         title: html`<span slot="title" class="order-title"
-          >${namedOrderNumber(order.orderNumber, orderLabel(order), order)}</span
+          >${namedOrderNumber(order.orderNumber, name, order)}</span
         >`,
         actions: items.some((item) => item !== nothing)
           ? orderBillSheet({
-              heading: waitingScope(order) + " · " + formatMoney(order.total, currentLocale()),
+              heading: [
+                orderLabelFor(order.orderNumber),
+                name,
+                formatMoney(order.total, currentLocale()),
+              ]
+                .filter(Boolean)
+                .join(" · "),
               items,
               place: () => placeColumnPanels(host.renderRoot, host.wide),
             })
           : nothing,
       }),
-      rows: html`${this.#tab ? remainingDishes(t("table.sent_title"), this.#tab.lines, this.#tab.setMenus, undefined, true) : nothing}`,
+      rows: html`${
+        this.#tab
+          ? remainingDishes(undefined, this.#tab.lines, this.#tab.setMenus)
+          : firstReadFailed(this.#stage)
+            ? firstReadNotice(this.#stage, () => this.#load(id), true)
+            : firstOrderRead(this.#stage)
+      }`,
       foot: html`${
-        ready || message !== nothing || this.#tab === null
+        ready || message !== nothing
           ? html`<wt-foot-button-bar data-order-foot-bar>
-              ${message} ${this.#tab === null ? formMessage(t("table.error"), "message") : nothing}
+              ${message}
               ${
                 ready
                   ? counterHandOverButton(waitingScope(order), "primary", () =>

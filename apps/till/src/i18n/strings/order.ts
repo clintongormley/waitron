@@ -569,6 +569,7 @@ export const catalanOrderEntry = {
   "table.sent_note": "Nota",
   "table.sent_other_bill": "Un altre compte",
   "table.sent_started": "Ja ha començat",
+  "counter.dishes_failed": "No s’han pogut carregar els plats.",
   "table.sent_title": "Enviats",
   "table.done_courses": "Servits",
   "table.course_served_at": "Servit {time}",

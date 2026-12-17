@@ -4071,6 +4071,8 @@ it.each([false, true])(
 it.each(["prepay", "ticket_then_pay"] as const)(
   "opens a paid %s order read-only and hands it over only when Ready",
   async (orderFlow) => {
+    onTestFinished(() => page.viewport(innerWidth, innerHeight));
+    await page.viewport(orderFlow === "prepay" ? 1024 : 390, 844);
     const id = "order-11";
     const paid: CounterWaitingOrder = {
       id,
@@ -4110,6 +4112,13 @@ it.each(["prepay", "ticket_then_pay"] as const)(
         setMenus: { ...menuBill, setMenus: menuBill.setMenus.slice(0, 1) },
         lines: [
           line({
+            id: "water",
+            lineNo: 3,
+            name: "Water",
+            quantity: "2.000",
+            unitPriceGross: "0.00",
+          }),
+          line({
             id: "sent-sirloin",
             lineNo: 1,
             name: "Sirloin",
@@ -4148,11 +4157,19 @@ it.each(["prepay", "ticket_then_pay"] as const)(
     const root = counter.shadowRoot!;
     const floor = root.querySelector("till-counter-floor")!;
     const list = floor.shadowRoot!.querySelector("till-counter-waiting")!;
+    const pending = deferred<Awaited<ReturnType<typeof api.getTabLines>>>();
+    if (orderFlow === "prepay") vi.mocked(api.getTabLines).mockReturnValueOnce(pending.promise);
     await userEvent.click(list.shadowRoot!.querySelector("button.summary")!);
     await flush(el);
     await pageEntry(/\/pane\/paid-order-11$/);
-    if (orderFlow === "prepay") await pressBack(el);
-    else counter.counterFloor = false;
+    if (orderFlow === "prepay") {
+      await expect.poll(() => root.querySelector("wt-placeholder")).not.toBeNull();
+      pending.reject(new Error("Read failed"));
+      await expect.element(page.getByText("The dishes could not be loaded.")).toBeVisible();
+      await page.getByRole("button", { name: "Try again" }).click();
+      await expect.element(page.getByText("Sirloin", { exact: true })).toBeVisible();
+      await pressBack(el);
+    } else counter.counterFloor = false;
     await pageEntry(/\/tabs\/counter$/);
     expect(vi.mocked(api.getTabLines).mock.calls[0]![1]?.signal?.aborted).toBe(true);
     expect(vi.mocked(api.getFindBill).mock.calls[0]![1]?.signal?.aborted).toBe(true);
@@ -4168,13 +4185,31 @@ it.each(["prepay", "ticket_then_pay"] as const)(
       await page.getByRole("button", { name: /No\. 11.*Ana/ }).click();
     }
     await flush(el);
-    const dish = root.querySelector('[data-order-id="order-11"] wt-dish-pick-row');
-    expect(dish).toMatchObject({ label: "Lunch", displayOnly: true });
-    expect(root.querySelector("till-basket, till-tender-pay, [data-waiting-hand-over]")).toBeNull();
-    const included = root.querySelector("[data-set-menu-dish]");
-    expect(included).toMatchObject({ label: "Sirloin", amount: "", displayOnly: true });
+    if (orderFlow === "prepay") {
+      const shell = el.shadowRoot!.querySelector("till-shell")!;
+      expect(shell.shadowRoot!.querySelector("[data-counter-controls]")).toBeVisible();
+    }
+    const dish = root.querySelector('[data-order-id="order-11"] [data-set-menu]')!;
+    expect(
+      root
+        .querySelector(".sent-row:not([data-set-menu], [data-set-menu-dish]) .row-name")
+        ?.textContent?.trim(),
+    ).toBe("Water\u00a0×\u00a02");
+    expect(dish.querySelector(".row-name")?.textContent?.trim()).toBe("Lunch");
+    expect(dish.querySelector(".row-price")?.textContent?.trim()).toBe("€30.00");
+    expect(
+      root.querySelector(
+        "till-basket, till-tender-pay, [data-waiting-hand-over], .sent-row button",
+      ),
+    ).toBeNull();
+    const included = root.querySelector("[data-set-menu-dish]")!;
+    expect(included.querySelector(".row-name")?.textContent?.trim()).toBe("Sirloin");
+    expect(included.querySelector(".row-price")?.textContent?.trim()).toBe("");
+    const start = (row: Element) => row.querySelector(".row-name")!.getBoundingClientRect().left;
+    expect(start(included) - start(dish)).toBeCloseTo(24, 0);
     expect(included?.textContent).toContain("No salt");
     const menu = root.querySelector("wt-row-actions")!;
+    expect(menu.getAttribute("sheet-heading")).toBe("No. 11 · Ana · €30.00");
     expect(
       [...menu.querySelectorAll("wt-menu-row")].map((row) => row.getAttribute("label")),
     ).toEqual(

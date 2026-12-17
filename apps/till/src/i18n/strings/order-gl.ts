@@ -543,6 +543,7 @@ export const galicianOrderEntry = {
   "table.sent_note": "Nota",
   "table.sent_other_bill": "Outra conta",
   "table.sent_started": "Empezado",
+  "counter.dishes_failed": "Non se puideron cargar os pratos.",
   "table.sent_title": "Enviado",
   "table.serve_group": "Sirve todo",
   "table.split_anyway": "Separa igualmente",

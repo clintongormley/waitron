@@ -938,8 +938,7 @@ it("opens a counter's floor and moves food to Ready as the kitchen finishes it",
       .element(page.getByRole("button", { name: /^No\. 41 · Pickup cake/ }))
       .toBeVisible();
     await page.getByRole("button", { name: /^No\. 41 · Pickup cake/ }).click();
-    const dish = () =>
-      counter(el)!.shadowRoot!.querySelector('[data-order-id="paid"] wt-dish-pick-row');
+    const dish = () => counter(el)!.shadowRoot!.querySelector('[data-order-id="paid"] .sent-row');
     await expect.poll(dish).not.toBeNull();
     const cake = page.elementLocator(dish()!);
     await expect.element(cake.getByText("Cake", { exact: true })).toBeVisible();
