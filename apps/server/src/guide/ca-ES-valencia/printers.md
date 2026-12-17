@@ -216,7 +216,7 @@ Per canviar el nom d’un agent, tria la fila o **Edita** al menú. Per obrir l�
 en una altra pestanya, mantén premuda la tecla Ctrl (Cmd al Mac) mentre fas clic
 a la fila o a **Edita**.
 
-El servidor principal i el de reserva tenen un agent cadascun. Si connectes una
+El servidor principal i el de reserva tenen un agent integrat cadascun. Si connectes una
 impressora USB o Bluetooth a un altre dispositiu, tria **Afig un agent** i seguix
 els passos de configuració. Al tauler, busca la sol·licitud pel nom i l’hora a
 **Agents d’impressió que demanen d’aparellar-se**. Tria **Aparella** a la targeta
