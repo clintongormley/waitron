@@ -2604,6 +2604,7 @@ async function bootServer(
   tradingAdmission.admit();
   const jobRunner = createJobRunner({ now, log });
   wakeOnClockReleased = () => {
+    jobRunner.wake("card.follow_up");
     jobRunner.wake("bills.close_of_day");
     jobRunner.wake("attendance.end_of_day");
   };

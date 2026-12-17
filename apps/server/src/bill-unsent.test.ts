@@ -1,3 +1,6 @@
+import { setRoutingCell } from "@waitron/venue-service";
+import { attachedPrinter } from "./testing/working-order.test-support.js";
+import { settlePendingBillPayments } from "./bill-payments-loop.js";
 import { gateSeatOnStartClock } from "./start-clock-gate.js";
 import { IssuanceRefusal } from "@waitron/core";
 import { AppError } from "@waitron/shared";
@@ -418,11 +421,20 @@ describe("unsent dishes block new payments on their own bill", () => {
   );
 });
 
-it("blocks Pay and receipt checks with a saved Counter addition and issues on Send", async () => {
+it.each([true, false])("issues once after Counter Send (clock held: %s)", async (held) => {
   const id = randomUUID();
   const { zoneId } = await inTx(venue, (tx) =>
     offerProducts(tx, { zone: "counter", paidWhen: "ticket_then_pay" }),
   );
+  if (held)
+    await inTx(venue, async (tx) => {
+      const { station } = await attachedPrinter(tx, { name: "Kitchen" }, "Kitchen printer");
+      await setRoutingCell(
+        tx,
+        { row: { kind: "all" }, zoneId },
+        { kind: "station", stationId: station.id },
+      );
+    });
   const menuItemId = venue.offerFor("Tarta");
   const fiscal = { ...deps(), admission: testTradingAdmission() };
   await parkOrder(fiscal, venue.cfg, {
@@ -483,28 +495,37 @@ it("blocks Pay and receipt checks with a saved Counter addition and issues on Se
   };
   const submit = () =>
     send(venue.app, venue.cookie, "POST", `/api/working-orders/${id}/rounds`, body);
-  const holds = () => true;
-  const waiting = venue.appWith({
-    backend: gateSeatOnStartClock(venue.backend, holds),
-    clockUnconfirmed: holds,
-  });
-  const jobs = () => venue.db.select({ id: printJobs.id }).from(printJobs);
-  const before = await jobs();
-  const blocked = await send(
-    waiting,
-    venue.cookie,
-    "POST",
-    `/api/working-orders/${id}/rounds`,
-    body,
-  );
-  expect(blocked).toMatchObject({ status: 409, json: { code: "clock.unconfirmed" } });
-  expect(await jobs()).toEqual(before);
-  expect(
-    await venue.db
-      .select({ sentAt: workingOrderLines.sentAt })
-      .from(workingOrderLines)
-      .where(eq(workingOrderLines.id, addition!.id)),
-  ).toEqual([{ sentAt: null }]);
+  if (held) {
+    let waiting = true;
+    const holds = () => waiting;
+    const backend = gateSeatOnStartClock(venue.backend, holds);
+    const app = venue.appWith({ backend, clockUnconfirmed: holds });
+    const recover = () =>
+      settlePendingBillPayments({
+        ...fiscal,
+        cfg: venue.cfg,
+        backend,
+        clockUnconfirmed: holds,
+      });
+    const jobs = () => venue.db.select({ id: printJobs.id }).from(printJobs);
+    const before = await jobs();
+    const sent = await send(app, venue.cookie, "POST", `/api/working-orders/${id}/rounds`, body);
+    expect(sent).toMatchObject({ status: 200, json: { status: "placed", revision: revision + 1 } });
+    expect(await jobs()).toHaveLength(before.length + 1);
+    expect(await recover()).toMatchObject({ errors: [] });
+    expect(fiscalRecordCount(venue, id)).toBe(0);
+    waiting = false;
+    expect(await recover()).toMatchObject({ errors: [] });
+    expect(fiscalRecordCount(venue, id)).toBe(1);
+    expect(await statusOf(venue, id)).toBe("settled");
+    expect(await jobs()).toHaveLength(before.length + 1);
+    expect(await recover()).toMatchObject({ errors: [] });
+    expect(await submit()).toEqual(sent);
+    expect(await jobs()).toHaveLength(before.length + 1);
+    expect(await paymentRows(venue, id)).toHaveLength(1);
+    expect(fiscalRecordCount(venue, id)).toBe(1);
+    return;
+  }
   const mismatch = "fiscal.fingerprint_mismatch";
   const refusing = vi.spyOn(venue.backend, "recordSale").mockRejectedValueOnce(
     new IssuanceRefusal(new AppError(mismatch, {}), {

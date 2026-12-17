@@ -1,7 +1,7 @@
 import { IssuanceRefusal, withIssuanceTransaction } from "@waitron/core";
-import { eq, sql } from "drizzle-orm";
+import { and, desc, eq, isNull, sql } from "drizzle-orm";
 import { requireEconomicWrite } from "./trading-admission.js";
-import { billPayments, withTransaction, workingOrders } from "@waitron/db";
+import { billPayments, sales, withTransaction, workingOrders } from "@waitron/db";
 import type { Transaction } from "@waitron/db";
 import { recordIncidentOnce } from "@waitron/core";
 import { codeOf } from "@waitron/server-kit";
@@ -9,7 +9,9 @@ import { findPaymentByBillPayment } from "@waitron/payments";
 import { AppError, jobOrigin } from "@waitron/shared";
 import { billPaymentIsLive } from "./bill-reader-payment.js";
 import { clockUnconfirmedRefusal } from "./bill-payment-failures.js";
-import { completeBillPayment, failBillPayment } from "./bill-payment-settlement.js";
+import { storedDeviceOrigin } from "./request-config.js";
+import { sentCounterOrderWithoutReceipt } from "./sent-order-open.js";
+import { completeBillPayment, failBillPayment, issueHeldBill } from "./bill-payment-settlement.js";
 import type { BillPaymentDeps } from "./bill-payment-types.js";
 import type { TradingContext } from "./trading-context.js";
 import type { TillSaleResult } from "./till-sale.js";
@@ -157,6 +159,64 @@ export async function settlePendingBillPayments(
         await raiseSettleFailed(deps, id, error, now).catch((alertError: unknown) => {
           pass.errors.push({ billPaymentId: id, error: String(alertError) });
         });
+      }
+    }
+  }
+  const stopped = () => deps.clockUnconfirmed?.() === true || stopSignal?.aborted === true;
+  if (!stopped()) {
+    // A round can finish during a clock hold, after the last payment has already been received.
+    const candidates = await withTransaction(deps.db, (tx) =>
+      tx
+        .select({
+          id: billPayments.id,
+          billId: workingOrders.id,
+          requestedBy: billPayments.requestedBy,
+          source: billPayments.source,
+          deviceId: billPayments.deviceId,
+        })
+        .from(workingOrders)
+        .innerJoin(billPayments, eq(billPayments.workingOrderId, workingOrders.id))
+        .leftJoin(sales, eq(sales.workingOrderId, workingOrders.id))
+        .where(
+          and(
+            isNull(sales.id),
+            eq(workingOrders.status, "placed"),
+            isNull(workingOrders.partyId),
+            eq(billPayments.state, "received"),
+          ),
+        )
+        .orderBy(desc(billPayments.receivedAt), sql`${billPayments}.rowid desc`),
+    );
+    const checked = new Set<string>();
+    for (const payment of candidates) {
+      if (stopped()) break;
+      const { billId } = payment;
+      if (checked.has(billId)) continue;
+      checked.add(billId);
+      try {
+        await withIssuanceTransaction(
+          deps.db,
+          async (tx) => {
+            if (stopped()) return;
+            const [order] = await tx
+              .select({ status: workingOrders.status, partyId: workingOrders.partyId })
+              .from(workingOrders)
+              .where(eq(workingOrders.id, billId));
+            if (order && (await sentCounterOrderWithoutReceipt(tx, billId, order))) {
+              await issueHeldBill(
+                tx,
+                deps,
+                { ...deps.cfg, origin: storedDeviceOrigin(payment) },
+                billId,
+                payment.requestedBy,
+              );
+            }
+          },
+          deps.log,
+        );
+      } catch (error) {
+        if (clockUnconfirmedRefusal(error)) break;
+        pass.errors.push({ billPaymentId: payment.id, error: String(error) });
       }
     }
   }

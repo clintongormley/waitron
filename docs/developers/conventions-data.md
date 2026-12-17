@@ -7619,7 +7619,10 @@ late orders. While additions remain, Pay, Pay for items and Pay later refuse `bi
 `issueHeldBill` waits even when money has moved. `readyToIssue` skips this check when
 `moneyMoved` is true or a refund has completed on a bill with a receipt. After Send or an empty save, `issueIfFullyPaid` checks the bill once it is back at `placed`.
 If it issues the receipt, the round answers `settled` and returns the invoice. If the box is waiting
-for time confirmation, a round that would issue a receipt rolls back, including the kitchen send.
+for time confirmation, the kitchen send stands and only issuance rolls back.
+Clock confirmation wakes `card.follow_up`. Its payment pass also runs at startup and checks placed
+Counter orders with received payments and no invoice. It calls `issueHeldBill` under the write lock
+for orders still eligible, using the usual receipt delivery path.
 
 The same file holds the second reopen. A placed order with no sale keeps its discounts held until
 its invoice, and crystallising them (`crystalliseBillDiscounts`,

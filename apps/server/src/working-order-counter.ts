@@ -32,6 +32,7 @@ import { type OrderStateCounts, readOrderProgress } from "./order-state-counts.j
 import { runServiceCommand, readDeferredBillIds } from "./parties.js";
 import { enqueueCollectionTicket } from "./receipt-print.js";
 import { readIssuedSales } from "./sale-due.js";
+import { clockUnconfirmedRefusal } from "./bill-payment-failures.js";
 import { issueIfFullyPaid } from "./bill-payment-settlement.js";
 import { hasInvoice, sentUnpaidCounterOrder, withSentOrderOpen } from "./sent-order-open.js";
 import { stillMovable } from "./station-move.js";
@@ -258,10 +259,17 @@ export function sendCounterRound(
         },
         true,
       );
-      const invoice =
-        !request.saveOnly || request.lines.length === 0
-          ? await issueIfFullyPaid(tx, deps, cfg, id, operatorId)
-          : null;
+      let invoice: TillSaleResult | null = null;
+      if (!request.saveOnly || request.lines.length === 0) {
+        // A clock hold rolls back only issuance. Recovery can issue from the received payments.
+        try {
+          invoice = await tx.transaction((inner) =>
+            issueIfFullyPaid(inner, deps, cfg, id, operatorId),
+          );
+        } catch (error) {
+          if (!clockUnconfirmedRefusal(error)) throw error;
+        }
+      }
       return {
         id,
         status: invoice ? ("settled" as const) : ("placed" as const),
