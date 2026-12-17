@@ -1178,10 +1178,8 @@ export class TillApp extends LitElement {
   }
   @state() private issuer?: TicketIssuer;
   @state() cloudEmergency?: TillInfo["cloudEmergency"];
-  /** Offers available in the counter's current service zone. Each carries a distinct menu-item ID,
-   * even when two menus offer the same product. Table ordering keeps its own zone-specific set. */
+  /** Counter menus put the default first. Offers of the same product have distinct menu-item IDs. */
   @state() private products: TillProduct[] = [];
-  /** Menus available in the counter's current service zone, default first. */
   @state() private menus: TillZoneMenu[] = [];
   @state() private tableProducts: TillProduct[] = [];
   @state() private tableMenus: TillZoneMenu[] = [];
