@@ -1,3 +1,4 @@
+import { pastEarlyPress, usePressClock } from "./widgets/early-press.test-helpers.js";
 import { openPartyMenu } from "./screens/till-table-order-screen.bill-switcher.test-helpers.js";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
@@ -288,6 +289,8 @@ describe("the table order top bar", () => {
   );
 });
 
+usePressClock();
+
 it("A1211 at 390x844 with the selection foot, the Undo bar and the Served message up, Undo takes its taps and the message sits above it", async () => {
   const oldWidth = innerWidth,
     oldHeight = innerHeight;
@@ -307,6 +310,7 @@ it("A1211 at 390x844 with the selection foot, the Undo bar and the Served messag
     await flush(el);
     order.shadowRoot!.querySelector<HTMLElement>('[data-draft-select="0"]')!.click();
     await flush(el);
+    pastEarlyPress();
     order.shadowRoot!.querySelector<HTMLElement>("[data-draft-remove]")!.click();
     await flush(el);
     await tickToSelect(order);
