@@ -385,6 +385,10 @@ export const kitchenBoardStyles = css`
     list-style: none;
   }
 
+  .overview:not(:has(li)) {
+    padding-block: var(--wt-space-2);
+  }
+
   .overview-row {
     display: grid;
     grid-template-columns: minmax(0, 1fr) auto;

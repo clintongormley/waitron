@@ -4400,6 +4400,7 @@ describe("the Overview column", () => {
     expect(first!.borderTopWidth).toBe("0px");
     expect.soft(second!.borderTopWidth).toBe("1px");
     expect(second!.paddingBlock).toBe("10px");
+    expect(second!.paddingInline).toBe("14px");
     for (const row of overviewRows(el)) {
       const name = row.querySelector<HTMLElement>(".overview-name")!;
       const making = row.querySelector<HTMLElement>("[data-overview-making]")!;
@@ -4499,6 +4500,8 @@ describe("the Overview column", () => {
   it("with nothing to make or held, Overview shows 0 and no rows", async () => {
     const { el } = await mountBoard([ageBill(11, [named("Croquettes", 8, { state: "ready" })])]);
     expect(overview(el).querySelector("[data-column-count]")!.textContent!.trim()).toBe("0");
+    const empty = overview(el).querySelector("[data-overview]")!;
+    expect(empty.getBoundingClientRect().height).toBeGreaterThan(2);
     expect(overviewRows(el)).toHaveLength(0);
   });
 
