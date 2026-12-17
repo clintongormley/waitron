@@ -48,6 +48,7 @@ it("groups dishes in course order and links each dish row to its product", async
       .element(region.getByRole("link", { name, exact: true }))
       .toHaveAttribute("href", `/products/product/${id}`);
     expect(region.getByRole("link").elements()).toHaveLength(1);
+    expect(region.getByRole("link").element()).toHaveProperty("draggable", true);
   }
 });
 
@@ -57,6 +58,10 @@ it("offers a product link in the dish actions", async () => {
   await expect
     .element(page.getByRole("link", { name: "Edit product" }))
     .toHaveAttribute("href", "/products/product/bravas");
+  expect(page.getByRole("link", { name: "Edit product" }).element()).toHaveProperty(
+    "draggable",
+    true,
+  );
 });
 
 it("links dish names inside publishing problems, including variants", async () => {

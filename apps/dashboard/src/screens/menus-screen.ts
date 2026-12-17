@@ -2089,7 +2089,6 @@ export class MenusScreen extends LitElement {
           .phoneRow=${(menu: MenuRow) => menuPhoneRow(menu, this.#listContext)}
           .rowKey=${(menu: MenuRow) => menu.id}
           .rowHref=${(menu: MenuRow) => tabAddress(menu.id, "structure")}
-          .rowLinkDraggable=${false}
           .rowClick=${(menu: MenuRow) => this.#open(menu.id)}
           .rowClickLabel=${(menu: MenuRow) => `${t("menus.open")}: ${menu.name}`}
           .emptyMessage=${t("menus.empty")}

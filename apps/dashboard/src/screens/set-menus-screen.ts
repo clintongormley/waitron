@@ -364,7 +364,6 @@ export class SetMenusScreen extends LitElement {
                 .phoneRow=${(menu: DashboardMenuSummary) => this.#phoneRow(menu)}
                 .rowKey=${(menu: DashboardMenuSummary) => menu.id}
                 .rowHref=${(menu: DashboardMenuSummary) => setMenuAddress(menu.id)}
-                .rowLinkDraggable=${false}
                 .rowClick=${(menu: DashboardMenuSummary) => this.#open(menu.id)}
                 .rowClickLabel=${(menu: DashboardMenuSummary) => `${t("menus.open")}: ${menu.name}`}
                 >${this.rows.length ? nothing : this.#add("empty-action")}${this.#menuLinkRefusals.render(this.unavailableMenu ? t(this.unavailableMenu) : null, t("action.close"), "row-refusal")}</wt-data-table
