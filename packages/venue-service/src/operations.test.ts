@@ -3217,7 +3217,7 @@ it("finds a bill with no recorded service context missing", async () => {
 });
 
 describe("findOrderServiceModes", () => {
-  it("reads every named order's frozen service mode in one query, leaving out an order with none", async () => {
+  it("reads every named order's stored service mode in one query, leaving out an order with none", async () => {
     const venue = await seedSellingVenue();
     await scoped(async (tx) => {
       const dining = await openOrder(tx, venue, 1);

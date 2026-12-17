@@ -152,6 +152,20 @@ it("keeps Send out after part payment, shows the remaining amount and blocks Pay
   expect(button!.shadowRoot!.querySelector<HTMLButtonElement>("button")!.disabled).toBe(true);
 });
 
+it("keeps Send available for new dishes on a pay-later round with a balance", async () => {
+  const { el } = await mount({
+    payRest: "2.80",
+    orderFlow: "ticket_then_pay",
+    stage: "collect",
+    roundNumber: 11,
+  });
+  const tender = el.shadowRoot!.querySelector("till-tender-pay")!;
+  await tender.updateComplete;
+  const send = tender.shadowRoot!.querySelector('[data-foot="send"]')!;
+  expect(send).toBeVisible();
+  expect(send.shadowRoot!.querySelector("button")).toBeEnabled();
+});
+
 it("keeps Pay available while a partly paid order's balance loads", async () => {
   const { el } = await mount({ payRest: "2.80", overpaidBalance: undefined });
   const tender = el.shadowRoot!.querySelector("till-tender-pay")!;

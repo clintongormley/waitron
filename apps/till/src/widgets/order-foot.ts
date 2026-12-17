@@ -15,7 +15,7 @@ export interface OrderFoot {
   readonly payAmountPending?: boolean;
   readonly payDisabled?: boolean;
   readonly payPrimary?: boolean;
-  /** Put plain Send before Pay even when the order has dishes to send. */
+  /** Keep Send secondary without a count, before Pay when both are shown. */
   readonly preferPay?: boolean;
   /** Draws Pay greyed out but still tappable, so the screen can say why it cannot be paid now. */
   readonly payUnavailable?: boolean;

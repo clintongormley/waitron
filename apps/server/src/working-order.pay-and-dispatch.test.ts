@@ -105,7 +105,7 @@ describe("counter handover timing", () => {
     expect(paysAfterSending("ticket_then_pay")).toBe(true);
   });
 
-  it("uses prepay when an order has no frozen service mode", () => {
+  it("uses prepay when an order has no stored service mode", () => {
     expect(paysAfterSending(undefined)).toBe(false);
     expect(paysAfterSending("ticket_then_pay")).toBe(true);
   });
@@ -1420,7 +1420,7 @@ describe("placing and cancelling an order (amendment log)", () => {
     expect(await ticketStateOf(id)).toBe("queued");
   });
 
-  it("placing never files an invoice even when handed a retired frozen mode", async () => {
+  it("placing a bill stored as pay-later sends the dish without issuing an invoice", async () => {
     const { cfg, coffee, zoneId } = await setupVenue();
     const id = randomUUID();
     await parkOrder({ db: suite.db }, cfg, {
