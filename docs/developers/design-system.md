@@ -2190,6 +2190,8 @@ Give it the card’s bills, band and age timestamp, its content and any actions.
 can also take a heading action. The template pairs each joined bill’s place and numbers, draws
 its whole border and duration label, and adds a divider when an action is present. On a narrow kitchen card, the age can wrap below the place name. Use `kitchenNoteLine(note, classes)` from `row-text.ts` for the marked note under a dish or guest warning.
 On Merged, give the card `station` (the name) and `stationColour` for a tag before the order number.
+`overviewList` shows the kitchen name at 19 px and the quantity to make at 24 px. The 15 px held label sits below the count alongside the second line of a wrapped name. Below 208 px, it takes its own line. These sizes scale with the base text size.
+
 Pass the name and colour maps keyed by station ID to `overviewList`. It draws a labelled dot for
 each ID in the row’s `stationIds`. A missing colour uses a muted dot and a neutral tag.
 The age moves below the title when they cannot fit together without splitting a word.

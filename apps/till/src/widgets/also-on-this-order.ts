@@ -16,7 +16,7 @@ export const alsoOnThisOrderStyles = [
       border-end-end-radius: inherit;
     }
     [data-watched] .elsewhere-head {
-      font-size: calc(var(--wt-font-size-md) * 15 / 14);
+      font-size: var(--wt-font-size-kitchen-note);
     }
     [data-watched] .elsewhere-lines li {
       display: grid;

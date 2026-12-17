@@ -733,7 +733,7 @@ describe("A773 pass board widget", () => {
     collapsed: [],
   };
 
-  it("draws Overview's rows from the pass's own dishes, the held after a +, when it is shown", async () => {
+  it("draws Overview's rows from the pass's own dishes, including held quantities, when it is shown", async () => {
     const board = passBoard({ toFire: [toFireCard], overview: overviewFacts });
     const el = await mountBoard({ board, columns: allShown });
     const column = root(el).querySelector<HTMLElement>('[data-column="overview"]')!;
@@ -749,9 +749,9 @@ describe("A773 pass board widget", () => {
       row.querySelector("[data-overview-held]")?.textContent ?? null,
     ]);
     expect(drawn).toEqual([
-      ["Paella", "2", "+1"],
+      ["Paella", "2", "1 held"],
       ["Tortilla", "1", null],
-      ["Croquetas", "0", "+3"],
+      ["Croquetas", "0", "3 held"],
     ]);
     expect(rows.map((row) => row.name)).toEqual(drawn.map(([name]) => name));
   });
@@ -1223,7 +1223,7 @@ describe("A773 pass board widget", () => {
         '[data-column="overview"] [data-overview-row]',
       )!;
       expect(row.querySelector(".overview-name")!.textContent).toBe("Paella");
-      expect(row.querySelector("[data-overview-held]")!.textContent).toBe("+1");
+      expect(row.querySelector("[data-overview-held]")!.textContent).toBe("1 held");
     });
 
     it("names Held + To fire, Held and To fire apart in the Columns window", () => {

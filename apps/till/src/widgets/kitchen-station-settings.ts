@@ -41,7 +41,7 @@ export const kitchenStationSettingsStyles = [
     }
     .station-choice-caption {
       color: var(--wt-color-text-muted);
-      font-size: calc(var(--wt-font-size-md) * 15 / 14);
+      font-size: var(--wt-font-size-kitchen-note);
     }
     @media (max-width: 350px) {
       .station-choice {

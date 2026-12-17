@@ -377,19 +377,27 @@ export const kitchenBoardStyles = css`
   .overview {
     display: flex;
     flex-direction: column;
-    gap: var(--wt-space-1);
     margin: 0;
-    padding: var(--wt-space-2) var(--wt-space-3);
+    padding: 0;
     border: 1px solid var(--wt-color-border);
     border-radius: var(--wt-radius-md);
     background: var(--wt-color-surface);
     list-style: none;
   }
 
+  .overview:not(:has(li)) {
+    padding-block: var(--wt-space-2);
+  }
+
   .overview-row {
-    display: flex;
-    align-items: baseline;
-    gap: var(--wt-space-2);
+    display: flow-root;
+    line-height: 1.3;
+    padding: calc(var(--wt-space-2) + var(--wt-space-1) / 2)
+      calc(var(--wt-space-3) + var(--wt-space-1) / 2);
+  }
+
+  .overview-row + .overview-row {
+    border-top: 1px solid var(--wt-color-border);
   }
 
   .overview-name .station-dot {
@@ -398,18 +406,52 @@ export const kitchenBoardStyles = css`
   }
 
   .overview-name {
-    flex: 1;
-    min-width: 0;
+    padding-inline-end: calc(var(--wt-font-size-kitchen-detail) + var(--wt-space-3));
+    display: block;
     overflow-wrap: anywhere;
+    font-size: var(--wt-font-size-kitchen-detail);
+    font-weight: var(--wt-font-weight-kitchen-dish);
+  }
+
+  .overview-making,
+  .overview-held {
+    float: right;
+    margin-inline-start: var(--wt-space-3);
   }
 
   .overview-making {
-    font-weight: var(--wt-font-weight-bold);
+    font-variant-numeric: tabular-nums;
+    font-size: var(--wt-font-size-kitchen-count);
+    font-weight: var(--wt-font-weight-kitchen-allergy);
   }
 
   .overview-held {
+    clear: right;
+    text-align: end;
     color: var(--wt-color-text-muted);
-    font-size: var(--wt-font-size-sm);
+    font-size: var(--wt-font-size-kitchen-note);
+    font-weight: var(--wt-font-weight-bold);
+  }
+
+  @container kitchen-overview (inline-size < 13rem) {
+    .overview-row {
+      display: flex;
+      flex-flow: row-reverse wrap;
+      align-items: baseline;
+    }
+
+    .overview-name {
+      flex: 1 1 min-content;
+      max-width: 100%;
+      padding-inline-end: 0;
+      overflow-wrap: break-word;
+    }
+
+    .overview-held {
+      order: 1;
+      flex-basis: 100%;
+      margin-inline-start: 0;
+    }
   }
 
   .column-heading {
@@ -507,31 +549,27 @@ export function overviewList(
 ): TemplateResult {
   const stations = names ? [...names] : [];
   return html`<ul class="overview" data-overview>
-    ${rows.map(
-      (row) =>
-        html`<li class="overview-row" data-overview-row>
-          <span class="overview-name"
-            >${stations.map(([id, name]) => {
-              return !row.stationIds?.includes(id)
-                ? nothing
-                : html`<span
-                    class="station-dot"
-                    role="img"
-                    aria-label=${name}
-                    data-station-colour=${colours?.get(id) ?? nothing}
-                  ></span>`;
-            })}${row.name}</span
-          ><span class="overview-making" data-overview-making>${dishCount(row.making)}</span>${
-            row.held > 0
-              ? html`<span class="overview-held" data-overview-held aria-hidden="true"
-                    >+${dishCount(row.held)}</span
-                  ><span class="visually-hidden"
-                    >, ${t("station.overview_held").replace("{n}", dishCount(row.held))}</span
-                  >`
-              : nothing
-          }
-        </li>`,
-    )}
+    ${rows.map((row) => {
+      const making = dishCount(row.making);
+      const held =
+        row.held > 0 ? t("station.overview_held").replace("{n}", dishCount(row.held)) : "";
+      return html`<li class="overview-row" data-overview-row>
+        <span class="overview-making" data-overview-making aria-hidden="true">${making}</span>
+        ${held ? html`<span class="overview-held" data-overview-held aria-hidden="true">${held}</span>` : nothing}
+        <span class="overview-name"
+          >${stations.map(([id, name]) => {
+            return !row.stationIds?.includes(id)
+              ? nothing
+              : html`<span
+                  class="station-dot"
+                  role="img"
+                  aria-label=${name}
+                  data-station-colour=${colours?.get(id) ?? nothing}
+                ></span>`;
+          })}${row.name}</span
+        ><span class="visually-hidden">${making}${held ? `, ${held}` : ""}</span>
+      </li>`;
+    })}
   </ul>`;
 }
 
