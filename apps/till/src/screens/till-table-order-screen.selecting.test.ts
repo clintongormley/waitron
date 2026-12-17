@@ -1130,6 +1130,7 @@ it("keeps Serve all Undo above the full-width pair of sent actions", async () =>
   const station = q(el, "[data-selected-station]").getBoundingClientRect();
   const cancel = q(el, "[data-selected-cancel]").getBoundingClientRect();
   expect(cancel.right).toBeLessThanOrEqual(station.left);
+  expect(cancel.width).toBeGreaterThan(foot(el).getBoundingClientRect().width * 0.4);
   expect
     .soft(station.width + cancel.width)
     .toBeGreaterThan(foot(el).getBoundingClientRect().width * 0.9);
