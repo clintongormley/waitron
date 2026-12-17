@@ -33,6 +33,7 @@ describe("account email output", () => {
         ...(purpose === "invitation"
           ? {
               actionUrl: "https://dashboard.example.test",
+              codeExpiresAt: "2026-09-09T12:00:00.000Z",
               expiresAt: "2026-09-09T12:00:00.000Z",
             }
           : {

@@ -81,7 +81,7 @@ export interface IssuedAccountAction {
 
 /**
  * Issue a fresh action and invalidate any still-live predecessor of the same purpose. It also
- * deletes the person's used or expired actions of that purpose, so retiring a known person's link
+ * deletes the person's used or expired actions of that purpose, so retiring a known person's code
  * walks no history the unknown-address decoy lacks (A159, #986).
  */
 export async function issueAccountAction(
