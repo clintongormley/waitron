@@ -571,14 +571,14 @@ describe("till-changed-dish-dialog", () => {
       "--wt-color-border": "rgb(4, 5, 6)",
       "--wt-color-text-muted": "rgb(7, 8, 9)",
       "--wt-color-primary-text": "rgb(10, 11, 12)",
-      "--wt-font-size-lg": "19px",
+      "--wt-font-size-md": "19px",
     };
     for (const [token, value] of Object.entries(tokens)) host.style.setProperty(token, value);
 
     const sheet = one(el, "wt-step-sheet").shadowRoot!.querySelector('[part="sheet"]')!;
     expect(getComputedStyle(sheet).backgroundColor).toBe(tokens["--wt-color-surface"]);
     expect(getComputedStyle(one(el, "[data-check-sentence]")).fontSize).toBe(
-      tokens["--wt-font-size-lg"],
+      tokens["--wt-font-size-md"],
     );
     expect(getComputedStyle(one(el, "[data-check-label]")).color).toBe(
       tokens["--wt-color-text-muted"],

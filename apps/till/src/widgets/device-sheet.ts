@@ -95,6 +95,10 @@ export class TillDeviceSheet extends LitElement {
         margin-inline-end: calc(var(--wt-space-1) + var(--wt-space-1) / 2);
       }
 
+      wt-combobox::part(value) {
+        font-size: var(--wt-form-actions-button-font-size);
+      }
+
       wt-row-actions::part(trigger) {
         box-sizing: border-box;
         width: var(--wt-tap-min);

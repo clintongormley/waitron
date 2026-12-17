@@ -303,6 +303,20 @@ it("an unfinished payment refusal does not promise an absent recovery link", asy
   expect(bottom(el)).toBe("A card payment on this device is still in progress.");
 });
 
+it("keeps the Spanish Show heading and its required mark on one line", async () => {
+  await page.viewport(390, 844);
+  onTestFinished(() => page.viewport(414, 896));
+  const { el } = await mount();
+  setLocale("es");
+  await el.updateComplete;
+  const heading = el.shadowRoot!.getElementById("shown-heading")!;
+  expect(heading.textContent).toContain(t("device_zones.show", "es"));
+  const range = document.createRange();
+  range.selectNodeContents(heading);
+  const lines = new Set([...range.getClientRects()].map((box) => box.top));
+  expect(lines.size).toBe(1);
+});
+
 it.each([
   [390, 844],
   [1024, 768],

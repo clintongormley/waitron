@@ -528,6 +528,13 @@ describe("menu tiles", () => {
           expect(lines, name).toHaveLength(1);
           const price = dish.querySelector(".price")!.getBoundingClientRect();
           expect(Math.abs(lines[0]!.text.top - nameTop), `${name} name top`).toBeLessThan(1);
+          const outer = dish.getBoundingClientRect();
+          expect(
+            Math.abs(
+              lineCentre(dish.querySelector(".name")!, lines[0]!) - (outer.left + outer.right) / 2,
+            ),
+            `${name} centred on its tile`,
+          ).toBeLessThan(1);
           expect(Math.abs(price.top - priceTop), `${name} price top`).toBeLessThan(1);
           expect(
             Math.abs(

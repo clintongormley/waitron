@@ -19,6 +19,10 @@ export const tillTileSizes = css`
     .tile::part(button) {
       padding-inline: calc(var(--wt-space-1) / 2);
     }
+    /* The ring must clear a centred one-line name even with a two-digit count. */
+    .in-order::part(badge) {
+      line-height: calc(var(--wt-space-5) - var(--wt-space-1));
+    }
     [data-kind="set_menu"] .name {
       line-height: 1.2;
     }

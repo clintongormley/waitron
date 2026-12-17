@@ -178,6 +178,7 @@ describe("till-discounts-check-dialog", () => {
     expect(all(el, "[data-check-label]")).toEqual([]);
     const remove = one<Button>(el, "[data-check-remove]");
     sizeActionsAsTheTill(el);
+    expect(getComputedStyle(one(el, "[data-check-sentence]")).fontSize).toBe("14px");
     expect(getComputedStyle(remove.shadowRoot!.querySelector("button")!).fontSize).toBe("16px");
     expect(remove.variant).toBe("primary");
     expect(text(remove)).toBe("Remove it");

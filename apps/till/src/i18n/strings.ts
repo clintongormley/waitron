@@ -4931,7 +4931,7 @@ export const es: Record<StringKey, string> = {
   "copied_bill.heading": "¿Ha pagado esta mesa?",
   "copied_bill.body":
     "Esta cuenta viene de la copia con la que arrancó este servidor. Puede que la hayan pagado después en el servidor anterior.",
-  "copied_bill.normal": "No ha pagado: tratar como una cuenta normal",
+  "copied_bill.normal": "No ha pagado: cuenta normal",
   "copied_bill.paid": "Pagada en el servidor anterior",
   "copied_bill.back": "Volver a la cuenta",
   "copied_bill.number_body":

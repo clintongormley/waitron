@@ -310,6 +310,10 @@ describe("till-device-sheet", () => {
         const panel = actionSheetPart(sheet(el).shadowRoot!, "sheet");
         const done = el.shadowRoot!.querySelector("[data-device-sheet-done]")!;
         sizeActionsAsTheTill(el);
+        for (const name of rows(el)) {
+          const value = box(el, name).shadowRoot!.querySelector('[part="value"]')!;
+          expect(getComputedStyle(value).fontSize, name).toBe("16px");
+        }
         expect(getComputedStyle(done.shadowRoot!.querySelector("button")!).fontSize).toBe("16px");
         if (height > width) {
           const top = panel.getBoundingClientRect().top;

@@ -69,6 +69,16 @@ async function type(field: Input, value: string) {
 }
 
 describe("askIfPaid", () => {
+  it("fits the Spanish unpaid choice on one line on a phone", async () => {
+    await page.viewport(390, 844);
+    setLocale("es");
+    const { host, one } = await ask();
+    sizeActionsAsTheTill(host);
+    const range = document.createRange();
+    range.selectNodeContents(one("[data-copied-normal]"));
+    expect(range.getClientRects()).toHaveLength(1);
+  });
+
   it("asks whether the table has paid, and Not paid answers normal and takes the sheet away", async () => {
     const { host, one, press, answer } = await ask();
 
@@ -459,7 +469,7 @@ describe("askIfPaid", () => {
     );
     const body = getComputedStyle(one("[data-copied-body]"));
     expect(body.color).toBe(tokens["--wt-color-text"]);
-    expect(body.fontSize).toBe(tokens["--wt-font-size-lg"]);
+    expect(body.fontSize).toBe(tokens["--wt-font-size-md"]);
     const back = one<Button>("[data-copied-back]").shadowRoot!.querySelector("button")!;
     expect(getComputedStyle(back).color).toBe(tokens["--wt-color-primary-text"]);
 
@@ -467,6 +477,6 @@ describe("askIfPaid", () => {
     expect(getComputedStyle(one("[data-copied-heading]")).fontSize).toBe(
       tokens["--wt-font-size-lg"],
     );
-    expect(getComputedStyle(one("[data-copied-body]")).fontSize).toBe(tokens["--wt-font-size-lg"]);
+    expect(getComputedStyle(one("[data-copied-body]")).fontSize).toBe(tokens["--wt-font-size-md"]);
   });
 });

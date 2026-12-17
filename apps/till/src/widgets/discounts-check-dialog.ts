@@ -134,7 +134,7 @@ export abstract class DiscountSheet extends LitElement {
       }
       .sentence {
         margin: 0 0 var(--wt-space-2);
-        font-size: var(--wt-font-size-lg);
+        font-size: var(--wt-font-size-md);
         line-height: 1.45;
       }
       .refusal {
