@@ -660,13 +660,6 @@ const EXTERNAL_ACTION_ROUTES: readonly RouteGroup[] = [
   {
     proof: "matching request (source)",
     actions: ["take-orders"],
-    basis:
-      'discount-items-api.test.ts: "refuses a device whose profile cannot take orders, and admits it again"',
-    routes: ["POST /api/parties/:id/discount-items"],
-  },
-  {
-    proof: "matching request (source)",
-    actions: ["take-orders"],
     basis: 'line-cancel-api.test.ts: "returns only visible full voids for Make now"',
     routes: ["GET /api/make-now/cancellations"],
   },
@@ -912,7 +905,6 @@ const ACTIONLESS_ROUTES: readonly RouteGroup[] = [
       "POST /api/dead-ends/order",
       "POST /api/dead-ends/sale",
       "POST /api/parties/:id/bills/:billId/draft-preview",
-      "POST /api/parties/:id/discount-items/preview",
       "POST /api/working-orders/:id/adjustments/preview",
       "POST /api/working-orders/:id/payments/preview",
     ],

@@ -411,8 +411,6 @@ async function holdDiscount(
 export interface Giving {
   before: Decimal | null;
   at: Date | undefined;
-  /** The bill's figures, read since anything last wrote its lines or held discounts. */
-  figures?: StoredOrderFigures;
 }
 
 /** Holds a dish's discount for real and answers its figures, `given` what it held. */
@@ -439,12 +437,7 @@ export async function heldDishFigures(
   const rowOf = new Map(plan.rows.map((row) => [row.id, row]));
   const row = plan.portions !== null;
   if (!row && plan.carve === null && plan.released.length === 0) {
-    const asked = await workOutAsked(
-      tx,
-      ask,
-      { kind: "line", lineId: target.lineId },
-      giving?.figures,
-    );
+    const asked = await workOutAsked(tx, ask, { kind: "line", lineId: target.lineId });
     refuseCutDown(ask, asked.cutDown, asked.takes);
     return {
       before: asked.now,
@@ -465,7 +458,7 @@ export async function heldDishFigures(
     return null;
   }
   if (cfg === null) return "untried";
-  const before = giving?.figures?.total ?? (await storedOrderTotal(tx, ask.orderId));
+  const before = await storedOrderTotal(tx, ask.orderId);
   const hold: HoldingDish = async () => {
     const given = await holdDiscount(tx, cfg, ask, plan, target, {
       before:
@@ -611,16 +604,8 @@ export async function giveHeldDiscount(
     complete?: () => Promise<TillSaleResult | null>;
     given?: Held;
     at: Date | undefined;
-    /** Whether the caller hands the bill's figures to a next dish, so holding the discount here
-     * reads them. */
-    handOn?: boolean;
   },
-): Promise<{
-  adjustmentIds: string[];
-  revision: number;
-  invoice?: TillSaleResult;
-  figures?: StoredOrderFigures;
-}> {
+): Promise<{ adjustmentIds: string[]; revision: number; invoice?: TillSaleResult }> {
   const { orderId } = args;
   const { attendance, approvedBy, at } = opts;
   const given =
@@ -630,10 +615,11 @@ export async function giveHeldDiscount(
       approvedBy,
       held: await readPendingDiscounts(tx, [orderId]),
       at,
-      figures: opts.handOn === true,
+      figures: false,
     }));
-  const approved = opts.given !== undefined && approvedBy !== null;
-  if (approved) await approvePendingDiscounts(tx, [...given.ids], approvedBy);
+  if (opts.given !== undefined && approvedBy !== null) {
+    await approvePendingDiscounts(tx, [...given.ids], approvedBy);
+  }
   const { action, amount, reason } = givenTerms(args, plan);
   await tx
     .update(workingOrders)
@@ -680,11 +666,7 @@ export async function giveHeldDiscount(
   }
   const invoice = await opts.complete?.();
   // Issuing writes the held discounts onto the lines, moving the revision on again.
-  if (invoice != null) {
-    return { adjustmentIds: [], revision: await readOrderRevision(tx, orderId), invoice };
-  }
-  // Approving writes the held rows after they were read, so their figures are not handed on.
-  return approved || given.figures === undefined
+  return invoice == null
     ? { adjustmentIds: [], revision }
-    : { adjustmentIds: [], revision, figures: given.figures };
+    : { adjustmentIds: [], revision: await readOrderRevision(tx, orderId), invoice };
 }

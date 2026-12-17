@@ -188,10 +188,8 @@ export async function readHeldTakes(
   orderId: string,
   reasonId: string,
   replaces: string | undefined,
-  figures?: StoredOrderFigures,
 ): Promise<HeldTakes> {
-  const held = await heldOn(tx, orderId, figures);
-  const { bill } = withoutReplaced(held, replaces, WHOLE_BILL);
+  const { bill } = withoutReplaced(await heldOn(tx, orderId), replaces, WHOLE_BILL);
   if (bill.input.discounts.length === 0) {
     return {
       all: 0,
@@ -200,11 +198,7 @@ export async function readHeldTakes(
       rowsLeft: () => null,
     };
   }
-  // `withoutReplaced` answers the bill it was given when it takes nothing out of it.
-  const worked =
-    bill === held && figures?.discounts !== undefined
-      ? figures.discounts.worked
-      : workOutHeldBill(bill);
+  const worked = workOutHeldBill(bill);
   return {
     all: worked.takes,
     reason: worked.discounts
@@ -278,18 +272,12 @@ export async function workOutAsked(
   tx: Transaction,
   ask: AdjustmentAsk,
   target: AskedTarget,
-  figures?: StoredOrderFigures,
 ): Promise<AskedDiscount> {
-  const read = figures ?? (await storedOrderFigures(tx, ask.orderId));
+  const read = await storedOrderFigures(tx, ask.orderId);
   const { total: now, discounts } = read;
   const lines = decimalToCents(now) + (discounts?.worked.takes ?? 0);
-  const held = await heldOn(tx, ask.orderId, read);
-  const bill = withAsked(held, ask, target);
-  // Where the ask replaces nothing, the others are the bill as held, which `figures` worked out;
-  // `replacedBy` can drop a set menu's discount the ask did not name, so count what went.
-  const tookNothing = bill.input.discounts.length === held.input.discounts.length + 1;
-  const others = figures !== undefined && tookNothing ? (discounts?.worked.takes ?? 0) : undefined;
-  return heldAsAsked(bill, ASKED, lines, now, others);
+  const bill = withAsked(await heldOn(tx, ask.orderId, read), ask, target);
+  return heldAsAsked(bill, ASKED, lines, now);
 }
 
 /** What the set-menu discount `id`, which `bill` holds, is given on: what Free in its place takes. */
@@ -322,15 +310,13 @@ export function heldAsAsked(
   id: string,
   lines: number,
   now: Decimal,
-  /** What the others take, where the caller has already worked them out. */
-  others?: number,
 ): AskedDiscount {
   const worked = workOutHeldBill(bill);
   const mine = worked.discounts.find((discount) => discount.id === id)!;
   const { reasonId } = bill.held.get(id)!;
   const onSetMenu =
     bill.input.discounts.find((discount) => discount.id === id)!.target.kind === "set_menu";
-  const standing = onSetMenu ? setMenuStanding(bill, id) : lines - (others ?? othersTake(bill, id));
+  const standing = onSetMenu ? setMenuStanding(bill, id) : lines - othersTake(bill, id);
   return {
     now,
     standing: centsToDecimal(standing),
