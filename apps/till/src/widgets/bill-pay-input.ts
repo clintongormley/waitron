@@ -86,6 +86,10 @@ export interface PayRadioOptions {
   checked: boolean;
   disabled: boolean;
   describedBy?: string;
+  /** Why the choice is greyed out; it still answers a tap, which chooses nothing. */
+  unavailable?: string;
+  /** `pick` also hears a tap on this choice once made. */
+  again?: boolean;
   pick: () => void;
 }
 
@@ -98,6 +102,13 @@ export function payRadio(options: PayRadioOptions): TemplateResult {
       .checked=${options.checked}
       ?disabled=${options.disabled}
       aria-describedby=${options.describedBy ?? nothing}
+      aria-disabled=${options.unavailable === undefined ? nothing : "true"}
+      aria-description=${options.unavailable ?? nothing}
+      @click=${(event: Event) => {
+        if (options.unavailable !== undefined) event.preventDefault();
+        else if (!options.again || !options.checked) return;
+        options.pick();
+      }}
       @change=${(event: Event) => {
         event.stopPropagation();
         options.pick();

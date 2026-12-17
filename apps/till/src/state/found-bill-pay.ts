@@ -75,6 +75,7 @@ export interface FoundBillPayHost {
   setSubmitting(on: boolean): void;
   setWindowBusy(on: boolean): void;
   setWindowError(error: FoundBillError | undefined): void;
+  redraw(): void;
   holdRefusal(billId: string): StringKey | null;
   observation(): Observation | undefined;
   session(): number;
@@ -84,7 +85,9 @@ export interface FoundBillPayHost {
   readonly unanswered: Map<string, WholePayment>;
   hasDraft(): boolean;
   flushDraft(): Promise<boolean>;
+  /** The bill the window shows, or showed last. */
   collectionBill(): BillLookupRow | null;
+  windowOpen(): boolean;
   send(api: TillApi, billId: string, payment: WholePayment): Promise<TillSaleResult>;
   paid(billId: string, result: TillSaleResult, invoiced: boolean, paid: SettlementDocument): void;
   paidLate(billId: string): void;
@@ -126,22 +129,27 @@ export interface FoundBillPayHost {
 export class FoundBillPay {
   constructor(private readonly host: FoundBillPayHost) {}
 
-  /** Pay `payId` just opened on a bill whose card may be unconfirmed: {@link settleCardMark}. The
-   * window keeps the amount it read, so unless the bill still owes that, it closes, and opens again
-   * on a bill that still owes, saying that the bill changed. */
-  opened(payId: number, marks: Map<string, CardOutcomeMark>): void {
+  /** The window, or Pay `payId` over it, just opened on a bill whose card may be unconfirmed:
+   * {@link settleCardMark}. The window keeps the amount it read, so unless the bill still owes that,
+   * it closes, and opens again on a bill that still owes, saying that the bill changed. */
+  opened(marks: Map<string, CardOutcomeMark>, payId?: number): void {
     const { host } = this;
-    const { workingOrderId: billId, stillOwed } = host.collectionBill()!;
+    const bill = host.collectionBill()!;
+    const { workingOrderId: billId, stillOwed } = bill;
     const session = host.session();
+    const open = () =>
+      payId === undefined
+        ? host.windowOpen() && host.collectionBill() === bill
+        : host.payOpen(payId);
     void settleCardMark(marks, host.api(), billId, {
-      idle: () => !host.submitting() && host.payOpen(payId) && session === host.session(),
+      idle: () => !host.submitting() && open() && session === host.session(),
       reread: async ({ status, outstanding }) => {
         if (status !== "settled" && outstanding === stillOwed) return true;
         host.paidLate(billId);
         if (status !== "settled") void this.#reopenChanged(billId, stillOwed, session);
         return true;
       },
-      redraw: () => host.showRefusal(payId, null),
+      redraw: () => (payId === undefined ? host.redraw() : host.showRefusal(payId, null)),
     });
   }
 

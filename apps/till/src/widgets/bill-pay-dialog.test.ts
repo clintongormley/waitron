@@ -1,7 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
-import { page, userEvent } from "vitest/browser";
+import { commands, page, userEvent } from "vitest/browser";
 import { formatMoney } from "@waitron/shared";
 import { setHelpMode, type WtButton } from "@waitron/ui";
+import { composedContains } from "@waitron/ui/src/tabbable.js";
 import {
   cleanupWidgets,
   measured,
@@ -22,6 +23,7 @@ import { currentLocale, fill, setLocale, t } from "../i18n/t.js";
 import { codeMessage } from "../i18n/codes.js";
 import { rememberOtherCardMachine } from "../state/local-storage.js";
 import "./bill-pay-dialog.js";
+import { hitAt } from "./menu-cover.test-helpers.js";
 import { formMessageOf } from "@waitron/ui/src/test-helpers.js";
 import type { WtFormActions } from "@waitron/ui";
 import { pendingCard, ungroupedItemsBill } from "../../test/bill-pay-fixtures.js";
@@ -1792,6 +1794,428 @@ describe("till-bill-pay-dialog: contributing and splitting equally", () => {
   });
 });
 
+describe("till-bill-pay-dialog: while a reader card on the bill has no answer", () => {
+  const said = () => t("deferred_close.payment_unconfirmed");
+
+  const methods = (el: TillBillPayDialog) =>
+    [...root(el).querySelectorAll<HTMLInputElement>('input[name="method"]')].map((radio) => [
+      radio.value,
+      radio.getAttribute("aria-disabled") === "true" ? "greyed" : "on",
+      radio.checked,
+    ]);
+  const limited = {
+    way: "whole",
+    readerUnanswered: true,
+    takesManualCard: true,
+    cardReader: "sumup_cloud",
+  } as const;
+
+  it("in the form, Cash and Other card machine are greyed, a tap on either says what failed and chooses nothing, and Card is sent to the reader", async () => {
+    const el = await mount({ ...limited, refusal: { code: "declined" } });
+    const asked = capture<PayRequest>(el, "bill-pay-preview");
+    const greyed = [
+      ["cash", "greyed", false],
+      ["card", "on", true],
+      ["manual", "greyed", false],
+    ];
+    expect(methods(el)).toEqual(greyed);
+    const before = actions(el).error;
+    expect(before).not.toContain(said());
+
+    const radio = (method: string) =>
+      root(el).querySelector<HTMLInputElement>(`input[name="method"][value="${method}"]`)!;
+    for (const [method, tap] of [
+      ["cash", () => userEvent.click(radio("cash"), { force: true })],
+      ["manual", () => (radio("card").focus(), userEvent.keyboard("{ArrowDown}"))],
+    ] as const) {
+      expect(radio(method).getAttribute("aria-description")).toBe(said());
+      await tap();
+      await el.updateComplete;
+      expect(root(el).activeElement).toBe(radio(method));
+      expect(methods(el)).toEqual(greyed);
+      expect(actions(el).error).toBe(`${before} ${said()}`);
+    }
+    expect(root(el).querySelector(".cash-at-till")).toBeNull();
+    await click(el, "[data-pay-continue]");
+    expect(asked.map((request) => request.card?.entry)).toEqual(["reader"]);
+  });
+
+  it.each([
+    [
+      "a till with no reader",
+      { cardReader: "none" },
+      [
+        ["cash", "greyed", false],
+        ["card", "greyed", false],
+      ],
+    ],
+    [
+      "a handheld that takes no card on a reader",
+      { handheld: true, takesReaderCard: false },
+      [
+        ["cash", "greyed", false],
+        ["manual", "greyed", false],
+      ],
+    ],
+  ] as const)(
+    "in the form on %s, every way is greyed, what failed is said, and Continue waits",
+    async (_, device, shown) => {
+      const el = await mount({ ...limited, ...device });
+
+      expect(methods(el)).toEqual(shown);
+      expect(field(el, "externalRef")).toBeNull();
+      expect(root(el).querySelector("[data-pay-no-method]")).toBeNull();
+      expect(actions(el).error).toBe(said());
+      expect(button(el, "[data-pay-continue]").disabled).toBe(true);
+    },
+  );
+
+  it.each([
+    ["Cash again, its usual choice", null, "cash"],
+    ["Card, once staff chose it meanwhile", "card", "card"],
+  ])("once the reader card is answered, the form chooses %s", async (_, chosen, after) => {
+    const el = await mount(limited);
+    if (chosen !== null) await pick(el, "method", chosen);
+
+    el.readerUnanswered = false;
+    await el.updateComplete;
+
+    expect(methods(el)).toEqual(
+      ["cash", "card", "manual"].map((method) => [method, "on", method === after]),
+    );
+  });
+
+  it("the question before a second card greys Cash and says what failed, and a tap on it leaves the question", async () => {
+    const el = await mount({
+      ...limited,
+      quiet: true,
+      balance: balanceOf({ payments: [pendingCard] }),
+      equipment: equipmentWith(SECOND_READER),
+    });
+    await showCardQuote(el, "120.00");
+    await click(el, "[data-quiet-pay-card]");
+    const question = () => root(el).querySelector("[data-pay-card-ask]");
+    await expect.poll(question).not.toBeNull();
+    const cash =
+      root(el).querySelector<HTMLElementTagNameMap["wt-button"]>("[data-quiet-pay-cash]")!;
+    expect(cash.unavailable).toBe(true);
+    expect(cash.getAttribute("aria-description")).toBe(said());
+
+    cash.click();
+    await el.updateComplete;
+
+    expect(actions(el).error).toBe(said());
+    expect(question()).not.toBeNull();
+    expect(root(el).querySelector("[data-cash-pay]")).toBeNull();
+  });
+
+  /** The question before a second card, in the window or the form. */
+  const askedWith = async (shown: { quiet?: true }, send: string) => {
+    const el = await mount({
+      ...limited,
+      ...shown,
+      balance: balanceOf({ payments: [pendingCard] }),
+      equipment: equipmentWith(SECOND_READER),
+    });
+    if (shown.quiet) await showCardQuote(el, "120.00");
+    await click(el, send);
+    await expect.poll(() => root(el).querySelector("[data-pay-card-ask]")).not.toBeNull();
+    return el;
+  };
+
+  it("a refusal that arrives on the question before a second card stays in its foot, and a tap on greyed Cash adds what failed and sends nothing", async () => {
+    const el = await askedWith({ quiet: true }, "[data-quiet-pay-card]");
+    const sent = [capture(el, "bill-pay-preview"), capture(el, "bill-pay-confirm")];
+    el.refusal = { code: "declined" };
+    await el.updateComplete;
+    const refused = actions(el).error;
+    expect(refused).toBe(t("bill_pay.card_declined"));
+
+    await click(el, "[data-quiet-pay-cash]");
+
+    expect(actions(el).error).toBe(`${refused} ${said()}`);
+    expect(sent).toEqual([[], []]);
+  });
+
+  it.each([
+    ["", null],
+    [", after a decline", { code: "declined" }],
+  ])(
+    "in the form, Take another after the reader is gone sends nothing, goes back to the greyed ways and says what failed%s",
+    async (_, refusal) => {
+      const el = await askedWith({}, "[data-pay-continue]");
+      const sent = [capture(el, "bill-pay-preview"), capture(el, "bill-pay-confirm")];
+      el.cardReader = "none";
+      el.refusal = refusal;
+      await el.updateComplete;
+
+      await click(el, "[data-pay-card-ask-take]");
+
+      expect(root(el).querySelector("[data-pay-card-ask]")).toBeNull();
+      expect(methods(el).map(([, shown]) => shown)).not.toContain("on");
+      expect(actions(el).error).toBe(
+        [refusal && t("bill_pay.card_declined"), said()].filter(Boolean).join(" "),
+      );
+      expect(sent).toEqual([[], []]);
+    },
+  );
+
+  it.each(["cash", "manual"])(
+    "in the form, confirming %s after a reader card on the bill got no answer takes nothing and asks to go back",
+    async (method) => {
+      const el = await mount({ ...limited, readerUnanswered: false });
+      await pick(el, "method", method);
+      if (method === "cash") await type(el, "tendered", "120");
+      await previewed(el, {
+        ...cashPreview("120.00", "0.00"),
+        ...(method === "cash" ? {} : { change: null, charged: "120.00" }),
+      });
+      const confirmed = capture(el, "bill-pay-confirm");
+      const edited = capture(el, "bill-pay-edit");
+      el.readerUnanswered = true;
+      await el.updateComplete;
+
+      await click(el, "[data-pay-confirm]");
+
+      expect(confirmed).toEqual([]);
+      expect(edited).toHaveLength(1);
+    },
+  );
+
+  it("in the form, Check again still resends a hand-keyed card after a reader card on the bill got no answer", async () => {
+    const el = await mount({ ...limited, readerUnanswered: false });
+    await pick(el, "method", "manual");
+    await previewed(el, { ...cashPreview("120.00", "0.00"), change: null, charged: "120.00" });
+    el.confirmationLocked = true;
+    el.readerUnanswered = true;
+    await el.updateComplete;
+    const confirmed = capture(el, "bill-pay-confirm");
+
+    await click(el, "[data-pay-confirm]");
+
+    expect(confirmed).toHaveLength(1);
+  });
+
+  it("in the form on a till with no reader, Continue pressed as the reader card goes unanswered, before the form greys, sends nothing", async () => {
+    const el = await mount({ ...limited, readerUnanswered: false, cardReader: "none" });
+    await type(el, "tendered", "120");
+    const sent = [capture(el, "bill-pay-preview"), capture(el, "bill-pay-confirm")];
+    const proceed = button(el, "[data-pay-continue]");
+    expect(proceed.disabled).toBe(false);
+
+    el.readerUnanswered = true;
+    proceed.click();
+    await el.updateComplete;
+
+    expect(sent).toEqual([[], []]);
+  });
+
+  const answersOf = (el: TillBillPayDialog) =>
+    ["[data-pay-card-ask-back]", "[data-pay-card-ask-take]"].map((answer) =>
+      root(el).querySelector<HTMLElement>(answer)!,
+    );
+  const expectPressable = (el: TillBillPayDialog) => {
+    for (const answer of answersOf(el))
+      expect(composedContains(answer, hitAt(answer)), text(answer)).toBe(true);
+  };
+  const lineOf = async (el: TillBillPayDialog) =>
+    (await formMessageOf(actions(el) as unknown as WtFormActions))!;
+
+  it.each([
+    ["12 px above", 390, 844],
+    ["12 px above", 1024, 768],
+    ["beside", 740, 360],
+  ])(
+    "the question before a second card draws the red line in the window's foot, under its top line and %s greyed Cash, and leaves both answers pressable (%i×%i)",
+    async (place, width, height) => {
+      await pageAt(width, height);
+      onTestFinished(resetPage);
+      const el = await askedWith({ quiet: true }, "[data-quiet-pay-card]");
+      const line = await lineOf(el);
+      expect(text(line)).toBe(said());
+      const bar = root(el).querySelector("wt-foot-button-bar")!;
+      const foot = bar.shadowRoot!.querySelector("footer")!.getBoundingClientRect();
+      const cash = root(el).querySelector("[data-quiet-pay-cash]")!;
+      const [box, button] = [line.getBoundingClientRect(), cash.getBoundingClientRect()];
+      expect(box.top, "under the foot's top line").toBeGreaterThan(foot.top);
+      if (place === "beside") expect(box.right).toBeLessThan(button.left);
+      else expect([box.left, button.top - box.bottom]).toEqual([button.left, 12]);
+      for (const answer of answersOf(el))
+        expect(foot.top - answer.getBoundingClientRect().bottom, text(answer)).toBeGreaterThan(0);
+      expectPressable(el);
+    },
+  );
+
+  it.each([
+    [390, 844],
+    [1024, 768],
+    [740, 360],
+  ])(
+    "in the form at %i×%i, the question before a second card keeps the red line in the foot, and both answers can be scrolled clear of it",
+    async (width, height) => {
+      await pageAt(width, height);
+      onTestFinished(resetPage);
+      const el = await askedWith({}, "[data-pay-continue]");
+      const line = await lineOf(el);
+      expect(text(line)).toBe(said());
+
+      for (const answer of answersOf(el)) answer.scrollIntoView({ block: "nearest" });
+
+      expectPressable(el);
+      expect(line.getBoundingClientRect().bottom).toBeLessThanOrEqual(height);
+    },
+  );
+
+  it.each([
+    ["window", { quiet: true }, "[data-quiet-pay-card]"],
+    ["form", {}, "[data-pay-continue]"],
+  ] as const)(
+    "in the %s, Back on the question before a second card sends nothing, and the red line stays",
+    async (_, shown, send) => {
+      const el = await askedWith(shown, send);
+      const asked = capture<PayRequest>(el, "bill-pay-preview");
+      const confirmed = capture(el, "bill-pay-confirm");
+
+      await userEvent.click(root(el).querySelector("[data-pay-card-ask-back]")!);
+
+      await expect.poll(() => root(el).querySelector("[data-pay-card-ask]")).toBeNull();
+      expect(text(await lineOf(el))).toBe(said());
+      expect(asked).toEqual([]);
+      expect(confirmed).toEqual([]);
+    },
+  );
+
+  it.each([
+    ["a click", (words: string) => userEvent.click(page.getByText(words), { force: true })],
+    [
+      "a touch",
+      (_: string, choice: string) => commands.touchGesture({ at: `label:has(${choice}) span` }),
+    ],
+    ["the keyboard", () => userEvent.keyboard("{ArrowDown}")],
+  ])(
+    "in the form, %s on a greyed choice adds what failed to the refusal shown, and chooses nothing",
+    async (_, press) => {
+      onTestFinished(() => commands.parkTouch());
+      const el = await mount({ ...limited, refusal: { code: "declined" } });
+      const refused = actions(el).error;
+      expect(refused).not.toContain(said());
+      const before = methods(el);
+      root(el).querySelector<HTMLElement>('input[name="method"][value="card"]')!.focus();
+
+      await press(t("bill_pay.method_other_terminal"), 'input[name="method"][value="manual"]');
+
+      await expect.poll(() => actions(el).error).toBe(`${refused} ${said()}`);
+      expect(methods(el)).toEqual(before);
+    },
+  );
+
+  it("in the quiet window on a till with no reader, both ways are greyed, the red line says what failed, no Charge is offered, and a tap on either opens and sends nothing", async () => {
+    const el = await mount({ ...limited, quiet: true, cardReader: "none" });
+    const previews = capture(el, "bill-pay-preview");
+    const confirmed = capture(el, "bill-pay-confirm");
+    const ways = [...root(el).querySelectorAll<WtButton>(".quiet-pay-footer wt-button")];
+    expect(ways.map((way) => [text(way), way.unavailable, way.disabled])).toEqual([
+      [t("tender.card"), true, false],
+      [t("tender.cash"), true, false],
+    ]);
+    expect(text(await lineOf(el))).toBe(said());
+
+    for (const way of ways) {
+      way.click();
+      await el.updateComplete;
+    }
+
+    expect(root(el).querySelector("[data-cash-pay]")).toBeNull();
+    expect(field(el, "externalRef")).toBeNull();
+    expect(text(await lineOf(el))).toBe(said());
+    expect([...previews, ...confirmed]).toEqual([]);
+  });
+
+  it("once the box lists the card as in progress, its line and the bill's payments each keep 8 px from the ways to pay", async () => {
+    await pageAt(390, 844);
+    onTestFinished(resetPage);
+    const el = await mount({
+      quiet: true,
+      way: "whole",
+      cardReader: "sumup_cloud",
+      balance: balanceOf({ payments: [pendingCard], reserved: "20.00" }),
+    });
+    const box = (selector: string) => root(el).querySelector(selector)!.getBoundingClientRect();
+    const ways = box("[data-pay-way]");
+
+    expect(ways.top - box("[data-pay-reserved]").bottom).toBe(8);
+    expect(box("[data-pay-payments]").top - ways.bottom).toBe(8);
+  });
+
+  it.each(["cash", "manual"])(
+    "in the quiet window, a tap on greyed %s opens nothing, keeps the refusal shown, and adds what failed",
+    async (method) => {
+      const el = await mount({
+        quiet: true,
+        way: "whole",
+        readerUnanswered: true,
+        takesManualCard: true,
+        cardReader: "sumup_cloud",
+        refusal: { code: "declined" },
+      });
+      const button = root(el).querySelector<HTMLElementTagNameMap["wt-button"]>(
+        `[data-quiet-pay-${method}]`,
+      )!;
+      expect(button.unavailable).toBe(true);
+      expect(button.getAttribute("aria-description")).toBe(said());
+      const before = actions(el).error;
+      expect(before).not.toContain(said());
+
+      button.click();
+      await el.updateComplete;
+
+      expect(root(el).querySelector("[data-cash-pay]")).toBeNull();
+      expect(field(el, "externalRef")).toBeNull();
+      expect(actions(el).error).toBe(`${before} ${said()}`);
+    },
+  );
+
+  it.each(["cash", "manual"])(
+    "in the quiet window, a tap on greyed %s says what failed even when the amount typed is wrong",
+    async (method) => {
+      const el = await mount({
+        quiet: true,
+        way: "contribution",
+        amount: "20",
+        readerUnanswered: true,
+        takesManualCard: true,
+        cardReader: "sumup_cloud",
+        refusal: { code: "declined" },
+      });
+      await type(el, "amount", "0");
+      const before = actions(el).error;
+      expect(before).not.toContain(said());
+
+      root(el).querySelector<HTMLElement>(`[data-quiet-pay-${method}]`)!.click();
+      await el.updateComplete;
+
+      expect(actions(el).error).toBe(`${before} ${said()}`.trim());
+      expect(field(el, "amount")!.error).toBe("");
+    },
+  );
+
+  it("in the quiet window, a tap over a refusal that said only that the card had no answer says only what failed", async () => {
+    const el = await mount({
+      quiet: true,
+      way: "whole",
+      readerUnanswered: true,
+      cardReader: "sumup_cloud",
+      refusal: { code: "card_timeout" },
+    });
+    expect(actions(el).error).not.toBe(said());
+
+    root(el).querySelector<HTMLElement>("[data-quiet-pay-cash]")!.click();
+    await el.updateComplete;
+
+    expect(actions(el).error).toBe(said());
+  });
+});
+
 describe("till-bill-pay-dialog: on a device that does not take cash", () => {
   it("offers card only, says this device takes no cash, and asks for a card", async () => {
     const el = await mount({ way: "contribution", takesCash: false });
@@ -2743,7 +3167,7 @@ describe("till-bill-pay-dialog: on a handheld", () => {
       ["whole", "Toda la cuenta 120,00 €", true],
       ["share", "Dividir a partes iguales entre comensales", false],
       ["items", "Artículos elige los platos", false],
-      ["contribution", "Una cantidad escríbelo", false],
+      ["contribution", "Una cantidad escríbela", false],
     ]);
     expect(text(root(el).querySelector("[data-quiet-pay-card]"))).toBe("Cobrar 120,00 €");
     expect(text(root(el).querySelector("[data-quiet-pay-cash]"))).toBe("Efectivo");

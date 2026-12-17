@@ -4828,6 +4828,91 @@ describe("till-app: Find bill collects the rest of a printed bill", () => {
     },
   );
 
+  it.each([
+    ["is open", false],
+    ["was closed before the box answered", true],
+  ])(
+    "Find bill reads its list again once a part of a printed bill is paid in the Pay window it opened, which %s",
+    async (_, closed) => {
+      let answer!: () => void;
+      const answered = new Promise<BillPaymentResult>((resolve) => {
+        answer = () =>
+          resolve(
+            takenOf(
+              { applied: "10.00", tendered: "10.00", change: "0.00" },
+              { status: "placed", total: "30.00", received: "15.00", outstanding: "15.00" },
+            ),
+          );
+      });
+      const listBills = vi.fn().mockResolvedValue(listPage([printedRow("v-departed")]));
+      const el = await findAndOpen("v-departed", {
+        listBills,
+        getBillBalance: vi
+          .fn()
+          .mockResolvedValue(
+            balanceOf({ status: "placed", total: "30.00", received: "5.00", outstanding: "25.00" }),
+          ),
+        previewBillPayment: vi.fn().mockResolvedValue(cash("10.00", "0.00")),
+        takeBillPayment: vi.fn(() => answered),
+      });
+      await type(el, "amount", "10.00");
+      const before = listBills.mock.calls.length;
+      await takeCash(el, { tendered: "10" });
+      await expect.poll(() => dialog(el)!.busy).toBe(true);
+      if (closed) await closeBillPay(el);
+
+      answer();
+
+      if (!closed) await vi.waitFor(() => expect(dialog(el)?.taken).toBeTruthy());
+      await expect.poll(() => listBills.mock.calls.length).toBeGreaterThan(before);
+      expect(dialog(el) === null).toBe(closed);
+    },
+  );
+
+  it("Find bill reads its list again when a card for part of a printed bill is declined and the answer lists another payment received since", async () => {
+    const listBills = vi.fn().mockResolvedValue(listPage([printedRow("v-departed")]));
+    const owed = (received: string, outstanding: string) =>
+      ({ status: "placed", total: "30.00", received, outstanding }) as const;
+    const el = await findAndOpen("v-departed", {
+      getTill: vi.fn().mockResolvedValue({
+        ...till,
+        tipsEnabled: false,
+        cardProvider: "stripe_terminal",
+        capabilities: ["print-receipt", "integrated-card-payment"] as CapabilityFlag[],
+        activeReaders: [{ id: "r-1", name: "Terraza", provider: "stripe_terminal" }],
+        defaultReaderId: "r-1",
+      }),
+      getDeviceEquipment: vi
+        .fn()
+        .mockResolvedValue(equipmentWith(equipmentItem("r-1", "Terraza", { provider: "stripe" }))),
+      listBills,
+      getBillBalance: vi.fn().mockResolvedValue(balanceOf(owed("5.00", "25.00"))),
+      previewBillPayment: vi.fn().mockResolvedValue({
+        kind: "allocated",
+        applied: "10.00",
+        tip: "0.00",
+        charged: "10.00",
+        change: null,
+      }),
+      takeBillPayment: vi.fn().mockResolvedValue({
+        ...takenOf(
+          { method: "card", entry: "reader", applied: "10.00", change: null, state: "failed" },
+          owed("15.00", "15.00"),
+        ),
+        outcome: "declined",
+      }),
+    });
+    await type(el, "amount", "10.00");
+    const before = listBills.mock.calls.length;
+    await choosePayMethod(el, "card");
+    await takeBillPaymentFromDialog(el);
+
+    await expect
+      .poll(() => inDialog(el, "wt-form-actions")!.error)
+      .toBe(t("bill_pay.card_declined"));
+    await expect.poll(() => listBills.mock.calls.length).toBe(before + 1);
+  });
+
   it("Find bill shows the ticket when a read again finds its unanswered payment settled the bill", async () => {
     const placed = balanceOf({
       status: "placed",

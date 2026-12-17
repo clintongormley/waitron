@@ -467,6 +467,7 @@ describe("the submission id of a confirmation", () => {
     "bill.unsent_dishes",
     "bill.allocation_changed",
     "invoice.choice_changed",
+    "order.payment_in_flight",
   ])(
     "uses a fresh explicit payment after an initial %s refusal or a confirmed refusal of its unknown retry",
     (code) => {

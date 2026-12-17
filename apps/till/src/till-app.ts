@@ -204,7 +204,11 @@ import {
   foundPayView,
   type FoundBillError,
 } from "./state/found-bill-pay.js";
-import { type CardOutcomeMark, refusedCause, type ReaderAnswer } from "./state/presented-reader.js";
+import {
+  type CardOutcomeMark,
+  type ReaderAnswer,
+  readerUnansweredOn,
+} from "./state/presented-reader.js";
 import {
   CopiedBillQuestion,
   type CopiedBillSurface,
@@ -2304,10 +2308,12 @@ export class TillApp extends LitElement {
       shadowRoot: () => app.shadowRoot,
       handheldMode: () => app.handheldMode,
       activeTabId: () => app.activeTabId,
+      operatorSession: () => app.#operatorSession,
       partyBills: () => app.partyBills,
       paymentsOut: app.#paymentsOut,
       unansweredPayments: app.#unansweredPayments,
       unknownCardOutcome: app.#unknownCardOutcome,
+      redraw: () => app.requestUpdate(),
       get billPaying() {
         return app.billPaying;
       },
@@ -4614,6 +4620,7 @@ export class TillApp extends LitElement {
         });
         this.findBillError = undefined;
         this.findingBill = true;
+        this.#foundBillPay.opened(this.#unknownCardOutcome);
         return this.#navigation.openPay(row.workingOrderId, "counter");
       }
       if (partPaidTableBill(row)) {
@@ -4708,6 +4715,7 @@ export class TillApp extends LitElement {
     setSubmitting: (on) => (this.submitting = on),
     setWindowBusy: (on) => (this.findBillBusy = on),
     setWindowError: (error) => (this.findBillError = error),
+    redraw: () => this.requestUpdate(),
     holdRefusal: (billId) => this.#holdRefusal(billId),
     observation: () => this.#collectionObservation,
     session: () => this.#operatorSession,
@@ -4718,6 +4726,7 @@ export class TillApp extends LitElement {
     hasDraft: () => this.#draftSync !== undefined,
     flushDraft: () => this.#tableDraftFlow.flush(),
     collectionBill: () => this.collectionBill,
+    windowOpen: () => this.findingBill,
     send: (...args) => this.#sendWholePayment(...args),
     paid: (billId, result, invoiced, paid) => {
       this.#closeFoundPaid();
@@ -5319,6 +5328,7 @@ export class TillApp extends LitElement {
         .credited=${billNoticeText(open.credited)}
         .cardReader=${this.#cardReader()}
         .takesCash=${this.#takesCash()}
+        .readerUnanswered=${readerUnansweredOn(this.#unknownCardOutcome.get(open.billId), "window")}
         .receiptGuests=${open.surface === "table" ? defaultReceiptGuestCount(this.orderParty) : null}
         .handheld=${this.handheldMode}
         .notice=${this.nfcNotice}
@@ -5545,6 +5555,7 @@ export class TillApp extends LitElement {
       .billName=${view.billName}
       .takesCash=${this.#takesCash()}
       .readerOnly=${this.#readerOnly(open.billId)}
+      .readerUnanswered=${readerUnansweredOn(this.#unknownCardOutcome.get(open.billId), "pay")}
       .checkedAgain=${this.#unknownCardOutcome.get(open.billId)?.checkedAgain === true}
       .recordedLater=${this.#unknownCardOutcome.get(open.billId)?.recordedLater === true}
       .capabilities=${this.capabilities}
@@ -6568,7 +6579,7 @@ export class TillApp extends LitElement {
       paymentsPaused: () => this.#paymentsPaused(),
       goOn: (id, here) => this.#copiedBills.goOn(id, "table", here),
       openPay: (id) => this.#navigation.openPay(id, "table"),
-      opened: (id) => this.#foundBillPay.opened(id, this.#unknownCardOutcome),
+      opened: (id) => this.#foundBillPay.opened(this.#unknownCardOutcome, id),
       readForSheet: (idle) => this.#equipmentFlow.readForSheet(idle),
       sayBillPayments: (amount) => this.#sayBillPayments(amount, true),
       flushNote: () => this.#partyKitchenNote.flush(),
@@ -8010,6 +8021,7 @@ export class TillApp extends LitElement {
       ...(out === undefined ? {} : { ...out.shown, busy: true, refusal: { code: "sending" } }),
     };
     this.billPaying = open;
+    this.#payResults.noteListed(billId, open.balance?.payments);
     if (!refunding) this.#navigation.openPay(billId, open.surface);
     if (
       open.surface === "table" &&
@@ -8238,23 +8250,17 @@ export class TillApp extends LitElement {
       release();
     };
     const card = asked.pay.method === "card";
-    const markUnknown = (windowCause?: "reader" | "pending") => {
-      this.#unknownCardOutcome.set(key, {
-        ...this.#unknownCardOutcome.get(key),
-        fromWindow: true,
-        windowCause,
-      });
-      this.requestUpdate();
-    };
+    const reader = asked.card?.entry === "reader";
+    const sent = { submissionId: submission.request.submissionId, card, reader };
     const stripeReader = this.#cardReader() === "stripe_terminal";
     const readerStop: BillReaderStop | undefined =
-      asked.card?.entry === "reader" && this.#canStopReaderPayment()
-        ? { submissionId: submission.request.submissionId, signal: limit.signal, status: "ready" }
+      reader && this.#canStopReaderPayment()
+        ? { submissionId: sent.submissionId, signal: limit.signal, status: "ready" }
         : undefined;
     this.#paymentsOut.set(key, { dialogId: open.id, shown: submission.shown, readerStop });
     await this.#box.holdingReload(async () => {
       try {
-        const result = await this.#withReaderPayment(asked.card?.entry === "reader", () =>
+        const result = await this.#withReaderPayment(reader, () =>
           this.#box.resend(
             (signal) =>
               takePayment(api, open.billId, submission.shown.asked.choice, submission.request, {
@@ -8267,8 +8273,7 @@ export class TillApp extends LitElement {
             },
           ),
         );
-        if (card && result.outcome === "timeout") markUnknown("reader");
-        if (card && result.outcome === "pending") markUnknown("pending");
+        this.#payResults.noteAnswer(key, sent, result);
         const stopOutcome =
           result.payment.state === "failed" && NOT_CHARGED_OUTCOMES.has(result.outcome)
             ? await readerStop?.answer
@@ -8283,8 +8288,9 @@ export class TillApp extends LitElement {
         const notChecked =
           (keyed.request.submissionId === previous?.request.submissionId || noAnswer) &&
           READER_REFUSED_BEFORE_LOOKUP.has((error as { code?: unknown } | null)?.code);
-        if (card && (noAnswer || previous?.unconfirmed === true)) markUnknown(refusedCause(error));
         settle(error);
+        const unanswered = card && (noAnswer || previous?.unconfirmed === true);
+        this.#payResults.noteRefusal(key, sent, error, unanswered);
         await this.#paymentChecks.onBillPayRefused(
           open.id,
           notChecked ? { code: "not_checked" } : error,

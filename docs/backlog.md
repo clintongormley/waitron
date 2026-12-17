@@ -760,6 +760,11 @@ See [device equipment defaults](backlog/till.md#device-equipment-defaults-w100-1
 - **A SumUp API drift-detection suite** on a Virtual Solo in a sandbox merchant account — would have
   caught the #312 refund-unit bug. Needs a sandbox account and a CI secret.
 
+- **A part-payment card that got no answer, checked again after another device took the reader.** The
+  box refuses before it looks the card up, so Cash and Other card machine can stay greyed, and Defer
+  payment off, on the bill (left open by A1945).
+  [Detail](backlog/payments.md#a-part-payment-card-that-got-no-answer-checked-again-after-another-device-took-the-reader)
+
 - **Tap to pay restore** (bundle of 1, size M, needs the owner). [Detail](backlog/payments.md#bundle-tap-to-pay-restore)
 
 - **A793 — tips: who a tip belongs to, how it is shared out, and what payroll gets** — NOT

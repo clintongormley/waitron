@@ -63,11 +63,10 @@ import {
   type FixedReader,
 } from "../state/pay-equipment.js";
 
+import { barredLine, saysUnconfirmed, UNCONFIRMED, unavailableWhile } from "./unconfirmed-ways.js";
+
 type Method = "card" | "cash" | "manual";
 type Field = "tendered";
-
-const UNCONFIRMED = "deferred_close.payment_unconfirmed";
-const UNANSWERED_REFUSALS = new Set(["card_timeout", "sale.unconfirmed"]);
 
 export type PresentedPayDetail =
   | { method: "card"; readerId?: string; simulationOutcome?: SimulationOutcome }
@@ -167,6 +166,9 @@ export class TillPresentedPayDialog extends LitElement {
   @property({ type: Boolean }) checkedAgain = false;
   /** The box records that card by itself once its disk or clock is right. */
   @property({ type: Boolean }) recordedLater = false;
+  /** A reader card on this bill, from Pay or the bill-payment window, has no answer: Cash and Other
+   * card machine are greyed out. Without `readerOnly`, Charge sends a new card. */
+  @property({ type: Boolean }) readerUnanswered = false;
   @property({ attribute: false }) capabilities: readonly CapabilityFlag[] = [];
   get takesManualCard(): boolean {
     return this.capabilities.includes("hand-keyed-card-payment");
@@ -280,17 +282,14 @@ export class TillPresentedPayDialog extends LitElement {
   }
 
   #openCash(): void {
-    if (!this.open || this.busy || !this.takesCash || this.readerOnly) return;
+    if (!this.open || this.busy || !this.takesCash || this.#barred) return;
     this.#leave ??= leaveCoordinatorFor(this);
     this.#cash.open(this.#leave, "[data-quiet-pay-cash]");
   }
 
-  /** A tap on greyed-out Cash or Other card machine starts nothing and says that the payment could
-   * not be confirmed: in place of `card_timeout` or `sale.unconfirmed`, after any other refusal. */
   #unlessBarred(open: () => void): void {
-    if (!this.readerOnly) open();
-    else if (UNANSWERED_REFUSALS.has(this.shownRefusal?.code ?? "")) this.shownRefusal = null;
-    else this.tappedOver = this.shownRefusal;
+    if (this.#barred) this.tappedOver = this.shownRefusal;
+    else open();
   }
 
   #backFromCash(): void {
@@ -314,7 +313,7 @@ export class TillPresentedPayDialog extends LitElement {
   }
 
   #openManual(): void {
-    if (!this.open || this.busy || !this.takesManualCard || this.readerOnly) return;
+    if (!this.open || this.busy || !this.takesManualCard || this.#barred) return;
     this.otherCardMachineId = openingMachine(this.otherCardMachines, this.otherCardMachineVenue);
     this.#entry?.commit({ externalRef: "", otherCardMachineId: this.otherCardMachineId });
     this.manualOpen = true;
@@ -417,15 +416,14 @@ export class TillPresentedPayDialog extends LitElement {
   }
 
   #bottomMessage(): string {
-    const parts: string[] = [];
-    if (this.shownRefusal !== null && this.#refusalField() === null)
-      parts.push(refusalText(this.shownRefusal, this.#wording()));
-    if (this.#saysUnconfirmed()) parts.push(t(UNCONFIRMED));
-    return parts.join(" ");
+    const shown = this.shownRefusal;
+    const line =
+      shown === null || this.#refusalField() !== null ? "" : refusalText(shown, this.#wording());
+    return this.#barred ? barredLine(line, shown, this.tappedOver) : line;
   }
 
-  #saysUnconfirmed(): boolean {
-    return this.readerOnly && (this.shownRefusal === null || this.shownRefusal === this.tappedOver);
+  get #barred(): boolean {
+    return this.readerOnly || this.readerUnanswered;
   }
 
   #changed(field: Field): void {
@@ -455,7 +453,7 @@ export class TillPresentedPayDialog extends LitElement {
 
   #take(method: Method, simulationOutcome?: SimulationOutcome): void {
     if (!this.open || this.busy || this.confirmation !== undefined || this.#held(method)) return;
-    if (method === "card" ? !this.takesReaderCard : this.readerOnly) return;
+    if (method === "card" ? !this.takesReaderCard : this.#barred) return;
     const manual = method === "manual" ? this.#manualCard() : undefined;
     if (method === "manual" && (!this.takesManualCard || manual === undefined)) return;
     if (method === "cash" && !this.#cashCheck().ready) return;
@@ -615,11 +613,11 @@ export class TillPresentedPayDialog extends LitElement {
   #pay(): TemplateResult {
     const amount = this.#money(this.amount);
     const offered =
-      this.takesReaderCard || (!this.readerOnly && (this.takesCash || this.takesManualCard));
-    const barred = this.readerOnly ? { unavailable: t(UNCONFIRMED) } : {};
+      this.takesReaderCard || (!this.#barred && (this.takesCash || this.takesManualCard));
+    const barred = unavailableWhile(this.#barred);
     const noMethod = offered
       ? null
-      : t(this.readerOnly ? "card_reader.not_set_up" : "bill_pay.no_method");
+      : t(this.#barred ? "card_reader.not_set_up" : "bill_pay.no_method");
     const retry =
       (this.shownRefusal?.code === "declined" && !owedChanged(this.shownRefusal, this.amount)) ||
       (this.pendingSimulationOutcome !== undefined && !this.readerOnly);
@@ -707,7 +705,10 @@ export class TillPresentedPayDialog extends LitElement {
         ${t("deferred_close.title")}
       </wt-button>
       ${
-        offer.state !== "off" || (offer.reason === UNCONFIRMED && this.#saysUnconfirmed())
+        offer.state !== "off" ||
+        (offer.reason === UNCONFIRMED &&
+          this.#barred &&
+          saysUnconfirmed(this.shownRefusal, this.tappedOver))
           ? nothing
           : html`<p data-pay-deferred-reason>${reason}</p>`
       }`;

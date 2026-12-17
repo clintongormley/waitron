@@ -459,6 +459,19 @@ describe("till-presented-pay-dialog: in cash and on another machine", () => {
     expect(paid).toEqual([{ method: "cash", tendered: "70" }]);
   });
 
+  it("takes no cash once a reader card on the bill got no answer while Cash was open", async () => {
+    const el = await mount();
+    await pick(el, "cash");
+    await type(el, "tendered", "70");
+    const paid = capture<PresentedPayDetail>(el, "presented-pay");
+    el.readerUnanswered = true;
+    await el.updateComplete;
+
+    await pressCashFoot(el);
+
+    expect(paid).toEqual([]);
+  });
+
   it("takes exactly the bill in cash", async () => {
     const el = await mount({ capabilities: ["hand-keyed-card-payment"] });
     const paid = capture<PresentedPayDetail>(el, "presented-pay");
@@ -1227,6 +1240,25 @@ describe("till-presented-pay-dialog: while a card payment is unconfirmed", () =>
       expect(actions(el).error).toBe(said());
       expect(recovery(el)).toBeNull();
       expect(text(charge(el))).toBe(t("bill_pay.recheck"));
+    },
+  );
+
+  it.each(["cash", "manual"])(
+    "with only the bill-payment window's card unanswered, Charge stays Charge, and a tap on greyed %s opens nothing and says what failed",
+    async (method) => {
+      const el = await mount({ readerUnanswered: true });
+      const sent = capture<unknown>(el, "presented-pay");
+      expect(tender(el, method)!.unavailable).toBe(true);
+      expect(actions(el).error).toBe(said());
+
+      await pick(el, method);
+
+      expect(root(el).querySelector("[data-cash-pay]")).toBeNull();
+      expect(field(el, "externalRef")).toBeNull();
+      expect(sent).toEqual([]);
+      expect(actions(el).error).toBe(said());
+      expect(text(charge(el))).not.toBe(t("bill_pay.recheck"));
+      expect(charge(el).disabled).toBe(false);
     },
   );
 

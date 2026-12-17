@@ -67,8 +67,12 @@ export const quietPayStyles = css`
   }
 
   /* A refusal or notice keeps the ways' own gap from what follows it. */
-  .quiet-pay-controls > .pay-notice:not(:last-child) {
+  .quiet-pay-controls > :is(.pay-notice, [data-pay-reserved]):not(:last-child) {
     margin-block-end: var(--wt-space-2);
+  }
+
+  .quiet-pay-controls > .payments:not(:first-child) {
+    margin-block-start: var(--wt-space-2);
   }
 
   .quiet-pay-controls legend.help-anchor {
@@ -286,8 +290,9 @@ export function secondCardPay(
   equipment: TemplateResult,
   payments: TemplateResult | typeof nothing,
   question: TemplateResult,
+  message: TemplateResult,
   back: () => void,
-  cash: () => void,
+  cash: QuietTenderAction,
 ): TemplateResult {
   return quietPay({
     title: t("action.pay"),
@@ -299,7 +304,7 @@ export function secondCardPay(
     amount: charged ? formatMoney(charged, currentLocale()) : undefined,
     body: html`${payments}`,
     actions: html`${question}
-    ${pay.takesCash ? quietTenderActions("", pay.busy, false, { cash: { run: cash } }) : nothing}`,
+    ${pay.takesCash ? quietTenderActions("", pay.busy, false, { cash, message }) : nothing}`,
   });
 }
 
@@ -342,9 +347,13 @@ interface QuietTenderAction {
   run: () => void;
   disabled?: boolean;
   primary?: boolean;
-  /** Why the button is greyed out; it still answers a tap, so `run` must start nothing. */
+  /** Why the button is greyed out, whatever `disabled` says; it still answers a tap, so `run` must
+   * start nothing. */
   unavailable?: string;
 }
+
+const switchedOff = ({ disabled, unavailable }: QuietTenderAction): boolean =>
+  disabled === true && unavailable === undefined;
 
 export function quietTenderActions(
   amount: string,
@@ -373,7 +382,7 @@ export function quietTenderActions(
           slot=${manual.primary ? nothing : "link"}
           variant=${manual.primary ? "primary" : "ghost"}
           .loading=${busy && manual.primary === true}
-          .disabled=${busy || manual.disabled === true}
+          .disabled=${busy || switchedOff(manual)}
           .unavailable=${manual.unavailable !== undefined}
           aria-description=${manual.unavailable ?? nothing}
           @click=${manual.run}
@@ -405,7 +414,7 @@ export function quietTenderActions(
       : html`<wt-button
           data-quiet-pay-cash
           variant=${cash.primary ? "primary" : "secondary"}
-          .disabled=${busy || cash.disabled === true}
+          .disabled=${busy || switchedOff(cash)}
           .unavailable=${cash.unavailable !== undefined}
           aria-description=${cash.unavailable ?? nothing}
           @click=${cash.run}

@@ -53,7 +53,7 @@ import {
   vino,
   pressPayDish,
 } from "../test/bill-pay-app.js";
-import { takeCash } from "../test/cash-pay.js";
+import { cashScreen, takeCash } from "../test/cash-pay.js";
 import { deferred } from "../test/clock-app.js";
 import { liveReadFixture } from "../test/live-connection.js";
 import { daily } from "../test/set-menu-widgets.js";
@@ -1866,7 +1866,7 @@ describe("till-app: Pay for items by card reader, after no answer, and at the Co
     expect(formError(el)).toBe(t("bill_pay.card_declined"));
   });
 
-  it("a card still pending on a printed bill moves to the reopened bill, its outcome unknown there", async () => {
+  it("a card still pending on a printed bill stays with the dishes' own bill: on the reopened bill Defer payment is offered, and the next guest can pay cash", async () => {
     let paid = false;
     // The draft fixture serves wo-5, so it stands for the reopened bill.
     const reopened = balanceOf({ workingOrderId: "wo-5" });
@@ -1878,6 +1878,7 @@ describe("till-app: Pay for items by card reader, after no answer, and at the Co
         capabilities: [
           "print-receipt",
           "integrated-card-payment",
+          "take-cash",
           "close-deferred",
         ] as CapabilityFlag[],
         activeReaders: readers.map((reader) => ({ ...reader, provider: "stripe_terminal" })),
@@ -1924,10 +1925,11 @@ describe("till-app: Pay for items by card reader, after no answer, and at the Co
     expect(tableOrder(el).billBalance).toEqual(reopened);
     expect(dialog(el)!.balance).toEqual(reopened);
     expect(vi.mocked(api.getBillBalance).mock.calls.slice(balanceReads)).toEqual([]);
-    expect(dialog(el)!.deferredOffered).toEqual({
-      state: "off",
-      reason: "deferred_close.payment_unconfirmed",
-    });
+    expect(dialog(el)!.deferredOffered).toEqual({ state: "offered" });
+
+    await choosePayWay(el, "whole");
+    inDialog(el, "[data-quiet-pay-cash]")!.click();
+    await expect.poll(() => cashScreen(dialog(el)!)).not.toBeNull();
   });
 
   it("on a phone, a card pending on a printed bill then declined, its dishes kept on their own bill, shows that bill", async () => {

@@ -1,5 +1,10 @@
 import { wholeBillSendUnanswered, type TillApi } from "../api/client.js";
-import type { BillBalance, PayOutcome, TillSaleResult } from "../api/payments-api.js";
+import type {
+  BillBalance,
+  BillPaymentView,
+  PayOutcome,
+  TillSaleResult,
+} from "../api/payments-api.js";
 import type { StringKey } from "../i18n/strings.js";
 import { t } from "../i18n/t.js";
 import { PRESENTED_CARD_REFUSALS } from "../till-app-helpers.js";
@@ -69,8 +74,19 @@ export interface PresentedReaderHost {
   setCaptureWarning(warning: NonNullable<PayOutcome["captureWarning"]> | null): void;
 }
 
-/** A bill whose card outcome is unknown: Pay's card under `submissionId`, the bill-payment
- * window's card (`fromWindow`), or both; each with what the box last said of it. */
+/** A card from the bill-payment window with no answer, and what the box last said of it. */
+interface WindowCard {
+  submissionId: string;
+  /** It went to the reader; otherwise it was keyed by hand. */
+  reader: boolean;
+  cause?: Cause;
+  /** The box has listed it among the bill's payments, so it holds the card's amount until the card
+   * ends. Never taken back: a balance that does not list it may be an older one. */
+  listed?: true;
+}
+
+/** A bill's cards with no known outcome: Pay's under `submissionId`, with what the box last said of
+ * it, and the bill-payment window's, the last sent at the end. */
 export interface CardOutcomeMark {
   submissionId?: string;
   cause?: Cause;
@@ -78,80 +94,165 @@ export interface CardOutcomeMark {
   checkedAgain?: true;
   /** What the box last said of a charge: it records Pay's card once its disk or clock is right. */
   recordedLater?: true;
-  fromWindow?: true;
-  windowCause?: Cause;
+  window?: readonly WindowCard[];
 }
 
-/** What Find a bill's window says of a marked bill. When both cards are unanswered, Pay's decides. */
+/** Sets the bill's mark, or clears it when it holds no card. */
+export function setMark(
+  marks: Map<string, CardOutcomeMark>,
+  billId: string,
+  { window = [], ...pay }: CardOutcomeMark,
+): void {
+  if (window.length > 0) marks.set(billId, { ...pay, window });
+  else if (pay.submissionId !== undefined) marks.set(billId, pay);
+  else marks.delete(billId);
+}
+
+/** Whether a reader card on the bill, from Pay or the bill-payment window, has no answer, which
+ * greys out Cash and Other card machine on `screen`, so a card that may have been charged is not
+ * paid again another way. A card keyed by hand never does. In the window, nor does one of its own
+ * that the box has listed: the box holds its amount, so other guests may pay the rest any way
+ * (2026-09-26-bill-payments-design.md); Pay stays limited. */
+export function readerUnansweredOn(
+  mark: CardOutcomeMark | undefined,
+  screen: "pay" | "window",
+): boolean {
+  if (mark?.submissionId !== undefined) return true;
+  return (mark?.window ?? []).some((card) => card.reader && (screen === "pay" || !card.listed));
+}
+
+const othersIn = (mark: CardOutcomeMark | undefined, submissionId: string) =>
+  (mark?.window ?? []).filter((card) => card.submissionId !== submissionId);
+
+export function markWindowCard(
+  marks: Map<string, CardOutcomeMark>,
+  billId: string,
+  card: WindowCard,
+): void {
+  const mark = marks.get(billId);
+  const before = mark?.window?.find((sent) => sent.submissionId === card.submissionId);
+  const marked = before?.listed ? { ...card, listed: before.listed } : card;
+  setMark(marks, billId, { ...mark, window: [...othersIn(mark, card.submissionId), marked] });
+}
+
+/** Takes the bill-payment window's card out of the mark, answering whether the mark held it. */
+export function dropWindowCard(
+  marks: Map<string, CardOutcomeMark>,
+  billId: string,
+  submissionId: string,
+): boolean {
+  const mark = marks.get(billId);
+  const window = othersIn(mark, submissionId);
+  if (window.length === (mark?.window ?? []).length) return false;
+  setMark(marks, billId, { ...mark, window });
+  return true;
+}
+
+/** What Find a bill's window says of a marked bill: of Pay's card if unanswered, else of the last one
+ * the bill-payment window sent. */
 export function unansweredCard(mark: CardOutcomeMark): StringKey {
-  const cause = mark.submissionId === undefined ? mark.windowCause : mark.cause;
+  const cause = (mark.submissionId === undefined ? mark.window?.at(-1) : mark)?.cause;
   if (cause === "pending") return "deferred_close.payment_unconfirmed";
   return cause === "reader" ? "find_bill.reader_unanswered" : "sale.unconfirmed";
 }
 
-/** Pay sends a new submission only after the box shows no payment pending on the bill and still
- * owing what Pay showed (`TillApi.pay`'s `owed`), so any answer on Pay clears Pay's part of the
- * mark; the bill-payment window's part (`fromWindow`) is left. `pending` with no `submissionId`: the
- * box refused a new one because a payment is pending, which is said of the card Pay marked, if any. */
+/** Notes the outcome of Pay's card, known or not. Pay sends a new submission only after the box lists
+ * no payment pending on the bill (`TillApi.pay`), so a note about any submission but the one Pay
+ * marked, answered or not, ends every earlier card.
+ * `pending` with no `submissionId`: the box refused a new one because a payment is pending, which is
+ * said of the card Pay marked, if any. */
 export function noteCardOutcome(
   marks: Map<string, CardOutcomeMark>,
   billId: string,
   submissionId: string | undefined,
   unanswered: Unanswered | false,
 ): void {
-  const { checkedAgain, recordedLater, ...mark } = marks.get(billId) ?? {};
+  const mark = marks.get(billId);
   if (unanswered === "pending" && submissionId === undefined) {
-    if (mark.submissionId === undefined) return;
+    if (mark?.submissionId === undefined) return;
     submissionId = mark.submissionId;
   }
-  const resent = submissionId !== undefined && mark.submissionId === submissionId;
-  if (unanswered) {
-    const unsettled = unanswered === "pending" || unanswered === "charged";
-    const later =
-      unanswered === "recorded_later" || (resent && recordedLater && unanswered !== "charged");
-    marks.set(billId, {
-      ...mark,
-      submissionId,
-      cause: unanswered === "box" ? undefined : unanswered === "reader" ? "reader" : "pending",
-      ...(resent && (checkedAgain || unsettled) ? { checkedAgain: true } : {}),
-      ...(later ? { recordedLater: true } : {}),
-    });
-  } else if (mark.submissionId === undefined) return;
-  else if (mark.fromWindow)
-    marks.set(billId, { ...mark, submissionId: undefined, cause: undefined });
-  else marks.delete(billId);
+  const resent = submissionId !== undefined && mark?.submissionId === submissionId;
+  const window = resent ? mark?.window : undefined;
+  if (!unanswered) return setMark(marks, billId, { window });
+  const unsettled = unanswered === "pending" || unanswered === "charged";
+  const later =
+    unanswered === "recorded_later" || (resent && mark?.recordedLater && unanswered !== "charged");
+  setMark(marks, billId, {
+    submissionId,
+    cause: unanswered === "box" ? undefined : unanswered === "reader" ? "reader" : "pending",
+    ...(resent && (mark?.checkedAgain || unsettled) ? { checkedAgain: true } : {}),
+    ...(later ? { recordedLater: true } : {}),
+    window,
+  });
 }
 
-/** Pay over a bill, as {@link settleCardMark} needs it. */
+/** Pay over a bill, or Find a bill's window on one, as {@link settleCardMark} needs it. */
 export interface MarkedPay {
-  /** The same Pay is open and sending nothing. */
+  /** The same one is open and sending nothing. */
   idle(): boolean;
-  /** Brings Pay to what the box now says the bill owes, or closes it; false when it could not. */
+  /** Brings it to what the box now says the bill owes, or closes it; false when it could not. */
   reread(balance: BillBalance): Promise<boolean>;
   redraw(): void;
 }
 
-/** When Pay opens, gives back every way to pay if the box has ended Pay's unconfirmed card: it can
- * record or fail one by itself, or a manager can record its outcome in the dashboard. The card, or
- * another device since, may have changed what the bill owes, so Pay takes that in first. With no
- * answer the mark stays, and Check again still asks the box. */
+type ListedPayment = Pick<BillPaymentView, "submissionId" | "state">;
+
+/** The mark's cards that the box's `payments` list as ended. */
+function endedIn(mark: CardOutcomeMark | undefined, payments: readonly ListedPayment[]): string[] {
+  const cards = [mark?.submissionId, ...(mark?.window ?? []).map((card) => card.submissionId)];
+  return payments
+    .filter((sent) => sent.state !== "pending" && cards.includes(sent.submissionId))
+    .map((sent) => sent.submissionId);
+}
+
+/** Takes what the box's `payments` say of `billId`'s cards into its mark, answering whether it
+ * changed. A card they list as ended goes, and the client then sends a new card on the bill, not
+ * Pay's ended one again; any other of the window's cards that they list is marked `listed`. */
+export function noteListedPayments(
+  marks: Map<string, CardOutcomeMark>,
+  api: Pick<TillApi, "dropWholeBill">,
+  billId: string,
+  payments: readonly ListedPayment[],
+): boolean {
+  const ended = endedIn(marks.get(billId), payments);
+  for (const submissionId of ended) {
+    if (marks.get(billId)?.submissionId === submissionId) {
+      api.dropWholeBill(billId, submissionId);
+      noteCardOutcome(marks, billId, submissionId, false);
+    } else dropWindowCard(marks, billId, submissionId);
+  }
+  const ids = new Set(payments.map((sent) => sent.submissionId));
+  const isNew = (card: WindowCard) => !card.listed && ids.has(card.submissionId);
+  const mark = marks.get(billId);
+  if (!mark?.window?.some(isNew)) return ended.length > 0;
+  const window = mark.window.map((card) =>
+    isNew(card) ? { ...card, listed: true as const } : card,
+  );
+  setMark(marks, billId, { ...mark, window });
+  return true;
+}
+
+/** When Pay or Find a bill's window opens on a marked bill, takes out of the mark each unconfirmed
+ * card the box has ended; every way comes back once none is left. The box can record or fail one by
+ * itself, or a manager can record its outcome in the dashboard. The card, or another device since,
+ * may have changed what the bill owes, so what is open takes that in first. With no answer the mark
+ * stays. */
 export async function settleCardMark(
   marks: Map<string, CardOutcomeMark>,
   api: Pick<TillApi, "getBillBalance" | "dropWholeBill">,
   billId: string,
   pay: MarkedPay,
 ): Promise<void> {
-  const submissionId = marks.get(billId)?.submissionId;
-  if (submissionId === undefined) return;
+  if (!marks.has(billId)) return;
   const balance = await api.getBillBalance(billId).catch(() => undefined);
-  const state = balance?.payments.find((sent) => sent.submissionId === submissionId)?.state;
-  if (balance === undefined || state === undefined || state === "pending") return;
-  if (!pay.idle() || marks.get(billId)?.submissionId !== submissionId) return;
-  if (!(await pay.reread(balance))) return;
-  if (marks.get(billId)?.submissionId !== submissionId) return;
-  api.dropWholeBill(billId, submissionId);
-  noteCardOutcome(marks, billId, submissionId, false);
-  pay.redraw();
+  if (balance === undefined) return;
+  const { payments } = balance;
+  const pending = payments.filter((sent) => sent.state === "pending");
+  noteListedPayments(marks, api, billId, pending);
+  const ended = endedIn(marks.get(billId), payments).length > 0;
+  if (!ended || !pay.idle() || !(await pay.reread(balance))) return;
+  if (noteListedPayments(marks, api, billId, payments)) pay.redraw();
 }
 
 /** Pay's reader card for `billId`, sent by `send` for `owed`, the amount Pay showed, and answered on

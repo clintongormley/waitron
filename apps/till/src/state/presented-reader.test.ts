@@ -6,10 +6,13 @@ import { t } from "../i18n/t.js";
 import {
   answerReader,
   type CardOutcomeMark,
+  markWindowCard,
   type MarkedPay,
   noteCardOutcome,
   type PresentedReaderHost,
   type ReaderAnswer,
+  noteListedPayments,
+  readerUnansweredOn,
   settleCardMark,
   unansweredCard,
 } from "./presented-reader.js";
@@ -322,47 +325,53 @@ describe("answerReader", () => {
   });
 });
 
+/** The bill-payment window's card, sent to the reader, which did not answer. */
+const windowCard = { submissionId: "win-1", reader: true, cause: "reader" } as const;
+
 describe("noteCardOutcome", () => {
-  it("an answer to any submission clears a bill's unknown mark that carries a submission id", () => {
-    const marks = new Map<string, CardOutcomeMark>([["wo-2", { fromWindow: true }]]);
+  it.each([
+    ["its own answer", "sub-1"],
+    ["an answer to a later card from Pay", "sub-2"],
+    ["a bill found settled before a card was sent", undefined],
+  ])("%s ends Pay's unanswered card, and no other bill's", (_, answered) => {
+    const marks = new Map<string, CardOutcomeMark>();
     noteCardOutcome(marks, "wo-1", "sub-1", "box");
-    noteCardOutcome(marks, "wo-3", "sub-3", "box");
+    noteCardOutcome(marks, "wo-2", "sub-3", "box");
 
-    noteCardOutcome(marks, "wo-2", "sub-2", false);
-    expect([...marks]).toEqual([
-      ["wo-2", { fromWindow: true }],
-      ["wo-1", { submissionId: "sub-1" }],
-      ["wo-3", { submissionId: "sub-3" }],
-    ]);
+    noteCardOutcome(marks, "wo-1", answered, false);
 
-    noteCardOutcome(marks, "wo-1", "sub-2", false);
-    noteCardOutcome(marks, "wo-3", undefined, false);
-    expect([...marks]).toEqual([["wo-2", { fromWindow: true }]]);
+    expect([...marks]).toEqual([["wo-2", { submissionId: "sub-3" }]]);
   });
 
   it("an answer to the submission the mark carries, on a bill whose window card is also unknown, ends only Pay's part", () => {
     const marks = new Map<string, CardOutcomeMark>([
-      ["wo-1", { submissionId: "sub-1", fromWindow: true }],
+      ["wo-1", { submissionId: "sub-1", checkedAgain: true, window: [windowCard] }],
     ]);
 
     noteCardOutcome(marks, "wo-1", "sub-1", false);
 
-    expect([...marks]).toEqual([["wo-1", { fromWindow: true }]]);
+    expect([...marks]).toEqual([["wo-1", { window: [windowCard] }]]);
   });
 
-  it("an answer to a new submission ends Pay's part of the mark and keeps the window's", () => {
-    const marks = new Map<string, CardOutcomeMark>([
-      ["wo-1", { submissionId: "sub-1", fromWindow: true }],
-    ]);
+  it.each([
+    ["answered", false, undefined],
+    ["left unanswered", "box", { submissionId: "sub-2" }],
+  ] as const)(
+    "a new card from Pay, %s, ends every earlier card, which the box no longer lists as pending",
+    (_, unanswered, left) => {
+      const marks = new Map<string, CardOutcomeMark>([
+        ["wo-1", { submissionId: "sub-1", window: [windowCard] }],
+      ]);
 
-    noteCardOutcome(marks, "wo-1", "sub-2", false);
+      noteCardOutcome(marks, "wo-1", "sub-2", unanswered);
 
-    expect([...marks]).toEqual([["wo-1", { fromWindow: true }]]);
-  });
+      expect(marks.get("wo-1")).toEqual(left);
+    },
+  );
 
   it("a pending answer to Pay's card says only that it is pending, whatever left it unknown before", () => {
     const marks = new Map<string, CardOutcomeMark>([
-      ["wo-1", { submissionId: "sub-1", cause: "reader", fromWindow: true, windowCause: "reader" }],
+      ["wo-1", { submissionId: "sub-1", cause: "reader", window: [windowCard] }],
     ]);
 
     noteCardOutcome(marks, "wo-1", "sub-1", "pending");
@@ -371,9 +380,18 @@ describe("noteCardOutcome", () => {
       submissionId: "sub-1",
       cause: "pending",
       checkedAgain: true,
-      fromWindow: true,
-      windowCause: "reader",
+      window: [windowCard],
     });
+  });
+
+  it("no answer from the box to Pay's card sent again says no more that the reader did not answer, and leaves the window's card marked", () => {
+    const marks = new Map<string, CardOutcomeMark>([
+      ["wo-1", { submissionId: "sub-1", cause: "reader", window: [windowCard] }],
+    ]);
+
+    noteCardOutcome(marks, "wo-1", "sub-1", "box");
+
+    expect(marks.get("wo-1")).toEqual({ submissionId: "sub-1", window: [windowCard] });
   });
 
   it.each(["reader", "box", "pending"] as const)(
@@ -430,64 +448,26 @@ describe("noteCardOutcome", () => {
       checkedAgain: true,
     });
   });
-
-  it("Pay's card answered on a bill whose window card is unknown drops Pay's Check again", () => {
-    const marks = new Map<string, CardOutcomeMark>([
-      ["wo-1", { submissionId: "sub-1", checkedAgain: true, fromWindow: true }],
-    ]);
-
-    noteCardOutcome(marks, "wo-1", "sub-1", false);
-
-    expect([...marks]).toEqual([["wo-1", { fromWindow: true }]]);
-  });
-
-  it("Pay's card left unknown on a bill whose window card is unknown keeps the window's part", () => {
-    const marks = new Map<string, CardOutcomeMark>([["wo-1", { fromWindow: true }]]);
-
-    noteCardOutcome(marks, "wo-1", "sub-1", "box");
-
-    expect([...marks]).toEqual([["wo-1", { submissionId: "sub-1", fromWindow: true }]]);
-  });
 });
 
 describe("unansweredCard", () => {
+  const keyed = { submissionId: "win-2", reader: false };
   it.each([
     [{ submissionId: "sub-1", cause: "reader" }, "find_bill.reader_unanswered"],
     [{ submissionId: "sub-1" }, "sale.unconfirmed"],
-    [{ submissionId: "sub-1", fromWindow: true, windowCause: "reader" }, "sale.unconfirmed"],
-    [{ submissionId: "sub-1", cause: "reader", fromWindow: true }, "find_bill.reader_unanswered"],
-    [{ fromWindow: true, windowCause: "reader" }, "find_bill.reader_unanswered"],
-    [{ fromWindow: true }, "sale.unconfirmed"],
+    [{ submissionId: "sub-1", window: [windowCard] }, "sale.unconfirmed"],
+    [{ submissionId: "sub-1", cause: "reader", window: [keyed] }, "find_bill.reader_unanswered"],
+    [{ window: [windowCard] }, "find_bill.reader_unanswered"],
+    [{ window: [keyed] }, "sale.unconfirmed"],
+    [{ window: [windowCard, keyed] }, "sale.unconfirmed"],
     [{ submissionId: "sub-1", cause: "pending" }, "deferred_close.payment_unconfirmed"],
     [
-      { submissionId: "sub-1", cause: "pending", fromWindow: true, windowCause: "reader" },
+      { submissionId: "sub-1", cause: "pending", window: [windowCard] },
       "deferred_close.payment_unconfirmed",
     ],
-    [{ fromWindow: true, windowCause: "pending" }, "deferred_close.payment_unconfirmed"],
+    [{ window: [{ ...windowCard, cause: "pending" }] }, "deferred_close.payment_unconfirmed"],
   ] satisfies [CardOutcomeMark, string][])("says for %j: %s", (mark, said) => {
     expect(unansweredCard(mark)).toBe(said);
-  });
-
-  it("follows each part of the mark as Pay's card is left unanswered by the reader, then by the box, then answered", () => {
-    const marks = new Map<string, CardOutcomeMark>([
-      ["wo-1", { fromWindow: true, windowCause: "reader" }],
-    ]);
-
-    noteCardOutcome(marks, "wo-1", "sub-1", "reader");
-    expect(marks.get("wo-1")).toEqual({
-      submissionId: "sub-1",
-      cause: "reader",
-      fromWindow: true,
-      windowCause: "reader",
-    });
-    noteCardOutcome(marks, "wo-1", "sub-1", "box");
-    expect(marks.get("wo-1")).toEqual({
-      submissionId: "sub-1",
-      fromWindow: true,
-      windowCause: "reader",
-    });
-    noteCardOutcome(marks, "wo-1", "sub-1", false);
-    expect(marks.get("wo-1")).toEqual({ fromWindow: true, windowCause: "reader" });
   });
 });
 
@@ -515,7 +495,7 @@ describe("Check again refused because a payment is in progress on the bill", () 
 
   it("marks no bill whose card Pay did not leave unconfirmed", async () => {
     expect(await inFlight(new Map())).toBeUndefined();
-    const window = { fromWindow: true } as const;
+    const window = { window: [windowCard] };
     expect(await inFlight(new Map([["wo-1", window]]))).toEqual(window);
   });
 });
@@ -547,9 +527,9 @@ describe("settleCardMark", () => {
     return { dropWholeBill, pay };
   }
 
-  it("asks nothing for a bill on which Pay's card is not unconfirmed", async () => {
+  it("asks nothing for a bill with no card unconfirmed", async () => {
     const read = balanceWith("received");
-    await settle(new Map([["wo-1", { fromWindow: true }]]), read);
+    await settle(new Map(), read);
     expect(read).not.toHaveBeenCalled();
   });
 
@@ -601,6 +581,70 @@ describe("settleCardMark", () => {
     },
   );
 
+  const windowPart = { window: [windowCard] };
+  const listing = (...payments: [string, string][]) =>
+    vi.fn().mockResolvedValue({
+      status: "placed",
+      payments: payments.map(([submissionId, state]) => ({ submissionId, state })),
+    });
+
+  it.each([
+    ["the window's card, the only one", windowPart, [["win-1", "failed"]], undefined, []],
+    [
+      "the window's card, keyed by hand",
+      { window: [{ submissionId: "win-1", reader: false }] },
+      [["win-1", "received"]],
+      undefined,
+      [],
+    ],
+    [
+      "the window's card, with Pay's pending",
+      { ...windowPart, submissionId: "sub-1" },
+      [
+        ["win-1", "declined"],
+        ["sub-1", "pending"],
+      ],
+      { submissionId: "sub-1" },
+      [],
+    ],
+    [
+      "Pay's card, with the window's pending",
+      { ...windowPart, submissionId: "sub-1" },
+      [
+        ["win-1", "pending"],
+        ["sub-1", "failed"],
+      ],
+      { window: [{ ...windowCard, listed: true }] },
+      [["wo-1", "sub-1"]],
+    ],
+    [
+      "both cards",
+      { ...windowPart, submissionId: "sub-1" },
+      [
+        ["win-1", "failed"],
+        ["sub-1", "failed"],
+      ],
+      undefined,
+      [["wo-1", "sub-1"]],
+    ],
+  ] as [string, CardOutcomeMark, [string, string][], CardOutcomeMark | undefined, string[][]][])(
+    "a box that ended %s frees that card and keeps the other",
+    async (_, mark, payments, left, dropped) => {
+      const marks = new Map([["wo-1", mark]]);
+      const { dropWholeBill, pay } = await settle(marks, listing(...payments));
+      expect(marks.get("wo-1")).toEqual(left);
+      expect(dropWholeBill.mock.calls).toEqual(dropped);
+      expect(pay.redraw).toHaveBeenCalledOnce();
+    },
+  );
+
+  it("keeps a window's card still pending, as one the box has listed, and does not read the bill again", async () => {
+    const marks = new Map<string, CardOutcomeMark>([["wo-1", windowPart]]);
+    const { pay } = await settle(marks, listing(["win-1", "pending"]));
+    expect(marks.get("wo-1")).toEqual({ window: [{ ...windowCard, listed: true }] });
+    expect(pay.reread).not.toHaveBeenCalled();
+  });
+
   it("leaves a newer card's mark alone", async () => {
     const marks = marked();
     const newer = { submissionId: "sub-2" };
@@ -611,5 +655,83 @@ describe("settleCardMark", () => {
     const { dropWholeBill } = await settle(marks, read);
     expect(marks.get("wo-1")).toBe(newer);
     expect(dropWholeBill).not.toHaveBeenCalled();
+  });
+});
+
+describe("readerUnansweredOn", () => {
+  const second = { ...windowCard, submissionId: "win-2" };
+  const keyed = { submissionId: "win-3", reader: false };
+  const listed = { ...windowCard, listed: true } as const;
+
+  it.each([
+    ["no card unanswered", undefined, false, false],
+    ["Pay's reader card unanswered", { submissionId: "pay-1" }, true, true],
+    ["the window's reader card unanswered", { window: [windowCard] }, true, true],
+    ["the window's hand-keyed card unanswered", { window: [keyed] }, false, false],
+    [
+      "the window's reader card unanswered but listed by the box",
+      { window: [listed] },
+      true,
+      false,
+    ],
+    ["two window cards on two readers, one listed", { window: [listed, second] }, true, true],
+    [
+      "the window's card listed, with Pay's unanswered",
+      { submissionId: "pay-1", window: [listed] },
+      true,
+      true,
+    ],
+  ])("with %s", (_, mark, onPay, inWindow) => {
+    expect(readerUnansweredOn(mark, "pay")).toBe(onPay);
+    expect(readerUnansweredOn(mark, "window")).toBe(inWindow);
+  });
+});
+
+describe("the bill-payment window's cards", () => {
+  const ended = (submissionId: string) => [{ submissionId, state: "failed" as const }];
+  const api = { dropWholeBill: vi.fn() };
+
+  it.each([
+    ["a card keyed by hand that the box does not answer", false],
+    ["a card on another reader that it does not answer either", true],
+  ])("an unanswered reader card still limits Pay after %s, until its own end", (_, reader) => {
+    const marks = new Map<string, CardOutcomeMark>();
+    markWindowCard(marks, "wo-1", windowCard);
+    markWindowCard(marks, "wo-1", { submissionId: "win-2", reader });
+
+    noteListedPayments(marks, api, "wo-1", ended("win-2"));
+    expect(marks.get("wo-1")).toEqual({ window: [windowCard] });
+    expect(readerUnansweredOn(marks.get("wo-1"), "pay")).toBe(true);
+
+    noteListedPayments(marks, api, "wo-1", ended("win-1"));
+    expect(marks.has("wo-1")).toBe(false);
+    expect(api.dropWholeBill).not.toHaveBeenCalled();
+  });
+
+  it("a card the box has listed stays listed, its place among the window's kept, when a later list lacks it and when it is left unanswered again", () => {
+    const keyed = { submissionId: "win-2", reader: false };
+    const marks = new Map<string, CardOutcomeMark>([["wo-1", { window: [windowCard, keyed] }]]);
+    const pending = [{ submissionId: "win-1", state: "pending" as const }];
+
+    expect(noteListedPayments(marks, api, "wo-1", pending)).toBe(true);
+    expect(marks.get("wo-1")).toEqual({ window: [{ ...windowCard, listed: true }, keyed] });
+    expect(noteListedPayments(marks, api, "wo-1", pending)).toBe(false);
+    expect(noteListedPayments(marks, api, "wo-1", [])).toBe(false);
+
+    markWindowCard(marks, "wo-1", { ...windowCard, cause: "pending" });
+    expect(marks.get("wo-1")).toEqual({
+      window: [keyed, { ...windowCard, cause: "pending", listed: true }],
+    });
+  });
+
+  it("the same card left unanswered again keeps only what the box last said of it, beside Pay's", () => {
+    const marks = new Map<string, CardOutcomeMark>([["wo-1", { submissionId: "pay-1" }]]);
+    markWindowCard(marks, "wo-1", windowCard);
+    markWindowCard(marks, "wo-1", { ...windowCard, cause: "pending" });
+
+    expect(marks.get("wo-1")).toEqual({
+      submissionId: "pay-1",
+      window: [{ ...windowCard, cause: "pending" }],
+    });
   });
 });
