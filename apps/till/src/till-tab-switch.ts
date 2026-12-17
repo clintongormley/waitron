@@ -71,7 +71,8 @@ export async function restoreTabPage(
   const counter = host.renderRoot.querySelector("till-counter-screen");
   if (counter?.wide && read("till-pane") === "menu")
     navigation.writeUrl({ "till-pane": counter.counterFloor ? "basket" : null }, true);
-  counter?.restorePane(read("till-pane"));
+  if (counter?.restorePane(read("till-pane")) === false)
+    navigation.writeUrl({ "till-pane": null }, true);
 }
 
 /** Whether the floor or the Counter, an order being collected there included, is the page shown,

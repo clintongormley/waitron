@@ -1711,6 +1711,7 @@ export const en = {
   "seat.name_placeholder": "Name of the party",
   // Table-ordering screen
   "table.title": "Table order",
+  "counter.dishes_failed": "The dishes could not be loaded.",
   "table.sent_title": "Sent",
   "table.done_courses": "Done",
   "table.course_served_at": "Served {time}",
@@ -4790,6 +4791,7 @@ export const es: Record<StringKey, string> = {
   "seat.optional": "(opcional)",
   "seat.name_placeholder": "Nombre del grupo",
   "table.title": "Pedido",
+  "counter.dishes_failed": "No se pudieron cargar los platos.",
   "table.sent_title": "Enviado",
   "table.done_courses": "Servidos",
   "table.course_served_at": "Servido {time}",

@@ -110,9 +110,11 @@ it("opens a paid order from the row space beside its amount", async () => {
   const list = el.shadowRoot!.querySelector("till-counter-waiting")!;
   await list.updateComplete;
   const row = list.shadowRoot!.querySelector(".order")!;
+  const opened: unknown[] = [];
+  el.addEventListener("open-paid-order", (event) => opened.push((event as CustomEvent).detail));
   const bounds = row.getBoundingClientRect();
   await userEvent.click(row, { position: { x: bounds.width - 6, y: 3 } });
-  expect(row.querySelector(".order-preview")!.checkVisibility()).toBe(true);
+  expect(opened).toEqual([{ id: paidNotHandedOver.id }]);
 });
 
 it("keeps the amount and elapsed time inside the phone list when the dishes and name are long", async () => {
@@ -122,6 +124,7 @@ it("keeps the amount and elapsed time inside the phone list when the dishes and 
     waiting: [
       {
         ...paidNotHandedOver,
+        closedDeferred: true,
         label: "Alex Morgan Smith Jones, covered garden terrace",
         items: [
           {
@@ -156,7 +159,7 @@ it("keeps the amount and elapsed time inside the phone list when the dishes and 
   await userEvent.click(summary);
   await list.updateComplete;
   expect(summary.querySelector(".dishes")).toBeNull();
-  expect(summary.querySelector(".elapsed")?.textContent).toBe("2 min");
+  expect(summary.querySelector(".elapsed")?.textContent).toBe("not paid · 2 min");
   expect(row.querySelector(".meta")?.textContent).toContain("€125.95");
 });
 
@@ -192,7 +195,7 @@ it("keeps former order numbers away from the move and Pay controls in a till col
 });
 
 it.each(["en-GB", "es-ES"])(
-  "on a 390 px phone in %s, an opened Counter order's three buttons sit in one row",
+  "on a 390 px phone in %s, a deferred Counter order's three buttons sit in one row",
   async (locale) => {
     setLocale(locale);
     await pageAt(390, 844);
@@ -202,7 +205,7 @@ it.each(["en-GB", "es-ES"])(
       menus: servedMenus([{ id: "lunch", name: "Lunch", isDefault: true, versionId: "v1" }], []),
       counterFloor: true,
       selectedServiceZoneId: "zone-counter",
-      counterWaiting: [paidNotHandedOver],
+      counterWaiting: [{ ...paidNotHandedOver, closedDeferred: true }],
       canEditKitchenNote: true,
       canMoveStation: true,
     });
@@ -234,7 +237,7 @@ it.each(["en-GB", "es-ES"])(
   },
 );
 
-it("on a 390 px phone, an opened Counter order's items start on its 16 px text column and its highlight covers them", async () => {
+it("on a 390 px phone, a deferred Counter order's items start on its 16 px text column and its highlight covers them", async () => {
   await pageAt(390, 844);
   const { el } = await mountWidget<TillCounterScreen>("till-counter-screen", {
     store: new WorkingOrderStore(),
@@ -243,7 +246,7 @@ it("on a 390 px phone, an opened Counter order's items start on its 16 px text c
     counterFloor: true,
     selectedServiceZoneId: "zone-counter",
     counterWaiting: [
-      paidNotHandedOver,
+      { ...paidNotHandedOver, closedDeferred: true },
       { ...paidNotHandedOver, id: "waiting-437", orderNumber: 437 },
     ],
     canEditKitchenNote: true,

@@ -191,7 +191,7 @@ it("marks only this Counter's Preparing orders as they cross their kitchen deadl
 it("A1891 opening an order in one Counter list closes the order open in the other", async () => {
   const { el } = await mountWidget<TillCounterFloor>("till-counter-floor", {
     zoneId: "zone-counter",
-    waiting: [open, ready],
+    waiting: [open, ready].map((row) => ({ ...row, closedDeferred: true })),
   });
   const lists = [...el.shadowRoot!.querySelectorAll<LitElement>("till-counter-waiting")];
   expect(lists).toHaveLength(2);
@@ -283,10 +283,10 @@ it("finishes an already chosen move when the order becomes Ready during the tabl
   expect(moves).toEqual([expect.objectContaining({ orderId: preparing.id, tableId: table.id })]);
 });
 
-it("keeps a focused paid preview open when another order becomes Ready", async () => {
+it("keeps a focused deferred preview open when another order becomes Ready", async () => {
   const { el } = await mountWidget<TillCounterFloor>("till-counter-floor", {
     zoneId: "zone-counter",
-    waiting: [ready],
+    waiting: [{ ...ready, closedDeferred: true }],
   });
   const list = el.shadowRoot!.querySelector("till-counter-waiting")!;
   await list.updateComplete;
@@ -296,7 +296,7 @@ it("keeps a focused paid preview open when another order becomes Ready", async (
   expect(list.shadowRoot!.activeElement).toBe(summary);
 
   el.waiting = [
-    ready,
+    { ...ready, closedDeferred: true },
     { ...ready, id: "newly-ready", orderNumber: 440, readyAt: "2026-12-05T10:08:00.000Z" },
   ];
   await el.updateComplete;

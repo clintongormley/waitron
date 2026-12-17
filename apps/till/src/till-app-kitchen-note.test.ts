@@ -1470,7 +1470,7 @@ it("refreshes stale counter lines before the next note edit uses their revision"
   expect(basket(el).store.kitchenNote).toBe("Fresh edit");
 });
 
-it("opens the Waiting note from its real row action and returns focus after Cancel", async () => {
+it("opens the paid order’s kitchen note from its menu and returns focus after Cancel", async () => {
   const el = await mounted(
     {
       getTill: vi.fn().mockResolvedValue({
@@ -1489,9 +1489,10 @@ it("opens the Waiting note from its real row action and returns focus after Canc
     list.orders.some((order) => order.id === waitingOrder.id),
   )!;
   await userEvent.click(waiting.shadowRoot!.querySelector("button.summary")!);
-  const button = waiting.shadowRoot!.querySelector<HTMLElement>("[data-waiting-kitchen-note]");
-  expect(button).not.toBeNull();
-  await userEvent.click(page.elementLocator(button!));
+  const menu = counter(el).shadowRoot!.querySelector("wt-row-actions")!;
+  const button = menu.shadowRoot!.querySelector("button")!;
+  await userEvent.click(button);
+  await userEvent.click(menu.querySelector('[data-action="kitchen-note"]')!);
   await flush(el);
   const h = waitingEditor(el)!;
   expect(h.shadowRoot!.querySelector("wt-dialog")?.open).toBe(true);
@@ -1505,7 +1506,7 @@ it("opens the Waiting note from its real row action and returns focus after Canc
   await closed;
   await flush(el);
   expect(waitingEditor(el)).toBeNull();
-  expect(button!.shadowRoot!.activeElement).toBe(button!.shadowRoot!.querySelector("button"));
+  expect(menu.shadowRoot!.activeElement).toBe(button);
 });
 
 it("edits the kitchen note on an unpaid Preparing order while payments wait for the box's time", async () => {

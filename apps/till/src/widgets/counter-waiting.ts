@@ -127,13 +127,17 @@ export class TillCounterWaiting extends LitElement {
     </div>`;
     return counterFloorRow(order, this.now, {
       label,
-      open: pay ? () => payOrder(true) : () => this.#togglePreview(order.id),
+      open: pay
+        ? () => payOrder(true)
+        : order.closedDeferred
+          ? () => this.#togglePreview(order.id)
+          : () => this.#emit("open-paid-order", { id: order.id }),
       ...(this.ready
         ? {
             action: pay ? counterListPayButton(order.total, scope, () => payOrder()) : handOver,
           }
         : { amount: order.total, unpaid: pay || order.closedDeferred }),
-      ...(pay
+      ...(!order.closedDeferred
         ? {}
         : { preview: { expanded, content: html`${orderPreview(order.items)}${actions}` } }),
       preparationTiming: this.ready ? undefined : order.preparationTiming,

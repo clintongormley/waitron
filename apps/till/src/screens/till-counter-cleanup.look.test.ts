@@ -432,7 +432,7 @@ for (const kind of ["counter", "table"] as const)
             screen.selectedServiceZoneId = "counter";
             screen.counterFloor = true;
             screen.heldOrders = [{ ...parked, zoneId: "counter" }];
-            screen.counterWaiting = [{ ...waiting, zoneId: "counter" }];
+            screen.counterWaiting = [{ ...waiting, closedDeferred: true, zoneId: "counter" }];
             await screen.updateComplete;
             const floor = screen.shadowRoot!.querySelector("till-counter-floor")!;
             await floor.updateComplete;

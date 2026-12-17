@@ -109,11 +109,20 @@ function cells(
   more: readonly (TemplateResult | string)[],
   note = dish.note,
 ) {
+  return sentCells(dish.name, sentDishText(dish, quantity), more, note, marks);
+}
+
+export function sentCells(
+  name: string,
+  label: string,
+  more: readonly (TemplateResult | string)[],
+  note?: string | null,
+  marks: TemplateResult | typeof nothing = nothing,
+) {
   return html`<span class="row-text"
     ><span class="row-name"
-      ><span class="product-name" lang=${currentContentLanguages().defaultLanguage}
-        >${dish.name}</span
-      >${rowAmount(dish.name, sentDishText(dish, quantity))}${marks}</span
+      ><span class="product-name" lang=${currentContentLanguages().defaultLanguage}>${name}</span
+      >${rowAmount(name, label)}${marks}</span
     >${rowMore(more)}${rowNote(note)}</span
   >`;
 }

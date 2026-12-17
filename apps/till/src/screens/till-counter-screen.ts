@@ -68,6 +68,7 @@ import { limited, TABLE_REQUEST_LIMIT_MS } from "../state/draft-sync.js";
 import { owedReader } from "../state/counter-owed.js";
 import type { TillApi } from "../api/client.js";
 import type { TillLiveConnection } from "../api/live-connection.js";
+import { CounterPaidOrder } from "./counter-paid-order.js";
 import { counterFloorView } from "./counter-floor-view.js";
 import { counterLastAddedView } from "./counter-last-added-view.js";
 import type { CounterWaitingOrder, HeldOrderSummary, OrderFlow } from "../api/orders-api.js";
@@ -115,6 +116,7 @@ export class TillCounterScreen extends LitElement {
     });
   }
 
+  readonly #paidOrder = new CounterPaidOrder(this);
   readonly #band: KeyboardBand;
   readonly #refusals: RefusalFoot;
 
@@ -142,11 +144,9 @@ export class TillCounterScreen extends LitElement {
   #customItemPin?: CustomItemApproval["override"];
   /** Set while {@link askCustomItemApproval} waits: a right PIN goes to the store, not a window. */
   #basketAsk?: { prompt: StringKey; answer: (approved: boolean) => void };
-  /** The area's takeaway VAT rates, which the custom item window offers on a takeaway order. */
   @property({ attribute: false }) takeawayVatRates: readonly string[] = [];
   @state() private customItemOpen = false;
   @state() private customItemRefusal = "";
-  /** A pay, place or hold of {@link store}'s order is out; see the basket's own. */
   @property({ type: Boolean }) orderInFlight = false;
   @property({ attribute: false }) products: TillProduct[] = [];
   @property({ attribute: false }) menus: TillZoneMenu[] = [];
@@ -159,7 +159,6 @@ export class TillCounterScreen extends LitElement {
     keepOpen: null,
   };
   @property() zoneName = "";
-  /** Owned by the app; a switcher pick bubbles up as `menu-selected` for it to update. */
   @property() selectedMenuId = "";
   @property({ type: Boolean }) menuSelectionRequired = false;
   @property({ attribute: false }) serviceZones: ServiceZoneSummary[] = [];
@@ -172,7 +171,6 @@ export class TillCounterScreen extends LitElement {
   @state() private floorBasket = false;
   @state() private menuOpen = false;
   @state() private weigher: Element | null = null;
-  /** Side by side from the table order's width of screen, so the two switch together. */
   @property({ type: Boolean, reflect: true }) wide = false;
   @property({ attribute: false }) heldOrders: HeldOrderSummary[] = [];
   @property({ attribute: false }) counterWaiting: CounterWaitingOrder[] = [];
@@ -202,9 +200,7 @@ export class TillCounterScreen extends LitElement {
   @property({ attribute: false }) sendingTender: "cash" | "card" | "pay" | null = null;
   /** Holds payment: a basket line must be resolved first, or the retrieved order has a payment on it. */
   @property({ type: Boolean }) payHeld = false;
-  /** Outstanding amount offered through the bill-payment flow. */
   @property() payRest: string | null = null;
-  /** The retrieved order's bill balance, undefined while reading it. */
   @property({ attribute: false }) overpaidBalance: BillBalance | null | undefined = null;
   @property({ type: Boolean }) overpaidBusy = false;
   @property({ attribute: false }) refundOutcome?: string;
@@ -335,6 +331,7 @@ export class TillCounterScreen extends LitElement {
 
   override willUpdate(changed: PropertyValues<this>): void {
     if (changed.has("counterFloor") || changed.has("selectedServiceZoneId")) {
+      if (this.#paidOrder.order) this.#paidOrder.back();
       this.floorBasket = false;
       this.#undo.end();
     }
@@ -348,7 +345,8 @@ export class TillCounterScreen extends LitElement {
     const reopened = this.store.persisted && !this.orderInFlight;
     if (this.counterFloor && !this.floorBasket && reopened && parksOnLeave(this))
       this.#openBasket();
-    const list = this.#showsQueue();
+    this.#paidOrder.sync();
+    const list = this.#showsQueue() && !this.#paidOrder.order;
     const live = !this.paidPane && !list;
     const listChanged = list !== this.hasAttribute("data-counter-floor");
     const liveChanged = live !== this.hasAttribute("data-live-ticket");
@@ -956,10 +954,11 @@ export class TillCounterScreen extends LitElement {
     this.floorBasket = false;
   }
 
-  restorePane(pane: string | null): void {
+  restorePane(pane: string | null) {
     const menu = pane === "menu" && !this.wide;
     if (this.menuOpen !== menu) void this.#showMenu(menu, true);
     this.floorBasket = pane === "basket" || menu;
+    return this.#paidOrder.restore(pane);
   }
 
   readonly backToCounter = () => leaveCounterBasket(this);
@@ -978,7 +977,8 @@ export class TillCounterScreen extends LitElement {
 
   override render() {
     if (this.#showsQueue()) {
-      return counterFloorView(this, () => this.#openBasket());
+      const paid = this.#paidOrder.render(this.#refusals.lines);
+      return paid ?? counterFloorView(this, () => this.#openBasket());
     }
     return html`<div
       class="screen"

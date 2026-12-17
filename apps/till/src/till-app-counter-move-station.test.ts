@@ -156,6 +156,7 @@ function stubApi(overrides: Record<string, unknown> = {}): TillApi {
     })),
     getStationQueue: vi.fn().mockResolvedValue({ items: [], notices: [] }),
     logout: vi.fn().mockResolvedValue(undefined),
+    getTabLines: vi.fn(async () => ({ settled: true, lines: [sentDish("line-1", 1)] })),
     ...waitingServer(),
     ...overrides,
   } as unknown as TillApi;
@@ -181,10 +182,10 @@ const waitingList = (el: TillApp) =>
       .shadowRoot!.querySelector("till-counter-floor")!
       .shadowRoot!.querySelectorAll<TillCounterWaiting>("till-counter-waiting"),
   ].find((list) => list.orders.length > 0);
-const moveButton = (el: TillApp, id = "wo-paid") =>
-  waitingList(el)?.shadowRoot!.querySelector<HTMLElement>(
-    `[data-waiting-order="${id}"] [data-waiting-move-station]`,
-  ) ?? null;
+const moveButton = (el: TillApp) =>
+  counter(el).shadowRoot!.querySelector<HTMLElement>(
+    '[data-order-id="wo-paid"] [data-action="move-station"]',
+  );
 const dialog = (el: TillApp) =>
   el.shadowRoot!.querySelector<TillStationChoiceDialog>("till-station-choice-dialog");
 const dialogRefusal = (el: TillApp) =>
@@ -204,7 +205,9 @@ async function signedIn(
   await flush(el);
   emit(lock(el)!, "logged-in", { personId: "p1", displayName: "Ana", permissions: [] });
   await flush(el);
-  waitingList(el)?.shadowRoot?.querySelector<HTMLButtonElement>(".summary[aria-expanded]")?.click();
+  const list = waitingList(el);
+  if (list?.orders[0]?.status === "settled")
+    list.shadowRoot!.querySelector<HTMLButtonElement>(".summary")!.click();
   await flush(el);
   return el;
 }
@@ -721,6 +724,15 @@ describe("till-app: moving a paid counter order to another station", () => {
     await expect.poll(() => dialog(el)).not.toBeNull();
   });
 
+  it("keeps station choices available when the paid dishes cannot be read", async () => {
+    const el = await signedIn({ getTabLines: vi.fn().mockRejectedValue(new TypeError()) });
+    const failure = counter(el).shadowRoot!.querySelector("[data-first-read-failed] [role=alert]");
+    expect(failure?.textContent?.trim()).toBe("Can't reach the box.");
+    moveButton(el)!.click();
+    await flush(el);
+    expect(dialog(el)?.dishName).toBe("#11 Ana");
+  });
+
   it("moves a paid Waiting order the till cannot look up in Find a bill", async () => {
     const getFindBill = vi.fn().mockRejectedValue({ code: "working_order.not_found" });
     const el = await openMove({ getFindBill });
@@ -845,11 +857,19 @@ describe("till-app: moving a paid counter order to another station", () => {
   ])(
     "sends nothing, and closes, when the order %s before the station is chosen",
     async (_how, rows) => {
-      const el = await openMove();
+      const server = waitingServer();
+      const el = await openMove(server);
+      expect(dialog(el)).not.toBeNull();
+      server.waiting = rows;
       listNow(el, rows);
       await flush(el);
 
-      await choose(el);
+      if (rows.length === 0) {
+        await expect
+          .poll(() => counter(el).shadowRoot!.querySelector("till-counter-floor"))
+          .not.toBeNull();
+        expect(waitingList(el)).toBeUndefined();
+      } else await choose(el);
 
       expect(api.moveDishStation).not.toHaveBeenCalled();
       expect(dialog(el)).toBeNull();
@@ -898,7 +918,7 @@ describe("till-app: moving a paid counter order to another station", () => {
       getTill: vi.fn().mockResolvedValue({ ...till, capabilities: [] }),
     });
 
-    expect(waitingList(el)!.shadowRoot!.querySelector("[data-waiting-hand-over]")).not.toBeNull();
+    expect(counter(el).shadowRoot!.querySelector("[data-waiting-hand-over]")).not.toBeNull();
     expect(moveButton(el)).toBeNull();
   });
 

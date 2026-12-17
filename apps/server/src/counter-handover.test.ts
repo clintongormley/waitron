@@ -4,14 +4,19 @@ import { addFixtureExtra } from "./testing/portion-bill.js";
 import { seedZone } from "@waitron/db/testing/seed.js";
 import { testTradingAdmission } from "./testing/trading-admission.js";
 import { placeOrder } from "./testing/order-writer-fixture.js";
-import { setRoutingCell } from "@waitron/venue-service";
+import { departmentOf } from "./testing/party-venue.js";
+import {
+  readProfileServiceAccess,
+  setProfileServiceAccess,
+  setRoutingCell,
+} from "@waitron/venue-service";
 import { randomUUID } from "node:crypto";
 import { DatabaseSync } from "node:sqlite";
 import { and, eq, sql } from "drizzle-orm";
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it, onTestFinished, vi } from "vitest";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
-import { invoiceSeries, ticketItems, workingOrderLines, workingOrders } from "@waitron/db";
+import { devices, invoiceSeries, ticketItems, workingOrderLines, workingOrders } from "@waitron/db";
 import { recordCorrection } from "@waitron/core";
 import { loginWithPin } from "@waitron/identity";
 import { saleId as brandSaleId, seriesId as brandSeriesId } from "@waitron/shared";
@@ -841,6 +846,76 @@ describe("GET /api/orders/counter-waiting", () => {
     );
     return id;
   }
+
+  it.each(["prepay", "ticket_then_pay"] as const)(
+    "reads paid %s dishes and receipt but refuses a new round without changing the order",
+    async (mode) => {
+      const id = mode === "prepay" ? await paidPrepay() : await placed(mode, "Tarta");
+      if (mode === "ticket_then_pay") await collectCash(id);
+      expect((await waiting()).find((row) => row.id === id)).toMatchObject({
+        status: "settled",
+        serviceMode: null,
+        canHandOver: true,
+      });
+      const read = (suffix: string) => send(venue.app, venue.cookie, "GET", "/api/" + suffix);
+      const lines = () => read(`working-orders/${id}/lines`);
+      const bill = () => read(`bills/${id}`);
+      const first = await lines();
+      expect(first).toMatchObject({
+        status: 200,
+        json: { settled: true, lines: [{ name: "Tarta", unitPriceGross: "18.00" }] },
+      });
+      expect(await bill()).toMatchObject({
+        status: 200,
+        json: { orderStatus: "settled", invoiceType: "F2", saleId: expect.any(String) },
+      });
+      const round = await send(
+        venue.app,
+        venue.cookie,
+        "POST",
+        `/api/working-orders/${id}/rounds`,
+        {
+          revision: first.json.revision,
+          expectedEdit: null,
+          submissionId: randomUUID(),
+          lines: [{ menuItemId: venue.offerFor("Tarta"), quantity: "1" }],
+        },
+      );
+      expect(round).toMatchObject({ status: 409, json: { code: "working_order.not_placed" } });
+      expect(await lines()).toEqual(first);
+      await markCollected({ db: venue.db }, venue.cfg, id);
+      expect(await bill()).toMatchObject({
+        status: 404,
+        json: { code: "working_order.not_found" },
+      });
+    },
+  );
+
+  it("refuses both the paid dishes and the receipt outside the device zone", async () => {
+    const id = await paidPrepay();
+    const departmentId = await departmentOf(venue, zones.ticket_then_pay);
+    const [device] = await venue.db
+      .select({ profileId: devices.deviceProfileId })
+      .from(devices)
+      .where(eq(devices.id, venue.deviceId));
+    const profileId = device!.profileId;
+    const access = await inTx(venue, (tx) => readProfileServiceAccess(tx, profileId));
+    onTestFinished(async () => {
+      await inTx(venue, (tx) => setProfileServiceAccess(tx, profileId, access));
+      await markCollected({ db: venue.db }, venue.cfg, id);
+    });
+    await inTx(venue, (tx) =>
+      setProfileServiceAccess(tx, profileId, {
+        departmentId,
+        allowedZoneIds: [zones.ticket_then_pay],
+        startingZoneId: zones.ticket_then_pay,
+      }),
+    );
+    for (const url of [`/api/bills/${id}`, `/api/working-orders/${id}/lines`]) {
+      const answer = await send(venue.app, venue.cookie, "GET", url);
+      expect(answer).toMatchObject({ status: 403, json: { code: "service_zone.not_allowed" } });
+    }
+  });
 
   it("reports prepay for a placed order without a frozen zone mode", async () => {
     const id = await placed("prepay", "Tarta");
