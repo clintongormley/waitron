@@ -441,6 +441,20 @@ describe("the backup location's check page", () => {
     expect(text(check.shadowRoot)).not.toContain(REVIEWED_BUCKET.bucket.secretAccessKey);
   });
 
+  it("identifies a wrong key when the location refuses it during countdown", async () => {
+    const { el, prepareRecovery } = await mountFilled();
+    prepareRecovery.mockRejectedValueOnce({
+      code: "promotion.break_glass_invalid",
+      params: { masterKeyId: "1caa45f2d2fe567b", keyNumber: 2 },
+    });
+    await confirmCheckPage(el);
+    await vi.waitFor(() =>
+      expect(inCheck<WtMasterKeyInput>(el, "[data-test=other-key]")?.error).toBe(
+        "Wrong master key.",
+      ),
+    );
+  });
+
   it("a confirmed check sends the reviewed tax number and both answers", async () => {
     const { el, sent, checkRecoverySource, stageRecovery, prepareRecovery } = await mountFilled();
     await confirmCheckPage(el);

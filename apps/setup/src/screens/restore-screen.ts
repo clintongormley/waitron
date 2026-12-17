@@ -74,7 +74,7 @@ export class SetupRestoreScreen extends LitElement {
   /** Whether the old server is still writing could not be checked (`restore.stream_source_unchecked`, or `restore.stream_source_live` without a time). */
   @property({ type: Boolean }) liveUnknown = false;
   /** Set by the shell when the refused send asked for another master key, naming it if it could. */
-  @property({ attribute: false }) otherKey?: { keyName?: string | null };
+  @property({ attribute: false }) otherKey?: { keyName?: string };
   /** Set by the shell when the send was refused because the replacement box was not confirmed off. */
   @property({ type: Boolean }) successorRefused = false;
   /** The request the shell last sent, returned with a refusal so the owner's entries are kept. */

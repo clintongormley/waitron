@@ -161,12 +161,13 @@ export function masterKeyFieldWords(locale: string): MasterKeyFieldWords {
   return MASTER_KEY_FIELD_WORDS[locale === "gl-ES" ? locale : packCoverLocaleFor(locale)];
 }
 
+type KeyRefusal = { code?: unknown; params?: Record<string, unknown> } | undefined;
+
+export function refusedKeyName(refusal: KeyRefusal): string | undefined;
+export function refusedKeyName(refusal: KeyRefusal, supplied: boolean): string | null | undefined;
 /** A name identifies the expected key. Null means a confirmed mismatch without a name.
  * A missing opening key can give the same refusal and id, so needs the neutral line. */
-export function refusedKeyName(
-  refusal: { code?: unknown; params?: Record<string, unknown> } | undefined,
-  supplied = false,
-): string | null | undefined {
+export function refusedKeyName(refusal: KeyRefusal, supplied = false): string | null | undefined {
   if (refusal?.code !== "promotion.break_glass_invalid") return undefined;
   const { keyName, masterKeyId } = refusal.params ?? {};
   if (keyName !== undefined)

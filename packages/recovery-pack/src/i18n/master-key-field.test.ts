@@ -116,6 +116,8 @@ it("only identifies an unnamed mismatch for a supplied key and an identified bac
     {},
     { masterKeyId: "" },
     { masterKeyId: "invalid" },
+    { keyName: "" },
+    { keyName: " " },
     { masterKeyId, keyName: 42 },
   ])
     expect(refusedKeyName({ code, params }, true)).toBeUndefined();

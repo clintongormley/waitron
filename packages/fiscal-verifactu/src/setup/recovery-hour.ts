@@ -141,7 +141,6 @@ export class RecoveryHourEntry extends LitElement {
   @state() private error = false;
   #failure: unknown;
   @state() private keyError = false;
-  /** The key the box named when it refused the key sent; read only while `keyError`. */
   #refusedKeyName?: string | null;
   @state() private attempted = false;
   @state() private refusalDismissed = false;

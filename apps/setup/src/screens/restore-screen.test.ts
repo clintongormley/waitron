@@ -668,14 +668,16 @@ describe("SetupRestoreScreen drive file refusals", () => {
     },
   );
 
-  it("a master key refused at Review says so once, under the field", async () => {
+  it.each([
+    [{}, "The master key was not accepted."],
+    [{ masterKeyId: "13b5f8e1798205df" }, "Wrong master key."],
+  ] as const)("Review marks the refused key once (%j)", async (params, sentence) => {
     const api = new SetupApi("", async () =>
-      Response.json({ error: { code: "promotion.break_glass_invalid" } }, { status: 400 }),
+      Response.json({ error: { code: "promotion.break_glass_invalid", params } }, { status: 400 }),
     );
     const { el } = await mountWidget<SetupRestoreScreen>("setup-restore-screen", { api });
     await fill(el, { file: true, masterKey: true });
     q(el, "[data-test=review]")!.click();
-    const sentence = "The master key was not accepted.";
     await vi.waitFor(() =>
       expect(q<HTMLElement & { error: string }>(el, "[data-test=master-key]")!.error).toBe(
         sentence,
@@ -1347,7 +1349,6 @@ describe("the backup file's check page", () => {
   it.each([
     ["names the key it expects", { keyName: "2026-12-01 · QF7M" }],
     ["names no key", {}],
-    ["identifies an undated key", { masterKeyId: "13b5f8e1798205df" }],
   ])(
     "the box refusing the page's master key while it counts down asks for the other key on the check page when it %s",
     async (_, params) => {
@@ -1363,10 +1364,6 @@ describe("the backup file's check page", () => {
       expect(words(inCheck(el, "h1"))).toBe("Restore this backup?");
       expect(q(el, "[data-test=file]")).toBeNull();
       expect(q(el, "[data-test=master-key]")).toBeNull();
-      if ("masterKeyId" in params)
-        expect(
-          (inCheck(el, "[data-test=other-key]") as HTMLElement & { error: string }).error,
-        ).toBe("Wrong master key.");
       expect(requests).toEqual([]);
     },
   );

@@ -116,7 +116,7 @@ export class SetupRestoreClockWaiting extends LitElement {
     this.#key = undefined;
     this.enteredKey = undefined;
     this.keyField?.clear();
-    const name = refusedKeyName(error) ?? undefined;
+    const name = refusedKeyName(error);
     this.keyError =
       name === undefined
         ? this.page.keyRefused

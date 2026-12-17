@@ -107,7 +107,7 @@ export class SetupRestoreBucketScreen extends LitElement {
   /** What Review was refused for, when `request.oldBoxGone` answered it on this page. */
   @property({ attribute: false }) answered?: OldBoxLive;
   /** The refused send asked for another master key, naming it if it could. */
-  @property({ attribute: false }) otherKey?: { keyName?: string | null };
+  @property({ attribute: false }) otherKey?: { keyName?: string };
   /** The send was refused because the replacement box was not confirmed off. */
   @property({ type: Boolean }) successorRefused = false;
   /** The request the shell last sent, returned with a refusal so the owner's entries are kept. */
