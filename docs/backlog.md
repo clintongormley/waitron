@@ -1209,9 +1209,9 @@ The membership, promotion and rejoin arc remains in the tree. What remains, larg
 For package distribution and the four-minute target, use the
 [CI job layout](developers/ci-and-gates.md#ci-job-layout-and-scheduling) and the
 [duration-table refresh instructions](developers/ci-and-gates.md#package-duration-tables).
-For [A2079](backlog/ci.md#ci-incidents-to-watch), check the first two scheduled runs after
-[16 December’s nightly](https://github.com/clintongormley/waitron/actions/runs/49699776988)
-for another UI canvas stall. All nine Till groups and the
+For [A2079](backlog/ci.md#ci-incidents-to-watch), check the next scheduled run for another UI canvas stall.
+[17 December’s scheduled UI job](https://github.com/clintongormley/waitron/actions/runs/49957775801/job/153986682224)
+passed. Watch for a repeat of the set-menu timing failure in the same run. All nine Till groups and the
 [combined coverage check](https://github.com/clintongormley/waitron/actions/runs/49805441954/job/153498100930)
 passed on the manual run.
 The [A1740 plan](superpowers/plans/2026-12-01-a1740-typecheck-split.md#one-pull-request) records
