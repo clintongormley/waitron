@@ -975,14 +975,19 @@ describe("menu-screen", () => {
     expect(list(el).routing).toBeNull();
   });
 
-  it("clears a failed refresh's message once the server answers again", async () => {
+  const reads = ["getMenuSettings", "listUnits"] as const;
+  it.each(reads)("names a failed %s refresh until it recovers", async (read) => {
     const api = Object.assign(stubApi(), { liveData: new LiveData() });
     const { el } = await mountWidget<ProductsScreen>("dashboard-products-screen", { api });
     await flush(el);
     const alert = () => el.shadowRoot!.querySelector("[role=alert]");
-    vi.mocked(api.listUnits).mockRejectedValue({ code: "server.internal" });
+    vi.mocked(api[read]).mockRejectedValueOnce({ code: "server.internal" });
     api.liveData.refresh();
-    await vi.waitFor(() => expect(alert()?.textContent?.trim()).toBe(t("units.load_error")));
+    await vi.waitFor(() =>
+      expect(alert()?.textContent?.trim()).toBe(
+        read === "listUnits" ? t("units.load_error") : "Menu settings could not be loaded.",
+      ),
+    );
     const more: Unit = { ...units[0]!, id: "u2" };
     vi.mocked(api.listUnits).mockResolvedValue([...units, more]);
     api.liveData.refresh();
@@ -3698,8 +3703,10 @@ describe("menu-screen", () => {
     });
 
     it("reports a failed refresh of the courses as a load failure, and keeps the product's course", async () => {
-      const api = courseApi();
+      const api = Object.assign(courseApi(), { liveData: new LiveData() });
       const el = await openCourses(api, "k1");
+      const other = api.liveData.observe(dashboardQuery(api, "listCourses", []), () => {});
+      onTestFinished(() => other.unsubscribe());
       (api.listCourses as ReturnType<typeof vi.fn>).mockRejectedValueOnce({
         code: "connection.failed",
       });

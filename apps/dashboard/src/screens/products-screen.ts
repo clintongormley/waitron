@@ -44,6 +44,8 @@ import {
 import { dashboardQuery, type DashboardQueryName } from "../api/live-queries.js";
 import { titleRowStyles } from "../widgets/title-row.js";
 
+type Choice = "unit" | "extras" | "options" | "courses";
+
 function restartSharedLanguagesRead(api: DashboardApi): Promise<void> {
   api.liveData?.invalidate(dashboardQuery(api, "getContentLanguages", []).dependencies);
   // Start the scheduled read before a new watch can reuse the shell's failed snapshot.
@@ -186,7 +188,7 @@ export class ProductsScreen extends LitElement {
     },
     readError: (error, retry) => {
       if (retry) this.failedEdit = { error, retry };
-      else if (this.#queries.anyFailure?.error !== error) this.#showError(codeOf(error));
+      else if (this.failedChoice?.error !== error) this.#showError(codeOf(error));
     },
     unavailableFromAddress: (code) => this.#linkedProductUnavailable(code),
     lateRefused: (_product, error) => this.#showSaveRefusal(error),
@@ -204,10 +206,32 @@ export class ProductsScreen extends LitElement {
       await this.updateComplete;
       if (current()) await this.#browser()?.showSavedProduct(refreshed ? saved.id : null, created);
     },
-    changeChoices: async (kind) => {
-      await Promise.all(this.#watchChoices(kind));
-    },
+    changeChoices: (kind) => this.#refreshChoice(kind),
   });
+
+  @state() private failedChoice: { error: unknown; kind: Choice } | null = null;
+
+  async #refreshChoice(kind: Choice): Promise<void> {
+    try {
+      if (kind === "unit") {
+        const units = await this.api.background.listUnits();
+        this.units = units;
+      } else if (kind === "extras") {
+        const lists = await this.api.background.listExtraLists();
+        this.extraLists = lists;
+      } else if (kind === "options") {
+        const lists = await this.api.background.listOptionLists();
+        this.optionLists = lists;
+      } else {
+        const courses = await this.api.background.listCourses();
+        this.courses = courses;
+      }
+      if (this.failedChoice?.kind === kind) this.failedChoice = null;
+    } catch (error) {
+      this.failedChoice = { kind, error };
+      throw error;
+    }
+  }
 
   #showSaveRefusal(error: unknown): void {
     this.#showError(codeOf(error), (error as { params?: unknown }).params);
@@ -252,9 +276,8 @@ export class ProductsScreen extends LitElement {
     }
   }
 
-  #watchChoices(which: "all" | "failed" | "unit" | "courses" | "options" | "extras") {
-    const wants = (name: DashboardQueryName, kind?: typeof which) =>
-      which === "all" || which === kind || (which === "failed" && this.#queries.failing(name));
+  #watchChoices(which: "all" | "failed") {
+    const wants = (name: DashboardQueryName) => which === "all" || this.#queries.failing(name);
     return [
       wants("getMenuSettings") &&
         this.#queries.watch("getMenuSettings", [], (value) => {
@@ -265,19 +288,19 @@ export class ProductsScreen extends LitElement {
           this.contentLanguages = value;
           setContentLanguages(value);
         }),
-      wants("listUnits", "unit") &&
+      wants("listUnits") &&
         this.#queries.watch("listUnits", [], (value) => {
           this.units = value;
         }),
-      wants("listExtraLists", "extras") &&
+      wants("listExtraLists") &&
         this.#queries.watch("listExtraLists", [], (value) => {
           this.extraLists = value;
         }),
-      wants("listOptionLists", "options") &&
+      wants("listOptionLists") &&
         this.#queries.watch("listOptionLists", [], (value) => {
           this.optionLists = value;
         }),
-      wants("listCourses", "courses") &&
+      wants("listCourses") &&
         this.#queries.watch("listCourses", [], (value) => {
           this.courses = value;
         }),
@@ -322,6 +345,7 @@ export class ProductsScreen extends LitElement {
           retryRouting && this.#watchRouting(),
           ...(related ? this.#watchChoices("failed") : []),
           related && this.failedEdit?.retry(),
+          related && this.failedChoice && this.#refreshChoice(this.failedChoice.kind),
         ]);
       }
     } finally {
@@ -337,14 +361,16 @@ export class ProductsScreen extends LitElement {
     if (!this.productsLoaded) return;
     if (this.failedEdit)
       return { error: this.failedEdit.error, subject: t("products.edit_load_error") };
-    for (const [name, key] of [
-      ["getMenuSettings", "menus.load_error"],
+    for (const [name, key, kind] of [
+      ["getMenuSettings", "products.settings_load_error"],
       ["getContentLanguages", "content_languages.load_error"],
-      ["listUnits", "units.load_error"],
-      ["listExtraLists", "extras.load_error"],
-      ["listOptionLists", "options.load_error"],
-      ["listCourses", "courses.load_error"],
+      ["listUnits", "units.load_error", "unit"],
+      ["listExtraLists", "extras.load_error", "extras"],
+      ["listOptionLists", "options.load_error", "options"],
+      ["listCourses", "courses.load_error", "courses"],
     ] as const) {
+      if (kind && this.failedChoice?.kind === kind)
+        return { error: this.failedChoice.error, subject: t(key) };
       const failure = this.#queries.failure(name);
       if (failure) return { ...failure, subject: t(key) };
     }

@@ -2165,6 +2165,7 @@ export const en = {
   "products.loading": "Loading products…",
   "products.load_error": "Products could not be loaded.",
   "products.edit_load_error": "The product could not be loaded.",
+  "products.settings_load_error": "Menu settings could not be loaded.",
   "units.title": "Units",
   "units.link_unavailable": "This unit is no longer available.",
   "units.description":
@@ -7586,6 +7587,7 @@ export const es: Record<StringKey, string> = {
   "products.loading": "Cargando productos…",
   "products.load_error": "No se pudieron cargar los productos.",
   "products.edit_load_error": "No se pudo cargar el producto.",
+  "products.settings_load_error": "No se pudieron cargar los ajustes de la carta.",
   "units.title": "Unidades",
   "units.link_unavailable": "Esta unidad ya no está disponible.",
   "units.description":

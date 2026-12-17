@@ -30,6 +30,7 @@ export const galicianProducts = {
   "products.loading": "Cargando os produtos…",
   "products.load_error": "Non se puideron cargar os produtos.",
   "products.edit_load_error": "Non se puido cargar o produto.",
+  "products.settings_load_error": "Non se puideron cargar os axustes da carta.",
   "products.add_product": "Engade un produto",
   "products.add_needs_unit": "Cómpre unha unidade para engadir produtos.",
   "products.add_needs_language": "Cómpre un idioma principal para engadir produtos.",
