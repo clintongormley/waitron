@@ -29,12 +29,6 @@ export function parkedRow(o: HeldOrderSummary, now: number, open?: () => void) {
 }
 
 export const parkedRowStyles = css`
-  [data-parked]::part(button) {
-    min-height: calc(14 * var(--wt-space-1));
-  }
-  [data-parked]::part(label) {
-    font-size: calc(var(--wt-font-size-md) * 17 / 14);
-  }
   [data-parked]::part(detail) {
     contain: inline-size;
   }
@@ -60,7 +54,7 @@ export const parkedRowStyles = css`
     font-size: var(--wt-font-size-sm);
   }
   wt-choice-tile[data-parked]::part(hint)::first-line {
-    font-size: calc((var(--wt-font-size-sm) + var(--wt-font-size-md)) / 2);
+    font-size: var(--wt-font-size-md);
     color: var(--wt-color-text);
     font-weight: var(--wt-font-weight-medium);
   }

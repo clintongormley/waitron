@@ -254,6 +254,7 @@ it("shows parked balances and disables retrieval below the offline retry", async
   expect(row).toHaveProperty("hint", "€2.00\n€1.00 to pay");
   const hint = row.shadowRoot!.querySelector('[part="hint"]')!;
   expect(getComputedStyle(hint).fontSize).toBe("12px");
+  expect(getComputedStyle(hint, "::first-line").fontSize).toBe("14px");
   expect(getComputedStyle(hint, "::first-line").color).not.toBe(getComputedStyle(hint).color);
   expect(root(el).querySelector('[data-parked="other"]')!).toHaveProperty(
     "hint",
