@@ -1,6 +1,7 @@
-import { expect, it } from "vitest";
+import { randomUUID } from "node:crypto";
+import { describe, expect, it } from "vitest";
 import { ALL_MODULES } from "@waitron/composition";
-import { withTransaction, type Transaction } from "@waitron/db";
+import { menus, readVenueSettings, withTransaction, type Transaction } from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { fakeSetlessModule } from "@waitron/module/src/testing/fake-module.js";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
@@ -26,7 +27,7 @@ import {
   importConfigurationTables,
   validateConfigurationBundle,
 } from "./configuration-transfer.js";
-import { readDefaultMenuId } from "@waitron/menu";
+import { buildMenuDocument, readDefaultMenuId } from "@waitron/menu";
 
 const suite = useVenueDb({ migrations: migrationOptionsFor(manifestSets(), null) });
 const passphrase = "SYNTHETIC transfer passphrase";
@@ -671,6 +672,57 @@ const gbVenue = {
     passwordHash: "synthetic-password",
   },
 };
+
+describe("Prepare to Live", () => {
+  const live = useVenueDb({ migrations: migrationOptionsFor(manifestSets(), null) });
+
+  it("binds the printed address to the imported menu and records its Live working hash", async () => {
+    const modules = enabledModules(ALL_MODULES, venueFiscalSelection(ALL_MODULES, "GB-vat").config);
+    const source = await applyVenue(planVenue(gbVenue, modules), { db: suite.db, modules });
+    const versions = Object.fromEntries(modulesWithSets(modules).map((m) => [m.name, 1]));
+    const [owner] = suite.db.all<{ id: string }>(
+      sql`select id from persons where email = 'owner@example.test'`,
+    );
+    const bundle = await buildConfigurationBundle(
+      suite.db,
+      { ...source, sourceOperatorId: owner!.id },
+      modules,
+      new Date(),
+      versions,
+    );
+    const menu = {
+      id: (await readDefaultMenuId(suite.db))!,
+      address: "lunch",
+      online: true,
+      published: true,
+    };
+    bundle.preparation = {
+      origin: "https://cloud.example.test",
+      venueId: randomUUID(),
+      installationId: randomUUID(),
+      remoteAccess: true,
+      cloudBackups: false,
+      menus: [menu],
+    };
+    const nodeId = randomUUID();
+    await applyVenue(planVenue(gbVenue, modules), {
+      db: live.db,
+      modules,
+      beforeCommit: (tx) => importConfigurationTables(tx, bundle, modules, versions, nodeId),
+    });
+
+    const [imported] = await live.db.select().from(menus);
+    expect(imported!.id).not.toBe(menu.id);
+    expect(imported!.onlineEnabled).toBe(false);
+    expect(imported!.onlineAddress).toBe("lunch");
+    const { workingHash } = await buildMenuDocument(live.db, imported!.id);
+    expect((await readVenueSettings(live.db)).doc.preparation).toEqual({
+      ...bundle.preparation,
+      nodeId,
+      menus: [{ ...menu, id: imported!.id, hash: workingHash }],
+    });
+  });
+});
 
 it("exports the venue's own fields and the default flag in its menu rows", async () => {
   const modules = enabledModules(ALL_MODULES, venueFiscalSelection(ALL_MODULES, "GB-vat").config);
