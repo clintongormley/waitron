@@ -1925,10 +1925,11 @@ it.each([
     const lost = scenario === "lost reply";
     const edited = scenario === "price edit" || scenario === "reassigned";
     const draft = scenario === "draft only";
+    let storage = scenario !== "no storage";
     const f = await installationFixture(undefined, {
       environment: "production",
       unpaired: true,
-      snapshots: scenario === "no storage" ? "unconfigured" : "provisioning",
+      snapshots: () => (storage ? "provisioning" : "unconfigured"),
     });
     try {
       const manager = await person("manager");
@@ -2071,10 +2072,12 @@ it.each([
       f.conflict(false);
       const failReload = async (send: typeof confirm) => {
         reload.mockRejectedValueOnce(new Error("reload"));
-        expect((await send()).ok).toBe(false);
+        expect((await send()).status).toBe(200);
       };
-      if (scenario === "reload failure") await failReload(confirm);
-      if (scenario === "refresh failure" || scenario === "no storage") {
+      if (scenario === "reload failure") {
+        await failReload(confirm);
+        await connection.refresh();
+      } else if (scenario === "refresh failure" || scenario === "no storage") {
         if (scenario === "refresh failure") f.offline();
         expect((await confirm()).status).toBe(200);
         expect(reload).not.toHaveBeenCalled();
@@ -2084,7 +2087,9 @@ it.each([
         if (scenario === "no storage") {
           expect(reload).not.toHaveBeenCalled();
           expect(JSON.parse(await readFile(file, "utf8")).goLive).toBeDefined();
-          return;
+          storage = true;
+          await connection.refresh();
+          expect(JSON.parse(await readFile(file, "utf8")).goLive).toBeUndefined();
         }
       } else if (lost || edited) {
         f.loseCompletion();

@@ -7,7 +7,7 @@ export async function installationFixture(
   capture?: MachineHandler,
   options: {
     unpaired?: boolean;
-    snapshots?: ServiceState;
+    snapshots?: () => ServiceState;
     cloudBeforeVersion2?: boolean;
     declineEmergencySpare?: boolean;
     translation?: MachineHandler;
@@ -65,7 +65,7 @@ export async function installationFixture(
         service === "remote_access"
           ? (options.remoteAccess?.().state ?? "unconfigured")
           : service === "retained_snapshots"
-            ? (options.snapshots ?? "unconfigured")
+            ? (options.snapshots?.() ?? "unconfigured")
             : "unconfigured",
       configuration:
         service === "remote_access"

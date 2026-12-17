@@ -602,9 +602,10 @@ The first capture of each month in the venue's time zone is labelled monthly. An
 or preparation installation with retained storage configured can enable Cloud backups. Demo leaves
 them off.
 
-A Live box keeps your Cloud backup settings. If storage is unavailable when you switch,
-confirmation succeeds and a later Cloud refresh can start backups. Restarts load the saved
-settings independently. For a new venue, turn on Cloud backups in **Backups**. On startup, a
+When you take a preparation venue live, the box keeps your Cloud backup settings. If storage
+is unavailable or the schedule fails to start, the switch still succeeds. A later Cloud refresh
+can start backups. A restart reloads the schedule even if storage is still unavailable.
+For a new venue, turn on Cloud backups in **Backups**. On startup, a
 recent successful Cloud capture lets the shared schedule recover the venue's next due time.
 Local and Cloud destinations share that time. An interrupted capture still uses the recovery
 path. Saving settings or rotating the local recovery key starts a backup immediately. Backup

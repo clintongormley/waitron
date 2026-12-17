@@ -116,15 +116,12 @@ export async function resumeGoLive(
   refreshed = false,
 ) {
   if (!state.goLive || !state.view?.registration) return;
-  const resumed = await options.preparation?.resume?.(async () => {
-    try {
-      if (!refreshed) await installationClient(state, write, options).refresh();
-    } catch (error) {
-      if (error instanceof AppError && error.code === "cloud.unavailable") return false;
-      throw error;
-    }
+  const resume = options.preparation?.resume?.(async () => {
+    if (!refreshed) await installationClient(state, write, options).refresh();
     return cloudArchiveAvailable(project(state));
   });
+  // Confirmation is already durable. The regular refresh retries and reports any continuing failure.
+  const resumed = refreshed ? await resume : await resume?.catch(() => false);
   if (resumed === false) return;
   delete state.goLive;
   await write(state);
