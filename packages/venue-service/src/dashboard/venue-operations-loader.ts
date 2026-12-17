@@ -3,17 +3,12 @@ import { LitElement, css, html, nothing } from "lit";
 import { property, state } from "lit/decorators.js";
 import { currentLocale, QueryController, type LiveData } from "@waitron/dashboard-kit";
 import { baseStyles } from "@waitron/ui";
-import { watchFirstRead, type FirstReadView } from "@waitron/ui/src/first-read.js";
-import {
-  firstReadNotice,
-  firstReadNoticeBaseStyles,
-  listReadShapes,
-} from "@waitron/ui/src/first-read-notice.js";
-import { readStateCopy } from "@waitron/ui/src/i18n/read-state-strings.js";
+import { FirstListRead } from "@waitron/ui/src/first-list-read.js";
+import { firstReadNoticeStyles } from "@waitron/ui/src/first-read-notice.js";
 import type { VenueServiceApi, VenueServiceView } from "./client.js";
 import { QUERY_DEPENDENCIES } from "./live-queries.js";
 import { t } from "./strings.js";
-import "./venue-departments-shell.js";
+import { venueReadPanel } from "./venue-departments-shell.js";
 
 type OperationSnapshot = { model?: VenueServiceView };
 // A shared query keeps its first observer's reader, so action snapshots share its freshness fence.
@@ -22,7 +17,8 @@ const operationSnapshots = new WeakMap<LiveData, OperationSnapshot>();
 export class VenueOperationsLoader extends LitElement {
   static override styles = [
     baseStyles,
-    firstReadNoticeBaseStyles,
+    FirstListRead.styles,
+    firstReadNoticeStyles,
     css`
       :host {
         display: block;
@@ -31,25 +27,25 @@ export class VenueOperationsLoader extends LitElement {
       h2 {
         margin: 0 0 var(--wt-space-4);
       }
-      [role="alert"] {
-        color: var(--wt-color-danger);
-      }
     `,
   ];
   @property({ attribute: false }) renderPanel?: DashboardPanelRenderer;
   @property({ attribute: false }) api!: VenueServiceApi;
   @state() private model?: VenueServiceView;
-  @state() private loadError = "";
-  @state() private firstRead: FirstReadView = "quiet";
-  #stopFirstRead?: () => void;
+  @state() private loadError: { error: unknown } | null = null;
+  readonly #firstRead = new FirstListRead(
+    this,
+    () => !!this.api && !this.model && !this.loadError,
+    { locale: currentLocale },
+  );
   #loaded = false;
   #snapshot: OperationSnapshot = {};
   #watchingApi?: VenueServiceApi;
   readonly #queries = new QueryController(
     this,
     () => this.api.liveData,
-    () => {
-      this.loadError = t("venue.load_error");
+    (error) => {
+      this.loadError = { error };
     },
   );
   override connectedCallback() {
@@ -58,7 +54,6 @@ export class VenueOperationsLoader extends LitElement {
   }
   override disconnectedCallback() {
     this.#watchingApi = undefined;
-    this.#clearFirstRead();
     super.disconnectedCallback();
   }
   protected override willUpdate() {
@@ -66,15 +61,8 @@ export class VenueOperationsLoader extends LitElement {
       this.#watchingApi = this.api;
       void this.#load();
     }
-    if (this.isConnected && this.api && !this.model && !this.loadError) {
-      this.#stopFirstRead ??= watchFirstRead((stage) => (this.firstRead = stage));
-    } else this.#clearFirstRead();
   }
-  #clearFirstRead() {
-    this.#stopFirstRead?.();
-    this.#stopFirstRead = undefined;
-    this.firstRead = "quiet";
-  }
+  readonly #retry = () => this.#load();
   async #load() {
     const data = this.api.liveData;
     const snapshot = data ? (operationSnapshots.get(data) ?? {}) : {};
@@ -106,7 +94,7 @@ export class VenueOperationsLoader extends LitElement {
         },
         (model) => {
           this.model = snapshot.model ?? model;
-          this.loadError = "";
+          this.loadError = null;
         },
       )
       .catch(() => {});
@@ -115,7 +103,7 @@ export class VenueOperationsLoader extends LitElement {
     event.stopPropagation();
     this.#snapshot.model = event.detail.model;
     this.model = event.detail.model;
-    this.loadError = "";
+    this.loadError = null;
     this.api.liveData?.invalidate(QUERY_DEPENDENCIES.operations.map((type) => ({ type })));
   }
   navigationScopes(destination: URL): readonly object[] | undefined {
@@ -124,21 +112,19 @@ export class VenueOperationsLoader extends LitElement {
   override render() {
     return html`
       ${this.model ? nothing : html`<h2>${t("nav.departments_zones")}</h2>`}
-      ${this.loadError ? html`<p role="alert">${this.loadError}</p>` : nothing}
       ${
         this.model
           ? html`<venue-departments-shell
               .renderPanel=${this.renderPanel}
               .api=${this.api}
+              .readFailure=${this.loadError}
+              .retry=${this.#retry}
               .model=${this.model}
               @model-change=${this.#modelChange}
             ></venue-departments-shell>`
           : this.loadError
-            ? nothing
-            : html`<div class=${this.firstRead === "quiet" ? "" : "first-content-read"}>
-                ${this.firstRead === "quiet" ? nothing : listReadShapes()}
-                ${firstReadNotice(this.firstRead, readStateCopy(currentLocale()))}
-              </div>`
+            ? venueReadPanel(this.loadError, this.#retry, true)
+            : this.#firstRead.render()
       }
     `;
   }

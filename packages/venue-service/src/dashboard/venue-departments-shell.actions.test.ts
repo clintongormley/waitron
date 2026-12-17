@@ -220,6 +220,7 @@ it("a successful write with failed refresh closes the dialog and reports a load 
   await expect.poll(() => alert(shell)).toBe("The venue configuration could not be loaded.");
   expect(el.dialog).toBeUndefined();
   expect(alert(shell)).not.toContain("saved");
+  expect(shell.shadowRoot!.querySelector("[data-first-read-failed]")).not.toBeNull();
   expect(request.mock.calls.filter((call) => call[1] === "POST")).toHaveLength(1);
 });
 

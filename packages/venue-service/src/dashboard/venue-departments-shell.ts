@@ -1,5 +1,11 @@
 import { ListRefusalActions } from "@waitron/ui/src/list-refusal-actions.js";
-import type { DashboardPanelRenderer } from "@waitron/dashboard-kit";
+import {
+  firstReadNotice,
+  firstReadNoticeStyles,
+  keptRead,
+} from "@waitron/ui/src/first-read-notice.js";
+import { readStateCopy } from "@waitron/ui/src/i18n/read-state-strings.js";
+import { currentLocale, readFailure, type DashboardPanelRenderer } from "@waitron/dashboard-kit";
 import { LitElement, css, html, nothing, type PropertyValues } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import { keyed } from "lit/directives/keyed.js";
@@ -37,10 +43,26 @@ const tabOf = (view: View | null): DepartmentTab | undefined =>
       ? view
       : undefined;
 
+export function venueReadPanel(
+  failure: { error: unknown } | null,
+  retry: () => Promise<void>,
+  inline = false,
+) {
+  if (!failure) return nothing;
+  const { message, unreachable } = readFailure(failure.error, t("venue.load_error"), "");
+  return firstReadNotice(
+    unreachable ? "unreachable" : { failed: message },
+    readStateCopy(currentLocale()),
+    retry,
+    inline,
+  );
+}
+
 @customElement("venue-departments-shell")
 export class VenueDepartmentsShell extends LitElement {
   static override styles = [
     baseStyles,
+    firstReadNoticeStyles,
     ListRefusalActions.styles,
     css`
       :host {
@@ -69,7 +91,9 @@ export class VenueDepartmentsShell extends LitElement {
   @state() private zone = "";
   @state() private dialog?: DepartmentDialog;
   @state() private busy = false;
-  @state() private loadError = "";
+  @property({ attribute: false }) readFailure: { error: unknown } | null = null;
+  @property({ attribute: false }) retry!: () => Promise<void>;
+  @state() private loadError: { error: unknown } | null = null;
   @state() private actionError = "";
   @state() private missing?: "department" | "zone";
   readonly #listRefusals = new ListRefusalActions(this, "departments-list", () => {
@@ -104,7 +128,7 @@ export class VenueDepartmentsShell extends LitElement {
     super.disconnectedCallback();
   }
   protected override willUpdate(changed: PropertyValues) {
-    if (changed.has("model")) this.loadError = "";
+    if (changed.has("model")) this.loadError = null;
     this.#offer = this.#offerFor(this.#openDepartment());
     if (this.#targetChanged(changed)) {
       this.missing = !this.#offer
@@ -325,11 +349,10 @@ export class VenueDepartmentsShell extends LitElement {
           new CustomEvent("model-change", { detail: { model }, bubbles: true, composed: true }),
         );
       }
-      this.loadError = "";
+      this.loadError = null;
       return true;
-    } catch {
-      if (this.#current(generation) && this.model === snapshot)
-        this.loadError = t("venue.load_error");
+    } catch (error) {
+      if (this.#current(generation) && this.model === snapshot) this.loadError = { error };
       return false;
     }
   }
@@ -632,7 +655,7 @@ export class VenueDepartmentsShell extends LitElement {
         @zone-change=${this.#openZone}
         ?inert=${this.busy}
       >
-        ${this.actionError || this.loadError ? html`<p role="alert">${this.actionError || this.loadError}</p>` : nothing}${this.#content()}
+        ${this.actionError ? html`<p role="alert">${this.actionError}</p>` : nothing}${keptRead(venueReadPanel(this.loadError ?? this.readFailure, this.retry), this.#content())}
       </div>
       <department-dialogs
         .api=${this.api}
