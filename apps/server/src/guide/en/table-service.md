@@ -784,6 +784,8 @@ since. **Patch live menu** also prints a correction slip when the correction add
 allergen on a dish sent and not yet served, ticked for a guest with that allergy; an ordinary
 publish prints none.
 
+To see who took the order, tap a sent dish and look for **Taken by** under its name.
+
 To check a sent dish's allergens and diet labels, tap the dish and then the row of icons in its
 sheet. A dish on hold shows what is published now until you release it.
 

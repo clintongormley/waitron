@@ -461,6 +461,7 @@ export const catalanOrderEntry = {
   "table.group_reorder": "Canvia l’ordre de {name}",
   "table.group_sends_now": "s’envia ara",
   "table.group_sent": "Enviat {time} per {name}",
+  "table.taken_by": "Comanda presa per {name}",
   "table.group_sent_unnamed": "Enviat {time}",
   "table.join_heading": "Uneix una taula a {party}:",
   "table.keep_as_tip": "Conserva {amount} com a propina",

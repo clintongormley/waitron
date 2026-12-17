@@ -63,7 +63,6 @@ export function sentSheetState(slice: SentSlice, orders: CurrentOrders | null) {
   return {
     group,
     state: sentSliceState(slice, group),
-    cancelledCharged: slice.kind === "cancelled_charged",
   } as const;
 }
 
@@ -133,7 +132,6 @@ export interface SentDishSheetView {
   quantity: string;
   price: string;
   state: TemplateResult | string | typeof nothing;
-  cancelledCharged?: boolean;
   fullyServed?: boolean;
   unitPriceAmount?: string;
   /** "n of m served", where it says something. */
@@ -377,7 +375,7 @@ export function sentDishSheet(view: SentDishSheetView): TemplateResult {
     typeof view.state === "string"
       ? view.state
       : view.group && groupTime(view.group, "table.group_sent_unnamed"),
-    view.cancelledCharged ? undefined : view.group?.sentBy,
+    named(view.row.takenBy ?? "", t("table.taken_by"), ""),
     view.served,
   ]
     .filter(Boolean)

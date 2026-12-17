@@ -53,7 +53,7 @@ remain. Spec and full inventory:
 
 ## A2086. A dish's amount after its name, and who sent it (owner, 2026-12-16)
 
-For the sender, see [Decisions and deliberate limits](#decisions-and-deliberate-limits).
+For who took the order, see [Decisions and deliberate limits](#decisions-and-deliberate-limits).
 Square’s bill reads "VICHY CATALAN × 2". Every till screen should put a dish’s amount after its name
 on the same line: `Croqueta × 2`, `Pulpo 0,5 kg`, a single counted dish by its name alone as today.
 A long name wraps and the amount stays after its last word, never on a line of its own (owner: "on
@@ -746,9 +746,10 @@ A1988 spec. The owner's box may predate #5953 and other A1988 PRs, so check each
   An age over an hour still reads “21 h 7 min ago”. Late, Forgotten and Check the table
   read “21 h 7 min” (A1974).
 
-- **Who sent a dish (A2086, owner, 2026-12-16).** Show the sender on the dish’s sheet
-  (“would also be useful”), leaving the order list as it is (“agreed”). Frame 5 of the guest
-  drawings shows “€19.50 · Sent 21:16 · David”.
+- **Who took the order (A2086, owner, 2026-12-17).** Keep the name off the order list.
+  Show “Taken by David” in the grey line on the dish’s sheet, including served and cancelled
+  dishes. Use the person credited when the dish was submitted (watcher, 17 Dec, 10:38).
+  This updates the name in frame 5 of the 16 Dec guest drawings.
 
 - **Moving a served portion (watcher, 15 December 2026).** If you serve portions of a dish at
   different times on one line, moving one from the partly served line uses the latest serving

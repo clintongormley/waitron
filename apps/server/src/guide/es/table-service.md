@@ -827,6 +827,8 @@ publicada** también imprime un aviso de corrección cuando la corrección añad
 en un plato enviado y aún no servido, marcado para un comensal con esa alergia; una publicación
 normal no imprime ninguno.
 
+Para saber quién tomó el pedido, toca un plato enviado y busca **Pedido tomado por** bajo su nombre.
+
 Para consultar los alérgenos y las etiquetas dietéticas de un plato enviado, toca el plato y luego
 la fila de iconos en su hoja. Un plato en espera muestra lo que está publicado
 ahora hasta que lo liberas.

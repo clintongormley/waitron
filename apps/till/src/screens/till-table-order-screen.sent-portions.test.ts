@@ -737,6 +737,7 @@ it("A803 portion grouping: a grouped Undo served sends nothing once the bill is 
 it("A803 portion grouping: Discount… on a grouped row cancelled with its charge kept offers only the whole row", async () => {
   const rows = [2, 1].map((lineNo) => ({
     ...steakRow(`s-${lineNo}`, lineNo, "fired"),
+    takenBy: "David",
     cancelledQuantity: "1.000",
   }));
   const currentOrders = current({
@@ -745,7 +746,7 @@ it("A803 portion grouping: Discount… on a grouped row cancelled with its charg
     ungrouped: [],
   });
   const el = await openGrouped("served", { currentOrders });
-  expect(facts(el).subtitle).toContain("Cancelled, charged");
+  expect(facts(el).subtitle).toContain("Cancelled, charged · Taken by David");
   expect(facts(el).subtitle).not.toContain("Luis");
   const events = capture(el, "adjust");
   await openMore(el);

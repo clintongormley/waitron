@@ -134,12 +134,13 @@ it("a mouse hold and release open the fired dish sheet with its actions", async 
   expect(sheetOf(el).querySelector("[data-sent-serve=one]")).toBeVisible();
 });
 
-it("shows a fired dish’s unit price, send time and sender together under its name", async () => {
+it("shows a fired dish’s unit price, send time and order taker together under its name", async () => {
   const orders = current();
   orders.groups[0]!.sentAt = new Date(2026, 8, 28, 15, 19).toISOString();
   const firedAt = new Date(2026, 8, 28, 15, 21).toISOString();
   orders.groups[0]!.rows = [
     sentDish("l-pasta", "Pasta", "2", {
+      takenBy: "David",
       firedAt,
       kitchen: { stationId: null, movable: false, state: "queued", firedAt },
     }),
@@ -155,7 +156,7 @@ it("shows a fired dish’s unit price, send time and sender together under its n
   expect(facts.renderRoot.querySelector('[part="title"]')?.textContent).toBe("Pasta");
   expect(facts.renderRoot.querySelector('[part="caption"]')).toBeNull();
   expect(facts.renderRoot.querySelector('[part="subtitle"]')?.textContent).toContain(
-    "€2.00 each · Sent 15:19 · Luis",
+    "€2.00 each · Sent 15:19 · Taken by David",
   );
   expect(facts.renderRoot.querySelector('[part="price"]')).toBeNull();
 });

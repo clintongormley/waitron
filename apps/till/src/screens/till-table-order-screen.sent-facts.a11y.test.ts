@@ -43,8 +43,8 @@ describe.each(["en", "es"] as const)("Sent dish facts in %s", (locale) => {
             groups: [orderGroup("g1", 1, "fired"), orderGroup("g3", 3, "held")],
             currentOrders: current({
               groups: [
-                currentGroup("g1", 1, "fired", [croquettes], { sentAt }),
-                currentGroup("g3", 3, "held", [{ ...flan, note: "no sugar" }]),
+                currentGroup("g1", 1, "fired", [{ ...croquettes, takenBy: "David" }], { sentAt }),
+                currentGroup("g3", 3, "held", [{ ...flan, takenBy: "David", note: "no sugar" }]),
               ],
               ungrouped: [],
               reminder: null,
@@ -73,8 +73,8 @@ describe.each(["en", "es"] as const)("Sent dish facts in %s", (locale) => {
           expect(words).toContain(formatMoney(kind === "fired" ? "2.00" : "3.00", currentLocale()));
           expect(words).toContain(
             kind === "fired"
-              ? `${t("table.group_sent_unnamed").replace("{time}", clock)} · Luis`
-              : `${t("table.group_held")} · Ana`,
+              ? `${t("table.group_sent_unnamed").replace("{time}", clock)} · ${t("table.taken_by").replace("{name}", "David")}`
+              : `${t("table.group_held")} · ${t("table.taken_by").replace("{name}", "David")}`,
           );
           expect(subtitle.checkVisibility()).toBe(true);
           expect(subtitle.getBoundingClientRect().left).toBeGreaterThanOrEqual(0);
