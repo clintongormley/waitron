@@ -344,6 +344,17 @@ describe("till-cancel-credit-dialog: Reopen bill", () => {
           t("split.unserved_held"),
         );
         expect(text(stopNote(el))).toBe(t("split.unserved_stop"));
+        const line = unservedBox(el)!.querySelector(".form-message")!;
+        expect(
+          line.compareDocumentPosition(unservedBox(el)!.querySelector("ul")!) &
+            Node.DOCUMENT_POSITION_FOLLOWING,
+        ).toBeTruthy();
+        expect(
+          markServed(el)!.getBoundingClientRect().top - line.getBoundingClientRect().bottom,
+        ).toBe(8);
+        expect(stopButton(el)!.nextElementSibling).toBe(stopNote(el));
+        expect(markServed(el)!.getAttribute("size")).toBe("md");
+        expect(stopButton(el)!.getAttribute("size")).toBe("md");
         expect(text(stopButton(el))).toBe(t("split.stop_unserved"));
         expect(markServed(el)).not.toBeNull();
         expect(actions(el).error).toBe("");

@@ -285,9 +285,10 @@ export const tableOrderScreenStyles = css`
   }
 
   .finish-refusal {
+    --wt-form-message-margin: var(--wt-space-4) 0 var(--wt-space-2);
     display: flex;
     flex-direction: column;
-    scroll-margin-block-end: calc(var(--order-dock-size, 0px) + var(--wt-space-2));
+    padding-inline: var(--order-row-inset);
   }
 
   .bill-printed,
@@ -455,11 +456,11 @@ export const tableOrderScreenStyles = css`
   }
   /* An opened row's box keeps a space clear above the dock. */
   .round-bar till-basket::part(opened-entry) {
-    scroll-margin-block-end: calc(var(--order-dock-size, 0px) + var(--wt-space-2));
+    padding-inline: var(--order-row-inset);
   }
 
   till-sent-orders::part(opened-row) {
-    scroll-margin-block-end: calc(var(--order-dock-size, 0px) + var(--wt-space-2));
+    padding-inline: var(--order-row-inset);
   }
   /* Less than the box's, so on a sideways phone the box's line sits lower under the top bar. */
   till-sent-orders::part(opened-serve) {

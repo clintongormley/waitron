@@ -181,7 +181,6 @@ export class TableOrderBillDocuments {
           firstUnpaid === undefined
             ? nothing
             : html`<wt-button
-                  size="sm"
                   variant="primary"
                   data-take-payment
                   @click=${() =>
@@ -194,7 +193,6 @@ export class TableOrderBillDocuments {
                 ${
                   this.printOffered(firstUnpaid)
                     ? html`<wt-button
-                        size="sm"
                         data-print-bill
                         .disabled=${host.busy || host.billPrintPending}
                         @click=${() =>
@@ -206,8 +204,7 @@ export class TableOrderBillDocuments {
                         ${t("bill.print")}
                       </wt-button>`
                     : nothing
-                }
-                <span>${t("departure.finish_hint")}</span>`
+                }`
         }
       </div>
     </div>`;

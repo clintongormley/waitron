@@ -190,7 +190,7 @@ export const galicianOrderEntry = {
   "menu.no_results_any_menu": "Non hai produtos que coincidan coa busca en ningunha carta",
   "menu.no_results_this_menu": "Non hai produtos que coincidan coa busca nesta carta",
   "menu.none_on": "Non hai ningunha carta activa",
-  "menu.not_found": "Non se atopou",
+  "menu.not_found": "Esta sección da carta xa non está dispoñible.",
   "menu.period_closed": "Pechado",
   "menu.period_next": "Seguinte",
   "menu.period_none": "ningunha franxa activa",

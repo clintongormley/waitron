@@ -2541,7 +2541,7 @@ describe("a device behind the live version (menus spec §9)", () => {
     expect(
       tenderPay(el).shadowRoot!.querySelector(".form-message[role=alert][slot=message]")
         ?.textContent,
-    ).toBe("Not found");
+    ).toBe("This menu section is no longer available.");
     expect(browser(el).shadowRoot!.querySelector("wt-banner")).toBeNull();
   });
 });

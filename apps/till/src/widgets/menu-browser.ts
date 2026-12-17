@@ -1,4 +1,4 @@
-import { localRefusalStyles, missingSectionBox, showMissingSectionBox } from "./refusal-box.js";
+import { localRefusalStyles, missingSectionBox, reportMissingSection } from "./refusal-box.js";
 import "@waitron/ui/src/components/wt-input.js";
 import { emptyReadMessage } from "@waitron/ui/src/empty-read-message.js";
 import type { FirstReadView } from "../state/first-read.js";
@@ -102,7 +102,7 @@ import {
  * widgets.
  *
  * When a new `menu` or `products` no longer holds the open section, or any section on the way to
- * it, it says "Not found" and shows home.
+ * it, the menu returns home and reports the missing section.
  */
 @customElement("till-menu-browser")
 export class TillMenuBrowser extends LitElement {
@@ -326,7 +326,7 @@ export class TillMenuBrowser extends LitElement {
       this.#pendingSection = undefined;
       this.query = "";
       this.path = [];
-      this.notFound = false;
+      this.notFound = reportMissingSection(this, false);
       this.infoProduct = undefined;
       if (this.#pickerSetMenu === undefined || this.setMenuCopies.length === 0) {
         this.pickerProduct = undefined;
@@ -352,7 +352,7 @@ export class TillMenuBrowser extends LitElement {
     const previous = changed.get("menu") as TillZoneMenu | undefined;
     if (previous !== undefined && previous.id !== this.menu.id) {
       // Another menu's sections are not this one's; a search result waiting for it opens below.
-      this.notFound = false;
+      this.notFound = reportMissingSection(this, false);
       this.path = [];
       this.setMenuFolder = undefined;
     }
@@ -371,7 +371,7 @@ export class TillMenuBrowser extends LitElement {
         (!arrived && this.menu.id !== pending.sourceId)
       ) {
         this.#pendingSection = undefined;
-        this.notFound = showMissingSectionBox(this);
+        this.notFound = reportMissingSection(this, true);
         this.path = [];
       } else if (arrived) {
         this.#pendingSection = undefined;
@@ -380,7 +380,7 @@ export class TillMenuBrowser extends LitElement {
     }
     const trail = sectionTrail(this.path, this.#index(this.menu));
     if (trail === null) {
-      this.notFound = showMissingSectionBox(this);
+      this.notFound = reportMissingSection(this, true);
       this.path = [];
     }
     this.#trailShown = trail ?? [];
@@ -399,7 +399,7 @@ export class TillMenuBrowser extends LitElement {
   }
 
   #open(path: SectionStep[]): void {
-    this.notFound = false;
+    this.notFound = reportMissingSection(this, false);
     this.path = path;
     this.setMenuFolder = undefined;
   }
@@ -437,7 +437,7 @@ export class TillMenuBrowser extends LitElement {
   pick(product: TillProduct): void {
     if (this.openRoundFor && hasSomethingToSell(product))
       return this.openRoundFor((menu) => menu.pick(product));
-    this.notFound = false;
+    this.notFound = reportMissingSection(this, false);
     pickProduct(
       product,
       this.store,
@@ -452,7 +452,7 @@ export class TillMenuBrowser extends LitElement {
     this.#pendingSection = undefined;
     this.query = event.detail.value;
     this.setMenuFolder = undefined;
-    this.notFound = false;
+    this.notFound = reportMissingSection(this, false);
   }
 
   #pickSetMenu(pick: PickSetMenuDishDetail, confirmed?: ModifierConfirmDetail): void {
@@ -571,7 +571,7 @@ export class TillMenuBrowser extends LitElement {
             if (this.menu!.id === menuId) this.#open(result.path);
             else {
               this.path = [];
-              this.notFound = false;
+              this.notFound = reportMissingSection(this, false);
               this.#pendingSection = { menuId, sourceId: this.menu!.id, path: result.path };
               this.dispatchEvent(
                 new CustomEvent("menu-selected", {

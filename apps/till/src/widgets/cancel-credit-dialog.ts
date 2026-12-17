@@ -122,10 +122,7 @@ export class TillCancelCreditDialog extends LitElement {
         display: flex;
         flex-direction: column;
         gap: var(--wt-space-2);
-      }
-      .unserved .form-message {
-        margin-block-start: var(--wt-space-2);
-        margin-block-end: var(--wt-space-1);
+        --wt-form-message-margin: 0;
       }
 
       .unserved ul {
@@ -257,22 +254,11 @@ export class TillCancelCreditDialog extends LitElement {
         ? t("split.unserved")
         : t("split.unserved_held");
     return html`<div class="unserved" data-split-unserved>
-      ${canStop ? html`<span data-split-unserved-stop>${t("split.unserved_stop")}</span>` : nothing}
-      <span>${t("meal_end.unserved_heading")}</span>
-      <ul>
-        ${dishes.map((dish) => {
-          const name = unservedDishText(dish);
-          return html`<li data-unserved-dish>
-            ${dish.released ? name : t("split.unserved_dish_held").replace("{dish}", () => name)}
-          </li>`;
-        })}
-      </ul>
       ${formMessage(notice)}
       ${
         servable.length === 0
           ? nothing
           : html`<wt-button
-              size="sm"
               data-split-mark-served
               .disabled=${this.busy}
               @click=${() => this.#markServed(servable)}
@@ -283,7 +269,6 @@ export class TillCancelCreditDialog extends LitElement {
       ${
         canStop
           ? html`<wt-button
-              size="sm"
               data-split-stop-unserved
               .disabled=${this.busy}
               @click=${() => this.#stopUnserved()}
@@ -292,6 +277,16 @@ export class TillCancelCreditDialog extends LitElement {
             </wt-button>`
           : nothing
       }
+      ${canStop ? html`<span data-split-unserved-stop>${t("split.unserved_stop")}</span>` : nothing}
+      <span>${t("meal_end.unserved_heading")}</span>
+      <ul>
+        ${dishes.map((dish) => {
+          const name = unservedDishText(dish);
+          return html`<li data-unserved-dish>
+            ${dish.released ? name : t("split.unserved_dish_held").replace("{dish}", () => name)}
+          </li>`;
+        })}
+      </ul>
     </div>`;
   }
 

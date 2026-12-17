@@ -204,7 +204,7 @@ export const catalanOrderEntry = {
   "menu.no_results_any_menu": "No hi ha cap producte que hi coincideixi en cap carta",
   "menu.no_results_this_menu": "No hi ha cap producte que hi coincideixi en aquesta carta",
   "menu.none_on": "Cap carta activa",
-  "menu.not_found": "No s’ha trobat",
+  "menu.not_found": "Aquesta secció de la carta ja no està disponible.",
   "menu.period_closed": "Tancat",
   "menu.period_next": "Següent",
   "menu.period_none": "cap franja activa",

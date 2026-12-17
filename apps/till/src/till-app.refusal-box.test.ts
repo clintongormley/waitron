@@ -1,3 +1,4 @@
+import { reportMissingSection } from "./widgets/refusal-box.js";
 import type { WtToast } from "@waitron/ui/src/components/wt-toast.js";
 import { modalOpen } from "@waitron/ui/src/modal-layer.js";
 import { composedContains, deepActiveElement } from "@waitron/ui/src/tabbable.js";
@@ -339,6 +340,28 @@ describe("A2037 moving between an order and the floor", () => {
       foot.querySelector("wt-button")!.getBoundingClientRect().top,
     );
     expect(box(el)).toBeNull();
+  });
+
+  it("clears the missing section at the table menu's next press or search", async () => {
+    const { el, order } = await atOrder(PHONE);
+    await showView(order, "menu", { ifShown: true });
+    const menu = inOrder(order, "till-menu-browser");
+    const missing = async () => {
+      reportMissingSection(menu, true);
+      await flush(el);
+      expect(lines(el).map(words)).toEqual([t("menu.not_found")]);
+      await expectIn(el, inOrder(order, ".menu-sheet-footer"));
+    };
+    await missing();
+    menu.click();
+    await flush(el);
+    expect(lines(el)).toEqual([]);
+    await missing();
+    const input = menu.shadowRoot!.querySelector("wt-input")!.shadowRoot!.querySelector("input")!;
+    input.value = "tea";
+    input.dispatchEvent(new Event("input", { bubbles: true, composed: true }));
+    await flush(el);
+    expect(lines(el)).toEqual([]);
   });
 
   it("while the weighing keypad has the phone menu's foot", async () => {

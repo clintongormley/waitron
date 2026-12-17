@@ -448,13 +448,15 @@ describe.each(["light", "dark"] as const)("till-menu-browser a11y (%s theme)", (
     await expectNoA11yViolations(host);
   });
 
-  it("the Not found notice has no violations", async () => {
+  it("the missing section notice has no violations", async () => {
     const { el, host } = await mount(theme);
     button(el, "Drinks (EN)").click();
     await el.updateComplete;
     el.menu = { ...menu, structure: { members: [member("cafe")] } };
     await el.updateComplete;
-    expect(el.shadowRoot!.querySelector("[role='alert']")!.textContent).toBe("Not found");
+    expect(el.shadowRoot!.querySelector("[role='alert']")!.textContent).toBe(
+      "This menu section is no longer available.",
+    );
     await expectNoA11yViolations(host);
   });
 });

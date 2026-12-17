@@ -376,10 +376,15 @@ function linesOf(
 const MISSING_SECTION = "menu-section-missing";
 
 /** The order foot cancels the event when it takes the message. */
-export const showMissingSectionBox = (menu: HTMLElement): boolean =>
+export const reportMissingSection = (menu: HTMLElement, missing: boolean): boolean =>
   menu.dispatchEvent(
-    new Event(MISSING_SECTION, { bubbles: true, composed: true, cancelable: true }),
-  );
+    new CustomEvent(MISSING_SECTION, {
+      detail: missing,
+      bubbles: true,
+      composed: true,
+      cancelable: true,
+    }),
+  ) && missing;
 
 export const missingSectionBox = (menu: HTMLElement, close: () => void) =>
   localRefusals(refusalBox({ said: t("menu.not_found"), close }, { resting: () => menu }));
@@ -466,6 +471,7 @@ export class RefusalFoot implements ReactiveController {
   }
 
   hostDisconnected(): void {
+    this.#missing = false;
     this.#host.removeEventListener(MISSING_SECTION, this.#missingSection);
     this.#host.removeEventListener("click", this.#pressed, true);
     this.#host.removeEventListener("click", this.#pressedLine);
@@ -504,11 +510,22 @@ export class RefusalFoot implements ReactiveController {
   #missing = false;
 
   readonly #missingSection = (event: Event): void => {
+    if (!(event as CustomEvent<boolean>).detail) {
+      this.#clearMissing();
+      return;
+    }
     if (!this.#foot || this.#foot.matches(".loading-screen")) return;
     event.preventDefault();
     this.#missing = true;
     this.#host.requestUpdate();
   };
+
+  #clearMissing(): void {
+    if (this.#missing) {
+      this.#missing = false;
+      this.#host.requestUpdate();
+    }
+  }
 
   readonly #pressed = (event: Event): void => {
     const foot = this.#foot;
@@ -517,10 +534,7 @@ export class RefusalFoot implements ReactiveController {
       this.#pressOnLine = undefined;
       return;
     }
-    if (this.#missing) {
-      this.#missing = false;
-      this.#host.requestUpdate();
-    }
+    this.#clearMissing();
     const onLine = path.some(
       (node) =>
         node instanceof HTMLElement &&

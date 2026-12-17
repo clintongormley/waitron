@@ -10576,7 +10576,7 @@ describe("till-app: a reader refused at Take payment, and a printer that has gon
 });
 
 describe("till-app: Finish table refused from the ⋮ on a handheld opened from the floor", () => {
-  it("shows the refusal, its Take payment and direction to the Bill action in the window at 390x844", async () => {
+  it("shows the refusal, Take payment and the separate Bill action in the window at 390x844", async () => {
     const viewport = { width: window.innerWidth, height: window.innerHeight };
     await page.viewport(390, 844);
     try {
@@ -10614,9 +10614,7 @@ describe("till-app: Finish table refused from the ⋮ on a handheld opened from 
       expect(inOrder(order, "[data-finish-refusal] [data-take-payment]")!.checkVisibility()).toBe(
         true,
       );
-      const hint = refusal.querySelector<HTMLElement>(".finish-refusal-actions span")!;
-      expect(hint.checkVisibility()).toBe(true);
-      expect(text(hint)).toBe(t("departure.finish_hint"));
+      expect(refusal.querySelector(".finish-refusal-actions span")).toBeNull();
       await expect
         .poll(() => {
           const box = refusal.getBoundingClientRect();

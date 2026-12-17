@@ -62,8 +62,6 @@ export const galicianPay = {
   "equipment.scan_not_reader": "Ese adhesivo non é dun lector de tarxetas.",
   "equipment.scan_or": "ou",
   "equipment.title": "Equipamento deste dispositivo",
-  "departure.finish_hint":
-    "Se alguén marchou sen pagar, escolle a súa conta e preme «Pecha sen cobrar» no menú da conta.",
   "action.confirm_payment": "Confirma o pagamento",
   "action.place": "Envía",
   "action.use_different_reader": "Usa outro lector",

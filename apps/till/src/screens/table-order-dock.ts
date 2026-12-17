@@ -1,4 +1,4 @@
-import { LitElement, html, nothing } from "lit";
+import { LitElement, html, nothing, type TemplateResult } from "lit";
 import type { OrderLine, WorkingOrderStore } from "../state/working-order.js";
 import type { TillTableOrderScreen } from "./till-table-order-screen.js";
 import type { TableOrderPaySummary } from "./till-table-order-pay-summary.js";
@@ -100,18 +100,18 @@ export class TableOrderDock {
       dockSize(dock, dock.getBoundingClientRect().height, this.screen.wide);
   };
 
-  render(draft: WorkingOrderStore | null) {
+  render(draft: WorkingOrderStore | null, finishRefusal: TemplateResult | typeof nothing) {
     const sent = this.screen.sentSelection.active;
     const paid = paidTableFoot(this.screen, draft);
     const balanceAtFoot = draft !== null || this.options.pay().footPays();
     const hasFoot = balanceAtFoot || paid !== undefined;
-    const docked = sent || hasFoot || this.screen.servedUndoPending;
+    const docked = sent || hasFoot || finishRefusal !== nothing || this.screen.servedUndoPending;
     const sendHelp = draft !== null && !this.screen.tablePayFirst && draft.lineCount > 0;
     return {
       docked,
       foot: html`
         <slot name="served-undo"></slot>
-        ${this.options.dishes().undoBar("order")}
+        ${this.options.dishes().undoBar("order")} ${finishRefusal}
         ${!sent && balanceAtFoot ? this.options.pay().stillToPay(draft) : nothing}
         ${
           sent

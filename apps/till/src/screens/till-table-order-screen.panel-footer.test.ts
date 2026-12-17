@@ -479,8 +479,10 @@ describe("A803 no tab panel", () => {
           return box.top >= 0 && box.bottom <= innerHeight;
         })
         .toBe(true);
+      const dock = q(el, "[data-order-dock]")!;
+      expect(dock.contains(refusal)).toBe(true);
       expect(refusal.getBoundingClientRect().bottom).toBeLessThanOrEqual(
-        q(el, "[data-order-dock]")!.getBoundingClientRect().top,
+        dock.querySelector("wt-foot-button-bar")!.getBoundingClientRect().top,
       );
       expect(
         refusal.compareDocumentPosition(q(el, "[data-order-summary]")!) &
@@ -488,11 +490,10 @@ describe("A803 no tab panel", () => {
       ).toBeTruthy();
       const take = q(el, "[data-finish-refusal] [data-take-payment]")!;
       const line = refusal.querySelector(".form-message")!;
-      expect(take.getBoundingClientRect().top - line.getBoundingClientRect().bottom).toBe(12);
-      const hint = refusal.querySelector<HTMLElement>(".finish-refusal-actions span")!;
+      expect(take.getBoundingClientRect().top - line.getBoundingClientRect().bottom).toBe(8);
+      expect(take.getAttribute("size")).toBe("md");
+      expect(refusal.querySelector(".finish-refusal-actions span")).toBeNull();
       expect(take.checkVisibility()).toBe(true);
-      expect(hint.checkVisibility()).toBe(true);
-      expect(hint.textContent).toBe(t("departure.finish_hint"));
       const departures = capture(el, "close-without-paying");
       await openTableMenu(el);
       const record = q(el, '[data-table-menu] [data-action="close-without-paying"]')!;

@@ -495,7 +495,7 @@ describe("till-table-order-screen: Finish table", () => {
     });
   });
 
-  it("directs staff from Finish to the selected bill’s existing menu action", async () => {
+  it("keeps only Take payment and Print in the Finish refusal", async () => {
     const el = await mountScreen({ finishRefused: true });
     const refusal = shadow(el).querySelector<HTMLElement>("[data-finish-refusal]")!;
     expect(
@@ -503,7 +503,7 @@ describe("till-table-order-screen: Finish table", () => {
         button.textContent!.trim(),
       ),
     ).toEqual([t("table.take_payment"), t("bill.print")]);
-    expect(refusal.textContent).toContain(t("departure.finish_hint"));
+    expect(refusal.querySelector(".finish-refusal-actions span")).toBeNull();
     expect(refusal.querySelector('[data-action="close-without-paying"]')).toBeNull();
   });
 

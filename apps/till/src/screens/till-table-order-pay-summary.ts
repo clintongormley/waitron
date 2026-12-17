@@ -56,7 +56,6 @@ interface TableOrderPayOptions {
   readonly refusals: RefusalFoot;
   nameForLine(line: TabLine): string;
   money(amount: string): string;
-  finishRefusal(): TemplateResult | typeof nothing;
   mealEndOutcome(): TemplateResult | typeof nothing;
   discountFoot(): TemplateResult | typeof nothing;
   retryQuote(): void;
@@ -146,10 +145,10 @@ export class TableOrderPaySummary {
     const docked = draft !== null || this.footPays();
     const totals = this.#billTotals(draft);
     const actions = this.options.selecting ? nothing : this.#paySection(totals !== nothing);
-    return html`${this.options.finishRefusal()} ${this.options.mealEndOutcome()}
-      ${beingPaidNotice(this.balanceShown())} ${bookingPaymentNotice(this.balanceShown())}
-      ${this.options.discountFoot()} ${this.#billAmount(draft, totals !== nothing)}
-      ${docked ? nothing : this.stillToPay(draft)} ${totals}
+    return html`${this.options.mealEndOutcome()} ${beingPaidNotice(this.balanceShown())}
+      ${bookingPaymentNotice(this.balanceShown())} ${this.options.discountFoot()}
+      ${this.#billAmount(draft, totals !== nothing)} ${docked ? nothing : this.stillToPay(draft)}
+      ${totals}
       <div data-bill-actions ?hidden=${totals !== nothing && actions === nothing}>${actions}</div>`;
   }
 
