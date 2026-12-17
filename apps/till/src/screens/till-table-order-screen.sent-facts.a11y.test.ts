@@ -4,6 +4,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import type { LitElement } from "lit";
 import { currentLocale, setLocale, t } from "../i18n/t.js";
+import { DraftStore } from "../state/draft-sync.js";
 import type { TillSentOrders } from "../widgets/sent-orders.js";
 import { cleanupWidgets, expectNoA11yViolations, mountWidget } from "../widgets/test-helpers.js";
 import {
@@ -38,7 +39,7 @@ describe.each(["en", "es"] as const)("Sent dish facts in %s", (locale) => {
           "till-table-order-screen",
           {
             orderId: "wo-4",
-            draftStore: null,
+            draftStore: width === 1280 ? new DraftStore() : null,
             groups: [orderGroup("g1", 1, "fired"), orderGroup("g3", 3, "held")],
             currentOrders: current({
               groups: [
