@@ -2116,6 +2116,11 @@ A locked field always shows why it cannot be changed on a visible line under the
 
 When you change a form for another reason, move it onto `FormFeedback` in the same change.
 
+On a fieldset or a labelled group, use `${groupError(errorId)}` from `@waitron/ui`.
+Pass the id of the visible error paragraph under the choices. The group takes focus through
+`focusFirstInvalid` and describes itself with that paragraph. Pass `undefined` when the error
+clears. The helper owns `aria-invalid`, `aria-describedby` and `tabindex` on that group.
+
 `FormFeedback` from `@waitron/ui` shares attempt state, keyed refusal dismissal and
 render-before-focus work for forms that repeat it. Reset it when the form resets; call
 `newRefusal()` from the form's existing refusal-property change check, or `newRefusal(key)` to

@@ -4,7 +4,7 @@ export { detailListStyles, detailRow } from "./detail-list.js";
 export { choicesBesideClose } from "./choices-beside-close.js";
 export { saveFile, saveFileUrl } from "./save-file.js";
 export { TickingClock } from "./ticking-clock.js";
-export { fieldFeedbackStyles, fieldStyles } from "@waitron/ui-core/field-styles";
+export { fieldFeedbackStyles, fieldStyles, groupError } from "@waitron/ui-core/field-styles";
 export {
   baseStyles,
   popoverVisibilityStyles,

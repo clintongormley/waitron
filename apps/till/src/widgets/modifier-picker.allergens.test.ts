@@ -190,7 +190,11 @@ it("still needs a compatible replacement after removing a required default", asy
   });
   await userEvent.click(el.shadowRoot!.querySelector<HTMLElement>(".remove-extras")!);
   await el.updateComplete;
-  expect(el.shadowRoot!.querySelector(".confirm")!.hasAttribute("disabled")).toBe(true);
+  const add = el.shadowRoot!.querySelector<HTMLElement>(".confirm")!;
+  expect(add.hasAttribute("disabled")).toBe(false);
+  add.click();
+  await el.updateComplete;
+  expect(add.hasAttribute("disabled")).toBe(true);
   const herbs = el.shadowRoot!.querySelector<HTMLElement & { label: string }>(
     "#pick-toppings-Herbs",
   )!;

@@ -161,6 +161,9 @@ it("a change that leaves a required list short keeps Save primary but disabled",
   const el = await mount({ initialSelections: stored });
   await pick(el, "pick-list-sides-p-chips");
   expect(await saveState(el)).toEqual(blocked);
+  el.confirm();
+  await el.updateComplete;
+  expect(el.shadowRoot!.querySelector(".choice-group .error")).toBeNull();
 });
 
 it("a change made before the picker turns busy keeps Save primary but disabled", async () => {
@@ -225,7 +228,7 @@ const buttonFill = (host: Element) =>
   getComputedStyle(host.shadowRoot!.querySelector("button")!).backgroundColor;
 
 it.each(["light", "dark"] as const)(
-  "in add mode Add is quiet like Cancel while a required choice is missing, and blue once it is made (%s theme)",
+  "in add mode Add turns quiet like Cancel after a failed press, and blue once it is made (%s theme)",
   async (theme) => {
     const { el } = await mountWidget<TillModifierPicker>(
       "till-modifier-picker",
@@ -238,6 +241,9 @@ it.each(["light", "dark"] as const)(
       theme,
     );
     const cancelFill = buttonFill(secondary);
+    expect(await saveState(el)).toEqual(ready);
+    expect(buttonFill(confirmButton(el))).not.toBe(cancelFill);
+    confirmButton(el).click();
     expect(await saveState(el)).toEqual(quiet);
     expect(buttonFill(confirmButton(el))).toBe(cancelFill);
     await pick(el, "pick-list-sides-p-chips");

@@ -100,6 +100,13 @@ export function refundChoices(
   };
 }
 
+export function detailErrors(purpose: GiveBackPurpose | null, draft: Draft) {
+  const errors = new Map<Field, string>();
+  if (purpose === "dishes" && draft.lineIds.length === 0)
+    errors.set("dishes", t("bill_pay.items_required"));
+  return errors;
+}
+
 export function refundDetails(
   options: {
     purpose: GiveBackPurpose;
@@ -137,7 +144,12 @@ export function refundDetails(
   });
   return html`${
       purpose === "dishes"
-        ? dishLines(view, { ...options, ticked: draft.lineIds, portionCounts: draft.portionCounts })
+        ? dishLines(view, {
+            ...options,
+            dishError: errors.get("dishes"),
+            ticked: draft.lineIds,
+            portionCounts: draft.portionCounts,
+          })
         : nothing
     }
     <div class="amount-column">

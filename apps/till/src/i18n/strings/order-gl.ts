@@ -215,6 +215,8 @@ export const galicianOrderEntry = {
   "modifier.rule_at_least": "Escolle polo menos {n}",
   "modifier.rule_between": "Escolle entre {min} e {max}",
   "modifier.rule_exactly": "Escolle {n}",
+  "modifier.choose_one": "{name} — escolle unha opción.",
+  "modifier.choose_minimum": "{name} — escolle polo menos {n}.",
   "modifier.rule_one": "Escolle unha opción",
   "modifier.rule_optional": "Opcional",
   "modifier.rule_up_to": "Escolle ata {n}",

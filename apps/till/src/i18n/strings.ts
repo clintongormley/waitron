@@ -890,6 +890,8 @@ export const en = {
   "modifier.selection_changed": "A selected extra is no longer available.",
   "modifier.unavailable_choices": "No available choices. This product cannot be added.",
   // A group's rule, at the end of its heading on the dish options screen.
+  "modifier.choose_one": "{name} — choose one.",
+  "modifier.choose_minimum": "{name} — choose at least {n}.",
   "modifier.rule_one": "Choose one",
   "modifier.rule_optional": "Optional",
   "modifier.rule_up_to": "Choose up to {n}",
@@ -3994,6 +3996,8 @@ export const es: Record<StringKey, string> = {
   "modifier.remove_extras_dont_add": "No añadir {dish}",
   "modifier.selection_changed": "Un extra seleccionado ya no está disponible.",
   "modifier.unavailable_choices": "No hay opciones disponibles. No se puede añadir este producto.",
+  "modifier.choose_one": "{name} — elige una opción.",
+  "modifier.choose_minimum": "{name} — elige al menos {n}.",
   "modifier.rule_one": "Elige uno",
   "modifier.rule_optional": "Opcional",
   "modifier.rule_up_to": "Elige hasta {n}",

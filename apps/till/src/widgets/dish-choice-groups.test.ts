@@ -17,6 +17,17 @@ import {
   renderVariantChoices,
 } from "./dish-choice-groups.js";
 
+it("marks the list only below its minimum portion count", async () => {
+  const list = { ...sides([item("chips", "0.00", { maxQuantity: 3 })]), minPicks: 2, maxPicks: 3 };
+  for (const count of [1, 2]) {
+    const host = await drawn(
+      renderExtraChoices({ ...extrasProps(list, { chips: count }), attemptedTotal: count }),
+    );
+    expect(host.querySelector(".required")?.textContent).toBe("*");
+    expect(host.querySelector(".error") !== null).toBe(count === 1);
+  }
+});
+
 const hosts: HTMLElement[] = [];
 afterEach(() => {
   for (const host of hosts.splice(0)) host.remove();

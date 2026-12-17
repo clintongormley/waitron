@@ -111,6 +111,10 @@ describe.each(["light", "dark"] as const)("give money back accessibility (%s)", 
     );
     await choose(el, "dishes");
     await expectNoA11yViolations(host);
+    el.shadowRoot!.querySelector<HTMLElement>("[data-next]")!.click();
+    await el.updateComplete;
+    expect(el.shadowRoot!.querySelector("fieldset[aria-invalid]")).not.toBeNull();
+    await expectNoA11yViolations(host);
   });
 
   it("has no violations with the money and reason marked missing", async () => {

@@ -330,16 +330,13 @@ adds the separate durable post-invoice payment-refund path.
 ## Other till surfaces have not been checked against the forms rule
 
 Left open by C47 (#838/#839/#840/#841). The till's other surfaces have not been checked against
-the rule, and whether a number pad or a choice picker counts as a form under it is open: the payment and weighing steps
+the rule, and the remaining checks include these cases: the payment and weighing steps
 (`apps/till/src/widgets/tender-pay.ts`) keep Confirm payment disabled while the cash entered is
 below what is still owed and Add disabled while the weight is invalid, before any press, with no message;
-the dish options picker (`apps/till/src/widgets/modifier-picker.ts`) keeps Add or Save disabled
-until its required choices are made, and shows changed or unavailable choices as `role="alert"`
-paragraphs rather than beside a field. Adding a dish and opening an unsent row draw the full-screen
-options panel (`apps/till/src/widgets/dish-options-panel.ts`), and a sent dish's change window the
-same groups: none draws a line under an unmet group, Add or Change dish stays greyed until every group's
-rule is met, Save stays disabled until then but is drawn `primary` once something has changed, and each group's rule (“Choose one”, “Choose at least 2”) is in its heading and in its
-accessible name. The supervisor override dialog
+the dish options picker (`apps/till/src/widgets/modifier-picker.ts`) still shows changed or
+unavailable choices as `role="alert"` paragraphs. On sent dishes, Change dish and Save stay
+disabled until every group's rule is met. Save is drawn `primary` once something has changed.
+The supervisor override dialog
 (`apps/till/src/widgets/supervisor-override-dialog.ts`) keeps Authorise disabled while the PIN is
 empty, before any press. In every form, **Who approves** is marked as required.
 

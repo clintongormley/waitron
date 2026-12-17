@@ -22,7 +22,7 @@ export type Draft = {
   /** Where staff chose to send the corrective full invoice; null for the way it goes anyway. */
   corrective: CorrectiveDelivery | null;
 };
-export type Field = "amount" | "reason" | "note";
+export type Field = "dishes" | "amount" | "reason" | "note";
 /** What Cancel and refund or Finish table hands on: the window opens on A dish with the dishes
  * still owed on a cancel ticked, and sends the cancel ids so the cancel's approval covers what goes
  * back without a corrective (D9). */

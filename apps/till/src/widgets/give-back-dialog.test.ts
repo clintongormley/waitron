@@ -1500,9 +1500,33 @@ describe("the refund preview", () => {
 });
 
 describe("Give back", () => {
-  it("stays disabled until a dish is ticked", async () => {
-    const { el } = await mount();
+  it.each(["Next", "Enter"])("asks for dishes on %s and keeps the amount", async (action) => {
+    const { el, api } = await mount();
     await choose(el, "dishes");
+    await reason(el, "complaint");
+    expect(nextButton(el).variant).toBe("primary");
+    await type(el, "5");
+    expect(nextButton(el).disabled).toBe(false);
+    expect(nextButton(el).variant).toBe("primary");
+    const group = root(el).querySelector("[data-which]")!.closest("fieldset")!;
+    expect(group.hasAttribute("aria-invalid")).toBe(false);
+    if (action === "Next") nextButton(el).click();
+    else
+      amountField(el)
+        .shadowRoot!.querySelector("input")!
+        .dispatchEvent(
+          new KeyboardEvent("keydown", { key: "Enter", bubbles: true, composed: true }),
+        );
+    await el.updateComplete;
+    await expect.poll(() => el.shadowRoot!.activeElement).toBe(group);
+    expect(text(group.querySelector(".error"))).toBe(t("bill_pay.items_required"));
+    expect(api.previewGiveBack).not.toHaveBeenCalled();
+    expect(root(el).querySelector("[data-how]")).toBeNull();
+    expect(nextButton(el).disabled).toBe(true);
+    await tick(el, "croquetas");
+    expect(group.querySelector(".error")).toBeNull();
+    expect(nextButton(el).disabled).toBe(false);
+    await tick(el, "croquetas");
     expect(nextButton(el).disabled).toBe(true);
     await tick(el, "croquetas");
     expect(nextButton(el).disabled).toBe(false);
@@ -1712,7 +1736,7 @@ describe("choosing and changing", () => {
     await tick(el, "croquetas");
     await tick(el, "croquetas");
     expect(amountField(el).value).toBe("");
-    expect(nextButton(el).disabled).toBe(true);
+    expect(nextButton(el).disabled).toBe(false);
   });
 
   it("chooses no payment when every one must wait, and Give back stays disabled", async () => {

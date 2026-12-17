@@ -1,8 +1,8 @@
-import { render } from "lit";
+import { html, render } from "lit";
 import { afterEach, expect, test } from "vitest";
 import { cleanup, mount } from "./test-helpers.js";
 import "./components/wt-input.js";
-import { fieldLabel, fieldLabelState, fieldStyles } from "./field-styles.js";
+import { groupError, fieldLabel, fieldLabelState, fieldStyles } from "./field-styles.js";
 
 test("a label rests only while there is no value, hint or placeholder, and the type is not a date or time", () => {
   const empty = { value: "", hint: "", placeholder: "" };
@@ -82,4 +82,18 @@ test("an error wraps within its field without widening its neighbour", async () 
   expect(
     field.shadowRoot!.querySelector("input")!.getAttribute("aria-describedby")?.split(" "),
   ).toContain(error.id);
+});
+
+test("a corrected group gives up focus targeting and its error description", () => {
+  const host = document.createElement("div");
+  const show = (id?: string) => render(html`<fieldset ${groupError(id)}></fieldset>`, host);
+  show("missing");
+  const group = host.querySelector("fieldset")!;
+  expect(group.getAttribute("aria-invalid")).toBe("true");
+  expect(group.getAttribute("aria-describedby")).toBe("missing");
+  expect(group.getAttribute("tabindex")).toBe("-1");
+  show();
+  expect(group.hasAttribute("aria-invalid")).toBe(false);
+  expect(group.hasAttribute("aria-describedby")).toBe(false);
+  expect(group.hasAttribute("tabindex")).toBe(false);
 });

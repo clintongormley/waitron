@@ -502,15 +502,58 @@ describe("till-modifier-picker", () => {
     expect(decButton(picker, "list-extras", "p-cheese")!.disabled).toBe(true);
   });
 
-  it("blocks Add until a list with minPicks 1 has a pick, and marks it required", async () => {
-    const { picker } = await openPicker(sandwich, "Bocadillo", new WorkingOrderStore());
+  it("keeps Add blocked when the last bread cannot meet the minimum", async () => {
+    const list = {
+      ...breadList,
+      minPicks: 2,
+      maxPicks: 2,
+      items: [{ ...breadList.items[0]!, maxQuantity: 1 }],
+    };
+    const { picker } = await openPicker(
+      { ...sandwich, offeredModifiers: [list] },
+      "Bocadillo",
+      new WorkingOrderStore(),
+    );
+    expect(addButton(picker).disabled).toBe(true);
+  });
+
+  it("marks both missing lists on Add and clears each as it is filled", async () => {
+    const store = new WorkingOrderStore();
+    const { picker } = await openPicker(
+      { ...sandwich, offeredModifiers: [breadList, { ...extrasList, minPicks: 2 }, cookedList] },
+      "Bocadillo",
+      store,
+    );
     expect(picker.shadowRoot!.querySelector('[role="group"]')!.getAttribute("aria-label")).toBe(
       "Bread, Choose one",
     );
+    const root = picker.shadowRoot!;
+    const errors = () =>
+      [...root.querySelectorAll('[aria-invalid="true"]')].map((group) =>
+        root.getElementById(group.getAttribute("aria-describedby")!)!.textContent!.trim(),
+      );
+    expect(errors()).toEqual([]);
+    expect(addButton(picker).disabled).toBe(false);
+    addButton(picker).click();
+    await picker.updateComplete;
+    expect(store.lines).toHaveLength(0);
+    expect(errors()).toEqual(["Bread — choose one.", "Extras — choose at least 2."]);
+    await expect.poll(() => root.activeElement).toBe(root.querySelector(".choice-group"));
     expect(addButton(picker).disabled).toBe(true);
     pickBox(picker, "list-bread", "p-white")!.click();
     await picker.updateComplete;
+    expect(errors()).toEqual(["Extras — choose at least 2."]);
+    incButton(picker, "list-extras", "p-cheese")!.click();
+    await picker.updateComplete;
+    expect(addButton(picker).disabled).toBe(true);
+    incButton(picker, "list-extras", "p-cheese")!.click();
+    await picker.updateComplete;
     expect(addButton(picker).disabled).toBe(false);
+    expect(errors()).toEqual([]);
+    expect(choiceSelected(labelRadio(picker, "list-cooked", "label-medium")!)).toBe(true);
+    addButton(picker).click();
+    await picker.updateComplete;
+    expect(store.lines).toHaveLength(1);
   });
 
   it.each([
@@ -528,16 +571,16 @@ describe("till-modifier-picker", () => {
           new WorkingOrderStore(),
         );
         const group = picker.shadowRoot!.querySelector('[role="group"]')!;
-        const hint = () => picker.shadowRoot!.querySelector(".minimum-picks");
+        const hint = () => group.querySelector(".error");
         expect(hint()).toBeNull();
         expect(group.getAttribute("aria-label")).toBe(message);
-        expect(addButton(picker).disabled).toBe(true);
+        expect(addButton(picker).disabled).toBe(false);
         pickBox(picker, "list-bread", "p-white")!.click();
         await picker.updateComplete;
         if (minimum === 2) {
           expect(hint()).toBeNull();
           expect(group.getAttribute("aria-label")).toBe(message);
-          expect(addButton(picker).disabled).toBe(true);
+          expect(addButton(picker).disabled).toBe(false);
           pickBox(picker, "list-bread", "p-rye")!.click();
           await picker.updateComplete;
         }
@@ -661,12 +704,18 @@ describe("till-modifier-picker", () => {
     expect(choiceSelected(labelRadio(picker, "list-cooked", "label-medium")!)).toBe(false);
   });
 
-  it("blocks Add while an options list with no default is unanswered", async () => {
+  it("asks for an unanswered option on Add", async () => {
     const undecided: TillProduct = {
       ...burger,
       offeredModifiers: [{ ...cookedList, defaultLabelId: null }],
     };
     const { picker } = await openPicker(undecided, "Burger", new WorkingOrderStore());
+    expect(addButton(picker).disabled).toBe(false);
+    addButton(picker).click();
+    await picker.updateComplete;
+    const group = picker.shadowRoot!.querySelector(".choice-group")!;
+    await expect.poll(() => picker.shadowRoot!.activeElement).toBe(group);
+    expect(group.querySelector(".error")?.textContent).toContain("Cooking — choose one");
     expect(addButton(picker).disabled).toBe(true);
     labelRadio(picker, "list-cooked", "label-rare").click();
     await picker.updateComplete;
@@ -799,7 +848,6 @@ describe("till-modifier-picker", () => {
   it("refuses to confirm while a required list is unsatisfied (the guard)", async () => {
     const store = new WorkingOrderStore();
     const { el, picker } = await openPicker(sandwich, "Bocadillo", store);
-    // Force-click Add past its disabled state: nothing rings and the picker stays open.
     addButton(picker).click();
     await el.updateComplete;
     expect(store.lines).toHaveLength(0);
@@ -864,33 +912,54 @@ describe("till-modifier-picker", () => {
       expect(stepCount(el, "list-extras", "p-cheese")).toBe("1");
     });
 
-    it("does not answer a changed options list with its new default over a stale answer", async () => {
-      const { el } = await mountWidget<TillModifierPicker>("till-modifier-picker", {
-        product: { ...burger, offeredModifiers: [cookedList] },
-      });
-      expect(addButton(el).disabled).toBe(false);
-      el.product = {
-        ...burger,
-        offeredModifiers: [
-          {
-            ...cookedList,
-            defaultLabelId: "label-other",
-            labels: [
-              {
-                id: "label-other",
-                name: "Muy hecha",
-                customerName: { es: "Muy hecha carta" },
-                kitchenName: "Muy hecha KDS",
-                available: true,
-              },
-            ],
-          },
-        ],
-      };
-      await el.updateComplete;
-      expect(addButton(el).disabled).toBe(true);
-      expect(choiceSelected(labelRadio(el, "list-cooked", "label-other")!)).toBe(false);
-    });
+    it.each(["Add", "Done"])(
+      "asks on %s instead of replacing a stale answer with the new default",
+      async (action) => {
+        const { el } = await mountWidget<TillModifierPicker>("till-modifier-picker", {
+          product: { ...burger, offeredModifiers: [cookedList] },
+          ...(action === "Done"
+            ? {
+                lineDetails: true,
+                removeDraft: { disabled: false, run: vi.fn() },
+                initialSelections: {
+                  options: [{ listId: cookedList.id, labelId: "label-medium" }],
+                },
+              }
+            : {}),
+        });
+        expect(addButton(el).disabled).toBe(false);
+        el.product = {
+          ...burger,
+          offeredModifiers: [
+            {
+              ...cookedList,
+              defaultLabelId: "label-other",
+              labels: [
+                {
+                  id: "label-other",
+                  name: "Muy hecha",
+                  customerName: { es: "Muy hecha carta" },
+                  kitchenName: "Muy hecha KDS",
+                  available: true,
+                },
+              ],
+            },
+          ],
+        };
+        await el.updateComplete;
+        expect(addButton(el).disabled).toBe(false);
+        expect(choiceSelected(labelRadio(el, "list-cooked", "label-other")!)).toBe(false);
+        const sent = vi.fn();
+        el.addEventListener("wt-modifier-confirm", sent);
+        addButton(el).click();
+        expect(sent).not.toHaveBeenCalled();
+        const group = el.shadowRoot!.querySelector(".choice-group")!;
+        await expect.poll(() => el.shadowRoot!.activeElement).toBe(group);
+        expect(group.querySelector(".error")?.textContent).toContain("Cooking — choose one");
+        expect(addButton(el).disabled).toBe(true);
+        expect(el.isConnected).toBe(true);
+      },
+    );
 
     it("blocks Add when a seeded pick is no longer offered, rather than dropping it silently", async () => {
       const { el } = await mountWidget<TillModifierPicker>("till-modifier-picker", {

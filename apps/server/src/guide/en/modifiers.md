@@ -157,8 +157,11 @@ chosen. While the default is switched off, the first available option is chosen 
 option is available, the screen says the dish cannot be added.
 
 Under the lists is a **Note for the kitchen** field. At the foot, **Add** shows what the dish
-comes to with its choices, such as **Add · €23.50**, and stays greyed until every list's rule is
-met. The − and + beside **Add** set how many portions to add and update the amount. Weighed
+comes to with its choices, such as **Add · €23.50**. If you tap **Add** or **Done** with a required
+choice missing, the first incomplete group takes focus. Each incomplete group shows what you
+still need to choose in red. The button stays grey until you finish choosing.
+
+The − and + beside **Add** set how many portions to add and update the amount. Weighed
 dishes and dishes in a set menu skip the portion count. The Back arrow asks before discarding
 your changes.
 
