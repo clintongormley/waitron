@@ -2477,7 +2477,7 @@ export class TillBillPayDialog extends LitElement {
       equipment: this.#equipmentRow(onReader),
       receipt: ownReceiptAsked ? this.#ownReceiptChoice(preview.applied, null) : nothing,
       recovery: recoveryLink(this.#shownRefusal),
-      bottom: this.#messages.confirmation(),
+      bottom: this.#messages.confirmation(onReader && this.chosenWay === "items"),
       readerName: reader?.name,
       collecting: this.busy && waitsForCard && !readerStopPending(this.readerStop),
       showTip: this.tipsEnabled && cash === null,

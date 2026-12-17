@@ -2136,6 +2136,13 @@ describe("till-app: Pay for items by card reader, after no answer, and at the Co
         expect(dialog(el)!.readerStop).toBeNull();
         const waiting = inDialog(el, "till-card-waiting")!;
         expect.soft(waiting.shadowRoot!.querySelector("[data-pay-collecting]")).toBeNull();
+        expect
+          .soft(
+            waiting.shadowRoot!.querySelector(
+              "wt-icon, [data-pay-waiting-reader], [data-pay-waiting-since]",
+            ),
+          )
+          .toBeNull();
       } finally {
         lookup.resolve(undefined);
       }

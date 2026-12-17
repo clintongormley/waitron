@@ -3329,6 +3329,15 @@ describe("till-bill-pay-dialog: the locked confirmation (A796 default 7)", () =>
     });
   }
 
+  it("keeps Check again beside the unanswered Items message on a reader payment", async () => {
+    const el = await locked();
+    el.asked = { ...el.asked!, pay: { method: "card" }, card: { entry: "reader" } };
+    el.refusal = { code: "network", checkedAgain: true };
+    await el.updateComplete;
+    expect(actions(el).error).toBe(t("card.payment_unconfirmed"));
+    expect(text(confirm(el))).toBe(t("bill_pay.recheck"));
+  });
+
   it("titles a payment still out 'Waiting for the server' and holds its button", async () => {
     const el = await locked();
     el.refusal = { code: "sending" };

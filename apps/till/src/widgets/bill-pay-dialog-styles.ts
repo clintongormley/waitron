@@ -19,6 +19,10 @@ export const billPayDialogStyles = css`
     inline-size: var(--wt-modal-compact-width);
   }
 
+  [data-pay-confirm][loading] {
+    --wt-button-padding-inline: var(--wt-space-2);
+  }
+
   .body {
     display: flex;
     flex-direction: column;

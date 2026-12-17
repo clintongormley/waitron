@@ -23,10 +23,10 @@ afterEach(async () => {
 for (const locale of ["en", "es"] as const)
   for (const theme of ["light", "dark"] as const) {
     it.each([
-      { says: "Check again or a manager", capabilities: ["integrated-card-payment"] },
+      { says: "Check again", capabilities: ["integrated-card-payment"] },
       { says: "a manager alone", capabilities: [] },
     ] as { says: string; capabilities: CapabilityFlag[] }[])(
-      `says $says can finalise the payment accessibly in ${locale}/${theme}`,
+      `shows the unanswered payment with $says accessibly in ${locale}/${theme}`,
       async ({ capabilities }) => {
         setLocale(locale);
         for (const width of [390, 1280]) {
@@ -41,7 +41,6 @@ for (const locale of ["en", "es"] as const)
               capabilities,
               equipment: twoReaderEquipment(SECOND_READER),
               readerOnly: true,
-              checkedAgain: true,
             },
             theme,
           );
@@ -49,12 +48,12 @@ for (const locale of ["en", "es"] as const)
           const actions = el.shadowRoot!.querySelector<HTMLElement & { error: unknown }>(
             "wt-form-actions",
           )!;
-          const words = t(
-            capabilities.length > 0 ? "bill_pay.recheck_or_manager" : "bill_pay.manager_finalises",
-          );
-          expect(typeof actions.error).toBe("string");
-          const said = actions.error as string;
-          expect(said.slice(-words.length - 2)).toBe(`. ${words}`);
+          const unconfirmed = t("deferred_close.payment_unconfirmed");
+          const said =
+            capabilities.length > 0
+              ? unconfirmed
+              : `${unconfirmed} ${t("bill_pay.manager_finalises")}`;
+          expect(actions.error).toBe(said);
           const drawn = (await formMessageOf(actions as unknown as WtFormActions))!;
           expect(drawn.getAttribute("role")).toBe("alert");
           expect(drawn.textContent!.trim()).toBe(said);

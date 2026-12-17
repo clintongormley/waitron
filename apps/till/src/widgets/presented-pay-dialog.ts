@@ -163,8 +163,6 @@ export class TillPresentedPayDialog extends LitElement {
   /** Pay's own card on this bill has an unknown outcome: only the reader takes a payment, and Cash
    * and Other card machine are greyed out. */
   @property({ type: Boolean }) readerOnly = false;
-  /** The box answered that card's Check again without settling it. */
-  @property({ type: Boolean }) checkedAgain = false;
   /** The box records that card by itself once its disk or clock is right. */
   @property({ type: Boolean }) recordedLater = false;
   @property({ attribute: false }) capabilities: readonly CapabilityFlag[] = [];
@@ -536,7 +534,7 @@ export class TillPresentedPayDialog extends LitElement {
   }
 
   #cardWaiting(): TemplateResult | null {
-    if (!this.busy || this.#sent === null) return null;
+    if (!this.busy || this.checkingReader || this.#sent === null) return null;
     return cardWaitingView(this.#sent, {
       checking: this.checkingReader,
       heading: t("bill_pay.way_whole"),
@@ -624,14 +622,10 @@ export class TillPresentedPayDialog extends LitElement {
       (this.pendingSimulationOutcome !== undefined && !this.readerOnly);
     const unsettled =
       this.readerOnly && !this.recordedLater && this.shownRefusal?.recoveryUrl === undefined;
-    const checkAgain = !unsettled
-      ? null
-      : !this.takesReaderCard ||
-          (payNeedsReader(this) && readerChoices(this.equipment).every((reader) => reader.busy))
-        ? "unavailable"
-        : this.checkedAgain
-          ? "pressed"
-          : null;
+    const unavailable =
+      unsettled &&
+      (!this.takesReaderCard ||
+        (payNeedsReader(this) && readerChoices(this.equipment).every((reader) => reader.busy)));
     return quietPay({
       crowded: this.#payFit.crowded,
       title: t("action.pay"),
@@ -661,13 +655,13 @@ export class TillPresentedPayDialog extends LitElement {
         ${noMethod === null ? nothing : html`<p data-pay-no-method>${noMethod}</p>`}`,
       actions: quietTenderActions(amount, this.busy, this.#landscape.matches, {
         message: footLine(
-          orManagerFinalises(this.#bottomMessage(), checkAgain),
+          orManagerFinalises(this.#bottomMessage(), unavailable ? "unavailable" : null),
           recoveryLink(this.shownRefusal),
         ),
         card: this.takesReaderCard
           ? {
-              retry,
-              checkAgain: this.readerOnly,
+              retry: retry && !this.checkingReader,
+              checkAgain: this.readerOnly || this.checkingReader,
               disabled: this.#held("card"),
               run: () => this.#take("card"),
             }

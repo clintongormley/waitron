@@ -68,10 +68,8 @@ export class PayMessages {
     return this.bottom(visible) || lateRefusal;
   }
 
-  /** The confirmation's foot line, with the owner's words for a manager once Check again has left
-   * the card payment unsettled. */
-  confirmation(): string {
-    const pressed = this.#facts().refusal?.checkedAgain === true;
+  confirmation(readerItems: boolean): string {
+    const pressed = this.#facts().refusal?.checkedAgain === true && !readerItems;
     return orManagerFinalises(this.bottom(), pressed ? "pressed" : null);
   }
 

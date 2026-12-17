@@ -395,7 +395,7 @@ export function quietTenderActions(
           .loading=${busy}
           .disabled=${busy || card.disabled === true}
           @click=${card.run}
-          >${cardIcon}${
+          >${card.checkAgain ? nothing : cardIcon}${
             card.retry
               ? t("bill_pay.retry")
               : card.checkAgain

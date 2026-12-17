@@ -1354,7 +1354,7 @@ const cardLabel = (shown: Element) =>
 /** The red line over Pay's buttons. */
 const redLine = (shown: Element) =>
   shown.shadowRoot!.querySelector<HTMLElement & { error: string }>("wt-form-actions")!.error;
-/** Pay's red line as a person reads it, the manager's words after its message included. */
+/** Pay's red line as a person reads it, including any additional wording. */
 const shownLine = (shown: Element) =>
   shown
     .shadowRoot!.querySelector("wt-form-actions")!
@@ -1417,7 +1417,7 @@ it.each(["cash", "manual"])(
   },
 );
 
-it("Check again on Pay over the window, answered as still pending, adds that a manager can finalise the payment", async () => {
+it("Check again on Pay over the window, answered as still pending, keeps the unconfirmed message", async () => {
   const { el, posts } = await findBill([
     () => readerAnswer("timeout"),
     () => readerAnswer("pending"),
@@ -1429,11 +1429,7 @@ it("Check again on Pay over the window, answered as still pending, adds that a m
 
   emit(shown, "presented-pay", { method: "card", readerId: "r-1" });
 
-  await vi.waitFor(() =>
-    expect(shownLine(shown)).toBe(
-      `${t("deferred_close.payment_unconfirmed")} ${t("bill_pay.recheck_or_manager")}`,
-    ),
-  );
+  await vi.waitFor(() => expect(shownLine(shown)).toBe(t("deferred_close.payment_unconfirmed")));
   expectCheck(posts);
   expect(shown.shadowRoot!.querySelector("[data-recovery]")).toBeNull();
 });
@@ -1454,7 +1450,7 @@ async function unsettledCard(answers: Parameters<typeof findBill>[0] = []) {
     await vi.waitFor(() => expect(first.refusal?.code).toBe(said));
     await vi.waitFor(() => expect(first.busy).toBe(false));
   }
-  expect(shownLine(first)).toContain(t("bill_pay.recheck_or_manager"));
+  expect(shownLine(first)).toBe(t("deferred_close.payment_unconfirmed"));
   emit(first, "presented-pay-close");
   await vi.waitFor(() => expect(pay(el)).toBeNull());
   const { submissionId } = payments(posts)[0]!.body as { submissionId: string };
@@ -1465,7 +1461,7 @@ async function unsettledCard(answers: Parameters<typeof findBill>[0] = []) {
   return { el, api, posts, submissionId, end, getFindBill };
 }
 
-it("Pay opened again on a card the box still holds as pending keeps only Check again, and the manager's words", async () => {
+it("Pay opened again on a card the box still holds as pending keeps only Check again, and the unconfirmed message", async () => {
   const { el, end } = await unsettledCard();
   end("pending", { reserved: "52.00", outstanding: "0.00" });
 
@@ -1473,7 +1469,7 @@ it("Pay opened again on a card the box still holds as pending keeps only Check a
 
   await flush(el);
   expect(offered(again)).toEqual(["on", "greyed", "greyed"]);
-  expect(shownLine(again)).toContain(t("bill_pay.recheck_or_manager"));
+  expect(shownLine(again)).toBe(t("deferred_close.payment_unconfirmed"));
 });
 
 it("Pay opened again once the box has ended the card as not taken offers every way, and Charge sends a new payment", async () => {
@@ -1946,7 +1942,7 @@ it.each([
   ["got no reply from the box", lostReply, "sale.unconfirmed"],
   ["the reader did not answer", () => readerAnswer("timeout"), "card_timeout"],
 ] as const)(
-  "after a Charge that %s, a check the box answers as still pending makes Pay and the window say the payment could not be confirmed, Pay adds that a manager can finalise it, and Pay takes only Check again, Cash and Other card machine greyed",
+  "after a Charge that %s, a check the box answers as still pending makes Pay and the window say the payment could not be confirmed, and Pay takes only Check again, Cash and Other card machine greyed",
   async (_, first, refused) => {
     const { el, posts } = await findBill([first, () => readerAnswer("pending")]);
     const shown = await openPay(el);
@@ -1958,9 +1954,7 @@ it.each([
     await vi.waitFor(() => expect(shown.busy).toBe(false));
     expectCheck(posts);
     expect(shown.refusal).toBeNull();
-    expect(shownLine(shown)).toBe(
-      `${t("deferred_close.payment_unconfirmed")} ${t("bill_pay.recheck_or_manager")}`,
-    );
+    expect(shownLine(shown)).toBe(t("deferred_close.payment_unconfirmed"));
     expect(offered(shown)).toEqual(["on", "greyed", "greyed"]);
 
     emit(shown, "presented-pay-close");
