@@ -292,7 +292,7 @@ export class StaffingSeasonPainter extends StaffingPainterBase<
         .heading=${
           read
             ? tf("staffing.painter.week", { season: season!.name })
-            : t("staffing.painter.heading")
+            : t("staffing.painter.week_heading")
         }
         .scope=${this.scope}
         .coordinator=${this.coordinator}

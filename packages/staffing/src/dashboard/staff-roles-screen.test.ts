@@ -341,7 +341,7 @@ describe("saved staff role links", () => {
       }),
       { liveData },
     );
-    expect(table()!.errorMessage).not.toBe("");
+    expect(table()!.readError?.unreachable).toBe(true);
     expect(location.pathname).toBe("/staff-roles/role/role-w");
     expect(savedLinkRefusal()).toBeUndefined();
     canRead = true;
@@ -375,6 +375,13 @@ describe("saved staff role links", () => {
     await userEvent.click(row(waiter.id).querySelector("td")!);
     await expect.poll(() => roleName()?.value).toBe("Waiter");
     expect(location.pathname).toBe("/staff-roles/role/role-w");
+    expect(alertText("load-alert")).toBe("");
+    failed = false;
+    dialog().shadowRoot!.querySelector<HTMLElement>("[data-first-read-retry]")!.click();
+    await expect
+      .poll(() => dialog().shadowRoot!.querySelector("[data-first-read-failed]"))
+      .toBeNull();
+    expect(roleName()?.value).toBe("Waiter");
     liveData.clear();
   });
 
@@ -779,10 +786,13 @@ describe("the staff roles page", () => {
     });
     const liveData = new LiveData();
     await mount(request, { liveData });
-    const message = `Could not load the staff roles: ${codeMessage("connection.failed")}`;
-    expect(table()!.errorMessage).toBe(message);
+    const retry = table()!.shadowRoot!.querySelector<HTMLElement>("[data-first-read-retry]")!;
+    expect(retry).toBeTruthy();
+    expect(table()!.shadowRoot!.textContent).toContain("Can't reach the box.");
     fail = false;
-    liveData.invalidate([{ type: "staff_roles" }]);
+    retry.focus();
+    await userEvent.keyboard("{Enter}");
+    await expect.poll(() => el.shadowRoot!.activeElement?.localName).toBe("h1");
     await vi.waitFor(() => expect(rowKeys()).toEqual(["role-w"]));
     expect(table()!.errorMessage).toBe("");
     expect(alertText("load-alert")).toBe("");
@@ -801,11 +811,7 @@ describe("the staff roles page", () => {
     await mount(request, { liveData });
     fail = true;
     liveData.invalidate([{ type: "staff_roles" }]);
-    await vi.waitFor(() =>
-      expect(alertText("load-alert")).toBe(
-        `Could not load the staff roles: ${codeMessage("connection.failed")}`,
-      ),
-    );
+    await vi.waitFor(() => expect(alertText("load-alert")).toContain("Can't reach the box."));
     expect(rowKeys()).toEqual(["role-w"]);
     expect(table()!.errorMessage).toBe("");
     liveData.clear();

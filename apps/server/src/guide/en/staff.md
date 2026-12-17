@@ -216,6 +216,8 @@ find roles by place. To change where a role works, select its row and choose **E
 **Only in these places**. If you limit the role, select at least one department or prep station.
 In Calendar, those are the places where you can paint staffing for it.
 
+If the list of roles, people or places fails to load, select **Try again**. You keep the changes you’ve made in the open role.
+
 To open a role in a new tab, Ctrl-click its row or **Edit…** link (Cmd-click on a Mac).
 
 To take a place off a role, first remove that role's paint from the place in the season or special
@@ -298,6 +300,8 @@ It also returns to sign-in after 30 seconds without a touch or key press.
 ## Plan the rota {#rota}
 
 Open **Team** → **Rota**, or search for **Staffing**. **Week** is where you assign people and publish a rota. Use **Show** to choose **Everyone** or an area. **Month** shows how many people each area needs. Select a date to see its roles and times, and choose **Rota for this week** to open that week. **Today** returns you to the current week or month.
+
+If the month fails to load, select **Try again** below the month controls.
 
 To open a saved shift in a draft week in another tab, Ctrl-click it (Cmd-click on a Mac). The new tab shows the week with the shift open.
 

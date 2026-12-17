@@ -209,19 +209,30 @@ export abstract class StaffingPainterBase<
     );
   }
 
-  protected failurePanel() {
+  private get failedRead() {
     const failure = panelReadFailure(this.loadError, this.rolesError);
-    if (!failure) return nothing;
-    const source =
-      failure === this.rolesError ? "roles-error" : this.read ? "refresh-error" : "load-error";
-    return html`<div slot="row" class="read-error" data-test=${source}>
+    return (
+      failure && {
+        ...failure,
+        source:
+          failure === this.rolesError ? "roles-error" : this.read ? "refresh-error" : "load-error",
+        retry: () =>
+          Promise.all([this.loadError && this.load(), this.rolesError && this.#loadRoles()]),
+      }
+    );
+  }
+
+  protected failurePanel() {
+    const failure = this.failedRead;
+    if (!failure || this.dialogOpen) return nothing;
+    return html`<div slot="row" class="read-error" data-test=${failure.source}>
       ${firstReadNotice(
         failure.unreachable ? "unreachable" : { failed: failure.message },
         {
           ...readStateCopy(currentLocale()),
           ...(this.read && this.loadError ? { connectionDetail: t("staffing.painter.saved") } : {}),
         },
-        () => Promise.all([this.loadError && this.load(), this.rolesError && this.#loadRoles()]),
+        failure.retry,
         true,
       )}
     </div>`;
@@ -231,7 +242,7 @@ export abstract class StaffingPainterBase<
     if (this.loadError) return nothing;
     return this.firstRead === "quiet"
       ? nothing
-      : html`<div class="first-content-read" data-test="loading">
+      : html`<div slot="row" class="first-content-read" data-test="loading">
           ${listReadShapes()} ${firstReadNotice(this.firstRead, readStateCopy(currentLocale()))}
         </div>`;
   }
@@ -296,6 +307,7 @@ export abstract class StaffingPainterBase<
       : staffRoleDialog(
           this.api,
           this.dialogOpen,
+          this.failedRead,
           this.staffRoles,
           area,
           (saved) => {

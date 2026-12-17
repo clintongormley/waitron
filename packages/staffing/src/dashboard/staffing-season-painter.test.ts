@@ -504,7 +504,20 @@ it("says why the staff roles could not be read", async () => {
   const { painter } = await mount({
     staffRoles: () => Promise.reject({ code: "connection.failed" }),
   });
+  const block = grid(painter).shadowRoot!.querySelector(".block")!;
+  const probe = document.createElement("div");
+  probe.style.background = "var(--wt-color-palette-grey)";
+  root(painter).append(probe);
+  expect(getComputedStyle(block).backgroundColor).toBe(getComputedStyle(probe).backgroundColor);
   expect(byTest(painter, "roles-error")!.textContent).toContain("Can't reach the box.");
+  byTest(painter, "new-staff-role")!.click();
+  await settle(painter);
+  expect(byTest(painter, "roles-error")).toBeNull();
+  expect(
+    root(painter)
+      .querySelector("staff-role-dialog")!
+      .shadowRoot!.querySelector("[data-first-read-retry]"),
+  ).toBeTruthy();
 });
 
 it("Save sends only the edited area weekdays in one write, then reads the season again", async () => {
@@ -677,12 +690,14 @@ it("says it is loading, then why the season could not be read", async () => {
   const { painter } = await mount({
     read: () => new Promise((_, reject) => (fail = reject)),
   });
-  expect(frame(painter).heading).toBe("Staffing");
+  expect.soft(frame(painter).heading).toBe("Standard week");
   await expect.poll(() => byTest(painter, "loading")?.querySelector("wt-placeholder")).toBeTruthy();
   expect(grid(painter)).toBeNull();
+  const top = byTest(painter, "loading")!.getBoundingClientRect().top;
   fail({ code: "season.not_found" });
   await settle(painter);
   expect(byTest(painter, "loading")).toBeNull();
+  expect(byTest(painter, "load-error")!.getBoundingClientRect().top).toBe(top);
   expect(byTest(painter, "load-error")!.textContent).toContain("The staffing could not be loaded.");
 });
 

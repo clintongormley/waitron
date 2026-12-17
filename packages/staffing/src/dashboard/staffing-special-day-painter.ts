@@ -238,7 +238,7 @@ export class StaffingSpecialDayPainter extends StaffingPainterBase<
     return html`<painter-frame
         .open=${true}
         .band=${"special"}
-        .heading=${read ? this.heading(read) : t("staffing.painter.heading")}
+        .heading=${read ? this.heading(read) : t("staffing.painter.day_heading")}
         .scope=${this.scope}
         .coordinator=${this.coordinator}
         .dirty=${this.scope?.isDirty() ?? false}

@@ -532,7 +532,7 @@ it("says it is loading, then why the special day could not be read", async () =>
   const { painter } = await mount({
     read: () => new Promise((_, reject) => (fail = reject)),
   });
-  expect(frame(painter).heading).toBe("Staffing");
+  expect(frame(painter).heading).toBe("Special day");
   await expect.poll(() => byTest(painter, "loading")?.querySelector("wt-placeholder")).toBeTruthy();
   expect(grid(painter)).toBeNull();
   fail({ code: "special_day.not_found" });
@@ -1163,7 +1163,7 @@ it("carries the special-day band from the moment it opens, while loading, and to
   let answer: (read: SpecialDayStaffing) => void = () => undefined;
   const loading = (await mount({ read: () => new Promise((resolve) => (answer = resolve)) }))
     .painter;
-  expect(frame(loading).heading, "loading").toBe("Staffing");
+  expect(frame(loading).heading, "loading").toBe("Special day");
   expect(frame(loading).band, "loading").toBe("special");
   await expect
     .poll(() => loading.shadowRoot!.querySelector("[data-test=loading] wt-placeholder"))

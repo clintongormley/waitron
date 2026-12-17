@@ -229,6 +229,7 @@ export function paintRow(options: PaintRowOptions) {
 export function staffRoleDialog(
   api: StaffingApi,
   open: boolean,
+  parentError: HTMLElementTagNameMap["staff-role-dialog"]["parentError"],
   staffRoles: readonly StaffRole[],
   paintArea: AreaRef | undefined,
   saved: (staffRole: StaffRole) => void,
@@ -237,6 +238,7 @@ export function staffRoleDialog(
   return html`<staff-role-dialog
     .api=${api}
     .open=${open}
+    .parentError=${parentError}
     .staffRoles=${staffRoles}
     .paintArea=${paintArea}
     .createLabel=${catalogueText("painter.add_and_paint")}

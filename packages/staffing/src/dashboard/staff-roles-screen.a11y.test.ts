@@ -91,7 +91,7 @@ const states: Record<string, () => Promise<void>> = {
   },
   "a load failure": async () => {
     const el = await screen(() => Promise.reject({ code: "connection.failed" }));
-    expect(table(el).errorMessage).toContain("Could not load the staff roles");
+    expect(table(el).shadowRoot!.textContent).toContain("Can't reach the box.");
   },
   "a later read's failure above the list": async () => {
     let fail = false;

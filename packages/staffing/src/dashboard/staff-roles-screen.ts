@@ -1,8 +1,10 @@
 import { LitElement, css, html, nothing, unsafeCSS } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
+import { firstReadNotice, firstReadNoticeStyles } from "@waitron/ui/src/first-read-notice.js";
 import { keyed } from "lit/directives/keyed.js";
 import {
   QueryController,
+  readFailure,
   codeMessage,
   codeOf,
   currentLocale,
@@ -109,6 +111,7 @@ export class StaffRolesScreen extends LitElement {
   static override styles = [
     baseStyles,
     pageTitleStyles,
+    firstReadNoticeStyles,
     ListRefusalActions.styles,
     css`
       :host {
@@ -130,6 +133,9 @@ export class StaffRolesScreen extends LitElement {
       }
       .intro {
         color: var(--wt-color-text-muted);
+      }
+      .load-alert {
+        margin-block-end: var(--wt-space-3);
       }
       .alert {
         color: var(--wt-color-danger);
@@ -161,7 +167,7 @@ export class StaffRolesScreen extends LitElement {
   readonly roleUrl = new UrlStateController(this, () => this.#restoreAddress(), staffRolesPath);
   @property({ attribute: false }) editHistory = new DialogEntryHistory(this.roleUrl, "role");
   @state() private list?: StaffRolesList;
-  @state() private loadError?: string;
+  @state() private loadError?: ReturnType<typeof readFailure>;
   /** A role that vanished during deletion is reported even after the list refreshes. */
   @state() private actionError?: string;
   @state() private savedLinkProblem: string | null = null;
@@ -185,7 +191,7 @@ export class StaffRolesScreen extends LitElement {
     this,
     () => this.api.liveData,
     (error) => {
-      this.loadError = tf("staffing.role.load_error", { reason: codeMessage(codeOf(error)) });
+      this.loadError = readFailure(error, t("staffing.painter.roles_error"));
     },
     () => {
       this.loadError = undefined;
@@ -477,6 +483,8 @@ export class StaffRolesScreen extends LitElement {
 
   override render() {
     const staffRoles = this.list?.staffRoles;
+    const failure = this.loadError && { ...this.loadError, retry: () => this.#load() };
+    const visible = this.editing === undefined ? failure : undefined;
     return html`<div class="heading">
         <h1 tabindex="-1">${t("staffing.role.title")}</h1>
         ${
@@ -496,8 +504,10 @@ export class StaffRolesScreen extends LitElement {
       <p class="intro">${t("staffing.role.intro")}</p>
       ${this.canOpenAccessRoles ? html`<p><a href="/access-roles">${t("staffing.role.access_roles")}</a></p>` : nothing}
       ${
-        staffRoles && this.loadError
-          ? html`<p class="alert" role="alert" data-test="load-alert">${this.loadError}</p>`
+        staffRoles && visible
+          ? html`<div class="load-alert" data-test="load-alert">
+              ${firstReadNotice(visible.unreachable ? "unreachable" : { failed: visible.message }, readStateCopy(currentLocale()), visible.retry, true)}
+            </div>`
           : nothing
       }
       ${
@@ -536,7 +546,7 @@ export class StaffRolesScreen extends LitElement {
         .rowClickLabel=${(role: ListedStaffRole) => tf("staffing.role.edit_named", { name: role.name })}
         .loading=${staffRoles === undefined && this.loadError === undefined}
         .loadingMessage=${t("staffing.role.loading")}
-        .errorMessage=${staffRoles === undefined ? (this.loadError ?? "") : ""}
+        .readError=${staffRoles === undefined ? visible : undefined}
         .emptyMessage=${t("staffing.role.empty")}
         >${this.#savedLinkRefusal.render(
           this.savedLinkProblem,
@@ -550,6 +560,7 @@ export class StaffRolesScreen extends LitElement {
           : html`<staff-role-dialog
               .api=${this.api}
               .staffRole=${this.editing ?? undefined}
+              .parentError=${failure}
               .open=${this.editing !== undefined}
               .staffRoles=${staffRoles ?? NO_STAFF_ROLES}
               @staff-role-close=${(event: CustomEvent<{ wrote: boolean }>) => this.#closeEditor(event.detail.wrote)}
