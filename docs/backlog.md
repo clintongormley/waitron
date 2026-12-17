@@ -499,7 +499,7 @@ _Formerly the kitchen entries in the opening part of the old Track A (before A1)
   Cancel, Finish table and Close without paying. The [order preview](../apps/server/src/order-preview.ts#L46)
   supplies units for extras only. Keep the units already shown in Order details and the late-send window.
 
-- **A1975. Calmer phone till screens (owner, 2026-12-09).** Simplify the sign-in and order
+- **A1975. Calmer phone till screens (owner, 2026-12-09).** Simplify the device chooser and order
   screens. See the detail for the remaining changes and the plan.
   [Detail](backlog/till.md#a1975-calmer-phone-till-screens).
 
