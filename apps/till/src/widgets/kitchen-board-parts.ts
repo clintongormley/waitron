@@ -390,10 +390,8 @@ export const kitchenBoardStyles = css`
   }
 
   .overview-row {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) auto;
-    column-gap: var(--wt-space-3);
-    align-items: baseline;
+    display: flow-root;
+    line-height: 1.3;
     padding: calc(var(--wt-space-2) + var(--wt-space-1) / 2)
       calc(var(--wt-space-3) + var(--wt-space-1) / 2);
   }
@@ -408,23 +406,48 @@ export const kitchenBoardStyles = css`
   }
 
   .overview-name {
+    padding-inline-end: calc(1em + var(--wt-space-3));
+    display: block;
     overflow-wrap: anywhere;
     font-size: var(--wt-font-size-kitchen-detail);
     font-weight: var(--wt-font-weight-kitchen-dish);
   }
 
+  .overview-making,
+  .overview-held {
+    float: right;
+    margin-inline-start: var(--wt-space-3);
+  }
+
   .overview-making {
-    text-align: end;
+    font-variant-numeric: tabular-nums;
     font-size: var(--wt-font-size-kitchen-count);
     font-weight: var(--wt-font-weight-kitchen-allergy);
   }
 
   .overview-held {
-    grid-column: 1 / -1;
+    clear: right;
     text-align: end;
     color: var(--wt-color-text-muted);
     font-size: var(--wt-font-size-kitchen-note);
     font-weight: var(--wt-font-weight-bold);
+  }
+
+  @container kitchen-overview (inline-size < 13rem) {
+    .overview-row {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto;
+      align-items: baseline;
+    }
+
+    .overview-name {
+      grid-area: 1 / 1;
+      padding-inline-end: 0;
+    }
+
+    .overview-held {
+      grid-column: 1 / -1;
+    }
   }
 
   .column-heading {
@@ -515,12 +538,6 @@ function dishCount(thousandths: number): string {
   return quantityText(thousandthsToDecimal(thousandths));
 }
 
-function heldCount(count: number) {
-  const label = t("station.overview_held").replace("{n}", dishCount(count));
-  return html`<span class="overview-held" data-overview-held aria-hidden="true">${label}</span
-    ><span class="visually-hidden">, ${label}</span>`;
-}
-
 export function overviewList(
   rows: readonly OverviewRow[],
   names?: ReadonlyMap<string, string>,
@@ -528,25 +545,27 @@ export function overviewList(
 ): TemplateResult {
   const stations = names ? [...names] : [];
   return html`<ul class="overview" data-overview>
-    ${rows.map(
-      (row) =>
-        html`<li class="overview-row" data-overview-row>
-          <span class="overview-name"
-            >${stations.map(([id, name]) => {
-              return !row.stationIds?.includes(id)
-                ? nothing
-                : html`<span
-                    class="station-dot"
-                    role="img"
-                    aria-label=${name}
-                    data-station-colour=${colours?.get(id) ?? nothing}
-                  ></span>`;
-            })}${row.name}</span
-          ><span class="overview-making" data-overview-making>${dishCount(row.making)}</span>${
-            row.held > 0 ? heldCount(row.held) : nothing
-          }
-        </li>`,
-    )}
+    ${rows.map((row) => {
+      const making = dishCount(row.making);
+      const held =
+        row.held > 0 ? t("station.overview_held").replace("{n}", dishCount(row.held)) : "";
+      return html`<li class="overview-row" data-overview-row>
+        <span class="overview-making" data-overview-making aria-hidden="true">${making}</span>
+        ${held ? html`<span class="overview-held" data-overview-held aria-hidden="true">${held}</span>` : nothing}
+        <span class="overview-name"
+          >${stations.map(([id, name]) => {
+            return !row.stationIds?.includes(id)
+              ? nothing
+              : html`<span
+                  class="station-dot"
+                  role="img"
+                  aria-label=${name}
+                  data-station-colour=${colours?.get(id) ?? nothing}
+                ></span>`;
+          })}${row.name}</span
+        ><span class="visually-hidden">${making}${held ? `, ${held}` : ""}</span>
+      </li>`;
+    })}
   </ul>`;
 }
 

@@ -4345,11 +4345,9 @@ describe("the Overview column", () => {
   ];
   // What is drawn, leaving out the words only assistive technology hears.
   const drawnText = (row: HTMLElement) =>
-    [
-      ...row.querySelectorAll<HTMLElement>(
-        ".overview-name, [data-overview-making], [data-overview-held]",
-      ),
-    ]
+    [".overview-name", "[data-overview-making]", "[data-overview-held]"]
+      .map((selector) => row.querySelector(selector))
+      .filter((part) => part !== null)
       .map((part) => part.textContent!.trim())
       .join(" ");
   const mountBoard = (groups: StationQueueGroup[], columns = layout(), extra = {}) =>
@@ -4378,7 +4376,7 @@ describe("the Overview column", () => {
     const { el } = await mountBoard(scene());
     const pork = overviewRows(el)[3]!;
     expect(pork.querySelector("[data-overview-held]")!.getAttribute("aria-hidden")).toBe("true");
-    expect(pork.querySelector(".visually-hidden")!.textContent).toBe(", 2 held");
+    expect(pork.querySelector(".visually-hidden")!.textContent).toBe("1, 2 held");
     expect(pork.textContent!.replace(/\s+/g, " ")).toContain(", 2 held");
   });
 
@@ -4411,7 +4409,7 @@ describe("the Overview column", () => {
       );
       expect.soft(waiting.textContent).toBe(label);
       expect(waiting.getAttribute("aria-hidden")).toBe("true");
-      expect(row.querySelector(".visually-hidden")!.textContent).toBe(", " + label);
+      expect(row.querySelector(".visually-hidden")!.textContent).toBe("1, " + label);
       expect
         .soft(
           [name, making, waiting].map((part) => {
@@ -4427,12 +4425,18 @@ describe("the Overview column", () => {
       const lines = textRects(name);
       if (name.textContent === long) expect(lines.length).toBeGreaterThan(1);
       else expect(lines).toHaveLength(1);
+      expect.soft(getComputedStyle(making).fontVariantNumeric).toContain("tabular-nums");
       const count = textRects(making)[0]!;
       for (const line of lines) expect(line.right).toBeLessThanOrEqual(count.left - 12);
       const heldLines = textRects(waiting);
       expect(heldLines).toHaveLength(1);
       expect(heldLines[0]!.top).toBeGreaterThanOrEqual(count.bottom);
       expect(heldLines[0]!.right).toBeCloseTo(count.right, 0);
+      if (width === 176) expect(heldLines[0]!.top).toBeGreaterThanOrEqual(lines.at(-1)!.bottom);
+      else if (lines.length > 1) {
+        expect(heldLines[0]!.top).toBeLessThan(lines[1]!.bottom);
+        expect(lines[1]!.right).toBeLessThanOrEqual(heldLines[0]!.left - 12);
+      }
       expect(row.scrollWidth).toBeLessThanOrEqual(row.clientWidth);
     }
   });
@@ -4575,7 +4579,7 @@ describe("the Overview column", () => {
         t("station.overview"),
       );
       expect(overviewRows(el)[3]!.querySelector(".visually-hidden")!.textContent).toBe(
-        `, ${t("station.overview_held").replace("{n}", "2")}`,
+        `1, ${t("station.overview_held").replace("{n}", "2")}`,
       );
     } finally {
       setLocale(before);
