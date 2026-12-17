@@ -677,6 +677,40 @@ it("keeps direct Send available when the automatic station question fails", asyn
 });
 
 describe("till-app: a table's draft is kept on the server", () => {
+  async function moveToSeven(splitDraft: ReturnType<typeof vi.fn>) {
+    const { el } = await mountApp({ ...relocatedBillReads(), splitDraft });
+    const order = await openTable(el);
+    await tap(el, "Beer");
+    const prompt = {};
+    const ready = vi.fn();
+    emit(order, "table-relocation-open", { verb: "move-dishes", table: table7, prompt, ready });
+    await vi.waitFor(() => expect(ready).toHaveBeenCalledOnce());
+    emit(order, "move-dishes", {
+      lineIds: [],
+      draftLines: [draft(el).lines[0]!],
+      toBillId: null,
+      toTableId: "t7",
+      prompt,
+    });
+    await vi.waitFor(() => expect(splitDraft).toHaveBeenCalledOnce());
+    return el;
+  }
+
+  it("names the changed destination after an unsent table move is refused", async () => {
+    const el = await moveToSeven(
+      vi.fn().mockRejectedValue({
+        code: "party.out_of_date",
+        partyId: "v7",
+        revision: 10,
+        status: 409,
+      }),
+    );
+    await expect
+      .poll(() => banner(el)?.textContent)
+      .toContain(t("party.changed").replace("{table}", "7"));
+    expect(rows(el)).toEqual(["Beer ×1"]);
+  });
+
   it.each(["agree", "cancel"])("unsent table move to a closed zone (%s)", async (answer) => {
     const splitDraft = vi
       .fn()
@@ -699,21 +733,8 @@ describe("till-app: a table's draft is kept on the server", () => {
           destination: server.snapshot(saved),
         };
       });
-    const { el } = await mountApp({ ...relocatedBillReads(), splitDraft });
-    const order = await openTable(el);
-    await tap(el, "Beer");
-    const prompt = {};
-    const ready = vi.fn();
-    emit(order, "table-relocation-open", { verb: "move-dishes", table: table7, prompt, ready });
-    await vi.waitFor(() => expect(ready).toHaveBeenCalledOnce());
-    emit(order, "move-dishes", {
-      lineIds: [],
-      draftLines: [draft(el).lines[0]!],
-      toBillId: null,
-      toTableId: "t7",
-      prompt,
-    });
-    await vi.waitFor(() => expect(splitDraft).toHaveBeenCalledOnce());
+    const el = await moveToSeven(splitDraft);
+    const shown = vi.spyOn(tableOrder(el)!, "orderId", "set");
     const command = splitDraft.mock.calls[0]![2];
     expect(command).toMatchObject({
       toTableId: "t7",
@@ -726,6 +747,7 @@ describe("till-app: a table's draft is kept on the server", () => {
     const dialog = () => el.shadowRoot!.querySelector("till-late-send-dialog")?.shadowRoot;
     const selector = answer === "agree" ? "[data-late-agreed]" : 'wt-button[slot="cancel"]';
     await vi.waitFor(() => expect(dialog()?.querySelector(selector)).toBeTruthy());
+    expect(draft(el).sending).toBe(false);
     await userEvent.click(dialog()!.querySelector<HTMLElement>(selector)!);
     await expect.poll(() => draft(el).sending).toBe(false);
     await flush(el);
@@ -736,6 +758,7 @@ describe("till-app: a table's draft is kept on the server", () => {
       expect(banner(el)).toBeNull();
       return;
     }
+    expect(shown).not.toHaveBeenCalledWith("new-at-seven");
     const confirmed = { ...command, closedZoneId: "z2" };
     expect(splitDraft.mock.calls.slice(1).map((call) => call[2])).toEqual([confirmed, confirmed]);
     expect(rows(el)).toEqual([]);

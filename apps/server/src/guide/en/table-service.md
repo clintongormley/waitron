@@ -1234,7 +1234,7 @@ alert before marking it handled; later payments may not be listed there.
 
 For a dish in **New order**, tap the dish and choose **Move to another bill**. If the row
 shows several portions, choose how many to move. Choose another open bill at this table,
-**New bill** or **Another table…** and confirm. At another table, free or occupied, the dishes
+**New bill** or **Another table…** and confirm. At another table, the dishes
 go on a new bill and you stay at the original table. The dishes stay in **New order**.
 To move the whole bill, choose **Move this bill** instead.
 You can’t move a dish from a set menu while it’s in **New order**.
