@@ -156,7 +156,6 @@ export class TillOwnTime {
     return clockActionUnavailable(this.clockSnapshot, this.attendanceSnapshot);
   }
 
-  /** Opening More reads the open questions again, unless a Clock in or an answer is under way. */
   refreshCheckTimes(): void {
     const snapshot = this.attendanceSnapshot;
     if (
