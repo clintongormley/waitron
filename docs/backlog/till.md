@@ -2411,8 +2411,9 @@ was the last timing trial. Size each subsequent move to open within three hours.
 [bill refunds plan](../superpowers/plans/2026-12-16-f-split-till-63.md),
 [whole table payments plan](../superpowers/plans/2026-12-16-f-split-till-64.md),
 [box connection plan](../superpowers/plans/2026-12-16-f-split-till-65.md),
-[Pay checks plan](../superpowers/plans/2026-12-16-f-split-till-66.md), and
-[station choices and late orders plan](../superpowers/plans/2026-12-16-f-split-till-67.md).
+[Pay checks plan](../superpowers/plans/2026-12-16-f-split-till-66.md),
+[station choices and late orders plan](../superpowers/plans/2026-12-16-f-split-till-67.md), and
+[kitchen screens and table refreshes plan](../superpowers/plans/2026-12-17-f-split-till-68.md).
 
 The Floor map, today’s layout edits and the Table Order draft templates have their
 own files. Split a table and Move dishes each keep their selection, live re-reads and

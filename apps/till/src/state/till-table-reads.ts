@@ -1,17 +1,23 @@
+import type { PartyAllergyRead } from "@waitron/module";
+import type { TillApi } from "../api/client.js";
+import type { TableAllergy } from "../screens/table-allergy.js";
+import type { BillPaymentResults } from "./bill-payment-results.js";
+import type { TillTableOpening } from "./till-table-opening.js";
+import { noticeAfterGone, reopenedTo, type BillNotice } from "./reopened-bill.js";
 import { decimal, MONEY_SCALE, sumDecimals, toScale } from "@waitron/shared";
 import type { PartyBill } from "../api/floor-api.js";
 import type { CurrentOrders, OrderGroup, PrintProblemRead, TabLine } from "../api/kitchen-api.js";
 import type { BillBalance } from "../api/payments-api.js";
 import type { ReadBills } from "../till-app-helpers.js";
-import { outstandingAmountsSeen } from "./bill-state.js";
+import { billToShow, owing, outstandingAmountsSeen } from "./bill-state.js";
 import type { Sent } from "./bill-windows.js";
-import { TABLE_REQUEST_LIMIT_MS } from "./draft-sync.js";
+import { type DraftSync, TABLE_REQUEST_LIMIT_MS } from "./draft-sync.js";
 import type { FloorRead } from "./floor-read.js";
 import type { GuestBillLinesRead } from "./guest-bill.js";
 import type { settlementFlow } from "./paid-settlement.js";
 import type { BillPaying } from "./table-pay-quote.js";
 import { emptyPrintStatus, type TablePrintStatus } from "./table-print-status.js";
-import type { OwnBillsHold, SettlementDocument } from "./till-app-types.js";
+import type { BillRefunding, OwnBillsHold, SettlementDocument } from "./till-app-types.js";
 import type { TableBillNavigationHost } from "./till-table-bill-navigation.js";
 import type { TillTableDraft } from "./till-table-draft.js";
 import type { TillTableSplit } from "./till-table-split.js";
@@ -37,14 +43,16 @@ interface ReadHost {
   hasLeftOrder(orderId: string, visit: number): boolean;
   hasLeftParty(partyId: string, sent: Sent): boolean;
   sentNow(): Sent;
-  followBillsRead(
-    answer: ReadBills,
-    before: readonly PartyBill[],
-    opening: boolean,
-    splitRead: boolean,
-  ): Promise<void>;
-  loadBillBalance(balance?: BillBalance, background?: boolean): Promise<boolean>;
-  reloadTables(): Promise<void>;
+  tableAllergy: Pick<TableAllergy, "request">;
+  payResults: Pick<BillPaymentResults, "pendingReread" | "nextTick" | "showBillPayingBalance">;
+  tableOpener: Pick<TillTableOpening, "writeTableAddress">;
+  billRefunding(): BillRefunding | null;
+  billPaymentHeld(id: string): boolean;
+  setBillGone(value: BillNotice | null): void;
+  setBillBalance(value: BillBalance | null): void;
+  setFailedBillBalanceFor(value: string | null): void;
+  closeBillPaying(): void;
+  forgetSeenAnswer(id: string): void;
 }
 
 export class TillTableReads {
@@ -392,7 +400,7 @@ export class TillTableReads {
 
   async reloadOrder(): Promise<void> {
     const refusal = this.host.tableSplit.splitRefusalReading;
-    await this.host.reloadTables();
+    await this.reloadTables();
     if (refusal?.ended.signal.aborted) return;
     this.rememberOrderParty();
     await this.loadLinesAndBills();
@@ -411,7 +419,7 @@ export class TillTableReads {
 
   /** An older reply can still return bills without replacing the list. Compare its
    * `read` with {@link partyBillsRead} before relying on them. A caller choosing the
-   * bill itself passes `follow = false` to skip the app’s `followBillsRead`. */
+   * bill itself passes `follow = false` to skip {@link followBillsRead}. */
   async loadPartyBills(
     balance?: BillBalance,
     follow = true,
@@ -457,8 +465,8 @@ export class TillTableReads {
           this.nav.menuOffers().refreshDraftDeclarations();
           this.nav.menuOffers().markDraft("bill");
         }
-        answer.balance = this.host.loadBillBalance(balance, background);
-        if (follow) await this.host.followBillsRead(answer, before, false, splitRead);
+        answer.balance = this.loadBillBalance(balance, background);
+        if (follow) await this.followBillsRead(answer, before, false, splitRead);
       }
       return answer;
     } catch {
@@ -473,5 +481,237 @@ export class TillTableReads {
         this.host.setBills([]);
       return { read, partyId: party.id, bills: null };
     }
+  }
+  /** Bills reads numbered up to this were sent before this till learned of the bill it chose to
+   * show ({@link chooseBill}), so a bill missing from one of them has not gone. */
+  #billChosenRead = 0;
+  /** Failed split follow-up reads leave the shown bill's fate unknown until a successful read on
+   * this visit. An explicit bill choice ends that wait. */
+  billAfterSplit?: { partyId: string; visit: number; billId?: string };
+  /** Drafts dropped because their bill left the party ({@link followBillsRead}), and whether their
+   * unsaved lines are kept for review on the bill now shown. */
+  readonly leftBillDrafts = new WeakMap<DraftSync, boolean>();
+  #reprinting = false;
+  #billBalanceRead = 0;
+  async refreshAllergyMetadata(
+    view: PartyAllergyRead,
+    api: TillApi,
+    current: () => boolean,
+  ): Promise<void> {
+    if (!current() || view.partyId !== this.nav.orderParty()?.id)
+      throw { code: "party.out_of_date" };
+    if (view.snapshot.revision === this.nav.orderParty()!.revision) return;
+    if (view.snapshot.revision < this.nav.orderParty()!.revision)
+      throw { code: "party.out_of_date" };
+    const tablesRead = this.host.floorRead.startTablesRead();
+    const groupsRead = ++this.groupsRead;
+    const [tables, groups, orders] = await this.host.tableAllergy.request((signal) =>
+      Promise.all([
+        api.getTablesState({ signal }),
+        api.listGroups(view.partyId, { signal }),
+        api.readCurrentOrders(view.partyId, { signal }),
+      ]),
+    );
+    if (!current()) return;
+    const party = tables.find((table) => table.id === this.nav.activeTableId())?.party;
+    if (
+      party?.id !== view.partyId ||
+      party.revision !== view.snapshot.revision ||
+      groups.revision !== party.revision ||
+      orders.revision !== party.revision
+    )
+      throw { code: "party.out_of_date" };
+    if (party.revision < this.nav.orderParty()!.revision) return;
+    this.host.floorRead.applyTables(tablesRead, tables);
+    this.nav.setOrderParty(party);
+    if (this.showGroups(groupsRead, groups.groups, orders)) {
+      this.groupsUnread = false;
+      this.groupsReadFor = view.partyId;
+      this.host.setOrdersUnread(false);
+    }
+    this.host.tablePrint.show(groupsRead, groups);
+  }
+
+  reloadTables(splitRead = false): Promise<void> {
+    const refusal = this.host.tableSplit.splitRefusalReading;
+    return this.host.floorRead.reload(
+      (api) =>
+        this.host.tableSplit.splitRefusalRead(() => api.getTablesState(), undefined, splitRead),
+      () =>
+        this.host.tableSplit.panel === undefined &&
+        refusal === undefined &&
+        this.host.tableSplit.splitRefusalReading === undefined,
+    );
+  }
+
+  /** Each bill's kitchen tickets are printed again in turn; the first refusal stops the rest and is
+   * said. A press while one runs is ignored. The order is read again either way. */
+  async onReprintKitchenTickets(event: Event): Promise<void> {
+    if (this.#reprinting) return;
+    this.#reprinting = true;
+    const { workingOrderIds } = (event as CustomEvent<{ workingOrderIds: string[] }>).detail;
+    this.nav.setErrorKey(undefined);
+    try {
+      for (const workingOrderId of workingOrderIds)
+        await this.nav.api().reprintOrder(workingOrderId);
+    } catch (error) {
+      this.nav.setErrorKey({ code: (error as { code?: string }).code ?? "server.internal" });
+    } finally {
+      this.#reprinting = false;
+    }
+    await this.loadTabLines();
+  }
+
+  /** A command naming a held group, and a draft's Add to held group, act on the groups the read
+   * found, so with the groups unread they send nothing: the refusal is said and the order read again
+   * for the next press. */
+  async refuseWithGroupsUnread(): Promise<boolean> {
+    if (!this.groupsUnread) return false;
+    this.nav.setErrorKey("table.error");
+    await this.loadTabLines();
+    return true;
+  }
+
+  /** A vanished bill's unsent lines are kept for review on the replacement, never sent to it. */
+  async followBillsRead(
+    answer: ReadBills,
+    before: readonly PartyBill[],
+    opening = false,
+    splitRead = false,
+  ): Promise<void> {
+    const { read, partyId, bills } = answer;
+    if (
+      bills === null ||
+      read !== this.partyBillsRead ||
+      read <= this.#billChosenRead ||
+      partyId === null ||
+      partyId !== this.nav.orderParty()?.id
+    )
+      return;
+    const gone = this.nav.activeTabId();
+    const afterSplit =
+      this.billAfterSplit?.billId === gone &&
+      this.billAfterSplit?.partyId === partyId &&
+      this.billAfterSplit.visit === this.nav.orderVisit();
+    const paidAfterSplit =
+      afterSplit &&
+      gone !== undefined &&
+      bills.some((bill) => bill.workingOrderId === gone && !owing(bill));
+    const paying = this.host.billPaying();
+    if (
+      paidAfterSplit &&
+      (this.host.billPaymentHeld(gone!) ||
+        (paying?.surface === "table" &&
+          paying.billId === gone &&
+          (paying.busy ||
+            paying.taken?.pending !== undefined ||
+            this.host.payResults.pendingReread?.dialogId === paying.id ||
+            (this.host.billRefunding()?.payId === paying.id && this.host.billRefunding()!.busy))))
+    )
+      return;
+    const reopened = this.nav.reopenedByItems();
+    const next =
+      reopenedTo(reopened, gone, bills) ?? billToShow(paidAfterSplit ? undefined : gone, bills);
+    if (afterSplit || gone === undefined) this.billAfterSplit = undefined;
+    if (next === gone || (gone === undefined && !opening && !afterSplit)) return;
+    const session = this.nav.operatorSession();
+    const sync = this.nav.draftSync();
+    if (gone !== undefined) {
+      const paying = this.host.billPaying();
+      if (
+        paying?.surface === "table" &&
+        paying.billId === gone &&
+        !paying.busy &&
+        paying.taken?.pending === undefined &&
+        this.host.payResults.pendingReread?.dialogId !== paying.id &&
+        !(this.host.billRefunding()?.payId === paying.id && this.host.billRefunding()!.busy) &&
+        !this.host.billPaymentHeld(gone)
+      )
+        this.host.closeBillPaying();
+    }
+    this.nav.setActiveTabId(next);
+    if (!this.nav.tableOpening() && this.nav.navigation().tableAddress())
+      void this.host.tableOpener.writeTableAddress(null);
+    this.billAfterSplit = undefined;
+    if (gone !== undefined) {
+      // A bill merged away is still listed, without its number; the earlier read holds the number.
+      const was = [...bills, ...before].find(
+        (bill) => bill.workingOrderId === gone && bill.billNumber !== null,
+      );
+      const shown = paidAfterSplit ? undefined : bills.find((bill) => bill.workingOrderId === next);
+      this.host.setBillGone(noticeAfterGone(reopened, gone, bills, was, shown));
+      if (sync !== undefined && sync.billId === gone) {
+        this.host.tableDraftFlow.drop();
+        this.leftBillDrafts.set(
+          sync,
+          next !== undefined && this.host.tableDraftFlow.carryCandidate(sync.personId, gone, next),
+        );
+      }
+    }
+    await this.loadTabLines(splitRead);
+    if (
+      next === undefined ||
+      session !== this.nav.operatorSession() ||
+      this.nav.activeTabId() !== next ||
+      this.nav.draftSync()?.billId === next
+    )
+      return;
+    this.host.tableDraftFlow.show(await this.host.tableDraftFlow.open(session, splitRead));
+  }
+
+  async loadBillBalance(known?: BillBalance, background = false): Promise<boolean> {
+    const read = ++this.#billBalanceRead;
+    const billId = this.nav.activeTabId();
+    this.host.setFailedBillBalanceFor(null);
+    const bill = this.nav.partyBills().find((row) => row.workingOrderId === billId);
+    const paying = this.host.billPaying();
+    const open = paying?.surface === "table" && paying.billId === billId;
+    const reads = bill?.hasPayments === true || bill?.bookingPaymentWaiting === true;
+    if (billId === undefined || (!reads && !open)) {
+      this.host.setBillBalance(null);
+      return true;
+    }
+    if (known?.workingOrderId === billId) {
+      this.host.setBillBalance(known);
+      return true;
+    }
+    const pending = this.host.payResults.pendingReread;
+    // Drop a competing background answer while the pending watch reads this balance.
+    if (
+      background &&
+      open &&
+      pending?.out &&
+      pending.dialogId === paying.id &&
+      pending.billId === undefined
+    )
+      return true;
+    const sentAt = this.host.payResults.nextTick();
+    try {
+      const balance = await this.nav.api().getBillBalance(billId);
+      if (read === this.#billBalanceRead) {
+        if (open)
+          await this.host.payResults.showBillPayingBalance(paying.id, billId, balance, sentAt);
+        else this.host.setBillBalance(balance);
+        return true;
+      }
+    } catch {
+      if (read === this.#billBalanceRead && !open) {
+        this.host.setBillBalance(null);
+        this.host.setFailedBillBalanceFor(billId);
+      }
+    }
+    return false;
+  }
+
+  /** Shows `billId` as this till's own choice. A bill the shown bills list holds came from a read no
+   * later than any read still followed; any other (a seat's, a split's, + New bill's, an answer's)
+   * is unknown to every bills read sent so far. */
+  chooseBill(billId: string): void {
+    this.billAfterSplit = undefined;
+    this.host.forgetSeenAnswer(billId);
+    this.nav.setActiveTabId(billId);
+    this.#billChosenRead = this.nav.partyBills().some((bill) => bill.workingOrderId === billId)
+      ? 0
+      : this.partyBillsRead;
   }
 }
