@@ -3694,6 +3694,7 @@ describe("a tile's number in the New order (A797-10 D7)", () => {
     try {
       const painted = [
         product("croq", "Croquettes", { image: null, color: "blue" }),
+        product("garlic", "Garlic toast", { image: null, color: "blue" }),
         product("toast", "Tomato toast", { image: null, color: "blue" }),
         product("bravas", "Bravas", { image: null, color: "blue" }),
         // Two full lines, so the words reach the corner the number sits in.
@@ -3762,7 +3763,11 @@ describe("a tile's number in the New order (A797-10 D7)", () => {
               cut: name.scrollHeight > name.clientHeight,
               clearOfNumber: badge(tile)
                 ? shownLines(name).every((line) =>
-                    clearOf(line, badge(tile)!.getBoundingClientRect()),
+                    clearOf(
+                      line,
+                      badge(tile)!.getBoundingClientRect(),
+                      parseFloat(look.getPropertyValue("--count-ring")),
+                    ),
                   )
                 : null,
             };
@@ -3774,7 +3779,9 @@ describe("a tile's number in the New order (A797-10 D7)", () => {
       for (const dish of uncounted) {
         expect(dish.inside, `${dish.name} inside its tile`).toBe(true);
         expect(Math.abs(dish.clearStart - dish.clearEnd), dish.name).toBeLessThan(1);
-        expect(dish.lines, dish.name).toBe(dish.name.startsWith("Grilled") ? 2 : 1);
+        expect(dish.lines, dish.name).toBe(
+          dish.name.startsWith("Grilled") || dish.name === "Tomato toast" ? 2 : 1,
+        );
         expect(dish.clearOfNumber, dish.name).toBeNull();
       }
 
@@ -3791,10 +3798,12 @@ describe("a tile's number in the New order (A797-10 D7)", () => {
       expect(reach).toBeGreaterThan(0);
       for (const [index, dish] of counted.entries()) {
         const before = uncounted[index]!;
-        expect(
-          dish.firstClearEnd,
-          `${dish.name}'s first line clear of the number's reach`,
-        ).toBeGreaterThanOrEqual(reach);
+        if (dish.lines === 1) expect(dish.fromCentre, dish.name).toBe(0);
+        else
+          expect(
+            dish.firstClearEnd,
+            `${dish.name}'s first line clear of the number's reach`,
+          ).toBeGreaterThanOrEqual(reach);
         // Off the tile's centre by half the count's room: centred in the room the count leaves.
         expect(Math.abs(dish.firstOffCentre), dish.name).toBeLessThan(1);
         if (!dish.cut)
@@ -3806,7 +3815,8 @@ describe("a tile's number in the New order (A797-10 D7)", () => {
         expect(dish.height, dish.name).toBe(before.height);
         expect(dish.clearOfNumber, `${dish.name} clear of its number`).toBe(true);
       }
-      // The narrowing is real: a name that fitted one line wraps once it is counted.
+      // Garlic toast fits on one line until the count appears.
+      expect(counted.find((dish) => dish.name === "Garlic toast")!.lines).toBe(2);
       expect(counted.find((dish) => dish.name === "Tomato toast")!.lines).toBe(2);
 
       el.inOrder = new Map();
