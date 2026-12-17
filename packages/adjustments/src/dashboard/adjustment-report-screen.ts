@@ -35,6 +35,7 @@ import {
   rowLinkColumn,
   type DataTableColumn,
 } from "@waitron/ui";
+import "@waitron/ui/src/components/wt-card.js";
 import "@waitron/ui/src/components/wt-date-range-filter.js";
 import "@waitron/ui/src/components/wt-notice.js";
 import {
@@ -278,7 +279,6 @@ export class AdjustmentReportScreen extends LitElement {
   @state() private entriesName = "";
   @state() private entries?: AdjustmentEntry[];
   @state() private entriesError?: ReturnType<typeof readFailure>;
-  /** The cursor of the list's next page; null when the rows shown end the list. */
   @state() private entriesNext: string | null = null;
   @state() private loadingMore = false;
   @state() private moreError?: string;
@@ -443,7 +443,6 @@ export class AdjustmentReportScreen extends LitElement {
     this.#openAddressedEntries(report);
   }
 
-  /** Only once a report is shown, so both days are known. */
   #loadEntries(of: EntriesOf): void {
     this.#firstPage();
     this.entries = undefined;
@@ -473,8 +472,10 @@ export class AdjustmentReportScreen extends LitElement {
         },
         (read) => this.#listRead(read),
       )
-      .catch(() => {
-        // The query's error callback has already said why.
+      .catch(async () => {
+        await this.updateComplete;
+        if (this.shadowRoot?.activeElement?.id === "entries-heading")
+          this.renderRoot.querySelector<HTMLElement>("[data-first-read-retry]")?.focus();
       });
   }
 
@@ -974,7 +975,9 @@ export class AdjustmentReportScreen extends LitElement {
       <h2 id="summary-heading">${t("adjustment_report.summary")}</h2>
       ${
         overall.count === 0
-          ? html`<div data-test="none">${emptyReadMessage(t("adjustment_report.none"))}</div>`
+          ? html`<wt-card data-test="none"
+              >${emptyReadMessage(t("adjustment_report.none"))}</wt-card
+            >`
           : nothing
       }
       <dl class="summary" data-test="summary">
@@ -1025,7 +1028,6 @@ export class AdjustmentReportScreen extends LitElement {
     </section>`;
   }
 
-  /** The open list's person, or the guests, when one is open; everyone's otherwise. */
   #breakdownOf(report: AdjustmentReport): {
     totals: AdjustmentTotals;
     heading: (by: "action" | "stage" | "reason") => string;
@@ -1071,9 +1073,9 @@ export class AdjustmentReportScreen extends LitElement {
         totals.byReason.length === 0
           ? html`<section class="wide">
               <h2 id="by-reason-heading" data-test="by-reason-heading">${heading("reason")}</h2>
-              <div data-test="no-reasons">
+              <wt-card data-test="no-reasons">
                 ${emptyReadMessage(t("adjustment_report.no_reasons"))}
-              </div>
+              </wt-card>
             </section>`
           : this.#breakdown(
               "by-reason",

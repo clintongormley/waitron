@@ -485,7 +485,7 @@ describe("the adjustment report", () => {
 
   it("says so in words when there were no adjustments, and keeps the guests' row", async () => {
     const el = await mount(fakeApi({ getReport: vi.fn().mockResolvedValue(emptyReport()) }));
-    expect(el.shadowRoot!.querySelectorAll(".empty-read-message")).toHaveLength(2);
+    expect(el.shadowRoot!.querySelectorAll("wt-card .empty-read-message")).toHaveLength(2);
     expect(text(part(el, "none"))).toBe("No adjustments on these days.");
     expect(rows(part(el, "people")!).map((each) => each.key)).toEqual(["guests"]);
     expect(text(part(el, "no-reasons"))).toBe("No reason was used on these days.");
@@ -1020,6 +1020,9 @@ describe("the drill-down", () => {
       api.listEntries.mockRejectedValueOnce({ code: "authorization.not_permitted" });
       const el = await mount(api);
       await open(el, ALEX);
+      expect(el.shadowRoot!.activeElement).toBe(
+        el.shadowRoot!.querySelector("[data-first-read-retry]"),
+      );
       if (when === "after reconnecting") {
         const host = el.parentElement!;
         el.remove();
@@ -1028,7 +1031,7 @@ describe("the drill-down", () => {
       }
       const root = el.shadowRoot!;
       expect(text(root.querySelector("[role=alert][data-first-read-status]"))).toBe(
-        "These adjustments could not be loaded.",
+        "The list of adjustments could not be loaded.",
       );
       expect(part(el, "entries")).toBeNull();
       api.getReport.mockClear();
