@@ -961,8 +961,7 @@ const en = {
   "routing.refusal_at": "{row}, {zone}: {message}",
   "routing.preview_change": "{row}, {zone}: this changes {from} to {to}.",
   "routing.preview_value_lines": "{station} ({lines})",
-  "routing.target_unavailable":
-    "This row or zone is no longer in the grid. Cancel, then choose again.",
+  "routing.target_unavailable": "This row or zone is no longer in the grid.",
   "routing.dropped_zone": "Your choice was not saved: its zone is no longer in the grid.",
   "routing.dropped_category": "Your choice was not saved: its category is no longer in the grid.",
   "routing.dropped_product": "Your choice was not saved: its product is no longer in the grid.",
@@ -2046,8 +2045,7 @@ const es: Record<keyof typeof en, string> = {
   "routing.refusal_at": "{row}, {zone}: {message}",
   "routing.preview_change": "{row}, {zone}: esto cambia {from} por {to}.",
   "routing.preview_value_lines": "{station} ({lines})",
-  "routing.target_unavailable":
-    "Esta fila o zona ya no está en la cuadrícula. Cancela y vuelve a elegir.",
+  "routing.target_unavailable": "Esta fila o zona ya no está en la cuadrícula.",
   "routing.dropped_zone": "Tu elección no se ha guardado: su zona ya no está en la cuadrícula.",
   "routing.dropped_category":
     "Tu elección no se ha guardado: su categoría ya no está en la cuadrícula.",

@@ -1307,6 +1307,9 @@ To refuse the transfer, choose **Decline transfer**, enter the **Reason for decl
 
 If **Department transfers** cannot load a list, a tab or its choices, choose **Try again** in the panel.
 
+If the **Transfers** tab in the Dashboard can’t load a department’s settings, choose **Try again**
+there. You keep your edits on the other tabs.
+
 ## Sell food eaten here or taken away {#eat-here-or-take-away}
 
 Where takeaway food is charged a different VAT, a department's **Service** tab in the dashboard
@@ -1511,6 +1514,9 @@ To delete a set, choose **Delete…** in its menu. If periods use the set, you c
 or let them use the default. The tables stay. Confirm **Delete**.
 
 If you see **Floor plans could not be loaded**, choose **Try again** to reload your floor plans.
+
+If you change the default without a confirmation window and the change fails, the reason
+appears over that department’s list. Close it with **×** to see the rows underneath.
 
 ## Reset a zone to today's plan {#zone-reset}
 

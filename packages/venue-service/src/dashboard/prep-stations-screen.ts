@@ -171,9 +171,6 @@ export class PrepStationsScreen extends LitElement {
       [data-test="routing-preview"] {
         --wt-modal-compact-width: calc(var(--wt-space-6) * 20);
       }
-      .error {
-        color: var(--wt-color-danger);
-      }
       [slot] > [data-first-read-failed] {
         margin-bottom: var(--wt-space-3);
       }
@@ -187,7 +184,6 @@ export class PrepStationsScreen extends LitElement {
   ];
   @property({ attribute: false }) api!: PrepStationsApi;
   @state() private view?: PrepStationsView;
-  @state() private error = "";
   readonly #firstRead = new FirstListRead(
     this,
     () => !this.view && !this.#queries.failing("routing"),
@@ -245,9 +241,9 @@ export class PrepStationsScreen extends LitElement {
   );
   readonly #stationHistory = new DialogEntryHistory(this.#url, "station");
   #stationOpener?: HTMLElement;
-  @state() private stationLinkUnavailable = false;
+  @state() private stationFailure = "";
   readonly #stationRefusals = new ListRefusalActions(this, "prep-station-table", () => {
-    this.stationLinkUnavailable = false;
+    this.stationFailure = "";
   });
   #linkedStation: string | null = null;
   #addressStation: string | null = null;
@@ -269,11 +265,11 @@ export class PrepStationsScreen extends LitElement {
     }
     const station = this.view?.stations.find((each) => each.active && each.id === id);
     if (station && !this.stationEdit) {
-      this.error = "";
+      this.stationFailure = "";
       this.#editStation(station);
       this.#linkedEdit = this.stationEdit!.token;
     } else {
-      if (!this.stationEdit) this.stationLinkUnavailable = true;
+      if (!this.stationEdit) this.stationFailure = t("prep.station_link_unavailable");
       this.#clearStationAddress();
     }
   }
@@ -552,7 +548,8 @@ export class PrepStationsScreen extends LitElement {
             );
             if (listed && edit.unlisted) this.stationEdit = { ...edit, unlisted: false };
             if (!listed && !edit.unlisted) {
-              if (this.#linkedEdit === edit.token) this.stationLinkUnavailable = true;
+              if (this.#linkedEdit === edit.token)
+                this.stationFailure = t("prep.station_link_unavailable");
               this.#closeStationEditor();
               this.stationEditBusy = false;
               this.#stationEditRun++;
@@ -627,7 +624,7 @@ export class PrepStationsScreen extends LitElement {
   /** A product's own choice, or one that moves nothing, is saved at once; otherwise its preview asks first. */
   async #preview(change: RoutingChange, save: () => Promise<unknown>, isCurrent: () => boolean) {
     this.busy = true;
-    this.error = "";
+    this.stationFailure = "";
     let moves: RoutingMove[];
     try {
       moves = await this.api.preview(change);
@@ -848,7 +845,7 @@ export class PrepStationsScreen extends LitElement {
       if (edit.station.id && codeOf(error) === "station.not_found") {
         this.#stationGone(edit.station.id);
         this.stationEditBusy = false;
-        this.error = t("prep.station_not_found");
+        this.stationFailure = t("prep.station_not_found");
         void this.#load({ coverage: true });
         return;
       }
@@ -928,7 +925,7 @@ export class PrepStationsScreen extends LitElement {
   }
   #openStation() {
     const printerIds = this.#printersOnEveryStation();
-    this.error = "";
+    this.stationFailure = "";
     this.#openStationEditor(
       {
         id: "",
@@ -1088,7 +1085,7 @@ export class PrepStationsScreen extends LitElement {
         return;
       if (codeOf(error) === "station.not_found") {
         this.#stationGone(id);
-        this.error = t("prep.station_not_found");
+        this.stationFailure = t("prep.station_not_found");
         void this.#load({ coverage: true });
       } else {
         this.stationAction = {
@@ -1267,8 +1264,7 @@ export class PrepStationsScreen extends LitElement {
               </wt-disclosure>`
           : html`<p>${t("prep.preview_none")}</p>`
       }
-      ${unavailable ? html`<p class="error" role="alert" data-test="routing-unavailable">${t("routing.target_unavailable")}</p>` : nothing}
-      <wt-form-actions slot="footer"
+      <wt-form-actions slot="footer" .error=${unavailable ? t("routing.target_unavailable") : ""}
         ><wt-button
           slot="cancel"
           variant="secondary"
@@ -1397,7 +1393,7 @@ export class PrepStationsScreen extends LitElement {
                     }),
                   )}
                   >${this.#stationRefusals.render(
-                    this.stationLinkUnavailable ? t("prep.station_link_unavailable") : null,
+                    this.stationFailure,
                     t("venue.close_notice"),
                     "row-refusal",
                   )}</prep-station-table
@@ -1428,6 +1424,6 @@ export class PrepStationsScreen extends LitElement {
           : failure
             ? panel
             : this.#firstRead.render()
-      }${this.error ? html`<p class="error" role="alert">${this.error}</p>` : nothing}${this.#previewDialog()}${this.#stationActionDialog()}${this.#stationEditor()}`;
+      }${this.#previewDialog()}${this.#stationActionDialog()}${this.#stationEditor()}`;
   }
 }

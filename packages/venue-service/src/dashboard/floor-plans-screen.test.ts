@@ -260,7 +260,7 @@ it("keeps the read notice and last counts through Try again, then clears only th
     )!
     .click();
   await expect
-    .poll(() => root.querySelector("[data-test=action-error]")?.textContent)
+    .poll(() => root.querySelector("wt-banner")?.message)
     .toBe("This set no longer exists.");
   nextRead = () => {
     throw { code: "connection.failed" };
@@ -287,9 +287,7 @@ it("keeps the read notice and last counts through Try again, then clears only th
   expect(notice.getBoundingClientRect().height).toBeGreaterThan(0);
   finish(casaMarina());
   await expect.poll(() => root.querySelector(noticeSelector)).toBeNull();
-  expect(root.querySelector("[data-test=action-error]")?.textContent).toBe(
-    "This set no longer exists.",
-  );
+  expect(root.querySelector("wt-banner")?.message).toBe("This set no longer exists.");
   expect(text(grid(root).tBodies[0]!.rows[2]!.cells[2]!)).toBe("8 on the plan · 8 spare");
 });
 
@@ -570,16 +568,35 @@ it("saves immediately and reports a refusal on the page when no period follows",
     { path: `${FLOOR_PLAN_SETS}/dinner/make-default`, method: "POST", body: undefined },
   ]);
   expect(defaultDialog(immediate)).toBeNull();
+  immediate.host.remove();
   const { screen, root } = await mountScreen({
     model: withoutFollowers(),
     write: () => {
       throw Object.assign(new Error("gone"), { code: "floor_plan_set.not_found", params: {} });
     },
   });
+  const body = grid(root).tBodies[0]!;
+  await frames(2);
+  const rowOffset = () => body.getBoundingClientRect().top - screen.getBoundingClientRect().top;
+  const top = rowOffset();
   askDefault(root);
   await expect
-    .poll(() => screen.shadowRoot!.querySelector("[data-test=action-error]")?.textContent)
+    .poll(() => body.querySelector("wt-banner")?.message)
     .toBe("This set no longer exists.");
+  expect(rowOffset()).toBe(top);
+  expect(body.querySelector("wt-banner")!.getBoundingClientRect().top).toBeCloseTo(
+    body.getBoundingClientRect().top + 4,
+    0,
+  );
+  await page.viewport(390, 844);
+  await phoneTable(root, "Restaurant");
+  const box = root.querySelector<HTMLElementTagNameMap["wt-banner"]>(
+    'wt-data-table [slot="row-refusal"] wt-banner',
+  )!;
+  expect(box.message).toBe("This set no longer exists.");
+  box.dispatchEvent(new CustomEvent("wt-close"));
+  await screen.updateComplete;
+  expect(root.querySelector("wt-banner")).toBeNull();
 });
 
 it("keeps a confirmation refusal inside the dialog and Cancel sends no further write", async () => {
@@ -593,7 +610,7 @@ it("keeps a confirmation refusal inside the dialog and Cancel sends no further w
   await expect
     .poll(() => defaultDialog(root)?.querySelector("wt-form-actions")?.error)
     .toBe("This set no longer exists.");
-  expect(root.querySelector("[data-test=action-error]")).toBeNull();
+  expect(root.querySelector("wt-banner")).toBeNull();
   await userEvent.click(page.getByRole("button", { name: "Cancel", exact: true }));
   await expect.poll(() => defaultDialog(root)).toBeNull();
   expect(writes).toHaveLength(1);
@@ -823,13 +840,11 @@ it("clears a refused Make default once another action begins", async () => {
     },
   });
   askDefault(root);
-  await expect
-    .poll(() => screen.shadowRoot!.querySelector("[data-test=action-error]"))
-    .not.toBeNull();
+  await expect.poll(() => screen.shadowRoot!.querySelector("wt-banner")).not.toBeNull();
   menuItems(root, "dinner")[0]!.click();
   await screen.updateComplete;
   expect(dialogOf(screen)!.mode).toBe("rename");
-  expect(screen.shadowRoot!.querySelector("[data-test=action-error]")).toBeNull();
+  expect(screen.shadowRoot!.querySelector("wt-banner")).toBeNull();
 });
 
 it("scrolls extra desktop columns inside the department, even with long set names", async () => {

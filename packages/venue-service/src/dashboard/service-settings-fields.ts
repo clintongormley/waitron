@@ -1,6 +1,6 @@
 import { LitElement, css, html, nothing } from "lit";
 import { customElement, property } from "lit/decorators.js";
-import { baseStyles } from "@waitron/ui";
+import { baseStyles, fieldFeedbackStyles } from "@waitron/ui";
 import "@waitron/ui/src/components/wt-segmented-control.js";
 import "@waitron/ui/src/components/wt-switch.js";
 import type { Dining, DiningPolicy } from "@waitron/shared";
@@ -21,15 +21,11 @@ type Field = keyof ServiceSettingsValue;
 export class ServiceSettingsFields extends LitElement {
   static override styles = [
     baseStyles,
+    fieldFeedbackStyles,
     css`
       :host {
         display: grid;
         gap: var(--wt-space-4);
-      }
-      .error {
-        color: var(--wt-color-danger);
-        font-size: var(--wt-font-size-sm);
-        margin: var(--wt-space-1) 0 0;
       }
     `,
   ];

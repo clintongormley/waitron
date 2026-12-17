@@ -569,6 +569,9 @@ Elige **Eliminar** en el menú de la estación. Antes de confirmar, revisa adón
 qué ajustes se quitarán. Usa los enlaces de **Antes de poder eliminarla** para cambiar la ruta o el
 perfil del dispositivo. Termina los platos que sigan pendientes o en preparación y vuelve a intentarlo.
 
+Si otra persona ya ha eliminado la estación, la ventana se cierra y ves el aviso sobre
+la lista de estaciones.
+
 ## Elige el idioma del papel de estación {#paper-language}
 
 Para cambiar los encabezados de las comandas de estación y los comprobantes del número de

@@ -1378,6 +1378,9 @@ Para rechazar el traspaso, elige **Rechazar traspaso**, introduce el
 
 Si **Traspasos entre departamentos** no puede cargar una lista, una cuenta o sus opciones, pulsa **Reintentar** en el panel.
 
+Si la pestaña **Traslados** del panel no puede cargar los ajustes de un departamento, pulsa
+**Reintentar** en esa pestaña. Conservas los cambios de las demás pestañas.
+
 ## Vender para tomar aquí o para llevar {#eat-here-or-take-away}
 
 Donde la comida para llevar paga otro IVA, la pestaña **Servicio** de un departamento en el panel
@@ -1598,6 +1601,9 @@ Para eliminar un conjunto, elige **Eliminar…** en su menú. Si algún periodo 
 otro conjunto o dejar que use el predeterminado. Las mesas se conservan. Confirma con **Eliminar**.
 
 Si ves **No se pudieron cargar los planos de sala**, pulsa **Reintentar** para volver a cargarlos.
+
+Si cambias el conjunto predeterminado sin una ventana de confirmación y falla el cambio,
+el motivo aparece sobre la lista de ese departamento. Cierra el aviso con **×** para ver las filas.
 
 ## Restablecer una zona al plano de hoy {#zone-reset}
 

@@ -453,6 +453,28 @@ it("a transfers read failure stays in that section while the rest of the form sa
   await expect.poll(() => writes.length).toBe(1);
   expect(writes[0]).not.toHaveProperty("transfers");
 });
+it("retries just the transfer settings without losing a department draft", async () => {
+  const { el } = await mount();
+  el.remove();
+  const reads: string[] = [];
+  el.api = new VenueServiceApi((async (path) => {
+    reads.push(path);
+    if (reads.length <= 2) throw { code: "department.not_found" };
+    return path.endsWith("/profiles")
+      ? []
+      : { departmentId: "d2", receivingProfileId: null, destinationDepartmentIds: [] };
+  }) as DashboardRequest);
+  el.departmentId = "d2";
+  hosts[0]!.append(el);
+  const retry = () => el.shadowRoot!.querySelector<HTMLElement>("[data-first-read-retry]");
+  await expect.poll(retry).not.toBeNull();
+  await change(el, "name", "Deli draft");
+  retry()!.click();
+  await expect.poll(() => el.shadowRoot!.querySelector("[name=receivingProfileId]")).not.toBeNull();
+  expect(reads.slice(2)).toEqual(reads.slice(0, 2));
+  expect(field(el, "name").value).toBe("Deli draft");
+  expect(retry()).toBeNull();
+});
 it("a deleted department offers no editor or Enable action", async () => {
   const view = structuredClone(model);
   view.departments[0]!.active = false;
