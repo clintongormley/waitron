@@ -721,6 +721,9 @@ A `RefusalFoot`'s `steps` option names the container holding the screen's next s
 primary button shown in it is scrolled clear of the refusal. A foot given `drawsLine: true` draws
 the red line in its foot bar instead of the floating box; the table's and the Counter's orders do,
 and the Counter's order gives no `steps`, so a refusal leaves its dishes where they were scrolled.
+When an open section disappears, the menu sends `menu-section-missing`. The order foot cancels
+the event to show the message above its buttons. Otherwise the menu shows a dismissible box.
+A press on the order or a change in the menu, including a search, clears the line.
 For the top bar's actions, give `orderBillSheet` in `screens/order-bill-sheet.ts` the heading,
 rows and placement callback. You can put a nested menu before the rows. Include
 `orderBillSheetStyles` once, either directly or through `billControlStyles`.

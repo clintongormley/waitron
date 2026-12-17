@@ -658,7 +658,7 @@ cuts the work into pull requests. Every point below is the owner's unless marked
 
 **17 December 2026** · [A2037 part 3](../superpowers/plans/2026-12-17-a2037-till-errors.md)
 moves the till’s page errors onto the shared boxes on the floor and Counter list and the shared
-line above order buttons. Boards, shift swaps and More use dismissible boxes. Clock in puts action errors above its buttons. Cancel, Discount, Move and sent dish sheets use the shared line above a button or below the choices. PRs 4–8 cover the remaining screens.
+line above order buttons. Boards, shift swaps and More use dismissible boxes. Clock in puts action errors above its buttons. Cancel, Discount, Move and sent dish sheets use the shared line above a button or below the choices. Orders and windows use the shared line for station changes, taking over a draft, splitting joined tables, withdrawing a transfer, reopening, printing and finishing a table. PRs 5–8 cover spacing, payments and failed reads.
 
 **13 December 2026: A2037 changes where the box goes**
 (`docs/superpowers/specs/2026-12-13-a2037-one-look-per-error-design.md`). Wherever there is a row of
@@ -1835,8 +1835,8 @@ Counter order's saved set-menu prices, so the A1572 exception for seating no lon
 - **Void works on every bill, split or not (owner, 2026-10-17, withdrawing the 2026-09-26 decision
   that a split check gets no Void).** It follows A758's cancel rules; the server already allows it.
 - **A home-page shortcut whose target a newly read menu version lacks disappears with no notice
-  (owner, 2026-10-17: accepted).** The till says "Not found" (menus spec §9) only when a newly read
-  version drops the section it has open.
+  (owner, 2026-10-17: accepted).** If the new version drops the open section, the till says
+  "This menu section is no longer available." (menus spec §9, wording updated 2026-12-17, A2037-3).
 - **Design §1's "the migration deletes switched-off reasons" was not done (2026-10-20, A758-2)**,
   because no data-migration code is written before go-live (CLAUDE.md §3). A venue holding a
   switched-off reason gets it back as a reason; one whose switched-off reason shares a name with

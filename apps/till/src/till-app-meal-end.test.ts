@@ -1771,12 +1771,16 @@ describe("till-app: a print's answer arriving after staff moved on", () => {
     });
     emit(tableOrder(el), "finish-table", {});
     await flush(el);
-    expect(shadow(el).querySelector("[data-finish-refusal]")).not.toBeNull();
+    expect(
+      shadow(el).querySelector("[data-finish-refusal] .form-message[role=alert]"),
+    ).not.toBeNull();
 
     answer.resolve(ended);
     await flush(el, 6);
 
-    expect(shadow(el).querySelector("[data-finish-refusal]")).not.toBeNull();
+    expect(
+      shadow(el).querySelector("[data-finish-refusal] .form-message[role=alert]"),
+    ).not.toBeNull();
     expect(printedNotice(el)).toBeNull();
   });
 
@@ -1786,7 +1790,9 @@ describe("till-app: a print's answer arriving after staff moved on", () => {
     });
     emit(tableOrder(el), "finish-table", {});
     await flush(el);
-    expect(shadow(el).querySelector("[data-finish-refusal]")).not.toBeNull();
+    expect(
+      shadow(el).querySelector("[data-finish-refusal] .form-message[role=alert]"),
+    ).not.toBeNull();
 
     await printBill(el);
 
@@ -2312,7 +2318,9 @@ describe("till-app: Print the bill with dishes not served", () => {
       return [rect.left, rect.top, rect.right, rect.bottom].map(Math.round);
     };
     await expect.poll(bounds).toEqual([left, 0, 1180, 820]);
-    expect(shadow(el).querySelector("[data-finish-refusal]")).not.toBeNull();
+    expect(
+      shadow(el).querySelector("[data-finish-refusal] .form-message[role=alert]"),
+    ).not.toBeNull();
     await userEvent.click(panel.querySelector<HTMLElement>("[data-mark-served]")!);
     await expect.poll(() => warning(el)).toBeNull();
     expect(shadow(el).activeElement).toBe(finishPrint);
@@ -2368,7 +2376,9 @@ describe("till-app: Print the bill with dishes not served", () => {
     const mark = warning(el)!.querySelector<HTMLElement>("[data-mark-served]")!;
     mark.click();
     await expect
-      .poll(() => text(warning(el)?.querySelector("[data-print-choice-refusal]")))
+      .poll(() =>
+        text(warning(el)?.querySelector("wt-foot-button-bar > .form-message[slot=message]")),
+      )
       .toContain(codeMessage("group.not_found"));
     expect(text(warning(el))).toContain("Paella");
     const toast =

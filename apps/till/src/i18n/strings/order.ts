@@ -204,7 +204,7 @@ export const catalanOrderEntry = {
   "menu.no_results_any_menu": "No hi ha cap producte que hi coincideixi en cap carta",
   "menu.no_results_this_menu": "No hi ha cap producte que hi coincideixi en aquesta carta",
   "menu.none_on": "Cap carta activa",
-  "menu.not_found": "No s’ha trobat",
+  "menu.not_found": "Aquesta secció de la carta ja no està disponible.",
   "menu.period_closed": "Tancat",
   "menu.period_next": "Següent",
   "menu.period_none": "cap franja activa",
@@ -258,9 +258,9 @@ export const catalanOrderEntry = {
     "Encara no s’ha enviat un plat de la comanda. No se n’ha mogut cap.",
   "move_station.refused.tab.line_not_found": "El plat ja no és en aquest compte",
   "move_station.refused.ticket.already_started":
-    "Ja s’ha començat a preparar el plat i no es pot moure",
+    "Ja s’ha començat a preparar el plat i no es pot moure.",
   "move_station.refused.ticket.already_started_named":
-    "{name} ja ha començat a preparar el plat i no es pot moure",
+    "{name} ja ha començat a preparar el plat i no es pot moure.",
   "move_station.refused.ticket.made_here":
     "El plat es prepara al punt de venda i no té cap tiquet d’estació per moure",
   "move_station.refused.ticket.not_sent": "El plat encara no s’ha enviat",

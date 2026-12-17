@@ -1,4 +1,4 @@
-import { LitElement, css, html, nothing } from "lit";
+import { LitElement, css, html } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import { baseStyles, draftScopeFor, saveActionState } from "@waitron/ui";
 import "@waitron/ui/src/components/wt-button.js";
@@ -54,10 +54,6 @@ export class TillStationChoiceDialog extends LitElement {
       .body {
         display: grid;
         gap: var(--wt-space-3);
-      }
-      .refusal {
-        margin: 0;
-        color: var(--wt-color-danger);
       }
     `,
   ];
@@ -220,13 +216,8 @@ export class TillStationChoiceDialog extends LitElement {
               this.#scope?.changed();
             }}
           ></wt-combobox>
-          ${
-            this.refusal === null
-              ? nothing
-              : html`<p class="refusal" role="alert">${this.#refusal()}</p>`
-          }
         </div>
-        <wt-form-actions slot="footer">
+        <wt-form-actions slot="footer" .error=${this.refusal === null ? "" : this.#refusal()}>
           <wt-button slot="cancel" data-cancel variant="secondary" @click=${() => this.#cancel()}>
             ${t("action.cancel")}
           </wt-button>

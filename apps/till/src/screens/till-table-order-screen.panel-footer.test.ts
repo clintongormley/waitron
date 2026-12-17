@@ -471,7 +471,7 @@ describe("A803 no tab panel", () => {
       const refusal = q(el, "[data-finish-refusal]")!;
       expect(refusal).not.toBeNull();
       expect(refusal.checkVisibility()).toBe(true);
-      expect(refusal.getAttribute("role")).toBe("alert");
+      expect(refusal.querySelector(".form-message")?.getAttribute("role")).toBe("alert");
       expect(refusal.textContent).toContain(codeMessage("party.bill_outstanding"));
       await expect
         .poll(() => {
@@ -479,18 +479,25 @@ describe("A803 no tab panel", () => {
           return box.top >= 0 && box.bottom <= innerHeight;
         })
         .toBe(true);
+      const dock = q(el, "[data-order-dock]")!;
+      expect(dock.contains(refusal)).toBe(true);
       expect(refusal.getBoundingClientRect().bottom).toBeLessThanOrEqual(
-        q(el, "[data-order-dock]")!.getBoundingClientRect().top,
+        dock.querySelector("wt-foot-button-bar")!.getBoundingClientRect().top,
       );
       expect(
         refusal.compareDocumentPosition(q(el, "[data-order-summary]")!) &
           Node.DOCUMENT_POSITION_FOLLOWING,
       ).toBeTruthy();
       const take = q(el, "[data-finish-refusal] [data-take-payment]")!;
-      const hint = refusal.querySelector<HTMLElement>(".finish-refusal-actions span")!;
+      const line = refusal.querySelector(".form-message")!;
+      expect(getComputedStyle(refusal).borderTopWidth).toBe("1px");
+      expect(
+        line.getBoundingClientRect().top - refusal.getBoundingClientRect().top - refusal.clientTop,
+      ).toBe(16);
+      expect(take.getBoundingClientRect().top - line.getBoundingClientRect().bottom).toBe(8);
+      expect(take.getAttribute("size")).toBe("md");
+      expect(refusal.querySelector(".finish-refusal-actions span")).toBeNull();
       expect(take.checkVisibility()).toBe(true);
-      expect(hint.checkVisibility()).toBe(true);
-      expect(hint.textContent).toBe(t("departure.finish_hint"));
       const departures = capture(el, "close-without-paying");
       await openTableMenu(el);
       const record = q(el, '[data-table-menu] [data-action="close-without-paying"]')!;

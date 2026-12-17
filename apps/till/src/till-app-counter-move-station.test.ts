@@ -189,7 +189,7 @@ const moveButton = (el: TillApp) =>
 const dialog = (el: TillApp) =>
   el.shadowRoot!.querySelector<TillStationChoiceDialog>("till-station-choice-dialog");
 const dialogRefusal = (el: TillApp) =>
-  dialog(el)!.shadowRoot!.querySelector(".refusal")?.textContent?.trim() ?? null;
+  dialog(el)!.shadowRoot!.querySelector("wt-form-actions")?.error || null;
 const alert = (el: TillApp) =>
   appRefusals(el).find((refusal) => refusal.matches('[role="alert"]')) ?? null;
 /** Installs the waiting list as a refresh would, without one. */

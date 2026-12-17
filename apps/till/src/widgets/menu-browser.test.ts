@@ -280,7 +280,11 @@ async function search(el: TillMenuBrowser, text: string): Promise<void> {
 }
 
 function notice(el: TillMenuBrowser): string | null {
-  return root(el).querySelector("[role='alert']")?.textContent?.trim() ?? null;
+  return (
+    root(el)
+      .querySelector("wt-banner[variant=floating-dismissible][role='alert']")
+      ?.textContent?.trim() ?? null
+  );
 }
 
 afterEach(() => {
@@ -3140,13 +3144,13 @@ describe("till-menu-browser", () => {
       expect(breadcrumb(el)).toBe("Home › Drinks (EN)");
     });
 
-    it("still says Not found when the filter empties the section that is open", async () => {
+    it("still names the missing section when the filter empties the section that is open", async () => {
       const { el } = await mount({ menu: lunch(withShortcuts(COUNTER_TILES)) });
       await tap(el, entry(el, "shortcuts", "Beer (EN)"));
       el.products = PRODUCTS.filter((each) => each !== draughtBeer);
       el.unfilteredProducts = PRODUCTS;
       await el.updateComplete;
-      expect(notice(el)).toBe("Not found");
+      expect(notice(el)).toBe("This menu section is no longer available.");
       expect(regions(el)).toEqual(["search", "shortcuts", "structure"]);
     });
 
@@ -3364,7 +3368,7 @@ describe("till-menu-browser", () => {
         expect(breadcrumb(el)).toBe("Home › Second bar, renamed");
       });
 
-      it("says Not found when a new menu no longer draws the copy that was open", async () => {
+      it("names the missing section when a new menu no longer draws the copy that was open", async () => {
         const { el } = await mount({ menu: sides() });
         await tap(el, entry(el, "structure", "Second bar"));
         el.menu = lunch({
@@ -3375,7 +3379,7 @@ describe("till-menu-browser", () => {
           },
         });
         await el.updateComplete;
-        expect(notice(el)).toBe("Not found");
+        expect(notice(el)).toBe("This menu section is no longer available.");
         expect(names(entries(el, "structure"))).toEqual(["First bar"]);
       });
     });
@@ -3419,12 +3423,12 @@ describe("till-menu-browser", () => {
   });
 
   describe("an open section the menu no longer holds (menus spec §9)", () => {
-    it("says Not found and returns home when a new menu drops the open section", async () => {
+    it("names the missing section and returns home when a new menu drops the open section", async () => {
       const { el } = await mount();
       await tap(el, entry(el, "structure", "Drinks (EN)"));
       el.menu = lunch({ structure: { members: [favourites, food] } });
       await el.updateComplete;
-      expect(notice(el)).toBe("Not found");
+      expect(notice(el)).toBe("This menu section is no longer available.");
       expect(regions(el)).toEqual(["search", "shortcuts", "structure"]);
       expect(names(entries(el, "structure"))).toEqual(["Favourites (EN)", "Comida (ES)"]);
     });
@@ -3443,7 +3447,7 @@ describe("till-menu-browser", () => {
       expect(names(entries(el, "structure"))).toContain("Drinks (EN)");
     });
 
-    it("says Not found when the open section's parent no longer holds it", async () => {
+    it("names the missing section when the open section's parent no longer holds it", async () => {
       const { el } = await mount();
       await tap(el, entry(el, "structure", "Drinks (EN)"));
       await tap(el, entry(el, "section", "Beer (EN)"));
@@ -3456,26 +3460,26 @@ describe("till-menu-browser", () => {
         },
       });
       await el.updateComplete;
-      expect(notice(el)).toBe("Not found");
+      expect(notice(el)).toBe("This menu section is no longer available.");
       expect(regions(el)).toEqual(["search", "shortcuts", "structure"]);
     });
 
-    it("says Not found when an ancestor in the breadcrumb is gone, though the section is still elsewhere", async () => {
+    it("names the missing section when an ancestor in the breadcrumb is gone, though the section is still elsewhere", async () => {
       const { el } = await mount();
       await tap(el, entry(el, "structure", "Drinks (EN)"));
       await tap(el, entry(el, "section", "Beer (EN)"));
       el.menu = lunch({ structure: { members: [food, beer] } });
       await el.updateComplete;
-      expect(notice(el)).toBe("Not found");
+      expect(notice(el)).toBe("This menu section is no longer available.");
       expect(regions(el)).toEqual(["search", "shortcuts", "structure"]);
     });
 
-    it("says Not found when new products leave the open section with nothing to order", async () => {
+    it("names the missing section when new products leave the open section with nothing to order", async () => {
       const { el } = await mount({ menu: lunch(withShortcuts(COUNTER_TILES)) });
       await tap(el, entry(el, "shortcuts", "Beer (EN)"));
       el.products = PRODUCTS.filter((each) => each !== draughtBeer);
       await el.updateComplete;
-      expect(notice(el)).toBe("Not found");
+      expect(notice(el)).toBe("This menu section is no longer available.");
       expect(regions(el)).toEqual(["search", "shortcuts", "structure"]);
     });
 
@@ -3508,7 +3512,7 @@ describe("till-menu-browser", () => {
       await tap(el, entry(el, "structure", "Bebidas (ES)"));
       el.menu = lunch({ structure: { members: [favourites, member("water")] } });
       await el.updateComplete;
-      expect(notice(el)).toBe("No encontrado");
+      expect(notice(el)).toBe("Esta sección de la carta ya no está disponible.");
       await tap(el, entry(el, "structure", "Favoritos (ES)"));
       expect(notice(el)).toBeNull();
     });
@@ -3519,7 +3523,7 @@ describe("till-menu-browser", () => {
         await tap(el, entry(el, "structure", "Drinks (EN)"));
         el.menu = lunch({ structure: { members: [favourites, member("water")] } });
         await el.updateComplete;
-        expect(notice(el)).toBe("Not found");
+        expect(notice(el)).toBe("This menu section is no longer available.");
       };
       await dropDrinks();
       await tap(el, entry(el, "structure", "Agua"));

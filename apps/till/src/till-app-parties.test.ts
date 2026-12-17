@@ -1,3 +1,4 @@
+import { formMessageOf } from "@waitron/ui/src/test-helpers.js";
 import { sheetRefusal } from "./widgets/test-helpers.js";
 import { discardUnsavedLeave } from "../test/bill-pay-app.js";
 import { NFC_EQUIPMENT } from "../test/equipment-nfc.js";
@@ -11682,7 +11683,9 @@ describe("till-app: table relocation editing observations", () => {
       },
       { signal: expect.any(AbortSignal) },
     );
-    expect(root.querySelector('[role="alert"]')?.textContent).toBe(t("table.take_over_changed"));
+    const line = await formMessageOf(root.querySelector("wt-form-actions")!);
+    expect(line?.getAttribute("role")).toBe("alert");
+    expect(line?.textContent).toBe(t("table.take_over_changed"));
   });
 
   it.each(["switches bills", "signs out"] as const)(

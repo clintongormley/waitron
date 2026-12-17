@@ -1,6 +1,6 @@
 import { html, nothing, type TemplateResult } from "lit";
 import { keyed } from "lit/directives/keyed.js";
-import type { WtRowActions } from "@waitron/ui";
+import { formMessage, type WtRowActions } from "@waitron/ui";
 import type { MealEndUnservedDish, PartyBill } from "../api/floor-api.js";
 import { codeMessage } from "../i18n/codes.js";
 import { t } from "../i18n/t.js";
@@ -174,14 +174,13 @@ export class TableOrderBillDocuments {
     if (host.party === null || !host.finishRefused) return nothing;
     const firstUnpaid = finishBlocker(shownBills(host.bills), host.orderId);
     if (firstUnpaid !== undefined && overpaidOf(firstUnpaid) !== null) return nothing;
-    return html`<div class="finish-refusal" role="alert" data-finish-refusal>
-      <span>${codeMessage("party.bill_outstanding")}</span>
+    return html`<div class="finish-refusal" data-finish-refusal>
+      ${formMessage(codeMessage("party.bill_outstanding"))}
       <div class="finish-refusal-actions">
         ${
           firstUnpaid === undefined
             ? nothing
             : html`<wt-button
-                  size="sm"
                   variant="primary"
                   data-take-payment
                   @click=${() =>
@@ -194,7 +193,6 @@ export class TableOrderBillDocuments {
                 ${
                   this.printOffered(firstUnpaid)
                     ? html`<wt-button
-                        size="sm"
                         data-print-bill
                         .disabled=${host.busy || host.billPrintPending}
                         @click=${() =>
@@ -206,8 +204,7 @@ export class TableOrderBillDocuments {
                         ${t("bill.print")}
                       </wt-button>`
                     : nothing
-                }
-                <span>${t("departure.finish_hint")}</span>`
+                }`
         }
       </div>
     </div>`;

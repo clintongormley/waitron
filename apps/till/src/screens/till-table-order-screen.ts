@@ -1121,7 +1121,6 @@ export class TillTableOrderScreen extends LitElement {
       refusals: screen.#refusals,
       nameForLine: (line) => screen.#lookups.nameForLine(line),
       money: (amount) => screen.#money(amount),
-      finishRefusal: () => screen.#billDocuments.finishRefusal(),
       mealEndOutcome: () => screen.#billDocuments.outcome(),
       discountFoot: () => {
         const discounts = screen.#discounts();
@@ -1300,9 +1299,7 @@ export class TillTableOrderScreen extends LitElement {
     if (panel.isConnected) panel.scrollIntoView({ block: "nearest" });
   }
 
-  /** Finish table's refusal and Print the bill's not-served list are asked for from the ⋮ at the
-   * top or another notice, and are drawn above the foot, which can be below the window, and on a
-   * narrow screen is on Order, hidden on Menu. */
+  // On a phone the Menu view hides the order foot.
   async #revealFootNotice(selector: string): Promise<void> {
     if (!this.wide && this.view !== "order" && this.#draftStore !== null)
       await this.#viewScroll.showOrder();
@@ -1380,7 +1377,7 @@ export class TillTableOrderScreen extends LitElement {
             ${this.#pay.orderSummary(null)} `
           : this.#orderRows(draft),
       panel: this.#actionWindow.actionPanel(),
-      ...this.#dock.render(draft),
+      ...this.#dock.render(draft, this.#billDocuments.finishRefusal()),
       dialogs: html`${this.#sent.dialog()} ${this.#serviceDialogs.fireGroupDialog()}
       ${this.#serviceDialogs.serveDialog()} ${this.#takeOver.dialog()} ${this.#names.nameDialog()}
       ${this.#names.billNameDialog()} ${this.#names.guestsDialog()} ${this.#billDocuments.choice()}`,

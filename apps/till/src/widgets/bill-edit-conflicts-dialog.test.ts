@@ -75,7 +75,7 @@ it("keeps a refused takeover's message in the confirmation", async () => {
   const { root, button, prompt } = await mount({ takeOver });
   await userEvent.click(button('[data-split-take-over="b2"]'));
   await userEvent.click(button("[data-confirm-take-over]"));
-  expect(root.querySelector('[role="alert"]')?.textContent).toBe("The draft was sent.");
+  expect(root.querySelector("wt-form-actions")!.error).toBe("The draft was sent.");
   expect(takeOver.mock.calls).toEqual([[row]]);
   expect(prompt.close).not.toHaveBeenCalled();
 });

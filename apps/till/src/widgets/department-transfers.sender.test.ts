@@ -43,10 +43,12 @@ async function mount(rows: DepartmentTransfer[] = [], refused = false) {
       return refused
         ? json(
             {
-              error: {
-                code: "management.request_invalid",
-                params: { field: "destinationDepartmentId" },
-              },
+              error: String(url).endsWith("withdraw")
+                ? { code: "department_transfer.not_pending", params: { requestId: sent.id } }
+                : {
+                    code: "management.request_invalid",
+                    params: { field: "destinationDepartmentId" },
+                  },
             },
             409,
           )
@@ -241,7 +243,14 @@ it("a refused withdrawal keeps the pending request actionable and displays its r
   const { el, calls } = await mount([sent], true);
   click(el, "[data-withdraw-transfer]");
   await vi.waitFor(() => expect(calls).toHaveLength(1));
-  await vi.waitFor(() => expect(el.shadowRoot!.querySelector("[role=alert]")).not.toBeNull());
+  await expect
+    .poll(() =>
+      el
+        .shadowRoot!.querySelector("wt-dialog")
+        ?.shadowRoot?.querySelector(".footer > .form-message[role=alert]")
+        ?.textContent?.trim(),
+    )
+    .toBe("This transfer request is no longer pending.");
   expect(
     el.shadowRoot!.querySelector<HTMLElement & { disabled: boolean }>("[data-withdraw-transfer]")!
       .disabled,

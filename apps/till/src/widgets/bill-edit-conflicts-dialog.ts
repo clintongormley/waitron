@@ -147,49 +147,46 @@ export class BillEditConflictsDialog extends LitElement {
               ${named(name, t("table.take_over_body"), t("table.take_over_body_unnamed"))}
             </p>`
       }
-      <div slot="footer">
-        ${this.refusal ? html`<p role="alert">${this.refusal}</p>` : nothing}
-        <wt-form-actions>
-          ${
-            selected === null
-              ? remaining.length === 0 && !hasReview
-                ? nothing
-                : html`<wt-button
-                    slot="cancel"
-                    data-cancel-conflicts
-                    variant="secondary"
-                    @click=${() => this.#close(false)}
-                    >${t("action.cancel")}</wt-button
-                  >`
+      <wt-form-actions slot="footer" .error=${this.refusal}>
+        ${
+          selected === null
+            ? remaining.length === 0 && !hasReview
+              ? nothing
               : html`<wt-button
                   slot="cancel"
-                  data-back-to-conflicts
+                  data-cancel-conflicts
                   variant="secondary"
-                  ?disabled=${this.busy}
-                  @click=${() => void this.#showRows(selected.edit.billId)}
-                  >${t("action.back")}</wt-button
+                  @click=${() => this.#close(false)}
+                  >${t("action.cancel")}</wt-button
                 >`
-          }
-          ${
-            selected !== null
+            : html`<wt-button
+                slot="cancel"
+                data-back-to-conflicts
+                variant="secondary"
+                ?disabled=${this.busy}
+                @click=${() => void this.#showRows(selected.edit.billId)}
+                >${t("action.back")}</wt-button
+              >`
+        }
+        ${
+          selected !== null
+            ? html`<wt-button
+                data-confirm-take-over
+                variant="primary"
+                ?disabled=${this.busy}
+                @click=${() => void this.#takeOver()}
+                >${t("table.take_over_confirm")}</wt-button
+              >`
+            : remaining.length === 0
               ? html`<wt-button
-                  data-confirm-take-over
+                  data-finish-conflicts
                   variant="primary"
-                  ?disabled=${this.busy}
-                  @click=${() => void this.#takeOver()}
-                  >${t("table.take_over_confirm")}</wt-button
+                  @click=${() => this.#close(prompt.resume !== undefined)}
+                  >${t(hasReview ? "table.review_after_take_over" : "table.submitted_close")}</wt-button
                 >`
-              : remaining.length === 0
-                ? html`<wt-button
-                    data-finish-conflicts
-                    variant="primary"
-                    @click=${() => this.#close(prompt.resume !== undefined)}
-                    >${t(hasReview ? "table.review_after_take_over" : "table.submitted_close")}</wt-button
-                  >`
-                : nothing
-          }
-        </wt-form-actions>
-      </div>
+              : nothing
+        }
+      </wt-form-actions>
     </wt-dialog>`;
   }
 }

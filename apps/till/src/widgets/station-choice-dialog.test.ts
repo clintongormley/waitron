@@ -237,8 +237,8 @@ describe("till-station-choice-dialog", () => {
   it.each([
     [
       "ticket.already_started",
-      "Work on this item has already started, so it stays where it is",
-      "Este artículo ya se ha empezado a preparar, así que se queda donde está",
+      "Work on this item has already started, so it stays where it is.",
+      "Este artículo ya se ha empezado a preparar, así que se queda donde está.",
     ],
     ["working_order.not_open", "This order has been discarded", "Este pedido se ha descartado"],
     [
@@ -259,12 +259,12 @@ describe("till-station-choice-dialog", () => {
     ],
   ])("shows the move-specific refusal %s at the bottom", async (code, english, spanish) => {
     const el = await mount({ mode: "move", currentStationId: "grill", refusal: code });
-    const body = root(el).querySelector("[data-body]")!;
-    expect(body.lastElementChild?.textContent?.trim()).toBe(english);
+    const actions = root(el).querySelector("wt-form-actions")!;
+    expect(actions.error).toBe(english);
     setLocale("es");
     el.requestUpdate();
     await el.updateComplete;
-    expect(body.lastElementChild?.textContent?.trim()).toBe(spanish);
+    expect(actions.error).toBe(spanish);
   });
 
   it.each([
@@ -298,20 +298,18 @@ describe("till-station-choice-dialog", () => {
     "moving a whole order, shows the refusal %s as the order's",
     async (code, english, spanish) => {
       const el = await mount({ mode: "move", wholeOrder: true, refusal: code });
-      const body = root(el).querySelector("[data-body]")!;
-      expect(body.lastElementChild?.textContent?.trim()).toBe(english);
+      const actions = root(el).querySelector("wt-form-actions")!;
+      expect(actions.error).toBe(english);
       setLocale("es");
       el.requestUpdate();
       await el.updateComplete;
-      expect(body.lastElementChild?.textContent?.trim()).toBe(spanish);
+      expect(actions.error).toBe(spanish);
     },
   );
 
   it("uses the shared sentence for another refusal", async () => {
     const el = await mount({ mode: "move", refusal: "station.not_found" });
-    expect(root(el).querySelector("[data-body]")?.lastElementChild?.textContent?.trim()).toBe(
-      codeMessage("station.not_found"),
-    );
+    expect(root(el).querySelector("wt-form-actions")?.error).toBe(codeMessage("station.not_found"));
   });
 
   it.each([false, true])(
@@ -325,9 +323,7 @@ describe("till-station-choice-dialog", () => {
     "shows the shared sentence for a refusal coded `constructor` (whole order: %s)",
     async (wholeOrder) => {
       const el = await mount({ mode: "move", wholeOrder, refusal: "constructor" });
-      expect(root(el).querySelector("[data-body]")?.lastElementChild?.textContent?.trim()).toBe(
-        codeMessage("constructor"),
-      );
+      expect(root(el).querySelector("wt-form-actions")?.error).toBe(codeMessage("constructor"));
     },
   );
 });
@@ -342,14 +338,14 @@ it.each([false, true])(
       refusal: "ticket.extra_not_movable",
     });
     await choose(el, 1);
-    expect(root(el).querySelector("[data-body]")?.lastElementChild?.textContent?.trim()).toBe(
+    expect(root(el).querySelector("wt-form-actions")?.error).toBe(
       "Extras cannot be moved separately",
     );
     expect(submit(el).disabled).toBe(false);
     setLocale("es");
     el.requestUpdate();
     await el.updateComplete;
-    expect(root(el).querySelector("[data-body]")?.lastElementChild?.textContent?.trim()).toBe(
+    expect(root(el).querySelector("wt-form-actions")?.error).toBe(
       "Los extras no se pueden pasar por separado",
     );
     setLocale("en");

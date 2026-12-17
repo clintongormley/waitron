@@ -144,7 +144,9 @@ const windowOf = (el: TillFloorScreen) =>
 const pickError = (el: TillFloorScreen) => splitChoiceError(windowOf(el)!);
 
 const footError = (el: TillFloorScreen) =>
-  windowOf(el)!.renderRoot.querySelector("[data-split-refusal]")?.textContent?.trim() ?? "";
+  windowOf(el)!
+    .renderRoot.querySelector("wt-foot-button-bar > .form-message[slot=message]")
+    ?.textContent?.trim() ?? "";
 
 function countRefreshes(el: TillFloorScreen): { count: number } {
   const seen = { count: 0 };

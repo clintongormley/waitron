@@ -383,7 +383,7 @@ it("an authorizer read failure returns a localized refusal without hiding the cl
   confirm(d);
   await expect.poll(() => d.refusal).toBe("time_zone.unreadable");
   expect(d.busy).toBe(false);
-  expect(d.shadowRoot!.querySelector('[role="alert"]')!.textContent).toContain(
+  expect(d.shadowRoot!.querySelector("wt-form-actions")!.error).toContain(
     "The venue's clock cannot be read",
   );
 });

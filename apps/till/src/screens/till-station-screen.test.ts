@@ -6008,7 +6008,7 @@ describe("till-station-screen moves a dish to another station (A439)", () => {
     const target = dialog(el)!;
     await target.updateComplete;
     expect(target.busy).toBe(false);
-    expect(target.shadowRoot!.querySelector('[role="alert"]')!.textContent!.trim()).toBe(
+    expect(target.shadowRoot!.querySelector("wt-form-actions")!.error).toBe(
       codeMessage("device.forbidden_station"),
     );
     expect(codeMessage("device.forbidden_station")).not.toBe(codeMessage("server.internal"));

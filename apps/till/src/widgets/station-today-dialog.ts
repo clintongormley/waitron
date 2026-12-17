@@ -1,4 +1,4 @@
-import { LitElement, css, html, nothing, type PropertyValues } from "lit";
+import { LitElement, css, html, type PropertyValues } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import { baseStyles, draftScopeFor, FormFeedback, saveActionState } from "@waitron/ui";
 import type { DraftScope, LeaveCoordinator, LeaveReason, WtDialog } from "@waitron/ui";
@@ -22,9 +22,6 @@ export class TillStationTodayDialog extends LitElement {
       }
       p {
         margin: 0;
-      }
-      .refusal {
-        color: var(--wt-color-danger);
       }
     `,
   ];
@@ -208,9 +205,8 @@ export class TillStationTodayDialog extends LitElement {
               `
             : html`<p>${t("station_today.sent_stay")}</p>`
         }
-        ${refusal && !fieldRefusal ? html`<p class="refusal" role="alert">${refusal}</p>` : nothing}
       </div>
-      <wt-form-actions slot="footer">
+      <wt-form-actions slot="footer" .error=${fieldRefusal ? "" : refusal}>
         <wt-button
           slot="cancel"
           data-cancel

@@ -1,7 +1,7 @@
 import { recoveryLink, recoveryRefusalText } from "./recovery-refusal.js";
 import { LitElement, css, html, nothing, unsafeCSS, type PropertyValues } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
-import { baseStyles } from "@waitron/ui";
+import { formMessage, formMessageStyles, baseStyles } from "@waitron/ui";
 import "@waitron/ui/src/components/wt-form-actions.js";
 import { trackDialog } from "./track-dialog.js";
 import { fill, t } from "../i18n/t.js";
@@ -94,6 +94,7 @@ export function splitWords(code: string): boolean {
 export class TillCancelCreditDialog extends LitElement {
   static override styles = [
     baseStyles,
+    formMessageStyles,
     css`
       .body {
         display: flex;
@@ -121,9 +122,7 @@ export class TillCancelCreditDialog extends LitElement {
         display: flex;
         flex-direction: column;
         gap: var(--wt-space-2);
-        padding: var(--wt-space-2) var(--wt-space-3);
-        border: 1px solid var(--wt-color-danger);
-        border-radius: var(--wt-radius-md);
+        --wt-form-message-margin: 0;
       }
 
       .unserved ul {
@@ -254,23 +253,12 @@ export class TillCancelCreditDialog extends LitElement {
       : servable.length === dishes.length
         ? t("split.unserved")
         : t("split.unserved_held");
-    return html`<div class="unserved" role="alert" data-split-unserved>
-      <span>${notice}</span>
-      ${canStop ? html`<span data-split-unserved-stop>${t("split.unserved_stop")}</span>` : nothing}
-      <span>${t("meal_end.unserved_heading")}</span>
-      <ul>
-        ${dishes.map((dish) => {
-          const name = unservedDishText(dish);
-          return html`<li data-unserved-dish>
-            ${dish.released ? name : t("split.unserved_dish_held").replace("{dish}", () => name)}
-          </li>`;
-        })}
-      </ul>
+    return html`<div class="unserved" data-split-unserved>
+      ${formMessage(notice)}
       ${
         servable.length === 0
           ? nothing
           : html`<wt-button
-              size="sm"
               data-split-mark-served
               .disabled=${this.busy}
               @click=${() => this.#markServed(servable)}
@@ -281,7 +269,6 @@ export class TillCancelCreditDialog extends LitElement {
       ${
         canStop
           ? html`<wt-button
-              size="sm"
               data-split-stop-unserved
               .disabled=${this.busy}
               @click=${() => this.#stopUnserved()}
@@ -290,6 +277,16 @@ export class TillCancelCreditDialog extends LitElement {
             </wt-button>`
           : nothing
       }
+      ${canStop ? html`<span data-split-unserved-stop>${t("split.unserved_stop")}</span>` : nothing}
+      <span>${t("meal_end.unserved_heading")}</span>
+      <ul>
+        ${dishes.map((dish) => {
+          const name = unservedDishText(dish);
+          return html`<li data-unserved-dish>
+            ${dish.released ? name : t("split.unserved_dish_held").replace("{dish}", () => name)}
+          </li>`;
+        })}
+      </ul>
     </div>`;
   }
 

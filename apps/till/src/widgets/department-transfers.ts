@@ -139,9 +139,6 @@ export class TillDepartmentTransfers extends LitElement {
       section > .first-read-notice {
         margin-block-start: var(--wt-space-4);
       }
-      .error {
-        color: var(--wt-color-danger);
-      }
       .fields {
         display: grid;
         gap: var(--wt-space-3);
@@ -959,8 +956,9 @@ export class TillDepartmentTransfers extends LitElement {
                 ${this.#senderRows().map((row) => html`<li data-sent=${row.id}>${this.#summary(row, false)}${row.status === "pending" ? html`<wt-button data-withdraw-transfer variant="secondary" ?disabled=${this.busy || this.action !== undefined} @click=${() => void this.#withdraw(row)}>${t("department_transfer.withdraw")}</wt-button>` : nothing}</li>`)}
               </ul>
               ${this.#senderRows().length === 0 ? html`<p>${t("department_transfer.no_sent")}</p>` : nothing}
-              ${this.action === undefined && this.actionError ? html`<p role="alert" class="error">${this.actionError}</p>` : nothing}
-              <wt-form-actions slot="footer"
+              <wt-form-actions
+                slot="footer"
+                .error=${this.action === undefined ? this.actionError : ""}
                 ><wt-button
                   slot="cancel"
                   data-close-transfers
