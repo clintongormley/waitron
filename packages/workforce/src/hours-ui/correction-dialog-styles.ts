@@ -55,8 +55,10 @@ export const correctionDialogStyles = css`
     pointer-events: none;
   }
   :host([dashboard]) .manager-fields wt-textarea[disabled]::part(field) {
-    border: none;
-    background: var(--wt-color-field-fill-disabled);
+    border-style: dashed;
+  }
+  :host([dashboard]) .manager-fields wt-textarea[disabled]::part(field)::after {
+    content: none;
   }
   .manager-fields wt-textarea::part(control) {
     box-sizing: border-box;

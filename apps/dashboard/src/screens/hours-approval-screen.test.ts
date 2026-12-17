@@ -994,6 +994,11 @@ it("Try again reads a lookups read that failed after the page loaded", async () 
   m.failLookups();
   m.liveData!.invalidate([{ type: "persons" }]);
   await expect.poll(() => m.queue.readError).not.toBe("");
+  const panel = m.view.querySelector("[data-first-read-failed]")!.getBoundingClientRect();
+  expect([
+    panel.top - m.root.querySelector(".chooser")!.getBoundingClientRect().bottom,
+    m.view.querySelector("section")!.getBoundingClientRect().top - panel.bottom,
+  ]).toEqual([16, 16]);
   m.allowLookups();
   m.reads.length = 0;
   m.view.querySelector<HTMLElement>("[data-first-read-retry]")!.focus();

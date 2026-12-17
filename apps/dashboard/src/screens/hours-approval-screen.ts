@@ -96,6 +96,9 @@ export class HoursApprovalScreen extends LitElement {
         grid-template-columns: minmax(0, 1fr);
         max-inline-size: 760px;
       }
+      [data-read-error] {
+        margin-block-start: var(--wt-space-1);
+      }
       .screen[hidden] {
         display: none;
       }
@@ -464,6 +467,7 @@ export class HoursApprovalScreen extends LitElement {
       </div>
       ${editor.staleNotice()}
       <workforce-hours-approval-queue
+        ?data-read-error=${!!failed}
         dashboard
         .finishedDayHref=${({ personId, date }: FinishedAttendanceDay) => hoursDayAddress("time-corrections", personId, date)}
         .requestEditHref=${(item: CorrectionItem, date: string) => hoursDayAddress("time-corrections", item.personId, date, item.id)}

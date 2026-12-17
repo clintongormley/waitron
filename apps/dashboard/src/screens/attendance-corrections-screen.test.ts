@@ -1038,8 +1038,12 @@ it("the proposal's own recovery controls check a lost command before explicitly 
   const why = form
     .shadowRoot!.querySelector("wt-textarea")!
     .shadowRoot!.querySelector("[part=field]")!;
-  expect(getComputedStyle(why).borderTopStyle).toBe("none");
-  expect(getComputedStyle(why, "::after").borderBottomStyle).toBe("dashed");
+  const time = form
+    .shadowRoot!.querySelector("[name=attendanceTime0]")!
+    .shadowRoot!.querySelector("[part=field]")!;
+  expect(getComputedStyle(why).borderStyle).toBe("dashed");
+  expect(getComputedStyle(why).backgroundColor).toBe(getComputedStyle(time).backgroundColor);
+  expect(getComputedStyle(why, "::after").content).toBe("none");
   m.receipt(null);
   form.shadowRoot!.querySelector<HTMLElement>("[data-first-read-retry]")!.focus();
   await userEvent.keyboard("{Enter}");
