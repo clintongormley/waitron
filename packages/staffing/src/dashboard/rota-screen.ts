@@ -1,7 +1,15 @@
 import { LitElement, css, html, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import "@waitron/ui/src/components/wt-segmented-control.js";
-import { baseStyles, navigationGuardFor, pageTitleStyles, UrlStateController } from "@waitron/ui";
+import { codeMessage } from "@waitron/dashboard-kit";
+import {
+  DialogEntryHistory,
+  ListRefusalActions,
+  baseStyles,
+  navigationGuardFor,
+  pageTitleStyles,
+  UrlStateController,
+} from "@waitron/ui";
 import { businessDateToday } from "@waitron/venue-service/dashboard/business-date";
 import { FIRST_MONTH, LAST_MONTH, mondayOf } from "@waitron/venue-service/dashboard/calendar-grid";
 import { browserToday } from "@waitron/venue-service/dashboard/hours-view";
@@ -15,6 +23,7 @@ import {
 import type { StaffingApi } from "./client.js";
 import { rotaFields, rotaPath, type RotaViewName } from "./rota-path.js";
 import "./rota-view.js";
+import type { RotaView } from "./rota-view.js";
 import "./staffing-month.js";
 import "./staffing-season-painter.js";
 import "./staffing-special-day-painter.js";
@@ -23,6 +32,7 @@ import { t } from "./strings.js";
 @customElement("dashboard-rota-screen")
 export class RotaScreen extends LitElement {
   static override styles = [
+    ListRefusalActions.styles,
     baseStyles,
     pageTitleStyles,
     css`
@@ -51,11 +61,59 @@ export class RotaScreen extends LitElement {
   private stopHours?: () => void;
   private picked?: { month: string; day: string };
 
-  private readonly url = new UrlStateController(this, () => this.requestUpdate(), {
+  readonly url = new UrlStateController(this, () => this.requestUpdate(), {
     basePath: "",
     primary: "page",
     children: { rota: rotaFields },
   });
+
+  @property({ attribute: false }) editHistory = new DialogEntryHistory(this.url, "shift");
+
+  blocksNavigation() {
+    return this.renderRoot.querySelector<RotaView>("staffing-rota")?.blocksNavigation() ?? false;
+  }
+
+  private readonly openShift = async (id: string, week: string, area: string) => {
+    this.refusal = "";
+    await this.editHistory.writeStep(
+      id,
+      { view: "week", week, area, month: null },
+      { start: true },
+    );
+    this.requestUpdate();
+  };
+
+  private async closeShift() {
+    const id = this.url.read("shift");
+    if (id) await this.editHistory.close(id);
+    this.requestUpdate();
+  }
+
+  @state() private refusal = "";
+  private readonly notices = new ListRefusalActions(this, "staffing-rota", () => {
+    this.refusal = "";
+  });
+
+  private refusing?: string;
+  private readonly refuseShift = async (message: string) => {
+    const id = this.url.read("shift");
+    if (!id || id === this.refusing) return;
+    this.refusing = id;
+    this.refusal = message;
+    // A published week closes the editor. Let it release its draft before navigating.
+    await this.renderRoot.querySelector<RotaView>("staffing-rota")?.editorUpdated();
+    if (this.url.read("shift") === id) await this.closeShift();
+  };
+
+  override updated() {
+    if (!this.url.read("shift")) {
+      this.refusing = undefined;
+      return;
+    }
+    if (!this.canWeek) void this.refuseShift(codeMessage("authorization.not_permitted"));
+    else if (!validWeek(this.url.read("week")))
+      void this.refuseShift(t("staffing.rota.week_unavailable"));
+  }
 
   private get canWeek() {
     return this.permissions.includes("schedule.manage");
@@ -99,6 +157,7 @@ export class RotaScreen extends LitElement {
   }
 
   private write(destination: string | URL, replace = false) {
+    this.refusal = "";
     const guard = navigationGuardFor(window);
     if (guard) void guard.write(destination, replace);
     else {
@@ -212,8 +271,9 @@ export class RotaScreen extends LitElement {
     const painter = this.url.read("painter");
     const season = this.url.read("season");
     const special = this.url.read("special-day");
+    const notice = this.notices.render(this.refusal, t("staffing.role.close_notice"));
     return html`<header>
-        <h1>${t("staffing.rota.tab")}</h1>
+        <h1 tabindex="-1">${t("staffing.rota.tab")}</h1>
         ${
           this.canWeek && this.canMonth
             ? html`<wt-segmented-control
@@ -256,6 +316,15 @@ export class RotaScreen extends LitElement {
           ? html`<staffing-rota
               .api=${this.api}
               .week=${week}
+              .linkedShift=${validWeek(this.url.read("week")) ? this.url.read("shift") : null}
+              .refuseShift=${this.refuseShift}
+              .moveShiftLink=${(area: string) => {
+                void this.url.write({ area }, true);
+                this.requestUpdate();
+              }}
+              .openShift=${this.openShift}
+              @focus-rota-heading=${() => this.renderRoot.querySelector("h1")?.focus()}
+              @shift-link-close=${() => void this.closeShift()}
               .today=${this.todayDate}
               .canOpenUsers=${this.canMonth}
               .openSetupPage=${(page: string) => this.write(page)}
@@ -264,8 +333,9 @@ export class RotaScreen extends LitElement {
               .canWriteStaffing=${this.canMonth && this.canWeek}
               .canOpenStaffing=${this.canMonth}
               .open=${this.open}
-            ></staffing-rota>`
-          : nothing
+              >${notice}</staffing-rota
+            >`
+          : notice
       }
       ${
         view === "month" && this.canMonth && month

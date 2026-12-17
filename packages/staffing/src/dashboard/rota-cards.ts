@@ -1,3 +1,6 @@
+import { itemEditLink } from "@waitron/ui";
+import { EVERYONE, type Show } from "./rota-model.js";
+import { rotaPath } from "./rota-path.js";
 import { formatTimeRange } from "@waitron/shared";
 import type { RosterBreach } from "@waitron/workforce/roster-validation";
 import { html, nothing, type TemplateResult } from "lit";
@@ -12,6 +15,7 @@ export type CardHost = HTMLElement & {
   week: RotaWeek;
   breaches: RosterBreach[];
   editable: boolean;
+  show?: Show;
 };
 type Shift = RotaWeek["shifts"][number];
 
@@ -87,17 +91,29 @@ function areaNotes(host: CardHost, shiftId: string) {
   return html`${swapNote(host.week, shiftId)}${warnings([...shiftBreaches(host.breaches, shiftId), ...daily])}`;
 }
 
+function shiftLink(
+  host: CardHost,
+  shift: string,
+  content: TemplateResult,
+  kind?: string,
+  slot?: string,
+) {
+  const area = host.show?.kind === "area" ? host.show.key : EVERYONE;
+  return itemEditLink({
+    test: "edit-shift",
+    className: "card",
+    data: { shift, kind, slot },
+    href: rotaPath("week", { week: host.week.week, area, shift }),
+    disabled: false,
+    content,
+    open: () => emit(host, "edit-shift", { shiftId: shift }),
+  });
+}
+
 /** An area's shift card: the given content, then its swap note and warnings. */
 export function areaCard(host: CardHost, shiftId: string, content: unknown, kind?: string) {
   return host.editable
-    ? html`<button
-        class="card"
-        data-shift=${shiftId}
-        data-kind=${kind ?? nothing}
-        @click=${() => emit(host, "edit-shift", { shiftId })}
-      >
-        ${content}${areaNotes(host, shiftId)}
-      </button>`
+    ? shiftLink(host, shiftId, html`${content}${areaNotes(host, shiftId)}`, kind)
     : html`<div class="card" data-shift=${shiftId} data-kind=${kind ?? nothing}>
         ${content}${areaNotes(host, shiftId)}
       </div>`;
@@ -114,19 +130,18 @@ export function slotCard(host: CardHost, slot: Slot, status: SlotStatus, cutover
           ${areaNotes(host, status.shiftId)}`;
   const content = html`<span>${formatTimeRange(slot.startsAt, slot.endsAt)}</span>
     ${status.kind === "unfilled" ? html`· <strong>${t("staffing.rota.fill")}</strong>` : assigned}`;
-  return host.editable
-    ? html`<button
-        class="card"
-        data-kind=${status.kind}
-        data-slot=${slot.key}
-        @click=${(e: Event) =>
-          status.kind === "unfilled"
-            ? emit(host, "pick-slot", { slot, anchor: e.currentTarget as HTMLElement })
-            : emit(host, "edit-shift", { shiftId: status.shiftId })}
-      >
-        ${content}
-      </button>`
-    : html`<div class="card" data-kind=${status.kind} data-slot=${slot.key}>${content}</div>`;
+  if (!host.editable)
+    return html`<div class="card" data-kind=${status.kind} data-slot=${slot.key}>${content}</div>`;
+  if (status.kind !== "unfilled")
+    return shiftLink(host, status.shiftId, content, status.kind, slot.key);
+  return html`<button
+    class="card"
+    data-kind=${status.kind}
+    data-slot=${slot.key}
+    @click=${(e: Event) => emit(host, "pick-slot", { slot, anchor: e.currentTarget as HTMLElement })}
+  >
+    ${content}
+  </button>`;
 }
 
 /** A shift beyond its area's slots for its staff role. */
@@ -173,14 +188,7 @@ export function personShiftCard(host: CardHost, shift: Shift): TemplateResult {
     ${swapNote(week, shift.shiftId)} ${warnings(shiftBreaches(host.breaches, shift.shiftId))}`;
   const kind = over ? "over" : uncovered.length > 0 ? "partly_uncovered" : nothing;
   return host.editable
-    ? html`<button
-        class="card"
-        data-shift=${shift.shiftId}
-        data-kind=${kind}
-        @click=${() => emit(host, "edit-shift", { shiftId: shift.shiftId })}
-      >
-        ${content}
-      </button>`
+    ? shiftLink(host, shift.shiftId, content, kind === nothing ? undefined : kind)
     : html`<div class="card" data-shift=${shift.shiftId} data-kind=${kind}>${content}</div>`;
 }
 

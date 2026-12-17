@@ -299,6 +299,8 @@ It also returns to sign-in after 30 seconds without a touch or key press.
 
 Open **Team** → **Rota**, or search for **Staffing**. **Week** is where you assign people and publish a rota. Use **Show** to choose **Everyone** or an area. **Month** shows how many people each area needs. Select a date to see its roles and times, and choose **Rota for this week** to open that week. **Today** returns you to the current week or month.
 
+To open a saved shift in a draft week in another tab, Ctrl-click it (Cmd-click on a Mac). The new tab shows the week with the shift open.
+
 Select an open slot to see who can fill it. To close the list, tap outside it or choose **Cancel** on a phone.
 
 If you are setting up staffing, follow the steps in **Week**.

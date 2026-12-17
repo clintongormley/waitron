@@ -274,3 +274,108 @@ it.each(["roles", "holders", "paint"] as const)(
     }
   },
 );
+
+const shiftWeek = "/rota/view/week/week/2026-11-30/area/";
+const editor = (screen: RotaScreen) =>
+  week(screen)?.shadowRoot?.querySelector<import("./shift-edit-dialog.js").ShiftEditDialog>(
+    "rota-shift-dialog",
+  );
+
+it.each([
+  ["everyone", "everyone"],
+  ["department%3Arestaurant", "station%3Akitchen"],
+  ["station%3Aretired", "station%3Aretired"],
+])("opens a saved shift from %s and follows a move within the week", async (area, expected) => {
+  const { screen } = await mount(shiftWeek + area + "/shift/filled");
+  await expect.poll(() => editor(screen)?.open).toBe(true);
+  expect(editor(screen)?.shiftId).toBe("filled");
+  expect(location.pathname).toBe(shiftWeek + expected + "/shift/filled");
+  editor(screen)!.dispatchEvent(new CustomEvent("shift-close"));
+  await expect.poll(() => location.pathname).toBe(shiftWeek + expected);
+  await expect.poll(() => editor(screen)?.open).toBe(false);
+});
+
+it.each([
+  [shiftWeek + "everyone/shift/missing", managers, false, "This shift is no longer available."],
+  [shiftWeek + "everyone/shift/filled", managers, true, "This week is already published."],
+  ["/rota/view/week/shift/filled", managers, false, "This week is no longer available."],
+  [shiftWeek + "everyone/shift/filled", ["venue.view"], false, null],
+] as const)(
+  "refuses an unavailable shift at %s (%j, published %s) without opening Add",
+  async (url, rights, published, message) => {
+    const replace = vi.spyOn(history, "replaceState");
+    onTestFinished(() => {
+      replace.mockRestore();
+    });
+    const { screen, request } = await mount(url, [...rights], (date) => {
+      const read = rotaWeek(date);
+      if (published)
+        read.version = { id: "pub", status: "published", changedSincePublished: false };
+      return read;
+    });
+    const notice = () => screen.shadowRoot!.querySelector("wt-banner");
+    await expect.poll(notice).toBeTruthy();
+    if (message) {
+      await expect
+        .poll(() => week(screen)?.shadowRoot?.querySelector("[data-test=state]"))
+        .toBeTruthy();
+      const bar = week(screen)!.shadowRoot!.querySelector("[data-test=bar]")!;
+      expect.soft(notice()!.message).toBe(message);
+      expect(notice()!.getBoundingClientRect().top).toBeGreaterThanOrEqual(
+        bar.getBoundingClientRect().bottom,
+      );
+    }
+    expect(editor(screen)?.open).toBeFalsy();
+    expect(location.pathname).toBe(url.split("/shift/")[0]);
+    expect(replace.mock.calls).toHaveLength(2);
+    if (rights.length === 1)
+      expect(request.mock.calls.some(([u]) => u.includes("/staffing/rota?"))).toBe(false);
+    notice()!.dispatchEvent(new CustomEvent("wt-close"));
+    await expect.poll(notice).toBeNull();
+  },
+);
+
+it("a refresh cannot reopen a closing shift while Back is pending", async () => {
+  const { screen, request } = await mount(shiftWeek + "everyone");
+  screen.style.width = "1280px";
+  const card = () =>
+    week(screen)
+      ?.shadowRoot?.querySelector("rota-by-person")
+      ?.shadowRoot?.querySelector<HTMLElement>("[data-shift=filled]");
+  await expect.poll(card).toBeTruthy();
+  card()!.click();
+  await expect.poll(() => editor(screen)?.open).toBe(true);
+  const back = vi.spyOn(history, "back").mockImplementation(() => {});
+  onTestFinished(() => {
+    back.mockRestore();
+  });
+  editor(screen)!.dispatchEvent(new CustomEvent("shift-saved"));
+  await expect
+    .poll(() => request.mock.calls.filter(([url]) => url.includes("/roster/breaches?")).length)
+    .toBe(2);
+  await week(screen)!.updateComplete;
+  expect(back).toHaveBeenCalledTimes(1);
+  expect(editor(screen)?.open).toBe(false);
+});
+
+it.each([
+  [1280, "everyone", "rota-by-person"],
+  [1280, "station%3Akitchen", "rota-by-area"],
+  [390, "everyone", "rota-day"],
+] as const)(
+  "keeps day headings above the missing shift notice at %i in %s",
+  async (width, area, grid) => {
+    const originalViewport = [window.innerWidth, window.innerHeight] as const;
+    onTestFinished(() => page.viewport(...originalViewport));
+    await page.viewport(width, 800);
+    const { screen } = await mount(shiftWeek + area + "/shift/missing");
+    const heading = () =>
+      week(screen)?.shadowRoot?.querySelector(grid)?.shadowRoot?.querySelector("[data-day-head]");
+    await expect.poll(heading).toBeTruthy();
+    const banner = screen.shadowRoot!.querySelector("wt-banner")!;
+    await expect.element(page.elementLocator(banner)).toBeVisible();
+    expect(banner.getBoundingClientRect().top).toBeGreaterThanOrEqual(
+      heading()!.getBoundingClientRect().bottom,
+    );
+  },
+);

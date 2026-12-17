@@ -474,6 +474,7 @@ and keyboard focus ring. The screen sets the underline and target size to suit t
 
 Use `itemEditLink` from `@waitron/ui` for Edit links in the menu. Pass `href` for the item’s address
 and `open` for the in-place action. The handler receives the anchor on a plain click.
+Pass `className` for card styles and `data` with optional `shift`, `slot` and `kind` for the matching `data-*` attributes.
 Use `pinnedRowLink` with the row address in the blank space of a sticky cell. A plain click
 passes the primary row link to the handler. Start a mouse drag from the primary link on rows
 that support browser link dragging. If the row has its own drag or hold action, pass

@@ -166,7 +166,7 @@ describe("the Rota by person", () => {
   });
   it("offers no add or edit controls in a published week", async () => {
     const { root } = await mount(true);
-    expect(root.querySelector("button[data-shift]")).toBeNull();
+    expect(root.querySelector("button[data-shift], a[data-shift]")).toBeNull();
     expect(root.querySelector("[data-test=day-add]")).toBeNull();
   });
   it("at 390px Everyone's one day fits within the view", async () => {
@@ -671,4 +671,16 @@ it("a hidden job role keeps its name and outside-role warning on an existing shi
   const card = root.querySelector('[data-shift="filled"]')!;
   expect(card.textContent).toContain("Head chef");
   expect(card.textContent).toContain("outside staff role");
+});
+
+it("links a saved shift in everyone and opens it once", async () => {
+  const { grid } = await mount();
+  const edits = vi.fn();
+  grid.addEventListener("edit-shift", edits);
+  const card = grid.shadowRoot!.querySelector<HTMLAnchorElement>("a[data-shift=filled]")!;
+  expect(card?.getAttribute("href")).toBe(
+    "/rota/view/week/week/2026-11-30/area/everyone/shift/filled",
+  );
+  card.click();
+  expect(edits).toHaveBeenCalledTimes(1);
 });

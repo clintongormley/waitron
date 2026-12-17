@@ -9,6 +9,9 @@ import { STAFFING_STRINGS } from "./strings.js";
 import "./staff-roles-screen.js";
 import type { StaffRolesScreen } from "./staff-roles-screen.js";
 import "./rota-screen.js";
+import type { RotaScreen } from "./rota-screen.js";
+
+const rotaMounts = new WeakMap<object, { screen: Ref<RotaScreen>; history: DialogEntryHistory }>();
 
 const staffRolesMounts = new WeakMap<
   object,
@@ -67,9 +70,20 @@ export const STAFFING_DASHBOARD: DashboardContribution & DashboardFurtherScreen 
       create(ctx) {
         const api = new StaffingApi(ctx.request, ctx.liveData);
         const hours = new OpeningHoursApi(ctx.request, ctx.liveData);
+        const owner = ctx.permissionContinuation ?? ctx;
+        let mount = rotaMounts.get(owner);
+        if (!mount) {
+          const screen = createRef<RotaScreen>();
+          mount = { screen, history: new DialogEntryHistory(() => screen.value!.url, "shift") };
+          rotaMounts.set(owner, mount);
+        }
+        const { screen, history } = mount;
         return {
+          blocksNavigation: () => screen.value?.blocksNavigation() ?? false,
           render: () =>
             html`<dashboard-rota-screen
+              ${ref(screen)}
+              .editHistory=${history}
               .api=${api}
               .hours=${hours}
               .permissions=${ctx.permissionContinuation?.snapshot().permissions ?? []}

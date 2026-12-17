@@ -264,7 +264,7 @@ describe("the Rota by area", () => {
         return r;
       }).api,
     );
-    expect(area(el).shadowRoot!.querySelector("button[data-slot]")).toBeNull();
+    expect(area(el).shadowRoot!.querySelector("button[data-slot], a[data-slot]")).toBeNull();
     expect(el.shadowRoot!.textContent).toContain("Published");
   });
   it("keeps the new week's snapshot when an older read answers late", async () => {
@@ -1170,6 +1170,7 @@ describe("the Rota's count buttons and day headers", () => {
     }
     countButton(el, "partly").click();
     await vi.waitFor(() => expect(r.activeElement).toBe(r.querySelector("[data-slot=part]")));
+    expect((r.activeElement as HTMLElement).tabIndex).toBe(0);
     countButton(el, "over").click();
     await vi.waitFor(() => expect(r.activeElement).toBe(r.querySelector("[data-shift=over]")));
     countButton(el, "unfilled").click();
@@ -2155,4 +2156,16 @@ it("the area grid draws nothing until it has a week and an area", async () => {
   grid.week = rotaWeek();
   await grid.updateComplete;
   expect(grid.shadowRoot!.children).toHaveLength(0);
+});
+
+it("links a saved shift in station%3Akitchen and opens it once", async () => {
+  const grid = area(await mount());
+  const edits = vi.fn();
+  grid.addEventListener("edit-shift", edits);
+  const card = grid.shadowRoot!.querySelector<HTMLAnchorElement>("a[data-slot=filled]")!;
+  expect(card?.getAttribute("href")).toBe(
+    "/rota/view/week/week/2026-11-30/area/station%3Akitchen/shift/filled",
+  );
+  card.click();
+  expect(edits).toHaveBeenCalledTimes(1);
 });

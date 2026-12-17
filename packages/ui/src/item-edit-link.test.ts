@@ -51,3 +51,20 @@ it("blocks Edit while busy, including middle-click on a busy swatch", () => {
   );
   expect(open).not.toHaveBeenCalled();
 });
+
+it("keeps the card styling and targeting attributes on the link", () => {
+  const host = document.createElement("div");
+  render(
+    itemEditLink({
+      test: "edit",
+      href: "/items/1",
+      disabled: false,
+      content: "Edit",
+      className: "card",
+      data: { shift: "one", kind: "over" },
+      open: vi.fn(),
+    }),
+    host,
+  );
+  expect(host.querySelector('a.card[data-shift="one"][data-kind="over"]')).toBeTruthy();
+});

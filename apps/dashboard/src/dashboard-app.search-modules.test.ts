@@ -1,3 +1,4 @@
+import { deferred } from "./testing/backup-settings-evidence-fixture.js";
 import { page, userEvent } from "vitest/browser";
 import { afterEach, expect, it, vi } from "vitest";
 import { LiveData, type DashboardRequest } from "@waitron/dashboard-kit";
@@ -1050,3 +1051,103 @@ it("refuses to mount with two enabled menu usage providers", async () => {
     contributions.pop();
   }
 });
+
+it.each(["edit", "save", "delete", "publication", "direct publication", "removal"])(
+  "Back protects a shift during %s",
+  async (action) => {
+    const { rotaWeek } = await import("@waitron/dashboard-modules/src/testing/rota.js");
+    const pending = deferred<void>();
+    const write = vi.fn(() => pending.promise);
+    const direct = action === "direct publication";
+    const publication = direct || action === "publication";
+    const path = direct
+      ? "/rota/view/week/week/2026-11-30/area/everyone"
+      : "/rota/view/week/area/everyone";
+    let refreshed = false;
+    const { el, liveData } = await mount({
+      path: direct ? path + "/shift/filled" : path,
+      waitForScreen: "dashboard-rota-screen",
+      request: (async (url: string) => {
+        if (url.includes("/rota/shifts/")) return write();
+        if (url.includes("/staffing/rota?")) {
+          const read = rotaWeek(new URL(url, location.origin).searchParams.get("week")!);
+          if (refreshed && publication) read.version!.status = "published";
+          if (refreshed && action === "removal") {
+            read.shifts = read.shifts.filter((s) => s.shiftId !== "filled");
+            read.days[1]!.areas[0]!.match.slots[0]!.status = { kind: "unfilled" };
+          }
+          return read;
+        }
+        return request(url, "GET");
+      }) as DashboardRequest,
+    });
+    const root = () =>
+      el
+        .shadowRoot!.querySelector("dashboard-rota-screen")
+        ?.shadowRoot?.querySelector("staffing-rota")?.shadowRoot;
+    const card = () =>
+      root()
+        ?.querySelector("rota-by-person")
+        ?.shadowRoot?.querySelector<HTMLElement>("[data-shift=filled]");
+    await expect.poll(card).toBeTruthy();
+    const link = card()!.getAttribute("href");
+    const push = vi.spyOn(history, "pushState");
+    const position = () => navigationGuardFor(window)!.position.index;
+    const before = position();
+    if (!direct) await userEvent.click(card()!);
+    await expect.poll(() => location.pathname).toBe(link);
+    expect(push).toHaveBeenCalledTimes(direct ? 0 : 1);
+    const dialog = () => root()?.querySelector("rota-shift-dialog")?.shadowRoot;
+    const end = () => dialog()?.querySelector<WtInput>("[name=endsAt]");
+    await expect.poll(end).toBeTruthy();
+    if (action !== "delete") {
+      end()!.dispatchEvent(new CustomEvent("wt-change", { detail: { value: "18:00" } }));
+      await expect.poll(() => end()?.value).toBe("18:00");
+    }
+    if (publication || action === "removal") {
+      refreshed = true;
+      liveData.invalidate([{ type: "shifts" }]);
+      if (publication) {
+        await expect.poll(() => location.pathname).toBe(path);
+        expect(position()).toBe(before);
+      } else {
+        await expect.poll(card).toBeNull();
+        await new Promise((resolve) => requestAnimationFrame(resolve));
+        expect(end()?.value).toBe("18:00");
+        expect(location.pathname).toBe(link);
+      }
+      expect(el.shadowRoot!.querySelector("wt-unsaved-changes")!.open).toBe(false);
+    } else if (action === "edit") {
+      for (const choice of ["keep", "discard"]) {
+        history.back();
+        const question = el.shadowRoot!.querySelector("wt-unsaved-changes")!;
+        await expect.poll(() => question.open).toBe(true);
+        await userEvent.click(
+          question.shadowRoot!.querySelector<HTMLElement>(`[data-choice=${choice}]`)!,
+        );
+        await expect.poll(() => question.open).toBe(false);
+        if (choice === "keep") expect(end()?.value).toBe("18:00");
+      }
+      await expect.poll(() => location.pathname).toBe(path);
+      history.forward();
+      await expect.poll(() => location.pathname).toBe(link);
+      await expect.poll(() => end()?.value).toBe("17:00");
+    } else {
+      await userEvent.click(dialog()!.querySelector<HTMLElement>(`[data-test=${action}]`)!);
+      if (action === "delete") {
+        const confirm = () =>
+          dialog()
+            ?.querySelector("wt-delete-dialog")
+            ?.shadowRoot?.querySelector<HTMLElement>("[data-test=delete-confirm]");
+        await expect.poll(confirm).toBeTruthy();
+        await userEvent.click(confirm()!);
+      }
+      await expect.poll(() => write.mock.calls.length).toBe(1);
+      expect(await navigationGuardFor(window)!.write(path)).not.toBe("proceeded");
+      expect(location.pathname).toBe(link);
+      pending.resolve();
+      await expect.poll(() => location.pathname).toBe(path);
+      await expect.poll(() => card()?.matches(":focus")).toBe(true);
+    }
+  },
+);
