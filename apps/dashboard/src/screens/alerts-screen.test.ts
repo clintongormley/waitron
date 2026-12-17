@@ -915,6 +915,10 @@ describe("dashboard-alerts-screen", () => {
     expect(rows(el, "open-alerts-table")).toHaveLength(2);
     expect(failure(el, "handled")).toBeNull();
     const button = rows(el, "open-alerts-table")[0]!.querySelector("[data-test=alert-handle]")!;
+    const table = el.shadowRoot!.querySelector("[data-test=open-alerts-table]")!;
+    expect(
+      table.getBoundingClientRect().top - failure(el, "open")!.getBoundingClientRect().bottom,
+    ).toBeGreaterThanOrEqual(12);
     expect(failure(el, "open")!.getBoundingClientRect().bottom).toBeLessThanOrEqual(
       button.getBoundingClientRect().top,
     );

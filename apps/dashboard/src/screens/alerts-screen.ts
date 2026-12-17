@@ -70,6 +70,9 @@ export class AlertsScreen extends LitElement {
           4 * var(--wt-tap-min) + var(--alerts-label-columns-width)
         );
       }
+      [data-first-read-failed] {
+        margin-block-end: var(--wt-space-3);
+      }
       .title {
         margin: 0 0 var(--wt-space-4);
         color: var(--wt-color-text);
