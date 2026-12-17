@@ -74,7 +74,7 @@ export class SetupRestoreScreen extends LitElement {
   /** Whether the old server is still writing could not be checked (`restore.stream_source_unchecked`, or `restore.stream_source_live` without a time). */
   @property({ type: Boolean }) liveUnknown = false;
   /** Set by the shell when the refused send asked for another master key, naming it if it could. */
-  @property({ attribute: false }) otherKey?: { keyName?: string };
+  @property({ attribute: false }) otherKey?: { keyName?: string | null };
   /** Set by the shell when the send was refused because the replacement box was not confirmed off. */
   @property({ type: Boolean }) successorRefused = false;
   /** The request the shell last sent, returned with a refusal so the owner's entries are kept. */
@@ -83,7 +83,7 @@ export class SetupRestoreScreen extends LitElement {
   @state() private masterKey = "";
   @state() private previewRefusal?: RestoreField;
   /** The master key Review's refusal named, when the typed one did not open the file. */
-  @state() private previewKeyName?: string;
+  @state() private previewKeyName?: string | null;
 
   private readonly feedback = new FormFeedback(this);
   readonly #return = new RestoreReturn(this, {
@@ -355,7 +355,7 @@ export class SetupRestoreScreen extends LitElement {
         @preview-refusal=${(event: CustomEvent<{ cause?: ApiError; field?: RestoreField }>) => {
           event.stopPropagation();
           this.previewRefusal = event.detail.field;
-          this.previewKeyName = refusedKeyName(event.detail.cause);
+          this.previewKeyName = refusedKeyName(event.detail.cause, Boolean(this.masterKey));
           this.requestUpdate();
         }}
       ></setup-recovery-copy>

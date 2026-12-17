@@ -1674,7 +1674,7 @@ it.each([
   [
     "the key that opens the copy",
     { code: "promotion.break_glass_invalid", params: { masterKeyId: "13b5f8e1798205df" } },
-    () => say("restore.check.master_key"),
+    (): string => "Wrong master key.",
   ],
   [
     "the copy's current key",

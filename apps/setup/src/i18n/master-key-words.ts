@@ -13,12 +13,4 @@ export function masterKeyFieldWords(): (typeof MASTER_KEY_FIELD_WORDS)["en"] {
   ];
 }
 
-/** The key a box named when it refused a master key, or undefined when it named none. */
-export function refusedKeyName(
-  refusal: { code?: unknown; params?: Record<string, unknown> } | undefined,
-): string | undefined {
-  const keyName = refusal?.params?.keyName;
-  return refusal?.code === "promotion.break_glass_invalid" && typeof keyName === "string"
-    ? keyName
-    : undefined;
-}
+export { refusedKeyName } from "@waitron/recovery-pack/src/i18n/master-key-field.js";

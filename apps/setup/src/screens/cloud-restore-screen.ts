@@ -270,7 +270,7 @@ export class SetupCloudRestoreScreen extends LitElement {
       this.busy || this.#return.reviewing || this.reviewed || notice === "fixed";
     const keyRefusal = this.#keyRefusal;
     const keyMissing = Boolean(approved) && this.feedback.attempted && this.masterKey === "";
-    const previewKeyName = refusedKeyName(this.previewKeyRefusal);
+    const previewKeyName = refusedKeyName(this.previewKeyRefusal, Boolean(this.masterKey));
     const keyError =
       keyRefusal ??
       (this.previewKeyRefusal !== undefined

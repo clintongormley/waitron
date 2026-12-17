@@ -6,7 +6,6 @@ import {
   focusFirstInvalid,
   type DraftScope,
   type MasterKeyChangeDetail,
-  type MasterKeyInputCopy,
 } from "@waitron/ui";
 import {
   readInvoiceEvidenceReport,
@@ -21,7 +20,10 @@ import type {
   SetupContribution,
 } from "@waitron/module/src/setup-contract.js";
 import { isMinuteIdentity } from "../hour-identity.js";
-import { MASTER_KEY_FIELD_WORDS } from "@waitron/recovery-pack/src/i18n/master-key-field.js";
+import {
+  MASTER_KEY_FIELD_WORDS,
+  refusedKeyName,
+} from "@waitron/recovery-pack/src/i18n/master-key-field.js";
 import { MAX_PACK_PDF } from "@waitron/recovery-pack/src/pack-file.js";
 import { loadRecoveryPackReader } from "@waitron/recovery-pack/src/load-pack-reader.js";
 import "@waitron/ui/src/components/wt-master-key-input.js";
@@ -140,7 +142,7 @@ export class RecoveryHourEntry extends LitElement {
   #failure: unknown;
   @state() private keyError = false;
   /** The key the box named when it refused the key sent; read only while `keyError`. */
-  #refusedKeyName?: string;
+  #refusedKeyName?: string | null;
   @state() private attempted = false;
   @state() private refusalDismissed = false;
   #secret?: string;
@@ -497,8 +499,10 @@ export class RecoveryHourEntry extends LitElement {
     const params: Record<string, unknown> =
       record(cause) && record(cause.params) ? cause.params : {};
     this.keyError = wrongKey || params.field === "nodeRecoverySecret";
-    this.#refusedKeyName =
-      wrongKey && typeof params.keyName === "string" ? params.keyName : undefined;
+    this.#refusedKeyName = refusedKeyName(
+      { code: record(cause) ? cause.code : undefined, params },
+      Boolean(this.#key),
+    );
     if (this.keyError && isAutomaticRestore(this.context))
       this.dispatchEvent(
         new CustomEvent("recovery-key-refused", {
@@ -588,7 +592,7 @@ export class RecoveryHourEntry extends LitElement {
     const emergency = emergencyWords !== undefined;
     const quiet = isAutomatic(context);
     const baseWords = recoveryHourStrings[locale];
-    const keyWords: MasterKeyInputCopy = MASTER_KEY_FIELD_WORDS[locale];
+    const keyWords = MASTER_KEY_FIELD_WORDS[locale];
     const words = promote
       ? {
           ...baseWords,

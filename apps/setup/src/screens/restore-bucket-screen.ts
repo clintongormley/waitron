@@ -107,7 +107,7 @@ export class SetupRestoreBucketScreen extends LitElement {
   /** What Review was refused for, when `request.oldBoxGone` answered it on this page. */
   @property({ attribute: false }) answered?: OldBoxLive;
   /** The refused send asked for another master key, naming it if it could. */
-  @property({ attribute: false }) otherKey?: { keyName?: string };
+  @property({ attribute: false }) otherKey?: { keyName?: string | null };
   /** The send was refused because the replacement box was not confirmed off. */
   @property({ type: Boolean }) successorRefused = false;
   /** The request the shell last sent, returned with a refusal so the owner's entries are kept. */
@@ -126,7 +126,7 @@ export class SetupRestoreBucketScreen extends LitElement {
   }
 
   @state() private previewField?: BucketLocationField | "masterKey";
-  @state() private previewKeyName?: string;
+  @state() private previewKeyName?: string | null;
   @state() private folders?: string[];
   private readonly feedback = new FormFeedback(this);
   readonly #oldBoxPrompt = new OldBoxPrompt();
@@ -486,7 +486,8 @@ export class SetupRestoreBucketScreen extends LitElement {
         @preview-refusal=${(event: CustomEvent<{ cause?: ApiError; field?: string }>) => {
           event.stopPropagation();
           const { cause, field } = event.detail;
-          this.previewKeyName = field === "masterKey" ? refusedKeyName(cause) : undefined;
+          this.previewKeyName =
+            field === "masterKey" ? refusedKeyName(cause, Boolean(this.masterKey)) : undefined;
           this.previewField =
             field === "masterKey" ? field : bucketFields.find((name) => name === field);
           if (

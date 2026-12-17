@@ -81,7 +81,9 @@ function keyFieldWords(): ReturnType<typeof masterKeyFieldWords> {
   return {
     ...words,
     wrongKey: (keyName) =>
-      words.wrongKey(keyName.replaceAll("-", "-\u2060").replaceAll(" ", "\u00a0")),
+      words.wrongKey(
+        keyName === null ? null : keyName.replaceAll("-", "-\u2060").replaceAll(" ", "\u00a0"),
+      ),
   };
 }
 
@@ -156,7 +158,7 @@ export class SetupRestoreCheck extends LitElement {
   @property({ attribute: false }) refusal?: unknown;
   @property({ attribute: false }) boxAddress?: string;
   /** The box refused the page's master key for this backup, naming the one it expects if it can. */
-  @property({ attribute: false }) otherKey?: { keyName?: string };
+  @property({ attribute: false }) otherKey?: { keyName?: string | null };
   /** The refused send came back because the replacement box was not confirmed off. */
   @property({ type: Boolean }) successorRefused = false;
 
@@ -370,7 +372,7 @@ export class SetupRestoreCheck extends LitElement {
     });
     entry.addEventListener("recovery-key-refused", (event) => {
       if (!current() || this.entry !== entry) return;
-      const { keyName } = (event as CustomEvent<{ keyName?: string }>).detail;
+      const { keyName } = (event as CustomEvent<{ keyName?: string | null }>).detail;
       this.otherKey = keyName === undefined ? {} : { keyName };
       this.#edit({ otherKey: "" });
       this.#leaveWaiting("[data-test=other-key]");
@@ -417,7 +419,7 @@ export class SetupRestoreCheck extends LitElement {
         data-test="other-key"
         required
         .draftParent=${this}
-        .keyName=${keyName}
+        .keyName=${keyName ?? undefined}
         .copy=${words}
         .readPack=${loadRecoveryPackReader}
         .maxPdfBytes=${MAX_PACK_PDF}

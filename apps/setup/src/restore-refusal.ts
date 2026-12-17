@@ -51,12 +51,12 @@ export function manifestRefusalKey(
     : undefined;
 }
 
-/** A master key refused by a box that named the key to use: the field's own line, naming it. */
-export function keyNamedInRefusal(
+export function keyRefusalMessage(
   code: unknown,
   params: Record<string, unknown> | undefined,
+  supplied: boolean,
 ): Message | undefined {
-  const keyName = refusedKeyName({ code, params });
+  const keyName = refusedKeyName({ code, params }, supplied);
   return keyName === undefined ? undefined : () => masterKeyFieldWords().wrongKey(keyName);
 }
 
@@ -82,12 +82,16 @@ export function oldBoxLiveAnswer(error: unknown): OldBoxLive | undefined {
  * A refused restore in words. `fieldCheck` is the line for the request field the refusal names,
  * when the caller found one. A refusal with no known cause says only that the request failed.
  */
-export function restoreRefusalWords(error: unknown, fieldCheck?: StringKey): Message {
+export function restoreRefusalWords(
+  error: unknown,
+  fieldCheck?: StringKey,
+  supplied = false,
+): Message {
   const { code, params } = (error ?? {}) as { code?: unknown; params?: Record<string, unknown> };
   const finishKey =
     manifestRefusalKey(code, params) ?? finishRefusalKey(error, "shell.clock_step_unsaved");
   return (
-    keyNamedInRefusal(code, params) ??
+    keyRefusalMessage(code, params, supplied) ??
     (finishKey !== undefined
       ? say(finishKey)
       : code === "restore.administrator_password_missing"

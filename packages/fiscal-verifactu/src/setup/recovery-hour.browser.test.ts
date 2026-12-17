@@ -3793,12 +3793,12 @@ it.each([
   [
     "a pack that does not hold the master key",
     () => attachedPack({ masterKey: null, masterKeyHeldBy: 1 }),
-    "This recovery pack does not hold the master key. It is on recovery pack 1: choose that pack, or type the key from it.",
+    "This recovery pack does not hold the master key. It is on recovery pack 1.",
   ],
   [
     "a pack whose file still carries archiveCode and backupKey",
     () => packWithArchiveFields({ masterKey: null, masterKeyHeldBy: 1 }),
-    "This recovery pack PDF is damaged. Type the key or scan it.",
+    "This recovery pack PDF is damaged.",
   ],
   [
     "a PDF that is not a recovery pack",

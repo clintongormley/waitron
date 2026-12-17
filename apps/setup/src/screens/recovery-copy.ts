@@ -83,7 +83,7 @@ export class SetupRecoveryCopy extends LitElement {
   @property() liveSince?: string;
   @property({ type: Boolean }) liveUnknown = false;
   /** The refused send asked for another master key, naming it if it could. */
-  @property({ attribute: false }) otherKey?: { keyName?: string };
+  @property({ attribute: false }) otherKey?: { keyName?: string | null };
   /** The send was refused because the replacement box was not confirmed off. */
   @property({ type: Boolean }) successorRefused = false;
   /** The backup the refused send named: `kept` and the box's answers are about it alone. */
@@ -138,7 +138,7 @@ export class SetupRecoveryCopy extends LitElement {
         }
         // A named refusal without a backup key number asks for the copy's current master key.
         if (this.cloudPointId === undefined && request.nodeRecoverySecret === this.masterKey) {
-          const keyName = refusedKeyName(error);
+          const keyName = refusedKeyName(error) ?? undefined;
           if (keyName !== undefined && error?.params?.keyNumber === undefined)
             this.ownKeyName = keyName;
           else if (

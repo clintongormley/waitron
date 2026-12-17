@@ -214,6 +214,18 @@ describe("the backup location's page before", () => {
     expect(await bottomOf(el)).toBe("1 field is not valid.");
   });
 
+  it("shows a wrong key without exposing the backup key id at Review", async () => {
+    const { el, previewBucketRestore } = await mountFilled();
+    previewBucketRestore.mockRejectedValueOnce({
+      code: "promotion.break_glass_invalid",
+      params: { masterKeyId: "13b5f8e1798205df" },
+    });
+    press(el);
+    await vi.waitFor(() =>
+      expect(q<WtMasterKeyInput>(el, "wt-master-key-input")!.error).toBe("Wrong master key."),
+    );
+  });
+
   it("offers the folders the box found, and reviews the one chosen", async () => {
     const { el, previewBucketRestore } = await mountFilled();
     previewBucketRestore.mockRejectedValueOnce({

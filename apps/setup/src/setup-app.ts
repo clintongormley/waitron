@@ -95,7 +95,7 @@ import { currentLocale, format, setLocale, t } from "./i18n/t.js";
 import {
   diskFullKey,
   finishRefusalKey,
-  keyNamedInRefusal,
+  keyRefusalMessage,
   manifestRefusalKey,
   oldBoxLiveAnswer,
   restoreRefusalWords,
@@ -1236,7 +1236,7 @@ export class SetupApp extends LitElement {
   @state() private restoreLiveSince?: string;
   @state() private restoreLiveUnknown = false;
   /** Set when a refused send asked for another master key, naming it if it could. */
-  @state() private restoreOtherKey?: { keyName?: string };
+  @state() private restoreOtherKey?: { keyName?: string | null };
   /** Set when a send was refused because the replacement box was not confirmed off. */
   @state() private restoreSuccessorRefused = false;
   /** Handed back to the archive screen with a refusal, so the owner's entries are kept. */
@@ -2467,12 +2467,18 @@ export class SetupApp extends LitElement {
         this.restoreInvalidField = refusesOpeningKey(code, params, request)
           ? "masterKey"
           : refusedField(code, params, RESTORE_FIELD_CODES, RESTORE_FIELD_PATHS);
-        this.#askOnCheckPage(code, params, this.restoreInvalidField);
+        this.#askOnCheckPage(
+          code,
+          params,
+          this.restoreInvalidField,
+          Boolean(request.nodeRecoverySecret),
+        );
         this.restoreError = restoreRefusalWords(
           error,
           this.restoreInvalidField === undefined
             ? undefined
             : RESTORE_FIELD_CHECKS[this.restoreInvalidField],
+          Boolean(request.masterKey),
         );
       }
       this.screen = "restore";
@@ -2484,9 +2490,10 @@ export class SetupApp extends LitElement {
     code: unknown,
     params: Record<string, unknown> | undefined,
     field: RestoreField | BucketField | undefined,
+    supplied: boolean,
   ): void {
     if (field === "nodeRecoverySecret")
-      this.restoreOtherKey = { keyName: refusedKeyName({ code, params }) };
+      this.restoreOtherKey = { keyName: refusedKeyName({ code, params }, supplied) };
     this.restoreSuccessorRefused = code === "restore.successor_unconfirmed";
   }
 
@@ -2548,9 +2555,9 @@ export class SetupApp extends LitElement {
         const field = (this.bucketInvalidField = refusesOpeningKey(code, params, request)
           ? "masterKey"
           : refusedField(code, params, BUCKET_FIELD_CODES, BUCKET_FIELD_PATHS));
-        this.#askOnCheckPage(code, params, field);
+        this.#askOnCheckPage(code, params, field, Boolean(request.nodeRecoverySecret));
         this.bucketRestoreError =
-          keyNamedInRefusal(code, params) ??
+          keyRefusalMessage(code, params, Boolean(request.masterKey)) ??
           (field === undefined
             ? describeBucketRefusal(code, params)
             : say(BUCKET_FIELD_CHECKS[field]));
@@ -2681,7 +2688,11 @@ export class SetupApp extends LitElement {
         } else {
           this.cloudInvalidField = field;
           this.cloudRecoveryError =
-            keyNamedInRefusal(code, params) ??
+            keyRefusalMessage(
+              code,
+              params,
+              event.detail.action === "restore" && Boolean(event.detail.masterKey),
+            ) ??
             say(
               (field === undefined ? undefined : CLOUD_FIELD_CHECKS[field]) ??
                 (code === "setup.request_invalid" && params?.field === "pointId"

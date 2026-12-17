@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { MASTER_KEY_FIELD_WORDS } from "./master-key-field.js";
+import { MASTER_KEY_FIELD_WORDS, refusedKeyName } from "./master-key-field.js";
 
 describe("the master-key field's words", () => {
   it("names the key, the pack button and each refusal in English", () => {
@@ -7,8 +7,8 @@ describe("the master-key field's words", () => {
     expect(words.label).toBe("Master key");
     expect(words.button).toBe("Choose the recovery pack PDF");
     expect(words.notPack).toBe("This PDF is not a recovery pack.");
-    expect(words.damaged).toBe("This recovery pack PDF is damaged. Type the key or scan it.");
-    expect(words.damagedNoScan).toBe("This recovery pack PDF is damaged. Type the key.");
+    expect(words.damaged).toBe("This recovery pack PDF is damaged.");
+    expect(words.damagedNoScan).toBe("This recovery pack PDF is damaged.");
     expect(words.notWhole).toBe("Not a whole master key.");
     expect(words.wrongKey("2026-11-23 · QZJV")).toBe(
       "Wrong master key. The expected key is dated 2026-11-23 · QZJV.",
@@ -26,12 +26,8 @@ describe("the master-key field's words", () => {
     expect(words.label).toBe("Clave maestra");
     expect(words.button).toBe("Elegir el PDF del paquete de recuperación");
     expect(words.notPack).toBe("Este PDF no es un paquete de recuperación.");
-    expect(words.damaged).toBe(
-      "Este PDF del paquete de recuperación está dañado. Escribe la clave o escanéala.",
-    );
-    expect(words.damagedNoScan).toBe(
-      "Este PDF del paquete de recuperación está dañado. Escribe la clave.",
-    );
+    expect(words.damaged).toBe("Este PDF del paquete de recuperación está dañado.");
+    expect(words.damagedNoScan).toBe("Este PDF del paquete de recuperación está dañado.");
     expect(words.notWhole).toBe("No es una clave maestra completa.");
     expect(words.wrongKey("2026-11-23 · QZJV")).toBe(
       "Clave maestra incorrecta. La clave esperada es la del 2026-11-23 · QZJV.",
@@ -86,16 +82,16 @@ describe("the master-key field's words", () => {
 
   it("says which pack holds the master key, when it is known", () => {
     expect(MASTER_KEY_FIELD_WORDS.en.elsewhere(2)).toBe(
-      "This recovery pack does not hold the master key. It is on recovery pack 2: choose that pack, or type the key from it.",
+      "This recovery pack does not hold the master key. It is on recovery pack 2.",
     );
     expect(MASTER_KEY_FIELD_WORDS.en.elsewhere(null)).toBe(
-      "This recovery pack does not hold the master key: choose the pack that holds it, or type the key from it.",
+      "This recovery pack does not hold the master key.",
     );
     expect(MASTER_KEY_FIELD_WORDS.es.elsewhere(2)).toBe(
-      "Este paquete de recuperación no tiene la clave maestra. Está en el paquete de recuperación 2: elige ese paquete o introduce su clave.",
+      "Este paquete de recuperación no tiene la clave maestra. Está en el paquete de recuperación 2.",
     );
     expect(MASTER_KEY_FIELD_WORDS.es.elsewhere(null)).toBe(
-      "Este paquete de recuperación no tiene la clave maestra: elige el paquete que la tiene o introduce su clave.",
+      "Este paquete de recuperación no tiene la clave maestra.",
     );
   });
 });
@@ -105,4 +101,32 @@ it("identifies the expected key and the pack that holds it in Galician", () => {
   expect(words.wrongKey("2026-11-23 · QZJV")).toContain("2026-11-23 · QZJV");
   expect(words.elsewhere(42)).toContain("42");
   expect(words.elsewhere(null)).not.toContain("null");
+});
+
+it("only identifies an unnamed mismatch for a supplied key and an identified backup key", () => {
+  const code = "promotion.break_glass_invalid";
+  const masterKeyId = "13b5f8e1798205df";
+  const keyName = "2026-11-23 · QZJV";
+  const rejected = { code, params: { masterKeyId } };
+  expect(refusedKeyName({ code, params: { masterKeyId, keyName } }, true)).toBe(keyName);
+  expect(refusedKeyName(rejected, true)).toBeNull();
+  expect(refusedKeyName(rejected, false)).toBeUndefined();
+  expect(refusedKeyName({ ...rejected, code: "backup.artifact_invalid" }, true)).toBeUndefined();
+  for (const params of [
+    {},
+    { masterKeyId: "" },
+    { masterKeyId: "invalid" },
+    { masterKeyId, keyName: 42 },
+  ])
+    expect(refusedKeyName({ code, params }, true)).toBeUndefined();
+});
+
+it.each([
+  ["en", "Wrong master key."],
+  ["es", "Clave maestra incorrecta."],
+  ["gl-ES", "A chave mestra é incorrecta."],
+  ["ca-ES", "La clau mestra és incorrecta."],
+  ["ca-ES-valencia", "La clau mestra és incorrecta."],
+] as const)("gives the short refusal in %s", (locale, sentence) => {
+  expect(MASTER_KEY_FIELD_WORDS[locale].wrongKey(null)).toBe(sentence);
 });
