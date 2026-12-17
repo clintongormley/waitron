@@ -10,21 +10,23 @@ and staff name. Follow `screens/units-screen.ts:603–611,639,897–899` under `
 
 Keep the compact [Used by window, §3.5](../specs/2026-11-28-extras-and-options-pages.md)
 and [current drawings](../../../DESIGN.md#current-drawings) for Extras and Options (28 Nov 2026)
-and Products (24 Nov). The owner approved [A1844 §§2, 4.4–5](../specs/2026-12-04-items-open-as-links-design.md)
+and Products (24 Nov). The owner agreed to [A1844 §2](../specs/2026-12-04-items-open-as-links-design.md)
 in words on 4 Dec. Limit this [rollout](2026-12-04-d-a1844-dashboard-item-links.md) to product names inside Used by.
 Follow [List rows](../../../DESIGN.md#list-rows) for whole-row clicks (3 Dec), phone rows
-(7 Dec and #5859), the › (11 Dec) and row height (12 Dec). No new design.
+(7 Dec and #5859), the › (11 Dec) and row height (12 Dec). Product names here are plain text today.
+The queue extends the link rule to them. An ordinary click would open Products for the
+first time from this window. This interpretation needs watcher clearance.
 
 ## Pieces used by file
 
 - `dashboard-app.ts` passes `#canOpenScreen("products")` as `canEditProducts` (default false).
   Extras and Options require `menu.manage`. Products uses `venue.view` (`access-rule.ts`).
 - In `screens/modifiers-screen.ts#renderUsage`, keep `packages/ui/src/components/wt-data-table.ts`.
-  Use the name as the `phoneRow` title. Only wire up rows for people who can open Products.
+  Keep the plain table without Products access. With access, use the name as the `phoneRow` title.
   Set `rowHref` from `navigation.ts`’s `productAddress(entry.id)` and `rowClickLabel` to the translated
   Edit and name. Append `rowLinkColumn(t("action.edit"))` from `packages/ui/src/row-activate.ts`.
   Have `rowClick` send one bubbling, composed `wt-edit-product` with `{ productId }` as Units does.
-  Let `dashboard-app.ts#onEditProduct` recheck access and navigate without closing Used by first.
+  The existing `dashboard-app.ts#onEditProduct` rechecks access and navigates. Leave it unchanged.
 
 ## One pull request
 
@@ -38,20 +40,21 @@ After Claude’s review and watcher clearance, watch the new link tests fail, th
 2. `dashboard-app.test.ts` · **“Back returns to Used by”**. From each count, click a product.
    Expect one `pushState` to Products with its editor open. Back restores the same
    `/extras/list/e1/view/used-by` or `/options/list/o1/view/used-by` window. Back again closes it.
+   In a separate pass, Close after Back replaces the restored address with the library address
+   because the new screen did not create that history entry (`DialogEntryHistory.close`).
    **“Menu access alone keeps product names plain”** checks both pages retain searchable names
    without a link, button, › or editor request. Keep both Name-only column assertions for this case.
 3. Rerun the accessibility suite, copied and stale addresses in `screens/products-screen.test.ts`,
-   guarded navigation in `dashboard-app.unsaved-changes.test.ts`, the short move while reordering
-   in `widgets/product-list.test.ts`, `scripts/product-file-size.test.ts` and
+   guarded navigation in `dashboard-app.unsaved-changes.test.ts`, `scripts/product-file-size.test.ts` and
    [Lane H’s unchanged fiscal and menu checks](2026-12-17-h-a1844-used-by.md#one-pull-request). Update
    `apps/server/src/guide/{en,es}/modifiers.md#used-by` and [A1844](../../backlog/dashboard.md#a1844-every-item-the-dashboard-opens-is-a-real-link).
 
 **Lane P and PR screenshots.** For both pages at 390 and 1024 px, English and Spanish,
 light and dark, show Used by still open and the editor over Products in the new tab.
-Close there leaves Products. Try Ctrl/Cmd-click, middle-click, right-click, Copy link,
+Close there leaves Products. Show the plain click and Back too. Try Ctrl/Cmd-click, middle-click, right-click, Copy link,
 native drag and long press. Keep pictures out of Git.
 
-**Estimate.** 20–30 added code lines and 90–130 test lines. At 982/1,000 lines (`wc -l`),
-move only the table and name column to `screens/modifier-usage-table.ts` if needed (about
+**Estimate.** About +65/−35 code lines and +110/−0 test lines. At 982/1,000 lines (`wc -l`),
+move only the table and name column to `screens/modifier-usage-table.ts` (about
 35 lines moved). Leave counts, Delete previews, editors, permissions, APIs, shared controls
 and other mentions unchanged.
