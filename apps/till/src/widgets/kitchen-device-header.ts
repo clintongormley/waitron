@@ -365,8 +365,8 @@ export class TillKitchenDeviceHeader extends LitElement {
       ${
         this.visiting && !viewOnly && this.board.controls.account
           ? html`<wt-dialog
-              form-width
               ${trackDialog()}
+              form-width
               .open=${true}
               aria-label=${t("floor.menu_you")}
               .dismissible=${false}
