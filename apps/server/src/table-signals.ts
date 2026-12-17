@@ -12,6 +12,8 @@ import {
 } from "@waitron/db";
 import type { Transaction } from "@waitron/db";
 import {
+  BAND_RANK,
+  type TimingBand,
   classifyBand,
   type StationThresholds,
   worstBand,
@@ -21,7 +23,7 @@ import {
   thousandthsToDecimal,
 } from "@waitron/shared";
 import type { KitchenSignal, OptionSnapshot, ReadyAtStation, TableSignal } from "@waitron/shared";
-import { readHeldCounts, onShownBill } from "./order-group-reads.js";
+import { type CurrentOrders, readHeldCounts, onShownBill } from "./order-group-reads.js";
 import type { FamilyBill } from "./parties.js";
 import type { TableParty } from "./working-order-table-state.js";
 import { productSellable } from "./stored-order-lines.js";
@@ -263,6 +265,58 @@ export function floorWaitBand(line: StationThresholds & { queuedAt: string }, no
   });
 }
 
+export function worstFloorWait<T extends StationThresholds & { queuedAt: string }>(
+  lines: readonly T[],
+  nowMs: number,
+) {
+  let timingBand: TimingBand = "fresh";
+  let waitingLine: T | undefined;
+  for (const line of lines) {
+    const band = floorWaitBand(line, nowMs);
+    if (
+      BAND_RANK[band] > BAND_RANK[timingBand] ||
+      (band === timingBand && waitingLine !== undefined && line.queuedAt < waitingLine.queuedAt)
+    ) {
+      timingBand = band;
+      waitingLine = line;
+    }
+  }
+  return { timingBand, waitingLine };
+}
+
+export interface CourseLateness {
+  workingOrderId: string;
+  groupId: string | null;
+  courseId: string | null;
+  band: "overdue" | "forgotten";
+  waitingSince: string;
+}
+
+export async function readCourseLateness(tx: Transaction, orders: CurrentOrders, nowMs: number) {
+  const groups = [...orders.groups, { id: null, rows: orders.ungrouped }];
+  const bills = new Set(groups.flatMap((group) => group.rows.map((row) => row.workingOrderId)));
+  const byDish = groupBy(await readKitchenLines(tx, [...bills]), (line) => line.dishId);
+  const late: CourseLateness[] = [];
+  for (const { id: groupId, rows } of groups) {
+    for (const [workingOrderId, dishes] of groupBy(rows, (row) => row.workingOrderId)) {
+      for (const [courseId, course] of groupBy(dishes, (row) => row.courseId)) {
+        const lines = course.flatMap((row) => byDish.get(row.lineId) ?? []);
+        const { timingBand, waitingLine } = worstFloorWait(lines, nowMs);
+        if (waitingLine && (timingBand === "overdue" || timingBand === "forgotten")) {
+          late.push({
+            workingOrderId,
+            groupId,
+            courseId,
+            band: timingBand,
+            waitingSince: waitingLine.queuedAt,
+          });
+        }
+      }
+    }
+  }
+  return late;
+}
+
 /** `ready` per station and the worst `long_wait` band over the lines, in that order. */
 function kitchenSignals(
   lines: readonly KitchenLine[],
@@ -374,8 +428,8 @@ export async function readBillKitchen(
 }
 
 /** The rows grouped by `key`, each group in the rows' own order. */
-function groupBy<T>(rows: readonly T[], key: (row: T) => string): Map<string, T[]> {
-  const groups = new Map<string, T[]>();
+function groupBy<T, K>(rows: readonly T[], key: (row: T) => K): Map<K, T[]> {
+  const groups = new Map<K, T[]>();
   for (const row of rows) {
     const group = groups.get(key(row));
     if (group === undefined) groups.set(key(row), [row]);

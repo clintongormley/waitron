@@ -21,7 +21,7 @@ import type {
   BillRefundRequest,
   BillRefundResult,
 } from "./payments-api.js";
-import type { DeviceStationScreen, TabLine } from "./kitchen-api.js";
+import type { CurrentOrders, DeviceStationScreen, TabLine } from "./kitchen-api.js";
 import type { DeviceIdentity } from "./device-session-api.js";
 import { menuOfferToTillProduct, type TillMenuOffer, type ZoneOffers } from "./menu-api.js";
 import type { BillEditExpected } from "./order-types.js";
@@ -5562,6 +5562,15 @@ describe("TillApi: a seated party", () => {
 
   it("readCurrentOrders GETs the party's Current orders", async () => {
     const answer = {
+      courseLateness: [
+        {
+          workingOrderId: "wo-1",
+          groupId: "g1",
+          courseId: null,
+          band: "forgotten",
+          waitingSince: "2026-09-28T19:50:00.000Z",
+        },
+      ] satisfies CurrentOrders["courseLateness"],
       hasGroups: true,
       nextDisplayNumber: 2,
       retainedCourses: [],

@@ -506,6 +506,10 @@ export function onShownBill(): SQL {
  * unknown party.
  */
 export async function readCurrentOrders(tx: Transaction, partyId: string): Promise<CurrentOrders> {
+  return (await readCurrentOrdersWithState(tx, partyId)).orders;
+}
+
+export async function readCurrentOrdersWithState(tx: Transaction, partyId: string) {
   const [party] = await tx
     .select({ revision: parties.revision, state: parties.state })
     .from(parties)
@@ -753,7 +757,7 @@ export async function readCurrentOrders(tx: Transaction, partyId: string): Promi
     dishes.filter((dish) => dish.fullyCancelled !== true),
     await readCourseReminderTiming(tx),
   );
-  return {
+  const orders: CurrentOrders = {
     revision: party.revision,
     hasGroups: nextDisplayNumber > 1,
     nextDisplayNumber,
@@ -768,4 +772,5 @@ export async function readCurrentOrders(tx: Transaction, partyId: string): Promi
     groups: shown,
     ungrouped,
   };
+  return { orders, state: party.state };
 }

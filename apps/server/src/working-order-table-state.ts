@@ -16,7 +16,6 @@ import type { Logger } from "@waitron/server-kit";
 import {
   type TimingBand,
   type TableSignal,
-  BAND_RANK,
   rawCentsToDecimal,
   partyDisplayName,
   toScale,
@@ -34,7 +33,7 @@ import { type ReleaseReminder, readReleaseReminders } from "./order-group-reads.
 import { type FamilyBill, readBillsOfParties } from "./parties.js";
 import { readTableWarnings } from "./table-warnings.js";
 import {
-  floorWaitBand,
+  worstFloorWait,
   readPartySignals,
   tableSignals,
   type SeatedPartyFacts,
@@ -305,18 +304,10 @@ export async function listTablesWithState(
     const pendingDeliveries = Number(r.pending_deliveries);
     const state: TableState["state"] =
       party !== undefined ? "open-tab" : pendingDeliveries > 0 ? "delivery-pending" : "free";
-    let timingBand: TimingBand = "fresh";
-    let waitingLine: ReturnType<typeof parseUnservedLines>[number] | undefined;
-    for (const line of parseUnservedLines(r.tab_unserved_lines)) {
-      const band = floorWaitBand(line, nowMs);
-      if (
-        BAND_RANK[band] > BAND_RANK[timingBand] ||
-        (band === timingBand && waitingLine !== undefined && line.queuedAt < waitingLine.queuedAt)
-      ) {
-        timingBand = band;
-        waitingLine = line;
-      }
-    }
+    const { timingBand, waitingLine } = worstFloorWait(
+      parseUnservedLines(r.tab_unserved_lines),
+      nowMs,
+    );
     return {
       id: r.id,
       label: r.label,

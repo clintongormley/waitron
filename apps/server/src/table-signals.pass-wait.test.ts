@@ -17,7 +17,8 @@ import { placeGroups } from "./testing/group-submit-fixture.js";
 import { moveDishesToStation } from "./testing/order-writer-fixture.js";
 import { OPERATOR } from "./testing/party-venue.js";
 import { createCourse } from "./kitchen.js";
-import { readBillSignals, readPartySignals } from "./table-signals.js";
+import { readCurrentOrders } from "./order-group-reads.js";
+import { readCourseLateness, readBillSignals, readPartySignals } from "./table-signals.js";
 import type { FamilyBill } from "./parties.js";
 import { listTablesWithState, type TableParty } from "./working-order-table-state.js";
 import { markServed } from "./working-order-serving.js";
@@ -197,6 +198,9 @@ describe("D65 a dish waiting for the pass ages on the floor", () => {
       vi.setSystemTime(new Date(minutes(16)));
       const waiting = await floorRow(tx, venue);
       expect(waiting.timingBand).toBe("overdue");
+      expect(
+        await readCourseLateness(tx, await readCurrentOrders(tx, venue.party.partyId), Date.now()),
+      ).toMatchObject([{ band: waiting.timingBand, waitingSince: waiting.waitingSince }]);
       expect(waiting.signals.filter((signal) => signal.kind === "long_wait")).toEqual([
         { kind: "long_wait", band: "overdue" },
       ]);
@@ -204,6 +208,9 @@ describe("D65 a dish waiting for the pass ages on the floor", () => {
       await releasedAt(tx, itemId, iso(14));
       const released = await floorRow(tx, venue);
       expect(released.timingBand).toBe("overdue");
+      expect(
+        await readCourseLateness(tx, await readCurrentOrders(tx, venue.party.partyId), Date.now()),
+      ).toMatchObject([{ band: released.timingBand, waitingSince: released.waitingSince }]);
       expect(released.signals.filter((signal) => signal.kind === "long_wait")).toEqual([
         { kind: "long_wait", band: "overdue" },
       ]);
@@ -298,6 +305,17 @@ describe("the floor names the course of the late dish", () => {
           },
         ],
       });
+      await tx
+        .update(ticketItems)
+        .set({ queuedAt: iso(2) })
+        .where(eq(ticketItems.stationId, venue.stations.fryer));
+      const orders = await readCurrentOrders(tx, venue.party.partyId);
+      expect(await readCourseLateness(tx, orders, minutes(20))).toMatchObject([
+        { courseId: mains.id, band: "forgotten", waitingSince: iso(2) },
+      ]);
+      expect(await readCourseLateness(tx, orders, minutes(31))).toMatchObject([
+        { courseId: mains.id, band: "forgotten", waitingSince: AT },
+      ]);
       vi.setSystemTime(new Date(minutes(20)));
       expect(await floorRow(tx, venue)).toMatchObject({
         timingBand: "forgotten",

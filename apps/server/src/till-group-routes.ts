@@ -16,7 +16,8 @@ import {
   moveLinesToGroup,
 } from "./order-group-edits.js";
 import { bumpGroupReady } from "./order-group-readiness.js";
-import { listOrderGroups, readCurrentOrders } from "./order-group-reads.js";
+import { readCourseLateness } from "./table-signals.js";
+import { listOrderGroups, readCurrentOrdersWithState } from "./order-group-reads.js";
 import { fireGroup, fireHeldLine } from "./order-group-release.js";
 import { snoozeReminder, unsnoozeReminder } from "./order-group-reminders.js";
 import { type SubmitGroupsInput, submitGroups } from "./order-group-submission.js";
@@ -69,7 +70,10 @@ export function mountTillGroupRoutes(
       const current = await deps.db.withWriteLock(async () => {
         const tx = deps.db;
         await checkZones(tx, session, [{ partyId }]);
-        return readCurrentOrders(tx, partyId);
+        const { orders, state } = await readCurrentOrdersWithState(tx, partyId);
+        if (state !== "open") return orders;
+        const courseLateness = await readCourseLateness(tx, orders, Date.now());
+        return courseLateness.length ? { ...orders, courseLateness } : orders;
       });
       return c.json(current);
     }),
