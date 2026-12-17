@@ -126,10 +126,10 @@ change your PIN, choose your language, or update your phone number. When you cha
 till returns to sign-in. Use your new PIN there.
 
 On the dashboard, open the account menu to choose your language or see **My schedule**.
-To copy the link, right-click **Account settings…** and choose **Copy link address**.
 In **Account settings**, open **Your details** and choose **Edit** to change your name,
 display name, email or phone. To change your PIN, choose **Change** beside **PIN**.
 Open **Sign-in** for your password, passkeys, authenticator app and Google where available.
+Use your browser’s link menu on **Account settings…** to copy its address or open it in a new tab.
 
 These changes use the same 15-minute confirmation as other protected actions. If you use an
 authenticator, enter its current code for each sign-in change; a recovery code cannot replace it.
