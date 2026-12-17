@@ -2029,7 +2029,6 @@ export class TillApp extends LitElement {
     if (closedTag && !remembered) return false;
     this.errorKey = undefined;
   });
-  /** What a complete submission of a draft did, said once the till is back on the floor. */
   @state() private keepNotice = false;
   @state() private submittedNotice: string | null = null;
   @state() private servedCommand: ServedCommand | null = null;

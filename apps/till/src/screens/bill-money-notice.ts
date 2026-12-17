@@ -138,6 +138,7 @@ export function billOrderTotals(notice: BillOrderTotals): TemplateResult | typeo
       : difference < 0
         ? subtractDecimal(decimal("0"), outstanding)
         : null;
+  const shownExcess = pending ? null : (full ?? excess);
   const refundPending = balance.payments.some(({ refunds }) =>
     refunds.some(({ state }) => state === "pending"),
   );
@@ -158,14 +159,14 @@ export function billOrderTotals(notice: BillOrderTotals): TemplateResult | typeo
     compareDecimal(tip, decimal(excess)) === 0 &&
     first !== undefined &&
     refundSuggested(balance, first) === excess;
-  return html`<div class="bill-order-totals" ?data-overpaid=${excess !== null}>
+  return html`<div class="bill-order-totals" ?data-overpaid=${shownExcess !== null}>
     <dl data-bill-totals>
       ${total === null ? nothing : html`<div>${billTotalPair(t("bill_pay.total"), total)}</div>`}
       ${paid ? html`<div data-bill-received>${billTotalPair(t("paid.title"), full ?? balance.received)}</div>` : nothing}
       ${pending ? html`<div>${billTotalPair(t("bill_pay.reserved"), balance.reserved)}</div>` : nothing}
       ${
-        excess !== null
-          ? html`<div data-last>${billTotalPair(t("bill_pay.overpaid"), full ?? excess)}</div>`
+        shownExcess !== null
+          ? html`<div data-last>${billTotalPair(t("bill_pay.overpaid"), shownExcess)}</div>`
           : difference > 0
             ? html`<div data-last>${billTotalPair(t("bill_pay.outstanding"), outstanding)}</div>`
             : nothing

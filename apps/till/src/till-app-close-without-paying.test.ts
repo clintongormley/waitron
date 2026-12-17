@@ -870,6 +870,7 @@ describe("a bill cancelled while it holds money", () => {
       await flush(el, 5);
       expect(refundsSent(api)).toHaveLength(1);
       const message = "Refunded: €8.00. Hand it over in cash.";
+      if (count) expect(toast(el)?.duration).not.toBe(0);
       if (count === 0) {
         await expect.poll(() => tableOrder(el).orderId).toBe("wo-5");
         expect(toast(el)).toMatchObject({ open: true, message, duration: 0 });
@@ -878,7 +879,10 @@ describe("a bill cancelled while it holds money", () => {
         expect(toast(el)!.open).toBe(false);
       } else if (count === 1) {
         expect(refundDialog(el)?.payment.id).toBe("pay-2");
-        expect(text(inRefund(el, "[data-pay-refunded]"))).toBe(message);
+        const result = inRefund(el, "[data-pay-refunded]")!;
+        expect(text(result)).toBe(message);
+        const style = getComputedStyle(result);
+        expect(style.fontWeight).toBe(style.getPropertyValue("--wt-font-weight-bold").trim());
         emit(refundDialog(el)!, "bill-refund-close");
         await flush(el, 5);
         expect(inDialog(el, "[data-pay-refunded]")).toBeNull();
@@ -1139,11 +1143,36 @@ describe("a bill cancelled while it holds money", () => {
     emit(refundDialog(el)!, "bill-refund-close");
     await flush(el, 5);
     const button = tableOrder(el).shadowRoot!.querySelector<HTMLElement>("[data-give-back]")!;
+    const requested = vi.fn();
+    tableOrder(el).addEventListener("table-give-back", requested);
     expect(text(button)).toBe("Refund €7.00");
     button.click();
     await flush(el, 5);
     await giveBack(el);
+    expect(requested.mock.calls[0]![0].detail).toEqual({ excess: "6.00" });
     expect(refundsSent(api)).toMatchObject([{ appliedAmount: "6.00", tipAmount: "1.00" }]);
+  });
+
+  it("an ordinary bill's payments list does not repeat the cash instruction", async () => {
+    const cash = paymentOf({ applied: "8.00", tendered: "8.00", refundNeeds: tipped.refundNeeds });
+    const paid = balanceOf({ received: "8.00", outstanding: "112.00", payments: [cash] });
+    const api = cancelApi(heldView, paid, paid);
+    const refund = { ...appliedBack, appliedAmount: "8.00" };
+    vi.mocked(api.refundBillPayment).mockResolvedValueOnce({
+      refund,
+      balance: balanceOf({ payments: [{ ...cash, refunds: [refund] }] }),
+    });
+    const { el } = await mountWidget<TillApp>("till-app", { api });
+    await openTable(el);
+    emit(tableOrder(el), "table-give-back", { excess: null });
+    await flush(el, 5);
+    inDialog(el, '[data-payment-refund="pay-1"]')!.click();
+    await flush(el, 5);
+    await giveBack(el);
+    await flush(el, 5);
+    expect(refundsSent(api)).toHaveLength(1);
+    expect(toast(el)?.duration).not.toBe(0);
+    expect(inDialog(el, "[data-pay-refunded]")).toBeNull();
   });
 
   it("offers a payment whose tip alone is left from Pay's payments, and gives the tip back", async () => {
@@ -1152,9 +1181,21 @@ describe("a bill cancelled while it holds money", () => {
       { received: "0.00", overpaid: "0.00" },
     );
     const api = cancelApi(heldView, left, left);
+    vi.mocked(api.getPartyBills).mockResolvedValue([
+      billOf({
+        status: "placed",
+        hasPayments: true,
+        cancelled: true,
+        total: "0.00",
+        outstanding: "0.00",
+      }),
+    ]);
     const { el } = await mountWidget<TillApp>("till-app", { api });
     await openTable(el);
-    emit(tableOrder(el), "table-give-back", { excess: null });
+    const order = tableOrder(el).shadowRoot!;
+    expect(text(order.querySelector("[data-bill-totals] [data-last] dt"))).toBe("Overpaid");
+    expect(text(order.querySelector("[data-bill-totals] [data-last] dd"))).toBe("€2.00");
+    order.querySelector<HTMLElement>("[data-view-payments]")!.click();
     await flush(el, 5);
     inDialog(el, '[data-payment-refund="pay-1"]')!.click();
     await flush(el, 5);
