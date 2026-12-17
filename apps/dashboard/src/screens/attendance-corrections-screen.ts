@@ -845,7 +845,7 @@ export class AttendanceCorrectionsScreen extends LitElement {
   }
   #hoursPending(): boolean {
     return (
-      (!this.lookups && !this.#queries.failing("lookups")) ||
+      (!this.lookups && !this.#queries.failing("lookups") && !this.#queries.failing("hours")) ||
       (this.hours === null && this.hoursReading)
     );
   }
@@ -893,7 +893,7 @@ export class AttendanceCorrectionsScreen extends LitElement {
         openDay: () => void this.#openDay(this.date),
       })}
       ${readError ? html`<div data-read-error>${firstReadNotice(readError.unreachable ? "unreachable" : { failed: readError.message }, readStateCopy(currentLocale()), () => this.#retryFailed(), true, commands.busy)}</div>` : nothing}
-      ${!editor.open && !readError && this.#hoursPending() ? this.#hoursRead.render() : nothing}
+      ${!editor.open && this.#hoursPending() ? this.#hoursRead.render("loading", !readError) : nothing}
       ${
         this.lookups && this.hours
           ? html`<div>
@@ -904,6 +904,7 @@ export class AttendanceCorrectionsScreen extends LitElement {
       }
       ${(["waiting-manager", "waiting-worker", "disputed"] as const).map((status) => {
         const items = this.lookups ? this.queue.filter((item) => item.status === status) : [];
+        if (!items.length) return nothing;
         const heading = statusLabel(status);
         return html`<section aria-label=${heading}>
           <h2>${heading}</h2>
@@ -930,7 +931,7 @@ export class AttendanceCorrectionsScreen extends LitElement {
           })}
         </section>`;
       })}
-      ${dayPending && !readError ? this.#dayRead.render("day-loading", !this.#hoursPending()) : nothing}
+      ${dayPending ? this.#dayRead.render("day-loading", !readError && !this.#hoursPending()) : nothing}
       ${
         this.view && !dayPending
           ? html`<section data-day>

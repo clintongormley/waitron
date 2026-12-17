@@ -48,6 +48,20 @@ it("shows only the failure when Hours fail before the staff list answers", async
   expect(el.shadowRoot!.querySelector('[data-test="loading"]')).toBeNull();
 });
 
+it("keeps the Hours shapes if only export options fail", async () => {
+  const request = createRequest({
+    fetchImpl: (path) =>
+      path.includes("export-options")
+        ? Promise.reject(new Error("offline"))
+        : new Promise(() => {}),
+  });
+  const { el } = await mountWidget<Screen>("dashboard-attendance-corrections-screen", { request });
+  await expect.poll(() => el.shadowRoot!.querySelector("[data-first-read-retry]")).toBeTruthy();
+  await expect
+    .poll(() => el.shadowRoot!.querySelector('[data-test="loading"] wt-placeholder'))
+    .toBeTruthy();
+});
+
 it("keeps the loading shapes when Hours arrive before the staff list", async () => {
   const people = deferred<typeof lookups>();
   const { root } = await mount({ heldLookups: people.promise });
@@ -339,6 +353,9 @@ describe("dashboard attendance corrections", () => {
     await change(m.root, "attendanceDay", "2026-10-14");
     await click(m.root, "[data-open-day]");
     await expect.poll(() => m.root.querySelector("[data-day]")).not.toBeNull();
+    expect(
+      m.root.querySelector("section[aria-label]:not([data-month-close]):not(:has(article))"),
+    ).toBeNull();
     expect(m.root.querySelector('[data-day] [role="status"]')?.textContent).toBe(
       "No recorded times on this date.",
     );
@@ -1014,6 +1031,7 @@ it("the proposal's own recovery controls check a lost command before explicitly 
           ?.loading,
     )
     .toBe(false);
+  expect(form.shadowRoot!.querySelector(".manager-fields")!.firstElementChild).toBe(panel());
   expect(form.shadowRoot!.querySelector("[data-retry-command]")).toBeNull();
   m.receipt(null);
   form.shadowRoot!.querySelector<HTMLElement>("[data-first-read-retry]")!.focus();

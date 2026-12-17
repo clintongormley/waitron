@@ -336,6 +336,9 @@ export class HoursApprovalQueue extends LitElement {
         align-items: center;
         margin-block-start: calc(-1 * var(--wt-space-2));
       }
+      :host([dashboard]) [data-finished-days]:has(> wt-card) > header {
+        margin-block: 0 var(--wt-space-4);
+      }
       [data-approve-all] {
         --wt-action-text: var(--wt-color-primary-text);
         --wt-action-font-size: var(--wt-font-size-md);

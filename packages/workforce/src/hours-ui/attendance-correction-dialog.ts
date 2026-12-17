@@ -975,7 +975,9 @@ export class AttendanceCorrectionDialog extends LitElement {
                   @wt-back=${this.#cancel}
                 ></wt-top-bar>
               </section>
-              <div class="fields manager-fields">${fields}${receiptNotice}</div>
+              <div class="fields manager-fields">
+                ${this.dashboard ? receiptNotice : nothing}${fields}${this.dashboard ? nothing : receiptNotice}
+              </div>
               <div slot="footer" class="manager-actions">${actions}</div>
             </wt-full-screen-panel>`
           : html`${worker && this.tillUse ? tillUseTop(this.locale, this.tillUse, worker.date) : nothing}
