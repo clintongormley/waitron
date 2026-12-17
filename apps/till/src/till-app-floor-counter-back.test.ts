@@ -990,3 +990,49 @@ it.each(["saved", "refused"])(
     expect(store.lines.map((line) => line.quantity)).toEqual(result === "saved" ? [] : ["1", "2"]);
   },
 );
+
+it("parks the Counter basket under Schedule at idle lock", async () => {
+  const parkOrder = vi.fn().mockResolvedValue({ orderNumber: 5 });
+  const { el, store, api, idle } = await idleBasket(parkOrder);
+  Object.assign(el, { drill: { kind: "schedule" } });
+  await flush(el);
+  idle.onIdle();
+  await expect.poll(() => api.logout.mock.calls.length).toBe(1);
+  expect(parkOrder).toHaveBeenCalledOnce();
+  expect(store.lines).toHaveLength(0);
+});
+
+it.each(["invoice", "language"])(
+  "keeps an unsaved %s choice with the basket at idle lock",
+  async (kind) => {
+    const parkOrder = vi.fn().mockResolvedValue({ orderNumber: 5 });
+    const { el, store, api, idle } = await idleBasket(parkOrder);
+    const id = store.id;
+    const invoiceChoice = {
+      orderId: id,
+      invoice: { invoiceType: "F1", recipient: { legalName: "Alex" } },
+    };
+    if (kind === "invoice") Object.assign(el, { invoiceChoice });
+    else {
+      Object.assign(el, { receiptLanguages: ["en-GB", "es-ES"] });
+      emit(counter(el)!, "choose-receipt-language");
+      await flush(el);
+      const picker = el.shadowRoot!.querySelector("till-reprint-language-dialog")!;
+      await userEvent.click(picker.shadowRoot!.querySelector('input[value="es-ES"]')!);
+      await userEvent.click(picker.shadowRoot!.querySelector("[data-reprint-confirm]")!);
+      await flush(el);
+      expect(counter(el)!.receiptLanguage).toBe("es-ES");
+    }
+    idle.onIdle();
+    await expect.poll(() => api.logout.mock.calls.length).toBe(1);
+    expect(parkOrder).not.toHaveBeenCalled();
+    expect(store.id).toBe(id);
+    expect(store.lines).toHaveLength(1);
+    if (kind === "invoice") expect(el).toHaveProperty("invoiceChoice", invoiceChoice);
+    else {
+      await signIn(el);
+      await show(el, "counter");
+      expect(counter(el)!.receiptLanguage).toBe("es-ES");
+    }
+  },
+);

@@ -108,6 +108,15 @@ export class OverLimitChoice {
     },
   ) {}
 
+  pendingChoice(id: string): boolean {
+    const { choice } = this.facts();
+    return choice?.orderId === id && choice.saved !== true;
+  }
+
+  canParkChoice(id: string): boolean {
+    return !this.pendingChoice(id) || (!this.store.persisted && this.#unsaved(id) !== undefined);
+  }
+
   #unsaved(orderId: string): HeldInvoiceChoice | undefined {
     const { choice, limit } = this.facts();
     return choice?.orderId === orderId &&

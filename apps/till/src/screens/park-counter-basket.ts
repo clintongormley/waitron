@@ -45,6 +45,7 @@ export function parkAtLock(options: CounterPlacementOptions) {
   const { store } = options;
   if (
     options.stage() !== "order" ||
+    !options.overLimit.canParkChoice(store.id) ||
     (store.persisted && (!store.dirty || store.kitchenNoteDirty || store.editsHeld)) ||
     !store.lines.length ||
     options.submitting() ||
@@ -77,7 +78,7 @@ export function parkAtLock(options: CounterPlacementOptions) {
   return {
     visit,
     answer: parkBasket(options, lines, store.label).then(
-      (result) => !result.behind,
+      (result) => !result.behind && !options.overLimit.pendingChoice(store.id),
       () => false,
     ),
   };

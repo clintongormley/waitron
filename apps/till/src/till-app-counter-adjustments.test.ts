@@ -3915,7 +3915,7 @@ describe("till-app: comping a stored counter order", () => {
     async function answeredAfterLeaving(
       answer: { revision: number; invoice?: TillSaleResult },
       overrides: Record<string, unknown>,
-      { unansweredFirst = false } = {},
+      { unansweredFirst = false, refused = false } = {},
     ): Promise<TillApp> {
       const response = deferred<typeof answer>();
       const cancelItem = vi.fn().mockReturnValue(response.promise);
@@ -3942,7 +3942,8 @@ describe("till-app: comping a stored counter order", () => {
       emit(shell(el), "screen-select", { screen: "floor" });
       await expect.poll(() => el.shadowRoot!.querySelector("till-floor-screen")).not.toBeNull();
       await expect.poll(() => cancelItem.mock.calls.length).toBe(unansweredFirst ? 2 : 1);
-      response.resolve(answer);
+      if (refused) response.reject({ code: "adjustment.action_not_allowed" });
+      else response.resolve(answer);
       await flush(el, 8);
       emit(shell(el), "screen-select", { screen: "counter" });
       await flush(el, 8);
@@ -3981,15 +3982,20 @@ describe("till-app: comping a stored counter order", () => {
       expect(basketRead(el)).toEqual({ revision: 5, lineIds: ["l-2"] });
     });
 
-    it("returns the order to Parked on the next Floor exit after Cancel answers", async () => {
-      const el = await answeredAfterLeaving({ revision: 5 }, readsWithoutCroquetas());
-      const store = counter(el).store;
-      expect(store.id).toBe("wo-9");
-      expect(store.revision).toBe(5);
-      emit(shell(el), "screen-select", { screen: "floor" });
-      await expect.poll(() => el.shadowRoot!.querySelector("till-floor-screen")).not.toBeNull();
-      expect(store.lines).toHaveLength(0);
-    });
+    it.each([true, false])(
+      "returns the order to Parked on the next Floor exit after Cancel answers (refused %s)",
+      async (refused) => {
+        const el = await answeredAfterLeaving({ revision: 5 }, readsWithoutCroquetas(), {
+          refused,
+        });
+        const store = counter(el).store;
+        expect(store.id).toBe("wo-9");
+        expect(store.revision).toBe(refused ? 4 : 5);
+        emit(shell(el), "screen-select", { screen: "floor" });
+        await expect.poll(() => el.shadowRoot!.querySelector("till-floor-screen")).not.toBeNull();
+        expect(store.lines).toHaveLength(0);
+      },
+    );
 
     it("lets the order go when the cancel closed it, asking the box to print the receipt without opening its window", async () => {
       const el = await answeredAfterLeaving(

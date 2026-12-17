@@ -89,7 +89,6 @@ export const workingOrders = table(
     status: workingOrderStatus("status").notNull().default("open"),
     parkedAt: tsString("parked_at"),
     parkedBy: id("parked_by"),
-    unplaced: flag("unplaced").notNull().default(false),
     openedAt: tsString("opened_at").notNull().$defaultFn(nowIso),
     // `opened_at` when the box's time was confirmed at opening; null while it waited, until the
     // close-of-day job stamps its reading at the release. The close counts the bill from here.

@@ -1597,7 +1597,7 @@ Once the guest has paid, you can still open the order and use **⋮** for a **Ki
 If the guest wants another dish, start a **New order**. **Handed over** appears when the food is ready.
 
 To pick up a colleague’s order, look under **Parked** here or in **All zones**.
-The most recently parked order comes first. Check who parked it and how long ago,
+Check who parked it and how long ago,
 then tap the order to resume it.
 **New order** at the bottom starts a basket. Tap the house or press **Back** to return to the list.
 If the basket has unpaid dishes you haven’t sent, Waitron parks the order automatically.

@@ -872,11 +872,13 @@ it("an automatic save can add dishes but only a deliberate save can settle a bil
   const initial = revisionOf(id);
   expect((await save("3", true)).status).toBe(200);
   expect(revisionOf(id)).toBeGreaterThan(initial);
+  const savedRevision = revisionOf(id);
   const before = moneyState();
   expect(await save("1", true)).toMatchObject({
     status: 409,
     json: { code: "working_order.automatic_settlement" },
   });
+  expect(revisionOf(id)).toBe(savedRevision);
   expect(moneyState()).toEqual(before);
   expect((await save("1")).status).toBe(200);
   expect(moneyState()).toMatchObject({ sales: before.sales + 1, records: before.records + 1 });

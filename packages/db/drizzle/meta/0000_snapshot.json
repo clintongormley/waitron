@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "2eb8139e-6985-4645-9105-f2bc8e040590",
+  "id": "0809ef0f-7660-4c34-82a2-d41c568ef0b2",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "tables": {
     "activity_log": {
@@ -1259,14 +1259,6 @@
           "primaryKey": false,
           "notNull": false,
           "autoincrement": false
-        },
-        "unplaced": {
-          "name": "unplaced",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false,
-          "default": false
         },
         "opened_at": {
           "name": "opened_at",

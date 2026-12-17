@@ -907,8 +907,7 @@ BEGIN
          AND new.copied_fingerprint IS NOT old.copied_fingerprint)
     OR (old.status <> 'open'
         AND (new.parked_at IS NOT old.parked_at
-          OR new.parked_by IS NOT old.parked_by
-          OR new.unplaced IS NOT old.unplaced))
+          OR new.parked_by IS NOT old.parked_by))
     OR (old.status <> 'open'
         AND NOT (old.status = 'placed' AND new.status = 'placed'
           AND old.party_id IS NULL AND new.party_id IS NULL

@@ -438,8 +438,6 @@ const NO_PARTY_DRAFTS: readonly PartyDraft[] = Object.freeze([]);
  * bill's refresh waits this long for a save that is out, so one with no answer holds up what follows
  * the refresh, such as the tables after Move guests, by no more than a floor poll's limit. */
 const FLOOR_POLL_LIMIT_MS = 25_000;
-/** How long a sign-out waits for the request for the owed receipt before ending the server session,
- * which would refuse the request if it arrived first. */
 export const OWED_RECEIPT_WAIT_MS = 3_000;
 export const SIGN_OUT_ANSWER_WAIT_MS = 3_000;
 
@@ -6524,7 +6522,12 @@ export class TillApp extends LitElement {
   } = {}): Promise<void> {
     this.ownPinChangedFor = pinChanged ? this.operatorPersonId : undefined;
     const park =
-      parkBasket && this.#counterShown() ? parkAtLock(this.#placementOptions) : undefined;
+      parkBasket &&
+      this.#shellActive() &&
+      this.#activeTab() === "counter" &&
+      !this.#receiptLanguage.hasUnsavedChoice(this.#store.id)
+        ? parkAtLock(this.#placementOptions)
+        : undefined;
     const owedReceipt = this.#documentDelivery.askForOwedReceipt();
     let parked = false;
     const pendingSave =

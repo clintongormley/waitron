@@ -87,7 +87,6 @@ export interface HeldOrderSummary {
   openedAt: string;
   parkedAt?: string;
   parkedBy?: string;
-  unplaced?: true;
   sentAt: string | null;
   preparationTiming?: CounterPreparationTiming;
   readyAt: string | null;
@@ -229,7 +228,6 @@ export async function listHeldOrders(deps: WorkingOrderDeps): Promise<HeldOrderS
         openedAt: workingOrders.openedAt,
         parkedAt: workingOrders.parkedAt,
         parkedBy: persons.displayName,
-        unplaced: workingOrders.unplaced,
       })
       .from(workingOrders)
       .leftJoin(persons, eq(persons.id, workingOrders.parkedBy))
@@ -243,7 +241,6 @@ export async function listHeldOrders(deps: WorkingOrderDeps): Promise<HeldOrderS
         workingOrders.openedAt,
         workingOrders.parkedAt,
         persons.displayName,
-        workingOrders.unplaced,
       )
       .orderBy(workingOrders.orderNumber);
     const ids = rows.map((row) => row.id);
@@ -279,7 +276,6 @@ export async function listHeldOrders(deps: WorkingOrderDeps): Promise<HeldOrderS
         openedAt: row.openedAt,
         ...optional("parkedAt", row.parkedAt ?? undefined),
         ...optional("parkedBy", row.parkedBy ?? undefined),
-        ...(row.unplaced ? { unplaced: true as const } : {}),
         sentAt,
         readyAt,
         zoneId: zones.get(row.id) ?? null,

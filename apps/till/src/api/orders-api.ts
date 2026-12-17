@@ -131,7 +131,6 @@ export interface HeldOrderSummary {
   billName: string | null;
   parkedAt?: string;
   parkedBy?: string;
-  unplaced?: true;
   openedAt: string;
   sentAt?: string | null;
   preparationTiming?: CounterPreparationTiming;
