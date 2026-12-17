@@ -17,6 +17,7 @@ export const catalanDiscounts = {
   "discount.take_off_bill": "Descompta {off} del compte",
   "discount.make_bill_free": "Deixa el compte de franc",
   "discount.reason_back": "{reason} · {dish}",
+  "cancel.many_changed": "Els plats han canviat abans que es poguessin cancel·lar.",
   "cancel.count": "Cancel·la {n}",
   "cancel.one": "Cancel·la 1 plat",
   "cancel.many": "Cancel·la {n} plats",
@@ -169,6 +170,7 @@ export const catalanDiscounts = {
 } satisfies Partial<Record<StringKey, string>>;
 
 export const valencianDiscounts = {
+  "cancel.many_changed": "Els plats han canviat abans que es pogueren cancel·lar.",
   "cancel.many_off": "Trau-los del compte",
   "cancel.many_keep": "Es mantenen en el compte i la cuina deixa de preparar-los",
   "cancel.off_bill": "Trau-lo del compte",
@@ -252,6 +254,7 @@ export const galicianDiscounts = {
   "discount.take_off_bill": "Desconta {off} da conta",
   "discount.make_bill_free": "Deixa a conta de balde",
   "discount.reason_back": "{reason} · {dish}",
+  "cancel.many_changed": "Os pratos cambiaron antes de que se puidesen cancelar.",
   "cancel.count": "Cancela {n}",
   "cancel.one": "Cancela 1 prato",
   "cancel.many": "Cancela {n} pratos",

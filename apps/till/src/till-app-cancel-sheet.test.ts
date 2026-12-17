@@ -1616,7 +1616,7 @@ describe("a table's dish cancel the box says would close the bill", () => {
       expect(cancelSheet(el)).toBeNull();
       expect(foot.querySelector("[data-selected-cancel]")?.textContent?.trim()).toBe("Cancel 2");
       expect(foot.querySelector("[data-selection-foot] [role=alert]")?.textContent).toContain(
-        codeMessage("tab.cancel_context_changed"),
+        "The dishes changed before they could be cancelled.",
       );
     },
   );
@@ -1634,18 +1634,24 @@ describe("a table's dish cancel the box says would close the bill", () => {
     expect(cancelSheet(el)).toBeNull();
   });
 
-  it("names the changed order in the foot after a group cancellation is refused", async () => {
-    const cancelItems = vi.fn().mockRejectedValue({ code: "working_order.out_of_date" });
-    const { el, foot } = await selectedWineAndWater(cancelItems);
-    await tapInSheet(el, '[data-answer="cancel.started_no_charge"]');
-    await tapInSheet(el, '[data-reason="' + cancelReason.id + '"]');
-    await expect.poll(() => cancelSheet(el)).toBeNull();
-    expect(foot.querySelector("[data-selection-foot] [role=alert]")?.textContent).toContain(
-      codeMessage("working_order.out_of_date"),
-    );
-    expect(foot.querySelector("[data-selected-cancel]")?.textContent?.trim()).toBe("Cancel 2");
-    expect(cancelItems).toHaveBeenCalledOnce();
-  });
+  it.each([
+    ["working_order.out_of_date", codeMessage("working_order.out_of_date")],
+    ["tab.cancel_context_changed", "The dishes changed before they could be cancelled."],
+  ])(
+    "keeps the selection and explains %s after the box refuses cancellation",
+    async (code, message) => {
+      const cancelItems = vi.fn().mockRejectedValue({ code });
+      const { el, foot } = await selectedWineAndWater(cancelItems);
+      await tapInSheet(el, '[data-answer="cancel.started_no_charge"]');
+      await tapInSheet(el, '[data-reason="' + cancelReason.id + '"]');
+      await expect.poll(() => cancelSheet(el)).toBeNull();
+      expect(foot.querySelector("[data-selection-foot] [role=alert]")?.textContent).toContain(
+        message,
+      );
+      expect(foot.querySelector("[data-selected-cancel]")?.textContent?.trim()).toBe("Cancel 2");
+      expect(cancelItems).toHaveBeenCalledOnce();
+    },
+  );
 
   it("gets one PIN for the selection and confirms the same two dishes and invoice once", async () => {
     const cancelItems = vi

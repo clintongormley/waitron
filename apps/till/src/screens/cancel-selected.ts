@@ -89,3 +89,9 @@ export async function readSelected(
   };
   return { consent: reads[0]!.consent, selected };
 }
+
+export function cancelRefusal(code: string, count?: number) {
+  return count !== undefined && count > 1 && code === "tab.cancel_context_changed"
+    ? ("cancel.many_changed" as const)
+    : { code };
+}

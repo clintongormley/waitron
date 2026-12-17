@@ -4,7 +4,7 @@ import {
   type BillSetMenuState,
   type PendingDiscountView,
 } from "@waitron/shared";
-import { readSelected, type CancelSelection } from "./cancel-selected.js";
+import { cancelRefusal, readSelected, type CancelSelection } from "./cancel-selected.js";
 import type { BillEditExpected } from "../api/order-types.js";
 import type { StoredLines } from "../widgets/basket.js";
 import { isNetworkFailure, type TillApi } from "../api/client.js";
@@ -323,9 +323,10 @@ export class ItemCancellation {
       };
     } catch (error) {
       if (this.host.cancelItemRead === opening && this.cancellationCurrent(opening))
-        this.host.errorKey = {
-          code: (error as { code?: string } | undefined)?.code ?? "server.internal",
-        };
+        this.host.errorKey = cancelRefusal(
+          (error as { code?: string } | undefined)?.code ?? "server.internal",
+          event.detail.selection?.count,
+        );
     } finally {
       if (this.host.cancelItemRead === opening) this.host.cancelItemRead = undefined;
     }
@@ -838,7 +839,10 @@ export class ItemCancellation {
     ) {
       if (open.selected) {
         this.closeCancelItem();
-        this.host.errorKey = { code: outOfDate ? "working_order.out_of_date" : code };
+        this.host.errorKey = cancelRefusal(
+          outOfDate ? "working_order.out_of_date" : code,
+          open.selected.count,
+        );
         await this.host.rereadAmounts(open.billId, open.visit);
         return;
       }
