@@ -517,6 +517,7 @@ export class StaffRolesScreen extends LitElement {
       }
       <wt-data-table
         data-test="staff-roles"
+        ?hidden=${!staffRoles && failure && !visible}
         wrap-to-fit
         viewKey="waitron.staff-roles.table"
         customiseColumnsLabel=${tableText("table.customise_columns")}

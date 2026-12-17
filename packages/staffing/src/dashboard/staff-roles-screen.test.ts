@@ -784,6 +784,7 @@ describe("the staff roles page", () => {
     );
     await userEvent.click(el.shadowRoot!.querySelector<HTMLElement>("[data-test=new-staff-role]")!);
     expect(dialog().shadowRoot!.querySelector("[data-first-read-retry]")).toBeTruthy();
+    expect(table()!.checkVisibility()).toBe(false);
     expect(table()!.shadowRoot!.querySelector("[data-first-read-retry]")).toBeNull();
     expect(table()!.shadowRoot!.textContent).not.toContain("No staff roles yet.");
   });
