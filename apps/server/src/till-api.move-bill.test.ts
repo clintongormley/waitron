@@ -1,3 +1,4 @@
+import { saveCounterAddition } from "./testing/counter-addition.js";
 import { seedZone } from "@waitron/db/testing/seed.js";
 import { testTradingAdmission } from "./testing/trading-admission.js";
 import { observedTableActionBody } from "./testing/table-action-fixture.js";
@@ -1510,4 +1511,41 @@ describe("the move route", () => {
     );
     expect(context!.zone_id).toBe(ticketThenPayZone);
   });
+});
+
+it("sends a saved Counter addition when moving the order to a table", async () => {
+  await inTx(venue, (tx) =>
+    setZoneSalePolicyOverride(tx, ticketThenPayZone, "paidWhen", "ticket_then_pay"),
+  );
+  onTestFinished(() =>
+    inTx(venue, (tx) => setZoneSalePolicyOverride(tx, ticketThenPayZone, "paidWhen", null)),
+  );
+  const party = await seatedWith(venue, "Small beer");
+  const id = randomUUID();
+  const deps = {
+    db: venue.db,
+    backend: venue.backend,
+    clock: venue.clock,
+    admission: testTradingAdmission(),
+  };
+  await parkOrder(deps, venue.cfg, {
+    id,
+    zoneId: ticketThenPayZone,
+    operatorId: venue.operatorId,
+    lines: [{ menuItemId: venue.offerFor("Tarta"), quantity: "1" }],
+  });
+  await placeOrder(deps, venue.cfg, id, venue.operatorId);
+  await inTx(venue, (tx) =>
+    saveCounterAddition(tx, venue.cfg, venue.operatorId, id, venue.offerFor("Croquettes")),
+  );
+  const stamps = () =>
+    venue.db.all(
+      sql`select sent_at from working_order_lines where working_order_id=${id} and line_no=2`,
+    );
+  expect(stamps()).toEqual([{ sent_at: null }]);
+  expect((await moveTo(id, party.tableId)).json).toMatchObject({
+    partyId: party.partyId,
+    billId: id,
+  });
+  expect(stamps()).toEqual([{ sent_at: expect.any(String) }]);
 });

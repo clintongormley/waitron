@@ -1,3 +1,7 @@
+import { billPayments } from "@waitron/db";
+import { offerProducts } from "./testing/zone-offers.js";
+import { parkOrder } from "./working-order-open.js";
+import { saveCounterAddition } from "./testing/counter-addition.js";
 import { billShare } from "./testing/bill-payment-fixture.js";
 import { openTillSession } from "./testing/session-device.js";
 import { seedPersons } from "@waitron/identity/test/person-rows.js";
@@ -25,6 +29,7 @@ import {
   paymentRows,
   provisionBillVenue,
   fiscalRecordCount,
+  seatedHeldWith,
   seatedWith,
   send,
   statusOf,
@@ -408,4 +413,80 @@ describe("unsent dishes block new payments on their own bill", () => {
       expect(fiscalRecordCount(venue, billId)).toBe(1);
     },
   );
+});
+
+it("blocks Pay and automatic issuance on a saved Counter addition until it is sent", async () => {
+  const id = randomUUID();
+  const { zoneId } = await inTx(venue, (tx) =>
+    offerProducts(tx, { zone: "counter", paidWhen: "ticket_then_pay" }),
+  );
+  const menuItemId = venue.offerFor("Tarta");
+  const fiscal = { ...deps(), admission: testTradingAdmission() };
+  await parkOrder(fiscal, venue.cfg, {
+    id,
+    zoneId,
+    operatorId: venue.operatorId,
+    lines: [{ menuItemId, quantity: "1" }],
+  });
+  await placeOrder(fiscal, venue.cfg, id, venue.operatorId);
+  const { revision } = await inTx(venue, (tx) =>
+    saveCounterAddition(tx, venue.cfg, venue.operatorId, id, menuItemId),
+  );
+  const pay = await send(
+    venue.app,
+    venue.cookie,
+    "POST",
+    `/api/working-orders/${id}/payments`,
+    billShare("cash", "36.00"),
+  );
+  expect(pay.json).toMatchObject({ code: "bill.unsent_dishes" });
+  expect(await paymentRows(venue, id)).toHaveLength(0);
+  await inTx(venue, (tx) =>
+    tx.insert(billPayments).values({
+      workingOrderId: id,
+      submissionId: randomUUID(),
+      fingerprint: "paid",
+      kind: "contribution",
+      method: "cash",
+      applied: 3600,
+      tendered: 3600,
+      tip: 0,
+      state: "received",
+      receivedAt: new Date().toISOString(),
+      requestedBy: venue.operatorId,
+      source: "device",
+      deviceId: venue.deviceId,
+    }),
+  );
+  const issue = () =>
+    inTx(venue, (tx) => issueIfFullyPaid(tx, fiscal, venue.cfg, id, venue.operatorId));
+  expect(await issue()).toBeNull();
+  expect(fiscalRecordCount(venue, id)).toBe(0);
+  const [addition] = await venue.db
+    .select()
+    .from(workingOrderLines)
+    .where(eq(workingOrderLines.workingOrderId, id))
+    .orderBy(workingOrderLines.lineNo)
+    .offset(1)
+    .limit(1);
+  const result = await send(venue.app, venue.cookie, "POST", `/api/working-orders/${id}/rounds`, {
+    submissionId: randomUUID(),
+    revision,
+    expectedEdit: null,
+    lines: [{ menuItemId, workingOrderLineId: addition!.id, quantity: "1" }],
+  });
+  expect(result.json).toMatchObject({ revision: revision + 1 });
+  expect(await issue()).toMatchObject({ total: "36.00" });
+});
+
+it("allows payment for a table course already sent on hold", async () => {
+  const { tabId } = await seatedHeldWith(venue, "Tarta");
+  const pay = await send(
+    venue.app,
+    venue.cookie,
+    "POST",
+    `/api/working-orders/${tabId}/payments`,
+    billShare("cash", "18.00"),
+  );
+  expect(pay.json).toMatchObject({ outcome: "received" });
 });

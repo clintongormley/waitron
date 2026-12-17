@@ -1,3 +1,4 @@
+import { saveCounterAddition } from "./testing/counter-addition.js";
 import { eq, sql } from "drizzle-orm";
 import { Hono } from "hono";
 import { beforeAll, describe, expect, it, onTestFinished } from "vitest";
@@ -851,6 +852,22 @@ describe("the cancel ending on a Counter order", () => {
       { name: "Soup", reduction: 1400, nominal: 1400 },
       { name: "Hake", reduction: 0, nominal: 0 },
     ]);
+  });
+  it("closes a Counter order with a saved dish without sending its cancellation to the kitchen", async () => {
+    const id = await payLaterOrder();
+    await inTx(venue, (tx) =>
+      saveCounterAddition(tx, venue.cfg, venue.operator.personId, id, venue.counterItem("Paella")),
+    );
+    expect(await read(id)).toMatchObject({
+      held: { dishes: [{ name: "Paella" }], cancelSlip: false },
+      sent: { total: "12.00" },
+    });
+    const before = (await kitchenSlips()).length;
+    expect((await closed(id, await cancelRequest(id))).filed).toEqual([]);
+    expect(await statusOf(venue, id)).toBe("abandoned");
+    const slips = (await kitchenSlips()).slice(before).join("\n");
+    expect(slips).toContain("BURG");
+    expect(slips).not.toContain("PAEL");
   });
   it("a pay-later order sent with no receipt: files nothing, tells the kitchen, keeps its lines, and counts the dish once", async () => {
     const billId = await payLaterOrder();

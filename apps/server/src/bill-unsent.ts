@@ -1,9 +1,11 @@
 import { and, eq, inArray } from "drizzle-orm";
-import { orderDraftLines, orderDrafts } from "@waitron/db";
+import { orderDraftLines, orderDrafts, workingOrders } from "@waitron/db";
 import type { Transaction } from "@waitron/db";
 import { persons } from "@waitron/identity";
 import { AppError, thousandthsToDecimal } from "@waitron/shared";
 import "./errors.js";
+import { sentUnpaidCounterOrder } from "./sent-order-open.js";
+import { unsentDishLines } from "./working-order-kitchen-fire.js";
 
 export async function readBillUnsent(tx: Transaction, billId: string) {
   const drafts = await tx
@@ -36,7 +38,19 @@ export async function readBillUnsent(tx: Transaction, billId: string) {
   );
 }
 
+export async function billHasUnsent(tx: Transaction, billId: string): Promise<boolean> {
+  if ((await readBillUnsent(tx, billId)).length > 0) return true;
+  const [order] = await tx
+    .select({ status: workingOrders.status, partyId: workingOrders.partyId })
+    .from(workingOrders)
+    .where(eq(workingOrders.id, billId));
+  return (
+    order !== undefined &&
+    (await sentUnpaidCounterOrder(tx, billId, order)) &&
+    (await unsentDishLines(tx, billId)).length > 0
+  );
+}
+
 export async function assertBillHasNoUnsent(tx: Transaction, billId: string): Promise<void> {
-  const owners = await readBillUnsent(tx, billId);
-  if (owners.length > 0) throw new AppError("bill.unsent_dishes", { billId });
+  if (await billHasUnsent(tx, billId)) throw new AppError("bill.unsent_dishes", { billId });
 }

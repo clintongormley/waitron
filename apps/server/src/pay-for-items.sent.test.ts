@@ -1,3 +1,4 @@
+import { saveCounterAddition } from "./testing/counter-addition.js";
 import { randomUUID } from "node:crypto";
 import { and, asc, eq, sql } from "drizzle-orm";
 import { describe, expect, it, vi } from "vitest";
@@ -878,4 +879,14 @@ describe("Pay for items on a sent Counter order", () => {
       total: "12.00",
     });
   });
+});
+
+it("refuses Pay for items before splitting a sent dish from an order with additions", async () => {
+  const id = await sentOrder("Burger", "Paella");
+  await inTx(v, (tx) => saveCounterAddition(tx, v.cfg, OPERATOR, id, v.counterItem("Burger")));
+  await expect(
+    payInCash(id, [{ lineId: await lineOf(id, "Paella") }], "20.00"),
+  ).rejects.toMatchObject({ code: "bill.unsent_dishes" });
+  expect(await billsNaming(id)).toEqual([]);
+  expect((await billOf(id)).status).toBe("placed");
 });

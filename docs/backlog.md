@@ -518,7 +518,7 @@ _Formerly the kitchen entries in the opening part of the old Track A (before A1)
   [Detail](backlog/till.md#a1984-a-quieter-order-screen-on-the-phone).
 
 - **A1988. The Counter on the new order column (owner, 2026-12-09).** Finish the Counter’s
-  unpaid order footer and bill menu.
+  unpaid order footer and bill menu. Connect leaving the order to the box’s save-only option.
   [Approved design](superpowers/specs/2026-12-09-counter-on-the-new-order-column-design.md) and
   [implementation detail](backlog/till.md#a1988-the-counter-on-the-new-order-column).
 

@@ -1,3 +1,4 @@
+import { assertBillHasNoUnsent } from "./bill-unsent.js";
 import { and, eq, inArray, or, sql } from "drizzle-orm";
 import { withIssuanceTransaction } from "@waitron/core";
 import type { TrustedReading } from "@waitron/fiscal";
@@ -267,6 +268,7 @@ export async function moveItemsToNewBill(
   // `moveDishes` runs these too; here they come before the split, so a stale or closed bill gets
   // its own refusal.
   await requireEconomicWrite(tx, cfg, command.admission);
+  if (options.sentOrder) await assertBillHasNoUnsent(tx, fromBillId);
   const { billId } = await withSentOrderOpen(
     tx,
     fromBillId,

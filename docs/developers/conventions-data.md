@@ -7609,8 +7609,9 @@ change together; nothing guards that.
 
 Sending another round on a sent Counter order (`sendCounterRound`) uses the same switch.
 It checks for a receipt, hand-over, unanswered copy and payments in flight, including on an Items
-split, before opening the order. The transaction adds and sends the new dishes and returns the
-source order to `placed`. The paid split stays on its own bill.
+split, before opening the order. The request replaces only the unsent additions. With `saveOnly` it keeps them
+on the order without sending them. Send fires the saved and new dishes together. Both actions
+return the source order to `placed`. The paid split stays on its own bill.
 
 The same file holds the second reopen. A placed order with no sale keeps its discounts held until
 its invoice, and crystallising them (`crystalliseBillDiscounts`,

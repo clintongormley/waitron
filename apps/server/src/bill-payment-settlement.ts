@@ -40,7 +40,7 @@ import {
 import type { BillPaymentDeps } from "./bill-payment-types.js";
 import { reopenedColumn } from "./copied-bill-mark.js";
 import { clearBillRequestIfPaid } from "./bill-request.js";
-import { readBillUnsent } from "./bill-unsent.js";
+import { billHasUnsent } from "./bill-unsent.js";
 import { CANCELLED, endCancelledBill, isCancelled } from "./cancelled-bill.js";
 import { raiseDishesNotSent } from "./dish-not-sent-alert.js";
 import {
@@ -314,7 +314,7 @@ async function readyToIssue(
   // An issued receipt already fixes the dishes and total covered by a completed refund.
   if (
     options.moneyMoved !== true &&
-    (await readBillUnsent(tx, workingOrderId)).length > 0 &&
+    (await billHasUnsent(tx, workingOrderId)) &&
     (options.refundCompletedAt === undefined || !(await hasInvoice(tx, workingOrderId)))
   )
     return notYet;
@@ -671,7 +671,7 @@ export async function issueHeldBill(
   operatorId: string,
   options: Pick<IssueOptions, "paymentUnderWay"> = {},
 ): Promise<TillSaleResult | null> {
-  if ((await readBillUnsent(tx, workingOrderId)).length > 0) return null;
+  if (await billHasUnsent(tx, workingOrderId)) return null;
   const { rows, advanced } = await readPaymentRows(tx, [workingOrderId]);
   // Rows come in creation order (createdAt, then rowid), so of two received in the same
   // millisecond the later-created one wins.

@@ -7,7 +7,7 @@ import { advancesTakenOff, type BillFigures, readBillFigures } from "./bill-paym
 import { refuseGoodwillGivenAway } from "./bill-reopen-change.js";
 import { closeSettledReopenedBill, warnOfClose } from "./bill-reopen-close.js";
 import { clearBillRequestIfPaid } from "./bill-request.js";
-import { readBillUnsent } from "./bill-unsent.js";
+import { billHasUnsent } from "./bill-unsent.js";
 import { clockUnusableAt } from "./clock-unusable.js";
 import {
   type ReopenedBillMoney,
@@ -41,7 +41,7 @@ async function settledMoney(
     if (isAppError(error) && UNDER_WAY.has(error.code)) return undefined;
     throw error;
   }
-  if ((await readBillUnsent(tx, billId)).length > 0) return undefined;
+  if (await billHasUnsent(tx, billId)) return undefined;
   const money =
     figures === undefined
       ? (await reopenedBillMoney(tx, [billId])).get(billId)
