@@ -111,7 +111,7 @@ export const rowTextStyles = css`
     overflow-wrap: anywhere;
   }
   .row-name {
-    font-size: var(--wt-font-size-lg);
+    font-size: var(--wt-font-size-till-action);
     font-weight: var(--wt-font-weight-medium);
   }
   .sent-row .row-qty,

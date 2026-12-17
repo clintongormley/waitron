@@ -78,6 +78,7 @@ import { type PickSetMenuDishDetail } from "./set-menu-folder.js";
 import {
   customItemTile,
   customItemTileStyles,
+  tillTileSizes,
   compactDishNameStyles,
   dishTile,
   setMenuTile,
@@ -147,6 +148,7 @@ export class TillMenuBrowser extends LitElement {
     baseStyles,
     firstReadNoticeStyles,
     menuTileStyles,
+    tillTileSizes,
     menuHomeStyles,
     customItemTileStyles,
     countedNameStyles,

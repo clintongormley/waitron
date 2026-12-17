@@ -115,7 +115,7 @@ export class TillSeatDialog extends LitElement {
       .caption {
         margin: 0 0 calc(var(--wt-space-3) + var(--wt-field-line-width));
         color: var(--wt-color-text-muted);
-        font-size: calc((var(--wt-font-size-sm) + var(--wt-font-size-md)) / 2);
+        font-size: var(--wt-font-size-md);
         font-weight: var(--wt-font-weight-bold);
         letter-spacing: var(--wt-letter-spacing-caps);
         text-transform: uppercase;

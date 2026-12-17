@@ -229,12 +229,9 @@ describe("a new dish's compact row", () => {
       font("--wt-font-size-lg", "fontSize"),
       font("--wt-font-weight-bold", "fontWeight"),
     ]);
-    expect(drawn(".row-name")).toEqual([
-      font("--wt-font-size-lg", "fontSize"),
-      font("--wt-font-weight-medium", "fontWeight"),
-    ]);
+    expect(drawn(".row-name")).toEqual(["16px", font("--wt-font-weight-medium", "fontWeight")]);
     expect(drawn(".row-more")[0]).toBe(font("--wt-font-size-sm", "fontSize"));
-    expect(drawn(".row-price")[0]).toBe("15px");
+    expect(drawn(".row-price")[0]).toBe("14px");
     el.coursePrices = undefined;
     await el.updateComplete;
     expect(drawn(".row-price")[0]).toBe(font("--wt-font-size-md", "fontSize"));

@@ -92,7 +92,7 @@ export class TillFindBillScreen extends LitElement {
         border-block-end: var(--wt-field-line-width) solid var(--wt-color-border);
       }
       .search {
-        --wt-search-hint-font-size: calc((3 * var(--wt-font-size-md) + var(--wt-font-size-lg)) / 4);
+        --wt-search-hint-font-size: var(--wt-font-size-md);
       }
       .sections {
         display: grid;

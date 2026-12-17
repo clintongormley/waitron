@@ -533,6 +533,7 @@ it("keeps the recorded option under its sent dish when Courses pricing is remove
   });
   expect(second(el, "[data-fired-line=burger]")).toBe("Chips");
   expect(second(el, "[data-fired-line=Bravas]")).toBe("");
+  expect(getComputedStyle(find(el, "[data-fired-line=burger] .row-name")).fontSize).toBe("16px");
   expect(getComputedStyle(find(el, "[data-fired-line=burger] .row-price")).fontSize).toBe("15px");
   el.coursePrices = undefined;
   await el.updateComplete;

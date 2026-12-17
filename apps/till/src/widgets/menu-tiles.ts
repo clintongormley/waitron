@@ -1,6 +1,6 @@
 import { css, html, nothing, unsafeCSS, type CSSResult, type TemplateResult } from "lit";
 import { LANDSCAPE_PHONE, PHONE_WIDTH } from "./chooser-styles.js";
-import { menuDishFace, menuTileClock, menuTilePaint } from "@waitron/ui";
+import { MENU_WIDE_SCREEN, menuDishFace, menuTileClock, menuTilePaint } from "@waitron/ui";
 import "@waitron/ui/src/components/wt-count-badge.js";
 import type { TillProduct } from "../api/menu-api.js";
 import { isRescuedClick } from "../cancelled-tap.js";
@@ -10,6 +10,23 @@ import type { StringKey } from "../i18n/strings.js";
 import { countText, t } from "../i18n/t.js";
 import { productName, productTilePrice } from "./product-name.js";
 import { hasSomethingToSell } from "./product-pick.js";
+
+export const tillTileSizes = css`
+  .price {
+    font-size: var(--wt-font-size-md);
+  }
+  @media not all and ${unsafeCSS(MENU_WIDE_SCREEN)} {
+    .tile::part(button) {
+      padding-inline: calc(var(--wt-space-1) / 2);
+    }
+    [data-kind="set_menu"] .name {
+      line-height: 1.2;
+    }
+    .grid {
+      --menu-name-size: calc((var(--wt-font-size-md) + var(--wt-font-size-lg)) / 2);
+    }
+  }
+`;
 
 export interface DishTileHandlers {
   /** Opens the dish's information window. */

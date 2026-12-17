@@ -157,6 +157,10 @@ export const findBillRowStyles = css`
     color: var(--wt-color-text-muted);
     font-variant-numeric: tabular-nums;
   }
+  .place,
+  .amount {
+    font-size: var(--wt-font-size-till-action);
+  }
   .place {
     min-inline-size: 0;
     overflow-wrap: anywhere;

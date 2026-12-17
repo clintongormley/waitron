@@ -1270,6 +1270,9 @@ reserve space for the pencil even before an order starts. Supply `copy.unsent(na
 A tap sends `wt-table-tap` at once; a press held 500 ms sends
 `wt-table-details` on release, or `wt-table-drag-end` if it was dragged, after which the table is
 drawn back where `tables` puts it. `canDrag` is read on each move.
+Set `--wt-floor-job-size` to size the job line, its measuring text and the full cue together.
+The till uses 12 px. The default is halfway between the small and medium text sizes.
+
 One map is one room for table names. A table or joined party needs its short name when it draws a
 name, has a narrower short name, and its full name would not fit its tile (a joined party's: its
 joined box) beside the job line, cue or waiting ring it can show. Once any one does, every table and

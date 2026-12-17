@@ -222,6 +222,7 @@ it("draws Retry original at Print's size in the window and large on the paid del
     "till-settlement-document-dialog",
     { ...props, paid: { amount: "30.00", method: "cash", change: null, tip: "0.00" } },
   );
+  expect(getComputedStyle(paid.shadowRoot!.querySelector(".paid-facts dt")!).fontSize).toBe("14px");
   paid.shadowRoot!.querySelector<HTMLElement>("[data-paid-delivery]")!.click();
   await paid.updateComplete;
   expect(retrySize(paid)).toBe("lg");

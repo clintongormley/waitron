@@ -210,7 +210,7 @@ describe("till-floor-screen: the map's look", () => {
             ? null
             : [getComputedStyle(label).fontWeight, getComputedStyle(label).fontSize];
         })
-        .toEqual(["700", "17px"]);
+        .toEqual(["700", "18px"]);
     } finally {
       await resetPage();
     }
@@ -236,6 +236,7 @@ describe("till-floor-screen: the map's look", () => {
       placeGlyphsFractionally(map.shadowRoot!);
       const job = () => map.shadowRoot!.querySelector('[data-table-id="t1"] [part="job"]');
       await expect.poll(() => job()?.textContent).toBe(en["floor.reserved"]);
+      expect(getComputedStyle(job()!).fontSize).toBe("12px");
       const [word] = textRects(job()!);
       expect(word!.right).toBeLessThanOrEqual(job()!.getBoundingClientRect().right);
     } finally {

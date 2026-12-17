@@ -214,6 +214,7 @@ it("keeps the booking note readable and the arrival label as large as the footer
   const arrival = card.querySelector("wt-button")!.shadowRoot!.querySelector("button")!;
   const footer = seat(el).shadowRoot!.querySelector("button")!;
 
+  expect(getComputedStyle(card.querySelector(".caption")!).fontSize).toBe("14px");
   expect(parseFloat(getComputedStyle(note).fontSize)).toBeGreaterThanOrEqual(14);
   expect(getComputedStyle(arrival).fontSize).toBe(getComputedStyle(footer).fontSize);
   expect(

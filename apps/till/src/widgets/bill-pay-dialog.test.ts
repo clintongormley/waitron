@@ -142,6 +142,11 @@ it("starts full-screen Pay and charges the amount checked before the press", asy
   });
   expect(payments).toEqual([]);
   const charge = root(el).querySelector("[data-quiet-pay-card]")!;
+  const way = root(el).querySelector('[data-quiet-pay-way="whole"]')!;
+  expect
+    .soft(getComputedStyle(way.shadowRoot!.querySelector('[part="label"]')!).fontSize)
+    .toBe("16px");
+  expect(getComputedStyle(charge.shadowRoot!.querySelector("button")!).fontSize).toBe("16px");
   expect(text(charge)).toBe(`Charge ${money("117.00")}`);
   await userEvent.click(charge);
   expect(previews).toEqual([]);

@@ -50,12 +50,12 @@ export const findBillSheetStyles = css`
     line-height: 1.35;
   }
   [data-strip-title] {
-    font-size: calc((3 * var(--wt-font-size-md) + var(--wt-font-size-lg)) / 4);
+    font-size: var(--wt-font-size-md);
     font-weight: var(--wt-font-weight-bold);
   }
   [data-strip-detail] {
     color: var(--wt-color-text-muted);
-    font-size: calc((var(--wt-font-size-sm) + var(--wt-font-size-md)) / 2);
+    font-size: var(--wt-font-size-md);
     overflow-wrap: anywhere;
   }
   [data-section-heading] {

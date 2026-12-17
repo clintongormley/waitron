@@ -82,6 +82,7 @@ export const quietPayStyles = css`
 
   /* The way's name keeps one line: its hint wraps first, then moves under it. */
   .quiet-pay-ways wt-choice-tile::part(button) {
+    font-size: var(--wt-font-size-till-action);
     flex-wrap: wrap;
     row-gap: 0;
   }
@@ -143,6 +144,10 @@ export const quietPayStyles = css`
     .quiet-pay-footer wt-foot-button-bar wt-button {
       flex: 1 1 0;
     }
+  }
+
+  .quiet-pay-footer wt-foot-button-bar {
+    --wt-foot-action-font-size: var(--wt-font-size-till-action);
   }
 
   .quiet-pay-footer:not(:has(> [data-pay-card-ask])) {
