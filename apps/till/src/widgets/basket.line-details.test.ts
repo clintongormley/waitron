@@ -982,7 +982,7 @@ describe("editing a row through the dish options panel", () => {
     }
   }
 
-  it("an amount typed as exactly 0, or cleared, says what failed under the field alone and keeps Save greyed", async () => {
+  it("Save refuses zero under the field alone and stays grey when the amount is cleared", async () => {
     const { basket, store } = await editing(ham, "1.250", {});
     const picker = await opened(basket);
     const quantity = picker.shadowRoot!.querySelector<HTMLElement & { error: string }>(

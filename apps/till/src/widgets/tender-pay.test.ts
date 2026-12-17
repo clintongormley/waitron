@@ -596,6 +596,7 @@ describe("till-tender-pay", () => {
     await type(el, "0.1234");
     expect(query(el, ".add")).toHaveProperty("disabled", false);
     const field = query(el, 'wt-price-input[name="quantity"]');
+    expect(field!.getAttribute("data-reserve-error")).toBe(t("line.quantity_invalid"));
     expect(field).toHaveProperty("error", "");
     click(el, ".add");
     await el.updateComplete;

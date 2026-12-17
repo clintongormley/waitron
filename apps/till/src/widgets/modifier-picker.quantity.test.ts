@@ -335,6 +335,7 @@ describe("a weighed row's amount on the till keypad", () => {
     const { el, sent } = await open();
     await pressPad(el, "1.2345");
     expect(save(el).disabled).toBe(false);
+    expect(field(el).getAttribute("data-reserve-error")).toBe(t("line.quantity_invalid"));
     expect(field(el).error).toBe("");
     await userEvent.click(save(el));
     await expect.poll(() => el.shadowRoot!.activeElement).toBe(field(el));

@@ -74,8 +74,7 @@ export const catalanOrderEntry = {
   "custom_item.nowhere": "Enlloc",
   "custom_item.order_sending": "L’article no s’ha afegit perquè la comanda s’està enviant.",
   "custom_item.price": "Preu",
-  "custom_item.price_invalid":
-    "El preu ha de ser superior a zero i tenir dos decimals com a màxim.",
+  "custom_item.price_invalid": "El preu ha de ser superior a 0 i tenir dos decimals com a màxim.",
   "custom_item.rate": "IVA per emportar",
   "custom_item.rate_required": "Tria l’IVA per emportar",
   "custom_item.rates_none": "La zona fiscal del local no té cap tipus d’IVA per emportar.",
