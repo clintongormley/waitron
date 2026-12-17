@@ -1,3 +1,4 @@
+import type { PartyBill } from "../api/floor-api.js";
 import { billPayDialogStyleSheets } from "./bill-pay-dialog-styles.js";
 import { amountPay, amountPayStyles } from "./amount-pay.js";
 import {
@@ -232,7 +233,6 @@ export class TillBillPayDialog extends LitElement {
   @property({ type: Boolean }) sentWithoutReceipt = false;
   /** Counter asks how many people still owe a share. A table opens Split equally. */
   @property({ type: Boolean }) counter = false;
-  /** The printed bill this window paid from was credited, as the till words it; null if not. */
   @property({ attribute: false }) credited: string | null = null;
   @property({ type: Boolean }) tipsEnabled = true;
   @property({ attribute: false }) tipRates: readonly string[] = DEFAULT_TIP_RATES;
@@ -240,10 +240,10 @@ export class TillBillPayDialog extends LitElement {
   @property() cardReader: CardProvider = "none";
   @property({ type: Boolean }) takesCash = true;
   @property({ attribute: false }) receiptGuests: number | null = null;
+  @property({ attribute: false }) partyBills: readonly PartyBill[] = [];
   @property({ type: Boolean }) handheld = false;
   @property({ attribute: false }) itemCapture: BillBalance["captureWarning"] | null = null;
   @property({ attribute: false }) notice: PayNotice | null = null;
-  /** On a handheld, whether the profile takes a card on a reader, whether or not one is held. */
   @property({ type: Boolean }) takesReaderCard = false;
   @property({ type: Boolean }) takesManualCard = false;
   @property() tableName = "";
@@ -2169,7 +2169,7 @@ export class TillBillPayDialog extends LitElement {
   }
 
   #deferred(): TemplateResult | typeof nothing {
-    return deferredButton(this.deferredOffered, this.chosenWay, this.busy, () => {
+    return deferredButton(this, this.chosenWay, () => {
       if (this.isConnected && this.#active && !this.busy) this.#emit("bill-pay-deferred");
     });
   }

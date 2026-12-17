@@ -135,11 +135,19 @@ export function cardInProgress(balance: BillBalance | null): boolean {
   );
 }
 
+export function separateBillLabel(pay: TillBillPayDialog): string | undefined {
+  if (!pay.taken?.separatePayment) return;
+  const id = pay.taken.slipBillId;
+  const on = pay.balance?.beingPaidOn;
+  const bill =
+    on && on.billId === id ? on : pay.partyBills.find((row) => row.workingOrderId === id);
+  return bill && bill.billNumber !== null ? billNumberLabel(bill) : undefined;
+}
+
 export function separateRow(pay: TillBillPayDialog) {
   const payment = pay.taken?.separatePayment;
   if (!payment || !pay.taken?.check) return;
-  const on = pay.balance?.beingPaidOn;
-  const bill = on && on.billId === pay.taken.slipBillId ? billNumberLabel(on) : undefined;
+  const bill = separateBillLabel(pay);
   return html`<section class="payments">
     <ol>
       ${paymentRow({ busy: pay.busy, checkPending: pay.taken.check }, payment, 1, "open", false, bill)}
@@ -236,7 +244,9 @@ function paymentRow(
               ${t("bill_pay.taken_off_on").replace("{number}", () => payment.takenOffBy!.invoiceNumber)}
             </p>`
       }
-      <p>${bill ? `${bill} · ${amounts}` : amounts}</p>
+      <p>
+        ${bill ? html`<span class="nowrap">${bill} ·</span> <span class="nowrap">${amounts}</span>` : amounts}
+      </p>
       ${
         payment.givenBack !== undefined &&
         compareDecimal(decimal(payment.givenBack), decimal("0")) > 0

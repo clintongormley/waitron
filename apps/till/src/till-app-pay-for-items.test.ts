@@ -1921,6 +1921,7 @@ describe("till-app: Pay for items by card reader, after no answer, and at the Co
     expect(text(inDialog(el, "[data-check-pending]")!.closest("li")!.querySelector("p"))).toContain(
       `Bill 3 · ${t("bill_pay.amount")} ${money("30.00")}`,
     );
+    expect(text(inDialog(el, "[data-pay-deferred-reason]"))).toContain("Bill 3");
     expect(tableOrder(el).orderId).toBe("wo-5");
     expect(text(tableOrder(el).shadowRoot!.querySelector("[data-bill-gone]"))).toBe(
       creditedNotice("Bill 2"),
@@ -2402,6 +2403,40 @@ describe("till-app: Pay for items by card reader, after no answer, and at the Co
       .poll(() => api.printReceipt)
       .toHaveBeenCalledExactlyOnceWith("wo-9", { ifOwed: true });
   });
+
+  it.each([
+    { linked: "wo-8", number: 2, prefix: "Bill 3 · " },
+    { linked: "wo-9", number: null, prefix: "" },
+  ])(
+    "labels the waiting card with its own number when the balance points to $linked",
+    async ({ linked, number, prefix }) => {
+      const timeout = onWo9("timeout", "pending", { reserved: "30.00", outstanding: "0.00" });
+      timeout.sourceBalance = balanceOf({ beingPaidOn: { billId: linked, billNumber: number } });
+      let sent = false;
+      const { el } = await mountApp({
+        ...withReader(),
+        getPartyBills: vi.fn(async () =>
+          sent && number !== null
+            ? [
+                billOf(),
+                billOf({ workingOrderId: "wo-8", billNumber: 2 }),
+                billOf({ workingOrderId: "wo-9", billNumber: 3 }),
+              ]
+            : [billOf()],
+        ),
+        previewItemPayment: vi.fn().mockResolvedValue(itemsPreview({ change: null })),
+        payForItems: vi.fn(async () => {
+          sent = true;
+          return timeout;
+        }),
+      });
+      await confirmOnReader(el);
+      await flush(el, 6);
+      expect(text(inDialog(el, "[data-check-pending]")!.closest("li")!.querySelector("p"))).toBe(
+        `${prefix}${t("bill_pay.amount")} ${money("30.00")}`,
+      );
+    },
+  );
 
   it("a card still pending on a handheld is read on its own bill until it is taken", async () => {
     const timeout = onWo9("timeout", "pending", { reserved: "30.00", outstanding: "0.00" });

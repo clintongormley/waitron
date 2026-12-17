@@ -1,15 +1,22 @@
 import { html, nothing, type TemplateResult } from "lit";
 import { t } from "../i18n/t.js";
-import type { DeferredOffer } from "../state/deferred-close.js";
+import type { TillBillPayDialog } from "./bill-pay-dialog.js";
+import { separateBillLabel } from "./bill-payments-list.js";
 
 export function deferredButton(
-  offer: DeferredOffer,
+  pay: TillBillPayDialog,
   way: string,
-  busy: boolean,
   press: () => void,
 ): TemplateResult | typeof nothing {
+  const { deferredOffered: offer, busy } = pay;
   if (way !== "whole" || offer.state === "hidden") return nothing;
-  const reason = offer.state === "off" ? t(offer.reason) : null;
+  const bill = separateBillLabel(pay);
+  const reason =
+    offer.state !== "off"
+      ? null
+      : bill && offer.reason === "deferred_close.payment_unconfirmed"
+        ? `${bill} · ${t("card.payment_unconfirmed")}`
+        : t(offer.reason);
   return html`<div class="deferred">
     <wt-button
       variant="secondary"
