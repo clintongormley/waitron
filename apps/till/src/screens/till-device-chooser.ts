@@ -1,7 +1,10 @@
 import { LitElement, type TemplateResult, css, html } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import { trackDialog } from "../widgets/track-dialog.js";
-import { baseStyles } from "@waitron/ui";
+import { signInMenu } from "../widgets/till-shell-menus.js";
+import { signInHeaderStyles } from "../widgets/screen-menu-icon.js";
+import { LocaleChangeController } from "../state/locale-controller.js";
+import { baseStyles, menuSheetSectionHeadingStyles } from "@waitron/ui";
 import "@waitron/ui/src/components/wt-dialog.js";
 import { setDevDeviceId } from "../api/dev-device.js";
 import { t } from "../i18n/t.js";
@@ -14,6 +17,7 @@ import type { DevDeviceList } from "../api/device-session-api.js";
 export class TillDeviceChooser extends LitElement {
   static override styles = [
     baseStyles,
+    signInHeaderStyles,
     css`
       :host {
         display: block;
@@ -24,23 +28,24 @@ export class TillDeviceChooser extends LitElement {
         max-width: var(--wt-till-chooser-width);
         margin-inline: auto;
         flex-direction: column;
-        gap: var(--wt-space-4);
       }
 
-      .title {
-        margin: 0;
-        font-size: var(--wt-font-size-xl);
-        font-weight: var(--wt-font-weight-bold);
+      .names-bar {
+        margin: var(--wt-space-3) var(--wt-space-4);
       }
 
-      h2 {
-        margin: 0 0 var(--wt-space-2);
+      .heading {
         font-size: var(--wt-font-size-lg);
         font-weight: var(--wt-font-weight-bold);
       }
 
+      h2 {
+        ${menuSheetSectionHeadingStyles}
+        padding-block-end: var(--wt-space-2);
+      }
+
       .hint {
-        margin: 0;
+        margin: var(--wt-space-4);
         color: var(--wt-color-text-muted);
       }
 
@@ -48,36 +53,15 @@ export class TillDeviceChooser extends LitElement {
         margin: 0;
         padding: 0;
         list-style: none;
-        display: flex;
-        flex-direction: column;
-        gap: var(--wt-space-2);
-      }
-
-      li {
-        display: flex;
-        align-items: center;
-        justify-content: space-between;
-        gap: var(--wt-space-3);
-        padding: var(--wt-space-2) var(--wt-space-3);
-        border: 1px solid var(--wt-color-border);
-        border-radius: var(--wt-radius-md);
-      }
-
-      li > wt-button {
-        flex-shrink: 0;
-      }
-
-      li > span {
+        background: var(--wt-color-surface);
+        border-block-start: var(--wt-field-line-width) solid var(--wt-color-border);
+        --wt-menu-row-label-size: var(--wt-font-size-md);
+        --wt-menu-row-height: calc(var(--wt-tap-min) + var(--wt-space-1));
         overflow-wrap: anywhere;
       }
 
-      .meta {
-        color: var(--wt-color-text-muted);
-      }
-
       .setup {
-        display: flex;
-        justify-content: flex-end;
+        padding: var(--wt-space-5) var(--wt-space-4);
       }
 
       wt-dialog {
@@ -101,6 +85,11 @@ export class TillDeviceChooser extends LitElement {
   @property({ attribute: false }) list?: DevDeviceList;
   @state() private loadFailed = false;
   @state() private settingUp = false;
+
+  constructor() {
+    super();
+    new LocaleChangeController(this);
+  }
 
   override connectedCallback(): void {
     super.connectedCallback();
@@ -134,7 +123,10 @@ export class TillDeviceChooser extends LitElement {
   override render(): TemplateResult {
     return html`
       <div class="screen">
-        <h1 class="title">${t("device.chooser.title")}</h1>
+        <header class="names-bar">
+          <h1 class="heading">${t("device.chooser.title")}</h1>
+          ${signInMenu(this, this.api)}
+        </header>
         ${this.#body()}
       </div>
     `;
@@ -150,38 +142,42 @@ export class TillDeviceChooser extends LitElement {
     return html`${this.#devicesSection(this.list)} ${this.#setupSection()}`;
   }
 
-  #devicesSection(list: DevDeviceList): TemplateResult {
-    return html`<section class="devices">
-      <h2>${t("device.chooser.select")}</h2>
-      ${
-        list.devices.length === 0
-          ? html`<p class="hint">${t("device.chooser.empty")}</p>`
-          : html`<ul>
-              ${list.devices.map(
-                (device) =>
-                  html`<li data-device=${device.id}>
-                    <span>
-                      <strong>${device.label}</strong>
-                      <span class="meta"> · ${deviceKindLabel(device.kind)}</span>
-                    </span>
-                    <wt-button
-                      data-use=${device.id}
-                      variant="primary"
-                      @click=${() => this.#use(device.id)}
-                    >
-                      ${t("device.chooser.use")}
-                    </wt-button>
-                  </li>`,
-              )}
-            </ul>`
-      }
-    </section>`;
+  #devicesSection({ devices }: DevDeviceList) {
+    if (!devices.length) return html`<p class="hint">${t("device.chooser.empty")}</p>`;
+    const kinds = new Set(["pos", "kds_station", ...devices.map((device) => device.kind)]);
+    return [...kinds].map((kind) => {
+      const group = devices.filter((device) => device.kind === kind);
+      if (!group.length) return null;
+      return html`<section>
+        <h2>${deviceKindLabel(kind)}</h2>
+        <ul>
+          ${group.map(
+            ({ id, label }) =>
+              html`<li>
+                <wt-menu-row
+                  action
+                  chevron
+                  divider
+                  data-use=${id}
+                  label=${label}
+                  @click=${() => this.#use(id)}
+                ></wt-menu-row>
+              </li>`,
+          )}
+        </ul>
+      </section>`;
+    });
   }
 
   #setupSection(): TemplateResult {
     return html`
       <section class="setup">
-        <wt-button data-setup-new variant="secondary" @click=${() => (this.settingUp = true)}>
+        <wt-button
+          data-setup-new
+          icon="plus"
+          variant="secondary"
+          @click=${() => (this.settingUp = true)}
+        >
           ${t("device.chooser.pair")}
         </wt-button>
       </section>

@@ -21,13 +21,17 @@ async function flush(el: TillDeviceChooser): Promise<void> {
 afterEach(cleanupWidgets);
 
 describe.each(["light", "dark"] as const)("till-device-chooser a11y (%s theme)", (theme) => {
-  it("has no violations with the new-device modal open", async () => {
+  it("has no violations on the grouped list and with the new-device modal open", async () => {
     const { el, host } = await mountWidget<TillDeviceChooser>(
       "till-device-chooser",
-      { api: stubApi() },
+      {
+        api: stubApi(),
+        list: { devices: [{ id: "front", kind: "pos", label: "Front", active: true }] },
+      },
       theme,
     );
     await flush(el);
+    await expectNoA11yViolations(host);
     el.shadowRoot!.querySelector<HTMLElement>("[data-setup-new]")!.click();
     await flush(el);
     await expectNoA11yViolations(host);

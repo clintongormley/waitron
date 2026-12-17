@@ -1,5 +1,5 @@
 import { css } from "lit";
-import { screenMenuIconStyles } from "../widgets/screen-menu-icon.js";
+import { signInHeaderStyles } from "../widgets/screen-menu-icon.js";
 import { floatingServerNotice } from "../widgets/server-connection-notice.js";
 import { tillLockPhoneStyles } from "./till-lock-phone-styles.js";
 
@@ -239,33 +239,15 @@ export const tillLockScreenStyles = css`
     grid-auto-rows: minmax(var(--wt-till-keypad-row-height), auto);
   }
 
-  ${screenMenuIconStyles}
+  ${signInHeaderStyles}
 
   [data-mode] {
     align-self: flex-end;
   }
 
-  .names-bar {
-    display: flex;
-    align-items: center;
-    gap: var(--wt-space-2);
-    margin-block-end: var(--wt-space-3);
-  }
-
-  .names-bar .heading {
-    flex: 1;
-    margin: 0;
-    overflow-wrap: anywhere;
-  }
-
   [data-paired-till] .names-bar::before {
     content: "";
     flex: 0 0 var(--wt-tap-min);
-  }
-
-  .names-bar wt-row-actions::part(trigger) {
-    background: var(--wt-color-surface);
-    border: var(--wt-field-line-width) solid var(--wt-color-border);
   }
 
   .roster.names {

@@ -1904,7 +1904,7 @@ Its **Owed (EUR)** column is what was left to pay when the bill was closed.
 
 ## Practise with different devices in Demo {#demo-devices}
 
-In an unpaired browser, open the till and select **Use this device** beside the device you want.
+In an unpaired browser, open the till and tap the name of the device you want to use.
 A paired browser starts as its device. On the screen where you choose your name, open
 **More** (☰) and select **Choose another device** to switch.
 A kitchen display offers the same choice at the top of its screen.

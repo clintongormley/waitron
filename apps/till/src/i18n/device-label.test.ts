@@ -5,12 +5,12 @@ import { deviceKindLabel } from "./device-label.js";
 afterEach(() => setLocale("en-GB"));
 
 it("labels each known device kind with its localised copy, never the raw token", () => {
-  expect(deviceKindLabel("pos")).toBe("POS device");
-  expect(deviceKindLabel("kds_station")).toBe("Prep station display");
+  expect(deviceKindLabel("pos")).toBe("Point of Sale");
+  expect(deviceKindLabel("kds_station")).toBe("Station screens");
   setLocale("es-ES");
-  expect(deviceKindLabel("pos")).toBe("Dispositivo TPV");
+  expect(deviceKindLabel("pos")).toBe("Punto de venta");
   expect(deviceKindLabel("kds_station")).toBe(t("device.type.kds", "es-ES"));
-  expect(deviceKindLabel("kds_station")).toBe("Pantalla de estación");
+  expect(deviceKindLabel("kds_station")).toBe("Pantallas de estación");
 });
 
 it("shows a kind it does not know as the token itself rather than throwing", () => {
