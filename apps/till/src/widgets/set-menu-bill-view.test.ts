@@ -126,13 +126,13 @@ it("aligns the menu and dish names and indents its included plates on a phone", 
     expect(menu.getBoundingClientRect().left).toBe(nameStart);
     const indent = plate!.querySelector(".name")!.getBoundingClientRect().left - nameStart;
     expect(indent).toBeGreaterThan(0);
-    expect(getComputedStyle(name).fontSize).toBe("15px");
+    expect(getComputedStyle(name).fontSize).toBe("16px");
     expect(getComputedStyle(name).fontWeight).toBe("500");
     expect(getComputedStyle(price).fontWeight).toBe("400");
     const free = root.querySelector(".free")!;
     expect(free.getBoundingClientRect().height).toBe(other!.getBoundingClientRect().height);
     expect(free.querySelector(".more")!.textContent).toBe("still to order");
-    expect(getComputedStyle(price).fontSize).toBe("15px");
+    expect(getComputedStyle(price).fontSize).toBe("14px");
     const options = name.querySelector(".more")!;
     expect(options.textContent).toBe("Chips");
     expect(getComputedStyle(options).fontSize).toBe("14px");

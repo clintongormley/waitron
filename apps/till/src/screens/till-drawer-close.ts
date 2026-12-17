@@ -128,7 +128,7 @@ export class TillDrawerClose extends LitElement {
       }
 
       dt small {
-        font-size: calc(var(--wt-font-size-sm) + var(--wt-space-1) / 4);
+        font-size: var(--wt-font-size-sm);
       }
 
       .note {

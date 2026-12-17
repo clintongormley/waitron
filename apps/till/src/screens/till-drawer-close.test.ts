@@ -1002,6 +1002,7 @@ it.each([
       await pageAt(width, height);
       setLocale("en-GB");
       const el = await mountStepTwo();
+      expect(getComputedStyle(el.shadowRoot!.querySelector("dt small")!).fontSize).toBe("12px");
       const under = [".left-hint", "wt-card"];
       await expectBigCentredAmount(el, "Leave in the drawer for the next service", under);
       await expectOneKeypadColumn(el, under);

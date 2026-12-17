@@ -77,10 +77,6 @@ export class TillSetMenuBillView extends LitElement {
         grid-column: 3;
         min-width: 0;
       }
-      .row .name,
-      .amount {
-        font-size: calc((var(--wt-text-control-font-size) + var(--wt-font-size-md)) / 2);
-      }
       .row:not(.free) .name {
         font-weight: var(--wt-font-weight-medium);
       }
@@ -100,6 +96,7 @@ export class TillSetMenuBillView extends LitElement {
       }
       .amount {
         grid-column: 4;
+        font-size: var(--wt-font-size-md);
         margin-inline-start: var(--wt-space-2);
         font-variant-numeric: tabular-nums;
         white-space: nowrap;
