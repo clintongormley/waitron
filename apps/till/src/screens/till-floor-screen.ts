@@ -22,7 +22,7 @@ import { servicePeriodStyles } from "../widgets/service-period.js";
 import { tillPath } from "../navigation.js";
 import { LitElement, type PropertyValues, type TemplateResult, html, nothing } from "lit";
 import { ref } from "lit/directives/ref.js";
-import { floorListCard } from "./floor-list-cards.js";
+import { billTableRow, floorListCard } from "./floor-list-cards.js";
 import type { FloorSeating } from "./floor-seating.js";
 import { floorMapPanel, floorTrayItem, overMapCorner } from "./till-floor-map-panel.js";
 import { floorMapStyles } from "./floor-map-styles.js";
@@ -797,7 +797,16 @@ export class TillFloorScreen extends LitElement {
                             ...("status" in order ? { placed: true } : {}),
                             ...(readyToHandOver(order) ? { ready: true } : {}),
                           }),
-                    this.bills ? (table) => this.#card(table) : undefined,
+                    this.bills
+                      ? (room) =>
+                          this.wideFloor
+                            ? html`<div class="grid">
+                                ${room.map((table) => this.#card(table))}
+                              </div>`
+                            : html`<ul class="floor-job-rows">
+                                ${room.map((table) => billTableRow(table, this.tables, this.#drawnAt, offline, (shown) => this.#tableDialogs.openTable(shown)))}
+                              </ul>`
+                      : undefined,
                   )
                 : view === "list"
                   ? this.bills && this.wideFloor

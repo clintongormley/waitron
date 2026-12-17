@@ -116,7 +116,8 @@ function readyRow(
   </li>`;
 }
 
-function jobWords({ kind, course, text, time }: FloorOtherJob): TemplateResult {
+type TableRowJob = Omit<FloorOtherJob, "key" | "since">;
+function jobWords({ kind, course, text, time }: TableRowJob): TemplateResult {
   if (kind === "overdue" || kind === "forgotten")
     return html`${course === undefined ? nothing : `${course} · `}<span class="floor-job-time"
         >${time === undefined ? text : `${text} ${time}`}</span
@@ -125,8 +126,8 @@ function jobWords({ kind, course, text, time }: FloorOtherJob): TemplateResult {
   return html`${text}${time === undefined ? nothing : html`${between}<span class="floor-job-time">${time}</span>`}`;
 }
 
-function tableRow(
-  job: FloorOtherJob,
+export function tableRow(
+  job: TableRowJob,
   actions: RowActions,
   button: TemplateResult | typeof nothing,
 ): TemplateResult {
@@ -442,6 +443,7 @@ export const floorJobListStyles = css`
   .screen[data-floor-footer]:has(> .floor-jobs) {
     padding-inline: env(safe-area-inset-left) env(safe-area-inset-right);
   }
+  .floor-job-rows,
   .floor-jobs ul,
   .transfer-jobs {
     list-style: none;

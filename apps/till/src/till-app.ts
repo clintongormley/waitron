@@ -75,7 +75,7 @@ import { renderShellServerNotice } from "./widgets/main-server-notice.js";
 import { serverConnectionNotice } from "./widgets/server-connection-notice.js";
 import { diskStopScreen } from "./widgets/disk-stop-screen.js";
 import "./widgets/cloud-emergency-dialog.js";
-import { deviceZoneNavigation } from "./state/device-zones.js";
+import { deviceZoneNavigation, zonesForIds } from "./state/device-zones.js";
 import { emptyCounterOffers } from "./state/empty-counter-offers.js";
 import { draftPlacementContext } from "./state/table-draft-placement.js";
 import { activeReaderOf, type FixedReader } from "./state/pay-equipment.js";
@@ -6814,14 +6814,9 @@ export class TillApp extends LitElement {
         firstRead === undefined || this.deviceId === undefined
           ? undefined
           : { origin: this.#serverOrigin(), deviceId: this.deviceId };
-      const knownZones = this.deviceZoneSelection?.zones.filter(({ id }) =>
-        navigation?.floorZoneIds.includes(id),
-      );
-      const counters = signingIn
-        ? []
-        : (this.deviceZoneSelection?.zones.filter(({ id }) =>
-            navigation?.counterZoneIds.includes(id),
-          ) ?? []);
+      const selection = this.deviceZoneSelection;
+      const knownZones = zonesForIds(selection, navigation?.floorZoneIds);
+      const counters = signingIn ? [] : (zonesForIds(selection, navigation?.counterZoneIds) ?? []);
       const startingZoneId =
         this.formFactor === "till"
           ? this.deviceZoneSelection?.startingZoneId
@@ -6838,9 +6833,7 @@ export class TillApp extends LitElement {
         .incomingTransfers=${transfers ?? []}
         .refreshCounterOrders=${counters.length === 0 ? undefined : this.#counterListRefresh.refreshOrders}
         .bills=${this.billsMode}
-        @bills-mode=${(event: CustomEvent<boolean>) => {
-          this.billsMode = event.detail;
-        }}
+        @bills-mode=${(event: CustomEvent<boolean>) => (this.billsMode = event.detail)}
         .allZones=${this.floorAllZones}
         .setAllZones=${this.#setFloorAllZones}
         .zoneChosen=${this.#floorZoneChosen}
@@ -7285,9 +7278,7 @@ export class TillApp extends LitElement {
     const openingScreen = signingIn ? this.#navigation.requestedTab() : undefined;
     const shellFormFactor = this.#inShell() || signingIn ? this.formFactor : undefined;
     const navigation = this.#deviceNavigation();
-    const counters =
-      this.deviceZoneSelection?.zones.filter(({ id }) => navigation?.counterZoneIds.includes(id)) ??
-      [];
+    const counters = zonesForIds(this.deviceZoneSelection, navigation?.counterZoneIds) ?? [];
     const noBoxAnswering = this.router?.noBoxAnswering ?? false;
     const mainServerStrip = this.#box.mainServerStrip();
     const staleFloorShown =

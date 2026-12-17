@@ -230,10 +230,11 @@ it("keeps a part-paid parked order’s balance to the right on a narrow phone", 
     800,
   );
   const row = root(el).querySelector("[data-parked]")!;
-  const hint = row.shadowRoot!.querySelector('[part="hint"]')!;
-  const label = row.shadowRoot!.querySelector('[part="label"]')!;
+  expect(row.querySelector(".counter-list-row")).not.toBeNull();
+  const hint = row.querySelector(".meta")!;
+  const label = row.querySelector(".number")!;
   expect(hint.getBoundingClientRect().left).toBeGreaterThan(label.getBoundingClientRect().right);
-  expect(row.getBoundingClientRect().height).toBeLessThanOrEqual(56);
+  expect(row.getBoundingClientRect().height).toBe(64);
 });
 
 const parkedOrder = partPaidOrder();
@@ -331,20 +332,21 @@ it("shows parked balances and disables retrieval below the offline retry", async
   );
   const row = root(el).querySelector("[data-parked]")!;
   expect(row.textContent).toContain("Morgan · 3 min");
-  expect(row).toHaveProperty("disabled", true);
-  expect(row).toHaveProperty("label", "No. 51 (was 41) · Terrace 4");
-  expect(row).toHaveProperty("hint", "€2.00\n€1.00 to pay");
-  const hint = row.shadowRoot!.querySelector('[part="hint"]')!;
-  expect(getComputedStyle(hint).fontSize).toBe("12px");
-  expect(getComputedStyle(hint, "::first-line").fontSize).toBe("14px");
-  expect(getComputedStyle(hint, "::first-line").color).not.toBe(getComputedStyle(hint).color);
-  expect(root(el).querySelector('[data-parked="other"]')!).toHaveProperty(
-    "hint",
-    "€2.00\nOverpaid €3.00",
-  );
+  expect(row).toHaveProperty("inert", true);
+  expect(Number(getComputedStyle(row).opacity)).toBeLessThan(1);
+  expect(row.querySelector(".number")!.textContent!.trim()).toBe("No. 51 (was 41) · Terrace 4");
+  const hint = row.querySelector(".meta")!;
+  const balance = hint.querySelector(".amount-due")!;
+  expect(hint.textContent!.trim().replace(/\s+/g, " ")).toBe("€2.00 €1.00 to pay");
+  expect(getComputedStyle(balance).fontSize).toBe("12px");
+  expect(getComputedStyle(hint).fontSize).toBe("14px");
+  expect(getComputedStyle(hint).color).not.toBe(getComputedStyle(balance).color);
+  expect(
+    root(el).querySelector('[data-parked="other"] .meta')!.textContent!.trim().replace(/\s+/g, " "),
+  ).toBe("€2.00 Overpaid €3.00");
   Object.assign(el, { offlineAt: undefined, refusal: "Could not do that." });
   await settle(el);
-  expect(row).toHaveProperty("disabled", false);
+  expect(row).toHaveProperty("inert", false);
   expect(root(el).querySelector("[data-floor-refusal]")?.textContent?.trim()).toBe(
     "Could not do that.",
   );
@@ -461,7 +463,7 @@ it.each([true, false])(
   },
 );
 
-it("opens Bills with the room cards above parked orders and returns to home with Map", async () => {
+it("opens Bills with the room rows above parked orders and returns to home with Map", async () => {
   const counterCards = counterZoneSummaries([{ id: "bar", name: "Bar" }], [], [parkedOrder], "");
   const el = await mount({ tables: [roomy, seated({ zoneId: "z2" })], counterCards });
   await press(el);
@@ -480,10 +482,10 @@ it("opens Bills with the room cards above parked orders and returns to home with
   await userEvent.click(root(el).querySelector<HTMLElement>("[data-floor-table]")!);
   expect(tableOpened.mock.calls[0]![0].detail).toMatchObject({ tableId: "t4", seated: true });
   const order = root(el).querySelector<HTMLElement>("[data-parked]")!;
-  expect((order as HTMLElementTagNameMap["wt-choice-tile"]).label).toBe("No. 51 · Terrace 4");
+  expect(order.querySelector(".number")!.textContent!.trim()).toBe("No. 51 · Terrace 4");
   const opened = vi.fn();
   el.addEventListener("open-parked", opened);
-  await userEvent.click(order);
+  await userEvent.click(order.querySelector<HTMLElement>(".summary")!);
   expect(opened.mock.calls[0]![0].detail).toEqual({ id: "parked", zoneId: "bar" });
   expect(toggle(el)?.textContent?.trim()).toBe("Map");
   await press(el);
@@ -504,7 +506,7 @@ it("keeps Find a bill on empty Bills and shows the room jobs while paging", asyn
   expect(root(el).querySelector("[data-find-bill]")).toBeNull();
 });
 
-it.each([360, 1024])("keeps the Bills search fixed while the cards scroll at %i", async (width) => {
+it.each([360, 1024])("keeps the Bills search fixed while the bills scroll at %i", async (width) => {
   const orders = Array.from({ length: 36 }, (_, i) =>
     seated({ id: "t" + i, zoneId: "z1" }, { id: "p" + i, tableIds: ["t" + i] }),
   );
@@ -516,6 +518,7 @@ it.each([360, 1024])("keeps the Bills search fixed while the cards scroll at %i"
   const input = field?.shadowRoot?.querySelector("input");
   expect(input?.type).toBe("search");
   expect(input?.placeholder).toBe("Find a bill");
+  expect(list.querySelectorAll(width === 1024 ? ".card" : ".floor-job-table")).toHaveLength(36);
   const top = search.getBoundingClientRect().top;
   expect(getComputedStyle(search).backgroundColor).not.toBe("rgba(0, 0, 0, 0)");
   list.scrollTop = 150;
@@ -566,6 +569,7 @@ it("opens a named held bill with its ready state", async () => {
 it("times a late unpaid bill from sending even when parked earlier", async () => {
   const sent = {
     ...parkedOrder,
+    id: "cooking",
     sentAt: new Date(now - 180000).toISOString(),
     counts: { ...parkedOrder.counts, unsent: 0, waiting: 1 },
     preparationTiming: {
@@ -574,39 +578,59 @@ it("times a late unpaid bill from sending even when parked earlier", async () =>
       forgottenStationName: "Bar",
     },
   };
-  const counterCards = counterZoneSummaries([{ id: "bar", name: "Bar" }], [], [sent], "");
-  const el = await mount({ bills: true, counterCards });
-  const row = root(el).querySelector("[data-waiting-order]");
+  const counterCards = counterZoneSummaries(
+    [{ id: "bar", name: "Bar" }],
+    [],
+    [sent, parkedOrder],
+    "",
+  );
+  const el = await mount({ bills: true, counterCards, tables: [] });
+  expect(
+    [...root(el).querySelectorAll("[data-bills] h2, [data-waiting-order]")].map(
+      (node) => node.getAttribute("data-waiting-order") ?? node.textContent,
+    ),
+  ).toEqual(["Parked", "parked", "Preparing", "cooking"]);
+  const row = root(el).querySelector('[data-waiting-order="cooking"]');
   expect(getComputedStyle(row!.querySelector(".summary")!).borderTopWidth).toBe("0px");
   expect(row?.querySelector(".lateness")?.textContent?.trim()).toBe("Late 3 min");
   expect(row?.querySelector(".unpaid")?.textContent).toBe("not paid");
   expect(row?.querySelector(".amount-due")?.textContent?.trim()).toBe("€1.00 to pay");
 });
 
-it("shows a joined bill's most urgent alert and leaves the other bill calm", async () => {
-  const party = { id: "shared", tableIds: ["t4", "t5"] };
-  const el = await mount({
-    bills: true,
-    tables: [
-      seated({ id: "t4", zoneId: "z1" }, party),
-      seated(
-        {
-          id: "t5",
-          zoneId: "z1",
-          timingBand: "forgotten",
-          waitingSince: new Date(now - 180000).toISOString(),
-        },
-        party,
-      ),
-      seated({ id: "t7", zoneId: "z2" }, { id: "other", tableIds: ["t7"] }),
-    ],
-  });
-  const card = root(el).querySelector<HTMLElement>('[data-floor-table="t4"]')!;
-  expect(card.textContent).toContain("Forgotten 3 min");
-  expect(card.querySelector("[data-nothing-needed]")).toBeNull();
-  expect(root(el).querySelector('[data-floor-table="t7"] [data-nothing-needed]')).not.toBeNull();
-  const probe = document.createElement("span");
-  probe.style.color = "var(--wt-color-danger)";
-  card.append(probe);
-  expect(getComputedStyle(card).borderLeftColor).toBe(getComputedStyle(probe).color);
-});
+it.each([390, 1024])(
+  "shows a joined bill's most urgent alert and leaves the other bill calm at %i",
+  async (width) => {
+    const party = { id: "shared", tableIds: ["t4", "t5"] };
+    const el = await mount(
+      {
+        bills: true,
+        wideFloor: width === 1024,
+        tables: [
+          seated({ id: "t4", zoneId: "z1" }, party),
+          seated(
+            {
+              id: "t5",
+              zoneId: "z1",
+              timingBand: "forgotten",
+              waitingSince: new Date(now - 180000).toISOString(),
+            },
+            party,
+          ),
+          seated({ id: "t7", zoneId: "z2" }, { id: "other", tableIds: ["t7"] }),
+        ],
+      },
+      width,
+    );
+    const card = root(el).querySelector<HTMLElement>('[data-floor-table="t4"]')!;
+    expect(card.textContent).toContain("Forgotten 3 min");
+    expect(card.querySelector("[data-nothing-needed]")).toBeNull();
+    expect(root(el).querySelector('[data-floor-table="t7"]')!.textContent).toContain(
+      "Nothing needed",
+    );
+    const surface = width === 1024 ? card : card.closest(".floor-job")!;
+    const probe = document.createElement("span");
+    probe.style.color = "var(--wt-color-danger)";
+    card.append(probe);
+    expect(getComputedStyle(surface).borderLeftColor).toBe(getComputedStyle(probe).color);
+  },
+);

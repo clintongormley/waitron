@@ -1,4 +1,4 @@
-import { parkedRow, parkedRowStyles } from "../widgets/parked-row.js";
+import { parkedDetail, parkedRowStyles } from "../widgets/parked-row.js";
 import { parkedTime } from "../state/counter-zone-summaries.js";
 import { css, html, nothing, type TemplateResult } from "lit";
 import { repeat } from "lit/directives/repeat.js";
@@ -7,7 +7,7 @@ import { cardFrameStyles, type ZoneTab } from "@waitron/ui";
 import { groupTables } from "../state/table-signals.js";
 import type { TableState } from "../api/floor-api.js";
 import { orderPreviewStyles } from "../widgets/order-preview.js";
-import { orderNumberStyles, orderNumberWords } from "../widgets/order-number.js";
+import { orderNumberStyles } from "../widgets/order-number.js";
 
 import type { ZoneJob } from "../widgets/floor-bar.js";
 import { floorZoneMarkStyles } from "../widgets/floor-bar-styles.js";
@@ -19,16 +19,10 @@ import {
 } from "../state/counter-zone-summaries.js";
 import "../widgets/floor-key.js";
 
-import { formatMoney, formatDayLength } from "@waitron/shared";
-import { countText, currentLocale, t } from "../i18n/t.js";
+import { countText, t } from "../i18n/t.js";
 import { heldOrderLabel, orderLabel } from "../widgets/order-label.js";
 import { amountToPay, paidInPart } from "../state/bill-state.js";
-import {
-  counterBalance,
-  counterDishSummary,
-  counterFloorRow,
-  counterListRowStyles,
-} from "../widgets/counter-floor-row.js";
+import { counterFloorRow, counterListRowStyles } from "../widgets/counter-floor-row.js";
 import {
   counterPreparationAlert,
   counterZoneAlert,
@@ -49,14 +43,14 @@ export function floorOverview(
   selectCounter: (id: string) => void,
   now: number,
   open: ((order: CounterFloorOrder, zoneId: string) => void) | undefined,
-  card?: (table: TableState) => TemplateResult,
+  billList?: (room: TableState[]) => TemplateResult,
 ) {
   const both = rooms.length > 0 && counters.length > 0;
-  const groups = card ? billRooms(rooms, tables) : [];
-  const time = (o: CounterFloorOrder) => isHeldCounterOrder(o) ? parkedTime(o) : o.openedAt;
-  const parked = counters
+  const groups = billList ? billRooms(rooms, tables) : [];
+  const time = (o: CounterFloorOrder) => (isHeldCounterOrder(o) ? parkedTime(o) : o.openedAt);
+  const orders = counters
     .flatMap((c) =>
-      ((card ? c.billOrders : c.parkedOrders) ?? []).map((order) => ({ order, zoneId: c.id })),
+      ((billList ? c.billOrders : c.parkedOrders) ?? []).map((order) => ({ order, zoneId: c.id })),
     )
     .sort((a, b) => time(b.order).localeCompare(time(a.order)));
   const row = (id: string, name: string, room: boolean, hint: string, mark?: ZoneJob) =>
@@ -72,13 +66,13 @@ export function floorOverview(
       .hint=${mark?.words ?? hint}
       @click=${() => (room ? select : selectCounter)(id)}
     ></wt-choice-tile>`;
-  const content = card
+  const content = billList
     ? html`
-        ${groups.length || parked.length ? nothing : emptyReadMessage(t("floor.no_open_bills"))}
+        ${groups.length || orders.length ? nothing : emptyReadMessage(t("floor.no_open_bills"))}
         ${groups.map(
           (group) =>
             html`<h2>${group.name}</h2>
-              <div class="grid">${group.tables.map(card)}</div>`,
+              ${billList(group.tables)}`,
         )}
       `
     : html`
@@ -125,31 +119,43 @@ export function floorOverview(
           },
         )}
       `;
-  return html`<div data-floor-overview ?data-bills=${!!card}>
-    ${content} ${parked.length ? html`<h2>${t("counter.floor_parked_heading")}</h2>` : nothing}
-    ${repeat(
-      parked,
-      ({ order }) => order.id,
-      ({ order: o, zoneId }) => {
-        if (!isHeldCounterOrder(o) || o.sentAt != null) {
-          const ready = readyToHandOver(o);
-          return html`<div ?inert=${!open}>
-            ${counterFloorRow(o, now, {
-              label: orderLabel(o),
-              open: () => open?.(o, zoneId),
-              amount: o.total,
-              ...(isHeldCounterOrder(o) && paidInPart(o)
-                ? { outstanding: amountToPay(o.outstanding) }
-                : {}),
-              unpaid: true,
-              preparationTiming: ready ? undefined : o.preparationTiming,
-              minutesSince: ready ? (o.readyAt ?? o.sentAt) : o.sentAt,
-            })}
-          </div>`;
-        }
-        return parkedRow(o, now, open && (() => open(o, zoneId)));
-      },
-    )}
+  const parked = orders.filter(({ order }) => isHeldCounterOrder(order) && order.sentAt == null);
+  const preparing = orders.filter(
+    ({ order }) => !isHeldCounterOrder(order) || order.sentAt != null,
+  );
+  const section = (rows: typeof orders, title: string) =>
+    rows.length
+      ? html`<h2>${title}</h2>
+          ${repeat(
+            rows,
+            ({ order }) => order.id,
+            ({ order: o, zoneId }) => {
+              const held = isHeldCounterOrder(o);
+              const unsent = held && o.sentAt == null;
+              const ready = readyToHandOver(o);
+              return html`<div data-parked=${unsent ? o.id : nothing} ?inert=${!open}>
+                ${counterFloorRow(o, now, {
+                  label: held ? heldOrderLabel(o) : orderLabel(o),
+                  open: () => open?.(o, zoneId),
+                  amount: o.total,
+                  ...(held && paidInPart(o)
+                    ? { outstanding: unsent ? o.outstanding : amountToPay(o.outstanding) }
+                    : {}),
+                  ...(unsent
+                    ? { detail: parkedDetail(o, now) }
+                    : {
+                        unpaid: true,
+                        preparationTiming: ready ? undefined : o.preparationTiming,
+                        minutesSince: ready ? (o.readyAt ?? o.sentAt) : o.sentAt,
+                      }),
+                })}
+              </div>`;
+            },
+          )}`
+      : nothing;
+  return html`<div data-floor-overview ?data-bills=${!!billList}>
+    ${content} ${section(parked, t("counter.floor_parked_heading"))}
+    ${section(preparing, t("counter.floor_preparing"))}
   </div>`;
 }
 

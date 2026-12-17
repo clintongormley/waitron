@@ -3238,9 +3238,8 @@ passwords, PINs, pairing codes and unsaved form contents out of the URL.
 
 ### Counter list rows
 
-Use `parkedRow(order, now, open)` and `parkedRowStyles` on All zones. Omit
-`open` to disable the tile. Sort newest first by `parkedTime(order)`, which uses the opening
-time when the order has no recorded park. The tile shows the source table without the collection
+On All zones, wrap each Counter row in an inert container while offline. Sort newest first by `parkedTime(order)`, which uses the opening
+time when the order has no recorded park. The parked row shows the source table without the collection
 name. Keep the same label in the Counter menu and Move to table. A negative `outstanding`
 on an order with payments shows how much was overpaid.
 
@@ -3270,7 +3269,9 @@ over Collect, in that order.
 Counters come before seating areas at every width. Each zone opens from a
 `wt-choice-tile` row. Its hint shows the top alert or the free or ready count. Parked orders
 follow the zones and open by order and counter id. Pending transfers sit above the rows.
-Map and List apply inside rooms.
+On a phone, List on All zones opens Bills. Pass a list renderer to `floorOverview` for each room.
+Use `billTableRow` on phones and `floorListCard` on wide tills. Unpaid sent Counter orders
+follow Parked under Preparing.
 
 ### The order's sent rows (till)
 

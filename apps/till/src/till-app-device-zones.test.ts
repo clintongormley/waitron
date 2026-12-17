@@ -1083,11 +1083,10 @@ it.each([false, true])(
       const card = () => overview.querySelector('[data-floor-overview-counter="bar"]');
       await vi.waitFor(() => expect(card()).toHaveProperty("hint", "1 ready"));
       expect(overview.querySelectorAll("[data-parked]")).toHaveLength(1);
-      const parked = overview.querySelector("[data-parked]")!.shadowRoot!;
-      const box = (part: string) =>
-        parked.querySelector(`[part="${part}"]`)!.getBoundingClientRect();
-      expect(box("hint").left).toBeGreaterThan(box("detail").right);
-      expect(box("button").height).toBeLessThanOrEqual(56);
+      const parked = overview.querySelector("[data-parked]")!;
+      const box = (part: string) => parked.querySelector(`.${part}`)!.getBoundingClientRect();
+      expect(box("meta").left).toBeGreaterThan(box("state").right);
+      expect(box("counter-list-row").height).toBe(64);
       chooser = await openZoneChooser(el);
 
       listCounterWaiting.mockResolvedValue([ready, hidden]);
