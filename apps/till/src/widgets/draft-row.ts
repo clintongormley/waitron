@@ -838,6 +838,7 @@ export const draftOnlyStyles = css`
   .draft-family-row .draft-select-box:not([data-ticked]) {
     border-color: var(--wt-color-border);
   }
+  .draft-family-row .row-sizer::after,
   .draft-family-row .row-qty,
   .draft-family-row .row-name {
     font-size: var(--wt-font-size-till-action);

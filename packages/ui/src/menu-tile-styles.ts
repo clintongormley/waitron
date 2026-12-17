@@ -51,7 +51,8 @@ export function lastOrdersStyles(owner: string): CSSResult {
 }
 
 /**
- * The menu's tiles as the till draws them, shared with the dashboard's Device home preview. A tile is a `.tile` (a `wt-button`, or a `div` where it is not a
+ * The till and the dashboard's Device home preview share the tile layout.
+ * A tile is a `.tile` (a `wt-button`, or a `div` where it is not a
  * control) holding a `.label`; `[data-painted]` fills it from `--tile-fill` and `--tile-ink`. The
  * till's counted dish tiles add their own styles for the count and the room their name keeps for it.
  */
@@ -69,8 +70,6 @@ export const menuTileStyles: CSSResult = css`
     padding-block-start: calc(var(--count-outside) + var(--count-ring));
     padding-inline-end: calc(var(--count-outside) + var(--count-ring));
     --menu-tile-height: ${menuTileHeight};
-    /* The till's side-by-side tiles are narrower than drawn, where 15 px would cut a name a tile
-       showing a count holds whole. */
     --menu-name-size: ${menuNamePhoneSize};
   }
 

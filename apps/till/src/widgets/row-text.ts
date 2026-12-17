@@ -34,7 +34,7 @@ export const quantityWidth = css`
   height: 0;
   overflow: hidden;
   visibility: hidden;
-  font-size: inherit;
+  font-size: var(--wt-font-size-lg);
   font-weight: var(--wt-font-weight-bold);
   white-space: pre-line;
   overflow-wrap: anywhere;
@@ -94,6 +94,7 @@ export const rowTextStyles = css`
   ${dotPartStyles}
   ${quantitySizerStyles}
 
+  .row-sizer::after,
   .row-qty {
     font-size: var(--wt-font-size-till-action);
     font-weight: var(--wt-font-weight-bold);

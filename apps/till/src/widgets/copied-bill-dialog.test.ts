@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 
 import { commands, page, userEvent } from "vitest/browser";
 import { slidIn } from "@waitron/ui/src/test-helpers.js";
 import type { MouseDragOptions, TouchGesture } from "@waitron/ui/src/vitest-pointer-gestures.js";
-import { en, es, type StringKey } from "../i18n/strings.js";
+import { catalogues, en, es, type StringKey } from "../i18n/strings.js";
 import { setLocale, t } from "../i18n/t.js";
 import { askIfPaid, type CopiedBill, type TillCopiedBillDialog } from "./copied-bill-dialog.js";
 import {
@@ -78,8 +78,11 @@ describe("askIfPaid", () => {
       setLocale(locale);
       const { host, one } = await ask();
       sizeActionsAsTheTill(host);
+      const label = one("[data-copied-normal]");
+      const translation = locale === "ca-ES-valencia" ? "ca-ES" : locale;
+      expect(text(label)).toBe(catalogues[translation]!["copied_bill.normal"]);
       const range = document.createRange();
-      range.selectNodeContents(one("[data-copied-normal]"));
+      range.selectNodeContents(label);
       expect(range.getClientRects()).toHaveLength(1);
     },
   );

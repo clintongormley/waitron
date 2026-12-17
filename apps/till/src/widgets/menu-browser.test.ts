@@ -3798,8 +3798,10 @@ describe("a tile's number in the New order (A797-10 D7)", () => {
       expect(reach).toBeGreaterThan(0);
       for (const [index, dish] of counted.entries()) {
         const before = uncounted[index]!;
-        if (dish.lines === 1) expect(dish.fromCentre, dish.name).toBe(0);
-        else
+        if (dish.name === "Croquettes" || dish.name === "Bravas") {
+          expect(dish.lines, dish.name).toBe(1);
+          expect(dish.fromCentre, dish.name).toBe(0);
+        } else
           expect(
             dish.firstClearEnd,
             `${dish.name}'s first line clear of the number's reach`,

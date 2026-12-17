@@ -25,7 +25,7 @@ export const tillTileSizes = css`
     }
     .grid,
     .breadcrumb {
-      --menu-name-size: var(--wt-font-size-till-action, var(--wt-text-control-font-size));
+      --menu-name-size: var(--wt-font-size-till-action);
     }
     .breadcrumb {
       --wt-action-font-size: var(--menu-name-size);
