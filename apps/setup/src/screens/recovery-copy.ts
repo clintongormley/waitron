@@ -115,7 +115,6 @@ export class SetupRecoveryCopy extends LitElement {
           this.error = fileRefused;
           this.#notifyRefusal(error);
         }
-        // A named refusal without a backup key number asks for the copy's current master key.
         if (this.cloudPointId === undefined && request.nodeRecoverySecret === this.masterKey) {
           const keyName = refusedKeyName(error);
           if (

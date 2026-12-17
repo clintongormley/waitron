@@ -367,24 +367,20 @@ describe("automatic restore", () => {
     expect(goneReady).toHaveLength(0);
   });
 
-  it("an entry cleared while it reports the chosen minute tells the page nothing is ready", async () => {
+  it("an entry cleared as the chosen minute arrives tells the page nothing is ready", async () => {
     fakeClock();
-    let chosen = false;
+    let cleared = 0;
     const answers = box();
     const prepare: Prepare = vi.fn(async (request) => {
       const answer = await answers(request);
-      chosen = answer === selected;
+      if (answer === selected) {
+        cleared += 1;
+        el.clear();
+      }
       return answer;
     });
     const el = await mount(prepare);
     const ready = events(el, "recovery-ready");
-    let cleared = 0;
-    el.addEventListener("recovery-invalid", () => {
-      if (!chosen) return;
-      chosen = false;
-      cleared += 1;
-      el.clear();
-    });
     await vi.waitFor(() => expect(timer(el)).toBe("1:32"));
     vi.advanceTimersByTime(92_000);
     await vi.waitFor(() => expect(cleared).toBe(1));

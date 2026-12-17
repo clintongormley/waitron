@@ -213,6 +213,29 @@ it("stages again after a refused staging request", async () => {
 
 const refusedStaged = (code: string, params = {}, status = 409) =>
   new Response(JSON.stringify({ error: { code, params } }), { status });
+
+it.each([
+  { params: { keyName: "Amber Hill" }, fields: [] },
+  { params: { keyName: "Amber Hill", keyNumber: 1 }, fields: ["masterKey"] },
+])(
+  "marks the file key for a named refusal only when it includes a key number $params",
+  async ({ params, fields }) => {
+    const code = "promotion.break_glass_invalid";
+    const { el, prepare } = await mounted(undefined, () => refusedStaged(code, params));
+    const marked: string[] = [];
+    el.addEventListener("preview-refusal", (event) =>
+      marked.push((event as CustomEvent).detail.field),
+    );
+    await expect(
+      prepare()({ ...request(), nodeRecoverySecret: el.masterKey }),
+    ).rejects.toMatchObject({
+      code,
+      params,
+    });
+    expect(marked).toEqual(fields);
+  },
+);
+
 const sentIds = (calls: { path: string; init: RequestInit }[]) =>
   at(calls, "/setup-api/recovery/preparation").map(
     ({ init }) => JSON.parse(init.body as string).source.stagedId as string,

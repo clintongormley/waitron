@@ -86,9 +86,6 @@ export class RecoveryHourEntry extends LitElement {
         accent-color: var(--wt-color-primary);
         flex-shrink: 0;
       }
-      .error {
-        color: var(--wt-color-danger);
-      }
       :host([restore-countdown]) [data-test="remaining"] {
         display: block;
         font-size: var(--wt-font-size-xl);
@@ -109,7 +106,6 @@ export class RecoveryHourEntry extends LitElement {
   @state() private error = false;
   #failure: unknown;
   @state() private keyError = false;
-  @state() private attempted = false;
   #generation = 0;
   #scope?: DraftScope<Draft>;
   #wait = new ClockWait<Selected>(this, () => void this.#run(true));
@@ -225,7 +221,6 @@ export class RecoveryHourEntry extends LitElement {
   clear(): void {
     this.#invalidate();
     this.draft = empty();
-    this.attempted = false;
     this.#scope?.commit(empty());
     this.#notify();
   }
@@ -256,23 +251,9 @@ export class RecoveryHourEntry extends LitElement {
           composed: true,
         }),
       );
-      return;
     }
-    this.dispatchEvent(
-      new CustomEvent("recovery-invalid", {
-        detail: {
-          invalid: this.attempted && !this.#credentials(),
-          invalidCount: this.attempted
-            ? Number(!this.context.confirmed.oldBoxGone) +
-              Number(!this.context.confirmed.soleRecovery)
-            : 0,
-        },
-        bubbles: true,
-        composed: true,
-      }),
-    );
   }
-  #credentials(): ModuleRecoveryCredentials | null {
+  readCredentials(): ModuleRecoveryCredentials | null {
     if (isPromotion(this.context)) return null;
     const key = this.context.masterKey;
     if (this.busy || !key || !ticked(this.context) || this.#wait.result?.status !== "selected")
@@ -325,11 +306,6 @@ export class RecoveryHourEntry extends LitElement {
       binding: { ...this.context.binding },
       input: structuredClone(this.#wait.result.input),
     };
-  }
-  readCredentials(): ModuleRecoveryCredentials | null {
-    this.attempted = true;
-    this.#notify();
-    return this.#credentials();
   }
   #request(context: RecoveryContext) {
     return {
@@ -432,10 +408,9 @@ export class RecoveryHourEntry extends LitElement {
       if (current()) {
         this.busy = false;
         this.sending = undefined;
-        this.#notify();
-        // A listener to that notice may have cleared this step.
-        if (ready && current())
+        if (ready)
           this.dispatchEvent(new CustomEvent("recovery-ready", { bubbles: true, composed: true }));
+        else this.#notify();
       }
     }
   }
@@ -546,19 +521,14 @@ export class RecoveryHourEntry extends LitElement {
           quiet
             ? nothing
             : html`<label
-                  ><input
-                    type="checkbox"
-                    name="recovery-details-confirmed"
-                    required
-                    aria-invalid=${this.attempted && !this.draft.detailsCorrect ? "true" : "false"}
-                    aria-describedby="details-error"
-                    .checked=${this.draft.detailsCorrect}
-                    @change=${(event: Event) => this.#edit({ detailsCorrect: (event.currentTarget as HTMLInputElement).checked })}
-                  />${words.detailsCorrect} *</label
-                >
-                <p id="details-error" class="error">
-                  ${this.attempted && !this.draft.detailsCorrect ? words.detailsCorrect : ""}
-                </p>`
+                ><input
+                  type="checkbox"
+                  name="recovery-details-confirmed"
+                  required
+                  .checked=${this.draft.detailsCorrect}
+                  @change=${(event: Event) => this.#edit({ detailsCorrect: (event.currentTarget as HTMLInputElement).checked })}
+                />${words.detailsCorrect} *</label
+              >`
         }
         ${clockHeading ? html`<h2 data-test="clock-heading" tabindex="-1">${clockHeading}</h2>` : nothing}
         ${this.#wait.renderProblem(
