@@ -1247,6 +1247,7 @@ describe("the status watcher's read alerts", () => {
       vi.mocked(api.getStreamSettings).mockRejectedValue(down);
       q(el, "[data-test=run-now]")!.click();
       await vi.waitFor(() => expect(failedPanels(el)).toEqual([`page: ${unreachable()}`]));
+      await vi.waitFor(() => expect(api.getStreamSettings).toHaveBeenCalledTimes(2));
       await flush(el);
       expect(q(el, "[data-test=run-now]")!.previousElementSibling!.textContent).toBe(
         codeMessage("backup.run_in_progress"),
@@ -1255,8 +1256,37 @@ describe("the status watcher's read alerts", () => {
       vi.mocked(api.getStreamSettings).mockResolvedValue(SETTINGS_OFF);
       groupRetry(el)!.click();
       await vi.waitFor(() => expect(failedPanels(el)).toEqual([]));
+      expect(api.getStreamSettings).toHaveBeenCalledTimes(3);
       expect(api.runBackupNow).toHaveBeenCalledOnce();
       expect(alertText(el)).toBe(codeMessage("backup.run_in_progress"));
+    });
+
+    it("keeps the settings under their own failed refresh notices when the box answers", async () => {
+      const { el, api } = await mountReads({}, ENABLED);
+      const rejected = { code: "server.internal" };
+      vi.mocked(api.getBackupStatus).mockRejectedValueOnce(rejected);
+      vi.mocked(api.getStreamSettings).mockRejectedValueOnce(rejected);
+      api.liveData.invalidate([{ type: "backup_status" }]);
+      await vi.waitFor(() =>
+        expect(failedPanels(el)).toEqual([
+          `status: ${t("backup.status_load_error")}`,
+          `stream: ${t("stream.settings_load_error")}`,
+        ]),
+      );
+      expect(q(el, ".read-failed")!.nextElementSibling).toBe(q(el, ".recovery-pack"));
+      expect(q(el, "[data-test=edit-settings]")).not.toBeNull();
+      expect(
+        panelOf(el)
+          .querySelector("h2")!
+          .nextElementSibling!.querySelector("[data-first-read-failed]"),
+      ).not.toBeNull();
+      expect(panelOf(el).querySelector("wt-input")).not.toBeNull();
+      q(el, "[data-first-read-retry]")!.click();
+      await vi.waitFor(() =>
+        expect(failedPanels(el)).toEqual([`stream: ${t("stream.settings_load_error")}`]),
+      );
+      panelOf(el).querySelector<HTMLElement>("[data-first-read-retry]")!.click();
+      await vi.waitFor(() => expect(failedPanels(el)).toEqual([]));
     });
 
     it("puts the status's lone unreachable read in the panel at the top, keeps the bucket copy's own failure apart, and Try again reads only the status", async () => {

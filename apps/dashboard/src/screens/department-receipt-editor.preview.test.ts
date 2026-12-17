@@ -78,7 +78,7 @@ it("an unchanged live snapshot leaves an in-flight preview current and does not 
   await new Promise<void>((resolve) => setTimeout(resolve, PREVIEW_DELAY_MS + 50));
   expect(api.previewReceiptDraft).toHaveBeenCalledTimes(1);
 });
-it("keeps the last paper when the newest preview refuses, then recovers without clearing a save refusal", async () => {
+it("keeps the last paper when the newest preview refuses, then recovers on the next edit", async () => {
   const { el, api } = await mountReceiptEditor();
   await expect.poll(() => receiptRoot(el).querySelector(".paper")?.textContent).toContain("Sample");
   api.previewReceiptDraft.mockRejectedValueOnce({ code: "server.internal" });
