@@ -1869,7 +1869,10 @@ describe("till-app: Pay for items by card reader, after no answer, and at the Co
   it("a card still pending on a printed bill moves to the reopened bill, its outcome unknown there", async () => {
     let paid = false;
     // The draft fixture serves wo-5, so it stands for the reopened bill.
-    const reopened = balanceOf({ workingOrderId: "wo-5" });
+    const reopened = balanceOf({
+      workingOrderId: "wo-5",
+      beingPaidOn: { billId: "wo-9", billNumber: 3 },
+    });
     const { el } = await mountApp({
       getTill: vi.fn().mockResolvedValue({
         ...till,
@@ -1915,6 +1918,9 @@ describe("till-app: Pay for items by card reader, after no answer, and at the Co
 
     expect(text(inDialog(el, "[data-no-answer]"))).toBe("No answer yet");
     expect(text(inDialog(el, "[data-check-pending]")!.closest("li"))).toContain(money("30.00"));
+    expect(text(inDialog(el, "[data-check-pending]")!.closest("li")!.querySelector("p"))).toContain(
+      `Bill 3 · ${t("bill_pay.amount")} ${money("30.00")}`,
+    );
     expect(tableOrder(el).orderId).toBe("wo-5");
     expect(text(tableOrder(el).shadowRoot!.querySelector("[data-bill-gone]"))).toBe(
       creditedNotice("Bill 2"),
@@ -2399,6 +2405,7 @@ describe("till-app: Pay for items by card reader, after no answer, and at the Co
 
   it("a card still pending on a handheld is read on its own bill until it is taken", async () => {
     const timeout = onWo9("timeout", "pending", { reserved: "30.00", outstanding: "0.00" });
+    timeout.sourceBalance = balanceOf({ beingPaidOn: { billId: "wo-9", billNumber: 2 } });
     const pendingOn9 = { ...timeout.payment.balance, payments: [timeout.payment.payment] };
     const getBillBalance = vi.fn(async (billId: string) =>
       billId === "wo-9" ? pendingOn9 : balanceOf(),
@@ -2447,6 +2454,9 @@ describe("till-app: Pay for items by card reader, after no answer, and at the Co
     await vi.waitFor(() => expect(inDialog(el, "[data-check-pending]")).not.toBeNull());
     await flush(el);
     expect(dialog(el)!.balance?.workingOrderId).toBe("wo-4");
+    expect(text(inDialog(el, "[data-check-pending]")!.closest("li")!.querySelector("p"))).toContain(
+      `Bill 2 · ${t("bill_pay.amount")} ${money("30.00")}`,
+    );
     await press(el, "[data-check-pending]");
     expect(api.checkBillReaderPayment).toHaveBeenCalledWith("wo-9", "sub-1", expect.anything());
     expect(api.payForItems).toHaveBeenCalledOnce();

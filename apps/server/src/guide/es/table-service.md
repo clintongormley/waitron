@@ -1933,7 +1933,8 @@ Si el lector o el servidor no responde, pulsa **Comprobar de nuevo** en el pago 
 **Buscar cuenta o ticket**. La caja consulta el pago original sin volver a cobrar la tarjeta.
 Si la tarjeta cubre todo lo que queda por pagar, **Efectivo** y **Otro datáfono** siguen en
 gris mientras esperas. Si un pago de 40 € aparece **Sin respuesta aún** en una cuenta de 120 €, puedes cobrar
-los otros 80 € con tarjeta, en efectivo o con otro datáfono.
+los otros 80 € con tarjeta, en efectivo o con otro datáfono. Si elegiste platos para una cuenta
+aparte, comprueba el número de cuenta junto al importe antes de cobrar el resto.
 
 Si el cliente cambia de idea mientras el lector espera la tarjeta, prueba **Cancelar cobro**.
 Si la caja te pide que canceles en el lector, hazlo allí. Espera a que la caja confirme que no se
