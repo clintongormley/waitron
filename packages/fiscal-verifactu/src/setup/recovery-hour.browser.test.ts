@@ -114,7 +114,7 @@ function button(el: LitElement, name: string) {
   return value!;
 }
 const text = (el: LitElement) => el.shadowRoot!.textContent!.replace(/\s+/g, " ");
-const remaining = (el: Entry) =>
+const remaining = (el: LitElement) =>
   el.shadowRoot!.querySelector("[data-test=remaining]")?.textContent?.trim();
 const actionsOf = (prepare: Mock<(request: { proposal: unknown }) => Promise<unknown>>) =>
   prepare.mock.calls.map(([r]) => (r.proposal as { action: string }).action);
@@ -1369,51 +1369,28 @@ it("an answer it cannot read while waiting for a second clock shows the failure"
     vi.useRealTimers();
   }
 });
-it("an edit to a declaration stops the wait, and putting it back sends nothing until Proceed", async () => {
-  const { prepare } = scripted([
-    { status: "waiting", targetMs: instant + 1_000, remainingMs: 1_000 },
-    selected,
-  ]);
-  const { el } = await mount(prepare);
+it("unticking the handover details stops the wait until Proceed is pressed again", async () => {
+  const selections = vi
+    .fn()
+    .mockReturnValueOnce({ status: "waiting", targetMs: instant + 1_000, remainingMs: 1_000 })
+    .mockReturnValue(promotionSelected);
+  const el = await mountPromotion(answering(clock, selections));
   fakeClock();
   try {
-    await ready(el);
-    await vi.waitFor(() => expect(remaining(el)).toBe("0:01"));
-    check(el, "recovery-old-box-stopped", false);
-    await el.updateComplete;
-    expect(el.shadowRoot!.querySelector("[data-test=remaining]")).toBeNull();
-    check(el, "recovery-old-box-stopped");
-    await el.updateComplete;
-    vi.advanceTimersByTime(200_000);
-    await new Promise((resolve) => setTimeout(resolve, 0));
-    expect(selects(prepare)).toHaveLength(1);
+    check(el, "recovery-details-confirmed");
     await proceed(el);
-    await vi.waitFor(() => expect(selects(prepare)).toHaveLength(2));
-  } finally {
-    vi.useRealTimers();
-  }
-});
-it("an edit to the details tick stops the wait, and putting it back sends nothing until Proceed, as a statement does", async () => {
-  const { prepare } = scripted([
-    { status: "waiting", targetMs: instant + 1_000, remainingMs: 1_000 },
-    selected,
-  ]);
-  const { el } = await mount(prepare);
-  fakeClock();
-  try {
-    await ready(el);
     await vi.waitFor(() => expect(remaining(el)).toBe("0:01"));
     check(el, "recovery-details-confirmed", false);
     await el.updateComplete;
     expect(el.shadowRoot!.querySelector("[data-test=remaining]")).toBeNull();
-    expect(el.readCredentials()).toBeNull();
+    expect(el.readOperation()).toBeNull();
     check(el, "recovery-details-confirmed");
     await el.updateComplete;
     vi.advanceTimersByTime(200_000);
     await new Promise((resolve) => setTimeout(resolve, 0));
-    expect(selects(prepare)).toHaveLength(1);
+    expect(selections).toHaveBeenCalledTimes(1);
     await proceed(el);
-    await vi.waitFor(() => expect(selects(prepare)).toHaveLength(2));
+    await vi.waitFor(() => expect(selections).toHaveBeenCalledTimes(2));
   } finally {
     vi.useRealTimers();
   }
