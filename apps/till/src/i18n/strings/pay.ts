@@ -313,7 +313,6 @@ export const catalanPay = {
   "equipment.scan_or": "o",
   "equipment.receipt": "Impressora de tiquets",
   "equipment.scan_qr": "Escaneja el codi QR",
-  "equipment.show_list": "Mostra la llista",
   "equipment.switched_off": "{item} està desactivat",
   "equipment.take": "Agafa’l",
   "equipment.take_question": "Vols agafar {item} de {device}?",

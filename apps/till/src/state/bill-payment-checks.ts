@@ -93,7 +93,6 @@ export class BillPaymentChecks {
   refusedUnsent(open: BillPaying): boolean {
     if (open.surface !== "table" || !this.host.unsentOnScreen(open.billId)) return false;
     const refusal = refusalOf({ code: "bill.unsent_dishes", billId: open.billId }, false);
-    refusal.billLabel = this.host.paymentBillLabel(open.billId);
     this.unsentSaid = refusal;
     this.billPaying = { ...open, refusal, busy: false };
     return true;
@@ -297,7 +296,7 @@ export class BillPaymentChecks {
     )
       refusal.code = "network";
     if (asked.pay.method === "card" && asked.card?.entry === "manual") refusal.manualCard = true;
-    if (refusal.unsent !== undefined)
+    if (refusal.unsent !== undefined && refusal.unsent.billId !== now.billId)
       refusal.billLabel = this.host.paymentBillLabel(refusal.unsent.billId);
     const { preview } = error as { preview?: unknown };
     // A send that may have been recorded arrives here as `not_checked`, so this is a first send.

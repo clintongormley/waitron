@@ -3635,7 +3635,7 @@ describe("till-app: A803 quiet Pay follows the dishes on the screen and leaves a
     await press(el, "[data-pay-confirm]");
 
     expect(sent().length).toBe(sends);
-    expect(inDialog(el, "wt-form-actions")!.error).toBe(`4 · Bill 1. ${t("bill_pay.unsent")}`);
+    expect(inDialog(el, "wt-form-actions")!.error).toBe(t("bill_pay.unsent"));
     expect(api.recordSale).not.toHaveBeenCalled();
   });
 
@@ -3660,7 +3660,7 @@ describe("till-app: A803 quiet Pay follows the dishes on the screen and leaves a
       await press(el, "[data-pay-continue]");
 
       expect(vi.mocked(api.previewBillPayment).mock.calls.length).toBe(previews);
-      expect(inDialog(el, "wt-form-actions")!.error).toBe(`4 · Bill 1. ${t("bill_pay.unsent")}`);
+      expect(inDialog(el, "wt-form-actions")!.error).toBe(t("bill_pay.unsent"));
     },
   );
 
@@ -3746,7 +3746,7 @@ describe("till-app: A803 quiet Pay follows the dishes on the screen and leaves a
 
       expect(vi.mocked(api.previewBillPayment).mock.calls.length).toBe(previews);
       expect(api.takeBillPayment).not.toHaveBeenCalled();
-      expect(inDialog(el, "wt-form-actions")!.error).toBe(`4 · Bill 1. ${t("bill_pay.unsent")}`);
+      expect(inDialog(el, "wt-form-actions")!.error).toBe(t("bill_pay.unsent"));
     },
   );
 
@@ -3774,7 +3774,7 @@ describe("till-app: A803 quiet Pay follows the dishes on the screen and leaves a
     await press(el, "[data-pay-continue]");
 
     expect(vi.mocked(api.previewBillPayment).mock.calls.length).toBe(previews);
-    expect(inDialog(el, "wt-form-actions")!.error).toBe(`4 · Bill 1. ${t("bill_pay.unsent")}`);
+    expect(inDialog(el, "wt-form-actions")!.error).toBe(t("bill_pay.unsent"));
   });
 
   it("starts no preview while only another person's draft holds dishes", async () => {
@@ -3791,13 +3791,13 @@ describe("till-app: A803 quiet Pay follows the dishes on the screen and leaves a
     await press(el, "[data-pay-continue]");
 
     expect(vi.mocked(api.previewBillPayment).mock.calls.length).toBe(previews);
-    expect(inDialog(el, "wt-form-actions")!.error).toBe(`4 · Bill 1. ${t("bill_pay.unsent")}`);
+    expect(inDialog(el, "wt-form-actions")!.error).toBe(t("bill_pay.unsent"));
   });
 
   it("takes down the dialog's unsent sentence once another person's dishes are read away", async () => {
     const el = await dialogThenDraft(["p2", "Luis"]);
     await press(el, "[data-pay-continue]");
-    expect(inDialog(el, "wt-form-actions")!.error).toBe(`4 · Bill 1. ${t("bill_pay.unsent")}`);
+    expect(inDialog(el, "wt-form-actions")!.error).toBe(t("bill_pay.unsent"));
 
     drafts.drafts.splice(0);
     window.dispatchEvent(new Event("focus"));
@@ -11107,6 +11107,21 @@ describe("A773 unsent-dish payment refusal", () => {
     ],
   };
 
+  it("names the other bill when its dishes prevent payment", async () => {
+    const { el } = await mountApp({
+      getPartyBills: vi
+        .fn()
+        .mockResolvedValue([billOf(), billOf({ workingOrderId: "wo-5", billNumber: 2 })]),
+      previewBillPayment: vi.fn().mockRejectedValue({ ...refused, billId: "wo-5" }),
+    });
+    await openTable(el);
+    await openDialog(el, "contribution");
+    await type(el, "amount", "40.00");
+    await type(el, "tendered", "40.00");
+    await press(el, "[data-pay-continue]");
+    expect(inDialog(el, "wt-form-actions")!.error).toBe(`4 · Bill 2. ${t("bill_pay.unsent")}`);
+  });
+
   it.each(["preview", "take"])(
     "keeps the shown bill and approved simple refusal after %s refuses",
     async (stage) => {
@@ -11123,7 +11138,7 @@ describe("A773 unsent-dish payment refusal", () => {
       expect(api.takeBillPayment).toHaveBeenCalledTimes(stage === "take" ? 1 : 0);
 
       const error = inDialog(el, "wt-form-actions")!.error;
-      expect(error).toBe("4 · Bill 1. This bill cannot be paid while it has unsent dishes.");
+      expect(error).toBe("This bill cannot be paid while it has unsent dishes.");
       expect(dialog(el)!.shadowRoot!.querySelector("chef")).toBeNull();
       expect(tableOrder(el)).toBe(order);
       expect(order.orderId).toBe("wo-4");
@@ -11154,7 +11169,7 @@ it("A773 keeps the approved refusal when the refused payment's follow-up balance
   await press(el, "[data-pay-continue]");
   await expect
     .poll(() => inDialog(el, "wt-form-actions")?.error)
-    .toBe("4 · Bill 1. This bill cannot be paid while it has unsent dishes.");
+    .toBe("This bill cannot be paid while it has unsent dishes.");
 });
 
 describe("till-app: switching bills reads the balance of the bill now shown", () => {

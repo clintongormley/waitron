@@ -310,7 +310,6 @@ export const galicianPay = {
   "equipment.nfc_allow": "Permite o NFC",
   "equipment.receipt": "Impresora de tíckets",
   "equipment.scan_qr": "Escanea o código QR",
-  "equipment.show_list": "Mostra a lista",
   "equipment.switched_off": "{item} está apagado",
   "equipment.take": "Colle o equipamento",
   "equipment.take_question": "Coller {item} de {device}?",

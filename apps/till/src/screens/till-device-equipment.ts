@@ -241,7 +241,7 @@ export class TillDeviceEquipment {
       this.callbacks.setNfcNotice({
         message: t("equipment.scan_not_available"),
         tone: "error",
-        toList: true,
+        scanUnavailable: true,
       });
       return;
     }

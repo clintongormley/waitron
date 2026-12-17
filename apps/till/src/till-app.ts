@@ -2005,7 +2005,7 @@ export class TillApp extends LitElement {
   }
   #errorKey?: CounterError;
   readonly #refusals = new RefusalBox(this, () => {
-    const closedTag = this.nfcNotice?.toList === true && !this.#paySheetOpen();
+    const closedTag = this.nfcNotice?.scanUnavailable === true && !this.#paySheetOpen();
     const remembered = this.errorKey !== undefined;
     if (closedTag) this.nfcNotice = null;
     if (closedTag && !remembered) return false;
@@ -2083,7 +2083,7 @@ export class TillApp extends LitElement {
     setDeviceEquipment: (value) => (this.deviceEquipment = value),
     equipmentOpen: () => this.equipmentOpen,
     setEquipmentOpen: (value) => {
-      if (value && !this.#paySheetOpen() && this.nfcNotice?.toList) this.nfcNotice = null;
+      if (value && !this.#paySheetOpen() && this.nfcNotice?.scanUnavailable) this.nfcNotice = null;
       this.equipmentOpen = value;
     },
     setEquipmentError: (value) => (this.equipmentError = value),
@@ -8794,7 +8794,7 @@ export class TillApp extends LitElement {
           : undefined,
         this.checkTimeOffered,
       );
-    const nfcRefused = this.nfcNotice?.toList === true && !this.#paySheetOpen();
+    const nfcRefused = this.nfcNotice?.scanUnavailable === true && !this.#paySheetOpen();
     const pageError = pageRefusal(this.errorKey, this.#noBoxSpeaks(), nfcRefused);
     const covered = this.drill !== undefined && this.drill.kind !== "table-order";
     const access = this.#ownTime.accessRefusal();
@@ -8820,7 +8820,7 @@ export class TillApp extends LitElement {
       <div
         class="app"
         @counter-new-order=${() => {
-          if (this.nfcNotice?.toList) this.nfcNotice = null;
+          if (this.nfcNotice?.scanUnavailable) this.nfcNotice = null;
         }}
         @open-problem-report=${(event: CustomEvent<{ opener: HTMLElement }>) => {
           event.stopPropagation();

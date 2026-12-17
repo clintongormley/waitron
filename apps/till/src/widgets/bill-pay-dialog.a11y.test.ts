@@ -1256,13 +1256,15 @@ describe.each(["light", "dark"] as const)("till-bill-pay-dialog a11y (%s theme)"
     return mounted;
   }
 
-  it("has no violations refusing a sticker this device cannot use, with Show the list", async () => {
+  it("has no violations refusing a sticker this device cannot use", async () => {
     const { el, host } = await mount({
       quiet: true,
       way: "whole",
-      notice: { message: t("equipment.scan_not_available"), tone: "error", toList: true },
+      notice: { message: t("equipment.scan_not_available"), tone: "error" },
     });
-    expect(el.shadowRoot!.querySelector("[data-pay-notice] [data-pay-notice-list]")).not.toBeNull();
+    expect(el.shadowRoot!.querySelector("[data-pay-notice]")?.textContent?.trim()).toBe(
+      t("equipment.scan_not_available"),
+    );
     await expectNoA11yViolations(host);
   });
 

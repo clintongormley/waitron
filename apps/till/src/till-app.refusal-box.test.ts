@@ -794,7 +794,7 @@ describe("A1976 a refusal goes at the person's next change to a dish", () => {
       nfcNotice: {
         message: "Old tag",
         tone: "error",
-        toList: true,
+        scanUnavailable: true,
       },
     });
     await flush(el);
@@ -812,7 +812,7 @@ describe("A1976 a refusal goes at the person's next change to a dish", () => {
       nfcNotice: {
         message: "Old tag",
         tone: "error",
-        toList: true,
+        scanUnavailable: true,
       },
     });
     await flush(el);
