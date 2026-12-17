@@ -63,7 +63,7 @@ async function mount(
   const reads: { path: string; passive: string | null }[] = [];
   let lookupFailure = options.lookupFailure ?? false;
   let failRead = false;
-  let failDay = false;
+  let failDay: boolean | string = false;
   let failWrite: string | null = null;
   let refusalField: string | undefined;
   let receipt: unknown = null;
@@ -111,6 +111,8 @@ async function mount(
         if (receiptFails) throw new Error("offline");
         return Response.json(receipt);
       }
+      if (typeof failDay === "string" && path.includes("/day?"))
+        return Response.json({ error: { code: failDay } }, { status: 403 });
       if (failDay && path.includes("/day?")) throw new Error("offline");
       if (failRead && !path.endsWith("lookups")) throw new Error("offline");
       if (path.endsWith("lookups")) {
@@ -164,7 +166,7 @@ async function mount(
     failLookups: () => {
       lookupFailure = true;
     },
-    failDay: (value = true) => {
+    failDay: (value: boolean | string = true) => {
       failDay = value;
     },
     refuse: (code: string | null, field?: string) => {
@@ -558,6 +560,37 @@ it("retries just the day when Edit cannot load a request", async () => {
   expect(retry()).toBeNull();
 });
 
+it("retries a failed request link with the same request selected", async () => {
+  atApprovalList();
+  const m = await mount();
+  m.failDay();
+  const address = "/time-corrections/person/worker/day/2026-10-14/request/request-1";
+  history.pushState(null, "", address);
+  window.dispatchEvent(new PopStateEvent("popstate"));
+  const retry = () => m.root.querySelector<HTMLElement>("[data-first-read-retry]");
+  await expect.poll(retry).not.toBeNull();
+  expect(location.pathname).toBe("/time-corrections");
+  m.failDay(false);
+  await userEvent.click(retry()!);
+  const editor = m.root.querySelector("workforce-attendance-correction-dialog")!;
+  await expect.poll(() => editor.managerDay?.item?.id).toBe("request-1");
+  expect(location.pathname).toBe(address);
+});
+
+it("opens the selected request at its own address after a day link failed", async () => {
+  atApprovalList();
+  const m = await mount();
+  m.failDay();
+  history.pushState(null, "", "/time-corrections/person/worker/day/2026-10-10");
+  window.dispatchEvent(new PopStateEvent("popstate"));
+  await expect.poll(() => m.root.querySelector("[data-first-read-retry]")).not.toBeNull();
+  m.failDay(false);
+  await openEditor(m);
+  expect(location.pathname).toBe(
+    "/time-corrections/person/worker/day/2026-10-14/request/request-1",
+  );
+});
+
 it("offers one retry when the queue also loses contact during Edit", async () => {
   atApprovalList();
   const m = await mount({ live: true });
@@ -567,12 +600,21 @@ it("offers one retry when the queue also loses contact during Edit", async () =>
   m.liveData!.invalidate([{ type: "time_entries" }]);
   await expect.poll(() => m.view.querySelector("[data-first-read-retry]")).not.toBeNull();
   expect(m.root.querySelector("[data-first-read-retry]")).toBeNull();
+  expect(m.root.querySelector(".screen")!.textContent).not.toContain("false");
   m.failReads(false);
   await press(m.view, "Try again");
   await expect
     .poll(() => m.root.querySelector("workforce-attendance-correction-dialog")!.open)
     .toBe(true);
   expect(m.queue.readError).toBe("");
+});
+
+it("shows a refused day read without offering a retry", async () => {
+  const m = await mount();
+  m.failDay("authorization.not_permitted");
+  await press(m.view, "Edit");
+  await expect.poll(() => rowMessage(m)).toBe(codeMessage("authorization.not_permitted"));
+  expect(m.root.querySelector("[data-first-read-retry]")).toBeNull();
 });
 
 it("a day for the wrong person is refused without opening its editor", async () => {
@@ -585,6 +627,7 @@ it("a day for the wrong person is refused without opening its editor", async () 
   await expect
     .poll(() => m.root.querySelector("h1 + .first-read-notice [role=alert]")?.textContent)
     .toBeTruthy();
+  expect(m.root.querySelector("[data-first-read-retry]")).not.toBeNull();
   expect(m.queue.readError).toBe("");
   expect(m.root.querySelector("workforce-attendance-correction-dialog")!.open).toBe(false);
   expect(location.pathname).toBe("/time-corrections");
@@ -780,6 +823,15 @@ it("a refusal survives a later successful passive read", async () => {
     .poll(() => m.reads.filter((r) => r.path.endsWith("/queue")).length)
     .toBeGreaterThan(count);
   expect(rowMessage(m)).toBe(message);
+  m.failReads();
+  m.liveData!.invalidate([{ type: "time_entries" }]);
+  await expect.poll(() => m.view.querySelector("[data-first-read-retry]")).not.toBeNull();
+  m.failReads(false);
+  await press(m.view, "Try again");
+  await expect.poll(() => m.queue.readError).toBe("");
+  expect(rowMessage(m)).toBe(message);
+  m.queue.querySelector("wt-banner")!.dispatchEvent(new CustomEvent("wt-close"));
+  await expect.poll(() => rowMessage(m)).toBe("");
 });
 
 it.each([
@@ -1000,6 +1052,16 @@ const approveAll = (m: Mounted) =>
   m.view.querySelector<HTMLElement & { disabled: boolean }>("[data-approve-all]")!;
 const queueReads = (m: Mounted) => m.reads.filter((read) => read.path.endsWith("/queue")).length;
 const settled = () => new Promise<void>((resolve) => setTimeout(resolve, 100));
+
+it("offers retry when the finished day loads but checking the queue fails", async () => {
+  const m = await mount({ items: [], finishedDays: [finishedDay] });
+  const check = deferred<unknown>();
+  m.hold("/queue", check.promise);
+  await userEvent.click(m.view.querySelector<HTMLElement>("[data-edit-day]")!);
+  await expect.poll(() => m.reads.filter((r) => r.path.endsWith("/queue")).length).toBe(2);
+  check.reject(new Error("offline"));
+  await expect.poll(() => m.root.querySelector("[data-first-read-retry]")).not.toBeNull();
+});
 
 it("a finished day whose read fails says so as the opening's failure and leaves Approve all sending", async () => {
   const m = await mount({ live: true, items: [], finishedDays: [finishedDay] });

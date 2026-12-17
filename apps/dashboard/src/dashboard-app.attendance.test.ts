@@ -772,6 +772,7 @@ it("opens the To approve list without a refusal when leaving a Staff person", as
   await finishedLink(root);
   expect(location.pathname).toBe("/time-corrections");
   expect(root.querySelector("workforce-hours-approval-queue")!.actionError).toBe("");
+  expect(root.querySelector('[slot="row-refusal"]')).toBeNull();
 });
 
 it("keeps the editor closed when Back leaves a Finished day before its read returns", async () => {

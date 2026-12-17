@@ -770,5 +770,10 @@ describe("approvals-screen — loading and failed loads", () => {
     await pressTryAgain(el, "absences-read-error");
     await vi.waitFor(() => expect(panelCount(el)).toBe(0));
     expect(errorText(el)).toBe(refusal);
+    el.shadowRoot!.querySelector(".list-refusal > wt-banner")!.dispatchEvent(
+      new CustomEvent("wt-close"),
+    );
+    await flush(el);
+    expect(errorText(el)).toBeUndefined();
   });
 });

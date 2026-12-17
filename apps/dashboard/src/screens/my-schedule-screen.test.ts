@@ -329,6 +329,9 @@ describe("my-schedule-screen", () => {
     );
     expect(banner?.message ?? "").toContain("Ese cambio de turno ya no se puede aceptar");
     expect(banner?.message ?? "").not.toContain("swap.not_acceptable");
+    banner!.dispatchEvent(new CustomEvent("wt-close"));
+    await flush(el);
+    expect(banner!.isConnected).toBe(false);
     el.shadowRoot!.querySelector<HTMLElement>("[data-test=accept-sw-offered]")!.click();
     await flush(el);
     expect(api.acceptSwap).toHaveBeenCalledTimes(2);

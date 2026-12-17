@@ -4,7 +4,7 @@ import {
   dashboardReadNoticeStyles,
 } from "../widgets/dashboard-read-notice.js";
 import { isCalendarDate, subscribeLocalDay } from "@waitron/shared";
-import { LitElement, css, html, type PropertyValues } from "lit";
+import { LitElement, css, html, nothing, type PropertyValues } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import {
   panelReadFailure,
@@ -302,7 +302,7 @@ export class HoursApprovalScreen extends LitElement {
   async #edit(
     personId: string,
     date: string,
-    source: "picker" | "finished" | "address" | "request",
+    source: "picker" | "finished" | "address" | "retry-address" | "request",
     item?: CorrectionItem,
     requestId = item?.id ?? null,
   ): Promise<void> {
@@ -325,7 +325,8 @@ export class HoursApprovalScreen extends LitElement {
     const viewerId = this.lookups.viewer.personId;
     let view: AttendanceDayView | null = null;
     let failedEdit: typeof this.failedEdit;
-    const retry = () => this.#edit(personId, date, source, item, requestId);
+    const retry = () =>
+      this.#edit(personId, date, source === "address" ? "retry-address" : source, item, requestId);
     let refusal: string | null = null;
     try {
       await this.#dayQueries.watch("day", this.#api!.dayQuery(personId, date), (value) => {
@@ -357,7 +358,7 @@ export class HoursApprovalScreen extends LitElement {
       ? read?.items.find(({ id, status }) => id === item.id && status === item.status)
       : undefined;
     if (read && item && !current) refusal = "attendance.state_changed";
-    if (read && source === "address" && requestId !== null) {
+    if (read && (source === "address" || source === "retry-address") && requestId !== null) {
       const result = dayAddressRequest(read.items, requestId, viewerId);
       if ("refusal" in result) refusal = result.refusal;
       else current = result.item;
@@ -365,6 +366,7 @@ export class HoursApprovalScreen extends LitElement {
     if (refusal !== null) {
       this.#dayQueries.release("day");
       if (failedEdit) {
+        if (source === "address") this.#clearDay(day);
         this.failedEdit = failedEdit;
         return;
       }
@@ -463,7 +465,7 @@ export class HoursApprovalScreen extends LitElement {
     );
     const screen = html`<div class="screen" ?hidden=${editor.open}>
       <h1>${t("attendance.queue_heading")}</h1>
-      ${!failed && this.failedEdit && dashboardReadNotice(this.failedEdit.error, this.failedEdit.retry, t("attendance.corrections_load_failed"), disabled)}
+      ${failed || !this.failedEdit ? nothing : dashboardReadNotice(this.failedEdit.error, this.failedEdit.retry, t("attendance.corrections_load_failed"), disabled)}
       <div class="chooser">
         ${editor.picker({
           personId: this.personId,
