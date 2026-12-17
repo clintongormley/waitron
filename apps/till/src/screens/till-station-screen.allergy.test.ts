@@ -94,6 +94,7 @@ describe("A669 boards acknowledgement", () => {
     reading.items[0]!.items[0]!.allergy = {
       ...allergyBlock,
       allergens: { nuts: { kinds: ["almonds"] }, gluten: { kinds: ["wheat"] } },
+      sentAnyway: true,
       clashes: { nuts: { kinds: ["almonds"] } },
     };
     const { el } = await mount(false, { getStationQueue: async () => reading }, "gl-ES");
@@ -103,13 +104,13 @@ describe("A669 boards acknowledgement", () => {
     const nuts = allergenLabel("nuts", { kinds: ["almonds"] }, "gl-ES");
     const cereal = allergenLabel("gluten", { kinds: ["wheat"] }, "gl-ES");
     expect(warning.firstElementChild!.textContent).toBe(
-      fill(galicianKitchen["kitchen_allergy.line"], {
-        who: allergyBlock.who,
-        allergens: `${nuts} e ${cereal}`,
-      }),
+      fill(t("allergy.for_guest"), { who: allergyBlock.who }),
+    );
+    expect(warning.children[1]!.textContent).toBe(
+      `${t("allergy.allergies_label")} ${nuts} e ${cereal}`,
     );
     expect(warning.querySelector(".kitchen-allergy-clash")!.textContent).toBe(
-      fill(galicianKitchen["kitchen_allergy.clash"], { allergens: nuts }),
+      galicianKitchen["kitchen_allergy.clash"],
     );
   });
 
@@ -121,21 +122,20 @@ describe("A669 boards acknowledgement", () => {
     snapshotWithNuts.items[0]!.items[0]!.allergy = {
       ...allergyBlock,
       allergens: { nuts: { kinds: ["almonds"] }, gluten: { kinds: ["wheat"] } },
+      sentAnyway: true,
       clashes: { nuts: { kinds: ["almonds"] } },
     };
     const { el } = await mount(false, { getStationQueue: async () => snapshotWithNuts }, language);
     const root = queue(el).shadowRoot!;
     const warning = root.querySelector('[data-item="ticked"] [data-kitchen-allergy]')!;
     expect(warning.firstElementChild!.textContent).toBe(
-      fill(catalanKitchen["kitchen_allergy.line"], {
-        who: allergyBlock.who,
-        allergens: `${nuts} i Cereals que continguin gluten (Blat)`,
-      }),
+      fill(t("allergy.for_guest"), { who: allergyBlock.who }),
+    );
+    expect(warning.children[1]!.textContent).toBe(
+      `${t("allergy.allergies_label")} ${nuts} i Cereals que continguin gluten (Blat)`,
     );
     const clash = ".kitchen-allergy-clash";
-    expect(warning.querySelector(clash)!.textContent).toBe(
-      fill(catalanKitchen["kitchen_allergy.clash"], { allergens: nuts }),
-    );
+    expect(warning.querySelector(clash)!.textContent).toBe(catalanKitchen["kitchen_allergy.clash"]);
     const corrected = root.querySelector("[data-notice] [data-kitchen-allergy]")!;
     expect(corrected.querySelector(clash)).toBeNull();
   });

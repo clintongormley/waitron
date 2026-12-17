@@ -1,12 +1,6 @@
 import type { AllergyDish, AllergyGuestInput } from "@waitron/module";
-import type { ProductAllergens as AllergenMap } from "@waitron/shared";
+import { allergyClashes, type ProductAllergens as AllergenMap } from "@waitron/shared";
 import { mergeAllergenMaps } from "@waitron/menu/src/derivation.js";
-
-export function allergyClashes(allergens: AllergenMap | null, avoids: AllergenMap): string[] {
-  return Object.keys(allergens ?? {})
-    .filter((code) => Object.hasOwn(avoids, code))
-    .sort();
-}
 
 export function allergensWithExtras(
   own: AllergenMap | null,
@@ -25,8 +19,9 @@ export function dishAllergyClash(
 ) {
   const allergens = allergensWithExtras(dish.allergens, dish.extras);
   const matches = (owner ? [owner] : guests).flatMap((guest) => {
-    const codes = allergyClashes(allergens, guest.allergens);
-    return codes.length ? [{ guest, codes }] : [];
+    const overlap = allergyClashes(allergens, guest.allergens);
+    const codes = Object.keys(overlap);
+    return codes.length ? [{ guest, codes, overlap }] : [];
   });
   if (!matches.length) return [];
   const codes = [...new Set(matches.flatMap((match) => match.codes))].sort();

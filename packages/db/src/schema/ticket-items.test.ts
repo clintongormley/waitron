@@ -150,6 +150,21 @@ describe("ticket_items schema (columns + per-line unique + cascade)", () => {
     expect(engineErrorMessage(error)).toContain("ticket_items_allergy_frozen_ck");
   });
 
+  it("keeps a shared dish warning when the kitchen copy is cleared", async () => {
+    const { lineId } = await seedOrderLine(nodeA, productA);
+    const id = await seedTicket(lineId, stationA);
+    const original = JSON.stringify({
+      forTable: true,
+      guests: [{ who: "May", clashes: { milk: {} }, labels: { en: ["Milk"], es: ["Milk"] } }],
+    });
+    suite.db.run(sql`update ticket_items set allergy_frozen = 1, allergy_original = ${original},
+      allergy_current = ${original} where id = ${id}`);
+    suite.db.run(sql`update ticket_items set allergy_current = null where id = ${id}`);
+    expect(suite.db.all(sql`select allergy_original from ticket_items where id = ${id}`)).toEqual([
+      { allergy_original: original },
+    ]);
+  });
+
   it("stores a frozen ticket with no block", async () => {
     const { lineId } = await seedOrderLine(nodeA, productA);
     const id = await seedTicket(lineId, stationA);

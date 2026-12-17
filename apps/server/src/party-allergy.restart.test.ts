@@ -356,6 +356,7 @@ describe("A669 submit HTTP assignments", () => {
                     ? { kind: "submitted", groupIndex: 0, lineIndex: 0 }
                     : { kind: "draft", id: draft.lines[0]!.id },
                 guestIndex: 0,
+                acceptedClashes: { milk: {} },
               },
             ],
           },
@@ -397,7 +398,12 @@ describe("A669 submit HTTP assignments", () => {
         expect(line.kind).toBe("working");
         if (line.kind !== "working") throw new Error("submit did not create a working dish");
         expect(snapshot.ticks).toEqual([
-          { guestId: snapshot.guests[0]!.id, draftLineId: null, workingLineId: line.id },
+          {
+            guestId: snapshot.guests[0]!.id,
+            draftLineId: null,
+            workingLineId: line.id,
+            acceptedClashes: { milk: {} },
+          },
         ]);
         const retry = await request();
         expect(retry.status).toBe(200);

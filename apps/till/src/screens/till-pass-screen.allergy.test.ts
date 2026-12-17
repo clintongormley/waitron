@@ -60,7 +60,10 @@ describe("A669 boards pass", () => {
       galicianKitchen["kitchen_allergy.marker"],
     );
     expect(root().querySelector("[data-kitchen-allergy]")!.textContent).toContain(
-      fill(galicianKitchen["kitchen_allergy.line"], { who: allergyBlock.who, allergens: "Leite" }),
+      fill(t("allergy.for_guest"), { who: allergyBlock.who }),
+    );
+    expect(root().querySelector("[data-kitchen-allergy]")!.textContent).toContain(
+      `${t("allergy.allergies_label")} Leite`,
     );
   });
 
@@ -72,7 +75,10 @@ describe("A669 boards pass", () => {
     const { root } = await mount("monitor", allergyBoard());
     expect(root().querySelector("[data-allergy-marker]")!.getAttribute("aria-label")).toBe(marker);
     expect(root().querySelector("[data-kitchen-allergy]")!.textContent).toContain(
-      fill(catalanKitchen["kitchen_allergy.line"], { who: allergyBlock.who, allergens: "Llet" }),
+      fill(t("allergy.for_guest"), { who: allergyBlock.who }),
+    );
+    expect(root().querySelector("[data-kitchen-allergy]")!.textContent).toContain(
+      `${t("allergy.allergies_label")} Llet`,
     );
   });
   for (const kind of ["bill", "group"] as const)
@@ -122,7 +128,7 @@ describe("A669 boards pass", () => {
         expect(instructions).not.toBeNull();
         expect(instructions!.textContent).toContain(allergyBlock.who);
         expect(line.textContent).toContain(allergyBlock.labels[language].avoids[0]);
-        expect(line.textContent).toContain(allergyBlock.labels[language].clashes[0]);
+        expect(instructions!.querySelector(".kitchen-allergy-clash")).toBeNull();
         expect(line.textContent).toContain(allergyBlock.note);
         expect(line.querySelector("script, guest")).toBeNull();
         expect(root().querySelector('[data-item="unticked"] [data-kitchen-allergy]')).toBeNull();

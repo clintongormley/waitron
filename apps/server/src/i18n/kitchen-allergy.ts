@@ -3,8 +3,9 @@ import type { KitchenLanguage } from "./kitchen-ticket.js";
 
 const CATALAN_ALLERGY_WORDS = {
   ticketHeading: "!!! AL·LÈRGIA A LA COMANDA !!!",
-  guestHeading: "*** AL·LÈRGIA: {who} ***",
-  clash: "!! CONTÉ {allergens} — ENVIAT IGUALMENT",
+  guestHeading: "*** PER A {who} ***",
+  allergies: "AL·LÈRGIES:",
+  clash: "!! ENVIAT IGUALMENT",
   changed: "AL·LÈRGIA MODIFICADA",
   removed: "AL·LÈRGIA SUPRIMIDA",
   contains: "Conté: {allergens}",
@@ -14,8 +15,9 @@ const CATALAN_ALLERGY_WORDS = {
 export const KITCHEN_ALLERGY_WORDS = {
   en: {
     ticketHeading: "!!! ALLERGY ON THIS TICKET !!!",
-    guestHeading: "*** ALLERGY: {who} ***",
-    clash: "!! CONTAINS {allergens} — SENT ANYWAY",
+    guestHeading: "*** FOR {who} ***",
+    allergies: "ALLERGIES:",
+    clash: "!! SENT ANYWAY",
     changed: "ALLERGY CHANGED",
     removed: "ALLERGY REMOVED",
     contains: "Contains: {allergens}",
@@ -23,8 +25,9 @@ export const KITCHEN_ALLERGY_WORDS = {
   },
   es: {
     ticketHeading: "!!! ALERGIA EN ESTE TICKET !!!",
-    guestHeading: "*** ALERGIA: {who} ***",
-    clash: "!! CONTIENE {allergens} — ENVIADO IGUALMENTE",
+    guestHeading: "*** PARA {who} ***",
+    allergies: "ALERGIAS:",
+    clash: "!! ENVIADO DE TODOS MODOS",
     changed: "ALERGIA CAMBIADA",
     removed: "ALERGIA ELIMINADA",
     contains: "Contiene: {allergens}",
@@ -34,8 +37,9 @@ export const KITCHEN_ALLERGY_WORDS = {
   "ca-ES-valencia": CATALAN_ALLERGY_WORDS,
   gl: {
     ticketHeading: "!!! ALERXIA NESTE PEDIDO !!!",
-    guestHeading: "*** ALERXIA: {who} ***",
-    clash: "!! CONTÉN {allergens} — ENVIADO IGUALMENTE",
+    guestHeading: "*** PARA {who} ***",
+    allergies: "ALERXIAS:",
+    clash: "!! ENVIADO IGUALMENTE",
     changed: "ALERXIA MODIFICADA",
     removed: "ALERXIA ELIMINADA",
     contains: "Contén: {allergens}",
@@ -43,8 +47,9 @@ export const KITCHEN_ALLERGY_WORDS = {
   },
   eu: {
     ticketHeading: "!!! ALERGIA DAGO ESKAERAN !!!",
-    guestHeading: "*** ALERGIA: {who} ***",
-    clash: "!! BADU: {allergens} — HALA ERE BIDALITA",
+    guestHeading: "*** NORENTZAT: {who} ***",
+    allergies: "ALERGIAK:",
+    clash: "!! HALA ERE BIDALITA",
     changed: "ALERGIA ALDATUTA",
     removed: "ALERGIA KENDUTA",
     contains: "Baditu: {allergens}",

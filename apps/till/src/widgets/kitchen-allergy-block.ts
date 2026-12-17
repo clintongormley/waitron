@@ -1,3 +1,4 @@
+import { kitchenNoteIcon } from "./kitchen-note-icon.js";
 import { css, html, nothing, type TemplateResult } from "lit";
 import type { KitchenAllergyBlock } from "@waitron/module";
 import { allergenLabel, conjunctionList } from "@waitron/shared";
@@ -13,9 +14,17 @@ export const kitchenAllergyStyles = css`
     overflow-wrap: anywhere;
     white-space: normal;
   }
-  .kitchen-allergy-note,
-  .kitchen-allergy-clash {
+  .kitchen-allergy > span {
     display: block;
+  }
+  .kitchen-allergy > .kitchen-allergy-note {
+    display: flex;
+    font-weight: normal;
+    color: var(--wt-color-text);
+  }
+  .kitchen-allergy-clash {
+    font-size: calc(var(--wt-font-size-md) * 16 / 14);
+    font-weight: var(--wt-font-weight-bold);
   }
   .kitchen-allergy-marker {
     background: var(--wt-color-danger);
@@ -55,28 +64,15 @@ export function kitchenAllergyBlock(
       Object.entries(allergens).map(([code, entry]) => allergenLabel(code, entry, language)),
       language,
     );
-  // Keep the captured English and Spanish labels. The regional boards name the same recorded
-  // avoids and clashes using the staff catalogue.
-  const lists =
+  const avoids =
     language === "en" || language === "es"
-      ? {
-          avoids: block.labels[language].avoids.join(", "),
-          clashes: block.labels[language].clashes.join(", "),
-        }
-      : { avoids: regionalList(block.allergens), clashes: regionalList(block.clashes) };
-  const heading = fill(t("kitchen_allergy.line", language), {
-    who: block.who,
-    allergens: lists.avoids,
-  });
+      ? block.labels[language].avoids.join(", ")
+      : regionalList(block.allergens);
+  const list = `${t("allergy.allergies_label", language)} ${avoids}`;
   return html`<span class="kitchen-allergy" data-kitchen-allergy>
-    <span>${heading}</span>
-    ${block.note ? html`<span class="kitchen-allergy-note">${block.note}</span>` : nothing}
-    ${
-      lists.clashes === ""
-        ? nothing
-        : html`<span class="kitchen-allergy-clash"
-            >${fill(t("kitchen_allergy.clash", language), { allergens: lists.clashes })}</span
-          >`
-    }
+    <span>${fill(t("allergy.for_guest", language), { who: block.who })}</span>
+    <span>${list}</span>
+    ${block.note ? html`<span class="kitchen-allergy-note line-note" data-note>${kitchenNoteIcon}${block.note}</span>` : nothing}
+    ${block.sentAnyway ? html`<span class="kitchen-allergy-clash">${t("kitchen_allergy.clash", language)}</span>` : nothing}
   </span>`;
 }

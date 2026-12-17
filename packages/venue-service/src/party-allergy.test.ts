@@ -317,6 +317,25 @@ it("enforces one target and one guest per line at the database boundary", async 
   ]);
 });
 
+it("rejects an empty, malformed or unassigned confirmation", async () => {
+  const state = await save({ answer: "allergies", guests: [guest] });
+  const guestId = state.guests[0]!.id;
+  const draftLineId = await draftLine();
+  for (const tick of [
+    { guestId, acceptedClashes: {} },
+    { guestId, acceptedClashes: { nuts: { kinds: ["wheat"] } } },
+    { guestId: null, acceptedClashes: { milk: {} } },
+  ]) {
+    await expect(
+      tx((t) => allergy.setAllergyLineTicks(t, partyId, [{ ...tick, draftLineId }])),
+    ).rejects.toMatchObject({
+      code: "allergy.invalid",
+      params: { field: "ticks.0.acceptedClashes" },
+    });
+  }
+  expect((await read()).ticks).toEqual([]);
+});
+
 it("moves a draft tick to its corresponding working dish and keeps unsubmitted ticks", async () => {
   const state = await save({ answer: "allergies", guests: [guest] });
   const a = await draftLine();
@@ -335,19 +354,37 @@ it("moves a draft tick to its corresponding working dish and keeps unsubmitted t
   const workingLineId = await workingLine();
   await tx((t) =>
     allergy.setAllergyLineTicks(t, partyId, [
-      { guestId: state.guests[0]!.id, draftLineId: a },
+      {
+        guestId: state.guests[0]!.id,
+        draftLineId: a,
+        acceptedClashes: { gluten: { kinds: ["rye"] } },
+      },
       { guestId: state.guests[0]!.id, draftLineId: b!.id },
     ]),
   );
   await tx((t) => allergy.moveAllergyDraftTicks(t, partyId, [{ draftLineId: a, workingLineId }]));
   expect((await read()).ticks).toEqual(
     expect.arrayContaining([
-      { guestId: state.guests[0]!.id, draftLineId: null, workingLineId },
+      {
+        guestId: state.guests[0]!.id,
+        draftLineId: null,
+        workingLineId,
+        acceptedClashes: { gluten: { kinds: ["rye"] } },
+      },
       { guestId: state.guests[0]!.id, draftLineId: b!.id, workingLineId: null },
     ]),
   );
   await tx((t) => t.delete(orderDraftLines).where(eq(orderDraftLines.id, a)));
   expect((await read()).ticks).toHaveLength(2);
+  await save(
+    { answer: "allergies", guests: [{ ...state.guests[0]!, allergens: { milk: {} } }] },
+    1,
+  );
+  expect((await read()).ticks.find((t) => t.workingLineId === workingLineId)).toEqual({
+    guestId: state.guests[0]!.id,
+    draftLineId: null,
+    workingLineId,
+  });
 });
 
 it("merges guests with identical Who labels without losing ids or ticks", async () => {

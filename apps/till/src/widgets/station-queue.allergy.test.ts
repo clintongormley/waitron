@@ -96,9 +96,8 @@ describe("A669 boards station", () => {
     });
     const block = el.shadowRoot!.querySelector("[data-kitchen-allergy]");
     expect(block).not.toBeNull();
-    expect(block!.textContent).toContain(
-      "ALLERGY · Window <guest> {allergens}: Old captured label",
-    );
+    expect(block!.textContent).toContain("For Window <guest> {allergens}");
+    expect(block!.textContent).toContain("Allergies: Old captured label");
     expect(block!.querySelector(".kitchen-allergy-note, .kitchen-allergy-clash")).toBeNull();
   });
 
@@ -114,7 +113,8 @@ describe("A669 boards station", () => {
       expect(instructions).not.toBeNull();
       expect(instructions!.textContent).toContain(allergyBlock.who);
       expect(line.textContent).toContain(allergyBlock.labels[language].avoids[0]);
-      expect(line.textContent).toContain(allergyBlock.labels[language].clashes[0]);
+      expect(instructions!.querySelector(".kitchen-allergy-clash")).toBeNull();
+      expect(instructions!.querySelector(".kitchen-allergy-note svg")).not.toBeNull();
       expect(line.textContent).toContain(allergyBlock.note);
       expect(line.textContent).toContain("Dish's own note");
       expect(line.querySelector("script, guest")).toBeNull();
@@ -137,10 +137,12 @@ describe("A669 boards station", () => {
   it.each(["light", "dark"] as const)(
     "uses the danger token and accessible markers in %s",
     async (theme) => {
+      const group = allergyQueue();
+      group.items[0]!.allergy = { ...allergyBlock, sentAnyway: true };
       const { el, host } = await mountWidget<TillStationQueue>(
         "till-station-queue",
         {
-          groups: [allergyQueue()],
+          groups: [group],
           notices: [allergyNotice("changed"), allergyNotice("removed")],
         },
         theme,
@@ -154,6 +156,14 @@ describe("A669 boards station", () => {
       )!;
       expect(getComputedStyle(dishBlock).fontSize).toBe("19px");
       expect(getComputedStyle(dishBlock).fontWeight).toBe("800");
+      const flag = dishBlock.querySelector(".kitchen-allergy-clash")!;
+      expect(flag.textContent).toBe("Sent anyway");
+      expect(getComputedStyle(flag).fontSize).toBe("16px");
+      expect(getComputedStyle(flag).color).toBe("rgb(171, 32, 69)");
+      expect(getComputedStyle(dishBlock.querySelector(".kitchen-allergy-note")!).color).toBe(
+        getComputedStyle(el.shadowRoot!.querySelector("[data-item-customisation] [data-note]")!)
+          .color,
+      );
       host.style.removeProperty("--wt-color-danger");
       await expectNoA11yViolations(host);
     },
@@ -192,10 +202,11 @@ describe("A669 boards station", () => {
       expect(getComputedStyle(warning).fontSize).toBe("19px");
       expect(getComputedStyle(warning).fontWeight).toBe("800");
 
-      const heading = [...warning.firstElementChild!.childNodes].find(
+      const heading = [...warning.children[1]!.childNodes].find(
         (node) => node.nodeType === Node.TEXT_NODE,
       )!;
-      expect(heading.textContent).toBe("ALLERGY · Seat 2: Cereals containing gluten (Wheat)");
+      expect(warning.firstElementChild!.textContent).toBe("For Seat 2");
+      expect(heading.textContent).toBe("Allergies: Cereals containing gluten (Wheat)");
       const card = row.closest("[data-card]")!.getBoundingClientRect();
       const range = document.createRange();
       for (const word of heading.textContent!.matchAll(/\S+/g)) {
@@ -208,7 +219,7 @@ describe("A669 boards station", () => {
       }
 
       const note = warning.querySelector(".kitchen-allergy-note")!;
-      expect(note.textContent).toBe("Check the sauce ingredients before plating.");
+      expect(note.textContent!.trim()).toBe("Check the sauce ingredients before plating.");
       for (const bounds of textRects(note)) {
         expect(bounds.right).toBeLessThanOrEqual(card.right);
       }

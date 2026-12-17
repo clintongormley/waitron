@@ -1,6 +1,7 @@
 import type { AllergenMap } from "./allergen-map.js";
 
 export interface KitchenAllergyBlock {
+  sentAnyway?: true;
   who: string;
   allergens: AllergenMap;
   note: string | null;

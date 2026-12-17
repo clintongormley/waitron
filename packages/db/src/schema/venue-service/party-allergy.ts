@@ -52,6 +52,7 @@ export const allergyLineTicks = table(
     guestId: id("guest_id").notNull(),
     draftLineId: id("draft_line_id"),
     workingLineId: id("working_line_id"),
+    acceptedClashes: json<AllergenMap>("accepted_clashes"),
   },
   (t) => [
     foreignKey({

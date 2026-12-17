@@ -25,7 +25,7 @@ import {
   foldPortionNotices,
   type CorrectionItem,
 } from "./kitchen-ticket-corrections.js";
-import { thousandthsToDecimal } from "@waitron/shared";
+import { allergyClashes, thousandthsToDecimal } from "@waitron/shared";
 import { kitchenAllergenLabel } from "./i18n/kitchen-allergy.js";
 
 function canonicalAllergens(maps: readonly (AllergenMap | null | undefined)[]): AllergenMap {
@@ -122,14 +122,14 @@ export async function resolveKitchenAllergyBlocks(
   if (tickets.length === 0) return new Map();
   const parents = [...new Set(tickets.map((ticket) => ticket.parentId ?? ticket.lineId))];
   const byParent = await readAsServedAllergens(tx, parents);
-  const guestsByLine = new Map<string, PartyAllergyGuest>();
+  const guestsByLine = new Map<string, PartyAllergyGuest & { acceptedClashes?: AllergenMap }>();
   for (const partyId of await allergyOwners(tx, tickets)) {
     const snapshot = await VENUE_SERVICE.readPartyAllergy(tx, partyId);
     const guests = new Map(snapshot.guests.map((guest) => [guest.id, guest]));
     for (const tick of snapshot.ticks) {
       const guest = guests.get(tick.guestId);
       if (tick.workingLineId !== null && guest !== undefined)
-        guestsByLine.set(tick.workingLineId, guest);
+        guestsByLine.set(tick.workingLineId, { ...guest, acceptedClashes: tick.acceptedClashes });
     }
   }
   const blocks = new Map<string, KitchenAllergyBlock | null>();
@@ -142,9 +142,11 @@ export async function resolveKitchenAllergyBlocks(
     }
     const allergens = canonicalAllergens([guest.allergens]);
     const served = byParent.get(parentId) ?? {};
-    const clashes = Object.fromEntries(
-      Object.entries(served).filter(([code]) => Object.hasOwn(allergens, code)),
-    );
+    const clashes = allergyClashes(served, allergens);
+    const confirmed =
+      guest.acceptedClashes &&
+      fingerprint({ clashes }) ===
+        fingerprint({ clashes: canonicalAllergens([guest.acceptedClashes]) });
     const labels = (language: keyof KitchenAllergyBlock["labels"]) => ({
       avoids: Object.entries(allergens).map(([code, entry]) =>
         kitchenAllergenLabel(code, entry, language),
@@ -154,6 +156,7 @@ export async function resolveKitchenAllergyBlocks(
       ),
     });
     blocks.set(ticket.id, {
+      ...(confirmed && { sentAnyway: true as const }),
       who: guest.who,
       allergens,
       note: guest.note,
@@ -276,10 +279,9 @@ async function changedIngredientBlocks(
       // An ingredient edit changes the overlap, not the guest instructions already confirmed.
       const current = frozen.get(row.id)!.currentBlock;
       if (current === null) return [row.id, null];
-      const clashes = Object.fromEntries(
-        Object.entries(nutrition.get(row.parentId ?? row.lineId) ?? {}).filter(([code]) =>
-          Object.hasOwn(current.allergens, code),
-        ),
+      const clashes = allergyClashes(
+        nutrition.get(row.parentId ?? row.lineId) ?? null,
+        current.allergens,
       );
       if (fingerprint({ clashes }) === fingerprint({ clashes: current.clashes }))
         return [row.id, current];
@@ -289,7 +291,8 @@ async function changedIngredientBlocks(
           kitchenAllergenLabel(code, entry, language),
         ),
       });
-      return [row.id, { ...current, clashes, labels: { en: labels("en"), es: labels("es") } }];
+      const { sentAnyway: _confirmed, ...instructions } = current;
+      return [row.id, { ...instructions, clashes, labels: { en: labels("en"), es: labels("es") } }];
     }),
   );
 }
@@ -425,6 +428,7 @@ async function enqueueKitchenAllergyUpdates(
 export async function copyAllergyWorkingTicks(
   tx: Transaction,
   pairs: readonly { from: string; to: string }[],
+  kind: "split" | "addition" = "split",
 ): Promise<void> {
   if (pairs.length === 0) return;
   const lines = await tx
@@ -439,10 +443,18 @@ export async function copyAllergyWorkingTicks(
     );
   for (const partyId of await allergyOwners(tx, lines)) {
     const snapshot = await VENUE_SERVICE.readPartyAllergy(tx, partyId);
-    const guestOf = new Map(snapshot.ticks.map((tick) => [tick.workingLineId, tick.guestId]));
+    const source = new Map(snapshot.ticks.map((tick) => [tick.workingLineId, tick]));
     const ticks = pairs.flatMap(({ from, to }) => {
-      const guestId = guestOf.get(from);
-      return guestId === undefined ? [] : [{ workingLineId: to, guestId }];
+      const tick = source.get(from);
+      return tick === undefined
+        ? []
+        : [
+            {
+              workingLineId: to,
+              guestId: tick.guestId,
+              acceptedClashes: kind === "split" ? tick.acceptedClashes : undefined,
+            },
+          ];
     });
     if (ticks.length > 0) await VENUE_SERVICE.setAllergyLineTicks(tx, partyId, ticks);
   }

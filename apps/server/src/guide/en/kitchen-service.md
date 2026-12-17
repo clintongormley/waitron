@@ -42,8 +42,12 @@ guest's instructions to its own station.
 
 On Station, you can still read the warning under the dish after you mark it **Ready**.
 
-If the dish or an active extra declares an allergen the guest avoids, the block also names that
-clash and says it was sent anyway. A printed ticket lists the allergens each dish declares on a
+Look for **For Alex** and read the full list under **Allergies**. **Sent anyway** means the
+waiter confirmed the same clash for Alex, including the specific kinds of nuts or cereals.
+A clash can still exist without that label. For example, an extra might have changed since
+the waiter confirmed the order.
+
+A printed ticket lists the allergens each dish declares on a
 **Contains** line beneath it. An extra made with the dish lists its own after the extra's name; an extra made at another
 station lists them on that station's ticket. No **Contains** line, like missing
 nutritional information, does not establish that a dish is suitable. Check it with the waiter

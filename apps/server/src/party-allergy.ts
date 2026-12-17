@@ -558,6 +558,7 @@ async function writeAllergyPatch(
     )
       invalid(field("guestIndex"));
     return {
+      acceptedClashes: tick.acceptedClashes,
       draftLineId: target.draftLineId,
       workingLineId: target.workingLineId,
       guestId: guestIndex === null ? null : edited.guests[guestIndex as number]!.id,

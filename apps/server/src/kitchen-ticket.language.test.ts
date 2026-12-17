@@ -263,7 +263,7 @@ describe("A964 complete paper frames", () => {
         "",
         [
           `  ${KITCHEN_ALLERGY_WORDS[locale as "en" | "es"].guestHeading.replace("{who}", () => "Alex")}`,
-          `  ${block.labels[locale as "en" | "es"].avoids[0]!.toUpperCase()}`,
+          `  ${KITCHEN_ALLERGY_WORDS[locale as "en" | "es"].allergies} ${block.labels[locale as "en" | "es"].avoids[0]!.toUpperCase()}`,
         ],
       ],
     ];

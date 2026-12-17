@@ -563,6 +563,13 @@ export class TillPartyAllergyDialog extends LitElement {
   #patch(): AllergyPatch {
     const draft = normalized(this.draft);
     const baseline = normalized(this.#baseline);
+    const accepted = new Map(
+      this.page === "alert"
+        ? this.#clashes()
+            .filter((c) => c.owner)
+            .map((c) => [lineKey(c.dish.line), c.matches[0]!.overlap])
+        : [],
+    );
     const partyChanged =
       draft.answer !== baseline.answer ||
       JSON.stringify(draft.guests) !== JSON.stringify(baseline.guests);
@@ -570,12 +577,13 @@ export class TillPartyAllergyDialog extends LitElement {
       ...(partyChanged && draft.answer !== null
         ? { party: { answer: draft.answer, guests: draft.guests } }
         : {}),
-      ticks: this.#dishes()
-        .filter(
-          (d) =>
-            (draft.ticks[lineKey(d.line)] ?? null) !== (baseline.ticks[lineKey(d.line)] ?? null),
-        )
-        .map((d) => ({ line: d.line, guestIndex: draft.ticks[lineKey(d.line)] ?? null })),
+      ticks: this.#dishes().flatMap(({ line }) => {
+        const key = lineKey(line);
+        const guestIndex = draft.ticks[key] ?? null;
+        const acceptedClashes = accepted.get(key);
+        if (!acceptedClashes && guestIndex === (baseline.ticks[key] ?? null)) return [];
+        return [{ line, guestIndex, ...(acceptedClashes && { acceptedClashes }) }];
+      }),
     };
   }
   async #submit(): Promise<void> {

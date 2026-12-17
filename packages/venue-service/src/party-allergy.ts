@@ -11,6 +11,7 @@ import {
   partyAllergyGuests,
   workingOrderLines,
   workingOrders,
+  type AllergenMap,
   type Transaction,
 } from "@waitron/db";
 import { validateAllergens } from "@waitron/menu";
@@ -76,6 +77,7 @@ export async function readPartyAllergy(
       ? []
       : await tx
           .select({
+            acceptedClashes: allergyLineTicks.acceptedClashes,
             guestId: allergyLineTicks.guestId,
             draftLineId: allergyLineTicks.draftLineId,
             workingLineId: allergyLineTicks.workingLineId,
@@ -91,7 +93,9 @@ export async function readPartyAllergy(
   return {
     answer: party.answer,
     guests,
-    ticks,
+    ticks: ticks.map(({ acceptedClashes, ...tick }) =>
+      acceptedClashes ? { ...tick, acceptedClashes } : tick,
+    ),
     changedBy: party.changedBy,
     changedAt: party.changedAt,
     revision: party.revision,
@@ -192,9 +196,15 @@ export async function writePartyAllergy(
     if (!seen.has(old.id))
       await tx.delete(partyAllergyGuests).where(eq(partyAllergyGuests.id, old.id));
   for (const guest of guests) {
-    if (known.has(guest.id))
+    if (known.has(guest.id)) {
+      const old = current.find((g) => g.id === guest.id)!;
+      if (JSON.stringify(old.allergens) !== JSON.stringify(guest.allergens))
+        await tx
+          .update(allergyLineTicks)
+          .set({ acceptedClashes: null })
+          .where(eq(allergyLineTicks.guestId, guest.id));
       await tx.update(partyAllergyGuests).set(guest).where(eq(partyAllergyGuests.id, guest.id));
-    else await tx.insert(partyAllergyGuests).values(guest);
+    } else await tx.insert(partyAllergyGuests).values(guest);
   }
   await recordActivity(tx, {
     kind: "party.allergy_answered",
@@ -229,6 +239,7 @@ export async function setAllergyLineTicks(
   const seen = new Set<string>();
   const checked: {
     index: number;
+    acceptedClashes: AllergenMap | null;
     guestId: string | null;
     draftLineId: string | null;
     workingLineId: string | null;
@@ -264,7 +275,20 @@ export async function setAllergyLineTicks(
       refuse("guestId");
       break;
     }
+    let acceptedClashes: AllergenMap | null = null;
+    if (entry.acceptedClashes !== undefined) {
+      try {
+        acceptedClashes = validateAllergens(entry.acceptedClashes);
+      } catch (error) {
+        if (!(error instanceof AppError)) throw error;
+      }
+      if (!entry.guestId || !acceptedClashes || !Object.keys(acceptedClashes).length) {
+        refuse("acceptedClashes");
+        break;
+      }
+    }
     checked.push({
+      acceptedClashes,
       index: i,
       guestId: entry.guestId as string | null,
       draftLineId: draftLineId as string | null,
@@ -320,8 +344,8 @@ export async function setAllergyLineTicks(
     await tx
       .delete(allergyLineTicks)
       .where(inArray(allergyLineTicks.workingLineId, workingLineIds));
-  const ticks = checked.flatMap(({ guestId, draftLineId, workingLineId }) =>
-    guestId === null ? [] : [{ guestId, draftLineId, workingLineId }],
+  const ticks = checked.flatMap(({ guestId, draftLineId, workingLineId, acceptedClashes }) =>
+    guestId === null ? [] : [{ guestId, draftLineId, workingLineId, acceptedClashes }],
   );
   await insertInChunks(tx, allergyLineTicks, ticks);
 }
