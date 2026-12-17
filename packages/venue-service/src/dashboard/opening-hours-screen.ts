@@ -13,6 +13,7 @@ import {
 } from "@waitron/dashboard-kit";
 import {
   baseStyles,
+  ListRefusalActions,
   pageTitleStyles,
   decodePathSegment,
   leaveCoordinatorFor,
@@ -126,6 +127,7 @@ class MonthWatch {
 export class OpeningHoursScreen extends LitElement {
   static override styles = [
     baseStyles,
+    ListRefusalActions.styles,
     pageTitleStyles,
     FirstListRead.styles,
     firstReadNoticeStyles,
@@ -239,6 +241,9 @@ export class OpeningHoursScreen extends LitElement {
   });
   @state() private seasonDialog?: SeasonDialog;
   @state() private seasonActionError = "";
+  readonly #seasonRefusals = new ListRefusalActions(this, ".title", () => {
+    this.seasonActionError = "";
+  });
   @state() private failedSelection?: readonly LocalDate[];
   private detach?: () => void;
   private generation = {};
@@ -1266,6 +1271,7 @@ export class OpeningHoursScreen extends LitElement {
     const stationsOnly = group === "stations" || !!this.shownStation();
     const today = this.civilToday();
     return html`<div slot="calendar-header">
+        ${this.#seasonRefusals.render(this.seasonActionError, t("venue.close_notice"))}
         ${this.now.render(model, department, stationsOnly)}
         <season-chips
           .seasons=${this.seasonChips()}
@@ -1688,9 +1694,7 @@ export class OpeningHoursScreen extends LitElement {
                 : nothing
     }
     ${this.readOnly || this.moduleView ? nothing : this.selection.bar(this.openTicks, this.failedSelection)}
-    ${this.dayBoxTemplate()}
-    ${this.seasonActionError ? html`<p role="alert">${this.seasonActionError}</p>` : nothing}
-    ${this.seasonPainter()} ${this.specialPainter()}
+    ${this.dayBoxTemplate()} ${this.seasonPainter()} ${this.specialPainter()}
     ${seasonDialogTemplate(this.seasonDialog, this.model, this.api, this.closeSeasonDialog)}`;
   }
 }

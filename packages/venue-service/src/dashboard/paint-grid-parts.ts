@@ -3,7 +3,13 @@ import { styleMap } from "lit/directives/style-map.js";
 import { capturePointer, releasePointer } from "@waitron/dashboard-kit";
 import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-row-actions.js";
-import { popoverVisibilityStyles, popupSurfaceStyles, visuallyHiddenStyles } from "@waitron/ui";
+import {
+  formMessage,
+  formMessageStyles,
+  popoverVisibilityStyles,
+  popupSurfaceStyles,
+  visuallyHiddenStyles,
+} from "@waitron/ui";
 import { positionAnchoredPopup, showAnchoredPopup } from "@waitron/ui/src/popup-helpers.js";
 import { t } from "./strings.js";
 import { clockAt } from "../day-paint.js";
@@ -464,7 +470,7 @@ export class CopyChooser {
                       />${label}</label
                     >`,
                 )}
-              ${copying.refusal ? html`<p role="alert">${copying.refusal}</p>` : nothing}
+              ${formMessage(copying.refusal ?? "")}
               <div class="actions">
                 <wt-button variant="secondary" @click=${() => this.close(true)}
                   >${t("hours.cancel")}</wt-button
@@ -485,6 +491,7 @@ export class CopyChooser {
  *  headings, the time ruler, the day columns and their hour lines, and the popover menu and
  *  copy chooser. A host may stretch the days to a taller `--paint-grid-fill`. */
 export const paintGridStyles = css`
+  ${formMessageStyles}
   ${popoverVisibilityStyles}
 
   :host {
@@ -660,10 +667,9 @@ export const paintGridStyles = css`
   .chooser input[type="checkbox"] {
     accent-color: var(--wt-color-primary);
   }
-  .chooser [role="alert"] {
+  .chooser .form-message {
     max-inline-size: calc(var(--wt-space-6) * 10);
-    margin: 0;
-    color: var(--wt-color-danger);
+    --wt-form-message-margin: var(--wt-space-3) 0 var(--wt-space-2);
   }
   .chooser .actions {
     display: flex;

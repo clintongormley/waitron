@@ -215,7 +215,6 @@ export class SeasonPainter extends LitElement {
   /** The weeks a save sent, taken in only from a model read after `barrier` (`ModelWatches.reread`)
    *  and while no save is in flight. */
   private confirming?: { sent: Draft; barrier: number };
-  /** Edits a refresh dropped because what they belonged to is gone; shown beside Save. */
   @state() private notice = "";
   @state() private refused?: Refused;
   @state() private saving = false;
@@ -765,7 +764,8 @@ export class SeasonPainter extends LitElement {
         .coordinator=${this.coordinator}
         .dirty=${this.scope?.isDirty() ?? false}
         .busy=${this.saving}
-        .refusal=${this.refused?.message ?? this.notice}
+        .refusal=${this.refused?.message ?? ""}
+        .notice=${this.refused ? "" : this.notice}
         .readOnly=${this.readOnly}
         @painter-save=${() => void this.save()}
         @painter-close=${() => {

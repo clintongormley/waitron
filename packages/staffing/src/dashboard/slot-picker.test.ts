@@ -120,6 +120,7 @@ describe("the slot picker", () => {
     expect(choose.mock.calls[0]![0].detail).toEqual({ personId: "marc" });
     el.error = "Could not save";
     await el.updateComplete;
+    expect(el.shadowRoot!.querySelector(".form-message + .foot")).toBeTruthy();
     expect(el.shadowRoot!.querySelector("[role=alert]")!.textContent).toContain("Could not save");
     expect(el.shadowRoot!.querySelector<HTMLButtonElement>("[data-person=marc]")!.disabled).toBe(
       false,

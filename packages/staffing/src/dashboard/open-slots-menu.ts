@@ -1,7 +1,7 @@
 import { formatTimeRange } from "@waitron/shared";
 import { LitElement, css, html, nothing } from "lit";
 import { customElement, property } from "lit/decorators.js";
-import { baseStyles } from "@waitron/ui";
+import { baseStyles, formMessage, formMessageStyles } from "@waitron/ui";
 import type { RotaWeek } from "../staffing-types.js";
 import { dateLabel } from "./format.js";
 import { openSlots, slotMinutes, type OpenSlot } from "./rota-model.js";
@@ -21,6 +21,7 @@ export function openHeading(week: RotaWeek, personId: string, businessDay: strin
 export class OpenSlotsMenu extends LitElement {
   static override styles = [
     baseStyles,
+    formMessageStyles,
     css`
       /* The two foot buttons share the last row; everything else takes a row of its own. */
       :host {
@@ -64,6 +65,9 @@ export class OpenSlotsMenu extends LitElement {
         cursor: pointer;
         overflow-wrap: anywhere;
       }
+      section:has(+ .form-message) button:last-child {
+        margin-block-end: 0;
+      }
       button:hover {
         border-color: var(--wt-color-primary);
       }
@@ -87,7 +91,6 @@ export class OpenSlotsMenu extends LitElement {
       p {
         margin: var(--wt-space-2) 0;
       }
-      .error,
       small.over {
         color: var(--wt-color-danger);
       }
@@ -151,7 +154,7 @@ export class OpenSlotsMenu extends LitElement {
           : nothing
       }
       ${own.length + other.length === 0 ? html`<p>${t("staffing.rota.no_open")}</p>` : nothing}
-      ${this.error ? html`<p class="error" role="alert">${this.error}</p>` : nothing}
+      ${formMessage(this.error)}
       <wt-button
         variant="link"
         data-test="another-shift"

@@ -417,7 +417,7 @@ describe("Save sends only the paint the draft changed", () => {
     });
   });
 
-  it("drops the edits of a zone deleted while its paint was unsaved, says so beside Save, and sends none of them", async () => {
+  it("drops the edits of a zone deleted while its paint was unsaved, says so in the header, and sends none of them", async () => {
     const { painter, writes } = await mount();
     await pick(painter, "zone:z2");
     await drag(painter, DEC_14, at("21:00"), at("22:00"));
@@ -432,7 +432,7 @@ describe("Save sends only the paint the draft changed", () => {
       })),
     };
     await settle(painter);
-    expect(frame(painter).refusal).toBe("Terrace was removed; its changes were dropped.");
+    expect(frame(painter).notice).toBe("Terrace was removed; its changes were dropped.");
     await save(painter, writes);
     expect(body(writes[0]!)).toEqual({
       ...FACTS,
@@ -460,14 +460,14 @@ describe("a live refresh that takes away a department or zone with edits", () =>
     ]);
   }
 
-  it("drops the edits of a department made inactive, says so beside Save, and sends none of them", async () => {
+  it("drops the edits of a department made inactive, says so in the header, and sends none of them", async () => {
     const { painter, writes } = await mount();
     await paintOldBar(painter);
     await pick(painter, "d1");
     await paintDinner(painter, DEC_15);
     painter.model = painterModel();
     await settle(painter);
-    expect(frame(painter).refusal).toBe("Old bar is no longer active; its changes were dropped.");
+    expect(frame(painter).notice).toBe("Old bar is no longer active; its changes were dropped.");
     await save(painter, writes);
     expect(body(writes[0]!)).toEqual({
       ...FACTS,
@@ -475,7 +475,7 @@ describe("a live refresh that takes away a department or zone with edits", () =>
     });
   });
 
-  it("keeps the dropped-edit notice beside Save when the Name has a local error", async () => {
+  it("keeps the dropped-edit notice when the Name has a local error", async () => {
     const { painter, writes } = await mount({
       refusals: [{ code: "special_day.invalid", params: { field: "name" } }],
     });
@@ -491,7 +491,7 @@ describe("a live refresh that takes away a department or zone with edits", () =>
     painter.model = painterModel();
     await settle(painter);
     expect(name.error).toBe(t("prep.name_required"));
-    expect(frame(painter).refusal).toBe("Old bar is no longer active; its changes were dropped.");
+    expect(frame(painter).notice).toBe("Old bar is no longer active; its changes were dropped.");
     expect(saveButton(painter).disabled).toBe(true);
   });
 
@@ -510,9 +510,7 @@ describe("a live refresh that takes away a department or zone with edits", () =>
       })),
     };
     await settle(painter);
-    expect(frame(painter).refusal).toBe(
-      "Restaurant is no longer active; its changes were dropped.",
-    );
+    expect(frame(painter).notice).toBe("Restaurant is no longer active; its changes were dropped.");
   });
 
   it("when only dropped edits made the draft changed, Save is quiet again and the next edit clears the notice", async () => {
@@ -521,10 +519,10 @@ describe("a live refresh that takes away a department or zone with edits", () =>
     expect(saveButton(painter).disabled).toBe(false);
     painter.model = { ...painterModel(), clockRevision: 5 };
     await settle(painter);
-    expect(frame(painter).refusal).toBe("Old bar is no longer active; its changes were dropped.");
+    expect(frame(painter).notice).toBe("Old bar is no longer active; its changes were dropped.");
     expect(saveButton(painter).disabled).toBe(true);
     await paintDinner(painter, DEC_15);
-    expect(frame(painter).refusal).toBe("");
+    expect(frame(painter).notice).toBe("");
     expect(saveButton(painter).disabled).toBe(false);
     part(painter, "add-dates")!.click();
     await settle(painter);
@@ -551,16 +549,16 @@ describe("a live refresh that takes away a department or zone with edits", () =>
     });
     painter.model = oldBarActive();
     await settle(painter);
-    expect(frame(painter).refusal).toBe("");
+    expect(frame(painter).notice).toBe("");
     await pick(painter, "d2");
     await clear(painter, DEC_14);
     painter.model = painterModel();
     await settle(painter);
-    expect(frame(painter).refusal).toBe("Old bar is no longer active; its changes were dropped.");
+    expect(frame(painter).notice).toBe("Old bar is no longer active; its changes were dropped.");
     expect(saveButton(painter).disabled).toBe(true);
     painter.model = oldBarActive();
     await settle(painter);
-    expect(frame(painter).refusal).toBe("Old bar is no longer active; its changes were dropped.");
+    expect(frame(painter).notice).toBe("Old bar is no longer active; its changes were dropped.");
     await pick(painter, "d2");
     expect(grid(painter).days.get(DEC_14)).toEqual([dinner("20:00", "21:00")]);
     expect(writes).toEqual([]);
@@ -644,7 +642,7 @@ describe("a live refresh that takes away a department or zone with edits", () =>
     await expect.poll(() => clean).toEqual([false]);
     await expect.poll(() => frame(painter).busy).toBe(false);
     await settle(painter);
-    expect(frame(painter).refusal).toBe("Old bar is no longer active; its changes were dropped.");
+    expect(frame(painter).notice).toBe("Old bar is no longer active; its changes were dropped.");
   });
 });
 

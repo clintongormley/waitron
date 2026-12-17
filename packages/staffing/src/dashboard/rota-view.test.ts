@@ -999,6 +999,7 @@ describe("the Rota's slot picker beside its slot", () => {
       return original(path, method, body);
     }) as unknown as typeof original);
     const el = await mount(client.api);
+    const top = box(slotIn(el, "empty")).top;
     await userEvent.click(slotIn(el, "empty"));
     const picker = await opened(el);
     picker.shadowRoot!.querySelector<HTMLElement>("[data-person=marc]")!.click();
@@ -1007,13 +1008,19 @@ describe("the Rota's slot picker beside its slot", () => {
     await vi.waitFor(() => expect(q(el, "slot-picker")).toBeNull());
     refuse({ code: "connection.failed" });
     await vi.waitFor(() => expect(q(el, "[role=alert]")).toBeTruthy());
-    const alert = q(el, "[role=alert]")!;
-    expect(alert.textContent).toContain("Could not fill the slot");
+    const alert = el.shadowRoot!.querySelector("wt-banner")!;
+    expect(box(slotIn(el, "empty")).top).toBe(top);
+    expect(alert.message).toContain("Could not fill the slot");
     expect(box(alert).top).toBeGreaterThanOrEqual(box(q(el, "[data-test=bar]")!).bottom);
     await vi.waitFor(() =>
       expect(area(el).shadowRoot!.activeElement?.getAttribute("data-slot")).toBe("empty"),
     );
     expect(document.activeElement).not.toBe(document.body);
+    alert.dispatchEvent(new CustomEvent("wt-close"));
+    await el.updateComplete;
+    expect(q(el, "wt-banner")).toBeNull();
+    expect(box(slotIn(el, "empty")).top).toBe(top);
+    expect(el.shadowRoot!.activeElement).toBe(q(el, "[data-test=bar]"));
   });
   it("the picker stays inside the window when Everyone lengthens it", async () => {
     await useViewport(1280, 900);
@@ -1068,10 +1075,10 @@ describe("the Rota's slot picker beside its slot", () => {
     await vi.waitFor(() => expect(q(el, "slot-picker")).toBeNull());
     await el.updateComplete;
     await new Promise(requestAnimationFrame);
-    expect(q(el, "[data-test=fill-error]")?.textContent).toContain("Could not fill the slot");
+    expect(el.shadowRoot!.querySelector("wt-banner")?.message).toContain("Could not fill the slot");
     await userEvent.click(slotIn(el, "empty"));
     await opened(el);
-    expect(q(el, "[data-test=fill-error]")).toBeNull();
+    expect(q(el, "wt-banner")).toBeNull();
     expect(q<Picker>(el, "slot-picker")!.shadowRoot!.querySelector("[role=alert]")).toBeNull();
   });
   it("a picker stays beside its slot through a fill and its refusal, and Escape then returns to the slot", async () => {

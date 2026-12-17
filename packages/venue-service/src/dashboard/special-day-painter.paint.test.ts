@@ -217,6 +217,7 @@ describe("the season under the paint", () => {
 
   it("says so when the season cannot be read, and still paints", async () => {
     const { painter } = await mountFailing();
+    expect(getComputedStyle(part(painter, "season-error")!).marginTop).toBe("0px");
     expect(part(painter, "season-error")!.textContent!.trim()).toBe(
       "The season's hours could not be loaded.",
     );
@@ -329,6 +330,7 @@ describe("the season under the paint", () => {
       expect(block().height).toBe(before.height);
       expect(input.checked).toBe(repeatsYearly);
       const refusal = part(painter, "repeat-refusal")!;
+      expect(getComputedStyle(refusal).marginTop).toBe("4px");
       expect(refusal.checkVisibility()).toBe(true);
       expect(refusal.getAttribute("role")).toBe("alert");
       expect(refusal.textContent).toContain(label);
@@ -498,8 +500,9 @@ describe("painting a department", () => {
     });
     const { chooser, copy } = await copyTo(painter, [DEC_15, DEC_25]);
     expect(chooser.matches(":popover-open")).toBe(true);
+    expect(chooser.querySelector(".form-message + .actions")?.contains(copy)).toBe(true);
     expect(chooser.querySelector('[role="alert"]')?.textContent).toMatch(
-      /15 Dec.*paint it separately/i,
+      /business-day start on .*15 Dec\.$/i,
     );
     expect(grid(painter).days.get(DEC_15) ?? []).toEqual([]);
     expect(grid(painter).days.get(DEC_25) ?? []).toEqual([]);
@@ -1167,7 +1170,7 @@ describe("a period deleted with a replacement before the stored day is read agai
       setLocale(locale);
       painter.requestUpdate();
       await settle(painter);
-      expect(frame(painter).refusal).toBe(
+      expect(frame(painter).notice).toBe(
         locale === "en"
           ? "The replacement hours are not loaded yet. Save will try again."
           : VENUE_SERVICE_STRINGS.es["special.replacement_pending"],
@@ -1175,6 +1178,7 @@ describe("a period deleted with a replacement before the stored day is read agai
       expect(reads()).toBe(1);
       saveButton(painter).click();
       await expect.poll(() => frame(painter).refusal).toBe(t("menu.save_error"));
+      expect(frame(painter).notice).toBe("");
       await settle(painter);
       expect(reads()).toBe(2);
       expect(writes).toEqual([]);
@@ -1187,6 +1191,7 @@ describe("a period deleted with a replacement before the stored day is read agai
         { departmentId: "d1", date: DEC_15, ranges: refilled },
       ]);
       expect(reads()).toBe(3);
+      expect(frame(painter).notice).toBe("");
       expect(frame(painter).refusal).toBe("");
     },
   );
@@ -1200,9 +1205,9 @@ describe("a period deleted with a replacement before the stored day is read agai
     painter.model = next;
     await settle(painter);
     await expect
-      .poll(() => frame(painter).refusal)
+      .poll(() => frame(painter).notice)
       .toContain("Terrace was removed; its changes were dropped.");
-    expect(frame(painter).refusal).toContain(
+    expect(frame(painter).notice).toContain(
       "The replacement hours are not loaded yet. Save will try again.",
     );
   });

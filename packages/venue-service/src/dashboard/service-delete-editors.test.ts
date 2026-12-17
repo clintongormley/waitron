@@ -272,7 +272,7 @@ it.each(["week", "zone-week"])(
     await settle(owner);
     expect(app.leave.coordinator.isDirty()).toBe(false);
     expect(owner.edited()).toEqual({ departments: [], zones: [] });
-    expect(frame(owner).refusal).toBe(
+    expect(frame(owner).notice).toBe(
       kind === "week"
         ? "d1 was removed; its changes were dropped."
         : "Zone 1 was removed; its changes were dropped.",

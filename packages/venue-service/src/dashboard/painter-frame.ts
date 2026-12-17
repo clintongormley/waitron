@@ -3,6 +3,8 @@ import { customElement, property, state } from "lit/decorators.js";
 import type { CalendarColour } from "@waitron/shared";
 import {
   baseStyles,
+  formMessage,
+  formMessageStyles,
   saveActionState,
   type DraftScope,
   type LeaveCoordinator,
@@ -42,6 +44,7 @@ export type PainterBand = CalendarColour | "special" | "";
 export class PainterFrame extends LitElement {
   static override styles = [
     baseStyles,
+    formMessageStyles,
     seasonTintStyles,
     css`
       :host {
@@ -179,14 +182,16 @@ export class PainterFrame extends LitElement {
         -webkit-line-clamp: 2;
         overflow: hidden;
       }
-      .refusal {
-        margin: var(--wt-space-2) 0 0;
-        text-align: end;
-        color: var(--wt-color-danger);
-        overflow-wrap: anywhere;
+      header .form-message {
+        max-width: none;
+        --wt-form-message-margin: var(--wt-space-4) 0 0;
       }
-      .footer .refusal {
-        margin: 0;
+      .footer .form-message {
+        --wt-form-message-margin: 0 0 var(--wt-space-1);
+      }
+      [role="status"] {
+        margin: var(--wt-space-2) 0 0;
+        overflow-wrap: anywhere;
       }
       .row {
         flex: none;
@@ -213,7 +218,8 @@ export class PainterFrame extends LitElement {
   @property({ attribute: false }) coordinator?: LeaveCoordinator;
   /** A save is in flight: Save shows it, and nothing closes the frame. */
   @property({ type: Boolean }) busy = false;
-  /** The message shown beside Save: a refused save, or a notice from the host. */
+  @property() readError = "";
+  @property() notice = "";
   @property() refusal = "";
   @property() band: PainterBand = "";
   /** Nothing can be changed, so only ✕ is offered. */
@@ -273,12 +279,6 @@ export class PainterFrame extends LitElement {
     </div>`;
   }
 
-  private refusalMessage() {
-    return this.refusal
-      ? html`<p class="refusal" role="alert" data-error>${this.refusal}</p>`
-      : nothing;
-  }
-
   override render() {
     const footer = this.phoneFooter && this.phone.matches && !this.readOnly;
     const coverage = html`<slot class="coverage" name="coverage"></slot>`;
@@ -331,7 +331,8 @@ export class PainterFrame extends LitElement {
             <slot class="summary" name="summary"></slot>${footer ? nothing : coverage}
           </div>
           <slot name="hint"></slot>
-          ${footer ? nothing : this.refusalMessage()}
+          ${this.notice ? html`<p role="status">${this.notice}</p>` : nothing}
+          ${formMessage(this.readError)} ${footer ? nothing : formMessage(this.refusal)}
         </header>
         <div class="row"><slot name="row"></slot></div>
         <div class="content"><slot></slot></div>
@@ -339,7 +340,7 @@ export class PainterFrame extends LitElement {
       ${
         footer
           ? html`<div class="footer" slot="footer" ?data-actions=${this.hasActions}>
-              ${coverage}${this.refusalMessage()}${this.actions()}
+              ${coverage}${formMessage(this.refusal)}${this.actions()}
             </div>`
           : nothing
       }

@@ -10,6 +10,7 @@ import { QueryController, codeMessage, codeOf, currentLocale } from "@waitron/da
 import { businessDayAt, formatDayNumber, formatWeekday } from "@waitron/shared";
 import {
   baseStyles,
+  ListRefusalActions,
   HorizontalSwipe,
   periodStepper,
   periodStepperStyles,
@@ -80,6 +81,7 @@ function businessDayNow(read: RotaWeek): string {
 export class RotaView extends LitElement {
   static override styles = [
     baseStyles,
+    ListRefusalActions.styles,
     emptyReadMessageStyles,
     firstReadNoticeBaseStyles,
     periodStepperStyles,
@@ -286,7 +288,6 @@ export class RotaView extends LitElement {
   @state() private warnings?: { breaches: RosterBreach[]; ruleset: WorkTimeRuleset | null };
   @state() private warningsError = "";
   @state() private swapNotice: number | undefined;
-  @state() private changingError = "";
   @state() private publishing = false;
   @state() private publishError = "";
   @state() narrow = false;
@@ -319,8 +320,13 @@ export class RotaView extends LitElement {
     // pass, which the browser reports as a resize loop.
     this.#narrowing = requestAnimationFrame(() => (this.narrow = narrow));
   });
+  readonly #refusals = new ListRefusalActions(this, ".head", () => {
+    this.actionError = "";
+  });
   #placeNotice() {
-    const notice = this.querySelector<HTMLElement>(".list-refusal");
+    const notice =
+      this.renderRoot.querySelector<HTMLElement>(".list-refusal") ??
+      this.querySelector<HTMLElement>(".list-refusal");
     if (!notice) return;
     const grid = this.renderRoot.querySelector("rota-day, rota-by-person, rota-by-area");
     const heading = grid?.shadowRoot?.querySelector("[data-day-head]");
@@ -363,6 +369,7 @@ export class RotaView extends LitElement {
     this.#swipe.stop();
   }
   @property({ attribute: false }) linkedShift: string | null = null;
+  @property({ attribute: false }) clearShiftRefusal?: () => void;
   @property({ attribute: false }) refuseShift!: (message: string) => void;
   @property({ attribute: false }) moveShiftLink!: (area: string) => void;
   #closing?: string;
@@ -440,7 +447,6 @@ export class RotaView extends LitElement {
       this.warningsError = "";
       this.publishing = false;
       this.swapNotice = undefined;
-      this.changingError = "";
       this.publishError = "";
       this.#warningQueries.release("rota-warnings");
       this.picked = undefined;
@@ -450,6 +456,7 @@ export class RotaView extends LitElement {
       this.loadError = "";
       this.#watch();
     }
+    if (changed.has("linkedShift") && this.linkedShift) this.actionError = "";
     if (changed.has("linkedShift") || this.linkedShift) this.#syncShift();
   }
   #watch() {
@@ -548,6 +555,7 @@ export class RotaView extends LitElement {
     return undefined;
   }
   override updated() {
+    this.#placeNotice();
     const popup = this.renderRoot.querySelector("rota-popup");
     const pick = this.#pick();
     if (!pick) {
@@ -660,8 +668,9 @@ export class RotaView extends LitElement {
   async #changeWeek() {
     const generation = this.#generation;
     if (this.busy || !this.canWrite || this.read?.version?.status !== "published") return;
+    this.clearShiftRefusal?.();
     this.busy = true;
-    this.changingError = "";
+    this.actionError = "";
     try {
       const result = await this.api.changeRotaWeek(this.week);
       if (generation !== this.#generation) return;
@@ -669,7 +678,7 @@ export class RotaView extends LitElement {
       this.#watch();
     } catch (e) {
       if (generation === this.#generation)
-        this.changingError = tf("staffing.rota.change_error", { reason: codeMessage(codeOf(e)) });
+        this.actionError = tf("staffing.rota.change_error", { reason: codeMessage(codeOf(e)) });
     } finally {
       if (generation === this.#generation) this.busy = false;
     }
@@ -869,12 +878,14 @@ export class RotaView extends LitElement {
     </div>`;
   }
   readonly #editShift = (e: CustomEvent<{ shiftId: string }>) => {
+    this.actionError = "";
     const show = this.#showOf(this.read!);
     if (this.openShift)
       this.openShift(e.detail.shiftId, this.week, show.kind === "area" ? show.key : EVERYONE);
     else this.editor = e.detail;
   };
   readonly #pickSlot = (e: CustomEvent<{ slot: Slot; anchor: HTMLElement }>) => {
+    this.clearShiftRefusal?.();
     this.picked = e.detail.slot;
     this.#anchor = e.detail.anchor;
     this.actionError = "";
@@ -882,6 +893,7 @@ export class RotaView extends LitElement {
   readonly #openDay = (
     e: CustomEvent<{ personId: string; businessDay: string; anchor: HTMLElement }>,
   ) => {
+    this.clearShiftRefusal?.();
     const { personId, businessDay, anchor } = e.detail;
     const open = openSlots(this.read!, personId, businessDay);
     this.openDay = { personId, businessDay, offered: open.own.length + open.other.length > 0 };
@@ -983,10 +995,9 @@ export class RotaView extends LitElement {
         >${attention?.words ?? ""}</span
       >
       ${this.swapNotice ? html`<p class="swap" role="status" data-test="swap-notice">${tf(this.swapNotice === 1 ? "staffing.rota.open_swap_one" : "staffing.rota.open_swaps", { count: String(this.swapNotice) })}</p>` : nothing}
-      ${this.changingError ? html`<p role="alert">${this.changingError}</p>` : nothing}
       ${this.warningsError ? html`<p role="alert">${this.warningsError}</p>` : nothing}
       ${this.loadError ? html`<p class="error" role="alert" data-test="load-error">${this.loadError}</p>` : nothing}
-      ${this.actionError && !this.#pick() ? html`<p class="error" role="alert" data-test="fill-error">${this.actionError}</p>` : nothing}
+      ${this.#refusals.render(this.#pick() ? "" : this.actionError, t("staffing.role.close_notice"))}
       ${
         read && setup
           ? rotaSetupSteps(read, setup, {

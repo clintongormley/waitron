@@ -779,7 +779,7 @@ describe("Year special-day actions", () => {
     const { el, cal } = await yearMount({ readFails: true });
     await action(cal, "2026-10-13", "edit");
     const form = await specialPainter(el);
-    expect(frame(form).refusal).toBe(t("special.load_error"));
+    expect(frame(form).readError).toBe(t("special.load_error"));
     expect(el.shadowRoot!.querySelector("[data-test=special-read-error]")).toBeNull();
   });
   it("Make on a plain date creates a special day in the painter and refreshes the year", async () => {

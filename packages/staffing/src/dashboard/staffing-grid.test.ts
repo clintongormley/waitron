@@ -1360,7 +1360,7 @@ test("Copy to… names the date that cannot fit the block and leaves both destin
   await userEvent.click(chooserButton(el, "Copy"));
   await el.updateComplete;
   expect(chooser(el).matches(":popover-open")).toBe(true);
-  expect(chooser(el).querySelector('[role="alert"]')?.textContent).toContain("Wednesday");
+  expect(chooser(el).querySelector('[role="alert"]')?.textContent).toMatch(/Wednesday\.$/);
   expect(seen).toEqual([]);
 
   await userEvent.click(choice(el, "Wednesday"));

@@ -3,7 +3,7 @@ import type { WorkTimeRuleset } from "@waitron/workforce/roster-validation";
 import { candidateWarnings, breachText, rosterBaseline } from "./rota-warnings.js";
 import { LitElement, css, html, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
-import { baseStyles } from "@waitron/ui";
+import { baseStyles, formMessage, formMessageStyles } from "@waitron/ui";
 import { areaKey, type Slot } from "../slots.js";
 import type { RotaWeek } from "../staffing-types.js";
 import { hours, shiftTime } from "./rota-format.js";
@@ -22,6 +22,7 @@ export function slotHeading(week: RotaWeek, slot: Slot): string {
 export class SlotPicker extends LitElement {
   static override styles = [
     baseStyles,
+    formMessageStyles,
     css`
       :host {
         display: block;
@@ -84,7 +85,6 @@ export class SlotPicker extends LitElement {
       p {
         margin: var(--wt-space-2) 0;
       }
-      .error,
       small.over {
         color: var(--wt-color-danger);
       }
@@ -180,7 +180,7 @@ export class SlotPicker extends LitElement {
           ${candidateWarnings(this.week, this.pickedSlot, p.personId, this.ruleset, baseline).map((b) => html`<small>${breachText(b)}</small>`)}
         </button>`;
       })}
-      ${this.error ? html`<p class="error" role="alert">${this.error}</p>` : nothing}
+      ${formMessage(this.error)}
       <div class="foot">
         ${
           this.everyone

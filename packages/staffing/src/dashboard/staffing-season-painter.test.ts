@@ -140,7 +140,9 @@ it("marks crossing blocks before saving and clears the mark when corrected", asy
   read.weekdayCutovers[2] = ["04:00", "02:00"];
   read.areas[0]!.weekdays[2] = [{ ...headChef, startsAt: "01:00", endsAt: "03:00" }];
   const { painter, request } = await mount({ read: async () => read });
-  expect(grid(painter).columnErrors.get("2")).toContain("02:00");
+  expect(grid(painter).columnErrors.get("2")).toBe(
+    "This block crosses the 02:00 business-day start.",
+  );
   const error = grid(painter).shadowRoot!.querySelector<HTMLElement>(".column-error")!;
   expect(error.getBoundingClientRect().height).toBeGreaterThan(1);
   expect(getComputedStyle(error).clip).toBe("auto");
@@ -971,7 +973,7 @@ it("puts How many back to the number it paints when it is given one it cannot us
   expect(howMany.value).toBe("50");
 });
 
-it("drops the edits of an area a re-read no longer has, and says so beside Save", async () => {
+it("drops the edits of an area a re-read no longer has, and says so in the header", async () => {
   let answer: (read: SeasonStaffing) => void = () => undefined;
   let reads = 0;
   const { painter } = await mount({
@@ -991,11 +993,11 @@ it("drops the edits of an area a re-read no longer has, and says so beside Save"
   fresh.areas = fresh.areas.filter(({ name }) => name === "Restaurant");
   answer(fresh);
   await settle(painter);
-  expect(frame(painter).refusal).toBe("Bar and Kitchen were removed; their changes were dropped.");
+  expect(frame(painter).notice).toBe("Bar and Kitchen were removed; their changes were dropped.");
   expect(picker(painter).value).toBe("department:dep-restaurant");
   expect(saveButton(painter).disabled).toBe(true);
   await paint(painter, "5", [dinner]);
-  expect(frame(painter).refusal).toBe("");
+  expect(frame(painter).notice).toBe("");
 });
 
 it("names only the removed areas that held edits, one in the singular", async () => {
@@ -1016,7 +1018,7 @@ it("names only the removed areas that held edits, one in the singular", async ()
   fresh.areas = fresh.areas.filter(({ name }) => name === "Restaurant");
   answer(fresh);
   await settle(painter);
-  expect(frame(painter).refusal).toBe("Bar was removed; its changes were dropped.");
+  expect(frame(painter).notice).toBe("Bar was removed; its changes were dropped.");
 });
 
 it("at 1280×900 the grid fills the frame's height under the paint row, still showing the whole day", async () => {

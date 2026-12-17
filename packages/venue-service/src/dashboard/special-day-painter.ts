@@ -4,6 +4,7 @@ import { cutoverForBusinessDay, formatAbsoluteDate, formatWeekday } from "@waitr
 import { codeOf, currentLocale } from "@waitron/dashboard-kit";
 import {
   baseStyles,
+  fieldFeedbackStyles,
   bottomMessage,
   draftScopeFor,
   FormFeedback,
@@ -277,6 +278,7 @@ export class SpecialDayPainter extends LitElement {
         flex: 1 1 0;
       }
       .panel {
+        ${fieldFeedbackStyles}
         flex: none;
         inline-size: calc(var(--wt-space-6) * 9);
         display: flex;
@@ -403,7 +405,6 @@ export class SpecialDayPainter extends LitElement {
   @state() private loadFailed = false;
   private readonly feedback = new FormFeedback(this);
   @state() private refused?: Refused;
-  /** Edits a refresh dropped because what they belonged to is gone or inactive; shown beside Save. */
   @state() private notice = "";
   @state() private saving = false;
   @state() private adding = false;
@@ -813,7 +814,7 @@ export class SpecialDayPainter extends LitElement {
     this.scope?.commit(copyDraft(this.baseline));
   }
   /** An edited owner's paint goes back to its saved state when the owner is gone from `this.model`
-   *  or no longer active, and the notice beside Save names it. True when it dropped any. */
+   *  or no longer active, and the notice names it. True when it dropped any. */
   private dropUnpaintable(previous: Model): boolean {
     const paintable = new Set(
       this.model.departments
@@ -1624,12 +1625,6 @@ export class SpecialDayPainter extends LitElement {
     }
     return t(this.specialDayId === null ? "special.new" : "special.edit");
   }
-  private message(): string {
-    if (this.refused && this.refused.field !== "repeatsYearly") return this.refused.message;
-    return this.loadFailed
-      ? t("special.load_error")
-      : bottomMessage(this.notice, this.vacated ? t("special.replacement_pending") : "");
-  }
 
   private panel(locked: boolean) {
     const errors = this.ownErrors();
@@ -1796,6 +1791,8 @@ export class SpecialDayPainter extends LitElement {
         ? paintKeyboardHint()
         : nothing;
     const scrollHint = this.phone.matches && this.adding;
+    const refusal = this.refused?.field === "repeatsYearly" ? undefined : this.refused;
+    const notice = bottomMessage(this.notice, this.vacated ? t("special.replacement_pending") : "");
     return html`<painter-frame
         phoneFooter
         .open=${this.open}
@@ -1809,7 +1806,9 @@ export class SpecialDayPainter extends LitElement {
           !this.blocked()
         }
         .busy=${this.saving}
-        .refusal=${this.message()}
+        .refusal=${refusal?.message ?? ""}
+        .readError=${!refusal && this.loadFailed ? t("special.load_error") : ""}
+        .notice=${refusal || this.loadFailed ? "" : notice}
         .readOnly=${this.readOnly}
         @painter-save=${() => void this.save()}
         @painter-close=${() => {

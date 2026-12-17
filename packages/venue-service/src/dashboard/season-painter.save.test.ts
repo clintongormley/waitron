@@ -309,8 +309,9 @@ it("a Save refusal replaces a removal notice, and a save clears one", async () =
   };
   painter.model = withoutTerrace;
   await settle(painter);
-  expect(frame(painter).refusal).toBe("Terrace was removed; its changes were dropped.");
+  expect(frame(painter).notice).toBe("Terrace was removed; its changes were dropped.");
   await save(painter, writes);
+  expect(frame(painter).notice).toBe("");
   expect(frame(painter).refusal).toBe("The business-day start changed.");
   await save(painter, writes);
   expect(frame(painter).refusal).toBe("");
@@ -332,9 +333,9 @@ it("a removal notice clears when the picker changes", async () => {
     ],
   };
   await settle(painter);
-  expect(frame(painter).refusal).not.toBe("");
+  expect(frame(painter).notice).not.toBe("");
   await pick(painter, "d3");
-  expect(frame(painter).refusal).toBe("");
+  expect(frame(painter).notice).toBe("");
 });
 
 it("a removal notice clears when the painter closes", async () => {
@@ -346,12 +347,12 @@ it("a removal notice clears when the painter closes", async () => {
     currentSeasonId: "spring",
   };
   await settle(painter);
-  expect(frame(painter).refusal).toBe("Winter was removed; its changes were dropped.");
+  expect(frame(painter).notice).toBe("Winter was removed; its changes were dropped.");
   frame(painter).shadowRoot!.querySelector<HTMLElement>("[data-test=dismiss]")!.click();
   await expect.poll(() => painter.open).toBe(false);
   painter.open = true;
   await settle(painter);
-  expect(frame(painter).refusal).toBe("");
+  expect(frame(painter).notice).toBe("");
 });
 
 it("an edited department made inactive is told as no longer active, and the painter says what it shows now", async () => {
@@ -367,7 +368,7 @@ it("an edited department made inactive is told as no longer active, and the pain
     ),
   };
   await settle(painter);
-  expect(frame(painter).refusal).toBe("Bar is no longer active; its changes were dropped.");
+  expect(frame(painter).notice).toBe("Bar is no longer active; its changes were dropped.");
   expect(navigations).toEqual([{ seasonId: "winter", departmentId: "d1", zoneId: null }]);
 });
 
@@ -500,7 +501,7 @@ it("several edited departments made inactive are told together", async () => {
     ],
   };
   await settle(painter);
-  expect(frame(painter).refusal).toBe(
+  expect(frame(painter).notice).toBe(
     "Bar and Coffee shop are no longer active; their changes were dropped.",
   );
 });
@@ -816,7 +817,7 @@ it.each([
     await expect.poll(() => writes.length).toBe(1);
     painter.model = refresh();
     await settle(painter);
-    expect(frame(painter).refusal).toBe(`${gone} was removed; its changes were dropped.`);
+    expect(frame(painter).notice).toBe(`${gone} was removed; its changes were dropped.`);
     refuse(refusal);
     await late.catch(() => undefined);
     await expect.poll(() => frame(painter).busy).toBe(false);
@@ -850,7 +851,7 @@ it("a save that lands after its edited zone was removed leaves nothing to save",
   expect(painter.edited()).toEqual({ departments: [], zones: [] });
   expect(frame(painter).dirty).toBe(false);
   expect(saveButton(painter).disabled).toBe(true);
-  expect(frame(painter).refusal).toBe("Terrace was removed; its changes were dropped.");
+  expect(frame(painter).notice).toBe("Terrace was removed; its changes were dropped.");
 });
 
 it("a save whose later edit was dropped for a department removed meanwhile is not clean, and the notice stays", async () => {
@@ -869,12 +870,12 @@ it("a save whose later edit was dropped for a department removed meanwhile is no
   expect(painter.edited().departments).toContain("d3");
   painter.model = withoutBar();
   await settle(painter);
-  expect(frame(painter).refusal).toBe("Bar was removed; its changes were dropped.");
+  expect(frame(painter).notice).toBe("Bar was removed; its changes were dropped.");
   succeed();
   await expect.poll(() => saved).toEqual([false]);
   await expect.poll(() => frame(painter).busy).toBe(false);
   await settle(painter);
-  expect(frame(painter).refusal).toBe("Bar was removed; its changes were dropped.");
+  expect(frame(painter).notice).toBe("Bar was removed; its changes were dropped.");
 });
 
 it("a save whose own sent edit's zone was removed meanwhile, with nothing edited since, is clean", async () => {
@@ -1164,7 +1165,7 @@ it.each([
     await settle(painter);
     expect(painter.edited()).toEqual({ departments: [], zones: [] });
     expect(frame(painter).dirty).toBe(false);
-    expect(frame(painter).refusal).toBe(notice);
+    expect(frame(painter).notice).toBe(notice);
     expect(grid(painter).days.get("1")).toEqual(mondayLunch);
   },
 );

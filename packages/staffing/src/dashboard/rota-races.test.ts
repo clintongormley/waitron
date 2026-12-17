@@ -345,7 +345,7 @@ it.each(["lands", "is refused"])(
     await fill.promise.catch(() => undefined);
     if (outcome === "is refused")
       await vi.waitFor(() =>
-        expect(el.shadowRoot!.querySelector("[data-test=fill-error]")?.textContent).toContain(
+        expect(el.shadowRoot!.querySelector("wt-banner")?.message).toContain(
           "Could not fill the slot",
         ),
       );

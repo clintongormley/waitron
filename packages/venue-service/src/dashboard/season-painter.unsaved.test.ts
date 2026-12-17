@@ -161,7 +161,7 @@ it("Discard clears a removal notice and a refused save's message", async () => {
   app.requestUpdate();
   await app.updateComplete;
   await settle(painter);
-  expect(frame(painter).refusal).toBe("Terrace was removed; its changes were dropped.");
+  expect(frame(painter).notice).toBe("Terrace was removed; its changes were dropped.");
   const discard = async () => {
     const left = app.leave.coordinator.request({
       scopes: "all",
@@ -173,7 +173,7 @@ it("Discard clears a removal notice and a refused save's message", async () => {
     await settle(painter);
   };
   await discard();
-  expect(frame(painter).refusal).toBe("");
+  expect(frame(painter).notice).toBe("");
   vi.spyOn(painter.api, "saveSeasonWeeks").mockRejectedValueOnce({ code: "season.not_found" });
   await paintWednesday(painter);
   save(painter).click();

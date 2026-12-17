@@ -298,7 +298,8 @@ export class StaffingSeasonPainter extends StaffingPainterBase<
         .coordinator=${this.coordinator}
         .dirty=${!invalid && (this.scope?.isDirty() ?? false)}
         .busy=${this.saving}
-        .refusal=${[invalidMessage, this.refused?.message ?? this.notice].filter(Boolean).join(" ")}
+        .refusal=${[invalidMessage, this.refused?.message].filter(Boolean).join(" ")}
+        .notice=${this.refused ? "" : this.notice}
         .readOnly=${this.readOnly}
         @painter-save=${() => {
           if (!invalid) void this.save();

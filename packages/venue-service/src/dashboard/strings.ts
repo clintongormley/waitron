@@ -250,8 +250,7 @@ const en = {
   "paint.copy_to": "Copy to…",
   "paint.copy_day_to": "Copy {day} to",
   "paint.copy": "Copy",
-  "paint.copy_crosses_start":
-    "The copied paint does not fit the business-day start on {date}. Paint it separately.",
+  "paint.copy_crosses_start": "The copied paint does not fit the business-day start on {date}.",
   "paint.clear": "Clear",
   "painter.week": "{season}: standard week",
   "painter.special_day": "{name}: special day, {dates}",
@@ -1313,7 +1312,7 @@ const es: Record<keyof typeof en, string> = {
   "paint.copy_day_to": "Copiar {day} a",
   "paint.copy": "Copiar",
   "paint.copy_crosses_start":
-    "El horario que quieres copiar no encaja con el inicio de la jornada del {date}. Pinta ese día por separado.",
+    "El horario que quieres copiar no encaja con el inicio de la jornada del {date}.",
   "paint.clear": "Vaciar",
   "painter.week": "{season}: semana estándar",
   "painter.special_day": "{name}: día especial, {dates}",
