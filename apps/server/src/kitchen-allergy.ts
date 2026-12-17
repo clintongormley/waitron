@@ -313,7 +313,8 @@ async function changedIngredientBlocks(
           kitchenAllergenLabel(code, entry, language),
         ),
       });
-      const { sentAnyway: _confirmed, ...instructions } = current;
+      const instructions = { ...current };
+      delete instructions.sentAnyway;
       return [
         row.id,
         {

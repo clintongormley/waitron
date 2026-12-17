@@ -566,7 +566,8 @@ describe("A669 capture", () => {
         ? { who: "Corrected guest", note: "Confirmed tools" }
         : { who: guest.who, note: guest.note };
       const current = { ...extraBlock, ...confirmed };
-      const { sentAnyway: _flag, ...unconfirmed } = originalBlock;
+      const unconfirmed = { ...originalBlock };
+      delete unconfirmed.sentAnyway;
       const cleared = { ...unconfirmed, ...confirmed };
       if (separate)
         await inTx(v, (tx) => VENUE_SERVICE.setTicketAllergyCurrent(tx, original.id, cleared));

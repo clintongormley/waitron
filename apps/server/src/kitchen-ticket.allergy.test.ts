@@ -270,7 +270,8 @@ it("prints the Galician milk warning from the recorded allergen code", () => {
 
 describe("A669 paper grouping", () => {
   it("keeps otherwise identical portions apart and marks only the one sent anyway", () => {
-    const { sentAnyway: _flag, ...unconfirmed } = allergy;
+    const unconfirmed = { ...allergy };
+    delete unconfirmed.sentAnyway;
     const items = arrangeTicketItems([item, { ...item, allergy: unconfirmed }], "combined");
     expect(items).toHaveLength(2);
     const text = words(
