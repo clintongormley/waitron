@@ -7481,8 +7481,11 @@ describe("the takeaway VAT changes scheduled for later days", () => {
   const changeFrom = (el: ProductEditor) =>
     el.shadowRoot!.querySelector<HTMLElement>("[data-test=takeaway-vat-change-from]");
   const listMessage = (el: ProductEditor) =>
-    el.shadowRoot!.querySelector("[data-test=takeaway-vat-changes-message]")?.textContent?.trim() ??
-    "";
+    el
+      .shadowRoot!.querySelector(
+        ".takeaway-vat-changes > .form-message:has(+ [data-test=takeaway-vat-change-from])",
+      )
+      ?.textContent?.trim() ?? "";
   const changeDialog = (el: ProductEditor) =>
     el.shadowRoot!.querySelector("dashboard-takeaway-vat-change-dialog")!;
   async function settled(el: ProductEditor) {

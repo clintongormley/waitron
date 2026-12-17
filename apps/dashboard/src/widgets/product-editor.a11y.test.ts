@@ -538,7 +538,11 @@ describe.each(["light", "dark"] as const)(
       await fold.updateComplete;
       el.shadowRoot!.querySelector<HTMLElement>("[data-test=takeaway-vat-remove]")!.click();
       await expect
-        .poll(() => el.shadowRoot!.querySelector("[data-test=takeaway-vat-changes-message]"))
+        .poll(() =>
+          el.shadowRoot!.querySelector(
+            ".takeaway-vat-changes > .form-message:has(+ [data-test=takeaway-vat-change-from])",
+          ),
+        )
         .not.toBeNull();
       expect(el.shadowRoot!.querySelectorAll("[data-test=takeaway-vat-change]")).toHaveLength(1);
       await expectNoA11yViolations(host, { enable: ["target-size"] });
@@ -613,7 +617,11 @@ describe.each(["light", "dark"] as const)(
             "[data-test=takeaway-vat-download-report]",
           )!.click();
           await expect
-            .poll(() => el.shadowRoot!.querySelector("[data-test=takeaway-vat-recorded-error]"))
+            .poll(() =>
+              el.shadowRoot!.querySelector(
+                ".takeaway-vat-recorded > .form-message:has(+ [data-test=takeaway-vat-download-report])",
+              ),
+            )
             .not.toBeNull();
         }
         await expectNoA11yViolations(host, { enable: ["target-size"] });

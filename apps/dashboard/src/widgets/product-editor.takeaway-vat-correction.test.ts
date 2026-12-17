@@ -92,7 +92,11 @@ const recordedLine = (el: ProductEditor) =>
 const downloadButton = (el: ProductEditor) =>
   el.shadowRoot!.querySelector<WtButton>("[data-test=takeaway-vat-download-report]");
 const recordedError = (el: ProductEditor) =>
-  el.shadowRoot!.querySelector("[data-test=takeaway-vat-recorded-error]")?.textContent?.trim();
+  el
+    .shadowRoot!.querySelector(
+      ".takeaway-vat-recorded > .form-message:has(+ [data-test=takeaway-vat-download-report])",
+    )
+    ?.textContent?.trim();
 
 async function settled(el: ProductEditor) {
   for (let turn = 0; turn < 5; turn++) {

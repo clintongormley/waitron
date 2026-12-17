@@ -6,7 +6,7 @@ import {
   type TakeawayVatChange,
 } from "@waitron/shared";
 import { formatAbsoluteDate } from "@waitron/shared";
-import { saveFile, type SummaryField } from "@waitron/ui";
+import { formMessage, formMessageStyles, saveFile, type SummaryField } from "@waitron/ui";
 import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-combobox.js";
 import type { DashboardApi } from "../api/client.js";
@@ -311,6 +311,7 @@ export class TakeawayVatSchedule {
           day: formatAbsoluteDate(recorded.from, currentLocale()),
         })}
       </p>
+      ${formMessage(refusal === null ? "" : codeMessage(codeOf(refusal), currentLocale(), paramsOf(refusal)))}
       ${
         this.host.canExport
           ? html`<wt-button
@@ -322,13 +323,6 @@ export class TakeawayVatSchedule {
               >${t("editor.takeaway_vat_download_report")}</wt-button
             >`
           : nothing
-      }
-      ${
-        refusal === null
-          ? nothing
-          : html`<p class="error" role="alert" data-test="takeaway-vat-recorded-error">
-              ${codeMessage(codeOf(refusal), currentLocale(), paramsOf(refusal))}
-            </p>`
       }
     </div>`;
   }
@@ -360,6 +354,7 @@ export class TakeawayVatSchedule {
             </ul>`
           : nothing
       }
+      ${formMessage(this.#message?.() ?? "")}
       <wt-button
         data-test="takeaway-vat-change-from"
         variant="secondary"
@@ -373,13 +368,6 @@ export class TakeawayVatSchedule {
         }}
         >${t("editor.takeaway_vat_change_from")}</wt-button
       >
-      ${
-        this.#message
-          ? html`<p class="error" role="alert" data-test="takeaway-vat-changes-message">
-              ${this.#message()}
-            </p>`
-          : nothing
-      }
       <dashboard-takeaway-vat-change-dialog
         .open=${this.#dialogOpen}
         .busy=${this.#busy}
@@ -402,6 +390,7 @@ export class TakeawayVatSchedule {
 }
 
 export const takeawayVatScheduleStyles = css`
+  ${formMessageStyles}
   .takeaway-vat-changes {
     display: grid;
     justify-items: start;
