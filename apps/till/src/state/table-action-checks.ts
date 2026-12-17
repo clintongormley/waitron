@@ -297,8 +297,6 @@ export class TableActionChecks {
   }
 
   async onTableClosed(partyId: string, visit: number, sent: Sent): Promise<void> {
-    // Logout and a server switch leave `orderParty` set; a server switch leaves `orderVisit` too,
-    // so without this `leaveTable` would unlock the till.
     // Unlike hasLeftParty, an open under way does not drop the answer: an open that fails would
     // leave the finished party on screen.
     if (sent.session !== this.actions.operatorSession || this.actions.orderParty?.id !== partyId)
