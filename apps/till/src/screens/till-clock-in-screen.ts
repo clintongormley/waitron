@@ -1,3 +1,4 @@
+import { formMessage, formMessageStyles } from "@waitron/ui/src/components/wt-form-actions.js";
 import { LitElement, css, html, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import { keyed } from "lit/directives/keyed.js";
@@ -118,6 +119,7 @@ export class TillClockInScreen extends LitElement {
   }
 
   static override styles = [
+    formMessageStyles,
     baseStyles,
     firstReadNoticeStyles,
     todayShiftStyles,
@@ -251,12 +253,13 @@ export class TillClockInScreen extends LitElement {
                 true,
                 this.busy || this.reading,
               )
-            : this.error || this.reading
-              ? html`<p role="status">${this.error || t("clock.reading")}</p>`
+            : !this.error && this.reading
+              ? html`<p role="status">${t("clock.reading")}</p>`
               : nothing
         }
       </main>
       <wt-foot-button-bar>
+        ${this.error && !this.readFailure ? formMessage(this.error, "message") : nothing}
         <wt-button
           ?data-clock-in=${!endingBreak}
           ?data-end-break=${endingBreak}

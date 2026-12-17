@@ -229,7 +229,7 @@ describe.each(["light", "dark"] as const)("till-pass-screen a11y (%s theme)", (t
     await expectNoA11yViolations(host);
     await userEvent.click(inBoard(el).querySelector<HTMLElement>("[data-ready]")!);
     await flush(el);
-    expect(el.shadowRoot!.querySelector('[data-lever-error][role="alert"]')).not.toBeNull();
+    expect(el.shadowRoot!.querySelector('[data-refusal=lever][role="alert"]')).not.toBeNull();
     await expectNoA11yViolations(host);
   });
 

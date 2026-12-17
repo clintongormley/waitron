@@ -1,3 +1,4 @@
+import { localRefusals, localRefusalStyles, refusalBox } from "./refusal-box.js";
 import { LitElement, css, html, nothing } from "lit";
 import type { PropertyValues } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
@@ -20,6 +21,7 @@ import {
 @customElement("till-station-today")
 export class TillStationToday extends LitElement {
   static override styles = [
+    localRefusalStyles,
     baseStyles,
     css`
       .line {
@@ -258,7 +260,26 @@ export class TillStationToday extends LitElement {
             : nothing
         }
       </div>
-      ${this.refusal && this.destinations === null ? html`<p class="refusal" role="alert">${codeMessage(this.refusal)}</p>` : nothing}
+      ${
+        this.refusal && this.destinations === null
+          ? station.open
+            ? html`<p class="refusal" role="alert">${codeMessage(this.refusal)}</p>`
+            : localRefusals(
+                refusalBox(
+                  {
+                    said: codeMessage(this.refusal),
+                    close: () => {
+                      this.refusal = null;
+                    },
+                  },
+                  {
+                    resting: () =>
+                      this.renderRoot.querySelector<HTMLElement>("[data-action]") ?? this,
+                  },
+                ),
+              )
+          : nothing
+      }
       ${
         this.destinations !== null
           ? html`<till-station-today-dialog

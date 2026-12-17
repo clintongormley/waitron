@@ -618,13 +618,27 @@ describe("till-station-screen", () => {
   const diskFull = { code: "storage.disk_full", status: 507 };
 
   it("a bump refused on a full disk says so and still reloads the queue", async () => {
-    const api = stubApi({ advanceTicketItem: vi.fn().mockRejectedValue(diskFull) });
+    const api = stubApi({
+      reprintOrder: vi.fn().mockRejectedValue({ code: "server.internal" }),
+      advanceTicketItem: vi.fn().mockRejectedValue(diskFull),
+    });
     const { el } = await mountWidget<TillStationScreen>("till-station-screen", { api });
     await flush(el);
     bump(el);
     await flush(el);
     expect(alertText(el)).toEqual([codeMessage("storage.disk_full")]);
     expect(api.getStationQueue).toHaveBeenCalledTimes(2);
+    queueWidget(el)!.shadowRoot!.querySelector<HTMLElement>('[data-reprint="wo-1"]')!.click();
+    await flush(el);
+    const close = el
+      .shadowRoot!.querySelector("[data-refusal=reprintErrorCode]")!
+      .shadowRoot!.querySelector("wt-icon-button")!
+      .shadowRoot!.querySelector("button")!;
+    close.focus();
+    close.click();
+    await el.updateComplete;
+    expect(alertText(el)).toEqual([codeMessage("storage.disk_full")]);
+    expect(document.activeElement).toBe(el);
   });
 
   it("the next bump clears the full-disk line", async () => {
@@ -1091,6 +1105,9 @@ describe("till-station-screen device mode", () => {
       .map((node) => node.textContent!.trim())
       .filter(Boolean);
     expect(lines).toEqual([codeMessage("storage.disk_full")]);
+    expect(
+      el.shadowRoot!.querySelector('wt-banner[variant="floating-dismissible"]')?.textContent,
+    ).toContain(codeMessage("storage.disk_full"));
     expect(api.getDeviceStationScreen).toHaveBeenCalledTimes(2);
   });
 
@@ -5211,6 +5228,45 @@ describe("operator station-today controls", () => {
     };
     return { ...backend, el, host, control, line, pickBar };
   }
+  it("keeps both station messages visible when a bump and reopening fail", async () => {
+    await page.viewport(390, 844);
+    const { el, api, control, pickBar } = await mountToday(true);
+    await pickBar();
+    vi.spyOn(api, "advanceTicketItem").mockRejectedValue({ code: "storage.disk_full" });
+    vi.spyOn(api, "setStationToday").mockRejectedValue({ code: "server.internal" });
+    queueWidget(el)!.dispatchEvent(
+      new CustomEvent("advance-ticket-item", {
+        detail: { itemId: "ti-2", stationId: "st-2", to: "ready" },
+        bubbles: true,
+        composed: true,
+      }),
+    );
+    await flush(el);
+    control()!.shadowRoot!.querySelector<HTMLElement>("[data-action]")!.click();
+    await flush(el);
+    const board = el.shadowRoot!.querySelector("[data-refusal=bumpErrorCode]")!;
+    const opening = control()!.shadowRoot!.querySelector("wt-banner")!;
+    expect(opening.textContent).toContain(codeMessage("server.internal"));
+    expect(board.textContent).toContain(codeMessage("storage.disk_full"));
+    await expect
+      .poll(() => board.getBoundingClientRect().top - opening.getBoundingClientRect().bottom)
+      .toBeCloseTo(8, 0);
+    const screen = board.closest(".screen")!;
+    const height = screen.scrollHeight;
+    const openingHeight = opening.getBoundingClientRect().height;
+    const close = opening
+      .shadowRoot!.querySelector("wt-icon-button")!
+      .shadowRoot!.querySelector("button")!;
+    close.focus();
+    close.click();
+    await control()!.updateComplete;
+    expect(opening.isConnected).toBe(false);
+    expect(board.isConnected).toBe(true);
+    await expect.poll(() => height - screen.scrollHeight).toBeGreaterThanOrEqual(openingHeight);
+    expect(control()!.shadowRoot!.activeElement).toBe(
+      control()!.shadowRoot!.querySelector("[data-action]"),
+    );
+  });
   it("shows the selected station status above its queue", async () => {
     const { el, control, line } = await mountToday();
     expect(line()).toBe("Default station.");
@@ -5377,6 +5433,32 @@ describe("kitchen display station-today controls", () => {
       },
     };
   }
+  it("keeps a failed reopening above a device ticket error with the header", async () => {
+    const { el, control } = await kitchen(true);
+    el.deviceHeader = { loadLocales: async () => [], canChooseDevice: false };
+    await flush(el);
+    vi.spyOn(el.api, "deviceAdvance").mockRejectedValue({ code: "storage.disk_full" });
+    vi.spyOn(el.api, "deviceStationToday").mockRejectedValue({ code: "network.error" });
+    queueWidget(el)!.dispatchEvent(
+      new CustomEvent("advance-ticket-item", {
+        detail: { itemId: "ti-1", stationId: "grill", to: "preparing" },
+        bubbles: true,
+        composed: true,
+      }),
+    );
+    await flush(el);
+    const today = control()!.shadowRoot!;
+    today.querySelector<HTMLElement>("[data-action]")!.click();
+    await flush(el);
+    const board = el.shadowRoot!.querySelector("[data-refusal=bumpErrorCode]")!;
+    await expect
+      .poll(
+        () =>
+          board.getBoundingClientRect().top -
+          today.querySelector("wt-banner")!.getBoundingClientRect().bottom,
+      )
+      .toBeCloseTo(8, 0);
+  });
   it.each([false, true])(
     "renders device status above its queue (cold boot answer: %s)",
     async (initial) => {
@@ -5937,7 +6019,7 @@ describe("till-station-screen moves a dish to another station (A439)", () => {
   });
 
   const moveError = (el: TillStationScreen) =>
-    el.shadowRoot!.querySelector<HTMLElement>("[data-move-error]");
+    el.shadowRoot!.querySelector<HTMLElement>("[data-refusal=moveErrorCode]");
 
   it.each([
     ["no answer", new TypeError("Failed to fetch")],

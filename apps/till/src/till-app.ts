@@ -2082,7 +2082,6 @@ export class TillApp extends LitElement {
    * screens offer the reader the boot read named. */
   @state() private deviceEquipment: DeviceEquipment | null = null;
   @state() private staffNotices: readonly StaffNotice[] = [];
-  /** The box offers this till "Check the time", from the latest equipment read applied. */
   @state() private checkTimeOffered = false;
   readonly #manualDrawer = new ManualDrawer(this, {
     api: () => this.api,
@@ -9453,7 +9452,8 @@ export class TillApp extends LitElement {
     const nfcRefused = this.nfcNotice?.toList === true && !this.#paySheetOpen();
     const pageError = pageRefusal(this.errorKey, this.#noBoxSpeaks(), nfcRefused);
     const covered = this.drill !== undefined && this.drill.kind !== "table-order";
-    const messages = this.#refusals.render(refusal, this.#printBill, pageError, covered);
+    const access = this.#ownTime.accessRefusal();
+    const messages = this.#refusals.render(refusal, this.#printBill, pageError, covered, access);
     const onReceipt = this.drill?.kind === "ticket" && this.historicalReceipt?.kind === "invoice";
     const conflicts = this.billEditConflicts;
     return html`

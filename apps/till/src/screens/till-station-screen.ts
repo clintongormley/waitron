@@ -1,3 +1,4 @@
+import { localRefusalStyles } from "../widgets/refusal-box.js";
 import { emptyReadMessage, emptyReadMessageStyles } from "@waitron/ui/src/empty-read-message.js";
 import { TILL_LIVE_TYPES, type TillLiveConnection } from "../api/live-connection.js";
 import { queuedLiveRefresh } from "../state/live-gate.js";
@@ -122,6 +123,7 @@ export class TillStationScreen extends LitElement {
   );
 
   static override styles = [
+    localRefusalStyles,
     baseStyles,
     emptyReadMessageStyles,
     unavailableStyles,
@@ -957,6 +959,10 @@ export class TillStationScreen extends LitElement {
       reprintErrorCode: this.reprintErrorCode,
       moveErrorCode: this.moveErrorCode,
       acknowledgeError: this.acknowledgeError,
+      resting: () => this,
+      clear: (key) => {
+        this[key] = undefined;
+      },
     });
   }
 

@@ -1,9 +1,10 @@
+import { localRefusals, localRefusalStyles, refusalBox } from "../widgets/refusal-box.js";
 import { TILL_LIVE_TYPES, type TillLiveConnection } from "../api/live-connection.js";
 import { queuedLiveRefresh } from "../state/live-gate.js";
 import { limited } from "../state/draft-request.js";
 import { ContentLanguageController, TickingClock, baseStyles } from "@waitron/ui";
 import "@waitron/ui/src/components/wt-top-bar.js";
-import { scrollAncestors } from "@waitron/ui/src/reorder-table.js";
+
 import { LitElement, type PropertyValues, type TemplateResult, css, html, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import { kitchenScreenLayout } from "./kitchen-screen-layout.js";
@@ -86,14 +87,6 @@ function cardLabel(card: PassCard): string {
   return table ? `${numbers} ${table}` : numbers;
 }
 
-type ScrollPositions = readonly (readonly [Element, number])[];
-
-function scrollPositions(element: Element): ScrollPositions {
-  return scrollAncestors(element)
-    .filter((target) => target instanceof Element)
-    .map((target) => [target, target.scrollTop] as const);
-}
-
 const REFRESH_MS = 15_000;
 const READ_LIMIT_MS = 25_000;
 
@@ -117,21 +110,13 @@ export class TillPassScreen extends LitElement {
   }
 
   static override styles = [
+    localRefusalStyles,
     baseStyles,
     unavailableStyles,
     kitchenScreenLayout,
     css`
       .stale {
         margin: 0;
-      }
-
-      .error {
-        margin: 0;
-        padding: var(--wt-space-2) var(--wt-space-3);
-        border-radius: var(--wt-radius-md);
-        background: var(--wt-color-danger);
-        color: var(--wt-color-on-danger);
-        font-weight: var(--wt-font-weight-bold);
       }
 
       /* The station screen's warning banner, so a wall monitor's stale read stands out across the room. */
@@ -216,8 +201,7 @@ export class TillPassScreen extends LitElement {
   #failedRequest = 0;
   /** Set by a Fire with no answer only: a background read failing never scrolls a wall monitor. */
   #revealStale = false;
-  /** Settles with the scroll positions just after the refusal line was scrolled into view. */
-  #leverRevealed?: Promise<ScrollPositions>;
+
   /** Card keys with a Fire out. */
   @state() private sending: ReadonlySet<string> = new Set();
   /** A Fire out or unanswered, by card key; an unanswered one is resent unchanged (B3 D48). */
@@ -364,10 +348,6 @@ export class TillPassScreen extends LitElement {
       void this.#reveal("[data-stale]");
     }
     if (changed.has("tableChanged") && this.tableChanged) void this.#reveal("[data-table-changed]");
-    if (changed.has("leverError") && this.leverError)
-      this.#leverRevealed = this.#reveal("[data-lever-error]");
-    if (changed.has("reprintErrorCode") && this.reprintErrorCode)
-      void this.#reveal("[data-reprint-error]");
   }
 
   /**
@@ -375,26 +355,11 @@ export class TillPassScreen extends LitElement {
    * Waits for the board to redraw: its header, above the lines, can change height, and without
    * scroll anchoring that moves the line after it was scrolled into view.
    */
-  async #reveal(selector: string): Promise<ScrollPositions> {
+  async #reveal(selector: string): Promise<void> {
     await this.updateComplete;
     await this.renderRoot.querySelector("till-pass-board")?.updateComplete;
     const line = this.renderRoot.querySelector<HTMLElement>(selector);
     line?.scrollIntoView({ block: "nearest" });
-    return line === null ? [] : scrollPositions(line);
-  }
-
-  /**
-   * A refusal line drawn before this read answers is brought back into view after it redraws,
-   * unless something scrolled since: the person, or the browser making up for a change above it.
-   */
-  async #reloadAfterPress(): Promise<void> {
-    const refusal = this.leverError;
-    await this.#reload();
-    if (refusal === undefined || this.leverError !== refusal) return;
-    await this.updateComplete;
-    const revealed = await this.#leverRevealed;
-    if (revealed?.every(([scroller, top]) => scroller.scrollTop === top))
-      await this.#reveal("[data-lever-error]");
   }
 
   #queueTableChanged(line: { table?: string }): void {
@@ -468,8 +433,7 @@ export class TillPassScreen extends LitElement {
       sending.delete(key);
       this.sending = sending;
     }
-    if (reload && this.#isCurrent(boardId))
-      await (rechoose ? this.#loadChoice() : this.#reloadAfterPress());
+    if (reload && this.#isCurrent(boardId)) await (rechoose ? this.#loadChoice() : this.#reload());
   }
 
   async #groupReady(boardId: BoardId, key: string): Promise<void> {
@@ -498,7 +462,7 @@ export class TillPassScreen extends LitElement {
         } else this.#leverRefused(card, error);
       }
     }
-    if (this.#isCurrent(boardId)) await this.#reloadAfterPress();
+    if (this.#isCurrent(boardId)) await this.#reload();
   }
 
   async #billReady(boardId: BoardId, key: string): Promise<void> {
@@ -514,7 +478,7 @@ export class TillPassScreen extends LitElement {
       if (this.#switched(error)) return;
       if (this.#isCurrent(boardId)) this.#leverRefused(card, error);
     }
-    if (this.#isCurrent(boardId)) await this.#reloadAfterPress();
+    if (this.#isCurrent(boardId)) await this.#reload();
   }
 
   /** The pass offers no other area to choose, so this refusal skips the code's general sentence. */
@@ -736,20 +700,34 @@ export class TillPassScreen extends LitElement {
       <p class="stale" role="status" slot="status" ?data-stale=${this.stale}>
         ${this.stale ? html`<till-stale-since .since=${this.#lastGoodAt}></till-stale-since>` : nothing}
       </p>
-      ${
-        this.reprintErrorCode
-          ? html`<p class="error" role="alert" slot="status" data-reprint-error>
-              ${this.#refusalSentence(this.reprintErrorCode)}
-            </p>`
-          : nothing
-      }
-      ${
-        this.leverError
-          ? html`<p class="error" role="alert" slot="status" data-lever-error>
-              ${this.leverError.card}: ${this.#refusalSentence(this.leverError.code)}
-            </p>`
-          : nothing
-      }
+      <div slot="status" style="display: contents">
+        ${localRefusals(
+          this.reprintErrorCode
+            ? refusalBox(
+                {
+                  action: "reprint",
+                  said: this.#refusalSentence(this.reprintErrorCode),
+                  close: () => {
+                    this.reprintErrorCode = undefined;
+                  },
+                },
+                { resting: () => this },
+              )
+            : nothing,
+          this.leverError
+            ? refusalBox(
+                {
+                  action: "lever",
+                  said: `${this.leverError.card}: ${this.#refusalSentence(this.leverError.code)}`,
+                  close: () => {
+                    this.leverError = undefined;
+                  },
+                },
+                { resting: () => this },
+              )
+            : nothing,
+        )}
+      </div>
       ${
         this.tableChanged
           ? html`<p class="table-changed" role="status" slot="status" data-table-changed>

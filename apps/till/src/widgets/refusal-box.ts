@@ -6,6 +6,7 @@ import {
   type ReactiveElement,
   type TemplateResult,
 } from "lit";
+import { ref } from "lit/directives/ref.js";
 import "@waitron/ui/src/components/wt-banner.js";
 import { formMessage, formMessageStyles } from "@waitron/ui/src/components/wt-form-actions.js";
 import type { WtBannerHolds } from "@waitron/ui/src/components/wt-banner.js";
@@ -71,6 +72,54 @@ export const refusalStackStyles = css`
     border-top-color: var(--wt-color-danger-pulse-dim);
   }
 `;
+
+export const localRefusalStyles = [
+  refusalStackStyles,
+  css`
+    :host(till-station-today) {
+      --opening-offset: var(--board-messages, 0px);
+    }
+    [data-local-refusals] {
+      width: auto;
+      position: fixed;
+      inset-inline: var(--wt-space-3);
+      bottom: calc(
+        var(--opening-offset, 0px) + var(--wt-space-2) + var(--wt-till-page-bottom, 0px) +
+          max(
+            var(--wt-floor-controls-height, 0px),
+            var(--wt-order-dock-height, 0px),
+            env(safe-area-inset-bottom)
+          )
+      );
+      z-index: 4;
+    }
+  `,
+];
+
+const stopMeasuring = new WeakMap<HTMLElement, () => void>();
+/** Keep the same ref across redraws. Removing the scroll room even briefly moves the last card. */
+function boardRoom(this: HTMLElement, stack?: Element) {
+  stopMeasuring.get(this)?.();
+  if (!stack) return;
+  const opening = this.localName === "till-station-today";
+  const name = opening ? "--opening-messages" : "--board-messages";
+  let screen: HTMLElement | null = null;
+  const resize = new ResizeObserver(([entry]) => {
+    screen = (opening ? this : stack).closest<HTMLElement>(".screen");
+    screen?.style.setProperty(name, `calc(${entry!.contentRect.height}px + var(--wt-space-2))`);
+  });
+  resize.observe(stack);
+  stopMeasuring.set(this, () => {
+    resize.disconnect();
+    screen?.style.removeProperty(name);
+    stopMeasuring.delete(this);
+  });
+}
+
+export const localRefusals = (...messages: (TemplateResult | typeof nothing)[]) =>
+  messages.every((message) => message === nothing)
+    ? nothing
+    : html`<div ${ref(boardRoom)} data-local-refusals data-refusal-stack>${messages}</div>`;
 
 export const refusalBoxStyles = [
   refusalStackStyles,
@@ -249,6 +298,7 @@ export class RefusalBox implements ReactiveController {
     printBill: Pick<PrintBill, "errorShown" | "closeError"> | undefined,
     error: CounterError | undefined,
     tabCovered = false,
+    access?: Refusal,
   ) {
     // The shell keeps the tab mounted behind a drill-in. Its foot belongs to the hidden tab.
     const foot = tabCovered ? undefined : this.#foot;
@@ -272,6 +322,7 @@ export class RefusalBox implements ReactiveController {
         said: said!,
         close: error === "boot.error" ? undefined : closeError,
       },
+      access,
     ];
     if (unsent !== undefined && !shown.some((refusal) => refusal?.said === unsent))
       shown.push({ value: "bill_pay.unsent", said: unsent, close: endUnsent });
@@ -322,7 +373,7 @@ function linesOf(
   ];
 }
 
-type Drawn = Omit<Refusal, "value"> & { value?: CounterError | undefined };
+type Drawn = Omit<Refusal, "value"> & { action?: string; value?: CounterError | undefined };
 
 /** `errorText` words a refusal shown by its code with nothing more than a link. */
 const holds = ({ value, said }: Drawn): WtBannerHolds =>
@@ -337,6 +388,7 @@ export const refusalBox = (
   html`<wt-banner
     class="error"
     variant="floating-dismissible"
+    data-refusal=${refusal.action ?? nothing}
     holds=${holds(refusal)}
     close-label=${refusal.close ? t("refusal.close_message") : ""}
     @wt-close=${(event: Event) => {

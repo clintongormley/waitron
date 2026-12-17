@@ -80,3 +80,20 @@ export function readCheckTimes(attendance: AttendanceSnapshot | null): number | 
     return null;
   return attendance.inbox.prompts.length;
 }
+
+export class ClockAccess {
+  lost = false;
+  #closed = false;
+
+  refusal(snapshot: ClockingSnapshot, host: { requestUpdate(): void }) {
+    if (!this.lost || !snapshot.refusal || this.#closed) return undefined;
+    return {
+      value: snapshot.refusal,
+      said: clockMessage(snapshot),
+      close: () => {
+        this.#closed = true;
+        host.requestUpdate();
+      },
+    };
+  }
+}

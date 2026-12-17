@@ -150,7 +150,7 @@ const reprintOn = (cardKey: string, orderId: string) =>
 const tableChanged = (el: TillPassScreen) =>
   el.shadowRoot!.querySelector<HTMLElement>("[data-table-changed]");
 const leverError = (el: TillPassScreen) =>
-  el.shadowRoot!.querySelector<HTMLElement>("[data-lever-error]");
+  el.shadowRoot!.querySelector<HTMLElement>("[data-refusal=lever]");
 const text = (node: Element | null) => node?.textContent?.replace(/\s+/g, " ").trim();
 
 async function press(el: TillPassScreen, selector: string): Promise<void> {
@@ -356,7 +356,7 @@ describe("A773 pass screen: levers", () => {
     expect(inBoard(el, reprintOn("bill:order-1", "order-1"))).not.toBeNull();
     await press(el, reprintOn("bill:order-1", "order-1"));
     expect(api.reprintOrder).toHaveBeenCalledExactlyOnceWith("order-1");
-    expect(el.shadowRoot!.querySelector("[data-reprint-error]")).toBeNull();
+    expect(el.shadowRoot!.querySelector("[data-refusal=reprint]")).toBeNull();
   });
 
   it("a Reprint refused service_zone.not_allowed says the profile does not work in that area, in both languages", async () => {
@@ -364,7 +364,7 @@ describe("A773 pass screen: levers", () => {
       reprintOrder: vi.fn().mockRejectedValue(refused("service_zone.not_allowed", 403)),
     });
     const reprintError = (el: TillPassScreen) =>
-      el.shadowRoot!.querySelector("[data-reprint-error]");
+      el.shadowRoot!.querySelector("[data-refusal=reprint]");
     const el = await mountTill(api);
     await press(el, reprintOn("bill:order-1", "order-1"));
     expect(text(reprintError(el))).toBe("This device's profile does not work in that area.");
@@ -381,6 +381,29 @@ describe("A773 pass screen: levers", () => {
     }
   });
 
+  it("closing a floating Reprint refusal keeps Ready's refusal and returns focus to Pass", async () => {
+    const el = await mountTill(
+      fakeApi({
+        reprintOrder: vi.fn().mockRejectedValue(refused("printer.not_found", 502)),
+        bumpBillReady: vi.fn().mockRejectedValue(refused("working_order.not_found", 404)),
+      }),
+    );
+    await press(el, '[data-ready="order-1"]');
+    await press(el, reprintOn("bill:order-1", "order-1"));
+    const boxes = el.shadowRoot!.querySelectorAll('wt-banner[variant="floating-dismissible"]');
+    expect(boxes).toHaveLength(2);
+    expect(getComputedStyle(boxes[0]!.parentElement!).position).toBe("fixed");
+    const close = boxes[0]!
+      .shadowRoot!.querySelector("wt-icon-button")!
+      .shadowRoot!.querySelector("button")!;
+    close.focus();
+    close.click();
+    await el.updateComplete;
+    expect(el.shadowRoot!.querySelector("[data-refusal=reprint]")).toBeNull();
+    expect(text(leverError(el))).toContain(codeMessage("working_order.not_found"));
+    expect(document.activeElement).toBe(el);
+  });
+
   it("the next Reprint press clears a failed reprint's error", async () => {
     const api = fakeApi({
       reprintOrder: vi
@@ -390,9 +413,9 @@ describe("A773 pass screen: levers", () => {
     });
     const el = await mountTill(api);
     await press(el, reprintOn("bill:order-1", "order-1"));
-    expect(el.shadowRoot!.querySelector("[data-reprint-error]")).not.toBeNull();
+    expect(el.shadowRoot!.querySelector("[data-refusal=reprint]")).not.toBeNull();
     await press(el, reprintOn("bill:order-1", "order-1"));
-    expect(el.shadowRoot!.querySelector("[data-reprint-error]")).toBeNull();
+    expect(el.shadowRoot!.querySelector("[data-refusal=reprint]")).toBeNull();
   });
 
   it("a group Ready press clears the refresh sentence, the one still waiting for a read, and a refusal", async () => {
@@ -445,7 +468,7 @@ describe("A773 pass screen: levers", () => {
     });
     const el = await mountTill(api);
     await press(el, reprintOn("bill:order-1", "order-1"));
-    expect(text(el.shadowRoot!.querySelector("[data-reprint-error]"))).toBe(
+    expect(text(el.shadowRoot!.querySelector("[data-refusal=reprint]"))).toBe(
       codeMessage("printer.not_found"),
     );
   });
@@ -644,7 +667,7 @@ describe("A773 pass screen: levers on a till's configured Pass", () => {
       const el = await mountTill(api);
       await press(el, reprintOn("bill:order-1", "order-1"));
       const alert = el.shadowRoot!.querySelector('[role="alert"]');
-      expect(alert!.hasAttribute("data-reprint-error")).toBe(true);
+      expect(alert!.getAttribute("data-refusal") === "reprint").toBe(true);
       expect(text(alert)).toBe(codeMessage(code));
       expect(alert!.textContent).not.toContain(code);
     },
