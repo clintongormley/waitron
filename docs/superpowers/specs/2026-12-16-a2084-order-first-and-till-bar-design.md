@@ -126,8 +126,7 @@ the signed-in person's first name sits at the bar's right end (frames 16–17).
 ## 3. Home: All zones (frames 1, 1b, 16)
 
 > **17 December 2026.** The owner changed the group order to Counters, Seating, Parked at every
-> width. A room on home shows Forgotten before Late, then Collect. The chooser keeps Collect
-> first. See [#6245](https://github.com/clintongormley/waitron/pull/6245), owner answers relayed
+> width. A room on home shows Forgotten before Late, then Collect. See [#6245](https://github.com/clintongormley/waitron/pull/6245), owner answers relayed
 > by the watcher at 09:42 and 09:49.
 
 **What it does.** Home is All zones, with less on it: one row per zone, then the parked orders. It
