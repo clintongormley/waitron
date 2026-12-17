@@ -201,6 +201,19 @@ describe("till-basket", () => {
     expect(rows[0]!.textContent).toContain(formatMoney("3.00", currentLocale()));
   });
 
+  it("keeps the amount button for a weighed dish until it is sent", async () => {
+    const store = new WorkingOrderStore();
+    store.addProduct(ham, "0.320");
+    const { el } = await mountWidget<TillBasket>("till-basket", { store, lineDetails: true });
+    const button = () => el.shadowRoot!.querySelector("wt-button[data-edit-amount]");
+    expect(button()?.textContent?.trim()).toBe("0.32 kg");
+    store.loadFrom("round", [{ ...store.lines[0]!, workingOrderLineId: "sent" }]);
+    el.counterTicket = el.counterRound = true;
+    await el.updateComplete;
+    expect(button()).toBeNull();
+    expect(el.shadowRoot!.textContent).toContain(ham.name + "\u00a00.32\u00a0kg");
+  });
+
   it("labels a weight line's quantity in kg and prices it by weight", async () => {
     const store = new WorkingOrderStore();
     store.addProduct(ham, "0.320");

@@ -65,6 +65,30 @@ const ham = {
   unitTotal: null,
 };
 
+it("reviews only the two picked portions of a group and of a counted line", () => {
+  const beer = { ...ham, name: "Beer", quantity: "3", unitTotal: "3.00", total: "9.00" };
+  const burgers = [1, 2, 3].map((lineNo) => ({
+    ...beer,
+    lineNo,
+    lineId: String(lineNo),
+    name: "Burger",
+    quantity: "1",
+    total: "3.00",
+    portionKey: "burger",
+  }));
+  const { row } = picker(
+    [...burgers, beer],
+    true,
+    new Map([
+      [1, 1],
+      [2, 1],
+      [4, 2],
+    ]),
+  );
+  expect.soft(row(1).label).toBe("Burger\u00a0×\u00a02");
+  expect(row(4).label).toBe("Beer\u00a0×\u00a02");
+});
+
 it("takes the whole group first and keeps the first two line IDs when one portion is removed", async () => {
   const burgers = [1, 2, 3].map((lineNo) => ({
     lineNo,
