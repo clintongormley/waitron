@@ -38,6 +38,16 @@ it("shows shared first-read shapes while the Hours lookups are pending", async (
   await vi.waitFor(() => expect(el.shadowRoot!.querySelector("wt-placeholder")).not.toBeNull());
 });
 
+it("shows only the failure when Hours fail before the staff list answers", async () => {
+  const request = createRequest({
+    fetchImpl: (path) =>
+      path.includes("/hours?") ? Promise.reject(new Error("offline")) : new Promise(() => {}),
+  });
+  const { el } = await mountWidget<Screen>("dashboard-attendance-corrections-screen", { request });
+  await expect.poll(() => el.shadowRoot!.querySelector("[data-first-read-retry]")).toBeTruthy();
+  expect(el.shadowRoot!.querySelector('[data-test="loading"]')).toBeNull();
+});
+
 it("keeps the loading shapes when Hours arrive before the staff list", async () => {
   const people = deferred<typeof lookups>();
   const { root } = await mount({ heldLookups: people.promise });
@@ -55,6 +65,7 @@ async function mount(
     empty?: boolean;
     live?: boolean;
     lookupFailure?: boolean;
+    exportFailure?: boolean;
     heldLookups?: Promise<typeof lookups>;
     workerName?: string;
   } = {},
@@ -117,8 +128,10 @@ async function mount(
       }
       reads.push({ path, passive: new Headers(init.headers).get("x-waitron-live") });
       if (held && path.includes(held.path)) return Response.json(await held.promise);
-      if (path.includes("export-options"))
+      if (path.includes("export-options")) {
+        if (options.exportFailure) throw new Error("offline");
         return Response.json({ available: false, canExportAll: false });
+      }
       if (path.includes("/commands/")) {
         if (receiptFails) throw new Error("offline");
         return Response.json(receipt);
@@ -410,6 +423,26 @@ describe("dashboard attendance corrections", () => {
     expect(m.reads.some((r) => r.path.endsWith(`/commands/${m.commands[0]!.commandId}`))).toBe(
       true,
     );
+  });
+  it("retries export options alongside a missing approval receipt without resending", async () => {
+    const options = { exportFailure: true };
+    const m = await mount(options);
+    await details(m.root);
+    m.refuse("lost");
+    m.receipt(null, true);
+    await click(m.root, "[data-approve]");
+    const retry = () =>
+      m.root.querySelector<HTMLElementTagNameMap["wt-button"]>("[data-first-read-retry]");
+    await expect
+      .poll(() => m.reads.some((r) => r.path.includes("/commands/")) && !retry()?.loading)
+      .toBe(true);
+    options.exportFailure = false;
+    m.receipt(null);
+    await click(m.root, "[data-first-read-retry]");
+    await expect.poll(() => m.root.querySelector("[data-retry-command]")).toBeTruthy();
+    await expect.poll(retry).toBeNull();
+    expect(m.commands).toHaveLength(1);
+    expect(m.reads.filter((r) => r.path.includes("export-options"))).toHaveLength(2);
   });
   it("late day reads for an abandoned selection cannot replace the selected day", async () => {
     const m = await mount();

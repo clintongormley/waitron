@@ -422,6 +422,10 @@ fila en **Días terminados**. Se abre toda la jornada: cambia las horas, indica 
 el nuevo total y pulsa **Guardar y enviar a** la persona. Podrá aceptar el cambio o indicar su
 desacuerdo la próxima vez que inicie sesión.
 
+Si no se carga **Horas** o **Por aprobar**, pulsa **Reintentar** debajo de los filtros.
+Si aparece **Reintentar** en una corrección después de enviarla, pulsa el botón para comprobar
+si el servidor recibió tu propuesta sin volver a enviarla.
+
 En el panel, mantén pulsada la tecla Ctrl (Cmd en Mac) al hacer clic en una fila de **Días terminados**
 para abrir la jornada en otra pestaña y conservar tu posición en la lista. Puedes hacer lo mismo en
 **Editar** en una solicitud o un desacuerdo, y en **Abrir jornada para proponer un cambio** tras

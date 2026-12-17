@@ -830,7 +830,10 @@ export class AttendanceCorrectionsScreen extends LitElement {
     );
   }
   async #retryFailed() {
-    if (this.#commands.pending) return this.#editor.retryRead();
+    if (this.#commands.pending) {
+      await Promise.all([this.#editor.retryRead(), this.exportError && this.#loadExportOptions()]);
+      return;
+    }
     await this.#commands.hold(async () => {
       await Promise.allSettled([
         this.#queries.failing("lookups") && this.#watchLookups(),
@@ -889,8 +892,8 @@ export class AttendanceCorrectionsScreen extends LitElement {
         select: (field, value) => this.#select(field, value),
         openDay: () => void this.#openDay(this.date),
       })}
-      ${readError ? html`<div data-read-error ?data-export-error=${!!this.exportError}>${firstReadNotice(readError.unreachable ? "unreachable" : { failed: readError.message }, readStateCopy(currentLocale()), () => this.#retryFailed(), true, commands.busy)}</div>` : nothing}
-      ${!editor.open && this.#hoursPending() ? this.#hoursRead.render() : nothing}
+      ${readError ? html`<div data-read-error>${firstReadNotice(readError.unreachable ? "unreachable" : { failed: readError.message }, readStateCopy(currentLocale()), () => this.#retryFailed(), true, commands.busy)}</div>` : nothing}
+      ${!editor.open && !readError && this.#hoursPending() ? this.#hoursRead.render() : nothing}
       ${
         this.lookups && this.hours
           ? html`<div>
@@ -927,7 +930,7 @@ export class AttendanceCorrectionsScreen extends LitElement {
           })}
         </section>`;
       })}
-      ${dayPending ? this.#dayRead.render("day-loading", !this.#hoursPending()) : nothing}
+      ${dayPending && !readError ? this.#dayRead.render("day-loading", !this.#hoursPending()) : nothing}
       ${
         this.view && !dayPending
           ? html`<section data-day>
