@@ -45,8 +45,9 @@ export class TillChangedDishDialog extends DiscountSheet {
       section > .form-message + * {
         margin-block-start: 0;
       }
-      .block:has([data-changed-choice]) .sentence {
-        margin-block-end: 0;
+      wt-price-input,
+      till-numeric-pad {
+        margin-block-end: var(--wt-space-2);
       }
       [data-changed-confirm],
       [data-changed-approve] {
@@ -56,8 +57,19 @@ export class TillChangedDishDialog extends DiscountSheet {
       [data-changed-approve] {
         margin-block-start: var(--wt-space-4);
       }
-      wt-form-actions + [data-check-back] {
-        margin-block-start: 0;
+      wt-form-actions {
+        margin-block-start: var(--wt-space-2);
+      }
+      section:has([data-changed-choice]):has(till-numeric-pad) {
+        & .sentence,
+        & wt-price-input,
+        & till-numeric-pad {
+          margin-block-end: 0;
+        }
+        & wt-form-actions,
+        & [data-check-back] {
+          margin-block-start: 0;
+        }
       }
     `,
   ];
