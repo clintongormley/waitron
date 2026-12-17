@@ -1680,6 +1680,18 @@ const topics: {
     base: localizedCodeText(AEAT_CERTIFICATE_CODE_MESSAGES, "gl-ES"),
   },
   {
+    name: "Catalan invoice identity recovery",
+    english: CONFLICT_RECOVERY_STRINGS.en,
+    base: CONFLICT_RECOVERY_STRINGS["ca-ES"],
+    sameAsEnglish: [],
+  },
+  {
+    name: "Valencian invoice identity recovery",
+    english: CONFLICT_RECOVERY_STRINGS.en,
+    base: CONFLICT_RECOVERY_STRINGS["ca-ES-valencia"],
+    sameAsEnglish: [],
+  },
+  {
     name: "Galician invoice identity recovery",
     english: CONFLICT_RECOVERY_STRINGS.en,
     base: CONFLICT_RECOVERY_STRINGS["gl-ES"],
