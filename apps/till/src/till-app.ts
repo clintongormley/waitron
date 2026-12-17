@@ -441,10 +441,8 @@ const FLOOR_POLL_LIMIT_MS = 25_000;
 export const OWED_RECEIPT_WAIT_MS = 3_000;
 export const SIGN_OUT_ANSWER_WAIT_MS = 3_000;
 
-/**
- * After an await, a disconnected till must leave its replacement’s locale, stored menu and URL
- * alone. Reactive fields belong to this element.
- */
+/** After an await, a disconnected till must leave its replacement’s locale, stored menu and URL
+ * alone. Reactive fields belong to this element. */
 @customElement("till-app")
 export class TillApp extends LitElement {
   static override styles = tillAppSheets;
