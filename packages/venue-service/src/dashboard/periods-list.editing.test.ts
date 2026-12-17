@@ -1266,6 +1266,22 @@ it("returns an open period page to its list when access becomes view-only", asyn
   expect(table(el)!.closest("[hidden]")).toBeNull();
   expect(tableRefusal(el)?.message).toBe("You do not have permission to edit this period.");
 });
+it("Edit opens the period once and Back focuses its menu", async () => {
+  history.replaceState({}, "", "/periods");
+  const el = await mount();
+  const menu = editRow(el).closest("tr")!.querySelector("wt-row-actions")!;
+  const trigger = menu.shadowRoot!.querySelector("button")!;
+  const push = vi.spyOn(history, "pushState");
+  onTestFinished(() => push.mockRestore());
+  await userEvent.click(trigger);
+  await userEvent.click(menu.querySelector("[data-test=edit-period]")!);
+  await expect.poll(() => dialogOf(el)?.period?.id).toBe("p1");
+  expect(location.pathname).toBe("/periods/period/p1");
+  expect(push).toHaveBeenCalledTimes(1);
+  history.back();
+  await expect.poll(() => menu.shadowRoot!.activeElement).toBe(trigger);
+  expect(location.pathname).toBe("/periods");
+});
 it.each(["Save", "Cancel", "Back"])(
   "%s returns to the preceding list entry and focuses the period link",
   async (action) => {

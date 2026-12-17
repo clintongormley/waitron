@@ -317,18 +317,16 @@ it("a pending move disables only conflicting grips and a refusal preserves assig
   expect(
     (table.shadowRoot!.querySelector('[data-test="zone-grip-z2"]') as HTMLButtonElement).disabled,
   ).toBe(false);
-  const edit = table.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-button"]>(
-    '[data-test="edit-zone-z1"]',
-  )!;
+  const edit = table.shadowRoot!.querySelector<HTMLAnchorElement>('[data-test="edit-zone-z1"]')!;
   const remove = table.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-button"]>(
     '[data-test="delete-zone-z1"]',
   )!;
-  expect(edit.disabled, "the moving zone cannot open a competing editor").toBe(true);
+  expect(edit.getAttribute("aria-disabled")).toBe("true");
   expect(remove.disabled, "the moving zone cannot be deleted mid-request").toBe(true);
-  const otherEdit = table.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-button"]>(
+  const otherEdit = table.shadowRoot!.querySelector<HTMLAnchorElement>(
     '[data-test="edit-zone-z2"]',
   )!;
-  expect(otherEdit.disabled).toBe(false);
+  expect(otherEdit.hasAttribute("aria-disabled")).toBe(false);
   const opened = vi.fn();
   el.addEventListener("edit-zone", opened);
   edit.click();
@@ -342,6 +340,20 @@ it("a pending move disables only conflicting grips and a refusal preserves assig
     .toBe("The change could not be saved.");
   expect(el.model!.zones[0]!.departmentId).toBe("d1");
   expect(writes).toHaveLength(1);
+  table.shadowRoot!.querySelector<HTMLElement>('[data-test="edit-zone-z1"]')!.click();
+  expect(opened).toHaveBeenCalledTimes(1);
+});
+it("moving 3 px on the zone link opens once without moving the zone", async () => {
+  const { el, table, writes } = await setup();
+  const link = table.shadowRoot!.querySelector('tr[data-row-key="zone:z1"] a.row-activate')!;
+  const opened = vi.fn();
+  el.addEventListener("edit-zone", opened);
+  await userEvent.dragAndDrop(link, link, {
+    sourcePosition: { x: 100, y: 16 },
+    targetPosition: { x: 103, y: 16 },
+  });
+  expect(opened).toHaveBeenCalledTimes(1);
+  expect(writes).toEqual([]);
 });
 it("explains a counter move refusal and keeps the zone in its original department", async () => {
   const { el, table, grip } = await setup(async () => {

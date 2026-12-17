@@ -11,6 +11,7 @@ import { LitElement, html, nothing, type PropertyValues } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import { keyed } from "lit/directives/keyed.js";
 import {
+  itemEditLink,
   rowActionTail,
   DialogEntryHistory,
   ListRefusalActions,
@@ -372,9 +373,13 @@ export class PeriodsList extends LitElement {
   private actions(row: PeriodRow) {
     if (row.kind !== "period") return nothing;
     return html`<wt-row-actions label=${`${row.name}: ${t("menu.actions")}`}>
-      <wt-button icon="menu-edit" data-test="edit-period" @click=${() => this.edit(row)}
-        >${t("venue.edit")}</wt-button
-      >
+      ${itemEditLink({
+        test: "edit-period",
+        href: periodPath(row.id),
+        disabled: false,
+        content: t("venue.edit"),
+        open: (link) => void this.edit(row, link.closest("wt-row-actions")!),
+      })}
       ${rowActionTail(true, [
         html`<wt-button
           icon="menu-delete"

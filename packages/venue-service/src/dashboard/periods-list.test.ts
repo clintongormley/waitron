@@ -636,6 +636,11 @@ it("a period row opens its page; a department row opens nothing; the pinned acti
     ["period:p3", "All day"],
   ]) {
     const bins = cell(grid, key!, "actions")!.querySelectorAll("[data-test=delete-period]");
+    const action = cell(grid, key!, "actions")!.querySelector("[data-test=edit-period]")!;
+    expect(action.getAttribute("href")).toBe(`/periods/period/${key!.slice(7)}`);
+    expect(action.getAttribute("href")).toBe(
+      action.closest("tr")!.querySelector("a.row-activate")!.getAttribute("href"),
+    );
     expect(bins, key).toHaveLength(1);
     expect(bins[0]!.getAttribute("aria-label")).toBe(`Delete ${name}`);
     expect(

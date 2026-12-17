@@ -309,8 +309,11 @@ it.each(["cancel", "save"] as const)(
     await menu.updateComplete;
     const trigger = menu.shadowRoot!.querySelector<HTMLButtonElement>("button")!;
     await userEvent.click(page.elementLocator(trigger));
+    const push = vi.spyOn(history, "pushState");
     await userEvent.click(page.elementLocator(action));
     const form = await departmentForm(shell);
+    expect(location.pathname).toBe("/venue-operations/department/d1");
+    expect(push).toHaveBeenCalledTimes(1);
     if (ending === "save") await saveDepartmentName(form, "New name");
     else departmentCancel(form).click();
     await expect.poll(() => shell.shadowRoot!.querySelector("department-edit-dialog")).toBeNull();
@@ -326,7 +329,10 @@ it("cancelling zone Edit returns focus to the originating zone menu", async () =
   await menu.updateComplete;
   const trigger = menu.shadowRoot!.querySelector<HTMLButtonElement>("button")!;
   await userEvent.click(page.elementLocator(trigger));
-  await userEvent.click(page.elementLocator(action));
+  const push = vi.spyOn(history, "pushState");
+  action.focus();
+  await userEvent.keyboard("{Enter}");
+  expect(push).toHaveBeenCalledTimes(1);
   await expect
     .poll(() => location.pathname)
     .toBe("/venue-operations/department/d1/view/zones/zone/z1");

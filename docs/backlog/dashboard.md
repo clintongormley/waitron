@@ -25,7 +25,8 @@ In Menus, Rename links to the saved menu’s details over the list.
 Saved shifts in draft Rota weeks have links in both Everyone and area views.
 Menus, Set menus, Extras, Options, Orders, Card readers, Devices,
 Device profiles, Printers, Departments and zones, Periods, Products, placed set menus in Menu
-Structure, and Units have row links. Open in Menus and Set menus and Edit on product and variant rows are links too. Edit links also open devices, device profiles and card readers.
+Structure, and Units have row links. Open in Menus and Set menus and Edit on product and variant rows are links too. Edit links also open devices, device profiles, card readers, periods, departments and zones.
+Dragging a department row to another browser tab remains open.
 A unit’s Edit and Products windows each have an address. Card readers links directly to Card
 providers. Edit and the swatch link to the editor for a saved section in Menu Structure.
 Edit links to the placement editor for a saved included menu. Structure's Edit product and photo
