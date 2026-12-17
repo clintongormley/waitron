@@ -18,20 +18,20 @@ and remove the three till overrides. The Dashboard keeps the existing 15 px defa
 ## One change
 
 Staff see a 16 px heading whichever till screen reports a failed read or lost
-connection. Keep the words, actions, floating refusals and full-screen stop as drawn.
+connection. Keep the words, actions and floating refusal text unchanged.
 
 - [ ] In `apps/till/src/till-app.phone-notices.layout.test.ts`, measure the page
   connection banner inside the app. Expect 16 px and see 15 before the fix.
 - [ ] Let the shared title size read `--wt-danger-title-size` with its current
   calculation as fallback. Set it on the till host in `till-app-layout-styles.ts`
-  using the existing 16 px control size. Remove the local sizes in
+  using the existing 16 px WINDOW_BUTTON_FONT_SIZE calculation from window-button-size.ts. Remove the local sizes in
   `till-app-styles.ts`, `widgets/first-read-notice.ts` and `widgets/main-server-strip.ts`.
 - [ ] Run the layout test and both widgets' matching tests with Vitest in the till.
-  Give standalone fixtures the real till host styles so their 16 px checks remain.
+  Share the exported host declaration with standalone fixtures to keep their 16 px checks.
   Run UI's `danger-panel.test.ts` and `components/wt-banner.test.ts` for the default.
 - [ ] Update `docs/developers/shared-pieces.md`, `design-system.md` and
-  `docs/backlog.md`. Check the floor's two failures, both lock panels, connection
-  page and strip, Counter refresh and Give money back receipt failure at 390 and
-  1024, English and Spanish, both themes. Send the pictures to Lane P before landing.
+  `docs/backlog.md`. Check both floor failures, both lock panels (including the stop screen), connection
+  page and strip, Counter refresh, Give money back receipt failure, clock-in, account visit, device settings and the receipt-printer notice at 390 and
+  1024, English and Spanish, both themes. Post READY FOR LANE P. Wait for Lane P to pass these pictures and for green CI before merging. The PR’s Design rule change line gives Lane P the 16 px till heading and unchanged Dashboard default for DESIGN.md.
 
 Estimate 20 production lines changed and 25 test lines. One pull request.
