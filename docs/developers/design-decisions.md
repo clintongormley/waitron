@@ -212,6 +212,8 @@ desk files are the owner's answers in `~/waitron-campaign-shared/desk/`.
 
 - **Owner decision, You on a kitchen board, 17 Dec 2026 10:15:** "Keep all four (Recommended)": Next on the PIN step, the full-width "PIN changed" message, the picker and PIN step in the board's language, and My hours keeping the till's top bar inside the dialog (`~/waitron-campaign-shared/desk/done/20261217-0620-d-a2010-kitchen-you-choices.md`; built in #6299).
 
+- **Owner decision, the station chips on Merged, 17 Dec 2026 09:47:** "Yes, land it (Recommended)", to the built chips and menus beside frames `k13` and `k14`, including the default station's chip with no arrow or menu (`~/waitron-campaign-shared/desk/done/20261216-1914-k-a2008b-menus.md`; built in #6241).
+
 ## The kitchen column heading (Station, Pass and Pass display)
 
 - **Owner decision:** spec `2026-12-11-a2008-kitchen-boards-design.md` §§3.3, 3.8 and 3.12, frames `k1`, `k3`, `k6`, `k8` and `k9`, 11 Dec 2026; the folded strip, which no frame draws, 16 Dec 2026 09:46, "Yes, as built" (`~/waitron-campaign-shared/desk/done/20261216-0414-k-6134-folded.md`); built in #6134 and passed by lane P's read 3. Overview's 176 px on a board up to 1200 px wide, and its tighter bar, are the build's; not an owner decision.
