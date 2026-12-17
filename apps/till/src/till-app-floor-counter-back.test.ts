@@ -1,3 +1,5 @@
+import { deferred } from "../test/clock-app.js";
+import { fakeSessionActivity, lock } from "../test/till-app-fixture.js";
 import { navigationGuardFor } from "@waitron/ui";
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
@@ -78,6 +80,7 @@ async function onPhone(
   height = 844,
   overrides: Record<string, unknown> = {},
   extra: string[] = [],
+  activity?: TillApp["sessionActivity"],
 ): Promise<{ el: TillApp; before: HistoryEntry }> {
   await pageAt(width, height);
   onTestFinished(resetPage);
@@ -94,7 +97,7 @@ async function onPhone(
         context: { ...menu("v1").context, zoneId },
       })),
     },
-    undefined,
+    activity,
     "light",
     width < 600,
   );
@@ -855,4 +858,67 @@ it("Back to a basket in an unavailable Counter zone leaves the floor address cle
   await pressBack(el);
   await settledAt(basket.index, "/app/tabs/floor");
   expect(floor(el)).toBeTruthy();
+});
+
+async function idleBasket(parkOrder: ReturnType<typeof vi.fn>) {
+  const activity = fakeSessionActivity();
+  const api = { parkOrder, logout: vi.fn().mockResolvedValue(undefined) };
+  const { el } = await onPhone("counter", 390, 844, api, [], activity as never);
+  await startCounterBasket(el);
+  const { store, products } = counter(el)!;
+  store.addProduct(products[0]!, "2");
+  await flush(el);
+  const idle = activity.configure.mock.calls.at(-1)![0] as { onIdle: () => void };
+  return { el, store, api, idle, product: products[0]! };
+}
+
+it("locks immediately and parks unsent Counter dishes once on idle expiry", async () => {
+  const answer = deferred<{ orderNumber: number }>();
+  const parkOrder = vi.fn(() => answer.promise);
+  const { el, store, api, idle } = await idleBasket(parkOrder);
+  const id = store.id;
+  idle.onIdle();
+  await el.updateComplete;
+  expect(lock(el)).not.toBeNull();
+  expect(api.logout).not.toHaveBeenCalled();
+  answer.resolve({ orderNumber: 5 });
+  await flush(el);
+  expect(parkOrder).toHaveBeenCalledExactlyOnceWith(
+    expect.objectContaining({ id, lines: [expect.objectContaining({ quantity: "2" })] }),
+  );
+  expect(api.logout).toHaveBeenCalledOnce();
+  expect(store.lines).toHaveLength(0);
+});
+
+it("keeps the local basket when the box refuses the idle park", async () => {
+  const parkOrder = vi.fn().mockRejectedValue({ code: "service_zone.closed" });
+  const { el, store, api, idle, product } = await idleBasket(parkOrder);
+  idle.onIdle();
+  await flush(el);
+  expect(parkOrder).toHaveBeenCalledOnce();
+  expect(api.logout).toHaveBeenCalledOnce();
+  expect(store.lines).toMatchObject([{ product }]);
+});
+
+it("ends the idle wait after three seconds and never retries as the next person", async () => {
+  const answer = deferred<{ orderNumber: number }>();
+  const parkOrder = vi.fn(() => answer.promise);
+  const { el, store, api, idle, product } = await idleBasket(parkOrder);
+  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+  try {
+    idle.onIdle();
+    await vi.advanceTimersByTimeAsync(2999);
+    expect(api.logout).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(1);
+    expect(api.logout).toHaveBeenCalledOnce();
+  } finally {
+    vi.useRealTimers();
+  }
+  emit(lock(el)!, "logged-in", { personId: "p2", displayName: "Tom", permissions: [] });
+  await flush(el);
+  expect(lock(el)).toBeNull();
+  answer.resolve({ orderNumber: 5 });
+  await flush(el);
+  expect(parkOrder).toHaveBeenCalledOnce();
+  expect(store.lines).toMatchObject([{ product }]);
 });

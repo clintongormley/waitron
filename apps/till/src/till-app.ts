@@ -368,6 +368,7 @@ import {
   type BuiltInScreen,
 } from "./built-in-screens.js";
 import type { FormFactor, CapabilityFlag, DeviceKind, NavigationScreen } from "./layout.js";
+import { parkAtLock } from "./screens/park-counter-basket.js";
 import { SessionActivity } from "./session-activity.js";
 import { MenuStatePoll } from "./state/menu-state-poll.js";
 import { pausingNotice } from "./state/staff-notices.js";
@@ -654,7 +655,7 @@ export class TillApp extends LitElement {
     this.#restore.stamp();
   };
 
-  readonly #onIdle = (): void => void this.#onLogout();
+  readonly #onIdle = (): void => void this.#onLogout({ idle: true });
   readonly #restore = new PageSignInRestore({
     api: () => this.api,
     moment: () => [this.api, this.#bootGeneration, this.#signIns, this.#operatorSession],
@@ -6512,18 +6513,31 @@ export class TillApp extends LitElement {
   readonly #untilSignedOut = (): Promise<void> | undefined => this.#serverSignOut;
 
   async #onLogout({
+    idle = false,
     endServerSession = true,
     pinChanged = false,
     pinHandover,
     signOutDashboard = false,
   }: {
+    idle?: boolean;
     endServerSession?: boolean;
     pinChanged?: boolean;
     pinHandover?: "manager_pin.saved" | "";
     signOutDashboard?: boolean;
   } = {}): Promise<void> {
     this.ownPinChangedFor = pinChanged ? this.operatorPersonId : undefined;
+    const park = idle && this.#counterShown() ? parkAtLock(this.#placementOptions) : undefined;
     const owedReceipt = this.#documentDelivery.askForOwedReceipt();
+    let parked = false;
+    const pendingSave =
+      park === undefined
+        ? owedReceipt
+        : Promise.all([
+            owedReceipt,
+            park.answer.then((saved) => {
+              parked = saved;
+            }),
+          ]);
     // Lock locally before the server request, which can fail or hang.
     this.#tableToResume =
       this.#inShell() &&
@@ -6569,15 +6583,16 @@ export class TillApp extends LitElement {
     if (endServerSession) {
       let answered: Promise<void> = Promise.resolve();
       const sent = (async () => {
-        if (owedReceipt !== undefined) await settledWithin(owedReceipt, OWED_RECEIPT_WAIT_MS);
+        if (pendingSave !== undefined) await settledWithin(pendingSave, OWED_RECEIPT_WAIT_MS);
         if (stale()) return;
+        if (parked && park?.visit === this.#store.loadGeneration) this.#clearBasket();
         // A failure is not reported: the device is already locked locally.
         answered = (
           signOutDashboard ? api.logout(undefined, { signOutDashboard }) : api.logout()
         ).catch(() => undefined);
         await settledWithin(answered, SIGN_OUT_ANSWER_WAIT_MS);
       })();
-      if (owedReceipt !== undefined) this.#serverSignOut = sent;
+      if (pendingSave !== undefined) this.#serverSignOut = sent;
       await sent;
       if (this.#serverSignOut === sent) this.#serverSignOut = undefined;
       await answered;

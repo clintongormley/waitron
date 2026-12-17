@@ -1,3 +1,4 @@
+import { parkBasket } from "./park-counter-basket.js";
 import type { AllergyPatch } from "@waitron/module";
 import { checkCounterOrder, type RoundAnswer } from "./counter-order-check.js";
 import { type Dining, compareDecimal, decimal } from "@waitron/shared";
@@ -903,16 +904,7 @@ export class TillCounterPlacement {
           options.store.markChoiceSaved(saved.revision);
         }
       } else {
-        const parked = await options.overLimit.park(options.api(), {
-          id,
-          lines,
-          label,
-          dining: options.store.dining,
-          ...(options.store.kitchenNote === null ? {} : { kitchenNote: options.store.kitchenNote }),
-          ...(lateSend === undefined ? {} : { lateSend }),
-          ...(closedZoneId === undefined ? {} : { closedZoneId }),
-          ...options.customItemApproval(),
-        });
+        const parked = await parkBasket(options, lines, label, lateSend, closedZoneId);
         if (
           parked.behind &&
           (session !== options.operatorSession() ||
