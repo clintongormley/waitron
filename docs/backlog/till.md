@@ -53,8 +53,8 @@ remain. Spec and full inventory:
 
 ## A2086. A dish's amount after its name, and who sent it (owner, 2026-12-16)
 
-From Square's
-bill, which reads "VICHY CATALAN × 2". (1) Every till screen writes a dish's amount after its name
+For who took the order, see [Decisions and deliberate limits](#decisions-and-deliberate-limits).
+Square’s bill reads "VICHY CATALAN × 2". Every till screen should put a dish’s amount after its name
 on the same line: `Croqueta × 2`, `Pulpo 0,5 kg`, a single counted dish by its name alone as today.
 A long name wraps and the amount stays after its last word, never on a line of its own (owner: "on
 the same line as the dish, not on the next line"); the reason is that "quantities like "0.355 kg"
@@ -64,12 +64,7 @@ can keep the quantity column"), A4 pages and the full invoice's table on paper a
 kitchen cards keep the amount first in its own column ("yes": cooks read the count first). Kitchen
 paper keeps the amount first like the kitchen cards, and Dashboard screens follow the till (owner,
 asked afterwards: "y and y"). Today's rule is DESIGN.md "Quantities and weights" (`formatQuantityName`, `quantityLead`);
-lane P rewrites it from the PR's `Design rule change:` line. (2) A sent dish's sheet names who sent
-it in its grey line, "€19.50 · Sent 21:16 · David" (owner: "would also be useful"; the order list
-stays as it is: "agreed"). The words exist: `sentByText` in `apps/till/src/widgets/sent-dish-sheet.ts`
-writes "Sent {time} by {name}" in the older sent-dish sheets' caption. Drawn as frame 5 of
-`~/waitron-campaign-shared/mockups/2026-12-16-guests/` (only that line; the guest chips there are
-not part of this).
+lane P rewrites it from the PR's `Design rule change:` line.
 
 ## A1569. Dish information and sold-out wording on the till
 
@@ -748,6 +743,12 @@ A1988 spec. The owner's box may predate #5953 and other A1988 PRs, so check each
 - **Floor jobs (A1975, owner, 9 December 2026 at 21:50).** “No, keep how long ago.”
   An age over an hour still reads “21 h 7 min ago”. Late, Forgotten and Check the table
   read “21 h 7 min” (A1974).
+
+- **Who took the order (A2086, 2026-12-17).** The owner wanted staff to find “who took the
+  order” without giving the name prominence. Keep the name off the order list (owner, 16 Dec). The watcher
+  suggested “Taken by” on the dish’s sheet, including served and cancelled dishes (09:52),
+  and confirmed that the name is the person credited at submission (10:38). This updates
+  frame 5 of the 16 Dec guest drawings.
 
 - **Moving a served portion (watcher, 15 December 2026).** If you serve portions of a dish at
   different times on one line, moving one from the partly served line uses the latest serving

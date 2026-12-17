@@ -2,7 +2,7 @@ import { type CSSResult, type TemplateResult, css, html, nothing } from "lit";
 import { visuallyHiddenStyles } from "@waitron/ui";
 import { scrollAncestors } from "@waitron/ui/src/reorder-table.js";
 import { t } from "../i18n/t.js";
-import { dotPartStyles, dotParts } from "./dot-parts.js";
+import { dotPartStyles, dotParts } from "@waitron/ui/src/dot-parts.js";
 import { kitchenNoteIcon } from "./kitchen-note-icon.js";
 
 /** A row's second line: its parts joined by " · ", or nothing when it has none. */

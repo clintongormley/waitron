@@ -6,7 +6,7 @@ import type { LastOrders } from "../state/last-orders.js";
 import type { EndedPeriod } from "../state/late-send.js";
 import { minutesToFire } from "../state/release-reminder.js";
 import { currentLocale, fill, t } from "../i18n/t.js";
-import { dotPartStyles, dotParts } from "./dot-parts.js";
+import { dotPartStyles, dotParts } from "@waitron/ui/src/dot-parts.js";
 
 const MINUTE = 60_000;
 

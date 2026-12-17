@@ -17,7 +17,7 @@ import type { OrderLine, SelectedExtra, WorkingOrderStore } from "../state/worki
 import { allergenChipStyles, dietBadgeStyles, extraNutrition } from "./diet-badges.js";
 import { endedPeriodWords } from "./last-orders-line.js";
 import { dishQuantityText, draftDishText } from "./dish-format.js";
-import { dotPartStyles } from "./dot-parts.js";
+import { dotPartStyles } from "@waitron/ui/src/dot-parts.js";
 import { optionNames, staffDishDetails } from "./option-snapshot.js";
 import { lineProductName } from "./product-name.js";
 import {

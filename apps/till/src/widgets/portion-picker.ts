@@ -19,7 +19,7 @@ import {
   type Picks,
 } from "../state/portion-selection.js";
 import { dishSummaryLabel, trimQuantity } from "./dish-format.js";
-import { dotPartStyles, dotParts } from "./dot-parts.js";
+import { dotPartStyles, dotParts } from "@waitron/ui/src/dot-parts.js";
 import { staffDishDetails } from "./option-snapshot.js";
 
 function marked(name: string, mark: string, id: string): TemplateResult | string {

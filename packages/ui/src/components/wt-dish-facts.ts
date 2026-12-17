@@ -1,6 +1,7 @@
 import { LitElement, css, html, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import { dietName, type DietaryLabel, type ProductAllergens } from "@waitron/shared";
+import { dotParts, dotPartStyles } from "../dot-parts.js";
 import { baseStyles } from "../base-styles.js";
 import { allergenIcons, NUTRITION_ICONS } from "../nutrition-icons.js";
 import { registerIcons } from "./wt-icon.js";
@@ -50,6 +51,7 @@ function names(heading: string, items: readonly NutritionItem[]) {
 export class WtDishFacts extends LitElement {
   static override styles = [
     baseStyles,
+    dotPartStyles,
     css`
       :host {
         display: block;
@@ -244,7 +246,7 @@ export class WtDishFacts extends LitElement {
           ? html`<div class="sheet-heading">
               <div>
                 <p class="title"><span part="title">${this.heading}</span></p>
-                <div class="subtitle" part="subtitle">${this.subtitle}</div>
+                ${this.subtitle ? html`<div class="subtitle" part="subtitle">${dotParts(this.subtitle.split(" · "))}</div>` : nothing}
               </div>
               <slot name="heading-control"></slot>
             </div>`

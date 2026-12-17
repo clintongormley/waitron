@@ -19,6 +19,7 @@ import type { PartyBill } from "../api/floor-api.js";
 import type { TabLine } from "../api/kitchen-api.js";
 import { mount, resized } from "./till-table-order-screen.test-helpers.js";
 import {
+  beer,
   croquettes,
   current,
   currentGroup,
@@ -183,43 +184,74 @@ describe("Current orders and Sent service", () => {
   });
 
   it.each(["en", "es", "gl-ES"] as const)(
-    "uses firing time in the sheet header (%s)",
+    "shows send time and who took the order (%s)",
     async (locale) => {
       setLocale(locale);
       const sentAt = "2026-09-28T19:45:00.000Z";
       const snapshot = current();
       snapshot.groups[0]!.sentAt = sentAt;
+      snapshot.groups[0]!.rows = [{ ...croquettes, takenBy: "David" }];
       const { el } = await mountSent({ currentOrders: snapshot });
       await openSentDish(el, "l-croq");
-      expect(subtitle(el)).toContain(`${t("table.group_fired")} ${clockTime(Date.parse(fired))}`);
-      expect(subtitle(el)).not.toContain(clockTime(Date.parse(sentAt)));
+      expect(subtitle(el)).toContain(
+        `${t("table.group_sent_unnamed").replace("{time}", clockTime(Date.parse(sentAt)))} · ${t("table.taken_by").replace("{name}", "David")}`,
+      );
+      expect(subtitle(el)).not.toContain(clockTime(Date.parse(fired)));
       expect(facts(el).shadowRoot!.querySelector('[part="caption"]')).toBeNull();
       setLocale("en");
     },
   );
 
+  it("shows each dish’s order taker and omits missing credit even with a sender", async () => {
+    const waiting = { ...beer, takenBy: "Sam", firedAt: null, requestedAt: fired };
+    const { el } = await mountSent({
+      currentOrders: current({
+        groups: [
+          currentGroup("g1", 1, "fired", [{ ...fish, takenBy: "David" }, waiting, steak]),
+          currentGroup("g2", 2, "fired", [croquettes]),
+        ],
+      }),
+    });
+    await openSentDish(el, "l-fish");
+    expect(subtitle(el)).toMatch(/ · Preparing · Taken by David$/);
+    await closeSentSheet(el);
+    await openSentDish(el, "l-steak");
+    expect(subtitle(el).split(" · ").slice(1)).toEqual([`Sent ${clockTime(Date.parse(fired))}`]);
+    await closeSentSheet(el);
+    await openSentDish(el, "l-beer");
+    expect(subtitle(el)).toMatch(/ · At the pass · Taken by Sam$/);
+    await closeSentSheet(el);
+    await openSentDish(el, "l-croq");
+    expect(subtitle(el)).toContain(`Sent ${clockTime(Date.parse(fired))} · ${servedOf("2", "4")}`);
+  });
+
   it("says of each row only what was recorded, and how much of a partly served one is served", async () => {
-    const { el } = await mountSent();
+    const snapshot = current();
+    snapshot.groups[0]!.rows = snapshot.groups[0]!.rows.map((row) => ({
+      ...row,
+      takenBy: "David",
+    }));
+    const { el } = await mountSent({ currentOrders: snapshot });
     const state = async (lineId: string, kind: "fired" | "served" = "fired") => {
       await openSentDish(el, lineId, kind);
       return subtitle(el).split(" · ").slice(1).join(" · ");
     };
-    const firedTime = `Fired ${clockTime(Date.parse(fired))}`;
-    expect(await state("l-croq")).toBe(`${firedTime} · ${servedOf("2", "4")}`);
+    const sentTime = `Sent ${clockTime(Date.parse(fired))}`;
+    expect(await state("l-croq")).toBe(`${sentTime} · Taken by David · ${servedOf("2", "4")}`);
     await closeSentSheet(el);
     for (const [id, kind, wanted] of [
-      ["l-salad", "served", `Served ${clockTime(Date.parse(salad.servedAt!))}`],
-      ["l-beer", "fired", t("table.group_ready")],
-      ["l-bravas", "fired", t("table.group_ready")],
+      ["l-salad", "served", `Served ${clockTime(Date.parse(salad.servedAt!))} · Taken by David`],
+      ["l-beer", "fired", `${t("table.group_ready")} · Taken by David`],
+      ["l-bravas", "fired", `${t("table.group_ready")} · Taken by David`],
       ["l-fish", "fired", t("table.row_preparing")],
-      ["l-steak", "fired", ""],
+      ["l-steak", "fired", sentTime],
     ] as const) {
       expect(await state(id, kind)).toBe(wanted);
       await closeSentSheet(el);
     }
     el.orderId = "wo-check";
     await el.updateComplete;
-    expect(await state("l-pulpo")).toBe(firedTime);
+    expect(await state("l-pulpo")).toBe(sentTime);
   });
 
   it("shows a dish's extras and note with it, and a held row offers no Mark served", async () => {
@@ -373,6 +405,7 @@ describe("Current orders and Sent service", () => {
       { items: [{ lineId: "l-coffee", quantity: "1" }] },
     ]);
     await openSentDish(el, "l-salad", "served");
+    expect(subtitle(el).split(" · ")[0]).toBe("€2.00");
     expect(subtitle(el)).toContain(`Served ${clockTime(Date.parse(salad.servedAt!))}`);
     await closeSentSheet(el);
     expect(
@@ -390,7 +423,7 @@ describe("Current orders and Sent service", () => {
       groups: [currentGroup("g1", 1, "fired", [row("l-beer", "Beer", "1.000")])],
     });
     await el.updateComplete;
-    await expect.poll(() => subtitle(el)).toContain(`Fired ${clockTime(Date.parse(fired))}`);
+    await expect.poll(() => subtitle(el)).toContain(`Sent ${clockTime(Date.parse(fired))}`);
     el.currentOrders = current({
       groups: [currentGroup("unrelated", 9, "held", [flan])],
       ungrouped: [row("l-beer", "Beer", "2.000")],
@@ -897,7 +930,7 @@ describe("A773 at the pass", () => {
     expect(await state("l-burger")).toBe(es["table.at_the_pass"]);
     expect(await state("l-flan", "held")).toBe(es["table.group_held"]);
     expect(await state("l-croq")).toBe(
-      `${t("table.group_fired")} ${clockTime(Date.parse(fired))} · ${servedOf("2", "4")}`,
+      `${t("table.group_sent_unnamed").replace("{time}", clockTime(Date.parse(fired)))} · ${servedOf("2", "4")}`,
     );
   });
 

@@ -450,6 +450,7 @@ describe("a device as the firer", () => {
     expect(event).toMatchObject({ actorId: null, actorDeviceId: device.id });
     const read = await inTx((tx) => readCurrentOrders(tx, s.partyId));
     expect(read.groups.find((g) => g.id === s.mains)?.sentBy).toBe(device.label);
+    expect(read.groups.find((g) => g.id === s.mains)?.rows[0]?.takenBy).toBe("Round operator");
     expect(read.groups.find((g) => g.id === s.drinks)?.sentBy).toBe("Round operator");
   });
 

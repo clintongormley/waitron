@@ -4,13 +4,13 @@ import { afterEach, describe, expect, it } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import type { LitElement } from "lit";
 import { currentLocale, setLocale, t } from "../i18n/t.js";
+import { DraftStore } from "../state/draft-sync.js";
 import type { TillSentOrders } from "../widgets/sent-orders.js";
 import { cleanupWidgets, expectNoA11yViolations, mountWidget } from "../widgets/test-helpers.js";
 import {
   croquettes,
   current,
   currentGroup,
-  fired,
   flan,
   now,
   orderGroup,
@@ -39,12 +39,12 @@ describe.each(["en", "es"] as const)("Sent dish facts in %s", (locale) => {
           "till-table-order-screen",
           {
             orderId: "wo-4",
-            draftStore: null,
+            draftStore: width === 1280 ? new DraftStore() : null,
             groups: [orderGroup("g1", 1, "fired"), orderGroup("g3", 3, "held")],
             currentOrders: current({
               groups: [
-                currentGroup("g1", 1, "fired", [croquettes], { sentAt }),
-                currentGroup("g3", 3, "held", [{ ...flan, note: "no sugar" }]),
+                currentGroup("g1", 1, "fired", [{ ...croquettes, takenBy: "David" }], { sentAt }),
+                currentGroup("g3", 3, "held", [{ ...flan, takenBy: "David", note: "no sugar" }]),
               ],
               ungrouped: [],
               reminder: null,
@@ -62,7 +62,7 @@ describe.each(["en", "es"] as const)("Sent dish facts in %s", (locale) => {
             hour: "2-digit",
             minute: "2-digit",
             hourCycle: "h23",
-          }).format(new Date(fired));
+          }).format(new Date(sentAt));
           const id = kind === "fired" ? "l-croq" : "l-flan";
           const more = await openSentDetails(panel, id);
           await el.updateComplete;
@@ -72,7 +72,9 @@ describe.each(["en", "es"] as const)("Sent dish facts in %s", (locale) => {
           const words = subtitle.textContent!.trim();
           expect(words).toContain(formatMoney(kind === "fired" ? "2.00" : "3.00", currentLocale()));
           expect(words).toContain(
-            kind === "fired" ? `${t("table.group_fired")} ${clock}` : t("table.group_held"),
+            kind === "fired"
+              ? `${t("table.group_sent_unnamed").replace("{time}", clock)} · ${t("table.taken_by").replace("{name}", "David")}`
+              : `${t("table.group_held")} · ${t("table.taken_by").replace("{name}", "David")}`,
           );
           expect(subtitle.checkVisibility()).toBe(true);
           expect(subtitle.getBoundingClientRect().left).toBeGreaterThanOrEqual(0);
@@ -81,7 +83,14 @@ describe.each(["en", "es"] as const)("Sent dish facts in %s", (locale) => {
           expect(facts.querySelector("wt-stepper")!.value).toBe(2);
           const servedOf = t("table.row_served_of");
           if (kind === "fired") {
-            expect(words).toContain(servedOf.replace("{served}", "2").replace("{quantity}", "4"));
+            const count = servedOf.replace("{served}", "2").replace("{quantity}", "4");
+            expect(words).toContain(count);
+            const end = subtitle.lastElementChild ?? subtitle.lastChild!;
+            const range = document.createRange();
+            range.selectNodeContents(end);
+            if (end instanceof Text) range.setStart(end, end.length - count.length);
+            expect(range.toString()).toBe(count);
+            expect(range.getClientRects()).toHaveLength(1);
           } else {
             const between = servedOf.slice(
               servedOf.indexOf("{served}") + "{served}".length,
