@@ -16337,7 +16337,7 @@ describe("till-app", () => {
     });
 
     it("does not switch the locale if the app disconnects mid-putLocale (persist path)", async () => {
-      // #onLocaleSelected's `setLocale(code)` runs AFTER `await api.putLocale(code)`. The durable server
+      // TillLanguages.onLocaleSelected's `setLocale(code)` runs AFTER `await api.putLocale(code)`. The durable server
       // write has already landed (and the next login re-applies it), so a teardown during the write must
       // SKIP only the now-pointless local repaint — never mutate a live sibling's locale.
       let resolvePut!: () => void;

@@ -83,6 +83,7 @@ export class TillLanguages {
     }
   }
 
+  // A late getLocales or getTill reply must respect a login or a lock-screen pick.
   #applyDefault(): void {
     const { operatorName, loginPending } = this.host;
     if (operatorName() === "" && !loginPending() && this.preLoginChoice === undefined)
