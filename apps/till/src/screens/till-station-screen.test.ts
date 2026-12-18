@@ -784,12 +784,21 @@ describe("till-station-screen", () => {
     expect(api.getStationQueue).not.toHaveBeenCalled();
   });
 
-  it("a failed listStations reports the read failure without an unhandled rejection", async () => {
-    const api = stubApi({ listStations: vi.fn().mockRejectedValue({ code: "server.internal" }) });
+  it("a failed station list offers an immediate retry", async () => {
+    const listStations = vi
+      .fn()
+      .mockRejectedValueOnce({ code: "server.internal" })
+      .mockResolvedValue(stations);
+    const api = stubApi({ listStations });
     const { el } = await mountWidget<TillStationScreen>("till-station-screen", { api });
     await flush(el);
     expect(el.shadowRoot!.textContent).toContain(t("kitchen_screen.read_failed"));
     expect(api.getStationQueue).not.toHaveBeenCalled();
+    el.shadowRoot!.querySelector<HTMLElement>("[data-first-read-retry]")!.click();
+    await flush(el);
+    expect(listStations).toHaveBeenCalledTimes(2);
+    expect(queueWidget(el)).not.toBeNull();
+    expect(el.shadowRoot!.querySelector("[data-first-read-failed]")).toBeNull();
   });
 
   it("a stray advance with no station configured reads no queue", async () => {
@@ -1920,10 +1929,20 @@ describe("till-station-screen device mode with several stations (A366 decision 7
     expect(today.querySelector("[data-status]")).toBeNull();
     const action = today.querySelector<HTMLElement>("[data-action]")!;
     expect(action.textContent?.trim()).toBe("Close for today");
+    await page.viewport(1024, 768);
     await userEvent.click(action);
     await expect
-      .poll(() => today.querySelector('[role="alert"]')?.textContent?.trim())
-      .toBe(codeMessage("network.error"));
+      .poll(() => queue.querySelector('[role="alert"]')?.textContent?.trim())
+      .toBe("The destinations could not be loaded.");
+    const panel = queue.querySelector("[data-first-read-failed]")!;
+    expect(panel.getBoundingClientRect().top).toBeGreaterThanOrEqual(
+      header.host.getBoundingClientRect().bottom,
+    );
+    const columns = queue.shadowRoot!.querySelector(".kanban")!;
+    expect(columns.getBoundingClientRect().top - panel.getBoundingClientRect().bottom).toBe(16);
+    expect(
+      panel.getBoundingClientRect().top - action.getBoundingClientRect().bottom,
+    ).toBeGreaterThanOrEqual(12);
   });
 
   it("bumping on the second tab advances that station’s item", async () => {
@@ -2559,10 +2578,70 @@ describe("till-station-screen device mode with several stations (A366 decision 7
       expect(count()).toBe("3 dishes to make");
     });
 
+    it("stacks chip and ticket errors together", async () => {
+      const { el, api } = await mountMerged();
+      vi.mocked(api.deviceAdvance).mockRejectedValue({ code: "storage.disk_full" });
+      queueWidget(el)!.dispatchEvent(
+        new CustomEvent("advance-ticket-item", {
+          detail: { itemId: "ti-1", stationId: "st-1", to: "preparing" },
+          bubbles: true,
+          composed: true,
+        }),
+      );
+      await flush(el);
+      el.shadowRoot!.querySelector<TillStationToday>("till-station-today")!.reportChipError!(
+        "server.internal",
+      );
+      await flush(el);
+      const chip = el.shadowRoot!.querySelector("[data-refusal=chipError]")!;
+      const ticket = el.shadowRoot!.querySelector("[data-refusal=bumpErrorCode]")!;
+      expect(chip.parentElement).toBe(ticket.parentElement);
+      expect(ticket.getBoundingClientRect().top).toBeGreaterThan(
+        chip.getBoundingClientRect().bottom,
+      );
+    });
+
+    it("retries a closed station read below the choices", async () => {
+      const bar = available("st-2", "Bar", olderBarQueue);
+      bar.today.open = false;
+      const { el, api } = await mountMerged({
+        stations: [available("st-1", "Kitchen", kitchenQueue), bar],
+      });
+      const read = vi.fn().mockRejectedValue({ code: "network.error" });
+      api.deviceStationToday = read;
+      const menu = el
+        .shadowRoot!.querySelectorAll("till-station-today")[1]!
+        .shadowRoot!.querySelector("wt-row-actions")!;
+      menu.show();
+      await userEvent.click(menu.querySelector("button")!);
+      await flush(el);
+      const retry = el.shadowRoot!.querySelector<HTMLElement>(
+        ".station-controls + [data-first-read-failed] [data-first-read-retry]",
+      );
+      expect(retry).not.toBeNull();
+      retry!.click();
+      await flush(el);
+      expect(read).toHaveBeenCalledTimes(2);
+      expect(read).toHaveBeenLastCalledWith("st-2", expect.anything());
+      vi.mocked(api.getDeviceStationScreen).mockResolvedValue({
+        stations: [
+          available("st-1", "Kitchen", kitchenQueue),
+          available("st-2", "Bar", olderBarQueue),
+        ],
+      });
+      menu.dispatchEvent(
+        new CustomEvent("station-today-changed", { bubbles: true, composed: true }),
+      );
+      await flush(el);
+      expect(el.shadowRoot!.querySelector("[data-first-read-failed]")).toBeNull();
+    });
+
     it("a missing station has no chip and the second chip opens its own confirmation", async () => {
       const { el, api } = await mountMerged({
         stations: [...twoStations.stations, available("st-3", "Cold", [])],
       });
+      el.deviceHeader = { loadLocales: async () => [], canChooseDevice: false };
+      await flush(el);
       const menus = () =>
         [...el.shadowRoot!.querySelectorAll("till-station-today")].map((c) =>
           c.shadowRoot!.querySelector("wt-row-actions"),
@@ -2593,10 +2672,19 @@ describe("till-station-screen device mode with several stations (A366 decision 7
       expect(menu.shadowRoot!.querySelector(":popover-open")).toBeNull();
       expect(root.querySelector("[role=alert]")).toBeNull();
       const alert = row.nextElementSibling!;
-      expect(alert.matches(".error[role=alert]")).toBe(true);
-      expect(alert.textContent).toBe(codeMessage("network.error"));
+      expect(alert.matches("[data-first-read-failed]")).toBe(true);
+      expect(alert.querySelector("[role=alert]")?.textContent?.trim()).toBe(
+        "The destinations could not be loaded.",
+      );
       expect(alert.getBoundingClientRect().width).toBeCloseTo(row.getBoundingClientRect().width);
-      await close();
+      expect(
+        alert.nextElementSibling!.getBoundingClientRect().top -
+          alert.getBoundingClientRect().bottom,
+      ).toBeGreaterThanOrEqual(12);
+      await userEvent.click(alert.querySelector("[data-first-read-retry]")!);
+      await flush(el);
+      expect(read).toHaveBeenCalledTimes(2);
+      expect(read).toHaveBeenLastCalledWith("st-2", expect.anything());
       expect(alert.isConnected).toBe(false);
       const dialog = root.querySelector("till-station-today-dialog");
       expect(dialog?.stationName).toBe("Barra");
@@ -3314,7 +3402,7 @@ describe("till-station-screen follows its device's station screen choice (A366 d
       Promise.reject(Object.assign(new Error("down"), { code: "server.internal" })),
     );
     expect(picks(el)).toEqual([]);
-    expect(el.shadowRoot!.textContent).toContain("The screen could not be read. Trying again…");
+    expect(el.shadowRoot!.textContent).toContain("The stations could not be loaded.");
     expect(api.getStationQueue).not.toHaveBeenCalled();
   });
 
@@ -4684,7 +4772,7 @@ describe("till-station-screen out-of-date banner", () => {
     expect(banner(el)).toBeNull();
     await tick(el); // 10:20:20, fails
     expect(banner(el)!.getAttribute("role")).toBe("status");
-    expect(banner(el)!.textContent!.trim()).toBe("No updates since 10:20, 0 min ago");
+    expect(banner(el)!.textContent!.trim()).toBe("No updates since 10:20, just now");
     expect(queueWidget(el)!.groups).toEqual(barQueue);
     expect(queueWidget(el)!.notices).toEqual(later.notices);
     await tick(el, 45_000); // 10:21:05, still failing: the time is the last GOOD read's, not the latest failure's
@@ -4714,7 +4802,7 @@ describe("till-station-screen out-of-date banner", () => {
     });
     const { el } = await mountWidget<TillStationScreen>("till-station-screen", { api });
     await flush(el);
-    expect(banner(el)!.textContent!.trim()).toBe("No updates since 10:19, 0 min ago");
+    expect(banner(el)!.textContent!.trim()).toBe("No updates since 10:19, just now");
   });
 
   it("a station list that answers 20 seconds late, in the next minute, still dates a failed first read from when the screen opened", async () => {
@@ -4729,7 +4817,7 @@ describe("till-station-screen out-of-date banner", () => {
     await tick(el, 20_000); // 10:20:10: the stations answer, and the first queue read fails
     expect(api.getStationQueue).toHaveBeenCalledWith("st-1");
     expect(api.getStationQueue).toHaveBeenCalledOnce();
-    expect(banner(el)!.textContent!.trim()).toBe("No updates since 10:19, 0 min ago");
+    expect(banner(el)!.textContent!.trim()).toBe("No updates since 10:19, just now");
   });
 
   it("a read cancelled by the 25-second limit shows the banner", async () => {
@@ -4749,7 +4837,7 @@ describe("till-station-screen out-of-date banner", () => {
     await tick(el, 39_999); // the read that set out at 15 s is still out
     expect(banner(el)).toBeNull();
     await tick(el, 1); // and is cancelled at 40 s
-    expect(banner(el)!.textContent!.trim()).toBe("No updates since 10:19, 0 min ago");
+    expect(banner(el)!.textContent!.trim()).toBe("No updates since 10:19, just now");
     expect(queueWidget(el)!.groups).toEqual(kitchenQueue);
   });
 
@@ -4864,7 +4952,7 @@ describe("till-station-screen out-of-date banner", () => {
     await tick(el, 39_999); // the choice read that set out at 15 s is still out
     expect(banner(el)).toBeNull();
     await tick(el, 1); // and is cancelled at 40 s
-    expect(banner(el)!.textContent!.trim()).toBe("No updates since 10:19, 0 min ago");
+    expect(banner(el)!.textContent!.trim()).toBe("No updates since 10:19, just now");
     expect(queueWidget(el)!.groups).toEqual(kitchenQueue);
   });
 
@@ -4879,7 +4967,7 @@ describe("till-station-screen out-of-date banner", () => {
     });
     const { el } = await mountWidget<TillStationScreen>("till-station-screen", { api });
     await flush(el);
-    expect(banner(el)!.textContent!.trim()).toBe("No updates since 10:19, 0 min ago");
+    expect(banner(el)!.textContent!.trim()).toBe("No updates since 10:19, just now");
     vi.advanceTimersByTime(20_000); // 10:20:10 — the 10:20:05 Cocina refresh also failed
     await flush(el);
     pick(el, "st-2")!.click();
@@ -4887,7 +4975,7 @@ describe("till-station-screen out-of-date banner", () => {
     expect(banner(el)).toBeNull();
     failBar({ code: "server.internal" });
     await flush(el);
-    expect(banner(el)!.textContent!.trim()).toBe("No updates since 10:20, 0 min ago");
+    expect(banner(el)!.textContent!.trim()).toBe("No updates since 10:20, just now");
   });
 
   it("shows the Spanish text under the Spanish locale", async () => {
@@ -4901,7 +4989,7 @@ describe("till-station-screen out-of-date banner", () => {
     const { el } = await mountWidget<TillStationScreen>("till-station-screen", { api });
     await flush(el);
     await tick(el);
-    expect(banner(el)!.textContent!.trim()).toBe("Sin actualizaciones desde las 10:19, hace 0 min");
+    expect(banner(el)!.textContent!.trim()).toBe("Sin actualizaciones desde las 10:19, ahora");
   });
 
   const failingAfterFirstRead = () =>
@@ -4920,9 +5008,9 @@ describe("till-station-screen out-of-date banner", () => {
     });
     await flush(el);
     await tick(el); // 10:20:05, fails
-    expect(bannerText(el)).toBe("No updates since 10:19, 0 min ago");
+    expect(bannerText(el)).toBe("No updates since 10:19, just now");
     await tick(el, 44_999); // 10:20:49.999
-    expect(bannerText(el)).toBe("No updates since 10:19, 0 min ago");
+    expect(bannerText(el)).toBe("No updates since 10:19, just now");
     await tick(el, 1); // 10:20:50, a minute after the last good read
     expect(bannerText(el)).toBe("No updates since 10:19, 1 min ago");
     await tick(el, 60_000); // 10:21:50
@@ -4938,7 +5026,7 @@ describe("till-station-screen out-of-date banner", () => {
     });
     await flush(el);
     await tick(el); // 10:20:05, fails
-    expect(bannerText(el)).toBe("Sin actualizaciones desde las 10:19, hace 0 min");
+    expect(bannerText(el)).toBe("Sin actualizaciones desde las 10:19, ahora");
     await tick(el, 45_000); // 10:20:50
     expect(bannerText(el)).toBe("Sin actualizaciones desde las 10:19, hace 1 min");
     await tick(el, 240_000); // 10:24:50
@@ -4951,7 +5039,7 @@ describe("till-station-screen out-of-date banner", () => {
     await flush(el);
     expect(el.shadowRoot!.textContent).toContain(t("kitchen_screen.read_failed"));
     expect(banner(el)!.getAttribute("role")).toBe("status");
-    expect(bannerText(el)).toBe("No updates since 10:19, 0 min ago");
+    expect(bannerText(el)).toBe("No updates since 10:19, just now");
     await tick(el, 60_000); // 10:20:50
     expect(bannerText(el)).toBe("No updates since 10:19, 1 min ago");
     await tick(el, 240_000); // 10:24:50
@@ -5058,7 +5146,7 @@ describe("till-station-screen out-of-date banner", () => {
       await flush(el);
       await tick(el);
       await tick(el); // 10:20:20, fails
-      expect(banner(el)!.textContent!.trim()).toBe("No updates since 10:20, 0 min ago");
+      expect(banner(el)!.textContent!.trim()).toBe("No updates since 10:20, just now");
       expect(queueWidget(el)!.groups).toEqual(barQueue);
       await tick(el);
       expect(banner(el)).toBeNull();
@@ -5076,7 +5164,7 @@ describe("till-station-screen out-of-date banner", () => {
       await flush(el);
       expect(banner(el)).toBeNull();
       await tick(el);
-      expect(banner(el)!.textContent!.trim()).toBe("No updates since 10:19, 0 min ago");
+      expect(banner(el)!.textContent!.trim()).toBe("No updates since 10:19, just now");
     });
 
     it("a bump whose reload fails shows the banner", async () => {
@@ -5101,7 +5189,7 @@ describe("till-station-screen out-of-date banner", () => {
       );
       await flush(el);
       expect(api.deviceAdvance).toHaveBeenCalledWith("ti-1", "preparing");
-      expect(banner(el)!.textContent!.trim()).toBe("No updates since 10:19, 0 min ago");
+      expect(banner(el)!.textContent!.trim()).toBe("No updates since 10:19, just now");
     });
 
     it("a 401 (the display was removed) shows no banner: the app re-boots instead", async () => {

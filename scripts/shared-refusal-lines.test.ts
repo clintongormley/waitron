@@ -38,7 +38,6 @@ const existing: Readonly<Record<string, number>> = {
   "apps/dashboard/src/widgets/hours-record.ts": 1,
   "apps/setup/src/form-styles.ts": 1,
   "apps/setup/src/widgets/drive-backups.ts": 1,
-  "apps/till/src/screens/till-lock-screen-styles.ts": 1,
   "packages/fiscal-verifactu/src/dashboard/conflict-recovery.ts": 1,
   "packages/fiscal-verifactu/src/dashboard/fiscal-filing-screen.ts": 2,
   "packages/fiscal-verifactu/src/setup/first-fiscal-screen.ts": 1,
@@ -104,6 +103,13 @@ test("new refusal lines use the shared form message", () => {
         )
           failures.push(`${path}: local payment refusal`);
       }
+      if (
+        /\/(till-lock-screen|till-pass-screen|till-station-screen|till-station-board|station-today|bill-money-notice|till-table-order-split-panel|guest-bill|settlement-document-dialog)\.ts$/.test(
+          path,
+        ) &&
+        /role="alert"|\.(?:refusal|alert)\s*\{|p\.error\s*\{/.test(source)
+      )
+        failures.push(`${path}: local read failure`);
       // Split's field error and Print's confirmation question are not action refusals.
       if (
         /\/(split-joined-dialog|table-bill-print-panel|till-table-order-bill-documents)\.ts$/.test(

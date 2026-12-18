@@ -233,7 +233,7 @@ const split = (el: TillTableOrderScreen) =>
 const readFailure = (el: TillTableOrderScreen) => {
   const panel = q(el, "[data-split-pick]");
   expect(panel).not.toBeNull();
-  return panel!.querySelector("[data-split-read-failed]")?.textContent!.trim() ?? "";
+  return panel!.querySelector("[data-split-read-failed] [role=alert]")?.textContent!.trim() ?? "";
 };
 const textOf = (el: TillTableOrderScreen, selector: string) =>
   q(el, selector)?.textContent!.replace(/\s+/g, " ").trim();

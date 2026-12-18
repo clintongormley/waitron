@@ -62,10 +62,21 @@ export function stationChipFade() {
   };
 }
 
+export type ChipError = string | { id: string; open: boolean; panel: TemplateResult };
+
+export function currentChipError(error: ChipError | undefined, stations: DeviceStation[]) {
+  if (!error || typeof error === "string") return error;
+  return stations.some(
+    (station) => station.id === error.id && worked(station) && station.today.open === error.open,
+  )
+    ? error
+    : undefined;
+}
+
 interface DeviceBoardHost extends StationBoardHost {
   chipFade: ReturnType<typeof stationChipFade>;
-  chipError?: string;
-  reportChipError?(code?: string): void;
+  chipError?: ChipError;
+  reportChipError?(notice?: ChipError): void;
   api: TillApi;
   reload(): Promise<void>;
 }
@@ -257,7 +268,10 @@ function renderDeviceStationBoards(
           only,
           stationToday(host, only, "station-action"),
           only.name,
-          { header: boardHeader, status },
+          {
+            header: boardHeader,
+            status: html`${typeof host.chipError === "object" ? host.chipError.panel : nothing}${status}`,
+          },
         )
       : html`${status}${renderStationQueue(host, true, only, named(host, only), only.name)}`;
   }
@@ -365,7 +379,7 @@ function mergedBody(
         )}
       </div>
     </div>
-    ${host.chipError ? html`<p class="error" role="alert">${codeMessage(host.chipError)}</p>` : nothing}
+    ${typeof host.chipError === "string" ? nothing : host.chipError?.panel}
     ${stationWarnings(stations)}`;
   return html`${externalHeader ? nothing : html`${status}${notices}`}
     <till-station-queue
@@ -395,7 +409,7 @@ function stationToday(
   const { today } = station;
   return html`<till-station-today
     slot=${nameAction || slot === "chip" ? nothing : (slot ?? nothing)}
-    .reportChipError=${slot === "chip" ? host.reportChipError : undefined}
+    .reportChipError=${slot === "chip" || (slot === "station-action" && !nameAction && today.open) ? (notice?: TemplateResult | string) => host.reportChipError?.(typeof notice === "object" ? { id: station.id, open: today.open, panel: notice } : notice) : undefined}
     .chip=${slot === "chip" ? stationSummary(station) : undefined}
     ?quiet=${slot === "station-action"}
     .nameAction=${nameAction}
@@ -489,10 +503,12 @@ function printersDown(
   });
 }
 
-type StationError = "bumpErrorCode" | "reprintErrorCode" | "moveErrorCode" | "acknowledgeError";
+type StationError =
+  "chipError" | "bumpErrorCode" | "reprintErrorCode" | "moveErrorCode" | "acknowledgeError";
 export function renderStationStatus(view: {
   stale: boolean;
   lastGoodAt: Date;
+  chipError?: string;
   bumpErrorCode?: string;
   reprintErrorCode?: string;
   moveErrorCode?: string;
@@ -512,6 +528,7 @@ export function renderStationStatus(view: {
       </p>
     </div>
     ${localRefusals(
+      view.chipError ? box("chipError", codeMessage(view.chipError)) : nothing,
       view.bumpErrorCode ? box("bumpErrorCode", codeMessage(view.bumpErrorCode)) : nothing,
       view.reprintErrorCode ? box("reprintErrorCode", codeMessage(view.reprintErrorCode)) : nothing,
       view.moveErrorCode ? box("moveErrorCode", codeMessage(view.moveErrorCode)) : nothing,

@@ -35,14 +35,14 @@ export class TillStaleSince extends LitElement {
     return Date.now() - this.since.getTime();
   }
 
-  // A clock set back can put `since` ahead of now; that reads as zero minutes.
   #minutes(): number {
     return Math.max(0, Math.floor(this.#elapsed() / MINUTE_MS));
   }
 
   protected override render(): string {
     const time = clockTime(this.since);
-    const ago = elapsedAgo(this.since.getTime(), Date.now());
+    const ago =
+      this.#minutes() === 0 ? t("station.just_now") : elapsedAgo(this.since.getTime(), Date.now());
     return t("station.stale")
       .replace("{time}", () => time)
       .replace("{ago}", () => ago);

@@ -2,6 +2,7 @@ import { renderOpenInvoiceEmailDialog } from "./invoice-email-dialog.js";
 import { css, html, nothing, unsafeCSS, type TemplateResult, type PropertyValues } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import { formMessage, formMessageStyles, type WtDialog } from "@waitron/ui";
+import { failedReadPanel } from "./first-read-notice.js";
 import { deliveryWords } from "../screens/ticket-delivery.js";
 import { TillTicketView } from "../screens/till-ticket-view.js";
 import { currentLocale, fill, t } from "../i18n/t.js";
@@ -540,18 +541,14 @@ export class TillSettlementDocumentDialog extends TillTicketView {
           : retryRead === undefined
             ? nothing
             : html`<div slot="message" class="bill-check">
-                <p role="alert">
-                  ${
-                    counter === undefined
-                      ? fill(t("paid.bills_read_failed"), {
-                          table: table.replace(/ (?=\S+$)/, "\u00a0"),
-                        })
-                      : fill(t("paid.counter_read_failed"), { order })
-                  }
-                </p>
-                <wt-button data-items-paid-retry variant="secondary" @click=${retryRead}
-                  >${t("bill_pay.retry")}</wt-button
-                >
+                ${failedReadPanel(
+                  counter === undefined
+                    ? fill(t("paid.bills_read_failed"), {
+                        table: table.replace(/ (?=\S+$)/, "\u00a0"),
+                      })
+                    : fill(t("paid.counter_read_failed"), { order }),
+                  retryRead,
+                )}
               </div>`
       }
     </till-paid-screen>`;

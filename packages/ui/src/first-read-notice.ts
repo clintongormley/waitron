@@ -152,6 +152,8 @@ export function firstReadNotice(
     : typeof view === "object"
       ? view.failed
       : nothing;
+  // Keep the alert flush with its text when a screen preserves line breaks.
+  // prettier-ignore
   return html`<div
     class=${inline ? "first-read-notice inline" : "first-read-notice"}
     data-stage=${stage}
@@ -166,9 +168,7 @@ export function firstReadNotice(
       ?data-floor-read-failed=${failed}
       ?data-danger-title=${failed && detail === undefined}
       ?data-danger-words=${detail !== undefined}
-    >
-      ${errorMessage}
-    </div>
+    >${errorMessage}</div>
     ${
       retryAction !== undefined
         ? html`<wt-button

@@ -150,10 +150,10 @@ function scrollClear(step: HTMLElement | undefined, limit: number): void {
 
 export function pageRefusal(
   error: CounterError | undefined,
-  boxUnreachable: boolean,
+  bootShown: boolean,
   nfcRefused: boolean,
 ): CounterError | undefined {
-  if (error === "boot.error" && boxUnreachable) return undefined;
+  if (error === "boot.error" && bootShown) return undefined;
   return error ?? (nfcRefused ? "equipment.scan_not_available" : undefined);
 }
 

@@ -1319,6 +1319,17 @@ describe("A773 pass screen", () => {
         expect(cardKeys(el)).toEqual(["bill:b"]);
       }));
 
+    it("retries the Pass choice immediately and shows the chosen board", async () => {
+      const api = fakeApi();
+      api.getDeviceIdentity.mockRejectedValueOnce({ code: "server.internal" });
+      const el = await mount({ api });
+      el.shadowRoot!.querySelector<HTMLElement>("[data-first-read-retry]")!.click();
+      await flush(el);
+      expect(api.getDeviceIdentity).toHaveBeenCalledTimes(2);
+      expect(boardOf(el)).not.toBeNull();
+      expect(el.shadowRoot!.querySelector("[data-first-read-failed]")).toBeNull();
+    });
+
     it("a failed initial profile read never widens access while a later read reports a removed screen", () =>
       withFakeTimers(async () => {
         const api = fakeApi();
@@ -1327,7 +1338,9 @@ describe("A773 pass screen", () => {
           .mockResolvedValue(identity([chosen("pass", false)]));
         const el = await mount({ api });
         expect(boardOf(el)).toBeNull();
-        expect(unavailableLines(el)).toEqual(["The screen could not be read. Trying again…"]);
+        expect(el.shadowRoot!.querySelector("[data-first-read-status]")!.textContent!.trim()).toBe(
+          "The Pass could not be loaded.",
+        );
         await vi.advanceTimersByTimeAsync(15_000);
         await flush(el);
         expect(boardOf(el)).toBeNull();

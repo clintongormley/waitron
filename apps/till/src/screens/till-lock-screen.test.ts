@@ -1121,12 +1121,22 @@ describe("till-lock-screen", () => {
     expect(el.shadowRoot!.querySelectorAll(".operator-button")).toHaveLength(0);
   });
 
-  it("shows a load-failed message when listStaff() rejects", async () => {
-    const api = stubApi({ listStaff: vi.fn().mockRejectedValue({ code: "server.internal" }) });
+  it("shows the failed roster panel and reloads staff once when pressed", async () => {
+    const listStaff = vi
+      .fn()
+      .mockRejectedValueOnce({ code: "server.internal" })
+      .mockResolvedValue([ana]);
+    const api = stubApi({ listStaff });
     const { el } = await mountWidget<TillLockScreen>("till-lock-screen", { api });
     await flush(el);
     expect(el.shadowRoot!.textContent).toContain(t("login.load_failed"));
     expect(el.shadowRoot!.textContent).not.toContain("server.internal");
+    expect(query(el, "[data-first-read-failed]")).not.toBeNull();
+    click(el, "[data-first-read-retry]");
+    await flush(el);
+    expect(listStaff).toHaveBeenCalledTimes(2);
+    expect(query(el, ".operator-button")?.getAttribute("data-person")).toBe(ana.personId);
+    expect(query(el, "[data-first-read-failed]")).toBeNull();
   });
 
   it("moves keyboard focus to Find yourself's heading once its retried list loads", async () => {
@@ -2609,6 +2619,40 @@ describe("the staff chooser and the PIN screen share one frame", () => {
     await (pad as HTMLElement & { updateComplete: Promise<unknown> }).updateComplete;
     return pad.shadowRoot!.querySelector('[data-key="1"]')!.getBoundingClientRect();
   }
+
+  it("keeps Try again clear of the roster and visible above the PIN keys", async () => {
+    await page.viewport(390, 844);
+    const el = await mountInShell([ana, ben], {
+      deviceId: "till",
+      bootFailed: true,
+      retryBoot: vi.fn(),
+    });
+    const panel = () => rect(el, "[data-first-read-failed]");
+    const checkRetry = () =>
+      expect
+        .soft(rect(el, "[data-first-read-retry]").left)
+        .toBeGreaterThanOrEqual(rect(el, "[data-danger-title]").right);
+    await document.fonts.ready;
+    checkRetry();
+    expect.soft(rect(el, "[data-person]").top - panel().bottom).toBeGreaterThanOrEqual(12);
+    click(el, "[data-person]");
+    await flush(el);
+    expect(panel().bottom).toBeLessThanOrEqual(rect(el, ".pin-notices").bottom);
+    expect(panel().bottom).toBeLessThanOrEqual((await keyRect(el)).top);
+    await page.viewport(1024, 768);
+    await frame();
+    checkRetry();
+  });
+
+  it("starts each failed read on its own line with one retry", async () => {
+    const el = await mountInShell([], {
+      api: stubApi({ listStaff: vi.fn().mockRejectedValue({ code: "server.internal" }) }),
+      bootFailed: true,
+      retryBoot: vi.fn(),
+    });
+    const title = el.shadowRoot!.querySelector<HTMLElement>("[data-danger-title]")!;
+    expect(title.innerText).toBe([t("boot.error"), t("login.load_failed")].join("\n"));
+  });
 
   for (const [w, h] of [
     [1024, 900],

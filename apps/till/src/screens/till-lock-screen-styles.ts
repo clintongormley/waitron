@@ -229,6 +229,16 @@ export const tillLockScreenStyles = css`
     gap: var(--wt-space-2);
   }
 
+  :is(.chooser-screen, .pin-notices) > .first-read-notice.inline > [data-danger-title] {
+    flex-basis: min-content;
+    white-space: pre-line;
+    text-wrap: balance;
+  }
+
+  [data-first-read-failed] + .roster {
+    margin-block-start: var(--wt-space-4);
+  }
+
   .chooser-screen .roster {
     grid-auto-rows: minmax(var(--wt-till-keypad-row-height), auto);
   }
@@ -247,14 +257,5 @@ export const tillLockScreenStyles = css`
     background: var(--wt-color-surface);
     border-block-start: var(--wt-field-line-width) solid var(--wt-color-border);
     overflow-wrap: anywhere;
-  }
-
-  .status.error {
-    margin: 0 0 var(--wt-space-3);
-    padding: var(--wt-space-2) var(--wt-space-3);
-    border-radius: var(--wt-radius-md);
-    background: var(--wt-color-danger);
-    color: var(--wt-color-on-danger);
-    font-weight: var(--wt-font-weight-bold);
   }
 `;

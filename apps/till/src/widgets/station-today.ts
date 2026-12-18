@@ -3,7 +3,8 @@ import { choiceChipStyles } from "@waitron/ui/src/components/choice-chip.js";
 import { stationColourDotStyles } from "./station-colour-dot.js";
 import type { stationSummary } from "./station-tabs.js";
 import { LitElement, css, html, nothing } from "lit";
-import type { PropertyValues } from "lit";
+import { failedReadPanel, firstReadNoticeStyles } from "./first-read-notice.js";
+import type { PropertyValues, TemplateResult } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import { baseStyles } from "@waitron/ui";
 import "@waitron/ui/src/components/wt-button.js";
@@ -11,7 +12,7 @@ import type { TillApi } from "../api/client.js";
 import type { Station, StationDestination, StationTodayWrite } from "../api/kitchen-api.js";
 import type { StaffMember } from "../api/device-session-api.js";
 import { t } from "../i18n/t.js";
-import { codeMessage } from "../i18n/codes.js";
+import { codeHasWords, codeMessage } from "../i18n/codes.js";
 import { limited, TABLE_REQUEST_LIMIT_MS } from "../state/draft-sync.js";
 import "./station-today-dialog.js";
 import "./supervisor-override-dialog.js";
@@ -25,6 +26,7 @@ import {
 export class TillStationToday extends LitElement {
   static override styles = [
     localRefusalStyles,
+    firstReadNoticeStyles,
     baseStyles,
     choiceChipStyles,
     stationColourDotStyles,
@@ -82,6 +84,9 @@ export class TillStationToday extends LitElement {
     `,
 
     css`
+      .line + [data-first-read-failed] {
+        margin-block: var(--wt-space-3);
+      }
       .line {
         display: flex;
         align-items: center;
@@ -95,12 +100,9 @@ export class TillStationToday extends LitElement {
         min-block-size: 48px;
         font-size: var(--wt-font-size-lg);
       }
-      .refusal {
-        color: var(--wt-color-danger);
-      }
     `,
   ];
-  @property({ attribute: false }) reportChipError?: (code?: string) => void;
+  @property({ attribute: false }) reportChipError?: (notice?: TemplateResult | string) => void;
   @property({ attribute: false }) chip?: ReturnType<typeof stationSummary>;
   @property({ attribute: false }) api?: TillApi;
   @property({ attribute: false }) station?: Station;
@@ -122,11 +124,10 @@ export class TillStationToday extends LitElement {
     super.disconnectedCallback();
   }
   override willUpdate(changed: PropertyValues): void {
-    if (
-      changed.has("station") &&
-      (changed.get("station") as Station | undefined)?.id !== this.station?.id
-    )
-      this.#reset();
+    if (!changed.has("station")) return;
+    const previous = changed.get("station") as Station | undefined;
+    if (previous?.id !== this.station?.id) this.#reset();
+    else if (previous?.open !== this.station?.open) this.refusal = null;
   }
   #reset(): void {
     this.#generation++;
@@ -145,6 +146,31 @@ export class TillStationToday extends LitElement {
   #refuse(code: string): void {
     if (this.reportChipError && this.destinations === null) this.reportChipError(code);
     else this.refusal = code;
+  }
+  #readMessage(code: string) {
+    if (codeHasWords(code)) return codeMessage(code);
+    return t("kitchen_screen.destinations_failed");
+  }
+  #notice(code: string) {
+    if (this.station!.open)
+      return failedReadPanel(this.#readMessage(code), () => {
+        if (this.station?.open) return this.#act();
+      });
+    return localRefusals(
+      refusalBox(
+        {
+          said: codeMessage(code),
+          close: () => {
+            this.refusal = null;
+          },
+        },
+        { resting: () => this.renderRoot.querySelector<HTMLElement>("[data-action]") ?? this },
+      ),
+    );
+  }
+  #managerFailure(error: unknown) {
+    const code = this.#code(error);
+    return codeHasWords(code) ? code : "station.managers_unread";
   }
   #code(error: unknown): string {
     return typeof error === "object" &&
@@ -186,7 +212,11 @@ export class TillStationToday extends LitElement {
         } else this.#askDeviceManager({ state: "open" });
       }
     } catch (error) {
-      if (this.#current(generation, id)) this.#refuse(this.#code(error));
+      if (!this.#current(generation, id)) return;
+      const code = station.open ? this.#code(error) : this.#managerFailure(error);
+      if (this.reportChipError)
+        this.reportChipError(failedReadPanel(this.#readMessage(code), () => this.#act()));
+      else this.refusal = code;
     } finally {
       if (this.#current(generation, id)) this.busy = false;
     }
@@ -257,7 +287,10 @@ export class TillStationToday extends LitElement {
             if (this.deviceMode) this.#deviceAuthorizers = people;
           }
         } catch (readError) {
-          if (this.#current(generation, id)) this.#refuse(this.#code(readError));
+          if (this.#current(generation, id))
+            this.#refuse(
+              this.destinations === null ? this.#managerFailure(readError) : this.#code(readError),
+            );
         } finally {
           limit.done();
         }
@@ -357,26 +390,7 @@ export class TillStationToday extends LitElement {
             }
           </div>`
     }
-    ${
-      this.refusal && this.destinations === null
-        ? station.open
-          ? html`<p class="refusal" role="alert">${codeMessage(this.refusal)}</p>`
-          : localRefusals(
-              refusalBox(
-                {
-                  said: codeMessage(this.refusal),
-                  close: () => {
-                    this.refusal = null;
-                  },
-                },
-                {
-                  resting: () =>
-                    this.renderRoot.querySelector<HTMLElement>("[data-action]") ?? this,
-                },
-              ),
-            )
-        : nothing
-    }
+    ${this.refusal && this.destinations === null ? this.#notice(this.refusal) : nothing}
     ${
       this.destinations !== null
         ? html`<till-station-today-dialog

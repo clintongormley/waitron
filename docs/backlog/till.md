@@ -48,7 +48,7 @@ red line above the buttons, restyled bold with the warning sign. The floating re
 with no buttons (lists, an item gone, the floor map, the boards). Replaces A1976's box on the order
 screen and in windows. Parts 1 (the shared red line: forms, the till's windows, the table's and the
 Counter's order screens and the box pages' forms) and 2 (a wrong PIN) of the spec's suggested parts are done.
-Part 3 continues with failed reads. Part 4 covers Dashboard and packages. Spec and full inventory:
+Part 4 covers Dashboard and packages. Spec and full inventory:
 `docs/superpowers/specs/2026-12-13-a2037-one-look-per-error-design.md`.
 
 ## A1569. Dish information and sold-out wording on the till
@@ -627,7 +627,7 @@ cuts the work into pull requests. Every point below is the owner's unless marked
 
 **17 December 2026** · [A2037 part 3](../superpowers/plans/2026-12-17-a2037-till-errors.md)
 moves the till’s page errors onto the shared boxes on the floor and Counter list and the shared
-line above order buttons. Boards, shift swaps and More use dismissible boxes. Clock in puts action errors above its buttons. Cancel, Discount, Move and sent dish sheets use the shared line above a button or below the choices. Orders and windows use the shared line for station changes, taking over a draft, splitting joined tables, withdrawing a transfer, reopening, printing and finishing a table. Booking payments and table notes show the line under the divider. Paid on the old box uses the shared gaps, and Cash aligns the line with its button. Pay shows sticker and reader refusals beside the controls and keeps both amounts when a reader takes a different amount. After payment, the line sits above the action you can retry, including printing a slip or refund acknowledgment. PR 8 covers failed reads.
+line above order buttons. Boards, shift swaps and More use dismissible boxes. Clock in puts action errors above its buttons. Cancel, Discount, Move and sent dish sheets use the shared line above a button or below the choices. Orders and windows use the shared line for station changes, taking over a draft, splitting joined tables, withdrawing a transfer, reopening, printing and finishing a table. Booking payments and table notes show the line under the divider. Paid on the old box uses the shared gaps, and Cash aligns the line with its button. Pay shows sticker and reader refusals beside the controls and keeps both amounts when a reader takes a different amount. After payment, the line sits above the action you can retry, including printing a slip or refund acknowledgment. Staff can retry a failed till or staff read at sign-in, a kitchen board or destination read, and a failed balance or split read. Guests can retry loading their bill in their chosen language or skip it.
 
 **13 December 2026: A2037 changes where the box goes**
 (`docs/superpowers/specs/2026-12-13-a2037-one-look-per-error-design.md`). Wherever there is a row of

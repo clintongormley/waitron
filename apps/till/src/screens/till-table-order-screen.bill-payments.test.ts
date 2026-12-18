@@ -2,7 +2,7 @@ import { openSentDish, sentPanelFor } from "./till-table-order-screen.sent.test-
 import { chooseInvoiceFromTableMenu } from "./till-table-order-screen.bill-switcher.test-helpers.js";
 import { sentFacts } from "../../test/open-sent-row.js";
 import { cardPaymentOf } from "../../test/bill-pay-app.js";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, onTestFinished } from "vitest";
 import { page } from "vitest/browser";
 import { decimal, formatMoney } from "@waitron/shared";
 import { cleanupWidgets, mountWidget } from "../widgets/test-helpers.js";
@@ -463,12 +463,18 @@ describe("till-table-order-screen: a bill paid elsewhere or paid too much", () =
   });
 
   it("offers Retry when an overpaid bill's balance read has failed", async () => {
+    const viewport = [innerWidth, innerHeight] as const;
+    onTestFinished(() => page.viewport(...viewport));
+    await page.viewport(390, 844);
     const el = await mountScreen({ bills: [overpaidBill], billBalanceFailed: true });
+    const right = (selector: string) =>
+      el.shadowRoot!.querySelector(selector)!.getBoundingClientRect().right;
+    expect(right("[data-first-read-failed]")).toBeCloseTo(right('[data-foot="send"]'));
     const retry = capture(el, "bill-balance-retry");
 
     expect(el.shadowRoot!.querySelector("[data-pay-sheet], [data-pay-rest]")).toBeNull();
     expect(el.shadowRoot!.querySelector("till-tender-pay")).toBeNull();
-    await press(el, "[data-bill-balance-retry]");
+    await press(el, ".bill-order-totals [data-first-read-failed] [data-first-read-retry]");
     expect(retry).toHaveLength(1);
   });
 

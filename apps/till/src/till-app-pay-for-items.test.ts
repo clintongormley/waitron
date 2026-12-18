@@ -916,13 +916,13 @@ describe("till-app: Pay for items on a bill of their own", () => {
     await takeCash(el, { tendered: "50" });
     const ticket = el.shadowRoot!.querySelector("till-settlement-document-dialog")!;
     const screen = () => ticket.shadowRoot!.querySelector("till-paid-screen");
-    await expect
-      .poll(() => screen()?.querySelector("[data-items-paid-retry]") ?? null)
-      .not.toBeNull();
+    const retry = () =>
+      screen()?.querySelector<HTMLElement>("[data-first-read-failed] [data-first-read-retry]");
+    await expect.poll(retry).toBeTruthy();
     expect(screen()!.shadowRoot!.querySelector(button)).toBeNull();
     expect(tableOrder(el).orderId).toBe("wo-4");
     refuse = false;
-    screen()!.querySelector<HTMLElement>("[data-items-paid-retry]")!.click();
+    retry()!.click();
     await expect.poll(() => screen()?.shadowRoot!.querySelector(button) ?? null).not.toBeNull();
     settlesOnLinesRead = action.endsWith("as its lines are read");
     settledElsewhere = way === null && !settlesOnLinesRead;
@@ -3114,14 +3114,18 @@ describe("till-app: Pay for items by card reader, after no answer, and at the Co
       await flush(el, 4);
 
       expect(payButton()).toBeNull();
-      const retry = counter(el).shadowRoot!.querySelector<HTMLElement>("[data-bill-balance-retry]");
+      const retry = counter(el).shadowRoot!.querySelector<HTMLElement>(
+        ".bill-order-totals [data-first-read-retry]",
+      );
       expect(retry).not.toBeNull();
       answerBalance = true;
       retry!.click();
       await flush(el, 4);
 
       expect(counter(el).shadowRoot!.querySelector("[data-overpaid]")).not.toBeNull();
-      expect(counter(el).shadowRoot!.querySelector("[data-bill-balance-retry]")).toBeNull();
+      expect(
+        counter(el).shadowRoot!.querySelector(".bill-order-totals [data-first-read-retry]"),
+      ).toBeNull();
       expect(payButton()).toBeNull();
     });
 

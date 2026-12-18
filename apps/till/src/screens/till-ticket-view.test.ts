@@ -1028,6 +1028,7 @@ describe("till-ticket-view: a full invoice's delivery (A231q B5)", () => {
     });
     await userEvent.click(button(el, "document-print-toggle")!);
     await userEvent.click(button(el, "document-invoice")!);
+    expect(text(el)).toContain("The invoice printers could not be loaded.");
     const reads: unknown[] = [];
     el.addEventListener("invoice-printer-open", (event) => {
       reads.push((event as CustomEvent).detail);

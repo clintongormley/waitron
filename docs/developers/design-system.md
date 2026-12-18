@@ -536,6 +536,11 @@ The panel starts its text beside the icon even on a centred screen. Headings use
 `text-wrap: pretty` to avoid a lone word on the last line. Floating
 refusals keep their own text size. A single sentence centres the icon beside the text.
 
+On the till, `failedReadPanel(message, retry, language)` draws the inline notice for a translated
+sentence. Pass the guest’s language for the guest bill. Otherwise omit it to use the till’s language.
+On sign-in, separate the two failures with a newline and use `white-space: pre-line` on the title.
+The panel adds no line breaks around the message.
+
 Use `firstReadNotice` and `firstReadNoticeStyles` for a failed read. Pass `"unreachable"` for a
 transport failure or `{ failed: message }` for a warning. Set `inline` for an outlined panel in the
 first read's slot. With retained content, draw `keptRead(notice, content)`: it floats the notice over

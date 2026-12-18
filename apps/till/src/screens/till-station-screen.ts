@@ -1,5 +1,6 @@
+import { firstReadNoticeStyles } from "../widgets/first-read-notice.js";
 import { localRefusalStyles } from "../widgets/refusal-box.js";
-import { emptyReadMessage, emptyReadMessageStyles } from "@waitron/ui/src/empty-read-message.js";
+import { emptyReadMessage } from "@waitron/ui/src/empty-read-message.js";
 import { TILL_LIVE_TYPES, type TillLiveConnection } from "../api/live-connection.js";
 import { queuedLiveRefresh } from "../state/live-gate.js";
 import { limited } from "../state/draft-request.js";
@@ -25,6 +26,7 @@ import { tillPath } from "../navigation.js";
 import { t } from "../i18n/t.js";
 import {
   emptiedScreenGuidance,
+  kitchenReadFailure,
   kitchenScreenNoticeText,
   unavailableStyles,
 } from "../kitchen-screen-notice.js";
@@ -54,6 +56,8 @@ import type { DeviceStationScreen, Station, TicketState } from "../api/kitchen-a
 import type { ResolvedKitchenScreen, ScreenSlot } from "../api/device-session-api.js";
 import { moveCard, observeBill, type MoveBill } from "./station-card-move.js";
 import {
+  type ChipError,
+  currentChipError,
   drawnDeviceStationBoards,
   stationChipFade,
   renderStationDevice,
@@ -114,9 +118,9 @@ export class TillStationScreen extends LitElement {
   );
 
   static override styles = [
+    firstReadNoticeStyles,
     localRefusalStyles,
     baseStyles,
-    emptyReadMessageStyles,
     unavailableStyles,
     kitchenScreenLayout,
     kitchenHelpStyles,
@@ -163,7 +167,7 @@ export class TillStationScreen extends LitElement {
   @state() private reprintErrorCode?: string;
   @state() private acknowledgeError?: { code: string; noticeId: string };
   readonly #chipFade = stationChipFade();
-  @state() private chipError?: string;
+  @state() private chipError?: ChipError;
   @state() private bumpErrorCode?: string;
   @state() private stale = false;
   @state() private moving: DishMove | null = null;
@@ -323,12 +327,6 @@ export class TillStationScreen extends LitElement {
     this.#liveRefresh?.stop();
     this.#refreshLifetime.abort();
   }
-
-  /**
-   * Every tick reads afresh, even when the previous tick's read has not answered, so one read that
-   * never answers cannot freeze the display; that read is cancelled at {@link READ_LIMIT_MS}, which
-   * counts as a failed refresh.
-   */
   async #refresh(): Promise<void> {
     const limit = limited(READ_LIMIT_MS, this.#refreshLifetime.signal);
     try {
@@ -451,7 +449,11 @@ export class TillStationScreen extends LitElement {
 
   #adoptDeviceStation(answer: DeviceStationScreen, request: number): void {
     const { stations } = answer;
-    // A refused bump's own reload lands here too, so the line clears only when the stations change.
+    this.chipError =
+      (stations.length === 1) !== (this.deviceStations.length === 1)
+        ? undefined
+        : currentChipError(this.chipError, stations);
+    // A refused bump also reloads the board. Keep the error until the stations change.
     const ids = (list: readonly { id: string }[]) => list.map((station) => station.id).join("\n");
     if (ids(stations) !== ids(this.deviceStations)) this.bumpErrorCode = undefined;
     this.#forgetUnlisted(stations.flatMap((station) => (worked(station) ? station.notices : [])));
@@ -833,7 +835,7 @@ export class TillStationScreen extends LitElement {
           : this.stationScreenGone || this.lostStations.length > 0
             ? emptiedScreenGuidance(this.stationScreenGone)
             : this.stale && !this.#choiceRead
-              ? html`<p class="empty">${t("kitchen_screen.read_failed")}</p>`
+              ? kitchenReadFailure("station", () => this.#refresh())
               : emptyReadMessage(t("station.no_stations"))
       }`,
     });
@@ -875,8 +877,8 @@ export class TillStationScreen extends LitElement {
         reload: () => this.#reload(),
         chipFade: this.#chipFade,
         chipError: this.chipError,
-        reportChipError: (code) => {
-          this.chipError = code;
+        reportChipError: (notice) => {
+          this.chipError = notice;
         },
       },
       status: this.#renderStatus(),
@@ -934,6 +936,7 @@ export class TillStationScreen extends LitElement {
     return renderStationStatus({
       stale: this.stale,
       lastGoodAt: this.#lastGoodAt,
+      chipError: typeof this.chipError === "string" ? this.chipError : undefined,
       bumpErrorCode: this.bumpErrorCode,
       reprintErrorCode: this.reprintErrorCode,
       moveErrorCode: this.moveErrorCode,

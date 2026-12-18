@@ -25,7 +25,7 @@ const CATALAN = {
   customOnShare: "La seva part és de {amount}. Tot el que hi ha per sobre és propina.",
   customShareBill: "Part {amount}",
   customShareShort: "És menys que la seva part.",
-  failed: "No s’ha pogut completar la sol·licitud. Torni-ho a provar.",
+  failed: "No s’ha pogut carregar el compte.",
 } as const satisfies GuestBillLabels;
 
 export const SPAIN_GUEST_BILL_LABELS = {
@@ -54,7 +54,7 @@ export const SPAIN_GUEST_BILL_LABELS = {
     customOnShare: "Your share is {amount}. Anything above it is a tip.",
     customShareBill: "Share {amount}",
     customShareShort: "That is less than your share.",
-    failed: "Request unsuccessful, please try again.",
+    failed: "The bill could not be loaded.",
   },
   "es-ES": {
     heading: "Aquí tiene su cuenta",
@@ -81,7 +81,7 @@ export const SPAIN_GUEST_BILL_LABELS = {
     customOnShare: "Su parte es de {amount}. Lo que pague de más es propina.",
     customShareBill: "Parte {amount}",
     customShareShort: "Es menos que su parte.",
-    failed: "No se pudo completar la solicitud. Inténtelo de nuevo.",
+    failed: "No se pudo cargar la cuenta.",
   },
   "ca-ES": CATALAN,
   "ca-ES-valencia": {
@@ -91,7 +91,6 @@ export const SPAIN_GUEST_BILL_LABELS = {
     shareHeading: "La seua part",
     customOnShare: "La seua part és de {amount}. Tot el que hi ha per sobre és propina.",
     customShareShort: "És menys que la seua part.",
-    failed: "No s’ha pogut completar la sol·licitud. Torne-ho a provar.",
   },
   "gl-ES": {
     heading: "Aquí ten a súa conta",
@@ -118,7 +117,7 @@ export const SPAIN_GUEST_BILL_LABELS = {
     customOnShare: "A súa parte é de {amount}. O que pague de máis é propina.",
     customShareBill: "Parte {amount}",
     customShareShort: "É menos que a súa parte.",
-    failed: "Non se puido completar a solicitude. Ténteo de novo.",
+    failed: "Non se puido cargar a conta.",
   },
   "eu-ES": {
     heading: "Hona hemen zure kontua",
@@ -145,6 +144,6 @@ export const SPAIN_GUEST_BILL_LABELS = {
     customOnShare: "Zure zatia: {amount}. Gainetik ordaintzen duzuna eskupekoa da.",
     customShareBill: "Zatia {amount}",
     customShareShort: "Zure zatia baino gutxiago da.",
-    failed: "Ezin izan da osatu. Saiatu berriro.",
+    failed: "Ezin izan da kontua kargatu.",
   },
 } as const satisfies Readonly<Record<string, GuestBillLabels>>;

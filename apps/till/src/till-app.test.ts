@@ -1606,7 +1606,9 @@ describe("till-app", () => {
         getLocales: vi.fn().mockRejectedValue(failure),
       });
       await flush(el);
-      expect(alertShown(el)?.textContent).toContain(t("boot.error"));
+      expect(lock(el)!.shadowRoot!.querySelector("[role=alert]")?.textContent).toContain(
+        t("boot.error"),
+      );
       expect(openLocaleCache).not.toHaveBeenCalledWith("waitron-till-locale");
       expect(await (await cache.match(key))?.text()).toBe("es-ES");
     } finally {
@@ -2059,7 +2061,7 @@ describe("till-app", () => {
     "a failing getTill ($label) surfaces the boot error, never an unhandled rejection",
     async ({ reason }) => {
       // `#boot` awaits `getTill()`. A failing boot must be a HANDLED state, not an UNHANDLED promise
-      // rejection: it surfaces the `boot.error` banner and stays on the lock screen.
+      // rejection: the lock screen keeps the failure visible.
       const rejections: unknown[] = [];
       const onRejection = (event: PromiseRejectionEvent): void => {
         rejections.push(event.reason);
@@ -2075,9 +2077,9 @@ describe("till-app", () => {
         await flush(el);
 
         expect(lock(el)).not.toBeNull();
-        const banner = alertShown(el);
-        expect(banner).not.toBeNull();
-        expect(banner!.textContent).toContain(t("boot.error"));
+        const panel = lock(el)!.shadowRoot!.querySelector("[data-first-read-failed]");
+        expect(panel?.querySelector("[role=alert]")?.textContent).toContain(t("boot.error"));
+        expect(panel?.querySelector("[data-first-read-retry]")).not.toBeNull();
         expect(rejections).toEqual([]);
       } finally {
         window.removeEventListener("unhandledrejection", onRejection);

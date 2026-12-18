@@ -593,7 +593,7 @@ export const catalanOrderEntry = {
   "table.split_presented": "Presentat: el compte es mou sencer o es queda.",
   "table.split_quantity": "Quantitat",
   "table.split_quantity_whole_error": "Tria una quantitat entera entre 1 i la quantitat demanada",
-  "table.split_read_failed": "No s’han pogut llegir els comptes d’aquesta taula.",
+  "table.split_read_failed": "No s’han pogut carregar els comptes d’aquesta taula.",
   "table.split_table_heading": "Separa una taula de {party}:",
   "table.split_take_over_first":
     "El compte no es pot seleccionar mentre una altra persona en tingui l’esborrany.",
@@ -805,7 +805,7 @@ export const valencianOrderEntry = {
   "table.split_bill_gone": "{bill} ja no està en esta taula o s’ha pagat.",
   "table.split_group_line": "Dividix la quantitat",
   "table.split_guests_at": "Comensals en {table}",
-  "table.split_read_failed": "No s’han pogut llegir els comptes d’esta taula.",
+  "table.split_read_failed": "No s’han pogut carregar els comptes d’esta taula.",
   "table.split_take_over_first":
     "El compte no es pot seleccionar mentre una altra persona en tinga l’esborrany.",
   "table.split_taken": "La taula no es pot separar mentre {who} tinga plats sense enviar.",

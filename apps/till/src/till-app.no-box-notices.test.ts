@@ -51,7 +51,7 @@ function deepText(root: Node): string {
     for (const child of Array.from(node.childNodes)) walk(child);
   };
   walk(root);
-  return parts.join(" ").replace(/\s+/g, " ");
+  return parts.join(" ").replace(/[ \t\r\n]+/g, " ");
 }
 
 function occurrences(haystack: string, needle: string): number {
@@ -192,7 +192,10 @@ describe("the Counter while no box answers", () => {
 describe("the sign-in screen while no box answers", () => {
   const offline = { code: "server.waiting_sales", status: 503 };
 
-  async function signInApp(answering: { box: boolean }, api: Record<string, unknown>) {
+  async function signInApp(
+    answering: { box: boolean; acceptingSales?: boolean },
+    api: Record<string, unknown>,
+  ) {
     const router = new ServerRouter({
       origin: BOX,
       fetchImpl: boxFetch(answering),
@@ -266,20 +269,38 @@ describe("the sign-in screen while no box answers", () => {
     expect(nameShapes(el)).toHaveLength(0);
   });
 
-  it("keeps the load failures when the box answers", async () => {
-    const { el } = await signInApp(
-      { box: true },
-      {
-        getTill: vi.fn().mockRejectedValue({ code: "server.internal" }),
-        listStaff: vi.fn().mockRejectedValue({ code: "server.internal" }),
-      },
-    );
+  it.each([
+    [true, true],
+    [false, true],
+    [true, false],
+  ] as const)(
+    "keeps the load failures when the box answers, taking sales %s, roster failed %s",
+    async (acceptingSales, rosterFailed) => {
+      const getTill = vi
+        .fn()
+        .mockRejectedValueOnce({ code: "server.internal" })
+        .mockResolvedValue(till);
+      const listStaff = vi.fn().mockResolvedValue([]);
+      if (rosterFailed) listStaff.mockRejectedValueOnce({ code: "server.internal" });
+      const { el } = await signInApp({ box: true, acceptingSales }, { getTill, listStaff });
 
-    const words = deepText(el.shadowRoot!);
-    expect(words).toContain(t("boot.error"));
-    expect(words).toContain(t("login.load_failed"));
-    expect(words).not.toContain(UNREACHABLE);
-  });
+      const words = deepText(el.shadowRoot!);
+      expect(words).toContain(t("boot.error"));
+      expect(words.includes(t("login.load_failed"))).toBe(rosterFailed);
+      expect(words).not.toContain(UNREACHABLE);
+      const panels = () => lock(el).shadowRoot!.querySelectorAll("[data-first-read-failed]");
+      expect(panels()).toHaveLength(1);
+      expect(panels()[0]!.textContent).toContain(t("boot.error"));
+      const retry = panels()[0]!.querySelector<HTMLElement>("[data-first-read-retry]")!;
+      retry.focus();
+      retry.click();
+      await flush(el);
+      expect(getTill).toHaveBeenCalledTimes(2);
+      expect(listStaff).toHaveBeenCalledTimes(rosterFailed ? 2 : 1);
+      expect(panels()).toHaveLength(0);
+      await expect.poll(() => lock(el).shadowRoot!.activeElement?.localName).toBe("h1");
+    },
+  );
 
   it.each([
     ["Try again", (el: TillApp) => noBoxAction(lock(el).shadowRoot!)!.click()],
