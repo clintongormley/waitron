@@ -4,6 +4,7 @@ import { formMessage } from "@waitron/ui";
 import type { BillBalance } from "../api/payments-api.js";
 import { t } from "../i18n/t.js";
 import { reservedOf } from "../state/bill-state.js";
+import { pendingRows } from "./bill-payments-list.js";
 import { paymentTaken } from "./payment-taken.js";
 import type { TillTenderPay } from "./tender-pay.js";
 
@@ -37,12 +38,41 @@ export class TenderPayPending {
     return true;
   }
 
+  get readerCheck() {
+    if (!this.fullyHeld || this.host.cardProvider === "none") return undefined;
+    return this.host.directBalance?.payments.find(
+      (p) => p.entry === "reader" && p.state === "pending",
+    )?.submissionId;
+  }
+
+  readonly check = async (submissionId: string) => {
+    const { readerApi, directBalance, store } = this.host;
+    if (!readerApi || !directBalance) return;
+    const { id, loadGeneration } = store;
+    const result = await readerApi.checkBillReaderPayment(id, submissionId).catch(() => undefined);
+    if (
+      id !== store.id ||
+      loadGeneration !== store.loadGeneration ||
+      directBalance !== this.host.directBalance
+    )
+      return;
+    this.collected = undefined;
+    if (!result) {
+      this.#explained = directBalance;
+      this.host.requestUpdate();
+      return;
+    }
+    if (result.outcome !== "pending") readerApi.dropWholeBill(id, submissionId);
+    this.host.onBalance?.(result.sourceBalance ?? result.balance);
+  };
+
   foot(extras: TemplateResult | typeof nothing, above: TemplateResult, actions: TemplateResult) {
     return html`<wt-foot-button-bar class="direct-foot">
       <div slot="message">
+        ${pendingRows({ balance: this.host.directBalance ?? null, checkPending: this.check, busy: this.host.busy }, this.readerCheck)}
         ${extras}
         ${this.collected?.visit === this.host.store.loadGeneration ? paymentTaken(this.collected, false, undefined, false) : nothing}
-        ${this.fullyHeld && this.#explained === this.host.directBalance ? formMessage(t("deferred_close.payment_unconfirmed")) : nothing}
+        ${this.#explained && this.#explained === this.host.directBalance ? formMessage(t("deferred_close.payment_unconfirmed")) : nothing}
         ${above}
       </div>
       ${actions}

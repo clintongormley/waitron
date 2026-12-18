@@ -2,6 +2,8 @@ import { TenderPayPending } from "./tender-pay-pending.js";
 import { paymentTakenStyles } from "./payment-taken.js";
 import type { AllergyPatch } from "@waitron/module";
 import type { LateSend } from "../api/drafts-api.js";
+import type { TillApi } from "../api/client.js";
+import { paymentRowStyles } from "./bill-pay-dialog-styles.js";
 import { tenderPayStyles } from "./tender-pay-styles.js";
 import { TenderCash, tenderCashStyles } from "./tender-cash.js";
 import { focusIn } from "./focus-in.js";
@@ -136,6 +138,7 @@ export class TillTenderPay extends LitElement {
     baseStyles,
     outsideCardStyles,
     refusalLineStyles,
+    paymentRowStyles,
     tenderPayStyles,
     paymentTakenStyles,
     tenderCashStyles,
@@ -195,6 +198,10 @@ export class TillTenderPay extends LitElement {
   @property({ type: Boolean }) unconfirmedSaid = false;
   /** Read before Cash or a hand-keyed card collects a placed order, which may be part paid. */
   @property({ attribute: false }) readOwed?: OwedReader;
+  @property({ attribute: false }) readerApi?: Pick<
+    TillApi,
+    "checkBillReaderPayment" | "dropWholeBill"
+  >;
   @property({ attribute: false }) directBalance?: BillBalance;
   @property({ attribute: false }) onBalance?: (balance: BillBalance) => void;
   readonly pending = new TenderPayPending(this);

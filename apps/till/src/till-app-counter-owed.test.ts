@@ -302,6 +302,22 @@ it.each(["100", "card"])(
       expect(cashScreen(tender)).toBeNull();
       expect(tender.shadowRoot!.querySelector(".ref-input")).toBeNull();
     }
+    const checks = tender.shadowRoot!.querySelectorAll<HTMLElement>("[data-check-pending]");
+    expect(checks).toHaveLength(1);
+    const failed = { ...waiting, state: "failed" as const };
+    el.api.dropWholeBill = vi.fn();
+    el.api.checkBillReaderPayment = vi.fn().mockResolvedValue({
+      outcome: "failed",
+      payment: failed,
+      balance: { ...balance, reserved: "0.00", received: "60.00", payments: [failed, payment] },
+    });
+    checks[0]!.click();
+    await flush(el);
+    expect(el.api.checkBillReaderPayment).toHaveBeenCalledExactlyOnceWith(id, waiting.submissionId);
+    expect(tender.shadowRoot!.querySelector("[data-check-pending]")).toBeNull();
+    expect(text(screen.querySelector("[data-last]"))).toContain(
+      formatMoney(decimal("60.00"), currentLocale()),
+    );
     expect(posted).toHaveLength(1);
     counter.overpaidBalance = balanceOf({
       workingOrderId: id,

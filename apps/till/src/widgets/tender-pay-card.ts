@@ -11,6 +11,7 @@ import { typedAmount } from "../state/bill-payment.js";
 import { DemoReaderStep, readerStopControl, readerStopPending } from "./card-waiting.js";
 import { outsideCardFields, outsideCardValues } from "./outside-card.js";
 import { AmountFeedback } from "./till-amount-entry.js";
+import { pendingCheck } from "./payment-taken.js";
 import { tipEntry } from "./tender-pay-tip.js";
 import type { CollectCardDetail, ConfirmPaymentDetail, TillTenderPay, View } from "./tender-pay.js";
 import "./reader-picker.js";
@@ -331,20 +332,25 @@ export class TenderPayCard {
 
   renderCardButton(disabled: boolean) {
     const { host } = this.#options;
+    const check = host.pending.readerCheck;
     return html`
-      <wt-button
-        class="pay-card"
-        variant=${this.#options.cardVariant()}
-        .unavailable=${host.payQuiet || host.pending.fullyHeld}
-        .loading=${(host.busy && host.sendingTender === "card") || (this.#options.reading === "card" && host.cardProvider === "none")}
-        size="md"
-        ?disabled=${disabled || (this.feedback.attempted && this.tipInvalid())}
-        @click=${() => {
-          if (!this.#options.quietTap()) this.#onCardTap();
-        }}
-      >
-        ${t("tender.card")}
-      </wt-button>
+      ${
+        check !== undefined
+          ? pendingCheck(() => host.pending.check(check), host.busy, "pay-card")
+          : html`<wt-button
+              class="pay-card"
+              variant=${this.#options.cardVariant()}
+              .unavailable=${host.payQuiet || host.pending.fullyHeld}
+              .loading=${(host.busy && host.sendingTender === "card") || (this.#options.reading === "card" && host.cardProvider === "none")}
+              size="md"
+              ?disabled=${disabled || (this.feedback.attempted && this.tipInvalid())}
+              @click=${() => {
+                if (!this.#options.quietTap()) this.#onCardTap();
+              }}
+            >
+              ${t("tender.card")}
+            </wt-button>`
+      }
       ${
         host.takesManualCard && host.cardProvider !== "none"
           ? html`<wt-button

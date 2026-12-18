@@ -903,6 +903,7 @@ export class TillCounterScreen extends LitElement {
               .filters=${this.selectedFilters}
               .paymentWindow=${paymentWindow}
               .readOwed=${this.#direct.read}
+              .readerApi=${this.api}
               .onBalance=${this.#direct.accept}
               .directBalance=${this.#direct.balance}
               .readOrderSheetInsets=${this.#readOrderSheetInsets}

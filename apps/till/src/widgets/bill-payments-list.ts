@@ -155,12 +155,23 @@ export function separateRow(pay: TillBillPayDialog) {
   </section>`;
 }
 
-export function pendingRows(host: Pick<PaymentsListHost, "balance" | "checkPending" | "busy">) {
+export function pendingRows(
+  host: Pick<PaymentsListHost, "balance" | "checkPending" | "busy">,
+  checkedElsewhere?: string,
+) {
   const { balance, checkPending } = host;
   if (!balance || !checkPending) return nothing;
   const rows = balance.payments.flatMap((payment, index) =>
     payment.state === "pending" && payment.entry === "reader"
-      ? [paymentRow(host, payment, index + 1, balance.status, false)]
+      ? [
+          paymentRow(
+            payment.submissionId === checkedElsewhere ? { busy: host.busy } : host,
+            payment,
+            index + 1,
+            balance.status,
+            false,
+          ),
+        ]
       : [],
   );
   return rows.length

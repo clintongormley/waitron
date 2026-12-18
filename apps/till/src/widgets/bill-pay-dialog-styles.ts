@@ -15,7 +15,7 @@ import { quietPayStyles } from "./quiet-pay.js";
 import { sharePaidStyles } from "./share-paid.js";
 import { bookingPaymentsStyles } from "./booking-payments-pay.js";
 
-export const billPayDialogStyles = css`
+const panelStyles = css`
   wt-dialog:not([full-screen]):has(> .body > [data-pay-own-receipt])::part(dialog) {
     inline-size: var(--wt-modal-compact-width);
   }
@@ -154,7 +154,9 @@ export const billPayDialogStyles = css`
     align-items: center;
     gap: var(--wt-space-2);
   }
+`;
 
+export const paymentRowStyles = css`
   .payments {
     display: flex;
     flex-direction: column;
@@ -222,6 +224,11 @@ export const billPayDialogStyles = css`
   .nowrap {
     white-space: nowrap;
   }
+`;
+
+export const billPayDialogStyles = css`
+  ${panelStyles}
+  ${paymentRowStyles}
 
   .taken-block {
     display: flex;
