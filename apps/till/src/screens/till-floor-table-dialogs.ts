@@ -151,12 +151,10 @@ export class FloorTableDialogs {
   async #readSeatBooking(seating: FloorSeating): Promise<void> {
     const { host } = this.options;
     const { api, operatorSession } = host;
-    const zone = this.options.zone().activeKey;
     const result = await readSeatBooking(api, seating);
     if (
       host.isConnected &&
       this.options.seating() === seating &&
-      this.options.zone().activeKey === zone &&
       host.api === api &&
       host.operatorSession === operatorSession
     )

@@ -392,6 +392,34 @@ describe("till-floor-screen: dragging on today's plan — joins and seating", ()
     expect(dialog.heading).toBe("Join 1, 2 and 3");
   });
 
+  it.each(["room", "operator"])("closes a pending Seat read on a change of %s", async (change) => {
+    const api = stubApi();
+    let answer!: (result: null) => void;
+    api.getSeatBooking.mockReturnValue(
+      new Promise<null>((resolve) => {
+        answer = resolve;
+      }),
+    );
+    const el = await mount(
+      [
+        planned("F1", 2, { fixed: true }),
+        planned("F2", 20, { fixed: true }),
+        { ...planned("T3", 2), zoneId: "z2" },
+      ],
+      api,
+      [zone(), zone({ id: "z2", name: "Terrace", displayOrder: 1 })],
+    );
+    el.canChangeToday = true;
+    await drop(el, { tableId: "F1", x: 17, y: 3, targetId: "F2" });
+    expect(dialogs(el)).toContain("till-seat-dialog");
+    if (change === "room") el.selectedZoneId = "z2";
+    else el.operatorSession++;
+    await el.updateComplete;
+    answer(null);
+    await el.updateComplete;
+    expect(dialogs(el)).not.toContain("till-seat-dialog");
+  });
+
   it.each([false, true])("seats both fixed tables with zone closed=%s", async (closed) => {
     const api = stubApi();
     api.getSeatBooking.mockResolvedValue({
