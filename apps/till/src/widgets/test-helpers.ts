@@ -138,7 +138,10 @@ export async function showCounterMenu(screen: HTMLElement): Promise<void> {
   const tender = screen.shadowRoot!.querySelector("till-tender-pay")!;
   await tender.updateComplete;
   const menu = tender.shadowRoot!.querySelector<HTMLElement>('[data-foot="menu"]');
-  if (menu) await userEvent.click(menu);
+  if (menu) {
+    pastFootChange();
+    await userEvent.click(menu);
+  }
 }
 
 export function counterTicketMenu(screen: HTMLElement) {

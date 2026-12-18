@@ -486,6 +486,7 @@ it("opens Menu on a phone and returns to the same Counter order after adding a d
   await browser.updateComplete;
   await userEvent.click(browser.shadowRoot!.querySelector<HTMLElement>('[data-kind="product"]')!);
   expect(sheet.querySelector("[data-menu-foot-new]")?.textContent).toContain("42,00");
+  pastEarlyPress();
   await userEvent.click(sheet.querySelector<HTMLElement>("[data-menu-foot]")!);
   expect(sheet.closest("[inert]"), "closed at once").not.toBeNull();
   expect(root.querySelector("till-basket")).toBeVisible();
@@ -569,6 +570,7 @@ it("enters a weighed dish in Menu and can remove it from the ticket", async () =
   expect(pay.shadowRoot!.querySelector("wt-price-input")).toBeNull();
   await userEvent.fill(amount!.shadowRoot!.querySelector("input")!, "0.350");
   await userEvent.click(inShadow(entry, ".add"));
+  pastEarlyPress();
   await userEvent.click(inShadow(el, "[data-menu-foot]"));
   expect(el.store.lines[2]!.quantity).toBe("0.350");
   const basket = el.shadowRoot!.querySelector("till-basket")!;
