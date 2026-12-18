@@ -369,6 +369,7 @@ export interface PassCardItem extends ExpoItem {
 }
 
 export interface PassCard {
+  heldAllergies?: import("./station-queue-types.js").HeldAllergies;
   key: string;
   target: PassTarget;
   kind: "held" | "new_order" | "next_course" | "added";

@@ -29,6 +29,29 @@ afterEach(() => {
 });
 
 describe("A669 boards station", () => {
+  it("keeps the saved dish warning beside current guests only on fully held cards", async () => {
+    const group = allergyQueue();
+    const held = {
+      ...group.items[0]!,
+      phase: "held" as const,
+      state: "queued" as const,
+      requestedAt: null,
+      firedAt: null,
+    };
+    const order = {
+      ...group,
+      heldAllergies: [{ who: "May", allergens: { milk: {} } }],
+      items: [held],
+    };
+    const { el } = await mountWidget<TillStationQueue>("till-station-queue", { groups: [order] });
+    const root = el.shadowRoot!;
+    expect(root.querySelector(".table-allergy")?.textContent).toContain("May: milk");
+    expect(root.querySelector("[data-kitchen-allergy]")?.textContent).toContain(allergyBlock.who);
+    el.groups = [{ ...order, items: [held, group.items[1]!] }];
+    await el.updateComplete;
+    expect(root.querySelector(".table-allergy")).toBeNull();
+  });
+
   it("marks only the assigned card in a merged queue", async () => {
     const group = allergyQueue();
     const { el } = await mountWidget<TillStationQueue>("till-station-queue", {

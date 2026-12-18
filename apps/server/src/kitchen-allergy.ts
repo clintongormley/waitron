@@ -11,6 +11,7 @@ import {
 import type {
   AllergyChangeSet,
   KitchenAllergyBlock,
+  KitchenNoteSnapshot,
   PartyAllergyGuest,
   PartyAllergySnapshot,
   TicketAllergyCopy,
@@ -633,4 +634,27 @@ export async function notifyKitchenAllergyDestination(
       );
     await enqueueAllergyCorrectionSlips(tx, cfg, orderId, items, read);
   }
+}
+
+export type HeldAllergies = Pick<PartyAllergyGuest, "who" | "allergens">[];
+
+export async function readHeldAllergies(
+  tx: Transaction,
+  orderIds: Iterable<string>,
+  notes: ReadonlyMap<string, KitchenNoteSnapshot>,
+) {
+  const partiesById = new Map<string, HeldAllergies>();
+  const answers = new Map<string, HeldAllergies>();
+  for (const id of new Set(orderIds)) {
+    const { scope } = notes.get(id)!;
+    if (!("partyId" in scope)) continue;
+    let guests = partiesById.get(scope.partyId);
+    if (!guests) {
+      const party = await VENUE_SERVICE.readPartyAllergy(tx, scope.partyId);
+      guests = party.guests.map(({ who, allergens }) => ({ who, allergens }));
+      partiesById.set(scope.partyId, guests);
+    }
+    if (guests.length) answers.set(id, guests);
+  }
+  return answers;
 }

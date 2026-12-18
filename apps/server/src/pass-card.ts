@@ -1,3 +1,4 @@
+import type { HeldAllergies } from "./kitchen-allergy.js";
 import { createHash } from "node:crypto";
 import type { OrderGroupRequestKind } from "@waitron/db";
 import type { Dining } from "@waitron/shared";
@@ -16,6 +17,7 @@ export type PassCourse = { id: string; name: string | null; displayOrder: number
 
 /** One live kitchen item as the board and the release read it. */
 export interface PassRow {
+  heldAllergies?: HeldAllergies;
   item: ExpoItem;
   lineId: string;
   orderId: string;
@@ -81,6 +83,7 @@ export interface PassCardItem extends ExpoItem {
 }
 
 export interface PassCard {
+  heldAllergies?: HeldAllergies;
   key: string;
   target: PassTarget;
   kind: "held" | "new_order" | "next_course" | "added";
@@ -262,6 +265,7 @@ function placeCard(
   const card: PassCard = {
     key,
     target,
+    ...(column === "held" && first.heldAllergies ? { heldAllergies: first.heldAllergies } : {}),
     kind: allHeld ? "held" : (group?.requestKind ?? "new_order"),
     requestedAt: earliestTime(initiated) ?? null,
     readyAt: column === "ready" ? (latestTime(readyTimes) ?? null) : null,

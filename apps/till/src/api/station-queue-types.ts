@@ -153,7 +153,9 @@ export interface StationQueue {
  * One order's lines at a station. `queuedAt` is that of the order's oldest line at this station; the
  * merged screen's ordering key.
  */
+export type HeldAllergies = { who: string; allergens: import("@waitron/shared").AllergenMap }[];
 export interface StationQueueGroup {
+  heldAllergies?: HeldAllergies;
   kitchenNote: string | null;
   orderId: string;
   orderNumber: number;

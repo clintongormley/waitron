@@ -506,6 +506,33 @@ describe("A773 pass board widget: dishes", () => {
     ]).toEqual(["1px", "0px", "0px", "0px"]);
   });
 
+  it("shows a single table warning across two bills on a held card", async () => {
+    const orders = [21, 22].map((orderNumber) => ({
+      orderId: String(orderNumber),
+      orderNumber,
+      dining: "eat_in" as const,
+      kitchenNote: null,
+      tableLabel: "T11",
+    }));
+    const el = await mountBoard(
+      passBoard({
+        held: [
+          passCard({
+            kind: "held",
+            orders,
+            heldAllergies: [{ who: "May", allergens: { milk: {} } }],
+            items: orders.map(({ orderId }) =>
+              passItem({ id: orderId, orderId, phase: "held", firedAt: null, requestedAt: null }),
+            ),
+          }),
+        ],
+      }),
+    );
+    const bands = el.shadowRoot!.querySelectorAll(".table-allergy");
+    expect(bands).toHaveLength(1);
+    expect(bands[0]!.textContent).toContain("May: milk");
+  });
+
   it("keeps a held reference dish muted and separates it with a solid hairline", async () => {
     const el = await mountBoard(
       passBoard({

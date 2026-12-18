@@ -1,3 +1,5 @@
+import { dangerIcon } from "@waitron/ui/src/danger-panel.js";
+import type { HeldAllergies } from "../api/station-queue-types.js";
 import { kitchenNoteLine } from "./row-text.js";
 import { css, html, nothing, type TemplateResult } from "lit";
 import type { KitchenAllergyBlock } from "@waitron/module";
@@ -62,11 +64,6 @@ export function kitchenAllergyBlock(
 ): TemplateResult | typeof nothing {
   if (block === null) return nothing;
   const language = allergyLanguage();
-  const regionalList = (allergens: AllergenMap) =>
-    conjunctionList(
-      Object.entries(allergens).map(([code, entry]) => allergenLabel(code, entry, language)),
-      language,
-    );
   if ("forTable" in block)
     return html`<span class="kitchen-allergy" data-kitchen-allergy>
       ${block.forTable ? html`<span>${t("allergy.for_table", language)}</span>` : nothing}
@@ -75,7 +72,7 @@ export function kitchenAllergyBlock(
         const labels =
           language === "en" || language === "es"
             ? guest.labels[language].join(", ")
-            : regionalList(guest.clashes);
+            : allergyList(guest.clashes, language);
         return html`<span class="kitchen-allergy-guest"
           >${guest.who}: ${labels.toLocaleLowerCase(language)}</span
         >`;
@@ -84,7 +81,7 @@ export function kitchenAllergyBlock(
   const avoids =
     language === "en" || language === "es"
       ? block.labels[language].avoids.join(", ")
-      : regionalList(block.allergens);
+      : allergyList(block.allergens, language);
   const list = `${t("allergy.allergies_label", language)} ${avoids.toLocaleLowerCase(language)}`;
   return html`<span class="kitchen-allergy" data-kitchen-allergy>
     <span>${fill(t("allergy.for_guest", language), { who: block.who })}</span>
@@ -92,4 +89,24 @@ export function kitchenAllergyBlock(
     ${block.note ? kitchenNoteLine(block.note, "kitchen-allergy-note line-note") : nothing}
     ${block.sentAnyway ? html`<span class="kitchen-allergy-clash">${t("kitchen_allergy.clash", language)}</span>` : nothing}
   </span>`;
+}
+
+function allergyList(allergens: AllergenMap, language: ReturnType<typeof allergyLanguage>) {
+  const names = Object.entries(allergens).map(([code, entry]) =>
+    allergenLabel(code, entry, language),
+  );
+  return language === "en" || language === "es"
+    ? names.join(", ")
+    : conjunctionList(names, language);
+}
+
+export function tableAllergyBand(guests?: HeldAllergies) {
+  if (!guests?.length) return nothing;
+  const language = allergyLanguage();
+  return html`<div class="table-allergy">
+    ${dangerIcon("warning")}
+    <div>
+      ${guests.map(({ who, allergens }) => html`<p>${t("kitchen_allergy.table", language)} · ${fill(t("allergy.guest_line", language), { who, list: allergyList(allergens, language).toLocaleLowerCase(language) })}</p>`)}
+    </div>
+  </div>`;
 }

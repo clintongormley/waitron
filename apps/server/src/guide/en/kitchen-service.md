@@ -103,6 +103,8 @@ clear the name of a party with station work still outstanding, each affected pri
 
 ## Keep advance HOLD instructions with the work {#held-work}
 
+On a fully held card, read **Table allergy** under the heading. It lists each guest who reported an allergy and the allergens they avoid, even if none of the dishes contains them. If you change an answer, the band shows the new answer. Check the dish itself for any saved note.
+
 A held dish can reach a station on an advance HOLD ticket. That station keeps the allergy copy
 sent with that ticket and receives corrections while its work remains unserved. A station that
 has received no advance ticket takes its first copy when the dish is fired.
