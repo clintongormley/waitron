@@ -111,6 +111,13 @@ function button(screen: FiscalFilingScreen, name: string): HTMLElement {
   return screen.shadowRoot!.querySelector(`wt-button[data-test=${name}]`) as HTMLElement;
 }
 
+function expectInlineRetry(screen: FiscalFilingScreen): void {
+  applyTokens(screen.parentElement!);
+  const panel = screen.shadowRoot!.querySelector("[data-first-read-failed]")!;
+  const actions = screen.shadowRoot!.querySelector(".actions")!;
+  expect(actions.getBoundingClientRect().top - panel.getBoundingClientRect().bottom).toBe(12);
+}
+
 describe("vf-fiscal-filing-screen", () => {
   it("shows loading shapes only while the first filing overview is pending", async () => {
     let answer!: (value: FilingOverviewAnswer) => void;
@@ -650,10 +657,7 @@ describe("vf-fiscal-filing-screen", () => {
     });
     const { screen } = await mount(request);
     expect(text(screen, "[data-first-read-failed] [role=alert]")).toBe("Can't reach the box.");
-    applyTokens(screen.parentElement!);
-    const panel = screen.shadowRoot!.querySelector("[data-first-read-failed]")!;
-    const actions = screen.shadowRoot!.querySelector(".actions")!;
-    expect(actions.getBoundingClientRect().top - panel.getBoundingClientRect().bottom).toBe(12);
+    expectInlineRetry(screen);
     refuse = false;
     button(screen, "refresh").click();
     await vi.waitFor(() =>
@@ -679,6 +683,11 @@ describe("vf-fiscal-filing-screen", () => {
       .toBe("The fiscal filing report could not be loaded.");
     expect(text(screen, "[data-test=read-at]")).toContain("Last read");
     expect(button(screen, "export")).toHaveProperty("disabled", false);
+    expectInlineRetry(screen);
+    const report = root.querySelector("[data-test=progress]")!;
+    expect(report).toBeTruthy();
+    for (let part: Element | null = report; part; part = part.parentElement)
+      expect(getComputedStyle(part).opacity).toBe("1");
     const retry = root.querySelector<HTMLElement>("[data-first-read-retry]")!;
     retry.focus();
     await userEvent.keyboard("{Enter}");
