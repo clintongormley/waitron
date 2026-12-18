@@ -209,7 +209,7 @@ describe("the slot picker", () => {
     el.shadowRoot!.querySelector<HTMLElement>("[data-test=cancel]")!.click();
     expect(close).toHaveBeenCalledTimes(1);
   });
-  it("in Spanish, the sentence for a staff role nobody holds names the team as its Everyone button does", async () => {
+  it("in Spanish, an empty role names the team only on the Everyone button", async () => {
     setLocale("es");
     const f = document.createElement("div");
     document.body.append(f);
@@ -228,10 +228,11 @@ describe("the slot picker", () => {
       );
     await vi.waitFor(() => expect(nobody()).toBeTruthy());
     expect(getComputedStyle(nobody()!).textAlign).toBe("center");
-    expect(el.shadowRoot!.querySelector("[data-test=show-everyone]")).toBeTruthy();
-    const sentence = nobody()!.textContent!;
-    expect(sentence).toContain("todo el equipo");
-    expect(sentence).not.toContain("todo el mundo");
+    expect(nobody()!.textContent!.trim()).toBe("Nadie tiene este rol de personal.");
+    expect(el.shadowRoot!.querySelector("[data-test=show-everyone]")?.textContent).toContain(
+      "todo el equipo",
+    );
+    expect(el.shadowRoot!.textContent).not.toContain("todo el mundo");
   });
   it("shows the same chooser in Spanish", async () => {
     setLocale("es");
