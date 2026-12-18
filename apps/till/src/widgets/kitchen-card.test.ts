@@ -192,7 +192,7 @@ it("keeps a single name wider than the whole card inside it", () => {
 it.each(["light", "dark"])(
   "wraps held answers before notes without a dish marker in %s",
   async (theme) => {
-    const { host, card } = draw(
+    const { host, card, root } = draw(
       {
         held: true,
         heldAllergies: [
@@ -206,6 +206,10 @@ it.each(["light", "dark"])(
     host.style.width = "230px";
     await document.fonts.ready;
     const band = card.querySelector(".table-allergy")!;
+    expect(getComputedStyle(band).color).toBe(tokenColour(root, "--wt-color-danger"));
+    expect(getComputedStyle(band).backgroundColor).toBe(
+      tokenColour(root, "--wt-color-notice-danger-tint"),
+    );
     expect(band?.textContent).toContain("Table allergy · May: milk, eggs");
     expect(band.querySelectorAll("p")).toHaveLength(2);
     expect(band.scrollWidth).toBeLessThanOrEqual(band.clientWidth);

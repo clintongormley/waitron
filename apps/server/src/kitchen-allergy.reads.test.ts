@@ -391,6 +391,34 @@ describe("A669 reads", () => {
     },
   );
 
+  it("keeps the table warning off a fired course when the same bill has a held course", async () => {
+    const p = await seat(v, await v.table("Two courses"));
+    const guest = { who: original.who, allergens: original.allergens };
+    await inTx(v, async (tx) =>
+      submitGroups(tx, v.cfg, p.partyId, {
+        submissionId: randomUUID(),
+        expectedPartyRevision: p.revision,
+        operatorId: OPERATOR,
+        expectedEdit: await readBillEditState(tx, p.tabId),
+        groups: (["fire", "hold"] as const).map((release) => ({
+          release,
+          lines: [{ menuItemId: v.item("Burger"), quantity: "1" }],
+        })),
+        allergy: {
+          party: { answer: "allergies", guests: [{ ...guest, note: original.note }] },
+          ticks: [0, 1].map((groupIndex) => ({
+            line: { kind: "submitted" as const, groupIndex, lineIndex: 0 },
+            guestIndex: 0,
+          })),
+        },
+      }),
+    );
+    const board = await passBoard(EVERY);
+    expect(board.held.map((card) => card.heldAllergies)).toEqual([[guest]]);
+    expect(board.inProgress).toHaveLength(1);
+    expect(board.inProgress[0]).not.toHaveProperty("heldAllergies");
+  });
+
   it("does not expose a block for held work with no HOLD paper", async () => {
     await sent("hold");
     const station = await inTx(v, (tx) => listStationQueue(tx, stationId));

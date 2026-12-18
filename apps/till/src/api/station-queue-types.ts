@@ -1,4 +1,10 @@
-import type { BumpMode, Dining, OptionSnapshot, StationThresholds } from "@waitron/shared";
+import type {
+  AllergenMap,
+  BumpMode,
+  Dining,
+  OptionSnapshot,
+  StationThresholds,
+} from "@waitron/shared";
 import type { KitchenAllergyBlock, KitchenNoteChange } from "@waitron/module";
 import type { DietProfile } from "./client.js";
 import type {
@@ -149,11 +155,12 @@ export interface StationQueue {
   notices: KitchenNotice[];
 }
 
+export type HeldAllergies = { who: string; allergens: AllergenMap }[];
+
 /**
  * One order's lines at a station. `queuedAt` is that of the order's oldest line at this station; the
  * merged screen's ordering key.
  */
-export type HeldAllergies = { who: string; allergens: import("@waitron/shared").AllergenMap }[];
 export interface StationQueueGroup {
   heldAllergies?: HeldAllergies;
   kitchenNote: string | null;

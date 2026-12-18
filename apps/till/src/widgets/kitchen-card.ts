@@ -1,3 +1,4 @@
+import type { HeldAllergies } from "../api/station-queue-types.js";
 import { formatDayLength, type StationColour, type TimingBand } from "@waitron/shared";
 import { css, html, nothing, type TemplateResult } from "lit";
 import { styleMap } from "lit/directives/style-map.js";
@@ -28,7 +29,7 @@ interface KitchenCard {
   groupName?: string;
   course?: string;
   note?: Part;
-  heldAllergies?: import("../api/station-queue-types.js").HeldAllergies;
+  heldAllergies?: HeldAllergies;
   allergy: boolean;
   held: boolean;
   asked?: boolean;
