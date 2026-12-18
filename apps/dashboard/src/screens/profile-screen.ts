@@ -784,7 +784,7 @@ export class ProfileScreen extends LitElement {
                 </div>`
               : nothing
           }
-          <div class="action-row">
+          <div class="action-row with-feedback">
             <div class="text">
               <span class="labelled"
                 ><span class="field-label">${t("profile.data_copy")}</span
@@ -842,7 +842,7 @@ export class ProfileScreen extends LitElement {
             }
           </div>
 
-          <div class="action-row passkeys-row">
+          <div class="action-row with-feedback passkeys-row">
             <div class="text">
               <span class="field-label">${t("profile.passkeys")}</span>
               ${p.passkeys.length === 0 ? html`<span class="field-value">${t("profile.no_passkeys")}</span>` : nothing}
@@ -887,7 +887,7 @@ export class ProfileScreen extends LitElement {
             </div>`;
           })}
 
-          <div class="action-row">
+          <div class="action-row with-feedback">
             <div class="text">
               <span class="field-label">${t("profile.authenticator")}</span>
               <span class="field-value"
@@ -928,7 +928,7 @@ export class ProfileScreen extends LitElement {
           ${
             this.googleConfigured || p.hasGoogle
               ? html`
-                  <div class="action-row">
+                  <div class="action-row with-feedback">
                     <div class="text">
                       <span class="field-label">${t("profile.google_login")}</span>
                       <span class="field-value"
