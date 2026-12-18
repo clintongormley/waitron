@@ -632,7 +632,10 @@ it("opens a kitchen screen from More with the keyboard", async () => {
     expect(getComputedStyle(more.querySelector("[data-sheet-heading]")!).borderBlockEndWidth).toBe(
       "0px",
     );
-    expect(getComputedStyle(kitchen).borderBlockEndWidth).toBe("1px");
+    const rows = getComputedStyle(kitchen.parentElement!);
+    expect(rows.borderBlockStartWidth).toBe("1px");
+    expect(rows.marginBlockEnd).toBe("12px");
+    expect(getComputedStyle(kitchen).borderBlockEndWidth).toBe("0px");
     kitchen.focus();
     await userEvent.keyboard("{Enter}");
     expect(opened).toHaveBeenCalledOnce();

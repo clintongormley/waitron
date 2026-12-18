@@ -350,11 +350,14 @@ export const floorBarStyles = css`
     --wt-floor-name-font-size: var(--wt-font-size-till-action);
     --wt-menu-row-height: calc(var(--wt-tap-min) + var(--wt-space-1));
   }
-  .floor-menu [data-floor-waiting] {
+  .floor-menu :has(+ [role="group"] > [data-sheet-heading]) {
+    border-block-end-width: 0;
+  }
+  .floor-menu :is([data-floor-waiting], [role="group"] > [data-sheet-heading] + div) {
     border-block-start: var(--wt-field-line-width) solid var(--wt-color-border);
     margin-block-end: var(--wt-space-3);
   }
-  .floor-menu [data-floor-waiting] > :last-child {
+  .floor-menu :is([data-floor-waiting], [role="group"] > [data-sheet-heading] + div) > :last-child {
     --wt-menu-row-outer-divider: 0px;
   }
   .floor-menu .logout {
