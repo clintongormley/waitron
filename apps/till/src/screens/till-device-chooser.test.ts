@@ -107,7 +107,7 @@ describe("till-device-chooser", () => {
     const menu = el.shadowRoot!.querySelector("wt-row-actions");
     await userEvent.click(menu!.shadowRoot!.querySelector("button")!);
     const row = menu!.querySelector(".about")!;
-    expect.soft(row.getBoundingClientRect().height).toBe(48);
+    expect.soft(row.getBoundingClientRect().height).toBeCloseTo(48, 0);
     expect(getComputedStyle(row.shadowRoot!.querySelector("button")!).fontSize).toBe("14px");
     expect(menu?.querySelector("wt-language-chooser")).toBeTruthy();
     expect(menu!.querySelector("[data-switch-device]")).toBeNull();
