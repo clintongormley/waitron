@@ -65,6 +65,10 @@ export const tillAppStyles = css`
 
   /* On phones, line up the notices with the screen’s inset controls. */
   @media ${unsafeCSS(PHONE_WIDTH)} {
+    .zone-recovery-actions.page-notice {
+      margin: var(--wt-space-3);
+    }
+
     .refresh-notice[data-active],
     wt-banner[data-server-notice]:has(~ till-shell) {
       margin-inline: calc(var(--wt-space-3) - var(--wt-page-padding, 0px));
