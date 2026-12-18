@@ -2,8 +2,7 @@ import { renderOpenInvoiceEmailDialog } from "./invoice-email-dialog.js";
 import { css, html, nothing, unsafeCSS, type TemplateResult, type PropertyValues } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import { formMessage, formMessageStyles, type WtDialog } from "@waitron/ui";
-import { firstReadNotice } from "@waitron/ui/src/first-read-notice.js";
-import { readStateCopy } from "@waitron/ui/src/i18n/read-state-strings.js";
+import { failedReadPanel } from "./first-read-notice.js";
 import { deliveryWords } from "../screens/ticket-delivery.js";
 import { TillTicketView } from "../screens/till-ticket-view.js";
 import { currentLocale, fill, t } from "../i18n/t.js";
@@ -542,18 +541,13 @@ export class TillSettlementDocumentDialog extends TillTicketView {
           : retryRead === undefined
             ? nothing
             : html`<div slot="message" class="bill-check">
-                ${firstReadNotice(
-                  {
-                    failed:
-                      counter === undefined
-                        ? fill(t("paid.bills_read_failed"), {
-                            table: table.replace(/ (?=\S+$)/, "\u00a0"),
-                          })
-                        : fill(t("paid.counter_read_failed"), { order }),
-                  },
-                  readStateCopy(currentLocale()),
+                ${failedReadPanel(
+                  counter === undefined
+                    ? fill(t("paid.bills_read_failed"), {
+                        table: table.replace(/ (?=\S+$)/, "\u00a0"),
+                      })
+                    : fill(t("paid.counter_read_failed"), { order }),
                   retryRead,
-                  true,
                 )}
               </div>`
       }

@@ -12,7 +12,7 @@ import type { TillApi } from "../api/client.js";
 import type { Station, StationDestination, StationTodayWrite } from "../api/kitchen-api.js";
 import type { StaffMember } from "../api/device-session-api.js";
 import { t } from "../i18n/t.js";
-import { codeMessage } from "../i18n/codes.js";
+import { codeHasWords, codeMessage } from "../i18n/codes.js";
 import { limited, TABLE_REQUEST_LIMIT_MS } from "../state/draft-sync.js";
 import "./station-today-dialog.js";
 import "./supervisor-override-dialog.js";
@@ -102,7 +102,7 @@ export class TillStationToday extends LitElement {
       }
     `,
   ];
-  @property({ attribute: false }) reportChipError?: (notice?: TemplateResult) => void;
+  @property({ attribute: false }) reportChipError?: (notice?: TemplateResult | string) => void;
   @property({ attribute: false }) chip?: ReturnType<typeof stationSummary>;
   @property({ attribute: false }) api?: TillApi;
   @property({ attribute: false }) station?: Station;
@@ -145,23 +145,26 @@ export class TillStationToday extends LitElement {
     return this.isConnected && generation === this.#generation && this.station?.id === id;
   }
   #refuse(code: string): void {
-    if (this.reportChipError && this.destinations === null)
-      this.reportChipError(html`${this.#notice(code)}`);
+    if (this.reportChipError && this.destinations === null) this.reportChipError(code);
     else this.refusal = code;
   }
+  #readMessage(code: string) {
+    if (codeHasWords(code)) return codeMessage(code);
+    return t(
+      this.station!.open ? "kitchen_screen.destinations_failed" : "kitchen_screen.managers_failed",
+    );
+  }
   #notice(code: string) {
-    const said = codeMessage(code);
     if (this.station!.open)
-      return failedReadPanel(said, () => {
+      return failedReadPanel(this.#readMessage(code), () => {
         if (this.station?.open) return this.#act();
       });
     return localRefusals(
       refusalBox(
         {
-          said,
+          said: codeMessage(code),
           close: () => {
             this.refusal = null;
-            this.reportChipError?.();
           },
         },
         { resting: () => this.renderRoot.querySelector<HTMLElement>("[data-action]") ?? this },
@@ -208,7 +211,11 @@ export class TillStationToday extends LitElement {
         } else this.#askDeviceManager({ state: "open" });
       }
     } catch (error) {
-      if (this.#current(generation, id)) this.#refuse(this.#code(error));
+      if (!this.#current(generation, id)) return;
+      const code = this.#code(error);
+      if (this.reportChipError)
+        this.reportChipError(failedReadPanel(this.#readMessage(code), () => this.#act()));
+      else this.refusal = code;
     } finally {
       if (this.#current(generation, id)) this.busy = false;
     }

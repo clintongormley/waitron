@@ -596,7 +596,9 @@ export class TillPassScreen extends LitElement {
   #unavailable(slot?: "status"): TemplateResult[] {
     if (this.choiceFailed && !this.#choiceRead)
       return [
-        html`<div slot=${slot ?? nothing}>${kitchenReadFailure(() => this.#refresh())}</div>`,
+        html`<div slot=${slot ?? nothing}>
+          ${kitchenReadFailure("pass", () => this.#refresh())}
+        </div>`,
       ];
     const lines = this.passGone
       ? [

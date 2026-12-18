@@ -477,7 +477,7 @@ describe("receipt labels", () => {
     );
   });
 
-  it("uses the Valencian heading, custom amount message, share words and retry on the guest's bill and the other Catalan words", () => {
+  it("uses the Valencian heading, custom amount message and share words on the guest's bill and the other Catalan words", () => {
     expect(SPAIN.guestBillLabels?.["ca-ES-valencia"]).toEqual({
       ...SPAIN.guestBillLabels?.["ca-ES"],
       heading: "Ací té el seu compte",
@@ -485,17 +485,17 @@ describe("receipt labels", () => {
       shareHeading: "La seua part",
       customOnShare: "La seua part és de {amount}. Tot el que hi ha per sobre és propina.",
       customShareShort: "És menys que la seua part.",
-      failed: "No s’ha pogut completar la sol·licitud. Torne-ho a provar.",
     });
   });
 
-  it("words a failed read of the guest's bill as the house does, addressing the guest formally", () => {
+  it("names the bill that could not be loaded in each guest language", () => {
     const failed = (locale: string) => SPAIN.guestBillLabels?.[locale]?.failed;
-    expect(failed("en-GB")).toBe("Request unsuccessful, please try again.");
-    expect(failed("es-ES")).toBe("No se pudo completar la solicitud. Inténtelo de nuevo.");
-    expect(failed("ca-ES")).toBe("No s’ha pogut completar la sol·licitud. Torni-ho a provar.");
-    expect(failed("gl-ES")).toBe("Non se puido completar a solicitude. Ténteo de novo.");
-    expect(failed("eu-ES")).toBe("Ezin izan da osatu. Saiatu berriro.");
+    expect(failed("en-GB")).toBe("The bill could not be loaded.");
+    expect(failed("es-ES")).toBe("No se pudo cargar la cuenta.");
+    expect(failed("ca-ES")).toBe("No s’ha pogut carregar el compte.");
+    expect(failed("ca-ES-valencia")).toBe("No s’ha pogut carregar el compte.");
+    expect(failed("gl-ES")).toBe("Non se puido cargar a conta.");
+    expect(failed("eu-ES")).toBe("Ezin izan da kontua kargatu.");
   });
 
   it("says a custom amount below the bill is less than the guest's bill, as Cash says it of a payment", () => {

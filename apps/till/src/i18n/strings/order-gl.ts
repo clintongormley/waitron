@@ -566,7 +566,7 @@ export const galicianOrderEntry = {
   "table.split_presented": "Conta presentada: ou vai enteira ou queda.",
   "table.split_quantity": "Cantidade",
   "table.split_quantity_whole_error": "Escolle unha cantidade enteira entre 1 e a cantidade pedida",
-  "table.split_read_failed": "Non se puideron ler as contas desta mesa.",
+  "table.split_read_failed": "Non se puideron cargar as contas desta mesa.",
   "table.split_table_heading": "Separa unha mesa de {party}:",
   "table.split_take_over_first":
     "Non se pode escoller esta conta mentres outra persoa teña o pedido sen enviar.",

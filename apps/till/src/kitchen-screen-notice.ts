@@ -32,8 +32,14 @@ const SCREEN_NAME = {
   pass_monitor: "kitchen_screen.pass_monitor",
 } as const;
 
-export function kitchenReadFailure(retry: () => Promise<void>) {
-  return firstReadNotice({ failed: "kitchen_screen.read_failed" }, retry, true);
+export function kitchenReadFailure(screen: "pass" | "station", retry: () => Promise<void>) {
+  return firstReadNotice(
+    {
+      failed: screen === "pass" ? "kitchen_screen.pass_read_failed" : "kitchen_screen.read_failed",
+    },
+    retry,
+    true,
+  );
 }
 
 export function kitchenScreenNoticeText(notice: KitchenScreenNotice): string {

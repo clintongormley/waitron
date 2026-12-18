@@ -450,6 +450,7 @@ export class TableOrderSplitPanel {
     const [held] = heldSelected(sources, split);
     if (held !== undefined) options.splitMessage = null;
     const active = (options.host.renderRoot as ShadowRoot).activeElement;
+    if (active?.matches("[data-first-read-retry]")) options.focusStep();
     const onQuestion = active?.matches("[data-split-move-guests], [data-split-anyway]") === true;
     const questionGoes =
       options.splitAsking && (held !== undefined || !nothingStays(sources, split));

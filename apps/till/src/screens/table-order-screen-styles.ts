@@ -230,6 +230,10 @@ export const tableOrderScreenStyles = css`
     padding-inline: max(0px, var(--amount-inset-adjustment));
   }
 
+  .draft-pane .bill-order-totals:has(> [data-first-read-failed]) {
+    --order-row-inset: var(--wt-space-3);
+  }
+
   .total-row .label {
     color: var(--wt-color-text-muted);
   }

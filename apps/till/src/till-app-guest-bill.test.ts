@@ -176,9 +176,11 @@ describe("the guest's bill in the till", () => {
     lines
       .mockClear()
       .mockResolvedValue({ lines: [party.tabLine], revision: 0, receiptTradingName: null });
+    retry!.focus();
     await userEvent.click(retry!);
     await expect.poll(() => part("[data-guest-row]")).not.toBeNull();
     expect(lines).toHaveBeenCalledOnce();
+    expect(shown.shadowRoot!.activeElement?.id).toBe("guest-bill-heading");
     expect(part("[data-guest-failed]")).toBeNull();
     expect(part("[data-guest-total]")!.hidden).toBe(false);
   });

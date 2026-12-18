@@ -723,7 +723,7 @@ it("till station read gives up at the time limit and frees the action", async ()
 
     expect(action().disabled).toBe(false);
     expect(el.shadowRoot!.querySelector('[role="alert"]')!.textContent?.trim()).toBe(
-      codeMessage("network.error"),
+      "The destinations could not be loaded.",
     );
     expect(el.shadowRoot!.querySelector("till-station-today-dialog")).toBeNull();
   } finally {

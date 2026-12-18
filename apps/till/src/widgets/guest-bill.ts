@@ -276,6 +276,7 @@ export class TillGuestBill extends LitElement {
     // A share takes the place of a screen whose focused button is gone.
     if (this.#shownStep === undefined) this.#headingFocus = this.share !== null;
     else if (shown !== this.#shownStep) this.#headingFocus = !focused?.closest(".top");
+    else if (focused?.matches("[data-first-read-retry]")) this.#headingFocus = !this.view.failed;
     // Turning the phone redraws the heading, so focus on it must follow.
     else this.#headingFocus = focused?.id === "guest-bill-heading";
     this.#focusedPart = focused?.matches(

@@ -184,7 +184,7 @@ describe("till-guest-bill", () => {
 
   it("says the bill could not be read, with no total, and keeps Skip", async () => {
     const el = await mount(view({ lines: [], discounts: [], total: null, failed: true }));
-    expect(text(el, "[data-guest-failed] [role=alert]")).toBe(t("table.error"));
+    expect(text(el, "[data-guest-failed] [role=alert]")).toBe("The bill could not be loaded.");
     const total = root(el).querySelector<HTMLElement>("[data-guest-total]")!;
     expect(total.hidden).toBe(true);
     expect(total.getClientRects()).toHaveLength(0);
@@ -491,7 +491,7 @@ describe("till-guest-bill's tip", () => {
 
   it("offers no tip on a failed read, only the one Done button beside the failure", async () => {
     const el = await mount(view({ lines: [], discounts: [], total: null, failed: true }), true);
-    expect(text(el, "[data-guest-failed] [role=alert]")).toBe(t("table.error"));
+    expect(text(el, "[data-guest-failed] [role=alert]")).toBe("The bill could not be loaded.");
     expect(root(el).querySelector("[data-guest-leave-tip]")).toBeNull();
     expect(foot(el)).toEqual([{ text: "Done", variant: "primary", disabled: false }]);
   });
@@ -707,7 +707,7 @@ describe("till-guest-bill's tip", () => {
 
     expect(text(el, "h2")).toBe(english.heading);
     expect(root(el).querySelector("[data-guest-tip]")).toBeNull();
-    expect(text(el, "[data-guest-failed] [role=alert]")).toBe(t("table.error"));
+    expect(text(el, "[data-guest-failed] [role=alert]")).toBe("The bill could not be loaded.");
     expect(foot(el)).toEqual([{ text: "Done", variant: "primary", disabled: false }]);
     await expect.poll(() => root(el).activeElement?.id).toBe("guest-bill-heading");
     expect(tips).toEqual([]);
@@ -718,7 +718,7 @@ describe("till-guest-bill's tip", () => {
     await pick(el, "es-ES");
     const failed = () => root(el).querySelector("[data-guest-failed]")!;
     const spanish = guestBillLabelsFor("es-ES").failed;
-    expect(spanish).not.toBe(t("table.error"));
+    expect(spanish).not.toBe("The bill could not be loaded.");
     expect(text(el, "[data-guest-failed] [role=alert]")).toBe(spanish);
     expect(failed().closest("[lang]")!.getAttribute("lang")).toBe("es-ES");
   });

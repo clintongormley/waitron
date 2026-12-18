@@ -1932,7 +1932,7 @@ describe("till-station-screen device mode with several stations (A366 decision 7
     await userEvent.click(action);
     await expect
       .poll(() => today.querySelector('[role="alert"]')?.textContent?.trim())
-      .toBe(codeMessage("network.error"));
+      .toBe("The destinations could not be loaded.");
     const panel = today.querySelector("[data-first-read-failed]")!;
     expect(
       panel.getBoundingClientRect().top - action.getBoundingClientRect().bottom,
@@ -2572,6 +2572,41 @@ describe("till-station-screen device mode with several stations (A366 decision 7
       expect(count()).toBe("3 dishes to make");
     });
 
+    it("retries a closed station read below the choices", async () => {
+      const bar = available("st-2", "Bar", olderBarQueue);
+      bar.today.open = false;
+      const { el, api } = await mountMerged({
+        stations: [available("st-1", "Kitchen", kitchenQueue), bar],
+      });
+      const read = vi.fn().mockRejectedValue({ code: "network.error" });
+      api.deviceStationToday = read;
+      const menu = el
+        .shadowRoot!.querySelectorAll("till-station-today")[1]!
+        .shadowRoot!.querySelector("wt-row-actions")!;
+      menu.show();
+      await userEvent.click(menu.querySelector("button")!);
+      await flush(el);
+      const retry = el.shadowRoot!.querySelector<HTMLElement>(
+        ".station-controls + [data-first-read-failed] [data-first-read-retry]",
+      );
+      expect(retry).not.toBeNull();
+      retry!.click();
+      await flush(el);
+      expect(read).toHaveBeenCalledTimes(2);
+      expect(read).toHaveBeenLastCalledWith("st-2", expect.anything());
+      vi.mocked(api.getDeviceStationScreen).mockResolvedValue({
+        stations: [
+          available("st-1", "Kitchen", kitchenQueue),
+          available("st-2", "Bar", olderBarQueue),
+        ],
+      });
+      menu.dispatchEvent(
+        new CustomEvent("station-today-changed", { bubbles: true, composed: true }),
+      );
+      await flush(el);
+      expect(el.shadowRoot!.querySelector("[data-first-read-failed]")).toBeNull();
+    });
+
     it("a missing station has no chip and the second chip opens its own confirmation", async () => {
       const { el, api } = await mountMerged({
         stations: [...twoStations.stations, available("st-3", "Cold", [])],
@@ -2610,7 +2645,7 @@ describe("till-station-screen device mode with several stations (A366 decision 7
       const alert = row.nextElementSibling!;
       expect(alert.matches("[data-first-read-failed]")).toBe(true);
       expect(alert.querySelector("[role=alert]")?.textContent?.trim()).toBe(
-        codeMessage("network.error"),
+        "The destinations could not be loaded.",
       );
       expect(alert.getBoundingClientRect().width).toBeCloseTo(row.getBoundingClientRect().width);
       expect(
@@ -3338,7 +3373,7 @@ describe("till-station-screen follows its device's station screen choice (A366 d
       Promise.reject(Object.assign(new Error("down"), { code: "server.internal" })),
     );
     expect(picks(el)).toEqual([]);
-    expect(el.shadowRoot!.textContent).toContain("The screen could not be read. Trying again…");
+    expect(el.shadowRoot!.textContent).toContain("The stations could not be loaded.");
     expect(api.getStationQueue).not.toHaveBeenCalled();
   });
 

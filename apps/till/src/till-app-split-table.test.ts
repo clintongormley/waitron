@@ -493,10 +493,12 @@ describe("till-app: the read behind Split a table's panel", () => {
     api.getSplitSources!.mockResolvedValue(answered());
     const retry = q(el, "[data-split-read-failed] [data-first-read-retry]");
     expect(retry).not.toBeNull();
+    retry!.focus();
     retry!.click();
     await flush(el);
     expect(api.getSplitSources).toHaveBeenCalledTimes(2);
     expect(picker(el)).not.toBeNull();
+    expect(tableOrder(el)!.shadowRoot!.activeElement?.matches("[data-action-heading]")).toBe(true);
     expect(readFailure(el)).toBe("");
   });
 

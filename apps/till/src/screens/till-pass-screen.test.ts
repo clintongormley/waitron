@@ -1339,7 +1339,7 @@ describe("A773 pass screen", () => {
         const el = await mount({ api });
         expect(boardOf(el)).toBeNull();
         expect(el.shadowRoot!.querySelector("[data-first-read-status]")!.textContent!.trim()).toBe(
-          "The screen could not be read. Trying again…",
+          "The Pass could not be loaded.",
         );
         await vi.advanceTimersByTimeAsync(15_000);
         await flush(el);

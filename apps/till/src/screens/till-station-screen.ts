@@ -56,6 +56,8 @@ import type { DeviceStationScreen, Station, TicketState } from "../api/kitchen-a
 import type { ResolvedKitchenScreen, ScreenSlot } from "../api/device-session-api.js";
 import { moveCard, observeBill, type MoveBill } from "./station-card-move.js";
 import {
+  type ChipError,
+  currentChipError,
   drawnDeviceStationBoards,
   stationChipFade,
   renderStationDevice,
@@ -165,7 +167,7 @@ export class TillStationScreen extends LitElement {
   @state() private reprintErrorCode?: string;
   @state() private acknowledgeError?: { code: string; noticeId: string };
   readonly #chipFade = stationChipFade();
-  @state() private chipError?: TemplateResult;
+  @state() private chipError?: ChipError;
   @state() private bumpErrorCode?: string;
   @state() private stale = false;
   @state() private moving: DishMove | null = null;
@@ -326,7 +328,6 @@ export class TillStationScreen extends LitElement {
     this.#refreshLifetime.abort();
   }
 
-  // Overlap reads so a slow answer cannot freeze the display until READ_LIMIT_MS.
   async #refresh(): Promise<void> {
     const limit = limited(READ_LIMIT_MS, this.#refreshLifetime.signal);
     try {
@@ -449,7 +450,7 @@ export class TillStationScreen extends LitElement {
 
   #adoptDeviceStation(answer: DeviceStationScreen, request: number): void {
     const { stations } = answer;
-    // A refused bump's own reload lands here too, so the line clears only when the stations change.
+    this.chipError = currentChipError(this.chipError, stations);
     const ids = (list: readonly { id: string }[]) => list.map((station) => station.id).join("\n");
     if (ids(stations) !== ids(this.deviceStations)) this.bumpErrorCode = undefined;
     this.#forgetUnlisted(stations.flatMap((station) => (worked(station) ? station.notices : [])));
@@ -831,7 +832,7 @@ export class TillStationScreen extends LitElement {
           : this.stationScreenGone || this.lostStations.length > 0
             ? emptiedScreenGuidance(this.stationScreenGone)
             : this.stale && !this.#choiceRead
-              ? kitchenReadFailure(() => this.#refresh())
+              ? kitchenReadFailure("station", () => this.#refresh())
               : emptyReadMessage(t("station.no_stations"))
       }`,
     });
@@ -932,6 +933,7 @@ export class TillStationScreen extends LitElement {
     return renderStationStatus({
       stale: this.stale,
       lastGoodAt: this.#lastGoodAt,
+      chipError: typeof this.chipError === "string" ? this.chipError : undefined,
       bumpErrorCode: this.bumpErrorCode,
       reprintErrorCode: this.reprintErrorCode,
       moveErrorCode: this.moveErrorCode,

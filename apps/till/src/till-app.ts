@@ -547,12 +547,14 @@ export class TillApp extends LitElement {
     return this.errorKey === "boot.error" && !this.#languages.venueLocaleReady;
   }
 
+  readonly #retryBoot = () => {
+    this.errorKey = undefined;
+    return this.#boot();
+  };
+
   readonly #onSalesWait = (): void => {
     if (this.screen !== "lock" || this.formFactor === "kds") return;
-    if (!this.router?.waiting && this.#setupFailed()) {
-      this.errorKey = undefined;
-      void this.#boot();
-    }
+    if (!this.router?.waiting && this.#setupFailed()) void this.#retryBoot();
     this.requestUpdate();
   };
 
@@ -2736,7 +2738,6 @@ export class TillApp extends LitElement {
   /** `from`: the kind of screen a kitchen display showed when a press on it was refused. */
   async #boot(from?: KitchenScreenKind, chooseDevice = false): Promise<void> {
     this.booting = true;
-    // `#startBoot` advances `#bootGeneration` before its first await.
     const started = this.#startBoot(from, chooseDevice);
     const generation = this.#bootGeneration;
     const restore = this.#restore.decide(this.operatorName === "" && !this.#loginPending);
@@ -7195,7 +7196,7 @@ export class TillApp extends LitElement {
         .serverWaiting=${this.router?.waiting ?? false}
         .salesWait=${salesWait}
         .noBoxAnswering=${noBoxAnswering}
-        .retryBoot=${retryBoot && !noBoxAnswering ? this.#onSalesWait : undefined}
+        .retryBoot=${retryBoot && !noBoxAnswering ? this.#retryBoot : undefined}
         .bootFailed=${this.errorKey === "boot.error"}
         .mainServerSilent=${mainServerStrip !== undefined}
         .spareAnswering=${mainServerStrip?.spareAnswering ?? false}
