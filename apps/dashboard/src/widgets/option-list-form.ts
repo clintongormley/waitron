@@ -137,8 +137,8 @@ export class OptionListForm extends LitElement {
         input[type="radio"]:disabled:checked {
           appearance: none;
           box-sizing: border-box;
-          inline-size: var(--wt-space-4);
-          block-size: var(--wt-space-4);
+          inline-size: calc(var(--wt-space-3) + var(--wt-field-line-width));
+          block-size: calc(var(--wt-space-3) + var(--wt-field-line-width));
           border: var(--wt-field-line-width-active) solid var(--wt-color-text-muted);
           border-radius: var(--wt-radius-full);
           padding: var(--wt-field-line-width-active);

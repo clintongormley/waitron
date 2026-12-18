@@ -1162,6 +1162,8 @@ it("shows an unavailable default checked and disabled", async () => {
   expect(radio(el, 1).disabled).toBe(true);
   host.style.setProperty("--wt-color-text-muted", "rgb(60, 70, 80)");
   const mark = getComputedStyle(radio(el, 1));
+  const native = getComputedStyle(radio(el, 0));
+  expect([mark.width, mark.height]).toEqual([native.width, native.height]);
   expect(mark.borderTopColor).toBe("rgb(60, 70, 80)");
   expect(mark.backgroundColor).toBe("rgb(60, 70, 80)");
   expect(mark.backgroundClip).toBe("content-box");
