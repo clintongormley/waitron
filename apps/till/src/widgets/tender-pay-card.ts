@@ -149,10 +149,15 @@ export class TenderPayCard {
       }
       const tip = typedAmount(this.#options.tipEntry);
       const readerId = this.#options.getChosenReaderId();
-      this.#offerCard({
-        ...(host.tipsEnabled && tip !== null ? { tip } : {}),
-        ...(readerId === undefined ? {} : { readerId }),
-      });
+      this.#options.readOwedThen(() =>
+        host.pending.offer(() =>
+          this.#offerCard({
+            ...(this.#options.owed === undefined ? {} : { owed: this.#options.owed }),
+            ...(host.tipsEnabled && tip !== null ? { tip } : {}),
+            ...(readerId === undefined ? {} : { readerId }),
+          }),
+        ),
+      );
     });
   }
 
@@ -171,7 +176,7 @@ export class TenderPayCard {
       choose: (simulationOutcome) => {
         if (host.store.id === orderId && !host.busy && host.cardProvider === "simulator")
           this.#collectCard({
-            ...(detail.tip === undefined ? {} : { tip: detail.tip }),
+            ...detail,
             simulationOutcome,
           });
       },
@@ -398,7 +403,8 @@ export class TenderPayCard {
     if (host.cardProvider === "none") return nothing;
     return html`
       <div class="card-extras">
-        ${this.#renderReaderControl()} ${this.#renderTip(".pay-card", () => false)}
+        ${this.#renderReaderControl()}
+        ${host.pending.fullyHeld ? nothing : this.#renderTip(".pay-card", () => false, !!host.directBalance)}
       </div>
     `;
   }
@@ -450,6 +456,8 @@ export class TenderPayCard {
     const orderId = host.store.id;
     const reason =
       host.cardOutcome?.outcome === "declined" ? host.cardOutcome.failureReason : undefined;
+    const submission =
+      host.cardOutcome?.outcome === "timeout" ? host.cardRetryDetail?.submissionId : undefined;
     const keepCard = KEEP_CARD_REASONS.has(reason ?? "");
     const message = host.cardOutcome?.noPaymentTaken
       ? t("bill_pay.no_payment_taken")
@@ -473,19 +481,24 @@ export class TenderPayCard {
       </div>
       <div class="actions">
         ${
-          keepCard
-            ? nothing
-            : html`<wt-button
-                class="retry"
-                variant="primary"
-                .unavailable=${host.payQuiet}
-                size="lg"
-                @click=${() => {
-                  if (!this.#options.quietTap()) this.#retryCard(orderId);
-                }}
-              >
-                ${t("card.retry")}
-              </wt-button>`
+          submission
+            ? pendingCheck(
+                () => host.pending.check(submission, this.#options.requestCancel),
+                host.busy,
+              )
+            : keepCard
+              ? nothing
+              : html`<wt-button
+                  class="retry"
+                  variant="primary"
+                  .unavailable=${host.payQuiet}
+                  size="lg"
+                  @click=${() => {
+                    if (!this.#options.quietTap()) this.#retryCard(orderId);
+                  }}
+                >
+                  ${t("card.retry")}
+                </wt-button>`
         }
         <wt-button
           class="switch-tender"

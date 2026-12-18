@@ -9,7 +9,14 @@ export const tenderPayStyles = css`
   .direct-foot {
     --wt-foot-padding-inline: var(--wt-space-3);
   }
-  .direct-foot .actions {
+  .direct-foot .payments {
+    margin-block-end: var(--wt-space-3);
+  }
+  .direct-foot .payment-text p {
+    margin: 0;
+  }
+  .direct-foot .actions,
+  .direct-foot .ask-actions {
     margin: 0;
     --wt-tap-min: var(--wt-foot-action-height);
   }

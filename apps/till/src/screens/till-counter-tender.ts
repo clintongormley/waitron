@@ -6,7 +6,7 @@ import * as customRates from "../state/custom-item-rates.js";
 import { SENT_DISH_SAVE_REFUSALS, stationNameOf } from "../i18n/sent-item-refusal.js";
 import { isPermanentSaleRefusal } from "../state/meal-end-refusals.js";
 import { isReaderRefusal, saleRefusalOf, settlingErrorOf } from "../state/sale-refusals.js";
-import { type TillApi, isNetworkFailure } from "../api/client.js";
+import { type TillApi, isNetworkFailure, wholeBillSendUnanswered } from "../api/client.js";
 import type { OrderLine } from "../state/working-order.js";
 import { heldRefusal } from "../state/held-refusal.js";
 import { type ReaderAnswer } from "../state/presented-reader.js";
@@ -75,7 +75,12 @@ interface TenderOptions {
     amount: string,
     order: PayingOrder,
   ): Promise<BillPaying | null>;
-  payDirectReader(req: Parameters<TillApi["pay"]>[0], here: () => boolean): Promise<ReaderAnswer>;
+  payDirectReader(
+    req: Parameters<TillApi["pay"]>[0],
+    here: () => boolean,
+    dialogId?: number,
+    options?: Parameters<TillApi["pay"]>[1],
+  ): Promise<ReaderAnswer>;
   readerMakesSlip(id?: string): boolean;
   readerName(id?: string): string | undefined;
   withReaderPayment<T>(reader: boolean, run: () => Promise<T>, orderId: string): Promise<T>;
@@ -194,12 +199,7 @@ export class TillCounterTender {
     }
     const toF2 = nothingToPay.dropChoiceOnNothingToPay(this.#nothingToPay());
     if (this.refuseOverLimit()) return;
-    const form =
-      sourceForm ??
-      (event
-        .composedPath()
-        .find((node) => node instanceof HTMLElement && node.localName === "till-tender-pay") as
-        HTMLElementTagNameMap["till-tender-pay"] | undefined);
+    const form = sourceForm ?? tenderForm(event);
     const retry = (confirmed: LateSend | undefined, zoneId = closedZoneId) =>
       this.onConfirmPayment(event, false, joinedAgreement(lateSend, confirmed), form, zoneId);
     if (customRates.askBasketRates(this.placement.store, this.placement.rates.ask, retry)) return;
@@ -422,6 +422,7 @@ export class TillCounterTender {
     this.placement.noteSend();
     const session = this.placement.operatorSession();
     const detail = (event as CustomEvent<CollectCardDetail>).detail;
+    const form = tenderForm(event);
     const readerMakesSlip = this.host.readerMakesSlip(detail.readerId);
     const readerName = this.host.readerName(detail.readerId);
     const id = this.placement.store.id;
@@ -487,6 +488,16 @@ export class TillCounterTender {
               ...this.customItemApproval(),
             },
             () => id === this.placement.store.id,
+            undefined,
+            detail.owed === undefined
+              ? undefined
+              : {
+                  directCounter: true,
+                  owed: detail.owed,
+                  onSubmission: (submission) => {
+                    detail.submissionId = submission;
+                  },
+                },
           ),
         id,
       );
@@ -499,6 +510,11 @@ export class TillCounterTender {
       }
       if (out.outcome !== "captured" && basketVisit !== this.placement.store.loadGeneration) return;
       if (out.outcome === "partial") {
+        if (detail.owed !== undefined && out.balance.outstanding === "0.00") {
+          form?.pending.showCollection(null, out.balance);
+          void this.placement.refreshListsAfterWrite(session, AFTER_SALE_READS);
+          return;
+        }
         await this.placement.reloadCounterOrder(id, session);
         if (this.placement.hasLeftCounterOrder(id, session)) return;
         const open = await this.host.openBillPaying(
@@ -557,6 +573,16 @@ export class TillCounterTender {
           await this.placement.readCustomLineIds(id, session);
       }
     } catch (error) {
+      if (detail.submissionId && wholeBillSendUnanswered(error)) {
+        if (session === this.placement.operatorSession()) {
+          this.host.cardOutcomes.set(id, {
+            outcome: { outcome: "timeout", pending: true },
+            detail,
+          });
+          this.host.requestUpdate();
+        }
+        return;
+      }
       const unknown = reachedFiscal && this.host.saleSendEnded(id, error);
       if (
         session !== this.placement.operatorSession() ||
@@ -786,10 +812,7 @@ export class TillCounterTender {
    */
   async onCollectOrder(event: Event): Promise<void> {
     if (this.placement.submitting()) return;
-    const form = event
-      .composedPath()
-      .find((node) => node instanceof HTMLElement && node.localName === "till-tender-pay") as
-      HTMLElementTagNameMap["till-tender-pay"] | undefined;
+    const form = tenderForm(event);
     const id = this.placement.store.id;
     const ours = () => this.placement.store.id === id;
     const going = this.host.copiedBills.goOn(id, "counter", ours);
@@ -856,4 +879,11 @@ export class TillCounterTender {
       ["waiting", "refresh.waiting_after_sale"],
     ]);
   }
+}
+
+function tenderForm(event: Event) {
+  return event
+    .composedPath()
+    .find((node) => node instanceof HTMLElement && node.localName === "till-tender-pay") as
+    HTMLElementTagNameMap["till-tender-pay"] | undefined;
 }

@@ -4,6 +4,7 @@ import { formMessage } from "@waitron/ui";
 import type { BillBalance } from "../api/payments-api.js";
 import { t } from "../i18n/t.js";
 import { reservedOf } from "../state/bill-state.js";
+import { secondCardQuestion } from "./card-waiting.js";
 import { pendingRows } from "./bill-payments-list.js";
 import { paymentTaken } from "./payment-taken.js";
 import type { TillTenderPay } from "./tender-pay.js";
@@ -38,6 +39,15 @@ export class TenderPayPending {
     return true;
   }
 
+  #question?: { bill: BillBalance; take: () => void };
+
+  offer(take: () => void) {
+    const bill = this.host.directBalance;
+    if (!bill || reservedOf(bill) === null) return take();
+    this.#question = { bill, take };
+    this.host.requestUpdate();
+  }
+
   get readerCheck() {
     if (!this.fullyHeld || this.host.cardProvider === "none") return undefined;
     return this.host.directBalance?.payments.find(
@@ -45,7 +55,7 @@ export class TenderPayPending {
     )?.submissionId;
   }
 
-  readonly check = async (submissionId: string) => {
+  readonly check = async (submissionId: string, done?: () => void) => {
     const { readerApi, directBalance, store } = this.host;
     if (!readerApi || !directBalance) return;
     const { id, loadGeneration } = store;
@@ -64,12 +74,36 @@ export class TenderPayPending {
     }
     if (result.outcome !== "pending") readerApi.dropWholeBill(id, submissionId);
     this.host.onBalance?.(result.sourceBalance ?? result.balance);
+    done?.();
   };
 
   foot(extras: TemplateResult | typeof nothing, above: TemplateResult, actions: TemplateResult) {
+    const ask = this.#question;
+    if (ask && ask.bill === this.host.directBalance) {
+      const back = () => {
+        this.#question = undefined;
+        this.host.requestUpdate();
+      };
+      return html`<wt-foot-button-bar class="direct-foot"
+        ><div slot="message">
+          ${formMessage(t("deferred_close.payment_unconfirmed"))}
+          ${secondCardQuestion(this.host.busy, back, () => {
+            back();
+            ask.take();
+          })}
+        </div></wt-foot-button-bar
+      >`;
+    }
     return html`<wt-foot-button-bar class="direct-foot">
       <div slot="message">
-        ${pendingRows({ balance: this.host.directBalance ?? null, checkPending: this.check, busy: this.host.busy }, this.readerCheck)}
+        ${pendingRows(
+          {
+            balance: this.host.directBalance ?? null,
+            checkPending: this.check,
+            busy: this.host.busy,
+          },
+          this.readerCheck,
+        )}
         ${extras}
         ${this.collected?.visit === this.host.store.loadGeneration ? paymentTaken(this.collected, false, undefined, false) : nothing}
         ${this.#explained && this.#explained === this.host.directBalance ? formMessage(t("deferred_close.payment_unconfirmed")) : nothing}

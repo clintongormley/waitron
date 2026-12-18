@@ -88,6 +88,8 @@ export interface RetainedTender {
 }
 
 export interface CollectCardDetail {
+  submissionId?: string;
+  owed?: string;
   tip?: string;
   simulationOutcome?: "captured" | "declined" | "attempting";
   /** Absent when the operator never picked one — the server then falls back to the paying

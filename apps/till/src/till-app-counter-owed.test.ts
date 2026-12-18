@@ -173,6 +173,12 @@ async function payAtCounter(
   vi.mocked(api.listCounterWaiting).mockClear();
   vi.mocked(api.listWorkingOrders).mockClear();
   onEntry?.(el.shadowRoot!.querySelector("till-counter-screen")!.shadowRoot!, api);
+  if (tendered === "reader") {
+    api.pay = client.pay.bind(client);
+    tender.cardProvider = "stripe_on_device";
+    await tender.updateComplete;
+    return { el, change: null, tender };
+  }
   if (tendered === "card") {
     inTender(".pay-card")!.click();
     await vi.waitFor(() => expect(inTender(".confirm")).not.toBeNull());
@@ -420,5 +426,89 @@ it.each([
 
     expect(posted).toHaveLength(1);
     expect(text(appRefusal(el))).toContain(t(refusal));
+  },
+);
+
+it("asks before a second reader payment and stays on the bill after collecting the free €60", async () => {
+  const waiting = paymentOf({
+    method: "card",
+    entry: "reader",
+    state: "pending",
+    applied: "60.00",
+  });
+  const balance = balanceOf({
+    workingOrderId: id,
+    status: "placed",
+    total: "120.00",
+    received: "0.00",
+    reserved: "60.00",
+    outstanding: "60.00",
+    payments: [waiting],
+  });
+  const posted: unknown[] = [];
+  const client = new TillClient("", async (_, init) => {
+    if (init?.method !== "POST") return Response.json(balance);
+    posted.push(JSON.parse(String(init.body)));
+    const payment = paymentOf({ id: "another", method: "card", entry: "reader", applied: "60.00" });
+    return Response.json({
+      outcome: "received",
+      payment,
+      balance: { ...balance, received: "60.00", outstanding: "0.00", payments: [waiting, payment] },
+    });
+  });
+  const { el, tender } = await payAtCounter(balance, client, "reader");
+  const button = (selector: string) => tender.shadowRoot!.querySelector<HTMLElement>(selector);
+  button(".pay-card")!.click();
+  await flush(el);
+  const question = button("[data-pay-card-ask]");
+  expect(question).not.toBeNull();
+  expect(question!.previousElementSibling?.textContent).toContain(
+    t("deferred_close.payment_unconfirmed"),
+  );
+  button("[data-pay-card-ask-back]")!.click();
+  await flush(el);
+  expect(button("[data-pay-card-ask]")).toBeNull();
+  expect(posted).toEqual([]);
+  button(".pay-card")!.click();
+  await flush(el);
+  button("[data-pay-card-ask-take]")!.click();
+  await flush(el, 8);
+  expect(posted).toEqual([expect.objectContaining({ applied: "60.00", entry: "reader" })]);
+  expect(tender.directBalance?.outstanding).toBe("0.00");
+  expect(button("[data-pay-taken]")).not.toBeNull();
+  expect(el.shadowRoot!.querySelector("till-settlement-document-dialog")).toBeNull();
+});
+
+it.each(["pending", "lost"])(
+  "checks a %s reader reply by its own id, even when the box cannot find it",
+  async (reply) => {
+    const balance = partPaid();
+    const charges: string[] = [];
+    const client = new TillClient("", async (_, init) => {
+      if (init?.method !== "POST") return Response.json(balance);
+      charges.push(JSON.parse(String(init.body)).submissionId);
+      if (reply === "lost") throw new TypeError("Failed to fetch");
+      return Response.json({ outcome: "pending", balance });
+    });
+    const { el, tender } = await payAtCounter(balance, client, "reader");
+    const button = (selector: string) => tender.shadowRoot!.querySelector<HTMLElement>(selector);
+    button(".pay-card")!.click();
+    await flush(el, 8);
+    expect(charges).toHaveLength(1);
+    const check = vi.fn().mockResolvedValue(undefined);
+    el.api.checkBillReaderPayment = check;
+    el.api.dropWholeBill = client.dropWholeBill.bind(client);
+    expect(button(".retry")).toBeNull();
+    expect(button("[data-check-pending]")?.textContent?.trim()).toBe(t("bill_pay.recheck"));
+    button("[data-check-pending]")!.click();
+    await flush(el);
+    expect(check).toHaveBeenCalledExactlyOnceWith(id, charges[0]);
+    expect(button("[data-check-pending]")).not.toBeNull();
+    check.mockResolvedValue({ outcome: "failed", balance });
+    button("[data-check-pending]")!.click();
+    await flush(el);
+    expect(button(".card-outcome")).toBeNull();
+    expect(button(".pay-card")).not.toBeNull();
+    expect(charges).toHaveLength(1);
   },
 );

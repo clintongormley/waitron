@@ -2111,6 +2111,24 @@ describe("TillApi", () => {
     expect(wholeBillSendUnanswered(error)).toBe(unanswered);
   });
 
+  it("checks a lost direct Counter charge even after changing reader and tip", async () => {
+    const fetchStub = wholeBillReplies("placed", "10.00", undefined, () => {
+      throw new TypeError("Failed to fetch");
+    });
+    const api = new TillApi("", fetchStub);
+    const req = { id: "wo1", lines: [], expectedEdit: null, shownInvoice: null };
+    const options = { directCounter: true as const, owed: "10.00" };
+    await expect(api.pay(req, options)).rejects.toThrow(TypeError);
+    const { submissionId } = postedBodies(fetchStub)[0];
+    const check = vi.spyOn(api, "checkBillReaderPayment").mockResolvedValue(undefined);
+    await expect(api.pay({ ...req, tip: "1.00", readerId: "other" }, options)).resolves.toEqual({
+      outcome: "timeout",
+      pending: true,
+    });
+    expect(check).toHaveBeenCalledExactlyOnceWith("wo1", submissionId);
+    expect(postedBodies(fetchStub)).toHaveLength(1);
+  });
+
   it("starts a fresh payment after a lookup confirms the reader failed", async () => {
     const fetchStub = wholeBillReplies("placed", "10.00", undefined, () => {
       throw new TypeError("Failed to fetch");
@@ -8080,6 +8098,10 @@ describe("TillApi: collecting a whole bill whose balance has moved on", () => {
     const tender = { ...cash, amount: "100.00", owed: "60.00" };
     await expect(api.collectOrder("wo1", tender, undefined, null, null)).rejects.toMatchObject({
       code: "order.payment_in_flight",
+    });
+    const reader = { id: "wo1", lines: [], expectedEdit: null, shownInvoice: null };
+    await expect(api.pay(reader, { owed: "70.00", directCounter: true })).rejects.toMatchObject({
+      code: "bill.allocation_changed",
     });
     const direct = (owed: string) =>
       api.collectOrder("wo1", { ...tender, owed }, undefined, null, null, { directCounter: true });

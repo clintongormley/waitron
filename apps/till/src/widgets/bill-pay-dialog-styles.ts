@@ -157,6 +157,14 @@ const panelStyles = css`
 `;
 
 export const paymentRowStyles = css`
+  .ask-actions {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: var(--wt-space-2);
+    margin-top: var(--wt-space-2);
+  }
+
   .payments {
     display: flex;
     flex-direction: column;
@@ -269,14 +277,6 @@ export const billPayDialogStyles = css`
     color: var(--wt-color-warning);
     font-weight: var(--wt-font-weight-bold);
     overflow-wrap: anywhere;
-  }
-
-  .ask-actions {
-    display: flex;
-    flex-wrap: wrap;
-    justify-content: flex-end;
-    gap: var(--wt-space-2);
-    margin-top: var(--wt-space-2);
   }
 
   .tone-body {
