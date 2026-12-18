@@ -346,7 +346,6 @@ export class TillFloorZoneMenu extends LitElement {
       const disabled = empty || this.offline;
       return html`<button
         type="button"
-        role="menuitem"
         data-row-choice
         data-menu-item=${action}
         ?disabled=${disabled}

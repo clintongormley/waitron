@@ -858,7 +858,7 @@ Send or remove the unsent dishes before taking the next payment.
 
 Tap a table on **Map**, or its row among the room's jobs that shows **Not sent**,
 to reopen your unsent dishes. When the table shows **Not sent**, its row under **To collect** opens them
-too, among the jobs or after you choose its station under **To collect** in the zone picker. On a narrow screen, open **List** to see the jobs.
+too, among the jobs or after you choose its station under **To collect** in **More**. On a narrow screen, open **List** to see the jobs.
 
 If the table is in another room, choose that room in **Tables**. On the map, a pencil in the
 corner marks a table with unsent dishes. Tables pushed together share one pencil.
@@ -1365,7 +1365,7 @@ On **Tables**, check which tables have food ready. A room shows only its own
 jobs, so open the zone menu to check the others: a green dot beside a room's name means food is
 ready there. Tap the room to open it.
 
-To see ready dishes across rooms, choose a prep station in the zone menu. Each row names the table and shows how long its
+To see ready dishes across rooms, choose a prep station in **More**. Each row names the table and shows how long its
 food has waited. The wait turns amber at the station's
 [**Ready warning** time](kitchen-service.md#service-lifetime). Tap the row to open the table.
 
@@ -1560,7 +1560,7 @@ hold and release to choose **Take off** from its menu. A booking in the service 
 on the plan. For a booking today, choose **Move the booking** in the message, pick another table,
 and confirm the move. You can then try **Take off** again.
 
-Tap the zone name, then **{zone} layout** and **Taken off** to see when each table or group came
+Tap **More**, then **{zone} layout** and **Taken off** to see when each table or group came
 off the plan. Choose **Put back** beside the table or group to restore it. You can add a spare table
 from the same layout menu. To undo today's changes, choose **Back to the … plan** and confirm
 **Reset**.
@@ -1606,7 +1606,7 @@ To choose which zones this device shows, see
 
 A device shows every zone its profile allows. If you only work the terrace, the other zones get in
 the way, so you can choose which zones this device shows and which one it opens on.
-On **Tables** or **Counter**, tap the current zone at the bottom, then **Choose zones for this device**. Tick **Show** for each
+On **Tables** or **Counter**, open **More** and **This device**, then tap **Choose zones for this device**. Tick **Show** for each
 zone you want, choose the one that **Opens first**, and tap **Save**. Your choice takes priority
 over the profile's starting zone. With neither set, you open on **Tables** if there are table zones,
 or on the first **Counter** if there are only counter zones.

@@ -581,20 +581,8 @@ export class TillFloorScreen extends LitElement {
           !this.collectionStation && (!this.wideFloor || this.bills)
             ? () => this.#toggleView(view, activeKey)
             : undefined,
-        collection: {
-          active: this.collectionStation,
-          stations: this.#zone.collection.map(([row]) => ({
-            id: row!.station.stationId,
-            name: row!.station.stationName,
-            mark: floorCollectionMark(row!, this.#drawnAt),
-          })),
-          select: (station) => {
-            this.refusal = null;
-            this.collectionStation = station;
-          },
-        },
+        selectedStation: this.collectionStation,
         pending: this.#showAllZones ? undefined : pendingFloorControls(this, this.activeZone),
-        layout: this.shadowRoot?.querySelector("till-floor-zone-menu")?.layoutLayer(),
       },
       actions,
     );
@@ -605,8 +593,27 @@ export class TillFloorScreen extends LitElement {
     );
   }
 
-  focusZoneToolbar(): void {
-    this.shadowRoot!.querySelector<HTMLElement>(".screen")?.focus();
+  moreActions() {
+    if (!this.#zone) return;
+    const layout = this.shadowRoot?.querySelector("till-floor-zone-menu")?.layoutLayer();
+    return {
+      layout:
+        !this.collectionStation && !this.#showAllZones && layout?.key === this.#zone.activeKey
+          ? layout
+          : undefined,
+      collection: {
+        active: this.collectionStation,
+        stations: this.#zone.collection.map(([row]) => ({
+          id: row!.station.stationId,
+          name: row!.station.stationName,
+          mark: floorCollectionMark(row!, this.#drawnAt),
+        })),
+        select: (station: FloorCollectionChoice) => {
+          this.refusal = null;
+          this.collectionStation = station;
+        },
+      },
+    };
   }
 
   readonly #retryOfflineFloor = () => this.#requestFloorRefresh({ zones: true });

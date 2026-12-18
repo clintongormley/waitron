@@ -10,6 +10,7 @@ import {
   floorRoomControls,
   loadPhoneFont,
   mountWidget,
+  openTillMore,
   pageAt,
   PHONE_FONT,
   resetPage,
@@ -368,7 +369,12 @@ it("collects and undoes across rooms from the Bar station", async () => {
     api: { markServed, unmarkServed } as unknown as TillFloorScreen["api"],
     now,
   });
-  Object.assign(el, { collectionStation: { id: "bar", name: "Bar" } });
+  const { el: shell } = await mountWidget<HTMLElementTagNameMap["till-shell"]>("till-shell", {
+    activeScreen: "floor",
+  });
+  shell.append(el);
+  await openTillMore(shell);
+  await page.getByRole("button", { name: /Bar.*Collect/i }).click();
   await el.updateComplete;
   const barJobs = el.shadowRoot!.querySelector(".station-collection")!;
   expect(

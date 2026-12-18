@@ -263,7 +263,6 @@ import "./screens/till-hours-approval-screen.js";
 import {
   counterFloorContext,
   floorKitchenRows,
-  restoreFloorZoneFocus,
   restoreTillMoreFocus,
 } from "./widgets/floor-bar.js";
 import { renderDrawerDialog, type DrawerDialog } from "./screens/drawer-dialog.js";
@@ -6033,11 +6032,7 @@ export class TillApp extends LitElement {
       if (fromFindBill && this.stage === "collect" && !fromButton)
         this.#navigation.openCounterCollect(this.#store.id);
     }
-    if (fromFloor)
-      void this.updateComplete.then(() =>
-        restoreFloorZoneFocus(this.shadowRoot!.querySelector("till-shell")),
-      );
-    else if (fromFindBill)
+    if (fromFloor || fromFindBill)
       void this.updateComplete.then(() =>
         restoreTillMoreFocus(this.shadowRoot?.querySelector("till-shell")),
       );

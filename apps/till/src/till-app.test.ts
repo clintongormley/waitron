@@ -4727,7 +4727,7 @@ describe("the device profile decides which screens a device offers", () => {
       const el = await signIn("handheld", switches, true, floorOnly);
       expect((el as unknown as { handheldMode: boolean }).handheldMode).toBe(true);
       expect(affordances(el)).toEqual(["expo", "schedule", "find-bill"]);
-      const chooser = shell(el)!.shadowRoot!.querySelector("[data-floor-zone-chooser]")!;
+      const chooser = shell(el)!.shadowRoot!.querySelector(".floor-menu")!;
       const boards = [
         ...chooser.querySelectorAll<HTMLElementTagNameMap["wt-menu-row"]>(
           "[data-floor-kitchen-row] wt-menu-row",
