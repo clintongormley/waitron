@@ -238,6 +238,10 @@ minutos. Pasan de ámbar a rojo mientras esperan los platos. El verde indica **L
 la tarjeta esté dentro de su límite de demora. El borde de una tarjeta olvidada late si el dispositivo
 permite el movimiento.
 
+Para enviar a otra estación los platos de una tarjeta que siguen en cola, toca **Mover…** y
+elige la estación. Comprueba los nombres antes de confirmar. Si el servidor rechaza el cambio
+de una cuenta, la ventana muestra los platos de esa cuenta y los que queden por mover.
+
 Una tarjeta cuyos platos están todos en espera tiene el borde discontinuo y no muestra minutos. Dice
 **En espera, sin marchar** hasta que el camarero [pida la
 preparación](kitchen-service.md#request-cooking), y **Esperando al pase** cuando el camarero ya ha

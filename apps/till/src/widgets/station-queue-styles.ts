@@ -79,18 +79,6 @@ export const stationQueueStyles = css`
     cursor: pointer;
   }
 
-  .movable {
-    display: flex;
-    flex-direction: column;
-    align-items: flex-start;
-    gap: var(--wt-space-1);
-    margin-bottom: var(--wt-space-2);
-  }
-
-  .movable > wt-button {
-    margin-inline-start: var(--card-inset);
-  }
-
   .line-modifiers,
   .line-customisation {
     gap: 0;

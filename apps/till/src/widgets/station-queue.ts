@@ -130,6 +130,12 @@ const DRAWN: Partial<Record<ColumnKey, DrawnColumn>> = {
   },
 };
 
+export interface CardBill {
+  workingOrderId: string;
+  lineIds: string[];
+  names: string[];
+}
+
 export type { MergedQueueGroup } from "../state/kitchen-cards.js";
 
 /** The columns this board can draw, each with its name: Overview, then the kitchen states in order. */
@@ -356,24 +362,50 @@ export class TillStationQueue extends LitElement {
     );
   }
 
-  /** `name`: the dish the move dialog names, its count too when the row is grouped. */
-  #move(group: MergedQueueGroup, members: readonly StationQueueItem[], name: string): void {
-    const [item] = members as [StationQueueItem, ...StationQueueItem[]];
-    this.dispatchEvent(
-      new CustomEvent("move-station", {
-        detail: {
-          workingOrderId: group.orderId,
-          lineId: item.workingOrderLineId,
-          ...(members.length > 1
-            ? { lineIds: members.map((member) => member.workingOrderLineId) }
-            : {}),
-          name,
-          stationId: group.stationId ?? this.stationId,
-        },
-        bubbles: true,
-        composed: true,
-      }),
-    );
+  #moveAction(card: KitchenCard): TemplateResult | typeof nothing {
+    if (!this.canMove || card.column !== "queued") return nothing;
+    const rows = card.sections
+      .flatMap((section) => section.rows)
+      .filter(
+        ([item]) => item!.state === "queued" && !item!.crossRefs?.some((ref) => ref.kind === "for"),
+      );
+    const first = rows[0]?.[0];
+    if (!first) return nothing;
+    const stationId = card.orderOf.get(first.id)!.stationId ?? this.stationId;
+    const byBill = new Map<string, CardBill>();
+    for (const row of rows) {
+      const item = row[0]!;
+      const { orderId } = card.orderOf.get(item.id)!;
+      const bill: CardBill = byBill.get(orderId) ?? {
+        workingOrderId: orderId,
+        lineIds: [],
+        names: [],
+      };
+      const parts = this.#dishParts(item, row.length);
+      bill.names.push(row.length === 1 ? item.name : `${parts.quantity} ${parts.name}`);
+      bill.lineIds.push(...row.map((member) => member.workingOrderLineId));
+      byBill.set(orderId, bill);
+    }
+    const bills = [...byBill.values()];
+    const name = bills.flatMap((bill) => bill.names).join(", ");
+    const move = () => {
+      this.dispatchEvent(
+        new CustomEvent("move-station", {
+          detail: { bills, stationId },
+          bubbles: true,
+          composed: true,
+        }),
+      );
+    };
+    return html`<wt-button
+      class="card-action"
+      variant="secondary"
+      icon="menu-move"
+      data-move-station=${first.id}
+      aria-label=${`${t("waiting.move_station")} · ${name}`}
+      @click=${move}
+      >${t("waiting.move_station")}</wt-button
+    >`;
   }
 
   #reprint(group: StationQueueGroup): void {
@@ -799,10 +831,13 @@ export class TillStationQueue extends LitElement {
         ${this.relatedStationColours === undefined ? goesWith(card) : nothing}
         ${card.orders.map((order) => alsoOnThisOrder(order, tag(order), this.relatedStationColours, courses))}
       `,
-      actions: card.orders.flatMap((order) => [
-        this.#collectAction(order, tag(order)),
-        this.#reprintAction(order, tag(order)),
-      ]),
+      actions: [
+        this.#moveAction(card),
+        ...card.orders.flatMap<TemplateResult | typeof nothing>((order) => [
+          this.#collectAction(order, tag(order)),
+          this.#reprintAction(order, tag(order)),
+        ]),
+      ],
       help: badge
         ? helpBadge("help.kitchen.card", helpText("help.kitchen.cards_part"), {
             guide: "kitchen-service.kitchen-screen",
@@ -850,7 +885,6 @@ export class TillStationQueue extends LitElement {
   ): TemplateResult {
     const [item] = members as [StationQueueItem, ...StationQueueItem[]];
     const label = `${parts.quantity} ${parts.name}`;
-    const name = members.length === 1 ? item.name : label;
     const move = item.lastMove;
     const attribution =
       move === undefined
@@ -899,28 +933,7 @@ export class TillStationQueue extends LitElement {
         : html`<button class="line state-${item.state}" data-item=${item.id} @click=${next}>
             ${content}<span class="visually-hidden">${this.#bumpLabel(group, item.state)}</span>
           </button>`;
-    if (!this.#movable(item)) return line;
-    return html`<div class="movable">
-      ${line}
-      <wt-button
-        size="sm"
-        variant="secondary"
-        data-move-station=${item.id}
-        aria-label=${`${t("table.move_station")} · ${name}`}
-        @click=${() => this.#move(group, members, name)}
-        >${t("table.move_station")}</wt-button
-      >
-    </div>`;
-  }
-
-  /** An extra prepared at its own station is its own queue item, marked only by its "for" cross
-   *  reference; like the till, only a dish moves. */
-  #movable(item: StationQueueItem): boolean {
-    return (
-      this.canMove &&
-      item.state === "queued" &&
-      !(item.crossRefs ?? []).some((ref) => ref.kind === "for")
-    );
+    return line;
   }
 
   /** The name is the server-resolved kitchen label and is rendered as sent. */

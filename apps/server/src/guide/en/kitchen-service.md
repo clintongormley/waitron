@@ -212,6 +212,10 @@ returns all its dishes to **Preparing**. Watch the whole border and the minutes 
 and then red as dishes wait. Green marks Ready while the card is within its late limit. A
 forgotten card’s border pulses when the device allows motion.
 
+To send the dishes still waiting on a card to another station, tap **Move…** and choose the
+station. Check the names before you confirm. If the box refuses one bill, the window lists
+that bill’s dishes and any still waiting to move.
+
 A card whose dishes are all held is dashed and shows no minutes. It says **Held, not released**
 until the waiter [requests cooking](kitchen-service.md#request-cooking), and **Waiting for the
 pass** once the waiter has asked for every dish on it and the pass has not yet fired it. At first it

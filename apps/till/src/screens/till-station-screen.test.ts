@@ -5812,6 +5812,68 @@ describe("till-station-screen moves a dish to another station (A439)", () => {
     await expect.poll(() => vi.mocked(api.getStationQueue).mock.calls.length).toBe(2);
   });
 
+  it("moves joined bills in order, stopping and refreshing on the first refusal", async () => {
+    const group = {
+      id: "g",
+      position: 1,
+      displayNumber: 1,
+      numberPartyId: "party",
+      state: "fired",
+    };
+    const items = [1, 2, 3].map((n) => ({
+      ...kitchenQueue[0]!,
+      orderId: `wo-${n}`,
+      orderNumber: n,
+      items: [
+        {
+          ...kitchenQueue[0]!.items[0]!,
+          id: `ti-${n}`,
+          name: `Dish ${n}`,
+          workingOrderLineId: `wol-${n}`,
+          group,
+        },
+      ],
+    }));
+    const getStationQueue = vi.fn().mockResolvedValue({ items, notices: [], printersDown: [] });
+    const getFindBill = vi.fn(async (billId: string) => ({
+      partyId: "party",
+      edit: { billId, editorVersion: 6, draftId: null, draftRevision: null },
+    }));
+    let finish!: () => void;
+    const moveDishStation = vi
+      .fn()
+      .mockImplementationOnce(
+        () =>
+          new Promise<void>((resolve) => {
+            finish = resolve;
+          }),
+      )
+      .mockRejectedValueOnce({ code: "ticket.already_started" });
+    const { el } = await mountMove(
+      { deviceMode: false },
+      { getStationQueue, getFindBill, moveDishStation },
+    );
+    const target = await open(el);
+    expect(queueWidget(el)!.shadowRoot!.querySelectorAll("[data-move-station]")).toHaveLength(1);
+    choose(target, "st-2");
+    await flush(el);
+    expect(moveDishStation).toHaveBeenCalledTimes(1);
+    finish();
+    await expect.poll(() => dialog(el)?.refusal).toBe("ticket.already_started");
+    await expect.poll(() => getStationQueue.mock.calls.length).toBe(2);
+    expect(
+      moveDishStation.mock.calls.map(([id, body]) => [id, body.lineIds, body.expectedEdit.billId]),
+    ).toEqual([
+      ["wo-1", ["wol-1"], "wo-1"],
+      ["wo-2", ["wol-2"], "wo-2"],
+    ]);
+    expect(dialog(el)?.dishName).toBe("Dish 2, Dish 3");
+    moveDishStation.mockResolvedValue({ revision: 3, moved: [] });
+    choose(dialog(el)!, "st-2");
+    await expect.poll(() => dialog(el)).toBeUndefined();
+    expect(moveDishStation.mock.calls.map(([id]) => id)).toEqual(["wo-1", "wo-2", "wo-2", "wo-3"]);
+  });
+
   it("A803 portion grouping: Move on a grouped row moves every portion in one request", async () => {
     const portion = (id: string) => ({
       ...kitchenQueue[0]!.items[0]!,
@@ -5939,7 +6001,10 @@ describe("till-station-screen moves a dish to another station (A439)", () => {
     try {
       queueWidget(el)!.dispatchEvent(
         new CustomEvent("move-station", {
-          detail: { workingOrderId: "wo-1", lineId: "wol-1", name: "Paella", stationId: "st-1" },
+          detail: {
+            bills: [{ workingOrderId: "wo-1", lineIds: ["wol-1"], names: ["Paella"] }],
+            stationId: "st-1",
+          },
           bubbles: true,
           composed: true,
         }),
@@ -6143,6 +6208,13 @@ describe("till-station-screen moves a dish to another station (A439)", () => {
           {
             ...kitchenQueue[0]!.items[0]!,
             id: "ti-3",
+            group: {
+              id: "another-card",
+              position: 2,
+              displayNumber: 2,
+              numberPartyId: "party",
+              state: "fired",
+            },
             workingOrderLineId: "wol-3",
             name: "Tortilla",
           },

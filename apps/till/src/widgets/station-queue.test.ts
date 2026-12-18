@@ -2634,17 +2634,21 @@ describe("till-station-queue — moving a dish to another station", () => {
       stationId: "st-1",
       canMove: true,
     });
-    expect(moveButtons(el).sort()).toEqual(["ti-fired", "ti-held"]);
+    expect(moveButtons(el).sort()).toEqual(["ti-fired"]);
     const button = el.shadowRoot!.querySelector<HTMLElement>('[data-move-station="ti-fired"]')!;
     expect(button.tagName).toBe("WT-BUTTON");
-    expect(button.getAttribute("size")).toBe("sm");
+    expect(
+      button.shadowRoot!.querySelector("button")!.getBoundingClientRect().height,
+    ).toBeGreaterThanOrEqual(64);
     expect(button.getAttribute("variant")).toBe("secondary");
-    expect(button.getAttribute("aria-label")).toBe(`${t("table.move_station")} · Paella`);
-    expect(button.textContent!.trim()).toBe(t("table.move_station"));
+    expect(button.getAttribute("aria-label")).toBe(
+      `${t("waiting.move_station")} · Paella, Solomillo`,
+    );
+    expect(button.textContent!.trim()).toBe(t("waiting.move_station"));
     expect(button.closest("[data-item]")).toBeNull();
   });
 
-  it("pressing Move asks to move that dish from this station, and bumps nothing", async () => {
+  it("pressing Move asks to move only queued dishes from this station, and bumps nothing", async () => {
     const { el, host } = await mountWidget<TillStationQueue>("till-station-queue", {
       groups: [order],
       stationId: "st-1",
@@ -2656,10 +2660,18 @@ describe("till-station-queue — moving a dish to another station", () => {
     el.addEventListener("advance-ticket-item", bumps);
     el.addEventListener("advance-ticket", bumps);
     el.shadowRoot!.querySelector<HTMLElement>('[data-move-station="ti-fired"]')!.click();
-    el.shadowRoot!.querySelector<HTMLElement>('[data-move-station="ti-held"]')!.click();
+
     expect(moves.map((e) => e.detail)).toEqual([
-      { workingOrderId: "wo-m", lineId: "wol-fired", name: "Paella", stationId: "st-1" },
-      { workingOrderId: "wo-m", lineId: "wol-held", name: "Solomillo", stationId: "st-1" },
+      {
+        bills: [
+          {
+            workingOrderId: "wo-m",
+            lineIds: ["wol-fired", "wol-held"],
+            names: ["Paella", "Solomillo"],
+          },
+        ],
+        stationId: "st-1",
+      },
     ]);
     expect(moves.every((e) => e.bubbles && e.composed)).toBe(true);
     expect(bumps).not.toHaveBeenCalled();
@@ -2676,9 +2688,13 @@ describe("till-station-queue — moving a dish to another station", () => {
     el.addEventListener("move-station", (e) => moved((e as CustomEvent).detail));
     el.shadowRoot!.querySelector<HTMLElement>('[data-move-station="ti-fired"]')!.click();
     expect(moved).toHaveBeenCalledWith({
-      workingOrderId: "wo-m",
-      lineId: "wol-fired",
-      name: "Paella",
+      bills: [
+        {
+          workingOrderId: "wo-m",
+          lineIds: ["wol-fired", "wol-held"],
+          names: ["Paella", "Solomillo"],
+        },
+      ],
       stationId: "st-2",
     });
   });
@@ -2730,17 +2746,16 @@ describe("till-station-queue — where Move sits", () => {
     );
   });
 
-  it("rail: Move sits nearer its own dish than the next one", async () => {
+  it("rail: Move sits below both dishes in the card footer", async () => {
     const { el } = await mountWidget<TillStationQueue>("till-station-queue", {
       groups: [order],
       stationId: "st-1",
       canMove: true,
     });
-    const own = box(el, '[data-item="ti-a"]');
+
     const move = box(el, '[data-move-station="ti-a"]');
     const next = box(el, '[data-item="ti-b"]');
-    expect(move.top - own.bottom).toBeLessThan(next.top - move.bottom);
-    expect(next.top - move.bottom).toBeGreaterThanOrEqual(8);
+    expect(move.top - next.bottom).toBeGreaterThanOrEqual(8);
   });
 });
 
@@ -3135,9 +3150,14 @@ describe("the board's cards", () => {
     expect(label("bill-2-dish")).toBe(`${t("station.advance")} #13`);
     const moved = vi.fn();
     el.addEventListener("move-station", (e) => moved((e as CustomEvent).detail));
-    card!.querySelector<HTMLElement>('[data-move-station="bill-2-dish"]')!.click();
+    card!.querySelector<HTMLElement>('[data-move-station="bill-1-dish"]')!.click();
     expect(moved).toHaveBeenCalledExactlyOnceWith(
-      expect.objectContaining({ workingOrderId: "wo-2", lineId: "wol-bill-2-dish" }),
+      expect.objectContaining({
+        bills: [
+          expect.objectContaining({ workingOrderId: "wo-1", lineIds: ["wol-bill-1-dish"] }),
+          expect.objectContaining({ workingOrderId: "wo-2", lineIds: ["wol-bill-2-dish"] }),
+        ],
+      }),
     );
   });
 
@@ -5757,15 +5777,12 @@ describe("A803 portion grouping: the station queue", () => {
     el.addEventListener("move-station", (e) => moved((e as CustomEvent).detail));
     expect(el.shadowRoot!.querySelectorAll("[data-move-station]")).toHaveLength(1);
     const button = el.shadowRoot!.querySelector<HTMLElement>('[data-move-station="p1"]')!;
-    expect(button.getAttribute("aria-label")).toBe(`${t("table.move_station")} · 2 × Burger`);
+    expect(button.getAttribute("aria-label")).toBe(`${t("waiting.move_station")} · 2 × Burger`);
     button.click();
     expect(moved.mock.calls).toEqual([
       [
         {
-          workingOrderId: "wo-p",
-          lineId: "wol-p1",
-          lineIds: ["wol-p1", "wol-p2"],
-          name: "2 × Burger",
+          bills: [{ workingOrderId: "wo-p", lineIds: ["wol-p1", "wol-p2"], names: ["2 × Burger"] }],
           stationId: "st-1",
         },
       ],
