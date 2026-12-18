@@ -171,12 +171,6 @@ export const discoveryStyles = css`
   wt-data-table::part(page-printer-hint) {
     color: var(--wt-color-text-muted);
   }
-  wt-data-table::part(page-printer-error) {
-    display: block;
-    max-inline-size: min(28vw, calc(var(--wt-space-4) * 17));
-    color: var(--wt-color-danger);
-    font-size: var(--wt-font-size-sm);
-  }
   wt-data-table::part(page-printer-hint) {
     display: block;
     max-inline-size: min(28vw, calc(var(--wt-space-4) * 17));

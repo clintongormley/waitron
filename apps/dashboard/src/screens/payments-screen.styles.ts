@@ -28,9 +28,6 @@ export const paymentsScreenStyles = css`
     margin: 0;
     overflow-wrap: anywhere;
   }
-  .error {
-    color: var(--wt-color-danger);
-  }
   .stuck-section {
     border: 1px solid var(--wt-color-border);
     border-radius: var(--wt-radius-md);

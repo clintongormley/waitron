@@ -204,17 +204,17 @@ it.each([true, false])(
       disconnectPaymentProvider: vi.fn().mockRejectedValue({ code: "connection.failed" }),
     });
     const el = await mount(api);
+    const actionMessage = () =>
+      el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-banner"]>(
+        "wt-data-table > [slot=row-refusal] wt-banner",
+      )?.message;
     if (firstFailed)
       expect(el.shadowRoot!.querySelector("[role=alert]")?.textContent).toContain(
         codeMessage("server.internal"),
       );
     await press(el);
     await press(el);
-    await vi.waitFor(() =>
-      expect(el.shadowRoot!.querySelector("[role=alert]")?.textContent).toContain(
-        codeMessage("connection.failed"),
-      ),
-    );
+    await vi.waitFor(() => expect(actionMessage()).toContain(codeMessage("connection.failed")));
     expect(api.disconnectPaymentProvider).toHaveBeenCalledWith("acme");
     if (!firstFailed) expect(el.shadowRoot!.querySelector("[data-first-read-retry]")).toBeNull();
     if (!firstFailed) {
@@ -222,9 +222,7 @@ it.each([true, false])(
       api.liveData.refresh();
       await vi.waitFor(() => expect(list).toHaveBeenCalledTimes(2));
       await el.updateComplete;
-      expect(el.shadowRoot!.querySelector("[role=alert]")?.textContent).toContain(
-        codeMessage("connection.failed"),
-      );
+      expect(actionMessage()).toContain(codeMessage("connection.failed"));
     }
     const retry = el.shadowRoot!.querySelector<HTMLElement>("[data-first-read-retry]");
     expect(retry).not.toBeNull();
@@ -235,16 +233,12 @@ it.each([true, false])(
     await vi.waitFor(() =>
       expect(el.shadowRoot!.querySelector("[data-first-read-retry]")).toBeNull(),
     );
-    expect(el.shadowRoot!.querySelector("[role=alert]")?.textContent).toContain(
-      codeMessage("connection.failed"),
-    );
+    expect(actionMessage()).toContain(codeMessage("connection.failed"));
     const reads = list.mock.calls.length;
     api.liveData.refresh();
     await vi.waitFor(() => expect(list).toHaveBeenCalledTimes(reads + 1));
     await el.updateComplete;
-    expect(el.shadowRoot!.querySelector("[role=alert]")?.textContent).toContain(
-      codeMessage("connection.failed"),
-    );
+    expect(actionMessage()).toContain(codeMessage("connection.failed"));
   },
 );
 

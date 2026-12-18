@@ -473,7 +473,14 @@ export class PrintersScreen extends LitElement {
   @state() private pagePrintersAddedHere = new Map<string, { id: string; name: string }>();
   /** The rows (`FoundPrinter.key`) whose Use this agent is being sent. */
   @state() private pagePrinterSending = new Set<string>();
-  @state() private pagePrinterRefusals: Record<string, string> = {};
+  @state() private pagePrinterRefusal: string | null = null;
+  readonly #discoveryRefusals = new ListRefusalActions(
+    this,
+    '[data-test="discovered-table"]',
+    () => {
+      this.pagePrinterRefusal = null;
+    },
+  );
   @state() private loading = true;
   readonly #detailsRead = new FirstListRead(
     this,
@@ -1667,13 +1674,11 @@ export class PrintersScreen extends LitElement {
   async #registerPagePrinter(key: string, entry: PagePrinterEntry): Promise<void> {
     if (this.pagePrinterSending.has(key)) return;
     this.pagePrinterSending = new Set([...this.pagePrinterSending, key]);
-    this.pagePrinterRefusals = Object.fromEntries(
-      Object.entries(this.pagePrinterRefusals).filter(([refused]) => refused !== key),
-    );
+    this.#discoveryRefusals.clear();
     try {
       await this.api.registerPagePrinter(entry);
     } catch (error) {
-      this.pagePrinterRefusals = { ...this.pagePrinterRefusals, [key]: codeOf(error) };
+      this.pagePrinterRefusal = codeOf(error);
       return;
     } finally {
       this.pagePrinterSending = new Set(
@@ -2533,7 +2538,7 @@ export class PrintersScreen extends LitElement {
     return this.#agentColumnList;
   }
 
-  #renderAgentsSection(): TemplateResult {
+  #renderAgentsSection(pageError: string | null): TemplateResult {
     const rows = printAgentRows(this.agents, this.printers, this.pagePrinters, this.discovered);
     const unread = rows.length === 0 ? this.#tabFailure("agents") : undefined;
     const add = printAgentAddButton(
@@ -2551,11 +2556,13 @@ export class PrintersScreen extends LitElement {
           readError,
           unread ? nothing : add,
           (agent, opener) => this.#openAgentEditor(agent, opener),
-          this.#agentRefusals.render(
-            this.agentUnavailable ? t("printers.agent_unavailable") : null,
-            t("action.close"),
-            "row-refusal",
-          ),
+          pageError
+            ? this.#listRefusals.render(pageError, t("action.close"), "row-refusal")
+            : this.#agentRefusals.render(
+                this.agentUnavailable ? t("printers.agent_unavailable") : null,
+                t("action.close"),
+                "row-refusal",
+              ),
         ),
       )}
     </section>`;
@@ -3240,9 +3247,7 @@ export class PrintersScreen extends LitElement {
           this.selectedPrinterId === null
             ? nothing
             : this.settingUnavailable
-              ? html`<p role="alert" data-test="printer-setting-unavailable">
-                  ${t("printers.setting_unavailable")}
-                </p>`
+              ? nothing
               : p && errors
                 ? this.#renderDetailEditForm(p.id, p.transport === "network_tcp", errors)
                 : a4 && a4Errors
@@ -3279,7 +3284,9 @@ export class PrintersScreen extends LitElement {
       </div>
       ${
         this.settingUnavailable
-          ? html`<wt-form-actions slot="footer">${this.#closeDetailsButton()}</wt-form-actions>`
+          ? html`<wt-form-actions slot="footer" .error=${t("printers.setting_unavailable")}
+              >${this.#closeDetailsButton()}</wt-form-actions
+            >`
           : p && errors
             ? this.#renderDetailEditActions(errors, () => void this.#saveDetailEdit(p))
             : a4 && a4Errors
@@ -3718,22 +3725,21 @@ export class PrintersScreen extends LitElement {
   #shownOutsideList: string | null = null;
   readonly #listRefusals = new ListRefusalActions(this, "#printers-table", () => {
     this.listRefusalKey = this.#shownOutsideList = null;
-    if (this.#testPages.actionErrorOnList) this.#testPages.setActionError(null);
+    if (this.#testPages.actionError) this.#testPages.setActionError(null);
+    if (!this.#dialogShowsRefreshError) this.errorKey = null;
   });
   readonly #savedPrinterRefusals = new ListRefusalActions(this, '[data-test="jobs-table"]', () => {
     if (this.listRefusalKey === "printers.link_unavailable") this.listRefusalKey = null;
   });
 
   get #listRefusal(): string | null {
-    const pages = this.#testPages;
-    return (pages.actionErrorOnList ? pages.actionError : null) ?? this.listRefusalKey;
+    return this.#testPages.actionError ?? this.listRefusalKey;
   }
 
   #renderPrintersSection(rows: PrinterTableRow[], dialogOpen: boolean): TemplateResult {
     const compare = createLabelComparator(currentLocale());
     const ordered = [...rows].sort((a, b) => compare(printerListName(a), printerListName(b)));
     this.#seenPrinters = new Map(this.printers.map((p) => [p.id, this.#printerObservation(p)]));
-    const pages = this.#testPages;
     const table = () => this.renderRoot.querySelector<WtDataTable>("#printers-table");
     const selected = table()?.filterValues("printerStatus") ?? [];
     const attentionOnly =
@@ -3805,21 +3811,14 @@ export class PrintersScreen extends LitElement {
             .readError=${readError}
             >${this.#listRefusals.render(
               !dialogOpen && this.view === "printers"
-                ? this.#bluetoothRefusal(this.#listRefusal)
+                ? this.#bluetoothRefusal(this.errorKey ?? this.#listRefusal)
                 : null,
               t("action.close"),
               "row-refusal",
-              this.#shownOutsideList !== this.#listRefusal,
+              this.errorKey !== null || this.#shownOutsideList !== this.#listRefusal,
             )}</wt-data-table
           >`,
       )}
-      ${
-        pages.actionErrorOnList || pages.actionError === null
-          ? nothing
-          : html`<p class="error" role="alert" data-test="page-printers-action-error">
-              ${codeMessage(pages.actionError)}
-            </p>`
-      }
     </section>`;
   }
 
@@ -3834,7 +3833,7 @@ export class PrintersScreen extends LitElement {
         ?loading=${pages.sending.has(row.id)}
         @click=${() => {
           this.#listRefusals.clear();
-          void pages.print(row, true);
+          void pages.print(row);
         }}
         >${t("printers.print_test_page")}</wt-button
       >
@@ -3883,7 +3882,7 @@ export class PrintersScreen extends LitElement {
     this.discoveredNames = {};
     this.addingPagePrinter = null;
     this.pagePrintersAddedHere = new Map();
-    this.pagePrinterRefusals = {};
+    this.#discoveryRefusals.clear();
     this.addedPrinterName = null;
     this.showAllBluetooth = false;
     this.#addressLeave = leaveCoordinatorFor(this);
@@ -4042,7 +4041,7 @@ export class PrintersScreen extends LitElement {
     ];
   }
 
-  #renderJobsSection(linkRefusal: string | null): TemplateResult {
+  #renderJobsSection(linkRefusal: string | null, pageError: string | null): TemplateResult {
     const unread = this.jobs.length === 0 ? this.#tabFailure("queue") : undefined;
     return html`<section>
       ${this.#renderTabRefreshError("queue", unread)}
@@ -4110,7 +4109,7 @@ export class PrintersScreen extends LitElement {
               .loadingMessage=${t("printers.table_loading")}
               .emptyMessage=${t("printers.no_jobs")}
               .readError=${readError}
-              >${this.#savedPrinterRefusals.render(linkRefusal, t("action.close"), "row-refusal")}</wt-data-table
+              >${pageError ? this.#listRefusals.render(pageError, t("action.close"), "row-refusal") : this.#savedPrinterRefusals.render(linkRefusal, t("action.close"), "row-refusal")}</wt-data-table
             >`,
           )}`,
       )}
@@ -4670,7 +4669,6 @@ export class PrintersScreen extends LitElement {
           >${t("action.add")}</wt-button
         >
       </div>`;
-    const refusedCode = this.pagePrinterRefusals[rowKey];
     return html`<div part="page-printer-action">
       <wt-button
         variant="secondary"
@@ -4680,16 +4678,6 @@ export class PrintersScreen extends LitElement {
         @click=${() => void this.#registerPagePrinter(rowKey, entry)}
         >${t("printers.page_printer_use_agent")}</wt-button
       >
-      ${
-        refusedCode === undefined
-          ? nothing
-          : html`<span
-              part="page-printer-error"
-              role="alert"
-              data-test=${`page-printer-error-${key}`}
-              >${codeMessage(refusedCode)}</span
-            >`
-      }
     </div>`;
   }
 
@@ -4955,7 +4943,8 @@ export class PrintersScreen extends LitElement {
                     ? "printers.scan_empty"
                     : "printers.no_discovered",
               )}
-            ></wt-data-table>`
+              >${this.#discoveryRefusals.render(this.pagePrinterRefusal && codeMessage(this.pagePrinterRefusal), t("action.close"), "row-refusal")}</wt-data-table
+            >`
       }
       <wt-disclosure
         class="probe-panel"
@@ -5097,7 +5086,7 @@ export class PrintersScreen extends LitElement {
     return html`<div role="status" aria-atomic="true">
       ${warnings.map(
         ({ name, agentName }) =>
-          html`<p class="error" data-test="bluetooth-delete-warning">
+          html`<p class="bluetooth-delete-warning" data-test="bluetooth-delete-warning">
             ${
               agentName === null
                 ? fill("printers.delete_bluetooth_warning", { printer: name })
@@ -5187,8 +5176,9 @@ export class PrintersScreen extends LitElement {
       this.selectedPrinterId !== null;
     const queueLinkRefusal =
       this.view === "queue" && this.#listRefusal === "printers.link_unavailable";
-    const pageError =
-      this.errorKey ?? (this.view === "printers" || queueLinkRefusal ? null : this.#listRefusal);
+    const pageError = dialogOpen
+      ? null
+      : this.#bluetoothRefusal(this.errorKey ?? (queueLinkRefusal ? null : this.#listRefusal));
     const rows = printerListRows(
       this.printers,
       this.pagePrinters,
@@ -5220,15 +5210,17 @@ export class PrintersScreen extends LitElement {
         }}
       >
         <div slot="queue">
-          ${this.#renderJobsSection(queueLinkRefusal ? t("printers.link_unavailable") : null)}
+          ${this.#renderJobsSection(queueLinkRefusal ? t("printers.link_unavailable") : null, this.view === "queue" ? pageError : null)}
         </div>
         <div slot="printers">${this.#renderPrintersSection(rows, dialogOpen)}</div>
-        <div slot="agents">${this.#renderAgentsSection()}</div>
+        <div slot="agents">
+          ${this.#renderAgentsSection(this.view === "agents" ? pageError : null)}
+        </div>
       </wt-tabs>
       ${
         dialogOpen
           ? nothing
-          : html`${printerListNotice("testPageSent", this.testPageSent, () => (this.testPageSent = null))}${printerListNotice("everyStation", this.everyStationDone, () => (this.everyStationDone = null))}${this.#preview.job ? nothing : reprinted}${this.#renderPairedAgain()}${pageError ? html`<p class="error" role="alert">${this.#bluetoothRefusal(pageError)}</p>` : nothing}`
+          : html`${printerListNotice("testPageSent", this.testPageSent, () => (this.testPageSent = null))}${printerListNotice("everyStation", this.everyStationDone, () => (this.everyStationDone = null))}${this.#preview.job ? nothing : reprinted}${this.#renderPairedAgain()}`
       }
       ${this.#renderPrinterDetails(rows)}${this.#renderAgentModal()}${this.#renderDeleteAgent()}${this.#renderEditAgent()}${this.#renderNewPrinter()}${this.#renderPrinterName()}${this.#renderPagePrinterAdd()}${this.#renderPairAgain()}${this.#renderPairDialog()}${this.#renderEditPrinter()}${this.#renderAcceptDialog()}${this.#renderEquipmentLabel()}${this.#deleteDialog.render("delete-printer-dialog", printerDeleteCopy(this.#deleteDialog.targetName ?? this.#deletePrinter.name, this.#deletePrinter.bluetooth))}${this.#renderEveryStationDialog()}
       ${this.#preview.render(

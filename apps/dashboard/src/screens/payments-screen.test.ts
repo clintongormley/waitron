@@ -641,7 +641,7 @@ describe("payments-screen", () => {
     expect(q(el, "[role=alert]")?.textContent).not.toContain("server.internal");
   });
 
-  it("says a read that ran out of time is taking too long, not that the connection failed", async () => {
+  it("offers one retry when the provider read times out", async () => {
     // A fetch that never answers on its own, and rejects as a real fetch does when it is aborted.
     const fetchImpl = vi.fn<FetchLike>(
       (_url, init) =>
@@ -665,13 +665,16 @@ describe("payments-screen", () => {
       await vi.advanceTimersByTimeAsync(0);
       await el.updateComplete;
 
-      expect(q(el, "[role=alert]")?.textContent).toBe("Waitron is taking too long to answer.");
+      expect(q(el, "[data-first-read-failed] [role=alert]")?.textContent?.trim()).toBe(
+        "Can't reach the box.",
+      );
+      expect(q(el, "[data-first-read-retry]")).not.toBeNull();
     } finally {
       vi.useRealTimers();
     }
   });
 
-  it("still says the connection failed when a read cannot reach the server", async () => {
+  it("offers one retry when the provider read cannot reach the box", async () => {
     const request = createRequest({
       fetchImpl: vi.fn<FetchLike>().mockRejectedValue(new TypeError("Failed to fetch")),
     });
@@ -683,7 +686,10 @@ describe("payments-screen", () => {
       }),
     );
 
-    expect(q(el, "[role=alert]")?.textContent).toBe("This browser could not connect to Waitron.");
+    expect(q(el, "[data-first-read-failed] [role=alert]")?.textContent?.trim()).toBe(
+      "Can't reach the box.",
+    );
+    expect(q(el, "[data-first-read-retry]")).not.toBeNull();
   });
 });
 
@@ -3161,7 +3167,8 @@ describe("the readers list while it loads and when it cannot load", () => {
   const failBox = (el: PaymentsScreen) => inTable(el, "[data-first-read-failed]");
   const readerRows = (el: PaymentsScreen) =>
     readerTable(el)?.shadowRoot?.querySelectorAll("tbody tr").length ?? 0;
-  const pageAlert = (el: PaymentsScreen) => q(el, "p.error[role=alert]");
+  const pageAlert = (el: PaymentsScreen) =>
+    el.shadowRoot!.querySelector("[data-first-read-failed] [role=alert]");
   const text = (node: Element | null) => node?.textContent?.replace(/\s+/g, " ").trim();
 
   it("shows grey shapes and Checking card readers… until the list arrives", async () => {
@@ -3298,6 +3305,22 @@ describe("the readers list while it loads and when it cannot load", () => {
     answer(READERS);
     await vi.waitFor(() => expect(failBox(el)).toBeNull());
     expect(readerRows(el)).toBe(READERS.length);
+  });
+
+  it("retries a failed provider read without reloading the working lists", async () => {
+    const api = liveApi({
+      listPaymentProviders: vi
+        .fn()
+        .mockRejectedValueOnce({ code: "server.internal" })
+        .mockResolvedValue(PROVIDERS),
+    });
+    const { el } = await mount(api);
+    await vi.waitFor(() => expect(pageAlert(el)).not.toBeNull());
+    q(el, "[data-first-read-retry]")!.click();
+    await vi.waitFor(() => expect(pageAlert(el)).toBeNull());
+    expect(api.listPaymentProviders).toHaveBeenCalledTimes(2);
+    expect(api.listReaderHolders).toHaveBeenCalledTimes(1);
+    expect(api.listReaders).toHaveBeenCalledTimes(1);
   });
 
   it("keeps an independent refusal after the providers lose the same connection as the readers", async () => {
