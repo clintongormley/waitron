@@ -257,9 +257,9 @@ it("shows reconnect after a refused public write and never marks the module read
     code: "setup.attempt_conflict",
   });
   await el.updateComplete;
-  expect(el.shadowRoot!.querySelector('[role="alert"]')?.textContent).toBe(
-    "This page could not verify what was saved.",
-  );
+  const line = el.shadowRoot!.querySelector('.form-message[role="alert"]');
+  expect(line?.nextElementSibling).toBe(el.shadowRoot!.querySelector("[data-test=reconnect]"));
+  expect(line?.textContent).toBe("This page could not verify what was saved.");
   expect(el.shadowRoot!.querySelector("[data-test=next]")!.hasAttribute("disabled")).toBe(true);
   const reconnected = new Promise<void>((resolve) =>
     el.addEventListener("initial-reconnect", () => resolve(), { once: true }),

@@ -163,10 +163,8 @@ export class SetupDoneScreen extends LitElement {
         margin: 0 0 var(--wt-space-2);
         font-weight: var(--wt-font-weight-bold);
       }
-      .clock-actions {
-        display: flex;
-        flex-wrap: wrap;
-        gap: var(--wt-space-2);
+      .clock {
+        --wt-form-actions-in-place: true;
       }
       .pack-warning {
         margin: var(--wt-space-3) 0;
@@ -548,6 +546,8 @@ export class SetupDoneScreen extends LitElement {
     if (!this.waitingForClock || this.ready || this.confirmed) return nothing;
     const when = (ms: number | undefined) =>
       ms === undefined ? "" : formatAbsoluteTime(ms, currentLocale(), { seconds: true });
+    const refusal =
+      this.clockNote === "done.clock.key_refused" || this.clockNote === "done.clock.set_refused";
     return html`<section class="clock" data-test="clock-step">
       <dl>
         <dt>${t("done.clock.server_time")}</dt>
@@ -556,12 +556,13 @@ export class SetupDoneScreen extends LitElement {
         <dd data-test="clock-device">${when(this.clockTimes?.deviceMs)}</dd>
       </dl>
       ${
-        this.clockNote === undefined
-          ? nothing
-          : html`<p class="intro" data-test="clock-note" role="alert">${t(this.clockNote)}</p>`
+        this.clockNote && !refusal
+          ? html`<p class="intro" data-test="clock-note" role="alert">${t(this.clockNote)}</p>`
+          : nothing
       }
-      <div class="clock-actions">
+      <wt-form-actions .error=${refusal ? t(this.clockNote!) : ""}>
         <wt-button
+          slot="start"
           data-test="clock-confirm"
           variant="primary"
           ?disabled=${this.clockTimes === undefined}
@@ -570,6 +571,7 @@ export class SetupDoneScreen extends LitElement {
           >${t("done.clock.confirm")}</wt-button
         >
         <wt-button
+          slot="start"
           data-test="clock-this-device"
           variant="secondary"
           ?disabled=${this.clockTimes === undefined}
@@ -577,7 +579,7 @@ export class SetupDoneScreen extends LitElement {
           @click=${() => void this.#press("set")}
           >${t("done.clock.this_device")}</wt-button
         >
-      </div>
+      </wt-form-actions>
     </section>`;
   }
 

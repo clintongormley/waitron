@@ -27,7 +27,14 @@ import {
 } from "@waitron/ui";
 import { LitElement, type PropertyValues, type TemplateResult, css, html, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
-import { DROPDOWN_ICONS, baseStyles, pageTitleStyles, registerIcons } from "@waitron/ui";
+import {
+  DROPDOWN_ICONS,
+  baseStyles,
+  formMessage,
+  formMessageStyles,
+  pageTitleStyles,
+  registerIcons,
+} from "@waitron/ui";
 import "./screens/role-screen.js";
 import "./screens/connection-screen.js";
 import "./screens/connect-screen.js";
@@ -751,6 +758,7 @@ registerIcons(DROPDOWN_ICONS);
 export class SetupApp extends LitElement {
   static override styles = [
     baseStyles,
+    formMessageStyles,
     pageTitleStyles,
     helpLinkStyles,
     css`
@@ -3159,7 +3167,7 @@ export class SetupApp extends LitElement {
         ? html`<wt-form-actions .error=${this.firstWipeError()}></wt-form-actions>`
         : nothing;
     const refusal =
-      refused !== undefined || (inspection !== undefined && !offered)
+      refused === undefined && inspection !== undefined && !offered
         ? html`<p data-test="start-again-refused" tabindex="-1">${refusalWords}</p>`
         : nothing;
     return html`<section data-test="screen-first-owner">
@@ -3206,6 +3214,7 @@ export class SetupApp extends LitElement {
       }
       ${!missing && state?.status === "abandoned" && !state.consumptionIntent ? html`<wt-button data-test="replace-attempt" @click=${() => this.#replaceFirstSetup()}>${t.replace}</wt-button>` : nothing}
       ${!missing && state && !terminal ? html`<wt-button data-test="abandon-attempt" variant="ghost" ?disabled=${this.firstOwnerBusy} @click=${() => void this.#abandonFirstSetup()}>${t.abandon}</wt-button>` : nothing}
+      ${refused === undefined ? nothing : html`<div data-test="start-again-refused" tabindex="-1">${formMessage(refusalWords)}</div>`}
       <wt-button
         data-test="reconnect-first"
         variant="secondary"
