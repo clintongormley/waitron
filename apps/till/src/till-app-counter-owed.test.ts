@@ -1,8 +1,10 @@
+import { deferred } from "../test/clock-app.js";
 import { appRefusal } from "../test/order-refusal.js";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { decimal, formatMoney, subtractDecimal } from "@waitron/shared";
 import type { BillBalance } from "./api/payments-api.js";
-import type { LitElement } from "lit";
+import type { TillTenderPay } from "./widgets/tender-pay.js";
+import { CounterHandOver } from "./state/counter-hand-over.js";
 import { TillApp } from "./till-app.js";
 import { TillApi as TillClient } from "./api/client.js";
 import type { TillCounterScreen } from "./screens/till-counter-screen.js";
@@ -96,12 +98,14 @@ function boxClient(
 /** `tendered` pays cash typed on the keypad, `"€90"` the €90 tile, and `"card"` the hand-keyed
  * card. */
 async function payAtCounter(
-  formReads: string,
+  formReads: string | BillBalance,
   client: TillClient,
   tendered: string,
-): Promise<{ el: TillApp; change: string | null; tender: HTMLElement & LitElement }> {
+  onEntry?: (screen: ShadowRoot, api: TillClient) => void,
+): Promise<{ el: TillApp; change: string | null; tender: TillTenderPay }> {
+  const balance = typeof formReads === "string" ? partPaid(formReads) : formReads;
   const api = stubApi({
-    getBillBalance: vi.fn(async () => partPaid(formReads)),
+    getBillBalance: vi.fn(async () => balance),
     collectOrder: vi.fn((...args: Parameters<TillClient["collectOrder"]>) =>
       client.collectOrder(...args),
     ),
@@ -112,12 +116,12 @@ async function payAtCounter(
         orderNumber: 7,
         label: null,
         status: "placed",
-        total: "80.52",
+        total: balance.total,
         openedAt: "2026-11-10T10:00:00Z",
         settledAt: null,
         collectedAt: null,
         serviceMode: "ticket_then_pay",
-        counts: { ordered: 1, unsent: 0, held: 0, waiting: 1, ready: 0 },
+        counts: { ordered: 1, unsent: 0, held: 0, waiting: 0, ready: 1 },
         canHandOver: false,
         movableDishes: [],
         invoiceNumber: "F1/7",
@@ -137,13 +141,13 @@ async function payAtCounter(
           workingOrderLineId: "dish-1",
           menuItemId: "offer-meal",
           quantity: "1.000",
-          product: lunch,
+          product: { ...lunch, unitPrice: balance.total },
         },
       ],
     }),
     getTabLines: vi.fn().mockResolvedValue({
       revision: 0,
-      lines: [line({ id: "dish-1", lineNo: 1, name: "Lunch", unitPriceGross: "80.52" })],
+      lines: [line({ id: "dish-1", lineNo: 1, name: "Lunch", unitPriceGross: balance.total })],
     }),
   });
   const { el } = await mountWidget<TillApp>("till-app", { api });
@@ -162,10 +166,13 @@ async function payAtCounter(
   await flush(el, 6);
   const tender = el
     .shadowRoot!.querySelector<TillCounterScreen>("till-counter-screen")!
-    .shadowRoot!.querySelector("till-tender-pay")!;
+    .shadowRoot!.querySelector<TillTenderPay>("till-tender-pay")!;
   await tender.updateComplete;
   const inTender = (selector: string) => tender.shadowRoot!.querySelector<HTMLElement>(selector);
 
+  vi.mocked(api.listCounterWaiting).mockClear();
+  vi.mocked(api.listWorkingOrders).mockClear();
+  onEntry?.(el.shadowRoot!.querySelector("till-counter-screen")!.shadowRoot!, api);
   if (tendered === "card") {
     inTender(".pay-card")!.click();
     await vi.waitFor(() => expect(inTender(".confirm")).not.toBeNull());
@@ -182,6 +189,136 @@ async function payAtCounter(
   await flush(el, 6);
   return { el, change, tender };
 }
+
+it("does not show change from a payment that finishes after reopening the bill", async () => {
+  const balance = partPaid();
+  const reply = deferred<Response>();
+  const client = new TillClient("", async (_, init) =>
+    init?.method === "POST" ? reply.promise : Response.json(balance),
+  );
+  const { el, tender } = await payAtCounter(balance, client, "100");
+  tender.store.loadFrom(id, [...tender.store.lines]);
+  reply.resolve(
+    Response.json({
+      outcome: "received",
+      payment: paymentOf({ applied: "60.52", tendered: "100.00", change: "39.48" }),
+      balance: partPaid("0.00"),
+    }),
+  );
+  await vi.waitFor(() => expect(el.api.listCounterWaiting).toHaveBeenCalled());
+  await flush(el, 6);
+  expect(tender.shadowRoot!.querySelector("[data-pay-taken]")).toBeNull();
+});
+
+it.each(["100", "card"])(
+  "takes only the free €60 with %s and stays at the Counter while a card waits",
+  async (entry) => {
+    const waiting = paymentOf({
+      method: "card",
+      entry: "reader",
+      state: "pending",
+      applied: "60.00",
+    });
+    const balance = balanceOf({
+      workingOrderId: id,
+      status: "placed",
+      total: "120.00",
+      received: "0.00",
+      reserved: "60.00",
+      outstanding: "60.00",
+      payments: [waiting],
+    });
+    const cash = entry !== "card";
+    const payment = paymentOf({
+      id: "pay-2",
+      applied: "60.00",
+      method: cash ? "cash" : "card",
+      entry: cash ? null : "manual",
+      tendered: cash ? "100.00" : null,
+      change: cash ? "40.00" : null,
+    });
+    const posted: unknown[] = [];
+    const client = new TillClient("", async (_, init) => {
+      if (init?.method !== "POST") return Response.json(balance);
+      posted.push(JSON.parse(String(init.body)));
+      return Response.json({
+        outcome: "received",
+        payment,
+        balance: {
+          ...balance,
+          received: "60.00",
+          outstanding: "0.00",
+          payments: [waiting, payment],
+        },
+      });
+    });
+    const handOver = vi.spyOn(CounterHandOver.prototype, "afterPayment");
+    const held = deferred<TillCounterScreen["heldOrders"]>();
+    const { el, tender } = await payAtCounter(balance, client, entry, (totals, api) => {
+      if (cash) vi.mocked(api.listWorkingOrders).mockReturnValueOnce(held.promise);
+      expect(text(totals.querySelector("[data-bill-totals]"))).toContain(t("bill_pay.reserved"));
+      expect(text(totals.querySelector("[data-last]"))).toContain(
+        formatMoney(decimal("60.00"), currentLocale()),
+      );
+    });
+    expect(handOver).not.toHaveBeenCalled();
+    handOver.mockRestore();
+    expect(el.api.listWorkingOrders).toHaveBeenCalled();
+    const counter = el.shadowRoot!.querySelector("till-counter-screen")!;
+    const screen = counter.shadowRoot!;
+    expect(text(screen.querySelector("[data-bill-received]"))).toContain(
+      formatMoney(decimal("60.00"), currentLocale()),
+    );
+    expect(screen.querySelector("[data-bill-totals] [data-last]")).toBeNull();
+    if (cash) {
+      const shown = text(screen.querySelector("[data-bill-totals]"));
+      const openOrders: TillCounterScreen["heldOrders"] = [];
+      held.resolve(openOrders);
+      await vi.waitFor(() => expect(counter.heldOrders).toBe(openOrders));
+      expect(text(screen.querySelector("[data-bill-totals]"))).toBe(shown);
+    }
+    await vi.waitFor(() => expect(el.api.listCounterWaiting).toHaveBeenCalled());
+    expect(posted).toEqual([expect.objectContaining({ applied: "60.00", method: payment.method })]);
+    expect(tender.isConnected).toBe(true);
+    expect(el.shadowRoot!.querySelector("till-settlement-document-dialog")).toBeNull();
+    expect(tender.shadowRoot!.querySelector("[data-pay-taken]")?.textContent?.trim()).toBe(
+      cash
+        ? t("bill_pay.taken_change").replace(
+            "{amount}",
+            formatMoney(decimal("40.00"), currentLocale()),
+          )
+        : t("bill_pay.taken"),
+    );
+
+    for (const selector of [".pay", ".pay-card"]) {
+      const button = tender.shadowRoot!.querySelector<HTMLElement & { unavailable: boolean }>(
+        selector,
+      )!;
+      expect(button.unavailable).toBe(true);
+      expect(button.getBoundingClientRect().height).toBeGreaterThanOrEqual(52);
+      button.click();
+      await tender.updateComplete;
+      expect(tender.shadowRoot!.textContent).toContain(t("deferred_close.payment_unconfirmed"));
+      expect(cashScreen(tender)).toBeNull();
+      expect(tender.shadowRoot!.querySelector(".ref-input")).toBeNull();
+    }
+    expect(posted).toHaveLength(1);
+    counter.overpaidBalance = balanceOf({
+      workingOrderId: id,
+      status: "placed",
+      total: "120.00",
+      received: "140.00",
+      reserved: "0.00",
+      outstanding: "-20.00",
+      overpaid: "20.00",
+      payments: [payment, paymentOf({ applied: "80.00" })],
+    });
+    await counter.updateComplete;
+    expect(text(screen.querySelector("[data-overpaid]"))).toContain(
+      formatMoney(decimal("20.00"), currentLocale()),
+    );
+  },
+);
 
 it("collecting a part-paid, printed bill moved to the Counter gives change from what is still owed", async () => {
   const posted: Record<string, unknown>[] = [];

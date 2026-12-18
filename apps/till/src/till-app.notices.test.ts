@@ -958,14 +958,14 @@ describe("a payment started while a notice pauses payments", () => {
     // Direct Cash and Card collect a sent order only once its receipt is issued; Cash and the
     // hand-keyed card open only while the box says it still owes money.
     if (stage === "collect") {
-      const { total } = counter.store;
+      const { id, total } = counter.store;
       vi.mocked(api.getBillBalance).mockResolvedValue(
-        balanceOf({ status: "placed", total, outstanding: total }),
+        balanceOf({ workingOrderId: id, status: "placed", total, outstanding: total }),
       );
       Object.assign(el, {
         stage,
         collectFlow: "ticket_then_pay",
-        counterWaiting: [{ ...waitingRow, id: counter.store.id, invoiceNumber: "A/1" }],
+        counterWaiting: [{ ...waitingRow, id, invoiceNumber: "A/1" }],
       });
     }
     await flushApp(el);
