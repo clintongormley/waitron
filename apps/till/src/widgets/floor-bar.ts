@@ -402,13 +402,12 @@ export function floorWorkRows(
                     aria-current=${String(collection.active?.id === station.id)}
                     @click=${() => collection.select({ id: station.id, name: station.name })}
                   >
-                    <wt-menu-row label=${station.name}>
+                    <wt-menu-row
+                      label=${station.name}
+                      .check=${collection.active?.id === station.id}
+                      .chevron=${collection.active?.id !== station.id}
+                    >
                       ${zoneMark(station.mark)}
-                      <wt-icon
-                        name=${collection.active?.id === station.id ? "check" : "chevron-right"}
-                        size="lg"
-                        aria-hidden="true"
-                      ></wt-icon>
                     </wt-menu-row>
                   </button>`,
               )}
@@ -430,9 +429,8 @@ export function floorWorkRows(
                     data-floor-kitchen-row
                     @click=${() => openKitchen(stationId)}
                   >
-                    <wt-menu-row label=${label}>
+                    <wt-menu-row label=${label} chevron>
                       ${words === undefined ? nothing : zoneMark({ kind: stationId === undefined ? "ready" : undefined, words })}
-                      <wt-icon name="chevron-right" size="lg" aria-hidden="true"></wt-icon>
                     </wt-menu-row>
                   </button>`,
               )}

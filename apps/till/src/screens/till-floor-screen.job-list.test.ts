@@ -317,7 +317,7 @@ it("ticks a transfer's wait even when there are no table jobs", async () => {
   }
 });
 
-it("collects and undoes across rooms from the Bar station", async () => {
+it.each([true, false])("Bar collects across rooms (All zones: %s)", async (allZones) => {
   const markServed = vi.fn().mockResolvedValue({ revision: 4 });
   const unmarkServed = vi.fn().mockResolvedValue({ revision: 5 });
   const { el } = await mountWidget<TillFloorScreen>("till-floor-screen", {
@@ -363,6 +363,7 @@ it("collects and undoes across rooms from the Bar station", async () => {
       ),
     ],
     useFloorFooter: true,
+    allZones,
     canChangeToday: true,
     wideFloor: true,
     tablesAnswered: true,
@@ -377,12 +378,15 @@ it("collects and undoes across rooms from the Bar station", async () => {
   });
   shell.append(el);
   const layout = page.getByRole("button", { name: /Comedor layout/ });
-  await openTillMore(shell);
-  await expect.element(layout, { timeout: 1000 }).toBeVisible();
+  const menu = await openTillMore(shell);
+  if (!allZones) await expect.element(layout, { timeout: 1000 }).toBeVisible();
+  const bar = () => menu.querySelector("[data-floor-collection-station] wt-menu-row")!;
+  expect(bar()).toHaveProperty("chevron", true);
   await page.getByRole("button", { name: /Bar.*Collect/i }).click();
   await el.updateComplete;
   const more = await openTillMore(shell);
   expect(layout.query()).toBeNull();
+  expect(bar()).toHaveProperty("check", true);
   expect(more.querySelector("[data-floor-collection-station]")).toHaveAttribute(
     "aria-current",
     "true",
