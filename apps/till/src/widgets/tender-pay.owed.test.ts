@@ -189,6 +189,32 @@ describe("collecting a part-paid placed order on the Counter's form", () => {
     expect(owedShown(el)).toBe(money("40.52"));
   });
 
+  it("opens the reader tip keypad only on request, as wide as the payment controls", async () => {
+    const { el } = await collectAt("80.52", async () => partPaid());
+    el.counterFoot = { amount: null, sendCount: null, busy: false };
+    el.cardProvider = "simulator";
+    el.takesManualCard = true;
+    el.directBalance = partPaid();
+    el.tipsEnabled = true;
+    el.style.width = "420px";
+    await el.updateComplete;
+    expect(query(el, ".tip-input")).toBeNull();
+    click(el, "[data-quiet-pay-tip]");
+    await el.updateComplete;
+    expect(query(el, ".tip-input")).not.toBeNull();
+    expect(query(el, "till-numeric-pad")!.getBoundingClientRect().width).toBeCloseTo(
+      query(el, ".tenders")!.getBoundingClientRect().width,
+      0,
+    );
+    const input = query(el, ".tip-input")!.shadowRoot!.querySelector("input")!;
+    input.value = "5";
+    input.dispatchEvent(new Event("input", { bubbles: true, composed: true }));
+    await el.updateComplete;
+    click(el, ".pay-manual-card");
+    await vi.waitFor(() => expect(query(el, ".ref-input")).not.toBeNull());
+    expect(query(el, ".amount.total")!.textContent).toBe(money("60.52"));
+  });
+
   it("checks the first full hold on the reader button and each other card on its own row", async () => {
     const { el } = await collectAt("80.52", async () => partPaid());
     el.counterFoot = { amount: null, sendCount: null, busy: false };
@@ -215,6 +241,7 @@ describe("collecting a part-paid placed order on the Counter's form", () => {
     await el.updateComplete;
     expect(query(el, ".pay-card")!.textContent!.trim()).toBe(t("bill_pay.recheck"));
     expect(query(el, ".pay-card wt-icon")).toBeNull();
+    expect(query(el, ".pay-card")!.getAttribute("variant")).toBe("primary");
     expect(el.shadowRoot!.querySelectorAll(".payment")).toHaveLength(2);
     expect(el.shadowRoot!.querySelectorAll(".payment [data-check-pending]")).toHaveLength(1);
     click(el, ".pay-card");

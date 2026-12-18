@@ -157,14 +157,6 @@ const panelStyles = css`
 `;
 
 export const paymentRowStyles = css`
-  .ask-actions {
-    display: flex;
-    flex-wrap: wrap;
-    justify-content: flex-end;
-    gap: var(--wt-space-2);
-    margin-top: var(--wt-space-2);
-  }
-
   .payments {
     display: flex;
     flex-direction: column;
@@ -232,11 +224,6 @@ export const paymentRowStyles = css`
   .nowrap {
     white-space: nowrap;
   }
-`;
-
-export const billPayDialogStyles = css`
-  ${panelStyles}
-  ${paymentRowStyles}
 
   .taken-block {
     display: flex;
@@ -279,9 +266,22 @@ export const billPayDialogStyles = css`
     overflow-wrap: anywhere;
   }
 
+  .ask-actions {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: var(--wt-space-2);
+    margin-top: var(--wt-space-2);
+  }
+
   .tone-body {
     overflow-wrap: anywhere;
   }
+`;
+
+export const billPayDialogStyles = css`
+  ${panelStyles}
+  ${paymentRowStyles}
 `;
 
 export const billPayDialogStyleSheets = [

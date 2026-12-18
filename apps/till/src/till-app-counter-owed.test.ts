@@ -458,6 +458,8 @@ it("asks before a second reader payment and stays on the bill after collecting t
   await flush(el);
   const question = button("[data-pay-card-ask]");
   expect(question).not.toBeNull();
+  expect(button(".payment [data-check-pending]")).not.toBeNull();
+  expect(parseFloat(getComputedStyle(question!).borderTopWidth)).toBeGreaterThan(0);
   expect(question!.previousElementSibling?.textContent).toContain(
     t("deferred_close.payment_unconfirmed"),
   );
@@ -517,6 +519,28 @@ it.each(["pending", "lost"] as const)(
     expect(tender.shadowRoot!.querySelectorAll("[data-check-pending]")).toHaveLength(
       reply === "lost" ? 2 : 1,
     );
+    const rows = tender.shadowRoot!.querySelectorAll(".payment");
+    expect(rows).toHaveLength(reply === "lost" ? 2 : 1);
+    for (const row of rows) {
+      expect(row.querySelector("[data-check-pending]")).not.toBeNull();
+      expect(row.textContent).toContain(t("card.payment_unconfirmed"));
+    }
+    expect(rows[rows.length - 1]!.textContent).toContain(
+      formatMoney(decimal(reply === "lost" ? "40.52" : "60.52"), currentLocale()),
+    );
+    if (reply === "pending") {
+      tender.directBalance = {
+        ...balance,
+        reserved: "60.52",
+        outstanding: "0.00",
+        payments: [
+          ...balance.payments,
+          cardPaymentOf({ state: "pending", applied: "60.52", submissionId: charges[0]! }),
+        ],
+      };
+      await tender.updateComplete;
+      expect(tender.shadowRoot!.querySelectorAll(".payment")).toHaveLength(1);
+    }
     expect(button(".retry")).toBeNull();
     expect(button(".card-outcome [data-check-pending]")?.textContent?.trim()).toBe(
       t("bill_pay.recheck"),

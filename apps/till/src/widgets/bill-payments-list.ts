@@ -1,3 +1,4 @@
+import { formMessage } from "@waitron/ui";
 import { captureText } from "./page-toasts.js";
 import { html, nothing, type TemplateResult } from "lit";
 import { compareDecimal, decimal, formatAbsoluteDate, formatMoney } from "@waitron/shared";
@@ -158,10 +159,28 @@ export function separateRow(pay: TillBillPayDialog) {
 export function pendingRows(
   host: Pick<PaymentsListHost, "balance" | "checkPending" | "busy">,
   checkedElsewhere?: string,
+  timeout?: Pick<BillPaymentView, "submissionId" | "applied" | "tip">,
 ) {
   const { balance, checkPending } = host;
   if (!balance || !checkPending) return nothing;
-  const rows = balance.payments.flatMap((payment, index) =>
+  const payments = [...balance.payments];
+  if (timeout && !payments.some((p) => p.submissionId === timeout.submissionId)) {
+    payments.push({
+      ...timeout,
+      id: timeout.submissionId,
+      method: "card",
+      entry: "reader",
+      state: "pending",
+      kind: "contribution",
+      shareOf: null,
+      tendered: null,
+      change: null,
+      refunds: [],
+      createdAt: "",
+      receivedAt: null,
+    });
+  }
+  const rows = payments.flatMap((payment, index) =>
     payment.state === "pending" && payment.entry === "reader"
       ? [
           paymentRow(
@@ -170,6 +189,8 @@ export function pendingRows(
             index + 1,
             balance.status,
             false,
+            undefined,
+            timeout?.submissionId,
           ),
         ]
       : [],
@@ -213,6 +234,7 @@ function paymentRow(
   status: BillBalance["status"],
   choosingRefund: boolean,
   bill?: string,
+  timeout?: string,
 ): TemplateResult {
   const REFUNDS: Record<BillPaymentView["refunds"][number]["state"], StringKey> = {
     completed: "bill_pay.refunded",
@@ -227,7 +249,10 @@ function paymentRow(
     payment.state === "pending" || payment.state === "declined" || payment.state === "failed"
       ? `${t("bill_pay.amount")} ${money(moneyPlus(payment.applied, payment.tip))}`
       : `${t("bill_pay.applied")} ${money(payment.left ?? payment.applied)} · ${t("bill_pay.tip")} ${money(payment.tipLeft ?? payment.tip)}`;
-  return html`<li class="payment" data-payment=${payment.id}>
+  return html`<li
+    class=${payment.submissionId === timeout ? "payment card-outcome" : "payment"}
+    data-payment=${payment.id}
+  >
     <div class="payment-text">
       ${outsideCardSummary(payment)}
       ${payment.externalRef ? html`<p>${t("tender.operation_number")} ${payment.externalRef}</p>` : nothing}
@@ -258,6 +283,7 @@ function paymentRow(
       <p>
         ${bill ? html`<span class="nowrap">${bill} ·</span> <span class="nowrap">${amounts}</span>` : amounts}
       </p>
+      ${timeout ? formMessage(t("card.payment_unconfirmed")) : nothing}
       ${
         payment.givenBack !== undefined &&
         compareDecimal(decimal(payment.givenBack), decimal("0")) > 0

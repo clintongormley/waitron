@@ -146,7 +146,7 @@ export function paymentTaken(
 export function pendingCheck(check: PayTaken["check"], busy = false, buttonClass?: string) {
   if (!check) return nothing;
   return html`<wt-button
-    variant="secondary"
+    variant=${buttonClass ? "primary" : "secondary"}
     class=${buttonClass ?? nothing}
     data-check-pending
     .disabled=${busy}

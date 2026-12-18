@@ -1,12 +1,12 @@
 import { html, nothing, type TemplateResult } from "lit";
 import { compareDecimal, decimal } from "@waitron/shared";
 import { formMessage } from "@waitron/ui";
-import type { BillBalance } from "../api/payments-api.js";
+import type { BillBalance, BillPaymentView } from "../api/payments-api.js";
 import { t } from "../i18n/t.js";
 import { reservedOf } from "../state/bill-state.js";
 import { secondCardQuestion } from "./card-waiting.js";
 import { pendingRows } from "./bill-payments-list.js";
-import { paymentTaken, pendingCheck } from "./payment-taken.js";
+import { paymentTaken } from "./payment-taken.js";
 import type { TillTenderPay } from "./tender-pay.js";
 
 export class TenderPayPending {
@@ -88,17 +88,19 @@ export class TenderPayPending {
     );
   }
 
-  timeout(submission: string, close: () => void) {
+  timeout(attempt: Pick<BillPaymentView, "submissionId" | "applied" | "tip">, close: () => void) {
     const cancel = () => {
       void this.host.readOwed?.(this.host.store.id).catch(() => undefined);
       close();
     };
+    const { directBalance: balance, busy } = this.host;
+    const checkPending = (id: string) =>
+      this.check(id, id === attempt.submissionId ? close : undefined);
     return html`<wt-foot-button-bar class="direct-foot">
       <div slot="message">
-        ${this.#rows(submission)}${formMessage(t("card.payment_unconfirmed"))}
+        ${pendingRows({ balance: balance ?? null, checkPending, busy }, undefined, attempt)}
       </div>
-      <div class="actions card-outcome">
-        ${pendingCheck(() => this.check(submission, close), this.host.busy)}
+      <div class="actions">
         <wt-button class="switch-tender" variant="secondary" @click=${cancel}
           >${t("card.cancel")}</wt-button
         >
@@ -115,7 +117,7 @@ export class TenderPayPending {
       };
       return html`<wt-foot-button-bar class="direct-foot"
         ><div slot="message">
-          ${formMessage(t("deferred_close.payment_unconfirmed"))}
+          ${this.#rows()} ${formMessage(t("deferred_close.payment_unconfirmed"))}
           ${secondCardQuestion(this.host.busy, back, () => {
             back();
             ask.take();

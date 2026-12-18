@@ -1,3 +1,4 @@
+import { quietTipBreakdown } from "./quiet-pay.js";
 import { html, nothing, type TemplateResult } from "lit";
 import { live } from "lit/directives/live.js";
 import { submitOnEnter } from "@waitron/ui";
@@ -113,6 +114,7 @@ export class TenderPayCard {
 
   #startCard(): void {
     this.#options.readOwedThen(() => {
+      if (this.#options.host.directBalance) this.#options.tipEntry = "";
       this.#options.refEntry = "";
       this.#options.outside = {};
       this.#options.setTipTyped(false);
@@ -398,13 +400,32 @@ export class TenderPayCard {
     `;
   }
 
+  #tipVisit?: number;
+
   renderCardExtras() {
     const { host } = this.#options;
     if (host.cardProvider === "none") return nothing;
+    const enter =
+      host.directBalance && !this.#options.tipEntry && this.#tipVisit !== host.store.loadGeneration;
     return html`
       <div class="card-extras">
         ${this.#renderReaderControl()}
-        ${host.pending.fullyHeld ? nothing : this.#renderTip(".pay-card", () => false, !!host.directBalance)}
+        ${
+          host.pending.fullyHeld
+            ? nothing
+            : enter
+              ? quietTipBreakdown({
+                  showTip: host.tipsEnabled,
+                  amount: "",
+                  busy: host.busy,
+                  expanded: false,
+                  edit: () => {
+                    this.#tipVisit = host.store.loadGeneration;
+                    host.requestUpdate();
+                  },
+                })
+              : this.#renderTip(".pay-card", () => false, !!host.directBalance)
+        }
       </div>
     `;
   }
@@ -456,9 +477,16 @@ export class TenderPayCard {
     const orderId = host.store.id;
     const reason =
       host.cardOutcome?.outcome === "declined" ? host.cardOutcome.failureReason : undefined;
-    const submission = host.cardRetryDetail?.submissionId;
-    if (submission && host.cardOutcome?.outcome === "timeout")
-      return host.pending.timeout(submission, this.#options.requestCancel);
+    const detail = host.cardRetryDetail;
+    if (
+      detail?.submissionId &&
+      detail.owed !== undefined &&
+      host.cardOutcome?.outcome === "timeout"
+    )
+      return host.pending.timeout(
+        { submissionId: detail.submissionId, applied: detail.owed, tip: detail.tip ?? "0" },
+        this.#options.requestCancel,
+      );
     const keepCard = KEEP_CARD_REASONS.has(reason ?? "");
     const message = host.cardOutcome?.noPaymentTaken
       ? t("bill_pay.no_payment_taken")

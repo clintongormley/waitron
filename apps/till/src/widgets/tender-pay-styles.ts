@@ -32,10 +32,12 @@ export const tenderPayStyles = css`
     border-block-start: var(--wt-field-line-width) solid var(--wt-color-border);
   }
 
+  .direct-foot till-numeric-pad,
   .direct-card till-numeric-pad {
     max-inline-size: none;
     margin-block-end: var(--wt-space-3);
   }
+  .direct-foot wt-price-input.tip-input,
   .direct-card wt-price-input.tip-input {
     margin-block-end: 0;
   }
