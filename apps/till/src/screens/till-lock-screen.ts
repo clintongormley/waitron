@@ -799,7 +799,7 @@ export class TillLockScreen extends LitElement {
         return this.#noBoxCausedFailure()
           ? html`<div class="first-content-read">${listReadShapes()}</div>`
           : failedReadPanel(
-              this.retryBoot ? t("boot.error") + " " + t(this.errorKey) : t(this.errorKey),
+              this.retryBoot ? t("boot.error") + "\n" + t(this.errorKey) : t(this.errorKey),
               () => {
                 this.retryBoot?.();
                 return this.#retryStaff();

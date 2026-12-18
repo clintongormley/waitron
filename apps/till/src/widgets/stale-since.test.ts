@@ -38,9 +38,9 @@ describe("till-stale-since", () => {
 
   it("changes the count exactly at each minute after `since`", async () => {
     const { el } = await mountWidget<TillStaleSince>("till-stale-since", { since: new Date() });
-    expect(text(el)).toBe("No updates since 10:19, 0 min ago");
+    expect(text(el)).toBe("No updates since 10:19, just now");
     await pass(el, 59_999);
-    expect(text(el)).toBe("No updates since 10:19, 0 min ago");
+    expect(text(el)).toBe("No updates since 10:19, just now");
     await pass(el, 1);
     expect(text(el)).toBe("No updates since 10:19, 1 min ago");
     await pass(el, 59_999);
@@ -91,9 +91,9 @@ describe("till-stale-since", () => {
     const { el } = await mountWidget<TillStaleSince>("till-stale-since", {
       since: new Date(2026, 7, 17, 10, 20, 0),
     });
-    expect(text(el)).toBe("No updates since 10:20, 0 min ago");
+    expect(text(el)).toBe("No updates since 10:20, just now");
     await pass(el, 69_999);
-    expect(text(el)).toBe("No updates since 10:20, 0 min ago");
+    expect(text(el)).toBe("No updates since 10:20, just now");
     await pass(el, 1);
     expect(text(el)).toBe("No updates since 10:20, 1 min ago");
   });
@@ -104,7 +104,7 @@ describe("till-stale-since", () => {
     expect(text(el)).toBe("No updates since 10:19, 1 min ago");
     el.since = new Date();
     await flush(el);
-    expect(text(el)).toBe("No updates since 10:21, 0 min ago");
+    expect(text(el)).toBe("No updates since 10:21, just now");
     expect(vi.getTimerCount()).toBe(1);
     await pass(el, 60_000);
     expect(text(el)).toBe("No updates since 10:21, 1 min ago");
@@ -143,7 +143,7 @@ describe("till-stale-since", () => {
   it("speaks Spanish under the Spanish locale", async () => {
     setLocale("es-ES");
     const { el } = await mountWidget<TillStaleSince>("till-stale-since", { since: new Date() });
-    expect(text(el)).toBe("Sin actualizaciones desde las 10:19, hace 0 min");
+    expect(text(el)).toBe("Sin actualizaciones desde las 10:19, ahora");
     await pass(el, 60_000);
     expect(text(el)).toBe("Sin actualizaciones desde las 10:19, hace 1 min");
     await pass(el, 60_000);

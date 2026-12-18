@@ -51,7 +51,7 @@ function deepText(root: Node): string {
     for (const child of Array.from(node.childNodes)) walk(child);
   };
   walk(root);
-  return parts.join(" ").replace(/\s+/g, " ");
+  return parts.join(" ").replace(/[ \t\r\n]+/g, " ");
 }
 
 function occurrences(haystack: string, needle: string): number {

@@ -950,7 +950,7 @@ export const en = {
   "manager_pin.refused": "You can't set this person's PIN.",
   "login.loading": "Loading…",
   "login.no_staff": "No staff available",
-  "login.load_failed": "Staff could not be loaded.",
+  "login.load_failed": "Staff could not be\u00a0loaded.",
   "login.kitchen_unavailable": "The kitchen screen could not be loaded.",
   "login.error": "Could not log in.",
   // `{n}` is substituted at the call site; `t()` does not interpolate.
@@ -1193,6 +1193,7 @@ export const en = {
   // `{time}` and `{ago}` are substituted at the call site, `{n}` by `countText`; `t()` does not
   // interpolate.
   "station.stale": "No updates since {time}, {ago}",
+  "station.just_now": "just now",
   // Device join. `{number}` is substituted at the call site. A refused knock's error code resolves
   // through `i18n/codes.ts`, not a key here.
   "device.join_name_title": "Set up this device",
@@ -4060,7 +4061,7 @@ export const es: Record<StringKey, string> = {
   "manager_pin.refused": "No puedes poner el PIN de esta persona.",
   "login.loading": "Cargando…",
   "login.no_staff": "No hay personal disponible",
-  "login.load_failed": "No se pudo cargar el personal.",
+  "login.load_failed": "No se pudo cargar el\u00a0personal.",
   "login.kitchen_unavailable": "No se pudo cargar la pantalla de cocina.",
   "login.error": "No se pudo iniciar sesión.",
   "login.throttled": "{n} s",
@@ -4294,6 +4295,7 @@ export const es: Record<StringKey, string> = {
   "station.notice.acknowledge": "Entendido",
   "station.acknowledge_error": "No se ha podido quitar el aviso.",
   "station.stale": "Sin actualizaciones desde las {time}, {ago}",
+  "station.just_now": "ahora",
   "device.join_name_title": "Configurar este dispositivo",
   "device.join_name_hint":
     "Ponle un nombre que el personal reconozca y pulsa Solicitar emparejamiento.",

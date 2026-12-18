@@ -2628,11 +2628,30 @@ describe("the staff chooser and the PIN screen share one frame", () => {
       retryBoot: vi.fn(),
     });
     const panel = () => rect(el, "[data-first-read-failed]");
+    const checkRetry = () =>
+      expect
+        .soft(rect(el, "[data-first-read-retry]").left)
+        .toBeGreaterThanOrEqual(rect(el, "[data-danger-title]").right);
+    await document.fonts.ready;
+    checkRetry();
     expect.soft(rect(el, "[data-person]").top - panel().bottom).toBeGreaterThanOrEqual(12);
     click(el, "[data-person]");
     await flush(el);
     expect(panel().bottom).toBeLessThanOrEqual(rect(el, ".pin-notices").bottom);
     expect(panel().bottom).toBeLessThanOrEqual((await keyRect(el)).top);
+    await page.viewport(1024, 768);
+    await frame();
+    checkRetry();
+  });
+
+  it("starts each failed read on its own line with one retry", async () => {
+    const el = await mountInShell([], {
+      api: stubApi({ listStaff: vi.fn().mockRejectedValue({ code: "server.internal" }) }),
+      bootFailed: true,
+      retryBoot: vi.fn(),
+    });
+    const title = el.shadowRoot!.querySelector<HTMLElement>("[data-danger-title]")!;
+    expect(title.innerText).toBe([t("boot.error"), t("login.load_failed")].join("\n"));
   });
 
   for (const [w, h] of [

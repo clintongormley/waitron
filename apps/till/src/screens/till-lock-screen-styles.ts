@@ -229,6 +229,12 @@ export const tillLockScreenStyles = css`
     gap: var(--wt-space-2);
   }
 
+  :is(.chooser-screen, .pin-notices) > .first-read-notice.inline > [data-danger-title] {
+    flex-basis: min-content;
+    white-space: pre-line;
+    text-wrap: balance;
+  }
+
   [data-first-read-failed] + .roster {
     margin-block-start: var(--wt-space-4);
   }
