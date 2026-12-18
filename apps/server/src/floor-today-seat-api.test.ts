@@ -4,7 +4,7 @@ import { testTradingAdmission } from "./testing/trading-admission.js";
 import { Hono } from "hono";
 import { bookings } from "@waitron/bookings";
 import { and, eq, isNull } from "drizzle-orm";
-import { beforeAll, describe, expect, it } from "vitest";
+import { beforeAll, describe, expect, it, vi } from "vitest";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { seedDevice } from "@waitron/db/testing/seed.js";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
@@ -42,6 +42,7 @@ import "./errors.js";
 
 let v: PartyVenue;
 let app: Hono;
+const log = vi.fn();
 let cookie: string;
 let operatorId: string;
 
@@ -75,7 +76,7 @@ function mountedApi(floorAnnotators = enabledFloorAnnotators(ALL_MODULES)): Hono
       secureCookies: false,
       venueLocale: v.cfg.locale,
     },
-    () => {},
+    log,
   );
   return mounted;
 }
@@ -540,6 +541,7 @@ it("names a booking on a live member once and checks the other selected table", 
   const label = async (tableId: string) =>
     (await inTx(v, (tx) => tx.select().from(diningTables).where(eq(diningTables.id, tableId))))[0]!
       .label;
+  log.mockClear();
   const answer = await app.request(`/api/tables/${b}/seat-booking?withTableIds=${c}`, {
     headers: { cookie },
   });
@@ -558,6 +560,21 @@ it("names a booking on a live member once and checks the other selected table", 
   expect(
     await (await app.request("/api/tables/state", { headers: { cookie } })).text(),
   ).not.toContain("Garcia");
+  expect(JSON.stringify(log.mock.calls)).not.toContain("Garcia");
+});
+
+it("withholds the whole selection when a second table is taken off or in another room", async () => {
+  const { a, b } = await threeTables();
+  const { c } = await threeTables();
+  await book(a);
+  await takeOff(b);
+  for (const other of [b, c]) {
+    const answer = await app.request(`/api/tables/${a}/seat-booking?withTableIds=${other}`, {
+      headers: { cookie },
+    });
+    expect(answer.status).toBe(200);
+    expect(await answer.json()).toBeNull();
+  }
 });
 
 it("reads private booking details only on opening a free table's seating screen", async () => {

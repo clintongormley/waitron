@@ -25,9 +25,7 @@ export async function readSeatBooking(
   { table: { id }, withTableIds }: FloorSeating,
 ) {
   try {
-    const data = withTableIds
-      ? await api?.getSeatBooking(id, withTableIds)
-      : await api?.getSeatBooking(id);
+    const data = await api?.getSeatBooking(id, withTableIds ?? []);
     return data ?? { booking: null, warnings: [] };
   } catch {
     return { booking: null, failed: true };

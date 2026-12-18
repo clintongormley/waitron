@@ -4793,7 +4793,7 @@ export const es: Record<StringKey, string> = {
   "seat.assigned_table": "Mesa {tableLabel}",
   "seat.booking_warning":
     "La reserva de «{guestName}» empieza en la mesa {tableLabel} a las {time}.",
-  "seat.bookings_failed": "No se han podido cargar las reservas.",
+  "seat.bookings_failed": "No se pudieron cargar las reservas.",
   "seat.booked_for": "Reserva a las {time}",
   "seat.booking_guests_one": "1\u00a0comensal",
   "seat.booking_guests_many": "{n}\u00a0comensales",

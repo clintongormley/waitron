@@ -324,7 +324,7 @@ describe("till-app: seating a party", () => {
     expect(getSeatBooking).not.toHaveBeenCalled();
     screen.shadowRoot!.querySelector<HTMLElement>('[data-table="t9"]')!.click();
     await flush(el);
-    expect(getSeatBooking).toHaveBeenCalledWith("t9");
+    expect(getSeatBooking).toHaveBeenCalledWith("t9", []);
     expect(
       screen.shadowRoot!.querySelector("till-seat-dialog")!.renderRoot.querySelector("wt-card")
         ?.textContent,
@@ -396,6 +396,15 @@ describe("till-app: seating a party", () => {
     expect(reopened.renderRoot.querySelector("[data-seat-confirm]")?.hasAttribute("disabled")).toBe(
       false,
     );
+    getSeatBooking.mockResolvedValueOnce({
+      booking: { ...booking, tableLabel: "9" },
+      warnings: [],
+    });
+    await userEvent.click(
+      reopened.renderRoot.querySelector<HTMLElement>("[data-first-read-retry]")!,
+    );
+    await flush(el);
+    expect(reopened.renderRoot.querySelector("wt-card")?.textContent).toContain("Garcia");
   });
 
   it("leaves a closed-zone table free on Escape and seats it only after confirmation", async () => {
