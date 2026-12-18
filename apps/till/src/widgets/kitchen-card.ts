@@ -120,18 +120,20 @@ export const kitchenCardStyles = [
       gap: var(--wt-space-2);
       background: var(--wt-color-notice-danger-tint);
       color: var(--wt-color-danger);
-      padding: var(--wt-space-2) var(--wt-space-3);
+      padding: calc(var(--wt-space-2) + var(--wt-space-1) / 2) var(--card-inset);
+      border-bottom: 1px solid var(--wt-color-border);
+      line-height: 1.35;
       font-size: var(--wt-font-size-kitchen-detail);
       font-weight: var(--wt-font-weight-bold);
       overflow-wrap: anywhere;
     }
     .table-allergy svg {
       flex: none;
-      width: 1.2em;
-      height: 1.2em;
+      width: calc(1.2 * var(--wt-font-size-kitchen-detail));
+      height: calc(1.2 * var(--wt-font-size-kitchen-detail));
     }
     .table-allergy p {
-      margin: 0;
+      margin-block: 0;
     }
     .ticket {
       --card-edge: var(--wt-color-border);

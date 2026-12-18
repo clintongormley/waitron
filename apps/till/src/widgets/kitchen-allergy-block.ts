@@ -103,10 +103,21 @@ function allergyList(allergens: AllergenMap, language: ReturnType<typeof allergy
 export function tableAllergyBand(guests?: HeldAllergies) {
   if (!guests?.length) return nothing;
   const language = allergyLanguage();
+  const heading = t("kitchen_allergy.table", language);
+  const lines = guests.map(({ who, allergens }) =>
+    fill(t("allergy.guest_line", language), {
+      who,
+      list: allergyList(allergens, language).toLocaleLowerCase(language),
+    }),
+  );
   return html`<div class="table-allergy">
     ${dangerIcon("warning")}
     <div>
-      ${guests.map(({ who, allergens }) => html`<p>${t("kitchen_allergy.table", language)} · ${fill(t("allergy.guest_line", language), { who, list: allergyList(allergens, language).toLocaleLowerCase(language) })}</p>`)}
+      ${
+        lines.length === 1
+          ? html`<p>${heading} · ${lines[0]}</p>`
+          : html`${heading}${lines.map((line) => html`<p class="kitchen-allergy-guest">${line}</p>`)}`
+      }
     </div>
   </div>`;
 }

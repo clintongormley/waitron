@@ -210,7 +210,9 @@ it.each(["light", "dark"])(
     expect(getComputedStyle(band).backgroundColor).toBe(
       tokenColour(root, "--wt-color-notice-danger-tint"),
     );
-    expect(band?.textContent).toContain("Table allergy · May: milk, eggs");
+    expect.soft(band.textContent?.match(/Table allergy/g)).toHaveLength(1);
+    expect.soft(getComputedStyle(band).borderBottomWidth).toBe("1px");
+    expect(band.textContent).toContain("May: milk, eggs");
     expect(band.querySelectorAll("p")).toHaveLength(2);
     expect(band.scrollWidth).toBeLessThanOrEqual(band.clientWidth);
     expect(band.getBoundingClientRect().bottom).toBeLessThanOrEqual(

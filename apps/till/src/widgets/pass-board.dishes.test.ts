@@ -530,7 +530,7 @@ describe("A773 pass board widget: dishes", () => {
     );
     const bands = el.shadowRoot!.querySelectorAll(".table-allergy");
     expect(bands).toHaveLength(1);
-    expect(bands[0]!.textContent).toContain("May: milk");
+    expect(bands[0]!.textContent).toContain("Table allergy · May: milk");
   });
 
   it("keeps a held reference dish muted and separates it with a solid hairline", async () => {
