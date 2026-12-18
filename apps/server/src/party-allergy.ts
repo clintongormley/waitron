@@ -1,4 +1,4 @@
-import { draftDishUnit, pricedDishUnit, readStaffDishUnits } from "./staff-unit-names.js";
+import { draftDishUnits, pricedDishUnit, readStaffDishUnits } from "./staff-unit-names.js";
 import { and, eq, inArray } from "drizzle-orm";
 import {
   parties,
@@ -186,6 +186,7 @@ async function readAllergyState(tx: Transaction, requestedPartyId: string) {
     sentAt: storedById.get(row.lineId)!.sentAt,
     offeredBefore: true,
   }));
+  const draftDishUnit = draftLines.length ? await draftDishUnits(tx) : undefined;
   for (const draft of drafts) {
     for (const line of draft.lines) {
       const offers = offersOf(line);
@@ -202,7 +203,7 @@ async function readAllergyState(tx: Transaction, requestedPartyId: string) {
           variantName: variant?.name ?? null,
         }),
         quantity: line.quantity,
-        ...draftDishUnit(variant?.unit ?? offer?.unit),
+        ...draftDishUnit?.(offer?.unit),
         allergens: declared(
           draftDishId(line.id),
           (line.variantId === null ? offer : variant)?.allergens,

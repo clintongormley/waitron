@@ -1109,6 +1109,7 @@ describe("paying a pay-first order, or an open counter order in a zone that send
       if (sends) {
         expect(answer.deadEnds).toHaveLength(1);
         expect(answer.deadEnds).toMatchObject([{ key: "0", name: made.name, why: "switched_off" }]);
+        expect(answer.deadEnds[0]).not.toHaveProperty("unitName");
       } else {
         expect(answer.deadEnds).toEqual([]);
       }
@@ -1175,7 +1176,9 @@ describe("paying a pay-first order, or an open counter order in a zone that send
         },
       ],
     });
-    expect(await response.json()).toMatchObject({
+    const body = await response.json();
+    expect(body.allergy.dishes[1]).not.toHaveProperty("unitName");
+    expect(body).toMatchObject({
       allergy: {
         dishes: [
           { line: { lineIndex: 0 }, name: "Special", allergens: null },

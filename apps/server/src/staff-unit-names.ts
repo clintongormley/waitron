@@ -1,9 +1,9 @@
 import { takesExtras, type ExtrasUnit } from "@waitron/menu/src/unit-extras.js";
 import { and, eq, inArray, isNotNull, sql } from "drizzle-orm";
 import { units, workingOrderLines, type Transaction } from "@waitron/db";
-import { readSavedContentLanguages } from "@waitron/menu";
+import { readContentLanguages, readSavedContentLanguages } from "@waitron/menu";
 import { unitPresentation } from "@waitron/menu/src/unit-presentation.js";
-import { resolveEnabledContentText } from "@waitron/shared";
+import { FALLBACK_LOCALE, resolveEnabledContentText } from "@waitron/shared";
 
 type Words = Record<string, string>;
 
@@ -78,9 +78,21 @@ export function staffDishUnit(line: StaffLine | typeof workingOrderLines.$inferI
     : (line.unitName ?? null);
 }
 
-export function draftDishUnit(unit: (ExtrasUnit & { abbreviation: Words }) | null | undefined) {
-  if (!unit || takesExtras(unit)) return {};
-  return { unitName: unit.abbreviation };
+type DraftUnit = ExtrasUnit & Parameters<typeof unitPresentation>[0];
+
+export async function draftDishUnits(tx: Transaction) {
+  const config = await readContentLanguages(tx, FALLBACK_LOCALE);
+  return (unit: DraftUnit | null | undefined) => {
+    if (!unit || takesExtras(unit)) return {};
+    return {
+      unitName: Object.fromEntries(
+        config.languages.map((language) => [
+          language,
+          unitPresentation(unit, language, config).abbreviation,
+        ]),
+      ),
+    };
+  };
 }
 
 export function pricedDishUnit(line: Parameters<typeof staffDishUnit>[0]) {

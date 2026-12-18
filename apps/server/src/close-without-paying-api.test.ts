@@ -1,3 +1,10 @@
+import {
+  createProduct,
+  createUnit,
+  setProductVariants,
+  createMenu,
+  addProductToMenu,
+} from "@waitron/menu";
 import { asc, eq, or, sql } from "drizzle-orm";
 import { Hono } from "hono";
 import { beforeAll, describe, expect, it, onTestFinished, vi } from "vitest";
@@ -22,8 +29,6 @@ import {
   sales,
   ticketItems,
   unpaidDepartures,
-  products,
-  units,
   workingOrderLines,
   workingOrders,
 } from "@waitron/db";
@@ -2362,21 +2367,67 @@ describe("closing it", () => {
       expect(await cancellationsOf(bill)).toEqual([]);
     });
 
-    it("shows a saved draft's measure", async () => {
+    it("shows the parent measure on a saved variant and falls back to staff words", async () => {
       const bill = await soupServed(["Soup"]);
       const waiter = await holding("sale.void");
-      await leaveUnsent(bill, "Hake", waiter);
-      const [fish] = await venue.db.select().from(products).where(eq(products.name, "Hake"));
-      const [kg] = await venue.db.select().from(units).where(eq(units.seedKey, "kg"));
-      onTestFinished(async () => {
-        await venue.db
-          .update(products)
-          .set({ unitId: fish!.unitId })
-          .where(eq(products.id, fish!.id));
+      await inTx(venue, async (tx) => {
+        const unit = await createUnit(
+          tx,
+          {
+            staffName: "Pint",
+            staffAbbreviation: "pt",
+            name: {},
+            abbreviation: {},
+            precision: 2,
+            measure: true,
+          },
+          "es",
+        );
+        const make = (name: string) =>
+          createProduct(tx, {
+            categoryId: null,
+            name,
+            customerName: { es: name + " customer" },
+            kitchenName: name + " kitchen",
+            unitId: unit.id,
+            unitPrice: "4.00",
+          });
+        const beer = await make("Draft beer");
+        const cider = await make("Dry cider");
+        const [variant] = await setProductVariants(
+          tx,
+          beer.id,
+          [
+            {
+              name: "Pale",
+              customerName: { es: "Pale beer" },
+              kitchenName: "PALE",
+              image: null,
+              unitPrice: "4.00",
+              available: true,
+            },
+          ],
+          "es",
+        );
+        const { id: menuId } = await createMenu(tx, { name: "Draught drinks" });
+        const beerItem = await addProductToMenu(tx, { menuId, productId: beer.id });
+        const ciderItem = await addProductToMenu(tx, { menuId, productId: cider.id });
+        await saveDraftForTest(tx, bill.partyId, waiter, {
+          billId: bill.tabId,
+          draftId: null,
+          revision: 0,
+          lines: [
+            { menuItemId: beerItem.id, variantId: variant!.id, quantity: "0.5" },
+            { menuItemId: ciderItem.id, quantity: "1" },
+          ],
+        });
       });
-      await venue.db.update(products).set({ unitId: kg!.id }).where(eq(products.id, fish!.id));
-      expect(await read(bill, await signedIn(waiter))).toMatchObject({
-        held: { dishes: [{ name: "Hake", unitName: { es: "kg" } }] },
+      const { held } = await read(bill, await signedIn(waiter));
+      expect(held).toMatchObject({
+        dishes: [
+          { name: "Draft beer (Pale)", unitName: { es: "pt" } },
+          { name: "Dry cider", unitName: { es: "pt" } },
+        ],
       });
     });
 

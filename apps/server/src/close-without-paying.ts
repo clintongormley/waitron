@@ -1,4 +1,4 @@
-import { draftDishUnit, readStaffDishUnits, staffUnitColumns } from "./staff-unit-names.js";
+import { draftDishUnits, readStaffDishUnits, staffUnitColumns } from "./staff-unit-names.js";
 import { and, eq, inArray } from "drizzle-orm";
 import {
   BILL_CANCELLED_REASON,
@@ -661,6 +661,7 @@ async function savedDishes(tx: Transaction, billId: string): Promise<CloseDish[]
   const draft = await readDraftRound(tx, open.partyId, billId);
   const lines = (draft?.lines ?? []).map(({ pricing }) => pricing);
   if (lines.length === 0) return [];
+  const draftDishUnit = await draftDishUnits(tx);
   const offers = new Map(
     (
       await tx
@@ -677,9 +678,8 @@ async function savedDishes(tx: Transaction, billId: string): Promise<CloseDish[]
       ? []
       : (
           await tx
-            .select({ id: products.id, name: products.name, unit: units })
+            .select({ id: products.id, name: products.name })
             .from(products)
-            .leftJoin(units, eq(units.id, products.unitId))
             .where(inArray(products.id, variantIds))
         ).map((row) => [row.id, row]),
   );
@@ -689,10 +689,7 @@ async function savedDishes(tx: Transaction, billId: string): Promise<CloseDish[]
       name: offers.get(line.menuItemId)!.name,
       variantName: line.variantId === undefined ? null : variants.get(line.variantId)!.name,
     }),
-    ...draftDishUnit(
-      (line.variantId === undefined ? offers.get(line.menuItemId) : variants.get(line.variantId))
-        ?.unit,
-    ),
+    ...draftDishUnit(offers.get(line.menuItemId)!.unit),
     quantity: thousandthsToDecimal(decimalToThousandths(decimal(line.quantity))),
     amount: null,
     chargeKept: false,
