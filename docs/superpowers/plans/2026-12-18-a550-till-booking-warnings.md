@@ -16,21 +16,25 @@ Searched `apps` and `packages` for `floorBookingWarnings`, `floorBookingWindows`
 - Keep Till’s `widgets/seat-dialog.ts` card and footer, `screens/till-floor-map-panel.ts` banner and `widgets/floor-zone-menu.ts` Reset dialog. Reuse `packages/ui/src/components/wt-{full-screen-panel,card,foot-button-bar,dialog,form-actions,button,notice}.ts` with persistent warnings. On failure use `widgets/first-read-notice.ts` with “Bookings could not be loaded.”, Try again and the original actions still available.
 - Use Bookings’ local `HH:MM` (DESIGN, 7 Dec). Follow Dashboard’s table and group wording in Till’s four languages via `i18n/{strings,strings/floor}.ts` and `i18n/t.ts`’s `fill`. Leave Dashboard’s catalogue alone.
 
-## Two independently usable slices
+## Three independently usable slices
 
 Run each named case red, implement, then rerun the file with `pnpm --filter @waitron/<package> exec vitest run src/<file>`.
 
 **1. Seat (140–190 product lines, 80–120 test lines)**
 
 - [ ] In `packages/venue-service/src/floor-layout-due{.db.test,}.ts` reuse service runs and local times independently of layout sets. Test “no plan, current service plus next service at +30 minutes, excludes +31”. Keep 30 minutes’ grace, overnight and repeated-hour handling and business-day end without periods.
-- [ ] Extend the private `seat-booking` read in `till-table-routes.ts` and `api/{floor-api,client.test}.ts` to return the card and active warnings together. Check every selected table and live member with `checkZones` and room membership. In `floor-today-seat-api.test.ts` test “4 joined to 6 names 4 once”, disabled Bookings, unchanged assignments and no names in polls or logs. Keep the assigned group label for a booked group.
+- [ ] Extract the booking lookup from server `floor-today-edits.ts`’s `refuseBooked` for Take off, Seat and Update/Reset. Take off keeps its window and already refuses a booked table, so needs no warning. Extend the private `seat-booking` read in `till-table-routes.ts` and `api/{floor-api,client.test}.ts` to return the card and active warnings together. Check every selected table and live member with `checkZones` and room membership. In `floor-today-seat-api.test.ts` test “4 joined to 6 names 4 once”, disabled Bookings, unchanged assignments and no names in polls or logs. Keep the assigned group label for a booked group.
 - [ ] In `screens/{floor-seating,till-floor-table-dialogs}.ts` wait for that read including `withTableIds`. In `till-app-parties.test.ts` and `screens/till-floor-screen.today-joins.test.ts` check both fixed tables and **Booking “Garcia” starts on table 4 at 21:30.** before seating. For the matching booking ID put the assigned table on the card instead of repeating it.
 
 **2. Update layout and Reset to plan (150–210 product lines, 80–130 test lines)**
 
-- [ ] Add a private zone warning read in `floor-today-api.ts` and the same till client. Test “Update checks offered Dinner, Reset recorded Lunch” in `floor-today-api.test.ts` using server `floor-layout-due.ts`’s `zoneLayoutsOn` or `recordedOnto`. Export `followersOf` in `floor-plan.ts` to map `planOf`/`layoutTables` to `floor-revision.ts`’s `readRoomPlans`. Compare presence, effective label and group members by physical ID. Ignore position and rotation alone.
-- [ ] In `screens/till-floor-layout-edits.ts` check on opening Reset or tapping Update. Keep one Reset prompt. Mark Update busy and proceed directly only if clear. Otherwise use `openPlanAction` with “Update layout”, Cancel and primary Update. Test “Cancel writes nothing, confirm sends once with original revision” in `till-app-floor-layout.test.ts`.
+- [ ] Add a private zone warning read in `floor-today-api.ts` and the same till client. Test “Update checks offered Dinner, Reset recorded Lunch” in `floor-today-api.test.ts` using server `floor-layout-due.ts`’s `zoneLayoutsOn` or `recordedOnto`. Export `followersOf` in `floor-plan.ts` to map `planOf`/`layoutTables` to `floor-revision.ts`’s `readRoomPlans`. Reuse `affectedTables` with an option to skip position. Compare presence, effective label and group members by physical ID. Ignore position and rotation alone.
+- [ ] In a new `screens/floor-layout-warnings.ts` called by `screens/till-floor-layout-edits.ts`, check on opening Reset or tapping Update. Keep one Reset prompt. Mark Update busy and proceed directly only if clear. Otherwise use `openPlanAction` with “Update layout”, Cancel and primary Update. Test “Cancel writes nothing, confirm sends once with original revision” in `till-app-floor-layout.test.ts`.
 
-**Both** · Test device, take-orders and zone access in `till-device-proof.test.ts` and `till-api.profile-{actions,zones}.test.ts`. Use no-store. Ignore replies after dismissal or staff or room changes. Update server `guide/{en,es}/table-service.md` and narrow then remove A550 in `docs/backlog{,/till}.md`. Standalone Join, Take off and automatic resets gain no warnings. Assignments stay in Bookings.
+**3. Join (25–45 product lines, 15–30 test lines)**
+
+- [ ] After a successful Join in `screens/till-floor-layout-edits.ts`, show the same warnings for the joined tables without another step. Check that the warning follows success in `screens/till-floor-screen.today-joins.test.ts`.
+
+**Access** · For Seat add only the joined member outside permitted zones in `till-api.profile-zones.test.ts`. Only the new layout read adds device, take-orders and zone cases in `till-device-proof.test.ts` and `till-api.profile-{actions,zones}.test.ts`. Use no-store. Ignore replies after dismissal or staff or room changes. Update server `guide/{en,es}/table-service.md` and narrow then remove A550 in `docs/backlog{,/till}.md`. Automatic resets gain no warnings. Assignments stay in Bookings.
 
 For each slice send Lane P uncommitted pictures including failed reads at 390 and 1440 px in English and Spanish, light and dark. Wait for the owner’s picture decision before landing.
