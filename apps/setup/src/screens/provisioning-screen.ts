@@ -1,9 +1,9 @@
 import { LitElement, type TemplateResult, css, html, nothing } from "lit";
 import { customElement, property } from "lit/decorators.js";
-import { baseStyles, pageTitleStyles } from "@waitron/ui";
+import { baseStyles, formMessage, formMessageStyles, pageTitleStyles } from "@waitron/ui";
 import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-spinner.js";
-import { helpLinkStyles, actionsStyles, errorStyles, statusStyles } from "../form-styles.js";
+import { helpLinkStyles, statusStyles } from "../form-styles.js";
 import { dispatchProvisionRequested, dispatchSetupGoto } from "../events.js";
 import { LocaleChangeController } from "../i18n/locale-controller.js";
 import { format, t } from "../i18n/t.js";
@@ -18,8 +18,7 @@ export class SetupProvisioningScreen extends LitElement {
     baseStyles,
     pageTitleStyles,
     statusStyles,
-    errorStyles,
-    actionsStyles,
+    formMessageStyles,
     css`
       :host {
         display: block;
@@ -70,38 +69,34 @@ export class SetupProvisioningScreen extends LitElement {
 
   override render(): TemplateResult {
     if (this.message !== undefined) {
+      const hasAction = this.canReset || this.canRetry || this.reloadLabel !== undefined;
       return html`
         <h1>${t("provisioning.failed_heading")}</h1>
-        <p class="error" role="alert" data-test="error">${this.message}</p>
+        ${hasAction ? nothing : formMessage(this.message)}
         <p>
           <a href="/setup/trust" target="_blank" rel="noopener" data-test="trust-help"
             >${t("provisioning.trust_help_link")}</a
           >
           ${t("provisioning.trust_help_after")}
         </p>
+        ${hasAction ? formMessage(this.message) : nothing}
         ${
           this.canReset
-            ? html`<div class="actions">
-                <wt-button
-                  variant="primary"
-                  data-test="reset"
-                  @click=${() => dispatchSetupGoto(this, "reset")}
-                  >${t("provisioning.reset")}</wt-button
-                >
-              </div>`
+            ? html`<wt-button
+                variant="primary"
+                data-test="reset"
+                @click=${() => dispatchSetupGoto(this, "reset")}
+                >${t("provisioning.reset")}</wt-button
+              > `
             : this.canRetry
-              ? html`<div class="actions">
-                  <wt-button variant="primary" data-test="retry" @click=${() => this.#retry()}
-                    >${t("provisioning.retry")}</wt-button
-                  >
-                </div>`
+              ? html`<wt-button variant="primary" data-test="retry" @click=${() => this.#retry()}
+                  >${t("provisioning.retry")}</wt-button
+                > `
               : this.reloadLabel === undefined
                 ? nothing
-                : html`<div class="actions">
-                    <wt-button variant="primary" data-test="reload" @click=${() => this.reload()}
-                      >${this.reloadLabel}</wt-button
-                    >
-                  </div>`
+                : html`<wt-button variant="primary" data-test="reload" @click=${() => this.reload()}
+                    >${this.reloadLabel}</wt-button
+                  > `
         }
       `;
     }
@@ -116,7 +111,7 @@ export class SetupProvisioningScreen extends LitElement {
       ${this.onboardingIntent ? modePill(this.onboardingIntent, "mode-indicator") : nothing}
       <wt-spinner label=${t("provisioning.busy")}></wt-spinner>
       <p class="status" data-test="status">${t("provisioning.keep_open")}</p>
-    </div>`;
+    </div> `;
   }
 }
 

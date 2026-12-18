@@ -93,6 +93,7 @@ it("where an invalid setup envelope has no revision: no Start again, and the pag
   await settled(app);
   expect(q<WtButton>(app, "start-again")!.disabled).toBe(true);
   expect(refusalWords(app)).toBe(t.wipeUnavailable);
+  expect(app.shadowRoot!.querySelector(".form-message")).toBeNull();
   expect(requests.filter((r) => r.path.endsWith("/start-again/summary"))).toEqual([]);
 });
 
@@ -133,8 +134,16 @@ it("Start again refused at the send with setup-finished: the page says why, and 
   await settled(app);
   expect(q(app, "start-again")).toBeNull();
   expect(q(app, "retire-confirmed")).toBeNull();
+  const refusal = q(app, "start-again-refused")!;
+  expect(refusal.querySelector('.form-message[role="alert"]')?.textContent).toBe(t.setupFinished);
+  expect(refusal.nextElementSibling).toBe(q(app, "reconnect-first"));
+  expect(app.shadowRoot!.activeElement).toBe(refusal);
   expect(shown(app)).not.toContain(t.statusUnreadable);
   expect(shown(app)).not.toContain(shellEn["shell.not_ready"]);
+  await click(app, "reconnect-first");
+  await expect.poll(() => q<WtButton>(app, "start-again")?.disabled).toBe(false);
+  expect(refusalWords(app)).toBeUndefined();
+  expect(startAgainSends(requests)).toHaveLength(1);
 });
 
 it("Start again refused at the send with a cause the page has no words for keeps the confirmation and the generic refusal", async () => {

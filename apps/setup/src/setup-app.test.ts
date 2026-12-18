@@ -42,6 +42,7 @@ import {
   confirmCheckPage,
   fakeFileRestoreApi,
   RESTORABLE_PREVIEW,
+  actionRefusal,
   plain,
 } from "./widgets/test-helpers.js";
 import { MASTER_KEY_FIELD_WORDS } from "@waitron/recovery-pack/src/i18n/master-key-field.js";
@@ -391,7 +392,7 @@ async function bottomOf(host: HTMLElement): Promise<string> {
 /** The stopped-partway message offers the reset in place of support, and nothing else. */
 async function expectAdoptIncompleteWithReset(el: SetupApp): Promise<void> {
   expect(el.shadowRoot!.querySelector("[data-test=screen-connect]")).toBeNull();
-  expect((await screenText(el, "provisioning", "[data-test=error]"))?.replace(/\s+/g, " ")).toBe(
+  expect((await screenText(el, "provisioning", "[data-error]"))?.replace(/\s+/g, " ")).toBe(
     "A previous attempt to join this box to a restaurant stopped partway and left it partly set up. It cannot be finished.",
   );
   const host = await screenHost(el, "provisioning");
@@ -457,9 +458,7 @@ describe("setup-app", () => {
     await flush(el);
     goto(el, "connection");
     await flush(el);
-    expect(
-      (await screenHost(el, "connection")).shadowRoot!.querySelector("[role=alert]"),
-    ).toBeNull();
+    expect(actionRefusal(await screenHost(el, "connection"))).toBeNull();
   });
 
   it.each([true, false])(
@@ -553,11 +552,15 @@ describe("setup-app", () => {
     host.shadowRoot!.querySelector<HTMLElement>("[data-test=continue]")!.click();
     await flush(el);
     expect(el.shadowRoot!.querySelector("[data-test=screen-mode]")).toBeNull();
-    expect((await screenHost(el, "connection")).shadowRoot!.textContent).toContain(
+    expect(actionRefusal(await screenHost(el, "connection"))?.textContent).toContain(
       "could not reach",
     );
-    getStatus.mockResolvedValue({ environment: "preproduction", needs: ["venue"] });
+    const retry = deferred<SetupStatus>();
+    getStatus.mockReturnValue(retry.promise);
     host.shadowRoot!.querySelector<HTMLElement>("[data-test=continue]")!.click();
+    await flush(el);
+    expect(actionRefusal(await screenHost(el, "connection"))).toBeNull();
+    retry.resolve({ provisioned: false, environment: "preproduction", needs: ["venue"] });
     await flush(el);
     expect(el.shadowRoot!.querySelector("[data-test=screen-mode]")).not.toBeNull();
   });
@@ -571,10 +574,8 @@ describe("setup-app", () => {
     );
     await flush(el);
     const host = await screenHost(el, "connection");
-    const body = host.shadowRoot!.textContent!;
-    expect(host.shadowRoot!.querySelector("[role=alert]")?.textContent).toBe(
-      "Setup is unavailable at this address.",
-    );
+    const body = host.shadowRoot!.textContent! + actionRefusal(host)!.textContent!;
+    expect(actionRefusal(host)?.textContent).toBe("Setup is unavailable at this address.");
     expect(body).not.toContain("could not reach");
     expect(body).not.toContain("power");
     expect(host.shadowRoot!.querySelector("[data-test=continue]")).toBeNull();
@@ -589,7 +590,7 @@ describe("setup-app", () => {
     );
     await flush(el);
     const host = await screenHost(el, "connection");
-    const body = host.shadowRoot!.textContent!;
+    const body = host.shadowRoot!.textContent! + actionRefusal(host)!.textContent!;
     expect(body).toContain("could not reach");
     expect(body).not.toContain("Setup is unavailable at this address.");
     expect(host.shadowRoot!.querySelector("[data-test=continue]")).not.toBeNull();
@@ -609,7 +610,7 @@ describe("setup-app", () => {
     );
     await flush(el);
     const host = await screenHost(el, "connection");
-    expect(host.shadowRoot!.textContent).toContain("Setup is unavailable at this address.");
+    expect(actionRefusal(host)!.textContent).toContain("Setup is unavailable at this address.");
     expect(host.shadowRoot!.querySelector("[data-test=continue]")).toBeNull();
 
     // A check that has not answered yet: the previous outcome no longer applies, and the new one is
@@ -620,6 +621,7 @@ describe("setup-app", () => {
 
     const during = await screenHost(el, "connection");
     expect(during.shadowRoot!.textContent).not.toContain("Setup is unavailable at this address.");
+    expect(actionRefusal(during)).toBeNull();
     expect(during.shadowRoot!.querySelector("[data-test=continue]")).not.toBeNull();
   });
 
@@ -631,7 +633,8 @@ describe("setup-app", () => {
       }),
     );
     await flush(el);
-    const body = (await screenHost(el, "connection")).shadowRoot!.textContent!;
+    const host = await screenHost(el, "connection");
+    const body = host.shadowRoot!.textContent! + actionRefusal(host)!.textContent!;
     expect(body).not.toContain("Setup is unavailable at this address.");
     expect(body).toContain("Request unsuccessful, please try again.");
     expect(body).not.toContain("could not reach");
@@ -1723,7 +1726,7 @@ describe("setup-app", () => {
     await flush(el);
     expect(el.shadowRoot!.querySelector("[data-test=screen-provisioning]")).toBeNull();
     const connection = await screenHost(el, "connection");
-    expect(connection.shadowRoot!.querySelector('[role="alert"]')?.textContent).toBe(
+    expect(actionRefusal(connection)?.textContent).toBe(
       "Setup needs a secure connection to show your master key.",
     );
     expect(connection.shadowRoot!.querySelector("[data-test=trust-help]")).not.toBeNull();
@@ -1834,7 +1837,7 @@ describe("setup-app", () => {
       provisionRequest(el);
       await flush(el);
       expect(el.shadowRoot!.querySelector("[data-test=screen-review]")).not.toBeNull();
-      expect(await screenText(el, "review", "[data-test=error]")).toContain(field);
+      expect(actionRefusal(await screenHost(el, "review"))?.textContent).toContain(field);
     },
   );
 
@@ -1945,7 +1948,7 @@ describe("setup-app", () => {
     provisionRequest(el);
     await flush(el);
     expect(el.shadowRoot!.querySelector("[data-test=screen-review]")).not.toBeNull();
-    expect(await screenText(el, "review", "[data-test=error]")).toBe(
+    expect(actionRefusal(await screenHost(el, "review"))?.textContent).toBe(
       "The box rejected the details (field: mode).",
     );
   });
@@ -1973,7 +1976,7 @@ describe("setup-app", () => {
     provisionRequest(el);
     await flush(el);
     expect(el.shadowRoot!.querySelector("[data-test=screen-review]")).not.toBeNull();
-    expect(await screenText(el, "review", "[data-test=error]")).toBe(
+    expect(actionRefusal(await screenHost(el, "review"))?.textContent).toBe(
       "The box rejected the details.",
     );
   });
@@ -1984,7 +1987,7 @@ describe("setup-app", () => {
     provisionRequest(el);
     await flush(el);
     expect(el.shadowRoot!.querySelector("[data-test=screen-review]")).not.toBeNull();
-    expect(await screenText(el, "review", "[data-test=error]")).toBe(
+    expect(actionRefusal(await screenHost(el, "review"))?.textContent).toBe(
       "The admin email address is invalid.",
     );
   });
@@ -2005,9 +2008,7 @@ describe("setup-app", () => {
     const el = await mountSetupApp(stubApi({ provision }));
     provisionRequest(el);
     await flush(el);
-    expect(await screenText(el, "provisioning", "[data-test=error]")).toContain(
-      "already in progress",
-    );
+    expect(await screenText(el, "provisioning", "[data-error]")).toContain("already in progress");
     const host = await screenHost(el, "provisioning");
     expect(host.shadowRoot!.querySelector("[data-test=retry]")).toBeNull();
     expect(host.shadowRoot!.querySelector("[data-test=reload]")?.textContent).toContain("Reload");
@@ -2029,7 +2030,7 @@ describe("setup-app", () => {
     const el = await mountSetupApp(stubApi({ provision }));
     provisionRequest(el);
     await flush(el);
-    expect(await screenText(el, "provisioning", "[data-test=error]")).toContain("saved setup");
+    expect(await screenText(el, "provisioning", "[data-error]")).toContain("saved setup");
     const host = await screenHost(el, "provisioning");
     expect(host.shadowRoot!.querySelector("[data-test=retry]")).toBeNull();
     expect(host.shadowRoot!.querySelector("[data-test=reload]")).not.toBeNull();
@@ -2040,7 +2041,7 @@ describe("setup-app", () => {
     const el = await mountSetupApp(stubApi({ provision }));
     provisionRequest(el);
     await flush(el);
-    expect(await screenText(el, "provisioning", "[data-test=error]")).toContain("already set up");
+    expect(await screenText(el, "provisioning", "[data-error]")).toContain("already set up");
     const host = await screenHost(el, "provisioning");
     expect(host.shadowRoot!.querySelector("[data-test=retry]")).toBeNull();
     expect(host.shadowRoot!.querySelector("[data-test=reload]")?.textContent).toContain(
@@ -2083,7 +2084,7 @@ describe("setup-app", () => {
         setLocale(locale);
         provisionRequest(el);
         await flush(el);
-        expect(await screenText(el, "provisioning", "[data-test=error]")).toBe(sentence);
+        expect(await screenText(el, "provisioning", "[data-error]")).toBe(sentence);
         const host = await screenHost(el, "provisioning");
         expect(host.shadowRoot!.querySelector("[data-test=retry]")).toBeNull();
         expect(host.shadowRoot!.querySelector("[data-test=reload]")?.textContent?.trim()).toBe(
@@ -2111,7 +2112,7 @@ describe("setup-app", () => {
         setLocale(locale);
         provisionRequest(el);
         await flush(el);
-        expect(await screenText(el, "provisioning", "[data-test=error]")).toBe(sentence);
+        expect(await screenText(el, "provisioning", "[data-error]")).toBe(sentence);
         const host = await screenHost(el, "provisioning");
         expect(host.shadowRoot!.querySelector("[data-test=retry]")).toBeNull();
         expect(host.shadowRoot!.querySelector("[data-test=reload]")?.textContent?.trim()).toBe(
@@ -2128,7 +2129,7 @@ describe("setup-app", () => {
     const el = await mountSetupApp(stubApi({ provision }));
     provisionRequest(el);
     await flush(el);
-    expect(await screenText(el, "provisioning", "[data-test=error]")).toContain("isn't ready");
+    expect(await screenText(el, "provisioning", "[data-error]")).toContain("isn't ready");
     const host = await screenHost(el, "provisioning");
     expect(host.shadowRoot!.querySelector("[data-test=retry]")).not.toBeNull();
   });
@@ -2138,7 +2139,7 @@ describe("setup-app", () => {
     const el = await mountSetupApp(stubApi({ provision }));
     provisionRequest(el);
     await flush(el);
-    expect(await screenText(el, "provisioning", "[data-test=error]")).toBe(
+    expect(await screenText(el, "provisioning", "[data-error]")).toBe(
       "Request unsuccessful, please try again.",
     );
     const host = await screenHost(el, "provisioning");
@@ -2150,7 +2151,7 @@ describe("setup-app", () => {
     const el = await mountSetupApp(stubApi({ provision }));
     provisionRequest(el);
     await flush(el);
-    expect(await screenText(el, "provisioning", "[data-test=error]")).toBe(
+    expect(await screenText(el, "provisioning", "[data-error]")).toBe(
       "Request unsuccessful, please try again.",
     );
   });
@@ -2177,7 +2178,7 @@ describe("setup-app", () => {
       const api = new SetupApi("", fetchReply);
       const el = await mountSetupApp(stubApi({ provision: api.provision.bind(api) }));
       provisionRequest(el);
-      await expect.poll(() => screenText(el, "provisioning", "[data-test=error]")).toBe(message);
+      await expect.poll(() => screenText(el, "provisioning", "[data-error]")).toBe(message);
       const host = await screenHost(el, "provisioning");
       expect(host.shadowRoot!.querySelector("[data-test=retry]")).not.toBeNull();
       expect(fetchReply).toHaveBeenCalledOnce();
@@ -2629,9 +2630,7 @@ describe("setup-app", () => {
     const el = await mountSetupApp(stubApi({ finishJoin: adopt }));
     await finishJoining(el);
     await flush(el);
-    expect(await screenText(el, "provisioning", "[data-test=error]")).toContain(
-      "already in progress",
-    );
+    expect(await screenText(el, "provisioning", "[data-error]")).toContain("already in progress");
     const host = await screenHost(el, "provisioning");
     expect(host.shadowRoot!.querySelector("[data-test=retry]")).toBeNull();
     expect(host.shadowRoot!.querySelector("[data-test=reload]")?.textContent).toContain("Reload");
@@ -2642,7 +2641,7 @@ describe("setup-app", () => {
     const el = await mountSetupApp(stubApi({ finishJoin: adopt }));
     await finishJoining(el);
     await flush(el);
-    expect(await screenText(el, "provisioning", "[data-test=error]")).toContain("already set up");
+    expect(await screenText(el, "provisioning", "[data-error]")).toContain("already set up");
     const host = await screenHost(el, "provisioning");
     expect(host.shadowRoot!.querySelector("[data-test=retry]")).toBeNull();
     const reload = host.shadowRoot!.querySelector("[data-test=reload]");
@@ -2666,7 +2665,7 @@ describe("setup-app", () => {
     await finishJoining(el);
     await flush(el);
     expect(el.shadowRoot!.querySelector("[data-test=screen-connect]")).toBeNull();
-    expect(await screenText(el, "provisioning", "[data-test=error]")).toContain("saved setup");
+    expect(await screenText(el, "provisioning", "[data-error]")).toContain("saved setup");
     const host = await screenHost(el, "provisioning");
     expect(host.shadowRoot!.querySelector("[data-test=retry]")).toBeNull();
     expect(host.shadowRoot!.querySelector("[data-test=reset]")).toBeNull();
@@ -2718,14 +2717,12 @@ describe("setup-app", () => {
 
     async function expectAdoptIncomplete(el: SetupApp): Promise<void> {
       await expectAdoptIncompleteWithReset(el);
-      expect(await screenText(el, "provisioning", "[data-test=error]")).not.toContain(
-        "saved setup",
-      );
+      expect(await screenText(el, "provisioning", "[data-error]")).not.toContain("saved setup");
     }
 
     async function expectConflictMessageOrConnectForm(el: SetupApp, code: string): Promise<void> {
       if (code === "setup.operation_conflict") {
-        expect(await screenText(el, "provisioning", "[data-test=error]")).toContain("saved setup");
+        expect(await screenText(el, "provisioning", "[data-error]")).toContain("saved setup");
         const host = await screenHost(el, "provisioning");
         expect(host.shadowRoot!.querySelector("[data-test=reset]")).toBeNull();
       } else {
@@ -2816,7 +2813,7 @@ describe("setup-app", () => {
       await finishJoining(el);
       await flush(el);
       expect(getStatus).toHaveBeenCalledTimes(bootReads);
-      expect(await screenText(el, "provisioning", "[data-test=error]")).toContain(fragment);
+      expect(await screenText(el, "provisioning", "[data-error]")).toContain(fragment);
     });
   });
 });
@@ -2947,7 +2944,7 @@ describe("resetting a join that stopped partway", () => {
     provisionRequest(el);
     await flush(el);
     const host = await screenHost(el, "provisioning");
-    expect(host.shadowRoot!.querySelector("[data-test=error]")).not.toBeNull();
+    expect(host.shadowRoot!.querySelector("[data-error]")).not.toBeNull();
     expect(host.shadowRoot!.querySelector("[data-test=reset]")).toBeNull();
   });
 
@@ -2958,7 +2955,7 @@ describe("resetting a join that stopped partway", () => {
     await finishJoining(el);
     await flush(el);
     const host = await screenHost(el, "provisioning");
-    expect(host.shadowRoot!.querySelector("[data-test=error]")!.textContent).toContain(
+    expect(host.shadowRoot!.querySelector("[data-error]")!.textContent).toContain(
       "already in progress",
     );
     expect(host.shadowRoot!.querySelector("[data-test=reset]")).toBeNull();
@@ -2973,7 +2970,7 @@ describe("resetting a join that stopped partway", () => {
     provisionRequest(el);
     await flush(el);
     const host = await screenHost(el, "provisioning");
-    expect(host.shadowRoot!.querySelector("[data-test=error]")!.textContent).toBe(
+    expect(host.shadowRoot!.querySelector("[data-error]")!.textContent).toBe(
       "Request unsuccessful, please try again.",
     );
     expect(host.shadowRoot!.querySelector("[data-test=retry]")).not.toBeNull();
@@ -3112,7 +3109,7 @@ describe("resetting a join that stopped partway", () => {
     await openReset(el);
     await submitReset(el);
     const screen = await screenHost(el, "reset");
-    const outcome = screen.shadowRoot!.querySelector("[data-test=outcome]")!;
+    const outcome = screen.shadowRoot!.querySelector("[data-error]")!;
     expect(outcome.getAttribute("role")).toBe("alert");
     expect(outcome.textContent!.replace(/\s+/g, " ").trim()).toBe(message);
     expect(await screenText(el, "reset", "[data-test=reload]")).toBe("Reload");
@@ -3133,7 +3130,7 @@ describe("resetting a join that stopped partway", () => {
           await expectEndsAtReload(
             el,
             "reset",
-            "[data-test=outcome]",
+            "[data-error]",
             firstSetupHeldWords(code, "reset", locale),
             locale,
           );
@@ -3711,9 +3708,7 @@ describe("connection checks", () => {
     connection.shadowRoot!.querySelector<HTMLElement>("[data-test=join]")!.click();
     await flush(el);
     expect(el.shadowRoot!.querySelector("[data-test=screen-role]")).toBeNull();
-    expect(
-      (await screenHost(el, "connection")).shadowRoot!.querySelector("[role=alert]"),
-    ).not.toBeNull();
+    expect(actionRefusal(await screenHost(el, "connection"))).not.toBeNull();
   });
 
   it("ignores a boot read that answers after a newer check already succeeded", async () => {
@@ -4575,10 +4570,10 @@ describe("restore from my bucket", () => {
     );
     provisionRequest(el);
     await flush(el);
-    expect(await screenText(el, "provisioning", "[data-test=error]")).not.toBeNull();
+    expect(await screenText(el, "provisioning", "[data-error]")).not.toBeNull();
     bucketRequest(el);
     await flush(el);
-    expect(await screenText(el, "provisioning", "[data-test=error]")).toBeNull();
+    expect(await screenText(el, "provisioning", "[data-error]")).toBeNull();
     pending.resolve({ restoreStaged: true, restarting: true });
   });
 
@@ -5614,7 +5609,7 @@ describe("restoring a Cloud snapshot whose old server may still be running", () 
     );
     provisionRequest(el);
     await flush(el);
-    expect(await screenText(el, "provisioning", "[data-test=error]")).not.toBeNull();
+    expect(await screenText(el, "provisioning", "[data-error]")).not.toBeNull();
     goto(el, "cloud-restore");
     await flush(el);
     cloudRecoveryAction(el, "status");
@@ -5622,7 +5617,7 @@ describe("restoring a Cloud snapshot whose old server may still be running", () 
     cloudRecoveryAction(el, "restore", pointId, false);
     await flush(el);
     expect(el.shadowRoot!.querySelector("[data-test=screen-provisioning]")).not.toBeNull();
-    expect(await screenText(el, "provisioning", "[data-test=error]")).toBeNull();
+    expect(await screenText(el, "provisioning", "[data-error]")).toBeNull();
     pending.resolve({ restoreStaged: true, restarting: true });
   });
 
@@ -6292,7 +6287,7 @@ describe("the wizard's language", () => {
     const el = await mountWithBrowserLanguages(["fr-FR", "es-MX"], unreachable());
     expect(document.documentElement.lang).toBe("es-ES");
     expect(document.title).toBe("Waitron — configura tu servidor");
-    expect(await screenText(el, "connection", "[role=alert]")).toBe(
+    expect(actionRefusal(await screenHost(el, "connection"))?.textContent).toBe(
       "No hemos podido contactar con el servidor.",
     );
   });
@@ -6317,11 +6312,13 @@ describe("the wizard's language", () => {
 
   it("offers the language chooser, and a choice re-words the message already on screen", async () => {
     const el = await mountWithBrowserLanguages(["en-GB"], unreachable());
-    expect(await screenText(el, "connection", "[role=alert]")).toBe("We could not reach the box.");
+    expect(actionRefusal(await screenHost(el, "connection"))?.textContent).toBe(
+      "We could not reach the box.",
+    );
     await choose(el, "es-ES");
     expect(document.documentElement.lang).toBe("es-ES");
     expect(document.title).toBe("Waitron — configura tu servidor");
-    expect(await screenText(el, "connection", "[role=alert]")).toBe(
+    expect(actionRefusal(await screenHost(el, "connection"))?.textContent).toBe(
       "No hemos podido contactar con el servidor.",
     );
   });
@@ -6342,7 +6339,7 @@ describe("the wizard's language", () => {
     provisionRequest(el);
     await flush(el);
     await choose(el, "es-ES");
-    expect(await screenText(el, "review", "[data-test=error]")).toBe(
+    expect(actionRefusal(await screenHost(el, "review"))?.textContent).toBe(
       "El correo del administrador no es válido.",
     );
   });
@@ -6353,7 +6350,7 @@ describe("the wizard's language", () => {
     provisionRequest(el);
     await flush(el);
     await choose(el, "es-ES");
-    expect(await screenText(el, "provisioning", "[data-test=error]")).toBe(
+    expect(await screenText(el, "provisioning", "[data-error]")).toBe(
       "Este servidor ya está configurado.",
     );
     expect(await screenText(el, "provisioning", "[data-test=reload]")).toBe(
@@ -6656,7 +6653,7 @@ describe("first setup owner refusals", () => {
           await expectEndsAtReload(
             el,
             "provisioning",
-            "[data-test=error]",
+            "[data-error]",
             firstSetupHeldWords(code, kind, locale),
             locale,
           );
@@ -6695,7 +6692,7 @@ describe("first setup owner refusals", () => {
           setLocale(locale!);
           provisionRequest(el);
           await flush(el);
-          expect(await screenText(el, "provisioning", "[data-test=error]")).toBe(sentence);
+          expect(await screenText(el, "provisioning", "[data-error]")).toBe(sentence);
           const screen = await screenHost(el, "provisioning");
           expect(screen.shadowRoot!.querySelector("[data-test=retry]")).toBeNull();
           expect(screen.shadowRoot!.querySelector("[data-test=reload]")).not.toBeNull();
@@ -6723,7 +6720,7 @@ describe("first setup owner refusals", () => {
         setLocale(locale);
         provisionRequest(el);
         await flush(el);
-        expect(await screenText(el, "provisioning", "[data-test=error]")).toBe(sentence);
+        expect(await screenText(el, "provisioning", "[data-error]")).toBe(sentence);
         const screen = await screenHost(el, "provisioning");
         expect(screen.shadowRoot!.querySelector("[data-test=retry]")).toBeNull();
         expect(screen.shadowRoot!.querySelector("[data-test=reload]")?.textContent?.trim()).toBe(
@@ -6762,7 +6759,7 @@ describe("first setup owner refusals", () => {
         setLocale(locale!);
         provisionRequest(el);
         await flush(el);
-        expect(await screenText(el, "provisioning", "[data-test=error]")).toBe(sentence);
+        expect(await screenText(el, "provisioning", "[data-error]")).toBe(sentence);
         const screen = await screenHost(el, "provisioning");
         expect(screen.shadowRoot!.querySelector("[data-test=retry]")).toBeNull();
         expect(screen.shadowRoot!.querySelector("[data-test=reload]")).not.toBeNull();
@@ -6782,7 +6779,7 @@ describe("first setup owner refusals", () => {
     );
     provisionRequest(el);
     await flush(el);
-    expect(await screenText(el, "provisioning", "[data-test=error]")).toBe(
+    expect(await screenText(el, "provisioning", "[data-error]")).toBe(
       "Request unsuccessful, please try again.",
     );
   });
@@ -6983,7 +6980,7 @@ describe("a recovery request refused because another setup holds the server", ()
           await expectEndsAtReload(
             el,
             "provisioning",
-            "[data-test=error]",
+            "[data-error]",
             SETUP_CONFLICT[locale === "es-ES" ? 1 : 0],
             locale,
           );
@@ -7266,7 +7263,7 @@ describe("a finish refused while a clock step's note is unsaved", () => {
       setLocale(locale);
       provisionRequest(el);
       await flush(el);
-      expect(await screenText(el, "provisioning", "[data-test=error]")).toBe(expected);
+      expect(await screenText(el, "provisioning", "[data-error]")).toBe(expected);
       const host = await screenHost(el, "provisioning");
       expect(host.shadowRoot!.querySelector("[data-test=retry]")).not.toBeNull();
     },
@@ -7276,7 +7273,7 @@ describe("a finish refused while a clock step's note is unsaved", () => {
     const el = await mountSetupApp(stubApi({ provision: vi.fn().mockRejectedValue(diskFull) }));
     provisionRequest(el);
     await flush(el);
-    expect(await screenText(el, "provisioning", "[data-test=error]")).toBe(
+    expect(await screenText(el, "provisioning", "[data-error]")).toBe(
       shellEn["shell.first_setup.disk_full_restart_unknown"],
     );
     const host = await screenHost(el, "provisioning");

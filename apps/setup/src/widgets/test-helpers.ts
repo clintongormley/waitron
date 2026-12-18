@@ -480,3 +480,9 @@ export async function expectRestoreReveals(
   expect(top).toBeGreaterThanOrEqual(0);
   expect(bottom - coveredFrom(screen)).toBeLessThanOrEqual(0);
 }
+
+export function actionRefusal(screen: HTMLElement): HTMLElement | null {
+  return screen
+    .shadowRoot!.querySelector("wt-form-actions")!
+    .shadowRoot!.querySelector<HTMLElement>(".form-message[role=alert]");
+}

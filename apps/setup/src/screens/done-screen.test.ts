@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { userEvent } from "vitest/browser";
-import { cleanupWidgets, mountWidget } from "../widgets/test-helpers.js";
+import { actionRefusal, cleanupWidgets, mountWidget } from "../widgets/test-helpers.js";
 import { setLocale } from "../i18n/t.js";
 import "./done-screen.js";
 import { SetupDoneScreen } from "./done-screen.js";
@@ -14,6 +14,9 @@ const PIXEL =
   "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==";
 
 const q = (el: SetupDoneScreen, sel: string) => el.shadowRoot!.querySelector<HTMLElement>(sel);
+
+const clockRefusal = (el: SetupDoneScreen) =>
+  q(el, ".clock wt-form-actions") ? actionRefusal(el) : null;
 
 /** What a trading server answers at `/recovery-api/status`: no such route. */
 const trading = () => Promise.reject({ code: "server.internal", status: 404 });
@@ -683,6 +686,7 @@ describe("setup-done-screen", () => {
     expect(q(el, "[data-test=status]")?.textContent?.trim()).toBe(WAITING_EN);
     expect(q(el, "[data-test=clock-this-device]")).not.toBeNull();
     expect(q(el, "[data-test=clock-note]")).toBeNull();
+    expect(clockRefusal(el)).toBeNull();
   });
 
   it.each([
@@ -706,7 +710,12 @@ describe("setup-done-screen", () => {
       await vi.waitFor(() => expect(q(el, `[data-test=${press}]`)).not.toBeNull());
       q(el, `[data-test=${press}]`)!.click();
     }
-    await vi.waitFor(() => expect(q(el, "[data-test=clock-note]")?.textContent?.trim()).toBe(line));
+    const message = () => (press ? clockRefusal(el) : q(el, "[data-test=clock-note]"));
+    await vi.waitFor(() => expect(message()?.textContent?.trim()).toBe(line));
+    if (press)
+      expect(message()!.getBoundingClientRect().bottom).toBeLessThan(
+        q(el, "[data-test=clock-confirm]")!.getBoundingClientRect().top,
+      );
   });
 
   it.each([
@@ -718,9 +727,15 @@ describe("setup-done-screen", () => {
       setLocale(locale);
       const clock = clockApi({ refuseKey: true });
       const el = await mountWaiting(clock);
-      await vi.waitFor(() =>
-        expect(q(el, "[data-test=clock-note]")?.textContent?.trim()).toBe(line),
+      await vi.waitFor(() => expect(clockRefusal(el)?.textContent?.trim()).toBe(line));
+      expect(q(el, "[data-test=status]")?.textContent?.trim()).toBe(
+        locale === "en-GB"
+          ? "Before it creates the new invoice series, the box needs you to confirm its time again."
+          : "Antes de crear las series de facturas nuevas, el servidor necesita que vuelvas a confirmar su hora.",
       );
+      expect(q(el, ".clock dl")!.checkVisibility()).toBe(false);
+      expect(q(el, "[data-test=clock-confirm]")!.checkVisibility()).toBe(true);
+      expect(q(el, "[data-test=clock-this-device]")!.checkVisibility()).toBe(true);
     },
   );
 
@@ -828,6 +843,7 @@ describe("setup-done-screen", () => {
     );
     expect(q(el, "[data-test=clock-device]")?.textContent).toBe(DEVICE_LABEL);
     expect(q(el, "[data-test=clock-note]")).toBeNull();
+    expect(clockRefusal(el)).toBeNull();
     expect(
       (q(el, "[data-test=clock-confirm]") as HTMLElement & { disabled: boolean }).disabled,
     ).toBe(false);
@@ -854,6 +870,7 @@ describe("setup-done-screen", () => {
       expect(q(el, "[data-test=clock-server]")?.textContent).toBe(SERVER_LABEL),
     );
     expect(q(el, "[data-test=clock-note]")).toBeNull();
+    expect(clockRefusal(el)).toBeNull();
     expect(
       (q(el, "[data-test=clock-confirm]") as HTMLElement & { disabled: boolean }).disabled,
     ).toBe(false);
@@ -939,6 +956,7 @@ describe("setup-done-screen", () => {
       expect(q(el, "[data-test=clock-server]")?.textContent).toBe(SERVER_LABEL),
     );
     expect(q(el, "[data-test=clock-note]")).toBeNull();
+    expect(clockRefusal(el)).toBeNull();
     expect(sent.filter((route) => route === "compare")).toHaveLength(2);
   });
 

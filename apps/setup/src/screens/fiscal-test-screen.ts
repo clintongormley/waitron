@@ -1,8 +1,8 @@
 import { LitElement, type TemplateResult, css, html, nothing } from "lit";
 import { customElement, property } from "lit/decorators.js";
-import { baseStyles, pageTitleStyles } from "@waitron/ui";
+import { baseStyles, formMessage, formMessageStyles, pageTitleStyles } from "@waitron/ui";
 import "@waitron/ui/src/components/wt-button.js";
-import { actionsStyles, errorStyles } from "../form-styles.js";
+import { actionsStyles } from "../form-styles.js";
 import { dispatchFiscalTestRequested, dispatchSetupGoto } from "../events.js";
 import { t } from "../i18n/t.js";
 import { LocaleChangeController } from "../i18n/locale-controller.js";
@@ -15,10 +15,13 @@ export class SetupFiscalTestScreen extends LitElement {
     baseStyles,
     pageTitleStyles,
     actionsStyles,
-    errorStyles,
+    formMessageStyles,
     css`
       :host {
         display: block;
+      }
+      .form-message + .actions {
+        margin-top: 0;
       }
       .success {
         color: var(--wt-color-success);
@@ -48,25 +51,25 @@ export class SetupFiscalTestScreen extends LitElement {
         this.status === "accepted"
           ? html`<p class="success" role="status">${t("fiscal_test.accepted")}</p>`
           : this.status === "rejected"
-            ? html`<div class="error" role="alert">
-                <p>
-                  ${t(
-                    this.rejections.some(({ code }) => code === CERTIFICATE_NOT_ACCEPTED)
-                      ? "fiscal_test.certificate_not_accepted"
-                      : "fiscal_test.rejected",
-                  )}
-                </p>
-                ${this.rejections
-                  .filter(({ code }) => code !== CERTIFICATE_NOT_ACCEPTED)
-                  .map(
-                    ({ code, message }) =>
-                      html`<p>${code}${code && message ? ": " : ""}${message}</p>`,
-                  )}
-              </div>`
+            ? formMessage(
+                html`<span>
+                    ${t(
+                      this.rejections.some(({ code }) => code === CERTIFICATE_NOT_ACCEPTED)
+                        ? "fiscal_test.certificate_not_accepted"
+                        : "fiscal_test.rejected",
+                    )}
+                  </span>
+                  ${this.rejections
+                    .filter(({ code }) => code !== CERTIFICATE_NOT_ACCEPTED)
+                    .map(
+                      ({ code, message }) =>
+                        html`<br />${code}${code && message ? ": " : ""}${message}`,
+                    )} `,
+              )
             : this.status === "uncertain"
-              ? html`<p class="error" role="alert">${t("fiscal_test.uncertain")}</p>`
+              ? formMessage(t("fiscal_test.uncertain"))
               : this.errorMessage
-                ? html`<p class="error" role="alert">${this.errorMessage}</p>`
+                ? formMessage(this.errorMessage)
                 : nothing
       }
       <div class="actions">

@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { page } from "vitest/browser";
 import { VENUE_SETUP_COUNTRY_PACKS } from "@waitron/country-packs";
-import { cleanupWidgets, mountWidget } from "../widgets/test-helpers.js";
+import { actionRefusal, cleanupWidgets, mountWidget } from "../widgets/test-helpers.js";
 import { setLocale, t } from "../i18n/t.js";
 import "./review-screen.js";
 import type { SetupReviewScreen } from "./review-screen.js";
@@ -493,17 +493,18 @@ describe("setup-review-screen", () => {
     expect(await requested).toBe(true);
   });
 
-  it("shows no error banner by default, and the routed-back server error when errorMessage is set", async () => {
+  it("shows a routed-back refusal above the Provision buttons only when set", async () => {
     const { el } = await mountWidget<SetupReviewScreen>("setup-review-screen", {
       draft: fullDraft(),
     });
-    expect(q(el, "[data-test=error]")).toBeNull();
+    expect(actionRefusal(el)).toBeNull();
 
     const withError = await mountWidget<SetupReviewScreen>("setup-review-screen", {
       draft: fullDraft(),
       errorMessage: "The box rejected the details (field: taxId). Check your entries.",
     });
-    const banner = withError.el.shadowRoot!.querySelector<HTMLElement>("[data-test=error]")!;
+    const banner = actionRefusal(withError.el)!;
+    expect(banner).not.toBeNull();
     expect(banner.getAttribute("role")).toBe("alert");
     expect(banner.textContent).toContain("taxId");
   });

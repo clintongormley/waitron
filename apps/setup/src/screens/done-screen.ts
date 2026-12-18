@@ -163,10 +163,8 @@ export class SetupDoneScreen extends LitElement {
         margin: 0 0 var(--wt-space-2);
         font-weight: var(--wt-font-weight-bold);
       }
-      .clock-actions {
-        display: flex;
-        flex-wrap: wrap;
-        gap: var(--wt-space-2);
+      .clock {
+        --wt-form-actions-in-place: true;
       }
       .pack-warning {
         margin: var(--wt-space-3) 0;
@@ -548,20 +546,23 @@ export class SetupDoneScreen extends LitElement {
     if (!this.waitingForClock || this.ready || this.confirmed) return nothing;
     const when = (ms: number | undefined) =>
       ms === undefined ? "" : formatAbsoluteTime(ms, currentLocale(), { seconds: true });
+    const refusal =
+      this.clockNote === "done.clock.key_refused" || this.clockNote === "done.clock.set_refused";
     return html`<section class="clock" data-test="clock-step">
-      <dl>
+      <dl ?hidden=${this.clockTimes === undefined}>
         <dt>${t("done.clock.server_time")}</dt>
         <dd data-test="clock-server">${when(this.clockTimes?.serverMs)}</dd>
         <dt>${t("done.clock.device_time")}</dt>
         <dd data-test="clock-device">${when(this.clockTimes?.deviceMs)}</dd>
       </dl>
       ${
-        this.clockNote === undefined
-          ? nothing
-          : html`<p class="intro" data-test="clock-note" role="alert">${t(this.clockNote)}</p>`
+        this.clockNote && !refusal
+          ? html`<p class="intro" data-test="clock-note" role="alert">${t(this.clockNote)}</p>`
+          : nothing
       }
-      <div class="clock-actions">
+      <wt-form-actions .error=${refusal ? t(this.clockNote!) : ""}>
         <wt-button
+          slot="start"
           data-test="clock-confirm"
           variant="primary"
           ?disabled=${this.clockTimes === undefined}
@@ -570,6 +571,7 @@ export class SetupDoneScreen extends LitElement {
           >${t("done.clock.confirm")}</wt-button
         >
         <wt-button
+          slot="start"
           data-test="clock-this-device"
           variant="secondary"
           ?disabled=${this.clockTimes === undefined}
@@ -577,7 +579,7 @@ export class SetupDoneScreen extends LitElement {
           @click=${() => void this.#press("set")}
           >${t("done.clock.this_device")}</wt-button
         >
-      </div>
+      </wt-form-actions>
     </section>`;
   }
 
@@ -712,6 +714,7 @@ export class SetupDoneScreen extends LitElement {
   #statusKey():
     | "done.ready"
     | "done.start_failed"
+    | "done.clock_needed"
     | "done.waiting_for_clock"
     | "done.clock_confirmed"
     | "done.needs_attention"
@@ -720,8 +723,12 @@ export class SetupDoneScreen extends LitElement {
     | "done.restarting" {
     if (this.ready) return "done.ready";
     if (this.startFailed) return "done.start_failed";
-    if (this.waitingForClock)
-      return this.confirmed ? "done.clock_confirmed" : "done.waiting_for_clock";
+    if (this.waitingForClock) {
+      if (this.confirmed) return "done.clock_confirmed";
+      return this.clockNote === "done.clock.key_refused" && this.clockTimes === undefined
+        ? "done.clock_needed"
+        : "done.waiting_for_clock";
+    }
     if (this.needsAttention) return "done.needs_attention";
     if (this.restartWait === "extended") return "done.extended_restart";
     return this.restartWait === "slow" ? "done.slow_restart" : "done.restarting";

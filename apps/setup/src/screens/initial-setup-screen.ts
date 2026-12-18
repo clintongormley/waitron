@@ -3,6 +3,8 @@ import { LitElement, css, html, nothing, type PropertyValues } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import {
   baseStyles,
+  formMessage,
+  formMessageStyles,
   pageTitleStyles,
   draftScopeFor,
   focusFirstInvalid,
@@ -19,6 +21,7 @@ import { initialSetupWords } from "./initial-setup-strings.js";
 export class InitialSetupScreen extends LitElement {
   static override styles = [
     baseStyles,
+    formMessageStyles,
     pageTitleStyles,
     css`
       :host {
@@ -246,7 +249,7 @@ export class InitialSetupScreen extends LitElement {
       }
       ${
         this.recovery
-          ? html`<p role="alert">${t.reconnect}</p>
+          ? html`${formMessage(t.reconnect)}
               <wt-button
                 data-test="reconnect"
                 @click=${() => this.dispatchEvent(new CustomEvent("initial-reconnect", { bubbles: true, composed: true }))}

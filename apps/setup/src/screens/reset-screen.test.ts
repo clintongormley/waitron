@@ -185,7 +185,8 @@ describe("setup-reset-screen", () => {
       outcome: { kind: "refused", message: "There is no half-finished join to reset." },
       reload: vi.fn(),
     });
-    const alert = q(el, "[data-test=outcome]")!;
+    const alert = q(el, ".form-message[data-error]")!;
+    expect(alert.nextElementSibling?.matches("[data-test=reload]")).toBe(true);
     expect(alert.getAttribute("role")).toBe("alert");
     expect(alert.textContent).toContain("no half-finished join");
     expect(q(el, "[data-test=reset]")).toBeNull();

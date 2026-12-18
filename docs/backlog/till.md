@@ -47,8 +47,7 @@ Where there is a row of buttons
 red line above the buttons, restyled bold with the warning sign. The floating red box is only for places
 with no buttons (lists, an item gone, the floor map, the boards). Replaces A1976's box on the order
 screen and in windows. Parts 1 (the shared red line: forms, the till's windows, the table's and the
-Counter's order screens and the box pages' forms) and 2 (a wrong PIN) of the spec's suggested parts are done; parts 3 to 5
-remain. Spec and full inventory:
+Counter's order screens and the box pages' forms) and 2 (a wrong PIN) of the spec's suggested parts are done; parts 3 and 4 and the [box pages in part 5](../superpowers/plans/2026-12-18-i-a2037-setup-errors.md) remain. Spec and full inventory:
 `docs/superpowers/specs/2026-12-13-a2037-one-look-per-error-design.md`.
 
 ## A1569. Dish information and sold-out wording on the till
