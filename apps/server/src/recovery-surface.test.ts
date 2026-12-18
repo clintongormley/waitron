@@ -42,7 +42,7 @@ describe("recoveryApp", () => {
   it("states the count and the last error on the page", async () => {
     const app = recoveryApp({
       knownSecrets: NO_SECRETS,
-      state,
+      state: { ...state, lastFailureAt: new Date(2026, 9, 15, 8, 4).toISOString() },
       logDir: await mkdtemp(join(tmpdir(), "wt-log-")),
       onRetry: vi.fn(),
     });
@@ -50,8 +50,7 @@ describe("recoveryApp", () => {
     expect(res.status).toBe(200);
     const body = await res.text();
     expect(body).toContain("module.config_invalid");
-    // NOT `toContain("3")`: the page also renders an ISO timestamp, which contains a 3 most of the
-    // time, so that would pass with the count omitted entirely.
+    expect(body).toContain("module.config_invalid at 15 Oct 2026 08:04");
     expect(body).toMatch(/failed 3 times|3 consecutive/i);
   });
 

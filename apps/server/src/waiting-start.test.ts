@@ -1590,6 +1590,30 @@ describe("the waiting start", () => {
       expect(shown).toContain("This box cannot carry on as the main box over HTTP.");
       const answer = await post({ ...ADMIN, ...BOTH }, false);
       expect(answer.status).toBe(403);
+      const refusal = await answer.text();
+      const message = WAITING_PAGE_WORDS["en-GB"].carryOn.insecure;
+      expect(refusal).toContain(formLine(message));
+      expect(refusal.split(escapeHtml(message))).toHaveLength(2);
+      const browser = await chromium.launch({ headless: true });
+      try {
+        const tab = await browser.newPage();
+        await tab.setContent(refusal);
+        const paragraph = (await tab.locator("main > p").first().boundingBox())!;
+        const line = (await tab.getByRole("alert").boundingBox())!;
+        const bottom = await tab
+          .locator("main")
+          .evaluate(
+            (card) =>
+              card.getBoundingClientRect().top +
+              card.clientTop +
+              card.clientHeight -
+              parseFloat(getComputedStyle(card).paddingBottom),
+          );
+        expect(line.y - paragraph.y - paragraph.height).toBe(16);
+        expect(line.y + line.height).toBe(bottom);
+      } finally {
+        await browser.close();
+      }
       await stillWaiting();
       expect(await events()).toEqual([]);
     });

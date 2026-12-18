@@ -490,7 +490,7 @@ _Formerly the kitchen entries in the opening part of the old Track A (before A1)
 - **A1975. Calmer phone till screens (owner, 2026-12-09).** Simplify the order screens. See the remaining layout and wording checks in the
   [plan and detail](backlog/till.md#a1975-calmer-phone-till-screens).
 
-- **A2037. One look for each kind of error (owner, 2026-12-13).** [Till plan](superpowers/plans/2026-12-17-a2037-till-errors.md). Part 3 continues with failed reads. Part 4 and the [box pages in part 5](superpowers/plans/2026-12-18-i-a2037-setup-errors.md) remain. Show refusals
+- **A2037. One look for each kind of error (owner, 2026-12-13).** [Till plan](superpowers/plans/2026-12-17-a2037-till-errors.md). Part 3 continues with failed reads. Part 4 covers Dashboard and packages. Show refusals
   above the buttons and reserve the floating red box for places with no buttons.
   [Detail](backlog/till.md#a2037-one-look-for-each-kind-of-error-owner-2026-12-13)
 
