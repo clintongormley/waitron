@@ -391,7 +391,7 @@ export function floorWorkRows(
     ${
       collection && collection.stations.length > 0
         ? html`<div role="group" aria-label=${t("floor.job_to_collect")}>
-            <div data-menu-heading aria-hidden="true">${t("floor.job_to_collect")}</div>
+            <span data-sheet-heading aria-hidden="true">${t("floor.job_to_collect")}</span>
             <div>
               ${collection.stations.map(
                 (station) =>
@@ -402,8 +402,14 @@ export function floorWorkRows(
                     aria-pressed=${String(collection.active?.id === station.id)}
                     @click=${() => collection.select({ id: station.id, name: station.name })}
                   >
-                    <wt-icon data-row-check name="menu-check" size="lg"></wt-icon>
-                    <wt-menu-row label=${station.name}>${zoneMark(station.mark)}</wt-menu-row>
+                    <wt-menu-row label=${station.name}>
+                      ${zoneMark(station.mark)}
+                      <wt-icon
+                        name=${collection.active?.id === station.id ? "check" : "chevron-right"}
+                        size="lg"
+                        aria-hidden="true"
+                      ></wt-icon>
+                    </wt-menu-row>
                   </button>`,
               )}
             </div>
@@ -414,7 +420,7 @@ export function floorWorkRows(
       kitchen.length === 0
         ? nothing
         : html` <div role="group" aria-label=${t("floor.kitchen_screens")}>
-            <div data-menu-heading aria-hidden="true">${t("floor.kitchen_screens")}</div>
+            <span data-sheet-heading aria-hidden="true">${t("floor.kitchen_screens")}</span>
             <div>
               ${kitchen.map(
                 ({ label, stationId, words }) =>
@@ -426,6 +432,7 @@ export function floorWorkRows(
                   >
                     <wt-menu-row label=${label}>
                       ${words === undefined ? nothing : zoneMark({ kind: stationId === undefined ? "ready" : undefined, words })}
+                      <wt-icon name="chevron-right" size="lg" aria-hidden="true"></wt-icon>
                     </wt-menu-row>
                   </button>`,
               )}

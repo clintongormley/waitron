@@ -1698,7 +1698,7 @@ Para elegir qué zonas muestra este dispositivo, consulta
 
 Un dispositivo muestra todas las zonas que permite su perfil. Si solo atiendes la terraza, las demás
 zonas estorban, así que puedes elegir cuáles muestra este dispositivo y en cuál se abre.
-En **Mesas** o **Mostrador**, abre **Más** y **Este dispositivo** y toca **Elegir zonas para este dispositivo**.
+En **Mesas** o **Mostrador**, abre **Más** y **Este dispositivo** y toca **Elegir zonas**.
 Marca **Mostrar** en cada zona que quieras, elige la que **Abre primero** y toca **Guardar**.
 Tu elección tiene prioridad sobre la zona inicial del perfil. Si no has elegido ninguna y el perfil
 tampoco, entras en **Mesas** si hay zonas de mesas o en el primer **Mostrador** si solo hay mostradores.

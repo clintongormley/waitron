@@ -1774,7 +1774,7 @@ it("opens Equipment from Counter More and device zones from This device", async 
   expect(menuOpen(menu)).toBe(false);
   await userEvent.keyboard("{Escape}");
   await openTillMore(shell(el), "phone");
-  await page.getByRole("button", { name: "Choose zones for this device", exact: true }).click();
+  await page.getByRole("button", { name: "Choose zones", exact: true }).click();
   await vi.waitFor(() =>
     expect(el.shadowRoot!.querySelector("till-device-zones-dialog")).not.toBeNull(),
   );

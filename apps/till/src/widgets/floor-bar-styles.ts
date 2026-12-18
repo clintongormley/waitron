@@ -312,33 +312,17 @@ export const floorBarStyles = css`
     inset-inline-end: calc(-1 * var(--wt-space-1));
   }
   .floor-bar
-    :is(
-      [data-floor-zone],
-      [data-floor-all-zones],
-      [data-floor-counter-zone][aria-checked],
-      [data-floor-collection-station]
-    ) {
+    :is([data-floor-zone], [data-floor-all-zones], [data-floor-counter-zone][aria-checked]) {
     position: relative;
     border-radius: 0;
   }
   .floor-bar
-    :is(
-      [data-floor-zone],
-      [data-floor-all-zones],
-      [data-floor-counter-zone],
-      [data-floor-collection-station],
-      [data-floor-kitchen-row]
-    )
+    :is([data-floor-zone], [data-floor-all-zones], [data-floor-counter-zone])
     > wt-menu-row {
     --wt-menu-row-padding-start: var(--wt-tap-min);
   }
   .floor-bar
-    :is(
-      [data-floor-zone],
-      [data-floor-all-zones],
-      [data-floor-counter-zone][aria-checked],
-      [data-floor-collection-station]
-    )
+    :is([data-floor-zone], [data-floor-all-zones], [data-floor-counter-zone][aria-checked])
     > [data-row-check] {
     position: absolute;
     inset-inline-start: var(--wt-space-4);
@@ -347,15 +331,11 @@ export const floorBarStyles = css`
     :is(
       [data-floor-zone],
       [data-floor-all-zones],
-      [data-floor-collection-station],
       [data-floor-counter-zone][aria-checked]
-    ):is([aria-checked="true"], [aria-pressed="true"])
+    )[aria-checked="true"]
     [data-row-check] {
     --wt-action-native-icon-color: var(--wt-color-primary);
     color: var(--wt-action-native-icon-color);
-  }
-  [data-floor-collection-station][aria-pressed="false"] > [data-row-check] {
-    visibility: hidden;
   }
   .floor-bar [data-menu-heading] {
     ${menuSheetSectionHeadingStyles}

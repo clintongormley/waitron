@@ -76,8 +76,8 @@ it("opens the counter's checked zone list in the bottom bar and emits one select
 });
 
 it.each([
-  ["phone-portrait", "Choose zones for this device"],
-  ["till", "Choose zones for this device"],
+  ["phone-portrait", "Choose zones"],
+  ["till", "Choose zones"],
 ] as const)("keeps Counter's navigation in the bottom bar on a %s", async (formFactor, label) => {
   setLocale("en-GB");
   const { el } = await mountWidget<TillShell>("till-shell", {
@@ -302,7 +302,7 @@ it("keeps one Floor bar and returns focus to its buttons across resizing", async
     await userEvent.keyboard("{Escape}");
     expect(more().shadowRoot!.activeElement).toBe(moreTrigger);
 
-    await openMore();
+    await openTillMore(el);
     const incoming = page.getByRole("button", { name: /^Department transfers.*2/ });
     await expect.poll(() => incoming.query(), { timeout: 1_000 }).not.toBeNull();
     expect(incoming.element().querySelector("wt-count-badge")?.tone).toBe("warning");
@@ -322,7 +322,7 @@ it("keeps one Floor bar and returns focus to its buttons across resizing", async
     const person = more().querySelector(".floor-operator-name")!;
     expect(person.closest("section")?.querySelector('[data-clock-action="out"]')).not.toBeNull();
     expect(more().querySelector('[data-menu-item="spares"]')).toBeNull();
-    const layout = page.getByRole("button", { name: /^Dining room layout/ });
+    const layout = page.getByRole("button", { name: "Dining room layout", exact: true });
     await expect.element(layout, { timeout: 1000 }).toBeVisible();
     (layout.element() as HTMLElement).focus();
     await userEvent.keyboard("{Enter}");
@@ -621,8 +621,9 @@ it("opens a kitchen screen from More with the keyboard", async () => {
     await userEvent.keyboard("{Escape}");
     const more = await openTillMore(el);
     const kitchen = more.querySelector<HTMLButtonElement>("[data-floor-kitchen-row]")!;
-    expect(nameInset(kitchen, "Pass")).toBe(44);
-    expect(getComputedStyle(more.querySelector("[data-menu-heading]")!).borderBlockEndWidth).toBe(
+    expect(nameInset(kitchen, "Pass")).toBe(20);
+    expect(kitchen.querySelector('wt-icon[name="chevron-right"]')).not.toBeNull();
+    expect(getComputedStyle(more.querySelector("[data-sheet-heading]")!).borderBlockEndWidth).toBe(
       "0px",
     );
     expect(getComputedStyle(kitchen).borderBlockEndWidth).toBe("1px");
