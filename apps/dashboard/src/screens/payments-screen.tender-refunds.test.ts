@@ -96,6 +96,9 @@ describe("manager post-invoice refunds", () => {
     await vi.waitFor(() =>
       expect(q(el, "[data-error][role=alert] [data-test=bill-action-result]")).toBeTruthy(),
     );
+    const line = q(el, "[data-error][role=alert] [data-test=bill-action-result]");
+    el.style.setProperty("--wt-color-danger", "rgb(7, 8, 9)");
+    expect(getComputedStyle(line).color).toBe("rgb(7, 8, 9)");
     expect(api.resolveStuckTenderRefund).toHaveBeenCalledExactlyOnceWith("tr-1");
     expect(api.attestStuckTenderRefund).not.toHaveBeenCalled();
     expect(q(el, "[data-test=tender-refund-tr-1]")).not.toBeNull();

@@ -219,7 +219,8 @@ it("confirms provider Off separately from configuration and keeps attached-reade
   el.shadowRoot!.querySelector<HTMLElement>("[data-test=confirm-provider-state]")!.click();
   const message = () => formMessageOf(el.shadowRoot!.querySelector("wt-form-actions")!);
   await vi.waitFor(async () => expect((await message())?.textContent).toContain("Front reader"));
-  const link = (await message())!.querySelector<HTMLAnchorElement>("[data-test=remove-readers]")!;
+  expect((await message())!.querySelector("a")).toBeNull();
+  const link = el.shadowRoot!.querySelector<HTMLAnchorElement>("[data-test=remove-readers]")!;
   expect(link.getAttribute("href")).toBe("/payments");
   expect(link.textContent?.trim()).toBe("Open Card readers");
   expect(api.setPaymentProviderState).toHaveBeenCalledWith("sumup", false, 0);

@@ -542,10 +542,7 @@ async function clickAndAwaitClose(
 
 type Dropdown = HTMLElement & { value: string };
 const text = (el: PrintersScreen, sel: string) => q(el, sel)?.textContent?.trim();
-const discoveredRefusal = (el: PrintersScreen) =>
-  el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-banner"]>(
-    "[data-test=discovered-table] [slot=row-refusal] wt-banner",
-  );
+const discoveredRefusal = (el: PrintersScreen) => bottomOf(el, footerOf("new-printer-modal"));
 const jobsRefusal = (el: PrintersScreen) =>
   el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-banner"]>(
     '[data-test="jobs-table"] [slot=row-refusal] wt-banner',
@@ -16282,8 +16279,8 @@ describe("office printers in discovery", () => {
     ]);
     rejectKitchen({ code: "page_printer.not_printable", params: {} });
     await flush(el);
-    expect(table.querySelectorAll("[slot=row-refusal] wt-banner")).toHaveLength(1);
-    expect(discoveredRefusal(el)?.message).toContain("Kitchen A4");
+    expect(timesShown(el, codeMessage("page_printer.not_printable"))).toBe(1);
+    expect(await discoveredRefusal(el)).toContain("Kitchen A4");
   });
 
   it("A576 an IPP-only queue never inherits a disabled raw printer and falls back to its routing host", async () => {
@@ -16741,7 +16738,7 @@ describe("office printers in discovery", () => {
         refuse({ code: "page_printer.not_found" });
         await flush(el);
         expect(move.loading).toBe(false);
-        expect(discoveredRefusal(el)?.message).toContain(codeMessage("page_printer.not_found"));
+        expect(await discoveredRefusal(el)).toContain(codeMessage("page_printer.not_found"));
       } finally {
         cleanupWidgets();
         vi.useRealTimers();
@@ -17297,7 +17294,7 @@ describe("office printers in discovery", () => {
     await flush(el);
     expect(api.registerPagePrinter).toHaveBeenCalledOnce();
     expect(q(el, "[data-test=printer-refresh-error]")).not.toBeNull();
-    expect(discoveredRefusal(el)).toBeNull();
+    expect(await discoveredRefusal(el)).toBe("");
   });
 
   it("adds through the agent whose own report it is, not the one it was lent to", async () => {
@@ -17384,7 +17381,7 @@ describe("office printers in discovery", () => {
     },
   );
 
-  it("shows a refused move above the list and keeps the row and its action", async () => {
+  it("shows a refused move above Close and keeps the row and its action", async () => {
     const registerPagePrinter = vi.fn().mockRejectedValue({ code: "page_printer.not_found" });
     const { el } = await mountWith([office({ agentId: "a2", agentName: "Bar agent" })], {
       listPagePrinters: vi.fn().mockResolvedValue([added]),
@@ -17393,18 +17390,14 @@ describe("office printers in discovery", () => {
     await userEvent.click(q(el, "[data-test='repoint-page-printer-a2:10.0.0.56:9100']")!);
     await flush(el);
     expect(registerPagePrinter).toHaveBeenCalledOnce();
-    expect(discoveredRefusal(el)?.message).toContain(codeMessage("page_printer.not_found"));
+    expect(await discoveredRefusal(el)).toContain(codeMessage("page_printer.not_found"));
     expect(q(el, "[data-test='discovered-row-a2:10.0.0.56:9100']")).not.toBeNull();
     expect(isDisabled(el, "[data-test='repoint-page-printer-a2:10.0.0.56:9100']")).toBe(false);
-    await userEvent.click(discoveredRefusal(el)!.shadowRoot!.querySelector("wt-icon-button")!);
-    await flush(el);
-    expect(discoveredRefusal(el)).toBeNull();
-    expect(el.shadowRoot!.activeElement).toBe(q(el, "[data-test=discovered-table]"));
     registerPagePrinter.mockResolvedValue({ id: "pp1", outcome: "repointed" });
     await userEvent.click(q(el, "[data-test='repoint-page-printer-a2:10.0.0.56:9100']")!);
     await flush(el);
     expect(registerPagePrinter).toHaveBeenCalledTimes(2);
-    expect(discoveredRefusal(el)).toBeNull();
+    expect(await discoveredRefusal(el)).toBe("");
   });
 });
 
