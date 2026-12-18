@@ -5,6 +5,8 @@
 In the dashboard, open **Hardware → Devices** and choose **Add a device**. On the device,
 scan the QR code or open the address in its browser. Name the device and choose **Ask to pair**.
 
+If the address fails to load, choose **Try again** without restarting pairing.
+
 Under **Asking to pair**, choose **Pair** on the card with the device's name. Tap the number
 shown on the device, choose its profile and choose **Pair**. If you've already matched
 the number for this request, **Pair** takes you straight to the profile.

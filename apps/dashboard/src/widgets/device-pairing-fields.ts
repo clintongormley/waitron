@@ -315,3 +315,16 @@ export function renderPairConfirmation({
     </wt-form-actions>
   </wt-modal>`;
 }
+
+export function renderPairInstructions(address: string, qr: string, held: boolean) {
+  const [before, after] = t("devices.add_hint").split("{address}");
+  return html`
+    <div class="pair-instructions">
+      ${qr === "" ? nothing : html`<img class="qr" data-test="device-qr" src=${qr} alt=${t("devices.qr_alt")} />`}
+      <div class="pair-directions">
+        <p class="hint">${before}<strong data-test="device-address">${address}</strong>${after}</p>
+        ${held ? html`<p class="hint" data-test="pairing-open">${t("devices.window_open")}</p>` : nothing}
+      </div>
+    </div>
+  `;
+}

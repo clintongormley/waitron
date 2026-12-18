@@ -59,8 +59,8 @@ loading shapes and empty sentence. The print job preview and the Demo printer us
 and empty sentence; the window of numbers when adding a print agent uses the panel and shapes; the
 printer window and the list of print agents asking to pair use the shapes and empty sentence. The
 Printers page's lists, its windows and its A4 test page's progress use the panel.
-Devices' other reads and a device profile's printers still show a failed read as a red line and
-need the shared failed-load panel, and the sign-in's session check keeps its own Read again.
+In Devices, retry the address, waiting requests or reader choices without restarting pairing or losing edits.
+Device profile forms still need the panel for equipment and zones. Sign-in keeps its own Read again.
 After a successful **Try again**, the shared panel moves keyboard focus to the same panel's Try
 again drawn again, or else the window's heading, the till's top bar title or the screen's heading,
 wherever Try again's handler returns the read. Retries that only send an event still drop focus to
