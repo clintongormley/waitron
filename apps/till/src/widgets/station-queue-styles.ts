@@ -166,8 +166,8 @@ export const stationQueueStyles = css`
     gap: var(--wt-space-2);
   }
 
-  [data-card-step] {
-    flex: 1 1 min-content;
+  [data-card-step].card-action {
+    flex: 1 1 max-content;
   }
 
   [data-start] {

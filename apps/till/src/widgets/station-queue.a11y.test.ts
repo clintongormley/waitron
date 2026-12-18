@@ -711,7 +711,14 @@ describe.each(["light", "dark"] as const)("till-station-queue a11y (%s theme)", 
   it("Move buttons on queued held and fired dishes have no violations", async () => {
     const { host, el } = await mountWidget<TillStationQueue>(
       "till-station-queue",
-      { groups: [...groups, ...coursedGroups], stationId: "st-1", canMove: true },
+      {
+        groups: [...groups, ...coursedGroups].map((group) => ({
+          ...group,
+          items: group.items.filter((item) => item.state === "queued"),
+        })),
+        stationId: "st-1",
+        canMove: true,
+      },
       theme,
     );
     if (el.shadowRoot!.querySelectorAll("[data-move-station]").length < 3)

@@ -268,7 +268,8 @@ export const kitchenCardStyles = [
       --wt-action-weight: var(--wt-font-weight-kitchen-allergy);
     }
 
-    wt-button.card-action::part(button) {
+    wt-button.card-action::part(button),
+    wt-button[data-move-station]::part(button) {
       min-height: calc(2 * var(--wt-space-6));
     }
 

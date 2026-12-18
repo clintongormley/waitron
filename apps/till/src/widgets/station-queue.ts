@@ -338,7 +338,7 @@ export class TillStationQueue extends LitElement {
 
   #cardStep(card: KitchenCard, single: StationQueueItem[] | undefined) {
     const stage = card.column === "ready" ? "ready" : headingStage(card);
-    if (stage === undefined) return nothing;
+    if (stage === undefined) return this.#moveAction(card);
     const first = card.orders[0]!;
     const verb =
       stage === "ready"
@@ -391,7 +391,7 @@ export class TillStationQueue extends LitElement {
   }
 
   #moveAction(card: KitchenCard): TemplateResult | typeof nothing {
-    if (!this.canMove || card.column !== "queued") return nothing;
+    if (!this.canMove || card.items.some((item) => item.state !== "queued")) return nothing;
     const rows = card.sections
       .flatMap((section) => section.rows)
       .filter(
@@ -426,9 +426,8 @@ export class TillStationQueue extends LitElement {
       );
     };
     return html`<wt-button
-      class="card-action"
       variant="secondary"
-      icon="menu-move"
+      icon="notice-moved"
       data-move-station=${first.id}
       aria-label=${`${t("waiting.move_station")} · ${name}`}
       @click=${move}

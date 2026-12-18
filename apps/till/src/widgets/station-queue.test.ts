@@ -977,6 +977,10 @@ describe("till-station-queue", () => {
     const spy = vi.fn();
     el.addEventListener("advance-ticket-item", (e) => spy((e as CustomEvent).detail));
     const ready = el.shadowRoot!.querySelector<HTMLElement>('[data-step="ti-3"]')!;
+    expect(ready.getBoundingClientRect().width).toBeLessThan(
+      ready.parentElement!.getBoundingClientRect().width,
+    );
+    expect(ready.getBoundingClientRect().height).toBe(52);
     expect(ready.getAttribute("aria-label")).toMatch(/^Back to Preparing .*#6$/);
     ready.click();
     expect(spy).toHaveBeenCalledExactlyOnceWith({
@@ -2534,27 +2538,61 @@ describe("till-station-queue — moving a dish to another station", () => {
       (button) => button.dataset.moveStation,
     );
 
+  const waiting = { ...order, items: order.items.filter((item) => item.state === "queued") };
+
+  it("keeps Move without Start when every dish is held", async () => {
+    const { el } = await mountWidget<TillStationQueue>("till-station-queue", {
+      groups: [{ ...order, items: order.items.filter((item) => item.firedAt === null) }],
+      stationId: "st-1",
+      canMove: true,
+    });
+    expect(moveButtons(el)).toEqual(["ti-held"]);
+    expect(el.shadowRoot!.querySelector("[data-card-step]")).toBeNull();
+  });
+
+  it.each(["preparing", "ready"] as const)("hides Move once a dish is %s", async (state) => {
+    const { el } = await mountWidget<TillStationQueue>("till-station-queue", {
+      groups: [
+        {
+          ...order,
+          items: order.items.filter((item) => item.state === "queued" || item.state === state),
+        },
+      ],
+      stationId: "st-1",
+      canMove: true,
+    });
+    expect(moveButtons(el)).toEqual([]);
+  });
+
   it("draws no Move without canMove", async () => {
     const { el } = await mountWidget<TillStationQueue>("till-station-queue", {
-      groups: [order],
+      groups: [waiting],
       stationId: "st-1",
     });
     expect(moveButtons(el)).toEqual([]);
   });
 
-  it("draws Move on held and fired queued dishes only, never on a started dish or an extra", async () => {
+  it("keeps Move quieter than Start all on a waiting card", async () => {
     const { el } = await mountWidget<TillStationQueue>("till-station-queue", {
-      groups: [order],
+      groups: [waiting],
       stationId: "st-1",
       canMove: true,
     });
     expect(moveButtons(el).sort()).toEqual(["ti-fired"]);
     const button = el.shadowRoot!.querySelector<HTMLElement>('[data-move-station="ti-fired"]')!;
+    const start = el
+      .shadowRoot!.querySelector("[data-card-step]")!
+      .shadowRoot!.querySelector("button")!;
+    expect(
+      parseFloat(getComputedStyle(button.shadowRoot!.querySelector("button")!).fontSize),
+    ).toBeLessThan(parseFloat(getComputedStyle(start).fontSize));
+    expect(start.getBoundingClientRect().height).toBe(64);
     expect(button.tagName).toBe("WT-BUTTON");
     expect(
       button.shadowRoot!.querySelector("button")!.getBoundingClientRect().height,
     ).toBeGreaterThanOrEqual(64);
     expect(button.getAttribute("variant")).toBe("secondary");
+    expect(button.getAttribute("icon")).toBe("notice-moved");
     expect(button.getAttribute("aria-label")).toBe(
       `${t("waiting.move_station")} · Paella, Solomillo`,
     );
@@ -2564,7 +2602,7 @@ describe("till-station-queue — moving a dish to another station", () => {
 
   it("pressing Move asks to move only queued dishes from this station, and bumps nothing", async () => {
     const { el, host } = await mountWidget<TillStationQueue>("till-station-queue", {
-      groups: [order],
+      groups: [waiting],
       stationId: "st-1",
       canMove: true,
     });
@@ -2593,7 +2631,7 @@ describe("till-station-queue — moving a dish to another station", () => {
 
   it("a merged queue's Move names the dish's own station, not the widget's", async () => {
     const { el } = await mountWidget<TillStationQueue>("till-station-queue", {
-      groups: [{ ...order, stationId: "st-2" }],
+      groups: [{ ...waiting, stationId: "st-2" }],
       stationNames: new Map([["st-2", "Barra"]]),
       stationId: "st-1",
       canMove: true,
