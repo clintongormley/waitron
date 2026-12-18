@@ -102,6 +102,8 @@ export const floorMenuLayerStyles = css`
     padding: 0;
     border-block-end-width: 0;
   }
+  [data-floor-kitchen-row] wt-menu-row::part(trailing),
+  [data-floor-collection-station] wt-menu-row::part(trailing),
   [data-floor-waiting] wt-menu-row::part(trailing) {
     order: 1;
   }

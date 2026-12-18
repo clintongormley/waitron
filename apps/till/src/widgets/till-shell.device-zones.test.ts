@@ -88,13 +88,13 @@ it.each([
     selectedCounterZoneId: "bar",
   });
   const root = el.shadowRoot!;
-  const chooser = await openTillMore(el, "phone");
-  expect(chooser.querySelector(".choose-zones")).toHaveProperty("label", label);
-  expect(chooser.querySelector(".choose-zones")).toHaveProperty("disabled", false);
+  const device = await openTillMore(el, "phone");
+  expect(device.querySelector(".choose-zones")).toHaveProperty("label", label);
+  expect(device.querySelector(".choose-zones")).toHaveProperty("disabled", false);
   if (formFactor === "till") el.openingZones = true;
   else el.starting = true;
   await vi.waitFor(() =>
-    expect(chooser.querySelector(".choose-zones")).toHaveProperty("disabled", true),
+    expect(device.querySelector(".choose-zones")).toHaveProperty("disabled", true),
   );
   expect(root.querySelector("header.head")).toBeNull();
 });
@@ -628,7 +628,7 @@ it("opens a kitchen screen from More with the keyboard", async () => {
     const more = await openTillMore(el);
     const kitchen = more.querySelector<HTMLButtonElement>("[data-floor-kitchen-row]")!;
     expect(nameInset(kitchen, "Pass")).toBe(20);
-    expect(kitchen.querySelector('wt-icon[name="chevron-right"]')).not.toBeNull();
+    expect(kitchen.querySelector("wt-menu-row")).toHaveProperty("chevron", true);
     expect(getComputedStyle(more.querySelector("[data-sheet-heading]")!).borderBlockEndWidth).toBe(
       "0px",
     );
@@ -642,7 +642,7 @@ it("opens a kitchen screen from More with the keyboard", async () => {
   }
 });
 
-it("still announces pending transfers with a floor chooser board open", async () => {
+it("announces pending transfers and omits Choose zones on an open kitchen board", async () => {
   setLocale("en-GB");
   const { el } = await mountWidget<TillShell>("till-shell", {
     formFactor: "phone-portrait",
