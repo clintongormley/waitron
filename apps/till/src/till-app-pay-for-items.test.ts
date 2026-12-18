@@ -916,13 +916,13 @@ describe("till-app: Pay for items on a bill of their own", () => {
     await takeCash(el, { tendered: "50" });
     const ticket = el.shadowRoot!.querySelector("till-settlement-document-dialog")!;
     const screen = () => ticket.shadowRoot!.querySelector("till-paid-screen");
-    await expect
-      .poll(() => screen()?.querySelector("[data-items-paid-retry]") ?? null)
-      .not.toBeNull();
+    const retry = () =>
+      screen()?.querySelector<HTMLElement>("[data-first-read-failed] [data-first-read-retry]");
+    await expect.poll(retry).toBeTruthy();
     expect(screen()!.shadowRoot!.querySelector(button)).toBeNull();
     expect(tableOrder(el).orderId).toBe("wo-4");
     refuse = false;
-    screen()!.querySelector<HTMLElement>("[data-items-paid-retry]")!.click();
+    retry()!.click();
     await expect.poll(() => screen()?.shadowRoot!.querySelector(button) ?? null).not.toBeNull();
     settlesOnLinesRead = action.endsWith("as its lines are read");
     settledElsewhere = way === null && !settlesOnLinesRead;
