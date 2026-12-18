@@ -3,7 +3,8 @@ import { choiceChipStyles } from "@waitron/ui/src/components/choice-chip.js";
 import { stationColourDotStyles } from "./station-colour-dot.js";
 import type { stationSummary } from "./station-tabs.js";
 import { LitElement, css, html, nothing } from "lit";
-import type { PropertyValues } from "lit";
+import { failedReadPanel, firstReadNoticeStyles } from "./first-read-notice.js";
+import type { PropertyValues, TemplateResult } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import { baseStyles } from "@waitron/ui";
 import "@waitron/ui/src/components/wt-button.js";
@@ -25,6 +26,7 @@ import {
 export class TillStationToday extends LitElement {
   static override styles = [
     localRefusalStyles,
+    firstReadNoticeStyles,
     baseStyles,
     choiceChipStyles,
     stationColourDotStyles,
@@ -82,6 +84,9 @@ export class TillStationToday extends LitElement {
     `,
 
     css`
+      .line + [data-first-read-failed] {
+        margin-block: var(--wt-space-3);
+      }
       .line {
         display: flex;
         align-items: center;
@@ -95,12 +100,9 @@ export class TillStationToday extends LitElement {
         min-block-size: 48px;
         font-size: var(--wt-font-size-lg);
       }
-      .refusal {
-        color: var(--wt-color-danger);
-      }
     `,
   ];
-  @property({ attribute: false }) reportChipError?: (code?: string) => void;
+  @property({ attribute: false }) reportChipError?: (notice?: TemplateResult) => void;
   @property({ attribute: false }) chip?: ReturnType<typeof stationSummary>;
   @property({ attribute: false }) api?: TillApi;
   @property({ attribute: false }) station?: Station;
@@ -143,8 +145,28 @@ export class TillStationToday extends LitElement {
     return this.isConnected && generation === this.#generation && this.station?.id === id;
   }
   #refuse(code: string): void {
-    if (this.reportChipError && this.destinations === null) this.reportChipError(code);
+    if (this.reportChipError && this.destinations === null)
+      this.reportChipError(html`${this.#notice(code)}`);
     else this.refusal = code;
+  }
+  #notice(code: string) {
+    const said = codeMessage(code);
+    if (this.station!.open)
+      return failedReadPanel(said, () => {
+        if (this.station?.open) return this.#act();
+      });
+    return localRefusals(
+      refusalBox(
+        {
+          said,
+          close: () => {
+            this.refusal = null;
+            this.reportChipError?.();
+          },
+        },
+        { resting: () => this.renderRoot.querySelector<HTMLElement>("[data-action]") ?? this },
+      ),
+    );
   }
   #code(error: unknown): string {
     return typeof error === "object" &&
@@ -357,26 +379,7 @@ export class TillStationToday extends LitElement {
             }
           </div>`
     }
-    ${
-      this.refusal && this.destinations === null
-        ? station.open
-          ? html`<p class="refusal" role="alert">${codeMessage(this.refusal)}</p>`
-          : localRefusals(
-              refusalBox(
-                {
-                  said: codeMessage(this.refusal),
-                  close: () => {
-                    this.refusal = null;
-                  },
-                },
-                {
-                  resting: () =>
-                    this.renderRoot.querySelector<HTMLElement>("[data-action]") ?? this,
-                },
-              ),
-            )
-        : nothing
-    }
+    ${this.refusal && this.destinations === null ? this.#notice(this.refusal) : nothing}
     ${
       this.destinations !== null
         ? html`<till-station-today-dialog

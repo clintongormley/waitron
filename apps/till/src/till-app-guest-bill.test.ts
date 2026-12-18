@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
+import { readStateCopy } from "@waitron/ui/src/i18n/read-state-strings.js";
 import { page, userEvent } from "vitest/browser";
 import { COUNTRY_PACKS, guestBillLabelsFor } from "@waitron/country-packs";
 import type { TillApi } from "./api/client.js";
@@ -134,6 +135,7 @@ describe("the guest's bill in the till", () => {
 
   it("says the bill could not be read, with no total, when Pay from the floor cannot read its lines", async () => {
     await pageAt(390, 844);
+    const lines = vi.fn().mockRejectedValue(new Error("offline"));
     const { el } = await party.mountApp(
       {
         getTill: vi.fn(async () => ({
@@ -141,7 +143,7 @@ describe("the guest's bill in the till", () => {
           tipsEnabled: true,
           capabilities: ["take-orders", "take-cash"],
         })),
-        getTabLines: vi.fn().mockRejectedValue(new Error("offline")),
+        getTabLines: lines,
         getBillBalance: vi.fn(async (workingOrderId: string) =>
           balanceOf({ workingOrderId, total: "30.00", outstanding: "30.00" }),
         ),
@@ -162,13 +164,23 @@ describe("the guest's bill in the till", () => {
     await shown.updateComplete;
     const part = (selector: string) => shown.shadowRoot!.querySelector<HTMLElement>(selector);
     // The guest reads Spanish here while the staff's screen is in English.
-    expect(part("[data-guest-failed]")?.textContent?.trim()).toBe(
+    expect(part("[data-guest-failed] [role=alert]")?.textContent?.trim()).toBe(
       guestBillLabelsFor("es-ES").failed,
     );
     expect(part("[data-guest-failed]")?.closest("[lang]")?.getAttribute("lang")).toBe("es-ES");
     expect(shown.shadowRoot!.querySelectorAll("[data-guest-row]")).toHaveLength(0);
     expect(part("[data-guest-total]")!.hidden).toBe(true);
     expect(part("[data-guest-skip]")).not.toBeNull();
+    const retry = part("[data-first-read-retry]");
+    expect(retry?.textContent?.trim()).toBe(readStateCopy("es-ES").retry);
+    lines
+      .mockClear()
+      .mockResolvedValue({ lines: [party.tabLine], revision: 0, receiptTradingName: null });
+    await userEvent.click(retry!);
+    await expect.poll(() => part("[data-guest-row]")).not.toBeNull();
+    expect(lines).toHaveBeenCalledOnce();
+    expect(part("[data-guest-failed]")).toBeNull();
+    expect(part("[data-guest-total]")!.hidden).toBe(false);
   });
 
   it("shows no total beside lines older than the bill's total, and the new total once its lines are read", async () => {

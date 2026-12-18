@@ -663,7 +663,9 @@ describe("the till through its real client", () => {
     emit(lockScreen(el)!, "device-unauthorized");
 
     await vi.waitFor(() =>
-      expect(el.shadowRoot!.querySelector(".error")?.textContent ?? "").toContain(t("boot.error")),
+      expect(
+        lockScreen(el)?.shadowRoot?.querySelector("[role=alert]")?.textContent ?? "",
+      ).toContain(t("boot.error")),
     );
   });
 

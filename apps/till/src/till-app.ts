@@ -543,13 +543,13 @@ export class TillApp extends LitElement {
   smallScreen: boolean | undefined;
   #deviceKind: DeviceKind = "pos";
 
+  #setupFailed(): boolean {
+    return this.errorKey === "boot.error" && !this.#languages.venueLocaleReady;
+  }
+
   readonly #onSalesWait = (): void => {
     if (this.screen !== "lock" || this.formFactor === "kds") return;
-    if (
-      !this.router?.waiting &&
-      !this.#languages.venueLocaleReady &&
-      this.errorKey === "boot.error"
-    ) {
+    if (!this.router?.waiting && this.#setupFailed()) {
       this.errorKey = undefined;
       void this.#boot();
     }
@@ -2759,9 +2759,7 @@ export class TillApp extends LitElement {
     this.#refusedPerson = undefined;
     this.#setupRead = undefined;
     this.#pendingProfileSetup = undefined;
-    // A boot a newer one has overtaken writes nothing after its reads answer. A torn-down app's boot
-    // writes nothing either: `setLocale` is module-global, and `disconnectedCallback` has already run,
-    // so nothing would stop a battery reporter started now.
+    // A stale boot could reset the global locale or start the battery reporter after disconnect.
     const overtaken = () => !this.isConnected || bootGeneration !== this.#bootGeneration;
     this.#languages.readLocales(overtaken);
     this.#counterListRefresh.abandonListRefreshes();
@@ -4232,6 +4230,7 @@ export class TillApp extends LitElement {
         .checkPending=${(submissionId: string) => results.checkPending(open, submissionId)}
         .guestBill=${this.#guestBill(open, bill, guestFacts)}
         .guestFacts=${guestFacts}
+        @guest-bill-retry=${() => this.#tableReads.refreshTableLines()}
         .tableTip=${this.#tableTip}
         @bill-pay-guest-done=${() => {
           if (this.billPaying?.id === open.id)
@@ -7178,6 +7177,7 @@ export class TillApp extends LitElement {
       this.onboardingIntent && this.onboardingIntent !== "live"
         ? t(`mode.${this.onboardingIntent}`)
         : "";
+    const retryBoot = signInScreen && this.#setupFailed();
     const lockScreen = () =>
       html`<till-lock-screen
         .modeBadge=${modeBadge(label)}
@@ -7195,6 +7195,7 @@ export class TillApp extends LitElement {
         .serverWaiting=${this.router?.waiting ?? false}
         .salesWait=${salesWait}
         .noBoxAnswering=${noBoxAnswering}
+        .retryBoot=${retryBoot && !noBoxAnswering ? this.#onSalesWait : undefined}
         .bootFailed=${this.errorKey === "boot.error"}
         .mainServerSilent=${mainServerStrip !== undefined}
         .spareAnswering=${mainServerStrip?.spareAnswering ?? false}
@@ -7252,7 +7253,8 @@ export class TillApp extends LitElement {
       closeNfcNotice: () => (this.nfcNotice = null),
     };
     const tag = this.#paySheetKey() !== undefined ? null : this.nfcNotice;
-    const pageError = pageRefusal(this.errorKey, this.#noBoxSpeaks(), !!tag?.scanUnavailable);
+    const bootShown = retryBoot || this.#noBoxSpeaks();
+    const pageError = pageRefusal(this.errorKey, bootShown, !!tag?.scanUnavailable);
     const covered = this.drill !== undefined && this.drill.kind !== "table-order";
     const extra = [this.#ownTime.accessRefusal(), ...pagePayRefusals(notices)];
     const messages = this.#refusals.render(refusal, this.#printBill, pageError, covered, ...extra);

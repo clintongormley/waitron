@@ -267,18 +267,28 @@ describe("the sign-in screen while no box answers", () => {
   });
 
   it("keeps the load failures when the box answers", async () => {
-    const { el } = await signInApp(
-      { box: true },
-      {
-        getTill: vi.fn().mockRejectedValue({ code: "server.internal" }),
-        listStaff: vi.fn().mockRejectedValue({ code: "server.internal" }),
-      },
-    );
+    const getTill = vi
+      .fn()
+      .mockRejectedValueOnce({ code: "server.internal" })
+      .mockResolvedValue(till);
+    const listStaff = vi
+      .fn()
+      .mockRejectedValueOnce({ code: "server.internal" })
+      .mockResolvedValue([]);
+    const { el } = await signInApp({ box: true }, { getTill, listStaff });
 
     const words = deepText(el.shadowRoot!);
     expect(words).toContain(t("boot.error"));
     expect(words).toContain(t("login.load_failed"));
     expect(words).not.toContain(UNREACHABLE);
+    const panels = () => lock(el).shadowRoot!.querySelectorAll("[data-first-read-failed]");
+    expect(panels()).toHaveLength(1);
+    expect(panels()[0]!.textContent).toContain(t("boot.error"));
+    panels()[0]!.querySelector<HTMLElement>("[data-first-read-retry]")!.click();
+    await flush(el);
+    expect(getTill).toHaveBeenCalledTimes(2);
+    expect(listStaff).toHaveBeenCalledTimes(2);
+    expect(panels()).toHaveLength(0);
   });
 
   it.each([

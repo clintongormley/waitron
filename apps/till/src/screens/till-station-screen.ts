@@ -165,7 +165,7 @@ export class TillStationScreen extends LitElement {
   @state() private reprintErrorCode?: string;
   @state() private acknowledgeError?: { code: string; noticeId: string };
   readonly #chipFade = stationChipFade();
-  @state() private chipError?: string;
+  @state() private chipError?: TemplateResult;
   @state() private bumpErrorCode?: string;
   @state() private stale = false;
   @state() private moving: DishMove | null = null;
@@ -873,8 +873,8 @@ export class TillStationScreen extends LitElement {
         reload: () => this.#reload(),
         chipFade: this.#chipFade,
         chipError: this.chipError,
-        reportChipError: (code) => {
-          this.chipError = code;
+        reportChipError: (notice) => {
+          this.chipError = notice;
         },
       },
       status: this.#renderStatus(),

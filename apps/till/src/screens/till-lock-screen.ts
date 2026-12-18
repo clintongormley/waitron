@@ -33,7 +33,11 @@ import { PinRefusalLine } from "./pin-refusal-line.js";
 import { chooserStyles } from "../widgets/chooser-styles.js";
 import { emailCodeDotsStyles } from "../widgets/till-email-code-dots.js";
 import { listReadShapes } from "@waitron/ui/src/first-read-notice.js";
-import { firstReadNotice, firstReadNoticeStyles } from "../widgets/first-read-notice.js";
+import {
+  failedReadPanel,
+  firstReadNotice,
+  firstReadNoticeStyles,
+} from "../widgets/first-read-notice.js";
 import { signInMenu } from "../widgets/till-shell-menus.js";
 import { themeChooser } from "../widgets/theme-chooser.js";
 import "../widgets/about-button.js";
@@ -134,7 +138,7 @@ export class TillLockScreen extends LitElement {
   @property({ type: Boolean }) serverWaiting = false;
   @property({ attribute: false }) salesWait?: SalesWait;
   @property({ type: Boolean }) noBoxAnswering = false;
-  /** The till's own start read failed; while no box answers, the screen names that cause instead. */
+  @property({ attribute: false }) retryBoot?: () => void;
   @property({ type: Boolean }) bootFailed = false;
 
   @property({ type: Boolean }) mainServerSilent = false;
@@ -778,6 +782,11 @@ export class TillLockScreen extends LitElement {
       </header>
       ${notice}
       ${pinFeedback ? html`<p class="status pin-changed" role="status">${t(pinFeedback)}</p>` : nothing}
+      ${
+        this.retryBoot && this.errorKey !== "login.load_failed"
+          ? firstReadNotice({ failed: "boot.error" }, this.retryBoot, true)
+          : nothing
+      }
       ${this.#renderRoster()}
       ${this.deviceId !== undefined && this.staff !== undefined ? someoneElseButton(() => void this.#findYourself()) : nothing}
     `;
@@ -789,7 +798,13 @@ export class TillLockScreen extends LitElement {
       if (this.errorKey === "login.load_failed")
         return this.#noBoxCausedFailure()
           ? html`<div class="first-content-read">${listReadShapes()}</div>`
-          : firstReadNotice({ failed: this.errorKey }, () => this.#retryStaff(), true);
+          : failedReadPanel(
+              this.retryBoot ? t("boot.error") + " " + t(this.errorKey) : t(this.errorKey),
+              () => {
+                this.retryBoot?.();
+                return this.#retryStaff();
+              },
+            );
       return html`<p class="status">${t("login.no_staff")}</p>`;
     }
     if (this.deviceId !== undefined)
@@ -823,7 +838,10 @@ export class TillLockScreen extends LitElement {
         ? "visit.pin_changed"
         : "login.enter_pin";
     const hasNotices =
-      this.notices.length > 0 || this.loggedOutByOther || this.clockNotice !== undefined;
+      !!this.retryBoot ||
+      this.notices.length > 0 ||
+      this.loggedOutByOther ||
+      this.clockNotice !== undefined;
     const line = throttled ? t("pin.throttled") : error === "pin.invalid" ? t(error) : "";
     const prompt = t(this.signingIn ? "login.signing_in" : idlePrompt);
     const refusal =
@@ -837,6 +855,7 @@ export class TillLockScreen extends LitElement {
         aria-label=${hasNotices ? t("staff_notice.list") : nothing}
         tabindex=${hasNotices ? 0 : nothing}
       >
+        ${this.retryBoot ? firstReadNotice({ failed: "boot.error" }, this.retryBoot, true) : nothing}
         ${this.#renderNotices()}
       </div>
       <div class="pad-wrap" ?inert=${throttled}>

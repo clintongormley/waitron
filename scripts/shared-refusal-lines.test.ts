@@ -103,6 +103,13 @@ test("new refusal lines use the shared form message", () => {
         )
           failures.push(`${path}: local payment refusal`);
       }
+      if (
+        /\/(till-lock-screen|till-pass-screen|till-station-screen|till-station-board|station-today|bill-money-notice|till-table-order-split-panel|guest-bill|settlement-document-dialog)\.ts$/.test(
+          path,
+        ) &&
+        /role="alert"|\.(?:refusal|alert)\s*\{|p\.error\s*\{/.test(source)
+      )
+        failures.push(`${path}: local read failure`);
       // Split's field error and Print's confirmation question are not action refusals.
       if (
         /\/(split-joined-dialog|table-bill-print-panel|till-table-order-bill-documents)\.ts$/.test(

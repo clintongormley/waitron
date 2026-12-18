@@ -64,8 +64,8 @@ export function stationChipFade() {
 
 interface DeviceBoardHost extends StationBoardHost {
   chipFade: ReturnType<typeof stationChipFade>;
-  chipError?: string;
-  reportChipError?(code?: string): void;
+  chipError?: TemplateResult;
+  reportChipError?(notice?: TemplateResult): void;
   api: TillApi;
   reload(): Promise<void>;
 }
@@ -365,8 +365,7 @@ function mergedBody(
         )}
       </div>
     </div>
-    ${host.chipError ? html`<p class="error" role="alert">${codeMessage(host.chipError)}</p>` : nothing}
-    ${stationWarnings(stations)}`;
+    ${host.chipError} ${stationWarnings(stations)}`;
   return html`${externalHeader ? nothing : html`${status}${notices}`}
     <till-station-queue
       .textScale=${host.textScale ?? 1}

@@ -293,11 +293,17 @@ it("closing also retries its chosen destination with manager approval", async ()
   });
 });
 it("a failed read shows a localized refusal and leaves the action ready to retry", async () => {
-  const { el } = await mount({}, () => refused("time_zone.unreadable"));
+  const { el, calls } = await mount({}, () => refused("time_zone.unreadable"));
   act(el);
   await expect
     .poll(() => el.shadowRoot!.querySelector('[role="alert"]')?.textContent)
     .toContain("The venue's clock cannot be read");
+  const retry = el.shadowRoot!.querySelector<HTMLElement>("[data-first-read-retry]");
+  expect(retry).not.toBeNull();
+  retry!.click();
+  await expect.poll(() => calls.length).toBe(2);
+  expect(calls[1]).toEqual(calls[0]);
+  await expect.poll(() => el.shadowRoot!.querySelector("[data-first-read-retry]")).not.toBeNull();
   expect(
     el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-button"]>("[data-action]")!.disabled,
   ).toBe(false);
@@ -716,7 +722,7 @@ it("till station read gives up at the time limit and frees the action", async ()
     await el.updateComplete;
 
     expect(action().disabled).toBe(false);
-    expect(el.shadowRoot!.querySelector('[role="alert"]')!.textContent).toBe(
+    expect(el.shadowRoot!.querySelector('[role="alert"]')!.textContent?.trim()).toBe(
       codeMessage("network.error"),
     );
     expect(el.shadowRoot!.querySelector("till-station-today-dialog")).toBeNull();

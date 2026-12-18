@@ -26,6 +26,7 @@ import {
   languageDisplayName,
   negateDecimal,
 } from "@waitron/shared";
+import { failedReadPanel, firstReadNoticeStyles } from "./first-read-notice.js";
 import { baseStyles } from "@waitron/ui";
 import { choiceChip, choiceChipStyles } from "@waitron/ui/src/components/choice-chip.js";
 import { actionChoiceStyles } from "@waitron/ui/src/components/wt-row-actions.js";
@@ -71,6 +72,7 @@ type GuestStep = "bill" | "tip" | "custom" | "share";
 @customElement("till-guest-bill")
 export class TillGuestBill extends LitElement {
   static override styles = [
+    firstReadNoticeStyles,
     baseStyles,
     actionChoiceStyles,
     choiceChipStyles,
@@ -148,7 +150,7 @@ export class TillGuestBill extends LitElement {
       .discount .label {
         grid-column: 2;
       }
-      .total {
+      .total:not([hidden]) {
         display: flex;
         justify-content: space-between;
         align-items: center;
@@ -427,9 +429,16 @@ export class TillGuestBill extends LitElement {
 
   #failed(language: string) {
     return this.view.failed
-      ? html`<p class="failed" role="alert" lang=${language} data-guest-failed>
-          ${guestBillLabelsFor(language).failed}
-        </p>`
+      ? html`<div class="failed" data-guest-failed>
+          ${failedReadPanel(
+            guestBillLabelsFor(language).failed,
+            () =>
+              this.dispatchEvent(
+                new CustomEvent("guest-bill-retry", { bubbles: true, composed: true }),
+              ),
+            language,
+          )}
+        </div>`
       : nothing;
   }
 

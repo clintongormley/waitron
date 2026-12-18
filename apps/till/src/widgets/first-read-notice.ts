@@ -202,6 +202,10 @@ export function firstReadNotice(
   );
 }
 
+export function failedReadPanel(message: string, retry: () => unknown, language = currentLocale()) {
+  return renderFirstReadNotice({ failed: message }, readStateCopy(language), retry, true);
+}
+
 export function offlineFloorNotice(
   at: number | undefined,
   retry: () => void,
@@ -293,10 +297,5 @@ export function floorEmptyState(
       ${emptyReadMessage(t(hasTables ? "floor.no_tables_today" : "floor.no_tables"))}
     </div>`;
   if (!failed) return nothing;
-  return renderFirstReadNotice(
-    { failed: t("floor.read_failed") },
-    readStateCopy(currentLocale()),
-    retry,
-    true,
-  );
+  return failedReadPanel(t("floor.read_failed"), retry);
 }

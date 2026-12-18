@@ -1933,6 +1933,10 @@ describe("till-station-screen device mode with several stations (A366 decision 7
     await expect
       .poll(() => today.querySelector('[role="alert"]')?.textContent?.trim())
       .toBe(codeMessage("network.error"));
+    const panel = today.querySelector("[data-first-read-failed]")!;
+    expect(
+      panel.getBoundingClientRect().top - action.getBoundingClientRect().bottom,
+    ).toBeGreaterThanOrEqual(12);
   });
 
   it("bumping on the second tab advances that station’s item", async () => {
@@ -2572,6 +2576,8 @@ describe("till-station-screen device mode with several stations (A366 decision 7
       const { el, api } = await mountMerged({
         stations: [...twoStations.stations, available("st-3", "Cold", [])],
       });
+      el.deviceHeader = { loadLocales: async () => [], canChooseDevice: false };
+      await flush(el);
       const menus = () =>
         [...el.shadowRoot!.querySelectorAll("till-station-today")].map((c) =>
           c.shadowRoot!.querySelector("wt-row-actions"),
@@ -2602,10 +2608,19 @@ describe("till-station-screen device mode with several stations (A366 decision 7
       expect(menu.shadowRoot!.querySelector(":popover-open")).toBeNull();
       expect(root.querySelector("[role=alert]")).toBeNull();
       const alert = row.nextElementSibling!;
-      expect(alert.matches(".error[role=alert]")).toBe(true);
-      expect(alert.textContent).toBe(codeMessage("network.error"));
+      expect(alert.matches("[data-first-read-failed]")).toBe(true);
+      expect(alert.querySelector("[role=alert]")?.textContent?.trim()).toBe(
+        codeMessage("network.error"),
+      );
       expect(alert.getBoundingClientRect().width).toBeCloseTo(row.getBoundingClientRect().width);
-      await close();
+      expect(
+        alert.nextElementSibling!.getBoundingClientRect().top -
+          alert.getBoundingClientRect().bottom,
+      ).toBeGreaterThanOrEqual(12);
+      await userEvent.click(alert.querySelector("[data-first-read-retry]")!);
+      await flush(el);
+      expect(read).toHaveBeenCalledTimes(2);
+      expect(read).toHaveBeenLastCalledWith("st-2", expect.anything());
       expect(alert.isConnected).toBe(false);
       const dialog = root.querySelector("till-station-today-dialog");
       expect(dialog?.stationName).toBe("Barra");

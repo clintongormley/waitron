@@ -2620,6 +2620,21 @@ describe("the staff chooser and the PIN screen share one frame", () => {
     return pad.shadowRoot!.querySelector('[data-key="1"]')!.getBoundingClientRect();
   }
 
+  it("keeps Try again clear of the roster and visible above the PIN keys", async () => {
+    await page.viewport(390, 844);
+    const el = await mountInShell([ana, ben], {
+      deviceId: "till",
+      bootFailed: true,
+      retryBoot: vi.fn(),
+    });
+    const panel = () => rect(el, "[data-first-read-failed]");
+    expect.soft(rect(el, "[data-person]").top - panel().bottom).toBeGreaterThanOrEqual(12);
+    click(el, "[data-person]");
+    await flush(el);
+    expect(panel().bottom).toBeLessThanOrEqual(rect(el, ".pin-notices").bottom);
+    expect(panel().bottom).toBeLessThanOrEqual((await keyRect(el)).top);
+  });
+
   for (const [w, h] of [
     [1024, 900],
     [390, 844],

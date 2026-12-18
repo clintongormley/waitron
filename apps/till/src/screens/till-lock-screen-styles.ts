@@ -229,6 +229,10 @@ export const tillLockScreenStyles = css`
     gap: var(--wt-space-2);
   }
 
+  [data-first-read-failed] + .roster {
+    margin-block-start: var(--wt-space-4);
+  }
+
   .chooser-screen .roster {
     grid-auto-rows: minmax(var(--wt-till-keypad-row-height), auto);
   }
