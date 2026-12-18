@@ -15,7 +15,7 @@ import { quietPayStyles } from "./quiet-pay.js";
 import { sharePaidStyles } from "./share-paid.js";
 import { bookingPaymentsStyles } from "./booking-payments-pay.js";
 
-const panelStyles = css`
+export const billPayDialogStyles = css`
   wt-dialog:not([full-screen]):has(> .body > [data-pay-own-receipt])::part(dialog) {
     inline-size: var(--wt-modal-compact-width);
   }
@@ -205,6 +205,7 @@ export const paymentRowStyles = css`
   }
 
   .payment-head [data-no-answer] {
+    display: inline-block;
     color: var(--wt-color-warning);
   }
 
@@ -279,11 +280,6 @@ export const paymentRowStyles = css`
   }
 `;
 
-export const billPayDialogStyles = css`
-  ${panelStyles}
-  ${paymentRowStyles}
-`;
-
 export const billPayDialogStyleSheets = [
   baseStyles,
   choiceRowStyles,
@@ -296,6 +292,7 @@ export const billPayDialogStyleSheets = [
   cardWaitingStyles,
   paymentTakenStyles,
   billPayDialogStyles,
+  paymentRowStyles,
   dockedPayPanelStyles,
   sharePaidStyles,
   partPaidStyles,

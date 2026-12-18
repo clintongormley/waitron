@@ -3,6 +3,7 @@ import { paymentTakenStyles } from "./payment-taken.js";
 import type { AllergyPatch } from "@waitron/module";
 import type { LateSend } from "../api/drafts-api.js";
 import type { TillApi } from "../api/client.js";
+import { quietTipStyles } from "./quiet-pay.js";
 import { paymentRowStyles } from "./bill-pay-dialog-styles.js";
 import { tenderPayStyles } from "./tender-pay-styles.js";
 import { TenderCash, tenderCashStyles } from "./tender-cash.js";
@@ -141,6 +142,7 @@ export class TillTenderPay extends LitElement {
     outsideCardStyles,
     refusalLineStyles,
     paymentRowStyles,
+    quietTipStyles,
     tenderPayStyles,
     paymentTakenStyles,
     tenderCashStyles,
