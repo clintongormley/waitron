@@ -18,7 +18,11 @@ and remove the three till overrides. The Dashboard keeps the existing 15 px defa
 ## One change
 
 Staff see a 16 px heading whichever till screen reports a failed read or lost
-connection. Keep the words, actions and floating refusal text unchanged.
+connection. Keep the actions and floating refusal text unchanged. Keep the
+panel wording except for the two messages the watcher specified on 18 December
+2026 at 01:33 in lane G’s questions.md. In every language, use the equivalent
+of “The receipt printers could not be loaded.” and “The order lists could not
+be refreshed.”
 
 - [ ] In `apps/till/src/till-app.phone-notices.layout.test.ts`, measure the page
   connection banner inside the app. Expect 16 px and see 15 before the fix.
