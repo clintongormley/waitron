@@ -34,30 +34,31 @@ Dashboard paths below start in `apps/dashboard/src/`.
 ## One pull request
 
 1. **Red** · In `screens/products-screen.test.ts` add “Rename stays over the unsaved product”.
-   Use `openCourses(courseApi(), "k1")`. Expect one named row link and a ⋮ Rename link to
+   Use `openCourses(courseApi(), "k1")`. Expect k2’s named row link and a ⋮ Rename link to
    `/courses/course/k2`, both non-draggable. Use `userEvent.dragAndDrop` as in
    `screens/courses-screen.test.ts:125` with 3 px movement. Expect one focused **Main dishes**
    field and no move. Escape, then reopen from ⋮. Check the URL and **Unsaved croquettes**
    stay unchanged and k1 stays selected. Replace line 3313’s no-links check with both saved
-   destinations. Keep the slow Done and menu-order assertions.
+   destinations. Count both `a[href]` and `wt-button` at 3287–3289, keeping Rename before Delete and the slow Done checks.
 2. In `widgets/course-list.test.ts` count buttons and links together. Expect one focusable
-   Rename link in the name cell and `rename-c2` in the menu. Add “only touch cancels the
-   course link menu” for both links using `contextmenu` with touch and mouse pointers.
-   Retain grip moves, Enter, focus return and read-only coverage.
+   Rename link in the name cell and `rename-c2` in the menu. Retain grip moves, Enter,
+   focus return and read-only coverage.
    Run `pnpm --filter @waitron/dashboard exec vitest run src/screens/products-screen.test.ts src/widgets/course-list.test.ts`.
    See the new assertions fail on missing anchors before editing production code.
 3. **Green** · In `widgets/course-list.ts` use `rowActivate` with `courseAddress("course", id)`
    and `courseMenuLink("course", id, …)` for every editable saved course. Share one callback
-   choosing `address.rename` on Courses and `#open` locally. Only on reorderable course links
-   keep `draggable: false`, use `preventTouchContextMenu` from `packages/ui/src/gestures.ts`
-   and scope `-webkit-touch-callout: none` in `widgets/course-list.styles.ts` (watcher, 8 Dec).
+   choosing `address.rename` on Courses and `#open` locally. Keep `draggable: false` as on
+   standalone Courses. Only the grip starts a move (`packages/ui/src/reorder-table.ts:285–297`),
+   so keep the phone link menu. Keep the existing refusal for a read-only destination
+   (`widgets/course-list.ts:227–233`, A1844 §4.3). Saving requires `venue.configure`
+   (`apps/server/src/management-courses-routes.ts:124`, `management-request-fields.ts:41`).
    Leave Add, Delete, Done, customer names, permissions, Modules, Appearance and Translations alone.
 4. Rerun to green with `src/screens/courses-screen.test.ts` for copied Rename and refusals,
    `src/screens/products-screen.a11y.test.ts` and `src/widgets/course-list.a11y.test.ts`.
    Update `apps/server/src/guide/{en,es}/products.md#course` and [A1844](../../backlog/dashboard.md#a1844-every-item-the-dashboard-opens-is-a-real-link).
 
-**PR pictures** · Show **Edit courses…** beside the new tab in the PR and to Lane P.
-Capture English and Spanish, light and dark, at 390 and 1024 px. Keep pictures out of Git.
+**PR pictures** · Show **Edit courses…** beside the new tab in the PR.
+Check English and Spanish, light and dark, at 390 and 1024 px. Keep pictures out of Git.
 Try Ctrl/Cmd-click, middle-click, right-click → Copy link and phone hold. Check the draft stays open.
 
-**Estimate** · Product +15–25/−18–25 lines. Tests +45–65/−12–20. Guides and backlog +4–8.
+**Estimate** · Product +10–15/−18–25 lines. Tests +45–65/−12–20. Guides and backlog +4–8.
