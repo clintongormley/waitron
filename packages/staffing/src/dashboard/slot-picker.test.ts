@@ -227,6 +227,8 @@ describe("the slot picker", () => {
         p.textContent!.includes("Nadie tiene este rol de personal."),
       );
     await vi.waitFor(() => expect(nobody()).toBeTruthy());
+    expect(getComputedStyle(nobody()!).textAlign).toBe("center");
+    expect(el.shadowRoot!.querySelector("[data-test=show-everyone]")).toBeTruthy();
     const sentence = nobody()!.textContent!;
     expect(sentence).toContain("todo el equipo");
     expect(sentence).not.toContain("todo el mundo");

@@ -323,7 +323,8 @@ La caja también vuelve al inicio de sesión tras 30 segundos sin tocar la panta
 
 Abre **Equipo** → **Turnos** o busca **Personal**. En **Semana** asignas personas y publicas los turnos. En **Mostrar**, elige si quieres ver todos los turnos o solo los de un área. En **Mes** ves cuántas personas necesita cada área. Elige una fecha para ver los roles y las horas, y selecciona **Turnos de esta semana** para abrir esa semana. **Hoy** te lleva a la semana o al mes actual.
 
-Si no se carga el mes, pulsa **Reintentar** debajo de los controles del mes.
+Si no se cargan la semana, el mes o los avisos laborales, pulsa **Reintentar** debajo de los controles de fecha.
+Si estás publicando los turnos, vuelve a intentarlo en la ventana abierta. Podrás publicar cuando se carguen los avisos.
 
 Para abrir en otra pestaña un turno guardado de una semana en borrador, haz clic en el turno mientras mantienes pulsada la tecla Ctrl (Cmd en Mac). Verás la semana con el turno abierto.
 

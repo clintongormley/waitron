@@ -328,9 +328,7 @@ describe("planning request failures", () => {
       return original(path, method);
     });
     live.invalidate([{ type: "work_time_rules" }]);
-    await vi.waitFor(() =>
-      expect(el.shadowRoot!.textContent).toContain("Could not load labour warnings"),
-    );
+    await vi.waitFor(() => expect(el.shadowRoot!.textContent).toContain("Can't reach the box."));
     expect(el.shadowRoot!.textContent).not.toContain("No labour rules to check against");
     expect(
       (
@@ -342,7 +340,7 @@ describe("planning request failures", () => {
     refuse = false;
     live.invalidate([{ type: "work_time_rules" }]);
     await vi.waitFor(() =>
-      expect(el.shadowRoot!.textContent).not.toContain("Could not load labour warnings"),
+      expect(el.shadowRoot!.textContent).not.toContain("Can't reach the box."),
     );
     expect(el.shadowRoot!.querySelector("[data-test=labour-count]")!.textContent).toContain(
       "1 labour warning",

@@ -1,3 +1,4 @@
+import { emptyReadMessage, emptyReadMessageStyles } from "@waitron/ui/src/empty-read-message.js";
 import { formatTimeRange } from "@waitron/shared";
 import { LitElement, css, html, nothing } from "lit";
 import { customElement, property } from "lit/decorators.js";
@@ -21,6 +22,7 @@ export function openHeading(week: RotaWeek, personId: string, businessDay: strin
 export class OpenSlotsMenu extends LitElement {
   static override styles = [
     baseStyles,
+    emptyReadMessageStyles,
     formMessageStyles,
     css`
       /* The two foot buttons share the last row; everything else takes a row of its own. */
@@ -88,9 +90,6 @@ export class OpenSlotsMenu extends LitElement {
         display: block;
         color: var(--wt-color-text-muted);
       }
-      p {
-        margin: var(--wt-space-2) 0;
-      }
       small.over {
         color: var(--wt-color-danger);
       }
@@ -153,7 +152,7 @@ export class OpenSlotsMenu extends LitElement {
             </section>`
           : nothing
       }
-      ${own.length + other.length === 0 ? html`<p>${t("staffing.rota.no_open")}</p>` : nothing}
+      ${own.length + other.length === 0 ? emptyReadMessage(t("staffing.rota.no_open")) : nothing}
       ${formMessage(this.error)}
       <wt-button
         variant="link"
