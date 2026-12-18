@@ -147,11 +147,10 @@ export class AttendanceCorrectionsScreen extends LitElement {
   #scrollToDay = false;
   readonly #url = new UrlStateController(this, () => this.#restoreDay(), dashboardPath);
   readonly #editEntry = new DialogEntryHistory(this.#url, "hoursEdit");
-  readonly #listRefusals = new ListRefusalActions(
-    this,
-    ".screen",
-    () => (this.addressRefusal = ""),
-  );
+  readonly #listRefusals = new ListRefusalActions(this, ".screen", () => {
+    this.addressRefusal = "";
+    this.#commands.actionError = "";
+  });
   readonly #hoursRead = new FirstListRead(this, () => !this.#editor.open && this.#hoursPending());
   readonly #dayRead = new FirstListRead(this, () => !this.#editor.open && this.#dayPending());
   #api?: AttendanceApi;
@@ -939,6 +938,7 @@ export class AttendanceCorrectionsScreen extends LitElement {
                 ${this.#person(this.view.personId)} ·
                 ${hoursDate(this.view.date, this.periodFrom?.start)}
               </h2>
+              ${this.#listRefusals.render(editor.open ? null : commands.actionError, t("action.close"))}
               ${this.view.record.entries.length === 0 ? emptyReadMessage(t("attendance.no_times")) : nothing}
               <ul>
                 ${this.view.record.entries.map((projected) => html`${this.#history(projected.entry, this.view!)}${projected.effective && projected.author.kind === "automatic" ? html`<li>${t("attendance.automatic_counted")}</li>` : nothing}${projected.confirmedByWorker ? html`<li>${t("attendance.confirmed_by_worker")}</li>` : nothing}${projected.selfApproved ? html`<li>${t("attendance.self_approved")}</li>` : nothing}`)}
@@ -959,7 +959,6 @@ export class AttendanceCorrectionsScreen extends LitElement {
             </section>`
           : nothing
       }
-      ${commands.actionError ? html`<p class="error" data-action-error role="alert">${commands.actionError}</p>` : nothing}
       ${editor.staleNotice()}
       ${commands.recovery ? html`<p role="status">${t(commands.uncertain ? "attendance.uncertain" : "attendance.retry_response_message")}</p>` : nothing}
       ${!readError && commands.uncertain ? html`<wt-button data-retry-read variant="secondary" .disabled=${commands.busy} @click=${() => void this.#editor.retryRead()}>${t("attendance.retry_read")}</wt-button>` : nothing}

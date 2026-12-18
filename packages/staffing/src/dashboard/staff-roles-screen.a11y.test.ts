@@ -117,7 +117,7 @@ const states: Record<string, () => Promise<void>> = {
     await press(el, "delete-role-grey");
     deleteDialog(el).shadowRoot!.querySelector<HTMLElement>("[data-test=delete-confirm]")!.click();
     await settled(el);
-    expect(el.shadowRoot!.querySelector("[data-test=action-alert]")).not.toBeNull();
+    expect(el.shadowRoot!.querySelector("[slot=row-refusal] wt-banner")).not.toBeNull();
   },
   "the delete question": async () => {
     const el = await screen(async () => ({ staffRoles: staffRoleList, areas: [] }));

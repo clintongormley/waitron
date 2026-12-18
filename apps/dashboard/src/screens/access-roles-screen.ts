@@ -118,9 +118,6 @@ export class AccessRolesScreen extends LitElement {
         display: block;
         overflow-wrap: anywhere;
       }
-      .error {
-        color: var(--wt-color-danger);
-      }
       .load-error {
         margin-block-end: var(--wt-space-3);
       }
@@ -139,6 +136,7 @@ export class AccessRolesScreen extends LitElement {
     'wt-data-table[viewKey="waitron.access-roles.table"]',
     () => {
       this.linkUnavailable = false;
+      this.pageError = "";
     },
   );
   @state() private roles: AccessRole[] = [];
@@ -795,8 +793,7 @@ export class AccessRolesScreen extends LitElement {
     </wt-dialog>`;
   }
   override render() {
-    return html` ${this.pageError ? html`<p class="error" role="alert" data-test="page-error">${this.pageError}</p>` : nothing}
-    ${
+    return html`${
       this.editing
         ? this.#renderEditor()
         : html` <div class="heading">
@@ -854,7 +851,7 @@ export class AccessRolesScreen extends LitElement {
               .readError=${this.loadError ? { ...dashboardReadError(this.readError, t("access_roles.load_error")), retry: () => void this.#retry() } : undefined}
               emptyMessage=${t("access_roles.empty")}
               >${this.#savedLinkRefusal.render(
-                this.linkUnavailable ? codeMessage("role.not_found") : null,
+                this.linkUnavailable ? codeMessage("role.not_found") : this.pageError,
                 t("action.close"),
                 "row-refusal",
               )}</wt-data-table

@@ -886,14 +886,15 @@ it("retains an action refusal and edited form when read refresh recovers", async
   await openCorrection(el);
   save(el);
   await vi.waitFor(() => expect(sent).toHaveLength(1));
-  await vi.waitFor(() =>
-    expect(el.shadowRoot!.querySelector("[data-action-error]")).not.toBeNull(),
-  );
+  const dialog = el.shadowRoot!.querySelector("workforce-attendance-correction-dialog")!;
+  await expect.poll(() => dialog.error).toBeTruthy();
+  const refusal = dialog.error;
   liveData!.invalidate([{ type: "time_entries" }]);
   await new Promise((r) => requestAnimationFrame(r));
   await el.updateComplete;
   expect(el.shadowRoot!.querySelector("workforce-attendance-correction-dialog")!.open).toBe(true);
-  expect(el.shadowRoot!.querySelector("[data-action-error]")).not.toBeNull();
+  expect(dialog.error).toBe(refusal);
+  expect(el.shadowRoot!.querySelector("[data-action-error], .list-refusal")).toBeNull();
 });
 it("recovers a lost POST by receipt, closes the editor before a failed refresh and keeps it a read error", async () => {
   let written = false;
@@ -927,7 +928,7 @@ it("recovers a lost POST by receipt, closes the editor before a failed refresh a
       .shadowRoot!.querySelector("workforce-hours-day-dialog")!
       .shadowRoot!.querySelector("[data-first-read-failed] [data-first-read-retry]"),
   ).not.toBeNull();
-  expect(el.shadowRoot!.querySelector("[data-action-error]")).toBeNull();
+  expect(el.shadowRoot!.querySelector(".list-refusal wt-banner")).toBeNull();
 });
 it("keeps the exact UUID/payload/revision after a known absent receipt", async () => {
   let attempts = 0;
@@ -1134,6 +1135,30 @@ it.each([
     }
   },
 );
+it("shows a refused retry below My hours after closing Questions", async () => {
+  let attempts = 0;
+  const { el } = await mount({
+    fetch: async (url, method) => {
+      if (method === "POST") {
+        if (++attempts === 1) throw { code: "connection.lost" };
+        throw { status: 409, code: "attendance.state_changed" };
+      }
+      if (url.includes("/commands/")) return null;
+      return url.endsWith("/inbox") ? inbox() : hoursView({ selection: { kind: "week" } });
+    },
+  });
+  await ready(el);
+  await answerQuestion(el, "confirm");
+  const root = el.shadowRoot!;
+  await expect.poll(() => root.querySelector("[data-retry-command]")).toBeTruthy();
+  await userEvent.keyboard("{Escape}");
+  await userEvent.click(root.querySelector("[data-retry-command]")!);
+  const refusal = () =>
+    root.querySelector<HTMLElementTagNameMap["wt-banner"]>(".heading + .list-refusal wt-banner");
+  await expect.poll(() => refusal()?.message).toBe("The attendance record changed.");
+  refusal()!.dispatchEvent(new CustomEvent("wt-close"));
+  await expect.poll(refusal).toBeNull();
+});
 it("month selections retire a held older summary", async () => {
   const held = deferred<unknown>();
   const { el, paths } = await mount({

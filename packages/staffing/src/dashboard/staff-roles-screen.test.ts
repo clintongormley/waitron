@@ -285,7 +285,7 @@ const savedLinkRefusal = () =>
   el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-banner"]>(
     'wt-banner[variant="floating-dismissible"]',
   )?.message;
-const GONE = "That staff role could not be found. It may have been deleted";
+const GONE = "This staff role is no longer available.";
 const roleName = () =>
   dialog()?.shadowRoot?.querySelector<HTMLElementTagNameMap["wt-input"]>('wt-input[name="name"]');
 
@@ -405,7 +405,7 @@ describe("saved staff role links", () => {
     window.dispatchEvent(new PopStateEvent("popstate"));
     await el.updateComplete;
     expect(location.pathname).toBe("/staff-roles/role/missing");
-    expect(alertText("action-alert")).toBe("");
+    expect(savedLinkRefusal()).toBeUndefined();
     liveData.clear();
   });
 
@@ -1108,7 +1108,7 @@ describe("the staff roles page", () => {
     expect(deleteDialog()).toBeNull();
     expect(reads()).toBe(before + 1);
     expect(rowKeys()).toEqual(["role-w"]);
-    expect(alertText("action-alert")).toBe(GONE);
+    expect(savedLinkRefusal()).toBe(GONE);
   });
 
   it("keeps the delete question open when asked to close while its delete is in flight, then closes it on success", async () => {

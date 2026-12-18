@@ -419,13 +419,26 @@ describe("dashboard attendance corrections", () => {
     await details(m.root);
     m.refuse("attendance.state_changed");
     await click(m.root, "[data-approve]");
-    await expect.poll(() => m.root.querySelector("[data-action-error]")?.textContent).toBeTruthy();
-    const message = m.root.querySelector("[data-action-error]")!.textContent;
+    await expect
+      .poll(
+        () =>
+          m.root.querySelector<HTMLElementTagNameMap["wt-banner"]>(
+            "[data-day] h2 + .list-refusal wt-banner",
+          )?.message,
+      )
+      .toBeTruthy();
+    const message = m.root.querySelector<HTMLElementTagNameMap["wt-banner"]>(
+      "[data-day] h2 + .list-refusal wt-banner",
+    )!.message;
     m.liveData!.invalidate([{ type: "time_entries" }]);
     await expect
       .poll(() => m.reads.filter((r) => r.path.includes("/hours?")).length)
       .toBeGreaterThan(1);
-    expect(m.root.querySelector("[data-action-error]")!.textContent).toBe(message);
+    expect(
+      m.root.querySelector<HTMLElementTagNameMap["wt-banner"]>(
+        "[data-day] h2 + .list-refusal wt-banner",
+      )!.message,
+    ).toBe(message);
   });
   it("a lost POST checks its command receipt before any retry and never sends automatically", async () => {
     const m = await mount();
@@ -887,7 +900,14 @@ it.each([
   await details(m.root);
   m.refuse(code);
   await click(m.root, "[data-approve]");
-  await expect.poll(() => m.root.querySelector("[data-action-error]")?.textContent).toBe(message);
+  await expect
+    .poll(
+      () =>
+        m.root.querySelector<HTMLElementTagNameMap["wt-banner"]>(
+          "[data-day] h2 + .list-refusal wt-banner",
+        )?.message,
+    )
+    .toBe(message);
   expect(m.root.querySelector("[data-day]")!.textContent).toContain("Closed the shop late");
 });
 
@@ -1157,7 +1177,11 @@ it.each(["invalid-json", "after-commit-error"])(
           (m.root.querySelector("[data-edit-day]") as HTMLElement & { disabled: boolean }).disabled,
       )
       .toBe(false);
-    expect(m.root.querySelector("[data-action-error]")).toBeNull();
+    expect(
+      m.root.querySelector<HTMLElementTagNameMap["wt-banner"]>(
+        "[data-day] h2 + .list-refusal wt-banner",
+      ),
+    ).toBeNull();
     expect(m.commands).toHaveLength(1);
   },
 );

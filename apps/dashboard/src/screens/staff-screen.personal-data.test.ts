@@ -135,11 +135,14 @@ async function sendEvent(el: StaffScreen, personId: string): Promise<void> {
 const statusLine = (el: StaffScreen) =>
   el.shadowRoot!.querySelector<HTMLElement>("[data-test=download-data-status]");
 const alertLine = (el: StaffScreen) =>
-  el.shadowRoot!.querySelector<HTMLElement>("[data-test=download-data-error]");
+  el.shadowRoot!.querySelector<HTMLElement>(
+    '[slot="row-refusal"] wt-banner, [data-test=download-data-error] .form-message',
+  );
 const signIn = (el: StaffScreen) =>
-  alertLine(el)?.querySelector<HTMLElement>("[data-test=admin-sign-in]") ?? null;
+  el.shadowRoot!.querySelector<HTMLElement>("[data-test=admin-sign-in]") ?? null;
 const alertText = (el: StaffScreen) =>
-  alertLine(el)!.querySelector("[data-test=download-data-error-text]")!.textContent!.trim();
+  el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-banner"]>('[slot="row-refusal"] wt-banner')
+    ?.message ?? alertLine(el)!.textContent!.trim();
 
 /** Fills `{name}` without reading `$` patterns, so the expectation cannot share the screen's slip. */
 const named = (key: StringKey, name: string) => t(key).split("{name}").join(name);
@@ -251,7 +254,7 @@ describe("staff-screen: download their data", () => {
 
     expect(alertLine(el)!.getAttribute("role")).toBe("alert");
     expect(alertText(el)).toBe(
-      "Only an administrator can download another person's data, and this account can no longer do it. Sign in as an administrator to download Ada's data: this signs you out here first.",
+      "This account no longer has administrator permission to download Ada's data.",
     );
     const button = signIn(el)!;
     expect(button.tagName).toBe("WT-BUTTON");

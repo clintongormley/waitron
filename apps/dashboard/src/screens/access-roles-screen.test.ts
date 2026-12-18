@@ -562,7 +562,9 @@ function confirmClosedDelete(el: AccessRolesScreen): void {
   );
 }
 const pageError = (el: AccessRolesScreen) =>
-  el.shadowRoot!.querySelector("[data-test=page-error]")?.textContent ?? null;
+  el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-banner"]>(
+    'wt-data-table [slot="row-refusal"] wt-banner',
+  )?.message ?? null;
 it("closes the delete question and says the refusal in the editor when its delete is refused after a refresh changed its role", async () => {
   let refuse!: () => void;
   const liveData = new LiveData();

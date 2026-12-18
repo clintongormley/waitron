@@ -54,7 +54,7 @@ const STARTED = {
 } as const;
 type Start = keyof typeof STARTED;
 const message = (el: ProfileScreen, action: Start) =>
-  $(el, `[data-test=start-error-${STARTED[action]}]`);
+  $(el, `[data-test=start-error-${STARTED[action]}] .form-message`);
 const refusal = (el: ProfileScreen, action: Start) => message(el, action)?.textContent?.trim();
 async function settle(el: ProfileScreen) {
   for (let i = 0; i < 3; i++) {
@@ -194,8 +194,8 @@ it.each(STARTS)(
     );
     const shown = message(el, action)!;
     expect(shown.getAttribute("role")).toBe("alert");
-    expect(shown.getBoundingClientRect().top).toBeGreaterThanOrEqual(
-      button(el, action).getBoundingClientRect().bottom,
+    expect(shown.getBoundingClientRect().bottom).toBeLessThanOrEqual(
+      button(el, action).getBoundingClientRect().top,
     );
     for (const other of ["add-passkey", "setup-authenticator", "setup-google"] as const)
       if (other !== action) expect(refusal(el, other), other).toBeUndefined();

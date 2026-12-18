@@ -60,9 +60,8 @@ export const profileScreenStyles = css`
     display: grid;
     grid-template-columns: minmax(0, 1fr) auto;
   }
-  .passkeys-row .error {
-    grid-column: 1 / -1;
-    margin: 0;
+  .action-row:has(.form-message) {
+    display: block;
   }
   .row {
     display: flex;

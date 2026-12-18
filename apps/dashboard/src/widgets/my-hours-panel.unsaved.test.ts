@@ -143,7 +143,7 @@ it("closes a successfully saved dirty request before a refresh refusal and leave
     ).not.toBeNull(),
   );
   expect(app.leave.coordinator.isDirty()).toBe(false);
-  expect(panel.shadowRoot!.querySelector("[data-action-error]")).toBeNull();
+  expect(panel.shadowRoot!.querySelector(".list-refusal wt-banner")).toBeNull();
 });
 it("a locale switch retains the exact worker draft and its dirty scope", async () => {
   const { app, panel, editor, native } = await mount();

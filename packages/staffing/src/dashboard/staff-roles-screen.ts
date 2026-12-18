@@ -137,9 +137,6 @@ export class StaffRolesScreen extends LitElement {
       .load-alert {
         margin-block-end: var(--wt-space-3);
       }
-      .alert {
-        color: var(--wt-color-danger);
-      }
       /* Cell markup lives in the table's shadow root, so only a part reaches it. */
       /* Baseline-aligned so the name sits on the row's text line; the swatch centres on it. */
       wt-data-table::part(name) {
@@ -169,7 +166,6 @@ export class StaffRolesScreen extends LitElement {
   @state() private list?: StaffRolesList;
   @state() private loadError?: ReturnType<typeof readFailure>;
   /** A role that vanished during deletion is reported even after the list refreshes. */
-  @state() private actionError?: string;
   @state() private savedLinkProblem: string | null = null;
   readonly #savedLinkRefusal = new ListRefusalActions(this, '[data-test="staff-roles"]', () => {
     this.savedLinkProblem = null;
@@ -228,7 +224,7 @@ export class StaffRolesScreen extends LitElement {
   }
 
   #openDelete(staffRole: StaffRole): void {
-    this.actionError = undefined;
+    this.#savedLinkRefusal.clear();
     this.#closeDelete();
     this.#deletion = {};
     this.deleting = {
@@ -282,7 +278,7 @@ export class StaffRolesScreen extends LitElement {
   /** The role was deleted elsewhere: the question closes, the page says so and the list is read again. */
   #staffRoleGone(): void {
     this.#closeDelete();
-    this.actionError = codeMessage("staff_role.not_found");
+    this.savedLinkProblem = t("staffing.role.link_unavailable");
     void this.#load();
   }
 
@@ -329,7 +325,6 @@ export class StaffRolesScreen extends LitElement {
     const role = this.list.staffRoles.find((row) => row.id === id);
     if (role && !this.readOnly) {
       this.#savedLinkRefusal.clear();
-      this.actionError = undefined;
       this.editing = role;
       return;
     }
@@ -349,7 +344,6 @@ export class StaffRolesScreen extends LitElement {
       if (!this.isConnected || this.roleUrl.read("role") !== staffRole.id) return;
       this.#restoreAddress();
     } else {
-      this.actionError = undefined;
       this.editing = staffRole;
     }
     if (this.editing?.id === staffRole.id) this.#editorOpener = opener;
@@ -494,7 +488,6 @@ export class StaffRolesScreen extends LitElement {
                 data-test="new-staff-role"
                 @click=${() => {
                   this.#savedLinkRefusal.clear();
-                  this.actionError = undefined;
                   this.editing = null;
                 }}
                 >${t("staffing.role.new")}</wt-button
@@ -508,11 +501,6 @@ export class StaffRolesScreen extends LitElement {
           ? html`<div class="load-alert" data-test="load-alert">
               ${firstReadNotice(visible.unreachable ? "unreachable" : { failed: visible.message }, readStateCopy(currentLocale()), visible.retry, true)}
             </div>`
-          : nothing
-      }
-      ${
-        this.actionError
-          ? html`<p class="alert" role="alert" data-test="action-alert">${this.actionError}</p>`
           : nothing
       }
       <wt-data-table

@@ -60,10 +60,6 @@ export const attendanceCorrectionsStyles = css`
   li {
     overflow-wrap: anywhere;
   }
-  .error {
-    color: var(--wt-color-danger);
-    overflow-wrap: anywhere;
-  }
   time {
     font-variant-numeric: tabular-nums;
   }

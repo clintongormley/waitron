@@ -98,7 +98,7 @@ it("commits a saved manager proposal before a failed Hours refresh, with no rema
   await click(m.editor.shadowRoot!, "[data-save]");
   await expect.poll(() => m.editor.open).toBe(false);
   await expect.poll(() => m.root.querySelector("[data-read-error]")).toBeTruthy();
-  expect(m.root.querySelector("[data-action-error]")).toBeNull();
+  expect(m.root.querySelector(".list-refusal wt-banner")).toBeNull();
   expect(m.app.leave.coordinator.isDirty()).toBe(false);
 });
 it("retains the manager draft and baseline across a language change", async () => {
