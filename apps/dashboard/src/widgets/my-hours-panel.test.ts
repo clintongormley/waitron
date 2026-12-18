@@ -1152,10 +1152,13 @@ it("shows a refused retry below My hours after closing Questions", async () => {
   const root = el.shadowRoot!;
   await expect.poll(() => root.querySelector("[data-retry-command]")).toBeTruthy();
   await userEvent.keyboard("{Escape}");
+  const stripTop = () => root.querySelector(".questions-strip")!.getBoundingClientRect().top;
+  const before = stripTop();
   await userEvent.click(root.querySelector("[data-retry-command]")!);
   const refusal = () =>
     root.querySelector<HTMLElementTagNameMap["wt-banner"]>(".heading + .list-refusal wt-banner");
   await expect.poll(() => refusal()?.message).toBe("The attendance record changed.");
+  expect(stripTop()).toBe(before);
   refusal()!.dispatchEvent(new CustomEvent("wt-close"));
   await expect.poll(refusal).toBeNull();
 });

@@ -76,8 +76,13 @@ export class MyHoursPanel extends LitElement {
         gap: var(--wt-space-3);
         min-width: 0;
       }
-      .list-refusal {
-        margin-block-end: calc(-1 * var(--wt-space-3));
+      .content > .heading,
+      .content > .list-refusal {
+        grid-area: 1 / 1;
+      }
+      .content > .list-refusal {
+        align-self: end;
+        transform: translateY(var(--wt-space-3));
       }
       .content {
         max-inline-size: 760px;

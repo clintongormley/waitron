@@ -417,6 +417,8 @@ describe("dashboard attendance corrections", () => {
   it("a refusal survives a later successful passive read", async () => {
     const m = await mount({ live: true });
     await details(m.root);
+    const dayHeight = () => m.root.querySelector("[data-day]")!.getBoundingClientRect().height;
+    const before = dayHeight();
     m.refuse("attendance.state_changed");
     await click(m.root, "[data-approve]");
     await expect
@@ -427,6 +429,7 @@ describe("dashboard attendance corrections", () => {
           )?.message,
       )
       .toBeTruthy();
+    expect(dayHeight()).toBe(before);
     const message = m.root.querySelector<HTMLElementTagNameMap["wt-banner"]>(
       "[data-day] h2 + .list-refusal wt-banner",
     )!.message;
