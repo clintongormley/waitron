@@ -111,7 +111,7 @@ no pide que vuelvas a preparar la comida.
 
 ## Conserva las instrucciones anticipadas del trabajo en espera {#held-work}
 
-En una tarjeta con todos los platos en espera, consulta **Alergia en la mesa** bajo el encabezado. Verás a cada comensal que haya indicado una alergia y sus alérgenos, aunque ningún plato los contenga. Si el camarero cambia una respuesta, la franja muestra la nueva. Consulta en el propio plato si hay una nota guardada.
+En una tarjeta con todos los platos en espera, consulta **Alergia en la mesa** bajo el encabezado. Verás a cada comensal que haya indicado una alergia y sus alérgenos, aunque ningún plato los contenga. Si el camarero cambia una respuesta, la franja muestra la nueva. La franja no incluye las notas de los comensales. Mientras el plato esté en espera, solo verás la nota del comensal en su plato si la estación ha recibido un ticket anticipado de espera.
 
 Un plato en espera puede llegar a una estación en un ticket anticipado de espera. Esa estación
 conserva la copia de alergias enviada con ese ticket y recibe correcciones mientras quede trabajo
