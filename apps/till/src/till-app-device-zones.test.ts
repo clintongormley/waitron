@@ -1579,13 +1579,8 @@ it("a wide till can open Choose zones from the bar after its opening read fails"
     t("device_zones.read_failed"),
   );
   expect(empty.querySelector("[data-first-read-retry]")).not.toBeNull();
-  const chooser = shell(el).shadowRoot!.querySelector<HTMLElementTagNameMap["wt-row-actions"]>(
-    "[data-floor-bar] [data-floor-zone-chooser]",
-  );
-  expect(chooser).not.toBeNull();
-  await userEvent.click(chooser!.shadowRoot!.querySelector("button")!);
-  await slidIn(actionSheetPart(chooser!.shadowRoot!));
-  await userEvent.click(chooser!.querySelector<HTMLElement>("[data-open-device-zones]")!);
+  const chooser = await openTillMore(shell(el), "phone");
+  await userEvent.click(chooser.querySelector<HTMLElement>(".choose-zones")!);
   await vi.waitFor(() =>
     expect(el.shadowRoot!.querySelector("till-device-zones-dialog")).not.toBeNull(),
   );
@@ -2452,15 +2447,15 @@ describe("a handheld's zones", () => {
     expect(location.pathname).toBe("/app/tabs/floor/zone/garden");
   });
 
-  it("the zone chooser opens the zones dialog and a save narrows the Floor", async () => {
+  it("This device opens the zones dialog and a save narrows the Floor", async () => {
     const { el, api } = await mountHandheld(
       selection(["bar", "shop", "room", "garden"], "bar", false),
       "phone-portrait",
       { setDeviceZones: vi.fn().mockResolvedValue(selection(["garden"], "garden")) },
     );
     await floorZoneIds(el);
-    const chooser = await openZoneChooser(el);
-    await userEvent.click(chooser.querySelector<HTMLElement>("[data-open-device-zones]")!);
+    const chooser = await openTillMore(shell(el), "phone");
+    await userEvent.click(chooser.querySelector<HTMLElement>(".choose-zones")!);
     await vi.waitFor(() =>
       expect(el.shadowRoot!.querySelector("till-device-zones-dialog")).not.toBeNull(),
     );
@@ -4683,6 +4678,7 @@ describe("a handheld's zones", () => {
     it("gives Help the same touch target as More on wide Floor", async () => {
       await pageAt(844, 390);
       const { el } = await mountHandheld(selection(["room", "garden"], "room"), "phone-portrait");
+      await openTillMore(shell(el));
       await vi.waitFor(() => {
         const bar = floorBar(el)!;
         const help = bar.querySelector("wt-help-switch")!.shadowRoot!.querySelector("button")!;

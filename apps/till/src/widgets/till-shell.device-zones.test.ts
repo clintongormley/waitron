@@ -5,6 +5,7 @@ import { SUPPORTED_LOCALES } from "@waitron/shared";
 import {
   cleanupWidgets,
   menuOpen,
+  openTillMore,
   mountWidget,
   expectNoA11yViolations,
   loadPhoneFont,
@@ -86,10 +87,8 @@ it.each([
     selectedCounterZoneId: "bar",
   });
   const root = el.shadowRoot!;
-  const chooser = root.querySelector("[data-floor-bar] [data-floor-zone-chooser]")!;
-  expect(chooser.querySelector("[data-open-device-zones] wt-menu-row")?.getAttribute("label")).toBe(
-    label,
-  );
+  const chooser = await openTillMore(el, "phone");
+  expect(chooser.querySelector(".choose-zones")).toHaveProperty("label", label);
   expect(root.querySelector("header.head")).toBeNull();
 });
 
