@@ -31,7 +31,14 @@ export const tillFloorScreenStyles = css`
   }
 
   [data-floor-offline]
-    :is(wt-floor-map, .tray-item, .grid [aria-disabled="true"], [data-job-table], .transfer-jobs) {
+    :is(
+      wt-floor-map,
+      .tray-item,
+      .grid [aria-disabled="true"],
+      [data-job-table],
+      [data-floor-overview] > [inert],
+      .transfer-jobs
+    ) {
     opacity: 0.55;
   }
 
@@ -166,6 +173,10 @@ export const tillFloorScreenStyles = css`
 
   .card.state-free {
     border-left-color: var(--wt-color-success);
+  }
+
+  .card[data-mark] {
+    border-left-color: var(--floor-mark-color, var(--wt-color-border));
   }
 
   .card.calm {

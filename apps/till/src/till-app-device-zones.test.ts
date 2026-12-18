@@ -1083,11 +1083,10 @@ it.each([false, true])(
       const card = () => overview.querySelector('[data-floor-overview-counter="bar"]');
       await vi.waitFor(() => expect(card()).toHaveProperty("hint", "1 ready"));
       expect(overview.querySelectorAll("[data-parked]")).toHaveLength(1);
-      const parked = overview.querySelector("[data-parked]")!.shadowRoot!;
-      const box = (part: string) =>
-        parked.querySelector(`[part="${part}"]`)!.getBoundingClientRect();
-      expect(box("hint").left).toBeGreaterThan(box("detail").right);
-      expect(box("button").height).toBeLessThanOrEqual(56);
+      const parked = overview.querySelector("[data-parked]")!;
+      const box = (part: string) => parked.querySelector(`.${part}`)!.getBoundingClientRect();
+      expect(box("meta").left).toBeGreaterThan(box("state").right);
+      expect(box("counter-list-row").height).toBe(64);
       chooser = await openZoneChooser(el);
 
       listCounterWaiting.mockResolvedValue([ready, hidden]);
@@ -3178,7 +3177,9 @@ describe("a handheld's zones", () => {
         await all.click();
         const gardenRow = page.getByRole("button", { name: /Garden.*Not sent/i });
         await expect.element(gardenRow).toBeVisible();
-        expect(shell(el).shadowRoot!.querySelector("[data-view-toggle]")).toBeNull();
+        expect(shell(el).shadowRoot!.querySelector("[data-view-toggle]")?.textContent?.trim()).toBe(
+          "List",
+        );
         await gardenRow.click();
         await page.getByRole("button", { name: /table-garden.*Not sent/i }).click();
         await vi.waitFor(() => expect(orderScreen(el)?.draftStore).toBeTruthy());
@@ -4402,7 +4403,7 @@ describe("a handheld's zones", () => {
       const viewToggle = () => shell(el).shadowRoot!.querySelector("[data-view-toggle]");
       expect(window.innerWidth).toBe(799);
       expect(cards().map((card) => card.dataset.floorOverviewZone)).toEqual(["room", "garden"]);
-      expect(viewToggle()).toBeNull();
+      expect(viewToggle()?.textContent?.trim()).toBe("List");
       expect(readyRows(el)).toHaveLength(0);
       await page.viewport(800, 760);
       expect(window.innerWidth).toBe(800);
@@ -4421,7 +4422,7 @@ describe("a handheld's zones", () => {
       expect(pendingFloorControls(startingFloor, undefined)?.view).toBe("map");
       await page.viewport(799, 760);
       await vi.waitFor(() => expect(cards()).toHaveLength(2));
-      expect(viewToggle()).toBeNull();
+      expect(viewToggle()?.textContent?.trim()).toBe("List");
       await page.viewport(1280, 760);
       await userEvent.click(cards()[0]!);
       await vi.waitFor(() => expect(activeTab(el)).resolves.toBe("room"));

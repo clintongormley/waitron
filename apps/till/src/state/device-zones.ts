@@ -33,3 +33,10 @@ export function deviceZoneNavigation(
         : "counter";
   return { counterZoneIds, floorZoneIds, startingZoneId: startingZoneId ?? null, home };
 }
+
+export function zonesForIds(
+  selection: DeviceZoneSelection | null,
+  ids: readonly string[] | undefined,
+) {
+  return selection?.zones.filter(({ id }) => ids?.includes(id));
+}

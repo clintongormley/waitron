@@ -197,6 +197,7 @@ export function pendingFloorControls(floor: TillFloorScreen, active: string | un
 }
 
 export interface CounterFloorContext {
+  bills?: boolean;
   zones: readonly Pick<FloorZone, "id" | "name" | "displayOrder" | "closed">[];
   tables: readonly TableState[];
   ready: readonly CounterReadyZone[];
@@ -209,8 +210,10 @@ export function counterFloorContext(
   liveZones: readonly FloorZone[],
   tables: readonly TableState[],
   counters: readonly CounterZoneSummary[],
+  bills = false,
 ): CounterFloorContext {
   return {
+    bills,
     zones: configuredZones
       .filter(({ id }) => floorZoneIds?.includes(id))
       .map(({ id, name }, listed) => {
@@ -239,7 +242,13 @@ function counterZoneTabs(context: CounterFloorContext | undefined): ZoneTab[] {
 
 /** The floor's zone cycle, as a counter's list pages through it. */
 function counterZonePages(shell: TillShell, tabs: readonly ZoneTab[]): ZonePage[] {
-  return zoneCycle(tabs, [], true, shell.showCounter ? shell.counterZones : []);
+  return zoneCycle(
+    tabs,
+    [],
+    true,
+    shell.showCounter ? shell.counterZones : [],
+    shell.counterFloorContext?.bills,
+  );
 }
 
 /** Pages `direction` from the counter shown, opening the page as the zone chooser would; false when

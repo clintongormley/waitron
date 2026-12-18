@@ -228,3 +228,18 @@ it("counts only zones in a counter list's paging dots, never the kitchen or To c
   const controls = bar.closest(".floor-controls")!;
   expect(controls.querySelectorAll("[data-zone-dot]")).toHaveLength(4);
 });
+
+it("pages from a single counter back to All zones in Bills", async () => {
+  const bar = await counterBar({
+    counterList: true,
+    counterFloorContext: { zones: [], tables: [], ready: [], bills: true },
+  });
+  const controls = bar.closest(".floor-controls")!;
+  expect(controls.querySelectorAll("[data-zone-dot]")).toHaveLength(2);
+  const selected: unknown[] = [];
+  (bar.getRootNode() as ShadowRoot).host.addEventListener("select-floor-zone", (event) =>
+    selected.push((event as CustomEvent).detail),
+  );
+  controls.querySelector<HTMLButtonElement>("[data-page-next]")!.click();
+  expect(selected).toEqual([null]);
+});

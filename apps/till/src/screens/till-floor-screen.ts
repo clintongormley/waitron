@@ -1,5 +1,6 @@
 import { draftMarkAt } from "../state/table-precedence.js";
 import type { PlanRect } from "@waitron/ui";
+import "@waitron/ui/src/components/wt-input.js";
 import "@waitron/ui/src/components/wt-lozenge.js";
 import {
   floorCollectionMark,
@@ -12,6 +13,7 @@ import { floorScreenLayoutStyles } from "../widgets/floor-bar-styles.js";
 import { TILL_LIVE_TYPES, type TillLiveConnection } from "../api/live-connection.js";
 import { liveGate } from "../state/live-gate.js";
 import {
+  readyToHandOver,
   counterAlertAt,
   watchCounterOrders,
   type CounterReadyZone,
@@ -20,7 +22,7 @@ import { servicePeriodStyles } from "../widgets/service-period.js";
 import { tillPath } from "../navigation.js";
 import { LitElement, type PropertyValues, type TemplateResult, html, nothing } from "lit";
 import { ref } from "lit/directives/ref.js";
-import { floorListCard } from "./floor-list-cards.js";
+import { billTableRow, floorListCard } from "./floor-list-cards.js";
 import type { FloorSeating } from "./floor-seating.js";
 import { floorMapPanel, floorTrayItem, overMapCorner } from "./till-floor-map-panel.js";
 import { floorMapStyles } from "./floor-map-styles.js";
@@ -354,6 +356,7 @@ export class TillFloorScreen extends LitElement {
   get #compactFloor(): boolean {
     return this.useFloorFooter && !this.wideFloor;
   }
+  @property({ type: Boolean }) bills = false;
   @property({ type: Boolean }) allZones = false;
   @property({ attribute: false }) setAllZones?: (all: boolean) => void;
   /** Called as a person chooses a room or All zones, which may open only after a slide. */
@@ -387,6 +390,7 @@ export class TillFloorScreen extends LitElement {
         changed.has("counterReady"))
     )
       this.dispatchEvent(new Event("floor-footer-update", { bubbles: true }));
+    this.toggleAttribute("data-bills-home", this.bills && this.#showAllZones);
     this.#footerZone = this.useFloorFooter ? this.#zone : undefined;
     if (this.onZoneShown !== undefined && this.firstRead === undefined && this.tablesAnswered) {
       const zone = this.zones.find(({ id }) => id === this.#zone.activeKey);
@@ -487,7 +491,7 @@ export class TillFloorScreen extends LitElement {
   #pagingRooms() {
     if (!this.#zone || this.collectionStation || this.firstRead !== undefined) return [];
     const offer = this.useFloorFooter && !!this.setAllZones;
-    return zoneCycle(this.#zone.tabs, this.zones, offer, this.counterCards);
+    return zoneCycle(this.#zone.tabs, this.zones, offer, this.counterCards, this.bills);
   }
 
   readonly #zoneSlide = new ZonePageSlide(
@@ -502,6 +506,11 @@ export class TillFloorScreen extends LitElement {
   }
 
   #toggleView(current: FloorView, key = this.#zone.activeKey): void {
+    if (this.#showAllZones || this.bills) {
+      this.bills = !this.bills;
+      this.#emit("bills-mode", this.bills);
+      if (this.#showAllZones || this.wideFloor) return;
+    }
     const next = current === "map" ? "list" : "map";
     this.viewOverride = new Map(this.viewOverride).set(key, next);
     if (key !== undefined) this.viewMemory?.remember(key, next);
@@ -533,6 +542,7 @@ export class TillFloorScreen extends LitElement {
       useFloorFooter: this.useFloorFooter,
       collectionStation: this.collectionStation,
       allZones: this.allZones,
+      bills: this.bills,
       wideFloor: this.wideFloor,
       canChangeToday: this.canChangeToday,
       refusedZoneId: this.refusedZoneId,
@@ -556,12 +566,12 @@ export class TillFloorScreen extends LitElement {
       marks,
       {
         active: activeKey,
-        view,
+        view: this.#showAllZones && !this.bills ? "map" : view,
         allZones: this.#showAllZones,
         select: (key) => this.#selectZone(key),
         selectAll: this.setAllZones === undefined ? undefined : () => this.#selectZone(null),
         toggle:
-          !this.collectionStation && !this.wideFloor && !this.#showAllZones
+          !this.collectionStation && (!this.wideFloor || this.bills)
             ? () => this.#toggleView(view, activeKey)
             : undefined,
         collection: {
@@ -658,11 +668,31 @@ export class TillFloorScreen extends LitElement {
         ?data-floor-footer=${this.useFloorFooter}
         ?data-floor-offline=${offline}
         ?data-floor-list=${view === "list"}
-        ?data-all-zones-paging=${this.#showAllZones}
+        ?data-all-zones-paging=${this.#showAllZones || this.bills}
         tabindex="-1"
         aria-label=${t("floor.title")}
       >
         ${this.useFloorFooter && !this.#showAllZones && roomTitle !== undefined ? html`<h1>${roomTitle}</h1>` : nothing}
+        ${
+          this.bills && this.#showAllZones
+            ? html`<h1>${t("floor.all_zones")}</h1>
+                <button
+                  type="button"
+                  data-find-bill
+                  aria-label=${t("find_bill.title")}
+                  @click=${() => this.#emit("find-bill", undefined)}
+                >
+                  <wt-input
+                    inert
+                    type="search"
+                    variant="outlined"
+                    clear-label=${t("menu.clear_search")}
+                    label=${t("find_bill.title")}
+                    placeholder=${t("find_bill.title")}
+                  ></wt-input>
+                </button>`
+            : nothing
+        }
         <div class="actions help-anchor">
           ${
             this.useFloorFooter ||
@@ -729,7 +759,7 @@ export class TillFloorScreen extends LitElement {
                   : undefined,
               )
         }
-        ${jobs === null && !showMap ? transferJobs(this.incomingTransfers, this.#drawnAt, transferZoneId, offline) : nothing}
+        ${jobs === null && !showMap && !this.bills ? transferJobs(this.incomingTransfers, this.#drawnAt, transferZoneId, offline) : nothing}
         ${showMapCard || !this.showOfflineNotice ? nothing : offlineFloorNotice(this.offlineAt, this.#retryOfflineFloor, this.offlineRetrying, true)}
         ${
           firstRead !== undefined
@@ -758,10 +788,30 @@ export class TillFloorScreen extends LitElement {
                     this.counterCards,
                     this.openCounterFromCard ?? this.#openCounterFloor,
                     this.#drawnAt,
-                    offline ? undefined : (id, zoneId) => this.#emit("open-parked", { id, zoneId }),
+                    offline
+                      ? undefined
+                      : (order, zoneId) =>
+                          this.#emit("open-parked", {
+                            id: order.id,
+                            zoneId,
+                            ...("status" in order ? { placed: true } : {}),
+                            ...(readyToHandOver(order) ? { ready: true } : {}),
+                          }),
+                    this.bills
+                      ? (room) =>
+                          this.wideFloor
+                            ? html`<div class="grid">
+                                ${room.map((table) => this.#card(table))}
+                              </div>`
+                            : html`<ul class="floor-job-rows">
+                                ${room.map((table) => billTableRow(table, this.tables, this.#drawnAt, offline, (shown) => this.#tableDialogs.openTable(shown)))}
+                              </ul>`
+                      : undefined,
                   )
                 : view === "list"
-                  ? jobList
+                  ? this.bills && this.wideFloor
+                    ? html`<div class="grid">${listed.map((table) => this.#card(table))}</div>`
+                    : jobList
                   : this.#plannedMap(showMapCard, this.wideFloor ? jobList : undefined)
         }
         ${this.#refusalBox.render(this.refusal, offline)}
@@ -861,6 +911,7 @@ export class TillFloorScreen extends LitElement {
   #card(table: TableState): TemplateResult {
     return floorListCard(table, {
       tables: this.tables,
+      billsAt: this.bills ? this.#drawnAt : undefined,
       offline: this.offlineAt !== undefined,
       open: (shown) => this.#tableDialogs.openTable(shown),
     });
