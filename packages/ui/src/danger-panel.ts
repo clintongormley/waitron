@@ -5,7 +5,7 @@ export { dangerIcon, type DangerIcon } from "@waitron/ui-core/danger-icon";
 const iconSize = css`calc(var(--wt-space-5) - var(--wt-space-1) / 2)`;
 const columnGap = css`calc(var(--wt-space-2) + var(--wt-space-1) / 2)`;
 const blockPadding = css`calc(var(--wt-space-2) + var(--wt-space-1) / 2)`;
-const titleSize = css`calc((3 * var(--wt-font-size-md) + var(--wt-font-size-lg)) / 4)`;
+const titleSize = css`var(--wt-danger-title-size, calc((3 * var(--wt-font-size-md) + var(--wt-font-size-lg)) / 4))`;
 
 /**
  * The danger panel's rules for the element matched by `panel`. Its children, in order: an optional

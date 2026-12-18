@@ -68,6 +68,13 @@ it("sets the title in bold 15, after the icon drawn 22 wide in the danger colour
   expect(drawn.right).toBeLessThan(words.left);
 });
 
+it("uses the chosen title size for the words and the icon's alignment", async () => {
+  const { title, icon } = await mountPanel(true);
+  host!.style.setProperty("--wt-danger-title-size", "20px");
+  expect(getComputedStyle(title).fontSize).toBe("20px");
+  expect(getComputedStyle(icon!).fontSize).toBe("20px");
+});
+
 it("ends the title's line with the button, 44 tall and centred on the words, when it fits", async () => {
   const { panel, title, button } = await mountPanel(true);
   const words = title.getBoundingClientRect();

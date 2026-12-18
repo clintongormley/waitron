@@ -327,7 +327,6 @@ it.each([
     expect(heading.textContent!.trim()).toBe("Can't reach the box.");
     expect(heading.parentElement!.parentElement).toBe(strip);
     expect(heading.parentElement!.hasAttribute("data-danger-words")).toBe(true);
-    expect(getComputedStyle(heading).fontSize).toBe("16px");
     expect(getComputedStyle(heading).fontWeight).toBe("600");
     const title = heading.getBoundingClientRect();
     expect(icon.getBoundingClientRect().right).toBeLessThan(title.left);

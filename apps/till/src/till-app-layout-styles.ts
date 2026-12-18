@@ -10,6 +10,7 @@ export const tillAppLayoutStyles = css`
     /* The page behind the app paints this (index.html). */
     --wt-menu-row-label-size: var(--wt-font-size-md);
     --wt-font-size-till-action: ${unsafeCSS(WINDOW_BUTTON_FONT_SIZE)};
+    --wt-danger-title-size: var(--wt-font-size-till-action);
     --wt-form-actions-surface: var(--wt-color-bg);
     --wt-form-actions-button-height: ${unsafeCSS(WINDOW_BUTTON_HEIGHT)};
     --wt-form-actions-button-font-size: ${unsafeCSS(WINDOW_BUTTON_FONT_SIZE)};

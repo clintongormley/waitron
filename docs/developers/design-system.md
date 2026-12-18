@@ -530,6 +530,9 @@ together at a smaller width.
 
 For a heading inside a painter frame, pass `RetryFocus` from `@waitron/venue-service/dashboard/painter-parts` the host and an async callback that finds the heading in the frame’s shadow root.
 
+Set `--wt-danger-title-size` on the app to size the heading and align the icon in failed reads
+and connection panels. The till sets it to 16 px. The Dashboard keeps the 15 px default.
+
 Use `firstReadNotice` and `firstReadNoticeStyles` for a failed read. Pass `"unreachable"` for a
 transport failure or `{ failed: message }` for a warning. Set `inline` for an outlined panel in the
 first read's slot. With retained content, draw `keptRead(notice, content)`: it floats the notice over

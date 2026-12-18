@@ -214,13 +214,15 @@ it("insets the no-box notice on a 390 px phone Counter like the New order button
   expect(notice.right).toBeCloseTo(place.right - 12, 0);
 });
 
-it("draws the no-box notice's Try again 44 px tall on a 390 px phone Counter", async () => {
+it("draws a 16 px no-box heading and a 44 px Try again on a 390 px phone Counter", async () => {
   const el = await phoneCounter(false);
   await vi.waitFor(() =>
     expect(el.shadowRoot!.querySelector("wt-banner[data-no-box]")).not.toBeNull(),
   );
   const banner = el.shadowRoot!.querySelector<LitElement>("wt-banner[data-no-box]")!;
   await banner.updateComplete;
+  const title = banner.shadowRoot!.querySelector("[data-danger-title]")!;
+  expect(getComputedStyle(title).fontSize).toBe("16px");
   const action = banner.shadowRoot!.querySelector<LitElement>("wt-button[part=action]")!;
   await action.updateComplete;
 
