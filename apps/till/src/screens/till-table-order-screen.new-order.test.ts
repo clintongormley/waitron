@@ -26,6 +26,9 @@ import {
 import { point, pointer } from "./till-table-order-screen.drag.test-helpers.js";
 import { moveChoiceText } from "./draft-move.test-helpers.js";
 import type { SubmitDraftDetail, TillTableOrderScreen } from "./till-table-order-screen.js";
+import { pastEarlyPress, usePressClock } from "../widgets/early-press.test-helpers.js";
+
+usePressClock();
 
 const held = (id: string, position: number, displayNumber: number): OrderGroup => ({
   id,
@@ -975,6 +978,7 @@ describe("New order: course headings", () => {
 
     for (const key of ["new:1", "new:2"])
       await userEvent.click(heading(el, key).shadowRoot!.querySelector("button[part=mark]")!);
+    pastEarlyPress();
     await userEvent.click(root(el).querySelector<HTMLElement>('[data-draft-action="send-all"]')!);
     expect(submissions[0]!.lines.map(({ menuItemId }) => menuItemId)).toEqual([
       "offer-Beer",
@@ -1071,6 +1075,7 @@ describe("New order: course headings", () => {
       await showView(el, "order", { ifShown: true, scripted: true });
       await userEvent.click(heading(el, "fire").shadowRoot!.querySelector("button[part=mark]")!);
       await el.updateComplete;
+      pastEarlyPress();
       await userEvent.click(root(el).querySelector<HTMLElement>('[data-draft-action="send-all"]')!);
 
       expect(submissions[0]!.lines.map(({ menuItemId }) => menuItemId)).toEqual([
@@ -1199,6 +1204,7 @@ describe("New order: course headings", () => {
     expect(heading(el, "new:3").textContent!.replace(/\s+/g, " ").trim()).toBe("Mains · 2");
     const releases = pills(el).map(([, mark]) => (mark === "now" ? "fire" : "hold"));
 
+    pastEarlyPress();
     await userEvent.click(root(el).querySelector<HTMLElement>('[data-draft-action="send-all"]')!);
     expect(submissions).toHaveLength(1);
     expect(submissions[0]!.groups.map((each) => each.release)).toEqual(releases);

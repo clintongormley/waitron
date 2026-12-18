@@ -15,6 +15,9 @@ import { moveChoiceText, moveSheetShown } from "./draft-move.test-helpers.js";
 import { beer, draftRow, flan, resized, showView } from "./till-table-order-screen.test-helpers.js";
 import { TillTableOrderScreen } from "./till-table-order-screen.js";
 import "../till-app.js";
+import { pastEarlyPress, usePressClock } from "../widgets/early-press.test-helpers.js";
+
+usePressClock();
 
 declare module "vitest/browser" {
   interface BrowserCommands {
@@ -130,6 +133,7 @@ describe.each(["en", "es"] as const)("unsent gestures %s", (locale) => {
           el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-button"]>("[data-draft-move]")!;
         await move.updateComplete;
         move.shadowRoot!.querySelector<HTMLButtonElement>("button")!.focus();
+        pastEarlyPress();
         await userEvent.keyboard("{Enter}");
         await el.updateComplete;
         await moveSheetShown(el.shadowRoot!);

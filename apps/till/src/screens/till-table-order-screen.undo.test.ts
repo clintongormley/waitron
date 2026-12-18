@@ -23,6 +23,9 @@ import {
   showView,
 } from "./till-table-order-screen.test-helpers.js";
 import type { TillTableOrderScreen } from "./till-table-order-screen.js";
+import { fakeTimersFromNow, usePressClock } from "../widgets/early-press.test-helpers.js";
+
+usePressClock();
 
 beforeEach(async () => {
   setLocale("en");
@@ -255,7 +258,7 @@ const savedIds = (server: ReturnType<typeof draftServer>) =>
 
 it("no draft save goes out while the bar shows; it closes at 5 seconds and the removal saves", async () => {
   const { server, el } = await synced();
-  await removeTicked(el, 1, () => vi.useFakeTimers());
+  await removeTicked(el, 1, () => fakeTimersFromNow());
   await vi.advanceTimersByTimeAsync(UNDO_SHOWN_MS - 1);
   expect(bar(el)).not.toBeNull();
   expect(server.saveDraft).not.toHaveBeenCalled();
@@ -270,7 +273,7 @@ it("no draft save goes out while the bar shows; it closes at 5 seconds and the r
 
 it("with focus on Undo it still works at 7 seconds", async () => {
   const { server, sync, el } = await synced();
-  await removeTicked(el, 1, () => vi.useFakeTimers());
+  await removeTicked(el, 1, () => fakeTimersFromNow());
   undoButton(el).focus();
   await vi.advanceTimersByTimeAsync(7_000);
   expect(server.saveDraft).not.toHaveBeenCalled();
@@ -282,7 +285,7 @@ it("with focus on Undo it still works at 7 seconds", async () => {
 
 it("with focus on Undo the bar ends at 30 seconds and the removal saves", async () => {
   const { server, el } = await synced();
-  await removeTicked(el, 1, () => vi.useFakeTimers());
+  await removeTicked(el, 1, () => fakeTimersFromNow());
   undoButton(el).focus();
   await vi.advanceTimersByTimeAsync(UNDO_LIMIT_MS - 1);
   expect(bar(el)).not.toBeNull();

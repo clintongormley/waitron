@@ -25,6 +25,9 @@ import {
 } from "../widgets/test-helpers.js";
 import "./till-counter-screen.js";
 import type { TillCounterScreen } from "./till-counter-screen.js";
+import { pastEarlyPress, usePressClock } from "../widgets/early-press.test-helpers.js";
+
+usePressClock();
 
 const PAGE_PADDING = 24;
 
@@ -311,6 +314,7 @@ describe("Counter changes layout with the window", () => {
     await page.viewport(760, 800);
     await settled(el);
     expect(oneAtATime(el)).toBe(true);
+    pastEarlyPress();
     await userEvent.click(menuButton(el)!);
     await settled(el);
     expect(sheet(el)).toBeVisible();
