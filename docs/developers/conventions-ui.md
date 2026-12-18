@@ -2485,7 +2485,7 @@ only once someone adds it to `#applyVenueSetup`.
 
 **A name's language.** The `lang` on a till's product button names and bill line names is the venue's default content
 language, which is not part of the start read: the till reads the content languages at start and
-again 60 s after each read ends, answered or not (`#refreshContentLanguages`, `apps/till/src/till-app.ts`), and the
+again 60 s after each read ends, answered or not (`refreshContentLanguages`, `apps/till/src/state/till-languages.ts`), and the
 menu browser and the basket redraw on a change (`ContentLanguageController`), so the `lang` follows
 within about a minute. On a bill line's name, a word of 8 letters or more can be hyphenated by that language's rules
 (`hyphens: auto` with `hyphenate-limit-chars: 8 auto auto`); a shorter one never is, so a short word
