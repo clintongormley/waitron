@@ -1,3 +1,4 @@
+import { firstReadNoticeStyles } from "../widgets/first-read-notice.js";
 import { localRefusals, localRefusalStyles, refusalBox } from "../widgets/refusal-box.js";
 import { TILL_LIVE_TYPES, type TillLiveConnection } from "../api/live-connection.js";
 import { queuedLiveRefresh } from "../state/live-gate.js";
@@ -12,6 +13,7 @@ import { t } from "../i18n/t.js";
 import { codeMessage } from "../i18n/codes.js";
 import {
   emptiedScreenGuidance,
+  kitchenReadFailure,
   kitchenScreenNoticeText,
   lostSlotLine,
   unavailableStyles,
@@ -111,6 +113,7 @@ export class TillPassScreen extends LitElement {
   }
 
   static override styles = [
+    firstReadNoticeStyles,
     localRefusalStyles,
     baseStyles,
     unavailableStyles,
@@ -591,18 +594,19 @@ export class TillPassScreen extends LitElement {
   }
 
   #unavailable(slot?: "status"): TemplateResult[] {
-    const lines =
-      this.choiceFailed && !this.#choiceRead
-        ? [t("kitchen_screen.read_failed")]
-        : this.passGone
-          ? [
-              kitchenScreenNoticeText(
-                this.goneScreen === null
-                  ? { kind: "none" }
-                  : { kind: "unavailable", screen: this.goneScreen },
-              ),
-            ]
-          : this.lostLines;
+    if (this.choiceFailed && !this.#choiceRead)
+      return [
+        html`<div slot=${slot ?? nothing}>${kitchenReadFailure(() => this.#refresh())}</div>`,
+      ];
+    const lines = this.passGone
+      ? [
+          kitchenScreenNoticeText(
+            this.goneScreen === null
+              ? { kind: "none" }
+              : { kind: "unavailable", screen: this.goneScreen },
+          ),
+        ]
+      : this.lostLines;
     return lines.map(
       (line) =>
         html`<p class="unavailable" role="status" data-unavailable slot=${slot ?? nothing}>

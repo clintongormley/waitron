@@ -784,12 +784,21 @@ describe("till-station-screen", () => {
     expect(api.getStationQueue).not.toHaveBeenCalled();
   });
 
-  it("a failed listStations reports the read failure without an unhandled rejection", async () => {
-    const api = stubApi({ listStations: vi.fn().mockRejectedValue({ code: "server.internal" }) });
+  it("a failed station list offers an immediate retry", async () => {
+    const listStations = vi
+      .fn()
+      .mockRejectedValueOnce({ code: "server.internal" })
+      .mockResolvedValue(stations);
+    const api = stubApi({ listStations });
     const { el } = await mountWidget<TillStationScreen>("till-station-screen", { api });
     await flush(el);
     expect(el.shadowRoot!.textContent).toContain(t("kitchen_screen.read_failed"));
     expect(api.getStationQueue).not.toHaveBeenCalled();
+    el.shadowRoot!.querySelector<HTMLElement>("[data-first-read-retry]")!.click();
+    await flush(el);
+    expect(listStations).toHaveBeenCalledTimes(2);
+    expect(queueWidget(el)).not.toBeNull();
+    expect(el.shadowRoot!.querySelector("[data-first-read-failed]")).toBeNull();
   });
 
   it("a stray advance with no station configured reads no queue", async () => {

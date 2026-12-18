@@ -1,6 +1,7 @@
 import { LitElement, css, html } from "lit";
 import { customElement, property } from "lit/decorators.js";
 import { TickingClock } from "@waitron/ui";
+import { firstReadNotice } from "./widgets/first-read-notice.js";
 import { t } from "./i18n/t.js";
 import type { TillApi } from "./api/client.js";
 import type { KitchenScreenKind, ResolvedKitchenScreen } from "./api/device-session-api.js";
@@ -30,6 +31,10 @@ const SCREEN_NAME = {
   pass: "kitchen_screen.pass",
   pass_monitor: "kitchen_screen.pass_monitor",
 } as const;
+
+export function kitchenReadFailure(retry: () => Promise<void>) {
+  return firstReadNotice({ failed: "kitchen_screen.read_failed" }, retry, true);
+}
 
 export function kitchenScreenNoticeText(notice: KitchenScreenNotice): string {
   switch (notice.kind) {

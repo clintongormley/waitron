@@ -1,5 +1,6 @@
+import { firstReadNoticeStyles } from "../widgets/first-read-notice.js";
 import { localRefusalStyles } from "../widgets/refusal-box.js";
-import { emptyReadMessage, emptyReadMessageStyles } from "@waitron/ui/src/empty-read-message.js";
+import { emptyReadMessage } from "@waitron/ui/src/empty-read-message.js";
 import { TILL_LIVE_TYPES, type TillLiveConnection } from "../api/live-connection.js";
 import { queuedLiveRefresh } from "../state/live-gate.js";
 import { limited } from "../state/draft-request.js";
@@ -25,6 +26,7 @@ import { tillPath } from "../navigation.js";
 import { t } from "../i18n/t.js";
 import {
   emptiedScreenGuidance,
+  kitchenReadFailure,
   kitchenScreenNoticeText,
   unavailableStyles,
 } from "../kitchen-screen-notice.js";
@@ -114,9 +116,9 @@ export class TillStationScreen extends LitElement {
   );
 
   static override styles = [
+    firstReadNoticeStyles,
     localRefusalStyles,
     baseStyles,
-    emptyReadMessageStyles,
     unavailableStyles,
     kitchenScreenLayout,
     kitchenHelpStyles,
@@ -324,11 +326,7 @@ export class TillStationScreen extends LitElement {
     this.#refreshLifetime.abort();
   }
 
-  /**
-   * Every tick reads afresh, even when the previous tick's read has not answered, so one read that
-   * never answers cannot freeze the display; that read is cancelled at {@link READ_LIMIT_MS}, which
-   * counts as a failed refresh.
-   */
+  // Overlap reads so a slow answer cannot freeze the display until READ_LIMIT_MS.
   async #refresh(): Promise<void> {
     const limit = limited(READ_LIMIT_MS, this.#refreshLifetime.signal);
     try {
@@ -833,7 +831,7 @@ export class TillStationScreen extends LitElement {
           : this.stationScreenGone || this.lostStations.length > 0
             ? emptiedScreenGuidance(this.stationScreenGone)
             : this.stale && !this.#choiceRead
-              ? html`<p class="empty">${t("kitchen_screen.read_failed")}</p>`
+              ? kitchenReadFailure(() => this.#refresh())
               : emptyReadMessage(t("station.no_stations"))
       }`,
     });
