@@ -36,7 +36,7 @@ describe("setup-provisioning-screen", () => {
     expect(q(el, "[data-test=status]")).not.toBeNull();
     expect(q(el, "wt-spinner")).not.toBeNull();
     expect(q(el, "[data-test=provision]")).toBeNull();
-    expect(q(el, "[data-test=error]")).toBeNull();
+    expect(q(el, ".form-message[role=alert]")).toBeNull();
     expect(q(el, "[data-test=retry]")).toBeNull();
   });
 
@@ -45,7 +45,9 @@ describe("setup-provisioning-screen", () => {
       message: "Setup did not finish.",
       canRetry: true,
     });
-    const error = q(el, "[data-test=error]")!;
+    const error = q(el, ".form-message[role=alert]")!;
+    expect(error.previousElementSibling?.querySelector("[data-test=trust-help]")).toBeTruthy();
+    expect(error.nextElementSibling?.matches("[data-test=retry]")).toBe(true);
     expect(error.getAttribute("role")).toBe("alert");
     expect(error.textContent).toBe("Setup did not finish.");
     const help = q(el, "[data-test=trust-help]")!;
@@ -75,7 +77,8 @@ describe("setup-provisioning-screen", () => {
       message: "This box is already set up.",
       canRetry: false,
     });
-    expect(q(el, "[data-test=error]")!.textContent).toContain("already set up");
+    expect(q(el, "h1 + .form-message[role=alert] + p [data-test=trust-help]")).not.toBeNull();
+    expect(q(el, ".form-message[role=alert]")!.textContent).toContain("already set up");
     expect(q(el, "[data-test=retry]")).toBeNull();
   });
 
@@ -95,8 +98,8 @@ describe("setup-provisioning-screen", () => {
         canRetry: false,
         reloadLabel,
       });
-      expect(q(el, "[data-test=error]")!.textContent).toContain(msgFragment);
-      const reload = q(el, "[data-test=reload]")!;
+      expect(q(el, ".form-message[role=alert]")!.textContent).toContain(msgFragment);
+      const reload = q(el, ".form-message[role=alert] + [data-test=reload]")!;
       expect(reload).not.toBeNull();
       expect(reload.textContent).toContain(labelFragment);
       expect(q(el, "[data-test=retry]")).toBeNull();
@@ -123,7 +126,7 @@ describe("setup-provisioning-screen", () => {
     });
     const gotos: unknown[] = [];
     host.addEventListener("setup-goto", (e) => gotos.push((e as CustomEvent).detail));
-    const reset = q(el, "[data-test=reset]")!;
+    const reset = q(el, ".form-message[role=alert] + [data-test=reset]")!;
     expect(reset.textContent?.trim()).toBe("Reset this box");
     expect(q(el, "[data-test=retry]")).toBeNull();
     expect(q(el, "[data-test=reload]")).toBeNull();

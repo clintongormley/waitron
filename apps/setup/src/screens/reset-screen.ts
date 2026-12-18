@@ -1,9 +1,9 @@
 import { LitElement, type PropertyValues, type TemplateResult, css, html, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
-import { baseStyles, pageTitleStyles } from "@waitron/ui";
+import { baseStyles, formMessage, formMessageStyles, pageTitleStyles } from "@waitron/ui";
 import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-form-actions.js";
-import { actionsStyles, errorStyles, helpLinkStyles, statusStyles } from "../form-styles.js";
+import { helpLinkStyles, statusStyles } from "../form-styles.js";
 import { dispatchResetRequested, dispatchSetupGoto } from "../events.js";
 import { LocaleChangeController } from "../i18n/locale-controller.js";
 import { t } from "../i18n/t.js";
@@ -18,11 +18,14 @@ export class SetupResetScreen extends LitElement {
   static override styles = [
     baseStyles,
     pageTitleStyles,
-    errorStyles,
+    formMessageStyles,
     statusStyles,
     helpLinkStyles,
-    actionsStyles,
+
     css`
+      .status + wt-button {
+        margin-top: var(--wt-space-4);
+      }
       :host {
         display: block;
       }
@@ -69,18 +72,14 @@ export class SetupResetScreen extends LitElement {
       const resetting = this.outcome.kind === "resetting";
       return html`
         <h1>${t(resetting ? "reset.heading_resetting" : "reset.heading")}</h1>
-        <p
-          class=${resetting ? "status" : "error"}
-          role=${resetting ? "status" : "alert"}
-          data-test="outcome"
+        ${
+          resetting
+            ? html`<p class="status" role="status" data-test="outcome">${this.outcome.message}</p>`
+            : formMessage(this.outcome.message)
+        }
+        <wt-button variant="primary" data-test="reload" @click=${() => this.reload()}
+          >${t("reset.reload")}</wt-button
         >
-          ${this.outcome.message}
-        </p>
-        <div class="actions">
-          <wt-button variant="primary" data-test="reload" @click=${() => this.reload()}
-            >${t("reset.reload")}</wt-button
-          >
-        </div>
       `;
     }
     const bottom = this.refusalDismissed ? "" : (this.errorMessage ?? "");
