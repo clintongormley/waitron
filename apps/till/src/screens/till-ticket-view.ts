@@ -4,9 +4,14 @@ import { equipmentTakeover } from "../widgets/equipment-dialog.js";
 import { LitElement, html, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import { live } from "lit/directives/live.js";
-import { ChangeObserver, baseStyles, printerDetail, subscribeMediaServer } from "@waitron/ui";
+import {
+  ChangeObserver,
+  baseStyles,
+  formMessage,
+  printerDetail,
+  subscribeMediaServer,
+} from "@waitron/ui";
 import { resolveSnapshotText } from "@waitron/shared";
-import { codeMessage } from "../i18n/codes.js";
 import { currentLocale, fill, t } from "../i18n/t.js";
 import {
   deliversAsFullInvoice,
@@ -20,6 +25,7 @@ import { firstReadNoticeStyles } from "../widgets/first-read-notice.js";
 import { printerReadFailure, receiptPrinterNote } from "./receipt-printer-note.js";
 import { renderReceipt } from "./till-receipt-preview.js";
 import {
+  deliveryRefusalLine,
   fullInvoiceLineNote,
   outsidePaymentFacts,
   printStatusShown,
@@ -445,8 +451,6 @@ export class TillTicketView extends LitElement {
                               ? []
                               : [{ ...paperOption(offListChoice), fixed: true }]),
                           ]}
-                          .error=${this.invoicePrinterError}
-                          .invalid=${this.invoicePrinterError !== ""}
                           ?disabled=${this.invoicePrinterLoading}
                           @wt-change=${(event: CustomEvent<{ value: string }>) => {
                             event.stopPropagation();
@@ -489,7 +493,7 @@ export class TillTicketView extends LitElement {
       }
       ${
         this.invoicePrinterError
-          ? html`<p role="alert">${this.invoicePrinterError}</p>
+          ? html`${formMessage(this.invoicePrinterError)}
               <wt-button
                 data-test="invoice-printer-save-retry"
                 variant="secondary"
@@ -652,13 +656,7 @@ export class TillTicketView extends LitElement {
             </p>`
           : nothing
       }
-      ${
-        this.deliveryRefusal
-          ? html`<p role="alert" data-test="delivery-refused">
-              ${this.deliveryRefusal.code === undefined ? t("invoice.delivery_error") : codeMessage(this.deliveryRefusal.code)}
-            </p>`
-          : nothing
-      }
+      ${deliveryRefusalLine(this.deliveryRefusal)}
       ${this.invoicePrintersEnabled && this.savedA4Retry === undefined && !this.#showBillA4Printer ? nothing : this.renderInvoicePrint()}
       ${
         emailAgainId

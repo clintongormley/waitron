@@ -5,6 +5,7 @@ import { live } from "lit/directives/live.js";
 import { styleMap } from "lit/directives/style-map.js";
 import {
   baseStyles,
+  formMessage,
   DROPDOWN_ICONS,
   registerIcons,
   type ComboboxOption,
@@ -165,7 +166,7 @@ export class TillDeviceSheet extends LitElement {
       }
 
       till-equipment-scanner[data-refused] {
-        margin-inline: calc(var(--wt-space-4) + var(--wt-space-1));
+        display: none;
       }
 
       .hint {
@@ -283,7 +284,6 @@ export class TillDeviceSheet extends LitElement {
   @state() private open = false;
   @state() private asking: { role: EquipmentRole; item: EquipmentItem } | null = null;
   @state() private highlighted: ReadonlySet<EquipmentRole> = new Set();
-  /** The camera failed this opening: its own line offers the list, so the hint does not. */
   @state() private cameraRefused = false;
   /** Each opening draws its own scanner: closing freezes the last one for good, and the sheet can
    * open again before any redraw has seen it closed. */
@@ -585,6 +585,7 @@ export class TillDeviceSheet extends LitElement {
           ${this.#asking()}
         </div>
         <div class="done">
+          ${this.cameraRefused ? formMessage(t("equipment.camera_unavailable")) : nothing}
           ${payRefusal(this.notice)}
           <wt-button variant="primary" data-device-sheet-done @click=${() => this.hide()}
             >${t("device_sheet.done")}</wt-button

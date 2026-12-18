@@ -583,6 +583,9 @@ it("retries a refused preference without printing and then enables the saved des
   await choose(el, bar.id);
   expect(part(el, "print-invoice")!.hasAttribute("disabled")).toBe(true);
   expect(part(el, "invoice-printer-save-retry")).not.toBeNull();
+  expect(
+    part(el, "invoice-printer-save-retry")!.previousElementSibling?.matches(".form-message"),
+  ).toBe(true);
   await userEvent.click(part(el, "invoice-printer-save-retry")!);
   await flush(el);
   expect(setDeviceEquipment).toHaveBeenCalledTimes(2);

@@ -307,6 +307,10 @@ export const tillTicketViewStyles = css`
     margin: 0;
   }
 
+  :is(.original-delivery, .invoice-printer) .form-message {
+    margin: var(--wt-space-2) 0 var(--wt-space-1);
+  }
+
   section.invoice-printer,
   .receipt-actions[data-beside-print] {
     max-width: var(--wt-modal-compact-width);

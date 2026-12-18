@@ -453,6 +453,7 @@ export class BillRefunds {
           <till-refund-acknowledgment
             slot="refund-acknowledgment"
             .acknowledgment=${this.app.billRefundAcknowledgment}
+            .error=${this.actions.errorKey === undefined ? "" : errorText(this.actions.errorKey, this.actions.tableMenus, this.actions.tables)}
             .busy=${this.app.documentDelivery.view.refundPrintBusy}
             .canPrint=${this.actions.mayPrintReceipt}
             @reprint=${(event: Event) => {
@@ -465,13 +466,6 @@ export class BillRefunds {
                 void this.closeBillRefundAcknowledgment(true);
               })}
           ></till-refund-acknowledgment>
-          ${
-            this.actions.errorKey === undefined
-              ? nothing
-              : html`<p slot="refund-acknowledgment" role="alert">
-                  ${errorText(this.actions.errorKey, this.actions.tableMenus, this.actions.tables)}
-                </p>`
-          }
         `;
   }
   renderBillRefunding(): ReturnType<typeof leavingSheet> {

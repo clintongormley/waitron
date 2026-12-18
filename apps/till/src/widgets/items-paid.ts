@@ -1,6 +1,7 @@
 import { css, html, nothing, type TemplateResult } from "lit";
 import { decimal, formatMoney, sumDecimals, type BillSetMenuState } from "@waitron/shared";
 import "@waitron/ui/src/components/wt-dish-pick-row.js";
+import { formMessage } from "@waitron/ui";
 import { codeMessage } from "../i18n/codes.js";
 import { currentLocale, fill, t } from "../i18n/t.js";
 import { billLabel } from "../state/bill-state.js";
@@ -65,6 +66,11 @@ export const itemsPaidStyles = css`
     justify-content: flex-start;
     min-block-size: var(--wt-tap-min);
   }
+  .items-paid-card [data-paid-hand-over]:has(.form-message) {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0;
+  }
   [data-paid-hand-over] wt-button {
     --wt-action-font-size: calc(var(--wt-font-size-md) + var(--wt-field-line-width));
   }
@@ -79,12 +85,12 @@ export const itemsPaidStyles = css`
     font-size: calc(var(--wt-font-size-md) + var(--wt-field-line-width));
     font-weight: var(--wt-font-weight-bold);
   }
-  .items-paid-card p,
+  .items-paid-card > p,
   .items-paid-remaining h2 {
     margin: 0;
     color: var(--wt-color-text-muted);
   }
-  .items-paid-card p {
+  .items-paid-card > p {
     font-size: var(--wt-font-size-md);
   }
   .items-paid-remaining h2 {
@@ -232,10 +238,8 @@ export function counterItemsPaid(counter: CounterPaidView) {
             counter.collected
               ? html`<wt-icon name="check" size="lg" aria-hidden="true"></wt-icon
                   >${t("waiting.hand_over")}`
-              : html`<span role=${refusal === undefined ? nothing : "alert"}>
-                    ${refusal ?? t("paid.not_handed_over")}
-                  </span>
-                  ${counter.handOver === undefined ? nothing : counterHandOverButton(order, "secondary", counter.handOver)}`
+              : html`${refusal === undefined ? html`<span>${t("paid.not_handed_over")}</span>` : formMessage(refusal)}
+                ${counter.handOver === undefined ? nothing : counterHandOverButton(order, "secondary", counter.handOver)}`
           }
         </div>`
       : undefined;

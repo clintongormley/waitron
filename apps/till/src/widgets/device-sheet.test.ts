@@ -386,13 +386,15 @@ describe("till-device-sheet", () => {
 
       const root = scanner(el)!.shadowRoot!;
       expect(root.querySelector("[data-scanner-camera]")).toBeNull();
-      expect(root.textContent).toContain(t("equipment.camera_unavailable"));
+      expect(el.shadowRoot!.querySelector(".done .form-message")?.textContent).toContain(
+        t("equipment.camera_unavailable"),
+      );
     } finally {
       delete (navigator as { mediaDevices?: unknown }).mediaDevices;
     }
   });
 
-  it("without a camera, keeps only the NFC sentence, at the camera line's inset and the camera's top", async () => {
+  it("without a camera, keeps the NFC hint inset and the camera refusal above Done", async () => {
     Object.defineProperty(navigator, "mediaDevices", { configurable: true, value: undefined });
     try {
       const { el } = await mountSheet({ nfcPermission: "granted" });
@@ -400,13 +402,16 @@ describe("till-device-sheet", () => {
       const hint = el.shadowRoot!.querySelector<HTMLElement>("[data-device-sheet-hint]")!;
       await expect.poll(() => hint.textContent!.trim()).toBe(t("device_sheet.hint_nfc"));
 
-      const line = scanner(el)!.shadowRoot!.querySelector<HTMLElement>("[data-scanner-message]")!;
+      const line = el.shadowRoot!.querySelector<HTMLElement>(".done .form-message")!;
       const content = el.shadowRoot!.querySelector(".content")!.getBoundingClientRect();
       const inset = (each: HTMLElement) =>
         each.getBoundingClientRect().left + parseFloat(getComputedStyle(each).paddingLeft);
-      expect(inset(line) - content.left).toBe(20);
+      expect(scanner(el)!.getBoundingClientRect().height).toBe(0);
       expect(inset(hint) - content.left).toBe(20);
-      expect(line.getBoundingClientRect().top - content.top).toBe(6);
+      expect(
+        el.shadowRoot!.querySelector("[data-device-sheet-done]")!.getBoundingClientRect().top -
+          line.getBoundingClientRect().bottom,
+      ).toBe(12);
 
       el.nfcPermission = null;
       await el.updateComplete;

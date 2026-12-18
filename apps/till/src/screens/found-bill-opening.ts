@@ -753,7 +753,8 @@ export class FoundBillOpening {
           void this.openRefundOriginal();
         }}
         @back-to-find-bill=${() => this.backToFindBill()}
-      ></till-refund-acknowledgment>`;
+        >${message}</till-refund-acknowledgment
+      >`;
     return html`<till-ticket-view
       .refundable=${h.giveBackOffered()}
       .refundableTenders=${h.refundableTenders()}

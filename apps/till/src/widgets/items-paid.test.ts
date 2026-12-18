@@ -116,6 +116,7 @@ it.each(["available", "handed over", "refused"] as const)(
           ? "Could not hand the order over"
           : "Not handed over",
     );
+    if (state === "refused") expect(row?.querySelector(".form-message + wt-button")).toBeTruthy();
     const button = row?.querySelector("wt-button");
     if (state === "handed over") {
       expect(button).toBeNull();

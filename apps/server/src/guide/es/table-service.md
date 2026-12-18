@@ -445,7 +445,8 @@ El enlace aparece cuando tu dispositivo tiene impresora de justificantes. Si el 
 propio justificante, el lector se encarga de ese pago. El justificante muestra el
 pago y cómo se hizo. Si usaste otro datáfono, incluye el nombre del datáfono y el número de operación si lo indicaste.
 
-Si falla tu solicitud de impresión, puedes pulsar **Imprimir justificante de pago** de nuevo.
+Si la línea roja indica que no se pudo imprimir el justificante, vuelve a pulsar
+**Imprimir justificante de pago**. Solo se vuelve a solicitar la impresión.
 Para sustituir un justificante que ya se imprimió, usa
 **Reimprimir** en la [Cola de impresión](printers.md#print-queue).
 

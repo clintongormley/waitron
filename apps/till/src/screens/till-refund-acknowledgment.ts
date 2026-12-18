@@ -1,6 +1,6 @@
-import { LitElement, css, html, nothing } from "lit";
+import { LitElement, type TemplateResult, css, html, nothing } from "lit";
 import { customElement, property } from "lit/decorators.js";
-import { baseStyles } from "@waitron/ui";
+import { baseStyles, formMessage, formMessageStyles } from "@waitron/ui";
 import { addDecimal, decimal, formatMoney, formatAbsoluteTime } from "@waitron/shared";
 import type { TenderRefundAcknowledgment } from "../api/tender-refund-types.js";
 import type { StringKey } from "../i18n/strings.js";
@@ -16,6 +16,7 @@ export class TillRefundAcknowledgment extends LitElement {
   }
   static override styles = [
     baseStyles,
+    formMessageStyles,
     css`
       :host {
         display: block;
@@ -53,14 +54,19 @@ export class TillRefundAcknowledgment extends LitElement {
       .total {
         font-weight: var(--wt-font-weight-bold);
       }
+      article,
+      p[role="status"] {
+        margin-block-end: var(--wt-space-4);
+      }
       .actions {
         display: flex;
         flex-wrap: wrap;
         gap: var(--wt-space-2);
-        margin-block: var(--wt-space-4);
+        margin-block-end: var(--wt-space-4);
       }
     `,
   ];
+  @property({ attribute: false }) error: string | TemplateResult = "";
   @property({ attribute: false }) acknowledgment!: TenderRefundAcknowledgment;
   @property({ type: Boolean }) busy = false;
   @property({ type: Boolean }) canPrint = false;
@@ -114,6 +120,8 @@ export class TillRefundAcknowledgment extends LitElement {
               ${t(r.state === "failed" ? "tender_refund.failed" : "tender_refund.pending")}
             </p>`
       }
+      <slot></slot>
+      ${formMessage(this.error)}
       <div class="actions">
         ${
           completed && this.canPrint && !a.printQueued
