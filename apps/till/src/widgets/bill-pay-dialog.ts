@@ -63,6 +63,7 @@ import {
   type LeaveCoordinator,
   type LeaveReason,
 } from "@waitron/ui";
+import "@waitron/ui/src/components/wt-form-actions.js";
 import { pressIfEnabled } from "../state/pad-keys.js";
 import { guestShareView, type GuestBillFacts, type GuestBillView } from "../state/guest-bill.js";
 import {
@@ -133,7 +134,6 @@ import {
 } from "./bill-pay-draft.js";
 import { PayFeedback } from "./bill-pay-field-errors.js";
 import type { Field, Method } from "./bill-pay-refusal-field.js";
-import "@waitron/ui/src/components/wt-form-actions.js";
 import { BillPayCharge } from "./bill-pay-charge.js";
 
 export type { PayRefusal } from "./pay-refusal.js";
