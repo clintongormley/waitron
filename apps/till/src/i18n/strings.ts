@@ -782,7 +782,7 @@ export const en = {
   "invoice.print_rechecking": "Could not check the original print status. Trying again…",
   "invoice.print_on": "Print on {printer}",
   "invoice.send_on_again": "Send to {printer} again",
-  "invoice.printer_read_failed": "Could not read the invoice printers.",
+  "invoice.printer_read_failed": "The invoice printers could not be loaded.",
   "invoice.receipt_paper": "receipt paper",
   "invoice.no_printers": "No invoice printers are available.",
   "invoice.print_on_copy": "Print a copy on {printer}",

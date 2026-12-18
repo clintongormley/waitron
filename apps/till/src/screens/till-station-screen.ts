@@ -449,7 +449,10 @@ export class TillStationScreen extends LitElement {
 
   #adoptDeviceStation(answer: DeviceStationScreen, request: number): void {
     const { stations } = answer;
-    this.chipError = currentChipError(this.chipError, stations);
+    this.chipError =
+      (stations.length === 1) !== (this.deviceStations.length === 1)
+        ? undefined
+        : currentChipError(this.chipError, stations);
     // A refused bump also reloads the board. Keep the error until the stations change.
     const ids = (list: readonly { id: string }[]) => list.map((station) => station.id).join("\n");
     if (ids(stations) !== ids(this.deviceStations)) this.bumpErrorCode = undefined;

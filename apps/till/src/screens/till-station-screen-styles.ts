@@ -73,7 +73,7 @@ export const tillStationScreenStyles = css`
   [slot="status"] .station-controls {
     padding-block-end: var(--wt-space-4);
   }
-  [slot="status"] .station-controls + [data-first-read-failed] {
+  [slot="status"] > [data-first-read-failed] {
     margin-block-end: var(--wt-space-4);
   }
   .station-controls till-station-today {

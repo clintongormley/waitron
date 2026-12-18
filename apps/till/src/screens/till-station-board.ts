@@ -268,7 +268,10 @@ function renderDeviceStationBoards(
           only,
           stationToday(host, only, "station-action"),
           only.name,
-          { header: boardHeader, status },
+          {
+            header: boardHeader,
+            status: html`${typeof host.chipError === "object" ? host.chipError.panel : nothing}${status}`,
+          },
         )
       : html`${status}${renderStationQueue(host, true, only, named(host, only), only.name)}`;
   }
@@ -406,7 +409,7 @@ function stationToday(
   const { today } = station;
   return html`<till-station-today
     slot=${nameAction || slot === "chip" ? nothing : (slot ?? nothing)}
-    .reportChipError=${slot === "chip" ? (notice?: TemplateResult | string) => host.reportChipError?.(typeof notice === "object" ? { id: station.id, open: today.open, panel: notice } : notice) : undefined}
+    .reportChipError=${slot === "chip" || (slot === "station-action" && !nameAction && today.open) ? (notice?: TemplateResult | string) => host.reportChipError?.(typeof notice === "object" ? { id: station.id, open: today.open, panel: notice } : notice) : undefined}
     .chip=${slot === "chip" ? stationSummary(station) : undefined}
     ?quiet=${slot === "station-action"}
     .nameAction=${nameAction}

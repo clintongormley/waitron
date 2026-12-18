@@ -1929,11 +1929,17 @@ describe("till-station-screen device mode with several stations (A366 decision 7
     expect(today.querySelector("[data-status]")).toBeNull();
     const action = today.querySelector<HTMLElement>("[data-action]")!;
     expect(action.textContent?.trim()).toBe("Close for today");
+    await page.viewport(1024, 768);
     await userEvent.click(action);
     await expect
-      .poll(() => today.querySelector('[role="alert"]')?.textContent?.trim())
+      .poll(() => queue.querySelector('[role="alert"]')?.textContent?.trim())
       .toBe("The destinations could not be loaded.");
-    const panel = today.querySelector("[data-first-read-failed]")!;
+    const panel = queue.querySelector("[data-first-read-failed]")!;
+    expect(panel.getBoundingClientRect().top).toBeGreaterThanOrEqual(
+      header.host.getBoundingClientRect().bottom,
+    );
+    const columns = queue.shadowRoot!.querySelector(".kanban")!;
+    expect(columns.getBoundingClientRect().top - panel.getBoundingClientRect().bottom).toBe(16);
     expect(
       panel.getBoundingClientRect().top - action.getBoundingClientRect().bottom,
     ).toBeGreaterThanOrEqual(12);
