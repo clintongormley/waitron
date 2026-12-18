@@ -161,26 +161,6 @@ export class TillPassBoard extends LitElement {
         font-weight: var(--wt-font-weight-bold);
       }
 
-      .fire,
-      .lever {
-        min-height: var(--wt-tap-min);
-        padding: var(--wt-space-2) var(--wt-space-3);
-        border: 1px solid var(--wt-color-primary);
-        border-radius: var(--wt-radius-sm);
-        background: var(--wt-color-primary);
-        color: var(--wt-color-on-primary);
-        font: inherit;
-        font-weight: var(--wt-font-weight-bold);
-        cursor: pointer;
-      }
-
-      .fire:disabled {
-        border-color: var(--wt-color-border);
-        background: var(--wt-color-surface);
-        color: var(--wt-color-text-muted);
-        cursor: not-allowed;
-      }
-
       wt-button.reprint {
         display: block;
       }
@@ -434,15 +414,16 @@ export class TillPassBoard extends LitElement {
   #fire(view: CardView): TemplateResult | typeof nothing {
     if (!view.fire.shown) return nothing;
     const key = view.card.key;
-    return html`<button
-      class="fire"
+    return html`<wt-button
+      variant="primary"
+      class="card-action"
       data-pass-fire=${key}
       aria-label=${`${t("pass.fire")} ${view.card.orders.map((order) => `#${order.orderNumber}`).join(" · ")}`}
       ?disabled=${!view.fire.enabled || this.sending.has(key)}
       @click=${() => this.#emit("pass-fire", { key })}
     >
       ${t("pass.fire")}
-    </button>`;
+    </wt-button>`;
   }
 
   #groupReady(view: CardView): TemplateResult | typeof nothing {
@@ -451,14 +432,15 @@ export class TillPassBoard extends LitElement {
     const name = card.group === undefined ? "" : groupName(card.group);
     return this.#withLeverBadge(
       t("expo.group_ready"),
-      html`<button
-        class="lever ready"
+      html`<wt-button
+        variant="primary"
+        class="lever card-action"
         data-group-ready=${card.target.groupId}
         aria-label=${`${t("expo.group_ready")} ${name}`}
         @click=${() => this.#emit("pass-group-ready", { key: card.key })}
       >
         ${t("expo.group_ready")}
-      </button>`,
+      </wt-button>`,
     );
   }
 
@@ -466,13 +448,14 @@ export class TillPassBoard extends LitElement {
     if (!view.billReady || view.card.target.kind !== "bill") return nothing;
     return this.#withLeverBadge(
       t("expo.ready"),
-      html`<button
-        class="lever ready"
+      html`<wt-button
+        variant="primary"
+        class="lever card-action"
         data-ready=${view.card.target.workingOrderId}
         @click=${() => this.#emit("pass-bill-ready", { key: view.card.key })}
       >
         ${t("expo.ready")}
-      </button>`,
+      </wt-button>`,
     );
   }
 

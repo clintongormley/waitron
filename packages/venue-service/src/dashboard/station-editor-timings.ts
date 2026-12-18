@@ -26,7 +26,6 @@ const TIMING_MARKS = {
 
 export function stationTimingSummary(
   draft: Record<TimingField, string>,
-  done: string,
   showsRestOfOrder: boolean,
 ) {
   const shown = (value: string) => value.trim() || "—";
@@ -36,7 +35,6 @@ export function stationTimingSummary(
     overdue: shown(draft.overdueAfterMinutes),
     forgotten: shown(draft.forgottenAfterMinutes),
     ready: shown(draft.readyWarningAfterMinutes),
-    done,
   });
   return showsRestOfOrder ? `${summary} · ${t("prep.summary.rest_of_order")}` : summary;
 }

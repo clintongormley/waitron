@@ -108,19 +108,19 @@ describe("the kitchen board's help", () => {
       "English",
       helpEn,
       en,
-      "Each card is an order from a table or the counter. Tap a dish to move it on a step, or the card's heading to move the whole card to the next column. Tap Undo to return a dish to Preparing. In the Ready column, tap the dish itself. On a Whole ticket card, a dish tap moves the dishes together. A dashed card is held: it hasn't been sent to cook yet. Cards turn amber, then red, the longer they wait.",
+      "Use Start or Ready beside a dish, or the button below for the whole card. Undo returns one row to Preparing. On a Ready card, Back to Preparing returns all its dishes. A dashed card is on hold. Cards turn amber, then red, as they wait.",
       "Tap a heading to fold its column. Use Columns to choose which columns show, and in what order.",
     ],
     [
       "Spanish",
       helpEs,
       es,
-      "Cada tarjeta es un pedido de una mesa o del mostrador. Toca un plato para avanzarlo un paso, o la cabecera de la tarjeta para pasar toda la tarjeta a la siguiente columna. Toca Deshacer para devolver un plato a Preparando. En la columna Listo, toca el propio plato. En una tarjeta de Toda la comanda, al tocar un plato se mueven juntos. Una tarjeta con borde discontinuo está en espera: aún no se ha mandado a preparar. Las tarjetas pasan a ámbar y luego a rojo cuanto más esperan.",
+      "Toca Empezar o Listo junto a un plato, o el botón de abajo para toda la tarjeta. Deshacer devuelve una fila a Preparando. En una tarjeta lista, Devolver a Preparando devuelve todos los platos. Una tarjeta con borde discontinuo está en espera. Las tarjetas pasan a ámbar y luego a rojo mientras esperan.",
       "Toca una cabecera para plegar su columna. Con Columnas eliges qué columnas se ven y en qué orden.",
     ],
   ] as const) {
     it(`the kitchen help texts name the board's buttons and flags by their own words (${language})`, () => {
-      expect(help["help.kitchen.card"]).toContain(words["station.whole_ticket"]);
+      expect(help["help.kitchen.card"]).toContain(words["station.start"]);
       expect(help["help.kitchen.notices"]).toContain(words["station.notice.acknowledge"]);
       expect(help["help.kitchen.columns"]).toContain(words["station.columns"]);
     });

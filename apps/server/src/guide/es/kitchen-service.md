@@ -183,12 +183,9 @@ estaciones y zonas de servicio que tiene asignadas; un plato de otra estación e
 se muestra atenuado, salvo si el pase oculta los platos de otras estaciones (consulta
 [Trabaja en el pase](kitchen-service.md#pass-screen)).
 
-Tú decides cuándo pedir la preparación desde la caja; no hay un modo de marcha para todo el
-local. Cada estación de preparación fija si su pantalla avanza la preparación un plato cada vez
-o toda la comanda a la vez. Edítala en **Estaciones de preparación**, abre **Pantalla de la
-estación** y, en **Marcado en la pantalla**, elige **Un plato cada vez** o
-**Toda la comanda a la vez**. Una tarjeta de una estación que avanza toda la comanda muestra **Toda la comanda** mientras un toque aún pueda avanzarla, y un toque en uno de sus platos avanza los platos de
-la tarjeta que están en la misma fase.
+Tú decides cuándo pedir la preparación desde la caja. No hay un modo de marcha para todo el
+local.
+
 Para fijar cuándo la estación marca un plato con **Demora**, **Con retraso** u **Olvidado**, edita la
 estación en **Estaciones de preparación** y abre **Pantalla de la estación**. Pon cada tiempo por
 encima del anterior. Usa − o +, o escribe los minutos. **Listo sin recoger** cuenta desde que el plato está listo. Al alcanzar ese tiempo, se resalta la fila de la mesa en **Para recoger**. Consulta
@@ -231,15 +228,23 @@ menos avanzado, **En cola**, **Preparando** o **Listo**, y primero va la que lle
 esperando. Los minutos cuentan desde que se envió su primer plato a esta estación. En **Listo**,
 cuentan desde la última hora registrada en que un plato quedó listo. Toca la cabecera de una columna, que muestra cuántas tarjetas tiene, para plegarla en una
 franja estrecha que conserva su nombre y su número (**Listo · 3**); tócala otra vez para abrirla.
-Toca un plato para avanzarlo un paso, o toca la cabecera de la tarjeta para avanzar la tarjeta: solo
-avanzan los platos que la retienen, así que un plato que ya va más adelante se queda donde está.
-Si marcas un plato como listo por error, toca **Deshacer** en su fila para devolverlo a
-**Preparando**. En una tarjeta de **Toda la comanda**, **Deshacer** también devuelve solo esa fila.
-En la columna **Listo**, toca el propio plato. En una tarjeta de **Toda la comanda**, tocar el plato
-allí devuelve todos sus platos a **Preparando**. Fíjate en todo el borde y en la etiqueta de
+
+Toca **Empezar** cuando empieces a preparar un plato y **Listo** cuando termines. Si una fila
+agrupa varias raciones, su botón las mueve juntas. **Empezar todos** inicia los platos que
+siguen en cola. Cuando ya se estén preparando, **Todos listos** marca como listos los que faltan.
+
+Si marcas un plato como listo por error, toca **Deshacer** a su lado para devolver esa fila a
+**Preparando**. En la columna **Listo**, **Devolver a Preparando** devuelve todos los platos de la tarjeta.
+
+Fíjate en todo el borde y en la etiqueta de
 minutos. Pasan de ámbar a rojo mientras esperan los platos. El verde indica **Listo** mientras
 la tarjeta esté dentro de su límite de demora. El borde de una tarjeta olvidada late si el dispositivo
 permite el movimiento.
+
+Antes de empezar a preparar cualquier plato de la tarjeta, toca **Mover…** y elige otra estación.
+También puedes mover platos en espera.
+Comprueba los nombres antes de confirmar. Si el servidor rechaza el cambio
+de una cuenta, la ventana muestra los platos de esa cuenta y los que queden por mover.
 
 Una tarjeta cuyos platos están todos en espera tiene el borde discontinuo y no muestra minutos. Dice
 **En espera, sin marchar** hasta que el camarero [pida la
@@ -434,8 +439,8 @@ se desactiva cuando la caja se bloquea.
 ## Los platos iguales comparten fila {#identical-dishes}
 
 Cuando llegan dos hamburguesas a la estación y siguen siendo iguales, ves una sola fila con
-**2 × Hamburguesa** en la pantalla de estación y en el pase. Toca o mueve la fila en la estación
-para actuar sobre ambos platos. Los platos con extras, notas o fases distintas aparecen en filas
+**2 × Hamburguesa** en la pantalla de estación y en el pase. Usa el botón de esa fila en la estación
+para empezar o terminar las dos raciones. Los platos con extras, notas o fases distintas aparecen en filas
 separadas.
 
 Usa **Platos iguales en una comanda de estación** para imprimir una línea de 2 o dos líneas de 1.
@@ -504,7 +509,7 @@ cada producto y organiza los platos nuevos de la mesa antes de enviarlos. En el 
 
 Pide los platos en espera desde el pedido de la mesa. Las colas de las estaciones y el pase muestran
 los órdenes de plato y los grupos en espera sin botón Marchar. En las colas de las estaciones, los platos en espera se muestran
-atenuados y no avanzan al tocarlos; en el pase, una tarjeta con todos sus platos en espera está bajo
+atenuados y sin botón para avanzarlos. En el pase, una tarjeta con todos sus platos en espera está bajo
 **En espera** al final de **Por marchar**, o en **En espera** si el pase muestra esa columna. En la
 pantalla del pedido de la mesa, un plato dice **En el pase** mientras él, o uno de sus extras,
 espera a que el pase lo marche.

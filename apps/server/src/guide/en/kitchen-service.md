@@ -162,11 +162,8 @@ on the pass until the order is handed over. Each pass handles only the stations 
 assigned to it; another station's dish on one of its cards shows dimmed, unless the pass hides
 other stations' dishes (see [Work the pass](kitchen-service.md#pass-screen)).
 
-You choose when to request cooking from the till; there is no venue-wide firing mode. Each prep
-station sets whether its station screen moves preparation on one item at a time or a whole
-ticket at once. Edit it in **Prep stations**, open **Station screen** and, under **Done on the
-screen**, choose **One item at a time** or **Whole ticket at once**. A card from a whole-ticket
-station shows **Whole ticket** while a tap can still move it on, and a tap on one of its dishes moves the card's dishes at the same stage.
+You choose when to request cooking from the till. There is no venue-wide firing mode.
+
 To set when the station marks dishes as **Late**, **Overdue** or **Forgotten**, edit the station in
 **Prep stations** and open **Station screen**. Use − or +, or type the minutes. Set each time higher than the one before it.
 **Ready warning** counts from when a dish is ready. The table’s **To collect** row is highlighted after that time. See
@@ -206,14 +203,23 @@ pack it. A card sits in the column of its least advanced dish, **Waiting**, **Pr
 **Ready**, with the card that has waited longest first. Its minutes count from when its first dish
 was sent to this station. On **Ready**, the minutes count from the last recorded ready time. Tap a column's heading, which shows how many
 cards the column holds, to collapse it to a narrow strip that keeps its name and count
-(**Ready · 3**); tap it again to open it. Tap a dish to move it on one step, or tap the card's
-heading to move the card on: only the dishes holding it back move, so a dish already further on
-stays where it is. If you mark a dish ready by mistake, tap **Undo** on its row to put it back
-to **Preparing**. Even on a **Whole ticket** card, **Undo** returns just that row. In the
-**Ready** column, tap the dish itself. On a **Whole ticket** card, tapping the dish there
-returns all its dishes to **Preparing**. Watch the whole border and the minutes label. They turn amber
+(**Ready · 3**); tap it again to open it.
+
+Tap **Start** when you begin a dish and **Ready** when you finish it. If a row shows several
+portions, its button moves them together. **Start all** starts the dishes still waiting.
+Once they’re cooking, **All ready** marks the remaining dishes ready.
+
+If you finish a dish by mistake, tap **Undo** beside it to return that row to **Preparing**.
+In the **Ready** column, **Back to Preparing** returns every dish on the card.
+
+Watch the whole border and the minutes label. They turn amber
 and then red as dishes wait. Green marks Ready while the card is within its late limit. A
 forgotten card’s border pulses when the device allows motion.
+
+Before anyone starts a dish on the card, tap **Move…** and choose another station.
+You can move dishes on hold too.
+Check the names before you confirm. If the box refuses one bill, the window lists
+that bill’s dishes and any still waiting to move.
 
 A card whose dishes are all held is dashed and shows no minutes. It says **Held, not released**
 until the waiter [requests cooking](kitchen-service.md#request-cooking), and **Waiting for the
@@ -396,7 +402,7 @@ screens show the marks on the board. There, help goes off when the till locks.
 ## Identical dishes share a row {#identical-dishes}
 
 When two burgers reach the station and are still identical, you see one row labelled **2 × Burger**
-on the station screen and at the pass. Tap or move the station row to act on both dishes.
+on the station screen and at the pass. Use the station button for that row to start or finish both portions.
 Dishes with different extras, notes or stages appear on separate rows.
 
 Set **Identical dishes on a station ticket** to print one line of 2 or two lines of 1. That setting
@@ -460,8 +466,8 @@ Mains and Desserts start held for later. Choose the course on each product, then
 table’s new dishes before sending them. At the counter, sending fires all the dishes together.
 
 Request held food from the table's order screen. Station queues and the pass show held courses and groups
-without a Fire button. On a station queue, held dishes stay dimmed and cannot be advanced by
-tapping them; on the pass, a card whose dishes are all held sits under **Held** at the bottom of
+without a Fire button. On a station queue, held dishes stay dimmed and have no step button.
+On the pass, a card whose dishes are all held sits under **Held** at the bottom of
 **To fire**, or in **Held** if the pass shows that column. On the table's order screen, a dish says
 **At the pass** while it, or one of its extras, waits for the pass to fire it.
 Once released, a dish can move through preparation to Ready at its station. A dish whose [station

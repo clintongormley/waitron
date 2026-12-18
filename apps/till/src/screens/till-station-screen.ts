@@ -34,7 +34,7 @@ import "../widgets/station-today.js";
 import "../widgets/station-choice-dialog.js";
 import "../widgets/kitchen-columns-dialog.js";
 import { TABLE_REQUEST_LIMIT_MS, resendUnanswered } from "../state/draft-sync.js";
-import { stationColumnNames } from "../widgets/station-queue.js";
+import { stationColumnNames, type CardBill } from "../widgets/station-queue.js";
 import {
   type ColumnKey,
   type ColumnScope,
@@ -52,7 +52,7 @@ import type {
 } from "../api/client.js";
 import type { DeviceStationScreen, Station, TicketState } from "../api/kitchen-api.js";
 import type { ResolvedKitchenScreen, ScreenSlot } from "../api/device-session-api.js";
-import type { BillEditExpected } from "../api/order-types.js";
+import { moveCard, observeBill, type MoveBill } from "./station-card-move.js";
 import {
   drawnDeviceStationBoards,
   stationChipFade,
@@ -82,11 +82,7 @@ interface ColumnsWindow {
 }
 
 interface DishMove {
-  workingOrderId: string;
-  lineId: string;
-  /** Every portion a grouped row moves; absent, the move is `lineId` alone. */
-  lineIds?: string[];
-  name: string;
+  bills: MoveBill[];
   stationId: string | null;
   stations: Station[];
   busy: boolean;
@@ -94,7 +90,6 @@ interface DishMove {
   api: TillApi;
   deviceMode: boolean;
   generation: number;
-  expectedEdit: BillEditExpected | null;
 }
 
 /** `hold-reload`: a request out until `until` settles, which a reload would cut off. */
@@ -689,11 +684,8 @@ export class TillStationScreen extends LitElement {
   async #onMoveStation(event: Event): Promise<void> {
     event.stopPropagation();
     if (!this.#canMove() || this.moving !== null || this.#moveOpening) return;
-    const detail = (
-      event as CustomEvent<
-        Pick<DishMove, "workingOrderId" | "lineId" | "lineIds" | "name" | "stationId">
-      >
-    ).detail;
+    const detail = (event as CustomEvent<Pick<DishMove, "stationId"> & { bills: CardBill[] }>)
+      .detail;
     this.#moveOpening = true;
     this.moveErrorCode = undefined;
     const limit = limited(READ_LIMIT_MS);
@@ -710,19 +702,13 @@ export class TillStationScreen extends LitElement {
         ? api.deviceStations({ signal: limit.signal })
         : api.listStations({ signal: limit.signal }));
       if (!live()) return;
-      const bill = deviceMode
-        ? null
-        : await api.getFindBill(detail.workingOrderId, { signal: limit.signal });
-      if (!live()) return;
-      const expectedEdit =
-        bill?.partyId == null || bill.edit == null
-          ? null
-          : {
-              billId: bill.edit.billId,
-              editorVersion: bill.edit.editorVersion,
-              draftId: bill.edit.draftId,
-              draftRevision: bill.edit.draftRevision,
-            };
+      const bills: MoveBill[] = [];
+      for (const bill of detail.bills) {
+        bills.push(
+          deviceMode ? { ...bill, expectedEdit: null } : await observeBill(api, bill, limit.signal),
+        );
+        if (!live()) return;
+      }
       this.moving = {
         ...detail,
         stations,
@@ -731,7 +717,7 @@ export class TillStationScreen extends LitElement {
         api,
         deviceMode,
         generation,
-        expectedEdit,
+        bills,
       };
     } catch (error) {
       if (live() && !this.#switched(error)) {
@@ -753,27 +739,11 @@ export class TillStationScreen extends LitElement {
     if (this.moving !== open || !live()) return;
     const { stationId } = (event as CustomEvent<{ stationId: string | null }>).detail;
     if (open.busy || stationId === null || stationId === open.stationId) return;
-    const body = {
-      submissionId: crypto.randomUUID(),
-      lineIds: open.lineIds ?? [open.lineId],
-      stationId,
-    };
     const busy = { ...open, busy: true, refusal: null };
     this.moving = busy;
     const limit = limited(TABLE_REQUEST_LIMIT_MS);
     try {
-      const sent = resendUnanswered(
-        (signal) =>
-          open.deviceMode
-            ? open.api.deviceMoveDishStation(open.workingOrderId, body, { signal })
-            : open.api.moveDishStation(
-                open.workingOrderId,
-                { ...body, expectedEdit: open.expectedEdit },
-                { signal },
-              ),
-        limit.signal,
-        live,
-      );
+      const sent = moveCard(open, stationId, limit.signal, live);
       // The till app counts it, so a box update does not reload the page while it is out.
       this.dispatchEvent(
         new CustomEvent<HoldReloadDetail>("hold-reload", {
@@ -803,7 +773,7 @@ export class TillStationScreen extends LitElement {
   #renderMoveDialog(open: DishMove): TemplateResult {
     return html`<till-station-choice-dialog
       mode="move"
-      .dishName=${open.name}
+      .dishName=${open.bills.flatMap((bill) => bill.names).join(", ")}
       .stations=${open.stations}
       .currentStationId=${open.stationId}
       .busy=${open.busy}

@@ -5,8 +5,15 @@ import { groupName } from "./group-name.js";
 import { queueCrossRefs } from "./queue-crossrefs.js";
 import { ContentLanguageController, type WtSegmentedControl } from "@waitron/ui";
 import { LitElement, type TemplateResult, html, nothing } from "lit";
+import { keyed } from "lit/directives/keyed.js";
 import { customElement, property, state } from "lit/decorators.js";
-import { CLOSE_ICON_PATH, TickingClock, baseStyles, registerIcons } from "@waitron/ui";
+import {
+  allergenIcons,
+  CLOSE_ICON_PATH,
+  TickingClock,
+  baseStyles,
+  registerIcons,
+} from "@waitron/ui";
 import { classifyBand, conjunctionList, type StationColour } from "@waitron/shared";
 import { clockTime, currentLocale, fill, t } from "../i18n/t.js";
 import { nutritionIconStyles } from "./nutrition-icons.js";
@@ -66,17 +73,10 @@ const NOTICE_ICONS: Record<`notice-${KitchenNoticeKind}`, string> = {
 // needs them.
 registerIcons(NOTICE_ICONS);
 
-/** A tap's step: forward, except that a Ready dish goes back to Preparing. A card heading only moves
- *  forward, so it reads {@link FORWARD}. */
 const NEXT: Record<TicketState, Exclude<TicketState, "queued">> = {
   queued: "preparing",
   preparing: "ready",
   ready: "preparing",
-};
-
-const FORWARD: Record<TicketState, Exclude<TicketState, "queued"> | undefined> = {
-  ...NEXT,
-  ready: undefined,
 };
 
 /** Kitchen-state order, which a dish's state word compares; the drawn order is {@link TillStationQueue.columns}. */
@@ -129,6 +129,12 @@ const DRAWN: Partial<Record<ColumnKey, DrawnColumn>> = {
     holds: (card) => card.column === "ready",
   },
 };
+
+export interface CardBill {
+  workingOrderId: string;
+  lineIds: string[];
+  names: string[];
+}
 
 export type { MergedQueueGroup } from "../state/kitchen-cards.js";
 
@@ -248,10 +254,10 @@ export class TillStationQueue extends LitElement {
         ? ((focused.dataset.columnToggle ?? this.#tabPicker?.focusedOption) as
             ColumnKey | undefined)
         : undefined;
-    const undoColumn = focused?.closest<HTMLElement>("[data-column-key]")?.dataset.columnKey as
+    const stepColumn = focused?.closest<HTMLElement>("[data-column-key]")?.dataset.columnKey as
       ColumnKey | undefined;
-    if (focused?.hasAttribute("data-undo-dish") && undoColumn !== undefined) {
-      this.#refocus = shown.includes(undoColumn) ? undoColumn : shown[0];
+    if (focused?.hasAttribute("data-step") && stepColumn !== undefined) {
+      this.#refocus = shown.includes(stepColumn) ? stepColumn : shown[0];
     } else if (
       focusedKey !== undefined &&
       (tabs !== this.#drewTabs || !shown.includes(focusedKey))
@@ -268,7 +274,7 @@ export class TillStationQueue extends LitElement {
     const key = this.#refocus;
     if (key === undefined) return;
     this.#refocus = undefined;
-    if (this.shadowRoot?.activeElement?.hasAttribute("data-undo-dish")) return;
+    if (this.shadowRoot?.activeElement?.hasAttribute("data-step")) return;
     const picker = this.#tabPicker;
     if (picker) {
       void picker.updateComplete.then(() => {
@@ -298,19 +304,11 @@ export class TillStationQueue extends LitElement {
     );
   }
 
-  /** `members`: the row's portions, its first the one drawn; a grouped row moves them all. */
-  #bump(
-    card: KitchenCard,
-    group: MergedQueueGroup,
-    members: readonly StationQueueItem[],
-    to: Exclude<TicketState, "queued">,
-  ): void {
+  #step(group: MergedQueueGroup, members: readonly StationQueueItem[], stage: TicketState): void {
     const stationId = group.stationId ?? this.stationId;
     if (stationId === undefined) return;
-    const [item] = members as [StationQueueItem, ...StationQueueItem[]];
-    if (group.bumpMode === "ticket" && !(item.state === "ready" && card.column !== "ready")) {
-      this.#advanceDishes(dishesAt(card, item.state), stationId, to);
-    } else if (members.length > 1) {
+    const to = NEXT[stage];
+    if (members.length > 1) {
       this.#advanceDishes(
         members.map((member) => member.id),
         stationId,
@@ -319,7 +317,7 @@ export class TillStationQueue extends LitElement {
     } else {
       this.dispatchEvent(
         new CustomEvent("advance-ticket-item", {
-          detail: { itemId: item.id, stationId, to },
+          detail: { itemId: members[0]!.id, stationId, to },
           bubbles: true,
           composed: true,
         }),
@@ -327,13 +325,49 @@ export class TillStationQueue extends LitElement {
     }
   }
 
-  /** Moves only the dishes holding the card back, so the card moves one column (D8). */
-  #advanceHeading(card: KitchenCard, stage: TicketState): void {
-    const [first] = card.orders as [MergedQueueGroup, ...MergedQueueGroup[]];
-    const stationId = first.stationId ?? this.stationId;
-    const to = FORWARD[stage];
-    if (stationId === undefined || to === undefined) return;
-    this.#advanceDishes(dishesAt(card, stage), stationId, to);
+  #stepLabel(group: MergedQueueGroup, members: readonly StationQueueItem[], verb: string): string {
+    const item = members[0]!;
+    const parts = this.#dishParts(item, members.length);
+    const allergens = allergenIcons(item.asServed?.allergens ?? {}, currentLocale()).map(
+      (icon) => icon.name,
+    );
+    return [verb, `${parts.quantity} ${parts.name}`, ...allergens, `#${group.orderNumber}`].join(
+      " · ",
+    );
+  }
+
+  #cardStep(card: KitchenCard, single: StationQueueItem[] | undefined) {
+    const stage = card.column === "ready" ? "ready" : headingStage(card);
+    if (stage === undefined) return this.#moveAction(card);
+    const first = card.orders[0]!;
+    const verb =
+      stage === "ready"
+        ? t("station.back_to_preparing")
+        : stage === "queued"
+          ? t(single ? "station.start" : "station.start_all")
+          : t(single ? "station.state.ready" : "station.all_ready");
+    const run = () => {
+      if (single) return this.#step(first, single, stage);
+      const stationId = first.stationId ?? this.stationId;
+      if (stationId !== undefined)
+        this.#advanceDishes(dishesAt(card, stage), stationId, NEXT[stage]);
+    };
+    const label = single
+      ? this.#stepLabel(first, single, verb)
+      : [verb, ...card.orders.map((order) => `#${order.orderNumber}`)].join(" · ");
+    return html`<div class="station-actions">
+      <wt-button
+        data-card-step
+        data-step=${single?.[0]?.id ?? ""}
+        class=${stage === "ready" ? "back" : "card-action"}
+        ?data-start=${stage === "queued"}
+        variant=${stage === "preparing" ? "primary" : "secondary"}
+        aria-label=${label}
+        @click=${run}
+        >${verb}</wt-button
+      >
+      ${this.#moveAction(card)}
+    </div>`;
   }
 
   #advanceDishes(itemIds: string[], stationId: string, to: Exclude<TicketState, "queued">): void {
@@ -356,24 +390,50 @@ export class TillStationQueue extends LitElement {
     );
   }
 
-  /** `name`: the dish the move dialog names, its count too when the row is grouped. */
-  #move(group: MergedQueueGroup, members: readonly StationQueueItem[], name: string): void {
-    const [item] = members as [StationQueueItem, ...StationQueueItem[]];
-    this.dispatchEvent(
-      new CustomEvent("move-station", {
-        detail: {
-          workingOrderId: group.orderId,
-          lineId: item.workingOrderLineId,
-          ...(members.length > 1
-            ? { lineIds: members.map((member) => member.workingOrderLineId) }
-            : {}),
-          name,
-          stationId: group.stationId ?? this.stationId,
-        },
-        bubbles: true,
-        composed: true,
-      }),
-    );
+  #moveAction(card: KitchenCard): TemplateResult | typeof nothing {
+    if (!this.canMove || card.items.some((item) => item.state !== "queued")) return nothing;
+    const rows = card.sections
+      .flatMap((section) => section.rows)
+      .filter(
+        ([item]) => item!.state === "queued" && !item!.crossRefs?.some((ref) => ref.kind === "for"),
+      );
+    const first = rows[0]?.[0];
+    if (!first) return nothing;
+    const stationId = card.orderOf.get(first.id)!.stationId ?? this.stationId;
+    const byBill = new Map<string, CardBill>();
+    for (const row of rows) {
+      const item = row[0]!;
+      const { orderId } = card.orderOf.get(item.id)!;
+      const bill: CardBill = byBill.get(orderId) ?? {
+        workingOrderId: orderId,
+        lineIds: [],
+        names: [],
+      };
+      const parts = this.#dishParts(item, row.length);
+      bill.names.push(row.length === 1 ? item.name : `${parts.quantity} ${parts.name}`);
+      bill.lineIds.push(...row.map((member) => member.workingOrderLineId));
+      byBill.set(orderId, bill);
+    }
+    const bills = [...byBill.values()];
+    const name = bills.flatMap((bill) => bill.names).join(", ");
+    const move = () => {
+      this.dispatchEvent(
+        new CustomEvent("move-station", {
+          detail: { bills, stationId },
+          bubbles: true,
+          composed: true,
+        }),
+      );
+    };
+    return html`<wt-button
+      variant="secondary"
+      class="card-action-secondary"
+      icon="notice-moved"
+      data-move-station=${first.id}
+      aria-label=${`${t("waiting.move_station")} · ${name}`}
+      @click=${move}
+      >${t("waiting.move_station")}</wt-button
+    >`;
   }
 
   #reprint(group: StationQueueGroup): void {
@@ -730,11 +790,15 @@ export class TillStationQueue extends LitElement {
     const readyTimes = ready
       ? card.items.flatMap((item) => (item.readyAt === null ? [] : [Date.parse(item.readyAt)]))
       : [];
+    const single =
+      card.sections.length === 1 && card.sections[0]!.rows.length === 1
+        ? card.sections[0]!.rows[0]
+        : undefined;
     const row = (members: StationQueueItem[]) =>
       this.#renderLine(
-        card,
         card.orderOf.get(members[0]!.id)!,
         members,
+        !single && !ready,
         this.#stateWord(card, members[0]!),
         this.#dishParts(members[0]!, members.length),
       );
@@ -745,7 +809,6 @@ export class TillStationQueue extends LitElement {
     // On a card merging bills, each bill's facts and actions name their bill (D11).
     const tag = (order: StationQueueGroup) =>
       card.orders.length === 1 ? "" : ` #${order.orderNumber}`;
-    const stage = headingStage(card);
     const heldNote =
       (group?.state === "held" || since === null) && !mixedHeld(card)
         ? html`<span class="held-note" data-group-held
@@ -781,28 +844,23 @@ export class TillStationQueue extends LitElement {
       ageFrom: ready ? (readyTimes.length === 0 ? null : Math.max(...readyTimes)) : since,
       now,
       reducedMotion: this.reducedMotion,
-      advance:
-        stage === undefined
-          ? undefined
-          : {
-              run: () => this.#advanceHeading(card, stage),
-              label: `${t("station.bump_ticket")} #${first.orderNumber}`,
-            },
       notes: card.orders.map((order) => kitchenOrderNote(order.kitchenNote, tag(order))),
       quantities: sections.flatMap((section) =>
         section.rows.map((members) => this.#dishParts(members[0]!, members.length).quantity),
       ),
       body: html`
-        ${stage === undefined ? nothing : this.#wholeTicket(first)}
         ${card.orders.map((order) => this.#printProblem(order, tag(order)))}
         ${sections.map((section) => this.#courseSection(section, row, sections.length > 1))}
         ${this.relatedStationColours === undefined ? goesWith(card) : nothing}
         ${card.orders.map((order) => alsoOnThisOrder(order, tag(order), this.relatedStationColours, courses))}
       `,
-      actions: card.orders.flatMap((order) => [
-        this.#collectAction(order, tag(order)),
-        this.#reprintAction(order, tag(order)),
-      ]),
+      actions: [
+        this.#cardStep(card, single),
+        ...card.orders.flatMap<TemplateResult | typeof nothing>((order) => [
+          this.#collectAction(order, tag(order)),
+          this.#reprintAction(order, tag(order)),
+        ]),
+      ],
       help: badge
         ? helpBadge("help.kitchen.card", helpText("help.kitchen.cards_part"), {
             guide: "kitchen-service.kitchen-screen",
@@ -815,11 +873,6 @@ export class TillStationQueue extends LitElement {
     return group.printProblem
       ? html`<p class="print-problem" data-print-problem>${t("station.print_problem")}${tag}</p>`
       : nothing;
-  }
-
-  #wholeTicket(group: StationQueueGroup): TemplateResult | typeof nothing {
-    if (group.bumpMode !== "ticket") return nothing;
-    return html`<span class="whole-ticket" data-whole-ticket>${t("station.whole_ticket")}</span>`;
   }
 
   /** A held or Requested dish says its word unless its card's heading speaks for every dish on it
@@ -842,15 +895,13 @@ export class TillStationQueue extends LitElement {
 
   /** `members`: identical portions drawn as one row from its first (A803 design §3.1). */
   #renderLine(
-    card: KitchenCard,
     group: MergedQueueGroup,
     members: StationQueueItem[],
+    steps: boolean,
     state: TemplateResult | typeof nothing,
     parts: ReturnType<typeof dishLineParts>,
   ): TemplateResult {
     const [item] = members as [StationQueueItem, ...StationQueueItem[]];
-    const label = `${parts.quantity} ${parts.name}`;
-    const name = members.length === 1 ? item.name : label;
     const move = item.lastMove;
     const attribution =
       move === undefined
@@ -871,56 +922,34 @@ export class TillStationQueue extends LitElement {
     const allergens = dishAllergens(item, "line");
     const allergy = kitchenAllergyBlock(item.allergy);
     const held = item.firedAt === null;
-    const undo = !held && item.state === "ready" && card.column !== "ready";
-    const next = () => this.#bump(card, group, members, NEXT[item.state]);
+    const actionable = steps && !held;
+    const undo = actionable && item.state === "ready";
+    const verb = undo
+      ? t("expo.undo")
+      : t(item.state === "queued" ? "station.start" : "station.state.ready");
     const details = html`${state}${attribution}${modifiers}${customisation}${crossRefs}${allergens}${allergy}`;
-    const content = undo
-      ? html`<span class="line-copy">${kitchenDishName(parts, "line", details)}</span>`
-      : html`${kitchenDishName(parts, "line")}${details}`;
-    const line =
-      held || undo
-        ? html`<span
-            class="line state-${item.state} ${held ? "held" : "undoable"}"
-            data-item=${item.id}
-          >
-            ${content}
-            ${
-              undo
-                ? html`<wt-button
-                    variant="secondary"
-                    data-undo-dish
-                    aria-label=${`${t("expo.undo")} · ${label} · #${group.orderNumber}`}
-                    @click=${next}
-                    >${t("expo.undo")}</wt-button
-                  >`
-                : nothing
-            }
-          </span>`
-        : html`<button class="line state-${item.state}" data-item=${item.id} @click=${next}>
-            ${content}<span class="visually-hidden">${this.#bumpLabel(group, item.state)}</span>
-          </button>`;
-    if (!this.#movable(item)) return line;
-    return html`<div class="movable">
-      ${line}
-      <wt-button
-        size="sm"
-        variant="secondary"
-        data-move-station=${item.id}
-        aria-label=${`${t("table.move_station")} · ${name}`}
-        @click=${() => this.#move(group, members, name)}
-        >${t("table.move_station")}</wt-button
-      >
-    </div>`;
-  }
-
-  /** An extra prepared at its own station is its own queue item, marked only by its "for" cross
-   *  reference; like the till, only a dish moves. */
-  #movable(item: StationQueueItem): boolean {
-    return (
-      this.canMove &&
-      item.state === "queued" &&
-      !(item.crossRefs ?? []).some((ref) => ref.kind === "for")
-    );
+    return html`<span
+      class="line state-${item.state} ${held ? "held" : actionable ? "with-step" : ""} ${undo ? "undoable" : ""}"
+      data-item=${item.id}
+    >
+      ${
+        actionable
+          ? keyed(
+              `${item.id}-${item.state}`,
+              html`<span class="line-copy">${kitchenDishName(parts, "line", details)}</span>
+                <wt-button
+                  data-step=${item.id}
+                  ?data-undo-dish=${undo}
+                  ?data-start=${item.state === "queued"}
+                  variant=${item.state === "preparing" ? "primary" : "secondary"}
+                  aria-label=${this.#stepLabel(group, members, verb)}
+                  @click=${() => this.#step(group, members, item.state)}
+                  >${verb}</wt-button
+                >`,
+            )
+          : html`${kitchenDishName(parts, "line")}${details}`
+      }
+    </span>`;
   }
 
   /** The name is the server-resolved kitchen label and is rendered as sent. */
@@ -929,16 +958,6 @@ export class TillStationQueue extends LitElement {
       portions === 1 ? item : { ...item, quantity: String(portions) },
       item.name,
     );
-  }
-
-  #bumpLabel(group: StationQueueGroup, state: TicketState): string {
-    const verb =
-      state === "ready"
-        ? t("station.back_to_preparing")
-        : group.bumpMode === "ticket"
-          ? t("station.bump_ticket")
-          : t("station.advance");
-    return `${verb} #${group.orderNumber}`;
   }
 }
 

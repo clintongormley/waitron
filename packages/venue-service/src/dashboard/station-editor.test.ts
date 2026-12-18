@@ -81,8 +81,6 @@ const groupingField = (el: StationEditor) =>
     el,
     "wt-segmented-control[name=ticketGrouping]",
   )!;
-const bumpField = (el: StationEditor) =>
-  $<HTMLElementTagNameMap["wt-segmented-control"]>(el, "wt-segmented-control[name=bumpMode]")!;
 const changesField = (el: StationEditor) =>
   $<HTMLElementTagNameMap["wt-segmented-control"]>(
     el,
@@ -495,7 +493,7 @@ it("folds advanced fields and opens a closed section for its server refusal", as
     "Slip when dishes move table · identical dishes on one line · changes while held or waiting",
   );
   expect(fold(el, "station-screen").summary).toBe(
-    "Late after 5 min · overdue 12 · forgotten 15 · ready warning 3 · done one item at a time",
+    "Late after 5 min · overdue 12 · forgotten 15 · ready warning 3",
   );
   await openFold(el, "when-closed");
   expect(closed.querySelector("[data-test=expanded-summary]")?.textContent).toBe("Ask each time");
@@ -663,7 +661,7 @@ it("keeps the folded Station screen summary readable while a minute is blank", a
   await section.whenSettled();
   expect(section.open).toBe(false);
   expect(section.shadowRoot!.querySelector('[part="summary"]')?.textContent).toBe(
-    "Late — · overdue 12 · forgotten 15 · ready warning — · done one item at a time",
+    "Late — · overdue 12 · forgotten 15 · ready warning —",
   );
 });
 
@@ -776,11 +774,7 @@ it("draws yes/no settings as switches, a few named choices as joined buttons, an
     "printHeldWork",
     "showsRestOfOrder",
   ]);
-  expect(names("wt-segmented-control")).toEqual([
-    "ticketGrouping",
-    "changesAfterSending",
-    "bumpMode",
-  ]);
+  expect(names("wt-segmented-control")).toEqual(["ticketGrouping", "changesAfterSending"]);
   expect(names("wt-combobox")).toEqual(["printerIds", "whenClosedSendsTo"]);
 });
 
@@ -910,55 +904,17 @@ it("A773 station policy: a refusal naming waitsForPass keeps the draft and shows
   expect(saveButton(el).disabled).toBe(false);
 });
 
-it("opens on the station's bump mode, right after the late flags", async () => {
-  const el = await mount({ ...GRILL, bumpMode: "ticket" });
-  expect(bumpField(el).label).toBe("Done on the screen");
-  expect(bumpField(el).value).toBe("ticket");
-  expect(bumpField(el).options.map(({ value, label }) => [value, label])).toEqual([
-    ["line", "One item at a time"],
-    ["ticket", "Whole ticket at once"],
-  ]);
-  expect(bumpField(el).previousElementSibling!.tagName).toBe("FIELDSET");
-  expect(bumpField(el).previousElementSibling!.querySelector("legend")!.textContent).toBe(
-    "Late flags (minutes)",
-  );
-  expect(bumpField(el).nextElementSibling!.firstElementChild).toBe(restSwitch(el));
-});
-
-it("sends only a changed bump mode, and nothing for a choice put back", async () => {
+it("saves timings without offering or changing the stored completion mode", async () => {
   const el = await mount({ ...GRILL, bumpMode: "ticket" });
   const seen = saves(el);
-  const pickBump = async (value: string) => {
-    bumpField(el).dispatchEvent(new CustomEvent("wt-change", { detail: { value } }));
-    await el.updateComplete;
-  };
-  await pickBump("line");
-  expect(saveButton(el).disabled).toBe(false);
-  await pickBump("ticket");
-  expect(saveButton(el).disabled).toBe(true);
-  await pickBump("line");
+  await openFold(el, "station-screen");
+  expect(el.shadowRoot!.querySelector("[name=bumpMode]")).toBeNull();
+  expect(
+    restSwitch(el).parentElement!.previousElementSibling!.querySelector("legend")!.textContent,
+  ).toBe("Late flags (minutes)");
+  await setTiming(el, "warmAfterMinutes", "4");
   await save(el);
-  expect(seen).toEqual([{ bumpMode: "line" }]);
-});
-
-it("ignores a bump mode the field does not offer", async () => {
-  const el = await mount({ ...GRILL, bumpMode: "ticket" });
-  const seen = saves(el);
-  bumpField(el).dispatchEvent(new CustomEvent("wt-change", { detail: { value: "Ticket" } }));
-  await el.updateComplete;
-  expect([saveButton(el).variant, saveButton(el).disabled]).toEqual(["secondary", true]);
-  await rename(el, "Hot grill");
-  await save(el);
-  expect(seen).toEqual([{ name: "Hot grill" }]);
-});
-
-it("reads the bump mode in Spanish", async () => {
-  const el = await mount(GRILL, { locale: "es" });
-  expect(bumpField(el).label).toBe(VENUE_SERVICE_STRINGS.es["prep.bump_mode"]);
-  expect(bumpField(el).options.map(({ label }) => label)).toEqual([
-    VENUE_SERVICE_STRINGS.es["prep.bump_mode.line"],
-    VENUE_SERVICE_STRINGS.es["prep.bump_mode.ticket"],
-  ]);
+  expect(seen).toEqual([{ warmAfterMinutes: 4 }]);
 });
 
 const closedField = (el: StationEditor) =>
@@ -1424,7 +1380,7 @@ it.each([
     expect(label.textContent?.trim()).toBe(moved.label);
     expect(label.scrollWidth).toBeLessThanOrEqual(label.clientWidth + 1);
     expect(moved.hideLabel).toBe(false);
-    for (const choice of [groupingField(el), changesField(el), bumpField(el)]) {
+    for (const choice of [groupingField(el), changesField(el)]) {
       await choice.updateComplete;
       await vi.waitFor(() => {
         const edge = choice.getBoundingClientRect().right;

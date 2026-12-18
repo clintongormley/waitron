@@ -36,7 +36,6 @@ interface KitchenCard {
   ageFrom: number | null;
   now: number;
   reducedMotion?: boolean;
-  advance?: { run: () => void; label: string };
   notes?: readonly Part[];
   quantities?: readonly string[];
   body: TemplateResult;
@@ -93,13 +92,7 @@ export function kitchenCard(card: KitchenCard): TemplateResult {
     data-order=${card.groupId === undefined ? nothing : card.orders[0]?.orderNumber}
     data-card-group=${card.groupId ?? nothing}
   >
-    ${
-      card.advance === undefined
-        ? html`<div class="ticket-head">${head}</div>`
-        : html`<button class="ticket-head" data-card-head @click=${card.advance.run}>
-            ${head}<span class="visually-hidden">${card.advance.label}</span>
-          </button>`
-    }
+    <div class="ticket-head">${head}</div>
     ${notes.length === 0 ? nothing : html`<div class="ticket-notes">${notes}</div>`} ${card.body}
     ${actions.length === 0 ? nothing : html`<footer class="ticket-actions">${actions}</footer>`}
     ${card.help}
@@ -173,13 +166,6 @@ export const kitchenCardStyles = [
       border: 0;
       border-bottom: 1px solid var(--wt-color-border);
       text-align: start;
-    }
-
-    button.ticket-head {
-      min-height: var(--wt-tap-min);
-      background: none;
-      font: inherit;
-      cursor: pointer;
     }
 
     .ticket-title,
@@ -277,8 +263,22 @@ export const kitchenCardStyles = [
       overflow-wrap: anywhere;
     }
 
+    wt-button.card-action {
+      --wt-action-font-size: calc(var(--wt-font-size-md) * 23 / 14);
+      --wt-action-weight: var(--wt-font-weight-kitchen-allergy);
+    }
+
+    wt-button.card-action-secondary {
+      --wt-action-font-size: var(--wt-font-size-kitchen-note);
+    }
+
+    wt-button.card-action::part(button),
+    wt-button.card-action-secondary::part(button) {
+      min-height: calc(2 * var(--wt-space-6));
+    }
+
     .ticket-actions {
-      padding-block: var(--wt-space-2) var(--wt-space-3);
+      padding-block: var(--wt-space-3);
       border-top: 1px solid var(--wt-color-border);
     }
   `,

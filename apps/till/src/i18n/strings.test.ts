@@ -1137,13 +1137,10 @@ describe("the till's Spanish uses one word per thing (design §7.18)", () => {
   const prose = (text: string) => text.replace(/\{[^}]*\}/g, "").replace(/pestaña Recibos/g, "");
 
   const KITCHEN_STATION_COMANDA_KEYS = new Set<string>([
-    "station.bump_ticket",
-    "station.whole_ticket",
     "station.printer_down",
     "move_station.refused.ticket.made_here",
     "table.print_problem",
     "table.print_problem_sent",
-    "help:help.kitchen.card",
   ]);
   const PHYSICAL_READ_KEYS = new Set<string>(["equipment.nfc_read_error"]);
   const NONE = new Set<string>();

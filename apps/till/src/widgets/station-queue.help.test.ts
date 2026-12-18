@@ -286,7 +286,7 @@ describe("the station board's help badges", () => {
   it("a tap on the card's badge opens its box and moves no dish", async () => {
     const { el } = await mount();
     await helpOn(el);
-    expect(cards(el)[0]!.querySelector("button[data-card-head]")).not.toBeNull();
+    expect(cards(el)[0]!.querySelector("[data-card-step]")).not.toBeNull();
     const moved = vi.fn();
     el.addEventListener("advance-ticket-item", moved);
     el.addEventListener("advance-dishes", moved);
@@ -295,12 +295,12 @@ describe("the station board's help badges", () => {
     expect(moved).not.toHaveBeenCalled();
   });
 
-  it("a tap on a dish still moves it with help on", async () => {
+  it("Start still moves a dish with help on", async () => {
     const { el } = await mount();
     await helpOn(el);
     const moved = vi.fn();
     el.addEventListener("advance-ticket-item", (event) => moved((event as CustomEvent).detail));
-    await userEvent.click(shadow(el).querySelector<HTMLElement>('[data-item="ti-1"]')!);
+    await userEvent.click(shadow(el).querySelector<HTMLElement>('[data-step="ti-1"]')!);
     expect(moved).toHaveBeenCalledWith({ itemId: "ti-1", stationId: "st-1", to: "preparing" });
   });
 
