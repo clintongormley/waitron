@@ -269,22 +269,24 @@ describe("the sign-in screen while no box answers", () => {
     expect(nameShapes(el)).toHaveLength(0);
   });
 
-  it.each([true, false])(
-    "keeps the load failures when the box answers, taking sales %s",
-    async (acceptingSales) => {
+  it.each([
+    [true, true],
+    [false, true],
+    [true, false],
+  ] as const)(
+    "keeps the load failures when the box answers, taking sales %s, roster failed %s",
+    async (acceptingSales, rosterFailed) => {
       const getTill = vi
         .fn()
         .mockRejectedValueOnce({ code: "server.internal" })
         .mockResolvedValue(till);
-      const listStaff = vi
-        .fn()
-        .mockRejectedValueOnce({ code: "server.internal" })
-        .mockResolvedValue([]);
+      const listStaff = vi.fn().mockResolvedValue([]);
+      if (rosterFailed) listStaff.mockRejectedValueOnce({ code: "server.internal" });
       const { el } = await signInApp({ box: true, acceptingSales }, { getTill, listStaff });
 
       const words = deepText(el.shadowRoot!);
       expect(words).toContain(t("boot.error"));
-      expect(words).toContain(t("login.load_failed"));
+      expect(words.includes(t("login.load_failed"))).toBe(rosterFailed);
       expect(words).not.toContain(UNREACHABLE);
       const panels = () => lock(el).shadowRoot!.querySelectorAll("[data-first-read-failed]");
       expect(panels()).toHaveLength(1);
@@ -294,7 +296,7 @@ describe("the sign-in screen while no box answers", () => {
       retry.click();
       await flush(el);
       expect(getTill).toHaveBeenCalledTimes(2);
-      expect(listStaff).toHaveBeenCalledTimes(2);
+      expect(listStaff).toHaveBeenCalledTimes(rosterFailed ? 2 : 1);
       expect(panels()).toHaveLength(0);
       await expect.poll(() => lock(el).shadowRoot!.activeElement?.localName).toBe("h1");
     },

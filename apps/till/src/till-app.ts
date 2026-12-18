@@ -2734,10 +2734,10 @@ export class TillApp extends LitElement {
   }
 
   @state() private booting = true;
-
   /** `from`: the kind of screen a kitchen display showed when a press on it was refused. */
   async #boot(from?: KitchenScreenKind, chooseDevice = false): Promise<void> {
     this.booting = true;
+    // #startBoot advances #bootGeneration before its first await.
     const started = this.#startBoot(from, chooseDevice);
     const generation = this.#bootGeneration;
     const restore = this.#restore.decide(this.operatorName === "" && !this.#loginPending);

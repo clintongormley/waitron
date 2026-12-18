@@ -250,6 +250,12 @@ const CODE_MESSAGES: Record<string, { en: string; es: string } & RegionalStaffTe
     "ca-ES": "Els extres no es poden moure per separat",
     "gl-ES": "Os extras non se poden mover por separado",
   },
+  "station.managers_unread": {
+    en: "The managers could not be loaded.",
+    es: "No se pudieron cargar los encargados.",
+    "ca-ES": "No s’han pogut carregar els responsables.",
+    "gl-ES": "Non se puideron cargar os encargados.",
+  },
   "station.destination_invalid": {
     en: "That station cannot take the work now.",
     es: "Esa estación no puede recibir el trabajo ahora.",

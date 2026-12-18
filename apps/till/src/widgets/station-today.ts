@@ -124,11 +124,10 @@ export class TillStationToday extends LitElement {
     super.disconnectedCallback();
   }
   override willUpdate(changed: PropertyValues): void {
-    if (
-      changed.has("station") &&
-      (changed.get("station") as Station | undefined)?.id !== this.station?.id
-    )
-      this.#reset();
+    if (!changed.has("station")) return;
+    const previous = changed.get("station") as Station | undefined;
+    if (previous?.id !== this.station?.id) this.#reset();
+    else if (previous?.open !== this.station?.open) this.refusal = null;
   }
   #reset(): void {
     this.#generation++;
@@ -150,9 +149,7 @@ export class TillStationToday extends LitElement {
   }
   #readMessage(code: string) {
     if (codeHasWords(code)) return codeMessage(code);
-    return t(
-      this.station!.open ? "kitchen_screen.destinations_failed" : "kitchen_screen.managers_failed",
-    );
+    return t("kitchen_screen.destinations_failed");
   }
   #notice(code: string) {
     if (this.station!.open)
@@ -170,6 +167,10 @@ export class TillStationToday extends LitElement {
         { resting: () => this.renderRoot.querySelector<HTMLElement>("[data-action]") ?? this },
       ),
     );
+  }
+  #managerFailure(error: unknown) {
+    const code = this.#code(error);
+    return codeHasWords(code) ? code : "station.managers_unread";
   }
   #code(error: unknown): string {
     return typeof error === "object" &&
@@ -212,7 +213,7 @@ export class TillStationToday extends LitElement {
       }
     } catch (error) {
       if (!this.#current(generation, id)) return;
-      const code = this.#code(error);
+      const code = station.open ? this.#code(error) : this.#managerFailure(error);
       if (this.reportChipError)
         this.reportChipError(failedReadPanel(this.#readMessage(code), () => this.#act()));
       else this.refusal = code;
@@ -286,7 +287,7 @@ export class TillStationToday extends LitElement {
             if (this.deviceMode) this.#deviceAuthorizers = people;
           }
         } catch (readError) {
-          if (this.#current(generation, id)) this.#refuse(this.#code(readError));
+          if (this.#current(generation, id)) this.#refuse(this.#managerFailure(readError));
         } finally {
           limit.done();
         }

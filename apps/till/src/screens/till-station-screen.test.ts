@@ -2572,6 +2572,29 @@ describe("till-station-screen device mode with several stations (A366 decision 7
       expect(count()).toBe("3 dishes to make");
     });
 
+    it("stacks chip and ticket errors together", async () => {
+      const { el, api } = await mountMerged();
+      vi.mocked(api.deviceAdvance).mockRejectedValue({ code: "storage.disk_full" });
+      queueWidget(el)!.dispatchEvent(
+        new CustomEvent("advance-ticket-item", {
+          detail: { itemId: "ti-1", stationId: "st-1", to: "preparing" },
+          bubbles: true,
+          composed: true,
+        }),
+      );
+      await flush(el);
+      el.shadowRoot!.querySelector<TillStationToday>("till-station-today")!.reportChipError!(
+        "server.internal",
+      );
+      await flush(el);
+      const chip = el.shadowRoot!.querySelector("[data-refusal=chipError]")!;
+      const ticket = el.shadowRoot!.querySelector("[data-refusal=bumpErrorCode]")!;
+      expect(chip.parentElement).toBe(ticket.parentElement);
+      expect(ticket.getBoundingClientRect().top).toBeGreaterThan(
+        chip.getBoundingClientRect().bottom,
+      );
+    });
+
     it("retries a closed station read below the choices", async () => {
       const bar = available("st-2", "Bar", olderBarQueue);
       bar.today.open = false;

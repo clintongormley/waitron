@@ -327,7 +327,6 @@ export class TillStationScreen extends LitElement {
     this.#liveRefresh?.stop();
     this.#refreshLifetime.abort();
   }
-
   async #refresh(): Promise<void> {
     const limit = limited(READ_LIMIT_MS, this.#refreshLifetime.signal);
     try {
@@ -451,6 +450,7 @@ export class TillStationScreen extends LitElement {
   #adoptDeviceStation(answer: DeviceStationScreen, request: number): void {
     const { stations } = answer;
     this.chipError = currentChipError(this.chipError, stations);
+    // A refused bump also reloads the board. Keep the error until the stations change.
     const ids = (list: readonly { id: string }[]) => list.map((station) => station.id).join("\n");
     if (ids(stations) !== ids(this.deviceStations)) this.bumpErrorCode = undefined;
     this.#forgetUnlisted(stations.flatMap((station) => (worked(station) ? station.notices : [])));

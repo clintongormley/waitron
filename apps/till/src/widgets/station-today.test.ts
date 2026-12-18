@@ -3,7 +3,6 @@ import { cleanupWidgets, mountWidget } from "./test-helpers.js";
 import { page } from "vitest/browser";
 import { TillApi } from "../api/client.js";
 import { setLocale, t } from "../i18n/t.js";
-import { codeMessage } from "../i18n/codes.js";
 import { TABLE_REQUEST_LIMIT_MS } from "../state/draft-sync.js";
 import type { TillStationToday } from "./station-today.js";
 import type { TillStationTodayDialog } from "./station-today-dialog.js";
@@ -307,6 +306,9 @@ it("a failed read shows a localized refusal and leaves the action ready to retry
   expect(
     el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-button"]>("[data-action]")!.disabled,
   ).toBe(false);
+  el.station = { ...station, open: false };
+  await el.updateComplete;
+  expect(el.shadowRoot!.querySelector('[role="alert"]')).toBeNull();
 });
 it.each(["disconnect", "station switch"])(
   "ignores a late destination read after %s",
@@ -689,7 +691,7 @@ it("device opening gives up reading its managers at the time limit and shows the
     expect(
       el.shadowRoot!.querySelector('wt-banner[variant="floating-dismissible"][role="alert"]')!
         .textContent,
-    ).toBe(codeMessage("network.error"));
+    ).toBe("The managers could not be loaded.");
     expect(el.shadowRoot!.querySelector("till-supervisor-override-dialog")).toBeNull();
   } finally {
     vi.useRealTimers();
@@ -753,7 +755,7 @@ it("device permission refusal gives up re-reading its managers at the time limit
     await el.updateComplete;
 
     expect(el.shadowRoot!.querySelector('[role="alert"]')!.textContent).toBe(
-      codeMessage("network.error"),
+      "The managers could not be loaded.",
     );
     expect(calls.filter((c) => c.method === "PUT")).toHaveLength(1);
   } finally {
