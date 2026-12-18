@@ -330,8 +330,7 @@ export const catalanFloor = {
   "seat.confirm": "Fes-los seure",
   "seat.booking_warning_named": "La reserva de «{guestName}» comença a {tableLabel} a les {time}.",
   "seat.assigned_table": "Taula {tableLabel}",
-  "seat.booking_warning":
-    "La reserva de «{guestName}» comença a la taula {tableLabel} a les {time}.",
+  "seat.booking_warning": "La reserva de «{guestName}» comença a la {tableLabel} a les {time}.",
   "seat.bookings_failed": "No s’han pogut carregar les reserves.",
   "seat.booked_for": "Reserva a les {time}",
   "seat.booking_guests_one": "1\u00a0comensal",
@@ -708,7 +707,7 @@ export const galicianFloor = {
   "seat.confirm": "Senta o grupo",
   "seat.booking_warning_named": "A reserva de «{guestName}» comeza en {tableLabel} ás {time}.",
   "seat.assigned_table": "Mesa {tableLabel}",
-  "seat.booking_warning": "A reserva de «{guestName}» comeza na mesa {tableLabel} ás {time}.",
+  "seat.booking_warning": "A reserva de «{guestName}» comeza na {tableLabel} ás {time}.",
   "seat.bookings_failed": "Non se puideron cargar as reservas.",
   "seat.booked_for": "Reserva ás {time}",
   "seat.booking_guests_one": "1\u00a0comensal",

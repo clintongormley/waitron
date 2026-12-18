@@ -1704,7 +1704,7 @@ export const en = {
   "seat.confirm": "Seat",
   "seat.booking_warning_named": "Booking “{guestName}” starts on {tableLabel} at {time}.",
   "seat.assigned_table": "Table {tableLabel}",
-  "seat.booking_warning": "Booking “{guestName}” starts on table {tableLabel} at {time}.",
+  "seat.booking_warning": "Booking “{guestName}” starts on {tableLabel} at {time}.",
   "seat.bookings_failed": "The bookings could not be loaded.",
   "seat.booked_for": "Booked for {time}",
   "seat.booking_guests_one": "1\u00a0guest",
@@ -4793,8 +4793,7 @@ export const es: Record<StringKey, string> = {
   "seat.confirm": "Sentar",
   "seat.booking_warning_named": "La reserva de «{guestName}» empieza en {tableLabel} a las {time}.",
   "seat.assigned_table": "Mesa {tableLabel}",
-  "seat.booking_warning":
-    "La reserva de «{guestName}» empieza en la mesa {tableLabel} a las {time}.",
+  "seat.booking_warning": "La reserva de «{guestName}» empieza en la {tableLabel} a las {time}.",
   "seat.bookings_failed": "No se pudieron cargar las reservas.",
   "seat.booked_for": "Reserva a las {time}",
   "seat.booking_guests_one": "1\u00a0comensal",

@@ -20,6 +20,21 @@ import { firstReadNotice, firstReadNoticeStyles } from "./first-read-notice.js";
 import { watchFirstRead, type FirstReadView } from "../state/first-read.js";
 import { fill, t } from "../i18n/t.js";
 
+function assignedTable(tableLabel: string) {
+  return /^\d+$/.test(tableLabel) ? fill(t("seat.assigned_table"), { tableLabel }) : tableLabel;
+}
+
+function bookingWarning(warning: SeatBookings["warnings"][number]) {
+  const tableLabel = assignedTable(warning.tableLabel);
+  const prefix = fill(t("seat.assigned_table"), { tableLabel: "" });
+  const key = tableLabel.startsWith(prefix) ? "seat.booking_warning" : "seat.booking_warning_named";
+  return warningStrip({
+    fill: "warning",
+    icon: "calendar",
+    text: fill(t(key), { ...warning, tableLabel }),
+  });
+}
+
 export type SeatConfirmDetail = { guestCount: number; name?: string } | { bookingId: string };
 
 type SeatingDraft = { count: number | null; name: string; pad: string | null };
@@ -365,8 +380,7 @@ export class TillSeatDialog extends LitElement {
 
   #bookingCard({ id, time, name, partySize, note }: FloorSeatBooking) {
     const label = this.booking?.tableLabel;
-    const table =
-      label && /^\d+$/.test(label) ? fill(t("seat.assigned_table"), { tableLabel: label }) : label;
+    const table = label && assignedTable(label);
     const booked = fill(t("seat.booked_for"), { time });
     return html`
       <wt-card class="booking">
@@ -444,7 +458,7 @@ export class TillSeatDialog extends LitElement {
         ${loading ? this.#loadingFields() : nothing}
         <div class="fields" ?hidden=${loading}>
           ${!inPad && this.retryBookings ? firstReadNotice({ failed: "seat.bookings_failed" }, this.retryBookings, true) : nothing}
-          ${!inPad && this.warnings.length ? html`<div class="table-warning-bands">${this.warnings.map((w) => warningStrip({ fill: "warning", icon: "calendar", text: fill(t(/^\d+$/.test(w.tableLabel) ? "seat.booking_warning" : "seat.booking_warning_named"), w) }))}</div>` : nothing}
+          ${!inPad && this.warnings.length ? html`<div class="table-warning-bands">${this.warnings.map(bookingWarning)}</div>` : nothing}
           ${!inPad && this.booking != null ? this.#bookingCard(this.booking) : nothing}
           ${
             inPad

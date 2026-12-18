@@ -444,7 +444,7 @@ describe("till-floor-screen: dragging on today's plan — joins and seating", ()
     expect(dialog).not.toBeNull();
     expect(dialog.tableLabel).toBe("Bar 1 and Bar 2");
     expect(api.getSeatBooking).toHaveBeenCalledWith("F1", ["F2"]);
-    expect(dialog.renderRoot.textContent).toContain("Booking “Garcia” starts on table 4 at 21:30.");
+    expect(dialog.renderRoot.textContent).toContain("Booking “Garcia” starts on Table 4 at 21:30.");
     expect(dialog.renderRoot.querySelectorAll("[data-table-warning-band]")).toHaveLength(2);
     expect(dialog.renderRoot.textContent).toContain("Booking “Smith” starts on Table 6 at 22:00.");
     expect(api.joinTables).not.toHaveBeenCalled();
