@@ -1590,6 +1590,10 @@ describe("the waiting start", () => {
       expect(shown).toContain("This box cannot carry on as the main box over HTTP.");
       const answer = await post({ ...ADMIN, ...BOTH }, false);
       expect(answer.status).toBe(403);
+      const refusal = await answer.text();
+      const message = WAITING_PAGE_WORDS["en-GB"].carryOn.insecure;
+      expect(refusal).toContain(formLine(message));
+      expect(refusal.split(escapeHtml(message))).toHaveLength(2);
       await stillWaiting();
       expect(await events()).toEqual([]);
     });

@@ -335,6 +335,41 @@ it("keeps a public certificate download across repair and explicitly reconnects 
   }
 });
 
+it("keeps a refusal with Repair and then Reconnect after it moves below certificate help", async () => {
+  const page = await browser!.newPage();
+  let attempts = 0;
+  try {
+    await open(page, retained, async () =>
+      ++attempts === 2
+        ? { status: 200, body: { ...retained, state: "healthy", continuationRequired: true } }
+        : { status: 503, body: {} },
+    );
+    for (const action of ["repair", "reconnect"]) {
+      const button = page.locator(`#connection-${action}`);
+      expect(await page.getByRole("alert").count()).toBe(0);
+      await button.click();
+      await expect
+        .poll(() => page.getByRole("alert").allTextContents())
+        .toEqual([CONNECTION_TEXT.en.failed]);
+      expect.soft(await page.locator(`.form-message + #connection-${action}`).count()).toBe(1);
+      expect.soft(await page.locator('[role="alert"] [data-danger-icon]').isVisible()).toBe(true);
+      const above = page.locator(action === "repair" ? "#connection-status" : "#connection-help");
+      const content = (await above.boundingBox())!;
+      const line = (await page.getByRole("alert").boundingBox())!;
+      expect(line.y - content.y - content.height).toBe(16);
+      expect((await button.boundingBox())!.y - line.y - line.height).toBe(12);
+      if (action === "repair") {
+        await button.click();
+        await page.locator("#connection-reconnect").waitFor();
+      }
+    }
+    await page.locator("#connection-stop").click();
+    expect(await page.getByRole("alert").count()).toBe(0);
+  } finally {
+    await page.close();
+  }
+});
+
 it("a reloaded healthy bootstrap retains its public certificate before reconnect", async () => {
   const page = await browser!.newPage();
   try {

@@ -313,7 +313,7 @@ export function mountCarryOn(app: Hono, deps: CarryOnDeps): WaitingPageSection {
     }
     if (knownBefore !== null) return known(knownBefore);
     if (!(deps.secure ?? postedSecurely)(c))
-      return page(`<p role="alert">${escapeHtml(words.insecure)}</p>\n`, 403);
+      return page(`${formLine(words.insecure)}\n`, 403);
 
     const view: FormView = {
       ...BLANK,
