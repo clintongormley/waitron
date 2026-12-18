@@ -74,7 +74,12 @@ useVenueDb({
   },
 });
 
-async function fixture(paid = true, release: "hold" | "fire" = "hold", extras = false) {
+async function fixture(
+  paid = true,
+  release: "hold" | "fire" = "hold",
+  extras = false,
+  byLitre = false,
+) {
   const p = await billWith(
     venue,
     [
@@ -83,6 +88,11 @@ async function fixture(paid = true, release: "hold" | "fire" = "hold", extras = 
     ],
     { release, shape: "grouped" },
   );
+  if (byLitre)
+    await venue.db
+      .update(workingOrderLines)
+      .set({ soldInEach: false, countAsPortions: false, unitName: { en: "l" } })
+      .where(eq(workingOrderLines.id, (await rowsOf(venue, p.billId))[1]!.id));
   if (paid)
     await paySavedBillInCash(
       {
@@ -170,7 +180,7 @@ async function confirm(p: Fixture) {
 
 describe("finishing paid food service", () => {
   it("refuses to silently close a paid table with held dishes and returns every dish", async () => {
-    const p = await fixture();
+    const p = await fixture(true, "hold", false, true);
     const before = await snapshot(p);
     const answer = await post(p);
     expect(answer.status).toBe(409);
@@ -181,7 +191,13 @@ describe("finishing paid food service", () => {
           partyId: p.partyId,
           dishes: [
             { billId: p.billId, lineId: p.lines[0]!.id, name: "Burger", quantity: "2.000" },
-            { billId: p.billId, lineId: p.lines[1]!.id, name: "Water", quantity: "1.000" },
+            {
+              billId: p.billId,
+              lineId: p.lines[1]!.id,
+              name: "Water",
+              quantity: "1.000",
+              unitName: { en: "l" },
+            },
           ],
         },
       },

@@ -842,7 +842,7 @@ screen, **Menu** opens the dishes and **Order** brings you back to the ticket.
 If **Pay** or **Send** asks for a **Name for collection**, enter the name you’ll call when the
 order is ready. Check **Eat here** or **Take away** if both are offered. If **Pay** or **Send** asks
 about allergies, choose **None** or **Add allergies**. Enter each guest’s name and the allergens
-they avoid, then select their dishes. If the kitchen has closed, remove the listed dishes or choose **Send anyway** if the kitchen agrees. Then tap
+they avoid, then select their dishes. If two dishes have the same name, check the amount before you tick one. For example, `Fish 0.5 kg` is half a kilo. If the kitchen has closed, remove the listed dishes or choose **Send anyway** if the kitchen agrees. Then tap
 **Pay** or **Send** to continue.
 
 If you sent the order without taking payment, you can add more dishes to it. Use

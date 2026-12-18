@@ -160,7 +160,11 @@ interface Dish {
 }
 
 /** A new product with three different names, offered in both zones with no route of its own. */
-async function dish(name: string, categoryId: string | null = null): Promise<Dish> {
+async function dish(
+  name: string,
+  categoryId: string | null = null,
+  pricingUnit: "each" | "weight" = "each",
+): Promise<Dish> {
   return inTx(v, async (tx) => {
     const staffName = `${name} ${randomUUID().slice(0, 8)}`;
     const product = await createProduct(tx, {
@@ -168,7 +172,7 @@ async function dish(name: string, categoryId: string | null = null): Promise<Dis
       name: staffName,
       customerName: { [v.cfg.locale]: `Customer ${name}` },
       kitchenName: `KITCHEN ${name}`,
-      pricingUnit: "each",
+      pricingUnit,
       unitPrice: "4.00",
     });
     const counter = await offerProducts(tx, {
@@ -199,8 +203,8 @@ async function routeTo(productId: string, stationId: string, zoneId?: string): P
 }
 
 /** A dish whose only route's station is switched off. */
-async function strandedDish(name: string): Promise<Dish> {
-  const made = await dish(name);
+async function strandedDish(name: string, pricingUnit: "each" | "weight" = "each"): Promise<Dish> {
+  const made = await dish(name, null, pricingUnit);
   const closed = await station("Closed grill");
   await routeTo(made.productId, closed);
   await switchOff(closed);
@@ -1105,6 +1109,7 @@ describe("paying a pay-first order, or an open counter order in a zone that send
       if (sends) {
         expect(answer.deadEnds).toHaveLength(1);
         expect(answer.deadEnds).toMatchObject([{ key: "0", name: made.name, why: "switched_off" }]);
+        expect(answer.deadEnds[0]).not.toHaveProperty("unitName");
       } else {
         expect(answer.deadEnds).toEqual([]);
       }
@@ -1152,7 +1157,7 @@ describe("paying a pay-first order, or an open counter order in a zone that send
     const { listId, productId } = await inTx(v, async (tx) => {
       const extra = await addExtraList(tx, meal.productId, "Cream");
       await updateProduct(tx, meal.productId, { allergens: { celery: {} } });
-      await updateProduct(tx, extra.productId, { allergens: { milk: {} } });
+      await updateProduct(tx, extra.productId, { allergens: { milk: {} }, pricingUnit: "weight" });
       await publishWorkingMenu(tx, v.counter.menuId);
       return extra;
     });
@@ -1171,7 +1176,9 @@ describe("paying a pay-first order, or an open counter order in a zone that send
         },
       ],
     });
-    expect(await response.json()).toMatchObject({
+    const body = await response.json();
+    expect(body.allergy.dishes[1]).not.toHaveProperty("unitName");
+    expect(body).toMatchObject({
       allergy: {
         dishes: [
           { line: { lineIndex: 0 }, name: "Special", allergens: null },
@@ -1179,7 +1186,14 @@ describe("paying a pay-first order, or an open counter order in a zone that send
             line: { lineIndex: 1 },
             name: meal.name,
             allergens: { celery: {} },
-            extras: [{ name: "Cream staff", allergens: { milk: {} }, quantity: "2.000" }],
+            extras: [
+              {
+                name: "Cream staff",
+                allergens: { milk: {} },
+                quantity: "2.000",
+                unitName: { es: "kg" },
+              },
+            ],
           },
         ],
       },
@@ -1344,7 +1358,7 @@ describe("paying a pay-first order, or an open counter order in a zone that send
   });
 
   it("asks a new sale that names no zone in the zone its new orders start in", async () => {
-    const made = await strandedDish("Zoneless question");
+    const made = await strandedDish("Zoneless question", "weight");
     const response = await app.request("/api/dead-ends/sale", {
       method: "POST",
       headers: { "content-type": "application/json", cookie: session },
@@ -1362,13 +1376,14 @@ describe("paying a pay-first order, or an open counter order in a zone that send
         dishes: [
           {
             name: made.name,
+            unitName: { es: "kg" },
             quantity: "1",
             line: { kind: "submitted", groupIndex: 0, lineIndex: 0 },
           },
         ],
       },
       sends: true,
-      deadEnds: [{ key: "0", name: made.name, why: "switched_off" }],
+      deadEnds: [{ key: "0", name: made.name, unitName: { es: "kg" }, why: "switched_off" }],
     });
   });
 
@@ -1738,7 +1753,7 @@ describe("paying a pay-first order, or an open counter order in a zone that send
   it.each(["prepay", "ticket_then_pay", "ticket_then_pay"] as const)(
     "asks about an open counter order on pay in %s",
     async (mode) => {
-      const made = await strandedDish(`Order ${mode}`);
+      const made = await strandedDish(`Order ${mode}`, "weight");
       await inTx(v, (tx) =>
         offerProducts(tx, {
           zone: "counter",
@@ -1765,7 +1780,10 @@ describe("paying a pay-first order, or an open counter order in a zone that send
       });
       expect(response.status).toBe(200);
       const answer = await response.json();
-      expect(answer).toMatchObject({ sends: true, deadEnds: [{ key: line!.id }] });
+      expect(answer).toMatchObject({
+        sends: true,
+        deadEnds: [{ key: line!.id, unitName: { es: "kg" } }],
+      });
     },
   );
 

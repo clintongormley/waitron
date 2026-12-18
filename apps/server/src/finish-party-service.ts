@@ -47,6 +47,7 @@ import type { OrderAttendance } from "./working-order-context.js";
 import { partyFamily, partyRevision, requireOpenParty, runServiceCommand } from "./parties.js";
 import { finishTable, readFamilyOwing, requirePartyClosingEdits } from "./party-close.js";
 import { notSetMenuLine } from "./set-menu-bill.js";
+import { readStaffDishUnits } from "./staff-unit-names.js";
 import { dishSubmissionId } from "./several-dishes.js";
 import "./errors.js";
 
@@ -56,6 +57,7 @@ export interface UnservedDish {
   lineId: string;
   name: string;
   quantity: string;
+  unitName?: Record<string, string>;
   context: CancellationContext;
 }
 
@@ -140,6 +142,10 @@ async function finish(
   fallbackLocale: string,
 ): Promise<FinishPartyAnswer> {
   const { remaining } = await readFinishState(tx, args);
+  const units = await readStaffDishUnits(
+    tx,
+    remaining.map(({ line }) => line),
+  );
   const dishes: UnservedDish[] = [];
   for (const { line, billRevision, partyId, quantity } of remaining)
     dishes.push({
@@ -147,6 +153,7 @@ async function finish(
       billRevision,
       lineId: line.id,
       name: staffPresentationName(line),
+      ...(units.has(line.id) && { unitName: units.get(line.id)! }),
       quantity: thousandthsToDecimal(quantity),
       context: await readCancellationContext(tx, partyId!, line.id),
     });

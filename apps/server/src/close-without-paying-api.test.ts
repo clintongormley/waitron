@@ -1,3 +1,10 @@
+import {
+  createProduct,
+  createUnit,
+  setProductVariants,
+  createMenu,
+  addProductToMenu,
+} from "@waitron/menu";
 import { asc, eq, or, sql } from "drizzle-orm";
 import { Hono } from "hono";
 import { beforeAll, describe, expect, it, onTestFinished, vi } from "vitest";
@@ -410,6 +417,42 @@ const hold = (row: Partial<NewPendingDiscount>) =>
   );
 const amountOff = (amount: number) =>
   ({ action: "discount_amount", percentBp: null, amount }) as const;
+
+it.each([false, true])(
+  "shows the saved measure without changing confirmation (receipt %s)",
+  async (receipt) => {
+    const bill = await seated();
+    await sendDishes(bill, [{ name: "Soup" }, { name: "Water" }]);
+    await serve(bill, "Soup");
+    await sendDishes(bill, [{ name: "Burger" }], "hold");
+    const measure = (word: string) =>
+      inTx(venue, (tx) =>
+        tx
+          .update(workingOrderLines)
+          .set({
+            unitName: { en: word },
+            soldInEach: false,
+            countAsPortions: false,
+          })
+          .where(eq(workingOrderLines.workingOrderId, bill.tabId)),
+      );
+    await measure("kg");
+    if (receipt) await print(bill);
+    const first = await read(bill);
+    const groupWithUnit = { dishes: [{ unitName: { en: "kg" } }] };
+    expect(first).toMatchObject({
+      served: groupWithUnit,
+      sent: groupWithUnit,
+      held: groupWithUnit,
+    });
+    if (receipt) return;
+    await measure("kilo");
+    expect(await read(bill)).toMatchObject({
+      shown: first.shown,
+      held: { dishes: [{ unitName: { en: "kilo" } }] },
+    });
+  },
+);
 
 describe("a bill with no receipt yet", () => {
   it("shows Served, Sent and Held and writes nothing", async () => {
@@ -2322,6 +2365,70 @@ describe("closing it", () => {
       expect(slips).toEqual([]);
       expect(await draftStates(bill)).toEqual(["discarded"]);
       expect(await cancellationsOf(bill)).toEqual([]);
+    });
+
+    it("shows the parent measure on a saved variant and falls back to staff words", async () => {
+      const bill = await soupServed(["Soup"]);
+      const waiter = await holding("sale.void");
+      await inTx(venue, async (tx) => {
+        const unit = await createUnit(
+          tx,
+          {
+            staffName: "Pint",
+            staffAbbreviation: "pt",
+            name: {},
+            abbreviation: {},
+            precision: 2,
+            measure: true,
+          },
+          "es",
+        );
+        const make = (name: string) =>
+          createProduct(tx, {
+            categoryId: null,
+            name,
+            customerName: { es: name + " customer" },
+            kitchenName: name + " kitchen",
+            unitId: unit.id,
+            unitPrice: "4.00",
+          });
+        const beer = await make("Draft beer");
+        const cider = await make("Dry cider");
+        const [variant] = await setProductVariants(
+          tx,
+          beer.id,
+          [
+            {
+              name: "Pale",
+              customerName: { es: "Pale beer" },
+              kitchenName: "PALE",
+              image: null,
+              unitPrice: "4.00",
+              available: true,
+            },
+          ],
+          "es",
+        );
+        const { id: menuId } = await createMenu(tx, { name: "Draught drinks" });
+        const beerItem = await addProductToMenu(tx, { menuId, productId: beer.id });
+        const ciderItem = await addProductToMenu(tx, { menuId, productId: cider.id });
+        await saveDraftForTest(tx, bill.partyId, waiter, {
+          billId: bill.tabId,
+          draftId: null,
+          revision: 0,
+          lines: [
+            { menuItemId: beerItem.id, variantId: variant!.id, quantity: "0.5" },
+            { menuItemId: ciderItem.id, quantity: "1" },
+          ],
+        });
+      });
+      const { held } = await read(bill, await signedIn(waiter));
+      expect(held).toMatchObject({
+        dishes: [
+          { name: "Draft beer (Pale)", unitName: { es: "pt" } },
+          { name: "Dry cider", unitName: { es: "pt" } },
+        ],
+      });
     });
 
     it("refuses when the dishes saved on the bill changed since it was read", async () => {

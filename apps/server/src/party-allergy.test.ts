@@ -196,6 +196,19 @@ async function nutritionProducts() {
 }
 
 describe("A669 candidate sets", () => {
+  it("keeps a held dish's measure on the table and when arriving on another bill", async () => {
+    const p = await party();
+    const [line] = await held(p);
+    await v.db
+      .update(workingOrderLines)
+      .set({ soldInEach: false, countAsPortions: false, unitName: { en: "kg" } })
+      .where(eq(workingOrderLines.id, line!.id));
+    expect.soft((await view(p.partyId)).dishes).toMatchObject([{ unitName: { en: "kg" } }]);
+    expect(await inTx(v, (tx) => readArrivingAllergyDishes(tx, p.tabId))).toMatchObject([
+      { unitName: { en: "kg" } },
+    ]);
+  });
+
   it("keeps draft and working references distinct when their tables use the same id", async () => {
     const p = await party();
     const [working] = await held(p);
@@ -267,6 +280,17 @@ describe("A669 candidate sets", () => {
         offeredBefore: true,
       })),
     );
+    await v.db
+      .update(workingOrderLines)
+      .set({ unitName: { en: "kg" }, soldInEach: false })
+      .where(eq(workingOrderLines.id, child.id));
+    const measured = expect.objectContaining({ name: child.name, unitName: { en: "kg" } });
+    for (const dishes of [
+      (await view(p.partyId)).dishes,
+      await inTx(v, (tx) => readArrivingAllergyDishes(tx, p.tabId)),
+    ]) {
+      expect.soft(dishes.flatMap((dish) => dish.extras)).toContainEqual(measured);
+    }
     await expect(
       view(p.partyId, { kind: "lines", orderId: p.tabId, lineNos: [child.lineNo] }),
     ).rejects.toMatchObject({ code: "allergy.invalid" });
@@ -352,7 +376,7 @@ describe("A669 candidate sets", () => {
           });
         };
         const pie = await make("Pie", { milk: {} });
-        const cake = await make("Cake", { eggs: {} });
+        const cake = await make("Cake", { eggs: {} }, true);
         const ham = await make("Ham", { sulphites: {} }, true);
         const [large] = await setProductVariants(
           tx,
@@ -446,7 +470,7 @@ describe("A669 candidate sets", () => {
             extra.allergens,
           ]),
         ]);
-      return { tag, menu, declare, publish, removeDishes, dishes };
+      return { tag, menu, declare, publish, removeDishes, dishes, partyId: p.partyId };
     }
 
     const corrected = [
@@ -481,6 +505,7 @@ describe("A669 candidate sets", () => {
       const f = await draftFromOwnMenu();
       await correct(f);
       await f.removeDishes();
+      expect((await view(f.partyId)).dishes[1]).toMatchObject({ unitName: { es: "kg" } });
       await f.declare({}, {}, {});
       // The pie sold from no version has only the zone's offer, which is gone.
       const unknown = ["", null, ["", "1.000", null]];
@@ -489,6 +514,9 @@ describe("A669 candidate sets", () => {
 
     it("take each extra's portion from the list it was picked from", async () => {
       const f = await draftFromOwnMenu(true);
+      expect((await view(f.partyId)).dishes[0]!.extras[0]).toMatchObject({
+        unitName: { es: "kg" },
+      });
       const ham = ["Ham", "0.500", { sulphites: {} }];
       const sideHam = ["Ham", "0.250", { sulphites: {} }];
       const pie = ["Pie (Large)", wheat, ham, sideHam];

@@ -313,14 +313,24 @@ it("Back from the reasons returns to the answers", async () => {
 it("the refund row sends a refund with the free items when it takes all", async () => {
   const read: CancellationRead = {
     ...paid(),
-    withFree: [{ lineId: "water-1", name: "Water", quantity: "1.000", refundAmount: "1.67" }],
+    withFree: [
+      {
+        lineId: "water-1",
+        name: "Water",
+        quantity: "1.000",
+        unitName: { en: "l" },
+        refundAmount: "1.67",
+      },
+    ],
   };
   const { el, calls } = await mount({ consent: read, refundAvailable: true });
   await stepCount(el, 1);
   await stepCount(el, 1);
   expect(labels(el)).toEqual([t("cancel.paid_still_charge"), "Cancel and refund €11.67"]);
   const row = root(el).querySelector(answer("cancel_item.refund"))!;
-  expect(row.getAttribute("description")).toBe("Comes back with it, given free: Water");
+  expect(row.getAttribute("description")).toBe(
+    "Comes back with it, given free: Water\u00a01\u00a0l",
+  );
   await tap(el, answer("cancel_item.refund"));
   await tap(el, "[data-no-reason]");
   expect(calls).toEqual([

@@ -8,6 +8,7 @@ export interface DeadEnd {
   readonly key: string;
   readonly name: string;
   readonly quantity: string;
+  readonly unitName?: Record<string, string>;
   readonly stationId: string;
   readonly stationName: string;
   readonly why: "closed" | "switched_off";
@@ -57,6 +58,7 @@ export interface DeadEndLine {
   /** Absent for a new custom item. */
   productId?: string;
   quantity: string;
+  unitName?: Record<string, string>;
   makeAt: string | null;
   /** A custom item's typed name, in place of its hidden product's. */
   name?: string;
@@ -113,6 +115,7 @@ export async function findDeadEnds(
         key: line.key,
         name: line.name ?? product?.name ?? "",
         quantity: line.quantity,
+        ...(line.unitName && { unitName: line.unitName }),
         stationId: outcome.stationId,
         stationName: station.name,
         why: station.active ? ("closed" as const) : ("switched_off" as const),

@@ -1,3 +1,5 @@
+import { createProduct } from "@waitron/menu";
+import { offerProducts } from "./testing/zone-offers.js";
 import { readBillEditState } from "./bill-editing.js";
 import { observedDraftCommandBody } from "./testing/draft-command-fixture.js";
 import { createOpenOrder } from "./working-order-open.js";
@@ -801,7 +803,21 @@ describe("POST /api/dead-ends/draft", () => {
   });
   it("answers a selected draft line with the closed station and current station choices", async () => {
     const party = await seated();
-    const draft = await newDraft(anna, party.partyId, [dish("Small beer")]);
+    const fish = await inTx(venue, async (tx) => {
+      const product = await createProduct(tx, {
+        name: "Fresh fish",
+        categoryId: null,
+        customerName: { es: "Customer fish" },
+        kitchenName: "Kitchen fish",
+        pricingUnit: "weight",
+        unitPrice: "12.00",
+      });
+      const offers = await offerProducts(tx, { zone: "tables", productIds: [product.id] });
+      return { id: product.id, menuItemId: offers.offerFor(product.id) };
+    });
+    const draft = await newDraft(anna, party.partyId, [
+      { menuItemId: fish.menuItemId, quantity: "1" },
+    ]);
     const [bar] = await inTx(venue, (tx) =>
       tx
         .insert(kitchenStations)
@@ -810,13 +826,10 @@ describe("POST /api/dead-ends/draft", () => {
         })
         .returning({ id: kitchenStations.id, name: kitchenStations.name }),
     );
-    const [beer] = await inTx(venue, (tx) =>
-      tx.select({ id: products.id }).from(products).where(eq(products.name, "Small beer")),
-    );
     await inTx(venue, async (tx) => {
       await setRoutingCell(
         tx,
-        { row: { kind: "product", productId: beer!.id }, zoneId: null },
+        { row: { kind: "product", productId: fish.id }, zoneId: null },
         { kind: "station", stationId: bar!.id },
       );
       await setStationToday(tx, bar!.id, "closed", new Date(), await seedActivityActor(tx));
@@ -845,7 +858,8 @@ describe("POST /api/dead-ends/draft", () => {
         deadEnds: [
           {
             key: draft.lines[0]!.id,
-            name: "Small beer",
+            name: "Fresh fish",
+            unitName: { es: "kg" },
             quantity: "1.000",
             stationId: bar!.id,
             stationName: bar!.name,
@@ -857,7 +871,7 @@ describe("POST /api/dead-ends/draft", () => {
     } finally {
       await inTx(venue, async (tx) => {
         await clearRoutingCell(tx, {
-          row: { kind: "product", productId: beer!.id },
+          row: { kind: "product", productId: fish.id },
           zoneId: null,
         });
         await setStationToday(tx, bar!.id, null, new Date(), await seedActivityActor(tx));

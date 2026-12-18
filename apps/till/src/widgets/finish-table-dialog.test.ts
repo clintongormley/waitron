@@ -665,6 +665,11 @@ it("shows the main action as the request in flight after a cancel", async () => 
   expect(collectButton(el)!.disabled).toBe(true);
 });
 
+it("keeps the unit on one litre of unserved water", async () => {
+  const el = await mount({ dishes: [{ ...water(), unitName: { en: "l" } }] });
+  expect(root(el).querySelector(".name")!.textContent).toBe("Water\u00a01\u00a0l");
+});
+
 it("localises the unserved total and dish quantity in Spanish", async () => {
   setLocale("es-ES");
   const el = await mount({ dishes: [{ ...dish("flan"), quantity: "0.500" }] });

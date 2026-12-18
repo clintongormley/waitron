@@ -190,10 +190,13 @@ describe("till-close-without-paying", () => {
   it("shows a weighed dish's quantity as the till writes it", async () => {
     const el = await mount({
       view: servedView({
-        served: { total: "7.00", dishes: [dish("Octopus", "7.00", { quantity: "0.350" })] },
+        served: {
+          total: "7.00",
+          dishes: [dish("Octopus", "7.00", { quantity: "0.350", unitName: { en: "kg" } })],
+        },
       }),
     });
-    expect(text(rows(el, "served")[0]!.querySelector(".row-name"))).toBe("Octopus × 0.35");
+    expect(text(rows(el, "served")[0]!.querySelector(".row-name"))).toBe("Octopus 0.35 kg");
   });
 
   it("leaves out a group with no dishes", async () => {

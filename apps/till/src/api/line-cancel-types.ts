@@ -34,6 +34,7 @@ export interface CancellationRead {
     lineId: string;
     name: string;
     quantity: string;
+    unitName?: Record<string, string>;
     refundAmount: string;
     served?: true;
   }[];

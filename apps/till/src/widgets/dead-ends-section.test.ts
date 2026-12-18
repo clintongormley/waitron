@@ -67,10 +67,13 @@ it("shows each reason, closed option, required station, and removal events", asy
 it("says a disabled station is disabled in Spanish", async () => {
   setLocale("es");
   const { el: host } = await mountWidget<TillDeadEndsSection>("till-dead-ends-section", {
-    answer: { ...answer, deadEnds: [{ ...answer.deadEnds[1]!, quantity: "0.500" }] },
+    answer: {
+      ...answer,
+      deadEnds: [{ ...answer.deadEnds[1]!, quantity: "0.500", unitName: { es: "l" } }],
+    },
     allowRemove: true,
   });
-  expect(host.shadowRoot!.querySelector(".name")!.textContent).toBe("Wine\u00a0×\u00a00,5");
+  expect(host.shadowRoot!.querySelector(".name")!.textContent).toBe("Wine\u00a00,5\u00a0l");
   expect(host.shadowRoot!.textContent!.replace(/\s+/g, " ")).toContain(
     "Upstairs bar está deshabilitada y ninguna estación puede sustituirla.",
   );

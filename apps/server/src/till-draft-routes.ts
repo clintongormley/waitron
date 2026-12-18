@@ -1,3 +1,4 @@
+import { pricedDishUnit, readStaffDishUnits, staffUnitColumns } from "./staff-unit-names.js";
 import { withIssuanceTransaction } from "@waitron/core";
 import { workingOrders, parties, withTransaction, workingOrderLines, products } from "@waitron/db";
 import { authorize, type PinThrottle } from "@waitron/identity";
@@ -407,6 +408,7 @@ export function mountTillDraftRoutes(
             lines.map((line, index) => ({
               key: line.id,
               productId: parents[index]!.productId!,
+              ...pricedDishUnit(parents[index]!),
               quantity: line.quantity,
               makeAt: line.makeAt ?? null,
             })),
@@ -509,6 +511,7 @@ export function mountTillDraftRoutes(
                 .select({
                   id: workingOrderLines.id,
                   name: workingOrderLines.name,
+                  ...staffUnitColumns,
                   makeAt: workingOrderLines.makeAtStationId,
                   customItemKey: products.customItemKey,
                 })
@@ -520,6 +523,7 @@ export function mountTillDraftRoutes(
                     unsent.map((line) => line.id),
                   ),
                 );
+        const units = await readStaffDishUnits(tx, sends ? chosen : []);
         const chosenById = new Map(chosen.map((line) => [line.id, line]));
         const asked: DeadEndLine[] = [];
         if (sends)
@@ -529,6 +533,7 @@ export function mountTillDraftRoutes(
             const asLine = {
               key: line.id,
               quantity: thousandthsToDecimal(line.quantity),
+              ...(units.has(line.id) && { unitName: units.get(line.id)! }),
               makeAt: stored?.makeAt ?? null,
             };
             if (stored?.customItemKey == null) asked.push({ ...asLine, productId: line.productId });

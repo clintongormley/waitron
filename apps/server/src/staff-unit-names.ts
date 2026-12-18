@@ -1,8 +1,9 @@
+import { takesExtras, type ExtrasUnit } from "@waitron/menu/src/unit-extras.js";
 import { and, eq, inArray, isNotNull, sql } from "drizzle-orm";
 import { units, workingOrderLines, type Transaction } from "@waitron/db";
-import { readSavedContentLanguages } from "@waitron/menu";
+import { EACH_UNIT_ID, readContentLanguages, readSavedContentLanguages } from "@waitron/menu";
 import { unitPresentation } from "@waitron/menu/src/unit-presentation.js";
-import { resolveEnabledContentText } from "@waitron/shared";
+import { FALLBACK_LOCALE, resolveEnabledContentText } from "@waitron/shared";
 
 type Words = Record<string, string>;
 
@@ -71,10 +72,32 @@ interface StaffLine {
 }
 
 // An extra's per-dish count belongs to its parent. Its own sale unit decides whether it is measured.
-export function staffDishUnit(line: StaffLine) {
+export function staffDishUnit(line: StaffLine | typeof workingOrderLines.$inferInsert) {
   return line.soldInEach || (line.parentLineId == null && line.countAsPortions)
     ? null
-    : line.unitName;
+    : (line.unitName ?? null);
+}
+
+type DraftUnit = { id: string } & ExtrasUnit & Parameters<typeof unitPresentation>[0];
+
+export async function draftDishUnits(tx: Transaction) {
+  const config = await readContentLanguages(tx, FALLBACK_LOCALE);
+  return (unit: DraftUnit | null | undefined, extra = false) => {
+    if (!unit || (extra ? unit.id === EACH_UNIT_ID : takesExtras(unit))) return {};
+    return {
+      unitName: Object.fromEntries(
+        config.languages.map((language) => [
+          language,
+          unitPresentation(unit, language, config).abbreviation,
+        ]),
+      ),
+    };
+  };
+}
+
+export function pricedDishUnit(line: Parameters<typeof staffDishUnit>[0]) {
+  const unitName = staffDishUnit(line);
+  return unitName ? { unitName } : {};
 }
 
 export async function readStaffDishUnits(tx: Transaction, lines: readonly StaffLine[]) {
