@@ -1935,6 +1935,9 @@ Si la tarjeta cubre todo lo que queda por pagar, **Efectivo** y **Otro datáfono
 gris mientras esperas. Si un pago de 40 € aparece **Sin respuesta aún** en una cuenta de 120 €, puedes cobrar
 los otros 80 € con tarjeta, en efectivo o con otro datáfono.
 
+En el **Mostrador**, si ya has emitido el ticket, elige **Efectivo** u **Otro datáfono**
+para cobrar el resto. El pedido sigue abierto mientras el primer cobro con tarjeta esté pendiente.
+
 Si el cliente cambia de idea mientras el lector espera la tarjeta, prueba **Cancelar cobro**.
 Si la caja te pide que canceles en el lector, hazlo allí. Espera a que la caja confirme que no se
 ha cobrado nada antes de volver a cobrar. Si ya se ha cobrado la tarjeta, la caja muestra el cobro

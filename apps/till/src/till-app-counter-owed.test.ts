@@ -3,6 +3,7 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { decimal, formatMoney, subtractDecimal } from "@waitron/shared";
 import type { BillBalance } from "./api/payments-api.js";
 import type { LitElement } from "lit";
+import { CounterHandOver } from "./state/counter-hand-over.js";
 import { TillApp } from "./till-app.js";
 import { TillApi as TillClient } from "./api/client.js";
 import type { TillCounterScreen } from "./screens/till-counter-screen.js";
@@ -99,6 +100,7 @@ async function payAtCounter(
   formReads: string | BillBalance,
   client: TillClient,
   tendered: string,
+  onEntry?: (screen: ShadowRoot) => void,
 ): Promise<{ el: TillApp; change: string | null; tender: HTMLElement & LitElement }> {
   const balance = typeof formReads === "string" ? partPaid(formReads) : formReads;
   const api = stubApi({
@@ -118,7 +120,7 @@ async function payAtCounter(
         settledAt: null,
         collectedAt: null,
         serviceMode: "ticket_then_pay",
-        counts: { ordered: 1, unsent: 0, held: 0, waiting: 1, ready: 0 },
+        counts: { ordered: 1, unsent: 0, held: 0, waiting: 0, ready: 1 },
         canHandOver: false,
         movableDishes: [],
         invoiceNumber: "F1/7",
@@ -167,6 +169,7 @@ async function payAtCounter(
   await tender.updateComplete;
   const inTender = (selector: string) => tender.shadowRoot!.querySelector<HTMLElement>(selector);
 
+  onEntry?.(el.shadowRoot!.querySelector("till-counter-screen")!.shadowRoot!);
   if (tendered === "card") {
     inTender(".pay-card")!.click();
     await vi.waitFor(() => expect(inTender(".confirm")).not.toBeNull());
@@ -226,7 +229,20 @@ it.each(["100", "card"])(
         },
       });
     });
-    const { el, tender } = await payAtCounter(balance, client, entry);
+    const handOver = vi.spyOn(CounterHandOver.prototype, "afterPayment");
+    const { el, tender } = await payAtCounter(balance, client, entry, (totals) => {
+      expect(text(totals.querySelector("[data-bill-totals]"))).toContain(t("bill_pay.reserved"));
+      expect(text(totals.querySelector("[data-last]"))).toContain(
+        formatMoney(decimal("60.00"), currentLocale()),
+      );
+    });
+    expect(handOver).not.toHaveBeenCalled();
+    handOver.mockRestore();
+    const screen = el.shadowRoot!.querySelector("till-counter-screen")!.shadowRoot!;
+    expect(text(screen.querySelector("[data-bill-received]"))).toContain(
+      formatMoney(decimal("60.00"), currentLocale()),
+    );
+    expect(screen.querySelector("[data-bill-totals] [data-last]")).toBeNull();
     expect(posted).toEqual([expect.objectContaining({ applied: "60.00", method: payment.method })]);
     expect(tender.isConnected).toBe(true);
     expect(el.shadowRoot!.querySelector("till-settlement-document-dialog")).toBeNull();

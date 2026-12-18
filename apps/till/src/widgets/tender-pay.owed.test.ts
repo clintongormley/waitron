@@ -1,3 +1,4 @@
+import { deferred } from "../../test/clock-app.js";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { decimal, formatMoney } from "@waitron/shared";
 import { WorkingOrderStore } from "../state/working-order.js";
@@ -186,6 +187,19 @@ describe("collecting a part-paid placed order on the Counter's form", () => {
     await new Promise((resolve) => setTimeout(resolve, 0));
     await el.updateComplete;
     expect(owedShown(el)).toBe(money("40.52"));
+  });
+
+  it("ignores an earlier visit even when the same order reloads in place", async () => {
+    const pending = deferred<BillBalance>();
+    const { el } = await collectAt("80.52", () => pending.promise);
+    click(el, ".pay");
+    await el.updateComplete;
+    el.store.loadFrom(el.store.id, [...el.store.lines]);
+    await el.updateComplete;
+    pending.resolve(partPaid());
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    await el.updateComplete;
+    expect(cashScreen(el)).toBeNull();
   });
 
   it("an answer arriving after the order was left and opened again opens nothing", async () => {

@@ -43,7 +43,7 @@ import { tipEntryStyles } from "./tender-pay-tip.js";
 import { padInputFor, pressIfEnabled } from "../state/pad-keys.js";
 import { StoreChangeController } from "../state/store-controller.js";
 import type { OrderFlow } from "../api/orders-api.js";
-import type { PayOutcome, Tender } from "../api/payments-api.js";
+import type { BillBalance, PayOutcome, Tender } from "../api/payments-api.js";
 import type { TillActiveReader } from "../api/device-session-api.js";
 import type { TillProduct } from "../api/menu-api.js";
 import type { WorkingOrderStore } from "../state/working-order.js";
@@ -194,15 +194,20 @@ export class TillTenderPay extends LitElement {
   @property({ type: Boolean }) unconfirmedSaid = false;
   /** Read before Cash or a hand-keyed card collects a placed order, which may be part paid. */
   @property({ attribute: false }) readOwed?: OwedReader;
-  /** The latest press's read, `owed` unset while unanswered. Each press makes a new object, so an
-   * answer finding another one here belongs to an earlier press and is dropped. */
+  @property({ attribute: false }) onBalance?: (balance: BillBalance) => void;
   @state() private collected?: { visit: number; change: string | null };
 
-  showCollection(change: string | null): void {
+  showCollection(change: string | null, balance: BillBalance): void {
+    this.onBalance?.(balance);
     this.collected = { visit: this.store.loadGeneration, change };
   }
 
-  @state() private owedAsk?: { orderId: string; tender: "cash" | "card"; owed?: Owed };
+  @state() private owedAsk?: {
+    visit: number;
+    orderId: string;
+    tender: "cash" | "card";
+    owed?: Owed;
+  };
 
   @state() private view: View = "idle";
   @state() private entry = "";
@@ -483,7 +488,8 @@ export class TillTenderPay extends LitElement {
   override willUpdate(changed: PropertyValues<this>): void {
     if (
       this.owedAsk !== undefined &&
-      (this.owedAsk.orderId !== this.store.id ||
+      (this.owedAsk.visit !== this.store.loadGeneration ||
+        this.owedAsk.orderId !== this.store.id ||
         (["mode", "stage", "paymentWindow", "readOwed"] as const).some((key) => changed.has(key)))
     ) {
       if (this.view === "paying" || this.view === "card") this.#cancel();
@@ -573,11 +579,12 @@ export class TillTenderPay extends LitElement {
     this.collected = undefined;
     this.owedAsk = undefined;
     if (!readsOwed(this)) return open();
-    const ask = { orderId: this.store.id, tender };
+    const ask = { visit: this.store.loadGeneration, orderId: this.store.id, tender };
     this.owedAsk = ask;
     void owedFrom(this.readOwed!, ask.orderId).then((owed) => {
       if (this.owedAsk !== ask) return;
       const current =
+        ask.visit === this.store.loadGeneration &&
         ask.orderId === this.store.id &&
         this.isConnected &&
         !this.busy &&

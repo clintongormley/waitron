@@ -65,7 +65,7 @@ import {
 import type { StaffMember } from "../api/device-session-api.js";
 import type { CustomItemApproval } from "../api/order-types.js";
 import { limited, TABLE_REQUEST_LIMIT_MS } from "../state/draft-sync.js";
-import { owedReader } from "../state/counter-owed.js";
+import { DirectCounterBalance } from "../state/counter-owed.js";
 import type { TillApi } from "../api/client.js";
 import type { TillLiveConnection } from "../api/live-connection.js";
 import { CounterPaidOrder } from "./counter-paid-order.js";
@@ -137,9 +137,7 @@ export class TillCounterScreen extends LitElement {
   @state() private customItemApproverError: ApproverRefusal | null = null;
   /** Each ask, so an answer for one closed since changes nothing. */
   #customItemAsk = 0;
-  readonly #readOwed = owedReader({
-    getBillBalance: (billId, options) => this.api.getBillBalance(billId, options),
-  });
+  readonly #direct = new DirectCounterBalance(this);
   /** The PIN the open window was approved with: it goes to the store with the line it adds. */
   #customItemPin?: CustomItemApproval["override"];
   /** Set while {@link askCustomItemApproval} waits: a right PIN goes to the store, not a window. */
@@ -425,6 +423,7 @@ export class TillCounterScreen extends LitElement {
   }
 
   override disconnectedCallback(): void {
+    this.#direct.clear();
     this.#paneResize.disconnect();
     this.#closeCustomItem();
     this.#closeCustomItemPin();
@@ -672,7 +671,7 @@ export class TillCounterScreen extends LitElement {
     );
     const notCheapest =
       this.setMenuBill === undefined ? undefined : notCheapestText(this.setMenuBill);
-    const balance = this.overpaidBalance;
+    const balance = this.#direct.forOrder(hasSetMenus) ?? this.overpaidBalance;
     const paymentTotal = total ?? this.store.total;
     const draftTotal = this.store.dirty ? (total ?? this.store.expectedTotal) : undefined;
     const draftDue = draftBillDue(balance, draftTotal);
@@ -903,7 +902,8 @@ export class TillCounterScreen extends LitElement {
               .payOffered=${payOffered}
               .filters=${this.selectedFilters}
               .paymentWindow=${paymentWindow}
-              .readOwed=${this.#readOwed}
+              .readOwed=${this.#direct.read}
+              .onBalance=${this.#direct.accept}
               .readOrderSheetInsets=${this.#readOrderSheetInsets}
               .counterFoot=${{
                 amount: hasPayWindow || this.store.lineCount === 0 ? payAmount : null,
