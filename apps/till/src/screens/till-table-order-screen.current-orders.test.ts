@@ -44,6 +44,9 @@ import {
   sentFacts,
   undoServedCount,
 } from "../../test/open-sent-row.js";
+import { usePressClock } from "../widgets/early-press.test-helpers.js";
+
+usePressClock();
 
 beforeEach(() => setLocale("en"));
 afterEach(cleanupWidgets);

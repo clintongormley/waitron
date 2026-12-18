@@ -51,7 +51,7 @@ import {
 } from "./till-table-order-move-panel.js";
 import { TableOrderActionWindow, type TableVerb } from "./till-table-order-action-window.js";
 import { closeHiddenDialogs } from "./close-hidden-dialogs.js";
-import { columnInsets, orderColumn, placeColumnPanels } from "./order-column.js";
+import { columnInsets, OrderFootPresses, orderColumn, placeColumnPanels } from "./order-column.js";
 import "../widgets/fired-ago.js";
 import "@waitron/ui/src/components/wt-row-actions.js";
 import {
@@ -129,7 +129,6 @@ import { printProblem } from "./table-print-problem.js";
 import type { DishSources } from "./table-order-sources.js";
 
 import type { FloorPartyAction } from "../state/floor-job-actions.js";
-import { tableStatusNotice } from "../widgets/table-status.js";
 import { orderTableHeading } from "./table-party-menu.js";
 /** Group `lineIndexes` refer to `sent`, which may be only part of `store.lines`. */
 export interface SubmitDraftDetail {
@@ -1157,6 +1156,7 @@ export class TillTableOrderScreen extends LitElement {
     new ContentLanguageController(this);
     new MenuCover(this);
     new SelectionFootFocus(this);
+    new OrderFootPresses(this);
     new TickedRowKept(this);
     new AllergyTabStop(this);
     new OrderPaneWidth(this, () => {
@@ -1391,12 +1391,7 @@ export class TillTableOrderScreen extends LitElement {
   #head(sheetUp: boolean): HTMLElement {
     this.#headBox.inert = sheetUp;
     render(
-      html`${
-        this.sentSelection.selecting
-          ? nothing
-          : html`${this.#topBar.warnings()}
-              <div class="head-actions">${tableStatusNotice(this.tables, this.party)}</div>`
-      }
+      html`${this.sentSelection.selecting ? nothing : this.#topBar.warnings()}
       ${sheetUp ? nothing : this.#notices()} ${this.#allergyHeading()}`,
       this.#headBox,
       { host: this },

@@ -25,6 +25,7 @@ export const orderLayoutStyles = css`
   }
 
   .draft-pane {
+    padding-block-end: var(--order-scroll-room, 0px);
     --order-pane-inset: var(--order-end-reach);
     --order-pane-gap: var(--wt-space-3);
     display: flex;
@@ -76,7 +77,7 @@ export const orderLayoutStyles = css`
       --order-title-end: ${PHONE_ORDER_END};
     }
 
-    .screen:not(.columns) :is(.head-actions, .allergy-heading, .draft-pane) {
+    .screen:not(.columns) :is(.allergy-heading, .draft-pane) {
       padding-inline: ${PHONE_ORDER_INLINE};
     }
 

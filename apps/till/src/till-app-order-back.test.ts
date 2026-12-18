@@ -1,3 +1,4 @@
+import { pastEarlyPress, usePressClock } from "./widgets/early-press.test-helpers.js";
 import type { PartyAllergyRead } from "@waitron/module";
 import { navigationGuardFor } from "@waitron/ui";
 import type { WtFormActions } from "@waitron/ui";
@@ -68,6 +69,7 @@ import type { TillTableOrderScreen } from "./screens/till-table-order-screen.js"
 
 const locale = currentLocale();
 const firedAt = "2026-09-28T19:50:00.000Z";
+usePressClock();
 beforeEach(() => {
   setLocale("en");
   resetAllergyFixture();
@@ -342,6 +344,7 @@ describe("till-app: Back on a phone's order while a dish's Options is open", () 
     const { el, order } = await orderOnPhone({ listZoneOffers: vi.fn().mockResolvedValue(offers) });
     const address = location.pathname;
     const parent = guard().position.index;
+    pastEarlyPress();
     await showView(order, "menu");
     await flush(el);
     const base = guard().position.index;
@@ -529,6 +532,7 @@ describe("till-app: Back on a phone's order while a window the app draws is open
 
   it("the allergy question Send asks: closes it, sends nothing and stays on the order", async () => {
     const { el, order } = await orderOnPhone();
+    pastEarlyPress();
     await userEvent.click(
       order.shadowRoot!.querySelector<HTMLElement>('[data-draft-action="send-all"]')!,
     );

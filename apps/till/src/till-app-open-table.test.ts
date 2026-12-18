@@ -1,3 +1,4 @@
+import { pastEarlyPress, usePressClock } from "./widgets/early-press.test-helpers.js";
 import { waitForTableExit } from "../test/open-test-table.js";
 import { appRefusal } from "../test/order-refusal.js";
 import { answeredPartyAllergy } from "../test/answered-party-allergy.js";
@@ -395,6 +396,8 @@ async function mountWithRouter(): Promise<{ el: TillApp; switchServer: () => Pro
   };
   return { el, switchServer };
 }
+
+usePressClock();
 
 describe("A768 a moved course or category is read again", () => {
   beforeEach(() => {
@@ -2172,6 +2175,7 @@ describe("A768 the order screen shows at once", () => {
     await tap(el, "Beer");
     emit(tableOrder(el)!, "open-table", { tableId: "t9", seated: false, guestCount: 2 });
     await flush(el, 6);
+    pastEarlyPress();
     tableOrder(el)!
       .shadowRoot!.querySelector<HTMLElement>('[data-draft-action="send-all"]')!
       .click();
@@ -2239,6 +2243,7 @@ describe("A768 the order screen shows at once", () => {
       0,
       expect.objectContaining({ billId: "wo-new" }),
     );
+    pastEarlyPress();
     tableOrder(el)!
       .shadowRoot!.querySelector<HTMLElement>('[data-draft-action="send-all"]')!
       .click();
@@ -2823,6 +2828,7 @@ describe("A797 the view a handheld opens a table on", () => {
       expect(finishTable).not.toHaveBeenCalled();
       if (which === "new") {
         try {
+          pastEarlyPress();
           await userEvent.click(foot("send")!);
           await expect.poll(() => server.submitDraft).toHaveBeenCalledOnce();
           await expect.poll(() => order.draftStore?.lineCount).toBe(0);
@@ -2951,8 +2957,10 @@ describe("A797 the view a handheld opens a table on", () => {
       await expect.poll(() => tableOrder(el)?.orderId).toBe("wo-4");
       expect(location.pathname).toBe(billPath);
       expect(push).toHaveBeenCalledTimes(pushes);
+      pastEarlyPress();
       await showView(tableOrder(el)!, "menu");
       expect(location.pathname).toBe(`${billPath}/pane/menu`);
+      pastEarlyPress();
       await showView(tableOrder(el)!, "order");
       expect(location.pathname).toBe(billPath);
       expect(push).toHaveBeenCalledTimes(pushes + 2);
@@ -3018,12 +3026,14 @@ describe("A797 the view a handheld opens a table on", () => {
       const question = el.shadowRoot!.querySelector("wt-unsaved-changes")!;
       const billPath = "/app/tabs/floor/table/t4/bill/wo-4";
 
+      pastEarlyPress();
       order
         .shadowRoot!.querySelector<HTMLElement>('[data-order-foot-bar] [data-foot="menu"]')!
         .click();
       await flush(el);
       expect(question.open).toBe(false);
       expect(location.pathname).toBe(`${billPath}/pane/menu/window/1`);
+      pastEarlyPress();
       await showView(order, "order", { scripted: true });
       expect(location.pathname).toBe(`${billPath}/window/1`);
       expect(order.nameRefusal?.name).toBe("Ana");

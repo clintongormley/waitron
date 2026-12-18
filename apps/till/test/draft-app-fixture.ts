@@ -1,3 +1,4 @@
+import { pastEarlyPress, usePressClock } from "../src/widgets/early-press.test-helpers.js";
 import { waitForTableExit } from "./open-test-table.js";
 import { appRefusal } from "./order-refusal.js";
 import { deviceZonesFixture } from "./device-zones.js";
@@ -419,6 +420,7 @@ export async function act(el: TillApp, kind: string): Promise<void> {
     await flush(el);
     kind = "fire-selected";
   }
+  pastEarlyPress();
   tableOrder(el)!.shadowRoot!.querySelector<HTMLElement>(`[data-draft-action="${kind}"]`)!.click();
   await flush(el, 6);
 }
@@ -521,6 +523,7 @@ export async function unsentMark(el: TillApp, tableId: string): Promise<string |
   return `${row.querySelector(".floor-job-words")!.textContent!.trim()}: ${unsent.join(", ")}`;
 }
 
+usePressClock();
 beforeEach(() => {
   setLocale("en");
   server = draftServer();

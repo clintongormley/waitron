@@ -17,6 +17,9 @@ import {
   showView,
   store,
 } from "./till-table-order-screen.test-helpers.js";
+import { pastEarlyPress, usePressClock } from "../widgets/early-press.test-helpers.js";
+
+usePressClock();
 
 beforeEach(() => setLocale("en"));
 afterEach(cleanupWidgets);
@@ -89,6 +92,7 @@ async function press(el: TillTableOrderScreen, action: string): Promise<void> {
     await el.updateComplete;
   }
   const next = action === "fire-all" || action === "send-selected" ? "fire-selected" : action;
+  pastEarlyPress();
   el.shadowRoot!.querySelector<HTMLElement>(`[data-draft-action="${next}"]`)!.click();
   await settled(el);
 }

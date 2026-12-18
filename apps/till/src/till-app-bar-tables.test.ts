@@ -1,3 +1,4 @@
+import { pastEarlyPress, usePressClock } from "./widgets/early-press.test-helpers.js";
 import { openTestTable } from "../test/open-test-table.js";
 import { appRefusal } from "../test/order-refusal.js";
 import { answeredPartyAllergy } from "../test/answered-party-allergy.js";
@@ -373,6 +374,7 @@ async function tap(el: TillApp, name: string): Promise<void> {
 
 const waitForSave = () => new Promise((resolve) => setTimeout(resolve, DRAFT_SAVE_DELAY_MS + 50));
 
+usePressClock();
 beforeEach(() => {
   setLocale("en");
   server = draftServer();
@@ -403,6 +405,7 @@ describe("till-app: reopening tables on a handheld", () => {
     await showView(tableOrder(el)!, "order", { ifShown: true, scripted: true });
     const order = tableOrder(el)!;
     const store = order.draftStore!;
+    pastEarlyPress();
     order.shadowRoot!.querySelector<HTMLElement>(sendAll)!.click();
     await vi.waitFor(() => expect(store.lineCount).toBe(0));
     await flush(el);

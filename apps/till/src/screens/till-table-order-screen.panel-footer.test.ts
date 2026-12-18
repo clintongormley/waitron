@@ -1,3 +1,4 @@
+import { pastEarlyPress, usePressClock } from "../widgets/early-press.test-helpers.js";
 import { chooseInvoiceFromTableMenu } from "./till-table-order-screen.bill-switcher.test-helpers.js";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { page, userEvent } from "vitest/browser";
@@ -21,6 +22,7 @@ import {
 import { pressOrder } from "../../test/order-refusal.js";
 import { payUnsent } from "../widgets/refusal-box.test-helpers.js";
 
+usePressClock();
 beforeEach(async () => {
   setLocale("en");
   await page.viewport(1280, 1100);
@@ -375,7 +377,7 @@ describe("A803 no tab panel", () => {
     await resized(el);
     const head = [
       ...el.shadowRoot!.querySelectorAll<HTMLElement>(
-        "[data-order-top-bar] > [data-bill-switcher], [data-order-top-bar] > [data-table-menu], .head-actions > *, .order-lead > *",
+        "[data-order-top-bar] > [data-bill-switcher], [data-order-top-bar] > [data-table-menu], .layout + div > till-table-status, .order-lead > *",
       ),
     ];
     const bar = el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-top-bar"]>(
@@ -998,6 +1000,7 @@ describe("A803 pay scope", () => {
       el.otherDrafts = [];
       await el.updateComplete;
       expect(await payUnsent()).toBeNull();
+      pastEarlyPress();
       await expectPayable(el);
     });
 

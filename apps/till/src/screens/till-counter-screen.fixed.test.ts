@@ -9,6 +9,9 @@ import { WorkingOrderStore } from "../state/working-order.js";
 import { cleanupWidgets, mountWidget, servedMenus } from "../widgets/test-helpers.js";
 import type { TillCounterScreen } from "./till-counter-screen.js";
 import "./till-counter-screen.js";
+import { pastEarlyPress, usePressClock } from "../widgets/early-press.test-helpers.js";
+
+usePressClock();
 
 const originalLocale = currentLocale();
 afterEach(() => {
@@ -252,6 +255,7 @@ it("shows one live Counter balance while hiding settlement through the next bala
   await expect.element(pay, { timeout: 2_000 }).toBeEnabled();
   const requested = vi.fn();
   el.addEventListener("counter-bill-pay", requested);
+  pastEarlyPress();
   await pay.click();
   expect(requested).toHaveBeenCalledOnce();
   el.store.removeLine(1);

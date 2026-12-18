@@ -1,3 +1,4 @@
+import { usePressClock } from "./widgets/early-press.test-helpers.js";
 import { waitForTableExit } from "../test/open-test-table.js";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { formatMoney, type PendingDiscountView } from "@waitron/shared";
@@ -30,6 +31,7 @@ import { showView } from "./screens/till-table-order-screen.test-helpers.js";
 import type { TillTableOrderScreen } from "./screens/till-table-order-screen.js";
 
 const locale = currentLocale();
+usePressClock();
 beforeEach(() => {
   setLocale("en");
   resetAllergyFixture();

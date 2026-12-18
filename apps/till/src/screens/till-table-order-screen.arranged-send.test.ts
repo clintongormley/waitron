@@ -13,6 +13,9 @@ import {
   showView,
   store,
 } from "./till-table-order-screen.test-helpers.js";
+import { usePressClock } from "../widgets/early-press.test-helpers.js";
+
+usePressClock();
 
 const main = { id: "main", name: "Mains", displayOrder: 2, fireNowZoneIds: [] };
 const held: OrderGroup = {

@@ -459,6 +459,17 @@ describe("till-table-status", () => {
     expect(toast(el)!.open).toBe(true);
   });
 
+  it("removes the notice's space when its table disappears", async () => {
+    const p = party();
+    const { el } = await mount({ party: p, tables: [row(p, { readyToServe: 2 })] });
+    await settled(el);
+    expect(el.hasAttribute("open")).toBe(true);
+    el.tables = [];
+    await settled(el);
+    expect(toast(el)).toBeNull();
+    expect(el.hasAttribute("open")).toBe(false);
+  });
+
   it("flashes the same party again after being put back on the page", async () => {
     const p = party();
     const { el, host } = await mount({ party: p, tables: [row(p, { readyToServe: 2 })] });

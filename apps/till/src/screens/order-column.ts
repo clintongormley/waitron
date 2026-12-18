@@ -1,3 +1,5 @@
+import type { LitElement, ReactiveController } from "lit";
+import { FOOT_PRESS_GUARD_MS, holdPressesWhileBusy } from "@waitron/ui/src/busy-press.js";
 import { html, nothing, type TemplateResult } from "lit";
 import { orderSheetInsets, placeOrderPanels } from "./table-action-panel-placement.js";
 
@@ -96,4 +98,55 @@ export function columnInsets(root: HTMLElement | DocumentFragment, wide: boolean
 
 export function placeColumnPanels(root: HTMLElement | DocumentFragment, wide: boolean) {
   placeOrderPanels(root, () => columnInsets(root, wide));
+}
+
+export class OrderFootPresses implements ReactiveController {
+  #previous?: string;
+  #until = 0;
+  readonly #listening = new WeakSet<HTMLElement>();
+
+  constructor(private readonly host: LitElement) {
+    host.addController(this);
+  }
+
+  hostUpdated(): void {
+    const dock = this.host.renderRoot.querySelector<HTMLElement>("[data-order-dock]");
+    if (!dock) return;
+    const tender = dock.querySelector("till-tender-pay");
+    if (tender) void tender.updateComplete.then(() => this.#read(dock, tender.shadowRoot!));
+    else this.#read(dock, dock);
+  }
+
+  #read(dock: HTMLElement, root: ParentNode): void {
+    const menu = dock.inert
+      ? this.host.renderRoot.querySelector<HTMLElementTagNameMap["wt-button"]>("[data-menu-foot]")
+      : null;
+    const bar = root.querySelector("[data-order-foot-bar], [data-selection-foot]");
+    if (dock.inert ? !menu || menu.closest("[hidden]") : !bar) return;
+    // Refusal actions in the message slot stay available when the buttons change.
+    const buttons = menu
+      ? [menu]
+      : [...bar!.querySelectorAll<HTMLElementTagNameMap["wt-button"]>(":scope > wt-button")];
+    const actions = menu
+      ? "order"
+      : buttons
+          .map((button) =>
+            [
+              button.dataset.foot,
+              button.dataset.draftAction,
+              button.hasAttribute("data-selected-bin"),
+              button.hasAttribute("data-pay-and-send"),
+              button.hasAttribute("data-pay-sheet") && button.unavailable,
+            ].join(":"),
+          )
+          .join("|");
+    if (this.#previous !== undefined && actions !== this.#previous)
+      this.#until = performance.now() + FOOT_PRESS_GUARD_MS;
+    this.#previous = actions;
+    for (const button of buttons) {
+      if (this.#listening.has(button)) continue;
+      this.#listening.add(button);
+      holdPressesWhileBusy(button, () => performance.now() < this.#until);
+    }
+  }
 }

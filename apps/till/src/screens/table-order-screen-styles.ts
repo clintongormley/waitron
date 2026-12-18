@@ -98,7 +98,7 @@ export const tableOrderScreenStyles = css`
   .screen
     .screen-head:not(
       :has(
-        > :not(.allergy-line, .head-actions, till-table-warning-band),
+        > :not(.allergy-line, till-table-warning-band),
         > .allergy-line > *,
         > till-table-warning-band[data-warning-visible]
       )
@@ -110,7 +110,6 @@ export const tableOrderScreenStyles = css`
     --empty-order-head-display: none;
   }
   .screen:not(.columns):has(.draft-pane:not([hidden]) > .order-lead) {
-    /* The status notice still needs its positioned parent when the head has no rows. */
     --empty-order-head-margin: calc(-2 * var(--wt-space-4));
   }
 
@@ -134,12 +133,15 @@ export const tableOrderScreenStyles = css`
     ${visuallyHiddenStyles}
   }
 
-  .head-actions {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: var(--wt-space-2);
+  .screen.columns:has(
+      till-sent-orders:not([data-empty]),
+      [data-sent-fallback],
+      till-table-status[open]
+    )
+    :is(.draft-pane, .order-dock) {
+    background: var(--wt-color-bg);
   }
+
   .bill-gone {
     margin: 0;
     padding: var(--wt-space-2) var(--wt-space-3);

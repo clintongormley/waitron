@@ -202,6 +202,7 @@ export function undoBar(undo: DraftUndo, onUndo: () => void): TemplateResult | t
 }
 
 export const undoBarStyles = css`
+  .order-dock till-table-status[open],
   .order-dock .undo-bar,
   .order-dock ::slotted([slot="served-undo"][open]),
   .menu-sheet-footer .undo-bar,

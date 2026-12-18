@@ -68,6 +68,9 @@ import {
   resetPage,
 } from "./widgets/test-helpers.js";
 import "./till-app.js";
+import { pastEarlyPress, usePressClock } from "./widgets/early-press.test-helpers.js";
+
+usePressClock();
 
 const TOTAL = "73.30";
 const BARRA = equipmentItem("r-1", "Barra", { provider: "stripe" });
@@ -2301,6 +2304,7 @@ describe("the tip agreed on the whole bill, as dishes are paid for and the box a
         emit(tableOrder(el), "switch-bill", { workingOrderId: "wo-5" });
         await expect.poll(() => tableOrder(el)?.orderId).toBe("wo-5");
         await showBillFooter(tableOrder(el));
+        pastEarlyPress();
         tableOrder(el).shadowRoot!.querySelector<HTMLElement>("[data-pay-sheet]")!.click();
         await flush(el);
         await expect.poll(() => dialog(el)?.balance?.workingOrderId).toBe("wo-5");

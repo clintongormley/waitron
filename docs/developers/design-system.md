@@ -756,6 +756,10 @@ and draws **Menu** beside it when `menu` is true.
 Keep the table order's action size at the `wt-foot-button-bar` default of 52 px at both widths.
 On an editable table order with nothing to send, pass `sendCount: 0` to keep **Send** disabled.
 Place the table balance in the dock above the buttons so it stays in view as the order scrolls.
+Keep Ready and Bill requested beside Undo, above the buttons and clear of the dishes.
+The brief notice hides while the columns fit above the on-screen keyboard. When you
+change the footer actions, `OrderFootPresses` ignores presses for 400 ms. Changing the amount
+alone leaves Pay available. Keep the notice close button and Undo outside the action bar.
 
 When a wide table's menu can start another round, give `till-menu-browser` an `openRoundFor`
 callback. It opens the editable bill and runs the supplied dish pick on the new bill's menu. The

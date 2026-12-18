@@ -15,7 +15,10 @@ import { TillShell } from "../widgets/till-shell.js";
 import { mount as mountTable, resized, beer } from "./till-table-order-screen.test-helpers.js";
 import type { HeldOrderSummary, CounterWaitingOrder } from "../api/orders-api.js";
 import type { TillProduct } from "../api/menu-api.js";
+import { pastEarlyPress, usePressClock } from "../widgets/early-press.test-helpers.js";
 import "../till-app.js";
+
+usePressClock();
 
 function within(root: Element | ShadowRoot, selector: string): HTMLElement | null {
   const match = root.querySelector<HTMLElement>(selector);
@@ -244,10 +247,11 @@ for (const kind of ["counter", "table"] as const)
           await screen.updateComplete;
           const narrowCounter = screen instanceof TillCounterScreen && width === 390;
           const closeCounterMenu = async () => {
-            if (narrowCounter)
-              await userEvent.click(
-                screen.shadowRoot!.querySelector<HTMLElement>("[data-menu-foot]")!,
-              );
+            if (!narrowCounter) return;
+            pastEarlyPress();
+            await userEvent.click(
+              screen.shadowRoot!.querySelector<HTMLElement>("[data-menu-foot]")!,
+            );
           };
           if (narrowCounter) await showCounterMenu(screen);
           const strip = screen.shadowRoot!.querySelector<LitElement>("till-last-added");

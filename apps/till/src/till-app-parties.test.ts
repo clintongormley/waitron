@@ -1,3 +1,4 @@
+import { pastEarlyPress, usePressClock } from "./widgets/early-press.test-helpers.js";
 import { formMessageOf } from "@waitron/ui/src/test-helpers.js";
 import { sheetRefusal } from "./widgets/test-helpers.js";
 import { sentCurrent, sentDish } from "../test/sent-row-fixtures.js";
@@ -8576,6 +8577,7 @@ describe("till-app: the order's groups", () => {
 });
 
 describe("till-app: submitting the draft", () => {
+  usePressClock();
   const serviceCourses = [
     { id: "drinks", name: "Drinks", displayOrder: 0, fireNowZoneIds: [] },
     { id: "cold", name: "Cold starters", displayOrder: 1, fireNowZoneIds: [] },
@@ -8675,6 +8677,7 @@ describe("till-app: submitting the draft", () => {
   }
 
   async function toggle(el: TillApp, order: TillTableOrderScreen, name: string): Promise<void> {
+    pastEarlyPress();
     await showView(order, "order", { ifShown: true, scripted: true });
     [...order.shadowRoot!.querySelectorAll<HTMLElement>("[data-draft-select]")]
       .find((button) => button.getAttribute("aria-label")!.includes(name))!
@@ -8687,6 +8690,7 @@ describe("till-app: submitting the draft", () => {
     order: TillTableOrderScreen,
     kind: "send-all" | "fire-selected",
   ): Promise<void> {
+    pastEarlyPress();
     order.shadowRoot!.querySelector<HTMLElement>(`[data-draft-action="${kind}"]`)!.click();
     await flush(el);
   }

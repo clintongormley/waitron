@@ -1,3 +1,4 @@
+import { pastEarlyPress, usePressClock } from "../widgets/early-press.test-helpers.js";
 import { point, pointer } from "./till-table-order-screen.drag.test-helpers.js";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { UNDECLARED_DIET } from "@waitron/shared";
@@ -224,6 +225,7 @@ async function pickZone(el: TillShell, id: string) {
 const selectedZone = (el: TillShell) =>
   zoneMenu(el).querySelector('[aria-checked="true"] wt-menu-row')?.getAttribute("label");
 
+usePressClock();
 afterEach(cleanupWidgets);
 
 it.each(["en", "es"] as const)(
@@ -601,6 +603,30 @@ describe("the Counter's menu cover", () => {
     expect(sheet.querySelector("[data-undo-bar]")).toBeNull();
   });
 
+  it("holds the nested Counter Pay button when Order reveals it", async () => {
+    await pageAt(390, 844);
+    const store = new WorkingOrderStore();
+    store.addProduct(coffee, "1");
+    const { el } = await mount({ store, service, takesCash: true });
+    const asked = vi.fn();
+    el.addEventListener("counter-bill-pay", asked);
+    await showCounterMenu(el);
+    const start = performance.now() + 500;
+    const clock = vi.spyOn(performance, "now").mockReturnValue(start);
+    try {
+      await userEvent.click(el.shadowRoot!.querySelector<HTMLElement>("[data-menu-foot]")!);
+      const pay = tender(el).shadowRoot!.querySelector<HTMLElement>("[data-counter-pay]")!;
+      clock.mockReturnValue(start + 300);
+      await userEvent.click(pay);
+      expect(asked).not.toHaveBeenCalled();
+      clock.mockReturnValue(start + 401);
+      await userEvent.click(pay);
+      expect(asked).toHaveBeenCalledTimes(1);
+    } finally {
+      clock.mockRestore();
+    }
+  });
+
   it("closing the counter menu ends its Undo offer before the menu is reopened", async () => {
     await pageAt(390, 844);
     const store = new WorkingOrderStore();
@@ -610,7 +636,9 @@ describe("the Counter's menu cover", () => {
     const sheet = el.shadowRoot!.querySelector("[data-menu-sheet]")!;
     await userEvent.click(await lastAddedStep(sheet, -1));
     expect(sheet.querySelector("[data-undo-bar]")).not.toBeNull();
+    pastEarlyPress();
     await userEvent.click(sheet.querySelector<HTMLElement>("[data-menu-foot]")!);
+    pastEarlyPress();
     await showCounterMenu(el);
     expect(sheet.checkVisibility()).toBe(true);
     expect(sheet.querySelector("[data-undo-bar]")).toBeNull();
