@@ -220,6 +220,8 @@ export class ServersScreen extends LitElement {
         display: flex;
         flex-direction: column;
         gap: var(--wt-space-3);
+      }
+      [data-test="join-requests"] {
         max-width: 70ch;
       }
       .joins-heading {

@@ -348,7 +348,9 @@ export class SumUpAddReader extends LitElement {
           guide-label=${t("payments.sumup.guide_link")}
           >${t("payments.sumup.pair_help")}</wt-help-tooltip
         >
-        ${this.phase === "expired" || this.phase === "failed" ? "" : html`<div>${this.#renderBody(opening)}</div>`}
+        <div>
+          ${this.phase === "expired" || this.phase === "failed" ? "" : this.#renderBody(opening)}
+        </div>
         ${this.#renderFooter(opening)}
       </wt-dialog>
     `;

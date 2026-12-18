@@ -461,6 +461,11 @@ describe("a box asking to join, on the Servers screen", () => {
     const el = await mount(api);
     find(el, `join-dismiss-${REQUEST}`)!.click();
     await flush(el);
+    el.style.width = "1400px";
+    const requests = find(el, "join-requests")!;
+    expect(requests.getBoundingClientRect().width).toBe(
+      requests.querySelector(".joins")!.getBoundingClientRect().width,
+    );
     expect(find(el, "join-requests")!.querySelector("wt-banner")?.message).toBe(
       "This operation needs an encrypted connection (HTTPS) from this box's own page.",
     );

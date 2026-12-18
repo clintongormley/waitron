@@ -474,14 +474,6 @@ export class PrintersScreen extends LitElement {
   /** The rows (`FoundPrinter.key`) whose Use this agent is being sent. */
   @state() private pagePrinterSending = new Set<string>();
   @state() private pagePrinterRefusals: Record<string, string> = {};
-  readonly #discoveryRefusals = new ListRefusalActions(
-    this,
-    '[data-test="discovered-table"]',
-    () => {
-      this.pagePrinterRefusals = {};
-      this.shadowRoot?.querySelector<HTMLElement>('[data-test="discovered-table"]')?.focus();
-    },
-  );
   @state() private loading = true;
   readonly #detailsRead = new FirstListRead(
     this,
@@ -4938,7 +4930,6 @@ export class PrintersScreen extends LitElement {
           : html`<wt-data-table
               noMatchesMessage=${tableNoMatches()}
               data-test="discovered-table"
-              tabindex="-1"
               wrap-to-fit
               aria-label=${t("printers.discovered_title")}
               .columns=${columns}
@@ -4952,8 +4943,7 @@ export class PrintersScreen extends LitElement {
                     ? "printers.scan_empty"
                     : "printers.no_discovered",
               )}
-              >${this.#discoveryRefusals.render(failures.join(" · "), t("action.close"), "row-refusal")}</wt-data-table
-            >`
+            ></wt-data-table>`
       }
       <wt-disclosure
         class="probe-panel"
@@ -5041,7 +5031,7 @@ export class PrintersScreen extends LitElement {
       </wt-disclosure>
       <wt-form-actions
         slot="footer"
-        .error=${this.namingPrinter ? "" : bottomMessage(this.#bluetoothRefusal(this.errorKey))}
+        .error=${this.namingPrinter ? "" : bottomMessage(this.#bluetoothRefusal(this.errorKey), failures.join(" · "))}
       >
         <wt-button
           slot="cancel"

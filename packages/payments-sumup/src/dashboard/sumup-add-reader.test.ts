@@ -480,9 +480,13 @@ describe("sumup-add-reader", () => {
       const { el } = await mountWidget<SumUpAddReader>("sumup-add-reader", { request, onClose });
 
       await fillAndPair(el);
+      const width = () =>
+        q(el, "wt-dialog")!.shadowRoot!.querySelector("dialog")!.getBoundingClientRect().width;
+      const pairingWidth = width();
       await vi.advanceTimersByTimeAsync(PAIRING_POLL_MS);
       await el.updateComplete;
 
+      expect(width()).toBe(pairingWidth);
       expect(polls).toBe(1);
       expect(await bottomOf(el)).toBe(t("payments.sumup.pairing_failed"));
       expect(q(el, "[data-test=try-again]")).not.toBeNull();

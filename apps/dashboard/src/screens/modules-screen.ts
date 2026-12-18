@@ -567,6 +567,9 @@ export class ModulesScreen extends LitElement {
         (this.category !== "card-providers" || row.category === "card-provider") &&
         (this.filter === "all" || row.enabled === (this.filter === "enabled")),
     );
+    const inUse =
+      this.switchError === "payment.provider_in_use" &&
+      this.switching?.category === "card-provider";
     return html`
       <div class="toolbar">
         <h1>${text("nav.modules")}</h1>
@@ -664,19 +667,10 @@ export class ModulesScreen extends LitElement {
               <p>
                 ${text(this.switching.category === "module" ? `modules.${this.switching.id === "workforce-es" ? "workforce_es" : this.switching.id}_explanation` : this.switching.enabled ? "modules.off_explanation" : "modules.on_explanation")}
               </p>
+              ${inUse ? html`<a data-test="remove-readers" href="/payments">${text("modules.open_readers")}</a>` : ""}
               <wt-form-actions
                 slot="footer"
-                .error=${
-                  this.switchError === "payment.provider_in_use" &&
-                  this.switching.category === "card-provider"
-                    ? html`${text("modules.remove_readers")} ${this.readerNames.join(", ")}
-                        <a data-test="remove-readers" href="/payments"
-                          >${text("modules.open_readers")}</a
-                        >`
-                    : this.switchError
-                      ? codeMessage(this.switchError)
-                      : ""
-                }
+                .error=${inUse ? `${text("modules.remove_readers")} ${this.readerNames.join(", ")}` : this.switchError ? codeMessage(this.switchError) : ""}
                 ><wt-button
                   slot="cancel"
                   variant="secondary"
