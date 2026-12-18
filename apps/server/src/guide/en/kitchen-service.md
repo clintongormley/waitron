@@ -216,7 +216,8 @@ Watch the whole border and the minutes label. They turn amber
 and then red as dishes wait. Green marks Ready while the card is within its late limit. A
 forgotten card’s border pulses when the device allows motion.
 
-While every dish on a card is still waiting, tap **Move…** to send the dishes to another station.
+Before anyone starts a dish on the card, tap **Move…** and choose another station.
+You can move dishes on hold too.
 Check the names before you confirm. If the box refuses one bill, the window lists
 that bill’s dishes and any still waiting to move.
 

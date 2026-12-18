@@ -241,7 +241,8 @@ minutos. Pasan de ámbar a rojo mientras esperan los platos. El verde indica **L
 la tarjeta esté dentro de su límite de demora. El borde de una tarjeta olvidada late si el dispositivo
 permite el movimiento.
 
-Mientras todos los platos de una tarjeta sigan en cola, toca **Mover…** y elige otra estación.
+Antes de empezar a preparar cualquier plato de la tarjeta, toca **Mover…** y elige otra estación.
+También puedes mover platos en espera.
 Comprueba los nombres antes de confirmar. Si el servidor rechaza el cambio
 de una cuenta, la ventana muestra los platos de esa cuenta y los que queden por mover.
 

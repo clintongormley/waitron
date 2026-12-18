@@ -2593,6 +2593,8 @@ describe("till-station-queue — moving a dish to another station", () => {
     ).toBeGreaterThanOrEqual(64);
     expect(button.getAttribute("variant")).toBe("secondary");
     expect(button.getAttribute("icon")).toBe("notice-moved");
+    button.closest<HTMLElement>("[data-card]")!.style.width = "275px";
+    expect(start.getBoundingClientRect().height).toBe(64);
     expect(button.getAttribute("aria-label")).toBe(
       `${t("waiting.move_station")} · Paella, Solomillo`,
     );
@@ -2600,7 +2602,7 @@ describe("till-station-queue — moving a dish to another station", () => {
     expect(button.closest("[data-item]")).toBeNull();
   });
 
-  it("pressing Move asks to move only queued dishes from this station, and bumps nothing", async () => {
+  it("Move includes held and fired dishes, skips the separately prepared extra and advances nothing", async () => {
     const { el, host } = await mountWidget<TillStationQueue>("till-station-queue", {
       groups: [waiting],
       stationId: "st-1",

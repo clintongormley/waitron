@@ -427,6 +427,7 @@ export class TillStationQueue extends LitElement {
     };
     return html`<wt-button
       variant="secondary"
+      class="card-action-secondary"
       icon="notice-moved"
       data-move-station=${first.id}
       aria-label=${`${t("waiting.move_station")} · ${name}`}
