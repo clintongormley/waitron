@@ -3114,14 +3114,18 @@ describe("till-app: Pay for items by card reader, after no answer, and at the Co
       await flush(el, 4);
 
       expect(payButton()).toBeNull();
-      const retry = counter(el).shadowRoot!.querySelector<HTMLElement>("[data-bill-balance-retry]");
+      const retry = counter(el).shadowRoot!.querySelector<HTMLElement>(
+        ".bill-order-totals [data-first-read-retry]",
+      );
       expect(retry).not.toBeNull();
       answerBalance = true;
       retry!.click();
       await flush(el, 4);
 
       expect(counter(el).shadowRoot!.querySelector("[data-overpaid]")).not.toBeNull();
-      expect(counter(el).shadowRoot!.querySelector("[data-bill-balance-retry]")).toBeNull();
+      expect(
+        counter(el).shadowRoot!.querySelector(".bill-order-totals [data-first-read-retry]"),
+      ).toBeNull();
       expect(payButton()).toBeNull();
     });
 

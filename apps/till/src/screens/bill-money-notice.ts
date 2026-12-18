@@ -15,6 +15,7 @@ import { currentLocale, fill, t } from "../i18n/t.js";
 import { cancelledRefundAmount, refundableOf } from "../state/bill-payment.js";
 import { billNumberLabel, overpaidOf } from "../state/bill-state.js";
 import { WorkingOrderStore } from "../state/working-order.js";
+import { firstReadNotice } from "../widgets/first-read-notice.js";
 import { billTotalPair } from "../widgets/bill-total-pair.js";
 import { liveRefundPayments, liveRefundRefusal, refundSuggested } from "./till-bill-refund.js";
 
@@ -196,10 +197,7 @@ export function billOrderTotals(notice: BillOrderTotals): TemplateResult | typeo
 
 export function retryBillBalance(retry: () => void): TemplateResult {
   return html`<div class="bill-order-totals">
-    <p role="status">${t("bill_pay.balance_unavailable")}</p>
-    <wt-button variant="secondary" data-bill-balance-retry @click=${retry}
-      >${t("bill_pay.retry")}</wt-button
-    >
+    ${firstReadNotice({ failed: "bill_pay.balance_unavailable" }, retry, true)}
   </div>`;
 }
 

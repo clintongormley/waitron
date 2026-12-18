@@ -279,7 +279,9 @@ it("offers Retry and keeps Pay hidden when a known overpaid order's balance fail
   await tender.updateComplete;
 
   expect(tender.shadowRoot!.querySelector("[data-counter-pay]")).toBeNull();
-  const retry = el.shadowRoot!.querySelector<HTMLElement>("[data-bill-balance-retry]");
+  const retry = el.shadowRoot!.querySelector<HTMLElement>(
+    ".bill-order-totals [data-first-read-failed] [data-first-read-retry]",
+  );
   expect(retry?.textContent?.trim()).toBe("Reintentar");
 });
 

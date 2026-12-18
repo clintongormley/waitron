@@ -4602,7 +4602,7 @@ describe("till-app: a bill that already holds money", () => {
       }
       if (state === "read failed") {
         expect(page.getByRole("button", { name: "Pay Bill 2 · Ana" }).query()).toBeNull();
-        expect(text(settlement.shadowRoot!.querySelector('[slot="message"] p'))).toBe(
+        expect(text(settlement.shadowRoot!.querySelector('[slot="message"] [role="alert"]'))).toBe(
           "Could not check what is still owed on 4.",
         );
         expect(
@@ -8604,7 +8604,7 @@ it("shows Retry for an overpaid table bill only after the balance read fails", a
   });
   const order = await openTable(el, ["payment.take"]);
   const root = order.shadowRoot!;
-  const retry = () => root.querySelector<HTMLElement>("[data-bill-balance-retry]");
+  const retry = () => root.querySelector<HTMLElement>(".bill-order-totals [data-first-read-retry]");
   const pay = () => root.querySelector("[data-pay-sheet], [data-pay-rest], till-tender-pay");
 
   expect(getBillBalance).toHaveBeenCalledWith("wo-4");

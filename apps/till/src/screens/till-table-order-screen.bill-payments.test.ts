@@ -468,7 +468,7 @@ describe("till-table-order-screen: a bill paid elsewhere or paid too much", () =
 
     expect(el.shadowRoot!.querySelector("[data-pay-sheet], [data-pay-rest]")).toBeNull();
     expect(el.shadowRoot!.querySelector("till-tender-pay")).toBeNull();
-    await press(el, "[data-bill-balance-retry]");
+    await press(el, ".bill-order-totals [data-first-read-failed] [data-first-read-retry]");
     expect(retry).toHaveLength(1);
   });
 
