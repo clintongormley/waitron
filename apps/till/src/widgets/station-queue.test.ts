@@ -2583,9 +2583,9 @@ describe("till-station-queue — moving a dish to another station", () => {
     const start = el
       .shadowRoot!.querySelector("[data-card-step]")!
       .shadowRoot!.querySelector("button")!;
-    expect(
-      parseFloat(getComputedStyle(button.shadowRoot!.querySelector("button")!).fontSize),
-    ).toBeLessThan(parseFloat(getComputedStyle(start).fontSize));
+    const moveSize = getComputedStyle(button.shadowRoot!.querySelector("button")!).fontSize;
+    expect(moveSize).toBe("15px");
+    expect(parseFloat(moveSize)).toBeLessThan(parseFloat(getComputedStyle(start).fontSize));
     expect(start.getBoundingClientRect().height).toBe(64);
     expect(button.tagName).toBe("WT-BUTTON");
     expect(
