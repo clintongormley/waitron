@@ -789,10 +789,11 @@ string pieces. Where a kind says UNDECIDED, the owner has not yet picked between
     (`Lime × 2`)
 
   In the Counter's order preview a saved extra follows the same order, with its amount for one
-  dish: `+ Queso 0,25 kg`, `+ Lima × 2`, `+ Salsa`. Only Order details and the late-send window
-  receive a dish's unit today. On the other lists a weighed dish shows a bare amount
-  (`Pescado × 0,5`), and one of a weighed dish its name alone, until the backlog's weight-units
-  entry lands.
+  dish: `+ Queso 0,25 kg`, `+ Lima × 2`, `+ Salsa`. The allergy checks, dishes a stopped station
+  cannot make, Cancel, Finish table and Close without paying do not receive a dish's unit yet:
+  there a weighed dish shows a bare amount (`Pescado × 0,5`), and one of a weighed dish its name
+  alone, until A2096's second part lands (the Counter, the floor's job list, transfers and Fire
+  gained theirs in #6388).
 
   Still amount-first until A2086's later parts: the Move dishes picker, Items Pay, Paid, the
   read-only dish panel, the set-menu Pay panel (`1 ea`), the unserved-dish lists (Give back, bill
