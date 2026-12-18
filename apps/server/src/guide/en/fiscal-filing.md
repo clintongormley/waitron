@@ -8,6 +8,8 @@ administrator can send a correction from a case that offers one.
 
 Open **Sales and tax → Fiscal filing**. Managers and administrators see it.
 
+If the report fails to load, select **Try again**. After a failed refresh, check **Last read** to see how old the figures are.
+
 The page reads the box when you open it. To update the figures, choose **Refresh**. Check **Last
 read** before comparing the figures. It shows a day and time such as **Today 13:09**.
 

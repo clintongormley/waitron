@@ -67,6 +67,7 @@ const en = {
   "aeat_certificate.diagnosis.unknown": "The check did not establish an observation.",
 
   "aeat_certificate.title": "AEAT certificate",
+  "aeat_certificate.load_error": "The AEAT certificate could not be loaded.",
   "aeat_certificate.help_label": "Help: AEAT certificate",
   "aeat_certificate.help_guide": "AEAT certificate guide",
   "aeat_certificate.help":
@@ -155,6 +156,7 @@ const en = {
   "aeat_certificate.refused.check_failed": "Request unsuccessful, please try again.",
   "nav.fiscal_filing": "Fiscal filing",
   "fiscal_filing.title": "Fiscal filing",
+  "fiscal_filing.load_error": "The fiscal filing report could not be loaded.",
   "fiscal_filing.intro":
     "How this box's invoice records are being sent to AEAT, and which ones need a decision.",
   "fiscal_filing.read_at": "Last read: {time}",
@@ -494,6 +496,7 @@ const es: Record<AeatCertificateKey, string> = {
   "aeat_certificate.diagnosis.unknown": "La comprobación no ha establecido ninguna observación.",
 
   "aeat_certificate.title": "Certificado de la AEAT",
+  "aeat_certificate.load_error": "No se pudo cargar el certificado de la AEAT.",
   "aeat_certificate.help_label": "Ayuda: Certificado de la AEAT",
   "aeat_certificate.help_guide": "Guía del certificado de la AEAT",
   "aeat_certificate.help":
@@ -583,6 +586,7 @@ const es: Record<AeatCertificateKey, string> = {
   "aeat_certificate.refused.check_failed": "No se pudo completar la solicitud. Inténtalo de nuevo.",
   "nav.fiscal_filing": "Remisión a la AEAT",
   "fiscal_filing.title": "Remisión a la AEAT",
+  "fiscal_filing.load_error": "No se pudo cargar el informe de remisión a la AEAT.",
   "fiscal_filing.intro":
     "Cómo se envían a la AEAT los registros de facturación de este servidor y cuáles necesitan una decisión.",
   "fiscal_filing.read_at": "Leído: {time}",

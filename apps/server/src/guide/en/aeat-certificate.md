@@ -43,6 +43,8 @@ If setup stopped after creating the invoice series, use **Reconnect**, then **St
 
 Open **Venue settings → Business** to replace the certificate. Installing a replacement asks for the [shared sign-in confirmation](staff.md#account-access).
 
+If the certificate details fail to load after a replacement, select **Try again** to read the saved certificate without installing it again.
+
 If replacing a certificate fails with an HTTP error or an unexpected check failure, the current
 certificate stays installed. Check the internet connection, or choose another file in the
 dialog. Select **Save** to check again. Select **Cancel** to stop without replacing

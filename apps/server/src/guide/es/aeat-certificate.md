@@ -44,6 +44,8 @@ Si la configuración se detuvo después de crear las series de facturas, pulsa *
 
 Abre **Ajustes del local → Negocio** para sustituir el certificado. Al instalarlo se pide la [confirmación de identidad compartida](staff.md#account-access).
 
+Si no se cargan los datos del certificado tras sustituirlo, pulsa **Reintentar** para consultar el certificado guardado sin volver a instalarlo.
+
 Si al sustituir un certificado aparece un error HTTP o un fallo inesperado en la comprobación,
 el certificado actual sigue instalado. Comprueba la conexión a internet o elige otro archivo en el
 diálogo. Pulsa **Guardar** para repetir la comprobación. Pulsa

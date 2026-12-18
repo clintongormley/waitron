@@ -648,8 +648,12 @@ describe("dashboard-aeat-certificate-dialog", () => {
   });
 
   it("on installed then a failed re-read, the card shows a load failure and the dialog stays closed", async () => {
-    const { card, dialog } = await open({
-      reads: [async () => view(), async () => Promise.reject({ code: "connection.failed" })],
+    const { card, dialog, install, reads } = await open({
+      reads: [
+        async () => view(),
+        async () => Promise.reject({ code: "connection.failed" }),
+        async () => view(),
+      ],
       install: async () => ({
         outcome: "installed",
         reason: "installed",
@@ -661,12 +665,16 @@ describe("dashboard-aeat-certificate-dialog", () => {
     await press(dialog);
     await close;
     await vi.waitFor(() =>
-      expect(text(card.shadowRoot!.querySelector("[data-test=certificate-load-error]"))).toBe(
-        CONNECTION_FAILED,
+      expect(text(card.shadowRoot!.querySelector("[data-first-read-failed] [role=alert]"))).toBe(
+        "Can't reach the box.",
       ),
     );
     expect(card.shadowRoot!.querySelector("dashboard-aeat-certificate-dialog")).toBeNull();
     expect(card.shadowRoot!.querySelector("[data-test=certificate-installed]")).toBeNull();
+    expect(card.shadowRoot!.querySelector("[data-test=certificate-action]")).toBeNull();
+    await userEvent.click(card.shadowRoot!.querySelector<HTMLElement>("[data-first-read-retry]")!);
+    await expect.poll(reads).toBe(3);
+    expect(install).toHaveBeenCalledTimes(1);
   });
 
   it("closes on Cancel without a request, and opens again with an empty form", async () => {

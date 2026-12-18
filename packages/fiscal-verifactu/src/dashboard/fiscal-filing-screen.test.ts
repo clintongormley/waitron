@@ -5,7 +5,6 @@ import { applyTokens, NavigationGuard } from "@waitron/ui";
 import { rowBlankSpot } from "@waitron/ui/src/test-helpers.js";
 import { userEvent } from "vitest/browser";
 import {
-  codeMessage,
   currentLocale,
   setLocale,
   type DashboardPermissionContinuation,
@@ -643,24 +642,48 @@ describe("vf-fiscal-filing-screen", () => {
     expect(order).toEqual(["progress", "cases", "warnings", "missing-history"]);
   });
 
-  it("shows a refused read's message under the actions until a later read succeeds", async () => {
+  it("shows a connection failure above the actions until a later read succeeds", async () => {
     let refuse = true;
     const request = vi.fn(async () => {
       if (refuse) throw { code: "connection.failed" };
       return overview();
     });
     const { screen } = await mount(request);
-    expect(text(screen, "[data-test=read-error]")).toBe(codeMessage("connection.failed"));
+    expect(text(screen, "[data-first-read-failed] [role=alert]")).toBe("Can't reach the box.");
     refuse = false;
     button(screen, "refresh").click();
     await vi.waitFor(() =>
-      expect(screen.shadowRoot!.querySelector("[data-test=read-error]")).toBeNull(),
+      expect(screen.shadowRoot!.querySelector("[data-first-read-failed] [role=alert]")).toBeNull(),
     );
     expect(request).toHaveBeenCalledTimes(2);
     expect(request).toHaveBeenLastCalledWith("/management-api/fiscal-filing", "GET", undefined, {
       passive: true,
     });
     expect(text(screen, "[data-test=read-at]")).toContain("Last read");
+  });
+
+  it("keeps the report and Export available and retries only the overview", async () => {
+    const request = vi.fn(async () => overview());
+    const { screen } = await mount(request);
+    const root = screen.shadowRoot!;
+    request
+      .mockRejectedValueOnce({ code: "server.internal", status: 500 })
+      .mockRejectedValueOnce({ code: "connection.failed" });
+    button(screen, "refresh").click();
+    await expect
+      .poll(() => text(screen, "[data-first-read-failed] [role=alert]"))
+      .toBe("The fiscal filing report could not be loaded.");
+    expect(text(screen, "[data-test=read-at]")).toContain("Last read");
+    expect(button(screen, "export")).toHaveProperty("disabled", false);
+    const retry = root.querySelector<HTMLElement>("[data-first-read-retry]")!;
+    retry.focus();
+    await userEvent.keyboard("{Enter}");
+    await expect.poll(() => text(screen, "[role=alert]")).toBe("Can't reach the box.");
+    expect(root.activeElement).toBe(retry);
+    await userEvent.keyboard("{Enter}");
+    await expect.poll(() => root.activeElement).toBe(root.querySelector("h1"));
+    expect(request).toHaveBeenCalledTimes(4);
+    for (const call of request.mock.calls) expect(call).toEqual(request.mock.calls[0]);
   });
 
   it("lists each case, and opening a conflict case shows both fingerprints", async () => {
@@ -845,7 +868,9 @@ describe("vf-fiscal-filing-screen", () => {
     request.mockRejectedValueOnce({ code: "connection.failed" });
     const { screen } = await mount(request);
     button(screen, "refresh").click();
-    await vi.waitFor(() => expect(text(screen, "[data-test=read-error]")).not.toBe(""));
+    await vi.waitFor(() =>
+      expect(text(screen, "[data-first-read-failed] [role=alert]")).not.toBe(""),
+    );
     const restored = new Promise((resolve) =>
       window.addEventListener("popstate", resolve, { once: true }),
     );
