@@ -1,3 +1,4 @@
+import { visuallyHiddenStyles } from "@waitron/ui";
 import { css, unsafeCSS } from "lit";
 import { signInClockLayout } from "./screens/till-clock-in-screen.js";
 import { PHONE_WIDTH } from "./widgets/chooser-styles.js";
@@ -41,16 +42,11 @@ export const tillAppLayoutStyles = css`
   .kitchen-screen p {
     margin: 0;
   }
-  .switched {
-    margin: var(--wt-space-4) var(--wt-space-4) 0;
-    padding: var(--wt-space-3);
-    border: 1px solid var(--wt-color-border);
-    border-radius: var(--wt-radius-md);
-    background: var(--wt-color-surface-raised);
-    color: var(--wt-color-text);
-    font-family: var(--wt-font-family);
-    font-size: var(--wt-font-size-lg);
-    font-weight: var(--wt-font-weight-bold);
+  :is(till-pass-screen, till-station-screen)[inert] {
+    --kitchen-board-opacity: var(--wt-opacity-disabled);
+  }
+  [data-switch-status] {
+    ${visuallyHiddenStyles}
   }
 
   till-shell {

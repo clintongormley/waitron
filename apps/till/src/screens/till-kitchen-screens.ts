@@ -1,3 +1,4 @@
+import { StationScreenSettings, stationIds } from "../state/station-screen-settings.js";
 import { html, nothing, type TemplateResult } from "lit";
 import { readSetting, writeSetting } from "../state/local-storage.js";
 import type { BoardSize } from "../widgets/kitchen-device-header.js";
@@ -12,7 +13,7 @@ import { MenuStatePoll } from "../state/menu-state-poll.js";
 import {
   type KitchenScreenNotice,
   kitchenDisplayScreen,
-  kitchenScreenSwitchedText,
+  kitchenSwitchText,
 } from "../kitchen-screen-notice.js";
 
 interface KitchenHost {
@@ -72,26 +73,27 @@ export class TillKitchenScreens {
     this.#kitchenScreenNotice = value;
     this.host.requestUpdate();
   }
-  #kitchenScreenSwitched?: KitchenScreenKind;
-  private get kitchenScreenSwitched() {
-    return this.#kitchenScreenSwitched;
+  #keeping = false;
+  #target?: KitchenScreenKind;
+  #watch?: DevicePassBoard;
+  #generation = 0;
+  get hasBoard() {
+    return !!(this.initialDeviceStation || this.initialDevicePass || this.initialDevicePassMonitor);
   }
-  private set kitchenScreenSwitched(value: KitchenScreenKind | undefined) {
-    if (this.#kitchenScreenSwitched === value) return;
-    this.#kitchenScreenSwitched = value;
+  keepBoard(keep: boolean) {
+    if (!keep && !this.#keeping) return;
+    this.#keeping = keep;
+    this.#target = undefined;
     this.host.requestUpdate();
-  }
-  #switchedTimer?: ReturnType<typeof setTimeout>;
-  clearTimer() {
-    clearTimeout(this.#switchedTimer);
   }
   reset() {
     this.initialDeviceStation = undefined;
     this.initialDevicePass = undefined;
     this.initialDevicePassMonitor = undefined;
     this.kitchenScreenNotice = undefined;
-    this.kitchenScreenSwitched = undefined;
-    this.clearTimer();
+    this.#watch = undefined;
+    this.#generation++;
+    this.keepBoard(false);
   }
   /** A kitchen screen in device mode reads no zone; only its tick runs, to follow the setup. */
   readonly poll = new MenuStatePoll({
@@ -111,24 +113,39 @@ export class TillKitchenScreens {
     zones: () => [],
     onState: () => undefined,
   });
-  sayIfSwitched(from: KitchenScreenKind | undefined): void {
-    const now = this.initialDeviceStation
-      ? "station"
-      : this.initialDevicePass
-        ? "pass"
-        : this.initialDevicePassMonitor
-          ? "pass_monitor"
-          : undefined;
-    if (from === undefined || now === undefined || now === from) return;
-    this.kitchenScreenSwitched = now;
-    this.#switchedTimer = setTimeout(() => (this.kitchenScreenSwitched = undefined), 10_000);
+  #switchTo(kind: KitchenScreenKind) {
+    if (!this.#keeping) return;
+    this.#target = kind;
+    this.host.requestUpdate();
   }
 
-  async readKitchenScreen(screens: readonly ResolvedKitchenScreen[]): Promise<() => void> {
+  async readKitchenScreen(
+    screens: readonly ResolvedKitchenScreen[],
+    overtaken: () => boolean,
+  ): Promise<() => void> {
     const screen = kitchenDisplayScreen(screens);
+    if (screen.kind !== "notice") this.#switchTo(screen.kind);
     if (screen.kind === "station") {
       const board = await this.host.api().getDeviceStationScreen();
-      return () => (this.initialDeviceStation = board);
+      const deviceId = this.host.deviceId();
+      const venueId = this.host.serverOrigin();
+      let watch: DevicePassBoard | undefined;
+      if (!overtaken() && this.#keeping && board.canControl !== undefined) {
+        const choices = new StationScreenSettings().resolve(
+          deviceId && venueId ? { deviceId, venueId, screen: "station" } : null,
+          board.stations,
+          board.canControl,
+        );
+        const ids = stationIds(choices, "watch");
+        if (ids.length && !stationIds(choices, "control").length) {
+          this.#switchTo("pass_monitor");
+          watch = await this.host.api().getDeviceStationWatchBoard(ids);
+        }
+      }
+      return () => {
+        this.#watch = watch;
+        this.initialDeviceStation = board;
+      };
     }
     if (screen.kind === "pass") {
       const board = await this.host.api().getDevicePassBoard();
@@ -142,14 +159,15 @@ export class TillKitchenScreens {
   }
 
   embedded(): TemplateResult {
+    const switching = this.#target && kitchenSwitchText(this.#target);
     return html`
-      ${this.kitchenScreenSwitched === undefined ? nothing : html`<p class="switched" role="status" data-screen-switched>${kitchenScreenSwitchedText(this.kitchenScreenSwitched)}</p>`}
-      ${this.#kitchenBoard()}
+      ${switching ? html`<span data-switch-status role="status">${switching}</span>` : nothing}
+      ${keyed(this.#generation, this.#kitchenBoard(switching))}
     `;
   }
   #sizeKey: string | null = null;
   #size: BoardSize = "normal";
-  #kitchenBoard(): TemplateResult {
+  #kitchenBoard(switching?: string): TemplateResult {
     if (this.kitchenScreenNotice !== undefined)
       return html`<till-kitchen-screen-notice
         class="kitchen-screen"
@@ -166,6 +184,7 @@ export class TillKitchenScreens {
     }
     const header = this.host.deviceMode()
       ? {
+          switching,
           size: this.#size,
           pickSize: (size: BoardSize) => {
             this.#size = size;
@@ -188,6 +207,7 @@ export class TillKitchenScreens {
         monitor,
         html`<till-pass-screen
           embedded
+          ?inert=${this.#keeping}
           .monitor=${monitor}
           .deviceHeader=${header}
           .live=${this.host.live()}
@@ -206,6 +226,8 @@ export class TillKitchenScreens {
       )}`;
     return html`<till-station-screen
       embedded
+      ?inert=${this.#keeping}
+      .initialWatch=${this.#watch}
       .deviceHeader=${header}
       .live=${this.host.live()}
       .api=${this.host.api()}

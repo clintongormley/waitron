@@ -399,7 +399,6 @@ import type {
   DeviceIdentity,
   EquipmentChange,
   ProfileChoice,
-  KitchenScreenKind,
   ResolvedKitchenScreen,
 } from "./api/device-session-api.js";
 import { readDevDeviceId, clearDevDeviceId } from "./api/dev-device.js";
@@ -754,7 +753,6 @@ export class TillApp extends LitElement {
     this.#tableDraftFlow.dropOnDisconnect();
     this.#counterListRefresh.abandonListRefreshes();
     this.#languages.stopContent();
-    this.kitchenScreens.clearTimer();
     this.#box.detach();
     this.removeEventListener("pointerdown", this.#onInteraction);
     document.removeEventListener("keydown", this.#onInteraction);
@@ -2734,22 +2732,27 @@ export class TillApp extends LitElement {
   }
 
   @state() private booting = true;
-  /** `from`: the kind of screen a kitchen display showed when a press on it was refused. */
-  async #boot(from?: KitchenScreenKind, chooseDevice = false): Promise<void> {
+
+  async #boot(keepBoard = false, chooseDevice = false): Promise<void> {
+    keepBoard &&= this.deviceMode && this.kitchenScreens.hasBoard;
+    this.kitchenScreens.keepBoard(keepBoard);
     this.booting = true;
-    // #startBoot advances #bootGeneration before its first await.
-    const started = this.#startBoot(from, chooseDevice);
+    // `#startBoot` advances `#bootGeneration` before its first await.
+    const started = this.#startBoot(keepBoard, chooseDevice);
     const generation = this.#bootGeneration;
     const restore = this.#restore.decide(this.operatorName === "" && !this.#loginPending);
     try {
       await started;
     } finally {
-      if (generation === this.#bootGeneration) this.booting = false;
+      if (generation === this.#bootGeneration) {
+        this.kitchenScreens.keepBoard(false);
+        this.booting = false;
+      }
     }
     if (restore) await this.#restore.finish(restore);
   }
 
-  async #startBoot(from: KitchenScreenKind | undefined, chooseDevice: boolean): Promise<void> {
+  async #startBoot(keepBoard: boolean, chooseDevice: boolean): Promise<void> {
     this.#menuOffers.forgetZoneOffers();
     this.#ownTime.stopClocking();
     this.#transfers.stop();
@@ -2788,14 +2791,8 @@ export class TillApp extends LitElement {
         this.errorKey = "boot.error";
       return;
     }
-    // `#boot` re-runs, and the branches below only ever set a mode, so reset first.
-    this.handheldMode = false;
-    this.deviceMode = false;
-    this.kitchenScreens.reset();
-    this.#deviceKind = "pos";
-    this.deviceName = undefined;
     const previousDeviceId = this.deviceId;
-    this.deviceId = undefined;
+    if (!keepBoard) this.#leaveBoard();
     this.frontDoor = undefined;
     this.devDevices = undefined;
     try {
@@ -2806,13 +2803,14 @@ export class TillApp extends LitElement {
     }
     // Staff can sell while the first identity read is still pending.
     if (!chooseDevice && this.#makeNow.source === undefined) this.#makeNow.selectDevice(Symbol());
-    this.#setScreen("lock");
     if (chooseDevice && (await this.#openDevChooser(overtaken))) return;
     if (this.formFactor !== "kds") this.#restore.ask();
     try {
       const identity = await this.api.getDeviceIdentity();
       if (overtaken()) return;
       if (!this.devTab && (await this.#openDevChooser(overtaken, false))) return;
+      const kind = kindOfFormFactor(identity.formFactor);
+      if (keepBoard && kind !== "kds_station") this.#leaveBoard();
       this.deviceName = identity.name;
       this.deviceId = identity.deviceId;
       const nav = navigator as Navigator & { getBattery?: () => Promise<BatteryLike> };
@@ -2820,7 +2818,6 @@ export class TillApp extends LitElement {
         (r, signal) => this.api.reportBattery(r, { signal }),
         nav.getBattery === undefined ? undefined : () => nav.getBattery!(),
       );
-      const kind = kindOfFormFactor(identity.formFactor);
       if (previousDeviceId !== identity.deviceId) this.#kitchenEntryCounts.close();
       this.#holdIdentity(identity);
       this.#makeNow.selectDevice(identity.deviceId);
@@ -2833,15 +2830,16 @@ export class TillApp extends LitElement {
       if (kind === "kds_station") {
         let show: () => void;
         try {
-          show = await this.kitchenScreens.readKitchenScreen(identity.kitchenScreens);
+          show = await this.kitchenScreens.readKitchenScreen(identity.kitchenScreens, overtaken);
         } catch (error) {
           if ((error as { code?: string }).code !== "device.unauthorized") throw error;
           const again = await this.api.getDeviceIdentity();
-          show = await this.kitchenScreens.readKitchenScreen(again.kitchenScreens);
+          if (overtaken()) return;
+          show = await this.kitchenScreens.readKitchenScreen(again.kitchenScreens, overtaken);
         }
         if (overtaken()) return;
+        this.kitchenScreens.reset();
         show();
-        this.kitchenScreens.sayIfSwitched(from);
         this.deviceMode = true;
         this.kitchenScreens.poll.start();
         if (this.#languages.preLoginChoice === undefined) this.#languages.showPreLogin();
@@ -2851,10 +2849,9 @@ export class TillApp extends LitElement {
       this.#equipmentFlow.startPinScreenPoll();
       this.#identityBoot = bootGeneration;
     } catch (error) {
-      // Only a genuine `device.unauthorized` goes to the join screen. Any other failure is transient,
-      // and stranding a sellable till behind an approval it cannot get would block sales, so it falls
-      // through to the login screen.
+      // A transient failure must leave a sellable till at sign-in.
       if (overtaken()) return;
+      if (keepBoard) this.#leaveBoard();
       if ((error as { code?: string }).code === "device.unauthorized") {
         if (this.devTab) {
           try {
@@ -2871,6 +2868,14 @@ export class TillApp extends LitElement {
       }
     }
     this.#configureSessionActivity();
+  }
+
+  #leaveBoard() {
+    this.handheldMode = this.deviceMode = false;
+    this.kitchenScreens.reset();
+    this.#deviceKind = "pos";
+    this.deviceName = this.deviceId = undefined;
+    this.#setScreen("lock");
   }
 
   async #openDevChooser(overtaken: () => boolean, show = true): Promise<boolean> {
@@ -3810,13 +3815,13 @@ export class TillApp extends LitElement {
       return;
     }
     this.#makeNow.selectDevice(undefined);
-    await this.#boot(undefined, true);
+    await this.#boot(false, true);
   }
 
   async #onDeviceUnauthorized(): Promise<void> {
     this.shadowRoot?.querySelector<TillProblemReport>("till-problem-report")?.close();
     this.#box.clearLive();
-    await this.#boot();
+    await this.#boot(true);
   }
 
   /** The stored order `orderId` is no longer the basket's (clearing the basket gives it a new id),
@@ -7346,8 +7351,7 @@ export class TillApp extends LitElement {
         @move-waiting-order=${(event: Event) => void this.#stationChoices.openMoveWaitingOrder(event)}
         @show-station=${(event: Event) => this.#requestLeave(() => this.#onShowKitchen("station", event))}
         @enrolled=${() => void this.#onEnrolled()}
-        @kitchen-screen-changed=${(event: CustomEvent<{ from?: KitchenScreenKind } | null>) =>
-          void this.#boot(event.detail?.from)}
+        @kitchen-screen-changed=${() => void this.#boot(true)}
         @switch-device=${() => void this.#onSwitchDevice()}
         @device-unauthorized=${() => void this.#onDeviceUnauthorized()}
         @show-expo=${(event: Event) => this.#requestLeave(() => this.#onShowKitchen("expo", event))}

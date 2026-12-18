@@ -1931,7 +1931,7 @@ On a dedicated station or pass, use `kitchenDeviceHeader` from
 `apps/till/src/widgets/kitchen-device-header.ts`. Pass the board name and the device’s language
 loader and device-chooser setting. Add the board’s counts and a station action when present. Supply
 the Columns guide link to show Columns and handle its `open-columns` event with the existing
-Columns dialog. Pass `controls.account` with the device API and the venue’s `clockingAvailable` setting
+Columns dialog. Set `controls.switching` to the translated destination message for the grey strip below the header. Keep the old screen inert and announce the message outside it. Pass `controls.account` with the device API and the venue’s `clockingAvailable` setting
 to open **You** in a dialog. A dedicated Pass display supplies `viewOnly`, omits **You** and uses
 the default work columns.
 

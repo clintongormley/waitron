@@ -19,7 +19,7 @@ import type {
   StationQueueGroup,
   TillApi,
 } from "../api/client.js";
-import type { DeviceStationScreen, Station } from "../api/kitchen-api.js";
+import type { DevicePassBoard, DeviceStationScreen, Station } from "../api/kitchen-api.js";
 import { clockTime, currentLocale, fill, t } from "../i18n/t.js";
 import { emptiedScreenGuidance, lostSlotLine } from "../kitchen-screen-notice.js";
 import type { ColumnState } from "../state/kitchen-columns.js";
@@ -169,6 +169,7 @@ export function drawnDeviceStationBoards(
 }
 
 export function renderStationDevice(view: {
+  initialWatch?: DevicePassBoard;
   choices?: StationChoice[];
   controlled: DeviceStation[];
   watched: string[];
@@ -202,6 +203,7 @@ export function renderStationDevice(view: {
           .live=${view.live}
           .deviceHeader=${header}
           .deviceName=${watchedStationHeading(choices!)}
+          .initialBoard=${view.initialWatch}
           .watchedStationIds=${watched}
         ></till-pass-screen>`,
       )}`,
