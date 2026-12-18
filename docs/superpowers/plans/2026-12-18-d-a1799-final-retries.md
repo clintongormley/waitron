@@ -1,13 +1,15 @@
+# A1799 · Retry failed Dashboard reads without losing your place
+
 ## Reuse search
 
-A1799 · Dashboard at `05958b9885`. Checked [backlog](../../backlog/architecture.md#a1799-one-of-each-round-2-loading-couldnt-load-nothing-here), [PR 4](2026-12-17-d-a1799-other-modules.md) and Lane D’s `receipts/a1799-{pr4,final}/ledger.md`. Searched Dashboard and packages for `firstReadNotice|onConnectionFailure|PanelRetry|wt-preview-retry`.
+A1799 · Dashboard at `05958b9885`. Checked [backlog](../../backlog/architecture.md#a1799-one-of-each-round-2-loading-couldnt-load-nothing-here), [PR 4](2026-12-17-d-a1799-other-modules.md) and Lane D’s `receipts/a1799-{pr4,final}/ledger.md`. Searched Dashboard and packages for `firstReadNotice|onConnectionFailure|PanelRetry|panelReadFailure|wt-preview-retry`.
 
 - Keep both device lists’ retries (`devices-screen.ts:2367`, `device-profiles-screen.ts:2178`). Correct the stale backlog wording.
-- Extend Venue’s connection callback for Business. Use that pattern for child reads and `screens/panel-retry.ts` when the button moves.
+- Extend Venue’s connection callback for Business. Use that pattern for child reads and `screens/panel-retry.ts` when the button moves. Use dashboard-kit’s `panelReadFailure` to prioritise connection failures on Sales, Payments, Email and Printers.
 
 ## Current design
 
-- [Owner-approved drawings](../../../DESIGN.md#current-drawings), 2026. [Round 2 §1–3](../specs/2026-12-02-one-of-each-ui-design.md#round-2--loading-couldnt-load-nothing-here-a1799), A in `option-{L,F,E}.png` (2 Dec). [One shared panel](../../../DESIGN.md#couldnt-load) (7 Dec), one per page (10 Dec).
+- [Owner-approved drawings](../../../DESIGN.md#current-drawings), 2026. [Round 2 §1–3](../specs/2026-12-02-one-of-each-ui-design.md#round-2--loading-couldnt-load-nothing-here-a1799), A in `option-{L,F,E}.png` (2 Dec). [One shared panel](../../../DESIGN.md#couldnt-load) (7 Dec), one per page (10 Dec, [decisions](../../developers/design-decisions.md#couldnt-load)).
 - Menus desktop list, editor 6/7/9 §6 and Customer menu §2 (24 Nov, `sharing-*` 28 Nov), Business 1/4 §4.2 (29 Nov), Printers p4/p5 §1 (1 Dec), Devices m1–7 parts 3–4 and Device profiles `equip` §3 (4 Dec), Account settings d2/d2b/d3 §5 (11 Dec). Phone rows (7 Dec) replace p3 (10 Dec) and Menus’ phone table (#5870, 12 Dec). Keep main’s undrawn layouts.
 
 ## Pieces used
@@ -21,16 +23,16 @@ Estimate additions plus deletions. Under `apps/dashboard/src/`, names mean `scre
 
 | Area | Product lines | Test lines | Files and browser checks |
 |---|---:|---:|---|
-| Devices | 150 | 125 | **devices-screen**, W/device-pairing-fields. Retry Add’s address and join requests and Edit’s reader choices. Keep newer requests, profile changes and permission refusals. Never restart pairing. |
+| Devices | 150 | 125 | **devices-screen**, W/device-pairing-fields. Keep Add feedback in the widget. Retry Add’s address and join requests and Edit’s reader choices. Keep newer requests, profile changes and permission refusals. Never restart pairing. |
 | Device profiles | 145 | 120 | **device-profiles-screen**, W/device-profile-equipment. Fail receipt or A4 printers, readers and zone choices in Create and Edit. Retry above the draft. Keep assignments and Save errors. |
-| Account settings | 75 | 90 | **profile-screen**, profile-screen.styles. Replace Reload with shapes and one panel. Fail Profile, Google settings or both. Keep incomplete details closed and action errors intact. Remove `scripts/shared-refusal-lines.test.ts`’s allowance and [A1912’s handoff](../../backlog/dashboard.md#a1912-shared-refusal-lines). |
-| Menus | 145 | 175 | **menus-screen**, W/**menu-preview**, W/menu-{structure-product-editor,customer-online-editor,online-save}. Return publish status and Edit reads. Give preview a callback. Await publication status too. Keep publication events. Test both reply orders in **menus-screen.customer-preview** with Cloud. Never publish. |
+| Account settings | 75 | 90 | **profile-screen**, profile-screen.styles. Keep styles in the stylesheet. Replace Reload with shapes and one panel. Fail Profile, Google settings or both. Keep incomplete details closed and action errors intact. Remove `scripts/shared-refusal-lines.test.ts`’s allowance and [A1912’s handoff](../../backlog/dashboard.md#a1912-shared-refusal-lines). |
+| Menus | 145 | 175 | **menus-screen**, W/**menu-preview**, W/menu-{structure-product-editor,customer-online-editor,online-save}. Keep preview changes in the widget. Return publish status and Edit reads. Give preview a callback. Await publication status too. Keep publication events. Test both reply orders in **menus-screen.customer-preview** with Cloud. Never publish. |
 | Sales | 80 | 105 | **dashboard-sales-screen**, W/**drawer-close-history**. Lose history with report, category sales and printers. Keep counts usable and retry selected dates. Replace two-retry advice in `apps/server/src/guide/{en,es}/sales.md`. |
 | Check card payments | 80 | 110 | **payments-screen**, W/**backup-audit**. Lose lists and open SumUp comparison together. Retry selected day. Close and reopen mid-read. Keep newer outcomes. |
 | Email | 135 | 150 | **email-screen**, **email-settings-panel**. One connection panel above settings covers settings, inbox, failed deliveries and opened message. Change message mid-retry. Keep drafts and Resume results. Never resend. |
 | Printers | 175 | 155 | **printers-screen**, print-agents-view, print-queue-preview, W/**print-job-preview**. Move pairing markup to print-agents-view to stay within 5,250 lines. Lose tab plus numbers or preview. Retry both inside the window. Restore remaining failures on close. Never pair or reprint. |
-| Business | 70 | 115 | **venue-settings-screen**, `dashboard-app.ts`, `packages/dashboard-kit/src/contract.ts`, `packages/fiscal-verifactu/src/dashboard/{index,certificate-card}.ts`. Pass Venue’s callback through `DashboardSettingsPanel`’s render handle. New `dashboard-app.business-retry.test.ts` opens Business with the real module. One press rereads details and certificate once each, even read-only. Never install. |
+| Business | 70 | 115 | **venue-settings-screen**, `dashboard-app.ts`, `packages/dashboard-kit/src/contract.ts`, `packages/fiscal-verifactu/src/dashboard/{index,certificate-card}.ts`. Move `VenueConnectionFailure` to dashboard-kit. Enable it for Business in both core and module panels through the optional render argument. Use `dashboard-app.business-retry.test.ts` with the real module (settings-panels.test.ts:35–38 substitutes test panels). One press rereads details and certificate once each, even read-only. Never install. |
 
 Run `pnpm --filter @waitron/dashboard exec vitest run <suites>` failing then passing. Show empty only after success. Test one “Can’t reach the box.” per outage, local named HTTP 500s and one retry per affected read. Return the reads to the panel. Press Enter and delay replies. Expect focus on Try again after failure or the window or page heading after success, unless you moved it.
 
-Shorten A1799 per PR. Give Lane P uncommitted pictures beside A, loading, confirmed empty where applicable, failed and recovered, English and Spanish, both themes, 390/1440 px. Include `Design rule change:` for visual changes. Exclude sign-in’s session check, till, lane C’s Access roles, Floor plan editor and Box status, and lane E’s 4g–h.
+Run the product file size guard without raising limits. Check both languages of the printers, email and aeat-certificate guides for changed steps. Shorten A1799 per PR. Remove Dashboard limits as they land, leaving outstanding till and sign-in work listed. Give Lane P uncommitted pictures beside A, loading, confirmed empty where applicable, failed and recovered, English and Spanish, both themes, 390/1440 px. In each visual PR name the `Design rule change:` for Lane P, including the expanded Email panel, Printers windows joining the tab (DESIGN.md:981–988) and drawer history joining Sales (:1015). Exclude sign-in’s session check, till, lane C’s Access roles, Floor plan editor and Box status, and lane E’s 4g–h.
