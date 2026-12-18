@@ -156,7 +156,7 @@ describe.each(["light", "dark"] as const)("my-schedule-screen a11y (%s theme)", 
     await expectNoA11yViolations(host);
   });
 
-  it("has no violations with a list's load-failed notice and the retry", async () => {
+  it("has no violations with the retry panel after swaps fail to load", async () => {
     const { el, host } = await mountWidget<MyScheduleScreen>(
       "dashboard-my-schedule-screen",
       {
@@ -166,8 +166,8 @@ describe.each(["light", "dark"] as const)("my-schedule-screen a11y (%s theme)", 
       theme,
     );
     await flush(el);
-    if (el.shadowRoot!.querySelector("[data-test=swaps-failed]") === null) {
-      throw new Error("the swaps list's load-failed notice did not render");
+    if (el.shadowRoot!.querySelector("[data-first-read-failed] [data-first-read-retry]") === null) {
+      throw new Error("the retry for the failed swaps read did not render");
     }
     await expectNoA11yViolations(host);
   });

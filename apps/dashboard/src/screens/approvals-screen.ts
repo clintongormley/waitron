@@ -1,3 +1,4 @@
+import { ListRefusalActions } from "@waitron/ui/src/list-refusal-actions.js";
 import { formatScheduledShift } from "@waitron/dashboard-modules";
 import { DashboardQueries } from "../api/query-controller.js";
 import { LitElement, type TemplateResult, css, html, nothing } from "lit";
@@ -38,6 +39,7 @@ export class ApprovalsScreen extends LitElement {
     baseStyles,
     pageTitleStyles,
     FirstListRead.styles,
+    ListRefusalActions.styles,
     dashboardReadNoticeStyles,
     emptyReadMessageStyles,
     css`
@@ -99,10 +101,6 @@ export class ApprovalsScreen extends LitElement {
       .swap-pause {
         max-inline-size: 45%;
       }
-      .error {
-        color: var(--wt-color-danger);
-        margin-top: var(--wt-space-3);
-      }
     `,
   ];
 
@@ -118,6 +116,10 @@ export class ApprovalsScreen extends LitElement {
   @state() private absences: PendingAbsence[] | null = null;
   /** Why a decision was refused; a failed read is held by the queries. */
   @state() private errorKey: string | null = null;
+  #refusedQueue?: QueueRead;
+  readonly #listRefusals = new ListRefusalActions(this, ".queues", () => {
+    this.errorKey = null;
+  });
   @state() private busy = false;
   #names = new Map<string, string>();
   @state() private staffLoaded = false;
@@ -178,6 +180,7 @@ export class ApprovalsScreen extends LitElement {
       await this.api.decideSwap(swapId, decision);
       await this.#readQueuesAgain();
     } catch (error) {
+      this.#refusedQueue = "listPendingSwaps";
       this.errorKey = codeOf(error);
     } finally {
       this.busy = false;
@@ -192,6 +195,7 @@ export class ApprovalsScreen extends LitElement {
       await this.api.decideAbsence(absenceId, decision);
       await this.#readQueuesAgain();
     } catch (error) {
+      this.#refusedQueue = "listPendingAbsences";
       this.errorKey = codeOf(error);
     } finally {
       this.busy = false;
@@ -247,11 +251,6 @@ export class ApprovalsScreen extends LitElement {
           ? this.#firstRead.render("approvals-loading")
           : html`${this.#renderPagePanel()}${this.#renderQueues()}`
       }
-      ${
-        this.errorKey
-          ? html`<p class="error" role="alert" data-test="error">${codeMessage(this.errorKey)}</p>`
-          : nothing
-      }
     `;
   }
 
@@ -263,6 +262,7 @@ export class ApprovalsScreen extends LitElement {
         <section class="queue" aria-labelledby="swaps-h">
           <h2 id="swaps-h">${t("approvals.swaps_title")}</h2>
           ${this.#renderQueuePanel("listPendingSwaps", "approvals.swaps_failed", "swaps-read-error")}
+          ${this.#listRefusals.render(this.#refusedQueue === "listPendingSwaps" && this.errorKey ? codeMessage(this.errorKey) : null, t("action.close"))}
           ${
             swaps.length === 0
               ? this.#renderEmpty("listPendingSwaps", "approvals.none_swaps", "no-swaps")
@@ -312,6 +312,7 @@ export class ApprovalsScreen extends LitElement {
         <section class="queue" aria-labelledby="absences-h">
           <h2 id="absences-h">${t("approvals.absences_title")}</h2>
           ${this.#renderQueuePanel("listPendingAbsences", "approvals.absences_failed", "absences-read-error")}
+          ${this.#listRefusals.render(this.#refusedQueue === "listPendingAbsences" && this.errorKey ? codeMessage(this.errorKey) : null, t("action.close"))}
           ${
             absences.length === 0
               ? this.#renderEmpty("listPendingAbsences", "approvals.none_absences", "no-absences")

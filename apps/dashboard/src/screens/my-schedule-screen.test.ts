@@ -227,7 +227,11 @@ describe("my-schedule-screen", () => {
     await vi.waitFor(() =>
       expect(el.shadowRoot!.querySelector<HTMLElement>("[data-test=accept-sw-offered]")).toBeNull(),
     );
-    expect(el.shadowRoot!.querySelector("[data-test=notice]")?.textContent?.trim()).toBeTruthy();
+    expect(
+      el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-banner"]>(
+        "#swaps-h + .list-refusal > wt-banner",
+      )?.message,
+    ).toBe(codeMessage(code));
   });
 
   it("offers one of my shifts to a colleague → requestSwap with a null return leg, never a personId", async () => {
@@ -320,9 +324,14 @@ describe("my-schedule-screen", () => {
     await flush(el);
     el.shadowRoot!.querySelector<HTMLElement>("[data-test=accept-sw-offered]")!.click();
     await flush(el);
-    const banner = el.shadowRoot!.querySelector("[data-test=notice]");
-    expect(banner?.textContent ?? "").toContain("Ese cambio de turno ya no se puede aceptar");
-    expect(banner?.textContent ?? "").not.toContain("swap.not_acceptable");
+    const banner = el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-banner"]>(
+      "#swaps-h + .list-refusal > wt-banner",
+    );
+    expect(banner?.message ?? "").toContain("Ese cambio de turno ya no se puede aceptar.");
+    expect(banner?.message ?? "").not.toContain("swap.not_acceptable");
+    banner!.dispatchEvent(new CustomEvent("wt-close"));
+    await flush(el);
+    expect(banner!.isConnected).toBe(false);
     el.shadowRoot!.querySelector<HTMLElement>("[data-test=accept-sw-offered]")!.click();
     await flush(el);
     expect(api.acceptSwap).toHaveBeenCalledTimes(2);
@@ -345,7 +354,11 @@ describe("my-schedule-screen", () => {
     await actions.updateComplete;
     expect(actions.shadowRoot!.textContent).toContain(codeMessage("absence.overlaps"));
     expect(actions.shadowRoot!.textContent).not.toContain("absence.overlaps");
-    expect(el.shadowRoot!.querySelector("[data-test=notice]")).toBeNull();
+    expect(
+      el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-banner"]>(
+        "#swaps-h + .list-refusal > wt-banner",
+      ),
+    ).toBeNull();
     expect(
       el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-form-actions"]>(
         ".cover wt-form-actions",
@@ -757,31 +770,25 @@ describe("my-schedule-screen — dropdowns that keep their choice", () => {
 });
 
 describe("my-schedule-screen — each list's own load failure", () => {
-  const lists = [
-    ["shifts", "listMyShifts", "No se pudieron cargar tus turnos"],
-    ["swaps", "listMySwaps", "No se pudieron cargar tus cambios de turno"],
-    ["absences", "listMyAbsences", "No se pudieron cargar tus ausencias"],
-  ] as const;
+  describe.each(["listMyShifts", "listMySwaps", "listMyAbsences"] as const)("%s", (method) => {
+    it.each(["connection.failed", "server.internal"])(
+      "shows %s once, with room between Try again and the heading",
+      async (code) => {
+        const { el } = await mount(stubApi({ [method]: vi.fn().mockRejectedValue({ code }) }));
+        await flush(el);
+        const root = el.shadowRoot!;
+        const panels = root.querySelectorAll("[data-first-read-failed]");
+        expect(panels).toHaveLength(1);
+        const panel = panels[0]!;
+        expect(panel.querySelectorAll("[data-first-read-retry]")).toHaveLength(1);
+        expect(root.querySelector("section [role=alert]")).toBeNull();
+        const heading = root.querySelector("#shifts-h")!;
+        expect(heading.getBoundingClientRect().top - panel.getBoundingClientRect().bottom).toBe(16);
+      },
+    );
+  });
 
-  it.each(lists)(
-    "says under %s, and only there, that its read failed",
-    async (list, method, text) => {
-      const { el } = await mount(
-        stubApi({ [method]: vi.fn().mockRejectedValue({ code: "server.internal" }) }),
-      );
-      await flush(el);
-      const notice = el.shadowRoot!.querySelector(`section.${list} [data-test=${list}-failed]`);
-      expect(notice?.textContent ?? "").toContain(text);
-      expect(notice?.getAttribute("role")).toBe("alert");
-      for (const [other] of lists) {
-        if (other !== list) {
-          expect(el.shadowRoot!.querySelector(`[data-test=${other}-failed]`)).toBeNull();
-        }
-      }
-    },
-  );
-
-  it("clears a list's notice, and the page's, when a later refresh delivers its rows", async () => {
+  it("clears the failure panel when a later refresh delivers its rows", async () => {
     const liveData = new LiveData();
     const api = Object.assign(
       stubApi({
@@ -794,16 +801,16 @@ describe("my-schedule-screen — each list's own load failure", () => {
     );
     const { el } = await mount(api);
     await flush(el);
-    expect(el.shadowRoot!.querySelector("[data-test=swaps-failed]")).not.toBeNull();
+    expect(el.shadowRoot!.querySelector("[data-first-read-retry]")).not.toBeNull();
     liveData.invalidate([{ type: "shift_swaps", id: "changed-elsewhere" }]);
     await vi.waitFor(() =>
       expect(el.shadowRoot!.querySelector("[data-test=swap-sw-offered]")).not.toBeNull(),
     );
-    expect(el.shadowRoot!.querySelector("[data-test=swaps-failed]")).toBeNull();
+    expect(el.shadowRoot!.querySelector("[data-first-read-retry]")).toBeNull();
     expect(el.shadowRoot!.querySelector("[data-test=load-failed]")).toBeNull();
   });
 
-  it("keeps a sibling's notice when another list's refresh arrives", async () => {
+  it("keeps the failed read's panel when another list's refresh arrives", async () => {
     const liveData = new LiveData();
     const api = Object.assign(
       stubApi({ listMyAbsences: vi.fn().mockRejectedValue({ code: "server.internal" }) }),
@@ -816,11 +823,11 @@ describe("my-schedule-screen — each list's own load failure", () => {
     await vi.waitFor(() =>
       expect(el.shadowRoot!.querySelector("[data-test=swaps-empty]")).not.toBeNull(),
     );
-    expect(el.shadowRoot!.querySelector("[data-test=absences-failed]")).not.toBeNull();
+    expect(el.shadowRoot!.querySelector("section [role=alert]")).toBeNull();
     expect(el.shadowRoot!.querySelector("[data-test=load-failed]")).not.toBeNull();
   });
 
-  it("says so under a list whose refresh fails after it had loaded, keeping its rows", async () => {
+  it("shows the panel after a failed refresh and keeps the previous rows", async () => {
     const liveData = new LiveData();
     const api = Object.assign(stubApi(), { liveData });
     const { el } = await mount(api);
@@ -828,10 +835,9 @@ describe("my-schedule-screen — each list's own load failure", () => {
     vi.mocked(api.listMySwaps).mockRejectedValue({ code: "server.internal" });
     liveData.invalidate([{ type: "shift_swaps", id: "changed-elsewhere" }]);
     await vi.waitFor(() =>
-      expect(el.shadowRoot!.querySelector("[data-test=swaps-failed]")).not.toBeNull(),
+      expect(el.shadowRoot!.querySelector("[data-first-read-retry]")).not.toBeNull(),
     );
-    expect(el.shadowRoot!.querySelector("[data-test=shifts-failed]")).toBeNull();
-    expect(el.shadowRoot!.querySelector("[data-test=absences-failed]")).toBeNull();
+    expect(el.shadowRoot!.querySelector("section [role=alert]")).toBeNull();
     expect(el.shadowRoot!.querySelector("[data-test=swap-sw-offered]")).not.toBeNull();
   });
 
@@ -850,7 +856,7 @@ describe("my-schedule-screen — each list's own load failure", () => {
     await flush(el);
     expect(api.listMyAbsences).toHaveBeenCalledTimes(2);
     expect(el.shadowRoot!.querySelector("[data-test=absence-a1]")).not.toBeNull();
-    expect(el.shadowRoot!.querySelector("[data-test=absences-failed]")).toBeNull();
+    expect(el.shadowRoot!.querySelector("section [role=alert]")).toBeNull();
     expect(el.shadowRoot!.querySelector("[data-test=load-failed]")).toBeNull();
     expect(el.shadowRoot!.querySelector("[data-first-read-retry]")).toBeNull();
   });
@@ -867,7 +873,7 @@ describe("my-schedule-screen — each list's own load failure", () => {
     el.shadowRoot!.querySelector<HTMLElement>("[data-first-read-retry]")!.click();
     await flush(el);
     expect(el.shadowRoot!.querySelector("[data-test=absences-loading]")).not.toBeNull();
-    expect(el.shadowRoot!.querySelector("[data-test=absences-failed]")).toBeNull();
+    expect(el.shadowRoot!.querySelector("[data-first-read-retry]")).toBeNull();
     expect(el.shadowRoot!.querySelector("[data-test=load-failed]")).toBeNull();
   });
 

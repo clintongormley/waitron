@@ -17,7 +17,6 @@ const shared = new Set([
 ]);
 const existing: Readonly<Record<string, number>> = {
   "apps/dashboard/src/screens/access-roles-screen.ts": 1,
-  "apps/dashboard/src/screens/approvals-screen.ts": 1,
   "apps/dashboard/src/screens/attendance-corrections-screen.styles.ts": 1,
   "apps/dashboard/src/screens/box-status-styles.ts": 1,
   "apps/dashboard/src/screens/business-day-start-editor.ts": 1,

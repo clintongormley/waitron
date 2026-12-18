@@ -1,3 +1,4 @@
+import { ListRefusalActions } from "@waitron/ui/src/list-refusal-actions.js";
 import {
   dashboardReadNotice,
   dashboardReadNoticeStyles,
@@ -65,10 +66,15 @@ export class MyScheduleScreen extends LitElement {
     baseStyles,
     pageTitleStyles,
     FirstListRead.styles,
+    ListRefusalActions.styles,
     emptyReadMessageStyles,
     css`
       :host {
         display: block;
+      }
+
+      .load-error {
+        margin-block-end: var(--wt-space-4);
       }
 
       h1 {
@@ -130,11 +136,6 @@ export class MyScheduleScreen extends LitElement {
       .form wt-combobox[name="cover-shift"] {
         flex-basis: calc(var(--wt-space-6) * 10);
       }
-
-      .notice {
-        margin: 0 0 var(--wt-space-3);
-        color: var(--wt-color-danger);
-      }
     `,
   ];
 
@@ -156,6 +157,9 @@ export class MyScheduleScreen extends LitElement {
   @state() private roster: RosterEntry[] = [];
   @state() private failed: ReadonlyMap<ScheduleRead, unknown> = new Map();
   @state() private noticeCode?: string;
+  readonly #listRefusals = new ListRefusalActions(this, ".swaps", () => {
+    this.noticeCode = undefined;
+  });
   @state() private busy = false;
   @state() private rosterLoaded = false;
 
@@ -456,13 +460,6 @@ export class MyScheduleScreen extends LitElement {
   override render(): TemplateResult {
     return html`
       <h1>${t("myschedule.title")}</h1>
-      ${
-        this.noticeCode
-          ? html`<p class="notice" role="alert" data-test="notice">
-              ${codeMessage(this.noticeCode)}
-            </p>`
-          : nothing
-      }
       ${this.#body()}
     `;
   }
@@ -482,7 +479,7 @@ export class MyScheduleScreen extends LitElement {
     return html`
       ${
         this.failed.size > 0
-          ? html`<div data-test="load-failed">
+          ? html`<div class="load-error" data-test="load-failed">
               ${dashboardReadNotice(this.failed.values().next().value, () => this.#retry(), t("myschedule.load_failed"))}
             </div>`
           : nothing
@@ -492,17 +489,10 @@ export class MyScheduleScreen extends LitElement {
     `;
   }
 
-  #listFailed(read: ScheduleRead, message: string): TemplateResult | typeof nothing {
-    return this.failed.has(read)
-      ? html`<p class="notice" role="alert" data-test=${`${read}-failed`}>${message}</p>`
-      : nothing;
-  }
-
   #shiftsSection(): TemplateResult {
     const shifts = this.shifts;
     return html`<section class="shifts" aria-labelledby="shifts-h">
       <h2 id="shifts-h">${t("myschedule.shifts_title")}</h2>
-      ${this.#listFailed("shifts", t("myschedule.shifts_failed"))}
       ${
         shifts === undefined
           ? nothing
@@ -526,7 +516,7 @@ export class MyScheduleScreen extends LitElement {
     const swaps = this.swaps;
     return html`<section class="swaps" aria-labelledby="swaps-h">
       <h2 id="swaps-h">${t("myschedule.swaps_title")}</h2>
-      ${this.#listFailed("swaps", t("myschedule.swaps_failed"))}
+      ${this.#listRefusals.render(this.noticeCode ? codeMessage(this.noticeCode) : null, t("action.close"))}
       ${
         swaps === undefined
           ? this.failed.size > 0
@@ -662,7 +652,6 @@ export class MyScheduleScreen extends LitElement {
     const absences = this.absences;
     return html`<section class="absences" aria-labelledby="absences-h">
       <h2 id="absences-h">${t("myschedule.absences_title")}</h2>
-      ${this.#listFailed("absences", t("myschedule.absences_failed"))}
       ${
         absences === undefined
           ? this.failed.size > 0
