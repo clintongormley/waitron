@@ -783,7 +783,7 @@ See [device equipment defaults](backlog/till.md#device-equipment-defaults-w100-1
 
 Detail: [backlog/dashboard.md](backlog/dashboard.md).
 
-- **A1912. Shared refusal lines.** Move the remaining local lines in Dashboard, Till and other
+- **A1912. Shared refusal lines.** Move the remaining local lines in Dashboard, Till, Setup modules and other
   staff surfaces onto shared feedback. A2037's first part restyled the shared line these move onto.
   [Detail](backlog/dashboard.md#a1912-shared-refusal-lines)
 

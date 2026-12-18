@@ -5,7 +5,7 @@ their full text.
 
 ## A1912. Shared refusal lines
 
-Move the remaining local lines in Dashboard, Till and
+Move the remaining local lines in Dashboard, Till, Setup modules and
 other staff surfaces onto shared feedback. In Dashboard, the remaining work includes
 Equipment, Box and alerts, Sales and forms. The initial Profile read still uses a local error line
 (`profile-screen.styles.ts`, one allowance). Include it in the final A1799 handoff. Check Split joined’s field styles after

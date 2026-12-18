@@ -81,9 +81,9 @@ describe("SetupFiscalTestScreen in Spanish", () => {
     });
     expect(el.shadowRoot!.querySelector("h1")?.textContent).toBe("Comprueba la preparación fiscal");
     expect(el.shadowRoot!.textContent).toContain("servicio de pruebas de la AEAT");
-    expect(el.shadowRoot!.querySelector("[role=alert] > span > span")?.textContent?.trim()).toBe(
-      "La AEAT ha rechazado el envío de prueba.",
-    );
+    expect(
+      el.shadowRoot!.querySelector("[data-error][role=alert]:has(+ .actions)")?.textContent?.trim(),
+    ).toBe("La AEAT ha rechazado el envío de prueba.");
     expect(el.shadowRoot!.querySelector("[data-test=run]")?.textContent).toBe(
       "Hacer la prueba fiscal",
     );
@@ -121,8 +121,8 @@ it("shows the saved rejection as text and keeps the retry available", async () =
     rejections: [{ code: "1161", message: "Importe <total> incorrecto" }],
   });
   const alert = el.shadowRoot!.querySelector("[data-error][role=alert]:has(+ .actions)");
-  expect(alert?.querySelector("span > span")?.textContent?.trim()).toBe(
-    "AEAT rejected the test submission.",
+  expect(alert?.textContent?.replace(/\s+/g, " ").trim()).toBe(
+    "AEAT rejected the test submission. 1161: Importe <total> incorrecto",
   );
   expect(alert?.textContent).toContain("1161");
   expect(alert?.textContent).toContain("Importe <total> incorrecto");
