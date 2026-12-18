@@ -478,8 +478,18 @@ it("previews parent nutrition and distinct extras, retaining unknown versus revi
       quantity: "1.000",
       allergens: { milk: {} },
       extras: [
-        { name: "Reviewed extra", quantity: "1.500", allergens: {} },
-        { name: "Unknown extra", quantity: "0.500", allergens: null },
+        {
+          name: "Reviewed extra",
+          quantity: "1.500",
+          unitName: { en: "kg", es: "kg" },
+          allergens: {},
+        },
+        {
+          name: "Unknown extra",
+          quantity: "0.500",
+          unitName: { en: "kg", es: "kg" },
+          allergens: null,
+        },
       ],
       sentAt: null,
       offeredBefore: false,
