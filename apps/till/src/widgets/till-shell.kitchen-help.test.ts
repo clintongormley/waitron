@@ -3,7 +3,7 @@ import { page, userEvent } from "vitest/browser";
 import { html, render, type LitElement } from "lit";
 import { keyed } from "lit/directives/keyed.js";
 import { currentHelpMode, setHelpMode } from "@waitron/ui";
-import { cleanupWidgets, mountWidget } from "./test-helpers.js";
+import { cleanupWidgets, mountWidget, openTillMore } from "./test-helpers.js";
 import "./till-shell.js";
 import type { TillShell } from "./till-shell.js";
 import { currentLocale, setLocale } from "../i18n/t.js";
@@ -207,7 +207,8 @@ describe("till-shell's Help switch in the kitchen corner", () => {
   ] as const)("on a %s help does not go off by itself", async (_name, props) => {
     await page.viewport(1280, 844);
     const el = await mounted(props as Partial<TillShell>);
-    expect(switchOf(el)!.closest("[data-floor-bar]")).not.toBeNull();
+    const more = await openTillMore(el);
+    expect(more.contains(switchOf(el))).toBe(true);
     fakeClock();
     await helpOn(el);
     vi.advanceTimersByTime(600_000);
