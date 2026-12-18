@@ -188,6 +188,7 @@ it.each(STARTS)(
     const { el, host, navigate } = await mount({
       [request]: vi.fn().mockRejectedValue({ code: "management_session.proof_required" }),
     });
+    const left = button(el, action).getBoundingClientRect().left;
     await press(el, action);
     await vi.waitFor(() =>
       expect(refusal(el, action)).toBe(codeMessage("management_session.proof_required")),
@@ -199,6 +200,7 @@ it.each(STARTS)(
     );
     for (const other of ["add-passkey", "setup-authenticator", "setup-google"] as const)
       if (other !== action) expect(refusal(el, other), other).toBeUndefined();
+    expect(button(el, action).getBoundingClientRect().left).toBe(left);
     expect(modal(el).open).toBe(false);
     expect(navigate).not.toHaveBeenCalled();
     await expectNoA11yViolations(host);

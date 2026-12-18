@@ -645,6 +645,11 @@ it.each([
     if (refreshed) {
       await edit(el, "accounts");
       expect(pageError(el)).toBeNull();
+    } else {
+      el.shadowRoot!.querySelector("[slot=row-refusal] wt-banner")!.dispatchEvent(
+        new CustomEvent("wt-close"),
+      );
+      await expect.poll(() => pageError(el)).toBeNull();
     }
   },
 );

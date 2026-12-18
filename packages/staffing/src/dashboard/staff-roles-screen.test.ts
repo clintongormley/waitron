@@ -1088,7 +1088,7 @@ describe("the staff roles page", () => {
   });
 
   it("closes the delete question, says why and reads the list again when the delete finds the staff role gone", async () => {
-    let roles = [waiter, runner];
+    let roles = [cook, waiter, runner];
     const request = await mount(
       fakeRequest(() => roles, {
         [`DELETE ${BASE}/role-r`]: () => {
@@ -1101,14 +1101,16 @@ describe("the staff roles page", () => {
         .length;
     await choose("delete-role-r");
     const before = reads();
-    roles = [waiter];
+    roles = [cook, waiter];
     confirmDelete().click();
     await settle();
     expect(request).toHaveBeenCalledWith(`${BASE}/role-r`, "DELETE");
     expect(deleteDialog()).toBeNull();
     expect(reads()).toBe(before + 1);
-    expect(rowKeys()).toEqual(["role-w"]);
+    expect(rowKeys()).toEqual(["role-c", "role-w"]);
     expect(savedLinkRefusal()).toBe(GONE);
+    await choose("delete-role-w");
+    expect(savedLinkRefusal()).toBeUndefined();
   });
 
   it("keeps the delete question open when asked to close while its delete is in flight, then closes it on success", async () => {

@@ -895,6 +895,9 @@ it("retains an action refusal and edited form when read refresh recovers", async
   expect(el.shadowRoot!.querySelector("workforce-attendance-correction-dialog")!.open).toBe(true);
   expect(dialog.error).toBe(refusal);
   expect(el.shadowRoot!.querySelector("[data-action-error], .list-refusal")).toBeNull();
+  dialog.dispatchEvent(new CustomEvent("correction-cancel"));
+  await expect.poll(() => dialog.open).toBe(false);
+  expect(el.shadowRoot!.querySelector("[data-action-error], .list-refusal")).toBeNull();
 });
 it("recovers a lost POST by receipt, closes the editor before a failed refresh and keeps it a read error", async () => {
   let written = false;
@@ -1135,6 +1138,21 @@ it.each([
     }
   },
 );
+it("drops a refused answer when Questions closes", async () => {
+  const { el } = await mount({
+    fetch: async (url, method) => {
+      if (method === "POST") throw { status: 409, code: "attendance.state_changed" };
+      return url.endsWith("/inbox") ? inbox() : hoursView({ selection: { kind: "week" } });
+    },
+  });
+  await ready(el);
+  await answerQuestion(el, "confirm");
+  const questions = () => el.shadowRoot!.querySelector("workforce-attendance-questions");
+  await expect.poll(() => questions()?.error).toBe("The attendance record changed.");
+  await userEvent.keyboard("{Escape}");
+  await expect.poll(questions).toBeNull();
+  expect(el.shadowRoot!.querySelector(".list-refusal")).toBeNull();
+});
 it("shows a refused retry below My hours after closing Questions", async () => {
   let attempts = 0;
   const { el } = await mount({
@@ -1159,7 +1177,9 @@ it("shows a refused retry below My hours after closing Questions", async () => {
     root.querySelector<HTMLElementTagNameMap["wt-banner"]>(".heading + .list-refusal wt-banner");
   await expect.poll(() => refusal()?.message).toBe("The attendance record changed.");
   expect(stripTop()).toBe(before);
-  refusal()!.dispatchEvent(new CustomEvent("wt-close"));
+  el.shadowRoot!.querySelector("workforce-hours-view")!.dispatchEvent(
+    new CustomEvent("hours-select", { detail: { selection: { kind: "month" } } }),
+  );
   await expect.poll(refusal).toBeNull();
 });
 it("month selections retire a held older summary", async () => {

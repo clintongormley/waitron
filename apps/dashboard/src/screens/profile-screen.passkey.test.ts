@@ -166,6 +166,7 @@ it.each([
   "says under Passkeys that the prompt was refused (%s), until the next press",
   async (message, name, code) => {
     const { el, host } = await mount();
+    const left = add(el).getBoundingClientRect().left;
     vi.mocked(navigator.credentials.create).mockRejectedValueOnce(new DOMException(message, name));
     await press(el);
     await vi.waitFor(() => expect(refusal(el)?.textContent?.trim()).toBe(codeMessage(code)));
@@ -174,6 +175,7 @@ it.each([
     expect(refusal(el)!.getBoundingClientRect().bottom).toBeLessThanOrEqual(
       add(el).getBoundingClientRect().top,
     );
+    expect(add(el).getBoundingClientRect().left).toBe(left);
     expect(modalOpen(el)).toBe(false);
     expect(add(el).loading).toBe(false);
     await expectNoA11yViolations(host);

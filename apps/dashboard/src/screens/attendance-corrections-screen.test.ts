@@ -15,6 +15,8 @@ import { hoursView } from "../../test/hours-fixtures.js";
 import { day, item, lookups } from "../../test/manager-day-fixtures.js";
 
 type Screen = LitElement & { request: ReturnType<typeof createRequest>; liveData?: LiveData };
+const dayRefusal = (root: ShadowRoot) =>
+  root.querySelector<HTMLElementTagNameMap["wt-banner"]>("[data-day] h2 + .list-refusal wt-banner");
 let locale: string;
 beforeEach(() => {
   locale = currentLocale();
@@ -421,27 +423,16 @@ describe("dashboard attendance corrections", () => {
     const before = dayHeight();
     m.refuse("attendance.state_changed");
     await click(m.root, "[data-approve]");
-    await expect
-      .poll(
-        () =>
-          m.root.querySelector<HTMLElementTagNameMap["wt-banner"]>(
-            "[data-day] h2 + .list-refusal wt-banner",
-          )?.message,
-      )
-      .toBeTruthy();
+    await expect.poll(() => dayRefusal(m.root)?.message).toBeTruthy();
     expect(dayHeight()).toBe(before);
-    const message = m.root.querySelector<HTMLElementTagNameMap["wt-banner"]>(
-      "[data-day] h2 + .list-refusal wt-banner",
-    )!.message;
+    const message = dayRefusal(m.root)!.message;
     m.liveData!.invalidate([{ type: "time_entries" }]);
     await expect
       .poll(() => m.reads.filter((r) => r.path.includes("/hours?")).length)
       .toBeGreaterThan(1);
-    expect(
-      m.root.querySelector<HTMLElementTagNameMap["wt-banner"]>(
-        "[data-day] h2 + .list-refusal wt-banner",
-      )!.message,
-    ).toBe(message);
+    expect(dayRefusal(m.root)!.message).toBe(message);
+    dayRefusal(m.root)!.dispatchEvent(new CustomEvent("wt-close"));
+    await expect.poll(() => dayRefusal(m.root)).toBeNull();
   });
   it("a lost POST checks its command receipt before any retry and never sends automatically", async () => {
     const m = await mount();
@@ -701,6 +692,19 @@ it("a late successful write from a disconnected screen cannot close the next ope
   ).toBe("New opening");
   expect(m.reads).toHaveLength(count);
 });
+it("keeps a refused proposal in the editor alone", async () => {
+  const m = await mount();
+  await details(m.root);
+  await click(m.root, "[data-edit-day]");
+  const dialog = m.root.querySelector("workforce-attendance-correction-dialog")!;
+  await dialog.updateComplete;
+  await change(dialog.shadowRoot!, "attendanceReason", "The real end");
+  await change(dialog.shadowRoot!, "attendanceTime0", "19:00");
+  m.refuse("correction.not_permitted");
+  await click(dialog.shadowRoot!, "[data-save]");
+  await expect.poll(() => dialog.error).toContain("cannot authorise");
+  expect(dayRefusal(m.root)).toBeNull();
+});
 it("a refused proposal naming reason marks the field and retains the draft for a retry", async () => {
   const m = await mount();
   await details(m.root);
@@ -903,14 +907,7 @@ it.each([
   await details(m.root);
   m.refuse(code);
   await click(m.root, "[data-approve]");
-  await expect
-    .poll(
-      () =>
-        m.root.querySelector<HTMLElementTagNameMap["wt-banner"]>(
-          "[data-day] h2 + .list-refusal wt-banner",
-        )?.message,
-    )
-    .toBe(message);
+  await expect.poll(() => dayRefusal(m.root)?.message).toBe(message);
   expect(m.root.querySelector("[data-day]")!.textContent).toContain("Closed the shop late");
 });
 
@@ -1180,11 +1177,7 @@ it.each(["invalid-json", "after-commit-error"])(
           (m.root.querySelector("[data-edit-day]") as HTMLElement & { disabled: boolean }).disabled,
       )
       .toBe(false);
-    expect(
-      m.root.querySelector<HTMLElementTagNameMap["wt-banner"]>(
-        "[data-day] h2 + .list-refusal wt-banner",
-      ),
-    ).toBeNull();
+    expect(dayRefusal(m.root)).toBeNull();
     expect(m.commands).toHaveLength(1);
   },
 );

@@ -160,6 +160,7 @@ describe("profile-screen copy of your data", () => {
     const refused = held();
     const api = stubApi(() => refused.promise);
     const { el } = await mount(api);
+    const left = button(el).getBoundingClientRect().left;
     const saving = spyOnSaving();
     button(el).click();
     await settle(el);
@@ -178,6 +179,7 @@ describe("profile-screen copy of your data", () => {
     expect(line.getBoundingClientRect().bottom).toBeLessThanOrEqual(
       button(el).getBoundingClientRect().top,
     );
+    expect(button(el).getBoundingClientRect().left).toBe(left);
     expect(line.getAttribute("role")).toBe("alert");
     expect(button(el).disabled).toBe(false);
     expect(button(el).loading).toBe(false);

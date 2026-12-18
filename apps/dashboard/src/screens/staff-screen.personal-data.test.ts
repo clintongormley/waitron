@@ -252,7 +252,9 @@ describe("staff-screen: download their data", () => {
     );
     await press(el, "p1");
 
-    expect(alertLine(el)!.getAttribute("role")).toBe("alert");
+    expect(alertLine(el)!.matches('[slot="toolbar-bottom"] .form-message[role="alert"]')).toBe(
+      true,
+    );
     expect(alertText(el)).toBe(
       "This account no longer has administrator permission to download Ada's data. Signing in as an administrator signs you out here first.",
     );

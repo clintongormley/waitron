@@ -12,6 +12,8 @@ import {
   openDay,
   record,
 } from "../../test/manager-hours-fixtures.js";
+const dayRefusal = (root: ShadowRoot) =>
+  root.querySelector<HTMLElementTagNameMap["wt-banner"]>("[data-day] h2 + .list-refusal wt-banner");
 let locale: string;
 beforeEach(() => {
   locale = currentLocale();
@@ -429,20 +431,10 @@ it("summary recovery clears a read failure while an action refusal survives late
   await expect.poll(() => m.root.querySelector("[data-approve]")).toBeTruthy();
   m.refuse("correction.not_permitted");
   await click(m.root, "[data-approve]");
-  await expect
-    .poll(() =>
-      m.root.querySelector<HTMLElementTagNameMap["wt-banner"]>(
-        "[data-day] h2 + .list-refusal wt-banner",
-      ),
-    )
-    .toBeTruthy();
+  await expect.poll(() => dayRefusal(m.root)).toBeTruthy();
   m.liveData!.invalidate([{ type: "time_entries" }]);
   await click(m.root, "[data-hours-refresh]");
-  expect(
-    m.root.querySelector<HTMLElementTagNameMap["wt-banner"]>(
-      "[data-day] h2 + .list-refusal wt-banner",
-    )!.message,
-  ).toContain("cannot authorise");
+  expect(dayRefusal(m.root)!.message).toContain("cannot authorise");
 });
 
 it("names the Hours page on the editor's back control", async () => {
@@ -498,11 +490,7 @@ it("a lost proposal recovers its receipt, closes the editor and reports a follow
   receipt.resolve({ commandId: m.commands[0]!.commandId, entryIds: ["one"], replayed: true });
   await expect.poll(() => editor.open).toBe(false);
   await expect.poll(() => m.root.querySelector("[data-read-error]")).toBeTruthy();
-  expect(
-    m.root.querySelector<HTMLElementTagNameMap["wt-banner"]>(
-      "[data-day] h2 + .list-refusal wt-banner",
-    ),
-  ).toBeNull();
+  expect(dayRefusal(m.root)).toBeNull();
   expect(m.commands).toHaveLength(1);
 });
 
