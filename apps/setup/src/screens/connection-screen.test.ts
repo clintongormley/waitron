@@ -1,5 +1,5 @@
 import { afterEach, expect, describe, it } from "vitest";
-import { cleanupWidgets, mountWidget } from "../widgets/test-helpers.js";
+import { actionRefusal, cleanupWidgets, mountWidget } from "../widgets/test-helpers.js";
 import { setLocale } from "../i18n/t.js";
 import "./connection-screen.js";
 import type { SetupConnectionScreen } from "./connection-screen.js";
@@ -88,7 +88,7 @@ describe("setup-connection-screen", () => {
     expect(q(el, "[data-test=continue]")).toBeNull();
     expect(text(q(el, "h1")!)).toBe("Is this page secure?");
     expect(q(el, "[data-test=trust-help]")).not.toBeNull();
-    expect(text(q(el, ".error")!)).toBe("Setup is unavailable at this address.");
+    expect(text(actionRefusal(el)!)).toBe("Setup is unavailable at this address.");
   });
 
   it("keeps Continue for a failure that is worth retrying", async () => {
@@ -101,11 +101,12 @@ describe("setup-connection-screen", () => {
 
   it("announces a connection error and hides the slot when there is none", async () => {
     const { el } = await mountWidget<SetupConnectionScreen>("setup-connection-screen", {});
-    expect(el.shadowRoot!.querySelector(".error")).toBeNull();
+    expect(actionRefusal(el)).toBeNull();
     const { el: failed } = await mountWidget<SetupConnectionScreen>("setup-connection-screen", {
       errorMessage: "We could not read the server's setup information.",
     });
-    const error = failed.shadowRoot!.querySelector<HTMLElement>(".error")!;
+    const error = actionRefusal(failed)!;
+    expect(error).not.toBeNull();
     expect(error.getAttribute("role")).toBe("alert");
     expect(text(error)).toContain("We could not read the server's setup information.");
   });

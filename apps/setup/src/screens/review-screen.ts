@@ -10,7 +10,6 @@ import {
 import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-form-actions.js";
 import "@waitron/ui/src/components/wt-text-preview.js";
-import { errorStyles } from "../form-styles.js";
 import { modePill } from "../mode-pill.js";
 import { dispatchProvisionRequested, dispatchSetupGoto, dispatchSetupPatch } from "../events.js";
 import type { DeepPartial, Screen } from "../setup-app.js";
@@ -27,7 +26,6 @@ export class SetupReviewScreen extends LitElement {
   static override styles = [
     baseStyles,
     pageTitleStyles,
-    errorStyles,
     css`
       :host {
         display: block;
@@ -279,8 +277,7 @@ export class SetupReviewScreen extends LitElement {
             </div>`
           : nothing
       }
-      ${this.errorMessage === undefined ? nothing : html`<p class="error" role="alert" data-test="error">${this.errorMessage}</p>`}
-      <wt-form-actions>
+      <wt-form-actions .error=${this.errorMessage ?? ""}>
         <wt-button
           slot="cancel"
           variant="ghost"

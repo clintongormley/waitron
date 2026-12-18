@@ -3,7 +3,7 @@ import { customElement, property } from "lit/decorators.js";
 import { baseStyles, pageTitleStyles } from "@waitron/ui";
 import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-form-actions.js";
-import { errorStyles, introStyles } from "../form-styles.js";
+import { introStyles } from "../form-styles.js";
 import { t } from "../i18n/t.js";
 import { LocaleChangeController } from "../i18n/locale-controller.js";
 
@@ -18,7 +18,6 @@ export class SetupConnectionScreen extends LitElement {
   static override styles = [
     baseStyles,
     pageTitleStyles,
-    errorStyles,
     introStyles,
     css`
       :host {
@@ -59,8 +58,7 @@ export class SetupConnectionScreen extends LitElement {
           ? nothing
           : html`<p class="intro" data-test="join-hint">${t("connection.join_hint")}</p>`
       }
-      ${this.errorMessage ? html`<p class="error" role="alert">${this.errorMessage}</p>` : nothing}
-      <wt-form-actions>
+      <wt-form-actions .error=${this.errorMessage ?? ""}>
         <wt-button
           slot="secondary"
           variant="secondary"

@@ -42,6 +42,7 @@ import {
   confirmCheckPage,
   fakeFileRestoreApi,
   RESTORABLE_PREVIEW,
+  actionRefusal,
   plain,
 } from "./widgets/test-helpers.js";
 import { MASTER_KEY_FIELD_WORDS } from "@waitron/recovery-pack/src/i18n/master-key-field.js";
@@ -457,9 +458,7 @@ describe("setup-app", () => {
     await flush(el);
     goto(el, "connection");
     await flush(el);
-    expect(
-      (await screenHost(el, "connection")).shadowRoot!.querySelector("[role=alert]"),
-    ).toBeNull();
+    expect(actionRefusal(await screenHost(el, "connection"))).toBeNull();
   });
 
   it.each([true, false])(
@@ -553,11 +552,15 @@ describe("setup-app", () => {
     host.shadowRoot!.querySelector<HTMLElement>("[data-test=continue]")!.click();
     await flush(el);
     expect(el.shadowRoot!.querySelector("[data-test=screen-mode]")).toBeNull();
-    expect((await screenHost(el, "connection")).shadowRoot!.textContent).toContain(
+    expect(actionRefusal(await screenHost(el, "connection"))?.textContent).toContain(
       "could not reach",
     );
-    getStatus.mockResolvedValue({ environment: "preproduction", needs: ["venue"] });
+    const retry = deferred<SetupStatus>();
+    getStatus.mockReturnValue(retry.promise);
     host.shadowRoot!.querySelector<HTMLElement>("[data-test=continue]")!.click();
+    await flush(el);
+    expect(actionRefusal(await screenHost(el, "connection"))).toBeNull();
+    retry.resolve({ provisioned: false, environment: "preproduction", needs: ["venue"] });
     await flush(el);
     expect(el.shadowRoot!.querySelector("[data-test=screen-mode]")).not.toBeNull();
   });
@@ -571,10 +574,8 @@ describe("setup-app", () => {
     );
     await flush(el);
     const host = await screenHost(el, "connection");
-    const body = host.shadowRoot!.textContent!;
-    expect(host.shadowRoot!.querySelector("[role=alert]")?.textContent).toBe(
-      "Setup is unavailable at this address.",
-    );
+    const body = host.shadowRoot!.textContent! + actionRefusal(host)!.textContent!;
+    expect(actionRefusal(host)?.textContent).toBe("Setup is unavailable at this address.");
     expect(body).not.toContain("could not reach");
     expect(body).not.toContain("power");
     expect(host.shadowRoot!.querySelector("[data-test=continue]")).toBeNull();
@@ -589,7 +590,7 @@ describe("setup-app", () => {
     );
     await flush(el);
     const host = await screenHost(el, "connection");
-    const body = host.shadowRoot!.textContent!;
+    const body = host.shadowRoot!.textContent! + actionRefusal(host)!.textContent!;
     expect(body).toContain("could not reach");
     expect(body).not.toContain("Setup is unavailable at this address.");
     expect(host.shadowRoot!.querySelector("[data-test=continue]")).not.toBeNull();
@@ -609,7 +610,7 @@ describe("setup-app", () => {
     );
     await flush(el);
     const host = await screenHost(el, "connection");
-    expect(host.shadowRoot!.textContent).toContain("Setup is unavailable at this address.");
+    expect(actionRefusal(host)!.textContent).toContain("Setup is unavailable at this address.");
     expect(host.shadowRoot!.querySelector("[data-test=continue]")).toBeNull();
 
     // A check that has not answered yet: the previous outcome no longer applies, and the new one is
@@ -620,6 +621,7 @@ describe("setup-app", () => {
 
     const during = await screenHost(el, "connection");
     expect(during.shadowRoot!.textContent).not.toContain("Setup is unavailable at this address.");
+    expect(actionRefusal(during)).toBeNull();
     expect(during.shadowRoot!.querySelector("[data-test=continue]")).not.toBeNull();
   });
 
@@ -631,7 +633,8 @@ describe("setup-app", () => {
       }),
     );
     await flush(el);
-    const body = (await screenHost(el, "connection")).shadowRoot!.textContent!;
+    const host = await screenHost(el, "connection");
+    const body = host.shadowRoot!.textContent! + actionRefusal(host)!.textContent!;
     expect(body).not.toContain("Setup is unavailable at this address.");
     expect(body).toContain("Request unsuccessful, please try again.");
     expect(body).not.toContain("could not reach");
@@ -1723,7 +1726,7 @@ describe("setup-app", () => {
     await flush(el);
     expect(el.shadowRoot!.querySelector("[data-test=screen-provisioning]")).toBeNull();
     const connection = await screenHost(el, "connection");
-    expect(connection.shadowRoot!.querySelector('[role="alert"]')?.textContent).toBe(
+    expect(actionRefusal(connection)?.textContent).toBe(
       "Setup needs a secure connection to show your master key.",
     );
     expect(connection.shadowRoot!.querySelector("[data-test=trust-help]")).not.toBeNull();
@@ -1834,7 +1837,7 @@ describe("setup-app", () => {
       provisionRequest(el);
       await flush(el);
       expect(el.shadowRoot!.querySelector("[data-test=screen-review]")).not.toBeNull();
-      expect(await screenText(el, "review", "[data-test=error]")).toContain(field);
+      expect(actionRefusal(await screenHost(el, "review"))?.textContent).toContain(field);
     },
   );
 
@@ -1945,7 +1948,7 @@ describe("setup-app", () => {
     provisionRequest(el);
     await flush(el);
     expect(el.shadowRoot!.querySelector("[data-test=screen-review]")).not.toBeNull();
-    expect(await screenText(el, "review", "[data-test=error]")).toBe(
+    expect(actionRefusal(await screenHost(el, "review"))?.textContent).toBe(
       "The box rejected the details (field: mode).",
     );
   });
@@ -1973,7 +1976,7 @@ describe("setup-app", () => {
     provisionRequest(el);
     await flush(el);
     expect(el.shadowRoot!.querySelector("[data-test=screen-review]")).not.toBeNull();
-    expect(await screenText(el, "review", "[data-test=error]")).toBe(
+    expect(actionRefusal(await screenHost(el, "review"))?.textContent).toBe(
       "The box rejected the details.",
     );
   });
@@ -1984,7 +1987,7 @@ describe("setup-app", () => {
     provisionRequest(el);
     await flush(el);
     expect(el.shadowRoot!.querySelector("[data-test=screen-review]")).not.toBeNull();
-    expect(await screenText(el, "review", "[data-test=error]")).toBe(
+    expect(actionRefusal(await screenHost(el, "review"))?.textContent).toBe(
       "The admin email address is invalid.",
     );
   });
@@ -3711,9 +3714,7 @@ describe("connection checks", () => {
     connection.shadowRoot!.querySelector<HTMLElement>("[data-test=join]")!.click();
     await flush(el);
     expect(el.shadowRoot!.querySelector("[data-test=screen-role]")).toBeNull();
-    expect(
-      (await screenHost(el, "connection")).shadowRoot!.querySelector("[role=alert]"),
-    ).not.toBeNull();
+    expect(actionRefusal(await screenHost(el, "connection"))).not.toBeNull();
   });
 
   it("ignores a boot read that answers after a newer check already succeeded", async () => {
@@ -6292,7 +6293,7 @@ describe("the wizard's language", () => {
     const el = await mountWithBrowserLanguages(["fr-FR", "es-MX"], unreachable());
     expect(document.documentElement.lang).toBe("es-ES");
     expect(document.title).toBe("Waitron — configura tu servidor");
-    expect(await screenText(el, "connection", "[role=alert]")).toBe(
+    expect(actionRefusal(await screenHost(el, "connection"))?.textContent).toBe(
       "No hemos podido contactar con el servidor.",
     );
   });
@@ -6317,11 +6318,13 @@ describe("the wizard's language", () => {
 
   it("offers the language chooser, and a choice re-words the message already on screen", async () => {
     const el = await mountWithBrowserLanguages(["en-GB"], unreachable());
-    expect(await screenText(el, "connection", "[role=alert]")).toBe("We could not reach the box.");
+    expect(actionRefusal(await screenHost(el, "connection"))?.textContent).toBe(
+      "We could not reach the box.",
+    );
     await choose(el, "es-ES");
     expect(document.documentElement.lang).toBe("es-ES");
     expect(document.title).toBe("Waitron — configura tu servidor");
-    expect(await screenText(el, "connection", "[role=alert]")).toBe(
+    expect(actionRefusal(await screenHost(el, "connection"))?.textContent).toBe(
       "No hemos podido contactar con el servidor.",
     );
   });
@@ -6342,7 +6345,7 @@ describe("the wizard's language", () => {
     provisionRequest(el);
     await flush(el);
     await choose(el, "es-ES");
-    expect(await screenText(el, "review", "[data-test=error]")).toBe(
+    expect(actionRefusal(await screenHost(el, "review"))?.textContent).toBe(
       "El correo del administrador no es válido.",
     );
   });
