@@ -30,6 +30,8 @@ Device profiles, Printers, Departments and zones, Periods, Products, placed set 
 Structure, and Units have row links. Open in Menus and Set menus and Edit on product and variant rows are links too. Edit links also open devices, device profiles, card readers, periods, departments and zones.
 A unit’s Edit and Products windows each have an address. Card readers links directly to Card
 providers. Edit and the swatch link to the editor for a saved section in Menu Structure.
+In Menu Structure you can drag a variant’s Edit product link to another tab. Inside an included
+menu you can also drag Edit product and set menu links. Rows with a grip keep their move controls.
 Edit links to the placement editor for a saved included menu. Structure's Edit product and photo
 links open the editor over the same menu. Saved variant rows and Edit link to the small form from
 Products and Menu Structure. Open links to the full variant editor. You can open attached Extra

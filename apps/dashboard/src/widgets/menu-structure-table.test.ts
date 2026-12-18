@@ -203,7 +203,11 @@ it("finds a product's variant by its own name", async () => {
 });
 
 it("filters unavailable variants by their own availability and keeps their product visible", async () => {
-  const el = await mount({ products: [burgerWithVariants()] });
+  const el = await mount({
+    products: [burgerWithVariants()],
+    reordering: true,
+    productEditHref: (id) => `/menus/menu/menu-lunch/view/structure/edit-product/${id}`,
+  });
   expect(notesOf(el, "m-burger")).toEqual(["2 variants · 1 unavailable"]);
   const availability = inTable(el, 'wt-combobox[data-filter="available"]')!;
   await chooseOption(availability, "no");
@@ -215,6 +219,9 @@ it("filters unavailable variants by their own availability and keeps their produ
     t("product.unavailable_badge"),
   );
   expect(menuItems(el, key)).toEqual([`edit-product-${key}`]);
+  const link = item(el, `edit-product-${key}`);
+  expect(link.getAttribute("href")).toMatch(/\/edit-product\/p-burger$/);
+  expect(link.draggable).toBe(true);
 });
 
 it("shows only the variant whose price is set on this menu", async () => {
@@ -800,6 +807,48 @@ it("offers Remove for a set menu and removes that placement", async () => {
   expect(remove.textContent!.trim()).toBe(t("menus.remove_selected_confirm"));
   remove.click();
   expect(removes).toEqual([{ path: [], memberId: "m-daily" }]);
+});
+
+it("drags Daily’s link inside Wines without opening it", async () => {
+  await page.viewport(1024, 600);
+  const el = await mount({
+    menus: [{ id: "daily", name: "Daily menu", active: true, kind: "set_menu", setPrice: "14.00" }],
+    nodes: [
+      {
+        ...wines(),
+        children: [{ memberId: "m-daily", ref: { kind: "set_menu", menuId: "daily" } }],
+      },
+    ],
+    reordering: true,
+  });
+  await toggle(el, "included-wine");
+  const grip = '[part~="drag-grip"]';
+  expect(row(el, "included-wine")!.querySelector(grip)).toBeTruthy();
+  const daily = row(el, "included-wine/m-daily")!;
+  expect(daily.querySelector(grip)).toBeNull();
+  const link = daily.querySelector<HTMLAnchorElement>("a.row-activate")!;
+  expect(
+    [...daily.querySelectorAll<HTMLAnchorElement>("a[href]")].filter((a) => a.tabIndex >= 0),
+  ).toEqual([link]);
+  const opens = listen(el, "wt-set-menu-open");
+  const moves = ["wt-member-move", "wt-member-move-into", "wt-members-drop"].map((name) =>
+    listen(el, name),
+  );
+  let url: string | undefined;
+  link.addEventListener("dragstart", (event) => {
+    url = event.dataTransfer?.getData("text/uri-list");
+  });
+  const move = (distance: number) =>
+    userEvent.dragAndDrop(link, link, {
+      sourcePosition: { x: 8, y: 12 },
+      targetPosition: { x: 8 + distance, y: 12 },
+    });
+  await move(24);
+  expect(url).toBe(new URL("/set-menus/menu/daily", location.origin).href);
+  expect(opens).toEqual([]);
+  expect(moves.flat()).toEqual([]);
+  await move(2);
+  expect(opens).toEqual([{ menuId: "daily" }]);
 });
 
 it("gives a set menu one focusable link and opens it once from the Price cell", async () => {
@@ -3442,6 +3491,9 @@ describe("a product row's availability and Edit product", () => {
   it("shows Unavailable and only Edit product for an included menu's unavailable dish", async () => {
     const el = await mount({
       nodes: [...lunchNodes(), wines()],
+      reordering: true,
+      editProductsInPlace: true,
+      productEditHref: (id) => `/menus/menu/menu-lunch/view/structure/edit-product/${id}`,
       products: products.map((item) =>
         item.id === "p-lager" ? { ...item, available: false } : item,
       ),
@@ -3455,7 +3507,14 @@ describe("a product row's availability and Edit product", () => {
     expect(badge(el, key)?.textContent).toBe(t("product.unavailable_badge"));
     expect(menuItems(el, key)).toEqual([`edit-product-${key}`]);
     const edits = listen(el, "wt-edit-product");
-    item(el, `edit-product-${key}`).click();
+    inTable<HTMLElementTagNameMap["wt-row-actions"]>(el, `[data-test="actions-${key}"]`)!.show();
+    const link = item(el, `edit-product-${key}`);
+    expect(link.getAttribute("href")).toMatch(/\/edit-product\/p-lager$/);
+    expect(link.draggable).toBe(true);
+    await userEvent.dragAndDrop(link, link, {
+      sourcePosition: { x: 8, y: 12 },
+      targetPosition: { x: 10, y: 12 },
+    });
     expect(edits).toEqual([{ productId: "p-lager", path: ["included-wine", "wine-lager"] }]);
   });
 
@@ -3526,6 +3585,7 @@ describe("a product row's availability and Edit product", () => {
     inTable<HTMLElementTagNameMap["wt-row-actions"]>(el, '[data-test="actions-m-burger"]')!.show();
     const link = item(el, "edit-product-m-burger");
     expect(link.getAttribute("href")).toBe(destination);
+    expect(link.draggable).toBe(false);
     const { left, top, width, height } = link.getBoundingClientRect();
     const frame = window.frameElement!.getBoundingClientRect();
     const scale = frame.width / innerWidth;

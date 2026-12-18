@@ -1518,6 +1518,7 @@ export class MenuStructureTable extends LitElement {
           id: productId,
           href: this.productEditHref?.(productId),
           inPlace: this.editProductsInPlace,
+          draggable: row.readOnly,
           busy: this.busy,
           label: t("product.edit"),
           open: () => this.#send("wt-edit-product", { productId, path: row.path }),
@@ -1690,7 +1691,7 @@ export class MenuStructureTable extends LitElement {
           row.kind === "member" && row.node.ref.kind === "set_menu"
             ? setMenuAddress(row.node.ref.menuId)
             : null}
-        .rowLinkDraggable=${false}
+        .rowLinkDraggable=${(row: TableRow) => row.kind === "member" && row.readOnly}
         .rowClickLabel=${(row: TableRow) => `${t("menus.open")}: ${row.name}`}
         .rowToggleParts=${(row: TableRow) => (row.kind === "root" ? "structure-root-toggle" : "")}
         .rowToggleLabel=${(row: TableRow, expanded: boolean) =>
