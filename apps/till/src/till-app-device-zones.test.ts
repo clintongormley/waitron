@@ -1708,7 +1708,7 @@ it("a save refusal naming a field is shown beside that field", async () => {
     .toBe(startError.id);
   expect(dialog.shadowRoot!.querySelector("wt-form-actions")!.error).toBe("");
 });
-it("opens Equipment from Counter More and device zones from its chooser", async () => {
+it("opens Equipment from Counter More and device zones from This device", async () => {
   const { el } = await mount(selection(["bar", "room"], "bar"));
   const menu = shell(el).shadowRoot!.querySelector<HTMLElementTagNameMap["wt-row-actions"]>(
     'wt-row-actions[data-test="more-menu"]',
@@ -1723,8 +1723,8 @@ it("opens Equipment from Counter More and device zones from its chooser", async 
   );
   expect(menuOpen(menu)).toBe(false);
   await userEvent.keyboard("{Escape}");
-  await openZoneChooser(el);
-  await page.getByRole("menuitem", { name: "Choose zones for this device", exact: true }).click();
+  await openTillMore(shell(el), "phone");
+  await page.getByRole("button", { name: "Choose zones for this device", exact: true }).click();
   await vi.waitFor(() =>
     expect(el.shadowRoot!.querySelector("till-device-zones-dialog")).not.toBeNull(),
   );
@@ -3184,11 +3184,13 @@ describe("a handheld's zones", () => {
         await all.click();
         expect(zoneChooser(el)?.label).toBe("All zones");
         await expect.poll(() => location.pathname).toBe("/app/tabs/floor/zone/garden");
-        await openZoneChooser(el);
-        const layout = page.getByRole("menuitem", { name: /^Room layout/ });
+        await openTillMore(shell(el));
+        const layout = page.getByRole("button", { name: /^Room layout/ });
         expect(layout.query()).toBeNull();
-        await page.getByRole("menuitemradio", { name: "Room", exact: true }).click();
+        await userEvent.keyboard("{Escape}");
         await openZoneChooser(el);
+        await page.getByRole("menuitemradio", { name: "Room", exact: true }).click();
+        await openTillMore(shell(el));
         await expect.element(layout).toBeVisible();
       } finally {
         await resetPage();

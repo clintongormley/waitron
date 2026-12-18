@@ -1,3 +1,4 @@
+import { zone as floorZone } from "../test/party-app-fixture.js";
 import type { TillKitchenScreens } from "./screens/till-kitchen-screens.js";
 import { liveReadFixture } from "../test/live-connection.js";
 import { receiptLine, appRefusal, appRefusals, pressOrder } from "../test/order-refusal.js";
@@ -369,6 +370,7 @@ describe("the POS presentation", () => {
         {
           getTill: vi.fn().mockResolvedValue({ ...till, formFactor: "pos" }),
           getDeviceZones,
+          listZones: vi.fn().mockResolvedValue([{ ...floorZone, id: "look-zone" }]),
         },
         { smallScreen },
       );
@@ -402,7 +404,7 @@ describe("the POS presentation", () => {
     },
   );
 
-  it("lists a station allowed by the live till profile in the zone chooser", async () => {
+  it("lists a station allowed by the live till profile in More", async () => {
     const { el } = await mountApp({
       getDeviceIdentity: vi.fn().mockResolvedValue({
         deviceId: "till-dev",
@@ -417,9 +419,8 @@ describe("the POS presentation", () => {
       }),
     });
     await toCounter(el);
-    const chooser = shell(el)!.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-row-actions"]>(
-      "[data-floor-zone-chooser]",
-    )!;
+    const chooser =
+      shell(el)!.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-row-actions"]>(".floor-menu")!;
     await chooser.updateComplete;
     await userEvent.click(chooser.shadowRoot!.querySelector("button")!);
     expect(

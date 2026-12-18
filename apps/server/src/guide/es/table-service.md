@@ -900,7 +900,7 @@ los platos sin enviar antes de cobrar de nuevo.
 
 Toca una mesa en **Mapa** o, entre las tareas de la sala, su fila con **Sin enviar**,
 para volver a tus platos sin enviar. Si la mesa muestra **Sin enviar**, su fila en **Para recoger**
-también los abre, entre las tareas o al elegir su estación en **Para recoger** en el selector de zonas. En una pantalla estrecha, abre **Lista** para ver las tareas.
+también los abre, entre las tareas o al elegir su estación en **Para recoger** en **Más**. En una pantalla estrecha, abre **Lista** para ver las tareas.
 
 Si la mesa está en otra sala, elige esa sala en **Mesas**. En el mapa, un lápiz en la esquina
 indica que hay platos sin enviar. Las mesas unidas comparten un solo lápiz.
@@ -1434,7 +1434,7 @@ En **Mesas**, consulta qué mesas tienen platos listos. Cada sala muestra solo s
 tareas, así que abre el menú de zonas para ver las demás: un punto verde junto al nombre de una sala
 indica que allí hay platos listos. Toca la sala para abrirla.
 
-Para ver los platos listos en varias salas, elige una estación de preparación en el menú de zonas.
+Para ver los platos listos en varias salas, elige una estación de preparación en **Más**.
 Cada fila indica
 la mesa y cuánto tiempo lleva esperando su comida. El tiempo aparece en ámbar al
 alcanzar el aviso de [**Listo sin recoger**](kitchen-service.md#service-lifetime) de la estación.
@@ -1635,7 +1635,7 @@ reserva en ese servicio, la mesa se queda en el plano. Si la reserva es para hoy
 **Mover la reserva** en el aviso, selecciona otra mesa y confirma el cambio. Después puedes
 volver a elegir **Quitar**.
 
-Toca el nombre de la zona y elige **Distribución de {zona}** y **Quitadas** para ver desde qué hora
+Toca **Más** y elige **Distribución de {zona}** y **Quitadas** para ver desde qué hora
 está fuera del plano cada mesa o grupo. Pulsa **Volver a poner** junto a la mesa o al grupo que
 quieras recuperar. Desde el mismo menú puedes añadir una mesa de reserva. Para deshacer los
 cambios de hoy, elige **Volver al plano …** y confirma **Restablecer**.
@@ -1684,7 +1684,7 @@ Para elegir qué zonas muestra este dispositivo, consulta
 
 Un dispositivo muestra todas las zonas que permite su perfil. Si solo atiendes la terraza, las demás
 zonas estorban, así que puedes elegir cuáles muestra este dispositivo y en cuál se abre.
-En **Mesas** o **Mostrador**, toca el nombre de la zona abajo y elige **Elegir zonas para este dispositivo**.
+En **Mesas** o **Mostrador**, abre **Más** y **Este dispositivo** y toca **Elegir zonas para este dispositivo**.
 Marca **Mostrar** en cada zona que quieras, elige la que **Abre primero** y toca **Guardar**.
 Tu elección tiene prioridad sobre la zona inicial del perfil. Si no has elegido ninguna y el perfil
 tampoco, entras en **Mesas** si hay zonas de mesas o en el primer **Mostrador** si solo hay mostradores.

@@ -1,3 +1,4 @@
+import { zone } from "../../test/party-app-fixture.js";
 import { actionSheetPart, endSlide, slidIn } from "@waitron/ui/src/test-helpers.js";
 import { afterEach, expect, it, vi } from "vitest";
 import { commands, page, userEvent } from "vitest/browser";
@@ -136,7 +137,7 @@ it("a long counter menu follows a phone rotation and keeps its last zone reachab
     const popup = menu.shadowRoot!.querySelector<HTMLElement>("[popover]")!;
     await userEvent.click(trigger);
     const last = menu.querySelector<HTMLElement>('[data-floor-counter-zone="zone-19"]')!;
-    await userEvent.keyboard("{End}{ArrowUp}");
+    await userEvent.keyboard("{End}");
     expect(last.matches(":focus")).toBe(true);
     await page.viewport(844, 390);
     await vi.waitFor(() => {
@@ -321,34 +322,30 @@ it("keeps one Floor bar and returns focus to its buttons across resizing", async
     const person = more().querySelector(".floor-operator-name")!;
     expect(person.closest("section")?.querySelector('[data-clock-action="out"]')).not.toBeNull();
     expect(more().querySelector('[data-menu-item="spares"]')).toBeNull();
-    await userEvent.keyboard("{Escape}");
-    await userEvent.click(trigger);
-    const layout = page.getByRole("menuitem", { name: /^Dining room layout/ });
-    await expect.poll(() => layout.query(), { timeout: 1_000 }).not.toBeNull();
-    await userEvent.keyboard("{End}{ArrowUp}");
-    expect(layout.element().matches(":focus")).toBe(true);
+    const layout = page.getByRole("button", { name: /^Dining room layout/ });
+    await expect.element(layout, { timeout: 1000 }).toBeVisible();
+    (layout.element() as HTMLElement).focus();
     await userEvent.keyboard("{Enter}");
-    const back = page.getByRole("menuitem", { name: "Back", exact: true });
+    const back = page.getByRole("button", { name: "Back", exact: true });
     await expect.poll(() => back.query()?.matches(":focus")).toBe(true);
-    await expect
-      .element(page.getByRole("menuitem", { name: "Taken off None" }), { timeout: 1_000 })
-      .toBeDisabled();
+    await expect.element(page.getByRole("button", { name: "Taken off None" })).toBeDisabled();
     await userEvent.keyboard("{Escape}");
-    await userEvent.click(trigger);
-    await expect.element(layout).toBeVisible();
+    await openMore();
+    await expect.element(layout, { timeout: 1000 }).toBeVisible();
     expect(back.query()).toBeNull();
     await layout.click();
     await userEvent.keyboard("{Enter}");
     await expect.poll(() => layout.query()?.matches(":focus")).toBe(true);
     await userEvent.keyboard("{Enter}");
     floor.canChangeToday = false;
-    const diningRoom = page.getByRole("menuitemradio", { name: "Dining room" });
-    await expect.poll(() => diningRoom.query()?.matches(":focus")).toBe(true);
+    await expect
+      .poll(() => more().querySelector('[data-floor-layer-link="you"]')?.matches(":focus"))
+      .toBe(true);
     expect(layout.query()).toBeNull();
     floor.canChangeToday = true;
-    await expect.element(layout, { timeout: 1_000 }).toBeVisible();
+    await expect.element(layout, { timeout: 1000 }).toBeVisible();
     await layout.click();
-    await userEvent.keyboard("{ArrowDown}{Enter}");
+    await userEvent.keyboard("{Tab}{Enter}");
     const zoneMenu = floor.shadowRoot!.querySelector("till-floor-zone-menu")!;
     await vi.waitFor(() =>
       expect(zoneMenu.shadowRoot!.querySelector('[data-dialog="reset"]')).toHaveProperty(
@@ -406,9 +403,11 @@ it("keeps one Floor bar and returns focus to its buttons across resizing", async
     await userEvent.click(zones.shadowRoot!.querySelector("button")!);
     await slidIn(actionSheetPart(zones.shadowRoot!));
     await page.getByRole("menuitemradio", { name: "All zones", exact: true }).click();
+    await openTillMore(el);
+    expect(page.getByRole("button", { name: /^Terrace layout/ }).query()).toBeNull();
+    await userEvent.keyboard("{Escape}");
     await userEvent.click(zones.shadowRoot!.querySelector("button")!);
     await slidIn(actionSheetPart(zones.shadowRoot!));
-    expect(page.getByRole("menuitem", { name: /^Terrace layout/ }).query()).toBeNull();
     await page.getByRole("menuitemradio", { name: "Terrace", exact: true }).click();
     await userEvent.click(zones.shadowRoot!.querySelector("button")!);
     await vi.waitFor(() => expect(zones.shadowRoot!.querySelector(":popover-open")).not.toBeNull());
@@ -574,7 +573,7 @@ it("aligns Counter choices with table zones and opens Shop once from the keyboar
   }
 });
 
-it("walks from the last floor zone to the kitchen action with the arrow key", async () => {
+it("opens a kitchen screen from More with the keyboard", async () => {
   setLocale("en-GB");
   await page.viewport(390, 844);
   try {
@@ -609,7 +608,7 @@ it("walks from the last floor zone to the kitchen action with the arrow key", as
     el.addEventListener("show-expo", opened);
     await userEvent.click(chooser.shadowRoot!.querySelector("button")!);
     const zone = chooser.querySelector<HTMLButtonElement>('[data-floor-zone="room"]')!;
-    const kitchen = chooser.querySelector<HTMLButtonElement>("[data-floor-kitchen-row]")!;
+    expect(chooser.querySelector("[data-floor-kitchen-row]")).toBeNull();
     const nameInset = (row: HTMLButtonElement, name: string) => {
       const label = row.querySelector("wt-menu-row")?.shadowRoot?.querySelector(".label") ?? row;
       const text = Array.from(label.childNodes).find((node) => node.textContent === name)!;
@@ -618,19 +617,19 @@ it("walks from the last floor zone to the kitchen action with the arrow key", as
       return range.getBoundingClientRect().left - row.getBoundingClientRect().left;
     };
     expect(nameInset(zone, "Dining room")).toBe(44);
-    expect(nameInset(kitchen, "Pass")).toBe(44);
     expect(getComputedStyle(zone).borderBlockEndWidth).toBe("1px");
-    const kitchenHeading = chooser.querySelector("[data-menu-heading]")!;
-    expect(getComputedStyle(kitchenHeading).borderBlockEndWidth).toBe("0px");
+    await userEvent.keyboard("{Escape}");
+    const more = await openTillMore(el);
+    const kitchen = more.querySelector<HTMLButtonElement>("[data-floor-kitchen-row]")!;
+    expect(nameInset(kitchen, "Pass")).toBe(44);
+    expect(getComputedStyle(more.querySelector("[data-menu-heading]")!).borderBlockEndWidth).toBe(
+      "0px",
+    );
     expect(getComputedStyle(kitchen).borderBlockEndWidth).toBe("1px");
-    zone.focus();
-    await userEvent.keyboard("{ArrowDown}");
-    expect(
-      chooser.querySelector('[role="menuitem"]:focus wt-menu-row')?.getAttribute("label"),
-    ).toBe("Pass");
+    kitchen.focus();
     await userEvent.keyboard("{Enter}");
     expect(opened).toHaveBeenCalledOnce();
-    expect(menuOpen(chooser)).toBe(false);
+    expect(menuOpen(more)).toBe(false);
   } finally {
     await page.viewport(1280, 900);
   }
@@ -822,10 +821,12 @@ it.each([
     el.style.position = "fixed";
     el.style.inset = "8px";
     el.style.height = "auto";
-    el.append(document.createElement("till-floor-screen"));
+    const room = document.createElement("till-floor-screen");
+    room.zones = [zone, { ...zone, id: "patio", name: "Patio" }];
+    el.append(room);
     const footer = await vi.waitFor(() => {
       const footer = el.shadowRoot!.querySelector<HTMLElement>("[data-floor-bar]");
-      expect(footer).not.toBeNull();
+      expect(footer?.querySelector("[data-floor-zone]")).toBeTruthy();
       return footer!;
     });
     const line = () => {
@@ -868,7 +869,7 @@ it.each([
       expect(getComputedStyle(popup).boxShadow).toBe("none");
       if (width === 390) {
         const lastRow = menu.querySelector<HTMLElement>(
-          selector === ".floor-menu" ? ".logout" : "[data-open-device-zones]",
+          selector === ".floor-menu" ? ".logout" : "[data-floor-zone]:last-child",
         )!;
         expect(lastRow.getBoundingClientRect().width).toBe(sheet.clientWidth);
         expect(sheet.clientWidth).toBe(width - 2);
@@ -901,11 +902,7 @@ it.each([
       expect(trigger.getAttribute("aria-haspopup")).toBe("dialog");
       if (selector === "[data-floor-zone-chooser]") {
         await expect.element(page.elementLocator(sheet)).toHaveAccessibleName("Zones");
-        if (width === 1280) {
-          expect(
-            menu.querySelector("[data-open-device-zones] wt-menu-row")!.getAttribute("label"),
-          ).toBe("Choose zones for this device");
-        }
+        expect(menu.querySelector("[data-open-device-zones]")).toBeNull();
       }
       await page.viewport(width, height + 24);
       await vi.waitFor(() => {

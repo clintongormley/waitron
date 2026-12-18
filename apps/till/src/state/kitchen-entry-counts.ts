@@ -16,7 +16,7 @@ export class KitchenEntryCountRead {
     live: TillLiveConnection | undefined,
   ): void {
     if (
-      !chooser.matches("[data-floor-zone-chooser]") ||
+      !chooser.matches("[data-test=more-menu]") ||
       !chooser.querySelector("[data-floor-kitchen-row]")
     )
       return;

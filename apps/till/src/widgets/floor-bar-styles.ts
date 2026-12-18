@@ -348,10 +348,13 @@ export const floorBarStyles = css`
       [data-floor-all-zones],
       [data-floor-collection-station],
       [data-floor-counter-zone][aria-checked]
-    )[aria-checked="true"]
+    ):is([aria-checked="true"], [aria-pressed="true"])
     [data-row-check] {
     --wt-action-native-icon-color: var(--wt-color-primary);
     color: var(--wt-action-native-icon-color);
+  }
+  [data-floor-collection-station][aria-pressed="false"] > [data-row-check] {
+    visibility: hidden;
   }
   .floor-bar [data-menu-heading] {
     ${menuSheetSectionHeadingStyles}
