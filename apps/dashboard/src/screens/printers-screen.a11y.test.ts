@@ -1,7 +1,7 @@
 import { useLocale } from "../testing/locale-setup.js";
 import { expect, afterEach, describe, it, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
-import { chooseOption as pickOption } from "@waitron/ui/src/test-helpers.js";
+import { chooseOption as pickOption, formMessageOf } from "@waitron/ui/src/test-helpers.js";
 import {
   cleanupWidgets,
   expectNoA11yViolations,
@@ -721,7 +721,12 @@ describe.each(["light", "dark"] as const)("printers-screen a11y (%s theme)", (th
     q(el, "[data-test='repoint-page-printer-a2:10.0.0.63:9100']")!.click();
     await flush(el);
     expect(q(el, "[data-test='repoint-page-printer-a1:10.0.0.62:9100']")).not.toBeNull();
-    expect(q(el, "[data-test='page-printer-error-a2:10.0.0.63:9100']")).not.toBeNull();
+    const footer = el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-form-actions"]>(
+      "[data-test=new-printer-modal] > wt-form-actions[slot=footer]",
+    )!;
+    const refusal = (await formMessageOf(footer))!.textContent;
+    expect(refusal).toContain("HP LaserJet");
+    expect(refusal).toContain(codeMessage("page_printer.not_found"));
     expect(q(el, "[data-test='add-page-printer-a1:10.0.0.64:9100']")).not.toBeNull();
     expect(q(el, "[data-test='page-printer-a1:10.0.0.65:9100']")).not.toBeNull();
     await expectNoA11yViolations(host);
