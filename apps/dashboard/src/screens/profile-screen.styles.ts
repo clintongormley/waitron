@@ -56,13 +56,14 @@ export const profileScreenStyles = css`
     right: 0;
     border-top: 1px solid var(--wt-color-border);
   }
-  .action-row.passkeys-row {
+  .action-row.with-feedback {
     display: grid;
     grid-template-columns: minmax(0, 1fr) auto;
+    row-gap: 0;
   }
-  .passkeys-row .error {
-    grid-column: 1 / -1;
-    margin: 0;
+  .action-row > div:has(> .form-message) {
+    grid-area: 1 / 1 / 2 / -1;
+    --wt-form-message-margin: 0 0 var(--wt-space-3);
   }
   .row {
     display: flex;

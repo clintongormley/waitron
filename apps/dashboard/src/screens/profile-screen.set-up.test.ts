@@ -54,7 +54,7 @@ const STARTED = {
 } as const;
 type Start = keyof typeof STARTED;
 const message = (el: ProfileScreen, action: Start) =>
-  $(el, `[data-test=start-error-${STARTED[action]}]`);
+  $(el, `[data-test=start-error-${STARTED[action]}] .form-message`);
 const refusal = (el: ProfileScreen, action: Start) => message(el, action)?.textContent?.trim();
 async function settle(el: ProfileScreen) {
   for (let i = 0; i < 3; i++) {
@@ -188,17 +188,19 @@ it.each(STARTS)(
     const { el, host, navigate } = await mount({
       [request]: vi.fn().mockRejectedValue({ code: "management_session.proof_required" }),
     });
+    const left = button(el, action).getBoundingClientRect().left;
     await press(el, action);
     await vi.waitFor(() =>
       expect(refusal(el, action)).toBe(codeMessage("management_session.proof_required")),
     );
     const shown = message(el, action)!;
     expect(shown.getAttribute("role")).toBe("alert");
-    expect(shown.getBoundingClientRect().top).toBeGreaterThanOrEqual(
-      button(el, action).getBoundingClientRect().bottom,
+    expect(shown.getBoundingClientRect().bottom).toBeLessThanOrEqual(
+      button(el, action).getBoundingClientRect().top,
     );
     for (const other of ["add-passkey", "setup-authenticator", "setup-google"] as const)
       if (other !== action) expect(refusal(el, other), other).toBeUndefined();
+    expect(button(el, action).getBoundingClientRect().left).toBe(left);
     expect(modal(el).open).toBe(false);
     expect(navigate).not.toHaveBeenCalled();
     await expectNoA11yViolations(host);

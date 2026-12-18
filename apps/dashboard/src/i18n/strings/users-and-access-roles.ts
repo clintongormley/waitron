@@ -156,7 +156,7 @@ export const catalanUsersAndAccessRoles = {
     "No s’ha enviat una altra invitació perquè ja se n’ha demanat una en l’últim minut.",
   "staff.data_copy_busy": "S’està preparant una còpia de les dades de {name}…",
   "staff.data_copy_not_permitted":
-    "Només un administrador pot descarregar les dades d’una altra persona i aquest compte ja no ho permet. Inicia la sessió com a administrador per descarregar les dades de {name}. Primer es tancarà aquesta sessió.",
+    "Aquest compte ja no té permís d’administrador per descarregar les dades de {name}. En iniciar la sessió com a administrador, primer es tancarà la sessió actual.",
   "staff.data_copy_not_found":
     "{name} surt en aquesta llista, però el servidor no en té cap registre. És un error de Waitron. S’ha tornat a carregar la llista.",
   "staff.data_copy_not_found_unreloaded":
@@ -283,7 +283,7 @@ export const valencianUsersAndAccessRoles = {
   "staff.invitation_reset_throttled":
     "S’ha restablit l’accés. Les invitacions ja rebudes han deixat de funcionar. Si no n’arriba cap de nova, comprova la configuració en Correu electrònic i torna a enviar-la al cap d’un minut.",
   "staff.data_copy_not_permitted":
-    "Només un administrador pot descarregar les dades d’una altra persona i este compte ja no ho permet. Inicia la sessió com a administrador per a descarregar les dades de {name}. Primer es tancarà esta sessió.",
+    "Este compte ja no té permís d’administrador per a descarregar les dades de {name}. En iniciar la sessió com a administrador, primer es tancarà la sessió actual.",
   "staff.data_copy_not_found":
     "{name} apareix en esta llista, però el servidor no en té cap registre. És un error de Waitron. S’ha tornat a carregar la llista.",
   "staff.data_copy_not_found_unreloaded":

@@ -23,6 +23,14 @@ export const attendanceCorrectionsStyles = css`
     gap: var(--wt-space-3);
     grid-template-columns: minmax(0, 1fr);
   }
+  [data-day] > h2,
+  [data-day] > .list-refusal {
+    grid-area: 1 / 1;
+  }
+  [data-day] > .list-refusal {
+    align-self: end;
+    transform: translateY(var(--wt-space-3));
+  }
   .selectors {
     grid-template-columns: repeat(auto-fit, minmax(min(100%, var(--wt-form-max-width)), 1fr));
   }
@@ -58,10 +66,6 @@ export const attendanceCorrectionsStyles = css`
     margin: 0;
   }
   li {
-    overflow-wrap: anywhere;
-  }
-  .error {
-    color: var(--wt-color-danger);
     overflow-wrap: anywhere;
   }
   time {

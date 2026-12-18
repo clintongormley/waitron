@@ -2147,7 +2147,7 @@ export const en = {
     "The invitation email is on its way. Check the recipient’s inbox in a few minutes.",
   "staff.data_copy_busy": "Preparing a copy of {name}'s data…",
   "staff.data_copy_not_permitted":
-    "Only an administrator can download another person's data, and this account can no longer do it. Sign in as an administrator to download {name}'s data: this signs you out here first.",
+    "This account no longer has administrator permission to download {name}'s data. Signing in as an administrator signs you out here first.",
   "staff.data_copy_not_found":
     "{name} is on this list, but the box has no record of them. That is a fault in Waitron. The list has been reloaded.",
   "staff.data_copy_not_found_unreloaded":
@@ -7566,7 +7566,7 @@ export const es: Record<StringKey, string> = {
     "La invitación está en camino. Revisa la bandeja de entrada del destinatario en unos minutos.",
   "staff.data_copy_busy": "Preparando una copia de los datos de {name}…",
   "staff.data_copy_not_permitted":
-    "Solo un administrador puede descargar los datos de otra persona, y esta cuenta ya no puede hacerlo. Inicia sesión como administrador para descargar los datos de {name}: antes se cierra tu sesión aquí.",
+    "Esta cuenta ya no tiene permiso de administrador para descargar los datos de {name}. Al iniciar sesión como administrador, se cierra primero tu sesión actual.",
   "staff.data_copy_not_found":
     "{name} aparece en esta lista, pero el servidor no tiene ningún registro suyo. Es un fallo de Waitron. Se ha vuelto a cargar la lista.",
   "staff.data_copy_not_found_unreloaded":

@@ -3,6 +3,8 @@ import { DashboardQueries } from "../api/query-controller.js";
 import { LitElement, css, html, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import {
+  formMessage,
+  formMessageStyles,
   saveFile,
   baseStyles,
   pageTitleStyles,
@@ -44,31 +46,23 @@ export class StaffScreen extends LitElement {
     titleRowStyles,
     dashboardReadNoticeStyles,
     ListRefusalActions.styles,
+    formMessageStyles,
     css`
       :host {
         display: block;
+      }
+      .download-refusal {
+        --wt-form-message-margin: var(--wt-space-1) 0 var(--wt-space-3);
+        padding-block-end: var(--wt-space-3);
       }
       .actions {
         display: flex;
         align-items: center;
         gap: var(--wt-space-3);
       }
-      .error {
-        color: var(--wt-color-danger);
-        margin-top: var(--wt-space-3);
-      }
       .status {
         color: var(--wt-color-text);
         margin-top: var(--wt-space-3);
-      }
-      .download-error {
-        display: flex;
-        flex-wrap: wrap;
-        align-items: center;
-        gap: var(--wt-space-3);
-      }
-      .download-error p {
-        margin: 0;
       }
     `,
   ];
@@ -127,6 +121,9 @@ export class StaffScreen extends LitElement {
     this,
     "dashboard-staff-list",
     () => {
+      this.downloadFailure = null;
+      if (!this.#readErrorShown && !this.editOpen && !this.formOpen && !this.rowAction)
+        this.#showError(null);
       if (this.addressFailure?.retryId === undefined) this.addressFailure = null;
     },
     // The table reports queries on setup and when columns arrive, even without user input.
@@ -167,7 +164,7 @@ export class StaffScreen extends LitElement {
     if (person === undefined) return;
     const download = ++this.#download;
     this.downloadingPerson = person;
-    this.downloadFailure = null;
+    this.#listRefusals.clear();
     try {
       const file = await this.api.downloadPersonalData(person.personId);
       if (this.#download !== download) return;
@@ -175,48 +172,26 @@ export class StaffScreen extends LitElement {
     } catch (error) {
       if (this.#download !== download) return;
       const code = codeOf(error);
-      this.downloadFailure = { code, name: person.displayName, reloaded: false };
-      if (code === "person.not_found" && (await this.#load()) && this.#download === download)
-        this.downloadFailure = { ...this.downloadFailure, reloaded: true };
+      const reloaded = code === "person.not_found" && (await this.#load());
+      if (this.#download === download)
+        this.downloadFailure = { code, name: person.displayName, reloaded };
     } finally {
       if (this.#download === download) this.downloadingPerson = null;
     }
   }
 
-  #renderDownloadLines() {
-    if (this.downloadingPerson !== null)
-      return html`<p class="status" role="status" data-test="download-data-status">
-        ${fill("staff.data_copy_busy", { name: this.downloadingPerson.displayName })}
-      </p>`;
+  #downloadMessage() {
     const failure = this.downloadFailure;
-    if (failure === null) return nothing;
+    if (failure === null) return "";
     // person.not_found: only first setup's import deletes persons, before Users can open.
-    const text =
-      failure.code === "authorization.not_permitted"
-        ? fill("staff.data_copy_not_permitted", { name: failure.name })
-        : failure.code === "person.not_found"
-          ? fill(
-              failure.reloaded
-                ? "staff.data_copy_not_found"
-                : "staff.data_copy_not_found_unreloaded",
-              { name: failure.name },
-            )
-          : codeMessage(failure.code);
-    return html`<div class="error download-error" role="alert" data-test="download-data-error">
-      <p data-test="download-data-error-text">${text}</p>
-      ${
-        failure.code === "authorization.not_permitted"
-          ? html`<wt-button
-              data-test="admin-sign-in"
-              @click=${() =>
-                this.dispatchEvent(
-                  new CustomEvent("admin-sign-in", { bubbles: true, composed: true }),
-                )}
-              >${t("staff.sign_in_as_admin")}</wt-button
-            >`
-          : nothing
-      }
-    </div>`;
+    return failure.code === "authorization.not_permitted"
+      ? fill("staff.data_copy_not_permitted", { name: failure.name })
+      : failure.code === "person.not_found"
+        ? fill(
+            failure.reloaded ? "staff.data_copy_not_found" : "staff.data_copy_not_found_unreloaded",
+            { name: failure.name },
+          )
+        : codeMessage(failure.code);
   }
 
   #showInvitation(
@@ -645,6 +620,7 @@ export class StaffScreen extends LitElement {
         : () => Promise.all([sameReadFailure && retryList(), this.#readAddress(retryAddressId)]);
     const readCopy = readStateCopy(currentLocale());
     const showPageError = !this.editOpen && !this.formOpen && this.rowAction === null;
+    const denied = this.downloadFailure?.code === "authorization.not_permitted";
     const tableReadError = listFailed && (this.#shownQuery === undefined || showPageError);
     const inlineReadError =
       readError !== null && !tableReadError && !(sameReadFailure && retryAddress) && showPageError;
@@ -734,12 +710,35 @@ export class StaffScreen extends LitElement {
               </div>`
             : nothing
         }
+        ${
+          denied
+            ? html`<div
+                slot="toolbar-bottom"
+                class="download-refusal"
+                data-test="download-data-error"
+              >
+                ${formMessage(this.#downloadMessage())}
+                <wt-button
+                  data-test="admin-sign-in"
+                  @click=${() =>
+                    this.dispatchEvent(
+                      new CustomEvent("admin-sign-in", { bubbles: true, composed: true }),
+                    )}
+                  >${t("staff.sign_in_as_admin")}</wt-button
+                >
+              </div>`
+            : nothing
+        }
         ${this.#listRefusals.render(
           addressFailure && !retryAddress && !sameReadFailure
             ? addressFailure.code === "person.not_found"
               ? t("staff.address_unavailable")
               : codeMessage(addressFailure.code)
-            : null,
+            : this.errorKey && !this.#readErrorShown && showPageError
+              ? codeMessage(this.errorKey)
+              : denied
+                ? null
+                : this.#downloadMessage(),
           t("action.close"),
           "row-refusal",
         )}
@@ -759,11 +758,12 @@ export class StaffScreen extends LitElement {
         }
       </dashboard-staff-list>
       ${
-        this.errorKey && !this.#readErrorShown && showPageError
-          ? html`<p class="error" role="alert">${codeMessage(this.errorKey)}</p>`
+        this.downloadingPerson
+          ? html`<p class="status" role="status" data-test="download-data-status">
+              ${fill("staff.data_copy_busy", { name: this.downloadingPerson.displayName })}
+            </p>`
           : nothing
       }
-      ${this.#renderDownloadLines()}
       ${
         this.invitationStatus
           ? html`<p class="status" role="status" data-test="invitation-status">

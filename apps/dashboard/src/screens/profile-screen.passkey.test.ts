@@ -93,7 +93,7 @@ const $ = <T extends HTMLElement = HTMLElement>(el: ProfileScreen, selector: str
   el.shadowRoot!.querySelector<T>(selector);
 const add = (el: ProfileScreen) => $<WtButton>(el, "[data-test=add-passkey]")!;
 const modalOpen = (el: ProfileScreen) => $<HTMLElementTagNameMap["wt-modal"]>(el, "wt-modal")!.open;
-const refusal = (el: ProfileScreen) => $(el, "[data-test=start-error-passkey]");
+const refusal = (el: ProfileScreen) => $(el, "[data-test=start-error-passkey] .form-message");
 async function settle(el: ProfileScreen) {
   for (let i = 0; i < 3; i++) {
     await new Promise((resolve) => setTimeout(resolve, 0));
@@ -166,14 +166,16 @@ it.each([
   "says under Passkeys that the prompt was refused (%s), until the next press",
   async (message, name, code) => {
     const { el, host } = await mount();
+    const left = add(el).getBoundingClientRect().left;
     vi.mocked(navigator.credentials.create).mockRejectedValueOnce(new DOMException(message, name));
     await press(el);
     await vi.waitFor(() => expect(refusal(el)?.textContent?.trim()).toBe(codeMessage(code)));
     expect(refusal(el)!.getAttribute("role")).toBe("alert");
     expect(add(el).closest(".passkeys-row")!.contains(refusal(el))).toBe(true);
-    expect(refusal(el)!.getBoundingClientRect().top).toBeGreaterThanOrEqual(
-      add(el).getBoundingClientRect().bottom,
+    expect(refusal(el)!.getBoundingClientRect().bottom).toBeLessThanOrEqual(
+      add(el).getBoundingClientRect().top,
     );
+    expect(add(el).getBoundingClientRect().left).toBe(left);
     expect(modalOpen(el)).toBe(false);
     expect(add(el).loading).toBe(false);
     await expectNoA11yViolations(host);

@@ -135,11 +135,14 @@ async function sendEvent(el: StaffScreen, personId: string): Promise<void> {
 const statusLine = (el: StaffScreen) =>
   el.shadowRoot!.querySelector<HTMLElement>("[data-test=download-data-status]");
 const alertLine = (el: StaffScreen) =>
-  el.shadowRoot!.querySelector<HTMLElement>("[data-test=download-data-error]");
+  el.shadowRoot!.querySelector<HTMLElement>(
+    '[slot="row-refusal"] wt-banner, [data-test=download-data-error] .form-message',
+  );
 const signIn = (el: StaffScreen) =>
-  alertLine(el)?.querySelector<HTMLElement>("[data-test=admin-sign-in]") ?? null;
+  el.shadowRoot!.querySelector<HTMLElement>("[data-test=admin-sign-in]") ?? null;
 const alertText = (el: StaffScreen) =>
-  alertLine(el)!.querySelector("[data-test=download-data-error-text]")!.textContent!.trim();
+  el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-banner"]>('[slot="row-refusal"] wt-banner')
+    ?.message ?? alertLine(el)!.textContent!.trim();
 
 /** Fills `{name}` without reading `$` patterns, so the expectation cannot share the screen's slip. */
 const named = (key: StringKey, name: string) => t(key).split("{name}").join(name);
@@ -249,11 +252,21 @@ describe("staff-screen: download their data", () => {
     );
     await press(el, "p1");
 
-    expect(alertLine(el)!.getAttribute("role")).toBe("alert");
+    expect(alertLine(el)!.matches('[slot="toolbar-bottom"] .form-message[role="alert"]')).toBe(
+      true,
+    );
     expect(alertText(el)).toBe(
-      "Only an administrator can download another person's data, and this account can no longer do it. Sign in as an administrator to download Ada's data: this signs you out here first.",
+      "This account no longer has administrator permission to download Ada's data. Signing in as an administrator signs you out here first.",
     );
     const button = signIn(el)!;
+    const table = list(el).shadowRoot!.querySelector("wt-data-table")!.shadowRoot!;
+    const line = alertLine(el)!.getBoundingClientRect();
+    const sign = button.getBoundingClientRect();
+    expect([
+      line.top - table.querySelector(".filter-tags")!.getBoundingClientRect().bottom,
+      sign.top - line.bottom,
+      table.querySelector(".table-body")!.getBoundingClientRect().top - sign.bottom,
+    ]).toEqual([16, 12, 12]);
     expect(button.tagName).toBe("WT-BUTTON");
     expect(button.textContent!.trim()).toBe("Sign in as an administrator");
 

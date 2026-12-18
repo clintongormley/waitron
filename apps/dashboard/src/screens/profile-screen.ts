@@ -9,6 +9,8 @@ import {
   bottomMessage,
   draftScopeFor,
   FormFeedback,
+  formMessage,
+  formMessageStyles,
   saveActionState,
   submitOnEnter,
   type DraftScope,
@@ -95,7 +97,7 @@ export class ProfileScreen extends LitElement {
     new ChangeObserver(this, subscribeLocalDay);
   }
 
-  static override styles = [baseStyles, profileScreenStyles];
+  static override styles = [baseStyles, formMessageStyles, profileScreenStyles];
   @property({ attribute: false }) api!: DashboardApi;
   @property({ attribute: false }) venueCountry?: string;
   readonly #queries = new DashboardQueries(
@@ -675,9 +677,9 @@ export class ProfileScreen extends LitElement {
   }
   #startError(action: StartAction) {
     if (this.startError?.action !== action) return nothing;
-    return html`<p class="error" role="alert" data-test=${`start-error-${action}`}>
-      ${linkedCodeMessage(this.startError.code, this.startError.error)}
-    </p>`;
+    return html`<div data-test=${`start-error-${action}`}>
+      ${formMessage(linkedCodeMessage(this.startError.code, this.startError.error))}
+    </div>`;
   }
   #modalHeading(): string {
     switch (this.mode) {
@@ -782,7 +784,7 @@ export class ProfileScreen extends LitElement {
                 </div>`
               : nothing
           }
-          <div class="action-row">
+          <div class="action-row with-feedback">
             <div class="text">
               <span class="labelled"
                 ><span class="field-label">${t("profile.data_copy")}</span
@@ -796,6 +798,7 @@ export class ProfileScreen extends LitElement {
               >
               <span class="field-value">${t("profile.data_copy_hint")}</span>
             </div>
+            ${this.downloadError ? html`<div data-test="download-data-copy-error">${formMessage(this.downloadError)}</div>` : nothing}
             <wt-button
               data-test="download-data-copy"
               class="card-action accent-primary"
@@ -805,13 +808,6 @@ export class ProfileScreen extends LitElement {
               >${this.downloading ? t("profile.data_copy_busy") : t("action.download")}</wt-button
             >
           </div>
-          ${
-            this.downloadError === ""
-              ? nothing
-              : html`<p class="error" role="alert" data-test="download-data-copy-error">
-                  ${this.downloadError}
-                </p>`
-          }
         </div>
       `;
     return html`
@@ -846,11 +842,12 @@ export class ProfileScreen extends LitElement {
             }
           </div>
 
-          <div class="action-row passkeys-row">
+          <div class="action-row with-feedback passkeys-row">
             <div class="text">
               <span class="field-label">${t("profile.passkeys")}</span>
               ${p.passkeys.length === 0 ? html`<span class="field-value">${t("profile.no_passkeys")}</span>` : nothing}
             </div>
+            ${this.#startError("passkey")}
             <wt-button
               data-test="add-passkey"
               class="card-action accent-primary"
@@ -859,7 +856,6 @@ export class ProfileScreen extends LitElement {
               @click=${() => void this.#start("passkey")}
               >${t("staff.add_passkey")}</wt-button
             >
-            ${this.#startError("passkey")}
           </div>
           ${p.passkeys.map((key, index) => {
             const name = passkeyName(key, index);
@@ -891,13 +887,14 @@ export class ProfileScreen extends LitElement {
             </div>`;
           })}
 
-          <div class="action-row">
+          <div class="action-row with-feedback">
             <div class="text">
               <span class="field-label">${t("profile.authenticator")}</span>
               <span class="field-value"
                 >${p.hasTotp ? t("profile.authenticator_enabled") : t("profile.authenticator_hint")}</span
               >
             </div>
+            ${this.#startError("totp")}
             ${
               p.hasTotp
                 ? html`<div class="button-group">
@@ -928,11 +925,10 @@ export class ProfileScreen extends LitElement {
                   >`
             }
           </div>
-          ${this.#startError("totp")}
           ${
             this.googleConfigured || p.hasGoogle
               ? html`
-                  <div class="action-row">
+                  <div class="action-row with-feedback">
                     <div class="text">
                       <span class="field-label">${t("profile.google_login")}</span>
                       <span class="field-value"
@@ -941,6 +937,7 @@ export class ProfileScreen extends LitElement {
                         }</span
                       >
                     </div>
+                    ${this.#startError("google")}
                     ${
                       p.hasGoogle
                         ? html`<wt-button
@@ -962,7 +959,6 @@ export class ProfileScreen extends LitElement {
                           >`
                     }
                   </div>
-                  ${this.#startError("google")}
                 `
               : nothing
           }

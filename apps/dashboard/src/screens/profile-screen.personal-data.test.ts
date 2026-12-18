@@ -61,7 +61,7 @@ async function mount(api: DashboardApi, theme?: "light" | "dark") {
 const button = (el: ProfileScreen) =>
   el.shadowRoot!.querySelector<WtButton>("[data-test=download-data-copy]")!;
 const errorLine = (el: ProfileScreen) =>
-  el.shadowRoot!.querySelector<HTMLElement>("[data-test=download-data-copy-error]");
+  el.shadowRoot!.querySelector<HTMLElement>("[data-test=download-data-copy-error] .form-message");
 const row = (el: ProfileScreen) => button(el).closest(".action-row")!;
 
 async function settle(el: ProfileScreen): Promise<void> {
@@ -156,10 +156,11 @@ describe("profile-screen copy of your data", () => {
     expect(saving.links).toHaveLength(1);
   });
 
-  it("shows a refusal under the row, and never at the foot of an edit dialog", async () => {
+  it("shows a refusal above Download, and never at the foot of an edit dialog", async () => {
     const refused = held();
     const api = stubApi(() => refused.promise);
     const { el } = await mount(api);
+    const left = button(el).getBoundingClientRect().left;
     const saving = spyOnSaving();
     button(el).click();
     await settle(el);
@@ -175,6 +176,10 @@ describe("profile-screen copy of your data", () => {
     await settle(el);
     const line = errorLine(el)!;
     expect(line.textContent!.trim()).toBe(codeMessage("connection.failed"));
+    expect(line.getBoundingClientRect().bottom).toBeLessThanOrEqual(
+      button(el).getBoundingClientRect().top,
+    );
+    expect(button(el).getBoundingClientRect().left).toBe(left);
     expect(line.getAttribute("role")).toBe("alert");
     expect(button(el).disabled).toBe(false);
     expect(button(el).loading).toBe(false);
