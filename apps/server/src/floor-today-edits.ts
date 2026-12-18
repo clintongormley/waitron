@@ -1,3 +1,4 @@
+import { bookingsInWindow } from "./floor-booking-warnings.js";
 import {
   type Transaction,
   diningTables,
@@ -121,19 +122,16 @@ async function refuseBooked(
     })
   ).get(zone.setId);
   if (window === undefined) return;
-  for (const removal of removals) {
-    const bookings = await removal.bookingsOnTables?.(tx, ids, window.fromDate, window.throughDate);
-    const booked = bookings?.find(({ date, time }) => window.includes(date, time));
-    if (booked !== undefined)
-      throw new AppError("table.booked", {
-        tableId: booked.tableId,
-        date: booked.date,
-        time: booked.time,
-        ...(booked.date === civilDateOf(now, (await readVenueClock(tx)).timeZone)
-          ? { moveBookingId: booked.id }
-          : {}),
-      });
-  }
+  const [booked] = await bookingsInWindow(tx, removals, ids, window);
+  if (booked !== undefined)
+    throw new AppError("table.booked", {
+      tableId: booked.tableId,
+      date: booked.date,
+      time: booked.time,
+      ...(booked.date === civilDateOf(now, (await readVenueClock(tx)).timeZone)
+        ? { moveBookingId: booked.id }
+        : {}),
+    });
 }
 
 export async function putBackToday(tx: Transaction, tableId: string): Promise<void> {

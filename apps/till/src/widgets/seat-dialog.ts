@@ -2,6 +2,8 @@ import { LitElement, css, html, nothing, unsafeCSS } from "lit";
 import { live } from "lit/directives/live.js";
 import { customElement, property, state } from "lit/decorators.js";
 import type { FloorSeatBooking } from "@waitron/module";
+import type { SeatBookings } from "../api/floor-api.js";
+import "@waitron/ui/src/components/wt-notice.js";
 import { PARTY_NAME_MAX } from "@waitron/shared";
 import { baseStyles, draftScopeFor, focusFirstInvalid, submitOnEnter } from "@waitron/ui";
 import type { DraftScope, LeaveCoordinator, LeaveReason, WtDialog } from "@waitron/ui";
@@ -16,7 +18,7 @@ import { LANDSCAPE_PHONE } from "./chooser-styles.js";
 import { trackDialog } from "./track-dialog.js";
 import { firstReadNotice, firstReadNoticeStyles } from "./first-read-notice.js";
 import { watchFirstRead, type FirstReadView } from "../state/first-read.js";
-import { t } from "../i18n/t.js";
+import { fill, t } from "../i18n/t.js";
 
 export type SeatConfirmDetail = { guestCount: number; name?: string } | { bookingId: string };
 
@@ -208,7 +210,10 @@ export class TillSeatDialog extends LitElement {
     `,
   ];
 
-  @property({ attribute: false }) booking: FloorSeatBooking | null | undefined = null;
+  @property({ attribute: false }) booking:
+    (FloorSeatBooking & { tableLabel?: string }) | null | undefined = null;
+  @property({ attribute: false }) warnings: SeatBookings["warnings"] = [];
+  @property({ attribute: false }) retryBookings?: () => void;
   @property() tableLabel = "";
   @property() room = "";
   @property({ attribute: false }) seats: number | null = null;
@@ -358,6 +363,7 @@ export class TillSeatDialog extends LitElement {
           <wt-icon name="calendar" size="lg" aria-hidden="true"></wt-icon>
           ${t("seat.booked_for").replace("{time}", () => time)}
         </p>
+        ${this.booking?.tableLabel ? html`<p>${fill(t("seat.assigned_table"), { tableLabel: this.booking.tableLabel })}</p>` : nothing}
         <p class="booking-name">${name}</p>
         <p class="booking-party-size">
           ${t(partySize === 1 ? "seat.booking_guests_one" : "seat.booking_guests_many").replace(
@@ -427,6 +433,8 @@ export class TillSeatDialog extends LitElement {
         ></wt-top-bar>
         ${loading ? this.#loadingFields() : nothing}
         <div class="fields" ?hidden=${loading}>
+          ${!inPad && this.retryBookings ? firstReadNotice({ failed: "seat.bookings_failed" }, this.retryBookings, true) : nothing}
+          ${inPad ? nothing : this.warnings.map((w) => html`<wt-notice duration="0">${fill(t("seat.booking_warning"), w)}</wt-notice>`)}
           ${!inPad && this.booking != null ? this.#bookingCard(this.booking) : nothing}
           ${
             inPad

@@ -532,6 +532,34 @@ async function book(tableId: string, name = "Garcia", time = "13:45"): Promise<s
 const readSeatBooking = (tableId: string) =>
   app.request(`/api/tables/${tableId}/seat-booking`, { headers: { cookie } });
 
+it("names a booking on a live member once and checks the other selected table", async () => {
+  const { a, b, c } = await threeTables();
+  await merge(a, b, "right");
+  const id = await book(a, "Garcia", "21:30");
+  await book(c, "Jones", "20:00");
+  const label = async (tableId: string) =>
+    (await inTx(v, (tx) => tx.select().from(diningTables).where(eq(diningTables.id, tableId))))[0]!
+      .label;
+  const answer = await app.request(`/api/tables/${b}/seat-booking?withTableIds=${c}`, {
+    headers: { cookie },
+  });
+  expect(await answer.json()).toEqual({
+    booking: null,
+    warnings: [
+      { guestName: "Jones", time: "20:00", tableLabel: await label(c) },
+      { guestName: "Garcia", time: "21:30", tableLabel: await label(a) },
+    ],
+  });
+  expect(
+    await inTx(v, (tx) =>
+      tx.select({ tableId: bookings.tableId }).from(bookings).where(eq(bookings.id, id)),
+    ),
+  ).toEqual([{ tableId: a }]);
+  expect(
+    await (await app.request("/api/tables/state", { headers: { cookie } })).text(),
+  ).not.toContain("Garcia");
+});
+
 it("reads private booking details only on opening a free table's seating screen", async () => {
   const { a } = await threeTables();
   const id = await book(a);
@@ -539,11 +567,17 @@ it("reads private booking details only on opening a free table's seating screen"
   expect(answer.status).toBe(200);
   expect(answer.headers.get("Cache-Control")).toBe("no-store");
   expect(await answer.json()).toEqual({
-    id,
-    time: "13:45",
-    name: "Garcia",
-    partySize: 4,
-    note: "Birthday cake",
+    warnings: [],
+    booking: {
+      tableLabel: (
+        await inTx(v, (tx) => tx.select().from(diningTables).where(eq(diningTables.id, a)))
+      )[0]!.label,
+      id,
+      time: "13:45",
+      name: "Garcia",
+      partySize: 4,
+      note: "Birthday cake",
+    },
   });
 
   const floor = await inTx(v, (tx) =>

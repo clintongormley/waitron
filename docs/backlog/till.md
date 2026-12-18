@@ -596,8 +596,8 @@ are built with TILL-REDESIGN-1 and deleted as each lands. They were separate ent
 - **axe-core's `label-content-name-mismatch` fails some floor map tables that draw a job** (A1991's
   review, 2026-12-10): a linked party's first table, whose party label is spoken between its name and
   the job, and a table drawing a full job with its time.
-- **A550. Till booking warnings when changing the layout or seating guests.**
-  [Detail](till.md#a550-till-booking-warnings-when-changing-the-layout-or-seating-guests)
+- **A550. Till booking warnings for layout changes and Join.**
+  [Detail](till.md#a550-till-booking-warnings-for-layout-changes-and-join)
 - **A672. A turned floor plan table narrower than its unturned box stops short of the plan's left or
   top edge.** Kept as built.
   [Detail](till.md#a-turned-floor-plan-table-narrower-than-its-unturned-box-stops-short-of-the-plans-left-or-top-edge)
@@ -2163,11 +2163,11 @@ columns. The kitchen's tabs keep
 the layout's order and hidden columns but not collapse, which the pass's narrow list keeps (slice 9c D9).
 
 
-## A550. Till booking warnings when changing the layout or seating guests
+## A550. Till booking warnings for layout changes and Join
 
-Warn on the till before applying a layout or seating guests. Name the booking's assigned table and
+Warn before Update layout or Reset to plan and after a successful Join. Name the booking's assigned table and
 start time so staff can separate a live join in time. The assigned tables stay in Bookings (owner,
-29 November 2026). [Plan](../superpowers/plans/2026-11-29-till-floor-5h-booking-warnings.md).
+29 November 2026). [Till plan](../superpowers/plans/2026-12-18-a550-till-booking-warnings.md).
 
 ## A803. Bills and tables: one portion per order line, one bill switcher, one picker
 

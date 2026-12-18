@@ -1,7 +1,6 @@
 import { html, nothing } from "lit";
-import type { FloorSeatBooking } from "@waitron/module";
 import type { TillApi } from "../api/client.js";
-import type { FloorZone, TableState } from "../api/floor-api.js";
+import type { FloorZone, SeatBookings, TableState } from "../api/floor-api.js";
 import { seatingCapacity } from "../state/floor-map.js";
 import { groupName, shownName } from "../state/floor-today.js";
 import type { SeatConfirmDetail } from "../widgets/seat-dialog.js";
@@ -11,8 +10,9 @@ export interface FloorSeating {
   table: TableState;
   heading: string;
   withTableIds?: string[];
-  /** The seating choices wait until the private read returns a booking or null. */
-  booking: FloorSeatBooking | null | undefined;
+  booking: SeatBookings["booking"] | undefined;
+  warnings?: SeatBookings["warnings"];
+  failed?: boolean;
 }
 
 export function seatHeading(table: TableState, members: readonly TableState[] | null) {
@@ -20,12 +20,17 @@ export function seatHeading(table: TableState, members: readonly TableState[] | 
   return { heading };
 }
 
-export async function readSeatBooking(api: TillApi | undefined, tableId: string) {
+export async function readSeatBooking(
+  api: TillApi | undefined,
+  { table: { id }, withTableIds }: FloorSeating,
+) {
   try {
-    return (await api?.getSeatBooking(tableId)) ?? null;
+    const data = withTableIds
+      ? await api?.getSeatBooking(id, withTableIds)
+      : await api?.getSeatBooking(id);
+    return data ?? { booking: null, warnings: [] };
   } catch {
-    // A failed optional read still leaves the walk-in form available.
-    return null;
+    return { booking: null, failed: true };
   }
 }
 
@@ -34,12 +39,15 @@ export function floorSeatDialog(
   tables: readonly TableState[],
   zones: readonly FloorZone[],
   confirm: (detail: SeatConfirmDetail, seating: FloorSeating) => void,
+  retry: (seat: FloorSeating) => void,
   cancel: () => void,
 ) {
   if (seating === null) return nothing;
   return html`<till-seat-dialog
     .tableLabel=${seating.heading}
     .booking=${seating.booking}
+    .warnings=${seating.warnings ?? []}
+    .retryBookings=${seating.failed ? () => retry(seating) : undefined}
     .room=${zones.find((zone) => zone.id === seating.table.zoneId)?.name ?? ""}
     .seats=${seatingCapacity(tables, seating.table.id, seating.withTableIds)}
     @seat-confirm=${(event: CustomEvent<SeatConfirmDetail>) => {

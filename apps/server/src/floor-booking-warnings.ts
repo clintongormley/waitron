@@ -74,23 +74,39 @@ export async function floorBookingWarnings(
 
   const warnings: FloorBookingWarning[] = [];
   const ids = [...new Set(changes.flatMap(({ affected }) => [...affected.keys()]))];
-  // All windows cover the same business day, which can span two booking dates.
-  for (const removal of removals) {
-    const bookings = await removal.bookingsOnTables?.(
-      tx,
-      ids,
-      first.window.fromDate,
-      first.window.throughDate,
+  for (const booking of await bookingsForDay(tx, removals, ids, first.window)) {
+    const change = changes.find(
+      ({ affected, window }) =>
+        affected.has(booking.tableId) && window.includes(booking.date, booking.time),
     );
-    for (const booking of bookings ?? []) {
-      const change = changes.find(
-        ({ affected, window }) =>
-          affected.has(booking.tableId) && window.includes(booking.date, booking.time),
-      );
-      const place = change?.affected.get(booking.tableId);
-      if (place !== undefined)
-        warnings.push({ guestName: booking.guestName, time: booking.time, ...place });
-    }
+    const place = change?.affected.get(booking.tableId);
+    if (place !== undefined)
+      warnings.push({ guestName: booking.guestName, time: booking.time, ...place });
   }
   return warnings;
+}
+
+async function bookingsForDay(
+  tx: Transaction,
+  removals: readonly TableRemoval[],
+  ids: readonly string[],
+  window: FloorBookingWindow,
+) {
+  const result = [];
+  for (const removal of removals) {
+    const bookings = await removal.bookingsOnTables?.(tx, ids, window.fromDate, window.throughDate);
+    if (bookings) result.push(...bookings);
+  }
+  return result;
+}
+
+export async function bookingsInWindow(
+  tx: Transaction,
+  removals: readonly TableRemoval[],
+  ids: readonly string[],
+  window: FloorBookingWindow,
+) {
+  return (await bookingsForDay(tx, removals, ids, window)).filter(({ date, time }) =>
+    window.includes(date, time),
+  );
 }

@@ -140,9 +140,9 @@ export class FloorTableDialogs {
       const seating =
         seat === null
           ? { table, ...seatHeading(table, this.#mergeOf(table)), booking: undefined }
-          : { table, ...seat, booking: null };
+          : { table, ...seat, booking: undefined };
       this.options.setSeating(seating);
-      if (seat === null) void this.#readSeatBooking(seating);
+      void this.#readSeatBooking(seating);
       return;
     }
     this.options.emit("open-table", { tableId: table.id, seated: true, ...job });
@@ -151,14 +151,16 @@ export class FloorTableDialogs {
   async #readSeatBooking(seating: FloorSeating): Promise<void> {
     const { host } = this.options;
     const { api, operatorSession } = host;
-    const booking = await readSeatBooking(api, seating.table.id);
+    const zone = this.options.zone().activeKey;
+    const result = await readSeatBooking(api, seating);
     if (
       host.isConnected &&
       this.options.seating() === seating &&
+      this.options.zone().activeKey === zone &&
       host.api === api &&
       host.operatorSession === operatorSession
     )
-      this.options.setSeating({ ...seating, booking });
+      this.options.setSeating({ ...seating, ...result });
   }
 
   #onSeatConfirm(detail: SeatConfirmDetail, seating: FloorSeating): void {
@@ -438,6 +440,11 @@ export class FloorTableDialogs {
       host.tables,
       host.zones,
       (detail, seating) => this.#onSeatConfirm(detail, seating),
+      (seat) => {
+        const pending = { ...seat, booking: undefined, failed: false };
+        this.options.setSeating(pending);
+        void this.#readSeatBooking(pending);
+      },
       () => {
         this.options.setSeating(null);
       },

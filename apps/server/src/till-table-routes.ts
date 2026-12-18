@@ -1,6 +1,14 @@
+import { bookingsInWindow } from "./floor-booking-warnings.js";
+import { seatBookingWindow } from "@waitron/venue-service";
 import { withIssuanceTransaction } from "@waitron/core";
-import { and, eq, isNull } from "drizzle-orm";
-import { diningTables, tableInService, type Transaction, withTransaction } from "@waitron/db";
+import { and, eq, inArray, or, isNull } from "drizzle-orm";
+import {
+  floorZones,
+  diningTables,
+  tableInService,
+  type Transaction,
+  withTransaction,
+} from "@waitron/db";
 import { type PinThrottle, canUseDeviceProfile, authorize } from "@waitron/identity";
 import { readJsonBody, readRawJsonBody } from "@waitron/server-kit";
 import {
@@ -47,6 +55,7 @@ import type { BillEditExpected } from "./order-drafts.js";
 import {
   seatTable,
   holderOf,
+  holdersOf,
   partyRevision,
   setPartyName,
   setPartyGuestCount,
@@ -235,20 +244,60 @@ export function mountTillTableRoutes(
       if (bookingSeating === undefined) return c.json(null);
       const booking = await withTransaction(deps.db, async (tx) => {
         await catchUpFloor(tx);
-        await checkZones(tx, session, [{ tableId: id }]);
-        const [table] = await tx
-          .select({ id: diningTables.id })
+        const others = requireOtherTables(c.req.queries("withTableIds"), id);
+        const selected = [id, ...others];
+        const joins = tx
+          .select({ id: diningTables.mergeId })
           .from(diningTables)
+          .where(inArray(diningTables.id, selected));
+        const tables = await tx
+          .select({
+            id: diningTables.id,
+            label: diningTables.label,
+            zoneId: diningTables.zoneId,
+            departmentId: floorZones.departmentId,
+          })
+          .from(diningTables)
+          .innerJoin(floorZones, eq(floorZones.id, diningTables.zoneId))
           .where(
             and(
-              eq(diningTables.id, id),
+              or(inArray(diningTables.id, selected), inArray(diningTables.mergeId, joins)),
               tableInService(diningTables.id),
               eq(diningTables.takenOff, false),
               isNull(diningTables.needsClearingSince),
             ),
           );
-        if (table === undefined || (await holderOf(tx, id)) !== null) return null;
-        return bookingSeating.read(tx, deps.clock.now().instant, id);
+        const labels = new Map(tables.map((t) => [t.id, t.label]));
+        const ids = [...labels.keys()];
+        await checkZones(
+          tx,
+          session,
+          [...new Set([...selected, ...ids])].map((tableId) => ({ tableId })),
+        );
+        const first = tables[0];
+        if (
+          !first ||
+          selected.some((key) => !labels.has(key)) ||
+          tables.some((t) => t.zoneId !== first.zoneId) ||
+          (await holdersOf(tx, ids)).size
+        )
+          return null;
+        const now = deps.clock.now().instant;
+        const card = others.length ? null : await bookingSeating.read(tx, now, id);
+        const window = await seatBookingWindow(tx, first.departmentId, now);
+        const rows = window
+          ? await bookingsInWindow(tx, deps.tableRemovals ?? [], ids, window)
+          : [];
+        const warnings = rows
+          .filter((row) => row.id !== card?.id)
+          .map(({ tableId, time, guestName }) => ({
+            tableLabel: labels.get(tableId)!,
+            time,
+            guestName,
+          }));
+        return card || warnings.length
+          ? { booking: card && { ...card, tableLabel: labels.get(id)! }, warnings }
+          : null;
       });
       return c.json(booking);
     });

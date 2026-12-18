@@ -1501,6 +1501,11 @@ Toca una mesa libre para sentar a un grupo. Cuando la pantalla muestre una reser
 de llegada para abrir el pedido con el nombre y el número de comensales de la reserva. También
 puedes sentar a un grupo sin reserva debajo de la tarjeta. La reserva sigue asignada a la mesa.
 
+Antes de sentar a un grupo, comprueba las horas de las reservas encima del número de comensales.
+Si las mesas 4 y 6 están unidas y García ha reservado la mesa 4, el aviso indica la mesa 4
+para que sepas cuál separar. Si no se cargan las reservas, puedes volver a intentarlo o sentar
+a un grupo sin reserva.
+
 Si la mesa sigue ocupada a la hora de la reserva, la lista de tareas muestra la mesa y **Reserva a las**
 con la hora de la reserva durante 30 minutos como máximo. Toca **Mover la reserva**. Busca la
 hora de la reserva junto a las mesas con una reserva pendiente o para más tarde ese día. La fila
