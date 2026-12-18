@@ -68,7 +68,7 @@ it("sets the title in bold 15, after the icon drawn 22 wide in the danger colour
   expect(drawn.right).toBeLessThan(words.left);
 });
 
-it("uses the chosen title size for the words and the icon's alignment", async () => {
+it("sets the font size of both the title and the icon to the chosen size", async () => {
   const { title, icon } = await mountPanel(true);
   host!.style.setProperty("--wt-danger-title-size", "20px");
   expect(getComputedStyle(title).fontSize).toBe("20px");

@@ -35,3 +35,9 @@ connection. Keep the words, actions and floating refusal text unchanged.
   1024, English and Spanish, both themes. Post READY FOR LANE P. Wait for Lane P to pass these pictures and for green CI before merging. The PR’s Design rule change line gives Lane P the 16 px till heading and unchanged Dashboard default for DESIGN.md.
 
 Estimate 20 production lines changed and 25 test lines. One pull request.
+
+## Watcher changes, 18 December 2026 at 00:58
+
+This replaces the standalone fixture step above. Remove the two standalone size checks.
+Check 16 px in the app on Counter refresh and the connection banner. Beside the shared
+15 px default test, check a custom size on the title and icon.

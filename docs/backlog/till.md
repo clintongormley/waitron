@@ -698,6 +698,10 @@ A1988 spec. The owner's box may predate #5953 and other A1988 PRs, so check each
 
 ## Decisions and deliberate limits
 
+- **Till panel headings (A1975, watcher, 17 December 2026 at 22:25).** Use one
+  [16 px heading](../superpowers/plans/2026-12-18-a1975-panel-heading.md) across the till’s
+  failed-load and connection panels.
+
 - **Floor jobs (A1975, owner, 9 December 2026 at 21:50).** “No, keep how long ago.”
   An age over an hour still reads “21 h 7 min ago”. Late, Forgotten and Check the table
   read “21 h 7 min” (A1974).
