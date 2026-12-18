@@ -659,13 +659,16 @@ export class TillSettlementDocumentDialog extends TillTicketView {
             </p>`
           : nothing
       }
-      ${this.#deliveryControls()}
-      ${
-        this.paymentSlip === undefined
-          ? nothing
-          : html`<div class="payment-slip">${paymentSlipButton(this.paymentSlip)}</div>`
-      }
-      ${this.renderDrawer("md")} ${this.#closingLine()}
+      <div>
+        ${this.#deliveryControls()}
+        ${
+          this.paymentSlip === undefined
+            ? nothing
+            : html`<div class="payment-slip">${paymentSlipButton(this.paymentSlip)}</div>`
+        }
+        ${this.renderDrawer("md")}
+      </div>
+      ${this.#closingLine()}
       ${
         this.captureMessage
           ? html`<div class="settlement-footer" slot="footer">
