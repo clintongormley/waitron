@@ -220,7 +220,7 @@ retroceso para volver a la misma zona. Si el borde de una fila se difumina, desl
 para ver más estaciones o columnas. Si usas el teclado, busca la estación con las
 flechas y pulsa Intro o la barra espaciadora para abrirla.
 
-Si en una estación hay platos en espera o en preparación, el selector muestra cuántos están
+Si en una estación hay platos en espera o en preparación, **Más** muestra cuántos están
 **en cocina**.
 
 La pantalla de estación muestra una tarjeta por cada grupo de platos que envió una mesa, y una por
@@ -325,11 +325,11 @@ venta. [Haz que una estación espere al pase](kitchen-service.md#station-waits)
 
 ## Trabaja en el pase {#pass-screen}
 
-En **Mesas** o **Mostrador**, abre el selector de zonas y elige **Pase** o **Pantalla de pase** en
+En **Mesas** o **Mostrador**, abre **Más** y elige **Pase** o **Pantalla de pase** en
 **Pantallas de cocina**. Desplázate hacia abajo para ver las columnas o toca **Columnas** para
 elegir cuáles se muestran. Usa el botón de retroceso para volver a la zona que dejaste.
 
-Si hay platos listos para salir del pase, el selector muestra cuántos quedan **por sacar**.
+Si hay platos listos para salir del pase, **Más** muestra cuántos quedan **por sacar**.
 
 El pase muestra una tarjeta por cada grupo de platos que envía una mesa, en todas sus cuentas, y una
 por cada pedido de mostrador. Al principio muestra las columnas **Por marchar**, **En curso** y

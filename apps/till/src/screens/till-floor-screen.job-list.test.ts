@@ -321,7 +321,10 @@ it("collects and undoes across rooms from the Bar station", async () => {
   const markServed = vi.fn().mockResolvedValue({ revision: 4 });
   const unmarkServed = vi.fn().mockResolvedValue({ revision: 5 });
   const { el } = await mountWidget<TillFloorScreen>("till-floor-screen", {
-    zones: [zone, { ...zone, id: "z2", name: "Terrace", displayOrder: 1 }],
+    zones: [
+      { ...zone, hasPlan: true },
+      { ...zone, id: "z2", name: "Terrace", displayOrder: 1 },
+    ],
     tables: [
       seated({ signals: [ready] }),
       seated(
@@ -360,7 +363,7 @@ it("collects and undoes across rooms from the Bar station", async () => {
       ),
     ],
     useFloorFooter: true,
-    allZones: true,
+    canChangeToday: true,
     wideFloor: true,
     tablesAnswered: true,
     counterReady: [{ id: "counter", name: "Counter", count: 1, words: "1 order ready" }],
@@ -373,9 +376,18 @@ it("collects and undoes across rooms from the Bar station", async () => {
     activeScreen: "floor",
   });
   shell.append(el);
+  const layout = page.getByRole("button", { name: /Comedor layout/ });
   await openTillMore(shell);
+  await expect.element(layout, { timeout: 1000 }).toBeVisible();
   await page.getByRole("button", { name: /Bar.*Collect/i }).click();
   await el.updateComplete;
+  const more = await openTillMore(shell);
+  expect(layout.query()).toBeNull();
+  expect(more.querySelector("[data-floor-collection-station]")).toHaveAttribute(
+    "aria-current",
+    "true",
+  );
+  await userEvent.keyboard("{Escape}");
   const barJobs = el.shadowRoot!.querySelector(".station-collection")!;
   expect(
     [...barJobs.querySelectorAll<HTMLElement>("[data-job-table]")].map(

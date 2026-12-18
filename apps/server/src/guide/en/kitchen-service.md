@@ -196,7 +196,7 @@ back button to return to the same zone. Swipe a row with a faded edge sideways t
 or columns. With a keyboard, use the arrows to find the station and
 press Enter or Space to open it.
 
-When a station has dishes waiting or being prepared, the chooser shows how many are **cooking**.
+When a station has dishes waiting or being prepared, **More** shows how many are **cooking**.
 
 The station screen shows a card for each group of dishes a table sent, and one for each counter
 order. Look for the table’s short name or **Counter** at the top. The order number is below it.
@@ -289,11 +289,11 @@ switch applies to tickets and the till’s Station screen.
 
 ## Work the pass {#pass-screen}
 
-On **Tables** or **Counter**, open the zone chooser and pick **Pass** or **Pass display** under
+On **Tables** or **Counter**, open **More** and pick **Pass** or **Pass display** under
 **Kitchen screens**. Scroll down to see the columns, or tap **Columns** to change which ones you
 see. Use the back button to return to the zone you left.
 
-When dishes are ready to leave the pass, the chooser shows how many are **to send out**.
+When dishes are ready to leave the pass, **More** shows how many are **to send out**.
 
 The pass shows a card for each group of dishes a table sends, across all of its bills, and one for
 each counter order. At first it shows the columns **To fire**, **In progress** and **Ready**, and a
