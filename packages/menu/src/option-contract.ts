@@ -1,6 +1,5 @@
 import { AppError, isUuid, newRowId } from "@waitron/shared";
 import type { OptionLabel, OptionList, OptionSelection } from "@waitron/shared";
-import { effectiveDefaultLabelId } from "./option-default.js";
 import { contractInput } from "./contract-input.js";
 import "./errors.js";
 
@@ -67,7 +66,7 @@ export function parseOptionListInput(
   const defaultLabelId =
     row.defaultLabelId == null ? null : id(row.defaultLabelId, "defaultLabelId");
   if (defaultLabelId !== null && !seen.has(defaultLabelId)) invalid("defaultLabelId");
-  return { ...list, defaultLabelId: effectiveDefaultLabelId(labels, defaultLabelId), labels };
+  return { ...list, defaultLabelId, labels };
 }
 
 /**

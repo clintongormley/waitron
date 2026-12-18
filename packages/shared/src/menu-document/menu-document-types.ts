@@ -134,11 +134,7 @@ export type LiveExtraItem = FrozenExtraItem & { available: boolean };
 export type LiveOptionsList = Omit<OfferedOptionsList, "labels" | "defaultLabelId"> & {
   /** Every label, each with its current availability. */
   labels: OptionLabel[];
-  /**
-   * An available label, or null only when no label is available now: `effectiveDefaultLabelId`
-   * applied to `publishedDefaultLabelId`, by `applyLiveFields` and again by the till's
-   * `withUnavailable` whenever it applies a newer unavailable set.
-   */
+  /** The published preference while available, otherwise null. */
   defaultLabelId: string | null;
   /** The default the version published, whether or not it is available now. */
   publishedDefaultLabelId: string | null;

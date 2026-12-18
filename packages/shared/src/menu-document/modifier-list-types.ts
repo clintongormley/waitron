@@ -24,7 +24,7 @@ export interface OptionList {
   name: string;
   customerName: Record<string, string> | null;
   kitchenName: string | null;
-  /** A label of THIS list, preselected when the list is asked; null when nothing is preselected. */
+  /** The saved preference survives a sell-out. Null means no preference. */
   defaultLabelId: string | null;
   active: boolean;
   /** Presentation order: the caller writes each label's `sort` from its position here. */

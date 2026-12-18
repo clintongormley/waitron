@@ -16,7 +16,6 @@ import {
 } from "./option-contract.js";
 import type { OptionListDependants, OptionListRow } from "@waitron/shared";
 import { readContentLanguages } from "./content-languages.js";
-import { effectiveDefaultLabelId } from "./option-default.js";
 import {
   mergeOptionalTranslations,
   validateOptionalTranslations,
@@ -255,14 +254,6 @@ export async function updateOptionList(
   const optionListId = callerListId.toLowerCase();
   const stored = await getOptionList(tx, optionListId);
   const input = parseOptionListInput(value, stored.labels);
-  if (
-    (stored.defaultLabelId === null ||
-      input.labels.some((label) => label.id === stored.defaultLabelId)) &&
-    (input.defaultLabelId === effectiveDefaultLabelId(input.labels, stored.defaultLabelId) ||
-      input.defaultLabelId === effectiveDefaultLabelId(stored.labels, stored.defaultLabelId))
-  ) {
-    input.defaultLabelId = stored.defaultLabelId;
-  }
   normalizeNames(input, value, await readContentLanguages(tx, fallbackLanguage), stored);
   await tx.update(optionLists).set(listValues(input)).where(eq(optionLists.id, optionListId));
   await writeLabels(tx, optionListId, input);

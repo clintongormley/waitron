@@ -51,8 +51,22 @@ const cookedList = () => ({
 
 describe("option label availability", () => {
   it("keeps sold-out choices and the preferred default on an unrelated stale save", async () => {
-    const { id, ...opened } = await run((tx) => createOptionList(tx, cookedList(), "en"));
-    const preferred = opened.defaultLabelId!;
+    const preferred = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
+    const list = cookedList();
+    const { id, ...opened } = await run((tx) =>
+      createOptionList(
+        tx,
+        {
+          ...list,
+          defaultLabelId: preferred,
+          labels: list.labels.map((label, index) =>
+            index === 0 ? { ...label, id: preferred } : label,
+          ),
+        },
+        "en",
+      ),
+    );
+
     await run((tx) =>
       updateOptionList(
         tx,
@@ -150,7 +164,7 @@ describe("option list CRUD", () => {
     );
   });
 
-  it("stores the first available label as the default when the body names none", async () => {
+  it("stores no default when the body names none", async () => {
     const created = await run((tx) =>
       createOptionList(
         tx,
@@ -164,12 +178,12 @@ describe("option list CRUD", () => {
     );
     const read = await run((tx) => getOptionList(tx, created.id));
 
-    expect(read.defaultLabelId).toBe(read.labels[0]!.id);
+    expect(read.defaultLabelId).toBeNull();
     expect(read.labels.map((label) => label.name)).toEqual(["Medium rare", "Well done"]);
   });
 
   it.each(["bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb", null])(
-    "keeps stored default %j when the dashboard saves the displayed fallback",
+    "allows choosing the first label over stored default %j",
     async (storedDefault) => {
       const preferred = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
       const created = await run((tx) =>
@@ -202,7 +216,7 @@ describe("option list CRUD", () => {
           "en",
         ),
       );
-      expect(saved.defaultLabelId).toBe(storedDefault);
+      expect(saved.defaultLabelId).toBe(body.labels[0]!.id);
       expect(saved.name).toBe("Steak cooking");
       expect(saved.labels.find((label) => label.id === preferred)!.available).toBe(false);
     },
@@ -224,7 +238,6 @@ describe("option list CRUD", () => {
         openedId,
         {
           ...opened,
-          defaultLabelId: opened.labels[0]!.id,
           labels: opened.labels.map((label) => ({ ...label, available: true })),
         },
         "en",
@@ -234,7 +247,7 @@ describe("option list CRUD", () => {
     expect(saved.labels.find((label) => label.id === preferred)!.available).toBe(true);
   });
 
-  it("keeps the preferred default when a save also withdraws the current fallback", async () => {
+  it("allows clearing the preference while withdrawing another label", async () => {
     const { id: listId, ...created } = await run((tx) =>
       createOptionList(
         tx,
@@ -249,6 +262,7 @@ describe("option list CRUD", () => {
         listId,
         {
           ...created,
+          defaultLabelId: preferred,
           labels: created.labels.map((label) =>
             label.id === preferred ? { ...label, available: false } : label,
           ),
@@ -263,7 +277,7 @@ describe("option list CRUD", () => {
         id,
         {
           ...opened,
-          defaultLabelId: opened.labels[2]!.id,
+          defaultLabelId: null,
           labels: opened.labels.map((label, index) =>
             index === 1 ? { ...label, available: false } : label,
           ),
@@ -271,7 +285,7 @@ describe("option list CRUD", () => {
         "en",
       ),
     );
-    expect(saved.defaultLabelId).toBe(preferred);
+    expect(saved.defaultLabelId).toBeNull();
     expect(saved.labels.map((label) => label.available)).toEqual([false, false, true]);
   });
 

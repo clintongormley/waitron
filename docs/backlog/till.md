@@ -1677,9 +1677,8 @@ layout during service, screen plugins and Bizum.
 
 - **Two modifier-picker states, and how far each is actually out of reach** — a fact worth having
   before anyone writes a test claiming to cover them. An options label marked unavailable never
-  reaches the picker at all: the served offer and the till's menu-state poll replace a default that
-  is missing or names an unavailable label with the first available label in the published
-  version's order, or with null (`effectiveDefaultLabelId`,
+  reaches the picker at all. The served offer and the till's menu-state poll leave the choice
+  blank when the published default is missing or unavailable (`effectiveDefaultLabelId`,
   `packages/menu/src/option-default.ts`; `withUnavailable`,
   `apps/till/src/state/menu-refresh.ts`), and the till filters unavailable labels out before the
   picker is given them (`sellableModifiers`, `apps/till/src/api/menu-api.ts`) — traced through the

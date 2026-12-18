@@ -23,7 +23,6 @@ import { customElement, property, state } from "lit/decorators.js";
 import { repeat } from "lit/directives/repeat.js";
 import { baseStyles, belongsToComposition, submitOnEnter } from "@waitron/ui";
 import { newRowId, type ContentLanguages } from "@waitron/shared";
-import { effectiveDefaultLabelId } from "@waitron/menu/src/option-default.js";
 import "@waitron/ui/src/components/wt-modal.js";
 import "@waitron/ui/src/components/wt-input.js";
 import "@waitron/ui/src/components/wt-lozenge.js";
@@ -41,11 +40,6 @@ import { t } from "../i18n/t.js";
 
 type OptionListDraft = OptionListInput & { newOption: string };
 
-/**
- * An ACTIVE list with no available option is refused here before saving, as `parseOptionListInput`
- * (packages/menu/src/option-contract.ts) refuses it; both take the default from
- * `effectiveDefaultLabelId`.
- */
 @customElement("dashboard-option-list-form")
 export class OptionListForm extends LitElement {
   static override styles = [
@@ -133,14 +127,23 @@ export class OptionListForm extends LitElement {
         min-width: var(--wt-tap-min);
         min-height: var(--wt-tap-min);
       }
-      /* The preselect dot is drawn by the user agent, not by this form, so the brand colour reaches
-         it through accent-color — the declaration wt-data-table and the printers screen give their
-         own native controls. What the UNCHECKED fill looks like is a separate matter, settled by
-         color-scheme (packages/ui-core/src/tokens/colors.test.ts). */
       input[type="radio"] {
         accent-color: var(--wt-color-primary);
         /* The user agent's own margin is lopsided (none below), which sets the dot off-centre. */
         margin: 0;
+      }
+      /* Native disabled radios can hide the saved choice. Keep the system mark in forced colours. */
+      @media (forced-colors: none) {
+        input[type="radio"]:disabled:checked {
+          appearance: none;
+          box-sizing: border-box;
+          inline-size: calc(var(--wt-space-3) + var(--wt-field-line-width));
+          block-size: calc(var(--wt-space-3) + var(--wt-field-line-width));
+          border: var(--wt-field-line-width-active) solid var(--wt-color-text-muted);
+          border-radius: var(--wt-radius-full);
+          padding: var(--wt-field-line-width-active);
+          background: var(--wt-color-text-muted) content-box;
+        }
       }
       .option-label {
         padding: calc((var(--wt-tap-min) - 1lh) / 2) 0;
@@ -290,13 +293,8 @@ export class OptionListForm extends LitElement {
       available: label.available,
     }));
     this.defaultLabelId = value?.defaultLabelId ?? null;
-    this.#keepDefault();
     this.editingLabel = null;
     this.#feedback.reset();
-  }
-
-  #keepDefault(): void {
-    this.defaultLabelId = effectiveDefaultLabelId(this.labels, this.defaultLabelId);
   }
 
   /** The language a refusal naming a whole translated map is shown against: the first input on
@@ -405,7 +403,6 @@ export class OptionListForm extends LitElement {
     this.shadowRoot!.querySelector("dashboard-option-label-form")!.closeSaved(saved);
     this.#editLabels(() => {
       this.labels = this.labels.map((label) => (label.id === saved.id ? saved : label));
-      this.#keepDefault();
       this.serverErrors = Object.fromEntries(
         Object.entries(this.serverErrors).filter(([key]) => !key.startsWith(`label:${saved.id}:`)),
       );
@@ -427,7 +424,6 @@ export class OptionListForm extends LitElement {
         { id: newRowId(), name, customerName: {}, kitchenName: "", available: true },
       ];
       this.newOption = "";
-      this.#keepDefault();
     });
     void this.#returnFocus(null);
   }
@@ -497,7 +493,7 @@ export class OptionListForm extends LitElement {
     const focusId = this.labels[index + 1]?.id ?? this.labels[index - 1]?.id ?? null;
     this.#editLabels(() => {
       this.labels = this.labels.filter((label) => label.id !== id);
-      this.#keepDefault();
+      if (this.defaultLabelId === id) this.defaultLabelId = null;
     });
     void this.#returnFocus(focusId);
   }

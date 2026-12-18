@@ -74,7 +74,7 @@ const sauces: OptionList = {
 };
 
 describe("option list authoring contract", () => {
-  it("resolves omitted flags by normalized id before choosing an available default", () => {
+  it("resolves omitted flags by normalized id without changing the preference", () => {
     const storedId = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
     const parsed = parseOptionListInput(
       {
@@ -90,7 +90,7 @@ describe("option list authoring contract", () => {
     );
     expect(parsed.labels.map(({ available }) => available)).toEqual([false, true, true]);
     expect(parsed.labels[0]!.id).toBe(storedId);
-    expect(parsed.defaultLabelId).toBe(wellDoneId);
+    expect(parsed.defaultLabelId).toBe(storedId);
   });
 
   it("applies explicit availability edits over stored flags", () => {
@@ -214,7 +214,7 @@ describe("option list authoring contract", () => {
     });
     expect(parsed.customerName).toBeNull();
     expect(parsed.kitchenName).toBeNull();
-    expect(parsed.defaultLabelId).toBe(parsed.labels[0]!.id);
+    expect(parsed.defaultLabelId).toBeNull();
     expect(parsed.labels[0]).toEqual({
       id: expect.stringMatching(ROW_ID),
       name: "Medium rare",
@@ -306,12 +306,12 @@ describe("option list authoring contract", () => {
     );
   });
 
-  it("moves a default naming an unavailable label to the first available one", () => {
+  it("keeps a named unavailable label", () => {
     const parsed = parseOptionListInput({
       ...cooked,
       labels: [{ ...mediumRare, available: false }, wellDone],
     });
-    expect(parsed.defaultLabelId).toBe(wellDoneId);
+    expect(parsed.defaultLabelId).toBe(mediumRareId);
     expect(parsed.labels[0]!.available).toBe(false);
   });
 
@@ -324,13 +324,13 @@ describe("option list authoring contract", () => {
     expect(parsed.labels[0]!.id).toMatch(ROW_ID);
   });
 
-  it("makes the first available label the default when none is named", () => {
+  it("keeps an explicit null even with an available label", () => {
     const parsed = parseOptionListInput({
       ...cooked,
       defaultLabelId: null,
       labels: [{ ...mediumRare, available: false }, wellDone],
     });
-    expect(parsed.defaultLabelId).toBe(wellDoneId);
+    expect(parsed.defaultLabelId).toBeNull();
   });
 
   it("keeps a default that names an available label", () => {

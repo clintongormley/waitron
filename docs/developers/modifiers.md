@@ -58,18 +58,12 @@ Which order a TILL draws things in is a separate question with three columns in 
 _Ordering and stored facts_ below.
 
 An **options list** must be answerable while it is active: an active list with no labels at all, or
-whose every label is withdrawn, is refused. `defaultLabelId` names a label of THIS list and is the
-one preselected when the list is asked. `parseOptionListInput` (`option-contract.ts`) keeps a named
-default that is available; where the body names none, or names an unavailable label, it returns the
-first available label as the default instead. Create stores that result. On update, if the stored
-default still belongs to the list and the submitted default is the effective fallback from either
-the stored or submitted labels, the stored preference is kept. Removing it or choosing another
-available label uses the parser's result. Of what the parser
-returns, only a list with no available label, which only an inactive list may be, has no default.
+whose every label is withdrawn, is refused. A default is optional. `parseOptionListInput` in
+`option-contract.ts` accepts a label of this list even when sold out. Omitting `defaultLabelId`
+or sending null saves no preference.
 The stored preference is `option_labels.is_default`; a partial unique index allows at most one
 flagged label per list. Reads return that label's id as `defaultLabelId`, including when it is
-unavailable. Configuration transfer can carry a list with no flagged label, so a reader still
-accepts a null default. Import refuses two flagged labels in one list, blank list or label names,
+unavailable. Import refuses two flagged labels in one list, blank list or label names,
 and an extras maximum below one; the database also refuses blank names and a maximum of zero.
 
 On dashboard update, `OptionListSaveBody` omits availability flags unchanged from the
@@ -357,10 +351,8 @@ Six things it is worth knowing about that payload:
   (`applyLiveFields`, which reads no list's `active`, so a list switched off after publishing is
   still offered until the menu is published again, and a label deleted since is served marked
   unavailable). A deleted list is omitted immediately from till offers and order validation.
-  A published default is served while it is available; otherwise, including a
-  published version with no default, the first label in the published version's order that is
-  available now is served, and no default only when none is (`effectiveDefaultLabelId`,
-  `packages/menu/src/option-default.ts`, which `applyLiveFields` applies on every read). The
+  Only an available published default is preselected. Otherwise the choice starts blank
+  (`effectiveDefaultLabelId` in `packages/menu/src/option-default.ts`). The
   till's menu-state poll applies the same rule (`withUnavailable`,
   `apps/till/src/state/menu-refresh.ts`) to the published default, which the served list carries as
   `publishedDefaultLabelId`, so a till that polls and one that reloads preselect the same label once

@@ -130,12 +130,12 @@ it.each([
   ["empty", { ...COOKED, defaultLabelId: null }],
   ["on a withdrawn option", { ...COOKED, defaultLabelId: BLUE }],
 ])(
-  "a stored list whose default is %s opens quiet on the default the server would store",
+  "a stored list whose default is %s opens quiet without selecting the first option",
   async (_, value) => {
     const { el } = await mount(value);
     expect(
       el.shadowRoot!.querySelector<HTMLInputElement>('[data-test="label-0-default"]')!.checked,
-    ).toBe(true);
+    ).toBe(false);
     expect(await saveState(el)).toEqual(quiet);
   },
 );

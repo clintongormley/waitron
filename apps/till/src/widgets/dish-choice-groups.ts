@@ -183,6 +183,12 @@ function renderGroup(
 ): TemplateResult {
   const rule = choiceRule(source);
   const min = source.kind === "extras" ? source.minPicks : 1;
+  const prompt =
+    source.kind !== "extras" || source.maxPicks === 1
+      ? "modifier.choose_one"
+      : source.maxPicks === min
+        ? "modifier.choose_exact"
+        : "modifier.choose_minimum";
   const errorId = missingId ? `choice-error-${missingId}` : undefined;
   return html`<div
     class="choice-group"
@@ -199,7 +205,7 @@ function renderGroup(
       <span class="choice-heading-rule">${rule}</span>
     </div>
     <div class="choice-tiles">${choices}</div>
-    ${errorId ? html`<p class="error choice-text" id=${errorId}>${fill(t(source.kind === "extras" && source.maxPicks !== 1 ? "modifier.choose_minimum" : "modifier.choose_one"), { name, n: String(min) })}</p>` : nothing}
+    ${errorId ? html`<p class="error choice-text" id=${errorId}>${fill(t(prompt), { name, n: String(min) })}</p>` : nothing}
   </div>`;
 }
 
