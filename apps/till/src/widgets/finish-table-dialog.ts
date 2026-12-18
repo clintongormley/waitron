@@ -383,7 +383,7 @@ export class TillFinishTableDialog extends LitElement {
         ${this.dishes.map((dish, index) => {
           const choice = this.draft.choices[index];
           return html`<section class="dish" data-dish=${dish.lineId} aria-label=${dish.name}>
-            <p class="name">${dishQuantityText(dish.name, dish.quantity)}</p>
+            <p class="name">${dishQuantityText(dish.name, dish.quantity, dish.unitName)}</p>
             ${
               this.#asks(dish)
                 ? html`<fieldset>

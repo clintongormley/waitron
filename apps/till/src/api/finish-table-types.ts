@@ -6,6 +6,7 @@ export interface UnservedDish {
   lineId: string;
   name: string;
   quantity: string;
+  unitName?: Record<string, string>;
   context: CancellationContext;
 }
 
