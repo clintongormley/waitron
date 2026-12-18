@@ -279,7 +279,7 @@ larger sizes and weights of its own (Patterns, "The kitchen card").
   every till window's and sheet's buttons (52 px tall) and the foot buttons on Pay and Paid; text in
   a field, typed or chosen; a name that heads a tile or row (dish names, menu tile names on Counter
   and table orders at every width, counted ones included, the menu path, Find a bill's row heading and its amount, the ways to pay, Cash's amount tiles, the
-  menu switcher, the zone box); an order row's quantity, new or sent. Headline 18: a screen's title,
+  menu switcher, the zone box); an order row's quantity, new or sent; the heading of a failed-load or connection panel ("Can't reach the box.", "[thing] could not be loaded."). Headline 18: a screen's title,
   a sheet's own title, a table's name on the map. Title 22. Kept for money only: Cash's typed amount
   and its € 24, the change to give 26, Paid's amount 30, the centred typed amount (An amount, Cash
   in or out, the float, the drawer count) 40, Pay's amount and Cash's "To pay" 42. On a tablet or
@@ -295,7 +295,8 @@ larger sizes and weights of its own (Patterns, "The kitchen card").
   16 px and prices at 14 px, the watcher, 17 Dec 2026 02:20 and 03:00, not owner decisions. Menu
   tile names at 16 px as `b6` frame 13 draws them: the owner, 17 Dec 2026, "16 px, as drawn
   (Recommended)", relayed by the watcher at 09:57; matching the Counter and widening the columns,
-  the watcher at 15:36 (A1975, #6345).
+  the watcher at 15:36 (A1975, #6345). Failed-load and connection panel headings at 16 px: the
+  watcher, 17 Dec 2026 22:25 (A1975, #6411), not an owner decision.
 
 Waitron's own weights are 400 (normal), 500 (medium) and 600 (bold), and the sizes above are its
 own. A venue's Appearance can set each of the four sizes and each of the three weights (from 400
@@ -962,7 +963,7 @@ file alone is in `docs/superpowers/specs/`.
 
 ### Couldn't load
 
-- **Use:** one shared failed-load panel in every app, for every failure to load: pale red, an icon, the words, and Try again. The no-WiFi icon when the box cannot be reached, the warning icon for any other failure ("[thing] could not be loaded."). Try again sits at the end of the line, and under the words when it does not fit. Over a screen already showing content the panel floats, with a shadow, and the content kept under it is greyed; in a table it floats below the sortable headings, inside the table's frame, which grows to hold it. When a table also shows a row's refusal (the floating red box), the refusal comes first and the panel sits 8px under it. Otherwise it sits in the page where the content would be, with a thin rose outline, and the page keeps its heading. `firstReadNotice` (`packages/ui/src/first-read-notice.ts`) and `wt-data-table`'s `readError` draw it with the danger panel of `wt-banner variant="panel"` (`packages/ui/src/danger-panel.ts`); the Dashboard's remaining reads are still to move onto it (backlog A1799).
+- **Use:** one shared failed-load panel in every app, for every failure to load: pale red, an icon, the words, and Try again. The no-WiFi icon when the box cannot be reached, the warning icon for any other failure ("[thing] could not be loaded."). Try again sits at the end of the line, and under the words when it does not fit. Over a screen already showing content the panel floats, with a shadow, and the content kept under it is greyed; in a table it floats below the sortable headings, inside the table's frame, which grows to hold it. When a table also shows a row's refusal (the floating red box), the refusal comes first and the panel sits 8px under it. Otherwise it sits in the page where the content would be, with a thin rose outline, and the page keeps its heading. `firstReadNotice` (`packages/ui/src/first-read-notice.ts`) and `wt-data-table`'s `readError` draw it with the danger panel of `wt-banner variant="panel"` (`packages/ui/src/danger-panel.ts`); the Dashboard's remaining reads are still to move onto it (backlog A1799). On the till its heading is 16 px; the Dashboard keeps 15 px. The icon sits level with the heading's first line. The words always start beside the icon, also on a screen that centres its text, and a heading that wraps never leaves one word alone on its last line. On a phone the panel sits inset from the screen's edges with its whole outline showing, as on the floor. One exception to the "[thing] could not be loaded." form: the Counter's failed refresh reads "The order lists could not be refreshed." («Las listas de pedidos no se pudieron actualizar.») (the watcher, 17 Dec 2026 22:25 and 18 Dec 2026 01:33, A1975, #6411; not an owner decision).
 - **One per page:** when several reads on one page fail because the box cannot be reached, the page
   shows one panel, and its Try again repeats every failed read; a list that fails for its own reason
   keeps its own panel. On a page whose sections read separately (Backups, Box status, Handover
