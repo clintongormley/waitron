@@ -10,6 +10,7 @@ import {
   floorRoomControls,
   loadPhoneFont,
   mountWidget,
+  openTillMore,
   pageAt,
   PHONE_FONT,
   resetPage,
@@ -316,11 +317,14 @@ it("ticks a transfer's wait even when there are no table jobs", async () => {
   }
 });
 
-it("collects and undoes across rooms from the Bar station", async () => {
+it.each([true, false])("Bar collects across rooms (All zones: %s)", async (allZones) => {
   const markServed = vi.fn().mockResolvedValue({ revision: 4 });
   const unmarkServed = vi.fn().mockResolvedValue({ revision: 5 });
   const { el } = await mountWidget<TillFloorScreen>("till-floor-screen", {
-    zones: [zone, { ...zone, id: "z2", name: "Terrace", displayOrder: 1 }],
+    zones: [
+      { ...zone, hasPlan: true },
+      { ...zone, id: "z2", name: "Terrace", displayOrder: 1 },
+    ],
     tables: [
       seated({ signals: [ready] }),
       seated(
@@ -359,7 +363,8 @@ it("collects and undoes across rooms from the Bar station", async () => {
       ),
     ],
     useFloorFooter: true,
-    allZones: true,
+    allZones,
+    canChangeToday: true,
     wideFloor: true,
     tablesAnswered: true,
     counterReady: [{ id: "counter", name: "Counter", count: 1, words: "1 order ready" }],
@@ -368,8 +373,25 @@ it("collects and undoes across rooms from the Bar station", async () => {
     api: { markServed, unmarkServed } as unknown as TillFloorScreen["api"],
     now,
   });
-  Object.assign(el, { collectionStation: { id: "bar", name: "Bar" } });
+  const { el: shell } = await mountWidget<HTMLElementTagNameMap["till-shell"]>("till-shell", {
+    activeScreen: "floor",
+  });
+  shell.append(el);
+  const layout = page.getByRole("button", { name: /Comedor layout/ });
+  const menu = await openTillMore(shell);
+  if (!allZones) await expect.element(layout, { timeout: 1000 }).toBeVisible();
+  const bar = () => menu.querySelector("[data-floor-collection-station] wt-menu-row")!;
+  expect(bar()).toHaveProperty("chevron", true);
+  await page.getByRole("button", { name: /Bar.*Collect/i }).click();
   await el.updateComplete;
+  const more = await openTillMore(shell);
+  expect(layout.query()).toBeNull();
+  expect(bar()).toHaveProperty("check", true);
+  expect(more.querySelector("[data-floor-collection-station]")).toHaveAttribute(
+    "aria-current",
+    "true",
+  );
+  await userEvent.keyboard("{Escape}");
   const barJobs = el.shadowRoot!.querySelector(".station-collection")!;
   expect(
     [...barJobs.querySelectorAll<HTMLElement>("[data-job-table]")].map(

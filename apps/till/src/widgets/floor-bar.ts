@@ -33,7 +33,7 @@ import {
   zoneStep,
   type ZonePage,
 } from "../screens/floor-zone-paging.js";
-import { floorMenuLayers, type FloorMenuLayer } from "./floor-menu-layers.js";
+import { floorMenuLayers } from "./floor-menu-layers.js";
 import { screenMenuIcon } from "./screen-menu-icon.js";
 import { counterZoneAlertDot, floorZoneDot } from "./floor-zone-dot.js";
 import type { FloorCollectionJob } from "../state/floor-jobs.js";
@@ -172,8 +172,6 @@ export interface FloorCollectionChoice {
 
 export interface FloorChooserActions {
   disabled?: boolean;
-  choose: () => void;
-  chooseLabel: string;
   counters: readonly {
     id: string;
     name: string;
@@ -181,8 +179,6 @@ export interface FloorChooserActions {
     alert?: CounterPreparationAlert;
   }[];
   openCounter: (zoneId: string) => void;
-  kitchen: readonly FloorKitchenRow[];
-  openKitchen: (stationId?: string) => void;
 }
 
 export function pendingFloorControls(floor: TillFloorScreen, active: string | undefined) {
@@ -280,8 +276,6 @@ export function floorControls(
   const alertNow = floor?.now ?? Date.now();
   const actions: FloorChooserActions = {
     disabled: shell.starting || shell.openingZones,
-    choose: () => emit("open-device-zones"),
-    chooseLabel: t("floor.choose_device_zones"),
     counters: shell.showCounter
       ? shell.counterZones.map((zone) => ({
           ...(ready.find(({ id }) => id === zone.id) ?? zone),
@@ -292,12 +286,6 @@ export function floorControls(
         }))
       : [],
     openCounter,
-    kitchen: shell.floorKitchenRows,
-    openKitchen: (stationId) =>
-      emit(stationId === undefined ? "show-expo" : "show-station", {
-        stationId,
-        fromFloorChooser: true,
-      }),
   };
   const tabs = counterZoneTabs(context);
   const { marks } = floorZoneMarks(context?.tables ?? [], tabs, now);
@@ -305,7 +293,7 @@ export function floorControls(
   const onlyZone =
     floor === undefined &&
     shell.allowedZoneCount === 1 &&
-    actions.kitchen.length === 0 &&
+    shell.floorKitchenRows.length === 0 &&
     tabs.length === 0 &&
     actions.counters.length === 1
       ? actions.counters[0]!.name
@@ -383,24 +371,73 @@ export function floorKitchenRows(
     : [];
 }
 
-export async function restoreFloorZoneFocus(shell: TillShell | null): Promise<void> {
-  await shell?.updateComplete;
-  const zoneChooser = shell?.shadowRoot?.querySelector<WtRowActions>("[data-floor-zone-chooser]");
-  if (zoneChooser) {
-    await zoneChooser.updateComplete;
-    zoneChooser.focus();
-  } else {
-    const floor = shell?.querySelector("till-floor-screen");
-    await floor?.updateComplete;
-    floor?.focusZoneToolbar();
-  }
-}
-
 export async function restoreTillMoreFocus(shell: TillShell | null | undefined): Promise<void> {
   await shell?.updateComplete;
   const more = shell?.shadowRoot?.querySelector<WtRowActions>("[data-test=more-menu]");
   await more?.updateComplete;
   more?.focus();
+}
+
+export function floorWorkRows(
+  kitchen: readonly FloorKitchenRow[],
+  openKitchen: (stationId?: string) => void,
+  collection?: {
+    active: FloorCollectionChoice | null;
+    stations: readonly (FloorCollectionChoice & { mark: ZoneJob })[];
+    select: (station: FloorCollectionChoice) => void;
+  },
+) {
+  return html`
+    ${
+      collection && collection.stations.length > 0
+        ? html`<div role="group" aria-label=${t("floor.job_to_collect")}>
+            <span data-sheet-heading aria-hidden="true">${t("floor.job_to_collect")}</span>
+            <div>
+              ${collection.stations.map(
+                (station) =>
+                  html`<button
+                    type="button"
+                    data-row-choice
+                    data-floor-collection-station
+                    aria-current=${String(collection.active?.id === station.id)}
+                    @click=${() => collection.select({ id: station.id, name: station.name })}
+                  >
+                    <wt-menu-row
+                      label=${station.name}
+                      .check=${collection.active?.id === station.id}
+                      .chevron=${collection.active?.id !== station.id}
+                    >
+                      ${zoneMark(station.mark)}
+                    </wt-menu-row>
+                  </button>`,
+              )}
+            </div>
+          </div>`
+        : nothing
+    }
+    ${
+      kitchen.length === 0
+        ? nothing
+        : html` <div role="group" aria-label=${t("floor.kitchen_screens")}>
+            <span data-sheet-heading aria-hidden="true">${t("floor.kitchen_screens")}</span>
+            <div>
+              ${kitchen.map(
+                ({ label, stationId, words }) =>
+                  html`<button
+                    type="button"
+                    data-row-choice
+                    data-floor-kitchen-row
+                    @click=${() => openKitchen(stationId)}
+                  >
+                    <wt-menu-row label=${label} chevron>
+                      ${words === undefined ? nothing : zoneMark({ kind: stationId === undefined ? "ready" : undefined, words })}
+                    </wt-menu-row>
+                  </button>`,
+              )}
+            </div>
+          </div>`
+    }
+  `;
 }
 
 export function floorZoneControls(
@@ -415,8 +452,7 @@ export function floorZoneControls(
     selectAll,
     toggle,
     pending,
-    layout,
-    collection,
+    selectedStation,
   }: {
     active: string | undefined;
     activeCounter?: string;
@@ -426,24 +462,10 @@ export function floorZoneControls(
     selectAll?: () => void;
     toggle?: () => void;
     pending?: ReturnType<typeof pendingFloorControls>;
-    layout?: FloorMenuLayer;
-    collection?: {
-      active: FloorCollectionChoice | null;
-      stations: readonly (FloorCollectionChoice & { mark: ZoneJob })[];
-      select: (station: FloorCollectionChoice) => void;
-    };
+    selectedStation?: FloorCollectionChoice | null;
   },
-  {
-    disabled,
-    choose,
-    chooseLabel,
-    counters,
-    openCounter,
-    kitchen,
-    openKitchen,
-  }: FloorChooserActions,
+  { disabled, counters, openCounter }: FloorChooserActions,
 ) {
-  const selectedStation = collection?.active;
   const zoneName = allZones
     ? t("floor.all_zones")
     : (counters.find(({ id }) => id === activeCounter)?.name ??
@@ -451,12 +473,11 @@ export function floorZoneControls(
       tabs.find((tab) => tab.key === active)?.name ??
       t("floor.zones"));
   const name = selectedStation?.name ?? zoneName;
-  const plan = !selectedStation && !allZones && layout?.key === active ? layout : undefined;
   const grouped = tabs.length > 0 && counters.length > 0;
   return html`<wt-row-actions
       align="start"
       data-floor-zone-chooser
-      ?disabled=${disabled}
+      ?disabled=${disabled || (tabs.length === 0 && counters.length === 0)}
       bottom-sheet
       dock-to-bar
       label=${name}
@@ -468,8 +489,8 @@ export function floorZoneControls(
       >
       <div role="menu" aria-label=${t("floor.zones")}>
         ${floorMenuLayers(
-          plan ? [plan] : [],
-          (link) => html`
+          [],
+          () => html`
             <div>
               ${
                 selectAll === undefined || tabs.length === 0
@@ -524,66 +545,6 @@ export function floorZoneControls(
                     </button>`,
                 ),
               )}
-            </div>
-            ${
-              collection && collection.stations.length > 0
-                ? html`<div role="group" aria-label=${t("floor.job_to_collect")}>
-                    <div data-menu-heading aria-hidden="true">${t("floor.job_to_collect")}</div>
-                    <div>
-                      ${collection.stations.map(
-                        (station) =>
-                          html`<button
-                            type="button"
-                            role="menuitemradio"
-                            data-row-choice
-                            data-floor-collection-station
-                            aria-checked=${String(selectedStation?.id === station.id)}
-                            @click=${() => collection.select({ id: station.id, name: station.name })}
-                          >
-                            <wt-icon data-row-check name="menu-check" size="lg"></wt-icon>
-                            <wt-menu-row label=${station.name}
-                              >${zoneMark(station.mark)}</wt-menu-row
-                            >
-                          </button>`,
-                      )}
-                    </div>
-                  </div>`
-                : nothing
-            }
-            ${
-              kitchen.length === 0
-                ? nothing
-                : html` <div role="group" aria-label=${t("floor.kitchen_screens")}>
-                    <div data-menu-heading aria-hidden="true">${t("floor.kitchen_screens")}</div>
-                    <div>
-                      ${kitchen.map(
-                        ({ label, stationId, words }) =>
-                          html`<button
-                            type="button"
-                            role="menuitem"
-                            data-row-choice
-                            data-floor-kitchen-row
-                            @click=${() => openKitchen(stationId)}
-                          >
-                            <wt-menu-row label=${label}>
-                              ${words === undefined ? nothing : zoneMark({ kind: stationId === undefined ? "ready" : undefined, words })}
-                            </wt-menu-row>
-                          </button>`,
-                      )}
-                    </div>
-                  </div>`
-            }
-            <div>
-              ${plan ? link(plan) : nothing}
-              <button
-                type="button"
-                role="menuitem"
-                data-row-choice
-                data-open-device-zones
-                @click=${choose}
-              >
-                <wt-menu-row label=${chooseLabel} chevron></wt-menu-row>
-              </button>
             </div>
           `,
           true,

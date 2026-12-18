@@ -189,12 +189,8 @@ export const floorBarStyles = css`
     .floor-bar {
       padding-left: max(var(--wt-space-4), env(safe-area-inset-left));
     }
-    .floor-bar > wt-help-switch {
+    .floor-bar [data-floor-help] wt-help-switch {
       --wt-tap-min: var(--floor-control-size);
-      align-self: center;
-      border-radius: var(--wt-radius-md);
-      outline: var(--wt-field-line-width) solid var(--wt-color-border);
-      outline-offset: calc(-1 * var(--wt-field-line-width));
     }
 
     .floor-bar [data-floor-zone-chooser] {
@@ -315,33 +311,17 @@ export const floorBarStyles = css`
     inset-inline-end: calc(-1 * var(--wt-space-1));
   }
   .floor-bar
-    :is(
-      [data-floor-zone],
-      [data-floor-all-zones],
-      [data-floor-counter-zone][aria-checked],
-      [data-floor-collection-station]
-    ) {
+    :is([data-floor-zone], [data-floor-all-zones], [data-floor-counter-zone][aria-checked]) {
     position: relative;
     border-radius: 0;
   }
   .floor-bar
-    :is(
-      [data-floor-zone],
-      [data-floor-all-zones],
-      [data-floor-counter-zone],
-      [data-floor-collection-station],
-      [data-floor-kitchen-row]
-    )
+    :is([data-floor-zone], [data-floor-all-zones], [data-floor-counter-zone])
     > wt-menu-row {
     --wt-menu-row-padding-start: var(--wt-tap-min);
   }
   .floor-bar
-    :is(
-      [data-floor-zone],
-      [data-floor-all-zones],
-      [data-floor-counter-zone][aria-checked],
-      [data-floor-collection-station]
-    )
+    :is([data-floor-zone], [data-floor-all-zones], [data-floor-counter-zone][aria-checked])
     > [data-row-check] {
     position: absolute;
     inset-inline-start: var(--wt-space-4);
@@ -350,7 +330,6 @@ export const floorBarStyles = css`
     :is(
       [data-floor-zone],
       [data-floor-all-zones],
-      [data-floor-collection-station],
       [data-floor-counter-zone][aria-checked]
     )[aria-checked="true"]
     [data-row-check] {
@@ -370,11 +349,14 @@ export const floorBarStyles = css`
     --wt-floor-name-font-size: var(--wt-font-size-till-action);
     --wt-menu-row-height: calc(var(--wt-tap-min) + var(--wt-space-1));
   }
-  .floor-menu [data-floor-waiting] {
+  .floor-menu :has(+ [role="group"] > [data-sheet-heading]) {
+    border-block-end-width: 0;
+  }
+  .floor-menu :is([data-floor-waiting], [role="group"] > [data-sheet-heading] + div) {
     border-block-start: var(--wt-field-line-width) solid var(--wt-color-border);
     margin-block-end: var(--wt-space-3);
   }
-  .floor-menu [data-floor-waiting] > :last-child {
+  .floor-menu :is([data-floor-waiting], [role="group"] > [data-sheet-heading] + div) > :last-child {
     --wt-menu-row-outer-divider: 0px;
   }
   .floor-menu .logout {

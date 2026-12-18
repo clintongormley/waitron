@@ -102,6 +102,8 @@ export const floorMenuLayerStyles = css`
     padding: 0;
     border-block-end-width: 0;
   }
+  [data-floor-kitchen-row] wt-menu-row::part(trailing),
+  [data-floor-collection-station] wt-menu-row::part(trailing),
   [data-floor-waiting] wt-menu-row::part(trailing) {
     order: 1;
   }
@@ -193,7 +195,7 @@ class TillFloorMenuLayers extends LitElement {
 
   override willUpdate(): void {
     if (this.layer && !this.layers.some(({ key }) => key === this.layer))
-      void this.#show("", '[aria-checked="true"]');
+      void this.#show("", "[data-floor-layer-link]");
     const approval = this.querySelector("[data-floor-approval]:focus");
     if (approval)
       void this.updateComplete.then(() => {
@@ -271,6 +273,8 @@ export function floorMoreLayers(options: {
   account: FloorMenuLayer | undefined;
   operator: TemplateResult;
   managerPin?: FloorMenuLayer;
+  layout?: FloorMenuLayer;
+  work: Row;
   findBill: Row;
   cash: Row;
   transfer: Row;
@@ -307,6 +311,7 @@ export function floorMoreLayers(options: {
       ...(options.account ? [options.account] : []),
       ...(options.cash === nothing ? [] : [cash]),
       ...(options.managerPin ? [options.managerPin] : []),
+      ...(options.layout ? [options.layout] : []),
       phone,
     ],
     (link) => html`
@@ -324,7 +329,8 @@ export function floorMoreLayers(options: {
       }
       ${options.approvals === undefined ? html`<div data-floor-waiting>${approval}</div>` : nothing}
       ${options.findBill} ${options.cash === nothing ? nothing : link(cash)}
-      ${options.incoming > 0 ? nothing : options.transfer}
+      ${options.incoming > 0 ? nothing : options.transfer} ${options.work}
+      ${options.layout ? link(options.layout) : nothing}
       ${options.managerPin ? link(options.managerPin) : nothing} ${link(phone)}
       ${
         options.dashboardHref

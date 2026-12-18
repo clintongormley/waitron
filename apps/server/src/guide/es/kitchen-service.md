@@ -162,7 +162,7 @@ que tiene debajo.
 
 Usa la etiqueta de platos listos de cada estación en **Mesas** para decidir qué recoger allí.
 Una ración vendida por peso o medida muestra **1**, y tres raciones enteras muestran **3**.
-Para ver los platos de una estación en todas tus zonas de mesas, abre el selector de zonas en
+Para ver los platos de una estación en todas tus zonas de mesas, abre **Más** en
 **Mesas** y elige la estación en **Para recoger**. Las mesas que más llevan esperando aparecen
 primero. Toca **Recogido** para marcar como servidos los platos de esa fila que estén listos por
 completo. Si un plato tiene partes en dos estaciones, **Recogido** marca el plato entero como
@@ -214,13 +214,13 @@ para consultar su ajuste de **Cambios tras el envío**.
 
 ## Trabaja con la pantalla de estación {#kitchen-screen}
 
-En **Mesas** o **Mostrador**, toca el nombre de la zona abajo. Elige tu estación en **Pantallas de cocina**.
+En **Mesas** o **Mostrador**, toca **Más**. Elige tu estación en **Pantallas de cocina**.
 Su nombre aparece arriba. Toca otra estación encima del tablero para cambiar o usa el botón de
 retroceso para volver a la misma zona. Si el borde de una fila se difumina, deslízala hacia un lado
 para ver más estaciones o columnas. Si usas el teclado, busca la estación con las
 flechas y pulsa Intro o la barra espaciadora para abrirla.
 
-Si en una estación hay platos en espera o en preparación, el selector muestra cuántos están
+Si en una estación hay platos en espera o en preparación, **Más** muestra cuántos están
 **en cocina**.
 
 La pantalla de estación muestra una tarjeta por cada grupo de platos que envió una mesa, y una por
@@ -325,11 +325,11 @@ venta. [Haz que una estación espere al pase](kitchen-service.md#station-waits)
 
 ## Trabaja en el pase {#pass-screen}
 
-En **Mesas** o **Mostrador**, abre el selector de zonas y elige **Pase** o **Pantalla de pase** en
+En **Mesas** o **Mostrador**, abre **Más** y elige **Pase** o **Pantalla de pase** en
 **Pantallas de cocina**. Desplázate hacia abajo para ver las columnas o toca **Columnas** para
 elegir cuáles se muestran. Usa el botón de retroceso para volver a la zona que dejaste.
 
-Si hay platos listos para salir del pase, el selector muestra cuántos quedan **por sacar**.
+Si hay platos listos para salir del pase, **Más** muestra cuántos quedan **por sacar**.
 
 El pase muestra una tarjeta por cada grupo de platos que envía una mesa, en todas sus cuentas, y una
 por cada pedido de mostrador. Al principio muestra las columnas **Por marchar**, **En curso** y
@@ -388,7 +388,7 @@ En una caja, una tarjeta que no está en espera ofrece además **Reimprimir** po
 Una **Pantalla de pase** dedicada indica **Solo lectura** y abre con **Por marchar**, **En curso** y
 **Listo**. Toca una cabecera para plegar esa columna durante la visita. Al volver a abrir el tablero,
 verás todas las columnas de trabajo. En el perfil del dispositivo, elige **Pase** o **Pantalla de pase**.
-En **Mesas**, en una pantalla estrecha, toca el nombre de la zona abajo y elige **Pase** o **Pantalla de
+En **Mesas**, en una pantalla estrecha, toca **Más** y elige **Pase** o **Pantalla de
 pase** en **Pantallas de cocina**. En la caja, las dos vistas tienen **Columnas** y conservan la
 distribución que guardaste.
 

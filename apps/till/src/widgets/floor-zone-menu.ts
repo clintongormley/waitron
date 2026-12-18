@@ -260,7 +260,6 @@ export class TillFloorZoneMenu extends LitElement {
       const disabled = empty || this.offline;
       return html`<button
         type="button"
-        role="menuitem"
         data-row-choice
         data-menu-item=${action}
         ?disabled=${disabled}
@@ -275,14 +274,10 @@ export class TillFloorZoneMenu extends LitElement {
       </button>`;
     };
     const heading = t("floor.until_next_service");
-    const description = t("floor.zone_layout_subtitle");
     return {
       key: zone.id,
       label: t("floor.zone_layout").replace("{zone}", () => zone.name),
-      description:
-        setName === null
-          ? description
-          : `${description}, ${t("floor.zone_layout_set").replace("{set}", () => setName)}`,
+      description: "",
       rows: html`<span data-sheet-heading aria-hidden="true">${heading}</span>
         <div role="group" aria-label=${heading}>
           ${row("spares", t("floor.add_spare"), sparesOf(this.tables).length)}
