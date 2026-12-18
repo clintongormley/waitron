@@ -118,6 +118,7 @@ export class HoursView extends LitElement {
         padding-block-end: var(--wt-space-4);
       }
       .window {
+        position: relative;
         display: grid;
         gap: var(--wt-space-2);
       }
@@ -432,6 +433,7 @@ export class HoursView extends LitElement {
               onToday: () => this.#today(),
             })}
           </div>
+          <slot name="refusal"></slot>
         </div>
         ${
           this.error && (this.canRetry || this.actionFailure)

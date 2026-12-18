@@ -1172,14 +1172,18 @@ it.each(["close", "period"])("shows a refused retry until %s", async (dismiss) =
   await userEvent.keyboard("{Escape}");
   const stripTop = () => root.querySelector(".questions-strip")!.getBoundingClientRect().top;
   const before = stripTop();
+  const hours = root.querySelector("workforce-hours-view")!.shadowRoot!;
+  const totalTop = () => hours.querySelector("wt-amount-block")!.getBoundingClientRect().top;
+  const totalBefore = totalTop();
   await userEvent.click(root.querySelector("[data-retry-command]")!);
   const refusal = () =>
     root.querySelector<HTMLElementTagNameMap["wt-banner"]>(".list-refusal wt-banner");
   await expect.poll(() => refusal()?.message).toBe("The attendance record changed.");
   expect(stripTop()).toBe(before);
+  expect(totalTop()).toBe(totalBefore);
   expect(
     refusal()!.getBoundingClientRect().top -
-      root.querySelector(".questions-strip")!.getBoundingClientRect().bottom,
+      hours.querySelector(".window")!.getBoundingClientRect().bottom,
   ).toBe(8);
   if (dismiss === "close")
     await userEvent.click(refusal()!.shadowRoot!.querySelector("wt-icon-button")!);

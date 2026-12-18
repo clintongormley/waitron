@@ -571,7 +571,9 @@ queue’s `row-refusal` slot the result of `ListRefusalActions.render` to float 
 above the first group’s rows.
 
 On My hours, draw the inline panel with `firstReadNotice` in the `read-error` slot of
-`workforce-hours-view`.
+`workforce-hours-view`. For a refused retry after Questions closes, pass `"refusal"` as the
+third argument to `ListRefusalActions.render`. Position the message absolutely in that slot,
+8 px below the period controls.
 Pass `retryRead` to `workforce-hours-day-dialog` and `workforce-attendance-questions` to
 return the Dashboard read promise for keyboard focus. Without that callback, the panel
 dispatches `retry-attendance`.
