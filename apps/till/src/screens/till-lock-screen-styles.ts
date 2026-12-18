@@ -248,13 +248,4 @@ export const tillLockScreenStyles = css`
     border-block-start: var(--wt-field-line-width) solid var(--wt-color-border);
     overflow-wrap: anywhere;
   }
-
-  .status.error {
-    margin: 0 0 var(--wt-space-3);
-    padding: var(--wt-space-2) var(--wt-space-3);
-    border-radius: var(--wt-radius-md);
-    background: var(--wt-color-danger);
-    color: var(--wt-color-on-danger);
-    font-weight: var(--wt-font-weight-bold);
-  }
 `;

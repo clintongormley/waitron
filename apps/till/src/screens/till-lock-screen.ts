@@ -222,9 +222,7 @@ export class TillLockScreen extends LitElement {
     if (changed.has("kitchenLoading")) this.#watchKitchenRead();
     const salesResumed = changed.get("salesWait") !== undefined && this.salesWait === undefined;
     if ((salesResumed || this.#boxAnswersAgain(changed)) && this.errorKey === "login.load_failed") {
-      this.staff = undefined;
-      this.errorKey = undefined;
-      this.#initialStaffRead = this.#loadStaff();
+      void this.#retryStaff();
     }
 
     if (
@@ -282,6 +280,13 @@ export class TillLockScreen extends LitElement {
     this.visit = undefined;
     this.recovery?.dispose();
     this.recovery = undefined;
+  }
+
+  #retryStaff(): Promise<void> {
+    this.staff = undefined;
+    this.errorKey = undefined;
+    this.#initialStaffRead = this.#loadStaff();
+    return this.#initialStaffRead;
   }
 
   async #loadStaff(): Promise<void> {
@@ -781,13 +786,11 @@ export class TillLockScreen extends LitElement {
   #renderRoster() {
     if (this.staff === undefined) return loadingRoster(this.staffRead);
     if (this.staff.length === 0) {
-      if (this.errorKey === "login.load_failed" && this.#noBoxCausedFailure())
-        return html`<div class="first-content-read">${listReadShapes()}</div>`;
-      return this.errorKey
-        ? html`<p class="status error" role="alert">
-            ${this.errorKey === "storage.disk_full" ? codeMessage(this.errorKey) : t(this.errorKey)}
-          </p>`
-        : html`<p class="status">${t("login.no_staff")}</p>`;
+      if (this.errorKey === "login.load_failed")
+        return this.#noBoxCausedFailure()
+          ? html`<div class="first-content-read">${listReadShapes()}</div>`
+          : firstReadNotice({ failed: this.errorKey }, () => this.#retryStaff(), true);
+      return html`<p class="status">${t("login.no_staff")}</p>`;
     }
     if (this.deviceId !== undefined)
       return operatorRoster(this.staff, (person) => this.#select(person));

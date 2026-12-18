@@ -1121,12 +1121,22 @@ describe("till-lock-screen", () => {
     expect(el.shadowRoot!.querySelectorAll(".operator-button")).toHaveLength(0);
   });
 
-  it("shows a load-failed message when listStaff() rejects", async () => {
-    const api = stubApi({ listStaff: vi.fn().mockRejectedValue({ code: "server.internal" }) });
+  it("shows the failed roster panel and reloads staff once when pressed", async () => {
+    const listStaff = vi
+      .fn()
+      .mockRejectedValueOnce({ code: "server.internal" })
+      .mockResolvedValue([ana]);
+    const api = stubApi({ listStaff });
     const { el } = await mountWidget<TillLockScreen>("till-lock-screen", { api });
     await flush(el);
     expect(el.shadowRoot!.textContent).toContain(t("login.load_failed"));
     expect(el.shadowRoot!.textContent).not.toContain("server.internal");
+    expect(query(el, "[data-first-read-failed]")).not.toBeNull();
+    click(el, "[data-first-read-retry]");
+    await flush(el);
+    expect(listStaff).toHaveBeenCalledTimes(2);
+    expect(query(el, ".operator-button")?.getAttribute("data-person")).toBe(ana.personId);
+    expect(query(el, "[data-first-read-failed]")).toBeNull();
   });
 
   it("moves keyboard focus to Find yourself's heading once its retried list loads", async () => {
