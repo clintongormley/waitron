@@ -1,3 +1,4 @@
+import { reservedOf } from "../state/bill-state.js";
 import { paymentTaken, paymentTakenStyles } from "./payment-taken.js";
 import type { AllergyPatch } from "@waitron/module";
 import type { LateSend } from "../api/drafts-api.js";
@@ -194,11 +195,24 @@ export class TillTenderPay extends LitElement {
   @property({ type: Boolean }) unconfirmedSaid = false;
   /** Read before Cash or a hand-keyed card collects a placed order, which may be part paid. */
   @property({ attribute: false }) readOwed?: OwedReader;
+  @property({ attribute: false }) directBalance?: BillBalance;
+  @state() private explainedHold?: BillBalance;
+
+  get fullyHeld(): boolean {
+    const bill = this.directBalance;
+    return (
+      bill !== undefined &&
+      reservedOf(bill) !== null &&
+      compareDecimal(decimal(bill.outstanding), decimal("0")) <= 0
+    );
+  }
+
   @property({ attribute: false }) onBalance?: (balance: BillBalance) => void;
   @state() private collected?: { visit: number; change: string | null };
 
   showCollection(change: string | null, balance: BillBalance): void {
     this.onBalance?.(balance);
+    this.shadowRoot?.querySelector<HTMLElement>(".pay")?.blur();
     this.collected = { visit: this.store.loadGeneration, change };
   }
 
@@ -710,7 +724,12 @@ export class TillTenderPay extends LitElement {
     if (this.view === "weighing") return renderWeighing(this.#weighing);
     if (this.weighOnly) return nothing;
     if (this.view === "paying") return this.#renderPaying();
-    if (this.view === "card") return this.#card.renderCard(aboveActions);
+    if (this.view === "card") {
+      const card = this.#card.renderCard(aboveActions);
+      return this.#collects && this.counterFoot
+        ? html`<div class="direct-card">${card}</div>`
+        : card;
+    }
     if (this.view === "collecting" || this.readerStop !== undefined)
       return this.#card.renderCollecting();
     if (this.view === "card_outcome") return this.#card.renderCardOutcome();
@@ -724,7 +743,7 @@ export class TillTenderPay extends LitElement {
   }
 
   #tenderVariant(action: "cash" | "card" | "pay"): "primary" | "secondary" {
-    if (this.busy && this.sendingTender !== action) return "secondary";
+    if (this.fullyHeld || (this.busy && this.sendingTender !== action)) return "secondary";
     return (this.payQuiet && action === "pay") ||
       this.held ||
       (!this.busy && this.store.lineCount === 0)
@@ -734,6 +753,11 @@ export class TillTenderPay extends LitElement {
 
   /** True, after telling the screen, when the tap must start nothing. */
   #quietTap(): boolean {
+    if (this.fullyHeld && this.view === "idle") {
+      this.collected = undefined;
+      this.explainedHold = this.directBalance;
+      return true;
+    }
     if (!this.payQuiet) return false;
     this.dispatchEvent(
       new CustomEvent("pay-quiet-tap", { detail: {}, bubbles: true, composed: true }),
@@ -808,7 +832,7 @@ export class TillTenderPay extends LitElement {
         <wt-button
           class="pay"
           variant=${this.#tenderVariant("cash")}
-          .unavailable=${this.payQuiet}
+          .unavailable=${this.payQuiet || this.fullyHeld}
           .loading=${(this.busy && this.sendingTender === "cash") || this.#reading === "cash"}
           size="md"
           ?disabled=${disabled}
@@ -828,20 +852,27 @@ export class TillTenderPay extends LitElement {
   }
 
   #renderOwedRefusal() {
+    if (this.fullyHeld && this.explainedHold === this.directBalance)
+      return formMessage(t("deferred_close.payment_unconfirmed"));
     const owed = this.#owed?.owed;
     return formMessage(owed !== undefined && "refusal" in owed ? t(owed.refusal) : "");
   }
 
   #renderIdleCollect(disabled: boolean, aboveActions: TemplateResult) {
-    return html`
-      ${this.#opensPaymentWindow() ? nothing : html`${this.#card.renderCardExtras()}`}
-      ${this.collected?.visit === this.store.loadGeneration ? paymentTaken(this.collected, false, undefined, false) : nothing}
-      ${aboveActions}
-      <div class="actions">
-        ${this.#renderTenderButtons(disabled)} ${this.#renderReceiptLanguageButton(disabled)}
-      </div>
-      ${this.#renderCounterFoot()}
-    `;
+    const actions = html`<div class="actions">
+      ${this.#renderTenderButtons(disabled)} ${this.#renderReceiptLanguageButton(disabled)}
+    </div>`;
+    const extras = this.#opensPaymentWindow() ? nothing : this.#card.renderCardExtras();
+    if (this.counterFoot && !this.#opensPaymentWindow() && this.payOffered)
+      return html`<wt-foot-button-bar class="direct-foot">
+          <div slot="message">
+            ${extras}
+            ${this.collected?.visit === this.store.loadGeneration ? paymentTaken(this.collected, false, undefined, false) : nothing}
+            ${aboveActions}
+          </div>
+          ${actions} </wt-foot-button-bar
+        >${this.#renderCounterFoot()}`;
+    return html`${extras}${aboveActions}${actions}${this.#renderCounterFoot()}`;
   }
 
   /** `withPlace`: a zone that sends to the kitchen without payment can still send it unpaid. */

@@ -113,6 +113,10 @@ export class DirectCounterBalance {
     return this.#balance;
   }
 
+  get balance() {
+    return this.#balance;
+  }
+
   clear() {
     this.#latest++;
     this.#visit = undefined;
@@ -128,10 +132,10 @@ export class DirectCounterBalance {
     return balance;
   };
 
-  readonly accept = (balance: BillBalance) => {
+  readonly accept = (balance: BillBalance, refresh = true) => {
     if (balance.workingOrderId !== this.#id) return;
     this.#latest++;
     this.#balance = balance;
-    this.host.requestUpdate();
+    if (refresh) this.host.requestUpdate();
   };
 }

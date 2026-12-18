@@ -328,6 +328,8 @@ export class TillCounterScreen extends LitElement {
   }
 
   override willUpdate(changed: PropertyValues<this>): void {
+    if (changed.has("overpaidBalance") && this.overpaidBalance)
+      this.#direct.accept(this.overpaidBalance, false);
     if (changed.has("counterFloor") || changed.has("selectedServiceZoneId")) {
       if (this.#paidOrder.order) this.#paidOrder.back();
       this.floorBasket = false;
@@ -904,6 +906,7 @@ export class TillCounterScreen extends LitElement {
               .paymentWindow=${paymentWindow}
               .readOwed=${this.#direct.read}
               .onBalance=${this.#direct.accept}
+              .directBalance=${this.#direct.balance}
               .readOrderSheetInsets=${this.#readOrderSheetInsets}
               .counterFoot=${{
                 amount: hasPayWindow || this.store.lineCount === 0 ? payAmount : null,

@@ -1826,8 +1826,8 @@ If the card covers the whole amount due, **Cash** and **Other card machine** sta
 you wait. If a €40 card shows **No answer yet** on a €120 bill, you can collect the other €80 by card,
 in cash or on another card machine.
 
-At the **Counter**, if you’ve already issued the receipt, choose **Cash** or **Other card machine**
-to collect the rest. The order stays open while the first card payment is pending.
+At the **Counter**, if you’ve already issued the receipt, choose **Cash** or **Card**
+(**Other card machine** if a reader is connected) to collect the rest. The order stays open while the first card payment is pending.
 
 If the guest changes their mind while the reader waits for their card, try **Cancel payment**.
 If the till asks you to cancel on the reader, do it there. Wait for the till to confirm no payment

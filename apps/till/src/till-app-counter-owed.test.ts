@@ -169,6 +169,8 @@ async function payAtCounter(
   await tender.updateComplete;
   const inTender = (selector: string) => tender.shadowRoot!.querySelector<HTMLElement>(selector);
 
+  vi.mocked(api.listCounterWaiting).mockClear();
+  vi.mocked(api.listWorkingOrders).mockClear();
   onEntry?.(el.shadowRoot!.querySelector("till-counter-screen")!.shadowRoot!);
   if (tendered === "card") {
     inTender(".pay-card")!.click();
@@ -238,7 +240,10 @@ it.each(["100", "card"])(
     });
     expect(handOver).not.toHaveBeenCalled();
     handOver.mockRestore();
-    const screen = el.shadowRoot!.querySelector("till-counter-screen")!.shadowRoot!;
+    expect(el.api.listCounterWaiting).toHaveBeenCalled();
+    expect(el.api.listWorkingOrders).toHaveBeenCalled();
+    const counter = el.shadowRoot!.querySelector("till-counter-screen")!;
+    const screen = counter.shadowRoot!;
     expect(text(screen.querySelector("[data-bill-received]"))).toContain(
       formatMoney(decimal("60.00"), currentLocale()),
     );
@@ -253,6 +258,34 @@ it.each(["100", "card"])(
             formatMoney(decimal("40.00"), currentLocale()),
           )
         : t("bill_pay.taken"),
+    );
+
+    for (const selector of [".pay", ".pay-card"]) {
+      const button = tender.shadowRoot!.querySelector<HTMLElement & { unavailable: boolean }>(
+        selector,
+      )!;
+      expect(button.unavailable).toBe(true);
+      expect(button.getBoundingClientRect().height).toBeGreaterThanOrEqual(52);
+      button.click();
+      await tender.updateComplete;
+      expect(tender.shadowRoot!.textContent).toContain(t("deferred_close.payment_unconfirmed"));
+      expect(cashScreen(tender)).toBeNull();
+      expect(tender.shadowRoot!.querySelector(".ref-input")).toBeNull();
+    }
+    expect(posted).toHaveLength(1);
+    counter.overpaidBalance = balanceOf({
+      workingOrderId: id,
+      status: "placed",
+      total: "120.00",
+      received: "140.00",
+      reserved: "0.00",
+      outstanding: "-20.00",
+      overpaid: "20.00",
+      payments: [payment, paymentOf({ applied: "80.00" })],
+    });
+    await counter.updateComplete;
+    expect(text(screen.querySelector("[data-overpaid]"))).toContain(
+      formatMoney(decimal("20.00"), currentLocale()),
     );
   },
 );

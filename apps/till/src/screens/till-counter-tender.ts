@@ -820,6 +820,7 @@ export class TillCounterTender {
       if ("balance" in result) {
         if (ours() && visit === this.placement.store.loadGeneration)
           form?.showCollection(result.payment.change, result.balance);
+        void this.placement.refreshListsAfterWrite(session, AFTER_SALE_READS);
         return;
       }
       this.placement.setResult(result);

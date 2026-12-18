@@ -335,7 +335,7 @@ export class TenderPayCard {
       <wt-button
         class="pay-card"
         variant=${this.#options.cardVariant()}
-        .unavailable=${host.payQuiet}
+        .unavailable=${host.payQuiet || host.fullyHeld}
         .loading=${(host.busy && host.sendingTender === "card") || (this.#options.reading === "card" && host.cardProvider === "none")}
         size="md"
         ?disabled=${disabled || (this.feedback.attempted && this.tipInvalid())}
@@ -350,7 +350,7 @@ export class TenderPayCard {
           ? html`<wt-button
               class="pay-manual-card"
               variant="secondary"
-              .unavailable=${host.payQuiet}
+              .unavailable=${host.payQuiet || host.fullyHeld}
               size="md"
               .loading=${this.#options.reading === "card"}
               ?disabled=${disabled || (this.feedback.attempted && this.tipInvalid())}
@@ -408,6 +408,7 @@ export class TenderPayCard {
       padEnter,
       host.busy,
       (event) => this.#onTipChange(event),
+      host.stage === "collect" && this.#options.view === "card",
     );
   }
 
