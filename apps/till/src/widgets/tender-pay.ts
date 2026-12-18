@@ -708,10 +708,9 @@ export class TillTenderPay extends LitElement {
     if (this.weighOnly) return nothing;
     if (this.view === "paying") return this.#renderPaying();
     if (this.view === "card") {
-      const card = this.#card.renderCard(aboveActions);
-      return this.#collects && this.counterFoot
-        ? html`<div class="direct-card">${card}</div>`
-        : card;
+      const direct = this.#collects && this.counterFoot !== undefined;
+      const card = this.#card.renderCard(aboveActions, direct);
+      return direct ? html`<div class="direct-card">${card}</div>` : card;
     }
     if (this.view === "collecting" || this.readerStop !== undefined)
       return this.#card.renderCollecting();

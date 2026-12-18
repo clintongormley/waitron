@@ -262,6 +262,7 @@ describe("collecting a part-paid placed order on the Counter's form", () => {
     inner.value = "5";
     inner.dispatchEvent(new Event("input", { bubbles: true, composed: true }));
     await el.updateComplete;
+    expect(query(el, "till-numeric-pad")?.hasAttribute("compact")).toBe(false);
     expect(query(el, ".amount.total")!.textContent).toBe(money("65.52"));
     expect(query(el, ".summary .row .label")!.textContent).toBe(t("bill_pay.quiet_amount"));
   });
