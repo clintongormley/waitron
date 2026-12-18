@@ -2,6 +2,8 @@ import { LitElement, css, html, nothing, unsafeCSS } from "lit";
 import { live } from "lit/directives/live.js";
 import { customElement, property, state } from "lit/decorators.js";
 import type { FloorSeatBooking } from "@waitron/module";
+import type { SeatBookings } from "../api/floor-api.js";
+import { warningStrip, tableWarningBandStyles } from "./table-status.js";
 import { PARTY_NAME_MAX } from "@waitron/shared";
 import { baseStyles, draftScopeFor, focusFirstInvalid, submitOnEnter } from "@waitron/ui";
 import type { DraftScope, LeaveCoordinator, LeaveReason, WtDialog } from "@waitron/ui";
@@ -16,7 +18,22 @@ import { LANDSCAPE_PHONE } from "./chooser-styles.js";
 import { trackDialog } from "./track-dialog.js";
 import { firstReadNotice, firstReadNoticeStyles } from "./first-read-notice.js";
 import { watchFirstRead, type FirstReadView } from "../state/first-read.js";
-import { t } from "../i18n/t.js";
+import { fill, t } from "../i18n/t.js";
+
+function assignedTable(tableLabel: string) {
+  return /^\d+$/.test(tableLabel) ? fill(t("seat.assigned_table"), { tableLabel }) : tableLabel;
+}
+
+function bookingWarning(warning: SeatBookings["warnings"][number]) {
+  const tableLabel = assignedTable(warning.tableLabel);
+  const prefix = fill(t("seat.assigned_table"), { tableLabel: "" });
+  const key = tableLabel.startsWith(prefix) ? "seat.booking_warning" : "seat.booking_warning_named";
+  return warningStrip({
+    fill: "warning",
+    icon: "calendar",
+    text: fill(t(key), { ...warning, tableLabel }),
+  });
+}
 
 export type SeatConfirmDetail = { guestCount: number; name?: string } | { bookingId: string };
 
@@ -29,6 +46,7 @@ export class TillSeatDialog extends LitElement {
   static override styles = [
     baseStyles,
     ...firstReadNoticeStyles,
+    tableWarningBandStyles,
     css`
       .fields {
         display: grid;
@@ -41,6 +59,12 @@ export class TillSeatDialog extends LitElement {
         display: none;
       }
 
+      .table-warning-bands {
+        text-wrap: balance;
+        overflow-wrap: anywhere;
+      }
+
+      .fields:has(.table-warning-bands),
       .fields:has(.booking) {
         margin-block-start: var(--wt-space-4);
       }
@@ -208,7 +232,10 @@ export class TillSeatDialog extends LitElement {
     `,
   ];
 
-  @property({ attribute: false }) booking: FloorSeatBooking | null | undefined = null;
+  @property({ attribute: false }) booking:
+    (FloorSeatBooking & { tableLabel?: string }) | null | undefined = null;
+  @property({ attribute: false }) warnings: SeatBookings["warnings"] = [];
+  @property({ attribute: false }) retryBookings?: () => void;
   @property() tableLabel = "";
   @property() room = "";
   @property({ attribute: false }) seats: number | null = null;
@@ -352,11 +379,14 @@ export class TillSeatDialog extends LitElement {
   }
 
   #bookingCard({ id, time, name, partySize, note }: FloorSeatBooking) {
+    const label = this.booking?.tableLabel;
+    const table = label && assignedTable(label);
+    const booked = fill(t("seat.booked_for"), { time });
     return html`
       <wt-card class="booking">
         <p class="caption">
           <wt-icon name="calendar" size="lg" aria-hidden="true"></wt-icon>
-          ${t("seat.booked_for").replace("{time}", () => time)}
+          ${table ? booked + " · " + table : booked}
         </p>
         <p class="booking-name">${name}</p>
         <p class="booking-party-size">
@@ -427,6 +457,8 @@ export class TillSeatDialog extends LitElement {
         ></wt-top-bar>
         ${loading ? this.#loadingFields() : nothing}
         <div class="fields" ?hidden=${loading}>
+          ${!inPad && this.retryBookings ? firstReadNotice({ failed: "seat.bookings_failed" }, this.retryBookings, true) : nothing}
+          ${!inPad && this.warnings.length ? html`<div class="table-warning-bands">${this.warnings.map(bookingWarning)}</div>` : nothing}
           ${!inPad && this.booking != null ? this.#bookingCard(this.booking) : nothing}
           ${
             inPad

@@ -339,9 +339,16 @@ export class TillFloorScreen extends LitElement {
     this.#drawnAt = this.now ?? Date.now();
     if (this.details !== null && !this.tables.some((table) => table.id === this.details!.tableId))
       this.details = null;
+    const previousRoom = this.#zone?.activeKey ?? this.seating?.table.zoneId;
     this.#zone = this.#zoneOnScreen();
     this.#layoutEdits.retireStale();
     this.#zone = this.#zoneOnScreen();
+    if (
+      changed.has("api") ||
+      changed.has("operatorSession") ||
+      (this.#zone.activeKey !== undefined && previousRoom !== this.#zone.activeKey)
+    )
+      this.seating = null;
     this.refusal = this.#bookingMove.reconcile(this.#zone, this.refusal);
     this.#layoutEdits.reconcileDialogs();
     if (this.renaming !== null && this.#tableDialogs.renameShown(this.renaming) === undefined) {

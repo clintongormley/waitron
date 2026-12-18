@@ -12,7 +12,7 @@ import {
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { seedVenue, seedZone } from "@waitron/db/testing/seed.js";
 import type { ZoneFloorLayout } from "@waitron/module";
-import { floorBookingWindows } from "./floor-layout-due.js";
+import { floorBookingWindows, seatBookingWindow } from "./floor-layout-due.js";
 import { addFloorPlanSet } from "./floor-plan-set-store.js";
 import { localTimeOccurrences } from "./hours-occurrences.js";
 import { replaceMenuWeek, saveMenuPeriod } from "./menu-timetable.js";
@@ -120,6 +120,25 @@ const due = async (
   );
 
 describe("booking warning window", () => {
+  it("checks the current service and the next 30 minutes without a saved plan", async () => {
+    const f = await fixture();
+    await run(async (tx) => {
+      await tx
+        .update(menuPeriods)
+        .set({ floorPlanSetId: null })
+        .where(eq(menuPeriods.departmentId, f.restaurant));
+      await tx.delete(floorPlanSets).where(eq(floorPlanSets.departmentId, f.restaurant));
+    });
+    const check = async (now: string) => {
+      const window = await run((tx) => seatBookingWindow(tx, f.restaurant, at(now)));
+      return ["13:29", "13:30", "14:59", "15:00", "20:00", "20:01"].filter((time) =>
+        window?.includes(FRIDAY, time),
+      );
+    };
+    expect(await check("14:00")).toEqual(["13:30", "14:59"]);
+    expect(await check("19:30")).toEqual(["20:00"]);
+  });
+
   it("includes Lunch bookings up to 30 minutes late and stops at the end of Lunch", async () => {
     const f = await fixture();
     const windows = await run((tx) => floorBookingWindows(tx, f.restaurant, at("14:00")));

@@ -287,7 +287,9 @@ describe("till-app: seating a party", () => {
       partySize: 4,
       note: "Birthday cake",
     };
-    const getSeatBooking = vi.fn().mockResolvedValue(booking);
+    const getSeatBooking = vi
+      .fn()
+      .mockResolvedValue({ booking: { ...booking, tableLabel: "4" }, warnings: [] });
     const seatBooking = vi
       .fn()
       .mockRejectedValueOnce({
@@ -322,7 +324,12 @@ describe("till-app: seating a party", () => {
     expect(getSeatBooking).not.toHaveBeenCalled();
     screen.shadowRoot!.querySelector<HTMLElement>('[data-table="t9"]')!.click();
     await flush(el);
-    expect(getSeatBooking).toHaveBeenCalledWith("t9");
+    expect(getSeatBooking).toHaveBeenCalledWith("t9", []);
+    expect(
+      screen
+        .shadowRoot!.querySelector("till-seat-dialog")!
+        .renderRoot.querySelector("wt-card .caption")?.textContent,
+    ).toContain("Booked for 21:30 · Table 4");
     await userEvent.click(page.getByRole("button", { name: "Garcia has arrived · seat 4" }));
     const modal = () => el.shadowRoot!.querySelector("till-late-send-dialog");
     await expect
@@ -346,7 +353,7 @@ describe("till-app: seating a party", () => {
 
   it("discards a booking read that returns after the seating screen was closed", async () => {
     const booking = { id: "booked-9", time: "21:30", name: "Garcia", partySize: 4, note: null };
-    let answer!: (result: typeof booking) => void;
+    let answer!: (result: { booking: typeof booking; warnings: [] }) => void;
     const getSeatBooking = vi
       .fn()
       .mockImplementationOnce(
@@ -378,17 +385,27 @@ describe("till-app: seating a party", () => {
     await expect.poll(() => screen.shadowRoot!.querySelector("till-seat-dialog")).toBeNull();
     open();
     await flush(el);
-    answer(booking);
+    answer({ booking, warnings: [] });
     await flush(el);
     expect(getSeatBooking).toHaveBeenCalledTimes(2);
     const reopened = screen.shadowRoot!.querySelector("till-seat-dialog")!;
     expect(reopened.renderRoot.querySelector("wt-card")).toBeNull();
+    expect(reopened.renderRoot.textContent).toContain("The bookings could not be loaded.");
     const walkIn = reopened.renderRoot.querySelector<HTMLElement>('[data-count="3"]')!;
     expect(walkIn.checkVisibility()).toBe(true);
     await userEvent.click(walkIn);
     expect(reopened.renderRoot.querySelector("[data-seat-confirm]")?.hasAttribute("disabled")).toBe(
       false,
     );
+    getSeatBooking.mockResolvedValueOnce({
+      booking: { ...booking, tableLabel: "9" },
+      warnings: [],
+    });
+    await userEvent.click(
+      reopened.renderRoot.querySelector<HTMLElement>("[data-first-read-retry]")!,
+    );
+    await flush(el);
+    expect(reopened.renderRoot.querySelector("wt-card")?.textContent).toContain("Garcia");
   });
 
   it("leaves a closed-zone table free on Escape and seats it only after confirmation", async () => {

@@ -164,28 +164,58 @@ export async function floorBookingWindows(
     spans.set(untimedSet, [{ start: -Infinity, end: Infinity }]);
   }
 
-  const notBefore = Math.floor(now.getTime() / 60_000) * 60_000 - 30 * 60_000;
-  const throughDate = addDays(businessDay, 1);
   return new Map(
     [...spans].map(([setId, periods]) => [
       setId,
-      {
-        fromDate: businessDay,
-        throughDate,
-        includes(date: string, time: string): boolean {
-          return localTimeOccurrences(date, time, clock.timeZone).some((instant) => {
-            if (instant.getTime() < notBefore) return false;
-            const booking = serviceMomentAt(instant, clock);
-            return (
-              booking !== null &&
-              booking.businessDay === businessDay &&
-              periods.some(({ start, end }) => start <= booking.minute && booking.minute < end)
-            );
-          });
-        },
-      },
+      bookingWindow(clock, moment, now, (minute) =>
+        periods.some(({ start, end }) => start <= minute && minute < end),
+      ),
     ]),
   );
+}
+
+export async function seatBookingWindow(tx: Transaction, departmentId: string, now: Date) {
+  const clock = await readVenueClock(tx);
+  const moment = momentAt(now, clock, undefined);
+  if (moment === null) return undefined;
+  const { days, context } = await dueDays(tx, [departmentId], moment, clock, undefined);
+  const spans = days.get(departmentId)!.runs.map((run) => rangeSpanInDay(run, context));
+  return bookingWindow(
+    clock,
+    moment,
+    now,
+    (minute, instant) =>
+      spans.length === 0 ||
+      spans.some(
+        ({ start, end }) =>
+          start <= minute &&
+          minute < end &&
+          ((start <= moment.minute && moment.minute < end) ||
+            (start > moment.minute &&
+              instant >= now.getTime() &&
+              instant <= now.getTime() + 30 * 60_000)),
+      ),
+  );
+}
+
+function bookingWindow(
+  clock: BusinessDayClock,
+  { businessDay }: ServiceMoment,
+  now: Date,
+  matches: (minute: number, instant: number) => boolean,
+): FloorBookingWindow {
+  const notBefore = Math.floor(now.getTime() / 60_000) * 60_000 - 30 * 60_000;
+  return {
+    fromDate: businessDay,
+    throughDate: addDays(businessDay, 1),
+    includes(date, time) {
+      return localTimeOccurrences(date, time, clock.timeZone).some((instant) => {
+        if (instant.getTime() < notBefore) return false;
+        const booking = serviceMomentAt(instant, clock);
+        return booking?.businessDay === businessDay && matches(booking.minute, instant.getTime());
+      });
+    },
+  };
 }
 
 const NO_LAYOUT: DueFloorLayout = {
