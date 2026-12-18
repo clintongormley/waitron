@@ -741,7 +741,7 @@ describe("bill payment recovery on the Payments screen", () => {
     await flush(el);
     expect(q(el, "[data-test=bill-attest-dialog]")).toBeNull();
     expect(q(el, "[data-test=bill-payment-bp-1]")).toBeNull();
-    expect(q(el, "[data-test=bill-action-result]")!.getAttribute("role")).toBe("alert");
+    expect(q(el, "[data-error][role=alert] [data-test=bill-action-result]")).toBeTruthy();
   });
 
   it("says nothing about errors before the first submission, and Record works", async () => {

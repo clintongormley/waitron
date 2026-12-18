@@ -86,9 +86,6 @@ export class ModulesScreen extends LitElement {
         width: calc(var(--wt-tap-min) * 8);
         max-width: calc(90vw - var(--wt-space-5) * 2);
       }
-      .error {
-        color: var(--wt-color-danger);
-      }
       wt-data-table::part(provider-configuration-loading) {
         block-size: var(--wt-font-size-sm);
         inline-size: calc(2 * var(--wt-space-6));
@@ -126,10 +123,11 @@ export class ModulesScreen extends LitElement {
   @state() private busy = false;
   @state() private editor?: ModuleRow;
   @state() private providerLinkUnavailable = false;
-  readonly #savedLinkRefusal = new ListRefusalActions(
+  readonly #listRefusal = new ListRefusalActions(
     this,
     'wt-data-table[viewKey="waitron.modules.table"]',
     () => {
+      this.disconnectError = "";
       this.providerLinkUnavailable = false;
     },
   );
@@ -237,7 +235,7 @@ export class ModulesScreen extends LitElement {
     }
   }
   #filters(category: string, filter: string): void {
-    this.#savedLinkRefusal.clear();
+    this.#listRefusal.clear();
     this.category = category;
     this.filter = filter;
     this.#url.write({ dashboard: "modules", view: category, state: filter });
@@ -569,6 +567,9 @@ export class ModulesScreen extends LitElement {
         (this.category !== "card-providers" || row.category === "card-provider") &&
         (this.filter === "all" || row.enabled === (this.filter === "enabled")),
     );
+    const inUse =
+      this.switchError === "payment.provider_in_use" &&
+      this.switching?.category === "card-provider";
     return html`
       <div class="toolbar">
         <h1>${text("nav.modules")}</h1>
@@ -597,7 +598,6 @@ export class ModulesScreen extends LitElement {
           @wt-change=${(event: CustomEvent<{ value: string }>) => this.#filters(this.category, event.detail.value)}
         ></wt-combobox>
       </div>
-      ${this.disconnectError ? html`<p class="error" role="alert">${codeMessage(this.disconnectError)}</p>` : nothing}
       ${readError ? dashboardReadNotice(readError.error, () => this.#load()) : nothing}
       ${
         rows || !this.menuError
@@ -629,8 +629,12 @@ export class ModulesScreen extends LitElement {
               .rowActivation=${(row: ModuleRow) => (this.#hasPanel(row) ? "click" : "none")}
               .rowClickLabel=${(row: ModuleRow) => `${text("modules.configure")}: ${this.#name(row)}`}
               .wrapToFit=${true}
-              >${this.#savedLinkRefusal.render(
-                this.providerLinkUnavailable ? text("modules.provider_link_unavailable") : null,
+              >${this.#listRefusal.render(
+                this.disconnectError
+                  ? codeMessage(this.disconnectError)
+                  : this.providerLinkUnavailable
+                    ? text("modules.provider_link_unavailable")
+                    : null,
                 t("action.close"),
                 "row-refusal",
               )}</wt-data-table
@@ -663,18 +667,10 @@ export class ModulesScreen extends LitElement {
               <p>
                 ${text(this.switching.category === "module" ? `modules.${this.switching.id === "workforce-es" ? "workforce_es" : this.switching.id}_explanation` : this.switching.enabled ? "modules.off_explanation" : "modules.on_explanation")}
               </p>
-              ${
-                this.switchError && this.switching.category === "card-provider"
-                  ? html`<p class="error" role="alert" data-test="provider-state-error">
-                      ${this.switchError === "payment.provider_in_use" ? text("modules.remove_readers") : codeMessage(this.switchError)}
-                      ${this.readerNames.join(", ")}
-                      ${this.switchError === "payment.provider_in_use" ? html`<a data-test="remove-readers" href="/payments">${text("modules.open_readers")}</a>` : nothing}
-                    </p>`
-                  : nothing
-              }
+              ${inUse ? html`<a data-test="remove-readers" href="/payments">${text("modules.open_readers")}</a>` : ""}
               <wt-form-actions
                 slot="footer"
-                error=${this.switching.category === "module" && this.switchError ? codeMessage(this.switchError) : ""}
+                .error=${inUse ? `${text("modules.remove_readers")} ${this.readerNames.join(", ")}` : this.switchError ? codeMessage(this.switchError) : ""}
                 ><wt-button
                   slot="cancel"
                   variant="secondary"

@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { userEvent } from "vitest/browser";
 import {
+  codeMessage,
   currentLocale,
   setLocale,
   registerCodeMessages,
@@ -397,7 +398,7 @@ describe("sumup-add-reader", () => {
       await vi.advanceTimersByTimeAsync(PAIRING_LIFETIME_MS);
       await el.updateComplete;
 
-      expect(text(el, "[data-test=pairing-expired]")).toBe(t("payments.sumup.pairing_expired"));
+      expect(await bottomOf(el)).toBe(t("payments.sumup.pairing_expired"));
       expect(q(el, "[data-test=try-again]")).not.toBeNull();
       expect(onAdded).not.toHaveBeenCalled();
       // The processing orphan is removed so it cannot be picked as a default reader.
@@ -416,6 +417,7 @@ describe("sumup-add-reader", () => {
         expect(onClose).toHaveBeenCalledOnce();
         expect(request.removeCalls()).toBe(1);
       } else {
+        expect(await bottomOf(el)).toBe("");
         expect(q(el, "[data-test=pairing-code]")).not.toBeNull();
       }
     } finally {
@@ -478,11 +480,15 @@ describe("sumup-add-reader", () => {
       const { el } = await mountWidget<SumUpAddReader>("sumup-add-reader", { request, onClose });
 
       await fillAndPair(el);
+      const width = () =>
+        q(el, "wt-dialog")!.shadowRoot!.querySelector("dialog")!.getBoundingClientRect().width;
+      const pairingWidth = width();
       await vi.advanceTimersByTimeAsync(PAIRING_POLL_MS);
       await el.updateComplete;
 
+      expect(width()).toBe(pairingWidth);
       expect(polls).toBe(1);
-      expect(text(el, "[data-test=pairing-failed]")).toBe(t("payments.sumup.pairing_failed"));
+      expect(await bottomOf(el)).toBe(t("payments.sumup.pairing_failed"));
       expect(q(el, "[data-test=try-again]")).not.toBeNull();
       expect(request.removeCalls()).toBe(1);
       q(el, "[data-test=back]")!.click();
@@ -518,9 +524,7 @@ describe("sumup-add-reader", () => {
       await fillAndPair(el);
       await vi.advanceTimersByTimeAsync(PAIRING_POLL_MS);
       await el.updateComplete;
-      expect(text(el, "[data-test=pairing-timeout]")).toBe(
-        "Waitron está tardando demasiado en responder.",
-      );
+      expect(await bottomOf(el)).toBe("Waitron está tardando demasiado en responder.");
       expect(text(el, "[data-test=pairing-progress]")).toContain("4:58");
       expect(request.removeCalls()).toBe(0);
       expect(q(el, "[data-test=try-again]")).toBeNull();
@@ -553,7 +557,7 @@ describe("sumup-add-reader", () => {
       expect(text(el, "[data-test=pairing-progress]")).toBe(
         t("payments.sumup.pairing_in_progress"),
       );
-      expect(q(el, "[data-test=pairing-timeout]")).not.toBeNull();
+      expect(await bottomOf(el)).toBe(codeMessage("connection.timed_out"));
       expect(q(el, "[data-test=try-again]")).toBeNull();
       expect(request.removeCalls()).toBe(0);
 
@@ -578,7 +582,7 @@ describe("sumup-add-reader", () => {
 
       await fillAndPair(el);
       expect(await bottomOf(el)).toBe(t("payments.sumup.pairing_failed"));
-      expect(q(el, "[data-test=pairing-failed]")).toBeNull();
+      expect(q(el, "[role=alert]")).toBeNull();
       expect(q(el, "[data-test=try-again]")).toBeNull();
       expect((q(el, "[data-test=reader-name]") as unknown as { value: string }).value).toBe(
         "Front counter",
@@ -868,7 +872,7 @@ describe("sumup-add-reader", () => {
       await vi.advanceTimersByTimeAsync(PAIRING_LIFETIME_MS);
       await el.updateComplete;
 
-      expect(text(el, "[data-test=pairing-expired]")).toBe(t("payments.sumup.pairing_expired"));
+      expect(await bottomOf(el)).toBe(t("payments.sumup.pairing_expired"));
       expect(request.removeCalls()).toBe(1); // attempted, its rejection swallowed
     } finally {
       vi.useRealTimers();
@@ -897,9 +901,7 @@ describe("sumup-add-reader", () => {
           .toBe(words["payments.sumup.pairing_time_left"]?.replace("{time}", "5:00"));
         await vi.advanceTimersByTimeAsync(PAIRING_LIFETIME_MS);
         await el.updateComplete;
-        expect(text(el, "[data-test=pairing-expired]")).toBe(
-          words["payments.sumup.pairing_expired"],
-        );
+        expect(await bottomOf(el)).toBe(words["payments.sumup.pairing_expired"]);
       } finally {
         vi.useRealTimers();
       }

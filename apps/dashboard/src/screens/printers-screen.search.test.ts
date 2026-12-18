@@ -1,3 +1,4 @@
+import { formMessageOf } from "@waitron/ui/src/test-helpers.js";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { navigationGuardFor, type WtInput } from "@waitron/ui";
@@ -216,8 +217,14 @@ it.each([
   const screen = printerScreen(app);
   await expect
     .poll(
-      () =>
-        screen.shadowRoot!.querySelector("[data-test=printer-setting-unavailable]")?.textContent,
+      async () =>
+        (
+          await formMessageOf(
+            screen
+              .shadowRoot!.querySelector("[data-test=printer-details-close]")!
+              .closest("wt-form-actions")!,
+          )
+        )?.textContent,
     )
     .toContain(t("printers.setting_unavailable"));
   expect(

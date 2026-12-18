@@ -348,23 +348,15 @@ export class SumUpAddReader extends LitElement {
           guide-label=${t("payments.sumup.guide_link")}
           >${t("payments.sumup.pair_help")}</wt-help-tooltip
         >
-        <div>${this.#renderBody(opening)}</div>
+        <div>
+          ${this.phase === "expired" || this.phase === "failed" ? "" : this.#renderBody(opening)}
+        </div>
         ${this.#renderFooter(opening)}
       </wt-dialog>
     `;
   }
 
   #renderBody(opening: object): TemplateResult {
-    if (this.phase === "expired") {
-      return html`<p data-test="pairing-expired" role="alert">
-        ${t("payments.sumup.pairing_expired")}
-      </p>`;
-    }
-    if (this.phase === "failed") {
-      return html`<p data-test="pairing-failed" role="alert">
-        ${t("payments.sumup.pairing_failed")}
-      </p>`;
-    }
     const errors = this.#fieldErrors();
     const waiting = this.phase === "pairing";
     return html`
@@ -410,20 +402,21 @@ export class SumUpAddReader extends LitElement {
           }</span
         >
       </p>
-      ${
-        this.pollTimedOut
-          ? html`<p data-test="pairing-timeout" role="alert">
-              ${codeMessage("connection.timed_out")}
-            </p>`
-          : ""
-      }
     `;
   }
 
   #renderFooter(opening: object): TemplateResult {
     const ended = this.phase === "expired" || this.phase === "failed";
+    const message =
+      this.phase === "expired"
+        ? t("payments.sumup.pairing_expired")
+        : this.phase === "failed"
+          ? t("payments.sumup.pairing_failed")
+          : this.phase === "pairing" && this.pollTimedOut
+            ? codeMessage("connection.timed_out")
+            : this.refusal;
     return html`
-      <wt-form-actions slot="footer" .error=${ended ? "" : this.refusal}>
+      <wt-form-actions slot="footer" .error=${message}>
         <wt-button slot="cancel" data-test="back" @click=${() => this.#cancel(opening)}
           >${t("payments.sumup.back")}</wt-button
         >

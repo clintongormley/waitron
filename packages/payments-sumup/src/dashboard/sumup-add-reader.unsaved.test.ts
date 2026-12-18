@@ -280,7 +280,8 @@ it("a failed poll is exempt, while Try again retains the name and protects only 
     await vi.advanceTimersByTimeAsync(0);
     await vi.advanceTimersByTimeAsync(2000);
     await form.updateComplete;
-    expect(form.shadowRoot!.querySelector("[data-test=pairing-failed]")).not.toBeNull();
+    expect(form.shadowRoot!.querySelector("wt-form-actions")!.error).not.toBe("");
+    expect(form.shadowRoot!.querySelector("[data-test=try-again]")).not.toBeNull();
     expect(unload()).toBe(false);
     form.shadowRoot!.querySelector<HTMLElement>("[data-test=try-again]")!.click();
     await form.updateComplete;
@@ -337,8 +338,8 @@ for (const oldResult of ["paired", "refused", "timeout"] as const)
       await form.updateComplete;
       expect(reads).toHaveLength(2);
       expect(form.shadowRoot!.querySelector("[data-test=pairing-progress]")).not.toBeNull();
-      expect(form.shadowRoot!.querySelector("[data-test=pairing-failed]")).toBeNull();
-      expect(form.shadowRoot!.querySelector("[data-test=pairing-timeout]")).toBeNull();
+      expect(form.shadowRoot!.querySelector("wt-form-actions")!.error).toBe("");
+      expect(form.shadowRoot!.querySelector("[role=alert]")).toBeNull();
       expect(app.added).not.toHaveBeenCalled();
       expect(app.closed).not.toHaveBeenCalled();
       newPoll.resolve({ online: false, pairingStatus: "processing" });

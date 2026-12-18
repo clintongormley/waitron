@@ -1,4 +1,4 @@
-import { rowBlankSpot, tableSearchInput } from "@waitron/ui/src/test-helpers.js";
+import { formMessageOf, rowBlankSpot, tableSearchInput } from "@waitron/ui/src/test-helpers.js";
 import { TABLE_CUSTOMISATION_STRINGS } from "@waitron/dashboard-kit/src/strings.js";
 import { page, userEvent } from "vitest/browser";
 import { html } from "lit";
@@ -217,19 +217,15 @@ it("confirms provider Off separately from configuration and keeps attached-reade
   await el.updateComplete;
   expect(el.shadowRoot!.querySelector("sumup-connect-form")).toBeNull();
   el.shadowRoot!.querySelector<HTMLElement>("[data-test=confirm-provider-state]")!.click();
-  await vi.waitFor(() =>
-    expect(el.shadowRoot!.querySelector("[data-test=provider-state-error]")?.textContent).toContain(
-      "Front reader",
-    ),
-  );
+  const message = () => formMessageOf(el.shadowRoot!.querySelector("wt-form-actions")!);
+  await vi.waitFor(async () => expect((await message())?.textContent).toContain("Front reader"));
+  expect((await message())!.querySelector("a")).toBeNull();
   const link = el.shadowRoot!.querySelector<HTMLAnchorElement>("[data-test=remove-readers]")!;
   expect(link.getAttribute("href")).toBe("/payments");
   expect(link.textContent?.trim()).toBe("Open Card readers");
   expect(api.setPaymentProviderState).toHaveBeenCalledWith("sumup", false, 0);
   await el.updateComplete;
-  expect(el.shadowRoot!.querySelector("[data-test=provider-state-error]")?.textContent).toContain(
-    "Front reader",
-  );
+  expect((await message())?.textContent).toContain("Front reader");
 });
 it.each([390, 1280])(
   "shows a linked chevron when Configure is the provider's only action (%i px)",
@@ -414,9 +410,9 @@ it("keeps a refused Bookings confirmation available and refreshes a stale revisi
   await vi.waitFor(() =>
     expect(confirm().shadowRoot!.querySelector<HTMLButtonElement>("button")!.disabled).toBe(false),
   );
-  expect(el.shadowRoot!.querySelector("wt-form-actions")!.getAttribute("error")).toContain(
-    "Someone else saved these settings",
-  );
+  expect(
+    (await formMessageOf(el.shadowRoot!.querySelector("wt-form-actions")!))?.textContent,
+  ).toContain("Someone else saved these settings");
   confirm().click();
   await vi.waitFor(() => expect(api.setModuleState).toHaveBeenLastCalledWith("bookings", false, 1));
 });
@@ -434,10 +430,10 @@ it("keeps the Payments provider prerequisite refusal beside the confirmation", a
     .click();
   await el.updateComplete;
   el.shadowRoot!.querySelector<HTMLElement>("[data-test=confirm-provider-state]")!.click();
-  await vi.waitFor(() =>
-    expect(el.shadowRoot!.querySelector("wt-form-actions")!.getAttribute("error")).toContain(
-      "a card provider is on",
-    ),
+  await vi.waitFor(async () =>
+    expect(
+      (await formMessageOf(el.shadowRoot!.querySelector("wt-form-actions")!))?.textContent,
+    ).toContain("a card provider is on"),
   );
   expect(el.shadowRoot!.querySelector("wt-dialog")).not.toBeNull();
 });
