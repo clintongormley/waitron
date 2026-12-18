@@ -287,7 +287,10 @@ export class TillStationToday extends LitElement {
             if (this.deviceMode) this.#deviceAuthorizers = people;
           }
         } catch (readError) {
-          if (this.#current(generation, id)) this.#refuse(this.#managerFailure(readError));
+          if (this.#current(generation, id))
+            this.#refuse(
+              this.destinations === null ? this.#managerFailure(readError) : this.#code(readError),
+            );
         } finally {
           limit.done();
         }
