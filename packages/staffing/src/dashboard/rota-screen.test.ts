@@ -1,14 +1,15 @@
 import { afterEach, expect, it, onTestFinished, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { setLocale, type DashboardRequest } from "@waitron/dashboard-kit";
-import { OpeningHoursApi } from "@waitron/venue-service/dashboard/opening-hours-client";
+import { render } from "lit";
 import { cleanup, host, mount as mountHost } from "@waitron/ui/src/test-helpers.js";
 import { staffingMonth } from "../testing/staffing-month-fixture.js";
 import { rotaWeek } from "../testing/rota-fixture.js";
 import { seasonStaffing } from "../testing/season-staffing-fixture.js";
 import { specialDayStaffing } from "../testing/special-day-staffing-fixture.js";
-import { StaffingApi } from "./client.js";
-import { RotaScreen } from "./rota-screen.js";
+import { dashboardPermissions } from "../testing/dashboard-permissions.js";
+import { STAFFING_DASHBOARD } from "./index.js";
+import type { RotaScreen } from "./rota-screen.js";
 import type { RotaView } from "./rota-view.js";
 
 const managers = ["schedule.manage", "venue.view", "person.admin"];
@@ -44,12 +45,15 @@ async function mount(path: string, permissions = managers, weekRead = rotaWeek, 
     if (url.pathname.endsWith("/roster/breaches")) return { breaches: [], ruleset: null };
     throw new Error(`Unexpected Rota read ${pathname}`);
   });
-  const screen = new RotaScreen();
-  screen.api = new StaffingApi(request as DashboardRequest);
-  screen.hours = new OpeningHoursApi(request as DashboardRequest);
-  screen.permissions = permissions;
-  await mountHost("<div></div>");
-  host.append(screen);
+  const handle = STAFFING_DASHBOARD.moreScreens!.find(({ screen }) => screen.id === "rota")!.create(
+    {
+      request: request as DashboardRequest,
+      permissionContinuation: dashboardPermissions(permissions),
+    },
+  );
+  const container = await mountHost("<div></div>");
+  render(handle.render(), container);
+  const screen = container.querySelector<RotaScreen>("dashboard-rota-screen")!;
   await screen.updateComplete;
   return { screen, request };
 }
@@ -196,9 +200,16 @@ it.each(["season", "special-day"] as const)(
   "shows a linked %s painter beside Month, with the same month and area",
   async (kind) => {
     const id = kind === "season" ? "winter" : "sd-eve";
-    const { screen, request } = await mount(
+    const address = STAFFING_DASHBOARD.calendarPainter!.path({
+      kind,
+      id,
+      month: "2026-12",
+      departmentId: "dep-bar",
+    });
+    expect(address).toBe(
       `/rota/view/month/month/2026-12/area/department%3Adep-bar/painter/${kind}/${kind}/${id}`,
     );
+    const { screen, request } = await mount(address);
     const tag = `staffing-${kind}-painter` as const;
     const painter = screen.shadowRoot!.querySelector(tag)!;
     expect(month(screen)?.month).toBe("2026-12");
@@ -215,8 +226,33 @@ it.each(["season", "special-day"] as const)(
     screen.permissions = ["venue.view"];
     await screen.updateComplete;
     expect(painter.readOnly).toBe(true);
+    await page.getByRole("radio", { name: "Opening hours", exact: true }).click();
+    expect(location.pathname).toBe(
+      kind === "season"
+        ? "/opening-hours/view/season/season/winter/department/dep-bar/month/2026-12"
+        : "/opening-hours/view/special-day/special-day/sd-eve/month/2026-12",
+    );
+    expect(new URL(location.href).searchParams.get("back")).toBe(
+      "/rota/view/month/month/2026-12/area/department%3Adep-bar",
+    );
   },
 );
+
+it("returns to the original Calendar month when closing a linked staffing season", async () => {
+  const back = "/opening-hours/view/month/month/2026-12";
+  const address = STAFFING_DASHBOARD.calendarPainter!.path({
+    kind: "season",
+    id: "winter",
+    month: "2026-12",
+  });
+  const { screen } = await mount(address + "?back=" + encodeURIComponent(back));
+  await expect
+    .element(page.getByRole("radio", { name: "Opening hours", exact: true }))
+    .toBeVisible();
+  expect(screen.renderRoot.querySelector("staffing-season-painter")?.seasonId).toBe("winter");
+  await userEvent.keyboard("{Escape}");
+  await expect.poll(() => location.pathname + location.search).toBe(back);
+});
 
 it("opens the current season's staffing from a week in a different season", async () => {
   const { screen } = await mount("/rota/view/week/week/2026-11-30/area/station%3Akitchen");
@@ -266,8 +302,10 @@ it.each(["roles", "holders", "paint"] as const)(
     expect(current.querySelector("wt-button")?.variant).toBe("primary");
     expect(week(screen)?.renderRoot.querySelector("rota-by-area")).toBeNull();
     expect(week(screen)?.renderRoot.querySelector("[data-test=publish-week]")).toBeNull();
-    if (step === "paint") {
-      await userEvent.click(current.querySelector<HTMLElement>("wt-button")!);
+    await userEvent.click(current.querySelector<HTMLElement>("wt-button")!);
+    if (step !== "paint") {
+      expect(location.pathname).toBe(step === "roles" ? "/staff-roles" : "/staff");
+    } else {
       await expect
         .poll(() => screen.renderRoot.querySelector("staffing-season-painter")?.seasonId)
         .toBe("winter");

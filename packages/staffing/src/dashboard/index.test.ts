@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { render } from "lit";
 import type { DashboardRequest } from "@waitron/dashboard-kit";
+import { dashboardPermissions } from "../testing/dashboard-permissions.js";
 import { STAFFING_DASHBOARD } from "./index.js";
 import type { StaffRolesScreen } from "./staff-roles-screen.js";
 
@@ -14,14 +15,7 @@ async function mount(readOnly?: boolean, permissions?: string[]) {
   const handle = STAFFING_DASHBOARD.create({
     request: request as unknown as DashboardRequest,
     permissionContinuation:
-      permissions === undefined
-        ? undefined
-        : {
-            snapshot: () => ({ accountGeneration: 1, authenticated: true, permissions }),
-            subscribe: () => () => {},
-            signIn: async () => "stopped" as const,
-            takeHandOver: () => undefined,
-          },
+      permissions === undefined ? undefined : dashboardPermissions(permissions),
   });
   const container = document.createElement("div");
   document.body.append(container);
