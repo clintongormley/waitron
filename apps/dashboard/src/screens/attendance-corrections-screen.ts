@@ -171,6 +171,7 @@ export class AttendanceCorrectionsScreen extends LitElement {
     loaded: () => !!this.lookups,
     restart: () => this.#start(),
     closed: () => {
+      this.#commands.actionError = "";
       const day = this.#openedDay;
       if (
         !this.isConnected ||

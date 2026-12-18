@@ -1153,7 +1153,7 @@ it("drops a refused answer when Questions closes", async () => {
   await expect.poll(questions).toBeNull();
   expect(el.shadowRoot!.querySelector(".list-refusal")).toBeNull();
 });
-it("shows a refused retry below My hours after closing Questions", async () => {
+it.each(["close", "period"])("shows a refused retry until %s", async (dismiss) => {
   let attempts = 0;
   const { el } = await mount({
     fetch: async (url, method) => {
@@ -1174,12 +1174,19 @@ it("shows a refused retry below My hours after closing Questions", async () => {
   const before = stripTop();
   await userEvent.click(root.querySelector("[data-retry-command]")!);
   const refusal = () =>
-    root.querySelector<HTMLElementTagNameMap["wt-banner"]>(".heading + .list-refusal wt-banner");
+    root.querySelector<HTMLElementTagNameMap["wt-banner"]>(".list-refusal wt-banner");
   await expect.poll(() => refusal()?.message).toBe("The attendance record changed.");
   expect(stripTop()).toBe(before);
-  el.shadowRoot!.querySelector("workforce-hours-view")!.dispatchEvent(
-    new CustomEvent("hours-select", { detail: { selection: { kind: "month" } } }),
-  );
+  expect(
+    refusal()!.getBoundingClientRect().top -
+      root.querySelector(".questions-strip")!.getBoundingClientRect().bottom,
+  ).toBe(8);
+  if (dismiss === "close")
+    await userEvent.click(refusal()!.shadowRoot!.querySelector("wt-icon-button")!);
+  else
+    el.shadowRoot!.querySelector("workforce-hours-view")!.dispatchEvent(
+      new CustomEvent("hours-select", { detail: { selection: { kind: "month" } } }),
+    );
   await expect.poll(refusal).toBeNull();
 });
 it("month selections retire a held older summary", async () => {

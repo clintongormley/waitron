@@ -51,6 +51,10 @@ export class StaffScreen extends LitElement {
       :host {
         display: block;
       }
+      .download-refusal {
+        --wt-form-message-margin: var(--wt-space-1) 0 var(--wt-space-3);
+        padding-block-end: var(--wt-space-3);
+      }
       .actions {
         display: flex;
         align-items: center;
@@ -708,7 +712,11 @@ export class StaffScreen extends LitElement {
         }
         ${
           denied
-            ? html`<div slot="toolbar-bottom" data-test="download-data-error">
+            ? html`<div
+                slot="toolbar-bottom"
+                class="download-refusal"
+                data-test="download-data-error"
+              >
                 ${formMessage(this.#downloadMessage())}
                 <wt-button
                   data-test="admin-sign-in"

@@ -259,6 +259,14 @@ describe("staff-screen: download their data", () => {
       "This account no longer has administrator permission to download Ada's data. Signing in as an administrator signs you out here first.",
     );
     const button = signIn(el)!;
+    const table = list(el).shadowRoot!.querySelector("wt-data-table")!.shadowRoot!;
+    const line = alertLine(el)!.getBoundingClientRect();
+    const sign = button.getBoundingClientRect();
+    expect([
+      line.top - table.querySelector(".filter-tags")!.getBoundingClientRect().bottom,
+      sign.top - line.bottom,
+      table.querySelector(".table-body")!.getBoundingClientRect().top - sign.bottom,
+    ]).toEqual([16, 12, 12]);
     expect(button.tagName).toBe("WT-BUTTON");
     expect(button.textContent!.trim()).toBe("Sign in as an administrator");
 

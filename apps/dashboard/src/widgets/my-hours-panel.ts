@@ -75,17 +75,10 @@ export class MyHoursPanel extends LitElement {
         display: grid;
         gap: var(--wt-space-3);
         min-width: 0;
-      }
-      .content > .heading,
-      .content > .list-refusal {
-        grid-area: 1 / 1;
-      }
-      .content > .list-refusal {
-        align-self: end;
-        transform: translateY(var(--wt-space-3));
-      }
-      .content {
         max-inline-size: 760px;
+      }
+      .list-refusal {
+        transform: translateY(calc(-1 * var(--wt-space-1)));
       }
       .heading {
         display: flex;
@@ -712,28 +705,30 @@ export class MyHoursPanel extends LitElement {
             : nothing
         }
       </div>
-      ${this.#refusals.render(this.questionsOpen || this.editorOpen ? null : this.#commands.actionError, t("action.close"))}
       ${this.inbox?.prompts.length ? this.#questionStrip(this.inbox.prompts) : nothing}
-      <workforce-hours-view
-        dashboard
-        .locale=${currentLocale()}
-        .view=${this.view}
-        .shifts=${this.shifts}
-        .reading=${this.reading}
-        .showPeriodPlaceholder=${this.#hoursRead.view !== "quiet"}
-        .blocked=${disabled || !this.inbox}
-        .selectionBlocked=${disabled || !this.inbox}
-        @hours-select=${this.#select}
-        @hours-day=${this.#openDay}
-      >
-        ${
-          failure && !this.dayDate && !this.questionsOpen
-            ? html`<div slot="read-error" data-read-error>
-                ${firstReadNotice(failure.unreachable ? "unreachable" : { failed: failure.message }, readStateCopy(currentLocale()), () => this.#retryRead(), true, this.#commands.busy || this.reading)}
-              </div>`
-            : nothing
-        }
-      </workforce-hours-view>
+      <div>
+        ${this.#refusals.render(this.questionsOpen || this.editorOpen ? null : this.#commands.actionError, t("action.close"))}
+        <workforce-hours-view
+          dashboard
+          .locale=${currentLocale()}
+          .view=${this.view}
+          .shifts=${this.shifts}
+          .reading=${this.reading}
+          .showPeriodPlaceholder=${this.#hoursRead.view !== "quiet"}
+          .blocked=${disabled || !this.inbox}
+          .selectionBlocked=${disabled || !this.inbox}
+          @hours-select=${this.#select}
+          @hours-day=${this.#openDay}
+        >
+          ${
+            failure && !this.dayDate && !this.questionsOpen
+              ? html`<div slot="read-error" data-read-error>
+                  ${firstReadNotice(failure.unreachable ? "unreachable" : { failed: failure.message }, readStateCopy(currentLocale()), () => this.#retryRead(), true, this.#commands.busy || this.reading)}
+                </div>`
+              : nothing
+          }
+        </workforce-hours-view>
+      </div>
       ${this.reading && !this.view ? this.#hoursRead.render() : nothing}
       ${this.dayDate ? this.#dayDialog(disabled) : nothing} ${this.#questionDialog()}
       ${

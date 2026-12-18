@@ -704,6 +704,9 @@ it("keeps a refused proposal in the editor alone", async () => {
   await click(dialog.shadowRoot!, "[data-save]");
   await expect.poll(() => dialog.error).toContain("cannot authorise");
   expect(dayRefusal(m.root)).toBeNull();
+  dialog.dispatchEvent(new CustomEvent("correction-cancel"));
+  await expect.poll(() => dialog.open).toBe(false);
+  expect(dayRefusal(m.root)).toBeNull();
 });
 it("a refused proposal naming reason marks the field and retains the draft for a retry", async () => {
   const m = await mount();
