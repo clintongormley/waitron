@@ -173,6 +173,24 @@ type CounterPaymentRequest = WholeBillTender & {
   basket: CounterPaymentBasket;
 };
 
+type DirectCounter = { directCounter: true };
+type CounterCollection = TillSaleResult | Pick<BillPaymentResult, "balance" | "payment">;
+type CollectArgs = [
+  id: string,
+  tender: Tender,
+  receiptLanguage: string | undefined,
+  expectedEdit: BillEditExpected | null,
+  shownInvoice: ShownInvoice,
+];
+
+type WholeCollectionArgs = [
+  id: string,
+  status: "open" | "placed",
+  tender: Tender,
+  bill: Pick<WholeBillTender, "expectedEdit" | "receiptLanguage" | "dining" | "shownInvoice">,
+  basket?: CounterPaymentBasket,
+];
+
 type WholeBillResult =
   | (BillPaymentResult & { noPaymentTaken?: true })
   | { outcome: "unknown"; invoice?: never }
@@ -590,28 +608,36 @@ export class TillApi extends FindBillApi {
     );
   }
 
-  /** Collect the remaining balance of a placed order and return its ticket. */
+  collectOrder(...args: CollectArgs): Promise<TillSaleResult>;
+  collectOrder(...args: [...CollectArgs, DirectCounter?]): Promise<CounterCollection>;
   collectOrder(
     id: string,
     tender: Tender,
     receiptLanguage: string | undefined,
     expectedEdit: BillEditExpected | null,
     shownInvoice: ShownInvoice,
-  ): Promise<TillSaleResult> {
-    return this.#collectWholeBill(id, "placed", tender, {
-      expectedEdit,
-      receiptLanguage,
-      shownInvoice,
-    });
+    options?: DirectCounter,
+  ): Promise<CounterCollection> {
+    return this.#collectWholeBill(
+      id,
+      "placed",
+      tender,
+      {
+        expectedEdit,
+        receiptLanguage,
+        shownInvoice,
+      },
+      undefined,
+      options,
+    );
   }
 
+  #collectWholeBill(...args: WholeCollectionArgs): Promise<TillSaleResult>;
+  #collectWholeBill(...args: [...WholeCollectionArgs, DirectCounter?]): Promise<CounterCollection>;
   async #collectWholeBill(
-    id: string,
-    status: "open" | "placed",
-    tender: Tender,
-    bill: Pick<WholeBillTender, "expectedEdit" | "receiptLanguage" | "dining" | "shownInvoice">,
-    basket?: CounterPaymentBasket,
-  ): Promise<TillSaleResult> {
+    ...args: [...WholeCollectionArgs, DirectCounter?]
+  ): Promise<CounterCollection> {
+    const [id, status, tender, bill, basket, options] = args;
     const { amount, owed, ...details } = tender;
     const ask: WholeBillTender =
       details.method === "cash"
@@ -623,8 +649,10 @@ export class TillApi extends FindBillApi {
       ask,
       tender.method === "card" && basket === undefined ? amount : undefined,
       basket,
-      owed === undefined ? {} : { owed },
+      { ...options, ...(owed === undefined ? {} : { owed }) },
     );
+    if (options?.directCounter && result.outcome === "received" && result.invoice === undefined)
+      return { payment: result.payment, balance: result.balance };
     if (result.invoice === undefined) throw { code: "bill.payments_received", workingOrderId: id };
     if (result.outcome === "settled") return result.invoice;
     return {
@@ -644,6 +672,7 @@ export class TillApi extends FindBillApi {
       onSubmission?: (id: string, checking?: boolean) => void;
       checkSubmissionId?: string;
       closeZero?: true;
+      directCounter?: true;
       owed?: string;
     } = {},
   ): Promise<WholeBillResult> {
@@ -733,7 +762,14 @@ export class TillApi extends FindBillApi {
           code: status === "placed" ? "working_order.not_placed" : "working_order.not_open",
           workingOrderId: id,
         };
-      if (balance.payments.some((payment) => payment.state === "pending"))
+      if (
+        balance.payments.some((payment) => payment.state === "pending") &&
+        !(
+          options.directCounter &&
+          options.owed !== undefined &&
+          compareDecimal(decimal(balance.outstanding), decimal("0")) > 0
+        )
+      )
         throw { code: "order.payment_in_flight", workingOrderId: id };
       if (
         options.owed !== undefined &&

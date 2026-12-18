@@ -8044,6 +8044,36 @@ describe("TillApi: collecting a whole bill whose balance has moved on", () => {
     expect(postedBodies(fetchStub)).toEqual([]);
   });
 
+  it("returns the cash change and remaining hold only to direct Counter collection", async () => {
+    const balance = {
+      status: "placed",
+      total: "120.00",
+      reserved: "60.00",
+      outstanding: "60.00",
+      payments: [{ state: "pending", applied: "60.00" }],
+    };
+    const after = { ...balance, received: "60.00", outstanding: "0.00" };
+    const payment = { state: "received", applied: "60.00", tendered: "100.00", change: "40.00" };
+    const fetchStub = vi.fn<typeof fetch>(async (_url, init) =>
+      jsonResponse(
+        init?.method === "GET" ? balance : { outcome: "received", balance: after, payment },
+      ),
+    );
+    const api = new TillApi("", fetchStub);
+    const tender = { ...cash, amount: "100.00", owed: "60.00" };
+    await expect(api.collectOrder("wo1", tender, undefined, null, null)).rejects.toMatchObject({
+      code: "order.payment_in_flight",
+    });
+    const direct = (owed: string) =>
+      api.collectOrder("wo1", { ...tender, owed }, undefined, null, null, { directCounter: true });
+    await expect(direct("70.00")).rejects.toMatchObject({ code: "bill.allocation_changed" });
+    expect(postedBodies(fetchStub)).toEqual([]);
+    await expect(direct("60.00")).resolves.toEqual({ balance: after, payment });
+    expect(postedBodies(fetchStub)).toEqual([
+      expect.objectContaining({ applied: "60.00", tendered: "100.00" }),
+    ]);
+  });
+
   it("refuses cash that does not cover what is still owed", async () => {
     const fetchStub = wholeBillReplies("placed", "12.00");
     await expect(
@@ -8052,13 +8082,33 @@ describe("TillApi: collecting a whole bill whose balance has moved on", () => {
     expect(postedBodies(fetchStub)).toEqual([]);
   });
 
-  it("says payments were received when the payment answers without a ticket", async () => {
-    const fetchStub = wholeBillReplies("placed", "10.00", { outcome: "received" });
-    await expect(
-      new TillApi("", fetchStub).collectOrder("wo1", cash, undefined, null, null),
-    ).rejects.toEqual({ code: "bill.payments_received", workingOrderId: "wo1" });
-    expect(postedBodies(fetchStub)).toHaveLength(1);
-  });
+  it.each(["open", "placed"] as const)(
+    "keeps bill.payments_received for a %s bill outside direct collection without a ticket",
+    async (status) => {
+      const fetchStub = wholeBillReplies(status, "10.00", {
+        outcome: "received",
+        payment: { state: "received", applied: "10.00", tendered: "10.00", change: "0.00" },
+      });
+      const api = new TillApi("", fetchStub);
+      await expect(
+        status === "placed"
+          ? api.collectOrder("wo1", cash, undefined, null, null)
+          : api.recordSale(
+              [],
+              cash,
+              "wo1",
+              undefined,
+              undefined,
+              undefined,
+              undefined,
+              null,
+              "eat_in",
+              null,
+            ),
+      ).rejects.toEqual({ code: "bill.payments_received", workingOrderId: "wo1" });
+      expect(postedBodies(fetchStub)).toHaveLength(1);
+    },
+  );
 
   it("words a counter sale's refused tendered amount as a shortfall", async () => {
     const fetchStub = vi

@@ -33,8 +33,11 @@ describe("owedOf", () => {
     },
   );
 
-  it("a bill with a card payment holding part of it says a payment is in progress", () => {
+  it("offers only the remainder while a card holds part of the bill", () => {
     expect(owedOf(placed({ reserved: "10.00", outstanding: "50.52" }))).toEqual({
+      amount: decimal("50.52"),
+    });
+    expect(owedOf(placed({ reserved: "60.52", outstanding: "0.00" }))).toEqual({
       refusal: "sale.payment_in_flight",
     });
     expect(

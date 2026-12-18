@@ -1,3 +1,4 @@
+import { paymentTaken, paymentTakenStyles } from "./payment-taken.js";
 import type { AllergyPatch } from "@waitron/module";
 import type { LateSend } from "../api/drafts-api.js";
 import { tenderPayStyles } from "./tender-pay-styles.js";
@@ -135,6 +136,7 @@ export class TillTenderPay extends LitElement {
     outsideCardStyles,
     refusalLineStyles,
     tenderPayStyles,
+    paymentTakenStyles,
     tenderCashStyles,
     cardWaitingStyles,
   ];
@@ -194,6 +196,12 @@ export class TillTenderPay extends LitElement {
   @property({ attribute: false }) readOwed?: OwedReader;
   /** The latest press's read, `owed` unset while unanswered. Each press makes a new object, so an
    * answer finding another one here belongs to an earlier press and is dropped. */
+  @state() private collected?: { visit: number; change: string | null };
+
+  showCollection(change: string | null): void {
+    this.collected = { visit: this.store.loadGeneration, change };
+  }
+
   @state() private owedAsk?: { orderId: string; tender: "cash" | "card"; owed?: Owed };
 
   @state() private view: View = "idle";
@@ -562,6 +570,7 @@ export class TillTenderPay extends LitElement {
   }
 
   #readOwedThen(tender: "cash" | "card", open: () => void): void {
+    this.collected = undefined;
     this.owedAsk = undefined;
     if (!readsOwed(this)) return open();
     const ask = { orderId: this.store.id, tender };
@@ -819,6 +828,7 @@ export class TillTenderPay extends LitElement {
   #renderIdleCollect(disabled: boolean, aboveActions: TemplateResult) {
     return html`
       ${this.#opensPaymentWindow() ? nothing : html`${this.#card.renderCardExtras()}`}
+      ${this.collected?.visit === this.store.loadGeneration ? paymentTaken(this.collected, false, undefined, false) : nothing}
       ${aboveActions}
       <div class="actions">
         ${this.#renderTenderButtons(disabled)} ${this.#renderReceiptLanguageButton(disabled)}

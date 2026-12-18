@@ -47,12 +47,15 @@ export function owedReader(api: Pick<TillApi, "getBillBalance">): OwedReader {
   };
 }
 
-/** Only a placed bill owing more than zero, with no card payment in progress, opens a tender. The
- * client refuses a payment while one is pending, so the form does not invite one. */
 export function owedOf(balance: BillBalance): Owed {
-  if (reservedOf(balance) !== null || balance.payments.some((p) => p.state === "pending"))
-    return { refusal: "sale.payment_in_flight" };
   const outstanding = decimal(balance.outstanding);
+  const held = reservedOf(balance) !== null;
+  if (
+    held
+      ? compareDecimal(outstanding, decimal("0")) <= 0
+      : balance.payments.some((p) => p.state === "pending")
+  )
+    return { refusal: "sale.payment_in_flight" };
   return balance.status === "placed" && compareDecimal(outstanding, decimal("0")) > 0
     ? { amount: outstanding }
     : { refusal: "tender.nothing_owed" };

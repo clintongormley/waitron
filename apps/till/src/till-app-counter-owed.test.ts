@@ -96,12 +96,13 @@ function boxClient(
 /** `tendered` pays cash typed on the keypad, `"€90"` the €90 tile, and `"card"` the hand-keyed
  * card. */
 async function payAtCounter(
-  formReads: string,
+  formReads: string | BillBalance,
   client: TillClient,
   tendered: string,
 ): Promise<{ el: TillApp; change: string | null; tender: HTMLElement & LitElement }> {
+  const balance = typeof formReads === "string" ? partPaid(formReads) : formReads;
   const api = stubApi({
-    getBillBalance: vi.fn(async () => partPaid(formReads)),
+    getBillBalance: vi.fn(async () => balance),
     collectOrder: vi.fn((...args: Parameters<TillClient["collectOrder"]>) =>
       client.collectOrder(...args),
     ),
@@ -112,7 +113,7 @@ async function payAtCounter(
         orderNumber: 7,
         label: null,
         status: "placed",
-        total: "80.52",
+        total: balance.total,
         openedAt: "2026-11-10T10:00:00Z",
         settledAt: null,
         collectedAt: null,
@@ -137,13 +138,13 @@ async function payAtCounter(
           workingOrderLineId: "dish-1",
           menuItemId: "offer-meal",
           quantity: "1.000",
-          product: lunch,
+          product: { ...lunch, unitPrice: balance.total },
         },
       ],
     }),
     getTabLines: vi.fn().mockResolvedValue({
       revision: 0,
-      lines: [line({ id: "dish-1", lineNo: 1, name: "Lunch", unitPriceGross: "80.52" })],
+      lines: [line({ id: "dish-1", lineNo: 1, name: "Lunch", unitPriceGross: balance.total })],
     }),
   });
   const { el } = await mountWidget<TillApp>("till-app", { api });
@@ -182,6 +183,63 @@ async function payAtCounter(
   await flush(el, 6);
   return { el, change, tender };
 }
+
+it.each(["100", "card"])(
+  "takes only the free €60 with %s and stays at the Counter while a card waits",
+  async (entry) => {
+    const waiting = paymentOf({
+      method: "card",
+      entry: "reader",
+      state: "pending",
+      applied: "60.00",
+    });
+    const balance = balanceOf({
+      workingOrderId: id,
+      status: "placed",
+      total: "120.00",
+      received: "0.00",
+      reserved: "60.00",
+      outstanding: "60.00",
+      payments: [waiting],
+    });
+    const cash = entry !== "card";
+    const payment = paymentOf({
+      id: "pay-2",
+      applied: "60.00",
+      method: cash ? "cash" : "card",
+      entry: cash ? null : "manual",
+      tendered: cash ? "100.00" : null,
+      change: cash ? "40.00" : null,
+    });
+    const posted: unknown[] = [];
+    const client = new TillClient("", async (_, init) => {
+      if (init?.method !== "POST") return Response.json(balance);
+      posted.push(JSON.parse(String(init.body)));
+      return Response.json({
+        outcome: "received",
+        payment,
+        balance: {
+          ...balance,
+          received: "60.00",
+          outstanding: "0.00",
+          payments: [waiting, payment],
+        },
+      });
+    });
+    const { el, tender } = await payAtCounter(balance, client, entry);
+    expect(posted).toEqual([expect.objectContaining({ applied: "60.00", method: payment.method })]);
+    expect(tender.isConnected).toBe(true);
+    expect(el.shadowRoot!.querySelector("till-settlement-document-dialog")).toBeNull();
+    expect(tender.shadowRoot!.querySelector("[data-pay-taken]")?.textContent?.trim()).toBe(
+      cash
+        ? t("bill_pay.taken_change").replace(
+            "{amount}",
+            formatMoney(decimal("40.00"), currentLocale()),
+          )
+        : t("bill_pay.taken"),
+    );
+  },
+);
 
 it("collecting a part-paid, printed bill moved to the Counter gives change from what is still owed", async () => {
   const posted: Record<string, unknown>[] = [];
