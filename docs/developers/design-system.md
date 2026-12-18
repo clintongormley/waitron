@@ -3364,6 +3364,14 @@ With saved guests, pass their snapshot and only unassigned dishes. The editor op
 assignment and keeps the guest details fixed.
 See `apps/till/src/widgets/party-allergy-dialog.test.ts`.
 
+### Table warnings (till)
+
+Use `warningStrip({ fill: "warning", icon: "calendar", text })` from
+`apps/till/src/widgets/table-status.ts` for a booking on a table you are seating.
+Include `tableWarningBandStyles` in the host’s styles and wrap the strips in
+`.table-warning-bands` to space them 8 px apart. Omit the optional answers and bill link
+to keep the strip informational. See `apps/till/src/screens/till-floor-screen.today-joins.test.ts`.
+
 ### The table picker (till)
 
 `tablePicker(tables, pick, { empty, zones?, ownPartyId?, counter? })`

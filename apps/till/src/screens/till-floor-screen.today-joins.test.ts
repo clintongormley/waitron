@@ -424,7 +424,10 @@ describe("till-floor-screen: dragging on today's plan — joins and seating", ()
     const api = stubApi();
     api.getSeatBooking.mockResolvedValue({
       booking: null,
-      warnings: [{ guestName: "Garcia", tableLabel: "4", time: "21:30" }],
+      warnings: [
+        { guestName: "Garcia", tableLabel: "4", time: "21:30" },
+        { guestName: "Smith", tableLabel: "Table 6", time: "22:00" },
+      ],
     });
     const el = await mount(
       [planned("F1", 2, { fixed: true }, "Bar 1"), planned("F2", 20, { fixed: true }, "Bar 2")],
@@ -442,6 +445,8 @@ describe("till-floor-screen: dragging on today's plan — joins and seating", ()
     expect(dialog.tableLabel).toBe("Bar 1 and Bar 2");
     expect(api.getSeatBooking).toHaveBeenCalledWith("F1", ["F2"]);
     expect(dialog.renderRoot.textContent).toContain("Booking “Garcia” starts on table 4 at 21:30.");
+    expect(dialog.renderRoot.querySelectorAll("[data-table-warning-band]")).toHaveLength(2);
+    expect(dialog.renderRoot.textContent).toContain("Booking “Smith” starts on Table 6 at 22:00.");
     expect(api.joinTables).not.toHaveBeenCalled();
     expect(api.mergeToday).not.toHaveBeenCalled();
     expect(drawnAt(el, "F1")).toBe(2);

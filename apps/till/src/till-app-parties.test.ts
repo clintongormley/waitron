@@ -326,9 +326,10 @@ describe("till-app: seating a party", () => {
     await flush(el);
     expect(getSeatBooking).toHaveBeenCalledWith("t9", []);
     expect(
-      screen.shadowRoot!.querySelector("till-seat-dialog")!.renderRoot.querySelector("wt-card")
-        ?.textContent,
-    ).toContain("Table 4");
+      screen
+        .shadowRoot!.querySelector("till-seat-dialog")!
+        .renderRoot.querySelector("wt-card .caption")?.textContent,
+    ).toContain("Booked for 21:30 · Table 4");
     await userEvent.click(page.getByRole("button", { name: "Garcia has arrived · seat 4" }));
     const modal = () => el.shadowRoot!.querySelector("till-late-send-dialog");
     await expect
@@ -389,7 +390,7 @@ describe("till-app: seating a party", () => {
     expect(getSeatBooking).toHaveBeenCalledTimes(2);
     const reopened = screen.shadowRoot!.querySelector("till-seat-dialog")!;
     expect(reopened.renderRoot.querySelector("wt-card")).toBeNull();
-    expect(reopened.renderRoot.textContent).toContain("Bookings could not be loaded.");
+    expect(reopened.renderRoot.textContent).toContain("The bookings could not be loaded.");
     const walkIn = reopened.renderRoot.querySelector<HTMLElement>('[data-count="3"]')!;
     expect(walkIn.checkVisibility()).toBe(true);
     await userEvent.click(walkIn);

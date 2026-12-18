@@ -156,8 +156,8 @@ export function tableWarningBand(
   </div>`;
 }
 
-function warningStrip(
-  { fill, icon, text }: Omit<PinLook, "top">,
+export function warningStrip(
+  { fill, icon, text }: Omit<PinLook, "top" | "icon"> & { icon: PinLook["icon"] | "calendar" },
   answers?: WarningTarget,
   link?: BillLink & { now: number },
 ) {

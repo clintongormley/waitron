@@ -328,6 +328,7 @@ export const catalanFloor = {
   "seat.guest_count": "Comensals",
   "seat.guest_count_invalid": "El nombre de comensals ha de ser entre 1 i 999",
   "seat.confirm": "Fes-los seure",
+  "seat.booking_warning_named": "La reserva de «{guestName}» comença a {tableLabel} a les {time}.",
   "seat.assigned_table": "Taula {tableLabel}",
   "seat.booking_warning":
     "La reserva de «{guestName}» comença a la taula {tableLabel} a les {time}.",
@@ -705,6 +706,7 @@ export const galicianFloor = {
   "seat.guest_count": "Comensais",
   "seat.guest_count_invalid": "O número de comensais debe estar entre 1 e 999",
   "seat.confirm": "Senta o grupo",
+  "seat.booking_warning_named": "A reserva de «{guestName}» comeza en {tableLabel} ás {time}.",
   "seat.assigned_table": "Mesa {tableLabel}",
   "seat.booking_warning": "A reserva de «{guestName}» comeza na mesa {tableLabel} ás {time}.",
   "seat.bookings_failed": "Non se puideron cargar as reservas.",
