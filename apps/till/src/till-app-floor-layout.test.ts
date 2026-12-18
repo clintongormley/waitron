@@ -317,15 +317,17 @@ it("drops a pending Update when staff change and enables the next staff member's
     getLayoutWarnings,
   });
   const button = () => floor.shadowRoot!.querySelector("wt-button[data-update-layout]")!;
+  const menu = floor.shadowRoot!.querySelector("till-floor-zone-menu")!;
+  const checks = vi.spyOn(menu, "checkLayout");
   await press(floor);
   expect(button().hasAttribute("disabled")).toBe(true);
   floor.operatorSession++;
   await floor.updateComplete;
   reply([warning]);
-  await waiting;
-  const menu = floor.shadowRoot!.querySelector("till-floor-zone-menu")!;
+  await checks.mock.results[0]!.value;
   await menu.updateComplete;
   await floor.updateComplete;
+  expect(menu.shadowRoot!.querySelector("[data-update-confirm]")).toBeNull();
   expect(menu.shadowRoot!.textContent).not.toContain("Garcia");
   expect(button().hasAttribute("disabled")).toBe(false);
   await press(floor);
