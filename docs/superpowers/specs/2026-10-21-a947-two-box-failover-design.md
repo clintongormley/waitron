@@ -1,3 +1,5 @@
+> **A1612, 17 December 2026.** See `recoveryBinding` in `apps/setup/src/screens/recovery-entry.ts` for the event ID and [hour recovery](../../operations/hour-recovery.md) for the current clock checks.
+
 > **A1207, 29 October 2026:** the 'strictly later than every name it knows' rule and the backup's time floor are retired; a name is refused when its minute is already in use, or while the box's clock is behind this attempt's own pick, and a minute in use gets new words (the 'a later minute is already in use' words remain only for a clock behind the attempt's own pick) ([A1207 plan](https://github.com/clintongormley/waitron/blob/cb1aeeb7b2/docs/superpowers/plans/2026-10-29-a1207-minute-not-in-database.md), Q4).
 >
 > **A1207, 30 October 2026:** a setup or restore whose minute is taken now waits with one countdown and checks again by itself, instead of the refusal with "carry on from" ([A1207 plan](https://github.com/clintongormley/waitron/blob/cb1aeeb7b2/docs/superpowers/plans/2026-10-29-a1207-minute-not-in-database.md), Part 1b).

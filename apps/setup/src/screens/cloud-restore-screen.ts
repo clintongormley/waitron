@@ -67,11 +67,6 @@ export class SetupCloudRestoreScreen extends LitElement {
         min-height: var(--wt-tap-min);
         color: var(--wt-color-primary-text);
       }
-      /* Draws nothing before Review and is the whole check page after it, so its gap would only
-         sit under the buttons. */
-      setup-recovery-copy {
-        margin-block: 0;
-      }
     `,
   ];
   @property({ attribute: false }) api: SetupApi = new SetupApi();
@@ -229,7 +224,6 @@ export class SetupCloudRestoreScreen extends LitElement {
 
   #copy(): TemplateResult {
     return html`<setup-recovery-copy
-      .checkStep=${true}
       .kept=${this.#return.returned}
       .errorMessage=${this.#return.returned ? this.errorMessage : undefined}
       .refusal=${this.refusal}

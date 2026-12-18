@@ -1,5 +1,7 @@
 # A1187 part 1: one recovery pack with today's parts — implementation plan
 
+> **A1612, 17 December 2026.** See `apps/setup/src/screens/recovery-entry.ts` for the backup binding and `restore-check.ts` for the master key.
+
 **Status: reviewed, 2026-10-29; the build follows this plan.** The owner approved the design and
 asked for part 1 to be planned next (questions.md, 2026-10-29 ~10:30). No PR here touches the
 invoice hash, the chain, invoice numbering, the invoice records or AEAT filing, so lane B lands each

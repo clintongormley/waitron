@@ -41,7 +41,6 @@ const existing: Readonly<Record<string, number>> = {
   "packages/fiscal-verifactu/src/dashboard/conflict-recovery.ts": 1,
   "packages/fiscal-verifactu/src/dashboard/fiscal-filing-screen.ts": 2,
   "packages/fiscal-verifactu/src/setup/first-fiscal-screen.ts": 1,
-  "packages/fiscal-verifactu/src/setup/recovery-hour.ts": 1,
   "packages/media/src/dashboard/image-library-styles.ts": 1,
   "packages/venue-service/src/dashboard/special-day-painter.ts": 1,
 };

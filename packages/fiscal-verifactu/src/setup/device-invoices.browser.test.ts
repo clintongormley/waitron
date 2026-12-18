@@ -2,14 +2,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import type { LitElement } from "lit";
 import { applyTokens } from "@waitron/ui";
 import { FISCAL_SETUP } from "./first-fiscal-screen.js";
-import {
-  binding,
-  deviceInvoices,
-  fakeBox,
-  observation,
-  observationKey,
-  selection,
-} from "../testing/recovery-hour-fixtures.js";
+import { observation, observationKey } from "../testing/recovery-hour-fixtures.js";
 
 const hosts: HTMLElement[] = [];
 afterEach(() => {
@@ -83,22 +76,13 @@ describe("invoices seen on this device", () => {
     expect(listed).toEqual(["A-0CNNY/9007199254740993"]);
   });
 
-  it("draws its list the same on its own as inside the restore review", async () => {
+  it("keeps invoice details in a grid and wraps long values", async () => {
     localStorage.setItem(observationKey, JSON.stringify(observation));
     const alone = report((await evidence())!)!;
     const host = document.createElement("main");
     applyTokens(host);
     document.body.append(host);
     hosts.push(host);
-    const review = FISCAL_SETUP.createRecovery!({
-      locale: "en",
-      selection: { ...selection },
-      binding: { ...binding },
-      prepare: fakeBox(),
-    }) as unknown as LitElement;
-    host.append(review);
-    await review.updateComplete;
-    const inside = (await deviceInvoices(review))!;
     const token = (name: string) => getComputedStyle(host).getPropertyValue(name).trim();
     const probe = document.createElement("span");
     probe.style.color = "var(--wt-color-text-muted)";
@@ -111,26 +95,8 @@ describe("invoices seen on this device", () => {
     expect(getComputedStyle(alone.querySelector("dd")!).marginInlineStart).toBe("0px");
     expect(getComputedStyle(alone.querySelector("dt")!).color).toBe(getComputedStyle(probe).color);
     expect(getComputedStyle(alone.querySelector("dd")!).overflowWrap).toBe("anywhere");
-    const drawn = (section: Element) =>
-      ["section", "h4", "p", "dl", "dt", "dd"].map((tag) => {
-        const style = getComputedStyle(
-          section.matches(tag) ? section : section.querySelector(tag)!,
-        );
-        return [
-          tag,
-          style.display,
-          style.rowGap,
-          style.marginBlockStart,
-          style.marginBlockEnd,
-          style.marginInlineStart,
-          style.color,
-          style.fontFamily,
-          style.fontSize,
-          style.fontWeight,
-          style.overflowWrap,
-        ];
-      });
-    expect(drawn(alone)).toEqual(drawn(inside));
+    expect(getComputedStyle(alone.querySelector("dd")!).textAlign).toBe("start");
+    expect(getComputedStyle(alone.querySelector("dd")!).minWidth).toBe("auto");
   });
 
   it("speaks the page's language", async () => {

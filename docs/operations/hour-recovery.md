@@ -235,7 +235,7 @@ the box again by itself.
   carries on to the invoice series once the clocks agree, except that when the box cannot check its
   time over the internet it shows both times and waits for **Confirm the time** (`recovery-hour.browser.test.ts`, "a clock
   refusal shows each clock's reading and no countdown, and waits for Compare the clocks again",
-  "Compare the clocks again after Proceed carries on to the series once the clocks agree" and
+  "Compare the clocks again carries on to the series once the clocks agree" and
   "Compare the clocks again with no internet time, once the clocks agree, offers Confirm the time and
   sends no select until it is pressed").
 - **The minute this box would use is already taken**. The page counts down to the next free
@@ -261,7 +261,7 @@ the box again by itself.
   (`packages/fiscal-verifactu/src/hour-selection.test.ts`, "a backward clock refuses existing
   material and retains its spent hour"; `recovery-hour.browser.test.ts`, "a later minute in use is
   explained and does not count down", and the "a later minute is already in use" row of "while %s
-  the restore page's one button reads %s").
+  the restore clock action is %s").
 
 For example, a restore whose clocks are compared at 09:00:04 UTC on 24 October 2026 waits until
 09:02:00 and takes `0D0RY` (`hour-selection.test.ts`, the same restore test). With prefixes `A`,
