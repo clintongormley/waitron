@@ -728,6 +728,11 @@ describe("setup-done-screen", () => {
       const clock = clockApi({ refuseKey: true });
       const el = await mountWaiting(clock);
       await vi.waitFor(() => expect(clockRefusal(el)?.textContent?.trim()).toBe(line));
+      expect(q(el, "[data-test=status]")?.textContent?.trim()).toBe(
+        locale === "en-GB"
+          ? "Before it creates the new invoice series, the box needs you to confirm its time again."
+          : "Antes de crear las series de facturas nuevas, el servidor necesita que vuelvas a confirmar su hora.",
+      );
       expect(q(el, ".clock dl")!.checkVisibility()).toBe(false);
       expect(q(el, "[data-test=clock-confirm]")!.checkVisibility()).toBe(true);
       expect(q(el, "[data-test=clock-this-device]")!.checkVisibility()).toBe(true);

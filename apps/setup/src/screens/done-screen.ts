@@ -714,6 +714,7 @@ export class SetupDoneScreen extends LitElement {
   #statusKey():
     | "done.ready"
     | "done.start_failed"
+    | "done.clock_needed"
     | "done.waiting_for_clock"
     | "done.clock_confirmed"
     | "done.needs_attention"
@@ -722,8 +723,12 @@ export class SetupDoneScreen extends LitElement {
     | "done.restarting" {
     if (this.ready) return "done.ready";
     if (this.startFailed) return "done.start_failed";
-    if (this.waitingForClock)
-      return this.confirmed ? "done.clock_confirmed" : "done.waiting_for_clock";
+    if (this.waitingForClock) {
+      if (this.confirmed) return "done.clock_confirmed";
+      return this.clockNote === "done.clock.key_refused" && this.clockTimes === undefined
+        ? "done.clock_needed"
+        : "done.waiting_for_clock";
+    }
     if (this.needsAttention) return "done.needs_attention";
     if (this.restartWait === "extended") return "done.extended_restart";
     return this.restartWait === "slow" ? "done.slow_restart" : "done.restarting";
