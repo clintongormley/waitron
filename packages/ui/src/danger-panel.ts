@@ -5,7 +5,7 @@ export { dangerIcon, type DangerIcon } from "@waitron/ui-core/danger-icon";
 const iconSize = css`calc(var(--wt-space-5) - var(--wt-space-1) / 2)`;
 const columnGap = css`calc(var(--wt-space-2) + var(--wt-space-1) / 2)`;
 const blockPadding = css`calc(var(--wt-space-2) + var(--wt-space-1) / 2)`;
-const titleSize = css`calc((3 * var(--wt-font-size-md) + var(--wt-font-size-lg)) / 4)`;
+const titleSize = css`var(--wt-danger-title-size, calc((3 * var(--wt-font-size-md) + var(--wt-font-size-lg)) / 4))`;
 
 /**
  * The danger panel's rules for the element matched by `panel`. Its children, in order: an optional
@@ -20,6 +20,7 @@ export function dangerPanelStyles(panel: string): CSSResult {
     ${at} {
       display: flex;
       flex-wrap: wrap;
+      text-align: start;
       align-items: center;
       gap: var(--wt-space-2) ${columnGap};
       padding: ${blockPadding} calc(var(--wt-space-3) + var(--wt-space-1) / 2);
@@ -48,6 +49,7 @@ export function dangerPanelStyles(panel: string): CSSResult {
       margin: 0;
       font-size: ${titleSize};
       font-weight: var(--wt-font-weight-bold);
+      text-wrap: pretty;
     }
 
     ${at} [data-danger-words] > * {
@@ -135,7 +137,6 @@ export function dangerPanelStyles(panel: string): CSSResult {
       flex-basis: 0;
       margin-block: var(--wt-space-1);
       font: inherit;
-      text-wrap: pretty;
     }
 
     ${at}[data-floating-refusal] > wt-icon-button {

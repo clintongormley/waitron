@@ -1395,6 +1395,8 @@ rebuilds Claude's own copy.
 
 ## Standing decisions
 
+- **Till panel headings (A1975, watcher, 17 December 2026).** [Decision](backlog/till.md#decisions-and-deliberate-limits).
+
 - **A box in setup mode may be trusted by mistake while it answers the venue's name; accepted, with a warning where it offers its certificate (owner, 2026-11-21, A947).** [Decision and limits](backlog/replication-cloud.md#decisions-and-deliberate-limits).
 
 - **Main pushes keep quick checks; package tests run on PRs and full runs (owner, 2026-11-08, A1452).** [Exceptions and merge-risk decision](backlog/ci.md#decisions-and-deliberate-limits).

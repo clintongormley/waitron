@@ -68,6 +68,20 @@ it("sets the title in bold 15, after the icon drawn 22 wide in the danger colour
   expect(drawn.right).toBeLessThan(words.left);
 });
 
+it("sets the font size of both the title and the icon to the chosen size", async () => {
+  const { title, icon } = await mountPanel(true);
+  host!.style.setProperty("--wt-danger-title-size", "20px");
+  expect(getComputedStyle(title).fontSize).toBe("20px");
+  expect(getComputedStyle(icon!).fontSize).toBe("20px");
+});
+
+it("starts the words beside the icon on centred screens and avoids a lone last word", async () => {
+  const { title } = await mountPanel(true, 180);
+  host!.style.textAlign = "center";
+  expect.soft(getComputedStyle(title).textAlign).toBe("start");
+  expect(getComputedStyle(title).textWrapStyle).toBe("pretty");
+});
+
 it("ends the title's line with the button, 44 tall and centred on the words, when it fits", async () => {
   const { panel, title, button } = await mountPanel(true);
   const words = title.getBoundingClientRect();

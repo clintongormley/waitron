@@ -4696,6 +4696,23 @@ describe("a handheld's zones", () => {
       });
     });
 
+    it("keeps the failed device read inset and clear of the phone header", async () => {
+      await pageAt(390, 844);
+      applyTokens(document.documentElement);
+      const { el } = await mount(
+        selection(["room"], "room"),
+        { getDeviceZones: vi.fn().mockRejectedValue({ code: "server.internal" }) },
+        { smallScreen: true },
+      );
+      const panel = el
+        .shadowRoot!.querySelector(".zone-recovery-actions [data-first-read-failed]")!
+        .getBoundingClientRect();
+      expect(panel.left).toBeCloseTo(20, 0);
+      expect(innerWidth - panel.right).toBeCloseTo(20, 0);
+      expect(panel.top).toBeCloseTo(20, 0);
+      expect(floorBar(el)!.getBoundingClientRect().top).toBeGreaterThan(panel.bottom);
+    });
+
     it("the portrait floor aligns its outlined map with the controls and draws bold table names", async () => {
       await pageAt(390, 844);
       applyTokens(document.documentElement);

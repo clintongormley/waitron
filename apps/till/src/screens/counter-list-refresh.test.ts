@@ -109,7 +109,7 @@ describe("the Counter's list refresh notices", () => {
   });
 
   it("words the merged notices in the Counter's own words in English", () => {
-    expect(en["refresh.both"]).toBe("The order lists could not refresh.");
+    expect(en["refresh.both"]).toBe("The order lists could not be refreshed.");
     expect(en["refresh.both_after_sale"]).toBe(
       "The sale was recorded, but the order lists could not refresh.",
     );

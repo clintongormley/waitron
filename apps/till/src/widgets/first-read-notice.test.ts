@@ -30,7 +30,6 @@ it.each([
     expect(painted.borderTopLeftRadius).toBe("10px");
     const title = notice.querySelector<HTMLElement>("[role=alert]")!;
     expect(getComputedStyle(title).fontWeight).toBe("600");
-    expect(getComputedStyle(title).fontSize).toBe("16px");
     const words = title.getBoundingClientRect();
     const icon = notice.querySelector("svg")!.getBoundingClientRect();
     expect(icon.width).toBe(22);

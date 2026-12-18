@@ -59,16 +59,16 @@ export const tillAppStyles = css`
 
   ${dangerPanelStyles(".refresh-notice[data-active]")}
 
-  .refresh-notice[data-active] :is([data-danger-title], [data-danger-icon]) {
-    font-size: var(--wt-text-control-font-size);
-  }
-
   .refresh-notice[data-active] {
     margin: 0 0 var(--wt-space-3);
   }
 
   /* On phones, line up the notices with the screen’s inset controls. */
   @media ${unsafeCSS(PHONE_WIDTH)} {
+    .zone-recovery-actions.page-notice {
+      margin: var(--wt-space-3);
+    }
+
     .refresh-notice[data-active],
     wt-banner[data-server-notice]:has(~ till-shell) {
       margin-inline: calc(var(--wt-space-3) - var(--wt-page-padding, 0px));
