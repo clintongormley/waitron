@@ -549,7 +549,7 @@ export class SetupDoneScreen extends LitElement {
     const refusal =
       this.clockNote === "done.clock.key_refused" || this.clockNote === "done.clock.set_refused";
     return html`<section class="clock" data-test="clock-step">
-      <dl>
+      <dl ?hidden=${this.clockTimes === undefined}>
         <dt>${t("done.clock.server_time")}</dt>
         <dd data-test="clock-server">${when(this.clockTimes?.serverMs)}</dd>
         <dt>${t("done.clock.device_time")}</dt>

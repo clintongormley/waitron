@@ -54,10 +54,11 @@ describe("setup-connection-screen", () => {
     const install = q(el, "[data-test=trust-help]")!;
     const next = q(el, "[data-test=continue]")!;
     expect(install.parentElement).toBe(actions);
-    expect(install.getAttribute("slot")).toBe("secondary");
+    expect(install.getAttribute("slot")).toBe("start");
     expect(install.getAttribute("variant")).toBe("secondary");
     expect(next.parentElement).toBe(actions);
-    expect(next.hasAttribute("slot")).toBe(false);
+    expect(next.getAttribute("slot")).toBe("start");
+    expect(actions.lastElementChild).toBe(next);
     expect(next.getAttribute("variant")).toBe("primary");
     expect(q(el, "[data-test=otherwise]")).toBeNull();
   });
@@ -108,6 +109,9 @@ describe("setup-connection-screen", () => {
     const error = actionRefusal(failed)!;
     expect(error).not.toBeNull();
     expect(error.getAttribute("role")).toBe("alert");
+    expect(error.getBoundingClientRect().left).toBe(
+      q(failed, "[data-test=trust-help]")!.getBoundingClientRect().left,
+    );
     expect(text(error)).toContain("We could not read the server's setup information.");
   });
 
@@ -141,7 +145,7 @@ describe("setup-connection-screen: joining or recovering", () => {
     const join = q(el, "[data-test=join]")!;
     expect(text(join)).toBe("Join or recover");
     expect(join.parentElement).toBe(q(el, "wt-form-actions"));
-    expect(join.getAttribute("slot")).toBe("secondary");
+    expect(join.getAttribute("slot")).toBe("start");
     expect(join.getAttribute("variant")).toBe("secondary");
     expect(text(q(el, "[data-test=join-hint]")!)).toBe(
       "Joining or recovering doesn't need the certificate.",

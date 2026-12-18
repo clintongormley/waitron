@@ -60,7 +60,7 @@ export class SetupConnectionScreen extends LitElement {
       }
       <wt-form-actions .error=${this.errorMessage ?? ""}>
         <wt-button
-          slot="secondary"
+          slot="start"
           variant="secondary"
           data-test="trust-help"
           @click=${() => window.open("/setup/trust", "_blank", "noopener")}
@@ -70,13 +70,14 @@ export class SetupConnectionScreen extends LitElement {
           this.setupUnavailable
             ? nothing
             : html`<wt-button
-                  slot="secondary"
+                  slot="start"
                   variant="secondary"
                   data-test="join"
                   ?disabled=${this.checking}
                   @click=${() => this.dispatchEvent(new CustomEvent("connection-join"))}
                   >${t("connection.join")}</wt-button
                 ><wt-button
+                  slot="start"
                   variant="primary"
                   data-test="continue"
                   ?disabled=${this.checking}

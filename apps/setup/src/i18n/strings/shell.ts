@@ -301,7 +301,7 @@ export const shellEs: Record<keyof typeof shellEn, string> = {
   "shell.adopt.environment_mismatch":
     "El ajuste WAITRON_ENV de este servidor indica un modo distinto del del servidor principal: uno es para ventas reales y el otro para pruebas. No se ha cambiado nada.",
   "shell.adopt.incomplete":
-    "Un intento anterior de unir este servidor a un restaurante se detuvo a medias y lo dejó configurado a medias. No se puede terminar.",
+    "Un intento anterior de unir este servidor a un restaurante se detuvo y lo dejó configurado a medias. No se puede terminar.",
 
   "shell.reset.resetting":
     "El servidor se está restableciendo y se reiniciará. Espera un minuto y recarga esta página para volver a empezar la configuración. Si al unirlo de nuevo se indica que la unión anterior se detuvo a medias, el restablecimiento no se ha hecho: vuelve a pulsar Restablecer este servidor.",

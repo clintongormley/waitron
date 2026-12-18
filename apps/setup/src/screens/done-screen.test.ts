@@ -728,6 +728,9 @@ describe("setup-done-screen", () => {
       const clock = clockApi({ refuseKey: true });
       const el = await mountWaiting(clock);
       await vi.waitFor(() => expect(clockRefusal(el)?.textContent?.trim()).toBe(line));
+      expect(q(el, ".clock dl")!.checkVisibility()).toBe(false);
+      expect(q(el, "[data-test=clock-confirm]")!.checkVisibility()).toBe(true);
+      expect(q(el, "[data-test=clock-this-device]")!.checkVisibility()).toBe(true);
     },
   );
 
