@@ -229,6 +229,9 @@ cada cambio al hacerlo. Al cerrarla, el último orden de plato que añadiste se 
 Si eliminaste el que tenía, el producto se queda sin ninguno. Los demás campos del producto sin
 guardar siguen como estaban.
 
+Pulsa un orden de plato para cambiarle el nombre aquí. Si abres el enlace en otra pestaña,
+puedes cambiarlo en **Orden de platos** sin cerrar el producto en la pestaña original.
+
 En la lista de Productos, abre **Personalizar** para mostrar la columna **Orden de plato**. Si el
 local tiene órdenes de plato, usa **Orden de plato** en **Filtros** para elegir uno o varios, o
 **Sin orden de plato**.

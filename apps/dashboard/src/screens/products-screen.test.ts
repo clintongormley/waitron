@@ -3285,12 +3285,43 @@ describe("menu-screen", () => {
       const popup = actions.shadowRoot!.querySelector("[popover]")!;
       expect(popup.matches(":popover-open")).toBe(true);
       expect(
-        [...actions.querySelectorAll("wt-button")].map((button) => button.textContent!.trim()),
+        [...actions.querySelectorAll("wt-button, a[href]")].map((button) =>
+          button.textContent!.trim(),
+        ),
       ).toEqual([t("kitchen.rename_course"), t("action.delete_dialog")]);
       await userEvent.keyboard("{Escape}");
       await vi.waitFor(() => expect(popup.matches(":popover-open")).toBe(false));
       expect(dialog.open).toBe(true);
     });
+
+    it.each(["click", "3 px drag", "menu"])(
+      "renames in place over the unsaved product via %s",
+      async (action) => {
+        const el = await openCourses(courseApi(), "k1");
+        const address = location.href;
+        const row = inList(el, '[data-test="open-k2"]');
+        if (action === "menu") {
+          const menu = inList(el, 'tr[data-course="k2"] wt-row-actions');
+          await userEvent.click(menu.shadowRoot!.querySelector("button")!);
+          await userEvent.click(inList(el, '[data-test="rename-k2"]'));
+        } else if (action === "3 px drag") {
+          await userEvent.dragAndDrop(row, row, {
+            sourcePosition: { x: 60, y: 12 },
+            targetPosition: { x: 63, y: 12 },
+          });
+        } else {
+          await userEvent.click(row);
+        }
+        const field = inList(el, 'wt-input[name="course-name"]');
+        await expect
+          .poll(() => field?.shadowRoot?.querySelector("input")?.value)
+          .toBe("Main dishes");
+        expect(courseList(el)!.shadowRoot!.activeElement).toBe(field);
+        expect(location.href).toBe(address);
+        expect(editor(el).currentValue.name).toBe("Unsaved croquettes");
+        expect(editor(el).currentValue.courseId).toBe("k1");
+      },
+    );
 
     it("selects a course added in the window once Done closes it, keeping the product's unsaved edits", async () => {
       const api = courseApi();
@@ -3310,7 +3341,6 @@ describe("menu-screen", () => {
       const api = courseApi({}, true);
       const create = vi.mocked(api.createCourse);
       const el = await openCourses(api, "k1");
-      expect(courseList(el)!.shadowRoot!.querySelector("a[href]")).toBeNull();
       await typeNewCourse(el, "Desserts");
       await userEvent.click(el.shadowRoot!.querySelector<HTMLElement>("[data-test=courses-done]")!);
       await vi.waitFor(() => expect(coursesWindow(el).open).toBe(false));

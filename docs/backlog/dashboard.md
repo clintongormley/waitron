@@ -36,7 +36,8 @@ Edit links to the placement editor for a saved included menu. Structure's Edit p
 links open the editor over the same menu. Saved variant rows and Edit link to the small form from
 Products and Menu Structure. Open links to the full variant editor. You can open attached Extra
 and Option lists in their own library editor in a new tab. Saved option rows and Edit open the
-saved option over its list. Courses rows link to Rename, and Customer-facing names has its own
+saved option over its list. In **Edit courses…**, the row and Rename open the saved course
+on Courses in a new tab. A plain click edits in place. Customer-facing names on Courses has its own
 address. Saved cancel and discount reasons, Staff roles, Users and Access roles open from their
 rows or Edit links. In the Adjustment report, person and Guests links open their entries with
 the chosen business dates. Saved Prep stations and Print agents open from their rows or Edit links.

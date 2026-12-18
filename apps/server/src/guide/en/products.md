@@ -215,6 +215,9 @@ saves each change as you make it. When you close it, the last course you added b
 course; if you removed the product's course instead, the product is left with none. Your other
 unsaved product fields stay as they were.
 
+Click a course to rename it here. Open its link in a new tab to rename it on **Courses**
+while you keep the product open in the original tab.
+
 In the Products list, open **Customise** to show the **Course** column. If your venue has courses,
 use **Course** in **Filters** to choose one or more of them or find products with **No course**.
 

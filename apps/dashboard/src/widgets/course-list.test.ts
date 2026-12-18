@@ -178,7 +178,7 @@ it.each([
 );
 
 const courseName = (el: CourseList, id: string) => q(el, `[data-test="name-${id}"]`);
-const rowButton = (el: CourseList, id: string) => q(el, `[data-test="open-${id}"]`);
+const rowLink = (el: CourseList, id: string) => q(el, `[data-test="open-${id}"]`);
 const field = (el: CourseList) => q<WtInput>(el, 'wt-input[name="course-name"]');
 const alertLine = (el: CourseList) => q(el, "[role=alert]");
 const alertText = (el: CourseList) =>
@@ -231,7 +231,7 @@ function leaveField(el: CourseList): void {
 }
 
 async function openRename(el: CourseList, id: string): Promise<void> {
-  rowButton(el, id)!.click();
+  rowLink(el, id)!.click();
   await el.updateComplete;
   await field(el)!.updateComplete;
 }
@@ -279,14 +279,18 @@ function capture<T>(target: EventTarget, type: string): T[] {
 }
 
 describe("loading", () => {
-  it("lists every course in the server's order, each row opened by a button", async () => {
+  it("lists every course in the server's order, with links to rename saved courses", async () => {
     const api = stubApi();
     const { el } = await mount(api);
     expect(api.listCourses).toHaveBeenCalledTimes(1);
     expect(rowIds(el)).toEqual(["c1", "c2", "c3"]);
-    expect(rowButton(el, "c2")!.tagName).toBe("BUTTON");
+    for (const link of [rowLink(el, "c2"), q(el, 'a[data-test="rename-c2"]')]) {
+      expect(link?.tagName).toBe("A");
+      expect(link?.getAttribute("href")).toBe("/courses/course/c2");
+      expect(link?.draggable).toBe(false);
+    }
     expect(courseName(el, "c2")!.textContent!.trim()).toBe("Mains");
-    expect(rowButton(el, "c2")!.getAttribute("aria-label")).toBe(
+    expect(rowLink(el, "c2")!.getAttribute("aria-label")).toBe(
       `${t("kitchen.rename_course")}: Mains`,
     );
   });
@@ -520,7 +524,7 @@ describe("renaming", () => {
       row.querySelector('[data-test="course-product-count"]')!,
       (box) => ({ x: box.width - 6, y: box.height / 2 }),
     );
-    expect(button).toBe(rowButton(el, "c2"));
+    expect(button).toBe(rowLink(el, "c2"));
     await click();
     await el.updateComplete;
     await field(el)!.updateComplete;
@@ -529,12 +533,13 @@ describe("renaming", () => {
     expect(el.shadowRoot!.querySelectorAll('wt-input[name="course-name"]')).toHaveLength(1);
   });
 
-  it("keeps one keyboard stop that opens the row: its button, named for Rename", async () => {
+  it("keeps one keyboard stop that opens the row: its link, named for Rename", async () => {
     const { el } = await mount(stubApi());
     const cell = q(el, 'tr[data-course="c2"] td.name-cell')!;
-    const buttons = [...cell.querySelectorAll("button")];
-    expect(buttons).toEqual([rowButton(el, "c2")]);
-    expect(rowButton(el, "c2")!.getAttribute("aria-label")).toBe(
+    const controls = [...cell.querySelectorAll("button, a[href]")];
+    expect(controls).toEqual([rowLink(el, "c2")]);
+    expect(rowLink(el, "c2")!.tabIndex).toBe(0);
+    expect(rowLink(el, "c2")!.getAttribute("aria-label")).toBe(
       `${t("kitchen.rename_course")}: Mains`,
     );
   });
@@ -563,15 +568,15 @@ describe("renaming", () => {
     expect(el.shadowRoot!.activeElement).toBe(control);
   });
 
-  it("opens from the keyboard: Enter on the row's button", async () => {
+  it("opens from the keyboard: Enter on the row's link", async () => {
     const { el } = await mount(stubApi());
-    rowButton(el, "c2")!.focus();
+    rowLink(el, "c2")!.focus();
     await userEvent.keyboard("{Enter}");
     await el.updateComplete;
     expect(field(el)!.value).toBe("Mains");
   });
 
-  it("saves a changed, trimmed name on Enter, refreshes, and puts focus back on the row's button", async () => {
+  it("saves a changed, trimmed name on Enter, refreshes, and puts focus back on the row's link", async () => {
     const api = stubApi();
     const { el } = await mount(api);
     await openRename(el, "c1");
@@ -582,7 +587,7 @@ describe("renaming", () => {
     expect(api.updateCourse).toHaveBeenCalledWith("c1", { name: "Entrées" });
     expect(api.listCourses).toHaveBeenCalledTimes(2);
     expect(field(el)).toBeNull();
-    expect(el.shadowRoot!.activeElement).toBe(rowButton(el, "c1"));
+    expect(el.shadowRoot!.activeElement).toBe(rowLink(el, "c1"));
   });
 
   it("saves nothing on an Enter that confirms an input method's text (key code 229), and saves on the next Enter", async () => {
@@ -630,7 +635,7 @@ describe("renaming", () => {
     expect(courseName(el, "c1")!.textContent!.trim()).toBe("Starters");
   });
 
-  it("reverts on Escape without saving, keeps the Escape to itself, and puts focus back on the row's button", async () => {
+  it("reverts on Escape without saving, keeps the Escape to itself, and puts focus back on the row's link", async () => {
     const api = stubApi();
     const { el, host } = await mount(api);
     const escapes = vi.fn();
@@ -645,7 +650,7 @@ describe("renaming", () => {
     expect(escapes).not.toHaveBeenCalled();
     expect(field(el)).toBeNull();
     expect(courseName(el, "c1")!.textContent!.trim()).toBe("Starters");
-    expect(el.shadowRoot!.activeElement).toBe(rowButton(el, "c1"));
+    expect(el.shadowRoot!.activeElement).toBe(rowLink(el, "c1"));
   });
 
   it("refuses a blank name before sending, marking it under the field until it is changed", async () => {
@@ -1580,7 +1585,7 @@ describe("layout", () => {
         await userEvent.click(trigger);
         const popup = menu.shadowRoot!.querySelector<HTMLElement>("[popover]")!;
         expect(popup.matches(":popover-open")).toBe(true);
-        const rename = menu.querySelector<HTMLElement>('[data-action="rename"]');
+        const rename = menu.querySelector<HTMLElement>('a[data-test="rename-c1"]');
         expect(rename?.textContent!.trim()).toBe(renameText);
         expect(menu.querySelector('[data-action="delete"]')!.textContent!.trim()).toBe(deleteText);
         expect(menu.querySelector('[data-action="delete"]')).not.toBeNull();
@@ -1762,9 +1767,11 @@ describe("permanent delete lifecycle", () => {
     expect(q(el, "wt-select,wt-filter-bar")).toBeNull();
     for (const id of ["c1", "c2", "c3"])
       expect(
-        [...q(el, `tr[data-course="${id}"] wt-row-actions`)!.querySelectorAll("wt-button")].map(
-          (b) => b.textContent!.trim(),
-        ),
+        [
+          ...q(el, `tr[data-course="${id}"] wt-row-actions`)!.querySelectorAll(
+            "wt-button, a[href]",
+          ),
+        ].map((b) => b.textContent!.trim()),
       ).toEqual([t("kitchen.rename_course"), t("action.delete_dialog")]);
     expect(
       [...el.shadowRoot!.querySelectorAll("th")].map((h) =>
@@ -1963,7 +1970,7 @@ describe("permanent delete lifecycle", () => {
     expect(deleteDialog(el)).toBeNull();
     expect(rowIds(el)).toEqual(["c2", "c3"]);
     expect(alertText(el)).toBe(readStateCopy(currentLocale()).unreachable);
-    expect(el.shadowRoot!.activeElement).toBe(rowButton(el, "c2"));
+    expect(el.shadowRoot!.activeElement).toBe(rowLink(el, "c2"));
     expect(api.deleteCourse).toHaveBeenCalledExactlyOnceWith("c1");
   });
 
@@ -1987,7 +1994,7 @@ describe("permanent delete lifecycle", () => {
       await el.settled();
       await settle(el);
       expect(el.shadowRoot!.activeElement).toBe(
-        next === "new" ? q(el, '[data-test="add-course"]') : rowButton(el, next!),
+        next === "new" ? q(el, '[data-test="add-course"]') : rowLink(el, next!),
       );
     }
   });

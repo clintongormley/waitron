@@ -610,19 +610,15 @@ export class CourseList extends LitElement {
     });
   }
 
+  #rename(course: Course): void {
+    if (this.address) void this.address.rename(course.id);
+    else void this.#open(course.id, course.name);
+  }
+
   #actions(course: Course): TemplateResult {
     return html`<td class="actions-cell">
       <wt-row-actions label=${`${t("kitchen.course_actions")}: ${course.name}`}>
-        ${
-          this.address
-            ? courseMenuLink("course", course.id, () => void this.address?.rename(course.id))
-            : html`<wt-button
-                icon="menu-rename"
-                data-action="rename"
-                @click=${() => void this.#open(course.id, course.name)}
-                >${t("kitchen.rename_course")}</wt-button
-              >`
-        }
+        ${courseMenuLink("course", course.id, () => this.#rename(course))}
         ${
           this.languages
             ? this.address
@@ -697,17 +693,13 @@ export class CourseList extends LitElement {
   }
 
   #rowOpener(course: Course): TemplateResult {
-    const label = `${t("kitchen.rename_course")}: ${course.name}`;
-    const test = `open-${course.id}`;
-    return this.address
-      ? rowActivate({
-          label,
-          test,
-          href: courseAddress("course", course.id),
-          draggable: false,
-          onClick: () => void this.address?.rename(course.id),
-        })
-      : rowActivate({ label, test, onClick: () => void this.#open(course.id, course.name) });
+    return rowActivate({
+      label: `${t("kitchen.rename_course")}: ${course.name}`,
+      test: `open-${course.id}`,
+      href: courseAddress("course", course.id),
+      draggable: false,
+      onClick: () => this.#rename(course),
+    });
   }
 
   #deleteDialog(): TemplateResult | typeof nothing {

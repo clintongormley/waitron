@@ -69,6 +69,8 @@ the form over the product with the existing Back behaviour. The same choice cove
 over its list in Options. An ordinary click edits it over the product’s list. The watcher
 cleared this at 12:01 on 7 December 2026.
 
+On 18 December 2026 the watcher cleared the same choice for saved courses in **Edit courses…**. A plain click renames in place. A new tab opens **Courses** ready to rename the course and leaves the unsaved product in the original tab.
+
 ## 3. How it works today
 
 - **The shared table.** `wt-data-table` (`packages/ui/src/components/wt-data-table.ts`) takes
