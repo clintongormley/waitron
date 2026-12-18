@@ -301,14 +301,6 @@ Open:
   2026-10-17; recorded in kitchen.md's Decisions).
   The owner's replacement for C80's earlier course-placement rule is retained under
   [Decisions and deliberate limits](kitchen.md#a-switched-off-course-uses-fire-now-owner-2026-10-17-c80).
-- **Open, from C84's review (#913):** when a void or line change gets no answer,
-  `rereadAmounts()` can put on screen what the party still owes, taken from its bills after its
-  own floor read failed, while the revision on screen stays where it was. A later floor read that
-  also fails keeps a floor listing the same party at that EQUAL revision, which
-  `retakePartyFromFloor()` takes in `apps/till/src/state/till-table-reads.ts`. After a send with no answer,
-  `#followDraft()` in `apps/till/src/screens/table-draft-send.ts` also takes that revision through
-  the reader's `rememberOrderParty()`, putting the floor's older amount back. Traced in the code,
-  not reproduced.
 
 ## Printer identity at enrolment
 

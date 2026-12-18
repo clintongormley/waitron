@@ -647,7 +647,7 @@ _Formerly A4; part of A9._ Detail: [backlog/till.md](backlog/till.md).
   [Detail](backlog/till.md#task-17-991-a-bill-left-unpaid)
 
 
-- **Loose ends left by the table actions plan (Task 8, #869; C77/C86; C84).**
+- **Loose ends left by the table actions plan (Task 8, #869; C77/C86).**
   [Detail](backlog/till.md#tables-parties-and-bills--the-tills-table-actions)
 
 - **Later: optional seat/guest item assignment (owner, 2026-09-20).** Include shared items when this
