@@ -512,6 +512,7 @@ describe("an over-limit walk-up at the Counter", () => {
     await page.viewport(390, 844);
     const el = await mount(fakeBox());
     const openMenu = async () => {
+      pastEarlyPress();
       await userEvent.click(
         tender(el).shadowRoot!.querySelector<HTMLElement>('[data-foot="menu"]')!,
       );
@@ -519,6 +520,7 @@ describe("an over-limit walk-up at the Counter", () => {
     };
     await openMenu();
     await tap(el);
+    pastEarlyPress();
     await userEvent.click(counter(el).shadowRoot!.querySelector<HTMLElement>("[data-menu-foot]")!);
     await flush(el);
     await pressPay(el);
