@@ -22,7 +22,7 @@ import {
   type SaleId,
 } from "@waitron/shared";
 import { clockAt, seedCorrectiveSeries, seedTaxpayer } from "../test/fixtures.js";
-import { previewCorrectionAmounts } from "./correction-history.js";
+import { previewCorrectionAmounts, readCorrectionHistorySources } from "./correction-history.js";
 import { recordCorrection, type RecordCorrectionInput } from "./record-correction.js";
 import { recordSale, type RecordSaleLine } from "./record-sale.js";
 
@@ -556,6 +556,112 @@ describe("what closing a reopened bill may file that no other correction may (A1
       taken: shown.lines.map((line) => [line.correctsLineId, line.lineGross]),
     };
   }
+
+  it.each(["21.00", "10.00"])(
+    "deducts the corrected advance once from a €16 meal at %s percent",
+    async (rate) => {
+      const advance = await sell(
+        [{ ...row(1, "Advance", "18.18", "20.00"), advanceRole: "payment_on_account" }],
+        "20.00",
+        [["10.00", "18.18", "1.82"]],
+      );
+      const deduction = {
+        ...row(3, "Advance", "-18.18", "-20.00"),
+        unitPrice: "-18.18",
+        advanceRole: "deduction" as const,
+        deductsSaleId: advance.saleId,
+      };
+      const bill = await sell(
+        [
+          { ...row(1, "Meal", rate === "21.00" ? "13.22" : "14.55", "16.00"), vatRate: rate },
+          { ...row(2, "Extra", rate === "21.00" ? "7.44" : "8.18", "9.00"), vatRate: rate },
+          deduction,
+        ],
+        "5.00",
+        rate === "21.00"
+          ? [
+              ["10.00", "-18.18", "-1.82"],
+              ["21.00", "20.66", "4.34"],
+            ]
+          : [["10.00", "4.55", "0.45"]],
+      );
+      const cancel = draft(bill, [[1, "Extra", "-8.18", "-9.00"]], ["-4.54", "-0.46"]);
+      const split = (rate: string, base: string, tax: string) => ({
+        rate: decimal(rate),
+        base: decimal(base),
+        tax: decimal(tax),
+      });
+      const change = {
+        ...cancel,
+        ...(rate === "21.00" && {
+          partialVatBreakdown: [split("10.00", "3.64", "0.36"), split("21.00", "-7.44", "-1.56")],
+        }),
+        lines: [
+          { ...cancel.lines[0]!, vatRate: rate, lineTotal: rate === "21.00" ? "-7.44" : "-8.18" },
+          {
+            ...deduction,
+            lineNo: 2,
+            quantity: "-1",
+            correctsLineId: bill.ids[2]!,
+            lineTotal: "18.18",
+            lineGross: "20.00",
+          },
+          { ...deduction, unitPrice: "-14.54", lineTotal: "-14.54", lineGross: "-16.00" },
+        ],
+      };
+      const reopeningId = await reopen(bill.billId, bill.saleId);
+      const fileChange = (correction: Omit<RecordCorrectionInput, "authz">) =>
+        withTransaction(suite.db, (tx) =>
+          recordCorrection(tx, backend, { ...correction, authz: { reopeningId } }),
+        );
+      await expect(fileChange(change)).rejects.toMatchObject(INVALID);
+      await fileFromTill(draft(advance, [[0, "Advance", "-3.64", "-4.00"]], ["-3.64", "-0.36"]));
+      expect(await refusedFromTill(change)).toMatchObject(INVALID);
+      if (rate === "10.00") {
+        const [dish, reverse, replace] = change.lines;
+        await expect(
+          fileChange({ ...change, lines: [dish!, row(2, "Wine", "18.18", "20.00"), replace!] }),
+        ).rejects.toMatchObject(INVALID);
+        await expect(
+          fileChange({
+            ...change,
+            lines: [dish!, reverse!, { ...replace!, vatRate: "21.00" }],
+            partialVatBreakdown: [
+              split("10.00", "10.00", "1.00"),
+              split("21.00", "-14.54", "-1.46"),
+            ],
+          }),
+        ).rejects.toMatchObject(INVALID);
+        await expect(
+          fileChange({
+            ...change,
+            total: "-4.99",
+            lines: [dish!, reverse!, { ...replace!, lineGross: "-15.99" }],
+            partialVatBreakdown: [split("10.00", "-4.54", "-0.45")],
+          }),
+        ).rejects.toMatchObject(INVALID);
+        await expect(
+          fileChange({
+            ...change,
+            lines: [dish!, reverse!, { ...replace!, unitPrice: "-14.55", lineTotal: "-14.55" }],
+            partialVatBreakdown: [split("10.00", "-4.55", "-0.45")],
+          }),
+        ).rejects.toMatchObject(INVALID);
+      }
+      const { saleId: id } = await fileChange(change);
+      expect(await suite.db.select().from(sales).where(eq(sales.id, id))).toMatchObject([
+        { total: -500, restatesSaleId: null },
+      ]);
+      const history = await withTransaction(suite.db, (tx) =>
+        readCorrectionHistorySources(tx, bill.saleId),
+      );
+      expect(history.standingDeductions).toMatchObject([
+        { deductsSaleId: advance.saleId, lineTotal: -1454, lineGross: -1600 },
+      ]);
+      expect(history.history.lines.map((line) => line.id)).toEqual(bill.ids.slice(0, 2));
+      expect(history.taken.map((piece) => piece.gross)).toEqual(rate === "10.00" ? ["16.00"] : []);
+    },
+  );
 
   describe("goodwill once a reopening has taken a dish off a bill with an advance", () => {
     /** Three Salads at 20.00 and a Roll at 1.05, less 19.00 paid on account: 42.05. */

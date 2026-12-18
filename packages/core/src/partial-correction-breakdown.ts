@@ -56,7 +56,7 @@ interface Group {
  * base within nothing and that gross and its unit price at or below zero (`checkDeductionReversals`
  * checks one naming a deduction reverses it whole; `checkPartialCorrectionHistory` refuses one
  * naming a dish). A line naming none is a dish added, its quantity, unit price and gross above
- * zero and its base within nothing and that gross, or a dish row as above. The total is below zero
+ * zero and its base within nothing and that gross, a dish row as above, or a reopened bill’s replacement deduction. The total is below zero
  * unless a reversal or a line naming none stands beside.
  */
 export function checkPartialCorrectionBreakdown(
@@ -64,6 +64,7 @@ export function checkPartialCorrectionBreakdown(
   lines: readonly RecordSaleLine[],
   breakdown: readonly VatBreakdownLine[],
   wholeInvoice: boolean,
+  closesReopening = false,
 ): VatBreakdownLine[] {
   if (wholeInvoice || lines.length === 0) refuse();
   let reverses = false;
@@ -88,14 +89,20 @@ export function checkPartialCorrectionBreakdown(
     const gross = cents(line.lineGross);
     const quantity = thousandths(line.quantity);
     const raises = gross > 0;
+    const deduction = id === null && line.advanceRole === "deduction";
+    if (
+      deduction &&
+      (!closesReopening || gross >= 0 || cents(line.unitPrice) !== base || quantity !== 1000)
+    )
+      refuse();
     const addition = raises && id === null;
     if (
       (raises
         ? base < 0 ||
           base > gross ||
           (addition ? cents(line.unitPrice) <= 0 : cents(line.unitPrice) > 0)
-        : base > 0 || gross === 0 || base < gross || cents(line.unitPrice) < 0) ||
-      (addition ? quantity <= 0 : quantity >= 0) ||
+        : base > 0 || gross === 0 || base < gross || (!deduction && cents(line.unitPrice) < 0)) ||
+      (addition || deduction ? quantity <= 0 : quantity >= 0) ||
       (line.priceQuantity !== undefined && thousandths(line.priceQuantity) <= 0)
     )
       refuse();
@@ -191,6 +198,7 @@ export function checkDeductionReversals(
  * the meal together took more base or VAT than the invoice holds there with its advances added
  * back. The invoice's lines here include those earlier corrections added; unless this one closes a
  * reopened bill, so does its split (`withAdded`), and they are no line of an earlier correction.
+ * A replacement deduction must accompany a reversal of the same advance.
  * With `closesReopening`, for a correction closing a reopened bill, a deduction line takes nothing
  * from the meal and the dish rows' base is not compared with `correctionBaseAtRate`'s.
  */
@@ -206,6 +214,14 @@ export function checkPartialCorrectionHistory(
   };
   const reversedEarlier = history.earlierLines.filter((row) => isDeduction(row.correctsLineId));
   const reversals = lines.filter((line) => isDeduction(line.correctsLineId ?? null));
+  const replacements = lines.filter(
+    (line) => line.correctsLineId == null && line.advanceRole === "deduction",
+  );
+  const advances = new Set(reversals.map((line) => line.deductsSaleId));
+  for (const line of replacements) {
+    if (!line.deductsSaleId || !advances.delete(line.deductsSaleId)) refuse();
+  }
+  const adjustments = [...reversals, ...replacements];
   const meal = mealOf(
     history,
     [
@@ -275,13 +291,13 @@ export function checkPartialCorrectionHistory(
   }
   for (const group of breakdown) {
     const rate = basisPoints(group.rate);
-    if (lines.every((line) => basisPoints(line.vatRate) !== rate || reversals.includes(line)))
+    if (lines.every((line) => basisPoints(line.vatRate) !== rate || adjustments.includes(line)))
       continue;
     const atRate = invoice.get(rate) ?? [];
     const unlinked = unlinkedRates.has(rate);
     if (atRate.length !== 1 && !unlinked) unusable();
     const before = prior.get(rate) ?? { base: 0, gross: 0 };
-    const reversed = reversals.filter((line) => basisPoints(line.vatRate) === rate);
+    const reversed = adjustments.filter((line) => basisPoints(line.vatRate) === rate);
     const dishBase =
       cents(group.base) - reversed.reduce((sum, line) => sum + cents(line.lineTotal), 0);
     const gross =

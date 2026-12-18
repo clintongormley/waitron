@@ -3,6 +3,8 @@ import { eq } from "drizzle-orm";
 import { beforeEach, expect, it } from "vitest";
 import {
   CORE_MIGRATIONS,
+  billAdvances,
+  billPayments,
   invoiceCorrectionRefunds,
   invoiceCorrections,
   invoiceSeries,
@@ -15,6 +17,7 @@ import {
   withTransaction,
   withFoldedPersonChanges,
 } from "@waitron/db";
+import { seedWorkingOrder } from "@waitron/db/testing/seed.js";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { hashPin, persons } from "@waitron/identity";
 import { FakeFiscalBackend } from "@waitron/fiscal/src/testing/fake-backend.js";
@@ -107,7 +110,9 @@ beforeEach(async () => {
     },
   };
 });
-async function openCorrection(values: { originalSaleId?: SaleId; gross?: number } = {}) {
+async function openCorrection(
+  values: { originalSaleId?: SaleId; gross?: number; approver?: string } = {},
+) {
   const [row] = await suite.db
     .insert(invoiceCorrections)
     .values({
@@ -117,7 +122,7 @@ async function openCorrection(values: { originalSaleId?: SaleId; gross?: number 
       gross: values.gross ?? 605,
       reason: "Wrong item",
       requestedBy: requesterId,
-      authorizedBy: approverId,
+      authorizedBy: values.approver ?? approverId,
       viaOverride: false,
       source: "device",
       deviceId,
@@ -378,3 +383,112 @@ it("refuses a suspended approver", async () => {
     .where(eq(persons.id, approverId));
   await expectRefused(correctionId, { code: "authorization.not_permitted" });
 });
+
+it.each([
+  ["completed", 605],
+  ["pending", 605],
+  ["completed", 604],
+] as const)(
+  "checks the waiter’s €6.05 advance correction against the refund (%s, %i cents)",
+  async (state, appliedAmount) => {
+    const saleId = input.correctsSaleId;
+    const workingOrderId = (
+      await seedWorkingOrder(suite.db, {
+        source: "device",
+        deviceId,
+        nodeId,
+        orderNumber: 1,
+        status: "open",
+      })
+    ).id;
+    const at = "2026-03-01T12:30:00.000Z";
+    const [payment] = await suite.db
+      .insert(billPayments)
+      .values({
+        workingOrderId,
+        submissionId: crypto.randomUUID(),
+        fingerprint: "payment",
+        kind: "contribution",
+        method: "cash",
+        applied: 6500,
+        tendered: 6500,
+        state: "received",
+        receivedAt: at,
+        requestedBy: requesterId,
+        source: "device",
+        deviceId,
+      })
+      .returning();
+    const billPaymentId = payment!.id;
+    await suite.db
+      .insert(billAdvances)
+      .values({ workingOrderId, advanceSaleId: saleId, billPaymentId });
+    const [tender] = await suite.db
+      .insert(tenders)
+      .values({ saleId, method: "cash", amount: 6500, settledAt: at, billPaymentId })
+      .returning();
+    const id = await openCorrection({ approver: requesterId });
+    const [refund] = await suite.db
+      .insert(refunds)
+      .values({
+        saleId,
+        tenderId: tender!.id,
+        submissionId: crypto.randomUUID(),
+        fingerprint: "refund",
+        appliedAmount,
+        reason: "Overpaid",
+        authorizedBy: requesterId,
+        requestedBy: requesterId,
+        source: "device",
+        deviceId,
+        nodeId,
+        method: "cash",
+        state,
+        completedAt: state === "completed" ? at : null,
+      })
+      .returning();
+    await suite.db.insert(invoiceCorrectionRefunds).values({
+      invoiceCorrectionId: id,
+      tenderRefundId: refund!.id,
+      requestId: crypto.randomUUID(),
+    });
+    const file = (
+      paymentId = billPaymentId,
+      total = "-6.05",
+      base = "5.00",
+      correctsSaleId = saleId,
+    ) =>
+      withTransaction(suite.db, (tx) =>
+        recordCorrection(tx, backend, {
+          ...input,
+          total,
+          correctsSaleId,
+          lines: [{ ...input.lines[0]!, unitPrice: base, lineTotal: "-" + base }],
+          authz: { advanceCorrectionId: id, billPaymentId: paymentId },
+        }),
+      );
+    if (state === "pending" || appliedAmount !== 605) {
+      await expect(file()).rejects.toMatchObject(approvalInvalid(id, "no_advance_refund"));
+      return;
+    }
+    await expect(file(billPaymentId, "-6.05", "5.00", otherSaleId)).rejects.toMatchObject(
+      approvalInvalid(id, "no_advance_refund"),
+    );
+    await expect(apply(id)).rejects.toMatchObject({ code: "authorization.not_permitted" });
+    await expect(file(crypto.randomUUID())).rejects.toMatchObject(
+      approvalInvalid(id, "no_advance_refund"),
+    );
+    await expect(file(billPaymentId, "-4.84", "4.00")).rejects.toMatchObject(
+      approvalInvalid(id, "no_advance_refund"),
+    );
+    const corrective = await file();
+    expect(
+      await suite.db.select().from(sales).where(eq(sales.id, corrective.saleId)),
+    ).toMatchObject([{ authorizedBy: requesterId, total: -605, correctsSaleId: saleId }]);
+    await suite.db
+      .update(invoiceCorrections)
+      .set({ state: "filed", correctiveSaleId: corrective.saleId, endedAt: at })
+      .where(eq(invoiceCorrections.id, id));
+    await expect(file()).rejects.toMatchObject(approvalInvalid(id, "not_open"));
+  },
+);
