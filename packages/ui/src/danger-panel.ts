@@ -20,6 +20,7 @@ export function dangerPanelStyles(panel: string): CSSResult {
     ${at} {
       display: flex;
       flex-wrap: wrap;
+      text-align: start;
       align-items: center;
       gap: var(--wt-space-2) ${columnGap};
       padding: ${blockPadding} calc(var(--wt-space-3) + var(--wt-space-1) / 2);
@@ -48,6 +49,7 @@ export function dangerPanelStyles(panel: string): CSSResult {
       margin: 0;
       font-size: ${titleSize};
       font-weight: var(--wt-font-weight-bold);
+      text-wrap: pretty;
     }
 
     ${at} [data-danger-words] > * {
@@ -135,7 +137,6 @@ export function dangerPanelStyles(panel: string): CSSResult {
       flex-basis: 0;
       margin-block: var(--wt-space-1);
       font: inherit;
-      text-wrap: pretty;
     }
 
     ${at}[data-floating-refusal] > wt-icon-button {

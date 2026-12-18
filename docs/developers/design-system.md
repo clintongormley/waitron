@@ -531,7 +531,9 @@ together at a smaller width.
 For a heading inside a painter frame, pass `RetryFocus` from `@waitron/venue-service/dashboard/painter-parts` the host and an async callback that finds the heading in the frame’s shadow root.
 
 Set `--wt-danger-title-size` on the app for all its danger panels. The till uses 16 px and the
-Dashboard keeps the 15 px default. The size sets panel headings and aligns icons. Floating
+Dashboard keeps the 15 px default. The size sets panel headings and aligns icons.
+The panel starts its text beside the icon even on a centred screen. Headings use
+`text-wrap: pretty` to avoid a lone word on the last line. Floating
 refusals keep their own text size. A single sentence centres the icon beside the text.
 
 Use `firstReadNotice` and `firstReadNoticeStyles` for a failed read. Pass `"unreachable"` for a

@@ -652,7 +652,7 @@ export const en = {
   "document.receipt": "Receipt",
   "document.invoice": "Invoice",
   "document.taken_off_by": "Taken off by {number}",
-  "document.printer_read_failed": "Could not read the receipt printers.",
+  "document.printer_read_failed": "The receipt printers could not be loaded.",
   "document.no_printers": "No receipt printers are available.",
   "document.no_receipt_printer": "No receipt printer is assigned and switched on for this device.",
   "document.no_printers_note": "No receipt printer is available to this device.",
@@ -2432,7 +2432,7 @@ export const en = {
     "The order was handed over, but the list of waiting orders could not refresh.",
   "refresh.waiting_after_move":
     "The dishes were moved, but the list of waiting orders could not refresh.",
-  "refresh.both": "The order lists could not refresh.",
+  "refresh.both": "The order lists could not be refreshed.",
   "refresh.both_after_park": "The order was parked, but the order lists could not refresh.",
   "refresh.both_after_sale": "The sale was recorded, but the order lists could not refresh.",
   "refresh.both_after_bill_move": "The bill was moved, but the order lists could not refresh.",
