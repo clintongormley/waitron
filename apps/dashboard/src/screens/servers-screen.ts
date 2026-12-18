@@ -6,6 +6,7 @@ import { tableNoMatches } from "@waitron/dashboard-kit";
 import { subscribeLocalDay, groupedJoinCode } from "@waitron/shared";
 import {
   ChangeObserver,
+  ListRefusalActions,
   TickingClock,
   saveFile,
   rowActionTail,
@@ -107,6 +108,7 @@ export class ServersScreen extends LitElement {
   }
 
   static override styles = [
+    ListRefusalActions.styles,
     tableTextLinkStyles,
     baseStyles,
     pageTitleStyles,
@@ -250,10 +252,6 @@ export class ServersScreen extends LitElement {
         font-size: var(--wt-font-size-sm);
         color: var(--wt-color-warning);
       }
-      .join-list-error {
-        margin: 0 0 var(--wt-space-4);
-        color: var(--wt-color-danger);
-      }
       .join-body {
         display: flex;
         flex-direction: column;
@@ -299,6 +297,9 @@ export class ServersScreen extends LitElement {
   @state() private spare: SpareFollowView | null = null;
   @state() private joinRequests: BoxJoinRequestRow[] = [];
   @state() private joinListError = "";
+  readonly #joinRefusal = new ListRefusalActions(this, '[data-test="join-requests"]', () => {
+    this.joinListError = "";
+  });
   /** The request whose Check dialog is open, with what Check answered. `waiting` is set while
    * Add as spare waits for the new box to choose Join. */
   @state() private join: {
@@ -477,6 +478,7 @@ export class ServersScreen extends LitElement {
 
   async #checkJoin(request: BoxJoinRequestRow): Promise<void> {
     if (this.joinBusy !== null) return;
+    this.#joinRefusal.clear();
     const opening = this.#newJoinOpening();
     this.join = {
       request,
@@ -590,13 +592,7 @@ export class ServersScreen extends LitElement {
     if (this.joinRequests.length === 0) return nothing;
     return html`<section data-test="join-requests" aria-labelledby="joins-heading">
       <h2 class="joins-heading" id="joins-heading">${t("servers.joins_heading")}</h2>
-      ${
-        this.joinListError === ""
-          ? nothing
-          : html`<p class="join-list-error" role="alert" data-test="join-list-error">
-              ${this.joinListError}
-            </p>`
-      }
+      ${this.#joinRefusal.render(this.joinListError, t("action.close"))}
       <ul class="joins">
         ${this.joinRequests.map((request) => {
           const asking = fill("servers.join_asking", { address: request.address });

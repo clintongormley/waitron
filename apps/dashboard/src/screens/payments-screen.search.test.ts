@@ -289,7 +289,11 @@ it("live reads retain the linked draft and disappearance clears its address", as
     .poll(() => readerScreen(app).shadowRoot!.querySelector("[data-test=reader-editor]"))
     .toBeNull();
   expect(location.pathname).toBe("/payments");
-  expect(readerScreen(app).shadowRoot!.textContent).toContain(codeMessage("reader.not_found"));
+  expect(
+    readerScreen(app).shadowRoot!.querySelector<HTMLElementTagNameMap["wt-banner"]>(
+      "[slot=row-refusal] wt-banner",
+    )?.message,
+  ).toBe(codeMessage("reader.not_found"));
 });
 
 it.each(["Close", "Escape"])(
@@ -357,5 +361,7 @@ it("clears the Details address when the reader disappears", async () => {
   api.liveData.invalidate([{ type: "card_readers", id: "r1" }]);
   await expect.poll(details).toBeNull();
   expect(location.pathname).toBe("/payments");
-  expect(root.textContent).toContain(codeMessage("reader.not_found"));
+  expect(
+    root.querySelector<HTMLElementTagNameMap["wt-banner"]>("[slot=row-refusal] wt-banner")?.message,
+  ).toBe(codeMessage("reader.not_found"));
 });
