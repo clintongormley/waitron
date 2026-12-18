@@ -1593,7 +1593,7 @@ To choose which zones this device shows, see
 
 A device shows every zone its profile allows. If you only work the terrace, the other zones get in
 the way, so you can choose which zones this device shows and which one it opens on.
-On **Tables** or **Counter**, open **More** and **This device**, then tap **Choose zones for this device**. Tick **Show** for each
+On **Tables** or **Counter**, open **More** and **This device**, then tap **Choose zones**. Tick **Show** for each
 zone you want, choose the one that **Opens first**, and tap **Save**. Your choice takes priority
 over the profile's starting zone. With neither set, you open on **Tables** if there are table zones,
 or on the first **Counter** if there are only counter zones.
