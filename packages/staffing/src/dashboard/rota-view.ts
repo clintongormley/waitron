@@ -475,6 +475,7 @@ export class RotaView extends LitElement {
       .catch(() => undefined);
   }
   #watch() {
+    let warningRead: Promise<void> | undefined;
     const week = this.week;
     this.#stopFirstRead?.();
     this.firstRead = "quiet";
@@ -489,7 +490,7 @@ export class RotaView extends LitElement {
           this.day = read.days.some((d) => d.businessDay === today) ? today : week;
         }
         this.warnings = undefined;
-        void this.#watchWarnings(week);
+        warningRead = this.#watchWarnings(week);
         if (read.version?.status === "published") {
           this.publishing = false;
           this.editor = undefined;
@@ -534,7 +535,8 @@ export class RotaView extends LitElement {
       .finally(() => {
         stop?.();
         if (this.#stopFirstRead === stop) this.firstRead = "quiet";
-      });
+      })
+      .then(() => warningRead);
   }
   /** What the popup is open for, as a key, and where its anchor is drawn: `selector`, else
    *  `fallback`. */
@@ -693,6 +695,9 @@ export class RotaView extends LitElement {
       if (generation === this.#generation) this.busy = false;
     }
   }
+  get #checksReady() {
+    return !this.loadError && !!this.warnings;
+  }
   async #publish() {
     const version = this.read?.version,
       generation = this.#generation;
@@ -700,7 +705,7 @@ export class RotaView extends LitElement {
       this.busy ||
       !this.canWrite ||
       !this.publishing ||
-      !this.warnings ||
+      !this.#checksReady ||
       version?.status !== "draft"
     )
       return;
@@ -799,7 +804,7 @@ export class RotaView extends LitElement {
         @click=${() => void this.#changeWeek()}
         >${t("staffing.rota.change_week")}</wt-button
       >`;
-    const ready = !!this.warnings && rotaModel(read, show).shiftCount > 0;
+    const ready = this.#checksReady && rotaModel(read, show).shiftCount > 0;
     return html`<wt-button
       data-test="publish-week"
       variant=${ready ? "primary" : "secondary"}
@@ -1121,7 +1126,7 @@ export class RotaView extends LitElement {
       <rota-publish-dialog
         .open=${this.publishing}
         .notice=${this.publishing ? notice : nothing}
-        .waiting=${!this.warnings}
+        .waiting=${!this.#checksReady}
         .week=${read}
         .breaches=${this.warnings?.breaches ?? NO_BREACHES}
         .busy=${this.busy}
