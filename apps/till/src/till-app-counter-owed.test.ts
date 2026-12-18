@@ -101,7 +101,7 @@ async function payAtCounter(
   formReads: string | BillBalance,
   client: TillClient,
   tendered: string,
-  onEntry?: (screen: ShadowRoot) => void,
+  onEntry?: (screen: ShadowRoot, api: TillClient) => void,
 ): Promise<{ el: TillApp; change: string | null; tender: TillTenderPay }> {
   const balance = typeof formReads === "string" ? partPaid(formReads) : formReads;
   const api = stubApi({
@@ -172,7 +172,7 @@ async function payAtCounter(
 
   vi.mocked(api.listCounterWaiting).mockClear();
   vi.mocked(api.listWorkingOrders).mockClear();
-  onEntry?.(el.shadowRoot!.querySelector("till-counter-screen")!.shadowRoot!);
+  onEntry?.(el.shadowRoot!.querySelector("till-counter-screen")!.shadowRoot!, api);
   if (tendered === "card") {
     inTender(".pay-card")!.click();
     await vi.waitFor(() => expect(inTender(".confirm")).not.toBeNull());
@@ -253,7 +253,9 @@ it.each(["100", "card"])(
       });
     });
     const handOver = vi.spyOn(CounterHandOver.prototype, "afterPayment");
-    const { el, tender } = await payAtCounter(balance, client, entry, (totals) => {
+    const held = deferred<TillCounterScreen["heldOrders"]>();
+    const { el, tender } = await payAtCounter(balance, client, entry, (totals, api) => {
+      if (cash) vi.mocked(api.listWorkingOrders).mockReturnValueOnce(held.promise);
       expect(text(totals.querySelector("[data-bill-totals]"))).toContain(t("bill_pay.reserved"));
       expect(text(totals.querySelector("[data-last]"))).toContain(
         formatMoney(decimal("60.00"), currentLocale()),
@@ -261,7 +263,6 @@ it.each(["100", "card"])(
     });
     expect(handOver).not.toHaveBeenCalled();
     handOver.mockRestore();
-    expect(el.api.listCounterWaiting).toHaveBeenCalled();
     expect(el.api.listWorkingOrders).toHaveBeenCalled();
     const counter = el.shadowRoot!.querySelector("till-counter-screen")!;
     const screen = counter.shadowRoot!;
@@ -269,6 +270,14 @@ it.each(["100", "card"])(
       formatMoney(decimal("60.00"), currentLocale()),
     );
     expect(screen.querySelector("[data-bill-totals] [data-last]")).toBeNull();
+    if (cash) {
+      const shown = text(screen.querySelector("[data-bill-totals]"));
+      const openOrders: TillCounterScreen["heldOrders"] = [];
+      held.resolve(openOrders);
+      await vi.waitFor(() => expect(counter.heldOrders).toBe(openOrders));
+      expect(text(screen.querySelector("[data-bill-totals]"))).toBe(shown);
+    }
+    await vi.waitFor(() => expect(el.api.listCounterWaiting).toHaveBeenCalled());
     expect(posted).toEqual([expect.objectContaining({ applied: "60.00", method: payment.method })]);
     expect(tender.isConnected).toBe(true);
     expect(el.shadowRoot!.querySelector("till-settlement-document-dialog")).toBeNull();
