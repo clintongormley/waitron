@@ -9,6 +9,8 @@ import { customElement, property, state } from "lit/decorators.js";
 import {
   DialogEntryHistory,
   ListRefusalActions,
+  formMessage,
+  formMessageStyles,
   ChangeObserver,
   UrlStateController,
   encodePathSegment,
@@ -178,6 +180,7 @@ export class PaymentsScreen extends LitElement {
     cardProviderNeededStyles,
     readerListStyles,
     ListRefusalActions.styles,
+    formMessageStyles,
     readerUsedByStyles,
     switchHintStyles,
     dashboardReadNoticeStyles,
@@ -1528,7 +1531,7 @@ export class PaymentsScreen extends LitElement {
     >
       <h2 id="bill-recovery-heading">${t("payments.bill.heading")}</h2>
       ${toCheck ? html`<p>${t("payments.bill.intro")}</p>` : nothing}
-      ${this.billResult ? html`<p data-test="bill-action-result" role=${this.billResult.refused ? "alert" : "status"} class=${this.billResult.refused ? "error" : ""}>${this.billResult.text}</p>` : nothing}
+      ${this.billResult?.refused ? formMessage(html`<span data-test="bill-action-result">${this.billResult.text}</span>`) : this.billResult ? html`<p data-test="bill-action-result" role="status">${this.billResult.text}</p>` : nothing}
       ${this.billResult?.permission && this.permissionContinuation ? html`<wt-button variant="secondary" data-test="bill-permission-sign-in" @click=${() => void signInInPlace(this.permissionContinuation!, this.billResult!.permission!)}>${t("permission_sign_in.heading")}</wt-button>` : nothing}
       <wt-button
         variant="secondary"
@@ -2427,7 +2430,7 @@ export class PaymentsScreen extends LitElement {
           ? dashboardReadNotice({ code: "connection.failed" }, () => this.#retryReaderReads(true))
           : nothing
       }
-      ${refusalRead ? dashboardReadNotice(refusalRead.error, () => this.#load(true)) : nothing}
+      ${refusalRead ? dashboardReadNotice(refusalRead.error, readerConnection || unreachable ? undefined : () => this.#load(true)) : nothing}
       ${needsProvider ? html`${refusal}${cardProviderNeeded()}` : this.#renderReaderTable(refusal)}
       <dashboard-other-card-machines
         .api=${this.api}

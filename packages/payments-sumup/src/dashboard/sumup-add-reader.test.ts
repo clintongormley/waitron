@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { userEvent } from "vitest/browser";
 import {
+  codeMessage,
   currentLocale,
   setLocale,
   registerCodeMessages,
@@ -552,7 +553,7 @@ describe("sumup-add-reader", () => {
       expect(text(el, "[data-test=pairing-progress]")).toBe(
         t("payments.sumup.pairing_in_progress"),
       );
-      expect(await bottomOf(el)).not.toBe("");
+      expect(await bottomOf(el)).toBe(codeMessage("connection.timed_out"));
       expect(q(el, "[data-test=try-again]")).toBeNull();
       expect(request.removeCalls()).toBe(0);
 

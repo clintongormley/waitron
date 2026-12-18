@@ -473,12 +473,13 @@ export class PrintersScreen extends LitElement {
   @state() private pagePrintersAddedHere = new Map<string, { id: string; name: string }>();
   /** The rows (`FoundPrinter.key`) whose Use this agent is being sent. */
   @state() private pagePrinterSending = new Set<string>();
-  @state() private pagePrinterRefusal: string | null = null;
+  @state() private pagePrinterRefusals: Record<string, string> = {};
   readonly #discoveryRefusals = new ListRefusalActions(
     this,
     '[data-test="discovered-table"]',
     () => {
-      this.pagePrinterRefusal = null;
+      this.pagePrinterRefusals = {};
+      this.shadowRoot?.querySelector<HTMLElement>('[data-test="discovered-table"]')?.focus();
     },
   );
   @state() private loading = true;
@@ -1674,11 +1675,13 @@ export class PrintersScreen extends LitElement {
   async #registerPagePrinter(key: string, entry: PagePrinterEntry): Promise<void> {
     if (this.pagePrinterSending.has(key)) return;
     this.pagePrinterSending = new Set([...this.pagePrinterSending, key]);
-    this.#discoveryRefusals.clear();
+    this.pagePrinterRefusals = Object.fromEntries(
+      Object.entries(this.pagePrinterRefusals).filter(([refused]) => refused !== key),
+    );
     try {
       await this.api.registerPagePrinter(entry);
     } catch (error) {
-      this.pagePrinterRefusal = codeOf(error);
+      this.pagePrinterRefusals = { ...this.pagePrinterRefusals, [key]: codeOf(error) };
       return;
     } finally {
       this.pagePrinterSending = new Set(
@@ -3730,6 +3733,7 @@ export class PrintersScreen extends LitElement {
   });
   readonly #savedPrinterRefusals = new ListRefusalActions(this, '[data-test="jobs-table"]', () => {
     if (this.listRefusalKey === "printers.link_unavailable") this.listRefusalKey = null;
+    if (this.view === "queue" && !this.#dialogShowsRefreshError) this.errorKey = null;
   });
 
   get #listRefusal(): string | null {
@@ -3810,7 +3814,7 @@ export class PrintersScreen extends LitElement {
             .emptyMessage=${t("printers.no_printers")}
             .readError=${readError}
             >${this.#listRefusals.render(
-              !dialogOpen && this.view === "printers"
+              !dialogOpen && this.#shownTab === "printers"
                 ? this.#bluetoothRefusal(this.errorKey ?? this.#listRefusal)
                 : null,
               t("action.close"),
@@ -3882,7 +3886,7 @@ export class PrintersScreen extends LitElement {
     this.discoveredNames = {};
     this.addingPagePrinter = null;
     this.pagePrintersAddedHere = new Map();
-    this.#discoveryRefusals.clear();
+    this.pagePrinterRefusals = {};
     this.addedPrinterName = null;
     this.showAllBluetooth = false;
     this.#addressLeave = leaveCoordinatorFor(this);
@@ -4770,6 +4774,10 @@ export class PrintersScreen extends LitElement {
       ),
     );
     const displayed = [...rows, ...lost];
+    const failures = rows.flatMap((device) => {
+      const code = this.pagePrinterRefusals[rowKey(device)];
+      return code ? [`${discoveredPrinterLabel(device)} — ${codeMessage(code)}`] : [];
+    });
     const listed = lost.size > 0 ? bluetoothKeys(this.discovered) : rowKeys;
     const columns: DataTableColumn<DiscoveredPrinter>[] = [
       {
@@ -4930,6 +4938,7 @@ export class PrintersScreen extends LitElement {
           : html`<wt-data-table
               noMatchesMessage=${tableNoMatches()}
               data-test="discovered-table"
+              tabindex="-1"
               wrap-to-fit
               aria-label=${t("printers.discovered_title")}
               .columns=${columns}
@@ -4943,7 +4952,7 @@ export class PrintersScreen extends LitElement {
                     ? "printers.scan_empty"
                     : "printers.no_discovered",
               )}
-              >${this.#discoveryRefusals.render(this.pagePrinterRefusal && codeMessage(this.pagePrinterRefusal), t("action.close"), "row-refusal")}</wt-data-table
+              >${this.#discoveryRefusals.render(failures.join(" · "), t("action.close"), "row-refusal")}</wt-data-table
             >`
       }
       <wt-disclosure
@@ -5203,7 +5212,7 @@ export class PrintersScreen extends LitElement {
           { key: "agents", label: t("printers.agents_tab") },
         ]}
         @wt-tab-change=${(event: CustomEvent<{ value: string }>) => {
-          if (this.view === "printers" || queueLinkRefusal) this.#listRefusals.clear();
+          if (this.#shownTab === "printers" || queueLinkRefusal) this.#listRefusals.clear();
           else this.#shownOutsideList = this.#listRefusal;
           this.view = event.detail.value;
           this.#url.write({ dashboard: "printers", view: this.view, agent: null });

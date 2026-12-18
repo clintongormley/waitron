@@ -94,7 +94,7 @@ describe("manager post-invoice refunds", () => {
     expect(q(el, "[data-test=bill-check-dialog]").textContent).not.toContain("bill stays locked");
     q(el, "[data-test=confirm-bill-check]").click();
     await vi.waitFor(() =>
-      expect(q(el, "[data-test=bill-action-result]")?.getAttribute("role")).toBe("alert"),
+      expect(q(el, "[data-error][role=alert] [data-test=bill-action-result]")).toBeTruthy(),
     );
     expect(api.resolveStuckTenderRefund).toHaveBeenCalledExactlyOnceWith("tr-1");
     expect(api.attestStuckTenderRefund).not.toHaveBeenCalled();
