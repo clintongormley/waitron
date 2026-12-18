@@ -494,7 +494,7 @@ _Formerly the kitchen entries in the opening part of the old Track A (before A1)
   shown in Order details and the late-send window.
   [Plan](superpowers/plans/2026-12-17-a2096-weight-units.md)
 
-- **A1975. Calmer phone till screens (owner, 2026-12-09).** Simplify the order screens. See the remaining layout and wording checks and the [panel heading decision](backlog/till.md#decisions-and-deliberate-limits) in the
+- **A1975. Calmer phone till screens (owner, 2026-12-09).** Simplify the order screens. See the remaining layout and wording checks in the
   [plan and detail](backlog/till.md#a1975-calmer-phone-till-screens).
 
 - **A2037. One look for each kind of error (owner, 2026-12-13).** [Till plan](superpowers/plans/2026-12-17-a2037-till-errors.md). Part 3 continues with failed reads. Parts 4 and 5 remain. Show refusals
@@ -1394,6 +1394,8 @@ rebuilds Claude's own copy.
 ---
 
 ## Standing decisions
+
+- **Till panel headings (A1975, watcher, 17 December 2026).** [Decision](backlog/till.md#decisions-and-deliberate-limits).
 
 - **A box in setup mode may be trusted by mistake while it answers the venue's name; accepted, with a warning where it offers its certificate (owner, 2026-11-21, A947).** [Decision and limits](backlog/replication-cloud.md#decisions-and-deliberate-limits).
 

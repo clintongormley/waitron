@@ -38,6 +38,6 @@ Estimate 20 production lines changed and 25 test lines. One pull request.
 
 ## Watcher changes, 18 December 2026 at 00:58
 
-This replaces the standalone fixture step above. Remove the two standalone size checks.
+This replaces the standalone fixture sentence in the third step. Remove the two standalone size checks.
 Check 16 px in the app on Counter refresh and the connection banner. Beside the shared
 15 px default test, check a custom size on the title and icon.
