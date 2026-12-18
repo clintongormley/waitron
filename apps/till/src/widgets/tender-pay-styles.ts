@@ -26,6 +26,7 @@ export const tenderPayStyles = css`
   }
 
   .direct-card till-numeric-pad {
+    max-inline-size: none;
     margin-block-end: var(--wt-space-3);
   }
   .direct-card wt-price-input.tip-input {

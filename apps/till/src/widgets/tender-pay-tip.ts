@@ -30,6 +30,7 @@ export function tipEntry(
   const entry = amountEntry({
     name: "tip",
     compact,
+    wideField: compact,
     className: "tip-input",
     label: t("card.tip"),
     value,
