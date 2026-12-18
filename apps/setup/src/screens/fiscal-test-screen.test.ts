@@ -20,6 +20,9 @@ describe("SetupFiscalTestScreen", () => {
       status: "uncertain",
     });
     expect(pending.el.shadowRoot!.querySelector("[data-test=continue]")).toBeNull();
+    expect(
+      pending.el.shadowRoot!.querySelector("[data-error][role=alert]:has(+ .actions)")?.textContent,
+    ).toBe("The result is uncertain.");
     const accepted = await mountWidget<SetupFiscalTestScreen>("setup-fiscal-test-screen", {
       status: "accepted",
     });
@@ -53,7 +56,7 @@ describe("SetupFiscalTestScreen", () => {
       status: "rejected",
       rejections: [{ code: "fiscal.certificate_not_accepted", message: null }],
     });
-    const alert = el.shadowRoot!.querySelector("[role=alert]");
+    const alert = el.shadowRoot!.querySelector("[data-error][role=alert]:has(+ .actions)");
     expect(alert?.textContent?.replace(/\s+/g, " ").trim()).toBe(
       "AEAT did not accept this certificate.",
     );
@@ -63,7 +66,7 @@ describe("SetupFiscalTestScreen", () => {
     const { el } = await mountWidget<SetupFiscalTestScreen>("setup-fiscal-test-screen", {
       errorMessage: "The fiscal test could not be started.",
     });
-    const alert = el.shadowRoot!.querySelector("[role=alert]");
+    const alert = el.shadowRoot!.querySelector("[data-error][role=alert]:has(+ .actions)");
     expect(alert?.textContent).toBe("The fiscal test could not be started.");
   });
 });
@@ -78,7 +81,7 @@ describe("SetupFiscalTestScreen in Spanish", () => {
     });
     expect(el.shadowRoot!.querySelector("h1")?.textContent).toBe("Comprueba la preparación fiscal");
     expect(el.shadowRoot!.textContent).toContain("servicio de pruebas de la AEAT");
-    expect(el.shadowRoot!.querySelector("[role=alert] p")?.textContent?.trim()).toBe(
+    expect(el.shadowRoot!.querySelector("[role=alert] > span > span")?.textContent?.trim()).toBe(
       "La AEAT ha rechazado el envío de prueba.",
     );
     expect(el.shadowRoot!.querySelector("[data-test=run]")?.textContent).toBe(
@@ -93,7 +96,10 @@ describe("SetupFiscalTestScreen in Spanish", () => {
       rejections: [{ code: "fiscal.certificate_not_accepted", message: null }],
     });
     expect(
-      el.shadowRoot!.querySelector("[role=alert]")?.textContent?.replace(/\s+/g, " ").trim(),
+      el
+        .shadowRoot!.querySelector("[data-error][role=alert]:has(+ .actions)")
+        ?.textContent?.replace(/\s+/g, " ")
+        .trim(),
     ).toBe("La AEAT no ha aceptado este certificado.");
   });
 
@@ -114,8 +120,10 @@ it("shows the saved rejection as text and keeps the retry available", async () =
     status: "rejected",
     rejections: [{ code: "1161", message: "Importe <total> incorrecto" }],
   });
-  const alert = el.shadowRoot!.querySelector("[role=alert]");
-  expect(alert?.querySelector("p")?.textContent?.trim()).toBe("AEAT rejected the test submission.");
+  const alert = el.shadowRoot!.querySelector("[data-error][role=alert]:has(+ .actions)");
+  expect(alert?.querySelector("span > span")?.textContent?.trim()).toBe(
+    "AEAT rejected the test submission.",
+  );
   expect(alert?.textContent).toContain("1161");
   expect(alert?.textContent).toContain("Importe <total> incorrecto");
   expect(alert?.querySelector("total")).toBeNull();
