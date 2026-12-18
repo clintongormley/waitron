@@ -1,12 +1,15 @@
 import { LitElement, css, html, nothing, type TemplateResult } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
+import { FirstListRead } from "@waitron/ui/src/first-list-read.js";
+import { firstReadNotice, firstReadNoticeStyles } from "@waitron/ui/src/first-read-notice.js";
+import { readStateCopy } from "@waitron/ui/src/i18n/read-state-strings.js";
 import { baseStyles } from "@waitron/ui";
 import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-help-tooltip.js";
 import "@waitron/ui/src/components/wt-notice.js";
 import {
-  codeMessage,
-  codeOf,
+  currentLocale,
+  readFailure,
   subscribeLocale,
   type DashboardPermissionContinuation,
 } from "@waitron/dashboard-kit";
@@ -64,6 +67,8 @@ function cardStatus(c: Installed, timeZone: string): { stage: string; text: stri
 export class AeatCertificateCard extends LitElement {
   static override styles = [
     baseStyles,
+    firstReadNoticeStyles,
+    FirstListRead.insideCardStyles,
     css`
       :host {
         display: block;
@@ -157,8 +162,7 @@ export class AeatCertificateCard extends LitElement {
         font-weight: var(--wt-font-weight-bold);
         color: var(--wt-color-danger);
       }
-      .mismatch,
-      .error {
+      .mismatch {
         color: var(--wt-color-danger);
       }
       /* A media query cannot read a custom property; this repeats the settings cards' breakpoint. */
@@ -180,7 +184,10 @@ export class AeatCertificateCard extends LitElement {
   @state() private diagnosing = false;
   #diagnosisSource: "installed" | "candidate" = "installed";
   @state() private card?: CertificateCardView;
-  @state() private loadError = "";
+  @state() private loadError?: ReturnType<typeof readFailure>;
+  readonly #firstRead = new FirstListRead(this, () => !this.card && !this.loadError, {
+    locale: currentLocale,
+  });
   @state() private dialog?: { revision: string | null };
   /** When AEAT answered the check of a certificate this card just installed. */
   @state() private checkedAt?: string;
@@ -215,9 +222,10 @@ export class AeatCertificateCard extends LitElement {
       if (generation !== this.#generation) return;
       this.card = card;
       if (!card.filing) this.diagnosing = false;
-      this.loadError = "";
+      this.loadError = undefined;
     } catch (error) {
-      if (generation === this.#generation) this.loadError = codeMessage(codeOf(error));
+      if (generation === this.#generation)
+        this.loadError = readFailure(error, t("aeat_certificate.load_error"));
     }
   }
 
@@ -319,7 +327,8 @@ export class AeatCertificateCard extends LitElement {
 
   override render(): TemplateResult {
     const card = this.card;
-    const state = this.loadError !== "" ? "failed" : card === undefined ? "loading" : "loaded";
+    const failure = this.loadError;
+    const state = failure ? "failed" : card === undefined ? "loading" : "loaded";
     const filing = state === "loaded" && card?.filing;
     return html`<section aria-labelledby="aeat-certificate-title" data-state=${state}>
       <header>
@@ -359,13 +368,16 @@ export class AeatCertificateCard extends LitElement {
         }
       </header>
       ${
-        state === "failed"
-          ? html`<p class="error" role="alert" data-test="certificate-load-error">
-              ${this.loadError}
-            </p>`
-          : state === "loaded"
-            ? this.#body(card!)
-            : nothing
+        failure
+          ? firstReadNotice(
+              failure.unreachable ? "unreachable" : { failed: failure.message },
+              readStateCopy(currentLocale()),
+              () => this.#load(),
+              true,
+            )
+          : card
+            ? this.#body(card)
+            : this.#firstRead.render()
       }
       ${
         this.dialog === undefined

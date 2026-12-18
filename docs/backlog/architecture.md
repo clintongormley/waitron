@@ -20,7 +20,7 @@ Bookings retries only failed reads. Departments and zones offers one retry for f
 Prep stations uses the shared loading shapes and keeps tabs available after a failed refresh.
 Venue settings, department receipt settings, Appearance, Departments and zones, the
 special-day painter and Bookings use the shared loading shapes. Bookings shows the shared empty
-sentence after the selected day has loaded. Rota, Hours approvals and Fiscal filing use the shared loading shapes. The Rota without active areas,
+sentence after the selected day has loaded. Rota and Hours approvals use the shared loading shapes. The Rota without active areas,
 Hours approvals and filing case history use the shared empty sentence. The catalogue's Courses, Modifiers' Used by, Units,
 Copy dishes, Add products, Translations, menu preview, Online settings and Move folder windows use
 the shared shapes, sentence and panel. So do the windows that print or reprint a receipt or
@@ -37,6 +37,10 @@ Staffing month and Staff roles use the shared panel. In an open role, Try again 
 reads for the list, people and places together and keeps your edits.
 Rota uses one retry for the week and labour warnings, inside Publish when open. Open slots,
 staff role holders and labour warnings use the shared empty sentence.
+Fiscal filing and the AEAT certificate use the shared shapes and retry panel. The Business tab
+can show two retries if both business details and the certificate lose the connection. In the
+last part, pass the shared connection callback through the module handle and check one retry
+for both reads in the browser.
 Convert the remaining first reads and empty lists by area.
 Card readers, the Venue tab, Translations, the Menus editor, Box status, the Backups page, Devices, Printers, Handover intervals, Check card payments, Approvals, Email and the till's Department transfers each use one retry for reads
 that lose the box connection together. Check card payments does not while

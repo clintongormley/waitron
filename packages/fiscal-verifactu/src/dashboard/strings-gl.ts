@@ -67,6 +67,7 @@ export const gl: Record<AeatCertificateKey, string> = {
   "aeat_certificate.diagnosis.cancelled": "Cancelouse a comprobación.",
   "aeat_certificate.diagnosis.unknown": "A comprobación non deu un resultado concluínte.",
   "aeat_certificate.title": "Certificado da AEAT",
+  "aeat_certificate.load_error": "Non se puido cargar o certificado da AEAT.",
   "aeat_certificate.help_label": "Axuda sobre o certificado da AEAT",
   "aeat_certificate.help_guide": "Guía do certificado da AEAT",
   "aeat_certificate.help":
@@ -155,6 +156,7 @@ export const gl: Record<AeatCertificateKey, string> = {
   "aeat_certificate.refused.check_failed": "Non se puido completar a solicitude. Téntao de novo.",
   "nav.fiscal_filing": "Envío á AEAT",
   "fiscal_filing.title": "Envío á AEAT",
+  "fiscal_filing.load_error": "Non se puido cargar o informe de envío á AEAT.",
   "fiscal_filing.intro":
     "Como se envían os rexistros de facturación deste servidor á AEAT e cales precisan unha decisión.",
   "fiscal_filing.read_at": "Última lectura · {time}",

@@ -8,8 +8,9 @@ administrator can send a correction from a case that offers one.
 
 Open **Sales and tax → Fiscal filing**. Managers and administrators see it.
 
-The page reads the box when you open it. To update the figures, choose **Refresh**. Check **Last
-read** before comparing the figures. It shows a day and time such as **Today 13:09**.
+The page reads the box when you open it. To update the figures, choose **Refresh**.
+If the refresh fails, the previous figures stay on screen. Check **Last read** before
+comparing them. It shows a day and time such as **Today 13:09**.
 
 ## An identity conflict {#conflict}
 

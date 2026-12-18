@@ -1,3 +1,4 @@
+import { userEvent } from "vitest/browser";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { render } from "lit";
 import { currentLocale, setLocale, type DashboardRequest } from "@waitron/dashboard-kit";
@@ -315,18 +316,41 @@ describe("dashboard-aeat-certificate-card", () => {
     expect(button(empty.card)).toBeNull();
   });
 
-  it("shows a load failure, not an empty card, when the read fails", async () => {
-    const { card } = await mount(async () => {
+  it("shows shapes while waiting for the saved certificate", async () => {
+    let answer!: (value: CertificateCardView) => void;
+    const mounted = mount(() => new Promise((resolve) => (answer = resolve)));
+    const root = hosts.at(-1)!.querySelector("dashboard-aeat-certificate-card")!.shadowRoot!;
+    try {
+      await expect
+        .poll(() => root.querySelector(".read-list-shapes"), { timeout: 700 })
+        .not.toBeNull();
+    } finally {
+      answer(view(null));
+      await mounted;
+    }
+    expect(root.querySelector(".read-list-shapes")).toBeNull();
+  });
+
+  it("names a failed read and retries the certificate from the keyboard", async () => {
+    const { card, request } = await mount(async () => {
       throw { code: "server.internal", status: 500 };
     });
-    const failure = card.shadowRoot!.querySelector("[data-test=certificate-load-error]");
-    expect(failure?.getAttribute("role")).toBe("alert");
-    expect(text(card, "[data-test=certificate-load-error]")).toBe(
-      "Request unsuccessful, please try again.",
+    const heading = document.createElement("h1");
+    hosts.at(-1)!.prepend(heading);
+    const root = card.shadowRoot!;
+    expect(text(card, "[data-first-read-failed] [role=alert]")).toBe(
+      "The AEAT certificate could not be loaded.",
     );
     expect(card.shadowRoot!.querySelector("dl")).toBeNull();
     expect(card.shadowRoot!.querySelector("[data-test=certificate-message]")).toBeNull();
     expect(button(card)).toBeNull();
+    request.mockResolvedValueOnce(view({}));
+    root.querySelector<HTMLElement>("[data-first-read-retry]")!.focus();
+    await userEvent.keyboard("{Enter}");
+    await expect.poll(() => document.activeElement).toBe(heading);
+    expect(button(card)).not.toBeNull();
+    expect(request).toHaveBeenCalledTimes(2);
+    expect(request.mock.calls[1]).toEqual(request.mock.calls[0]);
   });
 
   it.each([

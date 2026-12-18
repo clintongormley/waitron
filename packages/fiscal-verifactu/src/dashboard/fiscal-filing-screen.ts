@@ -1,7 +1,7 @@
 import { watchFirstRead, type FirstReadView } from "@waitron/ui/src/first-read.js";
 import {
   firstReadNotice,
-  firstReadNoticeBaseStyles,
+  firstReadNoticeStyles,
   listReadShapes,
 } from "@waitron/ui/src/first-read-notice.js";
 import { readStateCopy } from "@waitron/ui/src/i18n/read-state-strings.js";
@@ -38,6 +38,7 @@ import "@waitron/ui/src/components/wt-modal.js";
 import "@waitron/ui/src/components/wt-notice.js";
 import {
   codeMessage,
+  readFailure,
   codeOf,
   currentLocale,
   signInInPlace,
@@ -463,7 +464,7 @@ export class FiscalFilingScreen extends LitElement {
   static override styles = [
     baseStyles,
     pageTitleStyles,
-    firstReadNoticeBaseStyles,
+    firstReadNoticeStyles,
     emptyReadMessageStyles,
     ListRefusalActions.styles,
     css`
@@ -487,6 +488,12 @@ export class FiscalFilingScreen extends LitElement {
       }
       .intro {
         margin-bottom: var(--wt-space-4);
+      }
+      .first-content-read {
+        margin-top: var(--wt-space-4);
+      }
+      [data-first-read-failed] + .actions {
+        margin-top: var(--wt-space-3);
       }
       .actions {
         display: flex;
@@ -623,7 +630,7 @@ export class FiscalFilingScreen extends LitElement {
   @state() private firstRead: FirstReadView = "quiet";
   #stopFirstRead?: () => void;
   @state() private loading = true;
-  @state() private readError = "";
+  @state() private readError?: ReturnType<typeof readFailure>;
   @state() private exportError = "";
   @state() private exporting = false;
   @state() private page = 0;
@@ -1123,11 +1130,12 @@ export class FiscalFilingScreen extends LitElement {
       const overview = await this.client.read({ all: false });
       if (generation !== this.#generation) return;
       this.overview = overview;
-      this.readError = "";
+      this.readError = undefined;
       this.#readOnce = true;
       this.#restoreAddress(true);
     } catch (error) {
-      if (generation === this.#generation) this.readError = codeMessage(codeOf(error));
+      if (generation === this.#generation)
+        this.readError = readFailure(error, t("fiscal_filing.load_error"));
     } finally {
       stop?.();
       if (generation === this.#generation) {
@@ -1348,9 +1356,11 @@ export class FiscalFilingScreen extends LitElement {
 
   override render(): TemplateResult {
     const overview = this.overview;
+    const failure = this.readError;
     const state = overview === null ? (this.loading ? "loading" : "failed") : "read";
     return html`<h1>${t("fiscal_filing.title")}</h1>
       <p class="intro">${t("fiscal_filing.intro")}</p>
+      ${failure ? firstReadNotice(failure.unreachable ? "unreachable" : { failed: failure.message }, readStateCopy(currentLocale()), () => this.#read(), true, this.loading) : nothing}
       <div class="actions" data-state=${state}>
         ${
           overview === null
@@ -1375,11 +1385,6 @@ export class FiscalFilingScreen extends LitElement {
           >${t("fiscal_filing.export")}</wt-button
         >
       </div>
-      ${
-        this.readError === ""
-          ? nothing
-          : html`<p class="error" role="alert" data-test="read-error">${this.readError}</p>`
-      }
       ${
         this.exportError === ""
           ? nothing
