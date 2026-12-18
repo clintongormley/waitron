@@ -400,7 +400,9 @@ export class TillCancelSheet extends LitElement {
                 description=${
                   free.length > 0
                     ? t("cancel_item.with_free").replace("{dishes}", () =>
-                        free.map((item) => dishQuantityText(item.name, item.quantity)).join(", "),
+                        free
+                          .map((item) => dishQuantityText(item.name, item.quantity, item.unitName))
+                          .join(", "),
                       )
                     : answer.does === null
                       ? ""

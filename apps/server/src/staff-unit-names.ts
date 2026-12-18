@@ -1,3 +1,4 @@
+import { takesExtras, type ExtrasUnit } from "@waitron/menu/src/unit-extras.js";
 import { and, eq, inArray, isNotNull, sql } from "drizzle-orm";
 import { units, workingOrderLines, type Transaction } from "@waitron/db";
 import { readSavedContentLanguages } from "@waitron/menu";
@@ -71,10 +72,20 @@ interface StaffLine {
 }
 
 // An extra's per-dish count belongs to its parent. Its own sale unit decides whether it is measured.
-export function staffDishUnit(line: StaffLine) {
+export function staffDishUnit(line: StaffLine | typeof workingOrderLines.$inferInsert) {
   return line.soldInEach || (line.parentLineId == null && line.countAsPortions)
     ? null
-    : line.unitName;
+    : (line.unitName ?? null);
+}
+
+export function draftDishUnit(unit: (ExtrasUnit & { abbreviation: Words }) | null | undefined) {
+  if (!unit || takesExtras(unit)) return {};
+  return { unitName: unit.abbreviation };
+}
+
+export function pricedDishUnit(line: Parameters<typeof staffDishUnit>[0]) {
+  const unitName = staffDishUnit(line);
+  return unitName ? { unitName } : {};
 }
 
 export async function readStaffDishUnits(tx: Transaction, lines: readonly StaffLine[]) {

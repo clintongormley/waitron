@@ -22,6 +22,8 @@ import {
   sales,
   ticketItems,
   unpaidDepartures,
+  products,
+  units,
   workingOrderLines,
   workingOrders,
 } from "@waitron/db";
@@ -410,6 +412,42 @@ const hold = (row: Partial<NewPendingDiscount>) =>
   );
 const amountOff = (amount: number) =>
   ({ action: "discount_amount", percentBp: null, amount }) as const;
+
+it.each([false, true])(
+  "shows the saved measure without changing confirmation (receipt %s)",
+  async (receipt) => {
+    const bill = await seated();
+    await sendDishes(bill, [{ name: "Soup" }, { name: "Water" }]);
+    await serve(bill, "Soup");
+    await sendDishes(bill, [{ name: "Burger" }], "hold");
+    const measure = (word: string) =>
+      inTx(venue, (tx) =>
+        tx
+          .update(workingOrderLines)
+          .set({
+            unitName: { en: word },
+            soldInEach: false,
+            countAsPortions: false,
+          })
+          .where(eq(workingOrderLines.workingOrderId, bill.tabId)),
+      );
+    await measure("kg");
+    if (receipt) await print(bill);
+    const first = await read(bill);
+    const groupWithUnit = { dishes: [{ unitName: { en: "kg" } }] };
+    expect(first).toMatchObject({
+      served: groupWithUnit,
+      sent: groupWithUnit,
+      held: groupWithUnit,
+    });
+    if (receipt) return;
+    await measure("kilo");
+    expect(await read(bill)).toMatchObject({
+      shown: first.shown,
+      held: { dishes: [{ unitName: { en: "kilo" } }] },
+    });
+  },
+);
 
 describe("a bill with no receipt yet", () => {
   it("shows Served, Sent and Held and writes nothing", async () => {
@@ -2322,6 +2360,24 @@ describe("closing it", () => {
       expect(slips).toEqual([]);
       expect(await draftStates(bill)).toEqual(["discarded"]);
       expect(await cancellationsOf(bill)).toEqual([]);
+    });
+
+    it("shows a saved draft's measure", async () => {
+      const bill = await soupServed(["Soup"]);
+      const waiter = await holding("sale.void");
+      await leaveUnsent(bill, "Hake", waiter);
+      const [fish] = await venue.db.select().from(products).where(eq(products.name, "Hake"));
+      const [kg] = await venue.db.select().from(units).where(eq(units.seedKey, "kg"));
+      onTestFinished(async () => {
+        await venue.db
+          .update(products)
+          .set({ unitId: fish!.unitId })
+          .where(eq(products.id, fish!.id));
+      });
+      await venue.db.update(products).set({ unitId: kg!.id }).where(eq(products.id, fish!.id));
+      expect(await read(bill, await signedIn(waiter))).toMatchObject({
+        held: { dishes: [{ name: "Hake", unitName: { es: "kg" } }] },
+      });
     });
 
     it("refuses when the dishes saved on the bill changed since it was read", async () => {

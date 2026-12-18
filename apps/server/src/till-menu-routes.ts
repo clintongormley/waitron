@@ -1,3 +1,4 @@
+import { pricedDishUnit } from "./staff-unit-names.js";
 import { counterMenuDishes } from "./party-allergy.js";
 import type { AllergyDish, MakerResolver } from "@waitron/module";
 import { withTransaction, workingOrders, workingOrderLines, newId, products } from "@waitron/db";
@@ -357,6 +358,7 @@ export function mountTillMenuRoutes(app: Hono, deps: TillApiDeps, log: Logger): 
               asked.push({
                 key,
                 productId: parent.productId!,
+                ...pricedDishUnit(parent),
                 quantity: line.quantity,
                 makeAt,
               });

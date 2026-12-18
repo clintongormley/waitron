@@ -887,7 +887,7 @@ Si al pulsar **Cobrar** o **Enviar** se te pide un **Nombre para recoger**, escr
 que usarás para avisar al cliente cuando el pedido esté listo. Comprueba si es **Para tomar aquí**
 o **Para llevar** cuando aparezcan las dos opciones. Si al **Cobrar** o **Enviar** se te pregunta por
 las alergias, elige **Ninguna** o **Añadir alergias**. Indica el nombre de cada persona y los
-alérgenos que evita y marca sus platos. Si la cocina ha cerrado, quita los platos indicados o pulsa **Enviar de todos modos** si la cocina acepta prepararlos. Después pulsa
+alérgenos que evita y marca sus platos. Si dos platos tienen el mismo nombre, comprueba la cantidad antes de marcar uno. Por ejemplo, `Pescado 0,5 kg` es medio kilo. Si la cocina ha cerrado, quita los platos indicados o pulsa **Enviar de todos modos** si la cocina acepta prepararlos. Después pulsa
 **Cobrar** o **Enviar** para continuar.
 
 Si has enviado el pedido sin cobrarlo, puedes añadir más platos. Pulsa

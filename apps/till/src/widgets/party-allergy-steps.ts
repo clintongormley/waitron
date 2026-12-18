@@ -169,7 +169,7 @@ export function allergenList(allergens: ProductAllergens, codes = Object.keys(al
 }
 
 function dishLabel(dish: AllergyDish) {
-  return dishQuantityText(dish.name, dish.quantity);
+  return dishQuantityText(dish.name, dish.quantity, dish.unitName);
 }
 
 function containsList(allergens: ProductAllergens, codes: string[]) {

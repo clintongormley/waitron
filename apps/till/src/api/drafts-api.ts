@@ -100,6 +100,7 @@ export interface DeadEndAnswer {
     key: string;
     name: string;
     quantity: string;
+    unitName?: Record<string, string>;
     stationId: string;
     stationName: string;
     why: "closed" | "switched_off";

@@ -58,6 +58,7 @@ export interface AllergyDish {
   billId: string;
   name: string;
   quantity: string;
+  unitName?: Record<string, string>;
   allergens: AllergenMap | null;
   extras: { name: string; quantity: string; allergens: AllergenMap | null }[];
   sentAt: string | null;

@@ -1,3 +1,4 @@
+import { readStaffDishUnits } from "./staff-unit-names.js";
 import { withIssuanceTransaction } from "@waitron/core";
 import type { Hono } from "hono";
 import { and, eq, inArray, sql } from "drizzle-orm";
@@ -335,16 +336,19 @@ export function mountLineCancelApi(
         const givenFree = holders.free.some(({ line }) => subject.includes(line.id));
         const back = lastPaidDishes(holders.paid);
         const last = back.size > 0 && [...back.keys()].every((id) => subject.includes(id));
-        const withFree =
-          givenFree || !last
-            ? undefined
-            : freeItemsLeft(holders.free).map(({ line, value, cancelled }) => ({
-                lineId: line.id,
-                name: staffPresentationName(line),
-                quantity: thousandthsToDecimal(line.quantity - cancelled),
-                refundAmount: freeItemRefund({ line, value, cancelled }),
-                ...(line.servedQuantity > 0 ? { served: true } : {}),
-              }));
+        const free = givenFree || !last ? [] : freeItemsLeft(holders.free);
+        const units = await readStaffDishUnits(
+          tx,
+          free.map(({ line }) => line),
+        );
+        const withFree = free.map(({ line, value, cancelled }) => ({
+          ...(units.has(line.id) && { unitName: units.get(line.id)! }),
+          lineId: line.id,
+          name: staffPresentationName(line),
+          quantity: thousandthsToDecimal(line.quantity - cancelled),
+          refundAmount: freeItemRefund({ line, value, cancelled }),
+          ...(line.servedQuantity > 0 ? { served: true } : {}),
+        }));
         return {
           context,
           revision: counter ? bill!.revision : await partyRevision(tx, id),
@@ -354,7 +358,7 @@ export function mountLineCancelApi(
           ...(refundValue === undefined ? {} : { refundValue }),
           ...(rowRefunds === undefined ? {} : { rowRefunds }),
           ...(givenFree ? { givenFree: true, comesBackWith: [...back.keys()] } : {}),
-          ...(withFree === undefined || withFree.length === 0 ? {} : { withFree }),
+          ...(withFree.length > 0 && { withFree }),
         };
       });
       return c.json(answer);

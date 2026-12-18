@@ -196,6 +196,19 @@ async function nutritionProducts() {
 }
 
 describe("A669 candidate sets", () => {
+  it("keeps a held dish's measure on the table and when arriving on another bill", async () => {
+    const p = await party();
+    const [line] = await held(p);
+    await v.db
+      .update(workingOrderLines)
+      .set({ soldInEach: false, countAsPortions: false, unitName: { en: "kg" } })
+      .where(eq(workingOrderLines.id, line!.id));
+    expect.soft((await view(p.partyId)).dishes).toMatchObject([{ unitName: { en: "kg" } }]);
+    expect(await inTx(v, (tx) => readArrivingAllergyDishes(tx, p.tabId))).toMatchObject([
+      { unitName: { en: "kg" } },
+    ]);
+  });
+
   it("keeps draft and working references distinct when their tables use the same id", async () => {
     const p = await party();
     const [working] = await held(p);
@@ -352,7 +365,7 @@ describe("A669 candidate sets", () => {
           });
         };
         const pie = await make("Pie", { milk: {} });
-        const cake = await make("Cake", { eggs: {} });
+        const cake = await make("Cake", { eggs: {} }, true);
         const ham = await make("Ham", { sulphites: {} }, true);
         const [large] = await setProductVariants(
           tx,
@@ -446,7 +459,7 @@ describe("A669 candidate sets", () => {
             extra.allergens,
           ]),
         ]);
-      return { tag, menu, declare, publish, removeDishes, dishes };
+      return { tag, menu, declare, publish, removeDishes, dishes, partyId: p.partyId };
     }
 
     const corrected = [
@@ -481,6 +494,7 @@ describe("A669 candidate sets", () => {
       const f = await draftFromOwnMenu();
       await correct(f);
       await f.removeDishes();
+      expect((await view(f.partyId)).dishes[1]).toMatchObject({ unitName: { es: "kg" } });
       await f.declare({}, {}, {});
       // The pie sold from no version has only the zone's offer, which is gone.
       const unknown = ["", null, ["", "1.000", null]];

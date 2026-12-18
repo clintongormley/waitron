@@ -1,3 +1,4 @@
+import { draftDishUnit, readStaffDishUnits, staffUnitColumns } from "./staff-unit-names.js";
 import { and, eq, inArray } from "drizzle-orm";
 import {
   BILL_CANCELLED_REASON,
@@ -18,6 +19,8 @@ import {
   printJobs,
   products,
   sales,
+  units,
+  workingOrderLines,
   workingOrders,
   type Transaction,
 } from "@waitron/db";
@@ -219,6 +222,7 @@ export interface CloseDish {
   lineId: string | null;
   name: string;
   quantity: string;
+  unitName?: Record<string, string>;
   /** Null for a dish saved and not sent: it was never priced on the bill. */
   amount: Decimal | null;
   /** An unserved dish that comes off service only ({@link DishComingOff.chargeKept}). */
@@ -371,6 +375,16 @@ export async function prepareCloseWithoutPaying(
   await refuseBillPaymentInFlight(tx, billId, bill.status);
   const issued = (await readIssuedSales(tx, [billId])).get(billId);
   const money = await readPaid(tx, billId);
+  // Taking unserved dishes off can remove their rows before the preview is assembled.
+  const labels = sent
+    ? new Map<string, Record<string, string>>()
+    : await readStaffDishUnits(
+        tx,
+        await tx
+          .select({ id: workingOrderLines.id, ...staffUnitColumns })
+          .from(workingOrderLines)
+          .where(eq(workingOrderLines.workingOrderId, billId)),
+      );
   const saved = await savedDishes(tx, billId);
   const { close, customer, rights, ...worked } =
     issued === undefined
@@ -385,9 +399,19 @@ export async function prepareCloseWithoutPaying(
     tips: centsToDecimal(money.tips),
   } satisfies Omit<CloseWithoutPayingView, "needs" | "shown">;
   const authority = await readPersonAuthority(tx, operatorId);
+  for (const group of [figures.served, figures.sent, figures.held]) {
+    for (const dish of group.dishes) {
+      const unitName = dish.lineId && labels.get(dish.lineId);
+      if (unitName) dish.unitName = unitName;
+    }
+  }
   const unnamed = <Group extends CloseGroup>(group: Group) => ({
     ...group,
-    dishes: group.dishes.map((dish) => ({ ...dish, lineId: null })),
+    dishes: group.dishes.map((dish) => {
+      const row = { ...dish, lineId: null };
+      delete row.unitName;
+      return row;
+    }),
   });
   return {
     view: {
@@ -637,32 +661,38 @@ async function savedDishes(tx: Transaction, billId: string): Promise<CloseDish[]
   const draft = await readDraftRound(tx, open.partyId, billId);
   const lines = (draft?.lines ?? []).map(({ pricing }) => pricing);
   if (lines.length === 0) return [];
-  const dishNames = new Map(
+  const offers = new Map(
     (
       await tx
-        .select({ id: menuItems.id, name: products.name })
+        .select({ id: menuItems.id, name: products.name, unit: units })
         .from(menuItems)
         .innerJoin(products, eq(products.id, menuItems.productId))
+        .leftJoin(units, eq(units.id, products.unitId))
         .where(inArray(menuItems.id, [...new Set(lines.map(({ menuItemId }) => menuItemId))]))
-    ).map(({ id, name }) => [id, name]),
+    ).map((row) => [row.id, row]),
   );
   const variantIds = [...new Set(lines.flatMap(({ variantId }) => variantId ?? []))];
-  const variantNames = new Map(
+  const variants = new Map(
     variantIds.length === 0
       ? []
       : (
           await tx
-            .select({ id: products.id, name: products.name })
+            .select({ id: products.id, name: products.name, unit: units })
             .from(products)
+            .leftJoin(units, eq(units.id, products.unitId))
             .where(inArray(products.id, variantIds))
-        ).map(({ id, name }) => [id, name]),
+        ).map((row) => [row.id, row]),
   );
   return lines.map((line) => ({
     lineId: null,
     name: staffPresentationName({
-      name: dishNames.get(line.menuItemId)!,
-      variantName: line.variantId === undefined ? null : variantNames.get(line.variantId)!,
+      name: offers.get(line.menuItemId)!.name,
+      variantName: line.variantId === undefined ? null : variants.get(line.variantId)!.name,
     }),
+    ...draftDishUnit(
+      (line.variantId === undefined ? offers.get(line.menuItemId) : variants.get(line.variantId))
+        ?.unit,
+    ),
     quantity: thousandthsToDecimal(decimalToThousandths(decimal(line.quantity))),
     amount: null,
     chargeKept: false,

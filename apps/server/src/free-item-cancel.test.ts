@@ -277,13 +277,26 @@ const SALAD_AND_WATER: RoundLine[] = [{ name: "Salad" }, { name: "Water" }];
 
 describe("a free item holding a share comes back with the last paid dish", () => {
   it("brings the water back with the salad and hands back the €10.00 paid (the owner's case)", async () => {
-    const t = await ticket(SALAD_AND_WATER);
+    const t = await ticket(SALAD_AND_WATER, "takeaway", async (order) => {
+      await venue.db
+        .update(workingOrderLines)
+        .set({ unitName: { en: "l" }, soldInEach: false, countAsPortions: false })
+        .where(eq(workingOrderLines.id, dish(order, "Water").id));
+    });
     const salad = dish(t, "Salad");
     const water = dish(t, "Water");
 
     expect(await consent(t, salad)).toMatchObject({
       refundValue: { quantity: "1.000", gross: "8.33" },
-      withFree: [{ lineId: water.id, name: "Water", quantity: "1.000", refundAmount: "1.67" }],
+      withFree: [
+        {
+          lineId: water.id,
+          name: "Water",
+          quantity: "1.000",
+          unitName: { en: "l" },
+          refundAmount: "1.67",
+        },
+      ],
     });
     expect(((await consent(t, salad)).withFree as object[])[0]).not.toHaveProperty("served");
     expect(await consent(t, water)).toMatchObject({ givenFree: true, comesBackWith: [salad.id] });

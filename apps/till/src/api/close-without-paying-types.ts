@@ -6,6 +6,7 @@ export interface CloseDish {
   lineId: string | null;
   name: string;
   quantity: string;
+  unitName?: Record<string, string>;
   /** Null for a dish saved and not sent: it was never priced on the bill. */
   amount: string | null;
   /** An unserved dish that comes off service only, its charge staying on the bill. */
