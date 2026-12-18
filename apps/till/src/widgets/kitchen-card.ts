@@ -36,7 +36,6 @@ interface KitchenCard {
   ageFrom: number | null;
   now: number;
   reducedMotion?: boolean;
-  advance?: { run: () => void; label: string };
   notes?: readonly Part[];
   quantities?: readonly string[];
   body: TemplateResult;
@@ -93,13 +92,7 @@ export function kitchenCard(card: KitchenCard): TemplateResult {
     data-order=${card.groupId === undefined ? nothing : card.orders[0]?.orderNumber}
     data-card-group=${card.groupId ?? nothing}
   >
-    ${
-      card.advance === undefined
-        ? html`<div class="ticket-head">${head}</div>`
-        : html`<button class="ticket-head" data-card-head @click=${card.advance.run}>
-            ${head}<span class="visually-hidden">${card.advance.label}</span>
-          </button>`
-    }
+    <div class="ticket-head">${head}</div>
     ${notes.length === 0 ? nothing : html`<div class="ticket-notes">${notes}</div>`} ${card.body}
     ${actions.length === 0 ? nothing : html`<footer class="ticket-actions">${actions}</footer>`}
     ${card.help}
@@ -173,13 +166,6 @@ export const kitchenCardStyles = [
       border: 0;
       border-bottom: 1px solid var(--wt-color-border);
       text-align: start;
-    }
-
-    button.ticket-head {
-      min-height: var(--wt-tap-min);
-      background: none;
-      font: inherit;
-      cursor: pointer;
     }
 
     .ticket-title,

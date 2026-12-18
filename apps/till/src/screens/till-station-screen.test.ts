@@ -383,7 +383,7 @@ describe("till-station-screen", () => {
     }
   });
 
-  it("hands the widget each station's orders with their own bump mode", async () => {
+  it("offers Start for a single dish with the stored ticket setting", async () => {
     const ticketQueue = kitchenQueue.map((group) => ({ ...group, bumpMode: "ticket" as const }));
     const api = stubApi({
       getStationQueue: vi
@@ -395,9 +395,8 @@ describe("till-station-screen", () => {
     expect(queueWidget(el)!.groups[0]!.bumpMode).toBe("ticket");
     await queueWidget(el)!.updateComplete;
     expect(
-      queueWidget(el)!.shadowRoot!.querySelector('button[data-item="ti-1"] .visually-hidden')!
-        .textContent,
-    ).toBe("Advance ticket #5");
+      queueWidget(el)!.shadowRoot!.querySelector("[data-card-step]")?.textContent?.trim(),
+    ).toBe("Start");
   });
 
   it("ignores a course Fire from the station queue", async () => {
@@ -1313,7 +1312,7 @@ describe("till-station-screen device mode", () => {
     }
   });
 
-  it("a heading tap on a kitchen display advances each of its dishes through deviceAdvance", async () => {
+  it("Start all on a kitchen display advances each of its dishes through deviceAdvance", async () => {
     const twoLine: StationQueueGroup[] = [
       {
         dining: "eat_in",
@@ -1387,7 +1386,7 @@ describe("till-station-screen device mode", () => {
     await flush(el);
     const queue = queueWidget(el)!;
     await queue.updateComplete;
-    queue.shadowRoot!.querySelector<HTMLElement>("button[data-card-head]")!.click();
+    queue.shadowRoot!.querySelector<HTMLElement>("[data-card-step]")!.click();
     await vi.waitFor(() => expect(api.getDeviceStationScreen).toHaveBeenCalledTimes(2));
     expect(vi.mocked(api.deviceAdvance).mock.calls).toEqual([
       ["ti-a", "preparing"],
@@ -1944,7 +1943,7 @@ describe("till-station-screen device mode with several stations (A366 decision 7
     expect(api.getDeviceStationScreen).toHaveBeenCalledTimes(2);
   });
 
-  it("a whole-ticket bump on a tab advances that station's lines of an order both stations hold", async () => {
+  it("Start on a tab advances that station's lines of an order both stations hold", async () => {
     const sameOrderAtBar: StationQueueGroup[] = [
       {
         ...barQueue[0]!,
@@ -1961,7 +1960,7 @@ describe("till-station-screen device mode with several stations (A366 decision 7
     });
     const barBoard = await selectStationTab(el, "st-2");
     await barBoard.updateComplete;
-    barBoard.shadowRoot!.querySelector<HTMLElement>('button[data-item="ti-2"]')!.click();
+    barBoard.shadowRoot!.querySelector<HTMLElement>('[data-step="ti-2"]')!.click();
     await vi.waitFor(() => expect(api.getDeviceStationScreen).toHaveBeenCalledTimes(2));
     expect(api.deviceAdvance).toHaveBeenCalledTimes(1);
     expect(api.deviceAdvance).toHaveBeenCalledWith("ti-2", "preparing");
@@ -2696,7 +2695,7 @@ describe("till-station-screen device mode with several stations (A366 decision 7
       expect(api.deviceAdvance).toHaveBeenCalledWith("ti-3", "preparing");
     });
 
-    it("a whole-ticket bump in merged advances that order's lines at its own station", async () => {
+    it("Start in Merged advances that order's lines at its own station", async () => {
       const sameOrderAtBar: StationQueueGroup[] = [
         {
           ...barQueue[0]!,
@@ -2712,7 +2711,7 @@ describe("till-station-screen device mode with several stations (A366 decision 7
         ],
       });
       const queue = el.shadowRoot!.querySelector<TillStationQueue>("till-station-queue")!;
-      queue.shadowRoot!.querySelector<HTMLElement>('[data-item="ti-2"]')!.click();
+      queue.shadowRoot!.querySelector<HTMLElement>('[data-step="ti-2"]')!.click();
       await vi.waitFor(() => expect(api.getDeviceStationScreen).toHaveBeenCalledTimes(2));
       expect(api.deviceAdvance).toHaveBeenCalledTimes(1);
       expect(api.deviceAdvance).toHaveBeenCalledWith("ti-2", "preparing");
@@ -2738,19 +2737,16 @@ describe("till-station-screen device mode with several stations (A366 decision 7
       const queue = el.shadowRoot!.querySelector<TillStationQueue>("till-station-queue")!;
       const holder = (itemId: string) =>
         queue.shadowRoot!.querySelector(`[data-item="${itemId}"]`)!.closest(".ticket")!;
-      const marks = [...queue.shadowRoot!.querySelectorAll<HTMLElement>("[data-whole-ticket]")];
-      expect(marks.length).toBeGreaterThan(0);
-      for (const mark of marks) {
-        expect([holder("ti-1"), holder("ti-1b")]).toContain(mark.closest(".ticket"));
-        expect(mark.getBoundingClientRect().width).toBeGreaterThan(1);
-      }
-      expect(holder("ti-1").querySelector("[data-whole-ticket]")).not.toBeNull();
-      expect(holder("ti-2").querySelector("[data-whole-ticket]")).toBeNull();
+      expect(holder("ti-1")).toBe(holder("ti-1b"));
+      expect(holder("ti-1").querySelector("[data-card-step]")?.textContent?.trim()).toBe(
+        "Start all",
+      );
+      expect(holder("ti-2").querySelector("[data-card-step]")?.textContent?.trim()).toBe("Ready");
       const ticket = vi.fn();
       const item = vi.fn();
       queue.addEventListener("advance-dishes", (e) => ticket((e as CustomEvent).detail));
       queue.addEventListener("advance-ticket-item", (e) => item((e as CustomEvent).detail));
-      queue.shadowRoot!.querySelector<HTMLElement>('[data-item="ti-1"]')!.click();
+      holder("ti-1").querySelector<HTMLElement>("[data-card-step]")!.click();
       await vi.waitFor(() => expect(api.getDeviceStationScreen).toHaveBeenCalledTimes(2));
       expect(ticket).toHaveBeenCalledWith({
         itemIds: ["ti-1", "ti-1b"],
@@ -2763,7 +2759,7 @@ describe("till-station-screen device mode with several stations (A366 decision 7
       expect(api.deviceAdvance).toHaveBeenCalledWith("ti-1b", "preparing");
       await el.updateComplete;
       await queue.updateComplete;
-      queue.shadowRoot!.querySelector<HTMLElement>('[data-item="ti-2"]')!.click();
+      queue.shadowRoot!.querySelector<HTMLElement>('[data-step="ti-2"]')!.click();
       await vi.waitFor(() => expect(api.getDeviceStationScreen).toHaveBeenCalledTimes(3));
       expect(item).toHaveBeenCalledWith({ itemId: "ti-2", stationId: "st-2", to: "ready" });
       expect(ticket).toHaveBeenCalledOnce();
@@ -2774,7 +2770,7 @@ describe("till-station-screen device mode with several stations (A366 decision 7
     it("a line bump in merged advances that item", async () => {
       const { el, api } = await mountMerged();
       el.shadowRoot!.querySelector<TillStationQueue>("till-station-queue")!
-        .shadowRoot!.querySelector<HTMLElement>('[data-item="ti-2"]')!
+        .shadowRoot!.querySelector<HTMLElement>('[data-step="ti-2"]')!
         .click();
       await flush(el);
       expect(api.deviceAdvance).toHaveBeenCalledWith("ti-2", "ready");
@@ -3883,7 +3879,7 @@ describe("till-station-screen 15-second refresh", () => {
     expect(queueWidget(el)!.notices).toEqual(later.notices);
   });
 
-  it("a station's changed bump mode reaches an open device screen at its next refresh", async () => {
+  it("Start all still advances both dishes after the saved setting changes on refresh", async () => {
     const order = (bumpMode: "line" | "ticket"): StationQueueGroup => ({
       ...kitchenQueue[0]!,
       bumpMode,
@@ -3927,7 +3923,7 @@ describe("till-station-screen 15-second refresh", () => {
     const item = vi.fn();
     queue.addEventListener("advance-dishes", (e) => ticket((e as CustomEvent).detail));
     queue.addEventListener("advance-ticket-item", (e) => item((e as CustomEvent).detail));
-    queue.shadowRoot!.querySelector<HTMLElement>('[data-item="ti-1"]')!.click();
+    queue.shadowRoot!.querySelector<HTMLElement>("[data-card-step]")!.click();
     await flush(el);
     expect(ticket).toHaveBeenCalledWith({
       itemIds: ["ti-1", "ti-1b"],

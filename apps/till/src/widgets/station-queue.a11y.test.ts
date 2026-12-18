@@ -719,7 +719,7 @@ describe.each(["light", "dark"] as const)("till-station-queue a11y (%s theme)", 
     await expectNoA11yViolations(host);
   });
 
-  it("whole-ticket bump mode, with a card's heading button, has no violations", async () => {
+  it("card buttons have no violations with the stored ticket setting", async () => {
     const { host, el } = await mountWidget<TillStationQueue>(
       "till-station-queue",
       {
@@ -728,8 +728,8 @@ describe.each(["light", "dark"] as const)("till-station-queue a11y (%s theme)", 
       },
       theme,
     );
-    if (el.shadowRoot!.querySelector("button[data-card-head]") === null)
-      throw new Error("heading button missing");
+    if (el.shadowRoot!.querySelector("[data-card-step]") === null)
+      throw new Error("card button missing");
     await expectNoA11yViolations(host);
   });
 

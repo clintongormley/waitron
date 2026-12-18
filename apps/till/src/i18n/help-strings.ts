@@ -36,7 +36,7 @@ export const helpEn = {
   "help.more.transfers":
     "Asks another department to take over the current tab, and shows the tabs other departments send you to accept or decline. Your department stays responsible for a tab until the other accepts it.",
   "help.kitchen.card":
-    "Each card is an order from a table or the counter. Tap a dish to move it on a step, or the card's heading to move the whole card to the next column. Tap Undo to return a dish to Preparing. In the Ready column, tap the dish itself. On a Whole ticket card, a dish tap moves the dishes together. A dashed card is held: it hasn't been sent to cook yet. Cards turn amber, then red, the longer they wait.",
+    "Use Start or Ready beside a dish, or the button below for the whole card. Undo returns one row to Preparing. On a Ready card, Back to Preparing returns all its dishes. A dashed card is on hold. Cards turn amber, then red, as they wait.",
   "help.kitchen.cards_part": "Cards",
   "help.kitchen.columns":
     "Tap a heading to fold its column. Use Columns to choose which columns show, and in what order.",
@@ -85,7 +85,7 @@ export const helpEs: Record<HelpKey, string> = {
   "help.more.transfers":
     "Pide a otro departamento que se haga cargo de la cuenta actual y muestra las cuentas que otros departamentos te envían para aceptarlas o rechazarlas. Tu departamento sigue siendo responsable hasta que el otro la acepte.",
   "help.kitchen.card":
-    "Cada tarjeta es un pedido de una mesa o del mostrador. Toca un plato para avanzarlo un paso, o la cabecera de la tarjeta para pasar toda la tarjeta a la siguiente columna. Toca Deshacer para devolver un plato a Preparando. En la columna Listo, toca el propio plato. En una tarjeta de Toda la comanda, al tocar un plato se mueven juntos. Una tarjeta con borde discontinuo está en espera: aún no se ha mandado a preparar. Las tarjetas pasan a ámbar y luego a rojo cuanto más esperan.",
+    "Toca Empezar o Listo junto a un plato, o el botón de abajo para toda la tarjeta. Deshacer devuelve una fila a Preparando. En una tarjeta lista, Devolver a Preparando devuelve todos los platos. Una tarjeta con borde discontinuo está en espera. Las tarjetas pasan a ámbar y luego a rojo mientras esperan.",
   "help.kitchen.cards_part": "Tarjetas",
   "help.kitchen.columns":
     "Toca una cabecera para plegar su columna. Con Columnas eliges qué columnas se ven y en qué orden.",
@@ -119,7 +119,7 @@ const helpCatalogues: Record<string, Partial<Record<HelpKey, string>>> = {
     "help.more.equipment":
       "Tria on imprimeix aquest dispositiu els tiquets, els justificants de pagament i les factures, quin lector de targetes fa servir i quin calaix obre. Pots triar de la llista o escanejar l’adhesiu d’una impressora o d’un lector de targetes.",
     "help.kitchen.card":
-      "Cada targeta és una comanda d’una taula o del taulell. Toca un plat per avançar-lo un pas o la capçalera per passar tota la targeta a la columna següent. Toca «Desfés» per tornar un plat a «En preparació». A la columna «A punt», toca el plat. A «Tota la comanda», quan toques un plat, es mouen junts. Una vora discontínua indica que la comanda és en espera: encara no s’ha enviat a preparar. Com més esperen els plats, més canvia el color de la targeta, primer a ambre i després a vermell.",
+      "Toca Comença o A punt al costat d’un plat, o el botó de sota per a tota la targeta. Desfés torna una fila a En preparació. En una targeta a punt, Torna a En preparació hi torna tots els plats. Una vora discontínua indica una espera. Les targetes passen a ambre i després a vermell mentre esperen.",
     "help.kitchen.cards_part": "Targetes",
     "help.kitchen.columns":
       "Toca la capçalera d’una columna per plegar-la. A «Columnes» tries quines es mostren i en quin ordre.",
@@ -163,7 +163,7 @@ const helpCatalogues: Record<string, Partial<Record<HelpKey, string>>> = {
     "help.more.equipment":
       "Tria on imprimix este dispositiu els tiquets, els justificants de pagament i les factures, quin lector de targetes fa servir i quin calaix obri. Pots triar de la llista o escanejar l’adhesiu d’una impressora o d’un lector de targetes.",
     "help.kitchen.card":
-      "Cada targeta és una comanda d’una taula o del taulell. Toca un plat per a avançar-lo un pas o la capçalera per a passar tota la targeta a la columna següent. Toca «Desfés» per a tornar un plat a «En preparació». En la columna «A punt», toca el plat. En «Tota la comanda», quan toques un plat, es mouen junts. Una vora discontínua indica que la comanda està en espera: encara no s’ha enviat a preparar. Com més esperen els plats, més canvia el color de la targeta, primer a ambre i després a roig.",
+      "Toca Comença o A punt al costat d’un plat, o el botó de davall per a tota la targeta. Desfés torna una fila a En preparació. En una targeta a punt, Torna a En preparació hi torna tots els plats. Una vora discontínua indica una espera. Les targetes passen a ambre i després a roig mentre esperen.",
     "help.kitchen.columns":
       "Toca la capçalera d’una columna per a plegar-la. En «Columnes» tries quines es mostren i en quin orde.",
     "help.kitchen.notices":
@@ -216,7 +216,7 @@ const helpCatalogues: Record<string, Partial<Record<HelpKey, string>>> = {
     "help.more.transfers":
       "Solicita o traspaso da conta actual a outro departamento e mostra os traspasos entrantes para que os aceptes ou rexeites. O teu departamento segue sendo responsable da conta ata que o outro acepte o traspaso.",
     "help.kitchen.card":
-      "Cada tarxeta é un pedido dunha mesa ou do mostrador. Toca un prato para avanzalo un paso ou a cabeceira para pasar a tarxeta enteira á seguinte columna. Toca «Desfai» para devolver un prato a En preparación. Na columna Listo, toca o propio prato. Nun Pedido enteiro, ao tocar un prato avanzan todos xuntos. O bordo descontinuo indica que o pedido está en espera, aínda sen enviar á cociña. Coa espera, o bordo pasa a ámbar e logo a vermello.",
+      "Toca Comezar ou Listo xunto a un prato, ou o botón de abaixo para toda a tarxeta. Desfai devolve unha fila a En preparación. Nunha tarxeta lista, Volve a En preparación devolve todos os pratos. O bordo descontinuo indica unha espera. As tarxetas pasan a ámbar e logo a vermello mentres esperan.",
     "help.kitchen.cards_part": "Tarxetas",
     "help.kitchen.columns":
       "Toca a cabeceira para pregar a columna. En «Columnas» podes escoller cales se mostran e en que orde.",

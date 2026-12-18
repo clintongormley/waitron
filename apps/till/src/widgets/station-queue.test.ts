@@ -213,14 +213,31 @@ describe("till-station-queue", () => {
     const row = dish.getBoundingClientRect();
     const stateBox = state.getBoundingClientRect();
     expect.soft(stateBox.right).toBeCloseTo(row.right, 0);
-    expect
-      .soft(getComputedStyle(section).borderBottomLeftRadius)
-      .toBe(getComputedStyle(card).borderBottomLeftRadius);
+    expect(section.nextElementSibling?.matches(".ticket-actions")).toBe(true);
+    expect(getComputedStyle(section).borderBottomLeftRadius).toBe("0px");
     expect
       .soft(getComputedStyle(name).color)
       .toBe(getComputedStyle(card.querySelector(".ticket-head")!).color);
     expect.soft(getComputedStyle(station).fontWeight).toBe("400");
     expect(getComputedStyle(name).fontSize).toBe("17px");
+    el.groups = [
+      {
+        ...withElsewhere,
+        items: withElsewhere.items.map((item) => ({
+          ...item,
+          firedAt: null,
+          phase: "held" as const,
+          state: "queued" as const,
+        })),
+      },
+    ];
+    await el.updateComplete;
+    const last = el
+      .shadowRoot!.querySelector('[data-elsewhere-item="other-steak"]')!
+      .closest("section")!;
+    expect(getComputedStyle(last).borderBottomLeftRadius).toBe(
+      getComputedStyle(last.closest("article")!).borderBottomLeftRadius,
+    );
   });
 
   it("rail shows other stations' dishes and their progress without bump controls", async () => {
@@ -824,22 +841,18 @@ describe("till-station-queue", () => {
     };
 
     {
-      it("starts with the dish, carries its allergens and ends with the bump label", async () => {
+      it("names the step, dish, allergens and bill", async () => {
         const { el } = await mountWidget<TillStationQueue>("till-station-queue", {
           groups: [dishWithAllergens],
           stationId: "st-1",
         });
-        const line = el.shadowRoot!.querySelector<HTMLButtonElement>('button[data-item="ti-1"]')!;
-        const advance = `${t("station.advance")} #5`;
+        const step = el.shadowRoot!.querySelector<HTMLElement>("[data-card-step]")!;
+        expect(step.textContent!.trim()).toBe("Start");
+        expect(el.shadowRoot!.querySelector("[data-item] wt-button")).toBeNull();
         const gluten = allergenName("gluten", currentLocale());
         await expect
-          .element(page.elementLocator(line))
-          .toHaveAccessibleName(
-            new RegExp(`^2 × Paella .*${gluten}.*${advance.replace("#", "\\#")}$`, "i"),
-          );
-        const hidden = line.querySelector(".visually-hidden")!;
-        expect(hidden.textContent).toBe(advance);
-        expect(hidden.getBoundingClientRect().width).toBeLessThanOrEqual(1);
+          .element(page.elementLocator(step.shadowRoot!.querySelector("button")!))
+          .toHaveAccessibleName(new RegExp(`^Start .*2 × Paella .*${gluten}.*#5$`, "i"));
       });
     }
   });
@@ -934,37 +947,37 @@ describe("till-station-queue", () => {
     });
   });
 
-  it("line mode: tapping a queued line emits advance-ticket-item { itemId, stationId, to: 'preparing' }", async () => {
+  it("pressing the button for a queued line emits advance-ticket-item { itemId, stationId, to: 'preparing' }", async () => {
     const { el } = await mountWidget<TillStationQueue>("till-station-queue", {
       groups,
       stationId: "st-1",
     });
     const spy = vi.fn();
     el.addEventListener("advance-ticket-item", (e) => spy((e as CustomEvent).detail));
-    el.shadowRoot!.querySelector<HTMLElement>('[data-item="ti-1"]')!.click();
+    el.shadowRoot!.querySelector<HTMLElement>('[data-step="ti-1"]')!.click();
     expect(spy).toHaveBeenCalledWith({ itemId: "ti-1", stationId: "st-1", to: "preparing" });
   });
 
-  it("line mode: tapping a preparing line emits advance-ticket-item { itemId, stationId, to: 'ready' }", async () => {
+  it("pressing the button for a preparing line emits advance-ticket-item { itemId, stationId, to: 'ready' }", async () => {
     const { el } = await mountWidget<TillStationQueue>("till-station-queue", {
       groups,
       stationId: "st-1",
     });
     const spy = vi.fn();
     el.addEventListener("advance-ticket-item", (e) => spy((e as CustomEvent).detail));
-    el.shadowRoot!.querySelector<HTMLElement>('[data-item="ti-2"]')!.click();
+    el.shadowRoot!.querySelector<HTMLElement>('[data-step="ti-2"]')!.click();
     expect(spy).toHaveBeenCalledWith({ itemId: "ti-2", stationId: "st-1", to: "ready" });
   });
 
-  it("line mode: tapping a ready line emits advance-ticket-item { to: 'preparing' } and says so", async () => {
+  it("pressing the button for a ready line emits advance-ticket-item { to: 'preparing' } and says so", async () => {
     const { el } = await mountWidget<TillStationQueue>("till-station-queue", {
       groups,
       stationId: "st-1",
     });
     const spy = vi.fn();
     el.addEventListener("advance-ticket-item", (e) => spy((e as CustomEvent).detail));
-    const ready = el.shadowRoot!.querySelector<HTMLElement>('button[data-item="ti-3"]')!;
-    expect(ready.querySelector(".visually-hidden")!.textContent).toBe("Back to Preparing #6");
+    const ready = el.shadowRoot!.querySelector<HTMLElement>('[data-step="ti-3"]')!;
+    expect(ready.getAttribute("aria-label")).toMatch(/^Back to Preparing .*#6$/);
     ready.click();
     expect(spy).toHaveBeenCalledExactlyOnceWith({
       itemId: "ti-3",
@@ -973,7 +986,7 @@ describe("till-station-queue", () => {
     });
   });
 
-  it("ticket mode: tapping a Ready dish sends the card's Ready dishes back together; its heading does nothing", async () => {
+  it("Back to Preparing sends the card's Ready dishes back together; its heading does nothing", async () => {
     const second = { ...groupB.items[0]!, id: "ti-3b", workingOrderLineId: "wol-3b" };
     const { el } = await mountWidget<TillStationQueue>("till-station-queue", {
       groups: [{ ...groupB, bumpMode: "ticket" as const, items: [...groupB.items, second] }],
@@ -988,7 +1001,7 @@ describe("till-station-queue", () => {
     card.querySelector<HTMLElement>(".ticket-head")!.click();
     expect(dishes).not.toHaveBeenCalled();
 
-    el.shadowRoot!.querySelector<HTMLElement>('button[data-item="ti-3"]')!.click();
+    card.querySelector<HTMLElement>("[data-card-step]")!.click();
     expect(dishes).toHaveBeenCalledExactlyOnceWith({
       itemIds: ["ti-3", "ti-3b"],
       stationId: "st-1",
@@ -997,7 +1010,7 @@ describe("till-station-queue", () => {
     expect(item).not.toHaveBeenCalled();
   });
 
-  it("ticket mode: tapping a line emits advance-dishes { itemIds, stationId, to } for its card's dishes at its stage", async () => {
+  it("Start all emits advance-dishes { itemIds, stationId, to } for its card's dishes at its stage", async () => {
     const { el } = await mountWidget<TillStationQueue>("till-station-queue", {
       groups: groups.map((g) => ({ ...g, bumpMode: "ticket" as const })),
       stationId: "st-1",
@@ -1006,18 +1019,22 @@ describe("till-station-queue", () => {
     const dishes = vi.fn();
     el.addEventListener("advance-ticket-item", (e) => item((e as CustomEvent).detail));
     el.addEventListener("advance-dishes", (e) => dishes((e as CustomEvent).detail));
-    el.shadowRoot!.querySelector<HTMLElement>('[data-item="ti-1"]')!.click();
+    el.shadowRoot!.querySelector<HTMLElement>(
+      '[data-card]:has([data-item="ti-1"]) [data-card-step]',
+    )!.click();
     expect(item).not.toHaveBeenCalled();
     expect(dishes).toHaveBeenCalledWith({ itemIds: ["ti-1"], stationId: "st-1", to: "preparing" });
   });
 
-  it("ticket mode without a stationId cannot fire a whole-ticket bump (the route is station-keyed)", async () => {
+  it("Start all without a station cannot send a request", async () => {
     const { el } = await mountWidget<TillStationQueue>("till-station-queue", {
       groups: groups.map((g) => ({ ...g, bumpMode: "ticket" as const })), // no stationId
     });
     const spy = vi.fn();
     el.addEventListener("advance-dishes", (e) => spy((e as CustomEvent).detail));
-    el.shadowRoot!.querySelector<HTMLElement>('[data-item="ti-1"]')!.click();
+    el.shadowRoot!.querySelector<HTMLElement>(
+      '[data-card]:has([data-item="ti-1"]) [data-card-step]',
+    )!.click();
     expect(spy).not.toHaveBeenCalled();
   });
 
@@ -1028,7 +1045,7 @@ describe("till-station-queue", () => {
     });
     let captured: CustomEvent | undefined;
     el.addEventListener("advance-ticket-item", (e) => (captured = e as CustomEvent));
-    el.shadowRoot!.querySelector<HTMLElement>('[data-item="ti-1"]')!.click();
+    el.shadowRoot!.querySelector<HTMLElement>('[data-step="ti-1"]')!.click();
     expect(captured!.composed).toBe(true);
     expect(captured!.bubbles).toBe(true);
   });
@@ -1054,8 +1071,8 @@ describe("till-station-queue", () => {
     });
     const spy = vi.fn();
     el.addEventListener("advance-ticket-item", (e) => spy((e as CustomEvent).detail));
-    el.shadowRoot!.querySelector<HTMLElement>('[data-item="ti-1"]')!.click();
-    el.shadowRoot!.querySelector<HTMLElement>('[data-item="ti-4"]')!.click();
+    el.shadowRoot!.querySelector<HTMLElement>('[data-step="ti-1"]')!.click();
+    el.shadowRoot!.querySelector<HTMLElement>('[data-step="ti-4"]')!.click();
     expect(spy.mock.calls.map(([detail]) => detail as unknown)).toEqual([
       { itemId: "ti-1", stationId: "st-1", to: "preparing" },
       { itemId: "ti-4", stationId: "st-2", to: "preparing" },
@@ -1066,7 +1083,7 @@ describe("till-station-queue", () => {
     const { el } = await mountWidget<TillStationQueue>("till-station-queue", { groups });
     const spy = vi.fn();
     el.addEventListener("advance-ticket-item", spy);
-    el.shadowRoot!.querySelector<HTMLElement>('[data-item="ti-1"]')!.click();
+    el.shadowRoot!.querySelector<HTMLElement>('[data-step="ti-1"]')!.click();
     expect(spy).not.toHaveBeenCalled();
   });
 
@@ -1342,7 +1359,7 @@ describe("till-station-queue — courses & fire", () => {
     });
     const held = el.shadowRoot!.querySelector('[data-item="it-main"]')!;
     expect(held.classList.contains("held")).toBe(true);
-    expect(el.shadowRoot!.querySelector('button[data-item="it-main"]')).toBeNull();
+    expect(el.shadowRoot!.querySelector('[data-step="it-main"]')).toBeNull();
     expect(held.tagName).toBe("SPAN");
     el.style.setProperty("--wt-color-text", "rgb(4, 5, 6)");
     el.style.setProperty("--wt-color-text-muted", "rgb(1, 2, 3)");
@@ -1379,7 +1396,7 @@ describe("till-station-queue — courses & fire", () => {
     });
     const spy = vi.fn();
     el.addEventListener("advance-ticket-item", (e) => spy((e as CustomEvent).detail));
-    el.shadowRoot!.querySelector<HTMLElement>('button[data-item="it-start"]')!.click();
+    el.shadowRoot!.querySelector<HTMLElement>('[data-step="it-start"]')!.click();
     expect(spy).toHaveBeenCalledWith({ itemId: "it-start", stationId: "st-1", to: "ready" });
   });
 
@@ -1429,7 +1446,7 @@ describe("till-station-queue — courses & fire", () => {
     });
     const held = el.shadowRoot!.querySelector('[data-column="queued"] [data-item="it-main"]')!;
     expect(held.classList.contains("held")).toBe(true);
-    expect(el.shadowRoot!.querySelector('button[data-item="it-main"]')).toBeNull();
+    expect(el.shadowRoot!.querySelector('[data-step="it-main"]')).toBeNull();
   });
 
   it("kanban: held food has no Fire button", async () => {
@@ -2062,7 +2079,7 @@ describe("till-station-queue — a seated party's groups", () => {
     );
     expect(fired!.querySelector("[data-group-held]")).toBeNull();
     expect(held!.querySelector('[data-item="it-steak"]')!.classList.contains("held")).toBe(true);
-    expect(el.shadowRoot!.querySelector('button[data-item="it-steak"]')).toBeNull();
+    expect(el.shadowRoot!.querySelector('[data-step="it-steak"]')).toBeNull();
   });
 
   it("A773 waiter authority: held groups cannot request cooking from the station", async () => {
@@ -2311,7 +2328,7 @@ describe("till-station-queue — a merged queue's station labels", () => {
     expect(el.shadowRoot!.querySelector(".station-tag")).toBeNull();
   });
 
-  it("a whole-ticket bump carries the group's own station, not the widget's", async () => {
+  it("Start all carries the group's own station, not the widget's", async () => {
     const { el } = await mountWidget<TillStationQueue>("till-station-queue", {
       groups: merged.map((g) => ({ ...g, bumpMode: "ticket" as const })),
       stationNames,
@@ -2319,11 +2336,13 @@ describe("till-station-queue — a merged queue's station labels", () => {
     });
     const dishes = vi.fn();
     el.addEventListener("advance-dishes", (e) => dishes((e as CustomEvent).detail));
-    el.shadowRoot!.querySelector<HTMLElement>('[data-item="ti-1"]')!.click();
+    el.shadowRoot!.querySelector<HTMLElement>(
+      '[data-card]:has([data-item="ti-1"]) [data-card-step]',
+    )!.click();
     expect(dishes).toHaveBeenCalledWith({ itemIds: ["ti-1"], stationId: "st-1", to: "preparing" });
   });
 
-  it("a merged queue bumps each order by its own station's mode", async () => {
+  it("a merged queue sends card and dish actions to their own stations", async () => {
     const queuedAtBar = {
       ...groupB,
       items: [
@@ -2346,144 +2365,39 @@ describe("till-station-queue — a merged queue's station labels", () => {
     const ticket = vi.fn();
     el.addEventListener("advance-ticket-item", (e) => item((e as CustomEvent).detail));
     el.addEventListener("advance-dishes", (e) => ticket((e as CustomEvent).detail));
-    el.shadowRoot!.querySelector<HTMLElement>('[data-item="ti-1"]')!.click();
+    el.shadowRoot!.querySelector<HTMLElement>(
+      '[data-card]:has([data-item="ti-1"]) [data-card-step]',
+    )!.click();
     expect(ticket).toHaveBeenCalledOnce();
     expect(ticket).toHaveBeenCalledWith({ itemIds: ["ti-1"], stationId: "st-1", to: "preparing" });
     expect(item).not.toHaveBeenCalled();
-    el.shadowRoot!.querySelector<HTMLElement>('[data-item="ti-4"]')!.click();
+    el.shadowRoot!.querySelector<HTMLElement>('[data-step="ti-4"]')!.click();
     expect(item).toHaveBeenCalledOnce();
     expect(item).toHaveBeenCalledWith({ itemId: "ti-4", stationId: "st-2", to: "preparing" });
     expect(ticket).toHaveBeenCalledOnce();
-    const bumpLabel = (itemId: string) =>
-      el.shadowRoot!.querySelector(`button[data-item="${itemId}"] .visually-hidden`)?.textContent;
-    expect(bumpLabel("ti-1")).toBe("Advance ticket #5");
-    expect(bumpLabel("ti-4")).toBe("Advance #6");
+    expect(el.shadowRoot!.querySelector("[data-whole-ticket]")).toBeNull();
   });
 
-  describe("a whole-ticket order is marked so a cook sees it before tapping", () => {
-    const queuedAtBar = {
-      ...groupB,
-      items: [
-        {
-          ...groupB.items[0]!,
-          id: "ti-4",
-          state: "queued" as const,
-          ...kitchenStamps({ state: "queued", firedAt: groupB.items[0]!.firedAt }),
-        },
-      ],
-    };
-    const readyAtKitchen = { ...groupB.items[0]!, id: "ti-5", state: "ready" as const };
-    const mixed = [
-      {
-        ...groupA,
+  it("names the same steps in Spanish with the stored ticket setting", async () => {
+    const previous = currentLocale();
+    setLocale("es-ES");
+    try {
+      const { el } = await mountWidget<TillStationQueue>("till-station-queue", {
+        groups: [{ ...groupA, bumpMode: "ticket" as const }],
         stationId: "st-1",
-        bumpMode: "ticket" as const,
-        items: [...groupA.items, readyAtKitchen],
-      },
-      { ...queuedAtBar, stationId: "st-2", bumpMode: "line" as const },
-    ];
-    // A sighted cook can read it: a real box, not the 1px clipped box `.visually-hidden` draws.
-    const readable = (node: Element) => {
-      const box = node.getBoundingClientRect();
-      return (
-        box.width > 1 &&
-        box.height > 1 &&
-        getComputedStyle(node).clip !== "rect(0px, 0px, 0px, 0px)"
+      });
+      expect(el.shadowRoot!.querySelector("[data-card-step]")?.textContent?.trim()).toBe(
+        es["station.start_all"],
       );
-    };
-    const mark = "[data-whole-ticket]";
-    const tap = (el: TillStationQueue) => {
-      const item = vi.fn();
-      const ticket = vi.fn();
-      el.addEventListener("advance-ticket-item", (e) => item((e as CustomEvent).detail));
-      el.addEventListener("advance-dishes", (e) => ticket((e as CustomEvent).detail));
-      el.shadowRoot!.querySelector<HTMLElement>('button[data-item="ti-1"]')!.click();
-      expect(ticket).toHaveBeenCalledExactlyOnceWith({
-        itemIds: ["ti-1"],
-        stationId: "st-1",
-        to: "preparing",
-      });
-      expect(item).not.toHaveBeenCalled();
-      el.shadowRoot!.querySelector<HTMLElement>('button[data-item="ti-4"]')!.click();
-      expect(item).toHaveBeenCalledExactlyOnceWith({
-        itemId: "ti-4",
-        stationId: "st-2",
-        to: "preparing",
-      });
-      expect(ticket).toHaveBeenCalledOnce();
-    };
-
-    it("rail: a ticket-mode card with no dish left to bump shows no mark", async () => {
-      const { el } = await mountWidget<TillStationQueue>("till-station-queue", {
-        groups: [{ ...groupB, stationId: "st-1", bumpMode: "ticket" as const }],
-        stationNames,
-      });
-      expect(el.shadowRoot!.querySelector('article[data-order="6"]')).not.toBeNull();
-      expect(el.shadowRoot!.querySelector(mark)).toBeNull();
-    });
-
-    it("a ticket-mode order whose only unfinished dish is held shows no mark", async () => {
-      const held = {
-        ...groupA.items[0]!,
-        id: "ti-held",
-        firedAt: null,
-        ...kitchenStamps({ state: "queued", firedAt: null }),
-      };
-      const { el } = await mountWidget<TillStationQueue>("till-station-queue", {
-        groups: [
-          {
-            ...groupB,
-            stationId: "st-1",
-            bumpMode: "ticket" as const,
-            items: [...groupB.items, held],
-          },
-        ],
-        stationNames,
-      });
-      expect(el.shadowRoot!.querySelector('[data-item="ti-held"]')).not.toBeNull();
-      expect(el.shadowRoot!.querySelector(mark)).toBeNull();
-    });
-
-    it("the ticket-mode card shows the mark once and the line-mode card none", async () => {
-      const { el } = await mountWidget<TillStationQueue>("till-station-queue", {
-        groups: mixed,
-        stationNames,
-      });
-      const card = (itemId: string) =>
-        el.shadowRoot!.querySelector(`[data-item="${itemId}"]`)!.closest("[data-card]")!;
-      const marks = card("ti-1").querySelectorAll(mark);
-      expect(marks).toHaveLength(1);
-      expect(marks[0]!.textContent!.trim()).toBe("Whole ticket");
-      expect(readable(marks[0]!)).toBe(true);
-      expect(readable(card("ti-1").querySelector(".visually-hidden")!)).toBe(false);
-      // The control: the hidden label the mark stands beside is still there, and is not readable.
-      const hidden = card("ti-1").querySelector('button[data-item="ti-1"] .visually-hidden')!;
-      expect(hidden.textContent).toBe("Advance ticket #5");
-      expect(readable(hidden)).toBe(false);
-      expect(card("ti-5")).toBe(card("ti-1"));
-      expect(card("ti-4").querySelector(mark)).toBeNull();
-      expect(
-        card("ti-4").querySelector('button[data-item="ti-4"] .visually-hidden')!.textContent,
-      ).toBe("Advance #6");
-      expect(el.shadowRoot!.querySelectorAll(mark)).toHaveLength(1);
-      tap(el);
-    });
-
-    it("the mark reads in Spanish", async () => {
-      const previousLocale = currentLocale();
-      setLocale("es-ES");
-      try {
-        const { el } = await mountWidget<TillStationQueue>("till-station-queue", {
-          groups: mixed,
-          stationNames,
-        });
-        const marks = [...el.shadowRoot!.querySelectorAll(mark)];
-        expect(marks.length).toBeGreaterThan(0);
-        for (const node of marks) expect(node.textContent!.trim()).toBe("Toda la comanda");
-      } finally {
-        setLocale(previousLocale);
-      }
-    });
+      expect(el.shadowRoot!.querySelector('[data-step="ti-1"]')?.textContent?.trim()).toBe(
+        es["station.start"],
+      );
+      expect(el.shadowRoot!.querySelector('[data-step="ti-2"]')?.textContent?.trim()).toBe(
+        es["station.state.ready"],
+      );
+    } finally {
+      setLocale(previous);
+    }
   });
 
   it("each notice names its station", async () => {
@@ -3145,9 +3059,9 @@ describe("the board's cards", () => {
     ]);
     expect(dishesOn(card!)).toEqual(["bill-1-dish", "bill-2-dish"]);
     const label = (id: string) =>
-      card!.querySelector(`button[data-item="${id}"] .visually-hidden`)!.textContent;
-    expect(label("bill-1-dish")).toBe(`${t("station.advance")} #12`);
-    expect(label("bill-2-dish")).toBe(`${t("station.advance")} #13`);
+      card!.querySelector(`[data-step="${id}"]`)!.getAttribute("aria-label");
+    expect(label("bill-1-dish")).toMatch(/^Start .*#12$/);
+    expect(label("bill-2-dish")).toMatch(/^Start .*#13$/);
     const moved = vi.fn();
     el.addEventListener("move-station", (e) => moved((e as CustomEvent).detail));
     card!.querySelector<HTMLElement>('[data-move-station="bill-1-dish"]')!.click();
@@ -3411,8 +3325,8 @@ describe("the board's cards", () => {
     const [mixed, held] = cardsIn(column(el, "queued"));
     expect(mixed!.dataset.cardGroup).toBe("g-1");
     expect(flat(stateWord(mixed!, "kept-back")!)).toBe(t("pass.column.held"));
-    expect(mixed!.querySelector('button[data-item="kept-back"]')).toBeNull();
-    expect(mixed!.querySelector('button[data-item="fired-by-hand"]')).not.toBeNull();
+    expect(mixed!.querySelector('[data-step="kept-back"]')).toBeNull();
+    expect(mixed!.querySelector('[data-step="fired-by-hand"]')).not.toBeNull();
     expect(stateWord(mixed!, "fired-by-hand")).toBeNull();
     // The control: on a card that is itself held, the heading says it and the dish says nothing.
     expect(held!.dataset.cardGroup).toBe("g-2");
@@ -3657,9 +3571,9 @@ describe("till-station-queue: the dishes-to-make line", () => {
   });
 });
 
-describe("till-station-queue: a card's heading and whole-ticket taps", () => {
+describe("till-station-queue: dish and card buttons", () => {
   const head = (el: TillStationQueue, orderNumber: number) =>
-    cardOf(el, orderNumber).querySelector<HTMLButtonElement>("button[data-card-head]");
+    cardOf(el, orderNumber).querySelector<HTMLElement>("[data-card-step]");
   const listen = (el: TillStationQueue) => {
     const dishes: CustomEvent[] = [];
     const item = vi.fn();
@@ -3675,11 +3589,12 @@ describe("till-station-queue: a card's heading and whole-ticket taps", () => {
     state: "fired" as const,
   });
 
-  it("a heading tap sends the card's least advanced dishes on, never one further on", async () => {
+  it("Start all moves only waiting dishes and leaves held and requested dishes alone", async () => {
     const bill = ageBill(7, [
       ageDish("ti-waiting", 15),
       ageDish("ti-preparing", 15, { state: "preparing" }),
       ageDish("ti-ready", 15, { state: "ready" }),
+      ageDish("ti-requested", 15, { firedAt: null, phase: "requested" }),
       ageDish("ti-held", 15, { firedAt: null }),
     ]);
     const { el } = await mountWidget<TillStationQueue>("till-station-queue", {
@@ -3688,7 +3603,15 @@ describe("till-station-queue: a card's heading and whole-ticket taps", () => {
       now: AGE_NOW,
     });
     const taps = listen(el);
-    head(el, 7)!.click();
+    const card = cardOf(el, 7);
+    card.querySelector<HTMLElement>(".ticket-head")!.click();
+    card.querySelector<HTMLElement>(".line")!.click();
+    expect(taps.details()).toEqual([]);
+    expect(taps.item).not.toHaveBeenCalled();
+    const start = card.querySelector<HTMLElement>("[data-card-step]");
+    expect(start?.textContent?.trim()).toBe("Start all");
+    expect(start!.getBoundingClientRect().height).toBeGreaterThanOrEqual(64);
+    start!.click();
     expect(taps.details()).toEqual([
       { itemIds: ["ti-waiting"], stationId: "st-1", to: "preparing" },
     ]);
@@ -3696,7 +3619,25 @@ describe("till-station-queue: a card's heading and whole-ticket taps", () => {
     expect(taps.item).not.toHaveBeenCalled();
   });
 
-  it("a whole-ticket dish tap sends that card's dishes at the tapped dish's stage", async () => {
+  it("All ready moves preparing dishes together and skips finished rows", async () => {
+    const bill = ageBill(7, [
+      ageDish("a", 15, { state: "preparing" }),
+      ageDish("b", 15, { state: "ready" }),
+      ageDish("c", 15, { state: "preparing" }),
+    ]);
+    const { el } = await mountWidget<TillStationQueue>("till-station-queue", {
+      groups: [bill],
+      stationId: "st-1",
+      now: AGE_NOW,
+    });
+    const taps = listen(el);
+    const button = cardOf(el, 7).querySelector<HTMLElement>("[data-card-step]");
+    expect(button?.textContent?.trim()).toBe("All ready");
+    button!.click();
+    expect(taps.details()).toEqual([{ itemIds: ["a", "c"], stationId: "st-1", to: "ready" }]);
+  });
+
+  it("Ready moves only the selected dish even with the stored ticket setting", async () => {
     const bill = ageBill(
       7,
       [
@@ -3712,14 +3653,21 @@ describe("till-station-queue: a card's heading and whole-ticket taps", () => {
       now: AGE_NOW,
     });
     const taps = listen(el);
-    el.shadowRoot!.querySelector<HTMLElement>('button[data-item="ti-preparing-1"]')!.click();
-    expect(taps.details()).toEqual([
-      { itemIds: ["ti-preparing-1", "ti-preparing-2"], stationId: "st-1", to: "ready" },
-    ]);
-    expect(taps.item).not.toHaveBeenCalled();
+    const ready = el.shadowRoot!.querySelector<HTMLElement>('[data-step="ti-preparing-1"]')!;
+    expect(ready.textContent!.trim()).toBe("Ready");
+    expect(ready.getBoundingClientRect().width).toBeGreaterThanOrEqual(110);
+    expect(ready.getBoundingClientRect().height).toBeGreaterThanOrEqual(52);
+    ready.click();
+    expect(taps.details()).toEqual([]);
+    expect(taps.item).toHaveBeenCalledOnce();
+    expect((taps.item.mock.calls[0]![0] as CustomEvent).detail).toEqual({
+      itemId: "ti-preparing-1",
+      stationId: "st-1",
+      to: "ready",
+    });
   });
 
-  it("a whole-ticket tap on a party's card leaves its other group's card alone", async () => {
+  it("Start all on a party's card leaves its other group's card alone", async () => {
     const bill = ageBill(
       7,
       [
@@ -3736,13 +3684,15 @@ describe("till-station-queue: a card's heading and whole-ticket taps", () => {
     });
     expect(el.shadowRoot!.querySelectorAll("[data-card]")).toHaveLength(2);
     const taps = listen(el);
-    el.shadowRoot!.querySelector<HTMLElement>('button[data-item="ti-first-a"]')!.click();
+    el.shadowRoot!.querySelector<HTMLElement>(
+      '[data-card]:has([data-item="ti-first-a"]) [data-card-step]',
+    )!.click();
     expect(taps.details()).toEqual([
       { itemIds: ["ti-first-a", "ti-first-b"], stationId: "st-1", to: "preparing" },
     ]);
   });
 
-  it("a heading is a button only while a tap can move something", async () => {
+  it("only fired cards offer a step", async () => {
     const allReady = ageBill(7, [ageDish("ti-ready", 15, { state: "ready" })]);
     const allHeld = ageBill(8, [ageDish("ti-held", 15, { firedAt: null })]);
     const moving = ageBill(9, [ageDish("ti-moving", 15)]);
@@ -3751,14 +3701,14 @@ describe("till-station-queue: a card's heading and whole-ticket taps", () => {
       stationId: "st-1",
       now: AGE_NOW,
     });
-    expect(head(el, 7)).toBeNull();
+    expect(head(el, 7)?.textContent?.trim()).toBe("Back to Preparing");
     expect(head(el, 8)).toBeNull();
     expect(cardOf(el, 7).querySelector(".ticket-head")).not.toBeNull();
     expect(cardOf(el, 8).querySelector(".ticket-head")).not.toBeNull();
     expect(head(el, 9)).not.toBeNull();
   });
 
-  it("a heading's name starts with its words and ends with Advance ticket", async () => {
+  it("a single dish has one named Start button and a plain heading", async () => {
     const bill = ageBill(7, [ageDish("ti-waiting", 15)]);
     const { el } = await mountWidget<TillStationQueue>("till-station-queue", {
       groups: [bill],
@@ -3766,16 +3716,12 @@ describe("till-station-queue: a card's heading and whole-ticket taps", () => {
       now: AGE_NOW,
     });
     const button = head(el, 7)!;
-    const advance = `${t("station.bump_ticket")} #7`;
-    await expect
-      .element(page.elementLocator(button))
-      .toHaveAccessibleName(new RegExp(`^Counter Table 7 .*#7 ${advance.replace("#", "\\#")}$`));
-    const hidden = button.querySelector(".visually-hidden")!;
-    expect(hidden.textContent).toBe(advance);
-    expect(hidden.getBoundingClientRect().width).toBeLessThanOrEqual(1);
+    expect(button.textContent!.trim()).toBe("Start");
+    expect(button.getAttribute("aria-label")).toMatch(/^Start .*#7$/);
+    expect(cardOf(el, 7).querySelector("button.ticket-head")).toBeNull();
   });
 
-  it("a heading tap with no station sends nothing", async () => {
+  it("a card button with no station sends nothing", async () => {
     const bill = ageBill(7, [ageDish("ti-waiting", 15)]);
     const { el } = await mountWidget<TillStationQueue>("till-station-queue", {
       groups: [bill],
@@ -3786,7 +3732,7 @@ describe("till-station-queue: a card's heading and whole-ticket taps", () => {
     expect(taps.details()).toEqual([]);
   });
 
-  it("a merged heading tap names its own station", async () => {
+  it("a merged single dish names its own station", async () => {
     const bill = ageBill(7, [ageDish("ti-waiting", 15)], { stationId: "st-2" });
     const { el } = await mountWidget<TillStationQueue>("till-station-queue", {
       groups: [bill],
@@ -3796,55 +3742,39 @@ describe("till-station-queue: a card's heading and whole-ticket taps", () => {
     });
     const taps = listen(el);
     head(el, 7)!.click();
-    expect(taps.details()).toEqual([
-      { itemIds: ["ti-waiting"], stationId: "st-2", to: "preparing" },
-    ]);
+    expect(taps.item).toHaveBeenCalledOnce();
+    expect((taps.item.mock.calls[0]![0] as CustomEvent).detail).toEqual({
+      itemId: "ti-waiting",
+      stationId: "st-2",
+      to: "preparing",
+    });
   });
 
   describe("a tap sends its dishes in the order the card draws them", () => {
     const starters = { id: "co-start", name: "Starters", displayOrder: 1 };
     const mains = { id: "co-main", name: "Mains", displayOrder: 2 };
     // Read mains first, so the read's order and the card's differ.
-    const coursed = (bumpMode: StationQueueGroup["bumpMode"]) =>
-      ageBill(
-        7,
-        [
-          ageDish("ti-steak", 15, { course: mains }),
-          ageDish("ti-soup", 15, { course: starters }),
-          ageDish("ti-bread", 15, { course: null }),
-          ageDish("ti-salad", 15, { course: starters }),
-        ],
-        { bumpMode },
-      );
+    const coursed = ageBill(7, [
+      ageDish("ti-steak", 15, { course: mains }),
+      ageDish("ti-soup", 15, { course: starters }),
+      ageDish("ti-bread", 15, { course: null }),
+      ageDish("ti-salad", 15, { course: starters }),
+    ]);
     const drawn = (el: TillStationQueue) =>
       [...cardOf(el, 7).querySelectorAll<HTMLElement>("[data-item]")].map(
         (node) => node.dataset.item,
       );
     const inCardOrder = ["ti-bread", "ti-soup", "ti-salad", "ti-steak"];
 
-    it("a heading tap", async () => {
+    it("a card button", async () => {
       const { el } = await mountWidget<TillStationQueue>("till-station-queue", {
-        groups: [coursed("line")],
+        groups: [coursed],
         stationId: "st-1",
         now: AGE_NOW,
       });
       expect(drawn(el)).toEqual(inCardOrder);
       const taps = listen(el);
       head(el, 7)!.click();
-      expect(taps.details()).toEqual([
-        { itemIds: inCardOrder, stationId: "st-1", to: "preparing" },
-      ]);
-    });
-
-    it("a whole-ticket dish tap", async () => {
-      const { el } = await mountWidget<TillStationQueue>("till-station-queue", {
-        groups: [coursed("ticket")],
-        stationId: "st-1",
-        now: AGE_NOW,
-      });
-      expect(drawn(el)).toEqual(inCardOrder);
-      const taps = listen(el);
-      el.shadowRoot!.querySelector<HTMLElement>('button[data-item="ti-steak"]')!.click();
       expect(taps.details()).toEqual([
         { itemIds: inCardOrder, stationId: "st-1", to: "preparing" },
       ]);
@@ -3882,7 +3812,7 @@ describe("till-station-queue: a card's layout", () => {
     const number = head.querySelector(".number")!;
     const meta = head.querySelector(".ticket-meta")!;
     const age = head.querySelector(".age")!;
-    expect(head.matches("button")).toBe(true);
+    expect(head.matches("button")).toBe(false);
     const space3 = token(head, "--wt-space-3");
     expect(rect(number).left).toBeCloseTo(rect(meta).left, 0);
     expect(rect(meta).top).toBeGreaterThanOrEqual(rect(age).bottom);
@@ -3992,12 +3922,12 @@ describe("till-station-queue: a card's layout", () => {
     });
     const head = (order: number) =>
       cardOf(mounted.el, order).querySelector<HTMLElement>(".ticket-head")!;
-    expect(head(7).matches("button")).toBe(true);
+    expect(head(7).matches("button")).toBe(false);
     expect(head(8).matches("button")).toBe(false);
     return { el: mounted.el, head };
   };
 
-  it("a heading button puts the table above its order number and contains both", async () => {
+  it("a heading puts the table above its order number and contains both", async () => {
     const { head } = await twoCards();
     const place = rect(head(7).querySelector(".label")!);
     const number = rect(head(7).querySelector(".number")!);
@@ -4841,7 +4771,7 @@ describe("the board's narrow tabs", () => {
     },
   );
 
-  it("the board's narrow tabs: a heading tap that turns the board to tabs leaves the focus where it was", async () => {
+  it("the board's narrow tabs: a card button that turns the board to tabs leaves the focus where it was", async () => {
     await pageAt(1024, 768, 130);
     const { el } = await mountBoard(layout(["preparing", "ready"]));
     shadow(el).querySelector<HTMLButtonElement>('[data-column-toggle="ready"]')!.click();
@@ -5353,7 +5283,9 @@ describe("A803 portion grouping: the station queue", () => {
   });
   const lineTexts = (el: TillStationQueue) =>
     [...el.shadowRoot!.querySelectorAll<HTMLElement>("[data-item] .line-name")].map((name) =>
-      name.textContent!.trim(),
+      [".row-qty", ".dish-name"]
+        .map((selector) => name.querySelector(selector)!.textContent!.trim())
+        .join(" "),
     );
 
   it("A803 portion grouping: two identical portions show as one row, 2 × Burger", async () => {
@@ -5393,7 +5325,7 @@ describe("A803 portion grouping: the station queue", () => {
     expect(lineTexts(el)).toEqual(["1 × Burger", "1 × Burger"]);
   });
 
-  it("A803 portion grouping: tapping a grouped row advances every portion in it, in one action", async () => {
+  it("A803 portion grouping: Start beside a grouped row advances every portion in it, in one action", async () => {
     const { el } = await mountWidget<TillStationQueue>("till-station-queue", {
       groups: [order([portion("p1"), portion("f1", { name: "Fish" }), portion("p2")])],
       stationId: "st-1",
@@ -5402,23 +5334,23 @@ describe("A803 portion grouping: the station queue", () => {
     const dishes = vi.fn();
     el.addEventListener("advance-ticket-item", (e) => item((e as CustomEvent).detail));
     el.addEventListener("advance-dishes", (e) => dishes((e as CustomEvent).detail));
-    el.shadowRoot!.querySelector<HTMLElement>('[data-item="p1"]')!.click();
+    el.shadowRoot!.querySelector<HTMLElement>('[data-step="p1"]')!.click();
     expect(dishes.mock.calls).toEqual([
       [{ itemIds: ["p1", "p2"], stationId: "st-1", to: "preparing" }],
     ]);
     expect(item).not.toHaveBeenCalled();
-    el.shadowRoot!.querySelector<HTMLElement>('[data-item="f1"]')!.click();
+    el.shadowRoot!.querySelector<HTMLElement>('[data-step="f1"]')!.click();
     expect(item.mock.calls).toEqual([[{ itemId: "f1", stationId: "st-1", to: "preparing" }]]);
   });
 
-  it("A803 portion grouping: in ticket mode a grouped row moves the card's dishes at its stage, as any row does", async () => {
+  it("A803 portion grouping: Start all includes grouped portions and the other waiting rows", async () => {
     const { el } = await mountWidget<TillStationQueue>("till-station-queue", {
       groups: [order([portion("p1"), portion("p2"), portion("f1", { name: "Fish" })], "ticket")],
       stationId: "st-1",
     });
     const dishes = vi.fn();
     el.addEventListener("advance-dishes", (e) => dishes((e as CustomEvent).detail));
-    el.shadowRoot!.querySelector<HTMLElement>('[data-item="p1"]')!.click();
+    el.shadowRoot!.querySelector<HTMLElement>("[data-card-step]")!.click();
     expect(dishes.mock.calls).toEqual([
       [{ itemIds: ["p1", "p2", "f1"], stationId: "st-1", to: "preparing" }],
     ]);
@@ -5712,7 +5644,7 @@ describe("A803 portion grouping: the station queue", () => {
     expect(getComputedStyle(name).display).toBe("block");
   });
 
-  it("Undo on a mixed Whole ticket card returns only the named row and restores keyboard focus", async () => {
+  it("Undo on a mixed card returns only the named row and restores keyboard focus", async () => {
     await pageAt(1024, 768);
     const croquettes = ["p1", "p2"].map((id) => portion(id, { name: "Croqueta", state: "ready" }));
     const mixed = order(
@@ -6118,11 +6050,11 @@ describe("A773 held column", () => {
         expect(badge.textContent).toBe(text["help.kitchen.card"]);
         if (lang === "en") {
           expect(badge.textContent).toBe(
-            "Each card is an order from a table or the counter. Tap a dish to move it on a step, or the card's heading to move the whole card to the next column. Tap Undo to return a dish to Preparing. In the Ready column, tap the dish itself. On a Whole ticket card, a dish tap moves the dishes together. A dashed card is held: it hasn't been sent to cook yet. Cards turn amber, then red, the longer they wait.",
+            "Use Start or Ready beside a dish, or the button below for the whole card. Undo returns one row to Preparing. On a Ready card, Back to Preparing returns all its dishes. A dashed card is on hold. Cards turn amber, then red, as they wait.",
           );
         } else {
           expect(badge.textContent).toBe(
-            "Cada tarjeta es un pedido de una mesa o del mostrador. Toca un plato para avanzarlo un paso, o la cabecera de la tarjeta para pasar toda la tarjeta a la siguiente columna. Toca Deshacer para devolver un plato a Preparando. En la columna Listo, toca el propio plato. En una tarjeta de Toda la comanda, al tocar un plato se mueven juntos. Una tarjeta con borde discontinuo está en espera: aún no se ha mandado a preparar. Las tarjetas pasan a ámbar y luego a rojo cuanto más esperan.",
+            "Toca Empezar o Listo junto a un plato, o el botón de abajo para toda la tarjeta. Deshacer devuelve una fila a Preparando. En una tarjeta lista, Devolver a Preparando devuelve todos los platos. Una tarjeta con borde discontinuo está en espera. Las tarjetas pasan a ámbar y luego a rojo mientras esperan.",
           );
         }
       } finally {

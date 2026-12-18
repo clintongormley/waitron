@@ -70,21 +70,12 @@ export const stationQueueStyles = css`
     text-align: left;
   }
 
-  /* A button sizes to its content, not its container. */
-  .lines .line {
-    width: 100%;
-  }
-
-  button.line {
-    cursor: pointer;
-  }
-
   .line-modifiers,
   .line-customisation {
     gap: 0;
   }
 
-  .line.undoable {
+  .line.with-step {
     display: flex;
     flex-flow: row wrap;
     align-items: center;
@@ -116,7 +107,7 @@ export const stationQueueStyles = css`
 
   .dish-name-details {
     display: grid;
-    /* Reserve a whole word beside Undo, then wrap details in the space the row gives them. */
+    /* Reserve a whole word beside the button, then wrap details in the space the row gives them. */
     inline-size: min-content;
     min-inline-size: 100%;
     gap: var(--wt-space-1);
@@ -133,7 +124,7 @@ export const stationQueueStyles = css`
     }
 
     .line-copy:has(> .line-name > .row-qty:not([data-unit])) {
-      /* Give the counted title room before placing Undo. */
+      /* Give the counted title room before placing the button. */
       flex-basis: max-content;
     }
 
@@ -150,7 +141,7 @@ export const stationQueueStyles = css`
     overflow-wrap: break-word;
   }
 
-  .line.undoable:has(.kitchen-allergy) > .line-copy {
+  .line.with-step:has(.kitchen-allergy) > .line-copy {
     flex-basis: 100%;
   }
 
@@ -159,13 +150,37 @@ export const stationQueueStyles = css`
     color: var(--wt-color-text-muted);
   }
 
-  [data-undo-dish] {
+  [data-step]:not([data-card-step]) {
     margin-inline-start: auto;
     min-inline-size: calc(var(--wt-tap-min) * 2.5);
     --wt-action-font-size: var(--wt-font-size-kitchen-detail);
   }
 
-  [data-undo-dish]::part(button) {
+  [data-step]:not([data-card-step])::part(button) {
+    min-block-size: calc(var(--wt-tap-min) + var(--wt-space-2));
+  }
+
+  .station-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--wt-space-2);
+  }
+
+  [data-card-step] {
+    flex: 1 1 min-content;
+  }
+
+  [data-start] {
+    --wt-action-border: 2px solid var(--wt-color-text);
+    --wt-action-border-color: var(--wt-color-text);
+  }
+
+  .with-step [data-step]:not([data-undo-dish]) {
+    --wt-action-weight: var(--wt-font-weight-kitchen-allergy);
+    --wt-action-font-size: calc(var(--wt-font-size-md) * 19 / 14);
+  }
+
+  .back::part(button) {
     min-block-size: calc(var(--wt-tap-min) + var(--wt-space-2));
   }
 
@@ -254,18 +269,6 @@ export const stationQueueStyles = css`
 
   [data-after-period] {
     display: block;
-  }
-
-  .whole-ticket {
-    display: inline-block;
-    margin: var(--wt-space-1) var(--card-inset);
-    align-self: flex-start;
-    padding: 0 var(--wt-space-2);
-    border: 1px solid var(--wt-color-border);
-    border-radius: var(--wt-radius-sm);
-    color: var(--wt-color-text);
-    font-size: var(--wt-font-size-sm);
-    font-weight: var(--wt-font-weight-bold);
   }
 
   .collect {

@@ -2232,7 +2232,7 @@ options. For a single row or an opened portion, draw the note on its own line wi
 Use `kitchenCard` from `apps/till/src/widgets/kitchen-card.ts` with `kitchenCardStyles`.
 Give it the card’s bills, band and age timestamp, its content and any actions. A Station card
 can also take a heading action. The template pairs each joined bill’s place and numbers, draws
-its whole border and duration label, and adds a divider when an action is present. Use a primary `wt-button` with class `card-action` for Fire and Ready on Pass. On a narrow kitchen card, the age can wrap below the place name. Use `kitchenNoteLine(note, classes)` from `row-text.ts` for the marked note under a dish or guest warning.
+its whole border and duration label, and adds a divider when an action is present. Use `wt-button` with class `card-action` for the 64 px buttons below the dishes. Fire and Ready are primary. Start has a dark or light outline to match the text. On Station, put each dish’s button in the same space as Undo when the card has several rows. Keep the heading and dish names plain. On a narrow kitchen card, the age can wrap below the place name. Use `kitchenNoteLine(note, classes)` from `row-text.ts` for the marked note under a dish or guest warning.
 On Merged, give the card `station` (the name) and `stationColour` for a tag before the order number.
 `overviewList` shows the kitchen name at 19 px and the quantity to make at 24 px. The 15 px held label sits below the count alongside the second line of a wrapped name. Below 208 px, it takes its own line. These sizes scale with the base text size.
 
