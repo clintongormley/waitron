@@ -3307,6 +3307,17 @@ describe("the readers list while it loads and when it cannot load", () => {
     expect(readerRows(el)).toBe(READERS.length);
   });
 
+  it("offers one retry when one related read times out and another is refused", async () => {
+    const { el } = await mount(
+      stubApi({
+        listPaymentProviders: vi.fn().mockRejectedValue({ code: "server.internal" }),
+        listReaderHolders: vi.fn().mockRejectedValue({ code: "connection.failed" }),
+      }),
+    );
+    expect(el.shadowRoot!.querySelectorAll("[data-first-read-retry]")).toHaveLength(1);
+    expect(el.shadowRoot!.textContent).toContain(codeMessage("server.internal"));
+  });
+
   it("retries a failed provider read without reloading the working lists", async () => {
     const api = liveApi({
       listPaymentProviders: vi

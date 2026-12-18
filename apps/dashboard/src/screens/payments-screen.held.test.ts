@@ -541,7 +541,7 @@ describe("the Record what was done dialog", () => {
     await vi.waitFor(() => expect(dialog(el)).toBeNull());
     const result = q(el, "[data-test=bill-action-result]")!;
     expect(result.textContent).toBe(`Order 57: ${sentence}`);
-    expect(result.getAttribute("role")).toBe("alert");
+    expect(result.closest("[data-error]")?.getAttribute("role")).toBe("alert");
     await vi.waitFor(() => expect(q(el, "[data-test=held-payment-h-1]")).toBeNull());
     expect(listHeldPayments).toHaveBeenCalledTimes(2);
   });
@@ -724,7 +724,7 @@ describe("partly refunded charges", () => {
     await flush(el);
     q(el, "[data-test=confirm-partial-refund]")!.click();
     await flush(el);
-    expect(q(el, "[data-test=bill-action-result]")!.getAttribute("role")).toBe("alert");
+    expect(q(el, "[data-error][role=alert] [data-test=bill-action-result]")).toBeTruthy();
     expect(q(el, "[data-test=bill-action-result]")!.textContent).toContain(
       "The provider could not confirm a full refund. The payment stays held.",
     );
@@ -748,7 +748,7 @@ describe("partly refunded charges", () => {
     await expect
       .poll(() => q(el, "[data-test=bill-action-result]")?.textContent)
       .toSatisfy((text: string | undefined) => (text ?? "").trim().endsWith(message));
-    expect(q(el, "[data-test=bill-action-result]")?.getAttribute("role")).toBe("alert");
+    expect(q(el, "[data-error][role=alert] [data-test=bill-action-result]")).toBeTruthy();
     expect(q(el, "[data-test=partial-refund-p-part]")).not.toBeNull();
   });
 
