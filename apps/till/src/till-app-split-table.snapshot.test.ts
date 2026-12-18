@@ -1000,9 +1000,9 @@ describe("till-app: Split a table's rows and its revision are one read (D16)", (
       expect(picker(el)).toBeNull();
       expect(splitButton(el)!.disabled).toBe(true);
       expect(splitButton(el)!.variant).toBe("secondary");
-      expect(q(el, "[data-split-pick] [data-split-read-failed]")!.textContent!.trim()).toBe(
-        t("table.split_read_failed"),
-      );
+      expect(
+        q(el, "[data-split-pick] [data-split-read-failed] [role=alert]")!.textContent!.trim(),
+      ).toBe(t("table.split_read_failed"));
       expect(api.getSplitSources!.mock.calls[0]![1]!.signal!.aborted).toBe(true);
       late.calls[0]!.answer(rowsAt(3, "20.00"));
       await flush(el);
@@ -1027,8 +1027,8 @@ describe("till-app: Split a table's rows and its revision are one read (D16)", (
     await toPanel(el);
 
     expect(q(el, "[data-split-hint]")).toBeNull();
-    expect(q(el, "[data-split-pick] [data-split-read-failed]")!.textContent!.trim()).toBe(
-      t("table.split_read_failed"),
-    );
+    expect(
+      q(el, "[data-split-pick] [data-split-read-failed] [role=alert]")!.textContent!.trim(),
+    ).toBe(t("table.split_read_failed"));
   });
 });

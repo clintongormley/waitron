@@ -353,9 +353,9 @@ describe("a refusal's own reads have a time limit", () => {
     expect(panelOpen(el)).toBe(true);
     expect(picker(el)).toBeNull();
     expect(tableOrder(el)!.splitRead).toBe("failed");
-    expect(q(el, "[data-split-pick] [data-split-read-failed]")!.textContent!.trim()).toBe(
-      t("table.split_read_failed"),
-    );
+    expect(
+      q(el, "[data-split-pick] [data-split-read-failed] [role=alert]")!.textContent!.trim(),
+    ).toBe(t("table.split_read_failed"));
   });
 
   it("a late drafts answer writes nothing: the edit state stays, and the retry carries it", async () => {

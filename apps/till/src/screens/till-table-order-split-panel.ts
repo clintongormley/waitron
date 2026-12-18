@@ -23,6 +23,7 @@ import { guestsStepper, parseGuestCount } from "../widgets/guest-count.js";
 import type { SplitTakeOverDetail, TillSplitPicker } from "../widgets/split-picker.js";
 import { NO_DISCOUNTS } from "../widgets/bill-discount-row.js";
 import { partyHeadingName, tableChoice, tablesLabel } from "../widgets/table-targets.js";
+import { firstReadNotice } from "../widgets/first-read-notice.js";
 import { tableActionStep } from "./table-action-panel.js";
 import { fallbackPortionKeys, sameSplitInputs, type SplitInputs } from "./table-order-sources.js";
 import { splitQuestion } from "./table-split-summary.js";
@@ -90,6 +91,7 @@ interface SplitPickStep {
   holding: boolean;
   countsBad: boolean;
   readFailed: boolean;
+  retryRead: () => void;
   message: string | TemplateResult | null;
   takeOverMessage: string | TemplateResult | null;
   relocationRefusal: string;
@@ -123,6 +125,7 @@ export function splitPickStep({
   holding,
   countsBad,
   readFailed,
+  retryRead,
   message,
   takeOverMessage,
   relocationRefusal,
@@ -186,7 +189,9 @@ export function splitPickStep({
     ${formMessage(relocationRefusal)}
     ${
       readFailed
-        ? html`<div data-split-read-failed>${formMessage(t("table.split_read_failed"))}</div>`
+        ? html`<div data-split-read-failed>
+            ${firstReadNotice({ failed: "table.split_read_failed" }, retryRead, true)}
+          </div>`
         : nothing
     }
   </div>`;
@@ -700,6 +705,7 @@ export class TableOrderSplitPanel {
       holding,
       countsBad,
       readFailed,
+      retryRead: () => options.dispatch("split-table-retry", {}),
       message,
       takeOverMessage: options.splitTakeOverMessage,
       relocationRefusal: options.relocationRefusal,

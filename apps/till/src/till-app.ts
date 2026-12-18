@@ -7454,6 +7454,7 @@ export class TillApp extends LitElement {
           } else void this.#heldOrderMove.move(event, held);
         }}
         @join-tables=${(event: Event) => void this.#tableReads.ownBillsChange(() => this.#tableBillActions.onJoinTables(event))}
+        @split-table-retry=${() => this.#tableSplit.followSplitSeen()}
         @split-table-open=${(event: Event) => this.#tableSplit.onSplitTableOpen(event)}
         @split-table-observe=${(event: Event) => this.#tableSplit.onSplitTableObserve(event)}
         @split-table-stopped=${(event: Event) => {

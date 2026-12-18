@@ -217,7 +217,7 @@ const splitButton = (el: TillApp) =>
 const readFailure = (el: TillApp) => {
   const panel = q(el, "[data-split-pick]");
   expect(panel).not.toBeNull();
-  return panel!.querySelector("[data-split-read-failed]")?.textContent!.trim() ?? "";
+  return panel!.querySelector("[data-split-read-failed] [role=alert]")?.textContent!.trim() ?? "";
 };
 const onScreen = (control: HTMLElement) => {
   const box = control.getBoundingClientRect();
@@ -489,6 +489,15 @@ describe("till-app: the read behind Split a table's panel", () => {
     expect(tableOrder(el)!.splitRead).toBe("failed");
     expect(picker(el)).toBeNull();
     expect(readFailure(el)).toBe(t("table.split_read_failed"));
+
+    api.getSplitSources!.mockResolvedValue(answered());
+    const retry = q(el, "[data-split-read-failed] [data-first-read-retry]");
+    expect(retry).not.toBeNull();
+    retry!.click();
+    await flush(el);
+    expect(api.getSplitSources).toHaveBeenCalledTimes(2);
+    expect(picker(el)).not.toBeNull();
+    expect(readFailure(el)).toBe("");
   });
 
   it("keeps the last answer when a later read fails", async () => {
