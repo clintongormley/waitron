@@ -180,7 +180,7 @@ it.each([403, 503])(
         .poll(() => page.locator("#connection-status").textContent())
         .toBe("Certificate ready.");
       expect(attempts).toBe(2);
-      expect(await page.locator("#connection-error").textContent()).toBe("");
+      expect(await page.locator("#connection-error").count()).toBe(0);
     } finally {
       await page.close();
     }
@@ -346,7 +346,7 @@ it("keeps a refusal with Repair and then Reconnect after it moves below certific
     );
     for (const action of ["repair", "reconnect"]) {
       const button = page.locator(`#connection-${action}`);
-      expect(await page.getByRole("alert").count()).toBe(0);
+      expect(await page.locator('[role="alert"]').count()).toBe(0);
       await button.click();
       await expect
         .poll(() => page.getByRole("alert").allTextContents())
@@ -364,7 +364,7 @@ it("keeps a refusal with Repair and then Reconnect after it moves below certific
       }
     }
     await page.locator("#connection-stop").click();
-    expect(await page.getByRole("alert").count()).toBe(0);
+    expect(await page.locator('[role="alert"]').count()).toBe(0);
   } finally {
     await page.close();
   }
@@ -441,7 +441,7 @@ it.each(["en", "es"] as const)(
       expect(await page.locator("#connection-stop").count()).toBe(1);
       await page.locator("#connection-stop").press("Enter");
       expect(await page.locator("#connection-work").isVisible()).toBe(false);
-      expect(await page.locator("#connection-error").textContent()).toBe("");
+      expect(await page.locator("#connection-error").count()).toBe(0);
       expect(await page.locator("#connection-status").textContent()).toBe(
         locale === "en"
           ? "Stopped. You can close this tab, or check the connection again."

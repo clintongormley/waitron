@@ -13,7 +13,7 @@ import {
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { Hono } from "hono";
-import { formatBytes, type SupportedLocale } from "@waitron/shared";
+import { formatAbsoluteTime, formatBytes, type SupportedLocale } from "@waitron/shared";
 import { LOG_FILE_NAME } from "@waitron/db";
 import type { StartAgainSurvey, chooseStartAgainLeftovers } from "@waitron/provisioning";
 import type { Statfs } from "./free-bytes.js";
@@ -264,7 +264,9 @@ function renderPage(
         : page.status(state.level, state.failures);
   const lastError = page.lastError(
     state.lastErrorCode ?? page.noCode,
-    state.lastFailureAt ?? page.noTime,
+    state.lastFailureAt !== null && Number.isFinite(Date.parse(state.lastFailureAt))
+      ? formatAbsoluteTime(state.lastFailureAt, locale)
+      : (state.lastFailureAt ?? page.noTime),
   );
   const tail = log.hidden
     ? `<p>${escapeHtml(page.logHidden)}</p>`

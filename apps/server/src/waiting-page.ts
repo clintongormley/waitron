@@ -76,6 +76,10 @@ export function renderBucketWaitingPage(locale: WaitingUiLocale, destination: st
   );
 }
 
+const WAITING_FORM_STYLE = `${BOX_FORM_STYLE}
+section:has(> .form-message:only-child) { margin: 0; padding: 0; }
+main > .form-message:last-of-type, section > .form-message:only-child { margin-block-end: 0; }`;
+
 export function renderShutdownWaitingPage(
   locale: WaitingUiLocale,
   form: string,
@@ -88,7 +92,7 @@ export function renderShutdownWaitingPage(
     `<h1>${escapeHtml(title)}</h1>
 <p>${escapeHtml(body)}</p>
 ${form}${leaveWhenDone(pageReturnPath(destination))}`,
-    BOX_FORM_STYLE,
+    WAITING_FORM_STYLE,
   );
 }
 
@@ -107,7 +111,7 @@ export function renderWaitingPage(
     `<h1>${escapeHtml(title)}</h1>
 <p>${escapeHtml(text.body[0])}<strong>${escapeHtml(other)}</strong>${escapeHtml(text.body[1])}</p>
 ${section === "" ? "" : `<section>\n${section}</section>\n`}${leaveWhenDone(pageReturnPath(destination))}`,
-    `${BOX_FORM_STYLE}\nh1, h2 { overflow-wrap: anywhere; }\nsection > h2:not(:first-child) { margin-top: var(--wt-space-6); }`,
+    `${WAITING_FORM_STYLE}\nh1, h2 { overflow-wrap: anywhere; }\nsection > h2:not(:first-child) { margin-top: var(--wt-space-6); }`,
   );
 }
 

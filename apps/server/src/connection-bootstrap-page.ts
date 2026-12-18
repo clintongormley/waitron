@@ -30,9 +30,8 @@ li { margin-block: var(--wt-space-2); }
 .note { color: var(--wt-color-text-muted); }
 #connection-choices { display: flex; flex-wrap: wrap; gap: var(--wt-space-3); }
 ${FORM_MESSAGE_STYLE}
-#connection-error:not(.shown) { display: none; }
-section:has(+ #connection-actions #connection-error.shown) { margin-block-end: 0; padding-block-end: 0; }
-#connection-actions:has(#connection-error.shown) { margin-block-start: 0; padding-block-start: 0; }
+section:has(+ #connection-actions #connection-error) { margin-block-end: 0; padding-block-end: 0; }
+#connection-actions:has(#connection-error) { margin-block-start: 0; padding-block-start: 0; }
 .warning-words { color: var(--wt-color-danger); font-weight: var(--wt-font-weight-bold); }
 #connection-fingerprint, [data-previous-fingerprint], [data-previous-thumbprint] { overflow-wrap: anywhere; }
 summary:focus-visible, #connection-status:focus-visible { outline: var(--wt-focus-ring); outline-offset: var(--wt-focus-offset); }
@@ -101,11 +100,7 @@ const retainCertificate = (pem) => {
 };
 retainCertificate(${JSON.stringify(input.caCertificate ?? null).replaceAll("<", "\\u003c")});
 const status = document.getElementById("connection-status");
-const error = document.getElementById("connection-error");
-const showError = (text) => {
-  error.querySelector("span").textContent = text;
-  error.classList.toggle("shown", text !== "");
-};
+const clearError = () => document.getElementById("connection-error")?.remove();
 const check = document.getElementById("connection-check");
 const stop = document.getElementById("connection-stop");
 if (button) button.hidden = false;
@@ -115,7 +110,7 @@ check.addEventListener("click", () => { location.reload(); });
 stop.addEventListener("click", () => {
   document.getElementById("connection-work").hidden = true;
   stop.hidden = true;
-  showError("");
+  clearError();
   status.textContent = words.stopped;
   status.focus();
 });
@@ -125,7 +120,7 @@ button?.addEventListener("click", async () => {
   check.disabled = true;
   stop.disabled = true;
   status.textContent = words.busy;
-  showError("");
+  clearError();
   try {
     const continuing = healthy && continuationRequired;
     const response = await fetch(continuing ? "/setup-api/connection/continue" : "/setup-api/connection/repair", { method: "POST", credentials: "omit", redirect: "error", cache: "no-store" });
@@ -173,8 +168,7 @@ button?.addEventListener("click", async () => {
     }
     status.focus();
   } catch {
-    button.before(error);
-    showError(words.failed);
+    button.before(document.getElementById("connection-failure").content.cloneNode(true));
     status.textContent = healthy && continuationRequired ? words.certificateReady : words.needed;
   } finally { button.disabled = false; check.disabled = false; stop.disabled = false; }
 });`;
@@ -184,7 +178,7 @@ button?.addEventListener("click", async () => {
     words.title,
     `<h1>${words.title}</h1>${freeSpace}<p>${words.intro}</p><p class="note">${words.publicOnly}</p>
 <p id="connection-status" role="status" tabindex="-1">${operator ? words.operator : elsewhere ? words.serverOnly : ready ? (retry ? words.certificateReady : words.ready) : status.state === "refused" ? words.failed : words.needed}</p>
-${formLine("", "connection-error")}
+<template id="connection-failure">${formLine(words.failed, "connection-error")}</template>
 <noscript><p>${words.javascript}</p></noscript>
 <div id="connection-work">
 ${repairOffered ? `<button id="connection-repair" class="box-button" type="button" hidden>${words.repair}</button>` : ""}
