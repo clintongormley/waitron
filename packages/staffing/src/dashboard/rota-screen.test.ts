@@ -7,7 +7,7 @@ import { staffingMonth } from "../testing/staffing-month-fixture.js";
 import { rotaWeek } from "../testing/rota-fixture.js";
 import { seasonStaffing } from "../testing/season-staffing-fixture.js";
 import { specialDayStaffing } from "../testing/special-day-staffing-fixture.js";
-import { dashboardPermissions } from "../testing/dashboard-permissions.js";
+import { dashboardPermissions } from "../../test/dashboard-permissions.js";
 import { STAFFING_DASHBOARD } from "./index.js";
 import type { RotaScreen } from "./rota-screen.js";
 import type { RotaView } from "./rota-view.js";

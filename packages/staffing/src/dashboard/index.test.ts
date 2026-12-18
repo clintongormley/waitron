@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { render } from "lit";
 import type { DashboardRequest } from "@waitron/dashboard-kit";
-import { dashboardPermissions } from "../testing/dashboard-permissions.js";
+import { dashboardPermissions } from "../../test/dashboard-permissions.js";
 import { STAFFING_DASHBOARD } from "./index.js";
 import type { StaffRolesScreen } from "./staff-roles-screen.js";
 
