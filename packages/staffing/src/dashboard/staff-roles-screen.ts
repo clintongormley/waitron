@@ -165,10 +165,9 @@ export class StaffRolesScreen extends LitElement {
   @property({ attribute: false }) editHistory = new DialogEntryHistory(this.roleUrl, "role");
   @state() private list?: StaffRolesList;
   @state() private loadError?: ReturnType<typeof readFailure>;
-  /** A role that vanished during deletion is reported even after the list refreshes. */
-  @state() private savedLinkProblem: string | null = null;
-  readonly #savedLinkRefusal = new ListRefusalActions(this, '[data-test="staff-roles"]', () => {
-    this.savedLinkProblem = null;
+  @state() private listRefusal: string | null = null;
+  readonly #listRefusals = new ListRefusalActions(this, '[data-test="staff-roles"]', () => {
+    this.listRefusal = null;
   });
   /** The dialog's subject while it is open: `null` for a new staff role. */
   @state() private editing?: StaffRole | null;
@@ -224,7 +223,7 @@ export class StaffRolesScreen extends LitElement {
   }
 
   #openDelete(staffRole: StaffRole): void {
-    this.#savedLinkRefusal.clear();
+    this.#listRefusals.clear();
     this.#closeDelete();
     this.#deletion = {};
     this.deleting = {
@@ -278,7 +277,7 @@ export class StaffRolesScreen extends LitElement {
   /** The role was deleted elsewhere: the question closes, the page says so and the list is read again. */
   #staffRoleGone(): void {
     this.#closeDelete();
-    this.savedLinkProblem = t("staffing.role.link_unavailable");
+    this.listRefusal = t("staffing.role.link_unavailable");
     void this.#load();
   }
 
@@ -324,12 +323,12 @@ export class StaffRolesScreen extends LitElement {
 
     const role = this.list.staffRoles.find((row) => row.id === id);
     if (role && !this.readOnly) {
-      this.#savedLinkRefusal.clear();
+      this.#listRefusals.clear();
       this.editing = role;
       return;
     }
     if (this.loadError) return;
-    this.savedLinkProblem = this.readOnly
+    this.listRefusal = this.readOnly
       ? role
         ? tf("staffing.role.edit_forbidden_named", { name: role.name })
         : t("staffing.role.edit_forbidden")
@@ -338,7 +337,7 @@ export class StaffRolesScreen extends LitElement {
   }
 
   async #openEdit(staffRole: StaffRole, opener: HTMLElement): Promise<void> {
-    this.#savedLinkRefusal.clear();
+    this.#listRefusals.clear();
     if (this.roleUrl.read("dashboard") === "staff-roles") {
       await this.editHistory.push(staffRole.id);
       if (!this.isConnected || this.roleUrl.read("role") !== staffRole.id) return;
@@ -487,7 +486,7 @@ export class StaffRolesScreen extends LitElement {
             : html`<wt-button
                 data-test="new-staff-role"
                 @click=${() => {
-                  this.#savedLinkRefusal.clear();
+                  this.#listRefusals.clear();
                   this.editing = null;
                 }}
                 >${t("staffing.role.new")}</wt-button
@@ -537,8 +536,8 @@ export class StaffRolesScreen extends LitElement {
         .loadingMessage=${t("staffing.role.loading")}
         .readError=${staffRoles === undefined ? visible : undefined}
         .emptyMessage=${staffRoles ? t("staffing.role.empty") : ""}
-        >${this.#savedLinkRefusal.render(
-          this.savedLinkProblem,
+        >${this.#listRefusals.render(
+          this.listRefusal,
           t("staffing.role.close_notice"),
           "row-refusal",
         )}</wt-data-table

@@ -160,7 +160,7 @@ export const galicianUsersAndAccessRoles = {
   "staff.invitation_sent": "A invitación xa vai camiño da caixa de entrada da persoa.",
   "staff.data_copy_busy": "Preparando unha copia dos datos de {name}…",
   "staff.data_copy_not_permitted":
-    "Esta conta xa non ten permiso de administración para descargar os datos de {name}.",
+    "Esta conta xa non ten permiso de administración para descargar os datos de {name}. Ao iniciar sesión como administrador, péchase primeiro a sesión actual.",
   "staff.data_copy_not_found":
     "{name} figura nesta lista, pero non consta nos rexistros do servidor. É un fallo de Waitron. A lista volveuse cargar.",
   "staff.data_copy_not_found_unreloaded":

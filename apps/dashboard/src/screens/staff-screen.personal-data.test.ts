@@ -254,7 +254,7 @@ describe("staff-screen: download their data", () => {
 
     expect(alertLine(el)!.getAttribute("role")).toBe("alert");
     expect(alertText(el)).toBe(
-      "This account no longer has administrator permission to download Ada's data.",
+      "This account no longer has administrator permission to download Ada's data. Signing in as an administrator signs you out here first.",
     );
     const button = signIn(el)!;
     expect(button.tagName).toBe("WT-BUTTON");

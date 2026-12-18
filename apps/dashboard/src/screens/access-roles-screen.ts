@@ -131,7 +131,7 @@ export class AccessRolesScreen extends LitElement {
   readonly #url = new UrlStateController(this, () => this.#restoreAddress(), dashboardPath);
   @property({ attribute: false }) address = new AccessRoleAddress(this.#url);
   @state() private linkUnavailable = false;
-  readonly #savedLinkRefusal = new ListRefusalActions(
+  readonly #listRefusals = new ListRefusalActions(
     this,
     'wt-data-table[viewKey="waitron.access-roles.table"]',
     () => {
@@ -850,7 +850,7 @@ export class AccessRolesScreen extends LitElement {
               .loading=${!this.loaded && !this.loadError}
               .readError=${this.loadError ? { ...dashboardReadError(this.readError, t("access_roles.load_error")), retry: () => void this.#retry() } : undefined}
               emptyMessage=${t("access_roles.empty")}
-              >${this.#savedLinkRefusal.render(
+              >${this.#listRefusals.render(
                 this.linkUnavailable ? codeMessage("role.not_found") : this.pageError,
                 t("action.close"),
                 "row-refusal",
