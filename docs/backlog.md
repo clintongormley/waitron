@@ -520,9 +520,9 @@ _Formerly the kitchen entries in the opening part of the old Track A (before A1)
   Moving a delivery and its bill across zones remains open, as does starting the move from the bill.
   [A2092](superpowers/specs/2026-12-16-a2092-card-no-answer.md) checks a lost reader reply
   for a matching whole bill, selected dishes or a part payment. You can check a pending card on Pay
-  and collect the rest of the bill. At the Counter, Cash and Other card machine take the rest
-  directly on a printed bill. Direct reader collection of the rest, Check again there and the
-  choice when the reader gives up remain open.
+  and collect the rest of the bill. At the Counter, you can also check
+  the waiting card and take the rest directly on a printed bill by reader, cash or manual card.
+  The choice when the reader gives up remains open.
   Bring the venue's Other card machines picker to ordinary Counter payments.
   The older Pay window remains for overpaid table bills, payment confirmation and locked retries,
   a payment in another dialog, unprinted parked Counter bills (A1988-2) and a reader timeout

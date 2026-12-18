@@ -1852,9 +1852,10 @@ you wait. If a €40 card shows **No answer yet** on a €120 bill, you can coll
 in cash or on another card machine. If you picked dishes for a separate bill, the row names
 that bill, for example **Bill 2**.
 
-At the **Counter**, if you’ve already issued the receipt, choose **Cash** or **Card**
-(**Other card machine** if a reader is connected) to collect the rest. If the waiting card covers the whole amount,
-**Cash** and **Card** stay grey.
+At the **Counter**, if you’ve already issued the receipt, choose **Cash**, **Card** or
+**Other card machine** to collect the rest. To use the reader for the remaining €80,
+tap **Card**, then **Take another**. If the waiting card covers everything left to pay,
+**Check again** replaces the reader’s **Card** button.
 
 If the guest changes their mind while the reader waits for their card, try **Cancel payment**.
 If the till asks you to cancel on the reader, do it there. Wait for the till to confirm no payment

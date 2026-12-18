@@ -1,3 +1,5 @@
+import { balanceOf, cardPaymentOf } from "../../test/bill-pay-app.js";
+import { t } from "../i18n/t.js";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { WorkingOrderStore } from "../state/working-order.js";
 import { cleanupWidgets, expectNoA11yViolations, mountWidget } from "./test-helpers.js";
@@ -50,6 +52,44 @@ describe.each(["light", "dark"] as const)("till-tender-pay a11y (%s theme)", (th
       await expectNoA11yViolations(host);
     },
   );
+
+  it("keeps unavailable tenders focusable and explains the hold once", async () => {
+    const store = new WorkingOrderStore();
+    store.addProduct(coffee, "1");
+    const { el, host } = await mountWidget<TillTenderPay>(
+      "till-tender-pay",
+      {
+        store,
+        mode: "ticket_then_pay",
+        stage: "collect",
+        cardProvider: "stripe_terminal",
+        counterFoot: { amount: null, sendCount: null, busy: false },
+        takesManualCard: true,
+        directBalance: balanceOf({
+          status: "placed",
+          total: "1.50",
+          reserved: "1.50",
+          outstanding: "0.00",
+          payments: [cardPaymentOf({ state: "pending", applied: "1.50" })],
+        }),
+      },
+      theme,
+    );
+    for (const selector of [".pay", ".pay-manual-card"]) {
+      const button = el.shadowRoot!.querySelector(selector)!.shadowRoot!.querySelector("button")!;
+      button.focus();
+      expect(button.matches(":focus")).toBe(true);
+      expect(button.getAttribute("aria-disabled")).toBe("true");
+      button.click();
+      await el.updateComplete;
+      expect(
+        el.shadowRoot!.textContent!.split(t("deferred_close.payment_unconfirmed")),
+      ).toHaveLength(2);
+      expect(cashScreen(el)).toBeNull();
+      expect(el.shadowRoot!.querySelector(".ref-input")).toBeNull();
+    }
+    await expectNoA11yViolations(host);
+  });
 
   it("has no violations in the idle Pay view", async () => {
     const store = new WorkingOrderStore();

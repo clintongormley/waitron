@@ -6,7 +6,7 @@ import { t } from "../i18n/t.js";
 import { reservedOf } from "../state/bill-state.js";
 import { secondCardQuestion } from "./card-waiting.js";
 import { pendingRows } from "./bill-payments-list.js";
-import { paymentTaken } from "./payment-taken.js";
+import { paymentTaken, pendingCheck } from "./payment-taken.js";
 import type { TillTenderPay } from "./tender-pay.js";
 
 export class TenderPayPending {
@@ -77,6 +77,35 @@ export class TenderPayPending {
     done?.();
   };
 
+  #rows(submission?: string) {
+    return pendingRows(
+      {
+        balance: this.host.directBalance ?? null,
+        checkPending: this.check,
+        busy: this.host.busy,
+      },
+      submission,
+    );
+  }
+
+  timeout(submission: string, close: () => void) {
+    const cancel = () => {
+      void this.host.readOwed?.(this.host.store.id).catch(() => undefined);
+      close();
+    };
+    return html`<wt-foot-button-bar class="direct-foot">
+      <div slot="message">
+        ${this.#rows(submission)}${formMessage(t("card.payment_unconfirmed"))}
+      </div>
+      <div class="actions card-outcome">
+        ${pendingCheck(() => this.check(submission, close), this.host.busy)}
+        <wt-button class="switch-tender" variant="secondary" @click=${cancel}
+          >${t("card.cancel")}</wt-button
+        >
+      </div>
+    </wt-foot-button-bar>`;
+  }
+
   foot(extras: TemplateResult | typeof nothing, above: TemplateResult, actions: TemplateResult) {
     const ask = this.#question;
     if (ask && ask.bill === this.host.directBalance) {
@@ -96,15 +125,7 @@ export class TenderPayPending {
     }
     return html`<wt-foot-button-bar class="direct-foot">
       <div slot="message">
-        ${pendingRows(
-          {
-            balance: this.host.directBalance ?? null,
-            checkPending: this.check,
-            busy: this.host.busy,
-          },
-          this.readerCheck,
-        )}
-        ${extras}
+        ${this.#rows(this.readerCheck)} ${extras}
         ${this.collected?.visit === this.host.store.loadGeneration ? paymentTaken(this.collected, false, undefined, false) : nothing}
         ${this.#explained && this.#explained === this.host.directBalance ? formMessage(t("deferred_close.payment_unconfirmed")) : nothing}
         ${above}

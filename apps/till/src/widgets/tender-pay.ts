@@ -170,7 +170,6 @@ export class TillTenderPay extends LitElement {
   @property() stage: "order" | "collect" = "order";
   @property() cardProvider: CardProvider = "none";
   @property({ type: Boolean }) tipsEnabled = false;
-  /** False on a device whose profile does not take cash: no Cash button. */
   @property({ type: Boolean }) takesCash = true;
   @property({ type: Boolean }) takesManualCard = false;
   @property({ attribute: false }) cardOutcome?: CardOutcome;
@@ -180,10 +179,7 @@ export class TillTenderPay extends LitElement {
    * kitchen-station question an attempt asks, whether or not it produced a {@link cardOutcome}. */
   @property({ attribute: false }) cardAttemptsOver = 0;
   @property({ attribute: false }) activeReaders: TillActiveReader[] = [];
-  /** Only names the default on screen — never sent; no chosen reader already means
-   * "use the device default". */
   @property() defaultReaderId?: string;
-  /** The receipt languages staff may choose from; the button shows only when there are several. */
   @property({ attribute: false }) receiptLanguages: string[] = [];
   /** Cash, Card, Other card machine, Confirm payment, a declined card's Retry and the Cash screen's
    * take-cash button are greyed out but stay tappable; a tap dispatches `pay-quiet-tap` and starts nothing, so the
@@ -191,14 +187,12 @@ export class TillTenderPay extends LitElement {
   @property({ type: Boolean }) payQuiet = false;
   /** False while the order is paid more than it comes to: its excess is settled first. */
   @property({ type: Boolean }) payOffered = true;
-  /** The language this order's receipt prints in. */
   @property() receiptLanguage = "";
   @property({ attribute: false }) confirmation?: RetainedTender;
   /** False draws {@link confirmation} without Confirm payment, which sends it again. */
   @property({ type: Boolean }) resends = true;
   /** The app's refusal says {@link confirmation}'s warning, so it is not drawn again here. */
   @property({ type: Boolean }) unconfirmedSaid = false;
-  /** Read before Cash or a hand-keyed card collects a placed order, which may be part paid. */
   @property({ attribute: false }) readOwed?: OwedReader;
   @property({ attribute: false }) readerApi?: Pick<
     TillApi,
@@ -637,13 +631,10 @@ export class TillTenderPay extends LitElement {
     this.view = "idle";
   }
 
-  /** At the order stage the tender pays an open order; only a placed one is collected. */
   #tenderEventName(): "confirm-payment" | "collect-order" {
     return this.#collects ? "collect-order" : "confirm-payment";
   }
 
-  /** Guarded so a short tender can never be emitted, even if Confirm is force-clicked past its
-   * disabled state. */
   #confirm(): void {
     if (!this.isConnected || this.busy || this.view !== "paying") return;
     const amount = this.#owesCash ? (this.#cash?.toSend(this.#due) ?? null) : "0";

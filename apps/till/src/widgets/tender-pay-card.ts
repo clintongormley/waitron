@@ -456,8 +456,9 @@ export class TenderPayCard {
     const orderId = host.store.id;
     const reason =
       host.cardOutcome?.outcome === "declined" ? host.cardOutcome.failureReason : undefined;
-    const submission =
-      host.cardOutcome?.outcome === "timeout" ? host.cardRetryDetail?.submissionId : undefined;
+    const submission = host.cardRetryDetail?.submissionId;
+    if (submission && host.cardOutcome?.outcome === "timeout")
+      return host.pending.timeout(submission, this.#options.requestCancel);
     const keepCard = KEEP_CARD_REASONS.has(reason ?? "");
     const message = host.cardOutcome?.noPaymentTaken
       ? t("bill_pay.no_payment_taken")
@@ -481,24 +482,19 @@ export class TenderPayCard {
       </div>
       <div class="actions">
         ${
-          submission
-            ? pendingCheck(
-                () => host.pending.check(submission, this.#options.requestCancel),
-                host.busy,
-              )
-            : keepCard
-              ? nothing
-              : html`<wt-button
-                  class="retry"
-                  variant="primary"
-                  .unavailable=${host.payQuiet}
-                  size="lg"
-                  @click=${() => {
-                    if (!this.#options.quietTap()) this.#retryCard(orderId);
-                  }}
-                >
-                  ${t("card.retry")}
-                </wt-button>`
+          keepCard
+            ? nothing
+            : html`<wt-button
+                class="retry"
+                variant="primary"
+                .unavailable=${host.payQuiet}
+                size="lg"
+                @click=${() => {
+                  if (!this.#options.quietTap()) this.#retryCard(orderId);
+                }}
+              >
+                ${t("card.retry")}
+              </wt-button>`
         }
         <wt-button
           class="switch-tender"

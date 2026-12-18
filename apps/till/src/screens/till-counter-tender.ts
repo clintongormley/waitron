@@ -589,6 +589,14 @@ export class TillCounterTender {
         basketVisit !== this.placement.store.loadGeneration
       )
         return;
+      if (
+        detail.owed !== undefined &&
+        (error as { code?: string })?.code === "bill.allocation_changed"
+      ) {
+        this.errorKey = "tender.owed_changed";
+        void form?.readOwed?.(id).catch(() => undefined);
+        return;
+      }
       if (this.placement.askChangedDish(error, "pay", () => retry(lateSend))) return;
       const heldByCard = this.placement.store.editsHeldFor === "card_unanswered";
       if (

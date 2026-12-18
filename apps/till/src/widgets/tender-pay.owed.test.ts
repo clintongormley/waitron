@@ -191,7 +191,7 @@ describe("collecting a part-paid placed order on the Counter's form", () => {
 
   it("checks the first full hold on the reader button and each other card on its own row", async () => {
     const { el } = await collectAt("80.52", async () => partPaid());
-    el.counterFoot = { amount: null, sendCount: 0, busy: false };
+    el.counterFoot = { amount: null, sendCount: null, busy: false };
     el.cardProvider = "simulator";
     const check = vi.fn().mockResolvedValue(undefined);
     el.readerApi = { checkBillReaderPayment: check, dropWholeBill: vi.fn() };
@@ -232,7 +232,7 @@ describe("collecting a part-paid placed order on the Counter's form", () => {
 
   it("clears the change when the next order opens", async () => {
     const { el } = await collectAt("80.52", async () => partPaid());
-    el.counterFoot = { amount: null, sendCount: 0, busy: false };
+    el.counterFoot = { amount: null, sendCount: null, busy: false };
     el.pending.showCollection("40.00", partPaid());
     await el.updateComplete;
     expect(query(el, "[data-pay-taken]")?.textContent).toContain(money("40.00"));
