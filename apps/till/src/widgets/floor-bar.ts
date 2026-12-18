@@ -399,7 +399,7 @@ export function floorWorkRows(
                     type="button"
                     data-row-choice
                     data-floor-collection-station
-                    aria-pressed=${String(collection.active?.id === station.id)}
+                    aria-current=${String(collection.active?.id === station.id)}
                     @click=${() => collection.select({ id: station.id, name: station.name })}
                   >
                     <wt-menu-row label=${station.name}>

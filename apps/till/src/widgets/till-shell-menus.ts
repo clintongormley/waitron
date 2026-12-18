@@ -229,7 +229,7 @@ export function floorMenu(
               (stationId) =>
                 emit(stationId === undefined ? "show-expo" : "show-station", {
                   stationId,
-                  fromFloorChooser: true,
+                  fromFloorMore: true,
                 }),
               actions?.collection,
             ),
@@ -257,7 +257,7 @@ export function floorMenu(
         ? html`${drawerItem(context, "cash")}${drawerItem(context, "close")}${shell.floatReader.take()}`
         : nothing,
       transfer: floorTransferRow(shell, () => emit("open-transfers")),
-      settings: html`${theme}${pressBuzzSwitch(shell)}${equipment}${profile}${zones}`,
+      settings: html`${theme}${pressBuzzSwitch(shell)}${equipment}${profile}${floor === undefined ? nothing : zones}`,
       information: html`${reportOption(context)}${aboutOption()}`,
       dashboardHref: shell.dashboardHref,
       help: helpSwitch(),

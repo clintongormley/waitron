@@ -1887,7 +1887,7 @@ export class TillApp extends LitElement {
     requestUpdate: () => this.requestUpdate(),
     loadLocales: this.#languages.loadLocales,
     kitchenBackKey: (counterKey) => {
-      const destination = this.drill?.fromFloorChooser ? this.#activeTab() : this.#homeScreen();
+      const destination = this.drill?.fromFloorMore ? this.#activeTab() : this.#homeScreen();
       if (destination === "counter") return counterKey;
       return destination === "floor" ? "action.back_to_floor" : "action.back";
     },
@@ -3751,9 +3751,9 @@ export class TillApp extends LitElement {
   #onShowKitchen(kind: "station" | "expo", event: Event): void {
     if (!this.#inShell()) return;
     this.errorKey = undefined;
-    const { stationId, fromFloorChooser = false } =
-      (event as CustomEvent<{ stationId?: string; fromFloorChooser?: boolean }>).detail ?? {};
-    this.#navigation.pushDrill({ kind, fromFloorChooser });
+    const { stationId, fromFloorMore = false } =
+      (event as CustomEvent<{ stationId?: string; fromFloorMore?: boolean }>).detail ?? {};
+    this.#navigation.pushDrill({ kind, fromFloorMore });
     if (kind === "station" && stationId !== undefined && this.drill?.kind === "station")
       this.#navigation.writeUrl({ "till-station": stationId }, true);
   }
@@ -6022,7 +6022,7 @@ export class TillApp extends LitElement {
     if (!this.#inShell()) return;
     const fromFindBill = this.drill?.kind === "find-bill";
     this.errorKey = undefined;
-    const fromFloor = this.drill?.fromFloorChooser;
+    const fromFloor = this.drill?.fromFloorMore;
     if (fromButton && isTillDestination(this.drill?.kind)) this.#navigation.closeDrill();
     else if (fromFloor) this.#navigation.popDrill(true);
     else {
@@ -7090,7 +7090,7 @@ export class TillApp extends LitElement {
                           }}
                           .allowedZoneCount=${this.deviceZoneSelection?.zones.length}
                           .floorKitchenRows=${floorKitchenRows(this.profileKitchenScreen, this.#affordanceList, this.#kitchenEntryCounts.counts)}
-                          .floorKitchenOpen=${this.drill?.fromFloorChooser ?? false}
+                          .floorKitchenOpen=${this.drill?.fromFloorMore ?? false}
                           .drillMenu=${!signingIn && this.drill !== undefined && this.drill.kind !== "table-order"}
                           .drillEdge=${drillReachesEdges({ signingIn, deviceMode: this.deviceMode, drill: this.drill, historicalReceipt: this.historicalReceipt })}
                           .operatorName=${signingIn ? (this.#signInRead?.displayName ?? this.operatorName) : this.operatorName}
@@ -7118,9 +7118,9 @@ export class TillApp extends LitElement {
                           .clockBusy=${this.#ownTime.clockBusy}
                           @wt-row-actions-toggle=${(event: CustomEvent<{ open: boolean }>) => {
                             if (!event.detail.open) return;
-                            const chooser = event.composedPath()[0] as HTMLElement;
-                            this.#kitchenEntryCounts.open(chooser, this.api, this.#box.live);
-                            if (!chooser.matches("[data-test=more-menu]")) return;
+                            const menu = event.composedPath()[0] as HTMLElement;
+                            this.#kitchenEntryCounts.open(menu, this.api, this.#box.live);
+                            if (!menu.matches("[data-test=more-menu]")) return;
                             this.#ownTime.refreshCheckTimes();
                             void this.shadowRoot
                               ?.querySelector("till-hours-approval-screen")

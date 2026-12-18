@@ -90,6 +90,12 @@ it.each([
   const root = el.shadowRoot!;
   const chooser = await openTillMore(el, "phone");
   expect(chooser.querySelector(".choose-zones")).toHaveProperty("label", label);
+  expect(chooser.querySelector(".choose-zones")).toHaveProperty("disabled", false);
+  if (formFactor === "till") el.openingZones = true;
+  else el.starting = true;
+  await vi.waitFor(() =>
+    expect(chooser.querySelector(".choose-zones")).toHaveProperty("disabled", true),
+  );
   expect(root.querySelector("header.head")).toBeNull();
 });
 
@@ -641,12 +647,14 @@ it("still announces pending transfers with a floor chooser board open", async ()
   const { el } = await mountWidget<TillShell>("till-shell", {
     formFactor: "phone-portrait",
     floorKitchenOpen: true,
+    drillMenu: true,
     transferCount: 1,
   });
   const announcement = el.shadowRoot!.querySelector(
     '[role="status"][data-test="department-transfers-status"]',
   );
   expect(announcement?.textContent).toBe("Transfers (1 pending)");
+  expect((await openTillMore(el, "phone")).querySelector(".choose-zones")).toBeNull();
 });
 
 it("shows the active language in the joined floor menu choice, draws its words as Theme's, draws no line under the back arrow and gives Log out no arrow", async () => {

@@ -1600,7 +1600,7 @@ async function openZones(el: TillApp) {
   await vi.waitFor(() => expect(dialog.loading).toBe(false));
   return dialog;
 }
-it("a wide till can open Choose zones from the bar after its opening read fails", async () => {
+it("a wide till can open Choose zones from More after its opening read fails", async () => {
   const chosen = selection(["bar"], "bar");
   const { el } = await mount(chosen, {
     getDeviceZones: vi
