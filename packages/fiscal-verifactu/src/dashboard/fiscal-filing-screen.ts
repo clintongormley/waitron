@@ -489,6 +489,9 @@ export class FiscalFilingScreen extends LitElement {
       .intro {
         margin-bottom: var(--wt-space-4);
       }
+      .first-content-read {
+        margin-top: var(--wt-space-4);
+      }
       [data-first-read-failed] + .actions {
         margin-top: var(--wt-space-3);
       }

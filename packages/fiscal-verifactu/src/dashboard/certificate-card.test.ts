@@ -317,15 +317,15 @@ describe("dashboard-aeat-certificate-card", () => {
   });
 
   it("shows shapes while waiting for the saved certificate", async () => {
-    const read = Promise.withResolvers<CertificateCardView>();
-    const mounted = mount(() => read.promise);
+    let answer!: (value: CertificateCardView) => void;
+    const mounted = mount(() => new Promise((resolve) => (answer = resolve)));
     const root = hosts.at(-1)!.querySelector("dashboard-aeat-certificate-card")!.shadowRoot!;
     try {
       await expect
         .poll(() => root.querySelector(".read-list-shapes"), { timeout: 700 })
         .not.toBeNull();
     } finally {
-      read.resolve(view(null));
+      answer(view(null));
       await mounted;
     }
     expect(root.querySelector(".read-list-shapes")).toBeNull();

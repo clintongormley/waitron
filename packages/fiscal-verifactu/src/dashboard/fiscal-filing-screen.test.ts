@@ -127,6 +127,10 @@ describe("vf-fiscal-filing-screen", () => {
       await expect
         .poll(() => screen.shadowRoot!.querySelector(".read-list-shapes"), { timeout: 700 })
         .not.toBeNull();
+      applyTokens(screen.parentElement!);
+      const shapes = screen.shadowRoot!.querySelector(".read-list-shapes")!;
+      const actions = screen.shadowRoot!.querySelector(".actions")!;
+      expect(shapes.getBoundingClientRect().top - actions.getBoundingClientRect().bottom).toBe(16);
     } finally {
       answer(overview());
       await mounted;
