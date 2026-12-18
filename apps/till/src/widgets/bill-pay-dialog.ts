@@ -1,20 +1,9 @@
 import type { PartyBill } from "../api/floor-api.js";
 import { billPayDialogStyleSheets } from "./bill-pay-dialog-styles.js";
 import { amountPay, amountPayStyles } from "./amount-pay.js";
-import {
-  otherCardEntry,
-  otherCardPay,
-  otherCardPayStyles,
-  openingMachine,
-} from "./other-card-pay.js";
-import {
-  billPayConfirmation,
-  type BillPayConfirmDetail,
-  type PayRequest,
-  type PayWay,
-} from "./bill-pay-confirmation.js";
+import { otherCardPayStyles, openingMachine } from "./other-card-pay.js";
+import { type PayRequest, type PayWay } from "./bill-pay-confirmation.js";
 import { BookingTakeOff, type KeepContext, type TakeOff } from "./booking-payments-pay.js";
-import { offersOwnReceipt } from "./pay-own-receipt.js";
 import {
   itemsField,
   itemsReceiptWarning,
@@ -25,11 +14,7 @@ import {
   reconcileItemPicks,
   type PayLine,
 } from "./items-pay.js";
-import {
-  quoteKeyOf,
-  type TablePayQuote,
-  type TablePayQuoteRequest,
-} from "../state/table-pay-quote.js";
+import { type TablePayQuote } from "../state/table-pay-quote.js";
 import type { PaymentSlipAction, PayNotice } from "./pay-equipment.js";
 import { paidContribution, partPaidScreen } from "./part-paid.js";
 import {
@@ -41,7 +26,7 @@ import {
   type PayTaken,
   type RefundNotice,
 } from "./payment-taken.js";
-import { outsideCardFields, outsideCardValues } from "./outside-card.js";
+import { outsideCardFields } from "./outside-card.js";
 import { SidewaysFoot } from "./sideways-foot.js";
 import { PanelKeysFit, compactKeys } from "./compact-keys.js";
 import {
@@ -60,7 +45,6 @@ import { PayMessages } from "./bill-pay-messages.js";
 import { showPayingGuest } from "./pay-paying-row.js";
 import type { PayInvoice } from "./pay-invoice-line.js";
 import { renderPayInvoiceChoice } from "./pay-items-invoice-line.js";
-import { ownInvoiceAt, renderOwnReceiptChoice } from "./pay-own-invoice.js";
 import { LitElement, html, nothing, type PropertyValues, type TemplateResult } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import {
@@ -96,7 +80,7 @@ import { payTipEditor, shownCardTip } from "./bill-pay-tip.js";
 import { deferredButton } from "./bill-pay-deferred.js";
 import { billPayForm, payMethodChoices } from "./bill-pay-form.js";
 import { payInput, payRadio, type PayAmountName } from "./bill-pay-input.js";
-import { payHeading, payScope } from "./bill-pay-scope.js";
+import { payHeading } from "./bill-pay-scope.js";
 import {
   payEquipmentRow,
   payNotice,
@@ -104,18 +88,7 @@ import {
   payScanView,
   type SheetView,
 } from "./pay-equipment.js";
-import {
-  cardWaitingView,
-  DemoReaderStep,
-  readerStopControl,
-  readerStopPending,
-  secondCardQuestion,
-  sentCard,
-  type BillReaderStopStatus,
-  type ReaderStopControl,
-  type SentCard,
-  type SimulationOutcome,
-} from "./card-waiting.js";
+import { DemoReaderStep, readerStopControl, type BillReaderStopStatus } from "./card-waiting.js";
 import { trackDialog } from "./track-dialog.js";
 import { nextShareLabel } from "./next-share-label.js";
 import { PEOPLE, SplitOpening, focusPayWay, splitEquallyScreen } from "./split-equally-pay.js";
@@ -133,8 +106,7 @@ import {
 } from "./bill-payments-list.js";
 import { holdsOtherPayments, shareGivenBack, shareList, shareTitle } from "./share-pay.js";
 import { paidFeedback, sharePaidScreen } from "./share-paid.js";
-import { currentLocale, fill, t } from "../i18n/t.js";
-import { codeMessage } from "../i18n/codes.js";
+import { currentLocale, t } from "../i18n/t.js";
 import type { StringKey } from "../i18n/strings.js";
 import type { CapabilityFlag } from "../layout.js";
 import type { AllocationPreview, BillBalance, OutsideCardDetails } from "../api/payments-api.js";
@@ -144,33 +116,25 @@ import type {
   TillCourse,
   TillOtherCardMachine,
 } from "../api/device-session-api.js";
-import { cashShort, moneyPlus, typedAmount, typedMoney } from "../state/bill-payment.js";
-import type { CardEntry, PayChoice, PayMethod } from "../state/bill-payment.js";
+import { cashShort, moneyPlus, typedMoney } from "../state/bill-payment.js";
 import type { DeferredOffer } from "../state/deferred-close.js";
 import type { ReopenedPaymentWay } from "../state/till-app-types.js";
 import { overpaidOf } from "../state/bill-state.js";
 import { ShareRun } from "../state/share-run.js";
-import { itemsChoiceOf, paysOnNewBill, type PayItemsInvoice } from "../state/pay-for-items.js";
-import {
-  heldForEquipment,
-  payNeedsReader,
-  payPrinterOf,
-  payRowWantsOpen,
-  readyPayReader,
-  type FixedReader,
-  type PayPrinter,
-} from "../state/pay-equipment.js";
+import { type PayItemsInvoice } from "../state/pay-for-items.js";
+import { payPrinterOf, type FixedReader, type PayPrinter } from "../state/pay-equipment.js";
 import type { CardProvider } from "./tender-pay.js";
 import { cardNotTaken, chargedOldAmount, type PayRefusal } from "./pay-refusal.js";
-import { CASH_PANEL, cashDraft, cashPay } from "./cash-pay.js";
+import { CASH_PANEL, cashDraft } from "./cash-pay.js";
 import {
   comparablePayment,
   leavePaymentDraft,
   paymentDraftScope,
   type PaymentDraft,
 } from "./bill-pay-draft.js";
-import { PayFeedback, payFieldErrors } from "./bill-pay-field-errors.js";
+import { PayFeedback } from "./bill-pay-field-errors.js";
 import type { Field, Method } from "./bill-pay-refusal-field.js";
+import { BillPayCharge } from "./bill-pay-charge.js";
 
 export type { PayRefusal } from "./pay-refusal.js";
 export type { PayLine } from "./items-pay.js";
@@ -285,9 +249,7 @@ export class TillBillPayDialog extends LitElement {
   @state() private tendered = "";
   @state() private cashTyped = false;
   #cashDue: string | null = null;
-  #cashPressed = false;
   #methodBeforeCash: Method = "cash";
-  #keyRead = false;
   @state() private cardTip = "";
   @state() private externalRef = "";
   @state() private outside: OutsideCardDetails = {};
@@ -312,7 +274,7 @@ export class TillBillPayDialog extends LitElement {
     if (!this.#feedback.shows("refusal")) return null;
     if (this.refusal !== null || !this.#opening || (this.quietEntry && !this.#beforeManual))
       return this.refusal;
-    return this.#openingQuote()?.refusal ?? null;
+    return this.#charge.openingQuote()?.refusal ?? null;
   }
   @state() private askingSecondCard = false;
   @state() private rowOpen = false;
@@ -320,10 +282,6 @@ export class TillBillPayDialog extends LitElement {
   @state() private quietEntry = false;
   @state() private quietTip = false;
   @state() private amountStep: "amount" | "amount-review" | null = null;
-  #quoteKey = "";
-  #quotedRequest: TablePayQuoteRequest | null = null;
-  #lastItemsQuote: TablePayQuote | null = null;
-  #quoteTimer?: ReturnType<typeof setTimeout>;
   @state() private scanning: false | "untracked" | "qr" = false;
   /** After a payment that leaves money owing: a handheld's sheet offers the next guest in place of
    * the form, and on a phone or a till a guest's equal share shows Paid. */
@@ -353,8 +311,6 @@ export class TillBillPayDialog extends LitElement {
   #paidStep = false;
   #receiptPrinterForTaken?: PayPrinter;
   #invoiceForTaken?: PayInvoice;
-  /** The full invoice sent with the last own receipt, null for a receipt; unset when none was sent. */
-  #sentOwnInvoice?: PayInvoice | null;
 
   #leave?: LeaveCoordinator;
   #entry?: DraftScope<PaymentDraft>;
@@ -363,7 +319,73 @@ export class TillBillPayDialog extends LitElement {
   #manual?: DraftScope<PaymentDraft>;
   #beforeManual?: PaymentDraft;
   #active = true;
-  #sent: SentCard | null = null;
+  readonly #charge = new BillPayCharge(this, {
+    active: () => this.#active,
+    backFromChild: (phase) => this.#backFromChild(phase),
+    beforeManual: () => this.#beforeManual,
+    cash: () => this.#cash,
+    cashDue: () => this.#cashDue,
+    cashFit: () => this.#cashFit,
+    cashScreen: () => this.#cashScreen,
+    changed: (field) => this.#changed(field),
+    changedDraft: () => this.#changedDraft(),
+    demoReader: () => this.#demoReader,
+    draft: (beforeManual) => this.#draft(beforeManual),
+    emit: (type, detail) => this.#emit(type, detail),
+    equipmentRow: (cardRequired) => this.#equipmentRow(cardRequired),
+    feedback: () => this.#feedback,
+    finishScan: () => this.#finishScan(),
+    focusButton: (selector) => this.#focusButton(selector),
+    held: () => this.#held(),
+    itemsOnScreen: () => this.#itemsOnScreen,
+    landscape: () => this.#landscape,
+    manual: () => this.#manual,
+    messages: () => this.#messages,
+    money: (amount) => this.#money(amount),
+    noticeList: (between) => this.#noticeList(between),
+    opening: () => this.#opening,
+    owing: () => this.#owing(),
+    quietAmount: () => this.#quietAmount(),
+    run: () => this.#run,
+    shownRefusal: () => this.#shownRefusal,
+    splitsOnScreen: () => this.#splitsOnScreen,
+    warnings: (slot) => this.#warnings(slot),
+    amountStep: () => this.amountStep,
+    askingSecondCard: () => this.askingSecondCard,
+    setAskingSecondCard: (value) => {
+      this.askingSecondCard = value;
+    },
+    cardTip: () => this.cardTip,
+    cashTyped: () => this.cashTyped,
+    setCashTyped: (value) => {
+      this.cashTyped = value;
+    },
+    chosenWay: () => this.chosenWay,
+    externalRef: () => this.externalRef,
+    setExternalRef: (value) => {
+      this.externalRef = value;
+    },
+    itemsReview: () => this.itemsReview,
+    method: () => this.method,
+    otherCardMachineId: () => this.otherCardMachineId,
+    setOtherCardMachineId: (value) => {
+      this.otherCardMachineId = value;
+    },
+    outside: () => this.outside,
+    ownReceipt: () => this.ownReceipt,
+    setOwnReceipt: (value) => {
+      this.ownReceipt = value;
+    },
+    people: () => this.people,
+    picks: () => this.picks,
+    quietEntry: () => this.quietEntry,
+    scanning: () => this.scanning,
+    tendered: () => this.tendered,
+    setTendered: (value) => {
+      this.tendered = value;
+    },
+    typedAmountValue: () => this.typedAmountValue,
+  });
   readonly #beforeClose = async (reason: LeaveReason): Promise<boolean> => {
     if (!this.isConnected || !this.#active || this.busy) return false;
     if (reason === "escape" && this.#demoReader.open) {
@@ -400,9 +422,7 @@ export class TillBillPayDialog extends LitElement {
 
   override disconnectedCallback(): void {
     this.#demoReader.clear();
-    clearTimeout(this.#quoteTimer);
-    this.#quoteKey = "";
-    this.#lastItemsQuote = null;
+    this.#charge.stopQuotes();
     this.#disposeDrafts();
     this.#leave = undefined;
     super.disconnectedCallback();
@@ -435,9 +455,9 @@ export class TillBillPayDialog extends LitElement {
     return comparablePayment(
       value,
       this.tipsEnabled,
-      this.#keyed(value.method),
+      this.#charge.keyed(value.method),
       this.sumUpConnected,
-      this.quiet && this.#tipsOnCard,
+      this.quiet && this.#charge.tipsOnCard,
     );
   }
 
@@ -509,7 +529,7 @@ export class TillBillPayDialog extends LitElement {
 
   #changedDraft(): void {
     if (lateCardRefusal(this)) this.#feedback.dismiss("late");
-    this.#retireSecondCard();
+    this.#charge.retireSecondCard();
     this.#entry?.changed();
     this.#manual?.changed();
   }
@@ -552,11 +572,14 @@ export class TillBillPayDialog extends LitElement {
       if (this.preview !== null) this.leavePayChild("confirm");
       this.#retireTender();
       if (this.#entryBaseline?.method === "cash") {
-        this.#entryBaseline = { ...this.#entryBaseline, method: this.#methods()[0] ?? "card" };
+        this.#entryBaseline = {
+          ...this.#entryBaseline,
+          method: this.#charge.methods()[0] ?? "card",
+        };
         this.#entry?.commit(this.#entryBaseline);
       }
     }
-    if (this.#beforeManual && !this.busy && !this.confirmationLocked && !this.#canKeyCard)
+    if (this.#beforeManual && !this.busy && !this.confirmationLocked && !this.#charge.canKeyCard)
       this.#retireTender();
     if (changed.has("confirmationLocked") && this.confirmationLocked && this.#tenderChild())
       this.payHistory?.retirePayChild("refund-acknowledgment");
@@ -576,10 +599,10 @@ export class TillBillPayDialog extends LitElement {
       changed.get("takesReaderCard") === true &&
       !this.takesReaderCard
     )
-      this.#retireSecondCard();
+      this.#charge.retireSecondCard();
     if (changed.has("way") || changed.has("handheld")) this.chosenWay = this.way ?? "whole";
     if (this.handheld) {
-      const offered = this.#methods();
+      const offered = this.#charge.methods();
       if (changed.has("handheld") || !offered.includes(this.method))
         this.method = offered[0] ?? "card";
     } else if (changed.has("takesCash")) this.method = this.takesCash ? "cash" : "card";
@@ -638,7 +661,7 @@ export class TillBillPayDialog extends LitElement {
     }
     if (this.#opening && this.#itemsChild() === "items" && !this.quietEntry)
       this.payHistory?.enterPayChild("items");
-    const cashQuote = this.#cashScreen ? this.#openingQuote() : null;
+    const cashQuote = this.#cashScreen ? this.#charge.openingQuote() : null;
     const cashFigure = cashQuote?.preview ?? cashQuote?.cash;
     if (cashFigure != null) this.#cashDue = cashFigure.applied;
     const wasPending = (changed.get("taken") as PayTaken | null | undefined)?.pending !== undefined;
@@ -648,7 +671,7 @@ export class TillBillPayDialog extends LitElement {
       if (this.refusal?.field === "otherCardMachineId") this.otherCardMachineId = undefined;
       // Quote again if Continue finds the cash short despite the screen's checked price.
       if (this.#cashScreen && cashShort(this.refusal) && cashQuote?.preview != null)
-        this.#quoteKey = "";
+        this.#charge.quoteKey = "";
       if ((this.#run.cardInProgress || wasPending) && cardNotTaken(this.refusal)) this.#endRun();
     }
     if (changed.has("taken") && this.taken?.settled === true)
@@ -658,7 +681,7 @@ export class TillBillPayDialog extends LitElement {
       if (!this.taken.settled)
         this.#takenWay = this.chosenWay === "items" ? asked?.choice.kind : this.chosenWay;
       this.#receiptPrinterForTaken = this.#printer() ?? undefined;
-      const sent = this.#sentOwnInvoice;
+      const sent = this.#charge.sentOwnInvoice;
       this.#invoiceForTaken = (sent === undefined ? this.savedInvoice : sent) ?? undefined;
       if (!this.handheld && wasPending && this.taken.settled && !this.showsTaken)
         this.#afterTaken = "editing";
@@ -675,16 +698,21 @@ export class TillBillPayDialog extends LitElement {
       this.#run.recorded(this.balance?.payments ?? []);
     if (changed.has("balance") && shareGivenBack(this.balance, this.#run)) this.#shareLost();
     if (changed.has("balance") && !this.#owing()) this.nextOffered = false;
-    const wanted = this.#rowWantsOpen();
+    const wanted = this.#charge.rowWantsOpen();
     // The sheet asked for under a guest's screen was not drawn: it opens as Pay shows.
     const guestLeft = this.#guestUp;
     this.#guestUp = this.guestBill !== null || this.#guestShare() !== null;
     if ((wanted && !this.#rowWanted) || (guestLeft && !this.#guestUp && this.rowOpen))
       this.openEquipmentRow();
     this.#rowWanted = wanted;
-    if (changed.has("busy") && !this.busy) [this.#sent, this.#cashPressed] = [null, false];
-    if (changed.has("readerPaymentInFlight") && this.readerPaymentInFlight && this.#sent !== null)
-      this.#sent.at = Date.now();
+    if (changed.has("busy") && !this.busy)
+      [this.#charge.sent, this.#charge.cashPressed] = [null, false];
+    if (
+      changed.has("readerPaymentInFlight") &&
+      this.readerPaymentInFlight &&
+      this.#charge.sent !== null
+    )
+      this.#charge.sent.at = Date.now();
     if (changed.has("busy") && this.busy) {
       if (this.#entryBaseline) this.#entry?.commit(this.#entryBaseline);
     }
@@ -827,123 +855,6 @@ export class TillBillPayDialog extends LitElement {
     return formatMoney(amount, currentLocale());
   }
 
-  #choice(): PayChoice {
-    switch (this.chosenWay) {
-      case "whole":
-        return { kind: "whole" };
-      case "items":
-        return itemsChoiceOf(this.lines, this.picks, this.itemsInvoice?.invoice);
-      case "contribution":
-        return { kind: "contribution", amount: typedAmount(this.typedAmountValue)! };
-      case "share":
-        return { kind: "share", shareOf: Number(this.people.trim()) };
-    }
-  }
-
-  #request(method = this.method): PayRequest {
-    const choice = this.#choice();
-    if (method === "cash")
-      return { choice, pay: { method: "cash", tendered: typedAmount(this.tendered)! } };
-    const tip = this.tipsEnabled ? typedAmount(this.cardTip) : null;
-    const pay: PayMethod = tip === null ? { method: "card" } : { method: "card", addedTip: tip };
-    if (!this.#keyed(method)) return { choice, pay, card: { entry: "reader" } };
-    const ref = this.externalRef.trim();
-    return {
-      choice,
-      pay,
-      card: {
-        entry: "manual",
-        ...(ref === "" ? {} : { externalRef: ref }),
-        ...outsideCardValues(this.outside, this.sumUpConnected),
-      },
-    };
-  }
-
-  #keyed(method: Method): boolean {
-    return method === "manual" || (!this.handheld && this.cardReader === "none");
-  }
-
-  get #canKeyCard(): boolean {
-    return this.takesManualCard || (!this.handheld && this.cardReader === "none");
-  }
-
-  get #readerCard(): boolean {
-    return this.handheld ? this.takesReaderCard : this.cardReader !== "none";
-  }
-
-  get #tipsOnCard(): boolean {
-    return this.tipsEnabled && (this.#readerCard || this.#canKeyCard);
-  }
-
-  #methods(): Method[] {
-    return [
-      ...(this.takesReaderCard ? (["card"] as const) : []),
-      ...(this.takesCash ? (["cash"] as const) : []),
-      ...(this.takesManualCard ? (["manual"] as const) : []),
-    ];
-  }
-
-  #canAsk(): boolean {
-    if (
-      (this.chosenWay === "whole" || (this.quiet && this.chosenWay === "contribution")) &&
-      !this.#owing()
-    )
-      return false;
-    if (this.chosenWay === "share" && this.#splitsOnScreen && !PEOPLE.test(this.people.trim()))
-      return false;
-    return !this.handheld || this.#methods().length > 0;
-  }
-
-  /** Pay with the device sheet names, when the payment is taken, the reader the sheet shows, and
-   * sends no card on the reader while it shows none ready; a till's other Pay names no reader, so
-   * the box charges the reader the till holds. */
-  get #namesShownReader(): boolean {
-    return this.handheld || this.quiet;
-  }
-
-  #cardOnReader(method: Method): boolean {
-    return method === "card" && !this.#keyed(method);
-  }
-
-  #readyReader(): FixedReader | null {
-    return readyPayReader(this.equipment, this.fixedReader);
-  }
-
-  /** A locked confirmation resends the original request, its reader included, so no equipment
-   * holds it. */
-  #heldForEquipment(onReader: boolean): boolean {
-    if (this.confirmationLocked) return false;
-    // A till's card on the reader stays pressable without a ready reader, so that pressing it can
-    // open the sheet and say why (`#lacksShownReader`).
-    return this.handheld ? heldForEquipment(onReader, this) : this.equipmentBusy;
-  }
-
-  #lacksShownReader(onReader: boolean): boolean {
-    if (!this.quiet || this.handheld || this.confirmationLocked) return false;
-    if (!heldForEquipment(onReader, this)) return false;
-    this.#emit("bill-pay-reader-missing");
-    return true;
-  }
-
-  /** Pay's device sheet opens by itself only while Charge waits for a reader; a printer problem
-   * marks its button instead. */
-  #rowWantsOpen(): boolean {
-    if (!this.handheld || this.autoPicking) return false;
-    if (this.#opening) return payNeedsReader(this);
-    return payRowWantsOpen(this.equipment, this.fixedReader);
-  }
-
-  #ownErrors(method = this.method): Map<Field, string> {
-    return payFieldErrors(method, {
-      way: this.chosenWay,
-      picked: this.picks.size,
-      amount: this.typedAmountValue,
-      people: this.people,
-      tendered: this.tendered,
-      cardTip: this.tipsEnabled ? this.cardTip : "",
-    });
-  }
-
   #changed(field: Field): void {
     if (this.amountStep === null && (field === "amount" || field === "people" || field === "lines"))
       this.ownReceipt = null;
@@ -954,25 +865,6 @@ export class TillBillPayDialog extends LitElement {
     this.dispatchEvent(new CustomEvent(type, { detail, bubbles: true, composed: true }));
   }
 
-  async #continue(): Promise<void> {
-    if (!this.isConnected || !this.#active || this.busy || !this.#canAsk()) return;
-    const onReader = this.#cardOnReader(this.method);
-    if (this.#beforeManual && !this.#manualCard()) return;
-    if (this.#heldForEquipment(onReader) || this.#lacksShownReader(onReader)) return;
-    this.#feedback.press("refusal", "late");
-    if (this.#ownErrors().size > 0) {
-      await this.#feedback.focus(this.shadowRoot!);
-      return;
-    }
-    if (this.method !== "cash" && !this.confirmationLocked && cardInProgress(this.balance)) {
-      this.askingSecondCard = true;
-      this.payHistory?.enterPayChild("second-card");
-      await this.#focusButton("[data-pay-card-ask-take]");
-      return;
-    }
-    this.#send();
-  }
-
   async #focusButton(selector: string, child = "wt-button"): Promise<void> {
     await this.updateComplete;
     const host = this.shadowRoot!.querySelector<LitElement>(selector);
@@ -980,29 +872,6 @@ export class TillBillPayDialog extends LitElement {
     const button = host?.shadowRoot?.querySelector<LitElement>(child) ?? host;
     await button?.updateComplete;
     button?.shadowRoot?.querySelector("button")?.focus();
-  }
-
-  #retireSecondCard(): void {
-    if (!this.askingSecondCard) return;
-    this.shadowRoot?.querySelector("till-device-sheet")?.hide();
-    this.askingSecondCard = false;
-    this.payHistory?.retirePayChild("second-card");
-    if (this.scanning === "qr") this.#finishScan();
-  }
-
-  #send(): void {
-    const secondReader = this.askingSecondCard && this.#splitsOnScreen && this.method === "card";
-    this.#retireSecondCard();
-    if (secondReader && this.#lacksShownReader(true)) return;
-    this.#cashPressed = this.#opening && this.#cashTakes();
-    if (this.#opening && (!this.quietEntry || this.#cashPressed || this.#beforeManual)) {
-      const quote = this.#openingQuote();
-      const manualCard = this.#beforeManual ? this.#manualCard() : undefined;
-      if (quote?.preview != null && (!this.#beforeManual || manualCard))
-        void this.#take(quote.request.asked, quote.preview, quote, manualCard);
-      return;
-    }
-    this.#emit("bill-pay-preview", this.#request());
   }
 
   get #widePending(): boolean {
@@ -1032,94 +901,13 @@ export class TillBillPayDialog extends LitElement {
     return this.quietEntry && this.method === "cash";
   }
 
-  /** One press checks and takes the cash shown, unless a newly needed own-receipt question needs
-   * the window first. */
-  #cashTakes(): boolean {
-    const shown = this.#cashScreen ? this.#openingQuote()?.preview : null;
-    if (shown == null) return false;
-    return !(this.#ownReceiptAsked(shown) && this.ownReceipt === null);
-  }
-
-  #quoteRequest(): TablePayQuoteRequest | null {
-    if (this.amountStep === "amount") return null;
-    const standalone = this.#beforeManual !== undefined;
-    const reader = this.#readerCard;
-    const manualTip = this.#canKeyCard && this.tipsEnabled && typedAmount(this.cardTip) !== null;
-    const itemsWithoutReader = this.#itemsOnScreen && !reader && !standalone && !manualTip;
-    const manual =
-      standalone || (!reader && this.#canKeyCard && (!itemsWithoutReader || !this.takesCash));
-    const method = this.#cashScreen ? "cash" : "card";
-    const errors = this.#ownErrors(method);
-    const invalidTip = errors.delete("cardTip");
-    const card = method === "card" && (manual || reader) && !invalidTip;
-    if (
-      !this.quoteContext ||
-      // The Cash screen's press waits on its read, so a balance not yet read does not hold it back.
-      (method === "cash" ? this.balance !== null && !this.#owing() : !this.#owing()) ||
-      errors.size > 0 ||
-      (!card && !this.takesCash) ||
-      (this.chosenWay === "items" && this.itemsBarred !== null)
-    )
-      return null;
-    const asked: PayRequest =
-      itemsWithoutReader && method === "card"
-        ? { choice: this.#choice(), pay: { method: "card" } }
-        : standalone || (manual && method === "card")
-          ? { ...this.#request("manual"), card: { entry: "manual" } as const }
-          : this.#request(method);
-    return { context: this.quoteContext, asked, card, cash: this.takesCash };
-  }
-
-  #openingQuote(request = this.#quoteRequest()): TablePayQuote | null {
-    const quote = this.checkedQuote;
-    return quote !== null &&
-      request !== null &&
-      quote.request === this.#quotedRequest &&
-      this.#quoteKey === JSON.stringify(request)
-      ? quote
-      : null;
-  }
-
-  #receiptQuote(): AllocationPreview | null {
-    return this.preview ?? (this.quietEntry ? null : this.#quoteForChoice());
-  }
-
-  #quoteForChoice(): AllocationPreview | null {
-    const quote = this.checkedQuote;
-    return quote?.request.context === this.quoteContext &&
-      JSON.stringify(quote.request.asked.choice) === JSON.stringify(this.#choice())
-      ? (quote.preview ?? quote.cash)
-      : null;
-  }
-
   override updated(): void {
     this.#shownPaying = showPayingGuest(
       this.shadowRoot!,
       this.#shownPaying,
       this.#landscape.matches,
     );
-    const picking = this.chosenWay === "items" && this.picks.size > 0;
-    if (!picking || this.#lastItemsQuote?.request.context !== this.quoteContext)
-      this.#lastItemsQuote = null;
-    if (this.busy || !this.#opening) return;
-    const request = this.#quoteRequest();
-    const quote = this.#openingQuote(request);
-    if (picking && quote !== null) {
-      if (quote.preview !== null || quote.cash !== null) this.#lastItemsQuote = quote;
-      else if (this.itemsReview && quote.refusal !== null) this.#lastItemsQuote = null;
-    }
-    const key = quoteKeyOf(request);
-    if (this.#quoteKey === key) return;
-    clearTimeout(this.#quoteTimer);
-    const wait = (this.#cashScreen ? this.#keyRead : this.#quoteKey !== "") ? 150 : 0;
-    this.#keyRead = false;
-    this.#quoteKey = key;
-    this.#quotedRequest = request;
-    if (request !== null)
-      this.#quoteTimer = setTimeout(() => {
-        if (this.busy) this.#quoteKey = "";
-        else this.#emit("bill-pay-quote", request);
-      }, wait);
+    this.#charge.updateQuote();
   }
 
   override render() {
@@ -1128,7 +916,7 @@ export class TillBillPayDialog extends LitElement {
       : (this.#demoReader.render() ??
         this.#splitScreen() ??
         this.#paidScreen() ??
-        this.#cardWaiting());
+        this.#charge.cardWaiting());
     const share = moving === null ? this.#guestShare() : null;
     const whole = moving === null && !this.paymentsOnly ? this.guestBill : null;
     const guest = share ? guestShareView(this.guestFacts!, this.balance) : whole;
@@ -1136,7 +924,7 @@ export class TillBillPayDialog extends LitElement {
     const opening =
       this.#opening ||
       panel !== null ||
-      (this.busy && (this.#cashPressed || (this.#beforeManual && !this.confirmationLocked)));
+      (this.busy && (this.#charge.cashPressed || (this.#beforeManual && !this.confirmationLocked)));
     const view = opening
       ? undefined
       : this.showsRefundAcknowledgment
@@ -1169,7 +957,7 @@ export class TillBillPayDialog extends LitElement {
           ? this.#quietPay()
           : html` <div class="body">
                 ${payCreditNotice(this.credited)} ${view.body}
-                ${readerStopControl(this.#stopControl())}
+                ${readerStopControl(this.#charge.stopControl())}
               </div>
               ${view.actions} ${this.#warnings("footer")}`)
       }
@@ -1178,7 +966,7 @@ export class TillBillPayDialog extends LitElement {
 
   get #tipByCard(): boolean {
     // The box refuses a hand-keyed card from a device whose profile does not take one.
-    return this.tipsEnabled && (this.#readerCard || this.takesManualCard);
+    return this.tipsEnabled && (this.#charge.readerCard || this.takesManualCard);
   }
 
   #guestPanel(view: GuestBillView, share: GuestShare | null): TemplateResult {
@@ -1234,7 +1022,7 @@ export class TillBillPayDialog extends LitElement {
     const on = this.#guests.tippedOn;
     if (on === null || !this.#paysOn(on) || this.#cashScreen) return;
     if (!this.#opening || this.splitShown !== null || this.busy) return;
-    if (!this.#guests.repriced(this.#quoteForChoice()?.applied)) return;
+    if (!this.#guests.repriced(this.#charge.quoteForChoice()?.applied)) return;
     this.#retireTender();
     this.#dropTip(false);
     this.#askGuest();
@@ -1258,17 +1046,7 @@ export class TillBillPayDialog extends LitElement {
   }
 
   #shareAmount(): string | null {
-    return this.#quoteForChoice()?.applied ?? this.#quietAmount();
-  }
-
-  #secondCard() {
-    return secondCardQuestion(
-      this.busy,
-      () => this.#backFromChild("second-card"),
-      () => {
-        if (this.isConnected && this.#active && !this.busy && this.askingSecondCard) this.#send();
-      },
-    );
+    return this.#charge.quoteForChoice()?.applied ?? this.#quietAmount();
   }
 
   #quietPay(): TemplateResult {
@@ -1277,13 +1055,13 @@ export class TillBillPayDialog extends LitElement {
     if (this.askingSecondCard)
       return secondCardPay(
         this,
-        this.#openingQuote()?.preview?.charged,
+        this.#charge.openingQuote()?.preview?.charged,
         devices(),
         this.#payments(),
-        this.#secondCard(),
+        this.#charge.secondCard(),
         () => this.#requestClose(),
         () => {
-          this.#retireSecondCard();
+          this.#charge.retireSecondCard();
           this.#quietMethod("cash");
         },
       );
@@ -1296,33 +1074,33 @@ export class TillBillPayDialog extends LitElement {
         take: this.takeOff,
         keep: this.keep,
       });
-    if (this.#cashScreen) return this.#cashPay();
-    if (this.#beforeManual) return this.#otherCardPay();
+    if (this.#cashScreen) return this.#charge.cashPay();
+    if (this.#beforeManual) return this.#charge.otherCardPay();
     if (this.amountStep === "amount") return this.#amountPay();
     const reviewingAmount = this.amountStep === "amount-review";
-    const request = this.#quoteRequest();
-    const quote = this.#openingQuote(request);
+    const request = this.#charge.quoteRequest();
+    const quote = this.#charge.openingQuote(request);
     const { preview: checked, cash: cashChecked } = quote ?? {};
     const items = this.chosenWay === "items";
     const emptyItems = items && this.picks.size === 0;
     const reviewItems = this.#itemsOnScreen && this.itemsReview && !emptyItems;
-    const partItems = reviewItems && this.#choice().kind === "items";
+    const partItems = reviewItems && this.#charge.choice().kind === "items";
     const itemsUnpriced = items && checked == null && cashChecked == null;
-    const receipt = this.#receiptQuote();
-    const ownReceipt = receipt !== null && this.#ownReceiptAsked(receipt);
+    const receipt = this.#charge.receiptQuote();
+    const ownReceipt = receipt !== null && this.#charge.ownReceiptAsked(receipt);
     // A previous price is display only. Charge and Cash still need the current quote.
     const previous =
       (!partItems || quote?.refusal == null) &&
       itemsUnpriced &&
       request !== null &&
-      this.#lastItemsQuote?.request.context === request.context
-        ? this.#lastItemsQuote
+      this.#charge.lastItemsQuote?.request.context === request.context
+        ? this.#charge.lastItemsQuote
         : null;
     const shownCard = checked ?? previous?.preview;
     const shownCash = cashChecked ?? previous?.cash;
     const base = shownCard?.applied ?? shownCash?.applied ?? this.#quietAmount();
-    const card = this.#readerCard;
-    const tip = shownCardTip(this.#tipsOnCard, shownCard?.tip, this.cardTip);
+    const card = this.#charge.readerCard;
+    const tip = shownCardTip(this.#charge.tipsOnCard, shownCard?.tip, this.cardTip);
     const includingTip = (value: string) =>
       this.#money(tip === null ? value : moneyPlus(value, tip));
     const amount =
@@ -1331,14 +1109,14 @@ export class TillBillPayDialog extends LitElement {
         : base === null
           ? ""
           : includingTip(base);
-    const checks = this.#ownErrors("card");
+    const checks = this.#charge.ownErrors("card");
     if (!this.quietTip) checks.delete("cardTip");
     const checkEntry =
       !this.#feedback.attempted && this.#owing() && (checks.has("amount") || checks.has("cardTip"));
     const checkCash = checkEntry && checks.has("amount");
     const own = this.#feedback.visible(checks);
     const errors = this.#messages.fieldErrors(own);
-    const manual = this.#canKeyCard;
+    const manual = this.#charge.canKeyCard;
     const sharePay = this.#sharePay;
     const pendingFirst = !sharePay && cardInProgress(this.balance);
     const reviewQuote = partItems ? (checked ?? cashChecked ?? undefined) : undefined;
@@ -1357,7 +1135,7 @@ export class TillBillPayDialog extends LitElement {
     });
     const line = html`${this.#warnings("message")}${this.#footLine(feedback)}`;
     const review = () => {
-      if (this.busy || this.#openingQuote() !== quote || !quoted) return;
+      if (this.busy || this.#charge.openingQuote() !== quote || !quoted) return;
       this.itemsReview = true;
       this.payHistory?.enterPayChild("items-review");
       this.quietTip = false;
@@ -1412,7 +1190,7 @@ export class TillBillPayDialog extends LitElement {
       amount: emptyItems ? this.#money("0.00") : reviewItems ? amount || undefined : amount,
       amountMuted: emptyItems || previous !== null,
       breakdown: quietTipBreakdown({
-        showTip: this.#tipsOnCard && (base !== null || items),
+        showTip: this.#charge.tipsOnCard && (base !== null || items),
         amount: base === null ? "" : this.#money(base),
         wording: partItems
           ? "bill_pay.items_breakdown"
@@ -1472,7 +1250,7 @@ export class TillBillPayDialog extends LitElement {
       ${sharePay || (ownReceipt && this.ownReceipt && this.ownInvoice) ? nothing : this.#invoiceLine(partItems ? receipt : null)}
       ${reviewItems || reviewingAmount ? nothing : this.#wayFields(errors, itemsUnpriced)}
       ${receipt === null || partItems ? nothing : itemsReceiptWarning(receipt, this)}
-      ${ownReceipt ? this.#ownReceiptChoice(receipt.applied, this.receiptLanguage) : nothing}
+      ${ownReceipt ? this.#charge.ownReceiptChoice(receipt.applied, this.receiptLanguage) : nothing}
       ${this.#deferred()}
       ${pendingFirst ? nothing : sharePay && !holdsOtherPayments(this.balance, this.#run) ? pendingRows(this) : this.#payments()}
       ${!this.takesCash && (card || manual) ? html`<p class="muted cash-at-till">${t("tender.cash_at_till")}</p>` : nothing}
@@ -1485,11 +1263,11 @@ export class TillBillPayDialog extends LitElement {
               retry: this.#shownRefusal?.code === "declined",
               disabled:
                 (!checkEntry && checked == null) ||
-                this.#heldForEquipment(this.#cardOnReader("card")),
+                this.#charge.heldForEquipment(this.#charge.cardOnReader("card")),
               run: () => {
                 if (checkEntry) return this.#feedback.refuse(this.renderRoot);
                 this.method = "card";
-                void this.#continue();
+                void this.#charge.continue();
               },
             },
         cash: !this.takesCash
@@ -1506,7 +1284,7 @@ export class TillBillPayDialog extends LitElement {
               primary: !card && this.takesManualCard,
               disabled:
                 own.size > 0 ||
-                !this.#canAsk() ||
+                !this.#charge.canAsk() ||
                 (reviewItems && !quoted) ||
                 (this.ownReceiptOffered && this.chosenWay !== "whole" && receipt === null),
               run: () =>
@@ -1595,7 +1373,9 @@ export class TillBillPayDialog extends LitElement {
   }
 
   get #sharePay(): boolean {
-    return this.#splitsOnScreen && this.chosenWay === "share" && !this.shareWays && this.#canAsk();
+    return (
+      this.#splitsOnScreen && this.chosenWay === "share" && !this.shareWays && this.#charge.canAsk()
+    );
   }
 
   #openSplit(): void {
@@ -1716,12 +1496,12 @@ export class TillBillPayDialog extends LitElement {
   }
 
   #quietMethod(method: "cash" | "manual"): void {
-    const receipt = this.#receiptQuote();
-    if (this.ownReceipt === null && receipt !== null && this.#ownReceiptAsked(receipt))
+    const receipt = this.#charge.receiptQuote();
+    if (this.ownReceipt === null && receipt !== null && this.#charge.ownReceiptAsked(receipt))
       this.ownReceipt = false;
     if (method === "cash") {
       // Before cash is chosen, To pay is the card's figure without its tip.
-      const quote = this.#openingQuote();
+      const quote = this.#charge.openingQuote();
       this.#cashDue = (quote?.preview ?? quote?.cash)?.applied ?? null;
       this.tendered = "";
       this.cashTyped = false;
@@ -1906,102 +1686,12 @@ export class TillBillPayDialog extends LitElement {
     ];
   }
 
-  #cashPay(): TemplateResult {
-    const quote = this.#openingQuote();
-    const short = cashShort(quote?.refusal);
-    const failed = quote !== null && quote.preview === null && !short;
-    const ready =
-      (quote !== null || this.#ownErrors().has("tendered")) &&
-      this.takesCash &&
-      !this.#heldForEquipment(false);
-    const errors = this.#messages.fieldErrors(new Map());
-    const read = (value: string, typed: boolean) => {
-      if (
-        !this.isConnected ||
-        !this.#active ||
-        this.busy ||
-        (value === this.tendered && typed === this.cashTyped && !failed)
-      )
-        return;
-      if (failed) this.#quoteKey = "";
-      this.tendered = value;
-      this.cashTyped = typed;
-      this.#cash?.changed();
-      this.#keyRead = typed;
-      // A changed request drops the read still out; the same request keeps it.
-      if (this.#quoteKey !== quoteKeyOf(this.#quoteRequest())) this.#emit("bill-pay-quote-stale");
-      this.#feedback.dismiss("refusal");
-      this.#changedDraft();
-      this.#changed("tendered");
-    };
-    const shown = {
-      refusal: this.#messages.cash(),
-      warnings: this.#warnings("message"),
-      notices: this.#noticeList([
-        this.#held(),
-        quote?.preview ? itemsReceiptWarning(quote.preview, this) : nothing,
-      ]),
-    };
-    return cashPay({
-      billName: this.billName,
-      due: this.#cashDue ?? this.#quietAmount(),
-      tendered: this.tendered,
-      typed: this.cashTyped,
-      change: quote?.preview?.change ?? null,
-      error: errors.get("tendered") ?? "",
-      short,
-      feedback: this.#feedback,
-      root: this.renderRoot,
-      ...shown,
-      compactKeys: this.#cashFit.compactKeys,
-      crowded: this.#cashFit.crowded,
-      recovery: recoveryLink(this.#shownRefusal),
-      busy: this.busy,
-      ready,
-      back: () => this.#backFromChild("cash"),
-      choose: (amount) => read(amount, false),
-      type: (value) => read(value, true),
-      proceed: () => void this.#continue(),
-    });
-  }
-
-  #stopControl(): ReaderStopControl | undefined {
-    return this.readerStop === null
-      ? undefined
-      : {
-          status: this.readerStop,
-          refusal: this.readerStopRefusal ?? undefined,
-          request: () => this.dispatchEvent(new CustomEvent("bill-pay-stop")),
-        };
-  }
-
-  #cardWaiting(): TemplateResult | null {
-    if (
-      !this.busy ||
-      !this.readerPaymentInFlight ||
-      this.confirmationLocked ||
-      this.#sent === null ||
-      this.showsRefundAcknowledgment ||
-      this.scanning
-    )
-      return null;
-    const guest = this.chosenWay === "share" ? shareTitle(this.#run, Number(this.people)) : "";
-    return cardWaitingView(this.#sent, {
-      checking: this.checkingReader,
-      heading: t(`bill_pay.way_${this.chosenWay}`),
-      subtitle: [this.billName, guest].filter(Boolean).join(" · "),
-      notice: this.notice,
-      stop: this.#stopControl(),
-      credited: this.credited,
-    });
-  }
-
   #body(): SheetView {
     const step = this.nextOffered
       ? this.#nextActions()
       : this.asked === null || this.preview === null
         ? this.#form()
-        : this.#confirmStep(this.asked, this.preview);
+        : this.#charge.confirmStep(this.asked, this.preview);
     return paymentResult(this, this.#takenWay, this.#payments(), step, this.nextOffered);
   }
 
@@ -2046,20 +1736,6 @@ export class TillBillPayDialog extends LitElement {
     });
   }
 
-  #scope(): string {
-    return payScope({
-      way: this.chosenWay,
-      balance: this.balance,
-      asked: this.asked,
-      preview: this.preview,
-      lines: this.lines,
-      picks: this.picks,
-      amount: this.typedAmountValue,
-      people: this.people,
-      money: (value) => this.#money(value),
-    });
-  }
-
   #radio(
     name: string,
     value: string,
@@ -2093,7 +1769,7 @@ export class TillBillPayDialog extends LitElement {
 
   #tenderAmount(): PayAmountName | null {
     if (this.#opening && !this.quietEntry) return this.quietTip ? "cardTip" : null;
-    if (this.handheld && this.#methods().length === 0) return null;
+    if (this.handheld && this.#charge.methods().length === 0) return null;
     if (this.method === "cash") return "tendered";
     return this.tipsEnabled ? "cardTip" : null;
   }
@@ -2130,19 +1806,19 @@ export class TillBillPayDialog extends LitElement {
   }
 
   #form(): SheetView {
-    const own = this.#feedback.visible(this.#ownErrors());
+    const own = this.#feedback.visible(this.#charge.ownErrors());
     const errors = this.#messages.fieldErrors(own);
-    const methods = this.#methods();
+    const methods = this.#charge.methods();
     const offered = !this.handheld || methods.length > 0;
     return billPayForm({
       busy: this.busy,
       balanceUnread: this.balance === null,
       itemsBarred: this.itemsBarred,
-      scope: this.#scope(),
+      scope: this.#charge.scope(),
       deferred: this.#deferred(),
       wayFields: this.#wayFields(errors),
       methodFields: this.#methodFields(errors, methods, offered),
-      secondCard: this.askingSecondCard ? this.#secondCard() : nothing,
+      secondCard: this.askingSecondCard ? this.#charge.secondCard() : nothing,
       notice: methods.length === 0 ? payNotice(this.notice) : nothing,
       recovery: recoveryLink(this.#shownRefusal),
       bottom: this.#messages.entryFeedback(offered, this.tipsEnabled) || this.#late,
@@ -2150,8 +1826,8 @@ export class TillBillPayDialog extends LitElement {
         this.busy ||
         own.size > 0 ||
         this.askingSecondCard ||
-        !this.#canAsk() ||
-        this.#heldForEquipment(this.#cardOnReader(this.method)),
+        !this.#charge.canAsk() ||
+        this.#charge.heldForEquipment(this.#charge.cardOnReader(this.method)),
       wayRadio: (way, label, disabled, reason) => {
         const pick = () => {
           if (way !== this.chosenWay) this.#run.end();
@@ -2164,7 +1840,7 @@ export class TillBillPayDialog extends LitElement {
         if (this.#splitsOnScreen && this.chosenWay === "share") this.#openSplit();
       },
       close: () => this.#requestClose(),
-      proceed: () => void this.#continue(),
+      proceed: () => void this.#charge.continue(),
     });
   }
 
@@ -2253,7 +1929,7 @@ export class TillBillPayDialog extends LitElement {
           },
         )
       : html`${this.tipsEnabled ? this.#cardTipField(errors) : nothing}
-        ${this.#keyed(this.method) ? this.#manualCardFields() : nothing}`;
+        ${this.#charge.keyed(this.method) ? this.#manualCardFields() : nothing}`;
   }
 
   #quietTipEditor(errors: ReadonlyMap<Field, string>): TemplateResult {
@@ -2303,67 +1979,6 @@ export class TillBillPayDialog extends LitElement {
     } else this.scanning = false;
   }
 
-  #manualCard(): Extract<CardEntry, { entry: "manual" }> | undefined {
-    const entry = otherCardEntry(
-      this.otherCardMachines,
-      this.otherCardMachineId,
-      this.externalRef,
-      this.sumUpConnected,
-    );
-    return entry && { entry: "manual", ...entry };
-  }
-
-  #otherCardPay(): TemplateResult {
-    const quote = this.#openingQuote();
-    const preview = quote?.preview ?? this.preview;
-    const shown = preview ?? this.#quoteForChoice();
-    const refused = this.#shownRefusal?.field === "otherCardMachineId";
-    const receiptIncomplete =
-      preview !== null && this.#ownReceiptAsked(preview) && this.ownReceipt === null;
-    return otherCardPay({
-      billName: this.billName,
-      amount: shown?.charged == null ? "" : this.#money(shown.charged),
-      breakdown:
-        shown && shown.tip !== "0.00"
-          ? fill(t("bill_pay.quiet_breakdown"), {
-              amount: this.#money(shown.applied),
-              tip: this.#money(shown.tip),
-            })
-          : "",
-      machines: this.otherCardMachines,
-      machineId: this.otherCardMachineId,
-      sumUpConnected: this.sumUpConnected,
-      reference: this.externalRef,
-      refused,
-      feedback: refused
-        ? ""
-        : this.#messages.bottom() ||
-          (receiptIncomplete ? codeMessage("bill.allocation_changed") : ""),
-      recovery: recoveryLink(this.#shownRefusal),
-      notice: this.notice,
-      capture: payCaptureWarning(this.itemCapture ?? this.balance?.captureWarning, "message"),
-      busy: this.busy,
-      ready: preview !== null && this.#manualCard() !== undefined && !receiptIncomplete,
-      row: this.#landscape.matches,
-      back: () => this.#backFromChild("other-card"),
-      decline: () => {
-        if (this.busy) return;
-        this.#manual?.commit(this.#draft(false));
-        this.#backFromChild("other-card");
-      },
-      record: () => void this.#continue(),
-      choose: (id) => {
-        this.otherCardMachineId = id;
-        this.#feedback.dismiss("refusal");
-        this.#changedDraft();
-      },
-      type: (reference) => {
-        this.externalRef = reference;
-        this.#changedDraft();
-      },
-    });
-  }
-
   #manualCardFields(): TemplateResult {
     return html`${this.#input(
       "externalRef",
@@ -2382,114 +1997,10 @@ export class TillBillPayDialog extends LitElement {
     )}`;
   }
 
-  async #take(
-    asked: PayRequest,
-    preview: AllocationPreview,
-    quote?: TablePayQuote,
-    manualCard?: BillPayConfirmDetail["manualCard"],
-    simulationOutcome?: SimulationOutcome,
-  ): Promise<void> {
-    if (!this.isConnected || !this.#active || this.busy) return;
-    const onReader = asked.card?.entry === "reader";
-    if (this.#heldForEquipment(onReader) || this.#lacksShownReader(onReader)) return;
-    if (this.#beforeManual && this.#ownReceiptAsked(preview) && this.ownReceipt === null) return;
-    if (
-      onReader &&
-      this.cardReader === "simulator" &&
-      !this.confirmationLocked &&
-      simulationOutcome === undefined
-    ) {
-      const guest = this.chosenWay === "share" ? shareTitle(this.#run, Number(this.people)) : "";
-      this.#demoReader.show({
-        heading: t(`bill_pay.way_${this.chosenWay}`),
-        subtitle: [this.billName, guest].filter(Boolean).join(" · "),
-        amount: preview.charged!,
-        returnFocus: "[data-quiet-pay-card], [data-pay-confirm]",
-        choose: (outcome) => {
-          if (this.cardReader === "simulator" && !this.confirmationLocked)
-            void this.#take(asked, preview, quote, manualCard, outcome);
-        },
-      });
-      return;
-    }
-    this.#feedback.dismiss("refusal");
-    const reader =
-      this.#namesShownReader && onReader && !this.confirmationLocked ? this.#readyReader() : null;
-    this.#sent =
-      reader && simulationOutcome === undefined ? sentCard(reader, preview.charged!) : null;
-    const ownReceipt = this.#ownReceiptAsked(preview) && this.ownReceipt === true;
-    const own = ownInvoiceAt(this, preview.applied);
-    const ownLine = own === null ? this.savedInvoice : own.line;
-    if (!this.confirmationLocked) this.#sentOwnInvoice = ownReceipt ? ownLine : undefined;
-    this.#run.sending(
-      asked.choice.kind === "share" ? asked.choice.shareOf : null,
-      preview.applied,
-      asked.pay.method,
-      preview.tip,
-      this.confirmationLocked ? null : ownReceipt,
-      this.#sentOwnInvoice ?? null,
-    );
-    this.#emit("bill-pay-confirm", {
-      ...(simulationOutcome === undefined ? {} : { simulationOutcome }),
-      ...(quote === undefined ? {} : { quote }),
-      ...(manualCard === undefined ? {} : { manualCard }),
-      ...(reader?.id === undefined ? {} : { readerId: reader.id }),
-      ...(ownReceipt ? { ownReceipt: true as const } : {}),
-      ...(ownReceipt && own?.invoice ? { invoice: own.invoice } : {}),
-    } satisfies BillPayConfirmDetail);
-  }
-
-  #ownReceiptAsked(preview: AllocationPreview): boolean {
-    return (
-      offersOwnReceipt(this, preview.applied) &&
-      !paysOnNewBill(preview) &&
-      (this.asked?.choice.kind ?? this.#choice().kind) !== "whole"
-    );
-  }
-
-  #ownReceiptChoice(applied: string, receiptLanguage: string | null) {
-    return renderOwnReceiptChoice(
-      this,
-      { answer: this.ownReceipt, applied, receiptLanguage, switched: this.amountStep !== null },
-      (separate) => {
-        if (!this.isConnected || !this.#active || this.busy) return false;
-        this.ownReceipt = separate;
-        this.#changedDraft();
-        return true;
-      },
-      (name, receiptAllowed) => this.#emit(name, { receiptAllowed }),
-    );
-  }
-
   #invoiceLine(receipt: AllocationPreview | null) {
-    const items = this.chosenWay === "items" && this.#choice().kind !== "whole";
+    const items = this.chosenWay === "items" && this.#charge.choice().kind !== "whole";
     const warning = receipt === null ? nothing : itemsReceiptWarning(receipt, this);
     return renderPayInvoiceChoice(items, this, warning, (name) => this.#emit(name));
-  }
-
-  #confirmStep(asked: PayRequest, preview: AllocationPreview): SheetView {
-    const cash = asked.pay.method === "cash" ? asked.pay : null;
-    const ownReceiptAsked = this.#ownReceiptAsked(preview);
-    const onReader = asked.card?.entry === "reader";
-    const reader = this.handheld && onReader ? this.#readyReader() : null;
-    const waitsForCard = onReader && !this.checkingReader && this.cardReader !== "simulator";
-    return billPayConfirmation({ ...asked, machineName: this.sentMachineName }, preview, cash, {
-      scope: this.#scope(),
-      warning: itemsReceiptWarning(preview, this),
-      equipment: this.#equipmentRow(onReader),
-      receipt: ownReceiptAsked ? this.#ownReceiptChoice(preview.applied, null) : nothing,
-      recovery: recoveryLink(this.#shownRefusal),
-      bottom: this.#messages.confirmation(onReader && this.chosenWay === "items"),
-      readerName: reader?.name,
-      collecting: this.busy && waitsForCard && !readerStopPending(this.readerStop),
-      showTip: this.tipsEnabled && cash === null,
-      busy: this.busy,
-      disabled: this.busy || this.#heldForEquipment(onReader),
-      confirmationLocked: this.confirmationLocked,
-      declined: this.#shownRefusal?.code === "declined",
-      back: () => this.#backFromChild("confirm"),
-      take: () => void this.#take(asked, preview),
-    });
   }
 }
 
