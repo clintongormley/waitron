@@ -280,6 +280,17 @@ describe("A669 candidate sets", () => {
         offeredBefore: true,
       })),
     );
+    await v.db
+      .update(workingOrderLines)
+      .set({ unitName: { en: "kg" }, soldInEach: false })
+      .where(eq(workingOrderLines.id, child.id));
+    const measured = expect.objectContaining({ name: child.name, unitName: { en: "kg" } });
+    for (const dishes of [
+      (await view(p.partyId)).dishes,
+      await inTx(v, (tx) => readArrivingAllergyDishes(tx, p.tabId)),
+    ]) {
+      expect.soft(dishes.flatMap((dish) => dish.extras)).toContainEqual(measured);
+    }
     await expect(
       view(p.partyId, { kind: "lines", orderId: p.tabId, lineNos: [child.lineNo] }),
     ).rejects.toMatchObject({ code: "allergy.invalid" });
@@ -503,6 +514,9 @@ describe("A669 candidate sets", () => {
 
     it("take each extra's portion from the list it was picked from", async () => {
       const f = await draftFromOwnMenu(true);
+      expect((await view(f.partyId)).dishes[0]!.extras[0]).toMatchObject({
+        unitName: { es: "kg" },
+      });
       const ham = ["Ham", "0.500", { sulphites: {} }];
       const sideHam = ["Ham", "0.250", { sulphites: {} }];
       const pie = ["Pie (Large)", wheat, ham, sideHam];

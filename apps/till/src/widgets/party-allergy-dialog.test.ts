@@ -1383,17 +1383,19 @@ it.each([
         ...first!,
         line: { kind: "draft", id: "toast" },
         name: "Toast",
-        quantity: "1.000",
-        extras: [{ name: "Ham", quantity: "0.165", allergens: {} }],
+        quantity: "2.000",
+        extras: [{ name: "Ham", quantity: "0.330", unitName: { en: "kg" }, allergens: {} }],
       },
     ];
     const el = await mount("allergies", "send", read);
     expect(el.shadowRoot!.querySelector<WtChoiceTile>('[data-dish="0"]')!.label).toBe(
       `Octopus\u00a0${dish}\u00a0kg`,
     );
-    expect(el.shadowRoot!.querySelector<WtChoiceTile>('[data-dish="1"]')!.label).toBe("Toast");
+    expect(el.shadowRoot!.querySelector<WtChoiceTile>('[data-dish="1"]')!.label).toBe(
+      "Toast\u00a0×\u00a02",
+    );
     expect(el.shadowRoot!.querySelector('[data-extra="1:0"]')!.textContent).toContain(
-      `+ Ham\u00a0×\u00a0${extra}`,
+      `+ Ham\u00a0${extra}\u00a0kg`,
     );
   },
 );

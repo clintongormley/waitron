@@ -181,6 +181,7 @@ async function readAllergyState(tx: Transaction, requestedPartyId: string) {
     extras: row.extras.map((extra) => ({
       name: extra.name,
       quantity: extra.quantity,
+      ...("unitName" in extra && { unitName: extra.unitName }),
       allergens: allergens(extra.lineId),
     })),
     sentAt: storedById.get(row.lineId)!.sentAt,
@@ -213,6 +214,7 @@ async function readAllergyState(tx: Transaction, requestedPartyId: string) {
             const item = offeredExtra(offers, listId, productId);
             return {
               name: item?.name ?? "",
+              ...draftDishUnit?.(item?.unit, true),
               quantity: toScale(
                 extraQuantityFor(quantity, decimal(line.quantity), decimal(item?.portion ?? "1")),
                 QUANTITY_SCALE,
@@ -256,6 +258,7 @@ export function counterMenuDishes(priced: Awaited<ReturnType<typeof priceOrderLi
       parents.get(row.parentLineId)!.extras.push({
         name,
         quantity: thousandthsToDecimal(row.quantity),
+        ...pricedDishUnit(row),
         allergens: item?.addAllergens ?? null,
       });
     } else {
@@ -302,6 +305,7 @@ export async function readArrivingAllergyDishes(
         .map((extra) => ({
           name: staffPresentationName({ name: extra.name, variantName: extra.variantName }),
           quantity: thousandthsToDecimal(extra.quantity - (cancellations.get(extra.id) ?? 0)),
+          ...(units.has(extra.id) && { unitName: units.get(extra.id)! }),
           allergens: allergens(extra),
         })),
       sentAt: line.sentAt,

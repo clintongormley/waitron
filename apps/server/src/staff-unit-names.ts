@@ -1,7 +1,7 @@
 import { takesExtras, type ExtrasUnit } from "@waitron/menu/src/unit-extras.js";
 import { and, eq, inArray, isNotNull, sql } from "drizzle-orm";
 import { units, workingOrderLines, type Transaction } from "@waitron/db";
-import { readContentLanguages, readSavedContentLanguages } from "@waitron/menu";
+import { EACH_UNIT_ID, readContentLanguages, readSavedContentLanguages } from "@waitron/menu";
 import { unitPresentation } from "@waitron/menu/src/unit-presentation.js";
 import { FALLBACK_LOCALE, resolveEnabledContentText } from "@waitron/shared";
 
@@ -78,12 +78,12 @@ export function staffDishUnit(line: StaffLine | typeof workingOrderLines.$inferI
     : (line.unitName ?? null);
 }
 
-type DraftUnit = ExtrasUnit & Parameters<typeof unitPresentation>[0];
+type DraftUnit = { id: string } & ExtrasUnit & Parameters<typeof unitPresentation>[0];
 
 export async function draftDishUnits(tx: Transaction) {
   const config = await readContentLanguages(tx, FALLBACK_LOCALE);
-  return (unit: DraftUnit | null | undefined) => {
-    if (!unit || takesExtras(unit)) return {};
+  return (unit: DraftUnit | null | undefined, extra = false) => {
+    if (!unit || (extra ? unit.id === EACH_UNIT_ID : takesExtras(unit))) return {};
     return {
       unitName: Object.fromEntries(
         config.languages.map((language) => [

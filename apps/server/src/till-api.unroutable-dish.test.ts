@@ -1157,7 +1157,7 @@ describe("paying a pay-first order, or an open counter order in a zone that send
     const { listId, productId } = await inTx(v, async (tx) => {
       const extra = await addExtraList(tx, meal.productId, "Cream");
       await updateProduct(tx, meal.productId, { allergens: { celery: {} } });
-      await updateProduct(tx, extra.productId, { allergens: { milk: {} } });
+      await updateProduct(tx, extra.productId, { allergens: { milk: {} }, pricingUnit: "weight" });
       await publishWorkingMenu(tx, v.counter.menuId);
       return extra;
     });
@@ -1186,7 +1186,14 @@ describe("paying a pay-first order, or an open counter order in a zone that send
             line: { lineIndex: 1 },
             name: meal.name,
             allergens: { celery: {} },
-            extras: [{ name: "Cream staff", allergens: { milk: {} }, quantity: "2.000" }],
+            extras: [
+              {
+                name: "Cream staff",
+                allergens: { milk: {} },
+                quantity: "2.000",
+                unitName: { es: "kg" },
+              },
+            ],
           },
         ],
       },
