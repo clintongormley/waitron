@@ -3,7 +3,13 @@ import { decimal } from "@waitron/shared";
 import type { BillBalance } from "../api/payments-api.js";
 import { t } from "../i18n/t.js";
 import { balanceOf, paymentOf } from "../../test/bill-pay-app.js";
-import { owedChangedRefusal, owedFrom, owedOf, owedReader } from "./counter-owed.js";
+import {
+  DirectCounterBalance,
+  owedChangedRefusal,
+  owedFrom,
+  owedOf,
+  owedReader,
+} from "./counter-owed.js";
 import { TABLE_REQUEST_LIMIT_MS } from "./draft-sync.js";
 
 const placed = (over: Partial<BillBalance> = {}) =>
@@ -110,4 +116,28 @@ describe("owedChangedRefusal", () => {
     ).toBeUndefined();
     expect(owedChangedRefusal(undefined, { method: "cash", amount: "90" })).toBeUndefined();
   });
+});
+
+it("keeps a newer payment over a late preview and clears it on a fresh visit", async () => {
+  const store = { id: "bill", loadGeneration: 1, total: decimal("80.52") };
+  const entry = placed({ workingOrderId: store.id });
+  const api = { getBillBalance: vi.fn().mockResolvedValue(entry) };
+  const preview = new DirectCounterBalance({
+    api,
+    store,
+    stage: "collect",
+    orderFlow: "ticket_then_pay",
+    paymentWindow: false,
+    requestUpdate: vi.fn(),
+  });
+  const paid = placed({ workingOrderId: store.id, received: "80.52", outstanding: "0.00" });
+  preview.forOrder(false);
+  preview.accept(paid);
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  expect(preview.forOrder(false)).toEqual(paid);
+  store.loadGeneration++;
+  expect(preview.forOrder(false)).toBeUndefined();
+  api.getBillBalance.mockResolvedValue(placed({ workingOrderId: "another" }));
+  await expect(preview.read(store.id)).rejects.toThrow("Unexpected bill");
+  expect(preview.balance).toBeUndefined();
 });

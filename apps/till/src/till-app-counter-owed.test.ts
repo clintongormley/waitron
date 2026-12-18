@@ -1,8 +1,9 @@
+import { deferred } from "../test/clock-app.js";
 import { appRefusal } from "../test/order-refusal.js";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { decimal, formatMoney, subtractDecimal } from "@waitron/shared";
 import type { BillBalance } from "./api/payments-api.js";
-import type { LitElement } from "lit";
+import type { TillTenderPay } from "./widgets/tender-pay.js";
 import { CounterHandOver } from "./state/counter-hand-over.js";
 import { TillApp } from "./till-app.js";
 import { TillApi as TillClient } from "./api/client.js";
@@ -101,7 +102,7 @@ async function payAtCounter(
   client: TillClient,
   tendered: string,
   onEntry?: (screen: ShadowRoot) => void,
-): Promise<{ el: TillApp; change: string | null; tender: HTMLElement & LitElement }> {
+): Promise<{ el: TillApp; change: string | null; tender: TillTenderPay }> {
   const balance = typeof formReads === "string" ? partPaid(formReads) : formReads;
   const api = stubApi({
     getBillBalance: vi.fn(async () => balance),
@@ -165,7 +166,7 @@ async function payAtCounter(
   await flush(el, 6);
   const tender = el
     .shadowRoot!.querySelector<TillCounterScreen>("till-counter-screen")!
-    .shadowRoot!.querySelector("till-tender-pay")!;
+    .shadowRoot!.querySelector<TillTenderPay>("till-tender-pay")!;
   await tender.updateComplete;
   const inTender = (selector: string) => tender.shadowRoot!.querySelector<HTMLElement>(selector);
 
@@ -188,6 +189,26 @@ async function payAtCounter(
   await flush(el, 6);
   return { el, change, tender };
 }
+
+it("does not show change from a payment that finishes after reopening the bill", async () => {
+  const balance = partPaid();
+  const reply = deferred<Response>();
+  const client = new TillClient("", async (_, init) =>
+    init?.method === "POST" ? reply.promise : Response.json(balance),
+  );
+  const { el, tender } = await payAtCounter(balance, client, "100");
+  tender.store.loadFrom(id, [...tender.store.lines]);
+  reply.resolve(
+    Response.json({
+      outcome: "received",
+      payment: paymentOf({ applied: "60.52", tendered: "100.00", change: "39.48" }),
+      balance: partPaid("0.00"),
+    }),
+  );
+  await vi.waitFor(() => expect(el.api.listCounterWaiting).toHaveBeenCalled());
+  await flush(el, 6);
+  expect(tender.shadowRoot!.querySelector("[data-pay-taken]")).toBeNull();
+});
 
 it.each(["100", "card"])(
   "takes only the free €60 with %s and stays at the Counter while a card waits",

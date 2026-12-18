@@ -189,6 +189,17 @@ describe("collecting a part-paid placed order on the Counter's form", () => {
     expect(owedShown(el)).toBe(money("40.52"));
   });
 
+  it("clears the change when the next order opens", async () => {
+    const { el } = await collectAt("80.52", async () => partPaid());
+    el.counterFoot = { amount: null, sendCount: 0, busy: false };
+    el.pending.showCollection("40.00", partPaid());
+    await el.updateComplete;
+    expect(query(el, "[data-pay-taken]")?.textContent).toContain(money("40.00"));
+    el.store.loadFrom("next", [...el.store.lines]);
+    await el.updateComplete;
+    expect(query(el, "[data-pay-taken]")).toBeNull();
+  });
+
   it("ignores an earlier visit even when the same order reloads in place", async () => {
     const pending = deferred<BillBalance>();
     const { el } = await collectAt("80.52", () => pending.promise);
