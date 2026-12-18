@@ -7,7 +7,7 @@ import {
 import { watchFirstRead, type FirstReadView } from "@waitron/ui/src/first-read.js";
 import {
   firstReadNotice,
-  firstReadNoticeBaseStyles,
+  firstReadNoticeStyles,
   listReadShapes,
 } from "@waitron/ui/src/first-read-notice.js";
 import { readStateCopy } from "@waitron/ui/src/i18n/read-state-strings.js";
@@ -15,7 +15,7 @@ import { formatDayHeading } from "@waitron/venue-service/dashboard/hours-view";
 import { LitElement, css, html, nothing, unsafeCSS } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import { styleMap } from "lit/directives/style-map.js";
-import { QueryController, codeMessage, codeOf, currentLocale } from "@waitron/dashboard-kit";
+import { QueryController, readFailure, currentLocale } from "@waitron/dashboard-kit";
 import { baseStyles, periodStepper, periodStepperStyles, visuallyHiddenStyles } from "@waitron/ui";
 import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-combobox.js";
@@ -54,7 +54,7 @@ export class StaffingMonthView extends LitElement {
   static override styles = [
     baseStyles,
     seasonTintStyles,
-    firstReadNoticeBaseStyles,
+    firstReadNoticeStyles,
     periodStepperStyles,
     css`
       :host {
@@ -79,9 +79,8 @@ export class StaffingMonthView extends LitElement {
           flex-basis: 100%;
         }
       }
-      .alert {
-        margin: 0 0 var(--wt-space-2);
-        color: var(--wt-color-danger);
+      .load-error {
+        margin-block: var(--wt-space-3);
       }
       table {
         width: 100%;
@@ -279,7 +278,7 @@ export class StaffingMonthView extends LitElement {
   @state() private firstRead: FirstReadView = "quiet";
   #stopFirstRead?: () => void;
   @state() private read?: StaffingMonth;
-  @state() private loadError?: string;
+  @state() private loadError?: ReturnType<typeof readFailure>;
   /** The date that holds the month's one Tab stop. */
   @state() private focusDate?: string;
   /** The date whose day box is open. */
@@ -289,7 +288,7 @@ export class StaffingMonthView extends LitElement {
     this,
     () => this.api.liveData,
     (error) => {
-      this.loadError = tf("staffing.month.load_error", { reason: codeMessage(codeOf(error)) });
+      this.loadError = readFailure(error, t("staffing.painter.load_error"));
     },
     () => {
       this.loadError = undefined;
@@ -322,14 +321,14 @@ export class StaffingMonthView extends LitElement {
     super.disconnectedCallback();
   }
 
-  #watch(): void {
+  #watch() {
     const month = this.month;
     this.#watching = month;
     this.#stopFirstRead?.();
     this.firstRead = "quiet";
     const stop = (this.#stopFirstRead = watchFirstRead((stage) => (this.firstRead = stage)));
     this.loadError = undefined;
-    this.api
+    return this.api
       .watchMonth(this.#queries, month, (read) => {
         this.read = read;
         this.loadError = undefined;
@@ -427,7 +426,9 @@ export class StaffingMonthView extends LitElement {
       </div>
       ${
         this.loadError
-          ? html`<p class="alert" role="alert" data-test="load-error">${this.loadError}</p>`
+          ? html`<div class="load-error" data-test="load-error">
+              ${firstReadNotice(this.loadError.unreachable ? "unreachable" : { failed: this.loadError.message }, readStateCopy(currentLocale()), () => this.#watch(), true)}
+            </div>`
           : nothing
       }
       ${

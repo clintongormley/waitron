@@ -185,7 +185,7 @@ const en = {
   "staffing.role.areas_in_use":
     "{role} still has staffing painted in {places}. Remove it there first, then take those places off.",
   "staffing.role.areas_invalid": "Choose departments or prep stations that are still available.",
-  "staffing.role.areas_error": "Could not load places: {reason}",
+  "staffing.role.areas_error": "The places could not be loaded.",
   "staffing.role.delete": "Delete",
   "staffing.role.delete_dialog": "Delete…",
   "staffing.role.delete_question_one":
@@ -209,7 +209,7 @@ const en = {
   "staffing.role.people": "People",
   "staffing.role.people_placeholder": "Choose people",
   "staffing.role.people_invalid": "Some of these people no longer exist",
-  "staffing.role.people_error": "Could not load the venue's people: {reason}",
+  "staffing.role.people_error": "The venue's people could not be loaded.",
   "staffing.role.people_not_saved":
     "The staff role is saved, but not its people. Save again to retry: {reason}",
   "staffing.role.search": "Search",
@@ -222,7 +222,6 @@ const en = {
   "staffing.month.season": "{name} · {from} – {to}",
   "staffing.month.area": "Show",
   "staffing.month.all_areas": "All areas",
-  "staffing.month.load_error": "Could not load the staffing: {reason}",
   "staffing.month.today": "Today",
   "staffing.month.closed": "Closed",
   "staffing.day.standard": "{season} standard staffing",
@@ -243,7 +242,8 @@ const en = {
   "staffing.painter.crosses_start": "This block crosses the {time} business-day start.",
   "staffing.painter.fix_blocks": "Staffing blocks cross the start of the working day in {areas}.",
   "staffing.painter.start_changes": "The business day starts at {time} from {date}.",
-  "staffing.painter.heading": "Staffing",
+  "staffing.painter.week_heading": "Standard week",
+  "staffing.painter.day_heading": "Special day",
   "staffing.painter.week": "{season}: standard week",
   "staffing.painter.special_day": "{name}: special day, {dates}",
   "staffing.painter.special_day_undated": "{name}: special day",
@@ -463,7 +463,7 @@ const es: Record<keyof typeof en, string> = {
     "{role} todavía tiene personal pintado en {places}. Quítalo allí primero y luego quita esos sitios.",
   "staffing.role.areas_invalid":
     "Elige departamentos o puestos de preparación que sigan disponibles.",
-  "staffing.role.areas_error": "No se pudieron cargar los sitios: {reason}",
+  "staffing.role.areas_error": "No se pudieron cargar los sitios.",
   "staffing.role.delete": "Eliminar",
   "staffing.role.delete_dialog": "Eliminar…",
   "staffing.role.delete_question_one":
@@ -487,7 +487,7 @@ const es: Record<keyof typeof en, string> = {
   "staffing.role.people": "Personas",
   "staffing.role.people_placeholder": "Elige personas",
   "staffing.role.people_invalid": "Algunas de estas personas ya no existen",
-  "staffing.role.people_error": "No se pudieron cargar las personas del local: {reason}",
+  "staffing.role.people_error": "No se pudieron cargar las personas del local.",
   "staffing.role.people_not_saved":
     "El rol de personal está guardado, pero no sus personas. Guarda de nuevo para reintentarlo: {reason}",
   "staffing.role.search": "Buscar",
@@ -500,7 +500,6 @@ const es: Record<keyof typeof en, string> = {
   "staffing.month.season": "{name} · {from} – {to}",
   "staffing.month.area": "Mostrar",
   "staffing.month.all_areas": "Todas las áreas",
-  "staffing.month.load_error": "No se pudo cargar el personal: {reason}",
   "staffing.month.today": "Hoy",
   "staffing.month.closed": "Cerrado",
   "staffing.day.standard": "Personal habitual de {season}",
@@ -522,7 +521,8 @@ const es: Record<keyof typeof en, string> = {
   "staffing.painter.fix_blocks":
     "Hay bloques de personal que cruzan el inicio del día de trabajo en {areas}.",
   "staffing.painter.start_changes": "El día de trabajo empieza a las {time} desde el {date}.",
-  "staffing.painter.heading": "Personal",
+  "staffing.painter.week_heading": "Semana estándar",
+  "staffing.painter.day_heading": "Día especial",
   "staffing.painter.week": "{season}: semana estándar",
   "staffing.painter.special_day": "{name}: día especial, {dates}",
   "staffing.painter.special_day_undated": "{name}: día especial",
@@ -742,7 +742,7 @@ const gl: Record<keyof typeof en, string> = {
     "Non se puideron retirar os lugares de {role} porque aínda ten bloques de persoal en {places}.",
   "staffing.role.areas_invalid":
     "Escolle departamentos ou estacións de preparación que sigan dispoñibles.",
-  "staffing.role.areas_error": "Non se puideron cargar os lugares: {reason}",
+  "staffing.role.areas_error": "Non se puideron cargar os lugares.",
   "staffing.role.delete": "Elimina",
   "staffing.role.delete_dialog": "Elimina…",
   "staffing.role.delete_question_one":
@@ -766,7 +766,7 @@ const gl: Record<keyof typeof en, string> = {
   "staffing.role.people": "Persoas",
   "staffing.role.people_placeholder": "Escolle as persoas",
   "staffing.role.people_invalid": "Algunhas destas persoas xa non existen",
-  "staffing.role.people_error": "Non se puido cargar o persoal do local: {reason}",
+  "staffing.role.people_error": "Non se puido cargar o persoal do local.",
   "staffing.role.people_not_saved":
     "Gardouse o rol do persoal, pero non se puideron gardar as persoas asignadas: {reason}",
   "staffing.role.search": "Busca",
@@ -779,7 +779,6 @@ const gl: Record<keyof typeof en, string> = {
   "staffing.month.season": "{name} · {from} – {to}",
   "staffing.month.area": "Amosa",
   "staffing.month.all_areas": "Todas as zonas",
-  "staffing.month.load_error": "Non se puido cargar o plan de persoal: {reason}",
   "staffing.month.today": "Hoxe",
   "staffing.month.closed": "Pechado",
   "staffing.day.standard": "Persoal habitual de {season}",
@@ -801,7 +800,8 @@ const gl: Record<keyof typeof en, string> = {
   "staffing.painter.fix_blocks":
     "Hai bloques de persoal que cruzan o inicio da xornada en {areas}.",
   "staffing.painter.start_changes": "A partir de {date}, a xornada comeza ás {time}.",
-  "staffing.painter.heading": "Plan de persoal",
+  "staffing.painter.week_heading": "Semana habitual",
+  "staffing.painter.day_heading": "Día especial",
   "staffing.painter.week": "{season}: semana habitual",
   "staffing.painter.special_day": "{name}: día especial, {dates}",
   "staffing.painter.special_day_undated": "{name}: día especial",

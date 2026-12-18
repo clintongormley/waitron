@@ -393,11 +393,23 @@ describe("the Staffing view's month", () => {
   });
 
   it("shows why the month could not be read", async () => {
-    const { api } = fakeApi(() => Promise.reject({ code: "connection.failed" }));
+    let fail = true;
+    const { api } = fakeApi(async (month) => {
+      if (fail) throw { code: "server.internal" };
+      return staffingMonth(month);
+    });
     const { el } = await mount({ api });
     const alert = root(el).querySelector("[data-test=load-error]")!;
-    expect(alert.getAttribute("role")).toBe("alert");
-    expect(alert.textContent).toContain("Could not load the staffing");
+    expect(alert.querySelector("[role=alert]")).toBeTruthy();
+    expect(alert.textContent).toContain("The staffing could not be loaded.");
+    fail = false;
+    const heading = document.createElement("h1");
+    heading.textContent = "Rota";
+    el.before(heading);
+    alert.querySelector<HTMLElement>("[data-first-read-retry]")!.focus();
+    await userEvent.keyboard("{Enter}");
+    await expect.poll(() => document.activeElement === heading).toBe(true);
+    await expect.poll(() => cell(el, "2026-12-01")).toBeTruthy();
     expect(root(el).querySelector("[data-test=loading]")).toBeNull();
   });
 

@@ -47,6 +47,10 @@ export const staffingGridStyles = css`
     background: var(--wt-color-surface);
     color: var(--wt-color-text);
   }
+  .block:not([data-colour]) {
+    background: var(--wt-color-palette-grey);
+    color: var(--wt-color-on-palette-grey);
+  }
   .block[data-colour],
   .preview[data-colour] {
     background: var(--period-fill);

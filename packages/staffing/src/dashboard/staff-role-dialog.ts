@@ -21,7 +21,16 @@ import "@waitron/ui/src/components/wt-segmented-control.js";
 import { conjunctionList } from "@waitron/shared";
 import { areaKey, roleWorksIn } from "../slots.js";
 import type { StaffRoleAreasInUse } from "../errors.js";
-import { codeMessage, codeOf, currentLocale } from "@waitron/dashboard-kit";
+import { FirstListRead } from "@waitron/ui/src/first-list-read.js";
+import { firstReadNotice, firstReadNoticeStyles } from "@waitron/ui/src/first-read-notice.js";
+import { readStateCopy } from "@waitron/ui/src/i18n/read-state-strings.js";
+import {
+  codeMessage,
+  codeOf,
+  currentLocale,
+  readFailure,
+  panelReadFailure,
+} from "@waitron/dashboard-kit";
 import {
   firstUnusedCalendarColour,
   NO_COLOUR_USERS,
@@ -80,9 +89,13 @@ const draftOf = (staffRole: StaffRole | undefined, others: readonly ColourUser[]
 export class StaffRoleDialog extends LitElement {
   static override styles = [
     baseStyles,
+    firstReadNoticeStyles,
     css`
       :host {
         display: block;
+      }
+      wt-placeholder {
+        block-size: var(--wt-tap-min);
       }
       .form {
         display: grid;
@@ -107,9 +120,12 @@ export class StaffRoleDialog extends LitElement {
   /** Set when a write of the details succeeded and the holders' write after it did not. */
   @state() private holdersRefusal?: Refusal;
   @state() private people?: StaffPerson[];
-  @state() private peopleError?: string;
+  @property({ attribute: false }) parentError?: ReturnType<typeof readFailure> & {
+    retry: () => Promise<unknown>;
+  };
+  @state() private peopleError?: ReturnType<typeof readFailure>;
   @state() private areas?: StaffingArea[];
-  @state() private areasError?: string;
+  @state() private areasError?: ReturnType<typeof readFailure>;
   /** Whether any write succeeded since the dialog opened, so the host knows to read again. */
   private wrote = false;
   /** The id written to: the edited staff role, or the one this dialog has created. */
@@ -209,25 +225,27 @@ export class StaffRoleDialog extends LitElement {
     tf("staffing.role.colour_used_by", { colour, names });
   private loadPeople() {
     const generation = this.generation;
-    this.api.listPeople().then(
+    this.peopleError = undefined;
+    return this.api.listPeople().then(
       (people) => {
         if (generation === this.generation) this.people = people;
       },
       (error: unknown) => {
-        if (generation === this.generation) this.peopleError = codeMessage(codeOf(error));
+        if (generation === this.generation)
+          this.peopleError = readFailure(error, t("staffing.role.people_error"));
       },
     );
   }
   private loadAreas() {
     const generation = this.generation;
     this.areasError = undefined;
-    this.api.listAreas().then(
+    return this.api.listAreas().then(
       (areas) => {
         if (generation === this.generation) this.areas = areas;
       },
       (error: unknown) => {
         if (generation === this.generation)
-          this.areasError = tf("staffing.role.areas_error", { reason: codeMessage(codeOf(error)) });
+          this.areasError = readFailure(error, t("staffing.role.areas_error"));
       },
     );
   }
@@ -311,8 +329,6 @@ export class StaffRoleDialog extends LitElement {
   }
   private bottomMessage(): string {
     const messages: string[] = [];
-    if (this.peopleError)
-      messages.push(tf("staffing.role.people_error", { reason: this.peopleError }));
     if (this.holdersRefusal && !this.refused(this.holdersRefusal))
       messages.push(
         tf("staffing.role.people_not_saved", { reason: codeMessage(this.holdersRefusal.code) }),
@@ -473,40 +489,39 @@ export class StaffRoleDialog extends LitElement {
       ${
         restricted
           ? html`<wt-combobox
-                name="places"
-                required
-                label=${t("staffing.role.places")}
-                multiple
-                preserve-order
-                placeholder=${
-                  this.areas === undefined && values.length > 0
-                    ? tf("staffing.role.places_selected", { count: String(values.length) })
-                    : t("staffing.role.places_placeholder")
-                }
-                .values=${values}
-                .options=${[
-                  ...options,
-                  ...missing.map((area) => ({
-                    value: areaKey(area),
-                    label: this.unavailablePlaceName(area),
-                    group: t("staffing.role.no_longer_available"),
-                    muted: true,
-                  })),
-                ]}
-                searchPlaceholder=${t("staffing.role.search")}
-                noResultsLabel=${t("staffing.role.no_results")}
-                .error=${this.fieldError("worksIn") || this.areasError || ""}
-                ?disabled=${this.busy || this.areas === undefined}
-                @wt-change=${(event: CustomEvent<{ values: string[] }>) => {
-                  event.stopPropagation();
-                  const worksIn = [
-                    ...this.areas!.map(({ area }) => area),
-                    ...this.unavailablePlaces(),
-                  ].filter((area) => event.detail.values.includes(areaKey(area)));
-                  this.change({ ...this.draft, worksIn }, "worksIn");
-                }}
-              ></wt-combobox>
-              ${this.areasError ? html`<wt-button variant="secondary" @click=${() => this.loadAreas()}>${t("staffing.role.retry")}</wt-button>` : nothing}`
+              name="places"
+              required
+              label=${t("staffing.role.places")}
+              multiple
+              preserve-order
+              placeholder=${
+                this.areas === undefined && values.length > 0
+                  ? tf("staffing.role.places_selected", { count: String(values.length) })
+                  : t("staffing.role.places_placeholder")
+              }
+              .values=${values}
+              .options=${[
+                ...options,
+                ...missing.map((area) => ({
+                  value: areaKey(area),
+                  label: this.unavailablePlaceName(area),
+                  group: t("staffing.role.no_longer_available"),
+                  muted: true,
+                })),
+              ]}
+              searchPlaceholder=${t("staffing.role.search")}
+              noResultsLabel=${t("staffing.role.no_results")}
+              .error=${this.fieldError("worksIn")}
+              ?disabled=${this.busy || this.areas === undefined}
+              @wt-change=${(event: CustomEvent<{ values: string[] }>) => {
+                event.stopPropagation();
+                const worksIn = [
+                  ...this.areas!.map(({ area }) => area),
+                  ...this.unavailablePlaces(),
+                ].filter((area) => event.detail.values.includes(areaKey(area)));
+                this.change({ ...this.draft, worksIn }, "worksIn");
+              }}
+            ></wt-combobox>`
           : nothing
       }`;
   }
@@ -516,9 +531,40 @@ export class StaffRoleDialog extends LitElement {
       ? t("staffing.role.new")
       : this.createLabel;
   }
+  private readonly peopleRead = new FirstListRead(
+    this,
+    () => this.open && !this.people && !this.peopleError,
+    { locale: currentLocale },
+  );
+  private readonly placesRead = new FirstListRead(
+    this,
+    () => this.open && this.draft.worksIn !== null && !this.areas && !this.areasError,
+    { locale: currentLocale },
+  );
+
+  private failurePanel() {
+    const areas = this.draft.worksIn === null ? undefined : this.areasError;
+    const failure = panelReadFailure(this.parentError, this.peopleError, areas);
+    if (!failure)
+      return this.peopleRead.view === "waiting" || this.placesRead.view === "waiting"
+        ? firstReadNotice("waiting", readStateCopy(currentLocale()), undefined, true)
+        : nothing;
+    return firstReadNotice(
+      failure.unreachable ? "unreachable" : { failed: failure.message },
+      readStateCopy(currentLocale()),
+      () =>
+        Promise.all([
+          this.parentError?.retry(),
+          this.peopleError && this.loadPeople(),
+          areas && this.loadAreas(),
+        ]),
+      true,
+    );
+  }
   private form() {
     const action = saveActionState(this.scope);
     return html`<div class="form">
+        ${this.failurePanel()}
         <wt-input
           name="name"
           label=${t("staffing.role.name")}
@@ -546,6 +592,7 @@ export class StaffRoleDialog extends LitElement {
           }}
         ></wt-colour-chooser>
         ${this.worksInField()}
+        ${this.placesRead.view === "quiet" ? nothing : html`<wt-placeholder></wt-placeholder>`}
         <wt-combobox
           name="people"
           label=${t("staffing.role.people")}
@@ -562,6 +609,7 @@ export class StaffRoleDialog extends LitElement {
             this.change({ ...this.draft, holderIds: sorted(event.detail.values) }, "people");
           }}
         ></wt-combobox>
+        ${this.peopleRead.view === "quiet" ? nothing : html`<wt-placeholder></wt-placeholder>`}
       </div>
       <wt-form-actions slot="footer" .error=${this.bottomMessage()}>
         <wt-button

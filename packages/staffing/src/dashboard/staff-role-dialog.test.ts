@@ -19,8 +19,8 @@ const waiter: StaffRole = {
   holderIds: ["p-held"],
 };
 
-const withStop = (text: string): string => (/[.!?]$/.test(text) ? text : `${text}.`);
-
+const panel = () => el.shadowRoot!.querySelector("[data-first-read-failed]");
+const retry = () => el.shadowRoot!.querySelector<HTMLElement>("[data-first-read-retry]")!;
 let el: StaffRoleDialog;
 let locale: string;
 beforeEach(() => {
@@ -557,29 +557,50 @@ describe("staff-role dialog", () => {
     expect(save().disabled).toBe(false);
   });
 
-  it("ends each message with a full stop when it shows more than one above the buttons", async () => {
-    const api = await mount(undefined, fakeApi(Promise.reject({ code: "connection.failed" })));
-    api.createStaffRole.mockRejectedValueOnce({ code: "staff_role.not_found" });
-    await typeName("Runner");
-    await press();
-    await vi.waitFor(async () =>
-      expect(await bottom()).toBe(
-        `${withStop(`Could not load the venue's people: ${codeMessage("connection.failed")}`)} That staff role could not be found. It may have been deleted.`,
-      ),
-    );
-  });
-
-  it("adds a full stop between messages when the first has none", async () => {
-    expect(codeMessage("staffing.invalid")).not.toMatch(/[.!?]$/);
+  it("keeps a write refusal separate from a failed People read", async () => {
     const api = await mount(undefined, fakeApi(Promise.reject({ code: "staffing.invalid" })));
     api.createStaffRole.mockRejectedValueOnce({ code: "staff_role.not_found" });
     await typeName("Runner");
     await press();
-    await vi.waitFor(async () =>
-      expect(await bottom()).toBe(
-        "Could not load the venue's people: Some of the details are not valid. That staff role could not be found. It may have been deleted.",
-      ),
+    await expect.poll(bottom).toBe("That staff role could not be found. It may have been deleted");
+    expect(panel()?.textContent).toContain(
+      "The venue's people could not be loaded. Some of the details are not valid",
     );
+  });
+
+  it("marks a pending People list while the role remains editable", async () => {
+    let finish!: (people: StaffPerson[]) => void;
+    const people = new Promise<StaffPerson[]>((resolve) => (finish = resolve));
+    const opened = mount(waiter, fakeApi(people));
+    await expect.poll(() => el.shadowRoot!.querySelector("wt-placeholder")).toBeTruthy();
+    await typeName("Head waiter");
+    finish([ana]);
+    await opened;
+    expect(el.shadowRoot!.querySelector("wt-placeholder")).toBeNull();
+    expect(field("wt-input", "name").value).toBe("Head waiter");
+  });
+
+  it("retries only outstanding reads together without losing the edited name", async () => {
+    const api = fakeApi();
+    api.listPeople.mockRejectedValueOnce({ code: "server.internal" });
+    api.listAreas
+      .mockRejectedValueOnce({ code: "connection.failed" })
+      .mockRejectedValueOnce({ code: "server.internal" });
+    await mount({ ...waiter, worksIn: [{ kind: "department", id: "dining" }] }, api);
+    await typeName("Head waiter");
+    expect(el.shadowRoot!.querySelectorAll("[data-first-read-failed]")).toHaveLength(1);
+    expect(panel()?.textContent).toContain("Can't reach the box.");
+    retry().focus();
+    await userEvent.keyboard("{Enter}");
+    await expect.poll(() => panel()?.textContent).toContain("The places could not be loaded.");
+    expect(field("wt-combobox", "people").disabled).toBe(false);
+    await expect.poll(() => el.shadowRoot!.activeElement === retry()).toBe(true);
+    await userEvent.keyboard("{Enter}");
+    await expect.poll(() => field("wt-combobox", "places").disabled).toBe(false);
+    expect(panel()).toBeNull();
+    expect(field("wt-input", "name").value).toBe("Head waiter");
+    expect(api.listPeople).toHaveBeenCalledTimes(2);
+    expect(api.listAreas).toHaveBeenCalledTimes(3);
   });
 
   it("says in Spanish that the people were not saved, with the reason last", async () => {
@@ -702,9 +723,7 @@ describe("staff-role dialog", () => {
       fakeApi(Promise.reject({ code: "authorization.not_permitted" })),
     );
     expect(field("wt-combobox", "people").disabled).toBe(true);
-    expect(await bottom()).toBe(
-      `Could not load the venue's people: ${codeMessage("authorization.not_permitted")}`,
-    );
+    expect(panel()?.textContent).toContain("The venue's people could not be loaded.");
     await typeName("Head waiter");
     const close = closed();
     await press();
