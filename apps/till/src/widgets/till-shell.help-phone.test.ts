@@ -54,7 +54,7 @@ const zones: Partial<TillShell> = {
   selectedCounterZoneId: "z1",
 };
 
-it("puts the full-size Help switch on wide Counter and omits its row in More", async () => {
+it("keeps the full-size Help switch in More on wide Counter", async () => {
   setLocale("en-GB");
   await page.viewport(1280, 800);
   const { el } = await mountWidget<TillShell>("till-shell", { ...till, ...zones });
@@ -66,5 +66,5 @@ it("puts the full-size Help switch on wide Counter and omits its row in More", a
   const button = help.shadowRoot!.querySelector("button")!;
   const trigger = menu.shadowRoot!.querySelector("button")!;
   expect(button.getBoundingClientRect().height).toBe(trigger.getBoundingClientRect().height);
-  expect(menu.querySelector('wt-menu-row[label="Help"]')).toBeNull();
+  expect(menu.querySelector("[data-floor-help] wt-help-switch")).toBe(help);
 });

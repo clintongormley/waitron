@@ -66,20 +66,19 @@ const till: Partial<TillShell> = {
 
 describe("till-shell's Help switch", () => {
   it.each([
-    [handheld, 390, false],
-    [handheld, 1280, true],
-    [till, 320, false],
-    [till, 1280, true],
-  ] as const)("keeps Help reachable at %j %ipx", async (props, width, onBar) => {
+    [handheld, 390],
+    [handheld, 1280],
+    [till, 320],
+    [till, 1280],
+  ] as const)("keeps Help reachable at %j %ipx", async (props, width) => {
     await page.viewport(width, 844);
     const { el } = await mountWidget<TillShell>("till-shell", props);
     await settle(el);
     const more = await openTillMore(el);
     const help = switchOf(el)!;
     await help.updateComplete;
-    expect(help.closest("wt-row-actions")).toBe(onBar ? null : more);
+    expect(help.closest("wt-row-actions")).toBe(more);
     expect(el.shadowRoot!.querySelectorAll("wt-help-switch")).toHaveLength(1);
-    if (onBar) expect(help.nextElementSibling).toBe(more);
     const r = buttonOf(el).getBoundingClientRect();
     expect(r.width).toBeGreaterThanOrEqual(44);
     expect(r.height).toBeGreaterThanOrEqual(44);
@@ -94,6 +93,7 @@ describe("till-shell's Help switch", () => {
     await page.viewport(1280, 844);
     const { el } = await mountWidget<TillShell>("till-shell", till);
     await settle(el);
+    await openTillMore(el);
     await switchOf(el)!.updateComplete;
     const button = buttonOf(el);
     expect(button.getAttribute("aria-label")).toBe(helpText("help.label"));
@@ -101,6 +101,7 @@ describe("till-shell's Help switch", () => {
     await userEvent.click(button);
     expect(currentHelpMode()).toBe(true);
     await vi.waitFor(() => expect(buttonOf(el).getAttribute("aria-pressed")).toBe("true"));
+    await openTillMore(el);
     await userEvent.click(buttonOf(el));
     expect(currentHelpMode()).toBe(false);
     await vi.waitFor(() => expect(buttonOf(el).getAttribute("aria-pressed")).toBe("false"));
@@ -139,6 +140,7 @@ describe("till-shell's Help switch", () => {
       draw();
       const first = host.querySelector("till-shell")!;
       await settle(first);
+      await openTillMore(first);
       await switchOf(first)!.updateComplete;
       await userEvent.click(buttonOf(first));
       expect(currentHelpMode()).toBe(true);

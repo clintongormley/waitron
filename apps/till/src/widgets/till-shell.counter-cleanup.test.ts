@@ -59,7 +59,7 @@ it.each([
         const bar = el.shadowRoot!.querySelector("[data-floor-bar]")!;
         if (width >= 800) {
           expect(bar.querySelector(".operator-label")?.textContent).toBe("Alex Morgan Smith Jones");
-          expect(bar.querySelector(":scope > wt-help-switch")).not.toBeNull();
+          expect(more.querySelector("[data-floor-help] wt-help-switch")).not.toBeNull();
           expect(zone.width).toBe(340);
         }
         const right =
