@@ -650,6 +650,10 @@ describe("vf-fiscal-filing-screen", () => {
     });
     const { screen } = await mount(request);
     expect(text(screen, "[data-first-read-failed] [role=alert]")).toBe("Can't reach the box.");
+    applyTokens(screen.parentElement!);
+    const panel = screen.shadowRoot!.querySelector("[data-first-read-failed]")!;
+    const actions = screen.shadowRoot!.querySelector(".actions")!;
+    expect(actions.getBoundingClientRect().top - panel.getBoundingClientRect().bottom).toBe(12);
     refuse = false;
     button(screen, "refresh").click();
     await vi.waitFor(() =>
