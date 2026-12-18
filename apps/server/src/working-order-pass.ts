@@ -1,3 +1,5 @@
+import { readHeldAllergies } from "./kitchen-allergy.js";
+import { kitchenPhase } from "./kitchen-phase.js";
 import {
   type Transaction,
   ticketItems,
@@ -176,6 +178,12 @@ export async function readPassRows(
     tx,
     rows.map((row) => row.orderId),
   );
+  const heldAllergies = await readHeldAllergies(
+    tx,
+    rows.filter((row) => kitchenPhase(row) === "held").map((row) => row.orderId),
+    kitchenNotes,
+  );
+
   const places = await readOrderPlaces(tx, [...new Set(rows.map((row) => row.orderId))], {
     withShortNames,
   });
@@ -223,6 +231,7 @@ export async function readPassRows(
     };
     return {
       item,
+      ...optional("heldAllergies", heldAllergies.get(row.orderId)),
       lineId: row.lineId,
       orderId: row.orderId,
       stationId: row.stationId,

@@ -1,9 +1,10 @@
+import type { HeldAllergies } from "../api/station-queue-types.js";
 import { formatDayLength, type StationColour, type TimingBand } from "@waitron/shared";
 import { css, html, nothing, type TemplateResult } from "lit";
 import { styleMap } from "lit/directives/style-map.js";
 import { rowQuantitiesText } from "./row-quantities.js";
 import { fill, t } from "../i18n/t.js";
-import { kitchenAllergyMarker } from "./kitchen-allergy-block.js";
+import { kitchenAllergyMarker, tableAllergyBand } from "./kitchen-allergy-block.js";
 import { ageAccentClasses, forgottenFlashStyles } from "./kitchen-board-parts.js";
 import { stationColourDotStyles } from "./station-colour-dot.js";
 import { orderNumber, orderNumberStyles } from "./order-number.js";
@@ -28,6 +29,7 @@ interface KitchenCard {
   groupName?: string;
   course?: string;
   note?: Part;
+  heldAllergies?: HeldAllergies;
   allergy: boolean;
   held: boolean;
   asked?: boolean;
@@ -93,6 +95,7 @@ export function kitchenCard(card: KitchenCard): TemplateResult {
     data-card-group=${card.groupId ?? nothing}
   >
     <div class="ticket-head">${head}</div>
+    ${tableAllergyBand(card.heldAllergies)}
     ${notes.length === 0 ? nothing : html`<div class="ticket-notes">${notes}</div>`} ${card.body}
     ${actions.length === 0 ? nothing : html`<footer class="ticket-actions">${actions}</footer>`}
     ${card.help}
@@ -112,6 +115,26 @@ export const kitchenCardStyles = [
   orderNumberStyles,
   takeAwayMarkStyles,
   css`
+    .table-allergy {
+      display: flex;
+      gap: var(--wt-space-2);
+      background: var(--wt-color-notice-danger-tint);
+      color: var(--wt-color-danger);
+      padding: calc(var(--wt-space-2) + var(--wt-space-1) / 2) var(--card-inset);
+      border-bottom: 1px solid var(--wt-color-border);
+      line-height: 1.35;
+      font-size: var(--wt-font-size-kitchen-detail);
+      font-weight: var(--wt-font-weight-bold);
+      overflow-wrap: anywhere;
+    }
+    .table-allergy svg {
+      flex: none;
+      width: calc(1.2 * var(--wt-font-size-kitchen-detail));
+      height: calc(1.2 * var(--wt-font-size-kitchen-detail));
+    }
+    .table-allergy p {
+      margin-block: 0;
+    }
     .ticket {
       --card-edge: var(--wt-color-border);
       --card-inset: var(--wt-space-4);

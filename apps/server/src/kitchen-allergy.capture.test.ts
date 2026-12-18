@@ -1,3 +1,4 @@
+import { listStationQueue } from "./working-order-station-queue.js";
 import { cancelLine } from "./testing/cancel-line.js";
 import { moveBill } from "./move-bill.js";
 import { setMadeHere } from "./testing/made-here-fixture.js";
@@ -439,6 +440,9 @@ describe("A669 capture", () => {
         OPERATOR,
       ),
     );
+    const [held] = await inTx(v, (tx) => listStationQueue(tx, stationId));
+    expect(held!.heldAllergies).toEqual([{ who: "Changed guest", allergens: { eggs: {} } }]);
+    expect(held!.items[0]!.allergy).toEqual(old.original);
     const release = {
       submissionId: randomUUID(),
       expectedPartyRevision: await revisionOf(v, p.partyId),

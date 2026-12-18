@@ -1,3 +1,4 @@
+import { readHeldAllergies, type HeldAllergies } from "./kitchen-allergy.js";
 import {
   type Transaction,
   workingOrderLines,
@@ -181,6 +182,7 @@ export interface ElsewhereItem {
 }
 /** One order's lines at a station. `queuedAt` is its OLDEST line's. */
 export interface StationQueueGroup {
+  heldAllergies?: HeldAllergies;
   kitchenNote: string | null;
   orderId: string;
   orderNumber: number;
@@ -518,6 +520,12 @@ export async function listStationQueues(
 
   const orderIds = [...new Set(rows.map((row) => row.orderId))];
   const kitchenNotes = await readOrderKitchenNotes(tx, orderIds);
+  const heldAllergies = await readHeldAllergies(
+    tx,
+    rows.filter((row) => kitchenPhase(row) === "held").map((row) => row.orderId),
+    kitchenNotes,
+  );
+
   const restOrderIds =
     relatedStations === undefined
       ? [...new Set(rows.filter((row) => row.showsRestOfOrder).map((row) => row.orderId))]
@@ -565,6 +573,7 @@ export async function listStationQueues(
       const place = places.get(row.orderId)!;
       group = {
         orderId: row.orderId,
+        ...optional("heldAllergies", heldAllergies.get(row.orderId)),
         kitchenNote: kitchenNotes.get(row.orderId)!.note,
         orderNumber: row.orderNumber,
         label: row.partyId === null ? place.billName : null,

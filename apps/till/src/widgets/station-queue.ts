@@ -824,6 +824,9 @@ export class TillStationQueue extends LitElement {
     const station =
       first.stationId === undefined ? undefined : this.stationNames?.get(first.stationId);
     return kitchenCard({
+      heldAllergies: card.items.every((item) => item.phase === "held")
+        ? first.heldAllergies
+        : undefined,
       station,
       stationColour:
         first.stationId === undefined ? undefined : this.stationColours?.get(first.stationId),

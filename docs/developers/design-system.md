@@ -2236,6 +2236,7 @@ that fits the column moves to the next line whole. For a folded row, include the
 options. For a single row or an opened portion, draw the note on its own line with `rowNote`.
 
 Use `kitchenCard` from `apps/till/src/widgets/kitchen-card.ts` with `kitchenCardStyles`.
+Pass `heldAllergies` as guest names (`who`) and `allergens` for one band above the notes. Station selects fully held cards. Pass uses the box’s selection. Only a dish warning sets the header marker.
 Give it the card’s bills, band and age timestamp, its content and any actions.
 The template pairs each joined bill’s place and numbers, draws
 its whole border and duration label, and adds a divider when an action is present. Use `wt-button` with class `card-action` for the main 64 px button below the dishes. Use `card-action-secondary` for Move to keep its smaller type at the same height. Fire and Ready are primary. Start has a dark or light outline to match the text. On Station, put each dish’s button in the same space as Undo when the card has several rows. Keep the heading and dish names plain. On a narrow kitchen card, the age can wrap below the place name. Use `kitchenNoteLine(note, classes)` from `row-text.ts` for the marked note under a dish or guest warning.

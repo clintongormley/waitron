@@ -329,6 +329,7 @@ export class TillPassBoard extends LitElement {
       return { row, parts };
     });
     return kitchenCard({
+      heldAllergies: card.heldAllergies,
       key: card.key,
       orders: card.orders.map((order) => {
         const { orderNumber, formerNumbers, dining, counter } = order;

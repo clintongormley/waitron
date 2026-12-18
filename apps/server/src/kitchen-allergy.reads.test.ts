@@ -1,3 +1,4 @@
+import { joinTables } from "./testing/table-action-fixture.js";
 import { ticketItemsWithBill } from "./testing/ticket-items-with-bill.js";
 import { randomUUID } from "node:crypto";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -17,7 +18,8 @@ import { readBillEditState } from "./bill-editing.js";
 import { submitGroups, type SubmitGroupsInput } from "./order-group-submission.js";
 import { listStationQueue, listStationQueues } from "./working-order-station-queue.js";
 import { readScopedPassBoard, type PassScope } from "./pass-board.js";
-import { boardItems, EVERY } from "./testing/pass-board-probe.js";
+import { setStationsWaitForPass } from "./testing/pass-waiting.js";
+import { boardCards, boardItems, EVERY } from "./testing/pass-board-probe.js";
 import { VENUE_SERVICE } from "./modules.js";
 import { ALLERGEN_NAMES } from "./i18n/kitchen-allergy.js";
 import {
@@ -88,7 +90,8 @@ async function sent(
   assigned = true,
   extras?: NonNullable<SubmitGroupsInput["groups"][number]["lines"][number]["extras"]>,
 ) {
-  const party = await seat(v, await v.table(`Read ${randomUUID().slice(0, 8)}`));
+  const tableId = await v.table(`Read ${randomUUID().slice(0, 8)}`);
+  const party = await seat(v, tableId);
   const revision = await revisionOf(v, party.partyId);
   await inTx(v, async (tx) =>
     submitGroups(tx, v.cfg, party.partyId, {
@@ -132,7 +135,7 @@ async function sent(
   );
   // The unticked Burger ×2 is two portions, each with its own ticket item.
   expect(tickets).toHaveLength(extras === undefined ? 3 : 4);
-  return { ...party, tickets };
+  return { ...party, tickets, tableId };
 }
 
 const passBoard = (scope: PassScope) => inTx(v, (tx) => readScopedPassBoard(tx, scope));
@@ -336,6 +339,85 @@ describe("A669 reads", () => {
       }
     },
   );
+
+  it("held cards follow the joined table's guests, including allergies absent from the dishes", async () => {
+    const p = await sent("hold");
+    const into = await seat(v, await v.table("Joined"));
+    const write = (guests: { who: string; allergens: typeof current.allergens }[]) =>
+      inTx(v, (tx) =>
+        VENUE_SERVICE.writePartyAllergy(
+          tx,
+          into.partyId,
+          {
+            answer: guests.length ? "allergies" : "none",
+            guests,
+          },
+          OPERATOR,
+        ),
+      );
+    const guest = { who: current.who, allergens: current.allergens };
+    await write([guest]);
+    const command = await commandFor(v, into.partyId);
+    const expectedOtherPartyRevision = await revisionOf(v, p.partyId);
+    await inTx(v, (tx) =>
+      joinTables(tx, v.cfg, into.partyId, p.tableId, {
+        ...command,
+        otherPartyId: p.partyId,
+        expectedOtherPartyRevision,
+      }),
+    );
+    const check = async (expected: unknown) => {
+      const station = await inTx(v, (tx) => listStationQueue(tx, stationId));
+      const pass = await passBoard({ stationIds: [stationId], zoneIds: null });
+      for (const card of [station[0]!, pass.held[0]!]) expect(card.heldAllergies).toEqual(expected);
+    };
+    await check([guest, { who: original.who, allergens: original.allergens }]);
+    await write([{ ...guest, who: "Changed" }]);
+    await check([{ ...guest, who: "Changed" }]);
+    await write([]);
+    await check(undefined);
+  });
+
+  it.each([true, false])(
+    "omits table answers after release with pass control %s",
+    async (waits) => {
+      await inTx(v, (tx) => setStationsWaitForPass(tx, waits, [stationId]));
+      await sent("fire");
+      const [card] = boardCards(await passBoard(EVERY));
+      expect(card!.items[0]!.phase).toBe(waits ? "requested" : "waiting");
+      expect(card).not.toHaveProperty("heldAllergies");
+      const [order] = await inTx(v, (tx) => listStationQueue(tx, stationId));
+      expect(order).not.toHaveProperty("heldAllergies");
+    },
+  );
+
+  it("keeps the table warning off a fired course when the same bill has a held course", async () => {
+    const p = await seat(v, await v.table("Two courses"));
+    const guest = { who: original.who, allergens: original.allergens };
+    await inTx(v, async (tx) =>
+      submitGroups(tx, v.cfg, p.partyId, {
+        submissionId: randomUUID(),
+        expectedPartyRevision: p.revision,
+        operatorId: OPERATOR,
+        expectedEdit: await readBillEditState(tx, p.tabId),
+        groups: (["fire", "hold"] as const).map((release) => ({
+          release,
+          lines: [{ menuItemId: v.item("Burger"), quantity: "1" }],
+        })),
+        allergy: {
+          party: { answer: "allergies", guests: [{ ...guest, note: original.note }] },
+          ticks: [0, 1].map((groupIndex) => ({
+            line: { kind: "submitted" as const, groupIndex, lineIndex: 0 },
+            guestIndex: 0,
+          })),
+        },
+      }),
+    );
+    const board = await passBoard(EVERY);
+    expect(board.held.map((card) => card.heldAllergies)).toEqual([[guest]]);
+    expect(board.inProgress).toHaveLength(1);
+    expect(board.inProgress[0]).not.toHaveProperty("heldAllergies");
+  });
 
   it("does not expose a block for held work with no HOLD paper", async () => {
     await sent("hold");

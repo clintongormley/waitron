@@ -19,6 +19,7 @@ import {
 } from "./device-session-api.js";
 import type { SaleLine, BillEditExpected, GroupCommand } from "./order-types.js";
 import type {
+  HeldAllergies,
   StationQueueGroup,
   KitchenNotice,
   StationPrinterDown,
@@ -369,6 +370,7 @@ export interface PassCardItem extends ExpoItem {
 }
 
 export interface PassCard {
+  heldAllergies?: HeldAllergies;
   key: string;
   target: PassTarget;
   kind: "held" | "new_order" | "next_course" | "added";

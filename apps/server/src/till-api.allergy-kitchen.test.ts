@@ -1,3 +1,5 @@
+import { createStation } from "./kitchen.js";
+import { routeProductTo } from "./testing/zone-offers.js";
 import { ticketItemsWithBill } from "./testing/ticket-items-with-bill.js";
 import { seedDeviceProfiles } from "@waitron/db/testing/seed.js";
 import { seedPersons } from "@waitron/identity/test/person-rows.js";
@@ -43,7 +45,7 @@ const changed: Extract<KitchenAllergyBlock, { who: string }> = {
   note: "Separate tools",
 };
 
-async function fixture() {
+async function fixture(release: "hold" | "fire" = "fire") {
   await seedPersons(suite.db, { id: OPERATOR, displayName: "Test operator", role: "staff" });
   const v = await setupPartyVenue(suite.db);
   const token = randomUUID();
@@ -59,7 +61,7 @@ async function fixture() {
       expectedPartyRevision: party.revision,
       operatorId: OPERATOR,
       expectedEdit: await readBillEditState(tx, party.tabId),
-      groups: [{ release: "fire", lines: [{ menuItemId: v.item("Burger"), quantity: "1" }] }],
+      groups: [{ release, lines: [{ menuItemId: v.item("Burger"), quantity: "1" }] }],
       allergy: {
         party: {
           answer: "allergies",
@@ -85,7 +87,7 @@ async function fixture() {
     const device = await enrolDeviceForTest(v.db, v.cfg, {
       name: `${kind} screen`,
       profileId: profile!.id,
-      kitchenScreen: { kind, stationIds: null, zoneIds: null },
+      kitchenScreen: { kind, stationIds: release === "hold" ? [station!.id] : null, zoneIds: null },
     });
     return `${DEVICE_COOKIE}=${device.deviceId}.${device.token}`;
   };
@@ -125,6 +127,43 @@ async function fixture() {
 }
 
 describe("A669 reads HTTP", () => {
+  it("device boards carry only their tables' held answers", async () => {
+    const { v, app, cookies } = await fixture("hold");
+    const other = await seat(v, await v.table("Outside"));
+    await inTx(v, async (tx) => {
+      const station = await createStation(tx, { name: "Other cook" });
+      await routeProductTo(tx, v.productId("Burger"), station.id);
+      await submitGroups(tx, v.cfg, other.partyId, {
+        submissionId: randomUUID(),
+        expectedPartyRevision: other.revision,
+        operatorId: OPERATOR,
+        expectedEdit: await readBillEditState(tx, other.tabId),
+        groups: [{ release: "hold", lines: [{ menuItemId: v.item("Burger"), quantity: "1" }] }],
+        allergy: {
+          party: {
+            answer: "allergies",
+            guests: [{ who: "Outside guest", note: "Outside note", allergens: { eggs: {} } }],
+          },
+          ticks: [{ line: { kind: "submitted", groupIndex: 0, lineIndex: 0 }, guestIndex: 0 }],
+        },
+      });
+    });
+    for (const [route, cookie] of [
+      ["station-screen", cookies.station],
+      ["pass-board", cookies.pass],
+      ["pass-monitor-board", cookies.monitor],
+    ] as const) {
+      const response = await app.request("/api/device/" + route, { headers: { cookie } });
+      expect(response.status).toBe(200);
+      const data = await response.json();
+      expect(JSON.stringify(data)).not.toContain("Outside guest");
+      const cards = route === "station-screen" ? data.stations[0].queue : data.board.held;
+      expect(cards).toMatchObject([
+        { heldAllergies: [{ who: original.who, allergens: original.allergens }] },
+      ]);
+    }
+  });
+
   it("carries the original through signed-in station/expo and all device boards", async () => {
     const f = await fixture();
     await inTx(f.v, (tx) => VENUE_SERVICE.setTicketAllergyCurrent(tx, f.ticket.id, changed));
