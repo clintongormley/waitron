@@ -1,5 +1,5 @@
-import { reservedOf } from "../state/bill-state.js";
-import { paymentTaken, paymentTakenStyles } from "./payment-taken.js";
+import { TenderPayPending } from "./tender-pay-pending.js";
+import { paymentTakenStyles } from "./payment-taken.js";
 import type { AllergyPatch } from "@waitron/module";
 import type { LateSend } from "../api/drafts-api.js";
 import { tenderPayStyles } from "./tender-pay-styles.js";
@@ -196,25 +196,8 @@ export class TillTenderPay extends LitElement {
   /** Read before Cash or a hand-keyed card collects a placed order, which may be part paid. */
   @property({ attribute: false }) readOwed?: OwedReader;
   @property({ attribute: false }) directBalance?: BillBalance;
-  @state() private explainedHold?: BillBalance;
-
-  get fullyHeld(): boolean {
-    const bill = this.directBalance;
-    return (
-      bill !== undefined &&
-      reservedOf(bill) !== null &&
-      compareDecimal(decimal(bill.outstanding), decimal("0")) <= 0
-    );
-  }
-
   @property({ attribute: false }) onBalance?: (balance: BillBalance) => void;
-  @state() private collected?: { visit: number; change: string | null };
-
-  showCollection(change: string | null, balance: BillBalance): void {
-    this.onBalance?.(balance);
-    this.shadowRoot?.querySelector<HTMLElement>(".pay")?.blur();
-    this.collected = { visit: this.store.loadGeneration, change };
-  }
+  readonly pending = new TenderPayPending(this);
 
   @state() private owedAsk?: {
     visit: number;
@@ -590,7 +573,7 @@ export class TillTenderPay extends LitElement {
   }
 
   #readOwedThen(tender: "cash" | "card", open: () => void): void {
-    this.collected = undefined;
+    this.pending.collected = undefined;
     this.owedAsk = undefined;
     if (!readsOwed(this)) return open();
     const ask = { visit: this.store.loadGeneration, orderId: this.store.id, tender };
@@ -743,7 +726,7 @@ export class TillTenderPay extends LitElement {
   }
 
   #tenderVariant(action: "cash" | "card" | "pay"): "primary" | "secondary" {
-    if (this.fullyHeld || (this.busy && this.sendingTender !== action)) return "secondary";
+    if (this.pending.fullyHeld || (this.busy && this.sendingTender !== action)) return "secondary";
     return (this.payQuiet && action === "pay") ||
       this.held ||
       (!this.busy && this.store.lineCount === 0)
@@ -753,11 +736,7 @@ export class TillTenderPay extends LitElement {
 
   /** True, after telling the screen, when the tap must start nothing. */
   #quietTap(): boolean {
-    if (this.fullyHeld && this.view === "idle") {
-      this.collected = undefined;
-      this.explainedHold = this.directBalance;
-      return true;
-    }
+    if (this.view === "idle" && this.pending.explain()) return true;
     if (!this.payQuiet) return false;
     this.dispatchEvent(
       new CustomEvent("pay-quiet-tap", { detail: {}, bubbles: true, composed: true }),
@@ -832,7 +811,7 @@ export class TillTenderPay extends LitElement {
         <wt-button
           class="pay"
           variant=${this.#tenderVariant("cash")}
-          .unavailable=${this.payQuiet || this.fullyHeld}
+          .unavailable=${this.payQuiet || this.pending.fullyHeld}
           .loading=${(this.busy && this.sendingTender === "cash") || this.#reading === "cash"}
           size="md"
           ?disabled=${disabled}
@@ -852,8 +831,6 @@ export class TillTenderPay extends LitElement {
   }
 
   #renderOwedRefusal() {
-    if (this.fullyHeld && this.explainedHold === this.directBalance)
-      return formMessage(t("deferred_close.payment_unconfirmed"));
     const owed = this.#owed?.owed;
     return formMessage(owed !== undefined && "refusal" in owed ? t(owed.refusal) : "");
   }
@@ -864,14 +841,7 @@ export class TillTenderPay extends LitElement {
     </div>`;
     const extras = this.#opensPaymentWindow() ? nothing : this.#card.renderCardExtras();
     if (this.counterFoot && !this.#opensPaymentWindow() && this.payOffered)
-      return html`<wt-foot-button-bar class="direct-foot">
-          <div slot="message">
-            ${extras}
-            ${this.collected?.visit === this.store.loadGeneration ? paymentTaken(this.collected, false, undefined, false) : nothing}
-            ${aboveActions}
-          </div>
-          ${actions} </wt-foot-button-bar
-        >${this.#renderCounterFoot()}`;
+      return html`${this.pending.foot(extras, aboveActions, actions)}${this.#renderCounterFoot()}`;
     return html`${extras}${aboveActions}${actions}${this.#renderCounterFoot()}`;
   }
 
