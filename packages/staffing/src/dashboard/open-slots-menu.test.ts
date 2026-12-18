@@ -158,6 +158,9 @@ describe("a day's open slots", () => {
   it("with nothing open that day it says so and still offers another shift", async () => {
     const { root } = await mount("marc", "2026-12-02");
     expect(normal(root.textContent!)).toContain("No open slots this day");
+    expect(root.querySelector(".empty-read-message")?.textContent).toContain(
+      "No open slots this day.",
+    );
     expect(root.querySelector("h3")).toBeNull();
     expect(root.querySelector("[data-slot]")).toBeNull();
     expect(normal(root.querySelector("[data-test=another-shift]")!.textContent!)).toBe(

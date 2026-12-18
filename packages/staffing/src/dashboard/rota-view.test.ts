@@ -303,11 +303,11 @@ describe("the Rota by area", () => {
     request.mockRejectedValueOnce({ code: "connection.failed" });
     live.invalidate([{ type: "shifts" }]);
     await vi.waitFor(() =>
-      expect(el.shadowRoot!.querySelector("[data-test=load-error]")).toBeTruthy(),
+      expect(el.shadowRoot!.querySelector("[data-first-read-failed]")).toBeTruthy(),
     );
     live.invalidate([{ type: "shifts" }]);
     await vi.waitFor(() =>
-      expect(el.shadowRoot!.querySelector("[data-test=load-error]")).toBeNull(),
+      expect(el.shadowRoot!.querySelector("[data-first-read-failed]")).toBeNull(),
     );
   });
   it.each(["900px", "1280px"])(
@@ -409,7 +409,7 @@ describe("the Rota's request lifecycle", () => {
     picker.shadowRoot!.querySelector<HTMLElement>("[data-person=marc]")!.click();
     await vi.waitFor(() => expect(el.shadowRoot!.querySelector("slot-picker")).toBeNull());
     await vi.waitFor(() =>
-      expect(el.shadowRoot!.querySelector("[data-test=load-error]")).toBeTruthy(),
+      expect(el.shadowRoot!.querySelector("[data-first-read-failed]")).toBeTruthy(),
     );
   });
 });

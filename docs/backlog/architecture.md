@@ -35,6 +35,8 @@ and the bill’s discount limit without replacing an unsaved limit.
 Adjustment report keeps the list and Show more during a failed refresh. One retry covers both reads.
 Staffing month and Staff roles use the shared panel. In an open role, Try again repeats the failed
 reads for the list, people and places together and keeps your edits.
+Rota uses one retry for the week and labour warnings, inside Publish when open. Open slots,
+staff role holders and labour warnings use the shared empty sentence.
 Convert the remaining first reads and empty lists by area.
 Card readers, the Venue tab, Translations, the Menus editor, Box status, the Backups page, Devices, Printers, Handover intervals, Check card payments, Approvals, Email and the till's Department transfers each use one retry for reads
 that lose the box connection together. Check card payments does not while

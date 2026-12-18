@@ -1,3 +1,5 @@
+import { firstReadNoticeStyles } from "@waitron/ui/src/first-read-notice.js";
+import { emptyReadMessage, emptyReadMessageStyles } from "@waitron/ui/src/empty-read-message.js";
 import { LitElement, html, nothing } from "lit";
 import { customElement, property } from "lit/decorators.js";
 import { baseStyles } from "@waitron/ui";
@@ -10,11 +12,13 @@ import "@waitron/ui/src/components/wt-form-actions.js";
 import "@waitron/ui/src/components/wt-button.js";
 @customElement("rota-publish-dialog")
 export class PublishDialog extends LitElement {
-  static override styles = [baseStyles];
+  static override styles = [baseStyles, emptyReadMessageStyles, firstReadNoticeStyles];
   @property({ type: Boolean }) open = false;
   @property({ type: Boolean }) busy = false;
   @property({ attribute: false }) breaches: RosterBreach[] = [];
   @property({ attribute: false }) week!: RotaWeek;
+  @property({ attribute: false }) notice: unknown;
+  @property({ type: Boolean }) waiting = false;
   @property() error = "";
   #back() {
     if (!this.busy) this.dispatchEvent(new CustomEvent("back", { bubbles: true, composed: true }));
@@ -26,10 +30,11 @@ export class PublishDialog extends LitElement {
       .dismissible=${!this.busy}
       @wt-close=${() => this.#back()}
     >
+      ${this.notice}
       <ul>
         ${this.breaches.map((b) => html`<li>${this.week.people.find((p) => p.personId === b.personId)?.name}: ${breachText(b)}</li>`)}
       </ul>
-      ${this.breaches.length ? nothing : html`<p>${t("staffing.rota.no_warnings")}</p>`}
+      ${this.waiting || this.breaches.length ? nothing : emptyReadMessage(t("staffing.rota.no_warnings"))}
       <wt-form-actions slot="footer" .error=${this.error}>
         <wt-button
           slot="cancel"
@@ -41,9 +46,9 @@ export class PublishDialog extends LitElement {
         >
         <wt-button
           data-test="publish"
-          ?disabled=${this.busy}
+          ?disabled=${this.busy || this.waiting}
           @click=${() => {
-            if (!this.busy)
+            if (!this.busy && !this.waiting)
               this.dispatchEvent(new CustomEvent("publish", { bubbles: true, composed: true }));
           }}
           >${t(this.breaches.length ? "staffing.rota.publish_anyway" : "staffing.rota.publish")}</wt-button

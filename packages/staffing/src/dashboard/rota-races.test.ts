@@ -1,5 +1,5 @@
 import { afterEach, expect, it, onTestFinished, vi } from "vitest";
-import { page } from "vitest/browser";
+import { page, userEvent } from "vitest/browser";
 import { applyTokens } from "@waitron/ui";
 import type { DashboardRequest } from "@waitron/dashboard-kit";
 import { LiveData, setLocale } from "@waitron/dashboard-kit";
@@ -143,7 +143,7 @@ it("releases the old warning read before the next week's rota arrives", async ()
   await warnings.promise.catch(() => undefined);
   await initial().catch(() => undefined);
   await el.updateComplete;
-  expect(el.shadowRoot!.textContent).not.toContain("Could not load labour warnings");
+  expect(el.shadowRoot!.querySelector("[data-first-read-failed]")).toBeNull();
   read.resolve(rotaWeek(B));
   await ready(el);
 });
@@ -536,4 +536,96 @@ it("hands the grid and the publication dialog the same empty warnings on every d
   expect(dialog().breaches).toBe(before[1]);
   expect(before[0]).toEqual([]);
   warnings.resolve(quiet());
+});
+
+it("retries the week in place and returns focus to the page heading", async () => {
+  const { el, live, request } = await mount();
+  await ready(el);
+  const heading = document.createElement("h1");
+  heading.textContent = "Rota";
+  el.before(heading);
+  request.mockRejectedValueOnce({ code: "server.internal" });
+  live.invalidate([{ type: "shifts" }]);
+  const root = el.shadowRoot!;
+  await expect.poll(() => root.textContent).toContain("The rota could not be loaded.");
+  expect(root.querySelector("rota-by-area")).toBeTruthy();
+  root.querySelector<HTMLElement>("[data-first-read-retry]")!.focus();
+  await userEvent.keyboard("{Enter}");
+  await expect.poll(() => document.activeElement === heading).toBe(true);
+  expect(root.querySelector("[data-first-read-failed]")).toBeNull();
+});
+
+it("waits for confirmed warnings in Publish and retries only warnings inside the dialog", async () => {
+  const pending = deferred<Warnings>();
+  const warnings = vi
+    .fn(async () => quiet())
+    .mockResolvedValueOnce(quiet())
+    .mockReturnValueOnce(pending.promise);
+  const read = vi.fn(async (week: string) => rotaWeek(week));
+  const { el, live, initial } = await mount({ warnings, read });
+  await ready(el);
+  click(el, "[data-test=publish-week]");
+  await el.updateComplete;
+  const root = el.shadowRoot!;
+  const dialog = root.querySelector("rota-publish-dialog")!.shadowRoot!;
+  const publish = () =>
+    dialog.querySelector<HTMLElementTagNameMap["wt-button"]>("[data-test=publish]")!;
+  live.invalidate([{ type: "shifts" }]);
+  await vi.waitFor(() => expect(warnings).toHaveBeenCalledTimes(2));
+  expect(dialog.textContent).not.toContain("No labour warnings.");
+  expect(publish().disabled).toBe(true);
+  pending.reject({ code: "server.internal" });
+  await initial().catch(() => undefined);
+  await expect.poll(() => dialog.textContent).toContain("The labour warnings could not be loaded.");
+  expect(root.querySelector("[data-first-read-failed]")).toBeNull();
+  expect(publish().disabled).toBe(true);
+  dialog.querySelector<HTMLElement>("[data-first-read-retry]")!.focus();
+  await userEvent.keyboard("{Enter}");
+  await expect
+    .poll(() => dialog.querySelector(".empty-read-message")?.textContent)
+    .toContain("No labour warnings.");
+  expect(publish().disabled).toBe(false);
+  expect(read).toHaveBeenCalledTimes(2);
+  expect(warnings).toHaveBeenCalledTimes(3);
+  await expect
+    .poll(() => dialog.querySelector("wt-dialog")!.shadowRoot!.activeElement?.localName)
+    .toBe("h2");
+});
+
+it("keeps Try again busy until both failed reads recover and then focuses the heading", async () => {
+  const delayed = deferred<Warnings>();
+  const warnings = vi
+    .fn(async () => quiet())
+    .mockRejectedValueOnce({ code: "connection.failed" })
+    .mockReturnValueOnce(delayed.promise);
+  const { el, live, request } = await mount({ warnings });
+  const heading = document.createElement("h1");
+  el.before(heading);
+  const root = el.shadowRoot!;
+  const retry = () =>
+    root.querySelector<HTMLElementTagNameMap["wt-button"]>("[data-first-read-retry]");
+  await vi.waitFor(() => expect(retry()).toBeTruthy());
+  request.mockRejectedValueOnce({ code: "server.internal" });
+  live.invalidate([{ type: "shifts" }]);
+  await live.settled(["staffing:rota:" + A]);
+  retry()!.focus();
+  await userEvent.keyboard("{Enter}");
+  await vi.waitFor(() => expect(warnings).toHaveBeenCalledTimes(2));
+  expect(retry()?.loading).toBe(true);
+  delayed.resolve(quiet());
+  await expect.poll(() => document.activeElement === heading).toBe(true);
+});
+
+it("does not offer to publish on stale checks after a failed refresh", async () => {
+  const { el, live, request } = await mount();
+  await ready(el);
+  click(el, "[data-test=publish-week]");
+  request.mockRejectedValueOnce({ code: "server.internal" });
+  live.invalidate([{ type: "shifts" }]);
+  const dialog = el.shadowRoot!.querySelector("rota-publish-dialog")!.shadowRoot!;
+  await expect.poll(() => dialog.textContent).toContain("The rota could not be loaded.");
+  expect(dialog.textContent).not.toContain("No labour warnings.");
+  expect(
+    dialog.querySelector<HTMLElementTagNameMap["wt-button"]>("[data-test=publish]")!.disabled,
+  ).toBe(true);
 });

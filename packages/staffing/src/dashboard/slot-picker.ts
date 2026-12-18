@@ -1,3 +1,4 @@
+import { emptyReadMessage, emptyReadMessageStyles } from "@waitron/ui/src/empty-read-message.js";
 import { formatTimeRange } from "@waitron/shared";
 import type { WorkTimeRuleset } from "@waitron/workforce/roster-validation";
 import { candidateWarnings, breachText, rosterBaseline } from "./rota-warnings.js";
@@ -22,6 +23,7 @@ export function slotHeading(week: RotaWeek, slot: Slot): string {
 export class SlotPicker extends LitElement {
   static override styles = [
     baseStyles,
+    emptyReadMessageStyles,
     formMessageStyles,
     css`
       :host {
@@ -81,9 +83,6 @@ export class SlotPicker extends LitElement {
       small {
         display: block;
         color: var(--wt-color-text-muted);
-      }
-      p {
-        margin: var(--wt-space-2) 0;
       }
       small.over {
         color: var(--wt-color-danger);
@@ -149,7 +148,7 @@ export class SlotPicker extends LitElement {
       <p class="sub" data-test="picker-sub">
         ${tf("staffing.rota.picker_sub", { area: area.name })}
       </p>
-      ${!holders.length ? html`<p>${t("staffing.rota.no_holders")}</p>` : nothing}
+      ${!holders.length ? emptyReadMessage(t("staffing.rota.no_holders")) : nothing}
       ${people.map((p) => {
         const status = this.#status(p.personId, start, end);
         return html`<button
