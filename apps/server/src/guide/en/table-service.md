@@ -1824,7 +1824,8 @@ If the reader or the box does not answer, choose **Check again** on the payment 
 **Find a bill or receipt**. This checks the original payment without charging the card again.
 If the card covers the whole amount due, **Cash** and **Other card machine** stay grey while
 you wait. If a €40 card shows **No answer yet** on a €120 bill, you can collect the other €80 by card,
-in cash or on another card machine.
+in cash or on another card machine. If you picked dishes for a separate bill, the row names
+that bill, for example **Bill 2**.
 
 If the guest changes their mind while the reader waits for their card, try **Cancel payment**.
 If the till asks you to cancel on the reader, do it there. Wait for the till to confirm no payment

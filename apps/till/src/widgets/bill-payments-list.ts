@@ -5,7 +5,7 @@ import { currentLocale, fill, t, vatSplitText } from "../i18n/t.js";
 import type { StringKey } from "../i18n/strings.js";
 import type { AdvanceTicket, BillBalance, BillPaymentView } from "../api/payments-api.js";
 import { PAYMENT_STATES, moneyPlus, refundOffered, refundableOf } from "../state/bill-payment.js";
-import { overpaidOf, reservedOf } from "../state/bill-state.js";
+import { billNumberLabel, overpaidOf, reservedOf } from "../state/bill-state.js";
 import type { PayWay, TillBillPayDialog } from "./bill-pay-dialog.js";
 import { lateCardRefusal, paymentTaken, pendingCheck, refundNotice } from "./payment-taken.js";
 import type { PayRefusal } from "./pay-refusal.js";
@@ -135,12 +135,22 @@ export function cardInProgress(balance: BillBalance | null): boolean {
   );
 }
 
+export function separateBillLabel(pay: TillBillPayDialog): string | undefined {
+  if (!pay.taken?.separatePayment) return;
+  const id = pay.taken.slipBillId;
+  const on = pay.balance?.beingPaidOn;
+  const bill =
+    on && on.billId === id ? on : pay.partyBills.find((row) => row.workingOrderId === id);
+  return bill && bill.billNumber !== null ? billNumberLabel(bill) : undefined;
+}
+
 export function separateRow(pay: TillBillPayDialog) {
   const payment = pay.taken?.separatePayment;
   if (!payment || !pay.taken?.check) return;
+  const bill = separateBillLabel(pay);
   return html`<section class="payments">
     <ol>
-      ${paymentRow({ busy: pay.busy, checkPending: pay.taken.check }, payment, 1, "open", false)}
+      ${paymentRow({ busy: pay.busy, checkPending: pay.taken.check }, payment, 1, "open", false, bill)}
     </ol>
   </section>`;
 }
@@ -191,6 +201,7 @@ function paymentRow(
   n: number,
   status: BillBalance["status"],
   choosingRefund: boolean,
+  bill?: string,
 ): TemplateResult {
   const REFUNDS: Record<BillPaymentView["refunds"][number]["state"], StringKey> = {
     completed: "bill_pay.refunded",
@@ -233,7 +244,9 @@ function paymentRow(
               ${t("bill_pay.taken_off_on").replace("{number}", () => payment.takenOffBy!.invoiceNumber)}
             </p>`
       }
-      <p>${amounts}</p>
+      <p>
+        ${bill ? html`<span class="nowrap">${bill} ·</span> <span class="nowrap">${amounts}</span>` : amounts}
+      </p>
       ${
         payment.givenBack !== undefined &&
         compareDecimal(decimal(payment.givenBack), decimal("0")) > 0

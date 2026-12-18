@@ -4189,7 +4189,6 @@ export class TillApp extends LitElement {
     const reason = this.#equipmentFlow.payReaderReason();
     const takesOrders = this.capabilities.includes("take-orders");
     const choice = this.#payInvoiceChoice(open);
-    const printedTableBill = issuedTableBill(open, this.partyBills);
     const guestFacts = {
       read: this.#tableReads.linesRead,
       lines: this.tabLines,
@@ -4205,7 +4204,7 @@ export class TillApp extends LitElement {
         .qrHistory=${quiet ? undefined : this.#navigation}
         .panelInset=${this.#payOrderPanePlacement(open).start}
         .quiet=${quiet}
-        .printedTableBill=${printedTableBill}
+        .printedTableBill=${issuedTableBill(open, this.partyBills)}
         @pay-reopen=${(event: CustomEvent<ReopenedPaymentWay>) => this.#onPayReopen(open, event.detail, event.currentTarget!)}
         .billName=${billName}
         .openingBack=${openingBack}
@@ -4227,6 +4226,7 @@ export class TillApp extends LitElement {
         .checkedQuote=${open.quote ?? null}
         .refusal=${open.refusal}
         .taken=${open.taken}
+        .partyBills=${this.partyBills}
         .checkPending=${(submissionId: string) => results.checkPending(open, submissionId)}
         .guestBill=${this.#guestBill(open, bill, guestFacts)}
         .guestFacts=${guestFacts}

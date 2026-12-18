@@ -2522,6 +2522,8 @@ export const en = {
     "The customer will pay later. This closes the bill now, and Waitron will not record the payment when it arrives.",
   "deferred_close.issue_and_close": "Issue invoice and close",
   "deferred_close.close": "Close bill",
+  "deferred_close.payment_unconfirmed_on_bill":
+    "A payment on {bill} could not be confirmed and may have gone through.",
   "deferred_close.payment_unconfirmed":
     "A payment on this bill could not be confirmed and may have gone through.",
   "deferred_close.unanswered": "The box did not answer.",
@@ -5612,6 +5614,8 @@ export const es: Record<StringKey, string> = {
     "El cliente pagará más tarde. Esto cierra la cuenta ahora y Waitron no registrará el pago cuando llegue.",
   "deferred_close.issue_and_close": "Emitir factura y cerrar",
   "deferred_close.close": "Cerrar cuenta",
+  "deferred_close.payment_unconfirmed_on_bill":
+    "No se ha podido confirmar un pago de {bill} y puede que se haya cobrado.",
   "deferred_close.payment_unconfirmed":
     "Un pago de esta cuenta no se ha podido confirmar y puede que se haya cobrado.",
   "deferred_close.unanswered": "El servidor no respondió.",
