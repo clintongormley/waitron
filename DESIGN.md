@@ -1207,7 +1207,7 @@ file alone is in `docs/superpowers/specs/`.
 
 ### Choosing one
 
-- **Use:** a short fixed set (two to four options whose labels fit one row at 390 px in every language the app has) uses `wt-segmented-control`, the pick-one bar. Radios are used only when the options grow with the venue's data, sit one per row in a table, or carry their own field or long explanation under them: on the till as `wt-choice-tile` rows, on the dashboard through `renderRadioChoices` (`apps/dashboard/src/widgets/radio-choice-row.ts`). An option that cannot be used is left out, never greyed. A single fixed option is shown as text, not as a choice.
+- **Use:** a short fixed set (two to four options whose labels fit one row at 390 px in every language the app has) uses `wt-segmented-control`, the pick-one bar. Radios are used only when the options grow with the venue's data, sit one per row in a table, or carry their own field or long explanation under them: on the till as `wt-choice-tile` rows, on the dashboard through `renderRadioChoices` (`apps/dashboard/src/widgets/radio-choice-row.ts`). An option that cannot be used is left out, never greyed, with one exception: on the Dashboard's Options list, a sold-out default stays checked but cannot be pressed, its radio keeping its dot, drawn in the muted text colour so it still reads as chosen. A new Options list starts with no Default radio selected (watcher, 17 Dec 2026 22:23, A2099, #6408; not an owner decision). A single fixed option is shown as text, not as a choice.
 - **Exception:** "When it needs approval", in a cancellation or discount reason, is the pick-one bar although its options carry fields: the chosen option's hint and then its fields sit under the bar.
 - **A choice names what it will do now:** when someone pays part of a bill, the bar reads "Part payment | Separate receipt" («Pago parcial | Ticket propio»), or "Part payment | Separate invoice" («Factura propia») while that payment has full invoice details. It starts on Part payment for every payer, and shows no caption or required star; its name, "Receipt for this amount" («Ticket de este importe»), is spoken only. "Receipt instead" clears those details, changes the word back and leaves the choice selected. Pay, its confirmation and the An amount keypad always agree, and Paid uses the same words (owner, 12 Dec 2026 10:48; landed 13 Dec 16:35, desk `done/20261212-2306-e-a1949-separate-invoice.md`, #5781; starting on Part payment with no caption, owner, 13 Dec 2026 16:17, desk `done/20261212-2130-l-a2011-pay-no-printer.md` Q2, A2031, #5960).
 - **Owner decision:** 8 Dec 2026, on lane P's survey of the till's and dashboard's choices; the exception, 10 Dec 2026 ([receipts](docs/developers/design-decisions.md#choosing-one)).
@@ -1630,14 +1630,18 @@ these approvals are in [design-decisions.md](docs/developers/design-decisions.md
     stays available while the order is busy (watcher, 15 Dec 2026 06:05).
   - **Choices:** equal boxes, two to a row, where frame 10 draws each only as wide as its words
     (owner, 16 Dec 2026 09:41, "Equal boxes"). No course field; a required choice starts unpicked
-    unless the venue set a default.
+    unless the venue set a default, and also while that default is sold out, until it is back on
+    sale (owner's 9 Dec 2026 spec, `2026-12-09-phone-order-screen-quieter-design.md` §4; A2099,
+    #6408).
     Each group's name, "Note" and "Contains" are group labels: small, bold, capitals, muted. Menu
     Add and a sent dish's Options draw their group names the same way.
   - **Foot:** Remove and Done at equal widths. Remove has red text and the ordinary border, and the
     order's Undo brings the dish back. Done returns to the order, saving any change. Done, and Menu
     Add's Add, follow Required (Inputs): each works until its first press. A press with a required
     choice missing puts '‹group name› — choose one.' in red under that group's last choice; a group
-    allowing several says '‹group name› — choose at least ‹n›.', ‹n› being its minimum. The
+    allowing several says '‹group name› — choose at least ‹n›.', ‹n› being its minimum, or
+    '‹group name› — choose ‹n›.' when its minimum equals its maximum (watcher, 17 Dec 2026 23:16,
+    A2099, #6408; not an owner decision). The
     sentence uses the venue's own name for the group. The press marks every such group, moves the
     cursor to the first (whose focus ring runs 4 px round the whole group, inside the sheet's side
     margins), and only then greys the button until every required choice is made. A required group
