@@ -34,15 +34,13 @@ Dashboard paths below start in `apps/dashboard/src/`.
 ## One pull request
 
 1. **Red** · In `screens/products-screen.test.ts` add “Rename stays over the unsaved product”.
-   Use `openCourses(courseApi(), "k1")`. Expect k2’s named row link and a ⋮ Rename link to
-   `/courses/course/k2`, both non-draggable. Use `userEvent.dragAndDrop` as in
-   `screens/courses-screen.test.ts:125` with 3 px movement. Expect one focused **Main dishes**
-   field and no move. Escape, then reopen from ⋮. Check the URL and **Unsaved croquettes**
-   stay unchanged and k1 stays selected. Replace line 3313’s no-links check with both saved
-   destinations. Count both `a[href]` and `wt-button` at 3287–3289, keeping Rename before Delete and the slow Done checks.
-2. In `widgets/course-list.test.ts` count buttons and links together. Expect one focusable
-   Rename link in the name cell and `rename-c2` in the menu. Retain grip moves, Enter,
-   focus return and read-only coverage.
+   Use `openCourses(courseApi(), "k1")`. A plain click, a 3 px drag as in
+   `screens/courses-screen.test.ts:125` and ⋮ Rename each edit k2 in place. Check the URL,
+   **Unsaved croquettes** and selected k1 stay unchanged. Remove the no-links assertion at
+   3313. Count buttons and links together at 3287–3289, keeping the order and slow Done checks.
+2. In `widgets/course-list.test.ts` check the row and ⋮ Rename both link to
+   `/courses/course/c2`. Keep grip moves, Enter, focus return and read-only coverage.
+   Shared `row-activate.test.ts` covers Ctrl, Cmd and middle clicks.
    Run `pnpm --filter @waitron/dashboard exec vitest run src/screens/products-screen.test.ts src/widgets/course-list.test.ts`.
    See the new assertions fail on missing anchors before editing production code.
 3. **Green** · In `widgets/course-list.ts` use `rowActivate` with `courseAddress("course", id)`
@@ -57,8 +55,10 @@ Dashboard paths below start in `apps/dashboard/src/`.
    `src/screens/products-screen.a11y.test.ts` and `src/widgets/course-list.a11y.test.ts`.
    Update `apps/server/src/guide/{en,es}/products.md#course` and [A1844](../../backlog/dashboard.md#a1844-every-item-the-dashboard-opens-is-a-real-link).
 
-**PR pictures** · Show **Edit courses…** beside the new tab in the PR.
-Check English and Spanish, light and dark, at 390 and 1024 px. Keep pictures out of Git.
+   Add the new-tab destination and plain-click behaviour next to the 7 December decision in A1844 §2.
+
+**One PR picture** · Show **Edit courses…** beside the new tab in the PR.
+Keep pictures out of Git.
 Try Ctrl/Cmd-click, middle-click, right-click → Copy link and phone hold. Check the draft stays open.
 
 **Estimate** · Product +10–15/−18–25 lines. Tests +45–65/−12–20. Guides and backlog +4–8.
