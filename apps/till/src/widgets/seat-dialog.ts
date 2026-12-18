@@ -24,7 +24,7 @@ function assignedTable(tableLabel: string) {
   return /^\d+$/.test(tableLabel) ? fill(t("seat.assigned_table"), { tableLabel }) : tableLabel;
 }
 
-function bookingWarning(warning: SeatBookings["warnings"][number]) {
+export function bookingWarning(warning: SeatBookings["warnings"][number]) {
   const tableLabel = assignedTable(warning.tableLabel);
   const prefix = fill(t("seat.assigned_table"), { tableLabel: "" });
   const key = tableLabel.startsWith(prefix) ? "seat.booking_warning" : "seat.booking_warning_named";

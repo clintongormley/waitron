@@ -67,6 +67,7 @@ const dinner: Offer = { setId: "set-dinner", revision: 3, periodName: "Dinner" }
 
 function stubApi() {
   return {
+    getLayoutWarnings: vi.fn().mockResolvedValue([]),
     updateLayoutToday: vi.fn<TillApi["updateLayoutToday"]>(() =>
       Promise.resolve({ zoneId: "z1", revision: 6 }),
     ),
@@ -193,6 +194,7 @@ describe("till-floor-screen: the layout banner", () => {
   it("says the layout changed when refused, and still asks for the zones and the tables", async () => {
     setLocale("en-GB");
     const api = {
+      getLayoutWarnings: vi.fn().mockResolvedValue([]),
       updateLayoutToday: vi.fn<TillApi["updateLayoutToday"]>(() =>
         Promise.reject({ code: "floor_today.layout_changed", zoneId: "z1" }),
       ),

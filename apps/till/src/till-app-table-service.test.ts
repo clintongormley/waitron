@@ -275,6 +275,7 @@ function stubApi(overrides: Record<string, unknown> = {}): TillApi {
     setServiceZone: vi.fn(),
     listWorkingOrders: vi.fn().mockResolvedValue([]),
     listCounterWaiting: vi.fn().mockResolvedValue([]),
+    getLayoutWarnings: vi.fn().mockResolvedValue([]),
     getTablesState: vi.fn().mockResolvedValue([openTable]),
     listZones: vi.fn().mockResolvedValue([floorZone]),
     seatTable: vi.fn().mockResolvedValue({ tabId: "wo-new", orderNumber: 12 }),

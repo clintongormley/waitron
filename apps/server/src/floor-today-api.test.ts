@@ -1802,6 +1802,36 @@ describe("Update layout", () => {
     expect(await floorToday(live("nine"))).toMatchObject({ takenOff: false });
   });
 
+  it("checks offered Dinner for Update and recorded Lunch for Reset, ignoring moves alone", async () => {
+    const { d, live } = await ownersExample();
+    const read = async (action: string) => {
+      const response = await send(
+        "GET",
+        `/api/zones/${d.zoneId}/today/layout-warnings?action=${action}`,
+      );
+      expect(response.status).toBe(200);
+      expect(response.headers.get("cache-control")).toBe("no-store");
+      return response.json();
+    };
+    await expectRevision(
+      v,
+      today(live("one"), "merge", { targetId: live("three"), side: "right", seats: 8 }),
+    );
+    await book(live("one"), "14:30:00");
+    await book(live("four"), "21:00:00");
+    await book(live("nine"), "21:30:00");
+    const revision = await zoneRevisionOf(v, d.zoneId);
+    expect(await read("reset")).toEqual([
+      { guestName: "Taylor", tableLabel: expect.stringMatching(/^1 /), time: "14:30" },
+    ]);
+    fixedAt = AFTER_LUNCH;
+    expect(await read("reset")).toEqual([]);
+    expect(await read("update")).toEqual([
+      { guestName: "Taylor", tableLabel: expect.stringMatching(/^4 /), time: "21:00" },
+    ]);
+    expect(await zoneRevisionOf(v, d.zoneId)).toBe(revision);
+  });
+
   it("protects Dinner bookings after an early Update layout and keeps later take-offs at Dinner", async () => {
     const { d, live } = await ownersExample();
     await book(live("nine"), "21:00:00");

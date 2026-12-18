@@ -45,7 +45,7 @@ import { drawnGroupKey, seatsFor, totalSeats } from "../state/floor-map.js";
 import type { TillFloorScreen } from "./till-floor-screen.js";
 import type { Renaming, RenameShown } from "./till-floor-table-dialogs.js";
 
-import { floorLayoutBanner } from "./till-floor-map-panel.js";
+import { checkedBanner } from "./floor-layout-warnings.js";
 
 /** `poll` is the 15-second re-read; `zones` asks for the zones as well as the tables. */
 export interface FloorRefreshDetail {
@@ -163,11 +163,11 @@ export class FloorLayoutEdits {
     const zone = host.zones.find(({ id }) => id === activeKey);
     if (!host.canChangeToday || !zone?.layoutDue) return nothing;
     const { periodName, setId, revision: offered } = zone.layoutDue;
-    return floorLayoutBanner(periodName, host.offlineAt !== undefined, (event) =>
+    return checkedBanner(host, periodName, (event, sent) =>
       this.onZoneChange(
         event,
         zone.id,
-        (api, revision) => api.updateLayoutToday(zone.id, { setId, revision: offered }, revision),
+        (api) => api.updateLayoutToday(zone.id, { setId, revision: offered }, sent),
         { zones: true },
       ),
     );
@@ -186,6 +186,10 @@ export class FloorLayoutEdits {
     const canChange = zone !== null && (planned || zone.hasPlan) && host.canChangeToday;
     if (!canChange && !phone) return nothing;
     return html`<till-floor-zone-menu
+      .api=${host.api}
+      .operatorSession=${host.operatorSession}
+      .revision=${this.#revision(zoneId)}
+      @layout-busy=${() => host.requestUpdate()}
       .zone=${zone}
       .tables=${visible}
       .phone=${phone}
@@ -207,13 +211,15 @@ export class FloorLayoutEdits {
         this.onZoneChange(event, zoneId, (api, revision) =>
           this.send(revision, (sent) => api.putBackToday(event.detail.tableId, sent)),
         )}
-      @zone-reset=${(event: CustomEvent<{ zoneId: string }>) =>
+      @zone-reset=${(event: CustomEvent<{ zoneId: string; revision?: number | null }>) => {
+        const { zoneId: id, revision: sent } = event.detail;
         this.onZoneChange(
           event,
-          event.detail.zoneId,
-          (api, revision) => api.resetZoneToday(event.detail.zoneId, revision),
+          id,
+          (api, revision) => api.resetZoneToday(id, sent === undefined ? revision : sent),
           { zones: true },
-        )}
+        );
+      }}
     ></till-floor-zone-menu>`;
   }
 

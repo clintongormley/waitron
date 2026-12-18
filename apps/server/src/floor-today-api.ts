@@ -15,7 +15,10 @@ import {
   seatsToday,
   takeOffToday,
 } from "./floor-today-edits.js";
-import { plannedZones } from "./floor-layout-due.js";
+import { floorBookingWindows } from "@waitron/venue-service";
+import { bookingsInWindow, changedLiveTables } from "./floor-booking-warnings.js";
+import { followersOf, layoutTables, placedAsRead, planOf } from "./floor-plan.js";
+import { plannedZones, zoneLayoutsOn } from "./floor-layout-due.js";
 import { writeMerge } from "./floor-today-merges.js";
 import { leaveHere, markMoved } from "./floor-today-mark-moved.js";
 import { splitOff } from "./floor-today-split-group.js";
@@ -247,6 +250,53 @@ export function mountFloorTodayApi(app: Hono, deps: TillApiDeps, log: Logger, ru
       others: partIds,
     };
   });
+  app.get("/api/zones/:id/today/layout-warnings", (c) => {
+    c.header("Cache-Control", "no-store");
+    return run(c, log, async () => {
+      const session = await requireSession(deps, c, { action: "take-orders" });
+      const zoneId = c.req.param("id").toLowerCase();
+      if (!isUuid(zoneId)) throw new AppError("zone.not_found", { zoneId });
+      const action = c.req.query("action");
+      if (action !== "update" && action !== "reset") throw invalid("action");
+      const warnings = await withTransaction(deps.db, async (tx) => {
+        await checkZones(tx, session, [{ zoneId }]);
+        if (!removals.some((r) => r.bookingsOnTables) || !(await zoneActive(tx, zoneId))) return [];
+        const now = deps.clock.now().instant;
+        const day = await ensureToday(tx, removals, now);
+        if (!day) return [];
+        const onto =
+          action === "reset"
+            ? await recordedOnto(tx, zoneId, day)
+            : (await zoneLayoutsOn(tx, [zoneId], now, day)).states.get(zoneId)?.due;
+        if (!onto) return [];
+        const [zone] = await tx
+          .select({ departmentId: floorZones.departmentId })
+          .from(floorZones)
+          .where(eq(floorZones.id, zoneId));
+        const window = (await floorBookingWindows(tx, zone!.departmentId, now, onto)).get(
+          onto.setId,
+        );
+        if (!window) return [];
+        const plan = await planOf(tx, { zoneId, setId: onto.setId });
+        const saved = placedAsRead(await layoutTables(tx, zoneId, plan?.id ?? null));
+        const followers = await followersOf(
+          tx,
+          saved.map((t) => t.id),
+        );
+        const room = (await readRoomPlans(tx, [zoneId])).get(zoneId)!;
+        const affected = changedLiveTables(followers, room, saved);
+        if (!affected.size) return [];
+        const rows = await bookingsInWindow(tx, removals, [...affected.keys()], window);
+        return rows.map(({ guestName, tableId, time }) => ({
+          guestName,
+          time,
+          tableLabel: room.find((t) => t.id === tableId)!.label,
+        }));
+      });
+      return c.json(warnings);
+    });
+  });
+
   app.post("/api/zones/:id/today/reset", (c) =>
     run(c, log, async () => {
       const session = await requireSession(deps, c, { action: "take-orders" });

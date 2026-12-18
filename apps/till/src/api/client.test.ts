@@ -4306,6 +4306,16 @@ describe("TillApi", () => {
     ]);
   });
 
+  it("reads warnings for the selected layout action", async () => {
+    const fetchStub = vi.fn(async () => jsonResponse([]));
+    const api = new TillApi("", fetchStub);
+    await expect(api.getLayoutWarnings("z1", "reset")).resolves.toEqual([]);
+    expect(fetchStub).toHaveBeenCalledWith(
+      "/api/zones/z1/today/layout-warnings?action=reset",
+      expect.objectContaining({ method: "GET" }),
+    );
+  });
+
   it("sends Update layout's offered set and revision with the room's revision", async () => {
     const answer = { zoneId: "z1", revision: 8 };
     const fetchStub = vi.fn(async () => jsonResponse(answer));
