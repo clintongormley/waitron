@@ -24,6 +24,9 @@ import {
 import type { TillTableOrderScreen } from "./till-table-order-screen.js";
 import { moveSheetShown } from "./draft-move.test-helpers.js";
 import { switcherParty } from "./till-table-order-screen.bill-switcher.test-helpers.js";
+import { usePressClock } from "../widgets/early-press.test-helpers.js";
+
+usePressClock();
 
 beforeEach(async () => {
   setLocale("en");

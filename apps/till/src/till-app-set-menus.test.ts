@@ -145,6 +145,7 @@ it.each([
       },
     ]);
     const closeMenu = counter.shadowRoot!.querySelector<HTMLElement>("[data-menu-foot]");
+    pastEarlyPress();
     if (closeMenu !== null) await userEvent.click(closeMenu);
     api.askSaleDeadEnds = vi.fn().mockResolvedValue({
       sends: true,

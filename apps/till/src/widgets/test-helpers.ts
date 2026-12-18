@@ -1,3 +1,4 @@
+import { pastFootChange } from "./early-press.test-helpers.js";
 import axe from "axe-core";
 import { render } from "lit";
 import type { TillFloorScreen } from "../screens/till-floor-screen.js";
@@ -1750,6 +1751,7 @@ export function expectButtonsNamed(row: Element, names: readonly string[]): void
 export async function pressTick(tick: HTMLElement): Promise<void> {
   tick.focus();
   await userEvent.keyboard(" ");
+  pastFootChange();
 }
 
 /** Gives a new row's selection box keyboard focus, as Tab does, so it is drawn. */

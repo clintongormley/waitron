@@ -39,6 +39,9 @@ import {
   openPartyMenu,
   openBillSwitcher,
 } from "./till-table-order-screen.bill-switcher.test-helpers.js";
+import { usePressClock } from "../widgets/early-press.test-helpers.js";
+
+usePressClock();
 
 const products: TillProduct[] = [
   {

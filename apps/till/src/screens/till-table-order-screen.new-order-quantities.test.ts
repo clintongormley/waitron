@@ -12,6 +12,9 @@ import {
   showView,
   store,
 } from "./till-table-order-screen.test-helpers.js";
+import { usePressClock } from "../widgets/early-press.test-helpers.js";
+
+usePressClock();
 
 afterEach(async () => {
   cleanupWidgets();

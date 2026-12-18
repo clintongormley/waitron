@@ -20,6 +20,9 @@ import {
 import { storedServed } from "./till-table-order-screen.sent-fallback.test-helpers.js";
 import { DRAFT_PREVIEW_RETRY_MS } from "../state/table-draft-preview.js";
 import { payUnsent } from "../widgets/refusal-box.test-helpers.js";
+import { pastEarlyPress, usePressClock } from "../widgets/early-press.test-helpers.js";
+
+usePressClock();
 
 beforeEach(() => setLocale("en"));
 afterEach(cleanupWidgets);
@@ -488,6 +491,7 @@ it("asks the box again when Pay is pressed after it refused to quote a discounte
     await expect(getDraftPreview.mock.results[0]!.value).rejects.toThrow("refused");
     await el.updateComplete;
 
+    pastEarlyPress();
     root.querySelector<HTMLElement>("[data-pay-sheet]")!.click();
     expect(getDraftPreview).toHaveBeenCalledTimes(2);
     await el.updateComplete;

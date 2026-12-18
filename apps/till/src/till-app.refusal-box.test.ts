@@ -46,6 +46,9 @@ import {
   startCounterBasket,
   type Theme,
 } from "./widgets/test-helpers.js";
+import { pastEarlyPress, usePressClock } from "./widgets/early-press.test-helpers.js";
+
+usePressClock();
 
 const dish: TillProduct = {
   id: "flan",
@@ -124,6 +127,7 @@ async function addDish(el: TillApp, order: TillTableOrderScreen): Promise<void> 
   order.draftStore!.addProduct(dish, "1");
   await flush(el);
   await resized(order);
+  pastEarlyPress();
 }
 
 /** Every line shown is drawn inside `foot`, and is seen. */

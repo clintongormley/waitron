@@ -22,6 +22,9 @@ import {
 } from "./till-table-order-screen.test-helpers.js";
 import { heldViews, placeFor } from "../state/draft-place.js";
 import type { TillTableOrderScreen } from "./till-table-order-screen.js";
+import { usePressClock } from "../widgets/early-press.test-helpers.js";
+
+usePressClock();
 
 beforeEach(() => setLocale("en"));
 afterEach(async () => {

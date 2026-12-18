@@ -1,3 +1,4 @@
+import { pastFootChange } from "../widgets/early-press.test-helpers.js";
 /** Fixtures and steps shared by the table screen's drafting and order-view suites. */
 import { expect } from "vitest";
 import { page, userEvent } from "vitest/browser";
@@ -283,6 +284,7 @@ export async function showView(
   view: "menu" | "order",
   { ifShown = false, scripted = false }: { ifShown?: boolean; scripted?: boolean } = {},
 ): Promise<void> {
+  pastFootChange();
   const button = shownView(el) === view ? null : viewButton(el, view);
   if (button === null && shownView(el) === view) {
     await el.updateComplete;
@@ -295,6 +297,7 @@ export async function showView(
   if (scripted) button!.click();
   else await userEvent.click(button!);
   await el.updateComplete;
+  pastFootChange();
 }
 
 /** Which view the narrow screen shows: Menu while the menu sheet shows, Order while the foot offers
@@ -435,6 +438,7 @@ export async function cancelSelecting(el: TillTableOrderScreen): Promise<void> {
     .click();
   await el.updateComplete;
   expect(el.shadowRoot!.querySelector("[data-selection-foot]")).toBeNull();
+  pastFootChange();
 }
 
 /** Ticks a row, which starts selecting: the selection foot takes the foot's place. */
@@ -442,4 +446,5 @@ export async function tickToSelect(el: TillTableOrderScreen, index = 0): Promise
   el.shadowRoot!.querySelector<HTMLElement>(`[data-draft-select="${index}"]`)!.click();
   await el.updateComplete;
   expect(el.shadowRoot!.querySelector("[data-selection-foot]")).not.toBeNull();
+  pastFootChange();
 }

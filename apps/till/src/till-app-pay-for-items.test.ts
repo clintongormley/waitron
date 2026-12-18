@@ -90,6 +90,9 @@ import type { CapabilityFlag } from "./layout.js";
 import { setMenuCopyOf, type BillSetMenuState } from "@waitron/shared";
 import { chooseApprover } from "./widgets/approval-step.test-helpers.js";
 import type { TillSupervisorOverrideDialog } from "./widgets/supervisor-override-dialog.js";
+import { pastEarlyPress, usePressClock } from "./widgets/early-press.test-helpers.js";
+
+usePressClock();
 
 let api: TillApi;
 
@@ -1140,6 +1143,7 @@ describe("till-app: Pay for items on a bill of their own", () => {
       creditedNotice("Bill 2"),
     );
     expect(order.shadowRoot!.querySelector('[data-switch-bill="wo-4"]')).toBeNull();
+    pastEarlyPress();
     order.shadowRoot!.querySelector<HTMLElement>("[data-pay-sheet]")!.click();
     await flush(el);
     expect(el.shadowRoot!.querySelector("till-presented-pay-dialog")).toBeNull();

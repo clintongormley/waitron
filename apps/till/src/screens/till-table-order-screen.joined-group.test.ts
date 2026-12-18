@@ -18,6 +18,9 @@ import {
 import { baskets, q } from "./till-table-order-screen.drag.test-helpers.js";
 import { flan, mount, showView, tickToSelect } from "./till-table-order-screen.test-helpers.js";
 import type { TillTableOrderScreen } from "./till-table-order-screen.js";
+import { usePressClock } from "../widgets/early-press.test-helpers.js";
+
+usePressClock();
 
 const before = currentLocale();
 afterEach(() => {

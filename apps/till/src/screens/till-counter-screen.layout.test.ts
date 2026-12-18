@@ -31,6 +31,9 @@ import type { TillShell } from "../widgets/till-shell.js";
 import type { TillTenderPay } from "../widgets/tender-pay.js";
 import type { TillCounterScreen } from "./till-counter-screen.js";
 import { doneness } from "../../test/dish-options.js";
+import { pastEarlyPress, usePressClock } from "../widgets/early-press.test-helpers.js";
+
+usePressClock();
 
 const originalLocale = currentLocale();
 const originalContentLanguages = currentContentLanguages();
@@ -475,6 +478,7 @@ it("opens Menu on a phone and returns to the same Counter order after adding a d
   );
   expect(textRects(inShadow(pay, '[data-foot="send"]'))).toHaveLength(1);
   expect(menu).not.toBeNull();
+  pastEarlyPress();
   await userEvent.click(menu!);
   const sheet = root.querySelector<HTMLElement>("[data-menu-sheet]")!;
   expect(sheet).toBeVisible();

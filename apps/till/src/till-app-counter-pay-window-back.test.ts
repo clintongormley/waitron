@@ -53,6 +53,9 @@ import {
   startCounterBasket,
   showCounterMenu,
 } from "./widgets/test-helpers.js";
+import { pastEarlyPress, usePressClock } from "./widgets/early-press.test-helpers.js";
+
+usePressClock();
 
 const locale = currentLocale();
 beforeEach(() => {
@@ -221,6 +224,7 @@ const payable = {
 };
 
 async function payInPay(el: TillApp): Promise<void> {
+  pastEarlyPress();
   await press(el, '[data-foot="pay"]');
   await expect.poll(() => dialog(el)).not.toBeNull();
   await expect.poll(() => location.pathname).toMatch(/\/payment\/pay$/);
@@ -284,6 +288,7 @@ describe("till-app: Back with a window of the Counter's own payment open", () =>
     await pressForward(el);
     await settledAt(menu.index, menu.pathname);
     expect(inCounter(el, "till-menu-browser")[0]!.checkVisibility()).toBe(true);
+    pastEarlyPress();
     await press(el, "[data-menu-foot]");
     await settledAt(page.index, page.pathname);
     expect(basketNames(el)).toEqual(["Lunch"]);

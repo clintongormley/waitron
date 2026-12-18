@@ -27,6 +27,9 @@ import type { TillApp } from "./till-app.js";
 import type { TillApi } from "./api/client.js";
 import type { TillCounterScreen } from "./screens/till-counter-screen.js";
 import "./till-app.js";
+import { pastEarlyPress, usePressClock } from "./widgets/early-press.test-helpers.js";
+
+usePressClock();
 
 /** A walk-up over the simplified-invoice limit at the Counter (A1716): a €30 Lunch over a €20
  * limit, against a fake box that refuses what the real one refuses. */
@@ -318,6 +321,7 @@ async function tap(el: TillApp, dish: { name: string } = product): Promise<void>
 
 async function pressPay(el: TillApp): Promise<void> {
   await tender(el).updateComplete;
+  pastEarlyPress();
   await userEvent.click(tender(el).shadowRoot!.querySelector<HTMLElement>("[data-counter-pay]")!);
   await flush(el, 6);
 }

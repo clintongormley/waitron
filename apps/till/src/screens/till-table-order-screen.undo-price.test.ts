@@ -17,6 +17,9 @@ import { UNDO_SHOWN_MS } from "./draft-undo.js";
 import { switcherParty } from "./till-table-order-screen.bill-switcher.test-helpers.js";
 import { beer, flan, mount, resized } from "./till-table-order-screen.test-helpers.js";
 import type { TillTableOrderScreen } from "./till-table-order-screen.js";
+import { fakeTimersFromNow, usePressClock } from "../widgets/early-press.test-helpers.js";
+
+usePressClock();
 
 beforeEach(async () => {
   setLocale("en");
@@ -156,7 +159,7 @@ it("a tap raising a saved dish, then a removal within 0.4 s, is priced at the ra
   const [beerId] = sync.lineIds([0])!;
 
   await removeLine(el, 1, () => {
-    vi.useFakeTimers();
+    fakeTimersFromNow();
     sync.store.addMerging(beer, "1");
   });
   await vi.advanceTimersByTimeAsync(400);

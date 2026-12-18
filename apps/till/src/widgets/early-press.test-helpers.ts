@@ -33,3 +33,15 @@ export function pastEarlyPress(): void {
   if (clock === undefined) throw new Error("call usePressClock() in the test file first");
   ahead += EARLY_PRESS_MS;
 }
+
+/** Shared selection and view helpers also serve suites that use the real clock. */
+export function pastFootChange(): void {
+  if (clock !== undefined) pastEarlyPress();
+}
+
+/** Switching to fake timers after a selection must not rewind the footer clock to zero. */
+export function fakeTimersFromNow(): void {
+  const elapsed = Math.ceil(performance.now());
+  vi.useFakeTimers();
+  vi.advanceTimersByTime(elapsed);
+}
