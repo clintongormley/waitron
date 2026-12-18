@@ -168,9 +168,10 @@ once its buttons and rows have drawn".** On 2026-12-07, lane A ran the file alon
 four on "above a day in the bottom row of a phone, when below it does not fit" and one on "when a
 new read makes it bigger while it is open"; the A1812 stepper branch (`feat/a1812-period-stepper`) failed the second case two times
 in six as well. Other sessions' browser tests were running on the same Mac. On 18 December
-the second case also failed in Lane D’s local staffing coverage run with A2104’s test changes (`62f74d9bd1`).
-No CI sighting is
-recorded yet. Finding what the placement waits on before it measures is the next step.
+the second case failed in Lane D’s local staffing coverage run with A2104’s tests
+(`62f74d9bd1`). At line 1150, before the new read, `clearOfTheDay` was false. The other
+four placement checks passed. No CI sighting is recorded yet.
+Finding what the placement waits on before it measures is the next step.
 
 **The till's handheld case "at 844 × 390 keeps the selected room map and the bar in place while
 jobs scroll" fails now and then: `apps/till/src/till-app-device-zones.test.ts`** (added by
