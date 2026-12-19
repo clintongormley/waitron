@@ -2220,11 +2220,15 @@ describe("till-app table ordering: changing and cancelling a sent line", () => {
         ["unconfirmed", new TypeError("Failed to fetch")],
         ["refused", { code: "ticket.already_started", stationName: "Grill" }],
       ] as const)(`keeps the saved name in a late %s change (${locale})`, async (_, error) => {
-        const { el, settle } = await changeThenOpenTable3();
+        const { el, settle } = await changeThenOpenTable3({
+          ...openTable,
+          label: "Patio",
+          shortName: "P",
+        });
         setLocale(locale);
         settle.reject(error);
         await flush(el);
-        expect(banner(el)!.textContent).toContain("Burger de 2.");
+        expect(banner(el)!.textContent).toContain("Burger de Patio.");
       });
 
     it("names the station when a change is refused after the waiter opens another table", async () => {

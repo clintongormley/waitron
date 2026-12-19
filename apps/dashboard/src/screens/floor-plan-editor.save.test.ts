@@ -244,7 +244,7 @@ it("shows the full booking warning list on a phone", async () => {
   onTestFinished(() => page.viewport(...before));
   const bookingWarnings = Array.from({ length: 8 }, (_, index) => ({
     guestName: `A long guest name for booking ${index + 1}`,
-    tableLabel: "4+6",
+    tableLabel: "Patio",
     time: "21:30",
     joined: true,
   }));
