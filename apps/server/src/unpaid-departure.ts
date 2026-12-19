@@ -111,10 +111,7 @@ export async function recordUnpaidDeparture(
       operator.personId,
       parseBillEditExpecteds(req.expectedEdits).filter((edit) => edit.billId === req.billId),
     );
-    // The guest has gone, so the correction is printed, then the departure records what is owed.
-    await closeReopenedBillFirst(tx, deps, cfg, req.billId, operator.personId, {
-      printOnly: true,
-    });
+    await closeReopenedBillFirst(tx, deps, cfg, req.billId, operator.personId);
     expectedPartyRevision = await partyRevision(tx, partyId);
   }
   const [target] = await tx

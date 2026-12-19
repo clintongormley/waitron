@@ -73,13 +73,39 @@ const changeCustomer = (saleId: string) =>
     recipient: LIGHTHOUSE,
   });
 
-const preview = (saleId: string, cookie = admin) =>
-  send(venue().app, cookie, "POST", `/api/transactions/${saleId}/full-invoice/preview`);
+const preview = (saleId: string, cookie = admin, app = venue().app) =>
+  send(app, cookie, "POST", `/api/transactions/${saleId}/full-invoice/preview`);
 
-const writeFullInvoice = (saleId: string, cookie = admin) =>
-  send(venue().app, cookie, "POST", `/api/transactions/${saleId}/full-invoice`, {
+const writeFullInvoice = (saleId: string, cookie = admin, app = venue().app) =>
+  send(app, cookie, "POST", `/api/transactions/${saleId}/full-invoice`, {
     recipient: LIGHTHOUSE,
   });
+
+const emailingApp = () => venue().appWith({ invoiceEmailAvailable: () => Promise.resolve(true) });
+
+/** Runs `body` with the first till's receipt printer switched off. */
+async function printerOff<T>(body: () => Promise<T>): Promise<T> {
+  venue().db.run(sql`update printers set active = 0 where id = ${v.printer1}`);
+  try {
+    return await body();
+  } finally {
+    venue().db.run(sql`update printers set active = 1 where id = ${v.printer1}`);
+  }
+}
+
+/** Runs `body` with the first till's profile unable to print receipts. */
+async function withoutReceiptPrinting<T>(body: () => Promise<T>): Promise<T> {
+  const profile = sql`(select device_profile_id from devices where id = ${venue().deviceId})`;
+  venue().db.run(sql`update device_profiles set capabilities = (
+      select json_group_array(value) from json_each(capabilities) where value <> 'print-receipt'
+    ) where id = ${profile}`);
+  try {
+    return await body();
+  } finally {
+    venue().db.run(sql`update device_profiles
+      set capabilities = json_insert(capabilities, '$[#]', 'print-receipt') where id = ${profile}`);
+  }
+}
 
 /** The credit and the new invoice a move of `saleId` filed. */
 const reissueOf = (saleId: string) =>
@@ -165,27 +191,91 @@ describe("Record unpaid departure on a bill reopened in place", () => {
 });
 
 describe("closing a reopened bill first", () => {
-  it("prints the walk-out's correction though the bill's latest receipt was emailed and not printed", async () => {
+  it("emails the walk-out's correction where the bill's latest receipt was emailed, its printer switched off", async () => {
     const { tabId, partyId } = await settledCardBill();
     const saleId = await ownSale(tabId);
     await email(saleId, "guest@example.test");
     ok(await reopenInPlace(venue(), tabId));
     await sendDish(partyId, tabId);
 
-    ok(
-      await leaveUnpaid(
-        partyId,
-        tabId,
-        venue().appWith({ invoiceEmailAvailable: () => Promise.resolve(true) }),
-      ),
-    );
+    const answer = await printerOff(() => leaveUnpaid(partyId, tabId, emailingApp()));
 
+    ok(answer);
     const [corrective] = correctivesOf(saleId);
     expect(await reopeningsOf(tabId)).toEqual([
-      { closedHow: "printed", correctiveSaleId: corrective!.id },
+      { closedHow: "emailed", correctiveSaleId: corrective!.id },
     ]);
-    expect(printersOf(corrective!.id)).toEqual([{ printerId: v.printer1 }]);
-    expect(await emailedTo(corrective!.id)).toEqual([]);
+    expect(await emailedTo(corrective!.id)).toEqual([{ recipient: "guest@example.test" }]);
+    expect(printersOf(corrective!.id)).toEqual([]);
+    expect(await departuresOf(tabId)).toMatchObject([{ saleId }]);
+  });
+
+  it("refuses a walk-out with receipt.no_printer when its correction can be neither emailed nor printed, writing nothing", async () => {
+    const { tabId, partyId } = await settledCardBill();
+    const saleId = await ownSale(tabId);
+    ok(await reopenInPlace(venue(), tabId));
+    await sendDish(partyId, tabId);
+    const before = filed().length;
+
+    const answer = await printerOff(() => leaveUnpaid(partyId, tabId, emailingApp()));
+
+    expect(answer).toEqual({ status: 409, json: { code: "receipt.no_printer", params: {} } });
+    expect(filed().length).toBe(before);
+    expect(correctivesOf(saleId)).toEqual([]);
+    expect(await reopeningsOf(tabId)).toEqual([{ closedHow: null, correctiveSaleId: null }]);
+    expect(await departuresOf(tabId)).toEqual([]);
+    expect(await statusOf(venue(), tabId)).toBe("open");
+  });
+
+  it("refuses Make it a full invoice, preview and write, on a till whose profile may not print receipts when the correction cannot be emailed, writing nothing", async () => {
+    const { tabId } = await settledCardBill();
+    const saleId = await ownSale(tabId);
+    await reopenedWithDiscount(tabId);
+    const before = filed().length;
+    const refusal = {
+      status: 403,
+      json: { code: "device.forbidden_action", params: { action: "receipt" } },
+    };
+
+    const answers = await withoutReceiptPrinting(async () => [
+      await preview(saleId),
+      await writeFullInvoice(saleId),
+    ]);
+
+    expect(answers).toEqual([refusal, refusal]);
+    expect(filed().length).toBe(before);
+    expect(await reopeningsOf(tabId)).toEqual([{ closedHow: null, correctiveSaleId: null }]);
+  });
+
+  it("emails the correction of Make it a full invoice on a till whose profile may not print receipts, where the latest receipt was emailed", async () => {
+    const { tabId } = await settledCardBill();
+    const saleId = await ownSale(tabId);
+    await email(saleId, "guest@example.test");
+    await reopenedWithDiscount(tabId);
+
+    const answers = await withoutReceiptPrinting(async () => [
+      await preview(saleId, admin, emailingApp()),
+      await writeFullInvoice(saleId, admin, emailingApp()),
+    ]);
+
+    for (const answer of answers) ok(answer);
+    const [corrective] = correctivesOf(saleId);
+    expect(await reopeningsOf(tabId)).toEqual([
+      { closedHow: "emailed", correctiveSaleId: corrective!.id },
+    ]);
+    expect(await emailedTo(corrective!.id)).toEqual([{ recipient: "guest@example.test" }]);
+    expect(printersOf(corrective!.id)).toEqual([]);
+  });
+
+  it("closes a bill that has not changed with no printer and no email, as nothing is sent", async () => {
+    const { billId, saleId } = await fullInvoice(venue(), { cash: "37.00" });
+    ok(await reopenInPlace(venue(), billId));
+
+    ok(await printerOff(() => changeCustomer(saleId)));
+
+    expect(await reopeningsOf(billId)).toEqual([
+      { closedHow: "unchanged", correctiveSaleId: null },
+    ]);
   });
 
   it("refuses bill.unsent_dishes while a dish waits to be sent, in the preview and the presses, writing nothing", async () => {
