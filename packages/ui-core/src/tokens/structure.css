@@ -72,6 +72,8 @@
   --wt-menu-sheet-handle-gap: 10px;
   --wt-menu-sheet-heading-padding-top: 10px;
   --wt-course-heading-padding-bottom: 6px;
+  --wt-banner-strip-height: 52px;
+  --wt-banner-strip-inset: 18px;
   --wt-toast-bar-height: 52px;
   --wt-toast-bar-font-size: 0.9375rem;
   --wt-floating-refusal-font-size: var(--wt-font-size-md);

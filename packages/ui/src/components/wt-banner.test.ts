@@ -24,6 +24,12 @@ test("the neutral strip has room for a large message without an accent stripe", 
   expect(getComputedStyle(el).borderInlineStartWidth).toBe("0px");
   expect(getComputedStyle(el).borderBlockEndWidth).toBe("0px");
   expect(el.offsetHeight).toBe(52);
+  const bar = el.shadowRoot!.querySelector(".bar")!;
+  expect(getComputedStyle(bar).paddingInline).toBe("18px");
+  el.style.setProperty("--wt-banner-strip-height", "64px");
+  el.style.setProperty("--wt-banner-strip-inset", "24px");
+  expect(el.offsetHeight).toBe(64);
+  expect(getComputedStyle(bar).paddingInline).toBe("24px");
   expect(getComputedStyle(el.shadowRoot!.querySelector(".message")!).fontSize).toBe("18px");
 });
 

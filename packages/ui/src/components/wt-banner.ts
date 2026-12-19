@@ -45,8 +45,8 @@ export class WtBanner extends LitElement {
       }
 
       :host([tone="neutral"][variant="strip"]) .bar {
-        min-height: 52px;
-        padding-inline: 18px;
+        min-height: var(--wt-banner-strip-height);
+        padding-inline: var(--wt-banner-strip-inset);
       }
 
       :host([variant="floating-dismissible"]) {
