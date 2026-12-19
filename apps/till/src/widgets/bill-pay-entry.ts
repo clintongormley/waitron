@@ -1,3 +1,6 @@
+import type { GuestBillView } from "../state/guest-bill.js";
+import type { GuestShare } from "./guest-share.js";
+import { guestBillPanel, type GuestBillActions, type GuestPayState } from "./bill-pay-guest.js";
 import { amountPay } from "./amount-pay.js";
 import type { PayWay } from "./bill-pay-confirmation.js";
 import type { BookingTakeOff } from "./booking-payments-pay.js";
@@ -52,6 +55,10 @@ export interface EntryOptions extends ChargeOptions {
   chooseWay(way: PayWay): void;
   compactKeys(): ReturnType<typeof compactKeys>;
   dropTip(): void;
+  guestPayState(): GuestPayState;
+  setGuestPayState(guest: GuestPayState): void;
+  tipByCard(): boolean;
+  retireGuestTip(): void;
   guests(): ShareGuests;
   notices(between: TemplateResult | typeof nothing, notice?: boolean): TemplateResult;
   openSplit(): void;
@@ -82,6 +89,47 @@ export class BillPayEntry {
     private readonly opts: EntryOptions,
     private readonly charge: BillPayCharge,
   ) {}
+
+  guestPanel(view: GuestBillView, share: GuestShare | null): TemplateResult {
+    const actions: GuestBillActions = {
+      history: this.pay.payHistory,
+      change: (guest) => {
+        this.opts.setGuestPayState(guest);
+        this.pay.tableTip.picked(guest.picked);
+      },
+      back: (step) => this.opts.backFromChild(step),
+      done: (tip, percent) => {
+        this.opts.retireGuestTip();
+        if (share === null)
+          this.opts.guests().agree(tip, percent, this.pay.balance?.payments ?? []);
+        else this.opts.guests().handedBack(tip, share.amount);
+        if (tip !== null) {
+          this.opts.setCardTip(tip);
+          this.opts.changedDraft();
+        }
+        if (share === null) return this.opts.emit("bill-pay-guest-done");
+        this.pay.requestUpdate();
+        void this.opts.focusButton("wt-top-bar");
+      },
+    };
+    return guestBillPanel(
+      view,
+      this.guestState(share),
+      this.opts.tipByCard(),
+      actions,
+      share,
+      this.pay.tipRates,
+    );
+  }
+
+  /** A guest's share opens in the language last picked on its bill, which outlasts this Pay. */
+  guestState(share: GuestShare | null) {
+    if (share === null) return this.opts.guestPayState();
+    return {
+      ...this.opts.guestPayState(),
+      picked: this.opts.guestPayState().picked ?? this.pay.tableTip.language,
+    };
+  }
 
   quietPay(): TemplateResult {
     const devices = () =>

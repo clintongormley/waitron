@@ -536,14 +536,15 @@ _Formerly the kitchen entries in the opening part of the old Track A (before A1)
   Remove the last-dish and below-advance refusals.
   [Detail](backlog/till.md#overpaid-open-bills-overpaid-bills-lane-f)
 
-- **Small files in the till, after the device screens redesign (SPLIT-TILL-APP-REST, lane F).**
+- **Small files in the till, after the device screens redesign (SPLIT-TILL-APP-REST, lane D).**
   Counter tender and reader retries live in `till-counter-tender.ts`. Bill payment confirmation,
   Stop and the result share `bill-payment-results.ts`. Table Order and Counter now
   open Pay through `bill-payment-checks.ts`. Find a bill keeps selection, the collection window
   and the receipt in `found-bill-opening.ts`. Language choices and content language refreshes
   share `till-languages.ts`. The Bill Pay dialog uses `bill-pay-charge.ts` for price checks, Cash,
   Other card machine, the second card question, waiting for the reader and confirmation.
-  `bill-pay-entry.ts` draws both forms and passes their input to the dialog.
+  `bill-pay-entry.ts` draws both forms and the guest panel. `till-pay-views.ts` draws Pay and
+  the settlement document. `till-screen-bodies.ts` draws the tabs and drill-ins.
   The Till app, Table Order screen and Bill pay dialog still exceed 1,000 lines.
   Size each subsequent move to open within three hours. [Detail](backlog/till.md#small-files-in-the-till-after-the-device-screens-redesign-split-till-app-rest-lane-f)
 

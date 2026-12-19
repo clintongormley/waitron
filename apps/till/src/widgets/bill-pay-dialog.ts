@@ -44,12 +44,7 @@ import {
   type LeaveReason,
 } from "@waitron/ui";
 import { guestShareView, type GuestBillFacts, type GuestBillView } from "../state/guest-bill.js";
-import {
-  GUEST_START,
-  guestBillHeading,
-  guestBillPanel,
-  type GuestBillActions,
-} from "./bill-pay-guest.js";
+import { GUEST_START, guestBillHeading } from "./bill-pay-guest.js";
 import { ShareGuests, type AskedOn } from "./bill-pay-share-guest.js";
 import { TableTip } from "../state/agreed-tip.js";
 import type { GuestShare } from "./guest-share.js";
@@ -365,6 +360,10 @@ export class TillBillPayDialog extends LitElement {
     chooseWay: (way) => this.#chooseWay(way),
     compactKeys: () => this.#compactKeys,
     dropTip: () => this.#dropTip(),
+    guestPayState: () => this.guest,
+    setGuestPayState: (guest) => (this.guest = guest),
+    tipByCard: () => this.#tipByCard,
+    retireGuestTip: () => this.#retireGuestTip(),
     guests: () => this.#guests,
     notices: (between, notice) => this.#notices(between, notice),
     openSplit: () => this.#openSplit(),
@@ -946,7 +945,7 @@ export class TillBillPayDialog extends LitElement {
     const share = moving === null ? this.#guestShare() : null;
     const whole = moving === null && !this.paymentsOnly ? this.guestBill : null;
     const guest = share ? guestShareView(this.guestFacts!, this.balance) : whole;
-    const panel = moving ?? (guest && this.#guestPanel(guest, share));
+    const panel = moving ?? (guest && this.#payEntry.guestPanel(guest, share));
     const opening =
       this.#opening ||
       panel !== null ||
@@ -974,7 +973,7 @@ export class TillBillPayDialog extends LitElement {
       .open=${this.#active}
       .fullScreen=${opening}
       .heading=${opening ? "" : payHeading(this)}
-      .ariaLabel=${opening ? (guest === null ? t("action.pay") : guestBillHeading(guest, this.#guestState(share), share)) : ""}
+      .ariaLabel=${opening ? (guest === null ? t("action.pay") : guestBillHeading(guest, this.#payEntry.guestState(share), share)) : ""}
       .dismissible=${!this.busy}
       .beforeClose=${this.#entry ? this.#beforeClose : undefined}
       @wt-close=${(event: Event) => this.#close(event)}
@@ -995,43 +994,6 @@ export class TillBillPayDialog extends LitElement {
   get #tipByCard(): boolean {
     // The box refuses a hand-keyed card from a device whose profile does not take one.
     return this.tipsEnabled && (this.#charge.readerCard || this.takesManualCard);
-  }
-
-  #guestPanel(view: GuestBillView, share: GuestShare | null): TemplateResult {
-    const actions: GuestBillActions = {
-      history: this.payHistory,
-      change: (guest) => {
-        this.guest = guest;
-        this.tableTip.picked(guest.picked);
-      },
-      back: (step) => this.#backFromChild(step),
-      done: (tip, percent) => {
-        this.#retireGuestTip();
-        if (share === null) this.#guests.agree(tip, percent, this.balance?.payments ?? []);
-        else this.#guests.handedBack(tip, share.amount);
-        if (tip !== null) {
-          this.cardTip = tip;
-          this.#changedDraft();
-        }
-        if (share === null) return this.#emit("bill-pay-guest-done");
-        this.requestUpdate();
-        void this.#focusButton("wt-top-bar");
-      },
-    };
-    return guestBillPanel(
-      view,
-      this.#guestState(share),
-      this.#tipByCard,
-      actions,
-      share,
-      this.tipRates,
-    );
-  }
-
-  /** A guest's share opens in the language last picked on its bill, which outlasts this Pay. */
-  #guestState(share: GuestShare | null) {
-    if (share === null) return this.guest;
-    return { ...this.guest, picked: this.guest.picked ?? this.tableTip.language };
   }
 
   /** Asks the guest whose share it now is, starting from no tip: one chosen at an earlier price, or

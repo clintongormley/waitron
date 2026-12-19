@@ -1,3 +1,5 @@
+import { TillScreenBodies } from "./till-screen-bodies.js";
+import { TillPayViews } from "./till-pay-views.js";
 import { TillCounterBillPay } from "./screens/till-counter-bill-pay.js";
 import { beforeFloor } from "./till-tab-switch.js";
 import { TillLateSend } from "./screens/till-late-send.js";
@@ -12,7 +14,7 @@ import {
 import { TillDiningSwitch } from "./screens/till-dining-switch.js";
 import { TablePrintStatus, noticesWithTablePrint } from "./state/table-print-status.js";
 import type { TableWarningAnswer } from "./state/warning-replies.js";
-import type { PayEquipmentPick, PayNotice, PaymentSlipAction } from "./widgets/pay-equipment.js";
+import type { PayNotice, PaymentSlipAction } from "./widgets/pay-equipment.js";
 import {
   TillDocumentDelivery,
   type BillRefundAcknowledgment,
@@ -29,7 +31,7 @@ import { KitchenEntryCountRead } from "./state/kitchen-entry-counts.js";
 import { errorText } from "./widgets/counter-error-message.js";
 import { partyTitle } from "./widgets/table-targets.js";
 import "./widgets/party-allergy-dialog.js";
-import type { BookingKeep, CaptureWarning, KeepAsTipAsk } from "./api/payments-api.js";
+import type { CaptureWarning, KeepAsTipAsk } from "./api/payments-api.js";
 import type { BillEditExpected } from "./api/order-types.js";
 import { billHasUnsent } from "./state/bill-unsent.js";
 
@@ -55,16 +57,11 @@ import {
 } from "./state/floor-job-actions.js";
 import { TableActionChecks } from "./state/table-action-checks.js";
 import { floorViewChoices, type FloorViewChoices } from "./state/floor-view-memory.js";
-import { counterReadyZones } from "./state/counter-ready.js";
+
 import { counterZoneSummaries } from "./state/counter-zone-summaries.js";
-import {
-  rememberedFloorPlan,
-  rememberedFloorZone,
-  rememberFloorPlan,
-  rememberFloorZone,
-} from "./state/floor-plan-memory.js";
+import { rememberFloorPlan, rememberFloorZone } from "./state/floor-plan-memory.js";
 import { startFirstRead, type FirstReadView } from "./state/first-read.js";
-import { firstFloorRead } from "./widgets/first-read-notice.js";
+
 import { placeNotices, type FloorRefusalPlace } from "./screens/floor-refusal-box.js";
 import { FloorRead } from "./state/floor-read.js";
 import { TableWarningAnswers } from "./state/table-warning-answers.js";
@@ -101,16 +98,9 @@ import {
   THEME_SELECTED_EVENT,
   followVenueTheme,
   setHelpMode,
-  canFilm,
   MediaQueryController,
 } from "@waitron/ui";
-import {
-  DEFAULT_TIP_RATES,
-  compareDecimal,
-  decimal,
-  type Dining,
-  type PendingDiscountView,
-} from "@waitron/shared";
+import { DEFAULT_TIP_RATES, type Dining, type PendingDiscountView } from "@waitron/shared";
 import { TillLanguages } from "./state/till-languages.js";
 import { currentLocale, fill, t } from "./i18n/t.js";
 import { type SentItemRefusal } from "./i18n/sent-item-refusal.js";
@@ -118,7 +108,7 @@ import { BUILD_CHANGED_EVENT } from "@waitron/diagnostics";
 import { TillBoxConnection } from "./till-box-connection.js";
 import { diag } from "./diagnostics.js";
 import { TillProblemReport } from "./problem-report.js";
-import { canRequestTransfer } from "./state/department-transfer-monitor.js";
+
 import { TillDepartmentTransferFlow } from "./screens/till-department-transfer-flow.js";
 import { LocaleChangeController } from "./state/locale-controller.js";
 import { rememberOfflineLocale } from "./offline-locale.js";
@@ -181,7 +171,6 @@ import { WholeBillPay } from "./state/whole-bill-pay.js";
 import {
   FoundBillPay,
   type FoundBillPayHost,
-  foundPayView,
   type FoundBillError,
 } from "./state/found-bill-pay.js";
 import type { CardOutcomeMark, ReaderAnswer } from "./state/presented-reader.js";
@@ -195,11 +184,11 @@ import type { TillClockAction } from "./state/clocking.js";
 import type { SignInClockAction } from "./state/clock-sign-in.js";
 import "./screens/till-counter-screen.js";
 import "./screens/till-ticket-view.js";
-import { settlementDocumentView } from "./screens/settlement-document-view.js";
+
 import { CounterHandOver } from "./state/counter-hand-over.js";
 import { CounterPaidSettlement } from "./state/counter-paid-settlement.js";
 import { CounterRound, hasCounterAdditions, saveCounterAdditions } from "./state/counter-round.js";
-import type { SettlementDocumentClose } from "./widgets/settlement-document-dialog.js";
+
 import "./widgets/settlement-document-dialog.js";
 import { readItemsSource } from "./state/items-paid.js";
 import { settlementFlow } from "./state/paid-settlement.js";
@@ -234,7 +223,7 @@ import {
 } from "./screens/till-counter-placement.js";
 import { TillDeferredClose } from "./screens/till-deferred-close.js";
 import "./widgets/presented-pay-dialog.js";
-import type { PresentedPayDetail } from "./widgets/presented-pay-dialog.js";
+
 import * as payInvoice from "./state/pay-invoice-choice.js";
 
 import * as tillStorage from "./state/local-storage.js";
@@ -250,7 +239,7 @@ import { CustomerChangeFlow } from "./customer-change-flow.js";
 import { payInvoiceFlows } from "./screens/pay-invoice.js";
 import "./widgets/make-now.js";
 import "./widgets/dead-ends-dialog.js";
-import type { PayRequest } from "./widgets/bill-pay-dialog.js";
+
 import { payRefusalOf, type PayRefusal } from "./widgets/pay-refusal.js";
 import type { ReaderStopControl } from "./widgets/card-waiting.js";
 import "./widgets/bill-refund-dialog.js";
@@ -265,17 +254,11 @@ import { recallResultOf, recallSentLine, type RecallLineDetail } from "./state/r
 import { paymentNotRecorded } from "./state/bill-payment.js";
 import { CounterBillBalanceRead } from "./state/counter-overpaid.js";
 import { owedChangedWords } from "./state/counter-owed.js";
-import { itemsBarredReason, withoutItemsInvoice } from "./state/pay-for-items.js";
-import {
-  counterZeroPay,
-  counterZeroTender,
-  quietPayOf,
-  type BillPaying,
-  type TablePayQuoteRequest,
-} from "./state/table-pay-quote.js";
+
+import { type BillPaying } from "./state/table-pay-quote.js";
 import { guestBills, pastGuestBill } from "./state/guest-bill.js";
 import { requestBillReaderStop, type BillReaderStop } from "./state/bill-reader-stop.js";
-import { billNoticeText, type BillNotice } from "./state/reopened-bill.js";
+import { type BillNotice } from "./state/reopened-bill.js";
 import "./widgets/basket-refresh-dialog.js";
 import "./widgets/late-send-dialog.js";
 import { type LateSendPrompt, type LateSendApprovalPrompt } from "./widgets/late-send-prompts.js";
@@ -324,11 +307,9 @@ import { renderMergeInvoiceQuestion } from "./screens/table-bill-confirmations.j
 import {
   billLabel,
   billName,
-  issuedTableBill,
   shownBills,
   stillToPay,
   storedInvoiceOf,
-  counterPaymentWindow,
 } from "./state/bill-state.js";
 
 import type { CarriedRevision } from "./state/floor-today.js";
@@ -340,7 +321,7 @@ import type {
   OrderFlow,
 } from "./api/orders-api.js";
 import type { FloorZone, TableState, TableParty, PartyBill } from "./api/floor-api.js";
-import type { Draft as PartyDraft, SplitSources } from "./api/drafts-api.js";
+import type { SplitSources } from "./api/drafts-api.js";
 import type { BillBalance, TillSaleResult } from "./api/payments-api.js";
 import type {
   DeviceStationScreen,
@@ -374,13 +355,11 @@ import { MenuStatePoll } from "./state/menu-state-poll.js";
 import { pausingNotice } from "./state/staff-notices.js";
 import "./widgets/box-time-dialog.js";
 import "./widgets/payments-paused-dialog.js";
-import type { EquipmentCode } from "./state/equipment-nfc.js";
 
 import {
   BillRefunds,
   refundFromRefusal,
   type BillRefundRefusal,
-  shownRefundOutcome,
   type BillRefundOutcome,
 } from "./screens/till-bill-refund.js";
 import type { ShellAffordance } from "./widgets/till-shell.js";
@@ -404,7 +383,7 @@ import type {
 import { readDevDeviceId, clearDevDeviceId } from "./api/dev-device.js";
 import type { TicketIssuer } from "./screens/till-ticket-view.js";
 import { tenderAgreement, type CardOutcome, type CollectCardDetail } from "./widgets/tender-pay.js";
-import { defaultReceiptGuestCount } from "./state/receipt-guests.js";
+
 import type {
   ActiveBillEditConflict,
   BillRefunding,
@@ -423,8 +402,6 @@ import type {
   WholePayment,
 } from "./state/till-app-types.js";
 export { SUBMIT_RETRY_PAUSE_MS } from "./state/draft-sync.js";
-
-const NO_PARTY_DRAFTS: readonly PartyDraft[] = Object.freeze([]);
 
 /** How long a floor poll's read may stay out before it is cancelled: longer than the floor screen's
  * 15-second re-read, so a slow server's answer still lands, and due before the tick after next. A
@@ -3634,7 +3611,7 @@ export class TillApp extends LitElement {
       releaseCounterOrder: (...args) => app.#releaseCounterOrder(...args),
       billPayingNow: (...args) => app.#billPayingNow(...args),
       closeBillPaying: (...args) => app.#closeBillPaying(...args),
-      paymentSlip: (...args) => app.#paymentSlip(...args),
+      paymentSlip: (...args) => app.#payViews.paymentSlip(...args),
       takesCash: (...args) => app.#takesCash(...args),
       readerOnly: (...args) => app.#readerOnly(...args),
       panelInset: () => app.#payOrderPanePlacement("find-bill").start,
@@ -4137,17 +4114,6 @@ export class TillApp extends LitElement {
       this.billPaying = { ...now, taken: { change: null, settled: true, slipPaymentId } };
   }
 
-  #paymentSlip(
-    orderId: string | undefined,
-    paymentId: string | undefined,
-  ): PaymentSlipAction | undefined {
-    if (orderId === undefined || paymentId === undefined || !this.#slipPrinterAvailable()) return;
-    return {
-      state: this.slipRequest?.paymentId === paymentId ? this.slipRequest.state : undefined,
-      print: () => void this.#printPaymentSlip(orderId, paymentId),
-    };
-  }
-
   async #printPaymentSlip(orderId: string, paymentId: string): Promise<void> {
     if (this.slipRequest?.paymentId === paymentId && this.slipRequest.state !== "failed") return;
     const request = { paymentId, state: "sending" as const };
@@ -4158,198 +4124,6 @@ export class TillApp extends LitElement {
     } catch {
       if (this.slipRequest === request) this.slipRequest = { paymentId, state: "failed" };
     }
-  }
-
-  #renderBillPaying(): unknown {
-    const open = this.billPaying;
-    if (open === null || open.openingRefund) return this.#refunds.renderBillRefunding();
-    const quiet = quietPayOf(open);
-    const bill =
-      open.surface === "table"
-        ? this.partyBills.find((row) => row.workingOrderId === open.billId)
-        : undefined;
-    const zones = this.deviceZoneSelection?.zones ?? this.profileServiceZones;
-    const counterZone = zones.find((zone) => zone.id === this.counterServiceZoneId)?.name;
-    const counterBack =
-      open.surface === "counter" && quiet ? t(open.found ? "find_bill.title" : "tab.counter") : "";
-    const openingBack =
-      counterBack && counterZone && !open.found ? `${counterBack} · ${counterZone}` : counterBack;
-    const counterBillName =
-      counterBack && (this.#counterBillName() ?? this.#store.label ?? t("tab.counter"));
-    const billName = open.found?.label ?? (this.#payItems.billName(open) || counterBillName);
-    const send = this.#paymentsOut.get(open.billId);
-    const stop = send?.dialogId === open.id ? send.readerStop : undefined;
-    const reason = this.#equipmentFlow.payReaderReason();
-    const takesOrders = this.capabilities.includes("take-orders");
-    const choice = this.#payInvoiceChoice(open);
-    const guestFacts = {
-      read: this.#tableReads.linesRead,
-      lines: this.tabLines,
-      revision: this.tabRevision,
-      legalName: this.issuer?.venueName ?? "",
-      table: this.tables.find((table) => table.id === this.activeTableId)?.label ?? "",
-      languages: this.receiptLanguages,
-      language: this.#receiptLanguage.tableLanguage(open.billId) || this.invoiceLocale,
-    };
-    const results = this.#payResults;
-    return html`<till-bill-pay-dialog
-        .payHistory=${quiet ? this.#navigation : undefined}
-        .qrHistory=${quiet ? undefined : this.#navigation}
-        .panelInset=${this.#payOrderPanePlacement(open).start}
-        .quiet=${quiet}
-        .printedTableBill=${issuedTableBill(open, this.partyBills)}
-        @pay-reopen=${(event: CustomEvent<ReopenedPaymentWay>) => this.#onPayReopen(open, event.detail, event.currentTarget!)}
-        .billName=${billName}
-        .openingBack=${openingBack}
-        .paidBack=${counterBack}
-        .counterZoneName=${counterZone ?? ""}
-        .sumUpConnected=${this.sumUpConnected}
-        .otherCardMachines=${this.otherCardMachines}
-        .otherCardMachineVenue=${this.issuer?.nif}
-        .checkTimeOffered=${this.checkTimeOffered}
-        .balance=${open.balance}
-        .itemCapture=${this.#captureOwner === open.id ? this.captureWarning : null}
-        .lines=${open.lines}
-        .courses=${this.courses}
-        .way=${open.way}
-        .amount=${open.amount}
-        .asked=${open.asked}
-        .preview=${open.preview}
-        .quoteContext=${quiet ? this.#paymentChecks.billPayQuoteContext(open) : ""}
-        .checkedQuote=${open.quote ?? null}
-        .refusal=${open.refusal}
-        .taken=${open.taken}
-        .partyBills=${this.partyBills}
-        .checkPending=${(submissionId: string) => results.checkPending(open, submissionId)}
-        .guestBill=${this.#guestBill(open, bill, guestFacts)}
-        .guestFacts=${guestFacts}
-        @guest-bill-retry=${() => this.#tableReads.refreshTableLines()}
-        .tableTip=${this.#tableTip}
-        @bill-pay-guest-done=${() => {
-          if (this.billPaying?.id === open.id)
-            this.billPaying = { ...this.billPaying, guestHandedBack: true };
-        }}
-        .keep=${{ approvers: () => this.api.listApprovers("sale.rectify"), unsentRound: this.#unsentOnScreen(open.billId), reread: () => results.rereadBillPaying(open.id, open.billId) }}
-        .takeOff=${async (saleId: string, keep?: BookingKeep) => {
-          const key = crypto.randomUUID();
-          const taken = await this.api.takeOffBookingPayment(open.billId, key, saleId, keep);
-          await results.showBillPayingBalance(open.id, open.billId, taken, results.nextTick());
-        }}
-        .zeroClose=${counterZeroPay(
-          open,
-          () => this.#canPayFromFloor() && !this.submitting && !this.#paymentSent(open.billId),
-          () => (this.#store.id === open.billId ? this.#billPayingNow(open.id) : null),
-          (pay) => (this.billPaying = pay),
-          () =>
-            this.api.closeZeroBill(open.billId, {
-              ...counterZeroTender(this.#takesCash(), this.capabilities),
-              expectedEdit: this.#counterExpectedEdit(open.billId) ?? null,
-              dining: this.#store.dining,
-              shownInvoice: payInvoice.shownInvoiceFor(this.#payInvoiceFacts(), open.billId),
-              receiptLanguage: this.#receiptLanguage.chosen(open.billId),
-            }),
-          (receipt) => results.showPaidTicket(open, receipt, null, {}),
-          () => results.rereadBillPaying(open.id, open.billId),
-        )}
-        .paymentSlip=${this.#paymentSlip(open.taken?.slipBillId ?? open.billId, open.taken?.pending === undefined ? open.taken?.slipPaymentId : undefined)}
-        .refunded=${open.refunded}
-        .showsRefundAcknowledgment=${this.billRefundAcknowledgment !== null}
-        .paymentsOnly=${open.paymentsOnly === true}
-        .busy=${open.busy}
-        .confirmationLocked=${this.#paymentChecks.billPayLocked(open)}
-        .sentMachineName=${this.#paymentChecks.lockedMachineName(open)}
-        .tipsEnabled=${this.tipsEnabled}
-        .tipRates=${this.tipRates}
-        .deferredOffered=${this.#deferredClose.offerFor(open)}
-        .ownReceiptOffered=${open.printed !== true}
-        .invoiceChoiceOffered=${takesOrders && choice.offered}
-        .invoiceReadOnly=${!takesOrders}
-        .invoice=${choice.invoice}
-        .savedInvoice=${choice.saved}
-        @pay-choose-invoice=${() => this.#onPayChooseInvoice(open)}
-        .receiptLanguage=${this.#receiptLanguage.payLanguage(open)}
-        @pay-choose-receipt-language=${() => this.#receiptLanguage.chooseFromPay(open)}
-        @pay-receipt-instead=${() => void this.#invoiceRecipient.receiptInstead(open)}
-        .itemsInvoice=${this.#payItems.lineFor(takesOrders ? open : withoutItemsInvoice(open))}
-        .printedCustomer=${this.#payItems.printedCustomer(open)}
-        @pay-items-choose-invoice=${() => void this.#payItems.change(open)}
-        @pay-items-receipt-instead=${() => this.#payItems.receiptInstead(open)}
-        .ownInvoice=${takesOrders ? this.#payOwn.lineFor(open) : null}
-        .simplifiedLimit=${this.#simplifiedInvoiceLimit}
-        @pay-own-choose-invoice=${(event: CustomEvent<{ receiptAllowed: boolean }>) => void this.#payOwn.change(open, event.detail.receiptAllowed)}
-        @pay-own-receipt-instead=${() => this.#payOwn.receiptInstead(open)}
-        @pay-own-receipt-cleared=${() => this.#payOwn.forget()}
-        @pay-own-review-left=${() => this.#payOwn.cancelRead()}
-        .itemsBarred=${this.#itemsBarredFor(open)}
-        .sentWithoutReceipt=${open.surface === "counter" && open.printed !== true}
-        .counter=${open.surface === "counter"}
-        .credited=${billNoticeText(open.credited)}
-        .cardReader=${this.#cardReader()}
-        .takesCash=${this.#takesCash()}
-        .receiptGuests=${open.surface === "table" ? defaultReceiptGuestCount(this.orderParty) : null}
-        .handheld=${this.handheldMode}
-        .notice=${this.nfcNotice}
-        .nfcPermission=${this.nfcPermission}
-        .nfcUnavailable=${this.#equipmentFlow.nfcUnavailable}
-        .capabilities=${this.capabilities}
-        .takesReaderCard=${this.capabilities.includes("integrated-card-payment")}
-        .takesManualCard=${this.capabilities.includes("hand-keyed-card-payment")}
-        .tableName=${open.surface === "table" ? this.#activeTableTitle() : ""}
-        .equipment=${this.deviceEquipment}
-        .canScan=${canFilm()}
-        .fixedReader=${this.#fixedPayReader()}
-        .autoPicking=${this.payAutoPicking}
-        .readerReason=${reason?.line ?? null}
-        .readerHint=${reason?.hint ?? null}
-        .equipmentBusy=${this.equipmentBusy || this.#payPrinter.busy}
-        .equipmentSaving=${this.payEquipmentSaving}
-        .equipmentErrors=${this.payEquipmentErrors}
-        .invoicePrinter=${takesOrders ? this.#payPrinter.sheet(open, choice.invoice) : null}
-        @pay-equipment-pick=${(event: CustomEvent<PayEquipmentPick>) =>
-          void this.#equipmentFlow.onPayEquipmentPick(event.detail)}
-        @pay-equipment-sticker=${(event: CustomEvent<EquipmentCode>) => void this.#payPrinter.sticker(event.detail)}
-        @pay-equipment-nfc=${() => this.#equipmentFlow.askNfc()}
-        @bill-pay-preview=${(event: CustomEvent<PayRequest>) => void this.#paymentChecks.onBillPayPreview(event.detail)}
-        @bill-pay-quote=${(event: CustomEvent<TablePayQuoteRequest>) => void this.#paymentChecks.onBillPayQuote(event.detail)}
-        @bill-pay-quote-stale=${() => (this.#paymentChecks.quoteRead = undefined)}
-        .checkingReader=${send?.dialogId === open.id && send.checking}
-        .readerStop=${stop?.status ?? null}
-        .readerPaymentInFlight=${send?.dialogId === open.id && send.shown.asked.card?.entry === "reader"}
-        .readerStopRefusal=${stop?.refusal ?? null}
-        @bill-pay-stop=${() => void results.onBillPayStop()}
-        @bill-pay-confirm=${(event: Event) => void results.onBillPayConfirm(event)}
-        @bill-pay-reader-missing=${() => this.#paymentChecks.onBillPayReaderMissing(open)}
-        @bill-pay-edit=${() => this.#paymentChecks.onBillPayEdit()}
-        @bill-pay-deferred=${() => this.#deferredClose.openFromBillPay()}
-        @bill-pay-close=${() => {
-          if (this.billPaying !== null) this.#navigation.dismissPay(this.billPaying.surface);
-        }}
-        @bill-refund=${(event: Event) => this.#refunds.onBillRefund(event)}
-        @bill-refund-acknowledgment-close=${() => void this.#refunds.closeBillRefundAcknowledgment(true)}
-        @bill-refund-acknowledgment=${(event: CustomEvent<{ refundId: string }>) =>
-          void this.#refunds.openBillRefundAcknowledgment(open, event.detail.refundId)}
-      >
-        ${this.#refunds.renderAcknowledgment()}
-      </till-bill-pay-dialog>
-      ${this.#refunds.renderBillRefunding()}`;
-  }
-
-  /** Before its balance is read, a Counter bill in the collect stage is taken as placed. */
-  #itemsBarredFor(open: BillPaying): StringKey | null {
-    const counter = open.surface === "counter";
-    const mode = this.#counterOrderMode;
-    const placed = this.stage === "collect" ? "placed" : undefined;
-    return itemsBarredReason({
-      found: open.found !== undefined,
-      counter,
-      printed: open.printed === true,
-      paysAfterSending: mode?.orderId === open.billId && mode.mode === "ticket_then_pay",
-      status:
-        open.balance?.status ??
-        (counter
-          ? placed
-          : this.partyBills.find((bill) => bill.workingOrderId === open.billId)?.status),
-    });
   }
 
   #payInvoiceChoice(open: BillPaying) {
@@ -4402,25 +4176,6 @@ export class TillApp extends LitElement {
     if (this.invoiceChoice?.orderId === billId) this.invoiceChoice = undefined;
   }
 
-  #onPayReopen(open: BillPaying, way: ReopenedPaymentWay, dialog: EventTarget): void {
-    const reopen = () => {
-      const current = this.#billPayingNow(open.id);
-      if (
-        current === null ||
-        current.busy ||
-        this.#paymentChecks.billPayLocked(current) ||
-        this.activeTabId !== current.billId ||
-        this.#unknownCardOutcome.has(current.billId) ||
-        !this.#canPayFromFloor() ||
-        !issuedTableBill(current, this.partyBills)
-      )
-        return;
-      this.#cancelCredit.openForPayment(current.billId, way);
-    };
-    // As on a bill not printed, leaving Whole bill does not ask about the guest's tip.
-    this.#requestLeave(reopen, "navigation", way.agreed === null ? [] : [dialog]);
-  }
-
   async #payAfterReopen(billId: string, way: ReopenedPaymentWay): Promise<void> {
     if (this.activeTabId !== billId) return;
     this.#tableTip.reopened(billId, way.agreed);
@@ -4432,14 +4187,6 @@ export class TillApp extends LitElement {
     await this.updateComplete;
     if (this.activeTabId === billId && this.#billPayingNow(pay.id) !== null)
       this.shadowRoot!.querySelector("till-bill-pay-dialog")?.openPartPayment(way);
-  }
-
-  #onPayChooseInvoice(open: BillPaying): void {
-    const { offered, receiptSaleId: receipt } = this.#payInvoiceChoice(open);
-    if (receipt !== undefined)
-      return this.#requestLeave(() => this.#opening.openReceiptFromPay(open, receipt, false));
-    if (!offered) return;
-    this.#invoiceRecipient.chooseFromPay(open);
   }
 
   async #readPayInvoiceOrder(open: BillPaying): Promise<void> {
@@ -4468,91 +4215,6 @@ export class TillApp extends LitElement {
       this.#unknownCardOutcome.has(id) ||
       this.#unansweredWholePayments.has(id)
     );
-  }
-
-  #renderPresentedPaying(): TemplateResult | typeof nothing {
-    const open = this.#wholePay.presentedNow();
-    if (open === null) return nothing;
-    const found = open.found ? this.collectionBill : null;
-    const bill =
-      found === null
-        ? this.partyBills.find((row) => row.workingOrderId === open.billId)
-        : undefined;
-    const view =
-      found !== null
-        ? foundPayView(found)
-        : bill && {
-            amount: bill.outstanding,
-            tableName: this.#activeTableTitle(),
-            billName: billLabel(bill),
-            canPayInParts:
-              !bill.receiptAvailable &&
-              !this.#unknownCardOutcome.has(open.billId) &&
-              compareDecimal(decimal(bill.outstanding), decimal("0")) > 0,
-            deferredOffered: this.#deferredClose.offerOn(bill),
-          };
-    if (view === undefined) return nothing;
-    const reason = this.#equipmentFlow.payReaderReason();
-    const canPayInParts = view.canPayInParts;
-    return html`<till-presented-pay-dialog
-      .panelInset=${this.#payOrderPanePlacement(open.found ? "find-bill" : open).start}
-      .sumUpConnected=${this.sumUpConnected}
-      .otherCardMachines=${this.otherCardMachines}
-      .otherCardMachineVenue=${this.issuer?.nif}
-      .checkTimeOffered=${this.checkTimeOffered}
-      .open=${true}
-      .amount=${view.amount}
-      .tableName=${view.tableName}
-      .billName=${view.billName}
-      .takesCash=${this.#takesCash()}
-      .readerOnly=${this.#readerOnly(open.billId)}
-      .recordedLater=${this.#unknownCardOutcome.get(open.billId)?.recordedLater === true}
-      .capabilities=${this.capabilities}
-      .equipment=${this.deviceEquipment}
-      .notice=${this.nfcNotice}
-      .nfcPermission=${this.nfcPermission}
-      .nfcUnavailable=${this.#equipmentFlow.nfcUnavailable}
-      .fixedReader=${this.#fixedPayReader()}
-      .autoPicking=${this.payAutoPicking}
-      .readerReason=${reason?.line ?? null}
-      .readerHint=${reason?.hint ?? null}
-      .equipmentBusy=${this.equipmentBusy}
-      .equipmentSaving=${this.payEquipmentSaving}
-      .equipmentErrors=${this.payEquipmentErrors}
-      .busy=${this.submitting || (found !== null && this.findBillBusy)}
-      .checkingReader=${this.checkingReaderDialog === open.id}
-      .readerStop=${this.#directReaderControl(open.billId, open.id)}
-      .pendingSimulationOutcome=${this.cardProvider === "simulator" ? this.api.pendingSimulationOutcome(open.billId) : undefined}
-      .refusal=${open.refusal}
-      .confirmation=${this.#unansweredWholePayments.get(open.billId)}
-      .canPayInParts=${canPayInParts}
-      .deferredOffered=${view.deferredOffered}
-      @pay-equipment-pick=${(event: CustomEvent<PayEquipmentPick>) =>
-        void this.#equipmentFlow.onPayEquipmentPick(event.detail)}
-      @pay-equipment-sticker=${(event: CustomEvent<EquipmentCode>) =>
-        void this.#equipmentFlow.pickUpSticker(event.detail)}
-      @pay-equipment-nfc=${() => this.#equipmentFlow.askNfc()}
-      @presented-pay=${(event: CustomEvent<PresentedPayDetail>) =>
-        void (found === null
-          ? this.#wholePay.presentedTender.pay(event.detail)
-          : this.#foundBillPay.payFromPay(open.id, event.detail))}
-      @presented-pay-resend=${() =>
-        void (found === null
-          ? this.#wholePay.presentedTender.resend()
-          : this.#foundBillPay.resend(open.id))}
-      @presented-pay-step-change=${this.#navigation.collectionChanged}
-      @presented-pay-parts=${() => {
-        if (!canPayInParts || this.submitting || this.#wholePay.presentedNow(open.id) === null)
-          return;
-        this.#wholePay.closePresented(open.id);
-        void this.#paymentChecks.openBillPaying(
-          "contribution",
-          this.#paymentChecks.payLinesOnScreen(),
-        );
-      }}
-      @presented-pay-deferred=${() => this.#deferredClose.openFromPresentedPay()}
-      @presented-pay-close=${() => (found === null ? this.#navigation.dismissPay("table") : this.#wholePay.closePresented(open.id))}
-    ></till-presented-pay-dialog>`;
   }
 
   #paySheetWasOpen = false;
@@ -6552,482 +6214,210 @@ export class TillApp extends LitElement {
     else this.errorKey = error;
   }
 
-  #renderSettlementDocument(counterPaid?: ReturnType<CounterPaidSettlement["view"]>) {
-    const document = this.settlementDocument;
-    if (document === null) return nothing;
-    return settlementDocumentView({
-      capture: this.#captureOwner === document ? this.captureWarning : null,
-      document,
-      result: this.result!,
-      paidTable: this.#settlement.view(),
-      counterPaid,
-      panelInset: this.#payOrderPanePlacement(
-        document.found
-          ? "find-bill"
-          : {
-              surface: document.surface,
-              // Split Paid stays in the source basket’s column.
-              billId: counterPaid
-                ? this.#store.id
-                : (this.activeTabId ?? this.ticketWorkingOrderId ?? ""),
-            },
-      ).start,
-      paymentSlip: this.#paymentSlip(this.ticketWorkingOrderId, document.slipPaymentId),
-      canOpenDrawer: this.#mayOpenDrawer,
-      canPrintReceipt: this.#mayPrintReceipt,
-      invoiceLocale: this.invoiceLocale,
-      invoicePrintersEnabled: this.deviceId !== undefined,
-      documentDelivery: this.#documentDelivery,
-      close: (detail: SettlementDocumentClose) => {
-        if (typeof detail === "string" || (detail != null && "way" in detail))
-          return this.#navigation.closePayReceipt(detail);
-        this.#navigation.closePayReceipt(null, detail !== null);
-        if (detail !== null && "counter" in detail && document.keepsBasket)
-          this.#onNewSale(() =>
-            this.renderRoot.querySelector("till-counter-screen")?.returnToOverview(),
-          );
+  private readonly viewOptions = this.#createViewOptions(this);
+  #createViewOptions(app: TillApp) {
+    return {
+      app: this,
+      activeTab: this.#activeTab.bind(this),
+      allowsDestination: this.#allowsDestination.bind(this),
+      basketFlow: this.#basketFlow.bind(this),
+      basketPaidInPart: this.#basketPaidInPart.bind(this),
+      basketStoredLines: this.#basketStoredLines.bind(this),
+      billLinesState: this.#billLinesState.bind(this),
+      billNavigation: () => this.#billNavigation,
+      box: () => this.#box,
+      counterBillEdit: () => this.#counterBillEdit,
+      counterDiscounts: this.#counterDiscounts.bind(this),
+      counterListRefresh: () => this.#counterListRefresh,
+      counterOrderInFlight: this.#counterOrderInFlight.bind(this),
+      counterPaid: () => this.#counterPaid,
+      counterStoredInvoice: () => this.#counterStoredInvoice,
+      deviceNavigation: this.#deviceNavigation.bind(this),
+      deviceSettings: () => this.#deviceSettings,
+      dining: () => this.#dining,
+      get draftSync() {
+        return app.#draftSync;
       },
-    });
+      editRefusal: () => this.#editRefusal,
+      floorRead: () => this.#floorRead,
+      floorReturnZone: this.#floorReturnZone.bind(this),
+      floorViewChoices: this.#floorViewChoices.bind(this),
+      floorZoneChosen: () => this.#floorZoneChosen,
+      handheld: this.#handheld.bind(this),
+      homeScreen: this.#homeScreen.bind(this),
+      noBoxSpeaks: this.#noBoxSpeaks.bind(this),
+      offerFloorJoinConflicts: () => this.#offerFloorJoinConflicts,
+      ownTime: () => this.#ownTime,
+      payDefaultReaderId: this.#payDefaultReaderId.bind(this),
+      payReaders: this.#payReaders.bind(this),
+      printBill: () => this.#printBill,
+      rememberShownFloorZone: () => this.#rememberShownFloorZone,
+      saidInDialog: this.#saidInDialog.bind(this),
+      serverOrigin: this.#serverOrigin.bind(this),
+      setFloorAllZones: () => this.#setFloorAllZones,
+      shownCounterBill: this.#shownCounterBill.bind(this),
+      signInRead: () => this.#signInRead,
+      tableAllergy: () => this.#tableAllergy,
+      tableChecks: () => this.#tableChecks,
+      tableDining: () => this.#tableDining,
+      tableDraft: this.#tableDraft.bind(this),
+      tableDraftFlow: () => this.#tableDraftFlow,
+      tableDraftSend: () => this.#tableDraftSend,
+      tableOpener: () => this.#tableOpener,
+      tableServiceActions: () => this.#tableServiceActions,
+      tillAdjustments: () => this.#tillAdjustments,
+      transfers: () => this.#transfers,
+      warningAnswers: () => this.#warningAnswers,
+      basketHeld: () => this.basketHeld,
+      billBalance: () => this.billBalance,
+      billNameRefusal: () => this.billNameRefusal,
+      get billsMode() {
+        return app.billsMode;
+      },
+      set billsMode(value) {
+        app.billsMode = value;
+      },
+      get cancellingItem() {
+        return app.cancellingItem;
+      },
+      cardAttemptsOver: () => this.cardAttemptsOver,
+      cardOutcome: () => this.cardOutcome,
+      cardRetryDetail: () => this.cardRetryDetail,
+      changeRefusal: () => this.changeRefusal,
+      tables: () => this.tables,
+      barFloor: () => this.barFloor,
+      counterWaiting: () => this.counterWaiting,
+      currentOrders: () => this.currentOrders,
+      currentOrdersUnread: () => this.currentOrdersUnread,
+      drill: () => this.drill,
+      failedBillBalanceFor: () => this.failedBillBalanceFor,
+      finishRefused: () => this.finishRefused,
+      floorAllZones: () => this.floorAllZones,
+      groupCommandBusy: () => this.groupCommandBusy,
+      guestsRefusal: () => this.guestsRefusal,
+      heldOrders: () => this.heldOrders,
+      kitchenScreens: () => this.kitchenScreens,
+      menus: () => this.menus,
+      nameRefusal: () => this.nameRefusal,
+      newBillsOut: () => this.newBillsOut,
+      openingTableId: () => this.openingTableId,
+      operatorPersonId: () => this.operatorPersonId,
+      overpaidBusy: () => this.overpaidBusy,
+      printProblems: () => this.printProblems,
+      refundedOn: () => this.refundedOn,
+      selectedFilters: () => this.selectedFilters,
+      selectedMenuId: () => this.selectedMenuId,
+      sendingTender: () => this.sendingTender,
+      showCounterFloor: () => this.showCounterFloor,
+      get signInReadView() {
+        return app.signInReadView;
+      },
+      splitRead: () => this.splitRead,
+      splitRefusal: () => this.splitRefusal,
+      splitRowsUnread: () => this.splitRowsUnread,
+      splitTakeOverRefusal: () => this.splitTakeOverRefusal,
+      staff: () => this.staff,
+      stations: () => this.stations,
+      tabGroups: () => this.tabGroups,
+      tableDepartmentName: () => this.tableDepartmentName,
+      tableProducts: () => this.tableProducts,
+      tableSelectedMenuId: () => this.tableSelectedMenuId,
+      tableService: () => this.tableService,
+      takeOversAnswered: () => this.takeOversAnswered,
+      takeawayVatRates: () => this.takeawayVatRates,
+      transferSnapshot: () => this.transferSnapshot,
+      zones: () => this.zones,
+      bill: this.#billActionHost,
+      placement: this.#placementOptions,
+      openingHost: this.#openingHost,
+      found: this.#foundBillPayHost,
+      activeTableTitle: this.#activeTableTitle.bind(this),
+      canPayFromFloor: this.#canPayFromFloor.bind(this),
+      cancelCredit: () => this.#cancelCredit,
+      captureOwner: () => this.#captureOwner,
+      cardReader: this.#cardReader.bind(this),
+      counterOrderMode: () => this.#counterOrderMode,
+      deferredClose: () => this.#deferredClose,
+      directReaderControl: this.#directReaderControl.bind(this),
+      documentDelivery: () => this.#documentDelivery,
+      equipmentFlow: () => this.#equipmentFlow,
+      fixedPayReader: this.#fixedPayReader.bind(this),
+      foundBillPay: () => this.#foundBillPay,
+      guestBill: this.#guestBill.bind(this),
+      invoiceRecipient: () => this.#invoiceRecipient,
+      mayOpenDrawer: () => this.#mayOpenDrawer,
+      onNewSale: this.#onNewSale.bind(this),
+      opening: () => this.#opening,
+      payInvoiceChoice: this.#payInvoiceChoice.bind(this),
+      payInvoiceFacts: this.#payInvoiceFacts.bind(this),
+      payItems: () => this.#payItems,
+      payOrderPanePlacement: () => this.#payOrderPanePlacement,
+      payOwn: () => this.#payOwn,
+      payPrinter: () => this.#payPrinter,
+      payResults: () => this.#payResults,
+      paymentChecks: () => this.#paymentChecks,
+      paymentSent: this.#paymentSent.bind(this),
+      paymentsOut: () => this.#paymentsOut,
+      printPaymentSlip: this.#printPaymentSlip.bind(this),
+      readerOnly: this.#readerOnly.bind(this),
+      receiptLanguage: () => this.#receiptLanguage,
+      refunds: () => this.#refunds,
+      requestLeave: this.#requestLeave.bind(this),
+      settlement: () => this.#settlement,
+      simplifiedInvoiceLimit: () => this.#simplifiedInvoiceLimit,
+      slipPrinterAvailable: this.#slipPrinterAvailable.bind(this),
+      tableReads: () => this.#tableReads,
+      tableTip: () => this.#tableTip,
+      takesCash: this.#takesCash.bind(this),
+      unknownCardOutcome: () => this.#unknownCardOutcome,
+      unsentOnScreen: this.#unsentOnScreen.bind(this),
+      wholePay: () => this.#wholePay,
+      get billPaying() {
+        return app.billPaying;
+      },
+      set billPaying(value) {
+        app.billPaying = value;
+      },
+      billRefundAcknowledgment: () => this.billRefundAcknowledgment,
+      captureWarning: () => this.captureWarning,
+      cardProvider: () => this.cardProvider,
+      checkingReaderDialog: () => this.checkingReaderDialog,
+      get deviceId() {
+        return app.deviceId;
+      },
+      deviceZoneSelection: () => this.deviceZoneSelection,
+      equipmentBusy: () => this.equipmentBusy,
+      findBillBusy: () => this.findBillBusy,
+      handheldMode: () => this.handheldMode,
+      invoiceLocale: () => this.invoiceLocale,
+      issuer: () => this.issuer,
+      nfcNotice: () => this.nfcNotice,
+      nfcPermission: () => this.nfcPermission,
+      otherCardMachines: () => this.otherCardMachines,
+      payAutoPicking: () => this.payAutoPicking,
+      payEquipmentErrors: () => this.payEquipmentErrors,
+      payEquipmentSaving: () => this.payEquipmentSaving,
+      profileServiceZones: () => this.profileServiceZones,
+      receiptLanguages: () => this.receiptLanguages,
+      settlementDocument: () => this.settlementDocument,
+      get slipRequest() {
+        return app.slipRequest;
+      },
+      sumUpConnected: () => this.sumUpConnected,
+      tabRevision: () => this.tabRevision,
+      ticketWorkingOrderId: () => this.ticketWorkingOrderId,
+      tipRates: () => this.tipRates,
+      tipsEnabled: () => this.tipsEnabled,
+    };
   }
-
-  #tabBody(tab: BuiltInScreen): TemplateResult | typeof nothing {
-    const transfers = this.#transfers.incoming;
-    if (tab === "counter") {
-      const bill = this.#menuOffers.currentCounterSetMenuBill;
-      const copies = this.#menuOffers.counterOffers.ordering(bill);
-      const counterPaid = this.#counterPaid.view();
-      return html`<till-counter-screen
-        .paidPane=${counterPaid !== undefined}
-        .cancellingLineId=${this.cancellingItem?.counter === undefined ? this.#tillAdjustments.cancellingLineId() : this.cancellingItem.lineId}
-        .roundNumber=${this.#canAddCounterRound() ? this.#counterBillEdit?.roundNumber : undefined}
-        .heldOrderNumber=${this.#shownCounterBill()?.orderNumber}
-        .heldOrderName=${this.#shownCounterBill() && (this.#counterBillName() ?? this.#store.label)}
-        .sumUpConnected=${this.sumUpConnected}
-        .setMenuBill=${bill?.setMenus}
-        .setMenuCopies=${copies}
-        .ownSetMenuOffer=${this.#menuOffers.ownCounterSetMenuOffer}
-        .setMenuCourses=${copies.length === 0 ? {} : Object.fromEntries(this.courses.map(({ id, name }) => [id, name]))}
-        .api=${this.api}
-        .store=${this.#store}
-        .products=${this.products}
-        .menus=${this.menus}
-        .service=${this.counterService}
-        .zoneName=${(this.deviceZoneSelection?.zones ?? this.profileServiceZones).find((zone) => zone.id === this.counterServiceZoneId)?.name ?? ""}
-        .selectedMenuId=${this.selectedMenuId}
-        .menuSelectionRequired=${true}
-        .serviceZones=${this.deviceZoneSelection?.zones.filter((zone) => this.#deviceNavigation()?.counterZoneIds.includes(zone.id)) ?? []}
-        .selectedServiceZoneId=${this.counterServiceZoneId}
-        .diningChoice=${this.counterDiningChoice?.orderId === this.#store.id ? this.counterDiningChoice.choice : null}
-        .selectedFilters=${this.selectedFilters}
-        .heldOrders=${this.heldOrders}
-        .counterWaiting=${this.counterWaiting}
-        .ordersUnreachable=${this.#noBoxSpeaks()}
-        .ordersUnread=${!this.#counterListRefresh.ordersRead}
-        .ordersReadFailed=${this.#counterListRefresh.ordersReadFailed}
-        .counterFloor=${this.showCounterFloor}
-        .incomingTransfers=${transfers ?? []}
-        .canTransfer=${canRequestTransfer(this.#transfers.currentTabId, this.transferSnapshot?.sent)}
-        .live=${this.#box.live}
-        .refreshFloorOrders=${this.#counterListRefresh.refreshOrders}
-        .tables=${this.tables}
-        .zones=${this.zones}
-        .invoiceLocale=${this.invoiceLocale}
-        .orderFlow=${this.#basketFlow()}
-        .stage=${this.stage}
-        .paymentWindow=${counterPaymentWindow(this.#store.id, this.counterWaiting, this.#counterStoredInvoice, this.stage === "collect")}
-        .busy=${this.submitting || this.placing || this.#invoiceRecipient.reading}
-        .sendingTender=${this.sendingTender}
-        .placing=${this.placing}
-        .payHeld=${this.basketHeld}
-        .payRest=${this.#basketPaidInPart()?.outstanding ?? null}
-        .overpaidBalance=${this.#counterBillBalance.balanceFor(this.#basketPaidInPart())}
-        .overpaidBusy=${this.overpaidBusy}
-        .refundOutcome=${shownRefundOutcome(this.refundedOn, this.#counterBillBalance.balanceFor(this.#basketPaidInPart()))}
-        .keepsTips=${this.tipsEnabled && this.permissions.includes("payment.take")}
-        .cardProvider=${this.#cardReader()}
-        .takesCash=${this.#takesCash()}
-        .takesManualCard=${this.capabilities.includes("hand-keyed-card-payment")}
-        .canMoveStation=${this.capabilities.includes("take-orders")}
-        .canEditKitchenNote=${this.capabilities.includes("take-orders")}
-        .tipsEnabled=${this.tipsEnabled}
-        .cardOutcome=${this.cardOutcome}
-        .readerStop=${this.#directReaderControl(this.#store.id)}
-        .cardRetryDetail=${this.cardRetryDetail}
-        .cardAttemptsOver=${this.cardAttemptsOver}
-        .activeReaders=${this.#payReaders()}
-        .defaultReaderId=${this.#payDefaultReaderId()}
-        .receiptLanguages=${this.receiptLanguages}
-        .fullInvoices=${this.fullInvoices}
-        .receiptLanguage=${this.#receiptLanguage.counterLanguage(this.#store.id)}
-        .storedLines=${this.#basketStoredLines()}
-        .nutritionLines=${this.counterLines}
-        .stationMoveLines=${this.capabilities.includes("take-orders") ? this.counterLines : null}
-        .makeAtStations=${this.stations}
-        .customItem=${this.#deviceSettings.deviceZoneAllows(this.counterServiceZoneId)}
-        .customItemAsks=${!this.permissions.includes("order.custom_item")}
-        @custom-item-error=${(event: CustomEvent<StringKey>) => (this.errorKey = event.detail)}
-        @order-edit-refused=${() => this.#editRefusal.raise()}
-        .takeawayVatRates=${this.takeawayVatRates}
-        .orderInFlight=${this.#counterOrderInFlight()}
-        .discounts=${this.#counterDiscounts(this.#billDiscounts.counterFor(this.#store.id), this.counterLines?.lines, this.#billDiscounts.removing, true)}
-        >${counterPaid === undefined ? nothing : this.#renderSettlementDocument(counterPaid)}</till-counter-screen
-      >`;
-    }
-    if (tab === "floor") {
-      const navigation = this.#deviceNavigation();
-      const signingIn = this.signInReadView !== undefined;
-      const firstRead = this.signInReadView ?? this.#floorRead.firstView;
-      const offlineAt = firstRead === undefined ? this.#floorRead.offlineAt : undefined;
-      const memory =
-        firstRead === undefined || this.deviceId === undefined
-          ? undefined
-          : { origin: this.#serverOrigin(), deviceId: this.deviceId };
-      const selection = this.deviceZoneSelection;
-      const knownZones = zonesForIds(selection, navigation?.floorZoneIds);
-      const counters = signingIn ? [] : (zonesForIds(selection, navigation?.counterZoneIds) ?? []);
-      const startingZoneId =
-        this.formFactor === "till"
-          ? this.deviceZoneSelection?.startingZoneId
-          : navigation?.startingZoneId;
-      const counterCards = counterZoneSummaries(
-        counters,
-        this.counterWaiting,
-        this.heldOrders,
-        this.#store.id,
-      );
-      return html`<till-floor-screen
-        .counterCards=${counterCards}
-        .counterReady=${counterReadyZones(counterCards)}
-        .incomingTransfers=${transfers ?? []}
-        .refreshCounterOrders=${counters.length === 0 ? undefined : this.#counterListRefresh.refreshOrders}
-        .bills=${this.billsMode}
-        @bills-mode=${(event: CustomEvent<boolean>) => (this.billsMode = event.detail)}
-        .allZones=${this.floorAllZones}
-        .setAllZones=${this.#setFloorAllZones}
-        .zoneChosen=${this.#floorZoneChosen}
-        .writeZone=${this.#navigation.writeZone}
-        .live=${this.#box.live}
-        .zones=${
-          signingIn
-            ? []
-            : navigation === null
-              ? this.zones
-              : this.zones.filter((zone) => navigation.floorZoneIds.includes(zone.id))
-        }
-        .selectedZoneId=${
-          this.#floorReturnZone() === undefined &&
-          startingZoneId != null &&
-          navigation?.floorZoneIds.includes(startingZoneId)
-            ? startingZoneId
-            : undefined
-        }
-        .tables=${signingIn ? [] : this.#billNavigation.floorTables(offlineAt === undefined ? this.tables : this.barFloor)}
-        .tablesReadAt=${this.#floorRead.tablesReadAt}
-        .tablesAnswered=${!signingIn && (this.#floorRead.tablesAnswered || offlineAt !== undefined)}
-        .floorReadFailed=${!signingIn && this.#floorRead.failed}
-        .firstRead=${firstRead}
-        .offlineAt=${offlineAt}
-        .offlineRetrying=${this.#floorRead.retrying}
-        .showOfflineNotice=${!this.router?.waiting || this.router.noBoxAnswering}
-        .rememberedPlan=${memory === undefined ? undefined : rememberedFloorPlan(memory)}
-        .knownZones=${memory === undefined ? undefined : (knownZones ?? rememberedFloorZone(memory))}
-        .onZoneShown=${this.#rememberShownFloorZone}
-        .offerJoinConflicts=${this.#offerFloorJoinConflicts}
-        .carriedRevisions=${this.floorCarried}
-        .api=${this.api}
-        .operatorSession=${this.#operatorSession}
-        .personId=${signingIn ? "" : this.operatorPersonId}
-        .canOpenStation=${!signingIn && this.#allowsDestination("station")}
-        .canChangeToday=${!signingIn && this.capabilities.includes("take-orders")}
-        .canAnswerWarnings=${!signingIn && this.capabilities.includes("take-orders")}
-        .answeringWarnings=${this.#warningAnswers.pending}
-        .pendingDraftSave=${this.#tableDraftFlow.pendingFloorDraft}
-        .canCollectFloorJobs=${!signingIn && this.capabilities.includes("hand-over-orders")}
-        .canPayFloorJobs=${!signingIn && this.#canPayFromFloor()}
-        .floorBillRequest=${this.#tableChecks.billRequests.fromFloor}
-        .hasFloorDraft=${this.#billNavigation.hasFloorDraft}
-        .floorJobSettled=${this.#tableChecks.floorJobSettled}
-        .handheld=${this.#handheld()}
-        .viewMemory=${this.#floorViewChoices()}
-      ></till-floor-screen>`;
-    }
-    if (tab === "order") return this.#embeddedOrderBody();
-    return this.kitchenScreens.embedded();
-  }
-
-  #embeddedOrderBody(): TemplateResult {
-    const draft = this.tableOpening ? null : this.#tableDraft();
-    const served = this.#tableServiceActions.currentServedCommand();
-    return html`<till-table-order-screen
-      .api=${this.api}
-      .zoneId=${this.#tableZoneId ?? ""}
-      .orderingAllowed=${this.#deviceSettings.deviceZoneAllows(this.#tableZoneId ?? "")}
-      .sendPending=${this.#tableAllergy.sendPending(draft)}
-      .allergyAsking=${this.#tableAllergy.open}
-      .canAnswerWarnings=${this.capabilities.includes("take-orders")}
-      .answeringWarnings=${this.#warningAnswers.pending}
-      .tablePayFirst=${this.zones.find((zone) => zone.id === this.#tableZoneId)?.tablePayFirst === true}
-      .draftActionsAllowed=${this.#deviceSettings.deviceZoneAllows(this.#tableZoneId ?? "", true)}
-      .productSelectable=${this.#menuOffers.tableProductSelectable}
-      .setMenuCopies=${this.#menuOffers.tableSetMenuCopies()}
-      .nextRoundMenu=${this.#menuOffers.nextRoundMenu}
-      .ownSetMenuOffer=${this.#menuOffers.ownTableSetMenuOffer}
-      .activeTableId=${this.activeTableId}
-      .loading=${this.tableOpening}
-      .openingTable=${this.barFloor.find(({ id }) => id === this.openingTableId)}
-      .menuFirstRead=${this.tableMenuFirstRead}
-      .retryMenuRead=${this.#tableOpener.retryMenuRead}
-      embedded
-      .lines=${this.tabLines}
-      .linesRead=${this.#tableReads.linesRead}
-      .billLinesState=${this.#billLinesState()}
-      .billDraftReady=${draft !== null}
-      .groups=${this.tabGroups}
-      .serviceVisit=${this.#orderVisit}
-      .currentOrders=${this.currentOrders}
-      .ordersBeforeLastSend=${this.#tableDraftSend.ordersBeforeLastSend(this.currentOrders)}
-      .currentOrdersUnread=${this.currentOrdersUnread}
-      .printProblems=${this.printProblems}
-      .revision=${this.tabRevision}
-      .products=${this.tableProducts}
-      .menus=${this.tableMenus}
-      .service=${this.tableService}
-      .departmentName=${this.tableDepartmentName}
-      .deviceEquipment=${this.deviceEquipment}
-      .zoneName=${this.zones.find((zone) => zone.id === this.#tableZoneId)?.name ?? ""}
-      .selectedMenuId=${this.tableSelectedMenuId}
-      .menuSelectionRequired=${true}
-      .selectedFilters=${this.selectedFilters}
-      .courses=${this.courses}
-      .stations=${this.stations}
-      .tables=${this.tables}
-      .zones=${this.zones}
-      .counterZoneId=${this.counterServiceZoneId}
-      .orderId=${this.activeTabId}
-      .billEdits=${this.#tableChecks.tableBillEdits()}
-      .billEdit=${this.#draftReady ? (this.#draftSync?.expectedEdit ?? null) : null}
-      .discountRemoving=${this.#billDiscounts.removing}
-      .routingRevision=${this.#tableDraftSend.draftRoutingRevision(draft)}
-      .draftStore=${draft}
-      .otherDrafts=${this.#tableDraftFlow.otherDrafts(draft)}
-      .retainedDraft=${draft === this.#draftSync?.store ? this.#draftSync.candidate : null}
-      .billGone=${billNoticeText(this.billGone)}
-      .newBillBusy=${this.orderParty !== null && this.newBillsOut.has(this.orderParty.id)}
-      .candidateReviewAllowed=${this.#draftSync?.billStatus === "open" && (this.#draftSync.edit?.editorId === null || this.#draftSync?.edit?.editorId === this.operatorPersonId)}
-      .candidateReviewBusy=${this.#tableDraftFlow.resolvingCandidate === this.#draftSync}
-      .takeOversAnswered=${this.takeOversAnswered}
-      .splitTakeOverRefusal=${this.splitTakeOverRefusal}
-      .party=${this.orderParty}
-      .allergyView=${this.#tableAllergy.view}
-      .kitchenNote=${this.orderParty?.kitchenNote.note ?? null}
-      .kitchenNoteRevision=${this.orderParty?.kitchenNote.revision ?? 0}
-      .bills=${this.partyBills}
-      .dining=${this.#dining.tableBillDining(this.activeTabId)}
-      .diningChoice=${this.#dining.tableBillDiningChoice(this.activeTabId)}
-      .diningStart=${this.#tableDining}
-      .receiptLanguages=${this.receiptLanguages}
-      .fullInvoices=${this.fullInvoices}
-      .billBalance=${this.billBalance}
-      .billBalanceFailed=${this.failedBillBalanceFor === this.activeTabId}
-      .tipsEnabled=${this.tipsEnabled}
-      .overpaidBusy=${this.overpaidBusy}
-      .refundOutcome=${shownRefundOutcome(this.refundedOn, this.billBalance)}
-      .paymentConfirmation=${this.activeTabId === undefined ? undefined : this.#unansweredWholePayments.get(this.activeTabId)}
-      .billPaymentHeld=${this.activeTabId !== undefined && this.#paymentChecks.billPaymentHeld(this.activeTabId)}
-      .finishRefused=${this.finishRefused}
-      .mealEnd=${this.#printBill.shown()}
-      .mealEndRefusal=${this.#saidInDialog()?.text ?? null}
-      .mealEndServedToast=${this.#tableServiceActions.renderServedToast(served, true)}
-      .servedUndoPending=${served !== null}
-      .canMarkServed=${this.capabilities.includes("hand-over-orders")}
-      .canPrintReceipt=${this.#mayPrintReceipt}
-      .takesPayment=${this.permissions.includes("payment.take")}
-      .canSettle=${this.permissions.includes("payment.take")}
-      .nameRefusal=${this.nameRefusal}
-      .billNameRefusal=${this.billNameRefusal}
-      .revealOtherDrafts=${this.revealOtherDrafts}
-      .guestsRefusal=${this.guestsRefusal}
-      .changeRefusal=${this.changeRefusal}
-      .splitRefusal=${this.splitRefusal}
-      .splitRowsUnread=${this.splitRowsUnread}
-      .splitRead=${this.splitRead}
-      .partyDrafts=${this.#draftSync?.partyDrafts ?? NO_PARTY_DRAFTS}
-      .personId=${this.#draftSync?.personId ?? this.#sessionPersonId}
-      .busy=${this.submitting || this.#invoiceRecipient.reading || this.#printBill.billPrinting() === this.activeTabId}
-      .billPrintPending=${this.#printBill.billPrinting() !== null}
-      .sendingTender=${this.sendingTender}
-      .groupCommandBusy=${this.groupCommandBusy}
-      .handheld=${this.handheldMode}
-      .takesCash=${this.#takesCash()}
-      >${this.#tableServiceActions.renderServedToast(served)}</till-table-order-screen
-    >`;
-  }
-
+  readonly #payViews = new TillPayViews(this.viewOptions);
+  readonly #bodies = new TillScreenBodies(this.viewOptions, this.#payViews);
   #canChooseKitchenDevice(): boolean {
     return this.deviceMode && (this.devTab || this.devDevices !== undefined);
   }
 
   #noBoxSpeaks(): boolean {
     return (this.router?.noBoxAnswering ?? false) && this.formFactor !== "kds";
-  }
-
-  #activeTabBody(openingScreen?: BuiltInScreen): TemplateResult | typeof nothing {
-    const tab = this.#activeTab();
-    const handheld = this.#handheld();
-    if (this.signInReadView !== undefined) {
-      if (openingScreen === undefined)
-        return firstFloorRead(
-          this.signInReadView,
-          () => this.#signInRead?.retry(),
-          undefined,
-          true,
-        );
-      return openingScreen === "counter"
-        ? html`<till-menu-browser
-            .firstRead=${this.signInReadView}
-            .retryFirstRead=${this.#signInRead?.retry}
-          ></till-menu-browser>`
-        : html`${keyed("preparing-floor", this.#tabBody("floor"))}`;
-    }
-    if (tab !== undefined && !this.#deviceSettings.handheldWithoutZones())
-      return this.#tabBody(tab);
-    return this.#deviceSettings.emptyZoneView(handheld);
-  }
-
-  /** Drill-ins mount non-embedded, so each keeps its own Back or Close; an `embedded` mount would trap
-   * the user with no way out. */
-  #drillBody(message: unknown): TemplateResult | typeof nothing {
-    switch (this.drill?.kind) {
-      case "find-bill":
-        return nothing;
-      case "table-order": {
-        const draft = this.tableOpening ? null : this.#tableDraft();
-        const served = this.#tableServiceActions.currentServedCommand();
-        return html`<till-table-order-screen
-          .api=${this.api}
-          .zoneId=${this.#tableZoneId ?? ""}
-          .orderingAllowed=${this.#deviceSettings.deviceZoneAllows(this.#tableZoneId ?? "")}
-          .sendPending=${this.#tableAllergy.sendPending(draft)}
-          .allergyAsking=${this.#tableAllergy.open}
-          .canAnswerWarnings=${this.capabilities.includes("take-orders")}
-          .answeringWarnings=${this.#warningAnswers.pending}
-          .tablePayFirst=${this.zones.find((zone) => zone.id === this.#tableZoneId)?.tablePayFirst === true}
-          .draftActionsAllowed=${this.#deviceSettings.deviceZoneAllows(this.#tableZoneId ?? "", true)}
-          .productSelectable=${this.#menuOffers.tableProductSelectable}
-          .setMenuCopies=${this.#menuOffers.tableSetMenuCopies()}
-          .nextRoundMenu=${this.#menuOffers.nextRoundMenu}
-          .ownSetMenuOffer=${this.#menuOffers.ownTableSetMenuOffer}
-          .activeTableId=${this.activeTableId}
-          .loading=${this.tableOpening}
-          .openingTable=${this.barFloor.find(({ id }) => id === this.openingTableId)}
-          .menuFirstRead=${this.tableMenuFirstRead}
-          .retryMenuRead=${this.#tableOpener.retryMenuRead}
-          .backLabelKey=${this.activeTabKey === "counter" ? "tab.counter" : "tab.floor"}
-          slot="drill"
-          .lines=${this.tabLines}
-          .linesRead=${this.#tableReads.linesRead}
-          .billLinesState=${this.#billLinesState()}
-          .billDraftReady=${draft !== null}
-          .groups=${this.tabGroups}
-          .serviceVisit=${this.#orderVisit}
-          .currentOrders=${this.currentOrders}
-          .ordersBeforeLastSend=${this.#tableDraftSend.ordersBeforeLastSend(this.currentOrders)}
-          .currentOrdersUnread=${this.currentOrdersUnread}
-          .printProblems=${this.printProblems}
-          .revision=${this.tabRevision}
-          .products=${this.tableProducts}
-          .menus=${this.tableMenus}
-          .service=${this.tableService}
-          .departmentName=${this.tableDepartmentName}
-          .deviceEquipment=${this.deviceEquipment}
-          .zoneName=${this.zones.find((zone) => zone.id === this.#tableZoneId)?.name ?? ""}
-          .selectedMenuId=${this.tableSelectedMenuId}
-          .menuSelectionRequired=${true}
-          .selectedFilters=${this.selectedFilters}
-          .courses=${this.courses}
-          .stations=${this.stations}
-          .tables=${this.tables}
-          .zones=${this.zones}
-          .counterZoneId=${this.counterServiceZoneId}
-          .orderId=${this.activeTabId}
-          .billEdits=${this.#tableChecks.tableBillEdits()}
-          .billEdit=${this.#draftReady ? (this.#draftSync?.expectedEdit ?? null) : null}
-          .discountRemoving=${this.#billDiscounts.removing}
-          .routingRevision=${this.#tableDraftSend.draftRoutingRevision(draft)}
-          .draftStore=${draft}
-          .otherDrafts=${this.#tableDraftFlow.otherDrafts(draft)}
-          .retainedDraft=${draft === this.#draftSync?.store ? this.#draftSync.candidate : null}
-          .billGone=${billNoticeText(this.billGone)}
-          .newBillBusy=${this.orderParty !== null && this.newBillsOut.has(this.orderParty.id)}
-          .candidateReviewAllowed=${this.#draftSync?.billStatus === "open" && (this.#draftSync.edit?.editorId === null || this.#draftSync?.edit?.editorId === this.operatorPersonId)}
-          .candidateReviewBusy=${this.#tableDraftFlow.resolvingCandidate === this.#draftSync}
-          .takeOversAnswered=${this.takeOversAnswered}
-          .splitTakeOverRefusal=${this.splitTakeOverRefusal}
-          .party=${this.orderParty}
-          .allergyView=${this.#tableAllergy.view}
-          .kitchenNote=${this.orderParty?.kitchenNote.note ?? null}
-          .kitchenNoteRevision=${this.orderParty?.kitchenNote.revision ?? 0}
-          .bills=${this.partyBills}
-          .dining=${this.#dining.tableBillDining(this.activeTabId)}
-          .diningChoice=${this.#dining.tableBillDiningChoice(this.activeTabId)}
-          .diningStart=${this.#tableDining}
-          .fullInvoices=${this.fullInvoices}
-          .billBalance=${this.billBalance}
-          .billBalanceFailed=${this.failedBillBalanceFor === this.activeTabId}
-          .tipsEnabled=${this.tipsEnabled}
-          .overpaidBusy=${this.overpaidBusy}
-          .refundOutcome=${shownRefundOutcome(this.refundedOn, this.billBalance)}
-          .paymentConfirmation=${this.activeTabId === undefined ? undefined : this.#unansweredWholePayments.get(this.activeTabId)}
-          .billPaymentHeld=${this.activeTabId !== undefined && this.#paymentChecks.billPaymentHeld(this.activeTabId)}
-          .finishRefused=${this.finishRefused}
-          .mealEnd=${this.#printBill.shown()}
-          .mealEndRefusal=${this.#saidInDialog()?.text ?? null}
-          .mealEndServedToast=${this.#tableServiceActions.renderServedToast(served, true)}
-          .servedUndoPending=${served !== null}
-          .canMarkServed=${this.capabilities.includes("hand-over-orders")}
-          .canPrintReceipt=${this.#mayPrintReceipt}
-          .takesPayment=${this.permissions.includes("payment.take")}
-          .canSettle=${this.permissions.includes("payment.take")}
-          .nameRefusal=${this.nameRefusal}
-          .billNameRefusal=${this.billNameRefusal}
-          .revealOtherDrafts=${this.revealOtherDrafts}
-          .guestsRefusal=${this.guestsRefusal}
-          .changeRefusal=${this.changeRefusal}
-          .splitRefusal=${this.splitRefusal}
-          .splitRowsUnread=${this.splitRowsUnread}
-          .splitRead=${this.splitRead}
-          .partyDrafts=${this.#draftSync?.partyDrafts ?? NO_PARTY_DRAFTS}
-          .personId=${this.#draftSync?.personId ?? this.#sessionPersonId}
-          .busy=${this.submitting || this.#invoiceRecipient.reading || this.#printBill.billPrinting() === this.activeTabId}
-          .billPrintPending=${this.#printBill.billPrinting() !== null}
-          .groupCommandBusy=${this.groupCommandBusy}
-          .handheld=${this.handheldMode}
-          .takesCash=${this.#takesCash()}
-          >${this.#tableServiceActions.renderServedToast(served)}</till-table-order-screen
-        >`;
-      }
-      case "ticket":
-        return this.#opening.ticketBody(message);
-      case "hours":
-        return this.#ownTime.renderHours(
-          t(this.#homeScreen() === "counter" ? "hours.back" : "floor.title"),
-        );
-      case "schedule":
-        return html`<till-schedule-screen
-          slot="drill"
-          .api=${this.api}
-          .backKey=${this.#homeScreen() === "counter" ? "schedule.back" : "action.back"}
-          .staff=${this.staff}
-          .operatorPersonId=${this.operatorPersonId}
-        ></till-schedule-screen>`;
-      case "station":
-        return this.kitchenScreens.station();
-      case "expo":
-        return this.kitchenScreens.expo();
-      case "hours-approval":
-      case undefined:
-        return nothing;
-    }
   }
 
   #hoursApprovalBody() {
@@ -7596,10 +6986,10 @@ export class TillApp extends LitElement {
         ${leavingSheet(this.#tillAdjustments.render())}
         ${discountsCheck(this.adjusting === null ? this.#billDiscounts.check : null)}
         ${changedDishQuestion(this.#changedDish.view)} ${discountApproval(this.#billDiscounts)}
-        ${this.#renderBillPaying()} ${this.#deferredClose.render()} ${this.#renderPresentedPaying()}
-        ${this.#closeWithoutPaying.render()} ${this.#opening.renderGiveBack()}
-        ${this.#cancelCredit.render()}
-        ${this.#counterPaid.view() === undefined ? this.#renderSettlementDocument() : nothing}
+        ${this.#payViews.renderBillPaying()} ${this.#deferredClose.render()}
+        ${this.#payViews.renderPresentedPaying()} ${this.#closeWithoutPaying.render()}
+        ${this.#opening.renderGiveBack()} ${this.#cancelCredit.render()}
+        ${this.#counterPaid.view() === undefined ? this.#payViews.renderSettlementDocument() : nothing}
         ${leavingSheet(this.#stationChoices.renderMoveStation())}
         ${this.#stationChoices.renderMakeAt()} ${this.#stationChoices.renderEditDeadEnds()}
         ${this.#differentPeople.render(this.#phone.matches)} ${this.#rates.render()}
@@ -7788,12 +7178,12 @@ export class TillApp extends LitElement {
                         >
                           ${this.deviceMode ? nothing : this.#renderNoticeStrip()}
                           ${this.#transfers.renderQueue()} ${this.#renderDrawerDialog()}
-                          ${this.#activeTabBody(openingScreen)}
-                          ${this.#opening.findBillBody()}${this.#drillBody(onReceipt ? messages : nothing)}${this.#hoursApprovalBody()}
+                          ${this.#bodies.activeTabBody(openingScreen)}
+                          ${this.#opening.findBillBody()}${this.#bodies.drillBody(onReceipt ? messages : nothing)}${this.#hoursApprovalBody()}
                         </till-shell>`,
                       )
                     : signingIn
-                      ? this.#activeTabBody()
+                      ? this.#bodies.activeTabBody()
                       : keyed(lockKey, lockScreen())
         }
       </div>

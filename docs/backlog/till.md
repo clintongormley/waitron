@@ -2283,7 +2283,7 @@ confirmation from the saved close.
 
 ## Small files in the till, after the device screens redesign (SPLIT-TILL-APP-REST, lane F)
 
-**Small files in the till, after the device screens redesign (SPLIT-TILL-APP-REST, lane F).** Owner, 24
+**Small files in the till, after the device screens redesign (SPLIT-TILL-APP-REST, lane D).** Owner, 24
 November 2026: "i can wait until the review, but i don't want this task to be forgotten. after the
 redesign we should reach a happy state with small files, so anything left that is big should be
 refactored". The trial was #4261 (95 of `till-app.ts`'s about 26,000 lines in about 81 minutes).
@@ -2362,8 +2362,9 @@ was the last timing trial. Size each subsequent move to open within three hours.
 [opening Pay from Table Order and Counter](../superpowers/plans/2026-12-17-f-split-till-72.md),
 [Find a bill from selection to receipt](../superpowers/plans/2026-12-17-f-split-till-73.md),
 [till language choices and refreshes](../superpowers/plans/2026-12-17-f-split-till-74.md),
-[Bill Pay checks and confirmation](../superpowers/plans/2026-12-18-f-split-till-75.md) and
-[Bill Pay entry forms](../superpowers/plans/2026-12-18-f-split-till-76.md).
+[Bill Pay checks and confirmation](../superpowers/plans/2026-12-18-f-split-till-75.md),
+[Bill Pay entry forms](../superpowers/plans/2026-12-18-f-split-till-76.md) and
+[Pay, tabs and drill-ins](../superpowers/plans/2026-12-19-d-split-till-77.md).
 
 The Floor map, today’s layout edits and the Table Order draft templates have their
 own files. Split a table and Move dishes each keep their selection, live re-reads and
@@ -2395,12 +2396,14 @@ recovery still fetch groups and current orders directly. The app still chooses t
 Find a bill or receipt keeps receipt opening, Give back and the return to search together.
 Bill payment results now include Confirm, Stop, retries, reading the settled receipt and showing Paid.
 Bill refund approval, retries and acknowledgment now sit beside the refund window.
-Whole table payments and opening Pay from Find a bill share a file. The app still draws Pay.
+Whole table payments and opening Pay from Find a bill share a file.
+`till-pay-views.ts` draws Bill Pay, Presented Pay and the settlement document.
+`till-screen-bodies.ts` draws the tab and drill-in contents, including both Table Order views.
 The [box connection](../superpowers/plans/2026-12-16-f-split-till-65.md) handles live updates, switching boxes and Reload.
 Counter prepares the order in `till-counter-bill-pay.ts`. Table Order and Counter open Pay
 through `bill-payment-checks.ts`, which also handles locks, refreshes, amount checks, previews
 and refusals. The app still closes Pay.
-`bill-pay-entry.ts` draws both forms and passes their input to the dialog. The dialog keeps shared state and Back.
+`bill-pay-entry.ts` draws both forms and the guest panel. The dialog keeps shared state and Back.
 
 The Sent list and both dish pickers use the same Table Order line lookups.
 The basket, Till shell, dish options picker, Tender Pay and Floor screen now fit within 1,000 lines.
