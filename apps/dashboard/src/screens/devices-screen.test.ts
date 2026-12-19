@@ -4352,6 +4352,7 @@ describe("the Edit dialog", () => {
           .fn()
           .mockRejectedValue({ code: "reader.not_found", params: { id: "r1" } }),
       });
+      vi.mocked(api.getDeviceReader).mockResolvedValue({ readerId: "r3" });
       const el = await openEdit(api);
       vi.mocked(api.listReaders)
         .mockRejectedValueOnce({ code: "connection.failed" })
@@ -4370,6 +4371,9 @@ describe("the Edit dialog", () => {
       );
       expect(api.getProfileReaders).toHaveBeenLastCalledWith("pb");
       expect(api.setDeviceReader).toHaveBeenCalledOnce();
+      await chooseOption(q(el, "[data-test=edit-profile]")!, "pa");
+      await flush(el);
+      expect(field(el, "edit-reader").options.map((option) => option.value)).toContain("r3");
     });
 
     it("losing reader permission on a new profile hides the reader without a retry", async () => {
@@ -4381,6 +4385,9 @@ describe("the Edit dialog", () => {
       await flush(el);
       expect(q(el, "[data-test=edit-reader]")).toBeNull();
       expect(q(el, "[data-first-read-retry]")).toBeNull();
+      await save(el);
+      await vi.waitFor(() => expect(q(el, "[data-test=edit-device-modal]")).toBeNull());
+      expect(api.setDeviceReader).not.toHaveBeenCalled();
     });
 
     it("retries only the selected profile's readers", async () => {
@@ -4401,6 +4408,11 @@ describe("the Edit dialog", () => {
       );
       expect(field(el, "edit-reader").options).toEqual([]);
       expect(field(el, "edit-reader").placeholder).toBe("");
+      await chooseOption(q(el, "[data-test=edit-profile]")!, "pa");
+      await flush(el);
+      expect(q(el, "[data-first-read-retry]")).toBeNull();
+      await chooseOption(q(el, "[data-test=edit-profile]")!, "pb");
+      await flush(el);
       vi.mocked(api.getProfileReaders).mockResolvedValue({
         readerIds: ["r2"],
         defaultReaderId: null,

@@ -739,12 +739,14 @@ export class DevicesScreen extends LitElement {
   }
 
   override willUpdate(changed: PropertyValues<this>): void {
-    if (changed.has("canManageReaders") && !this.canManageReaders) {
-      this.#disposeReaderDraft();
-      this.readerState = "hidden";
-      this.readerReadError = null;
-      this.editRefusal = clearedRefusal(this.editRefusal, "reader");
-    }
+    if (changed.has("canManageReaders") && !this.canManageReaders) this.#hideReader();
+  }
+
+  #hideReader(): void {
+    this.#disposeReaderDraft();
+    this.readerState = "hidden";
+    this.readerReadError = null;
+    this.editRefusal = clearedRefusal(this.editRefusal, "reader");
   }
 
   override updated(): void {
@@ -1224,7 +1226,7 @@ export class DevicesScreen extends LitElement {
     } catch (error) {
       if (epoch !== this.#editEpoch || this.readerState !== "loading") return;
       const code = codeOf(error);
-      if (code === "authorization.not_permitted") this.readerState = "hidden";
+      if (code === "authorization.not_permitted") this.#hideReader();
       else {
         this.readerState = "failed";
         this.readerReadError = { error, retry: () => this.#loadReader(device, epoch) };
@@ -1253,7 +1255,7 @@ export class DevicesScreen extends LitElement {
       this.readers = readers;
       this.readerHolders = new Map(holders.map((row) => [row.readerId, row]));
       this.profileReaders = new Map([...this.profileReaders, [profileId, list]]);
-      this.#storedReader = { id: readerId, profileId };
+      this.#storedReader = { id: readerId, profileId: this.editing!.deviceProfileId };
       this.#readerScope?.commit(readerId ?? "");
       if (!this.#readerOptions().some((option) => option.value === this.chosenReaderId)) {
         this.chosenReaderId = readerId ?? "";
@@ -1261,10 +1263,7 @@ export class DevicesScreen extends LitElement {
       }
     } catch (error) {
       if (!current()) return;
-      if (codeOf(error) === "authorization.not_permitted") {
-        this.readerState = "hidden";
-        return;
-      }
+      if (codeOf(error) === "authorization.not_permitted") return this.#hideReader();
       this.readerReadError = {
         error,
         retry: () => this.#rereadReaders(deviceId, epoch, this.#saveTurn),
@@ -1352,7 +1351,7 @@ export class DevicesScreen extends LitElement {
     } catch (error) {
       if (epoch !== this.#editEpoch) return;
       if (this.editForm.profileId !== profileId || this.readerState !== "ready") return;
-      if (codeOf(error) === "authorization.not_permitted") this.readerState = "hidden";
+      if (codeOf(error) === "authorization.not_permitted") this.#hideReader();
       else
         this.readerReadError = {
           error,
