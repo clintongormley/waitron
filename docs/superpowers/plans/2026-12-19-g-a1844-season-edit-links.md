@@ -29,6 +29,8 @@ At `6af7201179`, files below are in `packages/venue-service/src/dashboard/` unle
 
 ## One pull request
 
+Open **Edit name, colour and dates** in another tab to edit that season over the same Calendar view. Back after a plain click closes the editor.
+
 **Red** · Write these tests and run the first two commands below. Expect a button,
 no address change and no dialog or notice on direct entry.
 
@@ -40,6 +42,9 @@ no address change and no dialog or notice on direct entry.
    `/opening-hours/view/month/department/d3/date/2026-12-14/month/2026-12/edit-season/spring`.
    Check Spring over Month. Cancel replaces the address, removing only the Edit suffix.
    “Missing and read-only links stay on Month” checks each notice, clean URL and no editor.
+   Check Set hours and its decoded return address stay free of the Edit suffix.
+   Cover direct entry on plain Calendar, lost edit rights and a stray suffix on Set hours.
+   In `opening-hours-screen.week.test.ts` open the link fresh over Week and keep the week on close.
 3. `apps/dashboard/src/dashboard-app.search-modules.test.ts:534` · Extend “the real shell
    protects the Calendar season draft”. **Keep editing** retains text and Edit address.
    **Discard** on Back closes to Calendar. Check Forward reopens a clean editor.
@@ -51,14 +56,18 @@ chip fixtures, including `season-chips.a11y.test.ts`.
 
 In `opening-hours-paths.ts` add `edit-season` last in `openingHoursPathFields`. Use
 `encodePathSegment` and retain the Calendar view, filters, date, query and fragment.
-In `opening-hours-screen.ts` call `ItemAddress.open` only for saved edits, then
-`followUrl()`. Resolve the id in `season-dialog-template.ts` on accepted navigation
-and first successful read for Year (including `/opening-hours`), Month and Week.
+Put address helpers in `season-edit-address.ts` to stay within the screen cap.
+In `opening-hours-screen.ts` use `ItemAddress.open` for saved edits, then follow the address.
+In `followUrl`, separate the Edit pair from `contentKey` and `baseHref`. Reconcile the
+dialog even when the underlying view is unchanged, and after the first successful read.
+Open only on Year (including `/opening-hours`), Month and Week. Clear the pair on
+built-in painters. Leave contributed views’ own parameters alone
+(`packages/dashboard-kit/src/contract.ts:110–111`). On loss of edit rights close and clear.
 Keep drafts across refreshes. On Save or Cancel remove the dialog before
 `close` goes Back for a click or replaces a direct entry. Restore chip focus.
 For missing or read-only targets `clear` first, then show
 `season.not_found` or new `season.edit_not_allowed` via `#seasonRefusals`
-(`strings.ts`, English, Spanish and Galician, reason only).
+(`strings.ts`, English, Spanish and Galician, reason only). Follow `period.edit_not_allowed` for the partial Catalan catalogues.
 
 Run all three to green, including Week, drafts and the 1,750-line screen cap.
 
@@ -70,8 +79,8 @@ pnpm exec vitest run scripts/product-file-size.test.ts scripts/staff-catalogues.
 
 **Scope** · Leave Add, Delete, Set hours, viewer chips, day selection and other links alone.
 Update `apps/server/src/guide/{en,es}/opening-hours.md#seasons` and only Calendar’s A1844
-lines in `docs/{backlog,backlog/dashboard}.md`. Estimate 55–75 production lines added,
-12–20 removed, and 75–105 test lines added, 8–15 removed.
+lines in `docs/{backlog,backlog/dashboard}.md`. Estimate 75–100 production lines added,
+12–20 removed, and 100–135 test lines added, 8–15 removed.
 
 **PR evidence** · Try Ctrl/Cmd-click, middle-click, right-click → Open in new tab and Copy link,
 drag and phone hold. Check the original tab stays put. Show local menu and dialog screenshots
