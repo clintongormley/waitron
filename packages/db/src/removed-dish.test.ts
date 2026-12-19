@@ -1,15 +1,23 @@
-import { sql } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import { beforeEach, describe, expect, it } from "vitest";
 import type { Database } from "./client.js";
 import { CORE_MIGRATIONS } from "./migrations.js";
 import { removedLine } from "./removed-dish.js";
 import { lineServiceCancellations } from "./schema/line-service-cancellations.js";
+import { menuItems } from "./schema/menu/menu.js";
 import { orderEvents } from "./schema/order-events.js";
 import { workingOrderLines } from "./schema/orders.js";
 import { saleLineDishes } from "./schema/sale-line-dishes.js";
 import { saleLines, sales } from "./schema/sales.js";
 import { invoiceSeries } from "./schema/series.js";
-import { seedDevice, seedNode, seedPerson, seedVenue, seedWorkingOrder } from "./testing/seed.js";
+import {
+  seedDevice,
+  seedMenuItem,
+  seedNode,
+  seedPerson,
+  seedVenue,
+  seedWorkingOrder,
+} from "./testing/seed.js";
 import { useVenueDb } from "./testing/venue-db.js";
 
 const AT = "2026-10-27T12:00:00.000Z";
@@ -85,6 +93,7 @@ describe("removedLine", () => {
       onReceipt?: boolean;
       parentLineId?: string;
       event?: Record<string, unknown> | null;
+      inSetMenu?: true;
     } = {},
   ): Promise<string> {
     nextLineNo += 1;
@@ -97,6 +106,7 @@ describe("removedLine", () => {
         quantity: 1000,
         lineTotal: shape.lineTotal ?? 0,
         parentLineId: shape.parentLineId ?? null,
+        ...(shape.inSetMenu && (await inSetMenu())),
       })
       .returning({ id: workingOrderLines.id });
     const id = row!.id;
@@ -113,6 +123,27 @@ describe("removedLine", () => {
         .insert(orderEvents)
         .values({ lineId: id, kind: "dish.cancelled", fromOrderId: orderId, detail: event });
     return id;
+  }
+
+  /** A dish line's columns as a set menu's dish, offered on a menu. */
+  async function inSetMenu() {
+    const menuItemId = await seedMenuItem(db);
+    const [item] = await db.select().from(menuItems).where(eq(menuItems.id, menuItemId));
+    return {
+      menuItemId,
+      menuId: item!.menuId,
+      menuName: "Lunch",
+      offerDepartmentId: "dining-room",
+      departmentName: "Dining room",
+      unitId: "each",
+      soldInEach: true,
+      offerUnitName: { en: "portion" },
+      offerUnitPrecision: 0,
+      offerCategoryName: "Mains",
+      setMenuRole: "dish" as const,
+      setMenuPlace: 1,
+      countsAsCourseId: "main",
+    };
   }
 
   async function removed(...ids: string[]): Promise<boolean[]> {
@@ -145,14 +176,12 @@ describe("removedLine", () => {
 
   it("names a dish a whole removal followed a part cancel on", async () => {
     const dish = await line({ event: { voidedQuantity: 1, quantityBeforeVoid: 2 } });
-    await db
-      .insert(orderEvents)
-      .values({
-        lineId: dish,
-        kind: "dish.cancelled",
-        fromOrderId: orderId,
-        detail: { voidedQuantity: 1 },
-      });
+    await db.insert(orderEvents).values({
+      lineId: dish,
+      kind: "dish.cancelled",
+      fromOrderId: orderId,
+      detail: { voidedQuantity: 1 },
+    });
     expect(await removed(dish)).toEqual([true]);
   });
 
@@ -165,6 +194,10 @@ describe("removedLine", () => {
         await line({ onReceipt: false }),
       ),
     ).toEqual([false, false, false, false]);
+  });
+
+  it("does not name a dish still in a set menu", async () => {
+    expect(await removed(await line({ inSetMenu: true }))).toEqual([false]);
   });
 
   it("does not name a dish moved rather than cancelled", async () => {
