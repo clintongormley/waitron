@@ -436,15 +436,6 @@ export function freeTables(draft: FloorPlanDraft, joinedKey?: string): DraftTabl
     .sort((a, b) => compare(tableName(a), tableName(b)));
 }
 
-const NUMBERED = /^(.*\S)\s+(\d+)$/;
-
-/** The names in number order: "Counter 3, 4, 5" when every name is one prefix and a number, else
- *  the names joined. */
 export function madeOfText(names: readonly string[]): string {
-  const sorted = [...names].sort(createLabelComparator(currentLocale()));
-  const numbered = sorted.map((name) => NUMBERED.exec(name));
-  const prefix = numbered[0]?.[1];
-  if (prefix === undefined || numbered.some((match) => match?.[1] !== prefix))
-    return sorted.join(", ");
-  return `${prefix} ${numbered.map((match) => match![2]).join(", ")}`;
+  return [...names].sort(createLabelComparator(currentLocale())).join(", ");
 }

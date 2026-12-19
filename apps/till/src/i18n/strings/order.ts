@@ -379,7 +379,7 @@ export const catalanOrderEntry = {
   "table.several_served": "Ja s’han servit {n} d’aquests plats.",
   "table.no_station": "Cap estació prepara {dish}.",
   "table.change_kitchen_started": "La cuina ja ha començat a preparar {dish}.",
-  "table.change_not_saved": "No s’ha desat el canvi a {line} de la taula {table}. {reason}",
+  "table.change_not_saved": "No s’ha desat el canvi a {line} de {table}. {reason}",
   "table.change_not_saved_no_table": "No s’ha desat el canvi a {line}. {reason}",
   "table.change_paid":
     "Ja hi ha un pagament en aquest compte i {dish} no pot tornar a Comanda nova.",
@@ -390,7 +390,7 @@ export const catalanOrderEntry = {
   "table.change_taking_back": "S’està tornant {dish} a Comanda nova…",
   "table.change_to_new_order": "Torna a Comanda nova",
   "table.change_unconfirmed":
-    "El servidor no ha respost al canvi a {line} de la taula {table}. Pot ser que s’hagi desat.",
+    "El servidor no ha respost al canvi a {line} de {table}. Pot ser que s’hagi desat.",
   "table.change_unconfirmed_no_table":
     "El servidor no ha respost al canvi a {line}. Pot ser que s’hagi desat.",
   "table.change_unsaved": "No s’ha pogut desar Comanda nova i {dish} no hi ha tornat.",
@@ -755,11 +755,11 @@ export const valencianOrderEntry = {
   "table.cancel_sent": "Es trau del compte.",
   "table.cancel_started": "L’estació ja l’ha començat a preparar. Vols cancel·lar-lo i tirar-lo?",
   "table.change_draft_gone": "Comanda nova ja no està en esta taula i {dish} no hi ha tornat.",
-  "table.change_not_saved": "No s’ha guardat el canvi a {line} de la taula {table}. {reason}",
+  "table.change_not_saved": "No s’ha guardat el canvi a {line} de {table}. {reason}",
   "table.change_not_saved_no_table": "No s’ha guardat el canvi a {line}. {reason}",
   "table.change_paid": "Ja hi ha un pagament en este compte i {dish} no pot tornar a Comanda nova.",
   "table.change_unconfirmed":
-    "El servidor no ha respost al canvi a {line} de la taula {table}. Pot ser que s’haja guardat.",
+    "El servidor no ha respost al canvi a {line} de {table}. Pot ser que s’haja guardat.",
   "table.change_unconfirmed_no_table":
     "El servidor no ha respost al canvi a {line}. Pot ser que s’haja guardat.",
   "table.change_unsaved": "No s’ha pogut guardar Comanda nova i {dish} no hi ha tornat.",

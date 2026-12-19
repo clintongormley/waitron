@@ -223,13 +223,13 @@ it.each(["en-GB", "es-ES"] as const)(
     const status = el.shadowRoot!.querySelector('[role="status"]');
     expect(status?.textContent).toContain(
       locale === "en-GB"
-        ? "Booking “Garcia” starts on table 4 at 21:30."
+        ? "Booking “Garcia” starts on 4 at 21:30."
         : fill("floor_plan_editor.booking_warning", single),
     );
     expect(status?.textContent).toContain(
       locale === "en-GB"
-        ? "Booking “Lee” starts on tables 4+6 at 21:45."
-        : fill("floor_plan_editor.booking_warning_joined", joined),
+        ? "Booking “Lee” starts on 4+6 at 21:45."
+        : fill("floor_plan_editor.booking_warning", joined),
     );
   },
 );

@@ -107,9 +107,9 @@ it.each([
     }) as DashboardRequest);
     await userEvent.click(input);
     await userEvent.click(button("save-editor"));
-    await expect
-      .poll(() => el.shadowRoot!.querySelector("wt-form-actions")!.error)
-      .toContain(notice);
+    const error = () => el.shadowRoot!.querySelector("wt-form-actions")!.error;
+    if (tableName) await expect.poll(error).toBe(notice);
+    else await expect.poll(error).toContain(notice);
     expect(writes).toMatchObject([{ tablePayFirst: false }]);
     expect(el.shadowRoot!.querySelector("wt-modal")!.open).toBe(true);
     expect(button("save-editor").disabled).toBe(false);

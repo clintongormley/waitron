@@ -596,6 +596,10 @@ _Formerly A4; part of A9._ Detail: [backlog/till.md](backlog/till.md).
   when the till's void screen is designed.
   [Detail](backlog/till.md#cash-handed-back-for-a-voided-cash-sale-is-recorded-nowhere)
 
+- **A2109. Keep each joined table’s saved name in full.** The shared name still shortens
+  repeated words on screens and paper. New advance invoices also need the saved name in
+  the meal description. The owner lands [part 2](superpowers/plans/2026-12-19-a2109-table-names.md).
+
 - **For the owner's redesign of the table screens and review of the device screens** (remaining work). Holds A893, A856, A859, A550 Join booking warnings, A672,
   A470.
   [Detail](backlog/till.md#bundle-for-the-owners-redesign-of-the-table-screens-and-review-of-the-device-screens)

@@ -1077,7 +1077,9 @@ it("Add joined table from the list opens the window, and Add puts Long table str
   await panelOf(el).updateComplete;
   const row = panelOf(el).shadowRoot!.querySelector<HTMLElement>(`[data-table="${long!.key}"]`)!;
   expect(row.querySelector("[data-marker]")!.getAttribute("data-marker")).toBe("placed");
-  expect(row.querySelector("[data-made-of]")!.textContent!.trim()).toBe("Counter 3, 4, 5");
+  expect(row.querySelector("[data-made-of]")!.textContent!.trim()).toBe(
+    "Counter 3, Counter 4, Counter 5",
+  );
   expect(canvas(el).tables.some((t) => t.key === long!.key && t.placement !== null)).toBe(true);
   expectSaveAwake(el);
 });

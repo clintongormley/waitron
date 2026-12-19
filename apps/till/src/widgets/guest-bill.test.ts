@@ -165,7 +165,7 @@ describe("till-guest-bill", () => {
     const el = await mount();
     expect(text(el, "[data-guest-venue]")).toBe("Casa Delgado");
     expect(text(el, "h2")).toBe("Here is your bill");
-    expect(text(el, "[data-guest-when]")).toBe("Table 4 · Today 20:58");
+    expect(text(el, "[data-guest-when]")).toBe("4 · Today 20:58");
     const legal = await mount(view({ receiptTradingName: null }));
     expect(text(legal, "[data-guest-venue]")).toBe("Delgado e Hijos SL");
   });
@@ -289,7 +289,7 @@ describe("till-guest-bill", () => {
     expect(menuOpen(el)).toBe(false);
     expect(chipText(el)).toBe(ownName("ca-ES"));
     expect(text(el, "h2")).toBe(labels.heading);
-    expect(text(el, "[data-guest-when]")).toBe("Taula 4 · Ahir 20:58");
+    expect(text(el, "[data-guest-when]")).toBe("4 · Ahir 20:58");
     expect(cells(el, "[data-guest-row]")).toBe(`3 Beef burger ${formatMoney("43.50", "ca-ES")}`);
     const discount = adjustmentLabel(
       { kind: "discount", percentBp: 1000 },
@@ -501,7 +501,7 @@ describe("till-guest-bill's tip", () => {
     el.tipRates = ["7", "12.5"];
     await press(el, "[data-guest-leave-tip]");
     expect(text(el, "h2")).toBe("Your bill");
-    expect(text(el, "[data-guest-when]")).toBe("Table 4");
+    expect(text(el, "[data-guest-when]")).toBe("4");
     expect(text(el, "wt-amount-block")).toBe("€39.15");
     expect(tiles(el)).toEqual([
       { label: "7%", hint: "€2.74", pressed: null },

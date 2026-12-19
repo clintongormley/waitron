@@ -370,7 +370,7 @@ describe("booking-form", () => {
       el.tableRefusal = { layoutName: "Dinner" };
       await el.updateComplete;
       expect(el.shadowRoot!.querySelector("wt-combobox")!.error).toBe(
-        "That table isn't on Dinner's floor plan. Choose another table.",
+        "That table isn't on Dinner's floor plan.",
       );
     } finally {
       setLocale(before);

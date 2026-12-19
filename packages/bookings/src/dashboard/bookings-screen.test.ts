@@ -115,9 +115,7 @@ describe("bookings-screen", () => {
     // Time is HH:MM (sliced from the server's HH:MM:SS), party + name shown.
     expect(rows[0]!.querySelector("[data-test=row-name]")!.textContent).toContain("Taylor");
     expect(rows[0]!.querySelector("[data-test=row-party]")!.textContent).toContain("4");
-    expect(rows[0]!.querySelector("[data-test=row-table]")!.textContent!.trim()).toBe(
-      t("booking.row_table").replace("{label}", "Table 2"),
-    );
+    expect(rows[0]!.querySelector("[data-test=row-table]")!.textContent!.trim()).toBe("Table 2");
   });
 
   it("keeps keyboard focus and seats a guest from the phone dialog", async () => {
@@ -900,8 +898,8 @@ describe("bookings-screen", () => {
   );
 
   it.each([
-    ["en", "Dinner", "Table 2 isn't on Dinner's floor plan. Choose another table."],
-    ["es", "Cena", "La mesa 2 no está en el plano de Cena. Elige otra mesa."],
+    ["en", "Dinner", "2 isn't on Dinner's floor plan."],
+    ["es", "Cena", "2 no está en el plano de Cena."],
   ])(
     "keeps a draft after a layout refusal and lets staff retry (%s)",
     async (locale, layoutName, message) => {
@@ -1314,7 +1312,7 @@ it("re-reads the day's bookings when a table changes, so a renamed table's row f
   liveData.invalidate([{ type: "dining_tables", id: "t-2" }]);
   await vi.waitFor(() =>
     expect(el.shadowRoot!.querySelector("[data-test=row-table]")?.textContent!.trim()).toBe(
-      t("booking.row_table").replace("{label}", "Window"),
+      "Window",
     ),
   );
 });
@@ -1550,7 +1548,7 @@ describe("the table each booking row shows", () => {
       booking({ id: "bk-a", contactName: "Ana", tableId: "t-1", tableName: "Window" }),
       booking({ id: "bk-b", contactName: "Bea", tableId: "t-off-floor", tableName: "Patio" }),
     ]);
-    expect(shown).toEqual({ Ana: "Table Window", Bea: "Table Patio" });
+    expect(shown).toEqual({ Ana: "Window", Bea: "Patio" });
   });
 
   it("shows no table when the booking has none", async () => {
@@ -1572,7 +1570,7 @@ describe("the table each booking row shows", () => {
       booking({ id: "bk-a", contactName: "Ana", tableId: "t-1", tableName: "Terrace 7" }),
     ]);
     expect(shown).toEqual({
-      Ana: BOOKINGS_STRINGS.es["booking.row_table"].replace("{label}", "Terrace 7"),
+      Ana: "Terrace 7",
     });
   });
 });

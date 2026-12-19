@@ -628,11 +628,6 @@ export class BookingsScreen extends LitElement {
     return nothing;
   }
 
-  #tableText(b: Booking): string {
-    const label = b.tableName;
-    return label ? t("booking.row_table").replace("{label}", () => label) : "";
-  }
-
   #phoneActions(b: Booking): TemplateResult | typeof nothing {
     if (b.status !== "booked" && b.status !== "seated" && b.payments.length === 0) return nothing;
     return html`<wt-row-actions label=${`${t("booking.actions")}: ${b.contactName}`}>
@@ -711,7 +706,7 @@ export class BookingsScreen extends LitElement {
           b.partySize === 1
             ? t("booking.one_guest")
             : t("booking.guests").replace("{count}", String(b.partySize)),
-          this.#tableText(b),
+          b.tableName ?? "",
         ],
         " · ",
       )}${b.payments.map((payment) => html`<span part="booking-payment-line">${paymentLine(payment, this.invoicePreviewHref)}</span>`)}`,
@@ -731,7 +726,7 @@ export class BookingsScreen extends LitElement {
   }
 
   #renderRow(b: Booking): TemplateResult {
-    const table = this.#tableText(b);
+    const table = b.tableName ?? "";
     return html`<wt-card data-test="row">
       <div class="row">
         <div class="details">

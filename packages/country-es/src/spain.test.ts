@@ -517,7 +517,7 @@ describe("receipt labels", () => {
         expect(typeof labels?.[key], key).toBe("string");
         expect(labels?.[key].trim(), key).not.toBe("");
       }
-      expect(labels?.table).toContain("{table}");
+      expect(labels?.table).toBe("{table}");
       expect(labels?.customOnBill).toContain("{amount}");
     },
   );
@@ -558,8 +558,8 @@ describe("receipt labels", () => {
   it("words a guest's share in English as drawn", () => {
     expect(SPAIN.guestBillLabels?.["en-GB"]).toMatchObject({
       shareHeading: "Your share",
-      shareLine: "Table {table} · Guest {guest} of {guests} · bill {amount}",
-      itemsLine: "Table {table} · bill {amount}",
+      shareLine: "{table} · Guest {guest} of {guests} · bill {amount}",
+      itemsLine: "{table} · bill {amount}",
       customOnShare: "Your share is {amount}. Anything above it is a tip.",
       customShareBill: "Share {amount}",
       customShareShort: "That is less than your share.",
