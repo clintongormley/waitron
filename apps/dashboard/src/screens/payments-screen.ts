@@ -9,6 +9,8 @@ import { customElement, property, state } from "lit/decorators.js";
 import {
   DialogEntryHistory,
   ListRefusalActions,
+  formMessage,
+  formMessageStyles,
   ChangeObserver,
   UrlStateController,
   encodePathSegment,
@@ -105,8 +107,6 @@ import { titleRowStyles } from "../widgets/title-row.js";
 import "../widgets/equipment-profile-picker.js";
 import type { EquipmentProfileAssignment } from "../widgets/equipment-profile-picker.js";
 
-type ListReadFailure = "unreachable" | "refused" | null;
-
 export const readerSettingFields = [
   { name: "reader-name", labelKey: "payments.reader_col_name" },
   { name: "prints-own-slip-automatically", labelKey: "payments.prints_own_slip" },
@@ -180,6 +180,7 @@ export class PaymentsScreen extends LitElement {
     cardProviderNeededStyles,
     readerListStyles,
     ListRefusalActions.styles,
+    formMessageStyles,
     readerUsedByStyles,
     switchHintStyles,
     dashboardReadNoticeStyles,
@@ -309,7 +310,7 @@ export class PaymentsScreen extends LitElement {
     this.#linkedReader = null;
     const reader = this.readers.find((row) => row.id === id);
     if (!reader) {
-      this.#showError("payments.linked_reader_missing");
+      this.errorKey = "payments.linked_reader_missing";
       this.#clearReaderAddress();
     } else this.#openReader(reader, this.#addressDetails);
   }
@@ -338,7 +339,6 @@ export class PaymentsScreen extends LitElement {
   #statusesDue = true;
   #statusIds: string | undefined;
   @state() private errorKey: string | null = null;
-  #readErrorShown: ListReadFailure = null;
   #retryingReaderConnection = false;
   @state() private machinesUnreachable = false;
   @state() private retainingPartial = false;
@@ -385,18 +385,7 @@ export class PaymentsScreen extends LitElement {
   readonly #listQueries = new DashboardQueries(
     this,
     () => this.api,
-    (error) => {
-      const fromRead = isUnreachableReadError(error) ? "unreachable" : "refused";
-      if (
-        this.errorKey === null ||
-        this.#readErrorShown === "unreachable" ||
-        (this.#readErrorShown === "refused" && fromRead === "refused")
-      )
-        this.#showError(codeOf(error), fromRead);
-    },
-    () => {
-      if (this.#readErrorShown) this.#showError(null);
-    },
+    () => {},
   );
   readonly #readerQueries = new DashboardQueries(
     this,
@@ -537,7 +526,7 @@ export class PaymentsScreen extends LitElement {
     super.connectedCallback();
     // So each panel's `displayNameKey` resolves even before its module has registered its strings.
     for (const panel of this.panels) registerCatalogue(panel.strings);
-    this.#showError(null);
+    this.errorKey = null;
     if (this.surface === "readers") {
       void this.#load();
       return;
@@ -599,7 +588,7 @@ export class PaymentsScreen extends LitElement {
     if (!connection) this.readersLoadError = null;
     try {
       await Promise.all([
-        this.#load(),
+        this.#load(true),
         connection &&
           this.renderRoot.querySelector("dashboard-other-card-machines")?.retryConnectionRead(),
       ]);
@@ -614,20 +603,12 @@ export class PaymentsScreen extends LitElement {
         ?.focus();
   }
 
-  async #load(): Promise<void> {
-    if (this.#readErrorShown) this.#showError(null);
-    this.#statusesDue = true;
+  async #load(failedOnly = false): Promise<void> {
+    const readReaders = !failedOnly || this.#readerQueries.failing("listReaders");
+    if (readReaders) this.#statusesDue = true;
     // After this load's first readers read fails, only an automatic retry can succeed in its place.
     let attended = true;
-    await Promise.allSettled([
-      this.#listQueries.watch("listPaymentProviders", [], (providers) => {
-        this.providers = providers;
-        if (this.choosingProvider && !providers.some(({ state }) => state === "connected"))
-          void this.#closeProviderChoice("connect-provider");
-      }),
-      this.#listQueries.watch("listReaderHolders", [], (rows) => {
-        this.holders = new Map(rows.map((row) => [row.readerId, row]));
-      }),
+    const loadReaders = () =>
       this.#readerQueries
         .watch("listReaders", [], (readers) => {
           const listed = new Set(readers.map(({ id }) => id));
@@ -668,13 +649,20 @@ export class PaymentsScreen extends LitElement {
         })
         .catch(() => {
           attended = false;
+        });
+    await Promise.allSettled([
+      (!failedOnly || this.#listQueries.failing("listPaymentProviders")) &&
+        this.#listQueries.watch("listPaymentProviders", [], (providers) => {
+          this.providers = providers;
+          if (this.choosingProvider && !providers.some(({ state }) => state === "connected"))
+            void this.#closeProviderChoice("connect-provider");
         }),
+      (!failedOnly || this.#listQueries.failing("listReaderHolders")) &&
+        this.#listQueries.watch("listReaderHolders", [], (rows) => {
+          this.holders = new Map(rows.map((row) => [row.readerId, row]));
+        }),
+      readReaders && loadReaders(),
     ]);
-  }
-
-  #showError(code: string | null, fromRead: ListReadFailure = null): void {
-    this.errorKey = code;
-    this.#readErrorShown = fromRead;
   }
 
   /** One reader's failed status marks only that row, never the whole screen. */
@@ -1059,7 +1047,7 @@ export class PaymentsScreen extends LitElement {
     }
     if (this.#addressReader === id) this.#clearReaderAddress();
     this.readers = this.readers?.filter((reader) => reader.id !== id);
-    if (refuse && open && !ours) this.#showError("reader.not_found");
+    if (refuse && open && !ours) this.errorKey = "reader.not_found";
   }
 
   #billOrder(row: StuckBillPaymentRow | StuckBillRefundRow | StuckTenderRefundRow): string {
@@ -1543,7 +1531,7 @@ export class PaymentsScreen extends LitElement {
     >
       <h2 id="bill-recovery-heading">${t("payments.bill.heading")}</h2>
       ${toCheck ? html`<p>${t("payments.bill.intro")}</p>` : nothing}
-      ${this.billResult ? html`<p data-test="bill-action-result" role=${this.billResult.refused ? "alert" : "status"} class=${this.billResult.refused ? "error" : ""}>${this.billResult.text}</p>` : nothing}
+      ${this.billResult?.refused ? formMessage(html`<span data-test="bill-action-result">${this.billResult.text}</span>`) : this.billResult ? html`<p data-test="bill-action-result" role="status">${this.billResult.text}</p>` : nothing}
       ${this.billResult?.permission && this.permissionContinuation ? html`<wt-button variant="secondary" data-test="bill-permission-sign-in" @click=${() => void signInInPlace(this.permissionContinuation!, this.billResult!.permission!)}>${t("permission_sign_in.heading")}</wt-button>` : nothing}
       <wt-button
         variant="secondary"
@@ -2410,20 +2398,20 @@ export class PaymentsScreen extends LitElement {
   }
 
   readonly #readerRefusals = new ListRefusalActions(this, '[data-test="readers-section"]', () => {
-    if (this.errorKey === "payments.linked_reader_missing") this.#showError(null);
+    this.errorKey = null;
   });
 
   #renderReaders(): TemplateResult {
     const readerConnection = isUnreachableReadError(this.readersLoadError?.error);
-    const error =
-      (readerConnection || this.machinesUnreachable) && this.#readErrorShown === "unreachable"
-        ? null
-        : this.errorKey;
-    const missing = error === "payments.linked_reader_missing";
-    const errorText = !missing && error && codeMessage(error);
+    const providers = this.#listQueries.failure("listPaymentProviders");
+    const failed = [providers, this.#listQueries.failure("listReaderHolders")];
+    const refusalRead = failed.find((read) => read && !isUnreachableReadError(read.error));
+    const unreachable =
+      this.machinesUnreachable || failed.some((read) => isUnreachableReadError(read?.error));
+    const error = this.errorKey;
     const needsProvider = this.#needsCardProvider();
     const refusal = this.#readerRefusals.render(
-      missing ? t("payments.linked_reader_missing") : null,
+      error === "payments.linked_reader_missing" ? t(error) : error && codeMessage(error),
       t("action.close"),
       needsProvider ? undefined : "row-refusal",
     );
@@ -2436,11 +2424,23 @@ export class PaymentsScreen extends LitElement {
           : nothing
       }
       ${
-        !readerConnection && this.machinesUnreachable
+        !readerConnection && unreachable
           ? dashboardReadNotice({ code: "connection.failed" }, () => this.#retryReaderReads(true))
           : nothing
       }
-      ${errorText ? html`<p class="error" role="alert">${errorText}</p>` : nothing}
+      ${
+        refusalRead
+          ? dashboardReadNotice(
+              refusalRead.error,
+              readerConnection || unreachable ? undefined : () => this.#load(true),
+              t(
+                refusalRead === providers
+                  ? "payments.providers_load_failed"
+                  : "payments.reader_tills_load_failed",
+              ),
+            )
+          : nothing
+      }
       ${needsProvider ? html`${refusal}${cardProviderNeeded()}` : this.#renderReaderTable(refusal)}
       <dashboard-other-card-machines
         .api=${this.api}

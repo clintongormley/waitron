@@ -22,6 +22,9 @@ export const galicianCardReaders = {
   "payments.reader_col_battery": "Batería",
   "payments.readers_loading": "Comprobando os lectores de tarxetas…",
   "payments.readers_load_failed": "Non se puideron cargar os lectores de tarxetas.",
+  "payments.providers_load_failed":
+    "Non se puideron cargar os provedores de pagamentos con tarxeta.",
+  "payments.reader_tills_load_failed": "Non se puideron cargar os puntos de venda dos lectores.",
   "payments.readers_no_answer": "O servidor non respondeu.",
   "payments.details": "Detalles",
   "payments.edit_named": "Edita {name}",

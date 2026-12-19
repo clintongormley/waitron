@@ -143,7 +143,7 @@ export const printersScreenStyles = css`
   :not(.form-fields) > [data-test="printer-refresh-error"] {
     margin-block-end: var(--wt-space-3);
   }
-  .error {
+  .bluetooth-delete-warning {
     color: var(--wt-color-danger);
     margin-top: var(--wt-space-3);
   }

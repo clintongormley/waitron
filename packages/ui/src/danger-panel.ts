@@ -11,7 +11,7 @@ const titleSize = css`var(--wt-danger-title-size, calc((3 * var(--wt-font-size-m
  * The danger panel's rules for the element matched by `panel`. Its children, in order: an optional
  * `dangerIcon`; the words, either the `[data-danger-title]` line itself or a
  * `[data-danger-words]` box holding it and any further lines; its `wt-button`s, which end the
- * words' line while they fit and otherwise wrap under the words; then any other line, which runs
+ * words' line while they fit and otherwise take the next line; then any other line, which runs
  * under the words at their full width.
  */
 export function dangerPanelStyles(panel: string): CSSResult {
@@ -68,7 +68,7 @@ export function dangerPanelStyles(panel: string): CSSResult {
     }
 
     /* A wrapped button or a further line starts under the words, past the icon and its gap. */
-    ${at}:not([data-floating-refusal]):has(> [data-danger-icon])
+    ${at}:not([data-floating-refusal], [data-first-read-failed]):has(> [data-danger-icon])
       > :not([data-danger-icon], [data-danger-title], [data-danger-words]) {
       margin-inline-start: calc(${iconSize} + ${columnGap});
     }

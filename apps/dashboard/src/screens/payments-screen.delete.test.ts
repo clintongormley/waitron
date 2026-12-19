@@ -116,7 +116,9 @@ const headingOf = (el: PaymentsScreen) =>
   dialogOf(el)!.shadowRoot!.querySelector("wt-modal")!.heading;
 const noticeOf = (el: PaymentsScreen) =>
   q(el, "wt-toast[data-test=reader-deleted-notice]") as HTMLElementTagNameMap["wt-toast"] | null;
-const alertOf = (el: PaymentsScreen) => q(el, "p.error[role=alert]")?.textContent?.trim();
+const alertOf = (el: PaymentsScreen) =>
+  el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-banner"]>("[slot=row-refusal] wt-banner")
+    ?.message;
 
 async function settleTree(root: ShadowRoot | HTMLElement): Promise<void> {
   for (const node of root.querySelectorAll<HTMLElement>("*")) {

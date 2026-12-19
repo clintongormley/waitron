@@ -656,7 +656,9 @@ describe.each(["light", "dark"] as const)("a box asking to join (%s)", (theme) =
     el.shadowRoot!.querySelector<HTMLElement>(`[data-test="join-dismiss-${JOIN}"]`)!.click();
     await flush(el);
     await flush(el);
-    expect(el.shadowRoot!.querySelector('[data-test="join-list-error"]')).not.toBeNull();
+    expect(
+      el.shadowRoot!.querySelector('[data-test="join-requests"] wt-banner[role=alert]'),
+    ).not.toBeNull();
     await expectNoA11yViolations(host);
   });
 });
