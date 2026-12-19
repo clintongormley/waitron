@@ -9115,7 +9115,8 @@ describe("till-app: giving back a bill payment", () => {
       payments: [{ ...cashPaid, left: "0.00", refunds: [refund] }],
     });
     const ticket = { ...invoiceOf("0.00"), payments: [] };
-    const recordSale = vi.fn().mockResolvedValue(ticket);
+    const reply = deferred<typeof ticket>();
+    const recordSale = vi.fn().mockReturnValue(reply.promise);
     const getPartyBills = vi
       .fn()
       .mockResolvedValue([{ ...bill, holdsMoney: true, overpaid: "50.00" }]);
@@ -9150,6 +9151,15 @@ describe("till-app: giving back a bill payment", () => {
     await flush(el);
 
     expect(recordSale).toHaveBeenCalledOnce();
+    expect(order.slot).toBe("drill");
+    const tender = order.shadowRoot!.querySelector("till-tender-pay")!;
+    expect(tender.busy).toBe(true);
+    expect(
+      tender.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-button"]>("wt-button.pay")
+        ?.loading,
+    ).toBe(true);
+    reply.resolve(ticket);
+    await flush(el);
     expect(recordSale.mock.calls[0]!.slice(0, 3)).toEqual([
       [],
       { method: "cash", amount: "0.00" },

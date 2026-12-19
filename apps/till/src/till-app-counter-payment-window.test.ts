@@ -1,3 +1,4 @@
+import { TillNavigation } from "./till-navigation.js";
 import { openDialogs, pageEntry, pressBack, pressForward, settledAt } from "../test/window-back.js";
 import { invoiceScreen, refusalFullInvoice } from "../test/invoice-screen.js";
 import { appRefusal, appText } from "../test/order-refusal.js";
@@ -2130,6 +2131,7 @@ it.each(["ready", "preparing", "returning"] as const)(
 
 const counterItemsPaidScenarios = [
   "cash",
+  "Back without a collect history entry",
   "late card",
   "find a bill",
   "schedule",
@@ -2454,6 +2456,21 @@ it.each(counterItemsPaidScenarios)(
           ]
         : [["Beer", "", money("5.00")]],
     );
+    if (method === "Back without a collect history entry") {
+      const back = vi
+        .spyOn(TillNavigation.prototype, "backFromCounterCollect")
+        .mockImplementationOnce((otherwise) => {
+          otherwise?.();
+          return false;
+        });
+      onTestFinished(() => back.mockRestore());
+      const screen = el.shadowRoot!.querySelector("till-counter-screen")!;
+      const overview = vi.spyOn(screen, "returnToOverview");
+      paidScreen()!.back!();
+      await expect.poll(() => overview.mock.calls.length).toBe(1);
+      expect(paidScreen()).toBeUndefined();
+      return;
+    }
     if (method === "another till sends") {
       roundSent = true;
       await vi.advanceTimersByTimeAsync(15_000);
