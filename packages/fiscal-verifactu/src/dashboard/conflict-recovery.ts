@@ -2,6 +2,7 @@ import { LitElement, css, html, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import {
   baseStyles,
+  fieldFeedbackStyles,
   pageTitleStyles,
   focusFirstInvalid,
   draftScopeFor,
@@ -43,6 +44,7 @@ import { loadRecoveryPackReader } from "@waitron/recovery-pack/src/load-pack-rea
 export class ConflictRecovery extends LitElement {
   static override styles = [
     baseStyles,
+    fieldFeedbackStyles,
     pageTitleStyles,
     checkVenueStyles,
     css`
@@ -74,9 +76,6 @@ export class ConflictRecovery extends LitElement {
         padding: var(--wt-space-4);
         border: 1px solid var(--wt-color-border);
         border-radius: var(--wt-radius-md);
-      }
-      .error {
-        color: var(--wt-color-danger);
       }
     `,
   ];
@@ -432,6 +431,7 @@ export class ConflictRecovery extends LitElement {
     const invalid = this.attempted && !this.key;
     const keyWords: MasterKeyInputCopy = MASTER_KEY_FIELD_WORDS[this.locale];
     const isolationInvalid = this.isolationAttempted && (!this.offline || !this.noParallel);
+    const confirmation = isolationInvalid ? this.t("conflict_recovery.confirm") : "";
     return html`<main>
         <h1>${this.t("conflict_recovery.title")}</h1>
         <p>${this.t("conflict_recovery.preserved")}</p>
@@ -465,6 +465,8 @@ export class ConflictRecovery extends LitElement {
                           name="oldMachineOffline"
                           .label=${this.t("conflict_recovery.offline")}
                           .checked=${this.offline}
+                          .description=${this.offline ? "" : confirmation}
+                          aria-invalid=${isolationInvalid && !this.offline ? "true" : nothing}
                           .disabled=${this.busy || this.selection !== null || this.uncertain || this.restart}
                           @wt-change=${(e: CustomEvent<{ checked: boolean }>) => {
                             this.offline = e.detail.checked;
@@ -474,12 +476,14 @@ export class ConflictRecovery extends LitElement {
                           name="noParallelRecovery"
                           .label=${this.t("conflict_recovery.parallel")}
                           .checked=${this.noParallel}
+                          .description=${this.noParallel ? "" : confirmation}
+                          aria-invalid=${isolationInvalid && !this.noParallel ? "true" : nothing}
                           .disabled=${this.busy || this.selection !== null || this.uncertain || this.restart}
                           @wt-change=${(e: CustomEvent<{ checked: boolean }>) => {
                             this.noParallel = e.detail.checked;
                           }}
                         ></wt-switch>
-                        ${isolationInvalid ? html`<p class="error">${this.t("conflict_recovery.confirm")}</p>` : nothing}
+                        ${isolationInvalid ? html`<p class="error">${confirmation}</p>` : nothing}
                       </section>`
                     : nothing
                 }

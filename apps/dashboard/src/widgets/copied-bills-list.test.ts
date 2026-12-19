@@ -262,6 +262,8 @@ it("downloads the spreadsheet, shows it is working, and says what failed when it
   const button = el.shadowRoot!.querySelector<WtButton>("[data-test=download]")!;
   await userEvent.click(button);
   await vi.waitFor(() => expect(alert()?.textContent?.trim()).toBe(codeMessage("report.failed")));
+  expect(button.parentElement!.previousElementSibling).toBe(alert());
+  expect(alert()!.classList.contains("form-message")).toBe(true);
   expect(button.loading).toBe(false);
   await userEvent.click(button);
   await vi.waitFor(() => expect(button.loading).toBe(true));

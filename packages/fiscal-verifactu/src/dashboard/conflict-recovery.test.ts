@@ -445,7 +445,11 @@ it("requires both isolation answers, compares clocks and switches only on explic
   await inspect(screen);
   await click(screen, "compare");
   expect(calls).toHaveLength(1);
+  const switches = [...screen.shadowRoot!.querySelectorAll("wt-switch")];
+  const message = screen.shadowRoot!.querySelector(".error")!.textContent;
+  expect(switches.map((control) => control.description)).toEqual([message, message]);
   await confirm(screen, "oldMachineOffline");
+  expect(switches.map((control) => control.description)).toEqual(["", message]);
   await click(screen, "compare");
   expect(calls).toHaveLength(1);
   await confirm(screen, "noParallelRecovery");

@@ -14,6 +14,8 @@ import {
   ChangeObserver,
   saveFile,
   baseStyles,
+  formMessage,
+  formMessageStyles,
   FormFeedback,
   focusFirstInvalid,
   draftScopeFor,
@@ -58,6 +60,7 @@ export class InvoiceCustomerDialog extends LitElement {
   }
   static override styles = [
     baseStyles,
+    formMessageStyles,
     css`
       :host {
         display: contents;
@@ -73,9 +76,9 @@ export class InvoiceCustomerDialog extends LitElement {
         overflow-wrap: anywhere;
       }
       .refusal {
-        display: flex;
-        flex-wrap: wrap;
-        align-items: center;
+        display: grid;
+        justify-items: start;
+        --wt-form-message-margin: 0;
         gap: var(--wt-space-3);
       }
     `,
@@ -300,21 +303,6 @@ export class InvoiceCustomerDialog extends LitElement {
       : nothing;
   }
 
-  /** Find's refusal names no field the form shows, so its sentence is the bottom message and only
-   * the sign-in it offers stays here. Download acts on the results, so its refusal sits under them. */
-  #renderRefusal() {
-    const refusal = this.refusal;
-    if (refusal === null) return nothing;
-    if (refusal.action === "find")
-      return refusal.code === "authorization.not_permitted"
-        ? html`<div class="refusal">${this.#renderSignIn(refusal)}</div>`
-        : nothing;
-    return html`<div class="refusal" role="alert" data-test="refusal">
-      <p data-test="refusal-text">${this.#refusalText(refusal)}</p>
-      ${this.#renderSignIn(refusal)}
-    </div>`;
-  }
-
   #columns(): DataTableColumn<FoundInvoice>[] {
     return [
       { key: "invoice", label: t("invoice_customer.col.invoice"), cell: (row) => row.invoice },
@@ -358,6 +346,13 @@ export class InvoiceCustomerDialog extends LitElement {
         }
         .rowClickLabel=${(row: FoundInvoice) => fill("tax_office.open_label", { number: row.invoice })}
       ></wt-data-table>
+      ${
+        this.refusal?.action === "download"
+          ? html`<div class="refusal" data-test="refusal">
+              ${formMessage(this.#refusalText(this.refusal))} ${this.#renderSignIn(this.refusal)}
+            </div>`
+          : nothing
+      }
       <div>
         <wt-button
           variant="primary"
@@ -433,7 +428,8 @@ export class InvoiceCustomerDialog extends LitElement {
                 error: fieldError,
                 change: (field, event) => this.#edit(field, event),
               })}
-              ${this.#renderFound()} ${this.#renderRefusal()}
+              ${this.#renderFound()}
+              ${this.refusal?.action === "find" ? this.#renderSignIn(this.refusal) : nothing}
             </div>`
           : nothing
       }

@@ -2,7 +2,13 @@ import { formatMoney, formatRecentMinute } from "@waitron/shared";
 import { LitElement, css, html, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import { formatVenueZone, isUnreachableReadError } from "@waitron/dashboard-kit";
-import { baseStyles, saveFile, type DataTableColumn } from "@waitron/ui";
+import {
+  baseStyles,
+  formMessage,
+  formMessageStyles,
+  saveFile,
+  type DataTableColumn,
+} from "@waitron/ui";
 import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-data-table.js";
 import "@waitron/ui/src/components/wt-lozenge.js";
@@ -18,6 +24,7 @@ const money = (value: string) => formatMoney(value, currentLocale());
 export class CopiedBillsList extends LitElement {
   static override styles = [
     baseStyles,
+    formMessageStyles,
     css`
       :host {
         display: block;
@@ -36,9 +43,6 @@ export class CopiedBillsList extends LitElement {
         flex-wrap: wrap;
         gap: var(--wt-space-3);
         margin-bottom: var(--wt-space-4);
-      }
-      .refusal {
-        color: var(--wt-color-danger);
       }
       wt-data-table::part(value),
       wt-data-table::part(mark) {
@@ -210,6 +214,7 @@ export class CopiedBillsList extends LitElement {
       <p>
         ${this.timeZone ? fill("handover_intervals.zone", { zone: formatVenueZone(this.timeZone) }) : ""}
       </p>
+      ${this.downloadError === null ? nothing : formMessage(codeMessage(this.downloadError))}
       <div class="controls">
         <wt-button .disabled=${this.loading} @click=${() => void this.#load()}
           >${t("copied_bills.refresh")}</wt-button
@@ -224,11 +229,6 @@ export class CopiedBillsList extends LitElement {
             : nothing
         }
       </div>
-      ${
-        this.downloadError === null
-          ? nothing
-          : html`<p class="refusal" role="alert">${codeMessage(this.downloadError)}</p>`
-      }
       ${
         shownByPage && !this.hasRows && !this.loading
           ? nothing

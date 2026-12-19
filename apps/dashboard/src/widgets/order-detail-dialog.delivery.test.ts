@@ -129,6 +129,8 @@ async function handled(el: OrderDetailDialog, request: Promise<unknown>): Promis
 
 const find = (el: OrderDetailDialog, test: string) =>
   el.shadowRoot!.querySelector<HTMLElement>(`[data-test=${test}]`);
+const deliveryRefusal = (el: OrderDetailDialog) =>
+  el.shadowRoot!.querySelector("wt-dialog")!.shadowRoot!.querySelector(".footer > [data-error]");
 const text = (el: OrderDetailDialog, test: string) =>
   find(el, test)?.textContent?.replace(/\s+/g, " ").trim();
 const footerButtons = (el: OrderDetailDialog) =>
@@ -744,18 +746,22 @@ describe("Print invoice and Download PDF", () => {
     });
     const el = await open(api);
     find(el, "download-pdf")!.click();
-    await vi.waitFor(() => expect(find(el, "delivery-refused")).not.toBeNull());
+    await vi.waitFor(() => expect(deliveryRefusal(el)).not.toBeNull());
     api.background.getOrder.mockRejectedValue({ code: "connection.failed" });
     api.liveData.refresh();
     await vi.waitFor(() => expect(text(el, "read-failed")).toBe(codeMessage("connection.failed")));
-    expect(text(el, "delivery-refused")).toBe(codeMessage("authorization.not_permitted"));
+    expect(deliveryRefusal(el)?.textContent?.trim()).toBe(
+      codeMessage("authorization.not_permitted"),
+    );
     api.background.getOrder.mockResolvedValue(offered());
     api.liveData.refresh();
     await vi.waitFor(() => expect(find(el, "read-failed")).toBeNull());
-    expect(text(el, "delivery-refused")).toBe(codeMessage("authorization.not_permitted"));
+    expect(deliveryRefusal(el)?.textContent?.trim()).toBe(
+      codeMessage("authorization.not_permitted"),
+    );
     api.downloadOrderInvoicePdf.mockResolvedValue(new Blob(["%PDF"]));
     find(el, "download-pdf")!.click();
-    await vi.waitFor(() => expect(find(el, "delivery-refused")).toBeNull());
+    await vi.waitFor(() => expect(deliveryRefusal(el)).toBeNull());
   });
 
   it("forgets a refused action when another bill opens", async () => {
@@ -765,11 +771,11 @@ describe("Print invoice and Download PDF", () => {
     });
     const el = await open(api);
     find(el, "download-pdf")!.click();
-    await vi.waitFor(() => expect(find(el, "delivery-refused")).not.toBeNull());
+    await vi.waitFor(() => expect(deliveryRefusal(el)).not.toBeNull());
     el.orderId = "bill-2";
     await vi.waitFor(() => expect(api.background.getOrder).toHaveBeenCalledWith("bill-2"));
     await vi.waitFor(() => expect(find(el, "delivery-status")).not.toBeNull());
-    expect(find(el, "delivery-refused")).toBeNull();
+    expect(deliveryRefusal(el)).toBeNull();
   });
 
   it("keeps Download PDF busy only for the bill it was pressed for", async () => {
@@ -796,10 +802,12 @@ describe("Print invoice and Download PDF", () => {
     refusals.get("bill-1")!({ code: "authorization.not_permitted" });
     await handled(el, requests.get("bill-1")!);
     expect(find(el, "download-pdf")!.hasAttribute("loading")).toBe(true);
-    expect(find(el, "delivery-refused")).toBeNull();
+    expect(deliveryRefusal(el)).toBeNull();
     refusals.get("bill-2")!({ code: "authorization.not_permitted" });
     await vi.waitFor(() => expect(find(el, "download-pdf")?.hasAttribute("loading")).toBe(false));
-    expect(text(el, "delivery-refused")).toBe(codeMessage("authorization.not_permitted"));
+    expect(deliveryRefusal(el)?.textContent?.trim()).toBe(
+      codeMessage("authorization.not_permitted"),
+    );
   });
 
   it("saves the downloaded PDF under the invoice's series and number", async () => {
@@ -863,7 +871,7 @@ describe("Print invoice and Download PDF", () => {
     refuse({ code: "authorization.not_permitted" });
     await handled(el, request);
     expect(find(el, "download-pdf")!.hasAttribute("loading")).toBe(false);
-    expect(find(el, "delivery-refused")).toBeNull();
+    expect(deliveryRefusal(el)).toBeNull();
   });
 
   it("says why a download was refused and keeps the dialog", async () => {
@@ -875,7 +883,9 @@ describe("Print invoice and Download PDF", () => {
     const el = await open(api);
     find(el, "download-pdf")!.click();
     await vi.waitFor(() =>
-      expect(text(el, "delivery-refused")).toBe(codeMessage("authorization.not_permitted")),
+      expect(deliveryRefusal(el)?.textContent?.trim()).toBe(
+        codeMessage("authorization.not_permitted"),
+      ),
     );
     expect(click).not.toHaveBeenCalled();
     expect(el.shadowRoot!.querySelector("wt-dialog")!.open).toBe(true);
@@ -1158,13 +1168,14 @@ describe("sending the invoice by email", () => {
     const el = await open(api);
     find(el, "email-again")!.click();
     await vi.waitFor(() =>
-      expect(text(el, "delivery-refused")).toBe(codeMessage("invoice_delivery.email_unavailable")),
+      expect(deliveryRefusal(el)?.textContent?.trim()).toBe(
+        codeMessage("invoice_delivery.email_unavailable"),
+      ),
     );
     expect(find(el, "read-failed")).toBeNull();
-    const body = [...el.shadowRoot!.querySelector("wt-dialog")!.children].filter(
-      (child) => child.getAttribute("slot") !== "footer",
+    expect(deliveryRefusal(el)!.getBoundingClientRect().bottom).toBeLessThanOrEqual(
+      find(el, "email-again")!.getBoundingClientRect().top,
     );
-    expect(body.at(-1)).toBe(find(el, "delivery-refused"));
   });
 
   it("drops a Send the email again refusal that arrives after another bill opened", async () => {
@@ -1184,7 +1195,7 @@ describe("sending the invoice by email", () => {
     await vi.waitFor(() => expect(find(el, "delivery-status")).not.toBeNull());
     refuse({ code: "invoice_delivery.active" });
     await handled(el, request);
-    expect(find(el, "delivery-refused")).toBeNull();
+    expect(deliveryRefusal(el)).toBeNull();
   });
 });
 
@@ -1400,14 +1411,14 @@ describe("accessibility", () => {
           }
           if (flags?.refused) {
             find(el, "download-pdf")!.click();
-            await vi.waitFor(() => expect(find(el, "delivery-refused")).not.toBeNull());
+            await vi.waitFor(() => expect(deliveryRefusal(el)).not.toBeNull());
             api.background.getOrder.mockRejectedValue({ code: "connection.failed" });
             api.liveData.refresh();
             await vi.waitFor(() => expect(find(el, "read-failed")).not.toBeNull());
           }
           if (flags?.emailRefused) {
             find(el, "email-again")!.click();
-            await vi.waitFor(() => expect(find(el, "delivery-refused")).not.toBeNull());
+            await vi.waitFor(() => expect(deliveryRefusal(el)).not.toBeNull());
           }
           await expectNoA11yViolations(host);
         });

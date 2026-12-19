@@ -1,4 +1,3 @@
-import { ListRefusalActions } from "@waitron/ui";
 import {
   photoHref,
   imagePath,
@@ -34,6 +33,8 @@ import {
   itemEditLink,
   rowActionTail,
   baseStyles,
+  fieldFeedbackStyles,
+  ListRefusalActions,
   ChangeObserver,
   pageTitleStyles,
   bottomMessage,
@@ -118,8 +119,9 @@ const PHOTO_TYPES = "image/jpeg,image/png,image/webp";
 @customElement("dashboard-image-library")
 export class ImageLibrary extends LitElement {
   static override styles = [
-    ListRefusalActions.styles,
     baseStyles,
+    fieldFeedbackStyles,
+    ListRefusalActions.styles,
     pageTitleStyles,
     imageLibraryStyles,
     imageReadFeedbackStyles,
@@ -366,6 +368,9 @@ export class ImageLibrary extends LitElement {
   @state() private reloadFailure: string | null = null;
   @state() private deletion: { image: LibraryImage; uses: ImageUsage[] } | null = null;
   @state() private deleteError = false;
+  readonly #deleteRefusal = new ListRefusalActions(this, ".grid", () => {
+    this.deleteError = false;
+  });
   @state() private photoDeleted = false;
   @state() private viewing: {
     image: LibraryImage;
@@ -1393,7 +1398,6 @@ export class ImageLibrary extends LitElement {
       ${this.dragCount !== null ? html`<div class="drop-overlay" data-test="drop-overlay" role="status"><span>${this.dragCount ? t(this.dragCount === 1 ? "image.drop_count_one" : "image.drop_count").replace("{count}", String(this.dragCount)) : t("image.drop_unknown")}</span></div>` : nothing}
       ${this.photoError ? imageReadFailure(this.photoError.error, t("image.photo_load_error"), () => this.#restorePhoto()) : nothing}
       ${this.loadError && !this.#bothOffline() ? imageReadFailure(this.loadError.error, t("image.load_error"), () => this.#load()) : nothing}
-      ${this.deleteError && this.deletion === null ? html`<p role="alert" class="error">${t("image.delete_error")}</p>` : nothing}
       <div class="photo-status" role="status" data-test="photo-status">
         ${
           this.photoDeleted
@@ -1409,6 +1413,7 @@ export class ImageLibrary extends LitElement {
       </div>
       <div class="page-tools">${this.picker ? nothing : this.#photoCount()}${this.#pager()}</div>
       ${this.#refusalActions.render(this.photoRefusal, t("image.close"))}
+      ${this.#deleteRefusal.render(this.deleteError && this.deletion === null ? t("image.delete_error") : null, t("image.close"))}
       <div class=${this.picker ? "grid" : "grid library-grid"}>
         ${images.map((image) => {
           const name = this.#text(image.names);

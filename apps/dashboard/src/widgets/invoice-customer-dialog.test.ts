@@ -110,9 +110,9 @@ async function pressDownload(el: InvoiceCustomerDialog): Promise<void> {
 const preparing = (el: InvoiceCustomerDialog) =>
   el.shadowRoot!.querySelector<HTMLElement>("[role=status][data-test=preparing]");
 const refusal = (el: InvoiceCustomerDialog) =>
-  el.shadowRoot!.querySelector<HTMLElement>("[role=alert][data-test=refusal]");
+  el.shadowRoot!.querySelector<HTMLElement>("[data-test=refusal]");
 const refusalText = (el: InvoiceCustomerDialog) =>
-  refusal(el)?.querySelector("[data-test=refusal-text]")?.textContent?.trim();
+  refusal(el)?.querySelector(".form-message[role=alert]")?.textContent?.trim();
 
 async function searched(el: InvoiceCustomerDialog): Promise<void> {
   await type(el, "es 12345678z");
@@ -467,8 +467,9 @@ describe.each([
     await searched(el);
     await pressDownload(el);
     await expect.poll(() => refusalText(el)).toBe(words["invoice_customer.not_permitted"]);
+    expect(downloadButton(el)!.parentElement!.previousElementSibling).toBe(refusal(el));
     const sentence = refusal(el)!
-      .querySelector("[data-test=refusal-text]")!
+      .querySelector(".form-message[role=alert]")!
       .getBoundingClientRect();
     const button = refusal(el)!.querySelector("[data-test=admin-sign-in]")!.getBoundingClientRect();
     const across = Math.max(button.left - sentence.right, sentence.left - button.right);

@@ -11,6 +11,8 @@ import { customElement, property, state } from "lit/decorators.js";
 import {
   saveFile,
   baseStyles,
+  formMessage,
+  formMessageStyles,
   ChangeObserver,
   DialogEntryHistory,
   ListRefusalActions,
@@ -463,6 +465,7 @@ function warnings({ replyMismatches, recordWarnings, total }: FilingWarnings): T
 export class FiscalFilingScreen extends LitElement {
   static override styles = [
     baseStyles,
+    formMessageStyles,
     pageTitleStyles,
     firstReadNoticeStyles,
     emptyReadMessageStyles,
@@ -501,12 +504,8 @@ export class FiscalFilingScreen extends LitElement {
         align-items: center;
         gap: var(--wt-space-2) var(--wt-space-3);
       }
-      .error,
       .changed {
         margin-top: var(--wt-space-2);
-      }
-      .error {
-        color: var(--wt-color-danger);
       }
       .box {
         display: grid;
@@ -1361,6 +1360,7 @@ export class FiscalFilingScreen extends LitElement {
     return html`<h1>${t("fiscal_filing.title")}</h1>
       <p class="intro">${t("fiscal_filing.intro")}</p>
       ${failure ? firstReadNotice(failure.unreachable ? "unreachable" : { failed: failure.message }, readStateCopy(currentLocale()), () => this.#read(), true, this.loading) : nothing}
+      ${formMessage(this.exportError)}
       <div class="actions" data-state=${state}>
         ${
           overview === null
@@ -1385,11 +1385,6 @@ export class FiscalFilingScreen extends LitElement {
           >${t("fiscal_filing.export")}</wt-button
         >
       </div>
-      ${
-        this.exportError === ""
-          ? nothing
-          : html`<p class="error" role="alert" data-test="export-error">${this.exportError}</p>`
-      }
       ${
         this.caseChanged
           ? html`<p class="changed" role="status" data-test="case-changed">

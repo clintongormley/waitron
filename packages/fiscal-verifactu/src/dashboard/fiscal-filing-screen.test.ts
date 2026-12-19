@@ -6,6 +6,7 @@ import { rowBlankSpot } from "@waitron/ui/src/test-helpers.js";
 import { userEvent } from "vitest/browser";
 import {
   currentLocale,
+  registerCodeMessages,
   setLocale,
   type DashboardPermissionContinuation,
   type DashboardRequest,
@@ -1125,6 +1126,25 @@ describe("vf-fiscal-filing-screen", () => {
     );
     const { screen } = await mount(vi.fn(async () => overview({ cases, totalCases: 201 })));
     expect(text(screen, "[data-test=bounded]")).toBe("The newest 200 of 201");
+  });
+
+  it("keeps a refused export above its buttons through a refresh", async () => {
+    const permission = "You don't have permission to do that.";
+    registerCodeMessages({ "authorization.not_permitted": { en: permission, es: permission } });
+    const request = vi.fn().mockResolvedValue(overview());
+    const { screen } = await mount(request);
+    request.mockRejectedValueOnce(refusal("authorization.not_permitted"));
+    const download = button(screen, "export");
+    download.click();
+    const line = () => download.parentElement!.previousElementSibling;
+    await vi.waitFor(() => expect(line()?.classList.contains("form-message")).toBe(true));
+    const refreshed = overview({ readAt: "2026-11-10T10:30:00.000Z" });
+    request.mockResolvedValueOnce(refreshed);
+    button(screen, "refresh").click();
+    await vi.waitFor(() =>
+      expect(text(screen, "[data-test=read-at]")).toContain(minute(refreshed.readAt)),
+    );
+    expect(line()?.textContent?.trim()).toBe(permission);
   });
 
   it("exports every open case, read again, as one file of that answer", async () => {

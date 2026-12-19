@@ -1672,6 +1672,9 @@ it("clears an earlier download refusal when the month is asked for again", async
 
   await userEvent.click(monthButton(el));
   await vi.waitFor(() => expect(actionError(el)).toBeDefined());
+  expect(
+    el.shadowRoot!.querySelector("[data-test=action-error] .form-message")?.textContent?.trim(),
+  ).toBe(actionError(el));
 
   await userEvent.click(monthButton(el));
   await vi.waitFor(() => expect(lineText(el)).toBe(preparing("March 2026")));

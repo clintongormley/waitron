@@ -8,6 +8,8 @@ import {
   ListRefusalActions,
   UrlStateController,
   baseStyles,
+  formMessage,
+  formMessageStyles,
   belongsToComposition,
   navigationGuardFor,
   pageTitleStyles,
@@ -119,6 +121,7 @@ export class TaxOfficeScreen extends LitElement {
 
   static override styles = [
     baseStyles,
+    formMessageStyles,
     pageTitleStyles,
     titleRowStyles,
     tableFilterSectionStyles,
@@ -141,10 +144,9 @@ export class TaxOfficeScreen extends LitElement {
         gap: var(--wt-space-3);
         margin: 0 0 var(--wt-space-3);
       }
-      .notice p {
+      .month-file p {
         margin: 0;
       }
-      .action-error,
       .month-file.failed p {
         color: var(--wt-color-danger);
       }
@@ -893,9 +895,7 @@ export class TaxOfficeScreen extends LitElement {
         this.actionRefusal === null
           ? nothing
           : html`<div class="notice">
-              <p class="action-error" role="alert" data-test="action-error">
-                ${this.actionRefusal.message}
-              </p>
+              <div data-test="action-error">${formMessage(this.actionRefusal.message)}</div>
               ${this.actionRefusal.code === "tax_office.space_low" ? this.#spaceNextStep() : nothing}
             </div>`
       }

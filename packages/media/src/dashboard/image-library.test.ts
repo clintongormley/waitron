@@ -1323,9 +1323,11 @@ it("reports a failed usage lookup instead of opening the delete confirmation", a
   await mount(client);
   click("[data-test=delete-one]");
   await vi.waitFor(() =>
-    expect(el.shadowRoot!.querySelector("[role=alert]")!.textContent).toBe(
-      "The image could not be deleted.",
-    ),
+    expect(
+      el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-banner"]>(
+        '.page-tools + .list-refusal wt-banner[variant="floating-dismissible"]',
+      )?.message,
+    ).toBe("The image could not be deleted."),
   );
   expect(el.shadowRoot!.querySelector("wt-modal")).toBeNull();
   expect(client.deleteImage).not.toHaveBeenCalled();

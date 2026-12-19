@@ -604,11 +604,10 @@ export class OrderDetailDialog extends LitElement {
                     : nothing
                 }
                 ${detail.deliveries ? this.#renderDeliveries(detail.deliveries, detail.invoicePdfDownloads) : nothing}
-                ${this.refusal === null ? nothing : html`<p role="alert" data-test="delivery-refused">${this.refusal}</p>`}
               `
             : nothing
         }
-        <wt-form-actions slot="footer">
+        <wt-form-actions slot="footer" .error=${this.refusal ?? ""}>
           <wt-button
             slot="cancel"
             variant="secondary"
