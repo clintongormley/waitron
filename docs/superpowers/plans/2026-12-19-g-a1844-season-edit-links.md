@@ -34,8 +34,7 @@ Open **Edit name, colour and dates** in another tab to edit that season over the
 **Red** · Write these tests and run the first two commands below. Expect a button,
 no address change and no dialog or notice on direct entry.
 
-1. `season-chips.test.ts` · “Edit leaves Ctrl-click native and opens once on Enter”.
-   Check one named anchor, native default, no `season-edit` on Ctrl-click and trigger focus.
+1. `season-chips.test.ts` · Check the named Edit link, its address, one activation and trigger focus.
 2. `opening-hours-screen.painter.test.ts:374` · “Edit pushes once and Save restores Year”.
    Check one push to Spring’s link with `pushedPaths()`. Keep PUT, refresh and focus checks.
    Add “A fresh Edit link closes to Month in Bar”. Remount Calendar at Spring’s `withBar()` link
@@ -44,11 +43,18 @@ no address change and no dialog or notice on direct entry.
    “Missing and read-only links stay on Month” checks each notice, clean URL and no editor.
    Check Set hours and its decoded return address stay free of the Edit suffix.
    Cover direct entry on plain Calendar, lost edit rights and a stray suffix on Set hours.
-   In `opening-hours-screen.week.test.ts` open the link fresh over Week and keep the week on close.
-3. `apps/dashboard/src/dashboard-app.search-modules.test.ts:534` · Extend “the real shell
+3. In `opening-hours-screen.week.test.ts` open the link fresh over Week and keep the week on close.
+4. `apps/dashboard/src/dashboard-app.search-modules.test.ts:534` · Change “the real shell
    protects the Calendar season draft”. **Keep editing** retains text and Edit address.
    **Discard** on Back closes to Calendar. Check Forward reopens a clean editor.
    Two Backs then reach Periods or the original `/opening-hours`. Sidebar discard goes straight to Periods.
+
+5. `season-chips.a11y.test.ts` checks the menu’s accessibility.
+6. `seasons-window.unsaved.test.ts` checks draft protection.
+
+List checks 2 and 4 separately in the PR’s **Changed test checks** and progress log.
+Keep modified and middle clicks in `item-edit-link` and `app-links`, and Back or replace
+in `item-address` and `dialog-entry-history`. Calendar checks the wiring.
 
 **Green** · In `season-chips.ts` give only **Edit name, colour and dates** an `editHref(id)`
 and `itemEditLink` with Lit content (no icon). Keep `season-edit`. Supply URLs in both
