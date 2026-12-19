@@ -220,11 +220,7 @@ it("counts only zones in a counter list's paging dots, never the kitchen or To c
     },
     counterList: true,
   });
-  const rows = bar.querySelectorAll("[data-floor-kitchen-row] wt-menu-row");
-  expect(getComputedStyle(rows[1]!.querySelector(".floor-zone-mark")!).fontSize).toBe("12px");
-  expect([...rows].map((row) => row.getAttribute("label"))).toEqual(
-    kitchen.map(({ label }) => label),
-  );
+  expect(bar.querySelector("[data-floor-kitchen-row]")).toBeNull();
   const controls = bar.closest(".floor-controls")!;
   expect(controls.querySelectorAll("[data-zone-dot]")).toHaveLength(4);
 });

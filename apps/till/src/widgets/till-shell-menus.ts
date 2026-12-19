@@ -18,13 +18,7 @@ import { canPressBuzz } from "../press-buzz.js";
 import { pressBuzzOn, setPressBuzz } from "../press-buzz-choice.js";
 import { reportAvailable } from "../problem-report.js";
 import type { TillClockAction } from "../state/clocking.js";
-import {
-  floorWorkRows,
-  floorHoursRows,
-  floorMoreRow,
-  floorMoreSheet,
-  floorTransferRow,
-} from "./floor-bar.js";
+import { floorHoursRows, floorMoreRow, floorMoreSheet, floorTransferRow } from "./floor-bar.js";
 import { floorOperatorLine, floorShiftActions } from "./floor-clock-controls.js";
 import { floorMoreLayers } from "./floor-menu-layers.js";
 import { screenMenuIcon } from "./screen-menu-icon.js";
@@ -221,18 +215,6 @@ export function floorMenu(
     shell.clockAvailable && shell.clockState?.state === "on_break",
     floorMoreLayers({
       layout: actions?.layout,
-      work:
-        floor === undefined
-          ? nothing
-          : floorWorkRows(
-              shell.floorKitchenRows,
-              (stationId) =>
-                emit(stationId === undefined ? "show-expo" : "show-station", {
-                  stationId,
-                  fromFloorMore: true,
-                }),
-              actions?.collection,
-            ),
       managerPin: shell.managerPin && managerPinLayer(shell.managerPin, shell.chooseManagerPin),
       account: shell.operatorName
         ? {

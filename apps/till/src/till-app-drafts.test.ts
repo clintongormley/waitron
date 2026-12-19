@@ -5,7 +5,7 @@ import { BUILD_CHANGED_EVENT } from "@waitron/diagnostics";
 import { type WtInput } from "@waitron/ui";
 import { commands, page, userEvent } from "vitest/browser";
 import {
-  openTillMore,
+  openAllZones,
   cleanupWidgets,
   expectNoA11yViolations,
   floorPartyBills,
@@ -1261,7 +1261,7 @@ describe("till-app: a table's draft is kept on the server", () => {
     async (press) => {
       try {
         const el = await wideFloorWithUnsentSecondBill(true, readyAtBar);
-        await openTillMore(shell(el));
+        await openAllZones(shell(el));
         await page.getByRole("button", { name: /^Bar Collect/ }).click();
         await flush(el);
 

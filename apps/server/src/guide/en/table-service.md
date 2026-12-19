@@ -858,7 +858,7 @@ Send or remove the unsent dishes before taking the next payment.
 
 Tap a table on **Map**, or its row among the room's jobs that shows **Not sent**,
 to reopen your unsent dishes. When the table shows **Not sent**, its row under **To collect** opens them
-too, among the jobs or after you choose its station under **To collect** in **More**. On a narrow screen, open **List** to see the jobs.
+too, among the jobs or after you choose its station under **Kitchen** in **All zones**. On a narrow screen, open **List** to see the jobs.
 
 If the table is in another room, choose that room in **Tables**. On the map, a pencil in the
 corner marks a table with unsent dishes. Tables pushed together share one pencil.
@@ -1365,7 +1365,8 @@ On **Tables**, check which tables have food ready. A room shows only its own
 jobs, so open the zone menu to check the others: a green dot beside a room's name means food is
 ready there. Tap the room to open it.
 
-To see ready dishes across rooms, choose a prep station in **More**. Each row names the table and shows how long its
+To see ready dishes across rooms, open **All zones** and choose a station under **Kitchen**.
+If you see two choices, tap **To collect**. Each row names the table and shows how long its
 food has waited. The wait turns amber at the station's
 [**Ready warning** time](kitchen-service.md#service-lifetime). Tap the row to open the table.
 

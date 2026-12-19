@@ -102,8 +102,6 @@ export const floorMenuLayerStyles = css`
     padding: 0;
     border-block-end-width: 0;
   }
-  [data-floor-kitchen-row] wt-menu-row::part(trailing),
-  [data-floor-collection-station] wt-menu-row::part(trailing),
   [data-floor-waiting] wt-menu-row::part(trailing) {
     order: 1;
   }
@@ -274,7 +272,6 @@ export function floorMoreLayers(options: {
   operator: TemplateResult;
   managerPin?: FloorMenuLayer;
   layout?: FloorMenuLayer;
-  work: Row;
   findBill: Row;
   cash: Row;
   transfer: Row;
@@ -329,7 +326,7 @@ export function floorMoreLayers(options: {
       }
       ${options.approvals === undefined ? html`<div data-floor-waiting>${approval}</div>` : nothing}
       ${options.findBill} ${options.cash === nothing ? nothing : link(cash)}
-      ${options.incoming > 0 ? nothing : options.transfer} ${options.work}
+      ${options.incoming > 0 ? nothing : options.transfer}
       ${options.layout ? link(options.layout) : nothing}
       ${options.managerPin ? link(options.managerPin) : nothing} ${link(phone)}
       ${

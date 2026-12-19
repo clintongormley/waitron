@@ -146,8 +146,8 @@ still needs serving. **Serve all** in a fired heading marks the dishes under it 
 
 Use each station’s ready chip on **Tables** to choose what to collect there. A weighed or measured
 serving shows **1**, and three whole portions show **3**.
-To see one station’s dishes across your table zones, open **More** on **Tables** and choose
-the station under **To collect**. The longest waits appear first. Tap **Collected** to mark the fully
+To see one station’s dishes across your table zones, open **All zones** from the zone menu.
+Under **Kitchen**, tap the station. If you see two choices, tap **To collect**. The longest waits appear first. Tap **Collected** to mark the fully
 ready dishes on that row as served. If a dish has parts at two stations, it is ready to collect
 once both parts are ready, and **Collected** marks the whole dish served. Tap the row to open the
 table’s order. The Floor list’s **Collected** button covers all fully ready dishes at the table.
@@ -189,13 +189,13 @@ check its **Changes after sending** rule.
 
 ## Work the station screen {#kitchen-screen}
 
-On **Tables** or **Counter**, tap **More**. Under **Kitchen screens**, choose your
-station. Its name appears at the top. Tap another station above the board to switch, or use the
-back button to return to the same zone. Swipe a row with a faded edge sideways to see more stations
+Choose **All zones** from the zone menu and tap your station under **Kitchen**.
+If you see two choices, tap **Kitchen screens**. Its name appears at the top. Tap another station above the board to switch, or use the
+back button to return to **All zones**. Swipe a row with a faded edge sideways to see more stations
 or columns. With a keyboard, use the arrows to find the station and
 press Enter or Space to open it.
 
-When a station has dishes waiting or being prepared, **More** shows how many are **cooking**.
+When a station has dishes waiting or being prepared, **Kitchen** shows how many are **cooking**.
 
 The station screen shows a card for each group of dishes a table sent, and one for each counter
 order. Look for the table’s short name or **Counter** at the top. The order number is below it.
@@ -297,11 +297,10 @@ switch applies to tickets and the till’s Station screen.
 
 ## Work the pass {#pass-screen}
 
-On **Tables** or **Counter**, open **More** and pick **Pass** or **Pass display** under
-**Kitchen screens**. Scroll down to see the columns, or tap **Columns** to change which ones you
-see. Use the back button to return to the zone you left.
+Open **All zones** and pick **Pass** or **Pass display** under **Kitchen**. Scroll down to see the columns, or tap **Columns** to change which ones you
+see. Use the back button to return to **All zones**.
 
-When dishes are ready to leave the pass, **More** shows how many are **to send out**.
+When dishes are ready to leave the pass, **Kitchen** shows how many are **to send out**.
 
 The pass shows a card for each group of dishes a table sends, across all of its bills, and one for
 each counter order. At first it shows the columns **To fire**, **In progress** and **Ready**, and a
@@ -361,8 +360,7 @@ On a till, a card that is not held also offers **Reprint** for each of its bills
 A dedicated **Pass display** shows **View only** and opens with **To fire**, **In progress** and
 **Ready**. Tap a heading to collapse that column for this visit. The board keeps its work visible
 when it opens again. In the device profile, choose **Pass** or **Pass display**. On a narrow
-Tables screen, tap **More** and choose **Pass** or **Pass display** under **Kitchen
-screens**. On the till, both views have **Columns** and keep your saved layout.
+Tables screen, open **All zones** and choose **Pass** or **Pass display** under **Kitchen**. On the till, both views have **Columns** and keep your saved layout.
 
 Tap a column's heading to collapse it to a narrow strip that keeps its name and count; tap it again
 to open it. **Columns**, at the end of the row above the columns, lists **Overview**, **Held + To

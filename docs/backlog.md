@@ -485,7 +485,9 @@ _Formerly the kitchen entries in the opening part of the old Track A (before A1)
   Counter baskets now park on leaving for the floor or signing out. Leaving a new unnamed order for
   Counter or Floor shows its number and counter. At a counter you can pay now
   or send the order unpaid. The counter setting picks the main button. On phones, **List** on
-  **All zones** opens Bills. Opening a menu category shows its dishes together with shortcuts to nested sections. **More** now holds Help, collection stations, kitchen screens and the selected room’s layout. Choose zones is under **More** → **This device**. The new bar and
+  **All zones** opens Bills. Opening a menu category shows its dishes together with
+  shortcuts to nested sections. **Kitchen** on **All zones** opens collection lists and kitchen screens.
+  **More** now holds Help and the selected room’s layout. Choose zones is under **More** → **This device**. The new bar and
   ordering before choosing a destination remain.
   [Spec](superpowers/specs/2026-12-16-a2084-order-first-and-till-bar-design.md) and
   [implementation plan](superpowers/plans/2026-12-16-a2084-order-first.md).

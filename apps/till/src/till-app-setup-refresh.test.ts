@@ -11,6 +11,7 @@ import {
   mountWidget,
   startCounterBasket,
   type DraftServer,
+  openAllZones,
 } from "./widgets/test-helpers.js";
 import { TillApp } from "./till-app.js";
 import { SessionActivity } from "./session-activity.js";
@@ -731,8 +732,12 @@ describe("A768 the till follows the venue's setup revision", () => {
       getDeviceIdentity: vi.fn().mockResolvedValue(identity("pass")),
     });
     await signIn(el);
-    const choice = () => shell(el).shadowRoot!.querySelector("[data-floor-kitchen-row]");
-    expect(choice()).not.toBeNull();
+    await openAllZones(shell(el));
+    const choice = () =>
+      shell(el)
+        .querySelector("till-floor-screen")
+        ?.shadowRoot?.querySelector("[data-floor-kitchen-row]");
+    await vi.waitFor(() => expect(choice()).toBeTruthy());
     api.getTill.mockResolvedValue({ ...info, setupRevision: "s1" });
     api.getDeviceIdentity.mockResolvedValue(identity("station"));
     api.menuState.mockImplementation(async () => state("v1", "lf-1", "s1"));

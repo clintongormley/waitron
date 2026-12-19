@@ -12,6 +12,7 @@ import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 
 import { DEFAULT_HOME_ORDER, UNDECLARED_DIET } from "@waitron/shared";
 import {
   chooseCounterInvoice,
+  openAllZones,
   counterInvoiceAction,
   mountWidget,
   segmentedButton,
@@ -4727,10 +4728,14 @@ describe("the device profile decides which screens a device offers", () => {
       const el = await signIn("handheld", switches, true, floorOnly);
       expect((el as unknown as { handheldMode: boolean }).handheldMode).toBe(true);
       expect(affordances(el)).toEqual(["expo", "schedule", "find-bill"]);
-      const chooser = shell(el)!.shadowRoot!.querySelector(".floor-menu")!;
+      await openAllZones(shell(el)!);
+      const chooser = shell(el)!.querySelector("till-floor-screen")!.shadowRoot!;
+      await vi.waitFor(() =>
+        expect(chooser.querySelector("[data-floor-kitchen-row]")).not.toBeNull(),
+      );
       const boards = [
-        ...chooser.querySelectorAll<HTMLElementTagNameMap["wt-menu-row"]>(
-          "[data-floor-kitchen-row] wt-menu-row",
+        ...chooser.querySelectorAll<HTMLElementTagNameMap["wt-choice-tile"]>(
+          "[data-floor-kitchen-row]",
         ),
       ];
       expect(boards.map(({ label }) => label)).toEqual([t("expo.open")]);

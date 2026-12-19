@@ -5,7 +5,7 @@ import { liveReadFixture } from "../test/live-connection.js";
 import { receiptLine, appRefusal, appRefusals, pressOrder } from "../test/order-refusal.js";
 import { invoiceBack, invoiceScreen } from "../test/invoice-screen.js";
 import { openTestTable } from "../test/open-test-table.js";
-import { idleLiveReadFor } from "./widgets/test-helpers.js";
+import { idleLiveReadFor, openAllZones } from "./widgets/test-helpers.js";
 import { actionSheetPart, slidIn } from "@waitron/ui/src/test-helpers.js";
 import { composedContains, deepActiveElement } from "@waitron/ui/src/tabbable.js";
 import { deviceZonesFixture, deviceZonesFor } from "../test/device-zones.js";
@@ -406,8 +406,10 @@ describe("the POS presentation", () => {
     },
   );
 
-  it("lists a station allowed by the live till profile in More", async () => {
+  it("lists a station allowed by the live till profile on All zones", async () => {
+    const counts = vi.fn().mockResolvedValue({});
     const { el } = await mountApp({
+      getKitchenEntryCounts: counts,
       getDeviceIdentity: vi.fn().mockResolvedValue({
         deviceId: "till-dev",
         name: "Till 1",
@@ -421,13 +423,16 @@ describe("the POS presentation", () => {
       }),
     });
     await toCounter(el);
-    const chooser =
-      shell(el)!.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-row-actions"]>(".floor-menu")!;
-    await chooser.updateComplete;
-    await userEvent.click(chooser.shadowRoot!.querySelector("button")!);
-    expect(
-      chooser.querySelector("[data-floor-kitchen-row] wt-menu-row")?.getAttribute("label"),
-    ).toBe("Grill");
+    await openAllZones(shell(el)!);
+    await expect.element(page.getByRole("button", { name: "Grill" })).toBeVisible();
+    const signal = counts.mock.calls[0]![0].signal;
+    expect(signal.aborted).toBe(false);
+    const counter = shell(el)!
+      .querySelector("till-floor-screen")!
+      .shadowRoot!.querySelector("[data-floor-overview-counter]")!;
+    await userEvent.click(counter.shadowRoot!.querySelector("button")!);
+    await vi.waitFor(() => expect(shell(el)!.querySelector("till-floor-screen")).toBeNull());
+    expect(signal.aborted).toBe(true);
   });
 
   it.each([

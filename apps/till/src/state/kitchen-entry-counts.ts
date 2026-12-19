@@ -10,24 +10,9 @@ export class KitchenEntryCountRead {
 
   constructor(private readonly redraw: () => void) {}
 
-  open(
-    menu: HTMLElement,
-    api: Pick<KitchenApi, "getKitchenEntryCounts">,
-    live: TillLiveConnection | undefined,
-  ): void {
-    if (!menu.matches("[data-test=more-menu]") || !menu.querySelector("[data-floor-kitchen-row]"))
-      return;
-    this.close();
+  open(api: Pick<KitchenApi, "getKitchenEntryCounts">, live: TillLiveConnection | undefined): void {
+    if (this.#stop) return;
     const visit = new AbortController();
-    // The menu emits its final close on removal, when that event can only reach the menu.
-    menu.addEventListener(
-      "wt-row-actions-toggle",
-      (event) => {
-        if (event.target === menu && !(event as CustomEvent<{ open: boolean }>).detail.open)
-          this.close();
-      },
-      { signal: visit.signal },
-    );
     const refresh = queuedLiveRefresh(live, {
       types: TILL_LIVE_TYPES.pass!,
       immediate: true,

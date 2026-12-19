@@ -171,6 +171,7 @@ export interface FloorCollectionChoice {
 }
 
 export interface FloorChooserActions {
+  kitchen?: boolean;
   disabled?: boolean;
   counters: readonly {
     id: string;
@@ -275,6 +276,7 @@ export function floorControls(
   const counters = floor?.counterCards ?? context?.counters ?? [];
   const alertNow = floor?.now ?? Date.now();
   const actions: FloorChooserActions = {
+    kitchen: shell.floorKitchenRows.length > 0,
     disabled: shell.starting || shell.openingZones,
     counters: shell.showCounter
       ? shell.counterZones.map((zone) => ({
@@ -378,68 +380,6 @@ export async function restoreTillMoreFocus(shell: TillShell | null | undefined):
   more?.focus();
 }
 
-export function floorWorkRows(
-  kitchen: readonly FloorKitchenRow[],
-  openKitchen: (stationId?: string) => void,
-  collection?: {
-    active: FloorCollectionChoice | null;
-    stations: readonly (FloorCollectionChoice & { mark: ZoneJob })[];
-    select: (station: FloorCollectionChoice) => void;
-  },
-) {
-  return html`
-    ${
-      collection && collection.stations.length > 0
-        ? html`<div role="group" aria-label=${t("floor.job_to_collect")}>
-            <span data-sheet-heading aria-hidden="true">${t("floor.job_to_collect")}</span>
-            <div>
-              ${collection.stations.map(
-                (station) =>
-                  html`<button
-                    type="button"
-                    data-row-choice
-                    data-floor-collection-station
-                    aria-current=${String(collection.active?.id === station.id)}
-                    @click=${() => collection.select({ id: station.id, name: station.name })}
-                  >
-                    <wt-menu-row
-                      label=${station.name}
-                      .check=${collection.active?.id === station.id}
-                      .chevron=${collection.active?.id !== station.id}
-                    >
-                      ${zoneMark(station.mark)}
-                    </wt-menu-row>
-                  </button>`,
-              )}
-            </div>
-          </div>`
-        : nothing
-    }
-    ${
-      kitchen.length === 0
-        ? nothing
-        : html` <div role="group" aria-label=${t("floor.kitchen_screens")}>
-            <span data-sheet-heading aria-hidden="true">${t("floor.kitchen_screens")}</span>
-            <div>
-              ${kitchen.map(
-                ({ label, stationId, words }) =>
-                  html`<button
-                    type="button"
-                    data-row-choice
-                    data-floor-kitchen-row
-                    @click=${() => openKitchen(stationId)}
-                  >
-                    <wt-menu-row label=${label} chevron>
-                      ${words === undefined ? nothing : zoneMark({ kind: stationId === undefined ? "ready" : undefined, words })}
-                    </wt-menu-row>
-                  </button>`,
-              )}
-            </div>
-          </div>`
-    }
-  `;
-}
-
 export function floorZoneControls(
   tabs: readonly ZoneTab[],
   marks: Marks,
@@ -464,7 +404,7 @@ export function floorZoneControls(
     pending?: ReturnType<typeof pendingFloorControls>;
     selectedStation?: FloorCollectionChoice | null;
   },
-  { disabled, counters, openCounter }: FloorChooserActions,
+  { disabled, counters, openCounter, kitchen }: FloorChooserActions,
 ) {
   const zoneName = allZones
     ? t("floor.all_zones")
@@ -477,7 +417,7 @@ export function floorZoneControls(
   return html`<wt-row-actions
       align="start"
       data-floor-zone-chooser
-      ?disabled=${disabled || (tabs.length === 0 && counters.length === 0)}
+      ?disabled=${disabled || (!kitchen && tabs.length === 0 && counters.length === 0)}
       bottom-sheet
       dock-to-bar
       label=${name}
@@ -493,7 +433,7 @@ export function floorZoneControls(
           () => html`
             <div>
               ${
-                selectAll === undefined || tabs.length === 0
+                selectAll === undefined || (!kitchen && tabs.length === 0)
                   ? nothing
                   : html`<button
                       type="button"

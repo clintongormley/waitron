@@ -74,7 +74,7 @@ export type PaidTicketContext = Pick<SettlementDocument, "slipPaymentId" | "retu
 
 export type Drill = {
   kind: "table-order" | "ticket" | TillDestination;
-  fromFloorMore?: boolean;
+  fromFloorChooser?: boolean;
 };
 
 export type RefreshList = "held" | "waiting";

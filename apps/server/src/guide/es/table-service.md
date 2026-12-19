@@ -903,7 +903,7 @@ los platos sin enviar antes de cobrar de nuevo.
 
 Toca una mesa en **Mapa** o, entre las tareas de la sala, su fila con **Sin enviar**,
 para volver a tus platos sin enviar. Si la mesa muestra **Sin enviar**, su fila en **Para recoger**
-también los abre, entre las tareas o al elegir su estación en **Para recoger** en **Más**. En una pantalla estrecha, abre **Lista** para ver las tareas.
+también los abre, entre las tareas o al elegir su estación en **Cocina** en **Todas las zonas**. En una pantalla estrecha, abre **Lista** para ver las tareas.
 
 Si la mesa está en otra sala, elige esa sala en **Mesas**. En el mapa, un lápiz en la esquina
 indica que hay platos sin enviar. Las mesas unidas comparten un solo lápiz.
@@ -1438,7 +1438,8 @@ En **Mesas**, consulta qué mesas tienen platos listos. Cada sala muestra solo s
 tareas, así que abre el menú de zonas para ver las demás: un punto verde junto al nombre de una sala
 indica que allí hay platos listos. Toca la sala para abrirla.
 
-Para ver los platos listos en varias salas, elige una estación de preparación en **Más**.
+Para ver los platos listos en varias salas, abre **Todas las zonas** y elige una estación en **Cocina**.
+Si ves dos opciones, toca **Para recoger**.
 Cada fila indica
 la mesa y cuánto tiempo lleva esperando su comida. El tiempo aparece en ámbar al
 alcanzar el aviso de [**Listo sin recoger**](kitchen-service.md#service-lifetime) de la estación.

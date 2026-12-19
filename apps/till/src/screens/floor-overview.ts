@@ -43,6 +43,7 @@ export function floorOverview(
   selectCounter: (id: string) => void,
   now: number,
   open: ((order: CounterFloorOrder, zoneId: string) => void) | undefined,
+  kitchen: TemplateResult | typeof nothing,
   billList?: (room: TableState[]) => TemplateResult,
 ) {
   const both = rooms.length > 0 && counters.length > 0;
@@ -156,7 +157,7 @@ export function floorOverview(
       : nothing;
   return html`<div data-floor-overview ?data-bills=${!!billList}>
     ${content} ${section(parked, t("counter.floor_parked_heading"))}
-    ${section(preparing, t("counter.floor_preparing"))}
+    ${section(preparing, t("counter.floor_preparing"))} ${kitchen}
   </div>`;
 }
 

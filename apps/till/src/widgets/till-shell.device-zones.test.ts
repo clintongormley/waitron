@@ -579,7 +579,7 @@ it("aligns Counter choices with table zones and opens Shop once from the keyboar
   }
 });
 
-it("opens a kitchen screen from More with the keyboard", async () => {
+it("opens a kitchen screen from All zones with the keyboard", async () => {
   setLocale("en-GB");
   await page.viewport(390, 844);
   try {
@@ -626,17 +626,13 @@ it("opens a kitchen screen from More with the keyboard", async () => {
     expect(getComputedStyle(zone).borderBlockEndWidth).toBe("1px");
     await userEvent.keyboard("{Escape}");
     const more = await openTillMore(el);
-    const kitchen = more.querySelector<HTMLButtonElement>("[data-floor-kitchen-row]")!;
-    expect(nameInset(kitchen, "Pass")).toBe(20);
-    expect(kitchen.querySelector("wt-menu-row")).toHaveProperty("chevron", true);
-    expect(getComputedStyle(more.querySelector("[data-sheet-heading]")!).borderBlockEndWidth).toBe(
-      "0px",
-    );
-    const rows = getComputedStyle(kitchen.parentElement!);
-    expect(rows.borderBlockStartWidth).toBe("1px");
-    expect(rows.marginBlockEnd).toBe("12px");
-    expect(getComputedStyle(kitchen).borderBlockEndWidth).toBe("0px");
-    kitchen.focus();
+    expect(more.querySelector("[data-floor-kitchen-row]")).toBeNull();
+    await userEvent.keyboard("{Escape}");
+    floor.tablesAnswered = floor.allZones = true;
+    await floor.updateComplete;
+    const kitchen = floor.shadowRoot!.querySelector("[data-floor-kitchen-row]")!;
+    expect(kitchen).toHaveProperty("chevron", true);
+    kitchen.shadowRoot!.querySelector("button")!.focus();
     await userEvent.keyboard("{Enter}");
     expect(opened).toHaveBeenCalledOnce();
     expect(menuOpen(more)).toBe(false);

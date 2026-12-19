@@ -378,19 +378,28 @@ it.each([true, false])("Bar collects across rooms (All zones: %s)", async (allZo
   });
   shell.append(el);
   const layout = page.getByRole("button", { name: /Comedor layout/ });
-  const menu = await openTillMore(shell);
-  if (!allZones) await expect.element(layout, { timeout: 1000 }).toBeVisible();
-  const bar = () => menu.querySelector("[data-floor-collection-station] wt-menu-row")!;
-  expect(bar()).toHaveProperty("chevron", true);
-  await page.getByRole("button", { name: /Bar.*Collect/i }).click();
+  if (!allZones) {
+    await openTillMore(shell);
+    await expect.element(layout).toBeVisible();
+    await userEvent.keyboard("{Escape}");
+    el.allZones = true;
+    shell.floorKitchenRows = [{ stationId: "bar", label: "Bar", words: "2 cooking" }];
+  }
+  const bar = page.getByRole("button", { name: /Bar.*Collect/i });
+  await expect.element(bar, { timeout: 1000 }).toBeVisible();
+  if (!allZones) await expect.element(bar).toHaveTextContent("2 cooking");
+  await bar.click();
+  if (!allZones) {
+    const heading = page.getByRole("heading", { name: "Bar", exact: true }).element();
+    const title = document.createRange();
+    title.selectNodeContents(heading);
+    expect(title.getBoundingClientRect().left).toBeGreaterThanOrEqual(16);
+    await expect.element(page.getByRole("button", { name: "Kitchen screens" })).toBeVisible();
+    await page.getByRole("button", { name: "To collect" }).click();
+  }
   await el.updateComplete;
-  const more = await openTillMore(shell);
+  await openTillMore(shell);
   expect(layout.query()).toBeNull();
-  expect(bar()).toHaveProperty("check", true);
-  expect(more.querySelector("[data-floor-collection-station]")).toHaveAttribute(
-    "aria-current",
-    "true",
-  );
   await userEvent.keyboard("{Escape}");
   const barJobs = el.shadowRoot!.querySelector(".station-collection")!;
   expect(

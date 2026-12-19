@@ -152,7 +152,8 @@ and the Counter entry's `c4` cards). The Key is not on home.
   tablet or till. Show one row per station with its live status, such as “Bar · Collect 2 min ago”
   or “Pass · 1 to send out”. Tap the row to open the collection list or kitchen screen you could
   open from the zone menu. A kitchen screen stays available even when there’s nothing to collect.
-  Omit the heading when there are no rows.
+  When both actions apply, show both marks on the same row and offer **To collect** and
+  **Kitchen screens** on tap (watcher, 19 Dec 19:55). Omit the heading when there are no rows.
 
 **How it looks.** Each zone is the till's boxed row, `wt-choice-tile size="row"`: bold 17 px name at
 the left; at the right end of the same line, the state: a 12 px dot in the state's colour and the word

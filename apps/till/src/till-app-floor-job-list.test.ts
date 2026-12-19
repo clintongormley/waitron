@@ -29,7 +29,7 @@ import type { TillApi } from "./api/client.js";
 import type { FloorBookingMoveRead, TableState } from "./api/floor-api.js";
 import type { OrderGroup } from "./api/kitchen-api.js";
 import type { CapabilityFlag } from "./layout.js";
-import { openTillMore, pageAt, panelBackButton, resetPage } from "./widgets/test-helpers.js";
+import { openAllZones, pageAt, panelBackButton, resetPage } from "./widgets/test-helpers.js";
 import { codeMessage } from "./i18n/codes.js";
 import type { TillSupervisorOverrideDialog } from "./widgets/supervisor-override-dialog.js";
 
@@ -467,7 +467,7 @@ it("shows the chosen collection station across the device’s zones until staff 
     markServed,
   });
 
-  await openTillMore(shell(el));
+  await openAllZones(shell(el));
   await page.getByRole("button", { name: /Bar.*Collect.*min ago/ }).click();
   const heading = page.getByRole("heading", { name: "Bar", exact: true });
   const table4 = page.getByRole("button", { name: "Collected · 4", exact: true });
@@ -508,7 +508,7 @@ it("keeps the station collection Undo bar one row gap above the remaining dishes
       { ...table7, signals: [ready] },
     ]),
   });
-  await openTillMore(shell(el));
+  await openAllZones(shell(el));
   await page.getByRole("button", { name: "Bar Collect", exact: true }).click();
   await collect().click();
   await expect.element(undo()).toBeVisible();
@@ -528,11 +528,13 @@ it("shows an overdue station’s badge without an outline", async () => {
       seated({ signals: [{ kind: "ready", byStation: [overdue] }] }),
     ]),
   });
-  await openTillMore(shell(el));
+  await openAllZones(shell(el));
   const choice = page.getByRole("button", { name: /Bar.*Collect.*min ago/ });
   await expect.element(choice).toBeVisible();
-  const badge = choice.element().querySelector('[data-mark="ready"]')!;
-  const paint = getComputedStyle(badge.shadowRoot?.querySelector("span") ?? badge);
+  const badge = floor(el)!.shadowRoot!.querySelector(
+    '[data-floor-kitchen-row][data-mark="ready"]',
+  )!;
+  const paint = getComputedStyle(badge.shadowRoot!.querySelector('[part="hint"]')!);
   expect(paint.outlineStyle).toBe("none");
   expect(paint.borderTopStyle).toBe("none");
 });
@@ -549,7 +551,7 @@ it("fits three station rows above the footer on a sideways 844 × 390 demo till"
   });
   asPage(host, el);
   await toFloor(el);
-  await openTillMore(shell(el));
+  await openAllZones(shell(el));
   await page.getByRole("button", { name: "Bar Collect", exact: true }).click();
   await expect.element(page.getByText("To collect · 3 tables", { exact: true })).toBeVisible();
   const rows = floor(el)!.shadowRoot!.querySelectorAll(".station-collection [data-job=ready]");
@@ -674,7 +676,7 @@ it.each(["Floor", "station"])(
     const getTablesState = vi.fn().mockResolvedValue([seated({ signals: [ready] })]);
     const el = await phone({ markServed, getTablesState });
     if (view === "station") {
-      await openTillMore(shell(el));
+      await openAllZones(shell(el));
       await page.getByRole("button", { name: "Bar Collect", exact: true }).click();
     }
     const before = getTablesState.mock.calls.length;

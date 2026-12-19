@@ -1,3 +1,6 @@
+import "@waitron/ui/src/components/wt-answer-row.js";
+import "@waitron/ui/src/components/wt-step-sheet.js";
+import { trackDialog } from "../widgets/track-dialog.js";
 import { draftMarkAt } from "../state/table-precedence.js";
 import type { PlanRect } from "@waitron/ui";
 import "@waitron/ui/src/components/wt-input.js";
@@ -6,6 +9,7 @@ import {
   floorCollectionMark,
   pendingFloorControls,
   floorZoneControls,
+  type FloorKitchenRow,
   type FloorChooserActions,
   type FloorCollectionChoice,
 } from "../widgets/floor-bar.js";
@@ -169,6 +173,8 @@ export class TillFloorScreen extends LitElement {
   @property({ attribute: false }) now?: number;
 
   @state() private activeZone: string | undefined = undefined;
+  @property({ attribute: false }) kitchenRows: readonly FloorKitchenRow[] = [];
+  @state() private choosingStation?: string;
   @state() private collectionStation: FloorCollectionChoice | null = null;
   @property() selectedZoneId: string | undefined = undefined;
   /** List or Map as this device last chose it for each zone; unset, each zone derives its view. */
@@ -397,6 +403,10 @@ export class TillFloorScreen extends LitElement {
         changed.has("counterReady"))
     )
       this.dispatchEvent(new Event("floor-footer-update", { bubbles: true }));
+    this.#emit(
+      "kitchen-visible",
+      this.kitchenRows.length > 0 && this.#showAllZones && !this.bills && !this.collectionStation,
+    );
     this.toggleAttribute("data-bills-home", this.bills && this.#showAllZones);
     this.#footerZone = this.useFloorFooter ? this.#zone : undefined;
     if (this.onZoneShown !== undefined && this.firstRead === undefined && this.tablesAnswered) {
@@ -601,19 +611,67 @@ export class TillFloorScreen extends LitElement {
         !this.collectionStation && !this.#showAllZones && layout?.key === this.#zone.activeKey
           ? layout
           : undefined,
-      collection: {
-        active: this.collectionStation,
-        stations: this.#zone.collection.map(([row]) => ({
-          id: row!.station.stationId,
-          name: row!.station.stationName,
-          mark: floorCollectionMark(row!, this.#drawnAt),
-        })),
-        select: (station: FloorCollectionChoice) => {
-          this.refusal = null;
-          this.collectionStation = station;
-        },
-      },
     };
+  }
+
+  #kitchen() {
+    const jobs = this.#zone.collection.map(([job]) => job!);
+    if (!jobs.length && !this.kitchenRows.length) return nothing;
+    const rows = [...this.kitchenRows];
+    for (const {
+      station: { stationId, stationName },
+    } of jobs)
+      if (!rows.some((row) => row.stationId === stationId))
+        rows.push({ stationId, label: stationName });
+    return html`<h2>${t("floor.kitchen")}</h2>
+      ${rows.map(({ stationId, label, words }, index) => {
+        const job = jobs.find((row) => row.station.stationId === stationId);
+        const mark = job && floorCollectionMark(job, this.#drawnAt);
+        const both = job && index < this.kitchenRows.length;
+        const kitchen = () => {
+          this.choosingStation = undefined;
+          this.#emit(stationId === undefined ? "show-expo" : "show-station", {
+            stationId,
+            fromFloorChooser: true,
+          });
+        };
+        const collect = () => {
+          this.choosingStation = undefined;
+          this.refusal = null;
+          this.collectionStation = { id: stationId!, name: label };
+        };
+        return html`<wt-choice-tile
+            size="row"
+            check-position="none"
+            chevron
+            data-floor-kitchen-row
+            data-mark=${mark?.kind ?? (words && !stationId ? "ready" : nothing)}
+            ?data-mark-warning=${mark?.warning}
+            .label=${label}
+            .hint=${[mark?.words, words].filter(Boolean).join(" · ")}
+            @click=${both ? () => (this.choosingStation = stationId) : job ? collect : kitchen}
+          ></wt-choice-tile>
+          ${
+            both && this.choosingStation === stationId
+              ? html`<wt-step-sheet
+                  ${trackDialog()}
+                  modal
+                  open
+                  .heading=${label}
+                  @wt-step-sheet-dismiss=${() => (this.choosingStation = undefined)}
+                >
+                  <wt-answer-row
+                    label=${t("floor.job_to_collect")}
+                    @click=${collect}
+                  ></wt-answer-row>
+                  <wt-answer-row
+                    label=${t("floor.kitchen_screens")}
+                    @click=${kitchen}
+                  ></wt-answer-row>
+                </wt-step-sheet>`
+              : nothing
+          }`;
+      })}`;
   }
 
   readonly #retryOfflineFloor = () => this.#requestFloorRefresh({ zones: true });
@@ -811,6 +869,7 @@ export class TillFloorScreen extends LitElement {
                             ...("status" in order ? { placed: true } : {}),
                             ...(readyToHandOver(order) ? { ready: true } : {}),
                           }),
+                    this.bills ? nothing : this.#kitchen(),
                     this.bills
                       ? (room) =>
                           this.wideFloor
