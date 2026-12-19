@@ -15,7 +15,7 @@ export const finishGl: Record<keyof typeof finishEn, string> = {
     "ábrese nunha pestana nova. O que introduciches queda nesta pestana ata que a peches ou a recargues.",
   "provisioning.reset": "Restablece este servidor",
   "provisioning.retry": "Téntao de novo",
-  "reset.heading": "Restablecer este servidor",
+  "reset.heading": "Restablece este servidor",
   "reset.heading_resetting": "Restablecendo este servidor",
   "reset.explanation":
     "Borrarase deste servidor o que quedou da incorporación incompleta e reiniciarase para configuralo desde cero. O servidor principal non cambia e pode seguir amosándoo na lista.",

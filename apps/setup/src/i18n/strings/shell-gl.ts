@@ -1,7 +1,7 @@
 import type { shellEn } from "./shell.js";
 
 export const shellGl: Record<keyof typeof shellEn, string> = {
-  "shell.problem_report.title": "Informar dun problema",
+  "shell.problem_report.title": "Informa dun problema",
   "shell.problem_report.cancel": "Cancela",
   "shell.problem_report.description": "Que pasou?",
   "shell.problem_report.scope":

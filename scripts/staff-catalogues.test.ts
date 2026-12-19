@@ -893,6 +893,14 @@ it("keeps the Valencian wording in the Hardware window and Pay sheet", () => {
   expect(tillHelpText("help.more.equipment", locale)).toContain("imprimix este dispositiu");
 });
 
+it("names the same Galician actions in Setup and Dashboard", () => {
+  const setup = setupCatalogues["gl-ES"]!;
+  expect([setup["shell.problem_report.title"], setup["reset.heading"]]).toEqual([
+    dashboardText("problem_report.title", "gl-ES"),
+    dashboardText("servers.self_reset", "gl-ES"),
+  ]);
+});
+
 it("uses Galician series labels on the first setup screen", () => {
   expect(seriesPurposeLabel("standard", "gl-ES")).toBe("Facturas simplificadas (tíckets)");
 });

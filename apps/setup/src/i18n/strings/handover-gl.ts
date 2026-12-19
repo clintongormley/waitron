@@ -1,7 +1,7 @@
 import type { handoverEn } from "./handover.js";
 
 export const handoverGl: Record<keyof typeof handoverEn, string> = {
-  "handover.heading": "Traspasar o local",
+  "handover.heading": "Traspasa o local",
   "handover.loading": "Consultando o progreso do traspaso…",
   "handover.copy":
     "Obtendo a copia máis recente do servidor principal. Mantén os dous servidores conectados. As vendas seguirán detidas ata que o novo servidor estea listo.",
@@ -34,7 +34,7 @@ export const handoverGl: Record<keyof typeof handoverEn, string> = {
   "handover.emergency.sign_in_heading": "Identifícate para cambiar",
   "handover.emergency.sign_in": "Un administrador ten que identificarse.",
   "handover.emergency.change_email": "Cambia",
-  "handover.emergency.change_email_label": "Cambiar correo electrónico",
+  "handover.emergency.change_email_label": "Cambia o correo electrónico",
   "handover.emergency.sign_in_with": "Identificarse con",
   "handover.emergency.use_password": "Usa o teu contrasinal",
   "handover.emergency.use_passkey": "Usa a túa chave de acceso",
@@ -92,8 +92,8 @@ export const handoverGl: Record<keyof typeof handoverEn, string> = {
   "handover.emergency.declare": "Cambia a este servidor",
   "handover.emergency.leave": "Volve",
   "handover.emergency.leave_till": "Volve a Punto de venda",
-  "handover.emergency.progress": "Abrir o progreso do traspaso",
-  "handover.emergency.controlled_link": "Abrir o traspaso pendente",
+  "handover.emergency.progress": "Abre o progreso do traspaso",
+  "handover.emergency.controlled_link": "Abre o traspaso pendente",
   "handover.emergency.code_expired": "Pode que o teu código de autenticador caducara.",
   "handover.emergency.sign_in_failed": "Non se puido confirmar a túa identidade.",
   "handover.emergency.connection":
