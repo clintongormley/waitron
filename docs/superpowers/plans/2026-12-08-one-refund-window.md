@@ -330,15 +330,19 @@ The owner accepted two corrections when the customer changes after the dishes di
 Starts with the `admitReissue` check in its tests.
 
 **Files:** `apps/server/src/customer-change.ts` (`standingRefusal` admits a reopened bill;
-`changeCustomer` closes it first, sending any correction the way the person chose), the
-full-invoice reissue route, `apps/server/src/unpaid-departure.ts` (closes it, printing, then records
-what it owes). Tests: `customer-change.test.ts`, `full-invoice-reissue-api.test.ts`,
+`changeCustomer` closes it first), the full-invoice reissue route, `apps/server/src/unpaid-departure.ts`
+(closes it, then records what it owes). All three send the closing correction by point 3's rule, as
+every bill that closes by itself does: emailed when the latest document was emailed and the box can
+email now, else printed at the till; the form's delivery governs only the new invoice (watcher,
+19 Dec 21:26). Built in #6466, which refuses the press, filing nothing, when the correction can be
+neither printed nor emailed. Tests: `customer-change.test.ts`, `full-invoice-reissue-api.test.ts`,
 `unpaid-departure.test.ts`.
 
 - [ ] **Failing tests:** a paid full invoice reopened with nothing changed, then Change customer →
   nothing filed for the dishes, then the credit to zero and the new invoice as today's Change
   customer files them, and the bill closed `unchanged`; the same with a dish discounted first → the substitution, then the credit and the new
-  invoice (point 2 below); a receipt reopened with a dish discounted, then Make it a full invoice →
+  invoice (point 2 below; moved to Task 2b.5, since the close cannot file for a changed full invoice
+  until then: watcher, 19 Dec 21:26); a receipt reopened with a dish discounted, then Make it a full invoice →
   the substitution, then the credit of the receipt as it stands and the full invoice (read, not run:
   whether `admitReissue`, `packages/core/src/record-reissue.ts`, accepts a receipt corrected by
   substitution; if it refuses, stop and bring the case to the watcher); a reopened bill owing €6.50,
@@ -1655,7 +1659,9 @@ close pairs them with the receipt's by line number, as `correctionTargetLines`
   to-zero correction); a full invoice whose earlier correction was by differences, split alone →
   what the owner answers for point 14 (as proposed: one R1 filed by differences, no refusal); and
   the moved bill above, reopened with a 100% discount on one dish and closed → the expectation as
-  traced. In `record-correction.test.ts`: a full invoice corrected down by lines naming its rows with
+  traced; and, moved here from Task 2c.3, a paid full invoice reopened, a dish discounted, then
+  Change customer → the substitution, then the credit to zero and the new invoice (until this task,
+  #6466 refuses it `sale.correction_unsupported`, writing nothing). In `record-correction.test.ts`: a full invoice corrected down by lines naming its rows with
   `reason: "other"`, not a whole credit → files a restatement and the fiscal record is an R4 "S";
   the same on a receipt → `sale.correction_unsupported`; the same on a full invoice whose earlier
   correction was by differences → `sale.correction_unsupported` and the series' next number
