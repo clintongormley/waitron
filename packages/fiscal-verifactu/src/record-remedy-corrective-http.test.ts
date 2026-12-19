@@ -419,9 +419,13 @@ it("preserves a fractional delta and a second-language line snapshot", async () 
 it.each(["payment_on_account", "deduction", null] as const)(
   "stores a line's advance role %s and the sale a deduction line takes off",
   async (advanceRole) => {
-    const [line] = await suite.db.select().from(saleLines);
-    const deductsSaleId = advanceRole === "deduction" ? line!.saleId : null;
-    if (advanceRole === "deduction") correction.lines[0]!.correctsLineId = line!.id;
+    const [original] = await suite.db.select().from(sales);
+    const deductsSaleId = advanceRole === "deduction" ? original!.id : null;
+    if (advanceRole === "deduction") {
+      await anotherOriginal("preproduction");
+      const line = (await snapshot()).lines.find((row) => row.saleId !== deductsSaleId);
+      correction.lines[0]!.correctsLineId = line!.id;
+    }
     correction.lines[0] = { ...correction.lines[0]!, advanceRole, deductsSaleId };
     const res = await send();
     expect(res.status).toBe(200);
