@@ -177,6 +177,7 @@ async function expectBillRequestInDock(el: TillTableOrderScreen): Promise<void> 
   const notice = status.shadowRoot!.querySelector("wt-toast")!;
   await notice.updateComplete;
   expect(notice.open).toBe(true);
+  expect(notice.message).toBe("Bill requested");
   const box = notice.getBoundingClientRect();
   const dockBox = dock(el).getBoundingClientRect();
   expect(box.top).toBeCloseTo(dockBox.top, 0);

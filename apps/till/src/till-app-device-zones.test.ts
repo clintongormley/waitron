@@ -4977,14 +4977,15 @@ describe("a handheld's zones", () => {
         await el.updateComplete;
         expect(el.shadowRoot!.querySelector("till-floor-screen")).toBeNull();
 
-        const notice = el
-          .shadowRoot!.querySelector("till-table-order-screen")!
-          .shadowRoot!.querySelector("till-table-status")!
+        const order = el.shadowRoot!.querySelector("till-table-order-screen")!.shadowRoot!;
+        const band = order.querySelector("till-table-warning-band")!;
+        await band.updateComplete;
+        expect(band.shadowRoot!.textContent).toContain("Collect from Bar");
+        const notice = order
+          .querySelector("till-table-status")!
           .shadowRoot!.querySelector("wt-toast")!;
         await notice.updateComplete;
-        expect(notice.shadowRoot!.textContent).toContain("2 ready");
-        await userEvent.click(notice.shadowRoot!.querySelector<HTMLButtonElement>("button.close")!);
-        await notice.updateComplete;
+        expect(notice.open).toBe(false);
         expect(notice.shadowRoot!.querySelector("button.close")).toBeNull();
 
         await tapFloor(el);
