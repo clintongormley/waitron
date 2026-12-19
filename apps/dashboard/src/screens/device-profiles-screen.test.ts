@@ -4693,6 +4693,22 @@ it("does not apply cancelled Create defaults to a saved profile when roles recov
   await expectSaveQuiet(el);
 });
 
+it("recovers the failed profile list with Create so Cancel returns to the rows", async () => {
+  const api = stubApi();
+  vi.mocked(api.listDeviceProfiles).mockRejectedValueOnce({ code: "connection.failed" });
+  vi.mocked(api.listReaders).mockRejectedValueOnce({ code: "connection.failed" });
+  const el = await mount(api);
+  await openNewProfile(el);
+  await flush(el);
+  const root = el.shadowRoot!;
+  editorOutage(el)!.querySelector<HTMLElement>("[data-first-read-retry]")!.click();
+  await vi.waitFor(() => expect(editorOutage(el)).toBeNull());
+  root.querySelector<HTMLElement>("[data-test=profile-cancel]")!.click();
+  await flush(el);
+  expect(profileListRoot(el).querySelector('[data-row-key="p1"]')).not.toBeNull();
+  expect(api.listDeviceProfiles).toHaveBeenCalledTimes(2);
+});
+
 it("retries an outage alongside a printer permission refusal, then shows only the refusal", async () => {
   const api = stubApi();
   vi.mocked(api.listPrinters).mockRejectedValue({ code: "authorization.not_permitted" });

@@ -911,9 +911,9 @@ export class DeviceProfilesScreen extends LitElement {
     const again = (name: DashboardQueryName) =>
       !onlyFailing ||
       (this.mode === "editor"
-        ? name !== "listDeviceProfiles" && canRetry(this.#queries.failure(name))
+        ? canRetry(this.#queries.failure(name))
         : this.#queries.failing(name));
-    const scopeAgain = !onlyFailing || (this.mode !== "editor" && this.listScopeError !== null);
+    const scopeAgain = !onlyFailing || this.listScopeError !== null;
     if (!onlyFailing) this.#showError(null);
     if (scopeAgain) this.listScopeError = null;
     if (again("listJobRoles")) this.jobRolesRead = false;
