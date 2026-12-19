@@ -1186,7 +1186,9 @@ it("keeps the focus ring on an action's refusal line that a keyboard press moved
   await expect.poll(() => el.shadowRoot!.querySelector("#check")).not.toBeNull();
   el.shadowRoot!.querySelector<HTMLElement>("#check")!.focus();
   await userEvent.keyboard("{Enter}");
-  await expect.poll(() => el.shadowRoot!.activeElement?.localName).toBe("p");
+  await expect
+    .poll(() => el.shadowRoot!.activeElement?.matches("[data-test=cloud-error]:has(.form-message)"))
+    .toBe(true);
   const line = el.shadowRoot!.activeElement as HTMLElement;
   expect(line.dataset.test).toBe("cloud-error");
   expect(line.matches(":focus-visible")).toBe(true);

@@ -299,7 +299,7 @@ it.each(["resumed", "changed", "operator", "failed"] as const)(
     expect(send).toHaveBeenCalledExactlyOnceWith(pauseId);
     if (scenario === "failed") {
       await vi.waitFor(() =>
-        expect(q(el, ".pause wt-notice")?.textContent).toBe(
+        expect(q(el, ".pause .form-message:has(+ wt-button)")?.textContent).toBe(
           "Waitron Cloud could not resume sending.",
         ),
       );
@@ -418,7 +418,14 @@ it.each([
     await page.getByRole("textbox", { name: /Type the full email address/ }).fill(address);
     await page.getByRole("button", { name: "Send retry" }).click();
     await vi.waitFor(() =>
-      expect(q(el, ".failure-row wt-notice")?.textContent?.trim()).toBe(wording),
+      expect(
+        q(
+          el,
+          status === "queued" || status === "already_queued"
+            ? ".failure-row wt-notice"
+            : ".failure-row .form-message",
+        )?.textContent?.trim(),
+      ).toBe(wording),
     );
     if (status === "queued" || status === "already_queued") {
       expect(retry.query()).toBeNull();
@@ -430,7 +437,7 @@ it.each([
     if (status === "cooldown") {
       setLocale("es-ES");
       await vi.waitFor(() => {
-        expect(q(el, ".failure-row wt-notice")?.textContent?.trim()).toBe(
+        expect(q(el, ".failure-row .form-message")?.textContent?.trim()).toBe(
           es["email.retry.cooldown_until"].replace("{date}", "2 dic 2026 13:00"),
         );
       });
@@ -1039,7 +1046,8 @@ describe("email-screen failed loads", () => {
         .mockResolvedValue({ status: "queued" });
       Object.assign(client, { retryEmailFailure: send });
       const rows = () => [...el.shadowRoot!.querySelectorAll<HTMLElement>(".failure-row")];
-      const result = (at: number) => rows()[at]!.querySelector("wt-notice")?.textContent?.trim();
+      const result = (at: number) =>
+        rows()[at]!.querySelector("wt-notice, .form-message")?.textContent?.trim();
       const field = page.getByRole("textbox", { name: /Type the full email address/ });
       const retry = page.getByRole("button", { name: "Retry email" });
       const submit = page.getByRole("button", { name: "Send retry" });

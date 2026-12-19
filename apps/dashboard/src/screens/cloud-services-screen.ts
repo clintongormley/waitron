@@ -1,6 +1,12 @@
 import { LitElement, html, css, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
-import { ChangeObserver, baseStyles, pageTitleStyles } from "@waitron/ui";
+import {
+  ChangeObserver,
+  formMessage,
+  formMessageStyles,
+  baseStyles,
+  pageTitleStyles,
+} from "@waitron/ui";
 import "@waitron/ui/src/components/wt-card.js";
 import "@waitron/ui/src/components/wt-notice.js";
 import "@waitron/ui/src/components/wt-button.js";
@@ -58,6 +64,7 @@ export class CloudServicesScreen extends LitElement {
 
   static override styles = [
     baseStyles,
+    formMessageStyles,
     FirstListRead.styles,
     dashboardReadNoticeStyles,
     emptyReadMessageStyles,
@@ -78,7 +85,7 @@ export class CloudServicesScreen extends LitElement {
         max-width: calc(var(--wt-space-6) * 18);
       }
       /* Only script focuses this, and it is not a control, so it draws no ring. */
-      div[data-test="cloud-error"]:focus-visible {
+      [data-test="cloud-error"]:has([data-first-read-failed]):focus-visible {
         outline: none;
       }
       p,
@@ -100,9 +107,6 @@ export class CloudServicesScreen extends LitElement {
       .code {
         font-size: var(--wt-font-size-xl);
         font-weight: var(--wt-font-weight-bold);
-      }
-      .error {
-        color: var(--wt-color-danger);
       }
       .muted {
         color: var(--wt-color-text-muted);
@@ -255,11 +259,12 @@ export class CloudServicesScreen extends LitElement {
       (v): v is string => v !== undefined,
     );
     const choice = this.recoveryChoice;
-    const error = html`${failures.map(
-      (failure) =>
-        html`<p class="error" role="alert">
-          ${failure === "cloud.request_unavailable" ? t("cloud.recovery_changed") : codeMessage(failure)}
-        </p>`,
+    const error = html`${failures.map((failure) =>
+      formMessage(
+        failure === "cloud.request_unavailable"
+          ? t("cloud.recovery_changed")
+          : codeMessage(failure),
+      ),
     )}
     ${failures.includes("cloud.owner_recovery_admin_required") ? html`<wt-button id="recovery-sign-in" @click=${() => this.dispatchEvent(new CustomEvent("admin-sign-in", { bubbles: true, composed: true }))}>${t("cloud.recovery_sign_in")}</wt-button>` : nothing}`;
     return html`<section>
@@ -901,9 +906,9 @@ export class CloudServicesScreen extends LitElement {
     if (!code) return nothing;
     const permission = this.actionFailure ? refusedPermission(this.actionFailure) : undefined;
     const continuation = this.permissionContinuation;
-    return html`<p class="error" role="alert" tabindex="-1" data-test="cloud-error">
-        ${permission === "menu.manage" ? t("cloud.menu_permission") : codeMessage(code, currentLocale(), paramsOf(this.actionFailure))}
-      </p>
+    return html`<div tabindex="-1" data-test="cloud-error">
+        ${formMessage(permission === "menu.manage" ? t("cloud.menu_permission") : codeMessage(code, currentLocale(), paramsOf(this.actionFailure)))}
+      </div>
       ${
         permission && continuation
           ? html`<wt-button

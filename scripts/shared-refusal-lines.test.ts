@@ -17,12 +17,7 @@ const shared = new Set([
   "packages/ui/src/components/wt-slider.ts",
 ]);
 const existing: Readonly<Record<string, number>> = {
-  "apps/dashboard/src/screens/box-status-styles.ts": 1,
-  "apps/dashboard/src/screens/business-day-start-editor.ts": 1,
-  "apps/dashboard/src/screens/cloud-services-screen.ts": 1,
   "apps/dashboard/src/screens/dashboard-overview-screen.ts": 1,
-  "apps/dashboard/src/screens/diagnostics-screen.ts": 1,
-  "apps/dashboard/src/screens/email-screen.ts": 1,
   "apps/dashboard/src/screens/email-settings-panel.ts": 1,
   "apps/dashboard/src/screens/menu-list-layout.ts": 1,
   "apps/dashboard/src/screens/profile-screen.styles.ts": 1,
@@ -30,7 +25,6 @@ const existing: Readonly<Record<string, number>> = {
   "apps/dashboard/src/screens/units-screen.ts": 1,
   "apps/dashboard/src/screens/venue-defaults-panel.ts": 1,
   "apps/dashboard/src/screens/venue-privacy-panel.ts": 1,
-  "apps/dashboard/src/widgets/alerts-bell.ts": 1,
   "apps/dashboard/src/widgets/hours-record.ts": 1,
   "apps/setup/src/form-styles.ts": 1,
   "apps/setup/src/widgets/drive-backups.ts": 1,

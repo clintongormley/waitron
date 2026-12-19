@@ -89,6 +89,23 @@ const q = (el: AlertsBell, sel: string): HTMLElement | null => qa(el, sel)[0] ??
 const focused = (el: AlertsBell) => focusInAlertRows(el.shadowRoot!);
 
 describe("dashboard-alerts-bell", () => {
+  it("keeps a refused action separate from the failed read and the alert rows", async () => {
+    const { el } = await mountWidget<AlertsBell>("dashboard-alerts-bell", {
+      alerts: [event("1")],
+      readError: { code: "server.internal" },
+    });
+    el.open();
+    await el.updateComplete;
+    expect(q(el, "[data-first-read-failed]")).not.toBeNull();
+    await document.fonts.ready;
+    const top = () => q(el, "ul")!.getBoundingClientRect().top;
+    const before = top();
+    el.error = "alert.not_found";
+    await el.updateComplete;
+    expect(q(el, ".list-refusal wt-banner")).not.toBeNull();
+    expect(top()).toBe(before);
+    expect(qa(el, "dashboard-alert-row")).toHaveLength(1);
+  });
   it.each([390, 1280])("shows the See all action in a full panel at %d px", async (width) => {
     const before = { width: window.innerWidth, height: window.innerHeight };
     onTestFinished(() => page.viewport(before.width, before.height));

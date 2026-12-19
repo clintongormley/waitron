@@ -670,9 +670,10 @@ describe("dashboard-alerts-screen", () => {
       await userEvent.click(inRow(rows(el, "open-alerts-table")[0]!, "[data-test=alert-handle]")!);
       await flush(el);
       expect(api.markIncidentHandled).toHaveBeenCalledWith("i1");
-      expect(el.shadowRoot!.querySelector("[data-test=alerts-error]")!.textContent).toBe(
-        "This alert no longer exists.",
+      const banner = el.shadowRoot!.querySelector<HTMLElement & { message: string }>(
+        "[data-test=open-alerts-table] [slot=row-refusal] wt-banner",
       );
+      expect(banner?.message).toBe("This alert no longer exists.");
       expect(rows(el, "open-alerts-table")).toHaveLength(2);
     },
   );
@@ -891,7 +892,7 @@ describe("dashboard-alerts-screen", () => {
     const { el } = await mountWidget<AlertsScreen>("dashboard-alerts-screen", { api });
     await flush(el);
     expect(failure(el, "open")?.textContent).toContain("Alerts could not be loaded");
-    expect(el.shadowRoot!.querySelector("[data-test=alerts-error]")).toBeNull();
+    expect(el.shadowRoot!.querySelector("[slot=row-refusal] wt-banner")).toBeNull();
     const retry = failure(el, "open")!.querySelector<HTMLElement>("[data-first-read-retry]")!;
     retry.focus();
     await userEvent.click(retry);

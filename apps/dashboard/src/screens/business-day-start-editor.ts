@@ -15,6 +15,8 @@ import {
   formatDayLength,
 } from "@waitron/dashboard-kit";
 import {
+  formMessage,
+  formMessageStyles,
   baseStyles,
   bottomMessage,
   draftScopeFor,
@@ -47,6 +49,7 @@ const VISIBLE_CONFLICTS = 5;
 export class BusinessDayStartEditor extends LitElement {
   static override styles = [
     baseStyles,
+    formMessageStyles,
     settingsCardStyles,
     css`
       :host {
@@ -69,9 +72,6 @@ export class BusinessDayStartEditor extends LitElement {
       }
       dt {
         font-weight: var(--wt-font-weight-medium);
-      }
-      .error {
-        color: var(--wt-color-danger);
       }
       .day-length {
         display: block;
@@ -523,7 +523,7 @@ export class BusinessDayStartEditor extends LitElement {
           })),
         ]),
       })}
-      ${this.actionError && !draft ? html`<p class="error" role="alert">${this.actionError}</p>` : nothing}
+      ${this.actionError && !draft ? formMessage(this.actionError) : nothing}
       <wt-dialog
         .open=${!!draft}
         .dismissible=${!this.busy}
@@ -592,7 +592,7 @@ export class BusinessDayStartEditor extends LitElement {
                   }
                   ${
                     this.previewError
-                      ? html`<p role="alert" class="error">${this.previewError}</p>
+                      ? html`${formMessage(this.previewError)}
                           <wt-button
                             data-test="preview-retry"
                             @click=${() => {

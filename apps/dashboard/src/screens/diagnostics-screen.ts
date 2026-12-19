@@ -7,7 +7,14 @@ import {
   formatRecentMinute,
   subscribeLocalDay,
 } from "@waitron/shared";
-import { baseStyles, ChangeObserver, pageTitleStyles, TickingClock } from "@waitron/ui";
+import {
+  formMessage,
+  formMessageStyles,
+  baseStyles,
+  ChangeObserver,
+  pageTitleStyles,
+  TickingClock,
+} from "@waitron/ui";
 import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-combobox.js";
 import "@waitron/ui/src/components/wt-input.js";
@@ -39,6 +46,7 @@ const LEVELS = ["error", "warn", "info", "all"] as const;
 export class DiagnosticsScreen extends LitElement {
   static override styles = [
     baseStyles,
+    formMessageStyles,
     FirstListRead.styles,
     dashboardReadNoticeStyles,
     emptyReadMessageStyles,
@@ -122,10 +130,6 @@ export class DiagnosticsScreen extends LitElement {
       .lvl-debug,
       .lvl-trace {
         color: var(--wt-color-text-muted);
-      }
-      .error {
-        color: var(--wt-color-danger);
-        margin-top: var(--wt-space-3);
       }
     `,
   ];
@@ -227,6 +231,7 @@ export class DiagnosticsScreen extends LitElement {
     if (!this.canReviewDescriptions || !this.descriptions) return nothing;
     return html`
       <h2 data-description-heading tabindex="-1">${t("problem_report.review_title")}</h2>
+      ${this.reviewError ? formMessage(t("problem_report.review_failed")) : nothing}
       <wt-button
         data-description-refresh
         variant="secondary"
@@ -235,7 +240,6 @@ export class DiagnosticsScreen extends LitElement {
         >${t("problem_report.review_refresh")}</wt-button
       >
       <p role="status">${this.reviewResult ? t(`problem_report.${this.reviewResult}`) : ""}</p>
-      ${this.reviewError ? html`<p class="error" role="alert">${t("problem_report.review_failed")}</p>` : nothing}
       ${
         this.descriptions?.length === 0
           ? html`<div class="log-frame review-empty">
@@ -389,6 +393,7 @@ export class DiagnosticsScreen extends LitElement {
   override render(): TemplateResult {
     return html`
       <h1 class="title">${t("diagnostics.title")}</h1>
+      ${this.errorKey ? formMessage(codeMessage(this.errorKey)) : nothing}
       <div class="controls">
         <wt-button variant="primary" data-test="raise-verbosity" @click=${() => void this.#raise()}>
           ${t("diagnostics.verbosity.raise")}
@@ -447,11 +452,6 @@ export class DiagnosticsScreen extends LitElement {
                 t("diagnostics.load_error"),
               )
             : this.#logRead.render()
-      }
-      ${
-        this.errorKey
-          ? html`<p class="error" role="alert">${codeMessage(this.errorKey)}</p>`
-          : nothing
       }
     `;
   }

@@ -5,7 +5,13 @@ import { LitElement, css, html, nothing, type PropertyValues, type TemplateResul
 import { customElement, property, state } from "lit/decorators.js";
 import { subscribeLocalDay } from "@waitron/shared";
 import { codeOf, isUnreachableReadError, readFailureText } from "@waitron/dashboard-kit";
-import { baseStyles, ChangeObserver, type WtCountBadgeTone, type WtRowActions } from "@waitron/ui";
+import {
+  ListRefusalActions,
+  baseStyles,
+  ChangeObserver,
+  type WtCountBadgeTone,
+  type WtRowActions,
+} from "@waitron/ui";
 import "@waitron/ui/src/components/wt-row-actions.js";
 import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-count-badge.js";
@@ -35,6 +41,7 @@ export class AlertsBell extends LitElement {
 
   static override styles = [
     baseStyles,
+    ListRefusalActions.styles,
     emptyReadMessageStyles,
     firstReadNoticeStyles,
     css`
@@ -58,6 +65,10 @@ export class AlertsBell extends LitElement {
         max-height: 70vh;
         overflow-y: auto;
         scroll-padding-block-end: calc(var(--wt-tap-min) + var(--wt-space-3));
+      }
+      .refusal-slot {
+        /* Cancel the popup's gap so the floating message never moves the first alert. */
+        margin-block-end: calc(-1 * var(--wt-space-1));
       }
       .see-all {
         position: sticky;
@@ -85,10 +96,6 @@ export class AlertsBell extends LitElement {
         margin: 0;
         padding: 0;
         list-style: none;
-      }
-      .error {
-        margin: 0;
-        padding: var(--wt-space-2);
       }
     `,
   ];
@@ -174,6 +181,15 @@ export class AlertsBell extends LitElement {
     </div>`;
   }
 
+  readonly #refusals = new ListRefusalActions(
+    this,
+    "wt-row-actions",
+    () => {
+      this.dispatchEvent(new CustomEvent("dismiss-alert-error"));
+    },
+    (event) => event.type === "wt-row-actions-toggle",
+  );
+
   override render(): TemplateResult {
     const count = this.alerts.length;
     const openIds = openFilingCaseIds(this.alerts);
@@ -193,12 +209,13 @@ export class AlertsBell extends LitElement {
         tone=${badgeTone(this.alerts)}
       ></wt-count-badge>
       <h2>${t("alerts.title")}</h2>
+      ${readError !== null ? this.#readFailure(readError) : nothing}
       ${
-        readError !== null
-          ? this.#readFailure(readError)
-          : this.error === null
-            ? nothing
-            : html`<p class="error" role="alert">${codeMessage(this.error)}</p>`
+        this.error === null
+          ? nothing
+          : html`<div class="refusal-slot" data-keep-open>
+              ${this.#refusals.render(codeMessage(this.error), t("action.close"))}
+            </div>`
       }
       ${
         count > 0

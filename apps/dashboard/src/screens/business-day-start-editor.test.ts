@@ -1157,6 +1157,7 @@ it("offers Retry when a preview fails without naming a field", async () => {
   await click(el, "change");
   await change(el, "dayCutover", "03:00");
   await expect.poll(() => q(el, "[data-test=preview-retry]")).toBeTruthy();
+  expect(q(el, ".form-message + [data-test=preview-retry]")).not.toBeNull();
   expect(q<WtInput>(el, "[name=dayCutover]")!.error).toBe("");
   el.model = { ...october(), revision: 5 };
   await flush(el);

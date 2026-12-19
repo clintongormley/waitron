@@ -135,9 +135,6 @@ export class EmailScreen extends LitElement {
       .guide {
         color: var(--wt-color-primary-text);
       }
-      .error {
-        color: var(--wt-color-danger);
-      }
       .failures-error + .message-list {
         margin-block-start: var(--wt-space-3);
       }
@@ -145,6 +142,7 @@ export class EmailScreen extends LitElement {
         overflow-wrap: anywhere;
       }
       .retry-action {
+        --wt-form-message-margin: var(--wt-space-1) 0;
         display: grid;
         justify-items: start;
         gap: var(--wt-space-2);
@@ -425,11 +423,13 @@ export class EmailScreen extends LitElement {
             </div>`
           : html`
               ${
-                words !== nothing || error
-                  ? html`<wt-notice duration="0" class=${queued ? "retry-success" : "error"}
-                      >${error ? codeMessage(error) : words}</wt-notice
-                    >`
-                  : nothing
+                error
+                  ? formMessage(codeMessage(error))
+                  : words === nothing
+                    ? nothing
+                    : queued
+                      ? html`<wt-notice duration="0" class="retry-success">${words}</wt-notice>`
+                      : formMessage(words)
               }
               ${
                 queued
@@ -668,17 +668,18 @@ export class EmailScreen extends LitElement {
                 pause.operatorRequired
                   ? html`<p>${t("email.pause.operator")}</p>`
                   : html`<p>${t("email.pause.review")}</p>
+                      ${feedback === "failed" ? formMessage(t("email.pause.failed")) : nothing}
                       <wt-button
                         .loading=${this.resumeRequest !== undefined}
                         @click=${() => void this.#resumePaidMail(pause.pauseId)}
                         >${t("email.pause.resume")}</wt-button
                       >`
               }
-              ${feedback === "failed" ? html`<wt-notice duration="0" class="error">${t("email.pause.failed")}</wt-notice>` : nothing}
             </div>`
           : nothing
       }
-      ${feedback && (!pause || feedback !== "failed") ? html`<p><wt-notice duration="0" class=${feedback === "failed" ? "error" : ""}>${t(`email.pause.${feedback}`)}</wt-notice></p>` : nothing}
+      ${feedback === "resumed" ? html`<p><wt-notice duration="0">${t("email.pause.resumed")}</wt-notice></p>` : nothing}
+      ${feedback === "failed" && (!pause || pause.operatorRequired) ? formMessage(t("email.pause.failed")) : nothing}
       ${
         failed && !spokenFor
           ? html`<div class="failures-error" data-test="failures-read-error">

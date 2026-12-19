@@ -156,7 +156,7 @@ it.each(["approve", "refuse"] as const)(
     );
     await expect
       .poll(() =>
-        f.el.shadowRoot!.querySelector('section p.error[role="alert"]')?.textContent?.trim(),
+        f.el.shadowRoot!.querySelector('section p.form-message[role="alert"]')?.textContent?.trim(),
       )
       .toBe("Waitron could not reach Cloud or verify its reply.");
     expect(f.find("recovery-load")).not.toBeNull();

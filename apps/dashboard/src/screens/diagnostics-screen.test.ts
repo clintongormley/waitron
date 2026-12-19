@@ -392,7 +392,7 @@ describe("diagnostics-screen", () => {
     const { el } = await mountWidget<DiagnosticsScreen>("dashboard-diagnostics-screen", { api });
     await flush(el);
     expect(q(el, "[data-first-read-failed]")).not.toBeNull();
-    expect(q(el, ".error")).toBeNull();
+    expect(q(el, ".form-message")).toBeNull();
     const banner = q(el, "[role=alert]")?.textContent;
     expect(banner).toContain(codeMessage("management_session.required", "es-ES"));
     expect(banner).not.toContain("management_session.required");
@@ -408,7 +408,7 @@ describe("diagnostics-screen", () => {
     await expect.poll(() => q(el, "[data-test=log]")).not.toBeNull();
     await expect.poll(() => errorKey(el), { timeout: 4000 }).toBe("server.internal");
     await el.updateComplete;
-    expect(q(el, ".error")?.textContent).toBe(codeMessage("server.internal"));
+    expect(q(el, ".form-message")?.textContent).toBe(codeMessage("server.internal"));
   });
 
   it("names the log, with no error line, when the first read is rejected with no code", async () => {
@@ -418,7 +418,7 @@ describe("diagnostics-screen", () => {
     expect(q(el, "[data-first-read-failed] [role=alert]")?.textContent?.trim()).toBe(
       t("diagnostics.load_error"),
     );
-    expect(q(el, ".error")).toBeNull();
+    expect(q(el, ".form-message")).toBeNull();
   });
 
   it("surfaces a rejected raise as a localised role=alert", async () => {
@@ -482,7 +482,7 @@ describe("diagnostics-screen messages across an outage", () => {
     await flush(el);
     expect(q(el, "wt-placeholder")).toBeNull();
     expect(q(el, "[data-test=empty]")).toBeNull();
-    expect(q(el, ".error")?.textContent).toBe(codeMessage("authorization.not_permitted"));
+    expect(q(el, ".form-message")?.textContent).toBe(codeMessage("authorization.not_permitted"));
     expect(q(el, "[data-first-read-failed] [role=alert]")?.textContent?.trim()).toBe(
       readStateCopy(currentLocale()).unreachable,
     );
@@ -501,7 +501,7 @@ describe("diagnostics-screen messages across an outage", () => {
     expect(q(el, "[data-first-read-failed] [role=alert]")?.textContent?.trim()).toBe(
       t("diagnostics.load_error"),
     );
-    expect(q(el, ".error")).toBeNull();
+    expect(q(el, ".form-message")).toBeNull();
     expect(q(el, "wt-placeholder")).toBeNull();
     q(el, "[data-first-read-retry]")!.focus();
     await userEvent.keyboard("{Enter}");
@@ -828,7 +828,7 @@ it.each([
   const action = q(el, '[data-description-decision="discard"]')!;
   const actionLabel = action.textContent?.trim();
   await userEvent.click(action);
-  await expect.poll(() => q(el, ".error[role=alert]")?.textContent).toBe(refusal);
+  await expect.poll(() => q(el, ".form-message[role=alert]")?.textContent).toBe(refusal);
   expect(actionLabel).toBe(discard);
   expect(q(el, "[data-problem-description]")?.textContent).toContain("Printer jammed");
 });
@@ -862,7 +862,7 @@ it("clears a failed poll's message once a later poll succeeds", async () => {
     expect(q(el, "[data-first-read-failed] [role=alert]")?.textContent?.trim()).toBe(
       readStateCopy(currentLocale()).unreachable,
     );
-    expect(q(el, ".error")).toBeNull();
+    expect(q(el, ".form-message")).toBeNull();
     await vi.advanceTimersByTimeAsync(1500);
     await el.updateComplete;
     expect(q(el, "[role=alert]")).toBeNull();

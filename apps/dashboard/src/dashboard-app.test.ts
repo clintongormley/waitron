@@ -9602,10 +9602,15 @@ describe("alerts in the shell", () => {
     await flush(el);
     firstInAlertRows(bell(el)!.shadowRoot!, "[data-test=alert-handle]")!.click();
     await vi.waitFor(() =>
-      expect(bell(el)!.shadowRoot!.querySelector("[role=alert]")?.textContent).toContain(
-        codeMessage("alert.not_found"),
-      ),
+      expect(
+        bell(el)!.shadowRoot!.querySelector<HTMLElement & { message: string }>(
+          "wt-banner[role=alert]",
+        )?.message,
+      ).toContain(codeMessage("alert.not_found")),
     );
+    bell(el)!.shadowRoot!.querySelector("wt-banner")!.dispatchEvent(new CustomEvent("wt-close"));
+    await flush(el);
+    expect(bell(el)!.shadowRoot!.querySelector("wt-banner")).toBeNull();
     expect(countOf(el)).toBe(1);
   });
 
