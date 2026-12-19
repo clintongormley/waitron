@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { userEvent } from "vitest/browser";
+import { page, userEvent } from "vitest/browser";
 import type { FloorMapDrop, WtFloorMap } from "@waitron/ui";
 import { cleanupWidgets, mountWidget, floorRoomControls } from "../widgets/test-helpers.js";
 import type { TillFloorScreen } from "./till-floor-screen.js";
@@ -443,7 +443,7 @@ describe("till-floor-screen: dragging on today's plan — joins and seating", ()
 
     const dialog = el.shadowRoot!.querySelector("till-seat-dialog")!;
     expect(dialog).not.toBeNull();
-    expect(dialog.tableLabel).toBe("Bar 1 and Bar 2");
+    expect(dialog.tableLabel).toBe("Bar\u00a01 and Bar\u00a02");
     expect(api.getSeatBooking).toHaveBeenCalledWith("F1", ["F2"]);
     expect(dialog.renderRoot.textContent).toContain("Booking “Garcia” starts on 4 at 21:30.");
     expect(dialog.renderRoot.querySelectorAll("[data-table-warning-band]")).toHaveLength(2);
@@ -526,7 +526,9 @@ describe("till-floor-screen: dragging on today's plan — joins and seating", ()
     "labels both tables in the Seat title in %s",
     async (locale) => {
       const original = currentLocale();
+      const { innerWidth, innerHeight } = window;
       try {
+        await page.viewport(390, 844);
         setLocale(locale);
         const el = await mount(
           [
@@ -540,11 +542,21 @@ describe("till-floor-screen: dragging on today's plan — joins and seating", ()
         await el.updateComplete;
         const dialog = el.shadowRoot!.querySelector("till-seat-dialog")!;
         await dialog.updateComplete;
-        const table = tablesTitle(["Table 12", "Table 6"]);
-        expect(dialog.shadowRoot!.querySelector("wt-top-bar")!.heading).toBe(
-          fill(t("seat.title"), { table }),
-        );
+        const table = tablesTitle(["Table\u00a012", "Table\u00a06"]);
+        const bar = dialog.shadowRoot!.querySelector("wt-top-bar")!;
+        expect(bar.heading).toBe(fill(t("seat.title"), { table }));
+        await bar.updateComplete;
+        await document.fonts.ready;
+        const text = bar.shadowRoot!.querySelector('slot[name="title"]')!.lastChild!;
+        for (const name of ["Table 12", "Table 6"]) {
+          const start = text.textContent!.replaceAll("\u00a0", " ").indexOf(name);
+          const range = document.createRange();
+          range.setStart(text, start);
+          range.setEnd(text, start + name.length);
+          expect(range.getClientRects().length, name).toBe(1);
+        }
       } finally {
+        await page.viewport(innerWidth, innerHeight);
         setLocale(original);
       }
     },

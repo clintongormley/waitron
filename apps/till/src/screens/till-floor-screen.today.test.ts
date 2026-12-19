@@ -1064,7 +1064,7 @@ describe("till-floor-screen: today's names", () => {
     );
     await el.updateComplete;
     expect(el.shadowRoot!.querySelector("till-seat-dialog")!.tableLabel).toBe(
-      "Counter 4 and Counter 5",
+      "Counter\u00a04 and Counter\u00a05",
     );
   });
 
@@ -1303,7 +1303,7 @@ describe("till-floor-screen: today's names", () => {
     );
     el.canChangeToday = true;
     await tap(el, "t5");
-    expect(await seatTitle(el)).toBe("Seat at Counter 4 and Counter 5");
+    expect(await seatTitle(el)).toBe("Seat at Counter\u00a04 and Counter\u00a05");
   });
 
   it("the seat window names a table with no name for today by its saved name alone", async () => {
@@ -1317,14 +1317,14 @@ describe("till-floor-screen: today's names", () => {
     const el = await mount([counter4({}, { fixed: true }), bar({ fixed: true })], stubApi());
     el.canChangeToday = true;
     await drop(el, { tableId: "tb", x: 3, y: 3, targetId: "t4" });
-    expect(await seatTitle(el)).toBe("Seat at Bar and Counter 4");
+    expect(await seatTitle(el)).toBe("Seat at Bar and Counter\u00a04");
   });
 
   it("the seat window names two fixed tables with no names for today by their group name alone", async () => {
     const el = await mount([counter5({ fixed: true }), bar({ fixed: true })], stubApi());
     el.canChangeToday = true;
     await drop(el, { tableId: "tb", x: 5, y: 3, targetId: "t5" });
-    expect(await seatTitle(el)).toBe("Seat at Bar and Counter 5");
+    expect(await seatTitle(el)).toBe("Seat at Bar and Counter\u00a05");
   });
 
   it("the seat window receives the saved name for a renamed table on its own", async () => {

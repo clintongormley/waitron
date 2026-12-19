@@ -299,7 +299,7 @@ describe("dropAction", () => {
       kind: "seat",
       tableId: "f1",
       withTableIds: ["f2"],
-      heading: "Bar 1 and Bar 2",
+      heading: "Bar\u00a01 and Bar\u00a02",
     });
     const f3 = table("f1", "Bar 1", { today: today({ fixed: true }) });
     expect(dropAction([f3, f2], { tableId: "f1", x: 4, y: 0, targetId: "f2" })).toMatchObject({
@@ -799,7 +799,7 @@ describe("today's names on a drop and a group split", () => {
       kind: "seat",
       tableId: "c6",
       withTableIds: ["c4", "c5"],
-      heading: "Counter 6, Counter 4 and Counter 5",
+      heading: "Counter\u00a06, Counter\u00a04 and Counter\u00a05",
     });
   });
 
@@ -812,7 +812,7 @@ describe("today's names on a drop and a group split", () => {
       kind: "seat",
       tableId: "bar",
       withTableIds: ["c4"],
-      heading: "Bar and Counter 4",
+      heading: "Bar and Counter\u00a04",
     });
   });
 
