@@ -900,6 +900,7 @@ it("uses Galician series labels on the first setup screen", () => {
 it.each([
   ["ca-ES", "Treu del local", "Treu de la llista"],
   ["ca-ES-valencia", "Trau del local", "Trau de la llista"],
+  ["gl-ES", "Retira do local", "Quita da lista"],
 ] as const)(
   "uses the same row actions in setup recovery instructions in %s",
   (locale, remove, clear) => {
@@ -1003,6 +1004,7 @@ const topics: {
     english: promotionWords.emergency.en,
     base: promotionWords.emergency["gl-ES"],
   },
+  { name: "Galician setup", english: setupEnglish, base: setupCatalogues["gl-ES"] ?? {} },
   {
     name: "Catalan and Valencian setup",
     english: setupEnglish,

@@ -1,0 +1,126 @@
+import type { finishEn } from "./finish.js";
+
+export const finishGl: Record<keyof typeof finishEn, string> = {
+  "mode_pill.demo": "Demostración",
+  "mode_pill.prepare": "Preparación",
+  "mode_pill.live": "En vivo",
+  "mode_pill.not_live": "Preparación ou demostración",
+  "provisioning.heading": "Configurando este servidor",
+  "provisioning.setting_up": "Configurando {legalName}",
+  "provisioning.keep_open": "Mantén esta páxina aberta.",
+  "provisioning.busy": "Configurando…",
+  "provisioning.failed_heading": "Configuración",
+  "provisioning.trust_help_link": "A axuda sobre o certificado e a conexión",
+  "provisioning.trust_help_after":
+    "ábrese nunha pestana nova. O que introduciches queda nesta pestana ata que a peches ou a recargues.",
+  "provisioning.reset": "Restablece este servidor",
+  "provisioning.retry": "Téntao de novo",
+  "reset.heading": "Restablecer este servidor",
+  "reset.heading_resetting": "Restablecendo este servidor",
+  "reset.explanation":
+    "Borrarase deste servidor o que quedou da incorporación incompleta e reiniciarase para configuralo desde cero. O servidor principal non cambia e pode seguir amosándoo na lista.",
+  "reset.remove_plain":
+    "Para quitalo da lista, abre o panel do servidor principal e vai a Sistema → Servidores. No menú da fila deste servidor escolle «Retira do local». Abre de novo o menú e escolle «Quita da lista». Se a fila xa indica «Retirado», abonda con «Quita da lista». Faino antes de volver incorporar este servidor. Se non, engadirase unha segunda fila difícil de distinguir da primeira ou rexeitarase a incorporación se a lista está chea.",
+  "reset.remove_before": "Para quitalo desa lista, abre a",
+  "reset.servers_link": "páxina Servidores",
+  "reset.remove_after":
+    "do servidor principal e, no menú da fila deste servidor, escolle «Retira do local» e despois «Quita da lista» (só «Quita da lista» se a fila xa indica «Retirado»). Faino antes de volver incorporar este servidor. Se non, engadirase unha segunda fila difícil de distinguir da primeira ou rexeitarase a incorporación se a lista está chea.",
+  "reset.find_address":
+    "Na páxina Servidores do servidor principal, a fila deste servidor amosa este enderezo:",
+  "reset.back": "Volve",
+  "reset.submit": "Restablece este servidor",
+  "reset.busy": "Restablecendo…",
+  "reset.reload": "Volve cargar",
+  "done.heading": "Configuración completada",
+  "done.cloud_staff_email_unavailable":
+    "Non se puido confirmar o correo electrónico do persoal de Waitron Cloud.",
+  "done.cloud_staff_email_link": "Abre Sistema → Correo",
+  "done.heading_rebuilt": "Reconstruído desde a túa copia de seguridade",
+  "done.heading_restored": "Restaurado desde a túa copia de seguridade",
+  "done.restarting":
+    "O servidor estase a reiniciar. Esta páxina comproba se xa está dispoñible e amosará o Panel e o Punto de venda cando volva. Mantena aberta.",
+  "done.slow_restart":
+    "Está tardando máis do habitual. Restaurar unha copia de seguridade grande pode levar varios minutos. Mantén esta páxina aberta para que siga comprobándoo.",
+  "done.extended_restart":
+    "O servidor aínda non volveu. Comproba que o servidor estea acendido e conectado á rede. Despois abre {address} noutra pestana. Esta páxina seguirá comprobándoo.",
+  "done.needs_attention":
+    "O servidor volve estar dispoñible, pero aínda non pode cobrar. Esta páxina segue comprobándoo e amosará Panel e Punto de venda cando sexa posible.",
+  "done.ready": "O servidor está listo. Ábreo desde aquí:",
+  "done.start_failed": "O servidor non arrancou.",
+  "done.clock_needed":
+    "Antes de crear as series de facturas novas, o servidor necesita que volvas confirmar a súa hora.",
+  "done.waiting_for_clock":
+    "Antes de crear as series de facturas novas, o servidor necesita que volvas confirmar a súa hora. Comproba que as dúas horas de abaixo son correctas e preme Confirma a hora. Se a hora do servidor está mal, preme Este dispositivo para poñela coa hora deste dispositivo.",
+  "done.clock_confirmed": "Hora confirmada. Esta páxina avísache cando o servidor estea listo.",
+  "done.clock.server_time": "Hora do servidor:",
+  "done.clock.device_time": "Hora deste dispositivo:",
+  "done.clock.confirm": "Confirma a hora",
+  "done.clock.this_device": "Este dispositivo",
+  "done.clock.on_box": "Esta pantalla está no propio servidor, polo que a súa hora non conta.",
+  "done.clock.set_refused": "O servidor non puido poñerse en hora con este dispositivo.",
+  "done.clock.key_refused": "O servidor non aceptou a chave mestra que garda esta páxina.",
+  "done.clock.unanswered":
+    "Non se puideron obter as dúas horas do servidor. «Confirma a hora» e «Este dispositivo» seguen desactivados. A páxina volverá comprobalo automaticamente.",
+  "done.description.dashboard":
+    "Configura a carta, o persoal, os dispositivos e os axustes, e consulta as túas vendas.",
+  "done.description.till": "Toma pedidos e cobra.",
+  "done.description.email":
+    "Le as mensaxes das contas de demostración, como os convites e as solicitudes para restablecer o contrasinal.",
+  "done.description.server": "A súa páxina ten un botón para intentar arrancalo de novo.",
+  "done.link.till": "Punto de venda",
+  "done.link.dashboard": "Panel",
+  "done.link.server": "Servidor",
+  "done.link.email": "Bandexa de correo",
+  "done.devices.intro": "Como conectar de novo os dispositivos:",
+  "done.devices.local":
+    "Os dispositivos TPV e as pantallas de estación que se abriron en https://waitron.local volven conectarse automaticamente.",
+  "done.devices.ip":
+    "Os que se abriron nun enderezo IP (por exemplo, escaneando un código QR) hai que volver abrilos: vai a {trust} neste servidor, escanea o seu código QR e volve configurar o dispositivo.",
+  "done.devices.trust_new_tab": "{address} (ábrese nunha pestana nova)",
+  "done.devices.print_agent":
+    "Un axente de impresión neste servidor volve conectarse automaticamente. Se está noutro ordenador e se lle deu un enderezo IP, cambia o enderezo do servidor na páxina do axente, no porto 9110 dese ordenador.",
+  "done.pack.heading": "Paquete de recuperación",
+  "done.pack.lead":
+    "Descarga, imprime ou copia a chave mestra e gárdaa nun lugar seguro, lonxe deste servidor.",
+  "done.pack.warning": "Esta é a única vez que se amosa a chave mestra.",
+  "done.pack.key_name": "Chave mestra · {name}",
+  "done.pack.download": "Descarga",
+  "done.pack.print": "Imprime",
+  "done.pack.copy": "Copia",
+  "done.pack.copied": "Copiada.",
+  "done.pack.copy_failed": "Non se puido copiar.",
+  "done.pack.print_failed": "O navegador bloqueou a impresión.",
+  "done.pack.continue": "Continúa",
+  "done.joining.heading": "Este servidor estase a incorporar",
+  "done.joined.heading": "Este servidor xa se incorporou",
+  "done.joining.status": "Incorporación en curso. Pode tardar uns minutos.",
+  "done.joining.copy_waiting":
+    "Incorporación en curso. Esperando a que o servidor principal envíe a súa copia dos datos do restaurante.",
+  "done.joining.copy_restoring":
+    "Incorporación en curso. Copiando os datos do restaurante desde o servidor principal. O servidor principal segue vendendo.",
+  "done.joining.copy_ready":
+    "Incorporación en curso. A copia está completa e este servidor estase a reiniciar.",
+  "done.joining.ended_heading": "O servidor principal retirou este servidor",
+  "done.joining.ended_status":
+    "Alguén escolleu «Retira do local» no servidor principal antes de que chegase a primeira copia dos datos do restaurante. Este servidor deixou de esperar e non será o servidor de reserva.",
+  "done.joining.ended_help": "Abre a páxina Servidores do servidor principal.",
+  "done.joining.lost_before":
+    "Esta páxina xa non pode comunicarse con este servidor. Adoita ocorrer cando se reinicia para incorporarse ao local e pasa a usar o certificado de seguridade do restaurante, que este navegador non aceptou. A",
+  "done.joining.lost_link": "páxina Servidores",
+  "done.joining.lost_after":
+    "do servidor principal amosa o estado deste servidor se figura na lista.",
+  "done.task.done": "Feito",
+  "done.task.in_progress": "En curso",
+  "done.task.ended": "Terminado",
+  "done.task.to_do": "Pendente",
+  "done.task.join": "Incorpórate ao restaurante",
+  "done.task.label": "Imprime o código QR deste servidor",
+  "done.task.label_why":
+    "Imprime o código QR e pégao neste servidor. Se o servidor principal falla, podes escanear o código QR cunha caixa ou un móbil da rede do local para converter este servidor de reserva no novo servidor principal.",
+  "done.label.why":
+    "Imprime o código QR e pégao neste servidor. Cada servidor do restaurante ten un: se o servidor principal falla, escanea o código QR dun servidor de reserva cunha caixa ou un móbil da rede do local para cambiar a ese servidor.",
+  "done.label.print": "Imprime o código QR",
+  "done.label.words":
+    "Se o servidor principal falla, escanea isto con calquera caixa ou móbil conectado á rede do local",
+  "done.label.qr_alt": "Código QR que abre a páxina de cambio deste servidor",
+};

@@ -1,3 +1,9 @@
+import { finishGl } from "./strings/finish-gl.js";
+import { handoverGl } from "./strings/handover-gl.js";
+import { restoreGl } from "./strings/restore-gl.js";
+import { shellGl } from "./strings/shell-gl.js";
+import { startGl } from "./strings/start-gl.js";
+import { venueGl } from "./strings/venue-gl.js";
 import { handoverCa, handoverEn, handoverEs, handoverValencia } from "./strings/handover.js";
 import { finishCa, finishEn, finishEs, finishValencia } from "./strings/finish.js";
 import { restoreCa, restoreEn, restoreEs, restoreValencia } from "./strings/restore.js";
@@ -15,6 +21,17 @@ export const commonEn = {
   "file_input.replace": "Choose another file",
   "file_input.preview": "Selected file preview",
 } as const;
+
+const commonGl: Record<keyof typeof commonEn, string> = {
+  "unsaved.heading": "Queres descartar os cambios sen gardar?",
+  "unsaved.message": "Os cambios aínda non se gardaron.",
+  "unsaved.keep": "Continúa editando",
+  "unsaved.discard": "Descarta os cambios",
+  "file_input.drop": "Solta aquí un ficheiro",
+  "file_input.choose": "Escolle un ficheiro",
+  "file_input.replace": "Escolle outro ficheiro",
+  "file_input.preview": "Vista previa do ficheiro seleccionado",
+};
 
 export const commonCa: Record<keyof typeof commonEn, string> = {
   "unsaved.heading": "Vols descartar els canvis sense desar?",
@@ -65,6 +82,15 @@ export const es: Record<StringKey, string> = {
 export const catalogues: Record<string, Partial<Record<StringKey, string>>> = {
   "en-GB": en,
   "es-ES": es,
+  "gl-ES": {
+    ...commonGl,
+    ...finishGl,
+    ...handoverGl,
+    ...restoreGl,
+    ...shellGl,
+    ...startGl,
+    ...venueGl,
+  },
   "ca-ES": {
     ...commonCa,
     ...shellCa,
