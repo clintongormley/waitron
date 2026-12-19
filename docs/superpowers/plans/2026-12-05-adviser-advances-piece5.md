@@ -2,8 +2,8 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking. Every implementer is dispatched as `subagent_type: "implementer"`.
 
-**Status:** for the watcher (lane L, 2026-12-05), revised the same day after a fresh-context read.
-Fiscal, a migration and a contract between packages: the owner lands it, with the full review.
+**Status:** cleared by the watcher 2026-12-06 04:51 with four changes; revised by lane N on
+2026-12-19 (the next section), which wins over everything below it. Fiscal, a migration and a contract between packages: the owner lands it, with the full review.
 Nothing is built. **Built only after piece 4 lands** ([its plan](2026-12-05-adviser-advances-piece4.md),
 not yet cleared): every task uses piece 4's `booking_advances`, `BookingAdvanceServices`, origin
 `dashboard`, `advance.not_waiting` and Take off. Supersedes "Piece 5 (PR 5)" of
@@ -30,6 +30,161 @@ piece 4's §6 Q1 and Q9.
 `wc`, `git log`) and read its output. No test was run for this plan.
 
 ---
+
+## Revision, 19 December 2026 (lane N): three pull requests, and Task 6 through the refund window
+
+Sources: the watcher's four changes of 2026-12-06 04:51 and its 2026-12-08 15:22 point 4 ("re-plan
+against spec §2.5 … money goes back through the one refund window, and the word is
+'Refund'/'Devolver'"), both in `~/waitron-campaign-l/archive/questions-to-2026-12-09.md` (READ);
+[refund spec](../specs/2026-12-08-one-refund-window-design.md) §2.2, §2.5, §2.6 (READ); the owner's
+"Advance first (Recommended)", 17 Dec 09:45 (`~/waitron-campaign-shared/desk/done/20261216-1855-f-advance-order.md`,
+READ); code at main `5481d2821e`. Piece 4 landed as #5523.
+
+### Reuse search
+
+Ran: `rg keepDifference|exceeds_bill|party_bill_open` over `apps/server/src`, `apps/till/src`,
+`packages`; `rg 'creditToZero|creditStandingAdvances|withIssuance|refund_of_advance'`; read
+[lane F's OVERPAID 3 plan](2026-12-08-f-overpaid-advance-correction.md) and DESIGN.md's Current
+drawings (Refunds; Booking payments).
+
+| Found | Use |
+| --- | --- |
+| `creditToZero` (`apps/server/src/cancel-credit.ts:111`, READ): `creditWholeInvoice` without its `settleSale`, already taking `askedAt: DeviceOrigin \| null` | **Used as it is** in place of Task 2's new `fileStandingCredit`; only its `cfg` widens to `SaleOriginConfig` with Task 3's delivery change |
+| `withIssuance` on `BookingAdvanceServices` (`packages/module/src/booking-seats.ts:39`, READ; piece 4) | **Used as it is**; Task 4's "the seat gains `withIssuance`" is already done |
+| `creditStandingAdvances` (`apps/server/src/correction-payments.ts:250`, READ) | **Not used**: it credits the advances a bill's payments name; a waiting booking payment is on no bill |
+| Lane F's advance refund (OVERPAID 3a/3b): the refund window's **Paid in advance** row, one **Refund** press over several payments, the advance's receipt corrected before the bill's (owner, 17 Dec) | **Extended** by PR 5c to booking payments, which its 3b keeps out ("Test booking payments stay excluded") |
+| `bill.refund_of_advance` (`apps/server/src/bill-refunds.ts:328-330`, READ) | Lifted for `booking_advance` by PR 5c only, on lane F's path |
+| Piece 4's **Keep the difference** (`apps/server/src/booking-advance-take-off.ts:129-160`, `apps/till/src/widgets/booking-payments-pay.ts:290-301`, READ) | **Used as it is** (the watcher found piece 4 consistent with the refund plan, 8 Dec 15:22 point 6) |
+
+### The watcher's 6 December changes, now part of the plan
+
+1. **Give back on the dashboard hands back the whole payment.** No amount field; no `submissionId`,
+   `expectedLeft`, `advance.left_changed`; `advance_outcomes` loses `submission_id`, `fingerprint`
+   and their rules. A payment is **waiting** here when it has no `bill_advances` row and something
+   left (`advanceOwnGroups` gross above zero), whatever the booking's date or status: not piece 4's
+   `waitingBookingAdvances`, which lists only bookings dated today or yesterday that are `booked` or
+   `seated` (`packages/bookings/src/payments-seat.ts:24-25`, READ). A repeated press finds nothing
+   left and is refused `advance.not_waiting`. Tests add K6 (a completed booking) and a booking dated
+   next week. K2 stays only as the watcher worded it, "difference given back at the till, then
+   no-show", and moves to PR 5c.
+2. **Three pull requests** (the watcher's two, with Task 6 moved out because it now waits on lane F):
+   - **5a** (adds the migration; the owner lands it): Task 1 (all three outcomes), Task 2, Task 3
+     whole only, Task 4 without `recordVatGivenBack`, Task 5 without **Give back the VAT**, Task 8 for
+     these. PR first line: "Resets test venues: what happened to a booking's payment (core's
+     starting migration rebuilt)."
+   - **5b** (no migration): VAT given back (Task 4's verb and route, Task 5's button) and Task 7's
+     three workbook columns.
+   - **5c**: Task 6 as re-planned below.
+   Each lands on its own: 5a needs nothing from 5b, 5c or lane F; 5b reads only 5a's table.
+3. **A booking whose payment a bill took off may go from `booked` straight to `completed`**
+   (`packages/bookings/src/bookings.ts:348` allows only `seated`, READ), in 5a's Task 4, and Task 5
+   shows **Complete** on such a booking (today only on a seated one,
+   `packages/bookings/src/dashboard/bookings-screen.ts:617`, READ): one server case (K7's booking
+   completed, nothing filed) and one screen case. No-show and Cancel stay for parties that did not come.
+4. **Which layer tests what.** The server verbs (`booking-advance-outcome.test.ts`,
+   `booking-advance-give-back.test.ts`) own the filings, figures, skips, the clock, permissions and
+   all-or-nothing; the bookings package (`bookings.test.ts`, `routes.test.ts` on `fake-core.ts`) owns
+   the order (status first), a required choice, routes and codes; the screen tests own the dialogs
+   and words. Task 4's route retry test is dropped.
+
+### Other corrections to 5a found on today's main
+
+- **Delivery with no device.** `creditToZero` sends its corrective through `deliverPartialCorrective`
+  (`apps/server/src/cancel-credit.ts:170-181`, READ), so Task 3's widening to `SaleOriginConfig`
+  covers it too. With no person at a till asking, a ticket's corrective is emailed where the ticket
+  was emailed (`apps/server/src/partial-corrective.ts:110-121`, READ). The plan accepts that, under
+  the owner's 11 Dec rule that every receipt is printed or emailed; §1's and K1's "a ticket's
+  corrective is not sent" now reads "is emailed where its ticket was emailed, and otherwise listed in
+  Find a bill" (the rest of that rule's gap is A2011's).
+- **Current design (5a).** The Bookings screen's payment rows and ⋮ are the booking-payment frames
+  `B1`–`B4-menu` (owner, 7 Dec; DESIGN.md "Booking payments"). The No-show and Cancel confirmations,
+  the Give back confirmation and a payment's state line ("Kept 40,00 € · SR/7") have no drawing:
+  lane P draws them from those frames and the owner approves them before Task 5 is built (lane rule 5).
+  **Pieces used:** `wt-dialog` for the confirmations, the ⋮ of `B4-menu` for Give back, the shared
+  red refusal line above the buttons (`FormFeedback`), the bookings row's muted second line for the
+  state. No new shared piece.
+- **Sizes.** `bookings-screen.ts` is 958 lines against the 1,000-line cap and `bookings.ts` 397
+  (RUN `wc -l`): Task 5's new screen code goes in `booking-payment-actions.ts`, not the screen.
+- **Global Constraints' "No task moves money"** holds for 5a and 5b. 5c pays cash only through the
+  refund path, after `refuseUntilRecordable`.
+
+### Task 6 re-planned (PR 5c): Refund the difference through the one refund window
+
+**Depends on:** lane F's OVERPAID 3a (server and till), 3b and 3c on main (3c closes a bill left
+overpaid by an advance at the day close; before it, such a bill stays open overnight).
+
+**What a person does** (K5): the party ate €800.00, all at 10%; its booking payment F/3 was
+€1,000.00. On Pay, the booking payment's **Apply** is refused as today (`advance.exceeds_bill`),
+now with three choices: **Keep the difference** (piece 4, unchanged), **Refund the difference**
+(«Devolver la diferencia») and **Stop**. Refund the difference takes the whole €1,000.00 off the
+bill, which is then overpaid by €200.00 and not issued, and opens the till's refund window on it at
+frame 4, with the booking payment as its **Paid in advance** row, €200.00 and Reason **Overpaid**,
+as lane F's 3a-ii draws it. When the refund completes, Waitron corrects F/3 by €200.00 first (R1 by
+differences, −181.82 and −18.18; a ticket is restated at €800.00, 727.27 + 72.73), then issues the
+bill at €0.00 with €800.00 taken off, in one transaction (owner, 17 Dec), and writes
+`advance_outcomes` `given_back` €200.00 naming the corrective. As with Keep, the bill is issued
+then, so later rounds go on a new bill; the confirmation says so. **Stop** in the window leaves the
+bill overpaid by an advance: 5c lifts lane F 3b's "booking payments stay excluded" so Finish's
+Refund works on it too, and more dishes simply use the payment up.
+
+**Only before money is received.** `advance.exceeds_bill` is raised only while the bill has received
+no money (`booking-advance-take-off.ts:129-132`, READ); once it has, the answer is `bill.overpaid`
+and the till offers Keep alone, as today.
+
+**Money and permission.** A booking payment's tender is `other` (`apps/server/src/booking-advance.ts:121`,
+READ): it came in outside the till, and `refunds.method` allows only `cash` or `card`
+(`packages/db/src/schema/refunds.ts:25`, READ). Recommended (Q1): **In cash** only. Cash handed back
+for money that never came in as cash always needs **Give cash refunds**, a holder's PIN when the
+person lacks it, as cash back for a card (spec §2.6), whatever day the payment was recorded.
+`refundTender` names `booking_advance` (it answers `undefined` today, `bill-refunds.ts:183-189`,
+READ). The takings report's cash given back for money not taken in cash is `r.method = 'cash' and
+bp.method = 'card'` (`packages/reporting/src/cash-up.ts:124`, READ); 5c widens it to
+`bp.method in ('card', 'booking_advance')`, with a case.
+
+**Changes.** Server: Take off's `keepDifference` becomes `difference?: "keep" | "refund"`, the
+fingerprint gaining a `:refund` form (`booking-advance-take-off.ts:74-77`); `refund` takes the whole
+payment off despite `advance.exceeds_bill`, refused `advance.party_bill_open` when the party has
+another open bill, as Keep is (`:53-72`, `:145`), since the €200.00 would then pay that bill;
+`bill-refunds.ts` admits a `booking_advance` row on lane F's advance path and writes the `given_back`
+row in the refund's filing transaction. Till: the refusal's third choice, then the refund window
+opened on that payment. No new till route, so no new profile-actions or profile-zones rows.
+
+**Current design:** piece 4's till frames `T1`–`T6-unsent` (owner, 7 Dec) for the refusal; the refund
+spec's frame 4 (owner, 8 Dec) and lane F's two-payment refund drawing (3a-ii; whether the owner has
+approved it yet, not checked). The refusal's third choice is a look change: lane P draws it from the
+`T` refusal frame and the owner approves it before the till part is built. **Pieces used:** the red
+line and `wt-form-actions` of piece 4's refusal; the refund window (`till-bill-refund.ts`,
+`bill-refund-dialog.ts`, `refundResult` in `give-back-result.ts`); `wt-segmented-control` for
+**Refund method** if Q1 adds a second method. No new shared piece.
+
+**Tests.** Server (`booking-advance-take-off.test.ts`, lane F's `advance-corrections.test.ts`): K5 as
+a full invoice and as a ticket; F/3's corrective filed before the bill's invoice; one `given_back`
+row; Take off with Refund does not issue the bill; a repeated Refund press files one corrective;
+another open bill on the party: `advance.party_bill_open`, nothing written; Stop, then €200.00 more
+dishes: the bill issues at €1,000.00 and F/3 is untouched; a cash refund of a payment recorded the
+same day still asks for Give cash refunds; while the box waits for its time, Take off with Refund
+and the refund write nothing; K2: after Refund the difference, No-show files nothing for F/3; the
+day close with a booking payment left overpaying (lane F's 3c case, with an `other` tender). Till:
+the three choices; the window opens on the booking payment's row at €200.00.
+
+**Size:** about 200 product and 320 test lines on top of lane F's path (words in two languages,
+guide, `refundTender`, the 3b exclusion lifted). No migration with Q1 (b).
+
+### Questions for the watcher (supersede §7's Q2)
+
+1. **How a booking payment's money goes back at the till.** (a) **In cash** or **By transfer**
+   (recorded only; no money moves in Waitron, as the dashboard's Give back says); (b) **In cash**
+   only; (c) By transfer only. **Recommended: (b)**: the owner's model names card and cash only
+   (spec §0), and (a) or (c) adds a migration (`refunds.method`) and a change to how the takings
+   report reads refunds. Money owed back by transfer can still go back through the dashboard's whole
+   Give back before the day, or by Keep then a transfer outside Waitron.
+2. **Who builds 5c.** (a) Lane N, after lane F's 3a, 3b and 3c land; (b) lane F, by not excluding
+   booking payments in 3b. **Recommended: (a)**: lane F's pull requests stay as cleared.
+3. **Refund the difference with another open bill on the party** is refused `advance.party_bill_open`,
+   as Keep is (the old Task 6 did the same). Confirm.
+
+5a does not depend on any of these and can start on clearance, its look waiting for lane P and the
+owner before Task 5.
 
 ## 1. What a person can do once it lands
 
@@ -210,7 +365,7 @@ recorded 1,750, RUN `wc -l`, `scripts/product-file-size-limits.json:48`; piece 4
    blocks No-show or Cancel (K7).
 4. **After a part given back**, Take off and the rest's record use what is left: `left` is the
    advance plus its correctives (`apps/server/src/bill-advances.ts:261`, `:403`, READ) (K2, K5).
-5. **A retried Give back** files one corrective.
+5. ~~**A retried Give back** files one corrective.~~ Withdrawn 19 Dec: a whole Give back pressed again is refused `advance.not_waiting`.
 6. **From the dashboard** no device is read, and a company corrective not emailed can be emailed from
    Find a bill.
 7. **While the box waits for its time**, every verb writes nothing.
@@ -266,6 +421,8 @@ saleId; correctiveSaleId }[]>` in `booking-advance-outcome.ts`. Full-invoice del
 
 ### Task 3: give back a part, and send the corrective from the dashboard (server)
 
+> **Revised 19 Dec:** whole Give back only; every amount, `submissionId`, `expectedLeft`, `advance.left_changed` and retry case below is withdrawn (top of this plan).
+
 **Produces:** `giveBackBookingAdvance(tx, deps, cfg: SaleOriginConfig, { saleId, amount: Decimal,
 submissionId, expectedLeft: Decimal, authz, personId }): Promise<{ correctiveSaleId; replayed:
 boolean }>`; `readShownCorrectiveDelivery`, `sendFiledCorrective` and `defaultCorrectiveWay` take
@@ -297,6 +454,8 @@ boolean }>`; `readShownCorrectiveDelivery`, `sendFiledCorrective` and `defaultCo
 
 ### Task 4: VAT given back, and the bookings routes
 
+> **Revised 19 Dec:** whole Give back only; every amount, `submissionId`, `expectedLeft`, `advance.left_changed` and retry case below is withdrawn (top of this plan).
+
 - `recordVatGivenBack(tx, deps, { saleIds, authz, personId })`: one `vat_given_back` row per kept
   payment, amount its corrective's VAT; `sale.rectify` through `authorizeManager`
   (`packages/identity/src/manager-login.ts:193`, RUN); refused `advance.nothing_kept` ("This
@@ -324,6 +483,8 @@ boolean }>`; `readShownCorrectiveDelivery`, `sendFiledCorrective` and `defaultCo
 
 ### Task 5: the Bookings screen
 
+> **Revised 19 Dec:** whole Give back only; every amount, `submissionId`, `expectedLeft`, `advance.left_changed` and retry case below is withdrawn (top of this plan).
+
 **Files:** `packages/bookings/src/dashboard/bookings-screen.ts` (528 lines, RUN `wc`), a new
 `booking-payment-actions.ts` beside it, `client.ts`, `strings.ts`; tests beside each.
 
@@ -343,6 +504,8 @@ boolean }>`; `readShownCorrectiveDelivery`, `sendFiledCorrective` and `defaultCo
   `scripts/shared-ui-users.test.ts`, the bookings dashboard tests; commit.
 
 ### Task 6: Give back the difference at the till
+
+> **Superseded** by the 19 December revision's PR 5c (top of this plan). Kept for its history.
 
 - Piece 4's `takeOffBookingAdvance` `keepDifference: boolean` becomes `difference?: "keep" |
   "give_back"`. `give_back`: `sale.rectify` asked in place as Keep is; `advance.party_bill_open` as
