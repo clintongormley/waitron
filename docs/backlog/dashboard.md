@@ -37,8 +37,9 @@ links open the editor over the same menu. Saved variant rows and Edit link to th
 Products and Menu Structure. Open links to the full variant editor. You can open attached Extra
 and Option lists in their own library editor in a new tab. Saved option rows and Edit open the
 saved option over its list. Courses rows link to Rename. In **Edit courses…**, click the row or
-Rename to edit in place. Open either link in a new tab to edit on Courses. Customer-facing names on Courses has its own
-address. Saved cancel and discount reasons, Staff roles, Users and Access roles open from their
+Rename to edit in place. Open either link in a new tab to edit on Courses.
+Customer-facing names on Courses has its own address. Saved cancel and discount reasons,
+Staff roles, Users and Access roles open from their
 rows or Edit links. In the Adjustment report, person and Guests links open their entries with
 the chosen business dates. Saved Prep stations and Print agents open from their rows or Edit links.
 Receipt and A4 printer editors open from Edit in the row menu or printer details. Calibrate
