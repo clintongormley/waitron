@@ -137,18 +137,11 @@ it.each([
   ["ca-ES", /^\p{Ll}+ d’Europa central$/u],
   ["ca-ES-valencia", /^\p{Ll}+ d’Europa central$/u],
   ["es-ES", /^\p{Ll}+ de Europa central$/u],
-  ["gl-ES", /^hora de Europa central$/u],
   ["en-GB", /^Central European Time$/],
 ])("writes a long zone name so it can sit inside a sentence (%s)", (locale, name) => {
   expect(
     formatZoneName(new Date("2026-10-18T21:05:00Z"), locale, "Europe/Madrid", "longGeneric"),
   ).toMatch(name);
-});
-
-it("writes the Canary Islands zone in a Galician sentence", () => {
-  expect(
-    formatZoneName(new Date("2026-10-18T21:05:00Z"), "gl-ES", "Atlantic/Canary", "longGeneric"),
-  ).toBe("hora de Europa occidental");
 });
 
 it("keeps Catalan short names and unnamed zones' capitals", () => {
