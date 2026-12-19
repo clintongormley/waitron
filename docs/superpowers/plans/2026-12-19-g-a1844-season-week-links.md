@@ -11,7 +11,9 @@ start in `packages/venue-service/src/dashboard/`. Run searches from the root.
 - `rg -n 'itemEditLink|leftToBrowser|data-own-click' packages/{ui,venue-service}/src`
   found `itemEditLink` for the menu. Pass a Lit template to avoid adding a pencil.
   Use a plain `<a href>` as in `opening-hours-day.ts:274` for the viewer’s `aria-label`.
-  The helper’s `swatchLabel` adds photo styles.
+  Share that file’s `followDayLink` for the viewer. The helper’s `swatchLabel` adds photo styles.
+- `rg -n 'seasonHref|season.not_found|namePainterTarget' packages/venue-service/src/dashboard`
+  found the day box’s week link and the Calendar’s existing season notice. Reuse both.
 
 ## Current design
 
@@ -19,7 +21,7 @@ start in `packages/venue-service/src/dashboard/`. Run searches from the root.
   [Seasons b1 §4.1](../specs/2026-11-29-seasons-and-periods-design.md) and
   [Calendar s3 §4.6](../specs/2026-11-29-calendar-redesign-design.md).
   Keep the Year, Month and Week chips, tints, dates, current mark and focus ring as on main.
-- [A1844 §§2, 4.4, 6](../specs/2026-12-04-items-open-as-links-design.md), owner, 4 Dec 2026 ·
+- [A1844 §§2, 4.3–4.4, 6](../specs/2026-12-04-items-open-as-links-design.md), owner, 4 Dec 2026 ·
   “all edit-items should be actual links”.
 
 ## Pieces used
@@ -35,27 +37,32 @@ start in `packages/venue-service/src/dashboard/`. Run searches from the root.
 The saved week opens in another tab with your usual rights. Your calendar stays put.
 A plain click opens the week once in place.
 
-1. **Red** · In `season-chips.test.ts` add “Both week links leave new tabs to the browser”.
-   Check one named link per season, one `season-week-open` on click, Enter or Space,
-   and native Ctrl/Cmd/Shift/Alt-click and middle-click with no event sent to the screen.
-   Check menu order across links and buttons, Tab, Escape, focus return, the 44 px target,
-   disabled Delete for the last season and no controls in the colour key.
-2. In `opening-hours-screen.painter.test.ts` add “A copied week returns to its exact Month”.
-   For each role, start on Month with Bar selected (`withBar()`). Check Spring’s link
-   before clicking for `/opening-hours/view/season/season/spring/department/d3` and the
-   full Month address in `back`. Mount that link fresh. Check Spring in Bar, no Save for
-   viewers and the exact Month on close. Keep the guarded single push and Back checks. Run
-   `pnpm --filter @waitron/venue-service exec vitest run season-chips.test.ts opening-hours-screen.painter.test.ts`.
-   See both fail on missing links.
-3. **Green** · In `opening-hours-screen.ts` share `withCalendarOrigin(painterUrl(…))`
-   between `openPainter` and each chip’s `href`. Keep the active department and empty
-   zone. In `season-chips.ts` both links use `data-own-click` and
-   `leftToBrowser`. Keep plain activation through `openSeasonWeek`, guarded `writeAddress`
-   and `markPushedPainter`. Preserve Space locally and centre the viewer label without
-   an underline. Leave the menu trigger, Add, Delete, day selection and day box alone.
+1. **Red** · Extend `season-chips.test.ts` at 55, 129, 153, 171 and 207. Include anchors
+   in the control counts, order and target sizes. Check both links’ names and destinations,
+   one open per click or Enter, and keep Escape, Delete and key-only checks.
+   Add “Modified and middle clicks leave the week to the browser” for both roles.
+   Check no screen event, native default intact and menu focus after Ctrl-click.
+2. Extend “Close after reload returns to the exact Month” in `opening-hours-screen.painter.test.ts`
+   for both roles. Start on Month in Bar (`withBar()`). Check Spring’s link before clicking,
+   `/opening-hours/view/season/season/spring/department/d3` and the full Month in `back`.
+   Compare the clicked address, mount the link fresh, check Spring in Bar, no Save for
+   viewers and the exact Month on close. Keep the guarded single push and Back checks.
+   At 260 expect missing Autumn to leave Calendar with a notice and a clean address
+   instead of opening Winter (§4.3). Keep the department and zone corrections for Spring.
+   Run `pnpm --filter @waitron/venue-service exec vitest run season-chips.test.ts opening-hours-screen.painter.test.ts`.
+   Expect missing anchors and Winter opening.
+3. **Green** · In `opening-hours-screen.ts` extract `seasonWeekUrl(seasonId)` from
+   `openPainter`. Reuse it for plain clicks, the day box’s `seasonHref` in
+   `opening-hours-day.ts` and a `weekHref` property on `season-chips.ts`. Keep active
+   department, empty zone, return address, guarded writes and Back. Both links use
+   `data-own-click` and `leftToBrowser`. Keep native Enter and centre the viewer label
+   without an underline. Leave Add, Delete, day selection and the menu trigger alone.
    **Edit name, colour and dates** stays a button pending a separate dialog address.
+   On arrival with an explicit missing season, return to Calendar before showing another
+   week. Use the existing `#seasonRefusals` and `strings.ts`’s `season.not_found` in both
+   languages. Keep default selection for unnamed weeks and live removal handling.
 4. Rerun to green with `season-chips.a11y.test.ts` (supply real links) and
-   `opening-hours-screen.week.test.ts` (Edit still opens its dialog). Update
+   `opening-hours-screen.week.test.ts` (Edit still opens its dialog). Update `docs/backlog.md`,
    `apps/server/src/guide/{en,es}/opening-hours.md#seasons` and the
    [A1844 backlog](../../backlog/dashboard.md#a1844-every-item-the-dashboard-opens-is-a-real-link).
 
@@ -64,4 +71,4 @@ light and dark, on phone (390 px) and desktop (1440 px). List local screenshot p
 in the PR. Keep pictures out of Git and Drive. Try Ctrl/Cmd-click, middle-click,
 right-click → Open in new tab and Copy link, drag to a tab and phone hold on both links.
 
-**Estimate** · Product +35–50/−20–30 lines. Tests +65–90/−6–12. Guides and backlog +3–6.
+**Estimate** · Product +45–65/−25–40 lines. Tests +55–80/−12–25. Guides and backlog +3–6.
