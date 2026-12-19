@@ -106,6 +106,21 @@ it("lists the last person and time to park a basket, ignoring a replay", async (
 });
 
 describe("getHeldOrder", () => {
+  it("only asks for a destination again on reopening an unplaced basket", async () => {
+    const { cfg, zoneId, coffeeOfferId } = await setupVenue();
+    for (const unplaced of [true, false]) {
+      const id = randomUUID();
+      const request = {
+        id,
+        zoneId,
+        operatorId: OPERATOR,
+        lines: [{ menuItemId: coffeeOfferId, quantity: "1" }],
+      };
+      await parkOrder({ db }, cfg, unplaced ? { ...request, unplaced } : request);
+      expect((await getHeldOrder({ db }, id)).unplaced ?? false).toBe(unplaced);
+    }
+  });
+
   it("names the area the order was parked in, and null for an order with none", async () => {
     const { cfg, menuId, coffeeOfferId } = await setupVenue();
     const terrace = await secondArea(menuId);

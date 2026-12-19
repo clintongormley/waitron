@@ -200,6 +200,7 @@ CREATE TABLE `working_orders` (
 	`order_number` integer NOT NULL,
 	`label` text,
 	`status` text DEFAULT 'open' NOT NULL,
+	`unplaced` integer DEFAULT false NOT NULL,
 	`parked_at` text,
 	`parked_by` text,
 	`opened_at` text NOT NULL,
@@ -4059,7 +4060,8 @@ BEGIN
   WHERE (old.copied_fingerprint IS NOT NULL
          AND new.copied_fingerprint IS NOT old.copied_fingerprint)
     OR (old.status <> 'open'
-        AND (new.parked_at IS NOT old.parked_at
+        AND (new.unplaced IS NOT old.unplaced
+          OR new.parked_at IS NOT old.parked_at
           OR new.parked_by IS NOT old.parked_by))
     OR (old.status <> 'open'
         AND NOT (old.status = 'placed' AND new.status = 'placed'
@@ -4224,6 +4226,7 @@ BEGIN
     -- A settled delivery without a party may change its destination alone until collected.
     OR (old.status = 'settled' AND new.status = 'settled'
         AND new.kitchen_ticketed IS old.kitchen_ticketed
+        AND new.unplaced IS old.unplaced
         AND new.parked_at IS old.parked_at
         AND new.parked_by IS old.parked_by
         AND (new.party_id IS NOT old.party_id

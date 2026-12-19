@@ -95,6 +95,7 @@ export interface HeldOrderSummary {
 }
 /** A retrieved order with the stored commercial snapshot needed to rebuild its basket. */
 export interface HeldOrder {
+  unplaced?: true;
   id: string;
   serviceMode: ServiceMode | null;
   /** The service zone the order is recorded in; null for one with none. */
@@ -324,6 +325,7 @@ async function readBasketOrder(tx: Transaction, id: string, which: SQL): Promise
   const [order] = await tx
     .select({
       id: workingOrders.id,
+      unplaced: workingOrders.unplaced,
       status: workingOrders.status,
       serviceMode: workingOrders.serviceMode,
       orderNumber: workingOrders.orderNumber,
@@ -566,6 +568,9 @@ async function readBasketOrder(tx: Transaction, id: string, which: SQL): Promise
   return {
     id: order.id,
     serviceMode: order.serviceMode,
+    ...(order.unplaced &&
+      order.status === "open" &&
+      order.partyId === null && { unplaced: true as const }),
     zoneId,
     expectedEdit:
       edit === null

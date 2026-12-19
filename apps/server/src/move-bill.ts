@@ -21,7 +21,9 @@ import { readSentWork, type SentWork } from "./kitchen-ticket-paper.js";
 import { firedQuantity } from "./kitchen-ticket-state.js";
 import { keepDraftPlaces } from "./draft-split-target.js";
 import { refuseTakenOff } from "./floor-today-table.js";
-import { moveBillDraftsToParty } from "./order-drafts.js";
+import { hasInvoice } from "./sent-order-open.js";
+import { readEditableOrder, requireEditableOrder } from "./working-order-edit-state.js";
+import { moveBillDraftsToParty, saveDraft } from "./order-drafts.js";
 import { seatMergeMembers } from "./floor-today-merges.js";
 import {
   readBillEditState,
@@ -82,6 +84,7 @@ export interface OtherPartyRead {
 }
 
 export interface MoveBillOptions extends OtherPartyRead {
+  placement?: { revision: number; guestCount: number | null; lines: unknown };
   zoneConfirmation?: ClosedZoneConfirmation;
   submissionId?: string;
   allergy?: AllergyPatch;
@@ -229,6 +232,27 @@ async function moveBillOnce(
   if (path.status === "settled") throw new AppError("bill.paid", { workingOrderId: billId });
   await refuseReopenedBills(tx, [billId]);
   if (path.partyId === null) await refuseLeftUnpaid(tx, billId);
+  const { placement } = options;
+  if (placement) {
+    if (path.partyId !== null || destination.kind !== "free" || options.allergy !== undefined)
+      throw new AppError("management.request_invalid", { field: "placement" });
+    if (await hasInvoice(tx, billId))
+      throw new AppError("meal_end.already_issued", { workingOrderId: billId });
+    await requireEditableOrder(tx, billId, placement.revision);
+    const [park] = await tx
+      .select({ unplaced: workingOrders.unplaced })
+      .from(workingOrders)
+      .where(eq(workingOrders.id, billId));
+    if (!park?.unplaced || !Array.isArray(placement.lines) || !placement.lines.length)
+      throw new AppError("management.request_invalid", { field: "placement" });
+    const { lines } = await readEditableOrder(tx, billId);
+    if (
+      lines.some(
+        (line) => line.ticket !== null || (line.sentAt !== null && line.setMenuRole !== "set_menu"),
+      )
+    )
+      throw new AppError("ticket.already_fired", { workingOrderId: billId });
+  }
   const affected = [
     billId,
     ...(destination.kind === "party" ? await readPartyBillIds(tx, [destination.partyId]) : []),
@@ -349,7 +373,7 @@ async function moveBillOnce(
     result = { partyId: null, billId };
   } else if (destination.kind === "free") {
     const { partyId } = await openParty(tx, {
-      guestCount: null,
+      guestCount: placement?.guestCount ?? null,
       operatorId: options.operatorId,
       tableId: destination.tableId,
     });
@@ -357,12 +381,31 @@ async function moveBillOnce(
     if (fromDishSplit === undefined)
       await inheritKitchenNote(tx, cfg, noteScope, { partyId }, "copy");
     await moveAllergies(partyId);
+    if (placement) {
+      // Adopting the table zone fires unsent bill lines. Only the draft should hold these dishes.
+      await tx.delete(workingOrderLines).where(eq(workingOrderLines.workingOrderId, billId));
+    }
     await takeIntoParty(tx, cfg, billId, partyId, destination.zoneId, {
       beforeSend: () => recordAllergy(partyId),
       zoneConfirmation: options.zoneConfirmation,
     });
     await VENUE_SERVICE.allocateBillNumber(tx, billId, partyId);
     await moveBillDraftsToParty(tx, billId, partyId, expectedEdit);
+    if (placement) {
+      await saveDraft(
+        tx,
+        partyId,
+        options.operatorId,
+        {
+          billId,
+          draftId: null,
+          revision: 0,
+          lines: placement.lines,
+          expectedEdit: await readBillEditState(tx, billId),
+        },
+        attendance?.recorder,
+      );
+    }
     ({ held } = await groupArrivingDishes(
       tx,
       cfg,
@@ -641,6 +684,7 @@ export async function takeIntoParty(
     .update(workingOrders)
     .set({
       partyId,
+      unplaced: sql`case when ${workingOrders.status} = 'open' then 0 else ${workingOrders.unplaced} end`,
       billNumber: sql`case when ${workingOrders.partyId} is ${partyId} then ${workingOrders.billNumber} else null end`,
       deliveryTableId: null,
       revision: movedRevision,

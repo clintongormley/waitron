@@ -564,6 +564,7 @@ export class TillApi extends FindBillApi {
    * lost-response retry is idempotent against the primary key; `lines` carry no price.
    */
   parkOrder(req: {
+    unplaced?: boolean;
     allergy?: AllergyPatch;
     id: string;
     lines: SaleLine[];

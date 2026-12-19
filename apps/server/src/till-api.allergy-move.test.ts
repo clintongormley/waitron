@@ -687,3 +687,39 @@ it.each([false, "unasked"] as const)(
     ).toMatchObject([{ partyId, allergyAnswer: null }]);
   },
 );
+
+it("takes the guest count and draft from the till when seating an unplaced order", async () => {
+  const { app, headers, tableId } = await fixture();
+  const id = randomUUID();
+  const parked = await app.request("/api/working-orders", {
+    method: "POST",
+    headers,
+    body: JSON.stringify({
+      id,
+      unplaced: true,
+      dining: "eat_in",
+      zoneId: v.counter.zoneId,
+      lines: [{ menuItemId: v.counterItem("Burger"), quantity: "1" }],
+    }),
+  });
+  expect(parked.status).toBe(200);
+  const reopened = await app.request(`/api/working-orders/${id}`, { headers });
+  const held = (await reopened.json()) as { revision: number; unplaced?: boolean };
+  expect(held.unplaced).toBe(true);
+  const response = await app.request(`/api/bills/${id}/move`, {
+    method: "POST",
+    headers,
+    body: JSON.stringify({
+      to: { tableId },
+      partyId: null,
+      otherPartyId: null,
+      expectedEdits: [{ billId: id, editorVersion: 0, draftId: null, draftRevision: null }],
+      placement: {
+        revision: held.revision,
+        guestCount: 2,
+        lines: [{ menuItemId: v.item("Burger"), quantity: "1" }],
+      },
+    }),
+  });
+  expect(await response.json()).toMatchObject({ billId: id, partyId: expect.any(String) });
+});

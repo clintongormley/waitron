@@ -90,6 +90,7 @@ export function mountTillWorkingOrderRoutes(
           options?: OptionSelection[];
         } & LineExtras &
           SetMenuWireFields)[];
+        unplaced?: unknown;
         zoneId?: string;
         label?: string;
         kitchenNote?: string | null;
@@ -129,6 +130,7 @@ export function mountTillWorkingOrderRoutes(
           cfg,
           {
             id: body.id,
+            unplaced: body.unplaced === true,
             allergy: body.allergy,
             lines,
             zoneId,

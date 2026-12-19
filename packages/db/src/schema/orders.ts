@@ -87,6 +87,7 @@ export const workingOrders = table(
     // Walk-up orders without a label or table keep NULL.
     label: label("label"),
     status: workingOrderStatus("status").notNull().default("open"),
+    unplaced: flag("unplaced").notNull().default(false),
     parkedAt: tsString("parked_at"),
     parkedBy: id("parked_by"),
     openedAt: tsString("opened_at").notNull().$defaultFn(nowIso),

@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "019105e0-813d-4acc-9497-d7306bd7041b",
+  "id": "f53e7915-c884-445b-ad88-f2e923c47781",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "tables": {
     "activity_log": {
@@ -1245,6 +1245,14 @@
           "notNull": true,
           "autoincrement": false,
           "default": "'open'"
+        },
+        "unplaced": {
+          "name": "unplaced",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": false
         },
         "parked_at": {
           "name": "parked_at",

@@ -31,6 +31,8 @@ import { placeGroups } from "./testing/group-submit-fixture.js";
 import { finishTable } from "./testing/party-close-fixture.js";
 import { moveGuests } from "./testing/table-action-fixture.js";
 import { switchOff } from "./testing/live-table.js";
+import { issueOrderInvoice } from "./testing/issue-order.js";
+import { readDrafts } from "./order-drafts.js";
 import { listHeldOrders } from "./working-order-held-read.js";
 import { createOpenOrder, parkOrder } from "./working-order-open.js";
 import { markServed } from "./working-order-serving.js";
@@ -1014,6 +1016,80 @@ describe("move a counter order into a party", () => {
     expect((await linesOf(v, anna.tabId)).map((l) => l.name)).toEqual(["Burger"]);
     expect(await openingBillOfParty(v, anna.partyId)).toBe(anna.tabId);
     expect(await zoneOf(v, orderId)).toBe(v.tables.zoneId);
+  });
+
+  it("seats an unplaced basket as an editable draft and keeps the part payment until Send", async () => {
+    const tableId = await v.table("Table destination");
+    const id = randomUUID();
+    await parkOrder({ db: v.db }, v.cfg, {
+      id,
+      unplaced: true,
+      operatorId: OPERATOR,
+      zoneId: v.counter.zoneId,
+      lines: [{ menuItemId: v.counterItem("Tarta"), quantity: "1" }],
+    });
+    await cashContribution(v, id, "1.00");
+    const payments = await paymentsOf(v, id);
+    expect(payments).toHaveLength(1);
+    const revision = (await billRow(v, id)).revision;
+    const placement = {
+      revision,
+      guestCount: 3,
+      lines: [{ menuItemId: v.item("Tarta"), quantity: "1", note: "Warm" }],
+    };
+    const options = { partyId: null, otherPartyId: null, placement };
+    await expect(
+      move(id, { tableId }, { ...options, placement: { ...placement, revision: revision + 1 } }),
+    ).rejects.toMatchObject({ code: "working_order.out_of_date" });
+    expect(await partyAt(v, tableId)).toBeNull();
+    expect(await lineRows(id)).toHaveLength(1);
+    const result = await move(id, { tableId }, options);
+    expect(await partyAt(v, tableId)).toBe(result.partyId);
+    expect((await partyRow(v, result.partyId!)).guestCount).toBe(3);
+    expect(await ticketsOf(id)).toEqual([]);
+    expect(await lineRows(id)).toEqual([]);
+    expect(await inTx(v, (tx) => readDrafts(tx, result.partyId!))).toMatchObject([
+      { billId: id, lines: [{ menuItemId: v.item("Tarta"), note: "Warm" }] },
+    ]);
+    expect(await paymentsOf(v, id)).toEqual(payments);
+    expect((await billRow(v, id)).unplaced).toBe(false);
+  });
+
+  it("keeps an issued park intact when a till tries to seat it as a draft", async () => {
+    const tableId = await v.table("Table issued park");
+    const id = randomUUID();
+    await parkOrder({ db: v.db }, v.cfg, {
+      id,
+      unplaced: true,
+      operatorId: OPERATOR,
+      zoneId: v.counter.zoneId,
+      lines: [{ menuItemId: v.counterItem("Tarta"), quantity: "1" }],
+    });
+    await issueOrderInvoice(
+      { db: v.db, backend: v.backend, clock: v.clock, admission: testTradingAdmission() },
+      v.cfg,
+      id,
+      OPERATOR,
+    );
+    const before = await snapshot([], [id], [tableId]);
+    expect(fiscalRecordCount(id)).toBe(1);
+    await expect(
+      move(
+        id,
+        { tableId },
+        {
+          partyId: null,
+          otherPartyId: null,
+          placement: {
+            revision: (await billRow(v, id)).revision,
+            guestCount: null,
+            lines: [{ menuItemId: v.item("Tarta"), quantity: "1" }],
+          },
+        },
+      ),
+    ).rejects.toMatchObject({ code: "meal_end.already_issued" });
+    expect(await snapshot([], [id], [tableId])).toEqual(before);
+    expect(fiscalRecordCount(id)).toBe(1);
   });
 
   it("seats a counter order at a free table as a new party's Bill 1", async () => {
