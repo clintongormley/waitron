@@ -94,12 +94,7 @@ import { LastOrdersRead } from "../state/last-orders-read.js";
 import { lastOrdersClosed, menusOffered } from "../state/ended-menus.js";
 import type { StoredLines } from "../widgets/basket.js";
 import type { ReaderStopControl } from "../widgets/card-waiting.js";
-import type {
-  TillTenderPay,
-  CollectCardDetail,
-  CardOutcome,
-  CardProvider,
-} from "../widgets/tender-pay.js";
+import type { TillTenderPay } from "../widgets/tender-pay.js";
 import { orderSheetInsets, placeOrderPanels } from "./table-action-panel-placement.js";
 
 @customElement("till-counter-screen")
@@ -202,23 +197,22 @@ export class TillCounterScreen extends LitElement {
   @property({ type: Boolean }) busy = false;
   @property({ type: Boolean }) placing = false;
   @property({ attribute: false }) sendingTender: "cash" | "card" | "pay" | null = null;
-  /** Holds payment: a basket line must be resolved first, or the retrieved order has a payment on it. */
   @property({ type: Boolean }) payHeld = false;
   @property() payRest: string | null = null;
   @property({ attribute: false }) overpaidBalance: BillBalance | null | undefined = null;
   @property({ type: Boolean }) overpaidBusy = false;
   @property({ attribute: false }) refundOutcome?: string;
   @property({ type: Boolean }) keepsTips = false;
-  @property() cardProvider: CardProvider = "none";
+  @property() cardProvider: TillTenderPay["cardProvider"] = "none";
   @property({ type: Boolean }) takesCash = true;
   @property({ type: Boolean }) takesManualCard = false;
   @property({ type: Boolean }) canMoveStation = false;
   @property({ type: Boolean }) canEditKitchenNote = false;
   @property({ type: Boolean }) tipsEnabled = false;
   @property({ attribute: false }) directPayment?: TillTenderPay["directPayment"];
-  @property() cardOutcome?: CardOutcome;
+  @property() cardOutcome?: TillTenderPay["cardOutcome"];
   @property({ attribute: false }) readerStop?: ReaderStopControl;
-  @property({ attribute: false }) cardRetryDetail?: CollectCardDetail;
+  @property({ attribute: false }) cardRetryDetail?: TillTenderPay["cardRetryDetail"];
   @property({ attribute: false }) cardAttemptsOver = 0;
   @property({ type: Boolean }) sumUpConnected = false;
   @property({ attribute: false }) activeReaders: TillActiveReader[] = [];

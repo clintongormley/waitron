@@ -207,10 +207,7 @@ export class TillTenderPay extends LitElement {
       bill: string,
       payment?: string,
     ) => import("./pay-equipment.js").PaymentSlipAction | undefined;
-    settled: (
-      ticket: TillSaleResult,
-      reader?: import("../api/device-session-api.js").TillActiveReader,
-    ) => void;
+    settled: (ticket: TillSaleResult, reader?: TillActiveReader) => void;
   };
   readonly pending = new TenderPayPending(this);
 
