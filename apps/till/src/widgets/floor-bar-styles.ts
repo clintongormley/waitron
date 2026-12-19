@@ -291,6 +291,10 @@ export const floorBarStyles = css`
   .floor-bar.navigation .floor-menu[data-bar-sheet-open]::part(trigger) {
     color: var(--wt-color-primary-text);
   }
+  .navigation wt-icon[slot="trigger"][name="hamburger"] {
+    inline-size: 26px;
+    block-size: 26px;
+  }
   .navigation svg {
     width: 26px;
     height: 26px;

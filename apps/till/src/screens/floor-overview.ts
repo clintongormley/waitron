@@ -259,6 +259,7 @@ export const floorOverviewStyles = css`
     border-bottom: 1px solid var(--wt-color-border);
   }
   [data-floor-overview] {
+    padding-block-start: max(0px, var(--wt-space-4) - var(--wt-page-padding, 0px));
     padding-inline: var(--wt-space-1);
     display: grid;
     grid-template-columns: minmax(0, 1fr);
