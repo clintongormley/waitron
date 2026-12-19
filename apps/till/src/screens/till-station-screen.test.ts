@@ -5539,6 +5539,11 @@ describe("operator station-today controls", () => {
     const space = (step: number) => Number.parseFloat(style.getPropertyValue(`--wt-space-${step}`));
     const stackHeight = (banner: Element) =>
       banner.closest("[data-local-refusals]")!.getBoundingClientRect().height;
+    await expect
+      .poll(() =>
+        [board, opening].every((banner) => banner.shadowRoot?.querySelector("slot[name=message]")),
+      )
+      .toBe(true);
     // The board alone can set the gap before the opening message reserves its space.
     await expect
       .poll(

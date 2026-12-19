@@ -25,9 +25,11 @@ rendered. At 390 px the opening stack’s ResizeObserver had yet to set
 53.59375 px while the board measurement held at 53.59375 px. This changed the room
 below the queue. We saw no movement of the queue or control on this unscrolled screen.
 At 390 × 340, all 30 samples kept the document scrolled 50 px and both tops at 98 px.
-The test can read the height too early because the browser runs the ResizeObserver
-after layout and before painting the frame, so the extra room is in place when you
-see the message on either board.
+The test can read the height before the opening stack reports its size. The browser
+runs the ResizeObserver after layout and before painting, so the first frame with the
+message already has room for it on both boards. The banner inserts its message on
+the second animation frame so screen readers can announce it
+(`packages/ui/src/components/wt-banner.ts:96–109,149`). The text can make it taller.
 
 ## Change and controls
 
@@ -35,7 +37,7 @@ see the message on either board.
   with one temporary render frame before **Open**. Confirm the 8 px gap passes and
   the dismissal check fails with −8 px against the measured opening height
   (46 px in CI, 53.59375 px in the repeated local run).
-- [ ] After the unchanged gap check, poll `getComputedStyle(screen).paddingBottom` in
+- [ ] After the unchanged gap check, wait for both message slots, then poll `getComputedStyle(screen).paddingBottom` in
   pixels. On each attempt subtract the live heights of both banners’ closest
   `[data-local-refusals]` stacks. Compare the remainder with the computed value of
   `--wt-space-4` plus twice `--wt-space-2` using `toBeCloseTo(expected, 0)` for fractional
