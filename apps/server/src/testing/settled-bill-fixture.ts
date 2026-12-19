@@ -108,8 +108,8 @@ export function settledBillSteps(venueOf: () => BillVenue) {
       )
     )[0]!;
 
-  /** Records the bill left unpaid as the till does, sending the party's bills' edit states as they
-   * stand unless `body` names others. */
+  /** Records the bill left unpaid, sending the party's bills' edit states as they stand unless
+   * `body` names others. */
   async function leaveUnpaid(
     partyId: string,
     billId: string,

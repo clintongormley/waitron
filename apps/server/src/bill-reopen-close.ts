@@ -137,8 +137,9 @@ export async function closeSettledReopenedBill(
 }
 
 /**
- * Refuses, writing nothing, when {@link closeReopenedBillFirst} could send the correction of none of
- * `billIds` still reopened ({@link chooseFirstCloseDelivery}).
+ * Refuses, writing nothing, as {@link closeReopenedBillFirst} would when the correction of any of
+ * `billIds` still reopened and changed can be neither emailed nor printed
+ * ({@link chooseFirstCloseDelivery}).
  */
 export async function refuseUnsendableFirstClose(
   tx: Transaction,
@@ -224,8 +225,7 @@ export async function closeReopenedBillFirst(
       recipient: emailTo,
       requestKey: reopeningId,
       personId,
-      // Already answered for this close: asked again, a no would undo the close.
-      transport: () => Promise.resolve(true),
+      transport: async () => (await deps.invoiceEmailAvailable?.(tx)) === true,
     });
   else if (typeof (await queueCorrection(tx, deps, cfg, correctiveSaleId, personId)) !== "object")
     throw new AppError("receipt.no_printer", {});

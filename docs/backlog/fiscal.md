@@ -33,7 +33,8 @@ the job that prints owed receipts still prints the replaced receipt for a day if
 Before the till can reopen a closed bill in place (A1950): once a correction that replaces a listed
 receipt is filed, copies print the correction, so the receipt's alert never clears. A reopened bill
 that closes by itself prints its correction even on a till whose profile may not print receipts
-(`apps/server/src/bill-reopen-close.ts`).
+(`apps/server/src/bill-reopen-close.ts`). When it can neither email nor print, it sends the
+correction nowhere, logs `bill.reopened_close_not_sent`, and still records `closed_how = 'printed'`.
 Trace every issuing path and close each gap. Left open by A2011 parts 1, 2, 3a, 3f and 3l.
 
 ## Structured B2B invoices before the applicable 2027 or 2028 date

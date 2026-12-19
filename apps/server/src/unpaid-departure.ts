@@ -83,6 +83,7 @@ export interface UnpaidDepartureDeps {
   clock: TrustedClock;
   log?: Logger;
   attendance?: AttendanceRecorder;
+  invoiceEmailAvailable?: (tx: Transaction) => Promise<boolean>;
 }
 
 export async function recordUnpaidDeparture(
