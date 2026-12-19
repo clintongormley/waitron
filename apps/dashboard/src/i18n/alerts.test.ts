@@ -266,7 +266,6 @@ const UNMARKED_SLOTS: readonly string[] = [
   "codigo",
   "count",
   "days",
-  "destination",
   "device",
   "dishes",
   "drawer",
@@ -1000,6 +999,89 @@ describe("the copy when it goes to the standby box, not the owner's bucket", () 
       expect(alertMessage(code, {}, "es")).toBe(ALERT_MESSAGES[code]!.es);
       expect(ALERT_MESSAGES[code]!.en).toMatch(wording);
     }
+  });
+});
+
+describe("a backup destination named in words", () => {
+  const lowerFirst = (text: string) => text.charAt(0).toLowerCase() + text.slice(1);
+  const LOCALES = ["en", "es", "gl-ES", "ca-ES", "ca-ES-valencia"] as const;
+  type Locale = (typeof LOCALES)[number];
+  const IDS = ["primary", "bucket", "cloud", "usb"] as const;
+
+  const SENTENCES: Record<Locale, { overdue: string; failed: string }> = {
+    en: {
+      overdue: "Backups … are overdue, or that destination could not be checked.",
+      failed: "The last backup … failed.",
+    },
+    es: {
+      overdue: "Las copias de seguridad … están atrasadas o no se ha podido comprobar el destino.",
+      failed: "La última copia de seguridad … falló.",
+    },
+    "gl-ES": {
+      overdue: "As copias de seguridade … van con atraso ou non se puido comprobar o destino.",
+      failed: "Fallou a última copia de seguridade ….",
+    },
+    "ca-ES": {
+      overdue: "Les còpies de seguretat … van amb retard o no s’ha pogut comprovar la destinació.",
+      failed: "Ha fallat l’última còpia de seguretat ….",
+    },
+    "ca-ES-valencia": {
+      overdue: "Les còpies de seguretat … van amb retard o no s’ha pogut comprovar la destinació.",
+      failed: "Ha fallat l’última còpia de seguretat ….",
+    },
+  };
+
+  // Off-box storage and Waitron Cloud read the Backups page's own labels, so renaming either there
+  // fails here.
+  const destinationWords = (locale: Locale): Record<(typeof IDS)[number], string> => {
+    const offBox = lowerFirst(t("backup.destination.bucket", locale));
+    const cloud = t("backup.destination.choice_cloud", locale);
+    return {
+      en: {
+        primary: "to the folder on this box",
+        bucket: `to ${offBox}`,
+        cloud: `to ${cloud}`,
+        usb: "to a backup destination",
+      },
+      es: {
+        primary: "en la carpeta de este servidor",
+        bucket: `en el ${offBox}`,
+        cloud: `en ${cloud}`,
+        usb: "en un destino de copias",
+      },
+      "gl-ES": {
+        primary: "no cartafol neste servidor",
+        bucket: `no ${offBox}`,
+        cloud: `en ${cloud}`,
+        usb: "nun destino de copias",
+      },
+      "ca-ES": {
+        primary: "a la carpeta d’aquest servidor",
+        bucket: `a l’${offBox}`,
+        cloud: `a ${cloud}`,
+        usb: "a una destinació de còpies",
+      },
+      "ca-ES-valencia": {
+        primary: "a la carpeta d’este servidor",
+        bucket: `a l’${offBox}`,
+        cloud: `a ${cloud}`,
+        usb: "a una destinació de còpies",
+      },
+    }[locale];
+  };
+
+  const CASES = LOCALES.flatMap((locale) =>
+    (["overdue", "failed"] as const).flatMap((alert) =>
+      IDS.map((destination) => [alert, locale, destination] as const),
+    ),
+  );
+
+  it.each(CASES)("words the %s alert in full (%s, %s)", (alert, locale, destination) => {
+    const text = alertMessage(`backup.destination_${alert}`, { destination }, locale);
+    expect(text).toBe(SENTENCES[locale][alert].replace("…", destinationWords(locale)[destination]));
+    // Case-sensitive: "cloud" must not show, while "Waitron Cloud" is the page's own name.
+    expect(text).not.toContain(destination);
+    expect(text).not.toMatch(/bucket/i);
   });
 });
 
