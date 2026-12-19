@@ -198,12 +198,16 @@ export function basketBack(
 ): NavigationLeave | null {
   const counter = host.shadowRoot?.querySelector("till-counter-screen");
   const from = navigationGuardFor(window)?.href;
+  const source = from && new URL(from).pathname;
+  const target = new URL(destination).pathname;
   if (
     counter?.roundNumber !== undefined &&
     counter.store.dirty &&
-    from &&
-    new URL(from).pathname.endsWith("/collect/" + counter.store.id) &&
-    !new URL(destination).pathname.includes("/collect/" + counter.store.id)
+    source &&
+    (source.endsWith("/collect/" + counter.store.id) ||
+      (/\/tabs\/counter(?:\/zone\/[^/]+)?$/.test(source) && !target.startsWith(source + "/"))) &&
+    target !== source &&
+    !target.includes("/collect/" + counter.store.id)
   ) {
     return {
       isDirty: () => true,
@@ -214,12 +218,7 @@ export function basketBack(
       },
     };
   }
-  if (
-    !counter?.store.lineCount ||
-    !from ||
-    new URL(from).pathname !== new URL(destination).pathname + "/pane/basket"
-  )
-    return null;
+  if (!counter?.store.lineCount || source !== target + "/pane/basket") return null;
   return {
     isDirty: () => true,
     request: async () => {

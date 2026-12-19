@@ -144,7 +144,11 @@ export class CounterRound {
       api.retrievePlacedOrder(id, { signal }),
       readCounterLines(api, id, signal),
     ]);
-    return { order, listed, offered: await offer(order.zoneId) };
+    return {
+      order,
+      listed: order.canAddRound && listed?.revision !== order.revision ? null : listed,
+      offered: await offer(order.zoneId),
+    };
   }
 
   async send(

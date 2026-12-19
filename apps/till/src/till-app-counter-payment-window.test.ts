@@ -2011,87 +2011,122 @@ it("Items shows no receipt warning on a sent Counter order with no receipt", asy
   expect(inDialog(el, "[data-pay-own-bill]")).toBeNull();
 });
 
-it.each(["ready", "preparing"] as const)("keeps additions when leaving %s", async (entry) => {
-  const additions = { saved: false };
-  const sendCounterRound = vi.fn(async (id: string, request: { saveOnly: boolean }) => {
-    additions.saved = request.saveOnly;
-    return {
-      id,
-      status: "placed",
-      revision: 1,
-      invoice: undefined as ReturnType<typeof invoiceOf> | undefined,
-    };
-  });
-  const { el, api } = await sentWaitingOrder(
+it("keeps a sent order read-only when the dish list belongs to a different revision", async () => {
+  const { el } = await sentWaitingOrder(
     () => "no",
     {
       getTill: vi
         .fn()
         .mockResolvedValue({ ...till, capabilities: [...till.capabilities, "take-orders"] }),
-      sendCounterRound,
+      getTabLines: vi.fn().mockResolvedValue({ revision: 9, lines: [line({ id: "dish-1" })] }),
     },
-    entry,
+    "ready",
     false,
     false,
-    additions,
+    { saved: true },
   );
-  const screen = () => el.shadowRoot!.querySelector("till-counter-screen")!;
-  const foot = (key: string) =>
-    screen()
-      .shadowRoot!.querySelector("till-tender-pay")!
-      .shadowRoot!.querySelector<HTMLElementTagNameMap["wt-button"]>(`[data-foot="${key}"]`)!;
-  expect(screen().roundNumber).toBe(7);
-  screen().store.addProduct(
-    { ...product, id: "beer", menuItemId: "offer-beer", name: "Beer", unitPrice: "5.00" },
-    "1",
-  );
-  await flush(el);
-  const home = () => screen().backToCounter();
-  if (entry === "ready") {
-    sendCounterRound.mockRejectedValueOnce({ code: "storage.disk_full" });
-    home();
-    await expect.poll(() => sendCounterRound.mock.calls.length).toBe(1);
-    await flush(el);
-    expect(screen().store.lines).toHaveLength(3);
-    expect(location.pathname).toContain("/collect/");
-    home();
-  } else history.back();
-  await expect.poll(() => additions.saved).toBe(true);
-  await expect.poll(() => location.pathname).not.toContain("/collect/");
-  expect(sendCounterRound).toHaveBeenCalledTimes(entry === "ready" ? 2 : 1);
-  expect(sendCounterRound.mock.calls.at(-1)?.[1]).toMatchObject({
-    saveOnly: true,
-    lines: [{ menuItemId: "offer-beer" }],
-  });
-  await page.getByRole("button", { name: /No\. 7.*not paid.*not sent/i }).click({ timeout: 2000 });
-  await expect.poll(() => screen().roundNumber).toBe(7);
-  expect(foot("pay").unavailable).toBe(true);
-  await userEvent.click(foot("pay"));
-  await expect.poll(() => appText(el)).toContain(t("bill_pay.unsent"));
-  expect(dialog(el)).toBeNull();
-  if (entry === "ready") {
-    screen().store.removeLine(2);
-    await flush(el);
-    await userEvent.click(foot("pay"));
-    await expect.poll(() => dialog(el)).not.toBeNull();
-    expect(sendCounterRound.mock.calls.at(-1)?.[1]).toMatchObject({ saveOnly: true, lines: [] });
-    return;
-  }
-  api.askSaleDeadEnds = vi.fn().mockResolvedValue({ sends: true, deadEnds: [], stations: [] });
-  sendCounterRound.mockResolvedValueOnce({
-    invoice: invoiceOf("40.00"),
-    id: "placed-order",
-    status: "settled",
-    revision: 2,
-  });
-  await userEvent.click(foot("send"));
-  await expect
-    .poll(() => sendCounterRound.mock.calls[1]?.[1])
-    .toMatchObject({ saveOnly: false, lines: [{ workingOrderLineId: "extra" }] });
-  await expect
-    .poll(() => el.shadowRoot!.querySelector("till-settlement-document-dialog")?.result)
-    .toEqual(invoiceOf("40.00"));
+  const screen = el.shadowRoot!.querySelector("till-counter-screen")!;
+  expect(screen.store.id).toBe("placed-order");
+  expect(screen.roundNumber).toBeUndefined();
+  expect(screen.shadowRoot!.querySelector("till-menu-browser")?.locked).toBe(true);
 });
+
+it.each(["ready", "preparing", "returning"] as const)(
+  "keeps additions when leaving %s",
+  async (entry) => {
+    const additions = { saved: false };
+    const sendCounterRound = vi.fn(async (id: string, request: { saveOnly: boolean }) => {
+      additions.saved = request.saveOnly;
+      return {
+        id,
+        status: "placed",
+        revision: 1,
+        invoice: undefined as ReturnType<typeof invoiceOf> | undefined,
+      };
+    });
+    const { el, api } = await sentWaitingOrder(
+      () => "no",
+      {
+        getTill: vi
+          .fn()
+          .mockResolvedValue({ ...till, capabilities: [...till.capabilities, "take-orders"] }),
+        sendCounterRound,
+      },
+      entry === "returning" ? "preparing" : entry,
+      false,
+      false,
+      additions,
+    );
+    const screen = () => el.shadowRoot!.querySelector("till-counter-screen")!;
+    const foot = (key: string) =>
+      screen()
+        .shadowRoot!.querySelector("till-tender-pay")!
+        .shadowRoot!.querySelector<HTMLElementTagNameMap["wt-button"]>(`[data-foot="${key}"]`)!;
+    expect(screen().roundNumber).toBe(7);
+    screen().store.addProduct(
+      { ...product, id: "beer", menuItemId: "offer-beer", name: "Beer", unitPrice: "5.00" },
+      "1",
+    );
+    await flush(el);
+    const home = () => screen().backToCounter();
+    if (entry === "ready") {
+      sendCounterRound.mockRejectedValueOnce({ code: "storage.disk_full" });
+      home();
+      await expect.poll(() => sendCounterRound.mock.calls.length).toBe(1);
+      await flush(el);
+      expect(screen().store.lines).toHaveLength(3);
+      expect(location.pathname).toContain("/collect/");
+      home();
+    } else {
+      if (entry === "returning") {
+        emit(shell(el), "screen-select", { screen: "floor" });
+        await flush(el);
+        emit(shell(el), "screen-select", { screen: "counter" });
+        await flush(el);
+      }
+      history.back();
+    }
+    await expect.poll(() => additions.saved).toBe(true);
+    await expect.poll(() => location.pathname).not.toContain("/collect/");
+    expect(sendCounterRound).toHaveBeenCalledTimes(entry === "ready" ? 2 : 1);
+    expect(sendCounterRound.mock.calls.at(-1)?.[1]).toMatchObject({
+      saveOnly: true,
+      lines: [{ menuItemId: "offer-beer" }],
+    });
+    if (entry === "returning") return;
+    await page
+      .getByRole("button", { name: /No\. 7.*not paid.*not sent/i })
+      .click({ timeout: 2000 });
+    await expect.poll(() => screen().roundNumber).toBe(7);
+    expect(foot("park")).toBeNull();
+    expect(foot("pay").unavailable).toBe(true);
+    await userEvent.click(foot("pay"));
+    await expect.poll(() => appText(el)).toContain(t("bill_pay.unsent"));
+    expect(dialog(el)).toBeNull();
+    if (entry === "ready") {
+      screen().store.removeLine(2);
+      await flush(el);
+      await userEvent.click(foot("pay"));
+      await expect.poll(() => dialog(el)).not.toBeNull();
+      expect(sendCounterRound.mock.calls.at(-1)?.[1]).toMatchObject({ saveOnly: true, lines: [] });
+      return;
+    }
+    api.askSaleDeadEnds = vi.fn().mockResolvedValue({ sends: true, deadEnds: [], stations: [] });
+    sendCounterRound.mockResolvedValueOnce({
+      invoice: invoiceOf("40.00"),
+      id: "placed-order",
+      status: "settled",
+      revision: 2,
+    });
+    await userEvent.click(foot("send"));
+    await expect
+      .poll(() => sendCounterRound.mock.calls[1]?.[1])
+      .toMatchObject({ saveOnly: false, lines: [{ workingOrderLineId: "extra" }] });
+    await expect
+      .poll(() => el.shadowRoot!.querySelector("till-settlement-document-dialog")?.result)
+      .toEqual(invoiceOf("40.00"));
+  },
+);
 
 const counterItemsPaidScenarios = [
   "cash",
@@ -2636,9 +2671,11 @@ it.each(counterItemsPaidScenarios)(
         expect(basket.shadowRoot!.textContent).not.toContain(t("table.draft_not_sent"));
         await userEvent.click(foot("pay")!);
         expect(appText(el)).toContain(message);
+        expect(screen.store.dirty).toBe(false);
         emit(screen, "pay-waiting-order", { id: left.workingOrderId });
       }
       await expect.poll(() => screen.store.revision).toBe(phone ? 3 : 2);
+      expect((foot("pay") as HTMLElementTagNameMap["wt-button"]).unavailable).toBe(false);
       expect(sendCounterRound).toHaveBeenCalledTimes(3);
       if (!phone) {
         expect(sendCounterRound.mock.calls[0]).toEqual(sendCounterRound.mock.calls[1]);

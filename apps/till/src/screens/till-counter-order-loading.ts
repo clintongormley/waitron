@@ -225,7 +225,7 @@ export class TillCounterOrderLoading {
       offered,
       this.options.menuOffers.counterOffers.setMenuLookup(order),
     );
-    if (order.canAddRound && listed?.revision === order.revision) {
+    if (order.canAddRound && listed) {
       const unsent = new Set(
         listed.lines
           .filter((row) => row.sentAt === null && row.firedAt === null && row.state === null)

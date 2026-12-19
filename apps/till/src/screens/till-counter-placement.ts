@@ -719,7 +719,9 @@ export class TillCounterPlacement {
           closedZoneId,
           ...options.customItemApproval(),
         });
-        if (current() && saved.invoice) {
+        if (!current()) return;
+        options.store.markPersisted();
+        if (saved.invoice) {
           options.commitBasket(options.basketPayload());
           options.setResult(saved.invoice);
           options.showTicket(id, true, { surface: "counter", cashChange: null });
@@ -783,7 +785,6 @@ export class TillCounterPlacement {
         stored === undefined && asked === undefined
           ? lateSendApprovalAsked(error, lateSend)
           : undefined;
-      // Declining leaves stored dishes on the parked order.
       if (stored !== undefined) options.openLateSend(stored, "stored", retry, () => undefined);
       else if (asked !== undefined) options.openCounterLateSend(asked, retry);
       // Awaited before `finally` so `placing` stays set while the managers are read.
