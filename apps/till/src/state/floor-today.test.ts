@@ -299,7 +299,7 @@ describe("dropAction", () => {
       kind: "seat",
       tableId: "f1",
       withTableIds: ["f2"],
-      heading: "Bar 1 and Bar 2",
+      heading: "Bar\u00a01 and Bar\u00a02",
     });
     const f3 = table("f1", "Bar 1", { today: today({ fixed: true }) });
     expect(dropAction([f3, f2], { tableId: "f1", x: 4, y: 0, targetId: "f2" })).toMatchObject({
@@ -793,17 +793,17 @@ describe("today's names on a drop and a group split", () => {
     });
   const c6 = table("c6", "Counter 6", { today: today({ placement: place(20, 0) }) });
 
-  it("heads a drop on a group with a name for today with that name", () => {
+  it("lists all saved table names when seating at a named group", () => {
     const zone = [garcia("c4", "Counter 4", 0, { fixed: true }), garcia("c5", "Counter 5", 4), c6];
     expect(dropAction(zone, { tableId: "c6", x: 8, y: 0, targetId: "c5" })).toEqual({
       kind: "seat",
       tableId: "c6",
       withTableIds: ["c4", "c5"],
-      heading: "García birthday",
+      heading: "Counter\u00a06, Counter\u00a04 and Counter\u00a05",
     });
   });
 
-  it("heads a drop on a renamed table with its tables' shown names", () => {
+  it("uses the saved names when seating at a temporarily renamed table", () => {
     const window4 = table("c4", "Counter 4", {
       today: today({ placement: place(0, 0), fixed: true, name: "Window" }),
     });
@@ -812,7 +812,7 @@ describe("today's names on a drop and a group split", () => {
       kind: "seat",
       tableId: "bar",
       withTableIds: ["c4"],
-      heading: "Bar and Window",
+      heading: "Bar and Counter\u00a04",
     });
   });
 

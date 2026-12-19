@@ -1,6 +1,8 @@
 import { afterEach, expect, it, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { emit, party } from "../test/allergy-app-fixture.js";
+import { deferred } from "../test/clock-app.js";
+import type { WtDialog } from "@waitron/ui";
 import { pendingTransfer } from "../test/department-transfer.js";
 import { wheelAt } from "./widgets/menu-cover.test-helpers.js";
 import { deviceZonesFixture } from "../test/device-zones.js";
@@ -103,6 +105,7 @@ async function mount(over: Record<string, unknown>) {
     getTablesState: vi.fn().mockResolvedValue([placed]),
     logout: vi.fn().mockResolvedValue(undefined),
     putLocale: vi.fn().mockResolvedValue(undefined),
+    getLayoutWarnings: vi.fn().mockResolvedValue([]),
     ...over,
   };
   const { el } = await mountWidget<TillApp>("till-app", { api: api as unknown as TillApi });
@@ -302,6 +305,119 @@ async function press(floor: TillFloorScreen): Promise<void> {
     await floor.updateComplete;
   }
 }
+
+const warning = { guestName: "Garcia", tableLabel: "4", time: "21:30" };
+
+it("drops a pending Update when staff change and enables the next staff member's check", async () => {
+  let reply!: (warnings: (typeof warning)[]) => void;
+  const waiting = new Promise<(typeof warning)[]>((resolve) => {
+    reply = resolve;
+  });
+  const getLayoutWarnings = vi.fn().mockReturnValueOnce(waiting).mockResolvedValue([warning]);
+  const { floor } = await mount({
+    listZones: vi.fn().mockResolvedValue([offered]),
+    getLayoutWarnings,
+  });
+  const button = () => floor.shadowRoot!.querySelector("wt-button[data-update-layout]")!;
+  const menu = floor.shadowRoot!.querySelector("till-floor-zone-menu")!;
+  const checks = vi.spyOn(menu, "checkLayout");
+  await press(floor);
+  expect(button().hasAttribute("disabled")).toBe(true);
+  floor.operatorSession++;
+  await floor.updateComplete;
+  reply([warning]);
+  await checks.mock.results[0]!.value;
+  await menu.updateComplete;
+  await floor.updateComplete;
+  expect(menu.shadowRoot!.querySelector("[data-update-confirm]")).toBeNull();
+  expect(menu.shadowRoot!.textContent).not.toContain("Garcia");
+  expect(button().hasAttribute("disabled")).toBe(false);
+  await press(floor);
+  expect(menu.shadowRoot!.textContent).toContain("Garcia");
+});
+
+it("warns before Update, cancels without writing and confirms with the original revision", async () => {
+  const updateLayoutToday = vi.fn().mockResolvedValue({ zoneId: "z1", revision: 7 });
+  const getLayoutWarnings = vi.fn().mockResolvedValue([warning]);
+  const { floor } = await mount({
+    listZones: vi.fn().mockResolvedValue([offered]),
+    updateLayoutToday,
+    getLayoutWarnings,
+  });
+  const menu = floor.shadowRoot!.querySelector("till-floor-zone-menu")!;
+  await press(floor);
+  expect(getLayoutWarnings).toHaveBeenCalledWith("z1", "update");
+  expect(menu.shadowRoot!.querySelector<WtDialog>('wt-dialog[data-dialog="update"]')!.heading).toBe(
+    "Update Room?",
+  );
+  expect(menu.shadowRoot!.textContent).toContain("Booking “Garcia” starts on 4 at 21:30.");
+  menu.shadowRoot!.querySelector<HTMLElement>("[data-cancel]")!.click();
+  await menu.updateComplete;
+  expect(updateLayoutToday).not.toHaveBeenCalled();
+  await press(floor);
+  floor.tables = [{ ...placed, today: { ...placed.today!, zoneRevision: 6 } }];
+  await floor.updateComplete;
+  menu.shadowRoot!.querySelector<HTMLElement>("[data-update-confirm]")!.click();
+  expect(updateLayoutToday).toHaveBeenCalledExactlyOnceWith(
+    "z1",
+    { setId: "set-dinner", revision: 3 },
+    5,
+  );
+});
+
+it("dismisses a failed Update check when the room changes", async () => {
+  const { floor } = await mount({
+    listZones: vi.fn().mockResolvedValue([offered]),
+    getLayoutWarnings: vi.fn().mockRejectedValue(new Error()),
+  });
+  const menu = floor.shadowRoot!.querySelector("till-floor-zone-menu")!;
+  await press(floor);
+  expect(menu.shadowRoot!.textContent).toContain("The bookings could not be loaded.");
+  expect(
+    menu.shadowRoot!.querySelector("wt-button[data-update-confirm]")!.hasAttribute("disabled"),
+  ).toBe(false);
+  menu.zone = { ...offered, id: "z2" };
+  await menu.updateComplete;
+  expect(menu.shadowRoot!.querySelector("[data-update-confirm]")).toBeNull();
+});
+
+it("keeps Reset available after a failed read and retries in the same prompt", async () => {
+  const resetZoneToday = vi.fn().mockResolvedValue({ zoneId: "z1", revision: 7 });
+  const pending = deferred<never>();
+  const getLayoutWarnings = vi
+    .fn()
+    .mockReturnValueOnce(pending.promise)
+    .mockResolvedValue([warning]);
+  const { floor } = await mount({
+    listZones: vi.fn().mockResolvedValue([offered]),
+    getLayoutWarnings,
+    resetZoneToday,
+  });
+  const menu = floor.shadowRoot!.querySelector("till-floor-zone-menu")!;
+  menu.openPlanAction("reset");
+  await menu.updateComplete;
+  expect(
+    menu.shadowRoot!.querySelector('[data-dialog="reset"] wt-placeholder')?.getBoundingClientRect()
+      .height,
+  ).toBeGreaterThan(0);
+  pending.reject(new Error());
+  await vi.waitFor(() =>
+    expect(menu.shadowRoot!.textContent).toContain("The bookings could not be loaded."),
+  );
+  expect(getLayoutWarnings).toHaveBeenCalledWith("z1", "reset");
+  expect(
+    menu.shadowRoot!.querySelector("wt-button[data-reset-confirm]")!.hasAttribute("disabled"),
+  ).toBe(false);
+  Array.from(menu.shadowRoot!.querySelectorAll("wt-button"))
+    .find((b) => b.textContent?.includes("Try again"))!
+    .click();
+  await vi.waitFor(() => expect(menu.shadowRoot!.textContent).toContain("Garcia"));
+  expect(menu.shadowRoot!.querySelectorAll("[data-reset-confirm]")).toHaveLength(1);
+  floor.tables = [{ ...placed, today: { ...placed.today!, zoneRevision: 6 } }];
+  await floor.updateComplete;
+  menu.shadowRoot!.querySelector<HTMLElement>("[data-reset-confirm]")!.click();
+  expect(resetZoneToday).toHaveBeenCalledExactlyOnceWith("z1", 5);
+});
 
 it("re-reads the zones and the tables after Update layout, so the banner goes at once", async () => {
   const listZones = vi.fn().mockResolvedValueOnce([offered]).mockResolvedValue([updated]);

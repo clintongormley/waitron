@@ -70,17 +70,20 @@ it.each(["ca-ES", "ca-ES-valencia"])("labels the optional party name in %s", asy
   expect(input.getAttribute("aria-label")).toBe("Nom (opcional)");
 });
 
-it("uses the same Spanish warning for a table number and its full label", async () => {
+it("keeps the saved table name in Spanish warnings", async () => {
   setLocale("es");
   const el = await mountDialog();
-  el.warnings = ["6", t("seat.assigned_table").replace("{tableLabel}", "6"), "Window"].map(
-    (tableLabel) => ({ guestName: "Smith", tableLabel, time: "22:00" }),
-  );
+  el.warnings = ["6", "Table 6", "Window"].map((tableLabel) => ({
+    guestName: "Smith",
+    tableLabel,
+    time: "22:00",
+  }));
   await el.updateComplete;
   const lines = [...el.renderRoot.querySelectorAll("[data-table-warning-band]")].map((band) =>
     band.textContent?.trim(),
   );
-  expect(lines[1]).toBe(lines[0]);
+  expect(lines[0]).toContain("en 6");
+  expect(lines[1]).toContain("en Table 6");
   expect(lines[2]).toContain("en Window");
 });
 
@@ -196,6 +199,7 @@ it("keeps the name field and Seat lined up with the choices at tablet width", as
 
 it("shows the booking first and sends only its ID when the guest arrives", async () => {
   const booking = {
+    tableLabel: "Table 8",
     id: "booking-8",
     time: "21:30",
     name: "Garcia",
@@ -209,6 +213,7 @@ it("shows the booking first and sends only its ID when the guest arrives", async
   const seen = details(el);
   const card = el.renderRoot.querySelector("wt-card");
   expect(card?.textContent ?? "").toContain("Booked for 21:30");
+  expect(card?.querySelector<HTMLElement>(".caption")?.innerText).toContain("Table 8");
   expect(card?.textContent).toContain("4\u00a0guests");
   expect(card?.textContent).toContain("Birthday cake");
   expect(field(el).placeholder).toBe("Name of the party (optional)");

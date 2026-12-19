@@ -1422,6 +1422,8 @@ Tap a free table to seat a party. When the seating screen shows a booking, tap i
 to open the order with the name and guest count from the booking. You can also seat a walk-in below
 the booking card. The booking stays assigned to the table.
 
+When you seat guests at joined tables, the title lists each table by its saved full name.
+
 Before you seat a party, check the booking times above the guest count. If tables 4 and 6
 are joined and Garcia booked table 4, the warning names table 4 so you know which table to
 separate. If the bookings don’t load, you can retry or seat a walk-in.
@@ -1548,6 +1550,9 @@ When the next service starts, the map puts free tables back according to that se
 Tables with guests stay where they are. To set up early, choose **Update layout** when the next
 plan is offered, then arrange the tables for that service. Your early setup carries into the
 service.
+
+Before you update or reset the layout, check the booking times and assigned tables in any warnings.
+The layout change leaves each booking on its assigned table.
 
 To clear space, hold a free table or joined group and drag it to **Take off**. You can also
 hold and release to choose **Take off** from its menu. A booking in the service keeps the table

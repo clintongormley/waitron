@@ -1503,6 +1503,8 @@ Toca una mesa libre para sentar a un grupo. Cuando la pantalla muestre una reser
 de llegada para abrir el pedido con el nombre y el número de comensales de la reserva. También
 puedes sentar a un grupo sin reserva debajo de la tarjeta. La reserva sigue asignada a la mesa.
 
+Al sentar a un grupo en mesas unidas, verás en el título el nombre completo guardado de cada mesa.
+
 Antes de sentar a un grupo, comprueba las horas de las reservas encima del número de comensales.
 Si las mesas 4 y 6 están unidas y García ha reservado la mesa 4, el aviso indica la mesa 4
 para que sepas cuál separar. Si no se cargan las reservas, puedes volver a intentarlo o sentar
@@ -1636,6 +1638,9 @@ Cuando empieza el siguiente servicio, el mapa vuelve a colocar las mesas libres 
 de ese servicio. Las mesas con clientes se quedan donde están. Para preparar la sala con
 antelación, elige **Actualizar plano** cuando se ofrezca el siguiente plano y luego coloca las
 mesas para ese servicio. La distribución que prepares se conserva al empezar el servicio.
+
+Antes de actualizar o restablecer el plano, comprueba la hora y la mesa de cada reserva que
+aparezca en los avisos. Cada reserva conserva su mesa asignada.
 
 Para dejar espacio, mantén pulsada una mesa libre o un grupo de mesas unidas y arrástralo a
 **Quitar**. También puedes mantener pulsado, soltar y elegir **Quitar** en su menú. Si hay una

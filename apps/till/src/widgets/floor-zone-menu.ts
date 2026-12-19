@@ -22,7 +22,13 @@ import { seatsFor } from "../state/floor-map.js";
 import { trackDialog } from "./track-dialog.js";
 import type { FloorMenuLayer } from "./floor-menu-layers.js";
 
-type Dialog = "spares" | "taken-off" | "reset";
+import { LayoutWarnings } from "../screens/floor-layout-warnings.js";
+import type { TillApi } from "../api/client.js";
+import { bookingWarning } from "./seat-dialog.js";
+import { tableWarningBandStyles } from "./table-status.js";
+import { firstReadNotice, firstReadNoticeStyles } from "./first-read-notice.js";
+
+type Dialog = "update" | "spares" | "taken-off" | "reset";
 
 const inNameOrder = (tables: TableState[]): TableState[] =>
   tables.sort((a, b) => inNumberOrder(shownName(a), shownName(b)));
@@ -31,11 +37,23 @@ const inNameOrder = (tables: TableState[]): TableState[] =>
 export class TillFloorZoneMenu extends LitElement {
   static override styles = [
     baseStyles,
+    tableWarningBandStyles,
+    firstReadNoticeStyles,
     emptyReadMessageStyles,
     floorMapFillStyles,
     css`
       :host([embedded]) {
         position: absolute;
+      }
+
+      wt-dialog[data-dialog="reset"]::part(dialog),
+      wt-dialog[data-dialog="update"]::part(dialog) {
+        box-sizing: border-box;
+        inline-size: var(--wt-modal-compact-width);
+      }
+
+      .table-warning-bands wt-placeholder {
+        block-size: var(--wt-tap-min);
       }
 
       .rows {
@@ -110,8 +128,71 @@ export class TillFloorZoneMenu extends LitElement {
   @property({ type: Boolean }) offline = false;
   @state() private open: Dialog | null = null;
 
-  #emit(type: string, detail: object): void {
+  @property({ attribute: false }) api?: TillApi;
+  @property({ attribute: false }) operatorSession = 0;
+  @property({ attribute: false }) revision: number | null = null;
+  @state() private check?: LayoutWarnings;
+
+  override willUpdate(changed: Map<PropertyKey, unknown>) {
+    const old = changed.get("zone") as FloorZone | null;
+    if (
+      changed.has("api") ||
+      changed.has("operatorSession") ||
+      (old && old.id !== this.zone?.id) ||
+      !this.canChangeToday ||
+      this.offline
+    ) {
+      this.#close();
+    }
+  }
+
+  get updating() {
+    return this.check?.update && this.check.loading;
+  }
+
+  async checkLayout(update?: () => void) {
+    if (!this.api || !this.zone) return;
+    const check = new LayoutWarnings(this.api, this.zone.id, this.revision, update);
+    this.check = check;
+    const pending = check.read();
+    this.dispatchEvent(new Event("layout-busy"));
+    await pending;
+    if (this.check !== check || !this.isConnected) return;
+    this.requestUpdate();
+    this.dispatchEvent(new Event("layout-busy"));
+    if (!update) return;
+    if (check.rows?.length === 0 && this.open === null) {
+      this.check = undefined;
+      update();
+    } else this.open = "update";
+  }
+
+  #close() {
+    const busy = this.updating;
     this.open = null;
+    this.check = undefined;
+    if (busy) this.dispatchEvent(new Event("layout-busy"));
+  }
+
+  #warnings() {
+    const check = this.check;
+    if (!check) return nothing;
+    if (check.loading)
+      return html`<div class="table-warning-bands">
+        <wt-placeholder></wt-placeholder>
+        <wt-placeholder></wt-placeholder>
+      </div>`;
+    if (!check.rows)
+      return firstReadNotice(
+        { failed: "seat.bookings_failed" },
+        () => this.checkLayout(check.update),
+        true,
+      );
+    return html`<div class="table-warning-bands">${check.rows.map(bookingWarning)}</div>`;
+  }
+
+  #emit(type: string, detail: object): void {
+    this.#close();
     this.dispatchEvent(new CustomEvent(type, { detail, bubbles: true, composed: true }));
   }
 
@@ -120,7 +201,7 @@ export class TillFloorZoneMenu extends LitElement {
       slot="cancel"
       data-cancel
       variant="secondary"
-      @click=${() => (this.open = null)}
+      @click=${() => this.#close()}
     >
       ${t("action.cancel")}
     </wt-button>`;
@@ -138,7 +219,7 @@ export class TillFloorZoneMenu extends LitElement {
       @wt-back=${(event: Event) => void (event.currentTarget as WtDialog).requestClose("navigation")}
       @wt-close=${(event: Event) => {
         event.stopPropagation();
-        if (this.open === name) this.open = null;
+        if (this.open === name) this.#close();
       }}
     >
       ${
@@ -228,13 +309,15 @@ export class TillFloorZoneMenu extends LitElement {
   }
 
   #reset(zone: FloorZone): TemplateResult {
-    return html`<p data-reset-body>${t("floor.reset_body")}</p>
+    return html`${this.#warnings()}
+      <p data-reset-body>${t("floor.reset_body")}</p>
       <wt-form-actions slot="footer">
         ${this.#cancel()}
         <wt-button
           data-reset-confirm
+          ?disabled=${this.check?.loading}
           variant="danger"
-          @click=${() => this.#emit("zone-reset", { zoneId: zone.id })}
+          @click=${() => this.#emit("zone-reset", { zoneId: zone.id, revision: this.check?.revision })}
         >
           ${t("floor.reset_confirm")}
         </wt-button>
@@ -247,8 +330,11 @@ export class TillFloorZoneMenu extends LitElement {
       !this.offline &&
       this.zone &&
       (action !== "reset" || this.zone.layoutSetName !== null)
-    )
+    ) {
+      this.#close();
       this.open = action;
+      if (action === "reset") void this.checkLayout();
+    }
   }
 
   layoutLayer(): FloorMenuLayer | undefined {
@@ -355,6 +441,25 @@ export class TillFloorZoneMenu extends LitElement {
       planned
         ? html`${this.#dialog("spares", t("floor.add_spare"), this.#spares())}
           ${this.#dialog("taken-off", t("floor.taken_off_service"), this.#takenOff())}
+          ${this.#dialog(
+            "update",
+            t("floor.update_title").replace("{zone}", () => zone.name),
+            html` ${this.#warnings()}
+              <wt-form-actions slot="footer">
+                ${this.#cancel()}
+                <wt-button
+                  data-update-confirm
+                  variant="primary"
+                  ?disabled=${this.check?.loading}
+                  @click=${() => {
+                    const update = this.check?.update;
+                    this.#close();
+                    update?.();
+                  }}
+                  >${t("floor.update_layout")}</wt-button
+                >
+              </wt-form-actions>`,
+          )}
           ${this.#dialog(
             "reset",
             t("floor.reset_title").replace("{zone}", () => zone.name),

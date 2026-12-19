@@ -58,7 +58,9 @@ export const tableWarningBandStyles = css`
     display: grid;
     gap: var(--wt-space-2);
   }
-  .table-warning-band {
+  .table-warning-band[data-fill] {
+    text-wrap: balance;
+    overflow-wrap: anywhere;
     display: flex;
     flex-wrap: wrap;
     align-items: center;
@@ -78,7 +80,7 @@ export const tableWarningBandStyles = css`
   .table-warning-band[data-fill="ready"] {
     background: var(--wt-color-tab-ready-tint);
   }
-  .table-warning-band:has(> button) {
+  .table-warning-band[data-fill]:has(> button) {
     padding: 0;
   }
   .table-warning-band > button {

@@ -1,14 +1,15 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { userEvent } from "vitest/browser";
+import { page, userEvent } from "vitest/browser";
 import type { FloorMapDrop, WtFloorMap } from "@waitron/ui";
 import { cleanupWidgets, mountWidget, floorRoomControls } from "../widgets/test-helpers.js";
 import type { TillFloorScreen } from "./till-floor-screen.js";
 import "./till-floor-screen.js";
+import { currentLocale, fill, setLocale, t } from "../i18n/t.js";
 import { codeMessage } from "../i18n/codes.js";
 import type { TillApi } from "../api/client.js";
 import type { FloorZone, TableParty, TableState, TableToday } from "../api/floor-api.js";
 import type { PartyDraftSnapshot } from "../api/drafts-api.js";
-import { nextFloorMoment } from "../state/floor-today.js";
+import { nextFloorMoment, tablesTitle } from "../state/floor-today.js";
 
 function zone(over: Partial<FloorZone> = {}): FloorZone {
   return {
@@ -442,9 +443,9 @@ describe("till-floor-screen: dragging on today's plan — joins and seating", ()
 
     const dialog = el.shadowRoot!.querySelector("till-seat-dialog")!;
     expect(dialog).not.toBeNull();
-    expect(dialog.tableLabel).toBe("Bar 1 and Bar 2");
+    expect(dialog.tableLabel).toBe("Bar\u00a01 and Bar\u00a02");
     expect(api.getSeatBooking).toHaveBeenCalledWith("F1", ["F2"]);
-    expect(dialog.renderRoot.textContent).toContain("Booking “Garcia” starts on Table 4 at 21:30.");
+    expect(dialog.renderRoot.textContent).toContain("Booking “Garcia” starts on 4 at 21:30.");
     expect(dialog.renderRoot.querySelectorAll("[data-table-warning-band]")).toHaveLength(2);
     expect(dialog.renderRoot.textContent).toContain("Booking “Smith” starts on Table 6 at 22:00.");
     expect(api.joinTables).not.toHaveBeenCalled();
@@ -521,10 +522,54 @@ describe("till-floor-screen: dragging on today's plan — joins and seating", ()
     expect(dialogs(el)).toEqual([]);
   });
 
+  it.each(["en", "es", "ca-ES", "ca-ES-valencia", "gl-ES"])(
+    "labels both tables in the Seat title in %s",
+    async (locale) => {
+      const original = currentLocale();
+      const { innerWidth, innerHeight } = window;
+      try {
+        await page.viewport(390, 844);
+        setLocale(locale);
+        const el = await mount(
+          [
+            { ...planned("t12", 2, { joinId: "j", name: "Window" }, "Table 12"), shortName: "T12" },
+            { ...planned("t6", 4, { joinId: "j" }, "Table 6"), shortName: "T6" },
+          ],
+          stubApi(),
+        );
+        el.canChangeToday = true;
+        send(mapOf(el), "wt-table-tap", { tableId: "t12" });
+        await el.updateComplete;
+        const dialog = el.shadowRoot!.querySelector("till-seat-dialog")!;
+        await dialog.updateComplete;
+        const table = tablesTitle(["Table\u00a012", "Table\u00a06"]);
+        const bar = dialog.shadowRoot!.querySelector("wt-top-bar")!;
+        expect(bar.heading).toBe(fill(t("seat.title"), { table }));
+        await bar.updateComplete;
+        await document.fonts.ready;
+        const text = bar.shadowRoot!.querySelector('slot[name="title"]')!.lastChild!;
+        for (const name of ["Table 12", "Table 6"]) {
+          const start = text.textContent!.replaceAll("\u00a0", " ").indexOf(name);
+          const range = document.createRange();
+          range.setStart(text, start);
+          range.setEnd(text, start + name.length);
+          expect(range.getClientRects().length, name).toBe(1);
+        }
+      } finally {
+        await page.viewport(innerWidth, innerHeight);
+        setLocale(original);
+      }
+    },
+  );
+
   it("a free merge's seat dialog is headed with the merge's name", async () => {
     const api = stubApi();
     const el = await mount(
-      [planned("t4", 2, { joinId: "j1" }), planned("t5", 4, { joinId: "j1" }), planned("t6", 20)],
+      [
+        planned("t4", 2, { joinId: "j1" }),
+        planned("t5", 4, { joinId: "j1" }),
+        planned("t6", 20, { name: "Window" }),
+      ],
       api,
     );
     el.canChangeToday = true;

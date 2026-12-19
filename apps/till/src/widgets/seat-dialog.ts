@@ -20,18 +20,11 @@ import { firstReadNotice, firstReadNoticeStyles } from "./first-read-notice.js";
 import { watchFirstRead, type FirstReadView } from "../state/first-read.js";
 import { fill, t } from "../i18n/t.js";
 
-function assignedTable(tableLabel: string) {
-  return /^\d+$/.test(tableLabel) ? fill(t("seat.assigned_table"), { tableLabel }) : tableLabel;
-}
-
-function bookingWarning(warning: SeatBookings["warnings"][number]) {
-  const tableLabel = assignedTable(warning.tableLabel);
-  const prefix = fill(t("seat.assigned_table"), { tableLabel: "" });
-  const key = tableLabel.startsWith(prefix) ? "seat.booking_warning" : "seat.booking_warning_named";
+export function bookingWarning(warning: SeatBookings["warnings"][number]) {
   return warningStrip({
     fill: "warning",
     icon: "calendar",
-    text: fill(t(key), { ...warning, tableLabel }),
+    text: fill(t("seat.booking_warning"), warning),
   });
 }
 
@@ -57,11 +50,6 @@ export class TillSeatDialog extends LitElement {
 
       [hidden] {
         display: none;
-      }
-
-      .table-warning-bands {
-        text-wrap: balance;
-        overflow-wrap: anywhere;
       }
 
       .fields:has(.table-warning-bands),
@@ -148,6 +136,11 @@ export class TillSeatDialog extends LitElement {
       #seat-guests {
         margin-block: calc(-1 * var(--wt-space-1) / 2)
           calc(var(--wt-space-3) + var(--wt-space-1) / 2);
+      }
+
+      .booking .table-label {
+        text-transform: none;
+        letter-spacing: normal;
       }
 
       .optional {
@@ -379,14 +372,15 @@ export class TillSeatDialog extends LitElement {
   }
 
   #bookingCard({ id, time, name, partySize, note }: FloorSeatBooking) {
-    const label = this.booking?.tableLabel;
-    const table = label && assignedTable(label);
+    const table = this.booking?.tableLabel;
     const booked = fill(t("seat.booked_for"), { time });
     return html`
       <wt-card class="booking">
         <p class="caption">
           <wt-icon name="calendar" size="lg" aria-hidden="true"></wt-icon>
-          ${table ? booked + " · " + table : booked}
+          <span
+            >${booked}${table ? html` · <span class="table-label">${table}</span>` : nothing}</span
+          >
         </p>
         <p class="booking-name">${name}</p>
         <p class="booking-party-size">

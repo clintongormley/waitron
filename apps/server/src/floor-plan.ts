@@ -167,7 +167,10 @@ export async function layoutTables(
 }
 
 /** Each master table's live table, for the masters that have one. */
-async function followersOf(tx: Transaction, masterIds: string[]): Promise<Map<string, string>> {
+export async function followersOf(
+  tx: Transaction,
+  masterIds: string[],
+): Promise<Map<string, string>> {
   if (masterIds.length === 0) return new Map();
   const rows = await tx
     .select({ id: diningTables.id, planTableId: diningTables.planTableId })

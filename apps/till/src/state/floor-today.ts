@@ -177,6 +177,10 @@ function namesInOrder(tables: readonly TableState[]): string {
   return tablesTitle(tables.map(shownName).sort(inNumberOrder));
 }
 
+export function seatGroupName(members: readonly TableState[]) {
+  return tablesTitle(members.map((table) => table.label.replaceAll(" ", "\u00a0")));
+}
+
 /** The group's own name for today, else its tables as one list. */
 export function groupName(members: readonly TableState[]): string {
   return members[0]?.today?.joinName ?? namesInOrder(members);
@@ -275,7 +279,7 @@ export function dropAction(zoneTables: readonly TableState[], drop: FloorMapDrop
           kind: "seat",
           tableId: dragged.id,
           withTableIds: both.filter((table) => table !== dragged).map((table) => table.id),
-          heading,
+          heading: seatGroupName(both),
         }
       : { kind: "merge", tableId: moving.id, targetId: nearest.id, side, heading };
   }

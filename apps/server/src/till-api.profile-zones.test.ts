@@ -1844,6 +1844,12 @@ describe("A773 pass release", () => {
 });
 
 describe("a Restaurant profile on another department's zone", () => {
+  it("refuses layout warnings outside the profile's zones", async () => {
+    const url = `/api/zones/${f.deliTables}/today/layout-warnings?action=reset`;
+    expect(await send(restaurant, "GET", url)).toEqual(notAllowed(f.deliTables));
+    expect(await send(plain, "GET", url)).toEqual({ status: 200, body: [] });
+  });
+
   it("refuses a seating booking read outside the profile's zones", async () => {
     expect(
       await send(
