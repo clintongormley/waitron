@@ -350,9 +350,10 @@ profile inherits these choices. For a pass view or pass display (view only), tur
 stations' dishes on the pass** off to hide dimmed dishes. Use **Columns** on the pass to choose
 and arrange its columns.
 
-When a profile change moves your kitchen display from Pass to Station, you see
-**Switching to Station…** above the dimmed orders. You can still read them, but you can’t
-mark them ready while the new board loads.
+When a profile change moves your kitchen display to another board, you see
+**Switching to Station…**, **Switching to Pass…** or **Switching to Pass display…**
+above the dimmed orders. You can still read them, but you can’t mark them ready
+while the new board loads.
 
 On each card **In progress**, tap **Ready** to mark its sent dishes ready at every station,
 including dishes this pass hides. This covers the whole card, including counter orders and dishes

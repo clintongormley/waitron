@@ -16,6 +16,7 @@ import {
 } from "@waitron/ui";
 import { languageDisplayName } from "@waitron/shared";
 import { registerIcons } from "@waitron/ui/src/components/wt-icon.js";
+import "@waitron/ui/src/components/wt-banner.js";
 import "@waitron/ui/src/components/wt-language-chooser.js";
 import "@waitron/ui/src/components/wt-lozenge.js";
 import "@waitron/ui/src/components/wt-menu-row.js";
@@ -83,16 +84,8 @@ export class TillKitchenDeviceHeader extends LitElement {
         --wt-color-surface: var(--wt-dialog-surface);
         --wt-color-bg: var(--wt-dialog-surface);
       }
-      [data-switching] {
-        display: grid;
-        align-items: center;
-        min-height: 52px;
-        padding-inline: var(--wt-space-5);
+      wt-banner {
         margin-block-end: var(--wt-space-3);
-        border-radius: var(--wt-radius-md);
-        background: var(--wt-color-badge-neutral-tint);
-        font-size: var(--wt-font-size-lg);
-        font-weight: var(--wt-font-weight-bold);
       }
       header {
         display: grid;
@@ -417,7 +410,7 @@ export class TillKitchenDeviceHeader extends LitElement {
         ${viewOnly ? html`<wt-lozenge class="view-only">${t("expo.view_only")}</wt-lozenge>` : nothing}
         ${columnsGuide === undefined ? nothing : this.#columns(columnsGuide)} ${this.#settings()}
       </header>
-      ${this.board.controls.switching ? html`<div data-switching>${this.board.controls.switching}</div>` : nothing}
+      ${this.board.controls.switching ? html`<wt-banner tone="neutral"><span slot="message">${this.board.controls.switching}</span></wt-banner>` : nothing}
       ${
         this.visiting && !viewOnly && this.board.controls.account
           ? html`<wt-dialog

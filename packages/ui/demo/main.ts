@@ -129,6 +129,7 @@ const panel = (theme: "light" | "dark") => `
     <wt-toast open message="2 new alerts" close-label="Close" duration="0"></wt-toast>
     <wt-toast open tone="error" message="The tax agency rejected an invoice record" close-label="Close" duration="0"></wt-toast>
     <wt-banner message="Waitron was updated." action-label="Reload"></wt-banner>
+    <wt-banner tone="neutral" message="Switching to Station…"></wt-banner>
     <wt-banner tone="error" message="Waitron could not save the changes."></wt-banner>
     <wt-banner action-label="Show only these" action-variant="link">
       <wt-icon slot="icon" name="warning" aria-hidden="true"></wt-icon>

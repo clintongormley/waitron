@@ -48,6 +48,10 @@ export const tillStationScreenStyles = css`
   }
 
   ${edgeFadeStyles}
+  .station-tabs::part(tablist),
+  .station-controls {
+    opacity: var(--kitchen-board-opacity, 1);
+  }
   .station-controls {
     --fade-width: calc(2 * var(--wt-space-6));
     overflow-x: auto;

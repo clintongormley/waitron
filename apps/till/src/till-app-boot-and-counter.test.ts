@@ -875,7 +875,7 @@ describe("till-app session activity", () => {
         expect(
           board
             .querySelector("till-kitchen-device-header")!
-            .shadowRoot!.querySelector("[data-switching]")
+            .shadowRoot!.querySelector('wt-banner[tone="neutral"] [slot="message"]')
             ?.textContent?.trim(),
         ).toBe(
           locale === "en-GB"
@@ -889,6 +889,46 @@ describe("till-app session activity", () => {
         expect(grid().querySelector("[data-switch-status]")).toBeNull();
       },
     );
+
+    it.each(["merged", "tabs"])("dims the %s controls while Pass loads", async (layout) => {
+      const key = "waitron.stationScreenView.kd-1";
+      localStorage.setItem(key, layout);
+      onTestFinished(() => localStorage.removeItem(key));
+      const pass = deferred<unknown>();
+      const first = stationBoard.stations[0]!;
+      const { el } = await mountApp({
+        getTill: async () => ({
+          ...till,
+          locale: "en-GB",
+          formFactor: "kds",
+          capabilities: ["prepare-orders", "run-the-pass"],
+        }),
+        getDeviceIdentity: vi
+          .fn()
+          .mockResolvedValueOnce(identity("station"))
+          .mockResolvedValue(identity("pass")),
+        getDeviceStationScreen: async () => ({
+          stations: [first, { ...first, id: "st-2", name: "Bar" }],
+        }),
+        getDevicePassBoard: () => pass.promise,
+      });
+      await flush(el);
+      const old = () => el.shadowRoot!.querySelector("till-station-screen")!;
+      const row = () =>
+        layout === "merged"
+          ? old().shadowRoot!.querySelector(".station-controls")!
+          : old()
+              .shadowRoot!.querySelector(".station-tabs")!
+              .shadowRoot!.querySelector('[part="tablist"]')!;
+      expect(getComputedStyle(row()).opacity).toBe("1");
+      emit(old(), "kitchen-screen-changed");
+      await flush(el);
+      expect(old().inert).toBe(true);
+      expect(getComputedStyle(row()).opacity).toBe("0.5");
+      pass.resolve({ board: passBoard(), stations: [], zones: null });
+      await flush(el);
+      expect(el.shadowRoot!.querySelector("till-pass-screen")?.inert).toBe(false);
+    });
 
     it("keeps the old board until the all-Watch Pass display arrives", async () => {
       const watch = deferred<{ board: ReturnType<typeof passBoard>; stations: []; zones: null }>();

@@ -6,7 +6,7 @@ import { delegatesFocusShadowRootOptions } from "../interactive.js";
 import "./wt-button.js";
 import "./wt-icon-button.js";
 
-export type WtBannerTone = "info" | "error";
+export type WtBannerTone = "info" | "error" | "neutral";
 export type WtBannerVariant = "strip" | "panel" | "floating-dismissible";
 /** `sentence`: one message, however many sentences, with or without a link. `parts`: a button, or a
  *  second, separate message under a dividing line. */
@@ -34,6 +34,19 @@ export class WtBanner extends LitElement {
       :host([tone="error"]:not([variant="panel"], [variant="floating-dismissible"])) {
         border-inline-start-color: var(--wt-color-danger);
         border-block-end-color: var(--wt-color-danger);
+      }
+
+      :host([tone="neutral"][variant="strip"]) {
+        background: var(--wt-color-badge-neutral-tint);
+        border: none;
+        border-radius: var(--wt-radius-md);
+        font-size: var(--wt-font-size-lg);
+        font-weight: var(--wt-font-weight-bold);
+      }
+
+      :host([tone="neutral"][variant="strip"]) .bar {
+        min-height: 52px;
+        padding-inline: 18px;
       }
 
       :host([variant="floating-dismissible"]) {

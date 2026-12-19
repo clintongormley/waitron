@@ -16,6 +16,17 @@ const shown = async (el: WtBanner) => {
   await el.updateComplete;
 };
 
+test("the neutral strip has room for a large message without an accent stripe", async () => {
+  const el = (await mount(
+    '<wt-banner tone="neutral" message="Switching to Pass…"></wt-banner>',
+  )) as WtBanner;
+  await shown(el);
+  expect(getComputedStyle(el).borderInlineStartWidth).toBe("0px");
+  expect(getComputedStyle(el).borderBlockEndWidth).toBe("0px");
+  expect(el.offsetHeight).toBe(52);
+  expect(getComputedStyle(el.shadowRoot!.querySelector(".message")!).fontSize).toBe("18px");
+});
+
 test("shows its message and its action, and is announced politely", async () => {
   const el = (await mount(
     '<wt-banner message="Waitron was updated." action-label="Reload"></wt-banner>',
