@@ -10,7 +10,7 @@ const immutableTables = ["media_blobs"];
 /** A holder whose rows keep their photo only under a condition, matching its delete trigger. */
 const RETAINED_ONLY: Partial<Record<PhotoHolderKey, string>> = {
   "menu_version_images.filename":
-    "join menu_releases r on r.version_id=h.version_id where r.state in ('live','queued')",
+    "join menu_releases r on r.version_id=held.version_id where r.state in ('live','queued')",
 };
 export const MEDIA_BACKUP_VERIFICATION: BackupVerificationContribution = {
   version: 1,
@@ -139,7 +139,7 @@ async function checkMedia(query: BackupQuery): Promise<boolean> {
     if (!(await has(query, holder.table))) continue;
     const retained = RETAINED_ONLY[`${holder.table}.${holder.column}` as PhotoHolderKey] ?? "";
     for await (const row of query.rows(
-      `select h.${ident(holder.column)} as value from ${ident(holder.table)} h ${retained}`,
+      `select held.${ident(holder.column)} as value from ${ident(holder.table)} held ${retained}`,
     ))
       if (!(await reference(holder.refersTo, row.value))) return false;
   }
