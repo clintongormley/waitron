@@ -371,7 +371,87 @@ describe("links into the painter", () => {
     },
   );
 
-  it("edits a season over the year and sends the changed row without moving the address", async () => {
+  const monthOrigin = "/opening-hours/view/month/department/d3/date/2026-12-14/month/2026-12";
+  const editorOf = (el: Screen) => el.shadowRoot!.querySelector("seasons-window");
+
+  it("opens a fresh Edit link over Month in Bar and cancels back to the same date", async () => {
+    const original = await mount(monthOrigin + "/");
+    const link = (await chips(original)).shadowRoot!.querySelector<HTMLAnchorElement>(
+      "[data-season=spring] a[data-test=season-edit]",
+    );
+    expect(link?.pathname).toBe(monthOrigin + "/edit-season/spring");
+    original.remove();
+    const el = await mount(link!.href);
+    expect(drawnView(el)).toBe("month");
+    expect(editorOf(el)?.seasonId).toBe("spring");
+    const week = (await chips(el)).shadowRoot!.querySelector<HTMLAnchorElement>(
+      "[data-season=spring] a[data-test=season-week]",
+    )!;
+    expect(week.pathname).toBe("/opening-hours/view/season/season/spring/department/d3");
+    expect(new URL(week.href).searchParams.get("back")).toBe(monthOrigin);
+    await userEvent.click(
+      editorOf(el)!.shadowRoot!.querySelector<HTMLElement>("[data-test=cancel-seasons]")!,
+    );
+    await expect.poll(() => location.pathname).toBe(monthOrigin);
+    expect(editorOf(el)).toBeNull();
+  });
+
+  it.each([
+    ["gone", false, "This season no longer exists."],
+    ["spring", true, "You don't have permission to edit this season."],
+  ] as const)(
+    "refuses %s on Month and clears just the Edit address",
+    async (id, readOnly, message) => {
+      const el = await mount(monthOrigin + "/edit-season/" + id, withBar, [], readOnly);
+      await expect.poll(() => el.shadowRoot!.querySelector("wt-banner")?.message).toBe(message);
+      expect(location.pathname).toBe(monthOrigin);
+      expect(editorOf(el)).toBeNull();
+      expect(drawnView(el)).toBe("month");
+      if (readOnly) {
+        setLocale("es-ES");
+        el.readOnly = false;
+        await el.updateComplete;
+        expect(el.shadowRoot!.querySelector("wt-banner")).toBeNull();
+      }
+    },
+  );
+
+  it("keeps a trailing slash out of the next Edit link", async () => {
+    history.replaceState(null, "", "/opening-hours/view/year/year/2027/edit-season/spring/");
+    history.pushState(null, "", monthOrigin);
+    const el = await mount(monthOrigin);
+    history.back();
+    await expect.poll(() => drawnView(el)).toBe("year");
+    expect(editorOf(el)?.seasonId).toBe("spring");
+    const winter = (await chips(el)).shadowRoot!.querySelector<HTMLAnchorElement>(
+      "[data-season=winter] a[data-test=season-edit]",
+    );
+    expect(winter?.pathname).toBe("/opening-hours/view/year/year/2027/edit-season/winter");
+  });
+
+  it("opens on plain Calendar and closes when editing rights are lost", async () => {
+    const el = await mount("/opening-hours/edit-season/spring");
+    expect(editorOf(el)?.seasonId).toBe("spring");
+    el.readOnly = true;
+    await expect.poll(() => location.pathname).toBe("/opening-hours");
+    expect(editorOf(el)).toBeNull();
+  });
+
+  it("keeps Set hours alone when its address also names an edit", async () => {
+    const origin = "/opening-hours/view/season/season/winter/department/d1";
+    const el = await mount(origin + "/edit-season/spring");
+    expect((await shownPainter(el)).seasonId).toBe("winter");
+    const link = (await chips(el)).shadowRoot!.querySelector<HTMLAnchorElement>(
+      "[data-season=spring] a[data-test=season-edit]",
+    );
+    expect(link?.pathname).toBe("/opening-hours/view/year/edit-season/spring");
+    expect(location.pathname).toBe(origin);
+    expect(editorOf(el)).toBeNull();
+  });
+
+  it("pushes Spring’s Edit address once and returns to Year after saving", async () => {
+    const pushed = pushedPaths();
+    const back = vi.spyOn(history, "back");
     const writes: unknown[] = [];
     const el = await mount("/opening-hours/view/year/year/2027", undefined, writes);
     const refreshed = vi.spyOn(el.api, "rereadWatches");
@@ -384,6 +464,7 @@ describe("links into the painter", () => {
     const trigger = menu!.shadowRoot!.querySelector("button")!;
     await userEvent.click(trigger);
     await userEvent.click(menu!.querySelector<HTMLElement>("[data-test=season-edit]")!);
+    expect(pushed()).toEqual(["/opening-hours/view/year/year/2027/edit-season/spring"]);
     const editor = el.shadowRoot!.querySelector("seasons-window");
     expect(editor?.seasonId).toBe("spring");
     const input = editor!.shadowRoot!.querySelector("wt-input")!;
@@ -400,6 +481,7 @@ describe("links into the painter", () => {
     );
     await expect.poll(() => el.shadowRoot!.querySelector("seasons-window")).toBeNull();
     expect(refreshed).toHaveBeenCalledOnce();
+    expect(back).toHaveBeenCalledOnce();
     expect(writes).toEqual([
       [
         "/management-api/venue-service/seasons",
@@ -411,7 +493,7 @@ describe("links into the painter", () => {
         },
       ],
     ]);
-    expect(location.pathname).toBe("/opening-hours/view/year/year/2027");
+    await expect.poll(() => location.pathname).toBe("/opening-hours/view/year/year/2027");
     expect(menu!.shadowRoot!.activeElement).toBe(trigger);
   });
 

@@ -136,6 +136,7 @@ export class SeasonChips extends LitElement {
   /** Each season with its last day as the server reads it, so 29 February in a leap year. */
   @property({ attribute: false }) seasons: readonly SeasonChip[] = [];
   @property({ type: Boolean }) readOnly = false;
+  @property({ attribute: false }) editHref!: (seasonId: string) => string;
   @property({ attribute: false }) weekHref!: (seasonId: string) => string;
   @property() currentSeason = "";
   /** Draws the chips as a key to the tints alone, with no week to ask for. */
@@ -174,13 +175,13 @@ export class SeasonChips extends LitElement {
         content: html`${t("season.set_hours")}`,
         open: () => this.choose("season-week-open", season.id),
       })}
-      <button
-        type="button"
-        data-test="season-edit"
-        @click=${() => this.choose("season-edit", season.id)}
-      >
-        ${t("season.edit_fields")}
-      </button>
+      ${itemEditLink({
+        test: "season-edit",
+        href: this.editHref(season.id),
+        disabled: false,
+        content: html`${t("season.edit_fields")}`,
+        open: () => this.choose("season-edit", season.id),
+      })}
       <hr />
       <button
         type="button"
