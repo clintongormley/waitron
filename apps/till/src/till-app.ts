@@ -6762,6 +6762,7 @@ export class TillApp extends LitElement {
           if (this.drill?.kind === "schedule") return;
           this.#requestLeave(() => this.#onShowSchedule());
         }}
+        @kitchen-visible=${(event: CustomEvent<boolean>) => (event.detail ? this.#kitchenEntryCounts.open(this.api, this.#box.live) : this.#kitchenEntryCounts.close())}
         @floor-refresh=${(event: CustomEvent<FloorRefreshDetail | null>) =>
           void this.#onFloorRefresh(event.detail ?? {})}
         @open-table=${(event: Event) => void this.#onOpenTable(event)}
