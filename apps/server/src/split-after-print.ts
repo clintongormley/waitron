@@ -1,9 +1,10 @@
-import { eq, inArray } from "drizzle-orm";
+import { and, eq, inArray } from "drizzle-orm";
 import {
   newId,
   insertInChunks,
   lineServiceCancellations,
   orderGroups,
+  removedLine,
   sales,
   workingOrderLines,
   workingOrders,
@@ -514,6 +515,16 @@ export async function copyBillDishes(
     .where(eq(workingOrderLines.workingOrderId, fromBillId))
     .orderBy(workingOrderLines.lineNo);
   const copyOf = new Map(rows.map((row) => [row.id, newId()]));
+  const removed = new Set(
+    (
+      await tx
+        .select({ id: workingOrderLines.id })
+        .from(workingOrderLines)
+        .where(
+          and(eq(workingOrderLines.workingOrderId, fromBillId), removedLine(workingOrderLines.id)),
+        )
+    ).map(({ id }) => id),
+  );
   // The originals keep their cohorts, and `(cohort_id, cohort_ordinal)` is unique.
   const cohorts = new Map<string, string>();
   const cohortFor = (cohortId: string): string => {
@@ -529,18 +540,21 @@ export async function copyBillDishes(
     parentLineId: row.parentLineId === null ? null : copyOf.get(row.parentLineId)!,
     setMenuLineId: row.setMenuLineId === null ? null : copyOf.get(row.setMenuLineId)!,
     cohortId: row.cohortId === null ? null : cohortFor(row.cohortId),
-    ...(row.listUnitPriceGross === null
-      ? {}
-      : {
-          unitPriceGross: row.listUnitPriceGross,
-          lineTotal: decimalToCents(
-            lineGross(
-              { unit: row.listUnitPriceGross, priceQuantity: row.priceQuantity },
-              row.quantity,
+    // A dish taken off the bill is copied as it stands, charging nothing, not at its list price.
+    ...(removed.has(row.id)
+      ? { listUnitPriceGross: null }
+      : row.listUnitPriceGross === null
+        ? {}
+        : {
+            unitPriceGross: row.listUnitPriceGross,
+            lineTotal: decimalToCents(
+              lineGross(
+                { unit: row.listUnitPriceGross, priceQuantity: row.priceQuantity },
+                row.quantity,
+              ),
             ),
-          ),
-          listUnitPriceGross: null,
-        }),
+            listUnitPriceGross: null,
+          }),
   }));
   // A long bill takes several statements, and a row's set menu or dish must already be stored: a set
   // menu's row can come after its dishes.
@@ -553,7 +567,18 @@ export async function copyBillDishes(
   );
   await carryBillSetMenuCopies(tx, fromBillId, toBillId);
   await carryOrderedPeriods(tx, fromBillId, toBillId);
-  await giveDiscountsAgain(tx, fromBillId, toBillId, copyOf, closedOff);
+  await giveDiscountsAgain(
+    tx,
+    fromBillId,
+    toBillId,
+    copyOf,
+    new Map([
+      ...closedOff,
+      ...rows.flatMap((row): [string, number][] =>
+        row.parentLineId === null && removed.has(row.id) ? [[row.id, row.quantity]] : [],
+      ),
+    ]),
+  );
   const [from] = await tx
     .select({ setMenusExact: workingOrders.setMenusExact })
     .from(workingOrders)

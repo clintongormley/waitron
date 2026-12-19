@@ -9,7 +9,13 @@ import { inTx, send, statusOf, type Answer } from "./bill-venue.js";
 import { CANCEL_REASON, cancelItemHttp, reasonIdOf } from "./cancel-line.js";
 import { createTable } from "./live-table.js";
 import { fireAll, openPartyTab } from "./serve-line.js";
-import { billRevisionOf, dishesOf, reopenInPlace } from "./split-after-print-fixture.js";
+import {
+  billRevisionOf,
+  dishesOf,
+  printBill,
+  reopenInPlace,
+  serve,
+} from "./split-after-print-fixture.js";
 
 /** The steps of takeaway bills whose dishes are cancelled after the bill was paid and reopened in
  * place, on the advance venue `current()` answers (Burger 16.50 at 10%, Bottle of wine 22.00 at
@@ -103,6 +109,15 @@ export function removedDishBills(current: () => AdvanceVenue) {
     );
   }
 
+  /** The bill's dishes served and the bill printed, unpaid. */
+  async function servedAndPrinted(billId: string) {
+    const [party] = venue().db.all<{ partyId: string }>(
+      sql`select party_id as partyId from working_orders where id = ${billId}`,
+    );
+    ok(await serve(venue(), party!, billId), "serve");
+    ok(await printBill(venue(), party!, billId, true), "print");
+  }
+
   /** How many sales the venue has filed: a mark for {@link filedSince}. */
   const mark = () => venue().db.all<{ n: number }>(sql`select count(*) as n from sales`)[0]!.n;
 
@@ -128,6 +143,7 @@ export function removedDishBills(current: () => AdvanceVenue) {
     cancel,
     reopen,
     close,
+    servedAndPrinted,
     mark,
     filedSince,
   };
