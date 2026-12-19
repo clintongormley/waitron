@@ -1130,6 +1130,7 @@ export class OpeningHoursScreen extends LitElement {
     const target = this.painterTarget(this.model, named);
     if (named.seasonId && target.seasonId !== named.seasonId) {
       const current = new URL(navigationGuardFor(window)?.href ?? location.href);
+      // Only Calendar can show the missing-season notice. Close can also return to Periods.
       const back = painterOrigin(current);
       const destination =
         back && /^\/opening-hours\/view\/(year|month|week)(?:\/|$)/.test(back.pathname)

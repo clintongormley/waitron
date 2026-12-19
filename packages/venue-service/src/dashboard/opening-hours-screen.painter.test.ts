@@ -257,8 +257,10 @@ describe("the season painter's address", () => {
     await expect.poll(() => painterOf(el)!.model).not.toBe(painter.model);
   });
 
-  it("returns to the linked Month with a notice for a missing season", async () => {
-    const origin = "/opening-hours/view/month/department/d3/date/2026-12-14/month/2026-12";
+  it.each([
+    ["/opening-hours/view/month/department/d3/date/2026-12-14/month/2026-12", "month"],
+    ["/periods", "year"],
+  ])("shows the missing season notice on Calendar when linked from %s", async (origin, view) => {
     const { el } = await mountApp(
       "/opening-hours/view/season/season/autumn?back=" + encodeURIComponent(origin),
     );
@@ -266,8 +268,10 @@ describe("the season painter's address", () => {
       .poll(() => el.shadowRoot!.querySelector("wt-banner")?.message)
       .toBe("This season no longer exists.");
     expect(painterOf(el)).toBeNull();
-    expect(drawnView(el)).toBe("month");
-    expect(location.pathname + location.search).toBe(origin);
+    await expect.poll(() => drawnView(el)).toBe(view);
+    expect(location.pathname + location.search).toBe(
+      view === "month" ? origin : "/opening-hours/view/year",
+    );
   });
 
   it("takes the current season for an unnamed week, the first active department for a missing one, and the department's own week for a zone it does not have", async () => {
