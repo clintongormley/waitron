@@ -2419,7 +2419,7 @@ The [box connection](../superpowers/plans/2026-12-16-f-split-till-65.md) handles
 Counter prepares the order in `till-counter-bill-pay.ts`. Table Order and Counter open Pay
 through `bill-payment-checks.ts`, which also handles locks, refreshes, amount checks, previews
 and refusals. The app still closes Pay.
-`bill-pay-entry.ts` draws both forms and handles input. The dialog keeps shared state and Back.
+`bill-pay-entry.ts` draws both forms and passes their input to the dialog. The dialog keeps shared state and Back.
 
 The Sent list and both dish pickers use the same Table Order line lookups.
 The basket, Till shell, dish options picker, Tender Pay and Floor screen now fit within 1,000 lines.
