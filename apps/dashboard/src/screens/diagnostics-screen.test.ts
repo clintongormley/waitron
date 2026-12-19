@@ -423,6 +423,7 @@ describe("diagnostics-screen", () => {
     const api = stubApi({ getVerbosity: vi.fn().mockRejectedValue({}) });
     const { el } = await mountWidget<DiagnosticsScreen>("dashboard-diagnostics-screen", { api });
     await flush(el);
+    expect(el.shadowRoot!.querySelectorAll("[data-first-read-retry]")).toHaveLength(1);
     expect(q(el, "[data-first-read-failed] [role=alert]")?.textContent?.trim()).toBe(
       t("diagnostics.load_error"),
     );

@@ -7,8 +7,6 @@ import { subscribeLocalDay } from "@waitron/shared";
 import { codeOf, isUnreachableReadError, readFailureText } from "@waitron/dashboard-kit";
 import {
   ListRefusalActions,
-  formMessage,
-  formMessageStyles,
   baseStyles,
   ChangeObserver,
   type WtCountBadgeTone,
@@ -44,7 +42,6 @@ export class AlertsBell extends LitElement {
   static override styles = [
     baseStyles,
     ListRefusalActions.styles,
-    formMessageStyles,
     emptyReadMessageStyles,
     firstReadNoticeStyles,
     css`
@@ -69,7 +66,10 @@ export class AlertsBell extends LitElement {
         overflow-y: auto;
         scroll-padding-block-end: calc(var(--wt-tap-min) + var(--wt-space-3));
       }
-      .refusal-slot {
+      .refusal-slot[data-empty] {
+        --wt-floating-refusal-position: static;
+      }
+      .refusal-slot:not([data-empty]) {
         /* Cancel the popup's gap so the floating message never moves the first alert. */
         margin-block-end: calc(-1 * var(--wt-space-1));
       }
@@ -152,13 +152,11 @@ export class AlertsBell extends LitElement {
   }
 
   #onGoTo = (): void => {
-    if (this.error !== null) this.#refusals.clear();
     this.#menu()?.hide();
   };
 
   #onSeeAll(event: MouseEvent): void {
     event.stopPropagation();
-    if (this.error !== null) this.#refusals.clear();
     this.#menu()?.hide();
     this.#emit("wt-alerts-see-all", {});
   }
@@ -206,6 +204,9 @@ export class AlertsBell extends LitElement {
       .iconSize=${"lg"}
       label=${label}
       data-test="alerts-menu"
+      @wt-row-actions-toggle=${(event: CustomEvent<{ open: boolean }>) => {
+        if (!event.detail.open && this.error !== null) this.#refusals.clear();
+      }}
     >
       <wt-count-badge
         slot="badge"
@@ -218,11 +219,9 @@ export class AlertsBell extends LitElement {
       ${
         this.error === null
           ? nothing
-          : count === 0
-            ? formMessage(codeMessage(this.error))
-            : html`<div class="refusal-slot">
-                ${this.#refusals.render(codeMessage(this.error), t("action.close"))}
-              </div>`
+          : html`<div class="refusal-slot" ?data-empty=${count === 0}>
+              ${this.#refusals.render(codeMessage(this.error), t("action.close"))}
+            </div>`
       }
       ${
         count > 0

@@ -105,6 +105,10 @@ describe("dashboard-alerts-bell", () => {
     expect(q(el, ".list-refusal wt-banner")).not.toBeNull();
     expect(top()).toBe(before);
     expect(qa(el, "dashboard-alert-row")).toHaveLength(1);
+    const dismissed = vi.fn();
+    el.addEventListener("dismiss-alert-error", dismissed);
+    await userEvent.keyboard("{Escape}");
+    await expect.poll(() => dismissed.mock.calls.length).toBe(1);
   });
   it.each([390, 1280])("shows the See all action in a full panel at %d px", async (width) => {
     const before = { width: window.innerWidth, height: window.innerHeight };
@@ -392,8 +396,15 @@ describe("dashboard-alerts-bell", () => {
     );
     const dismissed = vi.fn();
     el.addEventListener("dismiss-alert-error", dismissed);
-    await userEvent.click(seeAll);
+    const banner = q(el, "wt-banner[role=alert]");
+    expect(banner).not.toBeNull();
+    await userEvent.click(banner!.shadowRoot!.querySelector("wt-icon-button")!);
     expect(dismissed).toHaveBeenCalledOnce();
+    expect(popup(el).matches(":popover-open")).toBe(true);
+    dismissed.mockClear();
+    await userEvent.click(seeAll);
+    await expect.poll(() => dismissed.mock.calls.length).toBe(1);
+    expect(popup(el).matches(":popover-open")).toBe(false);
   });
 
   it("centres the empty sentence between the heading and See all", async () => {
