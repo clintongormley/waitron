@@ -347,7 +347,8 @@ async function readReportRows(tx: Transaction, window: SQL) {
       creditedTo: adjustments.creditedTo,
       byGuest: adjustments.byGuest,
       chargeKept: adjustments.chargeKept,
-      // `readCreditedSales` leaves out an abandoned bill's lines.
+      // `readCreditedSales` leaves out an abandoned bill's lines, and those `removedLine` names,
+      // which a line Close without paying took off is not: it keeps its charge.
       lineCounted: sql<number | null>`${LINE_UNCHANGED} and ${workingOrders.status} <> 'abandoned'`,
     })
     .from(adjustments)
