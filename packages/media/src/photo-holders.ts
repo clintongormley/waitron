@@ -1,0 +1,38 @@
+/**
+ * Every column that holds a `media_images` photo, which the database refuses to let go while it is
+ * named. Plain data: the dashboard bundle reads it. `transferredAfterPhotos` marks the tables a
+ * configuration import must load after `media_images`; `alsoReads` names the other tables a use
+ * depends on.
+ */
+export const PHOTO_HOLDERS = [
+  { table: "products", column: "image", refersTo: "filename", transferredAfterPhotos: true },
+  { table: "sections", column: "image", refersTo: "filename", transferredAfterPhotos: true },
+  {
+    table: "section_members",
+    column: "folder_image",
+    refersTo: "filename",
+    transferredAfterPhotos: true,
+  },
+  {
+    table: "menu_version_images",
+    column: "filename",
+    refersTo: "filename",
+    alsoReads: ["menu_releases"],
+  },
+  { table: "departments", column: "receipt_logo_image_id", refersTo: "id" },
+  { table: "custom_themes", column: "logo_light_image", refersTo: "filename" },
+  { table: "custom_themes", column: "logo_dark_image", refersTo: "filename" },
+  { table: "customer_menu_styles", column: "logo_image", refersTo: "filename" },
+] as const satisfies readonly {
+  table: string;
+  column: string;
+  refersTo: "filename" | "id";
+  alsoReads?: readonly string[];
+  transferredAfterPhotos?: true;
+}[];
+
+export type PhotoHolderTable = (typeof PHOTO_HOLDERS)[number]["table"];
+
+export const PHOTO_HOLDER_TABLES: readonly PhotoHolderTable[] = [
+  ...new Set(PHOTO_HOLDERS.map((holder) => holder.table)),
+];

@@ -105,11 +105,6 @@ the 2026-09-30 folders design; what remains:
   for itself, other screens relying on `?disabled` alone have not been checked. The owner's
   decision (menus design §10.6) asks for the category analysis to be printable with the daily
   close, but no daily-close print exists.
-- **Photo-holding tables are named by hand in several places in `packages/media`** (the triggers,
-  `listImageUsages`, `countUsages`, the live-query dependencies, the `before` lists in
-  `module.ts`, the `ImageUsage` unions), and only a comment keeps `countUsages` and
-  `listImageUsages` in step; one list those derive from, checked against the triggers, would make
-  the next such table one edit.
 - **`sections_owner_menu_fk` has no delete rule**, so deleting a menu that owns a section will be
   refused until one is chosen; nothing deletes a menu today. Media's triggers name `sections`, so a
   later rebuild of that table meets the trap `docs/developers/conventions-data.md` records.

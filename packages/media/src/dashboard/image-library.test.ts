@@ -667,7 +667,6 @@ it("shows usage links and blocks a delete when the server reports uses", async (
       {
         kind: "product",
         id: "product-1",
-        menuId: "menu",
         name: "Breakfast",
         active: true,
       },
@@ -691,7 +690,7 @@ it("links a blocking variant use to the variant's own product page, not its pare
       {
         kind: "variant",
         id: "variant-1",
-        menuId: "menu",
+        productId: "product-1",
         name: "Large",
         active: true,
       },
@@ -710,7 +709,7 @@ it("handles a new use between confirmation and deletion", async () => {
   const client = api();
   client.deleteImage.mockResolvedValue({
     deleted: false,
-    uses: [{ kind: "product", id: "p", menuId: "menu", name: "Toast", active: true }],
+    uses: [{ kind: "product", id: "p", name: "Toast", active: true }],
   });
   await mount(client);
   click("[data-test=delete-one]");
@@ -1284,7 +1283,7 @@ it.each(["saved", "thrown", "used"] as const)(
       } else {
         deletion.resolve({
           deleted: false,
-          uses: [{ kind: "product", id: "p", menuId: "menu", name: "Toast", active: true }],
+          uses: [{ kind: "product", id: "p", name: "Toast", active: true }],
         });
         await vi.waitFor(() => expect(sharedDialog.textContent).toContain("Toast"));
         expect(deleteConfirm()?.disabled).toBe(true);
@@ -1343,8 +1342,8 @@ it.each([
   client.getImage.mockResolvedValue({
     image: { ...image, usageCount: 2 },
     uses: [
-      { kind: "product", id: "toast", menuId: "menu", name: "Toast", active: true },
-      { kind: "product", id: "old", menuId: "menu", name: "Old toast", active: false },
+      { kind: "product", id: "toast", name: "Toast", active: true },
+      { kind: "product", id: "old", name: "Old toast", active: false },
     ],
   });
   await mount(client);
@@ -1788,12 +1787,12 @@ const usesShown = () =>
     link.getAttribute("href"),
   ]);
 const everyKindOfUse: ImageUsage[] = [
-  { kind: "product", id: "toast", menuId: "menu", name: "Toast", active: true },
-  { kind: "product", id: "old", menuId: "menu", name: "Old toast", active: false },
+  { kind: "product", id: "toast", name: "Toast", active: true },
+  { kind: "product", id: "old", name: "Old toast", active: false },
   {
     kind: "variant",
     id: "large",
-    menuId: "menu",
+    productId: "toast",
     name: "Large toast",
     active: true,
     productActive: true,

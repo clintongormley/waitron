@@ -6,6 +6,7 @@ import { updateImage } from "./images.js";
 import type { ModulePermission, WaitronModule } from "@waitron/module";
 import type { ChangeSource } from "@waitron/shared";
 import { MEDIA_BACKUP_VERIFICATION } from "./backup-verification.js";
+import { PHOTO_HOLDERS } from "./photo-holders.js";
 export { MEDIA_TABLES } from "./tables.js";
 
 export const MEDIA_CHANGE_SOURCES: readonly ChangeSource[] = [
@@ -16,7 +17,12 @@ export const MEDIA_CONFIGURATION_TRANSFER = {
   validate: validateMediaConfiguration,
   tables: [
     { name: "media_blobs", before: ["media_images"] },
-    { name: "media_images", before: ["products", "sections", "section_members"] },
+    {
+      name: "media_images",
+      before: PHOTO_HOLDERS.filter((holder) => "transferredAfterPhotos" in holder).map(
+        (holder) => holder.table,
+      ),
+    },
   ],
 } as const;
 export const MEDIA_PERMISSIONS: readonly ModulePermission[] = [];

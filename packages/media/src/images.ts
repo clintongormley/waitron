@@ -32,10 +32,11 @@ import {
   textSearch,
   type SearchRank,
 } from "@waitron/shared";
-import { and, asc, eq, inArray, isNotNull, or, sql } from "drizzle-orm";
-import { alias } from "drizzle-orm/sqlite-core";
+import { and, asc, eq, inArray, isNotNull, or, sql, type SQL } from "drizzle-orm";
+import { alias, type SQLiteColumn } from "drizzle-orm/sqlite-core";
 import { IMAGE_LIST_COLUMNS, datedImagePageQuery } from "./image-page-query.js";
 import { isLowResolution } from "./image-quality.js";
+import { PHOTO_HOLDER_TABLES, type PhotoHolderTable } from "./photo-holders.js";
 import type { PreparedImage } from "./prepare.js";
 import type { ImageFraming } from "./framing.js";
 import { normalizeUploadFilename, saveImage } from "./image-edits.js";
@@ -175,119 +176,195 @@ export async function listImageUsages(tx: Transaction, imageId: string): Promise
   return listImageUsagesForFilename(tx, image[0].filename);
 }
 
+interface PhotoUse {
+  filename: string;
+  usage: ImageUsage;
+}
+type PhotoUseReader = (tx: Transaction, filename: string | undefined) => Promise<PhotoUse[]>;
+
+/** `undefined` reads every photo the column names. */
+function names(column: SQLiteColumn, filename: string | undefined): SQL {
+  return filename === undefined ? isNotNull(column) : eq(column, filename);
+}
+
+const PHOTO_USE_READERS: Record<PhotoHolderTable, PhotoUseReader> = {
+  // A variant is a `products` row with a `parent_id`, so one column covers both. A variant with no
+  // photo of its own shows its parent's and holds no use of it.
+  async products(tx, filename) {
+    const rows = await tx
+      .select({
+        filename: products.image,
+        id: products.id,
+        parentId: products.parentId,
+        name: products.name,
+        parentName: parentProducts.name,
+        active: products.active,
+        parentActive: parentProducts.active,
+      })
+      .from(products)
+      .leftJoin(parentProducts, parentJoin)
+      .where(names(products.image, filename))
+      // Products before variants, each in id order.
+      .orderBy(isNotNull(products.parentId), products.id);
+    return rows.map(({ filename, parentId, parentName, parentActive, name, active, id }) => ({
+      filename: filename!,
+      usage:
+        parentId === null
+          ? { kind: "product", id, name, active }
+          : {
+              kind: "variant",
+              id,
+              productId: parentId,
+              name: staffPresentationName({ name: parentName!, variantName: name }),
+              active: active && parentActive === true,
+              productActive: parentActive === true,
+            },
+    }));
+  },
+  async sections(tx, filename) {
+    const rows = await tx
+      .select({
+        filename: sections.image,
+        id: sections.id,
+        internalName: SECTION_NAME,
+        ownerMenuId: sections.ownerMenuId,
+      })
+      .from(sections)
+      .innerJoin(menus, eq(menus.id, sections.ownerMenuId))
+      .where(names(sections.image, filename))
+      .orderBy(sections.id);
+    return rows.map(({ filename, ...row }) => ({
+      filename: filename!,
+      usage: { kind: "section", ...row },
+    }));
+  },
+  async section_members(tx, filename) {
+    const rows = await tx
+      .select({
+        filename: folderImage,
+        id: sectionMembers.id,
+        menuId: sections.ownerMenuId,
+        menuName: menus.name,
+        // Left-joined so a member that names no section is still listed, as the delete trigger
+        // still sees it, under its own missing name.
+        includedMenuName: sql<string>`coalesce(${includedRoots.internalName}, ${includedMenus.name}, ${sectionMembers.missingName}, '')`,
+      })
+      .from(sectionMembers)
+      .innerJoin(sections, eq(sections.id, sectionMembers.sectionId))
+      .innerJoin(menus, eq(menus.id, sections.ownerMenuId))
+      .leftJoin(includedRoots, eq(includedRoots.id, sectionMembers.childSectionId))
+      .leftJoin(includedMenus, eq(includedMenus.id, includedRoots.ownerMenuId))
+      .where(names(folderImage, filename))
+      .orderBy(menus.name, sectionMembers.id);
+    return rows.map(({ filename, ...row }) => ({
+      filename: filename!,
+      usage: { kind: "menu_include", ...row },
+    }));
+  },
+  async menu_version_images(tx, filename) {
+    const rows = await tx
+      .select({
+        filename: menuVersionImages.filename,
+        id: menuVersions.id,
+        menuId: menuVersions.menuId,
+        menuName: menus.name,
+        number: menuVersions.number,
+        state: menuReleases.state,
+        activatesAt: menuReleases.activatesAt,
+      })
+      .from(menuVersionImages)
+      .innerJoin(menuVersions, eq(menuVersions.id, menuVersionImages.versionId))
+      .innerJoin(menus, eq(menus.id, menuVersions.menuId))
+      .innerJoin(menuReleases, eq(menuReleases.versionId, menuVersionImages.versionId))
+      .where(
+        and(
+          names(menuVersionImages.filename, filename),
+          inArray(menuReleases.state, ["live", "queued"]),
+        ),
+      )
+      .orderBy(menus.name, menuVersions.menuId, menuVersions.number);
+    return rows.map(({ filename, state, activatesAt, ...row }) => ({
+      filename,
+      usage:
+        state === "live"
+          ? { kind: "menu_version", ...row }
+          : { kind: "scheduled_menu_version", ...row, activatesAt: activatesAt.toISOString() },
+    }));
+  },
+  async departments(tx, filename) {
+    const rows = await tx
+      .select({
+        filename: mediaImages.filename,
+        id: departments.id,
+        name: departments.name,
+        active: departments.active,
+      })
+      .from(departments)
+      .innerJoin(mediaImages, eq(mediaImages.id, departments.receiptLogoImageId))
+      .where(filename === undefined ? undefined : eq(mediaImages.filename, filename))
+      .orderBy(departments.name, departments.id);
+    return rows.map(({ filename, ...row }) => ({
+      filename,
+      usage: { kind: "department_receipt", ...row },
+    }));
+  },
+  // One use per theme, whether it names the photo as its light logo, its dark one or both.
+  async custom_themes(tx, filename) {
+    const rows = await tx
+      .select({
+        id: customThemes.id,
+        name: customThemes.name,
+        light: customThemes.logoLightImage,
+        dark: customThemes.logoDarkImage,
+      })
+      .from(customThemes)
+      .where(
+        or(
+          names(customThemes.logoLightImage, filename),
+          names(customThemes.logoDarkImage, filename),
+        ),
+      )
+      .orderBy(customThemes.nameKey, customThemes.id);
+    return rows.flatMap(({ light, dark, ...row }) =>
+      [...new Set([light, dark])]
+        .filter((named): named is string => named !== null && (filename ?? named) === named)
+        .map((named) => ({ filename: named, usage: { kind: "theme_logo", ...row } as const })),
+    );
+  },
+  async customer_menu_styles(tx, filename) {
+    const rows = await tx
+      .select({
+        filename: customerMenuStyles.logoImage,
+        id: customerMenuStyles.id,
+        name: customerMenuStyles.name,
+      })
+      .from(customerMenuStyles)
+      .where(names(customerMenuStyles.logoImage, filename))
+      .orderBy(customerMenuStyles.nameKey, customerMenuStyles.id);
+    return rows.map(({ filename, ...row }) => ({
+      filename: filename!,
+      usage: { kind: "customer_menu_style", ...row },
+    }));
+  },
+};
+
+/**
+ * Every use of `filename`, or of every photo when it is `undefined`, in `PHOTO_HOLDERS` order. The
+ * reads are separate statements on one transaction and are awaited in turn, never `Promise.all`
+ * (`CLAUDE.md` §3).
+ */
+async function readPhotoUses(tx: Transaction, filename?: string): Promise<PhotoUse[]> {
+  const uses: PhotoUse[] = [];
+  for (const table of PHOTO_HOLDER_TABLES)
+    uses.push(...(await PHOTO_USE_READERS[table](tx, filename)));
+  return uses;
+}
+
 async function listImageUsagesForFilename(
   tx: Transaction,
   filename: string,
 ): Promise<ImageUsage[]> {
-  // A variant is a `products` row with a `parent_id`, so one column covers both. A variant with no
-  // photo of its own shows its parent's and holds no use of it.
-  const productRows = await tx
-    .select({
-      id: products.id,
-      parentId: products.parentId,
-      name: products.name,
-      parentName: parentProducts.name,
-      active: products.active,
-      parentActive: parentProducts.active,
-    })
-    .from(products)
-    .leftJoin(parentProducts, parentJoin)
-    .where(eq(products.image, filename))
-    // Products before variants, each in id order.
-    .orderBy(isNotNull(products.parentId), products.id);
-  const sectionRows = await tx
-    .select({
-      id: sections.id,
-      internalName: SECTION_NAME,
-      ownerMenuId: sections.ownerMenuId,
-    })
-    .from(sections)
-    .innerJoin(menus, eq(menus.id, sections.ownerMenuId))
-    .where(eq(sections.image, filename))
-    .orderBy(sections.id);
-  const includeRows = await tx
-    .select({
-      id: sectionMembers.id,
-      menuId: sections.ownerMenuId,
-      menuName: menus.name,
-      // Left-joined so a member that names no section is still listed, as `countUsages` and the
-      // delete trigger still see it, under its own missing name.
-      includedMenuName: sql<string>`coalesce(${includedRoots.internalName}, ${includedMenus.name}, ${sectionMembers.missingName}, '')`,
-    })
-    .from(sectionMembers)
-    .innerJoin(sections, eq(sections.id, sectionMembers.sectionId))
-    .innerJoin(menus, eq(menus.id, sections.ownerMenuId))
-    .leftJoin(includedRoots, eq(includedRoots.id, sectionMembers.childSectionId))
-    .leftJoin(includedMenus, eq(includedMenus.id, includedRoots.ownerMenuId))
-    .where(eq(folderImage, filename))
-    .orderBy(menus.name, sectionMembers.id);
-  const versionRows = await tx
-    .select({
-      id: menuVersions.id,
-      menuId: menuVersions.menuId,
-      menuName: menus.name,
-      number: menuVersions.number,
-      state: menuReleases.state,
-      activatesAt: menuReleases.activatesAt,
-    })
-    .from(menuVersionImages)
-    .innerJoin(menuVersions, eq(menuVersions.id, menuVersionImages.versionId))
-    .innerJoin(menus, eq(menus.id, menuVersions.menuId))
-    .innerJoin(menuReleases, eq(menuReleases.versionId, menuVersionImages.versionId))
-    .where(
-      and(
-        eq(menuVersionImages.filename, filename),
-        inArray(menuReleases.state, ["live", "queued"]),
-      ),
-    )
-    .orderBy(menus.name, menuVersions.menuId, menuVersions.number);
-  const departmentRows = await tx
-    .select({ id: departments.id, name: departments.name, active: departments.active })
-    .from(departments)
-    .innerJoin(mediaImages, eq(mediaImages.id, departments.receiptLogoImageId))
-    .where(eq(mediaImages.filename, filename))
-    .orderBy(departments.name, departments.id);
-  const themeRows = await tx
-    .select({ id: customThemes.id, name: customThemes.name })
-    .from(customThemes)
-    .where(or(eq(customThemes.logoLightImage, filename), eq(customThemes.logoDarkImage, filename)))
-    .orderBy(customThemes.nameKey, customThemes.id);
-  const customerStyles = await tx
-    .select({ id: customerMenuStyles.id, name: customerMenuStyles.name })
-    .from(customerMenuStyles)
-    .where(eq(customerMenuStyles.logoImage, filename))
-    .orderBy(customerMenuStyles.nameKey, customerMenuStyles.id);
-  const usage = ({
-    parentId,
-    parentName,
-    parentActive,
-    name,
-    active,
-    ...row
-  }: (typeof productRows)[number]): ImageUsage =>
-    parentId === null
-      ? { kind: "product", ...row, name, active }
-      : {
-          kind: "variant",
-          ...row,
-          productId: parentId,
-          name: staffPresentationName({ name: parentName!, variantName: name }),
-          active: active && parentActive === true,
-          productActive: parentActive === true,
-        };
-  return [
-    ...productRows.map(usage),
-    ...sectionRows.map((row): ImageUsage => ({ kind: "section", ...row })),
-    ...includeRows.map((row): ImageUsage => ({ kind: "menu_include", ...row })),
-    ...versionRows.map(({ state, activatesAt, ...row }): ImageUsage =>
-      state === "live"
-        ? { kind: "menu_version", ...row }
-        : { kind: "scheduled_menu_version", ...row, activatesAt: activatesAt.toISOString() },
-    ),
-    ...departmentRows.map((row): ImageUsage => ({ kind: "department_receipt", ...row })),
-    ...themeRows.map((row): ImageUsage => ({ kind: "theme_logo", ...row })),
-    ...customerStyles.map((row): ImageUsage => ({ kind: "customer_menu_style", ...row })),
-  ];
+  return (await readPhotoUses(tx, filename)).map(({ usage }) => usage);
 }
 
 export async function readImage(tx: Transaction, imageId: string): Promise<ImageRecord> {
@@ -555,59 +632,10 @@ export async function listImages(
   };
 }
 
-/**
- * The reads count the sources `listImageUsages` lists, and a source added there is added here too
- * — or the library shows a free photo that then refuses to delete. They are separate statements on
- * one transaction and are awaited in turn, never `Promise.all` (`CLAUDE.md` §3).
- */
 async function countUsages(tx: Transaction): Promise<Map<string, number>> {
   const counts = new Map<string, number>();
-  const tally = (image: string | null): void => {
-    if (image !== null) counts.set(image, (counts.get(image) ?? 0) + 1);
-  };
-  for (const row of await tx
-    .select({ image: products.image })
-    .from(products)
-    .where(isNotNull(products.image))) {
-    tally(row.image);
-  }
-  for (const row of await tx
-    .select({ image: sections.image })
-    .from(sections)
-    .where(isNotNull(sections.image))) {
-    tally(row.image);
-  }
-  for (const row of await tx
-    .select({ image: folderImage })
-    .from(sectionMembers)
-    .where(isNotNull(folderImage))) {
-    tally(row.image);
-  }
-  for (const row of await tx
-    .select({ image: menuVersionImages.filename })
-    .from(menuVersionImages)
-    .innerJoin(menuReleases, eq(menuReleases.versionId, menuVersionImages.versionId))
-    .where(inArray(menuReleases.state, ["live", "queued"]))) {
-    tally(row.image);
-  }
-  for (const row of await tx
-    .select({ image: mediaImages.filename })
-    .from(departments)
-    .innerJoin(mediaImages, eq(mediaImages.id, departments.receiptLogoImageId))) {
-    tally(row.image);
-  }
-  for (const row of await tx
-    .select({ light: customThemes.logoLightImage, dark: customThemes.logoDarkImage })
-    .from(customThemes)
-    .where(or(isNotNull(customThemes.logoLightImage), isNotNull(customThemes.logoDarkImage)))) {
-    tally(row.light);
-    if (row.dark !== row.light) tally(row.dark);
-  }
-  for (const row of await tx
-    .select({ image: customerMenuStyles.logoImage })
-    .from(customerMenuStyles)
-    .where(isNotNull(customerMenuStyles.logoImage))) {
-    tally(row.image);
+  for (const { filename } of await readPhotoUses(tx)) {
+    counts.set(filename, (counts.get(filename) ?? 0) + 1);
   }
   return counts;
 }
