@@ -112,6 +112,10 @@ import {
 
 const PRIMARY = "--wt-color-primary";
 
+function fontFile({ upload }: LookDraft) {
+  return upload && { name: upload.file.name, base64: upload.base64 };
+}
+
 type Editing = { id: string; name: string } | { id: null; from: "in-use" | "new" };
 export interface LookEditing {
   id: string | null;
@@ -458,7 +462,7 @@ export class LookCard extends LitElement {
       open = () => {
         // Deleted while the question was open, it still opens as last read (D19).
         const latest = this.list?.themes.find((theme) => theme.id === view.id) ?? view;
-        this.#begin({ id: latest.id, name: latest.name }, latest.choices);
+        this.#begin({ id: latest.id, name: latest.name }, latest.choices, latest.fontName);
       };
     }
     const leave = this.#leave;
@@ -483,13 +487,13 @@ export class LookCard extends LitElement {
   #scrollIntoPlace(): void {
     this.scrollIntoView({ block: "start" });
   }
-  #begin(editing: Editing, choices: ThemeChoices | null): void {
+  #begin(editing: Editing, choices: ThemeChoices | null, fontName?: string): void {
     this.renderRoot.querySelector<ThemeAdvanced>("dashboard-theme-advanced")?.discardPending();
     this.#nameDialog()?.dismiss();
     this.#scope?.dispose();
     this.#scope = undefined;
     this.#editing = editing;
-    this.#expected = openDraft(choices);
+    this.#expected = openDraft(choices, fontName);
     this.draft = this.#expected;
     this.#session++;
     this.submitted = false;
@@ -541,7 +545,7 @@ export class LookCard extends LitElement {
     if (!sameDraft(this.draft, expected)) return;
     const view = this.list?.themes.find((theme) => theme.id === editing.id);
     if (!view) return;
-    const next = openDraft(view.choices);
+    const next = openDraft(view.choices, view.fontName);
     if (sameDraft(next, expected)) return;
     this.#expected = next;
     this.draft = next;
@@ -617,7 +621,10 @@ export class LookCard extends LitElement {
     this.#advanced().flush();
     const before = this.draft;
     const after = next(before);
-    this.draft = after;
+    this.draft =
+      after.upload && after.choices.text.family !== after.upload.face.family
+        ? { ...after, upload: undefined, fontName: undefined }
+        : after;
     if (code) this.refusedCode = "";
     if (hand && after !== before) this.refusedHand = "";
     if (after.choices.logo !== before.choices.logo) this.refusedLogo = null;
@@ -689,7 +696,11 @@ export class LookCard extends LitElement {
   #textNext(draft: LookDraft, action: TextAction): LookDraft {
     switch (action.kind) {
       case "family":
-        return setTypeface(draft, action.family);
+        return {
+          ...setTypeface(draft, action.family),
+          upload: action.upload,
+          fontName: action.upload?.file.name,
+        };
       case "size":
         return typeTextSize(draft, action.key, action.text);
       case "weight":
@@ -925,7 +936,11 @@ export class LookCard extends LitElement {
     const scope = this.#scope;
     this.submitting = true;
     try {
-      const answer = await this.api.saveTheme(editing.id, normaliseChoices(draft.choices));
+      const choices = normaliseChoices(draft.choices);
+      const file = fontFile(draft);
+      const answer = file
+        ? await this.api.saveTheme(editing.id, choices, file)
+        : await this.api.saveTheme(editing.id, choices);
       if (generation !== this.#generation) return;
       if (this.list?.inUse === editing.id) repaintVenueTheme(this.api);
       this.#changed({ kind: "saved", theme: answer });
@@ -989,7 +1004,12 @@ export class LookCard extends LitElement {
         const generation = this.#generation;
         this.submitting = true;
         try {
-          const created = await this.api.createTheme({ name, theme: choices, inUse });
+          const created = await this.api.createTheme({
+            name,
+            theme: choices,
+            inUse,
+            ...(draft.upload && { fontFile: fontFile(draft)! }),
+          });
           if (generation !== this.#generation) return;
           if (inUse) repaintVenueTheme(this.api);
           this.#changed({ kind: "created", theme: created, inUse });
@@ -1292,7 +1312,7 @@ export class LookCard extends LitElement {
             data-test="edit"
             @click=${() =>
               view
-                ? this.#begin({ id: view.id, name: view.name }, view.choices)
+                ? this.#begin({ id: view.id, name: view.name }, view.choices, view.fontName)
                 : this.#begin({ id: null, from: "in-use" }, WAITRON_CHOICES)}
             >${t("action.edit")}</wt-button
           >`

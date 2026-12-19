@@ -50,12 +50,16 @@ export async function saveCustomerMenuFont(
     .onConflictDoNothing({ target: mediaFonts.hash })
     .returning({ name: mediaFonts.name });
   if (created) return { hash: font.hash, name: created.name };
+  return { hash: font.hash, name: (await customerMenuFontName(tx, font.hash))! };
+}
+
+export async function customerMenuFontName(tx: Transaction, hash: string) {
   const stored = await tx
     .select({ name: mediaFonts.name })
     .from(mediaFonts)
-    .where(eq(mediaFonts.hash, font.hash))
+    .where(eq(mediaFonts.hash, hash))
     .get();
-  return { hash: font.hash, name: stored!.name };
+  return stored?.name;
 }
 
 export async function readCustomerMenuFont(db: Transaction, hash: string) {

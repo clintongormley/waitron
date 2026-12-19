@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { commands, page, userEvent } from "vitest/browser";
 import { LeaveController } from "@waitron/ui";
 import {
+  chooseFiles,
   chooseOption,
   mediaTestReference,
   useMediaPresentations,
@@ -238,6 +239,37 @@ async function settle(card: Card) {
 }
 const section = (card: Card, id: AdvancedSectionId) =>
   inAdvanced(card, `[data-test=section-${id}]`) as HTMLElementTagNameMap["wt-disclosure"];
+it.each(["cancel", "save-as-new"])("releases the preview font on %s", async (action) => {
+  const { app, card, createTheme, saveTheme } = await mount();
+  const picker = inAdvanced(card, "dashboard-theme-text")!.shadowRoot!.querySelector(
+    "wt-file-input",
+  )!;
+  await openFoldsAround(picker, { domClick: true });
+  const url = new URL("../assets/google-sans-medium-latin.woff2", import.meta.url);
+  const bytes = await (await fetch(url)).arrayBuffer();
+  chooseFiles(picker, new File([bytes], "House.woff2"));
+  await expect.poll(() => advanced(card).draft.upload?.face.status).toBe("loaded");
+  const { face, base64 } = advanced(card).draft.upload!;
+  expect(document.fonts.has(face)).toBe(true);
+  expect(unload()).toBe(true);
+  if (action === "cancel") {
+    await userEvent.click(q(card, "[data-test=cancel]")!);
+    await expect.poll(() => editing(card)).toBe(false);
+    expect(app.shadowRoot!.querySelector("wt-unsaved-changes")!.open).toBe(false);
+    expect(createTheme).not.toHaveBeenCalled();
+  } else {
+    const dialog = await openSaveAsNew(card);
+    dialog.querySelector<HTMLElement>("wt-button[data-test=name-save]")!.click();
+    await expect.poll(() => editing(card)).toBe(false);
+    expect(createTheme.mock.calls[0]![0]).toMatchObject({
+      fontFile: { name: "House.woff2", base64 },
+      theme: { text: { family: face.family } },
+    });
+  }
+  expect(saveTheme).not.toHaveBeenCalled();
+  expect(document.fonts.has(face)).toBe(false);
+});
+
 async function closeByHeader(fold: HTMLElementTagNameMap["wt-disclosure"]) {
   expect(fold.open).toBe(true);
   await userEvent.click(fold.shadowRoot!.querySelector("button.header")!);

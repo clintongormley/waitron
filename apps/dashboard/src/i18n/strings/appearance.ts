@@ -57,6 +57,10 @@ export const catalanAppearance = {
   "appearance.text.weight.medium": "Gruix mitjà",
   "appearance.text.weight.bold": "Negreta",
   "appearance.text_too_small": "{name}: {size} px és menys de 12 px i pot costar de llegir.",
+  "appearance.typeface.upload": "Puja un tipus de lletra",
+  "appearance.typeface.uploaded": "Tipus de lletra pujat",
+  "appearance.typeface.license":
+    "Comprova que la llicència permet l’ús en línia i l’exportació de la configuració. Mentre aquest tema estigui en ús, el tipus de lletra arriba a totes les pantalles, també a través de l’accés remot.",
   "appearance.typeface.system": "El del dispositiu",
   "appearance.typeface.serif": "Amb serifs",
   "appearance.text_px_label": "{name}, en píxels",

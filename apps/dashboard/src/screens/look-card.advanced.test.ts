@@ -1,6 +1,6 @@
 import { commands, page, userEvent } from "vitest/browser";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { chooseOption, formMessageOf } from "@waitron/ui/src/test-helpers.js";
+import { chooseFiles, chooseOption, formMessageOf } from "@waitron/ui/src/test-helpers.js";
 import {
   WAITRON_CHOICES,
   fixAll,
@@ -1093,6 +1093,59 @@ describe("text set by hand in Advanced", () => {
     expect(words(q(el, "[data-test=text-sizes]"))).toBe(
       "Text on screens: small 10 px · normal 14 px · large 18 px · largest 22 px",
     );
+  });
+
+  async function upload(el: Card) {
+    const picker = textRows(el).shadowRoot!.querySelector("wt-file-input")!;
+    expect(picker).toBeTruthy();
+    await openFoldsAround(picker, { domClick: true });
+    const url = new URL("../assets/google-sans-medium-latin.woff2", import.meta.url);
+    const bytes = await (await fetch(url)).arrayBuffer();
+    const file = new File([bytes], "House.woff2");
+    chooseFiles(picker, file);
+    await expect.poll(() => choice(el, "text.family").value).toMatch(/^font-[a-f0-9]{64}$/);
+    const family = choice(el, "text.family").value;
+    const face = [...document.fonts].find((item) => item.family === family)!;
+    expect(face.status).toBe("loaded");
+    expect(getComputedStyle(panel(el)).fontFamily).toContain(family);
+    return {
+      picker,
+      family,
+      face,
+      name: file.name,
+      base64: await new Promise<string>((resolve) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(String(reader.result).split(",")[1]!);
+        reader.readAsDataURL(file);
+      }),
+    };
+  }
+
+  it("previews the upload, keeps it after a bad replacement and saves the file", async () => {
+    const { el, saveTheme } = await mountEditing();
+    const { picker, family, face, name, base64 } = await upload(el);
+    chooseFiles(picker, new File(["bad"], "Broken.woff2"));
+    await expect.poll(() => picker.error).toBe(t("customer_menu.style.font_invalid"));
+    expect(choice(el, "text.family").options).toContainEqual({ value: family, label: name });
+    await userEvent.click(button(el, "save"));
+    await expect.poll(() => saveTheme.mock.calls.length).toBe(1);
+    expect(saveTheme).toHaveBeenCalledWith(
+      "t-lucia",
+      { ...LUCIA, text: { family } },
+      { name, base64 },
+    );
+    await expect.poll(() => document.fonts.has(face)).toBe(false);
+  });
+
+  it("drops the upload when the typeface is reset", async () => {
+    const { el, saveTheme } = await mountEditing();
+    const { face } = await upload(el);
+    await pressText(el, "text-worked-out-family");
+    expect(document.fonts.has(face)).toBe(false);
+    await choose(el, "text.family", "serif");
+    await userEvent.click(button(el, "save"));
+    await expect.poll(() => saveTheme.mock.calls.length).toBe(1);
+    expect(saveTheme).toHaveBeenCalledWith("t-lucia", { ...LUCIA, text: { family: "serif" } });
   });
 
   it("Serif and Bold 800 reach the preview", async () => {

@@ -667,12 +667,6 @@ _Formerly A4; part of A9._ Detail: [backlog/till.md](backlog/till.md).
     `venue.configure`; no role holds only the latter today.
     [Detail](backlog/till.md#the-profile-editor-reads-people-and-the-venues-departments-and-zones)
 
-
-- **Uploaded font files for themes (owner, 2026-10-20, A841 Q7 B) — after A841.** A theme's Typeface
-  may also be a font file the venue uploads, so every screen draws the bar's own face.
-  Reuse the Dashboard font picker from Customer menu styles in Appearance.
-  [Detail](backlog/till.md#uploaded-font-files-for-themes-owner-2026-10-20-a841-q7-b--after-a841)
-
 - **The till's home page (Task 9, #729).** — left open by the menus plan. Every menu read from an
   enrolled device also reads the device and the till's setup.
   [Detail](backlog/till.md#the-tills-home-page-task-9-729)

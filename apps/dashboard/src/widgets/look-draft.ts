@@ -40,6 +40,8 @@ export const TEXT_FIELDS: readonly TextField[] = [
  * fields' text as typed.
  */
 export interface LookDraft {
+  readonly fontName?: string | undefined;
+  readonly upload?: { file: File; base64: string; face: FontFace } | undefined;
   readonly choices: ThemeChoices;
   readonly code: string;
   readonly handCodes: HandCodes;
@@ -52,10 +54,11 @@ const CODE = /^#[0-9a-f]{6}$/i;
 
 const codeKey = (code: string) => code.trim().toLowerCase();
 
-export function openDraft(choices: ThemeChoices | null): LookDraft {
+export function openDraft(choices: ThemeChoices | null, fontName?: string): LookDraft {
   const opened = choices ?? WAITRON_CHOICES;
   return {
     choices: opened,
+    fontName,
     code: opened.brandColor ?? "",
     handCodes: NO_HAND_CODES,
     textCodes: {},

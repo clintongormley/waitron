@@ -249,6 +249,11 @@ Each shows Waitron's own value, marked **Worked out**, until you change it:
 - **Typeface** offers **The device's own**, the typeface each screen uses unless told otherwise,
   and **Serif**, a typeface with small strokes at the ends of its letters. Which serif typeface a
   screen draws depends on the device.
+  To use your own typeface, choose a single WOFF2 file under **Upload a font** (up to 256 KiB).
+  Check that its licence allows online use and configuration export. While the theme is in use,
+  anyone who can reach the box can download the font without signing in, including through remote
+  access. Check both previews before saving. The browser may draw bold letters itself if the file
+  lacks that weight.
 - A size is a whole number of pixels from 8 to 40, typed or set with − and +. Waitron's own are 12,
   14, 18 and 22.
 - A weight is 400, 500, 600, 700 or 800: the higher, the bolder. Waitron's own are 400, 500 and 600.

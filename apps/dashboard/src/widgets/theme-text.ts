@@ -1,5 +1,7 @@
 import { LitElement, css, html, nothing, type TemplateResult } from "lit";
-import { customElement, property } from "lit/decorators.js";
+import { customElement, property, state } from "lit/decorators.js";
+import { staffMenuFontUrl } from "@waitron/customer-menu/appearance";
+import { fontPicker, readFont } from "./font-picker.js";
 import { baseStyles } from "@waitron/ui";
 import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-combobox.js";
@@ -14,6 +16,7 @@ import {
   drawnSize,
   drawnTextSize,
   isTextWarning,
+  isUploadedTypeface,
   textNotes,
   type DerivedTheme,
   type TextSizeKey,
@@ -35,7 +38,7 @@ import {
 } from "./theme-words.js";
 
 export type TextAction =
-  | { kind: "family"; family: Typeface }
+  | { kind: "family"; family: Typeface; upload?: LookDraft["upload"] }
   | { kind: "size"; key: TextSizeKey; text: string }
   | { kind: "weight"; key: TextWeightKey; weight: TextWeight }
   | { kind: "worked-out"; field: TextField }
@@ -129,6 +132,16 @@ export class ThemeTextRows extends LitElement {
         gap: var(--wt-space-2);
         min-width: 0;
       }
+      .upload {
+        display: grid;
+        gap: var(--wt-space-3);
+        padding-bottom: var(--wt-space-2);
+      }
+      .upload p {
+        margin: 0;
+        font-size: var(--wt-font-size-md);
+        color: var(--wt-color-text);
+      }
       .notes:empty {
         display: none;
       }
@@ -157,6 +170,9 @@ export class ThemeTextRows extends LitElement {
           min-height: var(--wt-tap-min);
           font-weight: var(--wt-font-weight-normal);
         }
+        .upload wt-file-input {
+          width: 186px;
+        }
         .notes {
           grid-column: 2;
         }
@@ -175,6 +191,13 @@ export class ThemeTextRows extends LitElement {
   }
 
   #send(detail: TextAction): void {
+    if (
+      detail.kind === "family" ||
+      (detail.kind === "worked-out" && detail.field === "text.family")
+    ) {
+      this.#request++;
+      this.fontError = "";
+    }
     this.dispatchEvent(
       new CustomEvent<TextAction>("text-change", { detail, bubbles: true, composed: true }),
     );
@@ -222,8 +245,64 @@ export class ThemeTextRows extends LitElement {
     </div>`;
   }
 
+  @state() private fontError = "";
+  #request = 0;
+  #face?: FontFace;
+
+  override disconnectedCallback(): void {
+    this.#request++;
+    this.#releaseFont();
+    super.disconnectedCallback();
+  }
+
+  #releaseFont() {
+    if (this.#face) document.fonts.delete(this.#face);
+    this.#face = undefined;
+  }
+
+  override updated() {
+    if (!this.isConnected) return;
+    const family = this.draft.choices.text.family;
+    if (family === this.#face?.family) return;
+    this.#releaseFont();
+    if (!isUploadedTypeface(family)) return;
+    const face =
+      this.draft.upload?.face ??
+      new FontFace(family, `url("${staffMenuFontUrl(family.slice(5))}")`);
+    this.#face = face;
+    document.fonts.add(face);
+    void face.load().catch(() => {
+      if (this.#face === face) this.fontError = t("customer_menu.style.font_unreadable");
+    });
+  }
+
+  async #pick(file?: File) {
+    const request = ++this.#request;
+    this.fontError = "";
+    if (!file) return;
+    const result = await readFont(file, (hash) => "font-" + hash);
+    if (this.#request !== request || !this.isConnected) return;
+    if ("error" in result) {
+      this.fontError = result.error;
+      return;
+    }
+    const { base64, face } = result;
+    this.#send({ kind: "family", family: `font-${result.hash}`, upload: { file, base64, face } });
+  }
+
   #family(): TemplateResult {
     const field = "text.family";
+    const family = this.draft.choices.text.family;
+    const uploaded = isUploadedTypeface(family);
+    const options: { value: string; label: string }[] = TYPEFACES.map((value) => ({
+      value,
+      label: t(`appearance.typeface.${value}`),
+    }));
+    if (uploaded)
+      options.push({
+        value: family,
+        label: this.draft.fontName ?? t("appearance.typeface.uploaded"),
+      });
     return this.#row(
       field,
       "family",
@@ -233,7 +312,7 @@ export class ThemeTextRows extends LitElement {
         hide-label
         search="never"
         stable-width
-        .options=${TYPEFACES.map((value) => ({ value, label: t(`appearance.typeface.${value}`) }))}
+        .options=${options}
         .value=${this.draft.choices.text.family ?? "system"}
         .error=${this.errors[field] ?? ""}
         ?disabled=${this.busy}
@@ -244,6 +323,18 @@ export class ThemeTextRows extends LitElement {
           }
         }}
       ></wt-combobox>`,
+      html`<div class="upload">
+        ${fontPicker({
+          name: "fontFile",
+          label: t("appearance.typeface.upload"),
+          hasFont: uploaded,
+          file: this.draft.upload?.file,
+          error: this.fontError,
+          disabled: this.busy,
+          onPick: (file) => void this.#pick(file),
+        })}
+        <p>${t("appearance.typeface.license")}</p>
+      </div>`,
     );
   }
 

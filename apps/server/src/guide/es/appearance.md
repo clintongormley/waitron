@@ -272,6 +272,11 @@ medio** y **Grosor de negrita**. Cada una muestra el valor propio de Waitron, co
 - **Tipo de letra** ofrece **El del dispositivo**, el tipo de letra que usa cada pantalla salvo que
   se le indique otro, y **Con serifa**, un tipo de letra con pequeños remates en los extremos de las
   letras. Qué tipo de letra con serifa dibuja una pantalla depende del dispositivo.
+  Para usar tu propio tipo de letra, elige un archivo WOFF2 con una sola fuente en **Subir fuente**
+  (hasta 256 KiB). Comprueba que la licencia permite usarla en línea y exportarla con la configuración.
+  Mientras se use el tema, cualquiera que pueda acceder al servidor podrá descargar la fuente sin
+  iniciar sesión, también a través del acceso remoto. Revisa las dos vistas previas antes de guardar.
+  El navegador puede simular la negrita si el archivo no incluye ese grosor.
 - Un tamaño es un número entero de píxeles del 8 al 40, escrito o ajustado con − y +. Los de Waitron
   son 12, 14, 18 y 22.
 - Un grosor es 400, 500, 600, 700 u 800: cuanto más alto, más grueso. Los de Waitron son 400, 500 y 600.
