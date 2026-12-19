@@ -1,21 +1,25 @@
 import type { LitElement } from "lit";
 import { afterEach, expect, it } from "vitest";
 import { cleanupWidgets, mountWidget, pageAt, resetPage } from "./test-helpers.js";
+import { setLocale } from "../i18n/t.js";
 import type { TillFloorScreen } from "../screens/till-floor-screen.js";
 import "../screens/till-floor-screen.js";
 
 afterEach(async () => {
   cleanupWidgets();
+  setLocale("en-GB");
   await resetPage();
 });
 
 it.each([
-  [390, "under the words"],
-  [820, "at the end of the words' line"],
+  [320, "under the words", "ca-ES", 130],
+  [390, "at the end of the words' line", "en-GB", 100],
+  [820, "at the end of the words' line", "en-GB", 100],
 ] as const)(
   "draws a failed first read %i px wide as the danger panel, Try again %s",
-  async (width, place) => {
-    await pageAt(width, 844);
+  async (width, place, locale, scale) => {
+    setLocale(locale);
+    await pageAt(width, 844, scale);
     const { el } = await mountWidget<TillFloorScreen>("till-floor-screen", {
       firstRead: { failed: "floor.read_failed" },
       handheld: true,
@@ -38,12 +42,11 @@ it.each([
     await retry.updateComplete;
     const button = retry.shadowRoot!.querySelector("button")!.getBoundingClientRect();
     expect(button.height).toBe(44);
+    expect(notice.getBoundingClientRect().right - button.right).toBeCloseTo(14, 0);
     if (place === "under the words") {
       expect(button.top).toBeGreaterThanOrEqual(words.bottom);
-      expect(button.left).toBeCloseTo(words.left, 0);
     } else {
       expect(button.left).toBeGreaterThanOrEqual(words.right);
-      expect(notice.getBoundingClientRect().right - button.right).toBeCloseTo(14, 0);
       expect(button.top + button.height / 2).toBeCloseTo(words.top + words.height / 2, 0);
     }
   },
