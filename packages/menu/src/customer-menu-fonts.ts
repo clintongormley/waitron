@@ -50,16 +50,18 @@ export async function saveCustomerMenuFont(
     .onConflictDoNothing({ target: mediaFonts.hash })
     .returning({ name: mediaFonts.name });
   if (created) return { hash: font.hash, name: created.name };
-  return { hash: font.hash, name: (await customerMenuFontName(tx, font.hash))! };
+  return { hash: font.hash, name: (await customerMenuFontNames(tx, [font.hash])).get(font.hash)! };
 }
 
-export async function customerMenuFontName(tx: Transaction, hash: string) {
-  const stored = await tx
-    .select({ name: mediaFonts.name })
+export async function customerMenuFontNames(tx: Transaction, hashes: string[]) {
+  const names = new Map<string, string>();
+  if (!hashes.length) return names;
+  const rows = await tx
+    .select({ hash: mediaFonts.hash, name: mediaFonts.name })
     .from(mediaFonts)
-    .where(eq(mediaFonts.hash, hash))
-    .get();
-  return stored?.name;
+    .where(inArray(mediaFonts.hash, hashes));
+  for (const row of rows) names.set(row.hash, row.name);
+  return names;
 }
 
 export async function readCustomerMenuFont(db: Transaction, hash: string) {

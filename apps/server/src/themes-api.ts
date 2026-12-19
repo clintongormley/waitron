@@ -1,6 +1,7 @@
 import { bodyLimit } from "hono/body-limit";
 import {
-  customerMenuFontName,
+  customerMenuFontNames,
+  readCustomerMenuFont,
   prepareCustomerMenuFont,
   saveCustomerMenuFont,
   removeUnusedCustomerMenuFonts,
@@ -23,6 +24,7 @@ import {
   prepareThemeSave,
   renameCustomTheme,
   saveCustomTheme,
+  savedThemeTypeface,
   setThemeInUse,
   type ReceiptLogoRasters,
   type StoredLogoRaster,
@@ -71,16 +73,28 @@ const run = createErrorBoundary(STATUS, "themes.failed");
 
 type NamedTheme = StoredTheme & { readonly fontName?: string };
 
-async function namedTheme(tx: Transaction, stored: StoredTheme): Promise<NamedTheme> {
-  const family = stored.choices?.text.family;
-  if (!isUploadedTypeface(family)) return stored;
-  const fontName = await customerMenuFontName(tx, family.slice(5));
-  return fontName ? { ...stored, fontName } : stored;
+async function withFontNames(
+  tx: Transaction,
+  themes: readonly StoredTheme[],
+): Promise<NamedTheme[]> {
+  const families = themes.map((theme) => theme.choices?.text.family);
+  const names = await customerMenuFontNames(
+    tx,
+    families.filter(isUploadedTypeface).map((family) => family.slice(5)),
+  );
+  return themes.map((theme, index) => {
+    const fontName = names.get(families[index]?.slice(5) ?? "");
+    return fontName ? { ...theme, fontName } : theme;
+  });
+}
+
+async function namedTheme(tx: Transaction, stored: StoredTheme) {
+  return (await withFontNames(tx, [stored]))[0]!;
 }
 
 async function namedThemes(tx: Transaction) {
   const list = await listCustomThemes(tx);
-  return { ...list, themes: await Promise.all(list.themes.map((theme) => namedTheme(tx, theme))) };
+  return { ...list, themes: await withFontNames(tx, list.themes) };
 }
 
 export interface ThemeAnswer {
@@ -227,8 +241,7 @@ export function mountThemesApi(app: Hono, deps: { db: Database }, log: Logger): 
     return known;
   };
 
-  // Deliberately unauthenticated: the answer is the theme in use's stylesheet, its hash and its
-  // logo's public rendition addresses, and carries no secrets.
+  // The sign-in screen needs the active stylesheet, including its uploaded font.
   app.get("/api/theme", (c) =>
     run(c, log, async () => {
       const source = await deps.db.withWriteLock(() => readVenueThemeSource(deps.db));
@@ -257,6 +270,26 @@ export function mountThemesApi(app: Hono, deps: { db: Database }, log: Logger): 
         });
       }
       return c.json({ themes: list.themes.map(themeAnswerOf), inUse: list.inUse }, 200);
+    }),
+  );
+
+  app.get("/management-api/themes/:id/fonts/:file", (c) =>
+    run(c, log, async () => {
+      c.header("cache-control", "no-store");
+      const managementSessionId = requireManagementSession(c);
+      const bytes = await deps.db.withWriteLock(async () => {
+        await authorizeManager(deps.db, {
+          managementSessionId,
+          permission: "venue.configure",
+          touch: false,
+        });
+        const family = await savedThemeTypeface(deps.db, c.req.param("id"));
+        if (!isUploadedTypeface(family) || c.req.param("file") !== family.slice(5) + ".woff2")
+          return;
+        return readCustomerMenuFont(deps.db, family.slice(5));
+      });
+      if (!bytes) return c.notFound();
+      return c.body(new Uint8Array(bytes), 200, { "content-type": "font/woff2" });
     }),
   );
 

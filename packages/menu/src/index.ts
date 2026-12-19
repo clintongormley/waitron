@@ -369,7 +369,7 @@ export { readPublishedDeclarations, type PublishedLine } from "./published-decla
 
 export { MENU_PERSONAL_DATA } from "./personal-data.js";
 export {
-  customerMenuFontName,
+  customerMenuFontNames,
   prepareCustomerMenuFont,
   readCustomerMenuFont,
   saveCustomerMenuFont,

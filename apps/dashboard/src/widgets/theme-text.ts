@@ -1,6 +1,5 @@
 import { LitElement, css, html, nothing, type TemplateResult } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
-import { staffMenuFontUrl } from "@waitron/customer-menu/appearance";
 import { fontPicker, readFont } from "./font-picker.js";
 import { baseStyles } from "@waitron/ui";
 import "@waitron/ui/src/components/wt-button.js";
@@ -266,9 +265,14 @@ export class ThemeTextRows extends LitElement {
     if (family === this.#face?.family) return;
     this.#releaseFont();
     if (!isUploadedTypeface(family)) return;
+    const { upload, themeId } = this.draft;
+    if (!upload && !themeId) return;
     const face =
-      this.draft.upload?.face ??
-      new FontFace(family, `url("${staffMenuFontUrl(family.slice(5))}")`);
+      upload?.face ??
+      new FontFace(
+        family,
+        `url("/management-api/themes/${encodeURIComponent(themeId!)}/fonts/${family.slice(5)}.woff2")`,
+      );
     this.#face = face;
     document.fonts.add(face);
     void face.load().catch(() => {

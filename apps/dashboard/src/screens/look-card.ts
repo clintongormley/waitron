@@ -493,7 +493,7 @@ export class LookCard extends LitElement {
     this.#scope?.dispose();
     this.#scope = undefined;
     this.#editing = editing;
-    this.#expected = openDraft(choices, fontName);
+    this.#expected = openDraft(choices, fontName, editing.id ?? undefined);
     this.draft = this.#expected;
     this.#session++;
     this.submitted = false;
@@ -545,7 +545,7 @@ export class LookCard extends LitElement {
     if (!sameDraft(this.draft, expected)) return;
     const view = this.list?.themes.find((theme) => theme.id === editing.id);
     if (!view) return;
-    const next = openDraft(view.choices, view.fontName);
+    const next = openDraft(view.choices, view.fontName, view.id);
     if (sameDraft(next, expected)) return;
     this.#expected = next;
     this.draft = next;

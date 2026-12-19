@@ -151,6 +151,14 @@ export async function listCustomThemes(tx: Transaction): Promise<ThemeList> {
   };
 }
 
+export async function savedThemeTypeface(tx: Transaction, id: string) {
+  const [row] = await tx
+    .select({ theme: THEME_TEXT, ...LOGO_COLUMNS })
+    .from(customThemes)
+    .where(eq(customThemes.id, id));
+  return row && choicesOf(row)?.text.family;
+}
+
 export async function readThemeInUse(tx: Transaction): Promise<ThemeInUse | null> {
   const [row] = await tx
     .select({ id: customThemes.id, theme: THEME_TEXT, ...LOGO_COLUMNS })
