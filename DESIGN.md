@@ -1678,6 +1678,25 @@ these approvals are in [design-decisions.md](docs/developers/design-decisions.md
   `~/waitron-campaign-c/a1624-2-shots/round3/`. Spec: `2026-11-27-till-menu-period-dropdown-design.md`
   §4. Approved 27 Nov; veil 30 Nov. Set aside:
   `period-line-light.png`, `-dark.png`.
+- **Till menu, an open category and Home (table and Counter, A2115, #6465):**
+  `mockups/2026-12-16-order-first/` `o2` frame 4 (an open category) and `o3` frame 9 (Home). Spec:
+  `2026-12-16-a2084-order-first-and-till-bar-design.md` §5.2. Decided 16 Dec 2026 in the owner's
+  design session over drawings (§1). Opening a category shows every dish inside it on one page, in
+  menu order, instead of one folder at a time. Each sub-category, and each one inside it, is a
+  heading in small grey capitals (13 px, 0.06 em letter spacing, 14 px above its tiles); a category
+  with no sub-categories shows its tiles under the breadcrumb, with no headings and no shortcuts.
+  Under the breadcrumb, one outlined pill per heading, in menu order: 36 px tall, 14 px bold, 8 px
+  apart, drawn with the shared `togglePillStyles` and never shown pressed; a row that does not fit
+  scrolls sideways. A tap scrolls to the heading and moves focus to it. The pills and the breadcrumb
+  scroll away with the dishes (watcher, 19 Dec 2026 22:18). The customer menu keeps its own links,
+  which mark the current section. Home shows the category tiles and the venue's explicit Home
+  placements: dishes placed on Home, venue shortcuts, set menus and Custom item; a category's
+  dishes appear only once it is opened (owner, §1; the placements kept by the watcher, 19 Dec 2026
+  22:01). Every dish grid follows one width rule: two to a line at 360 px on the Counter, three at
+  390 px, four at 1024 px (watcher, 19 Dec 2026 22:18); this wins over §5.2's "three to a line on a phone" and
+  over frame 4. Not taken from these frames: the path still starts with the house icon; Home's
+  tiles keep the folder icon and outline; frame 9's "Sent to Terrace 2" notice (§5.8) and the bar
+  (A2084, lane J) are not part of this entry.
 - **Dish options sheet (an unsent dish, at a table or on the Counter):**
   `mockups/2026-12-09-order-screen-quieter/b3` frame 10. Spec:
   `2026-12-09-phone-order-screen-quieter-design.md` §4. Approved 9 Dec. Set aside: `till/f` 1.
