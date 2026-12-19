@@ -1,11 +1,11 @@
 import { createHash } from "node:crypto";
-import { customerMenuStyles, mediaFonts, type Transaction } from "@waitron/db";
+import { customThemes, customerMenuStyles, mediaFonts, type Transaction } from "@waitron/db";
 import {
   CUSTOMER_MENU_FONT_MAX_BYTES,
   isCustomerMenuFontFile,
   type CustomerMenuFontReference,
 } from "@waitron/shared";
-import { and, eq, inArray, notExists, or } from "drizzle-orm";
+import { and, eq, inArray, notExists, or, sql } from "drizzle-orm";
 
 export type PreparedCustomerMenuFont = CustomerMenuFontReference & { bytes: Uint8Array };
 
@@ -76,6 +76,14 @@ export async function removeUnusedCustomerMenuFonts(
   await tx.delete(mediaFonts).where(
     and(
       inArray(mediaFonts.hash, hashes),
+      notExists(
+        tx
+          .select({ id: customThemes.id })
+          .from(customThemes)
+          .where(
+            sql`case when json_valid(${customThemes.theme}) then json_extract(${customThemes.theme}, '$.text.family') end = 'font-' || ${mediaFonts.hash}`,
+          ),
+      ),
       notExists(
         tx
           .select({ id: customerMenuStyles.id })

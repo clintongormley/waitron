@@ -66,6 +66,13 @@ describe("text set by hand", () => {
 });
 
 describe("typefaceStack", () => {
+  it("falls back to the device font while the uploaded face loads", () => {
+    const family = `font-${"ab".repeat(32)}` as const;
+    expect(typefaceStack(family, WAITRON_DEFAULTS)).toBe(
+      `"${family}", ${WAITRON_DEFAULTS.structure["--wt-font-family"]}`,
+    );
+  });
+
   it("the device's own is Waitron's own typeface", () => {
     expect(typefaceStack("system", WAITRON_DEFAULTS)).toBe(
       WAITRON_DEFAULTS.structure["--wt-font-family"],

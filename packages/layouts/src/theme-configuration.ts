@@ -1,6 +1,6 @@
 import "./errors.js";
 import { AppError } from "@waitron/shared";
-import { checkThemeName, readThemeDocument } from "@waitron/ui-core/theme";
+import { checkThemeName, isUploadedTypeface, readThemeDocument } from "@waitron/ui-core/theme";
 import { printableLogoRasters } from "./logo-rasters.js";
 import { isPlainObject } from "./validate.js";
 
@@ -47,7 +47,11 @@ function parsedTheme(text: unknown): unknown {
   return parsed;
 }
 
-function checkTheme(row: Readonly<Record<string, unknown>>, carried: ReadonlySet<unknown>): void {
+function checkTheme(
+  row: Readonly<Record<string, unknown>>,
+  carried: ReadonlySet<unknown>,
+  fonts: ReadonlySet<unknown>,
+): void {
   const value = parsedTheme(row.theme);
   if (!isPlainObject(value) || "logo" in value) refuse("theme");
   const { printedLogo, ...document } = value;
@@ -57,6 +61,8 @@ function checkTheme(row: Readonly<Record<string, unknown>>, carried: ReadonlySet
   const logo = light === null ? null : { light, ...(dark === null ? {} : { dark }) };
   const read = readThemeDocument({ ...document, logo });
   if (!read.ok) refuse("theme");
+  const family = read.choices.text.family;
+  if (isUploadedTypeface(family) && !fonts.has(family.slice(5))) refuse("theme");
   if (read.choices.logo === null) {
     if (printedLogo !== undefined) refuse("theme");
     return;
@@ -65,18 +71,23 @@ function checkTheme(row: Readonly<Record<string, unknown>>, carried: ReadonlySet
   if (!printableLogoRasters(printedLogo)) refuse("theme");
 }
 
-function checkRow(row: Readonly<Record<string, unknown>>, carried: ReadonlySet<unknown>): void {
+function checkRow(
+  row: Readonly<Record<string, unknown>>,
+  carried: ReadonlySet<unknown>,
+  fonts: ReadonlySet<unknown>,
+): void {
   const name = typeof row.name === "string" ? checkThemeName(row.name) : null;
   if (name === null || !name.ok || name.name !== row.name) refuse("name");
   if (row.name_key !== name.key) refuse("name_key");
   if (row.in_use !== null && row.in_use !== 1) refuse("in_use");
-  checkTheme(row, carried);
+  checkTheme(row, carried, fonts);
 }
 
 export function validateThemeConfiguration(tables: Tables): void {
   const rows = tables.custom_themes ?? [];
   const carried = new Set((tables.media_images ?? []).map((image) => image.filename));
-  for (const row of rows) checkRow(row, carried);
+  const fonts = new Set((tables.media_fonts ?? []).map((font) => font.hash));
+  for (const row of rows) checkRow(row, carried, fonts);
   if (rows.filter((row) => row.in_use === 1).length > 1) refuse("in_use");
   if (new Set(rows.map((row) => row.name_key)).size !== rows.length) refuse("name_key");
 }

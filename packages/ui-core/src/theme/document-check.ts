@@ -1,6 +1,13 @@
 import { MODES, type Mode } from "./defaults.js";
 import { BACKGROUNDS, normaliseChoices, type ThemeChoices, type ThemeLogo } from "./theme.js";
-import { isTextSize, TEXT_SIZE_KEYS, TEXT_WEIGHT_KEYS, TEXT_WEIGHTS, TYPEFACES } from "./text.js";
+import {
+  isUploadedTypeface,
+  isTextSize,
+  TEXT_SIZE_KEYS,
+  TEXT_WEIGHT_KEYS,
+  TEXT_WEIGHTS,
+  TYPEFACES,
+} from "./text.js";
 import { CORNER_CHOICES, isTextScale, THEME_COLOURS } from "./tokens.js";
 
 export const THEME_DOCUMENT_KEYS = [
@@ -139,7 +146,9 @@ function checkText(value: unknown): Refusal | null {
   if (!isObject(value)) return refuse("text", "bad_value");
   return (
     unknownKey(value, ["family", "size", "weight"], "text") ??
-    (value.family !== undefined && !isOneOf(TYPEFACES, value.family)
+    (value.family !== undefined &&
+    !isOneOf(TYPEFACES, value.family) &&
+    !isUploadedTypeface(value.family)
       ? refuse("text.family", "bad_value")
       : null) ??
     checkParts(value.size, "text.size", TEXT_SIZE_KEYS, isTextSize) ??
