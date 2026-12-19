@@ -137,7 +137,6 @@ export class TillCounterScreen extends LitElement {
   @property({ type: Boolean }) customItemAsks = false;
   @state() private customItemApprovers?: StaffMember[];
   @state() private customItemApproverError: ApproverRefusal | null = null;
-  /** Each ask, so an answer for one closed since changes nothing. */
   #customItemAsk = 0;
   readonly #direct = new DirectCounterBalance(this);
   /** The PIN the open window was approved with: it goes to the store with the line it adds. */
@@ -343,8 +342,7 @@ export class TillCounterScreen extends LitElement {
       if (this.customItemApprovers !== undefined) this.#closeCustomItemPin();
     }
     const reopened = this.store.persisted && !this.orderInFlight;
-    if (this.counterFloor && !this.floorBasket && reopened && parksOnLeave(this))
-      this.#openBasket();
+    if (this.counterFloor && !this.floorBasket && reopened && parksOnLeave(this)) this.openBasket();
     this.#paidOrder.sync();
     const list = this.#showsQueue() && !this.#paidOrder.order;
     const live = !this.paidPane && !list;
@@ -944,9 +942,10 @@ export class TillCounterScreen extends LitElement {
     </div>`;
   }
 
-  #openBasket(): void {
+  openBasket(menu = false): void {
     this.floorBasket = true;
     this.#emit("counter-pane", { pane: "basket" });
+    if (menu && !this.wide) void this.#showMenu(true);
   }
 
   returnToOverview(): void {
@@ -978,7 +977,7 @@ export class TillCounterScreen extends LitElement {
   override render() {
     if (this.#showsQueue()) {
       const paid = this.#paidOrder.render(this.#refusals.lines);
-      return paid ?? counterFloorView(this, () => this.#openBasket());
+      return paid ?? counterFloorView(this, () => this.openBasket());
     }
     return html`<div
       class="screen"

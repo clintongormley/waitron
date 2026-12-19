@@ -1,3 +1,4 @@
+import { homeScreenFor, resolveBuiltInScreen, type BuiltInScreen } from "../built-in-screens.js";
 import type { DeviceZoneSelection } from "@waitron/venue-service";
 import type { FormFactor } from "../layout.js";
 
@@ -39,4 +40,27 @@ export function zonesForIds(
   ids: readonly string[] | undefined,
 ) {
   return selection?.zones.filter(({ id }) => ids?.includes(id));
+}
+
+export function deviceScreen(
+  formFactor: FormFactor | undefined,
+  navigation: ReturnType<typeof deviceZoneNavigation> | null,
+  counter: string,
+  requested: string | null,
+): BuiltInScreen | undefined {
+  if (formFactor === undefined) return undefined;
+  const home =
+    formFactor === "kds" || (navigation === null && formFactor === "phone-portrait")
+      ? homeScreenFor(formFactor)
+      : (navigation?.home ?? undefined);
+  if (requested === null) return home;
+  if (formFactor === "phone-portrait") {
+    if (requested === "counter")
+      return navigation?.counterZoneIds.includes(counter) ? "counter" : "floor";
+    return resolveBuiltInScreen(formFactor, requested);
+  }
+  if (formFactor !== "till") return resolveBuiltInScreen(formFactor, requested);
+  if (requested === "counter" && navigation?.counterZoneIds.length) return "counter";
+  if (requested === "floor" && navigation?.floorZoneIds.length) return "floor";
+  return home;
 }

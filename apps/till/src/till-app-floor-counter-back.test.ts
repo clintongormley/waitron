@@ -713,6 +713,12 @@ it.each(["house", "Back"])(
         lines: [expect.objectContaining({ quantity: "2" })],
       }),
     );
+    expect(screen.zoneName).toBeTruthy();
+    const toast = el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-toast"]>(
+      "wt-toast[data-submitted-toast]",
+    )!;
+    expect(toast.message).toBe(`Parked as No. 5 at ${screen.zoneName}`);
+    expect(toast.open).toBe(true);
     expect(parkOrder.mock.calls[0]![0].label).toBeUndefined();
     expect(placeOrder).not.toHaveBeenCalled();
     expect(payment).not.toHaveBeenCalled();

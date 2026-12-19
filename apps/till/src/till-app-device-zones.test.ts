@@ -1116,6 +1116,22 @@ it.each([false, true])(
   },
 );
 
+it("starts New order from Floor with the sole selected counter's menu open", async () => {
+  await pageAt(390, 844);
+  try {
+    const { el, api } = await mount(selection(["room", "shop"], "room"));
+    expect(counter(el)).toBeNull();
+    el.startNewOrder();
+    await vi.waitFor(() => expect(counter(el)?.selectedServiceZoneId).toBe("shop"));
+    expect(api.listZoneOffers).toHaveBeenCalledWith("shop");
+    await expect
+      .poll(() => counter(el)?.shadowRoot?.querySelector("[data-menu-sheet]"))
+      .toBeTruthy();
+  } finally {
+    await resetPage();
+  }
+});
+
 it("starts on the Counter floor for a counter-only till and opens the basket from New order", async () => {
   const { el } = await mount(selection(["bar"], "bar"));
   const newOrder = page.getByRole("button", { name: "New order", exact: true });

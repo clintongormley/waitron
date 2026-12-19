@@ -1,3 +1,5 @@
+import { fill, t } from "../i18n/t.js";
+import { orderNumberWords } from "../widgets/order-number.js";
 import type { TillDocumentDelivery } from "./till-document-delivery.js";
 import type { LateSend } from "../api/drafts-api.js";
 import type { SaleLine } from "../api/order-types.js";
@@ -107,4 +109,11 @@ export function saveAtLock(delivery: TillDocumentDelivery, options?: CounterPlac
           }),
         ]);
   return { pendingSave, parkedVisit: () => visit };
+}
+
+export function parkedAt(number: number, counter: string) {
+  return fill(t("counter.parked_at"), {
+    order: orderNumberWords(number, undefined, true).label,
+    counter,
+  });
 }

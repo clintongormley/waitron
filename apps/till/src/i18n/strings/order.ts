@@ -54,6 +54,7 @@ export const catalanOrderEntry = {
     "{bill} ja no és en aquesta taula o ja s’ha pagat. Aquí no hi ha cap import per retornar.",
   "counter.floor_back": "Torna al taulell",
   "counter.floor_new": "Comanda nova",
+  "counter.parked_at": "Aparcada com a {order} a {counter}",
   "counter.floor_not_paid": "sense pagar",
   "counter.floor_not_sent": "sense enviar",
   "counter.floor_parked_heading": "Aparcades",
