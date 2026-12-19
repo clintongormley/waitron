@@ -108,20 +108,14 @@ export function settledBillSteps(venueOf: () => BillVenue) {
       )
     )[0]!;
 
-  async function leaveUnpaid(partyId: string, billId: string) {
-    return send(
-      venueOf().app,
-      venueOf().cookie,
-      "POST",
-      `/api/parties/${partyId}/unpaid-departure`,
-      {
-        billId,
-        expectedPartyRevision: await partyRevisionOf(venueOf(), billId),
-        expectedEdits: [],
-        reason: "Guest left without paying",
-        override: ADMIN_PIN(),
-      },
-    );
+  async function leaveUnpaid(partyId: string, billId: string, app = venueOf().app) {
+    return send(app, venueOf().cookie, "POST", `/api/parties/${partyId}/unpaid-departure`, {
+      billId,
+      expectedPartyRevision: await partyRevisionOf(venueOf(), billId),
+      expectedEdits: [],
+      reason: "Guest left without paying",
+      override: ADMIN_PIN(),
+    });
   }
 
   const departuresOf = (billId: string) =>

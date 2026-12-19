@@ -12,7 +12,7 @@ import {
   workingOrderLines,
   workingOrders,
 } from "@waitron/db";
-import type { Transaction } from "@waitron/db";
+import type { Database, Transaction } from "@waitron/db";
 import type { TrustedClock, TrustedReading, FiscalBackend } from "@waitron/fiscal";
 import { authorize } from "@waitron/identity";
 import type { Override, PinAttempts } from "@waitron/identity";
@@ -34,6 +34,7 @@ import { stillOwedOnIssuedBill } from "./bill-payment-rows.js";
 import { issuedBillStanding } from "./bill-payment-money.js";
 import { isCancelled } from "./cancelled-bill.js";
 import { isReopenedIn } from "./reopened-party-guard.js";
+import { closeReopenedBillsFirst } from "./bill-reopen-close.js";
 import { readIssuedSales } from "./sale-due.js";
 import type { Logger } from "./logger.js";
 import { pinnedAt } from "./issue-moment.js";
@@ -77,6 +78,7 @@ export interface RecordedDeparture {
 
 export interface UnpaidDepartureDeps {
   admission: TradingAdmission;
+  db: Database;
   backend: FiscalBackend;
   clock: TrustedClock;
   log?: Logger;
@@ -99,6 +101,14 @@ export async function recordUnpaidDeparture(
   );
   const reading = deps.clock.now();
   await deps.backend.refuseUntilRecordable(tx, reading);
+  if (await isReopenedIn(tx, partyId, req.billId)) {
+    await checkPartyRevision(tx, partyId, req.expectedPartyRevision, "any");
+    // The guest has gone, so the correction is printed, then the departure records what is owed.
+    await closeReopenedBillsFirst(tx, deps, cfg, [req.billId], operator.personId, {
+      printOnly: true,
+    });
+    req = { ...req, expectedPartyRevision: await partyRevision(tx, partyId) };
+  }
   const [target] = await tx
     .select({ status: workingOrders.status })
     .from(workingOrders)
@@ -114,8 +124,6 @@ export async function recordUnpaidDeparture(
       deps.log,
     );
   await checkPartyRevision(tx, partyId, req.expectedPartyRevision, "open");
-  if (await isReopenedIn(tx, partyId, req.billId))
-    throw new AppError("bill.reopened", { workingOrderId: req.billId });
   const bills = (await readBillsOfParties(tx, [partyId])).get(partyId)!;
   const bill = bills.find((row) => row.workingOrderId === req.billId);
   // A settled bill that owes was recorded by leaveSettledUnpaid above.

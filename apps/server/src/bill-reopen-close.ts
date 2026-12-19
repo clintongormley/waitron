@@ -16,6 +16,8 @@ import { readEmailNow } from "./corrective-delivery.js";
 import { requestEmailDelivery } from "./invoice-delivery-actions.js";
 import { linkSaleDishes } from "./order-portions.js";
 import { bumpPartyRevision } from "./parties.js";
+import { assertBillHasNoUnsent } from "./bill-unsent.js";
+import { isReopenedIn } from "./reopened-party-guard.js";
 import { readCloseDelivery } from "./party-bill-reopen.js";
 import {
   enqueueOriginalReceipt,
@@ -90,8 +92,8 @@ export async function closeReopenedBill(
 /**
  * Closes the open reopening of `billId` once its money is right again (spec §2.3): `unchanged`,
  * sending nothing, when there is nothing to file; otherwise its correction is emailed to the
- * recipient {@link readCloseDelivery} names when this box can email it now and `personId` is
- * known, and else printed on `cfg`'s receipt printer, or sent nowhere, and logged, when it has none.
+ * recipient {@link readCloseDelivery} names when this box can email it now, `personId` is
+ * known and not `printOnly`, and else printed on `cfg`'s receipt printer, or sent nowhere, and logged, when it has none.
  */
 export async function closeSettledReopenedBill(
   tx: Transaction,
@@ -99,6 +101,7 @@ export async function closeSettledReopenedBill(
   cfg: DeviceRequestConfig,
   billId: string,
   personId: string | null,
+  { printOnly = false }: { printOnly?: boolean } = {},
 ): Promise<void> {
   let emailTo = null as string | null;
   const { reopeningId, correctiveSaleId } = await closeReopenedBill(
@@ -109,7 +112,7 @@ export async function closeSettledReopenedBill(
     // Read before the correction is filed, which is then the newest document itself.
     async (changed) => {
       if (!changed) return "unchanged";
-      if (personId !== null) emailTo = await readEmailTo(tx, deps, billId);
+      if (personId !== null && !printOnly) emailTo = await readEmailTo(tx, deps, billId);
       return emailTo === null ? "printed" : "emailed";
     },
     { personId },
@@ -130,6 +133,27 @@ export async function closeSettledReopenedBill(
       billId,
       saleId: correctiveSaleId,
     });
+}
+
+/**
+ * Closes each of `billIds` still reopened as {@link closeSettledReopenedBill} does, before a press
+ * that files on its invoice: Change customer, Make it a full invoice or a walk-out (spec O19).
+ * `printOnly` prints the correction where the settle close would email it. Refuses
+ * `bill.unsent_dishes` while a dish on such a bill waits to be sent, which the close would strand.
+ */
+export async function closeReopenedBillsFirst(
+  tx: Transaction,
+  deps: TillSaleDeps,
+  cfg: DeviceRequestConfig,
+  billIds: readonly string[],
+  personId: string,
+  options: { printOnly?: boolean } = {},
+): Promise<void> {
+  for (const billId of billIds) {
+    if (!(await isReopenedIn(tx, null, billId))) continue;
+    await assertBillHasNoUnsent(tx, billId);
+    await closeSettledReopenedBill(tx, deps, cfg, billId, personId, options);
+  }
 }
 
 /** The address {@link readCloseDelivery} names, when this box can email it now. */

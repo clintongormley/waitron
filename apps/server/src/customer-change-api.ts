@@ -37,6 +37,8 @@ export function mountCustomerChangeApi(
   pinThrottle: PinThrottle,
 ): void {
   const changeDeps: CustomerChangeDeps = {
+    db: deps.db,
+    log,
     backend: deps.backend,
     clock: deps.clock,
     admission: deps.admission,

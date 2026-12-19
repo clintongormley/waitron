@@ -1147,20 +1147,29 @@ describe("POST /api/transactions/:saleId/customer-change", () => {
 });
 
 describe("Change customer on a settled full invoice whose bill is reopened in place", () => {
-  it("reads the refusal bill.reopened and refuses the press, filing nothing", async () => {
+  it("is offered with no refusal, and the press closes the bill unchanged, then files only the details fix", async () => {
     const { saleId, billId } = await fixture.fullInvoice(venue, { cash: "37.00" });
     const reopened = await reopenInPlace(venue, billId);
     expect(reopened.status, JSON.stringify(reopened.json)).toBe(200);
     const filed = { sales: await saleCount(), records: fiscalRecordCount(venue) };
 
-    expect((await read(saleId)).json).toMatchObject({
-      offered: true,
-      refusal: { code: "bill.reopened" },
+    const view = (await read(saleId)).json;
+    expect(view).toMatchObject({ offered: true });
+    expect(view).not.toHaveProperty("refusal");
+    const answer = await change(saleId, renamed("Harbour Foods Ltd"));
+
+    expect(answer.status, JSON.stringify(answer.json)).toBe(200);
+    expect(answer.json).toMatchObject({
+      kind: "details",
+      corrective: { saleId: await onlyCorrectiveOf(saleId), customer: "Harbour Foods Ltd" },
     });
-    expect(await change(saleId, renamed("Harbour Foods Ltd"))).toEqual({
-      status: 409,
-      json: { code: "bill.reopened", params: { workingOrderId: billId } },
+    expect({ sales: await saleCount(), records: fiscalRecordCount(venue) }).toEqual({
+      sales: filed.sales + 1,
+      records: filed.records + 1,
     });
-    expect({ sales: await saleCount(), records: fiscalRecordCount(venue) }).toEqual(filed);
+    expect(
+      venue.db.all(sql`select closed_how as closedHow, corrective_sale_id as correctiveSaleId
+        from bill_reopenings where working_order_id = ${billId}`),
+    ).toEqual([{ closedHow: "unchanged", correctiveSaleId: null }]);
   });
 });

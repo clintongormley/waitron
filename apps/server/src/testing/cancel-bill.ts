@@ -76,11 +76,12 @@ export async function pressCancelOnTill(
 
 /** For suites without a till app. Skips the route's zone check and PIN precheck. */
 export async function cancelBillDirectly(
-  { db, ...deps }: CloseDeps & { db: Database },
+  deps: CloseDeps,
   cfg: DeviceRequestConfig,
   billId: string,
   operator: { personId: string; sessionId: string; attempts: PinAttempts },
 ) {
+  const { db } = deps;
   const { view } = await withTransactionUndone(db, (tx) =>
     prepareCloseWithoutPaying(tx, deps, cfg, billId, operator.personId),
   );
