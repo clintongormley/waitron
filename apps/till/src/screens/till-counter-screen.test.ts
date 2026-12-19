@@ -994,6 +994,19 @@ describe("till-counter-screen", () => {
     await el.updateComplete;
     await browser.updateComplete;
     await userEvent.click(browser.shadowRoot!.querySelector<HTMLElement>('[data-kind="product"]')!);
+    expect(store.lines.map((line) => line.quantity)).toEqual(["1", "1", "1", "1", "1", "4"]);
+    expect(store.lines[5]!.portionLineIds).toEqual(["first", "second"]);
+
+    const listing = el.storedLines!;
+    el.storedLines = {
+      ...listing,
+      lines: listing.lines.map((line) =>
+        line.id === "first" || line.id === "second" ? { ...line, state: "queued" as const } : line,
+      ),
+    };
+    await el.updateComplete;
+    await browser.updateComplete;
+    await userEvent.click(browser.shadowRoot!.querySelector<HTMLElement>('[data-kind="product"]')!);
     expect(store.lines).toHaveLength(7);
     expect(store.lines[6]!.workingOrderLineId).toBeUndefined();
   });
