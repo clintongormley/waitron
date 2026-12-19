@@ -180,8 +180,8 @@ the frame through Appearance, so Waitron's own identity stays in the background.
 - One accent, Waitron Teal, for the action to take, the current place and focus.
 - Strong colour reserved for meaning: table states and warnings, and the colours a venue picks for
   prep stations, calendar entries and products.
-- The device's system font unless a venue's Appearance picks serif; hierarchy from size and
-  weight, not from typefaces.
+- The device's system font unless a venue's Appearance picks serif or uploads a font; hierarchy
+  from size and weight, not from typefaces.
 - Thin hairline borders do most of the separating; dialogs, menus, dropdowns, tooltips and toasts
   carry a shadow.
 - Light and dark themes are equal citizens, each with its own tuned values.
@@ -250,6 +250,12 @@ whichever reads better.
 
 **Body Font:** the device's system font (`system-ui`, then `-apple-system`, `Segoe UI`,
 sans-serif), unless a venue's Appearance picks serif (`ui-serif`, then Georgia, Times New Roman)
+or uploads a font. The upload is one WOFF2 file per theme, up to 262 kB, chosen under Advanced →
+Text → Typeface. While that theme is in use, its font reaches every screen, including through
+remote access, and the device's font shows until the file arrives; a saved font that fails to
+arrive shows no refusal and the device's font stays. The browser draws any weight the file does
+not hold from it.
+
 **Mono Font:** `ui-monospace`, then SF Mono, Menlo, Consolas
 
 Customer menu styles offer Noto Sans (`Waitron Menu Noto Sans`) for headings and body text
@@ -492,6 +498,19 @@ be found is solid teal from the start.
   (Recommended)" (the A1612 drawings, `a-check-*`, `a-ticked-*`, `old-box-live-*`); no next-step sentences,
   owner, 5 Dec 2026.
 - **Placeholder and hints:** muted ink, upright.
+- **Font upload:** `fontPicker` (`apps/dashboard/src/widgets/font-picker.ts`) is the one WOFF2
+  picker, used in Customer menu styles and in Appearance's Advanced → Text. It is always compact:
+  the box never lists the chosen file, and offers "Choose another file" once one is chosen. Its
+  hint is "WOFF2, up to 262 kB". A refused file just picked shows the field's red line, with its
+  sentence 4 px under the box (Error); a saved font that fails to load shows nothing. In
+  Appearance it sits directly under the Typeface list, 186 px wide while Advanced is at least
+  600 px wide, and full width below that. The licence sentence follows in body text 12 px under
+  the picker, adding that the font reaches every screen, including through remote access. Both
+  editors' font lists name an uploaded font by its file name, also when a saved theme is reopened.
+  A long name wraps inside the list's box, breaking anywhere if it has no spaces, so it is never
+  cut off. Two uploads with the same bytes show the first stored name. Owner decision: 19 Dec
+  2026, "Allow it (Recommended)" (20:00) and "Keep the file name (Recommended)" (21:02), A2101,
+  relayed by the watcher in lane I's questions.md; built in #6460.
 
 ### Navigation
 
@@ -2316,6 +2335,10 @@ these approvals are in [design-decisions.md](docs/developers/design-decisions.md
 - **Appearance:** `mockups/2026-11-29-appearance/` `f1`–`f10`; colour fields
   `mockups/2026-12-02-colour-pickers/` `option-colour-A1.png`, `-A1-phone.png`, `option-colour-D.png`.
   Spec: `2026-11-29-appearance-design.md`; one-of-each round 9. Approved 29 Nov; colours 2 Dec.
+  Advanced → Text font upload: `mockups/2026-12-19-a2101-theme-font/` (empty, chosen, preview,
+  three refusals and reopened, at 1440 and 390, light and dark, English and Spanish). Approved
+  19 Dec 2026. A reopened theme shows the file's name, not the drawn "Uploaded font". A saved font
+  that fails to load has no frame: as built, it shows no line (#6460).
 - **Menus and Set menus lists:** `shots/menus-list-tabs-desktop.png`, each tab read as its own page.
   Spec: `2026-11-24-menus-list-tabs-design.md`. Approved 24 Nov. Set aside:
   `menus-list-tabs-phone.png`; on a phone, "Dashboard lists on a phone" (above) and #5870's pictures

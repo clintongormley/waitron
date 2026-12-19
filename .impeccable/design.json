@@ -761,7 +761,7 @@
     "keyCharacteristics": [
       "One accent, Waitron Teal, for the action to take, the current place and focus.",
       "Strong colour reserved for meaning: table states and warnings, and the colours a venue picks for prep stations, calendar entries and products.",
-      "The device's system font unless a venue's Appearance picks serif; hierarchy from size and weight, not from typefaces.",
+      "The device's system font unless a venue's Appearance picks serif or uploads a font; hierarchy from size and weight, not from typefaces.",
       "Thin hairline borders do most of the separating; dialogs, menus, dropdowns, tooltips and toasts carry a shadow.",
       "Light and dark themes are equal citizens, each with its own tuned values.",
       "Tap targets are at least 44 by 44 pixels, apart from the exceptions the contract lists under `--wt-tap-min`."
