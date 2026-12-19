@@ -65,7 +65,11 @@ export interface EndedMeal {
   owed: string;
   fallback?: InvoiceFallback;
 }
-/** One active floor-plan zone from `GET /api/zones`. */
+export interface SeatBookings {
+  booking: (FloorSeatBooking & { tableLabel: string }) | null;
+  warnings: { guestName: string; tableLabel: string; time: string }[];
+}
+
 export interface FloorZone {
   closesAt: string | null;
   closed: boolean;
@@ -457,8 +461,13 @@ export class FloorApi extends InvoiceDeliveryApi {
       takeOff,
     });
   }
-  getSeatBooking(tableId: string): Promise<FloorSeatBooking | null> {
-    return this.#request(`/api/tables/${tableId}/seat-booking`, "GET");
+  getSeatBooking(tableId: string, withTableIds: string[] = []): Promise<SeatBookings | null> {
+    const query = new URLSearchParams();
+    for (const id of withTableIds) query.append("withTableIds", id);
+    return this.#request(
+      `/api/tables/${tableId}/seat-booking${query.size ? "?" + query.toString() : ""}`,
+      "GET",
+    );
   }
   seatBooking(
     tableId: string,

@@ -1420,6 +1420,10 @@ Tap a free table to seat a party. When the seating screen shows a booking, tap i
 to open the order with the name and guest count from the booking. You can also seat a walk-in below
 the booking card. The booking stays assigned to the table.
 
+Before you seat a party, check the booking times above the guest count. If tables 4 and 6
+are joined and Garcia booked table 4, the warning names table 4 so you know which table to
+separate. If the bookings don’t load, you can retry or seat a walk-in.
+
 If the table is still taken when the booking is due, the jobs list shows the table and **Booking due at**
 with the booking time for up to 30 minutes. Tap **Move the booking**. Look for the booking time beside
 a table with a booking still waiting or due later that day. The row can also show the guest’s name

@@ -106,6 +106,7 @@ function stubApi() {
         ],
       }),
     ),
+    getSeatBooking: vi.fn().mockResolvedValue(null),
     moveToday: vi.fn<TillApi["moveToday"]>(answer),
     mergeToday: vi.fn<TillApi["mergeToday"]>(answer),
     joinTables: vi.fn<TillApi["joinTables"]>(() =>
@@ -391,8 +392,43 @@ describe("till-floor-screen: dragging on today's plan — joins and seating", ()
     expect(dialog.heading).toBe("Join 1, 2 and 3");
   });
 
+  it.each(["room", "operator"])("closes a pending Seat read on a change of %s", async (change) => {
+    const api = stubApi();
+    let answer!: (result: null) => void;
+    api.getSeatBooking.mockReturnValue(
+      new Promise<null>((resolve) => {
+        answer = resolve;
+      }),
+    );
+    const el = await mount(
+      [
+        planned("F1", 2, { fixed: true }),
+        planned("F2", 20, { fixed: true }),
+        { ...planned("T3", 2), zoneId: "z2" },
+      ],
+      api,
+      [zone(), zone({ id: "z2", name: "Terrace", displayOrder: 1 })],
+    );
+    el.canChangeToday = true;
+    await drop(el, { tableId: "F1", x: 17, y: 3, targetId: "F2" });
+    expect(dialogs(el)).toContain("till-seat-dialog");
+    if (change === "room") el.selectedZoneId = "z2";
+    else el.operatorSession++;
+    await el.updateComplete;
+    answer(null);
+    await el.updateComplete;
+    expect(dialogs(el)).not.toContain("till-seat-dialog");
+  });
+
   it.each([false, true])("seats both fixed tables with zone closed=%s", async (closed) => {
     const api = stubApi();
+    api.getSeatBooking.mockResolvedValue({
+      booking: null,
+      warnings: [
+        { guestName: "Garcia", tableLabel: "4", time: "21:30" },
+        { guestName: "Smith", tableLabel: "Table 6", time: "22:00" },
+      ],
+    });
     const el = await mount(
       [planned("F1", 2, { fixed: true }, "Bar 1"), planned("F2", 20, { fixed: true }, "Bar 2")],
       api,
@@ -407,6 +443,10 @@ describe("till-floor-screen: dragging on today's plan — joins and seating", ()
     const dialog = el.shadowRoot!.querySelector("till-seat-dialog")!;
     expect(dialog).not.toBeNull();
     expect(dialog.tableLabel).toBe("Bar 1 and Bar 2");
+    expect(api.getSeatBooking).toHaveBeenCalledWith("F1", ["F2"]);
+    expect(dialog.renderRoot.textContent).toContain("Booking “Garcia” starts on Table 4 at 21:30.");
+    expect(dialog.renderRoot.querySelectorAll("[data-table-warning-band]")).toHaveLength(2);
+    expect(dialog.renderRoot.textContent).toContain("Booking “Smith” starts on Table 6 at 22:00.");
     expect(api.joinTables).not.toHaveBeenCalled();
     expect(api.mergeToday).not.toHaveBeenCalled();
     expect(drawnAt(el, "F1")).toBe(2);

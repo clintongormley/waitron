@@ -1845,6 +1845,13 @@ describe("A773 pass release", () => {
 
 describe("a Restaurant profile on another department's zone", () => {
   it("refuses a seating booking read outside the profile's zones", async () => {
+    expect(
+      await send(
+        restaurant,
+        "GET",
+        `/api/tables/${f.restFreeTable}/seat-booking?withTableIds=${f.deliTable}`,
+      ),
+    ).toEqual(notAllowed(f.deliTables));
     const path = `/api/tables/${f.deliTable}/seat-booking`;
     expect(await send(restaurant, "GET", path)).toEqual(notAllowed(f.deliTables));
     expect(await send(plain, "GET", path)).toEqual({ status: 200, body: null });

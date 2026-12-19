@@ -4201,7 +4201,10 @@ describe("TillApi", () => {
   });
 
   it("sends a delivery move, a booking's seating, a warning's snooze and an empty bill's close to their routes", async () => {
-    const booking = { id: "b1", time: "20:30", name: "Ana", partySize: 4, note: null };
+    const booking = {
+      booking: { id: "b1", time: "20:30", name: "Ana", partySize: 4, note: null, tableLabel: "4" },
+      warnings: [],
+    };
     const seated = { partyId: "p1", tabId: "wo-1", revision: 1, orderNumber: 12 };
     const fetchStub = vi.fn(async (path: RequestInfo | URL, init?: RequestInit) =>
       jsonResponse(
@@ -4218,6 +4221,7 @@ describe("TillApi", () => {
 
     await api.moveDelivery("t4", "order-15", "t5");
     await expect(api.getSeatBooking("t4")).resolves.toEqual(booking);
+    await api.getSeatBooking("t4", ["t5", "t6"]);
     await expect(api.seatBooking("t4", "b1")).resolves.toEqual(seated);
     await expect(api.seatBooking("t4", "b1", { closedZoneId: "z2" })).resolves.toEqual(seated);
     await api.snoozeTableWarning("t 4", "quiet_table", "p1", "2026-12-08T20:00:00.000Z");
@@ -4233,6 +4237,7 @@ describe("TillApi", () => {
     expect(sent).toEqual([
       ["/api/tables/t4/move-delivery", "POST", { orderId: "order-15", targetId: "t5" }],
       ["/api/tables/t4/seat-booking", "GET", undefined],
+      ["/api/tables/t4/seat-booking?withTableIds=t5&withTableIds=t6", "GET", undefined],
       ["/api/tables/t4/seat", "POST", { bookingId: "b1" }],
       ["/api/tables/t4/seat", "POST", { bookingId: "b1", closedZoneId: "z2" }],
       [
