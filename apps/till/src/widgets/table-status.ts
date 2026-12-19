@@ -80,7 +80,7 @@ export const tableWarningBandStyles = css`
   .table-warning-band[data-fill="ready"] {
     background: var(--wt-color-tab-ready-tint);
   }
-  .table-warning-band:has(> button) {
+  .table-warning-band[data-fill]:has(> button) {
     padding: 0;
   }
   .table-warning-band > button {

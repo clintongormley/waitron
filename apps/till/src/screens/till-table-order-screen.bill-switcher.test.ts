@@ -882,6 +882,10 @@ it("opens the most urgent other bill, including a paid one, and marks each affec
   expect(links).toHaveLength(1);
   expect(links[0]!.textContent!.trim()).toBe("Bill 3 · Forgotten 16 min");
   expect(links[0]!.getAttribute("aria-description")).toBe("Opens this bill");
+  const strip = links[0]!.closest("[data-table-warning-band]")!;
+  expect(links[0]!.getBoundingClientRect().toJSON()).toEqual(
+    strip.getBoundingClientRect().toJSON(),
+  );
   expect.soft(links[0]!.querySelector('wt-icon[name="floor-timer"]')).toBeTruthy();
   const picker = switcher(el)!;
   const late = picker.querySelector('[data-switch-bill="wo-2"]')!;
