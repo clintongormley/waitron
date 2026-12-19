@@ -965,7 +965,8 @@ _Handed on from there:_
 - _To 3-i-a: on a bill with an advance and goodwill, a dish's cancel can be accepted and the close
   then refused `sale.correction_exceeds_total`._
 - _Before 3-i-a: cancelling a discounted dish on a bill reopened in place files its money at the wrong
-  VAT rates. Fixed by A1950's "a removed dish is not a free dish" change (19 Dec)._
+  VAT rates. Fixed by "File a dish taken off a reopened bill at its own VAT rate, not as a free dish (A1950)"
+  (19 Dec)._
 - _To 3-i-a: after that change, Give money back still calls a dish taken off a reopened bill "given
   free", with 0.00 left to give back on it._
 - _To the refund parts (PRs 4b-i and 4b-ii): Give money back offers neither the **cash** paid for

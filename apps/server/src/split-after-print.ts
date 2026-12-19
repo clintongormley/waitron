@@ -542,7 +542,6 @@ export async function copyBillDishes(
     parentLineId: row.parentLineId === null ? null : copyOf.get(row.parentLineId)!,
     setMenuLineId: row.setMenuLineId === null ? null : copyOf.get(row.setMenuLineId)!,
     cohortId: row.cohortId === null ? null : cohortFor(row.cohortId),
-    // A dish taken off the bill is copied as it stands, charging nothing, not at its list price.
     ...(removed.has(row.id)
       ? { listUnitPriceGross: null }
       : row.listUnitPriceGross === null
