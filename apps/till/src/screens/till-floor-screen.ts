@@ -657,7 +657,8 @@ export class TillFloorScreen extends LitElement {
           data-mark=${mark?.kind ?? (words && !stationId ? "ready" : nothing)}
           ?data-mark-warning=${mark?.warning}
           .label=${label}
-          .hint=${[mark?.words, words].filter(Boolean).join(" · ")}
+          .hint=${mark?.words ?? words ?? ""}
+          .hintSuffix=${mark && words ? ` · ${words}` : ""}
           @click=${both ? () => (this.choosingStation = stationId) : job ? collect : kitchen}
         ></wt-choice-tile>`;
       })}`;

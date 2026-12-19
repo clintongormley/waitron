@@ -294,6 +294,14 @@ export const floorOverviewStyles = css`
     color: var(--floor-mark-color, var(--wt-color-warning));
     font-weight: var(--wt-font-weight-medium);
   }
+  [data-floor-overview] [data-floor-kitchen-row][data-mark]::part(hint) {
+    max-inline-size: 100%;
+  }
+  [data-floor-kitchen-row]::part(hint-suffix) {
+    display: inline-block;
+    white-space: pre-wrap;
+    color: var(--wt-color-text-muted);
+  }
   [data-floor-overview] [data-mark]::part(hint)::before {
     content: "";
     display: inline-block;

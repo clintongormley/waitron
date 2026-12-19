@@ -284,6 +284,7 @@ export class WtChoiceTile extends LitElement {
   /** Spoken instead of the label, hint and detail, for a tile whose label is a sign such as "…". */
   @property({ attribute: "accessible-name" }) accessibleName = "";
   @property() hint = "";
+  @property({ attribute: false }) hintSuffix = "";
   @property({ type: Boolean }) selected = false;
   @property({ type: Boolean }) disabled = false;
   /** Waiting on its own press: it keeps its focus but ignores taps, Enter and Space. */
@@ -336,7 +337,7 @@ export class WtChoiceTile extends LitElement {
     // visible label takes, or whether the hint drops, while the label's box keeps its size, so
     // the observer would not fire.
     const remeasure = (
-      ["size", "label", "labelWeight", "hint", "selected", "chevron"] as const
+      ["size", "label", "labelWeight", "hint", "hintSuffix", "selected", "chevron"] as const
     ).some((key) => changed.has(key));
     if (remeasure && this.isConnected) this.#watchLabel();
   }
@@ -367,6 +368,9 @@ export class WtChoiceTile extends LitElement {
   }
 
   override render() {
+    const suffix = this.hintSuffix
+      ? html`<span part="hint-suffix">${this.hintSuffix}</span>`
+      : nothing;
     const checkPosition = this.variant === "pill" ? "none" : this.checkPosition;
     const check = html`<span part="check" aria-hidden="true"
       >${this.selected ? html`<wt-icon name="choice-check" size="md"></wt-icon>` : nothing}</span
@@ -395,7 +399,7 @@ export class WtChoiceTile extends LitElement {
                 : this.label
             }</span
           ><span part="detail"><slot name="detail"></slot></span></span
-        >${this.hint === "" ? nothing : html`<span part="hint">${this.hint}</span>`}</span
+        >${this.hint === "" ? nothing : html`<span part="hint">${this.hint}${suffix}</span>`}</span
       >
       ${checkPosition === "end" ? check : nothing}
       ${

@@ -73,6 +73,9 @@ test("shows the selected mark after the payment hint and omits an empty hint", a
     hint.getBoundingClientRect().right,
   );
 
+  Object.assign(tile, { hintSuffix: " paid" });
+  await (tile as HTMLElementTagNameMap["wt-choice-tile"]).updateComplete;
+  expect(hint.querySelector("[part=hint-suffix]")?.textContent).toBe(" paid");
   tile.setAttribute("hint", "");
   await (tile as HTMLElement & { updateComplete: Promise<unknown> }).updateComplete;
   expect(tile.shadowRoot!.querySelector("[part=hint]")).toBeNull();
