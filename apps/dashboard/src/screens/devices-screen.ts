@@ -1840,7 +1840,10 @@ export class DevicesScreen extends LitElement {
   #renderWaiting(): TemplateResult | typeof nothing {
     if (this.added !== null) return nothing;
     if (this.pendingJoins.length === 0)
-      return !this.deviceAddress || this.holdStatus === "lapsed" || this.holdStatus === "failed"
+      return !this.deviceAddress ||
+        this.addReadError ||
+        this.holdStatus === "lapsed" ||
+        this.holdStatus === "failed"
         ? nothing
         : html`<p class="waiting" data-test="waiting-empty">
             <wt-spinner></wt-spinner

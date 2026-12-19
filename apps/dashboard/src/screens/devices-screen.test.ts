@@ -4616,7 +4616,7 @@ describe("add a device", () => {
   });
 
   it("retries only the waiting requests when Add another already has its address", async () => {
-    const api = stubApi();
+    const api = stubApi({ joinRequests: vi.fn().mockResolvedValue([pending[0]]) });
     const el = await openAdd(api);
     await toSettings(el);
     await choosePairProfile(el, "dp1");
@@ -4628,6 +4628,7 @@ describe("add a device", () => {
     q(el, "[data-test=add-another-device]")!.click();
     const retry = "[data-test=add-device-modal] [data-first-read-retry]";
     await vi.waitFor(() => expect(q(el, retry)).not.toBeNull());
+    expect(q(el, "[data-test=waiting-empty]")).toBeNull();
     vi.mocked(api.takePairingHold).mockClear();
     vi.mocked(api.pairingMode).mockClear();
     await userEvent.click(q(el, retry)!);

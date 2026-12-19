@@ -11,7 +11,7 @@ export const galicianDevices = {
   "device_profiles.roles_load_failed": "Non se puideron cargar os roles do persoal.",
   "device_profiles.scope_load_failed":
     "Non se puideron cargar os nomes dos departamentos e das zonas.",
-  "devices.pairing_load_failed": "Non se puido cargar o estado de vinculación.",
+  "devices.pairing_load_failed": "Non se puido cargar o estado de emparellamento.",
   "devices.no_devices": "Aínda non hai dispositivos.",
   "devices.last_seen_never": "Nunca",
   "devices.row_no_printer": "sen impresora",
