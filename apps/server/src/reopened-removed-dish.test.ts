@@ -62,6 +62,7 @@ useVenueDb({
 const venue = () => at.venue;
 const B = removedDishBills(() => at);
 const comp = { action: "comp" };
+const halfOff = { action: "discount_amount", amount: "0.50" };
 
 /** A takeaway bill of a Burger and a Bottle of wine, `before` done to it, paid `amount` and
  * reopened in place; the mark before its reopening. */
@@ -148,6 +149,34 @@ describe("a dish taken off a paid bill reopened in place", () => {
   it("files a dish never given money off at its own rate", async () => {
     const { from } = await burgerRemoved("38.50", async () => undefined);
     expect(B.filedSince(from)).toEqual([[["10.00", "-16.50"]]]);
+  });
+
+  it("files a dish given money off in one reopening and taken off in the next at its own rate", async () => {
+    const { billId } = await paidAndReopened("38.50", async () => undefined);
+    await B.adjust(billId, (await B.dish(billId, "Burger")).id, halfOff);
+    await B.close(billId);
+    await B.reopen(billId);
+    const from = B.mark();
+    await B.cancel(billId, (await B.dish(billId, "Burger")).lineNo);
+    await B.close(billId);
+    expect(B.filedSince(from)).toEqual([[["10.00", "-16.00"]]]);
+  });
+
+  it("files a dish with money off taken off beside a free dish that keeps its share of the money", async () => {
+    const billId = await B.takeawayOf(["Burger", "1"], ["Bottle of wine", "1"], ["Salad", "1"]);
+    await B.adjust(billId, (await B.dish(billId, "Burger")).id, halfOff);
+    await B.adjust(billId, (await B.dish(billId, "Salad")).id, comp);
+    await B.payRest(billId, "38.00");
+    await B.reopen(billId);
+    const from = B.mark();
+    await B.cancel(billId, (await B.dish(billId, "Burger")).lineNo);
+    await B.close(billId);
+    expect(B.filedSince(from)).toEqual([
+      [
+        ["10.00", "-13.78"],
+        ["21.00", "-2.22"],
+      ],
+    ]);
   });
 
   it.each([0, 1])(
