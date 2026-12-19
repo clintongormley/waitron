@@ -42,8 +42,11 @@ describe("customerChangeRefusal", () => {
     setLocale("es");
     for (const error of unsendable)
       expect(customerChangeRefusal(error).message).toBe(
-        "Este dispositivo no puede imprimir la corrección de factura y no se puede enviar por correo.",
+        es["customer_change.correction_unsendable"],
       );
+    expect(es["customer_change.correction_unsendable"]).not.toBe(
+      "This device cannot print the invoice correction, and it cannot be emailed.",
+    );
   });
 
   it("keeps the profile's own sentence for another forbidden action", () => {
