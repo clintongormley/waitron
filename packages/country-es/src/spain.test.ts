@@ -704,7 +704,7 @@ describe("country time-zone choices", () => {
   });
 });
 
-it("supplies Galician names for customer languages even without browser translations", () => {
+it("supplies Galician names for French, English and German", () => {
   expect(SPAIN.contentLanguageNames).toMatchObject({
     fr: { gl: "francés" },
     en: { gl: "inglés" },

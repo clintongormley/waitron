@@ -514,8 +514,9 @@ Country packs supply the picker’s tagged variants through `officialLocales`, a
 names through `contentLanguageNames`. Staff screens pass this installed pack data to the shared
 naming helpers; absent a pack name for the interface language, the runtime’s name is used.
 The shared helpers contain no named-language exceptions. Spain supplies a short Valencian name
-in English, Spanish, Catalan and Galician. The picker and saved lists use Spain’s Galician names for its five
-receipt languages and for other languages in the [Unicode list](../../deploy/third-party/unicode-cldr/README.md).
+in English, Spanish, Catalan and Galician. The picker and saved lists use Spain’s Galician names
+for its five receipt languages and for other languages in the
+[Unicode list](../../deploy/third-party/unicode-cldr/README.md#galician-language-names).
 The pack also supplies “galego” and “euskara” in their own languages.
 
 When you copy a Prepare configuration into a fresh Live venue, the imported content-language
