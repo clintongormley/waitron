@@ -540,7 +540,8 @@ it.each(["sidebar", "Back", "Back within Calendar"])(
     await expect.poll(() => calendarChips(el)?.seasons.map(({ name }) => name)).toEqual(["Spring"]);
     const withinYear = way === "Back within Calendar";
     if (withinYear) await navigationGuardFor(window)!.write("/opening-hours/view/year/year/2027");
-    const editingPath = location.pathname;
+    const calendarPath = location.pathname;
+    const editingPath = calendarPath + "/edit-season/spring";
     const menu = calendarChips(el)!.shadowRoot!.querySelector("wt-row-actions")!;
     await menu.updateComplete;
     await userEvent.click(menu.shadowRoot!.querySelector("button")!);
@@ -567,6 +568,17 @@ it.each(["sidebar", "Back", "Back within Calendar"])(
     await userEvent.click(
       question.shadowRoot!.querySelector<HTMLElement>("[data-choice=discard]")!,
     );
+    if (way !== "sidebar") {
+      await expect.poll(() => location.pathname).toBe(calendarPath);
+      await expect.poll(editor).toBeFalsy();
+      history.forward();
+      await expect
+        .poll(() => editor()?.shadowRoot?.querySelector<WtInput>("wt-input")?.value)
+        .toBe("Spring");
+      history.back();
+      await expect.poll(() => location.pathname).toBe(calendarPath);
+      history.back();
+    }
     await expect.poll(() => location.pathname).toBe(withinYear ? "/opening-hours" : "/periods");
     await expect.poll(editor).toBeFalsy();
     expect(leaveCoordinatorFor(el)!.isDirty()).toBe(false);

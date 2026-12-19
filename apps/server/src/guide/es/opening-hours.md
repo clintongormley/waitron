@@ -83,7 +83,7 @@ Revisa los festivos después de cambiar la ciudad del local. Si eliges otra zona
 
 En **Calendario**, pulsa una temporada y elige **Poner horario** para editar su semana estándar. Elige **Editar nombre, color y fechas** para cambiar cuándo empieza. Antes de guardar, comprueba en la vista previa qué días seguirán otro horario.
 
-Para mantener abierto el Calendario, abre **Poner horario** en otra pestaña. Si solo puedes consultar el horario, abre el nombre de la temporada en otra pestaña.
+Para mantener abierto el Calendario, abre **Poner horario** o **Editar nombre, color y fechas** en otra pestaña. Si solo puedes consultar el horario, abre el nombre de la temporada en otra pestaña.
 
 Usa **Añadir periodo** encima de la cuadrícula si necesitas un periodo nuevo. Revisa las semanas y los departamentos o zonas que aparecen encima de **Guardar**.
 

@@ -18,6 +18,7 @@ export const openingHoursPathFields = {
   year: "year",
   month: "month",
   week: "week",
+  "edit-season": "edit-season",
 } as const;
 
 /** Written with the URL controller's own encoder, so the screen reads back what was written. */

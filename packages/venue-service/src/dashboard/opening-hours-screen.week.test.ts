@@ -264,6 +264,18 @@ function chooseShown(el: Screen, value: string) {
 }
 
 describe("the Week at its address", () => {
+  it("opens a fresh Edit link over Week and keeps the week on close", async () => {
+    const origin = "/opening-hours/view/week/week/2026-12-09";
+    const { el } = await mount(origin + "/edit-season/autumn");
+    const editor = el.shadowRoot!.querySelector("seasons-window");
+    expect(editor?.seasonId).toBe("autumn");
+    await userEvent.click(
+      editor!.shadowRoot!.querySelector<HTMLElement>("[data-test=cancel-seasons]")!,
+    );
+    await expect.poll(() => location.pathname).toBe(origin);
+    expect(week(el)!.date).toBe("2026-12-09");
+  });
+
   it("/view/week/week/2026-12-09 draws that week from December's read", async () => {
     const { el, months } = await mount("/opening-hours/view/week/week/2026-12-09");
     expect(months).toEqual(["2026-12"]);

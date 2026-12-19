@@ -45,6 +45,7 @@ afterEach(() => {
 
 function createChips() {
   el = document.createElement("season-chips");
+  el.editHref = (id: string) => "/edit/" + id;
   el.weekHref = (id: string) => "/weeks/" + id;
 }
 
@@ -166,6 +167,18 @@ it("offers the season actions in order and closes on Escape", async () => {
   ).toEqual(["Set hours", "Edit name, colour and dates", "Delete Winter…"]);
   await userEvent.keyboard("{Escape}");
   expect(menu.shadowRoot!.querySelector("[popover]")!.matches(":popover-open")).toBe(false);
+  expect(menu.shadowRoot!.activeElement).toBe(trigger);
+});
+
+it("links Edit to the chosen season and restores focus on activation", async () => {
+  await mount();
+  const { menu, trigger } = await openMenu(3);
+  const link = menu.querySelector<HTMLAnchorElement>("a[data-test=season-edit]");
+  expect(link?.getAttribute("href")).toBe("/edit/w");
+  const asked: Event[] = [];
+  el.addEventListener("season-edit", (event) => asked.push(event));
+  await userEvent.click(link!);
+  expect(asked).toHaveLength(1);
   expect(menu.shadowRoot!.activeElement).toBe(trigger);
 });
 

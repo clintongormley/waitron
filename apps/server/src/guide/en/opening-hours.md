@@ -83,7 +83,7 @@ Review public holidays after changing the venue’s city. Choosing another holid
 
 In **Calendar**, choose a season and select **Set hours** to edit its standard week. Select **Edit name, colour and dates** to change when it starts. Check the preview to see which days will follow different hours before you save.
 
-To keep Calendar open, open **Set hours** in a new tab. If you can only view the schedule, open the season name in a new tab.
+To keep Calendar open, open **Set hours** or **Edit name, colour and dates** in a new tab. If you can only view the schedule, open the season name in a new tab.
 
 Use **Add period** above the grid if you need a new period. Check the weeks and departments or zones listed above **Save**.
 
