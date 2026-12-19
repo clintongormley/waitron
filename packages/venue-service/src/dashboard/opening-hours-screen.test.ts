@@ -1049,7 +1049,6 @@ describe("Year view", () => {
 
   it.each([
     ["a department", "/opening-hours/department/restaurant"],
-    ["a season", "/opening-hours/season/winter"],
     ["a zone", "/opening-hours/zone/z1"],
     ["an unknown view", "/opening-hours/view/nonsense"],
   ])("opens the painter over the Year when the address names %s", async (_, address) => {
@@ -1059,6 +1058,17 @@ describe("Year view", () => {
       .toBe("/opening-hours/view/season/department/restaurant");
     expect(drawnView(el)).toBe("year");
     expect(el.shadowRoot!.querySelector("season-painter")!.departmentId).toBe("restaurant");
+    await expect.poll(() => years).toEqual(["2026"]);
+  });
+
+  it("keeps the Year and explains a missing season in a short address", async () => {
+    const { el, years } = await yearMount("/opening-hours/season/winter");
+    await expect.poll(() => location.pathname).toBe("/opening-hours/view/year");
+    expect(drawnView(el)).toBe("year");
+    expect(el.shadowRoot!.querySelector("season-painter")).toBeNull();
+    expect(el.shadowRoot!.querySelector("wt-banner")?.message).toBe(
+      "This season no longer exists.",
+    );
     await expect.poll(() => years).toEqual(["2026"]);
   });
 
