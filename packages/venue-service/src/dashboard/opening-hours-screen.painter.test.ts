@@ -375,7 +375,7 @@ describe("links into the painter", () => {
   const editorOf = (el: Screen) => el.shadowRoot!.querySelector("seasons-window");
 
   it("opens a fresh Edit link over Month in Bar and cancels back to the same date", async () => {
-    const original = await mount(monthOrigin);
+    const original = await mount(monthOrigin + "/");
     const link = (await chips(original)).shadowRoot!.querySelector<HTMLAnchorElement>(
       "[data-season=spring] a[data-test=season-edit]",
     );
@@ -408,6 +408,7 @@ describe("links into the painter", () => {
       expect(editorOf(el)).toBeNull();
       expect(drawnView(el)).toBe("month");
       if (readOnly) {
+        setLocale("es-ES");
         el.readOnly = false;
         await el.updateComplete;
         expect(el.shadowRoot!.querySelector("wt-banner")).toBeNull();

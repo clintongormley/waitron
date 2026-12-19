@@ -531,7 +531,7 @@ it.each(["light", "dark"] as const)(
 );
 
 it.each(["sidebar", "Back", "Back within Calendar", "loss of edit rights"])(
-  "the real shell protects the Calendar season draft on %s",
+  "whether the real shell protects the Calendar season draft on %s",
   async (way) => {
     const { el } = await mount({ path: "/periods" });
     await userEvent.click(
@@ -556,6 +556,9 @@ it.each(["sidebar", "Back", "Back within Calendar", "loss of edit rights"])(
       calendar(el).readOnly = true;
       await expect.poll(() => location.pathname).toBe(calendarPath);
       expect(editor()).toBeFalsy();
+      expect(calendar(el).shadowRoot!.querySelector("wt-banner")?.message).toBe(
+        "You don't have permission to edit this season.",
+      );
       expect(leaveCoordinatorFor(el)!.isDirty()).toBe(false);
       history.back();
       await expect.poll(() => location.pathname).toBe("/periods");

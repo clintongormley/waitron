@@ -29,7 +29,7 @@ import { FirstListRead } from "@waitron/ui/src/first-list-read.js";
 import "./season-painter.js";
 import type { PainterNavigation } from "./season-painter.js";
 import "./opening-hours-year.js";
-import { calendarPath, editSeasonHref, SeasonEditAddress } from "./season-edit-address.js";
+import * as seasonLinks from "./season-edit-address.js";
 import { seasonDialogTemplate, type SeasonDialog } from "./season-dialog-template.js";
 import "./opening-hours-month.js";
 import type { CalendarDayOpen, CalendarDaysOpen } from "./opening-hours-month.js";
@@ -268,8 +268,8 @@ export class OpeningHoursScreen extends LitElement {
     primary: "dashboard",
     children: { "opening-hours": openingHoursPathFields },
   });
-  private readonly seasonEdit = new SeasonEditAddress(this.url);
-  private readonly editHref = (id: string) => editSeasonHref(this.baseHref, id);
+  private readonly seasonEdit = new seasonLinks.SeasonEditAddress(this.url);
+  private readonly editHref = (id: string) => seasonLinks.editSeasonHref(this.baseHref, id);
   private restoreSeasonEdit() {
     if (!this.model || this.moduleView || this.overlaid() || this.seasonDialog) return;
     this.seasonDialog = this.seasonEdit.restore(this.model, this.readOnly, (message) => {
@@ -281,7 +281,8 @@ export class OpeningHoursScreen extends LitElement {
     if (current.href !== this.followedHref) {
       this.followedHref = current.href;
       this.seasonDialog = undefined;
-      this.seasonActionError = "";
+      if (current.href !== this.baseHref || this.seasonActionError !== seasonLinks.editDenied)
+        this.seasonActionError = "";
       this.navigations++;
     }
     if (this.url.read("dashboard") !== "opening-hours") return;
@@ -293,7 +294,9 @@ export class OpeningHoursScreen extends LitElement {
       this.replaceAddress(this.calendarUrl(current.pathname));
       return;
     }
-    const contentPath = this.calendarView(view) ? current.pathname : calendarPath(current.pathname);
+    const contentPath = this.calendarView(view)
+      ? current.pathname
+      : seasonLinks.calendarPath(current.pathname);
     if (contentPath !== current.pathname && (view === "season" || view === "special-day")) {
       current.pathname = contentPath;
       this.replaceAddress(current);
@@ -658,9 +661,11 @@ export class OpeningHoursScreen extends LitElement {
       if (this.readOnly && this.seasonDialog) {
         const dialog = this.seasonDialog;
         this.seasonDialog = undefined;
-        if ("edit" in dialog && dialog.edit)
+        if ("edit" in dialog && dialog.edit) {
+          this.seasonActionError = seasonLinks.editDenied;
           void this.updateComplete.then(() => this.seasonEdit.close(dialog.edit));
-      } else if (!this.readOnly && this.seasonActionError === t("season.edit_not_allowed"))
+        }
+      } else if (!this.readOnly && this.seasonActionError === seasonLinks.editDenied)
         this.seasonActionError = "";
     }
     // A new list without the shown view returns to Opening hours, replacing the address naming it.
@@ -1308,7 +1313,7 @@ export class OpeningHoursScreen extends LitElement {
     const stationsOnly = group === "stations" || !!this.shownStation();
     const today = this.civilToday();
     return html`<div slot="calendar-header">
-        ${this.#seasonRefusals.render(this.seasonActionError, t("venue.close_notice"))}
+        ${this.#seasonRefusals.render(seasonLinks.seasonNotice(this.seasonActionError), t("venue.close_notice"))}
         ${this.now.render(model, department, stationsOnly)}
         <season-chips
           .editHref=${this.editHref}
