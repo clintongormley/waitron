@@ -174,6 +174,9 @@ export const compactDishNameStyles: CSSResult = css`
     :host([wrap-dish-names]) .grid {
       --menu-tile-min-width: ${dishColumnWidth};
     }
+    :host([wrap-dish-names]) [data-region="section"]:has(.section-jumps) .grid {
+      --menu-tile-min-width: calc(var(--wt-font-size-md) * 100 / 14);
+    }
     :host([order-menu]) [data-kind="product"] .name {
       --name-ellipsis-room: 0px;
     }

@@ -770,6 +770,13 @@ Keep the table order's action size at the `wt-foot-button-bar` default of 52 px 
 On an editable table order with nothing to send, pass `sendCount: 0` to keep **Send** disabled.
 Place the table balance in the dock above the buttons so it stays in view as the order scrolls.
 
+In an open category, `till-menu-browser` gives each nested section its own heading and shortcut.
+Home keeps the venue's explicit shortcuts and top-level dishes. For a heading jump, use
+[`scrollSource`](../../packages/ui/src/menu-jump.ts) to find the scrolling ancestor across slots
+and shadow roots. Pass the heading, scrolling element (the document's `scrollingElement` for a
+page) and pinned header height in pixels to `jumpToMenuHeading`. Give the heading `tabindex="-1"`
+so the jump can move focus to it.
+
 When a wide table's menu can start another round, give `till-menu-browser` an `openRoundFor`
 callback. It opens the editable bill and runs the supplied dish pick on the new bill's menu. The
 same picker takes care of quantities and modifiers there.

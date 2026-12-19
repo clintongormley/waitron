@@ -71,6 +71,35 @@ export const menuBrowserStyles = css`
     gap: var(--wt-space-2);
   }
 
+  .section-jumps {
+    display: flex;
+    gap: var(--wt-space-2);
+    overflow-x: auto;
+  }
+
+  [data-section-jump] {
+    flex: none;
+    height: 36px;
+    box-sizing: border-box;
+    padding-inline: 14px;
+    background: var(--wt-color-surface);
+    color: var(--wt-color-text);
+    border: 1px solid var(--wt-color-border);
+    border-radius: var(--wt-radius-full);
+    font: inherit;
+    font-size: 14px;
+    font-weight: 600;
+    cursor: pointer;
+  }
+
+  [data-region="section"] h3 {
+    margin: 6px 0 0;
+    color: var(--wt-color-text-muted);
+    font-size: 13px;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+  }
+
   [data-region="results"] h2 {
     ${visuallyHiddenStyles}
   }

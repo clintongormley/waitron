@@ -26,7 +26,7 @@ afterEach(async () => {
   await resetPage();
 });
 
-// Long enough that, at 390 × 700, the last section's tile sits far below the breadcrumb, and both
+// Long enough that, at phone width, the last section's tile sits far below the breadcrumb, and both
 // cases fail when #revealTrail does not wait for the section's buttons.
 const SECTIONS = 45;
 const LAST_SECTION_DISHES = 60;
@@ -56,6 +56,51 @@ const menus = servedMenus(
   offers,
 );
 
+const last = menus[0]!.structure.members.at(-1)!;
+if (last.kind !== "section") throw new Error("Missing last section");
+const dishes = last.members.splice(0);
+last.members.push(
+  {
+    ...last,
+    sectionId: "hot",
+    names: { en: "Hot" },
+    members: [
+      ...dishes.slice(0, 24),
+      { ...last, sectionId: "tea", names: { en: "Tea" }, members: dishes.slice(24, 48) },
+    ],
+  },
+  { ...last, sectionId: "cold", names: { en: "Cold" }, members: dishes.slice(48) },
+);
+
+async function checkJumps(browser: TillMenuBrowser, scroller: Element) {
+  const root = browser.shadowRoot!;
+  const shortcuts = [...root.querySelectorAll<HTMLElement>("[data-section-jump]")];
+  const headings = [...root.querySelectorAll<HTMLElement>("[data-region=section] h3")];
+  expect(shortcuts.map((button) => button.textContent?.trim())).toEqual(["Hot", "Tea", "Cold"]);
+  expect(headings.map((title) => title.textContent?.trim())).toEqual(["Hot", "Tea", "Cold"]);
+  expect(
+    [...root.querySelectorAll("[data-region=section] .tile .name")].map((tile) => tile.textContent),
+  ).toEqual(dishes.map((_, i) => `Dish p-${SECTIONS - 1}-${i}`));
+  expect(
+    getComputedStyle(root.querySelector("[data-region=section] .grid")!).gridTemplateColumns.split(
+      " ",
+    ),
+  ).toHaveLength(3);
+  const before = scroller.scrollTop;
+  await userEvent.click(shortcuts[1]!);
+  await measured();
+  expect(scroller.scrollTop).toBeGreaterThan(before);
+  expect(root.activeElement).toBe(headings[1]);
+  const top = headings[1]!.getBoundingClientRect().top;
+  expect(top).toBeGreaterThanOrEqual(
+    Math.max(
+      scroller.getBoundingClientRect().top,
+      root.querySelector("[data-menu-head]")!.getBoundingClientRect().bottom,
+    ) - 1,
+  );
+  expect(top).toBeLessThan(scroller.getBoundingClientRect().bottom - 40);
+}
+
 function sectionTile(browser: TillMenuBrowser, name: string): HTMLElement {
   return [...browser.shadowRoot!.querySelectorAll<HTMLElement>("wt-button.tile")].find(
     (tile) => tile.querySelector(".name")?.textContent === name,
@@ -79,13 +124,13 @@ async function openLastSection(
   return { crumb, view: { top: Math.max(box.top, 0), bottom: Math.min(box.bottom, innerHeight) } };
 }
 
-async function atPhoneWidth(): Promise<void> {
-  await pageAt(390, 700);
-  expect(innerWidth).toBe(390);
+async function atPhoneWidth(width = 390): Promise<void> {
+  await pageAt(width, 700);
+  expect(innerWidth).toBe(width);
 }
 
 it("on a phone, the counter screen shows the breadcrumb after opening a section from the bottom of a long menu", async () => {
-  await atPhoneWidth();
+  await atPhoneWidth(360);
   const { el } = await mountWidget<TillCounterScreen>("till-counter-screen", {
     store: new WorkingOrderStore(),
     menus,
@@ -99,6 +144,7 @@ it("on a phone, the counter screen shows the breadcrumb after opening a section 
 
   expect(crumb.top).toBeGreaterThanOrEqual(view.top);
   expect(crumb.bottom).toBeLessThanOrEqual(view.bottom);
+  await checkJumps(browser, menuSheetBody(el)!);
 });
 
 it("on a phone, a table's order screen in the shell's drill-in shows the breadcrumb after opening a section from the bottom of a long menu", async () => {
@@ -119,4 +165,5 @@ it("on a phone, a table's order screen in the shell's drill-in shows the breadcr
 
   expect(crumb.top).toBeGreaterThanOrEqual(view.top);
   expect(crumb.bottom).toBeLessThanOrEqual(view.bottom);
+  await checkJumps(browser, menuSheetBody(screen)!);
 });

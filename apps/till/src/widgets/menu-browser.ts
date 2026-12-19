@@ -1,3 +1,4 @@
+import { sectionContents } from "./menu-section-contents.js";
 import { localRefusalStyles, missingSectionBox, reportMissingSection } from "./refusal-box.js";
 import "@waitron/ui/src/components/wt-input.js";
 import { emptyReadMessage } from "@waitron/ui/src/empty-read-message.js";
@@ -710,18 +711,6 @@ export class TillMenuBrowser extends LitElement {
     );
   }
 
-  #sectionView(trail: SectionNode[], index: MenuIndex): TemplateResult {
-    return html`<section data-region="section">
-      ${menuGrid(
-        this.#listTiles(
-          shownMembers(trail.at(-1)!.members, this.setMenuCopies.length > 0),
-          this.path,
-          index,
-        ),
-      )}
-    </section>`;
-  }
-
   #path(trail: SectionNode[]): TemplateResult {
     return menuPath(
       () => this.#open([]),
@@ -874,7 +863,14 @@ export class TillMenuBrowser extends LitElement {
       const trail = this.#trailShown;
       if (this.query.trim() !== "") view = this.#results(menu, index);
       else if (trail.length > 0) {
-        view = this.#sectionView(trail, index);
+        view = sectionContents(
+          this,
+          trail.at(-1)!.members,
+          this.setMenuCopies.length > 0,
+          index.sections,
+          (section) => this.#sectionName(section),
+          (member) => this.#tile(member, [], index),
+        );
         path = this.#path(trail);
       } else view = this.#home(menu, index);
     } else if (this.#heldMenuFolders().length > 0) {

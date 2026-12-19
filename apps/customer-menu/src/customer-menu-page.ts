@@ -1,3 +1,4 @@
+import { scrollSource, jumpToMenuHeading } from "@waitron/ui/src/menu-jump.js";
 import { menuFontFamily, menuFontSource } from "./customer-menu-appearance.js";
 import "./customer-menu-font.css";
 import {
@@ -41,19 +42,6 @@ type OpenDetail = {
   top: number;
   left: number;
 };
-
-function scrollSource(element: HTMLElement): Element | Document {
-  let ancestor: Element | null = element;
-  while (ancestor) {
-    const root = ancestor.getRootNode();
-    ancestor =
-      ancestor.assignedSlot ??
-      ancestor.parentElement ??
-      (root instanceof ShadowRoot ? root.host : null);
-    if (ancestor && /^(auto|scroll)$/.test(getComputedStyle(ancestor).overflowY)) return ancestor;
-  }
-  return element.ownerDocument;
-}
 
 function stripDepth(strip: HTMLElement): number {
   return strip.getBoundingClientRect().height + parseFloat(getComputedStyle(strip).marginBlockEnd);
@@ -379,13 +367,9 @@ export class CustomerMenuPage extends LitElement {
     const heading = this.#heading(link);
     const strip = link.parentElement!;
     const scroller = this.#scroller();
-    if (scroller) {
-      const top = this.#source instanceof Document ? 0 : scroller.getBoundingClientRect().top;
-      scroller.scrollTop += heading.getBoundingClientRect().top - top - stripDepth(strip);
-      // A jump can clamp at the end. Keep the chosen link until the scroll position changes.
-      this.#jumpedAt = scroller.scrollTop;
-    }
-    heading.focus({ preventScroll: true });
+    jumpToMenuHeading(heading, scroller, stripDepth(strip));
+    // Keep the chosen link when a jump clamps at the end.
+    this.#jumpedAt = scroller?.scrollTop;
     this.#selectLink(strip, link);
   }
 
