@@ -301,30 +301,35 @@ export function mountDeviceApi(root: Hono, deps: DeviceApiDeps, log: Logger): vo
   // ── Who am I? (DEVICE-GUARDED) ───────────────────────────────────────────────────────────────────────
   app.get("/api/device/me", (c) =>
     run(c, log, async () => {
-      const device = await requireDevice(deps, c);
-      const { approvedProfiles, kitchenScreens } = await deps.db.withWriteLock(async () => {
-        const tx = deps.db;
-        const kitchenScreens = await VENUE_SERVICE.readDeviceKitchenScreens(tx, device.deviceId);
-        const [active, ...alternatives] = await readApprovedProfiles(tx, device.deviceId);
-        if (active === undefined) return { approvedProfiles: [], kitchenScreens };
-        // A request naming the wrong person, or nobody, is answered as if nobody were signed in, so a
-        // fresh tab beside a signed-in one still boots.
-        const signedIn = await signedInPersonOn(tx, c, device.deviceId);
-        if (signedIn.outcome !== "person")
-          return { approvedProfiles: [active, ...alternatives], kitchenScreens };
-        const admitted = await profilesAdmitting(
-          tx,
-          signedIn.personId,
-          alternatives.map((profile) => profile.id),
-        );
-        return {
-          approvedProfiles: [
-            active,
-            ...alternatives.filter((profile) => admitted.includes(profile.id)),
-          ],
-          kitchenScreens,
-        };
-      });
+      const activeDevice =
+        c.req.query("passive") === "1" ? undefined : await requireDevice(deps, c);
+      const { device, approvedProfiles, kitchenScreens } = await deps.db.withReadTransaction(
+        async (tx) => {
+          const device =
+            activeDevice ?? (await requireDeviceProof(deps, c, { passive: true, view: tx })).device;
+          const kitchenScreens = await VENUE_SERVICE.readDeviceKitchenScreens(tx, device.deviceId);
+          const [active, ...alternatives] = await readApprovedProfiles(tx, device.deviceId);
+          if (active === undefined) return { device, approvedProfiles: [], kitchenScreens };
+          // A request naming the wrong person, or nobody, is answered as if nobody were signed in, so a
+          // fresh tab beside a signed-in one still boots.
+          const signedIn = await signedInPersonOn(tx, c, device.deviceId);
+          if (signedIn.outcome !== "person")
+            return { device, approvedProfiles: [active, ...alternatives], kitchenScreens };
+          const admitted = await profilesAdmitting(
+            tx,
+            signedIn.personId,
+            alternatives.map((profile) => profile.id),
+          );
+          return {
+            device,
+            approvedProfiles: [
+              active,
+              ...alternatives.filter((profile) => admitted.includes(profile.id)),
+            ],
+            kitchenScreens,
+          };
+        },
+      );
       // Non-secret config only: the reader's credentials never ride this response.
       return c.json({
         deviceId: device.deviceId,

@@ -1,9 +1,7 @@
 import { LitElement, css, html } from "lit";
 import { customElement, property } from "lit/decorators.js";
-import { TickingClock } from "@waitron/ui";
 import { firstReadNotice } from "./widgets/first-read-notice.js";
 import { t } from "./i18n/t.js";
-import type { TillApi } from "./api/client.js";
 import type { KitchenScreenKind, ResolvedKitchenScreen } from "./api/device-session-api.js";
 
 /** What a kitchen display shows in place of a queue. */
@@ -85,58 +83,18 @@ export const unavailableStyles = css`
   }
 `;
 
-const REFRESH_MS = 15_000;
-
 @customElement("till-kitchen-screen-notice")
 export class TillKitchenScreenNotice extends LitElement {
-  @property({ attribute: false }) api?: Pick<TillApi, "getDeviceIdentity">;
   @property({ attribute: false }) notice: KitchenScreenNotice = { kind: "none" };
-
-  #request = 0;
-  #applied = 0;
-  /** Reads numbered up to here were sent before the last event, which answered them. */
-  #answered = 0;
-
-  constructor() {
-    super();
-    new TickingClock(this, REFRESH_MS, undefined, { onTick: () => void this.#check() });
-  }
 
   /** Light DOM: the card host styles the notice. */
   protected override createRenderRoot(): HTMLElement {
     return this;
   }
 
-  async #check(): Promise<void> {
-    if (this.api === undefined) return;
-    const request = ++this.#request;
-    let changed: boolean;
-    try {
-      const screen = kitchenDisplayScreen((await this.api.getDeviceIdentity()).kitchenScreens);
-      changed = screen.kind !== "notice" || !sameNotice(screen.notice, this.notice);
-    } catch (error) {
-      if ((error as { code?: string } | null)?.code === "device.unauthorized")
-        this.#answer(request, "device-unauthorized");
-      return;
-    }
-    this.#answer(request, changed ? "kitchen-screen-changed" : undefined);
-  }
-
-  #answer(request: number, event?: "kitchen-screen-changed" | "device-unauthorized"): void {
-    if (request <= this.#answered || !this.isConnected || request < this.#applied) return;
-    this.#applied = request;
-    if (event === undefined) return;
-    this.#answered = this.#request;
-    this.dispatchEvent(new CustomEvent(event, { bubbles: true, composed: true }));
-  }
-
   override render() {
     return html`<p class="kitchen-screen-message">${kitchenScreenNoticeText(this.notice)}</p>`;
   }
-}
-
-function sameNotice(a: KitchenScreenNotice, b: KitchenScreenNotice): boolean {
-  return a.kind === b.kind && (a.kind === "none" || a.screen === (b as typeof a).screen);
 }
 
 declare global {

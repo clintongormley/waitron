@@ -1,3 +1,4 @@
+import { readDuringWrite } from "./testing/read-during-write.js";
 import { insertA4Printer } from "@waitron/db/testing/printers.js";
 import { builtInRoleForTest } from "@waitron/identity/test/person-rows.js";
 import { personStaffRoles, staffRoles, persons } from "@waitron/db";
@@ -1695,6 +1696,47 @@ describe("Device API — the device-guarded routes", () => {
       }
     });
   });
+
+  it.each([null, new Date().toISOString()])(
+    "reads the kitchen profile during a sale with last sighting %s",
+    async (lastSeenAt) => {
+      const venue = await setupVenue(suite.db);
+      const app = mountApp(venue.cfg);
+      const { jar, deviceId, profileId } = await enrolStationScreen(app, venue, [
+        venue.defaultStationId,
+      ]);
+      await suite.db.update(devices).set({ lastSeenAt }).where(eq(devices.id, deviceId));
+      const me = await readDuringWrite(
+        suite.db,
+        () => undefined,
+        () => send(app, "GET", "/api/device/me?passive=1", { cookie: jar }),
+      );
+      expect(await me.json()).toMatchObject({ profileId, kitchenScreens: [{ kind: "station" }] });
+    },
+  );
+
+  it.each(["me", "station-screen"])(
+    "records a due sighting on an ordinary %s read",
+    async (route) => {
+      const venue = await setupVenue(suite.db);
+      const app = mountApp(venue.cfg);
+      const { jar, deviceId } = await enrolStationScreen(app, venue, [venue.defaultStationId]);
+      await suite.db.update(devices).set({ lastSeenAt: null }).where(eq(devices.id, deviceId));
+      const seen = async () =>
+        (
+          await suite.db
+            .select({ at: devices.lastSeenAt })
+            .from(devices)
+            .where(eq(devices.id, deviceId))
+        )[0]!.at;
+      expect((await send(app, "GET", "/api/device/me?passive=1", { cookie: jar })).status).toBe(
+        200,
+      );
+      expect(await seen()).toBeNull();
+      expect((await send(app, "GET", "/api/device/" + route, { cookie: jar })).status).toBe(200);
+      expect(await seen()).toEqual(expect.any(String));
+    },
+  );
 
   it("a station screen a narrowing took answers device.unauthorized, and the device's identity says which", async () => {
     const venue = await setupVenue(suite.db);

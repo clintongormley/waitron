@@ -713,7 +713,7 @@ export class TillApp extends LitElement {
     this.#menuPoll.stop();
     this.#equipmentFlow.stopPoll();
     this.#equipmentFlow.stopPinScreenPoll();
-    this.kitchenScreens.poll.stop();
+    this.kitchenScreens.stop();
     this.#stopSignInRead();
     this.#tableOpener.stopOpeningMenuRead();
     this.#floorRead.reset();
@@ -1886,6 +1886,9 @@ export class TillApp extends LitElement {
     dropSplitRefusalForLanguage: (asked) => this.#tableSplit.dropSplitRefusalForLanguage(asked),
   });
   private readonly kitchenScreens = new TillKitchenScreens({
+    app: this,
+    changed: () => void this.#boot(true),
+    revoked: () => void this.#onDeviceUnauthorized(),
     ...this.#deviceHost,
     requestUpdate: () => this.requestUpdate(),
     loadLocales: this.#languages.loadLocales,
@@ -2723,7 +2726,7 @@ export class TillApp extends LitElement {
     this.#transfers.stop();
     this.#battery?.stop();
     this.#equipmentFlow.stopPinScreenPoll();
-    this.kitchenScreens.poll.stop();
+    this.kitchenScreens.stop();
     const bootGeneration = ++this.#bootGeneration;
     this.#refusedPerson = undefined;
     this.#setupRead = undefined;
@@ -2793,10 +2796,9 @@ export class TillApp extends LitElement {
       const presentation = presentationOf(identity.formFactor, this.smallScreen ?? false);
       this.handheldMode = presentation === "phone-portrait";
       if (kind === "kds_station") {
-        await this.kitchenScreens.readKitchenScreen(identity.kitchenScreens, overtaken);
+        await this.kitchenScreens.readKitchenScreen(identity, overtaken);
         if (overtaken()) return;
         this.deviceMode = true;
-        this.kitchenScreens.poll.start();
         if (this.#languages.preLoginChoice === undefined) this.#languages.showPreLogin();
         this.#setScreen("station");
         this.#navigation.onHistory();
@@ -3045,7 +3047,7 @@ export class TillApp extends LitElement {
     this.#menuPoll.start();
     void this.#readIdentity();
     this.#equipmentFlow.stopPinScreenPoll();
-    this.kitchenScreens.poll.stop();
+    this.kitchenScreens.stop();
     this.#equipmentFlow.startPoll();
     void this.#equipmentFlow.readEquipment().then(() => {
       if (replaced()) return;

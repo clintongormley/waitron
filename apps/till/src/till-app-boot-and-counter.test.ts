@@ -826,6 +826,126 @@ describe("till-app session activity", () => {
 
     const readyBoard = { board: passBoard({ inProgress: [passOrder] }), stations: [], zones: null };
 
+    describe("idle kitchen profile checks", () => {
+      async function start(screens: ResolvedKitchenScreen[]) {
+        vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
+        onTestFinished(() => {
+          vi.useRealTimers();
+        });
+        const initial = { ...identity("pass"), kitchenScreens: screens };
+        const getDeviceIdentity = vi.fn().mockResolvedValue(initial);
+        const getDevicePassBoard = vi.fn().mockResolvedValue(readyBoard);
+        const getDeviceStationScreen = vi.fn().mockResolvedValue(stationBoard);
+        const { el } = await mountApp({
+          getTill: vi.fn().mockResolvedValue({
+            ...till,
+            formFactor: "kds",
+            capabilities: ["prepare-orders", "run-the-pass"],
+          }),
+          getDeviceIdentity,
+          getDevicePassBoard,
+          getDeviceStationScreen,
+        });
+        await flush(el);
+        const tick = async (ms = 3000) => {
+          await vi.advanceTimersByTimeAsync(ms);
+          await flush(el);
+        };
+        return { el, tick, getDeviceIdentity, getDevicePassBoard, getDeviceStationScreen, initial };
+      }
+
+      it.each(["pass", "unavailable", "empty"] as const)(
+        "switches once from %s at three seconds",
+        async (from) => {
+          const { el, tick, getDeviceIdentity, getDeviceStationScreen } = await start(
+            from === "empty" ? [] : [kitchenScreen("pass", from === "pass")],
+          );
+          await tick(2999);
+          expect(getDeviceIdentity).toHaveBeenCalledTimes(1);
+          getDeviceIdentity.mockResolvedValue(identity("station"));
+          await tick(1);
+          expect(getDeviceIdentity.mock.calls[1]?.[0]).toMatchObject({ passive: true });
+          expect(el.shadowRoot!.querySelector("till-station-screen")).not.toBeNull();
+          await tick();
+          expect(getDeviceStationScreen).toHaveBeenCalledTimes(1);
+        },
+      );
+
+      it("ignores slot order and older changes but picks up a zone edit on the same profile", async () => {
+        const a = { id: "a", name: "A", available: true };
+        const b = { ...a, id: "b" };
+        const screen = { ...kitchenScreen("pass"), stations: [a, b] };
+        const { tick, getDeviceIdentity, getDevicePassBoard, initial } = await start([screen]);
+        const late = deferred<unknown>();
+        getDeviceIdentity
+          .mockReturnValueOnce(late.promise)
+          .mockResolvedValue({ ...initial, kitchenScreens: [{ ...screen, stations: [b, a] }] });
+        await tick(6000);
+        late.resolve(identity("station"));
+        await tick();
+        expect(getDeviceIdentity).toHaveBeenCalledTimes(4);
+        expect(getDevicePassBoard).toHaveBeenCalledTimes(1);
+        getDeviceIdentity.mockResolvedValue({
+          ...initial,
+          kitchenScreens: [{ ...screen, zones: [a] }],
+        });
+        await tick();
+        expect(getDevicePassBoard).toHaveBeenCalledTimes(2);
+      });
+
+      it("keeps the normal station refresh and aborts the profile check on disconnect", async () => {
+        const { el, tick, getDeviceIdentity, getDeviceStationScreen } = await start([
+          kitchenScreen("station"),
+        ]);
+        await tick(14999);
+        expect(getDeviceStationScreen).toHaveBeenCalledTimes(1);
+        await tick(1);
+        expect(getDeviceStationScreen).toHaveBeenCalledTimes(2);
+        const late = deferred<unknown>();
+        getDeviceIdentity.mockReturnValueOnce(late.promise);
+        await tick();
+        const signal = getDeviceIdentity.mock.calls.at(-1)![0].signal;
+        const count = getDeviceIdentity.mock.calls.length;
+        el.remove();
+        expect(signal.aborted).toBe(true);
+        late.resolve(identity("pass"));
+        await tick();
+        expect(getDeviceIdentity).toHaveBeenCalledTimes(count);
+      });
+
+      it.each([true, false])(
+        "answers overlapping notice checks once (revoked %s) after a transient failure",
+        async (revoked) => {
+          const { el, tick, getDeviceIdentity } = await start([kitchenScreen("pass", false)]);
+          const first = deferred<unknown>();
+          const second = deferred<unknown>();
+          const refusal = { code: "device.unauthorized" };
+          const changed = {
+            ...identity("station"),
+            kitchenScreens: [kitchenScreen("station", false)],
+          };
+          getDeviceIdentity
+            .mockRejectedValueOnce({ code: "server.internal" })
+            .mockReturnValueOnce(first.promise)
+            .mockReturnValueOnce(second.promise);
+          if (revoked) getDeviceIdentity.mockRejectedValue(refusal);
+          else getDeviceIdentity.mockResolvedValue(changed);
+          await tick(9000);
+          expect(getDeviceIdentity).toHaveBeenCalledTimes(4);
+          if (revoked) first.reject(refusal);
+          else first.resolve(changed);
+          await flush(el);
+          if (revoked) second.reject(refusal);
+          else second.resolve(changed);
+          await flush(el);
+          expect(getDeviceIdentity).toHaveBeenCalledTimes(5);
+          expect(
+            el.shadowRoot!.querySelector(revoked ? "till-enrol-screen" : ".kitchen-screen-message"),
+          ).not.toBeNull();
+        },
+      );
+    });
+
     async function pressReady(
       locale: string,
       now: KitchenScreenKind,
@@ -944,7 +1064,8 @@ describe("till-app session activity", () => {
       expect(el.shadowRoot!.querySelector("till-pass-screen")?.inert).toBe(false);
     });
 
-    it.each([false, true])("waits for all-Watch then reloads with control %s", async (control) => {
+    it.each([false, true, "profile"])("reloads all-Watch (%s)", async (mode) => {
+      const control = !!mode;
       vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
       onTestFinished(() => void vi.useRealTimers());
       const watch = deferred<typeof readyBoard>();
@@ -953,7 +1074,7 @@ describe("till-app session activity", () => {
       const monitor = vi.fn().mockReturnValue(watch.promise);
       const display = { ...till, locale: "en-GB", formFactor: "kds", capabilities: [] };
       const pass = { ...display, capabilities: ["prepare-orders", "run-the-pass"] };
-      const { el, grid } = await pressReady("en-GB", "station", {
+      const { el, grid, getDeviceIdentity } = await pressReady("en-GB", "station", {
         getTill: vi.fn().mockResolvedValueOnce(pass).mockResolvedValue(display),
         getDeviceStationScreen: read,
         getDeviceStationWatchBoard: monitor,
@@ -972,7 +1093,10 @@ describe("till-app session activity", () => {
       read.mockClear().mockReturnValue(next.promise);
       monitor.mockReturnValue(reload.promise);
       if (control) api.getTill = vi.fn().mockResolvedValue(pass);
-      emit(station, "kitchen-screen-changed");
+      if (mode === "profile") {
+        getDeviceIdentity.mockResolvedValue({ ...identity("station"), profileId: "control" });
+        await vi.advanceTimersByTimeAsync(3000);
+      } else emit(station, "kitchen-screen-changed");
       await flush(el);
       expect(strip()).toBe(control ? "Switching to Station…" : undefined);
       await vi.advanceTimersByTimeAsync(15_000);
@@ -1240,6 +1364,8 @@ describe("till-app session activity", () => {
     const grid = (el: TillApp) => el.shadowRoot!;
 
     it("reads the identity again and shows the line instead of the join screen", async () => {
+      vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
+      onTestFinished(() => void vi.useRealTimers());
       setLocale("en-GB");
       const getDeviceIdentity = vi
         .fn()
@@ -1254,6 +1380,11 @@ describe("till-app session activity", () => {
       expect(grid(el)!.querySelector(".kitchen-screen-message")?.textContent?.trim()).toBe(
         "This screen is no longer available: Pass",
       );
+      getDeviceIdentity.mockResolvedValue(passIdentity());
+      getDevicePassBoard.mockResolvedValue({ board: passBoard(), stations: [], zones: null });
+      await vi.advanceTimersByTimeAsync(3000);
+      await flush(el);
+      expect(grid(el).querySelector("till-pass-screen")).not.toBeNull();
     });
 
     it("opens the screen the identity now names", async () => {

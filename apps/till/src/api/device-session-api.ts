@@ -468,8 +468,13 @@ export class DeviceSessionApi extends MenuApi {
    * This enrolled device's OWN identity → `GET /api/device/me`. A missing, rejected or revoked cookie
    * rejects `device.unauthorized` (401) — the signal that this browser is not an enrolled device.
    */
-  getDeviceIdentity(options: ReadOptions = {}): Promise<DeviceIdentity> {
-    return this.#request<DeviceIdentity>("/api/device/me", "GET", undefined, options.signal);
+  getDeviceIdentity(options: ReadOptions & { passive?: boolean } = {}): Promise<DeviceIdentity> {
+    return this.#request<DeviceIdentity>(
+      options.passive ? "/api/device/me?passive=1" : "/api/device/me",
+      "GET",
+      undefined,
+      options.signal,
+    );
   }
   /**
    * Switch the session's device to another approved profile → `POST /api/device/active-profile`. The

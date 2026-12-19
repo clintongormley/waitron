@@ -4,10 +4,15 @@ import { readSetting, writeSetting } from "../state/local-storage.js";
 import type { BoardSize } from "../widgets/kitchen-device-header.js";
 import { createRef, ref } from "lit/directives/ref.js";
 import { keyed } from "lit/directives/keyed.js";
-import { followVenueTheme } from "@waitron/ui";
+import { followVenueTheme, TickingClock } from "@waitron/ui";
 import type { TillApi } from "../api/client.js";
 import type { DevicePassBoard, DeviceStationScreen } from "../api/kitchen-api.js";
-import type { KitchenScreenKind, ResolvedKitchenScreen } from "../api/device-session-api.js";
+import type {
+  DeviceIdentity,
+  ScreenSlot,
+  KitchenScreenKind,
+  ResolvedKitchenScreen,
+} from "../api/device-session-api.js";
 import type { TillLiveConnection } from "../api/live-connection.js";
 import type { CapabilityFlag } from "../layout.js";
 import { MenuStatePoll } from "../state/menu-state-poll.js";
@@ -17,7 +22,27 @@ import {
   kitchenSwitchText,
 } from "../kitchen-screen-notice.js";
 
+function boardKey(identity: DeviceIdentity) {
+  const screen = identity.kitchenScreens[0];
+  const slots = (rows: ScreenSlot[] | null) =>
+    rows
+      ?.map(({ id, name, available }) => [id, name, available] as const)
+      .sort(([a], [b]) => a.localeCompare(b));
+  return JSON.stringify([
+    identity.formFactor,
+    identity.profileId,
+    screen?.kind,
+    screen?.available,
+    screen?.showNonPassStations,
+    screen && slots(screen.stations),
+    screen && slots(screen.zones),
+  ]);
+}
+
 interface KitchenHost {
+  app: import("lit").ReactiveControllerHost;
+  changed(): void;
+  revoked(): void;
   api(): TillApi;
   live(): TillLiveConnection | undefined;
   deviceId(): string | undefined;
@@ -37,7 +62,51 @@ interface KitchenHost {
   requestUpdate(): void;
 }
 export class TillKitchenScreens {
-  constructor(private readonly host: KitchenHost) {}
+  readonly #clock: TickingClock;
+  #checks?: AbortController;
+
+  constructor(private readonly host: KitchenHost) {
+    this.#clock = new TickingClock(host.app, 3000, undefined, {
+      startOnConnect: false,
+      onTick: () => void this.#check(),
+    });
+  }
+
+  #key = "";
+  #request = 0;
+  #applied = 0;
+  #start(identity: DeviceIdentity) {
+    this.#key = boardKey(identity);
+    this.#checks = new AbortController();
+    this.#clock.start();
+    this.#poll.start();
+  }
+
+  stop() {
+    this.#checks?.abort();
+    this.#clock.stop();
+    this.#poll.stop();
+  }
+
+  async #check() {
+    const { signal } = this.#checks!;
+    const request = ++this.#request;
+    let identity: DeviceIdentity;
+    try {
+      identity = await this.host.api().getDeviceIdentity({ signal, passive: true });
+    } catch (error) {
+      if (
+        !signal.aborted &&
+        request > this.#applied &&
+        (error as { code?: string } | null)?.code === "device.unauthorized"
+      )
+        this.host.revoked();
+      return;
+    }
+    if (signal.aborted || request < this.#applied) return;
+    this.#applied = request;
+    if (boardKey(identity) !== this.#key) this.host.changed();
+  }
   #initialDeviceStation?: DeviceStationScreen;
   get initialDeviceStation() {
     return this.#initialDeviceStation;
@@ -97,7 +166,7 @@ export class TillKitchenScreens {
     this.keepBoard(false);
   }
   /** A kitchen screen in device mode reads no zone; only its tick runs, to follow the setup. */
-  readonly poll = new MenuStatePoll({
+  readonly #poll = new MenuStatePoll({
     live: () => this.host.live(),
     onTick: async (signal) => {
       const hash = this.host.themeHash();
@@ -107,7 +176,7 @@ export class TillKitchenScreens {
           !signal.aborted &&
           (error as { code?: string } | undefined)?.code === "device.unauthorized"
         )
-          this.poll.stop();
+          this.#poll.stop();
       });
     },
     read: (zoneId, signal) => this.host.api().menuState(zoneId, { signal }),
@@ -127,19 +196,20 @@ export class TillKitchenScreens {
     this.host.requestUpdate();
   }
 
-  async readKitchenScreen(screens: readonly ResolvedKitchenScreen[], overtaken: () => boolean) {
+  async readKitchenScreen(identity: DeviceIdentity, overtaken: () => boolean) {
     let show: () => void;
     try {
-      show = await this.#readBoard(screens, overtaken);
+      show = await this.#readBoard(identity.kitchenScreens, overtaken);
     } catch (error) {
       if ((error as { code?: string } | null)?.code !== "device.unauthorized") throw error;
-      const again = await this.host.api().getDeviceIdentity();
+      identity = await this.host.api().getDeviceIdentity();
       if (overtaken()) return;
-      show = await this.#readBoard(again.kitchenScreens, overtaken);
+      show = await this.#readBoard(identity.kitchenScreens, overtaken);
     }
     if (overtaken()) return;
     this.reset();
     show();
+    this.#start(identity);
   }
 
   async #readBoard(
@@ -200,7 +270,6 @@ export class TillKitchenScreens {
       return html`<till-kitchen-screen-notice
         class="kitchen-screen"
         role="status"
-        .api=${this.host.api()}
         .notice=${this.kitchenScreenNotice}
       ></till-kitchen-screen-notice>`;
     const id = this.host.deviceId();
