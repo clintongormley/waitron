@@ -1033,7 +1033,18 @@ file alone is in `docs/superpowers/specs/`.
   failed read, and after a profile failed to open it opens that profile. When the list's own read
   fails, the table's panel speaks instead and the page's panel is not drawn. A profile that no
   longer exists, or that this person may not open, is the floating red box (Refusal line), not
-  this panel. Card readers shows one panel under its heading, above the search, when the card
+  this panel. In Devices' Add a device window, while the pairing status (the address and QR code)
+  loads, grey shapes stand where it will be: a square the size of the QR code beside two text bars,
+  under it on a phone. No "Waiting for devices…" line shows until the address arrives, nor while
+  a read has failed, and devices already asking to pair still show. A failed read of the pairing
+  status or of the devices asking to pair shows the shared panel at the top of the window, under
+  its heading ("The pairing status could not be loaded.", "The numbers could not be loaded." or
+  "Can't reach the box."). Its Try again repeats only that read and never starts pairing again. In
+  a device's Edit window, a failed read of the card readers shows the panel at the top of the
+  window, above Name, as wide as the fields ("Card readers could not be loaded.", as on Card
+  readers). The rest of the form stays usable, and Try again repeats only the reader reads and
+  never saves. After a successful Try again, focus moves to the window's heading (A1799, #6448;
+  cleared by the watcher, 18 Dec 2026 05:19 and 19 Dec 2026 19:02; not an owner decision). Card readers shows one panel under its heading, above the search, when the card
   providers, the readers' tills or the other card machines cannot reach the box; its Try again
   repeats only the failed reads. When the providers' or the tills' read fails for another reason,
   its own panel sits in the same place and names it ("Card providers could not be loaded.", "The
