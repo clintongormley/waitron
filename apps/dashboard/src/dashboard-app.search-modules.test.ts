@@ -530,7 +530,7 @@ it.each(["light", "dark"] as const)(
   },
 );
 
-it.each(["sidebar", "Back", "Back within Calendar"])(
+it.each(["sidebar", "Back", "Back within Calendar", "loss of edit rights"])(
   "the real shell protects the Calendar season draft on %s",
   async (way) => {
     const { el } = await mount({ path: "/periods" });
@@ -552,6 +552,15 @@ it.each(["sidebar", "Back", "Back within Calendar"])(
     await input.updateComplete;
     await userEvent.fill(input.shadowRoot!.querySelector("input")!, "Late spring");
     await expect.poll(() => leaveCoordinatorFor(el)!.isDirty()).toBe(true);
+    if (way === "loss of edit rights") {
+      calendar(el).readOnly = true;
+      await expect.poll(() => location.pathname).toBe(calendarPath);
+      expect(editor()).toBeFalsy();
+      expect(leaveCoordinatorFor(el)!.isDirty()).toBe(false);
+      history.back();
+      await expect.poll(() => location.pathname).toBe("/periods");
+      return;
+    }
     const leave = () => {
       if (way !== "sidebar") history.back();
       else el.shadowRoot!.querySelector<HTMLElement>("[data-test=nav-periods]")!.click();

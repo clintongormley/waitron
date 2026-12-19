@@ -273,7 +273,6 @@ export class OpeningHoursScreen extends LitElement {
   private restoreSeasonEdit() {
     if (!this.model || this.moduleView || this.overlaid() || this.seasonDialog) return;
     this.seasonDialog = this.seasonEdit.restore(this.model, this.readOnly, (message) => {
-      this.followUrl();
       this.seasonActionError = message;
     });
   }
@@ -286,24 +285,16 @@ export class OpeningHoursScreen extends LitElement {
       this.navigations++;
     }
     if (this.url.read("dashboard") !== "opening-hours") return;
-    const requestedView = this.url.read("view");
+    const view = this.url.read("view");
     if (
       current.searchParams.has("station") &&
-      (requestedView === "year" ||
-        requestedView === "month" ||
-        requestedView === "week" ||
-        this.calendarView(requestedView))
+      (view === "year" || view === "month" || view === "week" || this.calendarView(view))
     ) {
       this.replaceAddress(this.calendarUrl(current.pathname));
       return;
     }
-    const contentPath = this.calendarView(requestedView)
-      ? current.pathname
-      : calendarPath(current.pathname);
-    if (
-      contentPath !== current.pathname &&
-      (requestedView === "season" || requestedView === "special-day")
-    ) {
+    const contentPath = this.calendarView(view) ? current.pathname : calendarPath(current.pathname);
+    if (contentPath !== current.pathname && (view === "season" || view === "special-day")) {
       current.pathname = contentPath;
       this.replaceAddress(current);
       return;
@@ -311,7 +302,6 @@ export class OpeningHoursScreen extends LitElement {
     const contentKey = contentPath + current.search + current.hash;
     if (contentKey === this.contentKey) return this.restoreSeasonEdit();
     this.contentKey = contentKey;
-    const view = requestedView;
     if (this.calendarView(view)) {
       this.painter = undefined;
       this.special = undefined;
@@ -664,9 +654,14 @@ export class OpeningHoursScreen extends LitElement {
     if (this.weekFocus) void this.focusPendingWeekDay();
   }
   protected override willUpdate(changed: PropertyValues<this>) {
-    if (changed.has("readOnly") && this.readOnly && this.seasonDialog) {
-      this.seasonDialog = undefined;
-      this.restoreSeasonEdit();
+    if (changed.has("readOnly")) {
+      if (this.readOnly && this.seasonDialog) {
+        const dialog = this.seasonDialog;
+        this.seasonDialog = undefined;
+        if ("edit" in dialog && dialog.edit)
+          void this.updateComplete.then(() => this.seasonEdit.close(dialog.edit));
+      } else if (!this.readOnly && this.seasonActionError === t("season.edit_not_allowed"))
+        this.seasonActionError = "";
     }
     // A new list without the shown view returns to Opening hours, replacing the address naming it.
     if (changed.has("calendar") && this.moduleView && !this.calendarView(this.moduleView.id)) {

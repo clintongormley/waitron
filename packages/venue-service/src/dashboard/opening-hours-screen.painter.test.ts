@@ -407,8 +407,26 @@ describe("links into the painter", () => {
       expect(location.pathname).toBe(monthOrigin);
       expect(editorOf(el)).toBeNull();
       expect(drawnView(el)).toBe("month");
+      if (readOnly) {
+        el.readOnly = false;
+        await el.updateComplete;
+        expect(el.shadowRoot!.querySelector("wt-banner")).toBeNull();
+      }
     },
   );
+
+  it("keeps a trailing slash out of the next Edit link", async () => {
+    history.replaceState(null, "", "/opening-hours/view/year/year/2027/edit-season/spring/");
+    history.pushState(null, "", monthOrigin);
+    const el = await mount(monthOrigin);
+    history.back();
+    await expect.poll(() => drawnView(el)).toBe("year");
+    expect(editorOf(el)?.seasonId).toBe("spring");
+    const winter = (await chips(el)).shadowRoot!.querySelector<HTMLAnchorElement>(
+      "[data-season=winter] a[data-test=season-edit]",
+    );
+    expect(winter?.pathname).toBe("/opening-hours/view/year/year/2027/edit-season/winter");
+  });
 
   it("opens on plain Calendar and closes when editing rights are lost", async () => {
     const el = await mount("/opening-hours/edit-season/spring");
@@ -422,12 +440,17 @@ describe("links into the painter", () => {
     const origin = "/opening-hours/view/season/season/winter/department/d1";
     const el = await mount(origin + "/edit-season/spring");
     expect((await shownPainter(el)).seasonId).toBe("winter");
+    const link = (await chips(el)).shadowRoot!.querySelector<HTMLAnchorElement>(
+      "[data-season=spring] a[data-test=season-edit]",
+    );
+    expect(link?.pathname).toBe("/opening-hours/view/year/edit-season/spring");
     expect(location.pathname).toBe(origin);
     expect(editorOf(el)).toBeNull();
   });
 
   it("pushes Spring’s Edit address once and returns to Year after saving", async () => {
     const pushed = pushedPaths();
+    const back = vi.spyOn(history, "back");
     const writes: unknown[] = [];
     const el = await mount("/opening-hours/view/year/year/2027", undefined, writes);
     const refreshed = vi.spyOn(el.api, "rereadWatches");
@@ -457,6 +480,7 @@ describe("links into the painter", () => {
     );
     await expect.poll(() => el.shadowRoot!.querySelector("seasons-window")).toBeNull();
     expect(refreshed).toHaveBeenCalledOnce();
+    expect(back).toHaveBeenCalledOnce();
     expect(writes).toEqual([
       [
         "/management-api/venue-service/seasons",

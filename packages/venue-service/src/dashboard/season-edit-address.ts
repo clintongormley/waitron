@@ -5,7 +5,7 @@ import { hoursPath } from "./opening-hours-paths.js";
 import { t } from "./strings.js";
 
 export function calendarPath(pathname: string) {
-  const parts = pathname.split("/");
+  const parts = pathname.replace(/\/$/, "").split("/");
   for (let i = parts.length - 2; i >= 2; i -= 2) {
     if (parts[i] === "edit-season") parts.splice(i, 2);
   }
