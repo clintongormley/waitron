@@ -1,6 +1,7 @@
 import { and, desc, eq, inArray, lt, ne, or, sql, type SQL } from "drizzle-orm";
 import {
   adjustments,
+  removedLine,
   workingOrderLines,
   workingOrders,
   type AdjustmentStage,
@@ -443,8 +444,8 @@ async function namesOf(tx: Transaction, ids: Set<string>): Promise<Map<string, s
 
 /**
  * The sales credited to each person (null: to nobody) on the bills opened in the range, abandoned
- * bills aside (their lines were never sold): each line at its first price times its number of
- * priced portions, rounded to the cent half away from zero, then summed. Physical quantity and
+ * bills (their lines were never sold) and lines taken off a reopened bill (`removedLine`) aside:
+ * each line at its first price times its number of priced portions, rounded to the cent half away from zero, then summed. Physical quantity and
  * price quantity use the same thousandths scale; integer division truncates toward zero.
  */
 async function readCreditedSales(
@@ -461,7 +462,13 @@ async function readCreditedSales(
     })
     .from(workingOrderLines)
     .innerJoin(workingOrders, eq(workingOrders.id, workingOrderLines.workingOrderId))
-    .where(and(window, ne(workingOrders.status, "abandoned")))
+    .where(
+      and(
+        window,
+        ne(workingOrders.status, "abandoned"),
+        sql`not ${removedLine(workingOrderLines.id)}`,
+      ),
+    )
     .groupBy(workingOrderLines.creditedTo);
   return rows.map((row) => ({ creditedTo: row.creditedTo, sales: rawCentsToDecimal(row.cents) }));
 }
