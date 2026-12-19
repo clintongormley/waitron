@@ -145,6 +145,7 @@ export function floorOverview(
                     ? { detail: parkedDetail(o, now) }
                     : {
                         unpaid: true,
+                        unsent: o.counts.unsent,
                         preparationTiming: ready ? undefined : o.preparationTiming,
                         minutesSince: ready ? (o.readyAt ?? o.sentAt) : o.sentAt,
                       }),

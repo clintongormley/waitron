@@ -1287,6 +1287,7 @@ async function sentWaitingOrder(
   entry?: "waiting" | "new" | "ready" | "moved" | "ready-printed" | "preparing",
   smallScreen = false,
   keepsSetMenu = false,
+  additions?: { saved: boolean },
 ) {
   let id = "placed-order";
   const split = () => paid() === "items" || paid() === "pending";
@@ -1352,6 +1353,10 @@ async function sentWaitingOrder(
             : {}),
         }),
       ];
+    if (now === "no" && additions?.saved)
+      return [
+        row({ total: "40.00", counts: { ordered: 3, unsent: 1, held: 0, waiting: 2, ready: 0 } }),
+      ];
     if (now === "no") return entry === "moved" ? [] : [row({})];
     return [
       row({ total: "5.00", counts: { ordered: 1, unsent: 0, held: 0, waiting: 1, ready: 0 } }),
@@ -1415,6 +1420,7 @@ async function sentWaitingOrder(
       id,
       orderNumber: 7,
       revision: split() ? 1 : 0,
+      canAddRound: !!additions,
       setMenus: keepsSetMenu ? setMenus : undefined,
       label: null,
       expectedEdit: null,
@@ -1426,15 +1432,33 @@ async function sentWaitingOrder(
       ).concat([
         {
           workingOrderLineId: "dish-2",
-          menuItemId: entry === "new" ? beerProduct.menuItemId : product.menuItemId,
+          menuItemId: entry === "new" || additions ? beerProduct.menuItemId : product.menuItemId,
           quantity: "1.000",
-          product: entry === "new" ? beerProduct : product,
+          product: entry === "new" || additions ? beerProduct : product,
         },
+        ...(additions?.saved
+          ? [
+              {
+                workingOrderLineId: "extra",
+                menuItemId: beerProduct.menuItemId,
+                quantity: "1",
+                product: beerProduct,
+              },
+            ]
+          : []),
       ]),
     })),
     getTabLines: vi.fn(async (): Promise<TabLines> => ({
       revision: split() ? 1 : 0,
-      lines: split() ? remaining : [lunch, ...remaining],
+      lines: split()
+        ? remaining
+        : [
+            lunch,
+            ...remaining,
+            ...(additions?.saved
+              ? [{ ...beer, id: "extra", lineNo: 3, sentAt: null, firedAt: null, state: null }]
+              : []),
+          ],
       receiptTradingName: null,
     })),
     getBillBalance: vi.fn(async () =>
@@ -1465,6 +1489,13 @@ async function sentWaitingOrder(
     await userEvent.click(overview.shadowRoot!.querySelector<HTMLElement>(".new-order wt-button")!);
     counter.store.addProduct(product, "1");
     counter.store.addProduct(beerProduct, "1");
+  } else if (additions && ready) {
+    emit(counter, "pay-waiting-order", {
+      id,
+      openOnly: true,
+      ready: true,
+      serviceMode: "ticket_then_pay",
+    });
   } else if (entry === "preparing") {
     await page.getByRole("button", { name: /^No\. 7.*not paid$/i }).click();
   } else if (ready) {
@@ -1472,7 +1503,7 @@ async function sentWaitingOrder(
   } else emit(counter, "pay-waiting-order", { id });
   await flush(el, 6);
   counter = el.shadowRoot!.querySelector<TillCounterScreen>("till-counter-screen")!;
-  if (entry === "ready-printed") return { el, api };
+  if (additions || entry === "ready-printed") return { el, api };
   if (entry !== "moved") {
     const tender = counter.shadowRoot!.querySelector("till-tender-pay")!;
     await tender.updateComplete;
@@ -1980,6 +2011,123 @@ it("Items shows no receipt warning on a sent Counter order with no receipt", asy
   expect(inDialog(el, "[data-pay-own-bill]")).toBeNull();
 });
 
+it("keeps a sent order read-only when the dish list belongs to a different revision", async () => {
+  const { el } = await sentWaitingOrder(
+    () => "no",
+    {
+      getTill: vi
+        .fn()
+        .mockResolvedValue({ ...till, capabilities: [...till.capabilities, "take-orders"] }),
+      getTabLines: vi.fn().mockResolvedValue({ revision: 9, lines: [line({ id: "dish-1" })] }),
+    },
+    "ready",
+    false,
+    false,
+    { saved: true },
+  );
+  const screen = el.shadowRoot!.querySelector("till-counter-screen")!;
+  expect(screen.store.id).toBe("placed-order");
+  expect(screen.roundNumber).toBeUndefined();
+  expect(screen.shadowRoot!.querySelector("till-menu-browser")?.locked).toBe(true);
+});
+
+it.each(["ready", "preparing", "returning"] as const)(
+  "keeps additions when leaving %s",
+  async (entry) => {
+    const additions = { saved: false };
+    const sendCounterRound = vi.fn(async (id: string, request: { saveOnly: boolean }) => {
+      additions.saved = request.saveOnly;
+      return {
+        id,
+        status: "placed",
+        revision: 1,
+        invoice: undefined as ReturnType<typeof invoiceOf> | undefined,
+      };
+    });
+    const { el, api } = await sentWaitingOrder(
+      () => "no",
+      {
+        getTill: vi
+          .fn()
+          .mockResolvedValue({ ...till, capabilities: [...till.capabilities, "take-orders"] }),
+        sendCounterRound,
+      },
+      entry === "returning" ? "preparing" : entry,
+      false,
+      false,
+      additions,
+    );
+    const screen = () => el.shadowRoot!.querySelector("till-counter-screen")!;
+    const foot = (key: string) =>
+      screen()
+        .shadowRoot!.querySelector("till-tender-pay")!
+        .shadowRoot!.querySelector<HTMLElementTagNameMap["wt-button"]>(`[data-foot="${key}"]`)!;
+    expect(screen().roundNumber).toBe(7);
+    screen().store.addProduct(
+      { ...product, id: "beer", menuItemId: "offer-beer", name: "Beer", unitPrice: "5.00" },
+      "1",
+    );
+    await flush(el);
+    const home = () => screen().backToCounter();
+    if (entry === "ready") {
+      sendCounterRound.mockRejectedValueOnce({ code: "storage.disk_full" });
+      home();
+      await expect.poll(() => sendCounterRound.mock.calls.length).toBe(1);
+      await flush(el);
+      expect(screen().store.lines).toHaveLength(3);
+      expect(location.pathname).toContain("/collect/");
+      home();
+    } else {
+      if (entry === "returning") {
+        emit(shell(el), "screen-select", { screen: "floor" });
+        await flush(el);
+        emit(shell(el), "screen-select", { screen: "counter" });
+        await flush(el);
+      }
+      history.back();
+    }
+    await expect.poll(() => additions.saved).toBe(true);
+    await expect.poll(() => location.pathname).not.toContain("/collect/");
+    expect(sendCounterRound).toHaveBeenCalledTimes(entry === "ready" ? 2 : 1);
+    expect(sendCounterRound.mock.calls.at(-1)?.[1]).toMatchObject({
+      saveOnly: true,
+      lines: [{ menuItemId: "offer-beer" }],
+    });
+    if (entry === "returning") return;
+    await page
+      .getByRole("button", { name: /No\. 7.*not paid.*not sent/i })
+      .click({ timeout: 2000 });
+    await expect.poll(() => screen().roundNumber).toBe(7);
+    expect(page.getByRole("button", { name: t("action.hold"), exact: true }).query()).toBeNull();
+    expect(foot("pay").unavailable).toBe(true);
+    await userEvent.click(foot("pay"));
+    await expect.poll(() => appText(el)).toContain(t("bill_pay.unsent"));
+    expect(dialog(el)).toBeNull();
+    if (entry === "ready") {
+      screen().store.removeLine(2);
+      await flush(el);
+      await userEvent.click(foot("pay"));
+      await expect.poll(() => dialog(el)).not.toBeNull();
+      expect(sendCounterRound.mock.calls.at(-1)?.[1]).toMatchObject({ saveOnly: true, lines: [] });
+      return;
+    }
+    api.askSaleDeadEnds = vi.fn().mockResolvedValue({ sends: true, deadEnds: [], stations: [] });
+    sendCounterRound.mockResolvedValueOnce({
+      invoice: invoiceOf("40.00"),
+      id: "placed-order",
+      status: "settled",
+      revision: 2,
+    });
+    await userEvent.click(foot("send"));
+    await expect
+      .poll(() => sendCounterRound.mock.calls[1]?.[1])
+      .toMatchObject({ saveOnly: false, lines: [{ workingOrderLineId: "extra" }] });
+    await expect
+      .poll(() => el.shadowRoot!.querySelector("till-settlement-document-dialog")?.result)
+      .toEqual(invoiceOf("40.00"));
+  },
+);
+
 const counterItemsPaidScenarios = [
   "cash",
   "late card",
@@ -2361,7 +2509,10 @@ it.each(counterItemsPaidScenarios)(
       emit(sentDetails()!, "wt-modifier-cancel");
       expect(basket.shadowRoot!.textContent).toContain(t("table.draft_not_sent"));
       expect(text(total.shadowRoot!.querySelector(".amount"))).toBe(money("11.50"));
-      expect(foot("pay")!.getBoundingClientRect().width).toBeGreaterThanOrEqual(118);
+      const payRect = foot("pay")!.getBoundingClientRect();
+      const sendRect = foot("send")!.getBoundingClientRect();
+      expect(sendRect.width / payRect.width).toBeCloseTo(1.3, 2);
+      expect(sendRect.left - payRect.right).toBeCloseTo(8, 1);
       if (phone) expect(foot("menu")!.getBoundingClientRect().width).toBeGreaterThanOrEqual(96);
       expect(screen.shadowRoot!.textContent).not.toContain("was paid as No. 8");
       if (!phone) {
@@ -2523,9 +2674,11 @@ it.each(counterItemsPaidScenarios)(
         expect(basket.shadowRoot!.textContent).not.toContain(t("table.draft_not_sent"));
         await userEvent.click(foot("pay")!);
         expect(appText(el)).toContain(message);
+        expect(screen.store.dirty).toBe(false);
         emit(screen, "pay-waiting-order", { id: left.workingOrderId });
       }
       await expect.poll(() => screen.store.revision).toBe(phone ? 3 : 2);
+      expect((foot("pay") as HTMLElementTagNameMap["wt-button"]).unavailable).toBe(false);
       expect(sendCounterRound).toHaveBeenCalledTimes(3);
       if (!phone) {
         expect(sendCounterRound.mock.calls[0]).toEqual(sendCounterRound.mock.calls[1]);

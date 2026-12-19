@@ -778,6 +778,7 @@ export class TillTenderPay extends LitElement {
       sendLoading: foot.sendLoading === true,
       sendCount: foot.sendCount,
       counterRound: foot.round,
+      payUnavailable: foot.round && !!foot.sendCount,
       busy: foot.busy,
       onPay: () => this.#openPaymentWindow(),
       onSend: () => this.#place(),

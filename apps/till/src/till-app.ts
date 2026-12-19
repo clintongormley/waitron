@@ -198,7 +198,7 @@ import "./screens/till-ticket-view.js";
 import { settlementDocumentView } from "./screens/settlement-document-view.js";
 import { CounterHandOver } from "./state/counter-hand-over.js";
 import { CounterPaidSettlement } from "./state/counter-paid-settlement.js";
-import { CounterRound, hasCounterAdditions } from "./state/counter-round.js";
+import { CounterRound, hasCounterAdditions, saveCounterAdditions } from "./state/counter-round.js";
 import type { SettlementDocumentClose } from "./widgets/settlement-document-dialog.js";
 import "./widgets/settlement-document-dialog.js";
 import { readItemsSource } from "./state/items-paid.js";
@@ -783,15 +783,11 @@ export class TillApp extends LitElement {
   #basketGeneration = 0;
   #basketObserved?: string;
 
-  #basketPayload(store = this.#store): string {
-    return basketPayload(store);
-  }
-
   #syncBasketDraft(): void {
     if (this.#basketGeneration !== this.#store.loadGeneration) {
       this.#basketGeneration = this.#store.loadGeneration;
       this.requestUpdate();
-      this.#basketBaseline = this.#basketPayload();
+      this.#basketBaseline = basketPayload(this.#store);
       this.#basketScope?.dispose();
       this.#basketScope = undefined;
     }
@@ -799,16 +795,16 @@ export class TillApp extends LitElement {
     if (!this.#basketScope) {
       this.#basketScope = this.leave.coordinator.register({
         id: this.#basketOwner,
-        current: () => this.#basketPayload(),
+        current: () => basketPayload(this.#store),
         snapshot: (value) => value,
         equal: (a, b) => a === b,
         // The accepted replacement owns the reset; a refused read keeps the local basket.
         restore: () => undefined,
       });
       this.#basketScope.commit(this.#basketBaseline);
-      this.#basketObserved = this.#basketPayload();
+      this.#basketObserved = basketPayload(this.#store);
     }
-    const payload = this.#basketPayload();
+    const payload = basketPayload(this.#store);
     if (this.#basketObserved !== payload) {
       this.#basketObserved = payload;
       this.#basketScope.changed();
@@ -1168,7 +1164,7 @@ export class TillApp extends LitElement {
 
   #partylessPayload(): string {
     return JSON.stringify([
-      this.#basketPayload(this.#partylessDraft),
+      basketPayload(this.#partylessDraft),
       this.#partylessDraft.lines.map((line) => [line.courseId ?? null, line.noMerge === true]),
     ]);
   }
@@ -2386,6 +2382,7 @@ export class TillApp extends LitElement {
           : undefined;
       },
       collectingCounter: () => (this.stage === "collect" ? this.#store.id : undefined),
+      saveRound: () => saveCounterAdditions(this.#placementOptions),
       counterBusy: () => this.#counterOrderInFlight(),
       releaseCounterOrder: (billId) => this.#releaseCounterOrder(billId),
       closePay: (surface) => {
@@ -2569,7 +2566,7 @@ export class TillApp extends LitElement {
     activeTabKey: () => this.activeTabKey,
     drill: () => this.drill,
     store: () => this.#store,
-    basketPayload: () => this.#basketPayload(),
+    basketPayload: () => basketPayload(this.#store),
     tables: () => this.tables,
     replaceBasket: (proceed) => this.#replaceBasket(proceed),
     clearBasket: () => {
@@ -3392,7 +3389,7 @@ export class TillApp extends LitElement {
     store: () => this.#store,
     operatorSession: () => this.#operatorSession,
     loadHeldOrder: (id, left) => this.#loading.loadHeldOrder(id, left),
-    commitBasket: () => this.#commitBasket(this.#basketPayload()),
+    commitBasket: () => this.#commitBasket(basketPayload(this.#store)),
     setSavedCounterFlow: (mode) => this.#setSavedCounterFlow(mode),
     reportError: (error) => (this.errorKey = error),
   });
@@ -3441,7 +3438,7 @@ export class TillApp extends LitElement {
     setReloadUnlock: (unlock) => (this.#endReloadLock = unlock),
     reloadChangedOrder: (...args) => this.#loading.reloadChangedOrder(...args),
     refuseUnreadBasket: (collecting) => this.#counterTender.refuseUnreadBasket(collecting),
-    basketPayload: () => this.#basketPayload(),
+    basketPayload: () => basketPayload(this.#store),
     saveInvoiceChoice: (...args) => this.#invoiceRecipient.saveChoice(...args),
     counterExpectedEdit: (id) => this.#counterExpectedEdit(id),
     customItemApproval: () => this.#counterTender.customItemApproval(),
@@ -3549,7 +3546,7 @@ export class TillApp extends LitElement {
     setStage: (value) => (this.stage = value),
     setCollectFlow: (value) => (this.collectFlow = value),
     say: (value) => (this.errorKey = value),
-    basketPayload: () => this.#basketPayload(),
+    basketPayload: () => basketPayload(this.#store),
     setSavedCounterFlow: (mode) => this.#setSavedCounterFlow(mode),
     counterOrderInFlight: () => this.#counterOrderInFlight(),
     paymentsPaused: () => this.#paymentsPaused(),
@@ -4889,7 +4886,7 @@ export class TillApp extends LitElement {
         if (this.#tableMenuActive()) this.#returnToFloor();
       }
       if (this.#store.persisted && this.#store.id === sourceId) {
-        if (this.#store.dirty || this.#basketPayload() !== this.#basketBaseline)
+        if (this.#store.dirty || basketPayload(this.#store) !== this.#basketBaseline)
           this.#transfers.keepCopy(this.#store, this.#counterBillName() ?? "");
         this.#stationChoices.dismiss();
         this.#counterSends++;
@@ -7349,7 +7346,10 @@ export class TillApp extends LitElement {
         @open-parked=${(event: CustomEvent<{ zoneId: string }>) => this.#replaceBasket(() => this.#selectCounterZone(event.detail.zoneId, false, false, event))}
         @retrieve-order=${(event: Event) => this.#replaceBasket(() => this.#loading.onRetrieveOrder(event))}
         @discard-order=${(event: Event) => void this.#loading.onDiscardOrder(event)}
-        @new-sale=${(event: CustomEvent<{ returnToCounter?: () => void }>) => this.#replaceBasket(() => this.#onNewSale(event.detail?.returnToCounter))}
+        @new-sale=${(event: CustomEvent<{ returnToCounter?: () => void }>) =>
+          void saveCounterAdditions(this.#placementOptions).then((ok) => {
+            if (ok) this.#replaceBasket(() => this.#onNewSale(event.detail?.returnToCounter));
+          })}
         @reprint=${() => void this.#documentDelivery.onReprint()}
         @print-receipt=${() => void this.#documentDelivery.onPrintReceipt()}
         @retry-receipt=${() => void this.#documentDelivery.onPrintReceipt(true)}

@@ -566,6 +566,18 @@ it("opens a named held bill with its ready state", async () => {
   expect(opened.mock.calls[0]![0].detail).toEqual({ id: "parked", zoneId: "bar", ready: true });
 });
 
+it("shows additions still to send on an otherwise ready order in All zones", async () => {
+  const sent = {
+    ...parkedOrder,
+    sentAt: new Date(now - 180000).toISOString(),
+    counts: { ...parkedOrder.counts, ordered: 2, unsent: 1, ready: 1, waiting: 0 },
+  };
+  const counterCards = counterZoneSummaries([{ id: "bar", name: "Bar" }], [], [sent], "");
+  const el = await mount({ bills: true, counterCards, tables: [] });
+  const row = root(el).querySelector("[data-waiting-order] .state");
+  expect(row?.textContent).toMatch(/not paid.*not sent.*3 min/);
+});
+
 it("times a late unpaid bill from sending even when parked earlier", async () => {
   const sent = {
     ...parkedOrder,

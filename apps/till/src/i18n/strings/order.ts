@@ -55,6 +55,7 @@ export const catalanOrderEntry = {
   "counter.floor_back": "Torna al taulell",
   "counter.floor_new": "Comanda nova",
   "counter.floor_not_paid": "sense pagar",
+  "counter.floor_not_sent": "sense enviar",
   "counter.floor_parked_heading": "Aparcades",
   "counter.floor_preparing": "En preparació",
   "custom_item.approval_at_pay":

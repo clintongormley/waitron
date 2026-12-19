@@ -1,3 +1,4 @@
+import { counterAddition } from "../state/counter-round.js";
 import { leaveCounterBasket, parksOnLeave } from "../till-tab-switch.js";
 import { orderRefusals, type RefusalFoot } from "../widgets/refusal-box.js";
 import { orderLabelFor } from "../state/counter-paid-settlement.js";
@@ -203,7 +204,6 @@ export class TillCounterScreen extends LitElement {
   @property({ attribute: false }) overpaidBalance: BillBalance | null | undefined = null;
   @property({ type: Boolean }) overpaidBusy = false;
   @property({ attribute: false }) refundOutcome?: string;
-  /** Keep as tip needs `payment.take` and tips on. */
   @property({ type: Boolean }) keepsTips = false;
   @property() cardProvider: CardProvider = "none";
   @property({ type: Boolean }) takesCash = true;
@@ -622,8 +622,7 @@ export class TillCounterScreen extends LitElement {
       !this.#editsDraft ||
       line.custom !== undefined ||
       line.setMenuId !== undefined ||
-      (line.workingOrderLineId !== undefined &&
-        (this.roundNumber !== undefined || sentIds.has(line.workingOrderLineId)))
+      (line.workingOrderLineId !== undefined && sentIds.has(line.workingOrderLineId))
     )
       return nothing;
     const store = this.store;
@@ -728,12 +727,13 @@ export class TillCounterScreen extends LitElement {
     const mergeableIds = new Set<string>();
     for (const line of listing?.lines ?? []) {
       if (line.sentAt !== null || line.firedAt !== null) sentIds.add(line.id);
-      else if (roundLabel === undefined) mergeableIds.add(line.id);
+      else if (roundLabel === undefined || line.state === null) mergeableIds.add(line.id);
+      else sentIds.add(line.id);
     }
-    const draftLines = this.store.lines.filter(
-      (line) =>
-        line.workingOrderLineId === undefined ||
-        (roundLabel === undefined && !sentIds.has(line.workingOrderLineId)),
+    const draftLines = this.store.lines.filter((line) =>
+      roundLabel !== undefined
+        ? counterAddition(line)
+        : !sentIds.has(line.workingOrderLineId ?? ""),
     );
     const portionKeys = new Map<number, string>();
     const portions = new Map<number, DraftPortionRow>();

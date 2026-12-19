@@ -497,6 +497,7 @@ it.each(clocks)("issues once after Counter Send (clock: %s)", async (state) => {
     submissionId: randomUUID(),
     revision,
     expectedEdit: null,
+    saveOnly: false,
     lines: [{ menuItemId, workingOrderLineId: addition!.id, quantity: "1" }],
   };
   const submit = () =>

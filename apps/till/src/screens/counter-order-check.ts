@@ -1,6 +1,10 @@
 import type { AllergyPatch } from "@waitron/module";
 import { formatMoney } from "@waitron/shared";
-import { askCounterDeadEnds, hasCounterAdditions } from "../state/counter-round.js";
+import {
+  askCounterDeadEnds,
+  counterAddition,
+  hasCounterAdditions,
+} from "../state/counter-round.js";
 import type { LateSend } from "../api/drafts-api.js";
 import * as customRates from "../state/custom-item-rates.js";
 import type { CounterPlacementOptions } from "./till-counter-placement.js";
@@ -71,9 +75,7 @@ export async function checkCounterOrder(
         const reuse = round && allergy && repeat?.preview === preview ? repeat.patch : undefined;
         const askAllergy = !reuse && allergy && (!allergy.snapshot?.answer || unassigned?.length);
         if (askName || dining || late || askAllergy) {
-          const n = newOrderItems(
-            store.lines.filter((line) => !round || line.workingOrderLineId === undefined),
-          );
+          const n = newOrderItems(store.lines.filter((line) => !round || counterAddition(line)));
           const pay =
             step === "pay"
               ? fill(t("bill_pay.amount_pay"), {

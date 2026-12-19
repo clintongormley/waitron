@@ -466,9 +466,16 @@ it("sends saved and fresh additions together once, keeping the saved dish id", a
   const { venue, id } = await sentOrder();
   const save = { ...(await roundRequest(venue, id)), saveOnly: true };
   expect((await postRound(venue, id, save)).status).toBe(200);
-  const added = (await orderLines(venue, id))[2]!;
+  const saved = await orderLines(venue, id);
+  const added = saved[2]!;
   const next = await roundRequest(venue, id);
+  expect(await postRound(venue, id, next)).toMatchObject({
+    status: 400,
+    json: { code: "management.request_invalid" },
+  });
+  expect(await orderLines(venue, id)).toEqual(saved);
   const body = {
+    saveOnly: false,
     ...next,
     lines: [
       { ...next.lines[0], workingOrderLineId: added.id, note: "No salt" },

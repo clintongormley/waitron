@@ -191,15 +191,34 @@ export function hasTableAddress(navigation: TillNavigation): boolean {
   );
 }
 
-export function basketBack(host: HTMLElement, destination: string): NavigationLeave | null {
+export function basketBack(
+  host: HTMLElement,
+  destination: string,
+  saveRound: () => Promise<boolean>,
+): NavigationLeave | null {
   const counter = host.shadowRoot?.querySelector("till-counter-screen");
   const from = navigationGuardFor(window)?.href;
+  const source = from && new URL(from).pathname;
+  const target = new URL(destination).pathname;
   if (
-    !counter?.store.lineCount ||
-    !from ||
-    new URL(from).pathname !== new URL(destination).pathname + "/pane/basket"
-  )
-    return null;
+    counter?.roundNumber !== undefined &&
+    counter.store.dirty &&
+    source &&
+    (source.endsWith("/collect/" + counter.store.id) ||
+      (/\/tabs\/counter(?:\/zone\/[^/]+)?$/.test(source) && !target.startsWith(source + "/"))) &&
+    target !== source &&
+    !target.includes("/collect/" + counter.store.id)
+  ) {
+    return {
+      isDirty: () => true,
+      request: async (proceed, signal) => {
+        if (!(await saveRound()) || signal.aborted) return "kept";
+        await proceed();
+        return "proceeded";
+      },
+    };
+  }
+  if (!counter?.store.lineCount || source !== target + "/pane/basket") return null;
   return {
     isDirty: () => true,
     request: async () => {

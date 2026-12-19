@@ -3267,6 +3267,7 @@ name. Keep the same label in the Counter menu and Move to table. A negative `out
 on an order with payments shows how much was overpaid.
 
 Use `counterFloorRow(order, now, options)` and `counterListRowStyles` for Parked, Preparing and Ready to hand over.
+In Preparing, pass the number of unsent dishes as `unsent` to show “not sent” before the time.
 For Parked, include `parkedRowStyles` and pass `parkedDetail(order, now)` as `detail` to show the same dishes, staff name and elapsed time as All zones.
 Pass the open action, the action or amount,
 and any move menu. Pass the ready time in Ready to hand over and the send time in Preparing. In Preparing, pass

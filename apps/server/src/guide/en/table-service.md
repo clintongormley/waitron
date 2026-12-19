@@ -845,7 +845,9 @@ about allergies, choose **None** or **Add allergies**. Enter each guest’s name
 they avoid, then select their dishes. If two dishes have the same name, check the amount before you tick one. For example, `Fish 0.5 kg` is half a kilo. If the kitchen has closed, remove the listed dishes or choose **Send anyway** if the kitchen agrees. Then tap
 **Pay** or **Send** to continue.
 
-If you sent the order without taking payment, you can add more dishes to it. Use
+If you sent the order before payment, you can add more dishes. The home button and
+browser Back save them without sending them to the kitchen. Look for **not sent** in
+**Preparing**. Send or remove the additions before you take payment. Use
 **Send** to send the new round to the kitchen. If you recorded a guest’s allergies earlier,
 select their new dishes when prompted.
 If you've just paid for some dishes, you can pick the next dish beside **Paid** on a wide till. On

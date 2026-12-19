@@ -52,6 +52,7 @@ export interface LineSelection {
 }
 
 export interface OrderLine {
+  counterAddition?: true;
   setMenuId?: string;
   place?: Place;
   draftLineId?: string;

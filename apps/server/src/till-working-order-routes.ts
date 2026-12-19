@@ -482,8 +482,8 @@ export function mountTillWorkingOrderRoutes(
       const revision = requireRevision(body.revision);
       if (!Array.isArray(body.lines))
         throw new AppError("management.request_invalid", { field: "lines" });
-      const { saveOnly = false } = body;
-      if (typeof saveOnly !== "boolean")
+      const { saveOnly } = body;
+      if (saveOnly !== undefined && typeof saveOnly !== "boolean")
         throw new AppError("management.request_invalid", { field: "saveOnly" });
       if (!saveOnly && body.lines.length === 0) throw new AppError("sale.empty_basket", {});
       const lines = parseSetMenuWireLines(body.lines);
