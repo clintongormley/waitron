@@ -71,7 +71,7 @@ export class TenderPayPending {
     const { id, loadGeneration } = store;
     const result = await readerApi.checkBillReaderPayment(id, submissionId).catch(() => undefined);
     const balance = result?.sourceBalance ?? result?.balance;
-    const finish = async (): Promise<void> => {
+    const finish = async (expected: BillBalance): Promise<void> => {
       const ticket =
         balance?.status === "settled"
           ? await readerApi.getFiledTicket(id).catch(() => null)
@@ -79,12 +79,13 @@ export class TenderPayPending {
       if (
         id !== store.id ||
         loadGeneration !== store.loadGeneration ||
-        directBalance !== this.host.directBalance
+        expected !== this.host.directBalance
       )
         return;
       this.collected = undefined;
-      if (ticket === null) {
-        this.#unread = { bill: directBalance, retry: finish };
+      if (ticket === null && balance) {
+        this.#unread = { bill: balance, retry: () => finish(balance) };
+        this.host.onBalance?.(balance);
         this.host.requestUpdate();
         return;
       }
@@ -93,6 +94,7 @@ export class TenderPayPending {
         this.host.requestUpdate();
         return;
       }
+      this.#unread = undefined;
       if (result.outcome !== "pending") readerApi.dropWholeBill(id, submissionId);
       const detail = this.host.cardRetryDetail;
       const reader =
@@ -115,7 +117,7 @@ export class TenderPayPending {
           received ? reader : undefined,
         );
     };
-    await finish();
+    await finish(directBalance);
   };
 
   #rows(submission?: string) {

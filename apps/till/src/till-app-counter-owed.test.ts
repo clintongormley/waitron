@@ -670,6 +670,7 @@ it("keeps a confirmed card separate from an unreadable receipt and retries witho
   button("[data-check-pending]")!.click();
   await flush(el);
   expect(tender.shadowRoot!.textContent).toContain(t("bill_pay.ticket_unread"));
+  expect(tender.directBalance?.outstanding).toBe("0.00");
   expect(tender.shadowRoot!.textContent).not.toContain(t("card.payment_unconfirmed"));
   button("[data-check-pending]")!.click();
   await flush(el);
