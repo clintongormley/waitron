@@ -256,7 +256,6 @@ export class TillScreenBodies {
       .dining=${this.options.dining().tableBillDining(this.options.bill.activeTabId)}
       .diningChoice=${this.options.dining().tableBillDiningChoice(this.options.bill.activeTabId)}
       .diningStart=${this.options.tableDining()}
-      .receiptLanguages=${this.options.receiptLanguages()}
       .fullInvoices=${this.options.placement.fullInvoices()}
       .billBalance=${this.options.billBalance()}
       .billBalanceFailed=${this.options.failedBillBalanceFor() === this.options.bill.activeTabId}

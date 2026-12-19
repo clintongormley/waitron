@@ -57,11 +57,9 @@ import {
 } from "./state/floor-job-actions.js";
 import { TableActionChecks } from "./state/table-action-checks.js";
 import { floorViewChoices, type FloorViewChoices } from "./state/floor-view-memory.js";
-
 import { counterZoneSummaries } from "./state/counter-zone-summaries.js";
 import { rememberFloorPlan, rememberFloorZone } from "./state/floor-plan-memory.js";
 import { startFirstRead, type FirstReadView } from "./state/first-read.js";
-
 import { placeNotices, type FloorRefusalPlace } from "./screens/floor-refusal-box.js";
 import { FloorRead } from "./state/floor-read.js";
 import { TableWarningAnswers } from "./state/table-warning-answers.js";
@@ -108,7 +106,6 @@ import { BUILD_CHANGED_EVENT } from "@waitron/diagnostics";
 import { TillBoxConnection } from "./till-box-connection.js";
 import { diag } from "./diagnostics.js";
 import { TillProblemReport } from "./problem-report.js";
-
 import { TillDepartmentTransferFlow } from "./screens/till-department-transfer-flow.js";
 import { LocaleChangeController } from "./state/locale-controller.js";
 import { rememberOfflineLocale } from "./offline-locale.js";
@@ -184,11 +181,9 @@ import type { TillClockAction } from "./state/clocking.js";
 import type { SignInClockAction } from "./state/clock-sign-in.js";
 import "./screens/till-counter-screen.js";
 import "./screens/till-ticket-view.js";
-
 import { CounterHandOver } from "./state/counter-hand-over.js";
 import { CounterPaidSettlement } from "./state/counter-paid-settlement.js";
 import { CounterRound, hasCounterAdditions, saveCounterAdditions } from "./state/counter-round.js";
-
 import "./widgets/settlement-document-dialog.js";
 import { readItemsSource } from "./state/items-paid.js";
 import { settlementFlow } from "./state/paid-settlement.js";
@@ -223,7 +218,6 @@ import {
 } from "./screens/till-counter-placement.js";
 import { TillDeferredClose } from "./screens/till-deferred-close.js";
 import "./widgets/presented-pay-dialog.js";
-
 import * as payInvoice from "./state/pay-invoice-choice.js";
 
 import * as tillStorage from "./state/local-storage.js";
@@ -239,7 +233,6 @@ import { CustomerChangeFlow } from "./customer-change-flow.js";
 import { payInvoiceFlows } from "./screens/pay-invoice.js";
 import "./widgets/make-now.js";
 import "./widgets/dead-ends-dialog.js";
-
 import { payRefusalOf, type PayRefusal } from "./widgets/pay-refusal.js";
 import type { ReaderStopControl } from "./widgets/card-waiting.js";
 import "./widgets/bill-refund-dialog.js";
@@ -254,7 +247,6 @@ import { recallResultOf, recallSentLine, type RecallLineDetail } from "./state/r
 import { paymentNotRecorded } from "./state/bill-payment.js";
 import { CounterBillBalanceRead } from "./state/counter-overpaid.js";
 import { owedChangedWords } from "./state/counter-owed.js";
-
 import { type BillPaying } from "./state/table-pay-quote.js";
 import { guestBills, pastGuestBill } from "./state/guest-bill.js";
 import { requestBillReaderStop, type BillReaderStop } from "./state/bill-reader-stop.js";
@@ -383,7 +375,6 @@ import type {
 import { readDevDeviceId, clearDevDeviceId } from "./api/dev-device.js";
 import type { TicketIssuer } from "./screens/till-ticket-view.js";
 import { tenderAgreement, type CardOutcome, type CollectCardDetail } from "./widgets/tender-pay.js";
-
 import type {
   ActiveBillEditConflict,
   BillRefunding,
