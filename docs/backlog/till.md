@@ -2283,8 +2283,8 @@ confirmation from the saved close.
 
 ## Small files in the till, after the device screens redesign (SPLIT-TILL-APP-REST, lane F)
 
-**Small files in the till, after the device screens redesign (SPLIT-TILL-APP-REST, lane D).** Lane D took over from lane F on 19 December. Owner, 24
-November 2026: "i can wait until the review, but i don't want this task to be forgotten. after the
+**Small files in the till, after the device screens redesign (SPLIT-TILL-APP-REST, lane D).**
+Lane D took over from lane F on 19 December. Owner, 24 November 2026: "i can wait until the review, but i don't want this task to be forgotten. after the
 redesign we should reach a happy state with small files, so anything left that is big should be
 refactored". The trial was #4261 (95 of `till-app.ts`'s about 26,000 lines in about 81 minutes).
 On 2 December the watcher asked to move one whole screen flow at a time, keeping its data, actions
