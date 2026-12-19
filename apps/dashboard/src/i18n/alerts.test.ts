@@ -1041,31 +1041,31 @@ describe("a backup destination named in words", () => {
         primary: "to the folder on this box",
         bucket: `to ${offBox}`,
         cloud: `to ${cloud}`,
-        usb: "to a backup destination",
+        usb: "to another destination",
       },
       es: {
         primary: "en la carpeta de este servidor",
         bucket: `en el ${offBox}`,
         cloud: `en ${cloud}`,
-        usb: "en un destino de copias",
+        usb: "en otro destino",
       },
       "gl-ES": {
         primary: "no cartafol neste servidor",
         bucket: `no ${offBox}`,
         cloud: `en ${cloud}`,
-        usb: "nun destino de copias",
+        usb: "noutro destino",
       },
       "ca-ES": {
         primary: "a la carpeta d’aquest servidor",
         bucket: `a l’${offBox}`,
         cloud: `a ${cloud}`,
-        usb: "a una destinació de còpies",
+        usb: "a una altra destinació",
       },
       "ca-ES-valencia": {
         primary: "a la carpeta d’este servidor",
         bucket: `a l’${offBox}`,
         cloud: `a ${cloud}`,
-        usb: "a una destinació de còpies",
+        usb: "a una altra destinació",
       },
     }[locale];
   };

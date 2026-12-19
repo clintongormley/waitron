@@ -1765,10 +1765,10 @@ export const ALERT_WORDS: Readonly<
       },
     },
     otherwise: {
-      en: "to a backup destination",
-      es: "en un destino de copias",
-      "gl-ES": "nun destino de copias",
-      "ca-ES": "a una destinació de còpies",
+      en: "to another destination",
+      es: "en otro destino",
+      "gl-ES": "noutro destino",
+      "ca-ES": "a una altra destinació",
     },
   },
   backup_stop: {
