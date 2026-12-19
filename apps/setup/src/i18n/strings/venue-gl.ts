@@ -71,7 +71,7 @@ export const venueGl: Record<keyof typeof venueEn, string> = {
   "venue.label.tax_id": "Número de identificación fiscal",
   "venue.label.legal_name": "Razón social",
   "venue.label.taxpayer_domicile": "Domicilio fiscal do negocio",
-  "venue.label.registered_same": "Igual que o enderezo do local",
+  "venue.label.registered_same": "Usa o enderezo do local",
   "venue.hint.registered_same": "O enderezo do local pídese máis abaixo, en Local.",
   "venue.label.registered_province": "Provincia (opcional)",
   "venue.hint.registered_province": "Provincia ou rexión",
