@@ -1,4 +1,4 @@
-# A1844 · Open saved staffing from Rota Month in another tab
+# A1844 · Open saved staffing from Rota in another tab
 
 ## Reuse search
 
@@ -12,6 +12,9 @@
   day links and season chips. Use the same public helper from `packages/ui/src/app-links.ts`
   inside Month’s existing `act`. Calendar’s wrapper lives outside its package exports. Keep the
   [button style](../../developers/design-system.md#navigation-with-wt-button).
+- Reuse the open calls in `rota-screen.ts:299` and `rota-view.ts:839,1031` and extend
+  `rota-setup-steps.ts` where it renders Paint. Follow the deleted shift in
+  `rota-screen.ts:92–106` for the one-line note using ListRefusalActions.
 
 ## Current design
 
@@ -20,28 +23,32 @@
 - [A1844 §2 D2.6 and §4.4](../specs/2026-12-04-items-open-as-links-design.md), owner,
   4 Dec 2026. Link the named season’s standard week and the saved special day’s staffing.
   **Rota for this week** changes the view. Keep it and the dates as buttons. Leave
-  Staffing needs, shifts, Add and day picking alone.
+  shifts, Add and day picking alone.
 
 ## Pieces used
 
 - Calendar’s `calendar-day-box.ts`, `hours-view.ts` and `season-tint.ts` keep the pop-up,
   dates and colour. `format.ts` and `strings.ts` keep times and labels.
-- Keep secondary `packages/ui-core/src/components/wt-button.ts`, Calendar’s `painter-frame.ts`
+- Keep primary and secondary `packages/ui-core/src/components/wt-button.ts`, Calendar’s `painter-frame.ts`
   and `staffing-{season-painter,special-day-painter,painter-base}.ts` for editing and retry.
 
 ## One pull request
 
 **Red** · Run `pnpm --filter @waitron/<package> exec vitest run <files>` for each layer.
-Expect missing links. Keep the existing behaviour checks.
+Expect missing links and missing items to leave the editor open. Start each changed test
+file with one line naming what that layer checks.
 
 1. **Day box** · Extend the Edit and Show cases in `staffing-month.test.ts`. Check the
    inner links’ names, exact addresses and `data-own-click` on their hosts. Ctrl-click
    leaves the default and box alone without opening in place. Plain click prevents
    navigation, closes the box and opens once. Keep `pressBoxButton`’s label lookup
-   and exercise the inner anchor. Native links open on Enter. Space stays with the browser.
-2. **Direct entry** · In `rota-screen.test.ts` mount each rendered address and check
+   and exercise the inner anchor.
+2. **Other links** · Check the addresses and `data-own-click` for Staffing needs in
+   `rota-screen.test.ts` and Week’s Paint, Edit or Show and setup’s Paint in the
+   existing Rota view tests. Share the click checks above.
+3. **Direct entry** · In `rota-screen.test.ts` mount each rendered address and check
    the requested editor, id and area. Keep the existing read-only and direct Close checks.
-3. **Dashboard** · In `apps/dashboard/src/dashboard-app.search-modules.test.ts`
+4. **Dashboard** · In `apps/dashboard/src/dashboard-app.search-modules.test.ts`
    check that Back after opening from a day returns to the original Month and area.
 
 **Green** · In `staffing-month.ts` reuse `#openPainter`’s parameters for the two
@@ -52,17 +59,20 @@ default and keep the existing open after the box closes. Only in-place opens add
 - `/rota/view/month/month/2026-12/area/station%3Ast-kitchen/painter/season/season/autumn`
 - `/rota/view/month/month/2026-12/painter/special-day/special-day/sd-eve`
 
-**Existing limit** · Missing items keep the editor’s failed-read panel and Try again
-(`staffing-season-painter.test.ts:689–702`, `staffing-special-day-painter.test.ts:531–541`).
-Leave §4.3’s return to Month with a reason open. Keep permissions, reads and history unchanged.
+Apply the same link handling to Staffing needs, Week and setup. Keep each action’s
+month and area and use `keepPainterOrigin` for Back.
 
-Rerun with `staffing-month.a11y.test.ts`. Update `apps/server/src/guide/{en,es}/staff.md#rota`.
-In both `docs/backlog.md` and `docs/backlog/dashboard.md`, keep the missing-item case
-and three other entry points under A1844. Staffing needs in the header, Week’s unpainted
-area and setup’s Paint action open outside the day box and need their own return paths checked.
+**Deleted items (§4.3)** · On an opening read that returns `season.not_found` or
+`special_day.not_found`, have the painter tell Rota to replace the editor address
+with Month and show the note there in English, Spanish and Galician. Keep retry for
+other read failures and leave save failures alone. Check the address and note in
+`rota-screen.test.ts`. List the changed opening checks in the PR under Changed test checks
+(`staffing-season-painter.test.ts:689–702` and `staffing-special-day-painter.test.ts:531–541`).
 
-**PR pictures** · Compare the day box with main in English and Spanish, light and dark,
-390 and 1440 px. Keep captures local, outside Git and Drive. Try Ctrl/Cmd-click, middle-click,
-Open in new tab, Copy link, drag to a tab and phone hold. Keep native drag and hold.
+Rerun with `staffing-month.a11y.test.ts`. Update `apps/server/src/guide/{en,es}/staff.md#rota`
+and both A1844 entries in `docs/backlog.md` and `docs/backlog/dashboard.md`.
 
-**Estimate** · Product +10–15/−4 lines. Tests +40–60/−5.
+**PR pictures** · Check 390 and 1440 px in one language and theme. Check plain clicks
+and opening in another tab. Keep captures local for lane P’s review before landing.
+
+**Estimate** · Product +45–60/−10 lines. Tests +100–130.
