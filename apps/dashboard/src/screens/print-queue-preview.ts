@@ -42,19 +42,20 @@ export class PrintQueuePreview {
     return this.#page;
   }
 
-  navigate() {
+  navigate(): boolean {
     const id =
       this.url.read("view") === "queue" && !this.url.read("printer")
         ? this.url.read("printout")
         : null;
-    if (id === this.#target) return;
+    if (id === this.#target) return false;
     this.reset();
-    if (!id) return;
+    if (!id) return false;
     this.#target = id;
     const raw = this.url.read("page") ?? "0";
     this.#page = Number(raw);
     if (!/^\d+$/.test(raw) || !Number.isSafeInteger(this.#page * 100))
       this.#refuse(t("printers.printout_missing"));
+    return this.pending;
   }
 
   restore(rows: PrintJobRow[], page: number, api: DashboardApi) {
@@ -62,7 +63,7 @@ export class PrintQueuePreview {
     const job = rows.find((row) => row.id === this.#target);
     if (!job) return this.#refuse(t("printers.printout_missing"));
     if (!canViewPrintout(job)) return this.#refuse(t("printers.no_printout"));
-    void this.open(job, api, true);
+    void this.#open(job, api, true);
   }
 
   denied() {
@@ -97,7 +98,7 @@ export class PrintQueuePreview {
             href: `/printers/view/queue/printout/${encodePathSegment(j.id)}${page ? "/page/" + page : ""}`,
             open: () => {
               this.#page = current;
-              void this.open(j, api);
+              void this.#open(j, api);
             },
           })}${
             j.canResend && (!j.stuck || !canManage)
@@ -113,7 +114,7 @@ export class PrintQueuePreview {
         </dashboard-row-actions>`;
   }
 
-  async open(job: PrintJobRow, api: DashboardApi, restore = false) {
+  async #open(job: PrintJobRow, api: DashboardApi, restore = false) {
     this.refusal = null;
     const order = this.shown();
     if (!restore) await this.#write(job, true);
@@ -168,7 +169,6 @@ export class PrintQueuePreview {
     if (openingOrder === undefined) {
       this.job = job;
       this.paper = this.failure = this.reprintError = null;
-      this.loading = true;
       this.changed();
     }
     try {

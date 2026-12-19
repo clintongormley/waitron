@@ -126,8 +126,8 @@ under its current table. Choose **View printout** to check the document, printer
 The preview shows the table printed on the kitchen ticket.
 
 Open **View printout** in a new tab to see the preview over the queue. Back closes a preview
-you opened from the queue. As more jobs finish, a finished job can move to an older page.
-If it leaves the linked page, the link opens the queue with a message.
+you opened from the queue.
+Check older pages for a finished job that has moved off the linked page.
 
 Use the arrows at the bottom or the Left and Right keys to move through the printouts on that queue
 page. On a small screen, scroll sideways across a wide printout. Choose **Reprint** from the preview

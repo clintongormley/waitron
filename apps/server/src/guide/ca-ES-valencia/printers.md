@@ -157,8 +157,8 @@ per comprovar el document, la impressora, l’hora i l’estat. La vista prèvia
 la taula impresa al tiquet de cuina.
 
 Obri **Mostra el document imprés** en una altra pestanya per a vore la vista prèvia sobre la cua.
-Enrere tanca la vista prèvia que has obert des de la cua. Quan s’acaben més treballs, un treball
-acabat pot passar a una pàgina anterior. Si ja no està en la pàgina de l’enllaç, voràs la cua amb un avís.
+Enrere tanca la vista prèvia que has obert des de la cua.
+Busca en les pàgines anteriors el treball acabat si ja no està en la pàgina de l’enllaç.
 
 Usa les fletxes de baix o les tecles de fletxa esquerra i dreta per recórrer
 els documents de la pàgina. En una pantalla menuda, desplaça’t de costat per veure

@@ -374,8 +374,10 @@ export class PrintersScreen extends LitElement {
       this.selectedPrinterId = printerId;
       this.view = this.#agentAddress.view(this.loading ? "" : this.#defaultView());
       this.#agentAddress.normalize(this.view);
-      this.#preview.navigate();
-      if (!this.loading && this.#preview.pending) void this.#showCompletedJobs(this.#preview.page);
+      if (this.#preview.navigate() && !this.loading)
+        void this.#watchJobs(this.#preview.page).catch(() => {
+          // The queue panel shows the read failure.
+        });
       this.#restorePrinterTarget();
       this.#restoreAgentTarget();
     },
