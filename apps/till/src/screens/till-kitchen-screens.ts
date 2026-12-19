@@ -2,6 +2,7 @@ import { StationScreenSettings, stationIds } from "../state/station-screen-setti
 import { html, nothing, type TemplateResult } from "lit";
 import { readSetting, writeSetting } from "../state/local-storage.js";
 import type { BoardSize } from "../widgets/kitchen-device-header.js";
+import { createRef, ref } from "lit/directives/ref.js";
 import { keyed } from "lit/directives/keyed.js";
 import { followVenueTheme } from "@waitron/ui";
 import type { TillApi } from "../api/client.js";
@@ -113,14 +114,16 @@ export class TillKitchenScreens {
     zones: () => [],
     onState: () => undefined,
   });
+  readonly #station = createRef<HTMLElement>();
   #switchTo(kind: KitchenScreenKind) {
     if (!this.#keeping) return;
-    const current = this.initialDevicePass
-      ? "pass"
-      : this.initialDevicePassMonitor
-        ? "pass_monitor"
-        : "station";
-    this.#target = kind === current ? undefined : kind;
+    const watch = this.#station.value?.shadowRoot?.querySelector("till-pass-screen");
+    const monitor = this.initialDevicePassMonitor || watch;
+    const current = this.initialDevicePass ? "pass" : monitor ? "pass_monitor" : "station";
+    const gainedControl =
+      !this.initialDeviceStation?.canControl && this.host.capabilities().includes("prepare-orders");
+    const sameWatch = monitor && kind === "station" && !gainedControl;
+    this.#target = kind === current || sameWatch ? undefined : kind;
     this.host.requestUpdate();
   }
 
@@ -250,6 +253,7 @@ export class TillKitchenScreens {
         ></till-pass-screen>`,
       )}`;
     return html`<till-station-screen
+      ${ref(this.#station)}
       embedded
       ?inert=${this.#keeping}
       .initialWatch=${this.#watch}

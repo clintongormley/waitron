@@ -944,21 +944,43 @@ describe("till-app session activity", () => {
       expect(el.shadowRoot!.querySelector("till-pass-screen")?.inert).toBe(false);
     });
 
-    it("keeps the old board until the all-Watch Pass display arrives", async () => {
-      const watch = deferred<{ board: ReturnType<typeof passBoard>; stations: []; zones: null }>();
+    it.each([false, true])("waits for all-Watch then reloads with control %s", async (control) => {
+      vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
+      onTestFinished(() => void vi.useRealTimers());
+      const watch = deferred<typeof readyBoard>();
+      const watched = { ...stationBoard, canControl: false };
+      const read = vi.fn().mockResolvedValue(watched);
+      const monitor = vi.fn().mockReturnValue(watch.promise);
       const { el, grid } = await pressReady("en-GB", "station", {
-        getDeviceStationScreen: async () => ({ ...stationBoard, canControl: false }),
-        getDeviceStationWatchBoard: () => watch.promise,
+        getDeviceStationScreen: read,
+        getDeviceStationWatchBoard: monitor,
       });
-      expect(grid().querySelector("[data-switch-status]")?.textContent?.trim()).toBe(
-        "Switching to Pass display…",
-      );
+      const strip = () => grid().querySelector("[data-switch-status]")?.textContent?.trim();
+      expect(strip()).toBe("Switching to Pass display…");
       expect(grid().querySelector("till-pass-screen")?.inert).toBe(true);
-      watch.resolve({ board: passBoard(), stations: [], zones: null });
+      watch.resolve(readyBoard);
       await flush(el);
       const station = grid().querySelector("till-station-screen")!;
       expect(station.shadowRoot!.querySelector("till-pass-screen")?.monitor).toBe(true);
-      expect(grid().querySelector("[data-switch-status]")).toBeNull();
+      expect(strip()).toBeUndefined();
+
+      const next = deferred<typeof watched>();
+      const reload = deferred<typeof readyBoard>();
+      read.mockClear().mockReturnValue(next.promise);
+      monitor.mockReturnValue(reload.promise);
+      if (!control)
+        api.getTill = vi.fn().mockResolvedValue({ ...till, formFactor: "kds", capabilities: [] });
+      emit(station, "kitchen-screen-changed");
+      await flush(el);
+      expect(strip()).toBe(control ? "Switching to Station…" : undefined);
+      await vi.advanceTimersByTimeAsync(15_000);
+      expect(read).toHaveBeenCalledTimes(1);
+      next.resolve({ ...watched, canControl: control });
+      await flush(el);
+      expect(strip()).toBeUndefined();
+      reload.resolve(readyBoard);
+      await flush(el);
+      expect(grid().querySelector("till-station-screen")?.inert).toBe(false);
     });
 
     it("shows the kitchen stale warning when the all-Watch read fails", async () => {

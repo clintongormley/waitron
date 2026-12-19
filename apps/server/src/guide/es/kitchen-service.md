@@ -386,8 +386,7 @@ que usan ese perfil heredan estas opciones. Para una vista de pase o una pantall
 lectura), desactiva **Mostrar en el pase los platos de otras estaciones** para ocultar los platos
 atenuados. Usa **Columnas** en el pase para elegir y ordenar sus columnas.
 
-Mientras veas **Cambiando a Estación…**, **Cambiando a Pase…** o **Cambiando a Pantalla de pase…**,
-puedes seguir leyendo los pedidos atenuados. Espera a que aparezca la nueva vista para tocar **Listo**.
+Espera a que aparezca la nueva vista para tocar **Listo**.
 
 En cada tarjeta en **En curso**, toca **Listo** para marcar como listos sus platos enviados en todas
 las estaciones, también los que oculta este pase. El botón cubre toda la tarjeta, incluidos los
