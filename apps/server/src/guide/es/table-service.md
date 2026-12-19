@@ -1943,6 +1943,10 @@ gris mientras esperas. Si un pago de 40 € aparece **Sin respuesta aún** en un
 los otros 80 € con tarjeta, en efectivo o con otro datáfono. Si elegiste platos para una cuenta
 aparte, la fila indica la cuenta, por ejemplo **Cuenta 2**.
 
+En el **Mostrador**, si ya has emitido el ticket, elige **Efectivo** o **Tarjeta**
+(**Otro datáfono** si hay un lector conectado) para cobrar el resto. Si la tarjeta pendiente cubre todo
+lo que queda, **Efectivo** y **Tarjeta** siguen en gris.
+
 Si el cliente cambia de idea mientras el lector espera la tarjeta, prueba **Cancelar cobro**.
 Si la caja te pide que canceles en el lector, hazlo allí. Espera a que la caja confirme que no se
 ha cobrado nada antes de volver a cobrar. Si ya se ha cobrado la tarjeta, la caja muestra el cobro

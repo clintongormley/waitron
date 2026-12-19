@@ -6,6 +6,32 @@ export const tenderPayStyles = css`
     display: block;
   }
 
+  .direct-foot {
+    --wt-foot-padding-inline: var(--wt-space-3);
+  }
+  .direct-foot .actions {
+    margin: 0;
+    --wt-tap-min: var(--wt-foot-action-height);
+  }
+  .direct-foot .taken {
+    margin: 0 0 var(--wt-space-1);
+    font-size: var(--wt-font-size-md);
+  }
+  .direct-card {
+    box-sizing: border-box;
+    max-block-size: 75dvh;
+    overflow: auto;
+    padding: var(--wt-space-3);
+    border-block-start: var(--wt-field-line-width) solid var(--wt-color-border);
+  }
+
+  .direct-card till-numeric-pad {
+    max-inline-size: none;
+    margin-block-end: var(--wt-space-3);
+  }
+  .direct-card wt-price-input.tip-input {
+    margin-block-end: 0;
+  }
   .summary {
     display: flex;
     flex-direction: column;

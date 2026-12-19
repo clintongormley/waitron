@@ -25,9 +25,12 @@ export function tipEntry(
   padEnter: () => boolean,
   disabled: boolean,
   change: (event: CustomEvent<{ value: string }>) => void,
+  compact = false,
 ) {
   const entry = amountEntry({
     name: "tip",
+    compact,
+    wideField: compact,
     className: "tip-input",
     label: t("card.tip"),
     value,

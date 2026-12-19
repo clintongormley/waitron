@@ -1,3 +1,4 @@
+import { deferred } from "../../test/clock-app.js";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { decimal, formatMoney } from "@waitron/shared";
 import { WorkingOrderStore } from "../state/working-order.js";
@@ -188,6 +189,30 @@ describe("collecting a part-paid placed order on the Counter's form", () => {
     expect(owedShown(el)).toBe(money("40.52"));
   });
 
+  it("clears the change when the next order opens", async () => {
+    const { el } = await collectAt("80.52", async () => partPaid());
+    el.counterFoot = { amount: null, sendCount: 0, busy: false };
+    el.pending.showCollection("40.00", partPaid());
+    await el.updateComplete;
+    expect(query(el, "[data-pay-taken]")?.textContent).toContain(money("40.00"));
+    el.store.loadFrom("next", [...el.store.lines]);
+    await el.updateComplete;
+    expect(query(el, "[data-pay-taken]")).toBeNull();
+  });
+
+  it("ignores an earlier visit even when the same order reloads in place", async () => {
+    const pending = deferred<BillBalance>();
+    const { el } = await collectAt("80.52", () => pending.promise);
+    click(el, ".pay");
+    await el.updateComplete;
+    el.store.loadFrom(el.store.id, [...el.store.lines]);
+    await el.updateComplete;
+    pending.resolve(partPaid());
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    await el.updateComplete;
+    expect(cashScreen(el)).toBeNull();
+  });
+
   it("an answer arriving after the order was left and opened again opens nothing", async () => {
     let answer!: (balance: BillBalance) => void;
     const readOwed = vi.fn(() => new Promise<BillBalance>((resolve) => (answer = resolve)));
@@ -237,6 +262,7 @@ describe("collecting a part-paid placed order on the Counter's form", () => {
     inner.value = "5";
     inner.dispatchEvent(new Event("input", { bubbles: true, composed: true }));
     await el.updateComplete;
+    expect(query(el, "till-numeric-pad")?.hasAttribute("compact")).toBe(false);
     expect(query(el, ".amount.total")!.textContent).toBe(money("65.52"));
     expect(query(el, ".summary .row .label")!.textContent).toBe(t("bill_pay.quiet_amount"));
   });

@@ -1,3 +1,5 @@
+import { TenderPayPending } from "./tender-pay-pending.js";
+import { paymentTakenStyles } from "./payment-taken.js";
 import type { AllergyPatch } from "@waitron/module";
 import type { LateSend } from "../api/drafts-api.js";
 import { tenderPayStyles } from "./tender-pay-styles.js";
@@ -42,7 +44,7 @@ import { tipEntryStyles } from "./tender-pay-tip.js";
 import { padInputFor, pressIfEnabled } from "../state/pad-keys.js";
 import { StoreChangeController } from "../state/store-controller.js";
 import type { OrderFlow } from "../api/orders-api.js";
-import type { PayOutcome, Tender } from "../api/payments-api.js";
+import type { BillBalance, PayOutcome, Tender } from "../api/payments-api.js";
 import type { TillActiveReader } from "../api/device-session-api.js";
 import type { TillProduct } from "../api/menu-api.js";
 import type { WorkingOrderStore } from "../state/working-order.js";
@@ -135,6 +137,7 @@ export class TillTenderPay extends LitElement {
     outsideCardStyles,
     refusalLineStyles,
     tenderPayStyles,
+    paymentTakenStyles,
     tenderCashStyles,
     cardWaitingStyles,
   ];
@@ -192,9 +195,16 @@ export class TillTenderPay extends LitElement {
   @property({ type: Boolean }) unconfirmedSaid = false;
   /** Read before Cash or a hand-keyed card collects a placed order, which may be part paid. */
   @property({ attribute: false }) readOwed?: OwedReader;
-  /** The latest press's read, `owed` unset while unanswered. Each press makes a new object, so an
-   * answer finding another one here belongs to an earlier press and is dropped. */
-  @state() private owedAsk?: { orderId: string; tender: "cash" | "card"; owed?: Owed };
+  @property({ attribute: false }) directBalance?: BillBalance;
+  @property({ attribute: false }) onBalance?: (balance: BillBalance) => void;
+  readonly pending = new TenderPayPending(this);
+
+  @state() private owedAsk?: {
+    visit: number;
+    orderId: string;
+    tender: "cash" | "card";
+    owed?: Owed;
+  };
 
   @state() private view: View = "idle";
   @state() private entry = "";
@@ -475,7 +485,8 @@ export class TillTenderPay extends LitElement {
   override willUpdate(changed: PropertyValues<this>): void {
     if (
       this.owedAsk !== undefined &&
-      (this.owedAsk.orderId !== this.store.id ||
+      (this.owedAsk.visit !== this.store.loadGeneration ||
+        this.owedAsk.orderId !== this.store.id ||
         (["mode", "stage", "paymentWindow", "readOwed"] as const).some((key) => changed.has(key)))
     ) {
       if (this.view === "paying" || this.view === "card") this.#cancel();
@@ -562,13 +573,15 @@ export class TillTenderPay extends LitElement {
   }
 
   #readOwedThen(tender: "cash" | "card", open: () => void): void {
+    this.pending.collected = undefined;
     this.owedAsk = undefined;
     if (!readsOwed(this)) return open();
-    const ask = { orderId: this.store.id, tender };
+    const ask = { visit: this.store.loadGeneration, orderId: this.store.id, tender };
     this.owedAsk = ask;
     void owedFrom(this.readOwed!, ask.orderId).then((owed) => {
       if (this.owedAsk !== ask) return;
       const current =
+        ask.visit === this.store.loadGeneration &&
         ask.orderId === this.store.id &&
         this.isConnected &&
         !this.busy &&
@@ -694,7 +707,11 @@ export class TillTenderPay extends LitElement {
     if (this.view === "weighing") return renderWeighing(this.#weighing);
     if (this.weighOnly) return nothing;
     if (this.view === "paying") return this.#renderPaying();
-    if (this.view === "card") return this.#card.renderCard(aboveActions);
+    if (this.view === "card") {
+      const direct = this.#collects && this.counterFoot !== undefined;
+      const card = this.#card.renderCard(aboveActions, direct);
+      return direct ? html`<div class="direct-card">${card}</div>` : card;
+    }
     if (this.view === "collecting" || this.readerStop !== undefined)
       return this.#card.renderCollecting();
     if (this.view === "card_outcome") return this.#card.renderCardOutcome();
@@ -708,7 +725,7 @@ export class TillTenderPay extends LitElement {
   }
 
   #tenderVariant(action: "cash" | "card" | "pay"): "primary" | "secondary" {
-    if (this.busy && this.sendingTender !== action) return "secondary";
+    if (this.pending.fullyHeld || (this.busy && this.sendingTender !== action)) return "secondary";
     return (this.payQuiet && action === "pay") ||
       this.held ||
       (!this.busy && this.store.lineCount === 0)
@@ -718,6 +735,7 @@ export class TillTenderPay extends LitElement {
 
   /** True, after telling the screen, when the tap must start nothing. */
   #quietTap(): boolean {
+    if (this.view === "idle" && this.pending.explain()) return true;
     if (!this.payQuiet) return false;
     this.dispatchEvent(
       new CustomEvent("pay-quiet-tap", { detail: {}, bubbles: true, composed: true }),
@@ -792,7 +810,7 @@ export class TillTenderPay extends LitElement {
         <wt-button
           class="pay"
           variant=${this.#tenderVariant("cash")}
-          .unavailable=${this.payQuiet}
+          .unavailable=${this.payQuiet || this.pending.fullyHeld}
           .loading=${(this.busy && this.sendingTender === "cash") || this.#reading === "cash"}
           size="md"
           ?disabled=${disabled}
@@ -817,14 +835,13 @@ export class TillTenderPay extends LitElement {
   }
 
   #renderIdleCollect(disabled: boolean, aboveActions: TemplateResult) {
-    return html`
-      ${this.#opensPaymentWindow() ? nothing : html`${this.#card.renderCardExtras()}`}
-      ${aboveActions}
-      <div class="actions">
-        ${this.#renderTenderButtons(disabled)} ${this.#renderReceiptLanguageButton(disabled)}
-      </div>
-      ${this.#renderCounterFoot()}
-    `;
+    const actions = html`<div class="actions">
+      ${this.#renderTenderButtons(disabled)} ${this.#renderReceiptLanguageButton(disabled)}
+    </div>`;
+    const extras = this.#opensPaymentWindow() ? nothing : this.#card.renderCardExtras();
+    if (this.counterFoot && !this.#opensPaymentWindow() && this.payOffered)
+      return html`${this.pending.foot(extras, aboveActions, actions)}${this.#renderCounterFoot()}`;
+    return html`${extras}${aboveActions}${actions}${this.#renderCounterFoot()}`;
   }
 
   /** `withPlace`: a zone that sends to the kitchen without payment can still send it unpaid. */

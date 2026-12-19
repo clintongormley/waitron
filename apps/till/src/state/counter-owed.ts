@@ -47,12 +47,15 @@ export function owedReader(api: Pick<TillApi, "getBillBalance">): OwedReader {
   };
 }
 
-/** Only a placed bill owing more than zero, with no card payment in progress, opens a tender. The
- * client refuses a payment while one is pending, so the form does not invite one. */
 export function owedOf(balance: BillBalance): Owed {
-  if (reservedOf(balance) !== null || balance.payments.some((p) => p.state === "pending"))
-    return { refusal: "sale.payment_in_flight" };
   const outstanding = decimal(balance.outstanding);
+  const held = reservedOf(balance) !== null;
+  if (
+    held
+      ? compareDecimal(outstanding, decimal("0")) <= 0
+      : balance.payments.some((p) => p.state === "pending")
+  )
+    return { refusal: "sale.payment_in_flight" };
   return balance.status === "placed" && compareDecimal(outstanding, decimal("0")) > 0
     ? { amount: outstanding }
     : { refusal: "tender.nothing_owed" };
@@ -75,4 +78,64 @@ export function owedChangedRefusal(error: unknown, tender: Tender): StringKey | 
   if ((error as { code?: unknown } | undefined)?.code !== "bill.allocation_changed")
     return undefined;
   return owedChangedWords(tender);
+}
+
+/** A tap or a payment supersedes the read made when the order opened. */
+export class DirectCounterBalance {
+  #visit?: number;
+  #id?: string;
+  #latest = 0;
+  #balance?: BillBalance;
+
+  constructor(
+    private readonly host: {
+      api: Pick<TillApi, "getBillBalance">;
+      store: { id: string; loadGeneration: number; total: Decimal };
+      stage: string;
+      orderFlow: string;
+      paymentWindow: boolean;
+      requestUpdate(): void;
+    },
+  ) {}
+
+  forOrder(hasSetMenus: boolean) {
+    const { store, stage, orderFlow: mode, paymentWindow } = this.host;
+    const { id, loadGeneration: visit } = store;
+    if (hasSetMenus || !readsOwed({ store, stage, mode, paymentWindow, readOwed: this.read })) {
+      this.clear();
+    } else if (this.#visit !== visit || this.#id !== id) {
+      this.clear();
+      this.#visit = visit;
+      this.#id = id;
+      // A failed preview leaves the total visible. Each press reads again before opening.
+      void this.read(id).catch(() => undefined);
+    }
+    return this.#balance;
+  }
+
+  get balance() {
+    return this.#balance;
+  }
+
+  clear() {
+    this.#latest++;
+    this.#visit = undefined;
+    this.#id = undefined;
+    this.#balance = undefined;
+  }
+
+  readonly read: OwedReader = async (id) => {
+    const request = ++this.#latest;
+    const balance = await owedReader(this.host.api)(id);
+    if (balance.workingOrderId !== id) throw new Error("Unexpected bill");
+    if (request === this.#latest) this.accept(balance);
+    return balance;
+  };
+
+  readonly accept = (balance: BillBalance, refresh = true) => {
+    if (balance.workingOrderId !== this.#id) return;
+    this.#latest++;
+    this.#balance = balance;
+    if (refresh) this.host.requestUpdate();
+  };
 }

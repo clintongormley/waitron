@@ -335,7 +335,7 @@ export class TenderPayCard {
       <wt-button
         class="pay-card"
         variant=${this.#options.cardVariant()}
-        .unavailable=${host.payQuiet}
+        .unavailable=${host.payQuiet || host.pending.fullyHeld}
         .loading=${(host.busy && host.sendingTender === "card") || (this.#options.reading === "card" && host.cardProvider === "none")}
         size="md"
         ?disabled=${disabled || (this.feedback.attempted && this.tipInvalid())}
@@ -350,7 +350,7 @@ export class TenderPayCard {
           ? html`<wt-button
               class="pay-manual-card"
               variant="secondary"
-              .unavailable=${host.payQuiet}
+              .unavailable=${host.payQuiet || host.pending.fullyHeld}
               size="md"
               .loading=${this.#options.reading === "card"}
               ?disabled=${disabled || (this.feedback.attempted && this.tipInvalid())}
@@ -397,7 +397,7 @@ export class TenderPayCard {
     `;
   }
 
-  #renderTip(action: string, padEnter: () => boolean) {
+  #renderTip(action: string, padEnter: () => boolean, compact = false) {
     const { host } = this.#options;
     if (!host.tipsEnabled) return nothing;
     return tipEntry(
@@ -408,6 +408,7 @@ export class TenderPayCard {
       padEnter,
       host.busy,
       (event) => this.#onTipChange(event),
+      compact,
     );
   }
 
@@ -491,7 +492,7 @@ export class TenderPayCard {
     `;
   }
 
-  renderCard(aboveActions: TemplateResult) {
+  renderCard(aboveActions: TemplateResult, direct: boolean) {
     const { host } = this.#options;
     const tip = host.tipsEnabled ? (typedAmount(this.#options.tipEntry) ?? undefined) : undefined;
     const label =
@@ -508,7 +509,7 @@ export class TenderPayCard {
           >
         </div>
       </div>
-      ${this.#renderTip(".confirm", () => this.#options.getTipTyped())}
+      ${this.#renderTip(".confirm", () => this.#options.getTipTyped(), direct)}
       <wt-input
         @keydown=${(e: KeyboardEvent) => submitOnEnter(e, host.shadowRoot!.querySelector<HTMLElement>(".confirm"))}
         name="externalRef"

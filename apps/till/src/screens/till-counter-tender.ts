@@ -804,9 +804,25 @@ export class TillCounterTender {
     try {
       const language = this.host.receiptLanguage.chosen(id);
       const shown = payInvoice.shownInvoiceFor(this.host.payInvoiceFacts(), id);
-      const result = await this.placement.api().collectOrder(id, tender, language, null, shown);
+      const visit = this.placement.store.loadGeneration;
+      const result = await this.placement
+        .api()
+        .collectOrder(
+          id,
+          tender,
+          language,
+          null,
+          shown,
+          ...(tender.owed === undefined ? ([] as const) : ([{ directCounter: true }] as const)),
+        );
       this.host.saleSendEnded(id);
       if (session !== this.placement.operatorSession()) return;
+      if ("balance" in result) {
+        if (ours() && visit === this.placement.store.loadGeneration)
+          form?.pending.showCollection(result.payment.change, result.balance);
+        void this.placement.refreshListsAfterWrite(session, AFTER_SALE_READS);
+        return;
+      }
       this.placement.setResult(result);
       void this.host.handOver.afterPayment(id);
       this.placement.showTicket(id, true, settlementForTicket("counter", result));
