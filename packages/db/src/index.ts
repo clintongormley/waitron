@@ -30,6 +30,7 @@ export type {
 export type { SQL } from "drizzle-orm";
 export { runMigrations } from "./migrate.js";
 export { correctivesOf, originalIsReceipt, ownCorrectivesOf } from "./correctives-of.js";
+export { removedLine } from "./removed-dish.js";
 export { tableExists } from "./table-exists.js";
 export { tableInService } from "./table-in-service.js";
 export { orderDiningLocked, ordersDiningLocked } from "./order-dining.js";
