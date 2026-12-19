@@ -1,6 +1,8 @@
 import type { StringKey } from "../strings.js";
 
 export const galicianCardReaders = {
+  "payments.disconnect": "Desconecta",
+  "payments.disconnect_confirm": "Queres desconectar este provedor?",
   "payments.readers_search": "Busca lectores de tarxetas",
   "payments.readers_search_hint": "Busca lectores",
   "payments.filter_provider_all": "Calquera provedor",

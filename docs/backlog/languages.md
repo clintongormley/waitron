@@ -14,22 +14,11 @@ their full text.
   [C125 spec](../superpowers/specs/2026-11-30-c125-regional-languages.md) has the receipt wording
   sources and the remaining work for setup, dashboard and till.
 
-- **Galician for Dashboard and Setup (A2064).** Dashboard sign-in, navigation, Account settings,
-  Overview, Orders, Adjustments, Sales & takings, Users, access roles, Hours and Staffing have
-  staged Galician wording, along with Devices, Device profiles, Printers, Print agents and the
-  print queue, Servers, Handover intervals, Backups, Cloud services, Email, Box status, Alerts,
-  Diagnostics, Invoices, VAT return, Purchases, Venue settings, Receipts, Translations, Appearance,
-  Products, Courses, Extras, Options, Units, the Image library, Menus, prices, publishing,
-  customer previews, Set menus, Card readers, Check card payments, the Stripe and SumUp forms,
-  fiscal filing, certificates, invoice identity recovery, floor plans, departments, zones,
-  Bookings, Calendar views, seasons, special days, public and local holidays, holiday areas,
-  opening hours, periods, prep stations, routes and Modules.
-  Till help names the Dashboard export in Galician, and the Till and Dashboard use the same pairing
-  labels. The public recovery page still selects English or Spanish.
-  Before release, show content-language names in Galician in the Venue languages list and Translations.
-  Check the language names in the receipt copy hint too. Chromium showed “French” in English
-  for a venue that offers French. Setup comes in the final batch before release checks in the
-  [staging plan](../superpowers/plans/2026-12-15-e-a2064-galician-dashboard.md).
+- **Galician for Setup and Dashboard release checks (A2064).** Stage Setup and check first setup,
+  Dashboard sign-in, a saved setting and language changes in the
+  [release build](../superpowers/plans/2026-12-15-e-a2064-galician-dashboard.md).
+  The public recovery page still selects English or Spanish. Check regional language names
+  and names outside the Spain pack’s Galician list in the release browsers.
 
 - **Galician for Point of Sale (A1998 release checks).** In the release build, check Counter
   wording for invoice limits, email-to-print fallback, payments

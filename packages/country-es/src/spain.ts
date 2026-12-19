@@ -10,6 +10,7 @@ import {
   type SpanishNifKind,
 } from "@waitron/contract/spanish-nif";
 
+import { SPAIN_CONTENT_LANGUAGE_NAMES } from "./content-language-names.js";
 import { SPAIN_HOLIDAY_CALENDAR } from "./holidays.js";
 import { SPAIN_RECEIPT_LABELS, SPAIN_RECEIPT_SAMPLE_ITEMS } from "./receipt-labels.js";
 import { SPAIN_GUEST_BILL_LABELS } from "./guest-bill-labels.js";
@@ -432,13 +433,7 @@ export const SPAIN: CountryPack = {
   guestBillLabels: SPAIN_GUEST_BILL_LABELS,
   receiptSampleItems: SPAIN_RECEIPT_SAMPLE_ITEMS,
   officialLocales: ["es-ES", "ca-ES", "ca-ES-valencia", "gl-ES", "eu-ES"],
-  contentLanguageNames: {
-    es: { gl: "castelán" },
-    ca: { gl: "catalán" },
-    "ca-ES-valencia": { en: "Valencian", es: "valenciano", ca: "valencià", gl: "valenciano" },
-    gl: { gl: "galego" },
-    eu: { eu: "euskara", gl: "éuscaro" },
-  },
+  contentLanguageNames: SPAIN_CONTENT_LANGUAGE_NAMES,
   requiredContentLocales: ["es-ES"],
   requiredContentLanguageNote: SPANISH.requiredContentLanguageNote!,
   moduleIds: ["workforce-es"],

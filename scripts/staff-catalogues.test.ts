@@ -926,6 +926,16 @@ const topics: {
   sameAsEnglish?: readonly string[];
 }[] = [
   {
+    name: "Galician Dashboard",
+    english: dashboardEnglish,
+    base: { ...TABLE_CUSTOMISATION_STRINGS["gl-ES"], ...dashboardGalician },
+  },
+  {
+    name: "Galician Dashboard refusals",
+    english: localizedCodeText(dashboardCodes, "en"),
+    base: localizedCodeText(dashboardCodes, "gl-ES"),
+  },
+  {
     name: "Galician till",
     english: tillEnglish,
     base: {

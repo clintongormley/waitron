@@ -1,3 +1,4 @@
+import { installedContentLanguagePresentation } from "@waitron/country-packs";
 import { LiveData } from "@waitron/dashboard-kit";
 import { capitaliseFirst, type ContentLanguages } from "@waitron/shared";
 import { page, userEvent } from "vitest/browser";
@@ -126,6 +127,17 @@ it.each([
   await flush(el);
   expect(q(el, "h1")?.textContent).toBe(title);
   expect(q(el, "[data-test=venue-languages-link]")?.textContent?.trim()).toBe(link);
+});
+
+it("names the venue's translation languages in Galician", async () => {
+  setLocale("gl-ES");
+  const el = await mount(api());
+  const { names } = installedContentLanguagePresentation();
+  expect(shown(el)).toEqual(
+    expect.arrayContaining(
+      CONFIG.languages.map((code) => capitaliseFirst(names[code]!.gl!, "gl-ES")),
+    ),
+  );
 });
 
 describe("required content languages", () => {
