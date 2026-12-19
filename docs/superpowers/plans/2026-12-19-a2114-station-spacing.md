@@ -1,4 +1,6 @@
-# Reuse search
+# A2114 · Wait for both station messages before measuring the space they release
+
+## Reuse search
 
 - `rg -n 'keeps both station|expect\.poll|scrollHeight' apps/till/src/screens/till-station-screen.test.ts`
   found the existing 390 × 844 case at line 5514. Reuse its two banners, `.screen` and
@@ -17,7 +19,11 @@
 press **Open** immediately or let the board render first. In lane F’s reproduction on
 `92b0441c05`, the queue and control tops stayed at 148 px and scroll stayed at 0 while
 `scrollHeight` grew from 390 to 459 px. The early measurement reproduced the −8 px drop
-from #6457, job 155928532643. The measured controls stayed put.
+from #6457, job 155928532643. The 8 px gap already matched because the board had
+rendered. At 390 px the opening stack’s ResizeObserver had yet to set
+`--opening-messages`. From 452 to 459 the opening measurement grew from 46 to
+53.59375 px while the board measurement held at 53.59375 px. This changed the room
+below the queue. We saw no movement of the queue or control on this unscrolled screen.
 
 ## Change and controls
 
@@ -26,8 +32,10 @@ from #6457, job 155928532643. The measured controls stayed put.
   the dismissal check fails with −8 px against the measured opening height
   (46 px in CI, 53.59375 px in the repeated local run).
 - [ ] After the unchanged gap check, poll `getComputedStyle(screen).paddingBottom` in
-  pixels. On each attempt subtract both live banner heights and expect the remainder
-  to match `--wt-space-4` plus twice `--wt-space-2` (16 + 8 + 8 px). Only then record
+  pixels. On each attempt subtract the live heights of both banners’ closest
+  `[data-local-refusals]` stacks. Compare the remainder with the computed value of
+  `--wt-space-4` plus twice `--wt-space-2` using `toBeCloseTo(expected, 0)` for fractional
+  pixels. Only then record
   `scrollHeight` and `openingHeight`.
 - [ ] Rerun with the extra frame, then remove it and run the whole file without `-t`.
   Keep every dismissal assertion unchanged. Only the opening banner disappears,
@@ -35,6 +43,5 @@ from #6457, job 155928532643. The measured controls stayed put.
 
 ## Files and exclusions
 
-Change only `apps/till/src/screens/till-station-screen.test.ts`. Estimated lines added/removed
-are production +0/−0, test +9/−0 and support +0/−0, excluding this plan. Link this plan from A2037 in
-`docs/backlog.md`. No fixed delay, shared helper or layout change. Keep the fix in its own PR and land after CI passes.
+Change the existing case in `apps/till/src/screens/till-station-screen.test.ts`. Estimated lines added/removed
+are production +0/−0, test +12/−0 and support +0/−0, excluding this plan. In `docs/backlog.md`, link the station check plan from A2037 as the queue requires a backlog update. No fixed delay, shared helper or layout change. Keep the fix in its own PR and land after CI passes.
