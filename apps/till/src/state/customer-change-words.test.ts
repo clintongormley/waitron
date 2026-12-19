@@ -29,6 +29,29 @@ function attempt(over: Partial<InvoiceDeliveryAttempt>): InvoiceDeliveryAttempt 
 }
 
 describe("customerChangeRefusal", () => {
+  it("says the corrected receipt can be neither printed nor emailed when the reopened bill cannot close first", () => {
+    const unsendable = [
+      refused("device.forbidden_action", { status: 403, action: "receipt" }),
+      refused("receipt.no_printer"),
+    ];
+    for (const error of unsendable)
+      expect(customerChangeRefusal(error)).toEqual({
+        message: "This device cannot print the corrected receipt, and it cannot be emailed.",
+        field: "",
+      });
+    setLocale("es");
+    for (const error of unsendable)
+      expect(customerChangeRefusal(error).message).toBe(
+        "Este dispositivo no puede imprimir el ticket corregido y no se puede enviar por correo.",
+      );
+  });
+
+  it("keeps the profile's own sentence for another forbidden action", () => {
+    expect(
+      customerChangeRefusal(refused("device.forbidden_action", { action: "take-orders" })),
+    ).toEqual({ message: codeMessage("device.forbidden_action"), field: "" });
+  });
+
   it("words each refusal the box can give a press, at the bottom", () => {
     const cases: [Error, string][] = [
       [refused("customer_change.give_back_open"), "A refund on this invoice is still under way."],

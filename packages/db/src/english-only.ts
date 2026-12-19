@@ -86,6 +86,10 @@ export const KEEPS_NON_ENGLISH: Readonly<Record<string, Keep>> = {
     reason: VERIFACTU_NAMES,
     findings: 6,
   },
+  "apps/server/src/bill-reopen-close-first.test.ts": {
+    reason: VERIFACTU_NAMES,
+    findings: 4,
+  },
   "apps/server/src/first-setup-start-again-hour.test.ts": {
     reason: VERIFACTU_NAMES,
     findings: 1,

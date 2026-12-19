@@ -79,7 +79,8 @@ export function mountFullInvoiceReissueApi(app: Hono, deps: TillApiDeps, log: Lo
 
   /** The clock first, so a box waiting for its time reads no sale; then the session, read again
    * inside this transaction; then the receipt's orders, which it answers; then, writing nothing,
-   * what the write would refuse, a reopened bill as closing it first would ({@link refuseClosingFirst}). */
+   * what would stop a reopened bill closing first ({@link refuseClosingFirst}). The receipt itself is
+   * judged after: the write's close can change what it stands at. */
   async function admit(tx: Transaction, session: Session, id: SaleId) {
     await deps.backend.refuseUntilRecordable(tx, deps.clock.now());
     const current = await recheckFireSession(tx, session);
@@ -90,9 +91,8 @@ export function mountFullInvoiceReissueApi(app: Hono, deps: TillApiDeps, log: Lo
       current,
       workingOrderIds.map((orderId) => ({ orderId })),
     );
-    const { standing } = await previewReissue(tx, deps.backend, id);
     await refuseClosingFirst(tx, workingOrderIds, session.personId);
-    return { workingOrderIds, standing };
+    return workingOrderIds;
   }
 
   app.post("/api/transactions/:saleId/full-invoice/preview", (c) =>
@@ -100,7 +100,8 @@ export function mountFullInvoiceReissueApi(app: Hono, deps: TillApiDeps, log: Lo
       const session = await requireSession(deps, c, { action: "take-orders" });
       const id = brandSaleId(pathId(c.req.param("saleId"), "sale"));
       const result = await withTransaction(deps.db, async (tx) => {
-        const { workingOrderIds, standing } = await admit(tx, session, id);
+        const workingOrderIds = await admit(tx, session, id);
+        const { standing } = await previewReissue(tx, deps.backend, id);
         // The write refuses the same when it closes the bill first.
         await refuseUnsendableFirstClose(
           tx,
@@ -126,7 +127,7 @@ export function mountFullInvoiceReissueApi(app: Hono, deps: TillApiDeps, log: Lo
       const id = brandSaleId(pathId(c.req.param("saleId"), "sale"));
       const body = asObject(await readRawJsonBody<unknown>(c));
       const result = await withTransaction(deps.db, async (tx) => {
-        const { workingOrderIds } = await admit(tx, session, id);
+        const workingOrderIds = await admit(tx, session, id);
         await requireEconomicWrite(tx, cfg, deps.admission);
         const { address, ...counterparty } = checkedInvoiceRecipient(deps.backend, body.recipient);
         const delivery = await checkedInvoiceChoiceDelivery(tx, {

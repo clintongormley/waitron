@@ -1187,6 +1187,30 @@ describe("Make it a full invoice on a receipt whose bill is reopened in place", 
   });
 });
 
+describe("Make it a full invoice on a receipt given back to nothing while its bill is reopened, the bill gaining a dish", () => {
+  it("closes the bill first, its substitution restating the receipt at the bill's 19.00, then credits and repeats that", async () => {
+    const { saleId, billId } = await receipt();
+    const reopened = await reopenInPlace(venue, billId);
+    expect(reopened.status, JSON.stringify(reopened.json)).toBe(200);
+    await givenBack(saleId, "9.00");
+    await inTx(venue, (tx) =>
+      addTabRound(tx, venue.cfg, billId, [
+        { menuItemId: venue.offerFor("Croquettes"), quantity: "1" },
+      ]),
+    );
+
+    const made = await write(saleId, request({ medium: "receipt" }));
+
+    expect(made.status, JSON.stringify(made.json)).toBe(200);
+    const { invoiceSaleId, creditSaleId } = made.json as Record<string, string>;
+    expect(reopeningsOf(venue.db, billId)).toEqual([
+      { closedHow: "printed", correctiveSaleId: expect.any(String) },
+    ]);
+    expect(filedInvoiceOf(venue.db, invoiceSaleId!)).toMatchObject({ kind: "F1", total: "19.00" });
+    expect(filedInvoiceOf(venue.db, creditSaleId!)).toMatchObject({ total: "-19.00" });
+  });
+});
+
 describe("Make it a full invoice on a receipt whose bill was reopened for another dish", () => {
   it("credits and repeats every dish, the added one too, at what the goodwill left of it", async () => {
     const { saleId, billId } = await receipt();

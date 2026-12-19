@@ -5,14 +5,23 @@ import "@waitron/ui/src/components/wt-choice-tile.js";
 import "@waitron/ui/src/components/wt-icon.js";
 import { codeMessage } from "../i18n/codes.js";
 import { t } from "../i18n/t.js";
+import { unsendableCorrection } from "../state/close-first-refusal.js";
 import type { FullInvoiceReissueApi } from "../api/full-invoice-reissue-api.js";
 
-const REFUSALS = new Set(["sale.reissue_not_admitted", "fiscal.credit_not_admitted"]);
+const REFUSALS = new Set([
+  "sale.reissue_not_admitted",
+  "fiscal.credit_not_admitted",
+  // What stops the write closing a reopened bill first.
+  "draft.taken_over",
+  "bill.unsent_dishes",
+  "order.payment_in_flight",
+  "bill.refund_in_progress",
+  "device.forbidden_action",
+  "receipt.no_printer",
+]);
 
 type Offer =
-  | { kind: "make" }
-  | { kind: "show"; invoiceSaleId: string }
-  | { kind: "refused"; code: string; reason: unknown };
+  { kind: "make" } | { kind: "show"; invoiceSaleId: string } | { kind: "refused"; message: string };
 
 function offerFor(error: unknown): Offer | null {
   if (typeof error !== "object" || error === null) return null;
@@ -20,7 +29,10 @@ function offerFor(error: unknown): Offer | null {
   if (typeof code !== "string" || !REFUSALS.has(code)) return null;
   if (reason === "already_reissued" && typeof invoiceSaleId === "string")
     return { kind: "show", invoiceSaleId };
-  return { kind: "refused", code, reason };
+  return {
+    kind: "refused",
+    message: unsendableCorrection(error) ?? codeMessage(code, undefined, { reason }),
+  };
 }
 
 /** A past receipt's Make it a full invoice, offered only once its preview answers. */
@@ -98,9 +110,7 @@ export class TillReceiptFullInvoice extends LitElement {
           ><wt-icon slot="leading" name="page"></wt-icon
         ></wt-choice-tile>`;
       case "refused":
-        return html`<p data-full-invoice-refused>
-          ${codeMessage(offer.code, undefined, { reason: offer.reason })}
-        </p>`;
+        return html`<p data-full-invoice-refused>${offer.message}</p>`;
     }
   }
 }

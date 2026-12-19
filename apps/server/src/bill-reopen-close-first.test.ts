@@ -344,7 +344,7 @@ describe("closing a reopened bill first", () => {
     expect(await reopeningsOf(billId)).toEqual([{ closedHow: null, correctiveSaleId: null }]);
   });
 
-  it("refuses while a card refund is pending, in the preview and the write as a full invoice does, and the walk-out with bill.refund_in_progress, writing nothing", async () => {
+  it("refuses bill.refund_in_progress while a card refund is pending, in the full invoice's preview and write and the walk-out, writing nothing", async () => {
     const { tabId, partyId, cardId } = await settledCardBill();
     const saleId = await ownSale(tabId);
     ok(await reopenInPlace(venue(), tabId));
@@ -367,15 +367,12 @@ describe("closing a reopened bill first", () => {
     const before = filed().length;
     const refusal = {
       status: 409,
-      json: { code: "sale.reissue_not_admitted", params: { saleId, reason: "refund_pending" } },
+      json: { code: "bill.refund_in_progress", params: { workingOrderId: tabId } },
     };
 
     expect(await preview(saleId)).toEqual(refusal);
     expect(await writeFullInvoice(saleId)).toEqual(refusal);
-    expect(await leaveUnpaid(partyId, tabId)).toEqual({
-      status: 409,
-      json: { code: "bill.refund_in_progress", params: { workingOrderId: tabId } },
-    });
+    expect(await leaveUnpaid(partyId, tabId)).toEqual(refusal);
     expect(filed().length).toBe(before);
     expect(await reopeningsOf(tabId)).toEqual([{ closedHow: null, correctiveSaleId: null }]);
   });
