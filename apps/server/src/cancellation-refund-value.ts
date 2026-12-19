@@ -331,6 +331,27 @@ export function filedFamilyOf(
   return rows.map((row, i) => ({ rowId: row!.id, dish: i === 0, sold: soldAmount(row!)! }));
 }
 
+/** What the stored line `line`'s own filed row sold for, in cents: the row at its position, or a
+ * portion's share of its dish row or of its one extra's row; none when that cannot be read or the
+ * portion's family has more than one extra. */
+export function filedLineOf(
+  filing: BillFiling,
+  pairs: FilingPairs,
+  line: Stored,
+): number | undefined {
+  const dishId = line.parentLineId ?? line.id;
+  if (!filing.bindings.has(dishId)) {
+    const row = pairs.atPosition.get(line.id);
+    return row === undefined ? undefined : (soldAmount(row) ?? undefined);
+  }
+  const family = pairs.familyOf.get(dishId);
+  if (family === undefined || family.length > 2 || byPortion(pairs, dishId, family) === undefined)
+    return undefined;
+  return portionShares(pairs, dishId).find(
+    ({ row }) => (row.parentLineId === null) === (line.parentLineId === null),
+  )?.share;
+}
+
 /** An unbound line's family, each paired by position with a filed row no portion is linked to. */
 function byPosition(
   pairs: FilingPairs,

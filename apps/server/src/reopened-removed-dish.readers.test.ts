@@ -76,10 +76,11 @@ it.each([
   expect((Number(await reportedSales()) - Number(before)).toFixed(2)).toBe(sales);
 });
 
-/** A takeaway bill of a Burger, a Bottle of wine and a Salad, `ask` given on the burger, the salad
- * served, printed unpaid, reopened in place, the burger taken off and the bill closed. */
-async function printedAndBurgerRemoved(ask: Record<string, unknown>) {
-  const billId = await B.takeawayOf(["Burger", "1"], ["Bottle of wine", "1"], ["Salad", "1"]);
+/** A takeaway bill of `burgers` Burgers, a Bottle of wine and a Salad, `ask` given on the first
+ * burger, the salad served, printed unpaid, reopened in place, that burger taken off and the bill
+ * closed. */
+async function printedAndBurgerRemoved(ask: Record<string, unknown>, burgers = "1") {
+  const billId = await B.takeawayOf(["Burger", burgers], ["Bottle of wine", "1"], ["Salad", "1"]);
   await B.adjust(billId, (await B.dish(billId, "Burger")).id, ask);
   const [party] = venue().db.all<{ partyId: string }>(
     sql`select party_id as partyId from working_orders where id = ${billId}`,
@@ -92,8 +93,8 @@ async function printedAndBurgerRemoved(ask: Record<string, unknown>) {
   return { billId, partyId: party!.partyId };
 }
 
-it("Close without paying takes the unserved wine off a printed bill a dish with money off was taken off", async () => {
-  const { billId, partyId } = await printedAndBurgerRemoved(halfOff);
+/** Close without paying on the bill, as its read offers it; what it filed. */
+async function closeWithoutPaying(billId: string, partyId: string) {
   const path = closeWithoutPayingPath(billId);
   const read = B.ok(await send(venue().app, venue().cookie, "GET", path), "read");
   expect(read.json.refusal).toBeNull();
@@ -110,7 +111,22 @@ it("Close without paying takes the unserved wine off a printed bill a dish with 
     }),
     "close without paying",
   );
-  expect(B.filedSince(from)).toEqual([[["21.00", "-22.00"]]]);
+  return B.filedSince(from);
+}
+
+it("Close without paying takes the unserved wine off a printed bill a dish with money off was taken off", async () => {
+  const { billId, partyId } = await printedAndBurgerRemoved(halfOff);
+  expect(await closeWithoutPaying(billId, partyId)).toEqual([[["21.00", "-22.00"]]]);
+});
+
+it("Close without paying takes the unserved dishes off a printed bill one of two burgers from one order line with money off was taken off", async () => {
+  const { billId, partyId } = await printedAndBurgerRemoved(halfOff, "2");
+  expect(await closeWithoutPaying(billId, partyId)).toEqual([
+    [
+      ["10.00", "-16.50"],
+      ["21.00", "-22.00"],
+    ],
+  ]);
 });
 
 it("Close without paying still refuses a printed bill whose receipt shared its money with a free dish since taken off", async () => {

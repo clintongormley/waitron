@@ -8,14 +8,16 @@ import { readBillEditState } from "./bill-editing.js";
 import { provisionAdvanceVenue, type AdvanceVenue } from "./testing/advance-bills.js";
 import { inTx, send } from "./testing/bill-venue.js";
 import { removedDishBills } from "./testing/removed-dish-bills.js";
-import { revisionOf } from "./testing/split-after-print-fixture.js";
+import { closeWithoutPayingPath } from "./testing/cancel-bill.js";
+import { dishesOf, printBill, revisionOf, serve } from "./testing/split-after-print-fixture.js";
 import { offerProducts } from "./testing/zone-offers.js";
 import "./errors.js";
 
 let at: AdvanceVenue;
-/** Burger's extras list, offering Salad at 1.00. */
+/** Burger's extras list, offering Salad and Bottle of wine at 1.00 each. */
 let extraListId: string;
 let saladId: string;
+let wineId: string;
 
 useVenueDb({
   resetPerTest: false,
@@ -29,6 +31,7 @@ useVenueDb({
         .map((row) => [row.name, row.id]),
     );
     saladId = ids.get("Salad")!;
+    wineId = ids.get("Bottle of wine")!;
     await inTx(at.venue, async (tx) => {
       const extras = await createExtraList(
         tx,
@@ -39,7 +42,10 @@ useVenueDb({
           minPicks: 0,
           maxPicks: 1,
           active: true,
-          items: [{ productId: saladId, maxQuantity: 1, preselected: false, price: "1.00" }],
+          items: [
+            { productId: saladId, maxQuantity: 1, preselected: false, price: "1.00" },
+            { productId: wineId, maxQuantity: 1, preselected: false, price: "1.00" },
+          ],
         },
         at.venue.cfg.locale,
       );
@@ -74,6 +80,39 @@ async function burgerRemoved(amount: string, before: (billId: string) => Promise
   await B.cancel(billId, (await B.dish(billId, "Burger")).lineNo);
   await B.close(billId);
   return { billId, from };
+}
+
+/** The bill's party. */
+function partyOf(billId: string) {
+  return venue().db.all<{ partyId: string }>(
+    sql`select party_id as partyId from working_orders where id = ${billId}`,
+  )[0]!;
+}
+
+/** A Burger with the extra `productId` (Salad by default) added to the bill and sent to the
+ * kitchen. */
+async function addBurgerWith(billId: string, productId = saladId) {
+  const { partyId } = partyOf(billId);
+  B.ok(
+    await send(venue().app, venue().cookie, "POST", `/api/parties/${partyId}/groups`, {
+      expectedEdit: await inTx(venue(), (tx) => readBillEditState(tx, billId)),
+      submissionId: randomUUID(),
+      expectedPartyRevision: revisionOf(venue(), partyId),
+      groups: [
+        {
+          lines: [
+            {
+              menuItemId: at.offerFor("Burger"),
+              quantity: "1",
+              extras: [{ listId: extraListId, picks: [{ productId, quantity: 1 }] }],
+            },
+          ],
+          release: "fire",
+        },
+      ],
+    }),
+    "add",
+  );
 }
 
 describe("a dish taken off a paid bill reopened in place", () => {
@@ -133,29 +172,7 @@ describe("a dish taken off a paid bill reopened in place", () => {
 
   it("takes a free dish's paid extra off with it", async () => {
     const billId = await B.takeawayOf(["Bottle of wine", "1"]);
-    const [party] = venue().db.all<{ partyId: string }>(
-      sql`select party_id as partyId from working_orders where id = ${billId}`,
-    );
-    B.ok(
-      await send(venue().app, venue().cookie, "POST", `/api/parties/${party!.partyId}/groups`, {
-        expectedEdit: await inTx(venue(), (tx) => readBillEditState(tx, billId)),
-        submissionId: randomUUID(),
-        expectedPartyRevision: revisionOf(venue(), party!.partyId),
-        groups: [
-          {
-            lines: [
-              {
-                menuItemId: at.offerFor("Burger"),
-                quantity: "1",
-                extras: [{ listId: extraListId, picks: [{ productId: saladId, quantity: 1 }] }],
-              },
-            ],
-            release: "fire",
-          },
-        ],
-      }),
-      "add",
-    );
+    await addBurgerWith(billId);
     await B.adjust(billId, (await B.dish(billId, "Burger")).id, comp);
     await B.payRest(billId, "22.00");
     const from = B.mark();
@@ -212,5 +229,39 @@ describe("unchanged", () => {
     );
     await B.close(billId, "unchanged");
     expect(B.filedSince(from)).toEqual([]);
+  });
+});
+
+describe("Close without paying after a dish was taken off a printed bill", () => {
+  // The free burger's share went to the other dishes at their own rates on the receipt: the paid
+  // burger's family filed 10.45 at 10% and 0.63 at 21%, 11.08 in all. Its money off makes it charge
+  // 10.57 and 0.51 now, also 11.08 in all, so only line by line does the bill differ from its receipt.
+  it("still refuses when a dish and its extra charge what their receipt rows sold for only together", async () => {
+    const billId = await B.takeawayOf(["Burger", "1"], ["Salad", "1"]);
+    await addBurgerWith(billId, wineId);
+    const free = await B.dish(billId, "Burger", 0);
+    const paid = await B.dish(billId, "Burger", 1);
+    const salad = await B.dish(billId, "Salad");
+    const extra = (await dishesOf(venue(), billId)).find(
+      ({ parentLineId }) => parentLineId === paid.id,
+    )!;
+    await B.adjust(billId, free.id, comp);
+    const party = partyOf(billId);
+    B.ok(await serve(venue(), party, billId, "Salad"), "serve");
+    B.ok(await printBill(venue(), party, billId, true), "print");
+    await B.reopen(billId);
+    await B.cancel(billId, free.lineNo, { closeConfirmed: false });
+    for (const [lineId, amount] of [
+      [extra.id, "0.20"],
+      [paid.id, "6.22"],
+      [salad.id, "4.03"],
+    ] as const)
+      await B.adjust(billId, lineId, { action: "discount_amount", amount });
+    await B.close(billId);
+    const read = B.ok(
+      await send(venue().app, venue().cookie, "GET", closeWithoutPayingPath(billId)),
+      "read",
+    );
+    expect(read.json.refusal).toEqual({ code: "bill.receipt_not_reducible" });
   });
 });
