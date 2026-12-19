@@ -282,6 +282,9 @@ it("explains a refused font above the size limit and keeps the saved Spanish sel
   const picker = el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-file-input"]>(
     "wt-file-input[name=headingFontFile]",
   )!;
+  await expect
+    .element(page.getByText(t("customer_menu.style.font_replace"), { exact: true }))
+    .toBeVisible();
   chooseFiles(picker, new File([new Uint8Array(256 * 1024 + 1)], "Large.woff2"));
   await expect
     .poll(() => picker.error, { timeout: 1000 })
