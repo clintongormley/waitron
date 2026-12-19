@@ -442,7 +442,7 @@ export interface EmergencyHandoverDeclaration {
   signIn: HandoverSignIn | undefined;
   statements: { sourceSwitchedOff: true; noParallelRecovery: true; missingTailAccepted: true };
   reason: string;
-  locale: "en" | "es";
+  locale: "en" | "es" | "ca-ES" | "ca-ES-valencia";
 }
 
 /** What the box's watch for another box answering the venue's name last found. */

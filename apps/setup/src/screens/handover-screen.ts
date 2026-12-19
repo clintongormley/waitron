@@ -59,7 +59,7 @@ import {
 import { invalidFieldsMessage, passwordVisibility, currentLocale, format, t } from "../i18n/t.js";
 import type { StringKey } from "../i18n/strings.js";
 import { LocaleChangeController } from "../i18n/locale-controller.js";
-import { masterKeyFieldWords } from "../i18n/master-key-words.js";
+import { masterKeyFieldWords, wordsLanguage } from "../i18n/master-key-words.js";
 import { type DriveFileChange } from "../widgets/drive-backups.js";
 import "../widgets/drive-backups.js";
 
@@ -1388,6 +1388,7 @@ export class SetupHandoverScreen extends LitElement {
     if (this.busy || !this.#validDeclaration() || this.copyRefused) return;
     this.busy = true;
     this.actionError = "";
+    const locale = wordsLanguage();
     // A copy refusal the switch request itself answered saved nothing; one from a check of the copy
     // afterwards may be of a switch already saved, so it never sends the person back to choose a copy.
     let switchRefused = false;
@@ -1401,7 +1402,7 @@ export class SetupHandoverScreen extends LitElement {
         operationId: makeBrowserUuid(),
         expectedCopy: this.copyPreview!.copy,
         reason: this.reason,
-        locale: currentLocale().startsWith("es") ? "es" : "en",
+        locale,
         statements: {
           sourceSwitchedOff: true,
           noParallelRecovery: true,
