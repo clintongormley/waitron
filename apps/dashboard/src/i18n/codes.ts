@@ -8,6 +8,7 @@ import { formatBytes, type RegionalStaffText } from "@waitron/shared";
 import { formatRecentMinute } from "../date-utils.js";
 import { t, currentLocale, pickLocale } from "./t.js";
 import { en, es } from "./strings.js";
+import { galicianSignInAndShell } from "./strings/sign-in-shell-gl.js";
 import { galicianBoxStatus } from "./strings/box-status-gl.js";
 import { catalanBoxStatus, valencianBoxStatus } from "./strings/box-status.js";
 import { galicianCloudServices } from "./strings/cloud-services-gl.js";
@@ -64,6 +65,7 @@ export const CODE_MESSAGES: Readonly<
     "ca-ES": "La carta encara no s’ha publicat.",
   },
   "diet.invalid_contains_tag": {
+    "gl-ES": "A etiqueta de contido alimentario non é válida.",
     en: "Choose a valid dietary contains tag",
     es: "Elige una etiqueta dietética válida",
   },
@@ -150,6 +152,8 @@ export const CODE_MESSAGES: Readonly<
     "gl-ES": "A acción non se realizou. Precisas confirmar a túa identidade.",
   },
   "node.spare": {
+    "gl-ES":
+      "Este é o servidor de reserva. As pantallas e os datos do local non están dispoñibles aquí.",
     en: "This box is the spare. The venue's screens and data are unavailable here.",
     es: "Este es el servidor de reserva. Las pantallas y los datos del local no están disponibles aquí.",
   },
@@ -161,10 +165,14 @@ export const CODE_MESSAGES: Readonly<
     "gl-ES": "Detívose a solicitude. O resultado non está dispoñible.",
   },
   "fiscal.fingerprint_mismatch": {
+    "gl-ES":
+      "Fallou unha comprobación e non se gardou o novo rexistro de facturación. É un fallo de Waitron.",
     en: "A check failed and the new invoice record was not saved. This is a fault in Waitron.",
     es: "Una comprobación ha fallado y no se ha guardado el nuevo registro de facturación. Es un fallo de Waitron.",
   },
   "fiscal.chain_handed_over": {
+    "gl-ES":
+      "Este servidor xa non é o principal e non pode engadir novos rexistros para a Axencia Tributaria.",
     en: "This box is no longer the main box, so it cannot add new records for the tax agency.",
     es: "Este servidor ya no es el servidor principal, así que no puede añadir registros nuevos para Hacienda.",
   },
@@ -208,23 +216,25 @@ export const CODE_MESSAGES: Readonly<
     "gl-ES": "Non hai ningunha factura completa con ese NIF.",
   },
   "vat_rate.area_unsupported": {
+    "gl-ES":
+      "Waitron non ten tipos de IVE para o país e o territorio fiscal deste local, fixados ao configurar o servidor. É un fallo de Waitron.",
     en: `Waitron has no VAT rates for this venue's country and fiscal territory, which were fixed when the box was set up, so trying again will not help. This is a fault in Waitron; choose ${en["problem_report.title"]} at the top of the page to report it.`,
     es: `Waitron no tiene tipos de IVA para el país y el territorio fiscal de este local, que quedaron fijados al configurar el servidor, así que reintentarlo no servirá. Es un fallo de Waitron; elige ${es["problem_report.title"]} en la parte superior de la página para comunicarlo.`,
   },
   "venue.time_zone_invalid": {
     en: en["zone_repair.invalid_zone"],
     es: es["zone_repair.invalid_zone"],
-    "gl-ES": "Ese fuso horario non é válido para este local.",
+    "gl-ES": galicianSignInAndShell["zone_repair.invalid_zone"],
   },
   "venue.time_zone_conversion_failed": {
     en: en["zone_repair.conversion_failed"],
     es: es["zone_repair.conversion_failed"],
-    "gl-ES": "Non se puido calcular a hora local deste fuso horario.",
+    "gl-ES": galicianSignInAndShell["zone_repair.conversion_failed"],
   },
   "venue.time_zone_repair_not_needed": {
     en: en["zone_repair.not_needed"],
     es: es["zone_repair.not_needed"],
-    "gl-ES": "O local xa ten un fuso horario válido.",
+    "gl-ES": galicianSignInAndShell["zone_repair.not_needed"],
   },
   "attendance.state_changed": {
     en: "The attendance record changed.",
@@ -258,6 +268,7 @@ export const CODE_MESSAGES: Readonly<
   },
 
   "ticket.extra_not_movable": {
+    "gl-ES": "Os extras non se poden mover por separado.",
     en: "Extras cannot be moved separately",
     es: "Los extras no se pueden pasar por separado",
   },
@@ -902,6 +913,7 @@ export const CODE_MESSAGES: Readonly<
     "gl-ES": "Cambiouse o contrasinal. Inicia sesión co novo contrasinal para continuar.",
   },
   "profile.invalid": {
+    "gl-ES": "Falta un nome ou apelido obrigatorio.",
     en: "A required name is missing.",
     es: "Falta un nombre o apellido obligatorio.",
   },
@@ -1309,10 +1321,12 @@ export const CODE_MESSAGES: Readonly<
     "gl-ES": "Non se puido completar a solicitude. Téntao de novo.",
   },
   "mail.relay_refused": {
+    "gl-ES": "Waitron Cloud non puido aceptar este correo.",
     en: "Waitron Cloud could not accept this email.",
     es: "Waitron Cloud no ha podido aceptar este correo.",
   },
   "mail.relay_unknown": {
+    "gl-ES": "Waitron Cloud non puido confirmar se se enviou este correo. Aínda pode chegar.",
     en: "Waitron Cloud could not confirm whether this email was sent. It may still arrive. Request a new email if you need another link or code.",
     es: "Waitron Cloud no ha podido confirmar si se ha enviado este correo. Aún puede llegar. Solicita un correo nuevo si necesitas otro enlace o código.",
   },
@@ -1803,14 +1817,18 @@ export const CODE_MESSAGES: Readonly<
     "gl-ES": "Non se atopou esa factura.",
   },
   "deferred_close.ineligible": {
+    "gl-ES":
+      "Non se pode pechar esta conta como pagamento aprazado porque xa se pagou, se modificou ou se anulou, ou porque non queda nada por pagar.",
     en: "This bill can't be closed as a deferred payment: it has already been paid, changed or cancelled, or owes nothing",
     es: "Esta cuenta no se puede cerrar como pago aplazado: ya se ha pagado, modificado o anulado, o no debe nada",
   },
   "deferred_close.conflict": {
+    "gl-ES": "O total ou os datos de facturación desta conta cambiaron desde que a abriches.",
     en: "This bill's total or invoice details have changed since you opened it.",
     es: "El total o los datos de factura de esta cuenta han cambiado desde que la abriste.",
   },
   "submission.id_reused": {
+    "gl-ES": "Esta solicitude non coincide co que se enviou antes.",
     en: "This request could not be matched to what was sent before.",
     es: "Esta petición no coincide con la que se envió antes.",
     "ca-ES": "Aquesta sol·licitud no coincideix amb la que es va enviar abans.",
@@ -2156,10 +2174,12 @@ export const CODE_MESSAGES: Readonly<
     "gl-ES": "Os importes ou a desagregación do IVE da compra non son válidos.",
   },
   "shared.invalid_decimal": {
+    "gl-ES": "O valor non é válido.",
     en: "The value is invalid.",
     es: "El valor no es válido.",
   },
   "shared.decimal_overflow": {
+    "gl-ES": "Ese importe é demasiado grande.",
     en: "That amount is too large",
     es: "Ese importe es demasiado grande",
   },
@@ -2201,6 +2221,7 @@ export const CODE_MESSAGES: Readonly<
       "O servidor non puido ler o número da súa chave de copia de seguridade. Cambiala podería crear unha chave que aínda conserva un servidor retirado. Non se cambiou nada.",
   },
   "promotion.break_glass_invalid": {
+    "gl-ES": "Esa non é a clave mestra actual.",
     en: "That is not the current master key.",
     es: "Esa no es la clave maestra actual.",
   },
@@ -2331,6 +2352,8 @@ export const CODE_MESSAGES: Readonly<
     "gl-ES": "Waitron non puido verificar a copia de seguridade gardada.",
   },
   "restore.archive_resource_limit": {
+    "gl-ES":
+      "Ao comprobar a copia de seguridade, Waitron acadou o límite de tamaño da copia ou de espazo no disco.",
     en: "Waitron reached a limit on backup size or disk space while checking the copy.",
     es: "Waitron alcanzó un límite de tamaño o espacio en disco al comprobar la copia.",
   },
@@ -2523,32 +2546,38 @@ export const CODE_MESSAGES: Readonly<
     "gl-ES": "Este provedor de pagamentos está desactivado.",
   },
   "payment.tip_rates_required": {
+    "gl-ES": "Falta polo menos unha propina suxerida.",
     en: "Enter at least one suggested tip.",
     es: "Introduce al menos una propina sugerida.",
     "ca-ES": "Introdueix almenys una propina suggerida.",
     "ca-ES-valencia": "Introduïx almenys una propina suggerida.",
   },
   "payment.tip_rate_duplicate": {
+    "gl-ES": "As propinas suxeridas deben ser distintas.",
     en: "Each suggested tip must be different.",
     es: "Cada propina sugerida debe ser distinta.",
     "ca-ES": "Cada propina suggerida ha de ser diferent.",
     "ca-ES-valencia": "Cada propina suggerida ha de ser diferent.",
   },
   "payment.tip_rate_out_of_range": {
+    "gl-ES": "Cada propina suxerida debe ser superior ao 0 % e como máximo do 100 %.",
     en: "A suggested tip must be more than 0% and at most 100%.",
     es: "Una propina sugerida debe ser mayor que el 0 % y como máximo del 100 %.",
     "ca-ES": "Una propina suggerida ha de ser superior al 0 % i com a màxim del 100 %.",
     "ca-ES-valencia": "Una propina suggerida ha de ser superior al 0 % i com a màxim del 100 %.",
   },
   "payment.provider_in_use": {
+    "gl-ES": "Este provedor aínda ten lectores de tarxetas activados.",
     en: "This provider still has card readers switched on.",
     es: "Este proveedor todavía tiene lectores de tarjetas activados.",
   },
   "payment.provider_credential_rejected": {
+    "gl-ES": "O provedor de pagamentos rexeitou eses datos.",
     en: "The payment provider rejected those details.",
     es: "El proveedor de pagos rechazó esos datos.",
   },
   "payment.provider_merchant_ambiguous": {
+    "gl-ES": "Esa clave corresponde a máis dun comercio.",
     en: "That key covers more than one merchant.",
     es: "Esa clave cubre más de un comercio.",
   },
@@ -2560,6 +2589,7 @@ export const CODE_MESSAGES: Readonly<
     "gl-ES": "Ese provedor de pagamentos non está dispoñible",
   },
   "payment.provider_duplicate": {
+    "gl-ES": "Hai un problema coa configuración do provedor de pagamentos.",
     en: "There is a problem with the payment provider setup",
     es: "Hay un problema con la configuración del proveedor de pagos",
   },
@@ -3110,6 +3140,7 @@ export const CODE_MESSAGES: Readonly<
       "Este servidor xa rexistrou que fixo o traspaso con outros datos. O rexistro non se cambiou. É un fallo de Waitron.",
   },
   "provisioning.database_ahead": {
+    "gl-ES": "A base de datos contén cambios que esta versión de Waitron non recoñece.",
     en: "The database contains changes this version of Waitron does not recognise.",
     es: "La base de datos contiene cambios que esta versión de Waitron no reconoce.",
   },

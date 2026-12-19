@@ -59,7 +59,7 @@ export function recipientIdentifierResult(input: unknown): RecipientIdentifierRe
 /** The sole registry of country implementations installed in this build. */
 export const COUNTRY_PACKS: readonly CountryPack[] = [SPAIN, UNITED_KINGDOM];
 
-export function installedContentLanguagePresentation(): ContentLanguagePresentation {
+function contentLanguagePresentation(): ContentLanguagePresentation {
   const names: Record<string, Readonly<Record<string, string>>> = {};
   for (const pack of COUNTRY_PACKS) {
     for (const [tag, labels] of Object.entries(pack.contentLanguageNames ?? {})) {
@@ -70,6 +70,12 @@ export function installedContentLanguagePresentation(): ContentLanguagePresentat
     officialLocales: [...new Set(COUNTRY_PACKS.flatMap((pack) => pack.officialLocales ?? []))],
     names,
   };
+}
+
+const installedPresentation = contentLanguagePresentation();
+
+export function installedContentLanguagePresentation(): ContentLanguagePresentation {
+  return installedPresentation;
 }
 
 export function getCountryPack(countryCode: string): CountryPack | undefined {

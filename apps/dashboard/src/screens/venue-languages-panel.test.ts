@@ -1,5 +1,8 @@
 import { LiveData } from "@waitron/dashboard-kit";
-import { resolveInstalledContentLanguageNote } from "@waitron/country-packs";
+import {
+  installedContentLanguagePresentation,
+  resolveInstalledContentLanguageNote,
+} from "@waitron/country-packs";
 import { setHelpMode, type WtButton, type WtCombobox } from "@waitron/ui";
 import { afterEach, beforeEach, expect, it, onTestFinished, vi } from "vitest";
 import type { DashboardApi } from "../api/client.js";
@@ -124,11 +127,27 @@ it.each([
 it("names the point of sale in Galician when a receipt copy is available", async () => {
   setLocale("gl-ES");
   const { el } = await mount();
+  expect(el.shadowRoot!.textContent?.toLowerCase()).toContain(
+    installedContentLanguagePresentation().names.fr!.gl!,
+  );
   expect(find(el, "[data-test=receipt-copies]").textContent?.trim()).toBe(
     galicianLanguageSettings["venue_languages.receipt_copies"].replace(
       "{languages}",
       receiptLanguageName("ca-ES", false),
     ),
+  );
+});
+
+it("offers new customer languages by their Galician names", async () => {
+  setLocale("gl-ES");
+  const { el } = await mount();
+  find(el, "[data-test=edit]").click();
+  await el.updateComplete;
+  find(el, "[data-test=add-language]").click();
+  await el.updateComplete;
+  const picker = find<WtCombobox>(el, 'wt-combobox[name="language"]');
+  expect(picker.options.find(({ value }) => value === "de")?.label.toLowerCase()).toBe(
+    installedContentLanguagePresentation().names.de!.gl!,
   );
 });
 
@@ -140,6 +159,10 @@ it("joins two receipt copy languages in Galician", async () => {
     content: { defaultLanguage: "es", languages: ["es", "ca", "gl"] },
     receiptLanguage: { ...saved.receiptLanguage, copies },
   });
+  const { names } = installedContentLanguagePresentation();
+  expect(find(el, "[data-test=receipt-copies]").textContent).toContain(
+    [names.ca!.gl!, names.gl!.gl!].join(" e "),
+  );
   expect(find(el, "[data-test=receipt-copies]").textContent).toContain(
     copies.map((code) => receiptLanguageName(code, false)).join(" e "),
   );

@@ -2,6 +2,25 @@ import { DASHBOARD_NAMES } from "@waitron/shared";
 import type { StringKey } from "../strings.js";
 
 export const galicianSignInAndShell = {
+  "action.enable": "Activa",
+  "action.move_up": "Move cara arriba",
+  "action.move_down": "Move cara abaixo",
+  "delete.deleted": "eliminado",
+  "zone_repair.ready": "O servizo está listo. Volve cargar o panel.",
+  "zone_repair.conversion_failed": "Non se puido calcular a hora local deste fuso horario.",
+  "zone_repair.invalid_zone": "Ese fuso horario non é válido para este local.",
+  "zone_repair.not_needed": "O local xa ten un fuso horario válido.",
+  "zone_repair.heading": "Confirma o fuso horario do local",
+  "zone_repair.explanation":
+    "Falta o fuso horario do local ou o que se gardou non é válido. O servizo está parado ata que se confirme o fuso horario.",
+  "zone_repair.zone": "Fuso horario",
+  "zone_repair.confirm": "Confirma o fuso horario",
+  "zone_repair.local_time": "Data e hora locais",
+  "zone_repair.reload": "Volve cargar",
+  "zone_repair.load_failed": "Non se puido cargar o estado actual.",
+  "zone_repair.check_status": "Comproba o estado",
+  "zone_repair.preview_load_failed": "Non se puideron cargar a data e a hora locais.",
+  "zone_repair.guide": "Guía do fuso horario",
   "account.privacy_notice": "Aviso de privacidade",
   "account.offer_passkey": "Queres configurar unha chave de acceso?",
   "account.passkey_optional":

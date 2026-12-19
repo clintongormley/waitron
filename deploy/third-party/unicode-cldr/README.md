@@ -19,3 +19,8 @@ from [Unicode CLDR JSON at commit a4b67247b446fd51b475991017a2481911210c60](http
   with two units.
 - `cldr-json/cldr-numbers-full/main/gl/numbers.json` supplies the decimal and grouping symbols
   and minimum grouping digits.
+
+- [Galician language names](https://github.com/unicode-org/cldr-json/blob/a4b67247b446fd51b475991017a2481911210c60/cldr-json/cldr-localenames-full/main/gl/languages.json)
+  supply the two- and three-letter language labels in the Spain pack, including “francés” for
+  French. The pack keeps its own names for Spain’s official languages. The list omits
+  `und`, `mul` and `zxx`, which Waitron excludes from the language picker.

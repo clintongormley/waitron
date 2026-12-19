@@ -87,7 +87,11 @@ export function contentLanguageChoices(
     choicesByLocale.set(displayLocale, choices);
     cached = choices;
   }
-  const choices = cached.map((choice) => ({ ...choice }));
+  const displayLanguage = new Intl.Locale(displayLocale).language;
+  const choices = cached.map(({ code, name }) => {
+    const label = presentation?.names[code]?.[displayLanguage];
+    return { code, name: label === undefined ? name : capitaliseFirst(label, displayLocale) };
+  });
   for (const tag of presentation?.officialLocales ?? []) {
     const code = contentLanguageCode(tag);
     if (code !== new Intl.Locale(tag).language && !choices.some((choice) => choice.code === code))
