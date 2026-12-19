@@ -264,9 +264,9 @@ export const venueGl: Record<keyof typeof venueEn, string> = {
     "Escribe e confirma un contrasinal de exportación, escolle onde gardar o ficheiro e remata o asistente. Escolle abaixo o ficheiro .pfx ou .p12 resultante e introduce ese contrasinal de exportación.",
   "cert_help.mac.title": "macOS (Keychain Access)",
   "cert_help.mac.step1":
-    "Abre Keychain Access en Aplicacións → Utilidades. En «Os meus certificados», selecciona o certificado de sinatura.",
+    "Abre Keychain Access en Applications → Utilities. En «My Certificates», selecciona o certificado de sinatura.",
   "cert_help.mac.step2":
-    "Escolle Ficheiro → Exportar elementos. Escolle un nome e un cartafol para o ficheiro .p12.",
+    "Escolle File → Export Items. Escolle un nome e un cartafol para o ficheiro .p12.",
   "cert_help.mac.step3":
     "Escribe e confirma un contrasinal de exportación. Escolle abaixo o ficheiro .p12 gardado e introduce ese contrasinal.",
   "cert_help.firefox.title": "Firefox",

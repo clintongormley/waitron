@@ -145,6 +145,12 @@ it.each([
   ).toMatch(name);
 });
 
+it("writes the Canary Islands zone in a Galician sentence", () => {
+  expect(
+    formatZoneName(new Date("2026-10-18T21:05:00Z"), "gl-ES", "Atlantic/Canary", "longGeneric"),
+  ).toBe("hora de Europa occidental");
+});
+
 it("keeps Catalan short names and unnamed zones' capitals", () => {
   const at = new Date("2026-10-18T21:05:00Z");
   expect(formatZoneName(at, "ca-ES", "Europe/Madrid")).toBe("CEST");

@@ -904,11 +904,12 @@ it.each([
 ] as const)(
   "uses the same row actions in setup recovery instructions in %s",
   (locale, remove, clear) => {
-    const setup = { ...setupCatalogues["ca-ES"], ...setupCatalogues[locale] };
+    const base = locale === "ca-ES-valencia" ? "ca-ES" : locale;
+    const setup = { ...setupCatalogues[base], ...setupCatalogues[locale] };
     expect(setup["reset.remove_after"]).toContain(remove);
     expect(setup["reset.remove_after"]).toContain(clear);
     const dashboard: Strings = {
-      ...regionalDashboardCatalogues["ca-ES"],
+      ...regionalDashboardCatalogues[base],
       ...regionalDashboardCatalogues[locale],
     };
     expect(dashboard["servers.remove"]).toBe(remove);
@@ -965,46 +966,67 @@ const topics: {
     base: initialSetupWords("gl-ES"),
   },
   {
+    sameAsEnglish: [],
     name: "Galician fiscal series",
     english: Object.fromEntries(seriesPurposes.map((key) => [key, fiscalSetupStrings.en[key]])),
     base: Object.fromEntries(seriesPurposes.map((key) => [key, seriesPurposeLabel(key, "gl-ES")])),
   },
   {
+    sameAsEnglish: [],
     name: "Galician first clock",
     english: firstHourStrings.en,
     base: firstHourStrings["gl-ES"],
   },
   {
+    sameAsEnglish: [],
     name: "Galician recovery",
     english: clockText(recoveryHourStrings.en),
     base: clockText(recoveryHourStrings["gl-ES"]),
   },
   {
+    sameAsEnglish: [],
     name: "Galician emergency clock",
     english: clockText(emergencyClockWords.en),
     base: clockText(emergencyClockWords["gl-ES"]),
   },
   {
+    sameAsEnglish: [],
     name: "Galician restore wait",
     english: restoreWaitText(restoreWaitWords.en),
     base: restoreWaitText(restoreWaitWords["gl-ES"]),
   },
   {
+    sameAsEnglish: [],
     name: "Galician device invoices",
     english: deviceInvoicesWords.en,
     base: deviceInvoicesWords["gl-ES"],
   },
   {
+    sameAsEnglish: [],
     name: "Galician handover wait",
     english: promotionWords.controlled.en,
     base: promotionWords.controlled["gl-ES"],
   },
   {
+    sameAsEnglish: [],
     name: "Galician emergency wait",
     english: promotionWords.emergency.en,
     base: promotionWords.emergency["gl-ES"],
   },
-  { name: "Galician setup", english: setupEnglish, base: setupCatalogues["gl-ES"] ?? {} },
+  {
+    name: "Galician setup",
+    sameAsEnglish: [
+      "admin.pin.label",
+      "cert_help.firefox.title",
+      "cert_help.mac.title",
+      "cert_help.windows.title",
+      "config_preview.same.copy",
+      "connect.primary_url.hint",
+      "email.server.hint",
+    ],
+    english: setupEnglish,
+    base: setupCatalogues["gl-ES"] ?? {},
+  },
   {
     name: "Catalan and Valencian setup",
     english: setupEnglish,
