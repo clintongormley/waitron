@@ -413,6 +413,9 @@ export class CustomerMenuPage extends LitElement {
       event.preventDefault();
       history.pushState({ customerMenuDish: path }, "", path);
       this.#dishOpener = button;
+    } else if (this.publicMenuPath && member.kind === "set_menu") {
+      // No address of its own: the box and Cloud's gateway serve only menu and dish pages.
+      history.pushState({ customerMenuSetMenu: true }, "");
     }
     void this.#showDetail(member, button, event.detail === 0);
   }
@@ -448,6 +451,9 @@ export class CustomerMenuPage extends LitElement {
         return;
       }
       history.replaceState(null, "", this.publicMenuPath);
+    } else if (this.publicMenuPath && history.state?.customerMenuSetMenu) {
+      history.back();
+      return;
     }
     void this.#closeDetail(detail);
   }

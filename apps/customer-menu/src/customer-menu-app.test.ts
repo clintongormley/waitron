@@ -157,6 +157,55 @@ it("shares a dish link and returns to the listing that opened it", async () => {
   expect(scrollY).toBe(top);
 });
 
+const setMenu = {
+  kind: "set_menu" as const,
+  name: "Two courses",
+  price: "18.50",
+  lines: [{ count: 1, courses: ["Dessert"], choices: [] }],
+};
+
+it("closes an open set menu on the browser's Back and stays on the menu page", async () => {
+  // Without an entry of its own, Back would leave the test page rather than fail an assertion.
+  history.pushState(null, "", location.href);
+  atPath("/lunch/en");
+  const main = openMenu("none", {}, { ...menu, members: [shareableDish, setMenu] });
+  const shadow = main.firstElementChild!.shadowRoot!;
+  const button = page.getByRole("button", { name: "Two courses", exact: true });
+  const opener = await button.findElement();
+  await button.click();
+  await expect
+    .poll(() => shadow.activeElement)
+    .toBe(await page.getByRole("heading", { name: "Two courses" }).findElement());
+  expect(location.pathname).toBe("/lunch/en");
+  history.back();
+  await expect.poll(() => shadow.activeElement).toBe(opener);
+  expect(location.pathname).toBe("/lunch/en");
+  expect(document.title).toBe("Lunch for guests");
+});
+
+it("steps back through a set menu's own entry from its Back to menu control", async () => {
+  atPath("/lunch/en");
+  const main = openMenu("none", {}, { ...menu, members: [shareableDish, setMenu] });
+  const shadow = main.firstElementChild!.shadowRoot!;
+  const push = vi.spyOn(history, "pushState");
+  const stepBack = vi.spyOn(history, "back");
+  onTestFinished(() => {
+    push.mockRestore();
+    stepBack.mockRestore();
+  });
+  const opener = await page.getByRole("button", { name: "Two courses", exact: true }).findElement();
+  for (const round of [1, 2]) {
+    await page.getByRole("button", { name: "Two courses", exact: true }).click();
+    expect(push).toHaveBeenCalledTimes(round);
+    expect(location.pathname).toBe("/lunch/en");
+    await page.getByRole("button", { name: "Back to menu" }).click();
+    expect(stepBack).toHaveBeenCalledTimes(round);
+    await expect.poll(() => shadow.activeElement).toBe(opener);
+    expect(history.state).toBeNull();
+    expect(location.pathname).toBe("/lunch/en");
+  }
+});
+
 it("keeps the dish in its language links until the guest returns to the list", async () => {
   atPath("/lunch/en");
   openMenu("none", {}, { ...menu, members: [shareableDish] });
