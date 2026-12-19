@@ -8,16 +8,6 @@
 The open entries are listed in [the backlog](../backlog.md), under "Fiscal records, invoices and the asesor". This file holds
 their full text.
 
-## A1950: cancelling a discounted dish on a bill reopened in place files its money at the wrong VAT rates
-
-The owner lands this fiscal change. The total filed is right. Burger 16.50 at 10% and wine 22.00
-at 21%, 0.50 off the burger, then the burger cancelled after a reopening: -6.57 is filed at 10% and
--9.43 at 21%, where -16.00 at 10% is right. `deleteDishes`
-(`apps/server/src/working-order-removal.ts`) keeps the dish at price 0 with its menu price, so
-`shareFreeItems` (`packages/menu/src/pricing.ts`) shares the bill's money over it as if it were
-given free. To fix before the till offers Reopen (part 3-i-a of the
-[one refund window plan](../superpowers/plans/2026-12-08-one-refund-window.md)).
-
 ## A2011: every receipt or invoice Waitron issues is printed or emailed
 
 The owner lands this fiscal change. Not yet true on every path. One gap: a receipt's correction, cancellation receipt or credit filed for a till that may not
