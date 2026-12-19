@@ -2106,12 +2106,14 @@ it.each(["ready", "preparing", "returning"] as const)(
     await expect.poll(() => screen().roundNumber).toBe(7);
     expect(page.getByRole("button", { name: t("action.hold"), exact: true }).query()).toBeNull();
     expect(foot("pay").unavailable).toBe(true);
+    pastEarlyPress();
     await userEvent.click(foot("pay"));
     await expect.poll(() => appText(el)).toContain(t("bill_pay.unsent"));
     expect(dialog(el)).toBeNull();
     if (entry === "ready") {
       screen().store.removeLine(2);
       await flush(el);
+      pastEarlyPress();
       await userEvent.click(foot("pay"));
       await expect.poll(() => dialog(el)).not.toBeNull();
       expect(sendCounterRound.mock.calls.at(-1)?.[1]).toMatchObject({ saveOnly: true, lines: [] });
