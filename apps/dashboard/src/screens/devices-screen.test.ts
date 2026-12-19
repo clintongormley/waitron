@@ -2850,6 +2850,18 @@ describe("the Edit dialog", () => {
     expect(field(el, "edit-reader").disabled).toBe(false);
   });
 
+  it("uses the newly chosen profile when retrying the initial reader list", async () => {
+    const api = editApi();
+    vi.mocked(api.listReaders).mockRejectedValueOnce({ code: "connection.failed" });
+    const el = await openEdit(api);
+    await chooseOption(q(el, "[data-test=edit-profile]")!, "pb");
+    await flush(el);
+    await userEvent.click(q(el, "[data-test=edit-device-modal] [data-first-read-retry]")!);
+    await vi.waitFor(() => expect(field(el, "edit-reader").disabled).toBe(false));
+    expect(field(el, "edit-reader").value).toBe("");
+    expect(api.getProfileReaders).toHaveBeenLastCalledWith("pb");
+  });
+
   it("retries reader choices without losing an edited name", async () => {
     const viewport = [window.innerWidth, window.innerHeight] as const;
     onTestFinished(() => page.viewport(...viewport));
@@ -4334,6 +4346,43 @@ describe("the Edit dialog", () => {
       expect(api.getProfileReaders).toHaveBeenCalledExactlyOnceWith("pa");
     });
 
+    it("keeps the reader list retry across a profile change after a deleted reader", async () => {
+      const api = equipmentApi({
+        setDeviceReader: vi
+          .fn()
+          .mockRejectedValue({ code: "reader.not_found", params: { id: "r1" } }),
+      });
+      const el = await openEdit(api);
+      vi.mocked(api.listReaders)
+        .mockRejectedValueOnce({ code: "connection.failed" })
+        .mockResolvedValue(readers.filter((row) => row.id !== "r1"));
+      await chooseOption(q(el, "[data-test=edit-reader]")!, "r1");
+      await flush(el);
+      await save(el);
+      const retry = "[data-test=edit-device-modal] [data-first-read-retry]";
+      await vi.waitFor(() => expect(q(el, retry)).not.toBeNull());
+      await chooseOption(q(el, "[data-test=edit-profile]")!, "pb");
+      await flush(el);
+      expect(q(el, retry)).not.toBeNull();
+      await userEvent.click(q(el, retry)!);
+      await vi.waitFor(() =>
+        expect(field(el, "edit-reader").options.map((option) => option.value)).toEqual(["", "r2"]),
+      );
+      expect(api.getProfileReaders).toHaveBeenLastCalledWith("pb");
+      expect(api.setDeviceReader).toHaveBeenCalledOnce();
+    });
+
+    it("losing reader permission on a new profile hides the reader without a retry", async () => {
+      const api = equipmentApi();
+      const el = await openEdit(api);
+      expect(q(el, "[data-test=edit-reader]")).not.toBeNull();
+      vi.mocked(api.getProfileReaders).mockRejectedValue({ code: "authorization.not_permitted" });
+      await chooseOption(q(el, "[data-test=edit-profile]")!, "pb");
+      await flush(el);
+      expect(q(el, "[data-test=edit-reader]")).toBeNull();
+      expect(q(el, "[data-first-read-retry]")).toBeNull();
+    });
+
     it("retries only the selected profile's readers", async () => {
       const api = equipmentApi({
         getProfileReaders: vi
@@ -4615,30 +4664,40 @@ describe("add a device", () => {
     await vi.waitFor(() => expect(modal().shadowRoot!.activeElement?.localName).toBe("h2"));
   });
 
-  it("retries only the waiting requests when Add another already has its address", async () => {
-    const api = stubApi({ joinRequests: vi.fn().mockResolvedValue([pending[0]]) });
-    const el = await openAdd(api);
-    await toSettings(el);
-    await choosePairProfile(el, "dp1");
-    q(el, "[data-test=pair-submit]")!.click();
-    await vi.waitFor(() => expect(q(el, "[data-test=joined-modal]")).not.toBeNull());
-    vi.mocked(api.joinRequests)
-      .mockRejectedValueOnce({ code: "server.internal" })
-      .mockResolvedValue([{ ...pending[1]!, label: "New request" }]);
-    q(el, "[data-test=add-another-device]")!.click();
-    const retry = "[data-test=add-device-modal] [data-first-read-retry]";
-    await vi.waitFor(() => expect(q(el, retry)).not.toBeNull());
-    expect(q(el, "[data-test=waiting-empty]")).toBeNull();
-    vi.mocked(api.takePairingHold).mockClear();
-    vi.mocked(api.pairingMode).mockClear();
-    await userEvent.click(q(el, retry)!);
-    await vi.waitFor(() =>
-      expect(d(el, "[data-test=waiting-row-r2]")?.textContent?.trim()).toBe("New request"),
-    );
-    expect(api.pairingMode).not.toHaveBeenCalled();
-    expect(api.takePairingHold).not.toHaveBeenCalled();
-    expect(api.joinRequests).toHaveBeenCalledTimes(3);
-  });
+  it.each(["Try again", "live update"])(
+    "clears the waiting requests failure after %s without restarting pairing",
+    async (source) => {
+      const liveData = new LiveData();
+      const api = stubApi({
+        joinRequests: vi.fn().mockResolvedValue([pending[0]]),
+        ...(source === "live update" ? { liveData } : {}),
+      });
+      const el = await openAdd(api);
+      await toSettings(el);
+      await choosePairProfile(el, "dp1");
+      q(el, "[data-test=pair-submit]")!.click();
+      await vi.waitFor(() => expect(q(el, "[data-test=joined-modal]")).not.toBeNull());
+      vi.mocked(api.joinRequests)
+        .mockRejectedValueOnce({ code: "server.internal" })
+        .mockResolvedValue([{ ...pending[1]!, label: "New request" }]);
+      q(el, "[data-test=add-another-device]")!.click();
+      const retry = "[data-test=add-device-modal] [data-first-read-retry]";
+      await vi.waitFor(() => expect(q(el, retry)).not.toBeNull());
+      expect(q(el, "[data-test=waiting-empty]")).toBeNull();
+      vi.mocked(api.takePairingHold).mockClear();
+      vi.mocked(api.pairingMode).mockClear();
+      vi.mocked(api.joinRequests).mockClear();
+      if (source === "Try again") await userEvent.click(q(el, retry)!);
+      else liveData.refresh();
+      await vi.waitFor(() =>
+        expect(d(el, "[data-test=waiting-row-r2]")?.textContent?.trim()).toBe("New request"),
+      );
+      expect(q(el, retry)).toBeNull();
+      if (source === "Try again") expect(api.pairingMode).not.toHaveBeenCalled();
+      expect(api.takePairingHold).not.toHaveBeenCalled();
+      expect(api.joinRequests).toHaveBeenCalledOnce();
+    },
+  );
 
   it("Add a device takes a hold and shows the QR code and address", async () => {
     const api = stubApi();

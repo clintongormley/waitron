@@ -570,7 +570,11 @@ export class DevicesScreen extends LitElement {
   /** "hidden" when the person may not manage card readers. */
   @state() private readerState: "loading" | "ready" | "hidden" | "failed" = "loading";
   @state() private readers: ReaderRow[] = [];
-  @state() private readerReadError: { error: unknown; retry: () => Promise<void> } | null = null;
+  @state() private readerReadError: {
+    error: unknown;
+    profileOnly?: boolean;
+    retry: () => Promise<void>;
+  } | null = null;
   @state() private chosenReaderId = "";
   /** Who holds each reader and where a payment is in progress, read with the Edit dialog's readers. */
   @state() private readerHolders = new Map<string, ReaderHolderRow>();
@@ -1257,6 +1261,10 @@ export class DevicesScreen extends LitElement {
       }
     } catch (error) {
       if (!current()) return;
+      if (codeOf(error) === "authorization.not_permitted") {
+        this.readerState = "hidden";
+        return;
+      }
       this.readerReadError = {
         error,
         retry: () => this.#rereadReaders(deviceId, epoch, this.#saveTurn),
@@ -1329,7 +1337,8 @@ export class DevicesScreen extends LitElement {
     this.#readerScope?.changed();
     if (this.readerState === "loading" || this.readerState === "failed")
       this.#profileChangedWhileReaderLoads = true;
-    else this.readerReadError = null;
+    else if (this.readerReadError?.profileOnly) this.readerReadError = null;
+    else if (this.readerReadError) return;
     if (this.readerState === "ready" && !this.profileReaders.has(profileId))
       void this.#loadProfileReaders(profileId, this.#editEpoch);
   }
@@ -1342,8 +1351,14 @@ export class DevicesScreen extends LitElement {
       this.profileReaders = new Map([...this.profileReaders, [profileId, list]]);
     } catch (error) {
       if (epoch !== this.#editEpoch) return;
-      if (this.editForm.profileId === profileId && this.readerState === "ready")
-        this.readerReadError = { error, retry: () => this.#loadProfileReaders(profileId, epoch) };
+      if (this.editForm.profileId !== profileId || this.readerState !== "ready") return;
+      if (codeOf(error) === "authorization.not_permitted") this.readerState = "hidden";
+      else
+        this.readerReadError = {
+          error,
+          profileOnly: true,
+          retry: () => this.#loadProfileReaders(profileId, epoch),
+        };
     }
   }
 
