@@ -52,7 +52,7 @@ import { counterTicketHeadHeight, KeyboardBand, lastAddedRow, newRows } from "./
 import { MediaQueryController } from "@waitron/ui";
 import { POS_WIDE } from "../widgets/chooser-styles.js";
 import "../widgets/total.js";
-import { opensCounterPay } from "../widgets/tender-pay.js";
+import { opensCounterPay, type TillTenderPay } from "../widgets/tender-pay.js";
 import { menuSwitcher } from "../widgets/menu-switcher.js";
 import { MenuCover } from "../widgets/menu-cover.js";
 import "../widgets/custom-item-dialog.js";
@@ -94,7 +94,6 @@ import { LastOrdersRead } from "../state/last-orders-read.js";
 import { lastOrdersClosed, menusOffered } from "../state/ended-menus.js";
 import type { StoredLines } from "../widgets/basket.js";
 import type { ReaderStopControl } from "../widgets/card-waiting.js";
-import type { TillTenderPay } from "../widgets/tender-pay.js";
 import { orderSheetInsets, placeOrderPanels } from "./table-action-panel-placement.js";
 
 @customElement("till-counter-screen")
