@@ -64,9 +64,29 @@ export const initialSetupValencia = {
     "Fes servir l’eina sense connexió en un altre ordinador del custodi. Mantín la clau, la contrasenya i el full secret de recuperació fora d’este servidor.",
 } satisfies Partial<typeof initialSetupCa>;
 
+const galician: typeof initialSetupCa = {
+  heading: "Configuración fiscal",
+  unavailable: "Esta pantalla non está dispoñible.",
+  proof: "Confirma o contrasinal de administrador",
+  password: "Contrasinal de administrador",
+  required: "Introduce o contrasinal.",
+  block: "Confirma antes de escoller a hora ou crear o paquete de recuperación.",
+  activation: "Confirma antes de activar o servidor.",
+  reissue: "Confirma antes de crear unha chave mestra nova.",
+  confirm: "Confirma",
+  cancel: "Cancela",
+  next: "Revisa",
+  reconnect: "Esta páxina non puido comprobar que se gardou.",
+  reload: "Volve conectar",
+  download: "Descarga a ferramenta sen conexión",
+  outside:
+    "Usa a ferramenta sen conexión noutro ordenador do custodio. Mantén a chave, o contrasinal e a folla secreta de recuperación fóra deste servidor.",
+};
+
 const valencian = { ...initialSetupCa, ...initialSetupValencia };
 
 export function initialSetupWords(locale: string): typeof initialSetupCa {
+  if (locale === "gl-ES") return galician;
   if (locale === "ca-ES-valencia") return valencian;
   if (locale === "ca-ES") return initialSetupCa;
   return initialSetupStrings[locale.startsWith("es") ? "es" : "en"];

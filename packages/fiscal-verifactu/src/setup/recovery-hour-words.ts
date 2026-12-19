@@ -1,6 +1,12 @@
-import { checkVenueCa, checkVenueStrings, checkVenueValencia } from "./check-venue.js";
+import {
+  checkVenueCa,
+  checkVenueGl,
+  checkVenueStrings,
+  checkVenueValencia,
+} from "./check-venue.js";
 import {
   clockWaitCa,
+  clockWaitGl,
   clockWaitStrings,
   clockWaitValencia,
   type SharedClockWords,
@@ -43,6 +49,12 @@ export const promotionWords = {
       secondClockEnds:
         "Sigue sola cuando el servidor se ponga en hora por internet, mientras esta página siga abierta.",
     },
+    "gl-ES": {
+      secondClockDo:
+        "Abre esta páxina nunha caixa ou nun móbil da rede do local, inicia sesión e preme Téntao de novo ou deixa que o servidor axuste o reloxo por internet.",
+      secondClockEnds:
+        "Se deixas esta páxina aberta, continuará cando o servidor axuste o reloxo por internet.",
+    },
     "ca-ES": emergencyWaitCa,
     "ca-ES-valencia": { ...emergencyWaitCa, ...emergencyWaitValencia },
   },
@@ -56,6 +68,11 @@ export const promotionWords = {
       secondClockDo:
         "Deja que el servidor se ponga en hora por internet o abre esta página de traspaso en otro móvil o portátil.",
       secondClockEnds: "Mantén esta página abierta o continúa en el otro dispositivo.",
+    },
+    "gl-ES": {
+      secondClockDo:
+        "Deixa que o servidor axuste o reloxo por internet ou abre esta páxina de traspaso noutro móbil ou portátil.",
+      secondClockEnds: "Deixa esta páxina aberta ou continúa no outro dispositivo.",
     },
     "ca-ES": controlledWaitCa,
     "ca-ES-valencia": { ...controlledWaitCa, ...controlledWaitValencia },
@@ -90,6 +107,8 @@ type EmergencyClockWords = Pick<
     staleTwice: string;
     zoneNote: (zone: string) => string;
   };
+const internetCheckGl =
+  "É moi importante que a hora deste servidor sexa correcta, pero agora non se pode comprobar por internet.";
 const internetCheckCa =
   "És molt important que l’hora d’aquest servidor sigui correcta, però ara no es pot comprovar per internet.";
 const internetCheckValencia =
@@ -206,6 +225,37 @@ export const emergencyClockWords = {
     zoneNote: (zone) =>
       `Zona horaria de tu dispositivo: ${zone}. Las dos horas se muestran en la zona horaria del local.`,
   },
+  "gl-ES": {
+    clockHeading: "Comproba a hora",
+    whyWait: "Agardamos a que se confirme a hora do servidor antes de abrir o local.",
+    whySecondClock:
+      "Antes de abrir o local aquí, o servidor comproba a hora por internet ou confírmala ti coa hora deste dispositivo.",
+    minuteTaken:
+      "O servidor ten que agardar un momento antes de abrir o local. Continuará cando remate a conta atrás.",
+    newCodeIn: "Comeza dentro de",
+    whichCorrect: `${internetCheckGl} Que dispositivo ten a hora correcta?`,
+    confirmWhy: `${internetCheckGl} Comproba que as dúas horas que se amosan son correctas e preme Confirma a hora.`,
+    serverTime: "Este servidor",
+    thisDevice: "O teu dispositivo",
+    theServer: "O servidor ten a hora correcta",
+    deviceCorrect: "O teu dispositivo ten a hora correcta",
+    bothWrong: clockWaitGl.bothWrong,
+    correctDevice: "Corrixe a hora deste dispositivo e preme Volve comprobar.",
+    compareAgain: "Volve comprobar",
+    deviceFailed: clockWaitGl.deviceFailed,
+    deviceSynchronised: clockWaitGl.deviceSynchronised,
+    deviceLater:
+      "A hora do servidor non cambiou. A hora deste dispositivo é anterior a outra que xa usou o local e probablemente sexa incorrecta.",
+    laterAfterSet:
+      "Non se pode abrir o local. O servidor marca agora unha hora anterior a outra que xa usou o local. Probablemente a hora deste dispositivo sexa incorrecta.",
+    later:
+      "Aínda non se pode abrir o local. O servidor marca unha hora anterior a outra que xa usou o local.",
+    inUse: "Non se pode abrir o local por un erro de Waitron.",
+    staleTwice:
+      "En dous intentos seguidos pasou demasiado tempo entre a comprobación da hora do servidor e o inicio do local. O local aínda non se abriu.",
+    zoneNote: (zone) =>
+      `Fuso horario do teu dispositivo: ${zone}. As dúas horas amósanse no fuso horario do local.`,
+  },
   "ca-ES": emergencyClockCa,
   "ca-ES-valencia": { ...emergencyClockCa, ...emergencyClockValencia },
 } satisfies Record<FiscalSetupLocale, EmergencyClockWords>;
@@ -301,6 +351,30 @@ export const recoveryHourStrings = {
       `abrir esta página${address ? ` en ${address}` : ""} desde un móvil o una caja de la red del local, y seguir allí`,
     clear: "Borrar",
   },
+  "gl-ES": {
+    ...clockWaitGl,
+    ...checkVenueGl,
+    timeCheckIncomplete: "Non se completou a comprobación da hora de recuperación.",
+    restoreInUse: `${clockWaitGl.inUse} Cada restauración crea series de facturas novas.`,
+    heading: "Recupera este servidor",
+    promotionHeading: "Abre o local neste servidor",
+    promotionCredentials: "O correo electrónico, o contrasinal ou o código son incorrectos.",
+    promotionConnection:
+      "Esta operación require unha conexión cifrada desde a páxina do propio servidor.",
+    promotionThrottled: "Houbo demasiados intentos de inicio de sesión.",
+    promotionPermission: "Esta conta non pode traspasar o local.",
+    promotionClock: "Caducou a comprobación da hora.",
+    stopped: "O servidor anterior está apagado.",
+    sole: "Son a única persoa que está a recuperar este local.",
+    continue: "Continúa",
+    key: "Completa este campo.",
+    keyRefused: "Non se aceptou a chave mestra.",
+    secondClockLead: `${internetCheckGl} Podes facer unha destas dúas cousas:`,
+    secondClockFix: "restablece a conexión a internet e esta páxina continuará soa ou ben",
+    secondClockOpen: (address?: string) =>
+      `abre esta páxina${address ? ` en ${address}` : ""} nun móbil ou nunha caixa da rede do local e continúa alí`,
+    clear: "Borra",
+  },
   "ca-ES": recoveryHourCa,
   "ca-ES-valencia": { ...recoveryHourCa, ...recoveryHourValencia },
 } satisfies Record<FiscalSetupLocale, typeof recoveryHourCa>;
@@ -330,6 +404,10 @@ export const restoreWaitWords = {
   es: restoreWait({
     whyWait: "El servidor necesita una breve espera para crear los números de factura nuevos.",
     continuesIn: "La restauración empieza sola en",
+  }),
+  "gl-ES": restoreWait({
+    whyWait: "O servidor precisa agardar un pouco para crear os novos números de factura.",
+    continuesIn: "A restauración comeza soa dentro de",
   }),
   "ca-ES": restoreWait(restoreWaitCa),
   "ca-ES-valencia": restoreWait(restoreWaitValencia),

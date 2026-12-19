@@ -72,6 +72,7 @@ import {
 import {
   initialSetupCa,
   initialSetupStrings,
+  initialSetupWords,
   initialSetupValencia,
 } from "../apps/setup/src/screens/initial-setup-strings.js";
 import { CODE_TABLES as tillCodeTables } from "../apps/till/src/i18n/codes.js";
@@ -92,6 +93,7 @@ import {
 import {
   seriesPurposes,
   seriesPurposeCa,
+  seriesPurposeLabel,
   fiscalSetupStrings,
 } from "../packages/fiscal-verifactu/src/setup/strings.js";
 import {
@@ -891,6 +893,10 @@ it("keeps the Valencian wording in the Hardware window and Pay sheet", () => {
   expect(tillHelpText("help.more.equipment", locale)).toContain("imprimix este dispositiu");
 });
 
+it("uses Galician series labels on the first setup screen", () => {
+  expect(seriesPurposeLabel("standard", "gl-ES")).toBe("Facturas simplificadas (tíckets)");
+});
+
 it.each([
   ["ca-ES", "Treu del local", "Treu de la llista"],
   ["ca-ES-valencia", "Trau del local", "Trau de la llista"],
@@ -945,6 +951,58 @@ const topics: {
     },
   },
   { name: "Spanish setup", english: setupEnglish, base: setupSpanish },
+  {
+    name: "Galician first owner",
+    sameAsEnglish: [],
+    english: initialOwnerStrings.en,
+    base: initialOwnerWords("gl-ES"),
+  },
+  {
+    name: "Galician fiscal prompts",
+    sameAsEnglish: [],
+    english: initialSetupStrings.en,
+    base: initialSetupWords("gl-ES"),
+  },
+  {
+    name: "Galician fiscal series",
+    english: Object.fromEntries(seriesPurposes.map((key) => [key, fiscalSetupStrings.en[key]])),
+    base: Object.fromEntries(seriesPurposes.map((key) => [key, seriesPurposeLabel(key, "gl-ES")])),
+  },
+  {
+    name: "Galician first clock",
+    english: firstHourStrings.en,
+    base: firstHourStrings["gl-ES"],
+  },
+  {
+    name: "Galician recovery",
+    english: clockText(recoveryHourStrings.en),
+    base: clockText(recoveryHourStrings["gl-ES"]),
+  },
+  {
+    name: "Galician emergency clock",
+    english: clockText(emergencyClockWords.en),
+    base: clockText(emergencyClockWords["gl-ES"]),
+  },
+  {
+    name: "Galician restore wait",
+    english: restoreWaitText(restoreWaitWords.en),
+    base: restoreWaitText(restoreWaitWords["gl-ES"]),
+  },
+  {
+    name: "Galician device invoices",
+    english: deviceInvoicesWords.en,
+    base: deviceInvoicesWords["gl-ES"],
+  },
+  {
+    name: "Galician handover wait",
+    english: promotionWords.controlled.en,
+    base: promotionWords.controlled["gl-ES"],
+  },
+  {
+    name: "Galician emergency wait",
+    english: promotionWords.emergency.en,
+    base: promotionWords.emergency["gl-ES"],
+  },
   {
     name: "Catalan and Valencian setup",
     english: setupEnglish,

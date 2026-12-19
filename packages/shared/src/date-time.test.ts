@@ -137,6 +137,7 @@ it.each([
   ["ca-ES", /^\p{Ll}+ d’Europa central$/u],
   ["ca-ES-valencia", /^\p{Ll}+ d’Europa central$/u],
   ["es-ES", /^\p{Ll}+ de Europa central$/u],
+  ["gl-ES", /^hora de Europa central$/u],
   ["en-GB", /^Central European Time$/],
 ])("writes a long zone name so it can sit inside a sentence (%s)", (locale, name) => {
   expect(

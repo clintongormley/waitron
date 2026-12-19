@@ -190,6 +190,17 @@ it("a Live setup ends with the Recovery pack step: after the password, the key b
   expect(file.masterKey).toBe(KEY);
 });
 
+it("downloads a readable recovery pack from the Galician setup preview", async () => {
+  const { downloads } = captureHandovers();
+  const { el } = await mount("gl-ES");
+  expect(text(el, "pack-heading")).toBe("Paquete de recuperación");
+  await showKey(el);
+  expect(text(el, "print")).toBe("Imprime");
+  await userEvent.click(control(el, "download")!);
+  const bytes = new Uint8Array(await (await fetch(downloads[0]!.href)).arrayBuffer());
+  expect((await readRecoveryPackPdf(bytes)).masterKey).toBe(KEY);
+});
+
 it.each([
   ["ca-ES", "Imprimeix"],
   ["ca-ES-valencia", "Imprimix"],

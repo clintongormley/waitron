@@ -268,9 +268,84 @@ export const initialOwnerValencia = {
   carryOnFailed: "La pàgina no ha pogut llegir el pas següent de la configuració.",
 } satisfies Partial<typeof initialOwnerCa>;
 
+const galicianOwnerWords: typeof initialOwnerCa = {
+  heading: "Primeira configuración",
+  recoverBackup: "Recupera unha copia de seguridade",
+  waiting: "Gardando quen é o titular da configuración…",
+  interrupted: "Interrompeuse a primeira configuración",
+  missingDatabase: "Falta a base de datos da configuración.",
+  missingAsk:
+    "O servidor non pode comprobar se a configuración enviou algo á AEAT ou rexistrou algunha venda. Segundo o rexistro:",
+  reachedNotStarted: "A activación non comezou",
+  reachedFiscalStarted: "A activación comezou, pero non consta que rematase",
+  reachedFiscalFinished: "A activación rematou",
+  missingBackup: "Se tes unha copia de seguridade, recupéraa.",
+  missingConfirm: "Non se enviou nada á AEAT nin se fixo ningunha venda.",
+  startAgain: "Comeza de novo",
+  setupRecordDamaged:
+    "O rexistro da configuración está danado. Waitron non pode saber se a configuración chegou á AEAT. Se o borras, tamén se borra a base de datos, incluídos os menús e os datos do persoal. Escolle Cancela para deixar todo como está.",
+  recoveryRecordDamaged:
+    "O rexistro da chave de recuperación da configuración está danado e non se pode ler.",
+  retireConfirmed: "Borra o intento anterior e comeza de novo.",
+  cancel: "Cancela",
+  restarting: "Borrouse o intento anterior. Escolle Volve conectar para continuar.",
+  stopAsk:
+    "Primeiro tes que deter a configuración. Non se pode desfacer. Péchalle a configuración á persoa que a está a facer e non borra nada. Cando escollas Volve conectar, as opcións Comeza de novo e Recupera unha copia de seguridade amosaranche que van borrar antes de facelo. Escolle Cancela para deixar todo como está.",
+  stopConfirm: "Detén a configuración",
+  stopped:
+    "Detívose a configuración e non se borrou nada. Escolle Volve conectar. Despois, Comeza de novo e Recupera unha copia de seguridade amosaranche que van borrar antes de facelo.",
+  stopNotAccepted:
+    "O servidor non permitiu deter a configuración desde esta páxina. Non se fixo ningún cambio. Só se pode deter desde a páxina do servidor cunha conexión segura. As opcións Comeza de novo e Recupera unha copia de seguridade tampouco están dispoñibles aquí.",
+  stopUnanswered:
+    "O servidor non deu unha resposta lexible á solicitude de deter a configuración. Non se sabe se se detivo.",
+  stopReadUnanswered:
+    "O servidor non deu unha resposta lexible ao consultar a configuración. Non se enviou ningunha solicitude para detela.",
+  wipeReadUnanswered:
+    "Esta páxina non puido ler que se borraría. Non se enviou ningunha solicitude de borrado.",
+  wipeUnanswered: "O servidor non confirmou o borrado. Non se sabe se se borrou a configuración.",
+  heldLost:
+    "A opción Comeza de novo borra os datos que introduciches antes de que se detivese a configuración.",
+  noInvoiceSent: "Non se enviou ningunha factura á AEAT.",
+  recoverDeletes:
+    "A opción Recupera unha copia de seguridade borra primeiro os datos que introduciches antes de que se detivese a configuración.",
+  recoverThen: "Despois poderás escoller a copia de seguridade.",
+  retireRecover: "Borra o intento anterior e recupera unha copia de seguridade.",
+  heldChanged: "A configuración cambiou desde que esta páxina a leu.",
+  keptFault:
+    "A base de datos da configuración contén rexistros que Waitron nunca borra. Unha configuración incompleta non debería telos. Hai un erro en Waitron e non podes borrala.",
+  wipeUnavailable:
+    "O servidor non pode confirmar que sexa seguro borrar a configuración e non ofrece esa opción.",
+  wipeMayHaveFiled:
+    "O servidor non pode demostrar que a configuración non enviou nada á AEAT e non che permite borrala.",
+  wipeUnexpected:
+    "O servidor atopou ficheiros ou datos que non agardaba e non che permite borrar a configuración.",
+  wipeTooLarge:
+    "A configuración contén máis datos dos que pode comprobar a opción Comeza de novo e non se pode borrar.",
+  wipeUnreadable:
+    "O servidor non pode ler algúns ficheiros da configuración e non che permite borrala.",
+  wipeFault: "Un erro de Waitron impide borrar a configuración.",
+  wipeInsecure: "Para borrar a configuración cómpre unha conexión segura co servidor.",
+  setupDatabaseUnreadable: "A configuración anterior non se completou correctamente.",
+  setupFinished: "A configuración xa se completou e non se pode borrar.",
+  abandon: "Abandona este intento",
+  replace: "Introduce os novos datos de configuración",
+  retired: "Abandonouse o intento e conservouse o historial.",
+  consumed:
+    "Pode que a configuración xa usase as súas series de facturación. Mantenas como usadas.",
+  complete: "Completouse a configuración. Volve conectar co servidor.",
+  reconnect: "Volve conectar",
+  secureConnection: "Configura a conexión segura",
+  statusUnreadable: "Esta páxina non puido comprobar o estado da configuración.",
+  requestUnconfirmed: "O servidor non confirmou o resultado da solicitude de configuración.",
+  scope: "Bloqueáronse os datos da configuración.",
+  scopeCarryOn: "Bloqueáronse os datos da configuración.",
+  carryOnFailed: "A páxina non puido ler o seguinte paso da configuración.",
+};
+
 const valencianOwnerWords = { ...initialOwnerCa, ...initialOwnerValencia };
 
 export function initialOwnerWords(locale: string): typeof initialOwnerCa {
+  if (locale === "gl-ES") return galicianOwnerWords;
   if (locale === "ca-ES-valencia") return valencianOwnerWords;
   if (locale === "ca-ES") return initialOwnerCa;
   return initialOwnerStrings[locale.startsWith("es") ? "es" : "en"];

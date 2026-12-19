@@ -244,6 +244,9 @@ export function formatZoneName(
   timeZoneName: "short" | "longGeneric" = "short",
 ): string {
   const name = dateParts(new Date(instant), locale, { timeZone, timeZoneName }).timeZoneName!;
+  if (timeZoneName === "longGeneric" && /^gl\b/i.test(locale)) {
+    return name.replace(/Europa Central$/u, "Europa central");
+  }
   // Intl starts Catalan long names with a capital, but they are also written inside sentences.
   return timeZoneName === "longGeneric" && /^ca\b/.test(locale)
     ? name.replace(/^\p{Lu}(?=\p{Ll})/u, (letter) => letter.toLowerCase())

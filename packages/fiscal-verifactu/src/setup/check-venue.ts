@@ -76,6 +76,26 @@ export const checkVenueCa: Record<keyof typeof checkVenueStrings.en, string> = {
     "Waitron no pot crear sèries de factures per a aquesta data: queda fora de l’interval que cobreixen els codis de sèrie.",
 };
 
+export const checkVenueGl: typeof checkVenueCa = {
+  checkHeading: "Comproba este local",
+  environment: "Contorno",
+  production: "Produción",
+  preproduction: "Preprodución",
+  country: "País",
+  taxId: "NIF do contribuínte",
+  zone: "Fuso horario",
+  detailsCorrect: "Estes datos son correctos.",
+  proceed: "Continúa",
+  editDetails: "Edita estes datos",
+  compareAgain: "Volve comparar os reloxos",
+  tryAgain: "Téntao de novo",
+  failed: "Non se puido completar a solicitude. Téntao de novo.",
+  chosen: "Creamos estas series de facturas:",
+  blocked: "A hora do servidor é anterior á data desta versión de Waitron.",
+  rangeBlocked:
+    "Waitron non pode crear series de facturas para esta data porque queda fóra do intervalo que cobren os códigos de serie.",
+};
+
 export const checkVenueValencia = {
   checkHeading: "Comprova este local",
   detailsCorrect: "Estes dades són correctes.",
