@@ -1,3 +1,4 @@
+// The editor keeps a retryable read failure in the loading panel.
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { page } from "vitest/browser";
 import { applyTokens, registerIcons, DROPDOWN_ICONS } from "@waitron/ui";
@@ -694,7 +695,7 @@ it("says it is loading, then why the season could not be read", async () => {
   await expect.poll(() => byTest(painter, "loading")?.querySelector("wt-placeholder")).toBeTruthy();
   expect(grid(painter)).toBeNull();
   const top = byTest(painter, "loading")!.getBoundingClientRect().top;
-  fail({ code: "season.not_found" });
+  fail({ code: "server.internal" });
   await settle(painter);
   expect(byTest(painter, "loading")).toBeNull();
   expect(byTest(painter, "load-error")!.getBoundingClientRect().top).toBe(top);

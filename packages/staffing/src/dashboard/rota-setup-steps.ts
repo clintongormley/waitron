@@ -1,9 +1,9 @@
-import { css, html, nothing } from "lit";
+import { css, html, nothing, type TemplateResult } from "lit";
 import { currentLocale } from "@waitron/dashboard-kit";
 import { conjunctionList } from "@waitron/shared";
 import type { RotaWeek } from "../staffing-types.js";
 import { paintTarget } from "./rota-model.js";
-import { t, tf } from "./strings.js";
+import { t } from "./strings.js";
 
 export function rotaSetupStep(read: RotaWeek): number {
   if (read.version || read.shifts.length) return 0;
@@ -88,7 +88,10 @@ export function rotaSetupSteps(
   actions: {
     staffRoles?: () => void;
     users?: () => void;
-    paint?: (target: NonNullable<ReturnType<typeof paintTarget>>) => void;
+    paint?: (
+      target: NonNullable<ReturnType<typeof paintTarget>>,
+      variant: string,
+    ) => TemplateResult;
   },
 ) {
   const target = paintTarget(read);
@@ -109,8 +112,7 @@ export function rotaSetupSteps(
     {
       title: t("staffing.setup.paint"),
       detail: t("staffing.setup.paint_detail"),
-      label: target && tf("staffing.setup.set_needs", { name: target.name }),
-      action: target && actions.paint ? () => actions.paint!(target) : undefined,
+      link: target && actions.paint?.(target, next === 3 ? "primary" : "secondary"),
     },
     { title: t("staffing.setup.fill"), detail: t("staffing.setup.fill_detail") },
   ];
@@ -122,7 +124,7 @@ export function rotaSetupSteps(
     <h2 id="rota-setup-title">${t("staffing.setup.title")}</h2>
     <p>${t("staffing.setup.intro")}</p>
     <ol role="list">
-      ${steps.map(({ title, detail, label, action }, index) => {
+      ${steps.map(({ title, detail, label, action, link }, index) => {
         const step = index + 1;
         return html`<li ?data-done=${step < next} aria-current=${step === next ? "step" : nothing}>
           <span class="step-marker" aria-hidden="true">${step < next ? "✓" : step}</span>
@@ -133,7 +135,7 @@ export function rotaSetupSteps(
             </h3>
             <p>${detail}</p>
           </div>
-          ${action ? html`<wt-button variant=${step === next ? "primary" : "secondary"} @click=${action}>${label}</wt-button>` : nothing}
+          ${action ? html`<wt-button variant=${step === next ? "primary" : "secondary"} @click=${action}>${label}</wt-button>` : (link ?? nothing)}
         </li>`;
       })}
     </ol>

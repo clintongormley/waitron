@@ -1,3 +1,4 @@
+import { staffingLink } from "./staffing-link.js";
 import { LitElement, css, html, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import "@waitron/ui/src/components/wt-segmented-control.js";
@@ -271,6 +272,14 @@ export class RotaScreen extends LitElement {
     const painter = this.url.read("painter");
     const season = this.url.read("season");
     const special = this.url.read("special-day");
+    const missing = () => {
+      this.write(rotaPath("month", { month, ...params }), true);
+      this.refusal = t(
+        painter === "season"
+          ? "staffing.rota.season_unavailable"
+          : "staffing.rota.special_unavailable",
+      );
+    };
     const notice = this.notices.render(this.refusal, t("staffing.role.close_notice"));
     return html`<header>
         <h1 tabindex="-1">${t("staffing.rota.tab")}</h1>
@@ -296,18 +305,18 @@ export class RotaScreen extends LitElement {
         }
         ${
           this.canMonth && this.currentSeason
-            ? html`<wt-button
-                variant="secondary"
-                data-test="staffing-needs"
-                @click=${() =>
-                  this.open("staffing", {
-                    ...params,
-                    month: this.todayDate.slice(0, 7),
-                    painter: "season",
-                    season: this.currentSeason!,
-                  })}
-                >${t("staffing.rota.needs")}</wt-button
-              >`
+            ? staffingLink(
+                {
+                  ...params,
+                  month: this.todayDate.slice(0, 7),
+                  painter: "season",
+                  season: this.currentSeason,
+                },
+                this.open,
+                t("staffing.rota.needs"),
+                "secondary",
+                "staffing-needs",
+              )
             : nothing
         }
       </header>
@@ -359,6 +368,7 @@ export class RotaScreen extends LitElement {
                       .seasonId=${season}
                       .area=${area ?? ""}
                       .month=${month}
+                      .missing=${missing}
                       .readOnly=${!this.canWeek}
                       .open=${this.open}
                     ></staffing-season-painter>`
@@ -368,6 +378,7 @@ export class RotaScreen extends LitElement {
                         .specialDayId=${special}
                         .area=${area ?? ""}
                         .month=${month}
+                        .missing=${missing}
                         .readOnly=${!this.canWeek}
                         .open=${this.open}
                       ></staffing-special-day-painter>`

@@ -1,3 +1,4 @@
+import { staffingLink } from "./staffing-link.js";
 import {
   formatCalendarCellParts,
   formatDayNumber,
@@ -348,16 +349,6 @@ export class StaffingMonthView extends LitElement {
     this.open("staffing", rest);
   }
 
-  #openPainter(painter: { season: string } | { "special-day": string }): void {
-    const area = this.params.area;
-    this.open("staffing", {
-      month: this.month,
-      ...(area ? { area } : {}),
-      painter: "season" in painter ? "season" : "special-day",
-      ...painter,
-    });
-  }
-
   #dayButton(date: string): HTMLElement | null {
     return this.renderRoot.querySelector<HTMLElement>(`td[data-date="${date}"] button.day`);
   }
@@ -554,6 +545,17 @@ export class StaffingMonthView extends LitElement {
       this.#afterBox = run;
       box.hide();
     };
+    const link = (painter: string, id: string, label: string) =>
+      staffingLink(
+        {
+          month: this.month,
+          ...(this.params.area ? { area: this.params.area } : {}),
+          painter,
+          [painter]: id,
+        },
+        (view, params) => act(() => this.open(view, params))(),
+        label,
+      );
     const monday = month.days[index - (index % 7)]!.date;
     const status = month.weekStatus[monday] ?? "draft";
     return html`<calendar-day-box
@@ -568,24 +570,22 @@ export class StaffingMonthView extends LitElement {
     >
       ${
         special
-          ? html`<wt-button
-              variant="secondary"
-              @click=${act(() => this.#openPainter({ "special-day": special.id }))}
-              >${tf(this.canWrite ? "staffing.day.edit_special" : "staffing.day.show_special", {
+          ? link(
+              "special-day",
+              special.id,
+              tf(this.canWrite ? "staffing.day.edit_special" : "staffing.day.show_special", {
                 name: special.name,
-              })}</wt-button
-            >`
+              }),
+            )
           : nothing
       }
       ${
         season && (!special || !this.canWrite)
-          ? html`<wt-button
-              variant="secondary"
-              @click=${act(() => this.#openPainter({ season: day.seasonId! }))}
-              >${tf(this.canWrite ? "staffing.day.edit_week" : "staffing.day.show_week", {
-                season,
-              })}</wt-button
-            >`
+          ? link(
+              "season",
+              day.seasonId!,
+              tf(this.canWrite ? "staffing.day.edit_week" : "staffing.day.show_week", { season }),
+            )
           : nothing
       }
       ${
