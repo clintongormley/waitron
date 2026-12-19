@@ -6,7 +6,7 @@ import "./floor-plan-editor.js";
 import type { FloorPlanEditor } from "./floor-plan-editor.js";
 import type { DashboardApi } from "../api/client.js";
 import type { FloorPlan } from "../api/venue-api.js";
-import { currentLocale, fill, setLocale } from "../i18n/t.js";
+import { currentLocale, setLocale } from "../i18n/t.js";
 import { codeMessage } from "../i18n/codes.js";
 import {
   addTables,
@@ -201,12 +201,24 @@ it("Save sends the draft with a key per table", async () => {
   expect(body.tables[0]!.placement!.x).toBe(5);
 });
 
-it.each(["en-GB", "es-ES"] as const)(
+it.each([
+  ["en-GB", "Booking “Garcia” starts on 4 at 21:30.", "Booking “Lee” starts on Patio at 21:45."],
+  [
+    "es-ES",
+    "La reserva «Garcia» empieza en 4 a las 21:30.",
+    "La reserva «Lee» empieza en Patio a las 21:45.",
+  ],
+  [
+    "gl-ES",
+    "A reserva de «Garcia» en 4 comeza ás 21:30.",
+    "A reserva de «Lee» en Patio comeza ás 21:45.",
+  ],
+] as const)(
   "shows a booking warning in the save status (%s)",
-  async (locale) => {
+  async (locale, singleLine, joinedLine) => {
     setLocale(locale);
     const single = { guestName: "Garcia", tableLabel: "4", time: "21:30" };
-    const joined = { guestName: "Lee", tableLabel: "4+6", time: "21:45" };
+    const joined = { guestName: "Lee", tableLabel: "Patio", time: "21:45" };
     const api = stubApi({
       saveFloorPlan: vi.fn().mockResolvedValue({
         revision: 4,
@@ -221,16 +233,8 @@ it.each(["en-GB", "es-ES"] as const)(
     await move(el, "m1", 5);
     await press(el, "save");
     const status = el.shadowRoot!.querySelector('[role="status"]');
-    expect(status?.textContent).toContain(
-      locale === "en-GB"
-        ? "Booking “Garcia” starts on 4 at 21:30."
-        : fill("floor_plan_editor.booking_warning", single),
-    );
-    expect(status?.textContent).toContain(
-      locale === "en-GB"
-        ? "Booking “Lee” starts on 4+6 at 21:45."
-        : fill("floor_plan_editor.booking_warning", joined),
-    );
+    expect(status?.textContent).toContain(singleLine);
+    expect(status?.textContent).toContain(joinedLine);
   },
 );
 

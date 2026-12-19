@@ -3128,7 +3128,7 @@ const gl = {
     "Hai perfís que aínda usan este departamento.",
   "venue.business_day_hours_conflict": "Hai horarios incompatibles.",
   "venue.department_last_active": "Non se pode eliminar o último departamento.",
-  "venue.table_in_use": "{table} aínda está ocupada.",
+  "venue.table_in_use": "{table} segue en uso.",
   "venue.edit": "Edita",
   "venue.transfers": "Traspasos",
   "venue.receiving_profile": "Perfil do mostrador receptor",

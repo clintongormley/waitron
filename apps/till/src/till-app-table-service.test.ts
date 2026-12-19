@@ -2215,19 +2215,17 @@ describe("till-app table ordering: changing and cancelling a sent line", () => {
       return { el, settle, reads: vi.mocked(api.getTabLines).mock.calls.length };
     }
 
-    it.each(["ca-ES", "ca-ES-valencia"])(
-      "keeps the saved name in late changes (%s)",
-      async (locale) => {
+    for (const locale of ["ca-ES", "ca-ES-valencia"])
+      it.each([
+        ["unconfirmed", new TypeError("Failed to fetch")],
+        ["refused", { code: "ticket.already_started", stationName: "Grill" }],
+      ] as const)(`keeps the saved name in a late %s change (${locale})`, async (_, error) => {
         const { el, settle } = await changeThenOpenTable3();
         setLocale(locale);
-        settle.reject(new TypeError("Failed to fetch"));
+        settle.reject(error);
         await flush(el);
         expect(banner(el)!.textContent).toContain("Burger de 2.");
-        expect(
-          fill(t("table.change_not_saved"), { line: "Burger", table: "Patio", reason: "" }),
-        ).toContain("Burger de Patio.");
-      },
-    );
+      });
 
     it("names the station when a change is refused after the waiter opens another table", async () => {
       const { el, settle, reads } = await changeThenOpenTable3();

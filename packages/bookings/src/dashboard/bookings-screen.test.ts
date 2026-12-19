@@ -900,6 +900,7 @@ describe("bookings-screen", () => {
   it.each([
     ["en", "Dinner", "2 isn't on Dinner's floor plan."],
     ["es", "Cena", "2 no está en el plano de Cena."],
+    ["gl-ES", "Cea", "2 non figura no plano de Cea."],
   ])(
     "keeps a draft after a layout refusal and lets staff retry (%s)",
     async (locale, layoutName, message) => {

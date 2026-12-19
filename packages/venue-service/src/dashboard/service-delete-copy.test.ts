@@ -469,3 +469,15 @@ it.each([
   });
   expect(line).toContain(`Terrace (${mark})`);
 });
+
+it("keeps the zone's saved table name in Galician with and without a party", () => {
+  setLocale("gl-ES");
+  const refusal = { code: "zone.table_in_use", params: { tableName: "Patio" } };
+  expect(serviceDeleteError("zone", refusal)).toBe("Hai traballo pendente en Patio.");
+  expect(
+    serviceDeleteCopy("zone", "Garden").refusal({
+      ...refusal,
+      targets: [{ id: "1", name: "Anna" }],
+    }),
+  ).toBe("Hai traballo pendente en Patio: Anna.");
+});
