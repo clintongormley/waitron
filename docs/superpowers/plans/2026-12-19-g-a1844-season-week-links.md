@@ -40,7 +40,7 @@ A plain click opens the week once in place.
 1. **Red** · Extend `season-chips.test.ts` at 55, 129, 153, 171 and 207. Include anchors
    in the control counts, order and target sizes. Check both links’ names and destinations,
    one open per click or Enter, and keep Escape, Delete and key-only checks.
-   Add “Modified and middle clicks leave the week to the browser” for both roles.
+   Check one Ctrl-click per link here. Shared link tests cover the other modifiers.
    Check no screen event, native default intact and menu focus after Ctrl-click.
 2. Extend “Close after reload returns to the exact Month” in `opening-hours-screen.painter.test.ts`
    for both roles. Start on Month in Bar (`withBar()`). Check Spring’s link before clicking,
@@ -65,6 +65,11 @@ A plain click opens the week once in place.
    `opening-hours-screen.week.test.ts` (Edit still opens its dialog). Update `docs/backlog.md`,
    `apps/server/src/guide/{en,es}/opening-hours.md#seasons` and the
    [A1844 backlog](../../backlog/dashboard.md#a1844-every-item-the-dashboard-opens-is-a-real-link).
+
+The chips tests check gestures and focus. The painter tests check navigation and rights.
+The accessibility test checks link names and the week tests keep Edit separate.
+In both backlogs leave **Edit name, colour and dates** open. List the changed checks
+in the PR (chips lines 71, 137–140 and 161, painter line 260) and log each in the lane.
 
 **PR pictures** · Show the menu, viewer chip and opened week in English and Spanish,
 light and dark, on phone (390 px) and desktop (1440 px). List local screenshot paths
