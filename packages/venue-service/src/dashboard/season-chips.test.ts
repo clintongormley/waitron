@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, expect, it } from "vitest";
 import { userEvent } from "vitest/browser";
-import { applyTokens } from "@waitron/ui";
+import { applyTokens, captureAppLinks } from "@waitron/ui";
 import { setLocale } from "@waitron/dashboard-kit";
 import type { SeasonChips, SeasonChip } from "./season-chips.js";
 import { SEASON_TINT_TOKENS } from "./season-tint.js";
@@ -178,7 +178,7 @@ it.each([false, true])(
     const actions = readOnly ? undefined : await openMenu(3);
     const link = chips()[3]!.querySelector<HTMLAnchorElement>("a[data-test=season-week][href]")!;
     expect(link.getAttribute("href")).toBe("/weeks/w");
-    expect(link.hasAttribute("data-own-click")).toBe(true);
+    const release = captureAppLinks(el, () => true);
     const asked: Event[] = [];
     el.addEventListener("season-week-open", (event) => asked.push(event));
     let native = false;
@@ -201,7 +201,10 @@ it.each([false, true])(
     }
     link.focus();
     await userEvent.keyboard("{Enter}");
+    release();
     expect(asked).toHaveLength(1);
+    if (actions)
+      await expect.poll(() => actions.menu.shadowRoot!.activeElement).toBe(actions.trigger);
   },
 );
 

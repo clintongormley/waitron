@@ -257,14 +257,17 @@ describe("the season painter's address", () => {
     await expect.poll(() => painterOf(el)!.model).not.toBe(painter.model);
   });
 
-  it("returns to Calendar with a notice for a missing season", async () => {
-    const { el } = await mountApp("/opening-hours/view/season/season/autumn");
+  it("returns to the linked Month with a notice for a missing season", async () => {
+    const origin = "/opening-hours/view/month/department/d3/date/2026-12-14/month/2026-12";
+    const { el } = await mountApp(
+      "/opening-hours/view/season/season/autumn?back=" + encodeURIComponent(origin),
+    );
     await expect
       .poll(() => el.shadowRoot!.querySelector("wt-banner")?.message)
       .toBe("This season no longer exists.");
     expect(painterOf(el)).toBeNull();
-    expect(drawnView(el)).toBe("year");
-    expect(location.pathname + location.search).toBe("/opening-hours/view/year");
+    expect(drawnView(el)).toBe("month");
+    expect(location.pathname + location.search).toBe(origin);
   });
 
   it("takes the current season for an unnamed week, the first active department for a missing one, and the department's own week for a zone it does not have", async () => {

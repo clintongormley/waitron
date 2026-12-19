@@ -82,12 +82,18 @@ export const periodsPath = "/periods";
 
 export const periodPath = (id: string): string => `${periodsPath}/period/${encodePathSegment(id)}`;
 
+export function painterOrigin(current: URL) {
+  const destination = current.searchParams.get("back");
+  if (!destination?.startsWith("/")) return undefined;
+  const back = URL.parse(destination, current);
+  if (!back || back.origin !== current.origin || back.searchParams.has("back")) return undefined;
+  return back;
+}
+
 /** Painters can replace each other while keeping the address of the view underneath. */
 export function closeLinkedPainter(current: URL, replace: (destination: URL) => void): boolean {
-  const destination = current.searchParams.get("back");
-  if (!destination?.startsWith("/")) return false;
-  const back = URL.parse(destination, current);
-  if (!back || back.origin !== current.origin || back.searchParams.has("back")) return false;
+  const back = painterOrigin(current);
+  if (!back) return false;
   const guard = navigationGuardFor(window);
   if (guard && guard.position.index > 0) history.back();
   else replace(back);

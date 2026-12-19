@@ -44,6 +44,7 @@ import {
   periodsPath,
   closeLinkedPainter,
   keepPainterOrigin,
+  painterOrigin,
   seasonPainterPath,
   specialDayPainterPath,
 } from "./opening-hours-paths.js";
@@ -1128,12 +1129,16 @@ export class OpeningHoursScreen extends LitElement {
     if (!named || !this.model) return;
     const target = this.painterTarget(this.model, named);
     if (named.seasonId && target.seasonId !== named.seasonId) {
+      const current = new URL(navigationGuardFor(window)?.href ?? location.href);
+      const back = painterOrigin(current);
+      const destination =
+        back && /^\/opening-hours\/view\/(year|month|week)(?:\/|$)/.test(back.pathname)
+          ? back
+          : new URL(this.baseHref ?? hoursPath(), current);
       this.painter = undefined;
-      void this.writeAddress(new URL(this.baseHref ?? hoursPath(), location.href), true).then(
-        () => {
-          this.seasonActionError = t("season.not_found");
-        },
-      );
+      void this.writeAddress(destination, true).then(() => {
+        this.seasonActionError = t("season.not_found");
+      });
       return;
     }
     if (
