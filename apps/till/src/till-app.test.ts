@@ -24512,14 +24512,19 @@ describe("A737 Find a bill page", () => {
     });
     const originalRead = vi.fn();
     const reprintTransaction = vi.fn().mockResolvedValue(undefined);
-    const listTransactions = vi.fn(async (query: { page: number }) => ({
-      ...listPage(
-        [query.page === 0 ? transactionRow({ transactionId: "sale-0" }) : transactionRow()],
-        101,
-        query.page,
-      ),
-      dates: resolvedDates,
-    }));
+    let searchRequested!: () => void;
+    const searchRequest = new Promise<void>((resolve) => (searchRequested = resolve));
+    const listTransactions = vi.fn(async (query: { page: number; q: string }) => {
+      if (query.q === "0091 ") searchRequested();
+      return {
+        ...listPage(
+          [query.page === 0 ? transactionRow({ transactionId: "sale-0" }) : transactionRow()],
+          101,
+          query.page,
+        ),
+        dates: resolvedDates,
+      };
+    });
     const { el, counter, view } = await open({
       listTransactions,
       getTransactionReceipt,
@@ -24544,9 +24549,8 @@ describe("A737 Find a bill page", () => {
     const field = view.shadowRoot!.querySelector<HTMLElement>('wt-input[name="search"]')!;
     const search = field.shadowRoot!.querySelector<HTMLInputElement>("input")!;
     await userEvent.fill(page.elementLocator(search), "0091 ");
-    await vi.waitFor(() =>
-      expect(listTransactions.mock.calls.at(-1)?.[0]).toMatchObject({ q: "0091 " }),
-    );
+    await searchRequest;
+    expect(listTransactions.mock.calls.at(-1)?.[0]).toMatchObject({ q: "0091 " });
     const more = await vi.waitFor(() => {
       const found = view.shadowRoot!.querySelector<HTMLElement>("[data-list-more]");
       expect(found).not.toBeNull();
