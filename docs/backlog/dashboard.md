@@ -20,6 +20,8 @@ A2037's first part restyled the shared line these move onto.
 Owner, 2026-12-04, "i agree". Ctrl-, Cmd- or middle-click, or the right-click link menu, opens the item in a new tab: the list with
 that item's window open. Each table row becomes one link; item windows without an address get
 one, and Back closes them. In Modules, card provider rows and Configure open from a link.
+In Calendar, **Set hours** and the read-only season name link to the standard week.
+**Edit name, colour and dates** still needs a link.
 In Translations, the language row links to All names and its missing count links to Missing names.
 In Appearance, saved themes open in the Look card from their row or Edit link.
 In Floor plans, Rename opens the saved set over the list.

@@ -228,7 +228,7 @@ interface CalendarDayBoxView {
   openPeriods?: () => void;
 }
 
-function followDayLink(open: () => void) {
+export function followDayLink(open: () => void) {
   return (event: MouseEvent) => {
     if (leftToBrowser(event)) return;
     event.preventDefault();
@@ -351,7 +351,6 @@ function dayBoxContent(reads: DayBoxReads) {
 }
 
 interface DayBoxView extends DayBoxReads {
-  department?: { id: string; active: boolean };
   readOnly: boolean;
   close: (event: Event) => void;
   /** Hides the box and runs `run` once it has closed. */
@@ -360,7 +359,7 @@ interface DayBoxView extends DayBoxReads {
     address: { specialDayId: string | null; date: LocalDate | null },
     holidays?: readonly HolidayFact[],
   ) => unknown;
-  seasonHref: (address: { seasonId: string; departmentId: string; zoneId: string }) => string;
+  seasonHref: (seasonId: string) => string;
   openSeason: (seasonId: string) => unknown;
   openWeek?: () => unknown;
   openPeriods: () => unknown;
@@ -369,7 +368,7 @@ interface DayBoxView extends DayBoxReads {
 export function dayBoxTemplate(view: DayBoxView) {
   const content = dayBoxContent(view);
   if (!content) return nothing;
-  const { date, department, readOnly, openSpecial, openWeek } = view;
+  const { date, readOnly, openSpecial, openWeek } = view;
   const { shown, day, holidays } = content;
   const specialDayId = day?.specialDay?.id ?? null;
   const season = content.seasons.find(({ id }) => id === day?.seasonId);
@@ -394,11 +393,7 @@ export function dayBoxTemplate(view: DayBoxView) {
       season && (readOnly || !specialDayId)
         ? {
             name: season.name,
-            href: view.seasonHref({
-              seasonId: season.id,
-              departmentId: department?.active ? department.id : "",
-              zoneId: "",
-            }),
+            href: view.seasonHref(season.id),
             open: act(() => view.openSeason(season.id)),
           }
         : undefined,

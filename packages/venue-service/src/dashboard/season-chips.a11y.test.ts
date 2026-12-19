@@ -20,6 +20,7 @@ const seasons: SeasonChip[] = [
 async function mount(theme: "light" | "dark", state: string) {
   const el = (await mountThemed("<season-chips></season-chips>", theme)) as SeasonChips;
   el.seasons = state === "empty" ? [] : state === "last" ? seasons.slice(0, 1) : seasons;
+  el.weekHref = (id: string) => "/weeks/" + id;
   el.readOnly = state === "read-only";
   await el.updateComplete;
   return el;
