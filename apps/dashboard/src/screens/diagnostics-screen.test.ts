@@ -398,18 +398,26 @@ describe("diagnostics-screen", () => {
     expect(banner).not.toContain("management_session.required");
   });
 
-  it("falls back to server.internal when a rejected poll carries no code", async () => {
-    const getVerbosity = vi
-      .fn()
-      .mockResolvedValueOnce({ level: "info", revertsAt: null })
-      .mockRejectedValue({});
-    const api = stubApi({ getVerbosity });
-    const { el } = await mountWidget<DiagnosticsScreen>("dashboard-diagnostics-screen", { api });
-    await expect.poll(() => q(el, "[data-test=log]")).not.toBeNull();
-    await expect.poll(() => errorKey(el), { timeout: 4000 }).toBe("server.internal");
-    await el.updateComplete;
-    expect(q(el, ".form-message")?.textContent).toBe(codeMessage("server.internal"));
-  });
+  it.each([{ code: undefined }, { code: "connection.failed", status: 502 }])(
+    "names the log when a poll is refused with %j",
+    async (failure) => {
+      const getVerbosity = vi
+        .fn()
+        .mockResolvedValueOnce({ level: "info", revertsAt: null })
+        .mockRejectedValue(failure);
+      const api = stubApi({ getVerbosity });
+      const { el } = await mountWidget<DiagnosticsScreen>("dashboard-diagnostics-screen", { api });
+      await expect.poll(() => q(el, "[data-test=log]")).not.toBeNull();
+      await expect.poll(() => q(el, "[data-first-read-retry]"), { timeout: 4000 }).not.toBeNull();
+      await el.updateComplete;
+      expect(q(el, "h1 + [data-first-read-failed] [role=alert]")?.textContent?.trim()).toBe(
+        failure.code
+          ? t("diagnostics.load_error") + " " + codeMessage(failure.code)
+          : t("diagnostics.load_error"),
+      );
+      expect(q(el, "[data-test=log]")).not.toBeNull();
+    },
+  );
 
   it("names the log, with no error line, when the first read is rejected with no code", async () => {
     const api = stubApi({ getVerbosity: vi.fn().mockRejectedValue({}) });
@@ -573,7 +581,9 @@ describe("diagnostics-screen messages across an outage", () => {
       await vi.advanceTimersByTimeAsync(0);
       await vi.advanceTimersByTimeAsync(1500);
       await el.updateComplete;
-      expect(q(el, "[role=alert]")?.textContent).toBe(codeMessage("connection.failed"));
+      expect(q(el, "[data-first-read-failed] [role=alert]")?.textContent?.trim()).toBe(
+        readStateCopy(currentLocale()).unreachable,
+      );
 
       q(el, "[data-test=raise-verbosity]")!.click();
       await vi.advanceTimersByTimeAsync(0);

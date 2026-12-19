@@ -150,8 +150,7 @@ export class DiagnosticsScreen extends LitElement {
   // While true the interval still fires but skips the refresh.
   @state() private paused = false;
   @state() private errorKey: string | null = null;
-  /** Whether `errorKey` is a read's failure, the only message a later successful read may clear. */
-  #readErrorShown = false;
+
   @state() private logReadError: { error: unknown } | null = null;
   readonly #logRead = new FirstListRead(this, () => !this.recent && this.logReadError === null);
 
@@ -294,7 +293,6 @@ export class DiagnosticsScreen extends LitElement {
       this.recent = recent;
       this.verbosity = verbosity;
       this.logReadError = null;
-      if (this.#readErrorShown) this.#showError(null);
     } catch (error) {
       if (level === this.level) this.#showReadError(error);
     }
@@ -304,29 +302,18 @@ export class DiagnosticsScreen extends LitElement {
   /** A refresh already in flight is waited for instead, so the header catches up on the next poll
    * tick. */
   async #raise(): Promise<void> {
-    this.#showError(null);
+    this.errorKey = null;
     try {
       await this.api.setVerbosity("debug", WINDOW_MINUTES);
       await this.#refresh();
     } catch (error) {
-      this.#showError(codeOf(error));
+      this.errorKey = codeOf(error);
     }
   }
 
-  #showError(code: string | null, fromRead = false): void {
-    this.errorKey = code;
-    this.#readErrorShown = fromRead;
-  }
-
-  /** Before any log is on screen the failed panel shows a read's failure, redrawn only when what it
-   * says changes; after, the error line does. A read's failure never replaces an action's message. */
   #showReadError(error: unknown): void {
-    if (!this.recent) {
-      if (this.logReadError === null || !sameReadFailure(this.logReadError.error, error))
-        this.logReadError = { error };
-    } else if (this.errorKey === null || this.#readErrorShown) {
-      this.#showError(codeOf(error), true);
-    }
+    if (this.logReadError === null || !sameReadFailure(this.logReadError.error, error))
+      this.logReadError = { error };
   }
 
   #renderLog(): TemplateResult {
@@ -393,6 +380,7 @@ export class DiagnosticsScreen extends LitElement {
   override render(): TemplateResult {
     return html`
       <h1 class="title">${t("diagnostics.title")}</h1>
+      ${this.recent && this.logReadError ? dashboardReadNotice(this.logReadError.error, () => this.#refresh(), t("diagnostics.load_error")) : nothing}
       ${this.errorKey ? formMessage(codeMessage(this.errorKey)) : nothing}
       <div class="controls">
         <wt-button variant="primary" data-test="raise-verbosity" @click=${() => void this.#raise()}>

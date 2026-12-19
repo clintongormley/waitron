@@ -378,6 +378,24 @@ describe("dashboard-alerts-bell", () => {
     },
   );
 
+  it("keeps See all reachable when the last alert disappears after a refusal", async () => {
+    const { el } = await mountWidget<AlertsBell>("dashboard-alerts-bell", {
+      alerts: [event("1")],
+      error: "alert.not_found",
+    });
+    el.open();
+    el.alerts = [];
+    await el.updateComplete;
+    const seeAll = q(el, "[data-test=alerts-see-all]")!;
+    expect(q(el, "[role=alert]")!.getBoundingClientRect().bottom).toBeLessThanOrEqual(
+      seeAll.getBoundingClientRect().top,
+    );
+    const dismissed = vi.fn();
+    el.addEventListener("dismiss-alert-error", dismissed);
+    await userEvent.click(seeAll);
+    expect(dismissed).toHaveBeenCalledOnce();
+  });
+
   it("centres the empty sentence between the heading and See all", async () => {
     setLocale("en-GB");
     const { el } = await mountWidget<AlertsBell>("dashboard-alerts-bell", {});

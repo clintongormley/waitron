@@ -7,6 +7,8 @@ import { subscribeLocalDay } from "@waitron/shared";
 import { codeOf, isUnreachableReadError, readFailureText } from "@waitron/dashboard-kit";
 import {
   ListRefusalActions,
+  formMessage,
+  formMessageStyles,
   baseStyles,
   ChangeObserver,
   type WtCountBadgeTone,
@@ -42,6 +44,7 @@ export class AlertsBell extends LitElement {
   static override styles = [
     baseStyles,
     ListRefusalActions.styles,
+    formMessageStyles,
     emptyReadMessageStyles,
     firstReadNoticeStyles,
     css`
@@ -149,11 +152,13 @@ export class AlertsBell extends LitElement {
   }
 
   #onGoTo = (): void => {
+    if (this.error !== null) this.#refusals.clear();
     this.#menu()?.hide();
   };
 
   #onSeeAll(event: MouseEvent): void {
     event.stopPropagation();
+    if (this.error !== null) this.#refusals.clear();
     this.#menu()?.hide();
     this.#emit("wt-alerts-see-all", {});
   }
@@ -213,9 +218,11 @@ export class AlertsBell extends LitElement {
       ${
         this.error === null
           ? nothing
-          : html`<div class="refusal-slot" data-keep-open>
-              ${this.#refusals.render(codeMessage(this.error), t("action.close"))}
-            </div>`
+          : count === 0
+            ? formMessage(codeMessage(this.error))
+            : html`<div class="refusal-slot">
+                ${this.#refusals.render(codeMessage(this.error), t("action.close"))}
+              </div>`
       }
       ${
         count > 0
