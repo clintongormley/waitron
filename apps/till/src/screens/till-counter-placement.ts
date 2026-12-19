@@ -313,7 +313,6 @@ export class TillCounterPlacement {
     return !options.hasLeftCounterOrder(id, session) && store.loadGeneration === basketVisit;
   }
 
-  /** A replay can return an earlier basket. False means this edit was not saved. */
   async saveOverReplay(
     id: string,
     lines: SaleLine[],
@@ -356,7 +355,8 @@ export class TillCounterPlacement {
     return this.syncIfDirty(id, lines, rows, label, lateSend, closedZoneId, allergy);
   }
 
-  /** Each wire line represents a row until we split its portions for storage. */
+  /** Saves the basket's edits to its stored order. `lines` are `rows` as sent
+   * them, one per row; a row of several portions is saved as its members. */
   async syncIfDirty(
     id: string,
     lines: SaleLine[],
