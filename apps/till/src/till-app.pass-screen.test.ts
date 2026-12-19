@@ -303,20 +303,22 @@ describe("A773 pass screen: app", () => {
       const checkTime = page.getByRole("button", { name: "Comprobar la hora" });
       if (checkTimeOnPass) await expect.element(checkTime).toBeVisible();
       const more = shell.shadowRoot!.querySelector("[data-floor-bar] .floor-menu")!;
+      await userEvent.click(trigger()!);
+      await slidIn(actionSheetPart(chooser()!.shadowRoot!));
       if (checkTimeOnPass) {
-        await userEvent.click(trigger()!);
-        await slidIn(actionSheetPart(chooser()!.shadowRoot!));
         await page.getByRole("menuitemradio", { name: "Terrace" }).click();
         await vi.waitFor(() => expect(chooser()?.getAttribute("label")).toBe("Terrace"));
+        await userEvent.click(trigger()!);
+        await slidIn(actionSheetPart(chooser()!.shadowRoot!));
       }
-      expect(more.querySelector("[data-floor-kitchen-row], .station, .expo")).toBeNull();
-      await userEvent.click(trigger()!);
       await page.getByRole("menuitemradio", { name: es["floor.all_zones"] }).click();
       const kitchen = page.elementLocator(el.shadowRoot!.querySelector("till-floor-screen")!);
       await expect.element(kitchen.getByRole("button", { name: /Terrace/u })).toBeVisible();
+      const tiles = kitchen.element().shadowRoot!.querySelectorAll("[data-floor-kitchen-row]");
       expect(
-        kitchen.element().shadowRoot!.querySelectorAll("[data-floor-kitchen-row]").length,
-      ).toBe(rows.length);
+        Array.from(tiles, (tile) => (tile as HTMLElementTagNameMap["wt-choice-tile"]).label),
+      ).toEqual(rows);
+      expect(more.querySelector(".station, .expo")).toBeNull();
       if (rows.length === 0) return;
       let screenTag = "till-pass-screen";
       if (kind === "station") {
@@ -364,7 +366,9 @@ describe("A773 pass screen: app", () => {
       const back = panelBackButton(bar);
       expect.soft(back).toHaveAttribute("aria-label", es["action.back_to_floor"]);
       await userEvent.click(back);
-      await vi.waitFor(() => expect(trigger()?.matches(":focus")).toBe(true));
+      const name = new RegExp(kind === "station" ? "Cold" : rows[0]!, "u");
+      const returned = kitchen.getByRole("button", { name });
+      await vi.waitFor(() => expect(returned.element().matches(":focus")).toBe(true));
       expect(location.pathname).not.toContain("/view/");
       expect(chooser()?.getAttribute("label")).toBe(es["floor.all_zones"]);
     },
@@ -457,12 +461,8 @@ describe("A773 pass screen: app", () => {
     change("change", '[{"type":"ticket_items"}]');
     await vi.waitFor(() => expect(counts).toHaveBeenCalledTimes(3));
     expect(counts.mock.calls[2]![0].signal?.aborted).toBe(false);
-    await userEvent.click(
-      shell()!
-        .querySelector("till-floor-screen")!
-        .shadowRoot!.querySelector('[data-floor-overview-zone="terrace"]')!
-        .shadowRoot!.querySelector("button")!,
-    );
+    const home = page.elementLocator(shell()!.querySelector("till-floor-screen")!);
+    await home.getByRole("button", { name: /Terrace/u }).click();
     await vi.waitFor(() => expect(counts.mock.calls[2]![0].signal?.aborted).toBe(true));
     await userEvent.click(trigger()!);
     await page.getByRole("menuitemradio", { name: es["floor.all_zones"] }).click();
@@ -1065,23 +1065,14 @@ describe("A773 pass screen: app", () => {
       expect(boardOf(el)).not.toBeNull();
       const bar = screen!.shadowRoot!.querySelector("wt-top-bar")!;
       const label = bar.shadowRoot!.querySelector<HTMLElement>('[part="back-label"]')!;
-      expect(label.textContent).toBe(es["tab.floor"]);
-      await expect
-        .element(page.getByRole("button", { name: es["action.back_to_floor"] }))
-        .toBeVisible();
+      expect(label.textContent).toBe(es["action.back"]);
+      await expect.element(page.getByRole("button", { name: es["action.back"] })).toBeVisible();
       expect(label.scrollWidth).toBeLessThanOrEqual(label.clientWidth + 1);
       await userEvent.click(panelBackButton(bar));
       await flush(el);
       expect(passScreen(el)).toBeNull();
-      await expect.element(page.getByRole("button", { name: "Pase", exact: true })).toBeVisible();
-      const returned = el
-        .shadowRoot!.querySelector("till-shell")!
-        .shadowRoot!.querySelector("[data-floor-zone-chooser]")!;
-      await vi.waitFor(() =>
-        expect(returned.shadowRoot!.activeElement).toBe(
-          returned.shadowRoot!.querySelector("button"),
-        ),
-      );
+      const pass = page.getByRole("button", { name: "Pase" });
+      await vi.waitFor(() => expect(pass.element().matches(":focus")).toBe(true));
     },
   );
 });

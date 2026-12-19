@@ -239,6 +239,10 @@ export const floorOverviewStyles = css`
     grid-template-columns: repeat(3, minmax(0, 1fr));
     overflow: auto;
   }
+  [data-floor-overview] > wt-step-sheet {
+    display: block;
+    position: absolute;
+  }
   [data-floor-overview] h2 {
     grid-column: 1/-1;
     margin: 0;

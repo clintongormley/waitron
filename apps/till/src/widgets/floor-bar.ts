@@ -373,6 +373,16 @@ export function floorKitchenRows(
     : [];
 }
 
+export async function restoreKitchenFocus(shell: TillShell | null, stationId?: string) {
+  await shell?.updateComplete;
+  const floor = shell?.querySelector("till-floor-screen");
+  await floor?.updateComplete;
+  const tile = floor?.shadowRoot?.querySelector<HTMLElement>(
+    `[data-floor-kitchen-row="${CSS.escape(stationId ?? "")}"]`,
+  );
+  (tile ?? shell?.shadowRoot?.querySelector<HTMLElement>("[data-floor-zone-chooser]"))?.focus();
+}
+
 export async function restoreTillMoreFocus(shell: TillShell | null | undefined): Promise<void> {
   await shell?.updateComplete;
   const more = shell?.shadowRoot?.querySelector<WtRowActions>("[data-test=more-menu]");

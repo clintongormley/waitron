@@ -174,6 +174,7 @@ export class TillFloorScreen extends LitElement {
 
   @state() private activeZone: string | undefined = undefined;
   @property({ attribute: false }) kitchenRows: readonly FloorKitchenRow[] = [];
+  @property({ attribute: false }) kitchenDisabled = false;
   @state() private choosingStation?: string;
   @state() private collectionStation: FloorCollectionChoice | null = null;
   @property() selectedZoneId: string | undefined = undefined;
@@ -644,7 +645,8 @@ export class TillFloorScreen extends LitElement {
             size="row"
             check-position="none"
             chevron
-            data-floor-kitchen-row
+            data-floor-kitchen-row=${stationId ?? ""}
+            ?disabled=${this.kitchenDisabled}
             data-mark=${mark?.kind ?? (words && !stationId ? "ready" : nothing)}
             ?data-mark-warning=${mark?.warning}
             .label=${label}

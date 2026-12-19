@@ -110,7 +110,8 @@ never covers it.
 - **Floor** always opens home (§3), whatever screen you are on.
 - **Menu** opens the order you are working on with the menu up; with none, a new order with no place
   (§5). On a table's order it opens the menu over that table's order.
-- **More** opens today's ☰ sheet unchanged, Log out last (frame 3). Help, which today sits in the wide
+- **More** opens the ☰ sheet with Log out last (frame 3). It includes the selected room’s layout
+  and **Choose zones** under **This device** (watcher, 19 Dec 19:26). Help, which today sits in the wide
   bar, moves into More at every width. You open collection lists and kitchen screens from
   **Kitchen** on All zones (§3).
 - The order screen's ⌂ goes; its top line is the title alone with ⋮ at the right (frame 5).

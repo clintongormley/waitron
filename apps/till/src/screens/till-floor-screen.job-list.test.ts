@@ -387,14 +387,24 @@ it.each([true, false])("Bar collects across rooms (All zones: %s)", async (allZo
   }
   const bar = page.getByRole("button", { name: /Bar.*Collect/i });
   await expect.element(bar, { timeout: 1000 }).toBeVisible();
+  shell.openingZones = true;
+  await expect.element(bar).toBeDisabled();
+  shell.openingZones = false;
   if (!allZones) await expect.element(bar).toHaveTextContent("2 cooking");
+  const next = el.shadowRoot!.querySelectorAll("[data-floor-kitchen-row]")[1]!;
+  const before = next.getBoundingClientRect();
   await bar.click();
   if (!allZones) {
     const heading = page.getByRole("heading", { name: "Bar", exact: true }).element();
     const title = document.createRange();
     title.selectNodeContents(heading);
     expect(title.getBoundingClientRect().left).toBeGreaterThanOrEqual(16);
-    await expect.element(page.getByRole("button", { name: "Kitchen screens" })).toBeVisible();
+    expect(next.getBoundingClientRect()).toMatchObject({ left: before.left, top: before.top });
+    const opened = vi.fn();
+    shell.addEventListener("show-station", opened);
+    await page.getByRole("button", { name: "Kitchen screens" }).click();
+    expect(opened.mock.calls[0]![0].detail.stationId).toBe("bar");
+    await bar.click();
     await page.getByRole("button", { name: "To collect" }).click();
   }
   await el.updateComplete;

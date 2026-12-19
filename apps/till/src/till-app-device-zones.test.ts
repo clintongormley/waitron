@@ -3638,6 +3638,14 @@ describe("a handheld's zones", () => {
         .map((node) => node.textContent?.trim() ?? "")
         .filter((text) => text !== "");
 
+    it("keeps Retry when a phone on All zones loses its last room", async () => {
+      const { el, api } = await mountHandheld(selection(["room", "garden"], "room"));
+      floor(el)!.setAllZones!(true);
+      api.getDeviceZones.mockResolvedValue({ ...selection([], null), zones: [], snapshot: "none" });
+      await tick(el);
+      expect(el.shadowRoot!.querySelector("[data-reload-empty-zones]")).not.toBeNull();
+    });
+
     it("reopens a counter-only handheld when the next background zone read answers", async () => {
       const chosen = { ...selection(["bar"], "bar"), zones: [zones[0]!] };
       const { el } = await mountHandheld(chosen, "phone-portrait", {

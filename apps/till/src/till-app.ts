@@ -263,6 +263,7 @@ import "./screens/till-hours-approval-screen.js";
 import {
   counterFloorContext,
   floorKitchenRows,
+  restoreKitchenFocus,
   restoreTillMoreFocus,
 } from "./widgets/floor-bar.js";
 import { renderDrawerDialog, type DrawerDialog } from "./screens/drawer-dialog.js";
@@ -1887,6 +1888,8 @@ export class TillApp extends LitElement {
     requestUpdate: () => this.requestUpdate(),
     loadLocales: this.#languages.loadLocales,
     kitchenBackKey: (counterKey) => {
+      if (this.drill?.fromFloorChooser && !this.#deviceNavigation()?.floorZoneIds.length)
+        return "action.back";
       const destination = this.drill?.fromFloorChooser ? this.#activeTab() : this.#homeScreen();
       if (destination === "counter") return counterKey;
       return destination === "floor" ? "action.back_to_floor" : "action.back";
@@ -3753,7 +3756,7 @@ export class TillApp extends LitElement {
     this.errorKey = undefined;
     const { stationId, fromFloorChooser = false } =
       (event as CustomEvent<{ stationId?: string; fromFloorChooser?: boolean }>).detail ?? {};
-    this.#navigation.pushDrill({ kind, fromFloorChooser });
+    this.#navigation.pushDrill({ kind, fromFloorChooser, kitchenStationId: stationId });
     if (kind === "station" && stationId !== undefined && this.drill?.kind === "station")
       this.#navigation.writeUrl({ "till-station": stationId }, true);
   }
@@ -6022,7 +6025,7 @@ export class TillApp extends LitElement {
     if (!this.#inShell()) return;
     const fromFindBill = this.drill?.kind === "find-bill";
     this.errorKey = undefined;
-    const fromFloor = this.drill?.fromFloorChooser;
+    const { fromFloorChooser: fromFloor, kitchenStationId } = this.drill ?? {};
     if (fromButton && isTillDestination(this.drill?.kind)) this.#navigation.closeDrill();
     else if (fromFloor) this.#navigation.popDrill(true);
     else {
@@ -6033,11 +6036,9 @@ export class TillApp extends LitElement {
         this.#navigation.openCounterCollect(this.#store.id);
     }
     if (fromFloor)
-      void this.updateComplete.then(async () => {
-        const shell = this.shadowRoot!.querySelector("till-shell");
-        await shell?.updateComplete;
-        shell?.shadowRoot?.querySelector<HTMLElement>("[data-floor-zone-chooser]")?.focus();
-      });
+      void this.updateComplete.then(() =>
+        restoreKitchenFocus(this.shadowRoot!.querySelector("till-shell"), kitchenStationId),
+      );
     else if (fromFindBill)
       void this.updateComplete.then(() =>
         restoreTillMoreFocus(this.shadowRoot?.querySelector("till-shell")),
