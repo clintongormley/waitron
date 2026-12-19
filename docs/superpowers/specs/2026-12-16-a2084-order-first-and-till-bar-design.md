@@ -111,7 +111,8 @@ never covers it.
 - **Menu** opens the order you are working on with the menu up; with none, a new order with no place
   (§5). On a table's order it opens the menu over that table's order.
 - **More** opens today's ☰ sheet unchanged, Log out last (frame 3). Help, which today sits in the wide
-  bar, moves into More at every width.
+  bar, moves into More at every width. You open collection lists and kitchen screens from
+  **Kitchen** on All zones (§3).
 - The order screen's ⌂ goes; its top line is the title alone with ⋮ at the right (frame 5).
 
 **How it looks.** Four equal buttons, each an icon above a 12 px label, 54 px tall, on the white
@@ -129,7 +130,10 @@ the signed-in person's first name sits at the bar's right end (frames 16–17).
 > width. A room on home shows Forgotten before Late, then Collect. See [#6245](https://github.com/clintongormley/waitron/pull/6245), owner answers relayed
 > by the watcher at 09:42 and 09:49.
 
-**What it does.** Home is All zones, with less on it: one row per zone, then the parked orders. It
+> **19 December 2026, 19:26.** The owner chose option 1 for [#6420](https://github.com/clintongormley/waitron/pull/6420).
+> Kitchen comes last on All zones, after Counters, Seating and Parked.
+
+**What it does.** Home is All zones. It shows zones, parked orders and kitchen stations. It
 replaces All zones' cards and room maps (`~/waitron-campaign-shared/mockups/2026-12-14-all-zones-phone-map/`
 and the Counter entry's `c4` cards). The Key is not on home.
 
@@ -142,8 +146,13 @@ and the Counter entry's `c4` cards). The Key is not on home.
 - With no alert, a counter says how many orders are ready ("2 ready") and a seating area how many
   tables are free ("5 free"), both grey. A counter with none ready shows nothing.
 - Tapping a row opens that zone's page (§4).
-- **Parked**, after the counters: every parked order in the venue, whoever parked it, newest first.
+- **Parked**, after the zones: every parked order in the venue, whoever parked it, newest first.
   Tapping one opens it. A venue with no counter still shows Parked (§6).
+- **Kitchen** uses the same small grey heading and boxed rows as the zones, three across on a
+  tablet or till. Show one row per station with its live status, such as “Bar · Collect 2 min ago”
+  or “Pass · 1 to send out”. Tap the row to open the collection list or kitchen screen you could
+  open from the zone menu. A kitchen screen stays available even when there’s nothing to collect.
+  Omit the heading when there are no rows.
 
 **How it looks.** Each zone is the till's boxed row, `wt-choice-tile size="row"`: bold 17 px name at
 the left; at the right end of the same line, the state: a 12 px dot in the state's colour and the word
