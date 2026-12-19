@@ -3,6 +3,9 @@ import { expect, it } from "vitest";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { provisionAdvanceVenue, type AdvanceVenue } from "./testing/advance-bills.js";
+import { discountViewsOf } from "./bill-discounts-list.js";
+import { readHeldBillDiscounts } from "./bill-discounts-read.js";
+import { inTx } from "./testing/bill-venue.js";
 import { removedDishBills } from "./testing/removed-dish-bills.js";
 import { dishesOf, split } from "./testing/split-after-print-fixture.js";
 import "./errors.js";
@@ -59,6 +62,60 @@ it.each([
         ["10.00", "0.00"],
         ["21.00", owed],
       ],
+    ]);
+  },
+);
+
+/** The discounts Reopen bill holds on the copy of the printed bill `billId`, as the till lists them;
+ * the copy's dish line ids in line order. */
+async function heldOnCopy(billId: string) {
+  const copied = B.ok(await split(venue(), billId, venue().cookie), "Reopen bill");
+  const newBillId = copied.json.billId as string;
+  const views = await inTx(venue(), async (tx) => {
+    const { bill, worked } = await readHeldBillDiscounts(tx, newBillId);
+    return bill === undefined ? [] : discountViewsOf(bill, worked);
+  });
+  return {
+    views: views.map(({ action, lines, takes, holds }) => ({ action, lines, takes, holds })),
+    copies: (await dishesOf(venue(), newBillId)).map(({ id }) => id),
+  };
+}
+
+it.each([
+  ["the burger given free", { action: "comp" }],
+  ["10% off the burger", { action: "discount_percent", percentBp: 1000 }],
+] as const)("Reopen bill holds nothing again for %s once it was taken off", async (_, ask) => {
+  const billId = await B.takeawayOf(["Burger", "1"], ["Bottle of wine", "1"]);
+  await B.adjust(billId, (await B.dish(billId, "Burger")).id, ask);
+  await B.servedAndPrinted(billId);
+  await B.reopen(billId);
+  await B.cancel(billId, (await B.dish(billId, "Burger")).lineNo);
+  await B.close(billId);
+  expect((await heldOnCopy(billId)).views).toEqual([]);
+});
+
+it.each([0, 1])(
+  "Reopen bill holds a tenth off a till row of two burgers again on the portion left once portion %i was taken off",
+  async (removed) => {
+    const billId = await B.takeawayOf(["Burger", "2"], ["Bottle of wine", "1"]);
+    const burgers = [await B.dish(billId, "Burger", 0), await B.dish(billId, "Burger", 1)];
+    await B.adjust(billId, burgers[0]!.id, {
+      action: "discount_percent",
+      percentBp: 1000,
+      lineIds: burgers.map(({ id }) => id),
+    });
+    await B.servedAndPrinted(billId);
+    await B.reopen(billId);
+    await B.cancel(billId, burgers[removed]!.lineNo);
+    await B.close(billId);
+    const { views, copies } = await heldOnCopy(billId);
+    expect(views).toEqual([
+      {
+        action: "discount_percent",
+        lines: [{ lineId: copies[1 - removed], takes: "1.65" }],
+        takes: "1.65",
+        holds: "yes",
+      },
     ]);
   },
 );

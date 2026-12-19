@@ -567,18 +567,7 @@ export async function copyBillDishes(
   );
   await carryBillSetMenuCopies(tx, fromBillId, toBillId);
   await carryOrderedPeriods(tx, fromBillId, toBillId);
-  await giveDiscountsAgain(
-    tx,
-    fromBillId,
-    toBillId,
-    copyOf,
-    new Map([
-      ...closedOff,
-      ...rows.flatMap((row): [string, number][] =>
-        row.parentLineId === null && removed.has(row.id) ? [[row.id, row.quantity]] : [],
-      ),
-    ]),
-  );
+  await giveDiscountsAgain(tx, fromBillId, toBillId, copyOf, closedOff, removed);
   const [from] = await tx
     .select({ setMenusExact: workingOrders.setMenusExact })
     .from(workingOrders)
