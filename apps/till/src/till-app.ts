@@ -69,7 +69,7 @@ import { renderShellServerNotice } from "./widgets/main-server-notice.js";
 import { serverConnectionNotice } from "./widgets/server-connection-notice.js";
 import { diskStopScreen } from "./widgets/disk-stop-screen.js";
 import "./widgets/cloud-emergency-dialog.js";
-import { deviceScreen, deviceZoneNavigation, zonesForIds } from "./state/device-zones.js";
+import * as deviceZones from "./state/device-zones.js";
 import { emptyCounterOffers } from "./state/empty-counter-offers.js";
 import { draftPlacementContext } from "./state/table-draft-placement.js";
 import { activeReaderOf, type FixedReader } from "./state/pay-equipment.js";
@@ -2414,7 +2414,7 @@ export class TillApp extends LitElement {
   #deviceNavigation() {
     return this.formFactor === undefined || this.deviceZoneSelection === null
       ? null
-      : deviceZoneNavigation(this.formFactor, this.deviceZoneSelection);
+      : deviceZones.deviceZoneNavigation(this.formFactor, this.deviceZoneSelection);
   }
 
   #homeScreen(): BuiltInScreen | undefined {
@@ -2422,8 +2422,14 @@ export class TillApp extends LitElement {
   }
 
   #resolveScreen(requested: string | null): BuiltInScreen | undefined {
-    const { formFactor, counterServiceZoneId: counter, floorAllZones } = this;
-    return deviceScreen(formFactor, this.#deviceNavigation(), counter, requested, floorAllZones);
+    return deviceZones.deviceScreen(
+      this.formFactor,
+      this.#deviceNavigation(),
+      this.counterServiceZoneId,
+      requested,
+      this.floorAllZones,
+      this.#store.unplaced,
+    );
   }
 
   /** Also called where a table is opened: reopening the table still held across a sign-in changes
@@ -3154,17 +3160,16 @@ export class TillApp extends LitElement {
     return this.formFactor === "phone-portrait";
   }
 
-  #canOpenCounterZone(zoneId: string): boolean {
-    return (
-      this.#deviceSettings.deviceZoneAllows(zoneId) &&
-      this.#deviceNavigation()?.counterZoneIds.includes(zoneId) === true
-    );
+  #canOpenCounterZone(zoneId: string, order?: Event | "new"): boolean {
+    if (!this.#deviceSettings.deviceZoneAllows(zoneId)) return false;
+    const navigation = this.#deviceNavigation();
+    if (order === "new") return deviceZones.newOrderZone(navigation) === zoneId;
+    return navigation?.counterZoneIds.includes(zoneId) === true;
   }
 
   startNewOrder(): void {
-    const ids = this.#deviceNavigation()?.counterZoneIds;
-    if (ids?.length === 1)
-      this.#requestLeave(() => this.#selectCounterZone(ids[0]!, true, false, "new"));
+    const zone = deviceZones.newOrderZone(this.#deviceNavigation());
+    if (zone) this.#requestLeave(() => this.#selectCounterZone(zone, true, false, "new"));
   }
 
   async #selectCounterZone(
@@ -3173,7 +3178,7 @@ export class TillApp extends LitElement {
     fromHistory = false,
     order?: Event | "new",
   ) {
-    if (!this.#canOpenCounterZone(zoneId)) return;
+    if (!this.#canOpenCounterZone(zoneId, order)) return;
     const hasItems = this.#counterHasItems;
     if (hasItems || this.#counterOrderInFlight()) {
       if (zoneId === this.counterServiceZoneId) {
@@ -3211,7 +3216,7 @@ export class TillApp extends LitElement {
         !current() ||
         this.#counterHasItems ||
         this.#counterOrderInFlight() ||
-        !this.#canOpenCounterZone(zoneId)
+        !this.#canOpenCounterZone(zoneId, order)
       )
         return;
       this.#menuOffers.loadCounterOffers(zoneOffers);
@@ -3221,6 +3226,7 @@ export class TillApp extends LitElement {
       if (context.serviceMode !== "table_tab") this.orderFlow = context.serviceMode;
       this.stage = "order";
       this.collectFlow = undefined;
+      if (order === "new") this.#store.unplaced = true;
       this.#onTabSelect("counter", fromHistory, fromHistory, floor);
       this.#menuOffers.followDefault();
       this.errorKey = undefined;
@@ -6513,7 +6519,7 @@ export class TillApp extends LitElement {
     const openingScreen = signingIn ? this.#navigation.requestedTab() : undefined;
     const shellFormFactor = this.#inShell() || signingIn ? this.formFactor : undefined;
     const navigation = this.#deviceNavigation();
-    const counters = zonesForIds(this.deviceZoneSelection, navigation?.counterZoneIds) ?? [];
+    const counters = deviceZones.counters(this.deviceZoneSelection, navigation);
     const noBoxAnswering = this.router?.noBoxAnswering ?? false;
     const mainServerStrip = this.#box.mainServerStrip();
     const staleFloorShown =

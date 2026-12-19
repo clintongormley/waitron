@@ -42,12 +42,26 @@ export function zonesForIds(
   return selection?.zones.filter(({ id }) => ids?.includes(id));
 }
 
+type Navigation = ReturnType<typeof deviceZoneNavigation> | null;
+
+export function counters(selection: DeviceZoneSelection | null, navigation: Navigation) {
+  return zonesForIds(selection, navigation?.counterZoneIds) ?? [];
+}
+
+export function newOrderZone(navigation: Navigation) {
+  if (!navigation) return;
+  const { counterZoneIds, startingZoneId, floorZoneIds } = navigation;
+  if (!counterZoneIds.length) return startingZoneId ?? floorZoneIds[0];
+  return counterZoneIds.length === 1 ? counterZoneIds[0] : undefined;
+}
+
 export function deviceScreen(
   formFactor: FormFactor | undefined,
-  navigation: ReturnType<typeof deviceZoneNavigation> | null,
+  navigation: Navigation,
   counter: string,
   requested: string | null,
   floorAllZones: boolean,
+  unplaced: boolean,
 ): BuiltInScreen | undefined {
   if (formFactor === undefined) return undefined;
   const home =
@@ -55,6 +69,8 @@ export function deviceScreen(
       ? homeScreenFor(formFactor)
       : (navigation?.home ?? undefined);
   if (requested === null) return home;
+  if (requested === "counter" && unplaced && navigation?.floorZoneIds.includes(counter))
+    return "counter";
   if (formFactor === "phone-portrait") {
     if (requested === "counter")
       return navigation?.counterZoneIds.includes(counter) ? "counter" : "floor";

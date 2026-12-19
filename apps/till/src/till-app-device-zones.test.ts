@@ -2289,6 +2289,20 @@ describe("a handheld's zones", () => {
     await floor(el).updateComplete;
   }
 
+  it.each(["phone-portrait", "till"])(
+    "opens an unplaced basket in the selected seating area on %s",
+    async (kind) => {
+      const chosen = selection(["room", "garden"], kind === "till" ? null : "garden");
+      const { el, api } = kind === "till" ? await mount(chosen) : await mountHandheld(chosen);
+      const zone = kind === "till" ? "room" : "garden";
+      el.startNewOrder();
+      await vi.waitFor(() => expect(counter(el)?.store.unplaced).toBe(true));
+      expect(counter(el)!.selectedServiceZoneId).toBe(zone);
+      expect(api.listZoneOffers).toHaveBeenCalledWith(zone);
+      expect(counter(el)!.products.length).toBeGreaterThan(0);
+    },
+  );
+
   it.each(handhelds)(
     "reads the device's zones at sign-in and narrows Floor to them (%s)",
     async (formFactor) => {

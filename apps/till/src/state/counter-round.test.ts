@@ -167,11 +167,28 @@ it.each([
   { needsPreparation: true, numbered: true, label: undefined, askName: false },
   { needsPreparation: true, numbered: true, label: undefined, askName: false, first: true },
   { needsPreparation: false, numbered: false, label: undefined, askName: false },
+  {
+    needsPreparation: true,
+    numbered: true,
+    label: undefined,
+    askName: true,
+    first: true,
+    unplaced: true,
+  },
+  {
+    needsPreparation: false,
+    numbered: false,
+    label: "Pat",
+    askName: true,
+    first: true,
+    unplaced: true,
+  },
 ])(
-  "checks collection before station choices for $needsPreparation / $numbered / $label / $first",
-  async ({ needsPreparation, numbered, label, askName, first }) => {
+  "checks collection before station choices for $needsPreparation / $numbered / $label / $first / $unplaced",
+  async ({ needsPreparation, numbered, label, askName, first, unplaced }) => {
     const store = new WorkingOrderStore();
     store.loadFrom("order", [bread, soup], label);
+    store.unplaced = unplaced ?? false;
     const api = new TillApi();
     vi.spyOn(api, "askSaleDeadEnds").mockResolvedValue({
       ...unavailable(["0", "Soup"]),
@@ -191,7 +208,7 @@ it.each([
     ).toBe(false);
     expect(check).toHaveBeenCalledExactlyOnceWith({
       askName,
-      numberedSend: first === true,
+      numberedSend: numbered && first === true,
       needsPreparation,
       marked: [],
     });
