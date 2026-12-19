@@ -100,9 +100,21 @@ export const firstReadNoticeStyles = css`
   ${firstReadNoticeBaseStyles}
   ${dangerPanelStyles(".first-read-notice[data-first-read-failed]")}
 
+  .first-read-notice[data-first-read-failed] > [role="alert"] {
+    flex-basis: min-content;
+    overflow-wrap: break-word;
+  }
+
+  .first-read-notice[data-first-read-failed] [data-danger-title] {
+    text-wrap: balance;
+  }
+
+  .first-read-notice[data-first-read-failed] > wt-button {
+    margin-inline-start: auto;
+    max-inline-size: 100%;
+  }
+
   .first-read-notice.inline[data-first-read-failed] {
-    flex-wrap: nowrap;
-    overflow-wrap: anywhere;
     border: 1px solid var(--wt-color-danger-pulse-dim);
     box-shadow: none;
   }
