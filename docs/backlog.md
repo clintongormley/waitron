@@ -531,7 +531,8 @@ _Formerly the kitchen entries in the opening part of the old Track A (before A1)
   The owner reviews the drawings before work starts. [Plan](superpowers/plans/2026-12-17-i-a2023-handheld-outcome.md)
 
 - **Overpaid open bills (OVERPAID-BILLS, lane F).** Rebuild the rest on the simpler design (owner, 2
-  December 2026). Finish still needs automatic corrections for payments with their own receipts.
+  December 2026). The server still needs to connect refunds to advance corrections and deliver both
+  receipts. Finish still needs the two-payment refund.
   Remove the last-dish and below-advance refusals.
   [Detail](backlog/till.md#overpaid-open-bills-overpaid-bills-lane-f)
 
