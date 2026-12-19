@@ -28,6 +28,7 @@ const doc = {
   privacyNoticeUrl: null,
   privacyEmail: null,
   bankAccount: null,
+  staffLanguage: null,
 };
 
 describe("the venue document", () => {
@@ -100,6 +101,7 @@ describe("the venue document", () => {
       privacyNoticeUrl: null,
       privacyEmail: null,
       bankAccount: null,
+      staffLanguage: null,
     });
     expect(api.VENUE_SETTINGS.parse(api.VENUE_SETTINGS.defaults())).toEqual({
       ok: false,
@@ -258,6 +260,31 @@ describe("the venue document", () => {
         });
   });
 
+  it("reads a venue document saved without a working language as having none", () => {
+    const stored: Record<string, unknown> = { ...doc };
+    delete stored.staffLanguage;
+    expect(api.VENUE_SETTINGS.parse(stored)).toEqual({ ok: true, doc });
+  });
+
+  it("keeps a saved working language and refuses one that is not a starter language", () => {
+    expect(api.VENUE_SETTINGS.parse({ ...doc, staffLanguage: "ca-ES-valencia" })).toEqual({
+      ok: true,
+      doc: { ...doc, staffLanguage: "ca-ES-valencia" },
+    });
+    for (const value of ["fr", "", 42, "ES"])
+      expect(api.VENUE_SETTINGS.parse({ ...doc, staffLanguage: value })).toEqual({
+        ok: false,
+        field: "staffLanguage",
+      });
+  });
+
+  it("reads the saved working language, or none", async () => {
+    await seedVenueSettings(suite.db);
+    expect(await api.readVenueStaffLanguage(suite.db)).toBeNull();
+    await withTransaction(suite.db, (tx) => api.saveVenueFields(tx, { staffLanguage: "gl" }, null));
+    expect(await api.readVenueStaffLanguage(suite.db)).toBe("gl");
+  });
+
   it("reads an existing venue document without identities as not connected", () => {
     const stored: Record<string, unknown> = { ...doc };
     delete stored.cloudVenueId;
@@ -377,6 +404,7 @@ describe("the venue document", () => {
         privacyNoticeUrl: null,
         privacyEmail: null,
         bankAccount: null,
+        staffLanguage: null,
       },
       revision: 1,
     });

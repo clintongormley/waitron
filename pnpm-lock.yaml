@@ -2019,6 +2019,9 @@ importers:
       '@waitron/store':
         specifier: workspace:*
         version: link:../store
+      '@waitron/venue-service':
+        specifier: workspace:*
+        version: link:../venue-service
       drizzle-orm:
         specifier: ^0.45.4
         version: 0.45.4(@electric-sql/pglite@0.5.11)(@types/pg@8.23.1)(pg@8.23.1)
@@ -2035,9 +2038,6 @@ importers:
       '@waitron/menu':
         specifier: workspace:*
         version: link:../menu
-      '@waitron/venue-service':
-        specifier: workspace:*
-        version: link:../venue-service
       '@waitron/verifactu':
         specifier: ^0.3.0
         version: 0.3.0

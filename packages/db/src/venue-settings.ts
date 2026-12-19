@@ -1,9 +1,11 @@
 import {
   isCustomerMenuAddress,
   ibanShapeProblem,
+  isStarterStaffLanguage,
   isUuid,
   normalizeIban,
   privacyContactProblem,
+  type StarterStaffLanguage,
 } from "@waitron/shared";
 import { DEFAULT_TIME_ZONE } from "./schema/taxpayer.js";
 import { defineSettingsDocument, type SettingsParse } from "./settings.js";
@@ -98,6 +100,7 @@ export interface VenueSettings {
   city: string | null;
   province: string | null;
   bankAccount: BankAccount | null;
+  staffLanguage: StarterStaffLanguage | null;
 }
 
 function parseBankAccount(input: unknown): BankAccount | null | undefined {
@@ -139,6 +142,7 @@ export const VENUE_SETTINGS = defineSettingsDocument<VenueSettings>({
     city: null,
     province: null,
     bankAccount: null,
+    staffLanguage: null,
   }),
   parse(input: unknown): SettingsParse<VenueSettings> {
     if (typeof input !== "object" || input === null || Array.isArray(input))
@@ -162,6 +166,7 @@ export const VENUE_SETTINGS = defineSettingsDocument<VenueSettings>({
         field !== "name" &&
         field !== "fiscalTerritory" &&
         field !== "bankAccount" &&
+        field !== "staffLanguage" &&
         !["invoiceLocales", "contentLanguages", "defaultContentLanguage", "holidayArea"].includes(
           field,
         ) &&
@@ -238,6 +243,9 @@ export const VENUE_SETTINGS = defineSettingsDocument<VenueSettings>({
       return { ok: false, field: "preparation" };
     const bankAccount = parseBankAccount(value.bankAccount);
     if (bankAccount === undefined) return { ok: false, field: "bankAccount" };
+    const staffLanguage = value.staffLanguage ?? null;
+    if (staffLanguage !== null && !isStarterStaffLanguage(staffLanguage))
+      return { ok: false, field: "staffLanguage" };
     return {
       ok: true,
       doc: {
@@ -259,6 +267,7 @@ export const VENUE_SETTINGS = defineSettingsDocument<VenueSettings>({
         city: value.city as string | null,
         province: value.province as string | null,
         bankAccount,
+        staffLanguage,
       },
     };
   },

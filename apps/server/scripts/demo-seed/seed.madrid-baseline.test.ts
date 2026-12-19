@@ -1162,6 +1162,7 @@ for (const locale of ["en", "es"] as const) {
             privacyEmail:
               Object.values(expected[phase].tables.taxpayer!.rows)[0]?.privacy_email ?? null,
             bankAccount: null,
+            staffLanguage: "es",
           },
         },
       );

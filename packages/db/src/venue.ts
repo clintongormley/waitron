@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { AppError, type BusinessDayClock } from "@waitron/shared";
+import { AppError, type BusinessDayClock, type StarterStaffLanguage } from "@waitron/shared";
 import { asc, sql, inArray } from "drizzle-orm";
 import "./errors.js";
 import type { Transaction } from "./client.js";
@@ -45,6 +45,12 @@ export async function saveVenueFields(
 
 export async function readCloudVenueId(tx: Transaction): Promise<string | null> {
   return (await readVenueSettings(tx)).doc.cloudVenueId;
+}
+
+export async function readVenueStaffLanguage(
+  tx: Transaction,
+): Promise<StarterStaffLanguage | null> {
+  return (await readVenueSettings(tx)).doc.staffLanguage;
 }
 
 export async function saveCloudVenueId(tx: Transaction, venueId: string): Promise<void> {

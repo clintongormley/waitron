@@ -37,6 +37,7 @@ export {
 } from "./menu-timetable.js";
 export type * from "./menu-timetable-types.js";
 export { deletePeriod } from "./period-delete.js";
+export { readStarterStaffLanguage } from "./starter-language.js";
 export * from "./kitchen-notices.js";
 export * from "./profile-access.js";
 export * from "./kitchen-screens.js";

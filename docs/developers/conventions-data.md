@@ -203,10 +203,13 @@ the file carries, plus English. A field holding one name, such as a reason's pla
 station's, a profile's, the first menu's or a unit's staff name, gets the working language chosen at
 initial setup. Live and Prepare offer English, Spanish, Catalan, Valencian, Galician and Basque.
 Demo offers English and Spanish. Valencian uses the Catalan entry where the file has no override
-and keeps the Valencian key in language maps. Without a choice, and for a department added later,
-the name uses the receipt locale if it is `es-ES` or `en-GB`, then the area's or pack's default among those two,
-then English. A starter unit's abbreviation is the same letters in every language, so it is
-not in the file: its map holds the staff abbreviation under each language its name holds. The
+and keeps the Valencian key in language maps. Without a choice, the name uses the receipt locale if
+it is `es-ES` or `en-GB`, then the area's or pack's default among those two, then English. Setup saves
+the language it used as the venue settings document's `staffLanguage`, and a name Waitron creates
+later (a new department's Open period, recreated seasons, the Team role a configuration import
+creates) uses it; a document without one guesses as above. A starter unit's abbreviation is the
+same letters in every language, so it is not in the file: its map holds the staff abbreviation
+under each language its name holds. The
 first menu's root section takes the menu's name and starts with no customer-facing names; the home
 layout's internal name, "Home", is shown nowhere and stays English in code.
 
