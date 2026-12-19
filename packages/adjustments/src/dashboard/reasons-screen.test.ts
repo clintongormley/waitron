@@ -1096,6 +1096,8 @@ describe("setting the order", () => {
     expect(alert(el)).toBe("The new order could not be saved.");
     expect(rowKeys(el)).toEqual(["e", "c", "d", "o"]);
     expect(save).toHaveBeenCalledTimes(1);
+    await type(el, "search", "compl");
+    expect(alert(el)).toBe("");
   });
 
   it("keeps saying the move was refused when the list cannot be read again either", async () => {

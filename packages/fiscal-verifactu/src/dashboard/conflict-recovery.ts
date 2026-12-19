@@ -466,7 +466,6 @@ export class ConflictRecovery extends LitElement {
                           .label=${this.t("conflict_recovery.offline")}
                           .checked=${this.offline}
                           .description=${this.offline ? "" : confirmation}
-                          aria-invalid=${isolationInvalid && !this.offline ? "true" : nothing}
                           .disabled=${this.busy || this.selection !== null || this.uncertain || this.restart}
                           @wt-change=${(e: CustomEvent<{ checked: boolean }>) => {
                             this.offline = e.detail.checked;
@@ -477,7 +476,6 @@ export class ConflictRecovery extends LitElement {
                           .label=${this.t("conflict_recovery.parallel")}
                           .checked=${this.noParallel}
                           .description=${this.noParallel ? "" : confirmation}
-                          aria-invalid=${isolationInvalid && !this.noParallel ? "true" : nothing}
                           .disabled=${this.busy || this.selection !== null || this.uncertain || this.restart}
                           @wt-change=${(e: CustomEvent<{ checked: boolean }>) => {
                             this.noParallel = e.detail.checked;

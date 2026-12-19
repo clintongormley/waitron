@@ -209,6 +209,12 @@ it.each(["light", "dark"] as const)(
     );
     expect(body(el)!.querySelector(".list-refusal")).toBeNull();
     await expectNoA11yViolations(host);
+
+    printDrawerClose.mockRejectedValueOnce({ code: "printer.not_found" });
+    finished!.querySelector<HTMLElement>("wt-button")!.click();
+    await vi.waitFor(() => expect(body(el)!.querySelector(".list-refusal")).not.toBeNull());
+    await chooseOption(body(el)!.querySelector('wt-combobox[name="drawerId"]')!, "bar");
+    expect(body(el)!.querySelector(".list-refusal")).toBeNull();
   },
 );
 
