@@ -649,6 +649,9 @@ it("shows a recovered card in place when another hold ended and money is still o
   expect(tender.directBalance?.outstanding).toBe("20.00");
   el.api.printPaymentSlip = vi.fn().mockResolvedValue({ slip: "queued" });
   expect(button("[data-print-payment-slip]")).not.toBeNull();
+  const slip = button("[data-print-payment-slip]")!.getBoundingClientRect();
+  expect(slip.top - button("[data-pay-taken]")!.getBoundingClientRect().bottom).toBe(12);
+  expect(button(".pay")!.getBoundingClientRect().top - slip.bottom).toBe(8);
   button("[data-print-payment-slip]")!.click();
   await flush(el);
   expect(el.api.printPaymentSlip).toHaveBeenCalledExactlyOnceWith(id, payment.id);

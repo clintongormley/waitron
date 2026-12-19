@@ -24,6 +24,9 @@ export const tenderPayStyles = css`
     margin: 0 0 var(--wt-space-1);
     font-size: var(--wt-font-size-md);
   }
+  .direct-foot .taken:has(+ [data-print-payment-slip]) {
+    margin-block-end: var(--wt-space-3);
+  }
   .direct-card {
     box-sizing: border-box;
     max-block-size: 75dvh;
