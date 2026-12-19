@@ -40,6 +40,7 @@ import {
   staffRoles,
   readVenue,
   readVenueSettings,
+  readVenueStaffLanguage,
   saveVenueFields,
   isPreparationSource,
   type PreparationSource,
@@ -1009,11 +1010,12 @@ export async function importConfigurationTables(
         starterName(
           STARTER_JOB_ROLE_NAMES,
           "Team",
-          resolveInstalledStarterLanguages({
-            country: bundle.venue.country,
-            area: bundle.venue.province,
-            receiptLocale: bundle.venue.invoiceLocales[0],
-          }).staffLanguage,
+          (await readVenueStaffLanguage(tx)) ??
+            resolveInstalledStarterLanguages({
+              country: bundle.venue.country,
+              area: bundle.venue.province,
+              receiptLocale: bundle.venue.invoiceLocales[0],
+            }).staffLanguage,
         );
       const id = await createStarterStaffRole(tx, name);
       administratorRoles.push(id);

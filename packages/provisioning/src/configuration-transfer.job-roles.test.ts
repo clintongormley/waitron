@@ -84,7 +84,13 @@ for (const mode of [true, false, "empty", "no-target-job"] as const) {
       join person_staff_roles h on h.staff_role_id = r.id join persons p on p.id = h.person_id
       where p.id in (select person_roles.person_id from person_roles join roles on roles.id = person_roles.role_id where roles.built_in_key = 'admin') order by r.name`);
     expect(held.map((r) => r.name)).toEqual(
-      empty ? [STARTER_JOB_ROLE_NAMES.Team.es] : hasRoles ? ["Waiter"] : ["Kitchen", "Waiter"],
+      mode === "no-target-job"
+        ? ["Team"]
+        : empty
+          ? [STARTER_JOB_ROLE_NAMES.Team.es]
+          : hasRoles
+            ? ["Waiter"]
+            : ["Kitchen", "Waiter"],
     );
     expect(held.every((r) => !r.id.startsWith("source-"))).toBe(true);
     const targetAdmin = targetSuite.db.all<{ id: string }>(
@@ -106,3 +112,48 @@ for (const mode of [true, false, "empty", "no-target-job"] as const) {
     expect(await targetSuite.db.select().from(outgoingMail)).toEqual([]);
   });
 }
+
+it("names the starter Team an import creates in the target venue's saved working language, not the source's", async () => {
+  const source = await applyVenue(planVenue(venue("B24681390"), ALL_MODULES), {
+    db: suite.db,
+    modules: ALL_MODULES,
+  });
+  const admin = suite.db.all<{ id: string }>(
+    sql`select id from persons where id in (select person_roles.person_id from person_roles join roles on roles.id = person_roles.role_id where roles.built_in_key = 'admin')`,
+  )[0]!.id;
+  await withTransaction(suite.db, async (tx) => {
+    await tx.execute(sql`delete from person_staff_roles`);
+    await tx.execute(sql`delete from staff_roles`);
+  });
+  const versions: Record<string, number> = {};
+  for (const module of modulesWithSets(ALL_MODULES))
+    versions[module.name] = await appliedSchemaVersion(
+      { venue: suite.db, node: suite.node },
+      module.migrations,
+    );
+  const bundle = await buildConfigurationBundle(
+    suite.db,
+    { ...source, sourceOperatorId: admin },
+    ALL_MODULES,
+    new Date("2026-11-12T12:00:00Z"),
+    versions,
+  );
+  expect(bundle.venue).toMatchObject({ province: "Madrid", invoiceLocales: ["es-ES"] });
+  await applyVenue(
+    planVenue({ ...venue("B42086431"), staffLanguage: "ca-ES-valencia" }, ALL_MODULES),
+    {
+      db: targetSuite.db,
+      modules: ALL_MODULES,
+      beforeCommit: async (tx) => {
+        await tx.execute(sql`delete from person_staff_roles`);
+        await tx.execute(sql`delete from staff_roles`);
+        await importConfigurationTables(tx, bundle, ALL_MODULES, versions);
+      },
+    },
+  );
+  expect(
+    targetSuite.db.all(sql`select r.name from staff_roles r
+      join person_staff_roles h on h.staff_role_id = r.id
+      where h.person_id in (select person_roles.person_id from person_roles join roles on roles.id = person_roles.role_id where roles.built_in_key = 'admin')`),
+  ).toEqual([{ name: STARTER_JOB_ROLE_NAMES.Team.ca }]);
+});
