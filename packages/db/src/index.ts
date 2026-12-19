@@ -85,6 +85,7 @@ export {
   readVenueClockAndPlace,
   readVenueAndBankAccount,
   readVenueInvoiceLocales,
+  readVenueStaffLanguage,
 } from "./venue.js";
 export type { Venue, VenuePlace } from "./venue.js";
 export { nodes } from "./schema/nodes.js";

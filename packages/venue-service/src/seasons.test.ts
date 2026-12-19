@@ -14,6 +14,7 @@ import {
   type Transaction,
   readVenueClock,
   openingHours,
+  saveVenueFields,
 } from "@waitron/db";
 import { seedVenue } from "@waitron/db/testing/seed.js";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
@@ -154,6 +155,15 @@ describe("ensureDefaultSeasons", () => {
       expect(stripped).toEqual(starterSeasons(language));
     },
   );
+
+  it("names the default seasons in the working language saved at setup, not the guessed one", async () => {
+    await staffVenue(true, "Valencia", "es-ES");
+    await withTransaction(db, (tx) => saveVenueFields(tx, { staffLanguage: "en" }, null));
+    const written = await withTransaction(db, (tx) => ensureDefaultSeasons(tx));
+    expect(written.map(({ name, startsOn, colour }) => ({ name, startsOn, colour }))).toEqual(
+      starterSeasons("en"),
+    );
+  });
 
   it("names the default seasons in a passed staff language over the venue's own", async () => {
     await staffVenue(false, null, "es-ES");

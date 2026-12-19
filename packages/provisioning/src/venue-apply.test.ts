@@ -21,6 +21,7 @@ import {
   readActivityForPerson,
   dayCutoverChanges,
   readSettings,
+  readVenueStaffLanguage,
   deviceProfiles,
   kitchenCourses,
   kitchenStations,
@@ -263,6 +264,21 @@ it("keeps authored starters and profiles when a retry changes the working langua
   expect(result.seeded).toEqual([]);
 });
 
+it("saves the working language chosen at setup, and a reusing retry's new choice", async () => {
+  const initial = {
+    ...request("B10000015"),
+    province: "Madrid",
+    staffLanguage: "ca-ES-valencia" as const,
+  };
+  await applyVenue(planVenue(initial, ALL_MODULES), { db: suite.db, modules: ALL_MODULES });
+  expect(await readVenueStaffLanguage(suite.db)).toBe("ca-ES-valencia");
+  await applyVenue(planVenue({ ...initial, staffLanguage: "gl" }, ALL_MODULES), {
+    db: suite.db,
+    modules: ALL_MODULES,
+  });
+  expect(await readVenueStaffLanguage(suite.db)).toBe("gl");
+});
+
 it.each([undefined, "en", "es"] as const)(
   "passes the original fiscal seed input without starter options for choice %s",
   async (staffLanguage) => {
@@ -395,6 +411,7 @@ it("first setup writes the venue document and an identical reapply keeps its rev
         city: "Madrid",
         province: "Madrid",
         bankAccount: null,
+        staffLanguage: "es",
       }),
       updated_by: null,
     },
@@ -1051,6 +1068,7 @@ describe("applyVenue", () => {
         timeZone: "Europe/Madrid",
         dayCutover: "06:00:00",
         stationName: STARTER_STATION_NAMES.Kitchen.es,
+        staffLanguage: "es",
       },
       { kind: "create-node", name: "Mostrador", filingModule: "verifactu", taxModule: "vat" },
       { kind: "seed-module", module: "fiscal-verifactu", summary: "s" },
@@ -1103,6 +1121,7 @@ describe("applyVenue", () => {
       timeZone: "Europe/Madrid",
       dayCutover: "06:00:00",
       stationName: STARTER_STATION_NAMES.Kitchen.es,
+      staffLanguage: "es",
     };
 
     it.each([

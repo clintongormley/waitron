@@ -1,6 +1,6 @@
 import { addShortcut } from "@waitron/menu/test/menu-home-fixture.js";
 import { stampFixtureLineContexts } from "./testing/zone-menus.js";
-import { taxpayer, menus } from "@waitron/db";
+import { taxpayer, menus, saveVenueFields } from "@waitron/db";
 import { deleteDepartment } from "./service-delete.js";
 import * as settingsOperations from "./operations.js";
 import { and, eq, inArray, sql } from "drizzle-orm";
@@ -421,6 +421,24 @@ describe("new department service periods", () => {
       sql`select name, menu_id from menu_periods where department_id = ${department.id}`,
     );
     expect(periods.rows).toEqual([{ name: STARTER_PERIOD_NAMES.Open.es, menu_id: menu.id }]);
+  });
+
+  it("names a new department's period in the working language saved at setup", async () => {
+    const menu = await scoped((tx) => createMenu(tx, { name: `Menu ${randomUUID()}` }));
+    await seedVenue(db, {
+      name: `Valencian ${randomUUID()}`,
+      province: "Valencia",
+      invoiceLocales: ["es-ES"],
+      defaultMenuId: menu.id,
+    });
+    await scoped((tx) => saveVenueFields(tx, { staffLanguage: "ca-ES-valencia" }, null));
+    const department = await scoped((tx) =>
+      createDepartment(tx, { name: "Terrassa", orderStart: "counter" }),
+    );
+    const periods = await db.execute(
+      sql`select name, menu_id from menu_periods where department_id = ${department.id}`,
+    );
+    expect(periods.rows).toEqual([{ name: "Obert", menu_id: menu.id }]);
   });
 
   it("places the venue's menu in Open on weekdays", async () => {

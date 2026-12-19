@@ -105,6 +105,7 @@ export type VenueAction =
       timeZone: string;
       dayCutover: string;
       stationName: string;
+      staffLanguage: StarterStaffLanguage;
     }
   | {
       // Needs seed-admin first: the profiles are authored under the admin's management session.
@@ -240,6 +241,7 @@ export function planVenue(request: VenueRequest, modules: readonly WaitronModule
       timeZone,
       dayCutover,
       stationName: starterName(STARTER_STATION_NAMES, DEFAULT_STATION_NAME, staffLanguage),
+      staffLanguage,
     },
     {
       kind: "create-node",

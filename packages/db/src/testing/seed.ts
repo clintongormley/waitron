@@ -81,6 +81,7 @@ export async function seedVenueSettings(
         postalCode: null,
         city: null,
         province: null,
+        staffLanguage: null,
         ...overrides,
       },
       null,

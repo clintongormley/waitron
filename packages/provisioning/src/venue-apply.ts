@@ -19,6 +19,7 @@ import {
   readVenue,
   invoiceSeries,
   createVenueSettings,
+  saveVenueFields,
   deviceProfiles,
   kitchenStations,
   VENUE_SETTINGS,
@@ -284,6 +285,8 @@ export async function applyVenue(
             if (!matches) {
               throw new AppError("provisioning.second_venue", {});
             }
+            if (existing.doc.staffLanguage !== action.staffLanguage)
+              await saveVenueFields(tx, { staffLanguage: action.staffLanguage }, null);
             venueCreated = true;
             reusingVenue = true;
             break;
@@ -308,6 +311,7 @@ export async function applyVenue(
               city: action.city,
               province: action.province,
               bankAccount: null,
+              staffLanguage: action.staffLanguage,
             },
             null,
           );
