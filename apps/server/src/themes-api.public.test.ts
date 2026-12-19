@@ -1,7 +1,7 @@
 import { Hono } from "hono";
 import { sql } from "drizzle-orm";
 import * as menu from "@waitron/menu";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { CORE_MIGRATIONS, customThemes, mediaFonts } from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { isVenueThemeAnswer, type ThemeChoices } from "@waitron/ui-core/theme";
@@ -67,6 +67,9 @@ describe("GET /api/theme", () => {
     expect(await read()).toEqual(WAITRON_THEME_ANSWER);
     await suite.db.update(customThemes).set({ inUse: 1 });
     const reads = vi.spyOn(menu, "readCustomerMenuFont");
+    onTestFinished(() => {
+      reads.mockRestore();
+    });
     const active = await read();
     expect(active.css.startsWith("@font-face")).toBe(true);
     expect(active.css).toContain(`font-family:"${family}"`);
@@ -75,7 +78,6 @@ describe("GET /api/theme", () => {
     expect(active.css).not.toContain(font.name);
     expect(await read()).toEqual(active);
     expect(reads).toHaveBeenCalledOnce();
-    reads.mockRestore();
     await suite.db.update(customThemes).set({ theme: plain });
     const reset = await read();
     expect(reset.hash).not.toBe(active.hash);

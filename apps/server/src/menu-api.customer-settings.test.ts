@@ -496,7 +496,7 @@ it("previews only a saved theme's font with venue configuration rights alone", a
     sql`update roles set permissions = '["venue.configure"]' where built_in_key='manager'`,
   );
   expect((await f.readFont(hash)).status).toBe(403);
-  expect.soft((await preview(f.staffToken)).status).toBe(403);
+  expect((await preview(f.staffToken)).status).toBe(403);
   expect((await preview(f.managerToken, "0".repeat(64))).status).toBe(404);
   const font = await preview(f.managerToken);
   expect(font.status).toBe(200);

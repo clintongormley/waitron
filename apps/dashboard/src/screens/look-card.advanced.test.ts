@@ -1137,7 +1137,7 @@ describe("text set by hand in Advanced", () => {
     await expect.poll(() => document.fonts.has(face)).toBe(false);
   });
 
-  it("reopens the stored name and loads its preview from the theme, without menu access", async () => {
+  it("loads the saved filename and preview address on opening and after a theme refresh", async () => {
     const hash = "a".repeat(64);
     const family = `font-${hash}` as const;
     const url = new URL("../assets/google-sans-medium-latin.woff2", import.meta.url);
@@ -1165,6 +1165,22 @@ describe("text set by hand in Advanced", () => {
         label: view.fontName,
       });
       expect(sources).toContain(`url("/management-api/themes/t-lucia/fonts/${hash}.woff2")`);
+      const next = "b".repeat(64);
+      el.list = {
+        ...LIST,
+        themes: [
+          {
+            ...theme(lucia.id, lucia.name, { ...LUCIA, text: { family: `font-${next}` } }),
+            fontName: "Garden.woff2",
+          },
+        ],
+      };
+      await settleText(el);
+      expect(sources).toContain(`url("/management-api/themes/t-lucia/fonts/${next}.woff2")`);
+      expect(choice(el, "text.family").options).toContainEqual({
+        value: `font-${next}`,
+        label: "Garden.woff2",
+      });
     } finally {
       vi.unstubAllGlobals();
     }

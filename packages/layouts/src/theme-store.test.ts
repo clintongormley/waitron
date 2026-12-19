@@ -17,6 +17,7 @@ import {
   prepareThemeSave,
   readPrintedThemeLogo,
   readThemeInUse,
+  savedThemeTypeface,
   renameCustomTheme,
   saveCustomTheme,
   setThemeInUse,
@@ -122,6 +123,14 @@ describe("custom theme store against a real migrated database", () => {
       inUse: null,
     });
     expect(await inTx(readThemeInUse)).toBeNull();
+  });
+
+  it("reads the typeface of the selected theme even when another theme is active", async () => {
+    const { manager } = await setup();
+    await create(manager, "Active", LEMON, true);
+    const family = "font-" + "a".repeat(64);
+    const other = await create(manager, "Other", { ...LEMON, text: { family } });
+    expect(await inTx((tx) => savedThemeTypeface(tx, other.id))).toBe(family);
   });
 
   it("lists themes ordered by their name key", async () => {

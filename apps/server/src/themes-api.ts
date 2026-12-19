@@ -241,7 +241,7 @@ export function mountThemesApi(app: Hono, deps: { db: Database }, log: Logger): 
     return known;
   };
 
-  // The sign-in screen needs the active stylesheet, including its uploaded font.
+  // The active font is public with the stylesheet so it can be used before sign-in.
   app.get("/api/theme", (c) =>
     run(c, log, async () => {
       const source = await deps.db.withWriteLock(() => readVenueThemeSource(deps.db));
