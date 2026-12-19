@@ -44,32 +44,35 @@ Expect a lost address, a button and no preview on arrival.
    Add “Retry loads the linked page first and Close stays on that page”, “A saved filter
    hides the row but the link opens it” and “Missing, excluded and forbidden jobs leave
    a clean queue with the reason”. Check preview retry keeps the address and a late
-   answer after Back leaves the preview closed. Check a moved job, invalid page,
+   answer after Back leaves the preview closed. Check a moved job,
    queue access refusal and clearing both words on tab, printer or agent navigation.
 
 **Green**
 
 - In `navigation.ts` add `printout` and `page` to `dashboardPath.children.printers`.
   Build `/printers/view/queue/printout/<id>` with `encodePathSegment`. Append `/page/<n>`
-  when the displayed `completedJobsPage` exceeds zero. In `screens/printers-screen.ts`
-  move the actions cell and `#viewJob` into `screens/print-queue-preview.ts`.
+  only for finished jobs when the displayed `completedJobsPage` exceeds zero. Unfinished and failed jobs appear on every page.
+  In `screens/printers-screen.ts` move the actions cell and `#viewJob` into `screens/print-queue-preview.ts`.
   Keep Resend unchanged. Use `itemEditLink` with `menu-open`, the same label and test hook.
-  Aim for a net reduction in the screen. Run `scripts/product-file-size.test.ts`.
-- Extend `screens/print-queue-preview.ts` (screen cap 5,250). Use `DialogEntryHistory.writeStep`
-  to push once before reading and replace on Previous/Next. Close or Escape goes Back after a click
+  Expect about 15 fewer lines in the 5,240-line screen.
+  If it would exceed 5,250, move more address handling into the preview. Run `scripts/product-file-size.test.ts`.
+- Extend `screens/print-queue-preview.ts` (1,000-line limit). Use `DialogEntryHistory.writeStep`
+  to push once before reading and replace on Previous/Next. For Close and Escape use
+  `DialogEntryHistory.close(id, ["page"])`. It goes Back after a click
   and removes the suffix in place on direct entry. Back or switching tabs cancels
   pending reads. Clear both words on tab change, printer open and agent open
   or normalisation (`screens/print-agent-address.ts`). Printer and agent links win.
 - Start the first `#watchJobs` on the linked page, including on Forward. Accept decimal
   digits with a safe integer offset (page × 100, `apps/server/src/print-jobs-routes.ts:73–83`,
-  `print-job-move.ts`). An invalid page opens page zero with a notice and no preview. Match by id
+  `print-job-move.ts`). An invalid page opens page zero with the same missing note and no preview. Match by id
   before filtering. Keep search, filters and sort local. Capture `shownKeys()` once
   after render, or just the target if hidden. Preserve live refresh and late reply checks.
 - For absent rows or those `canViewPrintout` excludes (drawer, non-invoice A4), skip
   the read. Localise “This printout is missing from this page. It may have moved to an older page.”
   for missing rows and “This job has no viewable printout.” for excluded jobs in `i18n/strings.ts`
   and `i18n/strings/{printers,printers-gl}.ts`. For `print_job.not_found` or
-  `authorization.not_permitted` use `i18n/codes.ts`. Route permanent preview errors to one queue notice instead of the page error.
+  `authorization.not_permitted` use `i18n/codes.ts`. Show these errors and both notes in the existing
+  `jobs-table` refusal slot through `#savedPrinterRefusals` and `ListRefusalActions`.
   Close through history for clicks and strip both words on direct entry. A refused queue
   read keeps its own refusal, clears the suffix and skips the preview. Connection and internal failures keep the link and Try again
   on the failed queue or preview. Leave printing, resend, drawer, permissions, server
