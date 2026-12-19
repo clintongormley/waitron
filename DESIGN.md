@@ -631,7 +631,7 @@ string pieces. Where a kind says UNDECIDED, the owner has not yet picked between
   saved event, and on the till's refund acknowledgment.
 - **The Dashboard's "Confirm the venue time zone" page** also shows the full date and year, never
   `Today`, because the date is part of what the person checks: `15 Oct 2026 01:30` /
-  `15 oct 2026 01:30`. Produced by `formatAbsoluteTime` in `packages/shared/src/date-time.ts`
+  `15 oct 2026 01:30` / `15 out. 2026 01:30` (Galician). Produced by `formatAbsoluteTime` in `packages/shared/src/date-time.ts`
   (owner, 16 Dec 2026 09:49, "Yes, land it", to the page's picture; #6182).
 - **The box's Start page** shows its Last error time with the full date and year, `18 Dec 2026 03:40`
   / `18 dic 2026 03:40`, from `formatAbsoluteTime`, as the clock-check pages do (watcher, 18 Dec
@@ -912,8 +912,8 @@ string pieces. Where a kind says UNDECIDED, the owner has not yet picked between
 ### Time zones
 
 - **Rule:** never the raw name (`Europe/Madrid`). Short `CET`; long `Central European Time` /
-  `hora de Europa central` / `hora d’Europa central`, with a small first letter in Spanish, Catalan
-  and Valencian. The Dashboard uses the long form: where a line gives the zone for the times under
+  `hora de Europa central` / `hora d’Europa central`, with a small first letter in Spanish, Catalan,
+  Valencian and Galician. The Dashboard uses the long form: where a line gives the zone for the times under
   it, `Time zone: Central European Time` / `Zona horaria: hora de Europa central`.
 - **Nobody picks a zone:** it follows the venue's province. Venue settings shows it as a line to
   read, under Province when editing, with no note about why it cannot be changed. The zone is always
@@ -925,7 +925,18 @@ string pieces. Where a kind says UNDECIDED, the owner has not yet picked between
 - **Owner decision:** the zone follows the address, 15 Dec 2026 15:35, "Surely we should set this
   automatically based on the address" (A2076, #6182). None recorded for the wording: words in place
   of the raw name are the watcher's item A2073; `UTC`, the Catalan small letter and the zone named
-  alone are lane A and lane P, 15 Dec 2026 (#6149).
+  alone are lane A and lane P, 15 Dec 2026 (#6149); Galician's small letter, the watcher-cleared
+  A2064 plan, 15 Dec 2026 (#6443).
+
+### Language names
+
+- **Rule:** a language is named in the screen's language, from the country pack's names (Spain:
+  the official names, extended with Unicode CLDR), otherwise the browser's own name for it. It
+  starts with a capital at the start of a row or label (`Castelán`) and with a small letter inside
+  a sentence («amósase en catalán»).
+- **Use:** the pack's `contentLanguageNames` (`packages/country-es/src/content-language-names.ts`
+  for Spain), read through `packages/shared/src/content-languages.ts`.
+- **Owner decision:** none; the watcher-cleared A2064 plan, 15 Dec 2026 (#6443).
 
 ## Patterns
 
