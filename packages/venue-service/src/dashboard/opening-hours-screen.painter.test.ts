@@ -257,8 +257,18 @@ describe("the season painter's address", () => {
     await expect.poll(() => painterOf(el)!.model).not.toBe(painter.model);
   });
 
-  it("takes the current season for an unknown one, the first active department for a missing one, and the department's own week for a zone it does not have", async () => {
-    const el = await mount("/opening-hours/view/season/season/autumn");
+  it("returns to Calendar with a notice for a missing season", async () => {
+    const { el } = await mountApp("/opening-hours/view/season/season/autumn");
+    await expect
+      .poll(() => el.shadowRoot!.querySelector("wt-banner")?.message)
+      .toBe("This season no longer exists.");
+    expect(painterOf(el)).toBeNull();
+    expect(drawnView(el)).toBe("year");
+    expect(location.pathname + location.search).toBe("/opening-hours/view/year");
+  });
+
+  it("takes the current season for an unnamed week, the first active department for a missing one, and the department's own week for a zone it does not have", async () => {
+    const el = await mount("/opening-hours/view/season");
     const painter = await shownPainter(el);
     expect([painter.seasonId, painter.departmentId, painter.zoneId]).toEqual(["winter", "d1", ""]);
     history.replaceState(
@@ -322,19 +332,37 @@ describe("links into the painter", () => {
     return row()!;
   }
 
-  it("Close after reload returns to the exact Month that opened the season", async () => {
-    const origin = "/opening-hours/view/month/department/d1/date/2026-12-14/month/2026-12";
-    const el = await mount(origin);
-    const row = await chips(el);
-    row.shadowRoot!.querySelector<HTMLElement>("[data-test=season-week]")!.click();
-    await shownPainter(el);
-    const savedAddress = location.pathname + location.search;
-    el.remove();
-    const reloaded = await mount(savedAddress);
-    await cancel(await shownPainter(reloaded));
-    await expect.poll(() => location.pathname).toBe(origin);
-    expect(drawnView(reloaded)).toBe("month");
-  });
+  it.each([false, true])(
+    "Close after reload returns to the exact Month that opened the season (read-only %s)",
+    async (readOnly) => {
+      const origin = "/opening-hours/view/month/department/d3/date/2026-12-14/month/2026-12";
+      const el = await mount(origin, withBar, [], readOnly);
+      const row = await chips(el);
+      const link = row.shadowRoot!.querySelector<HTMLAnchorElement>(
+        "[data-season=spring] a[data-test=season-week]",
+      )!;
+      const address = new URL(link.href);
+      expect(address.pathname).toBe("/opening-hours/view/season/season/spring/department/d3");
+      expect(address.searchParams.get("back")).toBe(origin);
+      link.click();
+      await shownPainter(el);
+      expect(location.href).toBe(address.href);
+      el.remove();
+      const reloaded = await mount(address.href, withBar, [], readOnly);
+      const painter = await shownPainter(reloaded);
+      expect([painter.seasonId, painter.departmentId, painter.readOnly]).toEqual([
+        "spring",
+        "d3",
+        readOnly,
+      ]);
+      if (readOnly) {
+        expect(frame(painter).shadowRoot!.querySelector("[data-test=save]")).toBeNull();
+        frame(painter).shadowRoot!.querySelector<HTMLElement>("[data-test=dismiss]")!.click();
+      } else await cancel(painter);
+      await expect.poll(() => location.pathname).toBe(origin);
+      expect(drawnView(reloaded)).toBe("month");
+    },
+  );
 
   it("edits a season over the year and sends the changed row without moving the address", async () => {
     const writes: unknown[] = [];

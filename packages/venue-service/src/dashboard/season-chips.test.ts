@@ -43,8 +43,13 @@ afterEach(() => {
   setLocale("en");
 });
 
-async function mount(seasons: SeasonChip[] = four) {
+function createChips() {
   el = document.createElement("season-chips");
+  el.weekHref = (id: string) => "/weeks/" + id;
+}
+
+async function mount(seasons: SeasonChip[] = four) {
+  createChips();
   el.seasons = seasons;
   applyTokens(el);
   document.body.append(el);
@@ -68,7 +73,7 @@ it("keeps a 44-pixel target for the season menu, read-only week and Add season",
   checkTarget(el.shadowRoot!.querySelector<HTMLButtonElement>(".add")!);
   el.readOnly = true;
   await el.updateComplete;
-  const viewer = chips()[0]!.querySelector("button")!;
+  const viewer = chips()[0]!.querySelector<HTMLAnchorElement>("a[href]")!;
   checkTarget(viewer);
   expect(chips()[0]!.getBoundingClientRect().height).toBe(managedChipHeight);
   expect(getComputedStyle(viewer).borderTopLeftRadius).toBe(managedRadius);
@@ -127,14 +132,12 @@ it("paints each chip with its season's stored colour", async () => {
 });
 
 it("read-only chips offer their weeks and nothing else", async () => {
-  el = document.createElement("season-chips");
-  el.seasons = four;
+  await mount();
   el.readOnly = true;
-  document.body.append(el);
   await el.updateComplete;
   expect(chips().map((chip) => chip.tagName)).toEqual(["SPAN", "SPAN", "SPAN", "SPAN"]);
   expect(
-    [...el.shadowRoot!.querySelectorAll("button, wt-button")].map(
+    [...el.shadowRoot!.querySelectorAll("button, wt-button, a")].map(
       (button) => (button as HTMLElement).dataset.test,
     ),
   ).toEqual(["season-week", "season-week", "season-week", "season-week"]);
@@ -158,15 +161,49 @@ it("offers the season actions in order and closes on Escape", async () => {
   const { outlineStyle, outlineWidth, outlineOffset } = getComputedStyle(chips()[3]!);
   expect(outlineStyle).toBe("solid");
   expect(parseFloat(outlineWidth) + parseFloat(outlineOffset)).toBeLessThanOrEqual(0);
-  expect([...menu.querySelectorAll("button")].map((button) => button.textContent!.trim())).toEqual([
-    "Set hours",
-    "Edit name, colour and dates",
-    "Delete Winter…",
-  ]);
+  expect(
+    [...menu.querySelectorAll("a, button")].map((button) => button.textContent!.trim()),
+  ).toEqual(["Set hours", "Edit name, colour and dates", "Delete Winter…"]);
   await userEvent.keyboard("{Escape}");
   expect(menu.shadowRoot!.querySelector("[popover]")!.matches(":popover-open")).toBe(false);
   expect(menu.shadowRoot!.activeElement).toBe(trigger);
 });
+
+it.each([false, true])(
+  "leaves Ctrl-click to the browser and opens once on Enter (read-only %s)",
+  async (readOnly) => {
+    await mount();
+    el.readOnly = readOnly;
+    await el.updateComplete;
+    const actions = readOnly ? undefined : await openMenu(3);
+    const link = chips()[3]!.querySelector<HTMLAnchorElement>("a[data-test=season-week][href]")!;
+    expect(link.getAttribute("href")).toBe("/weeks/w");
+    expect(link.hasAttribute("data-own-click")).toBe(true);
+    const asked: Event[] = [];
+    el.addEventListener("season-week-open", (event) => asked.push(event));
+    let native = false;
+    link.addEventListener(
+      "click",
+      (event) => {
+        native = !event.defaultPrevented;
+        event.preventDefault();
+      },
+      { once: true },
+    );
+    link.dispatchEvent(
+      new MouseEvent("click", { bubbles: true, composed: true, cancelable: true, ctrlKey: true }),
+    );
+    expect(native).toBe(true);
+    expect(asked).toHaveLength(0);
+    if (actions) {
+      await expect.poll(() => actions.menu.shadowRoot!.activeElement).toBe(actions.trigger);
+      await openMenu(3);
+    }
+    link.focus();
+    await userEvent.keyboard("{Enter}");
+    expect(asked).toHaveLength(1);
+  },
+);
 
 it("asks for the season's week when Set hours is chosen", async () => {
   await mount();
@@ -205,10 +242,8 @@ it("names the chip's options in Spanish, starting with what it shows", async () 
 });
 
 it("read-only, a chip's name still asks for its week, named as showing it", async () => {
-  el = document.createElement("season-chips");
-  el.seasons = four;
+  await mount();
   el.readOnly = true;
-  document.body.append(el);
   await el.updateComplete;
   const asked: CustomEvent<{ seasonId: string }>[] = [];
   document.body.addEventListener("season-week-open", (event) =>
@@ -235,7 +270,7 @@ it("links managers to the seasons guide beside the chips", async () => {
 });
 
 it("as a key only, draws each chip's name and dates with no button to press", async () => {
-  el = document.createElement("season-chips");
+  createChips();
   el.seasons = four;
   el.keyOnly = true;
   document.body.append(el);
@@ -249,14 +284,14 @@ it("as a key only, draws each chip's name and dates with no button to press", as
     "Winter · 1 Dec – 29 Feb",
   ]);
   expect(chips()[3]!.dataset.tint).toBeTruthy();
-  expect(el.shadowRoot!.querySelectorAll("button, wt-button")).toHaveLength(0);
+  expect(el.shadowRoot!.querySelectorAll("button, wt-button, a")).toHaveLength(0);
   chips()[3]!.click();
   await el.updateComplete;
   expect(asked).toEqual([]);
 });
 
 it("lays out Add season and the slotted control after the chips when there is room", async () => {
-  el = document.createElement("season-chips");
+  createChips();
   el.seasons = [spring, winter];
   const extra = document.createElement("button");
   extra.textContent = "Periods…";
@@ -281,7 +316,7 @@ it("lays out Add season and the slotted control after the chips when there is ro
 });
 
 it("as a key only, still draws slotted content after the chips", async () => {
-  el = document.createElement("season-chips");
+  createChips();
   el.seasons = [spring, winter];
   el.keyOnly = true;
   const extra = document.createElement("span");
@@ -302,7 +337,7 @@ it("A702 wraps a season name that is one long word inside a narrow space, as a b
     const box = document.createElement("div");
     box.style.width = "160px";
     document.body.append(box);
-    el = document.createElement("season-chips");
+    createChips();
     el.seasons = [longWord];
     el.keyOnly = keyOnly;
     applyTokens(el);

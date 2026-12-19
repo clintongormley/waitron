@@ -1,7 +1,8 @@
 import { LitElement, css, html, nothing } from "lit";
 import { repeat } from "lit/directives/repeat.js";
 import { customElement, property } from "lit/decorators.js";
-import { baseStyles } from "@waitron/ui";
+import { followDayLink } from "./opening-hours-day.js";
+import { baseStyles, itemEditLink } from "@waitron/ui";
 import "@waitron/ui/src/components/wt-row-actions.js";
 import "@waitron/ui/src/components/wt-help-tooltip.js";
 import { guideHref } from "./help-guide.js";
@@ -80,6 +81,10 @@ export class SeasonChips extends LitElement {
         content: "▾" / "";
       }
       .read-week {
+        display: flex;
+        align-items: center;
+        text-align: center;
+        text-decoration: none;
         min-inline-size: var(--wt-tap-min);
         min-block-size: var(--wt-tap-min);
         padding: var(--wt-space-1) var(--wt-space-3);
@@ -131,6 +136,7 @@ export class SeasonChips extends LitElement {
   /** Each season with its last day as the server reads it, so 29 February in a leap year. */
   @property({ attribute: false }) seasons: readonly SeasonChip[] = [];
   @property({ type: Boolean }) readOnly = false;
+  @property({ attribute: false }) weekHref!: (seasonId: string) => string;
   @property() currentSeason = "";
   /** Draws the chips as a key to the tints alone, with no week to ask for. */
   @property({ type: Boolean }) keyOnly = false;
@@ -161,13 +167,13 @@ export class SeasonChips extends LitElement {
     >
       <span class="chip-text" slot="trigger">${label}</span
       ><span class="caret" slot="trigger" aria-hidden="true"></span>
-      <button
-        type="button"
-        data-test="season-week"
-        @click=${() => this.choose("season-week-open", season.id)}
-      >
-        ${t("season.set_hours")}
-      </button>
+      ${itemEditLink({
+        test: "season-week",
+        href: this.weekHref(season.id),
+        disabled: false,
+        content: html`${t("season.set_hours")}`,
+        open: () => this.choose("season-week-open", season.id),
+      })}
       <button
         type="button"
         data-test="season-edit"
@@ -229,15 +235,16 @@ export class SeasonChips extends LitElement {
                 ? label
                 : manages
                   ? this.actions(season, label)
-                  : html`<button
-                      type="button"
+                  : html`<a
+                      href=${this.weekHref(season.id)}
+                      data-own-click
                       class="read-week"
                       data-test="season-week"
                       aria-label=${format("season.week_shown", { name: season.name, ...range })}
-                      @click=${() => this.choose("season-week-open", season.id)}
+                      @click=${followDayLink(() => this.choose("season-week-open", season.id))}
                     >
                       ${label}
-                    </button>`
+                    </a>`
             }
           </span>`;
         },
