@@ -1186,15 +1186,45 @@ describe("text set by hand in Advanced", () => {
     }
   });
 
+  it("does not blame the chosen file when a saved preview fails to download", async () => {
+    const family = `font-${"a".repeat(64)}` as const;
+    let reject!: (value: Error) => void;
+    const pending = new Promise<FontFace>((_resolve, rejectLoad) => {
+      reject = rejectLoad;
+    });
+    const load = vi.spyOn(FontFace.prototype, "load").mockReturnValue(pending);
+    try {
+      const view = {
+        ...theme(lucia.id, lucia.name, { ...LUCIA, text: { family } }),
+        fontName: "House.woff2",
+      };
+      const { el } = await mountEditing({ ...LIST, themes: [view] });
+      await openFoldsAround(textRows(el).shadowRoot!.querySelector("wt-file-input")!, {
+        domClick: true,
+      });
+      expect(load).toHaveBeenCalled();
+      reject(new Error("offline"));
+      await nextFrame();
+      await settleText(el);
+      expect(textRows(el).shadowRoot!.querySelector("wt-file-input")!.error).toBe("");
+      expect(choice(el, "text.family").value).toBe(family);
+    } finally {
+      load.mockRestore();
+    }
+  });
+
   it("ignores an earlier file refusal after a new typeface choice", async () => {
     const { el } = await mountEditing();
     const picker = textRows(el).shadowRoot!.querySelector("wt-file-input")!;
     const slow = new File(["bad"], "Slow.woff2");
-    const pending = Promise.withResolvers<ArrayBuffer>();
-    vi.spyOn(slow, "arrayBuffer").mockReturnValue(pending.promise);
+    let resolve!: (value: ArrayBuffer) => void;
+    const pending = new Promise<ArrayBuffer>((resolveRead) => {
+      resolve = resolveRead;
+    });
+    vi.spyOn(slow, "arrayBuffer").mockReturnValue(pending);
     chooseFiles(picker, slow);
     await choose(el, "text.family", "serif");
-    pending.resolve(new ArrayBuffer(1));
+    resolve(new ArrayBuffer(1));
     await nextFrame();
     await settleText(el);
     expect(picker.error).toBe("");

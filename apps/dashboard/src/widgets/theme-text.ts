@@ -89,6 +89,10 @@ export class ThemeTextRows extends LitElement {
         justify-items: start;
         min-width: 0;
       }
+      .typeface::part(value) {
+        text-wrap: wrap;
+        overflow-wrap: anywhere;
+      }
       .value.hand wt-number-stepper::part(field),
       .value.hand wt-combobox::part(field) {
         font-weight: var(--wt-font-weight-bold);
@@ -275,9 +279,8 @@ export class ThemeTextRows extends LitElement {
       );
     this.#face = face;
     document.fonts.add(face);
-    void face.load().catch(() => {
-      if (this.#face === face) this.fontError = t("customer_menu.style.font_unreadable");
-    });
+    // A saved preview can fail offline. Only a file picked here gets a file error.
+    void face.load().catch(() => undefined);
   }
 
   async #pick(file?: File) {
@@ -311,6 +314,7 @@ export class ThemeTextRows extends LitElement {
       field,
       "family",
       html`<wt-combobox
+        class="typeface"
         name=${field}
         label=${textFieldName(field)}
         hide-label
