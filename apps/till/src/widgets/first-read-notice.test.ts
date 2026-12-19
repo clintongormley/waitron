@@ -16,7 +16,7 @@ it.each([
   [390, "at the end of the words' line", "en-GB", 100],
   [820, "at the end of the words' line", "en-GB", 100],
 ] as const)(
-  "draws a failed first read %i px wide as the danger panel, Try again %s",
+  "draws a failed first read %i px wide as the danger panel, Try again %s (%s, %i%% text)",
   async (width, place, locale, scale) => {
     setLocale(locale);
     await pageAt(width, 844, scale);
