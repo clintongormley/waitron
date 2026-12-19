@@ -28,7 +28,14 @@ import { ServerRouter } from "./api/server-router.js";
 import type { TillMenuBrowser } from "./widgets/menu-browser.js";
 import { actionSheetPart, slidIn } from "@waitron/ui/src/test-helpers.js";
 import { applyTokens, startVenueTheme, VENUE_THEME_STORAGE_KEY } from "@waitron/ui";
-import { FIXTURE_ANSWER, FIXTURE_LIGHT_BG, bg } from "@waitron/ui/test/venue-theme-fixture.js";
+import {
+  uploadedTheme,
+  UPLOADED_FAMILY,
+  currentTypeface,
+  FIXTURE_ANSWER,
+  FIXTURE_LIGHT_BG,
+  bg,
+} from "@waitron/ui/test/venue-theme-fixture.js";
 import { png } from "@waitron/ui/test/venue-logo-fixture.js";
 
 const unit = {
@@ -1274,6 +1281,19 @@ describe("A841 the till follows the theme in use", () => {
     await poll(el);
     await vi.waitFor(() => expect(bg()).toBe(FIXTURE_LIGHT_BG));
     expect(themeFetch).toHaveBeenCalledTimes(2);
+  });
+
+  it("switches to an uploaded face and back on an open till", async () => {
+    const el = await openTill(moved);
+    themeAnswer = { ...(await uploadedTheme()), hash: "h2" };
+    api.menuState.mockImplementation(async () => state("v1", "lf-1", "s2"));
+    await poll(el);
+    await vi.waitFor(() => expect(currentTypeface()).toContain(UPLOADED_FAMILY));
+    themeAnswer = { ...fixture, hash: "h3" };
+    api.getTill.mockResolvedValue({ ...moved, themeHash: "h3", setupRevision: "s3" });
+    api.menuState.mockImplementation(async () => state("v1", "lf-1", "s3"));
+    await poll(el);
+    await vi.waitFor(() => expect(currentTypeface()).not.toContain(UPLOADED_FAMILY));
   });
 
   it("a moved theme hash repaints a cash register with no counter zone on the floor plan", async () => {
