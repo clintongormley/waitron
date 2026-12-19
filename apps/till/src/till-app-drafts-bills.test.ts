@@ -1,3 +1,4 @@
+import { pastEarlyPress } from "./widgets/early-press.test-helpers.js";
 import { spanishKilogram } from "../test/i18n/till-app-text.js";
 import { balanceOf, invoiceOf, type as typePay } from "../test/bill-pay-app.js";
 import { payFoundTableBill } from "../test/cash-pay.js";
@@ -82,6 +83,7 @@ describe("fresh draft commands", () => {
 
     const root = order.shadowRoot!;
     await pressTick(root.querySelector<HTMLElement>('[data-draft-select="0"]')!);
+    pastEarlyPress();
     await userEvent.click(root.querySelector<HTMLElement>("[data-draft-remove]")!);
 
     expect(rows(el)).toEqual([]);
@@ -1721,6 +1723,7 @@ describe("direct New order actions", () => {
             )!,
           );
         const action = root.querySelector<HTMLElement>(`[data-draft-action="${kind}"]`)!;
+        pastEarlyPress();
         await userEvent.dblClick(action);
         await entered;
         await flush(el);
@@ -1765,6 +1768,7 @@ describe("direct New order actions", () => {
         if (kind === "fire-selected") {
           await expect.poll(() => root.querySelector("[data-selection-foot]")).toBeNull();
           expect(native('[data-draft-action="send-all"]').disabled).toBe(false);
+          pastEarlyPress();
           await userEvent.click(root.querySelector<HTMLElement>('[data-draft-action="send-all"]')!);
           await expect.poll(() => outbox.lineCount).toBe(0);
           expect(submitDraft).toHaveBeenCalledTimes(2);
@@ -1798,6 +1802,7 @@ describe("direct New order actions", () => {
     const tick = screen.querySelector<HTMLElement>("[data-draft-select]")!;
     await pressTick(tick);
     expect(tick.getAttribute("aria-checked")).toBe("true");
+    pastEarlyPress();
     await userEvent.click(screen.querySelector<HTMLElement>("[data-draft-move]")!);
     const move = screen.querySelector<HTMLElement & { open: boolean }>("[data-draft-move-sheet]")!;
     expect(move.open).toBe(true);
@@ -1820,6 +1825,7 @@ describe("direct New order actions", () => {
   });
 
   async function direct(el: TillApp, kind: "send-all" | "fire-selected") {
+    pastEarlyPress();
     tableOrder(el)!
       .shadowRoot!.querySelector<HTMLElement>(`[data-draft-action="${kind}"]`)!
       .click();
@@ -2116,6 +2122,7 @@ describe("native app phone order view with mixed dish families", () => {
             });
             await cancelSelecting(order);
             expect(menuButtons()).toHaveLength(1);
+            pastEarlyPress();
             await showView(order, "menu");
             await expect.poll(() => q("[data-browsing]").checkVisibility()).toBe(true);
             expect(q("[data-draft-pane]").checkVisibility()).toBe(false);
@@ -2129,6 +2136,7 @@ describe("native app phone order view with mixed dish families", () => {
             await page.screenshot({
               path: `__screenshots__/a773-app-back-${locale}-${theme}-${width}.png`,
             });
+            pastEarlyPress();
             await showView(order, "order");
             await expect.poll(() => q("[data-draft-pane]").checkVisibility()).toBe(true);
             expect(q('[data-draft-select="0"]').getAttribute("aria-checked")).toBe("false");

@@ -1,3 +1,4 @@
+import { pastEarlyPress, usePressClock } from "./widgets/early-press.test-helpers.js";
 import { openPartyMenu } from "./screens/till-table-order-screen.bill-switcher.test-helpers.js";
 import { appRefusal } from "../test/order-refusal.js";
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
@@ -36,6 +37,7 @@ import {
   resetAllergyFixture,
 } from "../test/allergy-app-fixture.js";
 const originalLocale = currentLocale();
+usePressClock();
 beforeEach(() => {
   setLocale("en");
   resetAllergyFixture();
@@ -1207,6 +1209,7 @@ describe("A669 table orchestration", () => {
       await screen.updateComplete;
       if (action === "fire-selected")
         await pressTick(screen.shadowRoot!.querySelector<HTMLElement>("[data-draft-select]")!);
+      pastEarlyPress();
       await userEvent.click(
         screen.shadowRoot!.querySelector<HTMLElement>(`[data-draft-action="${action}"]`)!,
       );
@@ -1376,6 +1379,7 @@ describe("A669 table orchestration", () => {
         )!;
       const busy = () =>
         sendButton().shadowRoot!.querySelector("button")?.getAttribute("aria-busy") ?? null;
+      pastEarlyPress();
       await userEvent.click(sendButton());
       await vi.waitFor(() => expect(saveDraft).toHaveBeenCalled());
       await flush(el, 6);
@@ -1592,6 +1596,7 @@ describe("A669 table orchestration", () => {
     await flush(el);
     const screen = tableOrder(el)!;
     await pressTick(screen.shadowRoot!.querySelector<HTMLElement>("[data-draft-select]")!);
+    pastEarlyPress();
     await userEvent.click(
       screen.shadowRoot!.querySelector<HTMLElement>('[data-draft-action="fire-selected"]')!,
     );
@@ -1601,6 +1606,7 @@ describe("A669 table orchestration", () => {
     const sendRest = async () => {
       expect(tableOrder(el)).toBe(screen);
       const calls = submit.mock.calls.length;
+      pastEarlyPress();
       await userEvent.click(
         screen.shadowRoot!.querySelector<HTMLElement>(
           '[data-draft-action="send-all"], [data-draft-action="fire-selected"]',

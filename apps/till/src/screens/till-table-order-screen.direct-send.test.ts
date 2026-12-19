@@ -14,6 +14,9 @@ import {
   resized,
   store,
 } from "./till-table-order-screen.test-helpers.js";
+import { pastEarlyPress, usePressClock } from "../widgets/early-press.test-helpers.js";
+
+usePressClock();
 
 const main = { id: "main", name: "Mains", displayOrder: 2, fireNowZoneIds: [] };
 const held: OrderGroup = {
@@ -64,6 +67,7 @@ afterEach(async () => {
 
 it("The foot's Send immediately submits this bill's displayed arrangement, including a later addition", async () => {
   const { el, draft, submissions } = await arranged();
+  pastEarlyPress();
   await userEvent.click(action(el, "send-all"));
   await el.updateComplete;
   expect(submissions).toHaveLength(1);
@@ -196,6 +200,7 @@ it("keeps the same direct actions when an outbox starts after earlier food was s
   await userEvent.click(tick);
   expect(action(el, "fire-selected")).toBeNull();
   expect(root(el).querySelector("[data-destination-choice]")).toBeNull();
+  pastEarlyPress();
   await userEvent.click(action(el, "send-all"));
   expect(submissions).toHaveLength(1);
   expect(submissions[0]!.draft.laterAddition).toBe(true);

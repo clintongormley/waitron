@@ -1,3 +1,4 @@
+import { pastFootChange } from "../src/widgets/early-press.test-helpers.js";
 import { expect, vi } from "vitest";
 import { userEvent } from "vitest/browser";
 import { formatMoney } from "@waitron/shared";
@@ -564,6 +565,7 @@ export async function openDialog(
   recovery?: "settling",
 ) {
   const order = tableOrder(el);
+  pastFootChange();
   order.shadowRoot!.querySelector<HTMLElement>("[data-pay-sheet]")!.click();
   await flush(el);
   await skipGuestBill(el);

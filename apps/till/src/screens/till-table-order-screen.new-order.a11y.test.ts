@@ -14,6 +14,9 @@ import {
 import { beer, flan, menuOf, resized, showView } from "./till-table-order-screen.test-helpers.js";
 import type { TillTableOrderScreen } from "./till-table-order-screen.js";
 import { moveSheetPanel, moveSheetShown } from "./draft-move.test-helpers.js";
+import { usePressClock } from "../widgets/early-press.test-helpers.js";
+
+usePressClock();
 
 afterEach(async () => {
   cleanupWidgets();

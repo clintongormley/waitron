@@ -1,3 +1,4 @@
+import { pastEarlyPress } from "./widgets/early-press.test-helpers.js";
 import {
   current,
   currentGroup,
@@ -722,6 +723,7 @@ describe("till-app: the draft beside browsing, or on its own Order view", () => 
 
       await showView(tableOrder(el)!, "order", { scripted: true });
       await flush(el);
+      pastEarlyPress();
       await showView(tableOrder(el)!, "menu", { scripted: true });
       await flush(el);
       await Promise.all(sheet.getAnimations({ subtree: true }).map((rise) => rise.finished));

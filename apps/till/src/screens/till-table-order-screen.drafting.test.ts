@@ -23,6 +23,9 @@ import {
   store,
   tap,
 } from "./till-table-order-screen.test-helpers.js";
+import { pastEarlyPress, usePressClock } from "../widgets/early-press.test-helpers.js";
+
+usePressClock();
 
 const bar = (el: TillTableOrderScreen) =>
   el
@@ -388,6 +391,7 @@ describe("till-table-order-screen: a note being written while other lines move",
       '[data-draft-select][aria-label="Select · Flan"]',
     )!.click();
     await el.updateComplete;
+    pastEarlyPress();
     el.shadowRoot!.querySelector<HTMLElement>("[data-draft-remove]")!.click();
     await settle(el);
 

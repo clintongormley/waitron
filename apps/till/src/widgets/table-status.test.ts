@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { cleanupWidgets, mountWidget } from "./test-helpers.js";
 import { noOrderWarning } from "../../test/table-warning.js";
+import { readyCount } from "../state/floor-look.js";
 import { setLocale } from "../i18n/t.js";
 import { CLOSED_NOTICE_GUARD_MS } from "./table-status.js";
 import type { TillTableStatus, TillTableWarningBand } from "./table-status.js";
@@ -217,7 +218,7 @@ describe("till-table-status", () => {
     expect(words(el)).toBe("2 ready");
   });
 
-  it("flashes what the waiter must see when the order opens", async () => {
+  it("flashes only the bill request even when dishes are ready", async () => {
     const p = party();
     const { el } = await mount({
       party: p,
@@ -225,31 +226,49 @@ describe("till-table-status", () => {
     });
     await settled(el);
     expect(toast(el)!.open).toBe(true);
-    expect(toast(el)!.message).toBe("2 ready · Bill requested");
+    expect(toast(el)!.message).toBe("Bill requested");
     expect(toast(el)!.tone).toBe("info");
+  });
+
+  it("keeps Ready on the open order without a timed notice on entry or refresh", async () => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    const p = party();
+    const tables = [row(p, { readyToServe: 1 })];
+    const { el } = await mount({ party: p, tables });
+    const { el: strip } = await mountBand({ party: p, tables });
+    await settled(el);
+    expect(toast(el)!.open).toBe(false);
+    expect(words(strip)).toBe("1 ready");
+    el.tables = [row(p, { readyToServe: 2 })];
+    strip.tables = el.tables;
+    await settled(el);
+    await strip.updateComplete;
+    expect(toast(el)!.open).toBe(false);
+    vi.advanceTimersByTime(4_001);
+    await strip.updateComplete;
+    expect(words(strip)).toBe("2 ready");
+    expect(toast(el)!.open).toBe(false);
   });
 
   it("says one dish ready, and a merge's ready dishes once", async () => {
     const p = party({ tableIds: ["t4", "t5"] });
-    const { el } = await mount({
+    const { el } = await mountBand({
       party: p,
       tables: [row(p, { id: "t4", readyToServe: 1 }), row(p, { id: "t5", readyToServe: 1 })],
     });
-    await settled(el);
-    expect(toast(el)!.message).toBe("1 ready");
+    expect(words(el)).toBe("1 ready");
   });
 
-  it("flashes the ready dishes in Spanish", async () => {
+  it("shows the ready dishes in Spanish", async () => {
     setLocale("es-ES");
     const p = party();
-    const { el } = await mount({ party: p, tables: [row(p, { readyToServe: 2 })] });
-    await settled(el);
-    expect(toast(el)!.message).toBe("2 listos");
+    const { el } = await mountBand({ party: p, tables: [row(p, { readyToServe: 2 })] });
+    expect(words(el)).toBe("2 listos");
   });
 
-  it("counts the ready station’s dishes in the first flash", async () => {
+  it("names the station in the band and counts its ready dishes", async () => {
     const p = party();
-    const { el } = await mount({
+    const { el } = await mountBand({
       party: p,
       tables: [
         row(p, {
@@ -271,16 +290,15 @@ describe("till-table-status", () => {
         }),
       ],
     });
-    await settled(el);
-    expect(toast(el)!.message).toBe("1 ready");
+    expect(readyCount(el.tables[0]!)).toBe(1);
+    expect(words(el)).toBe("Collect from Kitchen");
   });
 
   it("says one ready dish in Spanish", async () => {
     setLocale("es-ES");
     const p = party();
-    const { el } = await mount({ party: p, tables: [row(p, { readyToServe: 1 })] });
-    await settled(el);
-    expect(toast(el)!.message).toBe("1 listo");
+    const { el } = await mountBand({ party: p, tables: [row(p, { readyToServe: 1 })] });
+    expect(words(el)).toBe("1 listo");
   });
 
   it("does not flash for a forgotten order", async () => {
@@ -313,7 +331,7 @@ describe("till-table-status", () => {
   it("the notice goes on its own after 4 s", async () => {
     vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
     const p = party();
-    const { el } = await mount({ party: p, tables: [row(p, { readyToServe: 2 })] });
+    const { el } = await mount({ party: p, tables: [row(p, { signals: [billRequested] })] });
     await settled(el);
     vi.advanceTimersByTime(3_999);
     expect(toast(el)!.open).toBe(true);
@@ -323,7 +341,7 @@ describe("till-table-status", () => {
 
   it("the notice goes with a tap", async () => {
     const p = party();
-    const { el } = await mount({ party: p, tables: [row(p, { readyToServe: 2 })] });
+    const { el } = await mount({ party: p, tables: [row(p, { signals: [billRequested] })] });
     await settled(el);
     toastMessage(el)!.click();
     expect(toast(el)!.open).toBe(false);
@@ -331,7 +349,7 @@ describe("till-table-status", () => {
 
   it("the open notice blocks nothing outside itself", async () => {
     const p = party();
-    const { el, host } = await mount({ party: p, tables: [row(p, { readyToServe: 2 })] });
+    const { el, host } = await mount({ party: p, tables: [row(p, { signals: [billRequested] })] });
     const beside = document.createElement("button");
     beside.textContent = "beside";
     beside.style.position = "fixed";
@@ -355,7 +373,7 @@ describe("till-table-status", () => {
   ])("a notice that %s keeps its open size for a moment, then lets it go", async (_, close) => {
     vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
     const p = party();
-    const { el } = await mount({ party: p, tables: [row(p, { readyToServe: 2 })] });
+    const { el } = await mount({ party: p, tables: [row(p, { signals: [billRequested] })] });
     await settled(el);
     const open = toast(el)!.getBoundingClientRect();
     expect(open.height).toBeGreaterThan(0);
@@ -373,7 +391,7 @@ describe("till-table-status", () => {
   it("a re-read just after the notice closes keeps the closed notice's size", async () => {
     vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
     const p = party();
-    const { el } = await mount({ party: p, tables: [row(p, { readyToServe: 2 })] });
+    const { el } = await mount({ party: p, tables: [row(p, { signals: [billRequested] })] });
     await settled(el);
     const open = toast(el)!.getBoundingClientRect();
     closeButton(el)!.click();
@@ -388,7 +406,7 @@ describe("till-table-status", () => {
   it("a notice taken off the page while it keeps its size keeps none once put back", async () => {
     vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
     const p = party();
-    const { el, host } = await mount({ party: p, tables: [row(p, { readyToServe: 2 })] });
+    const { el, host } = await mount({ party: p, tables: [row(p, { signals: [billRequested] })] });
     await settled(el);
     closeButton(el)!.click();
     await settled(el);
@@ -406,30 +424,30 @@ describe("till-table-status", () => {
 
   it("does not flash again for the same party, and does for another", async () => {
     const p = party();
-    const { el } = await mount({ party: p, tables: [row(p, { readyToServe: 2 })] });
+    const { el } = await mount({ party: p, tables: [row(p, { signals: [billRequested] })] });
     await settled(el);
     toastMessage(el)!.click();
     expect(toast(el)!.open).toBe(false);
 
     const same = party();
     el.party = same;
-    el.tables = [row(same, { readyToServe: 2 })];
+    el.tables = [row(same, { signals: [billRequested] })];
     await settled(el);
     expect(toast(el)!.open).toBe(false);
 
     const other = party({ id: "p2" });
     el.party = other;
-    el.tables = [row(other, { readyToServe: 1 })];
+    el.tables = [row(other, { signals: [billRequested] })];
     await settled(el);
     expect(toast(el)!.open).toBe(true);
-    expect(toast(el)!.message).toBe("1 ready");
+    expect(toast(el)!.message).toBe("Bill requested");
   });
 
   it("closes the notice when the next party has nothing to flash", async () => {
     const p = party();
-    const { el } = await mount({ party: p, tables: [row(p, { readyToServe: 2 })] });
+    const { el } = await mount({ party: p, tables: [row(p, { signals: [billRequested] })] });
     await settled(el);
-    expect(toast(el)!.message).toBe("2 ready");
+    expect(toast(el)!.message).toBe("Bill requested");
     expect(toast(el)!.open).toBe(true);
 
     const quiet = party({ id: "p2" });
@@ -441,7 +459,7 @@ describe("till-table-status", () => {
 
   it("closes the notice when a re-read leaves the party nothing to flash", async () => {
     const p = party();
-    const { el } = await mount({ party: p, tables: [row(p, { readyToServe: 2 })] });
+    const { el } = await mount({ party: p, tables: [row(p, { signals: [billRequested] })] });
     await settled(el);
     expect(toast(el)!.open).toBe(true);
 
@@ -454,14 +472,25 @@ describe("till-table-status", () => {
     const p = party();
     const { el } = await mount({ party: p, tables: [] });
     expect(toast(el)).toBeNull();
-    el.tables = [row(p, { readyToServe: 2 })];
+    el.tables = [row(p, { signals: [billRequested] })];
     await settled(el);
     expect(toast(el)!.open).toBe(true);
   });
 
+  it("removes the notice's space when its table disappears", async () => {
+    const p = party();
+    const { el } = await mount({ party: p, tables: [row(p, { signals: [billRequested] })] });
+    await settled(el);
+    expect(el.hasAttribute("open")).toBe(true);
+    el.tables = [];
+    await settled(el);
+    expect(toast(el)).toBeNull();
+    expect(el.hasAttribute("open")).toBe(false);
+  });
+
   it("flashes the same party again after being put back on the page", async () => {
     const p = party();
-    const { el, host } = await mount({ party: p, tables: [row(p, { readyToServe: 2 })] });
+    const { el, host } = await mount({ party: p, tables: [row(p, { signals: [billRequested] })] });
     await settled(el);
     toastMessage(el)!.click();
     el.remove();

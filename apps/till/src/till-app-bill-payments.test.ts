@@ -134,6 +134,9 @@ import type { ItemPaymentRequest } from "./api/item-payment-types.js";
 import type { PayRequest } from "./widgets/bill-pay-dialog.js";
 import { payUnsent } from "./widgets/refusal-box.test-helpers.js";
 import { chooseApprover, shownRefusal } from "./widgets/approval-step.test-helpers.js";
+import { pastEarlyPress, usePressClock } from "./widgets/early-press.test-helpers.js";
+
+usePressClock();
 
 // A table's bill paid in parts through the bill payment dialog (service, ordering and billing plan
 // Task 15; bill payments design §12): the dialog asks the server for each allocation, shows it,
@@ -422,6 +425,7 @@ describe("A773 bill document choices retain their editing observation", () => {
         emit(order, "take-payment", { workingOrderId: targetId });
         await vi.waitFor(() => expect(tableOrder(el).orderId).toBe(targetId));
       }
+      pastEarlyPress();
       tableOrder(el).shadowRoot!.querySelector<HTMLElement>("[data-pay-sheet]")!.click();
       await flush(el);
       if (chooseLanguage) await openBillLanguage(el);
@@ -6228,6 +6232,7 @@ describe("till-app: a partly paid order at the counter", () => {
 
     expect(api.recordSale).toHaveBeenCalledOnce();
     expect(text(alertShown(el))).toContain(t("bill.pay_with_bill_payments"));
+    pastEarlyPress();
     payRest(el)!.click();
     await flush(el);
     expect(dialog(el)).not.toBeNull();

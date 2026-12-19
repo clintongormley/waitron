@@ -1,3 +1,4 @@
+import { pastFootChange } from "./early-press.test-helpers.js";
 import axe from "axe-core";
 import { render } from "lit";
 import type { TillFloorScreen } from "../screens/till-floor-screen.js";
@@ -137,7 +138,10 @@ export async function showCounterMenu(screen: HTMLElement): Promise<void> {
   const tender = screen.shadowRoot!.querySelector("till-tender-pay")!;
   await tender.updateComplete;
   const menu = tender.shadowRoot!.querySelector<HTMLElement>('[data-foot="menu"]');
-  if (menu) await userEvent.click(menu);
+  if (menu) {
+    pastFootChange();
+    await userEvent.click(menu);
+  }
 }
 
 export function counterTicketMenu(screen: HTMLElement) {
@@ -1750,6 +1754,7 @@ export function expectButtonsNamed(row: Element, names: readonly string[]): void
 export async function pressTick(tick: HTMLElement): Promise<void> {
   tick.focus();
   await userEvent.keyboard(" ");
+  pastFootChange();
 }
 
 /** Gives a new row's selection box keyboard focus, as Tab does, so it is drawn. */

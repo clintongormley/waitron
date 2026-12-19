@@ -1,3 +1,4 @@
+import { pastEarlyPress } from "./widgets/early-press.test-helpers.js";
 import { moveSheetShown } from "./screens/draft-move.test-helpers.js";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { leaveCoordinatorFor, type WtCombobox } from "@waitron/ui";
@@ -199,6 +200,7 @@ describe("till-app: a menu published while a table's draft is open (D9)", () => 
     await toggle(el, "Beer");
     await showView(tableOrder(el)!, "order", { scripted: true });
     await flush(el);
+    pastEarlyPress();
     await userEvent.click(screen.querySelector<HTMLElement>("[data-draft-move]")!);
     await flush(el);
     expect(

@@ -46,7 +46,7 @@ import { DraftDrag } from "./draft-drag.js";
 import "../widgets/drag-bin.js";
 import { draftGrip, type DraftPortionRow } from "../widgets/draft-row.js";
 import { OpenDraftRow } from "../widgets/draft-row-open.js";
-import { orderColumn } from "./order-column.js";
+import { OrderFootPresses, orderColumn } from "./order-column.js";
 import { counterScreenStyles } from "./till-counter-screen-styles.js";
 import { counterTicketHeadHeight, KeyboardBand, lastAddedRow, newRows } from "./order-columns.js";
 import { MediaQueryController } from "@waitron/ui";
@@ -102,6 +102,7 @@ export class TillCounterScreen extends LitElement {
   constructor() {
     super();
     new LocaleChangeController(this);
+    new OrderFootPresses(this);
     new StoreChangeController(this, () => this.store);
     this.addEventListener("custom-item-open", () => this.#onCustomItemTap());
     new MenuCover(this);
@@ -192,7 +193,6 @@ export class TillCounterScreen extends LitElement {
   @property({ attribute: false }) cancellingLineId?: string;
   @property({ type: Boolean }) paymentWindow = false;
   @property() invoiceLocale = "es-ES";
-
   @property({ attribute: false }) selectedFilters: MenuFilters = EMPTY_MENU_FILTERS;
   /** A sale or order is being sent: the visible half of the app's guard against a second send. */
   @property({ type: Boolean }) busy = false;

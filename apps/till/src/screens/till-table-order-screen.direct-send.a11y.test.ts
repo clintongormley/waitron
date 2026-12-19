@@ -11,6 +11,9 @@ import {
 } from "../widgets/test-helpers.js";
 import { beer, flan, menuOf, resized, showView } from "./till-table-order-screen.test-helpers.js";
 import type { SubmitDraftDetail, TillTableOrderScreen } from "./till-table-order-screen.js";
+import { usePressClock } from "../widgets/early-press.test-helpers.js";
+
+usePressClock();
 
 const fill = (button: WtButton) =>
   getComputedStyle(button.shadowRoot!.querySelector("button")!).backgroundColor;

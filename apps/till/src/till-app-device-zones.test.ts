@@ -1,3 +1,4 @@
+import { pastEarlyPress, usePressClock } from "./widgets/early-press.test-helpers.js";
 import { appRefusal, appRefusals } from "../test/order-refusal.js";
 import { actionSheetPart, slidIn } from "@waitron/ui/src/test-helpers.js";
 import { waitForTableExit } from "../test/open-test-table.js";
@@ -2108,6 +2109,7 @@ it("disconnecting the application retires its editor before reconnecting and reo
 });
 
 describe("a handheld's zones", () => {
+  usePressClock();
   const handhelds = ["phone-portrait"] as const;
   const orderedFloorZones: FloorZone[] = floorZones.map((zone, index) => ({
     ...zone,
@@ -2188,6 +2190,7 @@ describe("a handheld's zones", () => {
   const floor = (el: TillApp) => el.shadowRoot!.querySelector("till-floor-screen")!;
   async function tapFloor(el: TillApp) {
     const order = el.shadowRoot!.querySelector("till-table-order-screen")!;
+    pastEarlyPress();
     await showView(order, "order", { ifShown: true });
     await userEvent.click(orderBackButton(order));
     await waitForTableExit(el);
@@ -4974,14 +4977,15 @@ describe("a handheld's zones", () => {
         await el.updateComplete;
         expect(el.shadowRoot!.querySelector("till-floor-screen")).toBeNull();
 
-        const notice = el
-          .shadowRoot!.querySelector("till-table-order-screen")!
-          .shadowRoot!.querySelector("till-table-status")!
+        const order = el.shadowRoot!.querySelector("till-table-order-screen")!.shadowRoot!;
+        const band = order.querySelector("till-table-warning-band")!;
+        await band.updateComplete;
+        expect(band.shadowRoot!.textContent).toContain("Collect from Bar");
+        const notice = order
+          .querySelector("till-table-status")!
           .shadowRoot!.querySelector("wt-toast")!;
         await notice.updateComplete;
-        expect(notice.shadowRoot!.textContent).toContain("2 ready");
-        await userEvent.click(notice.shadowRoot!.querySelector<HTMLButtonElement>("button.close")!);
-        await notice.updateComplete;
+        expect(notice.open).toBe(false);
         expect(notice.shadowRoot!.querySelector("button.close")).toBeNull();
 
         await tapFloor(el);

@@ -1,3 +1,4 @@
+import { pastEarlyPress, usePressClock } from "../widgets/early-press.test-helpers.js";
 import { inInertTree } from "@waitron/ui";
 import { actionSheetPart, endSlide, slidIn, transitionsOf } from "@waitron/ui/src/test-helpers.js";
 import { PARTY_NAME_MAX } from "@waitron/shared";
@@ -180,6 +181,7 @@ function focusOnMenu(el: TillTableOrderScreen, host = menu(el)): boolean {
   );
 }
 
+usePressClock();
 beforeEach(() => setLocale("en"));
 afterEach(() => {
   cleanupWidgets();
@@ -1209,6 +1211,7 @@ describe("Table and bill actions", () => {
       await page.viewport(390, 844);
       await resized(el);
       await expect.poll(() => el.orderPaneInset).toBe(0);
+      pastEarlyPress();
       await leaveMenuSheet(el);
       await userEvent.click(trigger);
       expect(bounds()[0]).toBe(0);

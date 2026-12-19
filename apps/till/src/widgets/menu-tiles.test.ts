@@ -1,5 +1,5 @@
 import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
-import { page } from "vitest/browser";
+import { page, userEvent } from "vitest/browser";
 import { DEFAULT_HOME_ORDER, type DocumentMember } from "@waitron/shared";
 import { EACH_UNIT_ID } from "@waitron/menu/src/unit-validation.js";
 import { daily } from "../../test/set-menu-widgets.js";
@@ -221,6 +221,9 @@ describe("menu tiles", () => {
     // A painted tile's price keeps the full ink: drawn at 85%, white on blue read 4.46:1.
     const painted = tile(el, "Croquettes");
     expect(painted.hasAttribute("data-painted")).toBe(true);
+    const resting = getComputedStyle(face(painted)).borderColor;
+    await userEvent.hover(painted);
+    await expect.poll(() => getComputedStyle(face(painted)).borderColor).not.toBe(resting);
     const paintedPrice = getComputedStyle(painted.querySelector(".price")!);
     expect(paintedPrice.color).toBe(getComputedStyle(painted.querySelector(".name")!).color);
     expect(paintedPrice.opacity).toBe("1");

@@ -118,6 +118,8 @@ it("adds a takeaway Counter dish from a set-menu folder without asking for count
   ]);
 });
 
+usePressClock();
+
 it.each([
   [390, 844],
   [1280, 800],
@@ -143,6 +145,7 @@ it.each([
       },
     ]);
     const closeMenu = counter.shadowRoot!.querySelector<HTMLElement>("[data-menu-foot]");
+    pastEarlyPress();
     if (closeMenu !== null) await userEvent.click(closeMenu);
     api.askSaleDeadEnds = vi.fn().mockResolvedValue({
       sends: true,
@@ -151,6 +154,7 @@ it.each([
       stations: [],
       deadEnds: [],
     });
+    pastEarlyPress();
     await userEvent.click(counterPay(counter));
     await userEvent.click(page.getByRole("button", { name: "Take away" }));
     await userEvent.click(
@@ -1717,7 +1721,6 @@ it("opens the Discount sheet from the bill menu for the selected set menu and re
 });
 
 describe("a set menu's one-tap Free, weighed against what the table's bill has already taken", () => {
-  usePressClock();
   const freeOnTheMenu = () =>
     vi.fn().mockResolvedValue({
       reduction: "14.00",

@@ -40,6 +40,9 @@ import {
   row,
 } from "./till-table-order-screen.current-orders.test-helpers.js";
 import { payUnsent } from "../widgets/refusal-box.test-helpers.js";
+import { pastEarlyPress, usePressClock } from "../widgets/early-press.test-helpers.js";
+
+usePressClock();
 
 beforeEach(() => setLocale("en"));
 afterEach(cleanupWidgets);
@@ -496,6 +499,7 @@ describe("till-table-order-screen: the order foot over a long bill", () => {
   it("on a handheld, the quiet sentence shows in the dock", async () => {
     const { el, host } = await longBill({ handheld: true });
     const root = el.shadowRoot!;
+    pastEarlyPress();
     await userEvent.click(root.querySelector<HTMLElement>("[data-pay-sheet]")!);
     const alert = (await payUnsent())!;
     await resized(el);

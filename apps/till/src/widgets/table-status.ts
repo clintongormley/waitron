@@ -1,4 +1,5 @@
 import type { OrderAlert } from "../state/order-alerts.js";
+import { scrollAreaOf, scrollEventTarget } from "./row-text.js";
 import { alertWords } from "./order-alert.js";
 import { LitElement, css, html, nothing } from "lit";
 import { customElement, property } from "lit/decorators.js";
@@ -9,13 +10,7 @@ import "@waitron/ui/src/components/wt-icon.js";
 import "@waitron/ui/src/components/wt-toast.js";
 import type { TableParty, TableState } from "../api/floor-api.js";
 import { t } from "../i18n/t.js";
-import {
-  nextMapJobMinute,
-  pinLook,
-  readyCount,
-  readyText,
-  type PinLook,
-} from "../state/floor-look.js";
+import { nextMapJobMinute, pinLook, type PinLook } from "../state/floor-look.js";
 import {
   signalOf,
   tableWarning,
@@ -40,17 +35,6 @@ function partyRows(tables: readonly TableState[], party: TableParty): TableState
     return index === -1 ? Infinity : index;
   };
   return rows.sort((a, b) => at(a) - at(b));
-}
-
-/** Counts are read from one table, never summed: the server repeats a party's counts on each of
- * its tables (`packages/shared/src/table-signals.ts`). */
-function flashMessage(rows: readonly TableState[]): string {
-  const ready = Math.max(...rows.map(readyCount));
-  const parts: string[] = [];
-  if (ready > 0) parts.push(readyText(ready));
-  if (rows.some((row) => signalOf(row.signals, "bill_requested")))
-    parts.push(t("signal.bill_requested"));
-  return parts.join(" · ");
 }
 
 export const tableWarningBandStyles = css`
@@ -289,20 +273,10 @@ export class TillTableStatus extends LitElement {
     baseStyles,
     css`
       :host {
-        display: contents;
+        display: block;
       }
 
-      .flash-notice {
-        position: absolute;
-        inset-inline: auto var(--order-status-notice-side, 0px);
-        inline-size: var(--order-status-notice-width, 100%);
-        max-inline-size: var(--order-status-notice-max, 100%);
-        inset-block-start: var(--order-status-notice-start, calc(100% + var(--wt-space-2)));
-        inset-block-end: var(--order-status-notice-end, auto);
-        z-index: 1;
-      }
-
-      .flash-notice[data-guard-fixed]:not([open]) {
+      .flash-notice[data-guard-fixed] {
         position: fixed;
         inset: var(--guard-top) auto auto var(--guard-left);
         inline-size: 0;
@@ -332,6 +306,7 @@ export class TillTableStatus extends LitElement {
   #message = "";
   #guard?: ReturnType<typeof setTimeout>;
   #kept: WtToast | null = null;
+  #releaseRoom?: () => void;
 
   override connectedCallback(): void {
     super.connectedCallback();
@@ -340,6 +315,7 @@ export class TillTableStatus extends LitElement {
 
   override disconnectedCallback(): void {
     this.#judgedPartyId = null;
+    this.#releaseRoom?.();
     this.#releaseSpot();
     super.disconnectedCallback();
   }
@@ -347,13 +323,31 @@ export class TillTableStatus extends LitElement {
   /** Called before the toast redraws closed, so it still measures the open notice. */
   #keepSpot(notice: WtToast, beforeRead?: DOMRect): void {
     this.#releaseSpot();
-    const { width, height } = beforeRead ?? notice.getBoundingClientRect();
-    notice.style.minInlineSize = `${width}px`;
-    notice.style.minBlockSize = `${height}px`;
-    if (beforeRead) {
-      notice.style.setProperty("--guard-top", `${beforeRead.top}px`);
-      notice.style.setProperty("--guard-left", `${beforeRead.left}px`);
-      notice.setAttribute("data-guard-fixed", "");
+    const box = beforeRead ?? notice.getBoundingClientRect();
+    const pane = this.closest(".screen")?.querySelector<HTMLElement>("[data-draft-pane]");
+    const scroller = pane?.closest(".columns") ? pane : pane && scrollAreaOf(pane);
+    const top = scroller?.scrollTop ?? 0;
+    notice.style.minInlineSize = `${box.width}px`;
+    notice.style.minBlockSize = `${box.height}px`;
+    notice.style.setProperty("--guard-top", `${box.top}px`);
+    notice.style.setProperty("--guard-left", `${box.left}px`);
+    notice.setAttribute("data-guard-fixed", "");
+    this.removeAttribute("open");
+    // A taller pane can clamp its scroll position and move Fire under a finger.
+    if (pane && scroller && scroller.scrollTop < top) {
+      const end = scroller.scrollTop;
+      const target = scrollEventTarget(scroller);
+      pane.style.setProperty("--order-scroll-room", `${top - end}px`);
+      scroller.scrollTop = top;
+      const release = () => {
+        if (scroller.scrollTop <= end) this.#releaseRoom?.();
+      };
+      this.#releaseRoom = () => {
+        pane.style.removeProperty("--order-scroll-room");
+        target.removeEventListener("scroll", release);
+        this.#releaseRoom = undefined;
+      };
+      target.addEventListener("scroll", release);
     }
     this.#kept = notice;
     this.#guard = setTimeout(() => this.#releaseSpot(), CLOSED_NOTICE_GUARD_MS);
@@ -374,22 +368,31 @@ export class TillTableStatus extends LitElement {
   override willUpdate(): void {
     const party = this.party;
     this.#partyRows = party === null ? [] : partyRows(this.tables, party);
-    this.#message = flashMessage(this.#partyRows);
+    this.#message = this.#partyRows.some((row) => signalOf(row.signals, "bill_requested"))
+      ? t("signal.bill_requested")
+      : "";
   }
 
   override updated(): void {
     const beforeRead = this.#beforeTableRead;
     this.#beforeTableRead = undefined;
     const notice = this.renderRoot.querySelector<WtToast>("wt-toast[data-flash-notice]");
-    if (notice === null) return;
+    if (notice === null) {
+      this.removeAttribute("open");
+      return;
+    }
     if (this.#message === "" && notice.open) {
       this.#keepSpot(notice, beforeRead);
       notice.open = false;
     }
     const partyId = this.party!.id;
     if (partyId === this.#judgedPartyId) return;
+    this.#releaseRoom?.();
     this.#judgedPartyId = partyId;
-    if (this.#message !== "") notice.show();
+    if (this.#message !== "") {
+      this.setAttribute("open", "");
+      notice.show();
+    }
   }
 
   override render() {

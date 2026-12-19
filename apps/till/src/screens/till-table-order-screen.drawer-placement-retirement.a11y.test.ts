@@ -26,6 +26,9 @@ import {
 } from "./till-table-order-screen.bill-switcher.test-helpers.js";
 import { openSentDetails } from "../../test/open-sent-row.js";
 import { moveSheetPanel, moveSheetShown } from "./draft-move.test-helpers.js";
+import { usePressClock } from "../widgets/early-press.test-helpers.js";
+
+usePressClock();
 
 afterEach(async () => {
   cleanupWidgets();
