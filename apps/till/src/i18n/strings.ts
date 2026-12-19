@@ -1636,6 +1636,7 @@ export const en = {
   "floor.none_taken_off": "None",
   "floor.put_back": "Put back",
   "floor.reset_plan": "Reset to {set} plan",
+  "floor.update_title": "Update {zone}?",
   "floor.reset_title": "Reset {zone}?",
   "floor.reset_body":
     "Free tables go back now; tables with guests or still to clear show Needs moving once free.",
@@ -4732,6 +4733,7 @@ export const es: Record<StringKey, string> = {
   "floor.none_taken_off": "Ninguna",
   "floor.put_back": "Volver a poner",
   "floor.reset_plan": "Volver al plano {set}",
+  "floor.update_title": "¿Actualizar {zone}?",
   "floor.reset_title": "¿Restablecer {zone}?",
   "floor.reset_body":
     "Las libres vuelven ya; las que tienen clientes o están por recoger aparecen Por mover al quedar libres.",

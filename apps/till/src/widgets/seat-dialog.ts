@@ -59,11 +59,6 @@ export class TillSeatDialog extends LitElement {
         display: none;
       }
 
-      .table-warning-bands {
-        text-wrap: balance;
-        overflow-wrap: anywhere;
-      }
-
       .fields:has(.table-warning-bands),
       .fields:has(.booking) {
         margin-block-start: var(--wt-space-4);

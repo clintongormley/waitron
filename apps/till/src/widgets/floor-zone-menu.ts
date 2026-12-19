@@ -46,6 +46,16 @@ export class TillFloorZoneMenu extends LitElement {
         position: absolute;
       }
 
+      wt-dialog[data-dialog="reset"]::part(dialog),
+      wt-dialog[data-dialog="update"]::part(dialog) {
+        box-sizing: border-box;
+        inline-size: var(--wt-modal-compact-width);
+      }
+
+      .table-warning-bands wt-placeholder {
+        block-size: var(--wt-tap-min);
+      }
+
       .rows {
         display: flex;
         flex-direction: column;
@@ -166,7 +176,12 @@ export class TillFloorZoneMenu extends LitElement {
 
   #warnings() {
     const check = this.check;
-    if (!check || check.loading) return nothing;
+    if (!check) return nothing;
+    if (check.loading)
+      return html`<div class="table-warning-bands">
+        <wt-placeholder></wt-placeholder>
+        <wt-placeholder></wt-placeholder>
+      </div>`;
     if (!check.rows)
       return firstReadNotice(
         { failed: "seat.bookings_failed" },
@@ -428,7 +443,7 @@ export class TillFloorZoneMenu extends LitElement {
           ${this.#dialog("taken-off", t("floor.taken_off_service"), this.#takenOff())}
           ${this.#dialog(
             "update",
-            t("floor.update_layout"),
+            t("floor.update_title").replace("{zone}", () => zone.name),
             html` ${this.#warnings()}
               <wt-form-actions slot="footer">
                 ${this.#cancel()}

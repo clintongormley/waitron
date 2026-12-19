@@ -1,6 +1,8 @@
 import { afterEach, expect, it, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { emit, party } from "../test/allergy-app-fixture.js";
+import { deferred } from "../test/clock-app.js";
+import type { WtDialog } from "@waitron/ui";
 import { pendingTransfer } from "../test/department-transfer.js";
 import { wheelAt } from "./widgets/menu-cover.test-helpers.js";
 import { deviceZonesFixture } from "../test/device-zones.js";
@@ -345,6 +347,9 @@ it("warns before Update, cancels without writing and confirms with the original 
   const menu = floor.shadowRoot!.querySelector("till-floor-zone-menu")!;
   await press(floor);
   expect(getLayoutWarnings).toHaveBeenCalledWith("z1", "update");
+  expect(menu.shadowRoot!.querySelector<WtDialog>('wt-dialog[data-dialog="update"]')!.heading).toBe(
+    "Update Room?",
+  );
   expect(menu.shadowRoot!.textContent).toContain("Booking “Garcia” starts on Table 4 at 21:30.");
   menu.shadowRoot!.querySelector<HTMLElement>("[data-cancel]")!.click();
   await menu.updateComplete;
@@ -361,13 +366,23 @@ it("warns before Update, cancels without writing and confirms with the original 
 });
 
 it("keeps Reset available after a failed read and retries in the same prompt", async () => {
-  const getLayoutWarnings = vi.fn().mockRejectedValueOnce(new Error()).mockResolvedValue([warning]);
+  const pending = deferred<never>();
+  const getLayoutWarnings = vi
+    .fn()
+    .mockReturnValueOnce(pending.promise)
+    .mockResolvedValue([warning]);
   const { floor } = await mount({
     listZones: vi.fn().mockResolvedValue([offered]),
     getLayoutWarnings,
   });
   const menu = floor.shadowRoot!.querySelector("till-floor-zone-menu")!;
   menu.openPlanAction("reset");
+  await menu.updateComplete;
+  expect(
+    menu.shadowRoot!.querySelector('[data-dialog="reset"] wt-placeholder')?.getBoundingClientRect()
+      .height,
+  ).toBeGreaterThan(0);
+  pending.reject(new Error());
   await vi.waitFor(() =>
     expect(menu.shadowRoot!.textContent).toContain("The bookings could not be loaded."),
   );

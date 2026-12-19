@@ -259,6 +259,7 @@ export const catalanFloor = {
   "floor.none_taken_off": "Cap",
   "floor.put_back": "Torna-la a posar",
   "floor.reset_plan": "Restaura el plànol {set}",
+  "floor.update_title": "Vols actualitzar {zone}?",
   "floor.reset_title": "Vols restaurar {zone}?",
   "floor.reset_body":
     "Les taules lliures tornen al seu lloc ara. Les que tenen comensals o estan per recollir es marquen Per moure quan queden lliures.",
@@ -636,6 +637,7 @@ export const galicianFloor = {
   "floor.none_taken_off": "Ningunha",
   "floor.put_back": "Volve poñela",
   "floor.reset_plan": "Restaura o plano {set}",
+  "floor.update_title": "Queres actualizar {zone}?",
   "floor.reset_title": "Queres restaurar {zone}?",
   "floor.reset_body":
     "As mesas libres volven ao seu sitio agora. As que están ocupadas ou por recoller márcanse como Por mover cando quedan libres.",

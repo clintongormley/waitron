@@ -3380,7 +3380,8 @@ See `apps/till/src/widgets/party-allergy-dialog.test.ts`.
 ### Table warnings (till)
 
 Use `warningStrip({ fill: "warning", icon: "calendar", text })` from
-`apps/till/src/widgets/table-status.ts` for a booking on a table you are seating.
+`apps/till/src/widgets/table-status.ts` for bookings affected by seating guests or changing a layout.
+The strip balances long lines and keeps its pale background even on a floor map.
 Include `tableWarningBandStyles` in the host’s styles and wrap the strips in
 `.table-warning-bands` to space them 8 px apart. Omit the optional answers and bill link
 to keep the strip informational. See `apps/till/src/screens/till-floor-screen.today-joins.test.ts`.
