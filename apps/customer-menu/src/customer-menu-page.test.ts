@@ -55,6 +55,24 @@ describe("Customer menu page", () => {
       .toHaveTextContent("2 × House vegetarian main course ou Classic garden salad");
   });
 
+  it("leaves the browser history alone when the preview opens and closes a set menu", async () => {
+    await openMenu(published().menu);
+    const push = vi.spyOn(history, "pushState");
+    const stepBack = vi.spyOn(history, "back");
+    try {
+      await page.getByRole("button", { name: "Two courses", exact: true }).click();
+      await page.getByRole("button", { name: "Back to menu" }).click();
+      await expect
+        .element(page.getByRole("button", { name: "Two courses", exact: true }))
+        .toBeVisible();
+      expect(push).not.toHaveBeenCalled();
+      expect(stepBack).not.toHaveBeenCalled();
+    } finally {
+      push.mockRestore();
+      stepBack.mockRestore();
+    }
+  });
+
   it("joins picked allergens in the filter dialog's language", async () => {
     document.documentElement.lang = "ja";
     await openMenu(published().menu);
