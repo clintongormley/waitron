@@ -813,6 +813,7 @@ _Formerly entries spread across the old sections, C125 among them; part of A9._ 
   the English guide.
   Dashboard has staged Wi-Fi, checked shutdown, automatic upgrade, sign-in confirmation,
   password recovery and full-disk refusal wording.
+  Follow the [remaining Setup and Dashboard plan](superpowers/plans/2026-12-19-k-c125-4a-remaining.md).
   Check the shared restore clock window in both previews before enabling them.
   The Dashboard and till catalogues and refusals, and till help, are staged in Galician.
   Complete the C125 release
