@@ -12,6 +12,9 @@ D17's document names became **Corrective receipt** and **Replacement corrective 
 (2026-11-27: on a full invoice naming a customer, that plan's PR 2b puts a cancelled dish's money on
 the corrective, so where the correction waits that money waits with it; the case table below
 describes receipts.)
+(2026-12-16, A1950: earlier corrections that cannot be read (`sale.correction_history_unusable`) are
+no longer "never a wait"; what happens instead is in the backlog's "Goodwill money back goes through
+Correct invoice".)
 Every `file:line` below was read on this branch; every result marked "run" came from the command
 named beside it. Nobody has approved this plan as a whole; section 0 says who decided each part. Cleared by the
 watcher 2026-11-24 12:28 with every default; the owner said yes to O2's words (12:36, "yes to 1
