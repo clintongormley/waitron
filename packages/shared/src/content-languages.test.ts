@@ -487,3 +487,9 @@ describe("offeredReceiptLanguages", () => {
     ]);
   });
 });
+
+it("uses a pack name for a base language without changing the cached browser name", () => {
+  const data = { officialLocales: [], names: { fr: { en: "custom name" } } };
+  expect(contentLanguageChoices("en-GB", data)).toContainEqual({ code: "fr", name: "Custom name" });
+  expect(contentLanguageChoices("en-GB")).toContainEqual({ code: "fr", name: "French" });
+});

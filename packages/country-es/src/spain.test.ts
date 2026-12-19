@@ -703,3 +703,11 @@ describe("country time-zone choices", () => {
     }
   });
 });
+
+it("supplies Galician names for customer languages even without browser translations", () => {
+  expect(SPAIN.contentLanguageNames).toMatchObject({
+    fr: { gl: "francés" },
+    en: { gl: "inglés" },
+    de: { gl: "alemán" },
+  });
+});

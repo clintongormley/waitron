@@ -2221,7 +2221,7 @@ export const CODE_MESSAGES: Readonly<
       "O servidor non puido ler o número da súa chave de copia de seguridade. Cambiala podería crear unha chave que aínda conserva un servidor retirado. Non se cambiou nada.",
   },
   "promotion.break_glass_invalid": {
-    "gl-ES": "Esa non é a clave mestra actual.",
+    "gl-ES": "Esa non é a chave mestra actual.",
     en: "That is not the current master key.",
     es: "Esa no es la clave maestra actual.",
   },
@@ -2577,7 +2577,7 @@ export const CODE_MESSAGES: Readonly<
     es: "El proveedor de pagos rechazó esos datos.",
   },
   "payment.provider_merchant_ambiguous": {
-    "gl-ES": "Esa clave corresponde a máis dun comercio.",
+    "gl-ES": "Esa chave corresponde a máis dun comercio.",
     en: "That key covers more than one merchant.",
     es: "Esa clave cubre más de un comercio.",
   },
