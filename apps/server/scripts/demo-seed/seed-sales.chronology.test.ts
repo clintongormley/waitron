@@ -1,6 +1,6 @@
 import { afterEach, expect, it, vi } from "vitest";
 import { eq } from "drizzle-orm";
-import { sales } from "@waitron/db";
+import { products, sales } from "@waitron/db";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { seedSales } from "./seed-sales.js";
@@ -21,6 +21,7 @@ afterEach(() => vi.useRealTimers());
 it("numbers demo sales in ascending issue time across and within days", async () => {
   vi.useFakeTimers({ toFake: ["Date"], now: new Date("2026-10-01T09:30:00.000Z") });
   const venue = await provisionVenue();
+  await suite.db.insert(products).values({ id: "soup", name: "Soup", unitPrice: 240 });
   const { count } = await seedSales(suite.db, {
     venue: {
       nodeId: venue.nodeId,

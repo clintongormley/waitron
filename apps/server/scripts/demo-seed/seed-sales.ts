@@ -29,7 +29,9 @@ import { enabledModules, fiscalSlot, parseModuleConfig } from "@waitron/module";
 import type { Database } from "@waitron/db";
 import { newRowId } from "@waitron/shared";
 import {
+  classifyLine,
   customerPresentationText,
+  loadClassification,
   localCalendarDate,
   rateLines,
   readContentLanguages,
@@ -64,8 +66,7 @@ export interface SeedSalesVenue {
   operationDescription: string;
 }
 
-/** `id` is NOT written anywhere: `sales`/`sale_lines` carry no product FK and snapshot the
- *  description, price and rate instead. */
+/** `id` names a product row: each line records it and that product's classification. */
 export interface SeedSalesProduct {
   id: string;
   name: string;
@@ -186,9 +187,13 @@ export async function seedSales(
 
   // Falls back to the content default, as a till sale does (`working-order-pricing.ts`): the demo writes its
   // text in every content language, and the receipt language may not be one of them.
-  const { defaultLanguage, dineIn } = await withTransaction(db, async (tx) => ({
+  const { defaultLanguage, dineIn, classification } = await withTransaction(db, async (tx) => ({
     defaultLanguage: (await readContentLanguages(tx, invoiceLocale)).defaultLanguage,
     dineIn: (await readVenueVatRates(tx)).dineIn,
+    classification: await loadClassification(
+      tx,
+      [...products, ...deliProducts].map((product) => product.id),
+    ),
   }));
 
   const backDating = clock ?? backDatingClock();
@@ -261,6 +266,8 @@ export async function seedSales(
         const price = toScale(decimal(product.unitPrice), MONEY_SCALE);
         grossLines.push({
           lineNo: grossLines.length + 1,
+          productId: product.id,
+          classification: classifyLine(classification, product.id),
           name: product.name,
           descriptions: toInvoiceLineDescriptions(
             customerPresentationText(

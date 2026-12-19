@@ -6,13 +6,20 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { eq, sql } from "drizzle-orm";
 import type { TrustedClock } from "@waitron/fiscal";
-import { saleLines, sales, withTransaction, workingOrders } from "@waitron/db";
+import {
+  categories,
+  products,
+  saleLines,
+  sales,
+  withTransaction,
+  workingOrders,
+} from "@waitron/db";
 import { previewCorrectionAmounts } from "@waitron/core";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import type { VenueResult } from "@waitron/provisioning";
 import { verifactuRecords } from "@waitron/fiscal-verifactu";
-import { computeDailyClose } from "@waitron/reporting";
+import { computeCategorySales, computeDailyClose } from "@waitron/reporting";
 import {
   addDecimal,
   centsToDecimal,
@@ -105,6 +112,19 @@ const DELI_PRODUCTS: SeedSalesDeliProduct[] = [
   },
 ];
 
+/** Each listed product as a row under a reporting category named `categoryName`. */
+async function insertProductRows(categoryName: string, listed: readonly SeedSalesProduct[]) {
+  const [category] = await suite.db
+    .insert(categories)
+    .values({ name: categoryName })
+    .returning({ id: categories.id });
+  await suite.db
+    .insert(products)
+    .values(listed.map(({ id, name }) => ({ id, name, unitPrice: 100, categoryId: category!.id })))
+    .onConflictDoNothing();
+  return category!.id;
+}
+
 // Reading a preview stamps nothing, so no clock is ever asked.
 const PREVIEW_CLOCK: TrustedClock = {
   now: () => {
@@ -138,6 +158,7 @@ describe("seedSales", () => {
     const venue = await provisionVenue();
     const start = Date.now();
 
+    await insertProductRows("Mains", PRODUCTS);
     const { count } = await seedSales(suite.db, {
       venue: venueFor(venue),
       invoiceLocale: "es-ES",
@@ -216,6 +237,7 @@ describe("seedSales", () => {
       invoiceLocale: "es-ES",
     })();
     const start = Date.now();
+    await insertProductRows("Mains", PRODUCTS);
     await seedSales(suite.db, {
       venue: venueFor(venue),
       invoiceLocale: "es-ES",
@@ -273,6 +295,8 @@ describe("seedSales", () => {
       nifFormat: "calculated",
       invoiceLocale: "es-ES",
     })();
+    await insertProductRows("Mains", PRODUCTS);
+    await insertProductRows("Deli", DELI_PRODUCTS);
     const { count } = await seedSales(suite.db, {
       venue: venueFor(venue),
       invoiceLocale: "es-ES",
@@ -363,6 +387,7 @@ describe("seedSales", () => {
       unitPrice: "12.00",
       takeawayVatRate: "10.00",
     };
+    await insertProductRows("Deli", [cola, ham]);
     await seedSales(suite.db, {
       venue: venueFor(venue),
       invoiceLocale: "es-ES",
@@ -398,6 +423,7 @@ describe("seedSales", () => {
     })();
     // Two days, not one: before the day's first service slot every one of today's sales would be in
     // the future, so only yesterday guarantees any.
+    await insertProductRows("Mains", PRODUCTS);
     const { count } = await seedSales(suite.db, {
       venue: venueFor(venue),
       invoiceLocale: "es-ES",
@@ -425,6 +451,8 @@ describe("seedSales", () => {
       nifFormat: "calculated",
       invoiceLocale: "es-ES",
     })();
+    await insertProductRows("Mains", CENT_SPLIT_PRODUCTS);
+    await insertProductRows("Deli", CENT_SPLIT_DELI_PRODUCTS);
     const { count } = await seedSales(suite.db, {
       venue: venueFor(venue),
       invoiceLocale: "es-ES",
@@ -458,6 +486,60 @@ describe("seedSales", () => {
     });
     expect(previews.length).toBe(count);
     for (const { total, gross } of previews) expect(compareDecimal(gross, total)).toBe(0);
+  });
+
+  async function seedWithCategories() {
+    const venue = await createDemoVenueProvisioner(() => suite.db, {
+      nifBase: 83_000_000,
+      nifFormat: "calculated",
+      invoiceLocale: "es-ES",
+    })();
+    const mains = await insertProductRows("Mains", PRODUCTS);
+    const deli = await insertProductRows("Deli", DELI_PRODUCTS);
+    await seedSales(suite.db, {
+      venue: venueFor(venue),
+      invoiceLocale: "es-ES",
+      days: 3,
+      products: PRODUCTS,
+      deliProducts: DELI_PRODUCTS,
+    });
+    return { venue, mains, deli };
+  }
+
+  it("records each line's product and its category, dine-in and deli, as a till sale does", async () => {
+    const { mains, deli } = await seedWithCategories();
+    const categoryOf = new Map([
+      ...PRODUCTS.map((p) => [p.id, mains] as const),
+      ...DELI_PRODUCTS.map((p) => [p.id, deli] as const),
+    ]);
+    const lines = await suite.db
+      .select({ productId: saleLines.productId, classification: saleLines.classification })
+      .from(saleLines);
+    expect(lines.length).toBeGreaterThan(0);
+    for (const line of lines) {
+      expect(categoryOf.has(line.productId!)).toBe(true);
+      expect(line.classification?.reporting.at(-1)?.id).toBe(categoryOf.get(line.productId!));
+    }
+    const leaves = new Set(lines.map((line) => line.classification?.reporting.at(-1)?.id));
+    expect(leaves).toEqual(new Set([mains, deli]));
+  });
+
+  it("shows seeded sales under their categories in the category report, none as Not recorded", async () => {
+    const start = Date.now();
+    const { venue, mains, deli } = await seedWithCategories();
+    const report = await withTransaction(suite.db, (tx) =>
+      computeCategorySales(tx, {
+        mode: "at_time_of_sale",
+        nodeIds: [brandNodeId(venue.nodeId)],
+        fromBusinessDay: new Date(start - 4 * DAY_MS).toISOString().slice(0, 10),
+        toBusinessDay: new Date(start + DAY_MS).toISOString().slice(0, 10),
+        timeZone: "Europe/Madrid",
+        dayCutover: "05:00",
+        cutoverChanges: [],
+      }),
+    );
+    expect(report.tree.map((node) => node.kind)).not.toContain("not_recorded");
+    expect(new Set(report.tree.map((node) => node.id))).toEqual(new Set([mains, deli]));
   });
 
   it("refuses to file demo sales into a production environment, and writes nothing", async () => {
@@ -506,6 +588,7 @@ describe("seedSales", () => {
       invoiceLocale: "en-GB",
     })();
 
+    await insertProductRows("Mains", PRODUCTS);
     const { count } = await seedSales(suite.db, {
       venue: venueFor(venue),
       invoiceLocale: "en-GB",

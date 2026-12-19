@@ -4,7 +4,7 @@
 
 import { describe, expect, it, vi } from "vitest";
 import { eq } from "drizzle-orm";
-import { saleLines, sales } from "@waitron/db";
+import { products, saleLines, sales } from "@waitron/db";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { applyHistoricalTestVenue as applyVenue } from "@waitron/provisioning/testing/allocated-venue";
@@ -86,6 +86,9 @@ describe("seedSales across a rate change", () => {
       { db: suite.db, modules: ALL_MODULES },
     );
 
+    await suite.db
+      .insert(products)
+      .values({ id: "p-reduced", name: "Pan de la casa", unitPrice: 240 });
     await seedSales(suite.db, {
       venue: {
         nodeId: venue.nodeId,
