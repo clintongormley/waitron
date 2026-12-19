@@ -980,6 +980,10 @@ What each element sends, and what its code does not show at a glance:
 - `wt-notice`: the host takes `role="status"` unless given a role, hides itself (`hidden`) when its
   time is up and paints no colour of its own. `wt-notice-gone` — `{}`, not `wt-close`, which a dialog
   around it sends.
+- Dashboard `fontPicker` wraps `wt-file-input`. Pass the field name, label, error, disabled state and
+  selected file. Set `hasFont` for a saved font even when there is no local file. In `onPick`, pass the
+  first file, if present, and your family naming function to `readFont`. It returns an error or the
+  hash, base64 data and loaded face. Your editor decides whether the result still belongs to the draft.
 - `wt-file-input`: with `trigger`, pass the same disabled state to the slotted button. The caller
   uploads the files. `wt-change` — `{ files }`.
 - `wt-input`: a `password` field that names no `autocomplete` gets `new-password`, a `search` field

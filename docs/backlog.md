@@ -669,6 +669,7 @@ _Formerly A4; part of A9._ Detail: [backlog/till.md](backlog/till.md).
 
 - **Uploaded font files for themes (owner, 2026-10-20, A841 Q7 B) — after A841.** A theme's Typeface
   may also be a font file the venue uploads, so every screen draws the bar's own face.
+  Reuse the Dashboard font picker from Customer menu styles in Appearance.
   [Detail](backlog/till.md#uploaded-font-files-for-themes-owner-2026-10-20-a841-q7-b--after-a841)
 
 - **Reads that need one consistent view wait in the write queue (Task 7, #719; A1950).** — the
