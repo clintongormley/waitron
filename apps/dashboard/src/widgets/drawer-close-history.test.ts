@@ -194,13 +194,20 @@ it.each(["light", "dark"] as const)(
     printDrawerClose.mockRejectedValueOnce({ code: "printer.not_found" });
     finished!.querySelector<HTMLElement>("wt-button")!.click();
     await vi.waitFor(() =>
-      expect(body(el)!.querySelector('[role="alert"]')?.textContent?.trim()).toBeTruthy(),
+      expect(
+        body(el)!
+          .querySelector<HTMLElementTagNameMap["wt-banner"]>(
+            'wt-combobox + .list-refusal > wt-banner[role="alert"]',
+          )
+          ?.message.trim(),
+      ).toBeTruthy(),
     );
     expect(printDrawerClose).toHaveBeenCalledWith("close", "p2");
     finished!.querySelector<HTMLElement>("wt-button")!.click();
     await vi.waitFor(() =>
       expect(body(el)!.querySelector('[role="status"]')?.textContent).toContain("Kitchen printer"),
     );
+    expect(body(el)!.querySelector(".list-refusal")).toBeNull();
     await expectNoA11yViolations(host);
   },
 );

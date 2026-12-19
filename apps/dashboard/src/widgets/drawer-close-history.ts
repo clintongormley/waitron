@@ -1,4 +1,9 @@
-import { ChangeObserver, ContentLanguageController, baseStyles } from "@waitron/ui";
+import {
+  ChangeObserver,
+  ContentLanguageController,
+  ListRefusalActions,
+  baseStyles,
+} from "@waitron/ui";
 import { formatMoney, formatRecentMinute, subscribeLocalDay } from "@waitron/shared";
 import { LitElement, css, html, nothing, type PropertyValues } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
@@ -24,6 +29,7 @@ export class DrawerCloseHistory extends LitElement {
   static override styles = [
     baseStyles,
     FirstListRead.styles,
+    ListRefusalActions.styles,
     dashboardReadNoticeStyles,
     css`
       :host {
@@ -52,9 +58,6 @@ export class DrawerCloseHistory extends LitElement {
       a {
         color: var(--wt-color-primary-text);
       }
-      .error {
-        color: var(--wt-color-danger);
-      }
       .muted {
         color: var(--wt-color-text-muted);
       }
@@ -74,6 +77,9 @@ export class DrawerCloseHistory extends LitElement {
   @state() private printError = "";
   @state() private sentTo = "";
   #rangeVersion = 0;
+  readonly #printRefusal = new ListRefusalActions(this, "section", () => {
+    this.printError = "";
+  });
   readonly #firstRead = new FirstListRead(this, () => this.#pending());
   readonly #queries = new DashboardQueries(
     this,
@@ -173,10 +179,12 @@ export class DrawerCloseHistory extends LitElement {
                 .options=${[{ value: "", label: t("sales.drawer_all") }, ...drawers.map(([value, label]) => ({ value, label }))]}
                 .value=${this.drawerId}
                 @wt-change=${(event: CustomEvent<{ value: string }>) => {
+                  this.printError = "";
                   this.drawerId = event.detail.value;
                 }}
               ></wt-combobox>`
         }
+        ${this.#printRefusal.render(this.printError ? codeMessage(this.printError) : null, t("action.close"))}
         ${this.#pending() ? this.#firstRead.render("drawer-loading", this.showWaitingNotice) : nothing}
         ${
           pending.length === 0
@@ -188,9 +196,6 @@ export class DrawerCloseHistory extends LitElement {
         }
         ${renderRows(completed)}
         ${this.report !== null && visible.length === 0 ? html`<wt-card>${emptyReadMessage(t("sales.drawer_empty"))}</wt-card>` : nothing}
-        <div class="error" role="alert">
-          ${this.printError ? codeMessage(this.printError) : nothing}
-        </div>
         <div role="status">
           ${this.sentTo ? fill("sales.drawer_print_sent", { printer: this.sentTo }) : nothing}
         </div>
