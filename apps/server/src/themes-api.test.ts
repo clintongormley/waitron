@@ -1,3 +1,4 @@
+import { customerMenuTestFont } from "./testing/customer-menu-font.js";
 import { seedPersons } from "@waitron/identity/test/person-rows.js";
 import { randomUUID } from "node:crypto";
 import { Hono } from "hono";
@@ -654,5 +655,57 @@ describe("renaming and deleting a custom theme", () => {
       expect(await res.json()).toEqual(refusal("management.request_invalid", { field }));
     }
     expect(await storedRows()).toEqual(before);
+  });
+});
+
+describe("uploaded typefaces", () => {
+  const { hash, name, bytes } = customerMenuTestFont();
+  const fontFile = { name, base64: bytes.toString("base64") };
+  const theme = { ...LEMON, text: { family: "font-" + hash } };
+  const upload = { name: "Terrace", theme, fontFile };
+  const fonts = () => suite.db.all(sql`select hash from media_fonts`);
+
+  it("checks configuration rights before matching a file to its family", async () => {
+    const mismatch = { ...upload, theme: LEMON };
+    expect((await create(supervisorCookie, mismatch)).status).toBe(403);
+    const refused = await create(managerCookie, mismatch);
+    expect(await refused.json()).toEqual(
+      refusal("management.request_invalid", { field: "fontFile" }),
+    );
+    expect(fonts()).toEqual([]);
+  });
+
+  it("rolls back a new file when the name is taken", async () => {
+    expect((await create(managerCookie, { name: upload.name, theme: LEMON })).status).toBe(201);
+    expect((await create(managerCookie, upload)).status).toBe(409);
+    expect(fonts()).toEqual([]);
+  });
+
+  it("reuses a saved face until the last theme resets or is deleted", async () => {
+    expect((await create(managerCookie, { name: "Missing", theme })).status).toBe(400);
+    const first = await create(managerCookie, upload);
+    expect(first.status).toBe(201);
+    const { id, fontName } = await first.json();
+    expect(fontName).toBe(name);
+    const copy = await create(managerCookie, { name: "Copy", theme });
+    expect(copy.status).toBe(201);
+    const copied = await copy.json();
+    expect(copied.fontName).toBe(name);
+    const listed = await (await list(managerCookie)).json();
+    expect(listed.themes).toMatchObject([{ fontName: name }, { fontName: name }]);
+    expect((await save(managerCookie, id, { theme: LEMON })).status).toBe(200);
+    expect(fonts()).toEqual([{ hash }]);
+    expect((await remove(managerCookie, copied.id)).status).toBe(200);
+    expect(fonts()).toEqual([]);
+    expect((await save(managerCookie, id, { theme, fontFile })).status).toBe(200);
+    expect(fonts()).toEqual([{ hash }]);
+    expect((await save(managerCookie, id, { theme: LEMON })).status).toBe(200);
+    expect(fonts()).toEqual([]);
+  });
+
+  it("limits both upload requests before reading the theme", async () => {
+    const large = { ...upload, padding: "x".repeat(768 * 1024) };
+    expect((await create(managerCookie, large)).status).toBe(413);
+    expect((await save(managerCookie, randomUUID(), large)).status).toBe(413);
   });
 });

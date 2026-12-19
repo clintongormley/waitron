@@ -1,3 +1,5 @@
+import { WAITRON_CHOICES } from "@waitron/ui-core/theme";
+import { mountThemesApi } from "./themes-api.js";
 import {
   CORE_MIGRATIONS,
   customerMenuStyles,
@@ -97,6 +99,7 @@ async function fixture(withSet = false) {
     () => {},
   );
   return {
+    managerToken: rows.managerSession.token,
     staffToken: rows.staffSession.token,
     readFont(hash: string, token = rows.managerSession.token) {
       return app.request(`/management-api/media/fonts/${hash}.woff2`, {
@@ -431,4 +434,72 @@ it("requires menu management permission to rename a style and keeps folded names
   expect(await duplicate.json()).toMatchObject({
     error: { code: "customer_menu.style_name_taken", params: { field: "name" } },
   });
+});
+
+it.each(["menu", "theme"])("keeps a shared face when the %s drops it first", async (first) => {
+  const f = await fixture();
+  const { hash, name, bytes } = customerMenuTestFont();
+  const fontFile = { name, base64: bytes.toString("base64") };
+  const setFont = (textFontFile: typeof fontFile | null) =>
+    f.send("PUT", { styleId, appearance: { textFontFile } }, undefined, "customer-style");
+  expect((await setFont(fontFile)).status).toBe(200);
+  const app = new Hono();
+  mountThemesApi(app, { db: suite.db }, () => {});
+  const headers = {
+    cookie: MANAGEMENT_COOKIE + "=" + f.managerToken,
+    "content-type": "application/json",
+  };
+  const theme = { ...WAITRON_CHOICES, text: { family: "font-" + hash } };
+  const create = (body: unknown) =>
+    app.request("/management-api/themes", {
+      method: "POST",
+      headers,
+      body: JSON.stringify(body),
+    });
+  const draft = { name: "Terrace", theme };
+  expect((await create(draft)).status).toBe(400);
+  const created = await create({ ...draft, fontFile });
+  expect(created.status).toBe(201);
+  const { id } = await created.json();
+  const dropTheme = () =>
+    app.request("/management-api/themes/" + id, { method: "DELETE", headers });
+  const dropMenu = () => setFont(null);
+  const [one, two] =
+    first === "menu" ? ([dropMenu, dropTheme] as const) : ([dropTheme, dropMenu] as const);
+  expect((await one()).status).toBe(200);
+  expect(suite.db.all(sql`select hash from media_fonts`)).toEqual([{ hash }]);
+  expect((await two()).status).toBe(200);
+  expect(suite.db.all(sql`select hash from media_fonts`)).toEqual([]);
+});
+
+it("previews only a saved theme's font with venue configuration rights alone", async () => {
+  const f = await fixture();
+  const { hash, name, bytes } = customerMenuTestFont();
+  const app = new Hono();
+  mountThemesApi(app, { db: suite.db }, () => {});
+  const cookie = MANAGEMENT_COOKIE + "=" + f.managerToken;
+  const res = await app.request("/management-api/themes", {
+    method: "POST",
+    headers: { cookie, "content-type": "application/json" },
+    body: JSON.stringify({
+      name: "Court",
+      theme: { ...WAITRON_CHOICES, text: { family: "font-" + hash } },
+      fontFile: { name, base64: bytes.toString("base64") },
+    }),
+  });
+  const { id } = await res.json();
+  const preview = (token: string, file = hash) =>
+    app.request(`/management-api/themes/${id}/fonts/${file}.woff2`, {
+      headers: { cookie: MANAGEMENT_COOKIE + "=" + token },
+    });
+  await suite.db.execute(
+    sql`update roles set permissions = '["venue.configure"]' where built_in_key='manager'`,
+  );
+  expect((await f.readFont(hash)).status).toBe(403);
+  expect((await preview(f.staffToken)).status).toBe(403);
+  expect((await preview(f.managerToken, "0".repeat(64))).status).toBe(404);
+  const font = await preview(f.managerToken);
+  expect(font.status).toBe(200);
+  expect(font.headers.get("content-type")).toBe("font/woff2");
+  expect(new Uint8Array(await font.arrayBuffer())).toEqual(new Uint8Array(bytes));
 });

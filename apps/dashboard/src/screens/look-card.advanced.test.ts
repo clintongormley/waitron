@@ -1,6 +1,6 @@
 import { commands, page, userEvent } from "vitest/browser";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { chooseOption, formMessageOf } from "@waitron/ui/src/test-helpers.js";
+import { chooseFiles, chooseOption, formMessageOf } from "@waitron/ui/src/test-helpers.js";
 import {
   WAITRON_CHOICES,
   fixAll,
@@ -1093,6 +1093,154 @@ describe("text set by hand in Advanced", () => {
     expect(words(q(el, "[data-test=text-sizes]"))).toBe(
       "Text on screens: small 10 px · normal 14 px · large 18 px · largest 22 px",
     );
+  });
+
+  async function upload(el: Card) {
+    const picker = textRows(el).shadowRoot!.querySelector("wt-file-input")!;
+    expect(picker).toBeTruthy();
+    await openFoldsAround(picker, { domClick: true });
+    const url = new URL("../assets/google-sans-medium-latin.woff2", import.meta.url);
+    const bytes = await (await fetch(url)).arrayBuffer();
+    const file = new File([bytes], "House.woff2");
+    chooseFiles(picker, file);
+    await expect.poll(() => choice(el, "text.family").value).toMatch(/^font-[a-f0-9]{64}$/);
+    const family = choice(el, "text.family").value;
+    const face = [...document.fonts].find((item) => item.family === family)!;
+    expect(face.status).toBe("loaded");
+    expect(getComputedStyle(panel(el)).fontFamily).toContain(family);
+    return {
+      picker,
+      family,
+      face,
+      name: file.name,
+      base64: await new Promise<string>((resolve) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(String(reader.result).split(",")[1]!);
+        reader.readAsDataURL(file);
+      }),
+    };
+  }
+
+  it("previews the upload, keeps it after a bad replacement and saves the file", async () => {
+    const { el, saveTheme } = await mountEditing();
+    const { picker, family, face, name, base64 } = await upload(el);
+    chooseFiles(picker, new File(["bad"], "Broken.woff2"));
+    await expect.poll(() => picker.error).toBe(t("customer_menu.style.font_invalid"));
+    expect(choice(el, "text.family").options).toContainEqual({ value: family, label: name });
+    await userEvent.click(button(el, "save"));
+    await expect.poll(() => saveTheme.mock.calls.length).toBe(1);
+    expect(saveTheme).toHaveBeenCalledWith(
+      "t-lucia",
+      { ...LUCIA, text: { family } },
+      { name, base64 },
+    );
+    await expect.poll(() => document.fonts.has(face)).toBe(false);
+  });
+
+  it("loads the saved filename and preview address on opening and after a theme refresh", async () => {
+    const hash = "a".repeat(64);
+    const family = `font-${hash}` as const;
+    const url = new URL("../assets/google-sans-medium-latin.woff2", import.meta.url);
+    const sources: string[] = [];
+    vi.stubGlobal(
+      "FontFace",
+      class extends FontFace {
+        constructor(key: string, source: string) {
+          sources.push(source);
+          super(key, `url("${url.href}")`);
+        }
+      },
+    );
+    try {
+      const view = {
+        ...theme(lucia.id, lucia.name, { ...LUCIA, text: { family } }),
+        fontName: "House.woff2",
+      };
+      const { el } = await mountEditing({ ...LIST, themes: [view] });
+      await expect
+        .poll(() => [...document.fonts].find((face) => face.family === family)?.status)
+        .toBe("loaded");
+      expect(choice(el, "text.family").options).toContainEqual({
+        value: family,
+        label: view.fontName,
+      });
+      expect(sources).toContain(`url("/management-api/themes/t-lucia/fonts/${hash}.woff2")`);
+      const next = "b".repeat(64);
+      el.list = {
+        ...LIST,
+        themes: [
+          {
+            ...theme(lucia.id, lucia.name, { ...LUCIA, text: { family: `font-${next}` } }),
+            fontName: "Garden.woff2",
+          },
+        ],
+      };
+      await settleText(el);
+      expect(sources).toContain(`url("/management-api/themes/t-lucia/fonts/${next}.woff2")`);
+      expect(choice(el, "text.family").options).toContainEqual({
+        value: `font-${next}`,
+        label: "Garden.woff2",
+      });
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it("does not blame the chosen file when a saved preview fails to download", async () => {
+    const family = `font-${"a".repeat(64)}` as const;
+    let reject!: (value: Error) => void;
+    const pending = new Promise<FontFace>((_resolve, rejectLoad) => {
+      reject = rejectLoad;
+    });
+    const load = vi.spyOn(FontFace.prototype, "load").mockReturnValue(pending);
+    try {
+      const view = {
+        ...theme(lucia.id, lucia.name, { ...LUCIA, text: { family } }),
+        fontName: "House.woff2",
+      };
+      const { el } = await mountEditing({ ...LIST, themes: [view] });
+      await openFoldsAround(textRows(el).shadowRoot!.querySelector("wt-file-input")!, {
+        domClick: true,
+      });
+      expect(load).toHaveBeenCalled();
+      reject(new Error("offline"));
+      await nextFrame();
+      await settleText(el);
+      expect(textRows(el).shadowRoot!.querySelector("wt-file-input")!.error).toBe("");
+      expect(choice(el, "text.family").value).toBe(family);
+    } finally {
+      load.mockRestore();
+    }
+  });
+
+  it("ignores an earlier file refusal after a new typeface choice", async () => {
+    const { el } = await mountEditing();
+    const picker = textRows(el).shadowRoot!.querySelector("wt-file-input")!;
+    const slow = new File(["bad"], "Slow.woff2");
+    let resolve!: (value: ArrayBuffer) => void;
+    const pending = new Promise<ArrayBuffer>((resolveRead) => {
+      resolve = resolveRead;
+    });
+    vi.spyOn(slow, "arrayBuffer").mockReturnValue(pending);
+    chooseFiles(picker, slow);
+    await choose(el, "text.family", "serif");
+    resolve(new ArrayBuffer(1));
+    await nextFrame();
+    await settleText(el);
+    expect(picker.error).toBe("");
+    expect(choice(el, "text.family").value).toBe("serif");
+  });
+
+  it("drops the upload when the typeface is reset", async () => {
+    const { el, saveTheme } = await mountEditing();
+    const { face } = await upload(el);
+    await pressText(el, "text-worked-out-family");
+    expect(document.fonts.has(face)).toBe(false);
+    expect(advanced(el).draft.upload).toBeUndefined();
+    await choose(el, "text.family", "serif");
+    await userEvent.click(button(el, "save"));
+    await expect.poll(() => saveTheme.mock.calls.length).toBe(1);
+    expect(saveTheme).toHaveBeenCalledWith("t-lucia", { ...LUCIA, text: { family: "serif" } });
   });
 
   it("Serif and Bold 800 reach the preview", async () => {

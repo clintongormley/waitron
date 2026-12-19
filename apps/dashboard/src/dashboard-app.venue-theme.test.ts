@@ -7,6 +7,9 @@ import {
 } from "@waitron/ui";
 import { LiveData } from "@waitron/dashboard-kit";
 import {
+  uploadedTheme,
+  UPLOADED_FAMILY,
+  currentTypeface,
   FIXTURE_ANSWER,
   FIXTURE_LIGHT_BG,
   WAITRON_LIGHT_BG,
@@ -120,6 +123,18 @@ it("a change to the custom themes repaints without a reload", async () => {
   api.getVenueTheme.mockResolvedValue(SECOND_ANSWER);
   api.liveData.invalidate([{ type: "custom_themes" }]);
   await vi.waitFor(() => expect(bg()).toBe("#fff3f3"));
+});
+
+it("switches to an uploaded face and back while the dashboard is open", async () => {
+  const api = stubApi();
+  await mount(api);
+  await vi.waitFor(() => expect(bg()).toBe(FIXTURE_LIGHT_BG));
+  api.getVenueTheme.mockResolvedValue(await uploadedTheme());
+  api.liveData.invalidate([{ type: "custom_themes" }]);
+  await vi.waitFor(() => expect(currentTypeface()).toContain(UPLOADED_FAMILY));
+  api.getVenueTheme.mockResolvedValue(FIXTURE_ANSWER);
+  api.liveData.invalidate([{ type: "custom_themes" }]);
+  await vi.waitFor(() => expect(currentTypeface()).not.toContain(UPLOADED_FAMILY));
 });
 
 it("a change to the image library repaints without a reload", async () => {

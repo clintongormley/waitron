@@ -1,9 +1,11 @@
 import { Hono } from "hono";
 import { sql } from "drizzle-orm";
-import { beforeEach, describe, expect, it } from "vitest";
-import { CORE_MIGRATIONS, customThemes } from "@waitron/db";
+import * as menu from "@waitron/menu";
+import { beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
+import { CORE_MIGRATIONS, customThemes, mediaFonts } from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { isVenueThemeAnswer, type ThemeChoices } from "@waitron/ui-core/theme";
+import { customerMenuTestFont } from "./testing/customer-menu-font.js";
 import { mountThemesApi } from "./themes-api.js";
 import { WAITRON_THEME_ANSWER, forgetVenueTheme, venueThemeAnswer } from "./venue-theme.js";
 
@@ -50,6 +52,36 @@ describe("GET /api/theme", () => {
     const body = await res.json();
     expect(body).toEqual(venueThemeAnswer({ inUse: { id: row!.id, choices: LEMON }, logo: null }));
     expect(body).not.toEqual(WAITRON_THEME_ANSWER);
+  });
+
+  it("embeds only the active font without its file name and forgets it on reset", async () => {
+    const font = customerMenuTestFont();
+    const family = `font-${font.hash}`;
+    const { logo: _, ...plain } = LEMON;
+    void _;
+    const theme = { ...plain, text: { family } };
+    await suite.db.insert(mediaFonts).values(font);
+    await suite.db.insert(customThemes).values({ name: "Bar", nameKey: "bar", inUse: null, theme });
+    const read = async () =>
+      (await app().request("/api/theme")).json() as Promise<typeof WAITRON_THEME_ANSWER>;
+    expect(await read()).toEqual(WAITRON_THEME_ANSWER);
+    await suite.db.update(customThemes).set({ inUse: 1 });
+    const reads = vi.spyOn(menu, "readCustomerMenuFont");
+    onTestFinished(() => {
+      reads.mockRestore();
+    });
+    const active = await read();
+    expect(active.css.startsWith("@font-face")).toBe(true);
+    expect(active.css).toContain(`font-family:"${family}"`);
+    expect(active.css).toContain("font-display:swap");
+    expect(active.css).toContain("data:font/woff2;base64," + font.bytes.toString("base64"));
+    expect(active.css).not.toContain(font.name);
+    expect(await read()).toEqual(active);
+    expect(reads).toHaveBeenCalledOnce();
+    await suite.db.update(customThemes).set({ theme: plain });
+    const reset = await read();
+    expect(reset.hash).not.toBe(active.hash);
+    expect(reset.css).not.toContain("data:font");
   });
 
   it("the answer passes the browser's check, with and without a theme in use", async () => {

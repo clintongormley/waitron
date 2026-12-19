@@ -1,11 +1,11 @@
 import { createHash } from "node:crypto";
-import { customerMenuStyles, mediaFonts, type Transaction } from "@waitron/db";
+import { customThemes, customerMenuStyles, mediaFonts, type Transaction } from "@waitron/db";
 import {
   CUSTOMER_MENU_FONT_MAX_BYTES,
   isCustomerMenuFontFile,
   type CustomerMenuFontReference,
 } from "@waitron/shared";
-import { and, eq, inArray, notExists, or } from "drizzle-orm";
+import { and, eq, inArray, notExists, or, sql } from "drizzle-orm";
 
 export type PreparedCustomerMenuFont = CustomerMenuFontReference & { bytes: Uint8Array };
 
@@ -50,12 +50,18 @@ export async function saveCustomerMenuFont(
     .onConflictDoNothing({ target: mediaFonts.hash })
     .returning({ name: mediaFonts.name });
   if (created) return { hash: font.hash, name: created.name };
-  const stored = await tx
-    .select({ name: mediaFonts.name })
+  return { hash: font.hash, name: (await customerMenuFontNames(tx, [font.hash])).get(font.hash)! };
+}
+
+export async function customerMenuFontNames(tx: Transaction, hashes: string[]) {
+  const names = new Map<string, string>();
+  if (!hashes.length) return names;
+  const rows = await tx
+    .select({ hash: mediaFonts.hash, name: mediaFonts.name })
     .from(mediaFonts)
-    .where(eq(mediaFonts.hash, font.hash))
-    .get();
-  return { hash: font.hash, name: stored!.name };
+    .where(inArray(mediaFonts.hash, hashes));
+  for (const row of rows) names.set(row.hash, row.name);
+  return names;
 }
 
 export async function readCustomerMenuFont(db: Transaction, hash: string) {
@@ -76,6 +82,14 @@ export async function removeUnusedCustomerMenuFonts(
   await tx.delete(mediaFonts).where(
     and(
       inArray(mediaFonts.hash, hashes),
+      notExists(
+        tx
+          .select({ id: customThemes.id })
+          .from(customThemes)
+          .where(
+            sql`case when json_valid(${customThemes.theme}) then json_extract(${customThemes.theme}, '$.text.family') end = 'font-' || ${mediaFonts.hash}`,
+          ),
+      ),
       notExists(
         tx
           .select({ id: customerMenuStyles.id })

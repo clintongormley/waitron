@@ -36,3 +36,23 @@ SERIF_BOLD_SHEET.replaceSync(
     }),
   ),
 );
+
+export const UPLOADED_FAMILY =
+  "font-b8aefb40f77cf2f91c0b97b538c57da1e645c930b7bfbade4a6fb35fc7273888";
+
+export async function uploadedTheme() {
+  const url = new URL("./fonts/menu-noto-sans.woff2", import.meta.url);
+  const bytes = new Uint8Array(await (await fetch(url)).arrayBuffer());
+  const data = btoa(Array.from(bytes, (byte) => String.fromCharCode(byte)).join(""));
+  const face = `@font-face{font-family:"${UPLOADED_FAMILY}";src:url(data:font/woff2;base64,${data}) format("woff2");font-display:swap}`;
+  const css =
+    face +
+    themeSheet(
+      deriveTheme({ ...WAITRON_CHOICES, textScale: 130, text: { family: UPLOADED_FAMILY } }),
+    );
+  return { hash: "uploaded", css, logo: null };
+}
+
+export function currentTypeface() {
+  return getComputedStyle(document.documentElement).getPropertyValue("--wt-font-family").trim();
+}

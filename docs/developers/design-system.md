@@ -330,8 +330,8 @@ Text sizes are in `rem`, so they follow the browser's root text size. Shared fie
 dropdown searches use `--wt-text-control-font-size`; with a fine primary pointer the field
 stylesheet uses `--wt-field-text-font-size-fine` instead. Both honour larger inherited or venue
 text. A venue's theme can scale the four sizes together and set the typeface, each size and the
-three weights (`fontSizes` in `packages/ui-core/src/theme/tokens.ts`; typefaces named in `TYPEFACES`
-and turned into CSS only by `typefaceStack`, `packages/ui-core/src/theme/text.ts`); spacing, the
+three weights (`fontSizes` in `packages/ui-core/src/theme/tokens.ts`; built-in typefaces in `TYPEFACES`
+and uploaded families in `isUploadedTypeface`, both converted by `typefaceStack`, `packages/ui-core/src/theme/text.ts`); spacing, the
 tap minimum and every other token stay as they are, and the code typeface and Google's button type
 never change. Server pages that copy the rem tokens convert each back to pixels when rendering
 (`fixedFontValue`), and QR labels and recovery packs convert the default sizes back to pixels at
@@ -986,7 +986,7 @@ What each element sends, and what its code does not show at a glance:
   around it sends.
 - Dashboard `fontPicker` wraps `wt-file-input`. Pass the field name, label, error, disabled state and
   selected file. Set `hasFont` for a saved font even when there is no local file. The picker shares
-  the Customer menu upload and refusal wording. Its `onPick` callback receives the first file or
+  the Customer menu upload and refusal wording. In Appearance, show the stored filename in Typeface and keep the picker compact. Its `onPick` callback receives the first file or
   `undefined`. If you receive a file, pass it and your family naming function to `readFont`. It returns an error or the
   hash, base64 data and loaded face. Your editor decides whether the result still belongs to the draft.
 - `wt-file-input`: with `trigger`, pass the same disabled state to the slotted button. The caller

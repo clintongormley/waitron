@@ -97,6 +97,7 @@ describe("readThemeDocument", () => {
 
   it("accepts every allowed text choice", () => {
     const sent = [
+      { family: "font-" + "0a".repeat(32) },
       ...TYPEFACES.map((family) => ({ family })),
       ...[8, 40].map((size) => ({
         size: Object.fromEntries(TEXT_SIZE_KEYS.map((key) => [key, size])),
@@ -145,6 +146,9 @@ describe("readThemeDocument", () => {
     [{ family: "serif", colour: 1 }, "text", "unknown_key"],
     [{ family: "comic" }, "text.family", "bad_value"],
     [{ family: null }, "text.family", "bad_value"],
+    [{ family: "font-" + "a".repeat(63) }, "text.family", "bad_value"],
+    [{ family: "font-" + "A".repeat(64) }, "text.family", "bad_value"],
+    [{ family: "font-" + "a".repeat(64) + ", serif" }, "text.family", "bad_value"],
     [{ family: "Serif" }, "text.family", "bad_value"],
     [{ size: [] }, "text.size", "bad_value"],
     [{ size: null }, "text.size", "bad_value"],

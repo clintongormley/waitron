@@ -64,6 +64,10 @@ export const galicianAppearance = {
   "appearance.text.weight.bold": "Negriña",
   "appearance.text_too_small":
     "{name}: {size} px é menos de 12 px. Un texto tan pequeno adoita ser difícil de ler.",
+  "appearance.typeface.upload": "Subir tipo de letra",
+  "appearance.typeface.uploaded": "Tipo de letra subido",
+  "appearance.typeface.license":
+    "Comproba que a licenza do tipo de letra permite o uso en liña e a exportación da configuración. Mentres se use este tema, o tipo de letra chega a todas as pantallas, tamén a través do acceso remoto.",
   "appearance.typeface.system": "O do dispositivo",
   "appearance.typeface.serif": "Con remates",
   "appearance.text_px_label": "{name}, en píxeles",

@@ -93,6 +93,7 @@ export {
   prepareThemeSave,
   readPrintedThemeLogo,
   readThemeInUse,
+  savedThemeTypeface,
   renameCustomTheme,
   saveCustomTheme,
   setThemeInUse,

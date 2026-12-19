@@ -3585,14 +3585,20 @@ describe("custom themes in a configuration copy", () => {
   };
   const darkGreen = { ...lemon, brandColor: "#1e5b3a", background: "tinted" };
 
-  async function themedBundle(taxId: string, logo: "none" | "stored" | "redrawn" = "none") {
+  async function themedBundle(
+    taxId: string,
+    logo: "none" | "stored" | "redrawn" = "none",
+    font?: ReturnType<typeof customerMenuTestFont>,
+  ) {
     const source = await applyVenue(planVenue(venue(taxId), ALL_MODULES), {
       db: suite.db,
       modules: ALL_MODULES,
     });
+    if (font) await suite.db.insert(mediaFonts).values(font);
+    const green = font ? { ...darkGreen, text: { family: "font-" + font.hash } } : darkGreen;
     await suite.db.insert(customThemes).values([
       { name: "Lemon Bar", nameKey: "lemon bar", inUse: null, theme: lemon },
-      { name: "Green Room", nameKey: "green room", inUse: 1, theme: darkGreen },
+      { name: "Green Room", nameKey: "green room", inUse: 1, theme: green },
     ]);
     if (logo !== "none") {
       const photo = await samplePreparedImage({ width: 10 });
@@ -3691,6 +3697,31 @@ describe("custom themes in a configuration copy", () => {
       { name: "Lemon Bar", nameKey: "lemon bar", inUse: null, choices: lemon },
     ]);
     expect(imported.every((row) => !sourceIds.has(row.id))).toBe(true);
+  });
+
+  it("carries a theme-only font and refuses a missing file even without a logo", async () => {
+    const font = customerMenuTestFont();
+    const { transferred, versions } = await themedBundle("B13572480", "none", font);
+    await expect(
+      importInto(
+        "B97531880",
+        {
+          ...transferred,
+          tables: { ...transferred.tables, media_fonts: [] },
+        },
+        versions,
+      ),
+    ).rejects.toMatchObject({
+      code: "setup.request_invalid",
+      params: { field: "custom_themes.theme" },
+    });
+    await importInto("B97531880", transferred, versions);
+    expect(await targetSuite.db.select().from(mediaFonts)).toEqual([
+      { ...font, bytes: new Uint8Array(font.bytes) },
+    ]);
+    expect(
+      (await targetSuite.db.select().from(customThemes)).find((row) => row.inUse)?.theme,
+    ).toMatchObject({ text: { family: "font-" + font.hash } });
   });
 
   it("refuses a copy with two themes in use without keeping venue rows", async () => {

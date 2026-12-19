@@ -4960,6 +4960,10 @@ export const en = {
   "appearance.text.weight.bold": "Bold weight",
   "appearance.text_too_small":
     "{name}: {size} px is smaller than 12 px; text that small is often hard to read.",
+  "appearance.typeface.upload": "Upload a font",
+  "appearance.typeface.uploaded": "Uploaded font",
+  "appearance.typeface.license":
+    "Check that your font licence allows online use and configuration export. While this theme is in use, its font reaches every screen, including through remote access.",
   "appearance.typeface.system": "The device's own",
   "appearance.typeface.serif": "Serif",
   "appearance.text_px_label": "{name}, in pixels",
@@ -10458,6 +10462,10 @@ export const es: Record<StringKey, string> = {
   "appearance.text.weight.bold": "Grosor de negrita",
   "appearance.text_too_small":
     "{name}: {size} px es menor que 12 px; un texto tan pequeño suele leerse mal.",
+  "appearance.typeface.upload": "Subir fuente",
+  "appearance.typeface.uploaded": "Fuente subida",
+  "appearance.typeface.license":
+    "Comprueba que la licencia de la fuente permite usarla en línea y exportarla con la configuración. Mientras este tema esté en uso, su fuente llega a todas las pantallas, también a través del acceso remoto.",
   "appearance.typeface.system": "El del dispositivo",
   "appearance.typeface.serif": "Con serifa",
   "appearance.text_px_label": "{name}, en píxeles",

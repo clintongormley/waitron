@@ -1,3 +1,11 @@
+import { bodyLimit } from "hono/body-limit";
+import {
+  customerMenuFontNames,
+  readCustomerMenuFont,
+  prepareCustomerMenuFont,
+  saveCustomerMenuFont,
+  removeUnusedCustomerMenuFonts,
+} from "@waitron/menu";
 import type { Hono } from "hono";
 import type { ContentfulStatusCode } from "hono/utils/http-status";
 import {
@@ -16,6 +24,7 @@ import {
   prepareThemeSave,
   renameCustomTheme,
   saveCustomTheme,
+  savedThemeTypeface,
   setThemeInUse,
   type ReceiptLogoRasters,
   type StoredLogoRaster,
@@ -31,7 +40,12 @@ import {
 import { readCurrentImageMetadata } from "@waitron/media";
 import { safeWidthDots, type MonoRaster } from "@waitron/printing";
 import { AppError, diskFullIn, MEDIA_FILENAME } from "@waitron/shared";
-import { deriveThemeFrom, type ThemeChoices, type ThemeWarning } from "@waitron/ui-core/theme";
+import {
+  deriveThemeFrom,
+  isUploadedTypeface,
+  type ThemeChoices,
+  type ThemeWarning,
+} from "@waitron/ui-core/theme";
 import type { Logger } from "./logger.js";
 import {
   countBlackDots,
@@ -57,7 +71,34 @@ const STATUS: Record<string, ContentfulStatusCode> = {
 
 const run = createErrorBoundary(STATUS, "themes.failed");
 
+type NamedTheme = StoredTheme & { readonly fontName?: string };
+
+async function withFontNames(
+  tx: Transaction,
+  themes: readonly StoredTheme[],
+): Promise<NamedTheme[]> {
+  const families = themes.map((theme) => theme.choices?.text.family);
+  const names = await customerMenuFontNames(
+    tx,
+    families.filter(isUploadedTypeface).map((family) => family.slice(5)),
+  );
+  return themes.map((theme, index) => {
+    const fontName = names.get(families[index]?.slice(5) ?? "");
+    return fontName ? { ...theme, fontName } : theme;
+  });
+}
+
+async function namedTheme(tx: Transaction, stored: StoredTheme) {
+  return (await withFontNames(tx, [stored]))[0]!;
+}
+
+async function namedThemes(tx: Transaction) {
+  const list = await listCustomThemes(tx);
+  return { ...list, themes: await withFontNames(tx, list.themes) };
+}
+
 export interface ThemeAnswer {
+  readonly fontName?: string;
   readonly id: string;
   readonly name: string;
   readonly updatedAt: string;
@@ -68,13 +109,13 @@ export interface ThemeAnswer {
 }
 
 /** Takes no transaction: colours are worked out after the request's transaction, which holds the write lock. */
-export function themeAnswerOf(stored: StoredTheme): ThemeAnswer {
+export function themeAnswerOf(stored: NamedTheme): ThemeAnswer {
   const { id, name, updatedAt, choices } = stored;
   if (choices === null) {
     return { id, name, updatedAt, choices, light: null, dark: null, warnings: [] };
   }
   const { light, dark, warnings } = deriveThemeFrom(SERVER_THEME_DEFAULTS, choices);
-  return { id, name, updatedAt, choices, light, dark, warnings };
+  return { ...stored, light, dark, warnings };
 }
 
 export interface ThemeLogoPrint {
@@ -121,6 +162,43 @@ function namesLogo(theme: Record<string, unknown>): boolean {
   return theme.logo !== null && theme.logo !== undefined;
 }
 
+const themeBodyLimit = bodyLimit({
+  maxSize: 768 * 1024,
+  onError: (c) =>
+    c.json({ error: { code: "management.request_invalid", params: { field: "body" } } }, 413),
+});
+
+async function withThemeFont<T>(
+  tx: Transaction,
+  managementSessionId: string,
+  id: string | null,
+  body: Record<string, unknown>,
+  write: () => Promise<T>,
+): Promise<T> {
+  const text = isPlainObject(body.theme) ? body.theme.text : undefined;
+  const family = isPlainObject(text) ? text.family : undefined;
+  const hash = isUploadedTypeface(family) ? family.slice(5) : null;
+  if (!id && !hash && body.fontFile === undefined) return write();
+  await authorizeManager(tx, { managementSessionId, permission: "venue.configure", touch: false });
+  const refuse = (): never => {
+    throw new AppError("management.request_invalid", { field: "fontFile" });
+  };
+  const existing =
+    id || (hash && body.fontFile === undefined) ? (await listCustomThemes(tx)).themes : [];
+  const previous = existing.find((theme) => theme.id === id)?.choices?.text.family;
+  if (body.fontFile !== undefined) {
+    const font = prepareCustomerMenuFont(body.fontFile, refuse);
+    if (!font || font.hash !== hash) return refuse();
+    await saveCustomerMenuFont(tx, font);
+  } else if (hash && !existing.some((theme) => theme.choices?.text.family === family)) {
+    return refuse();
+  }
+  const result = await write();
+  if (isUploadedTypeface(previous) && previous !== family)
+    await removeUnusedCustomerMenuFonts(tx, [previous.slice(5)]);
+  return result;
+}
+
 async function saveWithLogo<T>(
   db: Database,
   prepare: (
@@ -163,8 +241,7 @@ export function mountThemesApi(app: Hono, deps: { db: Database }, log: Logger): 
     return known;
   };
 
-  // Deliberately unauthenticated: the answer is the theme in use's stylesheet, its hash and its
-  // logo's public rendition addresses, and carries no secrets.
+  // The active font is public with the stylesheet so it can be used before sign-in.
   app.get("/api/theme", (c) =>
     run(c, log, async () => {
       const source = await deps.db.withWriteLock(() => readVenueThemeSource(deps.db));
@@ -175,11 +252,11 @@ export function mountThemesApi(app: Hono, deps: { db: Database }, log: Logger): 
   app.get("/management-api/themes", (c) =>
     run(c, log, async () => {
       const managementSessionId = requireManagementSession(c);
-      let list: Awaited<ReturnType<typeof listCustomThemes>>;
+      let list: Awaited<ReturnType<typeof namedThemes>>;
       try {
         list = await withTransaction(deps.db, async (tx) => {
           await authorizeManager(tx, { managementSessionId, permission: "venue.view" });
-          return listCustomThemes(tx);
+          return namedThemes(tx);
         });
       } catch (error) {
         if (!diskFullIn(error)) throw error;
@@ -189,10 +266,30 @@ export function mountThemesApi(app: Hono, deps: { db: Database }, log: Logger): 
             permission: "venue.view",
             touch: false,
           });
-          return listCustomThemes(deps.db);
+          return namedThemes(deps.db);
         });
       }
       return c.json({ themes: list.themes.map(themeAnswerOf), inUse: list.inUse }, 200);
+    }),
+  );
+
+  app.get("/management-api/themes/:id/fonts/:file", (c) =>
+    run(c, log, async () => {
+      c.header("cache-control", "no-store");
+      const managementSessionId = requireManagementSession(c);
+      const bytes = await deps.db.withWriteLock(async () => {
+        await authorizeManager(deps.db, {
+          managementSessionId,
+          permission: "venue.configure",
+          touch: false,
+        });
+        const family = await savedThemeTypeface(deps.db, c.req.param("id"));
+        if (!isUploadedTypeface(family) || c.req.param("file") !== family.slice(5) + ".woff2")
+          return;
+        return readCustomerMenuFont(deps.db, family.slice(5));
+      });
+      if (!bytes) return c.notFound();
+      return c.body(new Uint8Array(bytes), 200, { "content-type": "font/woff2" });
     }),
   );
 
@@ -236,7 +333,7 @@ export function mountThemesApi(app: Hono, deps: { db: Database }, log: Logger): 
     }),
   );
 
-  app.post("/management-api/themes", (c) =>
+  app.post("/management-api/themes", themeBodyLimit, (c) =>
     run(c, log, async () => {
       const managementSessionId = requireManagementSession(c);
       const body = await readBody(c);
@@ -246,35 +343,49 @@ export function mountThemesApi(app: Hono, deps: { db: Database }, log: Logger): 
         throw new AppError("management.request_invalid", { field: "inUse" });
       }
       const inUse = body.inUse === true;
+      const write = (tx: Transaction, printedLogo?: ReceiptLogoRasters) =>
+        withThemeFont(tx, managementSessionId, null, body, () =>
+          createCustomTheme(tx, {
+            managementSessionId,
+            name,
+            theme,
+            inUse,
+            ...(printedLogo && { printedLogo }),
+          }).then((theme) => namedTheme(tx, theme)),
+        );
       const stored = namesLogo(theme)
         ? await saveWithLogo(
             deps.db,
             (tx) => prepareThemeSave(tx, { managementSessionId, id: null, name, theme }),
-            (tx, printedLogo) =>
-              createCustomTheme(tx, { managementSessionId, name, theme, inUse, printedLogo }),
+            write,
           )
-        : await withTransaction(deps.db, (tx) =>
-            createCustomTheme(tx, { managementSessionId, name, theme, inUse }),
-          );
+        : await withTransaction(deps.db, write);
       return c.json(themeAnswerOf(stored), 201);
     }),
   );
 
-  app.put("/management-api/themes/:id", (c) =>
+  app.put("/management-api/themes/:id", themeBodyLimit, (c) =>
     run(c, log, async () => {
       const managementSessionId = requireManagementSession(c);
-      const theme = requireTheme(await readBody(c));
+      const body = await readBody(c);
+      const theme = requireTheme(body);
       const id = c.req.param("id");
+      const write = (tx: Transaction, printedLogo?: ReceiptLogoRasters) =>
+        withThemeFont(tx, managementSessionId, id, body, () =>
+          saveCustomTheme(tx, {
+            managementSessionId,
+            id,
+            theme,
+            ...(printedLogo && { printedLogo }),
+          }).then((theme) => namedTheme(tx, theme)),
+        );
       const stored = namesLogo(theme)
         ? await saveWithLogo(
             deps.db,
             (tx) => prepareThemeSave(tx, { managementSessionId, id, theme }),
-            (tx, printedLogo) =>
-              saveCustomTheme(tx, { managementSessionId, id, theme, printedLogo }),
+            write,
           )
-        : await withTransaction(deps.db, (tx) =>
-            saveCustomTheme(tx, { managementSessionId, id, theme }),
-          );
+        : await withTransaction(deps.db, write);
       return c.json(themeAnswerOf(stored), 200);
     }),
   );
@@ -285,7 +396,9 @@ export function mountThemesApi(app: Hono, deps: { db: Database }, log: Logger): 
       const name = requireString((await readBody(c)).name, "name");
       const id = c.req.param("id");
       const stored = await withTransaction(deps.db, (tx) =>
-        renameCustomTheme(tx, { managementSessionId, id, name }),
+        renameCustomTheme(tx, { managementSessionId, id, name }).then((theme) =>
+          namedTheme(tx, theme),
+        ),
       );
       return c.json(themeAnswerOf(stored), 200);
     }),
@@ -296,7 +409,9 @@ export function mountThemesApi(app: Hono, deps: { db: Database }, log: Logger): 
       const managementSessionId = requireManagementSession(c);
       const id = c.req.param("id");
       const answer = await withTransaction(deps.db, (tx) =>
-        deleteCustomTheme(tx, { managementSessionId, id }),
+        withThemeFont(tx, managementSessionId, id, {}, () =>
+          deleteCustomTheme(tx, { managementSessionId, id }),
+        ),
       );
       return c.json(answer, 200);
     }),

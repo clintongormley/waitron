@@ -4,7 +4,11 @@ import { fontSizes, type TextScale } from "./tokens.js";
 
 export const TYPEFACES = ["system", "serif"] as const;
 
-export type Typeface = (typeof TYPEFACES)[number];
+export type Typeface = (typeof TYPEFACES)[number] | `font-${string}`;
+
+export function isUploadedTypeface(value: unknown): value is `font-${string}` {
+  return typeof value === "string" && /^font-[0-9a-f]{64}$/.test(value);
+}
 
 export const TEXT_SIZE_KEYS = ["sm", "md", "lg", "xl"] as const;
 
@@ -71,8 +75,8 @@ export function typefaceStack(family: Typeface, defaults: WaitronDefaults): stri
     case "serif":
       return 'ui-serif, Georgia, "Times New Roman", serif';
     default: {
-      const unknown: never = family;
-      throw new RangeError(`not a typeface: ${String(unknown)}`);
+      if (isUploadedTypeface(family)) return `"${family}", ${typefaceStack("system", defaults)}`;
+      throw new RangeError(`not a typeface: ${String(family)}`);
     }
   }
 }

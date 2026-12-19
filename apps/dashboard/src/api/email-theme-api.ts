@@ -98,7 +98,10 @@ export type SmtpTestCode = (typeof SMTP_TEST_CODES)[number];
 
 export type EmailSettingsTestResult = { accepted: true } | { accepted: false; code: SmtpTestCode };
 
+export type ThemeFontFile = { name: string; base64: string };
+
 export interface ThemeView {
+  readonly fontName?: string;
   readonly id: string;
   readonly name: string;
   readonly updatedAt: string;
@@ -186,10 +189,15 @@ export class EmailThemeApi extends TranslationsApi {
   listThemes(): Promise<ThemeList> {
     return this.#request<ThemeList>("/management-api/themes", "GET");
   }
-  saveTheme(id: string, theme: ThemeChoices): Promise<ThemeView> {
-    return this.#request<ThemeView>(`/management-api/themes/${id}`, "PUT", { theme });
+  saveTheme(id: string, theme: ThemeChoices, fontFile?: ThemeFontFile): Promise<ThemeView> {
+    return this.#request<ThemeView>(`/management-api/themes/${id}`, "PUT", { theme, fontFile });
   }
-  createTheme(input: { name: string; theme: ThemeChoices; inUse: boolean }): Promise<ThemeView> {
+  createTheme(input: {
+    name: string;
+    theme: ThemeChoices;
+    inUse: boolean;
+    fontFile?: ThemeFontFile;
+  }): Promise<ThemeView> {
     return this.#request<ThemeView>("/management-api/themes", "POST", input);
   }
   renameTheme(id: string, name: string): Promise<ThemeView> {

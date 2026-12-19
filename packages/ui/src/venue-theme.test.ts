@@ -12,6 +12,9 @@ import {
   subscribeVenueTheme,
 } from "./venue-theme.js";
 import {
+  uploadedTheme,
+  UPLOADED_FAMILY,
+  currentTypeface,
   FIXTURE_ANSWER as GREEN,
   FIXTURE_DARK_BG as GREEN_DARK_BG,
   FIXTURE_LIGHT_BG as GREEN_LIGHT_BG,
@@ -88,6 +91,33 @@ describe("startVenueTheme", () => {
     expect([GREEN_LIGHT_BG, GREEN_DARK_BG, WAITRON_LIGHT_BG, WAITRON_DARK_BG]).toEqual(
       Array(4).fill(expect.stringMatching(/^#[0-9a-f]{6}$/)),
     );
+  });
+
+  it("loads the saved face on an offline restart and drops it when the theme changes", async () => {
+    startVenueTheme(document.documentElement, { fetchImpl: never });
+    applyVenueTheme(await uploadedTheme());
+    const saved = localStorage.getItem(KEY)!;
+    localStorage.removeItem(KEY);
+    startVenueTheme(document.documentElement, { fetchImpl: never });
+    expect(currentTypeface()).not.toContain(UPLOADED_FAMILY);
+    localStorage.setItem(KEY, saved);
+    startVenueTheme(document.documentElement, {
+      fetchImpl: async () => {
+        throw new TypeError("offline");
+      },
+    });
+    await macrotask();
+    expect(currentTypeface()).toContain(UPLOADED_FAMILY);
+    const font = `16px "${UPLOADED_FAMILY}"`;
+    expect(await document.fonts.load(font)).toHaveLength(1);
+    applyVenueTheme(GREEN);
+    expect(currentTypeface()).not.toContain(UPLOADED_FAMILY);
+    expect(await document.fonts.load(font)).toHaveLength(0);
+    vi.spyOn(Storage.prototype, "getItem").mockImplementation(() => {
+      throw new Error("disabled");
+    });
+    startVenueTheme(document.documentElement, { fetchImpl: never });
+    expect(currentTypeface()).not.toBe("");
   });
 
   it("the stored copy paints before the fetch answers", () => {
