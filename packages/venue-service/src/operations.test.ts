@@ -433,12 +433,12 @@ describe("new department service periods", () => {
     });
     await scoped((tx) => saveVenueFields(tx, { staffLanguage: "ca-ES-valencia" }, null));
     const department = await scoped((tx) =>
-      createDepartment(tx, { name: "Terrassa", orderStart: "counter" }),
+      createDepartment(tx, { name: "Terrace", orderStart: "counter" }),
     );
     const periods = await db.execute(
       sql`select name, menu_id from menu_periods where department_id = ${department.id}`,
     );
-    expect(periods.rows).toEqual([{ name: "Obert", menu_id: menu.id }]);
+    expect(periods.rows).toEqual([{ name: STARTER_PERIOD_NAMES.Open.ca, menu_id: menu.id }]);
   });
 
   it("places the venue's menu in Open on weekdays", async () => {

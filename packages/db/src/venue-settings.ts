@@ -100,7 +100,6 @@ export interface VenueSettings {
   city: string | null;
   province: string | null;
   bankAccount: BankAccount | null;
-  /** The working language chosen at setup; names Waitron creates later use it. */
   staffLanguage: StarterStaffLanguage | null;
 }
 

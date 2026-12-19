@@ -42,6 +42,7 @@
     "@waitron/node-db": "workspace:*",
     "@waitron/shared": "workspace:*",
     "@waitron/store": "workspace:*",
+    "@waitron/venue-service": "workspace:*",
     "drizzle-orm": "^0.45.4"
   },
   "devDependencies": {
@@ -49,7 +50,6 @@
     "@vitest/coverage-v8": "^4.1.12",
     "@waitron/menu": "workspace:*",
     "@waitron/fiscal-verifactu": "workspace:*",
-    "@waitron/venue-service": "workspace:*",
     "@waitron/verifactu": "^0.3.0",
     "esbuild": "^0.28.2",
     "typescript": "^7.0.0",

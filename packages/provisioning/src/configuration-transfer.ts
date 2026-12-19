@@ -7,17 +7,14 @@ import {
   importAccessRoleMembership,
 } from "@waitron/identity";
 import { createStarterStaffRole } from "@waitron/staffing";
+import { readStarterStaffLanguage } from "@waitron/venue-service";
 import {
   exportSettingsDocuments,
   checkImportedSettings,
   importSettingsDocuments,
   type TransferredSettings,
 } from "./settings-transfer.js";
-import {
-  requireCountryTimeZone,
-  resolveInstalledStarterLanguages,
-  starterName,
-} from "@waitron/country-packs";
+import { requireCountryTimeZone, starterName } from "@waitron/country-packs";
 import { STARTER_JOB_ROLE_NAMES } from "./starter-content.js";
 import { randomUUID } from "node:crypto";
 import { and, eq, inArray, isNull, notInArray, sql } from "drizzle-orm";
@@ -40,7 +37,6 @@ import {
   staffRoles,
   readVenue,
   readVenueSettings,
-  readVenueStaffLanguage,
   saveVenueFields,
   isPreparationSource,
   type PreparationSource,
@@ -1007,16 +1003,7 @@ export async function importConfigurationTables(
     if (administratorRoles.length === 0 && administrators.length > 0) {
       const name =
         starterRole?.name ??
-        starterName(
-          STARTER_JOB_ROLE_NAMES,
-          "Team",
-          (await readVenueStaffLanguage(tx)) ??
-            resolveInstalledStarterLanguages({
-              country: bundle.venue.country,
-              area: bundle.venue.province,
-              receiptLocale: bundle.venue.invoiceLocales[0],
-            }).staffLanguage,
-        );
+        starterName(STARTER_JOB_ROLE_NAMES, "Team", await readStarterStaffLanguage(tx));
       const id = await createStarterStaffRole(tx, name);
       administratorRoles.push(id);
       roleNames.set(id, name);
