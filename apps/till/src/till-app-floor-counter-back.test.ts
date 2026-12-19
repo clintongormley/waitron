@@ -689,7 +689,17 @@ it.each(["house", "Back"])(
     const parkOrder = vi.fn().mockResolvedValue({ orderNumber: 5 });
     const placeOrder = vi.fn();
     const payment = vi.fn();
-    const api = { parkOrder, placeOrder, takeBillPayment: payment, pay: payment };
+    const device = deviceZonesFixture(undefined, ["z1"]);
+    const zones = device.zones.map((zone) =>
+      zone.id === "zone-counter" ? { ...zone, name: "Downstairs bar" } : zone,
+    );
+    const api = {
+      getDeviceZones: vi.fn().mockResolvedValue({ ...device, zones }),
+      parkOrder,
+      placeOrder,
+      takeBillPayment: payment,
+      pay: payment,
+    };
     const { el } = await onPhone("counter", 390, 844, api);
     const here = await settled();
     await startCounterBasket(el);
@@ -713,11 +723,10 @@ it.each(["house", "Back"])(
         lines: [expect.objectContaining({ quantity: "2" })],
       }),
     );
-    expect(screen.zoneName).toBeTruthy();
     const toast = el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-toast"]>(
       "wt-toast[data-submitted-toast]",
     )!;
-    expect(toast.message).toBe(`Parked as No. 5 at ${screen.zoneName}`);
+    expect(toast.message).toBe("Parked as No. 5 at Downstairs bar");
     expect(toast.open).toBe(true);
     expect(parkOrder.mock.calls[0]![0].label).toBeUndefined();
     expect(placeOrder).not.toHaveBeenCalled();

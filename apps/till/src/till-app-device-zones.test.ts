@@ -796,6 +796,11 @@ it("choosing a Counter zone from wide Floor opens Counter once and closes its ch
     await vi.waitFor(() => expect(counter(el)?.selectedServiceZoneId).toBe("shop"));
     expect(api.listZoneOffers).toHaveBeenCalledExactlyOnceWith("shop");
     expect(menuOpen(menu)).toBe(false);
+    await page.getByRole("button", { name: "New order", exact: true }).click();
+    await vi.waitFor(() =>
+      expect(counter(el)?.shadowRoot?.querySelector("till-menu-browser")).toBeTruthy(),
+    );
+    expect(counter(el)?.selectedServiceZoneId).toBe("shop");
   } finally {
     await resetPage();
   }
@@ -1125,7 +1130,11 @@ it("starts New order from Floor with the sole selected counter's menu open", asy
     await vi.waitFor(() => expect(counter(el)?.selectedServiceZoneId).toBe("shop"));
     expect(api.listZoneOffers).toHaveBeenCalledWith("shop");
     await expect
-      .poll(() => counter(el)?.shadowRoot?.querySelector("[data-menu-sheet]"))
+      .poll(() =>
+        counter(el)
+          ?.shadowRoot?.querySelector("[data-menu-sheet]:not([hidden])")
+          ?.checkVisibility(),
+      )
       .toBeTruthy();
   } finally {
     await resetPage();

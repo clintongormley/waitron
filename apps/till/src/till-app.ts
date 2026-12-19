@@ -3169,6 +3169,7 @@ export class TillApp extends LitElement {
     );
   }
 
+  /** Menu with no open order. Several counters still use the zone chooser. */
   startNewOrder(): void {
     const ids = this.#deviceNavigation()?.counterZoneIds;
     if (ids?.length === 1)
@@ -3235,7 +3236,7 @@ export class TillApp extends LitElement {
       if (order === "new") {
         await this.updateComplete;
         if (session === this.#operatorSession && request === this.#counterOfferRequest)
-          this.renderRoot.querySelector("till-counter-screen")?.openBasket(true);
+          this.renderRoot.querySelector("till-counter-screen")?.openBasket("menu");
       } else if (order && this.activeTabKey === "counter") void this.#loading.openFromFloor(order);
     } catch (error) {
       if (current()) this.errorKey = zoneLoadError(error);
