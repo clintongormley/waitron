@@ -318,6 +318,8 @@ export async function seedSales(
         grossLines.map((line) => ({
           workingOrderId,
           lineNo: line.lineNo,
+          productId: line.productId,
+          classification: line.classification,
           name: line.name,
           descriptions: line.descriptions,
           quantity: stringToThousandths(line.quantity),

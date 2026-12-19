@@ -12,6 +12,7 @@ import {
   saleLines,
   sales,
   withTransaction,
+  workingOrderLines,
   workingOrders,
 } from "@waitron/db";
 import { previewCorrectionAmounts } from "@waitron/core";
@@ -120,8 +121,7 @@ async function insertProductRows(categoryName: string, listed: readonly SeedSale
     .returning({ id: categories.id });
   await suite.db
     .insert(products)
-    .values(listed.map(({ id, name }) => ({ id, name, unitPrice: 100, categoryId: category!.id })))
-    .onConflictDoNothing();
+    .values(listed.map(({ id, name }) => ({ id, name, unitPrice: 100, categoryId: category!.id })));
   return category!.id;
 }
 
@@ -522,6 +522,32 @@ describe("seedSales", () => {
     }
     const leaves = new Set(lines.map((line) => line.classification?.reporting.at(-1)?.id));
     expect(leaves).toEqual(new Set([mains, deli]));
+  });
+
+  it("gives each bill line the same product and category as its sale line", async () => {
+    await seedWithCategories();
+    const pairs = await suite.db
+      .select({
+        saleProductId: saleLines.productId,
+        saleClassification: saleLines.classification,
+        billProductId: workingOrderLines.productId,
+        billClassification: workingOrderLines.classification,
+      })
+      .from(saleLines)
+      .innerJoin(sales, eq(sales.id, saleLines.saleId))
+      .innerJoin(
+        workingOrderLines,
+        sql`${workingOrderLines.workingOrderId} = ${sales.workingOrderId} and ${workingOrderLines.lineNo} = ${saleLines.lineNo}`,
+      );
+    const [{ saleLineCount }] = await suite.db
+      .select({ saleLineCount: sql<number>`count(*)` })
+      .from(saleLines);
+    expect(pairs.length).toBeGreaterThan(0);
+    expect(pairs).toHaveLength(saleLineCount!);
+    for (const pair of pairs) {
+      expect(pair.billProductId).toBe(pair.saleProductId);
+      expect(pair.billClassification).toEqual(pair.saleClassification);
+    }
   });
 
   it("shows seeded sales under their categories in the category report, none as Not recorded", async () => {
