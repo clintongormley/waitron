@@ -2851,6 +2851,9 @@ describe("the Edit dialog", () => {
   });
 
   it("retries reader choices without losing an edited name", async () => {
+    const viewport = [window.innerWidth, window.innerHeight] as const;
+    onTestFinished(() => page.viewport(...viewport));
+    await page.viewport(1280, 900);
     const api = editApi();
     vi.mocked(api.listReaders).mockRejectedValueOnce({ code: "server.internal" });
     const el = await openEdit(api);
@@ -2860,6 +2863,11 @@ describe("the Edit dialog", () => {
     expect(
       field(el, "edit-name").getBoundingClientRect().top - panel.getBoundingClientRect().bottom,
     ).toBeGreaterThan(0);
+    expect(panel.getBoundingClientRect().right).toBeCloseTo(
+      field(el, "edit-name").shadowRoot!.querySelector("[part=field]")!.getBoundingClientRect()
+        .right,
+      0,
+    );
     expect(modal.textContent).toContain(t("payments.readers_load_failed"));
     await userEvent.click(modal.querySelector<HTMLElement>("[data-first-read-retry]")!);
     await vi.waitFor(() => expect(field(el, "edit-reader").disabled).toBe(false));
@@ -4561,7 +4569,7 @@ describe("add a device", () => {
   });
 
   it("shows loading shapes instead of an empty address while Add waits", async () => {
-    const api = stubApi();
+    const api = stubApi({ joinRequests: vi.fn().mockResolvedValue([]) });
     const { el } = await mountWidget<DevicesScreen>("dashboard-devices-screen", {
       api,
       qrFor: fakeQr(),
@@ -4573,6 +4581,10 @@ describe("add a device", () => {
       expect(q(el, "[data-test=add-device-modal] wt-placeholder")).not.toBeNull(),
     );
     expect(q(el, "[data-test=device-address]")).toBeNull();
+    expect.soft(q(el, "[data-test=waiting-empty]")).toBeNull();
+    const shape = q(el, "[data-test=add-device-modal] wt-placeholder")!.getBoundingClientRect();
+    expect(shape.width).toBeGreaterThan(0);
+    expect.soft(shape.height).toBe(shape.width);
   });
 
   it("retries the address without taking a second pairing hold", async () => {
@@ -4591,6 +4603,7 @@ describe("add a device", () => {
       ).not.toBeNull(),
     );
     expect(q(el, "[data-test=device-address]")).toBeNull();
+    expect(d(el, "[data-test=waiting-row-r1]")).not.toBeNull();
     modal().querySelector<HTMLElement>("[data-first-read-retry]")!.focus();
     await userEvent.keyboard("{Enter}");
     await vi.waitFor(() =>

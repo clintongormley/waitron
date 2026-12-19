@@ -61,6 +61,7 @@ export const devicesScreenStyles = css`
     font-size: var(--wt-font-size-md);
     font-weight: var(--wt-font-weight-bold);
   }
+  .edit-fields > [data-first-read-failed],
   .edit-section > .hint,
   .approved-profiles > .hint {
     max-inline-size: var(--wt-form-max-width);

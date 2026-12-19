@@ -90,6 +90,16 @@ export const devicePairingStyles = [
       max-width: 100%;
       height: auto;
     }
+    wt-placeholder.qr {
+      aspect-ratio: 1;
+    }
+    .pair-directions wt-placeholder {
+      block-size: 1em;
+    }
+    .pair-directions wt-placeholder + wt-placeholder {
+      margin-block-start: var(--wt-space-3);
+      inline-size: 70%;
+    }
     .pair-directions strong {
       overflow-wrap: anywhere;
       color: var(--wt-color-text);
@@ -314,6 +324,20 @@ export function renderPairConfirmation({
       >
     </wt-form-actions>
   </wt-modal>`;
+}
+
+export function renderPairInstructionsLoading(view: FirstReadView) {
+  if (view === "quiet") return nothing;
+  return html`
+    <div class="pair-instructions">
+      <wt-placeholder class="qr"></wt-placeholder>
+      <div class="pair-directions">
+        <wt-placeholder></wt-placeholder>
+        <wt-placeholder></wt-placeholder>
+      </div>
+    </div>
+    ${firstReadNotice(view, readStateCopy(currentLocale()), undefined, true)}
+  `;
 }
 
 export function renderPairInstructions(address: string, qr: string, held: boolean) {

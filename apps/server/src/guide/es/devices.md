@@ -6,7 +6,7 @@ En el panel, abre **Hardware → Dispositivos** y elige **Añadir un dispositivo
 escanea el código QR o abre la dirección en su navegador. Ponle un nombre y pulsa
 **Solicitar emparejamiento**.
 
-Si no se carga la dirección, pulsa **Reintentar** sin reiniciar el emparejamiento.
+Si no se pudo cargar el estado de emparejamiento, pulsa **Reintentar**.
 
 En **Solicitudes de emparejamiento**, pulsa **Emparejar** en la tarjeta con el nombre del
 dispositivo. Pulsa el número que muestra, elige su perfil y pulsa **Emparejar**.

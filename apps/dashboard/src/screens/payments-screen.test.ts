@@ -1074,7 +1074,7 @@ describe("reader discovery and status", () => {
     expect(api.adoptReader).toHaveBeenCalledTimes(1);
     expect(q(el, "[data-test=reader-discovery]")).toBeNull();
     expect(qCell(el, "[data-first-read-failed] [role=alert]")?.textContent).toContain(
-      "Couldn't load your card readers.",
+      "Card readers could not be loaded.",
     );
   });
 
@@ -1862,19 +1862,19 @@ describe("payments-screen remaining edges", () => {
 describe("the card readers' load failure", () => {
   const UNKNOWN_EN = readFailureText(
     "server.internal",
-    "Couldn't load your card readers.",
+    "Card readers could not be loaded.",
     codeMessage("server.internal", "en"),
   );
   it.each([
     [
       "en-GB",
       "authorization.not_permitted",
-      "Couldn't load your card readers. You don't have permission to do that.",
+      "Card readers could not be loaded. You don't have permission to do that.",
     ],
     [
       "es-ES",
       "authorization.not_permitted",
-      "No se han podido cargar tus lectores de tarjetas. No tienes permiso para hacer eso.",
+      "No se pudieron cargar los lectores de tarjetas. No tienes permiso para hacer eso.",
     ],
     ["en-GB", "connection.failed", "Can't reach the box."],
     ["en-GB", "connection.timed_out", "Can't reach the box."],
@@ -3195,7 +3195,7 @@ describe("the readers list while it loads and when it cannot load", () => {
     ["connection.timed_out", "Can't reach the box."],
     [
       "authorization.not_permitted",
-      "Couldn't load your card readers. You don't have permission to do that.",
+      "Card readers could not be loaded. You don't have permission to do that.",
     ],
   ])("names a failed list in its own notice, with no page alert (%s)", async (code, words) => {
     const { el } = await mount(stubApi({ listReaders: vi.fn().mockRejectedValue({ code }) }));

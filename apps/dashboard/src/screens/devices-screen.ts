@@ -52,6 +52,7 @@ import {
   devicePairingStyles,
   deviceProfileKindLabel,
   renderPairInstructions,
+  renderPairInstructionsLoading,
   renderPairConfirmation,
   renderPairMatch,
   renderPairNumbers,
@@ -1839,7 +1840,7 @@ export class DevicesScreen extends LitElement {
   #renderWaiting(): TemplateResult | typeof nothing {
     if (this.added !== null) return nothing;
     if (this.pendingJoins.length === 0)
-      return this.holdStatus === "lapsed" || this.holdStatus === "failed"
+      return !this.deviceAddress || this.holdStatus === "lapsed" || this.holdStatus === "failed"
         ? nothing
         : html`<p class="waiting" data-test="waiting-empty">
             <wt-spinner></wt-spinner
@@ -1968,7 +1969,7 @@ export class DevicesScreen extends LitElement {
           ? renderPairInstructions(this.deviceAddress, this.qr, this.holdStatus === "held")
           : failure
             ? nothing
-            : this.#addressRead.render()
+            : renderPairInstructionsLoading(this.#addressRead.view)
       }
       ${holdNotice(this.holdStatus, () => void this.#hold.start())}
       ${
