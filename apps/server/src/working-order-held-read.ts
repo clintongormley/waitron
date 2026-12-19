@@ -60,6 +60,7 @@ import { heldTotalCents, readPendingOff } from "./bill-discounts-off-sql.js";
 
 /** One row of the held-orders list the counter shows to retrieve a parked order. */
 export interface HeldOrderSummary {
+  unplaced?: true;
   items: OrderPreviewItem[];
   id: string;
   orderNumber: number;
@@ -225,6 +226,7 @@ export async function listHeldOrders(deps: WorkingOrderDeps): Promise<HeldOrderS
         id: workingOrders.id,
         orderNumber: workingOrders.orderNumber,
         partyId: workingOrders.partyId,
+        unplaced: workingOrders.unplaced,
         total: heldTotalCents(off),
         openedAt: workingOrders.openedAt,
         parkedAt: workingOrders.parkedAt,
@@ -271,6 +273,7 @@ export async function listHeldOrders(deps: WorkingOrderDeps): Promise<HeldOrderS
         orderNumber: row.orderNumber,
         label: row.partyId === null ? place.billName : null,
         partyId: row.partyId,
+        ...(row.unplaced && row.partyId === null && { unplaced: true as const }),
         billNumber: identity?.number ?? null,
         billName: identity?.name ?? null,
         counts,

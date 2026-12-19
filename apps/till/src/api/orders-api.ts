@@ -112,6 +112,7 @@ export interface CounterWaitingOrder {
  * gave one.
  */
 export interface HeldOrderSummary {
+  unplaced?: true;
   items: OrderPreviewItem[];
   id: string;
   orderNumber: number;

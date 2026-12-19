@@ -123,17 +123,15 @@ export class TillScreenBodies {
         this.options.openingHost.formFactor() === "till"
           ? this.options.deviceZoneSelection()?.startingZoneId
           : navigation?.startingZoneId;
-      const counterCards = counterZoneSummaries(
-        counters,
-        this.options.counterWaiting(),
-        this.options.heldOrders(),
-        this.options.placement.store.id,
-      );
+      const held = signingIn ? [] : this.options.heldOrders();
+      const basket = this.options.placement.store.id;
+      const counterCards = counterZoneSummaries(counters, this.options.counterWaiting(), held, basket);
       return html`<till-floor-screen
+        .roomParks=${deviceZones.roomParks(navigation, held, basket)}
         .counterCards=${counterCards}
         .counterReady=${counterReadyZones(counterCards)}
         .incomingTransfers=${transfers ?? []}
-        .refreshCounterOrders=${counters.length === 0 ? undefined : this.options.counterListRefresh().refreshOrders}
+        .refreshCounterOrders=${this.options.counterListRefresh().forFloor(counters)}
         .bills=${this.options.billsMode}
         @bills-mode=${(event: CustomEvent<boolean>) => (this.options.billsMode = event.detail)}
         .allZones=${this.options.floorAllZones()}

@@ -117,6 +117,8 @@ describe("getHeldOrder", () => {
         lines: [{ menuItemId: coffeeOfferId, quantity: "1" }],
       };
       await parkOrder({ db }, cfg, unplaced ? { ...request, unplaced } : request);
+      const summary = (await listHeldOrders({ db })).find((row) => row.id === id)!;
+      expect(summary.unplaced ?? false).toBe(unplaced);
       expect((await getHeldOrder({ db }, id)).unplaced ?? false).toBe(unplaced);
     }
   });

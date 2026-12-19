@@ -1434,6 +1434,39 @@ describe("picking a Counter zone while the basket has lines or an order is in fl
     expect(page.getByRole("button", { name: "Bar", exact: true }).query()).not.toBeNull();
   });
 
+  it.each([true, false])(
+    "reopens only unplaced parks in selected rooms without a counter (small screen %s)",
+    async (smallScreen) => {
+      const park = { ...parkedOrder, id: heldOrder.id, zoneId: "room", unplaced: true };
+      const { el } = await mount(
+        selection(["room", "garden"], "room"),
+        {
+          listWorkingOrders: vi
+            .fn()
+            .mockResolvedValue([
+              park,
+              { ...park, id: "ordinary", orderNumber: 52, unplaced: undefined },
+              { ...park, id: "outside", orderNumber: 53, zoneId: "bar" },
+            ]),
+          retrieveWorkingOrder: vi
+            .fn()
+            .mockResolvedValue({ ...heldOrder, zoneId: "room", unplaced: true }),
+        },
+        { smallScreen },
+      );
+      await openZoneChooser(el);
+      await page.getByRole("menuitemradio", { name: "All zones", exact: true }).click();
+      await vi.waitFor(() =>
+        expect(page.getByRole("button", { name: /^No\. 51/ }).query()).not.toBeNull(),
+      );
+      expect(page.getByRole("button", { name: /^No\. (52|53)/ }).query()).toBeNull();
+      await page.getByRole("button", { name: /^No\. 51/ }).click();
+      await vi.waitFor(() => expect(counter(el)?.store.id).toBe(heldOrder.id));
+      expect(counter(el)!.store.unplaced).toBe(true);
+      expect(counter(el)!.selectedServiceZoneId).toBe("room");
+    },
+  );
+
   it("opens a parked order from All zones", async () => {
     const { el } = await mount(selection(["room", "bar"], "room"), {
       listWorkingOrders: vi

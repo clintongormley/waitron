@@ -3110,8 +3110,9 @@ export class TillApp extends LitElement {
     const reads: Promise<void>[] = [];
     if (showsCounterLists && !counterFloorReadsLists) {
       reads.push(this.#counterListRefresh.refreshInitialOrders());
-    } else if (handheld && needsFloor && this.#deviceNavigation()?.counterZoneIds.length) {
-      reads.push(this.#counterListRefresh.refreshOrders());
+    } else if (handheld && needsFloor) {
+      const counters = this.#deviceNavigation()?.counterZoneIds;
+      reads.push(this.#counterListRefresh.forFloor(counters)());
     }
     if (showsCounterLists || this.activeTabKey === "counter")
       reads.push(this.#stationChoices.loadStations());
@@ -3162,9 +3163,8 @@ export class TillApp extends LitElement {
 
   #canOpenCounterZone(zoneId: string, order?: Event | "new"): boolean {
     if (!this.#deviceSettings.deviceZoneAllows(zoneId)) return false;
-    const navigation = this.#deviceNavigation();
-    if (order === "new") return deviceZones.newOrderZone(navigation) === zoneId;
-    return navigation?.counterZoneIds.includes(zoneId) === true;
+    const nav = this.#deviceNavigation();
+    return deviceZones.canOpenBasket(nav, zoneId, order, this.heldOrders, this.#store.id);
   }
 
   startNewOrder(): void {
@@ -3226,7 +3226,8 @@ export class TillApp extends LitElement {
       if (context.serviceMode !== "table_tab") this.orderFlow = context.serviceMode;
       this.stage = "order";
       this.collectFlow = undefined;
-      if (order === "new") this.#store.unplaced = true;
+      if (order === "new" || (order && context.serviceMode === "table_tab"))
+        this.#store.unplaced = true;
       this.#onTabSelect("counter", fromHistory, fromHistory, floor);
       this.#menuOffers.followDefault();
       this.errorKey = undefined;
