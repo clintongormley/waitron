@@ -28,8 +28,8 @@ import {
   sections,
 } from "@waitron/menu";
 import { departments } from "@waitron/venue-service";
-import { deleteImage, listImages, listImageUsages, uploadImage } from "./images.js";
-import { PHOTO_HOLDERS } from "./photo-holders.js";
+import { deleteImage, listImages, listImageUsages, readImage, uploadImage } from "./images.js";
+import { PHOTO_HOLDERS, type PhotoHolderKey } from "./photo-holders.js";
 import { samplePreparedImage } from "./testing/sample-image.js";
 
 const suite = useVenueDb({ migrations: [CORE_MIGRATIONS] });
@@ -41,25 +41,49 @@ async function upload(tx: Transaction, image: typeof photo) {
     .image;
 }
 
+/** The count through the library's list, then through the single read, which must agree. */
 async function usageCount(tx: Transaction, imageId: string): Promise<number | undefined> {
-  return (await listImages(tx, {})).images.find((image) => image.id === imageId)?.usageCount;
+  const listed = (await listImages(tx, {})).images.find((image) => image.id === imageId);
+  expect((await readImage(tx, imageId)).usageCount).toBe(listed?.usageCount);
+  return listed?.usageCount;
 }
 
-type KeyOf<H> = H extends { table: infer T extends string; column: infer C extends string }
-  ? `${T}.${C}`
-  : never;
-type HolderKey = KeyOf<(typeof PHOTO_HOLDERS)[number]>;
+/** Every `<table>.<column> -> <media_images column>` a trigger body's subqueries compare. */
+function triggerHolders(body: string): string[] {
+  return body
+    .split(/\bFROM\s+/i)
+    .slice(1)
+    .map((query) => {
+      const table = /^\w+/.exec(query)?.[0];
+      const compared = /(?:\w+\.)?(\w+)\s*=\s*old\.(\w+)/.exec(query);
+      return `${table}.${compared?.[1] ?? "?"} -> ${compared?.[2] ?? "?"}`;
+    });
+}
 
 describe("the photo holder list", () => {
+  it("reads every table a trigger body names, with the column it compares", () => {
+    expect(
+      triggerHolders(`CREATE TRIGGER t BEFORE DELETE ON media_images FOR EACH ROW BEGIN
+        SELECT raise(abort, 't')
+        WHERE exists (
+          SELECT 1 FROM menu_version_images
+          JOIN menu_releases ON menu_releases.version_id = menu_version_images.version_id
+          WHERE menu_version_images.filename = old.filename AND menu_releases.state = 'live'
+        ) OR exists (SELECT 1 FROM tills WHERE name = old.filename)
+        OR exists (SELECT id FROM printers WHERE note = 'x');
+      END`),
+    ).toEqual([
+      "menu_version_images.filename -> filename",
+      "tills.name -> filename",
+      "printers.? -> ?",
+    ]);
+  });
+
   it("names exactly the columns the database protects a photo for", () => {
     const triggers = suite.db.all<{ sql: string }>(
       sql`select sql from sqlite_master where type = 'trigger' and tbl_name = 'media_images' and sql like '%DELETE ON media_images%'`,
     );
-    const fromTriggers = triggers.map(({ sql: body }) => {
-      const match = /SELECT 1 FROM (\w+)[\s\S]*?WHERE (?:\w+\.)?(\w+) = old\.filename/.exec(body);
-      expect(match, body).not.toBeNull();
-      return `${match![1]}.${match![2]} -> filename`;
-    });
+    const fromTriggers = triggers.flatMap(({ sql: body }) => triggerHolders(body));
     const fromForeignKeys = suite.db.all<{ holder: string }>(
       sql`select m.name || '.' || f."from" || ' -> ' || f."to" as holder
         from sqlite_master m, pragma_foreign_key_list(m.name) f
@@ -74,7 +98,7 @@ describe("the photo holder list", () => {
 /** Seeds one use of `filename` in the holder's column and returns how to clear it. */
 type SeedUse = (tx: Transaction, filename: string) => Promise<() => Promise<void>>;
 
-const SEED_USE: Record<HolderKey, SeedUse> = {
+const SEED_USE: Record<PhotoHolderKey, SeedUse> = {
   "products.image": async (tx, filename) => {
     const [row] = await tx
       .insert(products)
@@ -189,7 +213,7 @@ const SEED_USE: Record<HolderKey, SeedUse> = {
   },
 };
 
-it.each(PHOTO_HOLDERS.map((holder) => `${holder.table}.${holder.column}` as HolderKey))(
+it.each(PHOTO_HOLDERS.map((holder) => `${holder.table}.${holder.column}` as PhotoHolderKey))(
   "a photo %s names is counted, listed and kept until that use is cleared",
   async (key) => {
     await seedTaxpayer(suite.db);
@@ -202,7 +226,20 @@ it.each(PHOTO_HOLDERS.map((holder) => `${holder.table}.${holder.column}` as Hold
 
       await clear();
       expect(await usageCount(tx, image.id)).toBe(0);
+      expect(await listImageUsages(tx, image.id)).toEqual([]);
       expect(await deleteImage(tx, image.id, null)).toEqual({ deleted: true, uses: [] });
     });
   },
 );
+
+it("counts a photo that more products name than a call can take as arguments", async () => {
+  const named = 150_000;
+  const image = await withTransaction(suite.db, (tx) => upload(tx, photo));
+  suite.db.run(sql`insert into products (id, name, unit_price, image, created_at, updated_at)
+    with recursive n(i) as (select 1 union all select i + 1 from n where i < ${named})
+    select 'product-' || i, 'Bread', 200, ${image.filename}, '2026-12-19T08:00:00.000Z',
+      '2026-12-19T08:00:00.000Z' from n`);
+  await withTransaction(suite.db, async (tx) => {
+    expect(await usageCount(tx, image.id)).toBe(named);
+  });
+}, 60_000);

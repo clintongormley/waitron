@@ -351,12 +351,12 @@ const PHOTO_USE_READERS: Record<PhotoHolderTable, PhotoUseReader> = {
 /**
  * Every use of `filename`, or of every photo when it is `undefined`, in `PHOTO_HOLDERS` order. The
  * reads are separate statements on one transaction and are awaited in turn, never `Promise.all`
- * (`CLAUDE.md` §3).
+ * (`.claude/rules/data.md`).
  */
 async function readPhotoUses(tx: Transaction, filename?: string): Promise<PhotoUse[]> {
   const uses: PhotoUse[] = [];
   for (const table of PHOTO_HOLDER_TABLES)
-    uses.push(...(await PHOTO_USE_READERS[table](tx, filename)));
+    for (const use of await PHOTO_USE_READERS[table](tx, filename)) uses.push(use);
   return uses;
 }
 

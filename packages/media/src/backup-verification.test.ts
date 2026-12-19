@@ -4,14 +4,18 @@ import { sql } from "drizzle-orm";
 import { beforeEach, describe, expect, it } from "vitest";
 import {
   CORE_MIGRATIONS,
+  customerMenuStyles,
+  customThemes,
   departments,
   menus,
+  products,
   mediaImages,
   mediaBlobs,
   CORE_CLASSIFICATION,
 } from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import {
+  columnsFromOverrides,
   sections,
   sectionMembers,
   menuVersions,
@@ -26,7 +30,10 @@ import {
   validateBackupModuleResult,
 } from "@waitron/module";
 import { MEDIA_BACKUP_VERIFICATION as OWNER, MEDIA_MODULE, MEDIA_TABLES } from "./index.js";
+import { PHOTO_HOLDERS, type PhotoHolderKey } from "./photo-holders.js";
 import { sampleImage } from "./testing/sample-image.js";
+
+type Db = ReturnType<typeof useVenueDb>["db"];
 
 /** This module's share of core's classification, which holds its tables. */
 const MEDIA_CLASSIFICATION = CORE_CLASSIFICATION.filter(({ table }) =>
@@ -48,6 +55,30 @@ const replacement = await sampleImage({ width: 9, height: 6, format: "webp" });
 const replacementHash = createHash("sha256").update(replacement).digest("hex");
 const stamp = new Date("2026-10-20T08:00:00.000Z");
 const passed = { status: "passed", checks: [{ code: "data", status: "passed" }] };
+const historyDocument: MenuDocument = {
+  format: 9,
+  menuNames: {},
+  menuId: menu,
+  menuName: "Old menu",
+  root: {
+    members: [
+      {
+        kind: "section",
+        sectionId: menu,
+        internalName: "History",
+        names: { en: "History" },
+        image: filename,
+        color: null,
+        members: [],
+      },
+    ],
+  },
+  offers: {},
+  home: {
+    shortcuts: [],
+    order: "home_first",
+  },
+};
 beforeEach(async () => {
   for (const suite of [original, restored]) {
     await seedPerson(suite.db, { id: id, displayName: `Test ${id}` });
@@ -269,38 +300,14 @@ describe("media backup evidence", () => {
   it.each(["superseded", "cancelled", "live", "queued"] as const)(
     "judges only retained photos for a %s release",
     async (state) => {
-      const document: MenuDocument = {
-        format: 9,
-        menuNames: {},
-        menuId: menu,
-        menuName: "Old menu",
-        root: {
-          members: [
-            {
-              kind: "section",
-              sectionId: menu,
-              internalName: "History",
-              names: { en: "History" },
-              image: filename,
-              color: null,
-              members: [],
-            },
-          ],
-        },
-        offers: {},
-        home: {
-          shortcuts: [],
-          order: "home_first",
-        },
-      };
       for (const suite of [original, restored]) {
         await suite.db.insert(menus).values({ id: menu, name: "Old menu", active: false });
         await suite.db.insert(menuVersions).values({
           id: version,
           menuId: menu,
           number: 1,
-          document,
-          contentHash: menuDocumentHash(document),
+          document: historyDocument,
+          contentHash: menuDocumentHash(historyDocument),
           createdBy: id,
           createdAt: new Date("2026-10-20T08:00:00.000Z"),
         });
@@ -377,3 +384,105 @@ it("refuses a copy with a department logo id naming no image", async () => {
   }
   expect((await run()).status).toBe("invalid");
 });
+
+/** Writes one use of the photo in the holder's column, in one copy. */
+const SEED_USE: Record<PhotoHolderKey, (db: Db) => Promise<void>> = {
+  "products.image": async (db) => {
+    await db.insert(products).values({
+      id: "product",
+      name: "Bread",
+      unitPrice: 200,
+      image: filename,
+      createdAt: stamp,
+      updatedAt: stamp,
+    });
+  },
+  "sections.image": async (db) => {
+    await db.insert(menus).values({ id: menu, name: "Menu" });
+    await db.insert(sections).values({
+      id: menu,
+      ownerMenuId: menu,
+      internalName: "Section",
+      names: { en: "Section" },
+      image: filename,
+    });
+  },
+  "section_members.folder_image": async (db) => {
+    await db.insert(menus).values({ id: menu, name: "Menu" });
+    await db
+      .insert(sections)
+      .values({ id: menu, ownerMenuId: menu, internalName: "Section", names: { en: "Section" } });
+    await db.insert(sectionMembers).values({
+      id: version,
+      sectionId: menu,
+      position: 0,
+      missingName: "Removed",
+      ...columnsFromOverrides({ image: filename }),
+    });
+  },
+  "menu_version_images.filename": async (db) => {
+    await db.insert(menus).values({ id: menu, name: "Old menu" });
+    await db.insert(menuVersions).values({
+      id: version,
+      menuId: menu,
+      number: 1,
+      document: historyDocument,
+      contentHash: menuDocumentHash(historyDocument),
+      createdBy: id,
+      createdAt: stamp,
+    });
+    await db.insert(menuVersionImages).values({ versionId: version, filename });
+    await db
+      .insert(menuReleases)
+      .values({ menuId: menu, versionId: version, state: "live", activatesAt: stamp });
+  },
+  "departments.receipt_logo_image_id": async (db) => {
+    await db
+      .insert(departments)
+      .values({ id: "department", name: "Dining", tradingName: "Dining", receiptLogoImageId: id });
+  },
+  "custom_themes.logo_light_image": async (db) => {
+    await db.insert(customThemes).values({
+      id: "theme",
+      name: "Zest",
+      nameKey: "zest",
+      theme: {},
+      logoLightImage: filename,
+      updatedAt: stamp.toISOString(),
+    });
+  },
+  "custom_themes.logo_dark_image": async (db) => {
+    await db.insert(customThemes).values({
+      id: "theme",
+      name: "Night",
+      nameKey: "night",
+      theme: {},
+      logoLightImage: filename,
+      logoDarkImage: filename,
+      updatedAt: stamp.toISOString(),
+    });
+  },
+  "customer_menu_styles.logo_image": async (db) => {
+    await db.insert(customerMenuStyles).values({
+      id: "style",
+      name: "Lunch",
+      nameKey: "lunch",
+      appearance: {},
+      logoImage: filename,
+      updatedAt: stamp,
+    });
+  },
+};
+
+it.each(PHOTO_HOLDERS.map((holder) => ({ ...holder, key: `${holder.table}.${holder.column}` })))(
+  "checks the photo a restored $key names",
+  async (holder) => {
+    for (const suite of [original, restored])
+      await SEED_USE[holder.key as PhotoHolderKey](suite.db);
+    expect(await run()).toEqual(passed);
+    const missing = holder.refersTo === "id" ? "missing-image" : `${replacementHash}.webp`;
+    for (const suite of [original, restored])
+      await corrupt(suite, `update ${holder.table} set ${holder.column}='${missing}'`);
+    expect((await run()).status).toBe("invalid");
+  },
+);
