@@ -663,7 +663,7 @@ export class OpeningHoursScreen extends LitElement {
         this.seasonDialog = undefined;
         if ("edit" in dialog && dialog.edit) {
           this.seasonActionError = seasonLinks.editDenied;
-          void this.updateComplete.then(() => this.seasonEdit.close(dialog.edit));
+          void this.updateComplete.then(() => void this.seasonEdit.close(dialog.edit));
         }
       } else if (!this.readOnly && this.seasonActionError === seasonLinks.editDenied)
         this.seasonActionError = "";
