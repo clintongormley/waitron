@@ -16,6 +16,7 @@ import { readEmailNow } from "./corrective-delivery.js";
 import { requestEmailDelivery } from "./invoice-delivery-actions.js";
 import { linkSaleDishes } from "./order-portions.js";
 import { bumpPartyRevision } from "./parties.js";
+import { refuseOtherEditor } from "./bill-editing.js";
 import { assertBillHasNoUnsent } from "./bill-unsent.js";
 import { isReopenedIn } from "./reopened-party-guard.js";
 import { readCloseDelivery } from "./party-bill-reopen.js";
@@ -30,7 +31,7 @@ import { requireEconomicWrite } from "./trading-admission.js";
 import type { DeviceRequestConfig } from "./trading-context.js";
 import { readTransactionReceipt } from "./transaction-receipt.js";
 import type { TillSaleDeps } from "./working-order-context.js";
-import { bumpRevisionKeepingPayment } from "./working-order-edit-state.js";
+import { bumpRevisionKeepingPayment, refusePaymentInFlight } from "./working-order-edit-state.js";
 import "./errors.js";
 
 /** How a reopening was closed, as `bill_reopenings.closed_how` records it. */
@@ -93,7 +94,7 @@ export async function closeReopenedBill(
  * Closes the open reopening of `billId` once its money is right again (spec §2.3): `unchanged`,
  * sending nothing, when there is nothing to file; otherwise its correction is emailed to the
  * recipient {@link readCloseDelivery} names when this box can email it now, `personId` is
- * known and not `printOnly`, and else printed on `cfg`'s receipt printer, or sent nowhere, and logged, when it has none.
+ * known and `printOnly` is not set, and else printed on `cfg`'s receipt printer, or sent nowhere, and logged, when it has none.
  */
 export async function closeSettledReopenedBill(
   tx: Transaction,
@@ -136,10 +137,30 @@ export async function closeSettledReopenedBill(
 }
 
 /**
- * Closes each of `billIds` still reopened as {@link closeSettledReopenedBill} does, before a press
- * that files on its invoice: Change customer, Make it a full invoice or a walk-out (spec O19).
- * `printOnly` prints the correction where the settle close would email it. Refuses
- * `bill.unsent_dishes` while a dish on such a bill waits to be sent, which the close would strand.
+ * Refuses what would stop {@link closeReopenedBillsFirst} closing whichever of `billIds` is still
+ * reopened, writing nothing: `draft.taken_over` while someone other than `personId` edits it and
+ * `bill.unsent_dishes` while a dish waits to be sent, which the close would strand; then
+ * `bill.refund_in_progress` or `order.payment_in_flight` while its money is moving, which the close
+ * would file around.
+ */
+export async function refuseClosingFirst(
+  tx: Transaction,
+  billIds: readonly string[],
+  personId: string,
+): Promise<void> {
+  for (const billId of billIds)
+    if (await isReopenedIn(tx, null, billId)) await refuseClosing(tx, billId, personId);
+}
+
+async function refuseClosing(tx: Transaction, billId: string, personId: string): Promise<void> {
+  await refuseOtherEditor(tx, billId, personId);
+  await assertBillHasNoUnsent(tx, billId);
+  await refusePaymentInFlight(tx, [billId]);
+}
+
+/**
+ * Closes each of `billIds` still reopened as {@link closeReopenedBillFirst} does, before a press
+ * that files on its invoice.
  */
 export async function closeReopenedBillsFirst(
   tx: Transaction,
@@ -147,13 +168,27 @@ export async function closeReopenedBillsFirst(
   cfg: DeviceRequestConfig,
   billIds: readonly string[],
   personId: string,
+): Promise<void> {
+  for (const billId of billIds)
+    if (await isReopenedIn(tx, null, billId))
+      await closeReopenedBillFirst(tx, deps, cfg, billId, personId);
+}
+
+/**
+ * Closes the reopened bill `billId` as {@link closeSettledReopenedBill} does, after refusing as
+ * {@link refuseClosingFirst} does. `printOnly` prints the correction where the settle close would
+ * email it.
+ */
+export async function closeReopenedBillFirst(
+  tx: Transaction,
+  deps: TillSaleDeps,
+  cfg: DeviceRequestConfig,
+  billId: string,
+  personId: string,
   options: { printOnly?: boolean } = {},
 ): Promise<void> {
-  for (const billId of billIds) {
-    if (!(await isReopenedIn(tx, null, billId))) continue;
-    await assertBillHasNoUnsent(tx, billId);
-    await closeSettledReopenedBill(tx, deps, cfg, billId, personId, options);
-  }
+  await refuseClosing(tx, billId, personId);
+  await closeSettledReopenedBill(tx, deps, cfg, billId, personId, options);
 }
 
 /** The address {@link readCloseDelivery} names, when this box can email it now. */

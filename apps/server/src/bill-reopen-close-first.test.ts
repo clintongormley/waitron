@@ -1,10 +1,12 @@
 import { randomUUID } from "node:crypto";
 import { sql } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
-import { taxpayer } from "@waitron/db";
+import { refunds, taxpayer } from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
-import { inTx, send, statusOf } from "./testing/bill-venue.js";
+import { readBillEditState } from "./bill-editing.js";
+import { billRefundFields, seedPendingCardPayment } from "./testing/bill-payment-fixture.js";
+import { inTx, partyRevisionOf, send, statusOf } from "./testing/bill-venue.js";
 import {
   adminTillCookie,
   fullInvoice,
@@ -20,8 +22,6 @@ import { settledBillSteps } from "./testing/settled-bill-fixture.js";
 import { reopenInPlace } from "./testing/split-after-print-fixture.js";
 import "./errors.js";
 
-// One refund window (plan Task 2c.3, spec O19): Change customer, Make it a full invoice and Record
-// unpaid departure close a reopened bill first, then do their own job.
 let v: ReopenedSettleVenue;
 let admin: string;
 
@@ -70,6 +70,14 @@ const LIGHTHOUSE = {
 const changeCustomer = (saleId: string) =>
   send(venue().app, admin, "POST", `/api/transactions/${saleId}/customer-change`, {
     submissionId: randomUUID(),
+    recipient: LIGHTHOUSE,
+  });
+
+const preview = (saleId: string, cookie = admin) =>
+  send(venue().app, cookie, "POST", `/api/transactions/${saleId}/full-invoice/preview`);
+
+const writeFullInvoice = (saleId: string, cookie = admin) =>
+  send(venue().app, cookie, "POST", `/api/transactions/${saleId}/full-invoice`, {
     recipient: LIGHTHOUSE,
   });
 
@@ -180,19 +188,140 @@ describe("closing a reopened bill first", () => {
     expect(await emailedTo(corrective!.id)).toEqual([]);
   });
 
-  it("refuses bill.unsent_dishes while a dish waits to be sent, writing nothing", async () => {
+  it("refuses bill.unsent_dishes while a dish waits to be sent, in the preview and the presses, writing nothing", async () => {
+    const { tabId, partyId } = await settledCardBill();
+    const saleId = await ownSale(tabId);
+    ok(await reopenInPlace(venue(), tabId));
+    await draft(partyId, tabId, v.flan);
+    const before = filed().length;
+    const refusal = {
+      status: 409,
+      json: { code: "bill.unsent_dishes", params: { billId: tabId } },
+    };
+
+    // The dish's own waiter, who is editing the bill.
+    expect(await preview(saleId, venue().cookie)).toEqual(refusal);
+    expect(await writeFullInvoice(saleId, venue().cookie)).toEqual(refusal);
+    expect(await leaveUnpaid(partyId, tabId)).toEqual(refusal);
+    expect(filed().length).toBe(before);
+    expect(await reopeningsOf(tabId)).toEqual([{ closedHow: null, correctiveSaleId: null }]);
+  });
+
+  it("refuses draft.taken_over while another person is editing the bill, in the preview and the write, writing nothing", async () => {
     const { tabId, partyId } = await settledCardBill();
     const saleId = await ownSale(tabId);
     ok(await reopenInPlace(venue(), tabId));
     await draft(partyId, tabId, v.flan);
     const before = filed().length;
 
-    expect(
-      await send(venue().app, admin, "POST", `/api/transactions/${saleId}/full-invoice`, {
-        recipient: LIGHTHOUSE,
-      }),
-    ).toEqual({ status: 409, json: { code: "bill.unsent_dishes", params: { billId: tabId } } });
+    for (const answer of [await preview(saleId), await writeFullInvoice(saleId)])
+      expect(answer).toMatchObject({ status: 409, json: { code: "draft.taken_over" } });
     expect(filed().length).toBe(before);
     expect(await reopeningsOf(tabId)).toEqual([{ closedHow: null, correctiveSaleId: null }]);
+  });
+
+  it("refuses order.payment_in_flight while a card payment is pending, in the preview and every press, writing nothing", async () => {
+    const { tabId, partyId } = await settledCardBill();
+    const saleId = await ownSale(tabId);
+    ok(await reopenInPlace(venue(), tabId));
+    await sendDish(partyId, tabId);
+    await inTx(venue(), (tx) => seedPendingCardPayment(tx, tabId));
+    const before = filed().length;
+    const refusal = {
+      status: 409,
+      json: { code: "order.payment_in_flight", params: { workingOrderId: tabId } },
+    };
+
+    expect(await preview(saleId)).toEqual(refusal);
+    expect(await writeFullInvoice(saleId)).toEqual(refusal);
+    expect(await leaveUnpaid(partyId, tabId)).toEqual(refusal);
+    expect(filed().length).toBe(before);
+    expect(await reopeningsOf(tabId)).toEqual([{ closedHow: null, correctiveSaleId: null }]);
+    expect(await departuresOf(tabId)).toEqual([]);
+  });
+
+  it("refuses Change customer with order.payment_in_flight while a card payment is pending, writing nothing", async () => {
+    const { billId, saleId } = await fullInvoice(venue(), { cash: "37.00" });
+    ok(await reopenInPlace(venue(), billId));
+    await inTx(venue(), (tx) => seedPendingCardPayment(tx, billId));
+    const before = filed().length;
+
+    expect(await changeCustomer(saleId)).toEqual({
+      status: 409,
+      json: { code: "order.payment_in_flight", params: { workingOrderId: billId } },
+    });
+    expect(filed().length).toBe(before);
+    expect(await reopeningsOf(billId)).toEqual([{ closedHow: null, correctiveSaleId: null }]);
+  });
+
+  it("refuses while a card refund is pending, in the preview and the write as a full invoice does, and the walk-out with bill.refund_in_progress, writing nothing", async () => {
+    const { tabId, partyId, cardId } = await settledCardBill();
+    const saleId = await ownSale(tabId);
+    ok(await reopenInPlace(venue(), tabId));
+    await sendDish(partyId, tabId);
+    await inTx(venue(), (tx) =>
+      tx.insert(refunds).values({
+        billPaymentId: cardId,
+        ...billRefundFields(tx, venue().cfg.nodeId, cardId),
+        submissionId: randomUUID(),
+        fingerprint: "pending refund",
+        appliedAmount: 500,
+        reason: "error",
+        authorizedBy: venue().adminId,
+        requestedBy: venue().adminId,
+        source: venue().cfg.origin.source,
+        deviceId: venue().cfg.origin.deviceId,
+        state: "pending",
+      }),
+    );
+    const before = filed().length;
+    const refusal = {
+      status: 409,
+      json: { code: "sale.reissue_not_admitted", params: { saleId, reason: "refund_pending" } },
+    };
+
+    expect(await preview(saleId)).toEqual(refusal);
+    expect(await writeFullInvoice(saleId)).toEqual(refusal);
+    expect(await leaveUnpaid(partyId, tabId)).toEqual({
+      status: 409,
+      json: { code: "bill.refund_in_progress", params: { workingOrderId: tabId } },
+    });
+    expect(filed().length).toBe(before);
+    expect(await reopeningsOf(tabId)).toEqual([{ closedHow: null, correctiveSaleId: null }]);
+  });
+
+  it("refuses a walk-out whose bill edit is not the one the till showed before closing, writing nothing", async () => {
+    const { tabId, partyId } = await settledCardBill();
+    const saleId = await ownSale(tabId);
+    ok(await reopenInPlace(venue(), tabId));
+    await sendDish(partyId, tabId);
+    const shown = await inTx(venue(), (tx) => readBillEditState(tx, tabId));
+    const before = filed().length;
+
+    const answer = await leaveUnpaid(partyId, tabId, venue().app, {
+      expectedEdits: [{ ...shown, editorVersion: shown.editorVersion + 1 }],
+    });
+
+    expect(answer).toMatchObject({ status: 409, json: { code: "draft.out_of_date" } });
+    expect(filed().length).toBe(before);
+    expect(correctivesOf(saleId)).toEqual([]);
+    expect(await reopeningsOf(tabId)).toEqual([{ closedHow: null, correctiveSaleId: null }]);
+    expect(await departuresOf(tabId)).toEqual([]);
+  });
+
+  it("refuses a walk-out sent with a stale party revision, party.out_of_date, writing nothing", async () => {
+    const { tabId, partyId } = await settledCardBill();
+    ok(await reopenInPlace(venue(), tabId));
+    await sendDish(partyId, tabId);
+    const before = filed().length;
+
+    const answer = await leaveUnpaid(partyId, tabId, venue().app, {
+      expectedPartyRevision: (await partyRevisionOf(venue(), tabId)) - 1,
+    });
+
+    expect(answer).toMatchObject({ status: 409, json: { code: "party.out_of_date" } });
+    expect(filed().length).toBe(before);
+    expect(await reopeningsOf(tabId)).toEqual([{ closedHow: null, correctiveSaleId: null }]);
+    expect(await departuresOf(tabId)).toEqual([]);
   });
 });

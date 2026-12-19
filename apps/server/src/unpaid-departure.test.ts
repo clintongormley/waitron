@@ -1,3 +1,4 @@
+import { reopeningsOf } from "./testing/bill-reopenings.js";
 import { billRefundFields, seedPendingCardPayment } from "./testing/bill-payment-fixture.js";
 import { ticketItemsWithBill } from "./testing/ticket-items-with-bill.js";
 import { seedDeviceProfiles, seedZone } from "@waitron/db/testing/seed.js";
@@ -754,10 +755,9 @@ describe("a bill reopened in place", () => {
     expect(answer.status, JSON.stringify(answer.json)).toBe(200);
     expect(fiscalRecordCount(venue, party.tabId)).toBe(1);
     expect(await salesOf(party.tabId)).toEqual(sold);
-    expect(
-      venue.db.all(sql`select closed_how as closedHow, corrective_sale_id as correctiveSaleId
-        from bill_reopenings where working_order_id = ${party.tabId}`),
-    ).toEqual([{ closedHow: "unchanged", correctiveSaleId: null }]);
+    expect(reopeningsOf(venue.db, party.tabId)).toEqual([
+      { closedHow: "unchanged", correctiveSaleId: null },
+    ]);
     expect(await departuresOf(party.tabId)).toMatchObject([
       { saleId: sold[0]!.id, amount: sold[0]!.total },
     ]);

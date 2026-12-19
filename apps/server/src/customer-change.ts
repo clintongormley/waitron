@@ -104,8 +104,11 @@ const moves = (error: unknown) => error instanceof AppError && MOVES.has(error.c
 /** The refusal a change of `ids`' customer meets now, whatever its history: a bill of the invoice
  * copied from the old box whose table's payment is still unanswered, as the old box may already
  * have credited it; then an open give-back, then a pending card refund; null when none. */
-async function standingRefusal(tx: Transaction, ids: CustomerChangeIds): Promise<AppError | null> {
-  const { workingOrderIds } = await resolveTransactionScope(tx, ids.saleId);
+async function standingRefusal(
+  tx: Transaction,
+  ids: CustomerChangeIds,
+  workingOrderIds: string[],
+): Promise<AppError | null> {
   const copied = await unansweredCopiedBillRefusal(tx, workingOrderIds);
   if (copied !== null) return copied;
   const correctionId = await openCorrectionOf(tx, ids.contactId);
@@ -192,7 +195,13 @@ export async function readCustomerChange(
   const latest = checked.correctable?.latestId ?? (await latestVersionOf(tx, target));
   const latestRow = checked.correctable?.latest ?? (await customerOfVersion(tx, latest));
   const offered = checked.offered;
-  const refusal = offered ? await standingRefusal(tx, ids) : checked.refusal;
+  const refusal = offered
+    ? await standingRefusal(
+        tx,
+        ids,
+        (await resolveTransactionScope(tx, ids.saleId)).workingOrderIds,
+      )
+    : checked.refusal;
   return {
     customer: storedInvoiceRecipient(latestRow),
     latestNumber: await readInvoiceNumber(tx, latest),
@@ -223,12 +232,12 @@ export async function changeCustomer(
   ask: { recipient: InvoiceRecipient; delivery?: CorrectiveDelivery },
   actor: { device: DeviceBinding; personId: string; authz: AuthzInput },
 ): Promise<CustomerChangeFiled> {
-  const refusal = await standingRefusal(tx, ids);
+  const { workingOrderIds } = await resolveTransactionScope(tx, ids.saleId);
+  const refusal = await standingRefusal(tx, ids, workingOrderIds);
   if (refusal !== null) throw refusal;
   await requireEconomicWrite(tx, cfg, deps.admission);
   if (ask.delivery !== undefined)
     await checkCorrectiveDelivery(tx, deps, cfg, actor.device, ids.contactId, ask.delivery);
-  const { workingOrderIds } = await resolveTransactionScope(tx, ids.saleId);
   // The change then corrects, or credits, the invoice as the close leaves it standing.
   await closeReopenedBillsFirst(tx, deps, cfg, workingOrderIds, actor.personId);
   const { address, ...counterparty } = ask.recipient;

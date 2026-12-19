@@ -36,6 +36,7 @@ import { VENUE_SERVICE } from "./modules.js";
 import type { ReceiptDocumentInput } from "./receipt-document.js";
 import { withEmailFailure } from "./unsent-email-cause.js";
 import { readInvoiceNumber } from "./stored-order-lines.js";
+import { reopeningsOf } from "./testing/bill-reopenings.js";
 import { correctCustomer, replaceRefused } from "./testing/customer-fix.js";
 import { enrolDeviceForTest } from "./testing/enrol.js";
 import {
@@ -1167,9 +1168,8 @@ describe("Change customer on a settled full invoice whose bill is reopened in pl
       sales: filed.sales + 1,
       records: filed.records + 1,
     });
-    expect(
-      venue.db.all(sql`select closed_how as closedHow, corrective_sale_id as correctiveSaleId
-        from bill_reopenings where working_order_id = ${billId}`),
-    ).toEqual([{ closedHow: "unchanged", correctiveSaleId: null }]);
+    expect(reopeningsOf(venue.db, billId)).toEqual([
+      { closedHow: "unchanged", correctiveSaleId: null },
+    ]);
   });
 });

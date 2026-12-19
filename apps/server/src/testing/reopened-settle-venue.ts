@@ -1,14 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { and, eq, sql } from "drizzle-orm";
 import { expect } from "vitest";
-import {
-  billReopenings,
-  devices,
-  invoiceDeliveries,
-  printJobs,
-  sales,
-  type Database,
-} from "@waitron/db";
+import { devices, invoiceDeliveries, printJobs, sales, type Database } from "@waitron/db";
 import { createProduct } from "@waitron/menu";
 import { createPrinter } from "@waitron/printing";
 import { readBillEditState } from "../bill-editing.js";
@@ -21,6 +14,7 @@ import {
   type Answer,
   type BillVenue,
 } from "./bill-venue.js";
+import { reopeningsOf as reopeningsIn } from "./bill-reopenings.js";
 import { offerProducts } from "./zone-offers.js";
 
 /** A bill venue whose second till prints on a receipt printer of its own, offering a €6.50 Flan
@@ -144,18 +138,7 @@ export function reopenedSettleSteps(of: () => ReopenedSettleVenue) {
         where corrects_sale_id = ${saleId} order by rowid`,
     );
 
-  /** Each reopening of the bill, oldest first: how it closed and what it filed. */
-  const reopeningsOf = (billId: string) =>
-    inTx(venue(), (tx) =>
-      tx
-        .select({
-          closedHow: billReopenings.closedHow,
-          correctiveSaleId: billReopenings.correctiveSaleId,
-        })
-        .from(billReopenings)
-        .where(eq(billReopenings.workingOrderId, billId))
-        .orderBy(sql`rowid`),
-    );
+  const reopeningsOf = (billId: string) => reopeningsIn(venue().db, billId);
 
   /** The printers that print `saleId`. */
   const printersOf = (saleId: string) =>

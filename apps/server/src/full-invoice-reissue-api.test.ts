@@ -48,6 +48,7 @@ import {
 } from "@waitron/venue-service";
 import { invoiceDeliveryAlertSource } from "./alert-sources.js";
 import { DEVICE_COOKIE } from "./device-session.js";
+import { reopeningsOf } from "./testing/bill-reopenings.js";
 import { describeDepartmentOf, filedDescriptions } from "./testing/department-description.js";
 import { createTable } from "./testing/live-table.js";
 import { openPartyTab } from "./testing/serve-line.js";
@@ -1180,10 +1181,9 @@ describe("Make it a full invoice on a receipt whose bill is reopened in place", 
       reissues: before.reissues + 1,
       records: before.records + 2,
     });
-    expect(
-      venue.db.all(sql`select closed_how as closedHow, corrective_sale_id as correctiveSaleId
-        from bill_reopenings where working_order_id = ${billId}`),
-    ).toEqual([{ closedHow: "unchanged", correctiveSaleId: null }]);
+    expect(reopeningsOf(venue.db, billId)).toEqual([
+      { closedHow: "unchanged", correctiveSaleId: null },
+    ]);
   });
 });
 
