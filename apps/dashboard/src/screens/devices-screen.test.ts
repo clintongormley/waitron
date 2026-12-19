@@ -2583,7 +2583,7 @@ describe("the Edit dialog", () => {
     },
   );
 
-  it("a deleted reader's re-read that fails is said at the bottom", async () => {
+  it("retrying a deleted reader's failed re-read keeps the save refusal", async () => {
     const api = editApi({
       setDeviceReader: vi
         .fn()
@@ -2595,7 +2595,14 @@ describe("the Edit dialog", () => {
     await flush(el);
     await save(el);
 
-    await vi.waitFor(async () => expect(await bottom(el)).toBe(codeMessage("connection.failed")));
+    await vi.waitFor(() =>
+      expect(q(el, "[data-test=edit-device-modal] [data-stage=unreachable]")).not.toBeNull(),
+    );
+    vi.mocked(api.listReaders).mockResolvedValue(readers);
+    await userEvent.click(q(el, "[data-test=edit-device-modal] [data-first-read-retry]")!);
+    await vi.waitFor(() => expect(q(el, "[data-first-read-failed]")).toBeNull());
+    expect(api.listReaders).toHaveBeenCalledTimes(3);
+    expect(api.setDeviceReader).toHaveBeenCalledOnce();
     expect(field(el, "edit-reader").error).toBe(codeMessage("reader.not_found"));
   });
 
@@ -2802,14 +2809,15 @@ describe("the Edit dialog", () => {
     expect(field(el, "edit-reader").value).toBe("r1");
   });
 
-  it("losing hardware.manage clears a reader read's failure from the bottom of Edit", async () => {
+  it("losing hardware.manage clears a reader read's failure from Edit", async () => {
     const api = editApi({
       getDeviceReader: vi.fn().mockRejectedValue({ code: "connection.failed" }),
     });
     const el = await openEdit(api);
-    expect(await bottom(el)).toBe(codeMessage("connection.failed"));
+    expect(q(el, "[data-test=edit-device-modal] [data-stage=unreachable]")).not.toBeNull();
     el.canManageReaders = false;
     await flush(el);
+    expect(q(el, "[data-first-read-failed]")).toBeNull();
     expect(await bottom(el)).toBe("");
   });
 
@@ -2842,14 +2850,53 @@ describe("the Edit dialog", () => {
     expect(field(el, "edit-reader").disabled).toBe(false);
   });
 
-  it("a reader that cannot be read is left alone: the field is disabled and the reason is at the bottom", async () => {
+  it("uses the newly chosen profile when retrying the initial reader list", async () => {
+    const api = editApi();
+    vi.mocked(api.listReaders).mockRejectedValueOnce({ code: "connection.failed" });
+    const el = await openEdit(api);
+    await chooseOption(q(el, "[data-test=edit-profile]")!, "pb");
+    await flush(el);
+    await userEvent.click(q(el, "[data-test=edit-device-modal] [data-first-read-retry]")!);
+    await vi.waitFor(() => expect(field(el, "edit-reader").disabled).toBe(false));
+    expect(field(el, "edit-reader").value).toBe("");
+    expect(api.getProfileReaders).toHaveBeenLastCalledWith("pb");
+  });
+
+  it("retries reader choices without losing an edited name", async () => {
+    const viewport = [window.innerWidth, window.innerHeight] as const;
+    onTestFinished(() => page.viewport(...viewport));
+    await page.viewport(1280, 900);
+    const api = editApi();
+    vi.mocked(api.listReaders).mockRejectedValueOnce({ code: "server.internal" });
+    const el = await openEdit(api);
+    await rename(el, "Cash till 2");
+    const modal = q(el, "[data-test=edit-device-modal]")!;
+    const panel = modal.querySelector("[data-first-read-failed]")!;
+    expect(
+      field(el, "edit-name").getBoundingClientRect().top - panel.getBoundingClientRect().bottom,
+    ).toBeGreaterThan(0);
+    expect(panel.getBoundingClientRect().right).toBeCloseTo(
+      field(el, "edit-name").shadowRoot!.querySelector("[part=field]")!.getBoundingClientRect()
+        .right,
+      0,
+    );
+    expect(modal.textContent).toContain(t("payments.readers_load_failed"));
+    await userEvent.click(modal.querySelector<HTMLElement>("[data-first-read-retry]")!);
+    await vi.waitFor(() => expect(field(el, "edit-reader").disabled).toBe(false));
+    expect(field(el, "edit-reader").value).toBe("r2");
+    expect(field(el, "edit-name").value).toBe("Cash till 2");
+    expect(api.listReaders).toHaveBeenCalledTimes(2);
+    expect(api.updateDevice).not.toHaveBeenCalled();
+  });
+
+  it("a reader that cannot be read is left alone: the field is disabled and the panel explains why", async () => {
     const api = editApi({
       getDeviceReader: vi.fn().mockRejectedValue({ code: "connection.failed" }),
     });
     const el = await openEdit(api);
     expect(field(el, "edit-reader").disabled).toBe(true);
     expect(field(el, "edit-reader").error).toBe("");
-    expect(await bottom(el)).toBe(codeMessage("connection.failed"));
+    expect(q(el, "[data-test=edit-device-modal] [data-stage=unreachable]")).not.toBeNull();
     await rename(el, "Cash till 2");
     await save(el);
     await vi.waitFor(() => expect(q(el, "[data-test=edit-device-modal]")).toBeNull());
@@ -4299,7 +4346,51 @@ describe("the Edit dialog", () => {
       expect(api.getProfileReaders).toHaveBeenCalledExactlyOnceWith("pa");
     });
 
-    it("a chosen profile's readers that cannot be read are said at the bottom of Edit", async () => {
+    it("keeps the reader list retry across a profile change after a deleted reader", async () => {
+      const api = equipmentApi({
+        setDeviceReader: vi
+          .fn()
+          .mockRejectedValue({ code: "reader.not_found", params: { id: "r1" } }),
+      });
+      vi.mocked(api.getDeviceReader).mockResolvedValue({ readerId: "r3" });
+      const el = await openEdit(api);
+      vi.mocked(api.listReaders)
+        .mockRejectedValueOnce({ code: "connection.failed" })
+        .mockResolvedValue(readers.filter((row) => row.id !== "r1"));
+      await chooseOption(q(el, "[data-test=edit-reader]")!, "r1");
+      await flush(el);
+      await save(el);
+      const retry = "[data-test=edit-device-modal] [data-first-read-retry]";
+      await vi.waitFor(() => expect(q(el, retry)).not.toBeNull());
+      await chooseOption(q(el, "[data-test=edit-profile]")!, "pb");
+      await flush(el);
+      expect(q(el, retry)).not.toBeNull();
+      await userEvent.click(q(el, retry)!);
+      await vi.waitFor(() =>
+        expect(field(el, "edit-reader").options.map((option) => option.value)).toEqual(["", "r2"]),
+      );
+      expect(api.getProfileReaders).toHaveBeenLastCalledWith("pb");
+      expect(api.setDeviceReader).toHaveBeenCalledOnce();
+      await chooseOption(q(el, "[data-test=edit-profile]")!, "pa");
+      await flush(el);
+      expect(field(el, "edit-reader").options.map((option) => option.value)).toContain("r3");
+    });
+
+    it("losing reader permission on a new profile hides the reader without a retry", async () => {
+      const api = equipmentApi();
+      const el = await openEdit(api);
+      expect(q(el, "[data-test=edit-reader]")).not.toBeNull();
+      vi.mocked(api.getProfileReaders).mockRejectedValue({ code: "authorization.not_permitted" });
+      await chooseOption(q(el, "[data-test=edit-profile]")!, "pb");
+      await flush(el);
+      expect(q(el, "[data-test=edit-reader]")).toBeNull();
+      expect(q(el, "[data-first-read-retry]")).toBeNull();
+      await save(el);
+      await vi.waitFor(() => expect(q(el, "[data-test=edit-device-modal]")).toBeNull());
+      expect(api.setDeviceReader).not.toHaveBeenCalled();
+    });
+
+    it("retries only the selected profile's readers", async () => {
       const api = equipmentApi({
         getProfileReaders: vi
           .fn()
@@ -4312,9 +4403,26 @@ describe("the Edit dialog", () => {
       const el = await openEdit(api);
       expect(await bottom(el)).toBe("");
       await chooseOption(q(el, "[data-test=edit-profile]")!, "pb");
-      await vi.waitFor(async () => expect(await bottom(el)).toBe(codeMessage("connection.failed")));
+      await vi.waitFor(() =>
+        expect(q(el, "[data-test=edit-device-modal] [data-stage=unreachable]")).not.toBeNull(),
+      );
       expect(field(el, "edit-reader").options).toEqual([]);
       expect(field(el, "edit-reader").placeholder).toBe("");
+      await chooseOption(q(el, "[data-test=edit-profile]")!, "pa");
+      await flush(el);
+      expect(q(el, "[data-first-read-retry]")).toBeNull();
+      await chooseOption(q(el, "[data-test=edit-profile]")!, "pb");
+      await flush(el);
+      vi.mocked(api.getProfileReaders).mockResolvedValue({
+        readerIds: ["r2"],
+        defaultReaderId: null,
+      });
+      await userEvent.click(q(el, "[data-test=edit-device-modal] [data-first-read-retry]")!);
+      await vi.waitFor(() =>
+        expect(field(el, "edit-reader").options.map((option) => option.value)).toEqual(["", "r2"]),
+      );
+      expect(api.getProfileReaders).toHaveBeenLastCalledWith("pb");
+      expect(api.listReaders).toHaveBeenCalledOnce();
     });
 
     describe("a chosen profile's readers answering after Edit was saved and opened again", () => {
@@ -4520,6 +4628,88 @@ describe("add a device", () => {
     await flush(el);
     expect(el.shadowRoot!.activeElement).toBe(q(el, ".heading [data-test=open-add-device]"));
   });
+
+  it("shows loading shapes instead of an empty address while Add waits", async () => {
+    const api = stubApi({ joinRequests: vi.fn().mockResolvedValue([]) });
+    const { el } = await mountWidget<DevicesScreen>("dashboard-devices-screen", {
+      api,
+      qrFor: fakeQr(),
+    });
+    await flush(el);
+    vi.mocked(api.pairingMode).mockReturnValueOnce(new Promise(() => {}));
+    q(el, "[data-test=open-add-device]")!.click();
+    await vi.waitFor(() =>
+      expect(q(el, "[data-test=add-device-modal] wt-placeholder")).not.toBeNull(),
+    );
+    expect(q(el, "[data-test=device-address]")).toBeNull();
+    expect.soft(q(el, "[data-test=waiting-empty]")).toBeNull();
+    const shape = q(el, "[data-test=add-device-modal] wt-placeholder")!.getBoundingClientRect();
+    expect(shape.width).toBeGreaterThan(0);
+    expect.soft(shape.height).toBe(shape.width);
+  });
+
+  it("retries the address without taking a second pairing hold", async () => {
+    const api = stubApi();
+    const { el } = await mountWidget<DevicesScreen>("dashboard-devices-screen", {
+      api,
+      qrFor: fakeQr(),
+    });
+    await flush(el);
+    vi.mocked(api.pairingMode).mockRejectedValueOnce({ code: "connection.failed" });
+    q(el, "[data-test=open-add-device]")!.click();
+    const modal = () => q(el, "[data-test=add-device-modal]")!;
+    await vi.waitFor(() =>
+      expect(
+        modal().querySelector("[data-stage=unreachable] [data-first-read-retry]"),
+      ).not.toBeNull(),
+    );
+    expect(q(el, "[data-test=device-address]")).toBeNull();
+    expect(d(el, "[data-test=waiting-row-r1]")).not.toBeNull();
+    modal().querySelector<HTMLElement>("[data-first-read-retry]")!.focus();
+    await userEvent.keyboard("{Enter}");
+    await vi.waitFor(() =>
+      expect(text(el, "[data-test=device-address]")).toBe("https://waitron.local"),
+    );
+    expect(q(el, "[data-test=device-qr]")).not.toBeNull();
+    expect(api.takePairingHold).toHaveBeenCalledOnce();
+    expect(api.joinRequests).toHaveBeenCalledOnce();
+    await vi.waitFor(() => expect(modal().shadowRoot!.activeElement?.localName).toBe("h2"));
+  });
+
+  it.each(["Try again", "live update"])(
+    "clears the waiting requests failure after %s without restarting pairing",
+    async (source) => {
+      const liveData = new LiveData();
+      const api = stubApi({
+        joinRequests: vi.fn().mockResolvedValue([pending[0]]),
+        ...(source === "live update" ? { liveData } : {}),
+      });
+      const el = await openAdd(api);
+      await toSettings(el);
+      await choosePairProfile(el, "dp1");
+      q(el, "[data-test=pair-submit]")!.click();
+      await vi.waitFor(() => expect(q(el, "[data-test=joined-modal]")).not.toBeNull());
+      vi.mocked(api.joinRequests)
+        .mockRejectedValueOnce({ code: "server.internal" })
+        .mockResolvedValue([{ ...pending[1]!, label: "New request" }]);
+      q(el, "[data-test=add-another-device]")!.click();
+      const retry = "[data-test=add-device-modal] [data-first-read-retry]";
+      await vi.waitFor(() => expect(q(el, retry)).not.toBeNull());
+      expect(q(el, "[data-test=waiting-empty]")).toBeNull();
+      vi.mocked(api.takePairingHold).mockClear();
+      vi.mocked(api.pairingMode).mockClear();
+      vi.mocked(api.joinRequests).mockClear();
+      if (source === "Try again") await userEvent.click(q(el, retry)!);
+      else liveData.refresh();
+      await vi.waitFor(() =>
+        expect(d(el, "[data-test=waiting-row-r2]")?.textContent?.trim()).toBe("New request"),
+      );
+      expect(q(el, retry)).toBeNull();
+      if (source === "Try again") expect(api.pairingMode).not.toHaveBeenCalled();
+      expect(api.takePairingHold).not.toHaveBeenCalled();
+      expect(api.joinRequests).toHaveBeenCalledOnce();
+    },
+  );
 
   it("Add a device takes a hold and shows the QR code and address", async () => {
     const api = stubApi();

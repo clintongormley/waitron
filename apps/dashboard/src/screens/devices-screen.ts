@@ -51,6 +51,8 @@ import { holdNotice, holdNoticeStyles } from "../widgets/hold-notice.js";
 import {
   devicePairingStyles,
   deviceProfileKindLabel,
+  renderPairInstructions,
+  renderPairInstructionsLoading,
   renderPairConfirmation,
   renderPairMatch,
   renderPairNumbers,
@@ -349,7 +351,7 @@ export class DevicesScreen extends LitElement {
    * Whether the session holds `hardware.manage`. While false Edit draws no card reader and sends
    * none; turned back on, the reader shows from the next Edit. A reader read refused with
    * `authorization.not_permitted` also hides it, because the server may know of a change before
-   * this flag does; any other failure of that read is shown at the bottom of Edit.
+   * this flag does.
    */
   @property({ attribute: false }) canManageReaders = true;
   @property({ attribute: false }) canChangeProfiles = false;
@@ -376,6 +378,11 @@ export class DevicesScreen extends LitElement {
     qrPngDataUrl(text, 192);
 
   @state() private addingDevice = false;
+  @state() private addReadError: { error: unknown; joins: boolean } | null = null;
+  readonly #addressRead = new FirstListRead(
+    this,
+    () => this.addingDevice && !this.deviceAddress && !this.addReadError,
+  );
   @state() private deviceAddress = "";
   @state() private qr = "";
   @state() private added: PairedDevice | null = null;
@@ -563,7 +570,11 @@ export class DevicesScreen extends LitElement {
   /** "hidden" when the person may not manage card readers. */
   @state() private readerState: "loading" | "ready" | "hidden" | "failed" = "loading";
   @state() private readers: ReaderRow[] = [];
-  @state() private readerReadError: string | null = null;
+  @state() private readerReadError: {
+    error: unknown;
+    profileOnly?: boolean;
+    retry: () => Promise<void>;
+  } | null = null;
   @state() private chosenReaderId = "";
   /** Who holds each reader and where a payment is in progress, read with the Edit dialog's readers. */
   @state() private readerHolders = new Map<string, ReaderHolderRow>();
@@ -728,12 +739,14 @@ export class DevicesScreen extends LitElement {
   }
 
   override willUpdate(changed: PropertyValues<this>): void {
-    if (changed.has("canManageReaders") && !this.canManageReaders) {
-      this.#disposeReaderDraft();
-      this.readerState = "hidden";
-      this.readerReadError = null;
-      this.editRefusal = clearedRefusal(this.editRefusal, "reader");
-    }
+    if (changed.has("canManageReaders") && !this.canManageReaders) this.#hideReader();
+  }
+
+  #hideReader(): void {
+    this.#disposeReaderDraft();
+    this.readerState = "hidden";
+    this.readerReadError = null;
+    this.editRefusal = clearedRefusal(this.editRefusal, "reader");
   }
 
   override updated(): void {
@@ -803,21 +816,29 @@ export class DevicesScreen extends LitElement {
     this.qr = "";
     this.deviceAddress = "";
     void this.#hold.start();
+    await this.#readAdd(epoch, more, false);
+  }
+
+  async #readAdd(epoch: number, more: boolean, joins: boolean): Promise<void> {
+    this.addReadError = null;
+    const version = this.#joinVersion;
     try {
-      const { deviceAddress } = await this.api.pairingMode();
-      if (epoch !== this.#addEpoch) return;
-      this.deviceAddress = deviceAddress;
-      const qr = await this.qrFor(deviceAddress);
-      if (epoch === this.#addEpoch) this.qr = qr;
-      if (more) {
-        const version = this.#joinVersion;
+      if (!joins) {
+        const { deviceAddress } = await this.api.pairingMode();
+        if (epoch !== this.#addEpoch) return;
+        this.deviceAddress = deviceAddress;
+        const qr = await this.qrFor(deviceAddress);
+        if (epoch !== this.#addEpoch) return;
+        this.qr = qr;
+      }
+      if (more && version === this.#joinVersion) {
+        joins = true;
         const requests = await this.api.joinRequests("device");
-        // A live snapshot or successful pairing supersedes this reopening read.
         if (epoch === this.#addEpoch && version === this.#joinVersion) this.#applyJoins(requests);
       }
     } catch (error) {
-      // A read's failure never replaces an action's message.
-      if (epoch === this.#addEpoch && this.addError === null) this.addError = codeOf(error);
+      if (epoch === this.#addEpoch && (!joins || version === this.#joinVersion))
+        this.addReadError = { error, joins };
     }
   }
 
@@ -864,6 +885,7 @@ export class DevicesScreen extends LitElement {
   #removeAsk(ask: JoinRequestRow): void {
     if (this.#matchedAsks.get(ask.id)?.createdAt === ask.createdAt)
       this.#matchedAsks.delete(ask.id);
+    if (this.addReadError?.joins) this.addReadError = null;
     this.#joinVersion++;
     this.pendingJoins = this.pendingJoins.filter((row) => !sameAsk(row, ask));
   }
@@ -904,6 +926,7 @@ export class DevicesScreen extends LitElement {
   }
 
   #applyJoins(rows: JoinRequestRow[]): void {
+    if (this.addReadError?.joins) this.addReadError = null;
     this.#joinVersion++;
     this.pendingJoins = rows;
     for (const [id, { createdAt }] of this.#matchedAsks)
@@ -1169,6 +1192,8 @@ export class DevicesScreen extends LitElement {
   }
 
   async #loadReader(device: DeviceRow, epoch: number): Promise<void> {
+    this.readerReadError = null;
+    this.readerState = "loading";
     const profileId = device.deviceProfileId;
     try {
       const [{ readerId }, readers, holders, list] = await Promise.all([
@@ -1196,15 +1221,15 @@ export class DevicesScreen extends LitElement {
         this.chosenReaderId = "";
         this.#readerScope?.changed();
         const chosen = this.editForm.profileId;
-        if (!this.profileReaders.has(chosen)) void this.#loadProfileReaders(chosen, epoch);
+        if (!this.profileReaders.has(chosen)) await this.#loadProfileReaders(chosen, epoch);
       }
     } catch (error) {
       if (epoch !== this.#editEpoch || this.readerState !== "loading") return;
       const code = codeOf(error);
-      if (code === "authorization.not_permitted") this.readerState = "hidden";
+      if (code === "authorization.not_permitted") this.#hideReader();
       else {
         this.readerState = "failed";
-        this.readerReadError = code;
+        this.readerReadError = { error, retry: () => this.#loadReader(device, epoch) };
       }
     }
   }
@@ -1212,7 +1237,13 @@ export class DevicesScreen extends LitElement {
   /** After a reader deleted elsewhere is refused, so it drops out of the list; a choice no longer
    * offered goes back to what the device holds. */
   async #rereadReaders(deviceId: string, epoch: number, turn: number): Promise<void> {
+    this.readerReadError = null;
     const profileId = this.editForm.profileId;
+    const current = () =>
+      epoch === this.#editEpoch &&
+      turn === this.#saveTurn &&
+      profileId === this.editForm.profileId &&
+      this.readerState === "ready";
     try {
       const [{ readerId }, readers, holders, list] = await Promise.all([
         this.api.getDeviceReader(deviceId),
@@ -1220,19 +1251,23 @@ export class DevicesScreen extends LitElement {
         this.api.listReaderHolders(),
         this.api.getProfileReaders(profileId),
       ]);
-      if (epoch !== this.#editEpoch || turn !== this.#saveTurn) return;
+      if (!current()) return;
       this.readers = readers;
       this.readerHolders = new Map(holders.map((row) => [row.readerId, row]));
       this.profileReaders = new Map([...this.profileReaders, [profileId, list]]);
-      this.#storedReader = { id: readerId, profileId };
+      this.#storedReader = { id: readerId, profileId: this.editing!.deviceProfileId };
       this.#readerScope?.commit(readerId ?? "");
       if (!this.#readerOptions().some((option) => option.value === this.chosenReaderId)) {
         this.chosenReaderId = readerId ?? "";
         this.#readerScope?.changed();
       }
     } catch (error) {
-      if (epoch !== this.#editEpoch || turn !== this.#saveTurn) return;
-      this.readerReadError = codeOf(error);
+      if (!current()) return;
+      if (codeOf(error) === "authorization.not_permitted") return this.#hideReader();
+      this.readerReadError = {
+        error,
+        retry: () => this.#rereadReaders(deviceId, epoch, this.#saveTurn),
+      };
     }
   }
 
@@ -1299,19 +1334,30 @@ export class DevicesScreen extends LitElement {
     );
     this.chosenReaderId = "";
     this.#readerScope?.changed();
-    if (this.readerState === "loading") this.#profileChangedWhileReaderLoads = true;
+    if (this.readerState === "loading" || this.readerState === "failed")
+      this.#profileChangedWhileReaderLoads = true;
+    else if (this.readerReadError?.profileOnly) this.readerReadError = null;
+    else if (this.readerReadError) return;
     if (this.readerState === "ready" && !this.profileReaders.has(profileId))
       void this.#loadProfileReaders(profileId, this.#editEpoch);
   }
 
   async #loadProfileReaders(profileId: string, epoch: number): Promise<void> {
+    this.readerReadError = null;
     try {
       const list = await this.api.getProfileReaders(profileId);
       if (epoch !== this.#editEpoch) return;
       this.profileReaders = new Map([...this.profileReaders, [profileId, list]]);
     } catch (error) {
       if (epoch !== this.#editEpoch) return;
-      this.readerReadError = codeOf(error);
+      if (this.editForm.profileId !== profileId || this.readerState !== "ready") return;
+      if (codeOf(error) === "authorization.not_permitted") this.#hideReader();
+      else
+        this.readerReadError = {
+          error,
+          profileOnly: true,
+          retry: () => this.#loadProfileReaders(profileId, epoch),
+        };
     }
   }
 
@@ -1808,7 +1854,10 @@ export class DevicesScreen extends LitElement {
   #renderWaiting(): TemplateResult | typeof nothing {
     if (this.added !== null) return nothing;
     if (this.pendingJoins.length === 0)
-      return this.holdStatus === "lapsed" || this.holdStatus === "failed"
+      return !this.deviceAddress ||
+        this.addReadError ||
+        this.holdStatus === "lapsed" ||
+        this.holdStatus === "failed"
         ? nothing
         : html`<p class="waiting" data-test="waiting-empty">
             <wt-spinner></wt-spinner
@@ -1900,7 +1949,7 @@ export class DevicesScreen extends LitElement {
   #renderAddDialog(): TemplateResult | typeof nothing {
     if (!this.addingDevice || (this.added !== null && this.pairRequest === null)) return nothing;
     const epoch = this.#addEpoch;
-    const [before, after] = t("devices.add_hint").split("{address}");
+    const failure = this.addReadError;
     return html`<wt-modal
       class=${this.pairRequest !== null ? "pairing-dialog pairing-underlay" : "pairing-dialog"}
       size="standard"
@@ -1923,15 +1972,22 @@ export class DevicesScreen extends LitElement {
         guide-label=${t("help.guide_link")}
         >${t("devices.add_help")}</wt-help-tooltip
       >
-      <div class="pair-instructions">
-        ${this.qr === "" ? nothing : html`<img class="qr" data-test="device-qr" src=${this.qr} alt=${t("devices.qr_alt")} />`}
-        <div class="pair-directions">
-          <p class="hint">
-            ${before}<strong data-test="device-address">${this.deviceAddress}</strong>${after}
-          </p>
-          ${this.holdStatus === "held" ? html`<p class="hint" data-test="pairing-open">${t("devices.window_open")}</p>` : nothing}
-        </div>
-      </div>
+      ${
+        failure
+          ? dashboardReadNotice(
+              failure.error,
+              () => this.#readAdd(epoch, this.hasJoined, failure.joins),
+              t(failure.joins ? "devices.numbers_load_failed" : "devices.pairing_load_failed"),
+            )
+          : nothing
+      }
+      ${
+        this.deviceAddress
+          ? renderPairInstructions(this.deviceAddress, this.qr, this.holdStatus === "held")
+          : failure
+            ? nothing
+            : renderPairInstructionsLoading(this.#addressRead.view)
+      }
       ${holdNotice(this.holdStatus, () => void this.#hold.start())}
       ${
         this.askedAgain === null
@@ -2166,6 +2222,7 @@ export class DevicesScreen extends LitElement {
       }}
     >
       <div class="edit-fields">
+        ${reader && this.readerReadError ? dashboardReadNotice(this.readerReadError.error, this.readerReadError.retry, t("payments.readers_load_failed")) : nothing}
         ${this.#renderIdentityFields(
           "edit",
           form,
@@ -2242,7 +2299,7 @@ export class DevicesScreen extends LitElement {
       <wt-form-actions
         slot="footer"
         data-test="edit-actions"
-        .error=${bottomMessage(refusal(this.editError), reader ? refusal(this.readerReadError) : null)}
+        .error=${bottomMessage(refusal(this.editError))}
       >
         <wt-button
           slot="cancel"
