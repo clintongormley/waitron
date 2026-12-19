@@ -670,7 +670,7 @@ export class ModulesScreen extends LitElement {
               ${inUse ? html`<a data-test="remove-readers" href="/payments">${text("modules.open_readers")}</a>` : ""}
               <wt-form-actions
                 slot="footer"
-                .error=${inUse ? `${text("modules.remove_readers")} ${this.readerNames.join(", ")}` : this.switchError ? codeMessage(this.switchError) : ""}
+                .error=${inUse ? `${text("modules.remove_readers")} ${this.readerNames.join(", ")}.` : this.switchError ? codeMessage(this.switchError) : ""}
                 ><wt-button
                   slot="cancel"
                   variant="secondary"

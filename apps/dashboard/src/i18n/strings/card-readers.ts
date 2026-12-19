@@ -20,6 +20,8 @@ export const catalanCardReaders = {
   "payments.reader_col_battery": "Bateria",
   "payments.readers_loading": "S’estan comprovant els lectors de targetes…",
   "payments.readers_load_failed": "No s’han pogut carregar els lectors de targetes.",
+  "payments.providers_load_failed": "No s’han pogut carregar els proveïdors de targetes.",
+  "payments.reader_tills_load_failed": "No s’han pogut carregar les caixes dels lectors.",
   "payments.readers_no_answer": "El servidor no ha respost.",
   "payments.details": "Detalls",
   "payments.edit_named": "Edita {name}",

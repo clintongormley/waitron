@@ -225,7 +225,7 @@ it("confirms provider Off separately from configuration and keeps attached-reade
   expect(link.textContent?.trim()).toBe("Open Card readers");
   expect(api.setPaymentProviderState).toHaveBeenCalledWith("sumup", false, 0);
   await el.updateComplete;
-  expect((await message())?.textContent).toContain("Front reader");
+  expect((await message())?.textContent).toContain("Front reader.");
 });
 it.each([390, 1280])(
   "shows a linked chevron when Configure is the provider's only action (%i px)",

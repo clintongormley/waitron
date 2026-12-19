@@ -2403,10 +2403,8 @@ export class PaymentsScreen extends LitElement {
 
   #renderReaders(): TemplateResult {
     const readerConnection = isUnreachableReadError(this.readersLoadError?.error);
-    const failed = [
-      this.#listQueries.failure("listPaymentProviders"),
-      this.#listQueries.failure("listReaderHolders"),
-    ];
+    const providers = this.#listQueries.failure("listPaymentProviders");
+    const failed = [providers, this.#listQueries.failure("listReaderHolders")];
     const refusalRead = failed.find((read) => read && !isUnreachableReadError(read.error));
     const unreachable =
       this.machinesUnreachable || failed.some((read) => isUnreachableReadError(read?.error));
@@ -2430,7 +2428,19 @@ export class PaymentsScreen extends LitElement {
           ? dashboardReadNotice({ code: "connection.failed" }, () => this.#retryReaderReads(true))
           : nothing
       }
-      ${refusalRead ? dashboardReadNotice(refusalRead.error, readerConnection || unreachable ? undefined : () => this.#load(true)) : nothing}
+      ${
+        refusalRead
+          ? dashboardReadNotice(
+              refusalRead.error,
+              readerConnection || unreachable ? undefined : () => this.#load(true),
+              t(
+                refusalRead === providers
+                  ? "payments.providers_load_failed"
+                  : "payments.reader_tills_load_failed",
+              ),
+            )
+          : nothing
+      }
       ${needsProvider ? html`${refusal}${cardProviderNeeded()}` : this.#renderReaderTable(refusal)}
       <dashboard-other-card-machines
         .api=${this.api}

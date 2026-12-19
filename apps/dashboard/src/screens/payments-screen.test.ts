@@ -3315,7 +3315,7 @@ describe("the readers list while it loads and when it cannot load", () => {
     const { el } = await mount(api);
     const retries = el.shadowRoot!.querySelectorAll<HTMLElement>("[data-first-read-retry]");
     expect(retries).toHaveLength(1);
-    expect(el.shadowRoot!.textContent).toContain(codeMessage("server.internal"));
+    expect(el.shadowRoot!.textContent).toContain("Card providers could not be loaded.");
     retries[0]!.click();
     await vi.waitFor(() => expect(api.listPaymentProviders).toHaveBeenCalledTimes(2));
     expect(api.listReaderHolders).toHaveBeenCalledTimes(2);
@@ -3353,10 +3353,10 @@ describe("the readers list while it loads and when it cannot load", () => {
       }),
     );
     await vi.waitFor(() => expect(failBox(el)).not.toBeNull());
-    expect(text(pageAlert(el))).toBe(codeMessage("server.internal"));
+    expect(text(pageAlert(el))).toBe("The readers’ tills could not be loaded.");
     failProviders({ code: "connection.timed_out" });
     await flush(el);
-    expect(text(pageAlert(el))).toBe(codeMessage("server.internal"));
+    expect(text(pageAlert(el))).toBe("The readers’ tills could not be loaded.");
   });
 
   it("retries the other card machines after the reader list loads", async () => {
