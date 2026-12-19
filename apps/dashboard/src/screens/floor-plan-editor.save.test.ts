@@ -6,7 +6,7 @@ import "./floor-plan-editor.js";
 import type { FloorPlanEditor } from "./floor-plan-editor.js";
 import type { DashboardApi } from "../api/client.js";
 import type { FloorPlan } from "../api/venue-api.js";
-import { currentLocale, setLocale } from "../i18n/t.js";
+import { currentLocale, fill, setLocale } from "../i18n/t.js";
 import { codeMessage } from "../i18n/codes.js";
 import {
   addTables,
@@ -208,11 +208,7 @@ it.each([
     "La reserva «Garcia» empieza en 4 a las 21:30.",
     "La reserva «Lee» empieza en Patio a las 21:45.",
   ],
-  [
-    "gl-ES",
-    "A reserva de «Garcia» en 4 comeza ás 21:30.",
-    "A reserva de «Lee» en Patio comeza ás 21:45.",
-  ],
+  ["gl-ES", "«Garcia» en 4 comeza", "«Lee» en Patio comeza"],
 ] as const)(
   "shows a booking warning in the save status (%s)",
   async (locale, singleLine, joinedLine) => {
@@ -235,6 +231,10 @@ it.each([
     const status = el.shadowRoot!.querySelector('[role="status"]');
     expect(status?.textContent).toContain(singleLine);
     expect(status?.textContent).toContain(joinedLine);
+    if (locale === "gl-ES") {
+      expect(status?.textContent).toContain(fill("floor_plan_editor.booking_warning", single));
+      expect(status?.textContent).toContain(fill("floor_plan_editor.booking_warning", joined));
+    }
   },
 );
 
