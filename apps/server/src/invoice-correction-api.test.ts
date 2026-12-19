@@ -41,6 +41,7 @@ import { personHolding } from "./testing/session-holding.js";
 import { parkOrder } from "./working-order-open.js";
 import { readInvoiceNumber } from "./stored-order-lines.js";
 import { issueOrderInvoice } from "./testing/issue-order.js";
+import { credit } from "./testing/order-venue.js";
 import { inTx, provisionBillVenue, send, type BillVenue } from "./testing/bill-venue.js";
 import { takeOver } from "./testing/taken-over.js";
 import { testTradingAdmission } from "./testing/trading-admission.js";
@@ -1683,6 +1684,17 @@ describe("Refund a payment gives back only what Correct invoice would not take n
     expect(await plainRefund(saleId, await cashOf(saleId), "5.00")).toMatchObject({
       status: 200,
       json: { state: "completed", appliedAmount: "5.00" },
+    });
+  });
+
+  it("refuses it on a ticket whose earlier corrections cannot be read, writing nothing", async () => {
+    const saleId = await sold(["10.00"]);
+    const [sale] = await venue.db.select().from(sales).where(eq(sales.id, saleId));
+    // A filed credit naming none of the ticket's lines leaves its history unreadable.
+    await credit(venue, sale!.workingOrderId!, "1.00", "-1.10");
+    await refusedWithNothingWritten(saleId, await cashOf(saleId), "5.00", {
+      code: "sale.correction_history_unusable",
+      params: {},
     });
   });
 

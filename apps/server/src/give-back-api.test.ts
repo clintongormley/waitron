@@ -1,9 +1,10 @@
 import { randomUUID } from "node:crypto";
-import { and, eq } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
 import { describe, expect, it, onTestFinished, vi } from "vitest";
 import {
   floorZones,
   invoiceCorrections,
+  printJobs,
   refunds,
   sales,
   tenders,
@@ -26,6 +27,7 @@ import type { GiveBackView } from "./give-back-read.js";
 import { advanceBills, provisionAdvanceVenue, type AdvanceVenue } from "./testing/advance-bills.js";
 import { inTx, send } from "./testing/bill-venue.js";
 import { openedCorrection, previewedSplit } from "./testing/invoice-correction.js";
+import { credit } from "./testing/order-venue.js";
 import { enrolDeviceForTest } from "./testing/enrol.js";
 import { BASIC_ACTIONS } from "./testing/session-device.js";
 import { SESSION_COOKIE } from "./till-session.js";
@@ -75,9 +77,8 @@ useVenueDb({
 });
 
 const venue = () => advanceVenue.venue;
-const { seated, advance, payRest, restId, giveBack, refundsOf, exampleTable } = advanceBills(
-  () => advanceVenue,
-);
+const { seated, advance, payRest, restId, giveBack, refundsOf, exampleTable, pressBody, press } =
+  advanceBills(() => advanceVenue);
 
 const read = (saleId: string, cookie = venue().cookie) =>
   send(venue().app, cookie, "GET", `/api/transactions/${saleId}/give-back`);
@@ -335,5 +336,38 @@ describe("POST …/give-back/preview checks the records once", () => {
       json: { parts: [{ kind: "correction", amount: "10.00" }] },
     });
     expect(checks).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("GET …/give-back, its preview and POST …/give-back on a receipt whose earlier corrections cannot be read", () => {
+  it("shows the refusal on the read and the preview, and refuses a press, moving no money and filing nothing", async () => {
+    const billId = await seated("Salad bowl");
+    await payRest(billId, "20.00");
+    const saleId = await restId(billId);
+    const body = await pressBody(saleId, "5.00");
+    // A filed credit naming none of the receipt's lines leaves its history unreadable.
+    await credit(venue(), billId, "1.00", "-1.10");
+    const reason = { code: "sale.correction_history_unusable", params: {} };
+    const view = (await read(saleId)).json as unknown as GiveBackView;
+    expect(view).toMatchObject({
+      choices: { goodwill: { available: false, reason }, dishes: { available: false, reason } },
+    });
+    expect(view.lines).not.toHaveLength(0);
+    expect(view.lines.map((line) => line.reason)).toEqual(view.lines.map(() => reason));
+    expect(await preview(saleId, { purpose: "goodwill", amount: "5.00" })).toEqual({
+      status: 409,
+      json: reason,
+    });
+    const written = async () => ({
+      rows: await rowCount(),
+      ...(await inTx(venue(), async (tx) => ({
+        prints: await tx.select().from(printJobs),
+        fiscal: (await tx.execute(sql`select * from verifactu_records order by id`)).rows,
+      }))),
+    });
+    const before = await written();
+    expect(await press(saleId, body)).toEqual({ status: 409, json: reason });
+    expect(await written()).toEqual(before);
+    expect(await refundsOf(saleId)).toEqual([]);
   });
 });
