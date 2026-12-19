@@ -271,6 +271,75 @@ it("refuses when the reopened bill copies a discounted dish at neither its price
   );
 });
 
+/** A printed bill of a Coffee given free from its 6.05 list price, and a Tea, the Coffee wholly
+ * cancelled after its ticket listed it: taken off the bill when `removal` writes its cancel event,
+ * or cancelled with its charge kept when none is written. Reopened with the Coffee's copy at 0.00
+ * and unstamped. Answers the reopened bill and the printed bill's ticket. */
+async function reopenCancelledCoffee(
+  removal: boolean,
+): Promise<{ reopenedBillId: string; saleId: SaleId }> {
+  const printed = await bill("open");
+  const [coffee] = await suite.db
+    .insert(workingOrderLines)
+    .values(
+      [
+        { name: "Coffee", unitPriceGross: 0, lineTotal: 0, listUnitPriceGross: 605 },
+        { name: "Tea", unitPriceGross: 605, lineTotal: 605 },
+      ].map((line, index) => ({
+        ...line,
+        workingOrderId: printed,
+        lineNo: index + 1,
+        descriptions: { "es-ES": line.name, "ca-ES": line.name },
+        quantity: 1000,
+      })),
+    )
+    .returning({ id: workingOrderLines.id });
+  await suite.db.run(sql`insert into line_service_cancellations
+    (line_id, quantity, cancelled_at, was_started, actor_id)
+    values (${coffee!.id}, 1000, ${AT}, 0, ${staffId})`);
+  if (removal)
+    await suite.db.run(sql`insert into order_events (id, kind, at, line_id, from_order_id, detail)
+      values (${crypto.randomUUID()}, 'dish.cancelled', ${AT}, ${coffee!.id}, ${printed},
+        '{"voidedQuantity":1}')`);
+  await suite.db
+    .update(workingOrders)
+    .set({ status: "placed" })
+    .where(eq(workingOrders.id, printed));
+  const saleId = await issueTicket(printed);
+  await suite.db.run(sql`insert into sale_line_dishes (id, sale_line_id, dish_line_id)
+    select ${crypto.randomUUID()}, id, ${coffee!.id} from sale_lines where sale_id = ${saleId}`);
+  const reopenedBillId = await reopen(printed);
+  await suite.db
+    .update(workingOrderLines)
+    .set({ listUnitPriceGross: null })
+    .where(
+      and(
+        eq(workingOrderLines.workingOrderId, reopenedBillId),
+        eq(workingOrderLines.name, "Coffee"),
+      ),
+    );
+  return { reopenedBillId, saleId };
+}
+
+it("credits a ticket whose dish was taken off its bill, the reopened bill's copy charging nothing", async () => {
+  const { reopenedBillId, saleId } = await reopenCancelledCoffee(true);
+  const result = await apply(await wholeCredit(saleId), {
+    reopenedBillId,
+    tillSessionId: staffSessionId,
+  });
+  const [row] = await suite.db.select().from(sales).where(eq(sales.id, result.saleId));
+  expect(row).toMatchObject({ authorizedBy: staffId, correctsSaleId: saleId });
+});
+
+it("refuses when the reopened bill copies at 0.00 a dish cancelled with its charge kept", async () => {
+  const { reopenedBillId, saleId } = await reopenCancelledCoffee(false);
+  await expectRefused(
+    await wholeCredit(saleId),
+    { reopenedBillId, tillSessionId: staffSessionId },
+    reopenInvalid(reopenedBillId, "dishes_missing", saleId),
+  );
+});
+
 it("refuses a partial correction", async () => {
   const reopenedBillId = await reopen(printedBillId);
   const whole = await wholeCredit();

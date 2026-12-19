@@ -96,6 +96,7 @@ import {
 import { billOwes } from "./party-close.js";
 import { readOriginalReceiptPrint } from "./receipt-print.js";
 import { isReopenedIn } from "./reopened-party-guard.js";
+import { removedUnshared } from "./removed-unshared.js";
 import { readIssuedSales } from "./sale-due.js";
 import { handedOver, servedOrCharged, type ServedBillDish } from "./served-dishes.js";
 import { invoicedCustomer } from "./split-after-print.js";
@@ -141,14 +142,17 @@ export interface ComingOffReceipt {
 /**
  * Whether the receipt files amounts its lines were not charged, because its dishes carry different
  * VAT rates: a set menu's price on its dishes (`shareSetMenus`), or the price paid shared with a dish
- * or an extra given free (`shareFreeItems`).
+ * or an extra given free (`shareFreeItems`). A line in `removed` was taken off the bill, not given
+ * free, and does not count.
  */
-function isSpread({ stored, filed }: BillFiling): boolean {
+function isSpread({ stored, filed }: BillFiling, removed: ReadonlySet<string>): boolean {
   if (filed.some((row) => row.setMenuPart !== null)) return true;
   const rates = new Set(filed.filter((row) => row.lineGross !== 0).map((row) => row.vatRate));
   return (
     rates.size > 1 &&
-    stored.some((line) => line.lineTotal === 0 && (line.listUnitPriceGross ?? 0) > 0)
+    stored.some(
+      (line) => !removed.has(line.id) && line.lineTotal === 0 && (line.listUnitPriceGross ?? 0) > 0,
+    )
   );
 }
 
@@ -167,7 +171,7 @@ export async function comingOffReceipt(
   // A payment on account taken off has no line on the bill, so it would stop the rest pairing.
   const filing = { ...read, filed: read.filed.filter((row) => row.advanceRole !== "deduction") };
   const pairs = pairFiling(filing);
-  const spread = isSpread(filing);
+  const spread = isSpread(filing, await removedUnshared(tx, billId, filing, pairs));
   const lines = new Map(stored.map((line) => [line.id, line]));
   const menuOf = (lineId: string) => {
     const line = lines.get(lineId)!;

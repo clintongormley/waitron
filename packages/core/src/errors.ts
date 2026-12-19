@@ -33,7 +33,8 @@ declare module "@waitron/shared" {
     /** A whole credit filed on a reopened bill's authority (`authorizeReopenedCredit`) that is
      * partial (`not_whole`), whose `reopenedBillId` is not an open bill reopened from the
      * credited ticket's bill (`no_reopened_bill`), or that does not hold a copy of each of that
-     * bill's lines (`dishes_missing`). Refused before a number is allocated. */
+     * bill's lines but those taken off it (`removedLine`) (`dishes_missing`). Refused before a
+     * number is allocated. */
     "sale.correction_reopen_invalid": {
       saleId: string;
       reopenedBillId: string;

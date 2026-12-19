@@ -1,9 +1,10 @@
-import { eq, inArray } from "drizzle-orm";
+import { and, eq, inArray } from "drizzle-orm";
 import {
   newId,
   insertInChunks,
   lineServiceCancellations,
   orderGroups,
+  removedLine,
   sales,
   workingOrderLines,
   workingOrders,
@@ -495,9 +496,11 @@ async function openSplitBill(
 }
 
 /**
- * Copies every line of `fromBillId` onto `toBillId`, which holds none, at its list price, with
+ * Copies every line of `fromBillId` onto `toBillId`, which holds none, at its list price, except a
+ * line taken off the bill (`removedLine`), copied as it stands at no charge with no list price, with
  * whether its set menus were proven cheapest, holds the printed bill's comps and discounts on the
- * copies again ({@link giveDiscountsAgain}), and answers each line's copy by the original's id.
+ * copies again ({@link giveDiscountsAgain}), but not on a line taken off, and answers each line's copy
+ * by the original's id.
  * Kitchen state, print links and sale links stay with the originals. The dishes
  * Close without paying took off (`closedOff`, the quantity of each by line id) are copied too, for
  * the caller to take off, but not their service cancellations.
@@ -514,6 +517,16 @@ export async function copyBillDishes(
     .where(eq(workingOrderLines.workingOrderId, fromBillId))
     .orderBy(workingOrderLines.lineNo);
   const copyOf = new Map(rows.map((row) => [row.id, newId()]));
+  const removed = new Set(
+    (
+      await tx
+        .select({ id: workingOrderLines.id })
+        .from(workingOrderLines)
+        .where(
+          and(eq(workingOrderLines.workingOrderId, fromBillId), removedLine(workingOrderLines.id)),
+        )
+    ).map(({ id }) => id),
+  );
   // The originals keep their cohorts, and `(cohort_id, cohort_ordinal)` is unique.
   const cohorts = new Map<string, string>();
   const cohortFor = (cohortId: string): string => {
@@ -529,18 +542,20 @@ export async function copyBillDishes(
     parentLineId: row.parentLineId === null ? null : copyOf.get(row.parentLineId)!,
     setMenuLineId: row.setMenuLineId === null ? null : copyOf.get(row.setMenuLineId)!,
     cohortId: row.cohortId === null ? null : cohortFor(row.cohortId),
-    ...(row.listUnitPriceGross === null
-      ? {}
-      : {
-          unitPriceGross: row.listUnitPriceGross,
-          lineTotal: decimalToCents(
-            lineGross(
-              { unit: row.listUnitPriceGross, priceQuantity: row.priceQuantity },
-              row.quantity,
+    ...(removed.has(row.id)
+      ? { listUnitPriceGross: null }
+      : row.listUnitPriceGross === null
+        ? {}
+        : {
+            unitPriceGross: row.listUnitPriceGross,
+            lineTotal: decimalToCents(
+              lineGross(
+                { unit: row.listUnitPriceGross, priceQuantity: row.priceQuantity },
+                row.quantity,
+              ),
             ),
-          ),
-          listUnitPriceGross: null,
-        }),
+            listUnitPriceGross: null,
+          }),
   }));
   // A long bill takes several statements, and a row's set menu or dish must already be stored: a set
   // menu's row can come after its dishes.
@@ -553,7 +568,7 @@ export async function copyBillDishes(
   );
   await carryBillSetMenuCopies(tx, fromBillId, toBillId);
   await carryOrderedPeriods(tx, fromBillId, toBillId);
-  await giveDiscountsAgain(tx, fromBillId, toBillId, copyOf, closedOff);
+  await giveDiscountsAgain(tx, fromBillId, toBillId, copyOf, closedOff, removed);
   const [from] = await tx
     .select({ setMenusExact: workingOrders.setMenusExact })
     .from(workingOrders)

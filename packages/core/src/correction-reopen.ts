@@ -1,6 +1,6 @@
 import "./errors.js";
-import { and, eq, sql } from "drizzle-orm";
-import { sales, workingOrderLines, workingOrders } from "@waitron/db";
+import { and, eq, not, sql } from "drizzle-orm";
+import { removedLine, sales, workingOrderLines, workingOrders } from "@waitron/db";
 import type { Transaction } from "@waitron/db";
 import { signedInPerson } from "@waitron/identity";
 import { AppError, saleId as brandSaleId } from "@waitron/shared";
@@ -12,7 +12,8 @@ import { correctionTargetFor } from "./correction-target.js";
  * `reopened_from` bill's ticket has `saleId` as its correction target (`no_reopened_bill`), and
  * every line of that `reopened_from` bill has a line on `reopenedBillId` with the same name,
  * product, quantity and list price, the price before any comp or discount was written into it
- * (`dishes_missing`); then refuses `session.not_open` unless
+ * (`dishes_missing`), except a line taken off that bill (`removedLine`), which charges nothing
+ * and is copied with no list price; then refuses `session.not_open` unless
  * `sessionId` is open. Its person authorizes, with no permission. Only `openSplitBill`
  * (apps/server/src/split-after-print.ts) sets the link; nothing guards that. */
 export async function authorizeReopenedCredit(
@@ -34,7 +35,7 @@ export async function authorizeReopenedCredit(
   }
   const copies = new Map<string, number>();
   for (const key of await dishKeys(tx, reopenedBillId)) copies.set(key, (copies.get(key) ?? 0) + 1);
-  for (const key of await dishKeys(tx, ticket.billId!)) {
+  for (const key of await dishKeys(tx, ticket.billId!, true)) {
     const left = copies.get(key) ?? 0;
     if (left === 0) throw refuse("dishes_missing");
     copies.set(key, left - 1);
@@ -42,7 +43,11 @@ export async function authorizeReopenedCredit(
   return { authorizedBy: await signedInPerson(tx, args.sessionId) };
 }
 
-async function dishKeys(tx: Transaction, billId: string): Promise<string[]> {
+async function dishKeys(
+  tx: Transaction,
+  billId: string,
+  leaveOutRemoved = false,
+): Promise<string[]> {
   const lines = await tx
     .select({
       name: workingOrderLines.name,
@@ -52,7 +57,12 @@ async function dishKeys(tx: Transaction, billId: string): Promise<string[]> {
       listUnit: sql<number>`coalesce(${workingOrderLines.listUnitPriceGross}, ${workingOrderLines.unitPriceGross})`,
     })
     .from(workingOrderLines)
-    .where(eq(workingOrderLines.workingOrderId, billId));
+    .where(
+      and(
+        eq(workingOrderLines.workingOrderId, billId),
+        leaveOutRemoved ? not(removedLine(workingOrderLines.id)) : undefined,
+      ),
+    );
   return lines.map((line) =>
     JSON.stringify([line.name, line.productId, line.quantity, line.priceQuantity, line.listUnit]),
   );

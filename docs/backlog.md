@@ -147,9 +147,6 @@ that bundle's heading in the area's file: take a bundle as one pull request.
   it). Not yet true on every path. Trace every issuing path and close each gap. Left open by A2011
   parts 1, 2, 3a, 3f and 3l.
   [Detail](backlog/fiscal.md#a2011-every-receipt-or-invoice-waitron-issues-is-printed-or-emailed)
-- **A1950: cancelling a discounted dish on a bill reopened in place files its money at the wrong VAT
-  rates** (fiscal, the owner lands it). The total filed is right. Fix before the till offers Reopen.
-  [Detail](backlog/fiscal.md#a1950-cancelling-a-discounted-dish-on-a-bill-reopened-in-place-files-its-money-at-the-wrong-vat-rates)
 
 - **A cash refund whose answer was lost says nothing once the till's Refund window is reopened.** The
   box pays out the cash, the till never hears, and staff close the window before Check again. If the

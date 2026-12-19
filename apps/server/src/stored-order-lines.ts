@@ -12,6 +12,7 @@ import {
   kitchenStations,
   orderGroups,
   lineServiceCancellations,
+  removedLine,
 } from "@waitron/db";
 import {
   parentProducts,
@@ -127,6 +128,7 @@ async function readLockedLinesForIssuance(
       setMenuVersionId: workingOrderLines.setMenuVersionId,
       setMenuLineId: workingOrderLines.setMenuLineId,
       aLaCarteUnitPrice: workingOrderLines.aLaCarteUnitPrice,
+      removed: sql<number>`${removedLine(workingOrderLines.id)}`,
     })
     .from(workingOrderLines)
     .innerJoin(workingOrders, eq(workingOrders.id, workingOrderLines.workingOrderId))
@@ -134,7 +136,11 @@ async function readLockedLinesForIssuance(
     .leftJoin(parentProducts, parentJoin)
     .where(eq(workingOrderLines.workingOrderId, workingOrderId))
     .orderBy(workingOrderLines.lineNo);
-  const stored = toStoredLines(rows);
+  // A dish taken off the bill was not given free: without its menu price no share of the money paid
+  // goes to its rate. Before grouping, or it would group with a free portion still on the bill.
+  const stored = toStoredLines(
+    rows.map((row) => (row.removed ? { ...row, listUnitPriceGross: null } : row)),
+  );
   const grouped = groupedByPortion(rows, stored);
   const { rates: rowRates, weights } = await readLineVatRates(
     tx,

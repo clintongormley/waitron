@@ -24,7 +24,9 @@ const listed = (ids: readonly string[]) =>
  * names. An amount that took nothing off is not given again. A dish's discount over several of its rows is held on each, as giving holds it on
  * each portion of a till row. What an amount took off the dishes Close without paying took off the
  * bill (`closedOff`, the quantity of each by line id) is not given again, nor is a discount on a set
- * menu that came off with them.
+ * menu that came off with them. The lines taken wholly off the bill after its receipt listed them
+ * (`removed`, by id) hold nothing again: what an amount took off them is not given again, and a
+ * discount on nothing but them is not held.
  */
 export async function giveDiscountsAgain(
   tx: Transaction,
@@ -32,6 +34,7 @@ export async function giveDiscountsAgain(
   toBillId: string,
   copyOf: ReadonlyMap<string, string>,
   closedOff: ReadonlyMap<string, number>,
+  removed: ReadonlySet<string>,
 ): Promise<void> {
   const records = await tx
     .select()
@@ -62,6 +65,12 @@ export async function giveDiscountsAgain(
     .from(workingOrderLines)
     .where(eq(workingOrderLines.workingOrderId, fromBillId));
   const lineOf = new Map(lines.map((line) => [line.id, line]));
+  const takenOff = new Map([
+    ...closedOff,
+    ...lines.flatMap((line): [string, number][] =>
+      line.parentLineId === null && removed.has(line.id) ? [[line.id, line.quantity]] : [],
+    ),
+  ]);
   const covered = await tx
     .select({
       adjustmentId: adjustmentLines.adjustmentId,
@@ -72,7 +81,7 @@ export async function giveDiscountsAgain(
     .from(adjustmentLines)
     .where(inArray(adjustmentLines.adjustmentId, listed(ids)));
   // A set menu loses a dish's charge only by coming off whole.
-  const menusOff = new Set([...closedOff.keys()].map((id) => lineOf.get(id)!.setMenuLineId));
+  const menusOff = new Set([...takenOff.keys()].map((id) => lineOf.get(id)!.setMenuLineId));
   /** What the amount `adjustmentId` took off row `rowId` and its extras, or off every row, less what
    * came off with the dishes. */
   const amountLeft = (adjustmentId: string, rowId?: string) => {
@@ -82,7 +91,7 @@ export async function giveDiscountsAgain(
       if (menusOff.has(row.id)) continue;
       const dish = lineOf.get(row.parentLineId ?? row.id)!;
       if (rowId !== undefined && rowId !== row.id && rowId !== dish.id) continue;
-      const left = (row.quantity * (dish.quantity - (closedOff.get(dish.id) ?? 0))) / dish.quantity;
+      const left = (row.quantity * (dish.quantity - (takenOff.get(dish.id) ?? 0))) / dish.quantity;
       // A row split since repeats what was taken off the quantity it was split from.
       sum += Math.round((taken.reduction * left) / taken.quantity);
     }
@@ -91,7 +100,7 @@ export async function giveDiscountsAgain(
   let position = 0;
   for (const record of standing) {
     const shared = record.sharedFromBillName !== null;
-    const reduced = closedOff.size > 0 && record.action === "discount_amount";
+    const reduced = takenOff.size > 0 && record.action === "discount_amount";
     const given: NewPendingDiscount = {
       action: record.action as (typeof GIVEN_AGAIN)[number],
       percentBp: record.action === "discount_percent" ? record.percentBp : null,
@@ -151,7 +160,9 @@ export async function giveDiscountsAgain(
     const carved = record.splits.find(
       ({ from, to }) => to === line.id && !rows.some(({ id }) => id === from),
     );
-    const first = copyOf.get(line.id)!;
+    const kept = rows.filter(({ id }) => !removed.has(id));
+    if (kept.length === 0) continue;
+    const first = copyOf.get(kept[0]!.id)!;
     const onLine: NewPendingDiscount = {
       ...given,
       lineId: first,
@@ -169,7 +180,7 @@ export async function giveDiscountsAgain(
     const id = await insertPendingDiscount(tx, onLine);
     await copyPendingDiscountsToParts(
       tx,
-      rows.slice(1).map((row) => ({ from: first, to: copyOf.get(row.id)! })),
+      kept.slice(1).map((row) => ({ from: first, to: copyOf.get(row.id)! })),
       new Set([id]),
     );
   }
