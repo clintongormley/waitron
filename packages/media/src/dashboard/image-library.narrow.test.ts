@@ -383,18 +383,17 @@ for (const theme of ["light", "dark"] as const) {
 }
 
 const uses = [
-  { kind: "product", id: "toast", menuId: "menu", name: "Toast", active: true },
+  { kind: "product", id: "toast", name: "Toast", active: true },
   {
     kind: "product",
     id: "old",
-    menuId: "menu",
     name: "Old country toast with seeds",
     active: false,
   },
   {
     kind: "variant",
     id: "large",
-    menuId: "menu",
+    productId: "toast",
     name: "Large",
     active: true,
   },
@@ -479,7 +478,6 @@ for (const theme of ["light", "dark"] as const) {
 const unbroken = {
   kind: "product",
   id: "long",
-  menuId: "menu",
   name: "Tostadadepanrusticoconsemillasyaceitedeoliva",
   active: true,
 };

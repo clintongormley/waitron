@@ -39,7 +39,6 @@ async function mount(theme: "light" | "dark"): Promise<ImageLibrary> {
         {
           kind: "product",
           id: "toast",
-          menuId: "breakfast",
           name: "Toast",
           active: true,
         },

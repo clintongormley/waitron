@@ -3,9 +3,15 @@ import { compareBackupTables } from "@waitron/db";
 import { sniffImageType } from "@waitron/menu";
 import type { BackupVerificationContribution } from "@waitron/module";
 import type { BackupQuery, BackupValue } from "@waitron/store";
+import { PHOTO_HOLDERS, type PhotoHolderKey } from "./photo-holders.js";
 import { MEDIA_TABLES } from "./tables.js";
 
 const immutableTables = ["media_blobs"];
+/** A holder whose rows keep their photo only under a condition, matching its delete trigger. */
+const RETAINED_ONLY: Partial<Record<PhotoHolderKey, string>> = {
+  "menu_version_images.filename":
+    "join menu_releases r on r.version_id=held.version_id where r.state in ('live','queued')",
+};
 export const MEDIA_BACKUP_VERIFICATION: BackupVerificationContribution = {
   version: 1,
   publicEvidenceDigest: null,
@@ -116,7 +122,7 @@ async function checkMedia(query: BackupQuery): Promise<boolean> {
       )
         return false;
     }
-  async function reference(value: unknown): Promise<boolean> {
+  async function reference(column: "filename" | "id", value: unknown): Promise<boolean> {
     if (value === null || value === undefined) return true;
     return (
       typeof value === "string" &&
@@ -124,41 +130,18 @@ async function checkMedia(query: BackupQuery): Promise<boolean> {
       blobs &&
       (await first(
         query,
-        "select 1 from media_images i join media_blobs b on b.hash=i.original_hash where i.filename=?",
+        `select 1 from media_images i join media_blobs b on b.hash=i.original_hash where i.${column}=?`,
         [value],
       )) !== undefined
     );
   }
-  for (const [table, column] of [
-    ["products", "image"],
-    ["sections", "image"],
-    ["section_members", "folder_image"],
-  ] as const) {
-    if (!(await has(query, table))) continue;
-    for await (const row of query.rows(`select ${ident(column)} as value from ${ident(table)}`))
-      if (!(await reference(row.value))) return false;
-  }
-  if (await has(query, "menu_version_images"))
+  for (const holder of PHOTO_HOLDERS) {
+    if (!(await has(query, holder.table))) continue;
+    const retained = RETAINED_ONLY[`${holder.table}.${holder.column}` as PhotoHolderKey] ?? "";
     for await (const row of query.rows(
-      "select mvi.filename from menu_version_images mvi join menu_releases r on r.version_id=mvi.version_id where r.state in ('live','queued')",
+      `select held.${ident(holder.column)} as value from ${ident(holder.table)} held ${retained}`,
     ))
-      if (!(await reference(row.filename))) return false;
-  if (await has(query, "departments")) {
-    for await (const row of query.rows(
-      "select receipt_logo_image_id as id from departments where receipt_logo_image_id is not null",
-    )) {
-      if (
-        typeof row.id !== "string" ||
-        !images ||
-        !blobs ||
-        !(await first(
-          query,
-          "select 1 from media_images i join media_blobs b on b.hash=i.original_hash where i.id=?",
-          [row.id],
-        ))
-      )
-        return false;
-    }
+      if (!(await reference(holder.refersTo, row.value))) return false;
   }
   return true;
 }

@@ -1,6 +1,6 @@
 import { invalidateMediaImages } from "@waitron/ui/src/live-media-image.js";
 import type { ImageEditInput, ImageFraming } from "../framing.js";
-import type { ListImagesOptions } from "../images.js";
+import type { ImageUsage, ListImagesOptions } from "../images.js";
 import type { DashboardRequest, LiveData } from "@waitron/dashboard-kit";
 
 export interface ImageMetadata {
@@ -19,36 +19,7 @@ export interface LibraryImage extends ImageMetadata {
   width: number;
   height: number;
 }
-export type ImageUsage =
-  | { kind: "section"; id: string; internalName: string; ownerMenuId: string }
-  | { kind: "product"; id: string; menuId: string; name: string; active: boolean }
-  | {
-      kind: "variant";
-      id: string;
-      menuId: string;
-      name: string;
-      active: boolean;
-      productActive: boolean;
-    }
-  | {
-      kind: "menu_include";
-      id: string;
-      menuId: string;
-      menuName: string;
-      includedMenuName: string;
-    }
-  | { kind: "menu_version"; id: string; menuId: string; menuName: string; number: number }
-  | {
-      kind: "scheduled_menu_version";
-      id: string;
-      menuId: string;
-      menuName: string;
-      number: number;
-      activatesAt: string;
-    }
-  | { kind: "department_receipt"; id: string; name: string; active: boolean }
-  | { kind: "theme_logo"; id: string; name: string }
-  | { kind: "customer_menu_style"; id: string; name: string };
+export type { ImageUsage };
 export interface ImageQuery {
   search: string;
   language: string;
