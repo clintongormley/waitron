@@ -89,7 +89,6 @@ export interface RetainedTender {
 }
 
 export interface CollectCardDetail {
-  checkedTicket?: TillSaleResult;
   submissionId?: string;
   owed?: string;
   tip?: string;
@@ -203,6 +202,16 @@ export class TillTenderPay extends LitElement {
   >;
   @property({ attribute: false }) directBalance?: BillBalance;
   @property({ attribute: false }) onBalance?: (balance: BillBalance) => void;
+  @property({ attribute: false }) directPayment?: {
+    slip: (
+      bill: string,
+      payment?: string,
+    ) => import("./pay-equipment.js").PaymentSlipAction | undefined;
+    settled: (
+      ticket: TillSaleResult,
+      reader?: import("../api/device-session-api.js").TillActiveReader,
+    ) => void;
+  };
   readonly pending = new TenderPayPending(this);
 
   @state() private owedAsk?: {
@@ -705,6 +714,9 @@ export class TillTenderPay extends LitElement {
   }
 
   #renderView(message: TemplateResult | typeof nothing) {
+    const retry = this.pending.receiptRetry();
+    if (retry) return retry;
+    if (this.directBalance?.status === "settled") return nothing;
     const aboveActions = html`${this.#renderOwedRefusal()}${message}`;
     if (this.confirmation !== undefined) return this.#renderConfirmation(this.confirmation);
     if (this.view === "weighing") return renderWeighing(this.#weighing);

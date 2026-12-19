@@ -85,6 +85,7 @@ export class TillScreenBodies {
         .tipsEnabled=${this.options.tipsEnabled()}
         .cardOutcome=${this.options.cardOutcome()}
         .readerStop=${this.options.directReaderControl(this.options.placement.store.id)}
+        .directPayment=${{ slip: this.pay.paymentSlip.bind(this.pay), settled: this.options.counterSettled }}
         .cardRetryDetail=${this.options.cardRetryDetail()}
         .cardAttemptsOver=${this.options.cardAttemptsOver()}
         .activeReaders=${this.options.payReaders()}

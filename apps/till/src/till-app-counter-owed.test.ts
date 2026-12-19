@@ -11,6 +11,8 @@ import type { TillCounterScreen } from "./screens/till-counter-screen.js";
 import { cleanupWidgets, mountWidget } from "./widgets/test-helpers.js";
 import { currentLocale, setLocale, t } from "./i18n/t.js";
 import {
+  BAR_PRINTER,
+  roleOf,
   balanceOf,
   cardPaymentOf,
   emit,
@@ -106,6 +108,9 @@ async function payAtCounter(
 ): Promise<{ el: TillApp; change: string | null; tender: TillTenderPay }> {
   const balance = typeof formReads === "string" ? partPaid(formReads) : formReads;
   const api = stubApi({
+    getDeviceEquipment: vi.fn().mockResolvedValue({
+      roles: [roleOf("payment_slip", BAR_PRINTER, [BAR_PRINTER])],
+    }),
     getBillBalance: vi.fn(async () => balance),
     collectOrder: vi.fn((...args: Parameters<TillClient["collectOrder"]>) =>
       client.collectOrder(...args),
@@ -642,4 +647,55 @@ it("shows a recovered card in place when another hold ended and money is still o
   expect(el.shadowRoot!.querySelector("till-bill-pay-dialog")).toBeNull();
   expect(button("[data-pay-taken]")).not.toBeNull();
   expect(tender.directBalance?.outstanding).toBe("20.00");
+  el.api.printPaymentSlip = vi.fn().mockResolvedValue({ slip: "queued" });
+  expect(button("[data-print-payment-slip]")).not.toBeNull();
+  button("[data-print-payment-slip]")!.click();
+  await flush(el);
+  expect(el.api.printPaymentSlip).toHaveBeenCalledExactlyOnceWith(id, payment.id);
+  expect(button("[data-payment-slip-queued]")).not.toBeNull();
+});
+
+it("keeps a confirmed card separate from an unreadable receipt and retries without charging", async () => {
+  const { el, tender, button, charges } = await readerAttempt("pending");
+  const payment = cardPaymentOf({ submissionId: charges[0]!, applied: "60.52" });
+  el.api.checkBillReaderPayment = vi.fn().mockResolvedValue({
+    payment,
+    outcome: "received",
+    balance: { ...partPaid("0.00"), status: "settled" },
+  });
+  el.api.getFiledTicket = vi
+    .fn()
+    .mockRejectedValueOnce(new Error("offline"))
+    .mockResolvedValue(invoiceOf("80.52"));
+  button("[data-check-pending]")!.click();
+  await flush(el);
+  expect(tender.shadowRoot!.textContent).toContain(t("bill_pay.ticket_unread"));
+  expect(tender.shadowRoot!.textContent).not.toContain(t("card.payment_unconfirmed"));
+  button("[data-check-pending]")!.click();
+  await flush(el);
+  expect(el.shadowRoot!.querySelector("till-settlement-document-dialog")).not.toBeNull();
+  expect(el.api.checkBillReaderPayment).toHaveBeenCalledTimes(1);
+  expect(el.api.getFiledTicket).toHaveBeenCalledTimes(2);
+  expect(charges).toHaveLength(1);
+});
+
+it("names the original automatic reader on Paid without offering a second slip", async () => {
+  const { el, tender, button, charges } = await readerAttempt("pending");
+  tender.activeReaders = [
+    { id: "r1", name: "Terrace", provider: "stripe_terminal", printsOwnSlipAutomatically: true },
+  ];
+  tender.cardRetryDetail = { ...tender.cardRetryDetail, readerId: "r1" };
+  await tender.updateComplete;
+  el.api.checkBillReaderPayment = vi.fn().mockResolvedValue({
+    payment: cardPaymentOf({ submissionId: charges[0]!, applied: "60.52" }),
+    outcome: "received",
+    balance: { ...partPaid("0.00"), status: "settled" },
+  });
+  el.api.getFiledTicket = vi.fn().mockResolvedValue(invoiceOf("80.52"));
+  button("[data-check-pending]")!.click();
+  await flush(el);
+  const paid = el.shadowRoot!.querySelector("till-settlement-document-dialog")!;
+  expect(paid.paid?.reader).toBe("Terrace");
+  expect(paid.paymentSlip).toBeUndefined();
+  expect(button(".pay, .pay-card, [data-check-pending]")).toBeNull();
 });

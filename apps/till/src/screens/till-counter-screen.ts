@@ -94,7 +94,12 @@ import { LastOrdersRead } from "../state/last-orders-read.js";
 import { lastOrdersClosed, menusOffered } from "../state/ended-menus.js";
 import type { StoredLines } from "../widgets/basket.js";
 import type { ReaderStopControl } from "../widgets/card-waiting.js";
-import type { CollectCardDetail, CardOutcome, CardProvider } from "../widgets/tender-pay.js";
+import type {
+  TillTenderPay,
+  CollectCardDetail,
+  CardOutcome,
+  CardProvider,
+} from "../widgets/tender-pay.js";
 import { orderSheetInsets, placeOrderPanels } from "./table-action-panel-placement.js";
 
 @customElement("till-counter-screen")
@@ -210,6 +215,7 @@ export class TillCounterScreen extends LitElement {
   @property({ type: Boolean }) canMoveStation = false;
   @property({ type: Boolean }) canEditKitchenNote = false;
   @property({ type: Boolean }) tipsEnabled = false;
+  @property({ attribute: false }) directPayment?: TillTenderPay["directPayment"];
   @property() cardOutcome?: CardOutcome;
   @property({ attribute: false }) readerStop?: ReaderStopControl;
   @property({ attribute: false }) cardRetryDetail?: CollectCardDetail;
@@ -903,6 +909,7 @@ export class TillCounterScreen extends LitElement {
               .filters=${this.selectedFilters}
               .paymentWindow=${paymentWindow}
               .readOwed=${this.#direct.read}
+              .directPayment=${this.directPayment}
               .readerApi=${this.api}
               .onBalance=${this.#direct.accept}
               .directBalance=${this.#direct.balance}

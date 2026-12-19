@@ -36,6 +36,7 @@ import type { LateSend } from "../api/drafts-api.js";
 import type { CustomItemApproval, SaleLine } from "../api/order-types.js";
 import { isVersionRefusal } from "../state/menu-refresh.js";
 import {
+  type TillTenderPay,
   type CardOutcome,
   type CollectCardDetail,
   type ConfirmPaymentDetail,
@@ -371,20 +372,23 @@ export class TillCounterTender {
   async #readHeldAfterPaidMeanwhile(): Promise<void> {
     await this.host.counterListRefresh.refreshHeldOrders().catch(() => undefined);
   }
+  readonly checked: NonNullable<TillTenderPay["directPayment"]>["settled"] = (ticket, reader) => {
+    const { id } = this.placement.store;
+    this.placement.setResult(ticket);
+    void this.host.handOver.afterPayment(id);
+    this.placement.showTicket(
+      id,
+      true,
+      settlementForTicket("counter", ticket, {
+        name: reader?.name,
+        printsSlip: reader?.printsOwnSlipAutomatically ?? false,
+      }),
+    );
+    void this.placement.refreshListsAfterWrite(this.placement.operatorSession(), AFTER_SALE_READS);
+  };
+
   async onCollectCard(event: Event, lateSend?: LateSend, closedZoneId?: string): Promise<void> {
     if (this.placement.submitting()) return;
-    const ticket = (event as CustomEvent<CollectCardDetail>).detail.checkedTicket;
-    if (ticket) {
-      const { id } = this.placement.store;
-      this.placement.setResult(ticket);
-      void this.host.handOver.afterPayment(id);
-      this.placement.showTicket(id, true, settlementForTicket("counter", ticket));
-      void this.placement.refreshListsAfterWrite(
-        this.placement.operatorSession(),
-        AFTER_SALE_READS,
-      );
-      return;
-    }
     this.host.startAttempt();
     try {
       await this.#collectCard(event, false, lateSend, closedZoneId);
@@ -529,7 +533,11 @@ export class TillCounterTender {
           detail.owed !== undefined &&
           (out.balance.outstanding === "0.00" || (checking && !out.captureWarning))
         ) {
-          form?.pending.showCollection(null, out.balance);
+          form?.pending.showCollection(
+            null,
+            out.balance,
+            readerMakesSlip ? undefined : out.slipPaymentId,
+          );
           void this.placement.refreshListsAfterWrite(session, AFTER_SALE_READS);
           return;
         }

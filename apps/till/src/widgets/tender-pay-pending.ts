@@ -6,12 +6,12 @@ import { t } from "../i18n/t.js";
 import { reservedOf } from "../state/bill-state.js";
 import { secondCardQuestion } from "./card-waiting.js";
 import { pendingRows } from "./bill-payments-list.js";
-import { paymentTaken } from "./payment-taken.js";
+import { paymentTaken, pendingCheck } from "./payment-taken.js";
 import type { TillTenderPay } from "./tender-pay.js";
 
 export class TenderPayPending {
   #explained?: BillBalance;
-  collected?: { visit: number; change: string | null };
+  collected?: { visit: number; change: string | null; slip?: string };
 
   constructor(private readonly host: TillTenderPay) {}
 
@@ -24,10 +24,10 @@ export class TenderPayPending {
     );
   }
 
-  showCollection(change: string | null, balance: BillBalance) {
+  showCollection(change: string | null, balance: BillBalance, slip?: string) {
     this.host.onBalance?.(balance);
     this.host.shadowRoot?.querySelector<HTMLElement>(".pay")?.blur();
-    this.collected = { visit: this.host.store.loadGeneration, change };
+    this.collected = { visit: this.host.store.loadGeneration, change, slip };
     this.host.requestUpdate();
   }
 
@@ -55,43 +55,67 @@ export class TenderPayPending {
     )?.submissionId;
   }
 
+  #unread?: { bill: BillBalance; retry: () => Promise<void> };
+  receiptRetry() {
+    const unread = this.#unread;
+    if (unread && unread.bill === this.host.directBalance)
+      return html`<wt-foot-button-bar class="direct-foot"
+        ><div slot="message">${formMessage(t("bill_pay.ticket_unread"))}</div>
+        ${pendingCheck(unread.retry, this.host.busy)}</wt-foot-button-bar
+      >`;
+  }
+
   readonly check = async (submissionId: string, done?: () => void) => {
     const { readerApi, directBalance, store } = this.host;
     if (!readerApi || !directBalance) return;
     const { id, loadGeneration } = store;
     const result = await readerApi.checkBillReaderPayment(id, submissionId).catch(() => undefined);
     const balance = result?.sourceBalance ?? result?.balance;
-    const ticket =
-      balance?.status === "settled"
-        ? await readerApi.getFiledTicket(id).catch(() => null)
-        : undefined;
-    if (
-      id !== store.id ||
-      loadGeneration !== store.loadGeneration ||
-      directBalance !== this.host.directBalance
-    )
-      return;
-    this.collected = undefined;
-    if (!result || !balance || ticket === null) {
-      this.#explained = directBalance;
-      this.host.requestUpdate();
-      return;
-    }
-    if (result.outcome !== "pending") readerApi.dropWholeBill(id, submissionId);
-    this.host.onBalance?.(balance);
-    done?.();
-    if (ticket) {
+    const finish = async (): Promise<void> => {
+      const ticket =
+        balance?.status === "settled"
+          ? await readerApi.getFiledTicket(id).catch(() => null)
+          : undefined;
+      if (
+        id !== store.id ||
+        loadGeneration !== store.loadGeneration ||
+        directBalance !== this.host.directBalance
+      )
+        return;
+      this.collected = undefined;
+      if (ticket === null) {
+        this.#unread = { bill: directBalance, retry: finish };
+        this.host.requestUpdate();
+        return;
+      }
+      if (!result || !balance) {
+        this.#explained = directBalance;
+        this.host.requestUpdate();
+        return;
+      }
+      if (result.outcome !== "pending") readerApi.dropWholeBill(id, submissionId);
+      const detail = this.host.cardRetryDetail;
+      const reader =
+        detail?.submissionId === submissionId
+          ? this.host.activeReaders.find((r) => r.id === detail.readerId)
+          : undefined;
       const payment = result.payment;
-      const checkedTicket =
-        payment.state === "received" ? { ...ticket, payment, slipPaymentId: payment.id } : ticket;
-      this.host.dispatchEvent(
-        new CustomEvent("collect-card", {
-          detail: { checkedTicket },
-          bubbles: true,
-          composed: true,
-        }),
-      );
-    }
+      const received = payment?.state === "received";
+      if (!ticket && received)
+        this.showCollection(
+          null,
+          balance,
+          reader?.printsOwnSlipAutomatically ? undefined : payment.id,
+        );
+      else this.host.onBalance?.(balance);
+      done?.();
+      if (ticket)
+        this.host.directPayment?.settled(
+          received ? { ...ticket, payment, slipPaymentId: payment.id } : ticket,
+          received ? reader : undefined,
+        );
+    };
+    await finish();
   };
 
   #rows(submission?: string) {
@@ -145,7 +169,7 @@ export class TenderPayPending {
     return html`<wt-foot-button-bar class="direct-foot">
       <div slot="message">
         ${this.#rows(this.readerCheck)} ${extras}
-        ${this.collected?.visit === this.host.store.loadGeneration ? paymentTaken(this.collected, false, undefined, false) : nothing}
+        ${this.collected?.visit === this.host.store.loadGeneration ? paymentTaken(this.collected, false, this.host.directPayment?.slip(this.host.store.id, this.collected.slip), false) : nothing}
         ${this.#explained && this.#explained === this.host.directBalance ? formMessage(t("deferred_close.payment_unconfirmed")) : nothing}
         ${above}
       </div>
