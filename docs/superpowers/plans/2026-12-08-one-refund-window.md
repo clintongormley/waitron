@@ -1858,6 +1858,13 @@ refund that settles it, the bill shows frame 1 with the corrected closed line.
 - [ ] **Steps:** failing tests (tag "€6.50 to pay", the larger Still to pay line, the corrected closed
   line, Pay opens today's Pay) → run → implement → pass → commit `-s`.
 
+**The till's walk-out on a reopened bill** (watcher, 19 Dec 23:22, on #6466 point 1). The till records
+a walk-out through Close without paying (`close-without-paying.ts`), which still refuses
+`bill.reopened`; 2c-ii (#6466) made only the `unpaid-departure` route close a reopened bill first, and
+no till screen calls that route. #5992 removed the till's Record unpaid departure row (watcher, 16 Dec
+03:14), so this task gives the walk-out its own way in and makes a reopened bill's walk-out close the
+bill first, as #6466's route does.
+
 ### Task 3.6: Reopen from a receipt (frame 7's row), and an earlier day's bill on its own screen
 
 **Files:**
