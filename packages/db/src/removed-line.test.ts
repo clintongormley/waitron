@@ -2,7 +2,7 @@ import { eq, sql } from "drizzle-orm";
 import { beforeEach, describe, expect, it } from "vitest";
 import type { Database } from "./client.js";
 import { CORE_MIGRATIONS } from "./migrations.js";
-import { removedLine } from "./removed-dish.js";
+import { removedLine } from "./removed-line.js";
 import { lineServiceCancellations } from "./schema/line-service-cancellations.js";
 import { menuItems } from "./schema/menu/menu.js";
 import { orderEvents } from "./schema/order-events.js";

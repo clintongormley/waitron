@@ -96,11 +96,11 @@ import {
 import { billOwes } from "./party-close.js";
 import { readOriginalReceiptPrint } from "./receipt-print.js";
 import { isReopenedIn } from "./reopened-party-guard.js";
+import { removedUnshared } from "./removed-unshared.js";
 import { readIssuedSales } from "./sale-due.js";
 import { handedOver, servedOrCharged, type ServedBillDish } from "./served-dishes.js";
 import { invoicedCustomer } from "./split-after-print.js";
 import { readInvoiceNumbers, storedOrderTotal } from "./stored-order-lines.js";
-import { removedUnshared } from "./removed-dish-receipt.js";
 import { refuseBillPaymentInFlight } from "./till-sale.js";
 import { requireEconomicWrite } from "./trading-admission.js";
 import type { DeviceRequestConfig } from "./trading-context.js";
