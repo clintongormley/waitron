@@ -29,20 +29,20 @@ function attempt(over: Partial<InvoiceDeliveryAttempt>): InvoiceDeliveryAttempt 
 }
 
 describe("customerChangeRefusal", () => {
-  it("says the corrected receipt can be neither printed nor emailed when the reopened bill cannot close first", () => {
+  it("says the invoice correction can be neither printed nor emailed when the reopened bill cannot close first", () => {
     const unsendable = [
       refused("device.forbidden_action", { status: 403, action: "receipt" }),
       refused("receipt.no_printer"),
     ];
     for (const error of unsendable)
       expect(customerChangeRefusal(error)).toEqual({
-        message: "This device cannot print the corrected receipt, and it cannot be emailed.",
+        message: "This device cannot print the invoice correction, and it cannot be emailed.",
         field: "",
       });
     setLocale("es");
     for (const error of unsendable)
       expect(customerChangeRefusal(error).message).toBe(
-        "Este dispositivo no puede imprimir el ticket corregido y no se puede enviar por correo.",
+        "Este dispositivo no puede imprimir la corrección de factura y no se puede enviar por correo.",
       );
   });
 

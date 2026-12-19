@@ -29,7 +29,7 @@ export function customerChangeRefusal(error: unknown): { message: string; field:
       : codeMessage("server.internal");
     return { message, field: "" };
   }
-  const unsendable = unsendableCorrection(refused);
+  const unsendable = unsendableCorrection(refused, "customer_change.correction_unsendable");
   if (unsendable !== undefined) return { message: unsendable, field: "" };
   const field =
     code === "invoice.recipient_invalid" &&

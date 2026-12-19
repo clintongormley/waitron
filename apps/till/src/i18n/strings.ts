@@ -458,6 +458,8 @@ export const en = {
     "Full invoice {number} for {name} has been made. Print or email it from here.",
   "reopened_close.correction_unsendable":
     "This device cannot print the corrected receipt, and it cannot be emailed.",
+  "customer_change.correction_unsendable":
+    "This device cannot print the invoice correction, and it cannot be emailed.",
   "full_invoice.no_answer":
     "The box did not answer. If the full invoice was already issued, a repeat request opens that same invoice.",
   "receipt_screen.print_again": "Print again",
@@ -3569,6 +3571,8 @@ export const es: Record<StringKey, string> = {
     "La factura completa {number} para {name} se ha emitido. Imprímela o envíala por correo desde aquí.",
   "reopened_close.correction_unsendable":
     "Este dispositivo no puede imprimir el ticket corregido y no se puede enviar por correo.",
+  "customer_change.correction_unsendable":
+    "Este dispositivo no puede imprimir la corrección de factura y no se puede enviar por correo.",
   "full_invoice.no_answer":
     "El servidor no ha respondido. Si la factura completa ya se emitió, repetir la solicitud abre esa misma factura.",
   "receipt_screen.print_again": "Imprimir otra vez",
