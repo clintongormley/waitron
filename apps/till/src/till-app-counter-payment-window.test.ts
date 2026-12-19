@@ -2098,7 +2098,7 @@ it.each(["ready", "preparing", "returning"] as const)(
       .getByRole("button", { name: /No\. 7.*not paid.*not sent/i })
       .click({ timeout: 2000 });
     await expect.poll(() => screen().roundNumber).toBe(7);
-    expect(foot("park")).toBeNull();
+    expect(page.getByRole("button", { name: t("action.hold"), exact: true }).query()).toBeNull();
     expect(foot("pay").unavailable).toBe(true);
     await userEvent.click(foot("pay"));
     await expect.poll(() => appText(el)).toContain(t("bill_pay.unsent"));
