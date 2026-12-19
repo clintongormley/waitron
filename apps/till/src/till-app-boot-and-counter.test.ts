@@ -951,7 +951,10 @@ describe("till-app session activity", () => {
       const watched = { ...stationBoard, canControl: false };
       const read = vi.fn().mockResolvedValue(watched);
       const monitor = vi.fn().mockReturnValue(watch.promise);
+      const display = { ...till, locale: "en-GB", formFactor: "kds", capabilities: [] };
+      const pass = { ...display, capabilities: ["prepare-orders", "run-the-pass"] };
       const { el, grid } = await pressReady("en-GB", "station", {
+        getTill: vi.fn().mockResolvedValueOnce(pass).mockResolvedValue(display),
         getDeviceStationScreen: read,
         getDeviceStationWatchBoard: monitor,
       });
@@ -968,8 +971,7 @@ describe("till-app session activity", () => {
       const reload = deferred<typeof readyBoard>();
       read.mockClear().mockReturnValue(next.promise);
       monitor.mockReturnValue(reload.promise);
-      if (!control)
-        api.getTill = vi.fn().mockResolvedValue({ ...till, formFactor: "kds", capabilities: [] });
+      if (control) api.getTill = vi.fn().mockResolvedValue(pass);
       emit(station, "kitchen-screen-changed");
       await flush(el);
       expect(strip()).toBe(control ? "Switching to Station…" : undefined);
