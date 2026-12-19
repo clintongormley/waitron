@@ -7,9 +7,6 @@ import {
 } from "@waitron/customer-menu/appearance";
 import {
   CUSTOMER_MENU_FONT_FIELDS,
-  CUSTOMER_MENU_FONT_MAX_BYTES,
-  formatBytes,
-  isCustomerMenuFontFile,
   isStoredColor,
   type CustomerMenuFontField,
   type CustomerMenuFontReference,
@@ -30,7 +27,6 @@ import {
   type LeaveReason,
 } from "@waitron/ui";
 import "@waitron/ui/src/components/wt-delete-dialog.js";
-import "@waitron/ui/src/components/wt-file-input.js";
 import "@waitron/ui/src/components/wt-form-actions.js";
 import "@waitron/ui/src/components/wt-icon.js";
 import "@waitron/ui/src/components/wt-input.js";
@@ -44,17 +40,14 @@ import { live } from "lit/directives/live.js";
 import type { MenuApi } from "../api/menu-api.js";
 import { codeMessage, codeOf, fieldOf } from "../i18n/codes.js";
 import { conjunctionList } from "../i18n/list.js";
-import { currentLocale, fill, t } from "../i18n/t.js";
+import { fill, t } from "../i18n/t.js";
 import { colourValueField, colourValueStyles } from "./color-field.js";
 import { fixLineStyles } from "./fix-line-styles.js";
+import { fontPicker, readFont } from "./font-picker.js";
 import type { ImageUploader } from "./image-upload.js";
 import "./image-upload.js";
 import type { CustomerStyleChange } from "./menu-online-save.js";
 import "./menu-online-preview.js";
-
-function fontLimit(): string {
-  return formatBytes(CUSTOMER_MENU_FONT_MAX_BYTES, currentLocale());
-}
 
 const defaultChoice = "venue-default";
 const colors = ["pageColor", "textColor", "headingColor"] as const;
@@ -535,35 +528,11 @@ export class MenuCustomerStyleDialog extends LitElement {
     this.#fontRequests.set(key, request);
     this.fontErrors = { ...this.fontErrors, [key]: undefined };
     this.#feedback.dismiss(key, "_form");
-    const refuse = (reason: "too_large" | "invalid" | "unreadable") => {
-      if (this.#fontRequests.get(key) === request)
-        this.fontErrors = {
-          ...this.fontErrors,
-          [key]:
-            reason === "too_large"
-              ? fill("customer_menu.style.font_too_large", { size: fontLimit() })
-              : t(`customer_menu.style.font_${reason}`),
-        };
-    };
     try {
-      if (file.size > CUSTOMER_MENU_FONT_MAX_BYTES) {
-        refuse("too_large");
-        return;
-      }
-      const buffer = await file.arrayBuffer();
-      const bytes = new Uint8Array(buffer);
-      if (!isCustomerMenuFontFile(bytes)) {
-        refuse("invalid");
-        return;
-      }
-      const digest = new Uint8Array(await crypto.subtle.digest("SHA-256", buffer));
-      const hash = Array.from(digest, (byte) => byte.toString(16).padStart(2, "0")).join("");
-      await new FontFace(menuFontFamily(hash), buffer).load();
+      const result = await readFont(file, menuFontFamily);
       if (this.#fontRequests.get(key) !== request) return;
-      const base64 = btoa(bytes.reduce((text, byte) => text + String.fromCharCode(byte), ""));
-      this.#edit(key, { hash, name: file.name, file, base64 });
-    } catch {
-      refuse("unreadable");
+      if ("error" in result) this.fontErrors = { ...this.fontErrors, [key]: result.error };
+      else this.#edit(key, { hash: result.hash, name: file.name, file, base64: result.base64 });
     } finally {
       if (this.#fontRequests.get(key) === request) this.#fontRequests.delete(key);
       this.requestUpdate();
@@ -595,27 +564,15 @@ export class MenuCustomerStyleDialog extends LitElement {
           this.#edit(key, event.detail.value);
         }}
       ></wt-combobox>
-      <wt-file-input
-        compact
-        name=${field}
-        label=${t(`customer_menu.style.${key}Upload`)}
-        accept=".woff2,font/woff2"
-        .locale=${currentLocale()}
-        .copy=${{
-          drop: t("customer_menu.style.font_drop"),
-          choose: t(font ? "customer_menu.style.font_replace" : "customer_menu.style.font_choose"),
-          replace: t("customer_menu.style.font_replace"),
-          previewAlt: "",
-        }}
-        .hint=${fill("customer_menu.style.font_format", { size: fontLimit() })}
-        .error=${this.fontErrors[field] ?? refusal}
-        .files=${font?.file ? [font.file] : []}
-        ?disabled=${this.busy}
-        @wt-change=${(event: CustomEvent<{ files: File[] }>) => {
-          event.stopPropagation();
-          void this.#loadFont(field, event.detail.files[0]);
-        }}
-      ></wt-file-input>
+      ${fontPicker({
+        name: field,
+        label: t(`customer_menu.style.${key}Upload`),
+        hasFont: !!font,
+        file: font?.file,
+        error: this.fontErrors[field] ?? refusal,
+        disabled: this.busy,
+        onPick: (file) => void this.#loadFont(field, file),
+      })}
     </div>`;
   }
 

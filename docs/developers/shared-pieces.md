@@ -76,6 +76,7 @@ Use the existing hint for the name of the guest who already has the dish.
 - `dashboard-image-upload` opens the image library. Use its venue-logo variant for Appearance
   and Customer menu. Give a refusal to the picker so it shows under the right logo.
   [Source](../../apps/dashboard/src/widgets/image-upload.ts)
+- Use [`fontPicker` and `readFont`](../../apps/dashboard/src/widgets/font-picker.ts) for a Dashboard WOFF2 upload. See the heading and text fonts in Customer menu styles.
 - `wt-file-input` picks one or more files. See **Photo** and **Photos** above the **Team** tab.
 - `wt-address-lookup` suggests addresses from a provider while accepting street text. See **Street address** in **Ticket**.
 - `wt-colour-chooser` picks a named colour and shows what already uses it. See **Colour** in **Ticket**.
