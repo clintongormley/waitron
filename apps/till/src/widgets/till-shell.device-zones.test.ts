@@ -172,6 +172,13 @@ it("keeps one Floor bar and returns focus to its buttons across resizing", async
     const more = () => root.querySelector<HTMLElement>('[data-test="more-menu"]')!;
     const openMore = () => userEvent.click(more().shadowRoot!.querySelector("button")!);
     const moreTrigger = more().shadowRoot!.querySelector("button")!;
+    const checkMore = () => {
+      const icon = more().querySelector('wt-icon[slot="trigger"]')!;
+      expect.soft(getComputedStyle(icon).color).toBe(getComputedStyle(moreTrigger).color);
+      const badge = more().querySelector('[slot="badge"]')!.getBoundingClientRect();
+      expect.soft(Math.abs(badge.left - icon.getBoundingClientRect().right)).toBeLessThan(5);
+    };
+    checkMore();
     const clockAction = vi.fn();
     el.addEventListener("clock-action", clockAction);
     moreTrigger.focus();
@@ -191,6 +198,7 @@ it("keeps one Floor bar and returns focus to its buttons across resizing", async
     const incoming = page.getByRole("button", { name: /^Department transfers.*2/ });
     await expect.poll(() => incoming.query(), { timeout: 1_000 }).not.toBeNull();
     expect(incoming.element().querySelector("wt-count-badge")?.tone).toBe("warning");
+    checkMore();
     const waiting = more().querySelector("[data-floor-waiting]")!;
     expect(getComputedStyle(waiting).borderTopWidth).toBe("1px");
     expect(getComputedStyle(waiting).marginBlockEnd).toBe("12px");
@@ -241,6 +249,7 @@ it("keeps one Floor bar and returns focus to its buttons across resizing", async
     const originalBar = bar();
     await page.viewport(820, 844);
     expect(bar()).toBe(originalBar);
+    checkMore();
     const wideMenu = floor.shadowRoot!.querySelector("till-floor-zone-menu")!;
     expect(wideMenu).toBe(zoneMenu);
     expect(wideMenu.shadowRoot!.querySelector('[data-dialog="reset"]')).toHaveProperty(

@@ -292,6 +292,7 @@ export const floorBarStyles = css`
     color: var(--wt-color-primary-text);
   }
   .navigation wt-icon[slot="trigger"][name="hamburger"] {
+    color: inherit;
     inline-size: 26px;
     block-size: 26px;
   }
@@ -308,6 +309,9 @@ export const floorBarStyles = css`
   .floor-bar [slot="badge"] {
     inset-block-start: calc(-1 * var(--wt-space-1));
     inset-inline-end: calc(-1 * var(--wt-space-1));
+  }
+  .floor-bar.navigation [slot="badge"] {
+    inset-inline: calc(50% + 13px) auto;
   }
   .floor-bar [data-menu-heading] {
     ${menuSheetSectionHeadingStyles}
