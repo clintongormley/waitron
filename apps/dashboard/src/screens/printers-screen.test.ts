@@ -6399,10 +6399,15 @@ it("follows Forward to a linked printout while an older page loads", async () =>
     finish = () => resolve([]);
   });
   const delivered = Array.from({ length: 100 }, (_, i) => ({ ...jobs[1]!, id: String(i) }));
+  let showLinked!: () => void;
+  const linked = new Promise<typeof jobs>((resolve) => {
+    showLinked = () => resolve(delivered);
+  });
   vi.mocked(api.listRecentJobs)
     .mockResolvedValue(delivered)
     .mockResolvedValueOnce(delivered)
-    .mockReturnValueOnce(older);
+    .mockReturnValueOnce(older)
+    .mockReturnValueOnce(linked);
   const { el } = await mountWidget<PrintersScreen>("dashboard-printers-screen", { api });
   await flush(el);
   q(el, "[data-test=view-job-0]")!.click();
@@ -6415,6 +6420,10 @@ it("follows Forward to a linked printout while an older page loads", async () =>
   await expect.poll(() => location.pathname).toBe("/printers/view/queue/printout/0");
   finish();
   await flush(el);
+  q(el, "[data-test=older-print-jobs]")!.click();
+  showLinked();
+  await flush(el);
+  expect(vi.mocked(api.listRecentJobs).mock.calls).toEqual([[], [1], []]);
   expect(previewDialog(el).job?.id).toBe("0");
 });
 

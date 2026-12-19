@@ -158,7 +158,7 @@ la taula impresa al tiquet de cuina.
 
 Obre **Mostra el document imprès** en una altra pestanya per veure la vista prèvia sobre la cua.
 Enrere tanca la vista prèvia que has obert des de la cua.
-Busca a les pàgines anteriors el treball acabat si ja no és a la pàgina de l’enllaç.
+Tria **Treballs d’impressió més antics** si el treball acabat ja no és a la pàgina de l’enllaç.
 
 Fes servir les fletxes de baix o les tecles de fletxa esquerra i dreta per recórrer
 els documents de la pàgina. En una pantalla petita, desplaça’t de costat per veure

@@ -1208,7 +1208,7 @@ export class PrintersScreen extends LitElement {
   }
 
   async #showCompletedJobs(page: number): Promise<void> {
-    if (this.readingCompletedJobs) return;
+    if (this.readingCompletedJobs || this.#preview.pending) return;
     this.#savedPrinterRefusals.clear();
     const focused = this.shadowRoot?.activeElement as HTMLElement | null | undefined;
     this.readingCompletedJobs = true;
@@ -4086,7 +4086,7 @@ export class PrintersScreen extends LitElement {
               filterNoResultsLabel=${t("categories.combobox_no_results")}
               data-test="jobs-table"
               wrap-to-fit
-              aria-busy=${this.readingCompletedJobs}
+              aria-busy=${this.readingCompletedJobs || this.#preview.pending}
               searchable
               searchLabel=${t("printers.jobs_search")}
               viewKey="waitron.printers.jobs.table"
