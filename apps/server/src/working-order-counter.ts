@@ -1,7 +1,9 @@
+import { clockUnusableAt } from "./clock-unusable.js";
 import { isUnansweredCopy, reopenedColumn } from "./copied-bill-mark.js";
 import "./errors.js";
 import { refuseReopenedBills } from "./reopened-party-guard.js";
 import {
+  withRecoverableWrite,
   withTransaction,
   workingOrders,
   workingOrderLines,
@@ -20,7 +22,7 @@ import { type AttendanceRecorder, captureKitchenActivity } from "./attendance-ca
 import { type OrderEditAuthority, requireOrderBillEditor } from "./bill-editing.js";
 import { refuseBillWithPayments } from "./bill-payment-rows.js";
 import { readOrderInvoice, type IssuedInvoice as OrderInvoice } from "./cancel-credit.js";
-import type { CustomItemConfirmation, CustomOrderLine } from "./custom-item.js";
+import type { CustomItemConfirmation } from "./custom-item.js";
 import { readFormerNumbers } from "./former-numbers.js";
 import { enqueueCorrectionSlips } from "./kitchen-ticket-corrections.js";
 import { firedQuantity, isStarted } from "./kitchen-ticket-state.js";
@@ -32,10 +34,12 @@ import { type OrderStateCounts, readOrderProgress } from "./order-state-counts.j
 import { runServiceCommand, readDeferredBillIds } from "./parties.js";
 import { enqueueCollectionTicket } from "./receipt-print.js";
 import { readIssuedSales } from "./sale-due.js";
+import { clockUnconfirmedRefusal } from "./bill-payment-failures.js";
+import { issueIfFullyPaid } from "./bill-payment-settlement.js";
 import { hasInvoice, sentUnpaidCounterOrder, withSentOrderOpen } from "./sent-order-open.js";
 import { stillMovable } from "./station-move.js";
 import { readInvoiceNumbers } from "./stored-order-lines.js";
-import { refuseBillPaymentInFlight } from "./till-sale.js";
+import { refuseBillPaymentInFlight, type TillSaleResult } from "./till-sale.js";
 import { requireEconomicWrite } from "./trading-admission.js";
 import type { DeviceRequestConfig, OriginConfig, TradingContext } from "./trading-context.js";
 import {
@@ -43,14 +47,16 @@ import {
   type WorkingOrderDeps,
   type OrderAttendance,
   captureOrderEdit,
+  readOrderRevision,
 } from "./working-order-context.js";
 import {
   readEditableOrder,
   refusePaymentInFlight,
   refusePendingItemsPayment,
   requireEditableOrder,
-  type RequestedLine,
+  type UpdateHeldOrderRequest,
 } from "./working-order-edit-state.js";
+import { matchBasketLines } from "./working-order-held-write.js";
 import { applyLineEdits } from "./working-order-line-edits.js";
 import { countEdit } from "./working-order-removal.js";
 import {
@@ -145,7 +151,8 @@ interface CounterRoundRequest extends OrderEditAuthority {
   operatorId: string;
   submissionId: string;
   revision: number;
-  lines: (RequestedLine | CustomOrderLine)[];
+  lines: UpdateHeldOrderRequest["lines"];
+  saveOnly: boolean;
   customItemConfirmation: CustomItemConfirmation;
   zoneConfirmation?: ClosedZoneConfirmation;
   lateSend?: LateSendConfirmation;
@@ -153,13 +160,18 @@ interface CounterRoundRequest extends OrderEditAuthority {
 
 export function sendCounterRound(
   tx: Transaction,
-  deps: Pick<TillSaleDeps, "admission">,
+  deps: TillSaleDeps,
   cfg: DeviceRequestConfig,
   id: string,
   request: CounterRoundRequest,
   wire: { lines: unknown; lateSend: unknown; customItemApprover: string | undefined },
   attendance?: OrderAttendance,
-): Promise<PlaceOrderResult & { revision: number }> {
+): Promise<{
+  id: string;
+  status: "placed" | "settled";
+  revision: number;
+  invoice?: TillSaleResult;
+}> {
   const { operatorId, submissionId, revision, expectedEdit } = request;
   return runServiceCommand(
     tx,
@@ -173,6 +185,7 @@ export function sendCounterRound(
       revision,
       expectedEdit,
       ...wire,
+      saveOnly: request.saveOnly,
       allergy: request.allergy,
       label: request.label,
       zoneConfirmation: request.zoneConfirmation,
@@ -205,7 +218,7 @@ export function sendCounterRound(
       }
       await refuseBillPaymentInFlight(tx, id, "placed");
       await refusePendingItemsPayment(tx, [id]);
-      return withSentOrderOpen(
+      const savedRevision = await withSentOrderOpen(
         tx,
         id,
         async () => {
@@ -219,33 +232,62 @@ export function sendCounterRound(
               .where(eq(workingOrders.id, id));
           }
           const editable = await readEditableOrder(tx, id);
+          const unsent = new Set((await unsentDishLines(tx, id)).map((line) => line.id));
+          const additions = editable.parents.filter((parent) => unsent.has(parent.id));
           const { changed, chargesUnchanged, at } = await applyLineEdits(
             tx,
             cfg,
             id,
-            { ...editable, newWork: "fire" },
-            {
-              edits: [],
-              removed: [],
-              fresh: request.lines,
-              allergy: request.allergy && {
-                patch: request.allergy,
-                freshIndexes: request.lines.map((_, index) => index),
-                openingRetry: false,
-              },
-              customItemConfirmation: request.customItemConfirmation,
-            },
+            { ...editable, newWork: "none" },
+            matchBasketLines(additions, request, true),
             operatorId,
             attendance,
             request.lateSend,
             request.zoneConfirmation,
           );
-          const saved = await countEdit(tx, id, revision, changed, chargesUnchanged);
-          if (changed) await captureOrderEdit(tx, attendance, id, operatorId, saved, "save", at);
-          return { id, status: "placed" as const, revision: saved };
+          if (!request.saveOnly) {
+            const lines = await unsentDishLines(tx, id);
+            await assertSendable(
+              tx,
+              lines.map((line) => line.id),
+            );
+            const routing = routingOnce(tx, new Date());
+            await lateUnsentDishes(tx, id, lines, { ask: request.lateSend }, routing);
+            await fireLines(tx, cfg, id, lines, { routing });
+          }
+          const edited =
+            changed ||
+            !request.saveOnly ||
+            request.allergy !== undefined ||
+            (name !== null && !current.billName);
+          const saved = await countEdit(tx, id, revision, edited, chargesUnchanged);
+          if (edited) await captureOrderEdit(tx, attendance, id, operatorId, saved, "save", at);
+          return saved;
         },
         true,
       );
+      let invoice: TillSaleResult | null = null;
+      if (
+        (!request.saveOnly || request.lines.length === 0) &&
+        cfg.clockUnconfirmed?.() !== true &&
+        !clockUnusableAt(deps.backend, deps.clock.now())
+      ) {
+        // A clock hold rolls back only issuance. Recovery can issue from the received payments.
+        invoice = await withRecoverableWrite(
+          tx,
+          () => issueIfFullyPaid(tx, deps, cfg, id, operatorId),
+          (error) => {
+            if (!clockUnconfirmedRefusal(error)) throw error;
+            return null;
+          },
+        );
+      }
+      return {
+        id,
+        status: invoice ? ("settled" as const) : ("placed" as const),
+        revision: invoice ? await readOrderRevision(tx, id) : savedRevision,
+        ...(invoice === null ? {} : { invoice }),
+      };
     },
     cfg.madeHereSink,
   );

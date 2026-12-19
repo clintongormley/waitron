@@ -1,3 +1,4 @@
+import { gateSeatOnStartClock } from "./start-clock-gate.js";
 import { randomUUID } from "node:crypto";
 import {
   products,
@@ -424,3 +425,68 @@ it.each(["source", "split"] as const)(
     });
   },
 );
+
+it("saves only additions, protecting sent lines and matching the action on retry", async () => {
+  const { venue, id } = await sentOrder();
+  const original = await orderLines(venue, id);
+  const tickets = () => venue.db.select().from(ticketItems);
+  const before = await tickets();
+  const save = { ...(await roundRequest(venue, id)), saveOnly: true };
+  const saved = await postRound(venue, id, save);
+  expect(saved).toMatchObject({
+    status: 200,
+    json: { status: "placed", revision: save.revision + 1 },
+  });
+  expect(await tickets()).toEqual(before);
+  expect(await postRound(venue, id, save)).toEqual(saved);
+  expect(await postRound(venue, id, { ...save, saveOnly: false })).toMatchObject({
+    json: { code: "submission.id_reused" },
+  });
+  expect((await postRound(venue, id, { ...save, submissionId: randomUUID() })).status).toBe(409);
+  const next = await roundRequest(venue, id);
+  const added = (await orderLines(venue, id))[2]!;
+  expect(added.sentAt).toBeNull();
+  const stored = (workingOrderLineId: string) => ({ ...next.lines[0], workingOrderLineId });
+  for (const lines of [
+    [stored(original[0]!.id)],
+    [stored(randomUUID())],
+    [stored(added.id), stored(added.id)],
+  ]) {
+    expect(await postRound(venue, id, { ...next, lines, saveOnly: true })).toMatchObject({
+      json: { code: "management.request_invalid" },
+    });
+  }
+  expect((await postRound(venue, id, { ...next, saveOnly: "true" })).status).toBe(400);
+  expect((await postRound(venue, id, { ...next, lines: [], saveOnly: true })).status).toBe(200);
+  expect(await orderLines(venue, id)).toEqual(original);
+  expect(await tickets()).toEqual(before);
+});
+
+it("sends saved and fresh additions together once, keeping the saved dish id", async () => {
+  const { venue, id } = await sentOrder();
+  const save = { ...(await roundRequest(venue, id)), saveOnly: true };
+  expect((await postRound(venue, id, save)).status).toBe(200);
+  const added = (await orderLines(venue, id))[2]!;
+  const next = await roundRequest(venue, id);
+  const body = {
+    ...next,
+    lines: [
+      { ...next.lines[0], workingOrderLineId: added.id, note: "No salt" },
+      { menuItemId: venue.offerFor("House salad"), quantity: "1" },
+    ],
+  };
+  const holds = () => true;
+  const waiting = venue.appWith({
+    backend: gateSeatOnStartClock(venue.backend, holds),
+    clockUnconfirmed: holds,
+  });
+  const sent = await send(waiting, venue.cookie, "POST", `/api/working-orders/${id}/rounds`, body);
+  expect(sent).toMatchObject({ status: 200, json: { revision: next.revision + 1 } });
+  expect(await postRound(venue, id, body)).toEqual(sent);
+  const rows = await orderLines(venue, id);
+  expect(rows.slice(2)).toMatchObject([
+    { id: added.id, sentAt: expect.any(String), note: "No salt" },
+    { name: "House salad", sentAt: expect.any(String) },
+  ]);
+  expect(await venue.db.select().from(ticketItems)).toHaveLength(4);
+});

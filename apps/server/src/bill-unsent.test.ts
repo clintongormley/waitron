@@ -1,3 +1,13 @@
+import { setRoutingCell } from "@waitron/venue-service";
+import { attachedPrinter } from "./testing/working-order.test-support.js";
+import { settlePendingBillPayments } from "./bill-payments-loop.js";
+import { gateSeatOnStartClock } from "./start-clock-gate.js";
+import { IssuanceRefusal } from "@waitron/core";
+import { AppError } from "@waitron/shared";
+import { billPayments, incidents, printJobs } from "@waitron/db";
+import { offerProducts } from "./testing/zone-offers.js";
+import { parkOrder } from "./working-order-open.js";
+import { saveCounterAddition } from "./testing/counter-addition.js";
 import { billShare } from "./testing/bill-payment-fixture.js";
 import { openTillSession } from "./testing/session-device.js";
 import { seedPersons } from "@waitron/identity/test/person-rows.js";
@@ -12,7 +22,7 @@ import { orderDraftLines, orderDrafts, workingOrderLines, workingOrders } from "
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 
-import { issueIfFullyPaid } from "./bill-payment-settlement.js";
+import { issueHeldBill, issueIfFullyPaid } from "./bill-payment-settlement.js";
 import {
   paySavedBillInCash,
   previewBillPayment,
@@ -25,6 +35,7 @@ import {
   paymentRows,
   provisionBillVenue,
   fiscalRecordCount,
+  seatedHeldWith,
   seatedWith,
   send,
   statusOf,
@@ -408,4 +419,174 @@ describe("unsent dishes block new payments on their own bill", () => {
       expect(fiscalRecordCount(venue, billId)).toBe(1);
     },
   );
+});
+
+const clocks = ["unconfirmed", "unusable", "ready"];
+it.each(clocks)("issues once after Counter Send (clock: %s)", async (state) => {
+  const held = state !== "ready";
+  const id = randomUUID();
+  const { zoneId } = await inTx(venue, (tx) =>
+    offerProducts(tx, { zone: "counter", paidWhen: "ticket_then_pay" }),
+  );
+  if (held)
+    await inTx(venue, async (tx) => {
+      const { station } = await attachedPrinter(
+        tx,
+        { name: "Kitchen " + state },
+        "Kitchen printer " + state,
+      );
+      await setRoutingCell(
+        tx,
+        { row: { kind: "all" }, zoneId },
+        { kind: "station", stationId: station.id },
+      );
+    });
+  const menuItemId = venue.offerFor("Tarta");
+  const fiscal = { ...deps(), admission: testTradingAdmission() };
+  await parkOrder(fiscal, venue.cfg, {
+    id,
+    zoneId,
+    operatorId: venue.operatorId,
+    lines: [{ menuItemId, quantity: "1" }],
+  });
+  await placeOrder(fiscal, venue.cfg, id, venue.operatorId);
+  const { revision } = await inTx(venue, (tx) =>
+    saveCounterAddition(tx, venue, venue.operatorId, id, menuItemId),
+  );
+  const pay = await send(
+    venue.app,
+    venue.cookie,
+    "POST",
+    `/api/working-orders/${id}/payments`,
+    billShare("cash", "36.00"),
+  );
+  expect(pay.json).toMatchObject({ code: "bill.unsent_dishes" });
+  expect(await paymentRows(venue, id)).toHaveLength(0);
+  await inTx(venue, (tx) =>
+    tx.insert(billPayments).values({
+      workingOrderId: id,
+      submissionId: randomUUID(),
+      fingerprint: "paid",
+      kind: "contribution",
+      method: "cash",
+      applied: 3600,
+      tendered: 3600,
+      tip: 0,
+      state: "received",
+      receivedAt: new Date().toISOString(),
+      requestedBy: venue.operatorId,
+      source: "device",
+      deviceId: venue.deviceId,
+    }),
+  );
+  const issue = () =>
+    inTx(venue, (tx) => issueIfFullyPaid(tx, fiscal, venue.cfg, id, venue.operatorId));
+  expect(await issue()).toBeNull();
+  expect(
+    await inTx(venue, (tx) => issueHeldBill(tx, fiscal, venue.cfg, id, venue.operatorId)),
+  ).toBeNull();
+  expect(fiscalRecordCount(venue, id)).toBe(0);
+  const [addition] = await venue.db
+    .select()
+    .from(workingOrderLines)
+    .where(eq(workingOrderLines.workingOrderId, id))
+    .orderBy(workingOrderLines.lineNo)
+    .offset(1)
+    .limit(1);
+  const body = {
+    submissionId: randomUUID(),
+    revision,
+    expectedEdit: null,
+    lines: [{ menuItemId, workingOrderLineId: addition!.id, quantity: "1" }],
+  };
+  const submit = () =>
+    send(venue.app, venue.cookie, "POST", `/api/working-orders/${id}/rounds`, body);
+  if (held) {
+    let waiting = true;
+    const holds = () => waiting && state === "unconfirmed";
+    const clock = {
+      ...venue.clock,
+      now: () => {
+        const reading = venue.clock.now();
+        return waiting && state === "unusable"
+          ? { ...reading, instant: new Date("2024-10-27T12:00:00Z") }
+          : reading;
+      },
+    };
+    const counterReceipts = { due: true };
+    const backend = gateSeatOnStartClock(venue.backend, holds);
+    const app = venue.appWith({ backend, clock, clockUnconfirmed: holds });
+    const recover = () =>
+      settlePendingBillPayments({
+        ...fiscal,
+        cfg: venue.cfg,
+        backend,
+        clockUnconfirmed: holds,
+        clock,
+        counterReceipts,
+      });
+    const jobs = () => venue.db.select({ id: printJobs.id }).from(printJobs);
+    const before = await jobs();
+    const sent = await send(app, venue.cookie, "POST", `/api/working-orders/${id}/rounds`, body);
+    expect(sent).toMatchObject({
+      status: 200,
+      json: { status: "placed", revision: revision + 1 },
+    });
+    expect(await jobs()).toHaveLength(before.length + 1);
+    expect(await recover()).toMatchObject({ errors: [] });
+    expect(fiscalRecordCount(venue, id)).toBe(0);
+    expect(counterReceipts.due).toBe(true);
+    waiting = false;
+    counterReceipts.due = false;
+    expect(await recover()).toMatchObject({ errors: [] });
+    expect(fiscalRecordCount(venue, id)).toBe(0);
+    counterReceipts.due = true;
+    const failure = vi
+      .spyOn(venue.backend, "recordSale")
+      .mockRejectedValueOnce(new Error("write failed"));
+    const failed = await recover().finally(() => failure.mockRestore());
+    expect(failed.errors).toHaveLength(1);
+    expect(counterReceipts.due).toBe(true);
+    expect(await recover()).toMatchObject({ errors: [] });
+    expect(fiscalRecordCount(venue, id)).toBe(1);
+    expect(counterReceipts.due).toBe(false);
+    counterReceipts.due = true;
+    expect(await statusOf(venue, id)).toBe("settled");
+    expect(await jobs()).toHaveLength(before.length + 1);
+    expect(await recover()).toMatchObject({ errors: [] });
+    expect(await submit()).toEqual(sent);
+    expect(await jobs()).toHaveLength(before.length + 1);
+    expect(await paymentRows(venue, id)).toHaveLength(1);
+    expect(fiscalRecordCount(venue, id)).toBe(1);
+    return;
+  }
+  const mismatch = "fiscal.fingerprint_mismatch";
+  const refusing = vi.spyOn(venue.backend, "recordSale").mockRejectedValueOnce(
+    new IssuanceRefusal(new AppError(mismatch, {}), {
+      origin: venue.cfg.origin,
+      detectedAt: new Date(),
+    }),
+  );
+  const refused = await submit().finally(() => refusing.mockRestore());
+  expect(refused.json).toMatchObject({ code: mismatch });
+  expect(fiscalRecordCount(venue, id)).toBe(0);
+  expect(await venue.db.select().from(incidents).where(eq(incidents.code, mismatch))).toHaveLength(
+    1,
+  );
+  const result = await submit();
+  expect(result.json).toMatchObject({ revision: revision + 1 });
+  expect(fiscalRecordCount(venue, id)).toBe(1);
+  expect(await issue()).toBeNull();
+});
+
+it("allows payment for a table course already sent on hold", async () => {
+  const { tabId } = await seatedHeldWith(venue, "Tarta");
+  const pay = await send(
+    venue.app,
+    venue.cookie,
+    "POST",
+    `/api/working-orders/${tabId}/payments`,
+    billShare("cash", "18.00"),
+  );
+  expect(pay.json).toMatchObject({ outcome: "received" });
 });

@@ -1,3 +1,4 @@
+import { withIssuanceTransaction } from "@waitron/core";
 import type { AllergyPatch } from "@waitron/module";
 import { normaliseAllergyPatch } from "./party-allergy.js";
 import { type Transaction, withTransaction, workingOrders } from "@waitron/db";
@@ -58,7 +59,7 @@ import {
 } from "./working-order-invoice.js";
 import { parkOrder } from "./working-order-open.js";
 import { parseParkInvoiceChoice } from "./park-invoice-choice.js";
-import type { RequestedLine } from "./working-order-edit-state.js";
+import type { UpdateHeldOrderRequest } from "./working-order-edit-state.js";
 import type { LineExtras } from "./working-order-pricing.js";
 import { gateZones, visibleOrders, checkZones } from "./zone-access.js";
 import type { TillSaleDeps } from "./working-order-context.js";
@@ -469,7 +470,8 @@ export function mountTillWorkingOrderRoutes(
         allergy?: AllergyPatch;
         submissionId?: unknown;
         label?: unknown;
-        lines: ((RequestedLine | CustomOrderLine) & SetMenuWireFields)[];
+        lines: (UpdateHeldOrderRequest["lines"][number] & SetMenuWireFields)[];
+        saveOnly?: unknown;
         revision?: unknown;
         expectedEdit: BillEditExpected | null;
         closedZoneId?: unknown;
@@ -480,10 +482,11 @@ export function mountTillWorkingOrderRoutes(
       const revision = requireRevision(body.revision);
       if (!Array.isArray(body.lines))
         throw new AppError("management.request_invalid", { field: "lines" });
-      if (body.lines.length === 0) throw new AppError("sale.empty_basket", {});
+      const { saveOnly = false } = body;
+      if (typeof saveOnly !== "boolean")
+        throw new AppError("management.request_invalid", { field: "saveOnly" });
+      if (!saveOnly && body.lines.length === 0) throw new AppError("sale.empty_basket", {});
       const lines = parseSetMenuWireLines(body.lines);
-      if (lines.some((line) => Object.hasOwn(line, "workingOrderLineId")))
-        throw new AppError("management.request_invalid", { field: "lines" });
       const approval = parseCustomItemApproval(body.customItemApproval);
       const late = parseLateSend(body.lateSend);
       const zoneConfirmation = parseClosedZoneConfirmation(body.closedZoneId, session.personId);
@@ -495,35 +498,41 @@ export function mountTillWorkingOrderRoutes(
         approval,
       );
       const result = await withLateSendCheck(deps.db, session, pinThrottle, late, (lateSend) =>
-        withTransaction(deps.db, async (tx) => {
-          await checkZones(tx, session, subjects);
-          return sendCounterRound(
-            tx,
-            deps,
-            cfg,
-            id,
-            {
-              submissionId,
-              allergy: body.allergy === undefined ? undefined : normaliseAllergyPatch(body.allergy),
-              label: body.label === undefined ? undefined : requireString(body.label, "label"),
-              revision,
-              lines,
-              expectedEdit: body.expectedEdit,
-              operatorId: session.personId,
-              zoneConfirmation,
-              lateSend,
-              customItemConfirmation,
-            },
-            {
-              lines: body.lines,
-              lateSend: late && { menuIds: late.menuIds, approver: late.override?.personId },
-              customItemApprover: approval?.override.personId,
-            },
-            deps.attendance === undefined
-              ? undefined
-              : { recorder: deps.attendance, clock: deps.clock },
-          );
-        }),
+        withIssuanceTransaction(
+          deps.db,
+          async (tx) => {
+            await checkZones(tx, session, subjects);
+            return sendCounterRound(
+              tx,
+              fiscal,
+              cfg,
+              id,
+              {
+                submissionId,
+                allergy:
+                  body.allergy === undefined ? undefined : normaliseAllergyPatch(body.allergy),
+                label: body.label === undefined ? undefined : requireString(body.label, "label"),
+                revision,
+                saveOnly,
+                lines,
+                expectedEdit: body.expectedEdit,
+                operatorId: session.personId,
+                zoneConfirmation,
+                lateSend,
+                customItemConfirmation,
+              },
+              {
+                lines: body.lines,
+                lateSend: late && { menuIds: late.menuIds, approver: late.override?.personId },
+                customItemApprover: approval?.override.personId,
+              },
+              deps.attendance === undefined
+                ? undefined
+                : { recorder: deps.attendance, clock: deps.clock },
+            );
+          },
+          log,
+        ),
       );
       return c.json(result);
     }),

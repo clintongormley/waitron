@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import { and, eq, sql } from "drizzle-orm";
 import { Hono } from "hono";
 import { describe, expect, it } from "vitest";
-import { activityLog, billPayments, parties, personRoles, workingOrders } from "@waitron/db";
+import { activityLog, billPayments, parties, personRoles, sales, workingOrders } from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { readPersonAuthority } from "@waitron/identity";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
@@ -26,7 +26,10 @@ import {
   type RoundLine,
 } from "./testing/adjustment-venue.js";
 import { confineTo } from "./testing/session-holding.js";
-import { addTabRound } from "./testing/order-writer-fixture.js";
+import { parkOrder } from "./working-order-open.js";
+import { offerProducts } from "./testing/zone-offers.js";
+import { readInvoiceNumbers } from "./stored-order-lines.js";
+import { addTabRound, placeOrder } from "./testing/order-writer-fixture.js";
 import { testTradingAdmission } from "./testing/trading-admission.js";
 import "./errors.js";
 
@@ -132,6 +135,81 @@ async function payInCash(billId: string, amount: string, ownReceipt = false) {
     }),
   );
 }
+
+it.each([
+  { action: "Send", discount: "4.00", paid: true },
+  { action: "Send", discount: "2.00", paid: false },
+  { action: "Remove", discount: "2.00", paid: true },
+])(
+  "Counter $action after $discount off issues once only if paid ($paid)",
+  async ({ action, discount, paid }) => {
+    const id = randomUUID();
+    const { zoneId } = await inTx(venue, (tx) =>
+      offerProducts(tx, { zone: "counter", paidWhen: "ticket_then_pay" }),
+    );
+    const deps = {
+      db: venue.db,
+      backend: venue.backend,
+      clock: venue.clock,
+      admission: testTradingAdmission(),
+    };
+    await parkOrder(deps, venue.cfg, {
+      id,
+      zoneId,
+      operatorId: venue.staffId,
+      lines: [{ menuItemId: venue.item("Burger"), quantity: "1" }],
+    });
+    expect((await give(id, { action: "discount_amount", amount: "1.00" })).status).toBe(200);
+    const [original] = await held(id);
+    await placeOrder(deps, venue.cfg, id, venue.staffId);
+    expect((await payInCash(id, "10.00")).status).toBe(200);
+    const round = (body: Record<string, unknown>) =>
+      send(venue.app, venue.cookie.staff, "POST", `/api/working-orders/${id}/rounds`, body);
+    const water = { menuItemId: venue.item("Water"), quantity: "1" };
+    const version = async () => {
+      const { submissionId, expectedRevision, expectedEdit } = await observed(id);
+      return { submissionId, revision: expectedRevision, expectedEdit };
+    };
+    const saved = await round({ ...(await version()), lines: [water], saveOnly: true });
+    expect(saved.status).toBe(200);
+    const [, addition] = await rowsOf(venue, id);
+    const replaced = await give(id, {
+      action: "discount_amount",
+      amount: discount,
+      replacesDiscountId: original!.id,
+    });
+    expect(replaced.status).toBe(200);
+    const receipts = () =>
+      inTx(venue, async (tx) => {
+        const rows = await tx
+          .select({ id: sales.id })
+          .from(sales)
+          .where(eq(sales.workingOrderId, id));
+        const numbers = await readInvoiceNumbers(
+          tx,
+          rows.map((row) => row.id),
+        );
+        return [...numbers.values()];
+      });
+    expect(await receipts()).toEqual([]);
+    const body = {
+      ...(await version()),
+      saveOnly: action === "Remove",
+      lines: action === "Remove" ? [] : [{ ...water, workingOrderLineId: addition!.id }],
+    };
+    const result = await round(body);
+    expect(result.status).toBe(200);
+    expect(result.json.revision).toBe(await revisionOf(id));
+    expect(result.json).toMatchObject({ status: paid ? "settled" : "placed" });
+    const issued = await receipts();
+    expect(issued).toHaveLength(paid ? 1 : 0);
+    if (paid && action === "Send") expect(issued).toEqual(["A/1"]);
+    if (paid) expect(result.json.invoice).toMatchObject({ invoiceNumber: issued[0] });
+    else expect(result.json).not.toHaveProperty("invoice");
+    expect((await round(body)).json).toEqual(result.json);
+    expect(await receipts()).toEqual(issued);
+  },
+);
 
 const tenPercent = { action: "discount_percent", percentBp: 1000 };
 
