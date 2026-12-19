@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { incidents, openVenueDatabase, sales } from "@waitron/db";
+import { incidents, openVenueDatabase, products, sales } from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { applyMigrations, manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { verifactuRecords } from "@waitron/fiscal-verifactu";
@@ -106,6 +106,7 @@ const provision = createDemoVenueProvisioner(() => suite.db, {
 it("demo seeding stops at a refused issuance without keeping that sale", async () => {
   vi.stubEnv("WAITRON_ENV", "preproduction");
   const venue = await provision();
+  await suite.db.insert(products).values({ id: "test-meal", name: "Test meal", unitPrice: 1000 });
   await expect(
     seedSales(suite.db, {
       venue: {

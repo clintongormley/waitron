@@ -6,7 +6,7 @@ import { dirname, join, resolve } from "node:path";
 import { build } from "esbuild";
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { sql } from "drizzle-orm";
-import { sales } from "@waitron/db";
+import { products as productRows, sales } from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { decodeRegistroRow } from "@waitron/fiscal-verifactu/src/registro-row.js";
@@ -99,6 +99,7 @@ describe("saved-zone script callers", () => {
       }
       vi.useFakeTimers({ toFake: ["Date"], now: new Date(at) });
       const venue = await provision();
+      await suite.db.insert(productRows).values({ id: "soup", name: "Soup", unitPrice: 240 });
       const result = await seedSales(suite.db, {
         venue,
         invoiceLocale: "en-GB",

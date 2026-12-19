@@ -16,6 +16,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { sql } from "drizzle-orm";
 import type { SQL } from "drizzle-orm";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
+import { products } from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { seedSales } from "./seed-sales.js";
 import type { SeedSalesProduct } from "./seed-sales.js";
@@ -225,6 +226,9 @@ describe("seedSales on a Spanish venue", () => {
   it("records the same practice sales, row for row, as the captured copy", async () => {
     vi.useFakeTimers({ toFake: ["Date"], now: new Date("2026-10-01T09:30:00.000Z") });
     const venue = await provisionVenue();
+    await suite.db
+      .insert(products)
+      .values(PRODUCTS.map(({ id, name }) => ({ id, name, unitPrice: 100 })));
     await seedSales(suite.db, {
       venue: {
         nodeId: venue.nodeId,
