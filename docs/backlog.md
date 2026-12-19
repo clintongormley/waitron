@@ -829,7 +829,7 @@ _Formerly entries spread across the old sections, C125 among them; part of A9._ 
   The till’s My schedule and Department transfers wording is also staged in both languages.
   The Dashboard catalogue has staged Catalan and Valencian for every handover code. Servers
   opens Setup’s handover screen. Its waiting messages are staged in both languages.
-  In the previews, emergency switch records the language of the confirmed statements.
+  Recheck the emergency-switch declaration against the final statement wording before release.
   Failed-start messages, recovery choices and old-box workbook labels are staged in both languages.
   In the Catalan and Valencian previews you can switch the language of a recovery refusal or result without submitting the form again.
   Fiscal filing, the AEAT certificate and the offline custody tool have staged wording in both languages.
