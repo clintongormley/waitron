@@ -273,7 +273,7 @@ Pulsa **Añadir perfil** y elige **Caja de mostrador**, **Teléfono o tableta de
 ajustar la configuración antes de guardar. Para pasar de una caja a una pantalla de cocina,
 añade un perfil nuevo.
 
-Si algo no se carga, pulsa **Reintentar** para conservar los cambios en el perfil.
+Cuando aparezca **Reintentar**, púlsalo para cargar las opciones que faltan sin perder los cambios.
 
 En un teléfono, pulsa el encabezado de cada sección para abrirla o cerrarla. Puedes dejar varias
 secciones abiertas y pulsar **Guardar** una sola vez para todo el perfil.

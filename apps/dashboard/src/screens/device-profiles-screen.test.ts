@@ -4693,6 +4693,24 @@ it("does not apply cancelled Create defaults to a saved profile when roles recov
   await expectSaveQuiet(el);
 });
 
+it("retries an outage alongside a printer permission refusal, then shows only the refusal", async () => {
+  const api = stubApi();
+  vi.mocked(api.listPrinters).mockRejectedValue({ code: "authorization.not_permitted" });
+  vi.mocked(api.listPagePrinters).mockRejectedValueOnce({ code: "connection.failed" });
+  const el = await mount(api);
+  await openNewProfile(el);
+  await flush(el);
+  const root = el.shadowRoot!;
+  expect(editorOutage(el)).not.toBeNull();
+  root.querySelector<HTMLElement>("[data-first-read-retry]")!.click();
+  await vi.waitFor(() => expect(root.querySelector("[data-first-read-retry]")).toBeNull());
+  expect(root.querySelector("[data-first-read-failed]")?.textContent).toContain(
+    codeMessage("authorization.not_permitted"),
+  );
+  expect(api.listPrinters).toHaveBeenCalledOnce();
+  expect(api.listPagePrinters).toHaveBeenCalledTimes(2);
+});
+
 it("retries just the failed printer list without losing a reader assignment", async () => {
   const api = stubApi();
   vi.mocked(api.listPrinters).mockRejectedValueOnce({ code: "server.internal" });

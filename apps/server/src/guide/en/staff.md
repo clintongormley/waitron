@@ -254,7 +254,7 @@ Choose **Add profile**, then pick **Counter till**, **Waiter's phone or tablet**
 screen** or **Pass screen**. Choose **Next** to review and adjust the settings before saving. To
 change between a till and a kitchen screen, add a new profile.
 
-If something fails to load, choose **Try again** to keep your changes in the profile.
+When **Try again** appears, use it to reload the missing choices without losing your edits.
 
 On a phone, tap each section heading to open or close it. You can keep several sections open and
 press **Save** once for the whole profile.

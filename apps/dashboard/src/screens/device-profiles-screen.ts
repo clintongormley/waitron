@@ -223,6 +223,10 @@ const NO_PRINTER_LISTS: PrinterDraft = {
   ...NO_EQUIPMENT,
 };
 
+function canRetry(failure: { error: unknown } | null | undefined | false) {
+  return !!failure && codeOf(failure.error) !== "authorization.not_permitted";
+}
+
 const NO_READERS: ProfileReaderList = { readerIds: [], defaultReaderId: null };
 
 /** The same ids in the same order. */
@@ -904,8 +908,12 @@ export class DeviceProfilesScreen extends LitElement {
 
   /** With `onlyFailing`, Try again: re-reads only the reads that failed, keeping an action's message. */
   async #load(onlyFailing = false): Promise<void> {
-    const again = (name: DashboardQueryName) => !onlyFailing || this.#queries.failing(name);
-    const scopeAgain = !onlyFailing || this.listScopeError !== null;
+    const again = (name: DashboardQueryName) =>
+      !onlyFailing ||
+      (this.mode === "editor"
+        ? name !== "listDeviceProfiles" && canRetry(this.#queries.failure(name))
+        : this.#queries.failing(name));
+    const scopeAgain = !onlyFailing || (this.mode !== "editor" && this.listScopeError !== null);
     if (!onlyFailing) this.#showError(null);
     if (scopeAgain) this.listScopeError = null;
     if (again("listJobRoles")) this.jobRolesRead = false;
@@ -2100,34 +2108,44 @@ export class DeviceProfilesScreen extends LitElement {
     const scope = editor
       ? this.#scopeQueries.failure("choices")
       : this.#listScopeQueries.failure("names");
-    const printers =
-      this.#queries.failure("listPrinters") ?? this.#queries.failure("listPagePrinters");
-    const stations = this.#queries.failure("listStations");
-    const screens = this.#queries.failure("listProfileKitchenScreens");
-    const roles = this.#queries.failure("listJobRoles");
-    if (editor && scope) return { failure: scope, subject: t("device_profiles.scope_load_failed") };
-    if (editor && this.readerFailure)
-      return { failure: this.readerFailure, subject: t("payments.readers_load_failed") };
-    if (printers) return { failure: printers, subject: t("equipment.printers_load_failed") };
-    if (stations) return { failure: stations, subject: t("devices.stations_load_failed") };
-    if (screens) return { failure: screens, subject: t("device_profiles.screens_load_failed") };
-    if (roles) return { failure: roles, subject: t("device_profiles.roles_load_failed") };
-    return { failure: scope, subject: t("device_profiles.scope_load_failed") };
+    const reads = [
+      { failure: editor && scope, subject: "device_profiles.scope_load_failed" },
+      { failure: editor && this.readerFailure, subject: "payments.readers_load_failed" },
+      { failure: this.#queries.failure("listPrinters"), subject: "equipment.printers_load_failed" },
+      {
+        failure: this.#queries.failure("listPagePrinters"),
+        subject: "equipment.printers_load_failed",
+      },
+      { failure: this.#queries.failure("listStations"), subject: "devices.stations_load_failed" },
+      {
+        failure: this.#queries.failure("listProfileKitchenScreens"),
+        subject: "device_profiles.screens_load_failed",
+      },
+      {
+        failure: this.#queries.failure("listJobRoles"),
+        subject: "device_profiles.roles_load_failed",
+      },
+      { failure: !editor && scope, subject: "device_profiles.scope_load_failed" },
+    ] as const;
+    const shown =
+      (editor && reads.find(({ failure }) => canRetry(failure))) ||
+      reads.find(({ failure }) => failure);
+    return {
+      failure: shown?.failure || undefined,
+      subject: t(shown?.subject ?? "device_profiles.scope_load_failed"),
+    };
   }
 
   #editorNotice() {
     const { failure, subject } = this.#relatedRead(true);
     if (!failure) return nothing;
-    return dashboardReadNotice(
-      failure.error,
-      () =>
-        Promise.allSettled([
-          this.#load(true),
-          this.#scopeQueries.failing("choices") && this.#watchScopeChoices(),
-          this.readerFailure && this.#loadReaders(this.editingId, this.#opened),
-        ]),
-      subject,
-    );
+    const retry = () =>
+      Promise.allSettled([
+        this.#load(true),
+        canRetry(this.#scopeQueries.failure("choices")) && this.#watchScopeChoices(),
+        this.readerFailure && this.#loadReaders(this.editingId, this.#opened),
+      ]);
+    return dashboardReadNotice(failure.error, canRetry(failure) ? retry : undefined, subject);
   }
 
   #renderList(): TemplateResult {
