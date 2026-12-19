@@ -138,6 +138,7 @@ export class OverLimitChoice {
     api: TillApi,
     request: ParkRequest,
   ): Promise<Awaited<ReturnType<TillApi["parkOrder"]>> & { behind: boolean }> {
+    if (this.store.unplaced) request = { ...request, unplaced: true };
     const carried = this.#unsaved(request.id);
     const basket = JSON.stringify([
       request.lines,

@@ -1344,6 +1344,31 @@ describe("picking a Counter zone while the basket has lines or an order is in fl
     return store;
   }
 
+  it("parks a New order without a destination and clears that choice for Counter", async () => {
+    const parkOrder = vi.fn().mockResolvedValue({ orderNumber: 51 });
+    const { el } = await mount(selection(["room", "bar"], "room"), { parkOrder });
+    el.startNewOrder();
+    await vi.waitFor(() =>
+      expect(counter(el)?.shadowRoot?.querySelector("till-menu-browser")).toBeTruthy(),
+    );
+    const screen = counter(el)!;
+    screen.store.addProduct(screen.products[0]!, "1");
+    emit(shell(el), "screen-select", { screen: "floor" });
+    await vi.waitFor(() => expect(counter(el)).toBeNull());
+    expect(parkOrder).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ unplaced: true }));
+    expect(screen.store.unplaced).toBe(false);
+  });
+
+  it("keeps custom items out of a reopened order awaiting a destination", async () => {
+    const { el } = await mount(selection(["bar"], "bar"), {
+      retrieveWorkingOrder: vi.fn().mockResolvedValue({ ...heldOrder, unplaced: true }),
+    });
+    const store = await retrieveFromParked(el);
+    const menu = counter(el)!.shadowRoot!.querySelector("till-menu-browser")!;
+    expect(menu.shadowRoot!.querySelector('[data-kind="custom_item"]')).toBeNull();
+    expect(store.unplaced).toBe(true);
+  });
+
   it("keeps a retrieved basket open when the same Counter zone is chosen", async () => {
     const { el, api } = await mount(selection(["bar", "shop"], "bar"), {
       retrieveWorkingOrder: vi.fn().mockResolvedValue(heldOrder),
@@ -1371,6 +1396,7 @@ describe("picking a Counter zone while the basket has lines or an order is in fl
     expect(el.shadowRoot!.querySelector("till-floor-screen")).not.toBeNull();
     await vi.waitFor(() => expect(location.pathname).toBe("/app/tabs/floor"));
     expect(el.shadowRoot!.querySelector("wt-toast[open]")).toBeNull();
+    expect(parkOrder.mock.calls[0]![0]).not.toHaveProperty("unplaced");
     const floorIndex = navigationGuardFor(window)!.position.index;
     const push = vi.spyOn(history, "pushState");
 
