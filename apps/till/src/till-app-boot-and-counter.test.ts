@@ -339,10 +339,7 @@ describe("the POS presentation", () => {
     try {
       const bar = shell(el)!.shadowRoot!.querySelector("[data-floor-bar]");
       expect(bar).not.toBeNull();
-      const chooser = bar!.querySelector<HTMLElementTagNameMap["wt-row-actions"]>(
-        "[data-floor-zone-chooser]",
-      );
-      expect(chooser?.disabled).toBe(true);
+      expect(bar!.querySelector("[data-floor-bar] > button")).toHaveProperty("disabled", true);
       expect(bar!.querySelector("[data-view-toggle]")).toBeNull();
       const more =
         bar!.querySelector<HTMLElementTagNameMap["wt-row-actions"]>('[data-test="more-menu"]')!;
@@ -379,9 +376,7 @@ describe("the POS presentation", () => {
       await toCounter(el);
       await vi.waitFor(() => expect(getDeviceZones).toHaveBeenCalledOnce());
       const chooser = () =>
-        shell(el)?.shadowRoot?.querySelector<HTMLElementTagNameMap["wt-row-actions"]>(
-          "[data-floor-bar] [data-floor-zone-chooser]",
-        );
+        shell(el)?.shadowRoot?.querySelector<HTMLButtonElement>("[data-floor-bar] > button");
       const floor = () => el.shadowRoot!.querySelector("till-floor-screen");
       const standIns = () =>
         (floor()?.shadowRoot ?? el.shadowRoot!).querySelectorAll(
@@ -5833,7 +5828,10 @@ describe("department transfers across operator lifetimes", () => {
         ),
       ).not.toBeNull();
       if (source === "Counter") expect(transferAction(counter(el)!)).toBeNull();
-      else expect(shell(el)!.shadowRoot!.querySelector('[data-test="more-menu"]')).toBeNull();
+      else
+        expect(
+          shell(el)!.shadowRoot!.querySelector('[data-floor-bar] [data-test="more-menu"]'),
+        ).not.toBeNull();
       expect(transferRoot(el)?.querySelector("[data-request-transfer]")).toBeNull();
       expect(
         transferRoot(el)?.querySelector("[data-incoming=request-1] [data-view]"),
@@ -7751,20 +7749,20 @@ it.each([["till", "floor", "till-floor-screen"]] as const)(
   async (_formFactor, destination, tag) => {
     const { el } = await mountApp({
       getTill: vi.fn().mockResolvedValue({ ...till, formFactor: "pos" }),
+      listZones: vi.fn().mockResolvedValue([{ ...floorZone, id: "look-zone" }]),
       getDeviceIdentity: vi
         .fn()
         .mockResolvedValue({ deviceId: "fixed-device", name: "Fixed", formFactor: "pos" }),
     });
     await toCounter(el);
     const fixedShell = el.shadowRoot!.querySelector("till-shell")!;
-    const chooser = fixedShell.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-row-actions"]>(
-      "[data-floor-zone-chooser]",
-    )!;
-    await chooser.updateComplete;
-    await userEvent.click(chooser.shadowRoot!.querySelector("button")!);
-    const rooms = chooser.querySelectorAll<HTMLButtonElement>("[data-floor-zone]");
-    expect(rooms).toHaveLength(1);
-    await userEvent.click(rooms[0]!);
+    await openAllZones(fixedShell);
+    const rooms = () =>
+      el
+        .shadowRoot!.querySelector("till-floor-screen")!
+        .shadowRoot!.querySelectorAll<HTMLElement>("[data-floor-overview-zone]");
+    await vi.waitFor(() => expect(rooms()).toHaveLength(1));
+    await userEvent.click(rooms()[0]!);
     await flush(el);
     const screen = el.shadowRoot!.querySelector(tag);
     expect(screen).not.toBeNull();
@@ -7790,9 +7788,7 @@ it.each(["phone-portrait"] as const)(
       await toCounter(el);
       const fixedShell = el.shadowRoot!.querySelector("till-shell")!;
       await vi.waitFor(() =>
-        expect(
-          fixedShell.shadowRoot!.querySelector("[data-floor-bar] [data-floor-zone-chooser]"),
-        ).not.toBeNull(),
+        expect(fixedShell.shadowRoot!.querySelector("[data-floor-bar] > button")).not.toBeNull(),
       );
       expect(fixedShell.shadowRoot!.querySelectorAll<HTMLButtonElement>(".tab")).toHaveLength(0);
       openTestTable(el);
@@ -8422,7 +8418,7 @@ for (const locale of ["en-GB", "es-ES"] as const)
             }
             const shellRoot = shell(el)!.shadowRoot!;
             if (view.name === "counter-long") {
-              expect(shellRoot.querySelector("[data-floor-bar]")).toBeNull();
+              expect(shellRoot.querySelector("[data-floor-bar][data-with-menu]")).not.toBeNull();
               expect(shellRoot.querySelector("[data-floor-zone-chooser]")).toBeNull();
               expect(shellRoot.querySelector("[data-view-toggle]")).toBeNull();
               expect(shellRoot.querySelectorAll(".tab")).toHaveLength(0);
@@ -8439,15 +8435,9 @@ for (const locale of ["en-GB", "es-ES"] as const)
             } else if (view.formFactor === "kds") {
               expect(shellRoot.querySelector("header")).toBeNull();
             } else {
-              const chooser = await vi.waitFor(() => {
-                const control = shellRoot.querySelector(
-                  "[data-floor-bar] [data-floor-zone-chooser]",
-                );
-                expect(control).not.toBeNull();
-                return control!;
-              });
+              expect(shellRoot.querySelector("[data-floor-bar][data-with-menu]")).not.toBeNull();
               expect(shellRoot.querySelectorAll(".tab")).toHaveLength(0);
-              expect(chooser.querySelectorAll("[data-floor-counter-zone]")).toHaveLength(1);
+              expect(shell(el)!.counterZones).toHaveLength(1);
               if (view.screen === "counter")
                 expect(shellRoot.querySelector("[data-view-toggle]")).toBeNull();
             }

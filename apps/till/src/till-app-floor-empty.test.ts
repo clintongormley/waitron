@@ -1,3 +1,4 @@
+import { chooseRoom } from "../test/floor-navigation.js";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { userEvent } from "vitest/browser";
 import { answeredPartyAllergy } from "../test/answered-party-allergy.js";
@@ -665,20 +666,12 @@ it("shows the known Floor zone and keeps the view control quiet until tables arr
       getTablesState: vi.fn(() => new Promise(() => {})),
     }),
   );
-  const footer = el.shadowRoot!.querySelector("till-shell")!.shadowRoot!;
   await vi.waitFor(() =>
-    expect(footer.querySelector("[data-floor-zone-chooser]")?.getAttribute("label")).toBe(
-      "Dining room",
-    ),
+    expect(floorOf(el)?.shadowRoot?.querySelector("h1")?.textContent).toBe("Dining room"),
   );
-  const view = footer.querySelector<HTMLElementTagNameMap["wt-button"]>("[data-view-toggle]");
-
-  const zone = footer.querySelector("[data-floor-zone-chooser]")!;
-  expect(getComputedStyle(zone.shadowRoot!.querySelector('[part="trigger"]')!).fontSize).toBe(
-    "16px",
-  );
-  expect(view?.textContent).toContain("List");
-  expect(view?.disabled).toBe(true);
+  expect(
+    el.shadowRoot!.querySelector("till-shell")!.shadowRoot!.querySelector("[data-view-toggle]"),
+  ).toBeNull();
 });
 
 it("shows the last Floor zone and its untappable table shapes before the box answers", async ({
@@ -725,11 +718,7 @@ it("shows the last Floor zone and its untappable table shapes before the box ans
       }),
       true,
     );
-    const firstShell = first.shadowRoot!.querySelector("till-shell")!.shadowRoot!;
-    const terrace = () =>
-      firstShell.querySelector<HTMLButtonElement>('[data-floor-zone="terrace"]');
-    await vi.waitFor(() => expect(terrace()).toBeTruthy());
-    terrace()!.click();
+    await chooseRoom(first, "terrace");
     await vi.waitFor(() => expect(location.pathname).toMatch(/\/zone\/terrace$/u));
     first.remove();
     history.replaceState(null, "", initialUrl);
@@ -740,8 +729,7 @@ it("shows the last Floor zone and its untappable table shapes before the box ans
     const map = () => floorOf(el)?.shadowRoot?.querySelector("wt-floor-map");
     const shapes = () => [...(map()?.shadowRoot?.querySelectorAll("wt-placeholder") ?? [])];
     await vi.waitFor(() => expect(shapes()).toHaveLength(2));
-    const shell = el.shadowRoot!.querySelector("till-shell")!.shadowRoot!;
-    expect(shell.querySelector("[data-floor-zone-chooser]")?.getAttribute("label")).toBe("Terrace");
+    expect(floorOf(el)?.shadowRoot?.querySelector("h1")?.textContent).toBe("Terrace");
 
     await vi.waitFor(() => {
       const [left, right] = shapes().map((shape) => shape.getBoundingClientRect());

@@ -3,7 +3,7 @@ import {
   cleanupWidgets,
   mountWidget,
   toggleFloorView,
-  floorRoomControls,
+  floorRooms,
   pageAt,
   resetPage,
 } from "../widgets/test-helpers.js";
@@ -147,8 +147,7 @@ describe("till-floor-screen: the layout banner", () => {
       tables: [table("t1", "z1", {}), table("t2", "z2", {})],
     });
     expect(bannerOf(el)).toBeNull();
-    (await floorRoomControls(el)).querySelector<HTMLElement>('[data-floor-zone="z2"]')!.click();
-    await el.updateComplete;
+    await floorRooms(el, "z2");
     expect(statusText(el)).toBe("Dinner layout is ready.");
   });
 

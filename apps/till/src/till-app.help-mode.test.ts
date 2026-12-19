@@ -1,3 +1,5 @@
+import { allZones, chooseRoom } from "../test/floor-navigation.js";
+import { zone } from "../test/party-app-fixture.js";
 import { page, userEvent } from "vitest/browser";
 import { afterEach, expect, it, vi } from "vitest";
 import { currentHelpMode, setHelpMode } from "@waitron/ui";
@@ -203,21 +205,18 @@ it("help stays on between Counter and Floor", async ({ onTestFinished }) => {
   onTestFinished(() => page.viewport(...viewport));
   await page.viewport(390, 844);
   const el = await mount({
+    listZones: vi.fn().mockResolvedValue([{ ...zone, id: "zone-floor" }]),
     getDeviceZones: vi.fn().mockResolvedValue(deviceZonesFixture(["zone-counter"], ["zone-floor"])),
   });
   const bar = await signIn(el);
   await turnHelpOn(bar);
-  const counterChooser = bar.shadowRoot!.querySelector("[data-floor-zone-chooser]")!;
-  await userEvent.click(counterChooser.shadowRoot!.querySelector("button")!);
-  await userEvent.click(
-    counterChooser.querySelector<HTMLElement>('[data-floor-zone="zone-floor"]')!,
-  );
+  await chooseRoom(el, "zone-floor");
+  await expect.poll(() => location.pathname).toBe("/app/tabs/floor/zone/zone-floor");
   await vi.waitFor(() => expect(el.shadowRoot!.querySelector("till-floor-screen")).not.toBeNull());
   expect(currentHelpMode()).toBe(true);
-  const chooser = bar.shadowRoot!.querySelector("[data-floor-zone-chooser]")!;
-  await userEvent.click(chooser.shadowRoot!.querySelector("button")!);
+  const home = await allZones(el);
   await userEvent.click(
-    chooser.querySelector<HTMLElement>('[data-floor-counter-zone="zone-counter"]')!,
+    home.querySelector<HTMLElement>('[data-floor-overview-counter="zone-counter"]')!,
   );
   await vi.waitFor(() =>
     expect(el.shadowRoot!.querySelector("till-counter-screen")).not.toBeNull(),

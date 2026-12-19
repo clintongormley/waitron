@@ -184,7 +184,6 @@ async function openRoomFromHome(el: TillFloorScreen): Promise<void> {
     allZones: true,
     tablesAnswered: true,
     useFloorFooter: true,
-    viewMemory: { read: () => "list", remember: () => {} },
     setAllZones: (all: boolean) => {
       el.allZones = all;
     },
@@ -195,6 +194,9 @@ async function openRoomFromHome(el: TillFloorScreen): Promise<void> {
   expect(room.dataset.mark).toBe("moving");
   expect(el.shadowRoot!.querySelector("[data-floor-job-list]")).toBeNull();
   await userEvent.click(room);
+  await el.updateComplete;
+  expect(mapOf(el).fitKey).toBe("z1");
+  el.bills = true;
   await el.updateComplete;
 }
 

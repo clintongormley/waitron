@@ -200,30 +200,10 @@ it.each([
   },
 );
 
-async function mountZones(serviceZones: ServiceZoneSummary[], selectedCounterZoneId: string) {
-  return mountWidget<TillShell>("till-shell", {
-    activeScreen: "counter",
-    showCounter: true,
-    counterZones: serviceZones,
-    selectedCounterZoneId,
-  });
-}
-const zoneMenu = (el: TillShell) =>
-  el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-row-actions"]>(
-    "[data-floor-zone-chooser]",
-  )!;
-const zoneTrigger = (el: TillShell) =>
-  zoneMenu(el).shadowRoot!.querySelector("button[part=trigger]")!;
-const zoneMenuIsOpen = (el: TillShell) =>
-  zoneMenu(el).shadowRoot!.querySelector("[popover]")!.matches(":popover-open");
-async function pickZone(el: TillShell, id: string) {
-  const menu = zoneMenu(el);
-  await menu.updateComplete;
-  await userEvent.click(zoneTrigger(el));
-  await userEvent.click(menu.querySelector<HTMLElement>(`[data-floor-counter-zone="${id}"]`)!);
-}
-const selectedZone = (el: TillShell) =>
-  zoneMenu(el).querySelector('[aria-checked="true"] wt-menu-row')?.getAttribute("label");
+const moreMenu = (el: TillShell) => el.shadowRoot!.querySelector(".floor-menu")!.shadowRoot!;
+const moreTrigger = (el: TillShell) => moreMenu(el).querySelector("button")!;
+const moreIsOpen = (el: TillShell) =>
+  moreMenu(el).querySelector("[popover]")!.matches(":popover-open");
 
 usePressClock();
 afterEach(cleanupWidgets);
@@ -700,7 +680,7 @@ describe("the Counter's menu cover", () => {
     await vi.waitFor(() => expect(asked).not.toEqual([]));
   });
 
-  it("in the till's shell, a tap on the bottom zone button while the panel is open only closes the panel", async () => {
+  it("in the till's shell, a tap on More while the panel is open only closes the panel", async () => {
     await pageAt(1280, 800);
     const el = document.createElement("till-counter-screen") as TillCounterScreen;
     Object.assign(el, {
@@ -716,7 +696,7 @@ describe("the Counter's menu cover", () => {
     // of this 800 px viewport, clipping nothing the shell raises over that padding.
     const { shell, notice, host } = await inTillShell(el, "", { height: 752 });
     Object.assign(host.style, { position: "static", overflowY: "visible" });
-    const trigger = zoneTrigger(shell);
+    const trigger = moreTrigger(shell);
     await el.updateComplete;
     expect(hitAt(notice), "the notice, before the panel opens").toBe(notice);
     const switcher = menuSwitcherOf(el);
@@ -724,14 +704,14 @@ describe("the Counter's menu cover", () => {
     await el.updateComplete;
     expect(hitAt(notice)).toBe(menuClearOutsideOf(el));
     expect(hitAt(trigger)).toBe(menuClearOutsideOf(el));
-    await commands.mouseDownOn("[data-floor-zone-chooser] button[part=trigger]");
+    await commands.mouseDownOn(".floor-menu button[part=trigger]");
     await commands.mouseUp();
     await vi.waitFor(() => expect(menuBoxIsOpen(switcher)).toBe(false));
     await vi.waitFor(() => expect(isShown(menuClearOutsideOf(el))).toBe(false));
     await new Promise((resolve) => requestAnimationFrame(resolve));
-    expect(zoneMenuIsOpen(shell)).toBe(false);
+    expect(moreIsOpen(shell)).toBe(false);
     await userEvent.click(trigger);
-    await vi.waitFor(() => expect(zoneMenuIsOpen(shell)).toBe(true));
+    await vi.waitFor(() => expect(moreIsOpen(shell)).toBe(true));
   });
 
   it("a wheel turned over the cover closes the panel and scrolls the menu", async () => {
@@ -866,7 +846,6 @@ describe("the Counter's menu cover", () => {
       selectedServiceZoneId: "zone-counter",
     });
     const { shell } = await inTillShell(el);
-    const trigger = zoneTrigger(shell);
     await el.updateComplete;
     await openMenuBox(menuSwitcherOf(el));
     await el.updateComplete;
@@ -879,8 +858,9 @@ describe("the Counter's menu cover", () => {
     expect(isShown(menuCoverOf(el))).toBe(false);
     expect(isShown(menuClearOf(el))).toBe(false);
     expect(isShown(menuClearOutsideOf(el))).toBe(false);
-    await userEvent.click(trigger);
-    await vi.waitFor(() => expect(zoneMenuIsOpen(shell)).toBe(true));
+    await vi.waitFor(() => expect(moreTrigger(shell)).toBeTruthy());
+    await userEvent.click(moreTrigger(shell));
+    await vi.waitFor(() => expect(moreIsOpen(shell)).toBe(true));
   });
 });
 
@@ -889,64 +869,7 @@ describe("till-counter-screen", () => {
     expect(customElements.get("till-counter-screen")).toBe(TillCounterScreen);
   });
 
-  it("the bottom bar shows the effective zone and emits explicit list selections", async () => {
-    const { el } = await mountZones(deliSecond, "deli");
-    const seen: string[] = [];
-    el.addEventListener("counter-zone-selected", (event) =>
-      seen.push((event as CustomEvent<{ zoneId: string }>).detail.zoneId),
-    );
-    expect(zoneMenu(el).textContent).toContain("Deli counter");
-    expect(selectedZone(el)).toBe("Deli counter");
-    await pickZone(el, "downstairs");
-    await pickZone(el, "deli");
-    expect(seen).toEqual(["downstairs", "deli"]);
-  });
-
-  it("the zone chooser lists the profile's counter choices in order and emits one pick", async () => {
-    const { el } = await mountZones(deliSecond, "deli");
-    const seen: string[] = [];
-    el.addEventListener("counter-zone-selected", (event) =>
-      seen.push((event as CustomEvent<{ zoneId: string }>).detail.zoneId),
-    );
-    expect(
-      [...zoneMenu(el).querySelectorAll("[data-floor-counter-zone]")].map((row) => [
-        row.getAttribute("data-floor-counter-zone"),
-        row.querySelector("wt-menu-row")?.getAttribute("label"),
-      ]),
-    ).toEqual([
-      ["downstairs", "Downstairs bar"],
-      ["deli", "Deli counter"],
-    ]);
-    await pickZone(el, "downstairs");
-    expect(seen).toEqual(["downstairs"]);
-  });
-
-  it("shows the chosen zone on first render when it is not the first listed", async () => {
-    const { el } = await mountZones(deliSecond, "deli");
-    expect(zoneMenu(el).querySelector('[slot="trigger"]')!.textContent).toContain("Deli counter");
-    expect(selectedZone(el)).toBe("Deli counter");
-  });
-
-  it("follows the chosen zone when the app switches it after a pick", async () => {
-    const { el } = await mountZones(deliSecond, "deli");
-    await pickZone(el, "downstairs");
-    el.selectedCounterZoneId = "downstairs";
-    await el.updateComplete;
-    expect(selectedZone(el)).toBe("Downstairs bar");
-    el.selectedCounterZoneId = "deli";
-    await el.updateComplete;
-    expect(selectedZone(el)).toBe("Deli counter");
-  });
-
-  it("shows the zone the app kept on the next render after a refused pick", async () => {
-    const { el } = await mountZones(deliSecond, "deli");
-    await pickZone(el, "downstairs");
-    el.operatorName = "Luis";
-    await el.updateComplete;
-    expect(selectedZone(el)).toBe("Deli counter");
-  });
-
-  it("leaves zone changes to the bottom bar while the basket has lines", async () => {
+  it("keeps the selected zone and lines without a zone field in the basket", async () => {
     const store = new WorkingOrderStore();
     store.addProduct(coffee, "1");
     const { el } = await mount({ store, serviceZones: deliSecond, selectedServiceZoneId: "deli" });

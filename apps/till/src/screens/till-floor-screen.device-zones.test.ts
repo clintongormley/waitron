@@ -1,6 +1,6 @@
 import { afterEach, expect, it } from "vitest";
 import { page } from "vitest/browser";
-import { cleanupWidgets, mountWidget, floorRoomControls } from "../widgets/test-helpers.js";
+import { cleanupWidgets, mountWidget, floorRooms } from "../widgets/test-helpers.js";
 import { currentLocale, setLocale } from "../i18n/t.js";
 import type { FloorZone } from "../api/floor-api.js";
 import type { TillFloorScreen } from "./till-floor-screen.js";
@@ -49,29 +49,17 @@ it("starts on the selected table zone, rejects a counter URL, and follows an exp
     zones: [zone("Room"), zone("Terrace", { closed: true })],
     ...{ selectedZoneId: "Terrace" },
   });
-  const picked = async () =>
-    (await floorRoomControls(el))
-      .querySelector('[data-floor-zone][aria-checked="true"]')
-      ?.getAttribute("data-floor-zone");
-  expect(
-    [...(await floorRoomControls(el)).querySelectorAll("[data-floor-zone]")].map((e) =>
-      e.getAttribute("data-floor-zone"),
-    ),
-  ).toEqual(["Room", "Terrace"]);
-  expect(await picked()).toBe("Terrace");
-  expect(
-    (await floorRoomControls(el))
-      .querySelector('[data-floor-zone="Terrace"] wt-menu-row')!
-      .getAttribute("label"),
-  ).toContain("Closed");
-  (await floorRoomControls(el)).querySelector<HTMLElement>('[data-floor-zone="Room"]')!.click();
-  await el.updateComplete;
-  expect(await picked()).toBe("Room");
+  el.useFloorFooter = true;
+  const picked = () => el.shadowRoot!.querySelector("h1")?.textContent?.trim();
+  expect((await floorRooms(el)).map((row) => row.label)).toEqual(["Room", "Terrace · Closed"]);
+  expect(picked()).toBe("Terrace · Closed");
+  await floorRooms(el, "Room");
+  expect(picked()).toBe("Room");
   Object.assign(el, { selectedZoneId: "Room" });
   await el.updateComplete;
   Object.assign(el, { selectedZoneId: "Terrace" });
   await el.updateComplete;
-  expect(await picked()).toBe("Terrace");
+  expect(picked()).toBe("Terrace · Closed");
   el.zones = [zone("Room")];
   await el.updateComplete;
   expect(el.shadowRoot!.querySelector("wt-floor-map")).toBeNull();

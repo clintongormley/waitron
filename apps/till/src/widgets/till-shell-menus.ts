@@ -111,7 +111,7 @@ function clockLabel(shell: TillShell): string {
 
 export function operatorName(shell: TillShell): TemplateResult {
   return html`<span class="operator"
-    ><span class="operator-label">${shell.operatorName}</span>${
+    ><span class="operator-label">${shell.operatorName.trim().split(/\s+/u, 1)[0]}</span>${
       shell.clockAvailable
         ? html` ${shell.clockState?.state === "out" ? nothing : html`<span class=${`clock-dot ${shell.clockState?.state ?? "unknown"}`} aria-hidden="true"></span>`}
             <span class="visually-hidden" data-clock-state>${clockLabel(shell)}</span>`

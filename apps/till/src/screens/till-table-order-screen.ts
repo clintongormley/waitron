@@ -1477,6 +1477,11 @@ export class TillTableOrderScreen extends LitElement {
     return this.#viewScroll.historyPane;
   }
 
+  openOrderMenu(): void {
+    const draft = this.#draftStore;
+    if (draft && !this.loading && !this.wide && this.view === "order") this.#dock.openMenu(draft);
+  }
+
   showHistoryPane(pane: "order" | "menu"): Promise<void> {
     return this.#viewScroll.showHistoryPane(pane);
   }

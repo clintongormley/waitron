@@ -100,14 +100,14 @@ given on 16 December 2026.
 
 ## 2. The bar (frames 1–3, 16, 17)
 
-**What it does.** One bar at the bottom of every till screen, at every width: **Floor**, **Menu**, the
+**What it does.** One bar at the bottom of every till screen, at every width: **Tables**, **Menu**,
 **Bills** (§8), **More**. It replaces today's floor bar (zone dropdown, the
 button naming the other view, ☰) and is also on the order screen, where today there is no bar (this
 reverses A2043's "no bottom bar on a phone or a till" for the order screen). It stays under sheets
 that rise from the order (the menu, Where does it go?, its steps) and under the More sheet; a sheet
 never covers it.
 
-- **Floor** always opens home (§3), whatever screen you are on.
+- **Tables** always opens home (§3), whatever screen you are on.
 - **Menu** opens the order you are working on with the menu up; with none, a new order with no place
   (§5). On a table's order it opens the menu over that table's order.
 - **More** opens the ☰ sheet with Log out last (frame 3). It includes the selected room’s layout
@@ -118,9 +118,9 @@ never covers it.
 
 **How it looks.** Four equal buttons, each an icon above a 12 px label, 54 px tall, on the white
 surface with a hairline along the bar's top; under it, the phone's bottom inset. Icons, outlined at
-the till's stroke: Floor a 2 × 2 grid of two squares and two circles (tables); Menu an open book;
+the till's stroke: Tables a 2 × 2 grid of two squares and two circles (tables); Menu an open book;
 Bills a receipt with a second edge; More three lines (`hamburger`). The button for where you are is
-teal, icon and label; the others are muted grey. Floor is teal on home and on any zone; Menu on any
+teal, icon and label; the others are muted grey. Tables is teal on home and on any zone; Menu on any
 order; More while its sheet is open. A count badge (More's "waiting for you", as today's ☰) sits at
 the icon's top right. On a tablet or till the buttons keep their width at the left, 120 px each, and
 the signed-in person's first name sits at the bar's right end (frames 16–17).
@@ -134,7 +134,10 @@ the signed-in person's first name sits at the bar's right end (frames 16–17).
 > **19 December 2026, 19:26.** The owner chose option 1 for [#6420](https://github.com/clintongormley/waitron/pull/6420).
 > Kitchen comes last on All zones, after Counters, Seating and Parked.
 
-**What it does.** Home is All zones. It shows zones, parked orders and kitchen stations. It
+> **18 December 2026.** The first button is **Tables** (**Mesas** in Spanish), following A1900
+> (watcher, 04:01). Where the drawings or later sections say Floor, use this label.
+
+**What it does.** Press **Tables** to open All zones. Home shows one row per zone, then parked orders and kitchen stations. It
 replaces All zones' cards and room maps (`~/waitron-campaign-shared/mockups/2026-12-14-all-zones-phone-map/`
 and the Counter entry's `c4` cards). The Key is not on home.
 

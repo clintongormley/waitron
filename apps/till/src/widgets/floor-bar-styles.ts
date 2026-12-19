@@ -3,11 +3,9 @@ import { menuSheetSectionHeadingStyles } from "@waitron/ui";
 import { floorZonePagingStyles } from "../screens/floor-zone-paging.js";
 import { LANDSCAPE_PHONE, PHONE_WIDTH, POS_WIDE } from "./chooser-styles.js";
 import { floorMenuLayerStyles } from "./floor-menu-layers.js";
-import { floorZoneDotStyles } from "./floor-zone-dot.js";
 import { screenMenuIconStyles } from "./screen-menu-icon.js";
 
 export const floorZoneMarkStyles = css`
-  ${floorZoneDotStyles}
   [data-mark="ready"] {
     --floor-mark-color: var(--wt-color-success);
     --floor-mark-text: var(--wt-color-on-success);
@@ -153,23 +151,6 @@ export const floorBarStyles = css`
     background: var(--wt-color-surface);
     border-block-start: 1px solid var(--wt-color-border);
   }
-  .floor-zone-name {
-    align-self: center;
-    min-width: 0;
-    padding-inline-start: calc(var(--wt-space-4) - var(--wt-space-3));
-    overflow: hidden;
-    white-space: nowrap;
-    text-overflow: ellipsis;
-    font-size: var(--wt-font-size-md);
-    font-weight: var(--wt-font-weight-bold);
-    color: var(--wt-color-text);
-  }
-  [data-drill-controls] > .floor-bar {
-    grid-template-columns: minmax(0, 1fr) auto;
-  }
-  [data-drill-controls] > .floor-bar > .floor-menu {
-    grid-column: 2;
-  }
   @media ${unsafeCSS(POS_WIDE)} {
     .floor-bar {
       padding-left: max(var(--wt-space-4), env(safe-area-inset-left));
@@ -178,17 +159,8 @@ export const floorBarStyles = css`
       --wt-tap-min: var(--floor-control-size);
     }
 
-    .floor-bar [data-floor-zone-chooser] {
-      inline-size: calc(7 * var(--wt-tap-min) + var(--wt-space-6));
-      max-inline-size: 100%;
-    }
-
     :is([data-counter-controls], [data-wide-floor-controls]) .floor-bar .operator {
       align-self: center;
-    }
-
-    .floor-zone-name {
-      padding-inline-start: 0;
     }
   }
   .floor-bar::after {
@@ -258,77 +230,83 @@ export const floorBarStyles = css`
       padding-block-start: var(--wt-space-2);
     }
   }
-  .floor-bar > [data-view-toggle]::part(button) {
-    min-block-size: calc(var(--wt-tap-min) + var(--wt-space-1));
-    min-inline-size: calc(var(--wt-tap-min) * 1.5);
-  }
   .floor-bar > wt-row-actions::part(trigger) {
     min-block-size: var(--floor-control-size);
     inline-size: 100%;
     border: 1px solid var(--wt-color-border);
     background: var(--wt-color-surface);
   }
-  .floor-bar [data-floor-zone-chooser]::part(trigger) {
-    padding-inline: var(--wt-space-3);
-    overflow-wrap: anywhere;
-    justify-content: start;
-    font-size: var(--wt-font-size-till-action);
-    font-weight: var(--wt-font-weight-bold);
-    text-align: start;
-  }
-  .floor-zone-trigger {
-    display: inline-flex;
-    align-items: center;
-    gap: var(--wt-space-2);
-  }
-  .floor-zone-trigger [aria-hidden] {
-    font-size: var(--wt-font-size-md);
-  }
-  [data-floor-zone-chooser][data-bar-sheet-open] .floor-zone-trigger [aria-hidden] {
-    rotate: 180deg;
-  }
   .floor-bar .floor-menu::part(trigger) {
     min-inline-size: calc(var(--wt-tap-min) + var(--wt-space-1));
+  }
+  .floor-bar:not(.navigation) .more-label {
+    display: none;
+  }
+  .floor-controls > .floor-bar.navigation {
+    grid-template-columns: repeat(var(--navigation-count, 3), minmax(0, 1fr));
+    gap: 0;
+    padding-block: 0 env(safe-area-inset-bottom);
+  }
+  .floor-bar.navigation[data-with-menu] {
+    --navigation-count: 4;
+  }
+  .floor-bar.navigation > button,
+  .floor-bar.navigation .floor-menu::part(trigger) {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 3px;
+    block-size: 54px;
+    border: 0;
+    padding: 0;
+    background: transparent;
+    color: var(--wt-color-text-muted);
+    font: inherit;
+    font-size: var(--wt-font-size-sm);
+    font-weight: 600;
+  }
+  .navigation wt-row-actions > .more-label {
+    padding: 0;
+  }
+  .navigation .operator {
+    display: none;
+  }
+  @media ${unsafeCSS(POS_WIDE)} {
+    .floor-controls > .floor-bar.navigation {
+      grid-template-columns: repeat(var(--navigation-count, 3), 120px) minmax(0, 1fr);
+    }
+    .navigation .operator {
+      display: inline-flex;
+      justify-self: end;
+      max-width: 100%;
+    }
+    .navigation .operator-label {
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+  }
+  .floor-bar.navigation:not(:has([data-bar-sheet-open])) > button[aria-current],
+  .floor-bar.navigation .floor-menu[data-bar-sheet-open]::part(trigger) {
+    color: var(--wt-color-primary-text);
+  }
+  .navigation svg {
+    width: 26px;
+    height: 26px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.9;
+    stroke-linejoin: round;
+    stroke-linecap: round;
   }
   ${screenMenuIconStyles}
   .floor-bar [slot="badge"] {
     inset-block-start: calc(-1 * var(--wt-space-1));
     inset-inline-end: calc(-1 * var(--wt-space-1));
   }
-  .floor-bar
-    :is([data-floor-zone], [data-floor-all-zones], [data-floor-counter-zone][aria-checked]) {
-    position: relative;
-    border-radius: 0;
-  }
-  .floor-bar
-    :is([data-floor-zone], [data-floor-all-zones], [data-floor-counter-zone])
-    > wt-menu-row {
-    --wt-menu-row-padding-start: var(--wt-tap-min);
-  }
-  .floor-bar
-    :is([data-floor-zone], [data-floor-all-zones], [data-floor-counter-zone][aria-checked])
-    > [data-row-check] {
-    position: absolute;
-    inset-inline-start: var(--wt-space-4);
-  }
-  .floor-bar
-    :is(
-      [data-floor-zone],
-      [data-floor-all-zones],
-      [data-floor-counter-zone][aria-checked]
-    )[aria-checked="true"]
-    [data-row-check] {
-    --wt-action-native-icon-color: var(--wt-color-primary);
-    color: var(--wt-action-native-icon-color);
-  }
   .floor-bar [data-menu-heading] {
     ${menuSheetSectionHeadingStyles}
-  }
-  [data-floor-zone-group] > [data-menu-heading] {
-    padding-inline-start: var(--wt-tap-min);
-  }
-  .floor-counter-ready {
-    color: var(--wt-color-text-muted);
   }
   .floor-menu {
     --wt-floor-name-font-size: var(--wt-font-size-till-action);

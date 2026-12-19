@@ -6,10 +6,7 @@ import "@waitron/ui/src/components/wt-input.js";
 import "@waitron/ui/src/components/wt-lozenge.js";
 import {
   floorCollectionMark,
-  pendingFloorControls,
-  floorZoneControls,
   type FloorKitchenRow,
-  type FloorChooserActions,
   type FloorCollectionChoice,
 } from "../widgets/floor-bar.js";
 import { floorScreenLayoutStyles } from "../widgets/floor-bar-styles.js";
@@ -49,7 +46,7 @@ import {
   ZonePageSlide,
 } from "./floor-zone-paging.js";
 import { PHONE_WIDTH } from "../widgets/chooser-styles.js";
-import type { FloorView, FloorViewChoices } from "../state/floor-view-memory.js";
+import type { FloorView } from "../state/floor-view-memory.js";
 import { MediaQueryController } from "@waitron/ui";
 import type { FirstReadView } from "../state/first-read.js";
 import {
@@ -183,10 +180,6 @@ export class TillFloorScreen extends LitElement {
   @state() private choosingStation?: string;
   @state() private collectionStation: FloorCollectionChoice | null = null;
   @property() selectedZoneId: string | undefined = undefined;
-  /** List or Map as this device last chose it for each zone; unset, each zone derives its view. */
-  @property({ attribute: false }) viewMemory?: FloorViewChoices;
-  /** A toggle tap this session, per zone (`undefined` on a floor with no zones); it wins over
-   * `viewMemory`, and a zone with neither derives its view. */
   @state() private viewOverride: ReadonlyMap<string | undefined, FloorView> = new Map();
   @state() private seating: FloorSeating | null = null;
   @state() private refusedZoneId: string | null = null;
@@ -384,7 +377,7 @@ export class TillFloorScreen extends LitElement {
   @property({ attribute: false }) counterReady: readonly CounterReadyZone[] = [];
   @property({ attribute: false }) roomParks: ReturnType<typeof roomParks> = [];
   @property({ attribute: false }) counterCards: readonly CounterZoneSummary[] = [];
-  @property({ attribute: false }) openCounterFromCard?: FloorChooserActions["openCounter"];
+  @property({ attribute: false }) openCounterFromCard?: (zoneId: string) => void;
   @property({ attribute: false }) incomingTransfers: readonly DepartmentTransfer[] = [];
   @property({ attribute: false }) refreshCounterOrders?: () => void;
   #counterWatch?: { stop(): void };
@@ -499,6 +492,10 @@ export class TillFloorScreen extends LitElement {
     this.dispatchEvent(new CustomEvent(type, { detail, bubbles: true, composed: true }));
   }
 
+  openAllZones(): void {
+    this.#selectZone(null);
+  }
+
   #selectZone(key: string | null, chosen = true): void {
     if (chosen) this.zoneChosen?.();
     this.collectionStation = null;
@@ -537,7 +534,6 @@ export class TillFloorScreen extends LitElement {
     }
     const next = current === "map" ? "list" : "map";
     this.viewOverride = new Map(this.viewOverride).set(key, next);
-    if (key !== undefined) this.viewMemory?.remember(key, next);
   }
 
   #onCanvasOpen(event: Event): void {
@@ -571,7 +567,6 @@ export class TillFloorScreen extends LitElement {
       canChangeToday: this.canChangeToday,
       refusedZoneId: this.refusedZoneId,
       viewOverride: this.viewOverride,
-      viewMemory: this.viewMemory,
       pendingDrops: this.#layoutEdits.pendingDrops,
       showAllZones: this.#showAllZones,
       drawnAt: this.#drawnAt,
@@ -579,31 +574,9 @@ export class TillFloorScreen extends LitElement {
   }
 
   #savedView(key: string) {
-    return this.viewOverride.get(key) ?? this.viewMemory?.read(key);
+    return this.viewOverride.get(key);
   }
 
-  footerControls(actions: FloorChooserActions) {
-    if (!this.#zone) return nothing;
-    const { tabs, marks, activeKey, view } = this.#zone;
-    return floorZoneControls(
-      tabs,
-      marks,
-      {
-        active: activeKey,
-        view: this.#showAllZones && !this.bills ? "map" : view,
-        allZones: this.#showAllZones,
-        select: (key) => this.#selectZone(key),
-        selectAll: this.setAllZones === undefined ? undefined : () => this.#selectZone(null),
-        toggle:
-          !this.collectionStation && (!this.wideFloor || this.bills)
-            ? () => this.#toggleView(view, activeKey)
-            : undefined,
-        selectedStation: this.collectionStation,
-        pending: this.#showAllZones ? undefined : pendingFloorControls(this, this.activeZone),
-      },
-      actions,
-    );
-  }
   pagingDots() {
     return floorZoneDots(this.#pagingRooms(), this.#zone?.activeKey, this.#showAllZones, (to) =>
       this.#pageZone(to),
@@ -678,9 +651,10 @@ export class TillFloorScreen extends LitElement {
       this.knownZones?.find(({ id }) => id === this.activeZone) ?? this.knownZones?.[0];
     const shapes = knownZone === undefined ? undefined : this.rememberedPlan?.get(knownZone.id);
     const remembered = firstRead !== undefined && !!shapes?.length;
-    const roomTitle = remembered
-      ? knownZone?.name
-      : this.#zone.tabs.find((tab) => tab.key === activeKey)?.name;
+    const roomTitle =
+      firstRead !== undefined
+        ? knownZone?.name
+        : this.#zone.tabs.find((tab) => tab.key === activeKey)?.name;
     const empty =
       listed.length === 0 && onMap.length === 0 && !(this.#showAllZones && this.tablesAnswered)
         ? floorEmptyState(
@@ -870,7 +844,7 @@ export class TillFloorScreen extends LitElement {
                                 ${room.map((table) => this.#card(table))}
                               </div>`
                             : html`<ul class="floor-job-rows">
-                                ${room.map((table) => billTableRow(table, this.tables, this.#drawnAt, offline, (shown) => this.#tableDialogs.openTable(shown)))}
+                                ${room.map((table) => billTableRow(table, this.tables, this.#drawnAt, offline, (shown, job) => this.#tableDialogs.openTable(shown, null, undefined, job)))}
                               </ul>`
                       : undefined,
                     this.roomParks,

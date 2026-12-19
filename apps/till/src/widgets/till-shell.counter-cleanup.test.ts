@@ -22,13 +22,13 @@ it.each([
   [1024, 768, "en-GB"],
   [1440, 900, "es-ES"],
 ] as const)(
-  "keeps the zone chooser and More usable on Counter at %i × %i",
+  "keeps Tables and More equal in width and in reach on Counter at %i × %i",
   async (width, height, locale) => {
     const before = { width: innerWidth, height: innerHeight, locale: currentLocale() };
     await page.viewport(width, height);
     setLocale(locale);
     try {
-      const { el } = await mountWidget<TillShell>("till-shell", {
+      const { el, host } = await mountWidget<TillShell>("till-shell", {
         formFactor: "till",
         activeScreen: "counter",
         operatorName: "Alex Morgan Smith Jones",
@@ -42,32 +42,31 @@ it.each([
       });
       if (width > 320) {
         el.style.setProperty("--wt-page-padding", "24px");
-        el.style.width = "calc(100% - 48px)";
+        host.style.paddingInline = "24px";
       }
       const more = el.shadowRoot!.querySelector<WtRowActions>('[data-test="more-menu"]')!;
       await more.updateComplete;
-      const zones = el.shadowRoot!.querySelector<WtRowActions>("[data-floor-zone-chooser]")!;
-      await zones.updateComplete;
-      const zoneTrigger = zones.shadowRoot!.querySelector("button")!;
+      const tables = el.shadowRoot!.querySelector<HTMLButtonElement>("[data-floor-bar] > button")!;
       await vi.waitFor(() => {
         const button = more.shadowRoot!.querySelector("button")!.getBoundingClientRect();
         expect(button.left).toBeGreaterThanOrEqual(0);
         expect(button.right).toBeLessThanOrEqual(innerWidth);
-        const zone = zoneTrigger.getBoundingClientRect();
-        expect(zone.width).toBeGreaterThanOrEqual(150);
-        expect(zone.right).toBeLessThanOrEqual(innerWidth);
+        const first = tables.getBoundingClientRect();
+        expect(first.width).toBeCloseTo(button.width, 0);
+        expect(first.left).toBeGreaterThanOrEqual(0);
         const bar = el.shadowRoot!.querySelector("[data-floor-bar]")!;
         if (width >= 800) {
-          expect(bar.querySelector(".operator-label")?.textContent).toBe("Alex Morgan Smith Jones");
+          expect(bar.querySelector(".operator-label")?.textContent).toBe("Alex");
           expect(more.querySelector("[data-floor-help] wt-help-switch")).not.toBeNull();
-          expect(zone.width).toBe(340);
+          expect(first.width).toBe(120);
+        } else {
+          const right =
+            bar.getBoundingClientRect().right - parseFloat(getComputedStyle(bar).paddingRight);
+          expect(button.right).toBeCloseTo(right, 0);
         }
-        const right =
-          bar.getBoundingClientRect().right - parseFloat(getComputedStyle(bar).paddingRight);
-        expect(button.right).toBeCloseTo(right, 0);
       });
-      await userEvent.click(zoneTrigger);
-      expect(zones.shadowRoot!.querySelector("[popover]")!.matches(":popover-open")).toBe(true);
+      await userEvent.click(more.shadowRoot!.querySelector("button")!);
+      expect(menuOpen(more)).toBe(true);
       if (width >= 800) {
         el.operatorName = "Alexandria".repeat(16);
         await el.updateComplete;
@@ -222,14 +221,11 @@ it("A738 More choices keep their navigation and session events", async () => {
   expect(fired).toEqual(["find-bill", "show-schedule", "open-profile", "open-equipment", "logout"]);
 });
 
-it.each([
-  ["More", '[data-test="more-menu"]'],
-  ["the zone menu", "[data-floor-zone-chooser]"],
-])(
-  "%s closed by its own button stays drawn, inert, until it has slid away",
-  async (_, selector) => {
+it.each([390, 1024])(
+  "More closed by its own button stays drawn and inert until it slides away at %i px",
+  async (width) => {
     const before = { width: innerWidth, height: innerHeight };
-    await page.viewport(390, 844);
+    await page.viewport(width, 844);
     try {
       const { el } = await mountWidget<TillShell>("till-shell", {
         affordances: ["find-bill"],
@@ -241,7 +237,7 @@ it.each([
         ],
         selectedCounterZoneId: "dining",
       });
-      const menu = el.shadowRoot!.querySelector<WtRowActions>(selector)!;
+      const menu = el.shadowRoot!.querySelector<WtRowActions>(".floor-menu")!;
       await menu.updateComplete;
       const trigger = menu.shadowRoot!.querySelector<HTMLElement>('button[part="trigger"]')!;
       await userEvent.click(trigger);
@@ -264,13 +260,9 @@ it.each([
   },
 );
 
-it.each([
-  ["More, 390 wide,", '[data-test="more-menu"]', "[data-floor-zone-chooser]", 390],
-  ["the zone menu, 390 wide,", "[data-floor-zone-chooser]", '[data-test="more-menu"]', 390],
-  ["More, 1024 wide,", '[data-test="more-menu"]', "[data-floor-zone-chooser]", 1024],
-])(
-  "%s closed by a tap on the bar below it slides away, and the tap opens the other menu",
-  async (_, selector, otherSelector, width) => {
+it.each([390, 1024])(
+  "More slides away and selects Tables once when the bar is tapped at %i px",
+  async (width) => {
     const before = { width: innerWidth, height: innerHeight };
     await page.viewport(width, 800);
     try {
@@ -286,17 +278,18 @@ it.each([
         ],
         selectedCounterZoneId: "dining",
       });
-      const menu = el.shadowRoot!.querySelector<WtRowActions>(selector)!;
-      const other = el.shadowRoot!.querySelector<WtRowActions>(otherSelector)!;
+      const menu = el.shadowRoot!.querySelector<WtRowActions>(".floor-menu")!;
+      const select = vi.fn();
+      el.addEventListener("screen-select", select);
       await menu.updateComplete;
       await userEvent.click(menu.shadowRoot!.querySelector<HTMLElement>('button[part="trigger"]')!);
       await slidIn(actionSheetPart(menu.shadowRoot!));
       menu.style.setProperty("--wt-duration-move", "9s");
       await userEvent.click(
-        other.shadowRoot!.querySelector<HTMLElement>('button[part="trigger"]')!,
+        el.shadowRoot!.querySelector<HTMLButtonElement>("[data-floor-bar] > button")!,
       );
       const popup = menu.shadowRoot!.querySelector<HTMLElement>("[popover]")!;
-      expect([menuOpen(menu), menuOpen(other)]).toEqual([false, true]);
+      expect(menuOpen(menu)).toBe(false);
       expect([popup.matches(":popover-open"), popup.inert]).toEqual([true, true]);
       expect(
         actionSheetPart(popup)
@@ -305,7 +298,9 @@ it.each([
       ).toContain("translate");
       await endSlideOf(menu);
       expect(popup.matches(":popover-open")).toBe(false);
-      expect(menuOpen(other)).toBe(true);
+      expect(select).toHaveBeenCalledExactlyOnceWith(
+        expect.objectContaining({ detail: { screen: "floor", bills: false } }),
+      );
     } finally {
       await page.viewport(before.width, before.height);
     }

@@ -5,7 +5,7 @@ import { floorCollectionJobs, floorJobs, type FloorCollectionJob } from "../stat
 import { reminderClock } from "../state/floor-look.js";
 import { listedTables, mapTables } from "../state/floor-map.js";
 import { seatsGuests } from "../state/floor-today.js";
-import type { FloorView, FloorViewChoices } from "../state/floor-view-memory.js";
+import type { FloorView } from "../state/floor-view-memory.js";
 import { floorZoneMarks, type FloorCollectionChoice, type ZoneJob } from "../widgets/floor-bar.js";
 import { floorOverviewRooms } from "./floor-overview.js";
 
@@ -20,7 +20,6 @@ function placedAt(table: TableState, pending: Map<string, TodayPlacement>): Tabl
 
 export interface ZoneOnScreen {
   tabs: ZoneTab[];
-  marks: ReadonlyMap<string, ZoneJob>;
   homeMarks: ReadonlyMap<string, ZoneJob>;
   refusedZone: FloorZone | undefined;
   activeKey: string | undefined;
@@ -46,7 +45,6 @@ interface FloorZoneOptions {
   canChangeToday: boolean;
   refusedZoneId: string | null;
   viewOverride: ReadonlyMap<string | undefined, FloorView>;
-  viewMemory: FloorViewChoices | undefined;
   pendingDrops: ReadonlySet<{ places: ReadonlyMap<string, TodayPlacement> }>;
   bills: boolean;
   showAllZones: boolean;
@@ -72,7 +70,6 @@ export class FloorZones {
       options.canChangeToday,
       options.refusedZoneId,
       options.viewOverride,
-      options.viewMemory,
       options.pendingDrops,
       currentLocale(),
       reminderClock(options.tables, options.drawnAt),
@@ -89,7 +86,7 @@ export class FloorZones {
       (zone) => zone.id === options.refusedZoneId && (zone.closed || !seatsGuests(zone)),
     );
     const activeKey = resolveActiveTabKey(options.activeZone, tabs);
-    const { marks, homeMarks } = floorZoneMarks(options.tables, tabs, options.drawnAt);
+    const homeMarks = floorZoneMarks(options.tables, tabs, options.drawnAt);
     const visible = options.tables.filter(
       (table): table is ZonedTable => table.zoneId === activeKey,
     );
@@ -114,14 +111,11 @@ export class FloorZones {
         ? "list"
         : options.wideFloor
           ? "map"
-          : (options.viewOverride.get(activeKey) ??
-            (activeKey === undefined ? undefined : options.viewMemory?.read(activeKey)) ??
-            (onMap.length > 0 ? "map" : "list"));
+          : (options.viewOverride.get(activeKey) ?? (onMap.length > 0 ? "map" : "list"));
     const overviewRooms =
       options.showAllZones && roomKeys !== null ? floorOverviewRooms(tabs, roomKeys) : undefined;
     this.#zone = {
       tabs,
-      marks,
       homeMarks,
       refusedZone,
       activeKey,

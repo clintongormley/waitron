@@ -263,7 +263,12 @@ describe("till-app: Back with a window of the Counter's own payment open", () =>
     counter(el).store.addProduct(meal, "1");
     await flush(el);
     const { push } = trackHistory();
-    await press(el, '[data-foot="menu"]');
+    const menuButton = el
+      .shadowRoot!.querySelector("till-shell")!
+      .shadowRoot!.querySelector<HTMLButtonElement>('[data-floor-bar] button[aria-current="page"]');
+    expect(menuButton?.textContent?.trim()).toBe("Menu");
+    await userEvent.click(menuButton!);
+    await expect.poll(() => inCounter(el, "till-menu-browser")[0]?.checkVisibility()).toBe(true);
     await press(el, '[data-kind="product"]');
     await press(el, '[data-key="1"]');
     await press(el, ".add");

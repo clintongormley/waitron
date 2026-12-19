@@ -261,6 +261,20 @@ it("Back from Options stays available while a wide order is busy and checks the 
 });
 
 describe("till-app: Back on a phone's order while a dish's Options is open", () => {
+  it("Menu reopens the table order once, so Back returns to its dishes", async () => {
+    const { el, order } = await orderOnPhone();
+    const button = el
+      .shadowRoot!.querySelector("till-shell")!
+      .shadowRoot!.querySelector<HTMLButtonElement>('[data-floor-bar] button[aria-current="page"]');
+    expect(button?.textContent?.trim()).toBe("Menu");
+    await userEvent.click(button!);
+    await expect.poll(() => shownView(order)).toBe("menu");
+    await userEvent.click(button!);
+    await pressBack(el);
+    await expect.poll(() => shownView(order)).toBe("order");
+    expect(draft(el).lines).toHaveLength(1);
+  });
+
   it("closes Options to the order, then returns to the menu", async () => {
     const { el, order, base } = await optionsOnPhone();
 

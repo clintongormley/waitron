@@ -1,5 +1,5 @@
 import { afterEach, expect, it } from "vitest";
-import { cleanupWidgets, floorRoomControls, mountWidget } from "../widgets/test-helpers.js";
+import { cleanupWidgets, floorRooms, mountWidget } from "../widgets/test-helpers.js";
 import { TillFloorScreen } from "./till-floor-screen.js";
 
 afterEach(cleanupWidgets);
@@ -40,9 +40,7 @@ it.each([true, false])(
       closed ? "Terrace is closed now." : "Terrace closes at 22:00 today.",
     );
     expect(el.shadowRoot!.querySelector("till-keep-open")).toBeNull();
-    const controls = await floorRoomControls(el);
-    controls.querySelector<HTMLElement>('[data-floor-zone="bar"]')!.click();
-    await el.updateComplete;
+    await floorRooms(el, "bar");
     expect(el.shadowRoot!.querySelector("[data-zone-control]")).toBeNull();
   },
 );

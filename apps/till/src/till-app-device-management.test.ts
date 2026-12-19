@@ -1,3 +1,5 @@
+import { allZones } from "../test/floor-navigation.js";
+import { zone } from "../test/party-app-fixture.js";
 import { deviceZonesFixture } from "../test/device-zones.js";
 import { commands, page, userEvent } from "vitest/browser";
 import { type WtInput, type WtCombobox } from "@waitron/ui";
@@ -2201,6 +2203,7 @@ describe("switching the device's profile from More", () => {
       .mockResolvedValue({ ...till, formFactor: "pos" });
     const { el } = await openProfile({
       listDefaultZoneOffers: twoMenus,
+      listZones: vi.fn().mockResolvedValue([zone]),
       getTill,
       getDeviceZones: vi
         .fn()
@@ -2220,13 +2223,13 @@ describe("switching the device's profile from More", () => {
     expect(profileDialog(el)).toBeNull();
     expect(getTill).toHaveBeenCalledTimes(2);
     expect((shell(el) as HTMLElement & { formFactor: string }).formFactor).toBe("till");
-    const chooser = shell(el)!.shadowRoot!.querySelector("[data-floor-zone-chooser]")!;
-    expect(chooser.querySelector('[data-floor-zone="z1"]')).not.toBeNull();
-    expect(chooser.querySelector('[data-floor-counter-zone="zone-counter"]')).not.toBeNull();
     expect(vi.mocked(currentApi.listDefaultZoneOffers).mock.calls.length).toBe(zoneReads + 1);
     expect(counter(el)!.selectedMenuId).toBe("cat-food");
     expect(counter(el)).not.toBeNull();
     expect(lock(el)).toBeNull();
+    const home = await allZones(el);
+    expect(home.querySelector('[data-floor-overview-zone="z1"]')).not.toBeNull();
+    expect(home.querySelector('[data-floor-overview-counter="zone-counter"]')).not.toBeNull();
   });
 
   it("a switch opens the new profile's starting screen, in place of the screen open before it", async () => {

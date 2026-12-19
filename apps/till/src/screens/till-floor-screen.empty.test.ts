@@ -6,8 +6,6 @@ import { en, es } from "../i18n/strings.js";
 import type { TillFloorScreen } from "./till-floor-screen.js";
 import "./till-floor-screen.js";
 import type { FloorZone, TableState } from "../api/floor-api.js";
-import type { FloorView } from "../state/floor-view-memory.js";
-
 function zone(id: string, name: string): FloorZone {
   return {
     id,
@@ -55,8 +53,6 @@ function table(id: string, zoneId: string, takenOff = false): TableState {
 const zones = [zone("z1", "Terrace"), zone("z2", "Bar")];
 const terraceTable = table("t1", "z1");
 
-const remembered = (view: FloorView) => ({ read: () => view, remember: () => {} });
-
 async function mount(props: Record<string, unknown>): Promise<TillFloorScreen> {
   const { el } = await mountWidget<TillFloorScreen>("till-floor-screen", {
     zones,
@@ -87,12 +83,12 @@ describe("till-floor-screen: an empty floor says why", () => {
     ["es", es],
   ] as const) {
     for (const view of ["list", "map"] as const) {
-      it(`a read zone with no tables says so, in ${locale}, remembered ${view}`, async () => {
+      it(`a read zone with no tables says so, in ${locale}, ${view}`, async () => {
         await inLocale(locale, async () => {
           const el = await mount({
             selectedZoneId: "z2",
             tablesAnswered: true,
-            viewMemory: remembered(view),
+            bills: view === "list",
           });
           expect(text(el, "[data-floor-no-tables]")).toBe(strings["floor.no_tables"]);
           expect(find(el, "[data-floor-no-tables] [role=status]")?.textContent?.trim()).toBe(
@@ -107,13 +103,13 @@ describe("till-floor-screen: an empty floor says why", () => {
         });
       });
 
-      it(`a zone whose tables are all off today's plan says so, in ${locale}, remembered ${view}`, async () => {
+      it(`a zone whose tables are all off today's plan says so, in ${locale}, ${view}`, async () => {
         await inLocale(locale, async () => {
           const el = await mount({
             tables: [terraceTable, table("t2", "z2", true), table("t3", "z2", true)],
             selectedZoneId: "z2",
             tablesAnswered: true,
-            viewMemory: remembered(view),
+            bills: view === "list",
           });
           expect(text(el, "[data-floor-no-tables]")).toBe(strings["floor.no_tables_today"]);
           expect(find(el, "wt-floor-map")).toBeNull();
@@ -121,12 +117,12 @@ describe("till-floor-screen: an empty floor says why", () => {
         });
       });
 
-      it(`a failed read says so with a Retry, in ${locale}, remembered ${view}`, async () => {
+      it(`a failed read says so with a Retry, in ${locale}, ${view}`, async () => {
         await inLocale(locale, async () => {
           const el = await mount({
             tables: [],
             floorReadFailed: true,
-            viewMemory: remembered(view),
+            bills: view === "list",
           });
           expect(text(el, "[data-floor-read-failed]")).toBe(strings["floor.read_failed"]);
           expect(find(el, "[data-floor-read-failed]")!.getAttribute("role")).toBe("alert");
@@ -155,9 +151,10 @@ describe("till-floor-screen: an empty floor says why", () => {
     expect(find(el, "[data-floor-no-tables]")).toBeNull();
   });
 
-  it("says nothing while a read is still out, and draws the floor as before", async () => {
-    const el = await mount({ selectedZoneId: "z2", viewMemory: remembered("map") });
-    expect(find(el, "wt-floor-map")).not.toBeNull();
+  it("says nothing while a read is still out", async () => {
+    const el = await mount({ selectedZoneId: "z2" });
+    expect(find(el, "wt-floor-map")).toBeNull();
+    expect(find(el, "[data-floor-job-list]")).not.toBeNull();
     expect(find(el, "[data-floor-no-tables]")).toBeNull();
     expect(find(el, "[data-floor-read-failed]")).toBeNull();
   });
@@ -167,7 +164,6 @@ describe("till-floor-screen: an empty floor says why", () => {
       selectedZoneId: "z1",
       tablesAnswered: true,
       floorReadFailed: true,
-      viewMemory: remembered("map"),
     });
     expect(find(el, "wt-floor-map")).not.toBeNull();
     expect(find(el, "[data-floor-no-tables]")).toBeNull();
@@ -198,7 +194,7 @@ describe("till-floor-screen: the List/Map button on an empty floor", () => {
     ],
     ["a failed read", { tables: [], floorReadFailed: true }],
   ])("%s offers no Map/List button, and keeps the help badge and zone menu", async (_, props) => {
-    const el = await mount({ ...props, canChangeToday: true, viewMemory: remembered("map") });
+    const el = await mount({ ...props, canChangeToday: true });
     expect(find(el, "[data-view-toggle]")).toBeNull();
     expect(find(el, ".actions wt-help-tooltip")).not.toBeNull();
     expect(find(el, "till-floor-zone-menu")).not.toBeNull();

@@ -197,7 +197,6 @@ export class TillScreenBodies {
         .hasFloorDraft=${this.options.billNavigation().hasFloorDraft}
         .floorJobSettled=${this.options.tableChecks().floorJobSettled}
         .handheld=${this.options.handheld()}
-        .viewMemory=${this.options.floorViewChoices()}
       ></till-floor-screen>`;
     }
     if (tab === "order") return this.#embeddedOrderBody();

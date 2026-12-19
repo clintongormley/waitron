@@ -7,6 +7,28 @@ import { isTillDestination } from "./navigation.js";
 import { foundDocumentKey, printAgainKey, windowKey } from "./till-history-steps.js";
 import type { TillNavigation, TillNavigationScreen } from "./till-navigation.js";
 
+// A room and All zones can share an address. The guard copies state to new entries.
+function floorPosition() {
+  const position = navigationGuardFor(window)?.position;
+  return position && position.epoch + ":" + position.index;
+}
+
+export function rememberAllZones(all: boolean): void {
+  const state = history.state as object;
+  history.replaceState({ ...state, tillAllZones: all ? floorPosition() : undefined }, "");
+}
+
+export function allZonesEntry(): boolean {
+  const state = history.state as { tillAllZones?: string } | null;
+  return state?.tillAllZones !== undefined && state.tillAllZones === floorPosition();
+}
+
+export interface ScreenSelection {
+  screen: BuiltInScreen;
+  counterFloor?: boolean;
+  bills?: boolean;
+}
+
 /** Shows tab `key` on `screen` and says which tab and zone its address takes: an undefined zone
  * leaves the address's zone as it is. `leave` runs once the tab shown before is known. */
 export function switchTab(

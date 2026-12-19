@@ -6,7 +6,7 @@ import type {
   HeldOrderSummary,
   OrderStateCounts,
 } from "../api/orders-api.js";
-import { countText, t } from "../i18n/t.js";
+import { countText } from "../i18n/t.js";
 import { liveGate } from "./live-gate.js";
 import type { CounterZoneSummary } from "./counter-zone-summaries.js";
 
@@ -37,10 +37,6 @@ export function counterPreparationAlert(
   if (now >= timing.forgottenAt) return "forgotten";
   if (now >= timing.overdueAt) return "overdue";
   return undefined;
-}
-
-export function counterPreparationAlertText(alert: CounterPreparationAlert) {
-  return t(alert === "forgotten" ? "floor.forgotten" : "signal.wait_overdue");
 }
 
 export function counterZoneAlert(orders: CounterZoneSummary["timedPreparing"], now: number) {

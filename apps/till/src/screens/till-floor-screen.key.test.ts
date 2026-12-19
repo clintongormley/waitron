@@ -3,13 +3,7 @@ import { page, userEvent } from "vitest/browser";
 import { layerLeaving } from "@waitron/ui";
 import { endSlideOf, slidIn, SLOW_SHEET } from "@waitron/ui/src/test-helpers.js";
 import { fill, setLocale, t } from "../i18n/t.js";
-import {
-  cleanupWidgets,
-  floorRoomControls,
-  mountWidget,
-  pageAt,
-  resetPage,
-} from "../widgets/test-helpers.js";
+import { cleanupWidgets, mountWidget, pageAt, resetPage } from "../widgets/test-helpers.js";
 import { dialogOpenUnder } from "../widgets/track-dialog.js";
 import { counterZoneSummaries } from "../state/counter-zone-summaries.js";
 import type { TillFloorScreen } from "./till-floor-screen.js";
@@ -278,7 +272,6 @@ describe("till-floor-screen: the map's Key", () => {
         wideFloor: width === 1024,
         allZones: true,
         counterCards,
-        viewMemory: { read: () => "list", remember: () => {} },
       });
       const root = el.shadowRoot!;
       const card = () => root.querySelector('[data-floor-overview-counter="bar"]')!;
@@ -317,6 +310,7 @@ describe("till-floor-screen: the map's Key", () => {
       ).toEqual(["forgotten", null, "forgotten", "forgotten"]);
       const jobs = () => [...root.querySelectorAll("[data-floor-job-list] li.floor-job")];
       el.allZones = false;
+      el.bills = !el.wideFloor;
       await el.updateComplete;
       expect(jobs().map((job) => job.getAttribute("data-job"))).toEqual(["forgotten", "bill"]);
     },
@@ -520,7 +514,7 @@ describe("till-floor-screen: the map's Key", () => {
   it("puts no Key on a list, which draws no table colours", async () => {
     await pageAt(390, 844);
     const listed = await mount({ allZones: false });
-    (await floorRoomControls(listed)).querySelector<HTMLElement>("[data-view-toggle]")!.click();
+    listed.bills = true;
     await listed.updateComplete;
     expect(listed.shadowRoot!.querySelector("[data-floor-overview]")).toBeNull();
     expect(keys(listed)).toHaveLength(0);

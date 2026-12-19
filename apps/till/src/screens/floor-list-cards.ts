@@ -119,7 +119,7 @@ export function billTableRow(
   tables: readonly TableState[],
   now: number,
   offline: boolean,
-  open: CardOptions["open"],
+  open: Parameters<typeof tableRow>[1]["open"],
 ) {
   const members = billMembers(table, tables);
   const { top, job } = mapLook(members, now);

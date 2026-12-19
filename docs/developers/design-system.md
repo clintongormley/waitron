@@ -3325,19 +3325,15 @@ the heading. For a paid order, send `open-paid-order` with its ID. `CounterPaidO
 Paid screen's list. Both views group set menus. The order column uses `sentCells` for the quantity,
 name, details and kitchen note, and `readyToHandOver` for the footer.
 
-Use `floorZoneDot(kind, warning, words)` with `floorZoneMarkStyles` for chooser alerts.
-The dot follows the Ready count on a counter row. Pass the alert words for screen readers.
-
 ### All zones (till)
 
 Use `floorOverview` in `apps/till/src/screens/floor-overview.ts` with the device’s seating areas,
-listed tables, `floorZoneMarks` and `counterZoneSummaries`. `floorZoneMarks` returns `marks` for
-the chooser and `homeMarks` for the home rows. On home, Forgotten and Late take priority
+listed tables, `floorZoneMarks` and `counterZoneSummaries`. On All zones, Forgotten and Late take priority
 over Collect, in that order.
 Counters come before seating areas at every width. Each zone opens from a
 `wt-choice-tile` row. Its hint shows the top alert or the free or ready count. Parked orders
 follow the zones and open by order and counter id. Pending transfers sit above the rows.
-On a phone, List on All zones opens Bills. Pass a list renderer to `floorOverview` for each room.
+Bills in the bottom bar opens the list for all zones. Pass a list renderer to `floorOverview` for each room.
 Use `billTableRow` on phones and `floorListCard` on wide tills. Unpaid sent Counter orders
 follow Parked under Preparing.
 
