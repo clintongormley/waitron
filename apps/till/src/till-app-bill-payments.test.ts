@@ -6232,6 +6232,7 @@ describe("till-app: a partly paid order at the counter", () => {
 
     expect(api.recordSale).toHaveBeenCalledOnce();
     expect(text(alertShown(el))).toContain(t("bill.pay_with_bill_payments"));
+    pastEarlyPress();
     payRest(el)!.click();
     await flush(el);
     expect(dialog(el)).not.toBeNull();
