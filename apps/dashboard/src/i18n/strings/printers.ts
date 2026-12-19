@@ -19,6 +19,9 @@ export const catalanPrinters = {
   "printers.edit_agent": "Edita l’agent d’impressió",
   "printers.agent_unavailable": "Aquest agent d’impressió ja no està disponible.",
   "printers.link_unavailable": "Aquesta impressora ja no està disponible.",
+  "printers.printout_missing":
+    "La impressió no apareix en aquesta pàgina. Pot haver passat a una pàgina anterior.",
+  "printers.no_printout": "Aquest treball no té cap impressió que es pugui veure.",
   "printers.edit_printer": "Edita la impressora",
   "printers.open": "Obre",
   "printers.view": "Mostra",
@@ -552,6 +555,9 @@ export const catalanPrinters = {
 export const valencianPrinters = {
   "printers.agent_unavailable": "Este agent d’impressió ja no està disponible.",
   "printers.link_unavailable": "Esta impressora ja no està disponible.",
+  "printers.printout_missing":
+    "La impressió no apareix en esta pàgina. Pot haver passat a una pàgina anterior.",
+  "printers.no_printout": "Este treball no té cap impressió que es puga vore.",
   "printers.delete_irreversible": "Esta acció no es pot desfer.",
   "printers.purpose_add": "Afig la impressora",
   "printers.purpose_still_looking": "Encara buscant…",

@@ -30,6 +30,9 @@ export class PrintAgentAddress {
       {
         view,
         agent,
+        ...(view !== "queue" || this.url.read("printer") || !this.url.read("printout")
+          ? { printout: null, page: null }
+          : {}),
         ...(agent !== null ? { printer: null, editor: null, step: null } : {}),
       },
       true,
@@ -37,7 +40,7 @@ export class PrintAgentAddress {
   }
 
   open(id: string): Promise<void> {
-    return this.#entry.push(id, ["printer", "editor", "step"], true);
+    return this.#entry.push(id, ["printer", "editor", "step", "printout", "page"], true);
   }
 
   close(id: string): void {

@@ -20,6 +20,7 @@ A2037's first part restyled the shared line these move onto.
 Owner, 2026-12-04, "i agree". Ctrl-, Cmd- or middle-click, or the right-click link menu, opens the item in a new tab: the list with
 that item's window open. Each table row becomes one link; item windows without an address get
 one, and Back closes them. In Modules, card provider rows and Configure open from a link.
+In Print queue, **View printout** links to the preview. New deliveries can move a finished job off the linked page.
 In Calendar, **Set hours** and the read-only season name link to the standard week.
 **Edit name, colour and dates** opens the saved season over the same Calendar view.
 In Translations, the language row links to All names and its missing count links to Missing names.

@@ -124,6 +124,11 @@ If prints take several seconds to start over Bluetooth, switch the printer off a
 Find the job by its name in **Printout**. If an order has moved, look for its kitchen ticket
 under its current table. Choose **View printout** to check the document, printer, time and status.
 The preview shows the table printed on the kitchen ticket.
+
+Open **View printout** in a new tab to see the preview over the queue. Back closes a preview
+you opened from the queue. As more jobs finish, a finished job can move to an older page.
+If it leaves the linked page, the link opens the queue with a message.
+
 Use the arrows at the bottom or the Left and Right keys to move through the printouts on that queue
 page. On a small screen, scroll sideways across a wide printout. Choose **Reprint** from the preview
 or the queue when it is offered. If a reprint request fails while the preview is open, look

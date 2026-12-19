@@ -46,7 +46,7 @@ import "@waitron/ui/src/components/wt-spinner.js";
 import "@waitron/ui/src/components/wt-notice.js";
 import { itemEditLink } from "@waitron/ui/src/item-edit-link.js";
 import "../widgets/row-actions.js";
-import { canViewPrintout, PrintQueuePreview, reprintNotice } from "./print-queue-preview.js";
+import { PrintQueuePreview, reprintNotice } from "./print-queue-preview.js";
 import {
   deviceKey,
   discoveryStyles,
@@ -374,6 +374,8 @@ export class PrintersScreen extends LitElement {
       this.selectedPrinterId = printerId;
       this.view = this.#agentAddress.view(this.loading ? "" : this.#defaultView());
       this.#agentAddress.normalize(this.view);
+      this.#preview.navigate();
+      if (!this.loading && this.#preview.pending) void this.#showCompletedJobs(this.#preview.page);
       this.#restorePrinterTarget();
       this.#restoreAgentTarget();
     },
@@ -777,7 +779,14 @@ export class PrintersScreen extends LitElement {
   }
   /** Whether the open agent, printer or printer-name form has been submitted since it opened. */
   @state() private formAttempted = false;
-  readonly #preview = new PrintQueuePreview(() => this.requestUpdate());
+  readonly #preview = new PrintQueuePreview(
+    this.#url,
+    () => this.requestUpdate(),
+    () =>
+      this.renderRoot
+        .querySelector<HTMLElementTagNameMap["wt-data-table"]>('[data-test="jobs-table"]')
+        ?.shownKeys() ?? [],
+  );
   @state() private jobs: Awaited<ReturnType<DashboardApi["listRecentJobs"]>> = [];
   @state() private moveOffer: PrintQueueMoveOffer | null = null;
   @state() private moveResult: { moved: number; skipped: number } | null = null;
@@ -1057,6 +1066,7 @@ export class PrintersScreen extends LitElement {
   }
 
   override disconnectedCallback(): void {
+    this.#preview.reset();
     this.#retriedError = null;
     this.#deleteDialog.close();
     this.#closeEveryStation();
@@ -1156,7 +1166,9 @@ export class PrintersScreen extends LitElement {
     ];
   }
 
-  async #watchLists(reads = this.#startReads(this.completedJobsPage)): Promise<void> {
+  async #watchLists(
+    reads = this.#startReads(this.#preview.pending ? this.#preview.page : this.completedJobsPage),
+  ): Promise<void> {
     this.#loadFailed = false;
     this.#listReads = Promise.allSettled(reads);
     const [found, ...lists] = reads;
@@ -1181,10 +1193,16 @@ export class PrintersScreen extends LitElement {
 
   #watchJobs(page: number): Promise<void> {
     this.#jobsPageAsked = page;
-    return this.#queries.watch("listRecentJobs", page === 0 ? [] : [page], (jobs) => {
-      this.completedJobsPage = page;
-      this.jobs = jobs;
-    });
+    return this.#queries
+      .watch("listRecentJobs", page === 0 ? [] : [page], (jobs) => {
+        this.completedJobsPage = page;
+        this.jobs = jobs;
+        void this.updateComplete.then(() => this.#preview.restore(jobs, page, this.api));
+      })
+      .catch((error: unknown) => {
+        if (codeOf(error) === "authorization.not_permitted") this.#preview.denied();
+        throw error;
+      });
   }
 
   async #showCompletedJobs(page: number): Promise<void> {
@@ -2952,7 +2970,14 @@ export class PrintersScreen extends LitElement {
     this.selectedPrinterId = id;
     await this.#printerHistory.writeStep(
       id,
-      { dashboard: "printers", view: "printers", editor: "edit", step: null },
+      {
+        dashboard: "printers",
+        view: "printers",
+        editor: "edit",
+        step: null,
+        printout: null,
+        page: null,
+      },
       { start: true },
     );
     this.#restorePrinterTarget();
@@ -2964,7 +2989,7 @@ export class PrintersScreen extends LitElement {
     this.#detailsOpener = opener;
     this.selectedPrinterId = id;
     if (this.#url.read("dashboard") === "printers")
-      void this.#printerHistory.push(id, ["editor", "step"]);
+      void this.#printerHistory.push(id, ["editor", "step", "printout", "page"]);
     else this.#url.write({ dashboard: "printers", view: this.view, printer: id });
   }
 
@@ -3724,6 +3749,7 @@ export class PrintersScreen extends LitElement {
     if (!this.#dialogShowsRefreshError) this.errorKey = null;
   });
   readonly #savedPrinterRefusals = new ListRefusalActions(this, '[data-test="jobs-table"]', () => {
+    this.#preview.refusal = null;
     if (this.listRefusalKey === "printers.link_unavailable") this.listRefusalKey = null;
     if (this.view === "queue" && !this.#dialogShowsRefreshError) this.errorKey = null;
   });
@@ -4010,29 +4036,14 @@ export class PrintersScreen extends LitElement {
         pinned: "end",
         label: t("printers.actions"),
         cell: (j) =>
-          !canViewPrintout(j)
-            ? nothing
-            : html`<dashboard-row-actions
-                data-test=${`print-job-actions-${j.id}`}
-                .label=${fill("printers.row_actions", { name: j.printerName })}
-              >
-                <wt-button
-                  icon="menu-open"
-                  data-test=${`view-job-${j.id}`}
-                  @click=${() => void this.#viewJob(j)}
-                  >${t("printers.view_job")}</wt-button
-                >${
-                  j.canResend && (!j.stuck || !this.canManage)
-                    ? html`<wt-button
-                        icon="menu-print"
-                        data-test=${`resend-job-${j.id}`}
-                        ?loading=${this.reprintsSending.has(j.id)}
-                        @click=${() => this.#reprint(j)}
-                        >${t("printers.resend_job")}</wt-button
-                      >`
-                    : nothing
-                }
-              </dashboard-row-actions>`,
+          this.#preview.actions(
+            j,
+            this.completedJobsPage,
+            this.api,
+            this.canManage,
+            this.reprintsSending,
+            (job) => this.#reprint(job),
+          ),
       },
     ];
   }
@@ -4105,7 +4116,7 @@ export class PrintersScreen extends LitElement {
               .loadingMessage=${t("printers.table_loading")}
               .emptyMessage=${t("printers.no_jobs")}
               .readError=${readError}
-              >${pageError ? this.#listRefusals.render(pageError, t("action.close"), "row-refusal") : this.#savedPrinterRefusals.render(linkRefusal, t("action.close"), "row-refusal")}</wt-data-table
+              >${pageError ? this.#listRefusals.render(pageError, t("action.close"), "row-refusal") : this.#savedPrinterRefusals.render(this.#preview.refusal ?? linkRefusal, t("action.close"), "row-refusal")}</wt-data-table
             >`,
           )}`,
       )}
@@ -4152,18 +4163,6 @@ export class PrintersScreen extends LitElement {
     this.moveResult = null;
     this.reprintElsewhere = elsewhere;
     this.reprintJob = job;
-  }
-
-  async #viewJob(job: PrintJobRow): Promise<void> {
-    this.errorKey = null;
-    const table = this.renderRoot.querySelector<HTMLElementTagNameMap["wt-data-table"]>(
-      '[data-test="jobs-table"]',
-    );
-    try {
-      await this.#preview.show(job, this.api, table?.shownKeys() ?? [job.id]);
-    } catch (error) {
-      this.errorKey = codeOf(error);
-    }
   }
 
   /** The button that opens the row menu `action` sits in. */
@@ -5204,8 +5203,15 @@ export class PrintersScreen extends LitElement {
         @wt-tab-change=${(event: CustomEvent<{ value: string }>) => {
           if (this.#shownTab === "printers" || queueLinkRefusal) this.#listRefusals.clear();
           else this.#shownOutsideList = this.#listRefusal;
+          this.#preview.reset();
           this.view = event.detail.value;
-          this.#url.write({ dashboard: "printers", view: this.view, agent: null });
+          this.#url.write({
+            dashboard: "printers",
+            view: this.view,
+            agent: null,
+            printout: null,
+            page: null,
+          });
         }}
       >
         <div slot="queue">

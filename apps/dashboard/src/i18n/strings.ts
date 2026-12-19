@@ -1289,6 +1289,9 @@ export const en = {
   "printers.edit_agent": "Edit print agent",
   "printers.agent_unavailable": "This print agent is no longer available.",
   "printers.link_unavailable": "This printer is no longer available.",
+  "printers.printout_missing":
+    "This printout is missing from this page. It may have moved to an older page.",
+  "printers.no_printout": "This job has no viewable printout.",
   "printers.edit_printer": "Edit printer",
   "printers.open": "Open",
   "printers.view": "View",
@@ -6695,6 +6698,9 @@ export const es: Record<StringKey, string> = {
   "printers.edit_agent": "Editar agente de impresión",
   "printers.agent_unavailable": "Este agente de impresión ya no está disponible.",
   "printers.link_unavailable": "Esta impresora ya no está disponible.",
+  "printers.printout_missing":
+    "La impresión no aparece en esta página. Puede que haya pasado a una página anterior.",
+  "printers.no_printout": "Este trabajo no tiene una impresión que se pueda ver.",
   "printers.edit_printer": "Editar impresora",
   "printers.open": "Abrir",
   "printers.view": "Ver",
