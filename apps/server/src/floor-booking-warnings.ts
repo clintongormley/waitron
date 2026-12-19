@@ -29,7 +29,6 @@ function affectedTables(
   followers: ReadonlyMap<string, string>,
   before: readonly Table[],
   after: readonly Table[],
-  comparePosition = true,
 ) {
   const previous = new Map(before.map((table) => [table.id, table]));
   const current = new Map(after.map((table) => [table.id, table]));
@@ -46,8 +45,7 @@ function affectedTables(
       oldPlace?.label === newPlace?.label &&
       oldTable?.label === newTable?.label &&
       previousGroups.has(masterId) === currentGroups.has(masterId) &&
-      (!comparePosition ||
-        JSON.stringify(oldPlace?.placement) === JSON.stringify(newPlace?.placement))
+      JSON.stringify(oldPlace?.placement) === JSON.stringify(newPlace?.placement)
     )
       continue;
     if (oldPlace === undefined && newPlace === undefined) continue;
@@ -157,5 +155,5 @@ export function changedLiveTables(
       before.push({ id: oldGroup, label: row.groupName ?? "", placement: true, partOf: null });
     if (newGroup) after.push({ id: newGroup, label: place!.label, placement: true, partOf: null });
   }
-  return affectedTables(ids, before, after, false);
+  return affectedTables(ids, before, after);
 }
