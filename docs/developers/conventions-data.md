@@ -2768,7 +2768,14 @@ remote staff roster check the session without extending it. These four reads lea
 `change_log` rows for the next `withTransaction` in the serving process. Read routes that still
 call `withTransaction` still take the write lock and drain those rows.
 
-The store opens two connections per database file: the single writer, and a reader opened
+For the menu poll and a party’s bills, `withSessionRead` takes the session, zone checks and
+the figures for the response from one `withReadTransaction`. Its first query fixes the view.
+The store opens a dedicated read-only connection on first use and queues these reads separately
+from writes. A due device sighting still waits for a write turn after the read ends. That turn
+rechecks the session before stamping the device. The read itself leaves pending `change_log`
+rows for the serving process’s next `withTransaction`.
+
+For ordinary statements the store uses the single writer and a reader opened
 `readOnly: true` beside it (`packages/store/src/index.ts` → `openReadConnection`). A statement goes
 to the reader only while one of the store's own transactions is running AND the caller's
 asynchronous context is outside THAT transaction's body — `packages/store/src/connections.ts` →

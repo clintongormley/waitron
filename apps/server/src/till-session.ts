@@ -41,6 +41,7 @@ export const SESSION_COOKIE = "waitron_till_session";
 export const visitDeadline = () => new Date(Date.now() + 30_000).toISOString();
 
 type SessionOptions = {
+  snapshot?: { view: Transaction; dueAt?: string };
   permission?: Permission;
   action?: ProfileAction;
   passive?: boolean;
@@ -271,12 +272,17 @@ export async function requireSession(
     row = await resolveSession(deps, c, options);
   } catch (error) {
     // The header's refusal wins over the session's.
-    if (chosen !== undefined) await requireDeviceProof(deps, c, { passive: true });
+    if (chosen !== undefined)
+      await requireDeviceProof(deps, c, { passive: true, view: options.snapshot?.view });
     throw error;
   }
   if (chosen !== undefined || options.action !== undefined || row.visitExpiresAt !== null) {
     // Session resolution owns the activity stamp, so the proof is passive.
-    const proven = await requireDeviceProof(deps, c, { passive: true, read: row });
+    const proven = await requireDeviceProof(deps, c, {
+      passive: true,
+      read: row,
+      view: options.snapshot?.view,
+    });
     if (proven.device.deviceId !== row.deviceId) throw new AppError("device.unauthorized", {});
     provenDevices.set(c, row.deviceId);
   }
@@ -289,14 +295,40 @@ export async function requireSession(
   };
 }
 
+export async function withSessionRead<T>(
+  deps: DeviceAuthDeps,
+  c: Context,
+  read: (view: Transaction, session: Awaited<ReturnType<typeof requireSession>>) => Promise<T>,
+): Promise<T> {
+  const { result, session, dueAt } = await deps.db.withReadTransaction(async (view) => {
+    const snapshot: { view: Transaction; dueAt?: string } = { view };
+    const session = await requireSession(deps, c, { snapshot });
+    return { result: await read(view, session), session, dueAt: snapshot.dueAt };
+  });
+  if (dueAt !== undefined) {
+    try {
+      await withTransaction(deps.db, async (tx) => {
+        await assertStillSignedIn(tx, session);
+        await recordSighting(tx, session.deviceId, dueAt);
+      });
+    } catch (error) {
+      if (!diskFullIn(error)) throw error;
+      await assertStillSignedIn(deps.db, session);
+    }
+  }
+  return result;
+}
+
 async function resolveSession(deps: DeviceAuthDeps, c: Context, options: SessionOptions) {
   const token = readSessionToken(c);
   if (token === null) throw new AppError("session.required", {});
   const check = async (tx: Database | Transaction, stamp: boolean) => {
     const found = await readSessionRow(tx, token, c, options.allowVisit);
     const seenAt = nowIso();
-    if (stamp && sightingDue(found.lastSeenAt, seenAt))
-      await recordSighting(tx, found.deviceId, seenAt);
+    if (stamp && sightingDue(found.lastSeenAt, seenAt)) {
+      if (options.snapshot) options.snapshot.dueAt = seenAt;
+      else await recordSighting(tx, found.deviceId, seenAt);
+    }
     if (options.permission !== undefined) {
       await authorize(tx, { sessionId: found.id, permission: options.permission });
     }
@@ -312,6 +344,7 @@ async function resolveSession(deps: DeviceAuthDeps, c: Context, options: Session
     }
     return found;
   };
+  if (options.snapshot) return check(options.snapshot.view, true);
   try {
     return await withTransaction(deps.db, (tx) => check(tx, options.passive !== true));
   } catch (error) {

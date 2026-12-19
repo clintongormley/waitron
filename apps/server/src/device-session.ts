@@ -218,7 +218,7 @@ export interface KnownDeviceRow extends Omit<DeviceBinding, "capabilities"> {
 async function readDeviceProof(
   deps: DeviceAuthDeps,
   c: Context,
-  options: { passive?: boolean; read?: KnownDeviceRow } = {},
+  options: { passive?: boolean; view?: Transaction | undefined; read?: KnownDeviceRow } = {},
 ): Promise<DeviceProof | null> {
   const read = options.passive === true ? options.read : undefined;
   // The dev header WINS over the cookie and does not fall back to it: an override naming a bad
@@ -239,7 +239,7 @@ async function readDeviceProof(
   const readRow = async (on: Database | Transaction) => {
     // `active = true` is the revocation filter: a revoked device is simply not found.
     if (read?.deviceId === deviceId) return read.active ? read : undefined;
-    const [found] = await on
+    const [found] = await (options.view ?? on)
       .select({
         tokenHash: devices.tokenHash,
         lastSeenAt: devices.lastSeenAt,
@@ -274,7 +274,7 @@ function noteLiveSighting(db: Database, deviceId: string): void {
 async function readDevDevice(
   db: Database,
   deviceId: string,
-  options: { passive?: boolean },
+  options: { passive?: boolean; view?: Transaction | undefined },
 ): Promise<DeviceBinding | null> {
   const readRow = async (on: Database | Transaction) => {
     const [found] = await on
@@ -284,7 +284,7 @@ async function readDevDevice(
       .where(and(eq(devices.id, deviceId), eq(devices.active, true)));
     return found;
   };
-  let row = await readRow(db);
+  let row = await readRow(options.view ?? db);
   if (row === undefined) return null;
   if (options.passive === true) return toDeviceBinding(deviceId, row);
 
@@ -340,7 +340,7 @@ export async function requireDevice(deps: DeviceAuthDeps, c: Context): Promise<D
 export async function requireDeviceProof(
   deps: DeviceAuthDeps,
   c: Context,
-  options: { passive?: boolean; read?: KnownDeviceRow } = {},
+  options: { passive?: boolean; view?: Transaction | undefined; read?: KnownDeviceRow } = {},
 ): Promise<DeviceProof> {
   const proof = await readDeviceProof(deps, c, options);
   if (proof === null) throw new AppError("device.unauthorized", {});

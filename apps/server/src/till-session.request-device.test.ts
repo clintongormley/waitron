@@ -6,11 +6,16 @@ import { eq } from "drizzle-orm";
 import { describe, expect, it, vi } from "vitest";
 import { devices, withTransaction } from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
-import { hashDeviceToken, loginWithPin, persons } from "@waitron/identity";
+import { hashDeviceToken, loginWithPin, persons, tillSessions } from "@waitron/identity";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { codeOf } from "@waitron/server-kit";
 import { DEV_DEVICE_HEADER, DEVICE_COOKIE, requireDeviceProof } from "./device-session.js";
-import { assertRequestDevice, requireSession, SESSION_COOKIE } from "./till-session.js";
+import {
+  assertRequestDevice,
+  requireSession,
+  withSessionRead,
+  SESSION_COOKIE,
+} from "./till-session.js";
 import { enrolDeviceForTest } from "./testing/enrol.js";
 import { BASIC_ACTIONS } from "./testing/session-device.js";
 import { setupPartyVenue } from "./testing/party-venue.js";
@@ -225,4 +230,23 @@ describe("a request's device proof", () => {
       "device.unauthorized",
     );
   });
+});
+
+it("does not stamp a device when its session ends during the read", async () => {
+  const db = suite.db;
+  await db.update(devices).set({ lastSeenAt: null }).where(eq(devices.id, deviceId));
+  const result = await call(
+    (deps, c) =>
+      withSessionRead(deps, c, async (_, session) => {
+        await db
+          .update(tillSessions)
+          .set({ endedAt: new Date().toISOString() })
+          .where(eq(tillSessions.id, session.sessionId));
+      }),
+    viaHeader(),
+  );
+  expect(result.code).toBe("session.required");
+  expect(
+    await db.select({ stamp: devices.lastSeenAt }).from(devices).where(eq(devices.id, deviceId)),
+  ).toEqual([{ stamp: null }]);
 });

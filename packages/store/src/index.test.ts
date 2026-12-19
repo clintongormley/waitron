@@ -49,6 +49,40 @@ const pragma = (db: { get: (query: ReturnType<typeof sql>) => unknown }, name: s
   Object.values(db.get(sql.raw(`pragma ${name}`)) as Record<string, unknown>)[0];
 
 describe("openVenueStore", () => {
+  it("keeps a read at its first query while a writer commits and another read waits", async () => {
+    const {
+      store: { venue },
+    } = await open();
+    venue.run(sql`create table sales (id integer primary key, total integer)`);
+    const first = venue.withReadTransaction(async (view) => {
+      expect(await view.select().from(sales)).toEqual([]);
+      await venue.withWriteLock(async () => {
+        await venue.insert(sales).values({ total: 23 });
+      });
+      return view.select().from(sales);
+    });
+    const next = venue.withReadTransaction(async (view) => view.select().from(sales));
+    await expect(Promise.all([first, next])).resolves.toEqual([[], [{ id: 1, total: 23 }]]);
+  });
+
+  it("refuses writes and releases the reader after failure, including at shutdown", async () => {
+    const {
+      store: { venue },
+    } = await open();
+    await expect(
+      venue.withReadTransaction(async (view) => {
+        view.run(sql`create temp table unwanted (id integer)`);
+      }),
+    ).rejects.toMatchObject({ cause: { errcode: 8 } });
+    const accepted = venue.withReadTransaction(async (view) => tableNames(view));
+    const closing = venue.close();
+    await expect(venue.withReadTransaction(async (view) => tableNames(view))).rejects.toThrow(
+      /closed/,
+    );
+    await expect(accepted).resolves.toEqual([]);
+    await closing;
+  });
+
   it("puts each schema's tables in its own file", async () => {
     const { store } = await open();
 
