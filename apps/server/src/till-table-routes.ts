@@ -9,7 +9,7 @@ import {
   type Transaction,
   withTransaction,
 } from "@waitron/db";
-import { type PinThrottle, canUseDeviceProfile, authorize } from "@waitron/identity";
+import { type PinThrottle, canUseDeviceProfile } from "@waitron/identity";
 import { readJsonBody, readRawJsonBody } from "@waitron/server-kit";
 import {
   type JoinSide,
@@ -63,12 +63,7 @@ import {
   createPartyBill,
 } from "./parties.js";
 import { markTableCleared } from "./party-close.js";
-import {
-  overrideToCheck,
-  withPinCheckAhead,
-  withCheck,
-  withCheckUnder,
-} from "./pin-check-ahead.js";
+import { overrideToCheck, withPinCheckAhead, withCheckUnder } from "./pin-check-ahead.js";
 import { requestCfg } from "./request-config.js";
 import { joinTables, moveGuests, splitTable } from "./table-actions.js";
 import { listZones } from "./tables.js";
@@ -99,7 +94,7 @@ import { checkQuietTable, snoozeTableWarning } from "./table-warnings.js";
 import { listTablesWithState } from "./working-order-table-state.js";
 import { profileAllows } from "@waitron/layouts";
 import { readZoneScope, inScope, checkZones } from "./zone-access.js";
-import type { TillSaleDeps } from "./working-order-context.js";
+import { saleDepsOf, type TillSaleDeps } from "./working-order-context.js";
 import type { Logger } from "./logger.js";
 import "./errors.js";
 
@@ -431,10 +426,11 @@ export function mountTillTableRoutes(
       const refundHandoff =
         resolution.cancellations?.some((item) => item.refundHandoff === true) === true;
       const attempts = overridePinAttempts(pinThrottle, session.deviceId);
+      // A dish ticked Refund reopens its bill, which asks `sale.rectify` for an earlier day's.
       const toCheck = refundHandoff
         ? await overrideToCheck(
             deps.db,
-            { sessionId: session.sessionId, permission: "sale.refund" },
+            { sessionId: session.sessionId, permission: "sale.rectify" },
             approver,
           )
         : undefined;
@@ -454,17 +450,6 @@ export function mountTillTableRoutes(
             { partyId },
             ...(resolution.collect?.bills ?? []).map((bill) => ({ orderId: bill.billId })),
           ]);
-          const refund = refundHandoff
-            ? await authorize(
-                tx,
-                {
-                  sessionId: session.sessionId,
-                  permission: "sale.refund",
-                  override: withCheck(approver, checked),
-                },
-                attempts,
-              )
-            : undefined;
           return finishPartyService(
             tx,
             sendingCfg(requestCfg(deps.cfg, current), c, device),
@@ -472,7 +457,7 @@ export function mountTillTableRoutes(
               ...resolution,
               admission: deps.admission,
               approver: withCheckUnder(approver, checked, attempts),
-              refundApprovedBy: refund?.viaOverride === true ? refund.authorizedBy : null,
+              reopen: { deps: saleDepsOf(deps, log), sessionId: session.sessionId },
               partyId,
               expectedPartyRevision,
               operatorId: personId,

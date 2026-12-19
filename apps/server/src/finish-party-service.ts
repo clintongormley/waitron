@@ -13,6 +13,7 @@ import {
 import { staffPresentationName } from "@waitron/menu";
 import {
   AppError,
+  centsToDecimal,
   decimal,
   decimalToThousandths,
   thousandthsToDecimal,
@@ -32,12 +33,11 @@ import {
   lastPaidDishes,
   readShareHolders,
 } from "./cancellation-refund-value.js";
-import {
-  cancelItem,
-  type CancelItemAsk,
-  type CancelItemCommand,
-  type RefundLink,
-} from "./line-cancel.js";
+import { cancelItem, type CancelItemCommand } from "./line-cancel.js";
+import { reopenBill } from "./bill-reopen.js";
+import { closeReopenedBillFirst } from "./bill-reopen-close.js";
+import { closedBillMoney } from "./closed-bill-money.js";
+import type { TillSaleDeps } from "./working-order-context.js";
 import type { OriginConfig } from "./trading-context.js";
 import { moveSettledBillToCounter } from "./move-bill.js";
 import { releaseHeldWorkOf } from "./order-group-release.js";
@@ -82,10 +82,15 @@ export type FinishPartyArgs = Parameters<typeof finishTable>[1] & {
   cancellations?: FinishCancellation[];
   collect?: CounterCollection;
   approver?: CancelItemCommand["approver"];
-  refundApprovedBy?: CancelItemAsk["refundApprovedBy"];
+  /** What reopening a closed bill for its dishes ticked Refund needs (spec O17). */
+  reopen?: { deps: TillSaleDeps; sessionId: string };
 };
 
-export type FinishPartyAnswer = { state: "closed"; refundLinks?: RefundLink[] };
+/** `refunds` names each bill reopened for its dishes ticked Refund and what it is now overpaid. */
+export type FinishPartyAnswer = {
+  state: "closed";
+  refunds?: { billId: string; overpaid: string }[];
+};
 
 export async function finishPartyService(
   tx: Transaction,
@@ -111,7 +116,7 @@ export async function finishPartyService(
     {
       ...command,
       approver: undefined,
-      refundApprovedBy: undefined,
+      reopen: undefined,
       approverId: args.approver?.personId,
       cancellations:
         args.cancellations === undefined
@@ -194,8 +199,12 @@ async function finish(
       throw invalid("preparationStarted");
     if (item.reasonId === undefined) throw invalid("reasonId");
   }
+  // A dish ticked Refund comes off its closed bill through a reopening, which tells the kitchen.
+  const ticked = (lineId: string) => byLine.get(lineId)!.refundHandoff === true;
+  const reopened = new Set(dishes.filter((dish) => ticked(dish.lineId)).map((dish) => dish.billId));
   const byBill = new Map<string, { dish: (typeof remaining)[number]["line"]; off: number }[]>();
   for (const { line, quantity } of remaining) {
+    if (ticked(line.id)) continue;
     const taken = byBill.get(line.workingOrderId) ?? [];
     taken.push({ dish: line, off: quantity });
     byBill.set(line.workingOrderId, taken);
@@ -228,11 +237,10 @@ async function finish(
     );
   }
 
-  const refundLinks: RefundLink[] = [];
-  for (const dish of dishes) {
+  const cancel = async (dish: UnservedDish, outcome: "keep_charge" | "remove_charge") => {
     const item = byLine.get(dish.lineId)!;
     const [bill] = await tx.select().from(workingOrders).where(eq(workingOrders.id, dish.billId));
-    const answer = await cancelItem(
+    await cancelItem(
       tx,
       cfg,
       args.partyId,
@@ -243,10 +251,13 @@ async function finish(
         expectedEdit: args.expectedEdits.find((edit) => edit.billId === dish.billId)!,
         expectedPartyRevision: await partyRevision(tx, args.partyId),
         expectedBillRevision: bill!.revision,
-        outcome: "keep_charge",
+        expectedContext:
+          outcome === "keep_charge"
+            ? item.expectedContext
+            : await readCancellationContext(tx, args.partyId, dish.lineId),
+        outcome,
         submissionId: dishSubmissionId(args.submissionId!, dish.lineId),
         approver: args.approver,
-        refundApprovedBy: args.refundApprovedBy,
         freeItemsChecked: true,
         correctionsQueued: true,
       },
@@ -254,14 +265,35 @@ async function finish(
       attendance,
       { fallbackLocale },
     );
-    refundLinks.push(...(answer.refundLinks ?? []));
+  };
+  for (const dish of dishes) if (!ticked(dish.lineId)) await cancel(dish, "keep_charge");
+  const refunds: { billId: string; overpaid: string }[] = [];
+  for (const billId of reopened) {
+    if (args.reopen === undefined || cfg.origin.source !== "device") throw invalid("refundHandoff");
+    const { deps, sessionId } = args.reopen;
+    const deviceCfg = { ...cfg, origin: cfg.origin };
+    const [bill] = await tx.select().from(workingOrders).where(eq(workingOrders.id, billId));
+    await reopenBill(
+      tx,
+      deps,
+      deviceCfg,
+      billId,
+      bill!.revision,
+      { personId: args.operatorId, sessionId, attempts: args.approver?.attempts },
+      args.approver,
+    );
+    for (const dish of dishes)
+      if (dish.billId === billId && ticked(dish.lineId)) await cancel(dish, "remove_charge");
+    await closeReopenedBillFirst(tx, deps, deviceCfg, billId, args.operatorId);
+    const owed = (await closedBillMoney(tx, [billId])).get(billId)?.owed ?? 0;
+    if (owed < 0) refunds.push({ billId, overpaid: centsToDecimal(-owed) });
   }
   const closed = await finishTable(
     tx,
     { ...args, expectedPartyRevision: await partyRevision(tx, args.partyId) },
     attendance === undefined ? undefined : { recorder: attendance.recorder },
   );
-  return refundLinks.length === 0 ? closed : { ...closed, refundLinks };
+  return refunds.length === 0 ? closed : { ...closed, refunds };
 }
 
 /**

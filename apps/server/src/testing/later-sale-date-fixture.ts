@@ -36,7 +36,10 @@ export function clockAtIso(iso: string): TrustedClock {
 }
 
 /** A clock 30 hours after the bill's receipt was issued, so in a later trading day. */
-export async function clockDayAfter(venue: BillVenue, billId: string): Promise<TrustedClock> {
+export async function clockDayAfter(
+  venue: Pick<BillVenue, "db">,
+  billId: string,
+): Promise<TrustedClock> {
   const [receipt] = await venue.db
     .select({ issuedAt: sales.issuedAt })
     .from(sales)
