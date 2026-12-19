@@ -2509,7 +2509,10 @@ it.each(counterItemsPaidScenarios)(
       emit(sentDetails()!, "wt-modifier-cancel");
       expect(basket.shadowRoot!.textContent).toContain(t("table.draft_not_sent"));
       expect(text(total.shadowRoot!.querySelector(".amount"))).toBe(money("11.50"));
-      expect(foot("pay")!.getBoundingClientRect().width).toBeGreaterThanOrEqual(118);
+      const payRect = foot("pay")!.getBoundingClientRect();
+      const sendRect = foot("send")!.getBoundingClientRect();
+      expect(sendRect.width / payRect.width).toBeCloseTo(1.3, 2);
+      expect(sendRect.left - payRect.right).toBeCloseTo(8, 1);
       if (phone) expect(foot("menu")!.getBoundingClientRect().width).toBeGreaterThanOrEqual(96);
       expect(screen.shadowRoot!.textContent).not.toContain("was paid as No. 8");
       if (!phone) {

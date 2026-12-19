@@ -162,7 +162,7 @@ export const orderFootStyles = css`
   [data-counter-round-foot] [data-foot="menu"] {
     flex-basis: min(29%, calc(2 * var(--wt-tap-min) + var(--wt-space-4)));
   }
-  [data-counter-round-foot] [data-foot="pay"] {
+  [data-counter-round-foot]:not([data-counter-choice]) [data-foot="pay"] {
     min-inline-size: min(36%, calc(3 * var(--wt-tap-min) - var(--wt-space-2)));
   }
   [data-counter-round-foot] .pay-label {
@@ -243,7 +243,7 @@ export function renderOrderFoot(foot: OrderFoot): TemplateResult {
     part="order-foot"
     data-order-foot-bar
     ?data-counter-order-foot=${foot.counter}
-    ?data-counter-choice=${foot.counter && !foot.counterRound && foot.payAmount !== null && foot.sendCount !== null}
+    ?data-counter-choice=${foot.counter && (!foot.counterRound || foot.payUnavailable) && foot.payAmount !== null && foot.sendCount !== null}
     ?data-counter-round-foot=${foot.counterRound}
     layout="row"
   >
