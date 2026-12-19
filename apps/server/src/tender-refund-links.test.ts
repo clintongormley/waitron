@@ -2,7 +2,7 @@ import { testTradingAdmission } from "./testing/trading-admission.js";
 import { randomUUID } from "node:crypto";
 import { eq, sql } from "drizzle-orm";
 import { describe, expect, it, onTestFinished, vi } from "vitest";
-import { adjustmentRefunds, adjustments } from "@waitron/adjustments";
+import { adjustmentRefunds, adjustments, listAdjustmentReasons } from "@waitron/adjustments";
 import {
   devices,
   deviceProfiles,
@@ -10,6 +10,7 @@ import {
   printers,
   parties,
   printJobs,
+  readLiveSeriesIdTx,
   saleLines,
   sales,
   refunds,
@@ -20,9 +21,10 @@ import {
 } from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { refusedByAeat } from "@waitron/fiscal-verifactu/test/write-path-fixtures.js";
-import { previewCorrectionAmounts } from "@waitron/core";
+import { previewCorrectionAmounts, recordCorrection } from "@waitron/core";
+import { loginWithPin } from "@waitron/identity";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
-import { decimal, saleId as brandSaleId } from "@waitron/shared";
+import { decimal, saleId as brandSaleId, seriesId as brandSeriesId } from "@waitron/shared";
 import { setRoutingCell } from "@waitron/venue-service";
 import { Hono } from "hono";
 import { applyAdjustment } from "./adjustments-apply.js";
@@ -39,6 +41,7 @@ import {
   parseInvoiceCorrection,
   previewedSplit,
 } from "./testing/invoice-correction.js";
+import type { GiveBackView } from "./give-back-read.js";
 import { fingerprint } from "./parties.js";
 import { reserveTenderRefund } from "./tender-refund-reservation.js";
 import {
@@ -249,6 +252,41 @@ async function twoCancels() {
   return { b, paid, burger, ham };
 }
 
+/** Files a €1.10 credit on the sale naming none of its lines, which leaves its earlier corrections
+ * unreadable. */
+async function creditNamingNoLine(saleId: string) {
+  await inTx(venue, async (tx) => {
+    const session = await loginWithPin(tx, {
+      deviceId: venue.deviceId,
+      personId: venue.managerId,
+      pin: PINS.manager,
+    });
+    await recordCorrection(tx, venue.backend, {
+      operationDescription: "Restaurant service",
+      origin: venue.cfg.origin,
+      nodeId: venue.cfg.nodeId,
+      seriesId: brandSeriesId(await readLiveSeriesIdTx(tx, venue.cfg.nodeId, "corrective")),
+      correctsSaleId: brandSaleId(saleId),
+      total: "-1.10",
+      lines: [
+        {
+          lineNo: 1,
+          name: "Discount",
+          descriptions: { [venue.cfg.locale]: "Discount" },
+          quantity: "-1",
+          unitPrice: "1.00",
+          vatRate: "10.00",
+          lineTotal: "-1.00",
+        },
+      ],
+      clock: venue.clock,
+      authz: { sessionId: session.id },
+    });
+  });
+}
+
+const filed = () => venue.db.all(sql`select * from verifactu_records order by id`);
+
 describe("a refund names the cancels it pays back", () => {
   it("splits a refund across the cancels it names, in the order sent", async () => {
     const { paid, burger, ham } = await twoCancels();
@@ -273,6 +311,77 @@ describe("a refund names the cancels it pays back", () => {
     expect(answer.status, JSON.stringify(answer.json)).toBe(200);
     expect(admissions).not.toHaveBeenCalled();
     expect(figures).not.toHaveBeenCalled();
+  });
+
+  it("within what its cancels owe on a receipt whose earlier corrections cannot be read, still pays it and files nothing", async () => {
+    const { paid, burger } = await twoCancels();
+    await creditNamingNoLine(paid.saleId);
+    const before = filed();
+    const answer = await refund(paid, refundBody(paid, "12.00", [burger]));
+    expect(answer.status, JSON.stringify(answer.json)).toBe(200);
+    expect(answer.json).toMatchObject({ state: "completed", appliedAmount: "12.00" });
+    expect(filed()).toEqual(before);
+  });
+
+  it("beyond what its cancels owe on a receipt whose earlier corrections cannot be read, refuses it, writing nothing", async () => {
+    const { paid, burger, ham } = await twoCancels();
+    await creditNamingNoLine(paid.saleId);
+    const before = { ...(await written()), filed: filed() };
+    const answer = await refund(paid, refundBody(paid, "37.00", [ham, burger]));
+    expect(answer).toEqual({
+      status: 409,
+      json: { code: "sale.correction_history_unusable", params: {} },
+    });
+    expect({ ...(await written()), filed: filed() }).toEqual(before);
+  });
+
+  it("Give money back of a cancel still owed on a receipt whose earlier corrections cannot be read still gives it back and files nothing", async () => {
+    const { paid } = await twoCancels();
+    await creditNamingNoLine(paid.saleId);
+    const path = `/api/transactions/${paid.saleId}/give-back`;
+    const read = await send(venue.app, venue.cookie.manager, "GET", path);
+    expect(read.status, JSON.stringify(read.json)).toBe(200);
+    const view = read.json as unknown as GiveBackView;
+    const burger = view.lines.find((line) => line.gross === "12.00")!;
+    expect(burger).toMatchObject({
+      available: true,
+      cancelled: { owed: "12.00" },
+    });
+    const request = {
+      purpose: "dishes",
+      amount: "12.00",
+      extra: "0.00",
+      way: "cash",
+      lineIds: [burger.id],
+    };
+    const previewed = await send(
+      venue.app,
+      venue.cookie.manager,
+      "POST",
+      `${path}/preview`,
+      request,
+    );
+    expect(previewed.status, JSON.stringify(previewed.json)).toBe(200);
+    const [reason] = await inTx(venue, (tx) => listAdjustmentReasons(tx));
+    const before = filed();
+    const given = await send(venue.app, venue.cookie.manager, "POST", path, {
+      ...request,
+      reasonId: reason!.id,
+      note: "Dish never served",
+      expected: previewed.json.parts,
+      submissionIds: {
+        refund: randomUUID(),
+        extra: randomUUID(),
+        correction: randomUUID(),
+        leg: randomUUID(),
+      },
+    });
+    expect(given.status, JSON.stringify(given.json)).toBe(200);
+    expect(given.json).toMatchObject({
+      parts: [{ kind: "refund", amount: "12.00", state: "completed" }],
+    });
+    expect(given.json.parts).toHaveLength(1);
+    expect(filed()).toEqual(before);
   });
 
   it("a second refund naming the same cancels takes only what they still owe", async () => {

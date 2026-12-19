@@ -36,7 +36,8 @@ import {
   provisionOrderVenue,
   type OrderVenue,
 } from "./testing/order-venue.js";
-import { inTx, send } from "./testing/bill-venue.js";
+import { inTx, seatedWith, send } from "./testing/bill-venue.js";
+import { cancelItemForTest } from "./testing/cancel-line.js";
 import { insertCorrective } from "./testing/replacement-fixture.js";
 import { fingerprint } from "./parties.js";
 import type { TenderRefundRequest } from "./tender-refund-types.js";
@@ -145,11 +146,28 @@ async function pendingCard() {
   return { ...t, refundId: result.json.id as string };
 }
 
+/** A seated party's €22.00 of Croquettes and House salad, paid in cash, then the Croquettes cancelled
+ * keeping the charge with the Refund tick: a filed receipt naming no customer whose cancel still owes
+ * €10.00. */
+async function paidWithCancelOwed() {
+  const party = await seatedWith(venue, "Croquettes", "House salad");
+  expect((await collect(venue, party.tabId, "22.00")).status).toBe(200);
+  await inTx(venue, (tx) =>
+    cancelItemForTest(tx, venue.cfg, party.tabId, 1, "1", venue.supervisorId, undefined, {
+      outcome: "keep_charge",
+      refundHandoff: true,
+    }),
+  );
+  const [sale] = await store.db.select().from(sales).where(eq(sales.workingOrderId, party.tabId));
+  return sale!.id;
+}
+
 it("reads refundable money for admitted staff, completes cash once and preserves the filed invoice", async () => {
-  const saleId = await billlessSale(venue);
+  const saleId = await paidWithCancelOwed();
   const [tender] = await store.db.select().from(tenders).where(eq(tenders.saleId, saleId));
   const before = await originalFacts(),
     prior = await effects();
+  expect(before.fiscal.some((row) => row.sale_id === saleId)).toBe(true);
   const available = await list(saleId.toUpperCase());
   expect(available).toMatchObject({
     status: 200,
@@ -157,7 +175,7 @@ it("reads refundable money for admitted staff, completes cash once and preserves
       {
         tenderId: tender!.id,
         method: "cash",
-        appliedRemaining: "12.10",
+        appliedRemaining: "22.00",
         tipRemaining: "0.00",
         pendingRefundId: null,
       },
@@ -201,7 +219,19 @@ it("reads refundable money for admitted staff, completes cash once and preserves
   ).toMatchObject([{ kind: "cash_refund", amount: -200, deviceId: venue.deviceId }]);
   expect(await effects()).toEqual(after);
   expect(await originalFacts()).toEqual(before);
-  expect(await list(saleId)).toMatchObject({ status: 200, json: [{ appliedRemaining: "10.10" }] });
+  expect(await list(saleId)).toMatchObject({ status: 200, json: [{ appliedRemaining: "20.00" }] });
+});
+
+it("refuses a refund on a filed receipt whose lines store no price including VAT, moving no money and filing nothing", async () => {
+  const saleId = await billlessSale(venue);
+  const [tender] = await store.db.select().from(tenders).where(eq(tenders.saleId, saleId));
+  const before = { ...(await effects()), facts: await originalFacts() };
+  expect(before.facts.fiscal.some((row) => row.sale_id === saleId)).toBe(true);
+  expect(await create(saleId, ask(tender!.id))).toEqual({
+    status: 409,
+    json: { code: "sale.correction_history_unusable", params: {} },
+  });
+  expect({ ...(await effects()), facts: await originalFacts() }).toEqual(before);
 });
 
 it("requires sale.refund or a valid approving PIN without restricting staff reads", async () => {

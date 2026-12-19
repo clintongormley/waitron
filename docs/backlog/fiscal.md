@@ -1295,6 +1295,11 @@ back (`tender.refund_needs_correction`), and Give money back files the correctiv
 (2026-11-28), a receipt AEAT refused for a future date that has a corrective still takes Fiscal
 filing's **Send the replacement**, at the receipt's whole amount, the corrective still counting
 ([plan](../superpowers/plans/2026-11-27-a1619-corrections-never-wait-for-aeat.md)).)
+(2026-12-16, A1950: when a receipt's earlier corrections cannot be read
+(`sale.correction_history_unusable`), Correct invoice waits instead of refusing for good, so Give
+money back and the receipt's Refund a payment refuse the receipt's money and move none of it, except
+money its cancels still owe on a receipt naming no customer: the owner's "Refuse (Recommended)" (lane
+L questions archive, "WATCHER 2026-12-16 09:48").)
 
 ### Money given back is shared by menu price (owner and watcher, 2026-11-23)
 

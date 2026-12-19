@@ -194,7 +194,6 @@ async function checkCorrectionOpenable(
 const LASTING_REFUSALS: ReadonlySet<string> = new Set([
   "invoice_correction.not_settled",
   "advance.taken_off_final_invoice",
-  "sale.correction_history_unusable",
   "sale.correction_unsupported",
 ]);
 
