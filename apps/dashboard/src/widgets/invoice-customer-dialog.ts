@@ -12,6 +12,7 @@ import {
 import { subscribeLocalDay, formatMoney, formatRecentDate } from "@waitron/shared";
 import {
   ChangeObserver,
+  MediaQueryController,
   saveFile,
   baseStyles,
   formMessage,
@@ -30,9 +31,11 @@ import {
 } from "@waitron/ui";
 import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-data-table.js";
+import { phoneRowJoined } from "@waitron/ui/src/components/wt-data-table-phone-row.js";
 import "@waitron/ui/src/components/wt-dialog.js";
 import "@waitron/ui/src/components/wt-form-actions.js";
 import { invoiceIdentifierFields } from "@waitron/ui/src/invoice-identifier-fields.js";
+import { DRAWER_BREAKPOINT } from "../sidebar-fold.js";
 import type { DashboardApi } from "../api/client.js";
 import type { InvoiceCustomerSearchDto } from "../api/orders-api.js";
 import { codeMessage, codeOf } from "../i18n/codes.js";
@@ -53,6 +56,8 @@ type Refusal = { code: string; action: "find" | "download" };
 
 @customElement("dashboard-invoice-customer-dialog")
 export class InvoiceCustomerDialog extends LitElement {
+  readonly #phone = new MediaQueryController(this, DRAWER_BREAKPOINT);
+
   constructor() {
     super();
     new ChangeObserver(this, subscribeLocalDay);
@@ -338,6 +343,18 @@ export class InvoiceCustomerDialog extends LitElement {
         noMatchesMessage=${tableNoMatches()}
         .rows=${found.invoices}
         .columns=${this.#columns()}
+        .phoneRow=${
+          this.#phone.matches
+            ? (row: FoundInvoice) => ({
+                title: row.invoice,
+                end: formatMoney(row.total, currentLocale()),
+                detail: phoneRowJoined(
+                  [formatRecentDate(row.issuedAt, currentLocale()), row.name],
+                  " · ",
+                ),
+              })
+            : undefined
+        }
         .rowKey=${(row: FoundInvoice) => row.invoice}
         .rowHref=${this.canInspectInvoices ? previewAddress : undefined}
         .rowClick=${

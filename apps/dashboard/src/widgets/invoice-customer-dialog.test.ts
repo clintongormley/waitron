@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, onTestFinished, vi } from "vitest";
-import { formatMoney } from "@waitron/shared";
+import { page } from "vitest/browser";
+import { formatMoney, formatRecentDate } from "@waitron/shared";
 import type { WtButton, WtDataTable, WtFormActions, WtInput } from "@waitron/ui";
 import { formMessageOf } from "@waitron/ui/src/test-helpers.js";
 import { cleanupWidgets, mountWidget } from "./test-helpers.js";
@@ -298,6 +299,31 @@ describe.each([
       .toBe(words["invoice_customer.none"]);
     expect(el.shadowRoot!.querySelector("[data-test=download]")).toBeNull();
     expect(el.shadowRoot!.querySelector("wt-data-table")).toBeNull();
+  });
+
+  it("fits each invoice, total, date and customer in the phone row with its link", async () => {
+    await page.viewport(390, 844);
+    onTestFinished(async () => {
+      await page.viewport(1280, 768);
+    });
+    const { el } = await mount(async () => THREE);
+    el.canInspectInvoices = true;
+    await searched(el);
+    const table = el.shadowRoot!.querySelector("wt-data-table")!;
+    await expect
+      .poll(() => table.shadowRoot!.querySelectorAll('[part="phone-row"]').length)
+      .toBe(3);
+    const row = table.shadowRoot!.querySelector("tr[data-row-key]")!;
+    expect(row.textContent).toContain(THREE.invoices[0]!.invoice);
+    expect(row.textContent).toContain(formatMoney(THREE.invoices[0]!.total, currentLocale()));
+    expect(row.textContent).toContain(THREE.invoices[0]!.name);
+    expect(row.textContent).toContain(
+      formatRecentDate(THREE.invoices[0]!.issuedAt, currentLocale()),
+    );
+    expect(row.querySelector("a.row-activate")).not.toBeNull();
+    expect(row.getBoundingClientRect().right).toBeLessThanOrEqual(
+      table.getBoundingClientRect().right,
+    );
   });
 
   it("counts and lists three invoices in the answer's order and offers their data", async () => {

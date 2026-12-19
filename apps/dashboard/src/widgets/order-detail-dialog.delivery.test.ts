@@ -1066,6 +1066,11 @@ describe("sending the invoice by email", () => {
           .getBoundingClientRect();
         const buttons = [...el.shadowRoot!.querySelectorAll("wt-form-actions wt-button")];
         expect(buttons).toHaveLength(5);
+        const first = buttons[0]!.getBoundingClientRect();
+        for (const button of buttons.slice(1)) {
+          expect(button.getBoundingClientRect().width).toBe(first.width);
+          expect(button.getBoundingClientRect().left).toBe(first.left);
+        }
         for (const button of buttons) {
           const { left, right } = button.getBoundingClientRect();
           expect.soft(left, button.textContent!.trim()).toBeGreaterThanOrEqual(box.left);
