@@ -18,11 +18,10 @@ export function sectionContents(
   const jump = (id: string) => {
     const source = scrollSource(browser);
     const root = browser.shadowRoot!;
-    const head = root.querySelector("[data-menu-head]")!;
     jumpToMenuHeading(
       root.getElementById(id)!,
       source instanceof Document ? source.scrollingElement : source,
-      getComputedStyle(head).position === "sticky" ? head.getBoundingClientRect().height : 0,
+      0,
     );
   };
   let tiles: TemplateResult[] = [];

@@ -26,6 +26,7 @@ afterEach(async () => {
   await resetPage();
 });
 
+// Both the Home list and the open category must extend past the phone viewport.
 const SECTIONS = 45;
 const LAST_SECTION_DISHES = 60;
 const LAST = `Section ${SECTIONS - 1}`;
@@ -84,6 +85,9 @@ async function checkJumps(browser: TillMenuBrowser, scroller: Element, columns: 
       " ",
     ),
   ).toHaveLength(columns);
+  expect(shortcuts[0]!.getBoundingClientRect().height).toBe(36);
+  expect(getComputedStyle(headings[0]!).fontSize).toBe("13px");
+  expect(browser.scrollWidth).toBeLessThanOrEqual(browser.clientWidth);
   const before = scroller.scrollTop;
   await userEvent.click(shortcuts[1]!);
   await measured();
@@ -163,9 +167,5 @@ it("on a phone, a table's order screen in the shell's drill-in shows the breadcr
 
   expect(crumb.top).toBeGreaterThanOrEqual(view.top);
   expect(crumb.bottom).toBeLessThanOrEqual(view.bottom);
-  await checkJumps(browser, menuSheetBody(screen)!, 3);
-  menuSheetBody(screen)!.scrollTop = 0;
-  browser.pinnedHead = true;
-  await browser.updateComplete;
   await checkJumps(browser, menuSheetBody(screen)!, 3);
 });

@@ -835,6 +835,10 @@ names the guest in `hint`.
 disabled state and focus. A pill another choice switched on is `derived`, with an optional `hint`.
 Set `tickAtEnd` to put the check after the label, as on the till's guest allergen buttons.
 
+For the till menu's section shortcuts, use `togglePillStyles` with plain action buttons.
+A jump moves focus to a heading and has no pressed state. The customer menu uses links and
+marks the current section instead.
+
 `allergenChoices` takes a callback that supplies pill options for each allergen. It draws its mark
 unless the caller supplies an empty `icon`, as the text-only menu filter does. Use `renderKinds`
 for the group under a selected cereal or nut pill. Set `columns: 2` with `allergenGridStyles` and
