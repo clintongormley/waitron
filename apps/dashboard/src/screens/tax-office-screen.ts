@@ -138,6 +138,7 @@ export class TaxOfficeScreen extends LitElement {
         margin: 0 0 var(--wt-space-4);
       }
       .notice {
+        --wt-form-message-margin: 0;
         display: flex;
         flex-wrap: wrap;
         align-items: center;

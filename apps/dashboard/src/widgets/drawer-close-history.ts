@@ -149,6 +149,7 @@ export class DrawerCloseHistory extends LitElement {
   }
 
   override render() {
+    const message = this.printError ? codeMessage(this.printError) : null;
     const closes = this.report?.closes ?? [];
     const drawers = [...new Map(closes.map(({ drawerId, drawerName }) => [drawerId, drawerName]))];
     const visible =
@@ -184,17 +185,10 @@ export class DrawerCloseHistory extends LitElement {
                 }}
               ></wt-combobox>`
         }
-        ${this.#printRefusal.render(this.printError ? codeMessage(this.printError) : null, t("action.close"))}
         ${this.#pending() ? this.#firstRead.render("drawer-loading", this.showWaitingNotice) : nothing}
-        ${
-          pending.length === 0
-            ? nothing
-            : html`
-                <p class="muted">${t("sales.drawer_pending_dates")}</p>
-                ${renderRows(pending)}
-              `
-        }
-        ${renderRows(completed)}
+        ${pending.length ? html`<p class="muted">${t("sales.drawer_pending_dates")}</p>` : nothing}
+        ${this.#printRefusal.render(this.printError === "printer.not_found" ? `${message}.` : message, t("action.close"))}
+        ${renderRows(pending)} ${renderRows(completed)}
         ${this.report !== null && visible.length === 0 ? html`<wt-card>${emptyReadMessage(t("sales.drawer_empty"))}</wt-card>` : nothing}
         <div role="status">
           ${this.sentTo ? fill("sales.drawer_print_sent", { printer: this.sentTo }) : nothing}

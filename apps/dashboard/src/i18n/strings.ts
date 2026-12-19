@@ -3232,7 +3232,7 @@ export const en = {
   "invoice_customer.col.total": "Total",
   "invoice_customer.preparing": "Preparing a copy of the customer's data…",
   "invoice_customer.not_permitted":
-    "Only an administrator can find and download a customer's data, and this account can no longer do it. Sign in as an administrator to do it: this signs you out here first.",
+    "Only an administrator can find and download a customer's data, and this account can no longer do it. Signing in as an administrator signs you out here first.",
   "invoice_customer.vanished":
     "The box listed these invoices a moment ago and now finds none. That is a fault in Waitron.",
   "invoice_customer.read_only":
@@ -8698,7 +8698,7 @@ export const es: Record<StringKey, string> = {
   "invoice_customer.col.total": "Total",
   "invoice_customer.preparing": "Preparando una copia de los datos del cliente…",
   "invoice_customer.not_permitted":
-    "Solo un administrador puede buscar y descargar los datos de un cliente, y esta cuenta ya no puede hacerlo. Inicia sesión como administrador para hacerlo: antes se cierra tu sesión aquí.",
+    "Solo un administrador puede buscar y descargar los datos de un cliente, y esta cuenta ya no puede hacerlo. Al iniciar sesión como administrador, se cierra primero tu sesión actual.",
   "invoice_customer.vanished":
     "El servidor mostró estas facturas hace un momento y ahora no encuentra ninguna. Es un fallo de Waitron.",
   "invoice_customer.read_only":

@@ -269,7 +269,7 @@ export class AdjustmentReasonsScreen extends LitElement {
     const reason = this.reasons.find((row) => row.id === id);
     if (reason) this.#open({ reason });
     else if (!this.loadError) {
-      this.actionError = t("adjustments.link_unavailable");
+      this.actionError = { kind: "void", message: t("adjustments.link_unavailable") };
       void this.reasonUrl.write({ reason: null }, true);
     }
   }
@@ -296,7 +296,7 @@ export class AdjustmentReasonsScreen extends LitElement {
   @state() private reasons?: AdjustmentReason[];
   @state() private search = "";
   @state() private loadError?: ReturnType<typeof readFailure>;
-  @state() private actionError?: string;
+  @state() private actionError?: { kind: ReasonKind; message: string };
   readonly #listRefusal = new ListRefusalActions(this, "table", () => {
     this.actionError = undefined;
   });
@@ -352,7 +352,7 @@ export class AdjustmentReasonsScreen extends LitElement {
       {
         order: () => (this.reasons ? this.#shown(kind).map((reason) => reason.id) : []),
         move: (id, to, via) => this.#move(kind, id, to, via),
-        drop: (id) => this.#drop(id),
+        drop: (id) => this.#drop(kind, id),
         label: (id) => this.reasons!.find((reason) => reason.id === id)!.name,
         busy: () => this.#searching || this.#reorder[kind === "void" ? "comp" : "void"].dragging,
         get reorderLabel(): string {
@@ -578,19 +578,19 @@ export class AdjustmentReasonsScreen extends LitElement {
     this.reasons = this.reasons!.map((reason) =>
       reason.kind === kind ? ordered[next++]! : reason,
     );
-    if (via === "key") this.#saveOrder();
+    if (via === "key") this.#saveOrder(kind);
     else this.#dragFrom ??= from;
   }
 
-  #drop(id: string): void {
+  #drop(kind: ReasonKind, id: string): void {
     const from = this.#dragFrom;
     this.#dragFrom = null;
     const to = this.reasons!.findIndex((reason) => reason.id === id);
-    if (from !== null && to !== from) this.#saveOrder();
+    if (from !== null && to !== from) this.#saveOrder(kind);
     else if (this.#movesOut === 0 && this.#readDropped) this.#readAgain();
   }
 
-  #saveOrder(): void {
+  #saveOrder(kind: ReasonKind): void {
     this.#listRefusal.clear();
     const ids = this.reasons!.map((reason) => reason.id);
     const generation = this.#moveGeneration;
@@ -604,7 +604,7 @@ export class AdjustmentReasonsScreen extends LitElement {
         // Every save waiting behind a refused one names an order built on it.
         this.#moveGeneration++;
         this.#movesOut = 0;
-        this.actionError = t("adjustments.reorder_error");
+        this.actionError = { kind, message: t("adjustments.reorder_error") };
         this.#readAgain();
         return;
       }
@@ -854,8 +854,11 @@ export class AdjustmentReasonsScreen extends LitElement {
 
   /** Deleted elsewhere: the question closes, the page says so and the list is read again. */
   #reasonGone(): void {
+    this.actionError = {
+      kind: this.deleting!.kind,
+      message: codeMessage("adjustment_reason.not_found"),
+    };
     this.#closeDelete();
-    this.actionError = codeMessage("adjustment_reason.not_found");
     void this.#load();
   }
 
@@ -1418,9 +1421,8 @@ export class AdjustmentReasonsScreen extends LitElement {
   }
 
   #positionRefusal(lists: HTMLElement): void {
-    const heading =
-      lists.querySelector('[data-kind="void"] thead') ??
-      lists.querySelector('[data-kind="void"] header');
+    const list = lists.querySelector(`[data-kind="${this.actionError?.kind}"]`);
+    const heading = list?.querySelector("thead") ?? list?.querySelector("header");
     if (!heading) return;
     const offset = heading.getBoundingClientRect().bottom - lists.getBoundingClientRect().top;
     lists.style.setProperty("--wt-floating-refusal-offset", `${Math.ceil(offset)}px`);
@@ -1452,7 +1454,7 @@ export class AdjustmentReasonsScreen extends LitElement {
       ${
         this.reasons
           ? html`<div class="reason-lists">
-              ${this.#listRefusal.render(this.actionError ?? null, t("adjustments.close_notice"))}
+              ${this.#listRefusal.render(this.actionError?.message ?? null, t("adjustments.close_notice"))}
               ${KINDS.map((kind) =>
                 reasonTable({
                   kind,

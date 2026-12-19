@@ -76,6 +76,7 @@ export class InvoiceCustomerDialog extends LitElement {
         overflow-wrap: anywhere;
       }
       .refusal {
+        margin-block-start: var(--wt-space-1);
         display: grid;
         justify-items: start;
         --wt-form-message-margin: 0;
@@ -346,13 +347,6 @@ export class InvoiceCustomerDialog extends LitElement {
         }
         .rowClickLabel=${(row: FoundInvoice) => fill("tax_office.open_label", { number: row.invoice })}
       ></wt-data-table>
-      ${
-        this.refusal?.action === "download"
-          ? html`<div class="refusal" data-test="refusal">
-              ${formMessage(this.#refusalText(this.refusal))} ${this.#renderSignIn(this.refusal)}
-            </div>`
-          : nothing
-      }
       <div>
         <wt-button
           variant="primary"
@@ -362,6 +356,13 @@ export class InvoiceCustomerDialog extends LitElement {
           >${t("person.download_data")}</wt-button
         >
       </div>
+      ${
+        this.refusal?.action === "download"
+          ? html`<div class="refusal" data-test="refusal">
+              ${formMessage(this.#refusalText(this.refusal))} ${this.#renderSignIn(this.refusal)}
+            </div>`
+          : nothing
+      }
       ${
         this.downloading
           ? html`<p role="status" data-test="preparing">${t("invoice_customer.preparing")}</p>`

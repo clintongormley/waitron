@@ -1076,6 +1076,10 @@ describe("setting the order", () => {
     await settle(el);
     expect(alert(el)).toBe("The new order could not be saved.");
     const banner = el.shadowRoot!.querySelector(".reason-lists wt-banner")!;
+    const heading = el.shadowRoot!.querySelector('[data-kind="comp"] thead')!;
+    const gap = banner.getBoundingClientRect().top - heading.getBoundingClientRect().bottom;
+    expect(gap).toBeGreaterThanOrEqual(0);
+    expect(gap).toBeLessThan(1);
     banner.dispatchEvent(new CustomEvent("wt-close"));
     await settle(el);
     expect(alert(el)).toBe("");

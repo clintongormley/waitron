@@ -197,10 +197,10 @@ it.each(["light", "dark"] as const)(
       expect(
         body(el)!
           .querySelector<HTMLElementTagNameMap["wt-banner"]>(
-            'wt-combobox + .list-refusal > wt-banner[role="alert"]',
+            'wt-combobox ~ p.muted + .list-refusal > wt-banner[role="alert"]',
           )
           ?.message.trim(),
-      ).toBeTruthy(),
+      ).toBe("That printer no longer exists."),
     );
     expect(printDrawerClose).toHaveBeenCalledWith("close", "p2");
     finished!.querySelector<HTMLElement>("wt-button")!.click();

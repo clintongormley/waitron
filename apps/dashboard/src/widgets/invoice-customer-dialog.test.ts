@@ -467,7 +467,10 @@ describe.each([
     await searched(el);
     await pressDownload(el);
     await expect.poll(() => refusalText(el)).toBe(words["invoice_customer.not_permitted"]);
-    expect(downloadButton(el)!.parentElement!.previousElementSibling).toBe(refusal(el));
+    expect(downloadButton(el)!.parentElement!.nextElementSibling).toBe(refusal(el));
+    expect(refusalText(el)!.split(". ").at(-1)).toBe(
+      words["staff.data_copy_not_permitted"].split(". ").at(-1),
+    );
     const sentence = refusal(el)!
       .querySelector(".form-message[role=alert]")!
       .getBoundingClientRect();
