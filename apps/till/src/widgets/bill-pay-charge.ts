@@ -59,7 +59,7 @@ import { type PaymentDraft } from "./bill-pay-draft.js";
 import { type PayFeedback, payFieldErrors } from "./bill-pay-field-errors.js";
 import type { Field, Method } from "./bill-pay-refusal-field.js";
 
-interface ChargeOptions {
+export interface ChargeOptions {
   active(): boolean;
   backFromChild(phase: PayChild): boolean;
   beforeManual(): PaymentDraft | undefined;

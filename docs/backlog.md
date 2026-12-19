@@ -545,6 +545,7 @@ _Formerly the kitchen entries in the opening part of the old Track A (before A1)
   and the receipt in `found-bill-opening.ts`. Language choices and content language refreshes
   share `till-languages.ts`. The Bill Pay dialog uses `bill-pay-charge.ts` for price checks, Cash,
   Other card machine, the second card question, waiting for the reader and confirmation.
+  `bill-pay-entry.ts` draws both forms and passes their input to the dialog.
   The Till app, Table Order screen and Bill pay dialog still exceed 1,000 lines.
   Size each subsequent move to open within three hours. [Detail](backlog/till.md#small-files-in-the-till-after-the-device-screens-redesign-split-till-app-rest-lane-f)
 

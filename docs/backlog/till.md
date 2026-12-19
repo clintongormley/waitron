@@ -2383,8 +2383,9 @@ was the last timing trial. Size each subsequent move to open within three hours.
 [bill payment confirmation and results plan](../superpowers/plans/2026-12-17-f-split-till-71.md),
 [opening Pay from Table Order and Counter](../superpowers/plans/2026-12-17-f-split-till-72.md),
 [Find a bill from selection to receipt](../superpowers/plans/2026-12-17-f-split-till-73.md),
-[till language choices and refreshes](../superpowers/plans/2026-12-17-f-split-till-74.md) and
-[Bill Pay checks and confirmation](../superpowers/plans/2026-12-18-f-split-till-75.md).
+[till language choices and refreshes](../superpowers/plans/2026-12-17-f-split-till-74.md),
+[Bill Pay checks and confirmation](../superpowers/plans/2026-12-18-f-split-till-75.md) and
+[Bill Pay entry forms](../superpowers/plans/2026-12-18-f-split-till-76.md).
 
 The Floor map, today’s layout edits and the Table Order draft templates have their
 own files. Split a table and Move dishes each keep their selection, live re-reads and
@@ -2421,6 +2422,7 @@ The [box connection](../superpowers/plans/2026-12-16-f-split-till-65.md) handles
 Counter prepares the order in `till-counter-bill-pay.ts`. Table Order and Counter open Pay
 through `bill-payment-checks.ts`, which also handles locks, refreshes, amount checks, previews
 and refusals. The app still closes Pay.
+`bill-pay-entry.ts` draws both forms and passes their input to the dialog. The dialog keeps shared state and Back.
 
 The Sent list and both dish pickers use the same Table Order line lookups.
 The basket, Till shell, dish options picker, Tender Pay and Floor screen now fit within 1,000 lines.
