@@ -206,6 +206,7 @@ export abstract class StaffingPainterBase<
         this.#stopFirstRead?.();
         const code = codeOf(error);
         if (
+          this.isConnected &&
           !this.read &&
           this.missing &&
           (code === "season.not_found" || code === "special_day.not_found")

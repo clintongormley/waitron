@@ -1,4 +1,4 @@
-// The day box leaves modified clicks to the browser and closes before opening once.
+// Month shows daily staffing and opens the selected day’s week or editor.
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { LiveData, setLocale } from "@waitron/dashboard-kit";

@@ -1,4 +1,4 @@
-// Week links to the staffing for the unpainted area.
+// Week shows shifts, staffing gaps and actions for managing the rota.
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { commands, page, userEvent } from "vitest/browser";
 import type { RosterBreach, WorkTimeRuleset } from "@waitron/workforce/roster-validation";

@@ -1,4 +1,4 @@
-// The editor keeps a retryable read failure in the loading panel.
+// The special day editor loads, edits and saves staffing for one date.
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { applyTokens, registerIcons, DROPDOWN_ICONS } from "@waitron/ui";

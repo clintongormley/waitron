@@ -1,4 +1,4 @@
-// Dashboard navigation restores the list and its selection when you go Back.
+// Dashboard search and navigation connect available modules to screens and browser history.
 import { deferred } from "./testing/backup-settings-evidence-fixture.js";
 import { page, userEvent } from "vitest/browser";
 import { afterEach, expect, it, vi } from "vitest";
@@ -1178,11 +1178,13 @@ it.each(["edit", "save", "delete", "publication", "direct publication", "removal
 );
 
 it("goes Back from a staffing day link to the same Month and area", async () => {
+  const season = deferred<void>();
   const origin = "/rota/view/month/month/2026-12/area/department%3Arestaurant";
   const { el } = await mount({
     path: origin,
     waitForScreen: "dashboard-rota-screen",
     request: (async (url: string) => {
+      if (url.includes("/staffing/seasons/spring")) return season.promise;
       if (!url.includes("/staffing/month?")) return request(url, "GET");
       return {
         month: "2026-12",
@@ -1215,4 +1217,8 @@ it("goes Back from a staffing day link to the same Month and area", async () => 
   history.back();
   await expect.poll(() => location.pathname + location.search).toBe(origin);
   await expect.poll(() => rota()?.querySelector("staffing-season-painter")).toBeNull();
+  season.reject({ code: "season.not_found" });
+  await new Promise(requestAnimationFrame);
+  expect(location.pathname + location.search).toBe(origin);
+  expect(rota()?.querySelector("wt-banner")).toBeNull();
 });

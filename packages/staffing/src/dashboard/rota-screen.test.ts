@@ -1,4 +1,4 @@
-// Rota connects staffing addresses to editors and returns missing items to Month.
+// Rota connects addresses, permissions and navigation to Week, Month and the editors.
 import { afterEach, expect, it, onTestFinished, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { setLocale, type DashboardRequest } from "@waitron/dashboard-kit";
@@ -469,7 +469,7 @@ it.each([
   const { screen } = await mount(origin + "/painter/" + kind + "/" + kind + "/gone");
   await expect.poll(() => screen.shadowRoot!.querySelector("wt-banner")?.message).toBe(message);
   expect(location.pathname + location.search).toBe(origin);
-  expect(String(replace.mock.calls.at(-1)?.[2])).toContain(origin);
+  expect(replace.mock.calls.at(-1)?.[2]).toBe(origin);
   expect(month(screen)).toBeTruthy();
   expect(screen.shadowRoot!.querySelector("staffing-" + kind + "-painter")).toBeNull();
 });

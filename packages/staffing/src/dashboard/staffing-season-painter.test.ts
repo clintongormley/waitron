@@ -1,4 +1,4 @@
-// The editor keeps a retryable read failure in the loading panel.
+// The season editor loads, edits and saves staffing for a standard week.
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { page } from "vitest/browser";
 import { applyTokens, registerIcons, DROPDOWN_ICONS } from "@waitron/ui";
@@ -1305,4 +1305,22 @@ it("retries only the failed refresh and keeps the next edit without saving again
   expect(grid(painter).days.get("4")).toEqual([dinner]);
   expect(saveButton(painter).disabled).toBe(false);
   expect(byTest(painter, "refresh-error")).toBeNull();
+});
+
+it("keeps the editor open for a deleted season after saving", async () => {
+  let reads = 0;
+  const { painter } = await mount({
+    read: async (id) => {
+      if (++reads === 2) throw { code: "season.not_found" };
+      return seasonStaffing(id);
+    },
+  });
+  painter.missing = vi.fn();
+  await paint(painter, "3", [dinner]);
+  saveButton(painter).click();
+  await settle(painter);
+  expect(byTest(painter, "refresh-error")?.textContent).toContain(
+    "Saved. The staffing could not be reloaded.",
+  );
+  expect(painter.missing).not.toHaveBeenCalled();
 });
