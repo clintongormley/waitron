@@ -24,6 +24,10 @@ rendered. At 390 px the opening stack’s ResizeObserver had yet to set
 `--opening-messages`. From 452 to 459 the opening measurement grew from 46 to
 53.59375 px while the board measurement held at 53.59375 px. This changed the room
 below the queue. We saw no movement of the queue or control on this unscrolled screen.
+At 390 × 340, all 30 samples kept the document scrolled 50 px and both tops at 98 px.
+The test can read the height too early because the browser runs the ResizeObserver
+after layout and before painting the frame, so the extra room is in place when you
+see the message on either board.
 
 ## Change and controls
 
@@ -44,4 +48,4 @@ below the queue. We saw no movement of the queue or control on this unscrolled s
 ## Files and exclusions
 
 Change the existing case in `apps/till/src/screens/till-station-screen.test.ts`. Estimated lines added/removed
-are production +0/−0, test +12/−0 and support +0/−0, excluding this plan. In `docs/backlog.md`, link the station check plan from A2037 as the queue requires a backlog update. No fixed delay, shared helper or layout change. Keep the fix in its own PR and land after CI passes.
+are production +0/−0, test +12/−0 and support +0/−0, excluding this plan. No fixed delay, shared helper or layout change. Keep the fix in its own PR and land after CI passes.
