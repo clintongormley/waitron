@@ -9,7 +9,8 @@
   led to `rotaPath`, `keepPainterOrigin` and `closeLinkedPainter`. Reuse all three.
   The Calendar shortcut in `index.ts` accepts departments only. Month also takes stations.
 - Searching for `data-own-click`, `leftToBrowser` and `followDayLink` found Calendar’s
-  day links and season chips. Share their handler and keep the
+  day links and season chips. Use the same public helper from `packages/ui/src/app-links.ts`
+  inside Month’s existing `act`. Calendar’s wrapper lives outside its package exports. Keep the
   [button style](../../developers/design-system.md#navigation-with-wt-button).
 
 ## Current design
@@ -33,24 +34,20 @@
 **Red** · Run `pnpm --filter @waitron/<package> exec vitest run <files>` for each layer.
 Expect missing links. Keep the existing behaviour checks.
 
-1. **Day box** · `staffing-month.test.ts` · “Edit and Show link to the saved staffing”.
-   Check native link names and addresses. On Christmas Eve a writer gets one editor link,
-   a viewer both, special day first. Cover no season, no area and 30 November in December’s
-   grid. Ctrl-click leaves the box open and the browser free to act. Click or Enter closes
-   it, restores day focus and opens once, even during refresh. Keep Week’s Monday and area checks.
-2. **Direct entry** · `rota-screen.test.ts` · Extend “shows a linked %s painter beside Month”
-   with both copied links. Check id, month, area, viewing with `venue.view` and editing
-   with `schedule.manage` too. Close or Escape replaces the address with that Month and area.
-3. **Dashboard** · `apps/dashboard/src/dashboard-app.search-modules.test.ts` · “Back closes
-   staffing opened from a day”. Supply a week of dates. Check one `pushState` with the
-   original address in `back`, Back to that Month and Forward to the editor. Check Keep
-   preserves a draft and Discard lets Back finish.
+1. **Day box** · Extend the Edit and Show cases in `staffing-month.test.ts`. Check the
+   inner links’ names, exact addresses and `data-own-click` on their hosts. Ctrl-click
+   leaves the default and box alone without opening in place. Plain click prevents
+   navigation, closes the box and opens once. Keep `pressBoxButton`’s label lookup
+   and exercise the inner anchor. Native links open on Enter. Space stays with the browser.
+2. **Direct entry** · In `rota-screen.test.ts` mount each rendered address and check
+   the requested editor, id and area. Keep the existing read-only and direct Close checks.
+3. **Dashboard** · In `apps/dashboard/src/dashboard-app.search-modules.test.ts`
+   check that Back after opening from a day returns to the original Month and area.
 
-**Green** · Move `followDayLink` from Calendar’s private `opening-hours-day.ts` to the shared
-`opening-hours-paths.ts`. Update both Calendar callers, including `season-chips.ts`.
-In `staffing-month.ts` reuse `#openPainter`’s parameters for the two `wt-button` links.
-Set `href` with `rotaPath("month", params)` and `data-own-click`. Wrap `act` in `followDayLink`
-so only in-place opens add `back` through `open("staffing", params)` after the box closes.
+**Green** · In `staffing-month.ts` reuse `#openPainter`’s parameters for the two
+`wt-button` links. Set `href` with `rotaPath("month", params)` and `data-own-click`.
+For links, let `leftToBrowser` pass modified clicks through. Prevent the plain click’s
+default and keep the existing open after the box closes. Only in-place opens add `back`.
 
 - `/rota/view/month/month/2026-12/area/station%3Ast-kitchen/painter/season/season/autumn`
 - `/rota/view/month/month/2026-12/painter/special-day/special-day/sd-eve`
@@ -59,14 +56,13 @@ so only in-place opens add `back` through `open("staffing", params)` after the b
 (`staffing-season-painter.test.ts:689–702`, `staffing-special-day-painter.test.ts:531–541`).
 Leave §4.3’s return to Month with a reason open. Keep permissions, reads and history unchanged.
 
-Rerun to green with `staffing-month.a11y.test.ts` and venue-service’s
-`season-chips.test.ts` and `opening-hours-screen.week.test.ts`.
-Update `apps/server/src/guide/{en,es}/staff.md#rota`,
-A1844 in `docs/backlog{,/dashboard}.md` and the helper location in
-`docs/developers/{shared-pieces,design-system}.md`.
+Rerun with `staffing-month.a11y.test.ts`. Update `apps/server/src/guide/{en,es}/staff.md#rota`.
+In both `docs/backlog.md` and `docs/backlog/dashboard.md`, keep the missing-item case
+and three other entry points under A1844. Staffing needs in the header, Week’s unpainted
+area and setup’s Paint action open outside the day box and need their own return paths checked.
 
-**PR pictures** · Show both roles and opened editors in English and Spanish, light and dark,
+**PR pictures** · Compare the day box with main in English and Spanish, light and dark,
 390 and 1440 px. Keep captures local, outside Git and Drive. Try Ctrl/Cmd-click, middle-click,
 Open in new tab, Copy link, drag to a tab and phone hold. Keep native drag and hold.
 
-**Estimate** · Product +25–40/−15–25 lines. Tests +80–120/−5–10.
+**Estimate** · Product +10–15/−4 lines. Tests +40–60/−5.
