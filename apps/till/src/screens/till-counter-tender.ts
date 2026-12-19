@@ -373,6 +373,18 @@ export class TillCounterTender {
   }
   async onCollectCard(event: Event, lateSend?: LateSend, closedZoneId?: string): Promise<void> {
     if (this.placement.submitting()) return;
+    const ticket = (event as CustomEvent<CollectCardDetail>).detail.checkedTicket;
+    if (ticket) {
+      const { id } = this.placement.store;
+      this.placement.setResult(ticket);
+      void this.host.handOver.afterPayment(id);
+      this.placement.showTicket(id, true, settlementForTicket("counter", ticket));
+      void this.placement.refreshListsAfterWrite(
+        this.placement.operatorSession(),
+        AFTER_SALE_READS,
+      );
+      return;
+    }
     this.host.startAttempt();
     try {
       await this.#collectCard(event, false, lateSend, closedZoneId);
@@ -421,7 +433,9 @@ export class TillCounterTender {
     this.host.setSendingTender("card");
     this.placement.noteSend();
     const session = this.placement.operatorSession();
-    const detail = (event as CustomEvent<CollectCardDetail>).detail;
+    const detail = { ...(event as CustomEvent<CollectCardDetail>).detail };
+    delete detail.submissionId;
+    let checking = false;
     const form = tenderForm(event);
     const readerMakesSlip = this.host.readerMakesSlip(detail.readerId);
     const readerName = this.host.readerName(detail.readerId);
@@ -494,7 +508,8 @@ export class TillCounterTender {
               : {
                   directCounter: true,
                   owed: detail.owed,
-                  onSubmission: (submission) => {
+                  onSubmission: (submission, check) => {
+                    checking = !!check;
                     detail.submissionId = submission;
                   },
                 },
@@ -510,7 +525,10 @@ export class TillCounterTender {
       }
       if (out.outcome !== "captured" && basketVisit !== this.placement.store.loadGeneration) return;
       if (out.outcome === "partial") {
-        if (detail.owed !== undefined && out.balance.outstanding === "0.00") {
+        if (
+          detail.owed !== undefined &&
+          (out.balance.outstanding === "0.00" || (checking && !out.captureWarning))
+        ) {
           form?.pending.showCollection(null, out.balance);
           void this.placement.refreshListsAfterWrite(session, AFTER_SALE_READS);
           return;
@@ -573,7 +591,12 @@ export class TillCounterTender {
           await this.placement.readCustomLineIds(id, session);
       }
     } catch (error) {
-      if (detail.submissionId && wholeBillSendUnanswered(error)) {
+      if (detail.owed !== undefined && reachedFiscal && wholeBillSendUnanswered(error)) {
+        if (!detail.submissionId) {
+          if (!this.placement.hasLeftCounterOrder(id, session))
+            this.errorKey = "tender.owed_read_failed";
+          return;
+        }
         if (session === this.placement.operatorSession()) {
           this.host.cardOutcomes.set(id, {
             outcome: { outcome: "timeout", pending: true },

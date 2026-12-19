@@ -47,7 +47,7 @@ import { tipEntryStyles } from "./tender-pay-tip.js";
 import { padInputFor, pressIfEnabled } from "../state/pad-keys.js";
 import { StoreChangeController } from "../state/store-controller.js";
 import type { OrderFlow } from "../api/orders-api.js";
-import type { BillBalance, PayOutcome, Tender } from "../api/payments-api.js";
+import type { BillBalance, PayOutcome, Tender, TillSaleResult } from "../api/payments-api.js";
 import type { TillActiveReader } from "../api/device-session-api.js";
 import type { TillProduct } from "../api/menu-api.js";
 import type { WorkingOrderStore } from "../state/working-order.js";
@@ -89,6 +89,7 @@ export interface RetainedTender {
 }
 
 export interface CollectCardDetail {
+  checkedTicket?: TillSaleResult;
   submissionId?: string;
   owed?: string;
   tip?: string;
@@ -198,7 +199,7 @@ export class TillTenderPay extends LitElement {
   @property({ attribute: false }) readOwed?: OwedReader;
   @property({ attribute: false }) readerApi?: Pick<
     TillApi,
-    "checkBillReaderPayment" | "dropWholeBill"
+    "checkBillReaderPayment" | "dropWholeBill" | "getFiledTicket"
   >;
   @property({ attribute: false }) directBalance?: BillBalance;
   @property({ attribute: false }) onBalance?: (balance: BillBalance) => void;

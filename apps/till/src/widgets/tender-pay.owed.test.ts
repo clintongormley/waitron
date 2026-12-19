@@ -220,7 +220,11 @@ describe("collecting a part-paid placed order on the Counter's form", () => {
     el.counterFoot = { amount: null, sendCount: null, busy: false };
     el.cardProvider = "simulator";
     const check = vi.fn().mockResolvedValue(undefined);
-    el.readerApi = { checkBillReaderPayment: check, dropWholeBill: vi.fn() };
+    el.readerApi = {
+      checkBillReaderPayment: check,
+      dropWholeBill: vi.fn(),
+      getFiledTicket: vi.fn(),
+    };
     const charge = vi.fn();
     el.addEventListener("collect-card", charge);
     el.directBalance = balanceOf({

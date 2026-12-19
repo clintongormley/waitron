@@ -60,6 +60,11 @@ export class TenderPayPending {
     if (!readerApi || !directBalance) return;
     const { id, loadGeneration } = store;
     const result = await readerApi.checkBillReaderPayment(id, submissionId).catch(() => undefined);
+    const balance = result?.sourceBalance ?? result?.balance;
+    const ticket =
+      balance?.status === "settled"
+        ? await readerApi.getFiledTicket(id).catch(() => null)
+        : undefined;
     if (
       id !== store.id ||
       loadGeneration !== store.loadGeneration ||
@@ -67,14 +72,26 @@ export class TenderPayPending {
     )
       return;
     this.collected = undefined;
-    if (!result) {
+    if (!result || !balance || ticket === null) {
       this.#explained = directBalance;
       this.host.requestUpdate();
       return;
     }
     if (result.outcome !== "pending") readerApi.dropWholeBill(id, submissionId);
-    this.host.onBalance?.(result.sourceBalance ?? result.balance);
+    this.host.onBalance?.(balance);
     done?.();
+    if (ticket) {
+      const payment = result.payment;
+      const checkedTicket =
+        payment.state === "received" ? { ...ticket, payment, slipPaymentId: payment.id } : ticket;
+      this.host.dispatchEvent(
+        new CustomEvent("collect-card", {
+          detail: { checkedTicket },
+          bubbles: true,
+          composed: true,
+        }),
+      );
+    }
   };
 
   #rows(submission?: string) {
