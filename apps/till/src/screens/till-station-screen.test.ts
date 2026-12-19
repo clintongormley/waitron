@@ -5535,6 +5535,21 @@ describe("operator station-today controls", () => {
       .poll(() => board.getBoundingClientRect().top - opening.getBoundingClientRect().bottom)
       .toBeCloseTo(8, 0);
     const screen = board.closest(".screen")!;
+    const style = getComputedStyle(screen);
+    const space = (step: number) => Number.parseFloat(style.getPropertyValue(`--wt-space-${step}`));
+    const stackHeight = (banner: Element) =>
+      banner.closest("[data-local-refusals]")!.getBoundingClientRect().height;
+    await expect
+      .poll(() =>
+        [board, opening].every((banner) => banner.shadowRoot?.querySelector("slot[name=message]")),
+      )
+      .toBe(true);
+    // The board alone can set the gap before the opening message reserves its space.
+    await expect
+      .poll(
+        () => Number.parseFloat(style.paddingBottom) - stackHeight(board) - stackHeight(opening),
+      )
+      .toBeCloseTo(space(4) + 2 * space(2), 0);
     const height = screen.scrollHeight;
     const openingHeight = opening.getBoundingClientRect().height;
     const close = opening
