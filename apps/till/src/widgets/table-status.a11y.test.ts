@@ -99,7 +99,7 @@ describe.each(["light", "dark"] as const)("till-table-status a11y (%s theme)", (
   it("has no violations with the notice open", async () => {
     const { el, host } = await mountWidget<TillTableStatus>(
       "till-table-status",
-      { party, tables: [table({ ...seated, readyToServe: 2, timingBand: "forgotten" })] },
+      { party, tables: [table({ ...forFill.bill, readyToServe: 2, timingBand: "forgotten" })] },
       theme,
     );
     const notice = el.shadowRoot!.querySelector<HTMLElement & { open: boolean }>(

@@ -10,13 +10,7 @@ import "@waitron/ui/src/components/wt-icon.js";
 import "@waitron/ui/src/components/wt-toast.js";
 import type { TableParty, TableState } from "../api/floor-api.js";
 import { t } from "../i18n/t.js";
-import {
-  nextMapJobMinute,
-  pinLook,
-  readyCount,
-  readyText,
-  type PinLook,
-} from "../state/floor-look.js";
+import { nextMapJobMinute, pinLook, type PinLook } from "../state/floor-look.js";
 import {
   signalOf,
   tableWarning,
@@ -41,17 +35,6 @@ function partyRows(tables: readonly TableState[], party: TableParty): TableState
     return index === -1 ? Infinity : index;
   };
   return rows.sort((a, b) => at(a) - at(b));
-}
-
-/** Counts are read from one table, never summed: the server repeats a party's counts on each of
- * its tables (`packages/shared/src/table-signals.ts`). */
-function flashMessage(rows: readonly TableState[]): string {
-  const ready = Math.max(...rows.map(readyCount));
-  const parts: string[] = [];
-  if (ready > 0) parts.push(readyText(ready));
-  if (rows.some((row) => signalOf(row.signals, "bill_requested")))
-    parts.push(t("signal.bill_requested"));
-  return parts.join(" · ");
 }
 
 export const tableWarningBandStyles = css`
@@ -385,7 +368,9 @@ export class TillTableStatus extends LitElement {
   override willUpdate(): void {
     const party = this.party;
     this.#partyRows = party === null ? [] : partyRows(this.tables, party);
-    this.#message = flashMessage(this.#partyRows);
+    this.#message = this.#partyRows.some((row) => signalOf(row.signals, "bill_requested"))
+      ? t("signal.bill_requested")
+      : "";
   }
 
   override updated(): void {

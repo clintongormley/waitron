@@ -26,16 +26,18 @@ afterEach(async () => {
   await page.viewport(...before);
 });
 
-async function phoneWithReadyDish(held = false) {
-  const ready = seated({ readyToServe: 1 });
+const billRequested = { kind: "bill_requested" as const, requestedAt: "2026-10-10T11:00:00Z" };
+
+async function phoneWithBillRequest(held = false) {
+  const table = seated({ signals: [billRequested] });
   const options = {
     currentOrders: held
       ? current({ reminder: null, groups: current().groups.slice(2), ungrouped: [] })
       : current(),
     groups,
     now,
-    tables: [ready],
-    party: ready.party,
+    tables: [table],
+    party: table.party,
   };
   const { el } = held
     ? await inWideShell(innerWidth, innerHeight, { ...options, handheld: innerWidth < 600 })
@@ -71,11 +73,11 @@ it.each([
   [1180, 820],
   [844, 390],
 ])(
-  "at %i × %i Ready sits between Fire and the buttons without moving Fire",
+  "at %i × %i Bill requested sits between Fire and the buttons without moving Fire",
   async (width, height) => {
     await page.viewport(width, height);
     vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
-    const { el, notice, panel, close } = await phoneWithReadyDish(true);
+    const { el, notice, panel, close } = await phoneWithBillRequest(true);
     await document.fonts.ready;
     const fire = panel.shadowRoot!.querySelector<HTMLElement>("[data-group-fire]")!;
     const foot = el.shadowRoot!.querySelector("[data-order-foot-bar]")!;
@@ -122,7 +124,7 @@ it.each([
 
 it("on a scrolled phone, the closed notice catches a late tap and Fire stays put", async () => {
   vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
-  const { el, notice, close, panel, serves } = await phoneWithReadyDish();
+  const { el, notice, close, panel, serves } = await phoneWithBillRequest();
   const scroller = document.scrollingElement!;
   scroller.scrollTop = scroller.scrollHeight;
   await new Promise((resolve) => requestAnimationFrame(resolve));
@@ -160,7 +162,7 @@ it("on a scrolled phone, the closed notice catches a late tap and Fire stays put
 
 it("releases the previous order's scroll room on a new party and on leaving", async () => {
   vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
-  const { el, notice } = await phoneWithReadyDish();
+  const { el, notice } = await phoneWithBillRequest();
   const pane = el.shadowRoot!.querySelector<HTMLElement>("[data-draft-pane]")!;
   const room = () => pane.style.getPropertyValue("--order-scroll-room");
   const expire = async () => {
@@ -171,7 +173,7 @@ it("releases the previous order's scroll room on a new party and on leaving", as
     expect(room()).not.toBe("");
   };
   await expire();
-  const next = seated({ readyToServe: 1 }, { id: "another" });
+  const next = seated({ signals: [billRequested] }, { id: "another" });
   el.party = next.party;
   el.tables = [next];
   await el.updateComplete;
@@ -184,7 +186,7 @@ it("releases the previous order's scroll room on a new party and on leaving", as
 
 it("on a phone, a tap at the notice's close just after a new reading of the tables clears it serves nothing", async () => {
   vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
-  const { el, notice, close, panel, serves } = await phoneWithReadyDish();
+  const { el, notice, close, panel, serves } = await phoneWithBillRequest();
   const spot = middle(close);
 
   el.tables = [seated({ timingBand: "fresh" })];
@@ -209,7 +211,7 @@ it("on a phone, a tap at the notice's close just after a new reading of the tabl
 
 it("on a phone, the notice's close still closes it, and Serve all tapped directly serves", async () => {
   vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
-  const { el, notice, close, panel, serves } = await phoneWithReadyDish();
+  const { el, notice, close, panel, serves } = await phoneWithBillRequest();
   await userEvent.click(close);
   await notice.updateComplete;
   expect(notice.open).toBe(false);
