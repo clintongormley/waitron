@@ -444,7 +444,6 @@ export const en = {
     "This invoice is a payment on account, so it cannot go to another customer.",
   "customer_change.already_moved":
     "This invoice already replaces another invoice, or was replaced by one, so it cannot go to another customer.",
-  "customer_change.bill_reopened": "This bill is reopened, so its customer cannot be changed.",
   "customer_change.reissue":
     "This cancels the invoice to {old} and issues a new invoice with these details.",
   "customer_change.invoice_heading": "New invoice",
@@ -3549,8 +3548,6 @@ export const es: Record<StringKey, string> = {
     "Esta factura es un pago a cuenta, así que no puede pasar a otro cliente.",
   "customer_change.already_moved":
     "Esta factura ya sustituye a otra factura, o fue sustituida por otra, así que no puede pasar a otro cliente.",
-  "customer_change.bill_reopened":
-    "Esta cuenta está reabierta, así que no se puede cambiar su cliente.",
   "customer_change.reissue":
     "Esto anula la factura a {old} y emite una factura nueva con estos datos.",
   "customer_change.invoice_heading": "Factura nueva",

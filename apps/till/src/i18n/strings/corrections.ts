@@ -358,7 +358,6 @@ export const catalanCorrections = {
     "No es pot canviar el client perquè la factura correspon a un pagament a compte.",
   "customer_change.already_moved":
     "No es pot canviar el client perquè la factura substitueix una altra factura o una altra ja l’ha substituït.",
-  "customer_change.bill_reopened": "No es pot canviar el client perquè el compte està reobert.",
   "customer_change.reissue":
     "S’anul·la la factura de {old} i se n’emet una de nova amb aquestes dades.",
   "customer_change.invoice_heading": "Factura nova",
@@ -655,7 +654,6 @@ export const valencianCorrections = {
   "customer_change.print_document": "Imprimix {number}",
   "customer_change.already_moved":
     "No es pot canviar el client perquè la factura substituïx una altra factura o una altra ja l’ha substituït.",
-  "customer_change.bill_reopened": "No es pot canviar el client perquè el compte està reobert.",
   "customer_change.reissue":
     "S’anul·la la factura de {old} i se n’emet una de nova amb estes dades.",
   "customer_change.invoice_printed_a4": "Factura nova: s’imprimix en A4 · {printer}",

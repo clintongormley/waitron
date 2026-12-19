@@ -28,7 +28,6 @@ export function customerChangeRefusal(error: unknown): { message: string; field:
       : codeMessage("server.internal");
     return { message, field: "" };
   }
-  if (code === "bill.reopened") return { message: t("customer_change.bill_reopened"), field: "" };
   const field =
     code === "invoice.recipient_invalid" &&
     typeof refused.field === "string" &&
