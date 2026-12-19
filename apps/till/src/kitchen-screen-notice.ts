@@ -42,6 +42,12 @@ export function kitchenReadFailure(screen: "pass" | "station", retry: () => Prom
   );
 }
 
+const SHORT_NAME = {
+  station: "kitchen_screen.short_station",
+  pass: SCREEN_NAME.pass,
+  pass_monitor: "kitchen_screen.pass_display",
+} as const;
+
 export function kitchenScreenNoticeText(notice: KitchenScreenNotice): string {
   switch (notice.kind) {
     case "none":
@@ -51,8 +57,8 @@ export function kitchenScreenNoticeText(notice: KitchenScreenNotice): string {
   }
 }
 
-export function kitchenScreenSwitchedText(kind: KitchenScreenKind): string {
-  return t("kitchen_screen.switched").replace("{screen}", t(SCREEN_NAME[kind]));
+export function kitchenSwitchText(kind: KitchenScreenKind): string {
+  return t("kitchen_screen.switching").replace("{screen}", t(SHORT_NAME[kind]));
 }
 
 export function lostSlotLine(slot: "station" | "zone", name: string): string {

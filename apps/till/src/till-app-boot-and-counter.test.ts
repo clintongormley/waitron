@@ -1,3 +1,4 @@
+import { deferred } from "../test/clock-app.js";
 import type { TillKitchenScreens } from "./screens/till-kitchen-screens.js";
 import { liveReadFixture } from "../test/live-connection.js";
 import { receiptLine, appRefusal, appRefusals, pressOrder } from "../test/order-refusal.js";
@@ -823,19 +824,17 @@ describe("till-app session activity", () => {
       ],
     };
 
+    const readyBoard = { board: passBoard({ inProgress: [passOrder] }), stations: [], zones: null };
+
     async function pressReady(
       locale: string,
       now: KitchenScreenKind,
-      settle: (el: TillApp) => Promise<void> = async (el) => {
-        await flush(el);
-        await flush(el);
-      },
+      overrides: Record<string, unknown> = {},
     ) {
       const getDeviceIdentity = vi
         .fn()
         .mockResolvedValueOnce(identity("pass"))
         .mockResolvedValue(identity(now));
-      const board = { board: passBoard({ inProgress: [passOrder] }), stations: [], zones: null };
       const { el } = await mountApp({
         getTill: vi.fn().mockResolvedValue({
           ...till,
@@ -844,60 +843,204 @@ describe("till-app session activity", () => {
           capabilities: ["prepare-orders", "run-the-pass"],
         }),
         getDeviceIdentity,
-        getDevicePassBoard: vi.fn().mockResolvedValue(board),
+        getDevicePassBoard: vi.fn().mockResolvedValue(readyBoard),
         getDeviceStationScreen: vi.fn().mockResolvedValue(stationBoard),
         bumpDeviceBillReady: vi.fn().mockRejectedValue({ code: "device.unauthorized" }),
+        ...overrides,
       });
       await flush(el);
       const grid = () => el.shadowRoot!;
-      grid()
-        .querySelector("till-pass-screen")!
+      const original = grid().querySelector("till-pass-screen")!;
+      original
         .shadowRoot!.querySelector("till-pass-board")!
         .shadowRoot!.querySelector<HTMLElement>('[data-ready="order-1"]')!
         .click();
-      await settle(el);
-      return { el, grid, getDeviceIdentity };
+      await flush(el);
+      await flush(el);
+      return { el, grid, getDeviceIdentity, original };
     }
 
-    it("opens the station screen at once, and says so", async () => {
-      const { grid, getDeviceIdentity } = await pressReady("en-GB", "station");
-      expect(getDeviceIdentity).toHaveBeenCalledTimes(2);
-      expect(grid().querySelector("till-station-screen")).not.toBeNull();
-      expect(grid().querySelector("till-pass-screen")).toBeNull();
-      expect(grid().querySelector("[data-screen-switched]")!.textContent!.trim()).toBe(
-        "Now showing: Station screen",
-      );
+    it.each(["en-GB", "es-ES"])(
+      "keeps the old cards until Station arrives in %s",
+      async (locale) => {
+        vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
+        onTestFinished(() => {
+          vi.useRealTimers();
+        });
+        const station = deferred<typeof stationBoard>();
+        const later = deferred<typeof stationBoard>();
+        const refused = { code: "device.unauthorized" };
+        const { el, grid, getDeviceIdentity, original } = await pressReady(locale, "station", {
+          getDevicePassBoard: vi.fn().mockResolvedValueOnce(readyBoard).mockRejectedValue(refused),
+          getDeviceStationScreen: vi
+            .fn()
+            .mockReturnValueOnce(station.promise)
+            .mockReturnValue(later.promise),
+        });
+        expect(getDeviceIdentity).toHaveBeenCalledTimes(2);
+        const old = grid().querySelector("till-pass-screen");
+        expect.soft(old === original).toBe(true);
+        expect(old?.inert).toBe(true);
+        expect(lock(el)).toBeNull();
+        const board = old!.shadowRoot!.querySelector("till-pass-board")!.shadowRoot!;
+        expect(board.querySelector('[data-ready="order-1"]')).not.toBeNull();
+        expect(
+          board
+            .querySelector("till-kitchen-device-header")!
+            .shadowRoot!.querySelector('wt-banner[tone="neutral"] [slot="message"]')
+            ?.textContent?.trim(),
+        ).toBe(
+          locale === "en-GB"
+            ? "Switching to Station…"
+            : t("kitchen_screen.switching").replace("{screen}", t("kitchen_screen.short_station")),
+        );
+        expect(getComputedStyle(board.querySelector(".kanban, .list")!).opacity).toBe("0.5");
+        await vi.advanceTimersByTimeAsync(15_000);
+        station.resolve(stationBoard);
+        await flush(el);
+        expect(grid().querySelector("till-station-screen")?.inert).toBe(false);
+        expect(grid().querySelector("till-pass-screen")).toBeNull();
+        expect(grid().querySelector("[data-switch-status]")).toBeNull();
+      },
+    );
+
+    it.each(["merged", "tabs"])("dims the %s controls while Pass loads", async (layout) => {
+      const key = "waitron.stationScreenView.kd-1";
+      localStorage.setItem(key, layout);
+      onTestFinished(() => localStorage.removeItem(key));
+      const pass = deferred<unknown>();
+      const first = stationBoard.stations[0]!;
+      const { el } = await mountApp({
+        getTill: async () => ({
+          ...till,
+          locale: "en-GB",
+          formFactor: "kds",
+          capabilities: ["prepare-orders", "run-the-pass"],
+        }),
+        getDeviceIdentity: vi
+          .fn()
+          .mockResolvedValueOnce(identity("station"))
+          .mockResolvedValue(identity("pass")),
+        getDeviceStationScreen: async () => ({
+          stations: [first, { ...first, id: "st-2", name: "Bar" }],
+        }),
+        getDevicePassBoard: () => pass.promise,
+      });
+      await flush(el);
+      const old = () => el.shadowRoot!.querySelector("till-station-screen")!;
+      const row = () =>
+        layout === "merged"
+          ? old().shadowRoot!.querySelector(".station-controls")!
+          : old()
+              .shadowRoot!.querySelector(".station-tabs")!
+              .shadowRoot!.querySelector('[part="tablist"]')!;
+      expect(getComputedStyle(row()).opacity).toBe("1");
+      emit(old(), "kitchen-screen-changed");
+      await flush(el);
+      expect(old().inert).toBe(true);
+      expect(getComputedStyle(row()).opacity).toBe("0.5");
+      pass.resolve({ board: passBoard(), stations: [], zones: null });
+      await flush(el);
+      expect(el.shadowRoot!.querySelector("till-pass-screen")?.inert).toBe(false);
     });
 
-    it("says so in Spanish", async () => {
-      const { grid } = await pressReady("es-ES", "station");
-      expect(grid().querySelector("[data-screen-switched]")!.textContent!.trim()).toBe(
-        "Ahora muestra: Pantalla de estación",
-      );
+    it.each([false, true])("waits for all-Watch then reloads with control %s", async (control) => {
+      vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
+      onTestFinished(() => void vi.useRealTimers());
+      const watch = deferred<typeof readyBoard>();
+      const watched = { ...stationBoard, canControl: false };
+      const read = vi.fn().mockResolvedValue(watched);
+      const monitor = vi.fn().mockReturnValue(watch.promise);
+      const display = { ...till, locale: "en-GB", formFactor: "kds", capabilities: [] };
+      const pass = { ...display, capabilities: ["prepare-orders", "run-the-pass"] };
+      const { el, grid } = await pressReady("en-GB", "station", {
+        getTill: vi.fn().mockResolvedValueOnce(pass).mockResolvedValue(display),
+        getDeviceStationScreen: read,
+        getDeviceStationWatchBoard: monitor,
+      });
+      const strip = () => grid().querySelector("[data-switch-status]")?.textContent?.trim();
+      expect(strip()).toBe("Switching to Pass display…");
+      expect(grid().querySelector("till-pass-screen")?.inert).toBe(true);
+      watch.resolve(readyBoard);
+      await flush(el);
+      const station = grid().querySelector("till-station-screen")!;
+      expect(station.shadowRoot!.querySelector("till-pass-screen")?.monitor).toBe(true);
+      expect(strip()).toBeUndefined();
+
+      const next = deferred<typeof watched>();
+      const reload = deferred<typeof readyBoard>();
+      read.mockClear().mockReturnValue(next.promise);
+      monitor.mockReturnValue(reload.promise);
+      if (control) api.getTill = vi.fn().mockResolvedValue(pass);
+      emit(station, "kitchen-screen-changed");
+      await flush(el);
+      expect(strip()).toBe(control ? "Switching to Station…" : undefined);
+      await vi.advanceTimersByTimeAsync(15_000);
+      expect(read).toHaveBeenCalledTimes(1);
+      next.resolve({ ...watched, canControl: control });
+      await flush(el);
+      expect(strip()).toBeUndefined();
+      reload.resolve(readyBoard);
+      await flush(el);
+      expect(grid().querySelector("till-station-screen")?.inert).toBe(false);
+    });
+
+    it("shows the kitchen stale warning when the all-Watch read fails", async () => {
+      const { grid } = await pressReady("en-GB", "station", {
+        getDeviceStationScreen: async () => ({ ...stationBoard, canControl: false }),
+        getDeviceStationWatchBoard: vi.fn().mockRejectedValue({ code: "server.internal" }),
+      });
+      const station = grid().querySelector("till-station-screen");
+      const pass = station?.shadowRoot!.querySelector("till-pass-screen");
+      expect(pass?.shadowRoot!.querySelector("[data-stale]")).toBeTruthy();
+    });
+
+    it("uses normal sign-in when the display becomes a till", async () => {
+      const { el, grid } = await pressReady("en-GB", "pass", {
+        getTill: vi
+          .fn()
+          .mockResolvedValueOnce({
+            ...till,
+            formFactor: "kds",
+            capabilities: ["prepare-orders", "run-the-pass"],
+          })
+          .mockResolvedValue({ ...till, formFactor: "pos" }),
+        getDeviceIdentity: vi
+          .fn()
+          .mockResolvedValueOnce(identity("pass"))
+          .mockResolvedValue({ ...identity("pass"), formFactor: "pos", kitchenScreens: [] }),
+      });
+      expect(lock(el)).not.toBeNull();
+      expect(grid().querySelector("till-pass-screen, [data-switch-status]")).toBeNull();
+    });
+
+    it("drops the old display on revocation even if an earlier Station read answers later", async () => {
+      const station = deferred<typeof stationBoard>();
+      const { el, grid, getDeviceIdentity } = await pressReady("en-GB", "station", {
+        getDeviceStationScreen: () => station.promise,
+      });
+      getDeviceIdentity.mockRejectedValue({ code: "device.unauthorized" });
+      emit(grid().querySelector("till-pass-screen")!, "device-unauthorized");
+      await flush(el);
+      station.resolve(stationBoard);
+      await flush(el);
+      expect(grid().querySelector("till-enrol-screen")).not.toBeNull();
+      expect(
+        grid().querySelector("till-pass-screen, till-station-screen, [data-switch-status]"),
+      ).toBeNull();
     });
 
     it("says nothing when the re-boot opens a pass screen again", async () => {
-      const { grid, getDeviceIdentity } = await pressReady("en-GB", "pass");
+      const next = deferred<unknown>();
+      const { el, grid, getDeviceIdentity } = await pressReady("en-GB", "pass", {
+        getDevicePassBoard: vi.fn().mockResolvedValueOnce(readyBoard).mockReturnValue(next.promise),
+      });
+      expect(grid().querySelector("[data-switch-status]")).toBeNull();
+      next.resolve({ board: passBoard(), stations: [], zones: null });
+      await flush(el);
       expect(getDeviceIdentity).toHaveBeenCalledTimes(2);
-      expect(grid().querySelector("till-pass-screen")).not.toBeNull();
-      expect(grid().querySelector("[data-screen-switched]")).toBeNull();
-    });
-
-    it("takes the line away after ten seconds", async () => {
-      try {
-        const { el, grid } = await pressReady("en-GB", "station", async (app) => {
-          vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
-          await vi.advanceTimersByTimeAsync(0);
-          await vi.advanceTimersByTimeAsync(0);
-          await app.updateComplete;
-        });
-        expect(grid().querySelector("[data-screen-switched]")).not.toBeNull();
-        await vi.advanceTimersByTimeAsync(10_000);
-        await el.updateComplete;
-        expect(grid().querySelector("[data-screen-switched]")).toBeNull();
-      } finally {
-        vi.useRealTimers();
-      }
+      expect(grid().querySelector("till-pass-screen")?.inert).toBe(false);
+      expect(grid().querySelector("[data-switch-status]")).toBeNull();
     });
   });
 

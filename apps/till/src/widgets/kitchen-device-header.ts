@@ -16,6 +16,7 @@ import {
 } from "@waitron/ui";
 import { languageDisplayName } from "@waitron/shared";
 import { registerIcons } from "@waitron/ui/src/components/wt-icon.js";
+import "@waitron/ui/src/components/wt-banner.js";
 import "@waitron/ui/src/components/wt-language-chooser.js";
 import "@waitron/ui/src/components/wt-lozenge.js";
 import "@waitron/ui/src/components/wt-menu-row.js";
@@ -36,6 +37,7 @@ import { themeLabels } from "./theme-chooser.js";
 export const boardScales = { normal: 1, large: 1.15, extra: 1.3 };
 export type BoardSize = keyof typeof boardScales;
 export interface KitchenHeaderControls {
+  switching?: string;
   size?: BoardSize;
   pickSize?(size: BoardSize): void;
   loadLocales: () => Promise<{ code: string; label: string }[]>;
@@ -81,6 +83,9 @@ export class TillKitchenDeviceHeader extends LitElement {
       till-lock-screen {
         --wt-color-surface: var(--wt-dialog-surface);
         --wt-color-bg: var(--wt-dialog-surface);
+      }
+      wt-banner {
+        margin-block-end: var(--wt-space-3);
       }
       header {
         display: grid;
@@ -405,6 +410,7 @@ export class TillKitchenDeviceHeader extends LitElement {
         ${viewOnly ? html`<wt-lozenge class="view-only">${t("expo.view_only")}</wt-lozenge>` : nothing}
         ${columnsGuide === undefined ? nothing : this.#columns(columnsGuide)} ${this.#settings()}
       </header>
+      ${this.board.controls.switching ? html`<wt-banner tone="neutral"><span slot="message">${this.board.controls.switching}</span></wt-banner>` : nothing}
       ${
         this.visiting && !viewOnly && this.board.controls.account
           ? html`<wt-dialog

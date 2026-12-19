@@ -350,6 +350,8 @@ profile inherits these choices. For a pass view or pass display (view only), tur
 stations' dishes on the pass** off to hide dimmed dishes. Use **Columns** on the pass to choose
 and arrange its columns.
 
+Wait for the new board before you tap **Ready**.
+
 On each card **In progress**, tap **Ready** to mark its sent dishes ready at every station,
 including dishes this pass hides. This covers the whole card, including counter orders and dishes
 without a course. Dishes still held or waiting for the pass stay as they are. **Fire** and **Ready**

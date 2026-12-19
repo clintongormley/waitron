@@ -52,7 +52,12 @@ import type {
   StationPrinterDown,
   TillApi,
 } from "../api/client.js";
-import type { DeviceStationScreen, Station, TicketState } from "../api/kitchen-api.js";
+import type {
+  DevicePassBoard,
+  DeviceStationScreen,
+  Station,
+  TicketState,
+} from "../api/kitchen-api.js";
 import type { ResolvedKitchenScreen, ScreenSlot } from "../api/device-session-api.js";
 import { moveCard, observeBill, type MoveBill } from "./station-card-move.js";
 import {
@@ -137,6 +142,7 @@ export class TillStationScreen extends LitElement {
    */
   @property() deviceMode = false;
   /** The screen the app already probed at cold boot, adopted ONCE so the mount does not read it again. */
+  @property({ attribute: false }) initialWatch?: DevicePassBoard;
   @property({ attribute: false }) initialDeviceStation?: DeviceStationScreen;
   @property({ attribute: false }) deviceHeader?: KitchenHeaderControls;
   @property({ attribute: false }) deviceId?: string;
@@ -328,6 +334,7 @@ export class TillStationScreen extends LitElement {
     this.#refreshLifetime.abort();
   }
   async #refresh(): Promise<void> {
+    if (this.inert || this.deviceHeader?.switching) return;
     const limit = limited(READ_LIMIT_MS, this.#refreshLifetime.signal);
     try {
       if (this.deviceMode) await this.#loadDevice(limit.signal);
@@ -859,6 +866,7 @@ export class TillStationScreen extends LitElement {
 
   #renderDevice(): TemplateResult {
     const view = renderStationDevice({
+      initialWatch: this.hasUpdated ? undefined : this.initialWatch,
       choices: this.choices,
       controlled: this.#controlledStations(),
       watched: stationIds(this.choices, "watch"),

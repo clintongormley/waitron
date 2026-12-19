@@ -343,6 +343,9 @@ export const kitchenBoardStyles = css`
     min-width: 0;
   }
 
+  :is(.kanban, .list, .column-tabs, .tab-panel, .notices, .empty-read-message) {
+    opacity: var(--kitchen-board-opacity, 1);
+  }
   .kanban {
     container: kitchen-columns / inline-size;
   }
