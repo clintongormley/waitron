@@ -334,6 +334,7 @@ export class TillStationScreen extends LitElement {
     this.#refreshLifetime.abort();
   }
   async #refresh(): Promise<void> {
+    if (this.inert || this.deviceHeader?.switching) return;
     const limit = limited(READ_LIMIT_MS, this.#refreshLifetime.signal);
     try {
       if (this.deviceMode) await this.#loadDevice(limit.signal);

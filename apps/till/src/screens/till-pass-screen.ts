@@ -287,6 +287,7 @@ export class TillPassScreen extends LitElement {
   }
 
   async #refresh(): Promise<void> {
+    if (this.inert || this.deviceHeader?.switching) return;
     const limit = limited(READ_LIMIT_MS, this.#refreshLifetime.signal);
     try {
       if (this.#followsChoice()) await this.#loadChoice(limit.signal);

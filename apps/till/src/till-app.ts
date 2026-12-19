@@ -2765,7 +2765,7 @@ export class TillApp extends LitElement {
     this.#pendingProfileSetup = undefined;
     // A stale boot could reset the global locale or start the battery reporter after disconnect.
     const overtaken = () => !this.isConnected || bootGeneration !== this.#bootGeneration;
-    this.#languages.readLocales(overtaken);
+    if (!keepBoard) this.#languages.readLocales(overtaken);
     this.#counterListRefresh.abandonListRefreshes();
     const contentGeneration = this.#languages.resetContent();
     try {
@@ -2828,18 +2828,8 @@ export class TillApp extends LitElement {
       const presentation = presentationOf(identity.formFactor, this.smallScreen ?? false);
       this.handheldMode = presentation === "phone-portrait";
       if (kind === "kds_station") {
-        let show: () => void;
-        try {
-          show = await this.kitchenScreens.readKitchenScreen(identity.kitchenScreens, overtaken);
-        } catch (error) {
-          if ((error as { code?: string }).code !== "device.unauthorized") throw error;
-          const again = await this.api.getDeviceIdentity();
-          if (overtaken()) return;
-          show = await this.kitchenScreens.readKitchenScreen(again.kitchenScreens, overtaken);
-        }
+        await this.kitchenScreens.readKitchenScreen(identity.kitchenScreens, overtaken);
         if (overtaken()) return;
-        this.kitchenScreens.reset();
-        show();
         this.deviceMode = true;
         this.kitchenScreens.poll.start();
         if (this.#languages.preLoginChoice === undefined) this.#languages.showPreLogin();

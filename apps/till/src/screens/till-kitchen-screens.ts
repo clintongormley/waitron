@@ -115,11 +115,31 @@ export class TillKitchenScreens {
   });
   #switchTo(kind: KitchenScreenKind) {
     if (!this.#keeping) return;
-    this.#target = kind;
+    const current = this.initialDevicePass
+      ? "pass"
+      : this.initialDevicePassMonitor
+        ? "pass_monitor"
+        : "station";
+    this.#target = kind === current ? undefined : kind;
     this.host.requestUpdate();
   }
 
-  async readKitchenScreen(
+  async readKitchenScreen(screens: readonly ResolvedKitchenScreen[], overtaken: () => boolean) {
+    let show: () => void;
+    try {
+      show = await this.#readBoard(screens, overtaken);
+    } catch (error) {
+      if ((error as { code?: string } | null)?.code !== "device.unauthorized") throw error;
+      const again = await this.host.api().getDeviceIdentity();
+      if (overtaken()) return;
+      show = await this.#readBoard(again.kitchenScreens, overtaken);
+    }
+    if (overtaken()) return;
+    this.reset();
+    show();
+  }
+
+  async #readBoard(
     screens: readonly ResolvedKitchenScreen[],
     overtaken: () => boolean,
   ): Promise<() => void> {
@@ -139,7 +159,12 @@ export class TillKitchenScreens {
         const ids = stationIds(choices, "watch");
         if (ids.length && !stationIds(choices, "control").length) {
           this.#switchTo("pass_monitor");
-          watch = await this.host.api().getDeviceStationWatchBoard(ids);
+          try {
+            watch = await this.host.api().getDeviceStationWatchBoard(ids);
+          } catch (error) {
+            // Without a snapshot the watch board owns the first read and its stale warning.
+            if ((error as { code?: string } | null)?.code === "device.unauthorized") throw error;
+          }
         }
       }
       return () => {
