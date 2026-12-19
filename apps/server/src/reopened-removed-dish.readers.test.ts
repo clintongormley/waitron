@@ -42,7 +42,7 @@ async function burgerRemoved(
   amount: string,
   more: Record<string, unknown> = {},
 ) {
-  const billId = await B.seatedTakeaway(["Burger", "1"], ["Bottle of wine", "1"]);
+  const billId = await B.seatedTakeaway("Burger", "Bottle of wine");
   await B.adjust(billId, (await B.dish(billId, "Burger")).id, ask);
   await B.payRest(billId, amount);
   await B.reopen(billId);
@@ -80,11 +80,7 @@ it.each([
  * burger, the salad served, printed unpaid, reopened in place, that burger taken off and the bill
  * closed. */
 async function printedAndBurgerRemoved(ask: Record<string, unknown>, burgers = "1") {
-  const billId = await B.seatedTakeaway(
-    ["Burger", burgers],
-    ["Bottle of wine", "1"],
-    ["Salad", "1"],
-  );
+  const billId = await B.seatedTakeaway(["Burger", burgers], "Bottle of wine", "Salad");
   await B.adjust(billId, (await B.dish(billId, "Burger")).id, ask);
   const [party] = venue().db.all<{ partyId: string }>(
     sql`select party_id as partyId from working_orders where id = ${billId}`,

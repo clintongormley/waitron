@@ -95,10 +95,10 @@ export async function provisionAdvanceVenue(db: Database): Promise<AdvanceVenue>
   return { venue, offerFor: (name) => offers.offerFor(ids.get(name)!) };
 }
 
-/** The steps of a bill with advances, on the venue `current()` answers once set up. */
 /** A dish by name, or by name and quantity. */
 type Ordered = string | readonly [name: string, quantity: string];
 
+/** The steps of a bill with advances, on the venue `current()` answers once set up. */
 export function advanceBills(current: () => AdvanceVenue) {
   const venue = () => current().venue;
 

@@ -67,7 +67,7 @@ const halfOff = { action: "discount_amount", amount: "0.50" };
 /** A takeaway bill of a Burger and a Bottle of wine, `before` done to it, paid `amount` and
  * reopened in place; the mark before its reopening. */
 async function paidAndReopened(amount: string, before: (billId: string) => Promise<unknown>) {
-  const billId = await B.seatedTakeaway(["Burger", "1"], ["Bottle of wine", "1"]);
+  const billId = await B.seatedTakeaway("Burger", "Bottle of wine");
   await before(billId);
   await B.payRest(billId, amount);
   const from = B.mark();
@@ -163,7 +163,7 @@ describe("a dish taken off a paid bill reopened in place", () => {
   });
 
   it("files a dish with money off taken off beside a free dish that keeps its share of the money", async () => {
-    const billId = await B.seatedTakeaway(["Burger", "1"], ["Bottle of wine", "1"], ["Salad", "1"]);
+    const billId = await B.seatedTakeaway("Burger", "Bottle of wine", "Salad");
     await B.adjust(billId, (await B.dish(billId, "Burger")).id, halfOff);
     await B.adjust(billId, (await B.dish(billId, "Salad")).id, comp);
     await B.payRest(billId, "38.00");
@@ -182,7 +182,7 @@ describe("a dish taken off a paid bill reopened in place", () => {
   it.each([0, 1])(
     "files the share of one of two free burgers from one order line, removing portion %i",
     async (removed) => {
-      const billId = await B.seatedTakeaway(["Burger", "2"], ["Bottle of wine", "1"]);
+      const billId = await B.seatedTakeaway(["Burger", "2"], "Bottle of wine");
       for (const index of [0, 1])
         await B.adjust(billId, (await B.dish(billId, "Burger", index)).id, comp);
       await B.payRest(billId, "22.00");
@@ -200,7 +200,7 @@ describe("a dish taken off a paid bill reopened in place", () => {
   );
 
   it("takes a free dish's paid extra off with it", async () => {
-    const billId = await B.seatedTakeaway(["Bottle of wine", "1"]);
+    const billId = await B.seatedTakeaway("Bottle of wine");
     await addBurgerWith(billId);
     await B.adjust(billId, (await B.dish(billId, "Burger")).id, comp);
     await B.payRest(billId, "22.00");
@@ -234,7 +234,7 @@ describe("a dish taken off a paid bill reopened in place", () => {
 
 describe("unchanged", () => {
   it("files a free dish cancelled with its charge kept on an open bill as shared, and nothing when that paid bill is reopened and closed unchanged", async () => {
-    const billId = await B.seatedTakeaway(["Burger", "1"], ["Bottle of wine", "1"]);
+    const billId = await B.seatedTakeaway("Burger", "Bottle of wine");
     const burger = await B.dish(billId, "Burger");
     await B.adjust(billId, burger.id, comp);
     await B.cancel(billId, burger.lineNo, { outcome: "keep_charge", preparationStarted: true });
@@ -262,11 +262,10 @@ describe("unchanged", () => {
 });
 
 describe("Close without paying after a dish was taken off a printed bill", () => {
-  // The free burger's share went to the other dishes at their own rates on the receipt: the paid
-  // burger's family filed 10.45 at 10% and 0.63 at 21%, 11.08 in all. Its money off makes it charge
-  // 10.57 and 0.51 now, also 11.08 in all, so only line by line does the bill differ from its receipt.
+  // The free burger's share went to the other dishes at their own rates on the receipt, so only line
+  // by line does the bill differ from its receipt.
   it("still refuses when a dish and its extra charge what their receipt rows sold for only together", async () => {
-    const billId = await B.seatedTakeaway(["Burger", "1"], ["Salad", "1"]);
+    const billId = await B.seatedTakeaway("Burger", "Salad");
     await addBurgerWith(billId, wineId);
     const free = await B.dish(billId, "Burger", 0);
     const paid = await B.dish(billId, "Burger", 1);
@@ -278,6 +277,9 @@ describe("Close without paying after a dish was taken off a printed bill", () =>
     const party = partyOf(billId);
     B.ok(await serve(venue(), party, billId, "Salad"), "serve");
     B.ok(await printBill(venue(), party, billId, true), "print");
+    const [receipt] = venue().db.all<{ id: string }>(
+      sql`select id from sales order by rowid desc limit 1`,
+    );
     await B.reopen(billId);
     await B.cancel(billId, free.lineNo, { closeConfirmed: false });
     for (const [lineId, amount] of [
@@ -287,6 +289,22 @@ describe("Close without paying after a dish was taken off a printed bill", () =>
     ] as const)
       await B.adjust(billId, lineId, { action: "discount_amount", amount });
     await B.close(billId);
+    expect(
+      venue().db.all(
+        sql`select name, vat_rate as rate, line_gross as gross from sale_lines
+          where sale_id = ${receipt!.id}
+            and (parent_line_id is not null
+              or id in (select parent_line_id from sale_lines where sale_id = ${receipt!.id}))
+          order by line_no`,
+      ),
+    ).toEqual([
+      { name: "Burger", rate: 1000, gross: 1045 },
+      { name: "Bottle of wine", rate: 2100, gross: 63 },
+    ]);
+    const charged = new Map(
+      (await dishesOf(venue(), billId)).map(({ id, lineTotal }) => [id, lineTotal]),
+    );
+    expect([charged.get(paid.id), charged.get(extra.id)]).toEqual([1057, 51]);
     const read = B.ok(
       await send(venue().app, venue().cookie, "GET", closeWithoutPayingPath(billId)),
       "read",
