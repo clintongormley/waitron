@@ -1,6 +1,5 @@
 import "@waitron/ui/src/components/wt-answer-row.js";
 import "@waitron/ui/src/components/wt-step-sheet.js";
-import { trackDialog } from "../widgets/track-dialog.js";
 import { draftMarkAt } from "../state/table-precedence.js";
 import type { PlanRect } from "@waitron/ui";
 import "@waitron/ui/src/components/wt-input.js";
@@ -31,7 +30,12 @@ import type { FloorSeating } from "./floor-seating.js";
 import { floorMapPanel, floorTrayItem, overMapCorner } from "./till-floor-map-panel.js";
 import { floorMapStyles } from "./floor-map-styles.js";
 import { tillFloorScreenStyles } from "./till-floor-screen-styles.js";
-import { floorColumns, floorOverview, floorOverviewStyles } from "./floor-overview.js";
+import {
+  floorColumns,
+  floorOverview,
+  floorOverviewStyles,
+  type KitchenGroup,
+} from "./floor-overview.js";
 import type { CounterZoneSummary } from "../state/counter-zone-summaries.js";
 import {
   ALL_ZONES_KEY,
@@ -615,16 +619,17 @@ export class TillFloorScreen extends LitElement {
     };
   }
 
-  #kitchen() {
+  #kitchen(): KitchenGroup | undefined {
     const jobs = this.#zone.collection.map(([job]) => job!);
-    if (!jobs.length && !this.kitchenRows.length) return nothing;
+    if (!jobs.length && !this.kitchenRows.length) return;
     const rows = [...this.kitchenRows];
     for (const {
       station: { stationId, stationName },
     } of jobs)
       if (!rows.some((row) => row.stationId === stationId))
         rows.push({ stationId, label: stationName });
-    return html`<h2>${t("floor.kitchen")}</h2>
+    let choice: KitchenGroup["choice"];
+    const tiles = html`<h2>${t("floor.kitchen")}</h2>
       ${rows.map(({ stationId, label, words }, index) => {
         const job = jobs.find((row) => row.station.stationId === stationId);
         const mark = job && floorCollectionMark(job, this.#drawnAt);
@@ -641,39 +646,22 @@ export class TillFloorScreen extends LitElement {
           this.refusal = null;
           this.collectionStation = { id: stationId!, name: label };
         };
+        if (both && this.choosingStation === stationId)
+          choice = { label, kitchen, collect, dismiss: () => (this.choosingStation = undefined) };
         return html`<wt-choice-tile
-            size="row"
-            check-position="none"
-            chevron
-            data-floor-kitchen-row=${stationId ?? ""}
-            ?disabled=${this.kitchenDisabled}
-            data-mark=${mark?.kind ?? (words && !stationId ? "ready" : nothing)}
-            ?data-mark-warning=${mark?.warning}
-            .label=${label}
-            .hint=${[mark?.words, words].filter(Boolean).join(" · ")}
-            @click=${both ? () => (this.choosingStation = stationId) : job ? collect : kitchen}
-          ></wt-choice-tile>
-          ${
-            both && this.choosingStation === stationId
-              ? html`<wt-step-sheet
-                  ${trackDialog()}
-                  modal
-                  open
-                  .heading=${label}
-                  @wt-step-sheet-dismiss=${() => (this.choosingStation = undefined)}
-                >
-                  <wt-answer-row
-                    label=${t("floor.job_to_collect")}
-                    @click=${collect}
-                  ></wt-answer-row>
-                  <wt-answer-row
-                    label=${t("floor.kitchen_screens")}
-                    @click=${kitchen}
-                  ></wt-answer-row>
-                </wt-step-sheet>`
-              : nothing
-          }`;
+          size="row"
+          check-position="none"
+          chevron
+          data-floor-kitchen-row=${stationId ?? ""}
+          ?disabled=${this.kitchenDisabled}
+          data-mark=${mark?.kind ?? (words && !stationId ? "ready" : nothing)}
+          ?data-mark-warning=${mark?.warning}
+          .label=${label}
+          .hint=${[mark?.words, words].filter(Boolean).join(" · ")}
+          @click=${both ? () => (this.choosingStation = stationId) : job ? collect : kitchen}
+        ></wt-choice-tile>`;
       })}`;
+    return { tiles, choice };
   }
 
   readonly #retryOfflineFloor = () => this.#requestFloorRefresh({ zones: true });
@@ -871,7 +859,7 @@ export class TillFloorScreen extends LitElement {
                             ...("status" in order ? { placed: true } : {}),
                             ...(readyToHandOver(order) ? { ready: true } : {}),
                           }),
-                    this.bills ? nothing : this.#kitchen(),
+                    this.bills ? undefined : this.#kitchen(),
                     this.bills
                       ? (room) =>
                           this.wideFloor

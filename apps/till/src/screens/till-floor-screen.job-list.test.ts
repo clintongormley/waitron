@@ -399,6 +399,7 @@ it.each([true, false])("Bar collects across rooms (All zones: %s)", async (allZo
     const title = document.createRange();
     title.selectNodeContents(heading);
     expect(title.getBoundingClientRect().left).toBeGreaterThanOrEqual(16);
+    expect(el.shadowRoot!.querySelector("[data-floor-overview] wt-step-sheet")).toBeNull();
     expect(next.getBoundingClientRect()).toMatchObject({ left: before.left, top: before.top });
     const opened = vi.fn();
     shell.addEventListener("show-station", opened);

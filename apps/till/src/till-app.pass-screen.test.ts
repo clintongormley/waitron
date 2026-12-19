@@ -318,7 +318,7 @@ describe("A773 pass screen: app", () => {
       expect(
         Array.from(tiles, (tile) => (tile as HTMLElementTagNameMap["wt-choice-tile"]).label),
       ).toEqual(rows);
-      expect(more.querySelector(".station, .expo")).toBeNull();
+      expect(more.querySelector("[data-floor-kitchen-row], .station, .expo")).toBeNull();
       if (rows.length === 0) return;
       let screenTag = "till-pass-screen";
       if (kind === "station") {

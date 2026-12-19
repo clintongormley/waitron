@@ -407,7 +407,9 @@ describe("the POS presentation", () => {
   );
 
   it("lists a station allowed by the live till profile on All zones", async () => {
+    const counts = vi.fn().mockResolvedValue({});
     const { el } = await mountApp({
+      getKitchenEntryCounts: counts,
       getDeviceIdentity: vi.fn().mockResolvedValue({
         deviceId: "till-dev",
         name: "Till 1",
@@ -423,6 +425,14 @@ describe("the POS presentation", () => {
     await toCounter(el);
     await openAllZones(shell(el)!);
     await expect.element(page.getByRole("button", { name: "Grill" })).toBeVisible();
+    const signal = counts.mock.calls[0]![0].signal;
+    expect(signal.aborted).toBe(false);
+    const counter = shell(el)!
+      .querySelector("till-floor-screen")!
+      .shadowRoot!.querySelector("[data-floor-overview-counter]")!;
+    await userEvent.click(counter.shadowRoot!.querySelector("button")!);
+    await vi.waitFor(() => expect(shell(el)!.querySelector("till-floor-screen")).toBeNull());
+    expect(signal.aborted).toBe(true);
   });
 
   it.each([
