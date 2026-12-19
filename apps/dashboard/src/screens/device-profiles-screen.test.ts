@@ -4369,7 +4369,7 @@ describe("device-profiles-screen equipment defaults, drawers and card readers", 
       listReaders: vi.fn().mockRejectedValue({ code: "connection.failed" }),
     });
     expect(el.shadowRoot!.querySelector("[data-test=profile-readers]")).toBeNull();
-    expect(shownText(el)).toContain(codeMessage("connection.failed"));
+    expect(editorOutage(el)).not.toBeNull();
     rename(el);
     await save(el);
     expect(api.updateDeviceProfile).toHaveBeenCalledTimes(1);
@@ -4629,6 +4629,68 @@ it("decimal input inactivity refuses ambiguous marks without clearing the timeou
   expect(save.disabled).toBe(false);
 });
 
+function editorOutage(el: DeviceProfilesScreen) {
+  return el.shadowRoot!.querySelector("[data-test=editor-form] [data-stage=unreachable]");
+}
+
+it.each(["create", "edit"])("retries equipment together above the %s draft", async (mode) => {
+  const api = stubApi();
+  const outage = { code: "connection.failed" };
+  vi.mocked(api.listPagePrinters).mockRejectedValueOnce(outage);
+  vi.mocked(api.listReaders).mockRejectedValueOnce(outage);
+  if (mode === "create") vi.mocked(api.getProfileScopeChoices).mockRejectedValueOnce(outage);
+  const el = await mount(api);
+  if (mode === "create") await openNewProfile(el);
+  else await profileAction(el, "edit-p1");
+  await flush(el);
+  rename(el);
+  await el.updateComplete;
+  const root = el.shadowRoot!;
+  expect(root.querySelectorAll("[data-first-read-retry]")).toHaveLength(1);
+  expect(root.querySelector("wt-form-actions")!.error).toBe("");
+  expect(profileNoPrinters(el)).toBeNull();
+  editorOutage(el)!.querySelector<HTMLElement>("[data-first-read-retry]")!.focus();
+  await userEvent.keyboard("{Enter}");
+  await vi.waitFor(() => expect(root.activeElement).toBe(root.querySelector("h1")));
+  expect(editorOutage(el)).toBeNull();
+  expect(api.listPagePrinters).toHaveBeenCalledTimes(2);
+  expect(api.listPrinters).toHaveBeenCalledOnce();
+  expect(api.listReaders).toHaveBeenCalledTimes(2);
+  expect(api.getProfileScopeChoices).toHaveBeenCalledTimes(mode === "create" ? 2 : 1);
+  expect(api.listDeviceProfiles).toHaveBeenCalledOnce();
+  expect(root.querySelector('[data-test="profile-name"]')).toHaveProperty("value", "Renamed");
+  if (mode === "create") {
+    expect(root.querySelector('[data-test="profile-department"]')).toHaveProperty("value", "d1");
+    expect(root.querySelector('[data-test="profile-starting-zone"]')).toHaveProperty("value", "z1");
+  }
+  expect(profileNoPrinters(el)).not.toBeNull();
+});
+
+it("retries just the failed printer list without losing a reader assignment", async () => {
+  const api = stubApi();
+  vi.mocked(api.listPrinters).mockRejectedValueOnce({ code: "server.internal" });
+  vi.mocked(api.listReaders).mockResolvedValue([
+    { id: "r1", name: "Bar", active: true } as ReaderRow,
+  ]);
+  const el = await mount(api);
+  await profileAction(el, "edit-p1");
+  await flush(el);
+  const root = el.shadowRoot!;
+  const panel = root.querySelector("[data-first-read-failed]");
+  expect(panel?.textContent).toContain(t("equipment.printers_load_failed"));
+  toggle(el, "profile-reader-r1", true);
+  panel!.querySelector<HTMLElement>("[data-first-read-retry]")!.click();
+  await vi.waitFor(() => expect(root.querySelector("[data-first-read-failed]")).toBeNull());
+  expect(api.listPrinters).toHaveBeenCalledTimes(2);
+  expect(api.listPagePrinters).toHaveBeenCalledOnce();
+  expect(api.listReaders).toHaveBeenCalledOnce();
+  expect(api.getProfileReaders).toHaveBeenCalledOnce();
+  expect(
+    root.querySelector<HTMLElementTagNameMap["wt-switch"]>("[data-test=profile-reader-r1]")!
+      .checked,
+  ).toBe(true);
+});
+
 describe("the printer lists while the venue's printers are not read", () => {
   const bottom = (el: DeviceProfilesScreen) =>
     inScreenOrRow(el, ".form-message")?.textContent?.trim() ?? null;
@@ -4677,7 +4739,7 @@ describe("the printer lists while the venue's printers are not read", () => {
       expect(el.shadowRoot!.querySelector("[data-test=editor-form]")).not.toBeNull();
       expect(noPrinters(el)).toBeNull();
       expect(loadingLine(el)).toBeNull();
-      expect(bottom(el)).toBe(codeMessage("connection.failed"));
+      expect(editorOutage(el)).not.toBeNull();
     });
   }
 
@@ -4687,7 +4749,7 @@ describe("the printer lists while the venue's printers are not read", () => {
     const el = await mount(stubApi({ listPrinters, liveData } as Partial<DashboardApi>));
     await openNewProfile(el);
     await flush(el);
-    expect(bottom(el)).toBe(codeMessage("connection.failed"));
+    expect(editorOutage(el)).not.toBeNull();
     listPrinters.mockResolvedValue([
       { id: "pr1", name: "Bar", active: true, hasCashDrawer: false } as Printer,
     ]);
@@ -4695,6 +4757,7 @@ describe("the printer lists while the venue's printers are not read", () => {
     await vi.waitFor(() =>
       expect(profilePrinterControl(el, "receipt-printers-pr1")).toBeInstanceOf(HTMLElement),
     );
+    expect(editorOutage(el)).toBeNull();
     expect(bottom(el)).toBeNull();
     expect(noPrinters(el)).toBeNull();
   });
@@ -4713,7 +4776,7 @@ describe("the printer lists while the venue's printers are not read", () => {
     await openNewProfile(el);
     await flush(el);
     expect(el.shadowRoot!.querySelector("[data-test=editor-form]")).not.toBeNull();
-    expect(bottom(el)).toBe(codeMessage("connection.failed"));
+    expect(editorOutage(el)).not.toBeNull();
     expect(noPrinters(el)).toBeNull();
   });
 
@@ -4749,7 +4812,7 @@ describe("the printer lists while the venue's printers are not read", () => {
     await closed;
     await openNewProfile(el);
     await flush(el);
-    expect(bottom(el)).toBe(codeMessage("connection.failed"));
+    expect(editorOutage(el)).not.toBeNull();
   });
 
   it("draws the shapes while a read after a failed one is under way", async () => {
@@ -4776,7 +4839,7 @@ describe("the printer lists while the venue's printers are not read", () => {
     expect(noPrinters(el)).not.toBeNull();
     listPrinters.mockRejectedValue({ code: "connection.failed" });
     liveData.refresh();
-    await vi.waitFor(() => expect(bottom(el)).toBe(codeMessage("connection.failed")));
+    await vi.waitFor(() => expect(editorOutage(el)).not.toBeNull());
     expect(noPrinters(el)).toBeNull();
     listPrinters.mockResolvedValue([]);
     liveData.refresh();
@@ -4913,10 +4976,10 @@ it("scope reader recovery clears its own refusal", async () => {
   await flush(el);
   vi.mocked(api.getProfileScopeChoices).mockRejectedValue({ code: "connection.failed" });
   api.liveData.invalidate([{ type: "floor_zones", id: "z1" }]);
-  await vi.waitFor(() => expect(scopeBottom(el)).toBe(codeMessage("connection.failed")));
+  await vi.waitFor(() => expect(editorOutage(el)).not.toBeNull());
   vi.mocked(api.getProfileScopeChoices).mockResolvedValue(scopeChoices);
   api.liveData.invalidate([{ type: "floor_zones", id: "z1" }]);
-  await vi.waitFor(() => expect(scopeBottom(el)).toBeNull());
+  await vi.waitFor(() => expect(editorOutage(el)).toBeNull());
 });
 
 it("scope reader refusal survives the main list reader recovery", async () => {
@@ -4926,15 +4989,19 @@ it("scope reader refusal survives the main list reader recovery", async () => {
   await flush(el);
   vi.mocked(api.listPrinters).mockRejectedValue({ code: "server.internal" });
   api.liveData.invalidate([{ type: "printers", id: "pr1" }]);
-  await vi.waitFor(() => expect(scopeBottom(el)).toBe(codeMessage("server.internal")));
+  await vi.waitFor(() =>
+    expect(el.shadowRoot!.querySelector("[data-first-read-failed]")?.textContent).toContain(
+      t("equipment.printers_load_failed"),
+    ),
+  );
   vi.mocked(api.getProfileScopeChoices).mockRejectedValue({ code: "connection.failed" });
   api.liveData.invalidate([{ type: "floor_zones", id: "z1" }]);
-  await vi.waitFor(() => expect(scopeBottom(el)).toBe(codeMessage("connection.failed")));
+  await vi.waitFor(() => expect(editorOutage(el)).not.toBeNull());
   vi.mocked(api.listPrinters).mockResolvedValue([]);
   api.liveData.invalidate([{ type: "printers", id: "pr1" }]);
   await vi.waitFor(() => expect(api.listPrinters).toHaveBeenCalledTimes(3));
   await flush(el);
-  expect(scopeBottom(el)).toBe(codeMessage("connection.failed"));
+  expect(editorOutage(el)).not.toBeNull();
 });
 
 it("scope reader recovery preserves a later action refusal", async () => {
@@ -4949,7 +5016,7 @@ it("scope reader recovery preserves a later action refusal", async () => {
   await flush(el);
   vi.mocked(api.getProfileScopeChoices).mockRejectedValue({ code: "connection.failed" });
   api.liveData.invalidate([{ type: "floor_zones", id: "z1" }]);
-  await vi.waitFor(() => expect(scopeBottom(el)).toBe(codeMessage("connection.failed")));
+  await vi.waitFor(() => expect(editorOutage(el)).not.toBeNull());
   rename(el, "Pending edit");
   el.shadowRoot!.querySelector<HTMLElement>("[data-test=profile-save]")!.click();
   await vi.waitFor(() => expect(scopeBottom(el)).toBe(codeMessage("server.internal")));
@@ -5462,11 +5529,11 @@ it("keeps a card-reader load refusal through live profiles", async () => {
   );
   const el = await mount(api);
   await profileAction(el, "edit-p1");
-  await vi.waitFor(() => expect(scopeBottom(el)).toBe(codeMessage("connection.failed")));
+  await vi.waitFor(() => expect(editorOutage(el)).not.toBeNull());
   api.liveData.refresh();
   await vi.waitFor(() => expect(api.listDeviceProfiles).toHaveBeenCalledTimes(2));
   await flush(el);
-  expect(scopeBottom(el)).toBe(codeMessage("connection.failed"));
+  expect(editorOutage(el)).not.toBeNull();
 });
 
 describe("the editor's message in a short scroller", () => {
