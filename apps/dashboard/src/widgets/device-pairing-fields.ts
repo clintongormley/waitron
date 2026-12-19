@@ -94,7 +94,7 @@ export const devicePairingStyles = [
       aspect-ratio: 1;
     }
     .pair-directions wt-placeholder {
-      block-size: 1em;
+      block-size: var(--wt-font-size-md);
     }
     .pair-directions wt-placeholder + wt-placeholder {
       margin-block-start: var(--wt-space-3);
