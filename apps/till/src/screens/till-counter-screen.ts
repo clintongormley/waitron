@@ -193,7 +193,6 @@ export class TillCounterScreen extends LitElement {
   @property({ attribute: false }) cancellingLineId?: string;
   @property({ type: Boolean }) paymentWindow = false;
   @property() invoiceLocale = "es-ES";
-
   @property({ attribute: false }) selectedFilters: MenuFilters = EMPTY_MENU_FILTERS;
   /** A sale or order is being sent: the visible half of the app's guard against a second send. */
   @property({ type: Boolean }) busy = false;
