@@ -4666,6 +4666,33 @@ it.each(["create", "edit"])("retries equipment together above the %s draft", asy
   expect(profileNoPrinters(el)).not.toBeNull();
 });
 
+it("does not apply cancelled Create defaults to a saved profile when roles recover", async () => {
+  const api = stubApi();
+  vi.mocked(api.listJobRoles).mockRejectedValueOnce({ code: "connection.failed" });
+  vi.mocked(api.getDeviceProfile).mockResolvedValue({
+    ...profiles[0]!,
+    admittedStaffRoleIds: [],
+    departmentId: null,
+    startingZoneId: null,
+  });
+  const el = await mount(api);
+  await openNewProfile(el);
+  await flush(el);
+  const root = el.shadowRoot!;
+  root.querySelector<HTMLElement>("[data-test=profile-cancel]")!.click();
+  await flush(el);
+  await profileAction(el, "edit-p1");
+  await flush(el);
+  editorOutage(el)!.querySelector<HTMLElement>("[data-first-read-retry]")!.click();
+  await vi.waitFor(() => expect(editorOutage(el)).toBeNull());
+  expect(root.querySelector("[data-test=profile-role-job-waiter]")).toHaveProperty(
+    "checked",
+    false,
+  );
+  expect(root.querySelector("[data-test=profile-department]")).toHaveProperty("value", "");
+  await expectSaveQuiet(el);
+});
+
 it("retries just the failed printer list without losing a reader assignment", async () => {
   const api = stubApi();
   vi.mocked(api.listPrinters).mockRejectedValueOnce({ code: "server.internal" });

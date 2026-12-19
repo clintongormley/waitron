@@ -53,7 +53,7 @@ menu preview, the set menu editor, the list of menus to copy dishes from, Access
 Floor plan editor and Box status. So do the setting lookup window, Diagnostics' log, Cloud
 services' status, and the Backups page's status, backup location settings, recovery pack and What
 the box recorded window; their empty lists use the shared sentence. The Devices list and its
-pairing window's numbers, the Device profiles list, and Handover intervals with its returned
+pairing window's numbers, the Device profiles list and editor, and Handover intervals with its returned
 invoices and copied bills use the same panel; a device profile's printer list uses the shared
 loading shapes and empty sentence. The print job preview and the Demo printer use the panel, shapes
 and empty sentence; the window of numbers when adding a print agent uses the panel and shapes; the

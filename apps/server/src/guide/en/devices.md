@@ -31,9 +31,6 @@ whether staff sign in, and which printers, cash drawer and card reader you can c
 A till can use a ticked profile under **Profiles staff can switch to** when the person
 signed in may use that profile.
 
-If printers, card readers or zones fail to load while you edit a profile, choose **Try again**
-to keep your changes.
-
 If a till stands at a prep station, see
 [Prep station](kitchen-service.md#device-station).
 
