@@ -1044,7 +1044,7 @@ for (const locale of ["en-GB", "es-ES"]) {
 for (const theme of ["light", "dark"] as const) {
   for (const width of [390, 1280]) {
     for (const canChangeToday of [true, false]) {
-      it(`has no violations with the zone menu open in ${theme}/${width}, ${canChangeToday ? "able" : "unable"} to change today's plan`, async () => {
+      it(`has no violations with the zone menu open when available in ${theme}/${width}, ${canChangeToday ? "able" : "unable"} to change today's plan`, async () => {
         try {
           await page.viewport(width, 844);
           expect(window.innerWidth).toBe(width);
@@ -1058,7 +1058,7 @@ for (const theme of ["light", "dark"] as const) {
             theme,
           );
           const zoneMenu = el.shadowRoot!.querySelector("till-floor-zone-menu");
-          if (width === 1280 && !canChangeToday) {
+          if (!canChangeToday) {
             expect(zoneMenu).toBeNull();
             await expectNoA11yViolations(host);
             return;

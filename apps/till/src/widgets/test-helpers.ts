@@ -1360,17 +1360,10 @@ export function floorJobRows(floor: HTMLElement, tableId: string) {
   }));
 }
 
-/** Presses the floor's List/Map toggle: the toolbar's button, or on a phone the zone menu's item. */
 export async function toggleFloorView(
-  floor: HTMLElement & { updateComplete: Promise<unknown> },
+  floor: HTMLElement & { bills: boolean; updateComplete: Promise<unknown> },
 ): Promise<void> {
-  const root = floor.shadowRoot!;
-  const toggle =
-    root.querySelector<HTMLElement>("[data-view-toggle]") ??
-    root
-      .querySelector("till-floor-zone-menu")!
-      .shadowRoot!.querySelector<HTMLElement>('[data-menu-item="view"]')!;
-  toggle.click();
+  floor.bills = !floor.bills;
   await floor.updateComplete;
 }
 

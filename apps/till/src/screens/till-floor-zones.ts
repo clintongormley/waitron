@@ -5,7 +5,6 @@ import { floorCollectionJobs, floorJobs, type FloorCollectionJob } from "../stat
 import { reminderClock } from "../state/floor-look.js";
 import { listedTables, mapTables } from "../state/floor-map.js";
 import { seatsGuests } from "../state/floor-today.js";
-import type { FloorView } from "../state/floor-view-memory.js";
 import { floorZoneMarks, type FloorCollectionChoice, type ZoneJob } from "../widgets/floor-bar.js";
 import { floorOverviewRooms } from "./floor-overview.js";
 
@@ -44,7 +43,6 @@ interface FloorZoneOptions {
   wideFloor: boolean;
   canChangeToday: boolean;
   refusedZoneId: string | null;
-  viewOverride: ReadonlyMap<string | undefined, FloorView>;
   pendingDrops: ReadonlySet<{ places: ReadonlyMap<string, TodayPlacement> }>;
   bills: boolean;
   showAllZones: boolean;
@@ -69,7 +67,6 @@ export class FloorZones {
       options.wideFloor,
       options.canChangeToday,
       options.refusedZoneId,
-      options.viewOverride,
       options.pendingDrops,
       currentLocale(),
       reminderClock(options.tables, options.drawnAt),
@@ -109,9 +106,9 @@ export class FloorZones {
     const view =
       options.showAllZones || options.bills
         ? "list"
-        : options.wideFloor
+        : options.wideFloor || onMap.length > 0
           ? "map"
-          : (options.viewOverride.get(activeKey) ?? (onMap.length > 0 ? "map" : "list"));
+          : "list";
     const overviewRooms =
       options.showAllZones && roomKeys !== null ? floorOverviewRooms(tabs, roomKeys) : undefined;
     this.#zone = {

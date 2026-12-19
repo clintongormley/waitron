@@ -6261,9 +6261,6 @@ export class TillApp extends LitElement {
       get billsMode() {
         return app.billsMode;
       },
-      set billsMode(value) {
-        app.billsMode = value;
-      },
       get cancellingItem() {
         return app.cancellingItem;
       },

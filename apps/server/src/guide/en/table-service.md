@@ -862,9 +862,9 @@ Send or remove the unsent dishes before taking the next payment.
 
 ## Get back to your tables with unsent dishes {#unsent-tables}
 
-Tap a table on **Map**, or its row among the room's jobs that shows **Not sent**,
+Tap a table on the map, or its row among the room's jobs that shows **Not sent**,
 to reopen your unsent dishes. When the table shows **Not sent**, its row under **To collect** opens them
-too, among the jobs or after you choose its station under **Kitchen** in **All zones**. On a narrow screen, open **List** to see the jobs.
+too, among the jobs or after you choose its station under **Kitchen** in **All zones**. On a narrow screen, tap **Bills** and swipe to the room to see its jobs.
 
 If the table is in another room, choose that room in **Tables**. On the map, a pencil in the
 corner marks a table with unsent dishes. Tables pushed together share one pencil.
@@ -1377,9 +1377,7 @@ can name a bill only at a table. The name is not printed on station tickets or r
 
 ## See which tables have food ready {#ready-bar}
 
-On **Tables**, check which tables have food ready. A room shows only its own
-jobs, so open the zone menu to check the others: a green dot beside a room's name means food is
-ready there. Tap the room to open it.
+Tap **Tables** to see all zones. Choose a room to check which tables have food ready.
 
 To see ready dishes across rooms, open **All zones** and choose a station under **Kitchen**.
 If you see two choices, tap **To collect**. Each row names the table and shows how long its
@@ -1411,8 +1409,7 @@ Swipe across empty space on the fitted map to change rooms. On a phone held upri
 the arrow at either end of the dots above the bottom bar, on every room, on **All zones** and on a
 counter's list. After the last room come your counters, then **All zones** and the first room again. On
 **All zones** or a counter's list, swipe across empty space to go to the next or previous zone. The dots show where you are. You can also use Left and Right when the focus is outside a
-table, text field or menu. On a wider screen, if a room opens in **List**, use the zone chooser to
-continue by touch. Pinch out or use Ctrl and the wheel to zoom
+table, text field or menu. Tap **Tables** to choose another room. Pinch out or use Ctrl and the wheel to zoom
 in. Double-tap empty space to see the whole room again.
 
 Tap **Key** at the top of the map to see what each table
@@ -1425,12 +1422,12 @@ Look for **Late** in amber to see which table or counter order to check. It appe
 reaches its station’s **Late after** time. Grey **Food on its way** means the table has waited
 at least five minutes and no dish is late.
 
-If you also work at a counter, look under **Counters** in the zone chooser for its ready-order count.
+If you also work at a counter, look under **Counters** on **All zones** for its ready-order count.
 In **All zones**, a late order takes the place of the ready count. Tap the counter to see
 which order is **Late** in amber or **Forgotten** in red and how long it has been preparing.
 
 Read the map for your next job. Collect ready dishes first. Look below a table's name for the job
-and its time, where there is room. Hold a table and let go to open its menu on **Map** or **List**.
+and its time, where there is room. Hold a table and let go to open its menu on the map or the list.
 From there, check the table's other jobs, then choose **Open the order** or **Seat a party**.
 For a seated party, use **Allergies**, **Guests** or **Name the party** to update its details.
 Switch **Bill requested** on when the guests ask for the bill, and off if they change their mind.
@@ -1458,8 +1455,8 @@ Add a name if you want it to appear on Tables and on the order. Tap **Seat 3 gue
 of three. The order opens with its menu.
 Tap a seated table to open its order or a table that needs clearing to mark it cleared.
 
-On a wide screen, you can see the room's jobs beside its map. On a narrow screen, open **List**
-to see them. In **To collect**, check the time beside the table name to see how long its dishes
+On a wide screen, you can see the room's jobs beside its map. On a narrow screen, tap **Bills**
+and swipe to the room to see them. In **To collect**, check the time beside the table name to see how long its dishes
 have been ready. The rows are grouped by prep station, with the longest wait first. When you've
 served all the table's ready dishes, tap
 **Collected** on any row that offers it. One tap marks those dishes collected across all stations.
@@ -1475,24 +1472,20 @@ free table.
 
 Tap an **Accept transfer** row to review the request. The time beside its title shows how
 long the request has been waiting. Find the row in the jobs list or above the map if you are
-using **Map** on a narrow screen.
+using the map on a narrow screen.
 
-If you cover several rooms, choose **All zones** in the zone menu. Each room shows its most
+If you cover several rooms, tap **Tables** to open **All zones**. Each room shows its most
 urgent job or how many tables are free. Tap a room to see its map or list. To pick up a parked
 order, tap it under **Parked** below the zones.
 
-On a narrow screen, tap **List** on **All zones** to see open bills grouped by room.
+Tap **Bills** to see open bills grouped by room.
 Below the rooms, **Parked** lists unsent orders. **Preparing** lists counter orders you’ve
 sent but haven’t taken payment for. Tap a bill to open it, or tap **Find a
-bill** to search for a receipt. Tap **Map** on **All zones** to return to the zone rows.
+bill** to search for a receipt. Tap **Tables** to return to the zone rows.
 
-On a wide screen, the room’s jobs appear beside its map. On a narrow screen, tap **List** or
-**Map** at the bottom. The device remembers your choice for each room. A room opens on its
-map the first time if it has tables on the plan. Otherwise it opens on its list.
 When the map shows **Drag to see more tables**, drag it to
 bring the rest into view.
-Tap the zone name at the bottom and look for the check beside your current zone. Tap another
-zone to switch, or use Up and Down and press Enter. Tap **More** (☰) for your clock actions.
+Tap **More** (☰) for your clock actions.
 Choose **Find a bill or receipt** to search sales or **Department transfers** to review transfers. Choose **Start break** below your name.
 Use **End break** above the bottom bar when you're ready to return. Choose **Clock out**, review
 your day and confirm to clock out and log out.
@@ -1521,7 +1514,7 @@ To separate the group and return its tables to their saved places, open
 it and choose **Back to saved place**. If food is on its way to a table that would go back to
 the spare tray, that table stays where it is under its own name. The food still goes to that
 table, even if a returning table overlaps it on the map. Find the delivery table by its name
-in **List**.
+in the room’s jobs list.
 
 If the table shows **Needs moving**, **Back to saved place** applies the pending layout like
 **Mark moved**. A delivery still on its way can hold that layout change.
@@ -1533,7 +1526,7 @@ Close the message and drag again or use **Join tables** again.
 
 ## Move a delivery to another table {#move-delivery}
 
-On **Tables**, open the delivery table's details or find its delivery row in **List**. Choose
+On **Tables**, open the delivery table's details or find its delivery row in the room’s jobs list. Choose
 **Move delivery**, select the order and pick another table in the same zone. Check the order number
 and destination, then tap **Move delivery**. The kitchen sees the new destination on its MOVED notice.
 
@@ -1634,7 +1627,7 @@ you use. With one counter, the till uses it automatically. You get a fresh menu 
 and after you send or finish taking payment for a counter order. Choose **Tables** to see the
 counter list after each order instead.
 
-Choose a counter by name in the zone chooser on Tables. You can also save a counter as the zone that
+Choose a counter by name under **Counters** on **All zones**. You can also save a counter as the zone that
 **Opens first**. Under **Ready to hand over**, tap **Handed over** when a guest collects a paid order.
 To pay and hand over an unpaid order in one step, tap **Pay** and take the full payment. Tap an
 order under **Preparing** to see its full dish list and available actions, or to pay early.

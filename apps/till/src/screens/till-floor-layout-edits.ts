@@ -10,7 +10,6 @@ import type {
   TableState,
   TodayPlacement,
 } from "../api/floor-api.js";
-import type { FloorView } from "../state/floor-view-memory.js";
 import type { BillEditExpected } from "../api/order-types.js";
 import { codeMessage } from "../i18n/codes.js";
 import { t } from "../i18n/t.js";
@@ -173,18 +172,13 @@ export class FloorLayoutEdits {
     );
   }
 
-  zoneMenu(
-    planned: boolean,
-    view: FloorView,
-    phone: boolean,
-    toggleView: () => void,
-  ): TemplateResult | typeof nothing {
+  zoneMenu(planned: boolean, phone: boolean): TemplateResult | typeof nothing {
     const { host } = this.options;
     const { activeKey, visible } = this.options.zone();
     const zone = host.zones.find((each) => each.id === activeKey) ?? null;
     const zoneId = zone?.id ?? null;
     const canChange = zone !== null && (planned || zone.hasPlan) && host.canChangeToday;
-    if (!canChange && !phone) return nothing;
+    if (!canChange) return nothing;
     return html`<till-floor-zone-menu
       .api=${host.api}
       .operatorSession=${host.operatorSession}
@@ -194,13 +188,8 @@ export class FloorLayoutEdits {
       .tables=${visible}
       .phone=${phone}
       .embedded=${host.useFloorFooter}
-      .view=${view}
       .canChangeToday=${canChange}
       .offline=${host.offlineAt !== undefined}
-      @zone-toggle-view=${(event: Event) => {
-        event.stopPropagation();
-        toggleView();
-      }}
       @zone-place-spare=${(event: CustomEvent<{ tableId: string }>) =>
         this.onZoneChange(event, zoneId, (api, revision) =>
           this.send(revision, (sent) =>

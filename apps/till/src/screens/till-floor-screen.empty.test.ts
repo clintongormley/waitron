@@ -171,7 +171,6 @@ describe("till-floor-screen: an empty floor says why", () => {
   });
 });
 
-// The List/Map button is the wider screen's; a phone's is in the zone menu.
 describe("till-floor-screen: the List/Map button on an empty floor", () => {
   const startWidth = innerWidth,
     startHeight = innerHeight;
@@ -200,8 +199,8 @@ describe("till-floor-screen: the List/Map button on an empty floor", () => {
     expect(find(el, "till-floor-zone-menu")).not.toBeNull();
   });
 
-  it("a zone with tables to draw keeps its Map/List button", async () => {
+  it("a zone with tables to draw has no Map/List button", async () => {
     const el = await mount({ selectedZoneId: "z1", tablesAnswered: true });
-    expect(find(el, "[data-view-toggle]")).not.toBeNull();
+    expect(find(el, "[data-view-toggle]")).toBeNull();
   });
 });

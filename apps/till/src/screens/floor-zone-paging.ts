@@ -19,7 +19,6 @@ import { PHONE_WIDTH } from "../widgets/chooser-styles.js";
 import type { FloorZone, TableState } from "../api/floor-api.js";
 import { seatsGuests } from "../state/floor-today.js";
 import { mapTables } from "../state/floor-map.js";
-import type { FloorView } from "../state/floor-view-memory.js";
 
 export const floorZonePagingStyles = css`
   .floor-zone-dots {
@@ -302,15 +301,14 @@ export function swipeRooms(
   rooms: readonly ZoneTab[],
   activeKey: string | undefined,
   tables: readonly TableState[],
-  view: (id: string) => FloorView | undefined,
   drawnAt: number,
 ) {
   const at = rooms.findIndex(({ key }) => key === activeKey);
   return at < 0
     ? null
     : {
-        previous: swipeRoom(wrappedRoom(rooms, at, -1), tables, view, drawnAt),
-        next: swipeRoom(wrappedRoom(rooms, at, 1), tables, view, drawnAt),
+        previous: swipeRoom(wrappedRoom(rooms, at, -1), tables, drawnAt),
+        next: swipeRoom(wrappedRoom(rooms, at, 1), tables, drawnAt),
       };
 }
 
@@ -324,21 +322,13 @@ function wrappedRoom<Room>(
   return rooms.length < 2 ? undefined : rooms[(at + direction + rooms.length) % rooms.length];
 }
 
-function swipeRoom(
-  room: ZoneTab | undefined,
-  tables: readonly TableState[],
-  view: (id: string) => FloorView | undefined,
-  drawnAt: number,
-) {
+function swipeRoom(room: ZoneTab | undefined, tables: readonly TableState[], drawnAt: number) {
   if (!room) return undefined;
   return {
     name: room.name,
-    tables:
-      view(room.key) === "list"
-        ? []
-        : mapTables(
-            tables.filter(({ zoneId }) => zoneId === room.key),
-            drawnAt,
-          ),
+    tables: mapTables(
+      tables.filter(({ zoneId }) => zoneId === room.key),
+      drawnAt,
+    ),
   };
 }

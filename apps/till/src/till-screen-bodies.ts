@@ -150,7 +150,6 @@ export class TillScreenBodies {
         .incomingTransfers=${transfers ?? []}
         .refreshCounterOrders=${this.options.counterListRefresh().forFloor(counters)}
         .bills=${this.options.billsMode}
-        @bills-mode=${(event: CustomEvent<boolean>) => (this.options.billsMode = event.detail)}
         .allZones=${this.options.floorAllZones()}
         .setAllZones=${this.options.setFloorAllZones()}
         .zoneChosen=${this.options.floorZoneChosen()}

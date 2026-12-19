@@ -143,21 +143,6 @@ async function tapMap(el: TillFloorScreen, tableId: string): Promise<void> {
 const seatDialog = (el: TillFloorScreen) =>
   el.shadowRoot!.querySelector<TillSeatDialog>("till-seat-dialog");
 
-it("keeps the Map button usable when the list is offline", async ({ onTestFinished }) => {
-  const size = [innerWidth, innerHeight] as const;
-  onTestFinished(() => page.viewport(...size));
-  await page.viewport(1024, 768);
-  const el = await mount({ zones: [zone({ hasPlan: true })], canChangeToday: true });
-  await click(el, "[data-view-toggle]");
-  el.offlineAt = Date.now();
-  await el.updateComplete;
-
-  const root = el.shadowRoot!;
-  const toggle = root.querySelector("[data-view-toggle]")!;
-  const { x, y, width, height } = toggle.getBoundingClientRect();
-  expect(root.elementFromPoint(x + width / 2, y + height / 2)).toBe(toggle);
-});
-
 it("keeps the first job visible in the offline phone list", async ({ onTestFinished }) => {
   const size = [innerWidth, innerHeight] as const;
   onTestFinished(() => page.viewport(...size));
@@ -341,10 +326,9 @@ describe("till-floor-screen's guest count and re-read", () => {
     expect(seen.count).toBe(2);
   });
 
-  it("polls an empty map with no today's rows after the view is chosen", async () => {
-    const el = await mount({ tables: [table()] });
+  it("polls a wide floor with no today's rows", async () => {
+    const el = await mount({ tables: [table()], wideFloor: true });
     const seen = countRefreshes(el);
-    await toggleFloorView(el);
     vi.advanceTimersByTime(15_000);
     expect(seen.count).toBe(1);
   });

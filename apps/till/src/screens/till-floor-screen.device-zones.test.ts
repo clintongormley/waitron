@@ -33,12 +33,8 @@ it("a zone without a plan starts in list view", async () => {
   const { el } = await mountWidget<TillFloorScreen>("till-floor-screen", {
     zones: [zone("Terrace")],
   });
-  // At this file's phone width the toggle is the zone menu's first item.
-  const menu = el.shadowRoot!.querySelector("till-floor-zone-menu")!;
-  await menu.updateComplete;
-  expect(menu.shadowRoot!.querySelector('[data-menu-item="view"]')?.textContent?.trim()).toBe(
-    "Map",
-  );
+  expect(el.shadowRoot!.querySelector("[data-floor-list]")).not.toBeNull();
+  expect(el.shadowRoot!.querySelector("till-floor-zone-menu")).toBeNull();
   expect(el.shadowRoot!.querySelector("wt-floor-map")).toBeNull();
 });
 

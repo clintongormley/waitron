@@ -119,11 +119,8 @@ export class TillFloorZoneMenu extends LitElement {
 
   @property({ attribute: false }) zone: FloorZone | null = null;
   @property({ attribute: false }) tables: TableState[] = [];
-  /** Below the till's phone width the List/Map toggle lives here, above a heading for the zone's items. */
   @property({ type: Boolean }) phone = false;
   @property({ type: Boolean, reflect: true }) embedded = false;
-  @property() view: "map" | "list" = "map";
-  /** Whether this device may change this zone's plan today; without it only a phone's toggle is offered. */
   @property({ type: Boolean }) canChangeToday = false;
   @property({ type: Boolean }) offline = false;
   @state() private open: Dialog | null = null;
@@ -413,55 +410,38 @@ export class TillFloorZoneMenu extends LitElement {
   override render() {
     const zone = this.zone;
     const planned = zone !== null && this.canChangeToday;
-    if (!planned && !this.phone) return nothing;
+    if (!planned) return nothing;
     return html`${
       this.embedded
         ? nothing
-        : html`<wt-row-actions label=${planned ? t("floor.zone_menu") : t("floor.view_menu")}>
-            ${
-              this.phone
-                ? html`<wt-button
-                    icon=${this.view === "map" ? "menu-list" : "menu-map"}
-                    data-menu-item="view"
-                    @click=${() => this.#emit("zone-toggle-view", {})}
-                  >
-                    ${this.view === "map" ? t("floor.view_list") : t("floor.view_map")}
-                  </wt-button>`
-                : nothing
-            }
-            ${this.#planRows()}
-          </wt-row-actions>`
+        : html`<wt-row-actions label=${t("floor.zone_menu")}> ${this.#planRows()} </wt-row-actions>`
     }
-    ${
-      planned
-        ? html`${this.#dialog("spares", t("floor.add_spare"), this.#spares())}
-          ${this.#dialog("taken-off", t("floor.taken_off_service"), this.#takenOff())}
-          ${this.#dialog(
-            "update",
-            t("floor.update_title").replace("{zone}", () => zone.name),
-            html` ${this.#warnings()}
-              <wt-form-actions slot="footer">
-                ${this.#cancel()}
-                <wt-button
-                  data-update-confirm
-                  variant="primary"
-                  ?disabled=${this.check?.loading}
-                  @click=${() => {
-                    const update = this.check?.update;
-                    this.#close();
-                    update?.();
-                  }}
-                  >${t("floor.update_layout")}</wt-button
-                >
-              </wt-form-actions>`,
-          )}
-          ${this.#dialog(
-            "reset",
-            t("floor.reset_title").replace("{zone}", () => zone.name),
-            this.#reset(zone),
-          )}`
-        : nothing
-    }`;
+    ${this.#dialog("spares", t("floor.add_spare"), this.#spares())}
+    ${this.#dialog("taken-off", t("floor.taken_off_service"), this.#takenOff())}
+    ${this.#dialog(
+      "update",
+      t("floor.update_title").replace("{zone}", () => zone.name),
+      html` ${this.#warnings()}
+        <wt-form-actions slot="footer">
+          ${this.#cancel()}
+          <wt-button
+            data-update-confirm
+            variant="primary"
+            ?disabled=${this.check?.loading}
+            @click=${() => {
+              const update = this.check?.update;
+              this.#close();
+              update?.();
+            }}
+            >${t("floor.update_layout")}</wt-button
+          >
+        </wt-form-actions>`,
+    )}
+    ${this.#dialog(
+      "reset",
+      t("floor.reset_title").replace("{zone}", () => zone.name),
+      this.#reset(zone),
+    )}`;
   }
 }
 

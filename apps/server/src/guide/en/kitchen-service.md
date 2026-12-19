@@ -146,7 +146,7 @@ still needs serving. **Serve all** in a fired heading marks the dishes under it 
 
 Use each station’s ready chip on **Tables** to choose what to collect there. A weighed or measured
 serving shows **1**, and three whole portions show **3**.
-To see one station’s dishes across your table zones, open **All zones** from the zone menu.
+To see one station’s dishes across your table zones, tap **Tables** to open **All zones**.
 Under **Kitchen**, tap the station. If you see two choices, tap **To collect**. The longest waits appear first. Tap **Collected** to mark the fully
 ready dishes on that row as served. If a dish has parts at two stations, it is ready to collect
 once both parts are ready, and **Collected** marks the whole dish served. Tap the row to open the
@@ -189,7 +189,7 @@ check its **Changes after sending** rule.
 
 ## Work the station screen {#kitchen-screen}
 
-Choose **All zones** from the zone menu and tap your station under **Kitchen**.
+Tap **Tables** and tap your station under **Kitchen**.
 If you see two choices, tap **Kitchen screens**. Its name appears at the top. Tap another station above the board to switch, or use the
 back button to return to **All zones**. Swipe a row with a faded edge sideways to see more stations
 or columns. With a keyboard, use the arrows to find the station and

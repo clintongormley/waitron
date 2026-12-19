@@ -416,7 +416,7 @@ describe("till-floor-screen: a table that needs moving", () => {
     await pressInWindow(el, "t3", "leave-here");
     el.selectedZoneId = "z2";
     await settle(el);
-    await toList(el);
+    expect(el.bills).toBe(true);
     await userEvent.click(rowMarkMoved(el, "t4"));
     await vi.waitFor(() => expect(api.markMovedToday).toHaveBeenCalledWith("t4", 6));
     first.answer();

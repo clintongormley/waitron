@@ -906,9 +906,9 @@ los platos sin enviar antes de cobrar de nuevo.
 
 ## Volver a tus mesas con platos sin enviar {#unsent-tables}
 
-Toca una mesa en **Mapa** o, entre las tareas de la sala, su fila con **Sin enviar**,
+Toca una mesa en el mapa o, entre las tareas de la sala, su fila con **Sin enviar**,
 para volver a tus platos sin enviar. Si la mesa muestra **Sin enviar**, su fila en **Para recoger**
-también los abre, entre las tareas o al elegir su estación en **Cocina** en **Todas las zonas**. En una pantalla estrecha, abre **Lista** para ver las tareas.
+también los abre, entre las tareas o al elegir su estación en **Cocina** en **Todas las zonas**. En una pantalla estrecha, toca **Cuentas** y desliza el dedo hasta la sala para ver las tareas.
 
 Si la mesa está en otra sala, elige esa sala en **Mesas**. En el mapa, un lápiz en la esquina
 indica que hay platos sin enviar. Las mesas unidas comparten un solo lápiz.
@@ -1449,9 +1449,7 @@ nombre no se imprime en las comandas de estación ni en los tickets.
 
 ## Ver qué mesas tienen comida lista {#ready-bar}
 
-En **Mesas**, consulta qué mesas tienen platos listos. Cada sala muestra solo sus propias
-tareas, así que abre el menú de zonas para ver las demás: un punto verde junto al nombre de una sala
-indica que allí hay platos listos. Toca la sala para abrirla.
+Toca **Mesas** para ver todas las zonas. Elige una sala para ver qué mesas tienen platos listos.
 
 Para ver los platos listos en varias salas, abre **Todas las zonas** y elige una estación en **Cocina**.
 Si ves dos opciones, toca **Para recoger**.
@@ -1489,8 +1487,7 @@ zonas** y en la lista de un mostrador. Después de la última sala vienen los mo
 las zonas** y otra vez la primera sala. En **Todas las zonas** o en la lista de un mostrador, desliza el
 dedo por un espacio vacío para ir a la zona siguiente o a la anterior. Los puntos indican dónde
 estás. También puedes pulsar las flechas izquierda y derecha si el foco está fuera de una mesa, un campo
-de texto o un menú. En una pantalla más ancha, si una sala se abre en **Lista**, usa el selector de zonas
-para seguir con la pantalla táctil. Separa dos dedos o usa Ctrl y la rueda para acercar el mapa. Toca dos veces una
+de texto o un menú. Toca **Mesas** para elegir otra sala. Separa dos dedos o usa Ctrl y la rueda para acercar el mapa. Toca dos veces una
 zona vacía para volver a ver toda la sala.
 
 Toca **Leyenda** en la parte superior del mapa para ver
@@ -1503,14 +1500,14 @@ Busca **Retraso** en ámbar para saber qué mesa o pedido de mostrador revisar. 
 plato alcanza el límite de su estación (**Demora a partir de**). **Platos en camino** en gris
 indica que la mesa lleva al menos cinco minutos esperando y ningún plato lleva retraso.
 
-Si también trabajas en un mostrador, consulta cuántos pedidos tiene listos en **Mostradores**, en el
-selector de zonas. En **Todas las zonas**, si hay un pedido con retraso, verás el aviso en lugar
+Si también trabajas en un mostrador, consulta cuántos pedidos tiene listos en **Mostradores**, en
+**Todas las zonas**. Si hay un pedido con retraso, verás el aviso en lugar
 del número de pedidos listos. Toca el mostrador para ver qué pedido lleva **Retraso** en ámbar
 o figura como **Olvidado** en rojo y cuánto tiempo lleva en preparación.
 
 Consulta el mapa para ver tu siguiente tarea. Recoge primero los platos listos. Busca la tarea y
 su tiempo debajo del nombre de la mesa, cuando haya espacio. Mantén pulsada una mesa y suéltala
-para abrir su menú en el **Mapa** o la **Lista**. Consulta las demás tareas y elige
+para abrir su menú en el mapa o en la lista. Consulta las demás tareas y elige
 **Abrir el pedido** o **Sentar a un grupo**. Si la mesa está ocupada, usa **Alergias**,
 **Comensales** o **Poner nombre a los clientes** para actualizar sus datos. Activa **Cuenta pedida**
 cuando te pidan la cuenta y desactívala si cambian de opinión. Usa **Mover a otra mesa** si el grupo
@@ -1540,7 +1537,7 @@ si son tres. Se abre el pedido con la carta. Toca una mesa ocupada para abrir su
 pendiente de recoger para marcarla como recogida.
 
 En una pantalla ancha, puedes ver las tareas de la sala al lado del mapa. En una pantalla
-estrecha, abre **Lista** para verlas. En **Para recoger**, consulta el tiempo al lado del nombre
+estrecha, toca **Cuentas** y desliza el dedo hasta la sala para verlas. En **Para recoger**, consulta el tiempo al lado del nombre
 de la mesa para saber cuánto llevan listos sus platos. Las filas se agrupan por estación de
 preparación, con la espera más larga primero. Cuando hayas servido
 todos los platos listos de la mesa, toca **Recogido** en cualquier fila que lo ofrezca. Un toque
@@ -1557,25 +1554,20 @@ ocupada o libre.
 
 Toca una fila de **Aceptar traspaso** para revisar la solicitud. El tiempo junto al título
 indica cuánto lleva esperando. Busca la fila en la lista de tareas o encima de las mesas si usas
-**Mapa** en una pantalla estrecha.
+el mapa en una pantalla estrecha.
 
-Si atiendes varias salas, elige **Todas las zonas** en el menú de zonas. Cada sala muestra su
+Si atiendes varias salas, toca **Mesas** para abrir **Todas las zonas**. Cada sala muestra su
 tarea más urgente o cuántas mesas hay libres. Toca una sala para abrir el mapa o la lista.
 Para recuperar un pedido aparcado, tócalo en **Aparcados**, debajo de las zonas.
 
-En una pantalla estrecha, toca **Lista** en **Todas las zonas** para ver las cuentas abiertas
+Toca **Cuentas** para ver las cuentas abiertas
 por sala. Debajo, **Aparcados** muestra los pedidos sin enviar y **En preparación** los
 pedidos de mostrador enviados y pendientes de cobro. Toca una
-cuenta para abrirla o **Buscar cuenta** para buscar un ticket. Toca **Mapa** en **Todas las
-zonas** para volver a la lista de zonas.
+cuenta para abrirla o **Buscar cuenta** para buscar un ticket. Toca **Mesas** para volver a la lista de zonas.
 
-En una pantalla ancha, las tareas de la sala aparecen junto al mapa. En una pantalla estrecha,
-toca **Lista** o **Mapa** abajo. El dispositivo recuerda tu elección para cada sala. La primera
-vez verás el mapa si hay mesas en el plano. Si no las hay, verás la lista.
 Cuando el mapa muestre
 **Arrastra para ver más**, arrástralo para ver las demás.
-Toca el nombre de la zona abajo y busca la marca junto a tu zona actual. Toca
-otra zona para cambiar, o usa las flechas arriba y abajo y pulsa Enter. Abre **Más** (☰) para fichar.
+Abre **Más** (☰) para fichar.
 Elige **Buscar cuenta o ticket** para buscar ventas o **Traspasos entre departamentos** para revisar los traspasos. Elige
 **Iniciar descanso** debajo de tu nombre. Pulsa **Terminar descanso** encima de la barra inferior cuando
 vuelvas. Elige **Fichar salida**, revisa tu jornada y confirma para fichar la salida y cerrar sesión.
@@ -1606,7 +1598,7 @@ Para separar el grupo y devolver las mesas a su sitio, abre el grupo y
 elige **Volver a su sitio**. Si hay comida en camino a una mesa que volvería a quedar de
 reserva, esa mesa se queda donde está con su propio nombre. La comida sigue yendo a esa mesa,
 aunque otra mesa quede superpuesta en el plano al volver a su sitio. Busca la mesa de entrega
-por su nombre en **Lista**.
+por su nombre en la lista de tareas de la sala.
 
 Si la mesa indica **Por mover**, **Volver a su sitio** aplica la distribución pendiente igual
 que **Marcar movida**. Si hay comida en camino, ese cambio puede quedar pendiente.
@@ -1618,7 +1610,7 @@ indicada. Cierra el aviso y vuelve a arrastrar la mesa o a elegir **Unir mesas**
 
 ## Mover una entrega a otra mesa {#move-delivery}
 
-En **Mesas**, abre los detalles de la mesa de entrega o busca su fila de entrega en **Lista**. Elige
+En **Mesas**, abre los detalles de la mesa de entrega o busca su fila de entrega en la lista de tareas de la sala. Elige
 **Mover entrega**, selecciona el pedido y elige otra mesa de la misma zona. Comprueba el número de
 pedido y la mesa de destino y pulsa **Mover entrega**. Cocina recibe un aviso con la nueva mesa.
 
@@ -1725,7 +1717,7 @@ y elige el que usas. Si solo hay uno, se elige automáticamente. Al iniciar sesi
 enviar o terminar de cobrar un pedido de mostrador, se abre la carta para otro pedido.
 Elige **Mesas** si prefieres ver la lista del mostrador después de cada pedido.
 
-Elige el mostrador por su nombre en el selector de zonas de **Mesas**. También puedes guardar un
+Elige el mostrador por su nombre en **Mostradores**, en **Todas las zonas**. También puedes guardar un
 mostrador como la zona que **Abre primero**. En **Listos para entregar**, toca **Entregado** cuando
 el cliente recoja un pedido pagado. Para cobrar y entregar un pedido en un solo paso, toca
 **Cobrar** y cobra el importe total. Abre un pedido desde **En preparación** para ver todos sus

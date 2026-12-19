@@ -405,9 +405,9 @@ describe("till-floor-screen on the new map", () => {
     expect(el.shadowRoot!.querySelector("wt-floor-canvas")).toBeNull();
     expect(el.shadowRoot!.querySelector("wt-floor-map")).toBeNull();
     expect(el.shadowRoot!.querySelector('.grid [data-table="t1"]')).not.toBeNull();
-    await toggleFloorView(el);
-    expect(mapOf(el)).not.toBeNull();
-    expect(mapOf(el).tables).toEqual([]);
+    expect(el.shadowRoot!.querySelector("[data-view-toggle]")).toBeNull();
+    el.wideFloor = true;
+    await el.updateComplete;
     expect(el.shadowRoot!.querySelector('[data-tray-table="t1"]')).not.toBeNull();
   });
 

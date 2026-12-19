@@ -481,15 +481,14 @@ _Formerly the kitchen entries in the opening part of the old Track A (before A1)
   in the Parked list. At a counter you can pay now
   or send the order unpaid. The counter setting picks the main button. With a single
   counter or a saved counter choice, **This device** can open Menu at sign-in and after a counter
-  order. On phones, **List** on
-  **All zones** opens Bills. Opening a menu category shows its dishes together with
+  order. Tap **Tables** for **All zones** or **Bills** for open bills by room. **Menu** starts a new order. Opening a menu category shows its dishes together with
   shortcuts to nested sections. **Kitchen** on **All zones** opens collection lists and kitchen screens.
   **More** now holds Help and the selected room’s layout. Choose zones is under **More** → **This device**.
   On an order started without a place,
   Send offers a free table or, where available, a collection name. At a free pay-later table, unchanged dishes
   that can all go now send straight away. A held course or a changed price calls for a second
   Send. At a pay-first table, Seat keeps Pay and send and shows the same warnings.
-  Still to come are the shared bar, matching dishes across menus, adding to an open bill
+  Still to come are the order bar, matching dishes across menus, adding to an open bill
   and custom items before choosing a place.
   [Spec](superpowers/specs/2026-12-16-a2084-order-first-and-till-bar-design.md) and
   [implementation plan](superpowers/plans/2026-12-16-a2084-order-first.md).
