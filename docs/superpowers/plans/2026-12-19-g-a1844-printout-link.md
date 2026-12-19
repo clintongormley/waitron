@@ -14,12 +14,11 @@
 
 ## Current design
 
-- [Current drawings](../../../DESIGN.md#current-drawings) · [Printers §§1–2, p4](../specs/2026-12-01-printers-page-design.md#the-print-queue-p4),
-  1 Dec 2026. On phones use `printers-today-vs-rows.png` (right, 7 Dec, replaces p3
-  from 10 Dec). Keep main’s preview and [Round 3 dates](../specs/2026-12-02-one-of-each-ui-design.md#round-3--how-dates-and-times-read-a1801)
+- [Current drawings](../../../DESIGN.md#current-drawings) · [Printers §1, p4](../specs/2026-12-01-printers-page-design.md#the-print-queue-p4),
+  1 Dec 2026. Keep the phone queue on main. The 10 Dec change to p3 covers the printer list. Keep main’s preview and [Round 3 dates](../specs/2026-12-02-one-of-each-ui-design.md#round-3--how-dates-and-times-read-a1801)
   (2 Dec). No look changes.
 - [A1844 §§2, 4.2–4.4](../specs/2026-12-04-items-open-as-links-design.md) · 4 Dec 2026,
-  “all edit-items should be actual links”. Open **View printout** in another tab
+  §4.4 covers this menu action because it opens one saved item. Open **View printout** in another tab
   with the job over its queue. The original tab stays put.
 
 ## Pieces used
@@ -42,29 +41,37 @@ Expect a lost address, a button and no preview on arrival.
    and “steps through the sorted and filtered queue”. Check name, exact link, one push
    and read on click or Enter, arrow destinations, Back, Forward and menu focus.
    Keep date, skipped row, late answer, printer link and **See them** filter checks.
-   Add “A copied older link survives queue retry and closes in place”, “A saved filter
+   Add “Retry loads the linked page first and Close stays on that page”, “A saved filter
    hides the row but the link opens it” and “Missing, excluded and forbidden jobs leave
    a clean queue with the reason”. Check preview retry keeps the address and a late
-   answer after Back leaves the preview closed.
+   answer after Back leaves the preview closed. Check a moved job, invalid page,
+   queue access refusal and clearing both words on tab, printer or agent navigation.
 
 **Green**
 
 - In `navigation.ts` add `printout` and `page` to `dashboardPath.children.printers`.
   Build `/printers/view/queue/printout/<id>` with `encodePathSegment`. Append `/page/<n>`
   when the displayed `completedJobsPage` exceeds zero. In `screens/printers-screen.ts`
-  use `itemEditLink` with `menu-open`, the same label and test hook.
+  move the actions cell and `#viewJob` into `screens/print-queue-preview.ts`.
+  Keep Resend unchanged. Use `itemEditLink` with `menu-open`, the same label and test hook.
+  Aim for a net reduction in the screen. Run `scripts/product-file-size.test.ts`.
 - Extend `screens/print-queue-preview.ts` (screen cap 5,250). Use `DialogEntryHistory.writeStep`
-  to push once and replace on Previous/Next. Close or Escape goes Back after a click
+  to push once before reading and replace on Previous/Next. Close or Escape goes Back after a click
   and removes the suffix in place on direct entry. Back or switching tabs cancels
-  pending reads. Printer and agent links take precedence.
-- On arrival or Forward, wait for `#watchJobs` to load the requested page. Match by id
+  pending reads. Clear both words on tab change, printer open and agent open
+  or normalisation (`screens/print-agent-address.ts`). Printer and agent links win.
+- Start the first `#watchJobs` on the linked page, including on Forward. Accept decimal
+  digits with a safe integer offset (page × 100, `apps/server/src/print-jobs-routes.ts:73–83`,
+  `print-job-move.ts`). An invalid page opens page zero with a notice and no preview. Match by id
   before filtering. Keep search, filters and sort local. Capture `shownKeys()` once
   after render, or just the target if hidden. Preserve live refresh and late reply checks.
 - For absent rows or those `canViewPrintout` excludes (drawer, non-invoice A4), skip
-  the read. Localise “This printout is unavailable on this page” in `i18n/strings.ts`
+  the read. Localise “This printout is missing from this page. It may have moved to an older page.”
+  for missing rows and “This job has no viewable printout.” for excluded jobs in `i18n/strings.ts`
   and `i18n/strings/{printers,printers-gl}.ts`. For `print_job.not_found` or
-  `authorization.not_permitted` use `i18n/codes.ts`. All three leave one queue notice
-  and remove the suffix. Connection and internal failures keep the link and Try again
+  `authorization.not_permitted` use `i18n/codes.ts`. Route permanent preview errors to one queue notice instead of the page error.
+  Close through history for clicks and strip both words on direct entry. A refused queue
+  read keeps its own refusal, clears the suffix and skips the preview. Connection and internal failures keep the link and Try again
   on the failed queue or preview. Leave printing, resend, drawer, permissions, server
   and other screens alone.
 
@@ -72,10 +79,11 @@ Rerun to green with `screens/printers-screen.a11y.test.ts` for accessibility and
 `widgets/print-job-preview.test.ts` for paper and retry. Leave gestures and history to
 `packages/ui/src/{item-edit-link,app-links,dialog-entry-history}.test.ts`.
 Update A1844 in `docs/backlog.md` and `docs/backlog/dashboard.md`, keeping the rollout open,
-and `apps/server/src/guide/{en,es}/printers.md#print-queue`.
+and `apps/server/src/guide/{en,es,ca,ca-ES-valencia}/printers.md`. Explain there and in the PR
+that newer deliveries can move a finished job off the linked page. Never open a substitute.
 
 **PR pictures** · Inspect menu, preview and refusal in English and Spanish, light and dark,
-390 and 1440 px. List local paths in the PR. Keep pictures out of Git and Drive.
+390 and 1440 px. Show the local captures directly and name them in the PR. Keep pictures out of Git and Drive.
 Try Ctrl/Cmd-click, middle-click, right-click Open and Copy link, drag to a tab and phone hold.
 
 **Estimate** · Product +120–165/−30–45 lines. Tests +110–155/−0–10.
