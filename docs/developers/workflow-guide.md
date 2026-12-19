@@ -233,8 +233,11 @@ What still needs a person:
   `archiver-utils>glob` (PR #2348) and `minimatch@>=7 <11.0.8` (PR #2659), both raised by A1777:
   what was run for each is in those PRs' descriptions and in A1777's commit message.
 
-**Do not merge a PR automatically — wait for the user's approval.** Invoking `/land-branch` is that
-approval; nothing else is.
+**A campaign lane lands its own PR unless something in it needs the owner's review:** fiscal changes
+(invoices, the record chain or hashes, series, AEAT filing), changes added beyond the spec, or a PR the
+owner named (owner, 2026-12-19). Those, and any PR in another session, wait for the owner's approval:
+invoking `/land-branch`, or answering "Land it" to the watcher. The owner's words: "lanes can land their own PRs unless there is
+something which requires the owner's review, eg fiscal or unspec'ed changes that were added etc".
 
 **Merging requires resolved conversations** (`mergeStateStatus: BLOCKED` with green checks). Copilot
 is switched off here (2026-09-06): the second model on the diff is Codex (`gpt-6.1-sol`) in
