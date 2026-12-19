@@ -106,8 +106,6 @@ the 2026-09-30 folders design; what remains:
 - **`sections_owner_menu_fk` has no delete rule**, so deleting a menu that owns a section will be
   refused until one is chosen; nothing deletes a menu today. Media's triggers name `sections`, so a
   later rebuild of that table meets the trap `docs/developers/conventions-data.md` records.
-- **The Menus screen (#664).** If someone exactly undoes a move while it is saving, the move's
-  answer is shown over their change until the menu is next read.
 - **Removing a product's last placement (#670, #680).** The owner decided 2026-09-26 that this
   clears the menu price and variant settings without a warning.
 - **Publishing (#677).** The status and preview reads build every menu's frozen copy inside
