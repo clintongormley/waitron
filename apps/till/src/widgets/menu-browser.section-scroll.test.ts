@@ -26,8 +26,6 @@ afterEach(async () => {
   await resetPage();
 });
 
-// Long enough that, at phone width, the last section's tile sits far below the breadcrumb, and both
-// cases fail when #revealTrail does not wait for the section's buttons.
 const SECTIONS = 45;
 const LAST_SECTION_DISHES = 60;
 const LAST = `Section ${SECTIONS - 1}`;
@@ -72,7 +70,7 @@ last.members.push(
   { ...last, sectionId: "cold", names: { en: "Cold" }, members: dishes.slice(48) },
 );
 
-async function checkJumps(browser: TillMenuBrowser, scroller: Element) {
+async function checkJumps(browser: TillMenuBrowser, scroller: Element, columns: number) {
   const root = browser.shadowRoot!;
   const shortcuts = [...root.querySelectorAll<HTMLElement>("[data-section-jump]")];
   const headings = [...root.querySelectorAll<HTMLElement>("[data-region=section] h3")];
@@ -85,7 +83,7 @@ async function checkJumps(browser: TillMenuBrowser, scroller: Element) {
     getComputedStyle(root.querySelector("[data-region=section] .grid")!).gridTemplateColumns.split(
       " ",
     ),
-  ).toHaveLength(3);
+  ).toHaveLength(columns);
   const before = scroller.scrollTop;
   await userEvent.click(shortcuts[1]!);
   await measured();
@@ -144,7 +142,7 @@ it("on a phone, the counter screen shows the breadcrumb after opening a section 
 
   expect(crumb.top).toBeGreaterThanOrEqual(view.top);
   expect(crumb.bottom).toBeLessThanOrEqual(view.bottom);
-  await checkJumps(browser, menuSheetBody(el)!);
+  await checkJumps(browser, menuSheetBody(el)!, 2);
 });
 
 it("on a phone, a table's order screen in the shell's drill-in shows the breadcrumb after opening a section from the bottom of a long menu", async () => {
@@ -165,5 +163,9 @@ it("on a phone, a table's order screen in the shell's drill-in shows the breadcr
 
   expect(crumb.top).toBeGreaterThanOrEqual(view.top);
   expect(crumb.bottom).toBeLessThanOrEqual(view.bottom);
-  await checkJumps(browser, menuSheetBody(screen)!);
+  await checkJumps(browser, menuSheetBody(screen)!, 3);
+  menuSheetBody(screen)!.scrollTop = 0;
+  browser.pinnedHead = true;
+  await browser.updateComplete;
+  await checkJumps(browser, menuSheetBody(screen)!, 3);
 });

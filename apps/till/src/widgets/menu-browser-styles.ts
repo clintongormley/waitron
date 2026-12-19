@@ -1,5 +1,6 @@
 import { css } from "lit";
-import { visuallyHiddenStyles } from "@waitron/ui";
+import { menuSheetHeadingStyles } from "@waitron/ui/src/components/menu-sheet-styles.js";
+import { togglePillStyles, visuallyHiddenStyles } from "@waitron/ui";
 
 export const menuBrowserStyles = css`
   :host {
@@ -71,33 +72,25 @@ export const menuBrowserStyles = css`
     gap: var(--wt-space-2);
   }
 
-  .section-jumps {
-    display: flex;
-    gap: var(--wt-space-2);
+  ${togglePillStyles}
+  .section-jumps.toggle-pills {
+    flex-wrap: nowrap;
     overflow-x: auto;
   }
 
-  [data-section-jump] {
+  .section-jumps .toggle-pill {
     flex: none;
-    height: 36px;
-    box-sizing: border-box;
-    padding-inline: 14px;
-    background: var(--wt-color-surface);
-    color: var(--wt-color-text);
-    border: 1px solid var(--wt-color-border);
-    border-radius: var(--wt-radius-full);
-    font: inherit;
-    font-size: 14px;
-    font-weight: 600;
-    cursor: pointer;
+    min-height: calc(var(--wt-tap-min) - var(--wt-space-2));
+    font-size: var(--wt-font-size-md);
+    font-weight: var(--wt-font-weight-bold);
+    outline-offset: calc(-1 * var(--wt-focus-offset));
   }
 
   [data-region="section"] h3 {
-    margin: 6px 0 0;
-    color: var(--wt-color-text-muted);
-    font-size: 13px;
-    letter-spacing: 0.06em;
-    text-transform: uppercase;
+    ${menuSheetHeadingStyles}
+    padding: calc(var(--wt-space-3) / 2) 0 0;
+    font-size: calc((var(--wt-font-size-sm) + var(--wt-font-size-md)) / 2);
+    letter-spacing: calc(1.5 * var(--wt-letter-spacing-caps));
   }
 
   [data-region="results"] h2 {

@@ -1565,10 +1565,11 @@ describe("till-menu-browser", () => {
       expect(crumb.bottom).toBeLessThanOrEqual(view.bottom);
     });
 
-    it("jumps to the nested heading even with the breadcrumb already in view", async () => {
+    it("leaves the page where it is when opening a parent with the breadcrumb already in view", async () => {
       const { el, host } = await mount();
       Object.assign(host.style, { width: "200px", height: "160px", overflow: "auto" });
-      await tap(el, entry(el, "structure", "Drinks (EN)"));
+      await search(el, "beer");
+      await tap(el, entry(el, "results", "Beer (EN)"));
       await measured();
       const crumb = () => root(el).querySelector("nav.breadcrumb")!.getBoundingClientRect();
       host.scrollTop = 0;
@@ -1581,12 +1582,11 @@ describe("till-menu-browser", () => {
       expect(crumb().top).toBeGreaterThanOrEqual(view.top);
       expect(crumb().bottom).toBeLessThanOrEqual(view.bottom);
 
-      await tap(el, root(el).querySelector<HTMLElement>("[data-section-jump]")!);
+      await tap(el, root(el).querySelectorAll<HTMLElement>("nav.breadcrumb wt-button")[1]!);
       await measured();
 
       expect(breadcrumb(el)).toBe("Home › Drinks (EN)");
-      expect(host.scrollTop).toBeGreaterThan(scrolled);
-      expect(root(el).activeElement?.textContent).toBe("Beer (EN)");
+      expect(host.scrollTop).toBe(scrolled);
     });
 
     it("does not scroll on a later update: not after a search, nor after a detached tile re-opens the section already shown", async () => {

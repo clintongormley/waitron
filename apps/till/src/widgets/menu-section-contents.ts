@@ -42,7 +42,13 @@ export function sectionContents(
       const id = `menu-section-${links.length}`;
       const label = name(member);
       links.push(
-        html`<button type="button" data-section-jump aria-controls=${id} @click=${() => jump(id)}>
+        html`<button
+          type="button"
+          class="toggle-pill"
+          data-section-jump
+          aria-controls=${id}
+          @click=${() => jump(id)}
+        >
           ${label}
         </button>`,
       );
@@ -54,6 +60,7 @@ export function sectionContents(
   visit(members);
   flush();
   return html`<section data-region="section">
-    ${links.length ? html`<div class="section-jumps">${links}</div>` : nothing} ${content}
+    ${links.length ? html`<div class="section-jumps toggle-pills">${links}</div>` : nothing}
+    ${content}
   </section>`;
 }
