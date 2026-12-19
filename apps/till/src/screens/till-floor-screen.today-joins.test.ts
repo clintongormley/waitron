@@ -4,11 +4,12 @@ import type { FloorMapDrop, WtFloorMap } from "@waitron/ui";
 import { cleanupWidgets, mountWidget, floorRoomControls } from "../widgets/test-helpers.js";
 import type { TillFloorScreen } from "./till-floor-screen.js";
 import "./till-floor-screen.js";
+import { currentLocale, fill, setLocale, t } from "../i18n/t.js";
 import { codeMessage } from "../i18n/codes.js";
 import type { TillApi } from "../api/client.js";
 import type { FloorZone, TableParty, TableState, TableToday } from "../api/floor-api.js";
 import type { PartyDraftSnapshot } from "../api/drafts-api.js";
-import { nextFloorMoment } from "../state/floor-today.js";
+import { nextFloorMoment, tablesTitle } from "../state/floor-today.js";
 
 function zone(over: Partial<FloorZone> = {}): FloorZone {
   return {
@@ -521,6 +522,32 @@ describe("till-floor-screen: dragging on today's plan — joins and seating", ()
     expect(dialogs(el)).toEqual([]);
   });
 
+  it.each(["en", "es", "ca-ES", "ca-ES-valencia", "gl-ES"])(
+    "labels both tables in the Seat title in %s",
+    async (locale) => {
+      const original = currentLocale();
+      try {
+        setLocale(locale);
+        const label = (tableLabel: string) => fill(t("seat.assigned_table"), { tableLabel });
+        const el = await mount(
+          [planned("t12", 2, { joinId: "j" }), planned("t6", 4, { joinId: "j" }, label("6"))],
+          stubApi(),
+        );
+        el.canChangeToday = true;
+        send(mapOf(el), "wt-table-tap", { tableId: "t12" });
+        await el.updateComplete;
+        const dialog = el.shadowRoot!.querySelector("till-seat-dialog")!;
+        await dialog.updateComplete;
+        const table = tablesTitle([label("12"), label("6")]);
+        expect(dialog.shadowRoot!.querySelector("wt-top-bar")!.heading).toBe(
+          fill(t("seat.title"), { table }),
+        );
+      } finally {
+        setLocale(original);
+      }
+    },
+  );
+
   it("a free merge's seat dialog is headed with the merge's name", async () => {
     const api = stubApi();
     const el = await mount(
@@ -531,7 +558,9 @@ describe("till-floor-screen: dragging on today's plan — joins and seating", ()
     const map = mapOf(el);
     send(map, "wt-table-tap", { tableId: "t5" });
     await el.updateComplete;
-    expect(el.shadowRoot!.querySelector("till-seat-dialog")!.tableLabel).toBe("4 and 5");
+    expect(el.shadowRoot!.querySelector("till-seat-dialog")!.tableLabel).toBe(
+      "Table 4 and Table 5",
+    );
 
     send(el.shadowRoot!.querySelector("till-seat-dialog")!, "seat-cancel");
     await el.updateComplete;

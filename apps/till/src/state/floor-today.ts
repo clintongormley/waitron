@@ -173,8 +173,17 @@ export function normalGroupName(members: readonly TableState[]): string {
 }
 
 /** Its tables' shown names in number order, as one list: "1 and 3". */
-function namesInOrder(tables: readonly TableState[]): string {
-  return tablesTitle(tables.map(shownName).sort(inNumberOrder));
+function namesInOrder(tables: readonly TableState[], forSeat = false): string {
+  const names = tables.map(shownName).sort(inNumberOrder);
+  return tablesTitle(forSeat ? names.map(assignedTable) : names);
+}
+
+export function assignedTable(tableLabel: string) {
+  return /^\d+$/.test(tableLabel) ? fill(t("seat.assigned_table"), { tableLabel }) : tableLabel;
+}
+
+export function seatGroupName(members: readonly TableState[], group: TableState) {
+  return group.today?.joinName ?? namesInOrder(members, true);
 }
 
 /** The group's own name for today, else its tables as one list. */
@@ -275,7 +284,7 @@ export function dropAction(zoneTables: readonly TableState[], drop: FloorMapDrop
           kind: "seat",
           tableId: dragged.id,
           withTableIds: both.filter((table) => table !== dragged).map((table) => table.id),
-          heading,
+          heading: seatGroupName(both, surviving.members[0]!),
         }
       : { kind: "merge", tableId: moving.id, targetId: nearest.id, side, heading };
   }

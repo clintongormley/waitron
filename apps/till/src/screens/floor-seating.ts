@@ -2,7 +2,7 @@ import { html, nothing } from "lit";
 import type { TillApi } from "../api/client.js";
 import type { FloorZone, SeatBookings, TableState } from "../api/floor-api.js";
 import { seatingCapacity } from "../state/floor-map.js";
-import { groupName, shownName } from "../state/floor-today.js";
+import { seatGroupName, shownName } from "../state/floor-today.js";
 import type { SeatConfirmDetail } from "../widgets/seat-dialog.js";
 import "../widgets/seat-dialog.js";
 
@@ -16,7 +16,7 @@ export interface FloorSeating {
 }
 
 export function seatHeading(table: TableState, members: readonly TableState[] | null) {
-  const heading = members === null ? shownName(table) : groupName(members);
+  const heading = members === null ? shownName(table) : seatGroupName(members, table);
   return { heading };
 }
 

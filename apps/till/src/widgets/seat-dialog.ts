@@ -19,10 +19,7 @@ import { trackDialog } from "./track-dialog.js";
 import { firstReadNotice, firstReadNoticeStyles } from "./first-read-notice.js";
 import { watchFirstRead, type FirstReadView } from "../state/first-read.js";
 import { fill, t } from "../i18n/t.js";
-
-function assignedTable(tableLabel: string) {
-  return /^\d+$/.test(tableLabel) ? fill(t("seat.assigned_table"), { tableLabel }) : tableLabel;
-}
+import { assignedTable } from "../state/floor-today.js";
 
 export function bookingWarning(warning: SeatBookings["warnings"][number]) {
   const tableLabel = assignedTable(warning.tableLabel);

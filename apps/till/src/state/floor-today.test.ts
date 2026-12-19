@@ -275,7 +275,7 @@ describe("dropAction", () => {
       kind: "seat",
       tableId: "m1",
       withTableIds: ["m2", "l"],
-      heading: "1, 2 and 3",
+      heading: "Table 1, Table 2 and Table 3",
     });
   });
 
