@@ -1,14 +1,14 @@
 import { randomUUID } from "node:crypto";
-import { eq, sql } from "drizzle-orm";
+import { sql } from "drizzle-orm";
 import { expect } from "vitest";
-import { withTransaction, workingOrders } from "@waitron/db";
+import { filedInvoiceOf, filedInvoicesOf } from "@waitron/fiscal-verifactu/test/invoice-records.js";
+import { addDecimal, decimal, isZeroDecimal, subtractDecimal, type Decimal } from "@waitron/shared";
 import { readBillEditState } from "../bill-editing.js";
 import { advanceBills, type AdvanceVenue } from "./advance-bills.js";
 import { REASONS } from "./adjustment-venue.js";
 import { inTx, send, statusOf, type Answer } from "./bill-venue.js";
 import { CANCEL_REASON, cancelItemHttp, reasonIdOf } from "./cancel-line.js";
-import { createTable } from "./live-table.js";
-import { fireAll, openPartyTab } from "./serve-line.js";
+import { filedNow } from "./kept-cancelled-dish.js";
 import {
   billRevisionOf,
   dishesOf,
@@ -16,6 +16,15 @@ import {
   reopenInPlace,
   serve,
 } from "./split-after-print-fixture.js";
+
+const ZERO = decimal("0.00");
+
+/** `left` and `right`, gross by rate, added rate by rate. */
+function sumByRate(left: Map<string, Decimal>, right: Map<string, Decimal>): Map<string, Decimal> {
+  const sum = new Map(left);
+  for (const [rate, gross] of right) sum.set(rate, addDecimal(sum.get(rate) ?? ZERO, gross));
+  return sum;
+}
 
 /** The steps of takeaway bills whose dishes are cancelled after the bill was paid and reopened in
  * place, on the advance venue `current()` answers (Burger 16.50 at 10%, Bottle of wine 22.00 at
@@ -28,26 +37,6 @@ export function removedDishBills(current: () => AdvanceVenue) {
     expect(answer.status, `${step} ${JSON.stringify(answer.json)}`).toBe(200);
     return answer;
   };
-
-  /** A takeaway bill of the dishes, `quantity` of each, sent to the kitchen. */
-  function takeawayOf(...dishes: [name: string, quantity: string][]): Promise<string> {
-    return withTransaction(venue().db, async (tx) => {
-      const table = await createTable(tx, {
-        label: `X-${randomUUID().slice(0, 8)}`,
-        zoneId: venue().zoneId,
-      });
-      const { tabId } = await openPartyTab(tx, venue().cfg, {
-        tableId: table.id,
-        lines: dishes.map(([name, quantity]) => ({
-          menuItemId: current().offerFor(name),
-          quantity,
-        })),
-      });
-      await tx.update(workingOrders).set({ dining: "takeaway" }).where(eq(workingOrders.id, tabId));
-      await fireAll(tx, venue().cfg, tabId);
-      return tabId;
-    });
-  }
 
   /** The `index`th dish line named `name` on the bill, extras aside. */
   async function dish(billId: string, name: string, index = 0) {
@@ -118,26 +107,68 @@ export function removedDishBills(current: () => AdvanceVenue) {
     ok(await printBill(venue(), party!, billId, true), "print");
   }
 
-  /** How many sales the venue has filed: a mark for {@link filedSince}. */
-  const mark = () => venue().db.all<{ n: number }>(sql`select count(*) as n from sales`)[0]!.n;
+  /** What the venue has filed so far: a mark for {@link filedSince}. */
+  const mark = () => filedNow(venue());
 
-  /** Each sale filed after `from`, in order, as its change at each VAT rate, gross. */
-  function filedSince(from: number): [rate: string, gross: string][][] {
-    return venue()
-      .db.all<{ breakdown: string }>(
-        sql`select vat_breakdown as breakdown from sales order by rowid limit -1 offset ${from}`,
-      )
-      .map(({ breakdown }) =>
-        (JSON.parse(breakdown) as { rate: string; base: string; tax: string }[]).map(
-          ({ rate, base, tax }) => [rate, (Number(base) + Number(tax)).toFixed(2)],
-        ),
+  /**
+   * Each sale filed after `from`, in order, as the change its one filed record makes at each VAT
+   * rate, gross, once `@waitron/verifactu`'s `validate` finds no error in the record. A
+   * substitution (`TipoRectificativa` S) states what the invoice it corrects stands at now, so its
+   * change is that less what the invoice stood at, rates it leaves unchanged aside; a correction by
+   * differences states the change itself.
+   */
+  function filedSince(from: ReturnType<typeof filedNow>): [rate: string, gross: string][][] {
+    const db = venue().db;
+    /** What each invoice stands at, gross by rate, shared by the records correcting it; none when a
+     * record corrected several invoices at once. */
+    const invoiceOf = new Map<string, { standing?: Map<string, Decimal> }>();
+    const changes: [string, string][][] = [];
+    const sales = db.all<{ id: string }>(sql`select id from sales order by rowid`);
+    for (const [i, { id }] of sales.entries()) {
+      const record = filedInvoiceOf(db, id);
+      const stated = new Map(
+        record.breakdown.map((line) => [
+          line.rate!,
+          addDecimal(decimal(line.base), decimal(line.vat!)),
+        ]),
       );
+      const corrected =
+        record.corrects.length === 1 ? invoiceOf.get(record.corrects[0]!.number) : undefined;
+      const before = corrected?.standing;
+      for (const { number } of record.corrects.length > 1 ? record.corrects : [])
+        invoiceOf.set(number, {});
+      const invoice = corrected ?? {};
+      invoice.standing =
+        record.corrects.length > 1
+          ? undefined
+          : record.correctionKind === "I"
+            ? before && sumByRate(before, stated)
+            : stated;
+      invoiceOf.set(record.number, invoice);
+      if (i < from.sales) continue;
+      expect(filedInvoicesOf(db, id, new Date()).map(({ errors }) => errors)).toEqual([[]]);
+      if (record.correctionKind !== "S") {
+        changes.push([...stated]);
+        continue;
+      }
+      if (before === undefined)
+        throw new Error(`what ${record.number} corrects stood at is unread`);
+      const rates = [...new Set([...before.keys(), ...stated.keys()])].sort(
+        (a, b) => Number(a) - Number(b),
+      );
+      changes.push(
+        rates.flatMap((rate): [string, string][] => {
+          const change = subtractDecimal(stated.get(rate) ?? ZERO, before.get(rate) ?? ZERO);
+          return isZeroDecimal(change) ? [] : [[rate, change]];
+        }),
+      );
+    }
+    return changes;
   }
 
   return {
     ...bills,
     ok,
-    takeawayOf,
     dish,
     adjust,
     cancel,

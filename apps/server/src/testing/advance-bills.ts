@@ -96,23 +96,27 @@ export async function provisionAdvanceVenue(db: Database): Promise<AdvanceVenue>
 }
 
 /** The steps of a bill with advances, on the venue `current()` answers once set up. */
+/** A dish by name, or by name and quantity. */
+type Ordered = string | readonly [name: string, quantity: string];
+
 export function advanceBills(current: () => AdvanceVenue) {
   const venue = () => current().venue;
 
   /** The administrator's PIN, given where a step needs their permission. */
   const adminOverride = () => ({ personId: venue().adminId, pin: "1234" });
 
-  /** A party at a fresh table whose bill carries one line per named dish, its dishes sent. */
-  function seated(...names: string[]): Promise<string> {
+  /** A party at a fresh table whose bill carries one line per named dish, one of each unless a
+   * dish is given as its name and quantity, its dishes sent. */
+  function seated(...names: Ordered[]): Promise<string> {
     return seatedFor("eat_in", names);
   }
 
   /** {@link seated}, the bill taken away: each dish files at its product's takeaway rate. */
-  function seatedTakeaway(...names: string[]): Promise<string> {
+  function seatedTakeaway(...names: Ordered[]): Promise<string> {
     return seatedFor("takeaway", names);
   }
 
-  function seatedFor(dining: Dining, names: string[]): Promise<string> {
+  function seatedFor(dining: Dining, names: Ordered[]): Promise<string> {
     return withTransaction(venue().db, async (tx) => {
       const table = await createTable(tx, {
         label: `R-${randomUUID().slice(0, 8)}`,
@@ -120,7 +124,10 @@ export function advanceBills(current: () => AdvanceVenue) {
       });
       const { tabId } = await openPartyTab(tx, venue().cfg, {
         tableId: table.id,
-        lines: names.map((name) => ({ menuItemId: current().offerFor(name), quantity: "1" })),
+        lines: names.map((dish) => {
+          const [name, quantity] = typeof dish === "string" ? [dish, "1"] : dish;
+          return { menuItemId: current().offerFor(name), quantity };
+        }),
       });
       if (dining !== "eat_in") {
         await tx.update(workingOrders).set({ dining }).where(eq(workingOrders.id, tabId));

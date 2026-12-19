@@ -38,7 +38,7 @@ it.each([
 ] as const)(
   "Reopen bill after a dish with %s was taken off does not charge it again",
   async (_, owed, ask, onBurger) => {
-    const billId = await B.takeawayOf(["Burger", "1"], ["Bottle of wine", "1"]);
+    const billId = await B.seatedTakeaway(["Burger", "1"], ["Bottle of wine", "1"]);
     if (ask !== null)
       await B.adjust(billId, onBurger ? (await B.dish(billId, "Burger")).id : null, ask);
     await B.servedAndPrinted(billId);
@@ -85,7 +85,7 @@ it.each([
   ["the burger given free", { action: "comp" }],
   ["10% off the burger", { action: "discount_percent", percentBp: 1000 }],
 ] as const)("Reopen bill holds nothing again for %s once it was taken off", async (_, ask) => {
-  const billId = await B.takeawayOf(["Burger", "1"], ["Bottle of wine", "1"]);
+  const billId = await B.seatedTakeaway(["Burger", "1"], ["Bottle of wine", "1"]);
   await B.adjust(billId, (await B.dish(billId, "Burger")).id, ask);
   await B.servedAndPrinted(billId);
   await B.reopen(billId);
@@ -97,7 +97,7 @@ it.each([
 it.each([0, 1])(
   "Reopen bill holds a tenth off a till row of two burgers again on the portion left once portion %i was taken off",
   async (removed) => {
-    const billId = await B.takeawayOf(["Burger", "2"], ["Bottle of wine", "1"]);
+    const billId = await B.seatedTakeaway(["Burger", "2"], ["Bottle of wine", "1"]);
     const burgers = [await B.dish(billId, "Burger", 0), await B.dish(billId, "Burger", 1)];
     await B.adjust(billId, burgers[0]!.id, {
       action: "discount_percent",
