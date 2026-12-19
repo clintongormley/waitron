@@ -341,6 +341,10 @@ describe.each(["light", "dark"] as const)("till-menu-browser a11y (%s theme)", (
     const { el, host } = await mount(theme);
     button(el, "Drinks (EN)").click();
     await el.updateComplete;
+    expect(el.shadowRoot!.querySelector("[data-section-jump]")!.textContent?.trim()).toBe(
+      "Beer (EN)",
+    );
+    await search(el, "beer");
     button(el, "Beer (EN)").click();
     await el.updateComplete;
     expect(el.shadowRoot!.querySelector("nav.breadcrumb [aria-current]")!.textContent).toBe(

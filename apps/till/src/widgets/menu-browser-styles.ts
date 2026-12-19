@@ -1,5 +1,6 @@
 import { css } from "lit";
-import { visuallyHiddenStyles } from "@waitron/ui";
+import { menuSheetHeadingStyles } from "@waitron/ui/src/components/menu-sheet-styles.js";
+import { togglePillStyles, visuallyHiddenStyles } from "@waitron/ui";
 
 export const menuBrowserStyles = css`
   :host {
@@ -69,6 +70,27 @@ export const menuBrowserStyles = css`
     display: grid;
     grid-template-columns: minmax(0, 1fr);
     gap: var(--wt-space-2);
+  }
+
+  ${togglePillStyles}
+  .section-jumps.toggle-pills {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+  }
+
+  .section-jumps .toggle-pill {
+    flex: none;
+    min-height: calc(var(--wt-tap-min) - var(--wt-space-2));
+    font-size: var(--wt-font-size-md);
+    font-weight: var(--wt-font-weight-bold);
+    outline-offset: calc(-1 * var(--wt-focus-offset));
+  }
+
+  [data-region="section"] h3 {
+    ${menuSheetHeadingStyles}
+    padding: calc(var(--wt-space-3) / 2) 0 0;
+    font-size: calc((var(--wt-font-size-sm) + var(--wt-font-size-md)) / 2);
+    letter-spacing: calc(1.5 * var(--wt-letter-spacing-caps));
   }
 
   [data-region="results"] h2 {

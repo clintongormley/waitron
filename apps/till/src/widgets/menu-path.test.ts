@@ -68,16 +68,14 @@ async function opened(width = 390, lang = "en-GB") {
     products: [croquettes],
     store: new WorkingOrderStore(),
   });
-  const names = lang.startsWith("es")
-    ? ["Entrantes", "Entrantes calientes"]
-    : ["Starters", "Cooked starters"];
-  for (const name of names) {
-    const tile = [...el.shadowRoot!.querySelectorAll<HTMLElement>("wt-button[data-kind]")].find(
-      (button) => button.querySelector(".name")?.textContent?.trim() === name,
-    )!;
-    tile.click();
-    await el.updateComplete;
-  }
+  const name = lang.startsWith("es") ? "Entrantes calientes" : "Cooked starters";
+  await page.getByRole("searchbox").fill(name);
+  await el.updateComplete;
+  const tile = [...el.shadowRoot!.querySelectorAll<HTMLElement>("wt-button[data-kind]")].find(
+    (button) => button.querySelector(".name")?.textContent?.trim() === name,
+  )!;
+  tile.click();
+  await el.updateComplete;
   const nav = el.shadowRoot!.querySelector<HTMLElement>("nav.breadcrumb")!;
   const steps = [...nav.querySelectorAll<HTMLElement>("wt-button")];
   await Promise.all(

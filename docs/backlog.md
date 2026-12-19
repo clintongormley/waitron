@@ -479,7 +479,7 @@ _Formerly the kitchen entries in the opening part of the old Track A (before A1)
   orders. All zones and Counter list the latest parks first with the staff name and elapsed time.
   Counter baskets now park on leaving for the floor or signing out. At a counter you can pay now
   or send the order unpaid. The counter setting picks the main button. On phones, **List** on
-  **All zones** opens Bills. The new bar and
+  **All zones** opens Bills. Opening a menu category shows its dishes together with shortcuts to nested sections. The new bar and
   ordering before choosing a destination remain.
   [Spec](superpowers/specs/2026-12-16-a2084-order-first-and-till-bar-design.md) and
   [implementation plan](superpowers/plans/2026-12-16-a2084-order-first.md).

@@ -977,8 +977,9 @@ Escribe el nombre de un plato en **Buscar en la carta** para encontrarlo en la c
 en las demás cartas disponibles ahora. Si ningún producto coincide, cambia la búsqueda o bórrala
 para volver a donde estabas.
 
-Toca una sección para abrirla. Encima de sus platos, la ruta muestra dónde estás: toca la casa para
-volver al principio de la carta, o el nombre de una sección para volver a ella.
+Abre una sección para ver todos sus platos en una página. Toca un nombre bajo la ruta
+para ir a esa subsección. Desliza los nombres hacia los lados para ver más. Toca la casa
+en la ruta para volver al principio de la carta o el nombre de una sección para volver a ella.
 
 Un número en la esquina de un plato indica cuántos hay de él entre tus platos nuevos en una mesa, o
 en la cesta en el **Mostrador**.

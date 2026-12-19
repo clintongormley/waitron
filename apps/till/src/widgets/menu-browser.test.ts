@@ -1518,7 +1518,7 @@ describe("till-menu-browser", () => {
       });
       expect(names(entries(el, "structure"))).toEqual(["Agua", "Drinks (EN)"]);
       await tap(el, entry(el, "structure", "Drinks (EN)"));
-      expect(names(entries(el, "section"))).toEqual(["Cola", "Lemonade", "Beer (EN)"]);
+      expect(names(entries(el, "section"))).toEqual(["Cola", "Lemonade", "Caña"]);
     });
 
     it("opens a section tile's section, with a breadcrumb back home", async () => {
@@ -1526,9 +1526,10 @@ describe("till-menu-browser", () => {
       await tap(el, entry(el, "shortcuts", "Drinks (EN)"));
       expect(regions(el)).toEqual(["search", "section"]);
       expect(breadcrumb(el)).toBe("Home › Drinks (EN)");
-      expect(names(entries(el, "section"))).toEqual(["Cola", "Lemonade", "Beer (EN)"]);
+      expect(names(entries(el, "section"))).toEqual(["Cola", "Lemonade", "Caña"]);
 
-      await tap(el, entry(el, "section", "Beer (EN)"));
+      await search(el, "beer");
+      await tap(el, entry(el, "results", "Beer (EN)"));
       expect(breadcrumb(el)).toBe("Home › Drinks (EN) › Beer (EN)");
       expect(names(entries(el, "section"))).toEqual(["Caña"]);
 
@@ -1564,10 +1565,11 @@ describe("till-menu-browser", () => {
       expect(crumb.bottom).toBeLessThanOrEqual(view.bottom);
     });
 
-    it("leaves the page where it is when a section opens with its breadcrumb already in view", async () => {
+    it("leaves the page where it is when opening a parent with the breadcrumb already in view", async () => {
       const { el, host } = await mount();
       Object.assign(host.style, { width: "200px", height: "160px", overflow: "auto" });
-      await tap(el, entry(el, "structure", "Drinks (EN)"));
+      await search(el, "beer");
+      await tap(el, entry(el, "results", "Beer (EN)"));
       await measured();
       const crumb = () => root(el).querySelector("nav.breadcrumb")!.getBoundingClientRect();
       host.scrollTop = 0;
@@ -1580,10 +1582,10 @@ describe("till-menu-browser", () => {
       expect(crumb().top).toBeGreaterThanOrEqual(view.top);
       expect(crumb().bottom).toBeLessThanOrEqual(view.bottom);
 
-      await tap(el, entry(el, "section", "Beer (EN)"));
+      await tap(el, root(el).querySelectorAll<HTMLElement>("nav.breadcrumb wt-button")[1]!);
       await measured();
 
-      expect(breadcrumb(el)).toBe("Home › Drinks (EN) › Beer (EN)");
+      expect(breadcrumb(el)).toBe("Home › Drinks (EN)");
       expect(host.scrollTop).toBe(scrolled);
     });
 
@@ -2878,8 +2880,9 @@ describe("till-menu-browser", () => {
       expect(root(el).querySelectorAll('[data-region="shortcuts"] .grid > *')).toHaveLength(6);
       expect(names(entries(el, "structure"))).not.toContain("Empty (EN)");
       await tap(el, entry(el, "structure", "Drinks (EN)"));
-      expect(names(entries(el, "section"))).toEqual(["Lemonade", "Beer (EN)"]);
-      await tap(el, entry(el, "section", "Beer (EN)"));
+      expect(names(entries(el, "section"))).toEqual(["Lemonade", "Caña"]);
+      await search(el, "beer");
+      await tap(el, entry(el, "results", "Beer (EN)"));
       expect(names(entries(el, "section"))).toEqual(["Caña"]);
       await search(el, "col");
       expect(entries(el, "results")).toEqual([]);
@@ -3236,14 +3239,9 @@ describe("till-menu-browser", () => {
         }),
       });
       await tap(el, entry(el, "structure", "Comida (ES)"));
-      expect(names(entries(el, "section"))).toEqual([
-        "Jamón",
-        "Cola",
-        "Lemonade",
-        "Beer (EN)",
-        "Vino",
-      ]);
-      await tap(el, entry(el, "section", "Beer (EN)"));
+      expect(names(entries(el, "section"))).toEqual(["Jamón", "Cola", "Lemonade", "Caña", "Vino"]);
+      await search(el, "beer");
+      await tap(el, entry(el, "results", "Beer (EN)"));
       expect(breadcrumb(el)).toBe("Home › Comida (ES) › Beer (EN)");
       expect(names(entries(el, "section"))).toEqual(["Caña"]);
       await tap(el, [...root(el).querySelectorAll<HTMLElement>("nav.breadcrumb wt-button")][1]!);
@@ -3259,9 +3257,10 @@ describe("till-menu-browser", () => {
       });
       await tap(el, entry(el, "shortcuts", "Drinks (EN)"));
       expect(breadcrumb(el)).toBe("Home › Drinks (EN)");
-      expect(names(entries(el, "section"))).toEqual(["Cola", "Lemonade", "Beer (EN)"]);
-      await tap(el, entry(el, "section", "Beer (EN)"));
-      expect(breadcrumb(el)).toBe("Home › Drinks (EN) › Beer (EN)");
+      expect(names(entries(el, "section"))).toEqual(["Cola", "Lemonade", "Caña"]);
+      await tap(el, root(el).querySelector<HTMLElement>("[data-section-jump]")!);
+      expect(root(el).activeElement?.textContent).toBe("Beer (EN)");
+      expect(breadcrumb(el)).toBe("Home › Drinks (EN)");
     });
 
     it("never paints a folder in its override colour", async () => {
@@ -3295,11 +3294,17 @@ describe("till-menu-browser", () => {
       expect(names(entries(el, "structure"))).toEqual(["Bar (EN)", "Comida (ES)"]);
       await tap(el, entry(el, "structure", "Bar (EN)"));
       expect(breadcrumb(el)).toBe("Home › Bar (EN)");
-      expect(names(entries(el, "section"))).toEqual(["Cola", "Lemonade", "Beer (EN)"]);
+      expect(names(entries(el, "section"))).toEqual(["Cola", "Lemonade", "Caña"]);
       await tap(el, root(el).querySelector<HTMLElement>("nav.breadcrumb wt-button")!);
       await tap(el, entry(el, "structure", "Comida (ES)"));
-      expect(names(entries(el, "section"))).toEqual(["Jamón", "Drinks (EN)"]);
-      await tap(el, entry(el, "section", "Drinks (EN)"));
+      expect(names(entries(el, "section"))).toEqual(["Jamón", "Cola", "Lemonade", "Caña"]);
+      expect(
+        [...root(el).querySelectorAll("[data-section-jump]")].map((link) =>
+          link.textContent?.trim(),
+        ),
+      ).toEqual(["Drinks (EN)", "Beer (EN)"]);
+      await search(el, "drinks");
+      await tap(el, entry(el, "results", "Drinks (EN)"));
       expect(breadcrumb(el)).toBe("Home › Comida (ES) › Drinks (EN)");
 
       const shownDirectly = await mount({ menu: twice(directly(bar)) });
@@ -3310,13 +3315,22 @@ describe("till-menu-browser", () => {
         "Comida (ES)",
       ]);
       await tap(shownDirectly.el, entry(shownDirectly.el, "structure", "Comida (ES)"));
-      expect(names(entries(shownDirectly.el, "section"))).toEqual(["Jamón", "Drinks (EN)"]);
+      expect(names(entries(shownDirectly.el, "section"))).toEqual([
+        "Jamón",
+        "Cola",
+        "Lemonade",
+        "Caña",
+      ]);
+      expect(root(shownDirectly.el).querySelector("[data-section-jump]")!.textContent?.trim()).toBe(
+        "Drinks (EN)",
+      );
     });
 
     it("keeps an open folder open when a new menu shows it directly", async () => {
       const { el } = await mount({ menu: twice(bar) });
       await tap(el, entry(el, "structure", "Comida (ES)"));
-      await tap(el, entry(el, "section", "Drinks (EN)"));
+      await search(el, "drinks");
+      await tap(el, entry(el, "results", "Drinks (EN)"));
       el.menu = lunch({
         structure: {
           members: [
@@ -3350,7 +3364,10 @@ describe("till-menu-browser", () => {
         expect(names(entries(el, "structure"))).toEqual(["First bar", "Second bar"]);
         await tap(el, entry(el, "structure", "Second bar"));
         expect(breadcrumb(el)).toBe("Home › Second bar");
-        await tap(el, entry(el, "section", "Beer (EN)"));
+        await search(el, "beer");
+        const copies = entries(el, "results");
+        expect(names(copies)).toEqual(["Beer (EN)", "Beer (EN)"]);
+        await tap(el, copies[1]!);
         expect(breadcrumb(el)).toBe("Home › Second bar › Beer (EN)");
         await tap(el, [...root(el).querySelectorAll<HTMLElement>("nav.breadcrumb wt-button")][1]!);
         expect(breadcrumb(el)).toBe("Home › Second bar");
@@ -3393,7 +3410,12 @@ describe("till-menu-browser", () => {
       const shortcut = [sectionTile("sec-drinks")];
       const { el } = await mount({ menu: twice(renamedBar, shortcut) });
       await tap(el, entry(el, "structure", "Comida (ES)"));
-      expect(names(entries(el, "section"))).toEqual(["Jamón", "Drinks (EN)"]);
+      expect(names(entries(el, "section"))).toEqual(["Jamón", "Cola", "Lemonade", "Caña"]);
+      expect(
+        [...root(el).querySelectorAll("[data-section-jump]")].map((link) =>
+          link.textContent?.trim(),
+        ),
+      ).toEqual(["Drinks (EN)", "Beer (EN)"]);
       await tap(el, root(el).querySelector<HTMLElement>("nav.breadcrumb wt-button")!);
       expect(names(entries(el, "shortcuts"))).toEqual(["Bar (EN)"]);
       const tile = entry(el, "shortcuts", "Bar (EN)");
@@ -3450,7 +3472,8 @@ describe("till-menu-browser", () => {
     it("names the missing section when the open section's parent no longer holds it", async () => {
       const { el } = await mount();
       await tap(el, entry(el, "structure", "Drinks (EN)"));
-      await tap(el, entry(el, "section", "Beer (EN)"));
+      await search(el, "beer");
+      await tap(el, entry(el, "results", "Beer (EN)"));
       el.menu = lunch({
         structure: {
           members: [
@@ -3467,7 +3490,8 @@ describe("till-menu-browser", () => {
     it("names the missing section when an ancestor in the breadcrumb is gone, though the section is still elsewhere", async () => {
       const { el } = await mount();
       await tap(el, entry(el, "structure", "Drinks (EN)"));
-      await tap(el, entry(el, "section", "Beer (EN)"));
+      await search(el, "beer");
+      await tap(el, entry(el, "results", "Beer (EN)"));
       el.menu = lunch({ structure: { members: [food, beer] } });
       await el.updateComplete;
       expect(notice(el)).toBe("This menu section is no longer available.");
@@ -3486,7 +3510,8 @@ describe("till-menu-browser", () => {
     it("stays where it is, with no notice, when a new menu still holds the open section", async () => {
       const { el } = await mount();
       await tap(el, entry(el, "structure", "Drinks (EN)"));
-      await tap(el, entry(el, "section", "Beer (EN)"));
+      await search(el, "beer");
+      await tap(el, entry(el, "results", "Beer (EN)"));
       el.menu = lunch({ versionId: "v2", structure: { members: [drinks] } });
       await el.updateComplete;
       expect(notice(el)).toBeNull();
