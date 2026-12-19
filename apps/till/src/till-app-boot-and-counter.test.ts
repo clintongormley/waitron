@@ -893,6 +893,34 @@ describe("till-app session activity", () => {
         expect(getDevicePassBoard).toHaveBeenCalledTimes(2);
       });
 
+      it("ignores an older refusal and still refreshes setup on a notice", async () => {
+        const { tick, getDeviceIdentity } = await start([]);
+        const late = deferred<unknown>();
+        getDeviceIdentity.mockReturnValueOnce(late.promise);
+        await tick(6000);
+        late.reject({ code: "device.unauthorized" });
+        await tick(8999);
+        expect(api.getTill).toHaveBeenCalledTimes(1);
+        await tick(1);
+        expect(api.getTill).toHaveBeenCalledTimes(2);
+      });
+
+      it("expires only the stalled profile read after five seconds", async () => {
+        const { tick, getDeviceIdentity } = await start([kitchenScreen("pass")]);
+        const limit = new AbortController();
+        const timeout = vi.spyOn(AbortSignal, "timeout").mockReturnValueOnce(limit.signal);
+        onTestFinished(() => void timeout.mockRestore());
+        getDeviceIdentity.mockReturnValue(deferred<unknown>().promise);
+        await tick(6000);
+        const first = getDeviceIdentity.mock.calls[1]![0].signal;
+        const second = getDeviceIdentity.mock.calls[2]![0].signal;
+        expect(first.aborted).toBe(false);
+        limit.abort();
+        expect(first.aborted).toBe(true);
+        expect(second.aborted).toBe(false);
+        expect(timeout).toHaveBeenNthCalledWith(1, 5000);
+      });
+
       it("keeps the normal station refresh and aborts the profile check on disconnect", async () => {
         const { el, tick, getDeviceIdentity, getDeviceStationScreen } = await start([
           kitchenScreen("station"),
@@ -935,9 +963,11 @@ describe("till-app session activity", () => {
           if (revoked) first.reject(refusal);
           else first.resolve(changed);
           await flush(el);
+          const boots = vi.mocked(api.getTill).mock.calls.length;
           if (revoked) second.reject(refusal);
           else second.resolve(changed);
           await flush(el);
+          expect(api.getTill).toHaveBeenCalledTimes(boots);
           expect(getDeviceIdentity).toHaveBeenCalledTimes(5);
           expect(
             el.shadowRoot!.querySelector(revoked ? "till-enrol-screen" : ".kitchen-screen-message"),

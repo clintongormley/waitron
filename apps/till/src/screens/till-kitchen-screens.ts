@@ -89,7 +89,7 @@ export class TillKitchenScreens {
   }
 
   async #check() {
-    const { signal } = this.#checks!;
+    const signal = AbortSignal.any([this.#checks!.signal, AbortSignal.timeout(5000)]);
     const request = ++this.#request;
     let identity: DeviceIdentity;
     try {
