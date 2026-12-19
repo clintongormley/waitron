@@ -399,7 +399,7 @@ _Formerly A2 and B1._ Detail: [backlog/setup.md](backlog/setup.md).
 
 - **Sales classification and the menus plan — what they left open.** `Product.categoryId` and
   `primaryCategoryId` always hold the same value.
-  Include demo and readiness sales when finishing classification.
+  Include the fiscal readiness test sale when finishing classification.
   [Detail](backlog/menu.md#sales-classification-and-the-menus-plan--what-they-left-open)
 
 - **Category authoring serialises across the whole database, and nobody has measured what that

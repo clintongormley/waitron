@@ -96,8 +96,8 @@ the 2026-09-30 folders design; what remains:
 - **Classification.** `Product.categoryId` and `primaryCategoryId` always hold the same value. A
   line's classification is recorded when it is added (M7v), so `sale_classification.invalid`
   refuses adding a line; whether the till's message for that refusal on the add paths is right is
-  not checked. `apps/server/src/fiscal-readiness-runner.ts` files sales without the issuance pass,
-  so its lines carry no product id, classification or gross.
+  not checked. `packages/provisioning/src/fiscal-readiness-runner.ts` records its one test sale
+  without the issuance pass, so that line carries no product id, classification or gross.
 - **The category sales report (#738).** `wt-button` disables only its inner `<button>`, so a
   scripted click on the host still reaches a click handler; the Sales screen's print handler checks
   for itself, other screens relying on `?disabled` alone have not been checked. The owner's
