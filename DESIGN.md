@@ -401,7 +401,8 @@ be found is solid teal from the start.
 - **Unavailable:** for a button that cannot be used yet, where the person needs to know why. It is
   painted as Disabled for its variant but still takes a tap, which starts nothing and says why on
   the refusal line above the foot buttons. The main-action rule picks the variant: while a table's
-  bill has unsent dishes Send is the main action, so Pay, Pay the rest and, on a wide till, a new
+  bill has unsent dishes, or a sent Counter order has dishes added and not sent (A1988-2 5b, #6457),
+  Send is the main action, so Pay, Pay the rest and, on a wide till, a new
   bill's Cash and Card are secondary and fade to half; a window's own main action stays primary and
   shows its pale colour. Pay greyed while dishes are unsent: owner, 9 Dec 2026 (A1984 spec §2,
   boards `b1` frame 2 and `b6` frame 13).
@@ -1954,7 +1955,13 @@ these approvals are in [design-decisions.md](docs/developers/design-decisions.md
   - **The list** (`c1`): the counter opens on Ready to hand over, Preparing and Parked, each headed
     by its name and count; three columns side by side on a till, where an empty one keeps its
     heading and stays blank; stacked on a phone, where an empty one is not shown. A row is the
-    number and name, then muted dishes and minutes. A parked row never shows a name somebody typed
+    number and name, then muted dishes and minutes. In Preparing, on a counter that takes payment
+    afterwards, an order holding dishes added since it was sent says `not sent` («sin enviar») after
+    `not paid` and before the minutes, in the same muted words and `·` separators:
+    `Paella, Cava × 2 · not paid · not sent · 3 min`; like `not paid` it moves whole to a second
+    line when the line is full. When the dishes are shortened, a dish that does not fit is left out
+    whole, so a space can stay between the `…` and `· not paid` (the watcher, 19 Dec 2026 20:30;
+    spec §4.2, owner, 9 Dec 2026; A1988-2 5b, #6457). A parked row never shows a name somebody typed
     (owner, 13 Dec 2026, A2043): it is the number, then the table its bill came from, if any
     (`No. 41 · Terrace 4`; the watcher, 15 Dec 2026 16:28). Once a parked bill has a payment, a
     smaller muted line under its total says what is left, `€3.90 to pay`, or what was paid over,
@@ -2010,7 +2017,13 @@ these approvals are in [design-decisions.md](docs/developers/design-decisions.md
     under Parked: no question about leaving and no name asked (owner, 13 Dec 2026, A2043, replacing
     `c2` frames 3 and 4 and `c6` frame 11's Park). An edited unsent bill with a payment is saved the
     same way, its payments untouched (the watcher, 15 Dec 2026 15:35). A question the save itself
-    needs, such as a closed kitchen, is still asked. A refused save stays on the order, dishes
+    needs, such as a closed kitchen, is still asked. On a sent order opened again from Preparing, ⌂ and Back keep
+    dishes added since on the order, not sent and not parked. While they wait, Pay stays beside
+    Send in the Unavailable state (secondary, faded to half); a tap says "This bill cannot be paid
+    while it has unsent dishes." («Esta cuenta no se puede cobrar mientras tenga platos sin
+    enviar.») on the red line. Send n is the main button, at the right, 1.3 times as wide as Pay,
+    both 52 px tall and 8 px apart, sized as on a new order; at 390 px Pay's amount goes under the
+    word (spec §4.2; A1984 §2; the watcher, 19 Dec 2026 20:30; A1988-2 5b, #6457). A refused save stays on the order, dishes
     intact. ⋮ is the bill menu's sheet with the rows Full invoice, Name this order, Kitchen
     note, Discount the bill, Move to a table, then Discard in red, last (A1972's payment left for
     later joins it, under the word A1972 settles); the discount words are the table's, never "Comp".
