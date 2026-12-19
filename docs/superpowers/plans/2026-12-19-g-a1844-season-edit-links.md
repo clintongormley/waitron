@@ -1,0 +1,78 @@
+# A1844 · Open a saved season’s Edit window over Calendar
+
+## Reuse search
+
+At `6af7201179`, files below are in `packages/venue-service/src/dashboard/` unless qualified.
+
+- `rg -n 'season-edit|weekHref' apps/dashboard/src packages/venue-service/src/dashboard`
+  found the [week link](2026-12-19-g-a1844-season-week-links.md) in `season-chips.ts:170`.
+  Reuse its menu handling. Reserve `view/season` for Set hours.
+- `rg -n 'new ItemAddress|restoreRename|closeSavedPeriod' apps/dashboard/src packages/venue-service/src/dashboard`
+  found Floor plans’ Rename (`floor-plans-screen.ts:359`) and close after draft disposal
+  (`periods-list.ts:183`). Use both with Calendar’s URL controller. Leave the shell’s
+  `keepUnlisted` in place (`apps/dashboard/src/navigation.ts:209`).
+
+## Current design
+
+- [Current drawings](../../../DESIGN.md#current-drawings), owner, 29 Nov 2026 ·
+  [Seasons b1 menu and b2 dialog §§4.1–4.2](../specs/2026-11-29-seasons-and-periods-design.md).
+  [Calendar s3 §4.6](../specs/2026-11-29-calendar-redesign-design.md) extends Year to Month and Week.
+- [A1844 §§2, 4.2–4.4, 6](../specs/2026-12-04-items-open-as-links-design.md), owner, 4 Dec 2026,
+  approved in words. Keep the look, wording, order, dates and colours unchanged.
+
+## Pieces used
+
+- `packages/ui/src/{item-edit-link,app-links,item-address,list-refusal-actions}.ts` handle
+  clicks, history and notices. Keep `hours-view.ts`’s `formatMonthDay` and `season-tint.ts`.
+- `seasons-window.ts` keeps its draft, preview and validation. Reuse
+  `packages/ui/src/components/wt-{row-actions,banner,modal,input,colour-chooser,combobox,form-actions,button}.ts`.
+
+## One pull request
+
+**Red** · Write these tests and run the first two commands below. Expect a button,
+no address change and no dialog or notice on direct entry.
+
+1. `season-chips.test.ts` · “Edit leaves Ctrl-click native and opens once on Enter”.
+   Check one named anchor, native default, no `season-edit` on Ctrl-click and trigger focus.
+2. `opening-hours-screen.painter.test.ts:374` · “Edit pushes once and Save restores Year”.
+   Check one push to Spring’s link with `pushedPaths()`. Keep PUT, refresh and focus checks.
+   Add “A fresh Edit link closes to Month in Bar”. Remount Calendar at Spring’s `withBar()` link
+   `/opening-hours/view/month/department/d3/date/2026-12-14/month/2026-12/edit-season/spring`.
+   Check Spring over Month. Cancel replaces the address, removing only the Edit suffix.
+   “Missing and read-only links stay on Month” checks each notice, clean URL and no editor.
+3. `apps/dashboard/src/dashboard-app.search-modules.test.ts:534` · Extend “the real shell
+   protects the Calendar season draft”. **Keep editing** retains text and Edit address.
+   **Discard** on Back closes to Calendar. Check Forward reopens a clean editor.
+   Two Backs then reach Periods or the original `/opening-hours`. Sidebar discard goes straight to Periods.
+
+**Green** · In `season-chips.ts` give only **Edit name, colour and dates** an `editHref(id)`
+and `itemEditLink` with Lit content (no icon). Keep `season-edit`. Supply URLs in both
+chip fixtures, including `season-chips.a11y.test.ts`.
+
+In `opening-hours-paths.ts` add `edit-season` last in `openingHoursPathFields`. Use
+`encodePathSegment` and retain the Calendar view, filters, date, query and fragment.
+In `opening-hours-screen.ts` call `ItemAddress.open` only for saved edits, then
+`followUrl()`. Resolve the id in `season-dialog-template.ts` on accepted navigation
+and first successful read for Year (including `/opening-hours`), Month and Week.
+Keep drafts across refreshes. On Save or Cancel remove the dialog before
+`close` goes Back for a click or replaces a direct entry. Restore chip focus.
+For missing or read-only targets `clear` first, then show
+`season.not_found` or new `season.edit_not_allowed` via `#seasonRefusals`
+(`strings.ts`, English, Spanish and Galician, reason only).
+
+Run all three to green, including Week, drafts and the 1,750-line screen cap.
+
+```sh
+pnpm --filter @waitron/venue-service exec vitest run season-chips.test.ts season-chips.a11y.test.ts opening-hours-screen.painter.test.ts opening-hours-screen.week.test.ts seasons-window.unsaved.test.ts
+pnpm --filter @waitron/dashboard exec vitest run dashboard-app.search-modules.test.ts -t 'the real shell protects the Calendar season draft'
+pnpm exec vitest run scripts/product-file-size.test.ts scripts/staff-catalogues.test.ts
+```
+
+**Scope** · Leave Add, Delete, Set hours, viewer chips, day selection and other links alone.
+Update `apps/server/src/guide/{en,es}/opening-hours.md#seasons` and only Calendar’s A1844
+lines in `docs/{backlog,backlog/dashboard}.md`. Estimate 55–75 production lines added,
+12–20 removed, and 75–105 test lines added, 8–15 removed.
+
+**PR evidence** · Try Ctrl/Cmd-click, middle-click, right-click → Open in new tab and Copy link,
+drag and phone hold. Check the original tab stays put. Show local menu and dialog screenshots
+in English and Spanish, light and dark, at 390 and 1440 px. Keep them out of Git and Drive.
