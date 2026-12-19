@@ -8,7 +8,8 @@ import { sql, type SQL, type SQLWrapper } from "drizzle-orm";
  * `quantityBeforeVoid`, and a cancel that keeps the charge writes no event, so a free dish
  * cancelled with its charge kept is not removed although it looks the same in every other table.
  *
- * Matched by line id, never by bill: a moved dish keeps its line and its events.
+ * Matched by line id, never by bill: a moved dish keeps its line and its events. The kept-dish
+ * conditions repeat `keptCancelled` (`apps/server/src/kept-cancelled-dishes.ts`).
  */
 export function removedLine(lineId: SQLWrapper): SQL {
   return sql`exists (select 1

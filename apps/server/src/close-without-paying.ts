@@ -142,7 +142,8 @@ export interface ComingOffReceipt {
 /**
  * Whether the receipt files amounts its lines were not charged, because its dishes carry different
  * VAT rates: a set menu's price on its dishes (`shareSetMenus`), or the price paid shared with a dish
- * or an extra given free (`shareFreeItems`).
+ * or an extra given free (`shareFreeItems`). A line in `removed` was taken off the bill, not given
+ * free, and does not count.
  */
 function isSpread({ stored, filed }: BillFiling, removed: ReadonlySet<string>): boolean {
   if (filed.some((row) => row.setMenuPart !== null)) return true;
