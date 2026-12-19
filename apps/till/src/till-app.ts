@@ -1596,7 +1596,6 @@ export class TillApp extends LitElement {
    * or not the dialog then opens. */
   #counterSends = 0;
   #counterBillEdit?: CounterBillEdit;
-
   #canAddCounterRound(): boolean {
     const read = this.#counterBillEdit;
     return (
@@ -3441,7 +3440,7 @@ export class TillApp extends LitElement {
     reloadCounterOrder: (...args) => this.#loading.reloadCounterOrder(...args),
     refreshListsAfterWrite: (...args) => this.#refreshListsAfterWrite(...args),
     afterVersionRefusal: (...args) => this.#afterVersionRefusal(...args),
-    counterBillName: () => this.#counterBillName(),
+    shownCounterBill: () => this.#shownCounterBill(),
     clearBasket: () => this.#clearBasket(),
   };
   readonly #counterPlacement = new TillCounterPlacement(this.#placementOptions);

@@ -641,25 +641,6 @@ are in `docs/superpowers/specs/2026-12-09-counter-on-the-new-order-column-design
   own footer and ⋮ rows (owner's choice, spec §2). Reuse the table's ordinary amount styling and
   check the Counter's existing wide footer height against DESIGN.md's order-footer rule.
 
-## A2043. The Counter and the zones on a phone
-
-The owner, 13 December 2026, 16:49–17:15, on an Android phone: a preproduction box's Counter
-("Mostrador") and the demo venue. It changes A1988-2 PRs 2, 3 and 6
-(`docs/superpowers/plans/2026-12-13-f-a1988-2-counter-order.md`) and 9 December decisions of the
-A1988 spec. The owner's box may predate #5953 and other A1988 PRs, so check each fault on main first.
-
-**The Counter's order screen**
-
-- In A1988-2 PR 6, offer **Name this order** only to correct the collection name on an
-  unsent order (watcher, 13 December 19:23).
-
-- **The same screen as a handheld.** The house icon, no "Counter · Mostrador" under the number and no
-  bottom bar; the bottom bar (counter name and ☰) only on the Counter's list. Owner: "you could show
-  that bar on the counter home screen only, and leave the order the same as for handhelds. i don't
-  think we need the counter name in the header as well"; and "yes" to both order screens using the
-  house icon, which goes to that zone's home (the floor plan, or the counter's list). Keep the bar when the list cannot open, so staff can still reach the menu
-  (watcher, 14 December at 00:17).
-
 ## Decisions and deliberate limits
 
 - **Till panel headings (A1975, watcher, 17 December 2026 at 22:25).** Use one
@@ -1005,6 +986,19 @@ A1988 spec. The owner's box may predate #5953 and other A1988 PRs, so check each
 - **A table bill stored with no number is shown unnumbered, not refused (owner, 2026-10-30; A803
   slice 2, answer 5).** It is a fault in Waitron: the floor and the bill list carry on, and the
   server logs `bill.number_missing` naming only the bill and its party.
+
+### A2043. The Counter and the zones on a phone
+
+- **Collection names (watcher, 13 December 2026 at 19:23).** On an unsent Counter order,
+  **Name this order** corrects an existing collection name. Saving keeps the order open
+  (watcher, 20 December 2026 at 00:39).
+
+- **The same screen as a handheld (owner, 13 December 2026).** The house icon, no "Counter · Mostrador" under the number and no
+  bottom bar; the bottom bar (counter name and ☰) only on the Counter's list. Owner: "you could show
+  that bar on the counter home screen only, and leave the order the same as for handhelds. i don't
+  think we need the counter name in the header as well"; and "yes" to both order screens using the
+  house icon, which goes to that zone's home (the floor plan, or the counter's list). Keep the bar when the list cannot open, so staff can still reach the menu
+  (watcher, 14 December at 00:17).
 
 ### A paid bill leaves its party when a finished table's guests collect at the counter (A758-7)
 

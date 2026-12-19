@@ -1,4 +1,4 @@
-import { basketEdit, parkBasket } from "./park-counter-basket.js";
+import { basketEdit, parkBasket, applySavedName, type HoldDetail } from "./park-counter-basket.js";
 import type { AllergyPatch } from "@waitron/module";
 import { checkCounterOrder, type RoundAnswer } from "./counter-order-check.js";
 import { type Dining, compareDecimal, decimal } from "@waitron/shared";
@@ -173,7 +173,7 @@ export interface CounterPlacementOptions {
     retried: boolean,
     retry: () => Promise<void>,
   ): Promise<void> | void;
-  counterBillName(): string | undefined;
+  shownCounterBill(): { name?: string } | undefined;
   clearBasket(): void;
 }
 
@@ -851,13 +851,8 @@ export class TillCounterPlacement {
     options.setParking(true);
     options.noteSend();
     const session = options.operatorSession();
-    const { label: requested, returnToCounter } = (
-      event as CustomEvent<{
-        label?: string;
-        returnToCounter?: () => void;
-      }>
-    ).detail;
-    const label = returnToCounter ? options.store.label : requested;
+    const detail = (event as CustomEvent<HoldDetail>).detail;
+    const label = detail.returnToCounter ? options.store.label : detail.label;
     const id = options.store.id;
     const basketVisit = options.store.loadGeneration;
     const api = options.api();
@@ -881,10 +876,10 @@ export class TillCounterPlacement {
           return;
         const expectedEdit = options.counterExpectedEdit(id);
         const rename =
-          !returnToCounter &&
+          !detail.returnToCounter &&
           label !== undefined &&
           (label === options.store.label
-            ? expectedEdit === null && label !== options.counterBillName()
+            ? expectedEdit === null && label !== options.shownCounterBill()?.name
             : !options.store.dirty);
         if (
           (!rename || options.store.dirty) &&
@@ -906,8 +901,12 @@ export class TillCounterPlacement {
             label,
             revision: options.store.revision,
           });
-          if (session !== options.operatorSession()) return;
+          if (!current()) return;
           options.store.markChoiceSaved(saved.revision);
+        }
+        if (detail.correctName) {
+          if (current() && label) applySavedName(options, label);
+          return;
         }
       } else {
         const parked = await parkBasket(options, lines, label, lateSend, closedZoneId);
@@ -938,8 +937,8 @@ export class TillCounterPlacement {
       if (session !== options.operatorSession()) return;
       options.stationChoices.dismiss();
       options.clearBasket();
-      if (returnToCounter && number !== undefined && !label) options.sayParked(number);
-      returnToCounter?.();
+      if (detail.returnToCounter && number !== undefined && !label) options.sayParked(number);
+      detail.returnToCounter?.();
       parked = true;
     } catch (error) {
       if (session !== options.operatorSession()) return;

@@ -32,7 +32,7 @@ export class TillScreenBodies {
         .cancellingLineId=${this.options.cancellingItem?.counter === undefined ? this.options.tillAdjustments().cancellingLineId() : this.options.cancellingItem.lineId}
         .roundNumber=${this.options.placement.canAddCounterRound() ? this.options.counterBillEdit()?.roundNumber : undefined}
         .heldOrderNumber=${this.options.shownCounterBill()?.orderNumber}
-        .heldOrderName=${this.options.shownCounterBill() && (this.options.placement.counterBillName() ?? this.options.placement.store.label)}
+        .heldOrderName=${this.options.shownCounterBill() && (this.options.shownCounterBill()?.name ?? this.options.placement.store.label)}
         .sumUpConnected=${this.options.sumUpConnected()}
         .setMenuBill=${bill?.setMenus}
         .setMenuCopies=${copies}

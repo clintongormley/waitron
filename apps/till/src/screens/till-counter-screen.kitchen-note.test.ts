@@ -29,7 +29,7 @@ it("offers the whole-order kitchen note in the bill menu of an empty Counter bas
     await userEvent.click(menu!);
     const sheet = actionSheetPart(menu!.shadowRoot!, "sheet");
     const pane = grid.shadowRoot!.querySelector(".basket-cell")!;
-    expect(sheet.querySelector("h2")?.textContent).toBe("Bill");
+    expect(sheet.querySelector("h2")?.textContent).toBe("New order");
     await vi.waitFor(() =>
       expect(sheet.getBoundingClientRect().left).toBeCloseTo(pane.getBoundingClientRect().left, 0),
     );
@@ -37,14 +37,16 @@ it("offers the whole-order kitchen note in the bill menu of an empty Counter bas
       '[data-action="kitchen-note"]',
     )!;
     const row = note.querySelector("wt-menu-row")!;
-    expect(row.label).toBe("Note for the kitchen");
+    expect(row.label).toBe("Kitchen note");
     expect(note.getBoundingClientRect().height).toBe(52);
     const label = row.shadowRoot!.querySelector(".label")!;
     const rowStart = note.getBoundingClientRect().left;
     // The sheet's own line runs down each side.
     expect(rowStart).toBe(sheet.getBoundingClientRect().left + 1);
     expect(note.getBoundingClientRect().right).toBe(sheet.getBoundingClientRect().right - 1);
-    expect(label.getBoundingClientRect().left - rowStart).toBe(20);
+    const icon = row.querySelector('[slot="leading"]')!.getBoundingClientRect();
+    expect(icon.left - rowStart).toBe(20);
+    expect(label.getBoundingClientRect().left).toBeGreaterThan(icon.right);
     store.sending = true;
     await basket.updateComplete;
     expect(note.disabled).toBe(true);

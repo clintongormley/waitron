@@ -8,6 +8,19 @@ import { counterSaleLines } from "../state/counter-round.js";
 import { unratedCustomLines } from "../state/custom-item-rates.js";
 import type { CounterPlacementOptions } from "./till-counter-placement.js";
 
+export interface HoldDetail {
+  label?: string;
+  returnToCounter?: () => void;
+  correctName?: boolean;
+}
+
+export function applySavedName(options: CounterPlacementOptions, label: string): void {
+  const bill = options.shownCounterBill();
+  if (bill) bill.name = label;
+  options.store.label = label;
+  options.commitBasket(options.basketPayload());
+}
+
 export function parkBasket(
   options: CounterPlacementOptions,
   lines: SaleLine[],

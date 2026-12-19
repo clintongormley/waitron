@@ -762,6 +762,8 @@ A press on the order or a change in the menu, including a search, clears the lin
 For the top bar's actions, give `orderBillSheet` in `screens/order-bill-sheet.ts` the heading,
 rows and placement callback. You can put a nested menu before the rows. Include
 `orderBillSheetStyles` once, either directly or through `billControlStyles`.
+For a collection name, use `till-bill-name-dialog` with `counter` and the current name in
+`value`. This keeps Save unavailable for a blank name. A table bill can still lose its name.
 
 Use the till's `renderOrderFoot()` for order actions. On a pay-first counter, pass `preferPay` to
 put **Send** without a count before **Pay**. Use `payPrimary` to highlight **Pay** when available.

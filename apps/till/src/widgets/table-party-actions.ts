@@ -24,6 +24,7 @@ const actionIcons: Partial<Record<StringKey, string>> = {
   "table.action_move_dishes": "menu-move",
   "table.action_move_to_table": "menu-move",
   "table.action_name": "menu-rename",
+  "counter.name_order": "menu-rename",
   "table.action_name_bill": "menu-rename",
   "table.action_split_table": "menu-split",
   "table.bill_receipt": "menu-bill",

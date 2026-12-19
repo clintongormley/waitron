@@ -50,6 +50,7 @@ export class TillBillNameDialog extends LitElement {
 
   /** The bill's shown name, for the heading. */
   @property() bill = "";
+  @property({ type: Boolean }) counter = false;
   @property() value = "";
   @property({ attribute: false }) savedValue: string | undefined;
   @property() refusal = "";
@@ -168,7 +169,10 @@ export class TillBillNameDialog extends LitElement {
   override render() {
     const error = this.#fieldError();
     const saveAction = saveActionState(this.#scope);
-    const title = t("table.bill_name_title").replace("{bill}", () => this.bill);
+    const heading = t(this.counter ? "counter.name_order" : "table.action_name_bill");
+    const title = this.counter
+      ? heading
+      : t("table.bill_name_title").replace("{bill}", () => this.bill);
     return html`<wt-dialog
       ${trackDialog()}
       full-screen
@@ -182,7 +186,7 @@ export class TillBillNameDialog extends LitElement {
         <wt-top-bar
           wrap-heading
           slot="header"
-          .heading=${t("table.action_name_bill")}
+          .heading=${heading}
           .subtitle=${this.bill}
           .backLabel=${t("action.back")}
           @wt-back=${() => void this.renderRoot.querySelector("wt-dialog")!.requestClose("navigation")}
@@ -205,7 +209,7 @@ export class TillBillNameDialog extends LitElement {
             <wt-button
               data-name-save
               variant=${saveAction.variant}
-              ?disabled=${saveAction.unchanged || (this.attempted && this.#tooLong())}
+              ?disabled=${(this.counter && !this.value.trim()) || saveAction.unchanged || (this.attempted && this.#tooLong())}
               @click=${() => void this.#save()}
             >
               ${t("table.name_save")}

@@ -38,7 +38,7 @@ import { newOrderItems } from "../state/new-order-count.js";
 import { portionGroups } from "../state/portion-groups.js";
 import { draftLinePrice } from "../state/draft-layout.js";
 import { notCheapestText } from "../widgets/set-menu-presentation.js";
-import { namedOrderNumber } from "../widgets/order-number.js";
+import { counterTitles } from "./counter-bill-actions.js";
 import { OrderMenuBrowser } from "../widgets/order-menu-browser.js";
 import { customItemTile } from "../widgets/menu-tiles.js";
 import "../widgets/basket.js";
@@ -704,13 +704,9 @@ export class TillCounterScreen extends LitElement {
       compareDecimal(paymentTotal, decimal("0")) > 0;
     const savedPayAmount = this.payRest === null ? paymentTotal : amountToPay(this.payRest);
     const roundLabel = this.roundNumber === undefined ? undefined : orderLabelFor(this.roundNumber);
-    const heldTitle = namedOrderNumber(
-      this.heldOrderNumber ?? this.roundNumber,
-      this.heldOrderName,
-      [...this.heldOrders, ...this.counterWaiting].find((o) => o.id === this.store.id),
-    );
     const payAmount =
       draftDue ?? (roundLabel !== undefined && this.store.dirty ? paymentTotal : savedPayAmount);
+    const { title, heading } = counterTitles(this, this.store.lineCount ? payAmount : null);
     const hasPayWindow = opensCounterPay(hasSetMenus, paymentWindow, paymentTotal);
     const listing = storedListing(this.store, this.nutritionLines ?? this.storedLines);
     const opened = this.#openRow.line(this.store);
@@ -818,6 +814,7 @@ export class TillCounterScreen extends LitElement {
           <till-basket
             stacked
             counter-ticket
+            .counterHeading=${heading}
             .canTransfer=${this.canTransfer}
             .counterName=${this.zoneName}
             .counterBack=${this.counterFloor ? this.backToCounter : undefined}
@@ -860,7 +857,7 @@ export class TillCounterScreen extends LitElement {
             }}
           >
             <div slot="counter-title" class="counter-heading" id="counter-title" tabindex="-1">
-              <span class="order-title">${heldTitle ?? t("counter.floor_new")}</span>
+              <span class="order-title">${title}</span>
             </div>
             ${this.store.lines.map(
               (line, index) =>

@@ -61,7 +61,7 @@ export class TillPayViews {
       counterBack && counterZone && !open.found ? `${counterBack} · ${counterZone}` : counterBack;
     const counterBillName =
       counterBack &&
-      (this.options.placement.counterBillName() ??
+      (this.options.placement.shownCounterBill()?.name ??
         this.options.placement.store.label ??
         t("tab.counter"));
     const billName =

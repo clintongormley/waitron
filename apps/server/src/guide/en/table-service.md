@@ -79,7 +79,7 @@ Correct the payment amount and try again, or park the order to save the edits wi
 ## Add a note for a Counter bill {#counter-kitchen-note}
 
 To give the kitchen one instruction for the bill you have open, tap **⋮** above the basket and
-choose **Note for the kitchen**. Write the note and tap **Save**. To edit it, tap the note below
+choose **Kitchen note**. Write the note and tap **Save**. To edit it, tap the note below
 the bill or open it from the menu. To remove it, tap **Clear**, then **Save**.
 
 ## Ring up something not on the menu {#counter-custom-item}
@@ -1629,6 +1629,8 @@ on that till. It also keeps the basket there if it can’t confirm the save.
 
 Look for the order number under **Parked**. If the order needs a name for collection,
 Waitron asks when you choose **Pay** or **Send**.
+To correct that name before you send the order, open **⋮**, choose **Name this order**
+and tap **Save** after editing it. The order stays open.
 On the list, tap the counter’s name at the bottom to choose another counter, a table zone or
 **All zones**.
 After you open a table, see [Get back to your tables with unsent dishes](table-service.md#unsent-tables).

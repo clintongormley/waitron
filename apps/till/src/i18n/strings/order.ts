@@ -312,6 +312,7 @@ export const catalanOrderEntry = {
   "table.action_move_bill": "Mou aquest compte",
   "table.action_move_dishes": "Mou plats",
   "table.action_move_guests": "Mou els comensals",
+  "counter.name_order": "Posa un nom a la comanda",
   "table.action_name_bill": "Posa un nom al compte",
   "table.action_split_table": "Separa la taula",
   "table.actions_title": "Accions de la taula",

@@ -296,6 +296,7 @@ export const galicianOrderEntry = {
   "table.action_move_bill": "Move esta conta",
   "table.action_move_dishes": "Move pratos",
   "table.action_move_guests": "Move comensais",
+  "counter.name_order": "Ponlle un nome a este pedido",
   "table.action_name_bill": "Ponlle un nome a esta conta",
   "table.action_split_table": "Separa a mesa",
   "table.actions_title": "Accións da mesa",

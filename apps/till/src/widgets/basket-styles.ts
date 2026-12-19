@@ -2,7 +2,8 @@ import { css, unsafeCSS } from "lit";
 import { baseStyles } from "@waitron/ui";
 import { emptyReadMessageStyles } from "@waitron/ui/src/empty-read-message.js";
 import { draftTitleStyles } from "../screens/draft-title.js";
-import { billNoteMenuStyles } from "./bill-note-menu.js";
+import { orderBillSheetStyles } from "../screens/order-bill-sheet.js";
+import { tablePartyActionStyles } from "./table-party-actions.js";
 import { LANDSCAPE_PHONE } from "./chooser-styles.js";
 import { allergenChipStyles, dietBadgeStyles } from "./diet-badges.js";
 import { draftRowStyles, notOfferedBadgeStyles } from "./draft-row.js";
@@ -26,7 +27,8 @@ export const basketStyles = [
   lineExtrasEditorStyles,
   priceWasStyles,
   notOfferedBadgeStyles,
-  billNoteMenuStyles,
+  orderBillSheetStyles,
+  tablePartyActionStyles,
   draftTitleStyles,
   css`
     :host {
@@ -437,7 +439,7 @@ export const basketStyles = [
       gap: var(--wt-space-1) var(--wt-space-2);
     }
   `,
-  // After billNoteMenuStyles, which brings actionChoiceStyles.
+  // After orderBillSheetStyles, which brings actionChoiceStyles.
   dishSheetStyles,
   css`
     :host([counter-ticket]) .order-lines > .entry.draft-row[data-grip-box]:not([data-plain]) {
