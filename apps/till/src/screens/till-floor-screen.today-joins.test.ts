@@ -445,7 +445,7 @@ describe("till-floor-screen: dragging on today's plan — joins and seating", ()
     expect(dialog).not.toBeNull();
     expect(dialog.tableLabel).toBe("Bar 1 and Bar 2");
     expect(api.getSeatBooking).toHaveBeenCalledWith("F1", ["F2"]);
-    expect(dialog.renderRoot.textContent).toContain("Booking “Garcia” starts on Table 4 at 21:30.");
+    expect(dialog.renderRoot.textContent).toContain("Booking “Garcia” starts on 4 at 21:30.");
     expect(dialog.renderRoot.querySelectorAll("[data-table-warning-band]")).toHaveLength(2);
     expect(dialog.renderRoot.textContent).toContain("Booking “Smith” starts on Table 6 at 22:00.");
     expect(api.joinTables).not.toHaveBeenCalled();
@@ -528,9 +528,11 @@ describe("till-floor-screen: dragging on today's plan — joins and seating", ()
       const original = currentLocale();
       try {
         setLocale(locale);
-        const label = (tableLabel: string) => fill(t("seat.assigned_table"), { tableLabel });
         const el = await mount(
-          [planned("t12", 2, { joinId: "j" }), planned("t6", 4, { joinId: "j" }, label("6"))],
+          [
+            { ...planned("t12", 2, { joinId: "j", name: "Window" }, "Table 12"), shortName: "T12" },
+            { ...planned("t6", 4, { joinId: "j" }, "Table 6"), shortName: "T6" },
+          ],
           stubApi(),
         );
         el.canChangeToday = true;
@@ -538,7 +540,7 @@ describe("till-floor-screen: dragging on today's plan — joins and seating", ()
         await el.updateComplete;
         const dialog = el.shadowRoot!.querySelector("till-seat-dialog")!;
         await dialog.updateComplete;
-        const table = tablesTitle([label("12"), label("6")]);
+        const table = tablesTitle(["Table 12", "Table 6"]);
         expect(dialog.shadowRoot!.querySelector("wt-top-bar")!.heading).toBe(
           fill(t("seat.title"), { table }),
         );
@@ -551,16 +553,18 @@ describe("till-floor-screen: dragging on today's plan — joins and seating", ()
   it("a free merge's seat dialog is headed with the merge's name", async () => {
     const api = stubApi();
     const el = await mount(
-      [planned("t4", 2, { joinId: "j1" }), planned("t5", 4, { joinId: "j1" }), planned("t6", 20)],
+      [
+        planned("t4", 2, { joinId: "j1" }),
+        planned("t5", 4, { joinId: "j1" }),
+        planned("t6", 20, { name: "Window" }),
+      ],
       api,
     );
     el.canChangeToday = true;
     const map = mapOf(el);
     send(map, "wt-table-tap", { tableId: "t5" });
     await el.updateComplete;
-    expect(el.shadowRoot!.querySelector("till-seat-dialog")!.tableLabel).toBe(
-      "Table 4 and Table 5",
-    );
+    expect(el.shadowRoot!.querySelector("till-seat-dialog")!.tableLabel).toBe("4 and 5");
 
     send(el.shadowRoot!.querySelector("till-seat-dialog")!, "seat-cancel");
     await el.updateComplete;

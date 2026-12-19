@@ -1050,7 +1050,7 @@ describe("till-floor-screen: today's names", () => {
     expect(card(el, "t5").querySelector("[data-party-name]")).toBeNull();
   });
 
-  it("the seat window for a free renamed group is headed with the group's name", async () => {
+  it("the seat window lists the saved table names for a renamed group", async () => {
     const el = await mount(
       [
         counter4({}, { name: null, ...inGroup("García birthday") }),
@@ -1063,7 +1063,9 @@ describe("till-floor-screen: today's names", () => {
       new CustomEvent("wt-table-tap", { detail: { tableId: "t5" }, bubbles: true, composed: true }),
     );
     await el.updateComplete;
-    expect(el.shadowRoot!.querySelector("till-seat-dialog")!.tableLabel).toBe("García birthday");
+    expect(el.shadowRoot!.querySelector("till-seat-dialog")!.tableLabel).toBe(
+      "Counter 4 and Counter 5",
+    );
   });
 
   async function press(el: TillFloorScreen, tableId: string, action: string): Promise<void> {
@@ -1275,33 +1277,33 @@ describe("till-floor-screen: today's names", () => {
     await el.updateComplete;
   };
 
-  it("the seat window says a renamed table's name without the word table", async () => {
+  it("the seat window uses the saved name of a temporarily renamed table", async () => {
     const el = await mount([counter4(), bar()], stubApi());
     el.canChangeToday = true;
     await tap(el, "t4");
-    expect(await seatTitle(el)).toBe("Seat at Window");
+    expect(await seatTitle(el)).toBe("Seat at Counter 4");
   });
 
-  it("the seat window says a renamed table's name without the word table in Spanish", async () => {
+  it("the seat window uses the saved name of a temporarily renamed table in Spanish", async () => {
     setLocale("es");
     try {
       const el = await mount([counter4(), bar()], stubApi());
       el.canChangeToday = true;
       await tap(el, "t4");
-      expect(await seatTitle(el)).toBe("Sentar en Window");
+      expect(await seatTitle(el)).toBe("Sentar en Counter 4");
     } finally {
       setLocale("en");
     }
   });
 
-  it("the seat window says a named group's name without the word table", async () => {
+  it("the seat window lists the saved names even with a group name and a temporary table name", async () => {
     const el = await mount(
       [counter4({}, inGroup("García birthday")), counter5(inGroup("García birthday"))],
       stubApi(),
     );
     el.canChangeToday = true;
     await tap(el, "t5");
-    expect(await seatTitle(el)).toBe("Seat at García birthday");
+    expect(await seatTitle(el)).toBe("Seat at Counter 4 and Counter 5");
   });
 
   it("the seat window names a table with no name for today by its saved name alone", async () => {
@@ -1311,11 +1313,11 @@ describe("till-floor-screen: today's names", () => {
     expect(await seatTitle(el)).toBe("Seat at Counter 5");
   });
 
-  it("the seat window for two fixed tables dropped together says their names for today without the word table", async () => {
+  it("the seat window for two fixed tables dropped together lists their saved names", async () => {
     const el = await mount([counter4({}, { fixed: true }), bar({ fixed: true })], stubApi());
     el.canChangeToday = true;
     await drop(el, { tableId: "tb", x: 3, y: 3, targetId: "t4" });
-    expect(await seatTitle(el)).toBe("Seat at Bar and Window");
+    expect(await seatTitle(el)).toBe("Seat at Bar and Counter 4");
   });
 
   it("the seat window names two fixed tables with no names for today by their group name alone", async () => {
@@ -1325,14 +1327,14 @@ describe("till-floor-screen: today's names", () => {
     expect(await seatTitle(el)).toBe("Seat at Bar and Counter 5");
   });
 
-  it("the seat window for a renamed table on its own is headed with today's name", async () => {
+  it("the seat window receives the saved name for a renamed table on its own", async () => {
     const el = await mount([counter4(), bar()], stubApi());
     el.canChangeToday = true;
     mapOf(el).dispatchEvent(
       new CustomEvent("wt-table-tap", { detail: { tableId: "t4" }, bubbles: true, composed: true }),
     );
     await el.updateComplete;
-    expect(el.shadowRoot!.querySelector("till-seat-dialog")!.tableLabel).toBe("Window");
+    expect(el.shadowRoot!.querySelector("till-seat-dialog")!.tableLabel).toBe("Counter 4");
   });
 });
 

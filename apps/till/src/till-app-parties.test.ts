@@ -329,7 +329,7 @@ describe("till-app: seating a party", () => {
       screen
         .shadowRoot!.querySelector("till-seat-dialog")!
         .renderRoot.querySelector("wt-card .caption")?.textContent,
-    ).toContain("Booked for 21:30 · Table 4");
+    ).toContain("Booked for 21:30 · 4");
     await userEvent.click(page.getByRole("button", { name: "Garcia has arrived · seat 4" }));
     const modal = () => el.shadowRoot!.querySelector("till-late-send-dialog");
     await expect

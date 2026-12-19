@@ -350,7 +350,7 @@ it("warns before Update, cancels without writing and confirms with the original 
   expect(menu.shadowRoot!.querySelector<WtDialog>('wt-dialog[data-dialog="update"]')!.heading).toBe(
     "Update Room?",
   );
-  expect(menu.shadowRoot!.textContent).toContain("Booking “Garcia” starts on Table 4 at 21:30.");
+  expect(menu.shadowRoot!.textContent).toContain("Booking “Garcia” starts on 4 at 21:30.");
   menu.shadowRoot!.querySelector<HTMLElement>("[data-cancel]")!.click();
   await menu.updateComplete;
   expect(updateLayoutToday).not.toHaveBeenCalled();
