@@ -46,6 +46,7 @@ export const galicianOrderEntry = {
   "counter.floor_back": "Volve ao Mostrador",
   "counter.floor_new": "Novo pedido",
   "counter.floor_not_paid": "sen pagar",
+  "counter.floor_not_sent": "sen enviar",
   "counter.floor_parked_heading": "Aparcados",
   "counter.floor_preparing": "En preparación",
   "custom_item.approval_at_pay":

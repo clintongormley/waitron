@@ -1,3 +1,6 @@
+import { portionAssignments, portionWireLines } from "./counter-portion-rows.js";
+import type { CounterPlacementOptions } from "../screens/till-counter-placement.js";
+import { counterError } from "./refusal-errors.js";
 import type { TillApi } from "../api/client.js";
 import type { DeadEndAnswer, SaleDeadEndAnswer } from "../api/drafts-api.js";
 import type { DeadEndsDecision } from "../widgets/dead-ends-dialog.js";
@@ -37,7 +40,50 @@ export function counterSaleLines(store: WorkingOrderStore): SaleLine[] {
 }
 
 export function hasCounterAdditions(store: WorkingOrderStore): boolean {
-  return store.lines.some((line) => line.workingOrderLineId === undefined);
+  return store.lines.some(counterAddition);
+}
+
+export function counterAddition(line: OrderLine) {
+  return line.workingOrderLineId === undefined || line.counterAddition === true;
+}
+
+export async function saveCounterAdditions(options: CounterPlacementOptions) {
+  const { store } = options;
+  if (!store.dirty || !options.canAddCounterRound()) return true;
+  if (options.parking() || options.placing() || store.editsLocked) return false;
+  const { id, loadGeneration } = store;
+  const session = options.operatorSession();
+  const api = options.api();
+  const current = () =>
+    loadGeneration === store.loadGeneration &&
+    session === options.operatorSession() &&
+    api === options.api();
+  options.setParking(true);
+  try {
+    if (!(await options.counterKitchenNote.flush()) || !current()) return false;
+    const saved = await options.counterRound.send(api, store, {
+      saveOnly: true,
+      expectedEdit: options.counterExpectedEdit(id),
+      ...options.customItemApproval(),
+    });
+    if (!current()) return false;
+    store.markSaved(saved.revision);
+    store.markPersisted();
+    options.commitBasket(options.basketPayload());
+    options.counterBillBalance.refresh();
+    void options.refreshListsAfterWrite(session, [["waiting", "refresh.waiting_after_place"]]);
+    if (saved.invoice) {
+      options.setResult(saved.invoice);
+      options.showTicket(id, true, { surface: "counter", cashChange: null });
+      return false;
+    }
+    return true;
+  } catch (error) {
+    if (current()) options.say(counterError(error, "held.park_error"));
+    return false;
+  } finally {
+    options.setParking(false);
+  }
 }
 
 export async function readCounterLines(
@@ -107,9 +153,16 @@ export class CounterRound {
     answers: Omit<CounterRoundRequest, "submissionId" | "revision" | "lines">,
   ) {
     const { id, revision, loadGeneration: visit } = store;
-    // Stored rows belong to the previous sends, even if they look the same as a new dish.
-    const lines = counterSaleLines(store).filter((line) => line.workingOrderLineId === undefined);
-    const request = { ...answers, revision, lines };
+    const groups = counterSaleLines(store).flatMap((wire, index) => {
+      const line = store.lines[index]!;
+      return counterAddition(line) ? [portionWireLines(line, wire)] : [];
+    });
+    const request = {
+      ...answers,
+      revision,
+      lines: groups.flat(),
+      ...(answers.allergy && { allergy: portionAssignments(answers.allergy, groups) }),
+    };
     const fingerprint = JSON.stringify(request);
     const last = this.#last;
     const submissionId =
@@ -161,10 +214,9 @@ export async function askCounterDeadEnds(
 ): Promise<boolean> {
   const { id, loadGeneration } = store;
   const wire = counterSaleLines(store);
-  // The round only routes fresh dishes. The reply numbers them within that request.
   const round = step === "edit";
-  const indexes = wire.flatMap((line, index) =>
-    round && line.workingOrderLineId !== undefined ? [] : [index],
+  const indexes = store.lines.flatMap((line, index) =>
+    round && !counterAddition(line) ? [] : [index],
   );
   const question = limited(3_000);
   let answer: SaleDeadEndAnswer | undefined;

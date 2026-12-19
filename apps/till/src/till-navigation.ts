@@ -81,6 +81,7 @@ export interface TillNavigationScreen {
   tableOpening(): boolean;
   payingReopenedBill(): string | undefined;
   collectingCounter(): string | undefined;
+  saveRound(): Promise<boolean>;
   counterBusy(): boolean;
   releaseCounterOrder(billId: string): void;
   closePay(surface: "table" | "counter"): void;
@@ -534,7 +535,7 @@ export class TillNavigation {
   #childBack(destination: string): NavigationLeave | null {
     const pay = this.#currentPay();
     const step = this.#step();
-    if (!pay) return tabs.basketBack(this.host, destination);
+    if (!pay) return tabs.basketBack(this.host, destination, this.screen.saveRound);
     if (!isPayChild(pay.phase) || !step) return null;
     // Saving can remove Refund and its parent after Back has already targeted that parent.
     const parent =

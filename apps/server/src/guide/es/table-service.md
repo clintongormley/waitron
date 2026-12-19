@@ -890,7 +890,9 @@ las alergias, elige **Ninguna** o **Añadir alergias**. Indica el nombre de cada
 alérgenos que evita y marca sus platos. Si dos platos tienen el mismo nombre, comprueba la cantidad antes de marcar uno. Por ejemplo, `Pescado 0,5 kg` es medio kilo. Si la cocina ha cerrado, quita los platos indicados o pulsa **Enviar de todos modos** si la cocina acepta prepararlos. Después pulsa
 **Cobrar** o **Enviar** para continuar.
 
-Si has enviado el pedido sin cobrarlo, puedes añadir más platos. Pulsa
+Si has enviado el pedido sin cobrarlo, puedes añadir más platos. El botón de inicio y
+Atrás del navegador los guardan sin enviarlos a cocina. Busca **sin enviar** en
+**En preparación**. Envía o quita los platos añadidos antes de cobrar. Pulsa
 **Enviar** para mandar la nueva ronda a cocina. Si ya anotaste las alergias de un cliente,
 marca sus nuevos platos cuando se te pida. Si acabas de cobrar algunos platos, puedes elegir
 el siguiente plato junto a **Pagado** en una pantalla ancha. En un teléfono, elige **Volver al**

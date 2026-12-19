@@ -25,6 +25,7 @@ import {
   askCounterDeadEnds,
   counterSaleLines,
   hasCounterAdditions,
+  saveCounterAdditions,
   readCounterLines,
   readPlacedAfterFirstSend,
   type CounterCheck,
@@ -372,6 +373,7 @@ export class TillCounterPlacement {
     if (!(await options.counterKitchenNote.flush())) return false;
     if (!(options.store.persisted && (options.store.dirty || allergy))) return true;
     if (options.refuseUnreadBasket(false)) return false;
+    if (options.canAddCounterRound()) return saveCounterAdditions(options);
     const session = options.operatorSession();
     const visit = options.store.loadGeneration;
     const movedOn = () =>
@@ -708,7 +710,8 @@ export class TillCounterPlacement {
       if (round && !this.#heldPlaceEditLock() && (!(await check("edit")) || !current())) return;
       reachedPlace = true;
       if (round) {
-        await options.counterRound.send(api, options.store, {
+        const saved = await options.counterRound.send(api, options.store, {
+          saveOnly: false,
           ...(allergy && { allergy }),
           ...(options.store.label ? { label: options.store.label } : {}),
           expectedEdit: options.counterExpectedEdit(id),
@@ -716,6 +719,15 @@ export class TillCounterPlacement {
           closedZoneId,
           ...options.customItemApproval(),
         });
+        if (current() && saved.invoice) {
+          options.commitBasket(options.basketPayload());
+          options.setResult(saved.invoice);
+          options.showTicket(id, true, { surface: "counter", cashChange: null });
+          void options.refreshListsAfterWrite(session, [
+            ["waiting", "refresh.waiting_after_place"],
+          ]);
+          return;
+        }
       } else {
         await (lateSend === undefined
           ? api.placeOrder(id, null)

@@ -152,7 +152,7 @@ interface CounterRoundRequest extends OrderEditAuthority {
   submissionId: string;
   revision: number;
   lines: UpdateHeldOrderRequest["lines"];
-  saveOnly: boolean;
+  saveOnly: boolean | undefined;
   customItemConfirmation: CustomItemConfirmation;
   zoneConfirmation?: ClosedZoneConfirmation;
   lateSend?: LateSendConfirmation;
@@ -233,6 +233,8 @@ export function sendCounterRound(
           }
           const editable = await readEditableOrder(tx, id);
           const unsent = new Set((await unsentDishLines(tx, id)).map((line) => line.id));
+          if (unsent.size && request.saveOnly === undefined)
+            throw new AppError("management.request_invalid", { field: "saveOnly" });
           const additions = editable.parents.filter((parent) => unsent.has(parent.id));
           const { changed, chargesUnchanged, at } = await applyLineEdits(
             tx,

@@ -27,6 +27,7 @@ interface CounterFloorRowOptions {
   minutesSince?: string | null;
   preparationTiming?: CounterPreparationTiming;
   unpaid?: boolean;
+  unsent?: number;
 }
 
 /** A dot closes the piece before it, and the dishes' minimum leaves it room beside them, so no line
@@ -61,7 +62,8 @@ export function counterFloorRow(order: RowOrder, now: number, options: CounterFl
   const lateness =
     alert === undefined ? undefined : latenessJob(alert, Date.parse(minutesSince!), now);
   const unpaidText = unpaid ? t("counter.floor_not_paid") : null;
-  const hasMeta = unpaidText !== null || minutes !== null;
+  const notSent = !!options.unsent;
+  const hasMeta = unpaidText !== null || notSent || minutes !== null;
   const previewId = `preview-${order.id}`;
   return html`<div
     class="order counter-list-row"
@@ -97,7 +99,7 @@ export function counterFloorRow(order: RowOrder, now: number, options: CounterFl
                 ${dishes === null ? nothing : html`<span class="dishes">${dishes.map((dish, index) => html`${index ? ", " : nothing}<span>${dish}</span>`)}</span>`}${
                   hasMeta
                     ? html`<span class="elapsed" data-preparation-alert=${alert ?? nothing}
-                        >${dishes?.length ? SEPARATOR : nothing}${unpaidText === null ? nothing : html`<span><span class="unpaid">${unpaidText}</span>${minutes ? SEPARATOR : nothing}</span>`}${minutes === null ? nothing : lateness === undefined ? html`<span class="minutes">${minutes}</span>` : html`<span class="lateness">${lateness.text} <span class="minutes">${lateness.time}</span></span>`}</span
+                        >${dishes?.length ? SEPARATOR : nothing}${unpaidText === null ? nothing : html`<span><span class="unpaid">${unpaidText}</span>${notSent || minutes ? SEPARATOR : nothing}</span>`}${!notSent ? nothing : html`<span>${t("counter.floor_not_sent")}${minutes ? SEPARATOR : nothing}</span>`}${minutes === null ? nothing : lateness === undefined ? html`<span class="minutes">${minutes}</span>` : html`<span class="lateness">${lateness.text} <span class="minutes">${lateness.time}</span></span>`}</span
                       >`
                     : nothing
                 }

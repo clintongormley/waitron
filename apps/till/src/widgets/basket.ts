@@ -11,6 +11,7 @@ import "./order-kitchen-note.js";
 import "@waitron/ui/src/components/wt-top-bar.js";
 import { emptyReadMessage } from "@waitron/ui/src/empty-read-message.js";
 import { draftTitle } from "../screens/draft-title.js";
+import { counterAddition } from "../state/counter-round.js";
 import { counterBasketRows, counterRoundHeading } from "./counter-basket-rows.js";
 import { discountedRowControl } from "./basket-discount-focus.js";
 import type { SaveKitchenNoteDetail } from "./order-kitchen-note.js";
@@ -196,7 +197,7 @@ export class TillBasket extends LitElement {
     const listed = this.#listed(line, storedListing(this.store, this.storedLines));
     return (
       this.readOnly ||
-      (this.counterRound && line.workingOrderLineId !== undefined) ||
+      (this.counterRound && !counterAddition(line)) ||
       this.store.editsLocked ||
       (listed !== undefined && (listed.sentAt !== null || listed.firedAt !== null))
     );
@@ -585,7 +586,7 @@ export class TillBasket extends LitElement {
           this.counterTicket &&
           (at !== null ||
             (this.counterRound &&
-              (line.workingOrderLineId !== undefined || this.store.editsHeldFor === "unread"))),
+              (!counterAddition(line) || this.store.editsHeldFor === "unread"))),
         at,
       };
     });

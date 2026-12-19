@@ -225,6 +225,16 @@ export class TillCounterOrderLoading {
       offered,
       this.options.menuOffers.counterOffers.setMenuLookup(order),
     );
+    if (order.canAddRound && listed?.revision === order.revision) {
+      const unsent = new Set(
+        listed.lines
+          .filter((row) => row.sentAt === null && row.firedAt === null && row.state === null)
+          .map((row) => row.id),
+      );
+      for (const line of lines)
+        if (line.workingOrderLineId && unsent.has(line.workingOrderLineId))
+          line.counterAddition = true;
+    }
     if (banner !== undefined) this.options.say(banner);
     this.options.store.loadFrom(
       order.id,
