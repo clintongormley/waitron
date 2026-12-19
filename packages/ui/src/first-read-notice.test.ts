@@ -210,6 +210,16 @@ async function mountKept(inline: boolean, offset?: string, greyUnderInline?: boo
   };
 }
 
+it("keeps Try again to the right of a wrapping inline failure", async () => {
+  const { panel } = await mountKept(true);
+  panel.setAttribute("style", "inline-size: 260px");
+  const words = panel.querySelector("[role=alert]")!.getBoundingClientRect();
+  const retry = panel.querySelector("wt-button")!.getBoundingClientRect();
+  expect(retry.left).toBeGreaterThanOrEqual(words.right);
+  expect(retry.top).toBeLessThan(words.bottom);
+  expect(panel.scrollWidth).toBeLessThanOrEqual(panel.clientWidth);
+});
+
 it("greys the content kept under a floating panel, and not under an inline one", async () => {
   const floating = await mountKept(false);
   expect(Number(getComputedStyle(floating.content).opacity)).toBeLessThan(1);

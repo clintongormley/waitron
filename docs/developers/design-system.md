@@ -543,7 +543,7 @@ The panel adds no line breaks around the message.
 
 Use `firstReadNotice` and `firstReadNoticeStyles` for a failed read. Pass `"unreachable"` for a
 transport failure or `{ failed: message }` for a warning. Set `inline` for an outlined panel in the
-first read's slot. With retained content, draw `keptRead(notice, content)`: it floats the notice over
+first read's slot. In that panel, Try again stays on the right as the message wraps. With retained content, draw `keptRead(notice, content)`: it floats the notice over
 that content with a shadow and greys the content. Pass the notice itself, not a wrapper around it,
 and pass `nothing` while no read has failed, so open edits and focus survive a failure. An `inline`
 notice sits above the content and greys nothing, unless `greyUnderInline`, the third argument, is

@@ -68,7 +68,7 @@ export function dangerPanelStyles(panel: string): CSSResult {
     }
 
     /* A wrapped button or a further line starts under the words, past the icon and its gap. */
-    ${at}:not([data-floating-refusal]):has(> [data-danger-icon])
+    ${at}:not([data-floating-refusal], .inline[data-first-read-failed]):has(> [data-danger-icon])
       > :not([data-danger-icon], [data-danger-title], [data-danger-words]) {
       margin-inline-start: calc(${iconSize} + ${columnGap});
     }

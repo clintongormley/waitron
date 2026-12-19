@@ -101,6 +101,8 @@ export const firstReadNoticeStyles = css`
   ${dangerPanelStyles(".first-read-notice[data-first-read-failed]")}
 
   .first-read-notice.inline[data-first-read-failed] {
+    flex-wrap: nowrap;
+    overflow-wrap: anywhere;
     border: 1px solid var(--wt-color-danger-pulse-dim);
     box-shadow: none;
   }
