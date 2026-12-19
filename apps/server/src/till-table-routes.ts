@@ -89,7 +89,12 @@ import {
 import { run, runBodyLines } from "./till-api-errors.js";
 import type { TillApiDeps } from "./till-api-deps.js";
 import { requestLocale } from "./login-locale.js";
-import { requireSession, assertStillSignedIn, assertRequestDevice } from "./till-session.js";
+import {
+  withSessionRead,
+  requireSession,
+  assertStillSignedIn,
+  assertRequestDevice,
+} from "./till-session.js";
 import { checkQuietTable, snoozeTableWarning } from "./table-warnings.js";
 import { listTablesWithState } from "./working-order-table-state.js";
 import { profileAllows } from "@waitron/layouts";
@@ -729,11 +734,9 @@ export function mountTillTableRoutes(
 
   app.get("/api/parties/:id/bills", (c) =>
     run(c, log, async () => {
-      const session = await requireSession(deps, c);
-      const cfg = requestCfg(deps.cfg, session);
-      const partyId = requirePartyParam(c.req.param("id"));
-      const bills = await deps.db.withWriteLock(async () => {
-        const tx = deps.db;
+      const bills = await withSessionRead(deps, c, async (tx, session) => {
+        const cfg = requestCfg(deps.cfg, session);
+        const partyId = requirePartyParam(c.req.param("id"));
         await checkZones(tx, session, [{ partyId }]);
         return readTillPartyBills(tx, deps, cfg, log, partyId);
       });

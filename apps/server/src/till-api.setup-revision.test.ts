@@ -1,8 +1,9 @@
+import { VENUE_SERVICE } from "./modules.js";
 import { deleteCredential, loadKeyRing, putCredential } from "@waitron/credentials";
 import { seedDeviceProfiles } from "@waitron/db/testing/seed.js";
 import { randomUUID } from "node:crypto";
 import { eq, sql } from "drizzle-orm";
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
   customThemes,
   deviceProfiles,
@@ -567,4 +568,23 @@ it("the till start read's cloudEmergency is the address only", async () => {
   expect(closed.body.cloudEmergency).toBeUndefined();
   expect(closed.body.setupRevision).not.toBe(first.body.setupRevision);
   expect(await menuStateRevision(till)).toBe(closed.body.setupRevision);
+});
+
+it("keeps the setup revision from the menu read when tips change mid-poll", async () => {
+  const till = await setupTill();
+  await setTipsForTest(suite.db, false);
+  const before = await menuStateRevision(till);
+  const original = VENUE_SERVICE.menuState;
+  const spy = vi.spyOn(VENUE_SERVICE, "menuState").mockImplementationOnce(async (...args) => {
+    const menu = await original(...args);
+    await setTipsForTest(suite.db, true);
+    return menu;
+  });
+  try {
+    expect(await menuStateRevision(till)).toBe(before);
+    expect(await menuStateRevision(till)).toBe(await startRevision(till));
+    expect(await startRevision(till)).not.toBe(before);
+  } finally {
+    spy.mockRestore();
+  }
 });

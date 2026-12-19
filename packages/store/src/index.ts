@@ -77,6 +77,7 @@ export interface VenueStoreConfig<
  * (`./write-queue.ts`).
  */
 export type StoreHandle<TSchema extends Record<string, unknown>> = NodeSqliteDatabase<TSchema> & {
+  withReadTransaction: <T>(body: (view: NodeSqliteDatabase<TSchema>) => Promise<T>) => Promise<T>;
   /** Runs `body` as the only write transaction on this file at that moment. */
   withWriteLock: <T>(body: () => Promise<T>) => Promise<T>;
   /**
@@ -107,7 +108,7 @@ export type StoreHandle<TSchema extends Record<string, unknown>> = NodeSqliteDat
    * returns the unsubscribe. A refusal re-thrown after the engine ended the transaction is not reported again.
    */
   onDiskFull: (listener: DiskFullListener) => () => void;
-  /** Closes both of this file's connections. {@link VenueStore.close} closes both files. */
+  /** Closes this file's connections. {@link VenueStore.close} closes both files. */
   close: () => Promise<void>;
 };
 
@@ -214,7 +215,7 @@ function openReadConnection(path: string): DatabaseSync {
 /**
  * Opens this node's two database files.
  *
- * **Two Drizzle instances, one per file**: a Drizzle SQLite table cannot name a table in an
+ * **Separate handles per file**: a Drizzle SQLite table cannot name a table in an
  * `ATTACH`ed file, because it quotes `node.sessions` as one identifier. An `ATTACH` issued THROUGH
  * THE HANDLE lands on whichever connection the routing picks at that instant, so an attachment
  * belongs on a connection a caller holds itself.
@@ -223,7 +224,7 @@ function openReadConnection(path: string): DatabaseSync {
  * `@waitron/shared` from the workspace; `@waitron/db` imports this package, so
  * `scripts/workspace-cycles.test.ts` fails on the loop an import back would close.
  *
- * **Two connections per file, and one Drizzle instance over the pair**, so that while
+ * **One Drizzle instance over the writer and its ordinary reader**, so that while
  * `withWriteLock` holds a transaction open, a read whose asynchronous context began outside the
  * body sees committed rows only (`./connections.ts`).
  */
@@ -264,11 +265,34 @@ export async function openVenueStore<
   const handle = <TSchema extends Record<string, unknown>>(
     connections: Connections,
     schema: TSchema,
+    file: string,
   ): StoreHandle<TSchema> => {
     const writes = createWriteQueue(connections);
     const db = drizzleNodeSqlite(connections, { schema });
-    let closed = false;
+    // A transaction on the ordinary reader would also freeze unrelated single statements.
+    const reads = createWriteQueue(connections);
+    let closing: Promise<void> | undefined;
+    const openView = () => {
+      const reader = openReadConnection(join(config.directory, file));
+      reader.exec("pragma query_only = on");
+      return { reader, view: drizzleNodeSqlite(connectionPair(reader, reader), { schema }) };
+    };
+    let snapshot: ReturnType<typeof openView> | undefined;
     return Object.assign(db, {
+      withReadTransaction: async <T>(body: (view: NodeSqliteDatabase<TSchema>) => Promise<T>) => {
+        if (closing) throw new Error("store closed");
+        return reads.exclusive(async () => {
+          const { reader, view } = (snapshot ??= openView());
+          reader.exec("begin deferred");
+          try {
+            const result = await body(view);
+            reader.exec("commit");
+            return result;
+          } finally {
+            if (reader.isTransaction) reader.exec("rollback");
+          }
+        });
+      },
       withWriteLock: <T>(body: () => Promise<T>) => writes.run(body),
       archiveTo: (path: string) => archiveTo(db, path),
       onCommit: (listener: CommitListener) => connections.onCommit(listener),
@@ -290,19 +314,19 @@ export async function openVenueStore<
         }),
       // Idempotent: `node:sqlite` throws "database is not open" on a second close, and a caller
       // that closed one file still has to be able to close the store.
-      close: async () => {
-        if (closed) return;
-        closed = true;
-        try {
-          connections.read.close();
-        } finally {
-          connections.write.close();
-        }
-      },
+      close: () =>
+        (closing ??= reads.exclusive(() => {
+          snapshot?.reader.close();
+          try {
+            connections.read.close();
+          } finally {
+            connections.write.close();
+          }
+        })),
     });
   };
-  const venue = handle(venueFile, config.venueSchema);
-  const node = handle(nodeFile, config.nodeSchema);
+  const venue = handle(venueFile, config.venueSchema, VENUE_FILE);
+  const node = handle(nodeFile, config.nodeSchema, NODE_FILE);
   return {
     venue,
     node,

@@ -35,7 +35,7 @@ import { named, newOrderZoneIn } from "./till-order-zones.js";
 import { readLastOrders } from "./till-last-orders.js";
 import { run, runBodyCourse } from "./till-api-errors.js";
 import type { TillApiDeps } from "./till-api-deps.js";
-import { requireSession } from "./till-session.js";
+import { withSessionRead, requireSession } from "./till-session.js";
 import { readTillSetup, setupRevisionOf, completeTillSetup } from "./till-setup.js";
 import { paysAfterSending } from "./working-order-context.js";
 import { readMadeHereStations } from "./made-here.js";
@@ -114,12 +114,10 @@ export function mountTillMenuRoutes(app: Hono, deps: TillApiDeps, log: Logger): 
 
   app.get("/api/menu-state", (c) =>
     run(c, log, async () => {
-      const session = await requireSession(deps, c);
-      const { device } = session;
-      const asked = c.req.query("zoneId");
-      const zoneId = asked === undefined ? undefined : requireUuidParam(asked, "ServiceZoneId");
-      const { state, setupRead } = await deps.db.withWriteLock(async () => {
-        const tx = deps.db;
+      const { state, setupRead } = await withSessionRead(deps, c, async (tx, session) => {
+        const { device } = session;
+        const asked = c.req.query("zoneId");
+        const zoneId = asked === undefined ? undefined : requireUuidParam(asked, "ServiceZoneId");
         if (zoneId !== undefined) await checkZones(tx, session, [{ zoneId }]);
         const zone =
           zoneId === undefined

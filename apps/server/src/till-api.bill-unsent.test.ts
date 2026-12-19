@@ -1,6 +1,8 @@
+import { randomUUID } from "node:crypto";
+import * as partiesApi from "./parties.js";
 import { eq } from "drizzle-orm";
 import type { Hono } from "hono";
-import { expect, it } from "vitest";
+import { expect, it, vi } from "vitest";
 import { parties, products } from "@waitron/db";
 import { listAdjustmentReasons } from "@waitron/adjustments";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
@@ -65,6 +67,7 @@ async function saveDraft(partyId: string, billId: string, names: string[]) {
     lines: names.map((name) => ({ menuItemId: venue.offerFor(name), quantity: "1" })),
   });
   expect(saved.status, JSON.stringify(saved.json)).toBe(200);
+  return (saved.json as { draft: { id: string; revision: number; lines: { id: string }[] } }).draft;
 }
 
 type ListedBill = {
@@ -198,4 +201,62 @@ it("reports a joined party's bill, which the join brings to this party with its 
     anna.partyId,
   );
   expect(unsentOf(bills, lewis.tabId)).toBe("10.00");
+});
+
+async function changeDuringRead(partyId: string, change: () => Promise<void>) {
+  const original = partiesApi.readPartyBills;
+  const spy = vi.spyOn(partiesApi, "readPartyBills").mockImplementationOnce(async (...args) => {
+    const bills = await original(...args);
+    await change();
+    return bills;
+  });
+  try {
+    return await billList(partyId);
+  } finally {
+    spy.mockRestore();
+  }
+}
+
+it("prices sent and unsent dishes together when a discount lands mid-read", async () => {
+  const { partyId, first } = await table(true);
+  await saveDraft(partyId, first, ["Croquettes"]);
+  const during = await changeDuringRead(partyId, () =>
+    inTx(venue, async (tx) => {
+      const [reason] = await listAdjustmentReasons(tx);
+      await holdDiscount(
+        tx,
+        { reasonId: { complaint: reason!.id }, staffId: venue.operatorId },
+        { workingOrderId: first },
+      );
+    }),
+  );
+  expect(during).toContainEqual(
+    expect.objectContaining({ workingOrderId: first, outstanding: "20.00", unsentAmount: "10.00" }),
+  );
+  expect(await billList(partyId)).toContainEqual(
+    expect.objectContaining({ workingOrderId: first, outstanding: "18.00", unsentAmount: "9.00" }),
+  );
+});
+
+it("keeps the beer in Still to pay when another till sends it mid-read", async () => {
+  const { partyId, first } = await table(true);
+  const draft = await saveDraft(partyId, first, ["Small beer"]);
+  const during = await changeDuringRead(partyId, async () => {
+    const sent = await request("POST", `/api/parties/${partyId}/drafts/${draft.id}/submit`, {
+      dining: "eat_in",
+      submissionId: randomUUID(),
+      draftRevision: draft.revision,
+      expectedPartyRevision: await revisionOf(partyId),
+      groups: [{ lineIds: [draft.lines[0]!.id], release: "fire" }],
+    });
+    expect(sent.status, JSON.stringify(sent.json)).toBe(200);
+  });
+  expect(during).toContainEqual(
+    expect.objectContaining({ workingOrderId: first, outstanding: "20.00", unsentAmount: "3.00" }),
+  );
+  const after = await billList(partyId);
+  expect(after).toContainEqual(
+    expect.objectContaining({ workingOrderId: first, outstanding: "23.00" }),
+  );
+  expect(unsentOf(after, first)).toBeUndefined();
 });
