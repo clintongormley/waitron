@@ -965,7 +965,7 @@ describe("till-app session activity", () => {
           await flush(el);
           const boots = vi.mocked(api.getTill).mock.calls.length;
           if (revoked) second.reject(refusal);
-          else second.resolve(changed);
+          else second.resolve(identity("pass"));
           await flush(el);
           expect(api.getTill).toHaveBeenCalledTimes(boots);
           expect(getDeviceIdentity).toHaveBeenCalledTimes(5);
