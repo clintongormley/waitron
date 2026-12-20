@@ -181,6 +181,9 @@ async function openConnection(path: string): Promise<DatabaseSync> {
     // Connection settings rather than file operations, so no lock stands between these and success.
     connection.exec("pragma foreign_keys = on");
     connection.exec("pragma recursive_triggers = on");
+    // A password reset for an unknown address writes and deletes a decoy mail; its ids must not
+    // stay readable in the file. "fast" zeroes only where that adds no I/O (sqlite.org/pragma).
+    connection.exec("pragma secure_delete = fast");
     registerSearchFunction(connection);
   } catch (error) {
     // A file whose bytes are not a database is first refused by the switch into write-ahead mode,

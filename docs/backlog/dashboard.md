@@ -86,14 +86,15 @@ Printer names in the wide Print queue link to printer details over the queue.
   (right credentials, a role without the permission) and the adjustment approver's
   `adjustment.approval_required` for a right PIN whose role is too low; a signed-in person's
   re-check of their OWN password or code (`profile.ts`) still names the field. Still open:
-  - Password-reset timing (A147, #942; A159, #986): the reset route answers before it looks the
-    address up (`apps/server/src/management-account-routes.ts`), then queues mail. A known address queues one
-    mail; an unknown one queues a mail for a person nobody has and deletes it
-    (`queueAccountRecovery`, `packages/identity/src/account-action.ts`), which "writes and then
-    removes one reset row" in `account-action.test.ts` checks. The mail worker's later send, which
-    only a known address starts, was not measured. Before #2670 queued the mail, a reviewer found
-    the decoy's random person id and token hash still in the database file's bytes after commit
-    and checkpoint; nothing sets `secure_delete`, and the queued decoy was not re-measured.
+  - Password-reset timing (A147, #942; A159, #986; A2164): the reset route answers 202 before it
+    looks the address up (`apps/server/src/management-account-routes.ts`). A known address queues
+    one mail; an unknown one queues and deletes a decoy mail for a person nobody has
+    (`queueAccountRecovery`). The decoy's ids no longer reach the database file: every write
+    connection sets `secure_delete = fast` (`packages/store/src/index.ts`), guarded by "leaves none
+    of the unknown address's decoy ids in the database file" in
+    `packages/identity/src/account-action.test.ts`. Still open: only a known address's mail is later
+    claimed and sent (`apps/server/src/account-mail.ts`: a code row, then SMTP or the relay); whether
+    that background work slows the requester's next requests was not measured.
 
 ## Password-manager autofill in the confirmation window (C98, #934) — still open:
 

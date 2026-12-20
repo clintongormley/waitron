@@ -1,7 +1,11 @@
 import { foldForUniqueness } from "@waitron/db";
 import { randomBytes, randomUUID, randomInt, scrypt } from "node:crypto";
+import { existsSync, readFileSync } from "node:fs";
 import {
+  CORE_CHANGE_SOURCES,
   CORE_MIGRATIONS,
+  installChangeFeed,
+  removeChangeFeed,
   readActivityForPerson,
   outgoingMail,
   captureError,
@@ -918,6 +922,55 @@ describe("management account actions", () => {
       await suite.db.execute(sql`drop trigger if exists tmp_recovery_writes_insert`);
       await suite.db.execute(sql`drop trigger if exists tmp_recovery_writes_delete`);
       await suite.db.execute(sql`drop table if exists tmp_recovery_writes`);
+    }
+  });
+
+  it("leaves none of the unknown address's decoy ids in the database file once committed and checkpointed", async () => {
+    // Captured in the connection's temp database, so the capture writes nothing to the main file.
+    await suite.db.execute(
+      sql`create temp table decoy_ids (person_id text, mail_id text, dedupe_key text)`,
+    );
+    await suite.db
+      .execute(sql`create temp trigger decoy_ids_insert after insert on main.outgoing_mail
+      begin insert into decoy_ids values (new.person_id, new.id, new.dedupe_key); end`);
+    // As on a box, so the change feed's own insert and delete rows are scanned too.
+    await installChangeFeed(suite.db, CORE_CHANGE_SOURCES);
+    const fileBytes = async () => {
+      const [{ file }] = (
+        await suite.db.execute<{ file: string }>(
+          sql`select file from pragma_database_list where name = 'main'`,
+        )
+      ).rows as [{ file: string }];
+      await suite.db.execute(sql`pragma wal_checkpoint(TRUNCATE)`);
+      return Buffer.concat(
+        [file, `${file}-wal`].filter((f) => existsSync(f)).map((f) => readFileSync(f)),
+      );
+    };
+    const captured = async () =>
+      (
+        await suite.db.execute<{ person_id: string; mail_id: string; dedupe_key: string }>(
+          sql`select person_id, mail_id, dedupe_key from decoy_ids order by rowid`,
+        )
+      ).rows;
+    try {
+      await seedManager(suite.db, { email: "bytes-known@x.com" });
+      await run((tx) => queueAccountRecovery(tx, { email: "bytes-unknown@x.com" }));
+      const [decoy] = await captured();
+      const afterDecoy = await fileBytes();
+      // A failing run names the decoy id found in the file.
+      const found = [decoy!.person_id, decoy!.mail_id, decoy!.dedupe_key].filter((id) =>
+        afterDecoy.includes(id),
+      );
+      expect(found).toEqual([]);
+
+      // The known address's live mail is the control: a scan that finds nothing proves nothing.
+      await run((tx) => queueAccountRecovery(tx, { email: "bytes-known@x.com" }));
+      const [, real] = await captured();
+      expect((await fileBytes()).includes(real!.mail_id)).toBe(true);
+    } finally {
+      await removeChangeFeed(suite.db);
+      await suite.db.execute(sql`drop trigger if exists temp.decoy_ids_insert`);
+      await suite.db.execute(sql`drop table if exists temp.decoy_ids`);
     }
   });
 
