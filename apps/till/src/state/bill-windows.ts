@@ -88,6 +88,10 @@ export interface CancellingItem {
   };
 }
 
+/** The rights a dish ticked Refund at Finish table can need: reopening the bill, and taking a
+ * started dish off it. */
+export type FinishRight = "sale.rectify" | "adjustment.approve";
+
 export interface FinishingTable {
   composition: BillComposition;
   partyRevision: number;
@@ -95,7 +99,6 @@ export interface FinishingTable {
   refunds: Record<string, string>;
   /** The finish dialog's `freeItems`: each free item and the paid dishes it comes back with. */
   freeItems: Record<string, string[]>;
-  receipts: { saleId: string; workingOrderId: string; lineId: string; label: string }[];
   refundAtTill: boolean;
   reasons: AdjustmentReason[] | null;
   reasonsLoading: boolean;
@@ -106,6 +109,8 @@ export interface FinishingTable {
   command?: Omit<FinishTableResolution, "approver"> | FinishTableCollect;
   unconfirmed?: boolean;
   retryApproverId?: string;
+  /** The rights the approver last asked for must hold, each one a refusal named. */
+  approverRights?: FinishRight[];
   approval?: { authorizers: StaffMember[]; error: ApproverRefusal | null };
 }
 

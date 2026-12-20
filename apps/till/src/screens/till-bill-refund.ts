@@ -123,8 +123,19 @@ export function issuedRefund(balance: BillBalance | null): boolean {
   );
 }
 
-export function refundSuggested(balance: BillBalance, payment: BillPaymentView): string | null {
+/** What the bill is paid over, but never more than `most`. */
+function excessUpTo(balance: BillBalance | null, most: string | undefined): string | null {
   const excess = overpaidOf(balance);
+  if (excess === null || most === undefined) return excess;
+  return compareDecimal(decimal(excess), decimal(most)) <= 0 ? excess : most;
+}
+
+export function refundSuggested(
+  balance: BillBalance,
+  payment: BillPaymentView,
+  most?: string,
+): string | null {
+  const excess = excessUpTo(balance, most);
   if (excess === null) return null;
   const { applied } = refundableOf(payment);
   return compareDecimal(decimal(excess), decimal(applied)) < 0 ? excess : applied;
@@ -165,11 +176,14 @@ export function billRefunding(
   payment: BillPaymentView,
   suggested: string | null,
   live?: BillRefunding["live"],
+  most?: string,
 ): BillRefunding {
   return {
     surface: order.surface,
     billId: order.billId,
     visit: order.visit,
+    found: order.found,
+    most,
     id,
     payId: order.id,
     live,
@@ -246,6 +260,7 @@ export function directBillRefund(
   pay: BillPaying,
   order: PayingOrder,
   current: () => boolean,
+  most?: string,
 ): BillRefunding | { error: CounterError } {
   const { balance, refusal } = pay;
   if (refusal?.code === "network") return { error: "bill_pay.unconfirmed" };
@@ -259,7 +274,14 @@ export function directBillRefund(
   if (overpaidOf(balance) === null) return { error: { code: "bill.not_overpaid" } };
   const payment = liveRefundPayments(balance)[0];
   if (payment === undefined) return { error: liveRefundRefusal(balance) };
-  return billRefunding(id, order, payment, refundSuggested(balance, payment), { balance, current });
+  return billRefunding(
+    id,
+    order,
+    payment,
+    refundSuggested(balance, payment, most),
+    { balance, current },
+    most,
+  );
 }
 
 export function chooseRefundPayment(
@@ -270,7 +292,7 @@ export function chooseRefundPayment(
   return {
     ...now,
     payment,
-    suggested: refundSuggested(now.live.balance, payment),
+    suggested: refundSuggested(now.live.balance, payment, now.most),
     asked: null,
     refusal: null,
   };
@@ -294,7 +316,7 @@ export function renderBillRefunding(view: {
   cancelApproval: () => void;
 }) {
   const { open, balance, billLabel } = view;
-  const excess = overpaidOf(balance);
+  const excess = excessUpTo(balance, open.most);
   const excessOnly = issuedRefund(balance);
   const overpaid = open.live
     ? { payments: liveRefundPayments(open.live.balance), excess: excess ?? "0.00" }
@@ -313,7 +335,7 @@ export function renderBillRefunding(view: {
       .panelInset=${view.panelInset}
       .previous=${view.previous ?? null}
       .payment=${open.payment}
-      .suggested=${open.suggested ?? (overpaid && balance ? refundSuggested(balance, open.payment) : null)}
+      .suggested=${open.suggested ?? (overpaid && balance ? refundSuggested(balance, open.payment, open.most) : null)}
       .needsApproval=${{
         card: refundNeedsApproval(open.payment, false, view.permissions),
         cash: refundNeedsApproval(open.payment, true, view.permissions),
@@ -505,17 +527,21 @@ export class BillRefunds {
         this.#refundPayment(open, offered[0]!, overpaidOf(open.balance));
       return open.id;
     }
-    await this.openRefund(suggested, order, undefined, true);
+    await this.openRefund(suggested, order, { perPayment: true });
     return this.app.billPaying?.id;
   }
 
-  /** `stillCurrent`, when given, replaces the check that `order` is still the bill on screen. */
+  /** `stillCurrent`, when given, replaces the check that `order` is still the bill on screen; `most`
+   * is the most the window offers back, however much more the bill is paid over when it opens. */
   async openRefund(
     excess: string | null,
     order?: PayingOrder,
-    finish?: true,
-    perPayment?: true,
-    stillCurrent?: () => boolean,
+    {
+      finish,
+      perPayment,
+      stillCurrent,
+      most,
+    }: { finish?: true; perPayment?: true; stillCurrent?: () => boolean; most?: string } = {},
   ): Promise<true | void> {
     const session = this.actions.operatorSession;
     const generation = this.app.loadGeneration;
@@ -544,7 +570,7 @@ export class BillRefunds {
     }
     const { balance } = now;
     if (order !== undefined && !perPayment && balance?.cancelled !== true) {
-      const direct = directBillRefund(++this.#billRefunds, now, order, current);
+      const direct = directBillRefund(++this.#billRefunds, now, order, current, most);
       this.app.billPaying = null;
       this.app.refundedOn = undefined;
       if ("error" in direct) {

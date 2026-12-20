@@ -262,6 +262,8 @@ export interface BillRefunding extends PayingOrder {
   payment: BillPaymentView;
   /** An amount to offer as the part given back: the excess a refused move named. */
   suggested: string | null;
+  /** The most the window offers back: what Finish table said the bill is now paid over. */
+  most?: string;
   terminal: boolean;
   asked: RefundAsk | null;
   refusal: DialogRefusal | null;
