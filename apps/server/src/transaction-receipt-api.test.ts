@@ -403,6 +403,9 @@ it("refuses to email, or email again, an orderless full invoice that is not a co
 it("offers and sends email for a full invoice made from a past receipt", async () => {
   const swap = await seedReissuedReceipt(venue, await parked(venue, "Small beer"));
   const saleId = swap.fullInvoice.saleId;
+  const receipt = await get(saleId);
+  expect(receipt.status).toBe(200);
+  expect(receipt.json).not.toHaveProperty("workingOrderId");
   for (const department of await inTx(venue, (tx) => tx.select().from(departments)))
     await seedDepartmentReceipt(store.db, department.id, {
       operationDescription: "Restaurante",
@@ -872,6 +875,7 @@ it("orderless delivery checks its corrected invoice's zone before any status or 
   );
   const original = await saleOf(order);
   expect(original.counterpartyTaxId).toBe("B00000000");
+  expect((await get(original.id)).json).toMatchObject({ invoiceType: "F1", workingOrderId: order });
   const own = await correctiveOf(original.id, false, {
     counterpartyTaxId: original.counterpartyTaxId,
     counterpartyLegalName: original.counterpartyLegalName,

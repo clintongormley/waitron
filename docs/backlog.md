@@ -693,8 +693,8 @@ _Formerly A3, A8 and B6; part of A9._ Detail: [backlog/printers.md](backlog/prin
 - **The virtual PDF printer.** Print-payload retention is handled by daily housekeeping; virtual PDF output remains.
   [Detail](backlog/printers.md#the-virtual-pdf-printer)
 
-- **A4 layouts and full invoice delivery status.** Decide which roll printouts also need A4. Show the billed invoice’s delivery status when opened from a refund or correction.
-  [Detail](backlog/printers.md#a4-layouts-and-full-invoice-delivery-status)
+- **A4 layouts.** Decide which roll printouts also need A4.
+  [Detail](backlog/printers.md#a4-layouts)
 
 - **A4 receipt copies.** When adding A4 receipt printing, have the copy-audit writer require a
   receipt-page job. Test that it accepts a receipt page and refuses an A4 invoice page.

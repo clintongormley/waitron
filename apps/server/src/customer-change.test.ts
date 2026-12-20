@@ -1173,3 +1173,42 @@ describe("Change customer on a settled full invoice whose bill is reopened in pl
     ]);
   });
 });
+
+it.each([false, true])(
+  "emails the bill's version after a details correction (reopened=%s)",
+  async (reopened) => {
+    const { saleId, billId } = await fixture.fullInvoice(venue, { cash: "37.00" });
+    if (reopened) expect((await reopenInPlace(venue, billId)).status).toBe(200);
+    const answer = await change(
+      saleId,
+      {
+        ...renamed("Harbour Foods Ltd"),
+        correctiveDelivery: { medium: "email", recipient: "accounts@harbour.test" },
+      },
+      { app: mailApp },
+    );
+    expect(answer.json).toMatchObject({ kind: "details" });
+    const { corrective } = answer.json as { corrective: { sent: { id: string } } };
+    await inTx(venue, async (tx) => {
+      const queued = await startInvoiceEmail(tx, corrective.sent.id);
+      await settleInvoiceEmail(tx, queued!, 1, { status: "sent" }, new Date());
+    });
+    const corrected = await onlyCorrectiveOf(saleId);
+    const receipt = await send(mailApp, adminCookie, "GET", `/api/transactions/${saleId}/receipt`);
+    expect(receipt.json).toMatchObject({ workingOrderId: billId });
+    const requestKey = randomUUID();
+    const result = await send(mailApp, adminCookie, "POST", `/api/sales/${billId}/deliveries`, {
+      medium: "email",
+      recipient: "guest@example.test",
+      requestKey,
+    });
+    expect(result.status, JSON.stringify(result.json)).toBe(200);
+    const sent = await venue.db
+      .select({ saleId: invoiceDeliveries.saleId })
+      .from(invoiceDeliveries)
+      .where(eq(invoiceDeliveries.requestKey, requestKey));
+    expect(sent.map((row) => row.saleId).sort()).toEqual(
+      reopened ? [saleId, corrected].sort() : [saleId],
+    );
+  },
+);

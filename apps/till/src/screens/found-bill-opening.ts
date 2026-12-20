@@ -42,7 +42,7 @@ import type {
   HistoricalReceiptOpening,
   TillDocumentDelivery,
 } from "./till-document-delivery.js";
-import { standsAsFullInvoice } from "./ticket-delivery.js";
+import { deliversAsFullInvoice, standsAsFullInvoice } from "./ticket-delivery.js";
 import { InvoiceCorrectionSession } from "../state/invoice-correction.js";
 import { NO_RECEIPT_PRINTER } from "../widgets/give-back-dialog.js";
 import type { GiveBackCloseDetail, GiveBackFill } from "../widgets/give-back-dialog.js";
@@ -261,11 +261,14 @@ export class FoundBillOpening {
       } else {
         const result = await api.getTransactionReceipt(saleId, { signal: controller.signal });
         if (!current()) return;
+        const billId =
+          workingOrderId ??
+          (deliversAsFullInvoice(result) ? (result.workingOrderId ?? null) : null);
         this.host.setResult(result);
-        this.host.showTicket(workingOrderId ?? undefined, {
+        this.host.showTicket(billId ?? undefined, {
           kind: "invoice",
           saleId,
-          workingOrderId,
+          workingOrderId: billId,
           returnTo: row.returnTo ?? "find-bill",
           found: row.found,
         });

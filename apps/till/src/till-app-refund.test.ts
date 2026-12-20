@@ -298,6 +298,25 @@ describe("A737 post-invoice refund integration", () => {
       );
     });
 
+    it("Money back under way opens the billed F1", async () => {
+      const { el, view } = await open({
+        readGiveBack: vi.fn().mockResolvedValue({ ...VIEW, underWay: UNDER_WAY }),
+        getInvoiceCorrection: vi.fn().mockResolvedValue(UNDER_WAY),
+      });
+      emit(ticket(el)!, "back-to-find-bill");
+      await expect.poll(() => ticket(el)).toBeNull();
+      const getInvoiceDeliveries = vi.fn().mockResolvedValue(null);
+      Object.assign(el.api, {
+        getInvoiceDeliveries,
+        getTransactionReceipt: vi
+          .fn()
+          .mockResolvedValue({ ...saleResult, invoiceType: "F1", workingOrderId: "bill-9" }),
+      });
+      emit(view, "find-refund-open", { saleId: "sale-1" });
+      await vi.waitFor(() => expect(giveBack(el)).not.toBeNull());
+      await vi.waitFor(() => expect(getInvoiceDeliveries).toHaveBeenCalledWith("bill-9"));
+    });
+
     it("keeps Money back under way's end screen after Finish", async () => {
       const allBack = {
         ...UNDER_WAY,

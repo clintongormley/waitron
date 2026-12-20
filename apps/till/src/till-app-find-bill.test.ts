@@ -1,6 +1,11 @@
 import { balanceOf } from "../test/bill-pay-app.js";
 import { appText } from "../test/order-refusal.js";
-import { BAR_PRINTER, receiptPrinterEquipment } from "../test/pay-equipment-fixtures.js";
+import {
+  equipmentItem,
+  roleOf,
+  BAR_PRINTER,
+  receiptPrinterEquipment,
+} from "../test/pay-equipment-fixtures.js";
 import { deviceZonesFixture } from "../test/device-zones.js";
 import type { TillFindBillScreen } from "./screens/till-find-bill-screen.js";
 import {
@@ -867,6 +872,97 @@ describe("A737 Find a bill page", () => {
     history.back();
     await expect.poll(() => pageOf(el)).toBeNull();
     expect(location.pathname).toBe("/app/tabs/counter/pane/basket");
+  });
+  it("uses the full invoice's own bill when the opening row lacks it", async () => {
+    const getReceiptPrintStatus = vi.fn().mockResolvedValue({ status: "not_queued" });
+    const { view } = await open({
+      getTransactionReceipt: vi.fn().mockResolvedValue({
+        ...saleResult,
+        invoiceType: "F1",
+        workingOrderId: "bill-7",
+      }),
+      getReceiptPrintStatus,
+    });
+    emit(view, "find-transaction-open", { row: transactionRow({ workingOrderId: null }) });
+    await vi.waitFor(() => expect(getReceiptPrintStatus).toHaveBeenCalledWith("bill-7"));
+  });
+  it("Refund Original leaves a simplified receipt without a bill print read", async () => {
+    const receipt = { ...saleResult, invoiceType: "F2", workingOrderId: "bill-7" };
+    const getReceiptPrintStatus = vi.fn().mockResolvedValue({ status: "not_queued" });
+    const { el, view } = await open({
+      getTenderRefundAcknowledgment: vi.fn().mockResolvedValue(acknowledgment),
+      getTransactionReceipt: vi.fn().mockResolvedValue(receipt),
+      getReceiptPrintStatus,
+    });
+    emit(view, "find-transaction-open", { row: refundRow() });
+    await vi.waitFor(() => expect(refundView(el)).not.toBeNull());
+    emit(refundView(el)!, "refund-original");
+    await vi.waitFor(() => expect(ticket(el)?.result).toEqual(receipt));
+    expect(getReceiptPrintStatus).not.toHaveBeenCalled();
+  });
+  it("Refund Original shows billed F1 delivery and sends Email and Print", async () => {
+    const sent = { ...refusedEmail, status: "sent", failureCode: null };
+    const office = equipmentItem("office", "Office", { kind: "a4" });
+    const getReceiptPrintStatus = vi.fn().mockResolvedValue({ status: "not_queued" });
+    const getInvoiceDeliveries = vi.fn().mockResolvedValue({
+      current: sent,
+      history: [sent],
+      originalCompleted: true,
+      originalPrinterId: null,
+      actions: {
+        email: { designation: "duplicate" },
+        print: { printers: [office], designation: "duplicate" },
+        retryOriginal: null,
+        receiptInstead: null,
+      },
+    });
+    const requestEmailDelivery = vi.fn().mockResolvedValue({});
+    const requestPrintDelivery = vi.fn().mockResolvedValue({});
+    const { el, view } = await open({
+      getTenderRefundAcknowledgment: vi.fn().mockResolvedValue(acknowledgment),
+      getTransactionReceipt: vi.fn().mockResolvedValue({
+        ...saleResult,
+        invoiceType: "F1",
+        workingOrderId: "bill-7",
+      }),
+      getDeviceEquipment: vi
+        .fn()
+        .mockResolvedValue({ roles: [roleOf("invoice", office, [office])] }),
+      getReceiptPrintStatus,
+      getInvoiceDeliveries,
+      requestEmailDelivery,
+      requestPrintDelivery,
+    });
+    emit(view, "find-transaction-open", { row: refundRow() });
+    await vi.waitFor(() => expect(refundView(el)).not.toBeNull());
+    emit(refundView(el)!, "refund-original");
+    const checkReads = async (count: number) =>
+      vi.waitFor(() => {
+        expect(getInvoiceDeliveries).toHaveBeenNthCalledWith(count, "bill-7");
+        expect(getReceiptPrintStatus).toHaveBeenNthCalledWith(count, "bill-7");
+      });
+    await checkReads(1);
+    const root = ticket(el)!.shadowRoot!;
+    await vi.waitFor(() => expect(root.textContent).toContain(sent.invoiceRecipientEmail));
+    emit(ticket(el)!, "email-invoice");
+    await flush(el);
+    emit(root.querySelector("wt-invoice-email-dialog")!, "invoice-email-send", {
+      recipient: "copy@example.com",
+    });
+    await checkReads(2);
+    expect(requestEmailDelivery).toHaveBeenCalledExactlyOnceWith(
+      "bill-7",
+      "copy@example.com",
+      expect.any(String),
+    );
+    await printAgain(el);
+    await checkReads(3);
+    expect(requestPrintDelivery).toHaveBeenCalledExactlyOnceWith(
+      "bill-7",
+      "office",
+      expect.any(String),
+    );
+    expect(requestPrintDelivery.mock.calls[0]![2]).not.toBe(requestEmailDelivery.mock.calls[0]![2]);
   });
   it("opens the refund's original fiscal receipt through its sale identity and leaves its filed totals unchanged", async () => {
     const getTransactionReceipt = vi.fn().mockResolvedValue(saleResult);

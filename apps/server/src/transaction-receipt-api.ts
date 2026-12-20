@@ -51,7 +51,7 @@ import type { TillApiDeps } from "./till-api-deps.js";
 import { assertRequestDevice, mayDeliverInvoice, requireSession } from "./till-session.js";
 import { tillReceiptPreview } from "./till-receipt-preview.js";
 import { correctionSaleOf } from "./sale-payments.js";
-import { readTransactionReceipt } from "./transaction-receipt.js";
+import { readTransactionReceipt, readTransactionReceiptWithBill } from "./transaction-receipt.js";
 import { cancelsWhatItCorrects } from "./corrective-to-zero.js";
 import { readOfferedReceiptLanguages } from "./venue-locale.js";
 import { withEmailFailure } from "./unsent-email-cause.js";
@@ -300,12 +300,18 @@ export function mountTransactionReceiptApi(
           session,
           scope.workingOrderIds.map((orderId) => ({ orderId })),
         );
-        const ticket = await readTransactionReceipt(deps.backend, tx, deps.cfg, id);
+        const { ticket, workingOrderId } = await readTransactionReceiptWithBill(
+          deps.backend,
+          tx,
+          deps.cfg,
+          id,
+        );
         // Shown beside the ticket, never printed on it. A full invoice answers for its receipt.
         const advanceId = await correctionSaleOf(tx, brandSaleId(id));
         const takenOffBy = (await advancesTakenOff(tx, [advanceId])).get(advanceId);
         return {
           ...(await tillReceiptPreview(tx, id, ticket, deps.cfg.practiceMode === true)),
+          ...(workingOrderId === null ? {} : { workingOrderId }),
           ...(takenOffBy === undefined ? {} : { takenOffBy }),
           ...((await cancelsWhatItCorrects(tx, id)) ? { cancellation: true } : {}),
         };

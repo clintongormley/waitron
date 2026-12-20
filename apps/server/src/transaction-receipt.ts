@@ -183,6 +183,16 @@ export async function readTransactionReceipt(
   saleId: string,
   settlement: { justSettled?: boolean } = {},
 ): Promise<TillSaleResult> {
+  return (await readTransactionReceiptWithBill(backend, tx, cfg, saleId, settlement)).ticket;
+}
+
+export async function readTransactionReceiptWithBill(
+  backend: FiscalBackend,
+  tx: Transaction,
+  cfg: TradingContext,
+  saleId: string,
+  settlement: { justSettled?: boolean } = {},
+): Promise<{ ticket: TillSaleResult; workingOrderId: string | null }> {
   const scope = await resolveTransactionScope(tx, saleId);
   const [issued] = await tx
     .select({ sale: sales, code: invoiceSeries.code, settlementId: saleSettlements.id })
@@ -201,7 +211,7 @@ export async function readTransactionReceipt(
   const groupId =
     sale.workingOrderId ??
     (scope.workingOrderIds.length === 1 ? scope.workingOrderIds[0] : undefined);
-  return {
+  const ticket: TillSaleResult = {
     ...((await readAdvanceOrderLabel(tx, sale)) ??
       (groupId === undefined
         ? { orderLabel: null, orderNumber: 0 }
@@ -229,4 +239,5 @@ export async function readTransactionReceipt(
     ...(await readSalePayments(tx, sale, issued.settlementId !== null, settlement)),
     ...receiptQr(backend, filed?.verificationUrl),
   };
+  return { ticket, workingOrderId: sale.workingOrderId };
 }
