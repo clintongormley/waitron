@@ -10,7 +10,161 @@ type DrawerKind = (typeof drawerEntries.$inferSelect)["kind"];
 type EntryKind = (typeof timeEntries.$inferSelect)["entryKind"];
 type CorrectionStatus = NonNullable<(typeof timeEntries.$inferSelect)["correctionStatus"]>;
 
+function workbookIntros(overlap: string) {
+  return {
+    sinceCopyIntro: `Tot el que ha registrat el servidor des de {time}, 10 minuts abans de l’última venda o comanda de la còpia amb què es va iniciar el nou servidor principal. ${overlap} De les comandes anteriors només es mostren les que s’han liquidat o recollit o de les quals s’ha enviat o servit alguna línia des de llavors. No es mostren altres canvis en files anteriors.`,
+    sinceOwnIntro: `Tot el que ha registrat el servidor des de {time}, 7 dies abans de l’última venda o comanda pròpia. El servidor no ha rebut l’hora de l’última venda o comanda de la còpia amb què es va iniciar el nou servidor principal. No es mostra res anterior. ${overlap} De les comandes anteriors només es mostren les que s’han liquidat o recollit o de les quals s’ha enviat o servit alguna línia des de llavors. No es mostren altres canvis en files anteriors.`,
+    sinceAllIntro: `Tot el que ha registrat el servidor. ${overlap}`,
+    paymentsCopyIntro: `Tots els pagaments i moviments de caixa registrats al servidor des de {time}, 10 minuts abans de l’última venda o comanda de la còpia amb què es va iniciar el nou servidor principal. També s’inclouen els pagaments i les devolucions anteriors que han canviat d’estat des de llavors. ${overlap}`,
+    paymentsOwnIntro: `Tots els pagaments i moviments de caixa registrats al servidor des de {time}, 7 dies abans de l’última venda o comanda pròpia. També s’inclouen els pagaments i les devolucions anteriors que han canviat d’estat des de llavors. El servidor no ha rebut l’hora de l’última venda o comanda de la còpia amb què es va iniciar el nou servidor principal. ${overlap}`,
+  };
+}
+
+const workbookCa = {
+  ...workbookIntros("Pot ser que algunes files ja siguin al nou servidor principal."),
+  invoiceSheet: "Factures",
+  invoiceIntro:
+    "Registres de facturació que el nou servidor principal no tenia en el moment indicat ({time}), l’última vegada que va comunicar al servidor actual què tenia. Pot ser que el servidor actual encara n’hi enviï alguns abans que se n’esborrin les dades.",
+  uncomparedIntro:
+    "Tots els registres de facturació del servidor actual, {time}. No s’han comparat amb els del nou servidor principal i pot ser que ja en tingui alguns.",
+  chainFields: {
+    nodeId: "Servidor",
+    sifId: "Registre del sistema",
+    idSistemaInformatico: "Sistema",
+    numeroInstalacion: "Instal·lació",
+  } as Readonly<Record<string, string>>,
+  voidedAtColumn: "Data d’anul·lació",
+  recordColumns: [
+    "Cadena",
+    "Número de registre",
+    "Tipus de registre",
+    "Data de creació del registre",
+    "Estat de l’enviament a l’AEAT",
+    "Cadena completa a la llista",
+  ],
+  recordTypes: { issue: "Alta", cancellation: "Anul·lació" },
+  filingStates: {
+    pendiente: "Pendent",
+    enviando: "En curs d’enviament",
+    aceptado: "Acceptat",
+    aceptado_con_errores: "Acceptat amb errors",
+    rechazado: "Rebutjat",
+    detenido: "Retingut",
+    retenido: "Apartat",
+  } as Readonly<Record<string, string>>,
+  notFiled: "Sense estat d’enviament",
+  yes: "Sí",
+  no: "No",
+  ordersSheet: "Comandes",
+  orderColumns: [
+    "Número de comanda",
+    "Nom de la comanda",
+    "Estat de la comanda",
+    "Data d’obertura",
+    "Data de liquidació",
+    "Data de recollida",
+    "Línia",
+    "Article",
+    "Quantitat",
+    "Preu unitari",
+    "Total de la línia",
+    "Data d’enviament",
+    "Data del servei",
+  ],
+  orderStatuses: {
+    open: "Oberta",
+    placed: "Feta",
+    settled: "Liquidada",
+    abandoned: "Abandonada",
+  } satisfies Record<OrderStatus, string>,
+  paymentsSheet: "Pagaments i caixa",
+  paymentColumns: [
+    "Tipus",
+    "Data de registre",
+    "Últim canvi",
+    "Import",
+    "Propina",
+    "Mètode",
+    "Estat",
+    "Número de comanda",
+    "Proveïdor",
+    "Referència del proveïdor",
+    "Referència de devolució del proveïdor",
+    "Pagament del compte",
+    "Devolució",
+    "Persona",
+    "Identificador",
+  ],
+  paymentKinds: {
+    part: "Pagament",
+    card: "Pagament amb targeta",
+    refund: "Devolució",
+    cardRefund: "Devolució a la targeta",
+    drawer: "Calaix de caixa",
+  },
+  refundStates: { pending: "Pendent", completed: "Completada", failed: "Fallida" } satisfies Record<
+    RefundState,
+    string
+  >,
+  cardRefundStates: { succeeded: "Completada", failed: "Fallida" } satisfies Record<
+    CardRefundState,
+    string
+  >,
+  partPaymentStates: {
+    pending: "Pendent",
+    received: "Rebut",
+    failed: "Fallit",
+    declined: "Rebutjat",
+  } satisfies Record<PartPaymentState, string>,
+  drawerKinds: {
+    cash_payment: "Pagament en efectiu",
+    card_payment: "Pagament amb targeta",
+    cash_refund: "Devolució en efectiu",
+    cash_in: "Entrada d’efectiu",
+    cash_out: "Sortida d’efectiu",
+    count: "Recompte",
+    recount: "Nou recompte",
+    finish: "Tancament",
+  } satisfies Record<DrawerKind, string>,
+  hoursSheet: "Jornada laboral",
+  hoursColumns: [
+    "Persona",
+    "Tipus de registre",
+    "Data del fet",
+    "Data de registre",
+    "Registre corregit",
+    "Estat de la correcció",
+    "Motiu de la correcció",
+    "Identificador",
+  ],
+  entryKinds: {
+    in: "Entrada",
+    out: "Sortida",
+    break_start: "Inici de la pausa",
+    break_end: "Final de la pausa",
+    correction: "Correcció",
+    confirmation: "Confirmació",
+    day_approval: "Aprovació de la jornada",
+  } satisfies Record<EntryKind, string>,
+  correctionStatuses: {
+    requested: "Sol·licitada",
+    approved: "Aprovada",
+    declined: "Rebutjada",
+    disputed: "En disputa",
+  } satisfies Record<CorrectionStatus, string>,
+  activitySheet: "Activitat",
+  activityColumns: ["Data", "Tipus", "Persona", "Tipus d’element", "Element"],
+} as const;
 export const OLD_BOX_DATA_WORDS = {
+  "ca-ES": workbookCa,
+  "ca-ES-valencia": {
+    ...workbookCa,
+    ...workbookIntros("Pot ser que algunes files ja siguen al nou servidor principal."),
+    invoiceIntro:
+      "Registres de facturació que el nou servidor principal no tenia en el moment indicat ({time}), l’última vegada que va comunicar al servidor actual què tenia. Pot ser que el servidor actual encara n’hi envie alguns abans que se n’esborren les dades.",
+    uncomparedIntro:
+      "Tots els registres de facturació del servidor actual, {time}. No s’han comparat amb els del nou servidor principal i pot ser que ja en tinga alguns.",
+  },
   en: {
     invoiceSheet: "Invoices",
     invoiceIntro:

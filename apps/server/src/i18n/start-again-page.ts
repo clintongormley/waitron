@@ -1,4 +1,4 @@
-import type { SupportedLocale } from "@waitron/shared";
+import type { WaitingUiLocale } from "./waiting-page.js";
 
 export interface StartAgainPageWords {
   filesFound: string;
@@ -28,12 +28,67 @@ export interface StartAgainPageWords {
   moved: (folder: string) => string;
 }
 
+const startCa: StartAgainPageWords = {
+  filesFound: "Fitxers trobats:",
+  more: (n) => `i ${n} més`,
+  password: "Contrasenya de l’administrador",
+  choiceLegend: "Què ha de fer el servidor?",
+  keepTitle: "Conservar-ho tot i aturar-se.",
+  keepDetail:
+    "No es mou res. Aquesta pàgina es manté fins que es torni a instal·lar Waitron al servidor.",
+  moveTitle: "Apartar aquests fitxers i acabar «Torna a començar».",
+  moveDetail:
+    "Els fitxers es mouen sense canvis a una carpeta nova del servidor i s’elimina la resta de la configuració interrompuda. El servidor inicia una nova configuració inicial, on pots restaurar una còpia de seguretat o tornar a configurar-lo.",
+  moveUnsent:
+    "Si els fitxers corresponen a un local que ha fet vendes, els registres de facturació que encara no havia enviat a l’AEAT es queden sense enviar. El servidor no envia res dels fitxers apartats.",
+  continue: "Continua",
+  insecureForm: "No es pot triar per HTTP.",
+  choiceMissing: "No s’ha triat cap opció.",
+  wrongPassword:
+    "La contrasenya no és la de l’administrador de la configuració interrompuda. No s’ha canviat res.",
+  forgotten:
+    "Si has oblidat la contrasenya, no pots continuar en aquesta pàgina. Si tornes a instal·lar Waitron, el servidor comença de zero i es perd tot, inclosos aquests fitxers, llevat que després es restauri una còpia de seguretat.",
+  throttled: (n) =>
+    `Massa contrasenyes incorrectes. Les accions de recuperació que requereixen la contrasenya de l’administrador estan bloquejades durant ${n === 1 ? "1 minut" : `${n} minuts`}. No s’ha canviat res.`,
+  filesChanged:
+    "Els fitxers del servidor han canviat des que s’ha obert la pàgina. No s’ha canviat res.",
+  notOffered: "Aquesta opció ja no està disponible. No s’ha canviat res.",
+  insecure: "L’opció s’ha enviat per una connexió insegura. No s’ha canviat res.",
+  otherPage: "L’opció s’ha enviat des de fora de la pàgina. No s’ha canviat res.",
+  busy: "Un altre programa de Waitron fa servir els fitxers del servidor. No s’ha canviat res.",
+  diskFull:
+    "El disc del servidor és ple i no s’ha pogut desar l’opció. No s’ha mogut res. Si tornes a instal·lar Waitron, el servidor comença de zero i es perd tot, inclosos aquests fitxers, llevat que després es restauri una còpia de seguretat.",
+  moveUnavailable:
+    "No es poden apartar els fitxers en aquest servidor. El sistema tracta la carpeta on són i la carpeta de fitxers apartats com a discos diferents i «Torna a començar» mai no copia els fitxers. No s’ha canviat res.",
+  notSaved: "El servidor no ha pogut desar l’opció. No s’ha mogut res.",
+  notFinished: "«Torna a començar» no ha pogut acabar. Els fitxers trobats no han canviat.",
+  moved: (folder) =>
+    `«Torna a començar» ha acabat. Els fitxers són a ${folder}. Waitron es reinicia per a una nova configuració inicial. Torna a carregar la pàgina d’aquí a un minut.`,
+};
 /**
  * The choice's words, kept apart from `OPERATOR_WORDS` because `moveDetail` is the one sentence on
  * the recovery page allowed to say something is removed (owner-approved exception, 2026-10-25);
  * every other string here is held by `recovery-surface.test.ts` to never suggest deleting.
  */
-export const START_AGAIN_PAGE_WORDS: Readonly<Record<SupportedLocale, StartAgainPageWords>> = {
+export const START_AGAIN_PAGE_WORDS: Readonly<Record<WaitingUiLocale, StartAgainPageWords>> = {
+  "ca-ES": startCa,
+  "ca-ES-valencia": {
+    ...startCa,
+    moved: (folder) =>
+      `«Torna a començar» ha acabat. Els fitxers són a ${folder}. Waitron es reinicia per a una nova configuració inicial. Torna a carregar la pàgina d’ací a un minut.`,
+    keepTitle: "Conservar-ho tot i parar.",
+    keepDetail:
+      "No es mou res. Esta pàgina es manté fins que es torne a instal·lar Waitron al servidor.",
+    moveTitle: "Apartar estos fitxers i acabar «Torna a començar».",
+    forgotten:
+      "Si has oblidat la contrasenya, no pots continuar en esta pàgina. Si tornes a instal·lar Waitron, el servidor comença de zero i es perd tot, inclosos estos fitxers, llevat que després es restaure una còpia de seguretat.",
+    notOffered: "Esta opció ja no està disponible. No s’ha canviat res.",
+    diskFull:
+      "El disc del servidor és ple i no s’ha pogut guardar l’opció. No s’ha mogut res. Si tornes a instal·lar Waitron, el servidor comença de zero i es perd tot, inclosos estos fitxers, llevat que després es restaure una còpia de seguretat.",
+    moveUnavailable:
+      "No es poden apartar els fitxers en este servidor. El sistema tracta la carpeta on són i la carpeta de fitxers apartats com a discos diferents i «Torna a començar» mai no copia els fitxers. No s’ha canviat res.",
+    notSaved: "El servidor no ha pogut guardar l’opció. No s’ha mogut res.",
+  },
   "en-GB": {
     filesFound: "Files found:",
     more: (n) => `and ${n} more`,

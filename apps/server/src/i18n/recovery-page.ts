@@ -1,11 +1,12 @@
-import type { ErrorCode, SupportedLocale } from "@waitron/shared";
+import type { WaitingUiLocale } from "./waiting-page.js";
+import type { ErrorCode } from "@waitron/shared";
 import type { VenueHolderKind } from "@waitron/db";
 import type { RecoveryLevel } from "../recovery-state.js";
 
 /** Keyed by locale, so an entry with no Spanish fails the typecheck. */
 export type OperatorWords = Readonly<
   Record<
-    SupportedLocale,
+    WaitingUiLocale,
     {
       /** What is wrong, in the operator's terms. */
       title: string;
@@ -16,21 +17,30 @@ export type OperatorWords = Readonly<
 >;
 
 /** Each kind's name on the page. `script` and an unknown holder share the last row. */
-const HOLDER_NAMES: Readonly<Record<VenueHolderKind, Readonly<Record<SupportedLocale, string>>>> = {
-  server: { "en-GB": "the main Waitron program", "es-ES": "el programa principal de Waitron" },
-  restore: {
-    "en-GB": "a restore from a backup",
-    "es-ES": "una restauración desde una copia de seguridad",
-  },
-  rejoin: {
-    "en-GB": "a rejoin of this box to its venue",
-    "es-ES": "la reincorporación de este servidor a su local",
-  },
-  provisioning: {
-    "en-GB": "the Waitron setup command",
-    "es-ES": "el comando de configuración de Waitron",
-  },
-  script: { "en-GB": "another Waitron program", "es-ES": "otro programa de Waitron" },
+const HOLDER_NAMES: Readonly<Record<VenueHolderKind, Readonly<Record<"en-GB" | "es-ES", string>>>> =
+  {
+    server: { "en-GB": "the main Waitron program", "es-ES": "el programa principal de Waitron" },
+    restore: {
+      "en-GB": "a restore from a backup",
+      "es-ES": "una restauración desde una copia de seguridad",
+    },
+    rejoin: {
+      "en-GB": "a rejoin of this box to its venue",
+      "es-ES": "la reincorporación de este servidor a su local",
+    },
+    provisioning: {
+      "en-GB": "the Waitron setup command",
+      "es-ES": "el comando de configuración de Waitron",
+    },
+    script: { "en-GB": "another Waitron program", "es-ES": "otro programa de Waitron" },
+  };
+
+const holderCa: Record<VenueHolderKind, string> = {
+  server: "el programa principal de Waitron",
+  restore: "una restauració des d’una còpia de seguretat",
+  rejoin: "la reincorporació del servidor al local",
+  provisioning: "l’ordre de configuració de Waitron",
+  script: "un altre programa de Waitron",
 };
 
 export type RecoveryDetail = readonly [label: string, value: string];
@@ -58,32 +68,63 @@ export const FREE_SPACE = {
  * The page's own fixed wording. `code` and `at` come from outside and are shown as recorded, the
  * trigger `names` through `redactSecrets`. Each line is escaped whole where it is rendered.
  */
-export const RECOVERY_PAGE_WORDS: Readonly<
-  Record<
-    SupportedLocale,
-    {
-      heading: string;
-      stoppedHeading: string;
-      retry: string;
-      details: string;
-      logTail: string;
-      lastFailure: (at: string) => string;
-      status: (level: RecoveryLevel, failures: number) => RecoveryDetail;
-      stoppedStatus: (level: RecoveryLevel) => RecoveryDetail;
-      uncountedStatus: (level: RecoveryLevel) => RecoveryDetail;
-      refusedAtStartStatus: (level: RecoveryLevel) => RecoveryDetail;
-      freeSpace: (amount: string) => RecoveryDetail;
-      unknownSpace: string;
-      missingTriggers: (names: string) => RecoveryDetail;
-      changedTriggers: (names: string) => RecoveryDetail;
-      lastError: (code: string, at: string) => RecoveryDetail;
-      noCode: string;
-      noTime: string;
-      noLog: string;
-      logHidden: string;
-    }
-  >
-> = {
+interface RecoveryPageWords {
+  heading: string;
+  stoppedHeading: string;
+  retry: string;
+  details: string;
+  logTail: string;
+  lastFailure: (at: string) => string;
+  status: (level: RecoveryLevel, failures: number) => RecoveryDetail;
+  stoppedStatus: (level: RecoveryLevel) => RecoveryDetail;
+  uncountedStatus: (level: RecoveryLevel) => RecoveryDetail;
+  refusedAtStartStatus: (level: RecoveryLevel) => RecoveryDetail;
+  freeSpace: (amount: string) => RecoveryDetail;
+  unknownSpace: string;
+  missingTriggers: (names: string) => RecoveryDetail;
+  changedTriggers: (names: string) => RecoveryDetail;
+  lastError: (code: string, at: string) => RecoveryDetail;
+  noCode: string;
+  noTime: string;
+  noLog: string;
+  logHidden: string;
+}
+const levelsCa = { normal: "normal", recovery: "recuperació" };
+const pageCa: RecoveryPageWords = {
+  heading: "Waitron no s’ha iniciat",
+  stoppedHeading: "Waitron s’ha aturat",
+  retry: "Torna a provar l’inici normal",
+  details: "Detalls",
+  logTail: "Final del registre",
+  lastFailure: (at) => `Per què ha fallat l’últim inici (${at})`,
+  status: (level, n) => ["Nivell", `${levelsCa[level]}. Intents fallits: ${n}.`],
+  stoppedStatus: (level) => ["Nivell", `${levelsCa[level]}. S’ha aturat mentre funcionava.`],
+  uncountedStatus: (level) => [
+    "Nivell",
+    `${levelsCa[level]}. No s’ha comptat l’inici perquè el disc és ple.`,
+  ],
+  refusedAtStartStatus: (level) => [
+    "Nivell",
+    `${levelsCa[level]}. S’ha rebutjat l’inici abans de començar i no s’ha comptat.`,
+  ],
+  freeSpace: freeSpaceCa,
+  unknownSpace: "desconegut",
+  missingTriggers: (names) => ["Disparadors que falten", names],
+  changedTriggers: (names) => ["Disparadors modificats", names],
+  lastError: (code, at) => ["Últim error", `${code}, data: ${at}`],
+  noCode: "cap",
+  noTime: "mai",
+  noLog: "(encara no hi ha cap registre)",
+  logHidden:
+    "El registre i el motiu de l’error de l’últim inici estan ocults perquè no s’ha pogut llegir un fitxer de configuració del servidor o perquè un valor secret té menys de 8 caràcters i no es pot ocultar amb seguretat.",
+};
+export const RECOVERY_PAGE_WORDS: Readonly<Record<WaitingUiLocale, RecoveryPageWords>> = {
+  "ca-ES": pageCa,
+  "ca-ES-valencia": {
+    ...pageCa,
+    stoppedHeading: "Waitron s’ha parat",
+    stoppedStatus: (level) => ["Nivell", `${levelsCa[level]}. S’ha parat mentre funcionava.`],
+  },
   "en-GB": {
     heading: "Waitron did not start",
     stoppedHeading: "Waitron stopped",
@@ -155,6 +196,10 @@ export const RECOVERY_PAGE_WORDS: Readonly<
 export function holderStalledText(kind: VenueHolderKind | undefined): OperatorWords {
   const name = HOLDER_NAMES[kind ?? "script"];
   return {
+    ...regional(
+      `La base de dades del servidor està ocupada per ${holderCa[kind ?? "script"]}, que sembla que ha deixat de respondre.`,
+      "Waitron normalment tanca en dos minuts un programa propi que deixa de respondre. Quan s’apaga el servidor es tanca qualsevol programa que ocupa la base de dades.",
+    ),
     "en-GB": {
       title: `The box's database is held by ${name["en-GB"]}, which appears to have stopped responding.`,
       action:
@@ -184,6 +229,11 @@ export const HOLDER_STALLED = "provisioning.database_holder_stalled";
 /** Typed so a misspelled code below fails the typecheck rather than rendering the generic line. */
 type RecoveryCode = ErrorCode | typeof BOOT_INCOMPLETE | typeof HOLDER_STALLED;
 
+function regional(title: string, action: string, changes?: Partial<OperatorWords["ca-ES"]>) {
+  const ca = { title, action };
+  return { "ca-ES": ca, "ca-ES-valencia": { ...ca, ...changes } };
+}
+
 const MALFORMED_PRODUCER_EN =
   "This copy of Waitron was built with its producer's details incomplete or in the wrong form, so it cannot be used.";
 const MALFORMED_PRODUCER_ES =
@@ -195,7 +245,7 @@ const SALES_NOT_STARTED_ES = "Este servidor no ha empezado a vender.";
  * Every string in this table is fixed and chosen by code. The strings on the page that are not —
  * the error code, `lastFailureAt`, the log tail, the last failed start's detail, the recorded
  * trigger names and, on the Start again page, the found files' paths and the set-aside folder's
- * name — are HTML-escaped, in either language, as is the line carrying `level` and
+ * name — are HTML-escaped, in each language, as is the line carrying `level` and
  * `failures`.
  *
  * The tail and the detail carry caught errors' own words, stacks and `AppError` params: the
@@ -208,6 +258,14 @@ const SALES_NOT_STARTED_ES = "Este servidor no ha empezado a vender.";
  */
 export const OPERATOR_WORDS: Readonly<Partial<Record<RecoveryCode, OperatorWords>>> = {
   "provisioning.database_ahead": {
+    ...regional(
+      "Una versió de Waitron diferent de la instal·lada va configurar la base de dades del servidor.",
+      "Si tornes a instal·lar Waitron, el servidor comença de zero i es perd tot, incloses les vendes, llevat que després es restauri una còpia de seguretat.",
+      {
+        action:
+          "Si tornes a instal·lar Waitron, el servidor comença de zero i es perd tot, incloses les vendes, llevat que després es restaure una còpia de seguretat.",
+      },
+    ),
     "en-GB": {
       title:
         "This box's database was set up by a different version of Waitron than the one installed.",
@@ -222,6 +280,14 @@ export const OPERATOR_WORDS: Readonly<Partial<Record<RecoveryCode, OperatorWords
     },
   },
   "provisioning.schema_mismatch": {
+    ...regional(
+      "La base de dades del servidor no correspon al programari instal·lat.",
+      "Si tornes a instal·lar Waitron, el servidor comença de zero i es perd tot, incloses les vendes, llevat que després es restauri una còpia de seguretat.",
+      {
+        action:
+          "Si tornes a instal·lar Waitron, el servidor comença de zero i es perd tot, incloses les vendes, llevat que després es restaure una còpia de seguretat.",
+      },
+    ),
     "en-GB": {
       title: "The box's database does not match the installed software.",
       action:
@@ -235,6 +301,10 @@ export const OPERATOR_WORDS: Readonly<Partial<Record<RecoveryCode, OperatorWords
   },
   "provisioning.database_unreachable": {
     // The engine could not open the file (`boot-failure.ts`, SQLITE_CANTOPEN).
+    ...regional(
+      "Waitron no ha pogut obrir la base de dades del servidor.",
+      "Waitron no ha pogut obrir el fitxer de la base de dades al disc del servidor.",
+    ),
     "en-GB": {
       title: "Waitron could not open the box's database.",
       action: "Waitron could not open the database file on this box’s disk.",
@@ -246,6 +316,10 @@ export const OPERATOR_WORDS: Readonly<Partial<Record<RecoveryCode, OperatorWords
     },
   },
   "restore.manifest_invalid": {
+    ...regional(
+      "Waitron no ha pogut llegir el manifest de la còpia de seguretat.",
+      "El manifest no és vàlid o té un format que la versió instal·lada no pot llegir.",
+    ),
     "en-GB": {
       title: "Waitron could not read this backup's manifest.",
       action: "The backup’s manifest is invalid or uses a format this version cannot read.",
@@ -256,6 +330,10 @@ export const OPERATOR_WORDS: Readonly<Partial<Record<RecoveryCode, OperatorWords
     },
   },
   "restore.archive_resource_limit": {
+    ...regional(
+      "El servidor no ha pogut preparar prou espai temporal per obrir la còpia de seguretat.",
+      "S’ha esgotat l’espai temporal al disc o no s’ha pogut mesurar l’espai disponible.",
+    ),
     "en-GB": {
       title: "The box could not make enough temporary space to open this backup.",
       action: "It ran out of temporary disk space, or could not measure the space available.",
@@ -267,6 +345,15 @@ export const OPERATOR_WORDS: Readonly<Partial<Record<RecoveryCode, OperatorWords
     },
   },
   "storage.disk_full": {
+    ...regional(
+      "El disc del servidor és ple i Waitron no pot desar res.",
+      "El servidor ha tret els fitxers que ja no necessita i el disc continua ple. No ha tocat les vendes ni la base de dades del local. Waitron no pot alliberar més espai per si sol. La resta del disc conté dades del local, còpies de seguretat locals i fitxers aliens a Waitron. Si tornes a instal·lar Waitron, el servidor comença de zero i es perd tot, incloses les vendes, llevat que després es restauri una còpia de seguretat.",
+      {
+        title: "El disc del servidor és ple i Waitron no pot guardar res.",
+        action:
+          "El servidor ha tret els fitxers que ja no necessita i el disc continua ple. No ha tocat les vendes ni la base de dades del local. Waitron no pot alliberar més espai per si sol. La resta del disc conté dades del local, còpies de seguretat locals i fitxers aliens a Waitron. Si tornes a instal·lar Waitron, el servidor comença de zero i es perd tot, incloses les vendes, llevat que després es restaure una còpia de seguretat.",
+      },
+    ),
     "en-GB": {
       title: "The box's disk is full, so Waitron cannot save anything.",
       action:
@@ -280,6 +367,14 @@ export const OPERATOR_WORDS: Readonly<Partial<Record<RecoveryCode, OperatorWords
   },
   "migrations.incomplete": {
     // Deliberately no restore: a restore runs the migrations itself, so it can raise this code.
+    ...regional(
+      "La base de dades del servidor només s’ha actualitzat en part.",
+      "És un error de Waitron. Pot ser que restaurar una còpia de seguretat no resolgui el problema perquè es repeteix la mateixa actualització i pot fallar al mateix punt.",
+      {
+        action:
+          "És un error de Waitron. Pot ser que restaurar una còpia de seguretat no resolga el problema perquè es repetix la mateixa actualització i pot fallar al mateix punt.",
+      },
+    ),
     "en-GB": {
       title: "The box's database was only partly updated.",
       action:
@@ -292,6 +387,10 @@ export const OPERATOR_WORDS: Readonly<Partial<Record<RecoveryCode, OperatorWords
     },
   },
   "setup.environment_move_unfinished": {
+    ...regional(
+      "«Torna a començar» no ha acabat.",
+      "Potser ja hi ha fitxers apartats. Cada cop que s’inicia, el servidor intenta acabar el trasllat registrat abans de la configuració inicial.",
+    ),
     "en-GB": {
       title: "Start again has not finished.",
       action:
@@ -304,6 +403,10 @@ export const OPERATOR_WORDS: Readonly<Partial<Record<RecoveryCode, OperatorWords
     },
   },
   "deployment.environment_mismatch": {
+    ...regional(
+      "El servidor i la base de dades pertanyen a sistemes diferents. Un està configurat per a vendes reals i l’altre per a proves.",
+      "El servidor no ha començat a vendre.",
+    ),
     "en-GB": {
       title:
         "This box and its database do not belong to the same system: one is set up for real sales, the other for testing.",
@@ -316,6 +419,10 @@ export const OPERATOR_WORDS: Readonly<Partial<Record<RecoveryCode, OperatorWords
     },
   },
   "sif.producer_unset": {
+    ...regional(
+      "La còpia de Waitron instal·lada es va crear sense el nom, el NIF i l’adreça del productor i no es pot fer servir per a vendes reals.",
+      "El servidor no ha començat a vendre.",
+    ),
     "en-GB": {
       title:
         "This copy of Waitron was built without the name, tax number and address of its producer, so it cannot be used for real sales.",
@@ -328,14 +435,26 @@ export const OPERATOR_WORDS: Readonly<Partial<Record<RecoveryCode, OperatorWords
     },
   },
   "software_producer.invalid": {
+    ...regional(
+      "La còpia de Waitron instal·lada es va crear amb dades del productor incompletes o en un format incorrecte i no es pot fer servir.",
+      "El servidor no ha començat a vendre.",
+    ),
     "en-GB": { title: MALFORMED_PRODUCER_EN, action: SALES_NOT_STARTED_EN },
     "es-ES": { title: MALFORMED_PRODUCER_ES, action: SALES_NOT_STARTED_ES },
   },
   "sif.producer_invalid": {
+    ...regional(
+      "La còpia de Waitron instal·lada es va crear amb dades del productor incompletes o en un format incorrecte i no es pot fer servir.",
+      "El servidor no ha començat a vendre.",
+    ),
     "en-GB": { title: MALFORMED_PRODUCER_EN, action: SALES_NOT_STARTED_EN },
     "es-ES": { title: MALFORMED_PRODUCER_ES, action: SALES_NOT_STARTED_ES },
   },
   "sif.producer_changed": {
+    ...regional(
+      "El productor del programari del servidor és diferent del que consta a les factures registrades i no s’ha aplicat l’actualització que obre una nova instal·lació fiscal. El servidor no vendrà.",
+      "Quan s’instal·la com a actualització, una versió amb un productor nou obre una nova instal·lació fiscal.",
+    ),
     "en-GB": {
       title:
         "This box has been given a different software producer from the one its invoices were recorded under, without the upgrade that opens a new fiscal installation for it, so the box will not sell.",
@@ -350,6 +469,10 @@ export const OPERATOR_WORDS: Readonly<Partial<Record<RecoveryCode, OperatorWords
     },
   },
   "node.membership_missing": {
+    ...regional(
+      "El servidor ha perdut la llista de servidors",
+      "La pèrdua de la llista indica un error de Waitron o de l’emmagatzematge del servidor. Sense la llista, el servidor no ven ni envia registres a l’AEAT.",
+    ),
     "en-GB": {
       title: "This box has lost its list of boxes",
       action:
@@ -362,6 +485,10 @@ export const OPERATOR_WORDS: Readonly<Partial<Record<RecoveryCode, OperatorWords
     },
   },
   "node.state_missing": {
+    ...regional(
+      "El servidor ha perdut el registre que l’identifica",
+      "El servidor té les dades del local però ha perdut la funció assignada. No pot vendre ni enviar registres a l’AEAT.",
+    ),
     "en-GB": {
       title: "This box has lost its record of which box it is",
       action:
@@ -374,6 +501,14 @@ export const OPERATOR_WORDS: Readonly<Partial<Record<RecoveryCode, OperatorWords
     },
   },
   "node.emergency_copy_unactivated": {
+    ...regional(
+      "El servidor té una còpia d’emergència del local que no pot fer servir en iniciar-se",
+      "La còpia encara no s’ha activat o l’inici no fa servir la identitat de la còpia. El servidor no ven ni envia res a l’AEAT. «Torna a provar l’inici normal» reinicia el servidor, però es torna a aturar aquí fins que s’activi la còpia i s’iniciï amb la seva identitat.",
+      {
+        action:
+          "La còpia encara no s’ha activat o l’inici no fa servir la identitat de la còpia. El servidor no ven ni envia res a l’AEAT. «Torna a provar l’inici normal» reinicia el servidor, però es torna a parar ací fins que s’active la còpia i s’inicie amb la seua identitat.",
+      },
+    ),
     "en-GB": {
       title: "This box holds an emergency copy of the venue that this start cannot use",
       action:
@@ -390,6 +525,10 @@ export const OPERATOR_WORDS: Readonly<Partial<Record<RecoveryCode, OperatorWords
     // Chosen by code alone. Three of a restore's clock refusals wait in `runEntry` instead. The
     // discard choice is drawn only when the restore holds administrator verifiers, over HTTPS
     // (`renderRestoreDiscard`).
+    ...regional(
+      "El servidor no ha pogut crear la nova sèrie de factures.",
+      "Sense una nova sèrie de factures, el servidor no pot acabar d’iniciar-se.",
+    ),
     "en-GB": {
       title: "The box could not make its new invoice series.",
       action: "This box cannot finish starting without a new invoice series.",
@@ -400,6 +539,10 @@ export const OPERATOR_WORDS: Readonly<Partial<Record<RecoveryCode, OperatorWords
     },
   },
   "server.config_missing": {
+    ...regional(
+      "La configuració del servidor és incompleta.",
+      "Hi ha un error a la instal·lació de Waitron. Falta un paràmetre que necessita el servidor.",
+    ),
     "en-GB": {
       title: "The box's configuration is incomplete.",
       action:
@@ -412,6 +555,10 @@ export const OPERATOR_WORDS: Readonly<Partial<Record<RecoveryCode, OperatorWords
     },
   },
   "server.unreleased_build": {
+    ...regional(
+      "El servidor fa servir una versió de prova.",
+      "Una versió de prova no es pot executar en producció.",
+    ),
     "en-GB": {
       title: "This box is running a test build.",
       action: "A test build cannot run in production.",
@@ -422,6 +569,10 @@ export const OPERATOR_WORDS: Readonly<Partial<Record<RecoveryCode, OperatorWords
     },
   },
   "server.config_invalid": {
+    ...regional(
+      "La configuració del servidor no és vàlida.",
+      "Hi ha un error a la instal·lació de Waitron. Un paràmetre que necessita el servidor no és vàlid.",
+    ),
     "en-GB": {
       title: "The box's configuration is invalid.",
       action:
@@ -434,6 +585,10 @@ export const OPERATOR_WORDS: Readonly<Partial<Record<RecoveryCode, OperatorWords
     },
   },
   [BOOT_INCOMPLETE]: {
+    ...regional(
+      "Waitron no ha acabat d’iniciar-se.",
+      "No s’ha pogut completar la sol·licitud. Torna-ho a provar.",
+    ),
     "en-GB": {
       title: "Waitron did not finish starting.",
       action: "Request unsuccessful, please try again.",
@@ -445,6 +600,10 @@ export const OPERATOR_WORDS: Readonly<Partial<Record<RecoveryCode, OperatorWords
   },
   // These four name no next step beyond the retry: Waitron's own steps should not produce them.
   "handover.accepted_copy_missing": {
+    ...regional(
+      "La còpia del local que el servidor va acceptar ja no és al disc.",
+      "Hi ha un error de Waitron o del disc del servidor. El servidor no pot agafar el relleu sense la còpia. El servidor anterior ha renunciat a enviar registres a l’AEAT i continua fora de servei.",
+    ),
     "en-GB": {
       title: "The copy of the venue this box accepted is no longer on its disk.",
       action:
@@ -457,6 +616,10 @@ export const OPERATOR_WORDS: Readonly<Partial<Record<RecoveryCode, OperatorWords
     },
   },
   "handover.copy_mismatch": {
+    ...regional(
+      "La còpia del local que el servidor va acceptar ha canviat al disc.",
+      "Hi ha un error de Waitron o del disc del servidor. El servidor no ha col·locat la còpia i la base de dades pròpia no ha canviat. El servidor anterior ha renunciat a enviar registres a l’AEAT i continua fora de servei.",
+    ),
     "en-GB": {
       title: "The copy of the venue this box accepted has changed on its disk.",
       action:
@@ -469,6 +632,10 @@ export const OPERATOR_WORDS: Readonly<Partial<Record<RecoveryCode, OperatorWords
     },
   },
   "handover.preparation_state_unusable": {
+    ...regional(
+      "El servidor no pot registrar les opcions del servidor anterior i no ha agafat el relleu.",
+      "Hi ha un error de Waitron o del disc del servidor. El fitxer de preparació dels mòduls no es pot llegir o és massa ple. Sense les opcions, el servidor podria tornar a fer servir un nom que el servidor anterior ja havia utilitzat. El servidor anterior ha renunciat a enviar registres a l’AEAT i continua fora de servei.",
+    ),
     "en-GB": {
       title: "This box cannot record the old box's selections, so it did not take over.",
       action:
@@ -482,6 +649,10 @@ export const OPERATOR_WORDS: Readonly<Partial<Record<RecoveryCode, OperatorWords
     },
   },
   "handover.placement_failed": {
+    ...regional(
+      "El servidor no ha pogut col·locar la còpia del local que va acceptar.",
+      "Hi ha un error de Waitron o del disc del servidor. Es conserva la còpia. El servidor anterior ha renunciat a enviar registres a l’AEAT i continua fora de servei.",
+    ),
     "en-GB": {
       title: "This box could not put the copy of the venue it accepted in place.",
       action:
@@ -494,6 +665,10 @@ export const OPERATOR_WORDS: Readonly<Partial<Record<RecoveryCode, OperatorWords
     },
   },
   "handover.placement_no_room": {
+    ...regional(
+      "Al disc del servidor no hi ha espai per a la còpia del local que va acceptar.",
+      "Cal espai per a una altra còpia completa del local. Els detalls indiquen quants bytes calen. Waitron no pot alliberar més espai per si sol. Es conserva la còpia. El servidor anterior ha renunciat a enviar registres a l’AEAT i continua fora de servei.",
+    ),
     "en-GB": {
       title: "This box's disk has no room for the copy of the venue it accepted.",
       action:
@@ -506,6 +681,10 @@ export const OPERATOR_WORDS: Readonly<Partial<Record<RecoveryCode, OperatorWords
     },
   },
   "restore.flow_unreadable": {
+    ...regional(
+      "No es pot llegir la sol·licitud de restauració pendent.",
+      "El servidor no pot acabar la restauració.",
+    ),
     "en-GB": {
       title: "The unfinished restore request cannot be read.",
       action: "The box cannot finish this restore.",
@@ -516,6 +695,10 @@ export const OPERATOR_WORDS: Readonly<Partial<Record<RecoveryCode, OperatorWords
     },
   },
   "restore.placement_failed": {
+    ...regional(
+      "No s’ha pogut col·locar la base de dades restaurada.",
+      "Hi ha un error de Waitron o del disc del servidor. Els detalls de «Per què ha fallat l’últim inici» descriuen el pas que ha fallat.",
+    ),
     "en-GB": {
       title: "A restore could not put the restored database in place.",
       action:
@@ -528,6 +711,10 @@ export const OPERATOR_WORDS: Readonly<Partial<Record<RecoveryCode, OperatorWords
     },
   },
   "restore.database_set_aside": {
+    ...regional(
+      "Una restauració inacabada ha apartat la base de dades del servidor.",
+      "Hi ha un error de Waitron o del disc del servidor. La base de dades és en una carpeta dins de la del local. El nom figura a «Per què ha fallat l’últim inici» i a la sortida del servidor. El servidor no es pot iniciar amb la base de dades apartada.",
+    ),
     "en-GB": {
       title: "This box's database was moved aside by a restore that did not finish.",
       action:
@@ -541,6 +728,10 @@ export const OPERATOR_WORDS: Readonly<Partial<Record<RecoveryCode, OperatorWords
     },
   },
   "append_only.triggers_changed": {
+    ...regional(
+      "S’ha eliminat o modificat una protecció dels registres permanents del servidor.",
+      "Hi ha un error de Waitron o del disc del servidor, o un altre programa ha modificat la base de dades del servidor.",
+    ),
     "en-GB": {
       title: "A safeguard on the box's permanent records was removed or changed.",
       action:
@@ -553,6 +744,15 @@ export const OPERATOR_WORDS: Readonly<Partial<Record<RecoveryCode, OperatorWords
     },
   },
   "restore.membership_invalid": {
+    ...regional(
+      "La llista de servidors desada està malmesa o té una signatura no vàlida.",
+      "Si es torna a provar, es llegeix la mateixa llista. Pot haver canviat després de desar-la o pot haver-hi un error de Waitron o del disc del servidor.",
+      {
+        title: "La llista de servidors guardada està malmesa o té una signatura no vàlida.",
+        action:
+          "Si es torna a provar, es llig la mateixa llista. Pot haver canviat després de guardar-la o pot haver-hi un error de Waitron o del disc del servidor.",
+      },
+    ),
     "en-GB": {
       title: "The saved list of boxes is damaged or has an invalid signature.",
       action:
@@ -567,6 +767,14 @@ export const OPERATOR_WORDS: Readonly<Partial<Record<RecoveryCode, OperatorWords
   "migrations.apply_failed": {
     // "Undone" and "can start again": `packages/migrations/src/apply-failed.test.ts`. Only the
     // refused set is undone; a set that finished earlier in the same start stays applied.
+    ...regional(
+      "No s’ha pogut actualitzar la base de dades del servidor per a la versió de Waitron instal·lada.",
+      "És un error de Waitron. S’ha desfet el pas que ha fallat i el servidor es podrà iniciar quan s’instal·li una versió que el corregeixi. Restaurar una còpia de seguretat pot no resoldre el problema perquè es repeteix la mateixa actualització i pot fallar al mateix punt.",
+      {
+        action:
+          "És un error de Waitron. S’ha desfet el pas que ha fallat i el servidor es podrà iniciar quan s’instal·le una versió que el corregisca. Restaurar una còpia de seguretat pot no resoldre el problema perquè es repetix la mateixa actualització i pot fallar al mateix punt.",
+      },
+    ),
     "en-GB": {
       title: "The box's database could not be updated for the installed version of Waitron.",
       action:
@@ -580,6 +788,10 @@ export const OPERATOR_WORDS: Readonly<Partial<Record<RecoveryCode, OperatorWords
     },
   },
   "migrations.set_missing": {
+    ...regional(
+      "El programari instal·lat és incomplet.",
+      "Hi ha un error a la instal·lació de Waitron. Falten les actualitzacions de la base de dades.",
+    ),
     "en-GB": {
       title: "The installed software is incomplete.",
       action:
@@ -592,6 +804,10 @@ export const OPERATOR_WORDS: Readonly<Partial<Record<RecoveryCode, OperatorWords
     },
   },
   "setup.start_again_incomplete": {
+    ...regional(
+      "«Torna a començar» no ha acabat. El servidor ha trobat fitxers inesperats o no ha pogut llegir o eliminar un fitxer.",
+      "El servidor no ha modificat els fitxers inesperats perquè podrien correspondre a un local restaurat des d’una còpia de seguretat. Si tornes a instal·lar Waitron, el servidor comença de zero i es perd tot.",
+    ),
     "en-GB": {
       title:
         "Start again did not finish: the box found files it did not expect, or could not read or delete one.",
@@ -606,6 +822,10 @@ export const OPERATOR_WORDS: Readonly<Partial<Record<RecoveryCode, OperatorWords
     },
   },
   "setup.start_again_files_found": {
+    ...regional(
+      "«Torna a començar» no ha acabat i el servidor ha trobat fitxers inesperats.",
+      "Una operació anterior de «Torna a començar» es va interrompre. Des d’aleshores han aparegut fitxers que no ha creat l’operació. Podrien correspondre a un local restaurat des d’una còpia de seguretat. El servidor no els ha modificat.",
+    ),
     "en-GB": {
       title: "Start again did not finish, and the box found files it did not expect.",
       action:
@@ -618,6 +838,10 @@ export const OPERATOR_WORDS: Readonly<Partial<Record<RecoveryCode, OperatorWords
     },
   },
   "setup.start_again_kept": {
+    ...regional(
+      "«Torna a començar» no ha acabat i s’ha conservat tot el contingut del servidor.",
+      "No s’ha mogut res. La pàgina es manté fins a la reinstal·lació de Waitron al servidor. Si es torna a instal·lar, es perd tot el contingut del servidor, inclosos els fitxers conservats.",
+    ),
     "en-GB": {
       title: "Start again did not finish, and everything on this box was kept.",
       action:
@@ -630,6 +854,10 @@ export const OPERATOR_WORDS: Readonly<Partial<Record<RecoveryCode, OperatorWords
     },
   },
   "setup.start_again_move_unfinished": {
+    ...regional(
+      "«Torna a començar» no ha acabat d’apartar els fitxers.",
+      "Potser ja hi ha fitxers a la carpeta de fitxers apartats. Tots continuen al servidor. «Torna a provar l’inici normal» acaba de moure els fitxers i inicia una nova configuració inicial. Si tornes a instal·lar Waitron, es perd tot el contingut del servidor, inclosos els fitxers apartats.",
+    ),
     "en-GB": {
       title: "Start again was moving files aside and has not finished.",
       action:
@@ -651,6 +879,10 @@ export const OPERATOR_WORDS: Readonly<Partial<Record<RecoveryCode, OperatorWords
  * `node-entry.ts`'s outer handler, which logs its code and no detail.
  */
 export const GENERIC_WORDS: OperatorWords = {
+  ...regional(
+    "Waitron no s’ha pogut iniciar.",
+    "No s’ha pogut completar la sol·licitud. Torna-ho a provar.",
+  ),
   "en-GB": {
     title: "Waitron could not start.",
     action: "Request unsuccessful, please try again.",
@@ -660,95 +892,3 @@ export const GENERIC_WORDS: OperatorWords = {
     action: "No se pudo completar la solicitud. Inténtalo de nuevo.",
   },
 };
-
-export const ENVIRONMENT_RECOVERY_WORDS: Readonly<
-  Record<
-    SupportedLocale,
-    {
-      move: string;
-      stop: string;
-      stopped: string;
-      detail: string;
-      wrong: string;
-      unavailable: string;
-    }
-  >
-> = {
-  "en-GB": {
-    unavailable: "These files cannot be moved aside on this box. Nothing was changed.",
-    move: "Start again",
-    stop: "Stop",
-    stopped: "Nothing was changed. You can correct the host settings and retry.",
-    detail:
-      "Move this venue's files aside, unchanged. The box then starts first setup, where you can start fresh or choose another backup.",
-    wrong: "The administrator password could not be verified. Nothing was moved.",
-  },
-  "es-ES": {
-    unavailable: "Estos archivos no se pueden apartar en este servidor. No se ha cambiado nada.",
-    move: "Empezar de nuevo",
-    stop: "Parar",
-    stopped: "No se ha cambiado nada. Puedes corregir la configuración del servidor y reintentar.",
-    detail:
-      "Apartar los archivos de este local, sin cambios. El servidor empieza la configuración inicial, donde puedes empezar de cero o elegir otra copia de seguridad.",
-    wrong: "No se ha podido verificar la contraseña de administrador. No se ha movido nada.",
-  },
-};
-
-export const RESTORE_DISCARD_WORDS = {
-  "en-GB": {
-    move: "Throw this restore away",
-    stop: "Stop",
-    before:
-      "This restore has not begun copying. Throwing it away keeps the database already on this box.",
-    after:
-      "Throwing this restore away removes the destination database, including any previous database put back after a failed attempt. It does not recover the old data. You can restore again or set up this box.",
-    wrong: "The password does not match an active administrator in the selected backup.",
-    unavailable: "This restore cannot be thrown away now.",
-    notFinished: "The restore could not be thrown away completely. The box remains stopped.",
-    done: "This restore has been thrown away. You can restore again or set up this box.",
-    stopped: "Nothing changed. This restore is still waiting.",
-  },
-  "es-ES": {
-    move: "Descartar esta restauración",
-    stop: "Parar",
-    before:
-      "La copia de esta restauración aún no ha comenzado. Descartarla conserva la base de datos que ya está en este servidor.",
-    after:
-      "Descartar esta restauración elimina la base de datos de destino, incluida cualquier base de datos anterior que se haya devuelto tras un intento fallido. No recupera los datos anteriores. Puedes restaurar otra copia o configurar este servidor.",
-    wrong: "La contraseña no coincide con la de un administrador activo de la copia seleccionada.",
-    unavailable: "Ahora no se puede descartar esta restauración.",
-    notFinished:
-      "No se ha podido descartar por completo la restauración. El servidor sigue detenido.",
-    done: "Se ha descartado esta restauración. Puedes restaurar otra copia o configurar este servidor.",
-    stopped: "Nada ha cambiado. Esta restauración sigue pendiente.",
-  },
-} as const;
-
-export const BOOKINGS_RECOVERY_WORDS = {
-  "en-GB": {
-    detail:
-      "You can switch Bookings off and try starting Waitron again. Saved bookings stay on this box.",
-    secureDetail:
-      "Use an active administrator's password; an administrator without a password cannot use this action.",
-    move: "Switch Bookings off and start again",
-    stop: "Stop",
-    wrong: "That password does not belong to an active administrator.",
-    unavailable: "This recovery action is not available. Waitron has not restarted.",
-    notFinished: "Bookings recovery did not finish. Waitron has not restarted.",
-    done: "Bookings is off. Waitron is starting again; reload this page shortly.",
-    stopped: "Nothing was changed. Bookings stays as it was.",
-  },
-  "es-ES": {
-    detail:
-      "Puedes desactivar Reservas e intentar arrancar Waitron de nuevo. Las reservas guardadas permanecen en este servidor.",
-    secureDetail:
-      "Usa la contraseña de un administrador activo; un administrador sin contraseña no puede usar esta acción.",
-    move: "Desactivar Reservas y volver a arrancar",
-    stop: "Parar",
-    wrong: "Esa contraseña no pertenece a un administrador activo.",
-    unavailable: "Esta acción de recuperación no está disponible. Waitron no se ha reiniciado.",
-    notFinished: "La recuperación de Reservas no ha terminado. Waitron no se ha reiniciado.",
-    done: "Reservas está desactivado. Waitron está arrancando de nuevo; recarga esta página en unos instantes.",
-    stopped: "No se ha cambiado nada. Reservas sigue como estaba.",
-  },
-} as const;

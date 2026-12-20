@@ -95,7 +95,7 @@ function namesTheBoxAServer(text: string): boolean {
 }
 
 function namesTheBoxAnEquipo(text: string): boolean {
-  return /\bequipos?\b/i.test(
+  return /\bequipo?s?\b/i.test(
     OTHER_EQUIPOS.reduce((rest, phrase) => rest.replace(phrase, ""), text),
   );
 }
@@ -124,7 +124,7 @@ describe("the server's pages' word for the Waitron machine", () => {
     expect(offending).toEqual([]);
   });
 
-  it("calls it servidor in Spanish, never equipo", () => {
+  it("calls it servidor in Spanish, Catalan and Valencian", () => {
     const offending = allTexts().filter(([, text]) => namesTheBoxAnEquipo(text));
     expect(offending).toEqual([]);
   });

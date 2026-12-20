@@ -105,8 +105,8 @@ Si s’interromp **Torna a començar** i el servidor troba fitxers que aquesta o
 copiat d’una còpia de seguretat, el servidor no arrenca. Si la pàgina mostra els fitxers, també et demana, per la
 connexió segura del servidor, la contrasenya d’administrador que vas triar durant la configuració.
 
-**Conserva-ho tot i atura’t** deixa els fitxers com estan. La pàgina es manté fins que tornes a instal·lar Waitron.
-**Aparta aquests fitxers i acaba de tornar a començar** trasllada els fitxers sense canviar-los a una carpeta nova del
+**Conservar-ho tot i aturar-se** deixa els fitxers com estan. La pàgina es manté fins que tornes a instal·lar Waitron.
+**Apartar aquests fitxers i acabar «Torna a començar»** trasllada els fitxers sense canviar-los a una carpeta nova del
 servidor i completa l’operació. El servidor inicia una primera configuració nova. La carpeta també conté una còpia del
 fitxer de claus del servidor. Qui copiï la carpeta fora del servidor podrà llegir els secrets desats als fitxers.
 

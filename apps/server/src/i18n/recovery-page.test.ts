@@ -1,8 +1,8 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
+import { ENVIRONMENT_RECOVERY_WORDS } from "./recovery-actions.js";
 import {
   BOOT_INCOMPLETE,
-  ENVIRONMENT_RECOVERY_WORDS,
   GENERIC_WORDS,
   OPERATOR_WORDS,
   RECOVERY_PAGE_WORDS,
@@ -10,12 +10,21 @@ import {
 } from "./recovery-page.js";
 
 describe("recovery page wording", () => {
+  const redirect =
+    /whoever installed|quien instaló|support|soporte|suport|(?:qui|persona que) (?:l[’'])?(?:va|ha) instal·l/i;
+  const locales = ["en-GB", "es-ES", "ca-ES", "ca-ES-valencia"] as const;
   it.each([
     ["en-GB", "Waitron did not start", "Retry a normal boot"],
     ["es-ES", "Waitron no ha arrancado", "Reintentar un arranque normal"],
+    ["ca-ES", "Waitron no s’ha iniciat", "Torna a provar l’inici normal"],
+    ["ca-ES-valencia", "Waitron no s’ha iniciat", "Torna a provar l’inici normal"],
   ] as const)("provides the %s heading and retry button", (locale, heading, retry) => {
     expect(RECOVERY_PAGE_WORDS[locale].heading).toBe(heading);
     expect(RECOVERY_PAGE_WORDS[locale].retry).toBe(retry);
+    const action = OPERATOR_WORDS["setup.start_again_move_unfinished"]![locale].action;
+    expect(action).toContain(retry);
+    if (locale.startsWith("ca"))
+      expect(action).toMatch(/es perd tot .*inclosos els fitxers apartats/);
   });
 
   it.each([
@@ -34,7 +43,7 @@ describe("recovery page wording", () => {
     expect(RECOVERY_PAGE_WORDS[locale].logHidden).toBe(logHidden);
   });
 
-  it("provides the generic line in both languages", () => {
+  it("provides the generic line in all four languages", () => {
     expect(GENERIC_WORDS).toEqual({
       "en-GB": {
         title: "Waitron could not start.",
@@ -44,10 +53,18 @@ describe("recovery page wording", () => {
         title: "Waitron no ha podido arrancar.",
         action: "No se pudo completar la solicitud. Inténtalo de nuevo.",
       },
+      "ca-ES": {
+        title: "Waitron no s’ha pogut iniciar.",
+        action: "No s’ha pogut completar la sol·licitud. Torna-ho a provar.",
+      },
+      "ca-ES-valencia": {
+        title: "Waitron no s’ha pogut iniciar.",
+        action: "No s’ha pogut completar la sol·licitud. Torna-ho a provar.",
+      },
     });
   });
 
-  it("provides the database-ahead wording in both languages", () => {
+  it("provides the database-ahead wording in all four languages", () => {
     expect(OPERATOR_WORDS["provisioning.database_ahead"]).toEqual({
       "en-GB": {
         title:
@@ -60,6 +77,18 @@ describe("recovery page wording", () => {
           "La base de datos de este servidor la configuró una versión de Waitron distinta de la instalada.",
         action:
           "Si reinstalas Waitron, el servidor empieza de cero, pero se pierde todo lo que contiene, ventas incluidas, salvo que después se restaure una copia de seguridad.",
+      },
+      "ca-ES": {
+        title:
+          "Una versió de Waitron diferent de la instal·lada va configurar la base de dades del servidor.",
+        action:
+          "Si tornes a instal·lar Waitron, el servidor comença de zero i es perd tot, incloses les vendes, llevat que després es restauri una còpia de seguretat.",
+      },
+      "ca-ES-valencia": {
+        title:
+          "Una versió de Waitron diferent de la instal·lada va configurar la base de dades del servidor.",
+        action:
+          "Si tornes a instal·lar Waitron, el servidor comença de zero i es perd tot, incloses les vendes, llevat que després es restaure una còpia de seguretat.",
       },
     });
   });
@@ -86,33 +115,31 @@ describe("recovery page wording", () => {
       expect(text["es-ES"].action).toContain(
         "Al apagar el servidor se cierra cualquier programa que tenga ocupada la base de datos.",
       );
-      for (const lang of ["en-GB", "es-ES"] as const) {
-        expect(text[lang].action, lang).not.toMatch(
-          /whoever installed|quien instaló|support|soporte/i,
-        );
+      for (const lang of locales) {
+        expect(text[lang].action, lang).not.toMatch(redirect);
       }
     },
   );
 
-  it("sends nobody to someone else on any row, in either language", () => {
+  it("sends nobody to someone else on any row, in any language", () => {
     const rows: [string, Record<string, string>][] = [
       ...Object.entries(OPERATOR_WORDS).flatMap(([code, text]) =>
-        (["en-GB", "es-ES"] as const).map(
+        locales.map(
           (lang) => [`${code} ${lang}`, { ...text![lang] }] as [string, Record<string, string>],
         ),
       ),
-      ...(["en-GB", "es-ES"] as const).map(
+      ...locales.map(
         (lang) =>
           [`generic ${lang}`, { ...GENERIC_WORDS[lang] }] as [string, Record<string, string>],
       ),
-      ...(["en-GB", "es-ES"] as const).map(
+      ...locales.map(
         (lang) =>
           [`environment ${lang}`, { ...ENVIRONMENT_RECOVERY_WORDS[lang] }] as [
             string,
             Record<string, string>,
           ],
       ),
-      ...(["en-GB", "es-ES"] as const).map(
+      ...locales.map(
         (lang) =>
           [
             `page words ${lang}`,
@@ -130,9 +157,7 @@ describe("recovery page wording", () => {
     expect(rows.length).toBeGreaterThan(6);
     for (const [label, fields] of rows) {
       for (const [field, value] of Object.entries(fields)) {
-        expect(value, `${label} ${field}`).not.toMatch(
-          /whoever installed|quien instaló|support|soporte/i,
-        );
+        expect(value, `${label} ${field}`).not.toMatch(redirect);
       }
     }
   });

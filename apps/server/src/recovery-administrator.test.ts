@@ -11,7 +11,7 @@ import { escapeHtml } from "./html-page.js";
 import { START_AGAIN_PAGE_WORDS } from "./i18n/start-again-page.js";
 import { WAITING_PAGE_WORDS } from "./i18n/waiting-page.js";
 import { mountAdministratorChoice, renderEnvironmentSection } from "./recovery-administrator.js";
-import { ENVIRONMENT_RECOVERY_WORDS } from "./i18n/recovery-page.js";
+import { ENVIRONMENT_RECOVERY_WORDS } from "./i18n/recovery-actions.js";
 
 const roots: string[] = [];
 afterEach(async () => {

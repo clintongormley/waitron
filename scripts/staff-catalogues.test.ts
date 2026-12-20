@@ -3764,10 +3764,15 @@ import {
 import { DECLARATION_PAGE_WORDS } from "../apps/server/src/i18n/declaration-page.js";
 import { cloudSignInCallbackCopy } from "../apps/server/src/i18n/cloud-sign-in-callback.js";
 
+import * as recoveryActions from "../apps/server/src/i18n/recovery-actions.js";
+import * as recoveryPage from "../apps/server/src/i18n/recovery-page.js";
+import { START_AGAIN_PAGE_WORDS } from "../apps/server/src/i18n/start-again-page.js";
+import { OLD_BOX_DATA_WORDS } from "../apps/server/src/i18n/old-box-data.js";
+
 function publicWords(lang: "en" | "ca-ES" | "ca-ES-valencia") {
   const trust = TRUST_PAGE_WORDS[lang];
   const print = setupPageWords[lang];
-  const result: Strings = {};
+  const result: Record<string, string> = {};
   function collect(key: string, value: unknown) {
     if (typeof value === "string") result[key] = value;
     else
@@ -3793,14 +3798,55 @@ function publicWords(lang: "en" | "ca-ES" | "ca-ES-valencia") {
       resetting: print.resetting("{time}"),
     },
   });
+  const locale = lang === "en" ? "en-GB" : lang;
+  const page = recoveryPage.RECOVERY_PAGE_WORDS[locale];
+  const start = START_AGAIN_PAGE_WORDS[locale];
+  collect("recovery", {
+    page: {
+      ...page,
+      lastFailure: page.lastFailure("{at}"),
+      status: page.status("recovery", 2),
+      stoppedStatus: page.stoppedStatus("normal"),
+      uncountedStatus: page.uncountedStatus("normal"),
+      refusedAtStartStatus: page.refusedAtStartStatus("normal"),
+      freeSpace: page.freeSpace("{amount}"),
+      missingTriggers: page.missingTriggers("{names}"),
+      changedTriggers: page.changedTriggers("{names}"),
+      lastError: page.lastError("{code}", "{at}"),
+    },
+    start: {
+      ...start,
+      more: start.more(3),
+      throttled: start.throttled(1),
+      many: start.throttled(2),
+      moved: start.moved("{folder}"),
+    },
+    generic: recoveryPage.GENERIC_WORDS[locale],
+    failures: Object.fromEntries(
+      Object.entries(recoveryPage.OPERATOR_WORDS).map(([code, words]) => [code, words[locale]]),
+    ),
+    holders: (["server", "restore", "rejoin", "provisioning", "script"] as const).map(
+      (kind) => recoveryPage.holderStalledText(kind)[locale],
+    ),
+    environment: recoveryActions.ENVIRONMENT_RECOVERY_WORDS[locale],
+    restore: recoveryActions.RESTORE_DISCARD_WORDS[locale],
+    bookings: recoveryActions.BOOKINGS_RECOVERY_WORDS[locale],
+    workbook: OLD_BOX_DATA_WORDS[lang],
+  });
   return result;
 }
 it.each(["ca-ES", "ca-ES-valencia"] as const)(
-  "covers public connection and print setup in %s",
+  "covers public connection, print setup and failed starts in %s",
   (lang) => {
     const source = publicWords("en");
     const words = publicWords(lang);
     expect(Object.keys(words).sort()).toEqual(Object.keys(source).sort());
+    expect(unchangedWording(source, words).filter((key) => key.startsWith("recovery."))).toEqual([
+      "recovery.page.changedTriggers.1",
+      "recovery.page.freeSpace.1",
+      "recovery.page.missingTriggers.1",
+      "recovery.workbook.no",
+    ]);
     checkWords(source, words);
   },
 );
