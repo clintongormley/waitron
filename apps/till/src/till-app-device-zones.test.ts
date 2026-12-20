@@ -43,7 +43,8 @@ import { ServerRouter } from "./api/server-router.js";
 import { SessionActivity } from "./session-activity.js";
 import { TillApp } from "./till-app.js";
 import { orderBackButton, showView } from "./screens/till-table-order-screen.test-helpers.js";
-import { pushedPaths, settledAt } from "../test/window-back.js";
+import { FOOT_PRESS_GUARD_MS } from "@waitron/ui/src/busy-press.js";
+import { pageEntry, pushedPaths, settledAt } from "../test/window-back.js";
 
 const locale = currentLocale();
 afterEach(() => {
@@ -1124,6 +1125,15 @@ it.each([false, true])(
   },
 );
 
+async function sendNewOrder(screen: TillCounterScreen) {
+  await screen.updateComplete;
+  const foot = screen.shadowRoot!.querySelector("[data-menu-foot]");
+  if (foot?.checkVisibility()) await userEvent.click(foot);
+  await pageEntry(/pane\/basket$/);
+  await new Promise((resolve) => setTimeout(resolve, FOOT_PRESS_GUARD_MS));
+  await page.getByRole("button", { name: /^Send/ }).click({ timeout: 2000 });
+}
+
 it("starts New order from Floor with the sole selected counter's menu open", async () => {
   await pageAt(390, 844);
   try {
@@ -1139,9 +1149,43 @@ it("starts New order from Floor with the sole selected counter's menu open", asy
           ?.checkVisibility(),
       )
       .toBeTruthy();
+    const screen = counter(el)!;
+    screen.store.addProduct(screen.products[0]!, "1");
+    Object.assign(api, {
+      askSaleDeadEnds: vi
+        .fn()
+        .mockResolvedValue({ deadEnds: [], numbered: true, needsPreparation: false }),
+    });
+    await sendNewOrder(screen);
+    await page.getByText("A name", { exact: true }).click({ timeout: 2000 });
+    await vi.waitFor(() => expect(page.getByText("Name for collection").query()).toBeTruthy());
+    const title = document.createRange();
+    title.selectNodeContents(page.getByRole("heading", { name: "Send 1 dish" }).element());
+    const text = title.getBoundingClientRect();
+    const back = page
+      .getByRole("button", { name: "Back", exact: true })
+      .element()
+      .getBoundingClientRect();
+    expect(Math.abs(text.top + text.height / 2 - back.top - back.height / 2)).toBeLessThan(2);
+    expect(text.left - back.right).toBeLessThanOrEqual(12);
+    await page.getByRole("button", { name: "Back", exact: true }).click({ timeout: 1500 });
+    await vi.waitFor(() => expect(page.getByText("Where does it go?").query()).toBeTruthy());
+    expect(screen.store.lines).toHaveLength(1);
   } finally {
     await resetPage();
   }
+});
+
+it("offers only a collection name for Menu on a Counter-only till", async () => {
+  const { el } = await mount(selection(["bar"], "bar"));
+  el.startNewOrder();
+  await vi.waitFor(() => expect(counter(el)?.store.unplaced).toBe(true));
+  const screen = counter(el)!;
+  await vi.waitFor(() => expect(screen.products.length).toBeGreaterThan(0));
+  screen.store.addProduct(screen.products[0]!, "1");
+  await sendNewOrder(screen);
+  await vi.waitFor(() => expect(page.getByText("A name", { exact: true }).query()).toBeTruthy());
+  expect(page.getByText("A table", { exact: true }).query()).toBeNull();
 });
 
 it("starts on the Counter floor for a counter-only till and opens the basket from New order", async () => {
@@ -1344,6 +1388,31 @@ describe("picking a Counter zone while the basket has lines or an order is in fl
     return store;
   }
 
+  it("parks a New order without a destination and clears that choice for Counter", async () => {
+    const parkOrder = vi.fn().mockResolvedValue({ orderNumber: 51 });
+    const { el } = await mount(selection(["room", "bar"], "room"), { parkOrder });
+    el.startNewOrder();
+    await vi.waitFor(() =>
+      expect(counter(el)?.shadowRoot?.querySelector("till-menu-browser")).toBeTruthy(),
+    );
+    const screen = counter(el)!;
+    screen.store.addProduct(screen.products[0]!, "1");
+    emit(shell(el), "screen-select", { screen: "floor" });
+    await vi.waitFor(() => expect(counter(el)).toBeNull());
+    expect(parkOrder).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ unplaced: true }));
+    expect(screen.store.unplaced).toBe(false);
+  });
+
+  it("keeps custom items out of a reopened order awaiting a destination", async () => {
+    const { el } = await mount(selection(["bar"], "bar"), {
+      retrieveWorkingOrder: vi.fn().mockResolvedValue({ ...heldOrder, unplaced: true }),
+    });
+    const store = await retrieveFromParked(el);
+    const menu = counter(el)!.shadowRoot!.querySelector("till-menu-browser")!;
+    expect(menu.shadowRoot!.querySelector('[data-kind="custom_item"]')).toBeNull();
+    expect(store.unplaced).toBe(true);
+  });
+
   it("keeps a retrieved basket open when the same Counter zone is chosen", async () => {
     const { el, api } = await mount(selection(["bar", "shop"], "bar"), {
       retrieveWorkingOrder: vi.fn().mockResolvedValue(heldOrder),
@@ -1371,6 +1440,7 @@ describe("picking a Counter zone while the basket has lines or an order is in fl
     expect(el.shadowRoot!.querySelector("till-floor-screen")).not.toBeNull();
     await vi.waitFor(() => expect(location.pathname).toBe("/app/tabs/floor"));
     expect(el.shadowRoot!.querySelector("wt-toast[open]")).toBeNull();
+    expect(parkOrder.mock.calls[0]![0]).not.toHaveProperty("unplaced");
     const floorIndex = navigationGuardFor(window)!.position.index;
     const push = vi.spyOn(history, "pushState");
 
@@ -1407,6 +1477,39 @@ describe("picking a Counter zone while the basket has lines or an order is in fl
     expect(api.listZoneOffers).toHaveBeenCalledExactlyOnceWith("bar");
     expect(page.getByRole("button", { name: "Bar", exact: true }).query()).not.toBeNull();
   });
+
+  it.each([true, false])(
+    "reopens only unplaced parks in selected rooms without a counter (small screen %s)",
+    async (smallScreen) => {
+      const park = { ...parkedOrder, id: heldOrder.id, zoneId: "room", unplaced: true };
+      const { el } = await mount(
+        selection(["room", "garden"], "room"),
+        {
+          listWorkingOrders: vi
+            .fn()
+            .mockResolvedValue([
+              park,
+              { ...park, id: "ordinary", orderNumber: 52, unplaced: undefined },
+              { ...park, id: "outside", orderNumber: 53, zoneId: "bar" },
+            ]),
+          retrieveWorkingOrder: vi
+            .fn()
+            .mockResolvedValue({ ...heldOrder, zoneId: "room", unplaced: true }),
+        },
+        { smallScreen },
+      );
+      await openZoneChooser(el);
+      await page.getByRole("menuitemradio", { name: "All zones", exact: true }).click();
+      await vi.waitFor(() =>
+        expect(page.getByRole("button", { name: /^No\. 51/ }).query()).not.toBeNull(),
+      );
+      expect(page.getByRole("button", { name: /^No\. (52|53)/ }).query()).toBeNull();
+      await page.getByRole("button", { name: /^No\. 51/ }).click();
+      await vi.waitFor(() => expect(counter(el)?.store.id).toBe(heldOrder.id));
+      expect(counter(el)!.store.unplaced).toBe(true);
+      expect(counter(el)!.selectedServiceZoneId).toBe("room");
+    },
+  );
 
   it("opens a parked order from All zones", async () => {
     const { el } = await mount(selection(["room", "bar"], "room"), {
@@ -2262,6 +2365,155 @@ describe("a handheld's zones", () => {
     );
     await floor(el).updateComplete;
   }
+
+  it.each(["phone-portrait", "till"])(
+    "opens an unplaced basket in the selected seating area on %s",
+    async (kind) => {
+      if (kind === "till") {
+        await pageAt(1180, 820);
+        onTestFinished(resetPage);
+      }
+      const chosen = selection(["room", "garden"], kind === "till" ? null : "garden");
+      const { el, api } = kind === "till" ? await mount(chosen) : await mountHandheld(chosen);
+      const zone = kind === "till" ? "room" : "garden";
+      api.getTablesState.mockResolvedValue([
+        {
+          ...tableIn("T1", zone),
+          party: null,
+          condition: "free",
+          state: "free",
+          hasOpenTab: false,
+        },
+        tableIn("T2", zone),
+      ]);
+      el.startNewOrder();
+      await vi.waitFor(() => expect(counter(el)?.store.unplaced).toBe(true));
+      expect(counter(el)!.selectedServiceZoneId).toBe(zone);
+      expect(api.listZoneOffers).toHaveBeenCalledWith(zone);
+      expect(counter(el)!.products.length).toBeGreaterThan(0);
+      const screen = counter(el)!;
+      screen.store.addProduct(screen.products[0]!, "1");
+      await sendNewOrder(screen);
+      await vi.waitFor(() => expect(page.getByText("Where does it go?").query()).toBeTruthy());
+      expect(page.getByText("1 free", { exact: true }).query()).toBeTruthy();
+      expect(page.getByText("A name").query()).toBeNull();
+      if (kind === "till") {
+        const search = screen
+          .shadowRoot!.querySelector("till-menu-browser")!
+          .shadowRoot!.querySelector('wt-input[name="menu-search"]')!;
+        await userEvent.click(search, { timeout: 1500 });
+        expect(search.matches(":focus-within")).toBe(true);
+      }
+      await page.getByText("A table", { exact: true }).click();
+      const id = screen.store.id;
+      const edit = { billId: id, editorVersion: 0, draftId: null, draftRevision: null };
+      const code = "service_zone.offer_not_allowed";
+      const moveBill = vi.fn().mockRejectedValue({ code, menuItemId: "coffee-offer" });
+      Object.assign(api, {
+        parkOrder: vi.fn().mockResolvedValue({ id, orderNumber: 1 }),
+        getFindBill: vi.fn().mockResolvedValue({ workingOrderId: id, partyId: null, edit }),
+        moveBill,
+      });
+      Object.assign(api, {
+        getSeatBooking: vi
+          .fn()
+          .mockRejectedValueOnce(new TypeError())
+          .mockResolvedValue({
+            booking: null,
+            warnings: [{ guestName: "Ada", tableLabel: "T1", time: "21:00" }],
+          }),
+      });
+      await page.getByText("T1", { exact: true }).click();
+      await vi.waitFor(() => expect(page.getByText("T1 · Guests").query()).toBeTruthy());
+      await page.getByRole("button", { name: "Try again" }).click({ timeout: 1500 });
+      await vi.waitFor(() =>
+        expect(page.getByText("Booking “Ada” starts on T1 at 21:00.").query()).toBeTruthy(),
+      );
+      const skip = kind === "phone-portrait";
+      if (!skip) await page.getByRole("button", { name: "3", exact: true }).click();
+      await page.getByRole("button", { name: skip ? "No guests" : "Seat", exact: true }).click();
+      await vi.waitFor(() =>
+        expect(page.getByText("Coffee is not on this table’s menu.").query()).toBeTruthy(),
+      );
+      expect(moveBill).toHaveBeenCalledWith(
+        id,
+        { tableId: "T1" },
+        { partyId: null, otherPartyId: null, expectedEdits: [edit] },
+        {
+          placement: {
+            revision: 0,
+            guestCount: skip ? null : 3,
+            lines: [expect.objectContaining({ menuItemId: "coffee-offer", quantity: "1" })],
+          },
+        },
+      );
+      expect(screen.store.lines).toHaveLength(1);
+      expect(screen.store.unplaced).toBe(true);
+      moveBill.mockRejectedValueOnce({ code: "line_recall.discounted" });
+      await page.getByRole("button", { name: "No guests", exact: true }).click();
+      await vi.waitFor(() =>
+        expect(
+          page.getByText("Moving this order to a table would lose a dish discount.").query(),
+        ).toBeTruthy(),
+      );
+      const seated = tableIn("T1", zone);
+      seated.party.openingBillId = id;
+      const drafts = draftServer(() => ({ tabId: id, revision: 1, groups: [] }));
+      drafts.personId = "person";
+      drafts.bills.add(id);
+      Object.assign(api, {
+        getTabLines: vi.fn().mockResolvedValue({ lines: [], revision: 0 }),
+        listGroups: vi.fn().mockResolvedValue({ revision: 1, groups: [], printProblems: [] }),
+        getPartyBills: floorPartyBills(),
+        listDrafts: drafts.listDrafts,
+      });
+      if (skip)
+        moveBill.mockRejectedValueOnce({
+          code: "service_zone.closed",
+          zoneId: zone,
+          closedZoneName: "Garden",
+          closesAt: "22:00",
+        });
+      moveBill.mockImplementationOnce(async (_id, _to, _rev, { placement }) => {
+        drafts.save(seated.party.id, {
+          billId: id,
+          draftId: null,
+          revision: 0,
+          lines: placement.lines,
+        });
+        api.getTablesState.mockImplementation(async () => {
+          await new Promise((resolve) => setTimeout(resolve, 100));
+          return [seated];
+        });
+        if (!skip) {
+          Object.assign(api, {
+            getFindBill: vi
+              .fn()
+              .mockResolvedValue({ workingOrderId: id, partyId: seated.party.id, edit }),
+          });
+          throw new TypeError("Failed to fetch");
+        }
+        return { partyId: seated.party.id, billId: id };
+      });
+      await page.getByRole("button", { name: "No guests", exact: true }).click();
+      if (skip) {
+        const agreed = () =>
+          el
+            .shadowRoot!.querySelector("till-late-send-dialog")
+            ?.shadowRoot?.querySelector<HTMLElement>("[data-late-agreed]");
+        await vi.waitFor(() => expect(agreed()).toBeTruthy());
+        await userEvent.click(agreed()!);
+        await vi.waitFor(() =>
+          expect(moveBill.mock.calls.at(-1)?.[2]).toMatchObject({ closedZoneId: zone }),
+        );
+      }
+      const moved = () => el.shadowRoot!.querySelector("till-table-order-screen");
+      await vi.waitFor(() =>
+        expect(moved()?.draftStore?.lines[0]?.product.menuItemId).toBe("coffee-offer"),
+      );
+      expect(moved()?.orderId).toBe(id);
+    },
+  );
 
   it.each(handhelds)(
     "reads the device's zones at sign-in and narrows Floor to them (%s)",

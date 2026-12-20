@@ -3420,12 +3420,24 @@ Include `tableWarningBandStyles` in the host’s styles and wrap the strips in
 `.table-warning-bands` to space them 8 px apart. Omit the optional answers and bill link
 to keep the strip informational. See `apps/till/src/screens/till-floor-screen.today-joins.test.ts`.
 
+### Guest count (till)
+
+Use `guestPad(value, change, confirm)` from `apps/till/src/widgets/seat-dialog.ts`.
+Pass the count as a string. Read the next value from `event.detail.value` in `change`.
+Handle Enter in `confirm` and check the count there. The caller supplies the action buttons.
+For each booking warning, pass the guest name, table label and time to `bookingWarning`
+from the same file and use the table warning styles above.
+
 ### The table picker (till)
 
-`tablePicker(tables, pick, { empty, zones?, ownPartyId?, counter? })`
+`tablePicker(tables, pick, { empty, zones?, ownPartyId?, counter?, newOrder? })`
 (`apps/till/src/widgets/table-picker.ts`) returns the list only; the caller keeps its own frame
-(heading, Cancel or Back) and adds `tablePickerStyles` to its styles. It draws `tables` in the order
-given: pass them through `pickableTables(tables, zones)` to leave out free tables in zones that seat
+(heading, Cancel or Back) and adds `tablePickerStyles` to its styles. For a new order, pass `zones` and
+`newOrder: { ownZoneId, query }` to search free tables by their displayed name. You get a grid
+grouped by room, with the device’s room first. To count the same tables before a search, call
+`pickableTables(tables, zones, { ownZoneId, query: "" })`.
+
+By default the picker draws `tables` in the order given: pass them through `pickableTables(tables, zones)` to leave out free tables in zones that seat
 no guests and sort by name. `zones` marks a table in a closed zone; `ownPartyId` makes the acting
 party's tables read as theirs. `pick` is never called for a table that needs clearing or moving.
 `counter: { closed, pick }` draws The counter above the tables, and above the empty sentence when

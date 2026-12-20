@@ -250,6 +250,7 @@ export class TillCounterOrderLoading {
             : `order:${order.kitchenNote.scope.workingOrderId}`,
       },
       order.dining,
+      order.unplaced,
     );
     this.options.store.holdBoxTotal(order.total);
     this.options.billDiscounts.noteCounter(order);

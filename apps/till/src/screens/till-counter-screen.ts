@@ -140,7 +140,6 @@ export class TillCounterScreen extends LitElement {
   #customItemAsk = 0;
   readonly #direct = new DirectCounterBalance(this);
   #customItemPin?: CustomItemApproval["override"];
-  /** Set while {@link askCustomItemApproval} waits: a right PIN goes to the store, not a window. */
   #basketAsk?: { prompt: StringKey; answer: (approved: boolean) => void };
   @property({ attribute: false }) takeawayVatRates: readonly string[] = [];
   @state() private customItemOpen = false;
@@ -531,7 +530,7 @@ export class TillCounterScreen extends LitElement {
   }
 
   #takesCustomItems(): boolean {
-    return this.customItem && this.#editsDraft;
+    return this.customItem && !this.store.unplaced && this.#editsDraft;
   }
 
   #customItemWindow(): TemplateResult | typeof nothing {
@@ -937,6 +936,7 @@ export class TillCounterScreen extends LitElement {
   }
 
   openBasket(view: "basket" | "menu"): void {
+    if (!this.store.persisted) this.store.unplaced = view === "menu";
     this.floorBasket = true;
     this.#emit("counter-pane", { pane: "basket" });
     if (view === "menu" && !this.wide) void this.#showMenu(true);

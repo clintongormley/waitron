@@ -218,6 +218,15 @@ export function moveCommand(personId: string, body: Record<string, unknown>): Mo
     expectedEdits: parseBillEditExpecteds(body.expectedEdits),
   };
   if (partyId === null) command.partyId = null;
+  if (body.placement !== undefined) {
+    const placement = body.placement;
+    if (!hasExactly(placement, ["revision", "guestCount", "lines"])) throw invalid("placement");
+    command.placement = {
+      revision: requireRevision(placement.revision),
+      guestCount: requireGuestCountOrNull(placement.guestCount),
+      lines: placement.lines,
+    };
+  }
   if (body.closedZoneId !== undefined)
     command.zoneConfirmation = parseClosedZoneConfirmation(body.closedZoneId, personId);
   if (body.submissionId !== undefined || body.allergy !== undefined) {

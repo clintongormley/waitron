@@ -19,6 +19,8 @@ const actionIcons: Partial<Record<StringKey, string>> = {
   "signal.bill_requested": "floor-bill",
   "split.action": "menu-undo",
   "table.action_close_bill": "close",
+  "floor.destination_table": "menu-guests",
+  "floor.destination_name": "menu-rename",
   "table.action_guests": "menu-guests",
   "table.action_join": "menu-merge",
   "table.action_merge_bills": "menu-merge",

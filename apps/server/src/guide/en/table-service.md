@@ -876,6 +876,16 @@ Tap **Try again** when it appears.
 If Tables says **Can't reach the box**, you can still see the last map or list and when it was
 read. Table actions wait for a fresh read.
 
+## Take an order before choosing a table {#order-first}
+
+If you start in **Menu** without a table, tap **Send** when you know where the order goes.
+
+- Choose **A table** and tap a free table. Enter the number of guests and tap **Seat**, or tap
+  **No guests** to skip the count. Check the dishes on the table’s bill and tap **Send** again
+  to send them to the kitchen.
+- For collection at the counter, choose **A name** and enter the name for collection. This choice
+  appears only when the device has a counter.
+
 ## Take an order on a phone {#phone-order}
 
 In a window narrower than 800 pixels, tap **Menu** at the bottom of **Order** to bring the menu up

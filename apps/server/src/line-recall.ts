@@ -131,7 +131,8 @@ async function recall(
   const dishes = await readRow(tx, billId, lineIds, ask.line);
   await refuseUnrecallable(tx, billId, dishes);
   const first = dishes[0]!;
-  const { options, extras } = await requireDishSelection(tx, cfg, partyId, first, ask.line);
+  const offered = first.optionSnapshots.length ? await recallOptions(tx, cfg, partyId, first) : [];
+  const { options, extras } = requireDishSelection(first, ask.line, offered);
   const guestId = await guestOfRow(tx, partyId, dishes);
 
   const group =
@@ -263,6 +264,27 @@ function extrasOf(dish: EditableParent): string {
   );
 }
 
+async function recallOptions(
+  tx: Transaction,
+  cfg: TradingContext,
+  partyId: string,
+  dish: EditableParent,
+) {
+  const zoneId = await partyZone(tx, partyId);
+  const [offer] =
+    zoneId === null
+      ? []
+      : (
+          await VENUE_SERVICE.listZoneOffers(tx, zoneId, {
+            menuItemIds: [dish.menuItemId!],
+            withDefault: false,
+          })
+        ).offers;
+  return offer === undefined
+    ? []
+    : offerModifiers(offer, await readContentLanguages(tx, cfg.locale)).options;
+}
+
 /**
  * `line`'s option answers and extras, refused unless they and its note are `dish`'s own, so an
  * unchanged Send puts back what the recall took off. An extra is compared by its list, product and
@@ -271,13 +293,11 @@ function extrasOf(dish: EditableParent): string {
  * and label's staff names in the live offer, so a change to a customer or kitchen name alone does
  * not refuse it.
  */
-async function requireDishSelection(
-  tx: Transaction,
-  cfg: TradingContext,
-  partyId: string,
+export function requireDishSelection(
   dish: EditableParent,
   line: RecallAsk["line"],
-): Promise<{ options: OptionSelection[]; extras: ExtraSelection[] }> {
+  offered: ReturnType<typeof offerModifiers>["options"],
+): { options: OptionSelection[]; extras: ExtraSelection[] } {
   if (screenNote(line.note) !== dish.note) throw invalid("line.note");
   const extras = readExtraSelections(line.extras);
   const asked = extras.flatMap(({ listId, picks }) =>
@@ -296,20 +316,6 @@ async function requireDishSelection(
   const options = readOptionSelections(line.options);
   if (options.length !== dish.optionSnapshots.length) throw invalid("line.options");
   if (options.length > 0) {
-    const zoneId = await partyZone(tx, partyId);
-    const [offer] =
-      zoneId === null
-        ? []
-        : (
-            await VENUE_SERVICE.listZoneOffers(tx, zoneId, {
-              menuItemIds: [dish.menuItemId!],
-              withDefault: false,
-            })
-          ).offers;
-    const offered =
-      offer === undefined
-        ? []
-        : offerModifiers(offer, await readContentLanguages(tx, cfg.locale)).options;
     // With as many answers as the dish holds, one list each, every stored answer is matched once.
     if (!asksNoNewAnswer(offered, options, dish.optionSnapshots)) throw invalid("line.options");
   }

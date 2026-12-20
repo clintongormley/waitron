@@ -1,5 +1,6 @@
 import { homeScreenFor, resolveBuiltInScreen, type BuiltInScreen } from "../built-in-screens.js";
 import type { DeviceZoneSelection } from "@waitron/venue-service";
+import type { HeldOrderSummary } from "../api/orders-api.js";
 import type { FormFactor } from "../layout.js";
 
 export function deviceZoneNavigation(
@@ -42,12 +43,65 @@ export function zonesForIds(
   return selection?.zones.filter(({ id }) => ids?.includes(id));
 }
 
+type Navigation = ReturnType<typeof deviceZoneNavigation> | null;
+
+export function navigationFor(
+  formFactor: FormFactor | undefined,
+  selection: DeviceZoneSelection | null,
+) {
+  return formFactor === undefined || selection === null
+    ? null
+    : deviceZoneNavigation(formFactor, selection);
+}
+
+export function counters(selection: DeviceZoneSelection | null, navigation: Navigation) {
+  return zonesForIds(selection, navigation?.counterZoneIds) ?? [];
+}
+
+export function newOrderZone(navigation: Navigation) {
+  if (!navigation) return;
+  const { counterZoneIds, startingZoneId, floorZoneIds } = navigation;
+  if (!counterZoneIds.length) return startingZoneId ?? floorZoneIds[0];
+  return counterZoneIds.length === 1 ? counterZoneIds[0] : undefined;
+}
+
+export function roomParks(navigation: Navigation, held: HeldOrderSummary[], basket: string) {
+  return held.flatMap((order) =>
+    order.unplaced &&
+    order.id !== basket &&
+    order.zoneId &&
+    navigation?.floorZoneIds.includes(order.zoneId)
+      ? [{ order, zoneId: order.zoneId }]
+      : [],
+  );
+}
+
+export function canOpenBasket(
+  navigation: Navigation,
+  zoneId: string,
+  order: Event | "new" | undefined,
+  held: HeldOrderSummary[],
+  basket: string,
+  resume: boolean,
+) {
+  if (resume && navigation?.floorZoneIds.includes(zoneId)) return true;
+  if (order === "new") return newOrderZone(navigation) === zoneId;
+  if (navigation?.counterZoneIds.includes(zoneId)) return true;
+  return (
+    order instanceof CustomEvent &&
+    roomParks(navigation, held, basket).some(
+      (park) => park.zoneId === zoneId && park.order.id === order.detail.id,
+    )
+  );
+}
+
 export function deviceScreen(
   formFactor: FormFactor | undefined,
-  navigation: ReturnType<typeof deviceZoneNavigation> | null,
+  navigation: Navigation,
   counter: string,
   requested: string | null,
   floorAllZones: boolean,
+  unplaced: boolean,
 ): BuiltInScreen | undefined {
   if (formFactor === undefined) return undefined;
   const home =
@@ -55,6 +109,8 @@ export function deviceScreen(
       ? homeScreenFor(formFactor)
       : (navigation?.home ?? undefined);
   if (requested === null) return home;
+  if (requested === "counter" && unplaced && navigation?.floorZoneIds.includes(counter))
+    return "counter";
   if (formFactor === "phone-portrait") {
     if (requested === "counter")
       return navigation?.counterZoneIds.includes(counter) ? "counter" : "floor";

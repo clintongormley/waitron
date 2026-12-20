@@ -60,6 +60,7 @@ import { heldTotalCents, readPendingOff } from "./bill-discounts-off-sql.js";
 
 /** One row of the held-orders list the counter shows to retrieve a parked order. */
 export interface HeldOrderSummary {
+  unplaced?: true;
   items: OrderPreviewItem[];
   id: string;
   orderNumber: number;
@@ -95,6 +96,7 @@ export interface HeldOrderSummary {
 }
 /** A retrieved order with the stored commercial snapshot needed to rebuild its basket. */
 export interface HeldOrder {
+  unplaced?: true;
   id: string;
   serviceMode: ServiceMode | null;
   /** The service zone the order is recorded in; null for one with none. */
@@ -224,6 +226,7 @@ export async function listHeldOrders(deps: WorkingOrderDeps): Promise<HeldOrderS
         id: workingOrders.id,
         orderNumber: workingOrders.orderNumber,
         partyId: workingOrders.partyId,
+        unplaced: workingOrders.unplaced,
         total: heldTotalCents(off),
         openedAt: workingOrders.openedAt,
         parkedAt: workingOrders.parkedAt,
@@ -270,6 +273,7 @@ export async function listHeldOrders(deps: WorkingOrderDeps): Promise<HeldOrderS
         orderNumber: row.orderNumber,
         label: row.partyId === null ? place.billName : null,
         partyId: row.partyId,
+        ...(row.unplaced && row.partyId === null && { unplaced: true as const }),
         billNumber: identity?.number ?? null,
         billName: identity?.name ?? null,
         counts,
@@ -324,6 +328,7 @@ async function readBasketOrder(tx: Transaction, id: string, which: SQL): Promise
   const [order] = await tx
     .select({
       id: workingOrders.id,
+      unplaced: workingOrders.unplaced,
       status: workingOrders.status,
       serviceMode: workingOrders.serviceMode,
       orderNumber: workingOrders.orderNumber,
@@ -566,6 +571,9 @@ async function readBasketOrder(tx: Transaction, id: string, which: SQL): Promise
   return {
     id: order.id,
     serviceMode: order.serviceMode,
+    ...(order.unplaced &&
+      order.status === "open" &&
+      order.partyId === null && { unplaced: true as const }),
     zoneId,
     expectedEdit:
       edit === null

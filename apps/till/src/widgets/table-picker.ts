@@ -1,15 +1,33 @@
 import { css, html, nothing, type TemplateResult } from "lit";
+import { searchBy } from "@waitron/shared";
 import { inNumberOrder } from "@waitron/ui";
 import { emptyReadMessage, emptyReadMessageStyles } from "@waitron/ui/src/empty-read-message.js";
 import { t } from "../i18n/t.js";
-import { seatsGuests, shownName } from "../state/floor-today.js";
-import { tableTarget } from "./table-targets.js";
+import { needsMovingToday, seatsGuests, shownName } from "../state/floor-today.js";
+import { tableChoice, tableTarget } from "./table-targets.js";
 import type { FloorZone, TableState } from "../api/floor-api.js";
 
 /** The styles {@link tablePicker} needs. */
 export const tablePickerStyles = [
   emptyReadMessageStyles,
   css`
+    .order-tables {
+      display: grid;
+      grid-template-columns: repeat(5, minmax(0, 1fr));
+      gap: var(--wt-space-2);
+    }
+    .order-tables h3 {
+      grid-column: 1 / -1;
+      margin: var(--wt-space-2) 0 0;
+      color: var(--wt-color-text-muted);
+      font-size: var(--wt-font-size-sm);
+      text-transform: uppercase;
+    }
+    .order-tables wt-choice-tile::part(button) {
+      justify-content: center;
+      text-align: center;
+      padding-inline: var(--wt-space-1);
+    }
     .table-picker {
       display: flex;
       flex-direction: column;
@@ -19,6 +37,7 @@ export const tablePickerStyles = [
 ];
 
 export interface TablePickerOptions {
+  newOrder?: { ownZoneId: string; query: string } | undefined;
   /** The one sentence shown when there is no table. */
   empty: string;
   /** The floor's zones: a table in a closed one reads "Free · Closed". */
@@ -44,8 +63,22 @@ export function counterTarget(closed: boolean, pick: () => void): TemplateResult
 export function tablePicker(
   tables: readonly TableState[],
   pick: (table: TableState) => void,
-  { empty, zones, ownPartyId, counter }: TablePickerOptions,
+  { empty, zones, ownPartyId, counter, newOrder }: TablePickerOptions,
 ): TemplateResult {
+  if (newOrder) {
+    const found = pickableTables(tables, zones ?? [], newOrder);
+    if (!found.length) return emptyReadMessage(empty);
+    return html`<div class="order-tables">
+      ${found.map((table, i) => {
+        const zone = zones?.find((z) => z.id === table.zoneId);
+        return html`${
+          zone && found[i - 1]?.zoneId !== table.zoneId
+            ? html`<h3>${zone.closed ? `${zone.name} · ${t("floor.closed")}` : zone.name}</h3>`
+            : nothing
+        }${tableChoice(table, "", () => pick(table))}`;
+      })}
+    </div>`;
+  }
   if (tables.length === 0 && counter === undefined) return emptyReadMessage(empty);
   return html`<div class="table-picker">
     ${counter === undefined ? nothing : counterTarget(counter.closed, counter.pick)}
@@ -67,8 +100,21 @@ export function tablePicker(
 export function pickableTables(
   tables: readonly TableState[],
   zones: readonly FloorZone[],
+  newOrder?: TablePickerOptions["newOrder"],
 ): TableState[] {
+  if (newOrder) {
+    const free = tables.filter(
+      (table) =>
+        table.party === null &&
+        table.condition === "free" &&
+        table.state === "free" &&
+        !table.today?.takenOff &&
+        !needsMovingToday(table),
+    );
+    tables = searchBy(newOrder.query, free, shownName);
+  }
   const room = (table: TableState) => {
+    if (newOrder && table.zoneId === newOrder.ownZoneId) return -1;
     const at = zones.findIndex((zone) => zone.id === table.zoneId);
     return at === -1 ? zones.length : at;
   };

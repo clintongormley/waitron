@@ -46,6 +46,7 @@ export interface LateSendStation {
 }
 
 export interface SendCheck {
+  back?: (() => void) | undefined;
   heading: string;
   action: string;
   allergy?: Pick<AllergyMoveRead, "partyId" | "snapshot" | "dishes">;
@@ -113,6 +114,9 @@ export class TillLateSendDialog extends LitElement {
         padding: var(--wt-space-3) calc(var(--wt-space-4) + var(--wt-space-1)) 0;
         font-size: var(--wt-font-size-xl);
         font-weight: var(--wt-font-weight-bold);
+      }
+      h2.with-back {
+        padding: 0;
       }
       .check {
         padding-inline: var(--wt-space-1);
@@ -333,8 +337,12 @@ export class TillLateSendDialog extends LitElement {
     const ready =
       (!check.allergy || !!check.patch) && !shownError && (!this.dishes.length || this.agreed);
     const cancel = () => this.#emit("wt-late-send-cancelled");
+    const back = () => {
+      cancel();
+      check.back?.();
+    };
     const questions = html`
-      <h2 slot="heading">${check.heading}</h2>
+      <h2 slot="heading" class=${check.back ? "with-back" : ""}>${check.heading}</h2>
       <div class="check">
         ${
           check.askName
@@ -426,6 +434,8 @@ export class TillLateSendDialog extends LitElement {
         mode="check"
         .insets=${check.insets}
         .checkHeading=${editing ? undefined : check.heading}
+        .backLabel=${check.back ? t("action.back") : ""}
+        @check-back=${back}
         @check-cancel=${cancel}
         .view=${check.allergy}
         .staged=${check.patch}
@@ -450,6 +460,9 @@ export class TillLateSendDialog extends LitElement {
       ${trackDialog()}
       modal
       open
+      heading-back
+      .backLabel=${check.back ? t("action.back") : ""}
+      @wt-step-sheet-back=${back}
       aria-label=${check.heading}
       style=${styleMap(check.insets ? orderSheetPlacement(check.insets) : {})}
       @wt-step-sheet-dismiss=${cancel}

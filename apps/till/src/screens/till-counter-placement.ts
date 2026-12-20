@@ -129,6 +129,7 @@ export interface CounterPlacementOptions {
   diningChoice(): DiningChoice | null;
   switchDining(choice: Dining): Promise<void>;
   insets(): OrderSheetInsets;
+  backToDestination?(): void;
   removeMarked(listed: readonly OrderLine[]): void;
   counterZone(): string;
   openDeadEnds: Parameters<typeof askCounterDeadEnds>[3]["open"];
@@ -586,6 +587,7 @@ export class TillCounterPlacement {
       api === options.api() &&
       basketVisit === options.store.loadGeneration;
     let allergy = round ? this.#heldPlaceEditLock()?.allergy : undefined;
+    let back = false;
     const check = (step: "edit" | "place") =>
       checkCounterOrder(
         options,
@@ -601,6 +603,9 @@ export class TillCounterPlacement {
           if (round) checked = { patch, preview };
         },
         repeat,
+        () => {
+          back = true;
+        },
       );
     const basketLines = [...options.store.lines];
     if (!refusalRetry) options.say(undefined);
@@ -611,27 +616,7 @@ export class TillCounterPlacement {
     let placed = false;
     try {
       const pending = this.#unconfirmedPlace;
-      const invoiceChoice = options.invoiceChoice();
-      const choice = invoiceChoice?.orderId === id ? invoiceChoice.invoice : undefined;
-      const delivery = choice?.delivery;
-      const invoice =
-        choice === undefined
-          ? undefined
-          : JSON.stringify([
-              choice.invoiceType,
-              choice.recipient.taxId,
-              choice.recipient.identifierType ?? "tax-number",
-              choice.recipient.identifierCountryCode ?? "ES",
-              choice.recipient.legalName,
-              choice.recipient.address,
-              choice.recipient.countryCode,
-              delivery?.medium ?? null,
-              delivery?.medium === "a4"
-                ? delivery.pagePrinterId
-                : delivery?.medium === "email"
-                  ? delivery.recipient
-                  : null,
-            ]);
+      const invoice = parkInvoice.placementInvoiceKey(options.invoiceChoice(), id);
       const replay =
         pending?.id === id &&
         pending.session === session &&
@@ -806,6 +791,7 @@ export class TillCounterPlacement {
         );
     } finally {
       options.setPlacing(false);
+      if (back && current()) options.backToDestination?.();
     }
     if (!current()) return;
     if (placed && round) {

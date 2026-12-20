@@ -25,6 +25,7 @@ export async function checkCounterOrder(
   clearInactive = false,
   carryAllergy?: (patch: AllergyPatch, preview: string) => void,
   repeat?: RoundAnswer,
+  back?: () => void,
 ) {
   const { store } = options;
   const round = step === "edit";
@@ -87,6 +88,7 @@ export async function checkCounterOrder(
               pay ??
               (n === 1 ? t("counter_check.one") : fill(t("counter_check.many"), { n: String(n) })),
             action: pay ?? fill(t("table.foot_send"), { n: String(n) }),
+            ...(step === "place" && store.unplaced && { back }),
             askName,
             allergy: askAllergy
               ? { ...allergy, dishes: unassigned ?? allergy.dishes, partyId: null }

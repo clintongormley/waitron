@@ -81,6 +81,7 @@ import {
  * `operatorId` is credited with the order's lines (`working_order_lines.credited_to`).
  */
 export interface ParkOrderRequest {
+  unplaced?: boolean;
   allergy?: AllergyPatch;
   id: string;
   kitchenNote?: string | null;
@@ -136,6 +137,7 @@ export async function createOpenOrder(
     copyServiceContextFrom?: string;
     receiptLocale?: string;
     creditedTo?: string;
+    unplaced?: boolean;
     parkedBy?: string;
     invalidMakeAt?: "ignore";
     lateSend?: LateSendConfirmation;
@@ -269,6 +271,7 @@ export async function createOpenOrder(
     status: "open",
     openedAt,
     parkedAt: placement.parkedBy ? openedAt : null,
+    unplaced: placement.unplaced,
     parkedBy: placement.parkedBy,
     // Read under the write lock, which the close-of-day job's release stamp also takes.
     trustedOpenedAt: cfg.clockUnconfirmed?.() === true ? null : openedAt,
@@ -340,6 +343,7 @@ export async function parkOrder(
           kitchenNote: req.kitchenNote,
           zoneId: req.zoneId,
           creditedTo: req.operatorId,
+          unplaced: req.unplaced,
           parkedBy: req.operatorId,
           lateSend: req.lateSend,
           zoneConfirmation: req.zoneConfirmation,

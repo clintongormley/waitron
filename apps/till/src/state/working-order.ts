@@ -76,6 +76,7 @@ export class WorkingOrderStore {
   /** The idempotency key park and pay send, so a retried request settles the order once. */
   #id: string = newRowId();
   #label?: string;
+  unplaced = false;
   #total: Decimal | null = null;
   /** The box's `total` for the order and the revision it holds for; see {@link holdBoxTotal} and
    * {@link markChoiceSaved}. */
@@ -911,6 +912,7 @@ export class WorkingOrderStore {
     this.#lines.length = 0;
     this.#id = newRowId();
     this.#label = undefined;
+    this.unplaced = false;
     this.#dining = this.#startingDining;
     this.#diningChosen = false;
     this.#kitchenNote = null;
@@ -941,7 +943,9 @@ export class WorkingOrderStore {
       ownerRevision?: number;
     },
     dining?: Dining,
+    unplaced = false,
   ): void {
+    this.unplaced = unplaced;
     const last = id === this.#id ? this.lastAdded : undefined;
     this.#lastAdded = last === undefined ? undefined : reloadedLine(last, this.#lines, lines);
     this.#id = id;
@@ -971,7 +975,6 @@ export class WorkingOrderStore {
     return this.on("changed", listener);
   }
 
-  /** Returns a disposer. */
   on(event: WorkingOrderEvent, listener: WorkingOrderListener): () => void {
     let set = this.#listeners.get(event);
     if (set === undefined) {

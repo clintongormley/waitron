@@ -3965,10 +3965,13 @@ for (const locale of ["en", "es"] as const) {
       retainedOrders.columns.splice(
         retainedOrders.columns.findIndex((column) => column.name === "opened_at"),
         0,
+        { name: "unplaced", type: "INTEGER", notnull: 1, dflt_value: "false", pk: 0 },
         ...parking.map((name) => ({ name, type: "TEXT", notnull: 0, dflt_value: null, pk: 0 })),
       );
-      for (const row of Object.values(retainedOrders.rows))
+      for (const row of Object.values(retainedOrders.rows)) {
+        row.unplaced = 0;
         for (const name of parking) row[name] = null;
+      }
       for (const key of retainedOrders.foreignKeys) if (key.id >= 3) key.id++;
       retainedOrders.foreignKeys.splice(3, 0, personKey("parked_by", 3));
       // Every top-level product has one takeaway rate from the beginning of time: the deli's cheeses

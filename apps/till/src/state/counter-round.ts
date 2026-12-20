@@ -255,7 +255,9 @@ export async function askCounterDeadEnds(
     check && answer?.sends && (step === "pay" || answer.allergy) && answer.deadEnds.length > 0;
   if (!reroute && check && (answer || proceedWithoutAnswer)) {
     const { needsPreparation = false, numbered = false } = answer ?? {};
-    const askName = needsPreparation && !numbered && !store.label?.trim();
+    const askName =
+      (step === "place" && store.unplaced) ||
+      (needsPreparation && !numbered && !store.label?.trim());
     const marked = store.lines.filter((line) => line.endedPeriod !== undefined);
     if (
       !(await check({

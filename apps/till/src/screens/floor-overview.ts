@@ -52,6 +52,7 @@ export function floorOverview(
   open: ((order: CounterFloorOrder, zoneId: string) => void) | undefined,
   kitchen: KitchenGroup | undefined,
   billList?: (room: TableState[]) => TemplateResult,
+  roomParks: readonly { order: CounterFloorOrder; zoneId: string }[] = [],
 ) {
   const both = rooms.length > 0 && counters.length > 0;
   const groups = billList ? billRooms(rooms, tables) : [];
@@ -60,6 +61,7 @@ export function floorOverview(
     .flatMap((c) =>
       ((billList ? c.billOrders : c.parkedOrders) ?? []).map((order) => ({ order, zoneId: c.id })),
     )
+    .concat(roomParks)
     .sort((a, b) => time(b.order).localeCompare(time(a.order)));
   const row = (id: string, name: string, room: boolean, hint: string, mark?: ZoneJob) =>
     html`<wt-choice-tile

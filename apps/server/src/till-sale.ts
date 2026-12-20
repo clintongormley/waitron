@@ -567,6 +567,7 @@ export async function settleIssuedOrder(
     .update(workingOrders)
     .set({
       ...(order.label === undefined ? {} : { label: order.label }),
+      unplaced: false,
       status: "settled",
       settledAt: settledAt.toISOString(),
     })

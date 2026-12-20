@@ -1923,7 +1923,7 @@ describe("till-app", () => {
     expect(f).not.toBeNull();
     expect(f!.tables).toEqual([freeTable]);
     expect(f!.zones).toEqual([floorZone]);
-    expect(currentApi.listWorkingOrders).not.toHaveBeenCalled();
+    expect(currentApi.listWorkingOrders).toHaveBeenCalledTimes(1);
   });
 
   // A `back-to-counter` on a phone layout with no Counter tab leaves the handheld on the floor.
@@ -4818,16 +4818,16 @@ describe("the device profile decides which screens a device offers", () => {
     expect(floor(el)!.canOpenStation).toBe(false);
   });
 
-  it("does not load Counter lists at login on a handheld with only a table zone", async () => {
+  it("loads parked orders but skips Counter waiting and station lists on a seating-only handheld", async () => {
     await signIn("till", switches, true, floorOnly);
-    expect(currentApi.listWorkingOrders).not.toHaveBeenCalled();
+    expect(currentApi.listWorkingOrders).toHaveBeenCalledTimes(1);
     expect(currentApi.getStationQueue).not.toHaveBeenCalled();
     expect(currentApi.listCounterWaiting).not.toHaveBeenCalled();
   });
 
   it("gives Schedule its roster on a handheld with the Schedule switch", async () => {
     const el = await signIn("handheld", ["show-schedule"], true, floorOnly);
-    expect(currentApi.listWorkingOrders).not.toHaveBeenCalled();
+    expect(currentApi.listWorkingOrders).toHaveBeenCalledTimes(1);
     emit(shell(el)!, "show-schedule");
     await flush(el);
     expect(schedule(el)!.staff).toEqual([{ personId: "p1", displayName: "Ana" }]);

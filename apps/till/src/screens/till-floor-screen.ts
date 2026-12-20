@@ -36,6 +36,7 @@ import {
   floorOverviewStyles,
   type KitchenGroup,
 } from "./floor-overview.js";
+import type { roomParks } from "../state/device-zones.js";
 import type { CounterZoneSummary } from "../state/counter-zone-summaries.js";
 import {
   ALL_ZONES_KEY,
@@ -381,6 +382,7 @@ export class TillFloorScreen extends LitElement {
   @property({ attribute: false }) zoneChosen?: () => void;
   @property({ attribute: false }) writeZone?: (changes: Record<string, string>) => void;
   @property({ attribute: false }) counterReady: readonly CounterReadyZone[] = [];
+  @property({ attribute: false }) roomParks: ReturnType<typeof roomParks> = [];
   @property({ attribute: false }) counterCards: readonly CounterZoneSummary[] = [];
   @property({ attribute: false }) openCounterFromCard?: FloorChooserActions["openCounter"];
   @property({ attribute: false }) incomingTransfers: readonly DepartmentTransfer[] = [];
@@ -871,6 +873,7 @@ export class TillFloorScreen extends LitElement {
                                 ${room.map((table) => billTableRow(table, this.tables, this.#drawnAt, offline, (shown) => this.#tableDialogs.openTable(shown)))}
                               </ul>`
                       : undefined,
+                    this.roomParks,
                   )
                 : view === "list"
                   ? this.bills && this.wideFloor

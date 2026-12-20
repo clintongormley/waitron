@@ -1,3 +1,6 @@
+import { issueOrderInvoice } from "./testing/issue-order.js";
+import { testTradingAdmission } from "./testing/trading-admission.js";
+import { parkOrder } from "./working-order-open.js";
 import { randomUUID } from "node:crypto";
 import { eq, sql } from "drizzle-orm";
 import { describe, expect, it, vi } from "vitest";
@@ -196,6 +199,40 @@ describe("POST /api/working-orders/:id/reopen", () => {
       expect.objectContaining({ statusBefore: "settled", settledAtBefore: bill!.settledAt }),
     ]);
   });
+
+  it.each([false, true])(
+    "does not ask where a Menu order goes after Pay and Reopen, issued first %s",
+    async (issued) => {
+      const id = randomUUID();
+      await parkOrder({ db: venue.db }, venue.cfg, {
+        id,
+        unplaced: true,
+        operatorId: venue.operatorId,
+        zoneId: venue.counterZone,
+        lines: [{ menuItemId: venue.offerFor("Tarta"), quantity: "1" }],
+      });
+      if (issued)
+        await issueOrderInvoice(
+          {
+            db: venue.db,
+            backend: venue.backend,
+            clock: venue.clock,
+            admission: testTradingAdmission(),
+          },
+          venue.cfg,
+          id,
+          venue.operatorId,
+        );
+      await payInCash(venue, id, "18.00");
+      expect(await statusOf(venue, id)).toBe("settled");
+      const answer = await reopen(id);
+      expect(answer.status, JSON.stringify(answer.json)).toBe(200);
+      expect(answer.json).not.toHaveProperty("unplaced");
+      const read = await send(venue.app, venue.cookie, "GET", `/api/working-orders/${id}`);
+      expect(read.json).toMatchObject({ id });
+      expect(read.json).not.toHaveProperty("unplaced");
+    },
+  );
 
   it("reopens a paid Counter order", async () => {
     const id = await placedIssuedBill(venue, "Tarta");

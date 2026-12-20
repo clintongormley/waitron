@@ -74,6 +74,12 @@ export class CounterListRefresh {
     return this.#refreshOrders();
   }
 
+  forFloor(counters: readonly unknown[] | undefined) {
+    return counters?.length ? this.refreshOrders : this.#refreshParks;
+  }
+
+  readonly #refreshParks = () => this.refreshList("held", "refresh.held", TABLE_REQUEST_LIMIT_MS);
+
   readonly refreshOrders = (): Promise<void> => this.#refreshOrders(TABLE_REQUEST_LIMIT_MS);
 
   async #refreshOrders(limitMs?: number): Promise<void> {

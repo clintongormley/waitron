@@ -20,7 +20,7 @@ import type {
 } from "@waitron/shared";
 import type { CloseDeferredRequest, CloseDeferredResult } from "./deferred-close-types.js";
 import type { StaffMember } from "./device-session-api.js";
-import type { UnsentDraft } from "./drafts-api.js";
+import type { DraftLineInput, UnsentDraft } from "./drafts-api.js";
 import type {
   FinishTableResolution,
   FinishTableCollect,
@@ -624,7 +624,9 @@ export class FloorApi extends InvoiceDeliveryApi {
     billId: string,
     to: MoveBillTarget,
     revisions: MoveBillRevisions & { closedZoneId?: string },
-    command?: { submissionId: string; allergy: AllergyPatch },
+    command?:
+      | { submissionId: string; allergy: AllergyPatch }
+      | { placement: { revision: number; guestCount: number | null; lines: DraftLineInput[] } },
     options: ReadOptions = {},
   ): Promise<MoveBillResult> {
     return this.#request(

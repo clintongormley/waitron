@@ -8,7 +8,7 @@ import { canRequestTransfer } from "./state/department-transfer-monitor.js";
 import { t } from "./i18n/t.js";
 import { keyed } from "lit/directives/keyed.js";
 import { type TemplateResult, html, nothing } from "lit";
-import { zonesForIds } from "./state/device-zones.js";
+import * as deviceZones from "./state/device-zones.js";
 import { firstFloorRead } from "./widgets/first-read-notice.js";
 import { rememberedFloorPlan, rememberedFloorZone } from "./state/floor-plan-memory.js";
 import { counterZoneSummaries } from "./state/counter-zone-summaries.js";
@@ -117,23 +117,26 @@ export class TillScreenBodies {
           ? undefined
           : { origin: this.options.serverOrigin(), deviceId: this.options.deviceId };
       const selection = this.options.deviceZoneSelection();
-      const knownZones = zonesForIds(selection, navigation?.floorZoneIds);
-      const counters = signingIn ? [] : (zonesForIds(selection, navigation?.counterZoneIds) ?? []);
+      const knownZones = deviceZones.zonesForIds(selection, navigation?.floorZoneIds);
+      const counters = signingIn ? [] : deviceZones.counters(selection, navigation);
       const startingZoneId =
         this.options.openingHost.formFactor() === "till"
           ? this.options.deviceZoneSelection()?.startingZoneId
           : navigation?.startingZoneId;
+      const held = signingIn ? [] : this.options.heldOrders();
+      const basket = this.options.placement.store.id;
       const counterCards = counterZoneSummaries(
         counters,
         this.options.counterWaiting(),
-        this.options.heldOrders(),
-        this.options.placement.store.id,
+        held,
+        basket,
       );
       return html`<till-floor-screen
+        .roomParks=${deviceZones.roomParks(navigation, held, basket)}
         .counterCards=${counterCards}
         .counterReady=${counterReadyZones(counterCards)}
         .incomingTransfers=${transfers ?? []}
-        .refreshCounterOrders=${counters.length === 0 ? undefined : this.options.counterListRefresh().refreshOrders}
+        .refreshCounterOrders=${this.options.counterListRefresh().forFloor(counters)}
         .bills=${this.options.billsMode}
         @bills-mode=${(event: CustomEvent<boolean>) => (this.options.billsMode = event.detail)}
         .allZones=${this.options.floorAllZones()}

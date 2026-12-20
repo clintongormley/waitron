@@ -112,6 +112,7 @@ export interface CounterWaitingOrder {
  * gave one.
  */
 export interface HeldOrderSummary {
+  unplaced?: true;
   items: OrderPreviewItem[];
   id: string;
   orderNumber: number;
@@ -163,6 +164,7 @@ export interface HeldExtra {
  * three-place decimal string ("2.000").
  */
 export interface HeldOrder {
+  unplaced?: true;
   id: string;
   serviceMode?: OrderFlow | "table_tab" | null;
   /** The service zone the order is recorded in; null for one with none. */
