@@ -93,12 +93,12 @@ recull. Les dades pròpies d’una societat no són dades personals.
 
 Copia i adapta el paràgraf següent.
 
-**Protecció de dades.** _Raó social del local_ fa servir el teu nom, NIF i adreça per emetre aquesta
-factura i complir les obligacions fiscals, inclòs l’enviament del registre de la factura a l’Agència
-Tributària amb el teu nom i NIF. Si els suggeriments d’adreces estaven activats, és possible que
-Waitron Cloud hagi enviat a Google Maps l’adreça que ha escrit el personal i el suggeriment que hagi
-triat. Per exercir els teus drets i obtenir més informació, consulta _correu electrònic de
-privacitat_ i _adreça de la pàgina de privacitat_.
+**Protecció de dades.** _Raó social del local_ tracta el vostre nom, el vostre NIF i la vostra
+adreça per emetre aquesta factura i complir les obligacions fiscals, inclòs l’enviament a l’Agència
+Tributària d’un registre de la factura amb el vostre nom i NIF. Si els suggeriments d’adreces
+estaven activats, és possible que Waitron Cloud enviés a Google Maps l’adreça que va escriure el
+personal i el suggeriment que va triar, si en va triar cap. Drets i més informació:
+_correu electrònic de privacitat_, _adreça de la pàgina de privacitat_.
 
 Quan Waitron envia una factura completa per correu, hi inclou l’avís amb la raó social i el correu i
 la pàgina de la targeta **Privacitat**. Si fas servir un servidor de correu propi, l’avís segueix
