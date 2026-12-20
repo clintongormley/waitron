@@ -34,7 +34,6 @@ file its `paths:` list covers (the Read tool, `cat` or `sed`; the Grep tool, `gi
 `git show` loads nothing). **So a review, or any work that sees a change only as a diff, first reads the rule files
 whose `paths:` cover the changed files. Codex does not load them by itself: before it reads or
 changes a file, it reads the rule files whose `paths:` cover that file.**
-Measured on Claude Code 2.1.332: `~/waitron-campaign-shared/cost-trial.md`, "Task A1".
 
 ---
 
@@ -391,7 +390,7 @@ Mechanisms and full guard limits: [data](docs/developers/conventions-data.md#roo
   the future (`1112`) a record written since its time was last confirmed makes it wait for a person
   or its time service (owner, 2026-11-10 and 2026-11-11; that two devices do not end it, A1420 D9, owner, 2026-11-24), and a producer change makes the start wait until its new installation is open: records chain locally and the outbox drains later; a card falls back to 4G, a standalone terminal or cash. The till follows
   the primary and never chooses; only the primary sells. Fiscal submission is an outbox, never
-  inline. Since 2026-11-26, a solo primary also stops new sales and filing after it verifies a newer
+  inline. A solo primary also stops new sales and filing after it verifies a newer
   backup in its bucket signed with its own node key. The saved stop survives an offline start.
   Outside a restore's first start, a main box with a configured bucket, no restart mark and no
   counted peer waits up to 60 seconds before trading and emails managers if it starts without an answer.
@@ -569,8 +568,10 @@ before treating an implementation as a rule violation.
 - **Treat Dependabot PRs like any other, including strict sign-off** (owner, 2026-09-27).
   Check version-pinning guards and front-end qualification for npm-only bumps.
   Procedure: [workflow-guide.md](docs/developers/workflow-guide.md).
-- **Do not merge a PR automatically — wait for the user's approval.** Invoking `/land-branch` is that
-  approval; nothing else is.
+- **A campaign lane lands its own PR unless something in it needs the owner's review:** fiscal changes
+  (invoices, the record chain or hashes, series, AEAT filing), changes added beyond the spec, or a PR the
+  owner named (owner, 2026-12-19). Those, and any PR in another session, wait for the owner's approval:
+  invoking `/land-branch`, or answering "Land it" to the watcher.
 - **Keep a plan-review checkout fixed until its wrapper returns; driver commits invalidate it too.**
   Receipt: [workflow-guide.md](docs/developers/workflow-guide.md#keep-a-plan-review-checkout-fixed-until-the-wrapper-returns).
 - **Read a review report for completed findings, not just a successful wrapper exit.** Receipt:
