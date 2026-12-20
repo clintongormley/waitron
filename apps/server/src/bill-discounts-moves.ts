@@ -332,10 +332,9 @@ function sharesIntoNewBill(
  * own whole-bill discounts cover them (owner, 2026-12-20), except that an amount's share goes
  * back into the amount it was shared from when `toBillId` holds it, measured by `chargedBefore`,
  * what each source charged before the move ({@link giveSharesBackToTheirAmounts}). Into a new
- * bill holding lines
- * of several bills (D9) the moved lines take shares of their own ({@link shareOntoLines}). First,
- * each of `arriving`, read before the destination's set menus were worked out again, goes on the
- * row now holding its dishes.
+ * bill holding lines of several bills (D9) the moved lines take shares of their own
+ * ({@link shareOntoLines}). First, each of `arriving`, read before the destination's set menus
+ * were worked out again, goes on the row now holding its dishes.
  */
 export async function shareMovedDiscounts(
   tx: Transaction,
