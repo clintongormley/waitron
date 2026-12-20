@@ -1,3 +1,4 @@
+import { t } from "./strings.js";
 import type { ImageUsage } from "./client.js";
 import {
   encodePathSegment,
@@ -100,4 +101,27 @@ export function previewOnSpace(event: KeyboardEvent) {
   if (event.key !== " ") return;
   event.preventDefault();
   (event.currentTarget as HTMLAnchorElement).click();
+}
+
+export function usageName(use: ImageUsage, kindShown: boolean): string {
+  switch (use.kind) {
+    case "department_receipt":
+      return t("image.department_receipt_logo").replace("{department}", () => use.name);
+    case "section":
+      return use.internalName;
+    case "menu_include":
+      return t("image.included_menu_folder").replace(/\{(included|menu)\}/g, (_, slot: string) =>
+        slot === "included" ? use.includedMenuName : use.menuName,
+      );
+    case "menu_version":
+      return kindShown ? use.menuName : `${use.menuName} (${t("image.published_menu")})`;
+    case "scheduled_menu_version":
+      return kindShown ? use.menuName : `${use.menuName} (${t("image.scheduled_menu")})`;
+    case "customer_menu_style":
+      return t("image.customer_menu_style_logo").replace("{name}", () => use.name);
+    case "theme_logo":
+      return t("image.theme_logo").replace("{name}", () => use.name);
+    default:
+      return use.name;
+  }
 }

@@ -2633,3 +2633,45 @@ it.each(["", "/view/edit"])("opens a photo outside the page by address %s", asyn
   expect(client.getImage).toHaveBeenCalledWith("other");
   await expect.poll(() => location.pathname + location.search).toBe("/images?image-search=bread");
 });
+
+it.each([
+  ["image.not_found", "This photo is no longer available."],
+  ["authorization.not_permitted", codeMessage("authorization.not_permitted")],
+])("clears a refused photo link but keeps the search for %s", async (code, message) => {
+  const address = location.href;
+  const state: unknown = history.state;
+  history.replaceState(null, "", "/images/photo/other/view/edit?image-search=bread");
+  onTestFinished(() => history.replaceState(state, "", address));
+  const client = api();
+  client.getImage.mockRejectedValueOnce({ code });
+  await mount(client);
+  expect(location.pathname + location.search).toBe("/images?image-search=bread");
+  const notice =
+    el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-banner"]>(".list-refusal wt-banner");
+  expect(notice?.message).toBe(message);
+  notice!.dispatchEvent(new CustomEvent("wt-close"));
+  await el.updateComplete;
+  expect(el.shadowRoot!.querySelector(".list-refusal")).toBeNull();
+});
+
+it("retries a temporary photo read and ignores its late refusal after another photo opens", async () => {
+  const address = location.href;
+  const state: unknown = history.state;
+  history.replaceState(null, "", "/images/photo/other");
+  onTestFinished(() => history.replaceState(state, "", address));
+  const pending = deferred<never>();
+  const client = api();
+  client.getImage
+    .mockRejectedValueOnce({ code: "server.internal" })
+    .mockReturnValueOnce(pending.promise);
+  await mount(client);
+  click("[data-first-read-retry]");
+  expect(client.getImage).toHaveBeenNthCalledWith(2, "other");
+  thumbnail().click();
+  await openedViewer();
+  pending.reject({ code: "image.not_found" });
+  await pending.promise.catch(() => undefined);
+  await el.updateComplete;
+  expect(location.pathname).toBe("/images/photo/one");
+  expect(el.shadowRoot!.querySelector(".list-refusal")).toBeNull();
+});

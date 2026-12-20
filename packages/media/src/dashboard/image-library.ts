@@ -1,3 +1,4 @@
+import { ListRefusalActions } from "@waitron/ui";
 import {
   photoHref,
   imagePath,
@@ -5,6 +6,7 @@ import {
   followPhoto,
   SHOW_OPTIONS,
   usageHref,
+  usageName,
   readListView,
   saveListView,
   PAGE_SIZE,
@@ -86,29 +88,6 @@ import { sameFraming } from "./photo-framing-dialog.js";
 import { DEFAULT_FRAMING, type ImageFraming } from "../framing.js";
 import { isLowResolution } from "../image-quality.js";
 
-function usageName(use: ImageUsage, kindShown: boolean): string {
-  switch (use.kind) {
-    case "department_receipt":
-      return t("image.department_receipt_logo").replace("{department}", () => use.name);
-    case "section":
-      return use.internalName;
-    case "menu_include":
-      return t("image.included_menu_folder").replace(/\{(included|menu)\}/g, (_, slot: string) =>
-        slot === "included" ? use.includedMenuName : use.menuName,
-      );
-    case "menu_version":
-      return kindShown ? use.menuName : `${use.menuName} (${t("image.published_menu")})`;
-    case "scheduled_menu_version":
-      return kindShown ? use.menuName : `${use.menuName} (${t("image.scheduled_menu")})`;
-    case "customer_menu_style":
-      return t("image.customer_menu_style_logo").replace("{name}", () => use.name);
-    case "theme_logo":
-      return t("image.theme_logo").replace("{name}", () => use.name);
-    default:
-      return use.name;
-  }
-}
-
 const PHOTO_REFUSALS = new Set([
   "image.too_large",
   "image.invalid_file",
@@ -139,6 +118,7 @@ const PHOTO_TYPES = "image/jpeg,image/png,image/webp";
 @customElement("dashboard-image-library")
 export class ImageLibrary extends LitElement {
   static override styles = [
+    ListRefusalActions.styles,
     baseStyles,
     pageTitleStyles,
     imageLibraryStyles,
@@ -328,6 +308,8 @@ export class ImageLibrary extends LitElement {
     );
   }
   #openPhoto(image: LibraryImage, edit = false): void {
+    this.photoRefusal = null;
+    this.photoError = null;
     const preview = this.viewing;
     if (edit) {
       this.#viewGeneration++;
@@ -520,12 +502,17 @@ export class ImageLibrary extends LitElement {
       followingUse,
     );
   }
+  @state() private photoRefusal: string | null = null;
+  readonly #refusalActions = new ListRefusalActions(this, ".library-grid", () => {
+    this.photoRefusal = null;
+  });
   readonly #address = new UrlStateController(this, () => void this.#restorePhoto(), imagePath);
   readonly #history = new DialogEntryHistory(this.#address, "photo");
   async #restorePhoto(): Promise<void> {
-    if (this.picker) return;
+    if (this.picker || this.#address.read("screen") !== "images") return;
     this.photoError = null;
     const id = this.#address.read("photo");
+    if (id) this.photoRefusal = null;
     const edit = this.#address.read("view") === "edit";
     if (id && (edit ? this.editor?.image.id : this.viewing?.image.id) === id) return;
     const generation = ++this.#viewGeneration;
@@ -538,7 +525,12 @@ export class ImageLibrary extends LitElement {
       if (edit) this.#edit(image, uses);
       else this.viewing = { image, uses, failure: null };
     } catch (error) {
-      if (generation === this.#viewGeneration) this.photoError = { error };
+      if (generation !== this.#viewGeneration) return;
+      const code = codeOf(error);
+      if (code === "image.not_found" || code === "authorization.not_permitted") {
+        this.photoRefusal = code === "image.not_found" ? t("image.unavailable") : codeMessage(code);
+        await this.#address.write({ photo: null, view: null }, true);
+      } else this.photoError = { error };
     }
   }
   @state() private photoError: { error: unknown } | null = null;
@@ -1396,6 +1388,7 @@ export class ImageLibrary extends LitElement {
             </div>`
       }
       ${this.dragCount !== null ? html`<div class="drop-overlay" data-test="drop-overlay" role="status"><span>${this.dragCount ? t(this.dragCount === 1 ? "image.drop_count_one" : "image.drop_count").replace("{count}", String(this.dragCount)) : t("image.drop_unknown")}</span></div>` : nothing}
+      ${this.#refusalActions.render(this.photoRefusal, t("image.close"))}
       ${this.photoError ? imageReadFailure(this.photoError.error, t("image.photo_load_error"), () => this.#restorePhoto()) : nothing}
       ${this.loadError && !this.#bothOffline() ? imageReadFailure(this.loadError.error, t("image.load_error"), () => this.#load()) : nothing}
       ${this.deleteError && this.deletion === null ? html`<p role="alert" class="error">${t("image.delete_error")}</p>` : nothing}
