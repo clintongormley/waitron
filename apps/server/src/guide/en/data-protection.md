@@ -97,9 +97,10 @@ typed, and any suggestion they chose, to Google Maps. Your rights and more infor
 address_, _the address of your privacy page_.
 
 When Waitron emails a full invoice, the email carries this notice, with your venue's legal name
-and the privacy email and page from the **Privacy** card. The notice is in Spanish unless the
-invoice is in English, and has the part about the Tax Agency only for an invoice the box sends a
-record of. It includes the conditional sentence about address suggestions.
+and the privacy email and page from the **Privacy** card. When you use your own mail server,
+the notice follows the invoice language for English, Catalan and Valencian. For other invoice
+languages it appears in Spanish. The notice mentions the Tax Agency only if the box sends it
+a record of the invoice. It includes the conditional sentence about address suggestions.
 With neither the privacy email nor the page set, the email carries no notice. The email reaches
 the customer after staff have taken the details, so show the notice where they take them too, for
 example on a sign beside the till.

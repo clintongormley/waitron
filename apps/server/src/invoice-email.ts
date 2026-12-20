@@ -1,3 +1,4 @@
+import { mailWords } from "./i18n/mail-words.js";
 import type { ReceiptDocumentInput } from "./receipt-document.js";
 import { receiptFacts } from "./receipt-facts.js";
 import { renderInvoicePdf } from "./invoice-pdf.js";
@@ -41,8 +42,15 @@ function privacyNotice(document: ReceiptDocumentInput, privacy: InvoiceEmailPriv
     (contact): contact is string => contact !== null,
   );
   if (contacts.length === 0) return undefined;
-  const words =
-    INVOICE_EMAIL_NOTICE_WORDS[document.invoiceLocale.split("-")[0] === "en" ? "en" : "es"];
+  const locale = document.invoiceLocale;
+  const words = mailWords(
+    INVOICE_EMAIL_NOTICE_WORDS,
+    locale === "ca-ES" || locale === "ca-ES-valencia"
+      ? locale
+      : locale.split("-")[0] === "en"
+        ? "en"
+        : "es",
+  );
   const venue = (document.result.issuer ?? document.issuer).venueName;
   return [
     (privacy.taxRecord ? words.purposeWithRecord : words.purpose).replace("{venue}", () => venue),

@@ -1,3 +1,6 @@
+import { mailPreference } from "./manager-email-recipients.js";
+import { fillTemplate } from "./fill-template.js";
+import { mailWords, type RegionalMailLocale } from "./i18n/mail-words.js";
 import { eq } from "drizzle-orm";
 import { MAIL_LIFETIME_MS, readMail, readVenue, type Transaction } from "@waitron/db";
 import { persons } from "@waitron/identity";
@@ -17,20 +20,21 @@ import type { MailKindOwner, MailMessage } from "./mail-sender.js";
 
 export interface AttendanceReminder {
   locale: "en" | "es";
+  regionalLocale?: RegionalMailLocale;
   businessDay: string;
   venueName: string;
   missingKinds: readonly ("in" | "out")[];
 }
 export function attendanceReminderMessage(
-  { locale, businessDay, venueName, missingKinds }: AttendanceReminder,
+  { locale, regionalLocale, businessDay, venueName, missingKinds }: AttendanceReminder,
   cloud?: { timeZone: string; expiresAt: string },
 ): MailMessage {
-  const copy = locale === "es" ? ATTENDANCE_EMAIL_WORDS.es : ATTENDANCE_EMAIL_WORDS.en;
+  const copy = mailWords(ATTENDANCE_EMAIL_WORDS, regionalLocale ?? locale);
   const missing = missingKinds.length === 2 ? "both" : missingKinds[0] === "in" ? "in" : "out";
   const words = { in: copy.missingIn, out: copy.missingOut, both: copy.missingBoth };
   return {
-    subject: copy.subject(businessDay),
-    text: copy.text(businessDay, venueName, words[missing]),
+    subject: fillTemplate(copy.subject, { businessDay }),
+    text: fillTemplate(copy.text, { businessDay, venueName, missing: words[missing] }),
     ...(cloud && {
       staffNotice: {
         class: "attendance_question",
@@ -47,7 +51,7 @@ type Prepared = AttendanceReminder & { timeZone: string };
 
 export function attendanceReminderMail(deps: {
   nodeId: string;
-  venueLanguage: "en" | "es";
+  venueLanguage: string;
 }): MailKindOwner<Prepared> & {
   readRetry(
     tx: Transaction,
@@ -80,15 +84,12 @@ export function attendanceReminderMail(deps: {
     missingKinds: AttendanceReminder["missingKinds"],
   ): Promise<{ recipient: string; prepared: Prepared }> {
     const venue = await readVenue(tx);
+    const { language, regionalLocale } = mailPreference(deps.venueLanguage, current.person.locale);
     return {
       recipient: current.person.email!.trim(),
       prepared: {
-        locale:
-          current.person.locale === "es-ES"
-            ? "es"
-            : current.person.locale === "en-GB"
-              ? "en"
-              : deps.venueLanguage,
+        locale: language,
+        regionalLocale,
         businessDay: current.day.businessDay,
         venueName: venue.name,
         timeZone: venue.timeZone,

@@ -2,7 +2,8 @@ import { expect, it } from "vitest";
 import { CORE_MIGRATIONS, dayCutoverChanges, outgoingMail, withTransaction } from "@waitron/db";
 import { seedNode, seedVenue } from "@waitron/db/testing/seed.js";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
-import { registerModulePermissions } from "@waitron/identity";
+import { eq } from "drizzle-orm";
+import { persons, registerModulePermissions } from "@waitron/identity";
 import { seedPersons, setBuiltInRoleForTest } from "@waitron/identity/test/person-rows.js";
 import { jobOrigin } from "@waitron/shared";
 import { WORKFORCE_MIGRATIONS, WORKFORCE_PERMISSIONS, WorkforceBackend } from "@waitron/workforce";
@@ -87,6 +88,23 @@ it.each(["send", "resolved", "moved"])(
       ] as const) {
         const retry = await owner.compose(claim.prepared, { ...mail, notAfter: deadline });
         expect(retry.staffNotice?.expiresAt).toBe(expiry);
+      }
+      for (const [regionalLocale, count, issue, action] of [
+        ["ca-ES", 1, "1 incidència pendent", "Obre"],
+        ["ca-ES-valencia", 2, "2 incidències pendents", "Obri"],
+      ] as const) {
+        await suite.db
+          .update(persons)
+          .set({ locale: regionalLocale })
+          .where(eq(persons.id, manager!.id));
+        const regional = await owner.claim(suite.db, mail, now);
+        if (!regional || !("prepared" in regional)) throw new Error("Missing regional reminder");
+        const reminder = await owner.compose({ ...regional.prepared, count }, mail);
+        expect(reminder.subject).toContain("Revisa les hores de gener");
+        expect(reminder.text).toContain(issue);
+        expect(reminder.text).toMatch(/5.*feb.*2026 00:00/);
+        expect(reminder.text).toContain(action + " Hores");
+        expect(reminder.text).toContain("https://box.test/hours");
       }
       const spanish = await owner.compose({ ...claim.prepared, language: "es" }, mail);
       expect(spanish.subject).not.toBe("Review hours for January 2026");

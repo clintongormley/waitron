@@ -1,3 +1,5 @@
+import { fillTemplate } from "./fill-template.js";
+import { mailWords, type RegionalMailLocale } from "./i18n/mail-words.js";
 import { enqueueMail, readMail, readVenue, withTransaction, type Database } from "@waitron/db";
 import {
   businessDayAt,
@@ -62,13 +64,14 @@ export async function queueMonthlyHoursReminder(
 interface PreparedReminder {
   venue: string;
   language: "en" | "es";
+  regionalLocale?: RegionalMailLocale;
   close: MonthlyClose;
   count: number;
 }
 
 export function monthlyHoursReminderMail(deps: {
   managementOrigin: string;
-  venueLanguage: "en" | "es";
+  venueLanguage: string;
 }): MailKindOwner<PreparedReminder> & { readRetry: RetryRead<PreparedReminder> } {
   const readRetry: RetryRead<PreparedReminder> = async (tx, { personId, params }, now, cache) => {
     if (personId === null) return null;
@@ -94,7 +97,13 @@ export function monthlyHoursReminderMail(deps: {
     if (count === 0) return null;
     return {
       recipient: recipient.email,
-      prepared: { close, count, language: recipient.language, venue: (await readVenue(tx)).name },
+      prepared: {
+        close,
+        count,
+        language: recipient.language,
+        regionalLocale: recipient.regionalLocale,
+        venue: (await readVenue(tx)).name,
+      },
     };
   };
   const hoursUrl = new URL("/hours", deps.managementOrigin).href;
@@ -105,20 +114,27 @@ export function monthlyHoursReminderMail(deps: {
     longestWaitMs: 600_000,
     claim: readRetry,
     readRetry,
-    async compose({ close, count, language, venue }, mail) {
-      const locale = language === "en" ? "en-GB" : "es-ES";
+    async compose({ close, count, language, regionalLocale, venue }, mail) {
+      const cloudLocale = language === "en" ? "en-GB" : "es-ES";
+      const locale = regionalLocale ?? cloudLocale;
       const month = formatMonthInSentence(close.period.start.slice(0, 7), locale);
       const date = formatAbsoluteTime(close.scheduledCloseAt, locale, {
         timeZone: close.clock.timeZone,
       });
-      const words = MONTHLY_HOURS_EMAIL_WORDS[language];
+      const words = mailWords(MONTHLY_HOURS_EMAIL_WORDS, regionalLocale ?? language);
       return {
-        subject: words.subject(month),
-        text: words.text(count, month, date, hoursUrl),
+        subject: fillTemplate(words.subject, { month }),
+        text: fillTemplate(words.text, {
+          count: String(count),
+          issue: count === 1 ? words.one : words.many,
+          month,
+          date,
+          url: hoursUrl,
+        }),
         staffNotice: {
           class: "monthly_hours_reminder",
           displayName: venue,
-          locale,
+          locale: cloudLocale,
           timeZone: close.clock.timeZone,
           expiresAt:
             mail.notAfter < close.scheduledCloseAt ? mail.notAfter : close.scheduledCloseAt,

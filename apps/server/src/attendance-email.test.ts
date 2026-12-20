@@ -343,7 +343,7 @@ describe("attendance_question queue owner", () => {
   const pass = async ({
     venueLocale = "en",
     ...overrides
-  }: Partial<MailSenderDeps> & { venueLocale?: "en" | "es" } = {}) =>
+  }: Partial<MailSenderDeps> & { venueLocale?: string } = {}) =>
     runMailPass({
       db: suite.db,
       owners: [attendanceReminderMail({ nodeId, venueLanguage: venueLocale })],
@@ -431,6 +431,22 @@ describe("attendance_question queue owner", () => {
     personId = person!.id;
   });
 
+  it.each([
+    ["ca-ES", "es", "fitxar la sortida"],
+    [null, "ca-ES-valencia", "fitxar l’eixida"],
+  ] as const)("names the missing finish for %s at %s", async (locale, venueLocale, missing) => {
+    await seedMissing("2026-01-05", true);
+    await suite.db
+      .update(persons)
+      .set(withFoldedPersonChanges({ locale }))
+      .where(eq(persons.id, personId));
+    await pass({ venueLocale });
+    expect(sent()[0]).toMatchObject({
+      to: message.recipient,
+      subject: "Fitxatges pendents: 2026-01-05",
+      text: expect.stringContaining(missing),
+    });
+  });
   it("retries only the missing finish and stops after clock-out without reconciling attendance", async () => {
     await seedMissing("2026-01-05", true);
     await pass();

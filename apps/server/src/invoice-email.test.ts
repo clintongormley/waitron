@@ -188,6 +188,19 @@ function textPart(message: string) {
     );
 }
 
+function regionalNotice(valencian: boolean, record: boolean, contacts: string) {
+  const sent = valencian ? "enviara" : "enviés";
+  const invoice = valencian ? "esta" : "aquesta";
+  const filing = record
+    ? ", inclòs l’enviament a l’Agència Tributària d’un registre de la factura amb el vostre nom i NIF"
+    : "";
+  return [
+    `Protecció de dades. Charcutería La Buena SL tracta el vostre nom, el vostre NIF i la vostra adreça per emetre ${invoice} factura i complir les obligacions fiscals${filing}.`,
+    `Si els suggeriments d’adreces estaven activats, és possible que Waitron Cloud ${sent} a Google Maps l’adreça que va escriure el personal i el suggeriment que va triar, si en va triar cap.`,
+    "Drets i més informació: " + contacts,
+  ].join("\n");
+}
+
 it("keeps the same rendered PDF and explicit privacy facts in the invoice relay template", async () => {
   const document = { ...fixture, duplicate: true };
   const privacy = { privacyEmail: "privacy@example.test", privacyNoticeUrl: null, taxRecord: true };
@@ -374,7 +387,7 @@ describe("invoice SMTP transport", () => {
     }
   });
 
-  it("sends a full Valencian invoice with its Valencian opening and Spanish privacy notice", async () => {
+  it("sends a full Valencian invoice with its Valencian opening and Valencian privacy notice", async () => {
     const rig = await smtpRig("accepted");
     try {
       expect(
@@ -393,14 +406,7 @@ describe("invoice SMTP transport", () => {
       expect(message).toContain("Subject: Factura FF/1");
       expect(textPart(message)).toBe(
         "Us adjuntem la factura FF/1, per un import de 19,69 €. La Buena\n\n" +
-          [
-            INVOICE_EMAIL_NOTICE_WORDS.es.purposeWithRecord.replace(
-              "{venue}",
-              () => "Charcutería La Buena SL",
-            ),
-            INVOICE_EMAIL_NOTICE_WORDS.es.addressSearch,
-            INVOICE_EMAIL_NOTICE_WORDS.es.contact.replace("{contacts}", "privacy@example.test"),
-          ].join("\n"),
+          regionalNotice(true, true, "privacy@example.test"),
       );
       expect(message).toContain("filename=FF-1.pdf");
       expect((await attachmentText(message)).replace(/\s+/g, " ")).toContain("Base imposable");
@@ -763,7 +769,10 @@ describe("invoice email privacy notice", () => {
     ["es-ES", email, page, true, spanish, notice("es", true, `${email}, ${page}`)],
     ["es-ES", null, page, false, spanish, notice("es", false, page)],
     ["eu-ES", email, null, false, basque, notice("es", false, email)],
-    ["ca-ES", email, page, true, catalan, notice("es", true, `${email}, ${page}`)],
+    ["ca-ES", email, page, true, catalan, regionalNotice(false, true, `${email}, ${page}`)],
+    ["ca-ES", email, null, false, catalan, regionalNotice(false, false, email)],
+    ["ca-ES-valencia", null, page, false, catalan, regionalNotice(true, false, page)],
+    ["ca-ES-valencia", null, null, true, catalan, undefined],
     ["en-GB", email, page, false, english, notice("en", false, `${email}, ${page}`)],
     ["en-GB", email, page, true, english, notice("en", true, `${email}, ${page}`)],
     ["es-ES", null, null, true, spanish, undefined],
