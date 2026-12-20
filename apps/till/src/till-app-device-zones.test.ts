@@ -1450,14 +1450,17 @@ describe("picking a Counter zone while the basket has lines or an order is in fl
       screen.store.addProduct(screen.products[0]!, "1");
       await vi.waitFor(() => {
         const foot = screen.shadowRoot!.querySelector("till-tender-pay")!.shadowRoot!;
-        expect(foot.querySelector('[data-foot="pay"]')?.getAttribute("variant")).toBe("primary");
-        expect(foot.querySelector('[data-foot="send"]')?.getAttribute("variant")).toBe("secondary");
+        expect(foot.querySelector('[data-foot="pay"]')?.getAttribute("variant")).toBe("secondary");
+        expect(foot.querySelector('[data-foot="send"]')?.getAttribute("variant")).toBe("primary");
       });
       emit(screen, "place-order", {});
       await vi.waitFor(() => expect(page.getByText("Where does it go?").query()).toBeTruthy());
       await page.getByText("A name", { exact: true }).click({ timeout: 1500 });
       await vi.waitFor(() => expect(page.getByText("Which counter?").query()).toBeTruthy());
-      const button = (name: string) => page.getByRole("button", { name, exact: true });
+      const button = (name: string) =>
+        page
+          .elementLocator(el.shadowRoot!.querySelector("till-late-send-dialog")!)
+          .getByRole("button", { name, exact: true });
       if (start === "room") {
         for (const name of ["Bar", "Shop"]) expect(button(name).query()).toBeTruthy();
         await button("Back").click();
@@ -1665,7 +1668,10 @@ describe("picking a Counter zone while the basket has lines or an order is in fl
       if (ids.includes("bar")) await shop.click();
       else expect(shop.query()).toBeNull();
 
-      await page.getByRole("button", { name: "Send 1" }).click({ timeout: 2000 });
+      await page
+        .elementLocator(el.shadowRoot!.querySelector("till-late-send-dialog")!)
+        .getByRole("button", { name: "Send 1" })
+        .click({ timeout: 2000 });
       await vi.waitFor(() => expect(moveBill).toHaveBeenCalledOnce());
       const saved = expect.objectContaining({ label: "Sam", revision: 0 });
       expect(setWorkingOrderLabel).toHaveBeenCalledWith(id, saved);

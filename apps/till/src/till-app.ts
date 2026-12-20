@@ -3208,7 +3208,8 @@ export class TillApp extends LitElement {
       this.#menuOffers.forgetPolledMenu(context.zoneId);
       this.counterServiceZoneId = context.zoneId;
       this.api.setServiceZone(context.zoneId);
-      this.orderFlow = context.serviceMode === "table_tab" ? "prepay" : context.serviceMode;
+      this.orderFlow =
+        context.serviceMode === "table_tab" ? "ticket_then_pay" : context.serviceMode;
       this.stage = "order";
       this.collectFlow = undefined;
       if (order === "new" || (order && context.serviceMode === "table_tab"))
@@ -7160,8 +7161,8 @@ export class TillApp extends LitElement {
               this.counterServiceZoneId = zoneId;
               this.api.setServiceZone(zoneId);
               this.#menuOffers.loadCounterOffers(offers);
-              this.orderFlow =
-                offers.context.serviceMode === "table_tab" ? "prepay" : offers.context.serviceMode;
+              const { serviceMode } = offers.context;
+              this.orderFlow = serviceMode === "table_tab" ? "ticket_then_pay" : serviceMode;
               return (await this.#loading.loadHeldOrder(id, left)) === true;
             } catch {
               if (!left()) this.errorKey = "held.reread_failed";
