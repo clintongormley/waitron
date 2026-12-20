@@ -1,3 +1,4 @@
+import { isDevMode } from "./config.js";
 import { mountSetup } from "./start-clock-waiting.js";
 import type { Hono } from "hono";
 import { join } from "node:path";
@@ -21,12 +22,7 @@ import { canChangeFailedStart, type FailedStartDeps } from "./recovery-bookings.
 import { readRecoveryDatabase } from "./recovery-environment.js";
 import { withRecoveryLock } from "./recovery-lock.js";
 import { formBody } from "./recovery-start-again.js";
-import {
-  cleared,
-  readRecoveryState,
-  writeRecoveryState,
-  updateRecoveryState,
-} from "./recovery-state.js";
+import { cleared, readRecoveryState, writeRecoveryState } from "./recovery-state.js";
 import { selfResetStatus, stageSelfReset } from "./self-reset.js";
 import { hasRelinquishmentMark, hasReplacementMark } from "./stop-mark.js";
 import { freeBytes } from "./free-bytes.js";
@@ -107,18 +103,19 @@ export function mountRecoveryReset(app: Hono, deps: FailedStartDeps, log?: Logge
       if (reason !== "available") return c.json({ reason }, 409);
       await stageSelfReset(
         c,
-        { stateDir, restart: deps.onFinished },
-        async (stage) => {
-          await updateRecoveryState(
-            { read: readRecoveryState, write: writeRecoveryState, lock: withRecoveryLock },
-            stateDir,
-            (current) => {
-              if (!canChangeFailedStart(current)) throw new AppError("setup.not_ready", {});
-              return cleared(current);
-            },
-          );
-          await stage();
+        {
+          stateDir,
+          restart: deps.onFinished,
+          devMode: isDevMode(deps.baseEnv),
+          demo: readVariable(deps.baseEnv, "WAITRON_ONBOARDING_INTENT") === "demo",
         },
+        (stage) =>
+          withRecoveryLock(stateDir, async () => {
+            const current = await readRecoveryState(stateDir);
+            if (!canChangeFailedStart(current)) throw new AppError("setup.not_ready", {});
+            await stage();
+            await writeRecoveryState(stateDir, cleared(current));
+          }),
         log,
       );
       return c.json({ ok: true }, 202);

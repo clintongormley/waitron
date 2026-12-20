@@ -1,5 +1,5 @@
 import { realpathSync } from "node:fs";
-import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
+import { mkdir, mkdtempDisposable, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { Socket } from "node:net";
@@ -14,13 +14,14 @@ import { FRESH, writeRecoveryState } from "../recovery-state.js";
 const nodeId = "99999999-9999-4999-8999-999999999999";
 export function useFailedBox() {
   const suite = useVenueDb({ migrations: [CORE_MIGRATIONS, NODE_MIGRATIONS] });
-  const dirs: string[] = [];
+  const dirs: AsyncDisposable[] = [];
   afterEach(async () => {
-    await Promise.all(dirs.splice(0).map((dir) => rm(dir, { recursive: true, force: true })));
+    await Promise.all(dirs.splice(0).map((dir) => dir[Symbol.asyncDispose]()));
   });
   return async (stamp: "production" | "preproduction" | null = "preproduction", role = true) => {
-    const root = realpathSync(await mkdtemp(join(tmpdir(), "reset-")));
-    dirs.push(root);
+    const dir = await mkdtempDisposable(join(tmpdir(), "reset-"));
+    dirs.push(dir);
+    const root = realpathSync(dir.path);
     const stateDir = join(root, "state"),
       venueDir = join(stateDir, "venue");
     await mkdir(venueDir, { recursive: true });

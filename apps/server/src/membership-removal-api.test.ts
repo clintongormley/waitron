@@ -141,6 +141,8 @@ async function primary(
       reloadStream,
       readSpare,
       selfReset: {
+        devMode: false,
+        demo: false,
         stateDir,
         environment,
         setupUrl: `${BOX_URL}/`,

@@ -1,10 +1,10 @@
 import * as reset from "./replaced-reset.js";
-import { mkdir, writeFile } from "node:fs/promises";
+import { readFile, mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { expect, it, vi } from "vitest";
 import { holdVenueElsewhere } from "./testing/venue-held-elsewhere.js";
 import { recoveryApp } from "./recovery-surface.js";
-import { writeRecoveryState } from "./recovery-state.js";
+import { readRecoveryState, writeRecoveryState } from "./recovery-state.js";
 import { NO_SECRETS } from "./testing/no-secrets.js";
 import { confirmReset, useFailedBox } from "./testing/recovery-reset.js";
 
@@ -97,7 +97,45 @@ it("does not restart when staging fails", async () => {
     .mockRejectedValueOnce(new Error("write failed"));
   try {
     await f.refused(500);
+    expect(await readRecoveryState(f.stateDir)).toEqual(f.state);
   } finally {
     write.mockRestore();
   }
 });
+
+it("refuses production in trading settings even with a preproduction database", async () => {
+  const f = await fixture();
+  const file = join(f.stateDir, "trading.env");
+  await writeFile(file, (await readFile(file, "utf8")).replace("preproduction", "production"));
+  await f.refused(409);
+});
+it.each([false, true])(
+  "clears only the dedicated Demo inbox before staging (development %s)",
+  async (dev) => {
+    const f = await fixture();
+    const file = join(f.stateDir, "trading.env");
+    await writeFile(file, (await readFile(file, "utf8")).replace("prepare", "demo"));
+    if (dev) f.baseEnv.WAITRON_ENV = "dev";
+    const inbox = ["previous venue"];
+    let available = false;
+    vi.stubGlobal("fetch", async (url: string, init?: RequestInit) => {
+      if (url !== "http://127.0.0.1:8025/api/v1/messages" || init?.method !== "DELETE")
+        throw new Error("Unexpected request");
+      if (!available) return new Response(null, { status: 503 });
+      inbox.length = 0;
+      return new Response("ok");
+    });
+    try {
+      if (!dev) {
+        await f.refused(500);
+        expect(await readRecoveryState(f.stateDir)).toEqual(f.state);
+        expect(await readFile(file, "utf8")).toContain("demo");
+      }
+      available = true;
+      expect((await confirmReset(f.app)).status).toBe(202);
+      expect(inbox).toEqual(dev ? ["previous venue"] : []);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  },
+);

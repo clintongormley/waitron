@@ -8,7 +8,10 @@ import {
   type NodeTransaction,
 } from "@waitron/db";
 import { readOpenHandoverOperation, readPairLink } from "@waitron/node-db";
-import type { ErrorParams } from "@waitron/shared";
+import { clearDemoInbox } from "./mailpit-client.js";
+import { readBoxFilesStrictly } from "./box-env.js";
+import { isDevMode } from "./config.js";
+import { readVariable, type ErrorParams } from "@waitron/shared";
 import type { Logger } from "./logger.js";
 import { joinedAnotherBox } from "./box-tls-install.js";
 import { failedAtFolderSync } from "./fs-atomic.js";
@@ -20,6 +23,8 @@ import {
 import { outgoingOf, restartAfterResponse } from "./restart-after-response.js";
 
 export interface SelfReset {
+  devMode: boolean;
+  demo: boolean;
   stateDir: string;
   environment: DeploymentEnvironment;
   setupUrl: string;
@@ -59,13 +64,21 @@ export async function selfResetStatus(
 
 export async function stageSelfReset(
   c: Context,
-  reset: Pick<SelfReset, "stateDir" | "restart">,
+  reset: Pick<SelfReset, "stateDir" | "restart" | "devMode" | "demo">,
   run: (stage: () => Promise<void>) => Promise<void>,
   log?: Logger,
 ): Promise<void> {
   let staged = false;
   try {
     await run(async () => {
+      const files = await readBoxFilesStrictly(reset.stateDir);
+      // Development stacks share one inbox. Only a dedicated inbox belongs to this box.
+      if (
+        !reset.devMode &&
+        !isDevMode(files) &&
+        (reset.demo || readVariable(files, "WAITRON_ONBOARDING_INTENT") === "demo")
+      )
+        await clearDemoInbox();
       await writeReplacedResetMarker(reset.stateDir, { phase: "wiping", setAside: false });
       staged = true;
     });
