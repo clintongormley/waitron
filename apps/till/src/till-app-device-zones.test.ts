@@ -2380,11 +2380,22 @@ describe("a handheld's zones", () => {
     await floor(el).updateComplete;
   }
 
-  it.each(["phone-portrait", "till", "repriced", "phone repriced", "held", "changed quantity"])(
+  const placementCases = [
+    "phone-portrait",
+    "till",
+    "repriced",
+    "phone repriced",
+    "held",
+    "changed quantity",
+    "pay first",
+    "pay first repriced",
+  ];
+  it.each(placementCases)(
     "opens an unplaced basket in the selected seating area on %s",
     async (kind) => {
       const held = kind === "held";
       const changed = kind === "changed quantity";
+      const payFirst = kind.startsWith("pay first");
       const repriced = kind.endsWith("repriced");
       const phone = kind.startsWith("phone");
       if (kind !== "phone-portrait") {
@@ -2393,7 +2404,18 @@ describe("a handheld's zones", () => {
       }
       const chosen = selection(["room", "garden"], kind !== "phone-portrait" ? null : "garden");
       const { el, api } = !phone
-        ? await mount(chosen, {}, {}, repriced || held || changed ? ["payment.take"] : [])
+        ? await mount(
+            chosen,
+            payFirst
+              ? {
+                  listZones: vi
+                    .fn()
+                    .mockResolvedValue(floorZones.map((z) => ({ ...z, tablePayFirst: true }))),
+                }
+              : {},
+            {},
+            payFirst || repriced || held || changed ? ["payment.take"] : [],
+          )
         : await mountHandheld(chosen, "phone-portrait", {}, repriced ? ["payment.take"] : []);
       const zone = kind !== "phone-portrait" ? "room" : "garden";
       api.getTablesState.mockResolvedValue([
@@ -2468,7 +2490,7 @@ describe("a handheld's zones", () => {
       if (!skip) await page.getByRole("button", { name: "3", exact: true }).click();
       await page
         .getByRole("button", {
-          name: skip ? "No guests" : repriced || held ? "Seat" : "Send 1",
+          name: skip ? "No guests" : payFirst || repriced || held ? "Seat" : "Send 1",
           exact: true,
         })
         .click();
@@ -2560,6 +2582,17 @@ describe("a handheld's zones", () => {
         await vi.waitFor(() =>
           expect(moveBill.mock.calls.at(-1)?.[2]).toMatchObject({ closedZoneId: zone }),
         );
+      }
+      if (payFirst) {
+        const pay = page.getByRole("button", { name: /Pay and send/ });
+        await expect.element(pay).toBeEnabled();
+        await vi.waitFor(() =>
+          expect(Boolean(page.getByText("Placed at T1. Check before sending.").query())).toBe(
+            repriced,
+          ),
+        );
+        expect(drafts.submitDraft).not.toHaveBeenCalled();
+        return;
       }
       if (repriced || held || changed) {
         await vi.waitFor(() =>

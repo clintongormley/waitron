@@ -173,7 +173,8 @@ export class OrderDestination extends LitElement {
     if (!this.table || !this.floor || o.placing()) return;
     const tableId = this.table.id;
     const place = shownName(this.table);
-    const zone = this.floor.zones.find((z) => z.id === this.table?.zoneId)?.name ?? place;
+    const destination = this.#destinationZone;
+    const zone = destination?.name ?? place;
     const placed = this.#placed(this.table);
     const immediate = this.immediate;
     const { store } = o;
@@ -261,7 +262,7 @@ export class OrderDestination extends LitElement {
     const draft = screen.draftStore;
     if (screen.orderId !== id || !draft || !screen.isConnected) return;
     if (immediate && this.#unchanged(placed, draft.lines)) {
-      screen.sendPlacedOrder();
+      if (!destination?.tablePayFirst) screen.sendPlacedOrder();
       return;
     }
     for (const [i, line] of draft.lines.entries()) {
@@ -286,7 +287,12 @@ export class OrderDestination extends LitElement {
     if (this.table === table) this.bookings = { ...seating, ...answer };
   }
 
+  get #destinationZone() {
+    return this.floor?.zones.find((z) => z.id === this.table?.zoneId);
+  }
+
   #guestStep() {
+    const send = this.bookings && this.immediate && !this.#destinationZone?.tablePayFirst;
     const count = Number(this.guests);
     const busy = this.options.placing() || !this.bookings;
     const confirm = () => {
@@ -317,7 +323,7 @@ export class OrderDestination extends LitElement {
           >${t("floor.destination_skip")}</wt-button
         >
         <wt-button variant="primary" ?disabled=${busy || !count} @click=${confirm}
-          >${this.immediate ? fill(t("table.foot_send"), { n: String(newOrderItems(this.options.store.lines)) }) : t("seat.confirm")}</wt-button
+          >${send ? fill(t("table.foot_send"), { n: String(newOrderItems(this.options.store.lines)) }) : t("seat.confirm")}</wt-button
         ></wt-foot-button-bar
       >`;
   }
