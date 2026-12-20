@@ -1,3 +1,5 @@
+import { isUnreachableReadError } from "@waitron/dashboard-kit";
+import type { VenueConnectionFailure } from "./venue-settings-screen.js";
 import { FirstListRead } from "../widgets/first-list-read.js";
 import {
   dashboardReadNotice,
@@ -74,6 +76,7 @@ export class EmailSettingsPanel extends LitElement {
   @state() private cloudBusy = false;
   @state() private cloudMessage?: Parameters<typeof t>[0];
   @state() private modeKnown = true;
+  @property({ attribute: false }) onConnectionFailure?: VenueConnectionFailure;
   #generation = 0;
   #lifetime = 0;
   constructor() {
@@ -85,6 +88,7 @@ export class EmailSettingsPanel extends LitElement {
     void this.#load();
   }
   override disconnectedCallback(): void {
+    this.onConnectionFailure?.(false, () => this.#load());
     ++this.#generation;
     ++this.#lifetime;
     this.removeOpen = false;
@@ -114,8 +118,10 @@ export class EmailSettingsPanel extends LitElement {
       this.modeKnown = true;
       this.readError = null;
     } catch (error) {
-      if (this.isConnected && generation === this.#generation) this.readError = { error };
+      if (!this.isConnected || generation !== this.#generation) return;
+      this.readError = { error };
     }
+    this.onConnectionFailure?.(isUnreachableReadError(this.readError?.error), () => this.#load());
   }
   #saved(event: CustomEvent<{ close: boolean }>): void {
     event.stopPropagation();
@@ -239,7 +245,7 @@ export class EmailSettingsPanel extends LitElement {
             ? nothing
             : this.#firstRead.render()
       }
-      ${this.readError ? dashboardReadNotice(this.readError.error, () => this.#load()) : nothing}
+      ${this.readError && !(this.onConnectionFailure && isUnreachableReadError(this.readError.error)) ? dashboardReadNotice(this.readError.error, () => this.#load()) : nothing}
       ${
         this.editor
           ? keyed(
