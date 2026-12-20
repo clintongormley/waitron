@@ -4475,7 +4475,7 @@ it.each(["prepay", "ticket_then_pay"] as const)(
       const { width, height } = icon.getBoundingClientRect();
       expect([width, height]).toEqual([22, 22]);
       const row = icon.closest("wt-menu-row")!.shadowRoot!.querySelector(".row")!;
-      expect(getComputedStyle(row).fontSize).toBe("16px");
+      expect(getComputedStyle(row).fontSize).toBe("14px");
       const label = row.querySelector(".label")!.getBoundingClientRect();
       expect(label.left - icon.getBoundingClientRect().right).toBe(14);
       await userEvent.click(menu.querySelector("[data-choose-bill-invoice]")!);
