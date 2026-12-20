@@ -104,6 +104,7 @@ color-scheme: light dark;
 --wt-tap-min: 44px;
 --wt-field-line-width: 1px;
 --wt-field-line-width-active: 2px;
+--wt-field-max-width: none;
 --wt-form-max-width: 576px;
 --wt-font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
 --wt-font-size-sm: 12px;
@@ -166,6 +167,40 @@ button { min-width: var(--wt-tap-min); min-height: var(--wt-tap-min); margin-blo
 button:hover { background: var(--wt-color-primary-hover); }
 button.secondary { background: var(--wt-color-surface); color: var(--wt-color-text); border: var(--wt-field-line-width) solid var(--wt-color-border); }
 button.secondary:hover { border-color: var(--wt-color-primary); }
+
+  .form-message {
+    --form-message-text: calc((var(--wt-font-size-md) + var(--wt-font-size-lg)) / 2);
+    --form-message-sign: calc(1.25 * var(--form-message-text));
+    display: flex;
+    align-items: flex-start;
+    gap: var(--wt-space-2);
+    width: 100%;
+    max-width: var(--wt-field-max-width);
+    margin: var(--wt-form-message-margin, var(--wt-space-4) 0 var(--wt-space-3));
+    color: var(--wt-color-danger);
+    font-size: var(--form-message-text);
+    font-weight: var(--wt-font-weight-bold);
+    /* 1.35, to a whole pixel, so the line's height is whole and what scrolls past it lands on
+       whole pixels. */
+    line-height: round(up, calc(1.35 * var(--form-message-text)), 1px);
+    text-align: start;
+    text-wrap: pretty;
+  }
+  .form-message > [data-danger-icon] {
+    flex: none;
+    width: var(--form-message-sign);
+    height: var(--form-message-sign);
+    margin-block-start: max(0px, (1lh - var(--form-message-sign)) / 2);
+  }
+  .form-message > span {
+    overflow-wrap: anywhere;
+  }
+  .form-message a {
+    display: inline-block;
+    overflow-wrap: anywhere;
+  }
+.form-message + form > button:first-child { margin-block-start: 0; }
+.form-message:last-child { margin-block-end: 0; }
 @media (forced-colors: active) {
 input { border-bottom: var(--wt-field-line-width) solid CanvasText; }
 input[aria-invalid="true"] { border-bottom-width: var(--wt-field-line-width-active); }
@@ -174,7 +209,20 @@ button { border: var(--wt-field-line-width) solid ButtonText; }
 
 const PAGE_LOGO = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="162.1 655.9 244.2 30.5" width="208" height="26" aria-hidden="true"><g fill="currentColor"><path d="M187,662.9l-3.3,8.1-5.2-13.3c-.6-1.1-1.5-1.8-3.6-1.8h-12.8s0,1.6,0,1.6c0,0,4.1,0,5.4,3.1,1,2.5,10.1,25.7,10.1,25.7h9.3c2.2-.2,3.6-1.2,4.5-3.5l1.8-4.5c-2.4-6-6.1-15.5-6.1-15.5Z"/><polygon points="261.9 686 266 686 273.1 670.2 280.2 686 284.3 686 273.2 660.6 261.9 686"/><rect x="290.4" y="661.4" width="4.1" height="24.5"/><polygon points="301.4 665.2 310.2 665.2 310.2 686 314.3 686 314.3 665.2 323.9 665.2 323.9 661.5 301.4 661.5 301.4 665.2"/><path d="M350.1,671.2v-4.3c0-3.3-2.4-5.4-6.1-5.4h-13.2v24.5h4.1v-9.7s5.4,0,5.4,0l6,9.8h4.8l-6-9.8c2.9-.2,5-2.3,5-5ZM344.6,672.5c-1.5,0-9.7,0-9.7,0v-7.2h9.1c1.7,0,2,.7,2,1.7v4.3c0,.3-.1,1.3-1.4,1.3Z"/><path d="M372.9,661.4h-7.5c-3.5,0-5.8,2.4-5.8,6v12.6c0,4.5,3.5,6.1,6.5,6.1h6.5c3.5,0,6-2.4,6-5.9v-12.8c0-3.7-2.2-6-5.7-6ZM363.6,667.4c0-1.7,1.3-2.2,2.1-2.2h6.7c.7,0,2.1.4,2.1,2.2v12.8c0,.5-.3,2.2-2,2.2h-6.4c-2.5,0-2.5-1.6-2.5-2.3v-12.6Z"/><polygon points="402.2 661.4 402.2 676.3 387.8 661.2 387.8 686 391.9 686 391.9 671.4 406.3 686.3 406.3 661.4 402.2 661.4"/><polygon points="250.5 676.7 243.2 661.2 235.8 676.7 228.7 661.5 224.6 661.5 235.7 686.2 243.1 670.5 250.4 686.2 261.8 661.4 257.7 661.4 250.5 676.7"/></g><polygon class="wt-logo-sky" fill="#71cfeb" points="199.3 662.9 196.5 656 189.8 656 187 662.9 193.1 678.3 199.3 662.9"/><path class="wt-logo-teal" fill="#007392" d="M208.6,656l-6,15.2-3.3-8.2-6.1,15.4c.8,2.1,1.5,3.8,1.8,4.4.9,2.3,2.3,3.4,4.5,3.6h9.3s12.1-30.4,12.1-30.4h-12.2Z"/></svg>`;
 
-function layout(body: string, words: SetupPageWords): string {
+type Refusal = "alreadyJoined" | "resetUnavailable" | "noReset";
+
+function formLine(words: string): string {
+  return `<p class="form-message" role="alert"><svg data-danger-icon viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3 2 21h20L12 3ZM12 9v5m0 3h.01"/></svg><span>${escapeHtml(words)}</span></p>`;
+}
+
+const REFUSAL_SCRIPT = `<script>
+history.replaceState(null, "", "/");
+function clearRefusal() { document.querySelector(".form-message")?.remove(); }
+document.addEventListener("input", clearRefusal);
+document.addEventListener("submit", clearRefusal);
+</script>`;
+
+function layout(body: string, words: SetupPageWords, script = ""): string {
   return `<!doctype html>
 <html lang="${words.lang}">
 <head>
@@ -188,7 +236,7 @@ function layout(body: string, words: SetupPageWords): string {
 <header class="box-page-header">${PAGE_LOGO}</header>
 <h1>${words.title}</h1>
 ${body}
-</main></body>
+</main>${script}</body>
 </html>`;
 }
 
@@ -197,13 +245,14 @@ function formCard(
   savedUrl: string,
   words: SetupPageWords,
   invalid = false,
+  line = "",
 ): string {
   const name = escapeHtml(deps.defaultName);
   if (deps.envLocked) {
     return `<p>${words.addressFixed}</p>
-<dl><dt lang="${words.lang}">${words.addressLabel}</dt><dd>${escapeHtml(savedUrl)}</dd></dl>`;
+<dl><dt lang="${words.lang}">${words.addressLabel}</dt><dd>${escapeHtml(savedUrl)}</dd></dl>${line}`;
   }
-  return `<p>${words.addressPrompt}</p>
+  return `<p>${words.addressPrompt}</p>${line}
 <form method="post" action="/setup">
   <label for="serverUrl" lang="${words.lang}">${words.addressLabel}</label>
   <input id="serverUrl" name="serverUrl" type="url" placeholder="https://box.local" value="${escapeHtml(savedUrl)}" required${invalid ? ' aria-invalid="true" aria-describedby="serverUrl-error"' : ""}>
@@ -264,15 +313,20 @@ function countdown(resetAt: number, now: number): string {
   return `${minutes}:${seconds}`;
 }
 
-function resetCard(snapshot: AgentSetupSnapshot, now: number, words: SetupPageWords): string {
+function resetCard(
+  snapshot: AgentSetupSnapshot,
+  now: number,
+  words: SetupPageWords,
+  line: string,
+): string {
   if (snapshot.resetAt === undefined) {
     return `<h2>${words.resetTitle}</h2>
 <p>${words.resetExplanation}</p>
-<form method="post" action="/network/reset"><button type="submit">${words.joinNetwork}</button></form>`;
+${line}<form method="post" action="/network/reset"><button type="submit">${words.joinNetwork}</button></form>`;
   }
   return `<h2>${words.resetPending}</h2>
 <p>${words.resetting(countdown(snapshot.resetAt, now))}</p>
-<form method="post" action="/network/reset/cancel"><button class="secondary" type="submit">${words.cancelReset}</button></form>`;
+${line}<form method="post" action="/network/reset/cancel"><button class="secondary" type="submit">${words.cancelReset}</button></form>`;
 }
 
 function bluetoothCard(
@@ -284,22 +338,50 @@ function bluetoothCard(
 <p>${words.bluetoothUnavailable} ${words.bluetoothReason[bluetooth.reason]}</p>`);
 }
 
-function renderRoot(deps: SetupDeps, snapshot: AgentSetupSnapshot, words: SetupPageWords): string {
+function renderRoot(
+  deps: SetupDeps,
+  snapshot: AgentSetupSnapshot,
+  words: SetupPageWords,
+  refusal?: Refusal,
+): string {
   const sections: string[] = [];
+  const line = refusal === undefined ? "" : formLine(words[refusal]);
+  const connectedCard = snapshot.joined || snapshot.status.phase !== "unconfigured";
+  if (connectedCard) sections.push(connectionCard(snapshot.status, words));
+
+  // The spare is not lost, and a reset would make it forget its approval for nothing.
+  const offerReset =
+    snapshot.joined &&
+    snapshot.outOfTouch &&
+    (snapshot.status.phase !== "spare_box" || snapshot.resetAt !== undefined);
+  const besideButton =
+    offerReset && refusal === (snapshot.resetAt === undefined ? "resetUnavailable" : "noReset");
+  if (connectedCard && !besideButton) sections.push(line);
   if (!snapshot.joined) {
-    if (snapshot.status.phase !== "unconfigured")
-      sections.push(connectionCard(snapshot.status, words));
-    const form = formCard(deps, snapshot.config?.serverUrl ?? "", words);
-    sections.push(sections.length === 0 ? form : section(form));
-  } else {
-    sections.push(connectionCard(snapshot.status, words));
-    // The spare is not lost, and a reset would make it forget its approval for nothing.
-    const offerReset = snapshot.status.phase !== "spare_box" || snapshot.resetAt !== undefined;
-    if (snapshot.outOfTouch && offerReset)
-      sections.push(section(resetCard(snapshot, deps.now(), words)));
+    const form = formCard(
+      deps,
+      snapshot.config?.serverUrl ?? "",
+      words,
+      false,
+      connectedCard ? "" : line,
+    );
+    sections.push(connectedCard ? section(form) : form);
+  } else if (offerReset) {
+    sections.push(section(resetCard(snapshot, deps.now(), words, besideButton ? line : "")));
   }
   sections.push(bluetoothCard(deps.bluetooth?.(), words));
-  return layout(sections.join(""), words);
+  return layout(sections.join(""), words, refusal === undefined ? "" : REFUSAL_SCRIPT);
+}
+
+function refused(
+  c: Context,
+  deps: SetupDeps,
+  snapshot: AgentSetupSnapshot,
+  words: SetupPageWords,
+  reason: Refusal,
+) {
+  if (networkRefused(snapshot, c)) return c.text(words.networkRefused, 403);
+  return c.html(renderRoot(deps, snapshot, words, reason), 409);
 }
 
 export function createSetupApp(deps: SetupDeps): Hono {
@@ -316,7 +398,7 @@ export function createSetupApp(deps: SetupDeps): Hono {
     const snapshot = await deps.snapshot();
     const words = wordsFor(c);
     if (networkRefused(snapshot, c)) return c.text(words.networkRefused, 403);
-    if (snapshot.joined) return c.text(words.alreadyJoined, 409);
+    if (snapshot.joined) return refused(c, deps, snapshot, words, "alreadyJoined");
     if (deps.envLocked) {
       return c.text(words.addressReadOnly, 405);
     }
@@ -337,7 +419,7 @@ export function createSetupApp(deps: SetupDeps): Hono {
       serverUrl: origin,
       name: rawName === "" ? deps.defaultName : rawName,
     });
-    if (!configured) return c.text(words.alreadyJoined, 409);
+    if (!configured) return refused(c, deps, await deps.snapshot(), words, "alreadyJoined");
     return c.redirect("/", 303);
   });
 
@@ -351,10 +433,10 @@ export function createSetupApp(deps: SetupDeps): Hono {
       snapshot.resetAt !== undefined ||
       snapshot.status.phase === "spare_box"
     ) {
-      return c.text(words.resetUnavailable, 409);
+      return refused(c, deps, snapshot, words, "resetUnavailable");
     }
     if (!(await deps.beginNetworkReset())) {
-      return c.text(words.resetUnavailable, 409);
+      return refused(c, deps, await deps.snapshot(), words, "resetUnavailable");
     }
     return c.redirect("/", 303);
   });
@@ -364,10 +446,10 @@ export function createSetupApp(deps: SetupDeps): Hono {
     const words = wordsFor(c);
     if (networkRefused(snapshot, c)) return c.text(words.networkRefused, 403);
     if (!snapshot.joined || snapshot.resetAt === undefined) {
-      return c.text(words.noReset, 409);
+      return refused(c, deps, snapshot, words, "noReset");
     }
     if (!(await deps.cancelNetworkReset())) {
-      return c.text(words.noReset, 409);
+      return refused(c, deps, await deps.snapshot(), words, "noReset");
     }
     return c.redirect("/", 303);
   });
