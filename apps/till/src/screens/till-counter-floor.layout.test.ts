@@ -163,7 +163,7 @@ it("keeps the amount and elapsed time inside the phone list when the dishes and 
   expect(row.querySelector(".meta")?.textContent).toContain("€125.95");
 });
 
-it("keeps former order numbers away from the move and Pay controls in a till column", async () => {
+it("keeps former order numbers clear of Pay in a till column", async () => {
   await pageAt(1024, 768);
   const moved = {
     ...paidNotHandedOver,
@@ -188,10 +188,11 @@ it("keeps former order numbers away from the move and Pay controls in a till col
   const row = list.shadowRoot!;
   const former = row.querySelector(".was")!.getBoundingClientRect();
   const name = row.querySelector(".order-name")!.getBoundingClientRect();
-  const move = row.querySelector("wt-row-actions")!.getBoundingClientRect();
-  expect.soft(former.right).toBeLessThanOrEqual(move.left);
+  expect(row.querySelector("wt-row-actions")).toBeNull();
+  const pay = row.querySelector("[data-waiting-pay]")!.getBoundingClientRect();
+  expect.soft(former.right).toBeLessThanOrEqual(pay.left);
   expect.soft(name.width).toBeGreaterThan(0);
-  expect(name.right).toBeLessThanOrEqual(move.left);
+  expect(name.right).toBeLessThanOrEqual(pay.left);
 });
 
 it.each(["en-GB", "es-ES"])(
@@ -330,20 +331,20 @@ function expectNoLineStartsWithADot(row: HTMLElement, where = ""): void {
 
 /**
  * The design review's rule for an order's line: the dishes shorten first, down to `minimum`; each
- * of `words` is drawn whole on one line, clear of the ⋮ and the amount; and no line starts with a
+ * of `words` is drawn whole on one line, clear of the amount; and no line starts with a
  * dot.
  */
 function expectLineRule(row: HTMLElement, words: string[], minimum: number, where = ""): void {
   const state = row.querySelector<HTMLElement>(".state")!;
-  const menu = row.querySelector("wt-row-actions")!.getBoundingClientRect();
+  expect(row.querySelector("wt-row-actions")).toBeNull();
   const amount = row.querySelector(".meta")!.getBoundingClientRect();
-  const edge = Math.min(menu.left, amount.left, state.getBoundingClientRect().right + 0.5);
+  const edge = Math.min(amount.left, state.getBoundingClientRect().right + 0.5);
   for (const text of words) {
     const range = drawnRange(state, text);
     expect(linesOf(range), `${where}"${text}" on one line`).toBe(1);
     expect(
       range.getBoundingClientRect().right,
-      `${where}"${text}" clear of ⋮ and the amount`,
+      `${where}"${text}" clear of the amount`,
     ).toBeLessThanOrEqual(edge);
   }
   expectNoLineStartsWithADot(row, where);
@@ -360,7 +361,7 @@ describe.each([100, 130])("with text at %i per cent", (scale) => {
   it.each(
     [390, 1024].flatMap((width) => ["en-GB", "es-ES"].map((locale) => [width, locale] as const)),
   )(
-    "at %s px in %s, an unpaid order forgotten for over an hour shortens its dishes and keeps its words clear of ⋮ and the amount",
+    "at %s px in %s, an unpaid order forgotten for over an hour shortens its dishes and keeps its words clear of the amount",
     async (width, locale) => {
       setLocale(locale);
       await pageAt(width, 768, scale);
