@@ -1,6 +1,14 @@
 import "./errors.js";
-import { eq } from "drizzle-orm";
-import { diningTables, type Transaction } from "@waitron/db";
+import { and, eq, inArray } from "drizzle-orm";
+import {
+  advanceOutcomes,
+  billAdvances,
+  diningTables,
+  orderTableLabels,
+  sales,
+  workingOrders,
+  type Transaction,
+} from "@waitron/db";
 import { recordSale, withIssuanceTransaction } from "@waitron/core";
 import { receiptLabelsFor } from "@waitron/country-packs";
 import { prepareIssueClock, type FiscalBackend, type TrustedClock } from "@waitron/fiscal";
@@ -10,9 +18,16 @@ import type {
   IssueBookingAdvanceRequest,
 } from "@waitron/module";
 import type { Logger } from "@waitron/server-kit";
-import { AppError, centsToDecimal, jobOrigin, localCalendarDate } from "@waitron/shared";
+import {
+  AppError,
+  centsToDecimal,
+  jobOrigin,
+  localCalendarDate,
+  saleId as brandSaleId,
+} from "@waitron/shared";
 import { advancesLeftWaiting, currentDocuments } from "./booking-advance-left.js";
 import { paymentOnAccountLines } from "./bill-advances.js";
+import { wholeCreditEmails } from "./cancel-credit.js";
 import { requestEmailDelivery } from "./invoice-delivery-actions.js";
 import { selectOrderInvoice } from "./invoice-selection.js";
 import { creditBookingAdvances } from "./booking-advance-outcome.js";
@@ -131,27 +146,90 @@ export async function issueBookingAdvance(
   return { saleId };
 }
 
-/** Each advance by its current document: a ticket made a full invoice reads as that invoice. */
+/** What a No-show or Cancel recorded for each of `saleIds` that has one, dated by the venue day
+ * its corrective was issued. */
+async function outcomesOf(tx: Transaction, saleIds: readonly string[]) {
+  const rows = await tx
+    .select({
+      saleId: advanceOutcomes.advanceSaleId,
+      kind: advanceOutcomes.outcome,
+      issuedAt: sales.issuedAt,
+      offset: sales.issuedOffsetMinutes,
+    })
+    .from(advanceOutcomes)
+    .innerJoin(sales, eq(sales.id, advanceOutcomes.correctiveSaleId))
+    .where(
+      and(
+        inArray(advanceOutcomes.advanceSaleId, [...saleIds]),
+        inArray(advanceOutcomes.outcome, ["kept", "given_back"]),
+      ),
+    );
+  return new Map(
+    rows.map((row) => [
+      row.saleId,
+      {
+        kind: row.kind as "kept" | "given_back",
+        on: localCalendarDate(new Date(row.issuedAt), row.offset),
+      },
+    ]),
+  );
+}
+
+/** The table named by the bill that took off each of `saleIds` that a bill took off. */
+async function billTablesOf(tx: Transaction, saleIds: readonly string[]) {
+  const rows = await tx
+    .select({
+      saleId: billAdvances.advanceSaleId,
+      id: workingOrders.id,
+      partyId: workingOrders.partyId,
+      deliveryTableId: workingOrders.deliveryTableId,
+      deliveryTableLabel: workingOrders.deliveryTableLabel,
+      label: workingOrders.label,
+    })
+    .from(billAdvances)
+    .innerJoin(workingOrders, eq(workingOrders.id, billAdvances.workingOrderId))
+    .where(inArray(billAdvances.advanceSaleId, [...saleIds]));
+  const labels = rows.length === 0 ? new Map() : await orderTableLabels(tx, rows);
+  return new Map(rows.map((row) => [row.saleId, labels.get(row.id) ?? null]));
+}
+
+/** Each advance by its current document: a ticket made a full invoice reads as that invoice. A
+ * waiting one's corrective way is read from `cfg`'s origin as {@link wholeCreditEmails} reads it. */
 export async function describeAdvances(
   tx: Transaction,
+  deps: BookingAdvanceDeps,
+  cfg: SaleOriginConfig,
   saleIds: readonly string[],
 ): Promise<DescribedAdvance[]> {
   if (saleIds.length === 0) return [];
   const byId = await currentDocuments(tx, saleIds);
   const waiting = await advancesLeftWaiting(tx, saleIds);
-  return saleIds.map((saleId) => {
+  const outcomes = await outcomesOf(tx, saleIds);
+  const billTables = await billTablesOf(tx, saleIds);
+  const described: DescribedAdvance[] = [];
+  for (const saleId of saleIds) {
     const row = byId.get(saleId)!;
-    return {
+    const left = waiting.get(saleId) ?? null;
+    described.push({
       saleId,
       documentSaleId: row.documentSaleId,
       invoiceNumber: row.invoiceNumber,
       issuedOn: localCalendarDate(new Date(row.issuedAt), row.offset),
       total: centsToDecimal(row.total),
       kind: row.kind,
-      waiting: waiting.has(saleId),
-      left: waiting.get(saleId) ?? null,
-    };
-  });
+      waiting: left !== null,
+      left,
+      outcome: outcomes.get(saleId) ?? null,
+      correctiveGoes:
+        left === null
+          ? null
+          : (await wholeCreditEmails(tx, deps, cfg, brandSaleId(saleId)))
+            ? "email"
+            : "none",
+      usedOn: billTables.has(saleId) ? { table: billTables.get(saleId)! } : null,
+    });
+  }
+  return described;
 }
 
 /** Core's booking-payment verbs, filed from the dashboard under `cfg` as it reads at each call. */
@@ -163,7 +241,8 @@ export function bookingAdvanceServices(
     withIssuance: (db, fn) => withIssuanceTransaction(db, fn, deps.log),
     issueBookingAdvance: (tx, req) =>
       issueBookingAdvance(tx, deps, { ...cfg, origin: jobOrigin("dashboard") }, req),
-    describeAdvances,
+    describeAdvances: (tx, saleIds) =>
+      describeAdvances(tx, deps, { ...cfg, origin: jobOrigin("dashboard") }, saleIds),
     creditBookingAdvances: (tx, req) =>
       creditBookingAdvances(tx, deps, { ...cfg, origin: jobOrigin("dashboard") }, req),
     emailBookingAdvance: async (tx, saleId, req) => {

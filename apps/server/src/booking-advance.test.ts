@@ -6,6 +6,11 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { BOOKINGS_PERMISSIONS, BOOKINGS_ROUTES, bookingAdvances } from "@waitron/bookings";
 import { departments, invoiceDeliveries, saleLines, sales, taxpayer, tenders } from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
+import {
+  decodeRegistroRow,
+  fromRegistroRow,
+  type RegistroRow,
+} from "@waitron/fiscal-verifactu/src/registro-row.js";
 import { filedInvoiceOf } from "@waitron/fiscal-verifactu/test/invoice-records.js";
 import { registerModulePermissions, startManagementSession } from "@waitron/identity";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
@@ -127,7 +132,7 @@ async function booking(tableId: string | null): Promise<string> {
 }
 
 function payment(invoice: unknown, amount = "1000.00", submissionId: string = randomUUID()) {
-  return { amount, receivedOn: "2026-12-05", invoice, submissionId };
+  return { amount, receivedOn: "2026-12-05", invoice, purpose: "deposit", submissionId };
 }
 
 async function record(bookingId: string, body: unknown) {
@@ -215,6 +220,55 @@ describe("a booking payment (E1)", () => {
         .from(bookingAdvances)
         .where(eq(bookingAdvances.bookingId, bookingId)),
     ).toEqual([{ advanceSaleId: saleId, by: venue.adminId }]);
+  });
+
+  it("files a deposit and an advance payment that differ only in purpose as the same sale: lines, operation description and totals", async () => {
+    const bookingId = await booking(await tableIn());
+    const filedFor = async (purpose: "deposit" | "advance") => {
+      const res = await record(bookingId, { ...payment({ kind: "ticket" }), purpose });
+      expect(res.status).toBe(201);
+      const { saleId } = res.json as { saleId: string };
+      const [sale] = await venue.db
+        .select({
+          total: sales.total,
+          vatBreakdown: sales.vatBreakdown,
+          supplyDay: sales.supplyDay,
+          source: sales.source,
+        })
+        .from(sales)
+        .where(eq(sales.id, saleId));
+      const lines = await venue.db
+        .select({
+          name: saleLines.name,
+          descriptions: saleLines.descriptions,
+          quantity: saleLines.quantity,
+          unitPrice: saleLines.unitPrice,
+          vatRate: saleLines.vatRate,
+          lineTotal: saleLines.lineTotal,
+          lineGross: saleLines.lineGross,
+          advanceRole: saleLines.advanceRole,
+        })
+        .from(saleLines)
+        .where(eq(saleLines.saleId, saleId));
+      const [row] = venue.db.all<RegistroRow>(
+        sql`select * from verifactu_records where sale_id = ${saleId}`,
+      );
+      const filed = fromRegistroRow(decodeRegistroRow(row!));
+      const invoice = { ...filedInvoiceOf(venue.db, saleId), number: null };
+      return {
+        sale,
+        lines,
+        invoice,
+        description: "DescripcionOperacion" in filed ? filed.DescripcionOperacion : null,
+      };
+    };
+
+    const deposit = await filedFor("deposit");
+    const advance = await filedFor("advance");
+
+    expect(deposit.lines).toHaveLength(1);
+    expect(typeof deposit.description).toBe("string");
+    expect(advance).toEqual(deposit);
   });
 
   it("issues a ticket with the same figures and no customer", async () => {
@@ -327,6 +381,10 @@ describe("a booking payment (E1)", () => {
         kind: "full",
         waiting: true,
         left: "1000.00",
+        purpose: "deposit",
+        outcome: null,
+        correctiveGoes: "none",
+        usedOn: null,
       },
     ]);
   });
@@ -394,6 +452,10 @@ describe("emailing a booking's receipt made a full invoice", () => {
         kind: "full",
         waiting: true,
         left: "1000.00",
+        purpose: "deposit",
+        outcome: null,
+        correctiveGoes: "none",
+        usedOn: null,
       },
     ]);
 

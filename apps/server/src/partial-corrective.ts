@@ -140,26 +140,23 @@ export async function deliverPartialCorrective(
 }
 
 /**
- * Queues an email of the receipt corrective `saleId`, under `request`, to an address the sale
- * it corrects was emailed to or, when that sale is a replacement, the receipt it replaced. A sent
- * attempt's address comes before one not sent, then the corrected sale's own before the replaced
- * receipt's, then the newest attempt's. Any email attempt counts, a copy's included, except to an
- * address the mailer refused for either sale. False, queuing nothing, when there is no such
- * address, or when this box cannot email `saleId` now unless `recordUnsent`, which then reports
- * that and records a failed email attempt to that address instead.
+ * Where a receipt's corrective of `correctedSaleId` is emailed: an address that sale was emailed to
+ * or, when it is a replacement, the receipt it replaced. A sent attempt's address comes before one
+ * not sent, then the corrected sale's own before the replaced receipt's, then the newest attempt's.
+ * Any email attempt counts, a copy's included, except to an address the mailer refused for either
+ * sale. With it, whether this box can email it now, its email contact read from `contactSaleId`;
+ * null when there is no such address.
  */
-export async function emailCorrectiveReceipt(
+export async function correctiveReceiptEmail(
   tx: Transaction,
   deps: Pick<InvoiceCorrectionDeps, "invoiceEmailAvailable">,
-  saleId: SaleId,
-  request: { requestKey: string; personId: string },
-  opts: { recordUnsent?: boolean } = {},
-): Promise<boolean> {
+  correctedSaleId: string,
+  contactSaleId: string,
+): Promise<{ recipient: string; emailAvailable: boolean } | null> {
   const corrected = alias(sales, "corrected");
   const attempts = await tx
     .select({ recipient: invoiceDeliveries.recipient, mailFailureCode: outgoingMail.failureCode })
-    .from(sales)
-    .innerJoin(corrected, eq(corrected.id, sales.correctsSaleId))
+    .from(corrected)
     .innerJoin(
       invoiceDeliveries,
       and(
@@ -173,7 +170,7 @@ export async function emailCorrectiveReceipt(
       ),
     )
     .leftJoin(outgoingMail, invoiceDeliveryMailJoin)
-    .where(eq(sales.id, saleId))
+    .where(eq(corrected.id, correctedSaleId))
     .orderBy(
       sql`${invoiceDeliveries.status} = 'sent' desc`,
       desc(eq(invoiceDeliveries.saleId, corrected.id)),
@@ -188,8 +185,35 @@ export async function emailCorrectiveReceipt(
   const recipient = attempts.find(
     (each) => each.recipient !== null && !refused.has(each.recipient),
   )?.recipient;
-  if (recipient == null) return false;
-  if (!(await readEmailNow(tx, deps, saleId)).emailAvailable) {
+  if (recipient == null) return null;
+  return {
+    recipient,
+    emailAvailable: (await readEmailNow(tx, deps, contactSaleId)).emailAvailable,
+  };
+}
+
+/**
+ * Queues an email of the receipt corrective `saleId`, under `request`, to the address
+ * {@link correctiveReceiptEmail} finds for the sale it corrects. False, queuing nothing, when there
+ * is no such address, or when this box cannot email `saleId` now unless `recordUnsent`, which then
+ * reports that and records a failed email attempt to that address instead.
+ */
+export async function emailCorrectiveReceipt(
+  tx: Transaction,
+  deps: Pick<InvoiceCorrectionDeps, "invoiceEmailAvailable">,
+  saleId: SaleId,
+  request: { requestKey: string; personId: string },
+  opts: { recordUnsent?: boolean } = {},
+): Promise<boolean> {
+  const [corrective] = await tx
+    .select({ correctsSaleId: sales.correctsSaleId })
+    .from(sales)
+    .where(eq(sales.id, saleId));
+  if (corrective?.correctsSaleId == null) return false;
+  const email = await correctiveReceiptEmail(tx, deps, corrective.correctsSaleId, saleId);
+  if (email === null) return false;
+  const { recipient } = email;
+  if (!email.emailAvailable) {
     if (opts.recordUnsent !== true) return false;
     await recordUnsentInvoiceDelivery(tx, saleId, {
       ...request,

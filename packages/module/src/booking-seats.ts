@@ -35,6 +35,14 @@ export interface DescribedAdvance {
   waiting: boolean;
   /** What its correctives leave, while it is waiting. */
   left: Decimal | null;
+  /** What a No-show or Cancel recorded for it, on the venue day its corrective was issued. */
+  outcome: { kind: "kept" | "given_back"; on: string } | null;
+  /** While it is waiting, whether the corrective a No-show or Cancel would file now is emailed to
+   * the guest, decided as that filing decides; null when it is not waiting. */
+  correctiveGoes: "email" | "none" | null;
+  /** The bill that took it off, by its table's name as the bill's receipt names it (null when that
+   * names none); null when no bill took it. */
+  usedOn: { table: string | null } | null;
 }
 
 /** A waiting payment as the person's confirmation named it. */

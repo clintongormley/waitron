@@ -45,7 +45,7 @@ it("classifies every field of bookings", () => {
 
 it("classifies every field of booking_advances", () => {
   const included = ["id", "booking_id", "created_at", "recorded_by"];
-  const excluded = ["advance_sale_id", "submission_id", "fingerprint"];
+  const excluded = ["advance_sale_id", "submission_id", "fingerprint", "purpose"];
   const columns = getTableConfig(bookingAdvances).columns.map(({ name }) => name);
   expect(columns.sort()).toEqual([...included, ...excluded].sort());
 });

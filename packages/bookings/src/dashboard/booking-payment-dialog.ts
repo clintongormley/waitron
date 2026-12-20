@@ -317,6 +317,7 @@ export class BookingPaymentDialog extends LitElement {
             amount: wireAmount(this.amount)!,
             receivedOn: this.receivedOn,
             invoice,
+            purpose: "deposit",
             submissionId: this.#submissionId,
           },
         },

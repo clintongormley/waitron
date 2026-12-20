@@ -30,6 +30,10 @@ const booking: Booking = {
       kind: "ticket",
       waiting: true,
       left: "40.00",
+      purpose: "deposit" as const,
+      outcome: null,
+      correctiveGoes: "none" as const,
+      usedOn: null,
     },
   ],
 };

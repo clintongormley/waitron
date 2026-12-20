@@ -11,13 +11,15 @@ import type {
   DescribedAdvance,
   IssueBookingAdvanceRequest,
 } from "@waitron/module";
-import { bookingAdvances } from "./schema/booking-advances.js";
+import { bookingAdvances, type BookingAdvancePurpose } from "./schema/booking-advances.js";
 import { bookings } from "./schema/bookings.js";
 
 export type Booking = InferSelectModel<typeof bookings>;
 
+export type BookingPayment = DescribedAdvance & { purpose: BookingAdvancePurpose };
+
 /** `tableName` is the assigned table's current label, or a removed table's kept name. */
-export type ListedBooking = Booking & { tableName: string | null; payments: DescribedAdvance[] };
+export type ListedBooking = Booking & { tableName: string | null; payments: BookingPayment[] };
 
 export interface CreateBookingInput {
   bookingDate: string;
@@ -133,7 +135,11 @@ export async function listBookings(
     rows.length === 0
       ? []
       : await tx
-          .select({ bookingId: bookingAdvances.bookingId, saleId: bookingAdvances.advanceSaleId })
+          .select({
+            bookingId: bookingAdvances.bookingId,
+            saleId: bookingAdvances.advanceSaleId,
+            purpose: bookingAdvances.purpose,
+          })
           .from(bookingAdvances)
           .where(
             inArray(
@@ -149,9 +155,12 @@ export async function listBookings(
           tx,
           links.map((link) => link.saleId),
         );
-  const payments = new Map<string, DescribedAdvance[]>();
+  const payments = new Map<string, BookingPayment[]>();
   links.forEach((link, i) => {
-    payments.set(link.bookingId, [...(payments.get(link.bookingId) ?? []), described[i]!]);
+    payments.set(link.bookingId, [
+      ...(payments.get(link.bookingId) ?? []),
+      { ...described[i]!, purpose: link.purpose },
+    ]);
   });
   return rows.map((row) => ({ ...row, payments: payments.get(row.id) ?? [] }));
 }
@@ -160,6 +169,8 @@ export interface RecordBookingAdvanceInput {
   amount: Decimal;
   receivedOn: string;
   invoice: IssueBookingAdvanceRequest["invoice"];
+  /** Shown on the dashboard only: core is never told it, so it files nothing differently. */
+  purpose: BookingAdvancePurpose;
   recordedBy: string;
   /** One per opening of the dashboard's Record a payment, kept across its retries. */
   submissionId: string;
@@ -179,7 +190,9 @@ function advanceFingerprint(id: string, input: RecordBookingAdvanceInput): strin
         ]
       : null;
   return createHash("sha256")
-    .update(JSON.stringify([id, input.amount, input.receivedOn, invoice.kind, recipient]))
+    .update(
+      JSON.stringify([id, input.amount, input.receivedOn, invoice.kind, recipient, input.purpose]),
+    )
     .digest("hex");
 }
 
@@ -228,6 +241,7 @@ export async function recordBookingAdvance(
     recordedBy: input.recordedBy,
     submissionId: input.submissionId,
     fingerprint,
+    purpose: input.purpose,
   });
   return { saleId };
 }
@@ -345,6 +359,8 @@ export interface BookingCloser {
   /** The session whose person the corrective's `sale.rectify` check reads. */
   managementSessionId: string;
   personId: string;
+  /** Keep or give back the payments `payments` names. */
+  deposit?: "keep" | "give_back";
 }
 
 // Callers move the status first, so a booking in the wrong state is refused before the credit. A
@@ -370,22 +386,24 @@ async function closeWithPayments(
   });
 }
 
-/** `deposit` is the choice for the payments `by` names, required when it names any. */
-export async function cancelBooking(
-  tx: Transaction,
-  id: string,
-  by: BookingCloser & { deposit?: "keep" | "give_back" },
-): Promise<void> {
+/** The choice for the payments `by` names, required when it names any. */
+function outcomeOf(by: BookingCloser): "kept" | "given_back" {
   if (by.payments.length > 0 && by.deposit === undefined) {
     throw new AppError("management.request_invalid", { field: "deposit" });
   }
+  return by.deposit === "give_back" ? "given_back" : "kept";
+}
+
+export async function cancelBooking(tx: Transaction, id: string, by: BookingCloser): Promise<void> {
+  const outcome = outcomeOf(by);
   await advanceStatus(tx, id, ["booked", "seated"], "cancelled");
-  await closeWithPayments(tx, id, by, by.deposit === "give_back" ? "given_back" : "kept");
+  await closeWithPayments(tx, id, by, outcome);
 }
 
 export async function markNoShow(tx: Transaction, id: string, by: BookingCloser): Promise<void> {
+  const outcome = outcomeOf(by);
   await advanceStatus(tx, id, ["booked"], "no_show");
-  await closeWithPayments(tx, id, by, "kept");
+  await closeWithPayments(tx, id, by, outcome);
 }
 
 export async function completeBooking(tx: Transaction, id: string): Promise<void> {

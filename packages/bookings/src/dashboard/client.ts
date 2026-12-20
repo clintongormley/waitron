@@ -41,6 +41,14 @@ export interface BookingPayment {
   waiting: boolean;
   /** What its correctives leave, while it is waiting. */
   left: string | null;
+  purpose: "deposit" | "advance";
+  /** What a No-show or Cancel recorded for it; `on` is `YYYY-MM-DD`. */
+  outcome: { kind: "kept" | "given_back"; on: string } | null;
+  /** While it is waiting, whether a No-show's or Cancel's corrective would be emailed to the
+   * guest; null when it is not waiting. */
+  correctiveGoes: "email" | "none" | null;
+  /** The bill that took it off, by its table's name (null when it names none). */
+  usedOn: { table: string | null } | null;
 }
 
 /** A waiting payment as a No-show or Cancel confirmation named it. */
@@ -56,6 +64,7 @@ export interface BookingPaymentInput {
   /** `YYYY-MM-DD`. */
   receivedOn: string;
   invoice: { kind: "ticket" } | { kind: "full"; recipient: InvoiceRecipient };
+  purpose: "deposit" | "advance";
   /** One per opening of Record a payment, so a retry records the payment once. */
   submissionId: string;
 }
@@ -135,7 +144,11 @@ export class BookingApi {
     return this.#request<void>(`/management-api/bookings/${id}/cancel`, "POST", req);
   }
 
-  markNoShow(id: string, req: { payments: ConfirmedPayment[] }): Promise<void> {
+  /** As {@link cancelBooking}. */
+  markNoShow(
+    id: string,
+    req: { payments: ConfirmedPayment[]; deposit?: "keep" | "give_back" },
+  ): Promise<void> {
     return this.#request<void>(`/management-api/bookings/${id}/no-show`, "POST", req);
   }
 

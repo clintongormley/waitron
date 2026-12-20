@@ -26,6 +26,7 @@ import {
   type UpdateBookingPatch,
 } from "./bookings.js";
 import { BOOKINGS_PERMISSIONS } from "./permissions.js";
+import { bookingAdvancePurpose, type BookingAdvancePurpose } from "./schema/booking-advances.js";
 import { createErrorBoundary } from "@waitron/server-kit";
 import { readJsonBody } from "@waitron/server-kit";
 import { requireManagementSession } from "@waitron/server-kit";
@@ -161,8 +162,18 @@ function requirePayments(v: unknown): ConfirmedAdvance[] {
   });
 }
 
-/** Cancel's choice for the payments it names: required when it names any, refused otherwise and on
- * No-show. */
+function requirePurpose(v: unknown): BookingAdvancePurpose {
+  if (
+    typeof v === "string" &&
+    (bookingAdvancePurpose.enumValues as readonly string[]).includes(v)
+  ) {
+    return v as BookingAdvancePurpose;
+  }
+  throw new AppError("management.request_invalid", { field: "purpose" });
+}
+
+/** No-show's or Cancel's choice for the payments it names: required when it names any, refused
+ * otherwise. */
 function requireDeposit(v: unknown, named: boolean): "keep" | "give_back" | undefined {
   if (!named && v === undefined) return undefined;
   if (named && (v === "keep" || v === "give_back")) return v;
@@ -308,6 +319,7 @@ export const BOOKINGS_ROUTES: ModuleRoutes = {
           amount: requireAmount(body.amount),
           receivedOn: requirePeriod(body.receivedOn, "receivedOn"),
           invoice: requireInvoice(body.invoice),
+          purpose: requirePurpose(body.purpose),
           submissionId: requireBodyUuid(body.submissionId, "submissionId"),
         };
         const recorded = await gated(
@@ -355,12 +367,7 @@ export const BOOKINGS_ROUTES: ModuleRoutes = {
     // filing rolls the status back and records its incident.
     const mountClosingVerb = (
       suffix: string,
-      verb: (
-        tx: Transaction,
-        id: string,
-        by: BookingCloser & { deposit?: "keep" | "give_back" },
-      ) => Promise<void>,
-      readsDeposit: boolean,
+      verb: (tx: Transaction, id: string, by: BookingCloser) => Promise<void>,
     ): void => {
       app.post(`/management-api/bookings/:id/${suffix}`, (c) =>
         run(c, log, async () => {
@@ -368,7 +375,7 @@ export const BOOKINGS_ROUTES: ModuleRoutes = {
           const id = requireUuidParam(c.req.param("id"), "BookingId");
           const body = requireBodyObject(await readJsonBody<unknown>(c));
           const payments = requirePayments(body.payments);
-          const deposit = requireDeposit(body.deposit, readsDeposit && payments.length > 0);
+          const deposit = requireDeposit(body.deposit, payments.length > 0);
           await gated(
             sessionId,
             (tx, { authorizedBy }) =>
@@ -385,8 +392,8 @@ export const BOOKINGS_ROUTES: ModuleRoutes = {
         }),
       );
     };
-    mountClosingVerb("cancel", cancelBooking, true);
-    mountClosingVerb("no-show", markNoShow, false);
+    mountClosingVerb("cancel", cancelBooking);
+    mountClosingVerb("no-show", markNoShow);
     mountBookingLifecycleVerb("complete", completeBooking);
   },
 };

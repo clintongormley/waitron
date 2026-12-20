@@ -24,6 +24,10 @@ const S4: BookingPayment = {
   kind: "ticket",
   waiting: true,
   left: "40.00",
+  purpose: "deposit" as const,
+  outcome: null,
+  correctiveGoes: "none" as const,
+  usedOn: null,
 };
 
 const S4_NAMED = { saleId: "sale-s4", amount: "40.00", invoiceNumber: "S/4" };
@@ -305,6 +309,10 @@ describe("sending a choice", () => {
     invoiceNumber: "S/5",
     total: "60.00",
     left: "60.00",
+    purpose: "deposit" as const,
+    outcome: null,
+    correctiveGoes: "none" as const,
+    usedOn: null,
   };
   const S5_NAMED = { saleId: "sale-s5", amount: "60.00", invoiceNumber: "S/5" };
   const changed = { code: "booking.payments_changed" };

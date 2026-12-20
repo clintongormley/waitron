@@ -41,6 +41,7 @@ describe("BOOKINGS_PAYMENTS.waiting", () => {
       recordedBy: RECORDER,
       submissionId: randomUUID(),
       fingerprint: "seeded",
+      purpose: "deposit",
     });
     return saleId;
   }

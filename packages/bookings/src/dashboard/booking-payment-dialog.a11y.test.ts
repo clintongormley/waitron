@@ -33,6 +33,10 @@ const ACME: Booking = {
       kind: "full",
       waiting: true,
       left: "1000.00",
+      purpose: "deposit" as const,
+      outcome: null,
+      correctiveGoes: "none" as const,
+      usedOn: null,
     },
   ],
 };

@@ -35,6 +35,10 @@ const F3 = {
   kind: "full" as const,
   waiting: true,
   left: "1000.00",
+  purpose: "deposit" as const,
+  outcome: null,
+  correctiveGoes: "none" as const,
+  usedOn: null,
 };
 
 const PAYMENT_LINK_COLOUR = "rgb(17, 93, 201)";

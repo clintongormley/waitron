@@ -6,8 +6,9 @@
 //
 // Its booking-payment verbs (apps/server/src/booking-advance.ts) record what they are asked; an
 // issue writes a bare `sales` row in series "F" with no fiscal record, so `booking_advances` can
-// name it, a description reads that row as left untouched until a credit names it, and a credit
-// refuses as core does unless the waiting payments are exactly those confirmed.
+// name it, a description reads that row as left untouched until a credit names it (its corrective
+// then dated 2026-12-07, and never emailed nor taken off by a bill), and a credit refuses as core
+// does unless the waiting payments are exactly those confirmed.
 //
 // `table.inactive`/`tab.already_open` are apps/server's codes, declared here so the package's
 // production errors.ts does not claim them.
@@ -56,7 +57,8 @@ export function fakeCore(cfg: FakeCoreConfig): FakeCore {
   const issued: IssueBookingAdvanceRequest[] = [];
   const emailed: FakeCore["emailed"] = [];
   const credited: CreditBookingAdvancesRequest[] = [];
-  const isCredited = (saleId: string) => credited.some((req) => req.saleIds.includes(saleId));
+  const creditOf = (saleId: string) => credited.find((req) => req.saleIds.includes(saleId));
+  const isCredited = (saleId: string) => creditOf(saleId) !== undefined;
   const kinds = new Map<string, "ticket" | "full">();
   const describe = async (tx: Transaction, saleIds: readonly string[]) => {
     const rows = await tx
@@ -76,6 +78,9 @@ export function fakeCore(cfg: FakeCoreConfig): FakeCore {
         kind: kinds.get(saleId) ?? ("ticket" as const),
         waiting: !isCredited(saleId),
         left: isCredited(saleId) ? null : total,
+        outcome: isCredited(saleId) ? { kind: creditOf(saleId)!.outcome, on: "2026-12-07" } : null,
+        correctiveGoes: isCredited(saleId) ? null : ("none" as const),
+        usedOn: null,
       };
     });
   };
