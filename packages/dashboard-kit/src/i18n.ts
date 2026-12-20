@@ -1,4 +1,9 @@
-import { FALLBACK_LOCALE, staffCatalogueText, type RegionalStaffText } from "@waitron/shared";
+import {
+  FALLBACK_LOCALE,
+  pickStaffText,
+  staffCatalogueText,
+  type RegionalStaffText,
+} from "@waitron/shared";
 import { TABLE_CUSTOMISATION_STRINGS } from "./strings.js";
 
 // The dashboard's shared i18n resolver: module-level locale state, a pub/sub for live switches, and a
@@ -77,9 +82,7 @@ export function makeT<K extends string>(): (key: K, l?: string) => string {
 type Name = { en: string; es: string } & RegionalStaffText;
 
 export function pickLocale(entry: Name, l: string = locale): string {
-  const read = (tag: string) =>
-    Object.hasOwn(entry, tag) ? (entry as Record<string, string>)[tag] : undefined;
-  return staffCatalogueText(l, read) ?? read(languageOf(l)) ?? entry.en;
+  return pickStaffText(entry, l);
 }
 
 export type NameTable = Record<string, Name>;

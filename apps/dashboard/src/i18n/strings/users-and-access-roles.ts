@@ -1,3 +1,4 @@
+import { NO_ACCESS_ROLE_NAMES } from "@waitron/shared";
 import type { StringKey } from "../strings.js";
 
 export const catalanUsersAndAccessRoles = {
@@ -176,8 +177,8 @@ export const catalanUsersAndAccessRoles = {
   "person.job_roles": "Rols de personal",
   "person.job_roles_hint": "Assignen la persona als torns i als dispositius que admeten el rol",
   "person.save_job_roles": "Desa els rols de personal",
-  "person.access_roles": "Rols d’accés: què pot fer",
-  "person.no_access_role": "Sense rol d’accés",
+  "person.access_roles": "Rols d’accés — què pot fer",
+  "person.no_access_role": NO_ACCESS_ROLE_NAMES["ca-ES"],
   "person.save_access_roles": "Desa els rols d’accés",
   "person.reload_access_roles": "Torna a carregar",
   "person.pin": "PIN",

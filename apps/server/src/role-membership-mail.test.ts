@@ -12,7 +12,7 @@ import { seedPersons } from "@waitron/identity/test/person-rows.js";
 import { eq } from "drizzle-orm";
 import { expect, it, vi } from "vitest";
 import { roleMembershipMail } from "./role-membership-mail.js";
-import { ROLE_MEMBERSHIP_EMAIL_WORDS } from "./i18n/role-membership-email.js";
+import { emailRoleName, ROLE_MEMBERSHIP_EMAIL_WORDS } from "./i18n/role-membership-email.js";
 import { runMailPass } from "./mail-sender.js";
 
 const suite = useVenueDb({ migrations: [CORE_MIGRATIONS] });
@@ -35,12 +35,11 @@ it.each([
     change: "removed",
     builtInKey: "admin",
     roleName: null,
-    subject: () =>
-      ROLE_MEMBERSHIP_EMAIL_WORDS.es.removed.subject(ROLE_MEMBERSHIP_EMAIL_WORDS.es.roles.admin),
+    subject: () => ROLE_MEMBERSHIP_EMAIL_WORDS.es.removed.subject(emailRoleName("admin", "es-ES")),
     text: () =>
       ROLE_MEMBERSHIP_EMAIL_WORDS.es.removed.text(
         "Editor",
-        ROLE_MEMBERSHIP_EMAIL_WORDS.es.roles.admin,
+        emailRoleName("admin", "es-ES"),
         "13 nov 2026 13:00",
       ),
   },

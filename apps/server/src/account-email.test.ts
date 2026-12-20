@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 
+import { PERSON_ROLE_NAMES } from "@waitron/shared";
 import { composeAccountEmail } from "./account-email.js";
 import { messageSender } from "./testing/account-mail.js";
 
@@ -298,6 +299,12 @@ describe("invitation roles", () => {
     const lines = message.text.split("\n");
     expect(lines[1]).toBe(text);
     expect(message.html).toContain(`<p>${html}</p>`);
+  });
+
+  it.each(["ca-ES", "ca-ES-valencia", "gl-ES"])("names invitation roles in %s", (locale) => {
+    const message = composeAccountEmail({ ...invitation, locale, roles }, { timeZone: "UTC" });
+    const name = PERSON_ROLE_NAMES.staff[locale === "gl-ES" ? "gl-ES" : "ca-ES"];
+    expect(message.text).toContain(`${name}, Bar <&`);
   });
 
   it.each([[[]], [undefined]])("has no roles line for a person holding none (%j)", (held) => {

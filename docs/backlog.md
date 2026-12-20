@@ -823,6 +823,7 @@ _Formerly entries spread across the old sections, C125 among them; part of A9._ 
   email confirmation, authenticator setup and recovery codes.
   Both previews include Cloud services, Email, receipt settings, Purchases, Handover intervals
   and the list of bills from before a switch or restore.
+  Users list sorting by role and status is staged for Catalan, Valencian and Galician.
   Follow the [remaining Setup and Dashboard plan](superpowers/plans/2026-12-19-k-c125-4a-remaining.md).
   Check the shared restore clock window in both previews before enabling them.
   The Dashboard and till catalogues and refusals, and till help, are staged in Galician.

@@ -1,4 +1,4 @@
-import { BUILT_IN_ROLE_NAMES } from "@waitron/shared";
+import { BUILT_IN_ROLE_NAMES, PERSON_ROLE_NAMES } from "@waitron/shared";
 import {
   CORE_MIGRATIONS,
   activityLog,
@@ -453,6 +453,15 @@ it("reserves the built-in English names for both creation and renaming", async (
         ),
       ),
     ).toMatchObject({ code: "role.name_taken" });
+  }
+});
+
+it("allows custom roles with regional display names of built-in roles", async () => {
+  const { actor } = await fixture();
+  for (const name of [PERSON_ROLE_NAMES.staff["ca-ES"], PERSON_ROLE_NAMES.manager["ca-ES"]]) {
+    const { id } = await create(actor.token, name, []);
+    const [row] = await suite.db.select().from(roles).where(eq(roles.id, id));
+    expect(row).toMatchObject({ name, builtInKey: null });
   }
 });
 

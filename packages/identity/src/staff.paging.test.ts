@@ -9,8 +9,9 @@ import {
 } from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { seedPersons } from "../test/person-rows.js";
-import { openManagementSession } from "../test/fixtures.js";
-import { ensureBuiltInRoles } from "./roles.js";
+import { PERSON_ROLE_NAMES } from "@waitron/shared";
+import { openFreshManagementSession, openManagementSession } from "../test/fixtures.js";
+import { createAccessRole, ensureBuiltInRoles } from "./roles.js";
 import { listPersonsPage } from "./staff.js";
 
 const suite = useVenueDb({ migrations: [CORE_MIGRATIONS] });
@@ -101,6 +102,58 @@ it("pages the complete ordered roster, clamps a shrinking page, and searches bey
   );
   expect((await read(token, { roleIds: [crypto.randomUUID()] })).total).toBe(0);
 });
+
+it.each(["ca-ES", "ca-ES-valencia", "gl-ES"])(
+  "orders users by displayed roles including users without access in %s",
+  async (locale) => {
+    const { token } = await openFreshManagementSession(suite.db, "admin");
+    const { id: customRole } = await withTransaction(suite.db, (tx) =>
+      createAccessRole(tx, {
+        managementSessionId: token,
+        name: PERSON_ROLE_NAMES.staff[locale === "gl-ES" ? "gl-ES" : "ca-ES"],
+        permissions: [],
+      }),
+    );
+    const { id: customManager } = await withTransaction(suite.db, (tx) =>
+      createAccessRole(tx, {
+        managementSessionId: token,
+        name: PERSON_ROLE_NAMES.manager["ca-ES"],
+        permissions: [],
+      }),
+    );
+    const otherLead = crypto.randomUUID();
+    const custom = crypto.randomUUID();
+    const { staff, manager } = await withTransaction(suite.db, ensureBuiltInRoles);
+    const worker = crypto.randomUUID();
+    const lead = crypto.randomUUID();
+    const unassigned = crypto.randomUUID();
+    await withTransaction(suite.db, async (tx) => {
+      await tx.insert(persons).values(
+        withFoldedPersonKeys([
+          { id: worker, displayName: "Roster B" },
+          { id: custom, displayName: "Roster Z" },
+          { id: otherLead, displayName: "Roster Y" },
+          { id: lead, displayName: "Roster M" },
+          { id: unassigned, displayName: "Roster A" },
+        ]),
+      );
+      await tx.insert(personRoles).values([
+        { personId: worker, roleId: staff },
+        { personId: custom, roleId: customRole },
+        { personId: otherLead, roleId: customManager },
+        { personId: lead, roleId: manager },
+      ]);
+    });
+    const result = await read(token, { locale, search: "Roster", sortKey: "role" });
+    expect(result.rows.map(({ personId, roleIds }) => [personId, roleIds])).toEqual([
+      [custom, [customRole]],
+      [worker, [staff]],
+      [otherLead, [customManager]],
+      [lead, [manager]],
+      [unassigned, []],
+    ]);
+  },
+);
 
 it("sorts every column by the displayed text with empty values, stable ties and localized roles/status", async () => {
   const { token } = await openManagementSession(suite.db, "admin");

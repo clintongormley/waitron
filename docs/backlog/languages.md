@@ -28,14 +28,14 @@ their full text.
 
 - **Help (A2132).** Devices, Card readers, Modules and Email are staged in Catalan and Valencian for local preview.
   Before release, recheck Card readers and Modules against the provider, module and booking controls and Email against Setup.
-- **C125 release checks for staff languages.** Check that Users sorts its server-paged rows by the
-  displayed role names (`packages/identity/src/staff.ts`). Check role names in mail and exports.
+- **C125 release checks for staff languages.** Once `SUPPORTED_LOCALE_CODES` includes the language, check that
+  `/management-api/staff/page` sorts by displayed roles and statuses. Invitation and role-change emails use the shared role names. Check the translated messages and exports.
   Decide how to handle two gaps before release. Cloud requests English for regional languages (`apps/server/src/cloud-email.ts:340`), and certificate expiry emails still lack Catalan and Valencian.
   Check the built-in role notice in Access roles and both administrator-role refusals.
   Settle whether the Spain pack should offer Galician as the venue default
   (`packages/country-es/src/spain.ts`). Offer Galician to staff after Catalan and Valencian ship
   together and Galician reaches parity across the staff screens, public pages, guides, mail and exports.
-  Add the Basque Built in qualifier with the Dashboard role names in `apps/dashboard/src/i18n/domain.ts`.
+  Add the Basque Built in qualifier with the role names in `packages/shared/src/i18n/person-list-labels.ts`.
 
 - **Basque content-language names (A419 review, 2026-10-08):** give Valencian its own Basque
   display name and check the picker before offering the Basque interface.

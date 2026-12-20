@@ -1,6 +1,11 @@
+import { PERSON_ROLE_NAMES, pickStaffText } from "@waitron/shared";
+
+export function emailRoleName(key: keyof typeof PERSON_ROLE_NAMES, locale: string): string {
+  return pickStaffText(PERSON_ROLE_NAMES[key], locale);
+}
+
 export const ROLE_MEMBERSHIP_EMAIL_WORDS = {
   en: {
-    roles: { staff: "Staff", supervisor: "Supervisor", manager: "Manager", admin: "Admin" },
     added: {
       subject: (role: string) => `Role added: ${role}`,
       text: (actor: string, role: string, when: string) =>
@@ -13,12 +18,6 @@ export const ROLE_MEMBERSHIP_EMAIL_WORDS = {
     },
   },
   es: {
-    roles: {
-      staff: "Empleado",
-      supervisor: "Supervisor",
-      manager: "Encargado",
-      admin: "Administrador",
-    },
     added: {
       subject: (role: string) => `Rol añadido: ${role}`,
       text: (actor: string, role: string, when: string) =>

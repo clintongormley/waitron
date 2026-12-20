@@ -27,7 +27,8 @@ import {
   AppError,
   assertSupportedLocale,
   createLabelComparator,
-  BUILT_IN_ROLE_NAMES,
+  shownRoleName,
+  pickStaffText,
   PERSON_STATUS_NAMES,
   NO_ACCESS_ROLE_NAMES,
 } from "@waitron/shared";
@@ -46,7 +47,7 @@ import {
   authorityForRoles,
   type PersonAuthority,
 } from "./authority.js";
-import { setPersonAccessRoles } from "./roles.js";
+import { BUILT_IN_ROLE_KEYS, setPersonAccessRoles } from "./roles.js";
 import {
   PERSONS_EMAIL,
   PERSONS_LIVE_DISPLAY_NAME,
@@ -829,17 +830,24 @@ export async function listPersonsPage(
     managementSessionId: args.managementSessionId,
     permission: "person.manage",
   });
-  const language = args.locale.startsWith("es") ? "es" : "en";
+  const customRoles =
+    args.sortKey === "role"
+      ? await tx
+          .select({ builtInKey: roles.builtInKey, name: roles.name })
+          .from(roles)
+          .where(isNull(roles.builtInKey))
+      : [];
   const roleText = sql<string>`coalesce((select group_concat(role_label, ', ') from (
     select case r.built_in_key ${sql.join(
-      Object.entries(BUILT_IN_ROLE_NAMES).map(
-        ([key, labels]) => sql`when ${key} then ${labels[language]}`,
-      ),
+      BUILT_IN_ROLE_KEYS.map((builtInKey) => {
+        const { label } = shownRoleName({ builtInKey, name: null }, customRoles, args.locale);
+        return sql`when ${builtInKey} then ${label}`;
+      }),
       sql` `,
     )} else r.name end as role_label
     from person_roles pr join roles r on r.id = pr.role_id
     where pr.person_id = persons.id order by pr.role_id
-  )), ${NO_ACCESS_ROLE_NAMES[language]})`;
+  )), ${pickStaffText(NO_ACCESS_ROLE_NAMES, args.locale)})`;
   const sortTexts = {
     displayName: persons.displayName,
     legalName: sql<string>`coalesce(${persons.lastNames}, '') || ', ' || coalesce(${persons.firstNames}, '')`,
@@ -847,7 +855,7 @@ export async function listPersonsPage(
     telephone: sql<string>`coalesce(${persons.telephone}, '')`,
     status: sql<string>`case ${persons.status} ${sql.join(
       Object.entries(PERSON_STATUS_NAMES).map(
-        ([key, labels]) => sql`when ${key} then ${labels[language]}`,
+        ([key, labels]) => sql`when ${key} then ${pickStaffText(labels, args.locale)}`,
       ),
       sql` `,
     )} end`,

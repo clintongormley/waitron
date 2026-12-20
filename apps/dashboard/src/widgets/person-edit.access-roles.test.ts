@@ -138,9 +138,9 @@ it("labels the built-in role separately when editing a user and saves its ID", a
     ...roles,
     customPersonalRole,
   ]);
-  expect(field().options).toContainEqual({ value: "waiter", label: "Personal (Integrat)" });
+  expect(field().options).toContainEqual({ value: "waiter", label: "Personal (integrat)" });
   await userEvent.click(field().shadowRoot!.querySelector(".trigger")!);
-  await page.getByRole("option", { name: "Personal (Integrat)", exact: true }).click();
+  await page.getByRole("option", { name: "Personal (integrat)", exact: true }).click();
   await userEvent.keyboard("{Escape}");
   await el.updateComplete;
   el.shadowRoot!.querySelector<HTMLElement>('[data-test="save-access-roles"]')!.click();
