@@ -3776,6 +3776,13 @@ with `balancedShards`, the new table gives 995 file-seconds per group across nin
 746 across twelve. The commands are those of the 6 December refresh below, with the logs of the
 passing jobs only and `0921b15b7c52efa7319bfc2e75a9c1e51e5272fc` in place of its refresh base.
 
+The A2128 split of `till-app-handheld-pay.test.ts` divided its 319.6 seconds in proportion to the
+six local Chromium file times from `pnpm exec vitest run src/till-app-handheld-pay --reporter=json`
+in `apps/till`. The remaining table cases, presented bills, unanswered cards, sheet picks,
+document choice and readers took 90.6, 79.7, 71.2, 44.5, 109.8 and 48.7 seconds locally. Their
+initial weights of 65.1, 57.3, 51.2, 32, 79 and 35 seconds are estimates until a coverage run
+measures the separate files.
+
 **16 December 2026, A2079.** The Till refresh used 45 passing coverage jobs from
 [11 December](https://github.com/clintongormley/waitron/actions/runs/48697460350),
 [12 December](https://github.com/clintongormley/waitron/actions/runs/48918544741),

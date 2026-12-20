@@ -763,7 +763,7 @@ profile allows the drawer"), `apps/server/src/till-api.fiscal-sale-paths.test.ts
 `till-api.fiscal-sale-paths.test.ts` and `bill-payments-api.test.ts`, and the
 cash refund case in `till-api.profile-actions.test.ts`; the `opensDrawer` cases in
 `apps/server/src/device-equipment-api.test.ts` ("whether the device opens a drawer"); and the
-no-drawer cases in `apps/till/src/till-app.test.ts`, `till-app-handheld-pay.test.ts` and
+no-drawer cases in `apps/till/src/till-app.test.ts`, `till-app-handheld-pay-document-choice.test.ts` and
 `till-app.notices.test.ts`, the last with the cases where a poll grants or withdraws the
 button. Weaker than the rule: each holds only the routes it names, so a new route that queues a `drawer` job
 without `drawerPrinter`, or takes cash without `assertTakesCash`, is seen by nothing.
@@ -2557,7 +2557,8 @@ when the live connection becomes ready or drops, and on `bill_payments` changes.
 counts as lost after thirty seconds without a signal from the box. Its five-second
 tick reads while the connection is down or after a failed or discarded balance or receipt read.
 The tick skips a read already in flight. A live change can queue one more behind it.
-`apps/till/src/till-app-handheld-pay.test.ts` checks the open-time equipment read, the live
+`apps/till/src/till-app-handheld-pay.test.ts`, `till-app-handheld-pay-presented.test.ts` and
+`till-app-handheld-pay-unanswered-card.test.ts` check the open-time equipment read, the live
 payment read and the fallback. `apps/till/src/till-app-till-device-sheet.test.ts` checks the
 open-time equipment read on a till.
 Neither read counts as activity for the idle logout: the till notes activity only from a

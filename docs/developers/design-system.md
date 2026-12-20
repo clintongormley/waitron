@@ -2474,7 +2474,7 @@ editor and Fix my hours, below):
   shown (this branch's choice, not the owner's).
   Guards: in `apps/till/src/`, `widgets/presented-pay-dialog.test.ts` ("while a card payment is
   unconfirmed"), `widgets/presented-pay-dialog.a11y.test.ts` (both themes),
-  `till-app-handheld-pay.test.ts` and `till-app-find-bill-pay.test.ts` ("greyed %s").
+  `till-app-handheld-pay-presented.test.ts` and `till-app-find-bill-pay.test.ts` ("greyed %s").
   Not covered: a button disabled only while a request is being sent, an action blocked by its own
   field checks on other screens, and the sign-in screens. Nothing guards it across screens.
   **Exception: the manager's PIN's Authorise** (`till-supervisor-override-dialog`) stays `primary`
