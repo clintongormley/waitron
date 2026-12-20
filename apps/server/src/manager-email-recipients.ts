@@ -59,13 +59,20 @@ export async function readStaffEmailRecipients(
     }));
 }
 
+function managerRecipient({
+  personId,
+  email,
+  language,
+  regionalLocale,
+}: ManagerEmailRecipient): ManagerEmailRecipient {
+  return { personId, email, language, ...(regionalLocale && { regionalLocale }) };
+}
+
 export async function readManagerEmailRecipients(
   tx: Transaction,
   venueLanguage: string,
 ): Promise<ManagerEmailRecipient[]> {
-  return (await readStaffEmailRecipients(tx, venueLanguage, "system.manage")).map(
-    ({ displayName: _name, ...recipient }) => recipient,
-  );
+  return (await readStaffEmailRecipients(tx, venueLanguage, "system.manage")).map(managerRecipient);
 }
 export async function readManagerEmailRecipient(
   tx: Transaction,
@@ -73,7 +80,5 @@ export async function readManagerEmailRecipient(
   venueLanguage: string,
 ): Promise<ManagerEmailRecipient | undefined> {
   const [recipient] = await readStaffEmailRecipients(tx, venueLanguage, "system.manage", personId);
-  if (!recipient) return undefined;
-  const { displayName: _name, ...manager } = recipient;
-  return manager;
+  return recipient && managerRecipient(recipient);
 }
