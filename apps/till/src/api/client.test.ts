@@ -4935,9 +4935,11 @@ describe("TillApi", () => {
     const signal = new AbortController().signal;
 
     await new TillApi("", fetchStub).getDeviceIdentity({ signal });
+    await new TillApi("", fetchStub).getDeviceIdentity({ signal, passive: true });
 
     expect(fetchStub.mock.calls.map(([url, init]) => [url, init?.signal])).toEqual([
       ["/api/device/me", signal],
+      ["/api/device/me?passive=1", signal],
     ]);
   });
 

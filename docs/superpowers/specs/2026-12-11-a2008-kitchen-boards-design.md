@@ -325,6 +325,8 @@ text size are the device's own (section 1, answer 9).
    Fire within its own rules). The plan checks which already exist (Back to Preparing does).
 3. **A profile change** reaches the device as soon as the live update arrives, rather than up to 18 s
    later as seen on the demo box (F18); the device keeps the old board until the new one is ready.
+   **19 Dec 2026.** The owner chose a [three-second check](../plans/2026-12-19-a2008-profile-pickup.md#timing)
+   in place of the live trigger above. Permission-only edits keep their existing timing.
 4. **Per-dish and whole-card steps on every station.** Today a prep station's setting "Done on the
    screen" ("One item at a time" or "Whole ticket at once", `kitchen_stations.bump_mode`, strings
    `prep.bump_mode*` in `packages/venue-service/src/dashboard/strings.ts`) decides what a tap moves. It
