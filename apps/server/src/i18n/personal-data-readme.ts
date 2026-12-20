@@ -342,7 +342,7 @@ export const PERSONAL_DATA_README_WORDS: Record<OutputLanguage, ReadmeWords> = {
       },
       "department-transfers.json": {
         holds:
-          "the department transfers you requested or you resolved, including withdrawals. Each entry gives the order number, department IDs and status. createdAt shows when you sent the request and resolvedAt shows when you resolved it. If you did both, you see both times.",
+          "the department transfers you requested or resolved, including withdrawals. Each entry gives the order number, department IDs and status. createdAt shows when you sent the request and resolvedAt shows when you resolved it. If you did both, you see both times.",
         use: "Used to track how orders move between departments.",
       },
       "payment-actions.json": {

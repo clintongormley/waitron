@@ -170,8 +170,9 @@ Check `service-actions.json` for your order and table service actions. It lists 
 order you parked only if you were the last person to park it.
 For reopened bills, walk-outs, pay-later closures and answers about copied bills, you see
 the order number, your role and the time.
-Check `department-transfers.json` for transfers you requested or resolved. If you withdrew
-your own request, the entry shows both times.
+Check `department-transfers.json` for transfers between departments you requested or
+resolved. If you withdrew your own request, the entry shows when you sent it and when
+you withdrew it.
 Check `handover-activations.json` for when you switched to another box and whether it was
 a controlled or emergency switch.
 
