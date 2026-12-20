@@ -153,6 +153,7 @@ describe("the user guides", () => {
   const linkCases: [Page, Language][] = [
     ["products", "ca"],
     ["data-protection", "ca"],
+    ["data-protection", "ca-ES-valencia"],
     ["products", "ca-ES-valencia"],
   ];
   for (const page of [
@@ -380,7 +381,7 @@ it.each(GUIDE_LANGUAGES)("serves the till notices guide in %s with its sections"
   ]);
 });
 
-const privacyLanguages = [...GUIDE_LANGUAGES, "ca"] as const;
+const privacyLanguages = [...GUIDE_LANGUAGES, "ca", "ca-ES-valencia"] as const;
 it.each(privacyLanguages)("serves the data protection guide in %s with its sections", (lang) => {
   expect(GUIDE_PAGES).toContain("data-protection");
   const markdown = readGuide(root, lang, "data-protection");
@@ -408,7 +409,8 @@ it("the data protection guide marks placeholders and never says whether to notif
     return html(lang).slice(start, html(lang).indexOf("</section>", start));
   };
   for (const id of ["staff-notice", "invoice-notice", "full-notice"]) {
-    for (const lang of ["en", "ca"] as const) expect(section(lang, id), id).toContain("<em>");
+    for (const lang of ["en", "ca", "ca-ES-valencia"] as const)
+      expect(section(lang, id), id).toContain("<em>");
   }
   for (const lang of privacyLanguages) {
     const text = html(lang).toLowerCase();
@@ -421,11 +423,15 @@ it("the data protection guide marks placeholders and never says whether to notif
       "cal notificar",
       "no ho notifiquis",
       "no li ho notifiquis",
+      "no ho comuniquis",
+      "no les informis",
+      "no ho notifiques",
+      "no li ho notifiques",
       "has de comunicar",
       "cal comunicar",
       "cal informar",
-      "no ho comuniquis",
-      "no les informis",
+      "no ho comuniques",
+      "no les informes",
     ]) {
       expect(text, `${lang}: ${verdict}`).not.toContain(verdict);
     }
