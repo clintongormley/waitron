@@ -111,6 +111,39 @@ describe("queue-pressure routing", () => {
     );
   });
 
+  it("places no more of a family on the server than its server limit", async () => {
+    const { options } = fixture();
+    options.capacity = { observedAt: 1, slots: 40, serverRunning: 0, serverWaiting: 0 };
+    options.families = [
+      { id: "test-till", count: 12, server: 9, matrix: true, enabled: true },
+      { id: "test-dashboard", count: 6, matrix: true, enabled: true },
+    ];
+    const outputs = [];
+    await healthCommand("route", options, {
+      output: (line) => outputs.push(line),
+      report: () => {},
+    });
+    expect(outputs).toContain('server_jobs={"test-till":9,"test-dashboard":6}');
+  });
+
+  it("counts no more of a family as server jobs than its server limit", async () => {
+    const { options } = fixture();
+    options.now = 2;
+    options.capacity = {
+      observedAt: 1,
+      slots: 40,
+      serverRunning: 0,
+      serverWaiting: 0,
+      hostedRunning: 0,
+      hostedWaiting: 0,
+    };
+    options.families = [{ id: "test-till", count: 12, server: 9, matrix: true, enabled: true }];
+
+    const answer = await serverRoute(options);
+    expect(answer.serverJobLimit).toBe(9);
+    expect(answer.reason).toContain("9 of 12 jobs on server");
+  });
+
   it.each([
     [
       20,

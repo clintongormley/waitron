@@ -450,8 +450,10 @@ export async function serverRoute(options) {
       currentCapacity &&
       [hostedRunning, hostedWaiting].every((count) => Number.isSafeInteger(count) && count >= 0)
     ) {
-      const batch = options.families.reduce(
-        (sum, family) => sum + (family.enabled ? family.count : 0),
+      const enabled = options.families.filter((family) => family.enabled);
+      const batch = enabled.reduce((sum, family) => sum + family.count, 0);
+      const placeable = enabled.reduce(
+        (sum, { count, server = count }) => sum + Math.min(count, server),
         0,
       );
       const visibleServer = state.running + state.queued;
@@ -465,7 +467,7 @@ export async function serverRoute(options) {
       );
       const extraServerJobs =
         hostedRunning >= HOSTED_SLOTS ? Math.min(freeSlots, hostedWaiting) : 0;
-      serverJobLimit = Math.min(batch, Math.max(freeSlots, balanced) + extraServerJobs);
+      serverJobLimit = Math.min(placeable, Math.max(freeSlots, balanced) + extraServerJobs);
       balanceSummary = ` Capacity observed at ${observedAt}; ${visibleServer} visible server jobs; GitHub: ${hostedRunning} running, ${hostedWaiting} queued / ${HOSTED_SLOTS} slots, ${state.hosted} visible hosted jobs; ${serverJobLimit} of ${batch} jobs on server (${Math.max(0, serverJobLimit - freeSlots)} beyond free slots).`;
       if (extraServerJobs > 0)
         balanceSummary += ` A full GitHub queue allows up to ${extraServerJobs} extra server jobs.`;
@@ -861,9 +863,9 @@ export async function healthCommand(command, requestOptions, { report, output, r
         const families = options.families.filter((family) => family.enabled);
         let remaining = answer.serverJobLimit ?? 0;
         const serverJobs = {};
-        for (const { id, count } of families) {
+        for (const { id, count, server = count } of families) {
           if (remaining === 0) break;
-          const selected = Math.min(count, remaining);
+          const selected = Math.min(count, server, remaining);
           serverJobs[id] = selected;
           remaining -= selected;
         }

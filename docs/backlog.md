@@ -1200,7 +1200,7 @@ changeover. See the [testing guide](developers/testing-guide.md#a-recent-timesta
 
 - **Vitest settings: remaining measurements** (bundle of 2, size M). Worker pins need a loaded runner, and the setup optimizer control was inconclusive. [Detail](backlog/ci.md#bundle-vitest-settings-remaining-measurements)
 
-- **A1398. Test-file inventory only on a same-count mismatch; more Till groups once Waitron Cloud admits them** (2 entries). [Detail](backlog/ci.md#bundle-a1398-pack-the-other-packages-test-shards-by-measured-time)
+- **A1398. Test-file inventory only on a same-count mismatch; Till groups 10–12 on Waitron Cloud once it admits them** (2 entries). [Detail](backlog/ci.md#bundle-a1398-pack-the-other-packages-test-shards-by-measured-time)
 
 - **A668-5. Remaining captured root-test failures.** [Detail](backlog/ci.md#a668-5-normal-push-recurrence-2026-10-16).
 

@@ -283,10 +283,11 @@ describe("disposable family routing", () => {
       context.vars[familyCap(family)] = cap;
       for (const shard of shards ?? [1]) {
         if (shards) context.matrix.shard = shard;
-        expect(expressionValue(routing, context)).toEqual([
-          "self-hosted",
-          `dt-42-1234-1-test-${family}-${shard}`,
-        ]);
+        expect(expressionValue(routing, context)).toEqual(
+          family === "till" && shard > 9
+            ? "ubuntu-latest"
+            : ["self-hosted", `dt-42-1234-1-test-${family}-${shard}`],
+        );
       }
     }
     const row = () => watchFamilies(context).find((value) => value.id === `test-${family}`);
@@ -652,6 +653,29 @@ describe("disposable server routing", () => {
     ).toEqual([]);
   });
 
+  it("keeps till shards above 9 on GitHub's runners on every attempt", () => {
+    // Waitron Cloud admits only test-till-1 to test-till-9.
+    const routing = job("test-till").body.find((line) => /^ {4}runs-on:/.test(line));
+    const shards = parse(lines.join("\n")).jobs["test-till"].strategy.matrix.shard;
+    expect(Math.max(...shards)).toBeGreaterThan(9);
+    const row = watchFamilies(routingContext("till")).find(({ id }) => id === "test-till");
+    expect([row.count, row.server]).toEqual([shards.length, 9]);
+    for (const attempt of [1, 2]) {
+      const context = routingContext("till");
+      context.github.run_attempt = attempt;
+      context.needs.changes.outputs.server_route_attempt = String(attempt);
+      context.needs.changes.outputs.server_jobs = JSON.stringify({ "test-till": 256 });
+      for (const shard of shards) {
+        context.matrix.shard = shard;
+        expect(expressionValue(routing, context), `attempt ${attempt} shard ${shard}`).toEqual(
+          shard <= 9
+            ? ["self-hosted", `dt-42-1234-${attempt}-test-till-${shard}`]
+            : "ubuntu-latest",
+        );
+      }
+    }
+  });
+
   it.each([
     ["", true],
     ["a".repeat(40), true],
@@ -953,6 +977,26 @@ exit "$status"
       if (!both) expect(result.output).toContain("test-ui");
     },
   );
+  it("watches the server-capped first nine of twelve till jobs", () => {
+    const till = familyRows("test-till", 12, true, 100);
+    till.forEach((row, at) => {
+      if (at < 9)
+        Object.assign(row, {
+          status: "in_progress",
+          runner_id: 9 + at,
+          labels: ["self-hosted", `dt-42-1234-1-test-till-${at + 1}`],
+        });
+      else row.labels = ["ubuntu-latest"];
+    });
+    const row = watchFamilies(routingContext("till")).find(({ id }) => id === "test-till");
+    const result = runWatch(
+      { polls: [pages(till)] },
+      { ...familyEnvironment(row), SERVER_JOBS: '{"test-till":9}' },
+    );
+    expect(result.status, result.output).toBe(0);
+    expect(result.output).not.toContain("missing or foreign");
+    expect(recoveryDispatches(result)).toEqual([]);
+  });
   it("watches the server prefix of a mixed batch and allows a hosted-only family", () => {
     const server = inventory((rows) => {
       Object.assign(rows[0], { status: "in_progress", runner_id: 9 });
@@ -4736,7 +4780,7 @@ describe("the sharded jobs", () => {
       "@waitron/provisioning": 6,
       "@waitron/server": 24,
       "@waitron/venue-service": 4,
-      "@waitron/till": 9,
+      "@waitron/till": 12,
     });
   });
 
