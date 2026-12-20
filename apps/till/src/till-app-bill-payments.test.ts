@@ -7917,6 +7917,35 @@ describe("till-app: a bill payment on the card reader", () => {
     expect(sent()).toHaveLength(1);
   });
 
+  it("counts the original pending card only when offered and keeps Check again", async () => {
+    const { el, held } = await lateContribution();
+    const row = '[data-payment="pay-1"] ';
+    const count = row + "[data-count-paid]";
+    expect(inDialog(el, count)).toBeNull();
+    const reply = (payment: BillPaymentView) => ({
+      ...held,
+      payment,
+      balance: { ...held.balance, payments: [payment] },
+    });
+    const check = vi
+      .fn()
+      .mockResolvedValueOnce(reply({ ...held.payment, canChoose: true }))
+      .mockResolvedValueOnce(reply({ ...held.payment, readerChoice: "count-paid" }));
+    api.checkBillReaderPayment = check;
+    await press(el, row + "[data-check-pending]");
+    expect(text(inDialog(el, count))).toContain("Count as paid");
+    await press(el, count);
+    expect(check).toHaveBeenLastCalledWith(
+      "wo-4",
+      held.payment.submissionId,
+      expect.objectContaining({ choice: "count-paid" }),
+    );
+    expect(inDialog(el, count)).toBeNull();
+    expect(inDialog(el, row + "[data-check-pending]")).not.toBeNull();
+    expect(text(inDialog(el, "[data-payment]"))).toContain("Pending: no answer yet");
+    expect(sent()).toHaveLength(1);
+  });
+
   it("shows the last check and a decision made on another till without charging again", async () => {
     const { el, held } = await lateContribution();
     const row = () => text(inDialog(el, '[data-payment="pay-1"]'));

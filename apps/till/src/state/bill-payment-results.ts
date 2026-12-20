@@ -300,9 +300,13 @@ export class BillPaymentResults {
       await this.#afterItemsCheck(reread.dialogId, reread.billId, balance, notCharged);
   }
 
-  async checkPending({ id, billId }: BillPaying, submissionId: string) {
+  async checkPending(
+    { id, billId }: BillPaying,
+    submissionId: string,
+    choice?: BillPaymentView["readerChoice"],
+  ) {
     const sentAt = this.nextTick();
-    const result = await this.#checkReader(billId, submissionId);
+    const result = await this.#checkReader(billId, submissionId, choice);
     const open = this.app.billPayingNow(id);
     if (
       !open ||
@@ -339,13 +343,14 @@ export class BillPaymentResults {
   async #checkReader(
     billId: string,
     submissionId: string,
+    choice?: BillPaymentView["readerChoice"],
   ): Promise<BillPaymentResult | PayRefusal> {
     const limit = limited(TABLE_REQUEST_LIMIT_MS);
     try {
       return (
         (await this.app
           .api()
-          .checkBillReaderPayment(billId, submissionId, { signal: limit.signal })) ?? {
+          .checkBillReaderPayment(billId, submissionId, { signal: limit.signal, choice })) ?? {
           code: "network",
         }
       );

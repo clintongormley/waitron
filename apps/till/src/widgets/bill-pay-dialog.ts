@@ -119,6 +119,7 @@ export class TillBillPayDialog extends LitElement {
   static override styles = [...billPayDialogStyleSheets, amountPayStyles, otherCardPayStyles];
 
   @property({ attribute: false }) panelInset = 0;
+  @property({ attribute: false }) countPending?: (id: string) => Promise<void>;
   @property({ attribute: false }) checkPending?: (submissionId: string) => Promise<void>;
   @property({ attribute: false }) balance: BillBalance | null = null;
   @property({ attribute: false }) checkTimeOffered = false;
@@ -845,7 +846,6 @@ export class TillBillPayDialog extends LitElement {
     this.nextOffered = false;
   }
 
-  /** Clears the count the run lowered, if the form still holds it. */
   #dropLoweredCount(): boolean {
     const left = this.#sharesLeft();
     if (left === 0 || this.people !== String(left)) return false;
@@ -991,7 +991,6 @@ export class TillBillPayDialog extends LitElement {
   }
 
   get #tipByCard(): boolean {
-    // The box refuses a hand-keyed card from a device whose profile does not take one.
     return this.tipsEnabled && (this.#charge.readerCard || this.takesManualCard);
   }
 
@@ -1172,6 +1171,7 @@ export class TillBillPayDialog extends LitElement {
         ...paid,
         payment: part,
         checkPending: this.checkPending,
+        countPending: this.countPending,
         printer: this.#receiptPrinterForTaken,
         invoice: this.#invoiceForTaken,
         reader: this.handheld ? taken?.reader : undefined,

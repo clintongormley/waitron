@@ -114,6 +114,7 @@ export class TillPayViews {
         .refusal=${open.refusal}
         .taken=${open.taken}
         .partyBills=${this.options.bill.partyBills}
+        .countPending=${(id: string) => results.checkPending(open, id, "count-paid")}
         .checkPending=${(submissionId: string) => results.checkPending(open, submissionId)}
         .guestBill=${this.options.guestBill(open, bill, guestFacts)}
         .guestFacts=${guestFacts}

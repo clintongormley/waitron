@@ -214,6 +214,7 @@ export const galicianPay = {
   "bill_pay.state_declined": "Rexeitado",
   "bill_pay.state_failed": "Fallou",
   "bill_pay.last_checked": "Última comprobación: {time}.",
+  "bill_pay.count_paid": "Dar por pagado",
   "bill_pay.counted_pending": "Pendente: aínda sen resposta",
   "bill_pay.state_pending": "Aínda sen resposta",
   "bill_pay.state_received": "Recibido",

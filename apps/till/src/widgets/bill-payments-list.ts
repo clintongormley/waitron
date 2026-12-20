@@ -19,6 +19,7 @@ export interface PaymentsListHost {
   readonly busy: boolean;
   readonly showHeading: boolean;
   readonly refunded: TillBillPayDialog["refunded"];
+  readonly countPending?: (id: string) => Promise<void>;
   readonly checkPending?: (submissionId: string) => Promise<void>;
   emit(type: string, detail: unknown): void;
 }
@@ -157,7 +158,7 @@ export function separateRow(pay: TillBillPayDialog) {
 }
 
 export function pendingRows(
-  host: Pick<PaymentsListHost, "balance" | "checkPending" | "busy">,
+  host: Pick<PaymentsListHost, "balance" | "countPending" | "checkPending" | "busy">,
   checkedElsewhere?: string,
   timeout?: Pick<BillPaymentView, "submissionId" | "applied" | "tip">,
 ) {
@@ -228,7 +229,8 @@ export function paymentsList(host: PaymentsListHost): TemplateResult | typeof no
 }
 
 function paymentRow(
-  host: Pick<PaymentsListHost, "checkPending" | "busy"> & Partial<Pick<PaymentsListHost, "emit">>,
+  host: Pick<PaymentsListHost, "countPending" | "checkPending" | "busy"> &
+    Partial<Pick<PaymentsListHost, "emit">>,
   payment: BillPaymentView,
   n: number,
   status: BillBalance["status"],
@@ -325,6 +327,16 @@ function paymentRow(
     ${
       payment.state === "pending" && payment.entry === "reader" && host.checkPending
         ? pendingCheck(() => host.checkPending!(payment.submissionId), host.busy)
+        : nothing
+    }
+    ${
+      payment.canChoose && host.countPending
+        ? pendingCheck(
+            () => host.countPending!(payment.submissionId),
+            host.busy,
+            undefined,
+            "count-paid",
+          )
         : nothing
     }
     ${

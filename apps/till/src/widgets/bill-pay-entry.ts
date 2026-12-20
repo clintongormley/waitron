@@ -435,6 +435,7 @@ export class BillPayEntry {
   payments(): TemplateResult | typeof nothing {
     return paymentsList({
       checkPending: this.pay.checkPending,
+      countPending: this.pay.countPending,
       balance: this.pay.balance,
       showHeading: !this.pay.paymentsOnly,
       refunded: this.pay.paymentsOnly ? this.pay.refunded : null,
