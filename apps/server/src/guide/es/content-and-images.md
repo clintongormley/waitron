@@ -56,8 +56,7 @@ productos, variantes, opciones, extras, cartas, menús, secciones, carpetas incl
 orden de platos, fotos y motivos de cancelación y descuento. Los recuentos y **Traducir todo**
 no incluyen las variantes regionales.
 
-Para conservar el borrador, abre en una pestaña nueva el enlace de la foto, la unidad,
-el orden de plato o el motivo de cancelación o descuento.
+Para conservar el borrador, abre el enlace del elemento en una pestaña nueva.
 
 Si **Traducciones** pierde la conexión con el servidor, pulsa **Reintentar** para volver a cargar los ajustes de idiomas, los recuentos y las sugerencias afectados.
 
