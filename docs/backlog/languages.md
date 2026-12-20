@@ -29,7 +29,7 @@ their full text.
   The till’s catalogue check requires Galician for new wording.
 
 - **Help (A2132).** Devices, Card readers, Modules, Email, Appearance, Content and images, and Modifiers are staged in Catalan and Valencian for local preview.
-  AEAT certificate, Fiscal filing, Invoices, Sales, Purchases and About Waitron are staged in both languages. Before release, check the certificate and filing controls against Setup and Dashboard and the Departments and zones name in Invoices, after lane K's PR 11.
+  AEAT certificate, Fiscal filing, Invoices, Sales, Purchases and About Waitron are staged in both languages. Before release, check the certificate and filing controls against Setup and Dashboard and the Departments and zones name in Invoices, after A2136's PR 11 (lane J).
   Data protection is staged in Catalan and Valencian (A2150). Before release check Departments and zones and the Receipts tab against the final Dashboard labels.
   Table service is staged in Catalan (A2150). Before release, check the floor plan editor and department settings against the Dashboard, and PIN, collection name and Switch against the till.
   Before release, recheck Card readers and Modules against the provider, module and booking controls and Email against Setup.
@@ -37,6 +37,7 @@ their full text.
   Products is staged in Catalan and Valencian. Before release, check the Products list's allergen states (Not reviewed, None, Declared) and the till's Add to order, which have no staged wording in either, and the till's Add allergies, which has no staged Valencian.
   Users (the Staff page) is staged in Catalan and Valencian.
   Opening hours, Time zone and Point of Sale notices are staged in Catalan and Valencian. Before release, check Confirm time zone, Reload and Check status against the time zone screen, the till's Send to Waitron Cloud and Download report against the till's problem report, and Set aside against Fiscal filing.
+  Table service is staged in Valencian. Before release, check its floor-plan, zone and Departments and zones labels, including Pay before sending, Quiet table, No order yet and the department's eat-here or take-away choices, against A2136's PR 11 (lane J), and the till's Device profile, Switch, Set someone's PIN and Name for collection, which have no staged wording.
   In Content and images, recheck «Pas del menú» in Translations against «Ordre dels plats» in navigation and «ordre de plat» on Courses.
   The English and Spanish Modifiers guides use a different unit label from the Dashboard. Match the weight or volume setting in the Dashboard.
 - **C125 release checks for staff languages.** Once `SUPPORTED_LOCALE_CODES` includes the language, check that
