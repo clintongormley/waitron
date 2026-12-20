@@ -151,8 +151,9 @@ jobs:
           grep -q "fake bluez ready" "$RUNNER_TEMP/fake-bluez.log" || { cat "$RUNNER_TEMP/fake-bluez.log"; exit 1; }
 
       # Report conflicts here before Compose waits up to 300 seconds for health.
-      # Where the runner occupies 127.0.0.2:443, loopback also omits LAN addresses
-      # from setup and disables the local name announcement.
+      # If the runner occupies 127.0.0.2:443, bind the app to 127.0.0.1. Those runs skip
+      # the shipped wildcard binds, LAN addresses in setup and local name discovery.
+      # The print agent still needs 9110 free on every address.
       - name: Refuse to smoke against something already listening
         run: |
           set -euo pipefail
