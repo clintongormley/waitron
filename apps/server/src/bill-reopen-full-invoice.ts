@@ -3,12 +3,13 @@ import { canRestateCorrection, type RestatementRequest } from "@waitron/core";
 import {
   billReopenings,
   readLiveSeriesIdTx,
-  saleLineDishes,
+  sales,
   workingOrderLines,
   workingOrders,
   type Transaction,
 } from "@waitron/db";
 import { seriesId as brandSeriesId, saleId as brandSaleId, type SeriesId } from "@waitron/shared";
+import { dishLinesOfRows } from "./copied-row-dishes.js";
 import { invoicedCustomer } from "./split-after-print.js";
 
 /**
@@ -36,8 +37,8 @@ export async function fullInvoiceCorrectionFields(
   return { fullInvoice: true, seriesId, reason: other ? "other" : "article_80" };
 }
 
-/** Whether every line of `request` takes from a row whose dish lines are all on bills other than
- * `billId` now. */
+/** Whether every line of `request` takes from a row whose dish lines (`dishLinesOfRows`) are all on
+ * bills other than `billId` now. */
 async function onlyMovedOff(
   tx: Transaction,
   billId: string,
@@ -45,15 +46,18 @@ async function onlyMovedOff(
 ): Promise<boolean> {
   const named = request.lines.map((line) => line.correctsLineId ?? null);
   if (named.length === 0 || named.includes(null)) return false;
-  const links = await tx
-    .select({ row: saleLineDishes.saleLineId, billId: workingOrderLines.workingOrderId })
-    .from(saleLineDishes)
-    .innerJoin(workingOrderLines, eq(workingOrderLines.id, saleLineDishes.dishLineId))
-    .where(inArray(saleLineDishes.saleLineId, named as string[]));
-  return named.every(
-    (row) =>
-      links.some((link) => link.row === row) &&
-      links.every((link) => link.row !== row || link.billId !== billId),
+  const [own] = await tx
+    .select({ id: sales.id })
+    .from(sales)
+    .where(eq(sales.workingOrderId, billId));
+  const dishesOf = await dishLinesOfRows(tx, brandSaleId(own!.id), named as string[]);
+  const onBill = await tx
+    .select({ id: workingOrderLines.id, billId: workingOrderLines.workingOrderId })
+    .from(workingOrderLines)
+    .where(inArray(workingOrderLines.id, [...dishesOf.values()].flat()));
+  const billOf = new Map(onBill.map((line) => [line.id, line.billId]));
+  return [...dishesOf.values()].every(
+    (dishes) => dishes.length > 0 && dishes.every((dish) => billOf.get(dish) !== billId),
   );
 }
 

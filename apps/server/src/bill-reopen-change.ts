@@ -7,14 +7,7 @@ import {
   storedLineFacts,
   type RecordSaleLine,
 } from "@waitron/core";
-import {
-  billReopenings,
-  correctivesOf,
-  saleLineDishes,
-  saleLines,
-  sales,
-  type Transaction,
-} from "@waitron/db";
+import { billReopenings, correctivesOf, saleLines, sales, type Transaction } from "@waitron/db";
 import type { FiscalBackend, TrustedClock, VatBreakdownLine } from "@waitron/fiscal";
 import { baseFromGross } from "@waitron/menu";
 import {
@@ -36,6 +29,7 @@ import {
 import type { TradingContext } from "./trading-context.js";
 import { givenBackSql } from "./closed-bill-money.js";
 import { lowerAdded, productKey, unusable } from "./added-rows.js";
+import { dishLinesOfRows } from "./copied-row-dishes.js";
 import { withReceiptListPrices } from "./receipt-lines.js";
 import { withWriteUndone } from "./undone-write.js";
 import { priceForIssuance, type PricedInvoice } from "./working-order-invoice.js";
@@ -119,8 +113,8 @@ interface Draft {
  * are taken off and charged again as priced. The invoice's advances are left as they are.
  *
  * Throws a plain `Error` for a bill not reopened. Refuses `sale.correction_unsupported` for one
- * whose invoice is no longer its own sale, whose rows carry no dish links: an `AppError`, so a
- * settle close it stops keeps the money just moved. Refuses `sale.correction_history_unusable` when
+ * whose invoice is not the one corrections of its own sale are filed against
+ * (`correctionTargetFor`): an `AppError`, so a settle close it stops keeps the money just moved. Refuses `sale.correction_history_unusable` when
  * a correction took money off naming no row, named a row that is none of the bill's, or took off an
  * added row what `lowerAdded` refuses, and `bill.dish_holds_goodwill` when a row would be charged
  * less than give-backs took off it.
@@ -211,8 +205,8 @@ export async function refuseGoodwillGivenAway(
 }
 
 /** The invoice the bill's open reopening started from: the version it names, or the one that
- * version corrects; and the bill's own sale, which is that invoice, or a full invoice Change
- * customer moved to it. */
+ * version corrects; and the bill's own sale, whose corrections are filed against that invoice: the
+ * sale itself, its replacement, or the full invoice the sale was reissued as (`sale_reissues`). */
 async function invoiceReopened(
   tx: Transaction,
   billId: string,
@@ -236,8 +230,11 @@ async function invoiceReopened(
     .from(sales)
     .where(eq(sales.workingOrderId, billId));
   const ownId = brandSaleId(own!.id);
-  const moved = own!.customer !== null && (await correctionTargetFor(tx, ownId)) === invoiceId;
-  if ((ownId !== invoiceId && !moved) || (await correctionTargetFor(tx, invoiceId)) !== invoiceId)
+  if (
+    own!.customer === null ||
+    (await correctionTargetFor(tx, ownId)) !== invoiceId ||
+    (await correctionTargetFor(tx, invoiceId)) !== invoiceId
+  )
     throw new AppError("sale.correction_unsupported", { saleId: invoiceId });
   return { invoiceId, ownId };
 }
@@ -251,10 +248,8 @@ async function readClosed(tx: Transaction, invoiceId: SaleId, ownId: SaleId) {
     .select({ total: sales.total, vatBreakdown: sales.vatBreakdown })
     .from(sales)
     .where(eq(sales.id, invoiceId));
-  // The invoice is the bill's own sale or the one Change customer moved it to (`invoiceReopened`),
-  // never a replacement. A give-back leaves
-  // the bill charging its dishes in full, whether or not it named them, so it is not a change to
-  // charge back: the guest keeps it.
+  // A give-back leaves the bill charging its dishes in full, whether or not it named them, so it is
+  // not a change to charge back: the guest keeps it.
   const corrections = await tx
     .select({
       id: sales.id,
@@ -276,19 +271,11 @@ async function readClosed(tx: Transaction, invoiceId: SaleId, ownId: SaleId) {
     .where(inArray(sales.id, saleIds))
     // As this box wrote them: a line taking an added dish off follows the one that added it.
     .orderBy(sql`${sales}.rowid`, asc(saleLines.lineNo));
-  const dishLines = new Map<string, string[]>();
-  const links = await tx
-    .select({ row: saleLineDishes.saleLineId, dish: saleLineDishes.dishLineId })
-    .from(saleLineDishes)
-    .where(
-      inArray(
-        saleLineDishes.saleLineId,
-        sql`(select value from json_each(${JSON.stringify(rows.map(({ line }) => line.id))}))`,
-      ),
-    );
-  for (const { row, dish } of links) dishLines.set(row, [...(dishLines.get(row) ?? []), dish]);
-  // A moved invoice's rows link no dish: each takes the dishes of the own sale's row of its number.
-  if (ownId !== invoiceId) await pairByLineNo(tx, ownId, invoiceId, rows, dishLines);
+  const dishLines = await dishLinesOfRows(
+    tx,
+    ownId,
+    rows.map(({ line }) => line.id),
+  );
 
   const bySale = groupBy(rows, ({ line }) => line.saleId);
   const receipt = new Map<string, ChargedRow>();
@@ -337,28 +324,6 @@ async function readClosed(tx: Transaction, invoiceId: SaleId, ownId: SaleId) {
     receipt: [...receipt.values()].filter(({ row }) => row.advanceRole === null),
     added: [...added.values()],
   };
-}
-
-/** Sets on each of `rows` that is `invoiceId`'s own the dish lines `ownId`'s row of the same line
- * number links. */
-async function pairByLineNo(
-  tx: Transaction,
-  ownId: SaleId,
-  invoiceId: SaleId,
-  rows: { line: StoredLine }[],
-  dishLines: Map<string, string[]>,
-): Promise<void> {
-  const owned = await tx
-    .select({ lineNo: saleLines.lineNo, dish: saleLineDishes.dishLineId })
-    .from(saleLineDishes)
-    .innerJoin(saleLines, eq(saleLines.id, saleLineDishes.saleLineId))
-    .where(eq(saleLines.saleId, ownId));
-  for (const { line } of rows)
-    if (line.saleId === invoiceId)
-      dishLines.set(
-        line.id,
-        owned.filter(({ lineNo }) => lineNo === line.lineNo).map(({ dish }) => dish),
-      );
 }
 
 /** One row's own figures. */

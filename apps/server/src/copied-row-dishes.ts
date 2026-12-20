@@ -1,0 +1,115 @@
+import { and, eq, inArray } from "drizzle-orm";
+import { saleLineDishes, saleLines, saleReissues, sales, type Transaction } from "@waitron/db";
+import type { SaleId } from "@waitron/shared";
+
+/**
+ * The dish lines each of `rowIds` charges, by row id. A row of the bill's own sale `ownId`, or one a
+ * correction added, links its own (`sale_line_dishes`). A row copied from another document takes
+ * the dishes of the row it was copied from: a replacement's row the replaced invoice's row of its
+ * number; a row of a full invoice Change customer made the row its credit's line of that number
+ * names.
+ */
+export async function dishLinesOfRows(
+  tx: Transaction,
+  ownId: SaleId,
+  rowIds: readonly string[],
+): Promise<Map<string, string[]>> {
+  if (rowIds.length === 0) return new Map();
+  const rows = await tx
+    .select({ id: saleLines.id, saleId: saleLines.saleId, lineNo: saleLines.lineNo })
+    .from(saleLines)
+    .where(inArray(saleLines.id, [...rowIds]));
+  const sourceOf = new Map<string, string>();
+  for (const [saleId, own] of groupBy(rows, (row) => row.saleId)) {
+    const sources = await sourcesOf(
+      tx,
+      ownId,
+      saleId,
+      own.map(({ lineNo }) => lineNo),
+    );
+    for (const row of own) sourceOf.set(row.id, sources.get(row.lineNo) ?? row.id);
+  }
+  const links = await tx
+    .select({ row: saleLineDishes.saleLineId, dish: saleLineDishes.dishLineId })
+    .from(saleLineDishes)
+    .where(inArray(saleLineDishes.saleLineId, [...new Set(sourceOf.values())]));
+  return new Map(
+    rows.map(({ id }) => [
+      id,
+      links.filter(({ row }) => row === sourceOf.get(id)).map(({ dish }) => dish),
+    ]),
+  );
+}
+
+/** By line number, the row each of `saleId`'s rows `lineNos` was copied from, as
+ * {@link dishLinesOfRows} follows them; a row copied from nothing it knows is its own source. */
+async function sourcesOf(
+  tx: Transaction,
+  ownId: SaleId,
+  saleId: string,
+  lineNos: readonly number[],
+): Promise<Map<number, string>> {
+  const [sale] = await tx
+    .select({ correctsSaleId: sales.correctsSaleId, replaces: sales.replacesOriginal })
+    .from(sales)
+    .where(eq(sales.id, saleId));
+  if (sale?.replaces === true) return sourcesOf(tx, ownId, sale.correctsSaleId!, lineNos);
+  const [link] =
+    saleId === ownId || sale?.correctsSaleId !== null
+      ? []
+      : await tx
+          .select({
+            originalId: saleReissues.originalSaleId,
+            creditId: saleReissues.creditSaleId,
+            customer: sales.counterpartyTaxId,
+          })
+          .from(saleReissues)
+          .innerJoin(sales, eq(sales.id, saleReissues.originalSaleId))
+          .where(eq(saleReissues.invoiceSaleId, saleId));
+  if (link !== undefined && link.customer !== null) {
+    // Change customer's credit names, line by line, the rows the new invoice repeats.
+    const named = await tx
+      .select({ lineNo: saleLines.lineNo, row: saleLines.correctsLineId })
+      .from(saleLines)
+      .where(and(eq(saleLines.saleId, link.creditId), inArray(saleLines.lineNo, [...lineNos])));
+    const rows = await tx
+      .select({ id: saleLines.id, saleId: saleLines.saleId, lineNo: saleLines.lineNo })
+      .from(saleLines)
+      .where(
+        inArray(
+          saleLines.id,
+          named.flatMap(({ row }) => (row === null ? [] : [row])),
+        ),
+      );
+    const sourceOf = new Map<string, string>();
+    for (const [from, copied] of groupBy(rows, (row) => row.saleId)) {
+      const sources = await sourcesOf(
+        tx,
+        ownId,
+        from,
+        copied.map((row) => row.lineNo),
+      );
+      for (const row of copied) sourceOf.set(row.id, sources.get(row.lineNo)!);
+    }
+    return new Map(named.map(({ lineNo, row }) => [lineNo, sourceOf.get(row!)!]));
+  }
+  return rowsNumbered(tx, saleId, lineNos);
+}
+
+async function rowsNumbered(
+  tx: Transaction,
+  saleId: string,
+  lineNos: readonly number[],
+): Promise<Map<number, string>> {
+  const rows = await tx
+    .select({ id: saleLines.id, lineNo: saleLines.lineNo })
+    .from(saleLines)
+    .where(and(eq(saleLines.saleId, saleId), inArray(saleLines.lineNo, [...lineNos])));
+  return new Map(rows.map(({ id, lineNo }) => [lineNo, id]));
+}
+
+function groupBy<T>(items: readonly T[], keyOf: (item: T) => string): Map<string, T[]> {
+  const groups = new Map<string, T[]>();
+  for (const item of items) groups.set(keyOf(item), [...(groups.get(keyOf(item)) ?? []), item]);
+  return groups;
+}
