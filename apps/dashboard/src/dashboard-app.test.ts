@@ -1135,25 +1135,21 @@ describe("dashboard-app", () => {
 
   it.each([false, true])("checks captured email deep links with person.admin %s", async (admin) => {
     history.replaceState(null, "", "/email/message/older");
-    const read = vi
-      .fn()
-      .mockResolvedValue({
-        id: "older",
-        subject: "Older",
-        from: { name: "", address: "from@example.test" },
-        to: [],
-        text: "Earlier body",
-      });
+    const read = vi.fn().mockResolvedValue({
+      id: "older",
+      subject: "Older",
+      from: { name: "", address: "from@example.test" },
+      to: [],
+      text: "Earlier body",
+    });
     const { el } = await mountWidget<DashboardApp>("dashboard-app", {
       api: stubApi({
-        getMe: vi
-          .fn()
-          .mockResolvedValue({
-            ...meResponse,
-            roleIds: [admin ? "admin" : "manager"],
-            permissions: admin ? ["person.manage", "person.admin"] : ["person.manage"],
-            modules: [],
-          }),
+        getMe: vi.fn().mockResolvedValue({
+          ...meResponse,
+          roleIds: [admin ? "admin" : "manager"],
+          permissions: admin ? ["person.manage", "person.admin"] : ["person.manage"],
+          modules: [],
+        }),
         getEmailInbox: vi.fn().mockResolvedValue({ mode: "local_capture", count: 0, messages: [] }),
         getEmailFailures: vi.fn().mockResolvedValue(null),
         getTestEmail: read,
