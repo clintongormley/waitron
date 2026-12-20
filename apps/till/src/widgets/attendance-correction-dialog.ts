@@ -18,6 +18,15 @@ export class AttendanceCorrectionDialog extends SharedCorrectionDialog {
     super.connectedCallback();
   }
 
+  /** Taken off its page while open, the window would leave focus on the page body; closed first,
+   * it hands focus back to what opened it, as Cancel does. */
+  async closeWindow(): Promise<void> {
+    if (!this.open) return;
+    this.open = false;
+    await this.updateComplete;
+    await this.renderRoot.querySelector("wt-dialog")?.updateComplete;
+  }
+
   protected override dialogTracking(): unknown {
     return trackDialog();
   }

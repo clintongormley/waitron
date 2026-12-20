@@ -487,6 +487,7 @@ it("spins Save alone while a manager's change is sent, and offers Try again only
   await expect.poll(state).toEqual([true, false, false]);
   fail(new TypeError("Failed to fetch"));
   await expect.poll(state).toEqual([false, true, true]);
+  expect(root.querySelector("[data-retry-read]")).toBeNull();
   await userEvent.click(retry()!);
   await expect.poll(state).toEqual([true, false, false]);
   expect(f.sendAttendanceManagerCommand).toHaveBeenCalledTimes(2);
