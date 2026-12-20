@@ -239,7 +239,8 @@ export function floorMenu(
         ? html`${drawerItem(context, "cash")}${drawerItem(context, "close")}${shell.floatReader.take()}`
         : nothing,
       transfer: floorTransferRow(shell, () => emit("open-transfers")),
-      settings: html`${theme}${pressBuzzSwitch(shell)}${equipment}${profile}${floor === undefined ? nothing : zones}`,
+      counters: shell.orderStart?.counters,
+      settings: html`${shell.orderStart?.settings}${theme}${pressBuzzSwitch(shell)}${equipment}${profile}${floor === undefined ? nothing : zones}`,
       information: html`${reportOption(context)}${aboutOption()}`,
       dashboardHref: shell.dashboardHref,
       help: helpSwitch(),

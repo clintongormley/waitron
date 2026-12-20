@@ -1626,6 +1626,12 @@ zone you want, choose the one that **Opens first**, and tap **Save**. Your choic
 over the profile's starting zone. With neither set, you open on **Tables** if there are table zones,
 or on the first **Counter** if there are only counter zones.
 
+If you take one counter order after another, open **More** → **This device** and choose **Menu**
+under **Starts on**. With several counters, choose **Counter for named orders** and pick the one
+you use. With one counter, the till uses it automatically. You get a fresh menu when you sign in
+and after you send or finish taking payment for a counter order. Choose **Tables** to see the
+counter list after each order instead.
+
 Choose a counter by name in the zone chooser on Tables. You can also save a counter as the zone that
 **Opens first**. Under **Ready to hand over**, tap **Handed over** when a guest collects a paid order.
 To pay and hand over an unpaid order in one step, tap **Pay** and take the full payment. Tap an

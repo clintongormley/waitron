@@ -824,6 +824,10 @@ focus when an update began, and, once the new button with the same attribute nam
 in the screen's own shadow tree holds focus, it focuses that new button. Focus on the screen's
 slotted content, or elsewhere on the page, counts as nothing held.
 
+In the till’s More menu, set `FloorMenuLayer.parent` when Back should open another step.
+For example, the counter list returns to **This device**. Mark the current choice with
+`selected`, including **Ask each time** when you have no saved counter.
+
 `wt-choice-tile` exposes its own pressed state and native click, so a group can allow one choice or
 several without changing the tile. For a plain tile with the tick at the end, `centered` keeps the
 label in the middle and reserves equal space on both sides. Whole words count towards the tile's

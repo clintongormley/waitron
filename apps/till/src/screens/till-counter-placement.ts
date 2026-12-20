@@ -132,6 +132,7 @@ export interface CounterPlacementOptions {
   backToDestination?(): void;
   removeMarked(listed: readonly OrderLine[]): void;
   counterZone(): string;
+  afterFirstSend(): boolean;
   openDeadEnds: Parameters<typeof askCounterDeadEnds>[3]["open"];
   holdUnreadCustomLine(id: string, session: number, visit: number): void;
   readCustomLineIds(id: string, session: number): Promise<boolean>;
@@ -419,13 +420,10 @@ export class TillCounterPlacement {
       if (forMove || code !== "working_order.not_open") throw error;
       return true;
     }
-    // A new dish, a portion sent above one (it rises by copies), a repriced line's added units (they
-    // go on a line of their own) or a row of portions can leave stored dishes the basket's rows do
-    // not name.
+    // New dishes, portions and repriced units can leave stored dishes without a basket row.
     const counterLines = options.counterLines();
     const listed = counterLines?.orderId === id ? counterLines.lines : [];
-    // The server adds a raise of a dish the kitchen has, or of one with an extra it has, as a new
-    // line.
+    // Raising a dish or extra already in the kitchen adds a separate line.
     const risesInPlace = (lineId: string) =>
       listed.some(
         (line) =>
@@ -719,6 +717,10 @@ export class TillCounterPlacement {
       if (!current()) return;
       this.#releasePlaceEditLock();
       this.#unconfirmedPlace = undefined;
+      if (!round && options.afterFirstSend()) {
+        void options.refreshListsAfterWrite(session, [["waiting", "refresh.waiting_after_place"]]);
+        return;
+      }
       options.setSavedCounterFlow("ticket_then_pay");
       options.setStage("collect");
       options.navigation.openCounterCollect(id);
@@ -730,8 +732,6 @@ export class TillCounterPlacement {
         if (read !== undefined) basketVisit = options.store.loadGeneration;
       }
     } catch (error) {
-      // `place.refused`, not `sale.refused`: placing takes no tender, so its message says nothing
-      // about refunds.
       if (!current()) return;
       if (reachedPlace) {
         if (isNetworkFailure(error))

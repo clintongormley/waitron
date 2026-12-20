@@ -1,3 +1,5 @@
+import { floorViewChoices, type FloorViewChoices } from "../state/floor-view-memory.js";
+import * as tillStorage from "../state/local-storage.js";
 import type { LeaveController, WtDialog } from "@waitron/ui";
 import { firstReadNotice } from "@waitron/ui/src/first-read-notice.js";
 import { readStateCopy } from "@waitron/ui/src/i18n/read-state-strings.js";
@@ -60,7 +62,7 @@ export function emptyZones(
   </section>`;
 }
 
-export function deviceSettingsDialog(
+function deviceSettingsDialog(
   close: () => void,
   openEquipment: () => void,
   openZones: () => void,
@@ -124,6 +126,7 @@ interface DeviceSettingsCallbacks {
   retrySignIn(): Promise<void>;
 
   api(): TillApi;
+  origin(): string;
   deviceId(): string | undefined;
   operatorName(): string;
   operatorSession(): number;
@@ -143,6 +146,111 @@ interface DeviceSettingsCallbacks {
 }
 
 export class DeviceSettings {
+  #floorViewMemory?: { origin: string; deviceId: string; choices: FloorViewChoices };
+  /** The same object while the origin and device stay, so a redraw does not reset the Floor's view. */
+  floorViewChoices(): FloorViewChoices | undefined {
+    const deviceId = this.callbacks.deviceId();
+    if (deviceId === undefined) return undefined;
+    const origin = this.callbacks.origin();
+    const kept = this.#floorViewMemory;
+    if (kept?.origin === origin && kept.deviceId === deviceId) return kept.choices;
+    const choices = floorViewChoices(tillStorage.localStorageOrNull(), { origin, deviceId });
+    this.#floorViewMemory = { origin, deviceId, choices };
+    return choices;
+  }
+
+  dialog(openEquipment: () => void) {
+    return deviceSettingsDialog(this.callbacks.closeSettings, openEquipment, () =>
+      this.openZones(),
+    );
+  }
+
+  #orderKey() {
+    return `waitron.orderStart.${JSON.stringify([this.callbacks.origin(), this.callbacks.deviceId()])}`;
+  }
+
+  orderStart() {
+    const ids = this.callbacks.deviceNavigation()?.counterZoneIds ?? [];
+    const key = this.#orderKey();
+    let start: "floor" | "menu" | undefined;
+    let savedCounter: string | undefined;
+    if (ids.length && this.callbacks.deviceId()) {
+      try {
+        const saved = JSON.parse(tillStorage.readSetting(key) ?? "{}");
+        if (saved?.start === "menu" || saved?.start === "floor") start = saved.start;
+        if (ids.includes(saved?.counter)) savedCounter = saved.counter;
+      } catch {
+        // A till without browser storage still opens its profile's starting zone.
+      }
+    }
+    return { start, counter: ids.length === 1 ? ids[0] : savedCounter, savedCounter };
+  }
+
+  orderChoices(counters: readonly { id: string; name: string }[]) {
+    if (!counters.length || !this.callbacks.deviceId()) return undefined;
+    const { start, savedCounter } = this.orderStart();
+    const save = (next: { start: typeof start; counter: string | undefined }) => {
+      try {
+        localStorage.setItem(this.#orderKey(), JSON.stringify(next));
+      } catch {
+        this.callbacks.showZoneNotice(t("device_zones.write_failed"));
+      }
+      this.host.requestUpdate();
+    };
+    const show = (event: Event, key: string) =>
+      (event.currentTarget as HTMLElement).closest("till-floor-menu-layers")!.openLayer(key);
+    return {
+      counters:
+        counters.length < 2
+          ? undefined
+          : html`<div data-counter-tiles>
+              ${[{ id: "", name: t("device_zones.ask") }, ...counters].map(
+                ({ id, name }) =>
+                  html`<wt-choice-tile
+                    data-counter-choice=${id}
+                    .label=${name}
+                    .selected=${id === (savedCounter ?? "")}
+                    data-keep-open
+                    @click=${(event: Event) => {
+                      save({ start, counter: id || undefined });
+                      void show(event, "phone");
+                    }}
+                  ></wt-choice-tile>`,
+              )}
+            </div>`,
+      settings: html`<span data-sheet-heading>${t("device_zones.starts")}</span>
+        <div data-start-tiles>
+          ${(["floor", "menu"] as const).map(
+            (choice) =>
+              html`<wt-choice-tile
+                data-start=${choice}
+                .selected=${start === choice}
+                .label=${choice === "menu" ? t("table.view_menu") : t("device_zones.floor")}
+                data-keep-open
+                @click=${() => {
+                  save({ start: choice, counter: savedCounter });
+                }}
+              ></wt-choice-tile>`,
+          )}
+        </div>
+        ${
+          counters.length < 2
+            ? nothing
+            : html`
+                <span data-sheet-heading>${t("device_zones.named_counter")}</span>
+                <wt-menu-row
+                  action
+                  chevron
+                  data-default-counter
+                  .label=${counters.find((c) => c.id === savedCounter)?.name ?? t("device_zones.ask")}
+                  data-keep-open
+                  @click=${(event: Event) => void show(event, "counter")}
+                ></wt-menu-row>
+              `
+        }`,
+    };
+  }
+
   #deviceZonesOpen = false;
   #deviceZonesReading = false;
   #deviceZonesSaving = false;

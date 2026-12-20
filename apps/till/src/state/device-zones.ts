@@ -85,8 +85,8 @@ export function canOpenBasket(
   resume: boolean,
 ) {
   if (resume && navigation?.floorZoneIds.includes(zoneId)) return true;
-  if (order === "new") return newOrderZone(navigation) === zoneId;
   if (navigation?.counterZoneIds.includes(zoneId)) return true;
+  if (order === "new") return newOrderZone(navigation) === zoneId;
   return (
     order instanceof CustomEvent &&
     roomParks(navigation, held, basket).some(

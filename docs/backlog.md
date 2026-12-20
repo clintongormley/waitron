@@ -484,7 +484,9 @@ _Formerly the kitchen entries in the opening part of the old Track A (before A1)
   orders. All zones and Counter list the latest parks first with the staff name and elapsed time.
   Counter baskets now park on leaving for the floor or signing out. You can see the order number
   in the Parked list. At a counter you can pay now
-  or send the order unpaid. The counter setting picks the main button. On phones, **List** on
+  or send the order unpaid. The counter setting picks the main button. With a single
+  counter or a saved counter choice, **This device** can open Menu at sign-in and after a counter
+  order. On phones, **List** on
   **All zones** opens Bills. Opening a menu category shows its dishes together with
   shortcuts to nested sections. **Kitchen** on **All zones** opens collection lists and kitchen screens.
   **More** now holds Help and the selected room’s layout. Choose zones is under **More** → **This device**.

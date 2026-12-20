@@ -288,7 +288,7 @@ name the standard filled field with its *.
 > You can still find the numbered order in the Parked list.
 
 The device's start setting (§7) decides where you land. **Starts on Menu:** a blank new order with
-the menu up, and a short note "Sent to Terrace 2" (the till's toast, a ✓ in a circle). **Starts on
+the menu up. The return screen shows the result without a success message (owner, 20 December 2026, A2143, superseding frame 9). **Starts on
 Floor:** the page of the zone the order went to (for a counter, its list).
 
 ### 5.9 Pay first or pay later at a counter (frames 13–14)
