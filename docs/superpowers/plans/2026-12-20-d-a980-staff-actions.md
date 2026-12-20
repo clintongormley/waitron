@@ -13,6 +13,10 @@ matches to limit each read turn (S2c decision 4).
 have person indexes. Separate credits preserve the no-scan test for `adjustments.json`
 and keep dish names and reasons private for someone who only received credit.
 
+Keep the paged reads separate from `packages/payments/src/personal-data.ts`, which reads
+holds in one locked turn. Credits need their own file because adjustments can be switched
+off independently of staff actions.
+
 ## Finish line
 
 The watcher specified “Order numbers, amounts and times only, never invoice numbers” in
@@ -21,7 +25,7 @@ Lane D’s queue, A980-WHO-DID-WHAT (20 December, 01:57), with measurement or se
 Under [revision 2, s12 and O5](../specs/2026-10-22-a980-data-protection-design.md) (22 October
 answers), staff can see payments they requested or resolved, refunds they authorised or confirmed, orders
 they last parked and adjusted dishes credited to them. An authorised admin gets the same copy.
-New rows give only order number, applicable amounts and time. No invoice numbers, internal IDs,
+New rows give only order number, applicable amounts, time and resolution or refund outcome. No invoice numbers, internal IDs,
 notes, card details, fiscal reads, schema, permission or screen changes. No pictures.
 One PR of about **175 production lines, 290 test lines and 35 guide/backlog lines**.
 
@@ -34,7 +38,7 @@ case fail on missing data or wording, implement just that change, then rerun the
 - [ ] **Payment reads.** In new `personal-data-order-actions.test.ts`, “keeps each person's
   payment roles separate” uses `useVenueDb`, prepares the export, then inserts rows before
   building. Assert exact arrays for split and overlapping roles, different requested and
-  captured amounts, a null actor, a match past row 100, failed and successful resolutions and refunds. In new
+  captured amounts, a null actor, failed and successful resolutions and refunds. In new
   `personal-data-order-actions.ts`, register through `personalDataServerParts` in
   `personal-data-export-api.ts`. Page payments once. In `payment-actions.json`, filter
   `requests` by `payments.requested_by` (`requestedAmount ?? amount`, `createdAt`) and
@@ -42,7 +46,7 @@ case fail on missing data or wording, implement just that change, then rerun the
   use the import from `bill-payment-settlement.ts` (`@waitron/payments/src/schema/payment-refunds.js`), then
   filter `payment_refunds.authorized_by`, take the refund's own amount and creation time
   and join through `paymentId` to the payment. Join orders by `workingOrderId`. Sort each
-  list with `byTime` before projecting only `order, amount, at` using `centsToDecimal`.
+  list with `byTime` before projecting `order, amount, at` plus resolution `outcome` or refund `state` using `centsToDecimal`.
 - [ ] **Credit reads.** Same new pair, “keeps credit when the dish is gone” checks
   `adjustments.credited_to` independently of requester, approver and guest attribution.
   Write `adjustment-credits.json` entries from the adjustment and order alone. Assert
@@ -68,7 +72,7 @@ case fail on missing data or wording, implement just that change, then rerun the
   `guide/{en,es}/{staff,data-protection}.md`. Explain that only the latest park survives.
   The refund list includes people who confirmed a refund as well as those who authorised it
   (`payments-resolution-routes.ts:155–160`, `tender-refund-sends.ts:319–328`). Resolutions
-  include failed payments and omit the outcome. A payment or refund can appear in both
+  show captured or failed. A dish can appear in both staff-actions.json and adjustment-credits.json. A payment or refund can appear in both
   `actions.json` and `payment-actions.json`, so counting both can double count it.
   Run `i18n/personal-data-readme.test.ts`, `personal-data-readme.test.ts` (both files need
   English and Spanish entries), `personal-data-export-api.*.test.ts` and `guide-content.test.ts`. Remove only the five covered gaps from [A980](../../backlog/data-protection.md).
