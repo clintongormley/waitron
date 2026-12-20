@@ -70,6 +70,7 @@ vi.mock("@waitron/provisioning", async (importOriginal) => {
 
 const roots: string[] = [];
 afterEach(async () => {
+  vi.unstubAllGlobals();
   failAt.index = -1;
   removals.length = 0;
   renameFail.index = -1;
@@ -204,6 +205,26 @@ describe("finishReplacedReset without set-aside", () => {
     expect(after["state/tls/"]).toBeUndefined();
     expect(after["backups/"]).toBe("");
     expect(await readReplacedResetMarker(deps.stateDir)).toBeNull();
+  });
+
+  it("empties the Demo inbox before removing the venue, retrying a failed deletion", async () => {
+    const { deps } = await box(false);
+    const trading = join(deps.stateDir, "trading.env");
+    await writeFile(trading, "WAITRON_ENV=preproduction\nWAITRON_ONBOARDING_INTENT=demo\n");
+    const inbox = ["previous venue"];
+    let available = false;
+    vi.stubGlobal("fetch", async (url: string, init?: RequestInit) => {
+      if (url !== "http://127.0.0.1:8025/api/v1/messages" || init?.method !== "DELETE")
+        throw new Error("Unexpected request");
+      if (!available) return new Response(null, { status: 503 });
+      inbox.length = 0;
+      return new Response("ok");
+    });
+    await expect(finishReplacedReset(deps)).rejects.toThrow("503");
+    expect(await readFile(trading, "utf8")).toContain("demo");
+    available = true;
+    await expect(finishReplacedReset(deps)).resolves.toBe(true);
+    expect(inbox).toEqual([]);
   });
 
   it("keeps tls/ on a box that never joined another", async () => {

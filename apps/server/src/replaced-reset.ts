@@ -10,8 +10,10 @@ import {
   resumeEnvironmentMove,
 } from "@waitron/provisioning";
 import { codeOf } from "@waitron/server-kit";
-import { hasCode, isAppError } from "@waitron/shared";
+import { hasCode, isAppError, readVariable } from "@waitron/shared";
 import { REPLACED_RESET_FILE, SCRATCH_DIR, STATE_LAYOUT, TLS_DIR } from "@waitron/store";
+import { readBoxFilesStrictly } from "./box-env.js";
+import { clearDemoInbox } from "./mailpit-client.js";
 import { errnoOf } from "./errno.js";
 import { requestTunnelKeyRotation } from "./cloud-tunnel.js";
 import { syncFolderHolding, writeFileDurable } from "./fs-atomic.js";
@@ -100,6 +102,9 @@ export async function removeResetPrefixEntries(stateDir: string): Promise<void> 
 async function deleteAll(deps: ReplacedResetDeps): Promise<void> {
   // A tunnel volume fault must leave the venue's files intact for the next start.
   await requestTunnelKeyRotation(deps.tunnelDir);
+  // Clear Mailpit before deleting trading.env, which identifies Demo on a retry.
+  const files = await readBoxFilesStrictly(deps.stateDir);
+  if (readVariable(files, "WAITRON_ONBOARDING_INTENT") === "demo") await clearDemoInbox();
   await deleteBackupRoomNote(deps.stateDir);
   await clearSelectedCopy(deps.stateDir);
   for (const piece of await environmentMoveInventory(deps)) {
