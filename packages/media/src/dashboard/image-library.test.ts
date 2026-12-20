@@ -2649,6 +2649,10 @@ it.each([
   const notice =
     el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-banner"]>(".list-refusal wt-banner");
   expect(notice?.message).toBe(message);
+  const count = el.shadowRoot!.querySelector(".photo-count")!;
+  expect(notice!.getBoundingClientRect().top).toBeGreaterThanOrEqual(
+    count.getBoundingClientRect().bottom,
+  );
   notice!.dispatchEvent(new CustomEvent("wt-close"));
   await el.updateComplete;
   expect(el.shadowRoot!.querySelector(".list-refusal")).toBeNull();

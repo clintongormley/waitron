@@ -1391,7 +1391,6 @@ export class ImageLibrary extends LitElement {
             </div>`
       }
       ${this.dragCount !== null ? html`<div class="drop-overlay" data-test="drop-overlay" role="status"><span>${this.dragCount ? t(this.dragCount === 1 ? "image.drop_count_one" : "image.drop_count").replace("{count}", String(this.dragCount)) : t("image.drop_unknown")}</span></div>` : nothing}
-      ${this.#refusalActions.render(this.photoRefusal, t("image.close"))}
       ${this.photoError ? imageReadFailure(this.photoError.error, t("image.photo_load_error"), () => this.#restorePhoto()) : nothing}
       ${this.loadError && !this.#bothOffline() ? imageReadFailure(this.loadError.error, t("image.load_error"), () => this.#load()) : nothing}
       ${this.deleteError && this.deletion === null ? html`<p role="alert" class="error">${t("image.delete_error")}</p>` : nothing}
@@ -1409,6 +1408,7 @@ export class ImageLibrary extends LitElement {
         }
       </div>
       <div class="page-tools">${this.picker ? nothing : this.#photoCount()}${this.#pager()}</div>
+      ${this.#refusalActions.render(this.photoRefusal, t("image.close"))}
       <div class=${this.picker ? "grid" : "grid library-grid"}>
         ${images.map((image) => {
           const name = this.#text(image.names);
@@ -1438,7 +1438,7 @@ export class ImageLibrary extends LitElement {
                 ${isLowResolution(image) ? html`<p class="photo-warning"><wt-icon name="warning"></wt-icon>${t("image.show_low_resolution")}</p>` : nothing}
               </div>
               <wt-row-actions label=${`${t("image.actions")}: ${name}`}>
-                ${itemEditLink({ test: `edit-${image.id}`, href: photoHref(image.id, true), disabled: this.picker && this.batchRunning, swatchLabel: `${t("action.edit")}: ${name}`, content: t("action.edit"), open: () => this.#openPhoto(image, true) })}
+                ${itemEditLink({ test: `edit-${image.id}`, href: photoHref(image.id, true), disabled: this.picker && this.batchRunning, label: `${t("action.edit")}: ${name}`, content: t("action.edit"), open: () => this.#openPhoto(image, true) })}
                 ${
                   this.picker
                     ? nothing
