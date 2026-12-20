@@ -1,6 +1,7 @@
-import { readFileSync, readdirSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { expect, it } from "vitest";
+import { sourceFilesIn } from "./no-till-as-issuer.mjs";
 
 /**
  * Every server file that files a sale with core's `recordSale` is listed here. A file that issues a
@@ -29,11 +30,9 @@ function inspect(file: string, text: string): string[] {
 }
 
 function sourceFiles(): string[] {
-  return readdirSync(serverSource, { recursive: true, encoding: "utf8" }).filter(
-    (file) =>
-      file.endsWith(".ts") &&
-      !file.endsWith(".test.ts") &&
-      !file.split(/[\\/]/).includes("testing"),
+  return sourceFilesIn(serverSource).filter(
+    (file: string) =>
+      file.endsWith(".ts") && !file.endsWith(".test.ts") && !file.split("/").includes("testing"),
   );
 }
 
