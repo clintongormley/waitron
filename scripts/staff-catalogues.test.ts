@@ -1795,6 +1795,29 @@ const topics: {
     overrides: dashboardCloudAndEmail(regionalDashboardCatalogues["ca-ES-valencia"]),
   },
   {
+    name: "Catalan and Valencian dashboard Staffing",
+    english: STAFFING_STRINGS.en,
+    base: STAFFING_STRINGS["ca-ES"] ?? {},
+    overrides: STAFFING_STRINGS["ca-ES-valencia"] ?? {},
+  },
+  {
+    name: "Catalan and Valencian dashboard Staffing refusals",
+    english: localizedCodeText(STAFFING_CODE_MESSAGES, "en"),
+    base: localizedCodeText(STAFFING_CODE_MESSAGES, "ca-ES"),
+    overrides: localizedCodeText(STAFFING_CODE_MESSAGES, "ca-ES-valencia"),
+  },
+  {
+    name: "Catalan and Valencian dashboard Workforce",
+    english: WORKFORCE_STRINGS.en,
+    base: WORKFORCE_STRINGS["ca-ES"] ?? {},
+  },
+  {
+    name: "Catalan and Valencian dashboard Hours",
+    english: dashboardHours(dashboardEnglish),
+    base: dashboardHours(regionalDashboardCatalogues["ca-ES"]),
+    overrides: dashboardHours(regionalDashboardCatalogues["ca-ES-valencia"]),
+  },
+  {
     name: "Catalan and Valencian dashboard refusals",
     english: localizedCodeText(dashboardCodes, "en"),
     base: localizedCodeText(dashboardCodes, "ca-ES"),
