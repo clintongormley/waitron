@@ -422,7 +422,7 @@ describe("waitron-restore restore", () => {
       expect(code).toBe(1);
       expect(out).toEqual([
         COLD_RESTORE_NOTICE,
-        `restore failed: sif.allocation_invalid (${reason}) — the box's time is not confirmed, so no invoice series was made; check that timedatectl shows "System clock synchronized: yes", then run this command again`,
+        `restore failed: sif.allocation_invalid (${reason}) — the box's time is not confirmed.`,
       ]);
     },
   );

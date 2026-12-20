@@ -192,9 +192,7 @@ it("the venue command claims ownership, waits out its settle wait saying why and
     { kind: "wait", targetMs: Date.parse("2026-10-16T11:42:00Z") },
   ]);
   expect(journalAtWait!.prepared.at(-1)!.value.entries[0]).not.toHaveProperty("answer");
-  expect(outputAtWait).toContain(
-    "Waiting to confirm the time, so no invoice series is ever repeated.",
-  );
+  expect(outputAtWait).toContain("Waiting to confirm the time.");
   expect(outputAtWait).toContain(
     "Waiting until 2026-10-16T11:42:00.000Z; it carries on by itself, so keep the command running.",
   );
@@ -668,6 +666,7 @@ it("the venue command activates its kept hour and completes checked publication"
   ]);
   expect(series.map((row) => row.nextNumber)).toEqual([1, 1, 1, 1]);
   expect(f.output).toContain(`node:     ${state.frozen.nodeId}`);
+  expect(f.output.join("\n")).not.toMatch(/series|(?:A|FF|FR|R)-0CNNY/i);
   expect(await readDeploymentEnvironment(venue.db)).toBe("preproduction");
 });
 

@@ -170,11 +170,11 @@ export function createHourInitialSetup(
             return refuse();
           if (waited) {
             actions.output(
-              "The time could not be confirmed after the wait (it ran over, or the clock moved back), so no invoice series was made.",
+              "The time could not be confirmed after the wait (it ran over, or the clock moved back).",
             );
             return refuse("clock_unconfirmed");
           }
-          actions.output("Waiting to confirm the time, so no invoice series is ever repeated.");
+          actions.output("Waiting to confirm the time.");
           actions.output(
             `Waiting until ${new Date(targetMs as number).toISOString()}; it carries on by itself, so keep the command running.`,
           );

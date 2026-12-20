@@ -77,7 +77,7 @@ Object.defineProperty(performance, "now", { value: () => passed });
 `;
 }
 const WAIT_WORDS =
-  "Waiting to confirm the time, so no invoice series is ever repeated.\nWaiting until 2026-10-18T11:42:00.000Z; it carries on by itself, so keep the command running.\n";
+  "Waiting to confirm the time.\nWaiting until 2026-10-18T11:42:00.000Z; it carries on by itself, so keep the command running.\n";
 
 it("with the box's time service not synchronised the built venue command explains, asks nothing and spends no name", async () => {
   const target = join(directory!, "venue");

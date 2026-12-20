@@ -397,6 +397,14 @@ A1605 gives newly made roots distinct names. Update both boxes to a build that a
   shipped backups, and of each box's retained
   `<state>/module-records/fiscal-verifactu.json` retained `hour-history` section, finds none
   carrying it.
+- **Keep the full invoice number. Omit the separate series from screens, guides and prompts**
+  (A2179, Lane G queue, owner, 2026-12-20). The owner said “That removal should have covered all
+  occurrences” and “no invoice series anywhere. it isn't useful info”. This supersedes the
+  controlled handover list and the earlier countdown wording below. Keep the countdown and
+  explain the wait in terms of the time.
+  The watcher clarified the scope on 2026-12-20 at 22:16 in Lane G’s questions.md. Keep the
+  purpose on both custodian printouts and offline rows. Preserve raw evidence, signing inputs,
+  diagnostic logs and explicit command-line overrides. A2158 covers the first setup screens.
 - **First setup and controlled handover start the invoice series after the details tick and
   Proceed** (owner, 2026-11-07, A1385 and 2026-11-09 and 2026-11-10, A1466). The first invoice
   commits a series, so nobody is asked whether to make one. **Every restore** uses three ticks
@@ -408,7 +416,7 @@ A1605 gives newly made roots distinct names. Update both boxes to a build that a
   the time** window when it has both the box’s and this device’s readings.) (Since EMERGENCY-SWITCH-SIMPLE 5a,
   2026-11-23, the owner's D1 and D2 of 2026-11-22: the emergency switch on a spare has no tick, no
   Proceed and no series list; its clock step starts by itself and starts the venue once a time slot
-  is chosen. The controlled handover keeps the tick, Proceed and series.)
+  is chosen. The controlled handover keeps the tick and Proceed.)
 - **A stored series pick found taken is not retried (A1223 deleted, owner 2026-11-09):** the
   pick-time check already skips every name in the invoice series and records
   (`packages/fiscal-verifactu/src/hour-selection.ts`, the `used` loop over the history
@@ -459,9 +467,9 @@ backup's record of names), exact names only (Q2); a minute in use is skipped as 
 before (Q3). The owner on Q4 (2026-10-30): "If the existing minute is taken then we should just wait
 for another minute before checking again. Explain that to the user and show a countdown." So the
 box's refusal (reason `minute_in_use`) says how long until the next free minute and when to check
-again, and the setup and restore pages say the owner's own words (2026-10-30): "The auto-generated
+again. On 2026-10-30 the owner chose the setup and restore messages "The auto-generated
 invoice series code (which is time-based) already exists in the database." and "Generating a new
-code in: 52 seconds", count down to it and check again by themselves; a promotion waits up to 150
+code in: 52 seconds". The pages count down and check again by themselves. A promotion waits up to 150
 seconds and is otherwise refused with those values. The owner then chose (2026-10-30) the Spanish
 «Se generará un código nuevo en 00:52», the figure as two-digit minutes and seconds ("00:52", "02:30")
 in both languages, and that a check the page makes by itself and loses on the network keeps the

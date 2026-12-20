@@ -123,9 +123,7 @@ it("prepares a real owned name after the terminal's wait, asking no question, wi
     monotonic += ms;
     vi.setSystemTime(wall);
   });
-  expect(outputAtWait).toContain(
-    "Waiting to confirm the time, so no invoice series is ever repeated.",
-  );
+  expect(outputAtWait).toContain("Waiting to confirm the time.");
   expect(outputAtWait).toContain(
     "Waiting until 2026-10-16T11:40:00.000Z; it carries on by itself, so keep the command running.",
   );
@@ -183,7 +181,7 @@ it("retains its settle wait, says why and until when, and exposes no activation 
   const entries = journal.prepared.at(-1).value.entries;
   expect(entries).toMatchObject([{ kind: "wait", targetMs: Date.parse("2026-10-16T11:42:00Z") }]);
   expect(entries[0]).not.toHaveProperty("answer");
-  expect(f.output).toContain("Waiting to confirm the time, so no invoice series is ever repeated.");
+  expect(f.output).toContain("Waiting to confirm the time.");
   expect(f.output).toContain(
     "Waiting until 2026-10-16T11:42:00.000Z; it carries on by itself, so keep the command running.",
   );

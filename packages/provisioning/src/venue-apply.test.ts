@@ -604,7 +604,7 @@ describe("applyVenue", () => {
       {
         module: "fiscal-verifactu",
         report: expect.stringMatching(
-          /^SIF [0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12} \(installation S000001\); series A-S000001, F-S000001, FR-S000001, R-S000001$/,
+          /^SIF [0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12} \(installation S000001\)$/,
         ),
       },
       {
