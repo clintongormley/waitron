@@ -1535,8 +1535,8 @@ quant de temps fa que es prepara.
 
 Consulta el plànol per a saber la teua tasca següent. Recull primer els plats que estan a punt. Busca
 la tasca i el seu temps davall del nom de la taula, quan hi ha espai. Mantín premuda una taula i
-solta-la per a obrir el seu menú en **Plànol** o **Llista**. Des d’ací, revisa les altres tasques de
-la taula i tria **Obri la comanda** o **Fes seure un grup**. Per a un grup ja assegut, fes servir
+solta-la per a obrir el seu menú en **Plànol** o **Llista**.
+Tria **Obri la comanda** o **Fes seure un grup**. Per a un grup ja assegut, fes servir
 **Al·lèrgies**, **Comensals** o **Posa un nom al grup** per a actualitzar-ne les dades. Activa
 **Compte demanat** quan els clients demanen el compte, i desactiva’l si canvien d’opinió. Fes servir
 **Mou a una altra taula** per a portar el grup a una taula nova, o **Tanca la taula** quan se’n van.

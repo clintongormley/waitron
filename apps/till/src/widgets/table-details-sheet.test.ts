@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { cleanupWidgets, mountWidget, tokenColour } from "./test-helpers.js";
 import { setLocale } from "../i18n/t.js";
-import { en, es } from "../i18n/strings.js";
+import { en } from "../i18n/strings.js";
 import { paidWords, partyPaid, type TillTableDetailsSheet } from "./table-details-sheet.js";
 import type { TableParty, TableState } from "../api/floor-api.js";
 import { noOrderWarning } from "../../test/table-warning.js";
@@ -37,7 +37,7 @@ function party(over: Partial<TableParty> = {}): TableParty {
   };
 }
 
-function table(over: Partial<TableState> & { enRoute?: number } = {}): TableState {
+function table(over: Partial<TableState> = {}): TableState {
   return {
     id: "t1",
     label: "1",
@@ -260,7 +260,6 @@ describe("till-table-details-sheet", () => {
         label: "4",
         pendingToServe: 6,
         readyToServe: 3,
-        enRoute: 1,
         party: party({
           name: "Ana",
           displayName: "Ana",
@@ -272,7 +271,6 @@ describe("till-table-details-sheet", () => {
     });
     expect(text(el, "h2")).toBe("4");
     expect(text(el, "[data-table-summary]")).toBeUndefined();
-    expect(text(el, "[data-kitchen]")).toBe("3 to serve · 3 ready");
   });
 
   it("leaves out the party's name when it is the heading or staff gave none", async () => {
@@ -287,119 +285,6 @@ describe("till-table-details-sheet", () => {
       table: table({ ...seated, label: "4", party: party({ name: null, displayName: "4, 5" }) }),
     });
     expect(text(unnamed, "h2")).toBe("4 + 5");
-  });
-
-  it("leaves out the ready count while a station's ready chip shows", async () => {
-    const el = await mount({
-      table: table({
-        ...seated,
-        pendingToServe: 3,
-        readyToServe: 2,
-        party: party({ outstanding: "5.00" }),
-        signals: [
-          {
-            kind: "ready",
-            byStation: [
-              {
-                stationId: "s1",
-                stationName: "Kitchen",
-                count: 2,
-                oldestReadyAt: null,
-                readyWarningAfterMinutes: 3,
-              },
-            ],
-          },
-        ],
-      }),
-    });
-    expect(text(el, "[data-kitchen]")).toBe("1 to serve");
-    expect(find(el, "[data-chip='ready']")).not.toBeNull();
-    expect(text(el, "[data-table-summary]")).toBeUndefined();
-  });
-
-  it("says one ready dish in the singular, as the pin does", async () => {
-    setLocale("es");
-    const el = await mount({
-      table: table({ ...seated, pendingToServe: 2, readyToServe: 1, party: party() }),
-    });
-    expect(text(el, "[data-kitchen]")).toBe("1 por servir · 1 listo");
-    el.table = table({ ...seated, pendingToServe: 3, readyToServe: 2, enRoute: 1, party: party() });
-    await el.updateComplete;
-    expect(text(el, "[data-kitchen]")).toBe(
-      `1 ${es["floor.to_serve"]} · ${es["table.flash_ready"].replace("{n}", "2")}`,
-    );
-    setLocale("en");
-    el.table = table({ ...seated, pendingToServe: 2, readyToServe: 1, party: party() });
-    await el.updateComplete;
-    expect(text(el, "[data-kitchen]")).toBe("1 to serve · 1 ready");
-  });
-
-  describe.each(["en", "es"] as const)("A773 no dispatch state (%s)", (locale) => {
-    const strings = locale === "en" ? en : es;
-
-    it("keeps every ready dish when the server omits dispatch, including after Serve and Undo", async () => {
-      setLocale(locale);
-      const shown = table({
-        ...seated,
-        pendingToServe: 6,
-        readyToServe: 3,
-        party: party(),
-      });
-      Reflect.deleteProperty(shown, "enRoute");
-      const el = await mount({ table: shown });
-      const initial = `3 ${strings["floor.to_serve"]} · ${strings["table.flash_ready"].replace("{n}", "3")}`;
-      expect(text(el, "[data-kitchen]")).toBe(initial);
-
-      el.table = { ...shown, pendingToServe: 4, readyToServe: 1 };
-      await el.updateComplete;
-      expect(text(el, "[data-kitchen]")).toBe(
-        `3 ${strings["floor.to_serve"]} · ${strings["table.flash_ready_one"]}`,
-      );
-
-      el.table = { ...shown };
-      await el.updateComplete;
-      expect(text(el, "[data-kitchen]")).toBe(initial);
-    });
-
-    it("does not subtract or display legacy dispatch beside a station's ready chip", async () => {
-      setLocale(locale);
-      const el = await mount({
-        table: table({
-          ...seated,
-          pendingToServe: 6,
-          readyToServe: 3,
-          enRoute: 2,
-          party: party(),
-          signals: [
-            {
-              kind: "ready",
-              byStation: [
-                {
-                  stationId: "s1",
-                  stationName: "Kitchen",
-                  count: 3,
-                  oldestReadyAt: null,
-                  readyWarningAfterMinutes: 3,
-                },
-              ],
-            },
-          ],
-        }),
-      });
-      expect(text(el, "[data-kitchen]")).toBe(`3 ${strings["floor.to_serve"]}`);
-      expect(text(el, "[data-chip='ready']")).toBe(
-        strings["signal.ready_at"].replace("{station}", "Kitchen").replace("{n}", "3"),
-      );
-    });
-
-    it("never invents an in-transit dish from a legacy dispatch count", async () => {
-      setLocale(locale);
-      const el = await mount({
-        table: table({ ...seated, pendingToServe: 1, enRoute: 2, party: party() }),
-      });
-      expect(text(el, "[data-kitchen]")).toBe(`1 ${strings["floor.to_serve"]}`);
-      expect(find(el, "[data-chip='ready']")).toBeNull();
-    });
   });
 
   it("keeps a zero-balance party with an open tab off the paid list", async () => {
@@ -425,23 +310,6 @@ describe("till-table-details-sheet", () => {
       }),
     });
     expect(paidWords(el.table!)).toBe("Deferred payment");
-  });
-
-  it("says Time to fire when the held group is due, and not before", async () => {
-    const due = Date.parse("2026-10-10T12:00:00Z");
-    const held = table({
-      ...seated,
-      party: party({
-        outstanding: "5.00",
-        reminder: { groupId: "g1", dueAt: "2026-10-10T12:00:00Z" },
-      }),
-    });
-    const el = await mount({ table: held, now: due - 1000 });
-    expect(find(el, "[data-fire-due]")).toBeNull();
-
-    el.now = due;
-    await el.updateComplete;
-    expect(text(el, "[data-fire-due]")).toBe("Time to fire");
   });
 
   it("shows the unsent orders", async () => {
@@ -488,7 +356,7 @@ describe("till-table-details-sheet", () => {
     expect(text(el, "[data-unsent]")).toBe("Bill · Luis has an unsent order: 2 items");
   });
 
-  it("keeps every bill/editor pair visible in the expanded detail alongside independent service signals", async () => {
+  it("keeps every bill/editor pair visible without kitchen counts or a fire reminder", async () => {
     const el = await mount({
       table: table({
         ...seated,
@@ -527,8 +395,7 @@ describe("till-table-details-sheet", () => {
       "Bill 1 · Luis has an unsent order: 2 items",
       "Bill 2 · Luis has an unsent order: 1 item",
     ]);
-    expect(text(el, "[data-kitchen]")).toBe("2 to serve · 1 ready");
-    expect(text(el, "[data-fire-due]")).toBe("Time to fire");
+    expect(lines(el)).toHaveLength(2);
   });
 
   it.each([360, 390])(
@@ -577,7 +444,7 @@ describe("till-table-details-sheet", () => {
     },
   );
 
-  it("shows the signal chips, the booking and a delivery", async () => {
+  it("omits the signal chips, the booking and a delivery", async () => {
     const el = await mount({
       table: table({
         state: "delivery-pending",
@@ -586,73 +453,7 @@ describe("till-table-details-sheet", () => {
         signals: [{ kind: "bill_requested", requestedAt: "2026-10-10T12:00:00Z" }],
       }),
     });
-    expect(find(el, "[data-chip='bill-requested']")).not.toBeNull();
-    expect(text(el, "[data-reserved]")).toBe("Reserved 20:30");
-    expect(text(el, "[data-delivery]")).toBe("2 to deliver");
-  });
-
-  it("lists the chips most urgent first", async () => {
-    const el = await mount({
-      table: table({
-        ...seated,
-        party: party(),
-        signals: [
-          {
-            kind: "ready",
-            byStation: [
-              {
-                stationId: "s1",
-                stationName: "Kitchen",
-                count: 1,
-                oldestReadyAt: null,
-                readyWarningAfterMinutes: 3,
-              },
-            ],
-          },
-          { kind: "bill_requested", requestedAt: "2026-10-10T12:00:00Z" },
-        ],
-      }),
-    });
-    const chips = [...el.shadowRoot!.querySelectorAll("[data-chip]")];
-    expect(chips.map((chip) => chip.getAttribute("data-chip"))).toEqual([
-      "ready",
-      "bill-requested",
-    ]);
-  });
-
-  it("spaces the chips from the last line as the lines are spaced", async () => {
-    const el = await mount({
-      table: table({
-        pendingDeliveries: 1,
-        signals: [{ kind: "bill_requested", requestedAt: "2026-10-10T12:00:00Z" }],
-      }),
-    });
-    await expect.element(page.getByRole("dialog"), { timeout: 2000 }).toBeVisible();
-    const list = find(el, ".lines")!;
-    const last = list.lastElementChild!.getBoundingClientRect();
-    const chips = find(el, ".chips")!.getBoundingClientRect();
-    const gap = parseFloat(getComputedStyle(list).rowGap);
-    expect(gap).toBeGreaterThan(0);
-    expect(chips.top - last.bottom).toBeCloseTo(gap);
-  });
-
-  it("with no lines, draws no list and puts no space above the chips", async () => {
-    const el = await mount({
-      table: table({
-        today: {
-          placement: null,
-          seats: null,
-          fixed: false,
-          takenOff: false,
-          joinId: null,
-          joinSeats: null,
-          zoneRevision: 0,
-        },
-        signals: [{ kind: "bill_requested", requestedAt: "2026-10-10T12:00:00Z" }],
-      }),
-    });
-    expect(find(el, ".lines")).toBeNull();
-    expect(getComputedStyle(find(el, ".chips")!).marginTop).toBe("0px");
+    expect(find(el, "[data-chip], [data-reserved], [data-delivery]")).toBeNull();
   });
 
   it("aligns the table name with Open the order and spans the sheet with each action row", async () => {
@@ -686,7 +487,7 @@ describe("till-table-details-sheet", () => {
       signals: [noOrderWarning("2026-10-22T20:00:00.000Z"), { kind: "long_wait", band: "warm" }],
     });
 
-    it("draws a single warning with its elapsed time and action beside the other chips", async () => {
+    it("draws a single warning with its elapsed time and action without chips", async () => {
       const el = await mount({ table: warned, canAnswerWarnings: true, now });
       const bands = el.shadowRoot!.querySelectorAll("[data-table-warning-band]");
       expect(bands).toHaveLength(1);
@@ -694,7 +495,7 @@ describe("till-table-details-sheet", () => {
       expect(band!.firstElementChild!.textContent!.trim()).toBe("Take the order · 5 min ago");
       expect(text(el, "[data-warning-snooze]")).toBe(en["floor.snooze_warning"]);
       expect(find(el, '[data-chip="table-warning"]')).toBeNull();
-      expect(find(el, '.chips [data-chip="long-wait"]')).not.toBeNull();
+      expect(find(el, '.chips [data-chip="long-wait"]')).toBeNull();
     });
 
     it("opens with focus on the sheet so Enter does not snooze the warning", async () => {
@@ -737,10 +538,10 @@ describe("till-table-details-sheet", () => {
 
       el.table = { ...el.table!, readyToServe: 1 };
       await el.updateComplete;
-      expect(text(el, '[data-chip="long-wait"]')).toBe("Forgotten");
+      expect(find(el, '[data-chip="long-wait"]')).toBeNull();
     });
 
-    it("keeps the Late chip only when the strip does not already say Late", async () => {
+    it("shows Late only in the warning strip", async () => {
       const overdue = { kind: "long_wait", band: "overdue" } as const;
       const table = { ...warned, timingBand: "overdue" as const, signals: [overdue] };
       const el = await mount({
@@ -761,7 +562,7 @@ describe("till-table-details-sheet", () => {
       el.table = table;
       await el.updateComplete;
       expect(find(el, "[data-table-warning-band]")).toBeNull();
-      expect(text(el, '[data-chip="long-wait"]')).toBe("Late");
+      expect(find(el, '[data-chip="long-wait"]')).toBeNull();
     });
 
     it("shows the warning to a device that cannot answer it", async () => {
@@ -779,40 +580,8 @@ describe("till-table-details-sheet", () => {
     expect(find(el, "[data-mark-cleared]")).toBeNull();
   });
 
-  it("keeps chips outside the list of jobs", async () => {
-    const el = await mount({ table: table({ signals: [{ kind: "long_wait", band: "warm" }] }) });
-    expect(lines(el)).toEqual([]);
-    const chip = find(el, "[data-chip='long-wait']")!;
-    expect(chip.textContent!.trim()).toBe("Food on its way");
-    expect(getComputedStyle(chip).borderTopColor).toBe(
-      tokenColour(el.shadowRoot!, "--wt-color-text-muted"),
-    );
-  });
-
   it("says a table needs clearing, not that it is free", async () => {
     const el = await mount({ table: table({ condition: "needs_clearing" }) });
     expect(text(el, "[data-table-summary]")).toBe("Needs clearing");
   });
 });
-
-for (const theme of ["light", "dark"] as const) {
-  it(`paints the details' Bill requested chip purple in ${theme}`, async () => {
-    const { el, host } = await mountWidget<TillTableDetailsSheet>(
-      "till-table-details-sheet",
-      {
-        table: table({
-          signals: [{ kind: "bill_requested", requestedAt: "2026-10-10T12:00:00Z" }],
-        }),
-        heading: "Table 9",
-      },
-      theme,
-    );
-    const chip = el.shadowRoot!.querySelector("[data-chip='bill-requested']")!;
-    const control = document.createElement("span");
-    control.style.backgroundColor = "var(--wt-color-table-bill)";
-    control.style.color = "var(--wt-color-on-table-bill)";
-    host.appendChild(control);
-    expect(getComputedStyle(chip).backgroundColor).toBe(getComputedStyle(control).backgroundColor);
-    expect(getComputedStyle(chip).color).toBe(getComputedStyle(control).color);
-  });
-}

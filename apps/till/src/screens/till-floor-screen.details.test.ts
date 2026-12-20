@@ -190,7 +190,8 @@ describe("till-floor-screen's details sheet", () => {
     expect(moveDelivery).toHaveBeenCalledExactlyOnceWith("t4", "order-15", "t5");
     expect(refresh).toHaveBeenCalledOnce();
     await expect.element(confirm, { timeout: 2000 }).not.toBeInTheDocument();
-    expect(sheetText(await askDetails(el, "t5"), "[data-delivery]")).toContain("1");
+    await askDetails(el, "t5");
+    await expect.element(start, { timeout: 2000 }).toBeVisible();
   });
 
   it("steps back through a delivery move, shows the box's refusal, and closes on Escape", async () => {
@@ -481,7 +482,7 @@ describe("till-floor-screen's details sheet", () => {
     await el.updateComplete;
     await sheet.updateComplete;
     expect(sheet.shadowRoot!.querySelector("[data-finish-table], wt-switch")).toBeNull();
-    expect(sheetText(sheet, '[data-chip="bill-requested"]')).toBe("Bill requested");
+    expect(sheetText(sheet, '[data-chip="bill-requested"]')).toBeUndefined();
     expect(page.getByRole("button", { name: "Open the order" }).query()).not.toBeNull();
   });
 
@@ -586,7 +587,7 @@ describe("till-floor-screen's details sheet", () => {
     expect(sheet.heading).toBe("Terrace 4 + Terrace 10");
   });
 
-  it("the open sheet shows Time to fire when the floor redraws at the due time", async () => {
+  it("the open sheet omits Time to fire when the floor redraws at the due time", async () => {
     vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "Date"] });
     vi.setSystemTime(Date.parse("2026-10-10T11:59:59Z"));
     const el = await mount([
@@ -602,7 +603,7 @@ describe("till-floor-screen's details sheet", () => {
     await el.updateComplete;
     await sheet.updateComplete;
     vi.useRealTimers();
-    expect(sheetText(sheet, "[data-fire-due]")).toBe("Time to fire");
+    expect(sheetText(sheet, "[data-fire-due]")).toBeUndefined();
   });
 
   it("shows a nonzero open balance on its card and omits a zero open balance", async () => {
@@ -626,7 +627,7 @@ describe("till-floor-screen's details sheet", () => {
     );
   });
 
-  it("a re-read updates the open sheet", async () => {
+  it("a re-read keeps ready counts off the open sheet", async () => {
     const el = await mount([table("t4", { ...seated, party: party() })]);
     const sheet = await askDetails(el, "t4");
     expect(sheetText(sheet, "[data-kitchen]")).toBeUndefined();
@@ -634,7 +635,7 @@ describe("till-floor-screen's details sheet", () => {
     el.tables = [table("t4", { ...seated, party: party(), pendingToServe: 2, readyToServe: 2 })];
     await el.updateComplete;
     await sheet.updateComplete;
-    expect(sheetText(sheet, "[data-kitchen]")).toBe("2 ready");
+    expect(sheetText(sheet, "[data-kitchen]")).toBeUndefined();
   });
 
   it("opens the order at once from the sheet, which then slides away", async () => {

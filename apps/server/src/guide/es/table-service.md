@@ -1507,7 +1507,7 @@ o figura como **Olvidado** en rojo y cuánto tiempo lleva en preparación.
 
 Consulta el mapa para ver tu siguiente tarea. Recoge primero los platos listos. Busca la tarea y
 su tiempo debajo del nombre de la mesa, cuando haya espacio. Mantén pulsada una mesa y suéltala
-para abrir su menú en el mapa o en la lista. Consulta las demás tareas y elige
+para abrir su menú en el mapa o en la lista. Elige
 **Abrir el pedido** o **Sentar a un grupo**. Si la mesa está ocupada, usa **Alergias**,
 **Comensales** o **Poner nombre a los clientes** para actualizar sus datos. Activa **Cuenta pedida**
 cuando te pidan la cuenta y desactívala si cambian de opinión. Usa **Mover a otra mesa** si el grupo
