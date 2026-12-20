@@ -333,12 +333,12 @@ export const catalanProfile = {
   "profile.setup_google": "Configura l’inici de sessió amb Google",
   "profile.passkeys": "Claus d’accés",
   "profile.no_passkeys": "Encara no has afegit cap clau d’accés.",
-  "profile.remove_passkey": "Vols eliminar {name}?",
+  "profile.remove_passkey": "Vols treure {name}?",
   "profile.totp": "Codi d’autenticació",
   "profile.code_required": "Introdueix el codi d’autenticació",
   "profile.passkey_added": "Afegida el {date}",
   "profile.passkey_number": "Clau d’accés {number}",
-  "profile.remove_passkey_name": "Elimina {name}",
+  "profile.remove_passkey_name": "Treu {name}",
   "profile.passkey_last_used": "Últim ús: {time}",
   "profile.passkey_never_used": "No s’ha fet servir mai",
   "profile.data_copy": "Còpia de les teves dades",
@@ -350,7 +350,7 @@ export const catalanProfile = {
   "profile.data_copy_help_guide": "Més informació sobre les teves dades",
   "profile.disable_authenticator": "Desactiva l’aplicació d’autenticació",
   "profile.disable_authenticator_button": "Desactiva",
-  "profile.unlink_google": "Elimina l’inici de sessió amb Google",
+  "profile.unlink_google": "Treu l’inici de sessió amb Google",
 } satisfies Partial<Record<StringKey, string>>;
 
 export const valencianProfile = {
@@ -376,6 +376,9 @@ export const valencianProfile = {
   "profile.google_hint":
     "Vincula el teu compte de Google per a tindre una altra manera d’iniciar la sessió.",
   "profile.code_required": "Introduïx el codi d’autenticació",
+  "profile.remove_passkey": "Vols traure {name}?",
+  "profile.remove_passkey_name": "Trau {name}",
+  "profile.unlink_google": "Trau l’inici de sessió amb Google",
   "profile.passkey_never_used": "No s’ha usat mai",
   "profile.data_copy": "Còpia de les teues dades",
   "profile.data_copy_hint": "Un fitxer ZIP amb les teues dades i la finalitat de cada ús.",
