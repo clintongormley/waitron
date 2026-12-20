@@ -141,6 +141,7 @@ const dashboardOrdersCodes = Object.fromEntries(
   ),
 );
 const dashboardAccountCodes = {
+  "profile.invalid": dashboardCodes["profile.invalid"]!,
   "person.telephone_invalid": dashboardCodes["person.telephone_invalid"]!,
   "person.email_taken": dashboardCodes["person.email_taken"]!,
 };
@@ -1378,6 +1379,18 @@ const topics: {
     name: "Galician dashboard sign-in and navigation",
     english: dashboardSignInAndShell(dashboardEnglish),
     base: dashboardSignInAndShell(dashboardGalician),
+  },
+  {
+    name: "Catalan and Valencian dashboard Account settings",
+    english: dashboardAccountSettings(dashboardEnglish),
+    base: dashboardAccountSettings(regionalDashboardCatalogues["ca-ES"]),
+    overrides: dashboardAccountSettings(regionalDashboardCatalogues["ca-ES-valencia"]),
+  },
+  {
+    name: "Catalan and Valencian dashboard Account settings refusals",
+    english: localizedCodeText(dashboardAccountCodes, "en"),
+    base: localizedCodeText(dashboardAccountCodes, "ca-ES"),
+    overrides: localizedCodeText(dashboardAccountCodes, "ca-ES-valencia"),
   },
   {
     name: "Galician dashboard Account settings",

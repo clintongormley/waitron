@@ -913,6 +913,7 @@ export const CODE_MESSAGES: Readonly<
     "gl-ES": "Cambiouse o contrasinal. Inicia sesión co novo contrasinal para continuar.",
   },
   "profile.invalid": {
+    "ca-ES": "Falta un nom o cognom obligatori.",
     "gl-ES": "Falta un nome ou apelido obrigatorio.",
     en: "A required name is missing.",
     es: "Falta un nombre o apellido obligatorio.",

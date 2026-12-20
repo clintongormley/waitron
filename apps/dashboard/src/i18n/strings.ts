@@ -39,6 +39,7 @@ import { catalanServers, valencianServers } from "./strings/servers.js";
 import {
   catalanProfile,
   catalanSignInAndShell,
+  valencianProfile,
   valencianSignInAndShell,
 } from "./strings/sign-in-shell.js";
 import { galicianSignInAndShell } from "./strings/sign-in-shell-gl.js";
@@ -11038,6 +11039,7 @@ export const regionalDashboardCatalogues = {
   },
   "ca-ES-valencia": {
     ...valencianSignInAndShell,
+    ...valencianProfile,
     ...valencianUsersAndAccessRoles,
     ...valencianServers,
     ...valencianBackups,
