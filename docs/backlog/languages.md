@@ -19,8 +19,9 @@ their full text.
   [release build](../superpowers/plans/2026-12-15-e-a2064-galician-dashboard.md).
   The public recovery page still selects English or Spanish. Check regional language names
   and names outside the Spain pack’s Galician list in the release browsers.
-  The shared table's default loading, expand, collapse and select words have no Galician yet
-  and show in English ([table-strings.ts](../../packages/ui/src/i18n/table-strings.ts)).
+  The shared table's default loading, expand, collapse and select words, and its search box's
+  clear button, have no Galician yet and show in English
+  ([table-strings.ts](../../packages/ui/src/i18n/table-strings.ts), [search.ts](../../packages/ui/src/i18n/search.ts)).
 
 - **Galician for Point of Sale (A1998 release checks).** In the release build, check Counter
   wording for invoice limits, email-to-print fallback, payments

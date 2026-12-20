@@ -8,6 +8,7 @@ import { baseStyles, popupSurfaceStyles } from "../base-styles.js";
 import { createLabelComparator, foldCache, foldForSearch, searchFor } from "@waitron/shared";
 import { ChangeObserver } from "../change-observer.js";
 import { subscribePageLanguage } from "../page-language.js";
+import { searchListWords } from "../i18n/search.js";
 import { delegatesFocusShadowRootOptions, dispatchWtChange, uniqueId } from "../interactive.js";
 import { CHEVRON_DOWN_PATH, CHECK_ICON_PATH } from "./wt-icon.js";
 import { PickedValues, pickedValuesStyles } from "./wt-combobox-picked-values.js";
@@ -463,8 +464,8 @@ export class WtCombobox extends LitElement {
   @property({ attribute: false }) options: ComboboxOption[] = [];
   /** Retain a configured, chronological or lifecycle sequence instead of label order. */
   @property({ type: Boolean, attribute: "preserve-order" }) preserveOrder = false;
-  @property() noResultsLabel = "No results";
-  @property() searchPlaceholder = "Search";
+  @property() noResultsLabel = "";
+  @property() searchPlaceholder = "";
   @property({ type: Boolean, reflect: true }) multiple = false;
   @property() value = "";
   /** Treat an offered empty-string option as a selection, while its value remains empty. In a
@@ -1365,6 +1366,8 @@ export class WtCombobox extends LitElement {
   override render() {
     const hasError = this.error !== "";
     const hasHint = this.hint !== "";
+    const words = searchListWords(document.documentElement.lang);
+    const searchWord = this.searchPlaceholder || words.search;
     const chosen = this.chosenOption;
     const summary = this.multiple ? this.selectedValuesLabel : "";
     const names =
@@ -1413,8 +1416,8 @@ export class WtCombobox extends LitElement {
                   role="combobox"
                   aria-expanded="true"
                   aria-required=${this.required}
-                  placeholder=${this.searchPlaceholder}
-                  aria-label=${this.label || this.ariaLabel || this.searchPlaceholder}
+                  placeholder=${searchWord}
+                  aria-label=${this.label || this.ariaLabel || searchWord}
                   aria-controls=${this.listboxId}
                   aria-activedescendant=${
                     this.activeIndex >= 0 ? `${this.listboxId}-${this.activeIndex}` : nothing
@@ -1469,7 +1472,9 @@ export class WtCombobox extends LitElement {
         ${
           // Outside the listbox, not a row inside it: a role="presentation" child is not one of the
           // children role="listbox" requires, which axe reports as aria-required-children.
-          this.firstRowIndex < 0 ? html`<div class="empty">${this.noResultsLabel}</div>` : nothing
+          this.firstRowIndex < 0
+            ? html`<div class="empty">${this.noResultsLabel || words.noResults}</div>`
+            : nothing
         }
       </div>
       ${hasHint ? html`<p id=${this.hintId} class="hint" data-hint>${this.hint}</p>` : nothing}

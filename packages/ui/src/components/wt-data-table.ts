@@ -851,10 +851,10 @@ export class WtDataTable<Row = unknown> extends LitElement {
   /** Placeholder text for the search box; empty means it repeats `searchLabel`. */
   @property() searchPlaceholder = "";
   @property() noMatchesMessage = "Nothing matches your search or filters.";
-  /** The placeholder of a column filter's search box, which a filter shows above seven rows, its all row included. */
-  @property() filterSearchPlaceholder = "Search";
-  /** What a column filter's open list says when its search matches no option. */
-  @property() filterNoResultsLabel = "No results";
+  /** The placeholder of a column filter's search box, which a filter shows above seven rows, its all row included; empty means the filter list's own word for the page language. */
+  @property() filterSearchPlaceholder = "";
+  /** What a column filter's open list says when its search matches no option; empty means the filter list's own words for the page language. */
+  @property() filterNoResultsLabel = "";
   @property() filtersLabel = "Filters";
   @property() filteredColumnLabel = "Filtered";
   @property() filtersClearAllLabel = "Clear all";

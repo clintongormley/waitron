@@ -610,7 +610,9 @@ it misses.
 
 For a shared table, set `loading` while the read is pending and supply a localized
 `loadingMessage` for screen readers. Unset, it and the select, expand and collapse labels follow the
-page language: Spanish, Catalan (Valencian too), otherwise English. Set `readError` with the failure message and a retry
+page language: Spanish, Catalan (Valencian too), otherwise English. Unset, `filterSearchPlaceholder` and
+`filterNoResultsLabel` leave the filter lists' search hint and no-results line to `wt-combobox`, which
+follows the page language. Set `readError` with the failure message and a retry
 callback that returns the read, so Try again stays busy and keyboard focus moves on as for
 `firstReadNotice`. Set `unreachable: true` when you know the box could not be reached. The notice floats over
 dimmed rows below their sortable headings, inside the table's frame, or takes the place of the empty message.
@@ -1361,7 +1363,9 @@ marked `data-set-menu-unmarked` that hides the mark, through `--wt-dish-pick-row
 in place. For a configured sequence, a tree, dates or lifecycle states, set `preserve-order` and
 state the reason beside the field; a table filter uses `preserveOrder: true`. Escape in the open list
 is stopped, so inside a `wt-dialog` it closes the list and not the dialog. In a form bound with
-`submitOnEnter`, Enter on the closed trigger opens the list and submits nothing.
+`submitOnEnter`, Enter on the closed trigger opens the list and submits nothing. Unset, `searchPlaceholder`
+and `noResultsLabel` follow the page language: Spanish, Catalan, Valencian and Galician, otherwise
+English.
 
 `wt-floor-plan-canvas` sends `wt-table-select` for a click on a table or empty grid, and the parent
 decides by setting `selected`. Moves, turns and resizes are in whole grid squares and keep a table

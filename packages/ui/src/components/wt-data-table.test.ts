@@ -13,6 +13,7 @@ import {
 } from "../test-helpers.js";
 // For its `parkPointer` command type only.
 import type {} from "../a11y-helpers.js";
+import { searchListWords } from "../i18n/search.js";
 import type { WtCombobox } from "./wt-combobox.js";
 import type { DataTableColumn, WtDataTable } from "./wt-data-table.js";
 
@@ -4377,9 +4378,26 @@ test("a long filter's search box and empty list read the table's filter wording"
   expect(await filterSearchWording(statusSelect(el))).toEqual(["Buscar", "Sin resultados"]);
 });
 
-test("a long filter's search box and empty list read English wording by default", async () => {
+test("a long filter's search box and empty list read English wording on an English page", async () => {
+  const pageLanguage = document.documentElement.lang;
+  onTestFinished(() => {
+    document.documentElement.lang = pageLanguage;
+  });
+  document.documentElement.lang = "en";
   const el = await tableS({ columns: manyStatuses });
   expect(await filterSearchWording(statusSelect(el))).toEqual(["Search", "No results"]);
+});
+
+test("a long filter's search box and empty list follow the page language by default", async () => {
+  const pageLanguage = document.documentElement.lang;
+  onTestFinished(() => {
+    document.documentElement.lang = pageLanguage;
+  });
+  const words = searchListWords("es-ES");
+  expect(words).not.toEqual(searchListWords("en"));
+  document.documentElement.lang = "es-ES";
+  const el = await tableS({ columns: manyStatuses });
+  expect(await filterSearchWording(statusSelect(el))).toEqual([words.search, words.noResults]);
 });
 
 /** Presses Filters and waits until the panel is open, beside the rows or over the screen. */
