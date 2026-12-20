@@ -7514,6 +7514,10 @@ describe("publishing", () => {
       .toBeGreaterThanOrEqual(
         Math.max(...[...failures].map((line) => line.getBoundingClientRect().bottom)),
       );
+    const overdue = overview.shadowRoot!.querySelector('[data-test="overdue"]')!;
+    await expect
+      .poll(() => box.getBoundingClientRect().top)
+      .toBeGreaterThanOrEqual(overdue.getBoundingClientRect().bottom);
     expect(client.scheduleMenuPublication).toHaveBeenCalledTimes(1);
   });
 

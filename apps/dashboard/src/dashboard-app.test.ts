@@ -8180,6 +8180,11 @@ describe("the floor plan editor inside the real page", () => {
           expect(box.getBoundingClientRect().bottom).toBeLessThanOrEqual(window.innerHeight);
           expect(el.shadowRoot!.elementFromPoint(...centreOf(button))).toBe(screen);
           if (name === "editor") {
+            const side = screen.shadowRoot!.querySelector(".side")!;
+            await expect.poll(() => box.shadowRoot!.textContent).toContain("Lunch Menu");
+            await expect
+              .poll(() => box.getBoundingClientRect().left)
+              .toBeGreaterThanOrEqual(side.getBoundingClientRect().left);
             const panel = screen.shadowRoot!.querySelector("floor-plan-tables-panel")!.shadowRoot!;
             for (const action of ["add-tables", "add-joined-table"]) {
               const add = panel.querySelector(`[data-action=${action}]`)!;

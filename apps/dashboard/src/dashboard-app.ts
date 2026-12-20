@@ -2314,12 +2314,19 @@ export class DashboardApp extends LitElement {
         stack.assignedSlot?.parentElement ?? stack.parentElement
       )?.getBoundingClientRect().bottom;
       if (origin === undefined) return;
+      const panel = root?.querySelector(".side floor-plan-tables-panel");
+      const banner = stack.querySelector("wt-banner");
+      if (banner) {
+        banner.style.maxWidth = panel
+          ? `${stack.getBoundingClientRect().right - panel.getBoundingClientRect().left}px`
+          : "";
+      }
       const controls = [
         heading,
         tabs,
-        root?.querySelector(".side floor-plan-tables-panel")?.shadowRoot?.querySelector(".foot"),
+        panel?.shadowRoot?.querySelector(".foot"),
         ...(screen.matches("dashboard-overview-screen")
-          ? (root?.querySelectorAll('[role="alert"]') ?? [])
+          ? (root?.querySelectorAll('[role="alert"], wt-card:has([role="alert"])') ?? [])
           : []),
         root?.querySelector("[data-first-read-failed]"),
         table?.querySelector('[part="toolbar"]'),
