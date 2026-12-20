@@ -1018,6 +1018,28 @@ describe("move a counter order into a party", () => {
     expect(await zoneOf(v, orderId)).toBe(v.tables.zoneId);
   });
 
+  it("keeps the table free and the basket parked when the table lacks the original offer", async () => {
+    const tableId = await v.table("Table with another menu");
+    const id = randomUUID();
+    const lines = [{ menuItemId: counterBeer, quantity: "1" }];
+    await parkOrder({ db: v.db }, v.cfg, {
+      id,
+      unplaced: true,
+      operatorId: OPERATOR,
+      zoneId: v.counter.zoneId,
+      lines,
+    });
+    const before = await snapshot([], [id], [tableId]);
+    const placement = { revision: (await billRow(v, id)).revision, guestCount: 2, lines };
+    await expect(
+      move(id, { tableId }, { partyId: null, otherPartyId: null, placement }),
+    ).rejects.toMatchObject({
+      code: "service_zone.offer_not_allowed",
+      params: { zoneId: v.tables.zoneId, menuItemId: counterBeer },
+    });
+    expect(await snapshot([], [id], [tableId])).toEqual(before);
+  });
+
   it("seats an unplaced basket as an editable draft and keeps the part payment until Send", async () => {
     const tableId = await v.table("Table destination");
     const id = randomUUID();

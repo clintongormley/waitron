@@ -245,13 +245,26 @@ async function moveBillOnce(
       .where(eq(workingOrders.id, billId));
     if (!park?.unplaced || !Array.isArray(placement.lines) || !placement.lines.length)
       throw new AppError("management.request_invalid", { field: "placement" });
-    const { lines } = await readEditableOrder(tx, billId);
+    const { lines, parents } = await readEditableOrder(tx, billId);
     if (
       lines.some(
         (line) => line.ticket !== null || (line.sentAt !== null && line.setMenuRole !== "set_menu"),
       )
     )
       throw new AppError("ticket.already_fired", { workingOrderId: billId });
+    const menuItemIds = parents.flatMap(({ menuItemId }) => menuItemId ?? []);
+    const { offers } = await VENUE_SERVICE.listZoneOffers(tx, destination.zoneId, {
+      menuItemIds,
+      withDefault: false,
+    });
+    const offered = new Set(offers.map((offer) => offer.id));
+    for (const menuItemId of menuItemIds) {
+      if (!offered.has(menuItemId))
+        throw new AppError("service_zone.offer_not_allowed", {
+          zoneId: destination.zoneId,
+          menuItemId,
+        });
+    }
   }
   const affected = [
     billId,
