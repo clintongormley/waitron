@@ -3379,6 +3379,8 @@ const gl = {
   "special.add_to": "Engade a {name}",
   "special.delete": "Queres eliminar {name}?",
   "special.delete_repeat": "Elimínase de todos os anos.",
+  "special.not_found": "Este día especial xa non existe.",
+  "special.view_denied": "Non tes permiso para ver este día especial.",
   "special.load_error": "Non se puido cargar este día especial.",
   "special.replacement_pending":
     "Aínda non se cargaron os horarios de substitución. Ao gardar, volverase intentar.",

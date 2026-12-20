@@ -1338,8 +1338,13 @@ describe("links into the special-day painter", () => {
       throw Error("Edit handles its own click");
     });
     onTestFinished(stop);
-    for (const init of [{ ctrlKey: true }, { metaKey: true }, { button: 1 }, { button: 2 }]) {
-      const event = new MouseEvent("click", {
+    for (const [type, init] of [
+      ["click", { ctrlKey: true }],
+      ["click", { metaKey: true }],
+      ["auxclick", { button: 1 }],
+      ["contextmenu", { button: 2 }],
+    ] as const) {
+      const event = new MouseEvent(type, {
         bubbles: true,
         composed: true,
         cancelable: true,
@@ -1347,7 +1352,7 @@ describe("links into the special-day painter", () => {
       });
       let handled = true;
       el.addEventListener(
-        "click",
+        type,
         (e) => {
           handled = e.defaultPrevented;
           e.preventDefault();

@@ -1,5 +1,5 @@
 import { GALICIAN_HOLIDAY_NAMES } from "@waitron/country-packs";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { choiceButton } from "../testing/dashboard-choices.js";
 import { page, userEvent } from "vitest/browser";
 import { applyTokens, setHelpMode } from "@waitron/ui";
@@ -729,8 +729,11 @@ describe("opened on a public holiday", () => {
       list: [{ id: "sd9", name: "Christmas Day", latestDate: null }],
     });
     await listed(painter, lists);
+    const unavailable = vi.fn();
+    painter.addEventListener("special-day-unavailable", unavailable);
     part(painter, "add-to")!.click();
     await expect.poll(() => frame(painter).readError).toBe(t("special.load_error"));
+    expect(unavailable).not.toHaveBeenCalled();
     expect(events).toEqual([]);
   });
 });

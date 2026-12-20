@@ -1139,7 +1139,7 @@ export class OpeningHoursScreen extends LitElement {
   private refusePainter(message: string) {
     const destination = calendarReturn(this.baseHref);
     void this.writeAddress(destination, true).then(() => {
-      if (this.followedHref === destination.href) this.seasonActionError = message;
+      this.seasonActionError = message;
     });
   }
   private painterTarget(model: OpeningHoursModel, named: PainterAddress) {
