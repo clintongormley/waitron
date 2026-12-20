@@ -39,7 +39,7 @@ const repoRoot = join(import.meta.dirname, "..");
  * `STILL_TO_CLEAN`'s length, pinned equal so a change in either direction fails: deleting entries
  * lowers this in the same change, and adding one has to raise it where the diff shows it.
  */
-const STILL_TO_CLEAN_COUNT = 777;
+const STILL_TO_CLEAN_COUNT = 718;
 
 // A per-call kill timeout for a hung `git` (Vitest's timer cannot interrupt a blocking child), and
 // a per-test bound above it for the case that builds a repository.
@@ -300,11 +300,36 @@ describe("the lists", () => {
       "apps/server/src/testing/stream-loop-scenario.ts",
       "apps/server/src/upgrade-sale.test.ts",
       "apps/till/src/state/printer-order.test.ts",
+      "packages/country-packs/src/registry.test.ts",
+      "packages/country-packs/src/starter-languages.test.ts",
+      "packages/db/src/configuration-transfer.test.ts",
+      "packages/db/src/table-short-names.test.ts",
+      "packages/identity/src/fold.test.ts",
       "packages/identity/src/passkey-providers.ts",
+      "packages/identity/src/persons.accented-case.test.ts",
       "packages/media/src/dashboard/image-library.files.test.ts",
       "packages/media/src/dashboard/image-library.test.ts",
       "packages/media/src/dashboard/image-picker.test.ts",
       "packages/media/src/images.test.ts",
+      "packages/menu/src/configuration-transfer.test.ts",
+      "packages/menu/src/content-suggestion-collect.job.test.ts",
+      "packages/menu/src/content-translation-pages.test.ts",
+      "packages/menu/src/content-translation-save.test.ts",
+      "packages/menu/src/content-translations.test.ts",
+      "packages/menu/src/menu-names.test.ts",
+      "packages/menu/src/name-uniqueness.test.ts",
+      "packages/menu/src/optional-editor-maps.test.ts",
+      "packages/menu/src/optional-translations.test.ts",
+      "packages/menu/src/product-editor.test.ts",
+      "packages/menu/src/product-name-key.db.test.ts",
+      "packages/menu/src/provisioning.test.ts",
+      "packages/menu/src/units.staff-identity.test.ts",
+      "packages/orders-sales/test/full-invoice-fixture.ts",
+      "packages/payments-sumup/src/dashboard/sumup-add-reader.test.ts",
+      "packages/payments-sumup/src/dashboard/sumup-connect-form.test.ts",
+      "packages/printing/src/escpos.test.ts",
+      "packages/printing/src/raster-text.test.ts",
+      "packages/printing/src/text.test.ts",
       "packages/shared/src/capitalise.test.ts",
       "packages/shared/src/compare-label-sort.test.ts",
       "packages/shared/src/compare-labels.test.ts",
@@ -329,6 +354,7 @@ describe("the lists", () => {
       "packages/staffing/src/dashboard/strings.test.ts",
       "packages/staffing/src/paint.test.ts",
       "packages/staffing/src/staff-roles.test.ts",
+      "packages/store/src/search-function.test.ts",
       "packages/ui-core/src/theme/names.test.ts",
       "packages/ui/src/components/wt-colour-chooser.test.ts",
       "packages/ui/src/components/wt-data-table.test.ts",
@@ -379,6 +405,7 @@ describe("the lists", () => {
       "packages/venue-service/src/order-kitchen-notes.test.ts",
       "packages/venue-service/src/routing-store.test.ts",
       "packages/venue-service/src/station-times.test.ts",
+      "packages/workforce/src/hours-ui/attendance-questions.test.ts",
     ]);
     for (const [path, keep] of Object.entries(KEEPS_NON_ENGLISH)) {
       expect(keep.reason, path).toMatch(/^[^\n]{10,}$/);

@@ -15,7 +15,7 @@ import { ticketItems } from "./ticket-items.js";
 
 const AT = "2026-07-20T19:20:30+00:00";
 // The locale trigger checks description KEYS against the venue's invoice_locales (['es'] here).
-const DESCRIPTIONS_A = { es: "Café solo" };
+const DESCRIPTIONS_A = { es: "Espresso" };
 
 let nodeA = "";
 let productA = "";

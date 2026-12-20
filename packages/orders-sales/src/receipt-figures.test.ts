@@ -182,7 +182,7 @@ describe("beforeVatFigures", () => {
   });
 
   it("gives a comped weighed line its value (owner, Q9)", () => {
-    // J2, measured: the same jamón comped, filed at 0,00.
+    // J2, measured: the same ham comped, filed at 0,00.
     expect(
       beforeVatFigures(
         filed({
@@ -1088,8 +1088,8 @@ describe("quantityText", () => {
       { amount: "2", unit: null },
     ],
     [
-      { quantity: "2", unitName: { es: "cajas", en: "ea" } },
-      { amount: "2", unit: "cajas" },
+      { quantity: "2", unitName: { es: "boxes", en: "ea" } },
+      { amount: "2", unit: "boxes" },
     ],
     [
       { quantity: "2", unitName: { es: "ud", en: "pcs" } },

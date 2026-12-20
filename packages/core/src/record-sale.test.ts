@@ -106,7 +106,7 @@ const DEFAULT_TENDERS: RecordSaleTender[] = [
 
 function input(overrides: Partial<RecordSaleInput> = {}): RecordSaleInput {
   return {
-    operationDescription: "Venta en establecimiento",
+    operationDescription: "On-site sale",
     origin: deviceOrigin(deviceId),
     nodeId,
     seriesId,
@@ -117,8 +117,8 @@ function input(overrides: Partial<RecordSaleInput> = {}): RecordSaleInput {
     lines: [
       {
         lineNo: 1,
-        name: "Café solo",
-        descriptions: { "es-ES": "Café solo", "ca-ES": "Cafè sol" },
+        name: "Espresso",
+        descriptions: { "es-ES": "Espresso", "ca-ES": "Single espresso" },
         quantity: "2",
         unitPrice: "5.00",
         vatRate: "21.00",
@@ -328,8 +328,8 @@ describe("recordSale — the happy path", () => {
       lines: [
         {
           lineNo: 1,
-          name: "Jamón",
-          descriptions: { "es-ES": "Jamón" },
+          name: "Ham",
+          descriptions: { "es-ES": "Ham" },
           quantity: "1.5",
           unitPrice: "20.00",
           vatRate: "21.00",
@@ -337,8 +337,8 @@ describe("recordSale — the happy path", () => {
         },
         {
           lineNo: 2,
-          name: "Azafrán",
-          descriptions: { "es-ES": "Azafrán" },
+          name: "Saffron",
+          descriptions: { "es-ES": "Saffron" },
           quantity: "0.005",
           unitPrice: "2000.00",
           vatRate: "10.50",
@@ -390,8 +390,8 @@ describe("recordSale — the happy path", () => {
       lines: [
         {
           lineNo: 1,
-          name: "Café solo",
-          descriptions: { "es-ES": "Café solo" },
+          name: "Espresso",
+          descriptions: { "es-ES": "Espresso" },
           quantity: "1",
           unitPrice: "5.00",
           vatRate: "21.00",
@@ -399,8 +399,8 @@ describe("recordSale — the happy path", () => {
         },
         {
           lineNo: 2,
-          name: "Té",
-          descriptions: { "es-ES": "Té" },
+          name: "Tea",
+          descriptions: { "es-ES": "Tea" },
           quantity: "1",
           unitPrice: "3.00",
           vatRate: "21.00",
@@ -427,8 +427,8 @@ describe("recordSale — the happy path", () => {
     // base 2.14 gives 0.4494, which is 0.45, so the total is 2.14 + 0.45 = 2.59.
     const backend = new FakeFiscalBackend(suite.db);
     const line = {
-      name: "Café solo",
-      descriptions: { "es-ES": "Café solo" },
+      name: "Espresso",
+      descriptions: { "es-ES": "Espresso" },
       quantity: "1",
       unitPrice: "1.07",
       vatRate: "21.00",
@@ -464,8 +464,8 @@ describe("recordSale — the happy path", () => {
       lines: [
         {
           lineNo: 1,
-          name: "Café solo",
-          descriptions: { "es-ES": "Café solo" },
+          name: "Espresso",
+          descriptions: { "es-ES": "Espresso" },
           quantity: "1",
           unitPrice: "8.26",
           vatRate: "21.00",
@@ -1791,7 +1791,7 @@ describe("recordSale — a regime's simplified-invoice limit", () => {
     );
     const recipient = {
       taxId: "12345678Z",
-      legalName: "Ana García",
+      legalName: "Anna Green",
       countryCode: "ES",
     };
     let filed: SaleForFiscalRecord | undefined;
@@ -1809,7 +1809,7 @@ describe("recordSale — a regime's simplified-invoice limit", () => {
       ...saleOf("3000.01"),
       seriesId: brandSeriesId(fullSeries!.id),
       counterparty: recipient,
-      recipientAddress: "Calle Mayor 2, 28013 Madrid, Madrid, España",
+      recipientAddress: "2 Main Street, 28013 Madrid, Madrid, Spain",
     });
 
     expect(result.saleId).toBeDefined();
@@ -1824,7 +1824,7 @@ describe("recordSale — a regime's simplified-invoice limit", () => {
       .where(eq(sales.id, result.saleId));
     expect(saved).toEqual({
       taxId: "12345678Z",
-      legalName: "Ana García",
+      legalName: "Anna Green",
       countryCode: "ES",
     });
   });
@@ -1840,8 +1840,8 @@ describe("recordSale — a regime's simplified-invoice limit", () => {
     const backend = new FakeFiscalBackend(suite.db);
     const { saleId } = await run(backend, {
       seriesId: brandSeriesId(fullSeries!.id),
-      counterparty: { taxId: "12345678Z", legalName: "Ana García", countryCode: "ES" },
-      recipientAddress: "Calle Mayor 2, 28013 Madrid, Madrid, España",
+      counterparty: { taxId: "12345678Z", legalName: "Anna Green", countryCode: "ES" },
+      recipientAddress: "2 Main Street, 28013 Madrid, Madrid, Spain",
       total: "0.00",
       lines: [
         {
@@ -1879,8 +1879,8 @@ describe("recordSale — a regime's simplified-invoice limit", () => {
 
     const result = await run(new FakeFiscalBackend(suite.db), {
       seriesId: brandSeriesId(fullSeries!.id),
-      counterparty: { taxId: "12345678Z", legalName: "Ana García", countryCode: "ES" },
-      recipientAddress: "Calle Mayor 2, 28013 Madrid, Madrid, España",
+      counterparty: { taxId: "12345678Z", legalName: "Anna Green", countryCode: "ES" },
+      recipientAddress: "2 Main Street, 28013 Madrid, Madrid, Spain",
     });
 
     const [saved] = suite.db.all<{ customer: string; taxpayer: string }>(
@@ -1888,7 +1888,7 @@ describe("recordSale — a regime's simplified-invoice limit", () => {
           from sales where id = ${result.saleId}`,
     );
     expect(saved).toEqual({
-      customer: "Calle Mayor 2, 28013 Madrid, Madrid, España",
+      customer: "2 Main Street, 28013 Madrid, Madrid, Spain",
       taxpayer: "Calle Fiscal 8, 28001 Madrid",
     });
   });
@@ -1905,7 +1905,7 @@ describe("recordSale — a regime's simplified-invoice limit", () => {
     const error = await captureError(() =>
       run(new FakeFiscalBackend(suite.db), {
         seriesId: brandSeriesId(fullSeries!.id),
-        counterparty: { taxId: "12345678Z", legalName: "Ana García", countryCode: "ES" },
+        counterparty: { taxId: "12345678Z", legalName: "Anna Green", countryCode: "ES" },
       }),
     );
 
@@ -1927,8 +1927,8 @@ describe("recordSale — a regime's simplified-invoice limit", () => {
     const error = await captureError(() =>
       run(new FakeFiscalBackend(suite.db), {
         seriesId: brandSeriesId(fullSeries!.id),
-        counterparty: { taxId: "12345678Z", legalName: "Ana García", countryCode: "ES" },
-        recipientAddress: "Calle Mayor 2, 28013 Madrid, Madrid, España",
+        counterparty: { taxId: "12345678Z", legalName: "Anna Green", countryCode: "ES" },
+        recipientAddress: "2 Main Street, 28013 Madrid, Madrid, Spain",
       }),
     );
 
@@ -1938,8 +1938,8 @@ describe("recordSale — a regime's simplified-invoice limit", () => {
     const blankError = await captureError(() =>
       run(new FakeFiscalBackend(suite.db), {
         seriesId: brandSeriesId(fullSeries!.id),
-        counterparty: { taxId: "12345678Z", legalName: "Ana García", countryCode: "ES" },
-        recipientAddress: "Calle Mayor 2, 28013 Madrid, Madrid, España",
+        counterparty: { taxId: "12345678Z", legalName: "Anna Green", countryCode: "ES" },
+        recipientAddress: "2 Main Street, 28013 Madrid, Madrid, Spain",
       }),
     );
     expect(blankError).toMatchObject({ code: "fiscal.taxpayer_domicile_missing" });
@@ -1978,7 +1978,7 @@ describe("recordSale — a regime's simplified-invoice limit", () => {
         ...saleOf("14.41"),
         counterparty: {
           taxId: "12345678Z",
-          legalName: "Ana García",
+          legalName: "Anna Green",
           countryCode: "ES",
         },
       }),

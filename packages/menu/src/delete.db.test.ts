@@ -712,7 +712,7 @@ describe("variants and extras", () => {
             ...large!,
             active: false,
             name: "Changed",
-            customerName: { es: "Sin inglés" },
+            customerName: { es: "No English" },
             kitchenName: "CHANGED",
             image: "changed.jpg",
             unitPrice: "99.00",

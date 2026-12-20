@@ -18,7 +18,7 @@ describe("Find a bill query", () => {
     expect(
       parseBillsQuery(
         new URLSearchParams({
-          q: "  café ",
+          q: "  coffee ",
           page: "2",
           sort: "total",
           direction: "ascending",
@@ -26,7 +26,7 @@ describe("Find a bill query", () => {
         }),
       ),
     ).toEqual({
-      q: "café ",
+      q: "coffee ",
       page: 2,
       sort: { key: "total", direction: "ascending" },
       staffId: uuid,

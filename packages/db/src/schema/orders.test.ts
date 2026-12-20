@@ -90,7 +90,7 @@ async function seed(db: Database): Promise<void> {
   const [prodA] = await db
     .insert(products)
     .values({
-      name: "Café solo",
+      name: "Espresso",
 
       unitPrice: 130,
     })
@@ -108,8 +108,8 @@ async function openOrder(db: Database): Promise<string> {
 
 const LINE = {
   lineNo: 1,
-  name: "Café solo",
-  descriptions: { es: "Café solo", ca: "Cafè sol" },
+  name: "Espresso",
+  descriptions: { es: "Espresso", ca: "Single espresso" },
   // One unit, in whole thousandths.
   quantity: 1000,
   // 1.30 net at 10% VAT, gross, in whole cents.
@@ -927,7 +927,7 @@ describe("working_order_lines", () => {
     await db.insert(workingOrderLines).values({ ...LINE, productId: productA, workingOrderId: id });
     const found = await db.select().from(workingOrderLines);
     expect(found).toHaveLength(1);
-    expect(found[0].descriptions).toEqual({ es: "Café solo", ca: "Cafè sol" });
+    expect(found[0].descriptions).toEqual({ es: "Espresso", ca: "Single espresso" });
   });
 
   it("rejects a duplicate line_no within an order", async () => {
@@ -988,7 +988,7 @@ describe("working_order_lines", () => {
         ...LINE,
         productId: productA,
         workingOrderId: id,
-        descriptions: { es: "Café solo" },
+        descriptions: { es: "Espresso" },
       }),
     );
     expect(engineErrorMessage(error)).toMatch(/descriptions must carry exactly the venue locales/);
@@ -1001,7 +1001,7 @@ describe("working_order_lines", () => {
         ...LINE,
         productId: productA,
         workingOrderId: id,
-        descriptions: { es: "Café solo", ca: "Cafè sol", en: "Black coffee" },
+        descriptions: { es: "Espresso", ca: "Single espresso", en: "Black coffee" },
       }),
     );
     expect(engineErrorMessage(error)).toMatch(/descriptions must carry exactly the venue locales/);
@@ -1015,7 +1015,7 @@ describe("working_order_lines", () => {
     await db.insert(workingOrderLines).values({ ...LINE, productId: productA, workingOrderId: id });
     await seedVenueSettings(db, { invoiceLocales: ["es", "en"] });
     const [line] = await db.select().from(workingOrderLines);
-    expect(line.descriptions).toEqual({ es: "Café solo", ca: "Cafè sol" });
+    expect(line.descriptions).toEqual({ es: "Espresso", ca: "Single espresso" });
   });
 
   it("carries the product, extras list, menu, menu item and set-menu identifiers", async () => {
@@ -1172,10 +1172,10 @@ describe("working_order_lines — the draft line's links", () => {
     parentLineId?: string | null;
     descriptions?: string;
   }): Promise<{ id: string }[]> {
-    const descriptions = opts.descriptions ?? '{"es":"Café solo","ca":"Cafè sol"}';
+    const descriptions = opts.descriptions ?? '{"es":"Espresso","ca":"Single espresso"}';
     return rows<{ id: string }>(
       db,
-      sql`insert into working_order_lines (id, working_order_id, line_no, product_id, name, descriptions, quantity, unit_price_gross, line_total, parent_line_id) values (${randomUUID()}, ${opts.workingOrderId}, ${opts.lineNo}, ${opts.productId}, 'Café solo',
+      sql`insert into working_order_lines (id, working_order_id, line_no, product_id, name, descriptions, quantity, unit_price_gross, line_total, parent_line_id) values (${randomUUID()}, ${opts.workingOrderId}, ${opts.lineNo}, ${opts.productId}, 'Espresso',
              ${descriptions}, 1000, 143, 130,
              ${opts.parentLineId ?? null}
            ) returning id`,
@@ -1244,7 +1244,7 @@ describe("working_order_lines — the draft line's links", () => {
     const [spare] = await db
       .insert(products)
       .values({
-        name: "Café solo",
+        name: "Espresso",
 
         unitPrice: 130,
       })

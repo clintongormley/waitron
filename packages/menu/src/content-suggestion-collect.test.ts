@@ -340,7 +340,7 @@ describe("the gaps a run starts from", () => {
       const doneness = await optionList(tx, "Punt", null);
       const rare = await optionLabel(tx, doneness, "Poc", { ca: "CLIENT-CA Poc" });
       const sauces = await extraList(tx, "Salses", null);
-      const sides = await extraList(tx, "Guarnició", { ca: "CLIENT-CA Guarnició" });
+      const sides = await extraList(tx, "Side dishes", { ca: "CLIENT-CA Side dishes" });
       const [portion] = await tx
         .insert(units)
         .values({
@@ -482,11 +482,11 @@ describe("collecting what is missing", () => {
   it("collects every missing name across the nine kinds with its family, its category and its staff name", async () => {
     await inVenue(THREE, async (tx, lunch) => {
       const beers = await createCategory(tx, { name: "TAP BEERS" });
-      const cana = await product(tx, "Caña", { ca: "CLIENT-CA Canya" }, beers.id);
-      const pinta = await variant(tx, cana, "Pinta", { en: "CLIENT-EN Pint" });
+      const draftBeer = await product(tx, "Draft", { ca: "CLIENT-CA Draft beer" }, beers.id);
+      const pint = await variant(tx, draftBeer, "Pint", { en: "CLIENT-EN Pint" });
       const punto = await optionList(tx, "Punto", { ca: "CLIENT-CA Punt", es: "CLIENT-ES Punto" });
       const poco = await optionLabel(tx, punto, "Poco", { ca: "CLIENT-CA Poc" });
-      const sides = await extraList(tx, "Guarnición", { ca: "CLIENT-CA Guarnició" });
+      const sides = await extraList(tx, "Sides", { ca: "CLIENT-CA Side dishes" });
       const drinks = await createMenu(tx, {
         name: "STAFF Drinks",
         names: { ca: "CLIENT-CA Begudes", es: "CLIENT-ES Bebidas" },
@@ -521,20 +521,20 @@ describe("collecting what is missing", () => {
 
       expect(await collectSuggestionItems(tx, context, new Set())).toEqual([
         {
-          ref: `product:${cana}`,
+          ref: `product:${draftBeer}`,
           kind: "product",
-          family: `product:${cana}`,
+          family: `product:${draftBeer}`,
           category: "TAP BEERS",
-          staffName: "STAFF Caña",
-          existing: { ca: "CLIENT-CA Canya" },
+          staffName: "STAFF Draft",
+          existing: { ca: "CLIENT-CA Draft beer" },
           missing: ["es", "en"],
         },
         {
-          ref: `variant:${pinta}`,
+          ref: `variant:${pint}`,
           kind: "variant",
-          family: `product:${cana}`,
+          family: `product:${draftBeer}`,
           category: "TAP BEERS",
-          staffName: "STAFF Pinta",
+          staffName: "STAFF Pint",
           existing: { en: "CLIENT-EN Pint" },
           missing: ["ca", "es"],
         },
@@ -561,8 +561,8 @@ describe("collecting what is missing", () => {
           kind: "extra_list",
           family: `extra_list:${sides}`,
           category: null,
-          staffName: "STAFF Guarnición",
-          existing: { ca: "CLIENT-CA Guarnició" },
+          staffName: "STAFF Sides",
+          existing: { ca: "CLIENT-CA Side dishes" },
           missing: ["es", "en"],
         },
         {
@@ -680,7 +680,7 @@ describe("collecting what is missing", () => {
     await inVenue(THREE, async (tx) => {
       const sauces = await extraList(tx, "Salses", null);
       const desserts = await extraList(tx, "Postres", {});
-      const sides = await extraList(tx, "Guarnició", { ca: "CLIENT-CA Guarnició" });
+      const sides = await extraList(tx, "Side dishes", { ca: "CLIENT-CA Side dishes" });
       expect(
         (await collectSuggestionItems(tx, context, new Set())).map(({ ref, missing }) => ({
           ref,

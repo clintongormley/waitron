@@ -71,8 +71,8 @@ async function recordSale(
     await tx.insert(saleLines).values({
       saleId: sale!.id,
       lineNo: 1,
-      name: "Café solo",
-      descriptions: { es: "Café solo", ca: "Cafè sol" },
+      name: "Espresso",
+      descriptions: { es: "Espresso", ca: "Single espresso" },
       quantity: 1000,
       unitPrice: total,
       vatRate: 1000,

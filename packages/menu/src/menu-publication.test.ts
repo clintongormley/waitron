@@ -235,7 +235,7 @@ describe("preview live snapshot", () => {
       "Vaso grande",
       "Hielo para invitados",
       "Sin hielo",
-      "Añade algo",
+      "ES add something",
       "Bebidas para invitados",
       "Cervezas para invitados",
       "Bebidas del almuerzo",
@@ -317,7 +317,7 @@ describe("preview live snapshot", () => {
     expect(staffOptionSnapshotLabels(snapshot)).toEqual(["Ice: No ice"]);
     expect(optionSnapshotLabels(snapshot)).toEqual(["ICE: NO"]);
     const extras = offer.offeredModifiers.find((list) => list.kind === "extras")!;
-    expect(extras.customerName).toEqual({ en: "Add something", es: "Añade algo" });
+    expect(extras.customerName).toEqual({ en: "Add something", es: "ES add something" });
     const folder = preview.document.root.members.find((member) => member.kind === "section")!;
     expect(folder).toMatchObject({
       names: { en: "Something to drink", es: "Bebidas del almuerzo" },

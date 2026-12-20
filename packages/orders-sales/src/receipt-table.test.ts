@@ -1,22 +1,22 @@
 import { describe, expect, it } from "vitest";
 import { tableLines, type ReceiptTable, type ReceiptTableRow } from "./receipt-table.js";
 
-const HEADER = { units: "Uds", item: "Concepto", price: "Precio", amount: "Importe", rate: "IVA" };
+const HEADER = { units: "Qty", item: "Products", price: "Charge", amount: "Payable", rate: "VAT" };
 const table = (withRate: boolean): ReceiptTable => ({
   header: HEADER,
   withRate,
   rows: [
     { units: "1", item: "Bloody Mary", price: "13,64", amount: "13,64", rate: "10%" },
-    { units: "4", item: "Agua, pan y aceite", price: "5,45", amount: "21,82", rate: "21%" },
+    { units: "4", item: "Water, bread & oil", price: "5,45", amount: "21,82", rate: "21%" },
   ],
 });
 
 describe("tableLines", () => {
   it("lays out one rate on 42 columns, one line a row", () => {
     expect(tableLines(table(false), 42).map((l) => l.text)).toEqual([
-      "Uds Concepto                Precio Importe",
+      "Qty Products                Charge Payable",
       "  1 Bloody Mary              13,64   13,64",
-      "  4 Agua, pan y aceite        5,45   21,82",
+      "  4 Water, bread & oil        5,45   21,82",
     ]);
   });
 
@@ -39,7 +39,7 @@ describe("tableLines", () => {
       withRate: false,
       rows: [
         { units: "1", item: "Bloody Mary", price: "13,64", amount: "13,64" },
-        { units: "", item: "Descuento 10\u00a0%", itemIndent: 2, price: "", amount: "-1,36" },
+        { units: "", item: "Reduction 10\u00a0%", itemIndent: 2, price: "", amount: "-1,36" },
       ],
     };
     expect(
@@ -48,7 +48,7 @@ describe("tableLines", () => {
         .slice(1),
     ).toEqual([
       "  1 Bloody Mary              13,64   13,64",
-      "      Descuento 10\u00a0%                 -1,36",
+      "      Reduction 10\u00a0%                 -1,36",
     ]);
   });
 
@@ -56,7 +56,7 @@ describe("tableLines", () => {
     const { header, rows, withRate } = table(false);
     const wide: ReceiptTableRow = {
       units: "",
-      item: "Base 27,27 · IVA 10% 2,73",
+      item: "Base 27,27 · VAT 10% 2,73",
       itemIndent: 2,
       price: "",
       amount: "",
@@ -64,7 +64,7 @@ describe("tableLines", () => {
     };
     expect(tableLines({ header, rows: [...rows, wide], withRate }, 32).map((l) => l.text)).toEqual([
       ...tableLines({ header, rows, withRate }, 32).map((l) => l.text),
-      "  Base 27,27 · IVA 10% 2,73",
+      "  Base 27,27 · VAT 10% 2,73",
     ]);
   });
 
@@ -74,7 +74,7 @@ describe("tableLines", () => {
       rows: [
         {
           units: "1",
-          item: "Menú degustación con maridaje de la casa",
+          item: "Chef tasting menu with pairings by glass",
           price: "72,73",
           amount: "72,73",
         },
@@ -85,7 +85,7 @@ describe("tableLines", () => {
       tableLines(long, 30)
         .map((l) => l.text)
         .join(" "),
-    ).toContain("maridaje");
+    ).toContain("pairings");
   });
 
   it("widens the units column for a weighed line", () => {
@@ -94,40 +94,40 @@ describe("tableLines", () => {
       withRate: false,
       rows: [
         { units: "1", item: "Bloody Mary", price: "13,64", amount: "13,64" },
-        { units: "0.35 kg", item: "Jamón ibérico", price: "109,09", amount: "38,18" },
+        { units: "0.35 kg", item: "Dry-cured ham", price: "109,09", amount: "38,18" },
       ],
     };
     expect(tableLines(weighed, 42).map((l) => l.text)).toEqual([
-      "    Uds Concepto            Precio Importe",
+      "    Qty Products            Charge Payable",
       "      1 Bloody Mary          13,64   13,64",
-      "0.35 kg Jamón ibérico       109,09   38,18",
+      "0.35 kg Dry-cured ham       109,09   38,18",
     ]);
     const narrow = tableLines(weighed, 30).map((l) => l.text);
-    expect(narrow).toContain("0.35 kg Jamón ibérico");
+    expect(narrow).toContain("0.35 kg Dry-cured ham");
     expect(narrow.some((line) => line.endsWith("109,09   38,18"))).toBe(true);
     for (const line of narrow) expect(line.length).toBeLessThanOrEqual(30);
   });
 
   describe("the cut-off between one and two lines a row", () => {
-    // Units 3 ("Uds"), price 6 ("Precio"), amount 7 ("Importe"): the item column is columns − 19.
+    // Units 3 ("Qty"), price 6 ("Charge"), amount 7 ("Payable"): the item column is columns − 19.
     const short: ReceiptTable = {
       header: HEADER,
       withRate: false,
-      rows: [{ units: "1", item: "Caña", price: "13,64", amount: "13,64" }],
+      rows: [{ units: "1", item: "Beer", price: "13,64", amount: "13,64" }],
     };
 
     it("keeps one line a row when the item column is exactly 10", () => {
       expect(tableLines(short, 29).map((l) => l.text)).toEqual([
-        "Uds Concepto   Precio Importe",
-        "  1 Caña        13,64   13,64",
+        "Qty Products   Charge Payable",
+        "  1 Beer        13,64   13,64",
       ]);
     });
 
     it("takes two lines a row when the item column would be 9", () => {
       expect(tableLines(short, 28).map((l) => l.text)).toEqual([
-        "Uds Concepto",
-        "              Precio Importe",
-        "  1 Caña",
+        "Qty Products",
+        "              Charge Payable",
+        "  1 Beer",
         "               13,64   13,64",
       ]);
     });
@@ -140,7 +140,7 @@ describe("tableLines", () => {
       rows: [
         {
           units: "",
-          item: "Descuento por cliente habitual",
+          item: "Reduction for regular visitors",
           itemIndent: 2,
           price: "",
           amount: "-1,36",
@@ -152,7 +152,7 @@ describe("tableLines", () => {
       tableLines(captioned, 30)
         .map((l) => l.text)
         .slice(1),
-    ).toEqual(["      Descuento          -1,36", "      por", "      cliente", "      habitual"]);
+    ).toEqual(["      Reduction          -1,36", "      for", "      regular", "      visitors"]);
   });
 
   const reduction = {
@@ -222,12 +222,12 @@ describe("a row with no figures", () => {
     withRate,
     rows: [
       { units: "1", item: "Bloody Mary", price: "13,64", amount: "13,64", rate: "10%" },
-      { units: "", item: "Sin hielo", itemIndent: 2, price: "", amount: "" },
+      { units: "", item: "No olives", itemIndent: 2, price: "", amount: "" },
     ],
   });
 
   it("prints its words alone, with no trailing spaces, on one line a row", () => {
-    expect(tableLines(answered(true), 42).at(-1)!.text).toBe("      Sin hielo");
+    expect(tableLines(answered(true), 42).at(-1)!.text).toBe("      No olives");
   });
 
   it("prints no blank figures line in the two-line form", () => {
@@ -235,15 +235,15 @@ describe("a row with no figures", () => {
       tableLines(answered(true), 30)
         .map((l) => l.text)
         .slice(-3),
-    ).toEqual(["  1 Bloody Mary", "             13,64   13,64 10%", "      Sin hielo"]);
+    ).toEqual(["  1 Bloody Mary", "             13,64   13,64 10%", "      No olives"]);
   });
 });
 
 describe("a units cell too wide to leave a useful item column", () => {
-  const LONG_UNITS = "1 raciones de menú degustación";
+  const LONG_UNITS = "1 serving of chef tasting menu";
   const rows = (units: string): ReceiptTableRow[] => [
     { units: "1", item: "Bloody Mary", price: "13,64", amount: "13,64" },
-    { units, item: "Menú", price: "72,73", amount: "72,73" },
+    { units, item: "Menu", price: "72,73", amount: "72,73" },
   ];
 
   it("prints the units on their own line and lays out the rest as if the cell were empty", () => {
@@ -257,7 +257,7 @@ describe("a units cell too wide to leave a useful item column", () => {
   });
 
   it("wraps a units cell wider than the paper", () => {
-    const units = `1 ${"porción ".repeat(8).trim()}`;
+    const units = `1 ${"portion ".repeat(8).trim()}`;
     const lines = tableLines({ header: HEADER, withRate: false, rows: rows(units) }, 30);
     for (const line of lines) expect(line.text.length).toBeLessThanOrEqual(30);
     expect(lines.map((l) => l.text.trim()).join(" ")).toContain(units);
@@ -271,7 +271,7 @@ describe("a units cell too wide to leave a useful item column", () => {
           const table: ReceiptTable = {
             header: HEADER,
             withRate,
-            rows: [{ units, item: "Menú del día", price: "72,73", amount: "72,73", rate: "21%" }],
+            rows: [{ units, item: "Menu special", price: "72,73", amount: "72,73", rate: "21%" }],
           };
           for (const line of tableLines(table, columns))
             expect(line.text.length).toBeLessThanOrEqual(columns);
@@ -300,9 +300,9 @@ describe("figures too wide for one line together", () => {
 
   it("puts the rate on a line of its own, right-aligned, when it does not fit beside the others", () => {
     expect(catering(30)).toEqual([
-      "Uds Concepto",
-      "          Precio       Importe",
-      "                           IVA",
+      "Qty Products",
+      "          Charge       Payable",
+      "                           VAT",
       "  1 Catering",
       "   10.000.000,00 10.000.000,00",
       "                           21%",
@@ -327,14 +327,14 @@ describe("figures too wide for one line together", () => {
 });
 
 describe("a row marked to keep its words whole", () => {
-  // On 30 columns the item column is 11 wide, narrower than «restauración».
+  // On 30 columns the item column is 11 wide, narrower than «headquarters».
   const service = (wholeWords: boolean): ReceiptTable => ({
     header: HEADER,
     withRate: false,
     rows: [
       {
         units: "-1",
-        item: "Servicio de restauración",
+        item: "Catering at headquarters",
         price: "54,55",
         amount: "-54,55",
         ...(wholeWords ? { wholeWords } : {}),
@@ -347,7 +347,7 @@ describe("a row marked to keep its words whole", () => {
       tableLines(service(true), 30)
         .map((l) => l.text)
         .slice(1),
-    ).toEqual([" -1 Servicio de restauración", "                 54,55  -54,55"]);
+    ).toEqual([" -1 Catering at headquarters", "                 54,55  -54,55"]);
   });
 
   it("leaves an unmarked row breaking the word inside the column", () => {
@@ -355,7 +355,7 @@ describe("a row marked to keep its words whole", () => {
       tableLines(service(false), 30)
         .map((l) => l.text)
         .slice(1),
-    ).toEqual([" -1 Servicio de  54,55  -54,55", "    restauració", "    n"]);
+    ).toEqual([" -1 Catering at  54,55  -54,55", "    headquarter", "    s"]);
   });
 
   it("stays on one line a row, wrapping between words, when every word fits the column", () => {

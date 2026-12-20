@@ -97,7 +97,7 @@ const steadyClock: TrustedClock = fixedClock(() => ({
 
 function saleInput(overrides: Partial<RecordSaleInput> = {}): RecordSaleInput {
   return {
-    operationDescription: "Venta en establecimiento",
+    operationDescription: "On-site sale",
     origin: deviceOrigin(deviceId),
     nodeId,
     seriesId,
@@ -107,8 +107,8 @@ function saleInput(overrides: Partial<RecordSaleInput> = {}): RecordSaleInput {
     lines: [
       {
         lineNo: 1,
-        name: "Café solo",
-        descriptions: { "es-ES": "Café solo" },
+        name: "Espresso",
+        descriptions: { "es-ES": "Espresso" },
         quantity: "2",
         unitPrice: "5.00",
         vatRate: "21.00",

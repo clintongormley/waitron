@@ -245,8 +245,8 @@ it("starting a run removes the last run's jobs and keeps its suggestions", async
         itemId: venue.bread,
         language: "ca",
         fixField: "ca",
-        fixWrong: "Pa",
-        fixRight: "Pà",
+        fixWrong: "CA bred",
+        fixRight: "Corrected CA bread",
       },
     ]);
     await recordSuggestionJobEnded(tx, first.id, "failed", "rejected", at);

@@ -53,7 +53,7 @@ async function venue(tx: Transaction, config: ContentLanguages = SPANISH_DEFAULT
  * name belongs fails. */
 async function bread(
   tx: Transaction,
-  customerName: Record<string, string> | null = { es: "CLIENT-ES Pan con tomate" },
+  customerName: Record<string, string> | null = { es: "CLIENT-ES Tomato bread" },
 ) {
   return createProduct(tx, {
     categoryId: null,
@@ -108,7 +108,7 @@ describe("the missing-translations report", () => {
       const product = await bread(tx);
       await tx
         .update(products)
-        .set({ customerName: { es: "CLIENT-ES Pan con tomate", ca: "CLIENT-CA Pa amb tomàquet" } })
+        .set({ customerName: { es: "CLIENT-ES Tomato bread", ca: "CLIENT-CA Bread with tomato" } })
         .where(eq(products.id, product.id));
       const gaps = await report(tx);
       expect(gaps("ca")).toEqual([]);
@@ -136,7 +136,7 @@ describe("the missing-translations report", () => {
     await seedTaxpayer(suite.db);
     await withTransaction(suite.db, async (tx) => {
       // No save path writes this, so it is written directly, as a receipt would then print nothing.
-      const product = await bread(tx, { ca: "CLIENT-CA Pa amb tomàquet" });
+      const product = await bread(tx, { ca: "CLIENT-CA Bread with tomato" });
       const gaps = await report(tx);
       expect(gaps("es")).toEqual([
         { kind: "product", id: product.id, name: "STAFF Pan", reason: "partial" },
@@ -194,7 +194,7 @@ describe("the missing-translations report", () => {
         .returning({ id: optionLabels.id });
       const [extras] = await tx
         .insert(extraLists)
-        .values({ name: "STAFF Sides", customerName: { es: "CLIENT-ES Guarnición" } })
+        .values({ name: "STAFF Sides", customerName: { es: "CLIENT-ES Sides" } })
         .returning({ id: extraLists.id });
       const [sauces] = await tx.insert(extraLists).values({ name: "STAFF Sauces" }).returning();
       const [section] = await tx
@@ -537,7 +537,7 @@ describe("the missing-translations report", () => {
         await writeContentLanguages(tx, SPANISH_DEFAULT);
         await tx.insert(extraLists).values({
           name: "STAFF Sides",
-          customerName: { es: "CLIENT-ES Guarnición" },
+          customerName: { es: "CLIENT-ES Sides" },
           active: false,
         });
         expect((await report(tx))("ca")).toEqual([]);

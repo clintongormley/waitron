@@ -102,8 +102,8 @@ async function recordCompleteSale(
     await tx.insert(saleLines).values({
       saleId: sale!.id,
       lineNo: 1,
-      name: "Café solo",
-      descriptions: { es: "Café solo", ca: "Cafè sol" },
+      name: "Espresso",
+      descriptions: { es: "Espresso", ca: "Single espresso" },
       // One unit and a 10.00% rate, counted in whole thousandths and whole basis points.
       quantity: 1000,
       unitPrice: 100,
@@ -167,8 +167,8 @@ describe("sales — the commercial record", () => {
         suite.db.insert(saleLines).values({
           saleId,
           lineNo,
-          name: "Café solo",
-          descriptions: { es: "Café solo", ca: "Cafè sol" },
+          name: "Espresso",
+          descriptions: { es: "Espresso", ca: "Single espresso" },
           quantity: 1000,
           priceQuantity,
           unitPrice: 100,
@@ -182,8 +182,8 @@ describe("sales — the commercial record", () => {
     await suite.db.insert(saleLines).values({
       saleId,
       lineNo: 2,
-      name: "Café solo",
-      descriptions: { es: "Café solo", ca: "Cafè sol" },
+      name: "Espresso",
+      descriptions: { es: "Espresso", ca: "Single espresso" },
       quantity: 1000,
       priceQuantity: 1,
       unitPrice: 100,
@@ -331,10 +331,10 @@ describe("sales — the commercial record", () => {
         [10, 20, 70].map((amount, i) => ({
           saleId: sale!.id,
           lineNo: i + 1,
-          name: "Café solo",
+          name: "Espresso",
           // Not `Línea`/`Línia`: `linea` is on english-only.ts's guarded Spanish wordlist
           // (SPANISH_WORDS), so that literal fails this package's own English-only build.
-          descriptions: { es: "Café solo", ca: "Cafè sol" },
+          descriptions: { es: "Espresso", ca: "Single espresso" },
           quantity: 1000,
           unitPrice: amount,
           vatRate: 1000,
@@ -928,14 +928,14 @@ describe("sale_lines — parent line self-link", () => {
     parentLineId: string | null;
     descriptions?: string;
   }): Promise<{ id: string }[]> {
-    const descriptions = opts.descriptions ?? '{"es":"Café solo","ca":"Cafè sol"}';
+    const descriptions = opts.descriptions ?? '{"es":"Espresso","ca":"Single espresso"}';
     rawLineSeq += 1;
     return withTransaction(suite.db, (tx) =>
       Promise.resolve(
         tx.all<{ id: string }>(
           sql`insert into sale_lines (id, sale_id, line_no, name, descriptions, quantity,
                  unit_price, vat_rate, line_total, parent_line_id)
-               values (${`raw-line-${rawLineSeq}`}, ${opts.saleId}, ${opts.lineNo}, 'Café solo',
+               values (${`raw-line-${rawLineSeq}`}, ${opts.saleId}, ${opts.lineNo}, 'Espresso',
                  ${descriptions}, 1000, 100, 1000, 100, ${opts.parentLineId})
                returning id`,
         ),

@@ -15,7 +15,7 @@ import { invoiceSeries } from "./series.js";
 const BOGUS_PRODUCT = "99999999-9999-4999-8999-999999999999";
 const AT = "2026-07-20T19:20:30+00:00";
 // The trigger checks description KEYS against the venue's invoice_locales (es, ca).
-const DESCRIPTIONS_A = JSON.stringify({ es: "Café solo", ca: "Cafè sol" });
+const DESCRIPTIONS_A = JSON.stringify({ es: "Espresso", ca: "Single espresso" });
 
 let nodeA = "";
 let deviceA = "";
@@ -63,7 +63,7 @@ describe("park & retrieve schema", () => {
     const [product] = await admin
       .insert(products)
       .values({
-        name: "Café solo",
+        name: "Espresso",
 
         unitPrice: 100,
       })
@@ -96,7 +96,7 @@ describe("park & retrieve schema", () => {
     // Positive control: a product_id naming a real row is accepted — so the rejection below
     // is the FK biting, not the line being malformed for some other reason.
     await suite.db.execute(
-      sql`insert into working_order_lines (id, working_order_id, line_no, product_id, name, descriptions, quantity, unit_price_gross, line_total) values (${randomUUID()}, ${wo}, 1, ${productA}, 'Café solo', ${DESCRIPTIONS_A},
+      sql`insert into working_order_lines (id, working_order_id, line_no, product_id, name, descriptions, quantity, unit_price_gross, line_total) values (${randomUUID()}, ${wo}, 1, ${productA}, 'Espresso', ${DESCRIPTIONS_A},
          1000, 110, 100)`,
     );
     // Read back to pin the insert's scale: a `1` would be accepted and mean a thousandth of a
@@ -110,7 +110,7 @@ describe("park & retrieve schema", () => {
     // the same insert with a real `product_id`, differing otherwise only in line number.
     const error = await captureError(() =>
       suite.db.execute(
-        sql`insert into working_order_lines (id, working_order_id, line_no, product_id, name, descriptions, quantity, unit_price_gross, line_total) values (${randomUUID()}, ${wo}, 2, ${BOGUS_PRODUCT}, 'Café solo', ${DESCRIPTIONS_A},
+        sql`insert into working_order_lines (id, working_order_id, line_no, product_id, name, descriptions, quantity, unit_price_gross, line_total) values (${randomUUID()}, ${wo}, 2, ${BOGUS_PRODUCT}, 'Espresso', ${DESCRIPTIONS_A},
            1000, 110, 100)`,
       ),
     );

@@ -38,7 +38,7 @@ describe("B1 snapshot columns and the variant-descriptions locales trigger", () 
     const [prod] = await db
       .insert(products)
       .values({
-        name: "Café solo",
+        name: "Espresso",
 
         unitPrice: 130,
       })
@@ -57,12 +57,12 @@ describe("B1 snapshot columns and the variant-descriptions locales trigger", () 
     return {
       workingOrderId: orderId,
       lineNo: 1,
-      name: "Café solo",
+      name: "Espresso",
       productId,
       variantName: "Grande",
-      variantDescriptions: { es: "Café solo", ca: "Cafè sol" },
+      variantDescriptions: { es: "Espresso", ca: "Single espresso" },
       variantKitchenName: "CAFE GR",
-      descriptions: { es: "Café solo", ca: "Cafè sol" },
+      descriptions: { es: "Espresso", ca: "Single espresso" },
       quantity: 1000,
       unitPriceGross: 143,
       lineTotal: 143,
@@ -72,9 +72,9 @@ describe("B1 snapshot columns and the variant-descriptions locales trigger", () 
 
   it("round-trips the new snapshot columns (name, text variant_name, variant_descriptions, variant_kitchen_name)", async () => {
     const [line] = await db.insert(workingOrderLines).values(lineValues()).returning();
-    expect(line!.name).toBe("Café solo");
+    expect(line!.name).toBe("Espresso");
     expect(line!.variantName).toBe("Grande");
-    expect(line!.variantDescriptions).toEqual({ es: "Café solo", ca: "Cafè sol" });
+    expect(line!.variantDescriptions).toEqual({ es: "Espresso", ca: "Single espresso" });
     expect(line!.variantKitchenName).toBe("CAFE GR");
   });
 
@@ -90,7 +90,7 @@ describe("B1 snapshot columns and the variant-descriptions locales trigger", () 
     const error = await captureError(() =>
       db
         .insert(workingOrderLines)
-        .values(lineValues({ lineNo: 3, variantDescriptions: { es: "Café solo" } })),
+        .values(lineValues({ lineNo: 3, variantDescriptions: { es: "Espresso" } })),
     );
     expect(engineErrorMessage(error)).toBe(VARIANT_LOCALES_REFUSAL);
   });
@@ -100,7 +100,7 @@ describe("B1 snapshot columns and the variant-descriptions locales trigger", () 
       db.insert(workingOrderLines).values(
         lineValues({
           lineNo: 4,
-          variantDescriptions: { es: "Café solo", ca: "Cafè sol", en: "Black coffee" },
+          variantDescriptions: { es: "Espresso", ca: "Single espresso", en: "Black coffee" },
         }),
       ),
     );

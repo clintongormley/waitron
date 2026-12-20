@@ -85,7 +85,7 @@ describe("multilingual item pages", () => {
       const config = { defaultLanguage: "es", languages: ["es", "en"] };
       await writeContentLanguages(tx, config);
       await tx.insert(kitchenCourses).values([
-        { id: "first", name: "STAFF First", customerNames: { es: "Primero" } },
+        { id: "first", name: "STAFF First", customerNames: { es: "First course in Spanish" } },
         { id: "old", name: "STAFF Old", active: false },
       ]);
 

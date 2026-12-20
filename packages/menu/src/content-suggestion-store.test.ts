@@ -275,7 +275,7 @@ it("keeps a placeholder and an internal spelling fix on the item's own row, and 
         {
           corrections: [
             { field: "internal", wrong: "Bread", right: "Bred" },
-            { field: "ca", wrong: "CA bread", right: "Pà" },
+            { field: "ca", wrong: "CA bread", right: "Corrected CA bread" },
           ],
         },
       ),
@@ -297,7 +297,7 @@ it("keeps a placeholder and an internal spelling fix on the item's own row, and 
         language: "ca",
         text: null,
         placeholder: false,
-        fix: { field: "ca", wrong: "CA bread", right: "Pà" },
+        fix: { field: "ca", wrong: "CA bread", right: "Corrected CA bread" },
       },
       text(venue.bread, "es", "CLIENT-ES Bread"),
       text(venue.bread, "en", "CLIENT-EN Bread"),
@@ -681,7 +681,11 @@ it("a later run replaces the item's own row rather than adding a second one", as
 it("a later run replaces a fix to an entered name rather than adding a second one", async () => {
   const { two, rows } = await storeInTwoRuns(
     (bread) =>
-      result(ref(bread), {}, { corrections: [{ field: "ca", wrong: "CA bread", right: "Pà" }] }),
+      result(
+        ref(bread),
+        {},
+        { corrections: [{ field: "ca", wrong: "CA bread", right: "Corrected CA bread" }] },
+      ),
     (bread) =>
       result(ref(bread), {}, { corrections: [{ field: "ca", wrong: "CLIENT", right: "Client" }] }),
   );
