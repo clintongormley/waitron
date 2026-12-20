@@ -7,7 +7,14 @@ import {
   storedLineFacts,
   type RecordSaleLine,
 } from "@waitron/core";
-import { billReopenings, correctivesOf, saleLines, sales, type Transaction } from "@waitron/db";
+import {
+  billReopenings,
+  correctivesOf,
+  ownCorrectivesOf,
+  saleLines,
+  sales,
+  type Transaction,
+} from "@waitron/db";
 import type { FiscalBackend, TrustedClock, VatBreakdownLine } from "@waitron/fiscal";
 import { baseFromGross } from "@waitron/menu";
 import {
@@ -29,7 +36,7 @@ import {
 import type { TradingContext } from "./trading-context.js";
 import { givenBackSql } from "./closed-bill-money.js";
 import { lowerAdded, productKey, unusable } from "./added-rows.js";
-import { dishLinesOfRows } from "./copied-row-dishes.js";
+import { copiedRowSources, dishLinesOfRows } from "./copied-row-dishes.js";
 import { withReceiptListPrices } from "./receipt-lines.js";
 import { withWriteUndone } from "./undone-write.js";
 import { priceForIssuance, type PricedInvoice } from "./working-order-invoice.js";
@@ -318,11 +325,74 @@ async function readClosed(tx: Transaction, invoiceId: SaleId, ownId: SaleId) {
       named.part += line.setMenuPart ?? 0;
     }
   }
+  if (ownId !== invoiceId) figures = await keepEarlierGivenBack(tx, ownId, receipt, figures);
   return {
     figures,
     receipt: [...receipt.values()].filter(({ row }) => row.advanceRole === null),
     added: [...added.values()],
   };
+}
+
+/**
+ * Adds back to the rows of a full invoice reissued from the bill's own sale `ownId` (`sale_reissues`)
+ * what give-backs of `ownId` took off the rows they were copied from, as goodwill, and to `figures`:
+ * the reissue left that money out, or the row out when it was given back whole, while the bill
+ * still charges the dish in full. A replacement repeats the full amounts, so has nothing to add.
+ */
+async function keepEarlierGivenBack(
+  tx: Transaction,
+  ownId: SaleId,
+  receipt: Map<string, ChargedRow>,
+  figures: ReturnType<typeof storedFigures>,
+) {
+  const given = await tx
+    .select({ line: saleLines, split: sales.vatBreakdown })
+    .from(saleLines)
+    .innerJoin(sales, eq(sales.id, saleLines.saleId))
+    .where(
+      and(
+        ownCorrectivesOf(sql`${sales}`, sql`${ownId}`),
+        givenBackSql(sql`${sales}`),
+        isNull(saleLines.deductsSaleId),
+        sql`exists (select 1 from sale_reissues r where r.original_sale_id = ${ownId})`,
+      ),
+    )
+    .orderBy(sql`${sales}.rowid`, asc(saleLines.lineNo));
+  const named = given.flatMap(({ line }) => line.correctsLineId ?? unusable());
+  const sourceOf = await copiedRowSources(tx, ownId, [...receipt.keys(), ...named]);
+  const copyOf = new Map([...receipt.values()].map((copy) => [sourceOf.get(copy.row.id)!, copy]));
+  const sourceRows = await tx
+    .select()
+    .from(saleLines)
+    .where(inArray(saleLines.id, [...new Set(named.map((id) => sourceOf.get(id)!))]));
+  const dishesOf = await dishLinesOfRows(
+    tx,
+    ownId,
+    sourceRows.map(({ id }) => id),
+  );
+  for (const own of groupBy(given, ({ line }) => line.saleId).values()) {
+    const grosses = receiptGrosses(
+      own.map(({ line }) => line),
+      own[0]!.split,
+    );
+    for (const { line } of own) {
+      const source = sourceOf.get(line.correctsLineId!)!;
+      let copy = copyOf.get(source);
+      if (copy === undefined) {
+        const row = sourceRows.find(({ id }) => id === source)!;
+        copy = { row, gross: 0, base: 0, part: 0, dishLineIds: dishesOf.get(row.id)!, goodwill: 0 };
+        copyOf.set(source, copy);
+        receipt.set(row.id, copy);
+      }
+      const back = -decimalToCents(grosses.get(line.id)!);
+      copy.gross += back;
+      copy.base -= line.lineTotal;
+      copy.goodwill += back;
+      copy.part -= line.setMenuPart ?? 0;
+      figures = restate(figures, figuresOf({ ...copy, gross: back, base: -line.lineTotal }));
+    }
+  }
+  return figures;
 }
 
 /** One row's own figures. */

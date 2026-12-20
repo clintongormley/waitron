@@ -571,6 +571,103 @@ describe("closing a reopened full invoice another document replaced", () => {
   });
 });
 
+describe("closing a copied invoice whose earlier document gave money back", () => {
+  it("files nothing when an invoice Change customer moved after part of a dish was given back closes unchanged", async () => {
+    const { billId, saleId } = await fixture.fullInvoice(venue, { cash: "37.00" });
+    await giveBack(saleId, "25.00", "5.00");
+    await moveTo({ venue }, saleId);
+    ok(await reopenInPlace(venue, billId));
+    const before = lastSaleRowid();
+
+    ok(await closeReopened(billId, "unchanged"));
+
+    expect(filedSince(before)).toEqual([]);
+  });
+
+  it("files nothing when an invoice Change customer moved after a whole dish was given back closes unchanged", async () => {
+    const { billId, saleId } = await fixture.fullInvoice(venue, { cash: "37.00" });
+    await giveBack(saleId, "12.00", "12.00");
+    await moveTo({ venue }, saleId);
+    ok(await reopenInPlace(venue, billId));
+    const before = lastSaleRowid();
+
+    ok(await closeReopened(billId, "unchanged"));
+
+    expect(filedSince(before)).toEqual([]);
+  });
+
+  it("files only the dish given away on an invoice Change customer moved after part of another was given back", async () => {
+    const { billId, saleId } = await fixture.fullInvoice(venue, { cash: "37.00" });
+    await giveBack(saleId, "25.00", "5.00");
+    const movedId = await moveTo({ venue }, saleId);
+    ok(await reopenInPlace(venue, billId));
+    await giveAway(billId, "House salad");
+    const before = lastSaleRowid();
+
+    ok(await closeReopened(billId));
+
+    const filed = filedSince(before);
+    expect(filed).toEqual([
+      expect.objectContaining({ correctsSaleId: movedId, total: -1200, tipoFactura: "R1" }),
+    ]);
+    expect(linesOf(filed[0]!.id)).toEqual([{ name: "House salad", gross: -1200 }]);
+  });
+
+  it("refuses giving away a dish part of which was given back before Change customer moved the invoice", async () => {
+    const { billId, saleId } = await fixture.fullInvoice(venue, { cash: "37.00" });
+    await giveBack(saleId, "25.00", "5.00");
+    await moveTo({ venue }, saleId);
+    ok(await reopenInPlace(venue, billId));
+    const line = (await dishesOf(venue, billId)).find((row) => row.name === "Steak")!;
+
+    const given = await send(
+      venue.app,
+      venue.cookie,
+      "POST",
+      `/api/working-orders/${billId}/adjustments`,
+      {
+        submissionId: randomUUID(),
+        expectedRevision: await billRevisionOf(venue, billId),
+        expectedEdit: await inTx(venue, (tx) => readBillEditState(tx, billId)),
+        lineId: line.id,
+        reasonId: await inTx(venue, (tx) => reasonIdOf(tx, GIVE_AWAY_REASON)),
+        action: "comp",
+        note: null,
+      },
+    );
+
+    expect({ status: given.status, code: given.json.code }).toEqual({
+      status: 409,
+      code: "bill.dish_holds_goodwill",
+    });
+  });
+
+  it("files nothing when a receipt made a full invoice after part of a dish was given back closes unchanged", async () => {
+    const party = await printed(venue, await seatedWith(venue, "Steak", "Tarta"));
+    await payInCash(venue, party.tabId, "43.00");
+    await giveBack(await fixture.saleOf(venue, party.tabId), "25.00", "5.00");
+    await madeFullInvoiceOf(party.tabId);
+    ok(await reopenInPlace(venue, party.tabId));
+    const before = lastSaleRowid();
+
+    ok(await closeReopened(party.tabId, "unchanged"));
+
+    expect(filedSince(before)).toEqual([]);
+  });
+});
+
+/** Gives `amount` back in cash on the sale's line filed at `gross`, as the administrator. */
+async function giveBack(saleId: string, gross: string, amount: string) {
+  const cookie = await inTx(venue, (tx) => fixture.adminTillCookie(tx, venue));
+  const read = await send(venue.app, cookie, "GET", `/api/transactions/${saleId}/give-back`);
+  const lines = (read.json as unknown as { lines: { id: string; gross: string }[] }).lines;
+  const line = lines.find((entry) => entry.gross === gross)!;
+  const reasonId = await inTx(venue, (tx) => reasonIdOf(tx, GIVE_AWAY_REASON));
+  const request = fixture.ask("dishes", amount, { lineIds: [line.id] });
+  const body = await fixture.giveBackBody(venue, cookie, saleId, request, reasonId);
+  ok(await send(venue.app, cookie, "POST", `/api/transactions/${saleId}/give-back`, body));
+}
+
 /** A full invoice of a Steak and a Tarta, reopened, an Octopus ordered and closed (an R1 adding
  * it), then moved by Change customer to Lighthouse: `movedId`. */
 async function movedAfterOctopusAdded() {

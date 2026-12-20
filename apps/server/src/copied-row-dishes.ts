@@ -22,6 +22,26 @@ export async function dishLinesOfRows(
   ownId: SaleId,
   rowIds: readonly string[],
 ): Promise<Map<string, string[]>> {
+  const sourceOf = await copiedRowSources(tx, ownId, rowIds);
+  const links = await tx
+    .select({ row: saleLineDishes.saleLineId, dish: saleLineDishes.dishLineId })
+    .from(saleLineDishes)
+    .where(inArray(saleLineDishes.saleLineId, [...new Set(sourceOf.values())]));
+  return new Map(
+    [...sourceOf].map(([id, source]) => [
+      id,
+      links.filter(({ row }) => row === source).map(({ dish }) => dish),
+    ]),
+  );
+}
+
+/** By row id, the row each of `rowIds` was copied from as {@link dishLinesOfRows} follows them:
+ * a row of `ownId` or one a correction added is its own. */
+export async function copiedRowSources(
+  tx: Transaction,
+  ownId: SaleId,
+  rowIds: readonly string[],
+): Promise<Map<string, string>> {
   if (rowIds.length === 0) return new Map();
   const rows = await tx
     .select({ id: saleLines.id, saleId: saleLines.saleId, lineNo: saleLines.lineNo })
@@ -37,16 +57,7 @@ export async function dishLinesOfRows(
     );
     for (const row of own) sourceOf.set(row.id, sources.get(row.lineNo) ?? row.id);
   }
-  const links = await tx
-    .select({ row: saleLineDishes.saleLineId, dish: saleLineDishes.dishLineId })
-    .from(saleLineDishes)
-    .where(inArray(saleLineDishes.saleLineId, [...new Set(sourceOf.values())]));
-  return new Map(
-    rows.map(({ id }) => [
-      id,
-      links.filter(({ row }) => row === sourceOf.get(id)).map(({ dish }) => dish),
-    ]),
-  );
+  return sourceOf;
 }
 
 /** By line number, the row each of `saleId`'s rows `lineNos` was copied from, as
