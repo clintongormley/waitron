@@ -41,6 +41,10 @@ export class WtQrScanner extends LitElement {
         object-fit: cover;
       }
 
+      .form-message {
+        --wt-form-message-margin: var(--wt-space-2) 0 var(--wt-space-3);
+      }
+
       .message {
         margin: 0;
         color: var(--wt-color-text);

@@ -93,6 +93,8 @@ describe("wt-qr-scanner", () => {
     const refusal = line().closest(".form-message[role=alert]")!;
     expect(refusal.querySelectorAll("[data-danger-icon]")).toHaveLength(1);
     expect(el.shadowRoot!.querySelector("video")!.nextElementSibling).toBe(refusal);
+    const video = el.shadowRoot!.querySelector("video")!;
+    expect(refusal.getBoundingClientRect().top - video.getBoundingClientRect().bottom).toBe(16);
     const style = getComputedStyle(line());
     expect(style.color).toBe("rgb(16, 17, 18)");
     expect(style.fontSize).toBe("20px");
