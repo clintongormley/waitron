@@ -3169,7 +3169,6 @@ export class TillApp extends LitElement {
     );
   }
 
-  /** Menu with no open order. Several counters still use the zone chooser. */
   startNewOrder(): void {
     const ids = this.#deviceNavigation()?.counterZoneIds;
     if (ids?.length === 1)
@@ -3243,7 +3242,6 @@ export class TillApp extends LitElement {
     }
   }
 
-  /** The box this app talks to, which names the venue in the device's own memories. */
   #serverOrigin(): string {
     return this.router?.current ?? location.origin;
   }
