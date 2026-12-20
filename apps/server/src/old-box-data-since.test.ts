@@ -205,9 +205,9 @@ describe("the old box's Activity tab", () => {
     "lists entries at the cutoff and after, not before, with the person's name and the kind's code, under the rule's first line, in %s",
     async (language) => {
       const words = OLD_BOX_DATA_WORDS[language];
-      const marta = await namedPerson("Marta Ruiz");
-      await signedIn(marta, CUTOFF - 1);
-      await signedIn(marta, CUTOFF + 60 * MINUTE);
+      const martha = await namedPerson("Martha Reed");
+      await signedIn(martha, CUTOFF - 1);
+      await signedIn(martha, CUTOFF + 60 * MINUTE);
       await signedIn(null, CUTOFF);
       const xml = sheet(
         await build({ kind: "copy", fromMs: CUTOFF }, language),
@@ -227,9 +227,9 @@ describe("the old box's Activity tab", () => {
       expect(row(xml, 4)).toEqual([
         "2026-11-20 12:00:00.000+01:00",
         "dashboard.signed_in",
-        "Marta Ruiz",
+        "Martha Reed",
         "person",
-        marta,
+        martha,
       ]);
       expect(row(xml, 5)).toEqual([]);
       const names = strFromU8(
@@ -562,17 +562,17 @@ async function drawerEntry(
 
 describe("the old box's Payments and cash tab", () => {
   it("lists a part payment, a card payment with no part payment, a card payment that names its part payment, and a drawer entry from the cutoff, and none from before", async () => {
-    const marta = await namedPerson("Marta Ruiz");
+    const martha = await namedPerson("Martha Reed");
     const orderId = await order(12, { opened: CUTOFF - 60 * MINUTE });
-    const before = await partPayment(orderId, marta, CUTOFF - 1);
+    const before = await partPayment(orderId, martha, CUTOFF - 1);
     await cardPayment(orderId, CUTOFF - 1, "ref-before", null);
-    await drawerEntry(marta, CUTOFF - 1, { kind: "cash_payment", billPaymentId: before });
-    await drawerEntry(marta, CUTOFF - 2, { kind: "cash_in" });
-    const part = await partPayment(orderId, marta, CUTOFF, { tip: 50 });
+    await drawerEntry(martha, CUTOFF - 1, { kind: "cash_payment", billPaymentId: before });
+    await drawerEntry(martha, CUTOFF - 2, { kind: "cash_in" });
+    const part = await partPayment(orderId, martha, CUTOFF, { tip: 50 });
     const alone = await cardPayment(orderId, CUTOFF + MINUTE, "ref-alone", null);
-    const cardPart = await partPayment(orderId, marta, CUTOFF + 2 * MINUTE, { method: "card" });
+    const cardPart = await partPayment(orderId, martha, CUTOFF + 2 * MINUTE, { method: "card" });
     const named = await cardPayment(orderId, CUTOFF + 3 * MINUTE, "ref-named", cardPart);
-    const drawer = await drawerEntry(marta, CUTOFF + 4 * MINUTE, {
+    const drawer = await drawerEntry(martha, CUTOFF + 4 * MINUTE, {
       kind: "cash_payment",
       billPaymentId: part,
     });
@@ -590,11 +590,11 @@ describe("the old box's Payments and cash tab", () => {
     );
     // prettier-ignore
     expect([3, 4, 5, 6, 7, 8].map((n) => row(xml, n))).toEqual([
-      ["Payment", shown(CUTOFF), shown(CUTOFF), "5.00", "0.50", "Cash", "Received", "12", "", "", "", "", "", "Marta Ruiz", part],
+      ["Payment", shown(CUTOFF), shown(CUTOFF), "5.00", "0.50", "Cash", "Received", "12", "", "", "", "", "", "Martha Reed", part],
       ["Card payment", shown(CUTOFF + MINUTE), shown(CUTOFF + MINUTE), "7.00", "", "", "Captured", "12", "simulator", "ref-alone", "", "", "", "", alone],
-      ["Payment", shown(CUTOFF + 2 * MINUTE), shown(CUTOFF + 2 * MINUTE), "5.00", "0.00", "Card", "Received", "12", "", "", "", "", "", "Marta Ruiz", cardPart],
+      ["Payment", shown(CUTOFF + 2 * MINUTE), shown(CUTOFF + 2 * MINUTE), "5.00", "0.00", "Card", "Received", "12", "", "", "", "", "", "Martha Reed", cardPart],
       ["Card payment", shown(CUTOFF + 3 * MINUTE), shown(CUTOFF + 3 * MINUTE), "7.00", "", "", "Captured", "12", "simulator", "ref-named", "", cardPart, "", "", named],
-      ["Cash drawer", shown(CUTOFF + 4 * MINUTE), "", "5.00", "", "", "Cash payment", "12", "", "", "", part, "", "Marta Ruiz", drawer],
+      ["Cash drawer", shown(CUTOFF + 4 * MINUTE), "", "5.00", "", "", "Cash payment", "12", "", "", "", part, "", "Martha Reed", drawer],
       [],
     ]);
   });
@@ -651,7 +651,7 @@ describe("the old box's Payments and cash tab", () => {
     });
 
     it("lists a card refund recorded after the cutoff against an earlier capture, as its own line naming the capture", async () => {
-      const marta = await namedPerson("Marta Ruiz");
+      const martha = await namedPerson("Martha Reed");
       const orderId = await order(12, { opened: CUTOFF - 60 * MINUTE });
       const captured = await cardPayment(orderId, CUTOFF - 30 * MINUTE, "ref-refunded", null);
       const key = { provider: "simulator", paymentRef: "ref-refunded" };
@@ -659,7 +659,7 @@ describe("the old box's Payments and cash tab", () => {
         await recordRefund(tx, {
           ...key,
           amount: decimal("3.00"),
-          authorizedBy: marta,
+          authorizedBy: martha,
           providerRefundRef: "re-1",
           at: new Date(CUTOFF + 10 * MINUTE),
         });
@@ -673,7 +673,7 @@ describe("the old box's Payments and cash tab", () => {
       expect(refunds.map((r) => r.state)).toEqual(["succeeded", "failed"]);
       // prettier-ignore
       expect([3, 4, 5, 6].map((n) => row(xml, n))).toEqual([
-        ["Card refund", shown(CUTOFF + 10 * MINUTE), "", "-3.00", "", "", "Completed", "12", "simulator", "ref-refunded", "re-1", "", "", "Marta Ruiz", refunds[0]!.id],
+        ["Card refund", shown(CUTOFF + 10 * MINUTE), "", "-3.00", "", "", "Completed", "12", "simulator", "ref-refunded", "re-1", "", "", "Martha Reed", refunds[0]!.id],
         ["Card payment", shown(CUTOFF - 30 * MINUTE), shown(LATER), "7.00", "", "", "Partially refunded", "12", "simulator", "ref-refunded", "", "", "", "", captured],
         ["Card refund", shown(LATER), "", "-4.00", "", "", "Failed", "12", "simulator", "ref-refunded", "", "", "", "", refunds[1]!.id],
         [],
@@ -683,10 +683,10 @@ describe("the old box's Payments and cash tab", () => {
     });
 
     it("lists each refund recorded, sent, completed or failed from the cutoff as its own line, with the drawer line and card refund that also show its money naming it or its references", async () => {
-      const marta = await namedPerson("Marta Ruiz");
-      const ana = await namedPerson("Ana Gil");
+      const martha = await namedPerson("Martha Reed");
+      const anna = await namedPerson("Anna Green");
       const orderId = await order(12, { opened: CUTOFF - 60 * MINUTE });
-      const paid = await partPayment(orderId, marta, CUTOFF - 30 * MINUTE, { applied: 900 });
+      const paid = await partPayment(orderId, martha, CUTOFF - 30 * MINUTE, { applied: 900 });
       // As `reserveTenderRefund` and `bill-refunds.ts` store a refund before taking it forward.
       const reserve = async (fields: Partial<typeof refunds.$inferInsert>, at: number) => {
         const [saved] = await suite.db
@@ -697,8 +697,8 @@ describe("the old box's Payments and cash tab", () => {
             appliedAmount: 200,
             tipAmount: 0,
             reason: "Cold soup",
-            requestedBy: marta,
-            authorizedBy: ana,
+            requestedBy: martha,
+            authorizedBy: anna,
             source: "device",
             deviceId: venue.deviceId,
             nodeId: venue.nodeId,
@@ -741,7 +741,7 @@ describe("the old box's Payments and cash tab", () => {
           nodeId: venue.nodeId,
           printerId: printer.id,
           deviceId: venue.deviceId,
-          personId: marta,
+          personId: martha,
           recordedAt: cash.completedAt!,
           kind: "cash_refund",
           amount: -250,
@@ -781,7 +781,7 @@ describe("the old box's Payments and cash tab", () => {
           provider: "simulator",
           paymentRef: "ref-card",
           amount: decimal("3.00"),
-          authorizedBy: ana,
+          authorizedBy: anna,
           providerRefundRef: "re-9",
         });
       });
@@ -794,12 +794,12 @@ describe("the old box's Payments and cash tab", () => {
       const xml = await paymentsTab();
       // prettier-ignore
       expect([3, 4, 5, 6, 7, 8, 9].map((n) => row(xml, n))).toEqual([
-        ["Refund", shown(CUTOFF + 2 * MINUTE), shown(CUTOFF + 2 * MINUTE), "-2.00", "-0.50", "Cash", "Completed", "12", "", "", "", paid, "", "Marta Ruiz", cash.id],
-        ["Cash drawer", shown(CUTOFF + 2 * MINUTE), "", "-2.50", "", "", "Cash refund", "", "", "", "", "", cash.id, "Marta Ruiz", drawer.id],
-        ["Refund", shown(CUTOFF - 5 * MINUTE), shown(CUTOFF + 6 * MINUTE), "-3.00", "0.00", "Card", "Completed", "12", "simulator", "ref-card", "re-9", "", "", "Marta Ruiz", late.id],
-        ["Refund", shown(CUTOFF + 8 * MINUTE), shown(CUTOFF + 9 * MINUTE), "-1.00", "0.00", "Card", "Failed", "12", "simulator", "ref-card", "", "", "", "Marta Ruiz", failed.id],
+        ["Refund", shown(CUTOFF + 2 * MINUTE), shown(CUTOFF + 2 * MINUTE), "-2.00", "-0.50", "Cash", "Completed", "12", "", "", "", paid, "", "Martha Reed", cash.id],
+        ["Cash drawer", shown(CUTOFF + 2 * MINUTE), "", "-2.50", "", "", "Cash refund", "", "", "", "", "", cash.id, "Martha Reed", drawer.id],
+        ["Refund", shown(CUTOFF - 5 * MINUTE), shown(CUTOFF + 6 * MINUTE), "-3.00", "0.00", "Card", "Completed", "12", "simulator", "ref-card", "re-9", "", "", "Martha Reed", late.id],
+        ["Refund", shown(CUTOFF + 8 * MINUTE), shown(CUTOFF + 9 * MINUTE), "-1.00", "0.00", "Card", "Failed", "12", "simulator", "ref-card", "", "", "", "Martha Reed", failed.id],
         ["Card payment", shown(CUTOFF - 40 * MINUTE), shown(LATER), "7.00", "", "", "Partially refunded", "12", "simulator", "ref-card", "", "", "", "", captured],
-        ["Card refund", shown(LATER), "", "-3.00", "", "", "Completed", "12", "simulator", "ref-card", "re-9", "", "", "Ana Gil", cardRefund!.id],
+        ["Card refund", shown(LATER), "", "-3.00", "", "", "Completed", "12", "simulator", "ref-card", "re-9", "", "", "Anna Green", cardRefund!.id],
         [],
       ]);
       expect(xml).not.toContain(settledBefore.id);
@@ -813,9 +813,9 @@ describe("the old box's Payments and cash tab", () => {
         recordVoid(tx, { provider: "simulator", paymentRef: "ref-voided" }),
       );
       const held = await cardPayment(orderId, CUTOFF - 40 * MINUTE, "ref-held", null);
-      const marta = await namedPerson("Marta Ruiz");
+      const martha = await namedPerson("Martha Reed");
       await suite.db.run(
-        sql`update payments set hold_provider_amount = 900, held_at = ${iso(CUTOFF - 35 * MINUTE)}, hold_outcome = 'refunded_at_provider', hold_note = 'Refunded', hold_decided_by = ${marta}, hold_decided_at = ${iso(CUTOFF + 3 * MINUTE)} where id = ${held}`,
+        sql`update payments set hold_provider_amount = 900, held_at = ${iso(CUTOFF - 35 * MINUTE)}, hold_outcome = 'refunded_at_provider', hold_note = 'Refunded', hold_decided_by = ${martha}, hold_decided_at = ${iso(CUTOFF + 3 * MINUTE)} where id = ${held}`,
       );
 
       const xml = await paymentsTab();
@@ -827,7 +827,7 @@ describe("the old box's Payments and cash tab", () => {
     });
 
     it("lists a part payment made before the cutoff and received or failed after it, and not one settled before it", async () => {
-      const marta = await namedPerson("Marta Ruiz");
+      const martha = await namedPerson("Martha Reed");
       const orderId = await order(12, { opened: CUTOFF - 60 * MINUTE });
       const outcome = async (
         state: "received" | "failed",
@@ -845,7 +845,7 @@ describe("the old box's Payments and cash tab", () => {
             applied: 500,
             tendered,
             state,
-            requestedBy: marta,
+            requestedBy: martha,
             source: "device",
             deviceId: venue.deviceId,
             createdAt: iso(CUTOFF - 5 * MINUTE),
@@ -862,8 +862,8 @@ describe("the old box's Payments and cash tab", () => {
       const xml = await paymentsTab();
       // prettier-ignore
       expect([3, 4, 5].map((n) => row(xml, n))).toEqual([
-        ["Payment", shown(CUTOFF - 5 * MINUTE), shown(CUTOFF + MINUTE), "5.00", "0.00", "Card", "Failed", "12", "", "", "", "", "", "Marta Ruiz", failed],
-        ["Payment", shown(CUTOFF - 5 * MINUTE), shown(CUTOFF + 2 * MINUTE), "5.00", "0.00", "Card", "Received", "12", "", "", "", "", "", "Marta Ruiz", received],
+        ["Payment", shown(CUTOFF - 5 * MINUTE), shown(CUTOFF + MINUTE), "5.00", "0.00", "Card", "Failed", "12", "", "", "", "", "", "Martha Reed", failed],
+        ["Payment", shown(CUTOFF - 5 * MINUTE), shown(CUTOFF + 2 * MINUTE), "5.00", "0.00", "Card", "Received", "12", "", "", "", "", "", "Martha Reed", received],
         [],
       ]);
       expect(xml).not.toContain(settledBefore);
@@ -874,13 +874,13 @@ describe("the old box's Payments and cash tab", () => {
 describe("the old box's Orders and Payments and cash tabs in Spanish", () => {
   it("in Spanish, the sheet names, headings and state words", async () => {
     const es = OLD_BOX_DATA_WORDS.es;
-    const marta = await namedPerson("Marta Ruiz");
+    const martha = await namedPerson("Martha Reed");
     const orderId = await order(5, { opened: CUTOFF });
     await line(orderId, 1);
     await close(orderId, { settled: CUTOFF + MINUTE });
-    const part = await partPayment(orderId, marta, CUTOFF);
+    const part = await partPayment(orderId, martha, CUTOFF);
     await cardPayment(orderId, CUTOFF + MINUTE, "ref-es", null);
-    await drawerEntry(marta, CUTOFF + 2 * MINUTE, { kind: "cash_payment", billPaymentId: part });
+    await drawerEntry(martha, CUTOFF + 2 * MINUTE, { kind: "cash_payment", billPaymentId: part });
     const bytes = await build({ kind: "all" }, "es");
     const names = strFromU8(unzipSync(bytes)["xl/workbook.xml"]!);
     expect([...names.matchAll(/<sheet name="([^"]+)"/g)].map((m) => m[1])).toEqual([
@@ -958,17 +958,17 @@ describe("the old box's Working hours tab", () => {
 
   it("lists time entries recorded from the cutoff with the person's name, and not earlier ones", async () => {
     const en = OLD_BOX_DATA_WORDS.en;
-    const marta = await namedPerson("Marta Ruiz");
-    const early = await clocked(marta, CUTOFF - 1000);
-    const atCutoff = await clocked(marta, CUTOFF, { entryKind: "out" });
-    const later = await clocked(marta, CUTOFF + 60 * MINUTE, { entryKind: "break_start" });
+    const martha = await namedPerson("Martha Reed");
+    const early = await clocked(martha, CUTOFF - 1000);
+    const atCutoff = await clocked(martha, CUTOFF, { entryKind: "out" });
+    const later = await clocked(martha, CUTOFF + 60 * MINUTE, { entryKind: "break_start" });
     const xml = sheet(await build({ kind: "copy", fromMs: CUTOFF }), en.hoursSheet)!;
     expect(row(xml, 1)).toEqual([
       en.sinceCopyIntro.replace("{time}", "2026-11-20 11:00:00.000+01:00"),
     ]);
     expect(row(xml, 2)).toEqual([...en.hoursColumns]);
     expect(row(xml, 3)).toEqual([
-      "Marta Ruiz",
+      "Martha Reed",
       en.entryKinds.out,
       shown(CUTOFF - MINUTE),
       shown(CUTOFF),
@@ -978,7 +978,7 @@ describe("the old box's Working hours tab", () => {
       atCutoff,
     ]);
     expect(row(xml, 4)).toEqual([
-      "Marta Ruiz",
+      "Martha Reed",
       en.entryKinds.break_start,
       shown(CUTOFF + 59 * MINUTE),
       shown(CUTOFF + 60 * MINUTE),
@@ -1002,8 +1002,8 @@ describe("the old box's Working hours tab", () => {
   });
 
   it("labels a returned day approval in English and Spanish", async () => {
-    const worker = await namedPerson("Marta Ruiz");
-    const manager = await namedPerson("Luis Gil");
+    const worker = await namedPerson("Martha Reed");
+    const manager = await namedPerson("Lewis Green");
     const approval = await clocked(worker, CUTOFF, {
       entryKind: "day_approval",
       recordedByPersonId: manager,
@@ -1020,7 +1020,7 @@ describe("the old box's Working hours tab", () => {
     const es = sheet(await build({ kind: "all" }, "es"), OLD_BOX_DATA_WORDS.es.hoursSheet)!;
 
     expect(row(en, 3)).toEqual([
-      "Marta Ruiz",
+      "Martha Reed",
       "Day approval",
       shown(CUTOFF - MINUTE),
       shown(CUTOFF),
@@ -1036,22 +1036,22 @@ describe("the old box's Working hours tab", () => {
 
   it("a correction names the entry it corrects, its status and reason", async () => {
     const en = OLD_BOX_DATA_WORDS.en;
-    const marta = await namedPerson("Marta Ruiz");
-    const luis = await namedPerson("Luis Gil");
-    const first = await clocked(marta, CUTOFF);
+    const martha = await namedPerson("Martha Reed");
+    const lewis = await namedPerson("Lewis Green");
+    const first = await clocked(martha, CUTOFF);
     const approved = await clocked(
-      marta,
+      martha,
       CUTOFF + MINUTE,
-      correction(first, "approved", "Forgot to clock in", luis),
+      correction(first, "approved", "Forgot to clock in", lewis),
     );
     const disputed = await clocked(
-      marta,
+      martha,
       CUTOFF + 2 * MINUTE,
-      correction(first, "disputed", "Started later", luis),
+      correction(first, "disputed", "Started later", lewis),
     );
     const xml = sheet(await build({ kind: "copy", fromMs: CUTOFF }), en.hoursSheet)!;
     expect(row(xml, 4)).toEqual([
-      "Marta Ruiz",
+      "Martha Reed",
       en.entryKinds.correction,
       shown(CUTOFF),
       shown(CUTOFF + MINUTE),
@@ -1061,7 +1061,7 @@ describe("the old box's Working hours tab", () => {
       approved,
     ]);
     expect(row(xml, 5)).toEqual([
-      "Marta Ruiz",
+      "Martha Reed",
       en.entryKinds.correction,
       shown(CUTOFF + MINUTE),
       shown(CUTOFF + 2 * MINUTE),
@@ -1074,9 +1074,9 @@ describe("the old box's Working hours tab", () => {
 
   it("shows a clock event at the offset it was recorded with, and when it was recorded at the venue's", async () => {
     const en = OLD_BOX_DATA_WORDS.en;
-    const marta = await namedPerson("Marta Ruiz");
+    const martha = await namedPerson("Martha Reed");
     // Recorded on a November day in Madrid (+01:00), but clocked where the offset was -03:00.
-    await clocked(marta, CUTOFF, { eventOffsetMinutes: -180 });
+    await clocked(martha, CUTOFF, { eventOffsetMinutes: -180 });
     const xml = sheet(await build({ kind: "all" }), en.hoursSheet)!;
     expect(row(xml, 3).slice(2, 4)).toEqual([
       "2026-11-20 06:59:00.000-03:00",
@@ -1086,10 +1086,10 @@ describe("the old box's Working hours tab", () => {
 
   it("in Spanish", async () => {
     const es = OLD_BOX_DATA_WORDS.es;
-    const marta = await namedPerson("Marta Ruiz");
-    const luis = await namedPerson("Luis Gil");
-    const first = await clocked(marta, CUTOFF);
-    await clocked(marta, CUTOFF + MINUTE, correction(first, "disputed", "Started later", luis));
+    const martha = await namedPerson("Martha Reed");
+    const lewis = await namedPerson("Lewis Green");
+    const first = await clocked(martha, CUTOFF);
+    await clocked(martha, CUTOFF + MINUTE, correction(first, "disputed", "Started later", lewis));
     const xml = sheet(await build({ kind: "all" }, "es"), es.hoursSheet)!;
     expect(row(xml, 1)).toEqual([es.sinceAllIntro]);
     expect(row(xml, 2)).toEqual([...es.hoursColumns]);

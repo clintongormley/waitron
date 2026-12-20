@@ -488,9 +488,7 @@ also qualifies the historical operation-description references in this section.
   other shared-helper samples and their consumers' dish selectors also remain. Keep those selectors
   with their fixture text. Triage menu, seasonal venue and zone, printer, counter, station,
   kitchen-ticket grouping, payment and queue widget, variant media, and device and printer deletion
-  samples, plus the beer and cake names in `bill-editing.table-actions.test.ts`. Triage private staff and dish names
-  in `old-box-data-since.test.ts`, `split-after-print.test.ts`,
-  `clock-unconfirmed-gate.test.ts` and `set-menu-edits.test.ts`. Keep the accented search cases.
+  samples, plus the beer and cake names in `bill-editing.table-actions.test.ts`. Keep the accented search cases.
   Triage private record bindings and projections in the recipient builder, boot and restart reset tests. Triage
   `receipt-document.test.ts` fixture descriptions and test titles while preserving
   Spanish receipt output and deliberate locale checks. Fiscal-sale descriptions also retain
