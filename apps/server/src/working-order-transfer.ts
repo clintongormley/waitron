@@ -27,6 +27,7 @@ import {
 import { or, eq, and, inArray, sql, isNull, isNotNull, exists } from "drizzle-orm";
 import { setImmediate as nextTurn } from "node:timers/promises";
 import {
+  billCharges,
   dropSharesMovedIn,
   giveSharesBack,
   noteDiscountOrigin,
@@ -190,6 +191,10 @@ export async function moveOrderLines(
   const checksTarget = source.length > 0 && !deferTarget;
   const before = checksTarget ? await totalBeforeEdit(tx, cfg, toTabId) : null;
 
+  const chargedBefore =
+    opts.discounts === "into_existing" && source.length > 0
+      ? new Map([[fromTabId, await billCharges(tx, fromTabId)]])
+      : undefined;
   // Moved in place so every row keyed on the line id survives. Destination numbers start beyond its
   // current maximum, so no update collides on `(working_order_id, line_no)`.
   for (let index = 0; index < source.length; index++) {
@@ -212,7 +217,8 @@ export async function moveOrderLines(
         : await setMenuDiscountsArriving(tx, toTabId, moved, lineNos === undefined);
     if (into === "into_existing") await dropSharesMovedIn(tx, toTabId, lineIds);
     await regroupBills(tx, deferTarget ? [fromTabId] : [fromTabId, toTabId]);
-    if (into !== undefined) await shareMovedDiscounts(tx, toTabId, into, moved, arriving);
+    if (into !== undefined)
+      await shareMovedDiscounts(tx, toTabId, into, moved, arriving, chargedBefore);
     await stampSentOrderNumber(tx, lineIds, from.orderNumber);
 
     await recordPortionEvents(tx, lineIds, {

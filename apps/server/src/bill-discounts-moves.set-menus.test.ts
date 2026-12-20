@@ -517,6 +517,24 @@ describe("a bill of a Daily of Soup and Hake (14.00) and a Sea bass (19.00), who
     });
   });
 
+  it("gives back the Soup's part of 10.00 off when it alone comes back to its Daily from the Special it formed on a new bill", async () => {
+    const { bill } = await twoBills(["Soup", "Hake", "Sea bass"], [], []);
+    await inTx(venue, (tx) => holdDiscount(tx, giver, { workingOrderId: bill.tabId, ...tenEuros }));
+    const soup = await id(bill, "Soup");
+    const newBill = await move(bill, null, [soup, await id(bill, "Sea bass")]);
+
+    await move(newBill, bill, [soup]);
+
+    // The Special (20.00) leaving the Sea bass (19.00) charges 1.00 less: of its 5.88 share, the
+    // 0.29 that 1.00 takes goes back.
+    expect(await shown(bill)).toEqual({ total: "9.59", takes: 441, held: [amountOn("bill", 441)] });
+    expect(await shown(newBill)).toEqual({
+      total: "13.41",
+      takes: 559,
+      held: [amountOn("bill", 559)],
+    });
+  });
+
   it("gives moved dishes none of 10.00 off on a bill that already exists, one of them joining a set menu there", async () => {
     // With the Sirloin's Daily there, the Soup joins that Daily and the Sea bass is 19.00.
     const { bill, other } = await twoBills(["Soup", "Hake", "Sea bass"], [], ["Sirloin"]);

@@ -330,7 +330,9 @@ function sharesIntoNewBill(
  * and as much of an amount's share as the new bill takes moves into a whole-bill share of it, the
  * rest staying on the source. Into an existing bill the moved lines take none: only that bill's
  * own whole-bill discounts cover them (owner, 2026-12-20), except that an amount's share goes
- * back into the amount it was shared from when `toBillId` holds it. Into a new bill holding lines
+ * back into the amount it was shared from when `toBillId` holds it, measured by `chargedBefore`,
+ * what each source charged before the move ({@link giveSharesBackToTheirAmounts}). Into a new
+ * bill holding lines
  * of several bills (D9) the moved lines take shares of their own ({@link shareOntoLines}). First,
  * each of `arriving`, read before the destination's set menus were worked out again, goes on the
  * row now holding its dishes.
@@ -341,6 +343,7 @@ export async function shareMovedDiscounts(
   into: DiscountMove,
   moves: readonly MovedLines[],
   arriving: readonly ArrivingSetMenu[] = [],
+  chargedBefore: ReadonlyMap<string, number> = new Map(),
 ): Promise<void> {
   const fromIds = [
     ...new Set(moves.filter(({ lineIds }) => lineIds.length > 0).map((m) => m.fromBillId)),
@@ -377,7 +380,7 @@ export async function shareMovedDiscounts(
     return;
   }
   if (into === "into_existing") {
-    await giveSharesBackToTheirAmounts(tx, toBillId, moves, held, lines, onDestination, menuRows);
+    await giveSharesBackToTheirAmounts(tx, held, lines, onDestination, chargedBefore);
     return;
   }
   await shareOntoLines(tx, toBillId, moves, held, lines, onDestination, menuRows);
@@ -486,33 +489,33 @@ const wholeBillAmounts = (rows: readonly PendingDiscount[]): Set<string> =>
   );
 
 /**
- * Moves back into each whole-bill amount of `onDestination`, the rows of `toBillId`, the bill
- * `moves` took lines to, the moved lines' part of each amount of `held` shared from it: their part
- * of what their source and they charge, before discounts, the cent left over staying on the source;
- * all of it when the source charges nothing more, as a moved dish joining a set menu there can
- * charge nothing of its own.
+ * Moves back into each whole-bill amount of `onDestination`, the rows of the bill a move took
+ * lines to, the moved lines' part of each amount of `held` shared from it: what their source,
+ * left with `lines`, charges less than the `chargedBefore` the move, against what it still charges,
+ * before discounts, the cent left over staying on the source; all of it when the source charges
+ * nothing more. The source's own charges are measured, not the moved lines' there, as a dish moved
+ * out of a set menu or into one can charge nothing of its own.
  */
 async function giveSharesBackToTheirAmounts(
   tx: Transaction,
-  toBillId: string,
-  moves: readonly MovedLines[],
   held: readonly PendingDiscount[],
   lines: ReadonlyMap<string, BillDiscountLine[]>,
   onDestination: readonly PendingDiscount[],
-  menuRows: ReadonlyMap<string, string>,
+  chargedBefore: ReadonlyMap<string, number>,
 ): Promise<void> {
   const amounts = wholeBillAmounts(onDestination);
-  const destination = lines.get(toBillId) ?? [];
   for (const row of held) {
     if (row.sharedFrom === null || !amounts.has(row.sharedFrom)) continue;
     const left = charges(lines.get(row.billId) ?? []);
-    const movedIds = new Set(
-      moves.filter(({ fromBillId }) => fromBillId === row.billId).flatMap(({ lineIds }) => lineIds),
-    );
-    const arrived = charges(sharingLines(destination, movedIds, menuRows));
-    const cents = left === 0 ? row.amount! : byQuantity(row.amount!, [left, arrived])[1]!;
+    const gone = Math.max(0, (chargedBefore.get(row.billId) ?? left) - left);
+    const cents = left === 0 ? row.amount! : byQuantity(row.amount!, [left, gone])[1]!;
     if (cents > 0) await moveShare(tx, row.id, cents, row.sharedFrom);
   }
+}
+
+/** What the bill `billId` charges before discounts, in cents. */
+export async function billCharges(tx: Transaction, billId: string): Promise<number> {
+  return charges((await readBillDiscountLines(tx, [billId])).get(billId) ?? []);
 }
 
 /** Each bill's name as a refusal names it: its number and where it is. */
