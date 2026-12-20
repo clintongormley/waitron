@@ -32,10 +32,10 @@ export class FloorPlanTablesPanel extends LitElement {
         --columns: var(--wt-tap-min) minmax(0, 2.5fr) calc(var(--wt-space-6) + var(--wt-space-2))
           minmax(0, 1fr);
       }
-      @container (width >= 350px) {
+      @container (width >= 320px) {
         .columns,
         .row {
-          --columns: var(--wt-tap-min) minmax(0, 1fr) var(--wt-tap-min) minmax(0, 1fr);
+          --columns: var(--wt-tap-min) minmax(0, 1fr) var(--wt-tap-min) minmax(0, 1.25fr);
         }
       }
       .title {
@@ -72,9 +72,6 @@ export class FloorPlanTablesPanel extends LitElement {
         align-items: center;
         column-gap: var(--wt-space-2);
       }
-      .row {
-        padding-inline: var(--wt-space-2);
-      }
       .row .toggle {
         display: flex;
         align-items: center;
@@ -89,9 +86,6 @@ export class FloorPlanTablesPanel extends LitElement {
         grid-template-columns: subgrid;
         align-items: center;
         column-gap: var(--wt-space-2);
-      }
-      .columns {
-        padding-inline: var(--wt-space-2);
       }
       .heads {
         font-size: var(--wt-font-size-sm);
@@ -115,7 +109,6 @@ export class FloorPlanTablesPanel extends LitElement {
         display: grid;
         grid-template-columns: minmax(0, 1fr) auto;
         align-items: center;
-        column-gap: var(--wt-space-2);
         border-radius: var(--wt-radius-md);
       }
       li[aria-current="true"] {
@@ -156,8 +149,7 @@ export class FloorPlanTablesPanel extends LitElement {
       .mark {
         grid-column: 1;
         margin: 0;
-        padding: 0 var(--wt-space-2) var(--wt-space-2)
-          calc(var(--wt-space-2) + var(--wt-tap-min) + var(--wt-space-2));
+        padding: 0 var(--wt-space-2) var(--wt-space-2) calc(var(--wt-tap-min) + var(--wt-space-2));
         color: var(--wt-color-danger);
         font-size: var(--wt-font-size-sm);
       }
