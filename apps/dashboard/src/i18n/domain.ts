@@ -1,5 +1,5 @@
 import {
-  BUILT_IN_ROLE_NAMES,
+  PERSON_ROLE_NAMES,
   PERSON_STATUS_NAMES,
   foldForUniqueness,
   formatDecimalNumber,
@@ -187,13 +187,6 @@ const PRINT_JOB_STATUS_NAMES: NameTable = {
   },
 };
 
-const DASHBOARD_ACCESS_ROLE_NAMES = {
-  staff: { ...BUILT_IN_ROLE_NAMES.staff, "ca-ES": "Personal", "gl-ES": "Persoal" },
-  supervisor: { ...BUILT_IN_ROLE_NAMES.supervisor, "ca-ES": "Supervisor", "gl-ES": "Supervisor" },
-  manager: { ...BUILT_IN_ROLE_NAMES.manager, "ca-ES": "Responsable", "gl-ES": "Responsable" },
-  admin: { ...BUILT_IN_ROLE_NAMES.admin, "ca-ES": "Administrador", "gl-ES": "Administrador" },
-} satisfies Record<keyof typeof BUILT_IN_ROLE_NAMES, NameTable[string]>;
-
 const BUILT_IN_LABEL = {
   en: "Built in",
   es: "Integrado",
@@ -205,14 +198,8 @@ export function builtInLabel(locale = currentLocale()): string {
   return pickLocale(BUILT_IN_LABEL, locale);
 }
 
-const DASHBOARD_PERSON_STATUS_NAMES = {
-  pending: { ...PERSON_STATUS_NAMES.pending, "ca-ES": "Pendent", "gl-ES": "Pendente" },
-  active: { ...PERSON_STATUS_NAMES.active, "ca-ES": "Actiu", "gl-ES": "Activo" },
-  suspended: { ...PERSON_STATUS_NAMES.suspended, "ca-ES": "Desactivat", "gl-ES": "Desactivado" },
-} satisfies Record<keyof typeof PERSON_STATUS_NAMES, NameTable[string]>;
-
 export function roleName(value: string, locale: string = currentLocale()): string {
-  return resolveNameTable(DASHBOARD_ACCESS_ROLE_NAMES, value, locale);
+  return resolveNameTable(PERSON_ROLE_NAMES, value, locale);
 }
 
 type AccessRoleName = Pick<AccessRole, "builtInKey" | "name">;
@@ -277,7 +264,7 @@ export function swapDirectionName(direction: string, locale: string = currentLoc
 }
 
 export function statusName(value: string, locale: string = currentLocale()): string {
-  return resolveNameTable(DASHBOARD_PERSON_STATUS_NAMES, value, locale);
+  return resolveNameTable(PERSON_STATUS_NAMES, value, locale);
 }
 
 /** A rate ("7.50") as the person's locale writes a number, "7.5" or "7,5". */

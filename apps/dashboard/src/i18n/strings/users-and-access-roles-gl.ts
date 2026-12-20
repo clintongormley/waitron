@@ -1,3 +1,4 @@
+import { NO_ACCESS_ROLE_NAMES } from "@waitron/shared";
 import { galicianProfile } from "./profile-gl.js";
 import { galicianSignInAndShell } from "./sign-in-shell-gl.js";
 
@@ -171,7 +172,7 @@ export const galicianUsersAndAccessRoles = {
     "Non se enviou a invitación nin se gardou ningún cambio. Esta conta carece dun enderezo de correo e a túa conta non ten permiso para engadilo.",
   "person.new": "Engade un usuario",
   "person.name": "Nome",
-  "person.no_access_role": "Sen rol de acceso",
+  "person.no_access_role": NO_ACCESS_ROLE_NAMES["gl-ES"],
   "person.reload_job_roles": "Volve cargar",
   "person.retry_languages": "Volve cargar os idiomas",
   "person.job_roles": "Roles do persoal",

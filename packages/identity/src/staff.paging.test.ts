@@ -102,6 +102,36 @@ it("pages the complete ordered roster, clamps a shrinking page, and searches bey
   expect((await read(token, { roleIds: [crypto.randomUUID()] })).total).toBe(0);
 });
 
+it.each(["ca-ES", "ca-ES-valencia", "gl-ES"])(
+  "orders users by displayed roles including users without access in %s",
+  async (locale) => {
+    const { token } = await openManagementSession(suite.db, "admin");
+    const { staff, manager } = await withTransaction(suite.db, ensureBuiltInRoles);
+    const worker = crypto.randomUUID();
+    const lead = crypto.randomUUID();
+    const unassigned = crypto.randomUUID();
+    await withTransaction(suite.db, async (tx) => {
+      await tx.insert(persons).values(
+        withFoldedPersonKeys([
+          { id: worker, displayName: "Roster Z" },
+          { id: lead, displayName: "Roster M" },
+          { id: unassigned, displayName: "Roster A" },
+        ]),
+      );
+      await tx.insert(personRoles).values([
+        { personId: worker, roleId: staff },
+        { personId: lead, roleId: manager },
+      ]);
+    });
+    const result = await read(token, { locale, search: "Roster", sortKey: "role" });
+    expect(result.rows.map(({ personId, roleIds }) => [personId, roleIds])).toEqual([
+      [worker, [staff]],
+      [lead, [manager]],
+      [unassigned, []],
+    ]);
+  },
+);
+
 it("sorts every column by the displayed text with empty values, stable ties and localized roles/status", async () => {
   const { token } = await openManagementSession(suite.db, "admin");
   const seeded = await withTransaction(suite.db, (tx) =>
