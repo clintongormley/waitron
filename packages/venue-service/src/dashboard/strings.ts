@@ -73,10 +73,10 @@ const en = {
   "venue.delete_refusal_table_delivery_in_progress":
     "Delivery is in progress for these orders: {names}.",
   "venue.delete_refusal_table_delivery_in_progress_unnamed":
-    "There are deliveries in progress to the selected tables.",
-  "venue.delete_refusal_table_booked_one": "This booking is still open: {names}.",
-  "venue.delete_refusal_table_booked": "These bookings are still open: {names}.",
-  "venue.delete_refusal_table_booked_unnamed": "The selected tables have bookings.",
+    "There are deliveries in progress to the tables being deleted.",
+  "venue.delete_refusal_table_booked_one": "This booking uses a table being deleted: {names}.",
+  "venue.delete_refusal_table_booked": "These bookings use tables being deleted: {names}.",
+  "venue.delete_refusal_table_booked_unnamed": "The tables being deleted have bookings.",
   "venue.delete_refusal_zone_order_in_progress": "An order is still open or placed in this zone.",
   "venue.delete_refusal_department_order_in_progress":
     "An order is still open or placed in this department.",
@@ -1107,10 +1107,10 @@ const es: Record<keyof typeof en, string> = {
   "venue.delete_refusal_table_delivery_in_progress":
     "La entrega de estos pedidos está en curso: {names}.",
   "venue.delete_refusal_table_delivery_in_progress_unnamed":
-    "Hay entregas en curso a las mesas seleccionadas.",
-  "venue.delete_refusal_table_booked_one": "Esta reserva sigue abierta: {names}.",
-  "venue.delete_refusal_table_booked": "Estas reservas siguen abiertas: {names}.",
-  "venue.delete_refusal_table_booked_unnamed": "Hay reservas en las mesas seleccionadas.",
+    "Hay entregas en curso a las mesas que se eliminan.",
+  "venue.delete_refusal_table_booked_one": "Esta reserva usa una mesa que se elimina: {names}.",
+  "venue.delete_refusal_table_booked": "Estas reservas usan mesas que se eliminan: {names}.",
+  "venue.delete_refusal_table_booked_unnamed": "Hay reservas en las mesas que se eliminan.",
   "venue.delete_refusal_zone_order_in_progress": "Hay un pedido abierto o enviado en esta zona.",
   "venue.delete_refusal_department_order_in_progress":
     "Hay un pedido abierto o enviado en este departamento.",

@@ -94,7 +94,11 @@ it.each([
     "Delivery is in progress for this order: {names}.",
     "La entrega de este pedido está en curso: {names}.",
   ],
-  ["table.booked", "This booking is still open: {names}.", "Esta reserva sigue abierta: {names}."],
+  [
+    "table.booked",
+    "This booking uses a table being deleted: {names}.",
+    "Esta reserva usa una mesa que se elimina: {names}.",
+  ],
   [
     "zone.order_in_progress",
     "An order is still open or placed in this zone.",
@@ -379,14 +383,14 @@ it.each([
   [
     "table.booked",
     [
-      "This booking is still open: Anna.",
-      "These bookings are still open: Anna, Lewis.",
-      "The selected tables have bookings.",
+      "This booking uses a table being deleted: Anna.",
+      "These bookings use tables being deleted: Anna, Lewis.",
+      "The tables being deleted have bookings.",
     ],
     [
-      "Esta reserva sigue abierta: Anna.",
-      "Estas reservas siguen abiertas: Anna, Lewis.",
-      "Hay reservas en las mesas seleccionadas.",
+      "Esta reserva usa una mesa que se elimina: Anna.",
+      "Estas reservas usan mesas que se eliminan: Anna, Lewis.",
+      "Hay reservas en las mesas que se eliminan.",
     ],
   ],
   [
@@ -394,12 +398,12 @@ it.each([
     [
       "Delivery is in progress for this order: Anna.",
       "Delivery is in progress for these orders: Anna, Lewis.",
-      "There are deliveries in progress to the selected tables.",
+      "There are deliveries in progress to the tables being deleted.",
     ],
     [
       "La entrega de este pedido está en curso: Anna.",
       "La entrega de estos pedidos está en curso: Anna, Lewis.",
-      "Hay entregas en curso a las mesas seleccionadas.",
+      "Hay entregas en curso a las mesas que se eliminan.",
     ],
   ],
   [
