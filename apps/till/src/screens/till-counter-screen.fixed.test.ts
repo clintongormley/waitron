@@ -182,8 +182,9 @@ it("keeps Pay available while a partly paid order's balance loads", async () => 
   expect([...totals!.querySelectorAll("dd")].map((amount) => amount.textContent)).toEqual(
     ["7.80", "5.00", "2.80"].map((amount) => formatMoney(amount, currentLocale())),
   );
-  const [whole, , remainder] = totals!.querySelectorAll("dd");
-  expect(getComputedStyle(remainder!).fontSize).toBe(getComputedStyle(whole!).fontSize);
+  expect(
+    [...totals!.querySelectorAll("dt, dd")].map((cell) => getComputedStyle(cell).fontSize),
+  ).toEqual(["14px", "14px", "14px", "14px", "22px", "22px"]);
   expect(tender.shadowRoot!.querySelector("[data-counter-pay]")).not.toBeNull();
   expect(el.shadowRoot!.querySelector("[data-counter-bill-payments]")).toBeNull();
 
@@ -231,10 +232,11 @@ it("shows one live Counter balance while hiding settlement through the next bala
     [...root.querySelectorAll("[data-bill-totals] dd")].map((amount) => amount.textContent);
   const localMoney = (amount: string) => formatMoney(amount, currentLocale());
   expect(amounts()).toEqual(["15.60", "18.60", "3.00"].map(localMoney));
-  const [whole, , excess] = root.querySelectorAll("[data-bill-totals] dd");
-  expect(parseFloat(getComputedStyle(excess!).fontSize)).toBeGreaterThan(
-    parseFloat(getComputedStyle(whole!).fontSize),
-  );
+  expect(
+    [...root.querySelectorAll("[data-bill-totals] dt, [data-bill-totals] dd")].map(
+      (cell) => getComputedStyle(cell).fontSize,
+    ),
+  ).toEqual(["14px", "14px", "14px", "14px", "22px", "22px"]);
   expect(root.querySelector("[data-overpaid]")).not.toBeNull();
   expect(root.querySelector("till-total, [data-give-back], [data-keep-as-tip]")).toBeNull();
   expect(root.querySelector(".bill-order-totals p")).toBeNull();

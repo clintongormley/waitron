@@ -602,7 +602,8 @@ describe("A803 pay scope", () => {
     expect(await footParts(el)).toEqual(["bill still to pay", "table still to pay", "foot pay"]);
     const [whole, , remaining] = el.shadowRoot!.querySelectorAll("[data-bill-totals] dd");
     expect(remaining?.textContent?.trim()).toBe("€8.00");
-    expect(getComputedStyle(remaining!).fontSize).toBe(getComputedStyle(whole!).fontSize);
+    expect(getComputedStyle(whole!).fontSize).toBe("14px");
+    expect(getComputedStyle(remaining!).fontSize).toBe("22px");
   });
 
   it.each([

@@ -778,6 +778,8 @@ Set `CounterFoot.sendLoading` while the till sends the order. The shared foot sh
 Set `CounterFoot.payAmountPending` to centre the label without the amount while Pay remains available to open the payment window.
 For a sent Counter order you can edit, pass its balance as `sentBalance` to `billOrderTotals`.
 This shows the payment breakdown without adding refund controls to the order.
+On tables and at the Counter, the last line uses the title size for both the label and the amount
+when the bill has money left to pay or an overpayment. Total and Paid stay at body size.
 
 For a table ready to finish, pass `onFinish`
 and set `payAmount` and `sendCount` to `null`. The footer uses the main button for **Finish table**
