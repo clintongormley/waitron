@@ -80,7 +80,7 @@ export const fiscalSetupStrings = {
     confirmed: "Current original confirmed. Continue to review.",
     refusal: "Request unsuccessful, please try again.",
     keyError: "Check the public key and independent fingerprint.",
-    inputError: "Check the public allocation file.",
+    inputError: "The public allocation file is not valid.",
     waiting: "Working…",
     publicOnly:
       "Public files only. Never select a custody key, protected key file or secret recovery sheet.",
@@ -134,7 +134,7 @@ export const fiscalSetupStrings = {
     confirmed: "Original vigente confirmado. Continúa para revisar.",
     refusal: "No se pudo completar la solicitud. Inténtalo de nuevo.",
     keyError: "Comprueba la clave pública y la huella independiente.",
-    inputError: "Comprueba el archivo público de asignación.",
+    inputError: "El archivo público de asignación no es válido.",
     waiting: "En curso…",
     publicOnly:
       "Solo archivos públicos. No selecciones una clave de custodia, un archivo de clave protegido ni el papel secreto.",

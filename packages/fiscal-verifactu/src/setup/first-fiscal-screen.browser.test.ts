@@ -226,7 +226,14 @@ it("imports the public assignment without enrolling trust and requires independe
     },
   ]);
 });
-it("keeps a server refusal beside the public input and does not enrol or confirm anything", async () => {
+function importRefusal(el: FirstFiscalScreen) {
+  return el
+    .shadowRoot!.querySelector("[data-test=import]")
+    ?.closest("wt-form-actions")
+    ?.shadowRoot?.querySelector("[role=alert]")?.textContent;
+}
+
+it("shows a server refusal above Import and does not enrol or confirm anything", async () => {
   const { el, calls } = await mount({
     async importInput() {
       throw { code: "sif.allocation_invalid" };
@@ -235,9 +242,7 @@ it("keeps a server refusal beside the public input and does not enrol or confirm
   await candidates(el);
   await file(el, "allocation-file", input);
   await click(el, "import");
-  await expect
-    .poll(() => el.shadowRoot!.querySelector("[data-test=allocation-error]")?.textContent)
-    .toContain("Check");
+  await expect.poll(() => importRefusal(el)).toContain("The public allocation file is not valid.");
   expect(calls.map((call) => call.action)).toEqual(["candidates"]);
   expect(el.shadowRoot!.querySelector("[data-test=key-file]")).toBeNull();
 });
@@ -246,9 +251,7 @@ it("refuses secret-bearing or oversized input before sending it to the box API",
   await candidates(el);
   await file(el, "allocation-file", { ...input, privateKey: "PRIVATE SENTINEL" });
   await click(el, "import");
-  await expect
-    .poll(() => el.shadowRoot!.querySelector("[data-test=allocation-error]")?.textContent)
-    .toContain("Check");
+  await expect.poll(() => importRefusal(el)).toContain("The public allocation file is not valid.");
   expect(calls.map((call) => call.action)).toEqual(["candidates"]);
   expect(el.shadowRoot!.textContent).not.toContain("PRIVATE SENTINEL");
 });
@@ -357,8 +360,8 @@ it("refuses a public file over 64 KiB before reading or uploading it", async () 
   try {
     await click(el, "import");
     await expect
-      .poll(() => el.shadowRoot!.querySelector("[data-test=allocation-error]")?.textContent)
-      .toContain("Check");
+      .poll(() => importRefusal(el))
+      .toContain("The public allocation file is not valid.");
     expect(read).not.toHaveBeenCalled();
     expect(calls.map((call) => call.action)).toEqual(["candidates"]);
   } finally {
@@ -516,8 +519,8 @@ it.each([
     await file(el, "allocation-file", value);
     await click(el, "import");
     await expect
-      .poll(() => el.shadowRoot!.querySelector("[data-test=allocation-error]")?.textContent)
-      .toContain("Check");
+      .poll(() => importRefusal(el))
+      .toContain("The public allocation file is not valid.");
     expect(uploaded).toEqual([]);
   },
 );
@@ -536,9 +539,7 @@ it("refuses secret-bearing fields nested in an otherwise public allocation befor
     approval: input.approval,
   });
   await click(el, "import");
-  await expect
-    .poll(() => el.shadowRoot!.querySelector("[data-test=allocation-error]")?.textContent)
-    .toContain("Check");
+  await expect.poll(() => importRefusal(el)).toContain("The public allocation file is not valid.");
   expect(uploaded).toEqual([]);
 });
 

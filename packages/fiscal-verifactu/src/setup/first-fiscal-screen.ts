@@ -125,9 +125,6 @@ export class FirstFiscalScreen extends LitElement {
         margin-inline-start: 0;
         margin-block-end: var(--wt-space-2);
       }
-      .error {
-        color: var(--wt-color-danger);
-      }
       .choices {
         display: flex;
         flex-wrap: wrap;
@@ -436,8 +433,7 @@ export class FirstFiscalScreen extends LitElement {
               >
               <p>${t.publicOnly}</p>
               ${this.#file("allocation-file", t.allocation, "allocationFile")}
-              ${this.error === "allocation" ? html`<p class="error" data-test="allocation-error" role="alert">${t.inputError}</p>` : nothing}
-              <wt-form-actions
+              <wt-form-actions .error=${this.error === "allocation" ? t.inputError : ""}
                 ><wt-button
                   data-test="import"
                   variant=${this.draft.allocationFile ? "primary" : "secondary"}
