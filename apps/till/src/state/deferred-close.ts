@@ -155,6 +155,7 @@ export interface DeferredClosing {
   expectedEdit?: BillEditExpected | null;
   /** Find a bill's: the bill selection it was opened from (`FoundDeferredClose.selected`). */
   selection?: number;
+  /** A handheld can start in Pay without an order screen to return to. */
   returnToCounterPay?: boolean;
   billId: string;
   visit: number;

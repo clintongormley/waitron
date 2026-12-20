@@ -31,7 +31,7 @@ import {
 } from "../state/deferred-close.js";
 import { FoundDeferredClose } from "../state/found-deferred-close.js";
 import type { HeldInvoice } from "../state/held-invoice.js";
-import type { BillPaying, PayingOrder } from "../state/table-pay-quote.js";
+import { quietPayOf, type BillPaying, type PayingOrder } from "../state/table-pay-quote.js";
 import type {
   DeferredSend,
   Drill,
@@ -146,7 +146,7 @@ export class TillDeferredClose {
 
   offerFor(open: BillPaying): DeferredOffer {
     // Find a bill can open Pay directly on a handheld with no Counter menu.
-    if (open.surface === "counter" && !open.counterPayPanel && !open.found)
+    if (open.surface === "counter" && open.way === "whole" && !quietPayOf(open))
       return this.#counterOffer(open.billId, open.balance);
     const bill = this.options.partyBills().find((row) => row.workingOrderId === open.billId);
     if (open.surface !== "table" || bill === undefined) return { state: "hidden" };

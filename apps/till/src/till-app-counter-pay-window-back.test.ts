@@ -587,6 +587,9 @@ it("keeps a refused collection correction for retry without changing the saved n
   await press(el, "[data-name-save]");
   expect(counter(el).store.label).toBe("Alex");
   expect(setWorkingOrderLabel).toHaveBeenCalledTimes(2);
+  counter(el).store.label = "Sam";
+  await flush(el);
+  expect((await edit()).value).toBe("Sam");
 });
 
 it("corrects a stored collection name from the Counter bill menu after Back from Pay", async () => {
