@@ -849,6 +849,10 @@ les al·lèrgies, tria **Cap** o **Afegeix al·lèrgies**. Introdueix el nom de 
 que ha d’evitar, i selecciona els seus plats. Si dos plats tenen el mateix nom, comprova’n la quantitat abans de marcar-ne un. Per exemple, `Peix 0,5 kg` és mig quilo. Si la cuina ha tancat, treu els plats indicats o tria **Envia igualment** si la cuina hi està d’acord. Després toca
 **Cobra** o **Envia** per continuar.
 
+Si ningú no ha menjat, obre la comanda de taulell ja enviada i tria **⋮** → **Tanca sense cobrar**.
+Revisa els plats que es retiraran abans de confirmar. Si el client ha menjat i ha marxat sense pagar,
+tria [Ajorna el pagament](table-service.md#deferred-payment) per mantenir el deute.
+
 Si has enviat la comanda abans de cobrar, hi pots afegir més plats. El botó d’inici i el de
 tornar enrere del navegador els desen sense enviar-los a la cuina. Cerca **sense enviar** a
 **En preparació**. Envia o treu els plats afegits abans de cobrar. Fes servir

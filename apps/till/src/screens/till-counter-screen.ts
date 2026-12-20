@@ -703,7 +703,7 @@ export class TillCounterScreen extends LitElement {
     const due = draftBillDue(sent, draftTotal) ?? draftTotal ?? sent?.outstanding;
     const displayed = sent && due !== undefined ? amountToPay(due) : payAmount;
     const figure = this.store.lineCount && sent !== null ? displayed : null;
-    const { title, heading } = bill.counterTitles(this, figure);
+    const { title, heading, label } = bill.counterTitles(this, figure);
     const hasPayWindow = opensCounterPay(hasSetMenus, paymentWindow, paymentTotal);
     const listing = storedListing(this.store, this.nutritionLines ?? this.storedLines);
     const opened = this.#openRow.line(this.store);
@@ -810,7 +810,7 @@ export class TillCounterScreen extends LitElement {
             counter-ticket
             @counter-move=${() => bill.moveDisplayed(this)}
             @counter-discard=${() => bill.discardDisplayed(this)}
-            .counterClose=${this.stage === "collect" && !sent?.cancelled && !balance?.cancelled && !this.store.dirty && !draftItems && !sentUnread && !this.payHeld && !this.weigher ? title : undefined}
+            .counterClose=${this.stage === "collect" && !sent?.cancelled && !balance?.cancelled && !this.store.dirty && !draftItems && !sentUnread && !this.payHeld && !this.weigher ? label : undefined}
             .counterHeading=${heading}
             .paymentUnconfirmed=${this.paymentUnconfirmed}
             .canDefer=${this.canDefer && !this.payHeld && this.weigher === null && this.store.lineCount > 0 && compareDecimal(decimal(payAmount), decimal("0")) > 0}

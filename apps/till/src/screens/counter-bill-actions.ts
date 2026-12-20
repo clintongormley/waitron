@@ -46,16 +46,14 @@ export function counterNameDialog(
 export function counterTitles(screen: TillCounterScreen, amount: string | null) {
   const number = screen.heldOrderNumber ?? screen.roundNumber;
   const name = screen.heldOrderName;
+  const label = number === undefined ? t("counter.floor_new") : orderLabelFor(number);
   const listing = [...screen.heldOrders, ...screen.counterWaiting].find(
     (o) => o.id === screen.store.id,
   );
   return {
     title: namedOrderNumber(number, name, listing) ?? t("counter.floor_new"),
-    heading: [
-      number === undefined ? t("counter.floor_new") : orderLabelFor(number),
-      name,
-      amount === null ? null : formatMoney(amount, currentLocale()),
-    ]
+    label,
+    heading: [label, name, amount === null ? null : formatMoney(amount, currentLocale())]
       .filter(Boolean)
       .join(" · "),
   };

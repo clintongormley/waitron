@@ -131,6 +131,8 @@ Land-check:
 product: 120-210
 tests: 90-200
 files:
+- apps/server/src/guide/ca/table-service.md
+- apps/server/src/guide/ca-ES-valencia/table-service.md
 - apps/server/src/guide/en/table-service.md
 - apps/server/src/guide/es/table-service.md
 - apps/till/src/i18n/strings.ts

@@ -4652,6 +4652,8 @@ it.each(["cancel", "unpaid", "changed"])(
     expect(closeWithoutPaying).not.toHaveBeenCalled();
     expect(counter.store.id).toBe("placed-order");
     const sheet = await open();
+    if (ending === "cancel")
+      expect(sheet.shadowRoot!.querySelector(".main")!.textContent!.trim()).toBe("Cancel No. 7");
     await userEvent.click(sheet.shadowRoot!.querySelector(".main")!);
     await flush(el);
     expect(closeWithoutPaying).toHaveBeenCalledWith(
