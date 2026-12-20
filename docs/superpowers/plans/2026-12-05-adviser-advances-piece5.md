@@ -188,8 +188,14 @@ bookings-deposit-dialogs/` (NOTES.md, `proposal/`, `prototype.diff` against the 
   `wt-form-actions`, `choicesBesideClose`, `signInInPlace`, `FormFeedback`) are kept; only their
   words, buttons and one quiet line change.
 - `prototype.diff` (drawing 2): the strings, the quiet-line rule and the row lines, as a start.
-- Till English "payment on account": `git grep -n -i "payment on account"` over product English
-  strings (till `codes.ts`/`strings.ts`, server `accountant-export.ts`, English guides).
+- English "payment on account": `git grep -n -i "payment on account"` over product English
+  strings: till `apps/till/src/i18n/codes.ts` and `strings.ts`, server `apps/server/src/i18n/
+  accountant-export.ts` and `category-sales-page.ts`, `packages/country-es/src/receipt-labels.ts`
+  (English receipt labels), `apps/dashboard/src/i18n/strings.ts` ("Payments on account"),
+  `DESIGN.md`, English guides; and the till tests that pin the English text (`widgets/*.test.ts`,
+  `state/*.test.ts`, `till-app-bill-payments.test.ts`). A filed record's description is written in
+  `es-ES` (`booking-advance.ts:110`, `bill-advances.ts:155-159`), so the English rename changes what
+  screens and English prints say, never a filed record.
 - Corrective delivery: `deliverPartialCorrective` (`apps/server/src/partial-corrective.ts`) and
   `readShownCorrectiveDelivery` (`corrective-delivery.ts`) decide how Keep's corrective goes; the
   quiet line reads the same facts, not a rule of its own.
@@ -200,7 +206,8 @@ bookings-deposit-dialogs/` (NOTES.md, `proposal/`, `prototype.diff` against the 
    requires `purpose` (`management.request_invalid`, field `purpose`), and it enters the request's
    fingerprint. The dialog's choice, **Deposit | Advance payment** («Señal | Pago a cuenta»), has
    **no default**: nothing is chosen when it opens, and Save shows the form's usual missing-field
-   refusal until one is (owner, answer 2).
+   refusal until one is (owner, answer 2), with its words in all five bookings languages
+   (`wt-segmented-control` starts with nothing chosen and shows its own error, `:363`, `:429`).
 2. **No-show takes the same money choice as Cancel.** Both verbs take `deposit: "keep" | "give_back"`,
    required only while a payment waits (`management.request_invalid`, field `deposit`); `keep` files
    `kept`, `give_back` files `given_back`. This replaces Task 3's "no-show always kept" and its later
@@ -210,7 +217,14 @@ bookings-deposit-dialogs/` (NOTES.md, `proposal/`, `prototype.diff` against the 
    on one booking: "{name} paid {amount}.". One quiet line saying how the corrective reaches the
    guest, true to what the filing does: emailed (receipt or invoice) only when the filing emails it;
    otherwise what the watcher answers on printing (questions.md, 20:3x; until answered, "The
-   corrected receipt/invoice is in Find a bill on the till."). Buttons: **Cancel** («Cancelar»,
+   corrected receipt/invoice is in Find a bill on the till."). **This PR does not land until the
+   watcher has answered the printing question**, and the quiet line follows that answer. The quiet
+   line's fact comes from ONE server function that the filing itself uses to choose the way (for a
+   receipt, the address lookup and the "can email now" check of `emailCorrectiveReceipt`,
+   `partial-corrective.ts`; for a full invoice, `readShownCorrectiveDelivery` with the same
+   "can email now" check), returned on each waiting payment of the read as `correctiveGoes:
+   "email" | "none"` (plus `"print"` if the answer adds printing). With several payments, the
+   emailed line shows only when every one is emailed; otherwise the not-emailed line. Buttons: **Cancel** («Cancelar»,
    dismisses; was Stop) · **Keep {amount}** · **Cash refund {amount}** («Quedarse con …»,
    «Devolver … en efectivo»). Both money answers are outlined, none teal (owner, answer 3: teal only
    when there is one). Cancel stays in the main group so `choicesBesideClose` keeps it first. No
@@ -232,27 +246,43 @@ Not in this PR: Refund to card; the per-payment Refund… dialog (5a-ii); the Sp
 buttons (lane P's A2172; with three buttons both languages fit at 1280, NOTES "Four buttons").
 
 ### Tasks
-- **R1 (server):** items 1, 2 and 4's read. Failing tests first: Record a payment without
+- **R0:** rebase onto main and rebuild the core and bookings starting migrations and
+  `scripts/migration-baseline-epoch.json` (done for core on 0e62ef4146; bookings is rebuilt by R1).
+- **R1 (server):** items 1, 2 and 4's read, and the quiet line's `correctiveGoes`. Failing tests first: Record a payment without
   `purpose` refused, field purpose; purpose stored and read back; a retry with another purpose
   refused as another request; No-show with `give_back` files `given_back`, without a choice while
-  waiting refused field deposit; the read gives `outcome` kept/given_back with its date.
-- **R2 (screen):** items 1, 3, 4 on the Dashboard, EN/ES/GL (and any other language the bookings
-  strings carry). Pictures 390/1280, light/dark, EN/ES of R1, P1, P2, P5, P6, P7, P8, P10, P11, P14,
-  P15 (drawing 2's frame names), compared with the drawing.
-- **R3 (words):** item 5 and item 6.
+  waiting refused field deposit; the read gives `outcome` kept/given_back with its date; two
+  payments that differ only in `purpose` file identical records (lines, descriptions, totals);
+  `correctiveGoes` matches what the filing then does (an emailed receipt is emailed; one never
+  emailed is not; email unavailable now reads `none`).
+- **R2 (screen):** items 1, 3, 4 on the Dashboard, in English, Spanish, Galician, Catalan and
+  Valencian (`strings.ts:520`; Catalan must carry every English key). Pictures 390/1280, light/dark,
+  EN/ES of R1 (nothing chosen, and the missing-choice refusal), P1, P2, P5, P6, P7, P8, P10, P11,
+  P14, P15 (drawing 2's frame names), compared with the drawing.
+- **R3 (words):** item 5 and item 6; `docs/backlog` gains one entry for the owner's "card later"
+  item (take a booking's payment on Waitron's card reader, then add Refund to card), and the
+  `fiscal.md` advances entry says what the printing answer decided.
+
+### Decisions not the owner's
+- «Se queda en el restaurante» for kept, and a deposit returned by bank transfer shown as "Refunded
+  in cash", are lane N's choices from drawing 2 (NOTES questions 5 and 6, not answered by the owner).
+- The dismiss button is "Cancel" in a dialog titled "Cancel {name}'s booking?" opened from the row's
+  Cancel: the owner's explicit word (answer 3), built as said.
+- **Landing waits for two answers:** the printing question, and lane P's A2172 on the Spanish button
+  layout (the owner's "maybe the buttons should be stacked vertically" may apply to three buttons);
+  if A2172 changes the layout, it is applied here before landing.
 
 Land-check:
-product: 1000-1500
-tests: 2700-3600
+product: 1000-1600
+tests: 2700-3800
 files:
-- apps/dashboard/src/i18n/*
-- apps/server/scripts/demo-seed/*
+- DESIGN.md
+- apps/dashboard/src/*
+- apps/server/scripts/*
 - apps/server/src/*
-- apps/server/src/guide/*
-- apps/server/src/i18n/*
-- apps/server/src/testing/*
-- apps/till/src/i18n/*
+- apps/till/src/*
 - docs/*
+- packages/country-es/*
 - packages/bookings/*
 - packages/dashboard-kit/src/*
 - packages/db/*
