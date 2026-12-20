@@ -932,9 +932,11 @@ llista i quan es van llegir. Les accions de les taules esperen una lectura nova.
 
 Si comences en **Carta** sense haver triat taula, toca **Envia** quan sàpies on va la comanda.
 
-- Tria **Una taula** i toca una taula lliure. Introduïx el nombre de comensals i toca **Fes-los seure**,
-  o toca **Omet** per a no indicar-lo. Revisa els plats en el compte de la taula i torna a tocar
-  **Envia** per a enviar-los a la cuina.
+- Tria **Una taula** i toca una taula lliure. Introduïx el nombre de comensals i toca **Envia**
+  o **Fes-los seure**, segons el botó que aparega. Toca **Sense comensals** per a no indicar el nombre.
+  A les taules on es paga després, si no hi ha canvis i es poden enviar tots els plats, van directament
+  a la cuina. Si la caixa et demana que revises la comanda, comprova els plats i els preus en el compte
+  i torna a tocar **Envia**.
 - Per a la recollida en el taulell, tria **Un nom** i introduïx el nom per a la recollida. Esta opció
   només apareix si el dispositiu té taulell.
 
@@ -1762,6 +1764,11 @@ Si prens una comanda de taulell rere l’altra, obri **Més** → **Este disposi
 servir. Si només n’hi ha un, la caixa l’usa automàticament. Tens una carta nova quan inicies la
 sessió i després d’enviar o d’acabar de cobrar una comanda de taulell. Tria **Taules** si vols vore
 la llista del taulell després de cada comanda.
+
+Si [comences sense taula](table-service.md#order-first) i envies la comanda a una taula on es paga
+després, **Carta** obre una comanda buida i **Taules** mostra la zona de la taula. Això s’aplica
+si tens un taulell i has triat una opció en **Comença a**. Si obris primer la taula, continues
+treballant com sempre.
 
 Tria un taulell pel nom en el selector de zones de **Taules**. També pots guardar un taulell com la
 zona que **S’obri primer**. En **A punt per lliurar**, toca **Lliurada** quan un client recull una
