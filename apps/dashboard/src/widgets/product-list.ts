@@ -33,7 +33,7 @@ import "@waitron/ui/src/components/wt-row-actions.js";
 import "@waitron/ui/src/components/wt-icon.js";
 import "@waitron/ui/src/components/wt-input.js";
 import { fill, t, currentLocale } from "../i18n/t.js";
-import { productAddress } from "../navigation.js";
+import { productAddress, productsPath } from "../navigation.js";
 import { countOf } from "./count-text.js";
 import { allergenState, allergenStateName, vatRateText } from "../i18n/domain.js";
 import { categoryPath, categoryWithDescendants } from "./category-form.js";
@@ -1401,12 +1401,14 @@ export class ProductList extends LitElement {
               }
             }}
             >${this.#addItems(folder.id)}
-            <wt-button
-              icon="menu-rename"
-              data-test=${`rename-${folder.id}`}
-              @click=${() => this.#send("rename-folder", { folderId: folder.id })}
-              >${t("folders.rename")}</wt-button
-            ><wt-button
+            ${itemEditLink({
+              test: `rename-${folder.id}`,
+              icon: "menu-rename",
+              href: productsPath("rename-folder", folder.id, this.addressCategoryId),
+              disabled: false,
+              content: t("folders.rename"),
+              open: () => this.#send("rename-folder", { folderId: folder.id }),
+            })}<wt-button
               icon="menu-move"
               data-test=${`move-${folder.id}`}
               @click=${() => this.#send("move-folder", { folderId: folder.id })}

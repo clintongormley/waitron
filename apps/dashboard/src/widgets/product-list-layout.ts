@@ -300,6 +300,16 @@ export const fullRowProductsMediaStyles = css`
     display: table;
     margin-inline-start: 0;
   }
+  wt-data-table[phone-rows]::part(name-box) {
+    /* Keep the focus outline clear of the pinned actions. */
+    max-inline-size: max(var(--wt-tap-min), calc(var(--name-box-room) - var(--wt-space-2)));
+  }
+  wt-data-table[phone-rows]::part(name-after) {
+    margin-block-end: var(--wt-space-2);
+  }
+  wt-data-table[phone-rows]::part(count) {
+    display: inline;
+  }
   wt-data-table[phone-rows]:not([data-list])::part(tree-cell) {
     padding-inline-start: calc(min(var(--tree-depth, 0), 4) * var(--wt-space-3));
   }

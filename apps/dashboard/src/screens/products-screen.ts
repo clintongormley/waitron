@@ -1,3 +1,4 @@
+import { ItemAddress } from "@waitron/ui/src/item-address.js";
 import type { MenuSettingsAnswer } from "../api/menu-api.js";
 import { LitElement, css, html, nothing, type PropertyValues } from "lit";
 import { composedContains, deepActiveElement } from "@waitron/ui/src/tabbable.js";
@@ -169,6 +170,23 @@ export class ProductsScreen extends LitElement {
     },
     dashboardPath,
   );
+  readonly #rename = new ItemAddress(this.#url, "products", "rename-folder");
+  get #renameId() {
+    return this.productsLoaded &&
+      this.#url.read("product") === null &&
+      this.#url.read("editor") !== "new"
+      ? this.#rename.id
+      : null;
+  }
+
+  override updated(): void {
+    const id = this.#renameId;
+    if (id !== null && !this.categories.some((category) => category.id === id)) {
+      this.#rename.clear(id);
+      this.#showError("category.not_found");
+    }
+  }
+
   readonly #history = new ProductsEditorHistory(this.#url);
   readonly #variants = new ProductVariantAddress(this.#url, "product");
 
@@ -192,7 +210,7 @@ export class ProductsScreen extends LitElement {
     },
     unavailableFromAddress: (code) => this.#linkedProductUnavailable(code),
     lateRefused: (_product, error) => this.#showSaveRefusal(error),
-    opened: (productId, field) => this.#history.push({ productId, field }),
+    opened: (productId, field) => this.#pushEditor({ productId, field }),
     closed: () => {
       this.#linkedEditor = null;
       this.#history.close();
@@ -414,10 +432,17 @@ export class ProductsScreen extends LitElement {
     this.#history.close({ replace: true });
   }
 
+  #pushEditor(address: ProductsEditorAddress): void {
+    // A blur save can finish after the editor opens. Back must return to the list.
+    const id = this.#rename.id;
+    if (id !== null) this.#rename.clear(id);
+    this.#history.push(address);
+  }
+
   #addProduct(categoryId: string | null): void {
     this.#linkedEditor = null;
     this.#editor.openNew(categoryId);
-    this.#history.push({ productId: null });
+    this.#pushEditor({ productId: null });
   }
 
   #openDelete(productId: string): void {
@@ -646,6 +671,11 @@ export class ProductsScreen extends LitElement {
         .tableLoading=${tableHidden && readError === null}
         .tableReadError=${tableHidden || readError === null ? undefined : { ...dashboardReadError(readError.error, t("products.load_error")), retry }}
         .api=${this.api}
+        .renameId=${this.#renameId}
+        .changeRename=${(id: string, open: boolean) => {
+          if (open) this.#url.write({ "rename-folder": id }, true);
+          else this.#rename.clear(id);
+        }}
         .categoryId=${this.categoryId}
         @open-category=${(event: CustomEvent<{ categoryId: string | null }>) => {
           event.stopPropagation();

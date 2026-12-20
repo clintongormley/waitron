@@ -1,3 +1,5 @@
+// Folder Rename checks the menu link and dismissal.
+// itemEditLink tests cover Ctrl-, Cmd- and middle-click.
 import { useLocale } from "../testing/locale-setup.js";
 import { setContentLanguages } from "@waitron/ui";
 import { page, userEvent } from "vitest/browser";
@@ -2783,8 +2785,13 @@ describe("the product list at phone width", () => {
         const line = await nameBoxLine(root);
         expectOwnLine(line);
         const row = root.querySelector(`tr[data-row-key="folder:${categoryId}"]`)!;
+        const count = row.querySelector('[part~="count"]')!.getBoundingClientRect();
+        expect.soft(line.box.top - count.bottom).toBeGreaterThanOrEqual(4);
+        expect.soft(line.edges.pinned - line.box.right).toBeGreaterThanOrEqual(4);
+        expect(row.querySelector('[part~="unrouted-folder"]')).not.toBeNull();
         for (const after of row.querySelectorAll('[part~="unrouted-folder"]')) {
           const rect = after.getBoundingClientRect();
+          expect(rect.top).toBeLessThan(count.bottom);
           expect(rect.right).toBeLessThanOrEqual(line.edges.pinned);
           expect(rect.bottom).toBeLessThanOrEqual(line.box.top);
         }
@@ -3717,6 +3724,12 @@ describe("the product list as a tree", () => {
 
   it("closes a category's menu when Rename is chosen from it", async () => {
     const { el, root } = await mountTree();
+    el.addressCategoryId = "other/branch";
+    await el.updateComplete;
+    await el.shadowRoot!.querySelector("wt-data-table")!.updateComplete;
+    expect(root.querySelector('a[data-test="rename-d"]')?.getAttribute("href")).toBe(
+      "/products/rename-folder/d/category/other%2Fbranch",
+    );
     const renames: unknown[] = [];
     el.addEventListener("rename-folder", (event) => renames.push((event as CustomEvent).detail));
     const menu = root.querySelector<HTMLElementTagNameMap["wt-row-actions"]>(

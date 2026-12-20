@@ -28,6 +28,8 @@ import type { ModifierListChoice } from "./product-editor-model.js";
 import {
   activeProductIdsInCategories,
   categoryRefusalErrors,
+  saveCategoryName,
+  renamedCategory,
   categoryWithDescendants,
 } from "./category-form.js";
 import { LocaleChangeController } from "../state/locale-controller.js";
@@ -140,6 +142,8 @@ export class ProductBrowser extends LitElement {
   @property({ attribute: false }) canExport = false;
   @state() private search = "";
   @state() private hiddenSave: { id: string; name: string } | null = null;
+  @property({ attribute: false }) renameId: string | null = null;
+  @property({ attribute: false }) changeRename?: (id: string, open: boolean) => void;
   @state() private nameDraft: CategoryNameDraft | null = null;
   @state() private nameError = "";
   /** The colour chosen in the open name box; undefined until one is. */
@@ -251,7 +255,17 @@ export class ProductBrowser extends LitElement {
     this.#openMove(keys, folderId ?? "top");
   }
   override willUpdate(changed: PropertyValues): void {
-    if (changed.has("categoryId") && this.categoryId !== null && this.view === "list") {
+    const target = this.renameId;
+    const current = this.nameDraft?.kind === "rename" ? this.nameDraft.categoryId : null;
+    if (changed.has("renameId") && target !== current) {
+      this.nameError = "";
+      this.nameDraft = target === null ? null : { kind: "rename", categoryId: target };
+    }
+    if (
+      this.view === "list" &&
+      ((changed.has("renameId") && target !== null) ||
+        (changed.has("categoryId") && this.categoryId !== null))
+    ) {
       this.#setView("tree");
       void this.updateComplete.then(() => this.#resetCategoryOnRenderedList());
     }
@@ -391,6 +405,7 @@ export class ProductBrowser extends LitElement {
   readonly #chooseView = (view: ProductsView): void => {
     this.#setView(view);
     rememberProductsView(view);
+    if (view === "list" && this.nameDraft?.kind === "rename") this.#endName();
     if (view === "list" && this.categoryId !== null) {
       this.categoryId = null;
       this.#emit("open-category", { categoryId: null });
@@ -918,6 +933,11 @@ export class ProductBrowser extends LitElement {
   #emit(name: string, detail: unknown): void {
     this.dispatchEvent(new CustomEvent(name, { detail, bubbles: true, composed: true }));
   }
+  #endName(): void {
+    if (this.nameDraft?.kind === "rename") this.changeRename?.(this.nameDraft.categoryId, false);
+    this.nameDraft = null;
+    this.nameError = "";
+  }
   async #saveName(event: CustomEvent<{ name: string }>): Promise<void> {
     event.stopPropagation();
     // A box sends its name once until refused, so saves run alongside each other, and each answer
@@ -926,25 +946,14 @@ export class ProductBrowser extends LitElement {
     if (!draft) return;
     this.nameError = "";
     const parentId = draft.kind === "create" ? draft.parentId : null;
-    const color = this.nameColor;
-    // Sent only when the box changed it, so a plain create or rename sends what it always did.
-    const current = this.#renamed(draft)?.color ?? null;
-    const colored = color !== undefined && color !== current ? { color } : {};
     try {
-      if (draft.kind === "create")
-        await this.api.createCategory({ name: event.detail.name, parentId, ...colored });
-      else await this.api.updateCategory(draft.categoryId, { name: event.detail.name, ...colored });
-      if (this.nameDraft === draft) this.nameDraft = null;
+      await saveCategoryName(this.api, draft, event.detail.name, this.nameColor, this.categories);
+      if (this.nameDraft === draft) this.#endName();
     } catch (error) {
       const message = Object.values(categoryRefusalErrors(error, parentId))[0]!;
       if (this.nameDraft === draft) this.nameError = message;
       else this.actionError = { message, announced: false };
     }
-  }
-  #renamed(draft: CategoryNameDraft | null): CategorySummary | undefined {
-    return draft?.kind === "rename"
-      ? this.categories.find(({ id }) => id === draft.categoryId)
-      : undefined;
   }
   /** From a row the colour is sent alone, never a name or a parent, so a rename or a move made
    * while the chooser was open is kept. */
@@ -1034,7 +1043,7 @@ export class ProductBrowser extends LitElement {
   }
 
   override render() {
-    const renamed = this.#renamed(this.nameDraft);
+    const renamed = renamedCategory(this.nameDraft, this.categories);
     const boxColor = this.nameColor !== undefined ? this.nameColor : (renamed?.color ?? null);
     const availability = this.#availability.ids();
     const batchNotice = this.tableHidden
@@ -1090,7 +1099,7 @@ export class ProductBrowser extends LitElement {
           event.stopPropagation();
           this.search = "";
           this.actionError = null;
-          this.nameError = "";
+          this.#endName();
           this.nameDraft = { kind: "create", parentId: event.detail.parentId };
         }}
         .categories=${this.categories}
@@ -1105,6 +1114,7 @@ export class ProductBrowser extends LitElement {
           this.actionError = null;
           this.nameError = "";
           this.nameDraft = { kind: "rename", categoryId: event.detail.folderId };
+          this.changeRename?.(event.detail.folderId, true);
         }}
         @folder-color=${(event: CustomEvent<{ folderId: string }>) => {
           event.stopPropagation();
@@ -1130,8 +1140,7 @@ export class ProductBrowser extends LitElement {
         @name-commit=${(event: CustomEvent<{ name: string }>) => void this.#saveName(event)}
         @name-cancel=${(event: Event) => {
           event.stopPropagation();
-          this.nameDraft = null;
-          this.nameError = "";
+          this.#endName();
         }}
       >
         ${productSearchAndSelect(

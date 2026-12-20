@@ -159,6 +159,9 @@ producto sin clasificar. Para crear una categoría mientras editas, escribe su n
 si quieres y pulsa **Añadir categoría**. Si cancelas la edición del producto, la categoría queda
 guardada.
 
+En **Árbol**, abre el menú ⋮ de la categoría y elige **Cambiar nombre**. Para editar el nombre en otra
+pestaña, mantén pulsada la tecla Ctrl (Cmd en Mac) y haz clic en **Cambiar nombre**.
+
 En la pantalla Productos, activa **Seleccionar** y elige **Mover a…** para mover productos. Para
 arrastrar un producto a una categoría, cambia primero a **Árbol**. La categoría principal también
 influye en qué estación de preparación recibe un plato, como se explica más abajo.
