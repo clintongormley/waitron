@@ -1696,3 +1696,72 @@ it.each(["device.join_mismatch", "join_request.claimed", "join_request.not_found
       expect(codeMessage(code, locale), locale).toMatch(/\.$/);
   },
 );
+
+it.each([
+  [
+    "customer_menu.style_is_default",
+    "This is the venue’s default style.",
+    "Este es el estilo predeterminado del local.",
+  ],
+  [
+    "customer_menu.style_in_use",
+    "Some menus still use this style.",
+    "Hay cartas que aún usan este estilo.",
+  ],
+  [
+    "customer_menu.not_published",
+    "This menu has not been published yet.",
+    "Esta carta aún no se ha publicado.",
+  ],
+  [
+    "module.disabled",
+    "Payments is off or waiting for restart.",
+    "Pagos está desactivado o pendiente de reinicio.",
+  ],
+  [
+    "department.last_active",
+    "This is the last active department.",
+    "Este es el último departamento activo.",
+  ],
+  ["zone.order_in_progress", "This zone has open orders.", "Hay pedidos abiertos en esta zona."],
+  [
+    "zone.transfer_pending",
+    "There are pending transfers to this zone.",
+    "Hay traslados pendientes a esta zona.",
+  ],
+  [
+    "department.order_in_progress",
+    "This department has open orders.",
+    "Hay pedidos abiertos en este departamento.",
+  ],
+  [
+    "department.transfer_pending",
+    "This department has pending transfers.",
+    "Hay traslados pendientes en este departamento.",
+  ],
+  [
+    "department.profile_in_use",
+    "A device profile still uses this department.",
+    "Un perfil de dispositivo sigue usando este departamento.",
+  ],
+  [
+    "zone.table_in_use",
+    "Tables in this zone still have open visits.",
+    "Hay visitas abiertas en las mesas de esta zona.",
+  ],
+  [
+    "table.delivery_in_progress",
+    "A delivery to this table is in progress.",
+    "Hay una entrega en curso a esta mesa.",
+  ],
+  ["table.booked", "This table has bookings.", "Esta mesa tiene reservas."],
+  ["table.merged", "That table is joined to another.", "Esa mesa está unida a otra."],
+  [
+    "convenio.not_found",
+    "The venue’s working-time rules have not been set up.",
+    "Las reglas de jornada del local no están configuradas.",
+  ],
+])("explains the reason for %s without instructions", (code, english, spanish) => {
+  expect(codeMessage(code, "en")).toBe(english);
+  expect(codeMessage(code, "es")).toBe(spanish);
+});

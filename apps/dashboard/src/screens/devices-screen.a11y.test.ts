@@ -903,7 +903,9 @@ describe.each(["light", "dark"] as const)("devices-screen a11y (%s theme)", (the
     );
     await flush(el);
     await openAdd(el);
-    expect(el.shadowRoot!.querySelector("[data-test=waiting-empty] wt-spinner")).toBeTruthy();
+    expect(
+      el.shadowRoot!.querySelector("[data-test=waiting-empty] wt-spinner[decorative]"),
+    ).toBeTruthy();
     await expectNoA11yViolations(host);
   });
 

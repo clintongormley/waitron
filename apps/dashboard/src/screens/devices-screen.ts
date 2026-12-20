@@ -1860,7 +1860,7 @@ export class DevicesScreen extends LitElement {
         this.holdStatus === "failed"
         ? nothing
         : html`<p class="waiting" data-test="waiting-empty">
-            <wt-spinner></wt-spinner
+            <wt-spinner decorative></wt-spinner
             >${t(this.hasJoined ? "devices.waiting_more" : "devices.waiting")}
           </p>`;
     const held = this.#hold.holdId !== null;

@@ -1234,9 +1234,7 @@ it("brings a phone back to Settings with a link to Preview when the menu is not 
     await page.getByRole("radio", { name: "Preview", exact: true }).click();
     await vi.waitFor(() => expect(address().query()).toBeNull());
     written.reject({ code: "customer_menu.not_published" });
-    await expect
-      .element(page.getByText("Publish the menu from Preview before switching it on."))
-      .toBeVisible();
+    await expect.element(page.getByText("This menu has not been published yet.")).toBeVisible();
     await expect.element(link).toBeVisible();
   } finally {
     await page.viewport(1280, 800);
@@ -1417,9 +1415,7 @@ it("refuses to delete the tab's staged style and keeps it selected", async () =>
   await expect.element(styleDialog()).not.toBeInTheDocument();
   await styleButton().click();
   await page.getByRole("button", { name: "Delete…", exact: true }).click({ timeout: 2000 });
-  await expect
-    .element(page.getByText("Choose another style on this tab before deleting Terrace."))
-    .toBeVisible();
+  await expect.element(page.getByText("Terrace is selected on this tab.")).toBeVisible();
   const screen = app.shadowRoot!.querySelector("dashboard-menus-screen")!.shadowRoot!;
   const editor = screen.querySelector("dashboard-menu-customer-style-dialog")!.shadowRoot!;
   await userEvent.click(editor.querySelector("wt-form-actions wt-button[slot=cancel]")!);

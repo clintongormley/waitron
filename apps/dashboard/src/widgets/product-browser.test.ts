@@ -2898,6 +2898,7 @@ it("keeps the phone action bar in place while Delete reads a category", async ()
   const viewport = [innerWidth, innerHeight] as const;
   onTestFinished(() => page.viewport(...viewport));
   await page.viewport(390, 640);
+  setLocale("es");
   const el = await mountBrowser();
   const summary = pendingAvailability();
   vi.mocked(el.api.summariseFolders).mockImplementationOnce(async () => {
@@ -2912,6 +2913,10 @@ it("keeps the phone action bar in place while Delete reads a category", async ()
   await vi.waitFor(() =>
     expect(el.shadowRoot!.querySelector('wt-spinner[slot="toolbar-bottom"]')).not.toBeNull(),
   );
+  const spinner = el.shadowRoot!.querySelector('wt-spinner[slot="toolbar-bottom"]')!;
+  expect(
+    spinner.shadowRoot!.querySelector('[role="progressbar"]')?.getAttribute("aria-label"),
+  ).toBe(t("products.loading"));
   expect(bar.getBoundingClientRect().height).toBeCloseTo(before, 0);
   summary.resolve();
   await vi.waitFor(() =>

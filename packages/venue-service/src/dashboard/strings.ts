@@ -65,36 +65,33 @@ const en = {
   "venue.delete_item_transfer_routes": "Removes {count} transfer routes to or from: {names}.",
   "venue.delete_item_default_department": "Sets the default department to: {names}.",
   "venue.delete_item_counter_default": "Sets the Counter default to: {names}.",
-  "venue.delete_refusal_department_last_active": "Keep at least one department.",
+  "venue.delete_refusal_department_last_active": "This is the last active department.",
   "venue.delete_refusal_zone_table_in_use": "{tableName} has open work: {names}.",
   "venue.delete_refusal_zone_table_in_use_unnamed": "{tableName} has open work.",
   "venue.delete_refusal_table_delivery_in_progress_one":
-    "Complete delivery of this order first: {names}.",
+    "Delivery is in progress for this order: {names}.",
   "venue.delete_refusal_table_delivery_in_progress":
-    "Complete delivery of these orders first: {names}.",
+    "Delivery is in progress for these orders: {names}.",
   "venue.delete_refusal_table_delivery_in_progress_unnamed":
-    "Complete delivery of the orders to the tables being deleted first.",
-  "venue.delete_refusal_table_booked_one": "Move or cancel this booking first: {names}.",
-  "venue.delete_refusal_table_booked": "Move or cancel these bookings first: {names}.",
-  "venue.delete_refusal_table_booked_unnamed":
-    "Move or cancel the bookings on the tables being deleted first.",
+    "There are deliveries in progress to the selected tables.",
+  "venue.delete_refusal_table_booked_one": "This booking is still open: {names}.",
+  "venue.delete_refusal_table_booked": "These bookings are still open: {names}.",
+  "venue.delete_refusal_table_booked_unnamed": "The selected tables have bookings.",
   "venue.delete_refusal_zone_order_in_progress": "An order is still open or placed in this zone.",
   "venue.delete_refusal_department_order_in_progress":
     "An order is still open or placed in this department.",
-  "venue.delete_refusal_zone_transfer_pending": "Resolve the pending transfer to this zone first.",
-  "venue.delete_refusal_department_transfer_pending":
-    "Resolve the pending transfer involving this department first.",
+  "venue.delete_refusal_zone_transfer_pending": "There is a pending transfer to this zone.",
+  "venue.delete_refusal_department_transfer_pending": "This department has a pending transfer.",
   "venue.delete_refusal_zone_profile_in_use_one":
     "This profile would have no allowed zones: {names}.",
   "venue.delete_refusal_zone_profile_in_use":
     "These profiles would have no allowed zones: {names}.",
   "venue.delete_refusal_zone_profile_in_use_unnamed": "A profile would have no allowed zones.",
   "venue.delete_refusal_department_profile_in_use_one":
-    "Move this profile to another department first: {names}.",
+    "This profile still uses the department: {names}.",
   "venue.delete_refusal_department_profile_in_use":
-    "Move these profiles to another department first: {names}.",
-  "venue.delete_refusal_department_profile_in_use_unnamed":
-    "Move this department's profiles to another department first.",
+    "These profiles still use the department: {names}.",
+  "venue.delete_refusal_department_profile_in_use_unnamed": "Profiles still use this department.",
   "calendar.special_day": "Special day",
   "calendar.zone_closed": "Zone closed",
   "calendar.key_label": "Calendar marks",
@@ -1102,37 +1099,35 @@ const es: Record<keyof typeof en, string> = {
   "venue.delete_item_transfer_routes": "Quita {count} rutas de traslado hacia o desde: {names}.",
   "venue.delete_item_default_department": "Establece el departamento predeterminado: {names}.",
   "venue.delete_item_counter_default": "Establece la zona predeterminada de Mostrador: {names}.",
-  "venue.delete_refusal_department_last_active": "Conserva al menos un departamento.",
+  "venue.delete_refusal_department_last_active": "Este es el último departamento activo.",
   "venue.delete_refusal_zone_table_in_use": "{tableName} tiene trabajo abierto: {names}.",
   "venue.delete_refusal_zone_table_in_use_unnamed": "{tableName} tiene trabajo abierto.",
   "venue.delete_refusal_table_delivery_in_progress_one":
-    "Completa primero la entrega de este pedido: {names}.",
+    "La entrega de este pedido está en curso: {names}.",
   "venue.delete_refusal_table_delivery_in_progress":
-    "Completa primero la entrega de estos pedidos: {names}.",
+    "La entrega de estos pedidos está en curso: {names}.",
   "venue.delete_refusal_table_delivery_in_progress_unnamed":
-    "Completa primero la entrega de los pedidos a las mesas que se eliminan.",
-  "venue.delete_refusal_table_booked_one": "Mueve o cancela primero esta reserva: {names}.",
-  "venue.delete_refusal_table_booked": "Mueve o cancela primero estas reservas: {names}.",
-  "venue.delete_refusal_table_booked_unnamed":
-    "Mueve o cancela primero las reservas de las mesas que se eliminan.",
+    "Hay entregas en curso a las mesas seleccionadas.",
+  "venue.delete_refusal_table_booked_one": "Esta reserva sigue abierta: {names}.",
+  "venue.delete_refusal_table_booked": "Estas reservas siguen abiertas: {names}.",
+  "venue.delete_refusal_table_booked_unnamed": "Hay reservas en las mesas seleccionadas.",
   "venue.delete_refusal_zone_order_in_progress": "Hay un pedido abierto o enviado en esta zona.",
   "venue.delete_refusal_department_order_in_progress":
     "Hay un pedido abierto o enviado en este departamento.",
-  "venue.delete_refusal_zone_transfer_pending":
-    "Resuelve primero el traslado pendiente a esta zona.",
+  "venue.delete_refusal_zone_transfer_pending": "Hay un traslado pendiente a esta zona.",
   "venue.delete_refusal_department_transfer_pending":
-    "Resuelve primero el traslado pendiente de este departamento.",
+    "Hay un traslado pendiente en este departamento.",
   "venue.delete_refusal_zone_profile_in_use_one":
     "Este perfil se quedaría sin zonas permitidas: {names}.",
   "venue.delete_refusal_zone_profile_in_use":
     "Estos perfiles se quedarían sin zonas permitidas: {names}.",
   "venue.delete_refusal_zone_profile_in_use_unnamed": "Un perfil se quedaría sin zonas permitidas.",
   "venue.delete_refusal_department_profile_in_use_one":
-    "Mueve primero este perfil a otro departamento: {names}.",
+    "Este perfil sigue usando el departamento: {names}.",
   "venue.delete_refusal_department_profile_in_use":
-    "Mueve primero estos perfiles a otro departamento: {names}.",
+    "Estos perfiles siguen usando el departamento: {names}.",
   "venue.delete_refusal_department_profile_in_use_unnamed":
-    "Mueve primero a otro departamento los perfiles de este departamento.",
+    "Hay perfiles que siguen usando este departamento.",
   "venue.delete_zone_heading": "¿Eliminar {name}?",
   "venue.delete_mark_deleted": "eliminado",
   "venue.delete_department_heading": "¿Eliminar {name}?",

@@ -35,9 +35,7 @@ it("blocks removal of the default menu until another full menu is published", as
       },
     },
   );
-  await expect
-    .element(page.getByText("Publish another full menu, then delete this one."))
-    .toBeVisible();
+  await expect.element(page.getByText("No other full menu is published.")).toBeVisible();
   expect(form.shadowRoot!.querySelector("wt-delete-dialog")?.open).toBe(true);
   const remove = confirmDelete(form);
   await expect
@@ -245,7 +243,7 @@ it.each([false, true])(
     await vi.waitFor(() =>
       expect(form.shadowRoot!.textContent).toMatch(
         requiresSellable
-          ? /Publish another full menu for Dining · Evening|Publica otra carta completa para Dining · Evening/
+          ? /No other full menu is published for Dining · Evening|No hay otra carta completa publicada para Dining · Evening/
           : /No replacement is available for Dining · Evening|No hay otra carta disponible para Dining · Evening/,
       ),
     );

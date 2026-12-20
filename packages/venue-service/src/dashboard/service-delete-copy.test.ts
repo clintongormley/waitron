@@ -79,7 +79,11 @@ it.each([
   }
 });
 it.each([
-  ["department.last_active", "Keep at least one department.", "Conserva al menos un departamento."],
+  [
+    "department.last_active",
+    "This is the last active department.",
+    "Este es el último departamento activo.",
+  ],
   [
     "zone.table_in_use",
     "{tableName} has open work: {names}.",
@@ -87,14 +91,10 @@ it.each([
   ],
   [
     "table.delivery_in_progress",
-    "Complete delivery of this order first: {names}.",
-    "Completa primero la entrega de este pedido: {names}.",
+    "Delivery is in progress for this order: {names}.",
+    "La entrega de este pedido está en curso: {names}.",
   ],
-  [
-    "table.booked",
-    "Move or cancel this booking first: {names}.",
-    "Mueve o cancela primero esta reserva: {names}.",
-  ],
+  ["table.booked", "This booking is still open: {names}.", "Esta reserva sigue abierta: {names}."],
   [
     "zone.order_in_progress",
     "An order is still open or placed in this zone.",
@@ -107,13 +107,13 @@ it.each([
   ],
   [
     "zone.transfer_pending",
-    "Resolve the pending transfer to this zone first.",
-    "Resuelve primero el traslado pendiente a esta zona.",
+    "There is a pending transfer to this zone.",
+    "Hay un traslado pendiente a esta zona.",
   ],
   [
     "department.transfer_pending",
-    "Resolve the pending transfer involving this department first.",
-    "Resuelve primero el traslado pendiente de este departamento.",
+    "This department has a pending transfer.",
+    "Hay un traslado pendiente en este departamento.",
   ],
   [
     "zone.profile_in_use",
@@ -122,8 +122,8 @@ it.each([
   ],
   [
     "department.profile_in_use",
-    "Move this profile to another department first: {names}.",
-    "Mueve primero este perfil a otro departamento: {names}.",
+    "This profile still uses the department: {names}.",
+    "Este perfil sigue usando el departamento: {names}.",
   ],
 ])("explains %s in EN and ES", async (code, en, es) => {
   for (const [locale, line] of [
@@ -194,7 +194,7 @@ it.each([
     "en",
     "The default department is cleared.",
     "Request unsuccessful, please try again.",
-    "Keep at least one department.",
+    "This is the last active department.",
   ],
   [
     "es",
@@ -379,27 +379,27 @@ it.each([
   [
     "table.booked",
     [
-      "Move or cancel this booking first: Anna.",
-      "Move or cancel these bookings first: Anna, Lewis.",
-      "Move or cancel the bookings on the tables being deleted first.",
+      "This booking is still open: Anna.",
+      "These bookings are still open: Anna, Lewis.",
+      "The selected tables have bookings.",
     ],
     [
-      "Mueve o cancela primero esta reserva: Anna.",
-      "Mueve o cancela primero estas reservas: Anna, Lewis.",
-      "Mueve o cancela primero las reservas de las mesas que se eliminan.",
+      "Esta reserva sigue abierta: Anna.",
+      "Estas reservas siguen abiertas: Anna, Lewis.",
+      "Hay reservas en las mesas seleccionadas.",
     ],
   ],
   [
     "table.delivery_in_progress",
     [
-      "Complete delivery of this order first: Anna.",
-      "Complete delivery of these orders first: Anna, Lewis.",
-      "Complete delivery of the orders to the tables being deleted first.",
+      "Delivery is in progress for this order: Anna.",
+      "Delivery is in progress for these orders: Anna, Lewis.",
+      "There are deliveries in progress to the selected tables.",
     ],
     [
-      "Completa primero la entrega de este pedido: Anna.",
-      "Completa primero la entrega de estos pedidos: Anna, Lewis.",
-      "Completa primero la entrega de los pedidos a las mesas que se eliminan.",
+      "La entrega de este pedido está en curso: Anna.",
+      "La entrega de estos pedidos está en curso: Anna, Lewis.",
+      "Hay entregas en curso a las mesas seleccionadas.",
     ],
   ],
   [
@@ -418,14 +418,14 @@ it.each([
   [
     "department.profile_in_use",
     [
-      "Move this profile to another department first: Anna.",
-      "Move these profiles to another department first: Anna, Lewis.",
-      "Move this department's profiles to another department first.",
+      "This profile still uses the department: Anna.",
+      "These profiles still use the department: Anna, Lewis.",
+      "Profiles still use this department.",
     ],
     [
-      "Mueve primero este perfil a otro departamento: Anna.",
-      "Mueve primero estos perfiles a otro departamento: Anna, Lewis.",
-      "Mueve primero a otro departamento los perfiles de este departamento.",
+      "Este perfil sigue usando el departamento: Anna.",
+      "Estos perfiles siguen usando el departamento: Anna, Lewis.",
+      "Hay perfiles que siguen usando este departamento.",
     ],
   ],
   [

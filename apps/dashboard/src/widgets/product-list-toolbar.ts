@@ -199,7 +199,7 @@ export function productSelectionBar(options: {
     ></wt-selecting-header
     >${
       options.showSpinner && options.busy
-        ? html`<wt-spinner slot="toolbar-bottom"></wt-spinner>`
+        ? html`<wt-spinner slot="toolbar-bottom" label=${t("products.loading")}></wt-spinner>`
         : nothing
     }`;
 }
