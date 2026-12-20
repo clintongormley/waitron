@@ -1049,7 +1049,7 @@ describe("dashboard-sales-screen after the server comes back", () => {
       .mockRejectedValueOnce(down)
       .mockResolvedValue({ closes: [], timeZone: "UTC" });
     const api = stubApi({ getDrawerCloses });
-    vi.mocked(api.getCategorySales).mockRejectedValueOnce(down);
+    vi.mocked(api.getCategorySales).mockRejectedValueOnce(down).mockRejectedValueOnce(down);
     const { el } = await mountWidget<SalesScreen>("dashboard-sales-screen", {
       api,
       reportDay: "2026-11-20",
@@ -1060,12 +1060,34 @@ describe("dashboard-sales-screen after the server comes back", () => {
     expect(drawer.querySelector(failedRead)).toBeNull();
     await userEvent.click(root.querySelector<HTMLElement>("[data-first-read-retry]")!);
     await vi.waitFor(() => expect(drawer.textContent).toContain(t("sales.drawer_empty")));
-    expect(root.querySelector(failedRead)).toBeNull();
+    await vi.waitFor(() =>
+      expect(root.querySelector("[data-test=categories-error]")).not.toBeNull(),
+    );
+    expect(root.querySelectorAll(failedRead)).toHaveLength(1);
     expect(getDrawerCloses).toHaveBeenCalledTimes(2);
     expect(getDrawerCloses).toHaveBeenLastCalledWith("2026-11-20", "2026-11-20");
     expect(api.getCategorySales).toHaveBeenCalledTimes(2);
+    await userEvent.click(root.querySelector<HTMLElement>("[data-first-read-retry]")!);
+    await vi.waitFor(() => expect(root.querySelector(failedRead)).toBeNull());
+    expect(getDrawerCloses).toHaveBeenCalledTimes(2);
     expect(api.getDailyClose).toHaveBeenCalledTimes(1);
     expect(api.getReportPrinters).toHaveBeenCalledTimes(1);
+  });
+
+  it("drops the shared printer and drawer retry when the dates run backwards", async () => {
+    const api = stubApi({ getDrawerCloses: vi.fn().mockRejectedValue(down) });
+    vi.mocked(api.getReportPrinters).mockRejectedValue(down);
+    const { el } = await mountWidget<SalesScreen>("dashboard-sales-screen", {
+      api,
+      reportDay: "2026-11-20",
+    });
+    await flush(el);
+    const root = el.shadowRoot!;
+    expect(root.querySelector(failedRead)).not.toBeNull();
+    await setDate(el, "to", "2026-11-19");
+    await flush(el);
+    expect(root.querySelector("dashboard-drawer-close-history")).toBeNull();
+    expect(root.querySelector(failedRead)).toBeNull();
   });
 
   it("clears the could-not-connect messages and shows the reports once the server answers again", async () => {

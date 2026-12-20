@@ -6,7 +6,6 @@ import {
 } from "../widgets/dashboard-read-notice.js";
 import { FirstListRead } from "../widgets/first-list-read.js";
 import "../widgets/handover-report-warning.js";
-import type { DrawerReadFailure } from "../widgets/drawer-close-history.js";
 import "../widgets/drawer-close-history.js";
 import { renderDepartmentTakings } from "../widgets/department-takings-table.js";
 import { renderOutsidePayments } from "../widgets/outside-payments-table.js";
@@ -241,7 +240,7 @@ export class SalesScreen extends LitElement {
   @state() private printing = false;
   @state() private printSentTo: string | null = null;
   @state() private printErrorKey: string | null = null;
-  @state() private drawerFailure: DrawerReadFailure | null = null;
+  @state() private drawerRetry: (() => Promise<unknown>) | null = null;
   @state() private printersErrorKey: { error: unknown } | null = null;
   @state() private accountantExporting = false;
   @state() private accountantErrorKey: string | null = null;
@@ -445,6 +444,7 @@ export class SalesScreen extends LitElement {
       this.period = null;
     }
     if (this.#rangeRunsBackwards()) {
+      this.drawerRetry = null;
       this.#queries.release("getDailyClose");
       this.#queries.release("getSalesPeriod");
       return;
@@ -505,13 +505,10 @@ export class SalesScreen extends LitElement {
   }
 
   get #sharedOutage() {
-    const failures = [
-      this.errorKey,
-      this.categoryErrorKey,
-      this.printersErrorKey,
-      this.drawerFailure,
-    ].filter((failure) => failure && isUnreachableReadError(failure.error));
-    return failures.length > 1 ? failures[0] : null;
+    const failures = [this.errorKey, this.categoryErrorKey, this.printersErrorKey].filter(
+      (failure) => failure && isUnreachableReadError(failure.error),
+    );
+    return failures.length + (this.drawerRetry ? 1 : 0) > 1 ? failures[0] : null;
   }
 
   #retryOutage() {
@@ -519,7 +516,7 @@ export class SalesScreen extends LitElement {
       isUnreachableReadError(this.errorKey?.error) && this.#retryReport(),
       isUnreachableReadError(this.categoryErrorKey?.error) && this.#loadCategories(),
       isUnreachableReadError(this.printersErrorKey?.error) && this.#loadPrinters(),
-      isUnreachableReadError(this.drawerFailure?.error) && this.drawerFailure?.retry(),
+      this.drawerRetry?.(),
     ]);
   }
 
@@ -578,10 +575,10 @@ export class SalesScreen extends LitElement {
                 .from=${this.from}
                 .to=${this.to}
                 .printer=${this.printers?.find(({ id }) => id === this.printerId)}
-                .onReadFailure=${(failure: DrawerReadFailure | null) => {
-                  this.drawerFailure = failure;
+                .onConnectionFailure=${(failed: boolean, retry: () => Promise<unknown>) => {
+                  this.drawerRetry = failed ? retry : null;
                 }}
-                .sharedOutage=${!!outage && isUnreachableReadError(this.drawerFailure?.error)}
+                .sharedOutage=${!!outage}
                 .showWaitingNotice=${!this.#reportPending() && !this.#categoryPending()}
               ></dashboard-drawer-close-history>
               ${this.#renderCategories()}

@@ -1,3 +1,5 @@
+import { isUnreachableReadError } from "@waitron/dashboard-kit";
+import type { VenueConnectionFailure } from "../screens/venue-settings-screen.js";
 import {
   ChangeObserver,
   ContentLanguageController,
@@ -21,8 +23,6 @@ import { codeMessage, codeOf } from "../i18n/codes.js";
 import { currentLocale, fill, t } from "../i18n/t.js";
 import { dashboardReadNotice, dashboardReadNoticeStyles } from "./dashboard-read-notice.js";
 import { FirstListRead } from "./first-list-read.js";
-
-export type DrawerReadFailure = { error: unknown; retry: () => Promise<void> };
 
 type Close = DrawerCloseHistoryDto["closes"][number];
 
@@ -72,7 +72,7 @@ export class DrawerCloseHistory extends LitElement {
   @property() to = "";
   @property({ attribute: false }) printer?: ReportPrinter;
   @property({ attribute: false }) showWaitingNotice = true;
-  @property({ attribute: false }) onReadFailure?: (failure: DrawerReadFailure | null) => void;
+  @property({ attribute: false }) onConnectionFailure?: VenueConnectionFailure;
   @property({ attribute: false }) sharedOutage = false;
   @state() private report: DrawerCloseHistoryDto | null = null;
   @state() private drawerId = "";
@@ -111,15 +111,10 @@ export class DrawerCloseHistory extends LitElement {
 
   override updated(changed: PropertyValues): void {
     if (changed.has("readingError")) {
-      this.onReadFailure?.(
-        this.readingError && { ...this.readingError, retry: () => this.#load() },
+      this.onConnectionFailure?.(isUnreachableReadError(this.readingError?.error), () =>
+        this.#load(),
       );
     }
-  }
-
-  override disconnectedCallback(): void {
-    super.disconnectedCallback();
-    this.onReadFailure?.(null);
   }
 
   #load(): Promise<void> {
@@ -183,7 +178,7 @@ export class DrawerCloseHistory extends LitElement {
     return html`
       <section aria-labelledby="drawer-history">
         <h2 id="drawer-history">${t("sales.drawer_history")}</h2>
-        ${this.readingError && !this.sharedOutage ? dashboardReadNotice(this.readingError.error, () => this.#load(), t("sales.drawer_load_failed")) : nothing}
+        ${this.readingError && !(this.sharedOutage && isUnreachableReadError(this.readingError.error)) ? dashboardReadNotice(this.readingError.error, () => this.#load(), t("sales.drawer_load_failed")) : nothing}
         ${
           drawers.length === 0
             ? nothing
