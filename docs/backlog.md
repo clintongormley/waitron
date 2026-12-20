@@ -1308,7 +1308,7 @@ The spec assigns the [monthly shared UI sweep](superpowers/specs/2026-12-02-one-
   [Detail](backlog/architecture.md#a974-review-assertion-gaps).
 
 - **A976. Finish the server's English test-venue defaults.**
-  The detail also lists private staff, dish and record names still to check. Low priority.
+  Shared venue and menu samples, the bill-editing dish names, receipt-document descriptions and private record bindings still need review. Low priority.
   [Detail](backlog/architecture.md#a976-finish-the-servers-english-test-venue-defaults).
 
 
