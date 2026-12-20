@@ -821,7 +821,7 @@ _Formerly entries spread across the old sections, C125 among them; part of A9._ 
   opens Setup’s handover screen. Its waiting messages are staged in both languages.
   Invoice conflict recovery wording is staged in both languages. The public page still opens in English or Spanish.
   Dashboard alert messages, including invoice delivery and printer status, are staged in both languages.
-  Both languages have staged Devices, Card readers, Modules, Email, Appearance, Servers, Box status, Backups, Restore and Printers guides, including the shared review and countdown for all three backup sources. Catalan also has a staged Products guide; Valencian follows. Help still opens in English for either regional locale. After a failed copy check, Setup still opens
+  Both languages have staged Devices, Card readers, Modules, Email, Appearance, Content and images, Modifiers, Servers, Box status, Backups, Restore and Printers guides, including the shared review and countdown for all three backup sources. Catalan also has a staged Products guide; Valencian follows. Help still opens in English for either regional locale. After a failed copy check, Setup still opens
   the English guide.
   Dashboard has staged Wi-Fi, checked shutdown, automatic upgrade, sign-in confirmation,
   password recovery and full-disk refusal wording. Both previews include Account settings,

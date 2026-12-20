@@ -160,6 +160,8 @@ describe("the user guides", () => {
     "modules",
     "email",
     "appearance",
+    "content-and-images",
+    "modifiers",
   ] as const) {
     for (const lang of checkedLanguages) if (lang !== "en") linkCases.push([page, lang]);
   }
