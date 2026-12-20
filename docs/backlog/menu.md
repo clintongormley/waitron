@@ -103,9 +103,11 @@ the 2026-09-30 folders design; what remains:
   for itself, other screens relying on `?disabled` alone have not been checked. The owner's
   decision (menus design §10.6) asks for the category analysis to be printable with the daily
   close, but no daily-close print exists.
-- **`sections_owner_menu_fk` has no delete rule**, so deleting a menu that owns a section will be
-  refused until one is chosen; nothing deletes a menu today. Media's triggers name `sections`, so a
-  later rebuild of that table meets the trap `docs/developers/conventions-data.md` records.
+- **`sections_owner_menu_fk` has no delete rule**, so removing a `menus` row that owns a section
+  is refused until one is chosen. The Menus screen's Delete removes no row: `deleteMenu`
+  (`packages/menu/src/delete.ts`) marks the menu inactive and keeps its sections. Media's triggers
+  name `sections`, so a later rebuild of that table meets the trap
+  `docs/developers/conventions-data.md` records.
 - **Removing a product's last placement (#670, #680).** The owner decided 2026-09-26 that this
   clears the menu price and variant settings without a warning.
 - **Publishing (#677).** The status and preview reads build every menu's frozen copy inside
