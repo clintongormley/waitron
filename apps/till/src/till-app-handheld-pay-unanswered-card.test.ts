@@ -836,19 +836,18 @@ describe("till-app: a card the reader has not answered, on a handheld", () => {
         state: "received" as const,
       };
       const after = bothAt("pending", paidCash);
-      vi.mocked(api.previewBillPayment)
-        .mockResolvedValueOnce(cash("40.00", "10.00"))
-        .mockResolvedValueOnce(cash("40.00", "10.00"));
+      vi.mocked(api.previewBillPayment).mockImplementation(async (_id, ask) =>
+        ask.method === "cash" ? cash("40.00", "10.00") : share,
+      );
       vi.mocked(api.takeBillPayment).mockResolvedValueOnce({
         ...takenOf(paidCash, {}),
         balance: after,
       });
       await press(el, "[data-pay-next]");
+      await expect.poll(() => inDialog(el, "[data-pay-own-receipt]") !== null).toBe(true);
       await choosePayMethod(el, "cash");
       await type(el, "tendered", "50");
       await press(el, "[data-pay-continue]");
-      await expect.poll(() => inDialog(el, "[data-pay-confirm]")?.disabled).toBe(false);
-      await press(el, "[data-pay-confirm]");
       const change = t("paid.change").replace("{amount}", money("10.00"));
       await vi.waitFor(() => expect(paidScreen(el)?.extraLine).toBe(change));
       getBillBalance.mockResolvedValue(bothAt("received", paidCash));
