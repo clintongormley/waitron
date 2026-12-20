@@ -16,7 +16,7 @@ import "@waitron/ui/src/components/wt-master-key-input.js";
 import "@waitron/ui/src/components/wt-switch.js";
 import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-form-actions.js";
-import { codeOf, type DashboardRequest } from "@waitron/dashboard-kit";
+import { codeOf, type DashboardRequest, type PublicPageLocale } from "@waitron/dashboard-kit";
 import { browserTimeZone } from "@waitron/shared";
 import {
   CONFLICT_RECOVERY_STRINGS,
@@ -81,7 +81,7 @@ export class ConflictRecovery extends LitElement {
     `,
   ];
   @property({ attribute: false }) request!: DashboardRequest;
-  @property() locale: "en" | "es" | "gl-ES" = "en";
+  @property() locale: PublicPageLocale = "en";
   /** The field's printed key, present only while it holds a whole one. */
   @state() private key = "";
   /** The box refused the key sent; `keyName` is the key it named, when it named one. */

@@ -1,3 +1,4 @@
+import { matchLocale, SUPPORTED_LOCALE_CODES, FALLBACK_LOCALE } from "@waitron/shared";
 import { html, render } from "lit";
 import {
   applyTokens,
@@ -29,13 +30,12 @@ applyTokens(document.documentElement);
 startThemeChoice(document.documentElement);
 registerIcons(DASHBOARD_ICONS);
 const app = document.querySelector<HTMLElement>("#app")!;
-const publicLocale =
-  navigator.languages
-    .find((language) => /^(en|es)(-|$)/i.test(language))
-    ?.split("-")[0]
-    ?.toLowerCase() === "es"
-    ? "es"
-    : "en";
+const matched = matchLocale(
+  navigator.languages.map((range, index) => ({ range, index, weight: 1 })),
+  SUPPORTED_LOCALE_CODES,
+  FALLBACK_LOCALE,
+);
+const publicLocale = matched === "en-GB" ? "en" : matched === "es-ES" ? "es" : matched;
 startWithPopover(
   () => {
     if (

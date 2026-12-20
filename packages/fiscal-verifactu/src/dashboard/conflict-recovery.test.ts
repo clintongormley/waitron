@@ -91,7 +91,7 @@ it("makes the inspect action primary only after the key is entered", async () =>
 
 async function mount(
   answer: (body: ConflictRequest) => Promise<unknown>,
-  locale: "en" | "es" | "gl-ES" = "en",
+  locale: ConflictRecovery["locale"] = "en",
 ) {
   const calls: ConflictRequest[] = [];
   const request: DashboardRequest = async <T>(_path: string, _method: string, body?: unknown) => {
@@ -1261,3 +1261,24 @@ it("previews the Galician recovery key and clock comparison", async () => {
     "Confirma a hora",
   );
 });
+
+it.each([
+  ["ca-ES", "Atura", "Aquest dispositiu"],
+  ["ca-ES-valencia", "Para", "Este dispositiu"],
+] as const)(
+  "previews the recovery key and clock comparison in %s",
+  async (locale, stop, device) => {
+    const { screen } = await mount(deviceOnly(), locale);
+    expect(keyInput(screen)).toMatchObject({ label: "Clau mestra" });
+    await inspect(screen);
+    expect(screen.shadowRoot!.querySelector("[data-action=stop]")?.textContent?.trim()).toBe(stop);
+    await compare(screen);
+    await vi.waitFor(() =>
+      expect(
+        Array.from(screen.shadowRoot!.querySelectorAll("[data-confirm-time] dt"), (el) =>
+          el.textContent?.trim(),
+        ),
+      ).toEqual(["Hora del servidor", device]),
+    );
+  },
+);

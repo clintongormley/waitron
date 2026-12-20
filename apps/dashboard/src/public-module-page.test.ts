@@ -11,6 +11,13 @@ import { mountPublicModulePage } from "./public-module-page.js";
 import { diag } from "./diagnostics.js";
 import { userEvent } from "vitest/browser";
 
+vi.mock("@waitron/shared", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@waitron/shared")>()),
+  SUPPORTED_LOCALE_CODES: ["en-GB", "es-ES", "ca-ES", "ca-ES-valencia"],
+}));
+
+const originalLang = document.documentElement.lang;
+
 /** A whole printed master key, so the page sends it. */
 const SECRET = "88DP 74BA YPVB RRM5 XFV2 WPQY B5M5";
 const path = location.pathname;
@@ -19,6 +26,8 @@ afterEach(() => {
   document.querySelector("#app")?.remove();
   history.replaceState(null, "", path);
   setLocale(locale);
+  document.documentElement.lang = originalLang;
+  vi.restoreAllMocks();
   vi.unstubAllGlobals();
 });
 
@@ -31,6 +40,7 @@ it("boots the real module recovery page before creating a dashboard session clie
     Response.json({ error: { code: "management_session.required" } }, { status: 401 }),
   );
   vi.stubGlobal("fetch", fetchImpl);
+  vi.spyOn(navigator, "languages", "get").mockReturnValue(["ca-valencia", "es"]);
   await import("./main.js");
   expect(app.querySelector("dashboard-app")).toBeNull();
   const page = app.querySelector("vf-conflict-recovery") as HTMLElement & {
@@ -38,6 +48,9 @@ it("boots the real module recovery page before creating a dashboard session clie
   };
   expect(page).not.toBeNull();
   await page.updateComplete;
+  expect(document.documentElement.lang).toBe("ca-ES-valencia");
+  expect(currentLocale()).toBe("ca-ES-valencia");
+  expect(page).toMatchObject({ locale: "ca-ES-valencia" });
   const keyField = page.shadowRoot!.querySelector("wt-master-key-input")!;
   await keyField.updateComplete;
   const field = keyField.shadowRoot!.querySelector<

@@ -138,16 +138,6 @@ export const clockWaitStrings = {
   },
 } satisfies Record<"en" | "es", SharedClockWords>;
 
-export const clockRowStrings = {
-  en: clockWaitStrings.en,
-  es: clockWaitStrings.es,
-  "gl-ES": {
-    serverTime: "Hora do servidor",
-    thisDevice: "Este dispositivo",
-    unavailable: "Non dispoñible",
-  },
-} satisfies Record<string, ClockRowWords>;
-
 export const clockWaitCa: Record<keyof typeof clockWaitStrings.en, string> = {
   whyWait: "S’està esperant que es confirmi l’hora perquè no es repeteixi cap sèrie de factures.",
   nothingToDo: "Deixa aquesta pàgina oberta.",
@@ -183,7 +173,9 @@ export const clockWaitCa: Record<keyof typeof clockWaitStrings.en, string> = {
 };
 
 export const clockWaitGl: typeof clockWaitCa = {
-  ...clockRowStrings["gl-ES"],
+  serverTime: "Hora do servidor",
+  thisDevice: "Este dispositivo",
+  unavailable: "Non dispoñible",
   whyWait: "Agardando a que se confirme a hora para non repetir ningunha serie de facturas.",
   nothingToDo: "Deixa esta páxina aberta.",
   continuesIn: "Continúa dentro de",
@@ -237,6 +229,14 @@ export const clockWaitValencia = {
   laterAfterSet:
     "No es poden crear les sèries de factures. El servidor ara marca una hora anterior a una que ja s’ha fet servir per a crear sèries del local. Probablement l’hora d’este dispositiu és incorrecta.",
 } satisfies Partial<typeof clockWaitCa>;
+
+export const clockRowStrings = {
+  en: clockWaitStrings.en,
+  es: clockWaitStrings.es,
+  "ca-ES": clockWaitCa,
+  "ca-ES-valencia": { ...clockWaitCa, ...clockWaitValencia },
+  "gl-ES": clockWaitGl,
+} satisfies Record<string, ClockRowWords>;
 
 /** "02:30": the taken-minute wait's figure, `formatRemaining` with two-digit minutes. */
 export function remainingAsClock(ms: number): string {
