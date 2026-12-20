@@ -9,7 +9,12 @@ import "@waitron/ui/src/components/wt-card.js";
 import "@waitron/ui/src/components/wt-data-table.js";
 import { emptyReadMessage, emptyReadMessageStyles } from "@waitron/ui/src/empty-read-message.js";
 import { currentLocale, t } from "../i18n/t.js";
-import { codeMessage, codeOf } from "../i18n/codes.js";
+import {
+  dashboardReadNotice,
+  dashboardReadNoticeStyles,
+  dashboardReadError,
+} from "../widgets/dashboard-read-notice.js";
+import { codeOf } from "../i18n/codes.js";
 import { countOf } from "../widgets/count-text.js";
 import { metricStyles, renderMetric } from "../widgets/metric-row.js";
 import {
@@ -35,6 +40,7 @@ export class OverviewScreen extends LitElement {
     metricStyles,
     topSellersStyles,
     emptyReadMessageStyles,
+    dashboardReadNoticeStyles,
     css`
       :host {
         display: block;
@@ -90,66 +96,59 @@ export class OverviewScreen extends LitElement {
       td.num {
         text-align: right;
       }
-      .error {
-        color: var(--wt-color-danger);
-        margin-top: var(--wt-space-3);
-      }
     `,
   ];
 
   @property({ attribute: false }) api!: DashboardApi;
 
-  readonly #overviewQuery = new DashboardQueries(
+  readonly #queries = new DashboardQueries(
     this,
     () => this.api,
-    (error) => {
-      this.overviewErrorKey = codeOf(error);
-    },
-  );
-  readonly #overdueQuery = new DashboardQueries(
-    this,
-    () => this.api,
-    (error) => {
-      this.overdueErrorKey = codeOf(error);
-    },
+    () => this.requestUpdate(),
   );
   @state() private overview: SalesOverview | null = null;
   @state() private overdueOrders: OverdueOrder[] | null = null;
-  @state() private overviewErrorKey: string | null = null;
-  @state() private overdueErrorKey: string | null = null;
+
+  private get overviewErrorKey() {
+    const failure = this.#queries.failure("getSalesOverview");
+    return failure ? codeOf(failure.error) : null;
+  }
+
+  private get overdueErrorKey() {
+    const failure = this.#queries.failure("getOverdueOrders");
+    return failure ? codeOf(failure.error) : null;
+  }
 
   override connectedCallback(): void {
     super.connectedCallback();
     void this.#load();
   }
 
-  /** Each fetch owns its own state and error field, so a rejection from one never blocks the other's
-   * assignment. */
-  async #load(): Promise<void> {
-    await Promise.all([this.#loadOverview(), this.#loadOverdue()]);
+  #load(retry = false) {
+    return Promise.allSettled([
+      (!retry || this.overviewErrorKey !== null) &&
+        this.#queries.watch("getSalesOverview", [], (value) => {
+          this.overview = value;
+        }),
+      (!retry || this.overdueErrorKey !== null) &&
+        this.#queries.watch("getOverdueOrders", [], ({ orders }) => {
+          this.overdueOrders = orders;
+        }),
+    ]);
   }
 
-  async #loadOverview(): Promise<void> {
-    try {
-      await this.#overviewQuery.watch("getSalesOverview", [], (value) => {
-        this.overview = value;
-        this.overviewErrorKey = null;
-      });
-    } catch (error) {
-      this.overviewErrorKey = codeOf(error);
-    }
-  }
-
-  /** Orders can cross an age threshold without a database write, so their query also observes time. */
-  async #loadOverdue(): Promise<void> {
-    try {
-      await this.#overdueQuery.watch("getOverdueOrders", [], ({ orders }) => {
-        this.overdueOrders = orders;
-        this.overdueErrorKey = null;
-      });
-    } catch (error) {
-      this.overdueErrorKey = codeOf(error);
-    }
+  #failure() {
+    const sales = this.#queries.failure("getSalesOverview");
+    const overdue = this.#queries.failure("getOverdueOrders");
+    if (!sales && !overdue) return nothing;
+    const showSales =
+      sales &&
+      (!overdue ||
+        dashboardReadError(sales.error).unreachable ||
+        !dashboardReadError(overdue.error).unreachable);
+    return html`<div data-test=${showSales ? "error" : "overdue-error"}>
+      ${dashboardReadNotice(showSales ? sales.error : overdue?.error, () => this.#load(true), t(showSales ? "overview.sales_failed" : "overview.overdue_failed"))}
+    </div>`;
   }
 
   override render(): TemplateResult {
@@ -158,17 +157,10 @@ export class OverviewScreen extends LitElement {
       hasReadError && this.overdueOrders?.length === 0 ? null : this.overdueOrders;
     return html`
       <h1>${t("overview.title")}</h1>
-      ${
-        this.overviewErrorKey
-          ? html`<p class="error" role="alert" data-test="error">
-              ${codeMessage(this.overviewErrorKey)}
-            </p>`
-          : nothing
-      }
-      ${this.overview ? this.#renderOverview(this.overview) : nothing}
+      ${this.#failure()} ${this.overview ? this.#renderOverview(this.overview) : nothing}
       ${
         overdueOrders !== null || this.overdueErrorKey !== null
-          ? this.#renderOverdue(overdueOrders, this.overdueErrorKey)
+          ? this.#renderOverdue(overdueOrders)
           : nothing
       }
     `;
@@ -239,17 +231,10 @@ export class OverviewScreen extends LitElement {
   }
 
   // Keep the server’s worst-first order until the user sorts.
-  #renderOverdue(orders: OverdueOrder[] | null, errorKey: string | null): TemplateResult {
+  #renderOverdue(orders: OverdueOrder[] | null): TemplateResult {
     return html`
       <wt-card data-test="overdue">
         <h2 slot="header">${t("overview.overdue_title")}</h2>
-        ${
-          errorKey
-            ? html`<p class="error" role="alert" data-test="overdue-error">
-                ${codeMessage(errorKey)}
-              </p>`
-            : nothing
-        }
         ${orders === null ? nothing : this.#renderOverdueBody(orders)}
       </wt-card>
     `;

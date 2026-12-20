@@ -218,7 +218,7 @@ describe("the season under the paint", () => {
   it("says so when the season cannot be read, and still paints", async () => {
     const { painter } = await mountFailing();
     expect(getComputedStyle(part(painter, "season-error")!).marginTop).toBe("0px");
-    expect(part(painter, "season-error")!.textContent!.trim()).toBe(
+    expect(part(painter, "season-error")!.querySelector("[role=alert]")!.textContent!.trim()).toBe(
       "The season's hours could not be loaded.",
     );
     expect(grid(painter).underlay.size).toBe(0);
@@ -226,6 +226,27 @@ describe("the season under the paint", () => {
     chip(painter, "paint-p2").click();
     await drag(painter, DEC_14, at("19:00"), at("22:00"));
     expect(grid(painter).days.get(DEC_14)).toEqual([dinner("19:00", "22:00")]);
+  });
+
+  it("restores season hours behind painted edits without saving", async () => {
+    const { painter, writes } = await mountFailing();
+    chip(painter, "paint-p2").click();
+    await drag(painter, DEC_14, at("19:00"), at("22:00"));
+    const recovered = specialDayApi(writes, { season: winterDinner });
+    const read = vi.fn(recovered.readSeasonDays.bind(recovered));
+    painter.api.readSeasonDays = read;
+    const retry = part(painter, "season-error")!.querySelector<HTMLElement>(
+      "[data-first-read-retry]",
+    );
+    expect(retry).not.toBeNull();
+    retry!.focus();
+    expect(retry!.matches(":focus-within")).toBe(true);
+    await userEvent.keyboard("{Enter}");
+    expect(read).toHaveBeenCalledWith([DEC_14, DEC_15, DEC_25]);
+    await expect.poll(() => grid(painter).underlay.get(DEC_15)).toEqual([dinner("20:00", "23:30")]);
+    expect(grid(painter).days.get(DEC_14)).toEqual([dinner("19:00", "22:00")]);
+    expect(part(painter, "season-error")).toBeNull();
+    expect(writes).toEqual([]);
   });
 
   it("aligns paint, faded hours and hour lines on each date's own scale", async () => {
@@ -383,7 +404,7 @@ async function mountFailing() {
   await settle(painter);
   await expect.poll(() => part(painter!, "season-error")).not.toBeNull();
   await settle(painter);
-  return { painter };
+  return { painter, writes };
 }
 
 describe("painting a department", () => {

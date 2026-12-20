@@ -1,7 +1,7 @@
 import { LitElement, css, html, nothing, type PropertyValues } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import { cutoverForBusinessDay, formatAbsoluteDate, formatWeekday } from "@waitron/shared";
-import { codeOf, currentLocale } from "@waitron/dashboard-kit";
+import { codeOf, currentLocale, readFailure } from "@waitron/dashboard-kit";
 import {
   baseStyles,
   fieldFeedbackStyles,
@@ -16,7 +16,7 @@ import { emptyReadMessage, emptyReadMessageStyles } from "@waitron/ui/src/empty-
 import { watchFirstRead, type FirstReadView } from "@waitron/ui/src/first-read.js";
 import {
   firstReadNotice,
-  firstReadNoticeBaseStyles,
+  firstReadNoticeStyles,
   listReadShapes,
 } from "@waitron/ui/src/first-read-notice.js";
 import { readStateCopy } from "@waitron/ui/src/i18n/read-state-strings.js";
@@ -255,7 +255,7 @@ export class SpecialDayPainter extends LitElement {
   static override styles = [
     baseStyles,
     emptyReadMessageStyles,
-    firstReadNoticeBaseStyles,
+    firstReadNoticeStyles,
     periodColourStyles,
     paintRowStyles,
     painterZonePickerStyles,
@@ -330,9 +330,6 @@ export class SpecialDayPainter extends LitElement {
         color: var(--wt-color-text-muted);
         font-size: var(--wt-font-size-sm);
       }
-      .error {
-        color: var(--wt-color-danger);
-      }
       .closure-ticks {
         display: flex;
         flex-direction: column;
@@ -392,7 +389,7 @@ export class SpecialDayPainter extends LitElement {
   });
   /** Each date's season hours, without any special day; drawn faded under the paint. */
   @state() private seasonDays: ReadonlyMap<LocalDate, SeasonDay> = new Map();
-  @state() private seasonFailed = false;
+  @state() private seasonFailed: ReturnType<typeof readFailure> | null = null;
   @state() private seasonPending = false;
   /** The dates and model signature the season days were last asked for. */
   private seasonAsked?: string;
@@ -533,17 +530,17 @@ export class SpecialDayPainter extends LitElement {
     const token = (this.seasonToken = {});
     this.seasonPending = dates.length > 0;
     if (!this.seasonPending) return;
-    this.api.readSeasonDays(dates).then(
+    return this.api.readSeasonDays(dates).then(
       (read) => {
         if (token !== this.seasonToken) return;
         this.seasonPending = false;
-        this.seasonFailed = false;
+        this.seasonFailed = null;
         this.seasonDays = new Map(read.days.map((day) => [day.date, day]));
       },
-      () => {
+      (error) => {
         if (token !== this.seasonToken) return;
         this.seasonPending = false;
-        this.seasonFailed = true;
+        this.seasonFailed = readFailure(error, t("special.season_error"), "");
         this.seasonDays = new Map();
       },
     );
@@ -552,7 +549,7 @@ export class SpecialDayPainter extends LitElement {
     this.seasonAsked = undefined;
     this.seasonToken = {};
     this.seasonDays = new Map();
-    this.seasonFailed = false;
+    this.seasonFailed = null;
     this.seasonPending = false;
   }
 
@@ -1473,9 +1470,18 @@ export class SpecialDayPainter extends LitElement {
     const shut = this.closedDates();
     const notices = html`${
       this.seasonFailed
-        ? html`<p class="notice error" role="status" data-test="season-error">
-            ${t("special.season_error")}
-          </p>`
+        ? html`<div data-test="season-error">
+            ${firstReadNotice(
+              this.seasonFailed.unreachable ? "unreachable" : { failed: this.seasonFailed.message },
+              readStateCopy(currentLocale()),
+              () => {
+                this.seasonAsked = undefined;
+                return this.readSeason();
+              },
+              true,
+              this.seasonPending,
+            )}
+          </div>`
         : nothing
     }`;
     const zone = department && this.zone(department);

@@ -1,3 +1,4 @@
+import { readStateCopy } from "@waitron/ui/src/i18n/read-state-strings.js";
 import { LiveData, tableNoMatches } from "@waitron/dashboard-kit";
 import { page, userEvent } from "vitest/browser";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -19,8 +20,10 @@ import {
 import type { UnitsScreen } from "./units-screen.js";
 import "./units-screen.js";
 
+const initialLanguage = document.documentElement.lang;
 const initialUrl = location.href;
 afterEach(() => {
+  document.documentElement.lang = initialLanguage;
   cleanupWidgets();
   history.replaceState(null, "", initialUrl);
 });
@@ -661,7 +664,7 @@ describe("units-screen", () => {
     );
     await flush(el);
     expect(form.open).toBe(false);
-    expect(el.shadowRoot!.querySelector("[role=alert]")).toBeTruthy();
+    expect(unitsTable(el).shadowRoot!.querySelector("[role=alert]")).toBeTruthy();
   });
 
   it("uses the passive client for live refresh and restores focus after Cancel", async () => {
@@ -686,7 +689,7 @@ describe("units-screen", () => {
     const el = await mount(inUseApi());
     const dialog = await openInUseModal(el);
     expect(dialog.open).toBe(true);
-    expect(el.shadowRoot!.querySelector("[role=alert]")).toBeNull();
+    expect(unitsTable(el).shadowRoot!.querySelector("[role=alert]")).toBeNull();
     const productTable = dialog.querySelector("wt-data-table")!;
     expect((productTable.rows as ProductUsingUnit[]).map((product) => product.id)).toEqual([
       "p1",
@@ -1424,11 +1427,15 @@ describe("units-screen", () => {
     const listRead = vi.mocked(api.background.listUnitsWithProductCounts);
     listRead.mockRejectedValue({ code: "connection.failed" });
     api.liveData.invalidate([{ type: "products" }]);
-    await vi.waitFor(() => expect(el.shadowRoot!.querySelector("[role=alert]")).not.toBeNull());
+    await vi.waitFor(() =>
+      expect(unitsTable(el).shadowRoot!.querySelector("[role=alert]")).not.toBeNull(),
+    );
     expect(dialog.actionError).toBe(codeMessage("unit.in_use"));
     listRead.mockResolvedValue(units);
     api.liveData.invalidate([{ type: "products" }]);
-    await vi.waitFor(() => expect(el.shadowRoot!.querySelector("[role=alert]")).toBeNull());
+    await vi.waitFor(() =>
+      expect(unitsTable(el).shadowRoot!.querySelector("[role=alert]")).toBeNull(),
+    );
     expect(dialog.actionError).toBe(codeMessage("unit.in_use"));
     expect(dialog.open).toBe(true);
     expect(listedKeys(el)).toContain("u2");
@@ -1575,12 +1582,43 @@ describe("units-screen", () => {
     );
   }
 
+  it("retries only the failed Units list from the table", async () => {
+    const api = stubApi({
+      listUnitsWithProductCounts: vi.fn().mockRejectedValue({ code: "connection.failed" }),
+    });
+    const el = await mount(api);
+    const root = unitsTable(el).shadowRoot!;
+    await expect.poll(() => root.querySelector("[data-first-read-retry]")).not.toBeNull();
+    root.querySelector<HTMLElement>("[data-first-read-retry]")!.focus();
+    await userEvent.keyboard("{Enter}");
+    await expect.poll(() => listedKeys(el).sort()).toEqual(["u1", "u2"]);
+    expect(api.background.getContentLanguages).not.toHaveBeenCalled();
+    expect(root.querySelector("[data-first-read-failed]")).toBeNull();
+  });
+
+  it("retries languages above the loaded units without refreshing the rows", async () => {
+    const api = stubApi({
+      getContentLanguages: vi.fn().mockRejectedValue({ code: "server.internal" }),
+    });
+    const el = await mount(api);
+    const root = el.shadowRoot!;
+    await expect.poll(() => root.querySelector("[data-first-read-retry]")).not.toBeNull();
+    expect(listedKeys(el).sort()).toEqual(["u1", "u2"]);
+    expect(root.querySelector("[role=alert]")?.textContent).toContain(
+      t("content_languages.load_error"),
+    );
+    root.querySelector<HTMLElement>("[data-first-read-retry]")!.click();
+    await expect.poll(() => root.querySelector("[data-first-read-failed]")).toBeNull();
+    expect(api.background.getContentLanguages).toHaveBeenCalledOnce();
+    expect(api.background.listUnitsWithProductCounts).not.toHaveBeenCalled();
+  });
+
   it("says the units could not be loaded when the first load fails without a code", async () => {
     const el = await mount(
       stubApi({ listUnitsWithProductCounts: vi.fn().mockRejectedValue(new Error("offline")) }),
     );
     await vi.waitFor(() =>
-      expect(el.shadowRoot!.querySelector("[role=alert]")?.textContent?.trim()).toBe(
+      expect(unitsTable(el).shadowRoot!.querySelector("[role=alert]")?.textContent?.trim()).toBe(
         t("units.load_error"),
       ),
     );
@@ -1594,14 +1632,15 @@ describe("units-screen", () => {
     });
     api.liveData.invalidate([{ type: "units", id: "u1" }]);
     await vi.waitFor(() =>
-      expect(el.shadowRoot!.querySelector("[role=alert]")?.textContent?.trim()).toBe(
-        codeMessage("server.internal"),
+      expect(unitsTable(el).shadowRoot!.querySelector("[role=alert]")?.textContent?.trim()).toBe(
+        t("units.load_error"),
       ),
     );
     expect(listedKeys(el).sort()).toEqual(["u1", "u2"]);
   });
 
   it("clears a failed refresh's message once the server answers again", async () => {
+    document.documentElement.lang = currentLocale();
     const api = stubApi();
     const el = await mount(api);
     vi.mocked(api.background.listUnitsWithProductCounts).mockRejectedValue({
@@ -1609,13 +1648,15 @@ describe("units-screen", () => {
     });
     api.liveData.refresh();
     await vi.waitFor(() =>
-      expect(el.shadowRoot!.querySelector("[role=alert]")?.textContent?.trim()).toBe(
-        codeMessage("connection.failed"),
-      ),
+      expect(
+        unitsTable(el).shadowRoot!.querySelector("[role=alert]")?.textContent?.trim(),
+      ).toContain(readStateCopy(currentLocale()).unreachable),
     );
     vi.mocked(api.background.listUnitsWithProductCounts).mockResolvedValue(units);
     api.liveData.refresh();
-    await vi.waitFor(() => expect(el.shadowRoot!.querySelector("[role=alert]")).toBeNull());
+    await vi.waitFor(() =>
+      expect(unitsTable(el).shadowRoot!.querySelector("[role=alert]")).toBeNull(),
+    );
     expect(listedKeys(el).sort()).toEqual(["u1", "u2"]);
   });
 
@@ -1827,7 +1868,7 @@ describe("units-screen", () => {
     table.shadowRoot!.querySelector<HTMLElement>("[data-test=products-u1]")!.click();
     await vi.waitFor(() =>
       expect(el.shadowRoot!.querySelector("[role=alert]")?.textContent?.trim()).toBe(
-        codeMessage("unit.not_found"),
+        t("products.load_error") + " " + codeMessage("unit.not_found"),
       ),
     );
     expect(inUseDialog(el).open).toBe(false);
@@ -1835,20 +1876,32 @@ describe("units-screen", () => {
 
   it("retries a failed Products link without adding another Back step", async () => {
     history.replaceState(null, "", "/units");
+    const pending = deferred<ProductUsingUnit[]>();
     const listUnitProducts = vi
       .fn()
       .mockRejectedValueOnce({ code: "server.internal" })
-      .mockResolvedValue(inUseProducts);
+      .mockReturnValueOnce(pending.promise);
     const el = await mount(stubApi({ listUnitProducts }));
     const action =
       unitsTable(el).shadowRoot!.querySelector<HTMLElement>("[data-test=products-u1]")!;
     action.click();
     await expect
       .poll(() => el.shadowRoot!.querySelector("[role=alert]")?.textContent?.trim())
-      .toBe(codeMessage("server.internal"));
+      .toBe(t("products.load_error"));
     expect(location.pathname).toBe("/units/view/u1");
     const push = vi.spyOn(history, "pushState");
-    action.click();
+    const retry = () =>
+      el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-button"]>("[data-first-read-retry]");
+    retry()!.focus();
+    await userEvent.keyboard("{Enter}");
+    await expect.poll(() => listUnitProducts.mock.calls.length).toBe(2);
+    expect(retry()?.loading).toBe(true);
+    pending.resolve(inUseProducts);
+    await expect
+      .poll(() =>
+        inUseDialog(el).querySelector("[data-test=cancel-in-use]")?.matches(":focus-within"),
+      )
+      .toBe(true);
     await expect.poll(() => inUseDialog(el).open).toBe(true);
     expect(push).not.toHaveBeenCalled();
     history.back();
@@ -1889,7 +1942,7 @@ describe("units-screen", () => {
       if (source === "menu") rows.querySelector<HTMLElement>("[data-test=products-u1]")!.click();
       await expect
         .poll(() => el.shadowRoot!.querySelector("[role=alert]")?.textContent?.trim())
-        .toBe(codeMessage("server.internal"));
+        .toBe(t("products.load_error"));
       rows.querySelector<HTMLElement>('[data-row-key="u2"] .row-activate')!.click();
       const form = el.shadowRoot!.querySelector("dashboard-unit-form")!;
       await expect.poll(() => form.value?.id).toBe("u2");
