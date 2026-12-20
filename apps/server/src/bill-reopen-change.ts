@@ -226,12 +226,11 @@ async function invoiceReopened(
     reopened.restatesSaleId === null ? reopened.versionId : reopened.correctsSaleId!,
   );
   const [own] = await tx
-    .select({ id: sales.id, customer: sales.counterpartyTaxId })
+    .select({ id: sales.id })
     .from(sales)
     .where(eq(sales.workingOrderId, billId));
   const ownId = brandSaleId(own!.id);
   if (
-    own!.customer === null ||
     (await correctionTargetFor(tx, ownId)) !== invoiceId ||
     (await correctionTargetFor(tx, invoiceId)) !== invoiceId
   )

@@ -26,6 +26,7 @@ import { provisionOrderVenue, type OrderVenue } from "./testing/order-venue.js";
 import {
   billRevisionOf,
   dishesOf,
+  payInCash,
   printBill,
   printed,
   reopenInPlace,
@@ -499,6 +500,75 @@ describe("closing a reopened full invoice another document replaced", () => {
     expect(reopeningOf(party.tabId)).toEqual({ closedHow: "split", corrective: filed[0]!.id });
     expect(await dishesOnTwoLiveDocuments(party.tabId, other)).toEqual([]);
   });
+
+  it("closes a receipt made a full invoice, one dish moved: an R4 on the full invoice, then the new bill's", async () => {
+    const { party, invoiceId } = await reopenedMadeFullInvoice();
+    const other = await moveToNewBill(party, "Tarta");
+    const before = lastSaleRowid();
+    const asked = preChecks.length;
+
+    ok(await printBill(venue, party, other));
+
+    const filed = filedSince(before);
+    expect(filed).toEqual([
+      expect.objectContaining({
+        correctsSaleId: invoiceId,
+        reason: "other",
+        customer: fixture.CUSTOMER_TAX_ID,
+        tipoFactura: "R4",
+        tipoRectificativa: "S",
+      }),
+      expect.objectContaining({
+        workingOrderId: other,
+        customer: fixture.CUSTOMER_TAX_ID,
+        total: 1800,
+        tipoFactura: "F1",
+      }),
+    ]);
+    expectPreCheckAgrees(asked, filed[0]!);
+    expect(reopeningOf(party.tabId)).toEqual({ closedHow: "split", corrective: filed[0]!.id });
+    expect(await dishesOnTwoLiveDocuments(party.tabId, other)).toEqual([]);
+  });
+
+  it("files only what changed on a receipt made a full invoice whose earlier close added a dish", async () => {
+    const party = await printed(venue, await seatedWith(venue, "Steak", "Tarta"));
+    await payInCash(venue, party.tabId, "43.00");
+    ok(await reopenInPlace(venue, party.tabId));
+    await order(party, "Octopus");
+    ok(await closeReopened(party.tabId));
+    await payInCash(venue, party.tabId, "20.00");
+    const invoiceId = await madeFullInvoiceOf(party.tabId);
+    ok(await reopenInPlace(venue, party.tabId));
+    const unchanged = lastSaleRowid();
+    ok(await closeReopened(party.tabId, "unchanged"));
+    expect(filedSince(unchanged)).toEqual([]);
+    ok(await reopenInPlace(venue, party.tabId));
+    await giveAway(party.tabId, "Tarta");
+    const before = lastSaleRowid();
+
+    ok(await closeReopened(party.tabId));
+
+    const filed = filedSince(before);
+    expect(filed).toEqual([
+      expect.objectContaining({
+        correctsSaleId: invoiceId,
+        customer: fixture.CUSTOMER_TAX_ID,
+        total: -1800,
+        tipoFactura: "R1",
+        tipoRectificativa: "S",
+      }),
+    ]);
+    expect(linesOf(filed[0]!.id)).toEqual([{ name: "Tarta", gross: -1800 }]);
+  });
+
+  it("files nothing when a receipt made a full invoice closes unchanged", async () => {
+    const { party } = await reopenedMadeFullInvoice();
+    const before = lastSaleRowid();
+
+    ok(await closeReopened(party.tabId, "unchanged"));
+
+    expect(filedSince(before)).toEqual([]);
+  });
 });
 
 /** A full invoice of a Steak and a Tarta, reopened, an Octopus ordered and closed (an R1 adding
@@ -524,6 +594,27 @@ async function reopenedReplacement() {
   const replacementId = await replaceRefused(venue, await fixture.saleOf(venue, party.tabId));
   ok(await reopenInPlace(venue, party.tabId));
   return { party, billId: party.tabId, replacementId };
+}
+
+/** A paid receipt of a Steak, a House salad and a Tarta made a full invoice (`invoiceId`, Acme
+ * SL), then reopened in place. */
+async function reopenedMadeFullInvoice() {
+  const party = await printed(venue, await seatedWith(venue, "Steak", "House salad", "Tarta"));
+  await payInCash(venue, party.tabId, "55.00");
+  const invoiceId = await madeFullInvoiceOf(party.tabId);
+  ok(await reopenInPlace(venue, party.tabId));
+  return { party, invoiceId };
+}
+
+/** Makes the bill's receipt a full invoice naming Acme SL; that invoice. */
+async function madeFullInvoiceOf(billId: string): Promise<string> {
+  const cookie = await inTx(venue, (tx) => fixture.adminTillCookie(tx, venue));
+  const { invoiceSaleId } = await fixture.makeFullInvoice(
+    venue.app,
+    cookie,
+    await fixture.saleOf(venue, billId),
+  );
+  return invoiceSaleId;
 }
 
 async function order(party: Party, name: string) {
