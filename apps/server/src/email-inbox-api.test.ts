@@ -28,7 +28,7 @@ const suite = useVenueDb({
   migrations: migrationOptionsFor(manifestSets(), null),
   timeoutMs: 60_000,
 });
-const noopLog: Logger = () => {};
+const log = vi.fn<Logger>();
 let nif = 74_000_000;
 
 async function setupVenue(): Promise<{ admin: string; manager: string; staff: string }> {
@@ -138,7 +138,7 @@ function mount(
       retry,
       resumePaidMail,
     },
-    noopLog,
+    log,
   );
   return { app, mailpit };
 }
@@ -324,7 +324,7 @@ describe("mountEmailInboxApi", () => {
       const open = vi.fn().mockResolvedValue({ entry, send });
       const available = vi
         .fn()
-        .mockRejectedValueOnce(new Error("Cannot read delivery"))
+        .mockRejectedValueOnce(new AppError("email.retry_unavailable", {}))
         .mockResolvedValue(true);
       const { app } = mount(
         "unconfigured",
@@ -364,6 +364,10 @@ describe("mountEmailInboxApi", () => {
       expect(await (await get(app, feed, venue.admin)).json()).toEqual({
         entries: [{ ...entry, recipient: address }],
         olderCount: 0,
+      });
+      expect(log).toHaveBeenLastCalledWith("warn", "email.retry_check_failed", {
+        kind: "invoice",
+        errorCode: "email.retry_unavailable",
       });
       const denied = await post(retry, { recipient: address }, venue.staff);
       expect(denied.status).toBe(403);

@@ -111,8 +111,8 @@ export function attendanceReminderMail(deps: {
       const obsolete = await readObsoleteRotaQuestions(tx, current.day);
       if (obsolete.some(({ id }) => id === mail.subjectId)) return null;
       const inbox =
-        cache?.inboxes.get(mail.personId) ?? (await readAttendanceInbox(tx, mail.personId));
-      cache?.inboxes.set(mail.personId, inbox);
+        cache?.inboxes.get(current.person.id) ?? (await readAttendanceInbox(tx, current.person.id));
+      cache?.inboxes.set(current.person.id, inbox);
       const prompt = inbox.prompts.find(({ questionId }) => questionId === mail.subjectId);
       return prompt
         ? prepare(

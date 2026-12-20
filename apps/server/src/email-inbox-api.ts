@@ -4,7 +4,12 @@ import type { PaidMailFailures, PaidMailResume } from "./cloud-email.js";
 import { outgoingMail, withTransaction, type Database } from "@waitron/db";
 import { authorizeManager, holds, type Permission } from "@waitron/identity";
 import { AppError, isUuid, isValidEmail } from "@waitron/shared";
-import { createErrorBoundary, readJsonBody, requireManagementSession } from "@waitron/server-kit";
+import {
+  codeOf,
+  createErrorBoundary,
+  readJsonBody,
+  requireManagementSession,
+} from "@waitron/server-kit";
 import type { Logger } from "./logger.js";
 import type { MailpitClient } from "./mailpit-client.js";
 import { paidMailRetryKey, retryPaidMail, type PaidMailRetryDeps } from "./paid-mail-retry.js";
@@ -96,8 +101,11 @@ export function mountEmailInboxApi(app: Hono, deps: EmailInboxApiDeps, log: Logg
           else {
             try {
               if (await available(deps.db, source)) retry = "available";
-            } catch {
-              log("warn", "email.retry_check_failed", { kind: source.kind });
+            } catch (error) {
+              log("warn", "email.retry_check_failed", {
+                kind: source.kind,
+                errorCode: codeOf(error),
+              });
             }
           }
         }
