@@ -37,6 +37,7 @@ import {
   advancesPaidBy,
   moneyOf,
   fundsOf,
+  canChooseReaderPayment,
   readBillFigures,
   tipsHeld,
 } from "./bill-payment-rows.js";
@@ -78,6 +79,9 @@ export interface BillRefundView {
 }
 
 export interface BillPaymentView extends OutsideCardDetails {
+  canChoose?: true;
+  readerChoice?: NonNullable<PaymentRow["readerChoice"]>;
+  readerCheckedAt?: string;
   externalRef?: string;
   cardLast4?: string;
   /** It paid an advance, whose own sale is `saleId`. */
@@ -140,7 +144,7 @@ export interface BillBalance {
    * it owes ({@link closedBillMoney}, {@link reopenedOwed}), so a refund given back from a tender
    * counts. */
   received: Decimal;
-  /** The applied amount of the pending payments. */
+  /** Pending amounts still held against the bill, including cards counted as paid. */
   reserved: Decimal;
   /** The total less received and reserved, negative when overpaid; zero once the bill is
    * abandoned. */
@@ -187,6 +191,8 @@ function toView(
   card:
     | (Parameters<typeof outsideCardDetails>[0] & {
         provider: string;
+        state: string;
+        readerDispatchedAt: string | null;
         externalRef: string | null;
         cardLast4: string | null;
       })
@@ -198,13 +204,18 @@ function toView(
         })
     | undefined,
   receivedOnEarlierDay: boolean | undefined,
-  choices: { tendered: boolean; overpaid: Decimal },
+  choices: { tendered: boolean; overpaid: Decimal; now: Date | null },
 ): BillPaymentView {
   const own = refunds.filter((refund) => refund.paymentId === payment.id);
   const refundable = refundableOf(payment, own, advance);
   const manual = card?.provider === MANUAL_PROVIDER ? card : undefined;
   const cardLast4 = manual === undefined && payment.state === "received" ? card?.cardLast4 : null;
   return {
+    ...(payment.state === "pending" &&
+      payment.readerChoice && { readerChoice: payment.readerChoice }),
+    ...(payment.state === "pending" &&
+      payment.readerCheckedAt && { readerCheckedAt: payment.readerCheckedAt }),
+    ...(canChooseReaderPayment(payment, card, choices.now) && { canChoose: true as const }),
     ...outsideCardDetails(manual ?? {}),
     ...(manual?.externalRef == null ? {} : { externalRef: manual.externalRef }),
     ...(cardLast4 == null ? {} : { cardLast4 }),
@@ -401,7 +412,7 @@ export async function readBillBalance(
         cards.get(payment.row.id),
         advanceOf(payment),
         earlierDay && payment.row.receivedAt !== null && earlierDay(payment.row.receivedAt),
-        { tendered: tendered.has(payment.row.id), overpaid },
+        { tendered: tendered.has(payment.row.id), overpaid, now },
       ),
     ),
     ...(bookingPaymentsWaiting === undefined ? {} : { bookingPaymentsWaiting }),

@@ -61,6 +61,7 @@ describe("payments personal-data classification", () => {
       "settled_at",
       "provider_checkout_started_at",
       "reconcile_remediated_at",
+      "reader_dispatched_at",
       "updated_at",
       "bill_payment_id",
       "resolution_cancelled_at_provider",

@@ -48,6 +48,7 @@ interface NewPayment {
   provider: string;
   paymentRef: string;
   amount: Decimal;
+  readerDispatchedAt?: Date;
   externalRef?: string;
   externalProvider?: OtherCardMachineDestination;
   externalMachine?: string;
@@ -93,6 +94,7 @@ async function insertPayment(
     provider: params.provider,
     paymentRef: params.paymentRef,
     amount: decimalToCents(params.amount),
+    readerDispatchedAt: params.readerDispatchedAt?.toISOString(),
     externalRef: params.externalRef ?? null,
     externalProvider: params.externalProvider ?? null,
     externalMachine: params.externalMachine ?? null,
@@ -411,6 +413,7 @@ export async function findCapturedPaymentForWorkingOrderAnyProvider(
 }
 
 const BILL_PAYMENT_COLUMNS = {
+  readerDispatchedAt: payments.readerDispatchedAt,
   ...PAYMENT_WITH_KEY_COLUMNS,
   externalProvider: payments.externalProvider,
   externalMachine: payments.externalMachine,
@@ -421,7 +424,11 @@ type BillPaymentProviderRow = PaymentRow &
   Key &
   Pick<
     typeof payments.$inferSelect,
-    "externalProvider" | "externalMachine" | "resolutionOutcome" | "resolvedBy"
+    | "externalProvider"
+    | "externalMachine"
+    | "resolutionOutcome"
+    | "resolvedBy"
+    | "readerDispatchedAt"
   >;
 
 /** The provider's row for one bill payment, in whatever state it is; at most one exists
@@ -596,11 +603,16 @@ export async function listAttempting(
 export async function stampAttemptingRef(
   tx: Transaction,
   params: Key,
-  externalRef: string,
+  externalRef: string | undefined,
+  readerDispatchedAt?: Date,
 ): Promise<boolean> {
   const stamped = await tx
     .update(payments)
-    .set({ externalRef, updatedAt: nowIso() })
+    .set({
+      externalRef,
+      readerDispatchedAt: readerDispatchedAt?.toISOString(),
+      updatedAt: nowIso(),
+    })
     .where(and(keyWhere(params), eq(payments.state, "attempting")))
     .returning({ id: payments.id });
   return stamped.length > 0;

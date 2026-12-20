@@ -93,7 +93,7 @@ import {
   deliverPartialCorrective,
   filePartialCorrective,
 } from "./partial-corrective.js";
-import { billOwes } from "./party-close.js";
+import { owesBeforeSettlement } from "./party-close.js";
 import { readOriginalReceiptPrint } from "./receipt-print.js";
 import { isReopenedIn } from "./reopened-party-guard.js";
 import { removedUnshared } from "./removed-unshared.js";
@@ -363,7 +363,7 @@ export async function prepareCloseWithoutPaying(
       : (await readBillsOfParties(tx, [partyId])).get(partyId)!;
   const bill = bills.find((row) => row.workingOrderId === billId)!;
   // A settled bill that owes is paid or recorded unpaid, never closed without paying.
-  if (!billOwes({ ...bill, settledOwing: false }) || (await isCancelled(tx, billId)))
+  if (!(await owesBeforeSettlement(tx, billId, bill)) || (await isCancelled(tx, billId)))
     throw new AppError("bill.nothing_outstanding", { workingOrderId: billId });
   if (partyId !== null) await requireOpenParty(tx, partyId);
   const revision = partyId === null ? billRevision : await partyRevision(tx, partyId);

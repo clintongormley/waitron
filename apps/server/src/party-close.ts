@@ -9,11 +9,11 @@ import {
   partyTables,
   unpaidDepartures,
 } from "@waitron/db";
-import { AppError } from "@waitron/shared";
+import { AppError, addDecimal, compareDecimal } from "@waitron/shared";
 import { inArray, eq, and, isNull, sql } from "drizzle-orm";
 import type { AttendanceRecorder } from "./attendance-capture.js";
 import { readPartyBillIds, requireBillEditors } from "./bill-editing.js";
-import { refuseBillHoldingMoney } from "./bill-payment-rows.js";
+import { refuseBillHoldingMoney, readHeld, fundsOf, readBillFigures } from "./bill-payment-rows.js";
 import { closedBillMoney } from "./closed-bill-money.js";
 import { assertBillHasNoUnsent } from "./bill-unsent.js";
 import { VENUE_SERVICE } from "./modules.js";
@@ -62,7 +62,7 @@ export async function finishTable(
 
   const bills = await readFamilyBills(tx, await partyFamily(tx, partyId));
   // Its one caller, `finish`, has refused a settled bill that owes in this transaction already.
-  if (bills.some((bill) => billOwes({ ...bill, settledOwing: false }))) {
+  if (await familyOwesBeforeSettlement(tx, bills)) {
     throw new AppError("party.bill_outstanding", { partyId });
   }
   const empty = bills.filter((bill) => bill.status === "open").map((bill) => bill.id);
@@ -196,8 +196,7 @@ export async function readFamilyOwing(
   paidInFull?: string,
 ): Promise<{ bills: Awaited<ReturnType<typeof readFamilyBills>>; owes: boolean }> {
   const bills = await readFamilyBills(tx, family);
-  if (bills.some((bill) => billOwes({ ...bill, settledOwing: false })))
-    return { bills, owes: true };
+  if (await familyOwesBeforeSettlement(tx, bills)) return { bills, owes: true };
   const money = await closedBillMoney(
     tx,
     bills
@@ -206,6 +205,35 @@ export async function readFamilyOwing(
   );
   return { bills, owes: [...money.values()].some(({ owed }) => owed > 0) };
 }
+async function familyOwesBeforeSettlement(
+  tx: Transaction,
+  bills: Awaited<ReturnType<typeof readFamilyBills>>,
+) {
+  for (const bill of bills) {
+    if (await owesBeforeSettlement(tx, bill.id, bill)) return true;
+  }
+  return false;
+}
+
+export async function owesBeforeSettlement(
+  tx: Transaction,
+  billId: string,
+  bill: Omit<Parameters<typeof billOwes>[0], "settledOwing">,
+) {
+  if (!billOwes({ ...bill, settledOwing: false })) return false;
+  if (bill.status !== "placed") return true;
+  const { held, advances } = await readHeld(tx, [billId]);
+  if (!held.some(({ row }) => row.state === "pending" && row.readerChoice === "count-paid"))
+    return true;
+  const { meal } = await readBillFigures(tx, billId, advances);
+  const { received, reserved } = fundsOf(
+    billId,
+    meal,
+    held.filter(({ row }) => row.state !== "pending" || row.readerChoice === "count-paid"),
+  );
+  return compareDecimal(addDecimal(received, reserved), meal) < 0;
+}
+
 /** A bill that still blocks finishing service; recorded debts are collected separately.
  * `settledOwing` is whether a settled bill still owes, as {@link readFamilyOwing} reads it. */
 export function billOwes(bill: {

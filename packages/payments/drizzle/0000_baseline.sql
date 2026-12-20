@@ -51,6 +51,7 @@ CREATE TABLE `payments` (
 	`settled_at` text,
 	`provider_checkout_started_at` text,
 	`reconcile_remediated_at` text,
+	`reader_dispatched_at` text,
 	`created_at` text NOT NULL,
 	`updated_at` text NOT NULL,
 	`bill_payment_id` text,

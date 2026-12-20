@@ -1,3 +1,4 @@
+import * as billSubmissions from "./bill-payments.js";
 import { insertA4Printer } from "@waitron/db/testing/printers.js";
 import { fixturePinHash, fixturePasswordHash } from "./testing/known-secret-hashes.js";
 import { saveSmtpForTest } from "./testing/saved-smtp.js";
@@ -5997,6 +5998,11 @@ describe("a reader payment on a device that changes profile while it is starting
         );
         return `${SESSION_COOKIE}=${other.token}; ${DEVICE_COOKIE}=${device.deviceId}.${device.token}`;
       },
+      choose: (submissionId: string, choice: "replace" | "count-paid", as = cookie) =>
+        app.request(`/api/working-orders/${billId}/payments/${submissionId}/${choice}`, {
+          method: "POST",
+          headers: { cookie: as },
+        }),
       check: (submissionId: string, id = billId) =>
         app.request(`/api/working-orders/${id}/payments/${submissionId}/check`, {
           method: "POST",
@@ -6138,6 +6144,86 @@ describe("a reader payment on a device that changes profile while it is starting
     });
   });
 
+  it.each(["before", "during"])(
+    "handles Count as paid %s Stop on a live Stripe checkout",
+    async (when) => {
+      const { client, pay, choose, billId, anotherSession } = await readerOnStripe();
+      client.stallNext();
+      const submission = randomUUID();
+      let entered!: () => void;
+      let resume!: () => void;
+      const ready = new Promise<void>((resolve) => {
+        entered = resolve;
+      });
+      const waiting = new Promise<void>((resolve) => {
+        resume = resolve;
+      });
+      vi.spyOn(client, "readerOutcome").mockImplementationOnce(async () => {
+        entered();
+        await waiting;
+        return { status: "in_progress" as const };
+      });
+      const other = await anotherSession();
+      let competing: unknown;
+      const stop = client.cancelReaderAction.bind(client);
+      const cancel = vi
+        .spyOn(client, "cancelReaderAction")
+        .mockImplementationOnce(async (reader) => {
+          competing = await (await choose(submission, "count-paid", other)).json();
+          await stop(reader);
+        });
+      const original = pay("30.00", submission);
+      try {
+        await ready;
+        const reading = clock.now();
+        const later = vi
+          .spyOn(clock, "now")
+          .mockReturnValue({ ...reading, instant: new Date(reading.instant.getTime() + 61000) });
+        try {
+          if (when === "before") {
+            const stale = await billSubmissions.findSubmission(suite.db, billId, submission);
+            expect(await (await choose(submission, "count-paid", other)).json()).toMatchObject({
+              outcome: "count-paid",
+            });
+            const firstRead = vi
+              .spyOn(billSubmissions, "findSubmission")
+              .mockResolvedValueOnce(stale);
+            try {
+              expect(await (await choose(submission, "replace")).json()).toMatchObject({
+                outcome: "unavailable",
+              });
+              expect(cancel).not.toHaveBeenCalled();
+            } finally {
+              firstRead.mockRestore();
+            }
+            return;
+          }
+          const answer = await (await choose(submission, "replace")).json();
+          expect(competing).toMatchObject({ outcome: "unavailable" });
+          expect(answer).toMatchObject({
+            outcome: "replace",
+            stop: "requested",
+          });
+          expect(cancel).toHaveBeenCalledTimes(1);
+          expect((await balance(billId)).json).toMatchObject({
+            reserved: "0.00",
+            payments: [{ readerChoice: "replace" }],
+          });
+          const [row] = await suite.db
+            .select()
+            .from(billPayments)
+            .where(eq(billPayments.workingOrderId, billId));
+          expect(row!.readerCheckedAt).toBeNull();
+        } finally {
+          later.mockRestore();
+        }
+      } finally {
+        resume();
+        await original;
+      }
+    },
+  );
+
   it("checks only the named bill after losing the reader and records the charge once", async () => {
     const { billId, client, pay, check, loseReader } = await readerOnStripe();
     const submission = randomUUID();
@@ -6149,6 +6235,11 @@ describe("a reader payment on a device that changes profile while it is starting
     expect(other.status).toBe(200);
     expect(await other.json()).toEqual({ outcome: "unknown" });
     expect(await billPaymentStates(billId)).toEqual([{ state: "pending" }]);
+    client.unreachableNext();
+    expect(await (await check(submission)).json()).toMatchObject({ outcome: "unknown" });
+    expect((await balance(billId)).json).toMatchObject({
+      payments: [{ state: "pending", readerCheckedAt: expect.any(String) }],
+    });
     for (let i = 0; i < 2; i++) {
       expect(await (await check(submission)).json()).toMatchObject({ outcome: "received", billId });
     }

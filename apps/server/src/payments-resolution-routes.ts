@@ -172,7 +172,7 @@ export function mountPaymentsResolutionRoutes(
     const own = balance.payments.find((row) => row.id === payment.billPaymentId);
     const reserved = subtractDecimal(
       decimal(balance.reserved),
-      own?.state === "pending" ? decimal(own.applied) : ZERO,
+      own?.state === "pending" && own.readerChoice !== "replace" ? decimal(own.applied) : ZERO,
     );
     if (compareDecimal(reserved, ZERO) > 0)
       throw new AppError("order.payment_in_flight", { workingOrderId: payment.workingOrderId });

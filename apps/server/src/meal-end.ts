@@ -27,7 +27,7 @@ import {
   partyFamily,
   runServiceCommand,
 } from "./parties.js";
-import { billOwes } from "./party-close.js";
+import { owesBeforeSettlement } from "./party-close.js";
 import { enqueueOriginalReceipt, printerLookup, type InvoiceFallback } from "./receipt-print.js";
 import {
   invoiceFallback,
@@ -130,7 +130,7 @@ export async function endMeal(
       if ((await readIssuedSales(tx, [req.billId])).has(req.billId))
         throw new AppError("meal_end.already_issued", { workingOrderId: req.billId });
       // An issued bill, settled ones included, was refused above.
-      if (!billOwes({ ...bill, settledOwing: false }))
+      if (!(await owesBeforeSettlement(tx, req.billId, bill)))
         throw new AppError("bill.nothing_outstanding", { workingOrderId: req.billId });
       await refuseBillPaymentInFlight(tx, req.billId, bill.status);
       const used =

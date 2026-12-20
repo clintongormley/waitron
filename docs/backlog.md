@@ -522,7 +522,9 @@ _Formerly the kitchen entries in the opening part of the old Track A (before A1)
   for a matching whole bill, selected dishes or a part payment. You can check a pending card on Pay
   and collect the rest of the bill. At the Counter, you can also check
   the waiting card and take the rest directly on a printed bill by reader, cash or manual card.
-  The choice when the reader gives up remains open.
+  The box can record a choice to count the card as paid or take another payment after the
+  reader gives up. You can finish a table when received payments and cards counted as paid
+  cover a placed bill. The till controls and notices for late answers remain open.
   Bring the venue's Other card machines picker to ordinary Counter payments.
   The older Pay window remains for overpaid table bills, payment confirmation and locked retries,
   a payment in another dialog, unprinted parked Counter bills (A1988-2) and a reader timeout
@@ -1346,8 +1348,8 @@ _Formerly entries spread across the old sections._
 - **Third party licence notices** (bundle of 2, 2 important, size S, needs the adviser). [Detail](backlog/data-protection.md#bundle-third-party-licence-notices)
 
 - **A980 — data protection, Waitron's side.** Design revision 2 (2026-10-24) records the owner's
-  ten answers. The staff download still needs the remaining fiscal and module actions. S9 and S11
-  wait for the specialists.
+  ten answers. The staff download still needs reader choices and remaining fiscal and module actions.
+  S9 and S11 wait for the specialists.
   [Detail](backlog/data-protection.md#a980--data-protection-waitrons-side)
 
 ### Later and parked

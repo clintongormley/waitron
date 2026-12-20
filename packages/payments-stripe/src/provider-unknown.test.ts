@@ -66,7 +66,7 @@ describe("Stripe unknown outcomes", () => {
     const owners = await ownsEveryPayment(suite.db);
     client.setIntent(externalRef, { status: "requires_payment_method", amount: 1210 });
     const retrieve = vi.spyOn(client, "retrievePaymentIntent");
-    await stripe.checkPayment(paymentRef, now, owners);
+    expect(await stripe.checkPayment(paymentRef, now, owners)).toBe(true);
     expect(retrieve).toHaveBeenCalledWith(externalRef);
     expect(client.cancelledIntents).toEqual([]);
     expect((await row(paymentRef))?.state).toBe("attempting");

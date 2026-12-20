@@ -86,6 +86,7 @@ export const payments = table(
     providerCheckoutStartedAt: tsString("provider_checkout_started_at"),
     /** Committed before reversing an orphan; the provider's reconciler owns recovery of this claim. */
     reconcileRemediatedAt: tsString("reconcile_remediated_at"),
+    readerDispatchedAt: tsString("reader_dispatched_at"),
     createdAt: tsString("created_at").notNull().$defaultFn(nowIso),
     updatedAt: tsString("updated_at").notNull().$defaultFn(nowIso),
     /** The bill payment this attempt charges for (bill payments design §2.4); null for a payment

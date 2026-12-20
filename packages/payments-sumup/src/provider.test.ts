@@ -143,12 +143,15 @@ describe("SumUpCloudProvider.collect", () => {
       const { params, row } = await setup(suite);
       const bodies: Record<string, unknown>[] = [];
       const raised: string[] = [];
+      const started = Date.parse("2026-12-20T14:00:00Z");
+      let clock = started;
       const client = sumupClient({
         apiKey: "k",
         merchantCode: "M",
         fetch: async (_url, init) => {
           if (init?.method === "GET")
             return Response.json({ id: "txn_fallback", status: "SUCCESSFUL", amount: 12.5 });
+          clock += 30_000;
           bodies.push(JSON.parse(String(init?.body)) as Record<string, unknown>);
           return bodies.length === 1
             ? Response.json(refusal, { status })
@@ -160,6 +163,7 @@ describe("SumUpCloudProvider.collect", () => {
       });
       const provider = new SumUpCloudProvider({
         client,
+        now: () => new Date(clock),
         db: suite.db,
         captureAlerts,
         incidents: async (_tx, incident) => {
@@ -177,6 +181,13 @@ describe("SumUpCloudProvider.collect", () => {
         foreign_transaction_id: result.paymentRef,
       });
       if (retries) expect(bodies[1]).not.toHaveProperty("affiliate");
+      const [saved] = await suite.db
+        .select()
+        .from(payments)
+        .where(eq(payments.paymentRef, result.paymentRef));
+      expect(saved).toMatchObject({
+        readerDispatchedAt: new Date(started + retries * 30_000).toISOString(),
+      });
       expect(raised).toEqual(retries ? ["payment.affiliate_rejected"] : []);
       expect((await row(result.paymentRef)).state).toBe(result.state);
     },

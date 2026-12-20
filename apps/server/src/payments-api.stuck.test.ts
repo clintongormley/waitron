@@ -1937,6 +1937,26 @@ describe("provider-confirmed partial-refund release", () => {
     }
     expect(lookup).not.toHaveBeenCalled();
   });
+  it("keeps the second card reserved when retaining a replaced card's partial charge", async () => {
+    const { v, orderId, bill, payment, evidence } = await partial({ bill: "pending" });
+    evidence.refunds.pop();
+    await suite.db
+      .update(billPayments)
+      .set({
+        readerChoice: "replace",
+        readerChosenBy: v.managerId,
+        readerChosenAt: new Date().toISOString(),
+      })
+      .where(eq(billPayments.id, bill!));
+    await strandBillPayment(v, orderId, {
+      kind: "attempting",
+      intent: { status: "requires_payment_method" },
+    });
+    const result = await post(v, retainPath(payment.id), allocation);
+    expect(await errorOf(result)).toMatchObject({ code: "order.payment_in_flight" });
+    expect((await billPaymentOf(bill!)).state).toBe("pending");
+  });
+
   it("retains net money and collects only the remainder", async () => {
     const { v, orderId, payment, evidence, lookup } = await partial({ bill: "pending" });
     evidence.refunds.pop();

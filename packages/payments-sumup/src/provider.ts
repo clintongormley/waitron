@@ -168,6 +168,7 @@ export class SumUpCloudProvider implements PaymentProvider {
     // T1
     await this.inTransaction((tx) =>
       insertAttempting(tx, {
+        readerDispatchedAt: this.now(),
         origin: params.origin,
         workingOrderId: params.workingOrderId,
         nodeId: params.nodeId,
@@ -193,14 +194,16 @@ export class SumUpCloudProvider implements PaymentProvider {
       };
       created = await this.opts.client.createCheckout(checkout);
       if (!created.accepted && created.affiliateRejected === true) {
-        await this.inTransaction((tx) =>
-          this.opts.incidents(tx, {
+        const retry = await this.inTransaction(async (tx) => {
+          await this.opts.incidents(tx, {
             origin: params.origin,
             error: new AppError("payment.affiliate_rejected", { paymentRef }),
             severity: "error",
             detectedAt: this.now(),
-          }),
-        );
+          });
+          return stampAttemptingRef(tx, key, undefined, this.now());
+        });
+        if (!retry) return this.pendingResult(paymentRef);
         created = await this.opts.client.createCheckout({ ...checkout, omitAffiliate: true });
       }
     } catch {
@@ -541,8 +544,8 @@ export class SumUpCloudProvider implements PaymentProvider {
     return this.resolveAttempts(now, owners, signal);
   }
 
-  async checkPayment(paymentRef: string, now: Date, owners: CollectionOwners): Promise<void> {
-    await this.resolveAttempts(now, owners, undefined, paymentRef);
+  async checkPayment(paymentRef: string, now: Date, owners: CollectionOwners): Promise<boolean> {
+    return (await this.resolveAttempts(now, owners, undefined, paymentRef)).checked === true;
   }
 
   private async resolveAttempts(
@@ -550,7 +553,7 @@ export class SumUpCloudProvider implements PaymentProvider {
     owners: CollectionOwners,
     signal?: AbortSignal,
     paymentRef?: string,
-  ): Promise<ForwardResult> {
+  ): Promise<ForwardResult & { checked?: true }> {
     const rows = await this.inTransaction((tx) =>
       listAttempting(tx, SUMUP_PROVIDER, owners, paymentRef),
     );
@@ -706,6 +709,7 @@ export class SumUpCloudProvider implements PaymentProvider {
       if (failed.resolved) declined++;
     }
     return {
+      ...(paymentRef !== undefined && { checked: true as const }),
       nextDueAt: deferred ? new Date(now.getTime() + RESOLVE_RETRY_MS) : null,
       forwarded,
       declined,

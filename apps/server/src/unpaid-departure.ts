@@ -25,7 +25,7 @@ import {
   readBillsOfParties,
   type FamilyBill,
 } from "./parties.js";
-import { billOwes, closeParty, handOverFinishedBills } from "./party-close.js";
+import { owesBeforeSettlement, closeParty, handOverFinishedBills } from "./party-close.js";
 import { parseBillEditExpecteds, requireBillEditors } from "./bill-editing.js";
 import { assertBillHasNoUnsent } from "./bill-unsent.js";
 import { readPartyFinishReadiness } from "./finish-party-service.js";
@@ -133,7 +133,7 @@ export async function recordUnpaidDeparture(
   const bills = (await readBillsOfParties(tx, [partyId])).get(partyId)!;
   const bill = bills.find((row) => row.workingOrderId === req.billId);
   // A settled bill that owes was recorded by leaveSettledUnpaid above.
-  if (bill === undefined || !billOwes({ ...bill, settledOwing: false }))
+  if (bill === undefined || !(await owesBeforeSettlement(tx, req.billId, bill)))
     throw new AppError("unpaid_departure.nothing_outstanding", { partyId });
   await refuseChangedInvoice(tx, req.billId, req.shownInvoice);
   // An issued bill files nothing here, so the refusal cannot wait for issueUnpaidInvoice.

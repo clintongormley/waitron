@@ -13,6 +13,7 @@ import {
   deviceId as brandDeviceId,
 } from "@waitron/shared";
 import {
+  strandedPending,
   paymentRows,
   provisionBillVenue,
   send,
@@ -111,6 +112,52 @@ function dailyClose(businessDay: string) {
 }
 
 describe("the cash-up counts money on the day and device it moves (bill payments design §9a)", () => {
+  it("counts a late smaller charge on its capture day and leaves the difference owed", async () => {
+    const billId = await tabWith(venue, "Seafood rice");
+    const id = await strandedPending(venue, billId, 3500, 200);
+    await venue.db
+      .update(billPayments)
+      .set({
+        readerChoice: "count-paid",
+        readerChosenBy: venue.operatorId,
+        readerChosenAt: "2026-03-22T11:00:00.000Z",
+      })
+      .where(eq(billPayments.id, id));
+    expect((await dailyClose("2026-03-22")).cash.byOrigin).toEqual([]);
+    await withTransaction(venue.db, (tx) =>
+      insertCapturedPayment(tx, {
+        provider: "stripe",
+        paymentRef: randomUUID(),
+        origin: deviceOrigin(venue.device2Id),
+        nodeId: venue.cfg.nodeId,
+        workingOrderId: brandOrderId(billId),
+        billPaymentId: id,
+        amount: decimal("30.00"),
+        settledAt: new Date("2026-03-23T11:00:00.000Z"),
+      }),
+    );
+    const { submissionId } = (await paymentRows(venue, billId))[0]!;
+    const url = `/api/working-orders/${billId}/payments`;
+    const app = venue.appAt(noonOn("2026-03-24"));
+    expect(
+      (await send(app, venue.cookie, "POST", `${url}/${submissionId}/check`)).json,
+    ).toMatchObject({ outcome: "received" });
+    expect((await send(app, venue.cookie, "GET", url)).json).toMatchObject({
+      received: "30.00",
+      outstanding: "5.00",
+      reserved: "0.00",
+    });
+    expect((await dailyClose("2026-03-23")).cash.byOrigin).toEqual([
+      {
+        source: "device",
+        deviceId: venue.device2Id,
+        cashTakings: "0.00",
+        byMethod: [{ method: "card", amount: "30.00", tip: "0.00" }],
+      },
+    ]);
+    expect((await dailyClose("2026-03-24")).cash.byOrigin).toEqual([]);
+  });
+
   it("dates retained net money to capture day, leaving the outside refund out of bill returns", async () => {
     const billId = await tabWith(venue, "Seafood rice", "Seafood rice");
     await withTransaction(venue.db, async (tx) => {

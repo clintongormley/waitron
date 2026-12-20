@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "873118d5-3e74-47a1-91d1-694ac4ea4e13",
+  "id": "2a08332f-1d7f-422d-b594-128db40c7b03",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "tables": {
     "card_readers": {
@@ -364,6 +364,13 @@
         },
         "reconcile_remediated_at": {
           "name": "reconcile_remediated_at",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "reader_dispatched_at": {
+          "name": "reader_dispatched_at",
           "type": "text",
           "primaryKey": false,
           "notNull": false,

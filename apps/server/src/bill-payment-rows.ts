@@ -34,6 +34,26 @@ import "./errors.js";
 export type PaymentRow = typeof billPayments.$inferSelect;
 export type RefundRow = typeof refundRows.$inferSelect;
 
+export function canChooseReaderPayment(
+  payment: PaymentRow,
+  card: { state: string; provider: string; readerDispatchedAt: string | null } | undefined,
+  now: Date | null,
+): boolean {
+  if (
+    payment.state !== "pending" ||
+    payment.readerChoice !== null ||
+    card?.state !== "attempting" ||
+    !card.readerDispatchedAt ||
+    !now
+  )
+    return false;
+  const elapsed = now.getTime() - Date.parse(card.readerDispatchedAt);
+  return (
+    (card.provider === "stripe" && elapsed >= 60_000) ||
+    (card.provider === "sumup" && elapsed >= 120_000)
+  );
+}
+
 export interface PaymentMoney {
   row: PaymentRow;
   netApplied: Decimal;
@@ -155,7 +175,9 @@ export function fundsOf(
   total: Decimal,
   money: readonly PaymentMoney[],
 ): BillFunds {
-  const pending = money.filter((payment) => payment.row.state === "pending");
+  const pending = money.filter(
+    ({ row }) => row.state === "pending" && row.readerChoice !== "replace",
+  );
   return {
     workingOrderId,
     total,

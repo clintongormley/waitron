@@ -54,6 +54,7 @@ import {
   fiscalRecordCount,
   seatedWith,
   send as rawGroupSend,
+  strandedPending,
   statusOf,
   tabWith,
   type Answer,
@@ -2616,21 +2617,7 @@ describe("left unpaid with part paid", () => {
   });
 
   function pendingCard(billId: string) {
-    return inTx(venue, (tx) =>
-      tx.insert(billPayments).values({
-        workingOrderId: billId,
-        submissionId: randomUUID(),
-        fingerprint: "pending",
-        kind: "contribution",
-        method: "card",
-        applied: 1000,
-        tip: 0,
-        state: "pending",
-        requestedBy: venue.operatorId,
-        source: "device",
-        deviceId: venue.device2Id,
-      }),
-    );
+    return strandedPending(venue, billId, 1000);
   }
 
   function printBill(billId: string) {
@@ -2641,6 +2628,67 @@ describe("left unpaid with part paid", () => {
       venue.operatorId,
     );
   }
+
+  it.each([1300, 1299])(
+    "checks a counted reader contribution of %i cents before closing",
+    async (applied) => {
+      const party = await seatedWith(venue);
+      const { partyId } = party;
+      const billId = await placedCounterBillMovedTo(venue, prepayZone, party);
+      expect((await payInCash(billId, "5.00")).status).toBe(200);
+      const id = await strandedPending(venue, billId, applied);
+      await venue.db
+        .update(billPayments)
+        .set({
+          readerChoice: "count-paid",
+          readerChosenBy: venue.operatorId,
+          readerChosenAt: new Date().toISOString(),
+        })
+        .where(eq(billPayments.id, id));
+      if (applied < 1300) await strandedPending(venue, billId, 1);
+      const covered = applied === 1300;
+      const expectedPartyRevision = revisionOf(partyId);
+      const base = `/api/parties/${partyId}`;
+      const unpaid = await depart(partyId, { billId, expectedPartyRevision, reason: REASON });
+      const meal = await send(venue.app, venue.cookie, "POST", `${base}/end-meal`, {
+        billId,
+        expectedPartyRevision,
+        submissionId: randomUUID(),
+        expectedEdits: await closingEditsForTest(venue.db, partyId),
+      });
+      const close = await send(
+        venue.app,
+        supervisorCookie,
+        "GET",
+        `/api/bills/${billId}/close-without-paying`,
+      );
+      const finish = await send(venue.app, venue.cookie, "POST", `${base}/finish`, {
+        expectedPartyRevision,
+      });
+      expect([
+        unpaid.json.code,
+        meal.json.code,
+        close.json.code,
+        finish.json.state ?? finish.json.code,
+      ]).toEqual(
+        covered
+          ? [
+              "unpaid_departure.nothing_outstanding",
+              "bill.nothing_outstanding",
+              "bill.nothing_outstanding",
+              "closed",
+            ]
+          : [
+              "order.payment_in_flight",
+              "order.payment_in_flight",
+              "order.payment_in_flight",
+              "party.bill_outstanding",
+            ],
+      );
+      expect(await departuresOf(billId)).toEqual([]);
+      expect(await statusOf(venue, billId)).toBe("placed");
+    },
+  );
 
   it("a pending card payment is still refused", async () => {
     const party = await seatedWith(venue, "Red wine bottle");

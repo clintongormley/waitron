@@ -384,11 +384,27 @@ describe("recovery after a crash (design §8 test 13)", () => {
 });
 
 describe("the loop's own edges", () => {
-  it.each([true, false])(
-    "releases a confirmed noncharge only with automatic audit = %s",
-    async (automatic) => {
+  it.each([
+    [true, false],
+    [false, false],
+    [true, true],
+    [false, true],
+  ])(
+    "releases a confirmed noncharge only with automatic audit = %s (counted = %s)",
+    async (automatic, counted) => {
       const billId = await tabWith(venue, "Seafood rice");
       const id = await strandedPending(venue, billId, 2000);
+      if (counted) {
+        await venue.db
+          .update(billPayments)
+          .set({
+            readerChoice: "count-paid",
+            readerChosenBy: venue.operatorId,
+            readerChosenAt: new Date().toISOString(),
+          })
+          .where(eq(billPayments.id, id));
+        expect((await balance(billId)).json).toMatchObject({ outstanding: "15.00" });
+      }
       const paymentRef = randomUUID();
       await inTx(venue, async (tx) => {
         await insertFailedPayment(tx, {
@@ -419,6 +435,7 @@ describe("the loop's own edges", () => {
       expect(await stateOf(id)).toBe(automatic ? "failed" : "pending");
       expect((await balance(billId)).json).toMatchObject({
         reserved: automatic ? "0.00" : "20.00",
+        outstanding: automatic ? "35.00" : "15.00",
       });
       expect(fiscalRecordCount(venue, billId)).toBe(0);
     },
