@@ -115,6 +115,9 @@ export class TillLateSendDialog extends LitElement {
         font-size: var(--wt-font-size-xl);
         font-weight: var(--wt-font-weight-bold);
       }
+      h2.with-back {
+        padding: 0;
+      }
       .check {
         padding-inline: var(--wt-space-1);
         gap: var(--wt-space-4);
@@ -339,7 +342,7 @@ export class TillLateSendDialog extends LitElement {
       check.back?.();
     };
     const questions = html`
-      <h2 slot="heading">${check.heading}</h2>
+      <h2 slot="heading" class=${check.back ? "with-back" : ""}>${check.heading}</h2>
       <div class="check">
         ${
           check.askName

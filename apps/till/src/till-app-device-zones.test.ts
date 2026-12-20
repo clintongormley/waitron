@@ -1159,6 +1159,15 @@ it("starts New order from Floor with the sole selected counter's menu open", asy
     await sendNewOrder(screen);
     await page.getByText("A name", { exact: true }).click({ timeout: 2000 });
     await vi.waitFor(() => expect(page.getByText("Name for collection").query()).toBeTruthy());
+    const title = document.createRange();
+    title.selectNodeContents(page.getByRole("heading", { name: "Send 1 dish" }).element());
+    const text = title.getBoundingClientRect();
+    const back = page
+      .getByRole("button", { name: "Back", exact: true })
+      .element()
+      .getBoundingClientRect();
+    expect(Math.abs(text.top + text.height / 2 - back.top - back.height / 2)).toBeLessThan(2);
+    expect(text.left - back.right).toBeLessThanOrEqual(12);
     await page.getByRole("button", { name: "Back", exact: true }).click({ timeout: 1500 });
     await vi.waitFor(() => expect(page.getByText("Where does it go?").query()).toBeTruthy());
     expect(screen.store.lines).toHaveLength(1);
