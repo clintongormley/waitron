@@ -113,3 +113,37 @@ it.each(["ca-ES", "ca-ES-valencia"] as const)(
     );
   },
 );
+
+it("writes the Valencian README in Valencian forms throughout", () => {
+  const files = Object.keys(PERSONAL_DATA_README_WORDS["ca-ES-valencia"].files);
+  const readme = personalDataReadme({
+    language: "ca-ES-valencia",
+    venue: "Example Bar",
+    person: "Ana",
+    date: "2026-12-20",
+    files,
+  });
+  for (const phrase of [
+    "que van tindre un ajust",
+    "Un plat també pot aparèixer en staff-actions.json.",
+    "també pot aparèixer en actions.json.",
+    "quantes n’hi ha de cada tipus; de cada una, el número de factura",
+    "un descompte d’un import); de cada un, quan va passar",
+    "si es va mantindre el cobrament",
+    "una correcció s’afig com a entrada nova.",
+    "L’edició que la substituïx té un número nou",
+    "les teues accions en comandes",
+  ])
+    expect(readme).toContain(phrase);
+  for (const catalanOnly of [
+    /\btenir\b/u,
+    /\bcadascun/u,
+    /\bmantenir\b/u,
+    /\b(?:afeg|serv|substitu|proteg|ofer|cobr|atribu)eix/u,
+    /\btev[ae]s?\b/u,
+    /\baquest/u,
+    /\bservei\b/u,
+    / a [\w-]+\.(json|pdf|xlsx)\b/u,
+  ])
+    expect(readme).not.toMatch(catalanOnly);
+});
