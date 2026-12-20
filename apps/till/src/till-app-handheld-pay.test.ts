@@ -2465,6 +2465,10 @@ describe("a parked counter bill from Find a bill", () => {
       await expect.poll(() => dialog(el)?.balance?.outstanding).toBe("9.90");
       await choosePayWay(el, "contribution");
       expect(inDialog(el, "[data-amount-pay] till-numeric-pad")).not.toBeNull();
+      expect(inDialog(el, "[data-amount-pay] wt-top-bar")).toHaveProperty(
+        "subtitle",
+        `${spanishGuestName} · ${money("9.90")} to pay`,
+      );
       await type(el, "amount", "3.50");
       const receipt = () => inDialog(el, "[data-amount-receipt] wt-segmented-control")!;
       emit(receipt(), "wt-change", { value: "separate" });

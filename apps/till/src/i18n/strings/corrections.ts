@@ -498,7 +498,6 @@ export const catalanCorrections = {
   "invoice.held_unsaved_with_receipt_language":
     "Aparcat sense les dades de la factura completa ni l’idioma del tiquet",
   "close_without_paying.title": "Tanca sense cobrar",
-  "close_without_paying.counter": "Cancel·la només si ningú ha menjat.",
   "close_without_paying.receipt": "Tiquet {number} · imprès a les {time}",
   "close_without_paying.receipt_issued": "Tiquet {number} · emès a les {time}",
   "close_without_paying.paid_status": "Pagat {amount}",

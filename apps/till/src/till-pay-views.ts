@@ -60,10 +60,11 @@ export class TillPayViews {
     const openingBack =
       counterBack && counterZone && !open.found ? `${counterBack} · ${counterZone}` : counterBack;
     const counterBillName =
-      counterBack &&
-      (this.options.placement.shownCounterBill()?.name ??
-        this.options.placement.store.label ??
-        t("tab.counter"));
+      counterBack || open.unpaidPark === true
+        ? (this.options.placement.shownCounterBill()?.name ??
+          this.options.placement.store.label ??
+          t("tab.counter"))
+        : "";
     const billName =
       open.found?.label ?? (this.options.payItems().billName(open) || counterBillName);
     const send = this.options.paymentsOut().get(open.billId);

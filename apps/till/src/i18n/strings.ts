@@ -2846,7 +2846,6 @@ export const en = {
   "bill_refund.unconfirmed": "The refund got no answer, so it may have been made.",
   // Close without paying
   "close_without_paying.title": "Close without paying",
-  "close_without_paying.counter": "Cancel only if nobody has eaten.",
   "close_without_paying.receipt": "Receipt {number} · printed at {time}",
   "close_without_paying.receipt_issued": "Receipt {number} · issued at {time}",
   "close_without_paying.paid_status": "Paid {amount}",
@@ -5960,7 +5959,6 @@ export const es: Record<StringKey, string> = {
   "bill_refund.approvers_failed": "No se pudo cargar la lista de personas que pueden aprobarlo.",
   "bill_refund.unconfirmed": "La devolución no obtuvo respuesta, así que puede que se haya hecho.",
   "close_without_paying.title": "Cerrar sin cobrar",
-  "close_without_paying.counter": "Cancela solo si nadie ha comido.",
   "close_without_paying.receipt": "Ticket {number} · impreso a las {time}",
   "close_without_paying.receipt_issued": "Ticket {number} · emitido a las {time}",
   "close_without_paying.paid_status": "Pagado {amount}",

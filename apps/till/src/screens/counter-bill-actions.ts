@@ -174,7 +174,6 @@ export function counterBillActions(
               ),
             {
               action: "close-without-paying",
-              description: t("close_without_paying.counter"),
               disabled: busy || basket.paymentUnconfirmed,
             },
           )

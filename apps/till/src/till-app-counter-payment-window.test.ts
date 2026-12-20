@@ -4652,7 +4652,7 @@ it.each(["cancel", "unpaid", "changed"])(
       await userEvent.click(menu.shadowRoot!.querySelector("button")!);
       const row = menu.querySelector('[data-action="close-without-paying"]');
       expect(row).toBeTruthy();
-      expect(row!.querySelector("wt-menu-row")!.description).toContain("eaten");
+      expect(row!.querySelector("wt-menu-row")!.description).toBe("");
       await userEvent.click(row!);
       await flush(el);
       return el.shadowRoot!.querySelector("till-close-without-paying")!;
@@ -4664,6 +4664,10 @@ it.each(["cancel", "unpaid", "changed"])(
     const sheet = await open();
     if (ending === "cancel")
       expect(sheet.shadowRoot!.querySelector(".main")!.textContent!.trim()).toBe("Cancel No. 7");
+    else
+      expect(sheet.shadowRoot!.querySelector(".main")!.textContent!.trim()).toBe(
+        `Record ${money("35.00")} unpaid`,
+      );
     await userEvent.click(sheet.shadowRoot!.querySelector(".main")!);
     await flush(el);
     expect(closeWithoutPaying).toHaveBeenCalledWith(

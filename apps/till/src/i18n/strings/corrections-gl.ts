@@ -84,7 +84,6 @@ export const galicianCorrections = {
   "close_without_paying.served_dishes_paid": "Os pagamentos xa cobren os pratos servidos.",
   "close_without_paying.served_stays": "queda na conta",
   "close_without_paying.title": "Pecha sen cobrar",
-  "close_without_paying.counter": "Cancela só se ninguén comeu.",
   "close_without_paying.total_paid": "Pagado",
   "close_without_paying.total_refund": "Devolución",
   "close_without_paying.total_served": "Servido",
