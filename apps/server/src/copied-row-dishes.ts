@@ -1,13 +1,14 @@
-import { and, asc, eq, gt, gte, inArray, isNull, or, sql } from "drizzle-orm";
+import { and, eq, inArray } from "drizzle-orm";
+import { earlierCorrectionTotalsOf, rowsAddedByCorrections } from "@waitron/core";
 import {
-  correctivesOf,
+  originalIsReceipt,
   saleLineDishes,
   saleLines,
   saleReissues,
   sales,
   type Transaction,
 } from "@waitron/db";
-import type { SaleId } from "@waitron/shared";
+import { saleId as brandSaleId, type SaleId } from "@waitron/shared";
 
 /**
  * The dish lines each of `rowIds` charges, by row id. A row of the bill's own sale `ownId`, or one a
@@ -105,13 +106,12 @@ async function sourcesOfSale(
           .select({
             originalId: saleReissues.originalSaleId,
             creditId: saleReissues.creditSaleId,
-            customer: sales.counterpartyTaxId,
+            receipt: originalIsReceipt(saleReissues.originalSaleId).mapWith(Boolean),
           })
           .from(saleReissues)
-          .innerJoin(sales, eq(sales.id, saleReissues.originalSaleId))
           .where(eq(saleReissues.invoiceSaleId, saleId));
   if (link === undefined) return rowsNumbered(tx, saleId, lineNos);
-  if (link.customer !== null) {
+  if (!link.receipt) {
     // Change customer's credit names, line by line, the rows the new invoice repeats.
     const named = await tx
       .select({ lineNo: saleLines.lineNo, row: saleLines.correctsLineId })
@@ -139,7 +139,7 @@ async function sourcesOfSale(
     return new Map(named.map(({ lineNo, row }) => [lineNo, sourceOf.get(row!)!]));
   }
   // A receipt made a full invoice: the full invoice repeats the receipt's rows by number, then the
-  // rows corrections filed before it added (`readCorrectionHistorySources`, `@waitron/core`).
+  // rows corrections filed before it added, numbered on as `readCorrectionHistorySources` numbers them.
   const [replacement] = await tx
     .select({ id: sales.id })
     .from(sales)
@@ -157,20 +157,15 @@ async function sourcesOfSale(
     lineNos.filter((lineNo) => lineNo <= last),
   );
   if (lineNos.some((lineNo) => lineNo > last)) {
-    const added = await tx
-      .select({ id: saleLines.id })
-      .from(saleLines)
-      .innerJoin(sales, eq(sales.id, saleLines.saleId))
-      .where(
-        and(
-          correctivesOf(sql`${sales}`, sql`${link.originalId}`),
-          sql`${sales}.rowid < (select rowid from ${sales} x where x.id = ${saleId})`,
-          isNull(saleLines.correctsLineId),
-          gt(saleLines.quantity, 0),
-          or(gte(saleLines.lineGross, 0), eq(saleLines.advanceRole, "deduction")),
-        ),
-      )
-      .orderBy(sql`${sales}.rowid`, asc(saleLines.lineNo));
+    const corrections = await earlierCorrectionTotalsOf(
+      tx,
+      brandSaleId(standsAs),
+      brandSaleId(saleId),
+    );
+    const added = await rowsAddedByCorrections(
+      tx,
+      corrections.map(({ id }) => id),
+    );
     added.forEach(({ id }, index) => sources.set(last + index + 1, id));
   }
   return sources;

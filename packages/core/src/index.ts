@@ -29,6 +29,7 @@ export {
   earlierCorrectionsOf,
   latestVersionOf,
   replacementOrSelf,
+  rowsAddedByCorrections,
   standsAtCents,
 } from "./correction-target.js";
 export { standingCredit } from "./standing-credit.js";
