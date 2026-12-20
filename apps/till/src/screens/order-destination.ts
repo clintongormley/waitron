@@ -248,13 +248,20 @@ export class OrderDestination extends LitElement {
       }
     } catch (error) {
       if (!current()) return;
-      const e = error as { code?: string; menuItemId?: string };
+      const e = error as { code?: string; menuItemId?: string; reason?: string };
       const line = store.lines.find((l) => l.product.menuItemId === e.menuItemId);
-      if (e.code === "service_zone.offer_not_allowed" && line)
-        this.refusal = fill(t(tableId ? "floor.destination_missing" : "floor.counter_missing"), {
-          dish: lineProductName(line.product),
-        });
-      else if (e.code === "line_recall.discounted") this.refusal = t("floor.destination_discount");
+      if (e.code === "service_zone.offer_not_allowed" && line) {
+        const key =
+          e.reason === "ambiguous"
+            ? "floor.destination_ambiguous"
+            : e.reason === "allergens"
+              ? "floor.destination_allergens"
+              : tableId
+                ? "floor.destination_missing"
+                : "floor.counter_missing";
+        this.refusal = fill(t(key), { dish: lineProductName(line.product) });
+      } else if (e.code === "line_recall.discounted")
+        this.refusal = t("floor.destination_discount");
       else if (e.code === "meal_end.already_issued") this.refusal = t("meal_end.ticket_found");
       else {
         this.floor = undefined;

@@ -1134,7 +1134,7 @@ it.each([
   },
 );
 
-it("starts New order from Floor with the sole counter's menu when Room serves different dishes", async () => {
+it("starts New order from Floor with Room’s menu even with a sole counter", async () => {
   await pageAt(390, 844);
   try {
     const room = zoneOffers("room");
@@ -1152,9 +1152,9 @@ it("starts New order from Floor with the sole counter's menu when Room serves di
     });
     expect(counter(el)).toBeNull();
     el.startNewOrder();
-    await vi.waitFor(() => expect(counter(el)?.selectedServiceZoneId).toBe("shop"));
-    expect(api.listZoneOffers).toHaveBeenCalledWith("shop");
-    expect(counter(el)!.products[0]?.name).toBe("Coffee");
+    await vi.waitFor(() => expect(counter(el)?.selectedServiceZoneId).toBe("room"));
+    expect(api.listZoneOffers).toHaveBeenCalledWith("room");
+    expect(counter(el)!.products[0]?.name).toBe("Soup");
     await expect
       .poll(() =>
         counter(el)
@@ -1170,6 +1170,7 @@ it("starts New order from Floor with the sole counter's menu when Room serves di
         .mockResolvedValue({ deadEnds: [], numbered: true, needsPreparation: false }),
     });
     await sendNewOrder(screen);
+    await expect.element(page.getByRole("button", { name: /A name.*Shop/ })).toBeVisible();
     await page.getByText("A name", { exact: true }).click({ timeout: 2000 });
     await vi.waitFor(() => expect(page.getByText("Name for collection").query()).toBeTruthy());
     const title = document.createRange();
@@ -2913,6 +2914,15 @@ describe("a handheld's zones", () => {
       );
       expect(screen.store.lines).toHaveLength(held ? 2 : 1);
       expect(screen.store.unplaced).toBe(true);
+      if (kind === "till" || skip) {
+        const reason = skip ? "ambiguous" : "allergens";
+        const message = skip
+          ? "More than one menu item matches Coffee."
+          : "The menus list different allergens for Coffee.";
+        moveBill.mockRejectedValueOnce({ code, menuItemId: "coffee-offer", reason });
+        await page.getByRole("button", { name: "No guests", exact: true }).click();
+        await vi.waitFor(() => expect(page.getByText(message).query()).toBeTruthy());
+      }
       moveBill.mockRejectedValueOnce({ code: "line_recall.discounted" });
       await page.getByRole("button", { name: "No guests", exact: true }).click();
       await vi.waitFor(() =>
