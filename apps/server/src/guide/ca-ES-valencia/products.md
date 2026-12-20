@@ -182,7 +182,7 @@ es poden carregar i la llista té categories, una línia sobre la llista ho indi
 
 Pots crear una unitat, una llista d’extres o una llista d’opcions sense abandonar el producte que
 edites. Obri el formulari niat i guarda l’element nou: quan hi tornes, el producte ja l’usa.
-Els camps del producte sense guardar es mantenen si falla el formulari niat o el cancel·les.
+Els camps del producte sense guardar es mantenen si no es pot guardar el formulari niat o el cancel·les.
 
 ## Tria l’ordre de plat {#course}
 
@@ -278,7 +278,7 @@ Tria **Elimina** en una variant guardada per marcar-la com a **S’eliminarà en
 desfer l’elecció abans de guardar. **Trau** descarta una variant que encara no has guardat.
 Revisa les llistes d’extres que s’indiquen abans de guardar. En guardar, la variant es trau d’estes llistes.
 
-Si una carta publicada o programada inclou la variant, Waitron rebutja guardar-lo i indica les cartes.
+Si una carta publicada o programada inclou la variant, Waitron no et deixa guardar i indica les cartes.
 Trau la variant d’estes cartes i publica-les abans d’eliminar-la. No pots afegir una variant activa
 a un producte que oferix una llista d’extres, perquè un producte amb variants actives no pot
 ser un extra. Este rebuig indica les llistes d’extres de les quals has de llevar primer el producte.
@@ -449,7 +449,7 @@ A **Què inclou cada menú tancat**, usa − o + o escriu quants plats oferixes 
 usa una línia per a un entrant i una altra per a un principal. Posa dos ordres de plat a la mateixa línia perquè
 els comensals puguen triar de qualsevol dels dos.
 
-Consulta **S’oferix a** per a vore quines cartes venen un menú tancat. Tria el nom d’una carta per obrir-la.
+Consulta **S’ofereix a** per a vore quines cartes venen un menú tancat. Tria el nom d’una carta per obrir-la.
 
 Obri la carta completa que oferirà el menú tancat. A **Estructura**, obri les accions de la
 carta o de la secció on va, tria **Menú tancat…** i selecciona’l.
@@ -468,7 +468,7 @@ Prova la disposició a la previsualització obrint una secció o buscant un prod
 per tornar a la pantalla inicial.
 
 Tria **Guarda** per conservar tots els canvis. Després publica la carta per enviar-los a tots els punts de venda i
-dispositius de mà que la usen.
+dispositius de mà que l’usen.
 
 ## Copia una carta {#copy-menu}
 
