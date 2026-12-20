@@ -5,7 +5,7 @@ import { TABLE_REQUEST_LIMIT_MS, limited } from "./draft-sync.js";
 
 /** A held-list refresh can reflect new payments, so each row gets its own balance read. */
 export class CounterBillBalanceRead {
-  #request: { row: HeldOrderSummary } | undefined;
+  #request: { row: { id: string } } | undefined;
   #balance: BillBalance | null | undefined = null;
 
   #paidOrder?: {
@@ -32,10 +32,17 @@ export class CounterBillBalanceRead {
   }
 
   /** Null with no retrieved order or after a failure, undefined while waiting for the read. */
-  balanceFor(row: HeldOrderSummary | undefined): BillBalance | null | undefined {
+  balanceFor(
+    row: { id: string } | undefined,
+    fresh?: BillBalance | null,
+  ): BillBalance | null | undefined {
     if (row === undefined) {
       this.#request = undefined;
       return null;
+    }
+    if (fresh?.workingOrderId === row.id) {
+      this.#request = { row };
+      this.#balance = fresh;
     }
     if (row !== this.#request?.row) {
       const request = { row };
@@ -62,7 +69,7 @@ export class CounterBillBalanceRead {
     this.answered();
   }
 
-  #answer(request: { row: HeldOrderSummary }, balance: BillBalance | null): void {
+  #answer(request: { row: { id: string } }, balance: BillBalance | null): void {
     if (request !== this.#request) return;
     this.#balance = balance;
     this.answered();

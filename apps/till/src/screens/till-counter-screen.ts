@@ -198,6 +198,7 @@ export class TillCounterScreen extends LitElement {
   @property({ type: Boolean }) placing = false;
   @property({ attribute: false }) sendingTender: "cash" | "card" | "pay" | null = null;
   @property({ type: Boolean }) payHeld = false;
+  @property({ attribute: false }) sentBalance?: BillBalance | null;
   @property() payRest: string | null = null;
   @property({ attribute: false }) overpaidBalance: BillBalance | null | undefined = null;
   @property({ type: Boolean }) overpaidBusy = false;
@@ -696,7 +697,11 @@ export class TillCounterScreen extends LitElement {
     const roundLabel = this.roundNumber === undefined ? undefined : orderLabelFor(this.roundNumber);
     const payAmount =
       draftDue ?? (roundLabel !== undefined && this.store.dirty ? paymentTotal : savedPayAmount);
-    const { title, heading } = bill.counterTitles(this, this.store.lineCount ? payAmount : null);
+    const sent = this.sentBalance;
+    const due = draftBillDue(sent, draftTotal) ?? draftTotal ?? sent?.outstanding;
+    const displayed = sent && due !== undefined ? amountToPay(due) : payAmount;
+    const figure = this.store.lineCount && sent !== null ? displayed : null;
+    const { title, heading } = bill.counterTitles(this, figure);
     const hasPayWindow = opensCounterPay(hasSetMenus, paymentWindow, paymentTotal);
     const listing = storedListing(this.store, this.nutritionLines ?? this.storedLines);
     const opened = this.#openRow.line(this.store);
@@ -901,7 +906,8 @@ export class TillCounterScreen extends LitElement {
               .directBalance=${this.#direct.balance}
               .readOrderSheetInsets=${this.#readOrderSheetInsets}
               .counterFoot=${{
-                amount: hasPayWindow || this.store.lineCount === 0 ? payAmount : null,
+                amount: hasPayWindow || this.store.lineCount === 0 ? displayed : null,
+                payAmountPending: sent === null,
                 sendCount,
                 round: roundLabel !== undefined,
                 busy: this.busy || this.orderInFlight,

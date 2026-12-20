@@ -27,6 +27,17 @@ export class TillScreenBodies {
       const bill = this.options.placement.menuOffers.currentCounterSetMenuBill;
       const copies = this.options.placement.menuOffers.counterOffers.ordering(bill);
       const counterPaid = this.options.counterPaid().view();
+      const paymentWindow = counterPaymentWindow(
+        this.options.placement.store.id,
+        this.options.counterWaiting(),
+        this.options.counterStoredInvoice(),
+        this.options.placement.stage() === "collect",
+      );
+      const sent =
+        paymentWindow && this.options.placement.canAddCounterRound()
+          ? this.options.shownCounterBill()
+          : undefined;
+      const balance = this.options.sentBalance.balanceFor(sent, this.options.billPaying?.balance);
       return html`<till-counter-screen
         .paidPane=${counterPaid !== undefined}
         .cancellingLineId=${this.options.cancellingItem?.counter === undefined ? this.options.tillAdjustments().cancellingLineId() : this.options.cancellingItem.lineId}
@@ -67,7 +78,8 @@ export class TillScreenBodies {
         .invoiceLocale=${this.options.invoiceLocale()}
         .orderFlow=${this.options.basketFlow()}
         .stage=${this.options.placement.stage()}
-        .paymentWindow=${counterPaymentWindow(this.options.placement.store.id, this.options.counterWaiting(), this.options.counterStoredInvoice(), this.options.placement.stage() === "collect")}
+        .paymentWindow=${paymentWindow}
+        .sentBalance=${sent ? (balance ?? null) : undefined}
         .busy=${this.options.placement.submitting() || this.options.placement.placing() || this.options.invoiceRecipient().reading}
         .sendingTender=${this.options.sendingTender()}
         .placing=${this.options.placement.placing()}

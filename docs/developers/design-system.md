@@ -774,6 +774,7 @@ Use the till's `renderOrderFoot()` for order actions. On a pay-first counter, pa
 put **Send** without a count before **Pay**. Use `payPrimary` to highlight **Pay** when available.
 On a pay-later counter, leave `preferPay` off to show **Pay** before **Send** and its dish count.
 Set `CounterFoot.sendLoading` while the till sends the order. The shared foot shows the spinner on **Send**.
+Set `CounterFoot.payAmountPending` to hide the amount while Pay remains available to open the payment window.
 
 For a table ready to finish, pass `onFinish`
 and set `payAmount` and `sendCount` to `null`. The footer uses the main button for **Finish table**
