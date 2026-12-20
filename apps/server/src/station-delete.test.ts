@@ -797,7 +797,7 @@ describe("permanent station deletion", () => {
         params: { stationId: id, count: 3 },
         targets: [
           { id: first.order.id, name: "Mesa 4" },
-          { id: second.order.id, name: "Mesa 5, 6" },
+          { id: second.order.id, name: "Mesa 5, Mesa 6" },
           { id: released.order.id, name: "Riley" },
         ],
       },

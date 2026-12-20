@@ -262,7 +262,7 @@ describe("till-table-details-sheet", () => {
 
   it("heads itself with the name it is given and shows today's seats", async () => {
     const el = await mount({
-      heading: "Terrace 4+5",
+      heading: "Terrace 4+Terrace 5",
       table: table({
         label: "Terrace 4",
         today: {
@@ -276,7 +276,7 @@ describe("till-table-details-sheet", () => {
         },
       }),
     });
-    expect(text(el, "h2")).toBe("Terrace 4+5");
+    expect(text(el, "h2")).toBe("Terrace 4+Terrace 5");
     expect(text(el, "[data-table-summary]")).toContain("6 seats");
   });
 

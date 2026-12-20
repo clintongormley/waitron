@@ -10,7 +10,7 @@ beforeEach(() => setLocale("en"));
 
 async function mountDialog(props: Partial<TillPartyNameDialog> = {}): Promise<TillPartyNameDialog> {
   const { el } = await mountWidget<TillPartyNameDialog>("till-party-name-dialog", {
-    tables: "Table 4, 5",
+    tables: "Table 4, Table 5",
     ...props,
   });
   return el;
@@ -93,7 +93,7 @@ describe("till-party-name-dialog", () => {
     const el = await mountDialog();
 
     expect(el.shadowRoot!.querySelector("wt-dialog")!.ariaLabel).toBe(
-      t("table.name_title").replace("{tables}", "Table 4, 5"),
+      t("table.name_title").replace("{tables}", "Table 4, Table 5"),
     );
     expect(nativeInput(el).name).toBe("partyName");
     expect(nativeInput(el).maxLength).toBe(40);
@@ -108,11 +108,14 @@ describe("till-party-name-dialog", () => {
       const previousLocale = currentLocale();
       try {
         setLocale(locale);
-        const el = await mountDialog({ tables: "Table 4, 5", value: "" });
+        const el = await mountDialog({ tables: "Table 4, Table 5", value: "" });
 
-        expect(field(el).inherited).toEqual({ value: "Table 4, 5", suffix: t("inherit.suffix") });
+        expect(field(el).inherited).toEqual({
+          value: "Table 4, Table 5",
+          suffix: t("inherit.suffix"),
+        });
         expect(field(el).hint).toBe("");
-        expect(nativeInput(el).placeholder).toBe("Table 4, 5");
+        expect(nativeInput(el).placeholder).toBe("Table 4, Table 5");
       } finally {
         setLocale(previousLocale);
       }

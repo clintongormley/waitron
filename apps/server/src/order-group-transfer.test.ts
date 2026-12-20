@@ -103,27 +103,33 @@ describe("permanent group numbers on kitchen work", () => {
     const { groups } = await groupsOf(into.partyId);
     expect(groups.map((g) => [g.id, g.displayNumber, g.numberPartyId, g.numberPartyLabel])).toEqual(
       [
-        [a.id, 1, into.partyId, "Terrace 4, 9"],
+        [a.id, 1, into.partyId, "Terrace 4, Terrace 9"],
         [b.id, 1, from.partyId, "Terrace 7"],
       ],
     );
     const current = await inTx((tx) => readCurrentOrders(tx, into.partyId));
-    expect(current.groups.map((g) => g.numberPartyLabel)).toEqual(["Terrace 4, 9", "Terrace 7"]);
+    expect(current.groups.map((g) => g.numberPartyLabel)).toEqual([
+      "Terrace 4, Terrace 9",
+      "Terrace 7",
+    ]);
     const station = (await inTx((tx) => listStationQueue(tx, v.stationId))).find(
       (o) => o.orderId === into.tabId,
     )!;
     expect(station.items.map((i) => i.group?.numberPartyLabel)).toEqual([
-      "Terrace 4, 9",
+      "Terrace 4, Terrace 9",
       "Terrace 7",
     ]);
     const pass = await passBoard();
     expect(
       [a.id, b.id].map((id) => cardOf(pass, (card) => groupIdOf(card) === id).group),
-    ).toMatchObject([{ numberPartyLabel: "Terrace 4, 9" }, { numberPartyLabel: "Terrace 7" }]);
+    ).toMatchObject([
+      { numberPartyLabel: "Terrace 4, Terrace 9" },
+      { numberPartyLabel: "Terrace 7" },
+    ]);
     const before = (await printed(v)).length;
     await inTx((tx) => reprintOrderTickets(tx, v.cfg, into.tabId));
     const paper = (await printed(v)).slice(before).join("\n");
-    expect(paper).toContain("GROUP 1 · Terrace 4, 9 · MAINS\n1 × K-STEAK");
+    expect(paper).toContain("GROUP 1 · Terrace 4, Terrace 9 · MAINS\n1 × K-STEAK");
     expect(paper).toContain("GROUP 1 · Terrace 7 · MAINS\n1 × K-STEAK");
     expect(paper).not.toContain("2 × K-STEAK");
     const beforeMove = (await printed(v)).length;
@@ -131,7 +137,7 @@ describe("permanent group numbers on kitchen work", () => {
     const corrections = (await printed(v)).slice(beforeMove);
     expect(corrections).toHaveLength(2);
     expect(corrections[0]).toContain("GROUP 1 · Terrace 7 · MAINS\n-1 × K-STEAK");
-    expect(corrections[1]).toContain("GROUP 1 · Terrace 4, 9 · MAINS\n+1 × K-STEAK");
+    expect(corrections[1]).toContain("GROUP 1 · Terrace 4, Terrace 9 · MAINS\n+1 × K-STEAK");
     const next = await submit(v, into.partyId, [{ release: "hold", lines: [line(v, "flan")] }]);
     expect(next.groups[0]).toMatchObject({ displayNumber: 2, numberPartyId: into.partyId });
     expect(next.groups[0]).not.toHaveProperty("numberPartyLabel");

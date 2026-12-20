@@ -60,7 +60,7 @@ test("names the party seated there under the table's label, and nothing for a ta
 
 test("a party's name wider than the token stays on one line, cut short with an ellipsis", async () => {
   const short = await mountToken(table({ state: "open-tab", partyName: "Ann" }));
-  const el = await mountToken(table({ state: "open-tab", partyName: "Terrace 10, 11" }));
+  const el = await mountToken(table({ state: "open-tab", partyName: "Terrace 10, Terrace 11" }));
   short.style.width = "80px";
   el.style.width = "80px";
   const oneLine = short.shadowRoot!.querySelector<HTMLElement>("[data-party-name]")!;
@@ -71,7 +71,7 @@ test("a party's name wider than the token stays on one line, cut short with an e
   expect(getComputedStyle(name).textOverflow).toBe("ellipsis");
   expect(getComputedStyle(name).overflow).toBe("hidden");
   expect(card.scrollWidth).toBeLessThanOrEqual(card.clientWidth);
-  expect(name.textContent).toBe("Terrace 10, 11");
+  expect(name.textContent).toBe("Terrace 10, Terrace 11");
 });
 
 test("the party's name paints from the small-font and bold-weight tokens", async () => {

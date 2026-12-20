@@ -274,7 +274,7 @@ describe("a part payment whose payer wants their own receipt", () => {
         lineNo: 1,
         advanceRole: "payment_on_account",
         deductsSaleId: null,
-        name: atTable7(english),
+        name: "Payment on account for the meal — 7",
         descriptions: { "es-ES": atTable7(spanish) },
         quantity: 1000,
         vatRate: 1000,
@@ -304,6 +304,9 @@ describe("a part payment whose payer wants their own receipt", () => {
       expect.objectContaining({ saleId: advance.advanceSaleId, receiptCopy: false }),
     ]);
     const printed = printedLines(documents[0]!.payload).join(" ").replace(/\s+/g, " ");
+    expect(filedInvoicesOf(venue.db, advance.advanceSaleId, new Date())[0]!.description).toBe(
+      atTable7(spanish),
+    );
     expect(printed).toContain(atTable7(spanish));
     expect(printed).toContain("10 % 27,27 2,73 30,00");
     expect(printed).toMatch(new RegExp(` 7 ${spanish.order} \\d+`));

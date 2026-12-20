@@ -2370,13 +2370,13 @@ describe("a party's receipt names the party and its tables (spec §8)", () => {
   }
 
   it("prints a named party's name and all its tables", async () => {
-    expect(await receiptOfJoinedParty("Ana")).toMatch(/^Ana · Table 4, 5 +Pedido \d+$/mu);
+    expect(await receiptOfJoinedParty("Ana")).toMatch(/^Ana · Table 4, Table 5 +Pedido \d+$/mu);
   });
 
   it("prints an unnamed party's tables alone", async () => {
     const receipt = await receiptOfJoinedParty();
-    expect(receipt).toMatch(/^Table 4, 5 +Pedido \d+$/mu);
-    expect(receipt).not.toContain("· Table 4, 5");
+    expect(receipt).toMatch(/^Table 4, Table 5 +Pedido \d+$/mu);
+    expect(receipt).not.toContain("· Table 4, Table 5");
   });
 
   it("names a party's bill by its own label once the party holds no table", async () => {
