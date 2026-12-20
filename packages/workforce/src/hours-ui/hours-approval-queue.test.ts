@@ -709,16 +709,10 @@ it("draws an uncertain answer and an unanswered one, each with its own retry", a
 });
 
 it("a keyboard Retry read given retryRead sends no event and hands focus to the screen's heading once it reads", async () => {
-  const el = (await mountHost(
-    "<workforce-hours-approval-queue></workforce-hours-approval-queue><h1>To approve</h1>",
-  )) as HoursApprovalQueue;
-  Object.assign(el, {
-    personId: "p1",
-    queue: { items: [requested], finishedDays: [] },
-    lookups: lookups(),
-    recovery: "uncertain",
-  });
-  await el.updateComplete;
+  const { el } = await mount({ items: [requested], finishedDays: [] }, { recovery: "uncertain" });
+  const heading = document.createElement("h1");
+  heading.textContent = "To approve";
+  el.after(heading);
   const read = vi.fn();
   el.addEventListener("retry-attendance", read);
   el.retryRead = async () => {
@@ -727,7 +721,6 @@ it("a keyboard Retry read given retryRead sends no event and hands focus to the 
   };
   el.shadowRoot!.querySelector<HTMLElement>("[data-retry-read]")!.focus();
   await userEvent.keyboard("{Enter}");
-  const heading = document.querySelector("h1")!;
   await vi.waitFor(() => expect(document.activeElement).toBe(heading));
   expect(read).not.toHaveBeenCalled();
 });

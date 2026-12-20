@@ -681,7 +681,8 @@ describe("attendance correction time and reason", () => {
     el.shadowRoot!.querySelector<HTMLElement>("[data-retry-read]")!.focus();
     await userEvent.keyboard("{Enter}");
     const dialog = el.shadowRoot!.querySelector("wt-dialog")!;
-    await expect.poll(() => dialog.shadowRoot!.activeElement?.localName).toBe("h2");
+    const heading = dialog.shadowRoot!.querySelector("h2")!;
+    await expect.poll(() => dialog.shadowRoot!.activeElement).toBe(heading);
     expect(reads).toEqual([]);
   });
 

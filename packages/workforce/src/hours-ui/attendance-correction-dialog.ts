@@ -1,5 +1,8 @@
-import { firstReadNotice, firstReadNoticeStyles } from "@waitron/ui/src/first-read-notice.js";
-import { holdRetryFocus } from "@waitron/ui/src/first-read-notice.js";
+import {
+  firstReadNotice,
+  firstReadNoticeStyles,
+  holdRetryFocus,
+} from "@waitron/ui/src/first-read-notice.js";
 import { readStateCopy } from "@waitron/ui/src/i18n/read-state-strings.js";
 import { LitElement, html, nothing, type PropertyValues } from "lit";
 import { live } from "lit/directives/live.js";
@@ -22,7 +25,6 @@ import {
   dayEditorRows,
   previewDayMinutes,
 } from "../attendance-day-edit.js";
-import { localTimeOccurrences, offsetMinutes } from "@waitron/venue-service/hours-occurrences";
 import type { AttendanceChange, AttendanceDayView } from "../attendance-contract.js";
 import { correctionDialogStyles } from "./correction-dialog-styles.js";
 import { hoursText, type hoursViewEnglish } from "./strings.js";
@@ -75,7 +77,7 @@ import {
 } from "./fix-from-till-use-window.js";
 import "@waitron/ui/src/components/wt-full-screen-panel.js";
 import "@waitron/ui/src/components/wt-top-bar.js";
-import { wallTime, validDate, validTime, timeDraft } from "./time.js";
+import { offsetChoices, timeDraft, validDate, validTime, wallTime } from "./time.js";
 import "@waitron/ui/src/components/wt-dialog.js";
 
 export type { ManagerDay } from "./hours-day-editor.js";
@@ -241,29 +243,12 @@ export class AttendanceCorrectionDialog extends LitElement {
     });
   }
 
-  #choices(row: TimeDraft): { at: string; offset: number }[] {
-    if (!validDate(row.date) || !validTime(row.time)) return [];
-    const originalWall = wallTime(row.original);
-    const choices = localTimeOccurrences(row.date, row.time, this.#zone).map((at) => ({
-      at: at.toISOString(),
-      offset: offsetMinutes(at.getTime(), this.#zone),
-    }));
-    if (
-      originalWall &&
-      row.date === originalWall.slice(0, 10) &&
-      row.time === originalWall.slice(11, 16)
-    ) {
-      const existing = choices.findIndex((choice) => choice.offset === row.original.offsetMinutes);
-      const original = { at: row.original.at, offset: row.original.offsetMinutes };
-      if (existing < 0) choices.unshift(original);
-      else choices[existing] = original;
-    }
-    return choices;
-  }
   #changes(): AttendanceChange[] | null {
     const result: AttendanceChange[] = [];
     for (const row of countedRows(this.draft.rows)) {
-      const choice = this.#choices(row).find((choice) => String(choice.offset) === row.offset);
+      const choice = offsetChoices(row, this.#zone).find(
+        (choice) => String(choice.offset) === row.offset,
+      );
       if (!choice) return null;
       result.push({
         target: structuredClone(row.target),
@@ -434,11 +419,11 @@ export class AttendanceCorrectionDialog extends LitElement {
         ? ""
         : !validTime(row.time)
           ? this.#t("attendance.time_required")
-          : validDate(row.date) && this.#choices(row).length === 0
+          : validDate(row.date) && offsetChoices(row, this.#zone).length === 0
             ? this.#t("attendance.time_skipped")
             : "",
       offset:
-        this.#choices(row).length > 1 && row.offset === ""
+        offsetChoices(row, this.#zone).length > 1 && row.offset === ""
           ? this.#t("attendance.offset_required")
           : "",
     }));
@@ -538,13 +523,17 @@ export class AttendanceCorrectionDialog extends LitElement {
       const fill = (key: "time" | "offset", value: string) =>
         this.#edit(new CustomEvent("wt-change", { detail: { value } }), row, key);
       fill("time", time);
-      if (this.#choices(this.draft.rows[row]!).some((choice) => String(choice.offset) === offset))
+      if (
+        offsetChoices(this.draft.rows[row]!, this.#zone).some(
+          (choice) => String(choice.offset) === offset,
+        )
+      )
         fill("offset", offset);
     }
   }
 
   #selectOffset(row: TimeDraft, previous?: TimeDraft): void {
-    const choices = this.#choices(row);
+    const choices = offsetChoices(row, this.#zone);
     const originalWall = wallTime(row.original);
     if (
       originalWall &&
@@ -557,7 +546,7 @@ export class AttendanceCorrectionDialog extends LitElement {
     } else if (
       !previous ||
       !choices.some((choice) => String(choice.offset) === previous.offset) ||
-      this.#choices(previous).length < 2
+      offsetChoices(previous, this.#zone).length < 2
     ) {
       row.offset = "";
     }
@@ -597,12 +586,21 @@ export class AttendanceCorrectionDialog extends LitElement {
   #retry(event: Event | null, command: boolean): void {
     event?.stopPropagation();
     if (!this.isConnected || !this.open || this.busy) return;
-    if (!command && event && this.retryRead) {
-      const settled = holdRetryFocus(event.currentTarget as Element) ?? (() => undefined);
-      return void this.retryRead().then(settled, settled);
-    }
-    const type = command ? "retry-attendance-command" : "retry-attendance";
-    this.dispatchEvent(new CustomEvent(type, { bubbles: true, composed: true }));
+    this.dispatchEvent(
+      new CustomEvent(command ? "retry-attendance-command" : "retry-attendance", {
+        bubbles: true,
+        composed: true,
+      }),
+    );
+  }
+  #retryRead(event: Event): void {
+    const retryRead = this.retryRead;
+    if (!retryRead) return this.#retry(event, false);
+    event.stopPropagation();
+    if (!this.isConnected || !this.open || this.busy) return;
+    const keepFocus = holdRetryFocus(event.currentTarget as Element);
+    const settled = () => keepFocus?.();
+    void retryRead().then(settled, settled);
   }
   #cancel(event: Event): void {
     event.stopPropagation();
@@ -771,7 +769,7 @@ export class AttendanceCorrectionDialog extends LitElement {
           >${dateSuffix ? html`<span class="day-offset" aria-hidden="true">${dateSuffix.trim()}</span>` : nothing}
         </div>
       `;
-      const offset = offsetField(row, index, this.#choices(row), {
+      const offset = offsetField(row, index, offsetChoices(row, this.#zone), {
         locale: this.locale,
         disabled: this.busy || this.blocked,
         error: this.#feedback.attempted ? errors.rows[index]!.offset : "",
@@ -810,7 +808,7 @@ export class AttendanceCorrectionDialog extends LitElement {
       errors: errors.rows,
       attempted: this.#feedback.attempted,
       disabled: this.busy || this.blocked,
-      offsetChoices: (row) => this.#choices(row),
+      offsetChoices: (row) => offsetChoices(row, this.#zone),
       worked: workerMinutes === undefined ? undefined : workedSentence(workerMinutes),
       reason: this.draft.reason,
       reasonError: this.#feedback.attempted && errors.reason ? errors.reason : reasonRefusal,
@@ -921,7 +919,7 @@ export class AttendanceCorrectionDialog extends LitElement {
             data-retry-read
             variant="secondary"
             .disabled=${this.busy}
-            @click=${(event: Event) => this.#retry(event, false)}
+            @click=${(event: Event) => this.#retryRead(event)}
             >${this.#t("attendance.retry_read")}</wt-button
           >`
         : nothing;

@@ -1,5 +1,6 @@
 import { html } from "lit";
 import { formatBusinessDate, formatTimeRange } from "@waitron/shared";
+import { localTimeOccurrences, offsetMinutes } from "@waitron/venue-service/hours-occurrences";
 import type { AttendanceChange, AttendancePrompt, RotaShift } from "../attendance-contract.js";
 import type { PersonSwapRow } from "../schedule-reads.js";
 import type { ShiftTiming } from "../shift-swaps.js";
@@ -91,6 +92,28 @@ export function timeDraft(change: AttendanceChange, date = ""): TimeDraft {
     offset: wall ? String(change.offsetMinutes) : "",
     original: structuredClone(change),
   };
+}
+
+/** Each instant the draft's wall time can mean in `zone`; the recorded one, at its own offset,
+ * while the draft still shows its recorded wall time. */
+export function offsetChoices(row: TimeDraft, zone: string): { at: string; offset: number }[] {
+  if (!validDate(row.date) || !validTime(row.time)) return [];
+  const originalWall = wallTime(row.original);
+  const choices = localTimeOccurrences(row.date, row.time, zone).map((at) => ({
+    at: at.toISOString(),
+    offset: offsetMinutes(at.getTime(), zone),
+  }));
+  if (
+    originalWall &&
+    row.date === originalWall.slice(0, 10) &&
+    row.time === originalWall.slice(11, 16)
+  ) {
+    const existing = choices.findIndex((choice) => choice.offset === row.original.offsetMinutes);
+    const original = { at: row.original.at, offset: row.original.offsetMinutes };
+    if (existing < 0) choices.unshift(original);
+    else choices[existing] = original;
+  }
+  return choices;
 }
 
 export function attendanceDateInWords(locale: string, day: string): string {
