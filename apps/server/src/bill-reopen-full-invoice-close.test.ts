@@ -652,6 +652,95 @@ describe("closing a reopened full invoice Change customer moved after a middle d
   });
 });
 
+describe("Change customer on a reopened full invoice whose dishes changed", () => {
+  it("files the R4 for the dish moved off first, then credits what is left and invoices it to the new customer", async () => {
+    const { party, billId, invoiceId } = await reopenedFullInvoice("Steak", "House salad", "Tarta");
+    const other = await moveToNewBill(party, "Tarta");
+    const before = lastSaleRowid();
+    const asked = preChecks.length;
+
+    const newInvoiceId = await moveTo({ venue }, invoiceId);
+
+    const filed = filedSince(before);
+    expect(filed).toEqual([
+      expect.objectContaining({
+        correctsSaleId: invoiceId,
+        reason: "other",
+        customer: customerOf(invoiceId),
+        total: -1800,
+        restatedTotal: 3700,
+        recordType: "R4",
+        correctionKind: "S",
+      }),
+      expect.objectContaining({
+        correctsSaleId: invoiceId,
+        customer: customerOf(invoiceId),
+        total: -3700,
+        recordType: "R4",
+        correctionKind: "I",
+      }),
+      expect.objectContaining({
+        id: newInvoiceId,
+        correctsSaleId: null,
+        customer: LIGHTHOUSE.taxId,
+        total: 3700,
+        recordType: "F1",
+      }),
+    ]);
+    expect(linesOf(filed[0]!.id)).toEqual([{ name: "Tarta", gross: -1800 }]);
+    expect(linesOf(newInvoiceId).map((line) => line.name)).toEqual(["Steak", "House salad"]);
+    expectPreCheckAgrees(asked, filed[0]!);
+    expect(reopeningOf(billId)).toEqual({ closedHow: "printed", corrective: filed[0]!.id });
+
+    const changed = lastSaleRowid();
+    ok(await printBill(venue, party, other));
+    expect(filedSince(changed)).toEqual([
+      expect.objectContaining({ workingOrderId: other, correctsSaleId: null, total: 1800 }),
+    ]);
+    expect(await dishesOnTwoLiveDocuments(billId, other)).toEqual([]);
+  });
+
+  it("files the R1 for the dish given away first, then credits what is left and invoices it to the new customer", async () => {
+    const { billId, invoiceId } = await reopenedFullInvoice("Steak", "House salad");
+    await giveAway(billId, "House salad");
+    const before = lastSaleRowid();
+
+    const newInvoiceId = await moveTo({ venue }, invoiceId);
+
+    const filed = filedSince(before);
+    expect(filed).toEqual([
+      expect.objectContaining({
+        correctsSaleId: invoiceId,
+        reason: "article_80",
+        customer: customerOf(invoiceId),
+        recordType: "R1",
+        correctionKind: "S",
+      }),
+      expect.objectContaining({
+        correctsSaleId: invoiceId,
+        customer: customerOf(invoiceId),
+        recordType: "R4",
+        correctionKind: "I",
+      }),
+      expect.objectContaining({
+        id: newInvoiceId,
+        correctsSaleId: null,
+        customer: LIGHTHOUSE.taxId,
+        recordType: "F1",
+      }),
+    ]);
+    const [given, credit, reissue] = filed;
+    expect(linesOf(given!.id)).toEqual([
+      { name: "House salad", gross: -linesOf(invoiceId)[1]!.gross },
+    ]);
+    expect(given!.restatedTotal).toBe(linesOf(invoiceId)[0]!.gross);
+    expect(credit!.total).toBe(-given!.restatedTotal!);
+    expect(reissue!.total).toBe(given!.restatedTotal);
+    expect(linesOf(newInvoiceId).map((line) => line.name)).toEqual(["Steak"]);
+    expect(reopeningOf(billId)).toEqual({ closedHow: "printed", corrective: given!.id });
+  });
+});
+
 describe("closing a copied invoice whose earlier document gave money back", () => {
   it("files nothing when an invoice Change customer moved after part of a dish was given back closes unchanged", async () => {
     const { billId, saleId } = await fixture.fullInvoice(venue, { cash: "37.00" });
