@@ -3,16 +3,14 @@ import { customElement, property } from "lit/decorators.js";
 import { repeat } from "lit/directives/repeat.js";
 import { baseStyles } from "@waitron/ui";
 import "@waitron/ui/src/components/wt-course-heading.js";
-import { capitaliseFirst, decimal, negateDecimal, type PendingDiscountView } from "@waitron/shared";
+import { decimal, negateDecimal, type PendingDiscountView } from "@waitron/shared";
 import type { QuotedDiscount } from "../api/drafts-api.js";
-import { currentLocale, fill, t } from "../i18n/t.js";
+import { fill, t } from "../i18n/t.js";
 import { discountNames, discountValueText, money } from "../state/discount-check-words.js";
 import { lineDiscountShare } from "../state/discounted-whole.js";
 
 export interface RemoveDiscountDetail {
   discountId: string;
-  /** What the bar says once the box has removed it. */
-  removed: string;
   counter: boolean;
 }
 
@@ -288,7 +286,7 @@ export class TillBillDiscountRow extends LitElement {
   /** Under a sent dish, whose words are muted. */
   @property({ type: Boolean, reflect: true }) quiet = false;
   /** On a dish: the name of the line or set menu the discount is on, even where this row shows only
-   * part of it; Remove's accessible name and the bar after it say it. */
+   * part of it. */
   @property() dishName = "";
   /** What the whole discount takes off, where the row shows only its share of it: Remove takes
    * the whole off, so its names say this. */
@@ -315,10 +313,6 @@ export class TillBillDiscountRow extends LitElement {
     if (this.removing !== null) return;
     const detail: RemoveDiscountDetail = {
       discountId: this.discount.id,
-      removed: capitaliseFirst(
-        fill(t("bill_discount.removed"), { name: this.#name() }),
-        currentLocale(),
-      ),
       counter: this.counter,
     };
     this.dispatchEvent(

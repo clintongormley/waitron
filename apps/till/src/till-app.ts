@@ -889,7 +889,6 @@ export class TillApp extends LitElement {
     removal: (counter) => (counter ? this.#counterRemoval() : this.#tableRemoval()),
     send: (write, signal, live) => this.#box.resend(write, signal, live),
     noteParty: (party) => this.#tableChecks.noteBillParty(party),
-    removed: (words) => this.#sayDone(words),
     refused: (error) => (this.errorKey = error),
     held: (counter) => this.#discountsOn(counter ? this.#store.id : this.activeTabId, counter),
     lines: (counter) => (counter ? (this.counterLines?.lines ?? []) : this.tabLines),

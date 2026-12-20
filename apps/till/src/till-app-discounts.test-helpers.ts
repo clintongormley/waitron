@@ -1,7 +1,6 @@
 import { expect } from "vitest";
 import type { PendingDiscountView } from "@waitron/shared";
 import { slidIn } from "@waitron/ui/src/test-helpers.js";
-import type { WtToast } from "@waitron/ui/src/components/wt-toast.js";
 import type { TillApp } from "./till-app.js";
 import type { NoLongerApplies } from "./state/discount-check-words.js";
 import type { DiscountSheet, TillDiscountsCheckDialog } from "./widgets/discounts-check-dialog.js";
@@ -45,12 +44,6 @@ export const inSheet = (el: TillApp, selector: string) => [
 ];
 export const sentences = (el: TillApp) =>
   inSheet(el, "[data-check-sentence]").map((node) => node.textContent!.trim());
-
-/** The bar that says what was done. */
-export const bar = (el: TillApp) =>
-  el.shadowRoot!.querySelector<WtToast>("wt-toast[data-submitted-toast]")!;
-export const said = (toast: WtToast) =>
-  toast.shadowRoot!.querySelector('[role="status"]')?.textContent?.trim() ?? "";
 
 /** Where `question`'s window and the frost behind it start and end, once it stands still. */
 async function questionPlace(question: DiscountSheet) {

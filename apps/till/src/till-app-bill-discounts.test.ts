@@ -21,7 +21,7 @@ import {
 } from "../test/bill-pay-app.js";
 import { menu } from "../test/allergy-app-fixture.js";
 
-import { bar, expectPinInMiddle, said } from "./till-app-discounts.test-helpers.js";
+import { expectPinInMiddle } from "./till-app-discounts.test-helpers.js";
 
 beforeEach(() => {
   setLocale("en");
@@ -49,7 +49,7 @@ const footRows = (root: ParentNode) => [
 const removeOf = (row: TillBillDiscountRow) =>
   row.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-button"]>("[data-discount-remove]")!;
 
-it("Remove on the table's foot sends the discount's id with the bill's revision, reads the bill again and says it went", async () => {
+it("Remove on the table's foot sends the discount's id with the bill's revision, reads the bill again without a confirmation", async () => {
   const getPartyBills = vi
     .fn()
     .mockResolvedValueOnce([billOf({ discounts: [tenPercent], total: "108.00" })])
@@ -81,9 +81,7 @@ it("Remove on the table's foot sends the discount's id with the bill's revision,
   );
   expect(getPartyBills.mock.calls.length).toBeGreaterThan(readsBefore);
   expect(footRows(order.shadowRoot!)).toEqual([]);
-  await bar(el).updateComplete;
-  expect(bar(el).open).toBe(true);
-  expect(said(bar(el))).toBe("10% removed");
+  expect(el.shadowRoot!.querySelector("wt-toast[data-submitted-toast][open]")).toBeNull();
 });
 
 it("Remove under a table's dish sends that dish's own discount, drawn by its value", async () => {
@@ -120,8 +118,7 @@ it("Remove under a table's dish sends that dish's own discount, drawn by its val
     expect.objectContaining({ expectedRevision: 0 }),
     expect.objectContaining({ signal: expect.any(AbortSignal) }),
   );
-  await bar(el).updateComplete;
-  expect(said(bar(el))).toBe("10% off the Paella removed");
+  expect(el.shadowRoot!.querySelector("wt-toast[data-submitted-toast][open]")).toBeNull();
 });
 
 const refusals = ["bill.payment_in_flight", "authorization.not_permitted"];
@@ -140,7 +137,7 @@ it.each(refusals)("Remove keeps the discount on %s", async (code) => {
 
   expect(appRefusal(el)!.textContent).toContain(codeMessage(code));
   expect(footRows(order.shadowRoot!).map((row) => row.label)).toEqual(["10%"]);
-  expect(bar(el).open).toBe(false);
+  expect(el.shadowRoot!.querySelector("wt-toast[data-submitted-toast][open]")).toBeNull();
 });
 
 it("a Remove the box does not answer is sent again, as the till's other bill writes are, and its answer is taken", async () => {
@@ -168,7 +165,7 @@ it("a Remove the box does not answer is sent again, as the till's other bill wri
   expect(second!.slice(0, 3)).toEqual(first!.slice(0, 3));
   expect(appRefusal(el)).toBeNull();
   expect(footRows(order.shadowRoot!)).toEqual([]);
-  expect(bar(el).message).toBe("10% removed");
+  expect(el.shadowRoot!.querySelector("wt-toast[data-submitted-toast][open]")).toBeNull();
 });
 
 it("dt-d: a placed Counter order waiting for payment keeps Remove on its foot, and Remove sends the request", async () => {
@@ -272,8 +269,7 @@ it("dt-d: a placed Counter order waiting for payment keeps Remove on its foot, a
     expect.objectContaining({ signal: expect.any(AbortSignal) }),
   );
   expect(retrievePlacedOrder.mock.calls.length).toBeGreaterThan(readsBefore);
-  await bar(el).updateComplete;
-  expect(said(bar(el))).toBe("10% removed");
+  expect(el.shadowRoot!.querySelector("wt-toast[data-submitted-toast][open]")).toBeNull();
 });
 
 it.each([true, false])("Remove past a limit, approved: %s", async (allowed) => {
@@ -351,5 +347,5 @@ it.each([true, false])("Remove past a limit, approved: %s", async (allowed) => {
     return;
   }
   expect(footRows(order.shadowRoot!)).toHaveLength(1);
-  expect(bar(el).message).toBe("10% removed");
+  expect(el.shadowRoot!.querySelector("wt-toast[data-submitted-toast][open]")).toBeNull();
 });

@@ -53,8 +53,6 @@ import {
   sheet,
   inSheet,
   sentences,
-  bar,
-  said,
   expectAcrossScreen,
   expectInOrderColumn,
   expectPinInMiddle,
@@ -447,7 +445,7 @@ describe("the pay paths ask Check the discount when the box refuses because one 
 });
 
 describe("answering the sheet", () => {
-  it("Remove it sends the discount's id with the bill's revision; with none left the sheet closes, the bar says what went, and Pay again goes through", async () => {
+  it("Remove it sends the discount's id with the bill's revision; with none left the sheet closes, no confirmation opens, and Pay again goes through", async () => {
     const previewBillPayment = vi
       .fn()
       .mockRejectedValueOnce(refused(menuGone))
@@ -483,8 +481,7 @@ describe("answering the sheet", () => {
       expect.objectContaining({ signal: expect.any(AbortSignal) }),
     );
     expect(sheet(el)).toBeNull();
-    await bar(el).updateComplete;
-    expect(said(bar(el))).toBe("50% off the Set lunch removed");
+    expect(el.shadowRoot!.querySelector("wt-toast[data-submitted-toast][open]")).toBeNull();
 
     await payCash(el);
     expect(api.takeBillPayment).toHaveBeenCalledOnce();

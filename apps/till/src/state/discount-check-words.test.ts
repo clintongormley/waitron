@@ -37,7 +37,6 @@ describe("checkWords: dt-c's owner sentences", () => {
     expect(words.replaceName).toBe(
       "Give a different discount instead of the 50% off the Set lunch",
     );
-    expect(words.removed).toBe("50% off the Set lunch removed");
   });
 
   it("an amount bigger than its bill, with what the bill's dishes cost in brackets", () => {
@@ -53,7 +52,6 @@ describe("checkWords: dt-c's owner sentences", () => {
       "Free on the Burger no longer applies: its set menu is no longer on the bill.",
     );
     expect(words.removeName).toBe("Remove it: Free on the Burger");
-    expect(words.removed).toBe("Free on the Burger removed");
   });
 
   it("a Free the bill held shows taking an amount, named as that amount off", () => {
@@ -66,7 +64,6 @@ describe("checkWords: dt-c's owner sentences", () => {
     expect(words.replaceName).toBe(
       "Give a different discount instead of the €14.50 off the Burger",
     );
-    expect(words.removed).toBe("€14.50 off the Burger removed");
   });
 
   it("a Free the bill held shows taking nothing, named Free rather than €0.00 off", () => {
@@ -76,7 +73,6 @@ describe("checkWords: dt-c's owner sentences", () => {
     );
     expect(words.removeName).toBe("Remove it: Free on the Burger");
     expect(words.replaceName).toBe("Give a different discount instead of Free on the Burger");
-    expect(words.removed).toBe("Free on the Burger removed");
   });
 
   it("leaves the bracket out when nothing gives the figure", () => {

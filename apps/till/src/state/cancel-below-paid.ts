@@ -1,10 +1,5 @@
-import {
-  capitaliseFirst,
-  compareDecimal,
-  decimal,
-  type PendingDiscountView,
-} from "@waitron/shared";
-import { currentLocale, fill, t } from "../i18n/t.js";
+import { compareDecimal, decimal, type PendingDiscountView } from "@waitron/shared";
+import { fill, t } from "../i18n/t.js";
 import { receivedOf } from "./bill-state.js";
 import { discountNames, discountsOf, money, type ListedDiscount } from "./discount-check-words.js";
 
@@ -18,8 +13,6 @@ export interface CancelBelowPaidView {
     discountId: string;
     label: string;
     name: string;
-    /** What the bar says once it has been removed. */
-    removed: string;
   }[];
   /** The discount whose Remove is out, if any. */
   removing: string | null;
@@ -57,7 +50,7 @@ export function cancelBelowPaidView(
         : fill(t("cancel_below_paid.paid"), { amount: money(paid) }),
     removals: standing.map((one) => {
       const takes = held.find(({ id }) => id === one.discountId)?.takes ?? null;
-      const { value, what, the } = discountNames(one, takes);
+      const { value, the } = discountNames(one, takes);
       const name = fill(t("bill_discount.remove_named"), { name: the });
       return {
         discountId: one.discountId,
@@ -73,7 +66,6 @@ export function cancelBelowPaidView(
                 { value },
               ),
         name,
-        removed: capitaliseFirst(fill(t("bill_discount.removed"), { name: what }), currentLocale()),
       };
     }),
     removing,

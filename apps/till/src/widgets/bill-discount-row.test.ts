@@ -206,7 +206,6 @@ describe("Remove", () => {
 
     expect(heard).toHaveBeenCalledExactlyOnceWith({
       discountId: "d-10",
-      removed: "10% removed",
       counter: true,
     });
   });
@@ -249,7 +248,6 @@ describe("under a dish", () => {
     remove(rows[0]!).click();
     expect(heard).toHaveBeenCalledExactlyOnceWith({
       discountId: "d-share",
-      removed: "€1.20 off the Burger removed",
       counter: false,
     });
   });
@@ -295,7 +293,7 @@ describe("under a dish", () => {
     };
     const heard: string[] = [];
     host.addEventListener("remove-discount", (event) =>
-      heard.push((event as CustomEvent<RemoveDiscountDetail>).detail.removed),
+      heard.push((event as CustomEvent<RemoveDiscountDetail>).detail.discountId),
     );
     const shown: (string | null | undefined)[][] = [];
     for (const lineIds of [["p1"], ["p2"]]) {
@@ -310,7 +308,7 @@ describe("under a dish", () => {
       ["−\u2060€7.80", "Remove €15.60 off the Burger"],
       ["−\u2060€7.80", "Remove €15.60 off the Burger"],
     ]);
-    expect(heard).toEqual(["€15.60 off the Burger removed", "€15.60 off the Burger removed"]);
+    expect(heard).toEqual(["d-free", "d-free"]);
   });
 
   it("names Remove under an extra's row by the dish the discount is on, since Remove takes the whole of it off, keeping the extra's label", async () => {
@@ -348,7 +346,7 @@ describe("under a dish", () => {
     );
     const heard: string[] = [];
     host.addEventListener("remove-discount", (event) =>
-      heard.push((event as CustomEvent<RemoveDiscountDetail>).detail.removed),
+      heard.push((event as CustomEvent<RemoveDiscountDetail>).detail.discountId),
     );
     const shown: (string | null | undefined)[][] = [];
     for (const [lineIds, words] of [
@@ -371,12 +369,7 @@ describe("under a dish", () => {
       ["Free · Cheese", "−\u2060€1.50", "Remove €13.50 off the Burger"],
       ["10% · Cheese", "−\u2060€0.15", "Remove 10% off the Burger"],
     ]);
-    expect(heard).toEqual([
-      "€13.50 off the Burger removed",
-      "10% off the Burger removed",
-      "€13.50 off the Burger removed",
-      "10% off the Burger removed",
-    ]);
+    expect(heard).toEqual(["d-free", "d-pc", "d-free", "d-pc"]);
   });
 
   it("draws nothing under a row whose share of a split discount is zero while the discount takes something, but a discount taking nothing still draws", async () => {
@@ -447,12 +440,11 @@ describe("under a dish", () => {
     remove(rows[1]!).click();
     expect(heard).toHaveBeenCalledExactlyOnceWith({
       discountId: "d-two",
-      removed: "€2.00 off the Burger removed",
       counter: false,
     });
   });
 
-  it("says what Remove took off its dish, as the bar does after a discount at the foot, in English and Spanish", async () => {
+  it("sends the selected discount id, in English and Spanish", async () => {
     const own = (over: Partial<PendingDiscountView>): PendingDiscountView => ({
       ...burgerShare,
       origin: "given",
@@ -464,22 +456,17 @@ describe("under a dish", () => {
     ]);
     const heard: string[] = [];
     host.addEventListener("remove-discount", (event) =>
-      heard.push((event as CustomEvent<RemoveDiscountDetail>).detail.removed),
+      heard.push((event as CustomEvent<RemoveDiscountDetail>).detail.discountId),
     );
 
     for (const row of await drawn(discountsUnder(discounts, ["burger"], true))) remove(row).click();
     setLocale("es");
     for (const row of await drawn(discountsUnder(discounts, ["burger"], true))) remove(row).click();
 
-    expect(heard).toEqual([
-      "10% off the Burger removed",
-      "€14.50 off the Burger removed",
-      "Quitado: descuento del 10\u00a0% en Burger",
-      "Quitado: descuento de 14,50\u00a0€ en Burger",
-    ]);
+    expect(heard).toEqual(["d-pc", "d-free", "d-pc", "d-free"]);
   });
 
-  it("names Remove on a dish's discount with the words the bar says after it, in English and Spanish", async () => {
+  it("names Remove on a dish's discount, in English and Spanish", async () => {
     const own = (over: Partial<PendingDiscountView>): PendingDiscountView => ({
       ...burgerShare,
       origin: "given",
@@ -521,7 +508,7 @@ describe("under a dish", () => {
     ]);
     const heard: string[] = [];
     host.addEventListener("remove-discount", (event) =>
-      heard.push((event as CustomEvent<RemoveDiscountDetail>).detail.removed),
+      heard.push((event as CustomEvent<RemoveDiscountDetail>).detail.discountId),
     );
     const spoken: (string | null)[] = [];
     const press = async () => {
@@ -541,12 +528,7 @@ describe("under a dish", () => {
       "Quitar Burger gratis",
       "Quitar Burger gratis",
     ]);
-    expect(heard).toEqual([
-      "Free on the Burger removed",
-      "Free on the Burger removed",
-      "Quitado: Burger gratis",
-      "Quitado: Burger gratis",
-    ]);
+    expect(heard).toEqual(["d-gone", "d-zero", "d-gone", "d-zero"]);
   });
 
   it("labels a dish's held Free Gratis in Spanish, and one on an extra its row shows as words Gratis · the extra", async () => {
@@ -653,7 +635,6 @@ describe("under a set menu", () => {
     remove(rows[0]!).click();
     expect(heard).toHaveBeenCalledExactlyOnceWith({
       discountId: "d-menu",
-      removed: "50% off the Lunch menu removed",
       counter: false,
     });
   });

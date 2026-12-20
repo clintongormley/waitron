@@ -57,8 +57,6 @@ export interface BillDiscountsPorts {
   ): Promise<RemoveAnswer>;
   /** The party the box answered a Remove with. */
   noteParty(party: BillParty): void;
-  /** Says, for a few seconds, what was removed. */
-  removed(words: string): void;
   refused(error: CounterError): void;
   /** The pending discounts of the bill `removal` acts on, as last read. */
   held(counter: boolean): readonly PendingDiscountView[];
@@ -299,21 +297,9 @@ export class BillDiscountsController implements ReactiveController {
     const check = this.#check;
     const asked = check?.asked.find((one) => one.discountId === discountId);
     if (check === null || asked === undefined) return;
-    // The bar names the discount as the sheet last showed it, though the bill held changed since.
-    const shown =
-      this.#view?.inputs[0] === check
-        ? this.#view.view.items.find((item) => item.discountId === discountId)?.words
-        : undefined;
-    const { removed } =
-      shown ??
-      checkWords(
-        asked,
-        null,
-        this.#ports.held(check.counter).find(({ id }) => id === discountId)?.takes ?? null,
-      );
     const refused = (error: RemoveRefusal) => this.#refusedOnSheet(discountId, error);
-    if (await this.#send({ discountId, removed, counter: check.counter }, refused)) {
-      if (this.#drop(discountId)) this.#ports.removed(removed);
+    if (await this.#send({ discountId, counter: check.counter }, refused)) {
+      this.#drop(discountId);
       return;
     }
     const gone = !this.#ports.held(check.counter).some(({ id }) => id === discountId);
@@ -336,13 +322,11 @@ export class BillDiscountsController implements ReactiveController {
     if (asked.some((one) => one.discountId === discountId)) this.#refused = { discountId, error };
   }
 
-  /** Takes `discountId`'s part off the sheet; true when that closed it. */
-  #drop(discountId: string): boolean {
+  #drop(discountId: string): void {
     const check = this.#check;
-    if (check === null || !check.asked.some((one) => one.discountId === discountId)) return false;
+    if (check === null || !check.asked.some((one) => one.discountId === discountId)) return;
     const asked = check.asked.filter((one) => one.discountId !== discountId);
     this.#setCheck(asked.length === 0 ? null : { ...check, asked });
-    return asked.length === 0;
   }
 
   /** Opens a discount on what `discountId` was given on, while the till still finds it; else on
@@ -421,12 +405,10 @@ export class BillDiscountsController implements ReactiveController {
   /** True once the box removed it and the bill has been read again, while still on that bill.
    * `refused`, when given, takes the words of a refusal in place of the bill's banner. */
   async remove(detail: RemoveDiscountDetail, refused?: (said: string) => void): Promise<boolean> {
-    const removed = await this.#send(
+    return this.#send(
       detail,
       refused === undefined ? undefined : (error) => refused(saidOf(error)),
     );
-    if (removed) this.#ports.removed(detail.removed);
-    return removed;
   }
 
   /** One Remove at a time: `removing` stays set from the tap through its PIN step's answer. */
