@@ -2507,7 +2507,7 @@ export class PrintersScreen extends LitElement {
     return printAgentNumbers({
       label: request.label,
       choices: this.challenges[request.id],
-      loading: this.#numbersRead.view,
+      loading: this.numbersFailure || this.joinError !== null ? null : this.#numbersRead.view,
       submitting: this.submitting,
       acceptingChoice: this.acceptingChoice,
       refusal: this.#bluetoothRefusal(this.joinError),

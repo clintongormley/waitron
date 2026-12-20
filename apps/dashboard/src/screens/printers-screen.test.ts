@@ -3746,8 +3746,9 @@ describe("printers-screen", () => {
     expect(q(el, "[data-test=join-numbers-loading]")).toBeNull();
   });
 
-  it("draws grey shapes while the numbers load", async () => {
+  it.each([false, true])("shows loading numbers with list failure %s", async (failed) => {
     const api = stubApi({ joinChallenge: vi.fn().mockReturnValue(new Promise(() => {})) });
+    if (failed) vi.mocked(api.listAgents).mockRejectedValue({ code: "connection.failed" });
     const { el } = await mountWidget<PrintersScreen>("dashboard-printers-screen", { api });
     await flush(el);
     q(el, "[data-test=open-add-agent]")!.click();
