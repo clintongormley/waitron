@@ -17,7 +17,7 @@ describe("withinLimit", () => {
   it("passes the deadline to a read and still ends if it ignores cancellation", async () => {
     vi.useFakeTimers();
     try {
-      const read = vi.fn((_signal: AbortSignal) => new Promise<never>(() => {}));
+      const read = vi.fn<(signal: AbortSignal) => Promise<never>>(() => new Promise(() => {}));
       const answer = withinLimit(read, 150_000);
       await vi.advanceTimersByTimeAsync(25_000);
       expect(read.mock.calls[0]?.[0].aborted).toBe(false);
