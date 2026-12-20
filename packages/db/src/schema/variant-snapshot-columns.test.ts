@@ -61,7 +61,7 @@ describe("B1 snapshot columns and the variant-descriptions locales trigger", () 
       productId,
       variantName: "Large",
       variantDescriptions: { es: "Espresso", ca: "Single espresso" },
-      variantKitchenName: "CAFE GR",
+      variantKitchenName: "LARGE ESP",
       descriptions: { es: "Espresso", ca: "Single espresso" },
       quantity: 1000,
       unitPriceGross: 143,
@@ -75,7 +75,7 @@ describe("B1 snapshot columns and the variant-descriptions locales trigger", () 
     expect(line!.name).toBe("Espresso");
     expect(line!.variantName).toBe("Large");
     expect(line!.variantDescriptions).toEqual({ es: "Espresso", ca: "Single espresso" });
-    expect(line!.variantKitchenName).toBe("CAFE GR");
+    expect(line!.variantKitchenName).toBe("LARGE ESP");
   });
 
   it("accepts a null variant_descriptions (the optional column is skipped by the trigger)", async () => {
