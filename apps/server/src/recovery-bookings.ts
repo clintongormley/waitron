@@ -18,6 +18,7 @@ import { readRestoreAdminVerifiers } from "./restore-request.js";
 import {
   cleared,
   readRecoveryState,
+  type RecoveryState,
   updateRecoveryState,
   writeRecoveryState,
 } from "./recovery-state.js";
@@ -34,15 +35,19 @@ import { renderBoxFormAnswer } from "./guide-pages.js";
 import type { Logger } from "./logger.js";
 import "./errors.js";
 
-export interface BookingsRecoveryDeps {
+export interface FailedStartDeps {
   roots: { stateDir: string; venueDir: string };
   baseEnv: NodeJS.ProcessEnv;
   onFinished: () => Promise<void>;
 }
-async function eligible(deps: BookingsRecoveryDeps): Promise<boolean> {
+export function canChangeFailedStart(state: RecoveryState): boolean {
+  return (
+    state.level === "recovery" && !state.refused && state.lastErrorCode !== "storage.disk_full"
+  );
+}
+async function eligible(deps: FailedStartDeps): Promise<boolean> {
   const state = await readRecoveryState(deps.roots.stateDir);
-  if (state.level !== "recovery" || state.refused || state.lastErrorCode === "storage.disk_full")
-    return false;
+  if (!canChangeFailedStart(state)) return false;
   const nodeId = readVariable(
     await loadBoxEnv(deps.baseEnv, deps.roots.stateDir),
     "WAITRON_NODE_ID",
@@ -63,7 +68,7 @@ async function eligible(deps: BookingsRecoveryDeps): Promise<boolean> {
   );
 }
 export async function renderBookingsRecovery(
-  deps: BookingsRecoveryDeps,
+  deps: FailedStartDeps,
   view: AdministratorView,
 ): Promise<string> {
   const text = BOOKINGS_RECOVERY_WORDS[view.locale];
@@ -84,7 +89,7 @@ export async function renderBookingsRecovery(
 }
 export function mountBookingsRecovery(
   app: Hono,
-  deps: BookingsRecoveryDeps,
+  deps: FailedStartDeps,
   render: (view: AdministratorView) => Promise<string>,
   log?: Logger,
 ): void {

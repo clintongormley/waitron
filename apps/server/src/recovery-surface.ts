@@ -1,8 +1,9 @@
+import { mountRecoveryReset } from "./recovery-reset.js";
 import { isSecure } from "./encrypted-connection.js";
 import {
   mountBookingsRecovery,
   renderBookingsRecovery,
-  type BookingsRecoveryDeps,
+  type FailedStartDeps,
 } from "./recovery-bookings.js";
 import { renderEnvironmentSection } from "./recovery-administrator.js";
 import {
@@ -95,7 +96,7 @@ export interface RecoveryDeps {
   log?: Logger;
   environment?: EnvironmentRecoveryDeps;
   restore?: RestoreRecoveryDeps;
-  bookings?: BookingsRecoveryDeps;
+  failedStart?: FailedStartDeps;
   /** Present when the start found files a cut-off Start again did not create. */
   startAgain?: {
     roots: { stateDir: string; venueDir: string };
@@ -413,21 +414,21 @@ export function recoveryApp(deps: RecoveryDeps): Hono {
         ? startAgainPage
         : drawEnvironment;
 
-  const bookings = deps.state.refused ? undefined : deps.bookings;
+  const failedStart = deps.state.refused ? undefined : deps.failedStart;
   const drawBookings = async (view: EnvironmentView) => {
     if (view.message?.kind !== "moved")
       return addBookings(await drawBase({ locale: view.locale, secure: view.secure }), view);
     const [log, freeBytes] = await Promise.all([readLog(deps), readFreeSpace(deps)]);
-    const section = await renderBookingsRecovery(bookings!, view);
+    const section = await renderBookingsRecovery(failedStart!, view);
     return renderPage(deps, log, view.locale, freeBytes, deps.state, "", section);
   };
   const addBookings = async (base: BoxMessage, view: EnvironmentView) => {
-    if (!bookings) return base;
+    if (!failedStart) return base;
     return {
       ...base,
       body: base.body.replace(
         RETRY_FORM,
-        `${await renderBookingsRecovery(bookings, view)}${RETRY_FORM}`,
+        `${await renderBookingsRecovery(failedStart, view)}${RETRY_FORM}`,
       ),
     };
   };
@@ -439,7 +440,8 @@ export function recoveryApp(deps: RecoveryDeps): Hono {
     <View extends { locale: SupportedLocale }>(render: (view: View) => Promise<BoxMessage>) =>
     (view: View) =>
       renderBoxFormAnswer(view.locale, (locale) => render({ ...view, locale }));
-  if (bookings) mountBookingsRecovery(app, bookings, formAnswer(drawBookings), deps.log);
+  if (failedStart) mountRecoveryReset(app, failedStart, deps.log);
+  if (failedStart) mountBookingsRecovery(app, failedStart, formAnswer(drawBookings), deps.log);
 
   app.get("/", async (c) => {
     const locale = boxMessageLocale(c);

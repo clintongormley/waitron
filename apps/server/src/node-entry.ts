@@ -605,7 +605,7 @@ async function runAdmittedEntry(
     const httpPort = httpPortFrom(deps.baseEnv);
     await deps.serveRecovery(
       recoveryApp({
-        bookings: {
+        failedStart: {
           roots: { stateDir: deps.stateDir, venueDir: deps.venueDir },
           baseEnv: deps.baseEnv,
           onFinished: async () => {

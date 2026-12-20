@@ -2,19 +2,14 @@ import "./errors.js";
 import type { Hono } from "hono";
 import type { ContentfulStatusCode } from "hono/utils/http-status";
 import {
-  readDeploymentEnvironment,
-  readNodeMembership,
   withTransaction,
   withVenueAndNodeTransaction,
   type Database,
-  type DeploymentEnvironment,
   type NodeDatabase,
-  type NodeTransaction,
 } from "@waitron/db";
 import { authorizeManager, requireFreshManagementSignIn } from "@waitron/identity";
 import type { KeyRing } from "@waitron/credentials";
-import { readOpenHandoverOperation, readPairLink } from "@waitron/node-db";
-import { AppError, type ErrorParams } from "@waitron/shared";
+import { AppError } from "@waitron/shared";
 import { createErrorBoundary, readJsonBody, requireManagementSession } from "@waitron/server-kit";
 import {
   clearRemovedMachine,
@@ -28,22 +23,7 @@ import { orderReset } from "./reset-order.js";
 import type { Logger } from "./logger.js";
 import { isRemoteStaffRequest } from "./request-from-box.js";
 import type { ListedJoinRequest } from "./box-join-requests.js";
-import { joinedAnotherBox } from "./box-tls-install.js";
-import { failedAtFolderSync } from "./fs-atomic.js";
-import {
-  readReplacedResetMarker,
-  removeReplacedResetMarker,
-  writeReplacedResetMarker,
-} from "./replaced-reset.js";
-import { outgoingOf, restartAfterResponse } from "./restart-after-response.js";
-
-interface SelfReset {
-  stateDir: string;
-  environment: DeploymentEnvironment;
-  setupUrl: string;
-  isReadOnly: () => boolean;
-  restart: () => void | Promise<void>;
-}
+import { selfResetStatus, stageSelfReset, type SelfReset } from "./self-reset.js";
 
 export interface MembershipRemovalApiDeps {
   readSpare?: () => Promise<import("./spare-follow.js").SpareFollowView | null>;
@@ -81,36 +61,6 @@ export const MEMBERSHIP_API_STATUS: Record<string, ContentfulStatusCode> = {
   ...CHART_MINT_REFUSALS,
   "membership.write_contended": 503,
 };
-
-async function selfResetStatus(
-  reset: SelfReset,
-  db: Database,
-  node: NodeDatabase | NodeTransaction,
-  nodeId: string,
-  remote: boolean,
-): Promise<"available" | ErrorParams["membership.self_reset_unavailable"]["reason"]> {
-  if (
-    reset.environment !== "preproduction" ||
-    (await readDeploymentEnvironment(db)) !== "preproduction"
-  )
-    return "environment";
-  if (remote) return "local_address_required";
-  if (await joinedAnotherBox(reset.stateDir)) return "joined_another_box";
-  const chart = await readNodeMembership(db);
-  if (
-    reset.isReadOnly() ||
-    (chart !== null &&
-      (!chart.body.nodes.some(
-        (box) => box.nodeId === nodeId && box.standing === "serving-primary",
-      ) ||
-        chart.body.nodes.some((box) => box.nodeId !== nodeId && box.standing !== "evicted"))) ||
-    (await readPairLink(node, nodeId)) !== null ||
-    (await readOpenHandoverOperation(node, nodeId)) !== null
-  )
-    return "remove_other_boxes";
-  if ((await readReplacedResetMarker(reset.stateDir)) !== null) return "reset_pending";
-  return "available";
-}
 
 export function mountMembershipRemovalApi(
   app: Hono,
@@ -161,39 +111,22 @@ export function mountMembershipRemovalApi(
         const { confirmation } = await readJsonBody<{ confirmation?: unknown }>(c);
         if (confirmation !== "reset")
           throw new AppError("management.request_invalid", { field: "confirmation" });
-        let staged = false;
-        try {
-          await withVenueAndNodeTransaction(deps.db, deps.node, async (_tx, nodeTx) => {
-            const reason = await selfResetStatus(
-              selfReset,
-              deps.db,
-              nodeTx,
-              deps.nodeId,
-              isRemoteStaffRequest(c),
-            );
-            if (reason !== "available")
-              throw new AppError("membership.self_reset_unavailable", { reason });
-            await writeReplacedResetMarker(selfReset.stateDir, {
-              phase: "wiping",
-              setAside: false,
-            });
-            staged = true;
-          });
-        } catch (error) {
-          if (staged || failedAtFolderSync(error))
-            await removeReplacedResetMarker(selfReset.stateDir);
-          throw error;
-        }
-        restartAfterResponse(
-          outgoingOf(c),
-          async () => {
-            try {
-              await selfReset.restart();
-            } catch (error) {
-              await removeReplacedResetMarker(selfReset.stateDir);
-              throw error;
-            }
-          },
+        await stageSelfReset(
+          c,
+          selfReset,
+          (stage) =>
+            withVenueAndNodeTransaction(deps.db, deps.node, async (_tx, nodeTx) => {
+              const reason = await selfResetStatus(
+                selfReset,
+                deps.db,
+                nodeTx,
+                deps.nodeId,
+                isRemoteStaffRequest(c),
+              );
+              if (reason !== "available")
+                throw new AppError("membership.self_reset_unavailable", { reason });
+              await stage();
+            }),
           log,
         );
         return c.json({ setupUrl: selfReset.setupUrl }, 202);
