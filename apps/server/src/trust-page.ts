@@ -17,6 +17,7 @@ const STYLE = `${BOX_BUTTON_STYLE}${BOX_PAGE_DISCLOSURE_STYLE}
 section { margin-block: var(--wt-space-6); }
 li { margin-block: var(--wt-space-2); }
 .note { color: var(--wt-color-text-muted); }
+.download-help code { white-space: nowrap; }
 .accent, .warning-words { color: var(--wt-color-danger); }
 .warning-words { font-weight: var(--wt-font-weight-bold); }
 .qr svg { max-inline-size: min(100%, 224px); block-size: auto; }
@@ -141,7 +142,7 @@ function certificateSteps(
        ${previous ? "" : `<p>${labels.unavailable}</p>`}
        ${input.certificateName && input.fingerprint ? `<p>${labels.current}<br />${escapeHtml(input.certificateName)} <code>${escapeHtml(input.fingerprint)}</code></p>` : ""}
        <p><a class="box-button" href="${escapeHtml(input.caDownloadPath)}" download="${CA_FILENAME}">${words.download}</a></p>
-       <p class="note">${words.downloadHelp(CA_FILENAME)}</p></section>
+       <p class="note download-help">${words.downloadHelp(CA_FILENAME)}</p></section>
        ${installSection(device, devices, locale, previous)}`;
 }
 

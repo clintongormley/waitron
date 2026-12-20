@@ -92,6 +92,19 @@ async function withPage(
   }
 }
 
+it.each(["ca-ES", "ca-ES-valencia"] as const)(
+  "keeps the certificate filename on one line on a phone in %s",
+  (locale) =>
+    withPage(
+      { ...TOUCH, viewport: { width: 390, height: 844 } },
+      { ...base, locale },
+      async (page) => {
+        const file = page.getByText("waitron-ca.crt", { exact: true });
+        expect(await file.evaluate((node) => node.getClientRects().length)).toBe(1);
+      },
+    ),
+);
+
 it.each(["trust", "recovery"])(
   "opens and closes the %s guide by keyboard with scripts off",
   (surface) => {
