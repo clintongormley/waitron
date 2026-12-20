@@ -1,8 +1,6 @@
-import { baseStyles, fieldFeedbackStyles, ListRefusalActions, pageTitleStyles } from "@waitron/ui";
-import { imageReadFeedbackStyles } from "./image-read-feedback.js";
 import { css } from "lit";
 
-const libraryStyles = css`
+export const imageLibraryStyles = css`
   :host {
     display: block;
     position: relative;
@@ -545,12 +543,3 @@ const libraryStyles = css`
     overflow-wrap: anywhere;
   }
 `;
-
-export const imageLibraryStyles = [
-  baseStyles,
-  fieldFeedbackStyles,
-  ListRefusalActions.styles,
-  pageTitleStyles,
-  libraryStyles,
-  imageReadFeedbackStyles,
-];
