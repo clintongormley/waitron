@@ -1,3 +1,4 @@
+import { pickStaffText } from "../packages/shared/src/staff-catalogue.js";
 import { custodyStrings } from "../packages/fiscal-verifactu/src/custodian/strings.js";
 import {
   AEAT_CERTIFICATE_STRINGS,
@@ -3881,3 +3882,16 @@ it.each(["ca-ES", "ca-ES-valencia"] as const)(
     checkWords(source, words);
   },
 );
+
+it("uses the certificate page wording when replacement is refused in Valencian", () => {
+  const page = {
+    ...AEAT_CERTIFICATE_STRINGS["ca-ES"],
+    ...AEAT_CERTIFICATE_STRINGS["ca-ES-valencia"],
+  };
+  expect(
+    pickStaffText(AEAT_CERTIFICATE_CODE_MESSAGES["fiscal.certificate_not_used"], "ca-ES-valencia"),
+  ).toBe(page["aeat_certificate.not_filing"]);
+  expect(
+    pickStaffText(AEAT_CERTIFICATE_CODE_MESSAGES["fiscal.certificate_too_large"], "ca-ES-valencia"),
+  ).toBe(page["aeat_certificate.refused.too_large"]);
+});

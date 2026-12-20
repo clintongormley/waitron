@@ -358,38 +358,51 @@ const ca: typeof en = {
 };
 const valencia: typeof en = {
   ...ca,
-  originalWarning:
-    "Conserva un sol original on pugues escriure. Qualsevol altra còpia reflectix només un moment concret. L’eina no pot impedir que una còpia nova o modificada imprimisca un altre original.",
-  actualAttestation:
-    "He comprovat el full físic en una sessió neta, conserve el mateix original vigent, n’he registrat l’emissió i accepte els límits de la custòdia.",
   separate:
     "Utilitza l’eina guardada sense connexió a l’ordinador independent de la persona responsable de la custòdia.",
+  originalWarning:
+    "Conserva un sol original on pugues escriure. Qualsevol altra còpia reflectix només un moment concret. L’eina no pot impedir que una còpia nova o modificada imprimisca un altre original.",
   snapshotWarning:
     "Esta còpia pot estar desactualitzada. No pot substituir l’original vigent en paper.",
   secretWarning: "Qui tinga este full pot signar.",
+  printCare:
+    "Utilitza una impressora local fora del servidor. Comprova la cua i recull totes les pàgines. Repassa els fulls fallits o malmesos i destruïx de manera segura les restes amb informació secreta. Poden quedar còpies al sistema operatiu i a la impressora.",
+  separation:
+    "Conserva el fitxer protegit i el full secret fora del servidor i de les còpies de seguretat del local, separats de l’original públic. Restringix l’accés a qui custodia la clau de signatura.",
   exhaustion:
     "No reutilitzes cap entrada consumida, ni tan sols si l’intent ha fallat o s’ha abandonat. Quan s’esgoten les entrades, para’t i obtén un bloc reservat per separat.",
   handoverCare:
-    "Para les assignacions durant el traspàs. Designa qui et rellevarà i lliura-li este original, l’historial, el fitxer, l’accés a la contrasenya i el full secret. Torna a comprovar les dues vies de recuperació i el consum actual. Controla les còpies secretes de qui cedeix la custòdia, perquè no perd l’accés automàticament.",
+    "Para les assignacions durant el traspàs. Designa qui et rellevarà i lliura-li este original, l’historial, el fitxer, l’accés a la contrasenya i el full secret. Torna a comprovar les dues vies de recuperació i el consum actual. Controla les còpies secretes de qui cedix la custòdia, perquè no perd l’accés automàticament.",
   loss: "Para’t si es perd l’original mestre o totes les còpies de signatura, si no saps quin original és vigent o si hi ha una disputa sobre la custòdia. Conserva l’historial per resoldre l’incident externament. No crees cap altre original mestre ni suposes quins noms estan lliures.",
   existingQuestion: "Ja hi ha un original mestre vigent per a este àmbit?",
+  confirmation: "Repetix la contrasenya",
   saveFile: "Guarda la clau protegida",
+  secretPrint: "Imprimix el full secret de recuperació",
+  originalPrint: "Imprimix l’únic original públic",
   beginCheck: "Comprova el fitxer guardat",
   savedFile: "Fitxer guardat de la clau protegida",
   downloadRequest: "Guarda la sol·licitud pública de comprovació",
   receipt: "Guarda el comprovant de la comprovació",
   fileReceipt: "Comprovant del fitxer guardat",
+  actualAttestation:
+    "He comprovat el full físic en una sessió neta, conserve el mateix original vigent, n’he registrat l’emissió i accepte els límits de la custòdia.",
   consult:
     "He consultat l’original vigent, he comprovat els altres sistemes i l’historial i he reservat exactament estes files amb tinta.",
   consumed:
     "He marcat a l’original que esta assignació s’ha consumit per a este esdeveniment, origen, node i operador. Un error no l’allibera mai.",
   saveInput: "Guarda l’assignació pública",
   saveKey: "Guarda la clau pública",
+  snapshotPrint: "Imprimix una còpia",
   handover: "Para per fer el traspàs",
+  retainedCopies: "Còpies de qui cedix la custòdia conservades o comptabilitzades",
+  handoverAttestation:
+    "Qui assumix la custòdia té el mateix original, l’historial, el fitxer, l’accés a la contrasenya i el full secret, ha comprovat les dues vies de recuperació i ha consultat el consum actual.",
   stop: "Para les assignacions",
   saveIncident: "Guarda l’historial públic",
   paperLimit:
-    "Un comprovant registra una comprovació de l’eina. No demostra quin full físic has utilitzat, que només tu en tingues la custòdia ni que l’hages destruït. Tanca totes les sessions de l’eina, obre una sessió neta només per a la recuperació i transcriu el full imprès real.",
+    "Un comprovant registra una comprovació de l’eina. No demostra quin full físic has utilitzat, que només tu en tingues la custòdia ni que l’hages destruït. Tanca totes les sessions de l’eina, obri una sessió neta només per a la recuperació i transcriu el full imprès real.",
+  originalUnknown:
+    "S’ha emès l’original i se’n desconeix el resultat d’impressió. Comprova què ha passat amb el full abans de continuar. No s’imprimix automàticament un segon original.",
   existingCare:
     "Utilitza l’original vigent i el sistema de signatura de qui ja té la custòdia. No crees un kit de substitució. Per tornar a obrir un kit creat amb esta eina, carrega la sol·licitud pública de comprovació i el fitxer guardat.",
   bindings: "Esta configuració",
