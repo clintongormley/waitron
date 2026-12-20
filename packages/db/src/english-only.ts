@@ -57,6 +57,30 @@ export const KEEPS_NON_ENGLISH: Readonly<Record<string, Keep>> = {
     reason: VERIFACTU_NAMES,
     findings: 3,
   },
+  "packages/country-packs/src/registry.test.ts": {
+    reason: "regional names and language labels in their own languages",
+    findings: 13,
+  },
+  "packages/country-packs/src/starter-languages.test.ts": {
+    reason: "starter languages for a Galician province",
+    findings: 2,
+  },
+  "packages/db/src/configuration-transfer.test.ts": {
+    reason: "five-character table names containing a multibyte letter",
+    findings: 1,
+  },
+  "packages/db/src/table-short-names.test.ts": {
+    reason: "lowercase keys for accented table names",
+    findings: 3,
+  },
+  "packages/identity/src/fold.test.ts": {
+    reason: "case folding and canonical equivalence of accented names",
+    findings: 8,
+  },
+  "packages/identity/src/persons.accented-case.test.ts": {
+    reason: "accented names and email addresses in uniqueness checks",
+    findings: 14,
+  },
   "packages/media/src/dashboard/image-library.files.test.ts": {
     reason: "capitalising the accented initial of an uploaded filename",
     findings: 1,
@@ -72,6 +96,82 @@ export const KEEPS_NON_ENGLISH: Readonly<Record<string, Keep>> = {
   "packages/media/src/images.test.ts": {
     reason: "accent-insensitive image search and ordering",
     findings: 3,
+  },
+  "packages/menu/src/configuration-transfer.test.ts": {
+    reason: "size limits on multibyte configuration fields",
+    findings: 2,
+  },
+  "packages/menu/src/content-suggestion-collect.job.test.ts": {
+    reason: "suggestion job byte limits with multibyte content",
+    findings: 3,
+  },
+  "packages/menu/src/content-translation-pages.test.ts": {
+    reason: "accent-insensitive search across translation pages",
+    findings: 2,
+  },
+  "packages/menu/src/content-translation-save.test.ts": {
+    reason: "UTF-8 byte limits for saved translations and their batches",
+    findings: 5,
+  },
+  "packages/menu/src/content-translations.test.ts": {
+    reason: "multibyte translation length and whitespace boundaries",
+    findings: 3,
+  },
+  "packages/menu/src/menu-names.test.ts": {
+    reason: "accented menu name equivalence and distinct spellings",
+    findings: 7,
+  },
+  "packages/menu/src/name-uniqueness.test.ts": {
+    reason: "normalisation and accent distinctions in name keys",
+    findings: 4,
+  },
+  "packages/menu/src/optional-editor-maps.test.ts": {
+    reason: "multibyte text beyond the editor map limit",
+    findings: 1,
+  },
+  "packages/menu/src/optional-translations.test.ts": {
+    reason: "multibyte text beyond the optional translation limit",
+    findings: 1,
+  },
+  "packages/menu/src/product-editor.test.ts": {
+    reason: "multibyte text beyond the product editor limit",
+    findings: 1,
+  },
+  "packages/menu/src/product-name-key.db.test.ts": {
+    reason: "case folding of accented product names in storage",
+    findings: 3,
+  },
+  "packages/menu/src/provisioning.test.ts": {
+    reason: "Galician content selection by province name",
+    findings: 1,
+  },
+  "packages/menu/src/units.staff-identity.test.ts": {
+    reason: "multibyte staff names at and above the unit name limit",
+    findings: 3,
+  },
+  "packages/orders-sales/src/receipt-table.test.ts": {
+    reason: "accented items must occupy character widths on weighed and ten-column lines",
+    findings: 6,
+  },
+  "packages/orders-sales/test/full-invoice-fixture.ts": {
+    reason: "Spanish invoice text and QR fields pinned by server email and paper byte checks",
+    findings: 14,
+  },
+  "packages/payments-sumup/src/dashboard/sumup-connect-form.test.ts": {
+    reason: "Spanish wording for a key covering multiple merchants",
+    findings: 1,
+  },
+  "packages/printing/src/escpos.test.ts": {
+    reason: "accented glyphs in printer output at two paper widths",
+    findings: 4,
+  },
+  "packages/printing/src/raster-text.test.ts": {
+    reason: "accented glyphs in raster bands at two paper widths",
+    findings: 4,
+  },
+  "packages/printing/src/text.test.ts": {
+    reason: "printable accented letters, punctuation and combining marks",
+    findings: 4,
   },
   "packages/shared/src/capitalise.test.ts": {
     reason: "uppercasing Spanish language names with accented initials",
@@ -163,6 +263,10 @@ export const KEEPS_NON_ENGLISH: Readonly<Record<string, Keep>> = {
   },
   "packages/staffing/src/staff-roles.test.ts": {
     reason: "holder ordering with mixed case and accented names",
+    findings: 2,
+  },
+  "packages/store/src/search-function.test.ts": {
+    reason: "accent-insensitive database search in both directions",
     findings: 2,
   },
   "packages/ui-core/src/theme/names.test.ts": {
@@ -429,6 +533,10 @@ export const KEEPS_NON_ENGLISH: Readonly<Record<string, Keep>> = {
   },
   "packages/venue-service/src/routing-store.test.ts": { reason: ACCENTED_INPUTS, findings: 2 },
   "packages/venue-service/src/station-times.test.ts": { reason: ACCENTED_INPUTS, findings: 4 },
+  "packages/workforce/src/hours-ui/attendance-questions.test.ts": {
+    reason: "Spanish shift wording, including singular and plural hours in filled messages",
+    findings: 21,
+  },
 };
 
 /** There is deliberately no list of forgiven words: if a column's name needs one, rename the column. */

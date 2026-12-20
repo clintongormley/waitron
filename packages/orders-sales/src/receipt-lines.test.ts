@@ -130,8 +130,8 @@ describe("ticketLinesFrom", () => {
         lines: [
           {
             ...filed("1.000", "2.00"),
-            descriptions: { en: "Customer gin", es: "Ginebra cliente" },
-            variantDescriptions: { en: "Customer single", es: "Copa cliente" },
+            descriptions: { en: "Customer gin", es: "ES customer gin" },
+            variantDescriptions: { en: "Customer single", es: "ES customer single" },
             variantName: "Single",
           },
         ],
@@ -140,7 +140,7 @@ describe("ticketLinesFrom", () => {
     );
     expect(lines[0]!.descriptions).toEqual({
       en: "Customer gin (Customer single)",
-      es: "Ginebra cliente (Copa cliente)",
+      es: "ES customer gin (ES customer single)",
     });
   });
   it("keeps a weighted extra's filed thousandths for the amount printed beneath its dish", () => {

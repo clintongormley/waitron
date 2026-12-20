@@ -116,23 +116,23 @@ describe("menu operations", () => {
       const product = await createProduct(tx, {
         categoryId: null,
         name: "Coffee",
-        customerName: { en: "Coffee", es: "Café" },
-        description: { en: "Freshly roasted beans", es: "Granos recién tostados" },
+        customerName: { en: "Coffee", es: "ES coffee" },
+        description: { en: "Freshly roasted beans", es: "ES freshly roasted beans" },
         kitchenName: "BAR COFFEE",
         pricingUnit: "each",
         unitPrice: "2.00",
       });
       expect(product).toMatchObject({
         name: "Coffee",
-        customerName: { en: "Coffee", es: "Café" },
-        description: { en: "Freshly roasted beans", es: "Granos recién tostados" },
+        customerName: { en: "Coffee", es: "ES coffee" },
+        description: { en: "Freshly roasted beans", es: "ES freshly roasted beans" },
         kitchenName: "BAR COFFEE",
       });
       expect((await listProducts(tx, new Date()))[0]).toEqual(product);
       await updateProduct(tx, product.id, { description: null, kitchenName: null });
       expect((await listProducts(tx, new Date()))[0]).toMatchObject({
         name: "Coffee",
-        customerName: { en: "Coffee", es: "Café" },
+        customerName: { en: "Coffee", es: "ES coffee" },
         description: null,
         kitchenName: null,
       });
@@ -1249,8 +1249,8 @@ describe("menu operations", () => {
 
   it("setVenueDefaultMenu moves the default and leaves the old default an active menu", async () => {
     await asVenue(async (tx) => {
-      const house = await createMenu(tx, { name: "Casa" });
-      const day = await createMenu(tx, { name: "Día" });
+      const house = await createMenu(tx, { name: "House" });
+      const day = await createMenu(tx, { name: "Day" });
       await assignMenuToVenue(tx, house.id);
       await setVenueDefaultMenu(tx, day.id);
       expect(await readDefaultMenuId(tx)).toBe(day.id);
@@ -1262,7 +1262,7 @@ describe("menu operations", () => {
 
   it("setVenueDefaultMenu sets the default when the venue had none", async () => {
     await asVenue(async (tx) => {
-      const house = await createMenu(tx, { name: "Casa" });
+      const house = await createMenu(tx, { name: "House" });
       await setVenueDefaultMenu(tx, house.id);
       expect(await readDefaultMenuId(tx)).toBe(house.id);
     });
@@ -1283,7 +1283,7 @@ describe("menu operations", () => {
 
   it("menuExists is true for an existing menu and false for an absent id", async () => {
     await asVenue(async (tx) => {
-      const cat = await createMenu(tx, { name: "Casa" });
+      const cat = await createMenu(tx, { name: "House" });
       expect(await menuExists(tx, cat.id)).toBe(true);
       expect(await menuExists(tx, "00000000-0000-0000-0000-000000000000")).toBe(false);
     });

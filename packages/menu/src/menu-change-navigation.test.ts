@@ -504,7 +504,7 @@ function options(): Extract<FrozenOfferedModifier, { kind: "options" }> {
       {
         id: "yes",
         name: "Staff yes",
-        customerName: { en: "Guest yes", es: "Sí" },
+        customerName: { en: "Guest yes", es: "ES yes" },
         kitchenName: "YES",
       },
       { id: "no", name: "Staff no", customerName: { en: "Guest no" }, kitchenName: "NO" },

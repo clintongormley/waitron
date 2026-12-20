@@ -53,7 +53,7 @@ describe("purchase-invoice operations", () => {
           issuedOn: "2026-08-03",
           receivedOn: "2026-08-05",
           total: d("284.00"),
-          note: "café y leche",
+          note: "milky coffee",
         },
         lines: [
           { rate: d("21.00"), base: d("200.00"), tax: d("42.00") },
@@ -66,7 +66,7 @@ describe("purchase-invoice operations", () => {
     expect(created.supplierName).toBe("Proveedor SL");
     expect(created.regime).toBe("general"); // default
     expect(created.deductibleProportion).toBe("100.00"); // default
-    expect(created.note).toBe("café y leche");
+    expect(created.note).toBe("milky coffee");
     expect(created.lines).toHaveLength(2);
     // Lines come back in a stable order (rate asc): the 10% capital-goods line first, then the 21%.
     expect(created.lines.map((l) => l.rate)).toEqual(["10.00", "21.00"]);

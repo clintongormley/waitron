@@ -31,7 +31,7 @@ const wellDone = {
 };
 const cooked = {
   name: "Cooked",
-  customerName: { en: "How would you like it cooked?", es: "¿Qué punto?" },
+  customerName: { en: "How would you like it cooked?", es: "ES doneness" },
   kitchenName: "Cook",
   defaultLabelId: mediumRareId,
   active: true,
@@ -168,7 +168,7 @@ describe("option list authoring contract", () => {
   it("keeps label order and all three names, and defaults active and available to true", () => {
     const parsed = parseOptionListInput({
       name: "Cooked",
-      customerName: { en: "How would you like it cooked?", es: "¿Qué punto?" },
+      customerName: { en: "How would you like it cooked?", es: "ES doneness" },
       kitchenName: "Cook",
       defaultLabelId: mediumRareId,
       labels: [
@@ -183,7 +183,7 @@ describe("option list authoring contract", () => {
     });
     expect(parsed).toEqual({
       name: "Cooked",
-      customerName: { en: "How would you like it cooked?", es: "¿Qué punto?" },
+      customerName: { en: "How would you like it cooked?", es: "ES doneness" },
       kitchenName: "Cook",
       defaultLabelId: mediumRareId,
       active: true,

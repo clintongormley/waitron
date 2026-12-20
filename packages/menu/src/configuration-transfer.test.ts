@@ -143,9 +143,9 @@ describe("validateMenuConfiguration: product names", () => {
     expect(() =>
       validateMenuConfiguration({
         products: [
-          { id: "p1", name: "Café Solo", active: 1, parent_id: null },
-          { id: "p2", name: "Café", active: 1, parent_id: null },
-          { id: "v1", name: " café solo ", active: 1, parent_id: "p2" },
+          { id: "p1", name: "Black Coffee", active: 1, parent_id: null },
+          { id: "p2", name: "Coffee", active: 1, parent_id: null },
+          { id: "v1", name: " black coffee ", active: 1, parent_id: "p2" },
         ],
       }),
     ).not.toThrow();
@@ -163,12 +163,12 @@ describe("validateMenuConfiguration: product names", () => {
     expect(() =>
       validateMenuConfiguration({
         products: [
-          { id: "p1", name: "Café", parent_id: null },
-          { id: "v1", name: "Café Solo", parent_id: "p1" },
-          { id: "v2", name: "café solo", active: 1, parent_id: "p1" },
+          { id: "p1", name: "Coffee", parent_id: null },
+          { id: "v1", name: "Black Coffee", parent_id: "p1" },
+          { id: "v2", name: "black coffee", active: 1, parent_id: "p1" },
         ],
       }),
-    ).toThrowError(refusal("product.name_taken", "café solo"));
+    ).toThrowError(refusal("product.name_taken", "black coffee"));
   });
 
   it.each([true, false, "1", "0", null, 2])(

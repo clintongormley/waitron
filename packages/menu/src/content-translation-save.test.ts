@@ -229,7 +229,7 @@ describe("atomic multilingual cell saves", () => {
       await tx.insert(kitchenCourses).values({
         id: "first",
         name: "STAFF First",
-        customerNames: { es: "Primero", fr: "First course in French" },
+        customerNames: { es: "First course in Spanish", fr: "First course in French" },
         heldUntilFired: true,
         warnMinutes: 23,
       });
@@ -255,7 +255,11 @@ describe("atomic multilingual cell saves", () => {
       name: "STAFF First",
       heldUntilFired: true,
       warnMinutes: 23,
-      customerNames: { es: "Primero", fr: "First course in French", en: "New text" },
+      customerNames: {
+        es: "First course in Spanish",
+        fr: "First course in French",
+        en: "New text",
+      },
     });
     const [menu] = await suite.db.select().from(sections).where(eq(sections.id, root));
     expect(menu?.names).toEqual({ es: "Lunch in Spanish", en: "New text" });

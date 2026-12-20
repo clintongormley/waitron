@@ -635,13 +635,13 @@ describe("atomic content translations", () => {
           .from(sections)
           .where(eq(sections.id, ids.menu));
         expect(root!.names).toEqual({ es: "Spanish menu" });
-        await app((tx) => updateSection(tx, ids.section, { names: { es: "Español" } }, "es"));
+        await app((tx) => updateSection(tx, ids.section, { names: { es: "Spanish" } }, "es"));
         await app((tx) =>
           setIncludeFolder(
             tx,
             ids.menu,
             ids.included_menu,
-            { showAsFolder: false, overrides: { names: { es: "Español" } } },
+            { showAsFolder: false, overrides: { names: { es: "Spanish" } } },
             "es",
           ),
         );

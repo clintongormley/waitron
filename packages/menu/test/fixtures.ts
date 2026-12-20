@@ -95,7 +95,7 @@ export async function seedLegacySellingUnits(db: Database): Promise<void> {
       staffName: "Seeded portion",
       staffAbbreviation: "su",
       seedKey: "each",
-      name: { en: "each", fr: "unité" },
+      name: { en: "each", fr: "unit" },
       abbreviation: { en: "ea", fr: "u" },
       precision: 0,
       hardwareUnit: null,

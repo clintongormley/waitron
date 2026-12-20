@@ -118,7 +118,7 @@ const steadyClock: TrustedClock = fixedClock(() => ({
 /** The ordinary sale, settled immediately, so "the corrective is unsettled" is not vacuous. */
 function saleInput(overrides: Partial<RecordSaleInput> = {}): RecordSaleInput {
   return {
-    operationDescription: "Venta en establecimiento",
+    operationDescription: "On-site sale",
     origin: deviceOrigin(deviceId),
     nodeId,
     seriesId,
@@ -161,7 +161,7 @@ function correctionInput(
   overrides: Partial<RecordCorrectionInput> = {},
 ): RecordCorrectionInput {
   return {
-    operationDescription: "Venta en establecimiento",
+    operationDescription: "On-site sale",
     origin: deviceOrigin(deviceId),
     nodeId,
     seriesId: rectSeriesId,
@@ -691,8 +691,8 @@ describe("recordCorrection — a whole-invoice credit copies the invoice's own V
     );
     const { saleId: originalId } = await sell(backend, {
       seriesId: brandSeriesId(fullSeries!.id),
-      counterparty: { taxId: "12345678Z", legalName: "Ana García", countryCode: "ES" },
-      recipientAddress: "Calle Mayor 2, 28013 Madrid, España",
+      counterparty: { taxId: "12345678Z", legalName: "Anna Green", countryCode: "ES" },
+      recipientAddress: "2 Main Street, 28013 Madrid, Spain",
       total: "0.55",
       lines: [mosto],
       vatBreakdown: [{ rate: decimal("21.00"), base: decimal("0.45"), tax: decimal("0.10") }],
@@ -1718,7 +1718,7 @@ it("records all 2,001 correction lines and their parent links", async () => {
 });
 
 describe("recordCorrection — a full invoice's corrective, asked for with fullInvoice", () => {
-  const SPANISH: Counterparty = { taxId: "12345678Z", legalName: "Ana García", countryCode: "ES" };
+  const SPANISH: Counterparty = { taxId: "12345678Z", legalName: "Anna Green", countryCode: "ES" };
   const FOREIGN: Counterparty = {
     taxId: "Ab-09 /xy",
     legalName: "Jean Martin",
@@ -1988,7 +1988,7 @@ describe("recordCorrection — a full invoice's corrective, asked for with fullI
   );
 
   describe("after a correction of the customer's details", () => {
-    const CORRECTED: Counterparty = { ...SPANISH, legalName: "Ana García López" };
+    const CORRECTED: Counterparty = { ...SPANISH, legalName: "Anna Green Smith" };
     const CORRECTED_ADDRESS = "4 Main Street, 28013 Madrid, Spain";
 
     /** The F1, then a correction of its customer's name and address; both ids. */
@@ -1997,7 +1997,7 @@ describe("recordCorrection — a full invoice's corrective, asked for with fullI
       const { saleId: fixId } = await withTransaction(suite.db, (tx) =>
         recordCustomerCorrection(tx, backend, {
           origin: deviceOrigin(deviceId),
-          operationDescription: "Venta en establecimiento",
+          operationDescription: "On-site sale",
           nodeId,
           seriesId: fullRectSeriesId,
           correctsSaleId: originalId,
@@ -2025,7 +2025,7 @@ describe("recordCorrection — a full invoice's corrective, asked for with fullI
 
     const asCorrected = {
       counterpartyTaxId: "12345678Z",
-      counterpartyLegalName: "Ana García López",
+      counterpartyLegalName: "Anna Green Smith",
       counterpartyCountryCode: "ES",
       counterpartyAddress: CORRECTED_ADDRESS,
     };
@@ -2357,7 +2357,7 @@ describe("recordCorrection — a full invoice's corrective, asked for with fullI
     const { saleId: replacementId } = await withTransaction(suite.db, (tx) =>
       recordReplacement(tx, backend, {
         origin: deviceOrigin(deviceId),
-        operationDescription: "Venta en establecimiento",
+        operationDescription: "On-site sale",
         nodeId,
         seriesId: fullRectSeriesId,
         correctsSaleId: originalId,
@@ -2510,7 +2510,7 @@ describe("recordCorrection — a refund of the receipt before its replacement st
     const { saleId: replacementId } = await withTransaction(suite.db, (tx) =>
       recordReplacement(tx, backend, {
         origin: deviceOrigin(deviceId),
-        operationDescription: "Venta en establecimiento",
+        operationDescription: "On-site sale",
         nodeId,
         seriesId: rectSeriesId,
         correctsSaleId: saleId,
@@ -2813,7 +2813,7 @@ describe("recordCorrection — a restatement, chosen when the receipt stays abov
     const { saleId: replacementId } = await withTransaction(suite.db, (tx) =>
       recordReplacement(tx, backend, {
         origin: deviceOrigin(deviceId),
-        operationDescription: "Venta en establecimiento",
+        operationDescription: "On-site sale",
         nodeId,
         seriesId: rectSeriesId,
         correctsSaleId: receiptId,
@@ -3038,7 +3038,7 @@ describe("recordCorrection — a restatement, chosen when the receipt stays abov
     const { saleId: replacementId } = await withTransaction(suite.db, (tx) =>
       recordReplacement(tx, backend, {
         origin: deviceOrigin(deviceId),
-        operationDescription: "Venta en establecimiento",
+        operationDescription: "On-site sale",
         nodeId,
         seriesId: rectSeriesId,
         correctsSaleId: receiptId,

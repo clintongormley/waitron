@@ -34,7 +34,7 @@ const suite = useVenueDb({
 const policy = { recipientNameMaxLength: 120 };
 const recipient = {
   taxId: "B12345674",
-  legalName: "Cliente SL",
+  legalName: "Customer Ltd",
   address: "2 Main Street, 28013 Madrid, Madrid",
   countryCode: "ES",
 };
@@ -345,7 +345,7 @@ describe("stored bill invoice selection", () => {
         recipient,
         sale: {
           seriesId: order.fullSeriesId,
-          counterparty: { taxId: "B12345674", legalName: "Cliente SL", countryCode: "ES" },
+          counterparty: { taxId: "B12345674", legalName: "Customer Ltd", countryCode: "ES" },
           recipientAddress: "2 Main Street, 28013 Madrid, Madrid",
         },
       });

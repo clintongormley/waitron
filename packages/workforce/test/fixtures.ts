@@ -25,11 +25,6 @@ import { seedVenue } from "@waitron/db/testing/seed.js";
 
 registerModulePermissions(WORKFORCE_PERMISSIONS);
 
-/**
- * A `WorkTimeRuleset` at what a default `convenio_config` row resolves to
- * (packages/workforce-es/src/convenio.ts). A suite overrides the one limit it exercises, so the
- * guardrail thresholds are the test's, never the engine's.
- */
 export function makeRuleset(overrides: Partial<WorkTimeRuleset> = {}): WorkTimeRuleset {
   return {
     workingDaysPerWeek: 5,

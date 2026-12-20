@@ -59,7 +59,7 @@ async function fixture(): Promise<Fixture> {
     const lunch = (
       await createMenu(tx, {
         name: "Lunch",
-        names: { en: "Lunch menu", es: "Menú del día" },
+        names: { en: "Lunch menu", es: "Daily menu" },
         color: "orange",
       })
     ).id;

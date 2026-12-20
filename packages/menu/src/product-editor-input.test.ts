@@ -8,7 +8,7 @@ const extrasListId = "cccccccc-cccc-4ccc-8ccc-cccccccccccc";
 const optionsListId = "dddddddd-dddd-4ddd-8ddd-dddddddddddd";
 const input: ProductEditorInput = {
   name: "Coffee",
-  customerName: { en: "Coffee", es: "Café" },
+  customerName: { en: "Coffee", es: "ES coffee" },
   // Not the column default, so a parser that dropped the field and let storage default it fails.
   ordering: "staff_only",
   description: null,

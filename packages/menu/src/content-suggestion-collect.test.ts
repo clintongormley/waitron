@@ -82,7 +82,7 @@ async function inVenue<T>(
     const menu = await createMenu(tx, {
       name: "STAFF Lunch",
       names: Object.fromEntries(
-        config.languages.map((language) => [language, `CLIENT-${language.toUpperCase()} Dinar`]),
+        config.languages.map((language) => [language, `CLIENT-${language.toUpperCase()} Lunch`]),
       ),
     });
     return body(tx, { menuId: menu.id, rootId: await rootOf(tx, menu.id) });
@@ -198,13 +198,13 @@ describe("suggestion refs", () => {
 describe("what counts as still there", () => {
   it("lists the live items with no customer-facing name at all, in the dialog's order, and nothing else", async () => {
     await inVenue(THREE, async (tx, lunch) => {
-      const pa = await product(tx, "Pa", null);
-      const oli = await product(tx, "Oli", {});
-      const vi = await product(tx, "Vi", { ca: "CLIENT-CA Vi" });
-      const copa = await variant(tx, vi, "Copa", null);
-      const punt = await optionList(tx, "Punt", null);
-      const poc = await optionLabel(tx, punt, "Poc", {});
-      const sauces = await extraList(tx, "Salses", null);
+      const breadId = await product(tx, "Bread", null);
+      const oilId = await product(tx, "Oil", {});
+      const wineId = await product(tx, "Wine", { ca: "CLIENT-CA Wine" });
+      const glassId = await variant(tx, wineId, "Glass", null);
+      const donenessId = await optionList(tx, "Doneness", null);
+      const rareId = await optionLabel(tx, donenessId, "Rare", {});
+      const sauces = await extraList(tx, "Sauces", null);
       await tx.insert(units).values({
         staffName: "Staff unit",
         staffAbbreviation: "su",
@@ -215,32 +215,32 @@ describe("what counts as still there", () => {
       const bar = await createMenu(tx, { name: "STAFF Bar", names: { ca: "CLIENT-CA Bar" } });
       const barRoot = await rootOf(tx, bar.id);
       await tx.update(sections).set({ names: {} }).where(eq(sections.id, barRoot));
-      const plats = await section(tx, lunch.menuId, "Plats", {});
-      const coca = await product(tx, "Coca", null);
-      await deactivateProduct(tx, coca);
-      const vermut = await product(tx, "Vermut", { ca: "CLIENT-CA Vermut" });
-      await variant(tx, vermut, "Vermut gran", null);
-      await tx.update(products).set({ active: false }).where(eq(products.id, vermut));
-      const spice = await optionList(tx, "Picant", { ca: "CLIENT-CA Picant" });
-      await optionLabel(tx, spice, "Molt", null);
+      const dishes = await section(tx, lunch.menuId, "Dishes", {});
+      const flatbread = await product(tx, "Flatbread", null);
+      await deactivateProduct(tx, flatbread);
+      const vermouth = await product(tx, "Vermouth", { ca: "CLIENT-CA Vermouth" });
+      await variant(tx, vermouth, "Large vermouth", null);
+      await tx.update(products).set({ active: false }).where(eq(products.id, vermouth));
+      const spice = await optionList(tx, "Spicy", { ca: "CLIENT-CA Spicy" });
+      await optionLabel(tx, spice, "Very", null);
       await tx.update(optionLists).set({ active: false }).where(eq(optionLists.id, spice));
       const terrace = await createMenu(tx, {
-        name: "STAFF Terrassa",
-        names: { ca: "CLIENT-CA Terrassa" },
+        name: "STAFF Terrace",
+        names: { ca: "CLIENT-CA Terrace" },
       });
-      await section(tx, terrace.id, "Postres", {});
+      await section(tx, terrace.id, "Desserts", {});
       await deactivateMenu(tx, terrace.id);
 
       expect((await listAbsentTranslationRefs(tx)).map(suggestionRef)).toEqual(
         sortRefs([
-          `product:${pa}`,
-          `product:${oli}`,
-          `variant:${copa}`,
-          `option_list:${punt}`,
-          `option_label:${poc}`,
+          `product:${breadId}`,
+          `product:${oilId}`,
+          `variant:${glassId}`,
+          `option_list:${donenessId}`,
+          `option_label:${rareId}`,
           `extra_list:${sauces}`,
           `menu:${barRoot}`,
-          `section:${plats}`,
+          `section:${dishes}`,
         ]),
       );
     });
@@ -248,15 +248,15 @@ describe("what counts as still there", () => {
 
   it("treats only a present, eligible item whose own row and owner are active as live", async () => {
     await inVenue(THREE, async (tx, lunch) => {
-      const pa = await product(tx, "Pa", null);
-      const coca = await product(tx, "Coca", null);
-      await deactivateProduct(tx, coca);
-      const vermut = await product(tx, "Vermut", null);
-      const gran = await variant(tx, vermut, "Vermut gran", null);
-      await tx.update(products).set({ active: false }).where(eq(products.id, vermut));
+      const breadId = await product(tx, "Bread", null);
+      const flatbread = await product(tx, "Flatbread", null);
+      await deactivateProduct(tx, flatbread);
+      const vermouth = await product(tx, "Vermouth", null);
+      const largeId = await variant(tx, vermouth, "Large vermouth", null);
+      await tx.update(products).set({ active: false }).where(eq(products.id, vermouth));
       const drinks = await createMenu(tx, {
         name: "STAFF Drinks",
-        names: { ca: "CLIENT-CA Begudes" },
+        names: { ca: "CLIENT-CA Drinks" },
       });
       const include = await addMember(tx, lunch.rootId, {
         kind: "section",
@@ -264,11 +264,11 @@ describe("what counts as still there", () => {
       });
       await deactivateMenu(tx, drinks.id);
       const refs: TranslationRef[] = [
-        { kind: "product", id: pa },
+        { kind: "product", id: breadId },
         { kind: "product", id: "no-such-product" },
-        { kind: "product", id: gran },
-        { kind: "product", id: coca },
-        { kind: "variant", id: gran },
+        { kind: "product", id: largeId },
+        { kind: "product", id: flatbread },
+        { kind: "variant", id: largeId },
         { kind: "included_menu", id: include.id },
       ];
       const { targets } = await resolveTranslationTargets(tx, "ca", refs, context);
@@ -312,35 +312,35 @@ describe("the gaps a run starts from", () => {
 
   it("holds every live item blank in at least one enabled language, with the languages it is blank in", async () => {
     await inVenue(THREE, async (tx, lunch) => {
-      const noEn = await product(tx, "Pa", { ca: "CLIENT-CA Pa", es: "CLIENT-ES Pan" });
-      const noDefault = await product(tx, "Oli", {
-        es: "CLIENT-ES Aceite",
+      const noEn = await product(tx, "Bread", { ca: "CLIENT-CA Bread", es: "CLIENT-ES Bread" });
+      const noDefault = await product(tx, "Oil", {
+        es: "CLIENT-ES Oil",
         en: "CLIENT-EN Oil",
       });
-      const spaces = await product(tx, "Sal", {
-        ca: "CLIENT-CA Sal",
+      const spaces = await product(tx, "Salt", {
+        ca: "CLIENT-CA Salt",
         es: "  ",
         en: "CLIENT-EN Salt",
       });
-      const honey = await product(tx, "Mel", {
-        ca: "CLIENT-CA Mel",
+      const honey = await product(tx, "Honey", {
+        ca: "CLIENT-CA Honey",
         es: "\t",
         en: "CLIENT-EN Honey",
       });
-      await product(tx, "Vi", {
-        ca: "CLIENT-CA Vi",
-        es: "CLIENT-ES Vino",
+      await product(tx, "Wine", {
+        ca: "CLIENT-CA Wine",
+        es: "CLIENT-ES Wine",
         en: "CLIENT-EN Wine",
       });
-      const nameless = await product(tx, "Coca", null);
-      const empty = await product(tx, "Formatge", {});
-      const gone = await product(tx, "Vermut", null);
+      const nameless = await product(tx, "Flatbread", null);
+      const empty = await product(tx, "Cheese", {});
+      const gone = await product(tx, "Vermouth", null);
       await deactivateProduct(tx, gone);
-      const glass = await variant(tx, noEn, "Pa gran", { en: "CLIENT-EN Big bread" });
-      const doneness = await optionList(tx, "Punt", null);
-      const rare = await optionLabel(tx, doneness, "Poc", { ca: "CLIENT-CA Poc" });
-      const sauces = await extraList(tx, "Salses", null);
-      const sides = await extraList(tx, "Guarnició", { ca: "CLIENT-CA Guarnició" });
+      const glass = await variant(tx, noEn, "Large bread", { en: "CLIENT-EN Big bread" });
+      const doneness = await optionList(tx, "Doneness", null);
+      const rare = await optionLabel(tx, doneness, "Rare", { ca: "CLIENT-CA Rare" });
+      const sauces = await extraList(tx, "Sauces", null);
+      const sides = await extraList(tx, "Side dishes", { ca: "CLIENT-CA Side dishes" });
       const [portion] = await tx
         .insert(units)
         .values({
@@ -353,7 +353,7 @@ describe("the gaps a run starts from", () => {
         .returning({ id: units.id });
       const drinks = await createMenu(tx, {
         name: "STAFF Drinks",
-        names: { ca: "CLIENT-CA Begudes", es: "CLIENT-ES Bebidas" },
+        names: { ca: "CLIENT-CA Drinks", es: "CLIENT-ES Drinks" },
       });
       const drinksRoot = await rootOf(tx, drinks.id);
       const include = await addMember(tx, lunch.rootId, { kind: "section", sectionId: drinksRoot });
@@ -363,11 +363,11 @@ describe("the gaps a run starts from", () => {
         include.id,
         {
           showAsFolder: false,
-          overrides: { names: { ca: "CLIENT-CA Begudes de la casa" }, color: null, image: null },
+          overrides: { names: { ca: "CLIENT-CA House drinks" }, color: null, image: null },
         },
         "ca",
       );
-      const mains = await section(tx, lunch.menuId, "Plats", {});
+      const mains = await section(tx, lunch.menuId, "Dishes", {});
 
       expect(await missingByRef(tx)).toEqual({
         [`product:${noEn}`]: ["en"],
@@ -404,19 +404,19 @@ describe("the gaps a run starts from", () => {
 
   it("treats tabs and newlines as missing text when collecting suggestions", async () => {
     await inVenue(THREE, async (tx) => {
-      const pa = await product(tx, "Pa", { ca: "CLIENT-CA Pa", es: "\t" });
-      const oli = await product(tx, "Oli", { ca: "\n", es: "CLIENT-ES Aceite" });
+      const breadId = await product(tx, "Bread", { ca: "CLIENT-CA Bread", es: "\t" });
+      const oilId = await product(tx, "Oil", { ca: "\n", es: "CLIENT-ES Oil" });
       expect(await missingByRef(tx)).toEqual({
-        [`product:${pa}`]: ["es", "en"],
-        [`product:${oli}`]: ["ca", "en"],
+        [`product:${breadId}`]: ["es", "en"],
+        [`product:${oilId}`]: ["ca", "en"],
       });
       const items = await collectSuggestionItems(tx, context, new Set());
       expect(items.map(({ ref, existing, missing }) => ({ ref, existing, missing }))).toEqual(
         inListOrder([
-          { ref: `product:${pa}`, existing: { ca: "CLIENT-CA Pa" }, missing: ["es", "en"] },
+          { ref: `product:${breadId}`, existing: { ca: "CLIENT-CA Bread" }, missing: ["es", "en"] },
           {
-            ref: `product:${oli}`,
-            existing: { es: "CLIENT-ES Aceite" },
+            ref: `product:${oilId}`,
+            existing: { es: "CLIENT-ES Oil" },
             missing: ["ca", "en"],
           },
         ]),
@@ -426,16 +426,22 @@ describe("the gaps a run starts from", () => {
 
   it("collects from, prunes against and builds a job from the gaps it is handed, leaving them as they were", async () => {
     await inVenue(THREE, async (tx) => {
-      const pa = await product(tx, "Pa", { ca: "CLIENT-CA Pa" });
-      const oli = await product(tx, "Oli", { ca: "CLIENT-CA Oli" });
+      const breadId = await product(tx, "Bread", { ca: "CLIENT-CA Bread" });
+      const oilId = await product(tx, "Oil", { ca: "CLIENT-CA Oil" });
       const gaps = await readSuggestionGaps(tx, context);
       await tx
         .update(products)
-        .set({ customerName: { ca: "CLIENT-CA Oli", es: "CLIENT-ES Aceite", en: "CLIENT-EN Oil" } })
-        .where(eq(products.id, oli));
+        .set({ customerName: { ca: "CLIENT-CA Oil", es: "CLIENT-ES Oil", en: "CLIENT-EN Oil" } })
+        .where(eq(products.id, oilId));
       await tx.insert(contentSuggestions).values([
-        { kind: "product", itemId: pa, language: "es", text: "CLIENT-ES Pan", expected: "{}" },
-        { kind: "product", itemId: oli, language: "es", text: "CLIENT-ES Oli", expected: "{}" },
+        {
+          kind: "product",
+          itemId: breadId,
+          language: "es",
+          text: "CLIENT-ES Bread",
+          expected: "{}",
+        },
+        { kind: "product", itemId: oilId, language: "es", text: "CLIENT-ES Oil", expected: "{}" },
       ]);
 
       await pruneSuggestions(tx, context, gaps);
@@ -443,14 +449,14 @@ describe("the gaps a run starts from", () => {
       const items = await collectSuggestionItems(tx, context, new Set(), gaps);
       expect(items.map(({ ref, missing }) => ({ ref, missing }))).toEqual(
         inListOrder([
-          { ref: `product:${pa}`, missing: ["en"] },
-          { ref: `product:${oli}`, missing: ["en"] },
+          { ref: `product:${breadId}`, missing: ["en"] },
+          { ref: `product:${oilId}`, missing: ["en"] },
         ]),
       );
       const draft = await buildSuggestionJob(tx, context, new Set(), gaps);
       expect(missingSent(draft!.sent)).toEqual({
-        [`product:${pa}`]: ["en"],
-        [`product:${oli}`]: ["en"],
+        [`product:${breadId}`]: ["en"],
+        [`product:${oilId}`]: ["en"],
       });
       for (const gap of gaps.values()) expect([...gap.missing]).toEqual(["es", "en"]);
 
@@ -459,16 +465,16 @@ describe("the gaps a run starts from", () => {
         (await tx.select({ itemId: contentSuggestions.itemId }).from(contentSuggestions)).map(
           (row) => row.itemId,
         ),
-      ).toEqual([pa]);
+      ).toEqual([breadId]);
     });
   });
 
   it("holds a one-language venue's names with no text at all, and its names blank in that language", async () => {
     await inVenue(ONE, async (tx) => {
-      const nameless = await product(tx, "Coca", null);
-      const empty = await product(tx, "Formatge", {});
-      const blank = await product(tx, "Pa", { ca: " ", es: "CLIENT-ES Pan" });
-      await product(tx, "Vi", { ca: "CLIENT-CA Vi" });
+      const nameless = await product(tx, "Flatbread", null);
+      const empty = await product(tx, "Cheese", {});
+      const blank = await product(tx, "Bread", { ca: " ", es: "CLIENT-ES Bread" });
+      await product(tx, "Wine", { ca: "CLIENT-CA Wine" });
       expect(await missingByRef(tx)).toEqual({
         [`product:${nameless}`]: ["ca"],
         [`product:${empty}`]: ["ca"],
@@ -482,17 +488,20 @@ describe("collecting what is missing", () => {
   it("collects every missing name across the nine kinds with its family, its category and its staff name", async () => {
     await inVenue(THREE, async (tx, lunch) => {
       const beers = await createCategory(tx, { name: "TAP BEERS" });
-      const cana = await product(tx, "Caña", { ca: "CLIENT-CA Canya" }, beers.id);
-      const pinta = await variant(tx, cana, "Pinta", { en: "CLIENT-EN Pint" });
-      const punto = await optionList(tx, "Punto", { ca: "CLIENT-CA Punt", es: "CLIENT-ES Punto" });
-      const poco = await optionLabel(tx, punto, "Poco", { ca: "CLIENT-CA Poc" });
-      const sides = await extraList(tx, "Guarnición", { ca: "CLIENT-CA Guarnició" });
+      const draftBeer = await product(tx, "Draft", { ca: "CLIENT-CA Draft beer" }, beers.id);
+      const pint = await variant(tx, draftBeer, "Pint", { en: "CLIENT-EN Pint" });
+      const donenessId = await optionList(tx, "Doneness", {
+        ca: "CLIENT-CA Doneness",
+        es: "CLIENT-ES Doneness",
+      });
+      const rareId = await optionLabel(tx, donenessId, "Rare", { ca: "CLIENT-CA Rare" });
+      const sides = await extraList(tx, "Sides", { ca: "CLIENT-CA Side dishes" });
       const drinks = await createMenu(tx, {
         name: "STAFF Drinks",
-        names: { ca: "CLIENT-CA Begudes", es: "CLIENT-ES Bebidas" },
+        names: { ca: "CLIENT-CA Drinks", es: "CLIENT-ES Drinks" },
       });
       const drinksRoot = await rootOf(tx, drinks.id);
-      const plats = await section(tx, lunch.menuId, "Plats", { ca: "CLIENT-CA Plats" });
+      const dishes = await section(tx, lunch.menuId, "Dishes", { ca: "CLIENT-CA Dishes" });
       const include = await addMember(tx, lunch.rootId, { kind: "section", sectionId: drinksRoot });
       await setIncludeFolder(
         tx,
@@ -501,7 +510,7 @@ describe("collecting what is missing", () => {
         {
           showAsFolder: false,
           overrides: {
-            names: { ca: "CLIENT-CA Begudes de la casa" },
+            names: { ca: "CLIENT-CA House drinks" },
             color: "teal",
             image: null,
           },
@@ -521,39 +530,39 @@ describe("collecting what is missing", () => {
 
       expect(await collectSuggestionItems(tx, context, new Set())).toEqual([
         {
-          ref: `product:${cana}`,
+          ref: `product:${draftBeer}`,
           kind: "product",
-          family: `product:${cana}`,
+          family: `product:${draftBeer}`,
           category: "TAP BEERS",
-          staffName: "STAFF Caña",
-          existing: { ca: "CLIENT-CA Canya" },
+          staffName: "STAFF Draft",
+          existing: { ca: "CLIENT-CA Draft beer" },
           missing: ["es", "en"],
         },
         {
-          ref: `variant:${pinta}`,
+          ref: `variant:${pint}`,
           kind: "variant",
-          family: `product:${cana}`,
+          family: `product:${draftBeer}`,
           category: "TAP BEERS",
-          staffName: "STAFF Pinta",
+          staffName: "STAFF Pint",
           existing: { en: "CLIENT-EN Pint" },
           missing: ["ca", "es"],
         },
         {
-          ref: `option_list:${punto}`,
+          ref: `option_list:${donenessId}`,
           kind: "option_list",
-          family: `option_list:${punto}`,
+          family: `option_list:${donenessId}`,
           category: null,
-          staffName: "STAFF Punto",
-          existing: { ca: "CLIENT-CA Punt", es: "CLIENT-ES Punto" },
+          staffName: "STAFF Doneness",
+          existing: { ca: "CLIENT-CA Doneness", es: "CLIENT-ES Doneness" },
           missing: ["en"],
         },
         {
-          ref: `option_label:${poco}`,
+          ref: `option_label:${rareId}`,
           kind: "option_label",
-          family: `option_list:${punto}`,
+          family: `option_list:${donenessId}`,
           category: null,
-          staffName: "STAFF Poco",
-          existing: { ca: "CLIENT-CA Poc" },
+          staffName: "STAFF Rare",
+          existing: { ca: "CLIENT-CA Rare" },
           missing: ["es", "en"],
         },
         {
@@ -561,8 +570,8 @@ describe("collecting what is missing", () => {
           kind: "extra_list",
           family: `extra_list:${sides}`,
           category: null,
-          staffName: "STAFF Guarnición",
-          existing: { ca: "CLIENT-CA Guarnició" },
+          staffName: "STAFF Sides",
+          existing: { ca: "CLIENT-CA Side dishes" },
           missing: ["es", "en"],
         },
         {
@@ -571,16 +580,16 @@ describe("collecting what is missing", () => {
           family: `menu:${drinksRoot}`,
           category: null,
           staffName: "STAFF Drinks",
-          existing: { ca: "CLIENT-CA Begudes", es: "CLIENT-ES Bebidas" },
+          existing: { ca: "CLIENT-CA Drinks", es: "CLIENT-ES Drinks" },
           missing: ["en"],
         },
         {
-          ref: `section:${plats}`,
+          ref: `section:${dishes}`,
           kind: "section",
           family: `menu:${lunch.rootId}`,
           category: null,
-          staffName: "STAFF Plats",
-          existing: { ca: "CLIENT-CA Plats" },
+          staffName: "STAFF Dishes",
+          existing: { ca: "CLIENT-CA Dishes" },
           missing: ["es", "en"],
         },
         {
@@ -589,7 +598,7 @@ describe("collecting what is missing", () => {
           family: `included_menu:${include.id}`,
           category: null,
           staffName: "STAFF Drinks",
-          existing: { ca: "CLIENT-CA Begudes de la casa", es: "CLIENT-ES Bebidas" },
+          existing: { ca: "CLIENT-CA House drinks", es: "CLIENT-ES Drinks" },
           missing: ["en"],
         },
         {
@@ -607,14 +616,14 @@ describe("collecting what is missing", () => {
 
   it("asks for every enabled language, the default included, for a name with no customer-facing text", async () => {
     await inVenue(THREE, async (tx) => {
-      const pa = await product(tx, "Pa", null);
+      const breadId = await product(tx, "Bread", null);
       expect(await collectSuggestionItems(tx, context, new Set())).toEqual([
         {
-          ref: `product:${pa}`,
+          ref: `product:${breadId}`,
           kind: "product",
-          family: `product:${pa}`,
+          family: `product:${breadId}`,
           category: null,
-          staffName: "STAFF Pa",
+          staffName: "STAFF Bread",
           existing: {},
           missing: ["ca", "es", "en"],
         },
@@ -624,17 +633,17 @@ describe("collecting what is missing", () => {
 
   it("a one-language venue gets its empty names in that language", async () => {
     await inVenue(ONE, async (tx, lunch) => {
-      const blank = await product(tx, "Pa", null);
-      const empty = await product(tx, "Oli", {});
-      const named = await product(tx, "Vi", { ca: "CLIENT-CA Vi" });
-      const glass = await variant(tx, named, "Copa", null);
-      const doneness = await optionList(tx, "Punt", null);
-      const rare = await optionLabel(tx, doneness, "Poc", {});
-      const sauces = await extraList(tx, "Salses", null);
+      const blank = await product(tx, "Bread", null);
+      const empty = await product(tx, "Oil", {});
+      const named = await product(tx, "Wine", { ca: "CLIENT-CA Wine" });
+      const glass = await variant(tx, named, "Glass", null);
+      const doneness = await optionList(tx, "Doneness", null);
+      const rare = await optionLabel(tx, doneness, "Rare", {});
+      const sauces = await extraList(tx, "Sauces", null);
       const bar = await createMenu(tx, { name: "STAFF Bar", names: { ca: "CLIENT-CA Bar" } });
       const barRoot = await rootOf(tx, bar.id);
       await tx.update(sections).set({ names: {} }).where(eq(sections.id, barRoot));
-      const mains = await section(tx, lunch.menuId, "Plats", {});
+      const mains = await section(tx, lunch.menuId, "Dishes", {});
       const expected = (
         kind: SuggestionItem["kind"],
         id: string,
@@ -651,14 +660,14 @@ describe("collecting what is missing", () => {
       });
       expect(await collectSuggestionItems(tx, context, new Set())).toEqual(
         inListOrder([
-          expected("product", blank, `product:${blank}`, "STAFF Pa"),
-          expected("product", empty, `product:${empty}`, "STAFF Oli"),
-          expected("variant", glass, `product:${named}`, "STAFF Copa"),
-          expected("option_list", doneness, `option_list:${doneness}`, "STAFF Punt"),
-          expected("option_label", rare, `option_list:${doneness}`, "STAFF Poc"),
-          expected("extra_list", sauces, `extra_list:${sauces}`, "STAFF Salses"),
+          expected("product", blank, `product:${blank}`, "STAFF Bread"),
+          expected("product", empty, `product:${empty}`, "STAFF Oil"),
+          expected("variant", glass, `product:${named}`, "STAFF Glass"),
+          expected("option_list", doneness, `option_list:${doneness}`, "STAFF Doneness"),
+          expected("option_label", rare, `option_list:${doneness}`, "STAFF Rare"),
+          expected("extra_list", sauces, `extra_list:${sauces}`, "STAFF Sauces"),
           expected("menu", barRoot, `menu:${barRoot}`, "STAFF Bar"),
-          expected("section", mains, `menu:${lunch.rootId}`, "STAFF Plats"),
+          expected("section", mains, `menu:${lunch.rootId}`, "STAFF Dishes"),
         ]),
       );
     });
@@ -666,10 +675,10 @@ describe("collecting what is missing", () => {
 
   it("a name blank in every language is asked for in every language", async () => {
     await inVenue(THREE, async (tx) => {
-      const pa = await product(tx, "Pa", { ca: " ", es: "" });
+      const breadId = await product(tx, "Bread", { ca: " ", es: "" });
       const [item] = await collectSuggestionItems(tx, context, new Set());
       expect(item).toMatchObject({
-        ref: `product:${pa}`,
+        ref: `product:${breadId}`,
         existing: {},
         missing: ["ca", "es", "en"],
       });
@@ -678,9 +687,9 @@ describe("collecting what is missing", () => {
 
   it("collects absent and partly named extras lists with each missing language", async () => {
     await inVenue(THREE, async (tx) => {
-      const sauces = await extraList(tx, "Salses", null);
-      const desserts = await extraList(tx, "Postres", {});
-      const sides = await extraList(tx, "Guarnició", { ca: "CLIENT-CA Guarnició" });
+      const sauces = await extraList(tx, "Sauces", null);
+      const desserts = await extraList(tx, "Desserts", {});
+      const sides = await extraList(tx, "Side dishes", { ca: "CLIENT-CA Side dishes" });
       expect(
         (await collectSuggestionItems(tx, context, new Set())).map(({ ref, missing }) => ({
           ref,
@@ -698,11 +707,11 @@ describe("collecting what is missing", () => {
 
   it("never asks for a language the item already has, and sends only enabled languages as existing", async () => {
     await inVenue(THREE, async (tx) => {
-      const pa = await product(tx, "Pa", { ca: "CLIENT-CA Pa", fr: "CLIENT-FR Pain" });
+      const breadId = await product(tx, "Bread", { ca: "CLIENT-CA Bread", fr: "CLIENT-FR Bread" });
       expect(await collectSuggestionItems(tx, context, new Set())).toEqual([
         expect.objectContaining({
-          ref: `product:${pa}`,
-          existing: { ca: "CLIENT-CA Pa" },
+          ref: `product:${breadId}`,
+          existing: { ca: "CLIENT-CA Bread" },
           missing: ["es", "en"],
         }),
       ]);
@@ -711,27 +720,33 @@ describe("collecting what is missing", () => {
 
   it("leaves out a language with a waiting suggestion and an item with a waiting placeholder, and reads the gaps before either", async () => {
     await inVenue(THREE, async (tx) => {
-      const half = await product(tx, "Pa", { ca: "CLIENT-CA Pa" });
-      const placeholder = await product(tx, "Oli", { ca: "CLIENT-CA Oli" });
-      const fixed = await product(tx, "Vi", { ca: "CLIENT-CA Vi" });
-      const covered = await product(tx, "Sal", { ca: "CLIENT-CA Sal" });
-      const complete = await product(tx, "Mel", {
-        ca: "CLIENT-CA Mel",
-        es: "CLIENT-ES Miel",
+      const half = await product(tx, "Bread", { ca: "CLIENT-CA Bread" });
+      const placeholder = await product(tx, "Oil", { ca: "CLIENT-CA Oil" });
+      const fixed = await product(tx, "Wine", { ca: "CLIENT-CA Wine" });
+      const covered = await product(tx, "Salt", { ca: "CLIENT-CA Salt" });
+      const complete = await product(tx, "Honey", {
+        ca: "CLIENT-CA Honey",
+        es: "CLIENT-ES Honey",
         en: "CLIENT-EN Honey",
       });
       await tx.insert(contentSuggestions).values([
-        { kind: "product", itemId: half, language: "es", text: "CLIENT-ES Pan", expected: "{}" },
+        { kind: "product", itemId: half, language: "es", text: "CLIENT-ES Bread", expected: "{}" },
         { kind: "product", itemId: placeholder, language: null, placeholder: true },
         {
           kind: "product",
           itemId: fixed,
           language: null,
           fixField: "internal",
-          fixWrong: "Vi",
-          fixRight: "Vino",
+          fixWrong: "Wine",
+          fixRight: "Red wine",
         },
-        { kind: "product", itemId: covered, language: "es", text: "CLIENT-ES Sal", expected: "{}" },
+        {
+          kind: "product",
+          itemId: covered,
+          language: "es",
+          text: "CLIENT-ES Salt",
+          expected: "{}",
+        },
         {
           kind: "product",
           itemId: covered,
@@ -743,7 +758,7 @@ describe("collecting what is missing", () => {
           kind: "product",
           itemId: complete,
           language: "es",
-          text: "CLIENT-ES Miel nueva",
+          text: "CLIENT-ES New honey",
           expected: "{}",
         },
       ]);
@@ -765,22 +780,22 @@ describe("collecting what is missing", () => {
 
   it("sends no blank name as existing when a waiting suggestion covers its language", async () => {
     await inVenue(THREE, async (tx) => {
-      const pa = await product(tx, "Pa", { ca: "CLIENT-CA Pa" });
+      const breadId = await product(tx, "Bread", { ca: "CLIENT-CA Bread" });
       await tx
         .update(products)
-        .set({ customerName: { ca: "CLIENT-CA Pa", es: "   " } })
-        .where(eq(products.id, pa));
+        .set({ customerName: { ca: "CLIENT-CA Bread", es: "   " } })
+        .where(eq(products.id, breadId));
       await tx.insert(contentSuggestions).values({
         kind: "product",
-        itemId: pa,
+        itemId: breadId,
         language: "es",
-        text: "CLIENT-ES Pan",
+        text: "CLIENT-ES Bread",
         expected: "{}",
       });
       expect(await collectSuggestionItems(tx, context, new Set())).toEqual([
         expect.objectContaining({
-          ref: `product:${pa}`,
-          existing: { ca: "CLIENT-CA Pa" },
+          ref: `product:${breadId}`,
+          existing: { ca: "CLIENT-CA Bread" },
           missing: ["en"],
         }),
       ]);
@@ -808,10 +823,10 @@ describe("collecting what is missing", () => {
 
   it("leaves out every excluded ref", async () => {
     await inVenue(THREE, async (tx) => {
-      const pa = await product(tx, "Pa", null);
-      const oli = await product(tx, "Oli", null);
-      const items = await collectSuggestionItems(tx, context, new Set([`product:${pa}`]));
-      expect(items.map((item) => item.ref)).toEqual([`product:${oli}`]);
+      const breadId = await product(tx, "Bread", null);
+      const oilId = await product(tx, "Oil", null);
+      const items = await collectSuggestionItems(tx, context, new Set([`product:${breadId}`]));
+      expect(items.map((item) => item.ref)).toEqual([`product:${oilId}`]);
     });
   });
 
@@ -822,12 +837,12 @@ describe("collecting what is missing", () => {
     "leaves out a deleted product and every variant of a deleted product in %s",
     async (_, config) => {
       await inVenue(config, async (tx) => {
-        const live = await product(tx, "Pa", null);
-        const gone = await product(tx, "Coca", null);
-        await variant(tx, gone, "Coca petita", null);
+        const live = await product(tx, "Bread", null);
+        const gone = await product(tx, "Flatbread", null);
+        await variant(tx, gone, "Small flatbread", null);
         await deactivateProduct(tx, gone);
-        const closed = await product(tx, "Vermut", { ca: "CLIENT-CA Vermut" });
-        await variant(tx, closed, "Vermut gran", null);
+        const closed = await product(tx, "Vermouth", { ca: "CLIENT-CA Vermouth" });
+        await variant(tx, closed, "Large vermouth", null);
         // The variant row stays active: only its product's flag says the family is gone.
         await tx.update(products).set({ active: false }).where(eq(products.id, closed));
         expect(
@@ -839,29 +854,29 @@ describe("collecting what is missing", () => {
 
   it("leaves out an item Cloud would refuse, and a name or a category it would refuse, without refusing the rest", async () => {
     await inVenue(THREE, async (tx) => {
-      const blankStaff = await product(tx, "Blank", { ca: "CLIENT-CA Blanc" });
+      const blankStaff = await product(tx, "Blank", { ca: "CLIENT-CA White" });
       await rename(tx, blankStaff, "\t");
-      const longStaff = await product(tx, "Long", { ca: "CLIENT-CA Llarg" });
+      const longStaff = await product(tx, "Long", { ca: "CLIENT-CA Long" });
       await rename(tx, longStaff, "S".repeat(TEXT_LIMIT + 1));
-      const edge = await product(tx, "Edge", { ca: "CLIENT-CA Vora" });
+      const edge = await product(tx, "Edge", { ca: "CLIENT-CA Edge" });
       await rename(tx, edge, "S".repeat(TEXT_LIMIT));
-      const longName = await product(tx, "Pa", {
+      const longName = await product(tx, "Bread", {
         ca: "C".repeat(TEXT_LIMIT + 1),
-        es: "CLIENT-ES Pan",
+        es: "CLIENT-ES Bread",
       });
       const blankCategory = await createCategory(tx, { name: "Blank" });
       await tx.update(categories).set({ name: "   " }).where(eq(categories.id, blankCategory.id));
-      const unnamed = await product(tx, "Oli", { ca: "CLIENT-CA Oli" }, blankCategory.id);
-      const unnamedVariant = await variant(tx, unnamed, "Oli petit", {
-        ca: "CLIENT-CA Oli petit",
+      const unnamed = await product(tx, "Oil", { ca: "CLIENT-CA Oil" }, blankCategory.id);
+      const unnamedVariant = await variant(tx, unnamed, "Small oil", {
+        ca: "CLIENT-CA Small oil",
       });
       const longCategory = await createCategory(tx, { name: "Long" });
       await tx
         .update(categories)
         .set({ name: "C".repeat(TEXT_LIMIT + 1) })
         .where(eq(categories.id, longCategory.id));
-      const shut = await product(tx, "Vi", { ca: "CLIENT-CA Vi" }, longCategory.id);
-      await variant(tx, shut, "Vi negre", { ca: "CLIENT-CA Vi negre" });
+      const shut = await product(tx, "Wine", { ca: "CLIENT-CA Wine" }, longCategory.id);
+      await variant(tx, shut, "Red wine", { ca: "CLIENT-CA Red wine" });
 
       const items = await collectSuggestionItems(tx, context, new Set());
       expect(items.map((item) => item.ref)).toEqual(
@@ -875,7 +890,7 @@ describe("collecting what is missing", () => {
       const byRef = new Map(items.map((item) => [item.ref, item]));
       expect(byRef.get(`product:${edge}`)!.staffName).toBe("S".repeat(TEXT_LIMIT));
       expect(byRef.get(`product:${longName}`)).toMatchObject({ missing: ["en"] });
-      expect(byRef.get(`product:${longName}`)!.existing).toEqual({ es: "CLIENT-ES Pan" });
+      expect(byRef.get(`product:${longName}`)!.existing).toEqual({ es: "CLIENT-ES Bread" });
       expect(byRef.get(`product:${unnamed}`)!.category).toBeNull();
       expect(byRef.get(`variant:${unnamedVariant}`)!.category).toBeNull();
     });

@@ -666,9 +666,10 @@ also qualifies the historical operation-description references in this section.
   Other helpers and screen expectations remain.
   For media, shared, staffing, UI and UI core, keep the language and accent cases listed in
   `KEEPS_NON_ENGLISH`. The UI combobox has its own cleanup.
-  Continue package by package from `scripts/english-only-still-to-clean.ts`; keep accent-sensitive
-  combobox searches and filename samples, deliberate multilingual metadata and printing’s accented
-  glyph cases. Preserve text lengths when translating remaining printing samples. Low priority.
+  Keep the language, search and multibyte cases in `KEEPS_NON_ENGLISH`, including Spanish
+  screen wording and invoice samples used by the server’s paper and email checks. Preserve
+  accented glyphs and column widths when changing receipt samples.
+  Continue package by package from `scripts/english-only-still-to-clean.ts`. Low priority.
   [Detail](architecture.md#a913s-fix-items-general-code-english-only)
   BillVenue's receipt printer, card readers and cash till use English display names.
   Local device-equipment and office-printer route fixtures use English printer and reader names;

@@ -37,8 +37,8 @@ describe("saleLineRows", () => {
   it("stores the unit price before any discount in cents", () => {
     const line: RecordSaleLine = {
       lineNo: 1,
-      name: "Jamón",
-      descriptions: { "es-ES": "Jamón" },
+      name: "Ham",
+      descriptions: { "es-ES": "Ham" },
       quantity: "0.123",
       unitPrice: "17.63",
       vatRate: "10.00",
@@ -87,7 +87,7 @@ describe("saleLineRows", () => {
     const [row] = saleLineRows("sale-1", [
       {
         lineNo: 1,
-        name: "Jamón",
+        name: "Ham",
         descriptions: { en: "Ham" },
         quantity: "0.150",
         priceQuantity: "0.050",
@@ -159,8 +159,8 @@ describe("saleLineRows", () => {
     const lines: RecordSaleLine[] = [
       {
         lineNo: 1,
-        name: "Jamón",
-        descriptions: { "es-ES": "Jamón" },
+        name: "Ham",
+        descriptions: { "es-ES": "Ham" },
         quantity: "1.5",
         unitPrice: "20.00",
         vatRate: "21.00",
@@ -168,8 +168,8 @@ describe("saleLineRows", () => {
       },
       {
         lineNo: 2,
-        name: "Azafrán",
-        descriptions: { "es-ES": "Azafrán" },
+        name: "Saffron",
+        descriptions: { "es-ES": "Saffron" },
         quantity: "0.005",
         unitPrice: "2000.00",
         vatRate: "10.50",
@@ -310,7 +310,7 @@ describe("saleLineRows", () => {
 
   it("writes a line's set-menu role, and none on a line without one", () => {
     const base = {
-      descriptions: { "es-ES": "Menú" },
+      descriptions: { "es-ES": "Menu" },
       quantity: "1",
       unitPrice: "12.73",
       vatRate: "10.00",
@@ -328,7 +328,7 @@ describe("saleLineRows", () => {
 
   it("writes a line's set-menu part in cents, and none on a line without one", () => {
     const base = {
-      descriptions: { "es-ES": "Menú" },
+      descriptions: { "es-ES": "Menu" },
       quantity: "1",
       unitPrice: "3.25",
       vatRate: "10.00",

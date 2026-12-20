@@ -39,7 +39,7 @@ const suite = useVenueDb({ migrations: [CORE_MIGRATIONS] });
 beforeEach(() => seedVenueSettings(suite.db));
 const THREE: ContentLanguages = { defaultLanguage: "ca", languages: ["ca", "es", "en"] };
 const context = { fallbackLanguage: "ca", required: [] };
-const LUNCH_NAMES = { ca: "CLIENT-CA Dinar", es: "CLIENT-ES Dinar", en: "CLIENT-EN Dinar" };
+const LUNCH_NAMES = { ca: "CLIENT-CA Lunch", es: "CLIENT-ES Lunch", en: "CLIENT-EN Lunch" };
 
 interface Lunch {
   menuId: string;
@@ -228,7 +228,7 @@ describe("the house style", () => {
         customerName: { ca: `CLIENT-CA B-${index}` },
         categoryId: b.id,
       }));
-      const list = await optionList(tx, "Punt", { ca: "CLIENT-CA Punt" });
+      const list = await optionList(tx, "Doneness", { ca: "CLIENT-CA Doneness" });
       for (let index = 0; index < 5; index += 1)
         await optionLabel(tx, list, `Label ${index}`, { ca: `CLIENT-CA Label ${index}` });
 
@@ -265,9 +265,9 @@ describe("the house style", () => {
   it("fills the limit from one group alone", async () => {
     await inVenue(async (tx) => {
       const ids = [
-        await product(tx, "Pa", { fr: "CLIENT-FR Pain" }),
-        await product(tx, "Vi", { fr: "CLIENT-FR Vin" }),
-        await product(tx, "Sal", { fr: "CLIENT-FR Sel" }),
+        await product(tx, "Bread", { fr: "CLIENT-FR Bread" }),
+        await product(tx, "Wine", { fr: "CLIENT-FR Wine" }),
+        await product(tx, "Salt", { fr: "CLIENT-FR Salt" }),
       ];
       const [first, second] = (await tx.select().from(products))
         .filter((row) => ids.includes(row.id))
@@ -304,8 +304,8 @@ describe("the house style", () => {
   it("leaves out a Home section, as the translations dialog does", async () => {
     await inVenue(async (tx, lunch) => {
       await createMenu(tx, {
-        name: "STAFF Terrassa",
-        names: { ca: "CLIENT-CA Terrassa" },
+        name: "STAFF Terrace",
+        names: { ca: "CLIENT-CA Terrace" },
       });
       const [bare] = await tx
         .insert(menus)
@@ -317,51 +317,51 @@ describe("the house style", () => {
         .where(eq(sections.id, lunch.rootId));
       expect(
         (await readHouseStyle(tx, THREE.languages)).map((example) => example.staffName),
-      ).toEqual(["STAFF Terrassa"]);
+      ).toEqual(["STAFF Terrace"]);
     });
   });
 
   it("takes a live menu's section with a saved name", async () => {
     await inVenue(async (tx, lunch) => {
-      await section(tx, lunch.menuId, "Postres", { ca: "CLIENT-CA Postres" });
+      await section(tx, lunch.menuId, "Desserts", { ca: "CLIENT-CA Desserts" });
       expect(await readHouseStyle(tx, THREE.languages)).toContainEqual({
         kind: "section",
-        staffName: "STAFF Postres",
-        names: { ca: "CLIENT-CA Postres" },
+        staffName: "STAFF Desserts",
+        names: { ca: "CLIENT-CA Desserts" },
       });
     });
   });
 
   it("leaves out a name Cloud would refuse, a language the venue does not use, and anything gone", async () => {
     await inVenue(async (tx) => {
-      const blankStaff = await product(tx, "Blank", { ca: "CLIENT-CA Blanc" });
+      const blankStaff = await product(tx, "Blank", { ca: "CLIENT-CA White" });
       await rename(tx, blankStaff, "\t");
-      const longStaff = await product(tx, "Long", { ca: "CLIENT-CA Llarg" });
+      const longStaff = await product(tx, "Long", { ca: "CLIENT-CA Long" });
       await rename(tx, longStaff, "S".repeat(TEXT_LIMIT + 1));
-      await product(tx, "Pa", {
+      await product(tx, "Bread", {
         ca: "C".repeat(TEXT_LIMIT + 1),
-        es: "CLIENT-ES Pan",
-        fr: "CLIENT-FR Pain",
+        es: "CLIENT-ES Bread",
+        fr: "CLIENT-FR Bread",
       });
-      await product(tx, "Oli", { ca: "  " });
-      await product(tx, "Sal", null);
-      const coca = await product(tx, "Coca", { ca: "CLIENT-CA Coca" });
-      await deactivateProduct(tx, coca);
-      const vermut = await product(tx, "Vermut", { ca: "CLIENT-CA Vermut" });
-      await variant(tx, vermut, "Vermut gran", { ca: "CLIENT-CA Vermut gran" });
-      await tx.update(products).set({ active: false }).where(eq(products.id, vermut));
-      const vi = await product(tx, "Vi", { ca: "CLIENT-CA Vi" });
-      await variant(tx, vi, "Copa", { ca: "CLIENT-CA Copa" });
-      const spice = await optionList(tx, "Picant", { ca: "CLIENT-CA Picant" });
-      await optionLabel(tx, spice, "Molt", { ca: "CLIENT-CA Molt" });
+      await product(tx, "Oil", { ca: "  " });
+      await product(tx, "Salt", null);
+      const flatbread = await product(tx, "Flatbread", { ca: "CLIENT-CA Flatbread" });
+      await deactivateProduct(tx, flatbread);
+      const vermouth = await product(tx, "Vermouth", { ca: "CLIENT-CA Vermouth" });
+      await variant(tx, vermouth, "Large vermouth", { ca: "CLIENT-CA Large vermouth" });
+      await tx.update(products).set({ active: false }).where(eq(products.id, vermouth));
+      const wineId = await product(tx, "Wine", { ca: "CLIENT-CA Wine" });
+      await variant(tx, wineId, "Glass", { ca: "CLIENT-CA Glass" });
+      const spice = await optionList(tx, "Spicy", { ca: "CLIENT-CA Spicy" });
+      await optionLabel(tx, spice, "Very", { ca: "CLIENT-CA Very" });
       await tx.update(optionLists).set({ active: false }).where(eq(optionLists.id, spice));
       const terrace = await createMenu(tx, {
-        name: "STAFF Terrassa",
-        names: { ca: "CLIENT-CA Terrassa" },
+        name: "STAFF Terrace",
+        names: { ca: "CLIENT-CA Terrace" },
       });
-      await section(tx, terrace.id, "Postres", { ca: "CLIENT-CA Postres" });
+      await section(tx, terrace.id, "Desserts", { ca: "CLIENT-CA Desserts" });
       await deactivateMenu(tx, terrace.id);
-      await extraList(tx, "Salses", { ca: "CLIENT-CA Salses" });
+      await extraList(tx, "Sauces", { ca: "CLIENT-CA Sauces" });
       await tx.insert(units).values({
         staffName: "Staff unit",
         staffAbbreviation: "su",
@@ -375,11 +375,11 @@ describe("the house style", () => {
       expect([...(await readHouseStyle(tx, THREE.languages))].sort(byName)).toEqual(
         (
           [
-            { kind: "variant", staffName: "STAFF Copa", names: { ca: "CLIENT-CA Copa" } },
+            { kind: "variant", staffName: "STAFF Glass", names: { ca: "CLIENT-CA Glass" } },
             { kind: "menu", staffName: "STAFF Lunch", names: LUNCH_NAMES },
-            { kind: "product", staffName: "STAFF Pa", names: { es: "CLIENT-ES Pan" } },
-            { kind: "extra_list", staffName: "STAFF Salses", names: { ca: "CLIENT-CA Salses" } },
-            { kind: "product", staffName: "STAFF Vi", names: { ca: "CLIENT-CA Vi" } },
+            { kind: "product", staffName: "STAFF Bread", names: { es: "CLIENT-ES Bread" } },
+            { kind: "extra_list", staffName: "STAFF Sauces", names: { ca: "CLIENT-CA Sauces" } },
+            { kind: "product", staffName: "STAFF Wine", names: { ca: "CLIENT-CA Wine" } },
           ] as HouseStyleExample[]
         ).sort(byName),
       );
@@ -390,7 +390,7 @@ describe("the house style", () => {
 describe("the job body", () => {
   it("carries the venue's country and languages, and the keys the contract names and no others", async () => {
     await inVenue(async (tx) => {
-      const pa = await product(tx, "Pa", { ca: "CLIENT-CA Pa" });
+      const breadId = await product(tx, "Bread", { ca: "CLIENT-CA Bread" });
       const draft = await buildSuggestionJob(tx, context, new Set());
       const job = parsed(draft);
       expect(Object.keys(job)).toEqual(["version", "country", "languages", "items", "houseStyle"]);
@@ -401,12 +401,12 @@ describe("the job body", () => {
       });
       expect(job.items).toEqual([
         {
-          ref: `product:${pa}`,
+          ref: `product:${breadId}`,
           kind: "product",
-          family: `product:${pa}`,
+          family: `product:${breadId}`,
           category: null,
-          staffName: "STAFF Pa",
-          existing: { ca: "CLIENT-CA Pa" },
+          staffName: "STAFF Bread",
+          existing: { ca: "CLIENT-CA Bread" },
           missing: ["es", "en"],
         },
       ]);
@@ -421,10 +421,10 @@ describe("the job body", () => {
       ]);
       expect(job.houseStyle).toEqual([
         { kind: "menu", staffName: "STAFF Lunch", names: LUNCH_NAMES },
-        { kind: "product", staffName: "STAFF Pa", names: { ca: "CLIENT-CA Pa" } },
+        { kind: "product", staffName: "STAFF Bread", names: { ca: "CLIENT-CA Bread" } },
       ]);
       expect(draft).toMatchObject({
-        sent: { [`product:${pa}`]: { missing: ["es", "en"] } },
+        sent: { [`product:${breadId}`]: { missing: ["es", "en"] } },
         included: 1,
         heads: 0,
         remaining: 0,
@@ -483,53 +483,53 @@ describe("the job body", () => {
   it("sends a complete family head as context, once, with nothing missing, before its first member", async () => {
     await inVenue(async (tx, lunch) => {
       const beers = await createCategory(tx, { name: "TAP BEERS" });
-      const cana = await product(tx, "Caña", all("Caña"), beers.id);
-      const pinta = await variant(tx, cana, "Pinta", {
-        ca: "CLIENT-CA Pinta",
+      const draftBeer = await product(tx, "Draft", all("Draft"), beers.id);
+      const pint = await variant(tx, draftBeer, "Pint", {
+        ca: "CLIENT-CA Pint",
         en: "CLIENT-EN Pint",
       });
-      const quinto = await variant(tx, cana, "Quinto", {
-        ca: "CLIENT-CA Quint",
-        en: "CLIENT-EN Fifth",
+      const bottle = await variant(tx, draftBeer, "Bottle", {
+        ca: "CLIENT-CA Bottle",
+        en: "CLIENT-EN Bottle",
       });
-      const punto = await optionList(tx, "Punto", all("Punto"));
-      const poco = await optionLabel(tx, punto, "Poco", {
-        ca: "CLIENT-CA Poc",
-        es: "CLIENT-ES Poco",
+      const donenessId = await optionList(tx, "Doneness", all("Doneness"));
+      const rareId = await optionLabel(tx, donenessId, "Rare", {
+        ca: "CLIENT-CA Rare",
+        es: "CLIENT-ES Rare",
       });
-      const plats = await section(tx, lunch.menuId, "Plats", {
-        ca: "CLIENT-CA Plats",
+      const dishes = await section(tx, lunch.menuId, "Dishes", {
+        ca: "CLIENT-CA Dishes",
         en: "CLIENT-EN Mains",
       });
 
       const draft = await buildSuggestionJob(tx, context, new Set());
       const items = parsed(draft).items;
-      const [first, second] = [`variant:${pinta}`, `variant:${quinto}`].sort();
+      const [first, second] = [`variant:${pint}`, `variant:${bottle}`].sort();
       expect(items.map((item) => item.ref)).toEqual([
-        `product:${cana}`,
+        `product:${draftBeer}`,
         first,
         second,
-        `option_list:${punto}`,
-        `option_label:${poco}`,
+        `option_list:${donenessId}`,
+        `option_label:${rareId}`,
         `menu:${lunch.rootId}`,
-        `section:${plats}`,
+        `section:${dishes}`,
       ]);
       expect(items[0]).toEqual({
-        ref: `product:${cana}`,
+        ref: `product:${draftBeer}`,
         kind: "product",
-        family: `product:${cana}`,
+        family: `product:${draftBeer}`,
         category: "TAP BEERS",
-        staffName: "STAFF Caña",
-        existing: all("Caña"),
+        staffName: "STAFF Draft",
+        existing: all("Draft"),
         missing: [],
       });
       expect(items[3]).toEqual({
-        ref: `option_list:${punto}`,
+        ref: `option_list:${donenessId}`,
         kind: "option_list",
-        family: `option_list:${punto}`,
+        family: `option_list:${donenessId}`,
         category: null,
-        staffName: "STAFF Punto",
-        existing: all("Punto"),
+        staffName: "STAFF Doneness",
+        existing: all("Doneness"),
         missing: [],
       });
       expect(items[5]).toEqual({
@@ -542,10 +542,10 @@ describe("the job body", () => {
         missing: [],
       });
       expect(missingSent(draft!.sent)).toEqual({
-        [`variant:${pinta}`]: ["es"],
-        [`variant:${quinto}`]: ["es"],
-        [`option_label:${poco}`]: ["en"],
-        [`section:${plats}`]: ["es"],
+        [`variant:${pint}`]: ["es"],
+        [`variant:${bottle}`]: ["es"],
+        [`option_label:${rareId}`]: ["en"],
+        [`section:${dishes}`]: ["es"],
       });
       expect(draft).toMatchObject({ included: 7, heads: 3, remaining: 0 });
       expect(Object.keys(draft!.sent)).toHaveLength(draft!.included - draft!.heads);
@@ -554,43 +554,43 @@ describe("the job body", () => {
 
   it("sends an excluded head again as context, and a head with its own gaps once, as an item", async () => {
     await inVenue(async (tx) => {
-      const cana = await product(tx, "Caña", {
-        ca: "CLIENT-CA Canya",
-        en: "CLIENT-EN Half pint",
+      const draftBeer = await product(tx, "Draft", {
+        ca: "CLIENT-CA Draft beer",
+        en: "CLIENT-EN Draft beer",
       });
-      const pinta = await variant(tx, cana, "Pinta", {
-        ca: "CLIENT-CA Pinta",
+      const pint = await variant(tx, draftBeer, "Pint", {
+        ca: "CLIENT-CA Pint",
         en: "CLIENT-EN Pint",
       });
 
-      const later = await buildSuggestionJob(tx, context, new Set([`product:${cana}`]));
+      const later = await buildSuggestionJob(tx, context, new Set([`product:${draftBeer}`]));
       expect(parsed(later).items).toEqual([
         {
-          ref: `product:${cana}`,
+          ref: `product:${draftBeer}`,
           kind: "product",
-          family: `product:${cana}`,
+          family: `product:${draftBeer}`,
           category: null,
-          staffName: "STAFF Caña",
-          existing: { ca: "CLIENT-CA Canya", en: "CLIENT-EN Half pint" },
+          staffName: "STAFF Draft",
+          existing: { ca: "CLIENT-CA Draft beer", en: "CLIENT-EN Draft beer" },
           missing: [],
         },
         {
-          ref: `variant:${pinta}`,
+          ref: `variant:${pint}`,
           kind: "variant",
-          family: `product:${cana}`,
+          family: `product:${draftBeer}`,
           category: null,
-          staffName: "STAFF Pinta",
-          existing: { ca: "CLIENT-CA Pinta", en: "CLIENT-EN Pint" },
+          staffName: "STAFF Pint",
+          existing: { ca: "CLIENT-CA Pint", en: "CLIENT-EN Pint" },
           missing: ["es"],
         },
       ]);
-      expect(missingSent(later!.sent)).toEqual({ [`variant:${pinta}`]: ["es"] });
+      expect(missingSent(later!.sent)).toEqual({ [`variant:${pint}`]: ["es"] });
       expect(later).toMatchObject({ included: 2, heads: 1, remaining: 0 });
 
       const first = await buildSuggestionJob(tx, context, new Set());
       expect(parsed(first).items.map(({ ref, missing }) => ({ ref, missing }))).toEqual([
-        { ref: `product:${cana}`, missing: ["es"] },
-        { ref: `variant:${pinta}`, missing: ["es"] },
+        { ref: `product:${draftBeer}`, missing: ["es"] },
+        { ref: `variant:${pint}`, missing: ["es"] },
       ]);
       expect(first).toMatchObject({ included: 2, heads: 0 });
     });
@@ -598,59 +598,59 @@ describe("the job body", () => {
 
   it("sends a head whose own gaps all have waiting suggestions as context, before its first member", async () => {
     await inVenue(async (tx) => {
-      const cana = await product(tx, "Caña", {
-        ca: "CLIENT-CA Canya",
-        en: "CLIENT-EN Half pint",
+      const draftBeer = await product(tx, "Draft", {
+        ca: "CLIENT-CA Draft beer",
+        en: "CLIENT-EN Draft beer",
       });
-      const pinta = await variant(tx, cana, "Pinta", {
-        ca: "CLIENT-CA Pinta",
+      const pint = await variant(tx, draftBeer, "Pint", {
+        ca: "CLIENT-CA Pint",
         en: "CLIENT-EN Pint",
       });
       await tx.insert(contentSuggestions).values({
         kind: "product",
-        itemId: cana,
+        itemId: draftBeer,
         language: "es",
-        text: "CLIENT-ES Caña",
+        text: "CLIENT-ES Draft",
         expected: "{}",
       });
 
       const draft = await buildSuggestionJob(tx, context, new Set());
       expect(parsed(draft).items).toEqual([
         {
-          ref: `product:${cana}`,
+          ref: `product:${draftBeer}`,
           kind: "product",
-          family: `product:${cana}`,
+          family: `product:${draftBeer}`,
           category: null,
-          staffName: "STAFF Caña",
-          existing: { ca: "CLIENT-CA Canya", en: "CLIENT-EN Half pint" },
+          staffName: "STAFF Draft",
+          existing: { ca: "CLIENT-CA Draft beer", en: "CLIENT-EN Draft beer" },
           missing: [],
         },
         {
-          ref: `variant:${pinta}`,
+          ref: `variant:${pint}`,
           kind: "variant",
-          family: `product:${cana}`,
+          family: `product:${draftBeer}`,
           category: null,
-          staffName: "STAFF Pinta",
-          existing: { ca: "CLIENT-CA Pinta", en: "CLIENT-EN Pint" },
+          staffName: "STAFF Pint",
+          existing: { ca: "CLIENT-CA Pint", en: "CLIENT-EN Pint" },
           missing: ["es"],
         },
       ]);
-      expect(missingSent(draft!.sent)).toEqual({ [`variant:${pinta}`]: ["es"] });
+      expect(missingSent(draft!.sent)).toEqual({ [`variant:${pint}`]: ["es"] });
       expect(draft).toMatchObject({ included: 2, heads: 1, remaining: 0 });
     });
   });
 
   it("sends a member without its head when Cloud would refuse the head", async () => {
     await inVenue(async (tx) => {
-      const cana = await product(tx, "Caña", all("Caña"));
-      await rename(tx, cana, "S".repeat(TEXT_LIMIT + 1));
-      const pinta = await variant(tx, cana, "Pinta", {
-        ca: "CLIENT-CA Pinta",
+      const draftBeer = await product(tx, "Draft", all("Draft"));
+      await rename(tx, draftBeer, "S".repeat(TEXT_LIMIT + 1));
+      const pint = await variant(tx, draftBeer, "Pint", {
+        ca: "CLIENT-CA Pint",
         en: "CLIENT-EN Pint",
       });
       const draft = await buildSuggestionJob(tx, context, new Set());
       expect(parsed(draft).items.map((item) => [item.ref, item.family])).toEqual([
-        [`variant:${pinta}`, `product:${cana}`],
+        [`variant:${pint}`, `product:${draftBeer}`],
       ]);
       expect(draft).toMatchObject({ included: 1, heads: 0 });
     });
@@ -675,12 +675,12 @@ describe("the job's limits", () => {
 
   it("counts a context head among the job's 1,000 items, and sends it again beside a member a later job carries", async () => {
     await inVenue(async (tx, lunch) => {
-      const glass = await product(tx, "Copa", all("Copa"));
+      const glass = await product(tx, "Glass", all("Glass"));
       await manyVariants(tx, lunch, glass, JOB_ITEM_LIMIT - 1, (index) => ({
-        name: `STAFF Copa ${index}`,
-        customerName: { ca: `CLIENT-CA Copa ${index}`, en: `CLIENT-EN Glass ${index}` },
+        name: `STAFF Glass ${index}`,
+        customerName: { ca: `CLIENT-CA Glass ${index}`, en: `CLIENT-EN Glass ${index}` },
       }));
-      const bread = await product(tx, "Pa", { ca: "CLIENT-CA Pa", en: "CLIENT-EN Bread" });
+      const bread = await product(tx, "Bread", { ca: "CLIENT-CA Bread", en: "CLIENT-EN Bread" });
 
       const first = await buildSuggestionJob(tx, context, new Set());
       expect(
@@ -706,9 +706,9 @@ describe("the job's limits", () => {
         name: `STAFF Item ${index}`,
         customerName: { ca: `CLIENT-CA Item ${index}`, en: `CLIENT-EN Item ${index}` },
       }));
-      const glass = await product(tx, "Copa", all("Copa"));
-      await variant(tx, glass, "Copa gran", {
-        ca: "CLIENT-CA Copa gran",
+      const glass = await product(tx, "Glass", all("Glass"));
+      await variant(tx, glass, "Large glass", {
+        ca: "CLIENT-CA Large glass",
         en: "CLIENT-EN Large glass",
       });
       const first = await buildSuggestionJob(tx, context, new Set());
@@ -766,7 +766,7 @@ describe("the job's limits", () => {
         name: `STAFF Item ${index}`,
         customerName: { ca: wide, es: wide, en: wide },
       }));
-      await product(tx, "Pa", { ca: "CLIENT-CA Pa" });
+      await product(tx, "Bread", { ca: "CLIENT-CA Bread" });
       const full = await readHouseStyle(tx, THREE.languages);
       const job = parsed(await buildSuggestionJob(tx, context, new Set()));
       const kept = job.houseStyle.length;

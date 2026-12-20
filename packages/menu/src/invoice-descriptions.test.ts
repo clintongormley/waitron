@@ -9,44 +9,44 @@ describe("toInvoiceLineDescriptions", () => {
     });
   });
   it("region-strips a full tag to its bare language and uses that text", () => {
-    expect(toInvoiceLineDescriptions({ es: "Café" }, ["es-ES"], "es")).toEqual({
-      "es-ES": "Café",
+    expect(toInvoiceLineDescriptions({ es: "ES coffee" }, ["es-ES"], "es")).toEqual({
+      "es-ES": "ES coffee",
     });
   });
 
   it("resolves each full tag independently from its bare language", () => {
-    expect(toInvoiceLineDescriptions({ es: "Café", ca: "Cafè" }, ["es-ES", "ca-ES"], "es")).toEqual(
-      {
-        "es-ES": "Café",
-        "ca-ES": "Cafè",
-      },
-    );
+    expect(
+      toInvoiceLineDescriptions({ es: "ES coffee", ca: "CA coffee" }, ["es-ES", "ca-ES"], "es"),
+    ).toEqual({
+      "es-ES": "ES coffee",
+      "ca-ES": "CA coffee",
+    });
   });
 
   it("graceful-fills a missing language from the configured default-language value (never throws)", () => {
-    expect(toInvoiceLineDescriptions({ es: "Café" }, ["es-ES", "ca-ES"], "es")).toEqual({
-      "es-ES": "Café",
-      "ca-ES": "Café",
+    expect(toInvoiceLineDescriptions({ es: "ES coffee" }, ["es-ES", "ca-ES"], "es")).toEqual({
+      "es-ES": "ES coffee",
+      "ca-ES": "ES coffee",
     });
   });
 
   it("drops menu languages not requested in invoiceLocales", () => {
-    expect(toInvoiceLineDescriptions({ es: "Café", en: "Coffee" }, ["es-ES"], "es")).toEqual({
-      "es-ES": "Café",
+    expect(toInvoiceLineDescriptions({ es: "ES coffee", en: "Coffee" }, ["es-ES"], "es")).toEqual({
+      "es-ES": "ES coffee",
     });
   });
 
   it("tolerates a menu already keyed by full tag (exact-tag arm)", () => {
-    expect(toInvoiceLineDescriptions({ "es-ES": "Café" }, ["es-ES"], "es")).toEqual({
-      "es-ES": "Café",
+    expect(toInvoiceLineDescriptions({ "es-ES": "ES coffee" }, ["es-ES"], "es")).toEqual({
+      "es-ES": "ES coffee",
     });
   });
 
   it("matches by language when the menu is keyed by a different full tag", () => {
     // Neither es-ES nor bare `es` exists, so the request misses and the bare default `es` takes
     // the first `es-*` key.
-    expect(toInvoiceLineDescriptions({ "es-419": "Café" }, ["es-ES"], "es")).toEqual({
-      "es-ES": "Café",
+    expect(toInvoiceLineDescriptions({ "es-419": "ES coffee" }, ["es-ES"], "es")).toEqual({
+      "es-ES": "ES coffee",
     });
   });
 
@@ -65,7 +65,7 @@ describe("toInvoiceLineDescriptions", () => {
 
   it("returns exactly the invoiceLocales keys — no extra, none missing", () => {
     const result = toInvoiceLineDescriptions(
-      { es: "Café", en: "Coffee" },
+      { es: "ES coffee", en: "Coffee" },
       ["es-ES", "ca-ES"],
       "es",
     );

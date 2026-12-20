@@ -24,7 +24,7 @@ import { departments } from "./venue-service/service.js";
 const AT = "2026-07-20T19:20:30+00:00";
 // Matches LOCATION_A's invoice_locales (es, ca), so check_locales lets the draft line reach
 // require_open_parent — the trigger this suite's composition-freeze case exercises.
-const DESCRIPTIONS_A = { es: "Café solo", ca: "Cafè sol" };
+const DESCRIPTIONS_A = { es: "Espresso", ca: "Single espresso" };
 
 let nodeA = "";
 let deviceA = "";
@@ -72,7 +72,7 @@ describe("working_orders state machine (enforce_transition)", () => {
         workingOrderId: orderId,
         lineNo,
         productId: productA,
-        name: "Café solo",
+        name: "Espresso",
         descriptions: DESCRIPTIONS_A,
         quantity: 1000,
         unitPriceGross: 110,
@@ -132,7 +132,7 @@ describe("working_orders state machine (enforce_transition)", () => {
     const [product] = await db
       .insert(products)
       .values({
-        name: "Café solo",
+        name: "Espresso",
 
         unitPrice: 100,
       })
