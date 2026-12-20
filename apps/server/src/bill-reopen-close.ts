@@ -1,5 +1,5 @@
 import { and, eq, inArray, isNull } from "drizzle-orm";
-import { correctionTargetFor, recordCorrection } from "@waitron/core";
+import { correctionTargetFor, recordCorrection, type RestatementRequest } from "@waitron/core";
 import {
   billReopenings,
   invoiceDeliveries,
@@ -430,27 +430,20 @@ async function fileChange(
   change: ReopenedBillChange,
   reopeningId: string,
 ): Promise<SaleId> {
-  const request = {
-    correctsSaleId: change.correctsSaleId,
-    total: change.total,
-    lines: change.lines,
-    partialVatBreakdown: change.split,
-    authz: { reopeningId },
-  };
-  const { saleId } = await recordCorrection(tx, deps.backend, {
-    operationDescription: await filedOrCurrentOperationDescription(
-      tx,
-      deps.backend,
-      cfg,
-      change.correctsSaleId,
-    ),
-    origin: cfg.origin,
-    nodeId: cfg.nodeId,
-    seriesId: brandSeriesId(await readLiveSeriesIdTx(tx, cfg.nodeId, "corrective")),
-    clock: await prepareIssueClock(tx, cfg, deps.clock),
-    ...request,
-    ...(await fullInvoiceCorrectionFields(tx, cfg.nodeId, billId, request)),
-  });
+  const saleId = await fileCorrection(
+    tx,
+    deps,
+    cfg,
+    billId,
+    {
+      correctsSaleId: change.correctsSaleId,
+      total: change.total,
+      lines: change.lines,
+      partialVatBreakdown: change.split,
+      authz: { reopeningId },
+    },
+    { saleId: change.correctsSaleId },
+  );
   await linkSaleDishes(tx, saleId, change.identities);
   return saleId;
 }
@@ -473,26 +466,52 @@ async function fileWholeCredit(
 ): Promise<SaleId> {
   const invoice = (await readOrderInvoice(tx, billId))!;
   const target = await correctionTargetFor(tx, invoice.id);
-  const request = {
-    correctsSaleId: target,
-    ...(await wholeCreditOf(tx, target, invoice)),
-    wholeInvoice: true as const,
-    authz: { reopeningId },
-  };
+  return fileCorrection(
+    tx,
+    deps,
+    cfg,
+    billId,
+    {
+      correctsSaleId: target,
+      ...(await wholeCreditOf(tx, target, invoice)),
+      wholeInvoice: true,
+      authz: { reopeningId },
+    },
+    { saleId: invoice.id, target },
+  );
+}
+
+/** Files `request` under its reopening, in the corrective series of the kind of invoice it
+ * corrects, its operation described as `described` names it. */
+async function fileCorrection(
+  tx: Transaction,
+  deps: Pick<TillSaleDeps, "backend" | "clock">,
+  cfg: DeviceRequestConfig,
+  billId: string,
+  request: RestatementRequest & { authz: { reopeningId: string } },
+  described: { saleId: SaleId; target?: SaleId },
+): Promise<SaleId> {
+  const fullInvoice = await fullInvoiceCorrectionFields(tx, billId, request);
   const { saleId } = await recordCorrection(tx, deps.backend, {
     operationDescription: await filedOrCurrentOperationDescription(
       tx,
       deps.backend,
       cfg,
-      invoice.id,
-      target,
+      described.saleId,
+      described.target,
     ),
     origin: cfg.origin,
     nodeId: cfg.nodeId,
-    seriesId: brandSeriesId(await readLiveSeriesIdTx(tx, cfg.nodeId, "corrective")),
+    seriesId: brandSeriesId(
+      await readLiveSeriesIdTx(
+        tx,
+        cfg.nodeId,
+        fullInvoice === null ? "corrective" : "full_corrective",
+      ),
+    ),
     clock: await prepareIssueClock(tx, cfg, deps.clock),
     ...request,
-    ...(await fullInvoiceCorrectionFields(tx, cfg.nodeId, billId, request)),
+    ...fullInvoice,
   });
   return saleId;
 }

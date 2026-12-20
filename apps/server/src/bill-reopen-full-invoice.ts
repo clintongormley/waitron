@@ -2,13 +2,12 @@ import { and, eq, inArray, isNull } from "drizzle-orm";
 import { canRestateCorrection, type RestatementRequest } from "@waitron/core";
 import {
   billReopenings,
-  readLiveSeriesIdTx,
   sales,
   workingOrderLines,
   workingOrders,
   type Transaction,
 } from "@waitron/db";
-import { seriesId as brandSeriesId, saleId as brandSaleId, type SeriesId } from "@waitron/shared";
+import { saleId as brandSaleId } from "@waitron/shared";
 import { dishLinesOfRows } from "./copied-row-dishes.js";
 import { invoicedCustomer } from "./split-after-print.js";
 
@@ -21,20 +20,14 @@ import { invoicedCustomer } from "./split-after-print.js";
  */
 export async function fullInvoiceCorrectionFields(
   tx: Transaction,
-  nodeId: string,
   billId: string,
   request: RestatementRequest,
-): Promise<{
-  fullInvoice: true;
-  seriesId: SeriesId;
-  reason: "article_80" | "other";
-} | null> {
+): Promise<{ fullInvoice: true; reason: "article_80" | "other" } | null> {
   if ((await invoicedCustomer(tx, request.correctsSaleId)).recipient === null) return null;
-  const seriesId = brandSeriesId(await readLiveSeriesIdTx(tx, nodeId, "full_corrective"));
   const other =
     request.wholeInvoice === true ||
     ((await onlyMovedOff(tx, billId, request)) && (await canRestateCorrection(tx, request)));
-  return { fullInvoice: true, seriesId, reason: other ? "other" : "article_80" };
+  return { fullInvoice: true, reason: other ? "other" : "article_80" };
 }
 
 /** Whether every line of `request` takes from a row whose dish lines (`dishLinesOfRows`) are all on
