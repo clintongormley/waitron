@@ -1505,7 +1505,11 @@ async function sentWaitingOrder(
       serviceMode: "ticket_then_pay",
     });
   } else if (entry === "preparing") {
-    await page.getByRole("button", { name: /^No\. 7.*not paid$/i }).click();
+    await page
+      .getByRole("button", {
+        name: additions?.saved ? /No\. 7.*not paid.*not sent/i : /^No\. 7.*not paid$/i,
+      })
+      .click();
   } else if (ready) {
     await page.getByRole("button", { name: /^Pay .+ #7$/ }).click();
   } else emit(counter, "pay-waiting-order", { id });
@@ -4488,3 +4492,98 @@ it.each(["prepay", "ticket_then_pay"] as const)(
     expect(counter.store.id).not.toBe(id);
   },
 );
+
+async function editableCounter(saved = false, first?: Promise<BillBalance>) {
+  const balance = balanceOf({
+    workingOrderId: "placed-order",
+    status: "placed",
+    total: saved ? "40.00" : "35.00",
+    received: "10.00",
+    outstanding: saved ? "30.00" : "25.00",
+    payments: [paymentOf({ applied: "10.00" })],
+  });
+  const getBillBalance = vi.fn(async () => balance);
+  if (first) getBillBalance.mockReturnValueOnce(first);
+  const { el } = await sentWaitingOrder(
+    () => "no",
+    {
+      getTill: vi
+        .fn()
+        .mockResolvedValue({ ...till, capabilities: [...till.capabilities, "take-orders"] }),
+      getBillBalance,
+      previewBillPayment: vi.fn().mockResolvedValue(cash("25.00", "0.00")),
+    },
+    "preparing",
+    false,
+    false,
+    { saved },
+  );
+  const screen = () => el.shadowRoot!.querySelector("till-counter-screen")!;
+  const foot = (key = "pay") =>
+    screen()
+      .shadowRoot!.querySelector("till-tender-pay")!
+      .shadowRoot!.querySelector<HTMLElementTagNameMap["wt-button"]>(`[data-foot="${key}"]`)!;
+  return { el, screen, foot, getBillBalance };
+}
+
+it("editable Counter Pay matches the window before and after Back", async () => {
+  const { el, foot, screen } = await editableCounter();
+  expect(counterTicketMenu(screen()).getAttribute("sheet-heading")).toContain(money("25.00"));
+  expect(text(foot())).toContain(money("25.00"));
+  const root = screen().shadowRoot!;
+  expect(
+    Array.from(root.querySelectorAll("[data-bill-totals] dd"), (cell) => cell.textContent.trim()),
+  ).toEqual([money("35.00"), money("10.00"), money("25.00")]);
+  expect(root.querySelector("[data-order-total]:not([hidden])")).toBeNull();
+  foot().click();
+  await expect.poll(() => dialog(el)?.balance?.outstanding).toBe("25.00");
+  await expect.poll(() => text(inDialog(el, "[data-quiet-pay-amount]"))).toBe(money("25.00"));
+  await closeBillPay(el);
+  await expect.poll(() => text(foot())).toContain(money("25.00"));
+});
+
+it.each([false, true])("editable Counter Pay includes unsent Beer (saved %s)", async (saved) => {
+  const { el, screen, foot, getBillBalance } = await editableCounter(saved);
+  if (!saved) {
+    screen().store.addProduct(
+      { ...product, id: "beer", menuItemId: "offer-beer", name: "Beer", unitPrice: "5.00" },
+      "1",
+    );
+    await flush(el);
+  }
+  expect(text(foot())).toContain(money("30.00"));
+  const root = screen().shadowRoot!;
+  expect(
+    Array.from(root.querySelectorAll("[data-bill-totals] dd"), (cell) => cell.textContent.trim()),
+  ).toEqual([money("40.00"), money("10.00"), money("30.00")]);
+  expect(root.querySelector("[data-order-total]:not([hidden])")).toBeNull();
+  expect(getBillBalance).toHaveBeenCalledOnce();
+  expect(text(foot("send"))).toContain("1");
+  expect(foot().unavailable).toBe(true);
+  pastEarlyPress();
+  await userEvent.click(foot());
+  await expect.poll(() => appText(el)).toContain(t("bill_pay.unsent"));
+  expect(dialog(el)).toBeNull();
+});
+
+it("editable Counter hides the figure during a slow or failed read and keeps Pay's answer", async () => {
+  const first = deferred<BillBalance>();
+  const { el, foot, screen } = await editableCounter(false, first.promise);
+  expect(counterTicketMenu(screen()).getAttribute("sheet-heading")).toBe("No. 7");
+  expect(foot().querySelector(".foot-amount")).toBeNull();
+  expect(foot().querySelector("[aria-hidden=true]")).toBeTruthy();
+  const label = document.createRange();
+  label.selectNodeContents(foot().querySelector(".pay-label")!);
+  const word = label.getClientRects()[0]!;
+  const button = foot().getBoundingClientRect();
+  expect(Math.abs(word.left + word.width / 2 - (button.left + button.width / 2))).toBeLessThan(1);
+  first.reject(new Error("offline"));
+  await flush(el);
+  expect(foot().querySelector(".foot-amount")).toBeNull();
+  expect(foot().querySelector("[aria-hidden=true]")).toBeTruthy();
+  foot().click();
+  await expect.poll(() => dialog(el)?.balance?.outstanding).toBe("25.00");
+  await expect.poll(() => text(inDialog(el, "[data-quiet-pay-amount]"))).toBe(money("25.00"));
+  await closeBillPay(el);
+  await expect.poll(() => text(foot())).toContain(money("25.00"));
+});

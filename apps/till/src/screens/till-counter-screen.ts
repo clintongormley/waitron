@@ -197,6 +197,7 @@ export class TillCounterScreen extends LitElement {
   @property({ type: Boolean }) placing = false;
   @property({ attribute: false }) sendingTender: "cash" | "card" | "pay" | null = null;
   @property({ type: Boolean }) payHeld = false;
+  @property({ attribute: false }) sentBalance?: BillBalance | null;
   @property() payRest: string | null = null;
   @property({ attribute: false }) overpaidBalance: BillBalance | null | undefined = null;
   @property({ type: Boolean }) overpaidBusy = false;
@@ -672,7 +673,9 @@ export class TillCounterScreen extends LitElement {
         : draftDue === undefined
           ? overpaidOf(balance) === null
           : compareDecimal(draftDue, decimal("0")) > 0;
+    const sent = this.sentBalance;
     const totals = billOrderTotals({
+      sentBalance: sent,
       balance: balance ?? null,
       draftTotal,
       closeLabel:
@@ -693,16 +696,18 @@ export class TillCounterScreen extends LitElement {
       compareDecimal(paymentTotal, decimal("0")) > 0;
     const savedPayAmount = this.payRest === null ? paymentTotal : amountToPay(this.payRest);
     const roundLabel = this.roundNumber === undefined ? undefined : orderLabelFor(this.roundNumber);
-    const payAmount =
-      draftDue ?? (roundLabel !== undefined && this.store.dirty ? paymentTotal : savedPayAmount);
-    const { title, heading } = bill.counterTitles(this, this.store.lineCount ? payAmount : null);
+    const round = roundLabel !== undefined;
+    const payAmount = draftDue ?? (round && this.store.dirty ? paymentTotal : savedPayAmount);
+    const due = draftBillDue(sent, draftTotal) ?? draftTotal ?? sent?.outstanding;
+    const displayed = sent && due !== undefined ? amountToPay(due) : payAmount;
+    const figure = this.store.lineCount && sent !== null ? displayed : null;
+    const { title, heading } = bill.counterTitles(this, figure);
     const hasPayWindow = opensCounterPay(hasSetMenus, paymentWindow, paymentTotal);
     const listing = storedListing(this.store, this.nutritionLines ?? this.storedLines);
     const opened = this.#openRow.line(this.store);
-    const adjustable =
-      roundLabel === undefined
-        ? adjustableListing(this.store, this.storedLines, this.orderInFlight)
-        : null;
+    const adjustable = !round
+      ? adjustableListing(this.store, this.storedLines, this.orderInFlight)
+      : null;
     const saved =
       opened && adjustable
         ? savedDishView(this, opened, adjustable, draftLinePrice(opened, placedPrice))
@@ -711,13 +716,11 @@ export class TillCounterScreen extends LitElement {
     const mergeableIds = new Set<string>();
     for (const line of listing?.lines ?? []) {
       if (line.sentAt !== null || line.firedAt !== null) sentIds.add(line.id);
-      else if (roundLabel === undefined || line.state === null) mergeableIds.add(line.id);
+      else if (!round || line.state === null) mergeableIds.add(line.id);
       else sentIds.add(line.id);
     }
     const draftLines = this.store.lines.filter((line) =>
-      roundLabel !== undefined
-        ? counterAddition(line)
-        : !sentIds.has(line.workingOrderLineId ?? ""),
+      round ? counterAddition(line) : !sentIds.has(line.workingOrderLineId ?? ""),
     );
     const portionKeys = new Map<number, string>();
     const portions = new Map<number, DraftPortionRow>();
@@ -733,7 +736,7 @@ export class TillCounterScreen extends LitElement {
             (index) => index,
           ).flat();
     const draftItems = newOrderItems(draftLines);
-    const sentUnread = roundLabel !== undefined && this.store.editsHeldFor === "unread";
+    const sentUnread = round && this.store.editsHeldFor === "unread";
     const canSend = this.#editsDraft && (this.orderFlow !== "prepay" || this.payRest === null);
     const sendCount = canSend ? (sentUnread ? 0 : draftItems) : null;
     const narrow = !this.wide;
@@ -749,7 +752,7 @@ export class TillCounterScreen extends LitElement {
         : null;
     const showTotal =
       this.store.lineCount !== 0 &&
-      (roundLabel !== undefined || (totals === nothing && !(payOffered && hasPayWindow)));
+      (round ? !sent || totals === nothing : totals === nothing && !(payOffered && hasPayWindow));
     const menusOn = this.#menusOn();
     const lastOrdersEnded = this.service?.open === true && !menusOn;
     const headScrolls = this.wide && this.#band.headScrolls;
@@ -795,7 +798,7 @@ export class TillCounterScreen extends LitElement {
       ${orderColumn({
         wide: this.wide,
         menuOpen: menuUp,
-        counter: { headScrolls, round: roundLabel !== undefined },
+        counter: { headScrolls, round },
         label: this.zoneName || nothing,
         top: nothing,
         menu: () => menu,
@@ -832,8 +835,8 @@ export class TillCounterScreen extends LitElement {
             .allowPickRemoval=${true}
             .draftParent=${this}
             .readOnly=${!this.#editsDraft}
-            .counterRound=${roundLabel !== undefined}
-            .storedLines=${roundLabel === undefined ? this.storedLines : this.nutritionLines}
+            .counterRound=${round}
+            .storedLines=${!round ? this.storedLines : this.nutritionLines}
             .nutritionLines=${this.nutritionLines}
             .stationMoveLines=${this.stationMoveLines}
             .makeAtStations=${this.makeAtStations}
@@ -879,9 +882,9 @@ export class TillCounterScreen extends LitElement {
               ? retryBillBalance(() => this.#emit("counter-balance-retry", {}))
               : nothing
           }
-          ${roundLabel !== undefined || headScrolls ? totalCell : nothing}
+          ${round || headScrolls ? totalCell : nothing}
         `,
-        foot: html` ${headScrolls || roundLabel !== undefined ? nothing : totalCell}
+        foot: html` ${headScrolls || round ? nothing : totalCell}
           ${this.#drag.dragging ? html`<till-drag-bin data-draft-bin></till-drag-bin>` : nothing}
           <div class="payment-cell" ?inert=${menuUp} ?hidden=${this.#drag.dragging}>
             ${this.wide || !this.#undoInMenu ? undoBar(this.#undo, () => void this.#undoRemoval()) : nothing}
@@ -900,9 +903,10 @@ export class TillCounterScreen extends LitElement {
               .directBalance=${this.#direct.balance}
               .readOrderSheetInsets=${this.#readOrderSheetInsets}
               .counterFoot=${{
-                amount: hasPayWindow || this.store.lineCount === 0 ? payAmount : null,
+                amount: hasPayWindow || this.store.lineCount === 0 ? displayed : null,
+                payAmountPending: sent === null,
                 sendCount,
-                round: roundLabel !== undefined,
+                round,
                 busy: this.busy || this.orderInFlight,
                 sendLoading: this.placing,
                 openMenu: narrow && this.#editsDraft ? () => void this.#showMenu(true) : undefined,

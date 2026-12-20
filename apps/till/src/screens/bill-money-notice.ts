@@ -61,6 +61,8 @@ export function bookingPaymentNotice(balance: BillBalance | null): TemplateResul
 }
 
 interface BillOrderTotals {
+  /** A sent Counter order shows its figures here but keeps refund actions inside Pay. */
+  sentBalance?: BillBalance | null;
   balance: BillBalance | null;
   /** Null while the box prices the draft. Undefined uses the saved total. */
   draftTotal?: string | null;
@@ -102,7 +104,7 @@ export function overpaidChoiceReason(
 }
 
 export function billOrderTotals(notice: BillOrderTotals): TemplateResult | typeof nothing {
-  const { balance } = notice;
+  const balance = notice.balance ?? notice.sentBalance ?? null;
   const outcome =
     notice.refundOutcome === undefined
       ? nothing
@@ -111,7 +113,7 @@ export function billOrderTotals(notice: BillOrderTotals): TemplateResult | typeo
   const pending = !isZeroDecimal(decimal(balance.reserved));
   const full = cancelledRefundAmount(balance);
   const paid = !isZeroDecimal(decimal(full ?? balance.received));
-  const hasRefund = balance.payments.some(({ refunds }) =>
+  const hasRefund = notice.balance?.payments.some(({ refunds }) =>
     refunds.some(({ state }) => state === "completed"),
   );
   const history = hasRefund
@@ -175,7 +177,7 @@ export function billOrderTotals(notice: BillOrderTotals): TemplateResult | typeo
     </dl>
     ${outcome}
     ${
-      excess !== null && draftTotal === undefined
+      notice.balance && excess !== null && draftTotal === undefined
         ? html`${
             first === undefined
               ? nothing

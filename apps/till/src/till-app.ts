@@ -3281,10 +3281,15 @@ export class TillApp extends LitElement {
     this.errorKey = { code: "menu.version_changed" };
   }
 
-  readonly #counterBillBalance = new CounterBillBalanceRead(
-    (billId, signal) => this.api.getBillBalance(billId, { signal }),
-    () => this.requestUpdate(),
-  );
+  readonly #sentBalance = this.#balanceReader();
+  readonly #counterBillBalance = this.#balanceReader();
+
+  #balanceReader() {
+    return new CounterBillBalanceRead(
+      (billId, signal) => this.api.getBillBalance(billId, { signal }),
+      () => this.requestUpdate(),
+    );
+  }
 
   #basketPaidInPart(): HeldOrderSummary | undefined {
     return this.#counterBillBalance.paidOrder(
@@ -6245,6 +6250,7 @@ export class TillApp extends LitElement {
       saidInDialog: this.#saidInDialog.bind(this),
       serverOrigin: this.#serverOrigin.bind(this),
       setFloorAllZones: () => this.#setFloorAllZones,
+      sentBalance: this.#sentBalance,
       shownCounterBill: this.#shownCounterBill.bind(this),
       signInRead: () => this.#signInRead,
       tableAllergy: () => this.#tableAllergy,

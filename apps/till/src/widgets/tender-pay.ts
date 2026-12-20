@@ -782,6 +782,7 @@ export class TillTenderPay extends LitElement {
       message: foot.message,
       menu: foot.openMenu !== undefined,
       payAmount: pay,
+      payAmountPending: foot.payAmountPending,
       payPrimary: (this.mode === "prepay" || !foot.sendCount) && !this.held,
       preferPay: this.mode === "prepay",
       payLoading: this.busy && this.sendingTender === "pay",
