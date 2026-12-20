@@ -135,7 +135,7 @@ Dos nombres opcionales están en **Detalles**:
 - Un **nombre para el cliente**, en **En la carta**, con un campo por cada idioma. Es lo
   que lee el comensal: el ticket y la factura. Un ticket y una factura muestran el nombre para el cliente
   del idioma principal sea cual sea el idioma en que se imprimen, o el nombre del personal si
-  dejas ese nombre en blanco. Un campo regional como **Inglés (Estados Unidos)**
+  dejas ese nombre en blanco. Un campo regional como **Inglés (EE. UU.)**
   es opcional. Déjalo vacío para usar el inglés o escribe solo las palabras que cambian. Revisa
   los nombres regionales en la pestaña **Vista previa** de la carta. Los nombres regionales no
   sustituyen al nombre en el idioma principal en el ticket.

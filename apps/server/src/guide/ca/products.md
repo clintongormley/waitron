@@ -4,7 +4,7 @@ Un producte descriu el que vens. Una carta decideix si aquest producte es ven en
 i a quin preu. Com que les dues feines van per separat, pots fer servir el mateix cafè a diverses
 cartes sense copiar-ne el nom per a l’estació de preparació, les declaracions dietètiques ni les opcions.
 
-Pots afegir productes abans de crear cap carta. Obre **Productes** al panell de gestió i tria
+Pots afegir productes abans de crear cap carta. Obre **Productes** al tauler i tria
 **Afegeix un producte** a la part superior de la pàgina. Posa un nom al producte i introdueix-ne el preu.
 
 Per comparar dos productes sense perdre el lloc, mantén premuda la tecla Ctrl (Ordre en un Mac) mentre
@@ -85,7 +85,7 @@ tancar la finestra emergent i tornar a la miniatura.
 Un producte es ven d’un en un tret que triïs una unitat. Tria’n una quan el vens per pes o
 per volum, per exemple en grams o litres. El camp del preu mostra **Sense unitat** fins que ho fas: selecciona’l per obrir
 la finestra **Unitat de preu**, que mostra primer **Sense unitat** i després les teves unitats, ordenades en l’idioma
-del teu panell. **Afegeix una unitat** hi crea una unitat nova sense sortir del producte.
+del teu tauler. **Afegeix una unitat** hi crea una unitat nova sense sortir del producte.
 
 Quan tries una unitat, el preu és per una d’aquesta unitat, i l’etiqueta del camp ho indica, per exemple
 **Preu per kg**. Introdueix el preu amb dos decimals com a màxim. Si apareix un missatge a sota quan
@@ -126,7 +126,7 @@ Hi ha dos noms opcionals a **Detalls**:
 - Un **nom per als clients**, a **A la carta**, amb un camp per idioma. És
   el que llegeix el comensal: el tiquet i la factura. Un tiquet i una factura mostren el nom per als clients de
   l’idioma principal sigui quin sigui l’idioma en què s’imprimeixen, o el nom per al personal si deixes
-  aquest nom en blanc. Un camp regional com **Anglès (Estats Units)** és opcional:
+  aquest nom en blanc. Un camp regional com **Anglès (EUA)** és opcional:
   deixa’l en blanc per fer servir l’anglès, o escriu només les paraules que canvien. Revisa els noms regionals a
   la pestanya **Previsualització** de la carta. Els noms regionals no substitueixen el nom en l’idioma principal en un tiquet.
 - Un **nom per a l’estació de preparació**, a **Estació de preparació**. És el que imprimeix el tiquet de l’estació i el que mostren les
@@ -667,7 +667,7 @@ Quan prepares una demostració de Madrid en castellà, els noms per al personal 
 En una taula per a quatre al migdia, obre **Menús de mediodía**. Afegeix quatre racions de **Gazpacho**, dues de
 **Solomillo**, una de **Bacalao** i una de **Merluza frita**. El compte suma 81 € per aquests plats.
 Inclou tres **Menú del día** a 14 € cadascun, un **Menú especial** a 23 €
-i dos suplements de 8 € pel solomillo.
+i dos suplements d’8 € pel solomillo.
 **Ensalada** fa servir el nom per a l’estació de preparació
 **ENSALADA · MENÚ** i una unitat pròpia, **Ración**, abreujada **rac**. **Café de la casa** té dues
 variants i el nom per a l’estació de preparació **CAFÉ · BAR DE ABAJO**. Els noms per als clients conserven els idiomes del
@@ -773,7 +773,7 @@ acompanyen la feina.
 
 ## Marca un plat com a esgotat durant el servei {#sold-out}
 
-Al panell, obre **Productes** i desactiva **Disponible** al plat o a la mida. En un mòbil,
+Al tauler, obre **Productes** i desactiva **Disponible** al plat o a la mida. En un mòbil,
 obre’n el menú **⋮** i tria **Marca com a no disponible**. La seva fila mostra **No disponible** i el
 canvi s’aplica a totes les cartes que el venen. Activa l’interruptor o tria **Marca com a disponible**
 quan torni a estar a punt.
