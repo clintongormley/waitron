@@ -99,7 +99,7 @@ describe("the user guides' word for the backup location", () => {
   });
 
   it("still sees bucket beside the field's name, or in a longer word", () => {
-    expect(bucketLines("El contenidor de les còpies")).not.toEqual([]);
+    expect(bucketLines("El teu contenidor")).not.toEqual([]);
     expect(bucketLines("**Nom del contenidor**")).toEqual([]);
     expect(bucketLines("Type the **Bucket name** of your bucket.")).not.toEqual([]);
     expect(bucketLines("The bucket namespace needs attention.")).not.toEqual([]);
