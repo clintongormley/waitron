@@ -243,6 +243,7 @@ export const catalanPrinters = {
   "printers.delete_profile_count": "{count} perfils",
   "printers.delete_station_name": "l’estació {name}",
   "printers.delete_station_count": "{count} estacions",
+  "printers.delete_venue_printers": "la configuració d’impressores del local",
   "printers.delete_refusals": "Per què no es pot eliminar",
   "printers.delete_ends": "Què s’acaba",
   "printers.delete_removes": "Configuració que es treu",

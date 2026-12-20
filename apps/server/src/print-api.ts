@@ -37,6 +37,7 @@ import { mountPrintAgentRoutes } from "./print-agent-routes.js";
 import { mountPrintAgentManagementRoutes } from "./print-agent-management-routes.js";
 import { mountPrintDiscoveryRoutes } from "./print-discovery-routes.js";
 import { mountPrintPrintersRoutes } from "./print-printers-routes.js";
+import { mountVenuePrintersApi } from "./venue-printers-api.js";
 import { RECENT_JOBS_LIMIT, mountPrintJobsRoutes } from "./print-jobs-routes.js";
 import { mountPrintAssignmentRoutes } from "./print-assignments-routes.js";
 
@@ -457,6 +458,8 @@ export function mountPrintApi(app: Hono, deps: PrintApiDeps, log: Logger): void 
     },
     log,
   );
+
+  mountVenuePrintersApi(app, { db: deps.db }, log);
 
   mountPrintPrintersRoutes(
     app,

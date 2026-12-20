@@ -30,6 +30,7 @@ import {
 } from "@waitron/layouts";
 import { named } from "./delete-impact.js";
 import { endInvoicePrintDeliveries } from "./invoice-print.js";
+import { clearVenuePrinter, venuePrinterRemovals } from "./venue-printers.js";
 
 type Rules = { impact: PrinterDeleteImpact; jobIds: string[]; invoiceJobIds: string[] };
 
@@ -171,6 +172,7 @@ async function printerDeleteRules(tx: Transaction, id: string): Promise<Rules> {
       named(`device_${role}_default`, inheritingTargets(role)),
     ),
     named("station_printers", stations),
+    ...(await venuePrinterRemovals(tx, id)),
   ];
   return {
     impact: {
@@ -214,6 +216,7 @@ export async function deletePrinter(
   await endDeletedPrinterJobs(tx, id);
   await endInvoicePrintDeliveries(tx, rules.invoiceJobIds, now);
   await clearDeletedPrinter(tx, id);
+  await clearVenuePrinter(tx, id);
   await removeIdFromJson(tx, kitchenStations.printerIds, id);
   await tx
     .update(printers)

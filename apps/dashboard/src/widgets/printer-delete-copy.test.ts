@@ -84,6 +84,28 @@ describe("printer delete confirmation", () => {
     },
   );
 
+  it.each([
+    ["en-GB", "It will be removed from the venue’s printer settings."],
+    ["es-ES", "Se quitará de los ajustes de impresoras del local."],
+    ["ca-ES", "Es treu de la configuració d’impressores del local."],
+    ["ca-ES-valencia", "Es trau de la configuració d’impressores del local."],
+    ["gl-ES", "Retirarase dos axustes de impresoras do local."],
+  ])("names the venue's printer choices in %s", (locale, sentence) => {
+    setLocale(locale);
+    expect(
+      printerDeleteCopy("Counter").summary(impact([item("venue_printers", [], 1)])).sentence,
+    ).toBe(sentence);
+  });
+
+  it("names the venue's printer choices once, after the devices", () => {
+    setLocale("en");
+    expect(
+      printerDeleteCopy("Counter").summary(
+        impact([item("device_receipt"), item("venue_printers", [], 1)]),
+      ).sentence,
+    ).toBe("It will be removed from Clint and the venue’s printer settings.");
+  });
+
   it("names the holder of a portable printer without calling it work that ends", () => {
     setLocale("en");
     expect(printerDeleteCopy("Portable").summary(impact([], [item("portable_holder")]))).toEqual({

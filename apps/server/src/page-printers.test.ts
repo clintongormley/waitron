@@ -11,6 +11,8 @@ import {
   printAgents,
   printJobs,
   printers,
+  readSettings,
+  saveSettings,
   taxpayer,
   withTransaction,
 } from "@waitron/db";
@@ -31,6 +33,7 @@ import { jobOrigin, seriesId } from "@waitron/shared";
 import { ALL_MODULES } from "./modules.js";
 import { venueModuleConfig } from "./provision.js";
 import { dateA4Job } from "./testing/a4-print-job.js";
+import { VENUE_PRINTERS } from "./venue-printers.js";
 import {
   claimInvoiceDelivery,
   reportInvoiceDelivery,
@@ -40,6 +43,7 @@ import {
   deletePagePrinter,
   listPagePrinters,
   pagePrinterColumns,
+  readPagePrinterDeleteImpact,
   registerPagePrinter,
   renamePagePrinter,
   type PagePrinterDiscovery,
@@ -447,6 +451,28 @@ describe("deleting a page printer", () => {
     expect(
       (await suite.db.select().from(devices).where(eq(devices.id, deviceId)))[0]!.invoicePrinterId,
     ).toBeNull();
+  });
+
+  it("lists and clears the venue's invoice choice naming it", async () => {
+    const v = await venue();
+    const office = await register(entry(v.agentOne));
+    await withTransaction(suite.db, (tx) =>
+      saveSettings(tx, VENUE_PRINTERS, {
+        doc: { receiptPrinterId: null, invoicePrinterId: office.id },
+        expectedRevision: 0,
+        personId: null,
+      }),
+    );
+    const venueItem = { key: "venue_printers", count: 1, targets: [] };
+    expect(
+      (await withTransaction(suite.db, (tx) => readPagePrinterDeleteImpact(tx, office.id))).removes,
+    ).toEqual([venueItem]);
+    expect(
+      (await withTransaction(suite.db, (tx) => deletePagePrinter(tx, office.id))).removes,
+    ).toEqual([venueItem]);
+    expect((await withTransaction(suite.db, (tx) => readSettings(tx, VENUE_PRINTERS))).doc).toEqual(
+      { receiptPrinterId: null, invoicePrinterId: null },
+    );
   });
 
   it("fails its waiting A4 deliveries and leaves a sending one uncertain", async () => {

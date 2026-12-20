@@ -14,6 +14,7 @@ import { AppError, type DeleteImpact } from "@waitron/shared";
 import { named } from "./delete-impact.js";
 import { isListed } from "./discovery-listing.js";
 import { endA4PrintJobs } from "./invoice-delivery.js";
+import { clearVenuePrinter, venuePrinterRemovals } from "./venue-printers.js";
 
 /** One agent's discovery report of a device, as the server holds it. */
 export interface PagePrinterDiscovery {
@@ -171,6 +172,7 @@ export async function readPagePrinterDeleteImpact(
       "profile_invoice_default",
       profiles.filter((row) => row.isDefault),
     ),
+    ...(await venuePrinterRemovals(tx, id)),
   ];
   return {
     target: printer,
@@ -188,6 +190,7 @@ export async function deletePagePrinter(
 ): Promise<DeleteImpact> {
   const impact = await readPagePrinterDeleteImpact(tx, id);
   await clearDeletedPagePrinter(tx, id);
+  await clearVenuePrinter(tx, id);
   await tx
     .update(printers)
     .set({ active: false })

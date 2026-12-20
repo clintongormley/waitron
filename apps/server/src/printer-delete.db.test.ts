@@ -14,8 +14,10 @@ import {
   kitchenStations,
   printers,
   printJobs,
+  readSettings,
   receiptReprints,
   removeChangeFeed,
+  saveSettings,
   subscribeToChanges,
   withTransaction,
 } from "@waitron/db";
@@ -49,6 +51,7 @@ import { venueModuleConfig } from "./provision.js";
 import { resolveDevicePrinterId } from "@waitron/layouts";
 import { deletePrinter, readPrinterDeleteImpact } from "./printer-delete.js";
 import { deleteDevice } from "./device-delete.js";
+import { VENUE_PRINTERS } from "./venue-printers.js";
 import type { TradingContext } from "./trading-context.js";
 
 const suite = useVenueDb({ migrations: migrationOptionsFor(manifestSets(), null) });
@@ -838,6 +841,37 @@ describe("deleting a printer", () => {
       withTransaction(suite.db, (tx) => deletePrinter(tx, office, NOW)),
     ).rejects.toMatchObject({ code: "printer.not_found", params: { id: office } });
     expect(await snapshot()).toEqual(before);
+  });
+
+  it("lists and clears the venue's receipt and invoice choices naming it, keeping another printer's", async () => {
+    const v = await seedVenueWithPrinters();
+    const choose = (doc: { receiptPrinterId: string | null; invoicePrinterId: string | null }) =>
+      withTransaction(suite.db, async (tx) =>
+        saveSettings(tx, VENUE_PRINTERS, {
+          doc,
+          expectedRevision: (await readSettings(tx, VENUE_PRINTERS)).revision,
+          personId: null,
+        }),
+      );
+    const venueItem = { key: "venue_printers", count: 1, targets: [] };
+    await choose({ receiptPrinterId: v.Z, invoicePrinterId: v.Z });
+
+    expect(
+      (await withTransaction(suite.db, (tx) => readPrinterDeleteImpact(tx, v.Z))).removes,
+    ).toEqual([venueItem]);
+    expect((await withTransaction(suite.db, (tx) => deletePrinter(tx, v.Z, NOW))).removes).toEqual([
+      venueItem,
+    ]);
+    expect((await withTransaction(suite.db, (tx) => readSettings(tx, VENUE_PRINTERS))).doc).toEqual(
+      { receiptPrinterId: null, invoicePrinterId: null },
+    );
+
+    await choose({ receiptPrinterId: v.P, invoicePrinterId: v.D });
+    const impact = await withTransaction(suite.db, (tx) => deletePrinter(tx, v.D, NOW));
+    expect(impact.removes).toContainEqual(venueItem);
+    expect((await withTransaction(suite.db, (tx) => readSettings(tx, VENUE_PRINTERS))).doc).toEqual(
+      { receiptPrinterId: v.P, invoicePrinterId: null },
+    );
   });
 
   it("answers printer.not_found to a second delete and writes nothing", async () => {

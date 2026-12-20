@@ -159,6 +159,7 @@ export const galicianPrinters = {
   "printers.delete_profile_count": "de {count} perfís",
   "printers.delete_station_name": "da estación {name}",
   "printers.delete_station_count": "de {count} estacións",
+  "printers.delete_venue_printers": "dos axustes de impresoras do local",
   "printers.delete_refusals": "Por que non se pode eliminar",
   "printers.delete_ends": "Traballo que remata",
   "printers.delete_removes": "Axustes que se eliminan",
