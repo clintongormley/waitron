@@ -1,4 +1,7 @@
 # A1885: money given back beyond the table's ticket is filed, instead of an unfiled refund
+> **20 December 2026 · A2109.** The [owner’s later decision](../../backlog/fiscal.md#a447-a-part-payment-whose-payer-wants-a-receipt-is-an-advance)
+> supersedes the bill advance examples below. The line and Spanish filing description now
+> read «Pago a cuenta» without the table or order number.
 
 _2026-12-06: the owner chose Route A (09:17); its build plan, which replaces §4, is
 [2026-12-06-a1885-route-a.md](2026-12-06-a1885-route-a.md)._
