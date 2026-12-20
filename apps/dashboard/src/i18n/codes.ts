@@ -1,6 +1,7 @@
 import {
   codeMessage as registeredCodeMessage,
   codeOf,
+  refusedPermission,
   registerCodeMessages,
   type NameTable,
 } from "@waitron/dashboard-kit";
@@ -1967,6 +1968,27 @@ export const CODE_MESSAGES: Readonly<
     es: "No se puede enviar la factura por correo.",
     "ca-ES": "No es pot enviar la factura per correu electrònic.",
     "gl-ES": "Non se pode enviar a factura por correo.",
+  },
+  "sale.correction_not_admitted": {
+    en: "This receipt or invoice cannot be corrected.",
+    es: "Este ticket o factura no se puede corregir.",
+    "ca-ES": "Aquest tiquet o factura no es pot corregir.",
+    "ca-ES-valencia": "Este tiquet o factura no es pot corregir.",
+    "gl-ES": "Este tícket ou factura non se pode corrixir.",
+  },
+  "invoice_correction.already_open": {
+    en: "A correction to this receipt or invoice is already under way.",
+    es: "Ya hay una corrección en curso de este ticket o factura.",
+    "ca-ES": "Ja hi ha una correcció en curs d’aquest tiquet o factura.",
+    "ca-ES-valencia": "Ja hi ha una correcció en curs d’este tiquet o factura.",
+    "gl-ES": "Xa hai unha corrección en curso deste tícket ou factura.",
+  },
+  "sale.correction_history_unusable": {
+    en: "The earlier corrections to this receipt or invoice cannot be read.",
+    es: "No se pueden leer las correcciones anteriores de este ticket o factura.",
+    "ca-ES": "No es poden llegir les correccions anteriors d’aquest tiquet o factura.",
+    "ca-ES-valencia": "No es poden llegir les correccions anteriors d’este tiquet o factura.",
+    "gl-ES": "Non se poden ler as correccións anteriores deste tícket ou factura.",
   },
   "invoice_delivery.full_invoice_required": {
     en: "Only a full invoice can be sent this way.",
@@ -4026,7 +4048,7 @@ function takeawayVatWords(key: string, locale: string, rate = ""): string {
   return pickLocale(TAKEAWAY_VAT_WORDS[key]!, locale).replace("{rate}", () => percent);
 }
 
-export { codeOf };
+export { codeOf, refusedPermission };
 
 /** The field a refusal belongs beside, by what the error carries (packages/menu/src/errors.ts):
  * `menu_section.translation_required` names a language, `menu_section.invalid` a field. */
@@ -4040,14 +4062,6 @@ export function fieldOf(error: unknown): string {
 /** The words' values a refusal carries, for `codeMessage`. */
 export const paramsOf = (error: unknown) =>
   (error as { params?: Parameters<typeof codeMessage>[2] } | null)?.params;
-
-/** The permission an `authorization.not_permitted` refusal names, if it names one. */
-export function refusedPermission(error: unknown): string | undefined {
-  const named = (error as { params?: { permission?: unknown } } | null)?.params?.permission;
-  return codeOf(error) === "authorization.not_permitted" && typeof named === "string"
-    ? named
-    : undefined;
-}
 
 export function codeMessage(
   code: string,

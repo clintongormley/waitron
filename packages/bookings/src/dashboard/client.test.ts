@@ -106,25 +106,45 @@ describe("BookingApi — bookings", () => {
     });
   });
 
-  it("cancelBooking POSTs .../cancel and resolves undefined on a 204", async () => {
+  const named = [{ saleId: "s-1", amount: "40.00", invoiceNumber: "F/1" }];
+
+  it("cancelBooking POSTs .../cancel with the payments it names and resolves undefined on a 204", async () => {
     const fetchImpl = vi.fn().mockResolvedValue(emptyResponse());
     await expect(
-      api(fetchImpl as unknown as typeof fetch).cancelBooking("bk-1"),
+      api(fetchImpl as unknown as typeof fetch).cancelBooking("bk-1", { payments: [] }),
     ).resolves.toBeUndefined();
     expect(fetchImpl).toHaveBeenCalledWith("/management-api/bookings/bk-1/cancel", {
       method: "POST",
       credentials: "include",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ payments: [] }),
     });
   });
 
-  it("markNoShow POSTs .../no-show and resolves undefined on a 204", async () => {
+  it("cancelBooking sends the deposit choice with the payments", async () => {
+    const fetchImpl = vi.fn().mockResolvedValue(emptyResponse());
+    await api(fetchImpl as unknown as typeof fetch).cancelBooking("bk-1", {
+      payments: named,
+      deposit: "give_back",
+    });
+    expect(fetchImpl).toHaveBeenCalledWith("/management-api/bookings/bk-1/cancel", {
+      method: "POST",
+      credentials: "include",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ payments: named, deposit: "give_back" }),
+    });
+  });
+
+  it("markNoShow POSTs .../no-show with the payments it names and resolves undefined on a 204", async () => {
     const fetchImpl = vi.fn().mockResolvedValue(emptyResponse());
     await expect(
-      api(fetchImpl as unknown as typeof fetch).markNoShow("bk-1"),
+      api(fetchImpl as unknown as typeof fetch).markNoShow("bk-1", { payments: named }),
     ).resolves.toBeUndefined();
     expect(fetchImpl).toHaveBeenCalledWith("/management-api/bookings/bk-1/no-show", {
       method: "POST",
       credentials: "include",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ payments: named }),
     });
   });
 

@@ -41,7 +41,7 @@ import {
 } from "./receipt-print.js";
 import { receiptPrinterLookup } from "./staged-invoice-printer.js";
 import { readTransactionReceipt } from "./transaction-receipt.js";
-import type { DeviceRequestConfig, OriginConfig } from "./trading-context.js";
+import type { DeviceRequestConfig, OriginConfig, SaleOriginConfig } from "./trading-context.js";
 
 export const correctiveRequestKey = (correctionId: string) => `corrective:${correctionId}`;
 
@@ -199,35 +199,41 @@ async function offeredInvoicePrinter(tx: Transaction, cfg: DeviceRequestConfig, 
 /**
  * The way a corrective full invoice goes when nobody chooses, given the previous `way` (that of the
  * earlier correctives of the same invoice, newest first, passing over any with none, else that
- * invoice's own, {@link readWayOf}): by email to that address when this box can email the
- * corrective now (`emailable`, asked only then); on that way's printer, A4 or receipt, when `cfg`'s
- * device may print receipts and is offered it now; on the device's own A4 printer when that way was
- * A4 and the device has one; otherwise on the device's receipt printer when its profile may print
- * receipts. Null when none of these is there.
+ * invoice's own, {@link readWayOf}): by email to that address when `cfg` names no device, or when
+ * this box can email the corrective now (`emailable`, asked only then); on that way's printer, A4 or
+ * receipt, when `cfg`'s device may print receipts and is offered it now; on the device's own A4
+ * printer when that way was A4 and the device has one; otherwise on the device's receipt printer
+ * when its profile may print receipts. Null when none of these is there.
  */
 async function defaultCorrectiveWay(
   tx: Transaction,
-  cfg: DeviceRequestConfig,
+  cfg: SaleOriginConfig,
   way: OriginalWay | null,
   emailable: () => Promise<boolean>,
 ): Promise<DefaultWay | null> {
-  if (way?.medium === "email" && way.recipient !== null && (await emailable()))
+  if (
+    way?.medium === "email" &&
+    way.recipient !== null &&
+    (cfg.origin.deviceId === null || (await emailable()))
+  )
     return { medium: "email", recipient: way.recipient };
+  if (cfg.origin.deviceId === null) return null;
+  const device: DeviceRequestConfig = { ...cfg, origin: cfg.origin };
   let mayPrint: Promise<boolean> | undefined;
-  const mayPrintNow = () => (mayPrint ??= deviceMayPrintReceipts(tx, cfg.origin.deviceId));
+  const mayPrintNow = () => (mayPrint ??= deviceMayPrintReceipts(tx, device.origin.deviceId));
   if (way?.printerId != null && (await mayPrintNow())) {
-    const offered = await offeredInvoicePrinter(tx, cfg, way.printerId);
+    const offered = await offeredInvoicePrinter(tx, device, way.printerId);
     if (offered?.kind === "a4")
       return { medium: "a4", printerId: offered.id, printerName: offered.name };
     if (offered?.kind === "receipt") return { medium: "receipt", printerId: offered.id };
   }
   if (way?.medium === "a4") {
-    const printer = await resolveInvoicePrinter(tx, cfg.origin);
+    const printer = await resolveInvoicePrinter(tx, device.origin);
     if (printer?.kind === "a4")
       return { medium: "a4", printerId: printer.id, printerName: printer.name };
   }
   if (!(await mayPrintNow())) return null;
-  const receipt = await resolveReceiptPrinter(tx, cfg.origin);
+  const receipt = await resolveReceiptPrinter(tx, device.origin);
   if (receipt === undefined) return null;
   return { medium: "receipt", printerId: receipt.id };
 }
@@ -317,11 +323,11 @@ async function readCorrectiveOffers(
   };
 }
 
-/** The way the give-back form shows for the corrective full invoice of `originalSaleId` on `cfg`'s
- * device, and the customer it names. */
+/** The way the corrective full invoice of `originalSaleId` goes by default from `cfg`'s origin, and
+ * the customer it names. */
 async function readDefaultWay(
   tx: Transaction,
-  cfg: DeviceRequestConfig,
+  cfg: SaleOriginConfig,
   originalSaleId: string,
   emailable: () => Promise<boolean>,
 ): Promise<{ way: DefaultWay | null; previous: OriginalWay | null; customerName: string | null }> {
@@ -333,12 +339,12 @@ async function readDefaultWay(
   };
 }
 
-/** The way the give-back form would show now on `cfg`'s device for the corrective full invoice of
- * `originalSaleId`, marked `byDefault`; null when it would show none. */
+/** The default way, marked `byDefault`, for the corrective full invoice of `originalSaleId` from
+ * `cfg`'s origin: on a device, the way the give-back form would show now; null when there is none. */
 export async function readShownCorrectiveDelivery(
   tx: Transaction,
   deps: Pick<InvoiceCorrectionDeps, "invoiceEmailAvailable">,
-  cfg: DeviceRequestConfig,
+  cfg: SaleOriginConfig,
   originalSaleId: string,
 ): Promise<CorrectiveDelivery | null> {
   const { way } = await readDefaultWay(
@@ -540,7 +546,7 @@ type UnsentWay =
 export async function sendFiledCorrective(
   tx: Transaction,
   deps: Pick<InvoiceCorrectionDeps, "backend" | "invoiceEmailAvailable">,
-  cfg: DeviceRequestConfig,
+  cfg: SaleOriginConfig,
   correction: { id: string; requestedBy: string },
   correctiveSaleId: string,
   chosen?: InvoiceCorrectionDelivery,

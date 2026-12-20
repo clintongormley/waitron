@@ -1,8 +1,7 @@
 import "./errors.js";
-import { eq, inArray, sql } from "drizzle-orm";
-import { alias } from "drizzle-orm/sqlite-core";
-import { diningTables, invoiceSeries, saleReissues, sales, type Transaction } from "@waitron/db";
-import { formatInvoiceNumber, recordSale, withIssuanceTransaction } from "@waitron/core";
+import { eq } from "drizzle-orm";
+import { diningTables, type Transaction } from "@waitron/db";
+import { recordSale, withIssuanceTransaction } from "@waitron/core";
 import { receiptLabelsFor } from "@waitron/country-packs";
 import { prepareIssueClock, type FiscalBackend, type TrustedClock } from "@waitron/fiscal";
 import type {
@@ -12,9 +11,11 @@ import type {
 } from "@waitron/module";
 import type { Logger } from "@waitron/server-kit";
 import { AppError, centsToDecimal, jobOrigin, localCalendarDate } from "@waitron/shared";
+import { advancesLeftWaiting, currentDocuments } from "./booking-advance-left.js";
 import { paymentOnAccountLines } from "./bill-advances.js";
 import { requestEmailDelivery } from "./invoice-delivery-actions.js";
 import { selectOrderInvoice } from "./invoice-selection.js";
+import { creditBookingAdvances } from "./booking-advance-outcome.js";
 import { pinnedAt } from "./issue-moment.js";
 import { VENUE_SERVICE } from "./modules.js";
 import { receiptDayNumeric } from "./receipt-dates.js";
@@ -130,46 +131,6 @@ export async function issueBookingAdvance(
   return { saleId };
 }
 
-const fullInvoiceSales = alias(sales, "booking_full_invoice_sales");
-const fullInvoiceSeries = alias(invoiceSeries, "booking_full_invoice_series");
-
-/** Each advance's current document, by its sale: a ticket made a full invoice reads as that
- * invoice, and `documentSaleId` is that invoice's sale. */
-export async function currentDocuments(tx: Transaction, saleIds: readonly string[]) {
-  const rows = await tx
-    .select({
-      saleId: sales.id,
-      documentSaleId: sql<string>`coalesce(${fullInvoiceSales.id}, ${sales.id})`,
-      total: sales.total,
-      code: sql<string>`coalesce(${fullInvoiceSeries.code}, ${invoiceSeries.code})`,
-      number: sql<number>`coalesce(${fullInvoiceSales.invoiceNumber}, ${sales.invoiceNumber})`,
-      issuedAt: sql<string>`coalesce(${fullInvoiceSales.issuedAt}, ${sales.issuedAt})`,
-      offset: sql<number>`coalesce(${fullInvoiceSales.issuedOffsetMinutes}, ${sales.issuedOffsetMinutes})`,
-      taxId: sql<
-        string | null
-      >`coalesce(${fullInvoiceSales.counterpartyTaxId}, ${sales.counterpartyTaxId})`,
-      customer: sql<
-        string | null
-      >`coalesce(${fullInvoiceSales.counterpartyLegalName}, ${sales.counterpartyLegalName})`,
-    })
-    .from(sales)
-    .innerJoin(invoiceSeries, eq(invoiceSeries.id, sales.seriesId))
-    .leftJoin(saleReissues, eq(saleReissues.originalSaleId, sales.id))
-    .leftJoin(fullInvoiceSales, eq(fullInvoiceSales.id, saleReissues.invoiceSaleId))
-    .leftJoin(fullInvoiceSeries, eq(fullInvoiceSeries.id, fullInvoiceSales.seriesId))
-    .where(inArray(sales.id, [...saleIds]));
-  return new Map(
-    rows.map((row) => [
-      row.saleId,
-      {
-        ...row,
-        invoiceNumber: formatInvoiceNumber(row.code, row.number),
-        kind: row.taxId === null ? ("ticket" as const) : ("full" as const),
-      },
-    ]),
-  );
-}
-
 /** Each advance by its current document: a ticket made a full invoice reads as that invoice. */
 export async function describeAdvances(
   tx: Transaction,
@@ -177,6 +138,7 @@ export async function describeAdvances(
 ): Promise<DescribedAdvance[]> {
   if (saleIds.length === 0) return [];
   const byId = await currentDocuments(tx, saleIds);
+  const waiting = await advancesLeftWaiting(tx, saleIds);
   return saleIds.map((saleId) => {
     const row = byId.get(saleId)!;
     return {
@@ -186,6 +148,8 @@ export async function describeAdvances(
       issuedOn: localCalendarDate(new Date(row.issuedAt), row.offset),
       total: centsToDecimal(row.total),
       kind: row.kind,
+      waiting: waiting.has(saleId),
+      left: waiting.get(saleId) ?? null,
     };
   });
 }
@@ -200,6 +164,8 @@ export function bookingAdvanceServices(
     issueBookingAdvance: (tx, req) =>
       issueBookingAdvance(tx, deps, { ...cfg, origin: jobOrigin("dashboard") }, req),
     describeAdvances,
+    creditBookingAdvances: (tx, req) =>
+      creditBookingAdvances(tx, deps, { ...cfg, origin: jobOrigin("dashboard") }, req),
     emailBookingAdvance: async (tx, saleId, req) => {
       const document = (await currentDocuments(tx, [saleId])).get(saleId)!;
       return requestEmailDelivery(tx, document.documentSaleId, {

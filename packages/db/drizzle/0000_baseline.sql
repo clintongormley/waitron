@@ -1495,6 +1495,25 @@ CREATE TABLE `bill_advances` (
 --> statement-breakpoint
 CREATE UNIQUE INDEX `bill_advances_bill_payment_key` ON `bill_advances` (`bill_payment_id`);--> statement-breakpoint
 CREATE UNIQUE INDEX `bill_advances_advance_sale_key` ON `bill_advances` (`advance_sale_id`);--> statement-breakpoint
+CREATE TABLE `advance_outcomes` (
+	`id` text PRIMARY KEY NOT NULL,
+	`advance_sale_id` text NOT NULL,
+	`corrective_sale_id` text,
+	`outcome` text NOT NULL,
+	`amount` integer NOT NULL,
+	`recorded_by` text NOT NULL,
+	`created_at` text NOT NULL,
+	FOREIGN KEY (`advance_sale_id`) REFERENCES `sales`(`id`) ON UPDATE no action ON DELETE restrict,
+	FOREIGN KEY (`corrective_sale_id`) REFERENCES `sales`(`id`) ON UPDATE no action ON DELETE restrict,
+	FOREIGN KEY (`recorded_by`) REFERENCES `persons`(`id`) ON UPDATE no action ON DELETE restrict,
+	CONSTRAINT "advance_outcomes_outcome_ck" CHECK("advance_outcomes"."outcome" in ('kept', 'given_back', 'vat_given_back')),
+	CONSTRAINT "advance_outcomes_amount_ck" CHECK("advance_outcomes"."amount" > 0),
+	CONSTRAINT "advance_outcomes_corrective_ck" CHECK(("advance_outcomes"."corrective_sale_id" is null) = ("advance_outcomes"."outcome" = 'vat_given_back'))
+);
+--> statement-breakpoint
+CREATE UNIQUE INDEX `advance_outcomes_vat_given_back_key` ON `advance_outcomes` (`advance_sale_id`) WHERE "advance_outcomes"."outcome" = 'vat_given_back';--> statement-breakpoint
+CREATE INDEX `advance_outcomes_advance_sale_idx` ON `advance_outcomes` (`advance_sale_id`);--> statement-breakpoint
+CREATE UNIQUE INDEX `advance_outcomes_corrective_sale_key` ON `advance_outcomes` (`corrective_sale_id`);--> statement-breakpoint
 CREATE TABLE `bill_reopenings` (
 	`id` text PRIMARY KEY NOT NULL,
 	`working_order_id` text NOT NULL,

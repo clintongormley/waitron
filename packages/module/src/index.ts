@@ -44,6 +44,8 @@ export type {
   FloorPlanSets,
   CoreServices,
   BookingAdvanceServices,
+  ConfirmedAdvance,
+  CreditBookingAdvancesRequest,
   BookingPayments,
   WaitingBookingPayment,
   DescribedAdvance,

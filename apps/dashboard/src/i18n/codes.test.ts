@@ -1,6 +1,6 @@
 import { en, es } from "./strings.js";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { codeMessage, codeOf, fieldOf, refusedPermission } from "./codes.js";
+import { codeMessage, codeOf, fieldOf } from "./codes.js";
 import { currentLocale, setLocale } from "./t.js";
 
 let previousLocale: string;
@@ -1667,28 +1667,6 @@ it("ends the missing purchase invoice refusal with a full stop in English and Sp
   expect(codeMessage("purchase.not_found", "es")).toBe("No se ha encontrado esa factura recibida.");
 });
 
-describe("refusedPermission", () => {
-  it("names the permission a not-permitted refusal names", () => {
-    expect(
-      refusedPermission({
-        code: "authorization.not_permitted",
-        params: { permission: "sale.refund" },
-      }),
-    ).toBe("sale.refund");
-  });
-
-  it("names none for another refusal, or a not-permitted one naming none", () => {
-    expect(refusedPermission({ code: "bill.refund_not_stuck", params: { permission: "x" } })).toBe(
-      undefined,
-    );
-    expect(refusedPermission({ code: "authorization.not_permitted" })).toBe(undefined);
-    expect(
-      refusedPermission({ code: "authorization.not_permitted", params: { permission: 7 } }),
-    ).toBe(undefined);
-    expect(refusedPermission(null)).toBe(undefined);
-  });
-});
-
 it.each(["device.join_mismatch", "join_request.claimed", "join_request.not_found"])(
   "ends every language's %s sentence with a full stop",
   (code) => {
@@ -1764,4 +1742,24 @@ it.each([
 ])("explains the reason for %s without instructions", (code, english, spanish) => {
   expect(codeMessage(code, "en")).toBe(english);
   expect(codeMessage(code, "es")).toBe(spanish);
+});
+
+it("words each refusal of a booking's no-show or cancel that files a correction, in both languages", () => {
+  expect(
+    [
+      "sale.correction_not_admitted",
+      "invoice_correction.already_open",
+      "sale.correction_history_unusable",
+    ].map((code) => [codeMessage(code, "en"), codeMessage(code, "es")]),
+  ).toEqual([
+    ["This receipt or invoice cannot be corrected.", "Este ticket o factura no se puede corregir."],
+    [
+      "A correction to this receipt or invoice is already under way.",
+      "Ya hay una corrección en curso de este ticket o factura.",
+    ],
+    [
+      "The earlier corrections to this receipt or invoice cannot be read.",
+      "No se pueden leer las correcciones anteriores de este ticket o factura.",
+    ],
+  ]);
 });

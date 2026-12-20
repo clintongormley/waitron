@@ -33,6 +33,8 @@ const F3 = {
   issuedOn: "2026-12-07",
   total: "1000.00",
   kind: "full" as const,
+  waiting: true,
+  left: "1000.00",
 };
 
 const PAYMENT_LINK_COLOUR = "rgb(17, 93, 201)";

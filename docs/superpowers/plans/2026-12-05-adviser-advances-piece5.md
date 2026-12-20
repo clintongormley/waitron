@@ -32,8 +32,8 @@ read its output. No test was run for this plan.
 
 | PR | What a person can do when it lands | Tasks | Migration | Waits on | Size (product / test) |
 | --- | --- | --- | --- | --- | --- |
-| **5a-i** | No-show and Cancel on a booking with a waiting payment file its corrective by themselves, after a confirmation; Cancel asks Keep the payment or Give it back | 1, 2, 3, 4, 8 (its part) | yes (core's starting migration rebuilt; test venues reset) | Task 4 only: lane P's drawing of the two confirmations and the owner's OK | ~390 / ~830 |
-| **5a-ii** | **Give back** on a waiting payment's ⋮ files a corrective of the whole of it; a booking whose payment a bill took off goes from booked to completed, with a **Complete** button | 5, 8 (its part) | no | its screen step: lane P's drawing and the owner's OK, asked explicitly (below) | ~180 / ~380 |
+| **5a-i** | No-show and Cancel on a booking with a waiting payment file its corrective by themselves, after a confirmation; Cancel asks Keep the payment or Give it back | 1, 2, 3, 4, 8 (its part) | yes (core's starting migration rebuilt; test venues reset) | Task 4's look: lane N's pictures of the two confirmations, lane P's read and the owner's OK, before landing | ~390 / ~830 |
+| **5a-ii** | **Give back** on a waiting payment's ⋮ files a corrective of the whole of it; a booking whose payment a bill took off goes from booked to completed, with a **Complete** button | 5, 8 (its part) | no | its screen step: lane N's pictures, lane P's read and the owner's OK, asked explicitly (below) | ~180 / ~380 |
 | **5b** | **Give back the VAT** records VAT handed back; the accountant workbook shows Kept, Given back and the VAT the customer could ask back | 7, 8 (its part) | no (5a-i's table already admits `vat_given_back`) | 5a-i on main | ~145 / ~330 |
 | **5c** | At the till, **Refund the difference** refunds a booking payment's excess through the one refund window | 6 | no | lane F's OVERPAID 3a, 3b and 3c on main | ~200 / ~320 |
 
@@ -143,7 +143,7 @@ opened on that payment. No new till route, so no new profile-actions or profile-
 
 **Current design:** piece 4's till frames `T1`–`T6-unsent` (owner, 7 Dec) for the refusal; the refund
 spec's frame 4 (owner, 8 Dec) and lane F's two-payment refund drawing (3a-ii; whether the owner has
-approved it yet, not checked). The refusal's third choice is a look change: lane P draws it from the
+approved it yet, not checked). The refusal's third choice is a look change: lane N draws it from the
 `T` refusal frame and the owner approves it before the till part is built. **Pieces used:** the red
 line and `wt-form-actions` of piece 4's refusal; the refund window (`till-bill-refund.ts`,
 `bill-refund-dialog.ts`, `refundResult` in `give-back-result.ts`). No new shared piece.
@@ -424,6 +424,10 @@ is never printed. Existing device callers behave exactly as before.
 **Files:** `packages/bookings/src/bookings.ts` (397 lines), `routes.ts`, `testing/fake-core.ts`,
 tests beside them; `apps/server/src/booking-advance-outcome.test.ts` for the end-to-end cases.
 
+- As built (2026-12-19, after finish-branch's review): No-show and Cancel send the payments their
+  dialog named (`[]` when it asked nothing); core's `creditBookingAdvances` works out what waits and
+  refuses `booking.payments_changed` when it differs, and Cancel's `deposit` is required when the
+  request names a payment. The two bullets below are the plan as first written.
 - `markNoShow` changes the status first (`advanceStatus`, `bookings.ts:318`), then calls
   `core.creditBookingAdvances({ outcome: "kept" })` over the booking's payments when
   `describeAdvances` shows one waiting; the verb skips any a bill took off. With none waiting it
@@ -446,8 +450,8 @@ tests beside them; `apps/server/src/booking-advance-outcome.test.ts` for the end
 
 ### Task 4 (5a-i): the No-show and Cancel confirmations (screen)
 
-**Waits for** lane P's drawing of the two confirmations, from the booking-payment frames `B1`–
-`B4-menu` (owner, 7 Dec; DESIGN.md "Booking payments"), and the owner's OK (lane rule 5). Tasks 1–3
+**Its look waits for** the owner's OK on lane N's pictures of the two confirmations (read by lane P), drawn from the booking-payment frames `B1`–
+`B4-menu` (owner, 7 Dec; DESIGN.md "Booking payments"; lane rule 5). Tasks 1–3
 do not wait.
 
 **Files:** a new `packages/bookings/src/dashboard/booking-payment-actions.ts` (the screen file,
@@ -457,11 +461,12 @@ do not wait.
 - No-show and Cancel (`bookings-screen.ts:593`, `:653`, no confirmation today) open `wt-dialog` only
   when a payment is waiting. No-show: "The payment of 40,00 € (S/4) is kept, and S/4 is corrected to
   zero." with **Mark no-show** and **Stop**. Cancel: **Keep the payment**, **Give it back** and
-  **Stop**. Refusals show in the shared red line above the buttons (`FormFeedback`); words for the
-  codes Task 3 can return go in `BOOKINGS_CODE_MESSAGES` (`strings.ts:312`), each saying what failed
-  only (`invoice_correction.already_open`, `sale.correction_not_admitted`, `clock.unconfirmed` and any
-  others Task 3 adds).
-- **Pieces used:** `wt-dialog`, `wt-form-actions`, `FormFeedback`. No new shared piece.
+  **Stop**. Refusals show in `wt-form-actions`' red line above the buttons; the words for the core
+  codes Task 3 can return are in the dashboard's `apps/dashboard/src/i18n/codes.ts`, each saying what
+  failed only (as built, 2026-12-19).
+- **Pieces used:** `wt-dialog`, `wt-form-actions` (stacked on an upright phone through
+  `MediaQueryController`), `choicesBesideClose`, `signInInPlace`; the list's floating red box for a
+  payments-changed refusal once the dialog has closed. No new shared piece (as built, 2026-12-20).
 - [ ] **Failing tests:** "no-show with no waiting payment asks nothing"; "no-show with one names it and
   offers Mark no-show and Stop"; "cancel offers Keep the payment, Give it back and Stop, and sends the
   choice"; "a refusal shows one bottom message and the booking keeps its controls"; the a11y test.
@@ -471,7 +476,7 @@ do not wait.
 
 ### Task 5 (5a-ii): whole Give back, and Complete on a booked booking
 
-**Waits for** 5a-i on main. Its screen step waits for lane P's drawing and the owner's OK; that
+**Waits for** 5a-i on main. Its screen step's look waits for lane P's read of lane N's pictures and the owner's OK; that
 question says the three additions below came from the watcher's 6 Dec clearance, not the owner's
 words, and asks the owner for each.
 
@@ -512,8 +517,8 @@ lane F's 3a–3c have landed, before building.
   refused `advance.nothing_kept` ("This booking's payment was not kept.") and
   `advance.vat_already_given_back` ("This VAT was already given back."). `POST
   /management-api/bookings/:id/vat-given-back` through `gatedIssuance`; **Give back the VAT (3,64 €)**
-  on a kept booking, in `booking-payment-actions.ts`, with its look drawn by lane P and approved by
-  the owner first.
+  on a kept booking, in `booking-payment-actions.ts`, with its look drawn by lane N, read by lane P
+  and approved by the owner first.
 - **Workbook.** `AccountantInvoice` (`accountant-export.ts:62-92`, READ) gains `outcome?: { kept:
   Decimal | null; givenBack: Decimal | null; vatOpen: Decimal | null }`, filled from
   `advance_outcomes` by `readAccountantInvoices` on a booking payment's corrective; three columns
@@ -541,8 +546,8 @@ lane F's 3a–3c have landed, before building.
 1. **Need.** The ask: "Waitron issues the corrective for a no-show's kept deposit by itself, at every
    venue" (the adviser sheet, quoted above). Once landed, a manager's No-show or Cancel files it with
    nothing else to do, at every venue (no setting). Still unavailable: giving back a booking payment
-   a bill already took off (Q4). The simplest thing that meets the ask is Tasks 1, 2, 4 and 5's two
-   dialogs, with Task 3's delivery: whole credits at No-show or Cancel. The extras, each owner-asked:
+   a bill already took off (Q4). The simplest thing that meets the ask is Tasks 1, 2 (with its delivery), 3 and 4's two
+   dialogs: whole credits at No-show or Cancel. The extras, each owner-asked:
    **Give back** (D7's "Give it back", and piece 4's Q9 hole), the till's difference (D4), the
    workbook (D8), the VAT record (D8, rarely used by the owner's own account: "quite possibly we won't
    even know who the customer is"). One extra table every later reader of corrections may have to
@@ -578,7 +583,7 @@ the largest, each touch three product files).
    close of day marks it a no-show and keeps the payment. **Recommended: (a)**: only a person knows
    whether the party moved the date.
 6. **A company corrective that was not emailed.** (a) staff email it from the till's Find a bill
-   (no new code; Task 3 tests it); (b) also an **Email** on the booking's payment in the dashboard, a
+   (no new code; Task 2 tests it); (b) also an **Email** on the booking's payment in the dashboard, a
    new management route by sale id (~50 product lines, ~100 test lines), which piece 4's Q6 left out.
    **Recommended: (a)**: a payment recorded with an address is emailed by itself, so this is rare.
 7. **Money given back in the takings report.** The payment's `other` tender counts on the day it was

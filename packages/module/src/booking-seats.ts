@@ -31,6 +31,30 @@ export interface DescribedAdvance {
   issuedOn: string;
   total: Decimal;
   kind: "ticket" | "full";
+  /** No bill holds it and its correctives leave something, whatever the booking's day or status. */
+  waiting: boolean;
+  /** What its correctives leave, while it is waiting. */
+  left: Decimal | null;
+}
+
+/** A waiting payment as the person's confirmation named it. */
+export interface ConfirmedAdvance {
+  saleId: string;
+  /** What is left of it, which the credit takes to zero. */
+  amount: Decimal;
+  /** Its current document's number. */
+  invoiceNumber: string;
+}
+
+export interface CreditBookingAdvancesRequest {
+  /** Every payment the booking holds. */
+  saleIds: readonly string[];
+  /** The waiting payments the person confirmed, exactly; nothing is credited unless they match. */
+  payments: readonly ConfirmedAdvance[];
+  outcome: "kept" | "given_back";
+  /** The dashboard session whose person must hold `sale.rectify`. */
+  authz: { managementSessionId: string };
+  personId: string;
 }
 
 /** Core's verbs for a payment a booking receives before its day. */
@@ -43,6 +67,14 @@ export interface BookingAdvanceServices {
   ): Promise<{ saleId: string }>;
   /** In `saleIds`' order. */
   describeAdvances(tx: Transaction, saleIds: readonly string[]): Promise<DescribedAdvance[]>;
+  /**
+   * Credits whole each of `saleIds` still waiting, recording `outcome`, once those are exactly
+   * `payments`; refuses `booking.payments_changed` otherwise.
+   */
+  creditBookingAdvances(
+    tx: Transaction,
+    req: CreditBookingAdvancesRequest,
+  ): Promise<{ saleId: string; correctiveSaleId: string }[]>;
   emailBookingAdvance(
     tx: Transaction,
     saleId: string,

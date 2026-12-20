@@ -14,12 +14,13 @@ import {
   floorZones,
 } from "@waitron/db";
 import type { Database, Transaction } from "@waitron/db";
-import type { CoreServices } from "@waitron/module";
+import type { CoreServices, CreditBookingAdvancesRequest } from "@waitron/module";
+import type { BookingCloser } from "./bookings.js";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { seedNode, seedVenue, seedZone } from "@waitron/db/testing/seed.js";
 import { bookings } from "./schema/bookings.js";
 import { BOOKINGS_TEST_MIGRATIONS } from "./testing/migrations.js";
-import { fakeCore } from "./testing/fake-core.js";
+import { fakeCore, UNPAID_CLOSER } from "./testing/fake-core.js";
 import { BOOKINGS_TABLE_REMOVAL } from "./table-removal.js";
 import {
   cancelBooking,
@@ -149,7 +150,7 @@ describe("createBooking + listBookings", () => {
       ),
     ).rejects.toMatchObject({ code: "booking.invalid" });
 
-    await scoped((tx) => cancelBooking(tx, id));
+    await scoped((tx) => cancelBooking(tx, id, UNPAID_CLOSER));
     await expect(scoped((tx) => completeBooking(tx, id))).rejects.toMatchObject({
       code: "booking.invalid_transition",
     });
@@ -589,22 +590,22 @@ describe("lifecycle verbs", () => {
   it("cancelBooking: booked → cancelled, and seated → cancelled", async () => {
     const { createdBy } = await setupVenue();
     const bookedId = await seedBooking(createdBy, "booked");
-    await scoped((tx) => cancelBooking(tx, bookedId));
+    await scoped((tx) => cancelBooking(tx, bookedId, UNPAID_CLOSER));
     expect((await scoped((tx) => getBooking(tx, bookedId)))!.status).toBe("cancelled");
 
     const seatedId = await seedBooking(createdBy, "seated");
-    await scoped((tx) => cancelBooking(tx, seatedId));
+    await scoped((tx) => cancelBooking(tx, seatedId, UNPAID_CLOSER));
     expect((await scoped((tx) => getBooking(tx, seatedId)))!.status).toBe("cancelled");
   });
 
   it("markNoShow: booked → no_show; illegal from another state → booking.invalid_transition", async () => {
     const { createdBy } = await setupVenue();
     const id = await seedBooking(createdBy, "booked");
-    await scoped((tx) => markNoShow(tx, id));
+    await scoped((tx) => markNoShow(tx, id, UNPAID_CLOSER));
     expect((await scoped((tx) => getBooking(tx, id)))!.status).toBe("no_show");
 
     const seatedId = await seedBooking(createdBy, "seated");
-    await expect(scoped((tx) => markNoShow(tx, seatedId))).rejects.toMatchObject({
+    await expect(scoped((tx) => markNoShow(tx, seatedId, UNPAID_CLOSER))).rejects.toMatchObject({
       code: "booking.invalid_transition",
     });
   });
@@ -623,18 +624,24 @@ describe("lifecycle verbs", () => {
 
   it("distinguishes an absent id (booking.not_found) from a wrong-state one (invalid_transition)", async () => {
     const { createdBy } = await setupVenue();
-    await expect(scoped((tx) => cancelBooking(tx, randomUUID()))).rejects.toMatchObject({
+    await expect(
+      scoped((tx) => cancelBooking(tx, randomUUID(), UNPAID_CLOSER)),
+    ).rejects.toMatchObject({
       code: "booking.not_found",
     });
-    await expect(scoped((tx) => markNoShow(tx, randomUUID()))).rejects.toMatchObject({
-      code: "booking.not_found",
-    });
+    await expect(scoped((tx) => markNoShow(tx, randomUUID(), UNPAID_CLOSER))).rejects.toMatchObject(
+      {
+        code: "booking.not_found",
+      },
+    );
     await expect(scoped((tx) => completeBooking(tx, randomUUID()))).rejects.toMatchObject({
       code: "booking.not_found",
     });
 
     const completedId = await seedBooking(createdBy, "completed");
-    await expect(scoped((tx) => cancelBooking(tx, completedId))).rejects.toMatchObject({
+    await expect(
+      scoped((tx) => cancelBooking(tx, completedId, UNPAID_CLOSER)),
+    ).rejects.toMatchObject({
       code: "booking.invalid_transition",
     });
   });
@@ -782,7 +789,7 @@ describe("seatBooking", () => {
         createdBy,
       }),
     );
-    await scoped((tx) => cancelBooking(tx, id));
+    await scoped((tx) => cancelBooking(tx, id, UNPAID_CLOSER));
     await expect(scoped((tx) => seatBooking(tx, id, { seatedBy }, core))).rejects.toMatchObject({
       code: "booking.invalid_transition",
     });
@@ -803,7 +810,7 @@ describe("seatBooking", () => {
         createdBy,
       }),
     );
-    await scoped((tx) => cancelBooking(tx, id));
+    await scoped((tx) => cancelBooking(tx, id, UNPAID_CLOSER));
     await expect(scoped((tx) => seatBooking(tx, id, { seatedBy }, core))).rejects.toMatchObject({
       code: "booking.invalid_transition",
     });
@@ -831,7 +838,7 @@ describe("seatBooking", () => {
     const cancellingCore: CoreServices = {
       ...core,
       async seatTable(tx, req) {
-        await cancelBooking(tx, id);
+        await cancelBooking(tx, id, UNPAID_CLOSER);
         return core.seatTable(tx, req);
       },
     };
@@ -1185,6 +1192,8 @@ describe("recordBookingAdvance", () => {
           issuedOn: "2026-12-07",
           total: "1000.00",
           kind: "full",
+          waiting: true,
+          left: "1000.00",
         },
       ],
       [unpaid]: [],
@@ -1248,5 +1257,169 @@ describe("a table off the layout in force on the booking's day", () => {
       bookingDate: "2026-08-21",
       tableId: null,
     });
+  });
+});
+
+describe("no-show and cancel with a booking's payments", () => {
+  async function paidVenue() {
+    await seedVenue(db, { name: "Front counter", invoiceLocales: ["es-ES"] });
+    const core = fakeCore({ nodeId: await seedNode(db) });
+    const createdBy = await seedPerson(db);
+    const by: BookingCloser = {
+      core: core.bookingAdvances,
+      payments: [],
+      managementSessionId: "session-1",
+      personId: createdBy,
+    };
+    const paidBooking = async () => {
+      const id = await seedBooking(createdBy, "booked");
+      const { saleId } = await scoped((tx) =>
+        recordBookingAdvance(
+          tx,
+          id,
+          {
+            amount: decimal("40.00"),
+            receivedOn: "2026-08-10",
+            invoice: { kind: "ticket" },
+            recordedBy: createdBy,
+            submissionId: randomUUID(),
+          },
+          core.bookingAdvances,
+        ),
+      );
+      const [payment] = await scoped((tx) => core.bookingAdvances.describeAdvances(tx, [saleId]));
+      const payments = [{ saleId, amount: payment!.left!, invoiceNumber: payment!.invoiceNumber }];
+      return { id, saleId, payments };
+    };
+    return { core, createdBy, by, paidBooking };
+  }
+
+  const statusOf = async (id: string) => (await scoped((tx) => getBooking(tx, id)))!.status;
+
+  it("no-show with a waiting payment calls the seat with what was confirmed and kept, after the status change", async () => {
+    const { core, createdBy, by, paidBooking } = await paidVenue();
+    const { id, saleId, payments } = await paidBooking();
+    const seen: string[] = [];
+    const credit = core.bookingAdvances.creditBookingAdvances;
+    const watched = {
+      ...by,
+      payments,
+      core: {
+        creditBookingAdvances: async (tx: Transaction, req: CreditBookingAdvancesRequest) => {
+          seen.push((await getBooking(tx, id))!.status);
+          return credit(tx, req);
+        },
+      },
+    };
+    await scoped((tx) => markNoShow(tx, id, watched));
+    expect(seen).toEqual(["no_show"]);
+    expect(core.credited).toEqual([
+      {
+        saleIds: [saleId],
+        payments,
+        outcome: "kept",
+        authz: { managementSessionId: "session-1" },
+        personId: createdBy,
+      },
+    ]);
+    expect(await statusOf(id)).toBe("no_show");
+  });
+
+  it("the seat's refusal leaves it booked", async () => {
+    const { core, by, paidBooking } = await paidVenue();
+    const { id, payments } = await paidBooking();
+    const refusing = {
+      ...by,
+      payments,
+      core: {
+        ...core.bookingAdvances,
+        creditBookingAdvances: () => Promise.reject(new Error("filing refused")),
+      },
+    };
+    await expect(scoped((tx) => markNoShow(tx, id, refusing))).rejects.toThrow("filing refused");
+    await expect(
+      scoped((tx) => cancelBooking(tx, id, { ...refusing, deposit: "keep" })),
+    ).rejects.toThrow("filing refused");
+    expect(await statusOf(id)).toBe("booked");
+  });
+
+  it("a close confirming nothing while a payment waits is refused booking.payments_changed and stays booked", async () => {
+    const { core, by, paidBooking } = await paidVenue();
+    const { id } = await paidBooking();
+    await expect(scoped((tx) => markNoShow(tx, id, by))).rejects.toMatchObject({
+      code: "booking.payments_changed",
+    });
+    await expect(scoped((tx) => cancelBooking(tx, id, by))).rejects.toMatchObject({
+      code: "booking.payments_changed",
+    });
+    expect(await statusOf(id)).toBe("booked");
+    expect(core.credited).toEqual([]);
+  });
+
+  it("cancel naming payments with no deposit is refused field deposit, stays booked and credits nothing", async () => {
+    const { core, by, paidBooking } = await paidVenue();
+    const { id, payments } = await paidBooking();
+    await expect(scoped((tx) => cancelBooking(tx, id, { ...by, payments }))).rejects.toMatchObject({
+      code: "management.request_invalid",
+      params: { field: "deposit" },
+    });
+    expect(await statusOf(id)).toBe("booked");
+    expect(core.credited).toEqual([]);
+  });
+
+  it("a booking with no payment, or none waiting, closes confirming nothing and credits nothing", async () => {
+    const { core, createdBy, by, paidBooking } = await paidVenue();
+    const unpaid = await seedBooking(createdBy, "booked");
+    await scoped((tx) => markNoShow(tx, unpaid, by));
+    expect(await statusOf(unpaid)).toBe("no_show");
+
+    const { id, payments } = await paidBooking();
+    await scoped((tx) => markNoShow(tx, id, { ...by, payments }));
+    const again = await paidBooking();
+    await scoped((tx) =>
+      cancelBooking(tx, again.id, { ...by, payments: again.payments, deposit: "keep" }),
+    );
+    const creditedBefore = core.credited.length;
+    // The payments now credited are no longer waiting.
+    const reopen = (bookingId: string) =>
+      db.execute(sql`update bookings set status = 'booked' where id = ${bookingId}`);
+    await reopen(id);
+    await reopen(again.id);
+    await scoped((tx) => markNoShow(tx, id, by));
+    await scoped((tx) => cancelBooking(tx, again.id, by));
+    expect(await statusOf(id)).toBe("no_show");
+    expect(await statusOf(again.id)).toBe("cancelled");
+    expect(core.credited).toHaveLength(creditedBefore);
+  });
+
+  it("cancel with give_back calls the seat with given_back, and keep with kept", async () => {
+    const { core, createdBy, by, paidBooking } = await paidVenue();
+    const given = await paidBooking();
+    const kept = await paidBooking();
+    const givenShown = given.payments;
+    const keptShown = kept.payments;
+    await scoped((tx) =>
+      cancelBooking(tx, given.id, { ...by, payments: givenShown, deposit: "give_back" }),
+    );
+    await scoped((tx) =>
+      cancelBooking(tx, kept.id, { ...by, payments: keptShown, deposit: "keep" }),
+    );
+    expect(await statusOf(given.id)).toBe("cancelled");
+    expect(core.credited).toEqual([
+      {
+        saleIds: [given.saleId],
+        payments: givenShown,
+        outcome: "given_back",
+        authz: { managementSessionId: "session-1" },
+        personId: createdBy,
+      },
+      {
+        saleIds: [kept.saleId],
+        payments: keptShown,
+        outcome: "kept",
+        authz: { managementSessionId: "session-1" },
+        personId: createdBy,
+      },
+    ]);
   });
 });

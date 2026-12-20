@@ -37,6 +37,17 @@ export interface BookingPayment {
   issuedOn: string;
   total: string;
   kind: "ticket" | "full";
+  /** No bill holds it and its correctives leave something. */
+  waiting: boolean;
+  /** What its correctives leave, while it is waiting. */
+  left: string | null;
+}
+
+/** A waiting payment as a No-show or Cancel confirmation named it. */
+export interface ConfirmedPayment {
+  saleId: string;
+  amount: string;
+  invoiceNumber: string;
 }
 
 export interface BookingPaymentInput {
@@ -115,12 +126,17 @@ export class BookingApi {
     return this.#request<{ tabId: string }>(`/management-api/bookings/${id}/seat`, "POST", req);
   }
 
-  cancelBooking(id: string): Promise<void> {
-    return this.#request<void>(`/management-api/bookings/${id}/cancel`, "POST");
+  /** `payments` are those the confirmation named, `[]` when it asked nothing; `deposit` goes with
+   * any it named. */
+  cancelBooking(
+    id: string,
+    req: { payments: ConfirmedPayment[]; deposit?: "keep" | "give_back" },
+  ): Promise<void> {
+    return this.#request<void>(`/management-api/bookings/${id}/cancel`, "POST", req);
   }
 
-  markNoShow(id: string): Promise<void> {
-    return this.#request<void>(`/management-api/bookings/${id}/no-show`, "POST");
+  markNoShow(id: string, req: { payments: ConfirmedPayment[] }): Promise<void> {
+    return this.#request<void>(`/management-api/bookings/${id}/no-show`, "POST", req);
   }
 
   completeBooking(id: string): Promise<void> {

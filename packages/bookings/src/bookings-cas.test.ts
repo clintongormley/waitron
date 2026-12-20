@@ -16,6 +16,7 @@ import { seedNode, seedVenue, seedZone } from "@waitron/db/testing/seed.js";
 import { bookings } from "./schema/bookings.js";
 import { BOOKINGS_TEST_MIGRATIONS } from "./testing/migrations.js";
 import { cancelBooking, createBooking } from "./bookings.js";
+import { UNPAID_CLOSER } from "./testing/fake-core.js";
 import "./errors.js";
 
 const suite = useVenueDb({ migrations: BOOKINGS_TEST_MIGRATIONS, timeoutMs: 60_000 });
@@ -58,7 +59,9 @@ describe("seatBooking compare-and-swap guard", () => {
         createdBy,
       }),
     );
-    await withTransaction(suite.db, (tx: Transaction) => cancelBooking(tx, bookingId));
+    await withTransaction(suite.db, (tx: Transaction) =>
+      cancelBooking(tx, bookingId, UNPAID_CLOSER),
+    );
 
     await withTransaction(suite.db, async (tx: Transaction) => {
       // seatBooking's terminal WHERE verbatim.

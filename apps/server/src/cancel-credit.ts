@@ -28,7 +28,7 @@ import { holdsPayment } from "./bill-payment-rows.js";
 import { readShownCorrectiveDelivery } from "./corrective-delivery.js";
 import type { InvoiceCorrectionDeps } from "./invoice-corrections.js";
 import { deliverPartialCorrective } from "./partial-corrective.js";
-import type { DeviceRequestConfig } from "./trading-context.js";
+import type { DeviceRequestConfig, SaleOriginConfig } from "./trading-context.js";
 
 /** The invoice a working order issued, as {@link creditWholeInvoice} credits it. */
 export interface IssuedInvoice {
@@ -99,7 +99,7 @@ type CreditDeps = { backend: FiscalBackend; clock: TrustedClock } & Pick<
  * Credit the invoice a correction of `invoice` is filed against (`correctionTargetFor`): what is
  * left of it (`standingCredit`), or each of its own lines reversed whole while no correction
  * changes what it owes (`earlierCorrectionsOf`), a line taking an advance off included. Filed
- * under the request's device; settles nothing. Delivered by `deliverPartialCorrective`: a
+ * under the request's origin; settles nothing. Delivered by `deliverPartialCorrective`: a
  * corrective the regime admits as a full invoice's goes in the full invoices' corrective series
  * and is sent under `credit.personId` the way the give-back form would default to
  * (`readShownCorrectiveDelivery`), recorded as unsent when the form would show none; a receipt's
@@ -111,7 +111,7 @@ type CreditDeps = { backend: FiscalBackend; clock: TrustedClock } & Pick<
 export async function creditToZero(
   tx: Transaction,
   deps: CreditDeps,
-  cfg: DeviceRequestConfig,
+  cfg: SaleOriginConfig,
   invoice: IssuedInvoice,
   authz: RecordCorrectionInput["authz"],
   credit: {

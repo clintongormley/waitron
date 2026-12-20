@@ -78,6 +78,28 @@ abrirlo en otra pestaña para seguir en **Reservas**.
 Elige **Enviar por correo** para enviar el ticket o la factura a la dirección que indiques. En el
 móvil, elige el documento por su número en el menú de la fila.
 
+Cuando una reserva tiene un pago que ninguna cuenta ha descontado todavía, **No presentada** abre
+**¿Marcar como no presentada?**. Muestra cada uno de esos pagos, con su importe y su número de
+factura, y dice que el pago se conserva y que su ticket o factura se rectifica a cero. Elige
+**Marcar no presentada**, o **Parar** para dejar la reserva como estaba. Waitron registra esa
+corrección en ese momento: no se devuelve nada y no se imprime nada.
+
+**Cancelar** en esa reserva abre **¿Cancelar esta reserva?**. Elige **Conservar el pago**,
+**Devolverlo** o **Parar**. Tanto **Conservar el pago** como **Devolverlo** registran la misma
+corrección. **Devolverlo** además registra el dinero como devuelto: Waitron no mueve dinero, así
+que devuélvelo a la empresa fuera de Waitron, por ejemplo por transferencia.
+
+En esa reserva, **No presentada** y **Cancelar** necesitan el permiso **Emitir tickets y facturas
+rectificativos** además de **Gestionar reservas**. Sin ellos, el diálogo lo indica y mantiene sus
+opciones: elige una de nuevo para que inicie sesión alguien que los tenga, y Waitron aplica esa
+opción.
+
+Una corrección de factura se envía por correo a la dirección a la que se envió la factura del pago,
+y una corrección de ticket a la dirección a la que se envió su ticket, cuando el servidor puede
+enviar correo. Si no, no se envía. Aparece en **Buscar cuenta o ticket** en la caja, donde puedes
+imprimirla o enviar por correo una corrección de factura
+([Buscar cuenta o ticket](table-service.md#find-a-bill)).
+
 ## Activar o desactivar Pagos o Normativa laboral española {#module-state}
 
 Como administrador, elige **Desactivar** o **Activar** en el menú de la fila del módulo y confirma.

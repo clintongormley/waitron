@@ -481,7 +481,10 @@ async function mounted() {
     },
     () => {},
   );
-  const routeCore = () => ({ ...core(), bookingAdvances: unusedBookingAdvances() });
+  const routeCore = () => ({
+    ...core(),
+    bookingAdvances: { ...unusedBookingAdvances(), withIssuance: withTransaction },
+  });
   VENUE_SERVICE_ROUTES.mount(app, { db: venue.db, cfg: venue.cfg, core: routeCore() }, () => {});
   BOOKINGS_ROUTES.mount(app, { db: venue.db, cfg: venue.cfg, core: routeCore() }, () => {});
   const request = async (method: string, id: string, kind: "zone" | "department" = "department") =>
@@ -504,7 +507,8 @@ async function mounted() {
   const cancel = (id: string) =>
     app.request(`/management-api/bookings/${id}/cancel`, {
       method: "POST",
-      headers: { cookie },
+      headers: { cookie, "content-type": "application/json" },
+      body: JSON.stringify({ payments: [] }),
     });
   return { request, book, cancel };
 }

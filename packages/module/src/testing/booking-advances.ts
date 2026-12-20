@@ -7,6 +7,7 @@ export function unusedBookingAdvances(): BookingAdvanceServices {
     withIssuance: () => unused(),
     issueBookingAdvance: unused,
     describeAdvances: async () => [],
+    creditBookingAdvances: unused,
     emailBookingAdvance: unused,
   };
 }

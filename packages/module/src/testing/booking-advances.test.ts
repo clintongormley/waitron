@@ -23,5 +23,14 @@ it("refuses every booking payment verb and describes no payments", async () => {
   await expect(
     advances.emailBookingAdvance(tx, "s", { requestKey: "k", personId: "p", recipient: "r" }),
   ).rejects.toEqual(refusal);
+  await expect(
+    advances.creditBookingAdvances(tx, {
+      saleIds: ["s"],
+      payments: [],
+      outcome: "kept",
+      authz: { managementSessionId: "m" },
+      personId: "p",
+    }),
+  ).rejects.toEqual(refusal);
   await expect(advances.describeAdvances(tx, ["s"])).resolves.toEqual([]);
 });

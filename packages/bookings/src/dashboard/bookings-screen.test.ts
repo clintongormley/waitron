@@ -209,12 +209,12 @@ describe("bookings-screen", () => {
   });
 
   it.each([
-    ["booking.no_show", "booked", "markNoShow"],
-    ["booking.cancel", "booked", "cancelBooking"],
-    ["booking.complete", "seated", "completeBooking"],
+    ["booking.no_show", "booked", "markNoShow", [{ payments: [] }]],
+    ["booking.cancel", "booked", "cancelBooking", [{ payments: [] }]],
+    ["booking.complete", "seated", "completeBooking", []],
   ] as const)(
     "runs %s on the booking chosen from the phone list",
-    async (label, status, method) => {
+    async (label, status, method, rest) => {
       const api = stubApi({
         listBookings: vi
           .fn()
@@ -230,7 +230,7 @@ describe("bookings-screen", () => {
       const menu = table.shadowRoot!.querySelector('[data-row-key="bk-target"] wt-row-actions')!;
       await userEvent.click(menu.shadowRoot!.querySelector("button")!);
       await page.getByRole("button", { name: t(label), exact: true }).click();
-      expect(api[method]).toHaveBeenCalledExactlyOnceWith("bk-target");
+      expect(api[method]).toHaveBeenCalledExactlyOnceWith("bk-target", ...rest);
     },
   );
 
@@ -729,7 +729,7 @@ describe("bookings-screen", () => {
     await flush(el);
     await click(el, "no-show-bk-late");
     await flush(el);
-    expect(api.markNoShow).toHaveBeenCalledWith("bk-late");
+    expect(api.markNoShow).toHaveBeenCalledWith("bk-late", { payments: [] });
     expect(api.listBookings).toHaveBeenCalledTimes(2);
   });
 
@@ -739,7 +739,7 @@ describe("bookings-screen", () => {
     await flush(el);
     await click(el, "cancel-bk-late");
     await flush(el);
-    expect(api.cancelBooking).toHaveBeenCalledWith("bk-late");
+    expect(api.cancelBooking).toHaveBeenCalledWith("bk-late", { payments: [] });
     expect(api.listBookings).toHaveBeenCalledTimes(2);
   });
 

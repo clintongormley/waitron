@@ -6,6 +6,7 @@ import { tableInService, diningTables, type Transaction } from "@waitron/db";
 import { AppError, isValidGuestCount, type Decimal } from "@waitron/shared";
 import type {
   BookingAdvanceServices,
+  ConfirmedAdvance,
   CoreServices,
   DescribedAdvance,
   IssueBookingAdvanceRequest,
@@ -336,12 +337,55 @@ async function advanceStatus(
   throw new AppError("booking.invalid_transition", { bookingId: id });
 }
 
-export async function cancelBooking(tx: Transaction, id: string): Promise<void> {
-  await advanceStatus(tx, id, ["booked", "seated"], "cancelled");
+/** Who closes a booking, what their confirmation named, and the core verb that credits it. */
+export interface BookingCloser {
+  core: Pick<BookingAdvanceServices, "creditBookingAdvances">;
+  /** The waiting payments the person confirmed; `[]` when nothing was asked. */
+  payments: readonly ConfirmedAdvance[];
+  /** The session whose person the corrective's `sale.rectify` check reads. */
+  managementSessionId: string;
+  personId: string;
 }
 
-export async function markNoShow(tx: Transaction, id: string): Promise<void> {
+// Callers move the status first, so a booking in the wrong state is refused before the credit. A
+// booking that never received a payment, closed confirming none, does not ask core.
+async function closeWithPayments(
+  tx: Transaction,
+  id: string,
+  by: BookingCloser,
+  outcome: "kept" | "given_back",
+): Promise<void> {
+  const links = await tx
+    .select({ saleId: bookingAdvances.advanceSaleId })
+    .from(bookingAdvances)
+    .where(eq(bookingAdvances.bookingId, id))
+    .orderBy(asc(bookingAdvances.createdAt), asc(bookingAdvances.id));
+  if (links.length === 0 && by.payments.length === 0) return;
+  await by.core.creditBookingAdvances(tx, {
+    saleIds: links.map((link) => link.saleId),
+    payments: by.payments,
+    outcome,
+    authz: { managementSessionId: by.managementSessionId },
+    personId: by.personId,
+  });
+}
+
+/** `deposit` is the choice for the payments `by` names, required when it names any. */
+export async function cancelBooking(
+  tx: Transaction,
+  id: string,
+  by: BookingCloser & { deposit?: "keep" | "give_back" },
+): Promise<void> {
+  if (by.payments.length > 0 && by.deposit === undefined) {
+    throw new AppError("management.request_invalid", { field: "deposit" });
+  }
+  await advanceStatus(tx, id, ["booked", "seated"], "cancelled");
+  await closeWithPayments(tx, id, by, by.deposit === "give_back" ? "given_back" : "kept");
+}
+
+export async function markNoShow(tx: Transaction, id: string, by: BookingCloser): Promise<void> {
   await advanceStatus(tx, id, ["booked"], "no_show");
+  await closeWithPayments(tx, id, by, "kept");
 }
 
 export async function completeBooking(tx: Transaction, id: string): Promise<void> {

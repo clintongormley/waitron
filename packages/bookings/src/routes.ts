@@ -4,6 +4,7 @@ import { AppError, decimal, isValidEmail, type Decimal } from "@waitron/shared";
 import { withTransaction, type Database, type Transaction } from "@waitron/db";
 import { authorizeManager } from "@waitron/identity";
 import type {
+  ConfirmedAdvance,
   InvoiceRecipientInput,
   IssueBookingAdvanceRequest,
   ModuleRouteContext,
@@ -20,6 +21,7 @@ import {
   recordBookingAdvance,
   seatBooking,
   updateBooking,
+  type BookingCloser,
   type CreateBookingInput,
   type UpdateBookingPatch,
 } from "./bookings.js";
@@ -50,6 +52,7 @@ const STATUS: Record<string, ContentfulStatusCode> = {
   "booking.not_found": 404,
   "booking.invalid": 400,
   "booking.invalid_transition": 409,
+  "booking.payments_changed": 409,
   "booking.table_required": 400,
   "table.not_found": 400,
   "table.inactive": 400,
@@ -66,6 +69,11 @@ const STATUS: Record<string, ContentfulStatusCode> = {
   "invoice_delivery.email_unavailable": 409,
   "invoice_delivery.not_found": 404,
   "submission.id_reused": 409,
+  "sale.correction_not_admitted": 409,
+  "sale.correction_history_unusable": 409,
+  "invoice_correction.already_open": 409,
+  "fiscal.fingerprint_mismatch": 409,
+  "fiscal.chain_handed_over": 409,
 };
 
 const run = createErrorBoundary(STATUS, "booking.failed");
@@ -125,6 +133,40 @@ function requireInvoice(v: unknown): IssueBookingAdvanceRequest["invoice"] {
     return { kind, recipient: requireRecipient((v as { recipient?: unknown }).recipient) };
   }
   throw new AppError("management.request_invalid", { field: "invoice" });
+}
+
+function requireBodyObject(v: unknown): Record<string, unknown> {
+  if (typeof v !== "object" || v === null || Array.isArray(v)) {
+    throw new AppError("management.request_invalid", { field: "body" });
+  }
+  return v as Record<string, unknown>;
+}
+
+/** The waiting payments the confirmation named; `[]` when it asked nothing. */
+function requirePayments(v: unknown): ConfirmedAdvance[] {
+  const invalid = () => new AppError("management.request_invalid", { field: "payments" });
+  if (!Array.isArray(v)) throw invalid();
+  return v.map((entry: unknown) => {
+    if (typeof entry !== "object" || entry === null) throw invalid();
+    const { saleId, amount, invoiceNumber } = entry as Record<string, unknown>;
+    if (
+      typeof saleId !== "string" ||
+      typeof invoiceNumber !== "string" ||
+      typeof amount !== "string" ||
+      !MONEY.test(amount)
+    ) {
+      throw invalid();
+    }
+    return { saleId, amount: decimal(amount), invoiceNumber };
+  });
+}
+
+/** Cancel's choice for the payments it names: required when it names any, refused otherwise and on
+ * No-show. */
+function requireDeposit(v: unknown, named: boolean): "keep" | "give_back" | undefined {
+  if (!named && v === undefined) return undefined;
+  if (named && (v === "keep" || v === "give_back")) return v;
+  throw new AppError("management.request_invalid", { field: "deposit" });
 }
 
 /**
@@ -308,9 +350,43 @@ export const BOOKINGS_ROUTES: ModuleRoutes = {
       }),
     );
 
-    // ── Lifecycle moves (no body) ────────────────────────────────────────────────────────────────────
-    mountBookingLifecycleVerb("cancel", cancelBooking);
-    mountBookingLifecycleVerb("no-show", markNoShow);
+    // ── Lifecycle moves ──────────────────────────────────────────────────────────────────────────────
+    // No-show and cancel may file correctives for the booking's waiting payments, so a refused
+    // filing rolls the status back and records its incident.
+    const mountClosingVerb = (
+      suffix: string,
+      verb: (
+        tx: Transaction,
+        id: string,
+        by: BookingCloser & { deposit?: "keep" | "give_back" },
+      ) => Promise<void>,
+      readsDeposit: boolean,
+    ): void => {
+      app.post(`/management-api/bookings/:id/${suffix}`, (c) =>
+        run(c, log, async () => {
+          const sessionId = requireManagementSession(c);
+          const id = requireUuidParam(c.req.param("id"), "BookingId");
+          const body = requireBodyObject(await readJsonBody<unknown>(c));
+          const payments = requirePayments(body.payments);
+          const deposit = requireDeposit(body.deposit, readsDeposit && payments.length > 0);
+          await gated(
+            sessionId,
+            (tx, { authorizedBy }) =>
+              verb(tx, id, {
+                core: core.bookingAdvances,
+                payments,
+                managementSessionId: sessionId,
+                personId: authorizedBy,
+                ...(deposit === undefined ? {} : { deposit }),
+              }),
+            core.bookingAdvances.withIssuance,
+          );
+          return c.body(null, 204);
+        }),
+      );
+    };
+    mountClosingVerb("cancel", cancelBooking, true);
+    mountClosingVerb("no-show", markNoShow, false);
     mountBookingLifecycleVerb("complete", completeBooking);
   },
 };

@@ -1,0 +1,262 @@
+import { LitElement, css, html, nothing, type PropertyValues, type TemplateResult } from "lit";
+import { customElement, property, state } from "lit/decorators.js";
+import { MediaQueryController, baseStyles, choicesBesideClose } from "@waitron/ui";
+import "@waitron/ui/src/components/wt-button.js";
+import "@waitron/ui/src/components/wt-dialog.js";
+import "@waitron/ui/src/components/wt-form-actions.js";
+import { formatMoney } from "@waitron/shared";
+import {
+  codeMessage,
+  codeOf,
+  currentLocale,
+  refusedPermission,
+  signInInPlace,
+  type DashboardPermissionContinuation,
+} from "@waitron/dashboard-kit";
+import { t } from "./strings.js";
+import type { Booking, BookingApi, BookingPayment, ConfirmedPayment } from "./client.js";
+
+export type CloseAction = "no_show" | "cancel";
+
+export interface ClosingBooking {
+  booking: Booking;
+  action: CloseAction;
+}
+
+const FROM: Record<CloseAction, readonly Booking["status"][]> = {
+  no_show: ["booked"],
+  cancel: ["booked", "seated"],
+};
+
+/** No-show and Cancel ask first only when they would file a corrective. */
+export function asksBeforeClosing(booking: Booking): boolean {
+  return booking.payments.some((payment) => payment.waiting);
+}
+
+/** No-show or Cancel when nothing was asked, so no payment is named. */
+export function closeBooking(api: BookingApi, action: CloseAction, id: string): Promise<void> {
+  const req = { payments: [] };
+  return action === "no_show" ? api.markNoShow(id, req) : api.cancelBooking(id, req);
+}
+
+/** Each waiting payment the confirmation names, as the server checks it. */
+function namedPayments(booking: Booking): ConfirmedPayment[] {
+  return booking.payments.flatMap(({ saleId, left, invoiceNumber }) =>
+    left === null ? [] : [{ saleId, amount: left, invoiceNumber }],
+  );
+}
+
+type Choice = "no_show" | "keep" | "give_back";
+
+function sendChoice(api: BookingApi, choice: Choice, booking: Booking): Promise<void> {
+  const payments = namedPayments(booking);
+  return choice === "no_show"
+    ? api.markNoShow(booking.id, { payments })
+    : api.cancelBooking(booking.id, { payments, deposit: choice });
+}
+
+/** A signed-in account change redraws the screen, so the refused choice crosses it as a hand-over. */
+const CARRIED_CHOICE = "bookings.close-choice";
+
+interface CarriedChoice {
+  closing: ClosingBooking;
+  choice: Choice;
+}
+
+function paymentSentence(key: "payment.no_show_line" | "payment.cancel_line", p: BookingPayment) {
+  const amount = formatMoney(p.total, currentLocale());
+  return t(key).replace(/\{(amount|number)\}/g, (_, name: string) =>
+    name === "amount" ? amount : p.invoiceNumber,
+  );
+}
+
+/**
+ * The confirmation No-show and Cancel open on a booking holding a waiting payment. It sends the
+ * request itself and answers `booking-closed`, or `booking-close-refused` with the error while it
+ * stays open; `wt-close` when the person stops or it closes itself; before closing itself because no
+ * payment is left to confirm, `booking-close-dropped` with the refusal's code.
+ */
+@customElement("dashboard-booking-payment-actions")
+export class BookingPaymentActions extends LitElement {
+  static override styles = [
+    baseStyles,
+    choicesBesideClose("wt-button[data-close-stop]"),
+    css`
+      p {
+        margin: 0 0 var(--wt-space-2);
+      }
+      p:last-child {
+        margin-bottom: 0;
+      }
+    `,
+  ];
+
+  @property({ attribute: false }) api!: BookingApi;
+  @property({ attribute: false }) closing: ClosingBooking | null = null;
+  /** The screen's list, read again after a refusal that the payments changed. */
+  @property({ attribute: false }) bookings: readonly Booking[] = [];
+  @property({ attribute: false }) permissionContinuation?: DashboardPermissionContinuation;
+  @state() private sending: Choice | null = null;
+  @state() private error = "";
+  /** The permission a refusal named, which the next press signs in for before it sends. */
+  @state() private refused: string | null = null;
+  @state() private signingIn: Choice | null = null;
+  /** Opened by a hand-over after a sign-in, while the screen has nothing open. */
+  @state() private resumed: ClosingBooking | null = null;
+  /** The booking as read again after a refusal that its payments changed. */
+  @state() private reread: Booking | null = null;
+  /** Drawn while the dialog closes, after `closing` is cleared. */
+  #shown: ClosingBooking | null = null;
+  #paymentsChanged = false;
+  readonly #phone = new MediaQueryController(
+    this,
+    "(max-width: 40rem) and (orientation: portrait)",
+  );
+
+  protected override willUpdate(changed: PropertyValues<this>): void {
+    if (changed.has("closing")) {
+      this.error = "";
+      this.refused = null;
+      this.reread = null;
+      this.#paymentsChanged = false;
+      if (this.closing) this.#shown = this.closing;
+    }
+    if (changed.has("bookings") && this.#paymentsChanged) this.#takeReread();
+    if (changed.has("permissionContinuation") && this.permissionContinuation)
+      this.#resume(this.permissionContinuation.takeHandOver(CARRIED_CHOICE));
+  }
+
+  get #active(): ClosingBooking | null {
+    return this.closing ?? this.resumed;
+  }
+
+  /**
+   * Where the booking still allows the action, shows its payments now waiting, or closes when none
+   * is left to confirm, so the row's action then asks nothing.
+   */
+  #takeReread(): void {
+    const active = this.#active;
+    const found = this.bookings.find((b) => b.id === active?.booking.id);
+    this.#paymentsChanged = false;
+    if (!active || !found || !FROM[active.action].includes(found.status)) return;
+    if (asksBeforeClosing(found)) this.reread = found;
+    else
+      queueMicrotask(() => {
+        if (this.sending !== null) return;
+        this.#emit("booking-close-dropped", "booking.payments_changed");
+        this.#stop();
+      });
+  }
+
+  #emit(type: string, detail?: unknown): void {
+    this.dispatchEvent(new CustomEvent(type, { detail, bubbles: true, composed: true }));
+  }
+
+  async #send(choice: Choice): Promise<void> {
+    const active = this.#active;
+    if (this.sending !== null || active === null) return;
+    this.sending = choice;
+    this.error = "";
+    this.refused = null;
+    try {
+      await sendChoice(this.api, choice, this.reread ?? active.booking);
+      this.resumed = this.reread = null;
+      this.#emit("booking-closed");
+    } catch (error) {
+      this.error = codeMessage(codeOf(error));
+      this.#paymentsChanged = codeOf(error) === "booking.payments_changed";
+      const permission = refusedPermission(error);
+      if (permission !== undefined && this.permissionContinuation) this.refused = permission;
+      this.#emit("booking-close-refused", error);
+    } finally {
+      this.sending = null;
+    }
+  }
+
+  #press(choice: Choice): void {
+    void (this.refused === null ? this.#send(choice) : this.#signIn(choice));
+  }
+
+  async #signIn(choice: Choice): Promise<void> {
+    const continuation = this.permissionContinuation;
+    const active = this.#active;
+    if (!continuation || this.refused === null || active === null || this.signingIn !== null)
+      return;
+    this.signingIn = choice;
+    const closing = { ...active, booking: this.reread ?? active.booking };
+    const value: CarriedChoice = { closing, choice };
+    await signInInPlace(continuation, this.refused, { key: CARRIED_CHOICE, value });
+    this.signingIn = null;
+    if (this.isConnected) this.#resume(continuation.takeHandOver(CARRIED_CHOICE));
+  }
+
+  #resume(carried: unknown): void {
+    if (carried === undefined) return;
+    const { closing, choice } = carried as CarriedChoice;
+    if (this.closing === null) this.#shown = this.resumed = closing;
+    void this.#send(choice);
+  }
+
+  #stop(): void {
+    if (this.sending !== null || this.signingIn !== null) return;
+    this.resumed = this.reread = null;
+    this.#emit("wt-close", {});
+  }
+
+  #choice(choice: Choice, label: string): TemplateResult {
+    const busy = this.sending ?? this.signingIn;
+    return html`<wt-button
+      variant="primary"
+      ?loading=${busy === choice}
+      ?disabled=${busy !== null && busy !== choice}
+      @click=${() => this.#press(choice)}
+      >${label}</wt-button
+    >`;
+  }
+
+  #choices(noShow: boolean): TemplateResult {
+    return noShow
+      ? this.#choice("no_show", t("payment.no_show_confirm"))
+      : html`${this.#choice("keep", t("payment.keep"))}${this.#choice(
+          "give_back",
+          t("payment.give_back"),
+        )}`;
+  }
+
+  override render(): TemplateResult | typeof nothing {
+    const shown = this.#shown;
+    if (shown === null) return nothing;
+    const noShow = shown.action === "no_show";
+    const waiting = (this.reread ?? shown.booking).payments.filter((payment) => payment.waiting);
+    const line = noShow ? "payment.no_show_line" : "payment.cancel_line";
+    return html`<wt-dialog
+      .open=${this.#active !== null}
+      .dismissible=${this.sending === null && this.signingIn === null}
+      heading=${t(noShow ? "payment.no_show_heading" : "payment.cancel_heading")}
+      @wt-close=${(event: Event) => {
+        event.stopPropagation();
+        this.#stop();
+      }}
+    >
+      ${waiting.map((payment) => html`<p>${paymentSentence(line, payment)}</p>`)}
+      ${noShow ? nothing : html`<p>${t("payment.give_back_note")}</p>`}
+      <wt-form-actions slot="footer" ?stacked=${this.#phone.matches} .error=${this.error}>
+        <wt-button
+          slot=${noShow ? "cancel" : nothing}
+          variant="secondary"
+          data-close-stop
+          ?disabled=${this.sending !== null || this.signingIn !== null}
+          @click=${() => this.#stop()}
+          >${t("action.stop")}</wt-button
+        >
+        ${this.#choices(noShow)}
+      </wt-form-actions>
+    </wt-dialog>`;
+  }
+}
+
+declare global {
+  interface HTMLElementTagNameMap {
+    "dashboard-booking-payment-actions": BookingPaymentActions;
+  }
+}

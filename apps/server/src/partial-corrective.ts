@@ -24,17 +24,17 @@ import {
   type SaleId,
 } from "@waitron/shared";
 import { correctiveRequestKey, readEmailNow, sendFiledCorrective } from "./corrective-delivery.js";
-import { reserveInvoiceDelivery } from "./invoice-delivery.js";
+import { recordUnsentInvoiceDelivery, reserveInvoiceDelivery } from "./invoice-delivery.js";
 import { invoiceDeliveryMailJoin } from "./invoice-delivery-status.js";
 import type { InvoiceCorrectionDeps } from "./invoice-corrections.js";
-import { optionalDocument } from "./optional-document.js";
+import { optionalDocument, reportOptionalDocumentFailure } from "./optional-document.js";
 import {
   deviceMayPrintReceipts,
   enqueueOriginalReceipt,
   resolveReceiptPrinter,
 } from "./receipt-print.js";
 import { filedOrCurrentOperationDescription } from "./sale-operation-description.js";
-import type { DeviceRequestConfig } from "./trading-context.js";
+import type { DeviceRequestConfig, SaleOriginConfig } from "./trading-context.js";
 import { readTransactionReceipt } from "./transaction-receipt.js";
 
 /**
@@ -90,13 +90,15 @@ export async function correctiveReceiptPrints(
 /**
  * Sends a filed full invoice's corrective the way `request` holds ({@link sendFiledCorrective}).
  * A receipt's corrective filed with no person asking (`personAsked` false) has an email queued
- * where {@link emailCorrectiveReceipt} finds one can go; otherwise, when `cfg`'s device may print
- * receipts, its original is queued on that device's receipt printer when one resolves. Never both.
+ * where {@link emailCorrectiveReceipt} finds one can go, or, with no device, recorded as an unsent
+ * email when it cannot go now; otherwise, when `cfg`'s device may print receipts, its original is
+ * queued on that device's receipt printer when one resolves. Never both; with no device, never
+ * printed.
  */
 export async function deliverPartialCorrective(
   tx: Transaction,
   deps: Pick<InvoiceCorrectionDeps, "backend" | "invoiceEmailAvailable">,
-  cfg: DeviceRequestConfig,
+  cfg: SaleOriginConfig,
   corrective: { saleId: SaleId; fullInvoice: boolean },
   request: {
     id: string;
@@ -113,19 +115,24 @@ export async function deliverPartialCorrective(
     if (
       !request.personAsked &&
       (await optionalDocument(tx, "emailCorrectiveReceipt", saleId, () =>
-        emailCorrectiveReceipt(tx, deps, saleId, {
-          requestKey: correctiveRequestKey(request.id),
-          personId: request.requestedBy,
-        }),
+        emailCorrectiveReceipt(
+          tx,
+          deps,
+          saleId,
+          { requestKey: correctiveRequestKey(request.id), personId: request.requestedBy },
+          { recordUnsent: cfg.origin.deviceId === null },
+        ),
       )) === true
     )
       return;
+    if (cfg.origin.deviceId === null) return;
+    const device: DeviceRequestConfig = { ...cfg, origin: cfg.origin };
     await optionalDocument(tx, "enqueueCorrectiveReceipt", saleId, async () => {
-      if (!(await deviceMayPrintReceipts(tx, cfg.origin.deviceId))) return;
+      if (!(await deviceMayPrintReceipts(tx, device.origin.deviceId))) return;
       await enqueueOriginalReceipt(
         tx,
-        cfg,
-        await readTransactionReceipt(deps.backend, tx, cfg, saleId),
+        device,
+        await readTransactionReceipt(deps.backend, tx, device, saleId),
         saleId,
       );
     });
@@ -138,13 +145,15 @@ export async function deliverPartialCorrective(
  * attempt's address comes before one not sent, then the corrected sale's own before the replaced
  * receipt's, then the newest attempt's. Any email attempt counts, a copy's included, except to an
  * address the mailer refused for either sale. False, queuing nothing, when there is no such
- * address or this box cannot email `saleId` now.
+ * address, or when this box cannot email `saleId` now unless `recordUnsent`, which then reports
+ * that and records a failed email attempt to that address instead.
  */
 export async function emailCorrectiveReceipt(
   tx: Transaction,
   deps: Pick<InvoiceCorrectionDeps, "invoiceEmailAvailable">,
   saleId: SaleId,
   request: { requestKey: string; personId: string },
+  opts: { recordUnsent?: boolean } = {},
 ): Promise<boolean> {
   const corrected = alias(sales, "corrected");
   const attempts = await tx
@@ -179,7 +188,22 @@ export async function emailCorrectiveReceipt(
   const recipient = attempts.find(
     (each) => each.recipient !== null && !refused.has(each.recipient),
   )?.recipient;
-  if (recipient == null || !(await readEmailNow(tx, deps, saleId)).emailAvailable) return false;
+  if (recipient == null) return false;
+  if (!(await readEmailNow(tx, deps, saleId)).emailAvailable) {
+    if (opts.recordUnsent !== true) return false;
+    await recordUnsentInvoiceDelivery(tx, saleId, {
+      ...request,
+      medium: "email",
+      recipient,
+      failureCode: "transport_failed",
+    });
+    reportOptionalDocumentFailure({
+      operation: "emailCorrectiveReceipt",
+      saleId,
+      code: "invoice_delivery.email_unavailable",
+    });
+    return true;
+  }
   await reserveInvoiceDelivery(tx, saleId, {
     ...request,
     medium: "email",

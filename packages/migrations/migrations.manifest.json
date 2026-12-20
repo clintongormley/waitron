@@ -16,6 +16,7 @@
       "invoice_pdf_downloads",
       "drawer_entries",
       "bill_advances",
+      "advance_outcomes",
       "invoice_correction_refunds",
       "unpaid_departures",
       "takeaway_vat_corrections",

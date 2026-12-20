@@ -215,6 +215,7 @@ export {
   billPaymentState,
 } from "./schema/bill-payments.js";
 export { billAdvances } from "./schema/bill-advances.js";
+export { advanceOutcome, advanceOutcomes } from "./schema/advance-outcomes.js";
 export { billReopenings } from "./schema/bill-reopenings.js";
 export { copiedBillAnswer, copiedBillAnswers } from "./schema/copied-bill-answers.js";
 export { returnedSaleBills } from "./schema/returned-sale-bills.js";

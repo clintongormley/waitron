@@ -31,6 +31,8 @@ const ACME: Booking = {
       issuedOn: "2026-12-07",
       total: "1000.00",
       kind: "full",
+      waiting: true,
+      left: "1000.00",
     },
   ],
 };

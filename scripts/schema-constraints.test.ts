@@ -344,6 +344,9 @@ const EXPECTED_FOREIGN_KEYS = [
   ["staffing_days", ["season_id"], "seasons"],
   ["staffing_days", ["special_day_date_id"], "special_day_dates"],
   ["staffing_days", ["station_id"], "kitchen_stations"],
+  ["advance_outcomes", ["advance_sale_id"], "sales"],
+  ["advance_outcomes", ["corrective_sale_id"], "sales"],
+  ["advance_outcomes", ["recorded_by"], "persons"],
 ];
 
 /** Every unique index that is not a primary key, by the name its declaration gives it. */
@@ -484,6 +487,8 @@ const EXPECTED_UNIQUE_INDEXES = [
   "staffing_days_department_season_key",
   "staffing_days_station_date_key",
   "staffing_days_station_season_key",
+  "advance_outcomes_corrective_sale_key",
+  "advance_outcomes_vat_given_back_key",
 ];
 
 /**
@@ -918,6 +923,9 @@ const EXPECTED_CHECK_CONSTRAINTS = [
   "staffing_days_one_area_ck",
   "staffing_days_one_day_ck",
   "staffing_days_weekday_ck",
+  "advance_outcomes_amount_ck",
+  "advance_outcomes_corrective_ck",
+  "advance_outcomes_outcome_ck",
 ];
 
 // This replay relies on no-tenant-column.test.ts for journal/file agreement.

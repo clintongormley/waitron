@@ -57,6 +57,12 @@ import { bookingsScreenStyles } from "./bookings-screen-styles.js";
 import { today } from "./date-utils.js";
 import "./booking-form.js";
 import "./booking-payment-dialog.js";
+import {
+  asksBeforeClosing,
+  closeBooking,
+  type CloseAction,
+  type ClosingBooking,
+} from "./booking-payment-actions.js";
 import type { PaymentRefusal, RecordBookingPaymentDetail } from "./booking-payment-dialog.js";
 import {
   tablesInNumberOrder,
@@ -141,6 +147,8 @@ export class BookingsScreen extends LitElement {
   /** Offered to the company fields when the person may use the venue's address search. */
   @property({ attribute: false }) lookupAddress?: WtInvoiceRecipientFields["lookupAddress"];
   @property({ attribute: false }) invoicePreviewHref?: DashboardModuleContext["invoicePreviewHref"];
+  @property({ attribute: false })
+  permissionContinuation?: DashboardModuleContext["permissionContinuation"];
   readonly #queries = new QueryController(
     this,
     () => this.api.liveData,
@@ -177,6 +185,7 @@ export class BookingsScreen extends LitElement {
   @state() private tableRefusal: TableRefusal | null = null;
   @state() private formRefusal: string | null = null;
   @state() private paymentBooking: Booking | null = null;
+  @state() private closing: ClosingBooking | null = null;
   @state() private paymentOpen = false;
   @state() private paymentRefusal: PaymentRefusal | null = null;
   @state() private emailing: { bookingId: string; payment: BookingPayment } | null = null;
@@ -256,8 +265,10 @@ export class BookingsScreen extends LitElement {
     return this.#reload();
   }
 
-  #rereadIfStatusChanged(error: unknown): void {
-    if (codeOf(error) === "booking.invalid_transition") void this.#reload();
+  #rereadIfBookingChanged(error: unknown): void {
+    const code = codeOf(error);
+    if (code === "booking.invalid_transition" || code === "booking.payments_changed")
+      void this.#reload();
   }
 
   async #reload(): Promise<void> {
@@ -420,7 +431,7 @@ export class BookingsScreen extends LitElement {
       await this.#reload();
     } catch (error) {
       if (write.isCurrent()) this.#showSaveRefusal(error);
-      this.#rereadIfStatusChanged(error);
+      this.#rereadIfBookingChanged(error);
     } finally {
       this.busy = false;
     }
@@ -471,7 +482,7 @@ export class BookingsScreen extends LitElement {
       await this.#reload();
     } catch (error) {
       this.errorKey = codeOf(error);
-      this.#rereadIfStatusChanged(error);
+      this.#rereadIfBookingChanged(error);
     } finally {
       this.busy = false;
     }
@@ -487,10 +498,20 @@ export class BookingsScreen extends LitElement {
       await this.#reload();
     } catch (error) {
       this.errorKey = codeOf(error);
-      this.#rereadIfStatusChanged(error);
+      this.#rereadIfBookingChanged(error);
     } finally {
       this.busy = false;
     }
+  }
+
+  #close(b: Booking, action: CloseAction): void {
+    if (!asksBeforeClosing(b)) {
+      void this.#lifecycle((id) => closeBooking(this.api, action, id), b.id);
+      return;
+    }
+    this.#listRefusal.clear();
+    this.errorKey = null;
+    this.closing = { booking: b, action };
   }
 
   #openPayment(b: Booking): void {
@@ -516,7 +537,7 @@ export class BookingsScreen extends LitElement {
       await this.#reload();
     } catch (error) {
       if (write.isCurrent()) this.paymentRefusal = refusalOf(error);
-      this.#rereadIfStatusChanged(error);
+      this.#rereadIfBookingChanged(error);
     } finally {
       this.busy = false;
     }
@@ -589,14 +610,14 @@ export class BookingsScreen extends LitElement {
           size="sm"
           variant="secondary"
           data-test=${`no-show-${b.id}`}
-          @click=${() => void this.#lifecycle((id) => this.api.markNoShow(id), b.id)}
+          @click=${() => this.#close(b, "no_show")}
           >${t("booking.no_show")}</wt-button
         >
         <wt-button
           size="sm"
           variant="danger"
           data-test=${`cancel-${b.id}`}
-          @click=${() => void this.#lifecycle((id) => this.api.cancelBooking(id), b.id)}
+          @click=${() => this.#close(b, "cancel")}
           >${t("booking.cancel")}</wt-button
         >
         <wt-button
@@ -642,9 +663,7 @@ export class BookingsScreen extends LitElement {
               <wt-button icon="menu-cash" @click=${() => this.#openPayment(b)}
                 >${t("payment.record")}…</wt-button
               >
-              <wt-button
-                icon="menu-no-show"
-                @click=${() => void this.#lifecycle((id) => this.api.markNoShow(id), b.id)}
+              <wt-button icon="menu-no-show" @click=${() => this.#close(b, "no_show")}
                 >${t("booking.no_show")}</wt-button
               >
               ${itemEditLink({
@@ -678,7 +697,7 @@ export class BookingsScreen extends LitElement {
               html`<wt-button
                 icon="menu-cancel"
                 variant="danger"
-                @click=${() => void this.#lifecycle((id) => this.api.cancelBooking(id), b.id)}
+                @click=${() => this.#close(b, "cancel")}
                 >${t("booking.cancel")}</wt-button
               >`,
             ])
@@ -923,6 +942,20 @@ export class BookingsScreen extends LitElement {
           void this.#onRecordPayment(e)}
         @wt-close=${() => (this.paymentOpen = false)}
       ></dashboard-booking-payment-dialog>
+
+      <dashboard-booking-payment-actions
+        .api=${this.api}
+        .closing=${this.closing}
+        .bookings=${this.bookings}
+        .permissionContinuation=${this.permissionContinuation}
+        @booking-closed=${() => {
+          this.closing = null;
+          void this.#reload();
+        }}
+        @booking-close-refused=${(e: CustomEvent) => this.#rereadIfBookingChanged(e.detail)}
+        @booking-close-dropped=${(e: CustomEvent<string>) => (this.errorKey = e.detail)}
+        @wt-close=${() => (this.closing = null)}
+      ></dashboard-booking-payment-actions>
 
       <wt-invoice-email-dialog
         .open=${live(this.emailing !== null)}

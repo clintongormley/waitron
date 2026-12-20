@@ -76,6 +76,25 @@ it in a new tab to keep your place in **Bookings**.
 Choose **Email** to send the receipt or invoice to the address you enter. On a phone, choose the
 document by number in the booking's row menu.
 
+When a booking holds a payment no bill has taken off yet, **No-show** opens **Mark as no-show?**.
+It names each such payment, its amount and its invoice number, and says the payment is kept and its
+receipt or invoice corrected to zero. Choose **Mark no-show**, or **Stop** to leave the booking as
+it was. Waitron files that correction straight away: nothing is refunded and nothing prints.
+
+**Cancel** on such a booking opens **Cancel this booking?**. Choose **Keep the payment**, **Give it
+back** or **Stop**. Both **Keep the payment** and **Give it back** file the same correction.
+**Give it back** also records the money as given back: Waitron moves no money, so return it to the
+company outside Waitron, for example by bank transfer.
+
+On such a booking, **No-show** and **Cancel** need the **Issue corrective receipts and invoices**
+permission as well as **Manage bookings**. Without them, the dialog says so and keeps its choices:
+choose one again to sign in as someone who has them, and Waitron then makes that choice.
+
+An invoice correction is emailed to the address the payment's invoice was emailed to, and a receipt
+correction to the address its receipt was emailed to, when the box can send email. Otherwise it is
+not sent. It is listed in **Find a bill or receipt** on the till, where you can print it or email an
+invoice correction ([Find a bill or receipt](table-service.md#find-a-bill)).
+
 ## Turn Payments or Spanish workforce rules on or off {#module-state}
 
 As an administrator, choose **Turn off** or **Turn on** in the module's row menu and confirm.
