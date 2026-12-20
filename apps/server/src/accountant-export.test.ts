@@ -315,7 +315,7 @@ describe("accountant workbook", () => {
       expect(row(strFromU8(files["xl/worksheets/sheet2.xml"]!), 1)).toEqual(words.purchaseColumns);
     },
   );
-  it.each(["en", "es"] as const)(
+  it.each(["en", "es", "ca-ES", "ca-ES-valencia"] as const)(
     "names every sheet within Excel's 31-character limit (%s)",
     async (language) => {
       const workbook = strFromU8(
@@ -340,28 +340,6 @@ describe("accountant workbook", () => {
           .replaceAll("&apos;", "'")
           .replaceAll("&amp;", "&"),
       );
-      expect(names).toHaveLength(5);
-      for (const name of names) expect(name.length, name).toBeLessThanOrEqual(31);
-    },
-  );
-  it.each(["ca-ES", "ca-ES-valencia"] as const)(
-    "names every regional sheet within Excel's 31-character limit (%s)",
-    async (language) => {
-      const workbook = strFromU8(
-        unzipSync(
-          await renderAccountantWorkbook(
-            {
-              invoices: [],
-              purchases: [],
-              outsidePayments: [],
-              refundsWithoutCorrective: [],
-              deferredPayments: [],
-            },
-            language,
-          ),
-        )["xl/workbook.xml"]!,
-      );
-      const names = [...workbook.matchAll(/<sheet name="([^"]*)"/g)].map(([, name]) => name!);
       expect(names).toHaveLength(5);
       for (const name of names) expect(name.length, name).toBeLessThanOrEqual(31);
     },
@@ -1874,8 +1852,9 @@ describe("refunds without a corrective", () => {
         | { state: "open"; endedAt: null }
         | { state: "closed"; endedBy: string }
         | { state: "filed"; correctiveSaleId: string },
+      at = "2026-11-05T12:00:00.000Z",
     ) => {
-      const refundId = await refund(target, "5.50", "2026-11-05T12:00:00.000Z");
+      const refundId = await refund(target, "5.50", at);
       const [correction] = await suite.db
         .insert(invoiceCorrections)
         .values({
@@ -1890,7 +1869,7 @@ describe("refunds without a corrective", () => {
           source: "device",
           deviceId: venue.deviceId,
           nodeId: venue.nodeId,
-          endedAt: "2026-11-05T12:00:00.000Z",
+          endedAt: at,
           ...ended,
         })
         .returning({ id: invoiceCorrections.id });
@@ -1903,7 +1882,11 @@ describe("refunds without a corrective", () => {
     };
     const closed = { state: "closed", endedBy: "cccccccc-0000-4000-8000-000000000010" } as const;
     const receipt = await tied(await paid(1), closed);
-    const fullInvoice = await tied(await paid(2, { counterpartyTaxId: "B12345678" }), closed);
+    const fullInvoice = await tied(
+      await paid(2, { counterpartyTaxId: "B12345678" }),
+      closed,
+      "2026-11-05T12:01:00.000Z",
+    );
     const correctedSale = await paid(3);
     const corrective = await seedSale(suite.db, venue, {
       invoiceNumber: 4,

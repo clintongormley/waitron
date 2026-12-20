@@ -1196,6 +1196,29 @@ describe("the month's CSV and README", () => {
     },
   );
 
+  it.each([
+    ["en", { ".": "use a decimal point." }],
+    ["es", { ",": " coma decimal." }],
+    ["ca-ES", { ",": " coma decimal." }],
+    ["ca-ES-valencia", { ",": " coma decimal." }],
+  ] as const)(
+    "names in the %s README the decimal mark its CSV writes",
+    (language, phrases: Readonly<Record<string, string>>) => {
+      const line = new TextDecoder()
+        .decode(renderTaxOfficeCsv([row], language, "Europe/Madrid"))
+        .split("\r\n")[1]!;
+      const mark = /"-?\d+([.,])\d+"/.exec(line)![1]!;
+      const readme = TAX_OFFICE_EXPORT_WORDS[language].readme({
+        venue: null,
+        month: "2026-01",
+        timeZone: "Europe/Madrid",
+        date: "2026-02-01",
+      });
+      expect(phrases[mark], `the ${mark} mark`).toBeDefined();
+      expect(readme).toContain(phrases[mark]);
+    },
+  );
+
   it.each(["ca-ES", "ca-ES-valencia"] as const)(
     "writes the README and failed.txt in %s",
     (language) => {

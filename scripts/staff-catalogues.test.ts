@@ -3246,8 +3246,14 @@ function calledLeaves(key: string, value: unknown): [string, string][] {
   return textLeaves(key, value);
 }
 
+/** A key `localized` lacks comes back blank, so the topic's blank check reports it. */
 function differingFrom(base: Strings, localized: Strings): Strings {
-  return Object.fromEntries(Object.entries(localized).filter(([key, text]) => base[key] !== text));
+  return Object.fromEntries([
+    ...Object.keys(base)
+      .filter((key) => !Object.hasOwn(localized, key))
+      .map((key) => [key, ""]),
+    ...Object.entries(localized).filter(([key, text]) => base[key] !== text),
+  ]);
 }
 
 function textLeaves(key: string, value: unknown): [string, string][] {
