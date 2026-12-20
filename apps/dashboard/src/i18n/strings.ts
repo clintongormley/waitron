@@ -35,6 +35,7 @@ import { catalanBackupRecovery, valencianBackupRecovery } from "./strings/backup
 import { catalanBackups, valencianBackups } from "./strings/backups.js";
 import { catalanDevices, valencianDevices } from "./strings/devices.js";
 import { catalanPrinters, valencianPrinters } from "./strings/printers.js";
+import { catalanCloudAndEmail, valencianCloudAndEmail } from "./strings/cloud-and-email.js";
 import { catalanServers, valencianServers } from "./strings/servers.js";
 import {
   catalanProfile,
@@ -11014,6 +11015,7 @@ export const regionalDashboardCatalogues = {
     ...catalanProfile,
     ...catalanUsersAndAccessRoles,
     ...catalanServers,
+    ...catalanCloudAndEmail,
     ...catalanBackups,
     ...catalanBackupRecovery,
     ...catalanDevices,
@@ -11045,6 +11047,7 @@ export const regionalDashboardCatalogues = {
     ...valencianProfile,
     ...valencianUsersAndAccessRoles,
     ...valencianServers,
+    ...valencianCloudAndEmail,
     ...valencianBackups,
     ...valencianBackupRecovery,
     ...valencianDevices,
