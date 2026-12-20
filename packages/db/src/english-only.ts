@@ -190,8 +190,8 @@ export const KEEPS_NON_ENGLISH: Readonly<Record<string, Keep>> = {
     findings: 3,
   },
   "packages/ui/src/components/wt-segmented-control.test.ts": {
-    reason: "line wrapping and word breaks in Spanish option labels",
-    findings: 8,
+    reason: "word wrapping at fixed widths with the Spanish profile labels",
+    findings: 3,
   },
   "packages/ui/src/components/wt-unsaved-changes.a11y.test.ts": {
     reason: "accessibility with English and Spanish discard prompts",
