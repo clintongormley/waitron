@@ -146,10 +146,10 @@ revisa l’idioma a **En guardar**. Consulta els [tiquets de les estacions](kitc
 ## Puja una foto una sola vegada {#upload}
 
 Obri **Biblioteca d’imatges** i tria **Puja fotos** o amolla fitxers JPEG, PNG o WebP a la
-pàgina. Al mòbil, tria **Fes una foto** per fer servir la càmera. Les fotos noves porten el
-distintiu **Nova**. Per canviar el nom o afegir una traducció, obri el menú **⋮** i tria **Edita**.
+pàgina. Al mòbil, tria **Fes una foto** per a usar la càmera. Les fotos noves porten el
+distintiu **Nova**. Per a canviar el nom o afegir una traducció, obri el menú **⋮** i tria **Edita**.
 
-Tria **Para** per saltar-te els fitxers pendents. La pujada en curs s’acabarà. A la targeta
+Tria **Para** per a saltar-te els fitxers pendents. La pujada en curs s’acabarà. A la targeta
 de resultats pots substituir una foto borrosa, ajustar l’enquadrament d’una foto alta o ampla
 o tornar a provar una pujada fallida. Quan acabes, tria **Descarta**.
 
@@ -168,37 +168,37 @@ pot ser un fragment. Per exemple, **sti** troba **Pa d’estiu**. Si escrius un 
 d’una paraula, només trobaràs la paraula sencera. La busca no distingix accents ni majúscules.
 Amb **cafe** trobaràs **Café amb llet**. Totes les paraules han de ser al nom en un mateix idioma.
 Amb **Ordena per** pots posar primer les fotos més recents o les més antigues o ordenar-les per
-nom. Tria **Rellevància** per veure primer les coincidències més properes.
+nom. Tria **Rellevància** per a veure primer les coincidències més properes.
 
-Amb **Mostra** pots trobar fotos per eliminar o substituir. **Sense ús** mostra les que no es
-fan servir enlloc. **Resolució baixa** mostra les que poden quedar borroses a la carta per als
-clients. Tria **Esborra la busca i el filtre** per tornar a la biblioteca sencera. Si seguixes
+Amb **Mostra** pots trobar fotos per a eliminar o substituir. **Sense ús** mostra les que no
+s’usen enlloc. **Resolució baixa** mostra les que poden quedar borroses a la carta per als
+clients. Tria **Esborra la busca i el filtre** per a tornar a la biblioteca sencera. Si seguixes
 l’enllaç d’un ús de la foto, amb Enrere del navegador recuperes la busca, l’ordre, el filtre i
 la pàgina on eres.
 
 A la pàgina del producte o de la variant, selecciona el quadrat al costat del nom i tria
-**Tria una imatge** al tauler que s’obri per accedir a la mateixa biblioteca. Si no hi ha foto,
+**Tria una imatge** al tauler que s’obri per a accedir a la mateixa biblioteca. Si no hi ha foto,
 el quadrat del producte mostra el color i un llapis. Una variant sense foto pròpia mostra la
 del producte principal. A la finestra menuda de la variant o a l’editor d’una secció, selecciona
-**Tria una imatge**. Tria **Usa la imatge** a la foto que vols i guarda per vincular-la.
-També pots fer clic a la foto per veure-la a mida completa i triar **Usa la imatge**.
-Amb **Enrere** tornes a la graella. Pots fer servir una foto en diversos productes. Si puges
-un fitxer que ja fa servir una foto actual de la biblioteca, Waitron recupera la foto i conserva
+**Tria una imatge**. Tria **Usa la imatge** a la foto que vols i guarda per a vincular-la.
+També pots fer clic a la foto per a veure-la a mida completa i triar **Usa la imatge**.
+Amb **Enrere** tornes a la graella. Pots usar una foto en diversos productes. Si puges
+un fitxer que ja usa una foto actual de la biblioteca, Waitron recupera la foto i conserva
 els noms i l’enquadrament. Un avís identifica la foto reutilitzada i indica que el nom es manté.
 Una actualització de la biblioteca pot generar una còpia diferent que es guarda com a foto nova.
-Si el fitxer original pertany a una foto que has substituït i cap foto actual no el fa servir,
+Si el fitxer original pertany a una foto que has substituït i cap foto actual no l’usa,
 Waitron et demana que edites aquella entrada o que tries un altre fitxer.
 
 A la biblioteca, fes clic amb el botó dret a la foto o a **Edita** i obri l’enllaç en una altra
 pestanya. Hi pots comprovar o canviar la foto sense perdre el lloc a la primera.
 
-Obri el menú **⋮** de la foto i tria **Edita** per canviar un nom, inclosa una variant regional,
+Obri el menú **⋮** de la foto i tria **Edita** per a canviar un nom, inclosa una variant regional,
 enquadrar la imatge o substituir-la. També pots canviar noms regionals a **Traduccions** obrint
 la fila de la variant. Des de la foto a mida completa també pots obrir **Edita**. L’editor mostra
-les dimensions originals i el nom del fitxer si consta. Consulta **Data de pujada** per saber
+les dimensions originals i el nom del fitxer si consta. Consulta **Data de pujada** per a saber
 quan es va afegir.
 
-Abans de substituir una foto, revisa a l’editor on es fa servir. Seguix un enllaç per veure
+Abans de substituir una foto, revisa a l’editor on s’usa. Seguix un enllaç per a veure
 on apareix.
 
 ## Enquadra o substituïx una foto {#framing}
