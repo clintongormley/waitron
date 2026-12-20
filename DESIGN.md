@@ -1406,9 +1406,9 @@ file alone is in `docs/superpowers/specs/`.
 - **Use:** colours that mark things apart: `wt-colour-chooser`, 16 named colours in two columns, each saying what uses it, no custom colour. Brand and page colours: `colourValueField` (`apps/dashboard/src/widgets/color-field.ts`): square, code box, ✕ back to the default.
 - **Owner decision:** 2 Dec 2026, one-of-each spec, Round 9.
 
-### The till's ☰ menu and bottom bar
+### The till's bar and its More sheet
 
-- **Use:** the floor's bottom bar (`apps/till/src/widgets/floor-bar.ts`): zone dropdown, one button naming the other view, ☰. ☰ rises from the bar as a sheet joined to it, in the order: the person's row with their clock buttons under it (Start break and Clock out; End break, teal; or one full-width Clock in); Waiting for you, only while something waits (Hours to approve, Department transfers, each with its amber count); Find a bill or receipt; Cash, where the device can open a drawer (Cash in or out, Close the drawer, Take a float); Department transfers, only when there is something to act on and it is not already under Waiting for you; the selected room's layout, only when a room is selected; Set someone's PIN (below); This device; Dashboard (below); Help, at every width; Log out, last. The bar's zone dropdown holds only the zones; collection lists and kitchen screens open from Kitchen on All zones. This device holds Theme, Vibrate on button press where offered, Hardware, Profile where offered, Choose zones on the floor, Report a problem and About Waitron, in that order (A2084 2b-i, #6420; Help and Log out, the spec §2; the kitchen rows' move, the owner, 19 Dec 2026 19:26, option 1; the room's layout in this sheet and Choose zones in This device, the owner, 20 Dec 2026 10:19, "Keep both as placed (Recommended)"). A float already taken shows as a card under the clock buttons. Rows look like `wt-menu-row`, 48 px tall with 14 px labels and no leading icons; the person's name is 16 px bold. Only This device has a second line, and nothing is written under the person's name. Each group opens with a line above its first row, and so does a step under its title; 12 px with no line separates Waiting for you from the rows below it. On a phone, the floor bar and an open ☰ sheet end at the top of the browser's bar, and the sheet still meets the floor bar (A2041, #5969, 13 Dec 2026; Sign in: PIN and approval steps, Keys).
+- **Use:** the till's bar (`apps/till/src/widgets/floor-bar.ts`), along the bottom of every signed-in till screen, the order screen included: Tables, Menu, Bills, More (Mesas, Carta, Cuentas, Más), on every device. Each is a 26 px outlined icon above a 12 px label; the button for where you are is teal, icon and label, and the others are muted grey. Tables opens All zones, a room's page is its map, and Bills opens All zones' bills; there is no zone dropdown, no Map | List switch and no remembered view. On a tablet or till the bar's band runs the full width, but the four buttons, 98 px each, sit in the right-hand 420 px, the same place as under the order column, on the Floor, the Counter list and Bills alike, with nothing at the bar's left (owner, 20 Dec 2026 21:06, "Right, like the order (Recommended)"). On a phone the four buttons share the full width, and the menu sheet from Menu ends above the bar. More's count badge sits at its icon's top right. The signed-in person's name is only in More. More rises from the bar as a sheet joined to it, at the right on a tablet or till, in the order: the person's row with their clock buttons under it (Start break and Clock out; End break, teal; or one full-width Clock in); Waiting for you, only while something waits (Hours to approve, Department transfers, each with its amber count); Find a bill or receipt; Cash, where the device can open a drawer (Cash in or out, Close the drawer, Take a float); Department transfers, only when there is something to act on and it is not already under Waiting for you; the selected room's layout, only when a room is selected; Set someone's PIN (below); This device; Dashboard (below); Help, at every width; Log out, last. Collection lists and kitchen screens open from Kitchen on All zones. This device holds Theme, Vibrate on button press where offered, Hardware, Profile where offered, Choose zones on the floor, Report a problem and About Waitron, in that order (A2084 2b-i, #6420; Help and Log out, the spec §2; the kitchen rows' move, the owner, 19 Dec 2026 19:26, option 1; the room's layout in this sheet and Choose zones in This device, the owner, 20 Dec 2026 10:19, "Keep both as placed (Recommended)"). A float already taken shows as a card under the clock buttons. Rows look like `wt-menu-row`, 48 px tall with 14 px labels and no leading icons; the person's name is 16 px bold. Only This device has a second line, and nothing is written under the person's name. Each group opens with a line above its first row, and so does a step under its title; 12 px with no line separates Waiting for you from the rows below it. On a phone, the till's bar and an open More sheet end at the top of the browser's bar, and the sheet still meets the till's bar (A2041, #5969, 13 Dec 2026; Sign in: PIN and approval steps, Keys). Not built yet (A2084 2b-iii, the watcher, 20 Dec 2026 17:16): on a wide order screen the bar's band runs under the order column only; Pay covers the bar; the order screen's ⌂ and the foot's Menu go. The bar on every screen, Bills and Help in More: owner, 16 Dec 2026, A2084 spec §1–§2; Tables, the watcher (A1900); no name at the bar's right, owner, 20 Dec 2026 11:13; built in #6607.
 - **Before sign-in:** the names screen has ☰ at the right of the device name. It opens the same
   menu, as a bottom sheet on a phone and a panel under ☰ on a wide screen: Language and Theme as
   compact rows (a label at the menu row size, the joined pick-one bar beside it), then Report a
@@ -1465,13 +1465,13 @@ file alone is in `docs/superpowers/specs/`.
   as the Waiting for you rows do. The person's row is spoken as their name, their clock state, then "My
   hours" and the number. These questions put nothing on ☰ itself: its number is for incoming transfers,
   and its dot means "on a break".
-- **Owner decision, the count:** 9 Dec 2026; frames approved 11 Dec 2026, A1979 `h4`, `h4b`, `h4d`; which rows, now that Your time has gone, 12 Dec 2026 ([receipts](docs/developers/design-decisions.md#the-tills--menu-and-bottom-bar)).
+- **Owner decision, the count:** 9 Dec 2026; frames approved 11 Dec 2026, A1979 `h4`, `h4b`, `h4d`; which rows, now that Your time has gone, 12 Dec 2026 ([receipts](docs/developers/design-decisions.md#the-tills-bar-and-its-more-sheet)).
 - **Owner decision, You and Set someone's PIN:** frames approved 11 Dec 2026, A2010 `t1`–`t5` and `m1`
   ("Current drawings").
 - **Owner decision, invited people on Set someone's PIN:** 12 Dec 2026 10:42, "Yes to all three
   (Recommended)" (desk `done/20261211-2236-d-a2010-first-pin.md`). People put back to Pending by
   Reset login or re-enabling are included (watcher, 14 Dec 2026 08:47, A2010).
-- **Owner decision:** 26 Nov 2026, the till spec §9.1, §9.9, §9.10 and §14; every ☰ alike, 7 Dec 2026 ([receipts](docs/developers/design-decisions.md#the-tills--menu-and-bottom-bar)).
+- **Owner decision:** 26 Nov 2026, the till spec §9.1, §9.9, §9.10 and §14; every ☰ alike, 7 Dec 2026 ([receipts](docs/developers/design-decisions.md#the-tills-bar-and-its-more-sheet)).
 
 ### Lateness on the till's floor (till)
 
@@ -1480,7 +1480,7 @@ file alone is in `docs/superpowers/specs/`.
 - **Needs clearing or moving is dashed amber:** the row's 6 px left edge in the jobs list, the border on its map table, its swatch in the Key and its zone's dot. The row's edge always belongs to the job the row names, so a row led by Held stays grey.
 - **When:** a table shows grey Food on its way from five minutes after a dish is sent, only while every waiting dish is still inside its station's **Late after** time (owner, 26 Nov 2026, the till spec's floor table). It turns to amber Late when any dish reaches its station's **Late after** time, so a station set to five goes straight to Late, and to red Forgotten at that station's forgotten time. A table shows the minutes of its oldest dish in its most urgent group, Forgotten first. A Counter order shows its age from its oldest dish still being prepared, and turns Late at the same station time. The kitchen boards keep their own warnings. (Late at **Late after** and the Counter's order age: watcher, 14 Dec 2026 20:00 and 20:15, A2055, built in #6068; not an owner decision.)
 - **A zone's alert:** a 12 px dot in the alert's colour: green for dishes ready to collect, red for Forgotten, amber for Late and the other jobs that need somebody, purple for a table that wants to pay, blue for an order not sent or a delivery, grey for food on its way, and a dashed amber ring for a table that needs clearing or moving. In the zone list the dot stands alone and its words are for a screen reader only. On All zones the words and minutes follow it on one line, in the same colour, 15 px (`Forgotten 23 min`). When they do not fit beside the name, the whole alert goes under it.
-- **All zones (the till's home):** one boxed row for each zone (`wt-choice-tile size="row"`, at least 56 px tall, 8 px apart, 16 px from a phone's edges, three to a line on a wide till). Counters come first, then seating areas, then Parked, then Kitchen, at every width; counters sit under Counters and seating areas under Seating, those two labels only when the device has both. Within each group the zones keep the venue's order, never sorted by urgency. A row has the name in bold 17 px, then that zone's most urgent alert, then ›. On All zones' rows only, Forgotten comes first, then Late, then dishes ready to collect. The map and the zone list keep the map's own order. With no alert, a seating area says how many tables are free ("5 free") and a counter how many orders are ready ("2 ready"), in grey with no dot; a counter with none ready says nothing. A due booking shows as "Booking due at 20:30", in amber, when nothing more urgent is waiting. There is no map, card, Key or jobs list. A waiting transfer keeps its own row above the zones. On a phone, List on All zones opens Bills (A2084 §8): the title line, Find a bill in the shared outlined search field, then each room with an open bill under its name in the grey group label. Each bill is the room page's one-line table row: the table's or joined tables' name, then its most urgent alert in the room list's words and edge colour (Forgotten, Late, Collect), or "Nothing needed" with the seated table's blue edge. A widened window keeps the floor's list cards, with the alert on the card. Then Parked, then Preparing: counter orders sent and not yet paid, drawn as the Counter's Preparing row ("not paid", Late or Forgotten timed from sending). Rooms with no open bill are left out; with none anywhere it says "No open bills". The page dots count All zones first, a room's page is that room's list unchanged, and Map goes back to the zone rows (owner, 17 Dec 2026 22:40, "Use the room's rows", and 22:41, "Own Preparing group (Recommended)"; built in #6338).
+- **All zones (the till's home):** one boxed row for each zone (`wt-choice-tile size="row"`, at least 56 px tall, 8 px apart, 16 px from a phone's edges, three to a line on a wide till). Counters come first, then seating areas, then Parked, then Kitchen, at every width; counters sit under Counters and seating areas under Seating, those two labels only when the device has both. Within each group the zones keep the venue's order, never sorted by urgency. A row has the name in bold 17 px, then that zone's most urgent alert, then ›. On All zones' rows only, Forgotten comes first, then Late, then dishes ready to collect. The map and the zone list keep the map's own order. With no alert, a seating area says how many tables are free ("5 free") and a counter how many orders are ready ("2 ready"), in grey with no dot; a counter with none ready says nothing. A due booking shows as "Booking due at 20:30", in amber, when nothing more urgent is waiting. There is no map, card, Key or jobs list. A waiting transfer keeps its own row above the zones. Bills in the bar opens All zones' bills at every width (A2084 §8): the title line, Find a bill in the shared outlined search field, then each room with an open bill under its name in the grey group label. Each bill is the room page's one-line table row: the table's or joined tables' name, then its most urgent alert in the room list's words and edge colour (Forgotten, Late, Collect), or "Nothing needed" with the seated table's blue edge. A widened window keeps the floor's list cards, with the alert on the card. Then Parked, then Preparing: counter orders sent and not yet paid, drawn as the Counter's Preparing row ("not paid", Late or Forgotten timed from sending). Rooms with no open bill are left out; with none anywhere it says "No open bills". The page dots count All zones first, a room's page is that room's list unchanged, and Tables goes back to the zone rows (owner, 17 Dec 2026 22:40, "Use the room's rows", and 22:41, "Own Preparing group (Recommended)"; built in #6338).
 - **Parked on All zones:** after the zones, under Parked, newest first, each the Counter's plain parked row, not frame 1's boxed tile: the number and the table its bill came from, then one grey line with the dishes, who parked it most recently and the minutes since, the time never cut; the amount at the right, with what is left to pay under it. Tapping the row opens the order; it has no › and no ⋮. It lists only orders parked at counters this device can use (the watcher, 17 Dec 2026 15:41; not an owner decision). Plain rows: owner, 17 Dec 2026 22:50, "Land, then rows (Recommended)" (#6338).
 - **Kitchen on All zones:** last, under the grey group label Kitchen / Cocina, shown only when there is a row. One boxed row (`wt-choice-tile size="row"`, the zone rows' piece, three to a line on a wide till) for each kitchen station this device can open or collect from: the station's name, then its status on the same line. Dishes to collect show as the collect alert, with its green dot and words ("Collect 2 min ago"); the Pass's "1 to send out" keeps its green dot. A station's cooking count is muted ink with no dot ("1 cooking"); with an alert it follows it after " · ", also muted (the tile's `hintSuffix`). A station with nothing to show keeps its row with nothing after the name. When the status does not fit beside the name, the whole status goes under it, as a zone's alert does. A row with one destination opens it directly. A station with both a collection list and a kitchen screen opens a sheet headed with the station's name, offering To collect and Kitchen screens (Para recoger, Pantallas de cocina) (`wt-step-sheet`, `wt-answer-row`). Kitchen is not shown on Bills. Owner, 19 Dec 2026 19:26, option 1, landed by the owner 20 Dec 2026 10:14 (#6420); both marks on one row and the choice sheet: the watcher, 19 Dec 2026 19:55, not an owner decision. No frame.
 - **All zones while the box can't be reached:** the notice takes its own space above the zone rows, under a waiting transfer's row. Parked rows and the transfer's row are faded and cannot be opened. Rooms and counters still open.
@@ -1552,7 +1552,7 @@ file alone is in `docs/superpowers/specs/`.
 
 ### ☰ and ⋮
 
-- **Use:** ☰ (`hamburger`) opens a screen's own navigation and tools, once per screen, as the till's ☰ in its bottom bar does (`apps/till/src/widgets/floor-bar.ts`) and the kitchen device header's ☰ does on Station, Pass and Pass display. Both draw it with `screenMenuIcon` and `screenMenuIconStyles` (`apps/till/src/widgets/screen-menu-icon.ts`): a 22 × 22 px icon whose three bars snap to whole pixels, each 16 × 2 px at 1×. ⋮ (`kebab`, `wt-row-actions`' default icon) opens the actions of one item, once per row or card.
+- **Use:** ☰ (`hamburger`) opens a screen's own navigation and tools, once per screen, as More in the till's bar does (`apps/till/src/widgets/floor-bar.ts`) and the kitchen device header's ☰ does on Station, Pass and Pass display. Both draw it with `screenMenuIcon` and `screenMenuIconStyles` (`apps/till/src/widgets/screen-menu-icon.ts`): a 22 × 22 px icon whose three bars snap to whole pixels, each 16 × 2 px at 1×. In the till's bar it is drawn at the bar's 26 px icon size, in the button's colour. ⋮ (`kebab`, `wt-row-actions`' default icon) opens the actions of one item, once per row or card.
 - **Owner decision:** none recorded for the rule; the kitchen header's ☰, 13 Dec 2026, 14:17 ("☰, as the rule says (Recommended)"), built in #5964.
 
 ### Help bubble
@@ -1662,7 +1662,7 @@ these approvals are in [design-decisions.md](docs/developers/design-decisions.md
   They win over every older picture below that draws a sheet over a dark layer, and over the round 1
   sheet in "Shared pieces on every screen"; that picture keeps its contents and layout. Rules:
   Patterns, "Pop-ups, sheets and dialogs"; Motion.
-- **Floor, phone (map, jobs list, bottom bar, zone sheet):** `till/` `t` A, `z` 1, `aa`, `ag`,
+- **Floor, phone (map, jobs list; its bottom bar and zone sheet are replaced by the till's bar, A2084 2b-ii):** `till/` `t` A, `z` 1, `aa`, `ag`,
   `ak`; `mockups/2026-12-01-floor-menu/` `floor-plan.html#phone`, `key.html`,
   `join-seats.html#phone`, `split.html`, `table-sheet.html`. Spec: till redesign §9, §14.3;
   `2026-12-01-till-floor-plan-fit-swipe-design.md`. Approved 26 Nov; 1 Dec (spec status lines).
@@ -1691,11 +1691,12 @@ these approvals are in [design-decisions.md](docs/developers/design-decisions.md
   `2026-12-16-a2084-order-first-and-till-bar-design.md` §3, §4. Decided 16 Dec 2026; the built
   screens approved by the owner on 17 Dec 2026 09:49 with counters first ("Put counters first, then
   land it"). Later words win: Counters, then Seating, then Parked, then Kitchen, at every width, where the frames
-  put Seating first; "Booking due at 20:30" in amber, not frame 1's blue "Booking 20:30". Not built yet: the bar, Bills on a wide till (2b), frame 1b's note, and every parked order in the venue.
+  put Seating first; "Booking due at 20:30" in amber, not frame 1's blue "Booking 20:30". Not built yet: frame 1b's note, and every parked order in the venue.
   Frame 1's boxed parked tiles are replaced by the Counter's plain row (owner, 17 Dec 2026 22:50).
   Bills (2a, #6338): spec §8, no frame; `o4` frame 11 set aside; on a phone the room's rows (owner,
-  17 Dec 2026 22:40), on a widened window today's cards. Frame 2's Map/List switch is built on a phone
-  only (§8). Rules: Patterns, "Lateness on the till's floor".
+  17 Dec 2026 22:40), on a widened window today's cards. Frame 2's Map/List switch is set aside (spec §4, §10).
+  The bar of frames 1–3 and 16–17 is built in A2084 2b-ii (#6607), its first button reading Tables,
+  not Floor (the watcher, A1900). Rules: Patterns, "Lateness on the till's floor".
   Set aside: `mockups/2026-12-14-all-zones-phone-map/` (`z1`–`z4`, All zones' Map and List) and its
   plan, `2026-12-15-a2043-3-all-zones-phone-map.md`.
 - **A refused action:** `mockups/2026-12-13-one-error-look/` `e1b` (a wrong PIN), `e3` (the red
@@ -1726,11 +1727,22 @@ these approvals are in [design-decisions.md](docs/developers/design-decisions.md
 - **Order screen, phone and wide (one-line top, Done, what needs doing, the new order, the foot,
   the Send check):** `mockups/2026-12-09-order-screen-quieter/` `b1` frames 1–3, `b3` frames 11–12,
   `b5`; on a tablet or till, `b6` frame 13 (the phone's screen as the order column, no Menu
-  button). Selecting and dragging new dishes and the selection foot: `till/` `af` 2–3, `bi`; selecting sent dishes: `mockups/2026-12-12-sent-dishes-selected/` `s1`, `s4`–`s6`, `s7-1`, approved 16 Dec without Discount, and Cancel, `s2` and `s7-2` (#6311; set aside: `s3`, `sent-selected-light.png`, `sent-selected-dark.png`); a served dish's tick sits in the last column, and a row with the unfold arrow keeps its tick beside the price, because the arrow has that column (lane P, #6237); the
+  button) and frame 14's caption (the Send check opens in the order column). Selecting and dragging new dishes and the selection foot: `till/` `af` 2–3, `bi`; selecting sent dishes: `mockups/2026-12-12-sent-dishes-selected/` `s1`, `s4`–`s6`, `s7-1`, approved 16 Dec without Discount, and Cancel, `s2` and `s7-2` (#6311; set aside: `s3`, `sent-selected-light.png`, `sent-selected-dark.png`); a served dish's tick sits in the last column, and a row with the unfold arrow keeps its tick beside the price, because the arrow has that column (lane P, #6237); the
   words of a folded row follow Quantities and weights, "folding unsent dishes", whose 13 Dec rule
   replaces `af`'s mixed fold ("3 Burger · 2 Chips · 1 Salad"); seating a party: `till/u`. Spec: `2026-12-09-phone-order-screen-quieter-design.md` §1, §2, §5, §7, §10.
   Approved 9 Dec (the spec's status line); the same at every width, 9 Dec (spec §10, which `b6` draws). Set aside:
   `till/` `d`, `g`, `af` 1, and the order column of `m` and `s`.
+  The Send check at a table is the Counter's check sheet (`till-late-send-dialog`'s check; see the
+  Counter's "one check at Pay or Send"), drawn the same at every width: when the till has marked
+  dishes as closed, Allergies? (when asked) and Kitchen closed share one sheet with the Counter's
+  words, tiles and foot. Send anyway only chooses, keeps its tick, and fits one line in English and
+  two in Spanish at 390 px; Send n sends; Remove these n takes the marked dishes off and leaves the
+  rest unsent, and is disabled while a sent submission has no answer from the box, as after a lost
+  reply, when the red line reads "Request unsuccessful, please try again." above a live Send n. An
+  allergy question alone keeps the 14 Dec allergy window and its one-tap None (the watcher, 20 Dec
+  2026 20:11; not an owner decision). A closure the box reports first keeps its own station or zone
+  window. On a tablet or till the sheet opens in the order column (`b6`, frame 14's caption).
+  Owner, 9 Dec 2026: `b3` frame 11, spec §§5 and 10; built in #6616.
 - **Menu sheet and period dropdown:** `mockups/2026-11-27-period-line/shots-light/` and
   `shots-dark/` `1400x1300-full.png` (second version); the veil under the open box,
   `~/waitron-campaign-c/a1624-2-shots/round3/`. Spec: `2026-11-27-till-menu-period-dropdown-design.md`
@@ -2079,7 +2091,7 @@ these approvals are in [design-decisions.md](docs/developers/design-decisions.md
     an order closed with payment left for later opens on its row to its full dish list, which
     replaces the line (owner, 11 Dec 2026; `counterFloorRow`, `apps/till/src/widgets/counter-floor-row.ts`); a paid order opens as below. No ⋮ on a row: a parked row
     opens its order, whose ⋮ holds Move to a table and Discard (A1988-2 6b, #6510). New order is the main button at the foot, where Pay
-    sits on the order screen. The bottom bar stays on the list at every width.
+    sits on the order screen. The till's bar stays along the bottom of the list and the order at every width.
   - **A paid order** (paid first, or paid early on a counter that takes payment at collection)
     opens the order column read-only (`apps/till/src/screens/counter-paid-order.ts`): the order
     title and the same sent dishes as the order screen, with no Park, Pay or Menu. A set menu is
@@ -2087,10 +2099,9 @@ these approvals are in [design-decisions.md](docs/developers/design-decisions.md
     in with no amount, and no €0.00 rows. The foot is empty while the kitchen prepares it and holds
     Handed over, full width, once it is Ready. Its ⋮, headed `No. 11 · Ana · €30.00`, holds Full
     invoice (where full invoices apply), Kitchen note and, while any dish can still move, Move to
-    station. Like every Counter order it has no bottom bar on a phone or a till. While its dishes
+    station. Like every order it sits above the till's bar. While its dishes
     load it shows the grey shapes; if they cannot be read, the failed-load panel "The dishes could
-    not be loaded." with Try again where the rows would be. Spec §4.2; no bar, owner, 13 Dec 2026
-    (A2043); Move to station, the watcher, 16 Dec 2026 20:09; early payments, 17 Dec 2026 00:37;
+    not be loaded." with Try again where the rows would be. Spec §4.2; Move to station, the watcher, 16 Dec 2026 20:09; early payments, 17 Dec 2026 00:37;
     set menus, 01:06 (A1988-2, #6267).
   - **The order screen** (`c2`, `c3` frame 5, `c6` frame 11): ⌂ goes back to the list, the title
     is "New order" until the order has a number, ⋮ at the right, and nothing else above the
@@ -2100,10 +2111,8 @@ these approvals are in [design-decisions.md](docs/developers/design-decisions.md
     keeps its own "Not sent" heading. An unsent dish has the table's grip and opens the table's
     dish sheet; with no courses, the bin is the only place to drop it. Custom items, set menus and
     sent dishes keep their own controls for now (the watcher, 15 Dec 2026 01:47). Built in #6138,
-    which the owner cleared on 15 Dec 2026 14:31. It is the handheld order screen at every width: no bottom bar on a phone or a till
-    (owner, 13 Dec 2026, A2043, replacing `c2`'s till bar). The bar stays on an order only when
-    the till cannot open the list, such as a menu that failed to load at sign-in (the watcher,
-    14 Dec 2026, 00:17; not an owner decision). The foot is the table order's, with no Park,
+    which the owner cleared on 15 Dec 2026 14:31. It is the handheld order screen at every width, with the till's bar along its foot (owner,
+    16 Dec 2026, A2084 spec §1–§2, reversing A2043). The foot is the table order's, with no Park,
     except Pay and Send: on an order with dishes not yet sent, the counter's payment setting picks
     the main button, teal, at the right, 1.3 times as wide as the button beside it, both 52 px tall
     and 8 px apart (`o5` frames 13 and 14). A pay-first counter shows Send, without a dish count,
@@ -2345,7 +2354,7 @@ these approvals are in [design-decisions.md](docs/developers/design-decisions.md
   cards with initials, and Someone else…, but without `s1`'s Waitron wordmark; only a venue logo
   shows, when the venue has one. An unpaired till uses `mockups/2026-12-09-calmer-phone-till/` `p0`'s
   full-width rows under a left-aligned device name, the names lined up under it. Both have `p0b`'s ☰
-  at the right of the device name (what it holds: Patterns, "The till's ☰ menu and bottom bar",
+  at the right of the device name (what it holds: Patterns, "The till's bar and its More sheet",
   Before sign-in). The PIN step is `s5` (Patterns, "PIN and approval steps"), with the person's
   name small and no initials circle. Approved: `p0`, `p0b`, 10 Dec; `s1`–`s5`, 11 Dec. `s1`'s cards
   on a paired till with `p0b`'s ☰ beside the title, and `p0`'s rows elsewhere: the watcher, 17 Dec
