@@ -5593,8 +5593,8 @@ export const es: Record<StringKey, string> = {
     "No se pudieron cargar las cuentas de la mesa de destino.",
   "table.to_counter": "El mostrador",
   "held.move_to_table": "Mover a una mesa",
-  "held.no_tables": "No hay mesas a las que pasarlo",
-  "counter.moved_to_table": "Pasado a {table}",
+  "held.no_tables": "No hay mesas a las que moverlo",
+  "counter.moved_to_table": "Movido a {table}",
   "counter.held_move_draft_conflict":
     "Otra persona tiene platos sin enviar en este pedido aparcado.",
   "bill.pay_with_bill_payments": "Parte de esta cuenta ya está pagada.",

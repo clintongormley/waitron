@@ -539,7 +539,7 @@ respuestas no tienen **Atrás**: Esc o un toque fuera de la hoja la cierra y dej
 cancelar, la cesta se actualiza desde la cuenta guardada.
 Si conservas el cobro de un plato cancelado, cobra la cuenta.
 
-## Pasar un pedido aparcado a una mesa {#move-parked-order}
+## Mover un pedido aparcado a una mesa {#move-parked-order}
 
 En **Mostrador**, abre el pedido y elige **Mover a una mesa** en el menú **⋮**.
 Waitron guarda el pedido antes de que elijas la mesa. Si cancelas, el pedido guardado sigue abierto.
@@ -549,8 +549,8 @@ Si un pedido sin enviar de
 esa mesa bloquea el traslado, elige **Tomar el pedido** en cada cuenta indicada. Cierra el aviso
 y vuelve a elegir la mesa.
 
-Cuando pasas una cuenta de una mesa al Mostrador, conserva la respuesta **Sin alergias** o los
-comensales que has asignado a platos de esa cuenta. Al pasarla de nuevo a una mesa, revisa las
+Cuando mueves una cuenta de una mesa al Mostrador, conserva la respuesta **Sin alergias** o los
+comensales que has asignado a platos de esa cuenta. Al moverla de nuevo a una mesa, revisa las
 asignaciones junto con los comensales que ya están en la mesa.
 
 ## Cancelar un plato enviado en una mesa {#cancel-sent-dish}
