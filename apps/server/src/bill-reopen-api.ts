@@ -1,7 +1,7 @@
 import type { Hono } from "hono";
 import { eq } from "drizzle-orm";
 import { withIssuanceTransaction } from "@waitron/core";
-import { sales, withTransaction, workingOrders, type Transaction } from "@waitron/db";
+import { withTransaction, workingOrders, type Transaction } from "@waitron/db";
 import type { PinThrottle } from "@waitron/identity";
 import { readRawJsonBody, requireBodyUuid, requireEnum } from "@waitron/server-kit";
 import { AppError } from "@waitron/shared";
@@ -11,6 +11,7 @@ import { reopenBill } from "./bill-reopen.js";
 import {
   closeReopenedBill,
   emailClosedBill,
+  ownSaleOf,
   printClosedBill,
   type ReopenCloseHow,
 } from "./bill-reopen-close.js";
@@ -18,14 +19,14 @@ import { assertBillHasNoUnsent } from "./bill-unsent.js";
 import { assertMayReopenPrinted, assertProfileAction } from "./device-session.js";
 import { requestEmailDelivery } from "./invoice-delivery-actions.js";
 import type { Logger } from "./logger.js";
-import { deliverOwedEarlier, owedEarlierDocumentsOf } from "./owed-earlier-documents.js";
+import { deliverOwedEarlier } from "./owed-earlier-documents.js";
 import { overrideToCheck, withCheck, withPinCheckAhead } from "./pin-check-ahead.js";
 import { enqueueReceiptReprint } from "./receipt-print.js";
+import { billCopiesOf, billDocumentsOf, type ReceiptCopy } from "./receipt-version.js";
 import { requestCfg } from "./request-config.js";
 import type { TillApiDeps } from "./till-api-deps.js";
 import type { Run } from "./till-api-errors.js";
 import { readTillPartyBills } from "./till-party-bills.js";
-import { readTransactionReceipt } from "./transaction-receipt.js";
 import {
   overridePinAttempts,
   parseOverrideField,
@@ -120,31 +121,44 @@ export function mountBillReopenApi(
           const { correctiveSaleId } = await closeReopenedBill(tx, deps, cfg, id, how, {
             personId: session.personId,
           });
-          const owed =
-            how === "unchanged"
-              ? []
-              : await owedEarlierDocumentsOf(tx, id, await ownSaleOf(tx, id), email?.requestKey);
           if (how === "printed") {
+            const { owedEarlier } = await billCopiesOf(
+              deps.backend,
+              tx,
+              cfg,
+              id,
+              await ownSaleOf(tx, id),
+            );
             await printClosedBill(tx, deps, cfg, id, correctiveSaleId, session.personId);
-            await deliverOwedEarlier(tx, owed, session.personId, async (saleId) =>
-              enqueueReceiptReprint(
-                tx,
-                cfg,
-                await readTransactionReceipt(deps.backend, tx, cfg, saleId),
-                saleId,
-                undefined,
-                session.personId,
-              ),
+            await deliverOwedEarlier(
+              tx,
+              owedEarlier,
+              session.personId,
+              async ({ saleId, readTicket }: ReceiptCopy) =>
+                enqueueReceiptReprint(
+                  tx,
+                  cfg,
+                  await readTicket(),
+                  saleId,
+                  undefined,
+                  session.personId,
+                ),
             );
           }
           if (email !== undefined) {
+            const { owedEarlier } = await billDocumentsOf(
+              tx,
+              id,
+              await ownSaleOf(tx, id),
+              email.requestKey,
+            );
             const request = {
               ...email,
               personId: session.personId,
               transport: async () => (await deps.invoiceEmailAvailable?.(tx)) === true,
             };
             await emailClosedBill(tx, id, correctiveSaleId, request);
-            await deliverOwedEarlier(tx, owed, session.personId, (saleId) =>
+            await deliverOwedEarlier(tx, owedEarlier, session.personId, (saleId) =>
               requestEmailDelivery(tx, saleId, request),
             );
           }
@@ -170,14 +184,6 @@ export function mountBillReopenApi(
     const bills = await readTillPartyBills(tx, deps, cfg, log, partyId);
     return bills.find((bill) => bill.workingOrderId === id)!;
   }
-}
-
-async function ownSaleOf(tx: Transaction, billId: string): Promise<string> {
-  const [own] = await tx
-    .select({ id: sales.id })
-    .from(sales)
-    .where(eq(sales.workingOrderId, billId));
-  return own!.id;
 }
 
 const CLOSE_HOW = {

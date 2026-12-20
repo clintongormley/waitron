@@ -16,7 +16,8 @@ import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { readBillEditState } from "./bill-editing.js";
 import { mountOrdersApi } from "./orders-api.js";
-import { deliverOwedEarlier, owedEarlierDocumentsOf } from "./owed-earlier-documents.js";
+import { deliverOwedEarlier } from "./owed-earlier-documents.js";
+import { billDocumentsOf } from "./receipt-version.js";
 import { enqueueReceiptReprint } from "./receipt-print.js";
 import { recordReceiptUndelivered } from "./receipt-undelivered.js";
 import { cancelBillRequest, closeWithoutPayingPath } from "./testing/cancel-bill.js";
@@ -100,8 +101,9 @@ async function forgetDelivery(saleId: string) {
   await venue.db.delete(printJobs).where(eq(printJobs.saleId, saleId));
 }
 
-/** The bill reopened in place, a dish added and closed with Print, only the correction printed, as
- * before a close sent the documents still owed; the correction. */
+/** The bill reopened in place, a dish added and closed with Print; every job that close queued but
+ * the correction's is deleted and the rest marked printed, so its earlier documents stay owed. The
+ * correction. */
 async function restate(party: Party): Promise<string> {
   const own = await saleOf(venue, party.tabId);
   const before = (await venue.db.select().from(sales).where(eq(sales.correctsSaleId, own))).length;
@@ -342,7 +344,7 @@ describe("each way of sending the bill again also sends its earlier receipt stil
   });
 });
 
-describe("which earlier documents a request also sends, read through the till's Email", () => {
+describe("which earlier documents a request also sends", () => {
   const email = (billId: string, requestKey = randomUUID()) =>
     tillDeliver(billId, { medium: "email", recipient, requestKey }, tillEmailing());
 
@@ -386,15 +388,20 @@ describe("which earlier documents a request also sends, read through the till's 
     const admin = await inTx(venue, (tx) => adminTillCookie(tx, venue));
     await makeFullInvoice(venue.app, admin, receipt);
 
-    expect(await inTx(venue, (tx) => owedEarlierDocumentsOf(tx, party.tabId, receipt))).toEqual([]);
+    expect(
+      (await inTx(venue, (tx) => billDocumentsOf(tx, party.tabId, receipt))).owedEarlier,
+    ).toEqual([]);
   });
 
-  // No route voids a receipt a correction restates; core's void writer does.
+  // Close without paying refuses this bill (`sale.correction_history_unusable`), so core's void
+  // writer voids it.
   it("does not count a voided receipt as owed", async () => {
     const { party, receipt } = await restatedBill();
     await voidInvoice(venue, party.tabId);
 
-    expect(await inTx(venue, (tx) => owedEarlierDocumentsOf(tx, party.tabId, receipt))).toEqual([]);
+    expect(
+      (await inTx(venue, (tx) => billDocumentsOf(tx, party.tabId, receipt))).owedEarlier,
+    ).toEqual([]);
   });
 
   it("does not send a receipt already emailed again", async () => {
@@ -483,7 +490,7 @@ describe("an earlier document that cannot be sent", () => {
     const before = await jobCount();
 
     await inTx(venue, async (tx) => {
-      const owed = await owedEarlierDocumentsOf(tx, party.tabId, receipt);
+      const { owedEarlier: owed } = await billDocumentsOf(tx, party.tabId, receipt);
       const ticket = await readTransactionReceipt(venue.backend, tx, venue.cfg, correction);
       await enqueueReceiptReprint(tx, venue.cfg, ticket, correction);
       await deliverOwedEarlier(tx, owed, venue.operatorId, () => {

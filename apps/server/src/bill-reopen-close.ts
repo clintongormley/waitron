@@ -293,16 +293,12 @@ export async function printClosedBill(
   personId: string | null,
 ): Promise<void> {
   if (correctiveSaleId === null) {
-    const [own] = await tx
-      .select({ id: sales.id })
-      .from(sales)
-      .where(eq(sales.workingOrderId, billId));
     for (const { saleId, ticket } of await readReceiptCopies(
       deps.backend,
       tx,
       cfg,
       billId,
-      own!.id,
+      await ownSaleOf(tx, billId),
     ))
       await enqueueReceiptReprint(tx, cfg, ticket, saleId, undefined, personId ?? undefined);
     return;
@@ -341,12 +337,10 @@ export async function emailClosedBill(
   correctiveSaleId: SaleId | null,
   request: Parameters<typeof requestEmailDelivery>[2],
 ): Promise<void> {
-  const [own] = await tx
-    .select({ id: sales.id })
-    .from(sales)
-    .where(eq(sales.workingOrderId, billId));
   const documents =
-    correctiveSaleId === null ? await receiptDocumentsOf(tx, billId, own!.id) : [correctiveSaleId];
+    correctiveSaleId === null
+      ? await receiptDocumentsOf(tx, billId, await ownSaleOf(tx, billId))
+      : [correctiveSaleId];
   const [used] = await tx
     .select({ id: invoiceDeliveries.id })
     .from(invoiceDeliveries)
@@ -360,6 +354,15 @@ export async function emailClosedBill(
   if (used !== undefined)
     throw new AppError("submission.id_reused", { submissionId: request.requestKey });
   for (const saleId of documents) await requestEmailDelivery(tx, saleId, request);
+}
+
+/** The id of closed bill `billId`'s own sale. */
+export async function ownSaleOf(tx: Transaction, billId: string): Promise<string> {
+  const [own] = await tx
+    .select({ id: sales.id })
+    .from(sales)
+    .where(eq(sales.workingOrderId, billId));
+  return own!.id;
 }
 
 async function openReopeningOf(tx: Transaction, billId: string) {

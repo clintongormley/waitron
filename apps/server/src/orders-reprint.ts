@@ -9,17 +9,14 @@ import {
   type Transaction,
 } from "@waitron/db";
 import type { FiscalBackend } from "@waitron/fiscal";
-import { AppError, type SaleId } from "@waitron/shared";
-import { deliverOwedEarlier, owedEarlierDocumentsOf } from "./owed-earlier-documents.js";
+import { AppError } from "@waitron/shared";
+import { deliverOwedEarlier } from "./owed-earlier-documents.js";
 import { enqueueReceiptCopy } from "./receipt-print.js";
 import type { TradingContext } from "./trading-context.js";
-import { readReceiptCopies } from "./receipt-version.js";
-import type { TillSaleResult } from "./till-sale.js";
-import { readTransactionReceipt } from "./transaction-receipt.js";
+import { billCopiesOf, type ReceiptCopy } from "./receipt-version.js";
 
-/** A copy of each document {@link readReceiptCopies} reads, then of each earlier one still owed
- * ({@link owedEarlierDocumentsOf}); the first's job. A receipt copy files
- * nothing and uses a document job, which cannot open the drawer. */
+/** A copy of each document {@link billCopiesOf} names, own documents first; the first's job. A
+ * receipt copy files nothing and uses a document job, which cannot open the drawer. */
 export async function reprintOrderReceipt(
   tx: Transaction,
   deps: { backend: FiscalBackend; tradingContext: TradingContext },
@@ -37,12 +34,18 @@ export async function reprintOrderReceipt(
     .from(printers)
     .where(and(isReceiptPrinter(), eq(printers.id, printerId), eq(printers.active, true)));
   if (printer === undefined) throw new AppError("printer.not_found", { id: printerId });
-  const owed = await owedEarlierDocumentsOf(tx, billId, sale.id);
-  const copy = async (saleId: SaleId, ticket: TillSaleResult) => {
+  const { documents, owedEarlier } = await billCopiesOf(
+    deps.backend,
+    tx,
+    deps.tradingContext,
+    billId,
+    sale.id,
+  );
+  const copy = async ({ saleId, readTicket }: ReceiptCopy) => {
     const made = await enqueueReceiptCopy(
       tx,
       deps.tradingContext,
-      ticket,
+      await readTicket(),
       saleId,
       printer,
       undefined,
@@ -53,16 +56,7 @@ export async function reprintOrderReceipt(
     return made.jobId;
   };
   const jobIds = [];
-  for (const { saleId, ticket } of await readReceiptCopies(
-    deps.backend,
-    tx,
-    deps.tradingContext,
-    billId,
-    sale.id,
-  ))
-    jobIds.push(await copy(saleId, ticket));
-  await deliverOwedEarlier(tx, owed, personId, async (saleId) =>
-    copy(saleId, await readTransactionReceipt(deps.backend, tx, deps.tradingContext, saleId)),
-  );
+  for (const document of documents) jobIds.push(await copy(document));
+  await deliverOwedEarlier(tx, owedEarlier, personId, copy);
   return { jobId: jobIds[0]! };
 }

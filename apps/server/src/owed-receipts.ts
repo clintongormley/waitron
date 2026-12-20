@@ -111,9 +111,8 @@ export function neitherVoidedNorReissued(q: Transaction, saleId: SQLiteColumn): 
 }
 
 /**
- * A full invoice, or a receipt {@link neitherVoidedNorReissued} keeps: the documents Alerts lists
- * as not delivered. `saleId` names `sales.id` or a column equal to it, and the caller's query has
- * `sales` in its FROM.
+ * A full invoice, or any other document {@link neitherVoidedNorReissued} keeps. `saleId` names
+ * `sales.id` or a column equal to it, and the caller's query has `sales` in its FROM.
  */
 export function listableDocument(q: Transaction, saleId: SQLiteColumn): SQL {
   return or(deliversAsFullInvoiceSql(), neitherVoidedNorReissued(q, saleId))!;
@@ -166,22 +165,22 @@ export function noCompletedPrint(q: Transaction): SQL {
   );
 }
 
-// A print that gave up, and an email that failed, still owe the ticket; a delivery that may have
-// arrived (`unknown`), on any medium, does not. `saleId` names `sales.id` or a column equal to it,
-// and the caller's query has `sales` in its FROM: the check reads its `corrects_sale_id` and
-// `working_order_id`.
+// `saleId` names `sales.id` or a column equal to it, and the caller's query has `sales` in its
+// FROM: the check reads its `corrects_sale_id` and `working_order_id`.
 function stillOwed(q: Transaction, saleId: SQLiteColumn): SQL {
   return and(
     isNull(sales.correctsSaleId),
     neitherVoidedNorReissued(q, saleId),
     not(leftUnpaid(q, saleId)),
-    noDeliveryUnderway(q, saleId),
+    noDeliveryDoneOrUnderway(q, saleId),
   )!;
 }
 
 /** No original print of the sale printed or still trying, and no delivery of it that may have
- * arrived. `saleId` names `sales.id` or a column equal to it. */
-export function noDeliveryUnderway(q: Transaction, saleId: SQLiteColumn): SQL {
+ * arrived: a print that gave up, and an email that failed, still owe the ticket; a delivery that
+ * may have arrived (`unknown`), on any medium, does not. `saleId` names `sales.id` or a column
+ * equal to it. */
+export function noDeliveryDoneOrUnderway(q: Transaction, saleId: SQLiteColumn): SQL {
   return and(
     notExists(
       q
@@ -204,11 +203,11 @@ export function noDeliveryUnderway(q: Transaction, saleId: SQLiteColumn): SQL {
   )!;
 }
 
-/** A receipt job, or with `a4` an A4 one, queued or printing, or a receipt job that failed with an
- * attempt left, which the print worker tries again. */
-function mayStillPrint(jobs: typeof waitingPrint, a4: boolean): SQL {
+/** A receipt or A4 job queued or printing, or a receipt job that failed with an attempt left, which
+ * the print worker tries again. */
+function mayStillPrint(jobs: typeof waitingPrint): SQL {
   return and(
-    inArray(jobs.kind, a4 ? ["document", "a4"] : ["document"]),
+    inArray(jobs.kind, ["document", "a4"]),
     or(
       inArray(jobs.status, ["queued", "printing"]),
       and(
@@ -242,15 +241,11 @@ function movable(q: Transaction, jobs: typeof waitingPrint): SQL {
 }
 
 /**
- * Whether a receipt print of the sale, original or copy, may still come out; with `a4`, an A4 page
- * too. `saleId` names `sales.id` or a column equal to it. With `exceptMovable`, a job
- * {@link movablePrintsOf} reads does not count.
+ * Whether a receipt print of the sale, original or copy, or an A4 page of it, may still come out,
+ * not counting a job {@link movablePrintsOf} reads. `saleId` names `sales.id` or a column equal
+ * to it.
  */
-export function printMayStillCome(
-  q: Transaction,
-  saleId: SQLiteColumn,
-  { a4 = false, exceptMovable = false } = {},
-): SQL {
+export function printMayStillCome(q: Transaction, saleId: SQLiteColumn): SQL {
   return exists(
     q
       .select({ one: sql`1` })
@@ -258,8 +253,8 @@ export function printMayStillCome(
       .where(
         and(
           eq(waitingPrint.saleId, saleId),
-          mayStillPrint(waitingPrint, a4),
-          exceptMovable ? not(movable(q, waitingPrint)) : undefined,
+          mayStillPrint(waitingPrint),
+          not(movable(q, waitingPrint)),
         ),
       ),
   );
@@ -272,11 +267,7 @@ export async function movablePrintsOf(tx: Transaction, saleId: string): Promise<
     .select({ id: waitingPrint.id })
     .from(waitingPrint)
     .where(
-      and(
-        eq(waitingPrint.saleId, saleId),
-        mayStillPrint(waitingPrint, false),
-        movable(tx, waitingPrint),
-      ),
+      and(eq(waitingPrint.saleId, saleId), mayStillPrint(waitingPrint), movable(tx, waitingPrint)),
     );
   return rows.map(({ id }) => id);
 }
