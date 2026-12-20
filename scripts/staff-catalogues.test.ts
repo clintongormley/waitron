@@ -2028,7 +2028,7 @@ const topics: {
     overrides: dashboardPrinterCodeText("ca-ES-valencia"),
   },
   {
-    name: "Catalan and Valencian dashboard Calendar, floor plans and zones",
+    name: "Catalan and Valencian Venue Service",
     english: VENUE_SERVICE_STRINGS.en,
     base: VENUE_SERVICE_STRINGS["ca-ES"],
     overrides: VENUE_SERVICE_STRINGS["ca-ES-valencia"],

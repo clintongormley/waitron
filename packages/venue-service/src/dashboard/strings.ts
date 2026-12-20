@@ -2158,7 +2158,7 @@ const ca = {
   "venue.delete_retry": "Torna-ho a provar",
   "venue.delete_loading": "S’està comprovant què canvia…",
   "venue.delete_load_error": "No s’han pogut carregar els efectes de l’eliminació.",
-  "venue.delete_action_error": "La sol·licitud no ha tingut èxit. Torna-ho a provar.",
+  "venue.delete_action_error": "No s’ha pogut completar la sol·licitud. Torna-ho a provar.",
   "venue.delete_counter_empty":
     "El Taulell es queda sense zona predeterminada. Cap de les zones restants la substitueix.",
   "venue.delete_default_empty": "Es treu el departament predeterminat.",
@@ -2266,19 +2266,19 @@ const ca = {
   "venue.department_tab.details": "Detalls",
   "venue.department_tab.service": "Servei",
   "venue.department_tab.tables": "Taules",
-  "venue.meal_seated": "Arriben els comensals",
+  "venue.meal_seated": "Comensals asseguts",
   "venue.meal_bill": "Demanen el compte",
   "venue.meal_leaves": "Marxen els comensals",
   "venue.department_tab.receipt": "Tiquets",
   "venue.department_tab.transfers": "Traspassos",
   "venue.orders_and_payment": "Comandes i pagament",
-  "venue.courses_and_kitchen": "Plats i estacions",
+  "venue.courses_and_kitchen": "Ordre dels plats i estacions",
   "venue.table_states": "Estats de les taules",
   "venue.floor_warnings": "Avisos al plànol de sala",
   "venue.floor_warnings_hint":
     "Només es marca una taula si no hi ha hagut activitat. Els avisos de plats en espera es configuren a",
-  "venue.courses_link": "Plats",
-  "venue.late_dishes_hint": "i els de plats endarrerits a",
+  "venue.courses_link": "Ordre dels plats",
+  "venue.late_dishes_hint": "els de plats endarrerits a",
   "venue.no_order_warn": "Encara sense comanda",
   "venue.no_order_warn_hint":
     "Marca la taula si ha passat aquest temps des que han segut els comensals i no s’ha enviat res.",
@@ -2368,8 +2368,8 @@ const ca = {
   "venue.readiness.date_shared":
     "{otherLink} i {nameLink} coincideixen el {date}. S’aplica {name}.",
   "venue.readiness.menu_empty": "{menu} encara no té productes.",
-  "venue.readiness.zone_menu_unpublished": "Encara no hi ha cap menú publicat.",
-  "venue.readiness.publish_menu": "Publica un menú",
+  "venue.readiness.zone_menu_unpublished": "Encara no hi ha cap carta publicada.",
+  "venue.readiness.publish_menu": "Publica una carta",
   "venue.readiness.add_products": "Afegeix productes",
   "venue.readiness.add_menu_products": "Afegeix productes a {menu}",
   "venue.combobox_search": "Cerca",
@@ -3224,6 +3224,7 @@ const ca = {
 } satisfies Partial<Record<keyof typeof en, string>>;
 
 const valencian = {
+  "venue.readiness.date_shared": "{otherLink} i {nameLink} coincidixen el {date}. S’aplica {name}.",
   "venue.delete_counter_empty":
     "El Taulell es queda sense zona predeterminada. Cap de les zones restants la substituïx.",
   "venue.delete_default_empty": "Es trau el departament predeterminat.",
