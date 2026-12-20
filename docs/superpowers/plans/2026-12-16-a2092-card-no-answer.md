@@ -111,6 +111,12 @@ On 20 December at 17:11 the watcher moved late-answer notices and their clearanc
 tests to 3b with the till wording. Use the device-specific notice path so only
 devices allowed in the zone receive bill details.
 
+At 17:27 on 20 December the watcher cleared one choice at a time per payment
+while the box requests Stop and checks the result, without holding the database
+transaction during either call. Keep timing from dispatch. While the replacement
+is owed and the reader has no answer, keep the unpaid departure refusals.
+A later decline after Finish leaves the party closed. Collect through Find a bill in 3b.
+
 Land-check:
 product: 350-430
 tests: 300-375

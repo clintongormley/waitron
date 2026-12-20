@@ -388,6 +388,7 @@ describe("the loop's own edges", () => {
     [true, false],
     [false, false],
     [true, true],
+    [false, true],
   ])(
     "releases a confirmed noncharge only with automatic audit = %s (counted = %s)",
     async (automatic, counted) => {
