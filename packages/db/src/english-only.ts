@@ -57,6 +57,158 @@ export const KEEPS_NON_ENGLISH: Readonly<Record<string, Keep>> = {
     reason: VERIFACTU_NAMES,
     findings: 3,
   },
+  "packages/media/src/dashboard/image-library.files.test.ts": {
+    reason: "capitalising the accented initial of an uploaded filename",
+    findings: 1,
+  },
+  "packages/media/src/dashboard/image-library.test.ts": {
+    reason: "Spanish upload refusals and localised language names",
+    findings: 4,
+  },
+  "packages/media/src/dashboard/image-picker.test.ts": {
+    reason: "the Spanish image library navigation label",
+    findings: 1,
+  },
+  "packages/media/src/images.test.ts": {
+    reason: "accent-insensitive image search and ordering",
+    findings: 3,
+  },
+  "packages/shared/src/capitalise.test.ts": {
+    reason: "uppercasing Spanish language names with accented initials",
+    findings: 4,
+  },
+  "packages/shared/src/compare-label-sort.test.ts": {
+    reason: "stable sorting of names that differ in case and accents",
+    findings: 2,
+  },
+  "packages/shared/src/compare-labels.test.ts": {
+    reason: "English and Spanish ordering of accented names and the Spanish letter after N",
+    findings: 7,
+  },
+  "packages/shared/src/content-languages.test.ts": {
+    reason: "localised language names and their capitalisation",
+    findings: 6,
+  },
+  "packages/shared/src/email.test.ts": {
+    reason: "acceptance of an email address with a non-ASCII local part",
+    findings: 1,
+  },
+  "packages/shared/src/index.test.ts": {
+    reason: "accent folding through the public search exports",
+    findings: 2,
+  },
+  "packages/shared/src/locales.test.ts": {
+    reason: "the Spanish locale's native name",
+    findings: 1,
+  },
+  "packages/shared/src/source-comments.test.ts": {
+    reason: "accented identifier characters when distinguishing division from a regular expression",
+    findings: 2,
+  },
+  "packages/shared/src/station-names.test.ts": {
+    reason: "Spanish ordering of station names with accented initials",
+    findings: 2,
+  },
+  "packages/shared/src/table-short-name.test.ts": {
+    reason: "shortening composed and decomposed accented names",
+    findings: 4,
+  },
+  "packages/shared/src/text-search.test.ts": {
+    reason: "accent folding in search terms, matches and rankings",
+    findings: 18,
+  },
+  "packages/staffing/src/dashboard/open-slots-menu.test.ts": {
+    reason: "Spanish open shift labels and projected hours",
+    findings: 3,
+  },
+  "packages/staffing/src/dashboard/role-initials.test.ts": {
+    reason: "initials from accented and decomposed letters",
+    findings: 3,
+  },
+  "packages/staffing/src/dashboard/rota-view.test.ts": {
+    reason: "the Spanish rota message about adding staff",
+    findings: 1,
+  },
+  "packages/staffing/src/dashboard/staff-role-dialog.test.ts": {
+    reason: "Spanish role dialog headings and partial save notices",
+    findings: 2,
+  },
+  "packages/staffing/src/dashboard/staff-roles-screen.test.ts": {
+    reason: "Spanish role summaries and deletion warnings",
+    findings: 4,
+  },
+  "packages/staffing/src/dashboard/staffing-grid.test.ts": {
+    reason: "the Spanish accessible name of the staffing stepper",
+    findings: 1,
+  },
+  "packages/staffing/src/dashboard/staffing-month.test.ts": {
+    reason: "Spanish dates and special day descriptions",
+    findings: 4,
+  },
+  "packages/staffing/src/dashboard/staffing-season-painter.test.ts": {
+    reason: "Spanish season staffing instructions and actions",
+    findings: 7,
+  },
+  "packages/staffing/src/dashboard/staffing-special-day-painter.test.ts": {
+    reason: "Spanish special day edits and discarded changes",
+    findings: 8,
+  },
+  "packages/staffing/src/dashboard/strings.test.ts": {
+    reason: "Spanish staffing catalogue wording and plural forms",
+    findings: 9,
+  },
+  "packages/staffing/src/paint.test.ts": {
+    reason: "accented station names must sort before later unaccented letters",
+    findings: 2,
+  },
+  "packages/staffing/src/staff-roles.test.ts": {
+    reason: "holder ordering with mixed case and accented names",
+    findings: 2,
+  },
+  "packages/ui-core/src/theme/names.test.ts": {
+    reason: "a decomposed accent at the theme name length limit",
+    findings: 1,
+  },
+  "packages/ui/src/components/wt-colour-chooser.test.ts": {
+    reason: "Spanish colour names in the chooser",
+    findings: 3,
+  },
+  "packages/ui/src/components/wt-data-table.test.ts": {
+    reason: "matching an accented drink name with an unaccented search term",
+    findings: 1,
+  },
+  "packages/ui/src/components/wt-language-chooser.a11y.test.ts": {
+    reason: "native language names in the accessible picker",
+    findings: 1,
+  },
+  "packages/ui/src/components/wt-language-chooser.test.ts": {
+    reason: "native and translated names in the language picker",
+    findings: 19,
+  },
+  "packages/ui/src/components/wt-relative-time.test.ts": {
+    reason: "Galician and Spanish relative time formats",
+    findings: 3,
+  },
+  "packages/ui/src/components/wt-segmented-control.test.ts": {
+    reason: "line wrapping and word breaks in Spanish option labels",
+    findings: 8,
+  },
+  "packages/ui/src/components/wt-unsaved-changes.a11y.test.ts": {
+    reason: "accessibility with English and Spanish discard prompts",
+    findings: 1,
+  },
+  "packages/ui/src/components/wt-unsaved-changes.integration.test.ts": {
+    reason: "focus and draft retention with English and Spanish discard prompts",
+    findings: 1,
+  },
+  "packages/ui/src/nutrition-icons.a11y.test.ts": {
+    reason: "English and Spanish allergen labels beside the icons",
+    findings: 4,
+  },
+  "packages/ui/src/url-state.test.ts": {
+    reason: "round-tripping non-ASCII text in URL state",
+    findings: 1,
+  },
   "packages/shared/src/locales.ts": {
     reason: "a language's own name in the language picker",
     findings: 1,

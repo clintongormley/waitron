@@ -113,7 +113,7 @@ describe.each(["light", "dark"] as const)("wt-number-stepper a11y (%s theme)", (
 
   test("a long label, its box widened to fit it", async () => {
     await mountThemed(
-      '<wt-number-stepper label="Borrar las copias después de (días)" name="days" value="30" required></wt-number-stepper>',
+      '<wt-number-stepper label="Delete old backup copies after (days)" name="days" value="30" required></wt-number-stepper>',
       theme,
     );
     host.style.width = "600px";
@@ -133,13 +133,13 @@ describe.each(["light", "dark"] as const)("wt-number-stepper a11y (%s theme)", (
   });
 
   test("an empty box with no hint or placeholder", async () => {
-    await mountThemed('<wt-number-stepper label="Máximo" name="max"></wt-number-stepper>', theme);
+    await mountThemed('<wt-number-stepper label="Maximum" name="max"></wt-number-stepper>', theme);
     await expectNoA11yViolations(host);
   });
 
   test("focused number", async () => {
     const el = await mountThemed(
-      '<wt-number-stepper label="Máximo" name="max" value="3"></wt-number-stepper>',
+      '<wt-number-stepper label="Maximum" name="max" value="3"></wt-number-stepper>',
       theme,
     );
     el.focus();
@@ -149,7 +149,7 @@ describe.each(["light", "dark"] as const)("wt-number-stepper a11y (%s theme)", (
 
   test("invalid, with no error message", async () => {
     await mountThemed(
-      '<wt-number-stepper label="Máximo" name="max" value="0" min="1" invalid></wt-number-stepper>',
+      '<wt-number-stepper label="Maximum" name="max" value="0" min="1" invalid></wt-number-stepper>',
       theme,
     );
     await expectNoA11yViolations(host);

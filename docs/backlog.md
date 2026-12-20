@@ -1301,6 +1301,7 @@ The spec assigns the [monthly shared UI sweep](superpowers/specs/2026-12-02-one-
 
 - **A976. Finish the server's English test-venue defaults.**
   Shared venue and menu samples, the bill-editing dish names, receipt-document descriptions and private record bindings still need review. Low priority.
+  For the wider test cleanup, use [the remaining files](../scripts/english-only-still-to-clean.ts).
   [Detail](backlog/architecture.md#a976-finish-the-servers-english-test-venue-defaults).
 
 

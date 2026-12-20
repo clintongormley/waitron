@@ -35,13 +35,13 @@ describe.each(["light", "dark"] as const)("tabs accessibility (%s)", (theme) => 
 
   test("a strip scrolling beside an action in a narrow row stays accessible", async () => {
     const el = (await mountThemed(
-      '<wt-tabs label="Printers"><div slot="actions"><button>Añadir un agente</button></div><p slot="queue">Jobs</p><p slot="agents">Agents</p></wt-tabs>',
+      '<wt-tabs label="Printers"><div slot="actions"><button>Add a print agent</button></div><p slot="queue">Jobs</p><p slot="agents">Agents</p></wt-tabs>',
       theme,
     )) as WtTabs;
     el.items = [
-      { key: "queue", label: "Cola de impresión" },
-      { key: "printers", label: "Impresoras" },
-      { key: "agents", label: "Agentes de impresión" },
+      { key: "queue", label: "Printer job queue" },
+      { key: "printers", label: "Printers" },
+      { key: "agents", label: "Connected print agents" },
     ];
     el.value = "agents";
     host.style.width = "310px";
@@ -53,14 +53,14 @@ describe.each(["light", "dark"] as const)("tabs accessibility (%s)", (theme) => 
 
   test("a strip faded at both ends, with a marked tab under a fade, stays accessible", async () => {
     const el = (await mountThemed(
-      '<wt-tabs label="Puestos de preparación"><p slot="routing">Enrutamiento</p></wt-tabs>',
+      '<wt-tabs label="Preparation stations"><p slot="routing">Order routing</p></wt-tabs>',
       theme,
     )) as WtTabs;
     el.items = [
-      { key: "stations", label: "Estaciones" },
-      { key: "routing", label: "Enrutamiento" },
-      { key: "watchers", label: "Puntos de seguimiento", marked: "cambios sin publicar" },
-      { key: "settings", label: "Ajustes" },
+      { key: "stations", label: "Stations" },
+      { key: "routing", label: "Order routing" },
+      { key: "watchers", label: "Monitoring stations", marked: "unpublished changes" },
+      { key: "settings", label: "Settings" },
     ];
     el.value = "routing";
     host.style.width = "260px";

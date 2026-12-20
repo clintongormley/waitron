@@ -143,19 +143,19 @@ test("shows the to-serve badge with its count only when something is pending", a
 
 test("shows the status badge with the colour it is given", async () => {
   const el = await mountToken(
-    table({ status: { id: "s1", label: "Reservada", color: "rgb(10, 20, 30)" } }),
+    table({ status: { id: "s1", label: "Booked", color: "rgb(10, 20, 30)" } }),
   );
   const badge = el.shadowRoot!.querySelector<HTMLElement>(".badge.status")!;
   const dot = badge.querySelector<HTMLElement>(".dot")!;
-  expect(badge.textContent?.trim()).toBe("Reservada");
+  expect(badge.textContent?.trim()).toBe("Booked");
   expect(badge.style.borderColor).toBe("rgb(10, 20, 30)");
   expect(dot.style.background).toBe("rgb(10, 20, 30)");
 });
 
 test("shows the reserved chip (label + time) only when a reservation time is set", async () => {
-  const reserved = await mountToken(table({ reservedTime: "20:30" }), { reserved: "Reservada" });
+  const reserved = await mountToken(table({ reservedTime: "20:30" }), { reserved: "Booked" });
   const chip = reserved.shadowRoot!.querySelector(".badge.reserved");
-  expect(chip?.textContent?.replace(/\s+/g, " ").trim()).toBe("Reservada 20:30");
+  expect(chip?.textContent?.replace(/\s+/g, " ").trim()).toBe("Booked 20:30");
 
   const none = await mountToken(table({ reservedTime: null }));
   expect(none.shadowRoot!.querySelector(".badge.reserved")).toBeNull();
@@ -380,12 +380,12 @@ describe("the unsent-order mark", () => {
 
   test("shows the consumer's label and names everyone with an unsent order to assistive technology", async () => {
     const el = await mountToken(table({ state: "open-tab", unsentDrafts: ["Alex", "Sam"] }), {
-      unsent: "Sin enviar",
+      unsent: "Not sent",
     });
     expect(shown(el)).toEqual({
-      text: "Sin enviar",
+      text: "Not sent",
       role: "img",
-      name: "Sin enviar: Alex, Sam",
+      name: "Not sent: Alex, Sam",
       hidden: null,
     });
   });
@@ -431,7 +431,7 @@ describe("the unsent-order mark", () => {
   });
 
   test("hangs off the token's edge, so the token is no taller with it", async () => {
-    const labels = { unsent: "Sin enviar" };
+    const labels = { unsent: "Not sent" };
     const plain = await mountToken(table({ state: "open-tab", tabTotal: "12.00" }), labels);
     const marked = await mountToken(
       table({ state: "open-tab", tabTotal: "12.00", unsentDrafts: ["Alexandra", "Samantha"] }),
@@ -449,7 +449,7 @@ describe("the unsent-order mark", () => {
       el.style.width = "60px";
       return unsent(el)!.getBoundingClientRect().height;
     };
-    expect(await markHeight("Sin enviar todavía")).toBe(await markHeight("Sin"));
+    expect(await markHeight("Order not sent yet")).toBe(await markHeight("Order"));
   });
 
   test("the mark's border paints from the warning token", async () => {

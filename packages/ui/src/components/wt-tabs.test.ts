@@ -386,7 +386,7 @@ test("keeps a tab action visible beside a scrolling tablist at phone width", asy
 
 async function wideAction(width: number) {
   const el = (await mountThemed(
-    `<wt-tabs label="Venue operations"><button slot="actions" style="width: 180px; white-space: nowrap">Añadir una impresora</button><div slot="status">Ready</div></wt-tabs>`,
+    `<wt-tabs label="Venue operations"><button slot="actions" style="width: 180px; white-space: nowrap">Add another printer</button><div slot="status">Ready</div></wt-tabs>`,
   )) as WtTabs;
   el.items = items;
   host.style.width = `${width}px`;
