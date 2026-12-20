@@ -421,6 +421,11 @@ it.each(["payment_on_account", "deduction", null] as const)(
   async (advanceRole) => {
     const [original] = await suite.db.select().from(sales);
     const deductsSaleId = advanceRole === "deduction" ? original!.id : null;
+    if (advanceRole === "deduction") {
+      await anotherOriginal("preproduction");
+      const line = (await snapshot()).lines.find((row) => row.saleId !== deductsSaleId);
+      correction.lines[0]!.correctsLineId = line!.id;
+    }
     correction.lines[0] = { ...correction.lines[0]!, advanceRole, deductsSaleId };
     const res = await send();
     expect(res.status).toBe(200);
