@@ -1,0 +1,74 @@
+# Vendes
+
+Les xifres de vendes d’un dia anterior poden canviar si es registra un moviment amb la data
+d’eixe dia. En **Historial de tancaments de calaix**, cada tancament acabat conserva el recompte
+i la retirada que vas guardar.
+
+Si no es carrega un informe, tria **Torna-ho a provar**. Si tampoc es carreguen els recomptes,
+tria **Torna-ho a provar** en **Historial de tancaments de calaix** per a tornar-los a consultar.
+
+## Obri els ajustos d’una persona {#open-adjustment-entries}
+
+En **Informe d’ajustos**, tria **Per persona** per a obrir els ajustos d’algú. Per a comparar dos
+persones de costat, obri una fila en una pestanya nova des del menú de l’enllaç del navegador.
+Si has triat **Des de / Fins a**, l’enllaç s’obri amb estes dates. Tria **Tanca la llista**
+per a tancar els ajustos i conservar les dates. Si obris la fila en la mateixa pestanya, també
+pots tancar els ajustos tornant arrere en el navegador.
+
+Si no s’actualitza l’informe o la llista, pots continuar utilitzant **Mostra’n més**.
+
+## Ordena les taules dels informes {#sort-report-tables}
+
+Tria la capçalera d’una columna per a ordenar les files de **Per departament**, **Cobraments per dispositiu**,
+**IVA per tipus**, **Altres terminals de pagament**, **Més venuts** o l’informe per categories.
+En **Visió general**, pots ordenar **Per departament**, **Comandes que tarden massa** i **Més venuts**
+de la mateixa manera.
+
+Quan aparega **Personalitza les columnes**, utilitza esta opció per a triar quins detalls vols
+vore i canviar-ne l’ordre.
+
+En **Més venuts**, ordena **Quant.** de més a menys per a classificar els productes per quantitat.
+
+## Consulta els cobraments per departament {#takings-by-department}
+
+Obri **Per departament** en **Visió general** per a consultar les dades de hui o en **Vendes i cobraments**
+per a consultar les de la jornada seleccionada. Tot el compte s’assigna al departament que consta
+en la factura. Si un compte de Restaurant inclou menjar i beguda, tot l’import compta per a Restaurant.
+
+Busca els pagaments sense factura en **Sense assignar**. Quan emets la factura, s’actualitzen els
+informes que continuen oberts. **Efectiu** i **Targeta** inclouen les propines. **Comptes tancats**
+mostra quants comptes es van tancar i l’import total.
+
+## Tria quines categories vols vore {#category-report-mode}
+
+En **Mostra les categories**, tria **En el moment de la venda** per a vore les categories que es van
+registrar en aquell moment o **Actuals** per a vore les de hui. Amb el teclat, mou-te entre les opcions
+amb les fletxes i prem Retorn o la barra espaiadora per a actualitzar l’informe.
+
+## Busca un tancament de calaix i torna’l a imprimir {#drawer-close-history}
+
+En el tauler, obri **Vendes i cobraments**. D’entrada, el filtre de dates mostra **Esta jornada**.
+Per a consultar altres dies, tria **Des de / Fins a** i introduïx les dos dates. En **Historial de tancaments de calaix**,
+tria un calaix i selecciona la capçalera d’una fila per a vore qui va comptar l’efectiu, si hi va haver
+cap diferència, quant es va retirar per al banc i quant va quedar en el calaix. Els recomptes pendents
+apareixen siguen quines siguen les dates que tries. Cada tancament acabat apareix el dia que es va completar.
+
+Per a imprimir una altra còpia, tria una impressora de tiquets activa en el camp **Impressora**, damunt
+dels informes. Tria **Torna a imprimir el tancament** en la fila del tancament acabat. Si la impressora
+del calaix no està disponible, utilitza una altra impressora de tiquets. L’import de targeta
+mostra els cobraments abans de les devolucions.
+
+## Revisa un tancament de calaix pendent {#drawer-close-reminders}
+
+Si queda un calaix per tancar després de l’horari d’obertura, consulta **Avisos** en el tauler.
+En la caixa assignada, tria **Més → Efectiu → Tanca el calaix**. Si l’avís indica que el calaix no té
+cap caixa assignada, assigna’l primer a una caixa en **Dispositius**.
+
+Si no es carrega cap de les dos llistes d’**Avisos**, tria **Torna-ho a provar** en qualsevol
+de les pestanyes per a tornar a carregar les dos llistes.
+
+## Descarrega l’informe diari {#daily-report-download}
+
+El correu diari de vendes mostra els totals del dia. Obri l’enllaç per a vore eixe dia en
+**Vendes i cobraments** i tria **Descarrega l’informe diari** per a obtindre totes les xifres,
+inclosos els recomptes de calaix i les diferències.

@@ -165,6 +165,12 @@ describe("the user guides", () => {
     "appearance",
     "content-and-images",
     "modifiers",
+    "aeat-certificate",
+    "fiscal-filing",
+    "invoices",
+    "sales",
+    "purchases",
+    "about",
   ] as const) {
     for (const lang of checkedLanguages) if (lang !== "en") linkCases.push([page, lang]);
   }
