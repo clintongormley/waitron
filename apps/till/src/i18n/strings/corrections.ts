@@ -528,6 +528,8 @@ export const catalanCorrections = {
 } satisfies Partial<Record<StringKey, string>>;
 
 export const valencianCorrections = {
+  "invoice.email_note":
+    "Vos enviarem el tiquet a esta adreça. Podeu demanar una còpia en paper en qualsevol moment.",
   "settlement.closing_prints": "En tancar, s’imprimix el tiquet si no l’envies per correu.",
   "settlement.closing_prints_no_email": "En tancar, s’imprimix el tiquet.",
   "finish_table.collect": "Ho recolliran en el taulell",
