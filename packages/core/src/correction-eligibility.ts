@@ -23,7 +23,8 @@ export function requireFullInvoiceCorrection(
 
 /**
  * A reason, when present, is "article_80" or "other"; a whole credit of a full invoice states one,
- * and "other" is only ever that credit. Typed `unknown` because a request body is not typechecked.
+ * and "other" is only ever a full invoice's. Typed `unknown` because a request body is not
+ * typechecked.
  */
 export function requireWholeCreditReason(
   fullInvoice: boolean,
@@ -31,12 +32,11 @@ export function requireWholeCreditReason(
   reason: unknown,
   saleId: SaleId,
 ): void {
-  const wholeCreditOfFull = fullInvoice && wholeInvoice;
   const known = reason === "article_80" || reason === "other";
   if (
     (reason !== undefined && !known) ||
-    (wholeCreditOfFull && reason === undefined) ||
-    (reason === "other" && !wholeCreditOfFull)
+    (fullInvoice && wholeInvoice && reason === undefined) ||
+    (reason === "other" && !fullInvoice)
   ) {
     throw new AppError("sale.correction_unsupported", { saleId });
   }

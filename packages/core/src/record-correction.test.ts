@@ -2282,18 +2282,6 @@ describe("recordCorrection — a full invoice's corrective, asked for with fullI
     });
   });
 
-  it("refuses reason other on a restatement of a full invoice", async () => {
-    const backend = new FakeFiscalBackend(suite.db);
-    const { saleId: originalId } = await sellFull(backend);
-
-    await expectRefused(
-      backend,
-      originalId,
-      full({ reason: "other", ...credit("1.00", "-1.21") }),
-      { code: "sale.correction_unsupported", params: { saleId: originalId } },
-    );
-  });
-
   it.each([
     ["a partial credit", {}],
     ["a whole credit", { wholeInvoice: true }],
