@@ -913,7 +913,7 @@ export class TillCounterPlacement {
         }
       } else {
         const parked = await parking.parkBasket(options, lines, label, lateSend, closedZoneId);
-        number = parked.orderNumber;
+        if (!label) number = parked.orderNumber;
         if (
           parked.behind &&
           (session !== options.operatorSession() ||
@@ -938,13 +938,8 @@ export class TillCounterPlacement {
         languageUnsaved = true;
       }
       if (!current()) return;
-      await parking.finishPark(
-        options,
-        detail,
-        session,
-        !invoiceUnsaved && !languageUnsaved,
-        label ? undefined : number,
-      );
+      const choicesSaved = !invoiceUnsaved && !languageUnsaved;
+      await parking.finishPark(options, detail, session, choicesSaved, number);
       parked = true;
     } catch (error) {
       if (session !== options.operatorSession()) return;

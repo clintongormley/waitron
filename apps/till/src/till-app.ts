@@ -2524,11 +2524,7 @@ export class TillApp extends LitElement {
     basketPayload: () => basketPayload(this.#store),
     tables: () => this.tables,
     replaceBasket: (proceed) => this.#replaceBasket(proceed),
-    clearBasket: () => {
-      const overview = () =>
-        this.renderRoot.querySelector("till-counter-screen")?.returnToOverview();
-      this.#onNewSale(overview, this.stage === "order");
-    },
+    clearBasket: (overview) => this.#onNewSale(overview, this.stage === "order"),
     reportError: (error) => (this.errorKey = error),
     offerConflicts: (error, asked, chooseAgain, live) =>
       this.#tableBillConflicts.offerCounterMoveConflicts(error, asked, chooseAgain, live),

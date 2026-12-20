@@ -50,7 +50,7 @@ interface HeldOrderMoveCallbacks {
   basketPayload(): string;
   tables(): readonly TableState[];
   replaceBasket(proceed: () => Promise<void>): void;
-  clearBasket(): void;
+  clearBasket(overview: () => void): void;
   reportError(error: CounterError | undefined): void;
   offerConflicts(
     error: unknown,
@@ -478,7 +478,9 @@ export class HeldOrderMove {
       return;
     }
     if (this.callbacks.store().id === orderId) {
-      this.callbacks.clearBasket();
+      this.callbacks.clearBasket(() =>
+        this.host.renderRoot.querySelector("till-counter-screen")?.returnToOverview(),
+      );
     }
     this.callbacks.sayMoved(label);
     await this.callbacks.refreshHeld("refresh.held_after_move");
