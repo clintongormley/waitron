@@ -12,8 +12,6 @@ import { specDeps } from "./testing/set-menu-spec-fixture.js";
 import { readOrderRevision } from "./working-order-context.js";
 import "./errors.js";
 
-// One refund window, PR 2b: a bill reopened when a restore marks it keeps asking "Has this table
-// paid?", and its close waits for the answer.
 let current: ReopenVenue;
 useVenueDb({
   resetPerTest: false,

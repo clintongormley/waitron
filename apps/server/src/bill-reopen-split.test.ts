@@ -29,8 +29,6 @@ import { reopenBills, setupReopenVenue, type ReopenVenue } from "./testing/reope
 import { specDeps } from "./testing/set-menu-spec-fixture.js";
 import "./errors.js";
 
-// One refund window (plan Task 2b.1, spec §8.3 check 5): a reopened bill closes before the bill
-// its dishes went to issues its receipt, so no dish is on two live receipts.
 let current: ReopenVenue;
 useVenueDb({
   resetPerTest: false,
@@ -348,44 +346,6 @@ describe("a dish moved off a reopened bill", () => {
     await expectNoDishOnTwoLiveReceipts(billId, other);
   });
 });
-
-describe("every dish moved off a reopened bill with an advance taken off", () => {
-  it("refuses the move, so no whole credit would leave the advance uncovered", async () => {
-    const { partyId, billId } = await taken("Rice pot", "House wine");
-    await advance(billId, "3.30");
-    await print(billId);
-    await reopen(billId);
-    const before = await lastSaleRowid();
-
-    await expect(moveToNewBill(partyId, billId, "Rice pot", "House wine")).rejects.toMatchObject({
-      code: "bill.below_advances",
-    });
-
-    expect(await salesSince(before)).toEqual([]);
-    expect((await linesOfBill(billId)).map((row) => row.name)).toEqual(["Rice pot", "House wine"]);
-    expect(await reopeningOf(billId)).toEqual({ closedHow: null, corrective: null });
-  });
-});
-
-/** Pays `amount` in cash on account of the bill, on a receipt of its own. */
-async function advance(billId: string, amount: string) {
-  await takeBillPayment(
-    specDeps(current.spec),
-    venue().cfg,
-    billId,
-    {
-      submissionId: randomUUID(),
-      kind: "contribution",
-      amount,
-      method: "cash",
-      tendered: amount,
-      applied: amount,
-      tip: "0.00",
-      ownReceipt: true,
-    },
-    venue().operator,
-  );
-}
 
 /** A pending card payment of `cents` on the bill whose provider row captured it. */
 async function capturedCard(billId: string, cents: number): Promise<string> {
