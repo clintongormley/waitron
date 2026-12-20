@@ -426,7 +426,7 @@ export class TableDraftSend {
       return;
     }
     if (this.#placed?.billId === tabId && this.#placed.visit === visit) {
-      if (this.host.hasLeftOrder(tabId, visit)) return;
+      if (this.host.orderVisit !== visit || this.host.activeTabId !== tabId) return;
       this.#placed = undefined;
       if (this.returnAfterPlacement()) return;
     }
