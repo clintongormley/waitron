@@ -21,7 +21,7 @@ import { BOOKINGS_MIGRATIONS } from "@waitron/bookings";
 import { PAYMENTS_MIGRATIONS } from "@waitron/payments";
 import { MANAGEMENT_COOKIE } from "@waitron/server-kit";
 import { eq } from "drizzle-orm";
-import { jobOrigin } from "@waitron/shared";
+import { jobOrigin, type OutputLanguage } from "@waitron/shared";
 import {
   approveAttendanceDay,
   readAttendanceDay,
@@ -127,7 +127,7 @@ const xlsxBytes = (list: readonly PersonalDataFile[]) => {
 };
 const text = (content: string | Uint8Array) =>
   typeof content === "string" ? content : new TextDecoder().decode(content);
-async function existingExport(from: string, before: string, locale: "en" | "es") {
+async function existingExport(from: string, before: string, locale: OutputLanguage) {
   const app = new Hono();
   mountAttendanceExportApi(
     app,
@@ -173,7 +173,7 @@ describe("the server's working-time part", () => {
   });
 
   it("gives the same workbook parts as the existing own export, in either language", async () => {
-    for (const language of ["en", "es"] as const) {
+    for (const language of ["en", "es", "ca-ES", "ca-ES-valencia"] as const) {
       const built = await files({ language });
       expect(built.map((f) => f.name)).toEqual(["time-record.pdf", "time-record.xlsx"]);
       const xlsx = xlsxBytes(built);
@@ -183,6 +183,15 @@ describe("the server's working-time part", () => {
       expect(pdf).toBeInstanceOf(Uint8Array);
       expect(text(pdf).startsWith("%PDF-")).toBe(true);
     }
+  });
+
+  it("writes the regional workbooks in their own words, not English or Catalan", async () => {
+    const workbook = async (language: OutputLanguage) =>
+      unzipSync(xlsxBytes(await files({ language })));
+    const english = await workbook("en");
+    const catalan = await workbook("ca-ES");
+    expect(catalan).not.toEqual(english);
+    expect(await workbook("ca-ES-valencia")).not.toEqual(catalan);
   });
 
   it("starts at her first local day and ends the day after her last entry", async () => {

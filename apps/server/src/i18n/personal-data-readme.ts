@@ -1,3 +1,11 @@
+import type { OutputLanguage } from "./output-language.js";
+import {
+  CATALAN_INVOICE_CUSTOMER_README,
+  CATALAN_README,
+  VALENCIAN_INVOICE_CUSTOMER_README,
+  VALENCIAN_README,
+} from "./personal-data-readme-catalan.js";
+
 export interface ReadmeFileWords {
   readonly holds: string;
   readonly use: string;
@@ -26,7 +34,7 @@ export interface ReadmeWords {
   readonly unnamedVenue: string;
 }
 
-export const PERSONAL_DATA_README_WORDS: Record<"en" | "es", ReadmeWords> = {
+export const PERSONAL_DATA_README_WORDS: Record<OutputLanguage, ReadmeWords> = {
   en: {
     title: "Your data held by {venue}",
     prepared: "Prepared for {name} on {date}.",
@@ -386,6 +394,8 @@ export const PERSONAL_DATA_README_WORDS: Record<"en" | "es", ReadmeWords> = {
     notice: "Su aviso de privacidad: {url}",
     unnamedVenue: "el local",
   },
+  "ca-ES": CATALAN_README,
+  "ca-ES-valencia": VALENCIAN_README,
 };
 
 /** The invoice-customer download's own lines; the shared ones come from `PERSONAL_DATA_README_WORDS`. */
@@ -400,7 +410,7 @@ export interface InvoiceCustomerReadmeWords {
   readonly kept: readonly string[];
 }
 
-export const INVOICE_CUSTOMER_README_WORDS: Record<"en" | "es", InvoiceCustomerReadmeWords> = {
+export const INVOICE_CUSTOMER_README_WORDS: Record<OutputLanguage, InvoiceCustomerReadmeWords> = {
   en: {
     holds:
       "the full invoices the venue issued to your tax number: for each one, its number, when it was issued, the name, tax number, country and address on it, its total, the PDF copy in this download, whether the box keeps a tax record of it, and every address the box emailed it to or tried to, with when the email was asked for, whether it went and when, and the result recorded for each attempt and when.",
@@ -436,4 +446,6 @@ export const INVOICE_CUSTOMER_README_WORDS: Record<"en" | "es", InvoiceCustomerR
       "Nada en el servidor Waitron del local borra el registro del envío de una factura por correo.",
     ],
   },
+  "ca-ES": CATALAN_INVOICE_CUSTOMER_README,
+  "ca-ES-valencia": VALENCIAN_INVOICE_CUSTOMER_README,
 };

@@ -31,6 +31,8 @@ import { ALL_MODULE_PERMISSIONS } from "./modules.js";
 import {
   mountPersonalDataExportApi,
   personalDataServerParts,
+  sendPersonalData,
+  withPersonalDataErrors,
   type PersonalDataExportDeps,
 } from "./personal-data-export-api.js";
 
@@ -306,6 +308,37 @@ describe("GET /management-api/staff/:id/personal-data/export", () => {
       );
     });
   }
+
+  // The routes reach a language through resolveActiveLocale, which offers neither yet.
+  it.each(["ca-ES", "ca-ES-valencia"] as const)(
+    "writes the README and builds the parts in %s when the authorisation names it",
+    async (language) => {
+      const app = new Hono();
+      const deps: PersonalDataExportDeps = {
+        db: suite.db,
+        modules: exportModules,
+        serverParts: [stubPart],
+        venueLocale: "en-GB",
+        now: () => NOW,
+      };
+      app.get("/export", (c) =>
+        withPersonalDataErrors(c, logger, () =>
+          sendPersonalData(c, deps, async () => ({
+            personId: ids.martha,
+            label: MARTHA.displayName,
+            language,
+          })),
+        ),
+      );
+      const response = await app.request("/export");
+      expect(response.status).toBe(200);
+      expect(subjects.map((s) => s.language)).toEqual([language]);
+      const files = await unzipped(response);
+      expect(files["README.txt"]!.split("\n")[0]).toBe(
+        PERSONAL_DATA_README_WORDS[language].title.replace("{venue}", "Test SL"),
+      );
+    },
+  );
 
   it("checks the permission again after building, and sends nothing to a demoted admin", async () => {
     duringBuild = () =>

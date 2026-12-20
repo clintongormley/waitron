@@ -127,7 +127,7 @@ ${ASK}
   });
 
   it("never prints a double full stop after a legal name ending in one", () => {
-    for (const language of ["en", "es"] as const) {
+    for (const language of ["en", "es", "ca-ES", "ca-ES-valencia"] as const) {
       const lines = personalDataReadme({ ...base, language }).split("\n");
       expect(
         lines.filter((line) => line.includes("..")),
@@ -594,7 +594,7 @@ ${ASK}
   });
 
   it("leaves out the tax-record and email lines when no invoice has either", () => {
-    for (const language of ["en", "es"] as const) {
+    for (const language of ["en", "es", "ca-ES", "ca-ES-valencia"] as const) {
       const own = INVOICE_CUSTOMER_README_WORDS[language];
       const lines = invoiceCustomerReadme({
         ...jordi,
@@ -653,5 +653,61 @@ ${ASK}
     expect(INVOICE_CUSTOMER_README_WORDS.es.kept).toHaveLength(
       INVOICE_CUSTOMER_README_WORDS.en.kept.length,
     );
+  });
+});
+
+describe("Catalan and Valencian READMEs", () => {
+  const regional = ["ca-ES", "ca-ES-valencia"] as const;
+
+  it.each(regional)("gives every %s file the English file's lines", (language) => {
+    const en = PERSONAL_DATA_README_WORDS.en.files;
+    const words = PERSONAL_DATA_README_WORDS[language].files;
+    expect(Object.keys(words).sort()).toEqual(Object.keys(en).sort());
+    for (const name of Object.keys(en)) {
+      expect(words[name]?.sentTo?.length ?? 0, `${name} sentTo`).toBe(
+        en[name]?.sentTo?.length ?? 0,
+      );
+      expect(words[name]?.kept?.length ?? 0, `${name} kept`).toBe(en[name]?.kept?.length ?? 0);
+    }
+    expect(INVOICE_CUSTOMER_README_WORDS[language].kept).toHaveLength(
+      INVOICE_CUSTOMER_README_WORDS.en.kept.length,
+    );
+  });
+
+  it.each(regional)("writes the personal-data README in %s from its own words", (language) => {
+    const w = PERSONAL_DATA_README_WORDS[language];
+    const lines = personalDataReadme({ ...base, language, files: ["time-record.pdf"] }).split("\n");
+    const file = w.files["time-record.pdf"]!;
+    expect(lines[0]).toBe(w.title.replace("{venue}", () => base.venue!));
+    expect(lines).toContain(`- time-record.pdf: ${file.holds} ${file.use}`);
+    for (const line of [...file.sentTo!, ...file.kept!]) expect(lines).toContain(`- ${line}`);
+    expect(lines).toContain(w.rights);
+    expect(w.title).not.toBe(PERSONAL_DATA_README_WORDS.es.title);
+  });
+
+  it.each(regional)("writes the invoice customer's README in %s from its own words", (language) => {
+    const w = PERSONAL_DATA_README_WORDS[language];
+    const own = INVOICE_CUSTOMER_README_WORDS[language];
+    const lines = invoiceCustomerReadme({ ...jordi, language }).split("\n");
+    expect(lines[0]).toBe(w.title.replace("{venue}", () => jordi.venue!));
+    expect(lines).toContain(`- invoices.json: ${own.holds} ${own.use}`);
+    expect(lines).toContain(`- ${own.taxRecord}`);
+    expect(lines).toContain(`- ${own.email}`);
+    expect(own.holds).not.toBe(INVOICE_CUSTOMER_README_WORDS.es.holds);
+  });
+
+  it("keeps the Valencian words apart from the Catalan where they differ", () => {
+    const ca = PERSONAL_DATA_README_WORDS["ca-ES"];
+    const va = PERSONAL_DATA_README_WORDS["ca-ES-valencia"];
+    expect(va.title).not.toBe(ca.title);
+    for (const name of [
+      "clock-entries.json",
+      "actions.json",
+      "service-actions.json",
+      "menu-publications.json",
+      "adjustments.json",
+    ])
+      expect(va.files[name]!.holds, name).not.toBe(ca.files[name]!.holds);
+    expect(va.files["time-record.xlsx"]).toEqual(ca.files["time-record.xlsx"]);
   });
 });

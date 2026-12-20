@@ -1,5 +1,6 @@
 import { expect, it } from "vitest";
 import { personalDataReadme } from "../personal-data-readme.js";
+import { PERSONAL_DATA_README_WORDS } from "./personal-data-readme.js";
 
 it("describes signed drawer amounts and the recorded payment outcome time in Spanish", () => {
   const readme = personalDataReadme({
@@ -78,5 +79,37 @@ it.each([
     });
     for (const phrase of [refunds, credits, park, "staff-actions.json", overlap])
       expect(readme).toContain(phrase);
+  },
+);
+
+it.each(["ca-ES", "ca-ES-valencia"] as const)(
+  "describes drawer, menu, booking and payment entries in %s in its own words",
+  (language) => {
+    const files = [
+      "actions.json",
+      "menu-publications.json",
+      "bookings-created.json",
+      "payment-actions.json",
+      "adjustment-credits.json",
+      "service-actions.json",
+    ];
+    const readme = personalDataReadme({
+      language,
+      venue: "Example Bar",
+      person: "Ana",
+      date: "2026-12-20",
+      files,
+    });
+    for (const name of files) {
+      const words = PERSONAL_DATA_README_WORDS[language].files[name]!;
+      expect(readme).toContain(`- ${name}: ${words.holds} ${words.use}`);
+      for (const other of ["en", "es"] as const)
+        expect(words.holds, `${name} against ${other}`).not.toBe(
+          PERSONAL_DATA_README_WORDS[other].files[name]!.holds,
+        );
+    }
+    expect(PERSONAL_DATA_README_WORDS[language].files["menu-publications.json"]!.holds).toContain(
+      "created",
+    );
   },
 );

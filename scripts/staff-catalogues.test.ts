@@ -34,6 +34,10 @@ import { CORRECTIONS_REPORT_WORDS } from "../apps/server/src/i18n/corrections-re
 import { CATEGORY_SALES_WORDS } from "../apps/server/src/i18n/category-sales-page.js";
 import { ATTENDANCE_PDF_WORDS } from "../apps/server/src/i18n/attendance-export-pdf.js";
 import { RECORD_EXPORT_WORDS } from "../packages/workforce-es/src/record-export-words.js";
+import {
+  INVOICE_CUSTOMER_README_WORDS,
+  PERSONAL_DATA_README_WORDS,
+} from "../apps/server/src/i18n/personal-data-readme.js";
 import { DRAWER_CLOSE_TICKET_WORDS } from "../apps/server/src/i18n/drawer-close-ticket.js";
 import {
   BUCKET_WAIT_WORDS,
@@ -1156,6 +1160,15 @@ const topics: {
     overrides: differingFrom(
       workingTimeRecordText("ca-ES"),
       workingTimeRecordText("ca-ES-valencia"),
+    ),
+  },
+  {
+    name: "Catalan and Valencian personal-data README",
+    english: personalDataReadmeText("en"),
+    base: personalDataReadmeText("ca-ES"),
+    overrides: differingFrom(
+      personalDataReadmeText("ca-ES"),
+      personalDataReadmeText("ca-ES-valencia"),
     ),
   },
   {
@@ -3324,6 +3337,13 @@ function workingTimeRecordText(locale: "en" | "ca-ES" | "ca-ES-valencia"): Strin
   return Object.fromEntries([
     ...calledLeaves("pdf", ATTENDANCE_PDF_WORDS[locale]),
     ...textLeaves("record", RECORD_EXPORT_WORDS[locale]),
+  ]);
+}
+
+function personalDataReadmeText(locale: "en" | "ca-ES" | "ca-ES-valencia"): Strings {
+  return Object.fromEntries([
+    ...textLeaves("readme", PERSONAL_DATA_README_WORDS[locale]),
+    ...textLeaves("invoice", INVOICE_CUSTOMER_README_WORDS[locale]),
   ]);
 }
 

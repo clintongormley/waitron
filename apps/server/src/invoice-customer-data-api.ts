@@ -18,7 +18,8 @@ import {
 } from "./invoice-customer-data.js";
 import { requiredInvoiceTaxId } from "./invoice-customer-tax-id.js";
 import type { Logger } from "./logger.js";
-import { toLanguage, venuePlace, withPersonalDataErrors } from "./personal-data-export-api.js";
+import { venuePlace, withPersonalDataErrors } from "./personal-data-export-api.js";
+import { outputLanguage } from "./i18n/output-language.js";
 import { invoiceCustomerReadme } from "./personal-data-readme.js";
 import type { TradingContext } from "./trading-context.js";
 
@@ -141,7 +142,7 @@ export function mountInvoiceCustomerDataApi(
       );
       const readme = invoiceCustomerReadme({
         // A customer has no saved language, so the venue's (decision 10).
-        language: toLanguage(resolveActiveLocale(null, deps.venueLocale)),
+        language: outputLanguage(resolveActiveLocale(null, deps.venueLocale)),
         venue: first.taxpayer?.legalName ?? null,
         customer: newest.name,
         date: civilDateOf(at, first.place.timeZone),
