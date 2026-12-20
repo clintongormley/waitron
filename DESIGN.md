@@ -1007,7 +1007,7 @@ file alone is in `docs/superpowers/specs/`.
 - **One per page:** when several reads on one page fail because the box cannot be reached, the page
   shows one panel, and its Try again repeats every failed read; a list that fails for its own reason
   keeps its own panel. On a page whose sections read separately (Backups, Box status, Handover
-  intervals, Check card payments, Approvals), that one panel sits at the top of the page under its
+  intervals, Check card payments, Approvals, Email), that one panel sits at the top of the page under its
   heading (on Handover intervals, above the first table), even when only one section could not reach the box; a section that fails for its own reason keeps its panel where its content would be. On Box status the
   one panel speaks only when two or more of its three reads cannot reach the box (see Box status). A
   table that keeps its rows after a failed load keeps its page buttons under the greyed rows, clear
@@ -1015,14 +1015,25 @@ file alone is in `docs/superpowers/specs/`.
   table at all; a list with rows keeps them and its page buttons. On Check card payments and
   Approvals, a list that panel speaks for keeps its heading, with nothing under it when it has no
   rows. On Approvals that panel also speaks for the staff names' failed read, whatever the reason. On Orders, a failed read of the Staff filter's names alone shows its panel under the page heading, 12 px above the filters, with the Orders rows under it usable; when the orders also fail, one panel in the table speaks for both and its Try again repeats both (the watcher, 20 Dec 2026 03:52 and 04:05, lane D's questions; A1799, #6504; not an owner decision). On
-  Email, when neither the inbox nor the failed deliveries can reach the box, one panel speaks for
-  both and its Try again repeats both; Couldn't deliver is then not drawn when it has no rows, unless
-  it holds the result of Resume sending, because its heading would read as a second failure. The
+  Email, every read that cannot reach the box (the mail server settings, the inbox, the failed
+  deliveries and the open message) shares one "Can't reach the box." panel directly under the page
+  heading, above the guide link, and its Try again repeats only those reads; a read that fails for
+  another reason keeps its own panel where its content would be. While that panel speaks for them,
+  the Mail server card is not drawn unless it already shows settings or its editor is open, the
+  inbox is not drawn, and Couldn't deliver is not drawn when it has no rows, unless it holds the
+  result of Resume sending, because its heading would read as a second failure (the watcher, 20 Dec
+  2026 04:25, A2129, #6511; not an owner decision). The
   Printers page shows one panel for all its lists, whatever the reason, and its Try again repeats
   every read. It stands where the rows would be when the open tab's own list failed and has no rows,
-  and otherwise at the top of the open tab. While a window that shows the failure is open, the panel
-  is at the top of that window instead. The print job preview and the window of numbers when pairing
-  a print agent keep their own panels for what they load. Periods shows one panel for its three
+  and otherwise at the top of the open tab. While another window that shows the failure is open, the
+  panel is at the top of that window instead. While the print job preview or the window of numbers
+  when pairing a print agent is open, that window holds the page's one panel, which speaks for the
+  window's own read and any failed list: in the preview directly under the job summary, above the
+  printout or its grey shapes; in the pairing window under the agent's name, above "Tap the number
+  the print agent is showing." and the numbers or their grey shapes. It says "Can't reach the box."
+  when any of those reads cannot reach it, otherwise it names the window's own failure first, and
+  its Try again repeats every failed read. Closing the window puts any list failure still open back
+  on the page (the watcher, 20 Dec 2026 04:25, A2129, #6511; not an owner decision). Periods shows one panel for its three
   reads (the periods, the seasons and special days they are open in, and the floor plans), whatever
   the reason, and its Try again repeats all three. It says "Can't reach the box." when any of them
   cannot reach it; otherwise it names the first that failed, in that order. It stands in the table
