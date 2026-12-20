@@ -1,3 +1,4 @@
+import { clockAtIso } from "./testing/later-sale-date-fixture.js";
 import { getBillBalance } from "./bill-balance.js";
 import { cancelItemHttp } from "./testing/cancel-line.js";
 import { addTabRound } from "./testing/order-writer-fixture.js";
@@ -13,13 +14,19 @@ import { eq, sql } from "drizzle-orm";
 import { describe, expect, it, vi } from "vitest";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
-import { SimulatorPaymentProvider, payments, insertAttempting } from "@waitron/payments";
+import {
+  SimulatorPaymentProvider,
+  payments,
+  captureAttempting,
+  insertAttempting,
+} from "@waitron/payments";
 import { AppError, centsToDecimal, workingOrderId } from "@waitron/shared";
 import {
   inTx,
   paymentRows,
   provisionBillVenue,
   strandedPending,
+  capturedPendingPayment,
   fiscalRecordCount,
   send,
   statusOf,
@@ -252,10 +259,11 @@ describe("a card on a reader: the three phases (design §5.3)", () => {
     ["sumup", 120],
     ["stripe", 60],
   ] as const)(
-    "offers a choice only after the %s reader wait without releasing the hold",
+    "holds until a choice after the %s wait and accounts for a late charge once",
     async (provider, seconds) => {
       const billId = await tabWithDishes("Seafood rice");
       const billPaymentId = await strandedPending(venue, billId, 3500);
+      const paymentRef = randomUUID();
       const sent = Date.now() + 30_000;
       const balance = (elapsed: number) =>
         getBillBalance(venue, billId, { now: new Date(sent + elapsed * 1000) });
@@ -268,7 +276,7 @@ describe("a card on a reader: the three phases (design §5.3)", () => {
           nodeId: venue.cfg.nodeId,
           workingOrderId: workingOrderId(billId),
           amount: centsToDecimal(3500),
-          paymentRef: randomUUID(),
+          paymentRef,
         }),
       );
       const before = await balance(seconds - 1);
@@ -279,8 +287,87 @@ describe("a card on a reader: the three phases (design §5.3)", () => {
         outstanding: "0.00",
         payments: [{ state: "pending", canChoose: true }],
       });
+      const { submissionId } = (await paymentRows(venue, billId))[0]!;
+      const choose = (elapsed: number, decision: string, cookie = venue.cookie) =>
+        send(
+          venue.appAt(clockAtIso(new Date(sent + elapsed * 1000).toISOString())),
+          cookie,
+          "POST",
+          `/api/working-orders/${billId}/payments/${submissionId}/${decision}`,
+        );
+      const count = provider === "sumup";
+      const decision = count ? "count-paid" : "replace";
+      expect((await choose(seconds - 1, decision)).json).toMatchObject({ outcome: "unavailable" });
+      const attempts = await Promise.all([
+        choose(seconds, decision),
+        choose(seconds, decision, venue.cookie2),
+      ]);
+      expect(attempts.map(({ json }) => json)).toEqual(
+        expect.arrayContaining([
+          expect.objectContaining({ outcome: decision, ...(count ? {} : { stop: "unavailable" }) }),
+          expect.objectContaining({ outcome: "unavailable" }),
+        ]),
+      );
+      expect(
+        (await choose(seconds + 1, count ? "replace" : "count-paid", venue.cookie2)).json,
+      ).toMatchObject({ outcome: "unavailable" });
+      expect(await paymentRows(venue, billId)).toMatchObject([
+        {
+          state: "pending",
+          readerChoice: decision,
+          readerChosenBy: venue.operatorId,
+          readerChosenAt: new Date(sent + seconds * 1000).toISOString(),
+        },
+      ]);
+      const after = await balance(seconds + 2);
+      expect(after).toMatchObject({
+        received: "0.00",
+        reserved: count ? "35.00" : "0.00",
+        outstanding: count ? "0.00" : "35.00",
+        payments: [{ readerChoice: decision }],
+      });
+      expect(after.payments[0]).not.toHaveProperty("canChoose");
+      if (!count) {
+        expect((await cashContribution(billId, "35.00")).json).toMatchObject({
+          outcome: "received",
+        });
+        expect(await statusOf(venue, billId)).toBe("settled");
+      }
+      await inTx(venue, (tx) =>
+        captureAttempting(tx, {
+          provider,
+          paymentRef,
+          externalRef: paymentRef,
+          settledAt: new Date(sent + (seconds + 3) * 1000),
+        }),
+      );
+      expect((await choose(seconds + 4, "check")).json).toMatchObject({ outcome: "received" });
+      expect(await balance(seconds + 5)).toMatchObject({
+        status: "settled",
+        reserved: "0.00",
+        received: count ? "35.00" : "70.00",
+        overpaid: count ? "0.00" : "35.00",
+      });
+      expect(fiscalRecordCount(venue, billId)).toBe(1);
     },
   );
+
+  it("applies a capture that reached the box before a stale replacement request", async () => {
+    const billId = await tabWithDishes("Seafood rice");
+    await capturedPendingPayment(venue, billId, 3500);
+    const { submissionId } = (await paymentRows(venue, billId))[0]!;
+    const answer = await send(
+      venue.app,
+      venue.cookie,
+      "POST",
+      `/api/working-orders/${billId}/payments/${submissionId}/replace`,
+    );
+    expect(answer.json).toMatchObject({ outcome: "received" });
+    expect(await paymentRows(venue, billId)).toMatchObject([
+      { state: "received", readerChoice: null },
+    ]);
+    expect(await statusOf(venue, billId)).toBe("settled");
+  });
 
   it("lets a second till take only the remaining €15 while a €20 card waits", async () => {
     const billId = await tabWithDishes("Seafood rice");

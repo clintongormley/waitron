@@ -41,6 +41,7 @@ export function canChooseReaderPayment(
 ): boolean {
   if (
     payment.state !== "pending" ||
+    payment.readerChoice !== null ||
     card?.state !== "attempting" ||
     !card.readerDispatchedAt ||
     !now
@@ -174,7 +175,9 @@ export function fundsOf(
   total: Decimal,
   money: readonly PaymentMoney[],
 ): BillFunds {
-  const pending = money.filter((payment) => payment.row.state === "pending");
+  const pending = money.filter(
+    ({ row }) => row.state === "pending" && row.readerChoice !== "replace",
+  );
   return {
     workingOrderId,
     total,

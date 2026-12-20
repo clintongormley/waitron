@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "20b0614a-2d9e-4af7-8cbd-d425b826690b",
+  "id": "f2372387-8449-4621-b872-2360973f70c8",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "tables": {
     "activity_log": {
@@ -9361,6 +9361,34 @@
           "notNull": false,
           "autoincrement": false
         },
+        "reader_choice": {
+          "name": "reader_choice",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "reader_chosen_by": {
+          "name": "reader_chosen_by",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "reader_chosen_at": {
+          "name": "reader_chosen_at",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "reader_checked_at": {
+          "name": "reader_checked_at",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
         "attested_by": {
           "name": "attested_by",
           "type": "text",
@@ -9477,6 +9505,19 @@
           "tableTo": "devices",
           "columnsFrom": [
             "device_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        },
+        "bill_payments_reader_chosen_by_persons_id_fk": {
+          "name": "bill_payments_reader_chosen_by_persons_id_fk",
+          "tableFrom": "bill_payments",
+          "tableTo": "persons",
+          "columnsFrom": [
+            "reader_chosen_by"
           ],
           "columnsTo": [
             "id"

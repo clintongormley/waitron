@@ -306,7 +306,7 @@ async function readyToIssue(
   const ownReceived = received.filter((row) => !advancePayments.has(row.id));
   if (
     (ownReceived.length === 0 && !crediting && options.closeZero !== true) ||
-    rows.some((row) => row.state === "pending")
+    rows.some((row) => row.state === "pending" && row.readerChoice !== "replace")
   )
     return notYet;
   // A card refund still pending leaves the bill's received money unknown.

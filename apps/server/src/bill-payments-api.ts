@@ -1,9 +1,11 @@
 import { readOutsideCardDetails, type OutsideCardDetails } from "./outside-card.js";
 import { parseBillEditExpected, parseBillEditExpecteds } from "./bill-editing.js";
-import type { Hono } from "hono";
-import { withTransaction } from "@waitron/db";
+import { eq } from "drizzle-orm";
+import { canChooseReaderPayment } from "./bill-payment-rows.js";
+import type { Context, Hono } from "hono";
+import { billPayments, withTransaction } from "@waitron/db";
 import { withIssuanceTransaction } from "@waitron/core";
-import { listActivePersonsWithPermission, type PinThrottle } from "@waitron/identity";
+import { authorize, listActivePersonsWithPermission, type PinThrottle } from "@waitron/identity";
 import { findPaymentByBillPayment, type RequestReaderStop } from "@waitron/payments";
 import { AppError, compareDecimal, decimal, diskFullIn } from "@waitron/shared";
 import { readRawJsonBody, requireString, requireUuidParam } from "@waitron/server-kit";
@@ -68,7 +70,12 @@ import type { Run } from "./till-api-errors.js";
 import type { TillApiDeps } from "./till-api-deps.js";
 import { sendingCfg } from "./made-here.js";
 import { requestCfg } from "./request-config.js";
-import { assertRequestDevice, isUuid, requireSession } from "./till-session.js";
+import {
+  assertStillSignedIn,
+  assertRequestDevice,
+  isUuid,
+  requireSession,
+} from "./till-session.js";
 import "./errors.js";
 import { parseLateSend, withLateSendCheck } from "./late-send.js";
 import {
@@ -684,12 +691,12 @@ export function mountBillPaymentsApi(
     }),
   );
 
-  app.post("/api/working-orders/:id/payments/:submissionId/check", (c) =>
+  const checkReader = (c: Context, choice?: "count-paid" | "replace") =>
     run(c, log, async () => {
       const session = await requireSession(deps, c, { permission: "payment.take" });
       await assertRequestDevice(deps, c, session);
       assertTakesTender(session.device, "reader-card");
-      const id = requireBillParam(c.req.param("id"));
+      const id = requireBillParam(c.req.param("id") ?? "");
       await gateZones(deps, session, [{ orderId: id }]);
       const submissionId = submissionIdOf({ submissionId: c.req.param("submissionId") });
       const { payment, sourceId } = await withTransaction(deps.db, async (tx) => {
@@ -709,10 +716,26 @@ export function mountBillPaymentsApi(
       const row = await withTransaction(deps.db, (tx) => findPaymentByBillPayment(tx, payment.id));
       if (!row) return c.json({ outcome: "unknown" });
       deps.admission.require();
-      if (row.state === "attempting") {
+      if (
+        choice &&
+        row.state === "attempting" &&
+        !canChooseReaderPayment(payment, row, deps.clock.now().instant)
+      )
+        return c.json({ outcome: "unavailable" });
+      const active = readerStops.get(`${billId}/${submissionId}`);
+      const stop =
+        choice === "replace" &&
+        row.state === "attempting" &&
+        active?.sessionId === session.sessionId &&
+        active.deviceId === session.deviceId
+          ? await active.stop()
+          : "unavailable";
+      let checked = false;
+      if (row.state === "attempting" && choice !== "count-paid") {
         const provider = await refundProvidersOf({ simulator: deps.cardProvider, pool: deps.pool })(
           row.provider,
         );
+        checked = provider?.checkPayment !== undefined;
         await provider?.checkPayment?.(
           row.paymentRef,
           deps.clock.now().instant,
@@ -723,23 +746,54 @@ export function mountBillPaymentsApi(
           },
         );
       }
-      const result = await withIssuanceTransaction(
+      const outcome = await withIssuanceTransaction(
         deps.db,
-        (tx) =>
-          settleFromProviderRow(
+        async (tx) => {
+          const now = deps.clock.now().instant;
+          const result = await settleFromProviderRow(
             tx,
             { ...fiscal, cfg: deps.cfg },
             payment.id,
-            deps.clock.now().instant,
-          ),
+            now,
+          );
+          if (result.settled !== "left") return result.settled;
+          const current = (await findSubmission(tx, billId, submissionId)).payment;
+          if (!current || current.id !== payment.id || current.workingOrderId !== billId)
+            return "unknown";
+          if (current.state !== "pending") return current.state;
+          if (choice) {
+            await assertStillSignedIn(tx, session);
+            await authorize(tx, { sessionId: session.sessionId, permission: "payment.take" });
+            if (
+              !canChooseReaderPayment(current, await findPaymentByBillPayment(tx, current.id), now)
+            )
+              return "unavailable";
+          }
+          if (checked || choice) {
+            await tx
+              .update(billPayments)
+              .set({
+                ...(checked && { readerCheckedAt: now.toISOString() }),
+                ...(choice && {
+                  readerChoice: choice,
+                  readerChosenAt: now.toISOString(),
+                  readerChosenBy: session.personId,
+                }),
+              })
+              .where(eq(billPayments.id, current.id));
+          }
+          return choice ?? "unknown";
+        },
         log,
       );
-      return c.json({
-        outcome: result.settled === "left" ? "unknown" : result.settled,
-        billId,
-        sourceId,
-      });
-    }),
+      return c.json({ outcome, billId, sourceId, ...(choice === "replace" && { stop }) });
+    });
+  app.post("/api/working-orders/:id/payments/:submissionId/check", (c) => checkReader(c));
+  app.post("/api/working-orders/:id/payments/:submissionId/count-paid", (c) =>
+    checkReader(c, "count-paid"),
+  );
+  app.post("/api/working-orders/:id/payments/:submissionId/replace", (c) =>
+    checkReader(c, "replace"),
   );
 
   app.post("/api/working-orders/:id/payments/:submissionId/cancel", (c) =>

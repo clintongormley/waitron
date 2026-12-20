@@ -62,6 +62,10 @@ export const billPayments = table(
     createdAt: tsString("created_at").notNull().$defaultFn(nowIso),
     receivedAt: tsString("received_at"),
     failedAt: tsString("failed_at"),
+    readerChoice: label("reader_choice").$type<"count-paid" | "replace">(),
+    readerChosenBy: id("reader_chosen_by").references(() => persons.id, { onDelete: "restrict" }),
+    readerChosenAt: tsString("reader_chosen_at"),
+    readerCheckedAt: tsString("reader_checked_at"),
     /** A manager who recorded the outcome from the provider's confirmation, with their note: set
      * together, with a non-blank note, never on a pending row (`bill_payments_attestation_ck`), and
      * only with the move out of `pending` (the guard trigger). */
