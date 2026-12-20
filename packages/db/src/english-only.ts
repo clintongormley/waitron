@@ -55,9 +55,14 @@ const REAL_HOLIDAY_NAMES =
  * findings, not to which lines hold them.
  */
 export const KEEPS_NON_ENGLISH: Readonly<Record<string, Keep>> = {
+  "apps/dashboard/src/api/client.test.ts": { reason: ACCENTED_INPUTS, findings: 2 },
+  "apps/dashboard/src/api/department-receipts.test.ts": { reason: ACCENTED_INPUTS, findings: 2 },
   "apps/dashboard/src/dashboard-app.a11y.test.ts": { reason: DASHBOARD_WORDING, findings: 1 },
   "apps/dashboard/src/dashboard-app.help.test.ts": { reason: NATIVE_LANGUAGE_NAME, findings: 2 },
-  "apps/dashboard/src/dashboard-app.test.ts": { reason: DASHBOARD_WORDING, findings: 27 },
+  "apps/dashboard/src/dashboard-app.test.ts": {
+    reason: "checks translated dashboard wording and native language names",
+    findings: 27,
+  },
   "apps/dashboard/src/dashboard-app.theme.test.ts": { reason: DASHBOARD_WORDING, findings: 2 },
   "apps/dashboard/src/nav-search.test.ts": { reason: ACCENTED_INPUTS, findings: 2 },
   "apps/dashboard/src/public-module-page.test.ts": { reason: DASHBOARD_WORDING, findings: 2 },

@@ -281,6 +281,8 @@ describe("configuration", () => {
 describe("the lists", () => {
   it("keeps exactly the files whose job needs non-English text, each with a reason", () => {
     expect(Object.keys(KEEPS_NON_ENGLISH).sort()).toEqual([
+      "apps/dashboard/src/api/client.test.ts",
+      "apps/dashboard/src/api/department-receipts.test.ts",
       "apps/dashboard/src/dashboard-app.a11y.test.ts",
       "apps/dashboard/src/dashboard-app.help.test.ts",
       "apps/dashboard/src/dashboard-app.test.ts",
@@ -916,7 +918,7 @@ describe("per-file English rules", () => {
   });
 
   it("asks for both list changes after cleaning a still-listed file", () => {
-    const path = "apps/dashboard/src/api/client.test.ts";
+    const path = "apps/example/src/sample.test.ts";
     const problems = englishFileProblems(path, "const table = 1;", FORBIDDEN, true).join("\n");
     expect(problems).toContain(path);
     expect(problems).toContain("scripts/english-only-still-to-clean.ts");

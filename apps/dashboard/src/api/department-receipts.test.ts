@@ -7,7 +7,7 @@ import { receiptModel, preview } from "../testing/department-receipt-editor-fixt
 const input: DepartmentReceiptWrite = {
   receipt: {
     operationDescription: "Meals",
-    footerMessage: { "ca-ES": "Thank you", "eu-ES": "Retained" },
+    footerMessage: { "ca-ES": "Gràcies", "eu-ES": "Retained" },
     printAddress: false,
   },
   policy: { printTradingName: false },
@@ -41,7 +41,7 @@ it("writes the exact receipt and policy envelope without nesting or altering aut
   );
   expect(fetchImpl.mock.calls[0]![1].method).toBe("PUT");
   expect(JSON.parse(fetchImpl.mock.calls[0]![1].body as string)).toEqual(input);
-  expect(input.receipt.footerMessage).toEqual({ "ca-ES": "Thank you", "eu-ES": "Retained" });
+  expect(input.receipt.footerMessage).toEqual({ "ca-ES": "Gràcies", "eu-ES": "Retained" });
 });
 it("previews only the selected department draft, including policy, width and locale", async () => {
   const drawn = preview();

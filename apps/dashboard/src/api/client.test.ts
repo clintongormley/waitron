@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { FetchLike } from "@waitron/dashboard-kit";
 import { DashboardApi } from "./client.js";
 import { type ClockSetView } from "./servers-api.js";
-import type { DepartmentReceiptWrite } from "@waitron/shared";
+import { SUPPORTED_LOCALES, type DepartmentReceiptWrite } from "@waitron/shared";
 
 function jsonResponse(body: unknown, ok = true, status = 200): Response {
   return { ok, status, json: async () => body, text: async () => JSON.stringify(body) } as Response;
@@ -2228,7 +2228,7 @@ describe("DashboardApi — devices, pairing mode and join requests", () => {
   it("getLocales GETs the public locale menu and venue identity", async () => {
     const body = {
       locales: [
-        { code: "es-ES", label: "Spanish" },
+        { code: "es-ES", label: SUPPORTED_LOCALES[0].label },
         { code: "en-GB", label: "English" },
       ],
       venueDefault: "es-ES",
@@ -3190,7 +3190,7 @@ describe("department receipt client contracts", () => {
     const fetchImpl = vi.fn().mockResolvedValue(emptyResponse());
     const api = new DashboardApi("", fetchImpl);
     await api.putDepartmentReceipt("dept", {
-      receipt: { footerMessage: { "ca-ES": "Thank you" } },
+      receipt: { footerMessage: { "ca-ES": "Gràcies" } },
       policy: { printTradingName: true },
     });
     expect(fetchImpl.mock.calls[0]).toEqual([
@@ -3200,7 +3200,7 @@ describe("department receipt client contracts", () => {
         credentials: "include",
         headers: { "content-type": "application/json" },
         body: JSON.stringify({
-          receipt: { footerMessage: { "ca-ES": "Thank you" } },
+          receipt: { footerMessage: { "ca-ES": "Gràcies" } },
           policy: { printTradingName: true },
         }),
       },

@@ -1,3 +1,4 @@
+import { SUPPORTED_LOCALES } from "@waitron/shared";
 import { afterEach, expect, it } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import type { WtInput } from "@waitron/ui";
@@ -31,7 +32,7 @@ async function mount(path = "/my-schedule") {
       getLocales: async () => ({
         locales: [
           { code: "en-GB", label: "English" },
-          { code: "es-ES", label: "Spanish" },
+          { code: "es-ES", label: SUPPORTED_LOCALES[0].label },
         ],
         venueDefault: "en-GB",
         loginDefault: "en-GB",

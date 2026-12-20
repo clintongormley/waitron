@@ -1,3 +1,4 @@
+import { SUPPORTED_LOCALES } from "@waitron/shared";
 import { afterEach, expect, it, vi, type Mock } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { cleanupWidgets, mountWidget } from "../widgets/test-helpers.js";
@@ -54,7 +55,7 @@ function stubApi(
     getLocales: vi.fn().mockResolvedValue({
       locales: [
         { code: "en-GB", label: "English" },
-        { code: "es-ES", label: "Spanish" },
+        { code: "es-ES", label: SUPPORTED_LOCALES[0].label },
       ],
       venueDefault: "en-GB",
     }),

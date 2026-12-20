@@ -1,3 +1,4 @@
+import { SUPPORTED_LOCALES } from "@waitron/shared";
 import { withStaffPages } from "./testing/staff-page-fixture.js";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
@@ -57,7 +58,7 @@ function stubApi(overrides: Record<string, unknown> = {}): DashboardApi {
     forgetLocales: () => {},
     getLocales: vi.fn().mockResolvedValue({
       locales: [
-        { code: "es-ES", label: "Spanish" },
+        { code: "es-ES", label: SUPPORTED_LOCALES[0].label },
         { code: "en-GB", label: "English" },
       ],
       venueDefault: "es-ES",
@@ -178,7 +179,7 @@ describe.each(["light", "dark"] as const)("dashboard-app a11y (%s theme)", (them
         : stubApi({
             getMe: vi.fn().mockRejectedValue({ code: "management_session.required" }),
             getLocales: vi.fn().mockResolvedValue({
-              locales: [{ code: "es-ES", label: "Spanish" }],
+              locales: [{ code: "es-ES", label: SUPPORTED_LOCALES[0].label }],
               venueDefault: "es-ES",
               loginDefault: "es-ES",
               venueName: "Deli Test SL",

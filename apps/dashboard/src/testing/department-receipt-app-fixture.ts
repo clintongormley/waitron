@@ -1,3 +1,4 @@
+import { SUPPORTED_LOCALES } from "@waitron/shared";
 import { expect, vi } from "vitest";
 import { createRequest } from "@waitron/dashboard-kit";
 import { DashboardApi } from "../api/client.js";
@@ -105,7 +106,7 @@ export async function mountReceiptApp(
       "/management-api/locales": {
         locales: [
           { code: "en-GB", label: "English" },
-          { code: "es-ES", label: "Spanish" },
+          { code: "es-ES", label: SUPPORTED_LOCALES[0].label },
         ],
         venueDefault: "en-GB",
         loginDefault: "en-GB",

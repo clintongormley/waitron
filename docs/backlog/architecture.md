@@ -665,8 +665,7 @@ also qualifies the historical operation-description references in this section.
   operation, station, table and contact samples; their Spanish locale keys remain.
   Other helpers and screen expectations remain.
   In the dashboard tests, keep translated screen wording, native language names, accent
-  checks and fiscal wire names in `KEEPS_NON_ENGLISH`. The table and floor plan tests,
-  widgets and files under review in other branches remain outside this batch.
+  checks, accented receipt text and fiscal wire names in `KEEPS_NON_ENGLISH`.
   For media, shared, staffing, UI and UI core, keep the language and accent cases listed in
   `KEEPS_NON_ENGLISH`. The UI combobox has its own cleanup.
   Keep the language, search and multibyte cases in `KEEPS_NON_ENGLISH`, including Spanish
