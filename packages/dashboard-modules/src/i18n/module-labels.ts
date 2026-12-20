@@ -85,11 +85,11 @@ export const MODULE_LABELS = {
     "modules.open_readers": "Obre Lectors de targetes",
     "modules.restart_pending": "Pendent de reinici",
     "modules.bookings_explanation":
-      "Desa el canvi i obre Estat del servidor a Sistema. Quan puguis interrompre el servei, tria Reinicia el servidor. Les reserves es conserven. Els terminals es tornen a connectar. Si envies plats a una estació durant el reinici, potser els hauràs de tornar a enviar.",
+      "Desa el canvi i obre Estat del servidor a Sistema. Quan puguis interrompre el servei, tria Reinicia el servidor. Les reserves es conserven. Les caixes es tornen a connectar. Si envies plats a una estació durant el reinici, potser els hauràs de tornar a enviar.",
     "modules.payments_explanation":
-      "Primer desactiva tots els proveïdors de targetes. Desa el canvi i obre Estat del servidor a Sistema. Reinicia el servidor quan puguis interrompre el servei. Els pagaments anteriors i els reemborsaments continuen disponibles. Després del reinici es desactiva el cobrament amb lectors connectats. Els terminals es tornen a connectar. Si envies plats a una estació durant el reinici, potser els hauràs de tornar a enviar.",
+      "Primer desactiva tots els proveïdors de targetes. Desa el canvi i obre Estat del servidor a Sistema. Reinicia el servidor quan puguis interrompre el servei. Els pagaments anteriors i els reemborsaments continuen disponibles. Després del reinici es desactiva el cobrament amb lectors connectats. Les caixes es tornen a connectar. Si envies plats a una estació durant el reinici, potser els hauràs de tornar a enviar.",
     "modules.workforce_es_explanation":
-      "Desa el canvi i obre Estat del servidor a Sistema. Reinicia el servidor quan puguis interrompre el servei. Amb el mòdul desactivat, no es poden fer les comprovacions de la normativa laboral espanyola ni exportar el registre horari en format espanyol. Els torns i els fitxatges continuen disponibles. La descàrrega de dades personals inclou els fitxatges en JSON, però no els fitxers PDF i Excel del registre horari en format espanyol. Els terminals es tornen a connectar. Si envies plats a una estació durant el reinici, potser els hauràs de tornar a enviar.",
+      "Desa el canvi i obre Estat del servidor a Sistema. Reinicia el servidor quan puguis interrompre el servei. Amb el mòdul desactivat, no es poden fer les comprovacions de la normativa laboral espanyola ni exportar el registre horari en format espanyol. Els torns i els fitxatges continuen disponibles. La descàrrega de dades personals inclou els fitxatges en JSON, però no els fitxers PDF i Excel del registre horari en format espanyol. Les caixes es tornen a connectar. Si envies plats a una estació durant el reinici, potser els hauràs de tornar a enviar.",
     "modules.guide": "Com es configuren els mòduls",
   },
   "ca-ES-valencia": {
@@ -104,11 +104,11 @@ export const MODULE_LABELS = {
     "modules.remove_readers": "Estos lectors de targetes encara estan activats:",
     "modules.open_readers": "Obri Lectors de targetes",
     "modules.bookings_explanation":
-      "Guarda el canvi i obri Estat del servidor en Sistema. Quan pugues interrompre el servici, tria Reinicia el servidor. Les reserves es conserven. Els terminals es tornen a connectar. Si envies plats a una estació durant el reinici, potser els hauràs de tornar a enviar.",
+      "Guarda el canvi i obri Estat del servidor en Sistema. Quan pugues interrompre el servici, tria Reinicia el servidor. Les reserves es conserven. Les caixes es tornen a connectar. Si envies plats a una estació durant el reinici, potser els hauràs de tornar a enviar.",
     "modules.payments_explanation":
-      "Primer desactiva tots els proveïdors de targetes. Guarda el canvi i obri Estat del servidor en Sistema. Reinicia el servidor quan pugues interrompre el servici. Els pagaments anteriors i els reemborsaments continuen disponibles. Després del reinici es desactiva el cobrament amb lectors connectats. Els terminals es tornen a connectar. Si envies plats a una estació durant el reinici, potser els hauràs de tornar a enviar.",
+      "Primer desactiva tots els proveïdors de targetes. Guarda el canvi i obri Estat del servidor en Sistema. Reinicia el servidor quan pugues interrompre el servici. Els pagaments anteriors i els reemborsaments continuen disponibles. Després del reinici es desactiva el cobrament amb lectors connectats. Les caixes es tornen a connectar. Si envies plats a una estació durant el reinici, potser els hauràs de tornar a enviar.",
     "modules.workforce_es_explanation":
-      "Guarda el canvi i obri Estat del servidor en Sistema. Reinicia el servidor quan pugues interrompre el servici. Amb el mòdul desactivat, no es poden fer les comprovacions de la normativa laboral espanyola ni exportar el registre horari en format espanyol. Els torns i els fitxatges continuen disponibles. La descàrrega de dades personals inclou els fitxatges en JSON, però no els fitxers PDF i Excel del registre horari en format espanyol. Els terminals es tornen a connectar. Si envies plats a una estació durant el reinici, potser els hauràs de tornar a enviar.",
+      "Guarda el canvi i obri Estat del servidor en Sistema. Reinicia el servidor quan pugues interrompre el servici. Amb el mòdul desactivat, no es poden fer les comprovacions de la normativa laboral espanyola ni exportar el registre horari en format espanyol. Els torns i els fitxatges continuen disponibles. La descàrrega de dades personals inclou els fitxatges en JSON, però no els fitxers PDF i Excel del registre horari en format espanyol. Les caixes es tornen a connectar. Si envies plats a una estació durant el reinici, potser els hauràs de tornar a enviar.",
   },
   "gl-ES": {
     "modules.loading": "Cargando módulos…",
