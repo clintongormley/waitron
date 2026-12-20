@@ -17,29 +17,27 @@
 
 | Kind | Existing address helper | Window |
 |---|---|---|
-| image | `image-address.ts` · `photoHref(id)` | Photo preview in `image-library.ts` |
+| image | `image-address.ts` · `photoHref(id, true)` | Photo editor in `image-library.ts` |
 | unit | `units-address.ts` · `unitAddress("unit", id)` | Edit unit in `unit-form.ts` |
 | course | `courses-address.ts` · `courseAddress("names", id)` | Customer-facing names in `course-names-dialog.ts` |
 | adjustment_reason | `reasons-address.ts` · `reasonHref(id)` | Cancel or discount editor in `reasons-screen.ts` |
 
 ## One pull request after watcher clearance
 
-Recommend Preview because the queue names `photoHref(id)` and Open shows the saved photo. Edit there opens the name fields (`photoHref(id, true)` would skip Preview). Keep each destination’s existing missing-item and permission notices.
+The watcher cleared this plan with changes on 20 December at 11:51 and 11:54. Open Edit for translated photo names. Keep direct-entry checks in the four destination suites. Keep each destination’s existing missing-item and permission notices.
 
-- [ ] In `content-translations-dialog.test.ts`, extend “retains every editor address” and “shows the kinds” to check each named link against `/images/photo/photo`, `/units/unit/unit-1`, `/courses/names/first`, `/adjustment-reasons/reason/breakage`. Extend “keeps a %s note’s exact editor link” in the fixes suite to all four kinds without a supplied href. Check a space becomes `%20` once.
-- [ ] In `dashboard-app.test.ts`, “opens the translated %s in a fresh dashboard” sets each generated address before mounting with `stubApi` and the existing module requests. Check the selected item over its list and that closing leaves the list. Exercise both reason types.
-- [ ] Run `pnpm --filter @waitron/dashboard exec vitest run content-translations-dialog dashboard-app.test.ts courses-screen.test.ts`. Expect list or empty links first. Keep “shows the list and a notice for %s” green for a missing course’s names and a refused rename (courses-screen.test.ts:235–250). Re-export `photoHref` and `reasonHref` through their respective public `./dashboard` entries and `@waitron/dashboard-modules` using public exports throughout. Use all four helpers in `translationEditorHref`. Preserve other destinations, permissions and history. Rerun to green.
-- [ ] Update the four guides and replace A1844’s C122 sentence. Manually check with Playwright that Open keeps the translation draft on the lane demo. Ctrl/Cmd-click each link, verify the named window in the new tab and the draft in the first, then check an ordinary click. Attach English and Spanish phone and desktop screenshots in both themes to the PR. Request lane P review and file a landing request when finish-branch opens the PR.
+- [ ] In `content-translations-dialog.test.ts`, extend “retains every editor address” and “shows the kinds” to check each named link against `/images/photo/photo/view/edit`, `/units/unit/unit-1`, `/courses/names/first`, `/adjustment-reasons/reason/breakage`. Extend “keeps a %s note’s exact editor link” in the fixes suite to all four kinds without a supplied href. Check a space becomes `%20` once.
+- [ ] Run `pnpm --filter @waitron/dashboard exec vitest run content-translations-dialog units-screen.test.ts courses-screen.test.ts`. Expect list or empty links first. Keep “shows the list and a notice for %s” green for a missing course’s names and a refused rename (courses-screen.test.ts:235–250). Re-export `photoHref` and `reasonHref` through their respective public `./dashboard` entries and `@waitron/dashboard-modules` using public exports throughout. Use all four helpers in `translationEditorHref`. Preserve other destinations, permissions and history. Rerun to green.
+- [ ] Update the four guides and replace A1844’s C122 sentence. Manually check with Playwright that Open keeps the translation draft on the lane demo. Ctrl/Cmd-click each link, verify the named window in the new tab and the draft in the first, then check an ordinary click. Attach one English desktop new-tab picture per kind to the PR. Skip lane P unless the gate flags a visible change. File a landing request when finish-branch opens the PR.
 
 ```
 Land-check:
 product: 10-18
-tests: 55-105
+tests: 20-50
 files:
 - apps/dashboard/src/widgets/content-translations-window.ts
 - apps/dashboard/src/widgets/content-translations-dialog.test.ts
 - apps/dashboard/src/widgets/content-translations-dialog.fixes.test.ts
-- apps/dashboard/src/dashboard-app.test.ts
 - packages/media/src/dashboard/index.ts
 - packages/adjustments/src/dashboard/index.ts
 - packages/dashboard-modules/src/index.ts

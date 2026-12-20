@@ -806,9 +806,12 @@ it.each([
   ["set_menu", "/set-menus/menu/owner%20id", "set_menu"],
   ["section", "/menus/menu/owner%20id/view/structure"],
   ["included_menu", "/menus/menu/owner%20id/view/structure"],
-  ["unit", "/units"],
+  ["unit", "/units/unit/off-page"],
+  ["course", "/courses/names/off-page"],
+  ["image", "/images/photo/off-page/view/edit"],
+  ["adjustment_reason", "/adjustment-reasons/reason/off-page"],
 ] as const)(
-  "keeps a %s note's exact editor link when its item is off the current page",
+  "keeps the %s note's exact editor link when its item is off the current page",
   async (kind, href, ownerKind?) => {
     const { el, api } = await mount([
       suggestion({

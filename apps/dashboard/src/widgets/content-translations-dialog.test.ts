@@ -486,7 +486,7 @@ describe("staged translation dialog", () => {
       ["Abrir Lunch", "/menus/menu/menu-1/view/structure"],
       ["Abrir Lunch › STAFF Drinks", "/menus/menu/menu-1/view/structure"],
       ["Abrir Lunch › STAFF Coffee", "/menus/menu/menu-1/view/structure"],
-      ["Abrir portion", "/units"],
+      ["Abrir portion", "/units/unit/unit-1"],
     ]);
     const kinds = q<HTMLElementTagNameMap["wt-combobox"]>(el, '[name="kind"]')!;
     expect(kinds.options.map(({ value }) => value)).toEqual([
@@ -771,7 +771,7 @@ describe("staged translation dialog", () => {
       name: "Lunch special",
       parent: { id: "lunch", name: "Lunch special", kind: "set_menu" },
     });
-    const image = target("photo", { kind: "image", name: "Dessert", href: "/images" });
+    const image = target("photo id", { kind: "image", name: "Dessert", href: "/images" });
     const reason = target("breakage", {
       kind: "adjustment_reason",
       name: "Broken plate",
@@ -792,10 +792,10 @@ describe("staged translation dialog", () => {
       { value: "adjustment_reason", label: "Reason" },
     ]);
     for (const [name, href] of [
-      ["First course", "/courses"],
+      ["First course", "/courses/names/first"],
       ["Lunch special", "/set-menus/menu/lunch"],
-      ["Dessert", "/images"],
-      ["Broken plate", "/adjustment-reasons"],
+      ["Dessert", "/images/photo/photo%20id/view/edit"],
+      ["Broken plate", "/adjustment-reasons/reason/breakage"],
     ]) {
       const link = windowFor(el)!.shadowRoot!.querySelector(`a[href="${href}"]`);
       expect(link?.getAttribute("aria-label")).toBe(`Open ${name}`);

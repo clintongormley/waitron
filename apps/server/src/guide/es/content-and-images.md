@@ -56,6 +56,9 @@ productos, variantes, opciones, extras, cartas, menús, secciones, carpetas incl
 orden de platos, fotos y motivos de cancelación y descuento. Los recuentos y **Traducir todo**
 no incluyen las variantes regionales.
 
+Pulsa **Abrir** en una foto, una unidad o un motivo de cancelación o descuento para editarlo.
+En el orden de platos, **Abrir** muestra los nombres que ve el cliente.
+
 Si **Traducciones** pierde la conexión con el servidor, pulsa **Reintentar** para volver a cargar los ajustes de idiomas, los recuentos y las sugerencias afectados.
 
 Por ejemplo, con el español como idioma principal y el inglés al lado, puedes guardar **Pan de verano**

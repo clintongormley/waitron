@@ -5,6 +5,7 @@ import { MEDIA_STRINGS } from "./strings.js";
 import { IMAGE_VIEW_QUERY } from "./image-library.js";
 import "./image-picker.js";
 
+export { photoHref } from "./image-address.js";
 export { ImageApi } from "./client.js";
 export type { LibraryImage, ImageMetadata, ImageUsage } from "./client.js";
 export const MEDIA_DASHBOARD: DashboardContribution & DashboardFurtherScreen = {
