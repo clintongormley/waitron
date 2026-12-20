@@ -606,11 +606,8 @@ const activationReplies = [
   },
 ] as const;
 
-async function checkActivationReply({
-  status,
-  reply,
-  resultWords,
-}: (typeof activationReplies)[number]) {
+async function activationJourney(failure?: (typeof activationReplies)[number]) {
+  let submissions = 0;
   let retained = { ...initial };
   const publicRequest = {
     kind: "waitron-hour-setup",
@@ -630,6 +627,7 @@ async function checkActivationReply({
   const instant = Date.parse("2026-10-18T12:30:00Z");
   const { app, requests } = await mount({
     intercept(path, _body, headers) {
+      if (path.endsWith("/email-test")) return Response.json({ accepted: true });
       if (path.endsWith("/preparation"))
         return Response.json({
           state: retained,
@@ -682,8 +680,12 @@ async function checkActivationReply({
       if (path.endsWith("/enrol") || path.endsWith("/current-master"))
         return Response.json({ state: retained });
       if (path.endsWith("/provision")) {
-        retained = { ...retained, status, revision: 7 };
-        return reply();
+        if (!failure)
+          return ++submissions === 1
+            ? Response.json({ error: { code: "setup.fiscal_test_required" } }, { status: 409 })
+            : undefined;
+        retained = { ...retained, status: failure.status, revision: 7 };
+        return failure.reply();
       }
       if (path.endsWith("/first-setup/status") && headers.has("X-Waitron-Setup-Owner"))
         return Response.json({ claimed: true, state: retained });
@@ -699,7 +701,13 @@ async function checkActivationReply({
       },
     },
   });
-  emit(app, "setup-goto", { screen: "review" });
+  return { app, requests };
+}
+
+async function confirmPackAndProvision(
+  { app, requests }: Awaited<ReturnType<typeof activationJourney>>,
+  resumed = false,
+) {
   const shell = await screen(app, "first-setup");
   const module = shell.shadowRoot!.querySelector<
     HTMLElement & { updateComplete: Promise<unknown> }
@@ -731,7 +739,7 @@ async function checkActivationReply({
     hour.shadowRoot!.querySelector<HTMLInputElement>('input[name="setup-details-confirmed"]')!,
   );
   await click(hour, "compare");
-  await proof();
+  if (!resumed) await proof();
   await expect
     .poll(() => hour.shadowRoot!.querySelector("[data-test=selected-hour]"))
     .not.toBeNull();
@@ -753,11 +761,20 @@ async function checkActivationReply({
   expect(
     requests.filter((r) => r.path.endsWith("/enrol") || r.path.endsWith("/current-master")),
   ).toEqual([]);
-  expect(requests.filter((r) => r.path.endsWith("/recovery-document-kept"))).toHaveLength(1);
+  expect(requests.filter((r) => r.path.endsWith("/recovery-document-kept"))).toHaveLength(
+    resumed ? 2 : 1,
+  );
   expect(leaveCoordinatorFor(hour)!.isDirty([shell])).toBe(false);
   await click(shell, "next");
   const review = await screen(app, "review");
   await click(review, "provision");
+}
+
+async function checkActivationReply(failure: (typeof activationReplies)[number]) {
+  const { resultWords } = failure;
+  const { app, requests } = await activationJourney(failure);
+  emit(app, "setup-goto", { screen: "review" });
+  await confirmPackAndProvision({ app, requests });
   const owner = await screen(app, "first-owner");
   await expect
     .poll(() => ownerWords(owner))
@@ -780,6 +797,48 @@ async function checkActivationReply({
   expect(requests.filter((r) => r.path.endsWith("/provision"))).toHaveLength(1);
 }
 it.each(activationReplies)("$name", checkActivationReply, 60_000);
+async function runReadinessAndEmail(app: SetupApp) {
+  const fiscal = await screen(app, "fiscal-test");
+  expect(fiscal.shadowRoot!.querySelector("[data-test=continue]")).toBeNull();
+  fiscal.shadowRoot!.querySelector<HTMLElement>("[data-test=run]")!.click();
+  await expect.poll(() => fiscal.shadowRoot!.querySelector("[data-test=continue]")).not.toBeNull();
+  fiscal.shadowRoot!.querySelector<HTMLElement>("[data-test=continue]")!.click();
+  const mail = await screen(app, "email");
+  mail.shadowRoot!.querySelector<HTMLElement>("[data-test=test]")!.click();
+  await expect
+    .poll(() => mail.shadowRoot!.querySelector("[data-test=next]")?.hasAttribute("disabled"))
+    .toBe(false);
+  mail.shadowRoot!.querySelector<HTMLElement>("[data-test=next]")!.click();
+}
+
+it("retries after readiness refusal with a new fiscal test and fresh pack confirmation", async () => {
+  const journey = await activationJourney();
+  const { app, requests } = journey;
+  const email = {
+    server: "smtp.example.test",
+    port: 465,
+    encryption: "tls" as const,
+    from: "owner@example.test",
+    user: "owner",
+    password: "mail-password",
+  };
+  emit(app, "setup-patch", { patch: { email } });
+  emit(app, "setup-goto", { screen: "fiscal-test" });
+  await runReadinessAndEmail(app);
+  await confirmPackAndProvision(journey);
+  const recovery = await screen(app, "first-owner");
+  expect(ownerWords(recovery)).toBe(shellEn["shell.fiscal_test.required"]);
+  recovery.querySelector<HTMLElement>("[data-test=reconnect-first]")!.click();
+  await runReadinessAndEmail(app);
+  await confirmPackAndProvision(journey, true);
+  await screen(app, "done");
+  const submissions = requests.filter((r) => r.path.endsWith("/provision"));
+  expect(submissions).toHaveLength(2);
+  for (const request of submissions)
+    expect(request.body).toMatchObject({
+      firstSetup: { attemptId: initial.attemptId, revision: 4 },
+    });
+}, 60000);
 
 /** Claims, readies the allocation screen and sends activation, which `refusal` answers. */
 async function activationRefused(refusal: { code: string; params: Record<string, unknown> }) {

@@ -2224,7 +2224,10 @@ export class SetupApp extends LitElement {
       if (this.#mapCertificateError(error)) return;
       if (this.#firstSession) {
         this.firstReady = false;
-        this.firstOwnerError = this.#describeFirstError(error, "activate");
+        if ((error as ApiError)?.code === "setup.fiscal_test_required") {
+          this.#invalidateFiscalTest();
+          this.firstOwnerError = say("shell.fiscal_test.required");
+        } else this.firstOwnerError = this.#describeFirstError(error, "activate");
         this.screen = "first-owner";
       } else this.#mapProvisionError(error as ApiError, awaitingReply);
     }
