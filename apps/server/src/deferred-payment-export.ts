@@ -13,6 +13,7 @@ import { formatInvoiceNumber } from "@waitron/core";
 import { centsToDecimal, decimal, sumDecimals, toScale, type Decimal } from "@waitron/shared";
 import { numeric, type WorkbookSheet } from "./xlsx-workbook.js";
 import { DEFERRED_PAYMENT_EXPORT_WORDS } from "./i18n/deferred-payment-export.js";
+import type { OutputLanguage } from "./i18n/output-language.js";
 import { latestVersionIdSql } from "./latest-version-sql.js";
 
 export interface DeferredPaymentInvoice {
@@ -167,7 +168,7 @@ export async function listDeferredPaymentInvoices(
 
 export function deferredPaymentsSheet(
   rows: readonly DeferredPaymentInvoice[],
-  language: "en" | "es",
+  language: OutputLanguage,
 ): WorkbookSheet {
   const { sheet, note, ...columns } = DEFERRED_PAYMENT_EXPORT_WORDS[language];
   return {

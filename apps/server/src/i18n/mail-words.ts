@@ -1,6 +1,7 @@
 import { staffCatalogueText } from "@waitron/shared";
+import type { RegionalMailLocale } from "./output-language.js";
 
-export type RegionalMailLocale = "ca-ES" | "ca-ES-valencia";
+export type { RegionalMailLocale };
 
 export function mailWords<K extends string>(
   catalogue: Record<"en" | "es" | "ca-ES", Record<K, string>> & {

@@ -27,6 +27,8 @@ import {
 import { START_CLOCK_WAITING_WORDS } from "../apps/server/src/i18n/start-clock-waiting.js";
 import { REMOVED_SPARE_WORDS } from "../apps/server/src/i18n/removed-spare.js";
 import { SPARE_WORDS } from "../apps/server/src/i18n/spare.js";
+import { ACCOUNTANT_EXPORT_WORDS } from "../apps/server/src/i18n/accountant-export.js";
+import { DEFERRED_PAYMENT_EXPORT_WORDS } from "../apps/server/src/i18n/deferred-payment-export.js";
 import {
   BUCKET_WAIT_WORDS,
   REPLACED_PAGE_WORDS,
@@ -1029,6 +1031,15 @@ const topics: {
     name: "Valencian startup waiting pages",
     english: startupText("en-GB"),
     base: startupText("ca-ES-valencia"),
+  },
+  {
+    name: "Catalan and Valencian accountant workbook",
+    english: accountantWorkbookText("en"),
+    base: accountantWorkbookText("ca-ES"),
+    overrides: differingFrom(
+      accountantWorkbookText("ca-ES"),
+      accountantWorkbookText("ca-ES-valencia"),
+    ),
   },
   {
     name: "Spanish till order counts",
@@ -3153,6 +3164,17 @@ function startupText(locale: string): Strings {
     ...textLeaves("removedSpare", wording(REMOVED_SPARE_WORDS)),
     ...textLeaves("restoreClock", wording(START_CLOCK_WAITING_WORDS)),
   ]);
+}
+
+function accountantWorkbookText(locale: "en" | "ca-ES" | "ca-ES-valencia"): Strings {
+  return Object.fromEntries([
+    ...textLeaves("accountant", ACCOUNTANT_EXPORT_WORDS[locale]),
+    ...textLeaves("deferred", DEFERRED_PAYMENT_EXPORT_WORDS[locale]),
+  ]);
+}
+
+function differingFrom(base: Strings, localized: Strings): Strings {
+  return Object.fromEntries(Object.entries(localized).filter(([key, text]) => base[key] !== text));
 }
 
 function textLeaves(key: string, value: unknown): [string, string][] {

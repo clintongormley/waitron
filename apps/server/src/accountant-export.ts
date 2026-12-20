@@ -57,6 +57,7 @@ import {
   type DeferredPaymentInvoice,
 } from "./deferred-payment-export.js";
 import { ACCOUNTANT_EXPORT_WORDS } from "./i18n/accountant-export.js";
+import type { OutputLanguage } from "./i18n/output-language.js";
 import { numeric, renderWorkbook, type Cell } from "./xlsx-workbook.js";
 
 export interface AccountantInvoice {
@@ -171,7 +172,7 @@ export function refundVatShares(
 
 export function paymentOnAccount(
   invoice: AccountantInvoice,
-  words: (typeof ACCOUNTANT_EXPORT_WORDS)["en" | "es"],
+  words: (typeof ACCOUNTANT_EXPORT_WORDS)[OutputLanguage],
 ): string | null {
   if (invoice.takesOff !== undefined)
     return words.takesOff.replace("{numbers}", () => invoice.takesOff!.join(", "));
@@ -330,7 +331,7 @@ export type InvoiceLineKey = (typeof INVOICE_LINE_KEYS)[number];
  */
 export function invoiceLineCells(
   invoice: AccountantInvoice,
-  words: (typeof ACCOUNTANT_EXPORT_WORDS)["en" | "es"],
+  words: (typeof ACCOUNTANT_EXPORT_WORDS)[OutputLanguage],
   voidedAt: (stored: string | null) => Cell = (stored) => stored,
 ): Cell[][] {
   const groups = invoice.vatBreakdown.length === 0 ? [null] : invoice.vatBreakdown;
@@ -370,7 +371,7 @@ export function invoiceLineCells(
 
 export async function renderAccountantWorkbook(
   data: AccountantExport,
-  language: "en" | "es",
+  language: OutputLanguage,
 ): Promise<Uint8Array<ArrayBuffer>> {
   const words = ACCOUNTANT_EXPORT_WORDS[language];
   const invoiceRows: Cell[][] = [];
