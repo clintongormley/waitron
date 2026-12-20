@@ -1,0 +1,1149 @@
+import { appText } from "../test/order-refusal.js";
+import { deferred } from "../test/clock-app.js";
+import { loadedAs } from "../test/page-load.js";
+import { settledAt } from "../test/window-back.js";
+import { pollDiskNotice } from "../test/bill-pay-app.js";
+import { BAR_PRINTER, roleOf } from "../test/pay-equipment-fixtures.js";
+import type { TillFindBillScreen } from "./screens/till-find-bill-screen.js";
+import { transactionRow, listPage, resolvedDates } from "../test/find-bill-fixtures.js";
+import { navigationGuardFor } from "@waitron/ui";
+import { page, userEvent } from "vitest/browser";
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
+import { formatMoney } from "@waitron/shared";
+import { BUILD_CHANGED_EVENT } from "@waitron/diagnostics";
+import { mountWidget, startCounterBasket } from "./widgets/test-helpers.js";
+import { TillApp } from "./till-app.js";
+import { currentLocale, t } from "./i18n/t.js";
+import { codeMessage } from "./i18n/codes.js";
+import type { TillCounterScreen } from "./screens/till-counter-screen.js";
+import type { TillGiveBackDialog } from "./widgets/give-back-dialog.js";
+import { GiveBackSession } from "./state/give-back.js";
+import { NO_RECEIPT_PRINTER } from "./widgets/give-back-steps.js";
+import { InvoiceCorrectionSession } from "./state/invoice-correction.js";
+import { TenderRefundSession } from "./state/tender-refund.js";
+import {
+  APPROVERS,
+  CARD,
+  REASONS,
+  UNDER_WAY,
+  WAITING_TENDER,
+  VIEW,
+  completedFor,
+  refundBackButton,
+  previewFor,
+  refundAnswer,
+} from "./widgets/give-back-dialog.test-helpers.js";
+import type { GiveBackRequest, GiveBackWrite } from "./api/give-back-types.js";
+import type { RefundableTender } from "./api/tender-refund-types.js";
+import {
+  coffee,
+  counter,
+  currentApi,
+  emit,
+  fakeSessionActivity,
+  flush,
+  lock,
+  mountApp,
+  saleResult,
+  shell,
+  stubApi,
+  till,
+  toCounter,
+} from "../test/till-app-fixture.js";
+import { diskStopEquipment, ticket } from "../test/till-app-shared.js";
+
+describe("A737 post-invoice refund integration", () => {
+  const cash: RefundableTender = {
+    tenderId: "11111111-1111-4111-8111-111111111111",
+    method: "cash",
+    last4: null,
+    appliedRemaining: "3.00",
+    tipRemaining: "0.00",
+    pendingRefundId: null,
+    manual: false,
+  };
+  const refundKeys = () =>
+    Object.keys(localStorage).filter((key) => key.startsWith("waitron.tender-refund:"));
+  const giveBackButton = (el: TillApp) =>
+    ticket(el)!.shadowRoot!.querySelector<HTMLElement>("[data-give-back]");
+  beforeEach(() => {
+    for (const key of refundKeys()) localStorage.removeItem(key);
+  });
+  afterEach(() => {
+    for (const key of refundKeys()) localStorage.removeItem(key);
+  });
+  /** The box's answer to a reloaded page asking whether Ana still holds the device's session. */
+  const stillSignedIn = { personId: "p1", displayName: "Ana", permissions: [], locale: null };
+  /** Waits for a reloaded page to sign its noted person back in without the lock screen. */
+  async function signedInAgain(el: TillApp) {
+    await vi.waitFor(() =>
+      expect((el as unknown as { operatorName: string }).operatorName).toBe("Ana"),
+    );
+    await flush(el);
+    expect(lock(el)).toBeNull();
+  }
+  async function open(
+    overrides: Record<string, unknown> = {},
+    invoiceType: "F1" | "F2" = "F2",
+    activity?: ReturnType<typeof fakeSessionActivity>,
+    permissions: string[] = [],
+    signIn: "pin" | "restored" = "pin",
+  ) {
+    const getRefundableTenders = vi.fn().mockResolvedValue([cash]);
+    if (signIn === "restored") loadedAs("reload");
+    const mounted = await mountApp({
+      getTransactionReceipt: vi.fn().mockResolvedValue({ ...saleResult, invoiceType }),
+      getRefundableTenders,
+      listAdjustmentReasons: vi.fn().mockResolvedValue(REASONS),
+      ...overrides,
+    });
+    const el = mounted.el;
+    if (activity) el.sessionActivity = activity as never;
+    let basket: TillCounterScreen;
+    if (signIn === "restored") {
+      await signedInAgain(el);
+      await startCounterBasket(el);
+      basket = counter(el)!;
+    } else basket = await toCounter(el, true, permissions);
+    emit(shell(el)!, "find-bill");
+    await flush(el);
+    const view = el.shadowRoot!.querySelector<TillFindBillScreen>("till-find-bill-screen")!;
+    emit(view, "find-transaction-open", { row: transactionRow() });
+    await vi.waitFor(() => expect(ticket(el)).not.toBeNull());
+    await ticket(el)!.updateComplete;
+    return { el, basket, view, getRefundableTenders };
+  }
+  const giveBack = (el: TillApp) =>
+    el.shadowRoot!.querySelector<TillGiveBackDialog>("till-give-back-dialog");
+  async function openGiveBack(el: TillApp) {
+    expect(giveBackButton(el), "the paid receipt offers Give money back").not.toBeNull();
+    await userEvent.click(page.elementLocator(giveBackButton(el)!));
+    await vi.waitFor(() => expect(giveBack(el)).not.toBeNull());
+    await giveBack(el)!.updateComplete;
+    return giveBack(el)!;
+  }
+  const appCapabilities = (el: TillApp) =>
+    (el as unknown as { capabilities: readonly string[] }).capabilities;
+  describe("Give money back", () => {
+    it("opens one window on the receipt, with its sessions", async () => {
+      const readGiveBack = vi.fn().mockResolvedValue(VIEW);
+      const { el } = await open({ readGiveBack });
+      const window = await openGiveBack(el);
+      expect([window.saleId, window.invoiceNumber]).toEqual(["sale-1", "F-0001"]);
+      expect(readGiveBack).toHaveBeenCalledWith("sale-1", {});
+      expect(window.session).toBeInstanceOf(GiveBackSession);
+      expect(window.corrections).toBeInstanceOf(InvoiceCorrectionSession);
+      expect(window.capabilities).toEqual(appCapabilities(el));
+      expect(window.refunds).toBeInstanceOf(TenderRefundSession);
+
+      emit(window, "give-back-close");
+      await flush(el);
+      expect(giveBack(el)).toBeNull();
+    });
+
+    it.each([
+      [true, "this device's receipt printer"],
+      [false, "no receipt printer"],
+    ])("hands the window, where print-receipt is %s, %s", async (prints, said) => {
+      const role = roleOf("receipt", null, [BAR_PRINTER]);
+      const capabilities = till.capabilities.filter((each) => prints || each !== "print-receipt");
+      const { el } = await open({
+        readGiveBack: vi.fn().mockResolvedValue(VIEW),
+        getTill: vi.fn().mockResolvedValue({ ...till, capabilities }),
+        getDeviceEquipment: vi.fn().mockResolvedValue({ roles: [role] }),
+      });
+      const window = await openGiveBack(el);
+      expect(window.receiptPrinter).toEqual(
+        said === "no receipt printer" ? NO_RECEIPT_PRINTER : role,
+      );
+    });
+
+    it("leaves the receipt with the window closed", async () => {
+      const { el } = await open({ readGiveBack: vi.fn().mockResolvedValue(VIEW) });
+      await openGiveBack(el);
+      history.back();
+      await expect.poll(() => giveBack(el)).toBeNull();
+      emit(ticket(el)!, "back-to-find-bill");
+      await expect.poll(() => ticket(el)).toBeNull();
+      expect(giveBack(el)).toBeNull();
+    });
+
+    it("reads what this device saved only when the receipt's payments or windows change, not on every redraw", async () => {
+      const { el, view } = await open({
+        readGiveBack: vi.fn().mockResolvedValue(VIEW),
+        getRefundableTenders: vi.fn().mockResolvedValue([]),
+      });
+      const read = vi.spyOn(GiveBackSession.prototype, "read");
+      try {
+        el.requestUpdate();
+        await flush(el);
+        expect(read).not.toHaveBeenCalled();
+        emit(ticket(el)!, "back-to-find-bill");
+        await expect.poll(() => ticket(el)).toBeNull();
+        emit(view, "find-transaction-open", { row: transactionRow() });
+        await vi.waitFor(() => expect(ticket(el)).not.toBeNull());
+        await flush(el);
+        expect(read).toHaveBeenCalledWith("sale-1");
+        expect(giveBackButton(el)).toBeNull();
+      } finally {
+        read.mockRestore();
+      }
+    });
+
+    it("closes the window when the person signs out", async () => {
+      const { el } = await open({ readGiveBack: vi.fn().mockResolvedValue(VIEW) });
+      await openGiveBack(el);
+      emit(shell(el)!, "logout");
+      await flush(el);
+      expect(lock(el)).not.toBeNull();
+      expect(giveBack(el)).toBeNull();
+    });
+
+    it("closes the window when the device locks and another person signs in", async () => {
+      const activity = fakeSessionActivity();
+      const { el } = await open({ readGiveBack: vi.fn().mockResolvedValue(VIEW) }, "F2", activity);
+      await openGiveBack(el);
+      (activity.configure.mock.calls.at(-1)![0] as { onIdle: () => void }).onIdle();
+      await flush(el);
+      expect(lock(el)).not.toBeNull();
+      emit(lock(el)!, "logged-in", { personId: "p2", displayName: "Bea", permissions: [] });
+      await flush(el);
+      expect(giveBack(el)).toBeNull();
+    });
+
+    it("opens on what is left to do when a give-back on the receipt is still under way", async () => {
+      const { el } = await open(
+        {
+          readGiveBack: vi.fn().mockResolvedValue({ ...VIEW, underWay: UNDER_WAY }),
+          getInvoiceCorrection: vi.fn().mockResolvedValue(UNDER_WAY),
+        },
+        "F2",
+        undefined,
+        ["payment.take", "sale.refund"],
+      );
+      const window = await openGiveBack(el);
+      await vi.waitFor(() =>
+        expect(window.shadowRoot!.querySelector("till-give-back-under-way")).not.toBeNull(),
+      );
+      const view = window.shadowRoot!.querySelector("till-give-back-under-way")!;
+      expect(view.saleId).toBe("sale-1");
+      expect(view.refunds).toBe(window.refunds);
+      expect(view.corrections).toBe(window.corrections);
+      expect(view.capabilities).toEqual(appCapabilities(el));
+      expect(window.permissions).toEqual(["payment.take", "sale.refund"]);
+      expect(view.permissions).toEqual(["payment.take", "sale.refund"]);
+    });
+
+    it("opens on the part still to follow the card company's answer, even with no money left to start", async () => {
+      const rest = { purpose: "goodwill" as const, amount: "3.00", extra: "0.00", way: "card-1" };
+      const giveBackCall = vi.fn().mockResolvedValue({
+        parts: [
+          { kind: "refund", amount: "2.00", state: "pending", refundId: "refund-1" },
+          { kind: "correction", amount: "3.00", state: "not_started" },
+        ],
+        refusal: null,
+        underWay: null,
+        rest,
+      });
+      const { el } = await open({
+        readGiveBack: vi.fn().mockResolvedValue(VIEW),
+        giveBack: giveBackCall,
+      });
+      const first = await openGiveBack(el);
+      await first.session.submit("sale-1", {
+        request: { ...rest, amount: "5.00" },
+        reasonId: "r-request",
+        note: null,
+        expected: [{ kind: "refund", amount: "5.00", way: "card-1" }],
+      });
+      emit(first, "give-back-close");
+      await flush(el);
+      vi.mocked(currentApi.getRefundableTenders).mockResolvedValue([]);
+      emit(ticket(el)!, "back-to-find-bill");
+      await expect.poll(() => ticket(el)).toBeNull();
+      emit(el.shadowRoot!.querySelector("till-find-bill-screen")!, "find-transaction-open", {
+        row: transactionRow(),
+      });
+      await vi.waitFor(() => expect(ticket(el)).not.toBeNull());
+      await flush(el);
+
+      const window = await openGiveBack(el);
+      await vi.waitFor(() =>
+        expect(window.shadowRoot!.querySelector("[data-check-again]")).not.toBeNull(),
+      );
+      const spaced = (words: string) => words.replace(/\s+/g, " ");
+      expect(spaced(window.shadowRoot!.querySelector("[data-outcome]")!.textContent!)).toContain(
+        spaced(t("give_back.rest").replace("{amount}", formatMoney("3.00", currentLocale()))),
+      );
+    });
+
+    it("opens Find a bill's money back under way on its receipt, showing what is left, even with no money left to start", async () => {
+      const { el, view } = await open({
+        readGiveBack: vi.fn().mockResolvedValue({ ...VIEW, underWay: UNDER_WAY }),
+        getInvoiceCorrection: vi.fn().mockResolvedValue(UNDER_WAY),
+        getRefundableTenders: vi.fn().mockResolvedValue([]),
+      });
+      expect(giveBackButton(el)).toBeNull();
+      emit(ticket(el)!, "back-to-find-bill");
+      await expect.poll(() => ticket(el)).toBeNull();
+      vi.mocked(currentApi.getTransactionReceipt).mockClear();
+
+      emit(view, "find-refund-open", { saleId: "sale-1" });
+      await vi.waitFor(() => expect(giveBack(el)).not.toBeNull());
+      expect(currentApi.getTransactionReceipt).toHaveBeenCalledWith("sale-1", expect.anything());
+      expect(ticket(el)).not.toBeNull();
+      expect(giveBack(el)!.saleId).toBe("sale-1");
+      await vi.waitFor(() =>
+        expect(giveBack(el)!.shadowRoot!.querySelector("till-give-back-under-way")).not.toBeNull(),
+      );
+    });
+
+    it("keeps Money back under way's end screen after Finish", async () => {
+      const allBack = {
+        ...UNDER_WAY,
+        moneyBack: "6.00",
+        left: "0.00",
+        fileNow: { gross: "6.00", vatBreakdown: [{ rate: "10.00", base: "5.45", tax: "0.55" }] },
+      };
+      const fileInvoiceCorrection = vi.fn().mockResolvedValue({ ...allBack, state: "filed" });
+      const { el } = await open({
+        readGiveBack: vi.fn().mockResolvedValue({ ...VIEW, underWay: allBack }),
+        getInvoiceCorrection: vi.fn().mockResolvedValue(allBack),
+        fileInvoiceCorrection,
+      });
+      const window = await openGiveBack(el);
+      const inner = () => window.shadowRoot!.querySelector("till-give-back-under-way")!;
+      const finish = () => inner()?.shadowRoot!.querySelector<HTMLElement>("[data-choice=finish]");
+      await vi.waitFor(() => expect(finish()).toBeTruthy());
+
+      await userEvent.click(page.elementLocator(finish()!));
+      await vi.waitFor(() => expect(fileInvoiceCorrection).toHaveBeenCalledOnce());
+      await vi.waitFor(() =>
+        expect(window.shadowRoot!.querySelector("wt-dialog")!.dismissible).toBe(true),
+      );
+      await window.updateComplete;
+      await inner().updateComplete;
+
+      expect(inner().shadowRoot!.querySelector("[data-outcome]")?.textContent ?? "").toContain(
+        t("give_back.refunded_any").replace("{amount}", formatMoney("6.00", currentLocale())),
+      );
+      expect(finish()).toBeNull();
+    });
+
+    /** The reads and writes Give money back sends, each answering at once. */
+    const giving = (over: Record<string, unknown> = {}) => ({
+      readGiveBack: vi.fn().mockResolvedValue(VIEW),
+      previewGiveBack: vi.fn(async (_saleId: string, request: GiveBackRequest) =>
+        previewFor(request),
+      ),
+      listAdjustmentReasons: vi.fn().mockResolvedValue(REASONS),
+      listApprovers: vi.fn().mockResolvedValue(APPROVERS),
+      giveBack: vi.fn(async (_saleId: string, body: GiveBackWrite) => completedFor(body)),
+      getTill: vi.fn().mockResolvedValue({
+        ...till,
+        capabilities: [...till.capabilities, "integrated-card-payment"],
+      }),
+      ...over,
+    });
+    const inWindow = <T extends Element = HTMLElement>(el: TillApp, selector: string) =>
+      giveBack(el)!.shadowRoot!.querySelector<T>(selector);
+    /** Opens Give money back and presses Give back on €5.00 of goodwill in cash. */
+    async function pressGoodwill(el: TillApp) {
+      const window = await openGiveBack(el);
+      await vi.waitFor(() => expect(inWindow(el, "[data-choice=goodwill]")).not.toBeNull());
+      inWindow(el, "[data-choice=goodwill]")!.click();
+      await window.updateComplete;
+      await vi.waitFor(() => expect(inWindow(el, "wt-combobox[name=reason]")).not.toBeNull());
+      emit(inWindow(el, "wt-combobox[name=reason]")!, "wt-change", { value: "complaint" });
+      await window.updateComplete;
+      const field = inWindow<HTMLElementTagNameMap["wt-price-input"]>(
+        el,
+        "wt-price-input[name=amount]",
+      )!;
+      await field.updateComplete;
+      await userEvent.fill(page.elementLocator(field.shadowRoot!.querySelector("input")!), "5");
+      await window.updateComplete;
+      await userEvent.click(page.elementLocator(inWindow(el, "[data-next]")!));
+      await window.updateComplete;
+      await vi.waitFor(() =>
+        expect(inWindow<HTMLElementTagNameMap["wt-button"]>(el, "[data-submit]")?.variant).toBe(
+          "primary",
+        ),
+      );
+      await userEvent.click(page.elementLocator(inWindow(el, "[data-submit]")!));
+      await flush(el);
+      return window;
+    }
+
+    it("Back keeps the refund open while its answer is pending, then closes it before leaving the receipt", async () => {
+      const answer = deferred<unknown>();
+      const giveBackCall = vi.fn<(saleId: string, body: GiveBackWrite) => Promise<unknown>>(
+        () => answer.promise,
+      );
+      const { el, view } = await open(giving({ giveBack: giveBackCall }));
+      const documentPath = location.pathname;
+      const index = navigationGuardFor(globalThis.window)!.position.index;
+      const window = await pressGoodwill(el);
+      await settledAt(index + 1, documentPath + "/window/1");
+      const back = () => {
+        const popped = new Promise((resolve) =>
+          globalThis.addEventListener("popstate", resolve, { once: true }),
+        );
+        history.back();
+        return popped;
+      };
+
+      expect(giveBackCall).toHaveBeenCalledOnce();
+      await back();
+      await settledAt(index + 1, documentPath + "/window/1");
+      expect(giveBack(el)).toBe(window);
+      expect(ticket(el)).not.toBeNull();
+
+      answer.resolve(completedFor(giveBackCall.mock.calls[0]![1]));
+      await expect.poll(() => inWindow(el, "[data-outcome]")).not.toBeNull();
+      await back();
+      await expect.poll(() => giveBack(el)).toBeNull();
+      await settledAt(index, documentPath);
+      expect(ticket(el)).not.toBeNull();
+
+      await back();
+      await expect.poll(() => ticket(el)).toBeNull();
+      expect(view.hidden).toBe(false);
+    });
+
+    it.each([
+      ["[data-close]", true],
+      ["[data-find-bill]", false],
+    ] as const)("closes a completed Refund through %s", async (action, receipt) => {
+      const { el, view } = await open(giving());
+      const window = await pressGoodwill(el);
+      await vi.waitFor(() => expect(inWindow(el, "[data-outcome]")).not.toBeNull());
+
+      const closed = new Promise<void>((resolve) =>
+        window.addEventListener("give-back-close", () => resolve(), { once: true }),
+      );
+      expect(inWindow(el, action)).not.toBeNull();
+      await userEvent.click(page.elementLocator(inWindow(el, action)!));
+      await closed;
+      await flush(el);
+
+      expect(giveBack(el)).toBeNull();
+      await expect.poll(() => ticket(el) !== null).toBe(receipt);
+      expect(el.shadowRoot!.querySelector("till-find-bill-screen")).toBe(view);
+    });
+
+    const inStep = <T extends Element = HTMLElement>(el: TillApp, selector: string) =>
+      inWindow(el, "till-give-back-under-way")?.shadowRoot!.querySelector<T>(selector) ?? null;
+    /** Presses Check again in each place that has the box ask the card company about a refund still
+     * waiting, whose asking answers as `out` does. */
+    const askingAgain: readonly [
+      string,
+      (el: TillApp, out: () => Promise<unknown>) => Promise<void>,
+    ][] = [
+      [
+        "the box asks about this press's card refund",
+        async (el, out) => {
+          currentApi.giveBack = vi.fn().mockResolvedValue({
+            parts: [{ kind: "refund", amount: "5.00", state: "pending", refundId: "refund-1" }],
+            refusal: null,
+            underWay: null,
+            rest: null,
+          });
+          currentApi.getTenderRefund = vi.fn().mockResolvedValue({ state: "pending" });
+          currentApi.retryTenderRefund = out as never;
+          await pressGoodwill(el);
+          await vi.waitFor(() => expect(inWindow(el, "[data-check-again]")).not.toBeNull());
+          inWindow(el, "[data-check-again]")!.click();
+        },
+      ],
+      [
+        "the box asks about a card refund it knows",
+        async (el, out) => {
+          currentApi.readGiveBack = vi
+            .fn()
+            .mockResolvedValue({ ...VIEW, ways: [{ ...CARD, pending: true }] });
+          currentApi.getRefundableTenders = vi.fn().mockResolvedValue([WAITING_TENDER]);
+          currentApi.retryTenderRefund = out as never;
+          await openGiveBack(el);
+          await vi.waitFor(() => expect(inWindow(el, "[data-check-pending]")).not.toBeNull());
+          inWindow(el, "[data-check-pending]")!.click();
+        },
+      ],
+      [
+        "the box asks about a card refund of a give-back under way",
+        async (el, out) => {
+          currentApi.readGiveBack = vi.fn().mockResolvedValue({ ...VIEW, underWay: UNDER_WAY });
+          currentApi.getInvoiceCorrection = vi.fn().mockResolvedValue(UNDER_WAY);
+          currentApi.getRefundableTenders = vi.fn().mockResolvedValue([WAITING_TENDER]);
+          currentApi.retryTenderRefund = out as never;
+          await openGiveBack(el);
+          await vi.waitFor(() => expect(inStep(el, "[data-choice=check]")).not.toBeNull());
+          inStep(el, "[data-choice=check]")!.click();
+        },
+      ],
+    ];
+
+    describe("on a full disk", () => {
+      const stop = (el: TillApp) => el.shadowRoot!.querySelector("wt-stop-screen");
+      const covering = (el: TillApp) =>
+        vi.waitFor(() => expect(stop(el)?.shadowRoot?.querySelector("dialog:modal")).toBeTruthy());
+      /** Opens the receipt with a disk the box says is full from `fill()` on. */
+      async function filling(over: Record<string, unknown>) {
+        vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
+        onTestFinished(() => void vi.useRealTimers());
+        const getDeviceEquipment = vi.fn().mockResolvedValue({ roles: [], notices: [] });
+        const { el } = await open({ ...giving(over), getDeviceEquipment });
+        const fill = async () => {
+          getDeviceEquipment.mockResolvedValue(diskStopEquipment);
+          await pollDiskNotice(el);
+          await giveBack(el)!.updateComplete;
+          await flush(el);
+        };
+        return { el, fill };
+      }
+      const closed = async (el: TillApp) => {
+        emit(giveBack(el)!, "give-back-close");
+        await covering(el);
+      };
+
+      it("covers the window while nothing has been sent", async () => {
+        const { el, fill } = await filling({});
+        await openGiveBack(el);
+        await fill();
+        await covering(el);
+        expect(giveBack(el)).not.toBeNull();
+      });
+
+      it("waits while a press is out and while its outcome is shown, then covers the till", async () => {
+        const answer = deferred<unknown>();
+        const giveBackCall = vi.fn<(saleId: string, body: GiveBackWrite) => Promise<unknown>>(
+          () => answer.promise,
+        );
+        const { el, fill } = await filling({ giveBack: giveBackCall });
+        await pressGoodwill(el);
+        expect(giveBackCall).toHaveBeenCalledOnce();
+        await fill();
+        expect(stop(el)).toBeNull();
+        answer.resolve(completedFor(giveBackCall.mock.calls[0]![1]));
+        await vi.waitFor(() => expect(inWindow(el, "[data-outcome]")).not.toBeNull());
+        await flush(el);
+        expect(stop(el)).toBeNull();
+        await closed(el);
+      });
+
+      it.each([
+        ["refused", { code: "storage.disk_full", status: 507 }, "wt-form-actions"],
+        ["unanswered", new TypeError("Failed to fetch"), "[data-send-again]"],
+        [
+          "refused until someone approves it",
+          { code: "authorization.not_permitted", permission: "sale.refund", status: 403 },
+          "till-supervisor-override-dialog",
+        ],
+      ])("waits while a press is %s, then covers the till", async (_state, error, shown) => {
+        const { el, fill } = await filling({ giveBack: vi.fn().mockRejectedValue(error) });
+        await pressGoodwill(el);
+        await vi.waitFor(() => expect(inWindow(el, shown)).not.toBeNull());
+        await fill();
+        expect(stop(el)).toBeNull();
+        await closed(el);
+      });
+
+      it("covers the window again once its refusal is edited away", async () => {
+        const { el, fill } = await filling({
+          giveBack: vi.fn().mockRejectedValue({ code: "storage.disk_full", status: 507 }),
+        });
+        await pressGoodwill(el);
+        await vi.waitFor(() =>
+          expect(
+            inWindow<HTMLElementTagNameMap["wt-form-actions"]>(el, "wt-form-actions")!.error,
+          ).toBe(codeMessage("storage.disk_full")),
+        );
+        await fill();
+        expect(stop(el)).toBeNull();
+        await userEvent.click(page.elementLocator(refundBackButton(giveBack(el)!)));
+        emit(inWindow(el, "wt-combobox[name=reason]")!, "wt-change", { value: "other" });
+        await covering(el);
+      });
+
+      it("waits while the outcome is shown though a window closed earlier is answered, then covers the till", async () => {
+        const read = deferred<typeof VIEW>();
+        const { el, fill } = await filling({
+          readGiveBack: vi
+            .fn()
+            .mockResolvedValueOnce({ ...VIEW, ways: [{ ...CARD, pending: true }] })
+            .mockImplementationOnce(() => read.promise)
+            .mockResolvedValue(VIEW),
+        });
+        const earlier = await openGiveBack(el);
+        await vi.waitFor(() => expect(inWindow(el, "[data-check-pending]")).not.toBeNull());
+        inWindow(el, "[data-check-pending]")!.click();
+        await vi.waitFor(() => expect(currentApi.readGiveBack).toHaveBeenCalledTimes(2));
+        const heldAgain = vi.fn<(held: boolean) => void>();
+        earlier.addEventListener("give-back-held", (event) =>
+          heldAgain((event as CustomEvent<{ held: boolean }>).detail.held),
+        );
+        emit(earlier, "give-back-close");
+        await flush(el);
+        expect(giveBack(el)).toBeNull();
+        await pressGoodwill(el);
+        await vi.waitFor(() => expect(inWindow(el, "[data-outcome]")).not.toBeNull());
+        await fill();
+        expect(stop(el)).toBeNull();
+        read.resolve(VIEW);
+        await vi.waitFor(() => expect(heldAgain.mock.lastCall).toEqual([false]));
+        await flush(el);
+        expect(stop(el)).toBeNull();
+        await closed(el);
+      });
+
+      it.each(askingAgain)(
+        "waits while %s, though the box refuses it for the disk, then covers the till",
+        async (_where, ask) => {
+          const { el, fill } = await filling({});
+          const answer = deferred<never>();
+          const out = vi.fn(() => answer.promise);
+          await ask(el, out);
+          await vi.waitFor(() => expect(out).toHaveBeenCalledOnce());
+          await fill();
+          expect(stop(el)).toBeNull();
+          answer.reject({ code: "storage.disk_full", status: 507 });
+          const shown = codeMessage("storage.disk_full").replace(/\s+/g, " ");
+          await vi.waitFor(() => {
+            const window = giveBack(el)!.shadowRoot!;
+            const step = window.querySelector("till-give-back-under-way")?.shadowRoot;
+            const said = [window, step].map(
+              (at) =>
+                `${at?.textContent ?? ""} ${at?.querySelector("wt-form-actions")?.error ?? ""}`,
+            );
+            expect(said.join(" ").replace(/\s+/g, " ")).toContain(shown);
+          });
+          await flush(el);
+          expect(stop(el)).toBeNull();
+          await closed(el);
+        },
+      );
+
+      it("waits while a step of a give-back under way is out and while its answer is shown, then covers the till", async () => {
+        const answer = deferred<unknown>();
+        const giveInvoiceCorrectionCash = vi.fn(() => answer.promise);
+        const { el, fill } = await filling({
+          readGiveBack: vi.fn().mockResolvedValue({ ...VIEW, underWay: UNDER_WAY }),
+          getInvoiceCorrection: vi.fn().mockResolvedValue(UNDER_WAY),
+          getTill: vi.fn().mockResolvedValue({ ...till, capabilities: ["take-cash"] }),
+          giveInvoiceCorrectionCash,
+        });
+        await openGiveBack(el);
+        const step = <T extends Element = HTMLElement>(selector: string) =>
+          inWindow(el, "till-give-back-under-way")?.shadowRoot!.querySelector<T>(selector);
+        await vi.waitFor(() => expect(step("[data-choice=cash]")).toBeTruthy());
+        step("[data-choice=cash]")!.click();
+        await vi.waitFor(() => expect(giveInvoiceCorrectionCash).toHaveBeenCalledOnce());
+        await fill();
+        expect(stop(el)).toBeNull();
+        answer.resolve({
+          correction: { ...UNDER_WAY, moneyBack: "5.00", left: "1.00" },
+          refunds: [],
+          replayed: false,
+        });
+        await vi.waitFor(() => expect(step("[data-cash-given]")).toBeTruthy());
+        await flush(el);
+        expect(stop(el)).toBeNull();
+        await closed(el);
+      });
+    });
+
+    it.each([
+      [
+        "a press",
+        async (el: TillApp, out: () => Promise<never>) => {
+          currentApi.giveBack = out as never;
+          await pressGoodwill(el);
+        },
+      ],
+      [
+        "a press's Send again",
+        async (el: TillApp, out: () => Promise<never>) => {
+          currentApi.giveBack = vi.fn().mockRejectedValue(new TypeError("Failed to fetch"));
+          await pressGoodwill(el);
+          await vi.waitFor(() => expect(inWindow(el, "[data-send-again]")).not.toBeNull());
+          currentApi.giveBack = out as never;
+          inWindow(el, "[data-send-again]")!.click();
+        },
+      ],
+      [
+        "Check again for a card refund of this press",
+        async (el: TillApp, out: () => Promise<never>) => {
+          currentApi.giveBack = vi.fn().mockResolvedValue({
+            parts: [{ kind: "refund", amount: "5.00", state: "pending", refundId: "refund-1" }],
+            refusal: null,
+            underWay: null,
+            rest: null,
+          });
+          await pressGoodwill(el);
+          await vi.waitFor(() => expect(inWindow(el, "[data-check-again]")).not.toBeNull());
+          currentApi.getTenderRefund = out as never;
+          inWindow(el, "[data-check-again]")!.click();
+        },
+      ],
+      [
+        "Check again for a card refund the box knows",
+        async (el: TillApp, out: () => Promise<never>) => {
+          currentApi.readGiveBack = vi
+            .fn()
+            .mockResolvedValueOnce({ ...VIEW, ways: [{ ...CARD, pending: true }] })
+            .mockImplementation(out);
+          await openGiveBack(el);
+          await vi.waitFor(() => expect(inWindow(el, "[data-check-pending]")).not.toBeNull());
+          inWindow(el, "[data-check-pending]")!.click();
+        },
+      ],
+      [
+        "a step of a give-back under way",
+        async (el: TillApp, out: () => Promise<never>) => {
+          currentApi.readGiveBack = vi.fn().mockResolvedValue({ ...VIEW, underWay: UNDER_WAY });
+          currentApi.fileInvoiceCorrection = out as never;
+          await openGiveBack(el);
+          const stop = () =>
+            inWindow(el, "till-give-back-under-way")?.shadowRoot!.querySelector<HTMLElement>(
+              "[data-choice=stop]",
+            );
+          await vi.waitFor(() => expect(stop()).toBeTruthy());
+          stop()!.click();
+        },
+      ],
+      ...askingAgain,
+    ] as const)(
+      "keeps the till from reloading for a box update while %s is out, though the device locked",
+      async (_what, send) => {
+        const answer = deferred<never>();
+        const out = vi.fn(() => answer.promise);
+        const activity = fakeSessionActivity();
+        const { el } = await open(giving(), "F2", activity);
+        const reload = vi.fn();
+        el.reload = reload;
+        await send(el, out);
+        await vi.waitFor(() => expect(out).toHaveBeenCalledOnce());
+        (activity.configure.mock.calls.at(-1)![0] as { onIdle: () => void }).onIdle();
+        await flush(el);
+        expect(lock(el)).not.toBeNull();
+
+        window.dispatchEvent(new Event(BUILD_CHANGED_EVENT));
+        await flush(el);
+        expect(reload).not.toHaveBeenCalled();
+        const bar = el.shadowRoot!.querySelector("wt-banner[data-test=update-bar]")!;
+        expect(bar).not.toBeNull();
+        emit(bar, "wt-banner-action");
+        await flush(el);
+        expect(reload).not.toHaveBeenCalled();
+
+        answer.reject(new TypeError("Failed to fetch"));
+        await vi.waitFor(() => expect(reload).toHaveBeenCalledOnce());
+      },
+    );
+
+    it.each(askingAgain)(
+      "shows nothing of an answer that arrives after the device locked while %s",
+      async (_where, ask) => {
+        const answer = deferred<unknown>();
+        const out = vi.fn(() => answer.promise);
+        const activity = fakeSessionActivity();
+        const { el } = await open(giving(), "F2", activity);
+        await ask(el, out);
+        await vi.waitFor(() => expect(out).toHaveBeenCalledOnce());
+        (activity.configure.mock.calls.at(-1)![0] as { onIdle: () => void }).onIdle();
+        await flush(el);
+        expect(lock(el)).not.toBeNull();
+        expect(refundKeys()).toEqual([]);
+        answer.resolve(refundAnswer({ state: "completed" }));
+        await answer.promise;
+        await flush(el);
+        expect(lock(el)).not.toBeNull();
+        expect(giveBack(el)).toBeNull();
+        expect(refundKeys()).toEqual([]);
+        expect(out).toHaveBeenCalledOnce();
+      },
+    );
+
+    it("keeps a press whose answer was lost through a reload, and opens its receipt's window on Send again even when the payments cannot be read, sending it under the same ids", async () => {
+      const giveBackCall = vi
+        .fn()
+        .mockRejectedValueOnce(new TypeError("Failed to fetch"))
+        .mockImplementation(async (_saleId: string, body: GiveBackWrite) => completedFor(body));
+      const first = await open(giving({ giveBack: giveBackCall }));
+      await pressGoodwill(first.el);
+      await vi.waitFor(() => expect(inWindow(first.el, "[data-send-again]")).not.toBeNull());
+      expect(refundKeys()).toHaveLength(1);
+      first.el.remove();
+
+      const { el } = await open(
+        giving({
+          giveBack: giveBackCall,
+          getRefundableTenders: vi.fn().mockRejectedValue(new TypeError("unavailable")),
+        }),
+      );
+      expect(refundKeys()).toHaveLength(1);
+      await openGiveBack(el);
+      await vi.waitFor(() => expect(inWindow(el, "[data-send-again]")).not.toBeNull());
+      inWindow(el, "[data-send-again]")!.click();
+      await vi.waitFor(() => expect(inWindow(el, "[data-outcome]")).not.toBeNull());
+      expect(giveBackCall).toHaveBeenCalledTimes(2);
+      expect(giveBackCall.mock.calls[1]![1].submissionIds).toEqual(
+        giveBackCall.mock.calls[0]![1].submissionIds,
+      );
+      expect(refundKeys()).toEqual([]);
+    });
+
+    it("keeps a press whose answer was lost through a reload that signs the person back in, and sends it again under the same ids", async () => {
+      const giveBackCall = vi
+        .fn()
+        .mockRejectedValueOnce(new TypeError("Failed to fetch"))
+        .mockImplementation(async (_saleId: string, body: GiveBackWrite) => completedFor(body));
+      const first = await open(giving({ giveBack: giveBackCall }));
+      await pressGoodwill(first.el);
+      await vi.waitFor(() => expect(inWindow(first.el, "[data-send-again]")).not.toBeNull());
+      expect(refundKeys()).toHaveLength(1);
+      first.el.remove();
+
+      const resume = vi.fn().mockResolvedValue(stillSignedIn);
+      const { el } = await open(
+        giving({ giveBack: giveBackCall, resume }),
+        "F2",
+        undefined,
+        [],
+        "restored",
+      );
+      expect(resume).toHaveBeenCalledExactlyOnceWith("p1");
+      expect(refundKeys()).toHaveLength(1);
+      await openGiveBack(el);
+      await vi.waitFor(() => expect(inWindow(el, "[data-send-again]")).not.toBeNull());
+      inWindow(el, "[data-send-again]")!.click();
+      await vi.waitFor(() => expect(inWindow(el, "[data-outcome]")).not.toBeNull());
+      expect(giveBackCall).toHaveBeenCalledTimes(2);
+      expect(giveBackCall.mock.calls[1]![1].submissionIds).toEqual(
+        giveBackCall.mock.calls[0]![1].submissionIds,
+      );
+      expect(refundKeys()).toEqual([]);
+    });
+
+    it("clears this person's saved press when the device locks, keeping another device's, and shows nothing of an answer arriving after", async () => {
+      let resolve!: (value: unknown) => void;
+      const giveBackCall = vi.fn<(saleId: string, body: GiveBackWrite) => Promise<unknown>>(
+        () =>
+          new Promise((done) => {
+            resolve = done;
+          }),
+      );
+      const activity = fakeSessionActivity();
+      const { el } = await open(giving({ giveBack: giveBackCall }), "F2", activity);
+      await pressGoodwill(el);
+      expect(giveBackCall).toHaveBeenCalledOnce();
+      expect(refundKeys()).toHaveLength(1);
+      const foreign = 'waitron.tender-refund:["other-device","p1"]:["give-back","sale-1"]';
+      localStorage.setItem(foreign, "foreign");
+
+      (activity.configure.mock.calls.at(-1)![0] as { onIdle: () => void }).onIdle();
+      await flush(el);
+      expect(lock(el)).not.toBeNull();
+      expect(refundKeys()).toEqual([foreign]);
+      expect(giveBack(el)).toBeNull();
+      resolve(completedFor(giveBackCall.mock.calls[0]![1]));
+      await giveBackCall.mock.results[0]!.value;
+      await flush(el);
+      expect(lock(el)).not.toBeNull();
+      expect(ticket(el)).toBeNull();
+      expect(giveBack(el)).toBeNull();
+      expect(localStorage.getItem(foreign)).toBe("foreign");
+    });
+
+    it("clears a press whose answer was lost when the device locks after a reload, before its receipt is opened again", async () => {
+      const first = await open(
+        giving({ giveBack: vi.fn().mockRejectedValue(new TypeError("Failed to fetch")) }),
+      );
+      await pressGoodwill(first.el);
+      await vi.waitFor(() => expect(inWindow(first.el, "[data-send-again]")).not.toBeNull());
+      first.el.remove();
+      const activity = fakeSessionActivity();
+      const { el } = await mountWidget<TillApp>("till-app", {
+        api: stubApi(),
+        sessionActivity: activity as never,
+      });
+      await toCounter(el);
+      expect(refundKeys()).toHaveLength(1);
+      (activity.configure.mock.calls.at(-1)![0] as { onIdle: () => void }).onIdle();
+      await flush(el);
+      expect(refundKeys()).toEqual([]);
+      expect(lock(el)).not.toBeNull();
+    });
+
+    it("clears a press whose answer was lost when the device locks after a reload that signed the person back in", async () => {
+      const first = await open(
+        giving({ giveBack: vi.fn().mockRejectedValue(new TypeError("Failed to fetch")) }),
+      );
+      await pressGoodwill(first.el);
+      await vi.waitFor(() => expect(inWindow(first.el, "[data-send-again]")).not.toBeNull());
+      first.el.remove();
+      const activity = fakeSessionActivity();
+      const resume = vi.fn().mockResolvedValue(stillSignedIn);
+      loadedAs("reload");
+      const { el } = await mountWidget<TillApp>("till-app", {
+        api: stubApi({ resume }),
+        sessionActivity: activity as never,
+      });
+      await signedInAgain(el);
+      expect(refundKeys()).toHaveLength(1);
+      (activity.configure.mock.calls.at(-1)![0] as { onIdle: () => void }).onIdle();
+      await flush(el);
+      expect(refundKeys()).toEqual([]);
+      expect(lock(el)).not.toBeNull();
+    });
+
+    it("closes the window when the server connection is replaced, and shows nothing of the old connection's late answer", async () => {
+      let resolve!: (value: unknown) => void;
+      const giveBackCall = vi.fn<(saleId: string, body: GiveBackWrite) => Promise<unknown>>(
+        () =>
+          new Promise((done) => {
+            resolve = done;
+          }),
+      );
+      const { el } = await open(giving({ giveBack: giveBackCall }));
+      await pressGoodwill(el);
+      expect(giveBackCall).toHaveBeenCalledOnce();
+      el.api = stubApi();
+      await flush(el);
+      expect(giveBack(el)).toBeNull();
+      resolve(completedFor(giveBackCall.mock.calls[0]![1]));
+      await giveBackCall.mock.results[0]!.value;
+      await flush(el);
+      expect(giveBack(el)).toBeNull();
+    });
+
+    it.each(["F1", "F2"] as const)(
+      "reads a paid %s's payments again once the window closes, says when that read fails, and keeps the receipt and the basket",
+      async (invoiceType) => {
+        const { el, basket, getRefundableTenders } = await open(giving(), invoiceType);
+        basket.store.addProduct(coffee, "2");
+        await flush(el);
+        await pressGoodwill(el);
+        await vi.waitFor(() => expect(inWindow(el, "[data-outcome]")).not.toBeNull());
+        const reads = getRefundableTenders.mock.calls.length;
+        getRefundableTenders.mockRejectedValueOnce(new Error("read unavailable"));
+
+        emit(giveBack(el)!, "give-back-close");
+        await flush(el);
+        await vi.waitFor(() => expect(getRefundableTenders).toHaveBeenCalledTimes(reads + 1));
+        expect(getRefundableTenders.mock.calls.at(-1)![0]).toBe("sale-1");
+        expect(giveBack(el)).toBeNull();
+        await vi.waitFor(() => expect(appText(el)).toContain(t("tender_refund.refresh_failed")));
+        expect(ticket(el)!.result).toMatchObject({ invoiceNumber: "F-0001", total: "3.00" });
+        expect(basket.store.lines[0]!.quantity).toBe("2");
+      },
+    );
+
+    it("is offered on a device that cannot take cards while a card refund on the receipt waits, and its Check again reads the receipt, sending nothing", async () => {
+      const waiting: RefundableTender = {
+        ...cash,
+        tenderId: "reader-tender",
+        method: "card",
+        appliedRemaining: "0.00",
+        pendingRefundId: "22222222-2222-4222-8222-222222222222",
+      };
+      const readGiveBack = vi.fn().mockResolvedValue({
+        ...VIEW,
+        ways: [
+          { ...CARD, moneyLeft: "0.00", extraLeft: "0.00", pending: true, allowedHere: false },
+        ],
+      });
+      const api = giving({
+        readGiveBack,
+        getTill: vi.fn().mockResolvedValue({ ...till, capabilities: [] }),
+        getRefundableTenders: vi.fn().mockResolvedValue([waiting]),
+      });
+      const { el } = await open(api);
+      await openGiveBack(el);
+      await vi.waitFor(() => expect(inWindow(el, "[data-check-pending]")).not.toBeNull());
+      await userEvent.click(page.elementLocator(inWindow(el, "[data-check-pending]")!));
+      await vi.waitFor(() => expect(readGiveBack).toHaveBeenCalledTimes(2));
+      expect(api.previewGiveBack).not.toHaveBeenCalled();
+      expect(api.giveBack).not.toHaveBeenCalled();
+    });
+
+    it("opens while this device's storage is refused, says a press cannot be saved and sends nothing, and still locks on sign-out", async () => {
+      const api = giving({
+        giveBack: vi.fn().mockRejectedValueOnce(new TypeError("Failed to fetch")),
+      });
+      const { el } = await open(api);
+      await pressGoodwill(el);
+      await vi.waitFor(() => expect(inWindow(el, "[data-send-again]")).not.toBeNull());
+      expect(refundKeys()).toHaveLength(1);
+      emit(giveBack(el)!, "give-back-close");
+      await flush(el);
+      const blocked = (original: (this: Storage, key: string) => unknown) =>
+        function (this: Storage, key: string) {
+          if (key.startsWith("waitron.tender-refund:")) throw new Error("Storage blocked");
+          return original.call(this, key);
+        };
+      const getItem = blocked(Storage.prototype.getItem) as Storage["getItem"];
+      const removeItem = blocked(Storage.prototype.removeItem) as Storage["removeItem"];
+      const get = vi.spyOn(Storage.prototype, "getItem").mockImplementation(getItem);
+      const remove = vi.spyOn(Storage.prototype, "removeItem").mockImplementation(removeItem);
+      try {
+        el.requestUpdate();
+        await flush(el);
+        await pressGoodwill(el);
+        await vi.waitFor(() =>
+          expect(
+            inWindow<HTMLElementTagNameMap["wt-form-actions"]>(el, "wt-form-actions")!.error,
+          ).toBe(t("give_back.storage")),
+        );
+        expect(api.giveBack).toHaveBeenCalledOnce();
+        emit(giveBack(el)!, "give-back-close");
+        await flush(el);
+        emit(shell(el)!, "logout");
+        await flush(el);
+        expect(lock(el)).not.toBeNull();
+      } finally {
+        get.mockRestore();
+        remove.mockRestore();
+      }
+    });
+
+    it("shows the outcome of a press answered after its receipt was left and opened again on Send again, sending nothing more", async () => {
+      let resolve!: (value: unknown) => void;
+      const giveBackCall = vi.fn<(saleId: string, body: GiveBackWrite) => Promise<unknown>>(
+        () =>
+          new Promise((done) => {
+            resolve = done;
+          }),
+      );
+      const { el, view } = await open(giving({ giveBack: giveBackCall }));
+      await pressGoodwill(el);
+      expect(giveBackCall).toHaveBeenCalledOnce();
+      emit(giveBack(el)!, "give-back-close");
+      await expect.poll(() => giveBack(el)).toBeNull();
+      emit(ticket(el)!, "back-to-find-bill");
+      await expect.poll(() => ticket(el)).toBeNull();
+      emit(view, "find-transaction-open", { row: transactionRow() });
+      await vi.waitFor(() => expect(ticket(el)).not.toBeNull());
+      await flush(el);
+      await openGiveBack(el);
+      await vi.waitFor(() => expect(inWindow(el, "[data-send-again]")).not.toBeNull());
+
+      resolve(completedFor(giveBackCall.mock.calls[0]![1]));
+      await flush(el);
+      await vi.waitFor(() => expect(refundKeys()).toEqual([]));
+      inWindow(el, "[data-send-again]")!.click();
+
+      await vi.waitFor(() => expect(inWindow(el, "[data-outcome]")).not.toBeNull());
+      expect(inWindow(el, "[data-send-again]")).toBeNull();
+      expect(giveBackCall).toHaveBeenCalledOnce();
+    });
+
+    it.each(["session.required", "session.not_open"])(
+      "locks the till when a press is refused with %s, closing the window and clearing this person's saved press",
+      async (code) => {
+        const api = giving({ giveBack: vi.fn().mockRejectedValue({ code, status: 401 }) });
+        const { el } = await open(api);
+        await pressGoodwill(el);
+        await vi.waitFor(() => expect(lock(el)).not.toBeNull());
+        expect(api.giveBack).toHaveBeenCalledOnce();
+        expect(giveBack(el)).toBeNull();
+        expect(refundKeys()).toEqual([]);
+      },
+    );
+
+    it("money given back keeps the search, days and rows shown while leaving the basket intact", async () => {
+      let searchRequested!: () => void;
+      const searchRequest = new Promise<void>((resolve) => (searchRequested = resolve));
+      const listTransactions = vi.fn(async (query: { page: number; q: string }) => {
+        if (query.q === "0091 ") searchRequested();
+        return {
+          ...listPage(
+            [query.page === 0 ? transactionRow({ transactionId: "sale-0" }) : transactionRow()],
+            101,
+            query.page,
+          ),
+          dates: resolvedDates,
+        };
+      });
+      const { el, view, basket } = await open({ ...giving(), listTransactions });
+      emit(ticket(el)!, "back-to-find-bill");
+      await expect.poll(() => ticket(el)).toBeNull();
+      const field = view.shadowRoot!.querySelector<HTMLElement>('wt-input[name="search"]')!;
+      const search = field.shadowRoot!.querySelector<HTMLInputElement>("input")!;
+      await userEvent.fill(page.elementLocator(search), "0091 ");
+      await searchRequest;
+      expect(listTransactions.mock.calls.at(-1)?.[0]).toMatchObject({ q: "0091 " });
+      const more = await vi.waitFor(() => {
+        const found = view.shadowRoot!.querySelector<HTMLElement>("[data-list-more]");
+        expect(found).not.toBeNull();
+        return found!;
+      });
+      await userEvent.click(page.elementLocator(more));
+      await vi.waitFor(() =>
+        expect(listTransactions.mock.calls.at(-1)?.[0]).toMatchObject({ page: 1 }),
+      );
+      basket.store.addProduct(coffee, "2");
+      await flush(el);
+      const before = listTransactions.mock.calls.at(-1)![0];
+      expect(before).toEqual({ q: "0091 ", page: 1, dates: { preset: "today" } });
+      const later = await vi.waitFor(() => {
+        const found = view.shadowRoot!.querySelector<HTMLElement>(
+          'button[data-transaction="sale-1"]',
+        );
+        expect(found, "the row Show more added").not.toBeNull();
+        return found!;
+      });
+      const calledBefore = listTransactions.mock.calls.length;
+      await userEvent.click(page.elementLocator(later));
+      await vi.waitFor(() => expect(ticket(el)).not.toBeNull());
+      await pressGoodwill(el);
+      await vi.waitFor(() => expect(inWindow(el, "[data-outcome]")).not.toBeNull());
+      emit(giveBack(el)!, "give-back-close");
+      await flush(el);
+      expect(giveBack(el)).toBeNull();
+      emit(ticket(el)!, "back-to-find-bill");
+      await expect.poll(() => ticket(el)).toBeNull();
+      expect(view.shadowRoot!.querySelector('wt-input[name="search"]')).toBe(field);
+      const rows = () =>
+        [...view.shadowRoot!.querySelectorAll<HTMLElement>("button[data-transaction]")].map(
+          (row) => row.dataset.transaction,
+        );
+      await vi.waitFor(() => expect(rows()).toEqual(["sale-0", "sale-1"]));
+      await expect
+        .poll(() => listTransactions.mock.calls.slice(calledBefore).map(([query]) => query))
+        .toEqual([{ ...before, page: 0 }, before]);
+      expect(search.value).toBe("0091 ");
+      expect(basket.store.lines[0]!.quantity).toBe("2");
+    });
+  });
+
+  it("does not offer a refund for an unsupported-only invoice", async () => {
+    const { el } = await open({
+      getRefundableTenders: vi.fn().mockResolvedValue([{ ...cash, method: "voucher" }]),
+    });
+    await flush(el);
+    expect(giveBackButton(el)).toBeNull();
+  });
+
+  it("an old refundable-balance read cannot expose Refund on a newer unsupported invoice", async () => {
+    let resolve!: (value: RefundableTender[]) => void;
+    const getRefundableTenders = vi
+      .fn()
+      .mockImplementationOnce(
+        () =>
+          new Promise<RefundableTender[]>((done) => {
+            resolve = done;
+          }),
+      )
+      .mockResolvedValue([{ ...cash, method: "voucher" }]);
+    const { el, view } = await open({ getRefundableTenders });
+    emit(ticket(el)!, "back-to-find-bill");
+    await expect.poll(() => ticket(el)).toBeNull();
+    emit(view, "find-transaction-open", { row: transactionRow({ saleId: "sale-2" }) });
+    await flush(el);
+    resolve([cash]);
+    await flush(el);
+    await new Promise<void>((done) => requestAnimationFrame(() => done()));
+    expect(giveBackButton(el)).toBeNull();
+  });
+});
