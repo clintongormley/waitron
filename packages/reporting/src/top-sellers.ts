@@ -47,8 +47,9 @@ function kept(balance: SQL): SQL {
  * its own quantity, signed. A linked correction counts the change in portions kept
  * at issue time, excluding corrections already void then. Measured or fractional quantities
  * round to the nearest thousandth, halves away from zero. A later void reverses that change.
- * Voiding an earlier refund does not recalculate later refunds, so their rounded changes
- * can leave the wrong count. A missing correction gross counts as zero against a stored gross.
+ * Voiding an earlier correction does not recalculate later ones, so their rounded changes
+ * can leave the wrong count. The till voids the bill's invoice (cancelBill), not corrections.
+ * Outside covered dishes, a missing correction gross counts as zero against a stored gross.
  *
  * A divided takeaway set menu's dishes count at what they sold for: the net that goes with each
  * dish row's part of the set menu's price counts under the set menu it was divided from (a

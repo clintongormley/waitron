@@ -1273,6 +1273,7 @@ describe("computeTopSellers", () => {
 
       await seedVoid(suite.db, { saleId: first }, "2026-08-06T10:00:00.000Z");
 
+      // Reversing only the first change leaves the combined count at zero despite money kept.
       expect(await run(day("2026-08-05"))).toEqual(closed);
       expect(await run(day("2026-08-06"))).toEqual([
         { name: coffeeName, quantity: "0.000", total: "5.50", variants: [] },
