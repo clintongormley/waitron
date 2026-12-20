@@ -1425,10 +1425,11 @@ describe("picking a Counter zone while the basket has lines or an order is in fl
     return store;
   }
 
-  it.each(["room", "garden", null, "lost"] as const)(
+  it.each(["room", "garden", null, "lost", "unplaced", "elsewhere"] as const)(
     "starts Menu in a room with multiple counters (start %s)",
     async (scenario) => {
-      const start = scenario === "lost" ? null : scenario;
+      const refused = scenario === "unplaced" || scenario === "elsewhere";
+      const start = scenario === "lost" || refused ? null : scenario;
       await pageAt(1180, 820);
       onTestFinished(resetPage);
       const parkOrder = vi.fn().mockResolvedValue({ orderNumber: 51 });
@@ -1470,11 +1471,16 @@ describe("picking a Counter zone while the basket has lines or an order is in fl
         const moved = { ...heldOrder, id, revision: 1, zoneId: "shop", label: "Sam" };
         Object.assign(api, {
           getFindBill: async () => ({ workingOrderId: id, partyId: null, edit }),
-          retrieveWorkingOrder: async () => moved,
+          retrieveWorkingOrder: async () => ({
+            ...moved,
+            unplaced: scenario === "unplaced",
+            zoneId: scenario === "elsewhere" ? "bar" : "shop",
+          }),
           getTabLines: async () => ({ lines: [], revision: 1 }),
           moveBill,
         });
-        if (scenario === "lost") moveBill.mockRejectedValueOnce(new TypeError("Failed to fetch"));
+        if (scenario === "lost" || refused)
+          moveBill.mockRejectedValueOnce(new TypeError("Failed to fetch"));
         else if (!start) {
           moveBill.mockResolvedValueOnce({ billId: id, partyId: null });
           const offers = zoneOffers("shop");
@@ -1492,7 +1498,11 @@ describe("picking a Counter zone while the basket has lines or an order is in fl
           expect.objectContaining({ expectedEdits: [edit] }),
           expect.objectContaining({ placement: expect.objectContaining({ revision: 0 }) }),
         ]);
-        if (!start) {
+        if (refused) {
+          await vi.waitFor(() => expect(alert(el)).toBe("Request unsuccessful, please try again."));
+          expect(screen.store.unplaced).toBe(true);
+          expect(screen.shadowRoot!.querySelector("wt-banner")).toBeNull();
+        } else if (!start) {
           const warning = page.getByText("Placed at Shop. Check before sending.");
           await expect.element(warning).toBeVisible();
           const rect = (q: string) => screen.shadowRoot!.querySelector(q)!.getBoundingClientRect();

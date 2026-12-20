@@ -1071,6 +1071,7 @@ describe("move a counter order into a party", () => {
       }
       await expect(place(v.tables.zoneId)).rejects.toMatchObject({
         code: "management.request_invalid",
+        params: { field: "counter.zoneId" },
       });
       await place(v.counter.zoneId);
       expect(await zoneOf(v, id)).toBe(v.counter.zoneId);
