@@ -330,6 +330,11 @@ Si la llista no es carrega, tria **Torna-ho a provar**. La busca i les dates tri
 En un tiquet o en un justificant de devolució, tria **Busca un compte** o usa el botó Enrere del navegador per a tornar a
 la busca.
 
+La correcció que Waitron registra quan un encarregat marca com a no presentada, o cancel·la, una
+reserva amb un pagament també ix ací
+([Registra el pagament d’una reserva](modules.md#booking-payment-record)). Obri una correcció de
+factura que no s’haja enviat per correu i tria **Envia per correu electrònic**.
+
 ## Tria un document i una impressora {#invoice-printer}
 
 Obri una venda en **Busca un compte o tiquet** per a revisar-ne el tiquet en el format de paper de 80 mm. El tiquet usa

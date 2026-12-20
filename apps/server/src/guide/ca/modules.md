@@ -64,7 +64,9 @@ Et cal **Gestiona les reserves**. Els encarregats tenen aquest permís per defec
 A **Reserves**, busca la reserva i tria **Registra un pagament…** (al mòbil, al menú de la fila).
 Pots registrar el pagament mentre la reserva estigui **Reservada**.
 Introdueix l’**Import** i, a **Rebut el**, la data en què va arribar la transferència.
-No pot ser posterior a avui. Tria **Tiquet** o bé **Factura completa** i indica el nom,
+No pot ser posterior a avui. Tria **Senyal** per als diners que garanteixen la reserva, o
+**Pagament a compte** per als diners pagats a compte del menjar; no n’hi ha cap de triat fins que
+en tries un. Tria **Tiquet** o bé **Factura completa** i indica el nom,
 el número d’identificació fiscal, l’adreça i el país de l’empresa. Tria **Registra el pagament**.
 
 El tiquet o la factura porta la data del registre del pagament i una línia amb la data de la
@@ -74,7 +76,9 @@ indica aquell dia com a data de l’operació. Si després canvies la reserva de
 la data que tenia quan vas registrar el pagament. Si l’import supera el límit de la factura
 simplificada, es rebutja el tiquet. Mentre el servidor espera que es confirmi l’hora, no es registra res.
 
-La reserva mostra cada pagament amb el número de factura, l’import i la data. Si tens accés a
+La reserva mostra cada pagament amb el tipus, el número de factura, l’import i la data i, quan ja
+no està pendent, què se n’ha fet: es queda al restaurant, s’ha retornat en efectiu o s’ha fet
+servir en un compte. Si tens accés a
 **Factures**, obre el número per veure el document sobre la llista del dia d’emissió.
 Pots obrir-lo en una pestanya nova per no perdre el lloc a **Reserves**.
 
