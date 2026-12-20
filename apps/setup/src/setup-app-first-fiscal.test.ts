@@ -744,15 +744,22 @@ async function confirmPackAndProvision(
     .poll(() => hour.shadowRoot!.querySelector("[data-test=selected-hour]"))
     .not.toBeNull();
   expect(leaveCoordinatorFor(hour)!.isDirty([shell])).toBe(true);
-  await click(hour, "prepare-pdf");
-  await proof();
-  const keyBox = () => hour.shadowRoot!.querySelector<HTMLElement>("wt-master-key-box");
-  await expect
-    .poll(() => keyBox()?.shadowRoot!.querySelector("[data-test=download]") ?? null, {
-      timeout: 10_000,
-    })
-    .not.toBeNull();
-  await click(keyBox()!, "download");
+  if (resumed) {
+    expect(hour.shadowRoot!.querySelector("[data-test=prepare-pdf]")).toBeNull();
+    expect(hour.shadowRoot!.querySelector("[data-test=kept]")?.textContent?.trim()).toBe(
+      "I kept the recovery pack",
+    );
+  } else {
+    await click(hour, "prepare-pdf");
+    await proof();
+    const keyBox = () => hour.shadowRoot!.querySelector<HTMLElement>("wt-master-key-box");
+    await expect
+      .poll(() => keyBox()?.shadowRoot!.querySelector("[data-test=download]") ?? null, {
+        timeout: 10_000,
+      })
+      .not.toBeNull();
+    await click(keyBox()!, "download");
+  }
   await click(hour, "kept");
   await proof();
   await expect
@@ -832,6 +839,9 @@ it("retries after readiness refusal with a new fiscal test and fresh pack confir
   await runReadinessAndEmail(app);
   await confirmPackAndProvision(journey, true);
   await screen(app, "done");
+  expect(requests.filter((r) => r.path.endsWith("/recovery-document"))).toHaveLength(1);
+  const confirmations = requests.filter((r) => r.path.endsWith("/recovery-document-kept"));
+  expect(confirmations[1]!.body).toEqual(confirmations[0]!.body);
   const submissions = requests.filter((r) => r.path.endsWith("/provision"));
   expect(submissions).toHaveLength(2);
   for (const request of submissions)

@@ -137,6 +137,7 @@ export class InitialSetupScreen extends LitElement {
             return value.request;
           };
           const api: InitialSetupActions = {
+            keptRecoveryDocument: this.session.keptRecoveryDocument(module),
             reissueNodeKey: () =>
               run(async () => {
                 const password = await this.#password("node-key-reissue");

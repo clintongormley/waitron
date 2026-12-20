@@ -12,6 +12,7 @@ export interface InitialSetupRecoveryReference {
   documentDigest: string;
 }
 export interface InitialSetupActions {
+  keptRecoveryDocument?: InitialSetupRecoveryReference;
   stageNodeKey?(): Promise<InitialSetupNodeKey>;
   reissueNodeKey?(): Promise<InitialSetupNodeKey>;
   registerRecoveryDocument?(

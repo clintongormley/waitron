@@ -1,3 +1,4 @@
+import type { InitialSetupRecoveryReference } from "@waitron/module/src/setup-contract.js";
 import type { ProvisionBody, SetupApi, EmailSettingsDraft } from "./api/client.js";
 import type {
   FirstSetupOwner,
@@ -142,6 +143,10 @@ export class FirstSetupSession {
   #releases = new Set<() => void>();
   #lockTasks: Promise<void>[] = [];
   #attemptLock?: string;
+  #kept?: Pick<FirstSetupOwner, "attemptId" | "revision" | "ownerGeneration"> & {
+    module: string;
+    reference: InitialSetupRecoveryReference;
+  };
   readonly #waitGrants = new Map<string, string>();
 
   constructor(api: SetupApi, options: { storage?: SessionStorage; locks?: LockManager } = {}) {
@@ -442,7 +447,7 @@ export class FirstSetupSession {
   }
   registerRecoveryDocument(
     module: string,
-    value: import("@waitron/module/src/setup-contract.js").InitialSetupRecoveryReference & {
+    value: InitialSetupRecoveryReference & {
       statement: unknown;
     },
   ): Promise<void> {
@@ -453,9 +458,23 @@ export class FirstSetupSession {
       if (result.accepted !== true) failure("setup.attempt_conflict");
     });
   }
+  keptRecoveryDocument(module: string): InitialSetupRecoveryReference | undefined {
+    const kept = this.#kept;
+    const state = this.#state;
+    if (
+      kept &&
+      state &&
+      kept.module === module &&
+      kept.attemptId === state.attemptId &&
+      kept.revision === state.revision &&
+      kept.ownerGeneration === state.ownerGeneration
+    )
+      return { ...kept.reference };
+    return undefined;
+  }
   confirmRecoveryDocument(
     module: string,
-    value: import("@waitron/module/src/setup-contract.js").InitialSetupRecoveryReference,
+    value: InitialSetupRecoveryReference,
     password: string,
   ): Promise<void> {
     return this.#run(async (current) => {
@@ -471,6 +490,8 @@ export class FirstSetupSession {
       );
       current();
       if (result.accepted !== true) failure("setup.attempt_conflict");
+      const { attemptId, revision, ownerGeneration } = owner;
+      this.#kept = { module, attemptId, revision, ownerGeneration, reference: { ...value } };
     });
   }
   /**

@@ -572,3 +572,14 @@ it("stores the recovery manifest inside the setup record", async () => {
     stageId: f.ref.stageId,
   });
 });
+
+it("activates with a fresh confirmation of the original pack after spending the first grant", async () => {
+  const f = await documentFixture();
+  await f.register();
+  await f.kept();
+  await f.host.recoveryDelivery.consume(f.owner, MODULE);
+  await expect(f.activate()).rejects.toMatchObject({ code: "setup.not_ready" });
+  await f.kept();
+  await f.activate();
+  expect(f.counts()).toEqual({ activations: 1, publications: 1 });
+});

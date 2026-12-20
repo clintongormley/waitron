@@ -93,6 +93,7 @@ const shippedFirstHourStrings = {
     copied: "Copied.",
     copyFailed: "Copy did not work.",
     printFailed: "Your browser blocked printing.",
+    keptAgain: "I kept the recovery pack",
     confirmKept: "Continue",
     complete: "Recovery pack confirmed.",
     keyLost: "The box no longer holds the master key it made.",
@@ -120,6 +121,7 @@ const shippedFirstHourStrings = {
     copied: "Copiada.",
     copyFailed: "No se ha podido copiar.",
     printFailed: "El navegador ha bloqueado la impresión.",
+    keptAgain: "He guardado el paquete de recuperación",
     confirmKept: "Continuar",
     complete: "Paquete de recuperación confirmado.",
     keyLost: "El servidor ya no guarda la clave maestra que creó.",
@@ -149,6 +151,7 @@ export const firstHourCa: Record<keyof typeof shippedFirstHourStrings.en, string
   copied: "S’ha copiat.",
   copyFailed: "No s’ha pogut copiar la clau.",
   printFailed: "El navegador ha bloquejat la impressió.",
+  keptAgain: "He guardat el paquet de recuperació",
   confirmKept: "Continua",
   complete: "Paquet de recuperació confirmat.",
   keyLost: "El servidor ja no té la clau mestra que va crear.",
@@ -192,6 +195,7 @@ export const firstHourStrings = {
     copied: "Copiouse.",
     copyFailed: "Non se puido copiar a chave.",
     printFailed: "O navegador bloqueou a impresión.",
+    keptAgain: "Gardei o paquete de recuperación",
     confirmKept: "Continúa",
     complete: "Paquete de recuperación confirmado.",
     keyLost: "O servidor xa non ten a chave mestra que creou.",
@@ -653,13 +657,15 @@ export class FirstSetupHour extends LitElement {
     }
   }
   async #keepPdf(): Promise<void> {
-    if (this.busy || !this.keyUsed || !this.#delivery || this.kept) return;
+    const previous = this.api.keptRecoveryDocument;
+    if (this.busy || this.kept || (!previous && (!this.keyUsed || !this.#delivery))) return;
     const generation = ++this.#generation,
       delivery = this.#delivery;
     this.busy = true;
     this.error = false;
     try {
-      await delivery.kept();
+      if (previous) await this.api.confirmRecoveryDocument!(previous);
+      else await delivery!.kept();
       if (this.isConnected && generation === this.#generation) {
         this.kept = true;
         this.#scope?.commit({ ...this.draft });
@@ -693,19 +699,18 @@ export class FirstSetupHour extends LitElement {
         .copy=${copy}
         @wt-master-key-used=${() => (this.keyUsed = true)}
       ></wt-master-key-box>
-      ${
-        this.keyUsed
-          ? html`<wt-form-actions
-              ><wt-button
-                data-test="kept"
-                variant=${this.kept ? "secondary" : "primary"}
-                ?disabled=${this.busy || this.kept}
-                @click=${() => void this.#keepPdf()}
-                >${t.confirmKept}</wt-button
-              ></wt-form-actions
-            >`
-          : nothing
-      }
+      ${this.keyUsed ? this.#keptAction(t) : nothing}`;
+  }
+  #keptAction(t: (typeof firstHourStrings)[FiscalSetupLocale]) {
+    return html`<wt-form-actions
+        ><wt-button
+          data-test="kept"
+          variant=${this.kept ? "secondary" : "primary"}
+          ?disabled=${this.busy || this.kept}
+          @click=${() => void this.#keepPdf()}
+          >${this.api.keptRecoveryDocument ? t.keptAgain : t.confirmKept}</wt-button
+        ></wt-form-actions
+      >
       ${this.kept ? html`<p role="status">${t.complete}</p>` : nothing}`;
   }
   override render() {
@@ -786,27 +791,31 @@ export class FirstSetupHour extends LitElement {
         </section>
         <section aria-label=${t.next}>
           <h3 data-test="pack-heading">${t.next}</h3>
-          <p data-test="pack-lead">${t.packLead}</p>
-          <p class="pack-warning" data-test="pack-warning">${t.packWarning}</p>
           ${
-            this.pdfUrl && this.masterKey
-              ? this.#packControls(t, this.masterKey, this.pdfUrl)
-              : this.keyLost && this.api.reissueNodeKey
-                ? html`<p data-test="key-lost">${t.keyLost}</p>
-                    <wt-button
-                      data-test="replace-key"
-                      variant=${this.busy ? "secondary" : "primary"}
-                      ?disabled=${this.busy}
-                      @click=${() => void this.#preparePdf(true)}
-                      >${t.replace}</wt-button
-                    >`
-                : html`<wt-button
-                    data-test="prepare-pdf"
-                    variant="primary"
-                    ?disabled=${this.busy}
-                    @click=${() => void this.#preparePdf()}
-                    >${t.showKey}</wt-button
-                  >`
+            this.api.keptRecoveryDocument
+              ? this.#keptAction(t)
+              : html`<p data-test="pack-lead">${t.packLead}</p>
+                  <p class="pack-warning" data-test="pack-warning">${t.packWarning}</p>
+                  ${
+                    this.pdfUrl && this.masterKey
+                      ? this.#packControls(t, this.masterKey, this.pdfUrl)
+                      : this.keyLost && this.api.reissueNodeKey
+                        ? html`<p data-test="key-lost">${t.keyLost}</p>
+                            <wt-button
+                              data-test="replace-key"
+                              variant=${this.busy ? "secondary" : "primary"}
+                              ?disabled=${this.busy}
+                              @click=${() => void this.#preparePdf(true)}
+                              >${t.replace}</wt-button
+                            >`
+                        : html`<wt-button
+                            data-test="prepare-pdf"
+                            variant="primary"
+                            ?disabled=${this.busy}
+                            @click=${() => void this.#preparePdf()}
+                            >${t.showKey}</wt-button
+                          >`
+                  } `
           }
         </section>
         ${failure}`;
