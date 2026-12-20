@@ -62,10 +62,7 @@ export const shellEdgeStyles = css`
 
   /* The portrait floor bar already extends the region to the window's sides. */
   @media (orientation: portrait) {
-    :host(:is([data-order-edge="counter"], [data-order-edge="body"]))
-      .shell:has(> .floor-controls)
-      > .region
-      > .body {
+    :host([data-order-edge="counter"]) .shell:has(> .floor-controls) > .region > .body {
       margin-inline: 0;
       --wt-screen-edge: 0px;
     }
