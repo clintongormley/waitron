@@ -60,11 +60,10 @@ export async function renamingByOrigin<T>(
  * How a move treats the whole-bill discounts of the bills it takes dishes from (spec 6.4):
  * `into_new` carries them to a bill made for the move; `into_existing`, to one that was already
  * there, carries none, giving back to an amount the bill holds the moved dishes' part of their
- * bill's share of it; `undo` (a
- * declined card putting its items back) gives back what the move took ({@link giveSharesBack}).
- * Each also carries the set menus' own discounts whose rows it took. A move given none carries
- * none: a caller passing `deferTarget` works out the destination's set menus after its last move
- * into it, then calls {@link shareMovedDiscounts} itself.
+ * bill's share of it; `undo` (a declined card putting its items back) gives back what the move
+ * took ({@link giveSharesBack}). Each also carries the set menus' own discounts whose rows it took.
+ * A move given none carries none: a caller passing `deferTarget` works out the destination's set
+ * menus after its last move into it, then calls {@link shareMovedDiscounts} itself.
  */
 export type DiscountMove = "into_new" | "into_existing" | "undo";
 
@@ -346,10 +345,10 @@ function sharesIntoNewBill(
  * own whole-bill discounts cover them (owner, 2026-12-20), except that, of a source's share of an
  * amount `toBillId` holds, the part its source no longer charges for against `chargedBefore` (what
  * each source charged before the move) goes back into that amount
- * ({@link giveSharesBackToTheirAmounts}). Into a new
- * bill holding lines of several bills (D9) the moved lines take shares of their own
- * ({@link shareOntoLines}). First, each of `arriving`, read before the destination's set menus
- * were worked out again, goes on the row now holding its dishes.
+ * ({@link giveSharesBackToTheirAmounts}). Into a new bill holding lines of several bills (D9) the
+ * moved lines take shares of their own ({@link shareOntoLines}). First, each of `arriving`, read
+ * before the destination's set menus were worked out again, goes on the row now holding its
+ * dishes.
  */
 export async function shareMovedDiscounts(
   tx: Transaction,
