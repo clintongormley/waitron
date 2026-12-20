@@ -112,7 +112,7 @@ const cancelJoined = async (name: string | null) => {
     .click();
   await flush(el, 6);
   expect(el.shadowRoot!.querySelector("till-close-without-paying")).toBeNull();
-  expect(el.shadowRoot!.querySelector("wt-toast[data-submitted-toast][open]")).toBeNull();
+  expect(el.shadowRoot!.querySelector("wt-toast[open]")).toBeNull();
 };
 
 it("the payment window names an unnamed joined party by its tables", async () => {

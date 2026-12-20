@@ -1079,9 +1079,7 @@ describe("Table and bill actions", () => {
       };
       await resized(el);
       expect(el.wide).toBe(false);
-      expect(
-        el.shadowRoot!.querySelector("till-table-status[open], [data-order-dock] wt-toast[open]"),
-      ).toBeNull();
+      expect(el.shadowRoot!.querySelector("wt-toast[open]")).toBeNull();
       const controls = el.shadowRoot!.querySelector("[data-order-top-bar]")!;
       const allergy = el.shadowRoot!.querySelector("[data-allergy-heading]")!;
       const change = allergy.querySelector("[data-allergy-change]")!;

@@ -332,7 +332,7 @@ describe.each(["light", "dark"] as const)("till-app a11y (%s theme)", (theme) =>
     await flush(el);
 
     expect(el.shadowRoot!.querySelector("till-table-order-screen")).toBeNull();
-    expect(el.shadowRoot!.querySelector("wt-toast[data-submitted-toast][open]")).toBeNull();
+    expect(el.shadowRoot!.querySelector("wt-toast[open]")).toBeNull();
     await expectNoA11yViolations(host);
   });
 });

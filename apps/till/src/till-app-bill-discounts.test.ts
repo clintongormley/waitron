@@ -81,7 +81,7 @@ it("Remove on the table's foot sends the discount's id with the bill's revision,
   );
   expect(getPartyBills.mock.calls.length).toBeGreaterThan(readsBefore);
   expect(footRows(order.shadowRoot!)).toEqual([]);
-  expect(el.shadowRoot!.querySelector("wt-toast[data-submitted-toast][open]")).toBeNull();
+  expect(el.shadowRoot!.querySelector("wt-toast[open]")).toBeNull();
 });
 
 it("Remove under a table's dish sends that dish's own discount, drawn by its value", async () => {
@@ -118,7 +118,7 @@ it("Remove under a table's dish sends that dish's own discount, drawn by its val
     expect.objectContaining({ expectedRevision: 0 }),
     expect.objectContaining({ signal: expect.any(AbortSignal) }),
   );
-  expect(el.shadowRoot!.querySelector("wt-toast[data-submitted-toast][open]")).toBeNull();
+  expect(el.shadowRoot!.querySelector("wt-toast[open]")).toBeNull();
 });
 
 const refusals = ["bill.payment_in_flight", "authorization.not_permitted"];
@@ -137,7 +137,7 @@ it.each(refusals)("Remove keeps the discount on %s", async (code) => {
 
   expect(appRefusal(el)!.textContent).toContain(codeMessage(code));
   expect(footRows(order.shadowRoot!).map((row) => row.label)).toEqual(["10%"]);
-  expect(el.shadowRoot!.querySelector("wt-toast[data-submitted-toast][open]")).toBeNull();
+  expect(el.shadowRoot!.querySelector("wt-toast[open]")).toBeNull();
 });
 
 it("a Remove the box does not answer is sent again, as the till's other bill writes are, and its answer is taken", async () => {
@@ -165,7 +165,7 @@ it("a Remove the box does not answer is sent again, as the till's other bill wri
   expect(second!.slice(0, 3)).toEqual(first!.slice(0, 3));
   expect(appRefusal(el)).toBeNull();
   expect(footRows(order.shadowRoot!)).toEqual([]);
-  expect(el.shadowRoot!.querySelector("wt-toast[data-submitted-toast][open]")).toBeNull();
+  expect(el.shadowRoot!.querySelector("wt-toast[open]")).toBeNull();
 });
 
 it("dt-d: a placed Counter order waiting for payment keeps Remove on its foot, and Remove sends the request", async () => {
@@ -269,7 +269,7 @@ it("dt-d: a placed Counter order waiting for payment keeps Remove on its foot, a
     expect.objectContaining({ signal: expect.any(AbortSignal) }),
   );
   expect(retrievePlacedOrder.mock.calls.length).toBeGreaterThan(readsBefore);
-  expect(el.shadowRoot!.querySelector("wt-toast[data-submitted-toast][open]")).toBeNull();
+  expect(el.shadowRoot!.querySelector("wt-toast[open]")).toBeNull();
 });
 
 it.each([true, false])("Remove past a limit, approved: %s", async (allowed) => {
@@ -347,5 +347,5 @@ it.each([true, false])("Remove past a limit, approved: %s", async (allowed) => {
     return;
   }
   expect(footRows(order.shadowRoot!)).toHaveLength(1);
-  expect(el.shadowRoot!.querySelector("wt-toast[data-submitted-toast][open]")).toBeNull();
+  expect(el.shadowRoot!.querySelector("wt-toast[open]")).toBeNull();
 });

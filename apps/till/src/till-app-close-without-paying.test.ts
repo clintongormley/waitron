@@ -289,7 +289,7 @@ it("asks approval for a cancel as Cancel Bill 1., and closes without a confirmat
     shown: "shown-cancel",
   });
   expect(screen(el)).toBeNull();
-  expect(el.shadowRoot!.querySelector("wt-toast[data-submitted-toast][open]")).toBeNull();
+  expect(el.shadowRoot!.querySelector("wt-toast[open]")).toBeNull();
 });
 
 it("closes without a confirmation in Spanish", async () => {
@@ -299,7 +299,7 @@ it("closes without a confirmation in Spanish", async () => {
   );
   await press(el);
   expect(screen(el)).toBeNull();
-  expect(el.shadowRoot!.querySelector("wt-toast[data-submitted-toast][open]")).toBeNull();
+  expect(el.shadowRoot!.querySelector("wt-toast[open]")).toBeNull();
 });
 
 it("names the refused approver on Close without paying", async () => {
@@ -880,7 +880,7 @@ describe("a bill cancelled while it holds money", () => {
       await flush(el, 5);
       expect(refundsSent(api)).toHaveLength(1);
       const message = "Refunded: €8.00. Hand it over in cash.";
-      expect(el.shadowRoot!.querySelector("wt-toast[data-submitted-toast][open]")).toBeNull();
+      expect(el.shadowRoot!.querySelector("wt-toast[open]")).toBeNull();
       if (count === 0) {
         await expect.poll(() => tableOrder(el).orderId).toBe("wo-5");
         expect(text(tableOrder(el).shadowRoot!.querySelector("[data-bill-gone]"))).toBe(
@@ -1189,7 +1189,7 @@ describe("a bill cancelled while it holds money", () => {
     await giveBack(el);
     await flush(el, 5);
     expect(refundsSent(api)).toHaveLength(1);
-    expect(el.shadowRoot!.querySelector("wt-toast[data-submitted-toast][open]")).toBeNull();
+    expect(el.shadowRoot!.querySelector("wt-toast[open]")).toBeNull();
     expect(inDialog(el, "[data-pay-payments]")).not.toBeNull();
     expect(inDialog(el, "[data-pay-refunded]")).toBeNull();
   });
@@ -1444,7 +1444,7 @@ describe("a bill cancelled while it holds money", () => {
       await expect.poll(() => tableOrder(el).orderId).toBe("wo-5");
       await expect.poll(() => tableOrder(el).draftStore).not.toBeNull();
       expect(draftTakes(el)).toEqual({ editsLocked: false, dishes: 1 });
-      expect(el.shadowRoot!.querySelector("wt-toast[data-submitted-toast][open]")).toBeNull();
+      expect(el.shadowRoot!.querySelector("wt-toast[open]")).toBeNull();
       expect(text(tableOrder(el).shadowRoot!.querySelector("[data-bill-gone]"))).toBe(
         "Bill 1 is no longer at this table. Now showing Bill 2.",
       );
@@ -1639,7 +1639,7 @@ describe("a bill cancelled while it holds money", () => {
 
     expect(sentBodies(api)).toMatchObject([{ ending: "cancel" }]);
     expect(screen(el)).toBeNull();
-    expect(el.shadowRoot!.querySelector("wt-toast[data-submitted-toast][open]")).toBeNull();
+    expect(el.shadowRoot!.querySelector("wt-toast[open]")).toBeNull();
     expect(refundDialog(el)).toBeNull();
     expect(dialog(el)).toBeNull();
   });

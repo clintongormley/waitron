@@ -1370,7 +1370,7 @@ describe("picking a Counter zone while the basket has lines or an order is in fl
     await vi.waitFor(() => expect(counter(el)).toBeNull());
     expect(el.shadowRoot!.querySelector("till-floor-screen")).not.toBeNull();
     await vi.waitFor(() => expect(location.pathname).toBe("/app/tabs/floor"));
-    expect(el.shadowRoot!.querySelector("wt-toast[data-submitted-toast][open]")).toBeNull();
+    expect(el.shadowRoot!.querySelector("wt-toast[open]")).toBeNull();
     const floorIndex = navigationGuardFor(window)!.position.index;
     const push = vi.spyOn(history, "pushState");
 
@@ -5032,9 +5032,7 @@ describe("a handheld's zones", () => {
         const band = order.querySelector("till-table-warning-band")!;
         await band.updateComplete;
         expect(band.shadowRoot!.textContent).toContain("Collect from Bar");
-        expect(
-          order.querySelector("till-table-status[open], [data-order-dock] wt-toast[open]"),
-        ).toBeNull();
+        expect(order.querySelector("wt-toast[open]")).toBeNull();
 
         await tapFloor(el);
         await onReadyFloor(el);

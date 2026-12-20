@@ -2879,10 +2879,6 @@ describe("till-app: Finish table confirms paid unserved dishes", () => {
       { ...dish("line-1", "wo-4"), billRevision: 2 },
       { ...dish("line-2", "wo-4"), billRevision: 2 },
     ];
-    const toast = (el: TillApp) =>
-      el.shadowRoot!.querySelector<HTMLElement & { open: boolean; message: string }>(
-        "wt-toast[data-submitted-toast]",
-      );
     async function mountCollect(overrides: Record<string, unknown> = {}) {
       return mountFinish({
         finishTable: vi.fn().mockRejectedValueOnce(refusal(rows)).mockResolvedValue({
@@ -2923,7 +2919,7 @@ describe("till-app: Finish table confirms paid unserved dishes", () => {
       expect(finishDialog(el)).toBeNull();
       expect(tableOrder(el)).toBeNull();
       expect(api.getTablesState).toHaveBeenCalledTimes(reads + 1);
-      expect(el.shadowRoot!.querySelector("wt-toast[data-submitted-toast][open]")).toBeNull();
+      expect(el.shadowRoot!.querySelector("wt-toast[open]")).toBeNull();
     });
 
     it("re-reads the waiting orders", async () => {
@@ -2970,7 +2966,7 @@ describe("till-app: Finish table confirms paid unserved dishes", () => {
       pending.answer.settle({ state: "closed" });
       await flush(el, 10);
 
-      expect(toast(el)?.open ?? false).toBe(false);
+      expect(el.shadowRoot!.querySelector("wt-toast[open]")).toBeNull();
       expect(api.listCounterWaiting).toHaveBeenCalledTimes(waitingReads);
     });
 
@@ -3009,7 +3005,7 @@ describe("till-app: Finish table confirms paid unserved dishes", () => {
       expect(tableOrder(el)).not.toBeNull();
       expect(finishDialog(el)!.dishes).toEqual([changed]);
       expect(finishDialog(el)!.collectPending).toBe(false);
-      expect(toast(el)?.open ?? false).toBe(false);
+      expect(el.shadowRoot!.querySelector("wt-toast[open]")).toBeNull();
       await collect(el);
       expect(finish).toHaveBeenCalledTimes(3);
       expect(finish.mock.calls[2]![3]).toEqual({

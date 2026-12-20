@@ -3646,9 +3646,7 @@ describe("till-table-order-screen", () => {
       const p1 = { ...anaParty, id: "p1", tableIds: ["t4"] };
       const tables = [tableState({ id: "t4", state: "open-tab", condition: "held", party: p1 })];
       const { el } = await mount({ tables, party: p1 });
-      expect(
-        el.shadowRoot!.querySelector("till-table-status[open], [data-order-dock] wt-toast[open]"),
-      ).toBeNull();
+      expect(el.shadowRoot!.querySelector("wt-toast[open]")).toBeNull();
       expect(el.shadowRoot!.querySelector("[data-order-top-bar] [slot=title]")).not.toBeNull();
     });
 

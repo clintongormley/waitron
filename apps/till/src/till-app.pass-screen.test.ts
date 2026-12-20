@@ -694,8 +694,7 @@ describe("A773 pass screen: app", () => {
         }
       } else await done.click();
       await vi.waitFor(() => expect(lock.isConnected).toBe(false));
-      if (changePin)
-        expect(el.shadowRoot!.querySelector("wt-toast[data-submitted-toast][open]")).toBeNull();
+      if (changePin) expect(el.shadowRoot!.querySelector("wt-toast[open]")).toBeNull();
       expect(heading()).toBe(original);
     },
   );

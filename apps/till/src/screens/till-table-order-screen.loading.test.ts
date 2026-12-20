@@ -73,7 +73,7 @@ describe("till-table-order-screen while loading", () => {
     expect(shown(el, "[data-party-menu]")).toBeNull();
     expect(shown(el, "[data-table-menu]")).toBeNull();
     expect(shown(el, "till-order-kitchen-note")).toBeNull();
-    expect(shown(el, "till-table-status")).toBeNull();
+    expect(shown(el, "wt-toast[open]")).toBeNull();
     expect(shown(el, "[data-print-problem]")).toBeNull();
   });
 

@@ -2980,10 +2980,6 @@ describe("the counter's held orders: moving one to a table, and paying a moved b
     party: luisParty,
   };
   const heldList = (el: TillApp) => parkedList(el)!;
-  const toast = (el: TillApp) =>
-    el.shadowRoot!.querySelector<HTMLElement & { open: boolean; message: string }>(
-      "wt-toast[data-submitted-toast]",
-    )!;
   const alert = (el: TillApp) => alertShown(el) as HTMLElement | null;
 
   async function counterWith(overrides: Record<string, unknown> = {}) {
@@ -3077,7 +3073,7 @@ describe("the counter's held orders: moving one to a table, and paying a moved b
     answer({ partyId: "v-new", billId: "wo-12" });
     await flush(el);
     expect(currentApi.listWorkingOrders).toHaveBeenCalledTimes(reads);
-    expect(toast(el)?.open ?? false).toBe(false);
+    expect(el.shadowRoot!.querySelector("wt-toast[open]")).toBeNull();
   });
 
   it.each(["read", "reply"])(
@@ -3117,7 +3113,7 @@ describe("the counter's held orders: moving one to a table, and paying a moved b
       await flush(el);
       expect(currentApi.moveBill).toHaveBeenCalledTimes(phase === "read" ? 0 : 1);
       expect(currentApi.listWorkingOrders).toHaveBeenCalledTimes(reads);
-      expect(toast(el)?.open ?? false).toBe(false);
+      expect(el.shadowRoot!.querySelector("wt-toast[open]")).toBeNull();
     },
   );
 
@@ -3498,7 +3494,7 @@ describe("the counter's held orders: moving one to a table, and paying a moved b
       { signal: expect.any(AbortSignal) },
     );
     expect(counter(el)).not.toBeNull();
-    expect(el.shadowRoot!.querySelector("wt-toast[data-submitted-toast][open]")).toBeNull();
+    expect(el.shadowRoot!.querySelector("wt-toast[open]")).toBeNull();
     expect(currentApi.listWorkingOrders).toHaveBeenCalledTimes(heldReads + 1);
     expect(alert(el)).toBeNull();
   });
@@ -3532,7 +3528,7 @@ describe("the counter's held orders: moving one to a table, and paying a moved b
       { submissionId: expect.any(String), allergy: { ticks: [] } },
       { signal: expect.any(AbortSignal) },
     );
-    expect(el.shadowRoot!.querySelector("wt-toast[data-submitted-toast][open]")).toBeNull();
+    expect(el.shadowRoot!.querySelector("wt-toast[open]")).toBeNull();
   });
 
   it("sends the party the waiter picked, though the floor read since seats another there", async () => {
@@ -3599,7 +3595,7 @@ describe("the counter's held orders: moving one to a table, and paying a moved b
     await answerCounterMoveIfAsked(el);
 
     expect(currentApi.moveBill).toHaveBeenCalledOnce();
-    expect(el.shadowRoot!.querySelector("wt-toast[data-submitted-toast][open]")).toBeNull();
+    expect(el.shadowRoot!.querySelector("wt-toast[open]")).toBeNull();
     expect(
       el
         .shadowRoot!.querySelector('[data-refresh-notice="held"] .refresh-message')!
@@ -3664,7 +3660,7 @@ describe("the counter's held orders: moving one to a table, and paying a moved b
       await answerCounterMoveIfAsked(el);
 
       expect(alert(el)!.textContent).toContain(codeMessage(code));
-      expect(toast(el)?.open ?? false).toBe(false);
+      expect(el.shadowRoot!.querySelector("wt-toast[open]")).toBeNull();
       expect(currentApi.listWorkingOrders).toHaveBeenCalledTimes(heldReads + 1);
     },
   );
@@ -3677,7 +3673,7 @@ describe("the counter's held orders: moving one to a table, and paying a moved b
     await answerCounterMoveIfAsked(el);
 
     expect(currentApi.moveBill).toHaveBeenCalledOnce();
-    expect(el.shadowRoot!.querySelector("wt-toast[data-submitted-toast][open]")).toBeNull();
+    expect(el.shadowRoot!.querySelector("wt-toast[open]")).toBeNull();
     expect(ticket(el)).toBeNull();
     expect(currentApi.printReceipt).not.toHaveBeenCalled();
   });
@@ -3796,7 +3792,7 @@ describe("the counter's held orders: moving one to a table, and paying a moved b
         expect(moveBill).toHaveBeenCalledTimes(2);
         expect(moveBill.mock.calls[1]!.slice(0, 4)).toEqual(moveBill.mock.calls[0]!.slice(0, 4));
         expect(currentApi.printReceipt).not.toHaveBeenCalled();
-        expect(toast(el)?.open ?? false).toBe(false);
+        expect(el.shadowRoot!.querySelector("wt-toast[open]")).toBeNull();
         expect(counter(el)!.store.lines).toHaveLength(1);
       });
 
@@ -3806,7 +3802,7 @@ describe("the counter's held orders: moving one to a table, and paying a moved b
 
         expect(moveBill).toHaveBeenCalledTimes(SUBMIT_RETRIES + 1);
         expect(currentApi.printReceipt).not.toHaveBeenCalled();
-        expect(toast(el)?.open ?? false).toBe(false);
+        expect(el.shadowRoot!.querySelector("wt-toast[open]")).toBeNull();
         expect(alert(el)).toBeNull();
         expect(allergyDialog(el)).toBeNull();
       });
@@ -3831,7 +3827,7 @@ describe("the counter's held orders: moving one to a table, and paying a moved b
       const el = await lateAnswer(ringUp);
 
       expect(currentApi.printReceipt).not.toHaveBeenCalled();
-      expect(toast(el)?.open ?? false).toBe(false);
+      expect(el.shadowRoot!.querySelector("wt-toast[open]")).toBeNull();
       expect(counter(el)!.store.lines).toHaveLength(1);
     });
 
@@ -3847,7 +3843,7 @@ describe("the counter's held orders: moving one to a table, and paying a moved b
       const el = await lateAnswer(moveOn);
 
       expect(currentApi.printReceipt).not.toHaveBeenCalled();
-      expect(toast(el)?.open ?? false).toBe(false);
+      expect(el.shadowRoot!.querySelector("wt-toast[open]")).toBeNull();
     });
   });
 
@@ -3910,7 +3906,7 @@ describe("the counter's held orders: moving one to a table, and paying a moved b
       await flush(el);
       await answerCounterMoveIfAsked(el);
 
-      expect(toast(el)?.open ?? false).toBe(false);
+      expect(el.shadowRoot!.querySelector("wt-toast[open]")).toBeNull();
       const locale = currentLocale();
       try {
         for (const each of ["es-ES", "en"]) {
@@ -3949,7 +3945,7 @@ describe("the counter's held orders: moving one to a table, and paying a moved b
     await answerCounterMoveIfAsked(el);
 
     expect(alert(el)!.textContent).toContain(spanishTableNotOnTodaysPlan);
-    expect(toast(el)?.open ?? false).toBe(false);
+    expect(el.shadowRoot!.querySelector("wt-toast[open]")).toBeNull();
     expect(currentApi.listWorkingOrders).toHaveBeenCalledTimes(heldReads + 1);
   });
 
@@ -3969,7 +3965,7 @@ describe("the counter's held orders: moving one to a table, and paying a moved b
 
     expect(currentApi.listWorkingOrders).toHaveBeenCalledTimes(heldReads + 1);
     expect(alert(el)!.textContent).toContain(codeMessage("table.needs_clearing"));
-    expect(toast(el)?.open ?? false).toBe(false);
+    expect(el.shadowRoot!.querySelector("wt-toast[open]")).toBeNull();
     expect(
       el
         .shadowRoot!.querySelector('[data-refresh-notice="held"] .refresh-message')

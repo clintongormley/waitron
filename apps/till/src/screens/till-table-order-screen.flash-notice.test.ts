@@ -44,9 +44,7 @@ async function phoneWithBillRequest(held = false) {
   await showView(el, "order", { scripted: true, ifShown: true });
   const panel = el.shadowRoot!.querySelector<TillSentOrders>("till-sent-orders")!;
   await panel.updateComplete;
-  expect(
-    el.shadowRoot!.querySelector("till-table-status[open], [data-order-dock] wt-toast[open]"),
-  ).toBeNull();
+  expect(el.shadowRoot!.querySelector("wt-toast[open]")).toBeNull();
   const serves: CustomEvent[] = [];
   el.addEventListener("serve-lines", (event) => serves.push(event as CustomEvent));
   return { el, panel, serves };

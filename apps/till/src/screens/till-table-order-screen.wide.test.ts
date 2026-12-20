@@ -173,9 +173,7 @@ async function expectDishSheetInOrder(el: TillTableOrderScreen, row: Element): P
 }
 
 function expectQuietDock(el: TillTableOrderScreen) {
-  expect(
-    el.shadowRoot!.querySelector("till-table-status[open], [data-order-dock] wt-toast[open]"),
-  ).toBeNull();
+  expect(el.shadowRoot!.querySelector("wt-toast[open]")).toBeNull();
 }
 
 const party: TableParty = { ...footerParty, guestCount: 2 };

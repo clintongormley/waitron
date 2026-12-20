@@ -337,7 +337,7 @@ describe("dt-e 1: a cancel that would leave the bill below what has been paid of
     );
     expect(removals(el)).toEqual([]);
     expect(problem(el)).toBeUndefined();
-    expect(el.shadowRoot!.querySelector("wt-toast[data-submitted-toast][open]")).toBeNull();
+    expect(el.shadowRoot!.querySelector("wt-toast[open]")).toBeNull();
 
     await cancelWindow(el)!.updateComplete;
     emit(cancelWindow(el)!, "cancel-item-choice", {
@@ -407,7 +407,7 @@ describe("dt-e 1: a cancel that would leave the bill below what has been paid of
     await cancelWindow(el)!.updateComplete;
 
     expect(stub.removeDiscount).toHaveBeenCalledTimes(2);
-    expect(el.shadowRoot!.querySelector("wt-toast[data-submitted-toast][open]")).toBeNull();
+    expect(el.shadowRoot!.querySelector("wt-toast[open]")).toBeNull();
     expect(formError(el), "the earlier refusal is gone").toBe("");
   });
 

@@ -481,7 +481,7 @@ describe("answering the sheet", () => {
       expect.objectContaining({ signal: expect.any(AbortSignal) }),
     );
     expect(sheet(el)).toBeNull();
-    expect(el.shadowRoot!.querySelector("wt-toast[data-submitted-toast][open]")).toBeNull();
+    expect(el.shadowRoot!.querySelector("wt-toast[open]")).toBeNull();
 
     await payCash(el);
     expect(api.takeBillPayment).toHaveBeenCalledOnce();

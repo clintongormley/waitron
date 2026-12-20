@@ -723,7 +723,7 @@ it.each(["house", "Back"])(
         lines: [expect.objectContaining({ quantity: "2" })],
       }),
     );
-    expect(el.shadowRoot!.querySelector("wt-toast[data-submitted-toast][open]")).toBeNull();
+    expect(el.shadowRoot!.querySelector("wt-toast[open]")).toBeNull();
     expect(parkOrder.mock.calls[0]![0].label).toBeUndefined();
     expect(placeOrder).not.toHaveBeenCalled();
     expect(payment).not.toHaveBeenCalled();

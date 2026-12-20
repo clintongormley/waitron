@@ -905,10 +905,7 @@ describe("till-app: sending the draft", () => {
     ).toEqual([["offer-beer"], ["offer-steak"]]);
     expect(server.drafts).toEqual([]);
     expect(tableOrder(el)).toBeNull();
-    expect(
-      el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-toast"]>("[data-submitted-toast]")
-        ?.open ?? false,
-    ).toBe(false);
+    expect(el.shadowRoot!.querySelector("wt-toast[open]")).toBeNull();
   });
 
   it("keeps the unsent lines in the draft, on the server too, after Fire selected now", async () => {
@@ -1718,11 +1715,7 @@ describe("till-app: a Send the session outlives", () => {
     await flush(el, 6);
 
     expect(floor(el)).toBeNull();
-    expect(
-      el.shadowRoot!.querySelector<HTMLElement & { message: string }>(
-        "wt-toast[data-submitted-toast]",
-      )?.message ?? "",
-    ).toBe("");
+    expect(el.shadowRoot!.querySelector("wt-toast[open]")).toBeNull();
   });
 });
 

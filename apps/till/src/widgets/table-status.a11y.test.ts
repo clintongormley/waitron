@@ -67,7 +67,7 @@ const forFill = {
 
 const BAND_FILLS = Object.keys(forFill) as (keyof typeof forFill)[];
 
-describe.each(["light", "dark"] as const)("till-table-status a11y (%s theme)", (theme) => {
+describe.each(["light", "dark"] as const)("till-table-warning-band a11y (%s theme)", (theme) => {
   it.each(BAND_FILLS)("has no violations for the %s band", async (fill) => {
     const { el, host } = await mountWidget<TillTableWarningBand>(
       "till-table-warning-band",
