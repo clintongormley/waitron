@@ -2076,11 +2076,11 @@ it("describes only the selected table by its keys, in English unless the copy sa
   });
   await expect.element(button(el, "t1")).toHaveAccessibleDescription(KEYS_EN);
   expect(button(el, "t2").hasAttribute("aria-describedby")).toBe(false);
-  el.copy = { keys: "Las flechas la mueven. Mayús y las flechas cambian su tamaño." };
+  el.copy = { keys: "Use arrows to move and Shift with arrows to resize." };
   await el.updateComplete;
   await expect
     .element(button(el, "t1"))
-    .toHaveAccessibleDescription("Las flechas la mueven. Mayús y las flechas cambian su tamaño.");
+    .toHaveAccessibleDescription("Use arrows to move and Shift with arrows to resize.");
 });
 
 it("describes a selected refused table by its reason and its keys", async () => {

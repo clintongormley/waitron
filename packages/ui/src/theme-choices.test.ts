@@ -9,7 +9,12 @@ import "./components/wt-language-chooser.js";
 import { applyTokens } from "./tokens/index.js";
 import type { ThemeChoice } from "./theme-choice.js";
 
-const labels = { theme: "Tema", light: "Claro", dark: "Oscuro", device: "Según el dispositivo" };
+const labels = {
+  theme: "Theme",
+  light: "Light",
+  dark: "Dark",
+  device: "Use device settings",
+};
 
 const hosts: HTMLElement[] = [];
 afterEach(() => {
@@ -29,7 +34,7 @@ function mountChoices(
   applyTokens(host);
   const root = host.attachShadow({ mode: "open" });
   adoptStyles(root, [choiceGroupStyles]);
-  const options = { active, labels, onPick, shortDeviceLabel: "Dispositivo", reselect, layout };
+  const options = { active, labels, onPick, shortDeviceLabel: "Device", reselect, layout };
   render(html`${themeChoices(options)}`, root);
   const bar = root.querySelector<WtSegmentedControl>("wt-segmented-control")!;
   const radios = () => [...bar.shadowRoot!.querySelectorAll<HTMLButtonElement>('[role="radio"]')];
@@ -46,11 +51,11 @@ it("draws an icon for each theme button", async () => {
 it("is a radio group named Theme with a text-only radio for each choice", async () => {
   const { root, bar, radios } = mountChoices("device");
   await bar.updateComplete;
-  const group = page.elementLocator(root.host).getByRole("radiogroup", { name: "Tema" });
+  const group = page.elementLocator(root.host).getByRole("radiogroup", { name: "Theme" });
   await expect.element(group).toBeVisible();
-  for (const name of ["Claro", "Oscuro", "Según el dispositivo"])
+  for (const name of ["Light", "Dark", "Use device settings"])
     await expect.element(group.getByRole("radio", { name, exact: true })).toBeVisible();
-  expect(radios().map((b) => b.textContent!.trim())).toEqual(["Claro", "Oscuro", "Dispositivo"]);
+  expect(radios().map((b) => b.textContent!.trim())).toEqual(["Light", "Dark", "Device"]);
   expect(bar.shadowRoot!.querySelector("wt-icon")).toBeNull();
   expect(root.querySelector("[aria-pressed]")).toBeNull();
 });
@@ -109,7 +114,7 @@ it("with reselect, hands the checked choice to onPick once on a click, on Enter 
 it("in group layout, names the bar muted and small and ends it where the language chooser's group ends its own, with no line under it", async () => {
   const { root, bar } = mountChoices("device");
   const language = document.createElement("wt-language-chooser") as WtLanguageChooser;
-  Object.assign(language, { layout: "group", label: "Idioma", active: "es-ES" });
+  Object.assign(language, { layout: "group", label: "Language", active: "es-ES" });
   root.append(language);
   await bar.updateComplete;
   await vi.waitFor(() =>
@@ -142,7 +147,7 @@ it("in group layout, names the bar muted and small and ends it where the languag
     getComputedStyle(tokens).fontSize,
     getComputedStyle(tokens).color,
   ]);
-  expect(row.textContent!.trim()).toBe("Tema");
+  expect(row.textContent!.trim()).toBe("Theme");
   expect(getComputedStyle(row).borderBlockEndWidth).toBe("0px");
 });
 
@@ -188,7 +193,7 @@ it("in segmented layout, is a menu row labelled Theme with its line under it", a
   const { root, bar } = mountChoices("device", undefined, undefined, "segmented");
   await bar.updateComplete;
   const row = root.querySelector("wt-menu-row[data-test=theme-row]")!;
-  expect(row.getAttribute("label")).toBe("Tema");
+  expect(row.getAttribute("label")).toBe("Theme");
   expect(row.hasAttribute("divider")).toBe(true);
   expect(bar.parentElement).toBe(row);
 });

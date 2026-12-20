@@ -329,8 +329,8 @@ describe("wt-venue-logo", () => {
     const plain = await logo(`light="${LIGHT}"`);
     expect(plain.alt).toBe("");
     expect(img(plain)!.getAttribute("alt")).toBe("");
-    const named = await logo(`light="${LIGHT}" alt="Bar Lucía"`);
-    expect(img(named)!.getAttribute("alt")).toBe("Bar Lucía");
+    const named = await logo(`light="${LIGHT}" alt="Lucy’s Bar"`);
+    expect(img(named)!.getAttribute("alt")).toBe("Lucy’s Bar");
     expect(img(named)!.getAttribute("part")).toBe("image");
     expect(box(named).getAttribute("part")).toBe("box");
   });

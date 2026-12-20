@@ -76,12 +76,17 @@ describe("wt-theme-chooser", () => {
       .element(page.elementLocator(innerTriggerOf(el)))
       .toHaveAccessibleName("Theme: Dark");
 
-    el.labels = { theme: "Tema", light: "Claro", dark: "Oscuro", device: "Según el dispositivo" };
+    el.labels = {
+      theme: "Appearance",
+      light: "Light mode",
+      dark: "Dark mode",
+      device: "Use device settings",
+    };
     await el.updateComplete;
     await triggerOf(el).updateComplete;
     await expect
       .element(page.elementLocator(innerTriggerOf(el)))
-      .toHaveAccessibleName("Tema: Oscuro");
+      .toHaveAccessibleName("Appearance: Dark mode");
   });
 
   it("draws Follow device for no choice or a choice it does not know", async () => {

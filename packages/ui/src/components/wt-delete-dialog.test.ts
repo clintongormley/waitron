@@ -646,7 +646,7 @@ test("new copy while open leaves focus where the keyboard put it", async () => {
   await expect.poll(deepActiveElement).toBe(inner(el, "cancel"));
   await userEvent.keyboard("{Tab}");
   await expect.poll(deepActiveElement).toBe(inner(el, "confirm"));
-  el.copy = { ...copy, heading: "¿Eliminar la impresora?" };
+  el.copy = { ...copy, heading: "Delete this printer?" };
   await settle(el);
   await new Promise((resolve) => setTimeout(resolve, 50));
   expect(deepActiveElement()).toBe(inner(el, "confirm"));

@@ -9,10 +9,10 @@ describe("resolveMenuText", () => {
   it.each([
     [
       "requested Spanish",
-      { en: "House burger", es: "Hamburguesa de la casa" },
+      { en: "House burger", es: "House burger ES" },
       "es",
       {
-        text: "Hamburguesa de la casa",
+        text: "House burger ES",
         origin: "requested",
         language: "es",
         missingRequested: false,
@@ -56,13 +56,13 @@ describe("resolveMenuText", () => {
     ],
     [
       "regional request",
-      { es: "Hamburguesa" },
+      { es: "Burger ES" },
       "es-MX",
-      { text: "Hamburguesa", origin: "requested", language: "es", missingRequested: false },
+      { text: "Burger ES", origin: "requested", language: "es", missingRequested: false },
     ],
     [
       "only other regions' translations",
-      { "es-ES": "Hamburguesa de España", "es-MX": "Hamburguesa de México" },
+      { "es-ES": "Burger Spain", "es-MX": "Burger Mexico" },
       "es-AR",
       { text: staff, origin: "staff", language: null, missingRequested: true },
     ],
@@ -86,10 +86,10 @@ describe("resolveMenuText", () => {
     ],
     [
       "requested exact regional key before base",
-      { es: "Hamburguesa", "es-MX": "Hamburguesa mexicana" },
+      { es: "Burger ES", "es-MX": "Burger MX" },
       "es-MX",
       {
-        text: "Hamburguesa mexicana",
+        text: "Burger MX",
         origin: "requested",
         language: "es-MX",
         missingRequested: false,
@@ -119,16 +119,14 @@ describe("resolveMenuText", () => {
   });
   it("uses staff names in Internal mode, but resolves descriptions and unit text in the configured default language", () => {
     expect(
-      resolveMenuText(
-        { en: "House burger", es: "Hamburguesa" },
-        staff,
-        { kind: "internal" },
-        config,
-      ),
+      resolveMenuText({ en: "House burger", es: "Burger ES" }, staff, { kind: "internal" }, config),
     ).toEqual({ text: staff, origin: "staff", language: null, missingRequested: false });
-    expect(
-      resolveMenuText({ en: "Warm", es: "Caliente" }, null, { kind: "internal" }, config),
-    ).toEqual({ text: "Warm", origin: "requested", language: "en", missingRequested: false });
+    expect(resolveMenuText({ en: "Warm", es: "Hot" }, null, { kind: "internal" }, config)).toEqual({
+      text: "Warm",
+      origin: "requested",
+      language: "en",
+      missingRequested: false,
+    });
     expect(resolveMenuText({ en: "kg", es: "kilo" }, null, { kind: "internal" }, config)).toEqual({
       text: "kg",
       origin: "requested",

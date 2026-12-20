@@ -664,6 +664,8 @@ also qualifies the historical operation-description references in this section.
   Native server floor-annotation and kitchen/floor read-model suites use English location,
   operation, station, table and contact samples; their Spanish locale keys remain.
   Other helpers and screen expectations remain.
+  For media, shared, staffing, UI and UI core, keep the language and accent cases listed in
+  `KEEPS_NON_ENGLISH`. The UI combobox has its own cleanup.
   Continue package by package from `scripts/english-only-still-to-clean.ts`; keep accent-sensitive
   combobox searches and filename samples, deliberate multilingual metadata and printing’s accented
   glyph cases. Preserve text lengths when translating remaining printing samples. Low priority.

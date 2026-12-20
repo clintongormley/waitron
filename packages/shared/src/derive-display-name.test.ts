@@ -40,29 +40,29 @@ describe("deriveDisplayName", () => {
   });
 
   it("takes the first given name and the first surname from multi-word fields", () => {
-    expect(deriveDisplayName("", "", "", "María José", "García López")).toBe("María García");
+    expect(deriveDisplayName("", "", "", "Mary Jane", "Green Lewis")).toBe("Mary Green");
   });
 
   it("takes the first word of the one field that is filled in", () => {
-    expect(deriveDisplayName("", "", "", "  María   José ", "")).toBe("María");
-    expect(deriveDisplayName("", "", "", "", "  García   López ")).toBe("García");
+    expect(deriveDisplayName("", "", "", "  Mary   Jane ", "")).toBe("Mary");
+    expect(deriveDisplayName("", "", "", "", "  Green   Lewis ")).toBe("Green");
   });
 
   it("regenerates a name the first-word rule generated from multi-word previous values", () => {
     expect(
-      deriveDisplayName("María García", "María José", "García López", "Ana Belén", "Ruiz Soler"),
-    ).toBe("Ana Ruiz");
+      deriveDisplayName("Mary Green", "Mary Jane", "Green Lewis", "Anne Beth", "Reed Smith"),
+    ).toBe("Anne Reed");
   });
 
   it("keeps a customised name that spells out the whole of both fields", () => {
     expect(
       deriveDisplayName(
-        "María José García López",
-        "María José",
-        "García López",
-        "Ana Belén",
-        "Ruiz Soler",
+        "Mary Jane Green Lewis",
+        "Mary Jane",
+        "Green Lewis",
+        "Anne Beth",
+        "Reed Smith",
       ),
-    ).toBe("María José García López");
+    ).toBe("Mary Jane Green Lewis");
   });
 });

@@ -32,7 +32,7 @@ const plated = (el: WtVenueLogo) =>
 
 describe.each(["light", "dark"] as const)("wt-venue-logo a11y (%s theme)", (theme) => {
   test("a named logo", async () => {
-    await logo(`light="${LIGHT}" dark="${DARK}" alt="Bar Lucía"`, theme);
+    await logo(`light="${LIGHT}" dark="${DARK}" alt="Lucy’s Bar"`, theme);
     await expectNoA11yViolations(host);
   });
 
@@ -42,7 +42,7 @@ describe.each(["light", "dark"] as const)("wt-venue-logo a11y (%s theme)", (them
   });
 
   test("a logo with one image, on its plate on a dark screen", async () => {
-    const el = await logo(`light="${LIGHT}" alt="Bar Lucía"`, theme);
+    const el = await logo(`light="${LIGHT}" alt="Lucy’s Bar"`, theme);
     await vi.waitFor(() =>
       expect(
         el
@@ -56,8 +56,8 @@ describe.each(["light", "dark"] as const)("wt-venue-logo a11y (%s theme)", (them
   });
 
   test("a failed logo showing a text fallback", async () => {
-    const el = await logo(`light="/no-such.png" alt="Bar Lucía"`, theme);
-    el.innerHTML = `<span slot="fallback">Bar Lucía</span>`;
+    const el = await logo(`light="/no-such.png" alt="Lucy’s Bar"`, theme);
+    el.innerHTML = `<span slot="fallback">Lucy’s Bar</span>`;
     await vi.waitFor(() => expect(el.failed).toBe(true));
     await el.updateComplete;
     await expectNoA11yViolations(host);

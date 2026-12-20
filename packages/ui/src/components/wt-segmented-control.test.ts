@@ -388,7 +388,7 @@ function lineCount(button: HTMLButtonElement): number {
 }
 
 test("fills the available width with equal segments when requested", async () => {
-  const el = await setupNarrow(320, ["Accesos directos", "Carta completa"]);
+  const el = await setupNarrow(320, ["Menu shortcuts", "Full menu"]);
   el.setAttribute("equal-width", "");
   await el.updateComplete;
   const widths = buttons(el).map((button) => button.getBoundingClientRect().width);
@@ -588,13 +588,13 @@ test("widening the space back brings whole words back, and each state then holds
 });
 
 test("new labels are measured again", async () => {
-  const el = await setupNarrow(220, ["Sí", "No", "Quizá"]);
+  const el = await setupNarrow(220, ["Yes", "No", "Maybe"]);
   expect(givenWay(el)).toBe(false);
   el.options = PASS_ES.map((label, index) => ({ value: String(index), label }));
   await el.updateComplete;
   expect(givenWay(el)).toBe(true);
   expectInsideControl(el);
-  el.options = ["Sí", "No", "Quizá"].map((label, index) => ({ value: String(index), label }));
+  el.options = ["Yes", "No", "Maybe"].map((label, index) => ({ value: String(index), label }));
   await el.updateComplete;
   expect(givenWay(el)).toBe(false);
 });
@@ -610,7 +610,7 @@ test("a larger text size is measured again", async () => {
 });
 
 test("a larger text size that leaves the control's height alone is measured again", async () => {
-  const el = await setupNarrow(400, ["Rectas", "Estándar", "Redondeadas"]);
+  const el = await setupNarrow(400, ["Straight", "Standard", "Rounded"]);
   el.label = "";
   await el.updateComplete;
   host.style.width = `${Math.ceil(group(el).getBoundingClientRect().width) + 2}px`;
@@ -646,7 +646,7 @@ test("whole words give way when a parent that sizes its column to its content na
   const el = await setup();
   host.style.display = "grid";
   host.style.width = "400px";
-  el.options = ["Rectas", "Estándar", "Redondeadas"].map((label, index) => ({
+  el.options = ["Straight", "Standard", "Rounded"].map((label, index) => ({
     value: String(index),
     label,
   }));
@@ -665,7 +665,7 @@ test("whole words give way when a parent that sizes its column to its content na
 });
 
 test("whole words that exactly fill the space stay whole, and one pixel less gives way", async () => {
-  const el = await setupNarrow(400, ["Rectas", "Estándar", "Redondeadas"]);
+  const el = await setupNarrow(400, ["Straight", "Standard", "Rounded"]);
   const exact = group(el).getBoundingClientRect().width;
   host.style.width = `${exact}px`;
   expect(await statesOverFrames(el)).toEqual([false, false, false, false, false]);

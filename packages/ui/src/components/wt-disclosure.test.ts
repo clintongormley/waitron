@@ -546,7 +546,7 @@ test("the chevron sits at the far end of the heading row at desktop and phone wi
 
 test("a long heading wraps before its chevron leaves a phone-width row", async () => {
   const el = await mount(
-    '<wt-disclosure heading="Catalán · Idioma predeterminado · Obligatorio" summary="Nada sin traducir"><p>body</p></wt-disclosure>',
+    '<wt-disclosure heading="Catalan · Default content language · Required" summary="Nothing untranslated"><p>body</p></wt-disclosure>',
   );
   host.style.width = "320px";
   const header = el.shadowRoot!.querySelector<HTMLElement>("button.header")!;
