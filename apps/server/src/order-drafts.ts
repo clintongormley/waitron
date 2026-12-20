@@ -1216,7 +1216,7 @@ export function draftPricingLine(line: DraftLine, position: number): GroupLine {
  * Screen every line before anything is written. A quantity is a positive decimal of at most three
  * places, so the row holds exactly what was sent.
  */
-function parseDraftLines(value: unknown): DraftLineInput[] {
+export function parseDraftLines(value: unknown): DraftLineInput[] {
   if (!Array.isArray(value)) throw invalid("lines");
   return value.map((entry: unknown, index): DraftLineInput => {
     const field = (name: string) => `lines.${index}.${name}`;

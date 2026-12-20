@@ -271,7 +271,7 @@ function extrasOf(dish: EditableParent): string {
  * and label's staff names in the live offer, so a change to a customer or kitchen name alone does
  * not refuse it.
  */
-async function requireDishSelection(
+export async function requireDishSelection(
   tx: Transaction,
   cfg: TradingContext,
   partyId: string,

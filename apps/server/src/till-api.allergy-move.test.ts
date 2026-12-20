@@ -29,6 +29,7 @@ import type { ExtraSelection, ProductAllergens } from "@waitron/shared";
 import {
   listDepartments,
   readPartyAllergy,
+  setAllergyLineTicks,
   setProfileServiceAccess,
   writePartyAllergy,
 } from "@waitron/venue-service";
@@ -38,6 +39,7 @@ import { type TillApiDeps } from "./till-api-deps.js";
 import { noteSessionPerson } from "./testing/tab-person.js";
 import { OPERATOR, inTx, seat, setupPartyVenue, type PartyVenue } from "./testing/party-venue.js";
 import { publishWorkingMenu } from "./testing/publish-menu.js";
+import { readDrafts } from "./order-drafts.js";
 import { parkOrder } from "./working-order-open.js";
 
 let v: PartyVenue;
@@ -703,6 +705,25 @@ it("takes the guest count and draft from the till when seating an unplaced order
     }),
   });
   expect(parked.status).toBe(200);
+  const guestId = await inTx(v, async (tx) => {
+    const owner = { orderId: id };
+    await writePartyAllergy(
+      tx,
+      owner,
+      {
+        answer: "allergies",
+        guests: [{ who: "Guest", allergens: { milk: {} } }],
+      },
+      OPERATOR,
+    );
+    const guest = (await readPartyAllergy(tx, owner)).guests[0]!;
+    const [dish] = await tx
+      .select()
+      .from(workingOrderLines)
+      .where(eq(workingOrderLines.workingOrderId, id));
+    await setAllergyLineTicks(tx, owner, [{ guestId: guest.id, workingLineId: dish!.id }]);
+    return guest.id;
+  });
   const reopened = await app.request(`/api/working-orders/${id}`, { headers });
   const held = (await reopened.json()) as { revision: number; unplaced?: boolean };
   expect(held.unplaced).toBe(true);
@@ -721,5 +742,11 @@ it("takes the guest count and draft from the till when seating an unplaced order
       },
     }),
   });
-  expect(await response.json()).toMatchObject({ billId: id, partyId: expect.any(String) });
+  const result = (await response.json()) as { partyId: string };
+  expect(result).toMatchObject({ billId: id, partyId: expect.any(String) });
+  const [draft] = await inTx(v, (tx) => readDrafts(tx, result.partyId));
+  const allergy = await inTx(v, (tx) => readPartyAllergy(tx, result.partyId));
+  expect(allergy.ticks).toEqual([
+    { guestId, draftLineId: draft!.lines[0]!.id, workingLineId: null },
+  ]);
 });

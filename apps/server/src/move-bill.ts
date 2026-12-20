@@ -13,7 +13,13 @@ import {
 } from "@waitron/db";
 import type { Transaction } from "@waitron/db";
 import type { AllergyMoveRead, AllergyPatch } from "@waitron/module";
-import { AppError, isUuid, partyDisplayName } from "@waitron/shared";
+import {
+  AppError,
+  isUuid,
+  partyDisplayName,
+  decimalToThousandths,
+  stringToThousandths,
+} from "@waitron/shared";
 import { guardPathParty } from "./bill-actions.js";
 import { refuseLeftUnpaid } from "./bill-reopen-state.js";
 import { enqueueMovedSlips } from "./kitchen-ticket-moves.js";
@@ -23,7 +29,13 @@ import { keepDraftPlaces } from "./draft-split-target.js";
 import { refuseTakenOff } from "./floor-today-table.js";
 import { hasInvoice } from "./sent-order-open.js";
 import { readEditableOrder, requireEditableOrder } from "./working-order-edit-state.js";
-import { moveBillDraftsToParty, saveDraft } from "./order-drafts.js";
+import { requireDishSelection } from "./line-recall.js";
+import {
+  moveBillDraftsToParty,
+  parseDraftLines,
+  saveDraft,
+  type DraftLineInput,
+} from "./order-drafts.js";
 import { seatMergeMembers } from "./floor-today-merges.js";
 import {
   readBillEditState,
@@ -400,7 +412,40 @@ async function moveBillOnce(
     if (fromDishSplit === undefined)
       await inheritKitchenNote(tx, cfg, noteScope, { partyId }, "copy");
     await moveAllergies(partyId);
+    const draftLines: DraftLineInput[] = [];
+    const assignments: { guestId: string; index: number }[] = [];
     if (placement) {
+      const { parents } = await readEditableOrder(tx, billId);
+      const { ticks } = await VENUE_SERVICE.readPartyAllergy(tx, partyId);
+      const guests = new Map(ticks.map((tick) => [tick.workingLineId, tick.guestId]));
+      const mismatch = () =>
+        new AppError("management.request_invalid", { field: "placement.lines" });
+      // One basket row can represent several portions, each assigned to a different guest.
+      let next = 0;
+      for (const input of parseDraftLines(placement.lines)) {
+        let remaining = stringToThousandths(input.quantity);
+        while (remaining > 0) {
+          const dish = parents[next++];
+          if (
+            !dish ||
+            dish.menuItemId !== input.menuItemId ||
+            (dish.parentProductId === null ? null : dish.productId) !== input.variantId ||
+            dish.setMenuId !== (input.setMenuId ?? null)
+          )
+            throw mismatch();
+          await requireDishSelection(tx, cfg, partyId, dish, input);
+          remaining -= decimalToThousandths(dish.quantity);
+          if (remaining < 0) throw mismatch();
+          const guestId = guests.get(dish.id);
+          if (guestId) assignments.push({ guestId, index: draftLines.length });
+          draftLines.push({
+            ...input,
+            quantity: dish.quantity,
+            noMerge: ticks.length > 0 || input.noMerge,
+          });
+        }
+      }
+      if (next !== parents.length || assignments.length !== ticks.length) throw mismatch();
       // Adopting the table zone fires unsent bill lines. Only the draft should hold these dishes.
       await tx.delete(workingOrderLines).where(eq(workingOrderLines.workingOrderId, billId));
     }
@@ -411,7 +456,7 @@ async function moveBillOnce(
     await VENUE_SERVICE.allocateBillNumber(tx, billId, partyId);
     await moveBillDraftsToParty(tx, billId, partyId, expectedEdit);
     if (placement) {
-      await saveDraft(
+      const saved = await saveDraft(
         tx,
         partyId,
         options.operatorId,
@@ -419,11 +464,20 @@ async function moveBillOnce(
           billId,
           draftId: null,
           revision: 0,
-          lines: placement.lines,
+          lines: draftLines,
           expectedEdit: await readBillEditState(tx, billId),
         },
         attendance?.recorder,
       );
+      if (assignments.length)
+        await VENUE_SERVICE.setAllergyLineTicks(
+          tx,
+          partyId,
+          assignments.map(({ guestId, index }) => ({
+            guestId,
+            draftLineId: saved.draft!.lines[index]!.id,
+          })),
+        );
     }
     ({ held } = await groupArrivingDishes(
       tx,

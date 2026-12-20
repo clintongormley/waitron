@@ -1067,6 +1067,32 @@ describe("move a counter order into a party", () => {
     expect(await partyAt(v, tableId)).toBeNull();
   });
 
+  it.each([
+    { menuItemId: () => v.item("Burger"), quantity: "1" },
+    { menuItemId: () => v.item("Tarta"), quantity: "7" },
+    { menuItemId: () => v.item("Tarta"), quantity: "1", note: "Warm" },
+  ])("rejects a draft that changes a parked dish %#", async ({ menuItemId, ...rest }) => {
+    const tableId = await v.table(randomUUID().slice(0, 8));
+    const id = randomUUID();
+    await parkOrder({ db: v.db }, v.cfg, {
+      id,
+      unplaced: true,
+      operatorId: OPERATOR,
+      zoneId: v.counter.zoneId,
+      lines: [{ menuItemId: v.counterItem("Tarta"), quantity: "1" }],
+    });
+    const before = await snapshot([], [id], [tableId]);
+    const placement = {
+      revision: (await billRow(v, id)).revision,
+      guestCount: null,
+      lines: [{ menuItemId: menuItemId(), ...rest }],
+    };
+    await expect(
+      move(id, { tableId }, { partyId: null, otherPartyId: null, placement }),
+    ).rejects.toMatchObject({ code: "management.request_invalid" });
+    expect(await snapshot([], [id], [tableId])).toEqual(before);
+  });
+
   it("seats an unplaced basket as an editable draft and keeps the part payment until Send", async () => {
     const tableId = await v.table("Table destination");
     const id = randomUUID();
@@ -1075,7 +1101,7 @@ describe("move a counter order into a party", () => {
       unplaced: true,
       operatorId: OPERATOR,
       zoneId: v.counter.zoneId,
-      lines: [{ menuItemId: v.counterItem("Tarta"), quantity: "1" }],
+      lines: [{ menuItemId: v.counterItem("Tarta"), quantity: "1", note: "Warm" }],
     });
     await cashContribution(v, id, "1.00");
     const payments = await paymentsOf(v, id);
