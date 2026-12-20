@@ -29,6 +29,7 @@ export interface PayingOrder {
   printed?: boolean;
   counterPayPanel?: boolean;
   startAtAmount?: true;
+  unpaidPark?: boolean;
   /** Find a bill can pay without loading the order into the basket. Use the found edit, label and invoice. */
   found?: {
     expectedEdit: BillEditExpected | null | undefined;

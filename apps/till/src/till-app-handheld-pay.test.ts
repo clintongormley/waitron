@@ -2458,6 +2458,35 @@ describe("a parked counter bill from Find a bill", () => {
     },
   );
 
+  it.each(devices)(
+    "on %s, the parked amount keypad returns the chosen amount to Pay",
+    async (_, device) => {
+      const el = await openRow(parked, device);
+      await expect.poll(() => dialog(el)?.balance?.outstanding).toBe("9.90");
+      await choosePayWay(el, "contribution");
+      expect(inDialog(el, "[data-amount-pay] till-numeric-pad")).not.toBeNull();
+      await type(el, "amount", "3.50");
+      await reviewAmount(el);
+      expect(text(inDialog(el, "[data-pay-scope]"))).toContain(money("3.50"));
+      expect(inDialog(el, '[name="amount"]')).toBeNull();
+      await choosePayWay(el, "contribution");
+      expect(inDialog(el, '[data-amount-pay] [name="amount"]')).toHaveProperty("value", "3.50");
+      await pressBack(el);
+      await expect.poll(() => inDialog(el, "[data-pay-way]")).not.toBeNull();
+      expect(api.takeBillPayment).not.toHaveBeenCalled();
+    },
+  );
+
+  it("Back from the parked amount keypad keeps Whole bill selected on a handheld", async () => {
+    const el = await openRow(parked, onPhone());
+    await expect.poll(() => dialog(el)?.balance?.outstanding).toBe("9.90");
+    await choosePayWay(el, "contribution");
+    emit(inDialog(el, "[data-amount-pay] wt-top-bar")!, "wt-back");
+    await expect
+      .poll(() => inDialog(el, 'input[name="way"]:checked'))
+      .toHaveProperty("value", "whole");
+  });
+
   it("keeps Defer payment in handheld Pay from Find a bill and returns there on Cancel", async () => {
     const el = await openRow(
       parked,

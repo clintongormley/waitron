@@ -130,7 +130,6 @@ export class TillBillPayDialog extends LitElement {
   @property({ attribute: false }) refusal: PayRefusal | null = null;
   @property({ attribute: false }) taken: PayTaken | null = null;
   @property({ attribute: false }) guestBill: GuestBillView | null = null;
-  /** What a guest's own share shows around it; null asks no guest on their share. */
   @property({ attribute: false }) guestFacts: GuestBillFacts | null = null;
   @property({ attribute: false }) refunded: RefundNotice | null = null;
   @property({ type: Boolean }) showsRefundAcknowledgment = false;
@@ -156,7 +155,6 @@ export class TillBillPayDialog extends LitElement {
   /** A part payer's own receipt, the bill's until they choose otherwise; null leaves it the bill's. */
   @property({ attribute: false }) ownInvoice: PayItemsInvoice | null = null;
   @property({ attribute: false }) simplifiedLimit: string | null = null;
-  /** The customer a printed bill's full invoice names; null for a receipt or a bill not printed. */
   @property({ attribute: false }) printedCustomer: string | null = null;
   @property({ attribute: false }) receiptLanguage: string | null = null;
   // Null sends a newly needed receipt choice to cash confirmation or holds a separate-machine payment.
@@ -166,7 +164,7 @@ export class TillBillPayDialog extends LitElement {
   @property({ attribute: false }) itemsBarred: StringKey | null = null;
   /** A Counter bill with no receipt; read with a `placed` balance. */
   @property({ type: Boolean }) sentWithoutReceipt = false;
-  /** Counter asks how many people still owe a share. A table opens Split equally. */
+  @property({ type: Boolean }) unpaidPark = false;
   @property({ type: Boolean }) counter = false;
   @property({ attribute: false }) credited: string | null = null;
   @property({ type: Boolean }) tipsEnabled = true;
@@ -367,6 +365,7 @@ export class TillBillPayDialog extends LitElement {
     guests: () => this.#guests,
     notices: (between, notice) => this.#notices(between, notice),
     openSplit: () => this.#openSplit(),
+    openParkedAmount: () => this.#openAmount(this.typedAmountValue),
     payFit: () => this.#payFit,
     quietMethod: (method) => this.#quietMethod(method),
     requestClose: () => this.#requestClose(),
@@ -905,7 +904,7 @@ export class TillBillPayDialog extends LitElement {
 
   get #opening(): boolean {
     return (
-      this.quiet &&
+      (this.quiet || (this.unpaidPark && this.amountStep === "amount")) &&
       !this.paymentsOnly &&
       overpaidOf(this.balance) === null &&
       !this.showsRefundAcknowledgment &&
@@ -1056,13 +1055,13 @@ export class TillBillPayDialog extends LitElement {
 
   #openAmount(value = ""): void {
     if (this.#widePending) this.#afterTaken = "editing";
-    this.#chooseWay("contribution");
+    if (!this.unpaidPark) this.#chooseWay("contribution");
     this.#feedback.attempted = false;
     this.typedAmountValue = value;
-    this.ownReceipt = false;
+    if (!this.unpaidPark || this.ownReceipt === null) this.ownReceipt = false;
     this.amountStep = "amount";
     this.quietTip = false;
-    this.payHistory?.enterPayChild("amount");
+    this.#separatePayHistory?.enterPayChild("amount");
     this.#entry?.commit((this.#entryBaseline = this.#draft()));
     this.#changedDraft();
     void this.#focusButton("wt-top-bar");
@@ -1287,7 +1286,7 @@ export class TillBillPayDialog extends LitElement {
     if (this.confirmationLocked && !(this.paymentsOnly && phase === "refund-acknowledgment"))
       return false;
     const history =
-      phase === "qr" || phase === "refund-acknowledgment" || phase === "paid"
+      phase === "qr" || phase === "refund-acknowledgment" || phase === "paid" || phase === "amount"
         ? this.#separatePayHistory
         : this.payHistory;
     const otherwise = () =>
@@ -1351,6 +1350,7 @@ export class TillBillPayDialog extends LitElement {
         return;
       }
       this.amountStep = null;
+      if (this.unpaidPark) return;
       if (this.#afterTaken === "editing") this.#afterTaken = null;
       this.chosenWay = "whole";
       this.typedAmountValue = this.cardTip = "";

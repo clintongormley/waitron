@@ -1826,8 +1826,9 @@ confirmes la reapertura de la cuenta antes de pasar al cobro. Si seleccionas sol
 en **Artículos**, la revisión avisa de que el cobro anula el ticket o la factura completa impresa.
 
 En **Cobrar**, elige **Una cantidad** e introduce lo que paga el comensal. Usa el mismo teclado si
-el lector del mostrador cobra menos de lo debido o si abres una cuenta de mesa impresa y pagada en
-parte desde **Buscar cuenta o ticket**. Comprueba **Quedará por pagar**. Si el comensal quiere un documento por separado y ves
+el lector del mostrador cobra menos de lo debido. En **Buscar cuenta o ticket**, también verás este
+teclado si vuelves a abrir una cuenta de mesa impresa y pagada en parte o si pasas directamente a
+**Cobrar** en un pedido aparcado de mostrador sin pagar y eliges **Una cantidad**. Comprueba **Quedará por pagar**. Si el comensal quiere un documento por separado y ves
 **Pago parcial**, elige la opción que tiene al lado. Dice **Factura propia** si el cobro tiene datos
 de factura completa y **Ticket propio** si no los tiene. Pulsa **Cobrar** con el importe indicado
 y elige efectivo o tarjeta. Si paga con tarjeta y quiere dejar propina, elige **Añadir propina**.

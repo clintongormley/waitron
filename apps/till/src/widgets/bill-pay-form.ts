@@ -31,6 +31,7 @@ interface PayForm {
     describedBy: string | undefined,
   ) => TemplateResult;
   shareClicked: () => void;
+  amountClicked: () => void;
   close: () => void;
   proceed: () => void;
 }
@@ -44,6 +45,8 @@ export function billPayForm(view: PayForm): SheetView {
       @click=${(event: Event) => {
         if ((event.target as Element).matches('input[name="way"][value="share"]'))
           view.shareClicked();
+        if ((event.target as Element).matches('input[name="way"][value="contribution"]'))
+          view.amountClicked();
       }}
     >
       <legend class="help-anchor">

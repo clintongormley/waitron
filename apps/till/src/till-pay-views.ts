@@ -88,6 +88,7 @@ export class TillPayViews {
         .payHistory=${quiet ? this.options.placement.navigation : undefined}
         .qrHistory=${quiet ? undefined : this.options.placement.navigation}
         .panelInset=${this.options.payOrderPanePlacement()(open).start}
+        .unpaidPark=${open.unpaidPark === true}
         .quiet=${quiet}
         .printedTableBill=${issuedTableBill(open, this.options.bill.partyBills)}
         @pay-reopen=${(event: CustomEvent<ReopenedPaymentWay>) => this.#onPayReopen(open, event.detail, event.currentTarget!)}

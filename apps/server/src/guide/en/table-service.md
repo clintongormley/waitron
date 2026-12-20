@@ -1727,8 +1727,9 @@ before they take you to the payment. When you select only some dishes in **Items
 warns that the payment cancels the printed receipt or full invoice.
 
 In **Pay**, choose **An amount** and enter what the guest is paying. Use the same keypad when the
-Counter’s reader takes less than the bill, or when you reopen a printed, part-paid table bill in
-**Find a bill or receipt**. Check **Still to pay after this**. If the guest wants a separate document and you see **Part payment**,
+Counter’s reader takes less than the bill. In **Find a bill or receipt**, you also get this keypad
+when you reopen a printed, part-paid table bill or go straight to **Pay** on an unpaid parked
+Counter order and choose **An amount**. Check **Still to pay after this**. If the guest wants a separate document and you see **Part payment**,
 choose the option beside it. It reads **Separate invoice** when the payment has full invoice details
 and **Separate receipt** otherwise. Press **Pay** with the amount shown, then choose Cash or card.
 For a card tip on this payment, choose **Add a tip**.

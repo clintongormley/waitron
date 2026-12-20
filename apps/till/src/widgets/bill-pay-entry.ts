@@ -62,6 +62,7 @@ export interface EntryOptions extends ChargeOptions {
   guests(): ShareGuests;
   notices(between: TemplateResult | typeof nothing, notice?: boolean): TemplateResult;
   openSplit(): void;
+  openParkedAmount(): void;
   payFit(): PanelKeysFit;
   quietMethod(method: "cash" | "manual"): void;
   requestClose(): void;
@@ -410,6 +411,13 @@ export class BillPayEntry {
       receipt: (own) => this.opts.setOwnReceipt(own),
       review: () => {
         this.opts.feedback().attempted = false;
+        if (this.pay.unpaidPark) {
+          this.opts.chooseWay("contribution");
+          this.opts.setAmountStep(null);
+          this.pay.qrHistory?.retirePayChild("amount", "pay");
+          void this.opts.focusButton('input[value="contribution"]');
+          return;
+        }
         this.opts.setAmountStep("amount-review");
         this.pay.payHistory?.enterPayChild("amount-review");
         void this.opts.focusButton("wt-top-bar");
@@ -531,6 +539,7 @@ export class BillPayEntry {
         this.charge.heldForEquipment(this.charge.cardOnReader(this.opts.method())),
       wayRadio: (way, label, disabled, reason) => {
         const pick = () => {
+          if (way === "contribution" && this.pay.unpaidPark) return;
           if (way !== this.opts.chosenWay()) this.opts.run().end();
           if (way === "share" && this.opts.splitsOnScreen()) return this.opts.openSplit();
           this.opts.chooseWay(way);
@@ -544,6 +553,9 @@ export class BillPayEntry {
           disabled,
           reason,
         );
+      },
+      amountClicked: () => {
+        if (this.pay.unpaidPark && !this.pay.busy) this.opts.openParkedAmount();
       },
       shareClicked: () => {
         if (this.opts.splitsOnScreen() && this.opts.chosenWay() === "share") this.opts.openSplit();
@@ -590,6 +602,7 @@ export class BillPayEntry {
           },
         });
       case "contribution":
+        if (this.pay.unpaidPark) return nothing;
         return this.#input(
           "amount",
           t("bill_pay.amount"),
