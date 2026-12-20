@@ -51,7 +51,7 @@ it("at till width in Spanish, the Counter house names the zone and brings back t
   expect(counter.shadowRoot!.querySelector("#counter-title")!.textContent!.trim()).toBe(
     t("counter.floor_new"),
   );
-  expect(shell.shadowRoot!.querySelector(".floor-controls")).toBeNull();
+  expect(shell.shadowRoot!.querySelector("[data-floor-bar]")).toBeVisible();
   expect(home.getBoundingClientRect().right).toBeLessThanOrEqual(
     bar.shadowRoot!.querySelector("h2")!.getBoundingClientRect().left,
   );

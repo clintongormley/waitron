@@ -6,7 +6,7 @@ import {
   mountWidget,
   openFloorGroups,
   toggleFloorView,
-  floorRoomControls,
+  floorRooms,
 } from "../widgets/test-helpers.js";
 import type { TillFloorScreen } from "./till-floor-screen.js";
 import "./till-floor-screen.js";
@@ -311,7 +311,7 @@ describe("till-floor-screen: dragging on today's plan", () => {
     "a new api",
     "another operator",
     "another selected zone",
-    "a zone tab",
+    "a room choice",
     "leaving the page",
   ] as const)(
     "%s while the seats are asked retires the merge, and a late confirm sends nothing",
@@ -330,8 +330,7 @@ describe("till-floor-screen: dragging on today's plan", () => {
       if (change === "a new api") el.api = next as unknown as TillApi;
       if (change === "another operator") el.operatorSession = 2;
       if (change === "another selected zone") el.selectedZoneId = "z2";
-      if (change === "a zone tab")
-        (await floorRoomControls(el)).querySelector<HTMLElement>('[data-floor-zone="z2"]')!.click();
+      if (change === "a room choice") await floorRooms(el, "z2");
       if (change === "leaving the page") el.remove();
       await settle(el);
       dialog.dispatchEvent(
@@ -343,8 +342,7 @@ describe("till-floor-screen: dragging on today's plan", () => {
       );
       await settle(el);
       if (change === "another selected zone") el.selectedZoneId = "z1";
-      if (change === "a zone tab")
-        (await floorRoomControls(el)).querySelector<HTMLElement>('[data-floor-zone="z1"]')!.click();
+      if (change === "a room choice") await floorRooms(el, "z1");
       if (change === "leaving the page") parent.append(el);
       await settle(el);
 
@@ -535,8 +533,7 @@ describe("till-floor-screen: dragging on today's plan", () => {
 
     await drop(el, { tableId: "t1", x: 18, y: 3, targetId: null });
     expect(refusal(el)).not.toBeNull();
-    (await floorRoomControls(el)).querySelector<HTMLElement>('[data-floor-zone="z2"]')!.click();
-    await el.updateComplete;
+    await floorRooms(el, "z2");
     expect(refusal(el)).toBeNull();
   });
 
@@ -803,12 +800,10 @@ describe("till-floor-screen: the room's revision on today's plan", () => {
     );
     await drop(el, { tableId: "t1", x: 12, y: 5, targetId: null });
     await settle(el);
-    (await floorRoomControls(el)).querySelector<HTMLElement>('[data-floor-zone="z2"]')!.click();
-    await el.updateComplete;
+    await floorRooms(el, "z2");
     await drop(el, { tableId: "t3", x: 12, y: 5, targetId: null });
     await settle(el);
-    (await floorRoomControls(el)).querySelector<HTMLElement>('[data-floor-zone="z1"]')!.click();
-    await el.updateComplete;
+    await floorRooms(el, "z1");
 
     await drop(el, { tableId: "t1", x: 14, y: 5, targetId: null });
 
@@ -829,10 +824,7 @@ describe("till-floor-screen: the room's revision on today's plan", () => {
     const el = await mount(at7(), api, [zone(), zone({ id: "z2", name: "Terrace" })]);
     const refreshes = countRefreshes(el);
     const choose = async (id: string) => {
-      (await floorRoomControls(el))
-        .querySelector<HTMLElement>(`[data-floor-zone="${id}"]`)!
-        .click();
-      await el.updateComplete;
+      await floorRooms(el, id);
     };
 
     await drop(el, { tableId: "t1", x: 12, y: 5, targetId: null });
@@ -869,14 +861,12 @@ describe("till-floor-screen: the room's revision on today's plan", () => {
         composed: true,
       }),
     );
-    (await floorRoomControls(el)).querySelector<HTMLElement>('[data-floor-zone="z2"]')!.click();
-    await el.updateComplete;
+    await floorRooms(el, "z2");
     answer({ zoneId: "z1", revision: 8 });
     await settle(el);
 
     expect(refreshes.count).toBe(1);
-    (await floorRoomControls(el)).querySelector<HTMLElement>('[data-floor-zone="z1"]')!.click();
-    await el.updateComplete;
+    await floorRooms(el, "z1");
     await drop(el, { tableId: "t1", x: 12, y: 5, targetId: null });
     expect(api.moveToday).toHaveBeenCalledExactlyOnceWith("t1", { x: 12, y: 5 }, 8);
   });

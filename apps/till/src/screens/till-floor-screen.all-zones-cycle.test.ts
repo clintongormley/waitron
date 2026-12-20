@@ -80,6 +80,10 @@ async function mount(
 
 afterEach(cleanupWidgets);
 
+const shownAsLists = (...ids: string[]): Partial<TillFloorScreen> => ({
+  tables: tables.map((each) => (ids.includes(each.zoneId!) ? { ...each, today: null } : each)),
+});
+const barAsList = shownAsLists("z2");
 const seating = zones.filter(({ serviceMode }) => serviceMode === "table_tab");
 const counterCards: CounterZoneSummary[] = [
   { id: "c1", name: "Front", ready: [], preparing: 0, parked: 0 },
@@ -443,7 +447,7 @@ describe("till-floor-screen: All zones is a page in the zone cycle", () => {
     await resizeTestWindow(390, 844);
     const el = await mount({
       selectedZoneId: "z2",
-      viewMemory: { read: (id) => (id === "z2" ? "list" : undefined), remember: () => {} },
+      ...shownAsLists("z2"),
     });
     await vi.waitFor(() =>
       expect(el.shadowRoot!.querySelector("[data-floor-job-list]")).not.toBeNull(),
@@ -571,7 +575,7 @@ describe("till-floor-screen: a plan slides into and out of All zones, whose name
     const el = await mount({
       selectedZoneId: "z1",
       reducedMotion: false,
-      viewMemory: { read: () => "list", remember: () => {} },
+      ...shownAsLists("z1"),
     });
     slowSlides(el);
     const sliding = () =>
@@ -587,28 +591,14 @@ describe("till-floor-screen: a plan slides into and out of All zones, whose name
     expect(el.shadowRoot!.querySelector("[data-floor-job-list]")).not.toBeNull();
   });
 
-  const shownAsLists = (...ids: string[]): Partial<TillFloorScreen> => ({
-    viewMemory: { read: (id) => (ids.includes(id) ? "list" : undefined), remember: () => {} },
-  });
-  const barAsList = shownAsLists("z2");
-  const barUnplanned: Partial<TillFloorScreen> = {
-    tables: tables.map((each) => (each.id === "t2" ? { ...each, today: null } : each)),
-  };
   const zoneNamed = (el: TillFloorScreen) =>
     controlsOf(el).querySelector(".floor-zone-announcement")?.textContent?.trim();
 
   for (const [kind, way, direction, from, over] of [
-    ["a zone saved as a list", "a swipe", 1, "z1", barAsList],
-    ["a zone saved as a list", "Right", 1, "z1", barAsList],
-    ["a zone saved as a list", "Left", -1, "z3", barAsList],
-    ["a zone with no plan", "a swipe", 1, "z1", barUnplanned],
-    [
-      "a zone with no plan on a wide till",
-      "a swipe",
-      1,
-      "z1",
-      { ...barUnplanned, wideFloor: true },
-    ],
+    ["a zone with no plan", "a swipe", 1, "z1", barAsList],
+    ["a zone with no plan", "Right", 1, "z1", barAsList],
+    ["a zone with no plan", "Left", -1, "z3", barAsList],
+    ["a zone with no plan on a wide till", "a swipe", 1, "z1", { ...barAsList, wideFloor: true }],
   ] as const) {
     it(`${way} from a plan to ${kind} slides the plan off as the zone's name slides in, then opens it`, async () => {
       await resizeTestWindow("wideFloor" in over ? 1280 : 390, 844);

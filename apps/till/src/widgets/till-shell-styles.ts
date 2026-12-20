@@ -49,24 +49,6 @@ export const tillShellStyles = css`
     font-weight: var(--wt-font-weight-bold);
   }
 
-  :is([data-counter-controls], [data-wide-floor-controls]) .floor-bar .operator {
-    max-width: calc(var(--wt-tap-min) * 6);
-  }
-  :is([data-counter-controls], [data-wide-floor-controls]) .floor-bar .operator-label {
-    min-width: 0;
-    overflow: hidden;
-    text-overflow: ellipsis;
-  }
-  [data-counter-controls] .floor-bar .clock-dot {
-    flex: none;
-  }
-  .operator {
-    font-weight: var(--wt-font-weight-bold);
-    display: inline-flex;
-    align-items: center;
-    gap: var(--wt-space-2);
-  }
-
   .floor-menu:has(.clock-message)::part(sheet) {
     anchor-name: --clock-menu-start;
   }

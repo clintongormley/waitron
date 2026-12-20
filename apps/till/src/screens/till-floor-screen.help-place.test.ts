@@ -90,20 +90,20 @@ const badgeFor = (el: TillFloorScreen, part: string) =>
 function expectOnCorner(badge: WtHelpTooltip, control: Element): void {
   const at = badge.getBoundingClientRect();
   const corner = control.getBoundingClientRect();
-  expect(corner.width).toBeGreaterThan(0);
+  if (!control.matches(".actions")) expect(corner.width).toBeGreaterThan(0);
+  expect(at.right).toBeLessThanOrEqual(innerWidth);
+  expect(at.top).toBeGreaterThanOrEqual(0);
   expect(at.width).toBeGreaterThan(0);
   expect(Math.abs(at.left + at.width / 2 - corner.right)).toBeLessThanOrEqual(4);
   expect(Math.abs(at.top + at.height / 2 - corner.top)).toBeLessThanOrEqual(4);
 }
 
-/** The toolbar's last drawn control: the zone menu's button when there is one, else the view
- * toggle. */
-function lastToolbarControl(el: TillFloorScreen): Element {
+function toolbarCorner(el: TillFloorScreen, canChangeToday: boolean): Element {
   const trigger = el
     .shadowRoot!.querySelector("till-floor-zone-menu")
     ?.shadowRoot!.querySelector("wt-row-actions")
     ?.shadowRoot!.querySelector("button");
-  return trigger ?? el.shadowRoot!.querySelector("[data-view-toggle]")!;
+  return canChangeToday ? trigger! : el.shadowRoot!.querySelector(".actions")!;
 }
 
 const cases = [1280, 390].flatMap((width) =>
@@ -124,10 +124,10 @@ describe("Floor's badges hang on the controls they explain", () => {
   );
 
   it.each(cases)(
-    "at %i px (%s, may change today's floor: %s) the tables badge is on the toolbar's last control",
+    "at %i px (%s, may change today's floor: %s) the tables badge is on the toolbar's trailing corner",
     async (width, lang, canChangeToday) => {
       const el = await mount(width, lang, canChangeToday);
-      expectOnCorner(badgeFor(el, t("floor.map_label")), lastToolbarControl(el));
+      expectOnCorner(badgeFor(el, t("floor.map_label")), toolbarCorner(el, canChangeToday));
     },
   );
 });

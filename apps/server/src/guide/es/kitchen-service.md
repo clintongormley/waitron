@@ -164,7 +164,7 @@ que tiene debajo.
 
 Usa la etiqueta de platos listos de cada estación en **Mesas** para decidir qué recoger allí.
 Una ración vendida por peso o medida muestra **1**, y tres raciones enteras muestran **3**.
-Para ver los platos de una estación en todas tus zonas de mesas, abre **Todas las zonas** en el menú de zonas.
+Para ver los platos de una estación en todas tus zonas de mesas, toca **Mesas** para abrir **Todas las zonas**.
 En **Cocina**, toca la estación. Si ves dos opciones, toca **Para recoger**. Las mesas que más llevan esperando aparecen
 primero. Toca **Recogido** para marcar como servidos los platos de esa fila que estén listos por
 completo. Si un plato tiene partes en dos estaciones, **Recogido** marca el plato entero como
@@ -213,7 +213,7 @@ para consultar su ajuste de **Cambios tras el envío**.
 
 ## Trabaja con la pantalla de estación {#kitchen-screen}
 
-Abre **Todas las zonas** en el menú de zonas y toca tu estación en **Cocina**.
+Toca **Mesas** y toca tu estación en **Cocina**.
 Si ves dos opciones, toca **Pantallas de cocina**.
 Su nombre aparece arriba. Toca otra estación encima del tablero para cambiar o usa el botón de
 retroceso para volver a **Todas las zonas**. Si el borde de una fila se difumina, deslízala hacia un lado

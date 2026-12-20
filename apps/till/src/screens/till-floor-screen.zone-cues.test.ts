@@ -1,12 +1,5 @@
 import { afterEach, expect, it } from "vitest";
-import { page } from "vitest/browser";
-import {
-  cleanupWidgets,
-  floorRoomControls,
-  mountWidget,
-  pageAt,
-  resetPage,
-} from "../widgets/test-helpers.js";
+import { cleanupWidgets, mountWidget, pageAt, resetPage } from "../widgets/test-helpers.js";
 import { currentLocale, setLocale } from "../i18n/t.js";
 import { seated, table } from "../../test/party-app-fixture.js";
 import type { FloorZone, TableState } from "../api/floor-api.js";
@@ -37,9 +30,19 @@ afterEach(async () => {
   await resetPage();
 });
 
-async function terraceMark(tables: TableState[]): Promise<HTMLElement | null> {
-  const { el } = await mountWidget<TillFloorScreen>("till-floor-screen", { now, zones, tables });
-  return (await floorRoomControls(el)).querySelector('[data-floor-zone="terrace"] [data-mark]');
+async function terraceMark(tables: TableState[]) {
+  const { el } = await mountWidget<TillFloorScreen>("till-floor-screen", {
+    now,
+    zones,
+    tables,
+    useFloorFooter: true,
+    tablesAnswered: true,
+    allZones: true,
+  });
+  const row = el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-choice-tile"]>(
+    '[data-floor-overview-zone="terrace"]',
+  )!;
+  return row.hasAttribute("data-mark") ? row : null;
 }
 
 it.each([
@@ -64,7 +67,7 @@ it.each([
       }),
     ]);
     expect(mark?.dataset.mark).toBe("forgotten");
-    expect(mark?.textContent?.trim()).toBe(forgotten);
+    expect(mark?.hint).toBe(forgotten);
   },
 );
 
@@ -77,7 +80,7 @@ it("names the due course in another room", async () => {
     ),
   ]);
   expect(mark?.dataset.mark).toBe("fire");
-  expect(mark?.textContent).toContain("Fire the mains");
+  expect(mark?.hint).toContain("Fire the mains");
 });
 
 it("leaves held, seated, reserved and free tables without an urgent cue", async () => {
@@ -96,7 +99,7 @@ it("leaves held, seated, reserved and free tables without an urgent cue", async 
 });
 
 it.each(["light", "dark"] as const)(
-  "draws a room's dot in its state's colour, or ringed in dashes, in the zone list and on its All zones card (%s)",
+  "draws a room's dot in its state's colour, or ringed in dashes, on its All zones row (%s)",
   async (theme) => {
     setLocale("en");
     await pageAt(1280, 800);
@@ -153,24 +156,15 @@ it.each(["light", "dark"] as const)(
       return [id, getComputedStyle(probe).color, "none"];
     });
     expect(new Set(expected.map(([, colour]) => colour)).size).toBe(4);
-    const dots = (root: ParentNode, key: string) =>
-      [...root.querySelectorAll(`[${key}]`)].map((row) => {
-        if (row.matches("wt-choice-tile")) {
-          const dot = getComputedStyle(row.shadowRoot!.querySelector('[part="hint"]')!, "::before");
-          expect(dot.width).toBe("12px");
-          return [row.getAttribute("data-mark"), dot.backgroundColor, dot.outlineStyle];
-        }
-        const dot = row.querySelector<HTMLElement>("[data-floor-alert-dot]")!;
-        const { backgroundColor, outlineStyle } = getComputedStyle(dot);
-        return [dot.dataset.mark, backgroundColor, outlineStyle];
-      });
-
-    await page.getByRole("button", { name: "overdue", exact: true }).click();
-    await expect.element(page.getByRole("menuitemradio", { name: /^waiting/ })).toBeVisible();
-    expect.soft(dots(shell.shadowRoot!, "data-floor-zone")).toEqual(expected);
-
     floor.allZones = true;
     await floor.updateComplete;
-    expect.soft(dots(floor.shadowRoot!, "data-floor-overview-zone")).toEqual(expected);
+    const dots = [...floor.shadowRoot!.querySelectorAll("[data-floor-overview-zone]")].map(
+      (row) => {
+        const dot = getComputedStyle(row.shadowRoot!.querySelector('[part="hint"]')!, "::before");
+        expect(dot.width).toBe("12px");
+        return [row.getAttribute("data-mark"), dot.backgroundColor, dot.outlineStyle];
+      },
+    );
+    expect(dots).toEqual(expected);
   },
 );

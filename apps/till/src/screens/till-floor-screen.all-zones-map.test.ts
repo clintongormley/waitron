@@ -6,10 +6,8 @@ import { currentLocale, setLocale } from "../i18n/t.js";
 import type { WtFloorMap } from "@waitron/ui";
 import { seated, table, zone } from "../../test/party-app-fixture.js";
 import type { TableState } from "../api/floor-api.js";
-import { floorViewChoices } from "../state/floor-view-memory.js";
 import {
   cleanupWidgets,
-  floorRoomControls,
   mountWidget,
   pageAt,
   PHONE_FONT,
@@ -18,7 +16,6 @@ import {
 } from "../widgets/test-helpers.js";
 import type { TillShell } from "../widgets/till-shell.js";
 import "../widgets/till-shell.js";
-import { ALL_ZONES_KEY } from "./floor-zone-paging.js";
 import type { TillFloorScreen } from "./till-floor-screen.js";
 import "./till-floor-screen.js";
 
@@ -49,16 +46,6 @@ const roomy = tableAt("t1", "z1", 2);
 /** Far enough apart that a phone's card would draw them under 44 px. */
 const cramped = [tableAt("t2", "z2", 2, 4), tableAt("t3", "z2", 62, 4)];
 const tables = [roomy, ...cramped];
-function store() {
-  const kept = new Map<string, string>();
-  return {
-    getItem: (key: string) => kept.get(key) ?? null,
-    setItem: (key: string, value: string) => void kept.set(key, value),
-    removeItem: (key: string) => void kept.delete(key),
-  };
-}
-const identity = { origin: "https://box", deviceId: "phone" };
-
 async function mount(
   over: Partial<TillFloorScreen> = {},
   width = 390,
@@ -98,69 +85,58 @@ async function settle(el: TillFloorScreen): Promise<void> {
 }
 
 const root = (el: TillFloorScreen) => el.shadowRoot!;
-const toggle = (el: TillFloorScreen) =>
-  el.closest("till-shell")!.shadowRoot!.querySelector<HTMLElement>("[data-view-toggle]");
-async function press(el: TillFloorScreen): Promise<void> {
-  await userEvent.click(toggle(el)!);
-  await settle(el);
-}
+const currentPage = (el: TillFloorScreen) =>
+  el
+    .closest("till-shell")!
+    .shadowRoot!.querySelector('button[aria-current="page"]')
+    ?.textContent?.trim();
 
 afterEach(async () => {
   cleanupWidgets();
   await resetPage();
 });
 
-it.each(["list", "map"] as const)(
-  "shows room rows with %s remembered for All zones and keeps the room's own choice",
-  async (view) => {
-    const viewMemory = floorViewChoices(store(), identity);
-    viewMemory.remember(ALL_ZONES_KEY, view);
-    const el = await mount({ viewMemory });
-    const rows = () => [
-      ...root(el).querySelectorAll<HTMLElementTagNameMap["wt-choice-tile"]>(
-        "wt-choice-tile[data-floor-overview-zone]",
-      ),
-    ];
-    expect(getComputedStyle(rows()[0]!.shadowRoot!.querySelector('[part="label"]')!).fontSize).toBe(
-      "17px",
-    );
-    expect(rows().map((row) => [row.label, row.hint])).toEqual([
-      ["Dining room", "1 free"],
-      ["Terrace", "2 free"],
-    ]);
-    expect(root(el).querySelector("[data-floor-overview] h2")).toBeNull();
-    expect(toggle(el)?.textContent?.trim()).toBe("List");
-    expect(
-      root(el).querySelector("wt-floor-map, till-floor-key, [data-floor-job-list]"),
-    ).toBeNull();
-    await userEvent.click(rows()[0]!);
-    await settle(el);
-    expect(root(el).querySelector("till-floor-key")).not.toBeNull();
-    const title = root(el).querySelector("h1")!;
-    expect(title.getBoundingClientRect().height).toBe(60);
-    const surface = root(el).appendChild(document.createElement("span"));
-    surface.style.background = "var(--wt-color-surface)";
-    expect(getComputedStyle(title).backgroundColor).toBe(getComputedStyle(surface).backgroundColor);
-    await press(el);
-    expect(root(el).querySelector("[data-floor-job-list]")).not.toBeNull();
-    expect(viewMemory.read("z1")).toBe("list");
-    el.allZones = true;
-    el.tables = [];
-    await settle(el);
-    expect(rows().map((row) => row.hint)).toEqual(["0 free", "0 free"]);
-    expect(toggle(el)?.textContent?.trim()).toBe("List");
-  },
-);
+it("shows room rows on All zones and opens a room with its key", async () => {
+  const el = await mount({});
+  const rows = () => [
+    ...root(el).querySelectorAll<HTMLElementTagNameMap["wt-choice-tile"]>(
+      "wt-choice-tile[data-floor-overview-zone]",
+    ),
+  ];
+  expect(getComputedStyle(rows()[0]!.shadowRoot!.querySelector('[part="label"]')!).fontSize).toBe(
+    "17px",
+  );
+  expect(rows().map((row) => [row.label, row.hint])).toEqual([
+    ["Dining room", "1 free"],
+    ["Terrace", "2 free"],
+  ]);
+  expect(root(el).querySelector("[data-floor-overview] h2")).toBeNull();
+  expect(currentPage(el)).toBe("Tables");
+  expect(root(el).querySelector("wt-floor-map, till-floor-key, [data-floor-job-list]")).toBeNull();
+  await userEvent.click(rows()[0]!);
+  await settle(el);
+  expect(root(el).querySelector("till-floor-key")).not.toBeNull();
+  const title = root(el).querySelector("h1")!;
+  expect(title.getBoundingClientRect().height).toBe(60);
+  const surface = root(el).appendChild(document.createElement("span"));
+  surface.style.background = "var(--wt-color-surface)";
+  expect(getComputedStyle(title).backgroundColor).toBe(getComputedStyle(surface).backgroundColor);
+  el.bills = true;
+  await settle(el);
+  expect(root(el).querySelector("[data-floor-job-list]")).not.toBeNull();
+  el.bills = false;
+  el.allZones = true;
+  el.tables = [];
+  await settle(el);
+  expect(rows().map((row) => row.hint)).toEqual(["0 free", "0 free"]);
+  expect(currentPage(el)).toBe("Tables");
+});
 
 it("shows Forgotten before Late and Late before Collect on home", async () => {
   const ready = { ...roomy, readyToServe: 2 };
   const late = table({ id: "late", zoneId: "z1", timingBand: "overdue" });
   const forgotten = table({ id: "forgotten", zoneId: "z1", timingBand: "forgotten" });
   const el = await mount({ tables: [ready, late, forgotten] });
-  const menu = await floorRoomControls(el);
-  expect(menu.querySelector('[data-floor-zone="z1"] [data-mark]')?.textContent?.trim()).toBe(
-    "Collect",
-  );
   const row = root(el).querySelector('[data-floor-overview-zone="z1"]')!;
   expect(row.getAttribute("data-mark")).toBe("forgotten");
   el.tables = [ready, late];
@@ -454,19 +430,12 @@ it.each([true, false])(
     await vi.advanceTimersByTimeAsync(2_000);
     await settle(el);
     expect(look()).toEqual(allZones ? "not-sent" : ["seated", true]);
-    if (!allZones)
-      expect(
-        (await floorRoomControls(el)).querySelector(
-          '[data-floor-zone="z1"] [data-mark="not-sent"]',
-        ),
-      ).not.toBeNull();
   },
 );
 
-it("opens Bills with the room rows above parked orders and returns to home with Map", async () => {
+it("opens Bills with the room rows above parked orders and shows Tables on return", async () => {
   const counterCards = counterZoneSummaries([{ id: "bar", name: "Bar" }], [], [parkedOrder], "");
-  const el = await mount({ tables: [roomy, seated({ zoneId: "z2" })], counterCards });
-  await press(el);
+  const el = await mount({ tables: [roomy, seated({ zoneId: "z2" })], counterCards, bills: true });
   expect(root(el).querySelector("h1")?.textContent).toBe("All zones");
   expect([...root(el).querySelectorAll("h2")].map((h) => h.textContent)).toEqual([
     "Terrace",
@@ -487,14 +456,14 @@ it("opens Bills with the room rows above parked orders and returns to home with 
   el.addEventListener("open-parked", opened);
   await userEvent.click(order.querySelector<HTMLElement>(".summary")!);
   expect(opened.mock.calls[0]![0].detail).toEqual({ id: "parked", zoneId: "bar" });
-  expect(toggle(el)?.textContent?.trim()).toBe("Map");
-  await press(el);
+  expect(currentPage(el)).toBe("Bills");
+  el.bills = false;
+  await settle(el);
   expect(root(el).querySelector("[data-floor-overview-zone]")).not.toBeNull();
 });
 
 it("keeps Find a bill on empty Bills and shows the room jobs while paging", async () => {
-  const el = await mount();
-  await press(el);
+  const el = await mount({ bills: true });
   expect(root(el).querySelector(".empty-read-message")?.textContent).toBe("No open bills");
   expect(root(el).querySelector("[data-find-bill]")?.getAttribute("aria-label")).toBe(
     "Find a bill",
@@ -528,24 +497,21 @@ it.each([360, 1024])("keeps the Bills search fixed while the bills scroll at %i"
 });
 
 it("can leave Bills after widening the window", async () => {
-  const viewMemory = floorViewChoices(store(), identity);
-  viewMemory.remember("z1", "list");
-  const el = await mount({ viewMemory });
-  await press(el);
+  const el = await mount({ bills: true });
   await pageAt(1024, 768);
   el.wideFloor = true;
   await settle(el);
-  expect(toggle(el)?.textContent?.trim()).toBe("Map");
+  expect(currentPage(el)).toBe("Bills");
   el.allZones = false;
   el.selectedZoneId = "z1";
   await settle(el);
   expect(
     root(el).querySelector(".screen > .grid [data-floor-table]")?.getAttribute("data-floor-table"),
   ).toBe("t1");
-  await press(el);
+  el.bills = false;
+  await settle(el);
   expect(root(el).querySelector("wt-floor-map")).not.toBeNull();
-  expect(toggle(el)).toBeNull();
-  expect(viewMemory.read("z1")).toBe("list");
+  expect(currentPage(el)).toBe("Tables");
 });
 
 it("opens a named held bill with its ready state", async () => {

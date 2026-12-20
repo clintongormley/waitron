@@ -150,7 +150,6 @@ export class TillScreenBodies {
         .incomingTransfers=${transfers ?? []}
         .refreshCounterOrders=${this.options.counterListRefresh().forFloor(counters)}
         .bills=${this.options.billsMode}
-        @bills-mode=${(event: CustomEvent<boolean>) => (this.options.billsMode = event.detail)}
         .allZones=${this.options.floorAllZones()}
         .setAllZones=${this.options.setFloorAllZones()}
         .zoneChosen=${this.options.floorZoneChosen()}
@@ -197,7 +196,6 @@ export class TillScreenBodies {
         .hasFloorDraft=${this.options.billNavigation().hasFloorDraft}
         .floorJobSettled=${this.options.tableChecks().floorJobSettled}
         .handheld=${this.options.handheld()}
-        .viewMemory=${this.options.floorViewChoices()}
       ></till-floor-screen>`;
     }
     if (tab === "order") return this.#embeddedOrderBody();

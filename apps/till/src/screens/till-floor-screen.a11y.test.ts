@@ -8,7 +8,7 @@ import {
   mountWidget,
   openFloorGroups,
   toggleFloorView,
-  floorRoomControls,
+  floorRooms,
 } from "../widgets/test-helpers.js";
 import "./till-floor-screen.js";
 import type { TillFloorScreen } from "./till-floor-screen.js";
@@ -845,9 +845,7 @@ describe.each(["light", "dark"] as const)("till-floor-screen a11y (%s theme)", (
         },
         theme,
       );
-      const marks = [
-        ...(await floorRoomControls(el)).querySelectorAll("[data-floor-zone] [data-mark]"),
-      ];
+      const marks = (await floorRooms(el)).filter((row) => row.hasAttribute("data-mark"));
       expect(marks.map((mark) => mark.getAttribute("data-mark"))).toEqual([
         "ready",
         "forgotten",
@@ -893,7 +891,7 @@ describe.each(["light", "dark"] as const)("till-floor-screen a11y (%s theme)", (
               zones,
               tables: [readyFor(owing, 2), readyFor(paid, 4)],
               handheld: true,
-              viewMemory: { read: () => "list", remember: () => {} },
+              bills: true,
               useFloorFooter: true,
               tablesAnswered: true,
               now,
@@ -946,12 +944,9 @@ for (const locale of ["en-GB", "es-ES"]) {
               },
               theme,
             );
-            const zoneTab = (await floorRoomControls(el)).querySelector<HTMLElement>(
-              "[data-floor-zone=z1]",
-            )!;
-            expect(zoneTab.querySelector("wt-menu-row")!.getAttribute("label")).toContain(
-              locale === "en-GB" ? "Terrace · Closed" : "Terraza · Cerrada",
-            );
+            expect(
+              (await floorRooms(el)).find((row) => row.dataset.floorOverviewZone === "z1")!.label,
+            ).toContain(locale === "en-GB" ? "Terrace · Closed" : "Terraza · Cerrada");
             if (view === "map") {
               el.shadowRoot!.querySelector("wt-floor-map")!.dispatchEvent(
                 new CustomEvent("wt-table-tap", {
@@ -1049,7 +1044,7 @@ for (const locale of ["en-GB", "es-ES"]) {
 for (const theme of ["light", "dark"] as const) {
   for (const width of [390, 1280]) {
     for (const canChangeToday of [true, false]) {
-      it(`has no violations with the zone menu open in ${theme}/${width}, ${canChangeToday ? "able" : "unable"} to change today's plan`, async () => {
+      it(`has no violations with the zone menu open when available in ${theme}/${width}, ${canChangeToday ? "able" : "unable"} to change today's plan`, async () => {
         try {
           await page.viewport(width, 844);
           expect(window.innerWidth).toBe(width);
@@ -1063,7 +1058,7 @@ for (const theme of ["light", "dark"] as const) {
             theme,
           );
           const zoneMenu = el.shadowRoot!.querySelector("till-floor-zone-menu");
-          if (width === 1280 && !canChangeToday) {
+          if (!canChangeToday) {
             expect(zoneMenu).toBeNull();
             await expectNoA11yViolations(host);
             return;

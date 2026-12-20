@@ -1,3 +1,4 @@
+import { chooseRoom, navigate } from "../test/floor-navigation.js";
 import { appRefusal } from "../test/order-refusal.js";
 import { afterEach, beforeEach, expect, it, onTestFinished, vi } from "vitest";
 import { userEvent } from "vitest/browser";
@@ -340,9 +341,8 @@ async function openCounter(el: TillApp, zoneId: string): Promise<void> {
   await settle(el);
 }
 
-/** Picks the room in the zone chooser, from the floor or a counter's list. */
 async function openRoom(el: TillApp, zoneId: string): Promise<void> {
-  bar(el).querySelector<HTMLButtonElement>(`[data-floor-zone="${zoneId}"]`)!.click();
+  await chooseRoom(el, zoneId);
   await vi.waitFor(() => expect(shown(el)).toBe(zoneId));
   await settle(el);
 }
@@ -604,19 +604,13 @@ it("one counter alone draws no paging line", async () => {
   expect(arrowNames(el)).toEqual([null, null]);
 });
 
-it("runs the seating areas in their own display order on the counter's loop and chooser, as on the floor's", async () => {
+it("runs the seating areas in their own display order on the counter's loop, as on the floor's", async () => {
   const el = await venue(390, 844, free, { ...twoCounters, seating: ["z3", "z1", "z2"] });
   await toFloor(el);
-  const chooserOrder = () =>
-    [...bar(el).querySelectorAll("[data-floor-zone]")].map((row) =>
-      row.getAttribute("data-floor-zone"),
-    );
   await openRoom(el, "z3");
   expect(arrowNames(el)).toEqual(["Previous: Bar", "Next: c1"]);
-  expect(chooserOrder()).toEqual(["z1", "z2", "z3"]);
   await openCounter(el, "c1");
   expect(arrowNames(el)).toEqual(["Previous: Patio", "Next: c2"]);
-  expect(chooserOrder()).toEqual(["z1", "z2", "z3"]);
   await openCounter(el, "c2");
   await userEvent.click(arrowOf(el, "next")!);
   await vi.waitFor(() => expect(shown(el)).toBe(ALL));
@@ -661,7 +655,7 @@ it("at 1024×768 a counter's menus that arrive after Left has paged back to the 
   expect(counterScreen(el)).toBeNull();
 });
 
-it("at 1024×768 a room picked in the zone chooser while a counter's menus load stays shown when they arrive", async () => {
+it("at 1024×768 a room picked from All zones while a counter's menus load stays shown when they arrive", async () => {
   const el = await venue(1024, 768, free, twoCounters);
   await toFloor(el);
   await openRoom(el, "z3");
@@ -806,9 +800,37 @@ for (const [width, height] of [
   });
 }
 
+it("a wide till with only one counter can open Bills and return home", async () => {
+  const el = await venue(1024, 768, [], { counters: ["c1"], seating: [] });
+  await toFloor(el);
+  await vi.waitFor(() => expect(counterScreen(el)).not.toBeNull());
+  await navigate(el, "Bills");
+  await vi.waitFor(() => expect(shown(el)).toBe(ALL));
+  expect(dotsOf(el)).toHaveLength(2);
+  expect(floor(el)!.shadowRoot!.querySelector("[data-find-bill]")).not.toBeNull();
+  await navigate(el, "Tables");
+  await vi.waitFor(() =>
+    expect(
+      floor(el)!.shadowRoot!.querySelector('[data-floor-overview-counter="c1"]'),
+    ).not.toBeNull(),
+  );
+});
+
+it("Bills starts again at All zones and Tables returns to the zone rows", async () => {
+  const { el, arrow, root } = await allZones(360, 640, free);
+  for (const bills of [true, true, false]) {
+    await userEvent.click(arrow("next")!);
+    await vi.waitFor(() => expect(floor(el)!.allZones).toBe(false));
+    await navigate(el, bills ? "Bills" : "Tables");
+    await vi.waitFor(() => expect(floor(el)!.allZones).toBe(true));
+    expect(!!root.querySelector("[data-find-bill]")).toBe(bills);
+    expect(!!root.querySelector("[data-floor-overview-zone]")).toBe(!bills);
+  }
+});
+
 it("opens Find a bill from Bills on All zones", async () => {
-  const { el, root, controls } = await allZones(390, 844, free);
-  await userEvent.click(controls.querySelector<HTMLElement>("[data-view-toggle]")!);
+  const { el, root } = await allZones(390, 844, free);
+  await navigate(el, "Bills");
   await userEvent.click(root.querySelector<HTMLElement>("[data-find-bill]")!);
   await vi.waitFor(() =>
     expect(el.shadowRoot!.querySelector("till-find-bill-screen")).not.toBeNull(),
@@ -845,7 +867,7 @@ it("opens a placed order from Bills through Counter's sent order read", async ()
   await toFloor(el);
   floor(el)!.setAllZones!(true);
   await vi.waitFor(() => expect(floor(el)!.allZones).toBe(true));
-  await userEvent.click(bar(el).querySelector<HTMLElement>("[data-view-toggle]")!);
+  await navigate(el, "Bills");
   const row = () =>
     floor(el)!.shadowRoot!.querySelector<HTMLElement>('[data-waiting-order="wo-1"] .summary');
   await vi.waitFor(() => expect(row()).not.toBeNull());

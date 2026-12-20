@@ -133,7 +133,7 @@ afterEach(cleanupWidgets);
 describe("till-floor-screen: seating a party", () => {
   it("opens the seat dialog for a free table instead of opening a tab at once", async () => {
     const el = await mountFloor([table({ today: today() })], {
-      viewMemory: { read: () => "list", remember: () => {} },
+      bills: true,
     });
     el.canChangeToday = true;
     const opened = capture(el, "open-table");

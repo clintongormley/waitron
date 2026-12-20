@@ -7,7 +7,7 @@ import { TickingClock, ThemeChoiceController, VenueLogoController, baseStyles } 
 import { t } from "../i18n/t.js";
 import type { TillFloorScreen } from "../screens/till-floor-screen.js";
 import {
-  drillControls,
+  navigationBar,
   floorControls,
   pageFromCounter,
   floorMoreRow,
@@ -39,7 +39,6 @@ import {
   counterLogo,
   floorMenu,
   helpSwitch,
-  operatorName,
   transferStatus,
   type ShellMenus,
 } from "./till-shell-menus.js";
@@ -339,6 +338,18 @@ export class TillShell extends LitElement {
     this.dispatchEvent(new CustomEvent(type, { detail, bubbles: true, composed: true }));
   }
 
+  openOrderMenu(): void {
+    const order = this.drillNodes.length
+      ? this.querySelector<HTMLElementTagNameMap["till-table-order-screen"]>(
+          ':scope > till-table-order-screen[slot="drill"]',
+        )
+      : this.querySelector<
+          HTMLElementTagNameMap["till-table-order-screen" | "till-counter-screen"]
+        >(":scope > till-table-order-screen, :scope > till-counter-screen[data-live-ticket]");
+    if (order) return order.openOrderMenu();
+    this.#emit("start-new-order");
+  }
+
   readonly openFloorCounter = (zoneId: string): void => {
     if (this.counterZones.length === 1 && zoneId === this.selectedCounterZoneId) {
       this.#emit("screen-select", { screen: "counter", counterFloor: true });
@@ -379,10 +390,14 @@ export class TillShell extends LitElement {
     };
     const hasDrill = this.floorKitchenOpen || this.drillNodes?.length > 0;
     const floor = this.querySelector<TillFloorScreen>(":scope > till-floor-screen");
-    const orderHasHome = this.querySelector<HTMLElementTagNameMap["till-counter-screen"]>(
-      ":scope > till-counter-screen[data-live-ticket]",
-    )?.counterFloor;
-    const showFooter = !hasDrill && !this.#barless() && !orderHasHome;
+    const orderBar =
+      !this.#barless() &&
+      (hasDrill
+        ? this.drillNodes.some((node) => node.matches("till-table-order-screen"))
+        : !!this.querySelector(
+            ":scope > till-table-order-screen, :scope > till-counter-screen[data-live-ticket]",
+          ));
+    const showFooter = !hasDrill && !this.#barless();
     const drillFooter = hasDrill && this.drillMenu && !this.#barless();
     const bottomFloor = showFooter ? floor : null;
     const counterFooter =
@@ -398,9 +413,6 @@ export class TillShell extends LitElement {
       floor.openCounterFromCard = this.openFloorCounter;
     }
     const till = this.formFactor === "till";
-    const counterSession = counterFooter && till && !this.phone && this.operatorName !== "";
-    const wideFloor = bottomFloor !== null && !this.isNarrowFloor;
-    const barSession = wideFloor || counterSession || (fallbackFooter && !this.isNarrowFloor);
     const brand =
       counterFooter && till
         ? counterLogo(this.#venueLogo.state, this.legalName, this.counterLogoRoom)
@@ -425,7 +437,10 @@ export class TillShell extends LitElement {
         }
         ${!this.#barless() ? transferStatus(this) : nothing}
         ${this.#barless() ? nothing : html`<slot name="notices"></slot>`}
-        <div class="region" ?data-bar-below=${bottomFloor || counterFooter || fallbackFooter}>
+        <div
+          class="region"
+          ?data-bar-below=${orderBar || bottomFloor || counterFooter || fallbackFooter}
+        >
           <main
             class="body"
             ?inert=${hasDrill}
@@ -447,17 +462,18 @@ export class TillShell extends LitElement {
           </div>
         </div>
         ${
-          bottomFloor || counterFooter || fallbackFooter
-            ? floorControls(
-                this,
-                bottomFloor ?? undefined,
-                html`${barSession && this.operatorName ? operatorName(this) : nothing}
-                ${floorMenu(menus, bottomFloor)}`,
-                this.#clock.now,
-                (event, detail) => this.#emit(event, detail),
-              )
-            : drillFooter
-              ? drillControls(floorMenu(menus))
+          orderBar || drillFooter
+            ? html`<div class="floor-controls" ?data-drill-controls=${hasDrill}>
+                ${navigationBar(this, orderBar, floorMenu(menus), menus.emit)}
+              </div>`
+            : bottomFloor || counterFooter || fallbackFooter
+              ? floorControls(
+                  this,
+                  bottomFloor ?? undefined,
+                  floorMenu(menus, bottomFloor),
+                  this.#clock.now,
+                  (event, detail) => this.#emit(event, detail),
+                )
               : nothing
         }
       </div>

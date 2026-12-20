@@ -1432,6 +1432,14 @@ rest, `done` never runs, and it returns true; otherwise it does nothing and retu
 arrow the same way opens the page after the one being opened. The till calls `slideAway` from a map to All zones or to a zone its `swipeZones` gives no tables, such as one
 shown as a list, and `slideIn` on every other page that opens a map; a page to a counter's list calls neither, calls `slideBack` on a `slideAway` under way, and the room goes back to rest. All zones and a list do not slide
 themselves: the name on a blank plan does, and on the way in the page replaces that once it is in.
+
+`navigationBar(shell, order, more, emit, bills)` in `apps/till/src/widgets/floor-bar.ts` draws the till bar.
+Pass the More template and set `order` for Menu. Set `bills` to true for Bills, false for Tables or
+leave it unset on an order. Tables and Bills emit `screen-select` with `screen: "floor"` and the
+chosen `bills` flag. Menu calls `shell.openOrderMenu()`.
+From 800 px wide, the four buttons share the rightmost 420 px of the bar. On smaller screens they
+share the whole bar. The strip spans the floor, Counter list and Bills at both sizes.
+
 Between All zones and a zone shown as a list nothing slides. The map draws no arrows. A page draws
 arrow buttons to the rooms either side with `renderPageArrows` and `pageArrowStyles` from
 `packages/ui/src/components/floor-map-paging.ts`: `--wt-tap-min` squares, hidden until the page
@@ -3332,19 +3340,15 @@ the heading. For a paid order, send `open-paid-order` with its ID. `CounterPaidO
 Paid screen's list. Both views group set menus. The order column uses `sentCells` for the quantity,
 name, details and kitchen note, and `readyToHandOver` for the footer.
 
-Use `floorZoneDot(kind, warning, words)` with `floorZoneMarkStyles` for chooser alerts.
-The dot follows the Ready count on a counter row. Pass the alert words for screen readers.
-
 ### All zones (till)
 
 Use `floorOverview` in `apps/till/src/screens/floor-overview.ts` with the device’s seating areas,
-listed tables, `floorZoneMarks` and `counterZoneSummaries`. `floorZoneMarks` returns `marks` for
-the chooser and `homeMarks` for the home rows. On home, Forgotten and Late take priority
+listed tables, `floorZoneMarks` and `counterZoneSummaries`. On All zones, Forgotten and Late take priority
 over Collect, in that order.
 Counters come before seating areas at every width. Each zone opens from a
 `wt-choice-tile` row. Its hint shows the top alert or the free or ready count. Parked orders
 follow the zones and open by order and counter id. Pending transfers sit above the rows.
-On a phone, List on All zones opens Bills. Pass a list renderer to `floorOverview` for each room.
+Bills in the bottom bar opens the list for all zones. Pass a list renderer to `floorOverview` for each room.
 Use `billTableRow` on phones and `floorListCard` on wide tills. Unpaid sent Counter orders
 follow Parked under Preparing.
 

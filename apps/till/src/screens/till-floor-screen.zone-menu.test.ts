@@ -1,6 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { page } from "vitest/browser";
-import { cleanupWidgets, mountWidget, floorRoomControls } from "../widgets/test-helpers.js";
+import {
+  cleanupWidgets,
+  mountWidget,
+  floorRooms,
+  toggleFloorView,
+} from "../widgets/test-helpers.js";
 import type { TillFloorScreen } from "./till-floor-screen.js";
 import "./till-floor-screen.js";
 import type { TillApi } from "../api/client.js";
@@ -101,15 +106,7 @@ const menuOf = (el: TillFloorScreen) =>
   el.shadowRoot!.querySelector<TillFloorZoneMenu>(".actions till-floor-zone-menu");
 
 async function showZone(el: TillFloorScreen, zoneId: string): Promise<void> {
-  (await floorRoomControls(el))
-    .querySelector<HTMLElement>(`[data-floor-zone="${zoneId}"]`)!
-    .click();
-  await el.updateComplete;
-}
-
-async function toggleView(el: TillFloorScreen): Promise<void> {
-  el.shadowRoot!.querySelector<HTMLElement>("[data-view-toggle]")!.click();
-  await el.updateComplete;
+  await floorRooms(el, zoneId);
 }
 
 function countRefreshes(el: TillFloorScreen): { count: number } {
@@ -134,8 +131,6 @@ function refusal(el: TillFloorScreen): string | null {
 
 afterEach(cleanupWidgets);
 
-// The toolbar's List/Map button and a menu only for today's plan are the wider screen's; a phone's
-// menu is in "the zone menu on a phone and wider".
 const startWidth = innerWidth,
   startHeight = innerHeight;
 beforeEach(async () => {
@@ -163,13 +158,13 @@ describe("till-floor-screen: the zone menu", () => {
     expect(menuOf(el)!.zone).toEqual(zones[0]);
     expect(menuOf(el)!.tables.map((each) => each.id)).toEqual(["t1", "t2", "t9", "t3"]);
 
-    await toggleView(el);
+    await toggleFloorView(el);
     expect(el.shadowRoot!.querySelector("wt-floor-map")).toBeNull();
     expect(menuOf(el)).not.toBeNull();
 
     await showZone(el, "z2");
     expect(menuOf(el)).toBeNull();
-    await toggleView(el);
+    await toggleFloorView(el);
     expect(menuOf(el)).toBeNull();
   });
 
@@ -178,7 +173,7 @@ describe("till-floor-screen: the zone menu", () => {
     await showZone(el, "z1");
     expect(el.shadowRoot!.querySelector("wt-floor-map")).not.toBeNull();
     expect(menuOf(el)).toBeNull();
-    await toggleView(el);
+    await toggleFloorView(el);
     expect(menuOf(el)).toBeNull();
   });
 
@@ -367,10 +362,10 @@ describe("till-floor-screen: the zone menu on a phone and wider", () => {
     await el.updateComplete;
   }
 
-  it("at 1280 keeps List and the menu in the toolbar, with no heading, and names the recorded set", async () => {
+  it("at 1280 keeps only the plan menu in the toolbar, with no heading, and names the recorded set", async () => {
     const el = await mountAt(1280);
     const toggle = el.shadowRoot!.querySelector<HTMLElement>(".actions [data-view-toggle]");
-    expect(toggle?.textContent?.trim()).toBe("List");
+    expect(toggle).toBeNull();
     expect(await entries(el)).toEqual(["Add a spare table", "Taken off", "Reset to Dinner plan"]);
   });
 
@@ -388,57 +383,29 @@ describe("till-floor-screen: the zone menu on a phone and wider", () => {
     );
   });
 
-  it("at 390 moves List into the menu, above the muted heading and the three items, and Map on the list", async () => {
+  it("at 390 keeps the heading and plan actions without a view switch", async () => {
     const el = await mountAt(390);
     expect(el.shadowRoot!.querySelector("[data-view-toggle]")).toBeNull();
     expect(await entries(el)).toEqual([
-      "List",
       "heading: Today's plan · Inside",
       "Add a spare table",
       "Taken off",
       "Reset to Dinner plan",
     ]);
-    await chooseItem(el, "view");
-    expect(el.shadowRoot!.querySelector("wt-floor-map")).toBeNull();
-    expect((await entries(el))[0]).toBe("Map");
-    await chooseItem(el, "view");
-    expect(el.shadowRoot!.querySelector("wt-floor-map")).not.toBeNull();
   });
 
-  it("at 390 gives someone who cannot change today's plan a menu holding only List or Map", async () => {
-    const el = await mountAt(390, { canChangeToday: false });
-    expect(await entries(el)).toEqual(["List"]);
-    await chooseItem(el, "view");
-    expect(await entries(el)).toEqual(["Map"]);
+  it("at 390 omits the menu without permission to change the plan", async () => {
+    expect(menuOf(await mountAt(390, { canChangeToday: false }))).toBeNull();
   });
-
   it("at 390 names the menu for today's plan while it holds the plan's items", async () => {
     const el = await mountAt(390);
     expect(await menuName(el)).toBe("Today's plan");
   });
 
-  it("at 390 names the menu for the floor's view when it holds only List or Map", async () => {
-    const el = await mountAt(390, { canChangeToday: false });
-    expect(await menuName(el)).toBe("Tables view");
-  });
-
-  it("at 390 gives a zone with no plan a menu holding only List or Map", async () => {
+  it("at 390 omits the menu without a plan", async () => {
     const el = await mountAt(390);
     await showZone(el, "z2");
-    expect(await entries(el)).toEqual(["Map"]);
-  });
-
-  it("at 390 gives a floor with no zones a menu holding only List or Map", async () => {
-    const el = await mountAt(390, { zones: [] });
-    expect(await entries(el)).toEqual(["Map"]);
-  });
-
-  it("at 390 keeps the toggle's event inside the screen", async () => {
-    const el = await mountAt(390);
-    const escaped: string[] = [];
-    el.addEventListener("zone-toggle-view", () => escaped.push("zone-toggle-view"));
-    await chooseItem(el, "view");
-    expect(escaped).toEqual([]);
+    expect(menuOf(el)).toBeNull();
   });
 
   it("asks for the zones as well as the tables after a reset, sent or refused", async () => {

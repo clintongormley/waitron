@@ -132,8 +132,7 @@ export class TillCounterScreen extends LitElement {
   @property({ attribute: false }) stationMoveLines: StoredLines | null = null;
   @property({ attribute: false }) makeAtStations: Station[] = [];
   @property({ type: Boolean }) customItem = false;
-  /** Whether the person lacks `order.custom_item`, so a tap asks for the PIN of someone who holds
-   * it; every tap asks again. */
+  /** Each tap requires fresh approval for `order.custom_item`. */
   @property({ type: Boolean }) customItemAsks = false;
   @state() private customItemApprovers?: StaffMember[];
   @state() private customItemApproverError: ApproverRefusal | null = null;
@@ -406,8 +405,6 @@ export class TillCounterScreen extends LitElement {
     if (narrowed) void this.#focusShown((this.renderRoot as ShadowRoot).activeElement);
   }
 
-  /** Narrowing shuts the menu away, and with it a control that had focus there; focus then goes to
-   * Menu, which opens it again. */
   async #focusShown(focused: Element | null): Promise<void> {
     await this.updateComplete;
     await this.renderRoot.querySelector("till-tender-pay")?.updateComplete;
@@ -551,6 +548,11 @@ export class TillCounterScreen extends LitElement {
 
   #emit(name: string, detail: object): void {
     this.dispatchEvent(new CustomEvent(name, { detail, bubbles: true, composed: true }));
+  }
+
+  openOrderMenu(): void {
+    if (!this.#editsDraft || this.busy || this.orderInFlight) return;
+    if (!this.wide) void this.#showMenu(true);
   }
 
   async #showMenu(open: boolean, restoring = false): Promise<void> {
@@ -909,7 +911,7 @@ export class TillCounterScreen extends LitElement {
                 round,
                 busy: this.busy || this.orderInFlight,
                 sendLoading: this.placing,
-                openMenu: narrow && this.#editsDraft ? () => void this.#showMenu(true) : undefined,
+                openMenu: narrow && this.#editsDraft ? () => this.openOrderMenu() : undefined,
                 message: this.#refusals.lines,
               }}
               .store=${this.store}

@@ -4,7 +4,7 @@ import {
   cleanupWidgets,
   mountWidget,
   toggleFloorView,
-  floorRoomControls,
+  floorRooms,
 } from "../widgets/test-helpers.js";
 import type { TillFloorScreen } from "./till-floor-screen.js";
 import "./till-floor-screen.js";
@@ -143,21 +143,6 @@ async function tapMap(el: TillFloorScreen, tableId: string): Promise<void> {
 const seatDialog = (el: TillFloorScreen) =>
   el.shadowRoot!.querySelector<TillSeatDialog>("till-seat-dialog");
 
-it("keeps the Map button usable when the list is offline", async ({ onTestFinished }) => {
-  const size = [innerWidth, innerHeight] as const;
-  onTestFinished(() => page.viewport(...size));
-  await page.viewport(1024, 768);
-  const el = await mount({ zones: [zone({ hasPlan: true })], canChangeToday: true });
-  await click(el, "[data-view-toggle]");
-  el.offlineAt = Date.now();
-  await el.updateComplete;
-
-  const root = el.shadowRoot!;
-  const toggle = root.querySelector("[data-view-toggle]")!;
-  const { x, y, width, height } = toggle.getBoundingClientRect();
-  expect(root.elementFromPoint(x + width / 2, y + height / 2)).toBe(toggle);
-});
-
 it("keeps the first job visible in the offline phone list", async ({ onTestFinished }) => {
   const size = [innerWidth, innerHeight] as const;
   onTestFinished(() => page.viewport(...size));
@@ -165,7 +150,7 @@ it("keeps the first job visible in the offline phone list", async ({ onTestFinis
   const el = await mount({
     handheld: true,
     useFloorFooter: true,
-    viewMemory: { read: () => "list", remember: () => {} },
+    bills: true,
     tablesAnswered: true,
     tables: [table2(3)],
     offlineAt: Date.now(),
@@ -220,7 +205,7 @@ it("blocks keyboard activation of stale table jobs until a fresh read", async ()
   const el = await mount({
     handheld: true,
     useFloorFooter: true,
-    viewMemory: { read: () => "list", remember: () => {} },
+    bills: true,
     tablesAnswered: true,
     zones: [zone()],
     tables: [table2(3)],
@@ -252,7 +237,7 @@ it("keeps keyboard focus on a table's row when a refresh changes the table's top
   const el = await mount({
     handheld: true,
     useFloorFooter: true,
-    viewMemory: { read: () => "list", remember: () => {} },
+    bills: true,
     tablesAnswered: true,
     zones: [zone()],
     tables: held([]),
@@ -341,10 +326,9 @@ describe("till-floor-screen's guest count and re-read", () => {
     expect(seen.count).toBe(2);
   });
 
-  it("polls an empty map with no today's rows after the view is chosen", async () => {
-    const el = await mount({ tables: [table()] });
+  it("polls a wide floor with no today's rows", async () => {
+    const el = await mount({ tables: [table()], wideFloor: true });
     const seen = countRefreshes(el);
-    await toggleFloorView(el);
     vi.advanceTimersByTime(15_000);
     expect(seen.count).toBe(1);
   });
@@ -415,7 +399,7 @@ describe("till-floor-screen's guest count and re-read", () => {
       const el = await mount({
         handheld: true,
         useFloorFooter: true,
-        viewMemory: { read: () => "list", remember: () => {} },
+        bills: true,
         tablesAnswered: true,
         tables: [table(), table2(0)],
       });
@@ -509,12 +493,11 @@ describe("hierarchy deletion snapshots", () => {
         table({ id: "t2", zoneId: "z2", label: "Surviving table", today: today() }),
       ],
     });
-    (await floorRoomControls(el)).querySelector<HTMLElement>('[data-floor-zone="z1"]')!.click();
-    await el.updateComplete;
+    await floorRooms(el, "z1");
     el.zones = [zone({ id: "z2", name: "Terrace", displayOrder: 1 })];
     el.tables = [table({ id: "t2", zoneId: "z2", label: "Surviving table", today: today() })];
     await el.updateComplete;
-    expect((await floorRoomControls(el)).querySelector('[data-floor-zone="z1"]')).toBeNull();
+    expect((await floorRooms(el)).map((row) => row.dataset.floorOverviewZone)).toEqual(["z2"]);
     expect(
       el.shadowRoot!.querySelector<HTMLElement & { fitKey: string }>("wt-floor-map")!.fitKey,
     ).toBe("z2");

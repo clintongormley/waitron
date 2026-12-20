@@ -845,7 +845,10 @@ describe("the order's dock reaches the window's edges", () => {
         await resized(order);
         const box = dock.getBoundingClientRect();
         expect(
-          Math.abs(box.bottom - innerHeight),
+          Math.abs(
+            box.bottom -
+              shell(el).shadowRoot!.querySelector("[data-floor-bar]")!.getBoundingClientRect().top,
+          ),
           `bottom, scrolled to ${top}`,
         ).toBeLessThanOrEqual(1);
         expect(Math.abs(box.right - innerWidth), `end, scrolled to ${top}`).toBeLessThanOrEqual(1);
@@ -1105,7 +1108,8 @@ describe("a dish just added shows whole above the dock without scrolling", () =>
           .querySelector("till-sent-orders")!
           .shadowRoot!.querySelector("wt-course-heading")!;
         expect(course.expanded).toBe(false);
-        expect(scroller.scrollTop).toBe(0);
+        if (width === 390) expect(scroller.scrollTop).toBe(0);
+        else expect(dockTop - box.bottom).toBeCloseTo(12, 0);
       }
     },
   );

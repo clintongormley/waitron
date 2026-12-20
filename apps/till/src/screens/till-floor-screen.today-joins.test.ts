@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import type { FloorMapDrop, WtFloorMap } from "@waitron/ui";
-import { cleanupWidgets, mountWidget, floorRoomControls } from "../widgets/test-helpers.js";
+import { cleanupWidgets, mountWidget, floorRooms } from "../widgets/test-helpers.js";
 import type { TillFloorScreen } from "./till-floor-screen.js";
 import "./till-floor-screen.js";
 import { currentLocale, fill, setLocale, t } from "../i18n/t.js";
@@ -931,8 +931,7 @@ describe("till-floor-screen: joins and the room's revision", () => {
     await drop(el, { tableId: "t3", x: 44, y: 3, targetId: null });
     expect(api.moveToday).toHaveBeenLastCalledWith("t3", { x: 44, y: 3 }, 8);
 
-    (await floorRoomControls(el)).querySelector<HTMLElement>('[data-floor-zone="z2"]')!.click();
-    await el.updateComplete;
+    await floorRooms(el, "z2");
     await drop(el, { tableId: "t9", x: 9, y: 3, targetId: null });
     expect(api.moveToday).toHaveBeenLastCalledWith("t9", { x: 9, y: 3 }, 5);
   });
@@ -1149,8 +1148,7 @@ describe("floor join scope and recovery", () => {
     );
     const el = await mount(tables(), api, [zone(), zone({ id: "z2", name: "Terrace" })]);
     await joinDrop(el);
-    (await floorRoomControls(el)).querySelector<HTMLElement>('[data-floor-zone="z2"]')!.click();
-    await el.updateComplete;
+    await floorRooms(el, "z2");
     answer(snapshot);
     await settle(el);
     expect(dialogs(el)).toEqual([]);

@@ -478,7 +478,7 @@ describe("Counter under the till's header", () => {
   it.each([
     ["the queue", { counterFloor: true, store: new WorkingOrderStore() }],
     ["a sale", {}],
-  ])("restores the Counter zone bar after a screen opened over %s closes", async (_, screen) => {
+  ])("restores the Counter bar after a screen opened over %s closes", async (_, screen) => {
     const { shell } = await inCounterShell(1280, 800, "till", screen);
     const root = shell.shadowRoot!;
     const bar = root.querySelector("[data-floor-bar]")!;
@@ -494,7 +494,15 @@ describe("Counter under the till's header", () => {
       expect(root.querySelector("main")!.inert).toBe(false);
       const returned = root.querySelector("[data-floor-bar]")!;
       expect(rect(returned).bottom).toBe(before);
-      expect(returned.querySelector("[data-floor-zone-chooser]")).toBeVisible();
+      if ("counterFloor" in screen) {
+        expect(returned.querySelector('button[aria-current="page"]')?.textContent?.trim()).toBe(
+          "Tables",
+        );
+      } else {
+        const menu = returned.querySelector('button[aria-current="page"]');
+        expect(menu).toBeVisible();
+        expect(menu?.textContent?.trim()).toBe("Menu");
+      }
     });
   });
 

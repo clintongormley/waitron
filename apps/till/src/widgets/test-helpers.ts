@@ -1,6 +1,5 @@
 import { pastFootChange } from "./early-press.test-helpers.js";
 import axe from "axe-core";
-import { render } from "lit";
 import type { TillFloorScreen } from "../screens/till-floor-screen.js";
 import { commands, page, userEvent } from "vitest/browser";
 import { beforeEach, expect, onTestFinished, vi, type Mock } from "vitest";
@@ -85,10 +84,10 @@ export const menuOpen = (menu: Element): boolean =>
   "true";
 
 export async function openAllZones(shell: HTMLElement) {
-  const menu = shell.shadowRoot!.querySelector("[data-floor-zone-chooser]")!;
-  await userEvent.click(menu.shadowRoot!.querySelector("button")!);
-  if (framesRun()) await slidIn(actionSheetPart(menu.shadowRoot!));
-  await userEvent.click(menu.querySelector("[data-floor-all-zones]")!);
+  const tables = () =>
+    shell.shadowRoot!.querySelector<HTMLButtonElement>("[data-floor-bar] > button");
+  await vi.waitFor(() => expect(tables()?.disabled).toBe(false));
+  await userEvent.click(tables()!);
 }
 
 export async function openTillMore(shell: HTMLElement, layer?: "bills" | "phone" | "you") {
@@ -1304,25 +1303,24 @@ export async function measured(): Promise<void> {
     await new Promise((resolve) => requestAnimationFrame(resolve));
 }
 
-/** Uses the same room choices as a shell with this Floor mounted. */
-export async function floorRoomControls(floor: TillFloorScreen): Promise<HTMLElement> {
-  const controls = document.createElement("div");
-  render(
-    floor.footerControls({
-      counters: [],
-      openCounter: () => undefined,
-    }),
-    controls,
-  );
-  floor.parentElement!.append(controls);
-  try {
-    await controls.querySelector<HTMLElement & { updateComplete: Promise<unknown> }>(
-      "till-floor-menu-layers",
-    )!.updateComplete;
-    return controls;
-  } finally {
-    controls.remove();
-  }
+export async function floorRooms(floor: TillFloorScreen, choose?: string) {
+  const { useFloorFooter, tablesAnswered, allZones, bills } = floor;
+  Object.assign(floor, {
+    useFloorFooter: true,
+    tablesAnswered: true,
+    allZones: true,
+    bills: false,
+  });
+  await floor.updateComplete;
+  const rows = [
+    ...floor.shadowRoot!.querySelectorAll<HTMLElementTagNameMap["wt-choice-tile"]>(
+      "[data-floor-overview-zone]",
+    ),
+  ];
+  if (choose !== undefined) rows.find((row) => row.dataset.floorOverviewZone === choose)!.click();
+  Object.assign(floor, { useFloorFooter, tablesAnswered, allZones, bills });
+  await floor.updateComplete;
+  return rows;
 }
 
 /** Opens List's folded groups, so the cards in them are drawn. */
@@ -1362,17 +1360,10 @@ export function floorJobRows(floor: HTMLElement, tableId: string) {
   }));
 }
 
-/** Presses the floor's List/Map toggle: the toolbar's button, or on a phone the zone menu's item. */
 export async function toggleFloorView(
-  floor: HTMLElement & { updateComplete: Promise<unknown> },
+  floor: HTMLElement & { bills: boolean; updateComplete: Promise<unknown> },
 ): Promise<void> {
-  const root = floor.shadowRoot!;
-  const toggle =
-    root.querySelector<HTMLElement>("[data-view-toggle]") ??
-    root
-      .querySelector("till-floor-zone-menu")!
-      .shadowRoot!.querySelector<HTMLElement>('[data-menu-item="view"]')!;
-  toggle.click();
+  floor.bills = !floor.bills;
   await floor.updateComplete;
 }
 

@@ -1,4 +1,5 @@
 import { pastEarlyPress, usePressClock } from "./widgets/early-press.test-helpers.js";
+import { chooseRoom, navigate } from "../test/floor-navigation.js";
 import { openTestTable } from "../test/open-test-table.js";
 import { appRefusal } from "../test/order-refusal.js";
 import { answeredPartyAllergy } from "../test/answered-party-allergy.js";
@@ -351,8 +352,7 @@ async function toFloor(el: TillApp): Promise<void> {
 }
 
 async function openRoomDraft(el: TillApp, zoneId: string, name: string): Promise<void> {
-  if (tableOrder(el) !== null) await toFloor(el);
-  shell(el).shadowRoot!.querySelector<HTMLElement>(`[data-floor-zone="${zoneId}"]`)!.click();
+  await chooseRoom(el, zoneId);
   await unsentRow(name).click({ timeout: 1500 });
 }
 
@@ -608,7 +608,12 @@ describe("till-app: reopening tables on a handheld", () => {
 
     const controls = shell(el).shadowRoot!.querySelector("[data-drill-controls]")!;
     expect(controls.querySelector("[data-bar-table]")).toBeNull();
-    expect(controls.querySelector(".floor-bar > wt-row-actions:only-child")).not.toBeNull();
+    expect(controls.querySelector(".floor-bar > wt-row-actions")).toBeVisible();
+    expect(
+      [...controls.querySelectorAll(".floor-bar > button")].map((button) =>
+        button.textContent?.trim(),
+      ),
+    ).toEqual(["Tables", "Menu", "Bills"]);
     emit(shell(el), "open-table", { tableId: "t9", seated: true, draft: true });
     await flush(el, 6);
     expect(el.shadowRoot!.querySelector("till-find-bill-screen")?.checkVisibility() ?? false).toBe(
@@ -646,7 +651,12 @@ describe("till-app: reopening tables on a handheld", () => {
     expect(findBillPath).toContain("/view/find-bill");
     const controls = shell(el).shadowRoot!.querySelector("[data-drill-controls]")!;
     expect(controls.querySelector("[data-bar-table]")).toBeNull();
-    expect(controls.querySelector(".floor-bar > wt-row-actions:only-child")).not.toBeNull();
+    expect(controls.querySelector(".floor-bar > wt-row-actions")).toBeVisible();
+    expect(
+      [...controls.querySelectorAll(".floor-bar > button")].map((button) =>
+        button.textContent?.trim(),
+      ),
+    ).toEqual(["Tables", "Menu", "Bills"]);
     emit(shell(el), "open-table", { tableId: "t9", seated: true, draft: true });
     await flush(el, 6);
     await showView(tableOrder(el)!, "order", { ifShown: true });
@@ -954,10 +964,15 @@ describe("till-app: reopening tables on a handheld", () => {
     await flush(el);
     expect(tableOrder(el)?.orderId).toBeUndefined();
     expect(floor(el)).toBeNull();
-    await page.getByRole("button", { name: "Tables", exact: true }).click();
+    const bar = shell(el).shadowRoot!.querySelector("[data-floor-bar]")!;
+    await page.elementLocator(bar).getByRole("button", { name: "Tables", exact: true }).click();
     await flush(el);
     expect(floor(el)).not.toBeNull();
     expect(tableOrder(el)).toBeNull();
+    await userEvent.click(
+      floor(el)!.shadowRoot!.querySelector<HTMLElement>('[data-floor-overview-zone="z1"]')!,
+    );
+    await flush(el);
     expect(location.pathname).toBe("/app/tabs/floor/zone/z1");
     await expect.element(unsentRow("T4")).toBeVisible();
   });
@@ -980,6 +995,15 @@ describe("till-app: the bill a table opens", () => {
     await pageAt(390, 844);
     server.bills.add("wo-5");
     const t4 = t4Unsent(savedAt(unsent("wo-5", "p1"), "2026-10-26T12:05:00.000Z", 2));
+    const today = {
+      placement: { x: 2, y: 3, width: 2, height: 2, shape: "round", rotation: 0 },
+      seats: 4,
+      fixed: false,
+      takenOff: false,
+      joinId: null,
+      joinSeats: null,
+      zoneRevision: 0,
+    } as const;
     const { el } = await mountApp({
       ...twoBills,
       getDeviceIdentity: vi
@@ -987,37 +1011,21 @@ describe("till-app: the bill a table opens", () => {
         .mockResolvedValue({ deviceId: `floor-${view}`, formFactor: "pos" }),
       getDeviceZones: vi.fn().mockResolvedValue(deviceZonesFixture(undefined, ["z1", "z2"])),
       getTablesState: vi.fn().mockResolvedValue([
-        {
-          ...t4,
-          today: {
-            placement:
-              view === "tray"
-                ? null
-                : { x: 2, y: 3, width: 2, height: 2, shape: "round", rotation: 0 },
-            seats: 4,
-            fixed: false,
-            takenOff: false,
-            joinId: null,
-            joinSeats: null,
-            zoneRevision: 0,
-          },
-        },
-        { ...table9WithAnas, zoneId: "z2" },
+        { ...t4, today: view === "tray" ? { ...today, placement: null } : today },
+        { ...table9WithAnas, zoneId: view === "tray" ? "z1" : "z2", today },
       ]),
     });
     await signIn(el);
     await toFloor(el);
 
-    const changeView = page.getByRole("button", {
-      name: view === "list" ? "List" : "Map",
-      exact: true,
-    });
-    if (changeView.query() !== null) await changeView.click();
     if (view === "list") {
-      await page.getByRole("button", { name: /^T4\b.*Not sent/ }).click({ timeout: 1_000 });
+      await navigate(el, "Bills");
+      await unsentRow("T4").click({ timeout: 1_000 });
     } else if (view === "tray") {
+      await chooseRoom(el, "z1");
       floor(el)!.shadowRoot!.querySelector<HTMLButtonElement>('[data-tray-table="t4"]')!.click();
     } else {
+      await chooseRoom(el, "z1");
       const tableOnMap = () =>
         floor(el)
           ?.shadowRoot?.querySelector("wt-floor-map")

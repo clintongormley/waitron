@@ -832,7 +832,7 @@ it.each([390, 1280])(
   },
 );
 
-it("draws a Counter ticket in the till at 390 px with its top bar on the page's top edge and its foot at the window edge", async () => {
+it("draws a Counter ticket in the till at 390 px with its top bar on the page's top edge and its foot above the navigation bar", async () => {
   // The page's padding reads the tokens from the document, as the till's own page does.
   applyTokens(document.documentElement);
   onTestFinished(() => document.documentElement.removeAttribute("data-wt-theme-root"));
@@ -848,10 +848,10 @@ it("draws a Counter ticket in the till at 390 px with its top bar on the page's 
   const tender = screen.shadowRoot!.querySelector("till-tender-pay")!;
   const foot = inShadow(tender, "[data-counter-order-foot]").getBoundingClientRect();
   expect(foot.bottom).toBe(inShadow(screen, ".body.grid-body").getBoundingClientRect().bottom);
-  expect(
-    document.querySelector("till-shell")!.shadowRoot!.querySelector(".floor-controls"),
-  ).toBeNull();
-  expect(foot.bottom).toBe(innerHeight);
+  const navigation = inShadow(document.querySelector("till-shell"), "[data-floor-bar]");
+  expect(foot.bottom).toBe(navigation.getBoundingClientRect().top);
+  const inset = parseFloat(getComputedStyle(navigation, "::after").height);
+  expect(navigation.getBoundingClientRect().bottom + inset).toBe(innerHeight);
   const menuButton = inShadow(tender, '[data-foot="menu"]');
   expect(menuButton.getBoundingClientRect().left - foot.left).toBe(12);
   for (let i = 0; i < 20; i++)
@@ -1108,7 +1108,7 @@ it("keeps the cash-at-till explanation across the payment card", async () => {
   expect(note.width).toBe(inShadow(el, ".idle-actions").getBoundingClientRect().width);
 });
 
-it.each([390, 1280])("shows the Spanish Counter zone in the bottom bar at %i px", async (width) => {
+it.each([390, 1280])("shows the Spanish Tables button on Counter at %i px", async (width) => {
   setLocale("es-ES");
   await page.viewport(width, 844);
   const { el } = await mountWidget<TillShell>("till-shell", {
@@ -1119,15 +1119,9 @@ it.each([390, 1280])("shows the Spanish Counter zone in the bottom bar at %i px"
     selectedCounterZoneId: "bar",
     activeScreen: "counter",
   });
-  const menu = el.shadowRoot!.querySelector<HTMLElement>(
-    "[data-floor-bar] [data-floor-zone-chooser]",
-  )!;
-  await (menu as TillShell).updateComplete;
-  const label = menu.querySelector<HTMLElement>('[slot="trigger"]')!;
-  expect(label.querySelector("span")!.textContent).toBe("Barra");
-  expect(menu.getAttribute("sheet-label")).toBe(es["floor.zones"]);
-  expect(menu.getBoundingClientRect().right).toBeLessThanOrEqual(width);
-  expect(menu.shadowRoot!.querySelector("button")!.scrollWidth).toBeLessThanOrEqual(
-    menu.shadowRoot!.querySelector("button")!.clientWidth,
-  );
+  const tables = el.shadowRoot!.querySelector<HTMLButtonElement>("[data-floor-bar] > button")!;
+  expect(tables.textContent?.trim()).toBe(es["tab.floor"]);
+  expect(tables.getAttribute("aria-current")).toBe("page");
+  expect(tables.getBoundingClientRect().right).toBeLessThanOrEqual(width);
+  expect(tables.scrollWidth).toBeLessThanOrEqual(tables.clientWidth);
 });

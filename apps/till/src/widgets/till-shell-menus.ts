@@ -109,17 +109,6 @@ function clockLabel(shell: TillShell): string {
   );
 }
 
-export function operatorName(shell: TillShell): TemplateResult {
-  return html`<span class="operator"
-    ><span class="operator-label">${shell.operatorName}</span>${
-      shell.clockAvailable
-        ? html` ${shell.clockState?.state === "out" ? nothing : html`<span class=${`clock-dot ${shell.clockState?.state ?? "unknown"}`} aria-hidden="true"></span>`}
-            <span class="visually-hidden" data-clock-state>${clockLabel(shell)}</span>`
-        : nothing
-    }</span
-  >`;
-}
-
 function operatorActions({ shell, emit }: ShellMenus): TemplateResult {
   const state = shell.clockState;
   if (state === null && !shell.clockError) return html``;

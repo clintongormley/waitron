@@ -73,18 +73,18 @@ describe("till-floor-screen: the zones wrap round", () => {
   it("offers the last zone before the first and the first after the last", () => {
     const rooms = three.map(({ id, name }) => ({ key: id, name }));
     const names = (key: string) => {
-      const swipes = swipeRooms(rooms, key, [], () => undefined, 0);
+      const swipes = swipeRooms(rooms, key, [], 0);
       return [swipes?.previous?.name, swipes?.next?.name];
     };
     expect(names("z1")).toEqual(["Patio", "Bar"]);
     expect(names("z2")).toEqual(["Terrace", "Patio"]);
     expect(names("z3")).toEqual(["Bar", "Terrace"]);
     expect(names("z9")).toEqual([undefined, undefined]);
-    expect(swipeRooms(rooms.slice(0, 1), "z1", [], () => undefined, 0)).toEqual({
+    expect(swipeRooms(rooms.slice(0, 1), "z1", [], 0)).toEqual({
       previous: undefined,
       next: undefined,
     });
-    const two = swipeRooms(rooms.slice(0, 2), "z1", [], () => undefined, 0);
+    const two = swipeRooms(rooms.slice(0, 2), "z1", [], 0);
     expect([two?.previous?.name, two?.next?.name]).toEqual(["Bar", "Bar"]);
   });
 

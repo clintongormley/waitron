@@ -103,7 +103,7 @@ async function atFloor(
   if (view === "all zones") Object.assign(el, { floorAllZones: true });
   await flush(el);
   const controls = shell(el).shadowRoot!;
-  if (view === "list") controls.querySelector<HTMLElement>("[data-view-toggle]")!.click();
+  if (view === "list") Object.assign(el, { billsMode: true });
   await flush(el);
   const floor = shell(el).querySelector<TillFloorScreen>("till-floor-screen")!;
   if (!dots) {

@@ -1,7 +1,6 @@
 import { afterEach, expect, it, vi } from "vitest";
 import { commands, page, userEvent } from "vitest/browser";
 import type { PartyAllergyRead } from "@waitron/module";
-import { actionSheetPart, slidIn } from "@waitron/ui/src/test-helpers.js";
 import type { TableSignal } from "@waitron/shared";
 import { balanceOf } from "../test/bill-pay-app.js";
 import { deferred } from "../test/clock-app.js";
@@ -32,14 +31,6 @@ import type { CapabilityFlag } from "./layout.js";
 import { openAllZones, pageAt, panelBackButton, resetPage } from "./widgets/test-helpers.js";
 import { codeMessage } from "./i18n/codes.js";
 import type { TillSupervisorOverrideDialog } from "./widgets/supervisor-override-dialog.js";
-
-/** Opens the zone picker, whose button names the zone shown, and waits for it to stop: a tap aimed
- * at a row still below the bar misses it. */
-async function openZones(shown: string) {
-  const button = page.getByRole("button", { name: shown, exact: true });
-  await button.click();
-  await slidIn(actionSheetPart(button.element().getRootNode() as ShadowRoot));
-}
 
 const items = [{ lineId: "lager", quantity: "1.500" }];
 const ready: TableSignal = {
@@ -340,7 +331,7 @@ it.each([true, false])(
       );
       await expect.element(fire).not.toBeInTheDocument();
       await expect
-        .element(page.getByRole("button", { name: "Comedor", exact: true }))
+        .element(page.getByRole("heading", { name: "Comedor", exact: true }))
         .toBeVisible();
     } else {
       await vi.waitFor(() => expect(listGroups).toHaveBeenCalled());
@@ -495,9 +486,14 @@ it("shows the chosen collection station across the device’s zones until staff 
   await expect.element(page.getByText("Nothing to collect", { exact: true })).toBeVisible();
   await expect.element(page.getByText("To collect", { exact: true })).toBeVisible();
   await expect.element(heading).toBeVisible();
-  await openZones("Bar");
-  await page.getByRole("menuitemradio", { name: "Comedor", exact: true }).click();
-  await expect.element(page.getByRole("button", { name: "Comedor", exact: true })).toBeVisible();
+  emit(shell(el), "screen-select", { screen: "floor", bills: false });
+  await vi.waitFor(() =>
+    expect(floor(el)!.shadowRoot!.querySelector("[data-floor-overview-zone]")).not.toBeNull(),
+  );
+  await userEvent.click(
+    floor(el)!.shadowRoot!.querySelector<HTMLElement>(`[data-floor-overview-zone="${zone.id}"]`)!,
+  );
+  await expect.element(page.getByRole("heading", { name: "Comedor", exact: true })).toBeVisible();
   await expect.element(heading).not.toBeInTheDocument();
 });
 

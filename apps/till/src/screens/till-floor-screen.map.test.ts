@@ -7,7 +7,7 @@ import {
   mountWidget,
   openFloorGroups,
   toggleFloorView,
-  floorRoomControls,
+  floorRooms,
 } from "../widgets/test-helpers.js";
 import { mapTables } from "../state/floor-map.js";
 import { currentLocale, setLocale, t } from "../i18n/t.js";
@@ -222,11 +222,11 @@ it("gives the phone map top space and fills both paging dots", async () => {
     });
     shell.append(el);
     const controls = shell.shadowRoot!;
-    await vi.waitFor(() =>
-      expect(
-        controls.querySelector('[data-floor-zone="z2"] [data-floor-alert-dot][data-mark="bill"]'),
-      ).toBeTruthy(),
-    );
+    expect(
+      (await floorRooms(el, "z1")).find((row) => row.dataset.floorOverviewZone === "z2")!.dataset
+        .mark,
+    ).toBe("bill");
+    await vi.waitFor(() => expect(controls.querySelectorAll("[data-zone-dot]")).toHaveLength(2));
     expect(page.getByRole("button", { name: /^Patio/ }).elements()).toEqual([]);
     const paging = controls.querySelector(".floor-paging-line")!;
     const root = el.shadowRoot!;
@@ -405,9 +405,9 @@ describe("till-floor-screen on the new map", () => {
     expect(el.shadowRoot!.querySelector("wt-floor-canvas")).toBeNull();
     expect(el.shadowRoot!.querySelector("wt-floor-map")).toBeNull();
     expect(el.shadowRoot!.querySelector('.grid [data-table="t1"]')).not.toBeNull();
-    await toggleFloorView(el);
-    expect(mapOf(el)).not.toBeNull();
-    expect(mapOf(el).tables).toEqual([]);
+    expect(el.shadowRoot!.querySelector("[data-view-toggle]")).toBeNull();
+    el.wideFloor = true;
+    await el.updateComplete;
     expect(el.shadowRoot!.querySelector('[data-tray-table="t1"]')).not.toBeNull();
   });
 
@@ -618,8 +618,7 @@ describe("till-floor-screen on the new map", () => {
       zones: [zone(), zone({ id: "z2", name: "Terraza", displayOrder: 1 })],
       tables: [planned("t1"), planned("t2", { zoneId: "z2" })],
     });
-    (await floorRoomControls(el)).querySelector<HTMLElement>('[data-floor-zone="z2"]')!.click();
-    await el.updateComplete;
+    await floorRooms(el, "z2");
     expect(mapOf(el).fitKey).toBe("z2");
     expect(mapOf(el).tables.map((t) => t.id)).toEqual(["t2"]);
   });
@@ -636,7 +635,7 @@ describe("till-floor-screen on the new map", () => {
     await new Promise(requestAnimationFrame);
     await new Promise(requestAnimationFrame);
     await map.updateComplete;
-    (await floorRoomControls(el)).querySelector<HTMLElement>('[data-floor-zone="z2"]')!.click();
+    el.selectedZoneId = "z2";
     await el.updateComplete;
     expect(mapOf(el)).toBe(map);
     // Long enough for a second update to land, so a fit run one update early shows as misplaced.

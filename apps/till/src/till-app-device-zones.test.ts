@@ -1,4 +1,5 @@
 import { pastEarlyPress, usePressClock } from "./widgets/early-press.test-helpers.js";
+import { allZones, chooseRoom, navigate } from "../test/floor-navigation.js";
 import { appRefusal, appRefusals } from "../test/order-refusal.js";
 import { actionSheetPart, slidIn } from "@waitron/ui/src/test-helpers.js";
 import { deepActiveElement } from "@waitron/ui/src/tabbable.js";
@@ -36,7 +37,7 @@ import type { FloorZone } from "./api/floor-api.js";
 import type { CounterWaitingOrder, HeldOrderSummary } from "./api/orders-api.js";
 import type { ZoneOffers } from "./api/menu-api.js";
 import type { TillShell } from "./widgets/till-shell.js";
-import { pendingFloorControls } from "./widgets/floor-bar.js";
+
 import type { TillCounterScreen } from "./screens/till-counter-screen.js";
 import type { TillTableOrderScreen } from "./screens/till-table-order-screen.js";
 import { ServerRouter } from "./api/server-router.js";
@@ -253,10 +254,7 @@ async function mount(
 const shell = (el: TillApp) => el.shadowRoot!.querySelector<TillShell>("till-shell")!;
 const counter = (el: TillApp) =>
   el.shadowRoot!.querySelector<TillCounterScreen>("till-counter-screen");
-const zoneChooser = (el: TillApp) =>
-  shell(el).shadowRoot!.querySelector<HTMLElementTagNameMap["wt-row-actions"]>(
-    "[data-floor-zone-chooser]",
-  );
+
 async function browserBack(el: TillApp) {
   const moved = new Promise((done) => addEventListener("popstate", done, { once: true }));
   history.back();
@@ -264,15 +262,6 @@ async function browserBack(el: TillApp) {
   await expect.poll(() => navigationGuardFor(window)!.hasPendingNavigation).toBe(false);
   await el.updateComplete;
 }
-async function openZoneChooser(el: TillApp) {
-  await vi.waitFor(() => expect(zoneChooser(el)).not.toBeNull());
-  const chooser = zoneChooser(el)!;
-  await chooser.updateComplete;
-  await userEvent.click(chooser.shadowRoot!.querySelector("button")!);
-  await slidIn(actionSheetPart(chooser.shadowRoot!));
-  return chooser;
-}
-
 describe("live device zones", () => {
   beforeEach(() => vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] }));
   afterEach(() => vi.useRealTimers());
@@ -708,9 +697,9 @@ it("a table-only device starts on Floor and never asks for an unrestricted count
   expect(api.getDeviceZones).toHaveBeenCalledOnce();
   expect(api.listDefaultZoneOffers).not.toHaveBeenCalled();
   expect(api.listZoneOffers).not.toHaveBeenCalled();
-  await vi.waitFor(() => expect(zoneChooser(el)).not.toBeNull());
+
   expect(shell(el).shadowRoot!.querySelector('[role="tab"]')).toBeNull();
-  expect(zoneChooser(el)!.label).toBe("Room");
+  await expect.element(page.getByRole("heading", { name: "Room", exact: true })).toBeVisible();
   const floor = el.shadowRoot!.querySelector("till-floor-screen")!;
   expect(floor.zones.map((zone) => zone.id)).toEqual(["room"]);
 });
@@ -727,14 +716,13 @@ it("an empty scope mounts no selling screen and offers a recoverable explanation
   expect(api.setServiceZone).not.toHaveBeenCalled();
 });
 
-it("shows the selected counters in the chooser and filters Floor independently of transfer metadata", async () => {
+it("shows the selected counters and filters Floor independently of transfer metadata", async () => {
   const { el, api } = await mount(selection(["bar", "shop", "garden"], "shop"));
   expect(counter(el)?.selectedServiceZoneId).toBe("shop");
   expect(shell(el).counterZones.map((zone) => zone.id)).toEqual(["bar", "shop"]);
-  expect(zoneChooser(el)?.label).toBe("Shop");
+
   expect(counter(el)!.shadowRoot!.querySelector(".service-zone")).toBeNull();
-  await openZoneChooser(el);
-  await page.getByRole("menuitemradio", { name: "Garden", exact: true }).click();
+  await chooseRoom(el, "garden");
   await vi.waitFor(() => expect(el.shadowRoot!.querySelector("till-floor-screen")).not.toBeNull());
   const floor = el.shadowRoot!.querySelector("till-floor-screen")!;
   expect(floor.zones.map((zone) => zone.id)).toEqual(["garden"]);
@@ -785,7 +773,7 @@ it("a click on another Counter zone is refused with basket lines and during a su
   expect(api.listZoneOffers).not.toHaveBeenCalled();
 });
 
-it("choosing a Counter zone from wide Floor opens Counter once and closes its checked list", async () => {
+it("choosing a Counter zone from wide All zones opens Counter once", async () => {
   await pageAt(1180, 820);
   try {
     const { el, api } = await mount(selection(["bar", "shop", "room"], "room"), {
@@ -794,11 +782,10 @@ it("choosing a Counter zone from wide Floor opens Counter once and closes its ch
     el.startNewOrder();
     await el.updateComplete;
     expect(counter(el)).toBeNull();
-    const menu = await openZoneChooser(el);
-    await userEvent.click(menu.querySelector<HTMLElement>('[data-floor-counter-zone="shop"]')!);
+    const menu = await allZones(el);
+    await userEvent.click(menu.querySelector<HTMLElement>('[data-floor-overview-counter="shop"]')!);
     await vi.waitFor(() => expect(counter(el)?.selectedServiceZoneId).toBe("shop"));
     expect(api.listZoneOffers).toHaveBeenCalledExactlyOnceWith("shop");
-    expect(menuOpen(menu)).toBe(false);
     expect(counter(el)?.shadowRoot?.querySelector("till-menu-browser")).toBeNull();
     await page.getByRole("button", { name: "New order", exact: true }).click();
     await vi.waitFor(() =>
@@ -833,11 +820,12 @@ it("opens the chosen narrow-floor counter after retrying a scoped offer read", a
       shell(el)
         .shadowRoot!.querySelector('[data-floor-bar] [data-test="more-menu"]')!
         .getBoundingClientRect().right;
-    const chooser = await openZoneChooser(el);
+    await allZones(el);
     const floorEdge = moreEdge();
-    const shop = page.getByRole("menuitem", { name: counterName, exact: true });
+    const shop = page.getByRole("button", { name: counterName, exact: true });
     expect(shop.query()).not.toBeNull();
-    expect(page.getByRole("menuitem", { name: "Patio counter" }).query()).toBeNull();
+    expect(shop.element().getBoundingClientRect().right).toBeLessThanOrEqual(innerWidth);
+    expect(page.getByRole("button", { name: "Patio counter" }).query()).toBeNull();
     shell(el).dispatchEvent(
       new CustomEvent("counter-zone-selected", {
         detail: { zoneId: "patio" },
@@ -853,17 +841,14 @@ it("opens the chosen narrow-floor counter after retrying a scoped offer read", a
       expect(appRefusal(el)?.textContent).toContain("Could not load menus for this zone"),
     );
     expect(counter(el)).toBeNull();
-    expect(menuOpen(chooser)).toBe(false);
-    await openZoneChooser(el);
+
     await shop.click();
     await vi.waitFor(() => expect(counter(el)?.selectedServiceZoneId).toBe("shop"));
     expect(api.listZoneOffers.mock.calls).toEqual([["shop"], ["shop"]]);
-    const counterTrigger = page.getByRole("button", { name: counterName, exact: true }).element();
-    expect(counterTrigger.getBoundingClientRect().right).toBeLessThanOrEqual(innerWidth);
+
     expect(moreEdge()).toBeCloseTo(floorEdge, 0);
-    await openZoneChooser(el);
-    await page.getByRole("menuitemradio", { name: "Room", exact: true }).click();
-    await vi.waitFor(() => expect(zoneChooser(el)?.label).toBe("Room"));
+    await chooseRoom(el, "room");
+    await expect.element(page.getByRole("heading", { name: "Room", exact: true })).toBeVisible();
   } finally {
     await resetPage();
   }
@@ -935,8 +920,10 @@ it("opens a counter's floor and moves food to Ready as the kitchen finishes it",
     });
     await vi.waitFor(() => expect(stream.reads).not.toHaveLength(0));
     stream.event("ready");
-    const chooser = await openZoneChooser(el);
-    await userEvent.click(chooser.querySelector<HTMLElement>('[data-floor-counter-zone="bar"]')!);
+    const chooser = await allZones(el);
+    await userEvent.click(
+      chooser.querySelector<HTMLElement>('[data-floor-overview-counter="bar"]')!,
+    );
     await vi.waitFor(() =>
       expect(page.getByRole("button", { name: "New order" }).query()).not.toBeNull(),
     );
@@ -1083,14 +1070,8 @@ it.each([false, true])(
         { smallScreen },
       );
       await vi.waitFor(() => expect(stream.reads).not.toHaveLength(0));
-      let chooser = await openZoneChooser(el);
-      const mark = () =>
-        chooser.querySelector('[data-floor-counter-zone="bar"] [data-mark="ready"]');
-      await vi.waitFor(() => expect(mark()?.textContent).toBe("1 ready"));
-      expect(getComputedStyle(mark()!).backgroundColor).toBe("rgba(0, 0, 0, 0)");
+      const overview = await allZones(el);
       expect(listCounterWaiting).toHaveBeenCalledTimes(1);
-      await page.getByRole("menuitemradio", { name: "All zones", exact: true }).click();
-      const overview = el.shadowRoot!.querySelector("till-floor-screen")!.shadowRoot!;
       const card = () => overview.querySelector('[data-floor-overview-counter="bar"]');
       await vi.waitFor(() => expect(card()).toHaveProperty("hint", "1 ready"));
       expect(overview.querySelectorAll("[data-parked]")).toHaveLength(1);
@@ -1098,14 +1079,11 @@ it.each([false, true])(
       const box = (part: string) => parked.querySelector(`.${part}`)!.getBoundingClientRect();
       expect(box("meta").left).toBeGreaterThan(box("state").right);
       expect(box("counter-list-row").height).toBe(64);
-      chooser = await openZoneChooser(el);
 
       listCounterWaiting.mockResolvedValue([ready, hidden]);
       stream.event("ready");
       stream.event("change", JSON.stringify([{ type: "ticket_items" }]));
-      await vi.waitFor(() => expect(mark()?.textContent).toBe("2 ready"));
-      expect(chooser.querySelector('[data-floor-counter-zone="shop"]')).toBeNull();
-      await userEvent.keyboard("{Escape}");
+
       const bar = page.getByRole("button", { name: /Bar.*1 ready/ });
       await vi.waitFor(() => expect(card()).toHaveProperty("hint", "2 ready"));
       expect(overview.querySelector('[data-floor-overview-counter="shop"]')).toBeNull();
@@ -1176,6 +1154,13 @@ it("starts New order from Floor with the sole selected counter's menu open", asy
   }
 });
 
+it("Menu starts an unplaced basket with two counters and no saved choice", async () => {
+  const { el } = await mount(selection(["bar", "shop"], null));
+  await navigate(el, "Menu");
+  await vi.waitFor(() => expect(counter(el)?.store.unplaced).toBe(true));
+  expect(counter(el)!.products.length).toBeGreaterThan(0);
+});
+
 it("offers only a collection name for Menu on a Counter-only till", async () => {
   const { el } = await mount(selection(["bar"], "bar"));
   el.startNewOrder();
@@ -1188,6 +1173,37 @@ it("offers only a collection name for Menu on a Counter-only till", async () => 
   expect(page.getByText("A table", { exact: true }).query()).toBeNull();
 });
 
+it.each([
+  ["bar", "bar"],
+  ["room", "room"],
+  ["room", "bar"],
+])("Menu starts an unplaced order from %s with %s loaded", async (start, loaded) => {
+  await pageAt(360, 800);
+  try {
+    const { el, api } = await mount(
+      selection(start === "bar" ? ["bar"] : ["room", "bar"], start),
+      { listDefaultZoneOffers: vi.fn().mockResolvedValue(zoneOffers(loaded)) },
+      { smallScreen: true },
+    );
+    await vi.waitFor(() =>
+      expect(
+        el.shadowRoot!.querySelector("till-floor-screen, [data-counter-floor]"),
+      ).not.toBeNull(),
+    );
+    const reads = api.listZoneOffers.mock.calls.length;
+    await navigate(el, "Menu");
+    await expect
+      .poll(() => counter(el)?.shadowRoot?.querySelector("till-menu-browser")?.checkVisibility())
+      .toBe(true);
+    expect(counter(el)?.selectedServiceZoneId).toBe("bar");
+    expect(counter(el)?.store.unplaced).toBe(true);
+    expect(api.listZoneOffers).toHaveBeenCalledTimes(reads + 1);
+    expect(api.listZoneOffers).toHaveBeenLastCalledWith("bar");
+  } finally {
+    await resetPage();
+  }
+});
+
 it("starts on the Counter floor for a counter-only till and opens the basket from New order", async () => {
   const { el } = await mount(selection(["bar"], "bar"));
   const newOrder = page.getByRole("button", { name: "New order", exact: true });
@@ -1197,19 +1213,6 @@ it("starts on the Counter floor for a counter-only till and opens the basket fro
   await vi.waitFor(() =>
     expect(counter(el)?.shadowRoot?.querySelector("till-menu-browser")).not.toBeNull(),
   );
-});
-
-it.each([
-  ["names the only zone a device may use as plain text in the Counter bar", [zones[0]!], true],
-  ["keeps the zone button while the device may choose another zone", zones, false],
-] as const)("%s", async (_, allowed, plain) => {
-  const { el } = await mount({ ...selection(["bar"], "bar"), zones: allowed });
-  await vi.waitFor(() =>
-    expect(shell(el).shadowRoot!.querySelector("[data-floor-bar]")).not.toBeNull(),
-  );
-  const bar = shell(el).shadowRoot!.querySelector("[data-floor-bar]")!;
-  expect(bar.querySelector("[data-floor-zone-name]")?.textContent).toBe(plain ? "Bar" : undefined);
-  expect(zoneChooser(el) === null).toBe(plain);
 });
 
 it("loads the two Counter queues once at sign-in and reads no empty table map", async () => {
@@ -1341,8 +1344,8 @@ it("opens a prepared counter from the narrow floor without the old queue shortcu
     const { el, api } = await mount(selection(["room", "bar"], "room"), {
       listDefaultZoneOffers: vi.fn().mockResolvedValue(zoneOffers("bar")),
     });
-    await openZoneChooser(el);
-    const bar = page.getByRole("menuitem", { name: "Bar", exact: true });
+    await allZones(el);
+    const bar = page.getByRole("button", { name: "Bar", exact: true });
     expect(bar.query()).not.toBeNull();
     expect(shell(el).shadowRoot!.querySelector("[data-counter-orders]")).toBeNull();
     const initialReads = api.listDefaultZoneOffers.mock.calls.length;
@@ -1375,11 +1378,10 @@ describe("picking a Counter zone while the basket has lines or an order is in fl
       .find((refusal) => refusal.matches('[role="alert"]'))
       ?.textContent?.trim() ?? null;
   async function requestZone(el: TillApp, zoneId: string) {
-    await vi.waitFor(() => expect(zoneChooser(el)).toBeNull());
     emit(shell(el), "counter-zone-selected", { zoneId, counterFloor: true });
     await el.updateComplete;
   }
-  const popoverOpen = (el: TillApp) => menuOpen(zoneChooser(el)!);
+
   async function retrieveFromParked(el: TillApp) {
     const store = counter(el)!.store!;
     emit(counter(el)!, "retrieve-order", { id: "wo-1" });
@@ -1426,7 +1428,7 @@ describe("picking a Counter zone while the basket has lines or an order is in fl
     expect(store.lines.map((line) => line.product.productId)).toEqual(["coffee"]);
     expect(alert(el)).toBeNull();
     expect(api.listZoneOffers).not.toHaveBeenCalled();
-    expect(zoneChooser(el)).toBeNull();
+
     expect(counter(el)!.selectedServiceZoneId).toBe("bar");
   });
 
@@ -1445,11 +1447,11 @@ describe("picking a Counter zone while the basket has lines or an order is in fl
     const push = vi.spyOn(history, "pushState");
 
     try {
-      await openZoneChooser(el);
-      await page.getByRole("menuitem", { name: "Bar", exact: true }).click();
+      await allZones(el);
+      await page.getByRole("button", { name: "Bar", exact: true }).click();
 
       await vi.waitFor(() => expect(counter(el)).not.toBeNull());
-      expect(pushedPaths(push)).toEqual(["/app/tabs/floor/window/1", "/app/tabs/counter/zone/bar"]);
+      expect(pushedPaths(push)).toEqual(["/app/tabs/counter/zone/bar"]);
     } finally {
       push.mockRestore();
     }
@@ -1459,13 +1461,12 @@ describe("picking a Counter zone while the basket has lines or an order is in fl
     expect(parkOrder).toHaveBeenCalledOnce();
     expect(alert(el)).toBeNull();
     expect(api.listZoneOffers).toHaveBeenCalledExactlyOnceWith("bar");
-    expect(page.getByRole("button", { name: "Bar", exact: true }).query()).not.toBeNull();
+    expect(counter(el)?.selectedServiceZoneId).toBe("bar");
 
     await browserBack(el);
     expect(location.pathname).toBe("/app/tabs/floor");
     expect(counter(el)).toBeNull();
     expect(el.shadowRoot!.querySelector("till-floor-screen")).not.toBeNull();
-    expect(popoverOpen(el)).toBe(false);
     await browserBack(el);
     await expect.poll(() => navigationGuardFor(window)!.position.index).toBe(floorIndex - 1);
     expect(location.pathname).toBe("/app/tabs/counter");
@@ -1475,7 +1476,7 @@ describe("picking a Counter zone while the basket has lines or an order is in fl
     expect(parkOrder).toHaveBeenCalledOnce();
     expect(alert(el)).toBeNull();
     expect(api.listZoneOffers).toHaveBeenCalledExactlyOnceWith("bar");
-    expect(page.getByRole("button", { name: "Bar", exact: true }).query()).not.toBeNull();
+    expect(counter(el)?.selectedServiceZoneId).toBe("bar");
   });
 
   it.each([true, false])(
@@ -1498,8 +1499,7 @@ describe("picking a Counter zone while the basket has lines or an order is in fl
         },
         { smallScreen },
       );
-      await openZoneChooser(el);
-      await page.getByRole("menuitemradio", { name: "All zones", exact: true }).click();
+      await allZones(el);
       await vi.waitFor(() =>
         expect(page.getByRole("button", { name: /^No\. 51/ }).query()).not.toBeNull(),
       );
@@ -1518,8 +1518,7 @@ describe("picking a Counter zone while the basket has lines or an order is in fl
         .mockResolvedValue([{ ...parkedOrder, id: heldOrder.id, label: "Lunch" }]),
       retrieveWorkingOrder: vi.fn().mockResolvedValue(heldOrder),
     });
-    await openZoneChooser(el);
-    await page.getByRole("menuitemradio", { name: "All zones", exact: true }).click();
+    await allZones(el);
     expect(page.getByRole("button", { name: /Lunch/ }).query()).toBeNull();
     await page.getByRole("button", { name: /^No\. 51/ }).click({ timeout: 2000 });
     await vi.waitFor(() => expect(counter(el)?.store?.id).toBe(heldOrder.id));
@@ -1536,8 +1535,7 @@ describe("picking a Counter zone while the basket has lines or an order is in fl
     expect(store.id).toBe(heldOrder.id);
     emit(shell(el), "screen-select", { screen: "floor" });
     await vi.waitFor(() => expect(counter(el)).toBeNull());
-    await openZoneChooser(el);
-    await page.getByRole("menuitemradio", { name: "All zones", exact: true }).click();
+    await allZones(el);
     const floor = el.shadowRoot!.querySelector("till-floor-screen")!;
     await vi.waitFor(() =>
       expect(
@@ -1602,28 +1600,18 @@ describe("picking a Counter zone while the basket has lines or an order is in fl
     expect(alert(el)).toBeNull();
   });
 
-  it("pops the list chooser and keeps history and stations unchanged on the edited order's own zone", async () => {
+  it("keeps history and stations unchanged on the edited order's own zone", async () => {
     const { el, api } = await mount(selection(["bar", "shop"], "bar"));
     expect(location.pathname).toBe("/app/tabs/counter");
-    const before = navigationGuardFor(window)!.position.index;
+
     const stationReads = api.listStations.mock.calls.length;
     const push = vi.spyOn(history, "pushState");
     const replace = vi.spyOn(history, "replaceState");
     try {
-      await openZoneChooser(el);
-      await userEvent.keyboard("{Escape}");
-      await vi.waitFor(() => expect(location.pathname).toBe("/app/tabs/counter"));
-      await expect.poll(() => navigationGuardFor(window)!.hasPendingNavigation).toBe(false);
-      expect(pushedPaths(push)).toEqual(["/app/tabs/counter/window/1"]);
-      expect(navigationGuardFor(window)!.position.index).toBe(before);
-      expect(replace).not.toHaveBeenCalled();
-      expect(api.listStations).toHaveBeenCalledTimes(stationReads);
-      expect(alert(el)).toBeNull();
-      expect(popoverOpen(el)).toBe(false);
       expect(counter(el)!.shadowRoot!.querySelector("till-counter-floor")).not.toBeNull();
       await page.getByRole("button", { name: "New order", exact: true }).click();
       counter(el)!.store.addProduct(counter(el)!.products[0]!, "1");
-      await vi.waitFor(() => expect(zoneChooser(el)).toBeNull());
+
       const edited = navigationGuardFor(window)!.position.index;
       push.mockClear();
       replace.mockClear();
@@ -2362,22 +2350,14 @@ describe("a handheld's zones", () => {
     await floorZoneIds(el);
     await floor(el).updateComplete;
     await shell(el).updateComplete;
-    return zoneChooser(el)?.querySelector<HTMLElement>('[data-floor-zone][aria-checked="true"]')
-      ?.dataset.floorZone;
+    const title = floor(el).shadowRoot!.querySelector("h1")?.textContent?.trim();
+    return floor(el).zones.find((zone) => zone.name === title || zone.name + " · Closed" === title)
+      ?.id;
   }
 
   async function showZone(el: TillApp, zoneId: string) {
-    await floorZoneIds(el);
-    const chooser = await openZoneChooser(el);
-    await userEvent.click(chooser.querySelector<HTMLElement>(`[data-floor-zone="${zoneId}"]`)!);
+    await chooseRoom(el, zoneId);
     await vi.waitFor(() => expect(activeTab(el)).resolves.toBe(zoneId));
-  }
-
-  async function switchView(el: TillApp) {
-    await userEvent.click(
-      shell(el).shadowRoot!.querySelector<HTMLElement>("[data-floor-bar] [data-view-toggle]")!,
-    );
-    await floor(el).updateComplete;
   }
 
   const placementCases = [
@@ -2433,7 +2413,7 @@ describe("a handheld's zones", () => {
         Object.assign(offers.offers[0]!, { unitPrice: "0.00", grossPrice: "0.00" });
         api.listZoneOffers.mockResolvedValue(offers);
       }
-      el.startNewOrder();
+      await navigate(el, "Menu");
       await vi.waitFor(() => expect(counter(el)?.store.unplaced).toBe(true));
       expect(counter(el)!.selectedServiceZoneId).toBe(zone);
       expect(api.listZoneOffers).toHaveBeenCalledWith(zone);
@@ -2701,24 +2681,24 @@ describe("a handheld's zones", () => {
       expect(await floorZoneIds(el)).toEqual(["garden"]);
       await floor(el).updateComplete;
       expect(floor(el).shadowRoot!.querySelector("nav.tabs")).toBeNull();
-      const chooser = await openZoneChooser(el);
+      const chooser = await allZones(el);
       expect(
-        [...chooser.querySelectorAll("[data-floor-zone]")].map((row) =>
-          row.getAttribute("data-floor-zone"),
+        [...chooser.querySelectorAll("[data-floor-overview-zone]")].map((row) =>
+          row.getAttribute("data-floor-overview-zone"),
         ),
       ).toEqual(["garden"]);
     },
   );
 
   it.each(handhelds)(
-    "with two zones chosen the chooser lists those two zones (%s)",
+    "with two zones chosen All zones lists those two zones (%s)",
     async (formFactor) => {
       const { el } = await mountHandheld(selection(["room", "garden"], "room"), formFactor);
       await floorZoneIds(el);
-      const chooser = await openZoneChooser(el);
+      const chooser = await allZones(el);
       expect(
-        [...chooser.querySelectorAll("[data-floor-zone]")].map((row) =>
-          row.getAttribute("data-floor-zone"),
+        [...chooser.querySelectorAll("[data-floor-overview-zone]")].map((row) =>
+          row.getAttribute("data-floor-overview-zone"),
         ),
       ).toEqual(["room", "garden"]);
     },
@@ -2778,24 +2758,17 @@ describe("a handheld's zones", () => {
             ]),
           },
         );
-        if (previous === "all") {
-          await openZoneChooser(el);
-          await page.getByRole("menuitemradio", { name: "All zones", exact: true }).click();
-        } else await showZone(el, previous);
-        await vi.waitFor(() =>
-          expect(zoneChooser(el)?.shadowRoot!.querySelector(":popover-open")).toBeNull(),
-        );
-        const chooser = await openZoneChooser(el);
+        const chooser = await allZones(el);
         expect(
-          [...chooser.querySelectorAll("[data-floor-counter-zone]")].map((row) =>
-            row.getAttribute("data-floor-counter-zone"),
+          [...chooser.querySelectorAll("[data-floor-overview-counter]")].map((row) =>
+            row.getAttribute("data-floor-overview-counter"),
           ),
         ).toEqual(["bar"]);
-        expect(chooser.querySelector('[data-floor-zone="bar"]')).toBeNull();
-        const bar = chooser.querySelector<HTMLButtonElement>('[data-floor-counter-zone="bar"]')!;
-        await vi.waitFor(() =>
-          expect(bar.querySelector('[data-mark="ready"]')?.textContent).toBe("1 ready"),
-        );
+        expect(chooser.querySelector('[data-floor-overview-zone="bar"]')).toBeNull();
+        const bar = chooser.querySelector<HTMLButtonElement>(
+          '[data-floor-overview-counter="bar"]',
+        )!;
+        await vi.waitFor(() => expect(bar).toHaveProperty("hint", "1 ready"));
         await userEvent.click(bar);
         await vi.waitFor(() => {
           expect(
@@ -2808,7 +2781,7 @@ describe("a handheld's zones", () => {
         });
         expect(api.listZoneOffers).toHaveBeenCalledWith("bar");
         expect(location.pathname).toBe("/app/tabs/counter/zone/bar");
-        expect(zoneChooser(el)?.label).toBe("Bar");
+
         expect(page.getByRole("heading", { name: "Bar", exact: true }).query()).toBeNull();
         expect(shell(el).shadowRoot!.querySelector('[role="tablist"]')).toBeNull();
         await expect.element(page.getByRole("button", { name: "More", exact: true })).toBeVisible();
@@ -2817,24 +2790,11 @@ describe("a handheld's zones", () => {
         await expect
           .element(page.getByRole("button", { name: "New order", exact: true }))
           .toBeVisible();
-        const counterChooser = await openZoneChooser(el);
-        if (previous === "all") {
-          expect(
-            counterChooser
-              .querySelector('[data-floor-counter-zone="bar"]')
-              ?.getAttribute("aria-checked"),
-          ).toBe("true");
-          await page.getByRole("menuitemradio", { name: "All zones", exact: true }).click();
-        } else {
-          await userEvent.click(
-            counterChooser.querySelector<HTMLElement>('[data-floor-zone="garden"]')!,
-          );
-        }
+        if (previous === "all") await allZones(el);
+        else await showZone(el, previous);
         expect(await floorZoneIds(el)).toEqual(["room", "garden"]);
         if (previous === "all") {
-          expect(
-            zoneChooser(el)?.querySelector("[data-floor-all-zones]")?.getAttribute("aria-checked"),
-          ).toBe("true");
+          expect(floor(el).allZones).toBe(true);
         } else {
           expect(await activeTab(el)).toBe(previous);
           expect(location.pathname).toBe(`/app/tabs/floor/zone/${previous}`);
@@ -2889,10 +2849,12 @@ describe("a handheld's zones", () => {
         listZoneOffers: vi.fn(() => offers.promise),
       },
     );
-    const chooser = await openZoneChooser(el);
-    await userEvent.click(chooser.querySelector<HTMLElement>('[data-floor-counter-zone="bar"]')!);
+    const chooser = await allZones(el);
+    await userEvent.click(
+      chooser.querySelector<HTMLElement>('[data-floor-overview-counter="bar"]')!,
+    );
     expect(api.listZoneOffers).toHaveBeenCalledWith("bar");
-    await vi.waitFor(() => expect(chooser.shadowRoot!.querySelector(":popover-open")).toBeNull());
+
     await showZone(el, "garden");
     await expect.poll(() => location.pathname).toBe("/app/tabs/floor/zone/garden");
     offers.resolve(zoneOffers("bar"));
@@ -3044,16 +3006,18 @@ describe("a handheld's zones", () => {
     expect(await activeTab(el)).toBe("garden");
   });
 
-  it("offers a till's selected rooms from Counter before the first Floor read", async () => {
+  it("offers a till's selected rooms from Counter through All zones", async () => {
     const { el } = await mount(selection(["bar", "room", "garden"], "bar"));
     await vi.waitFor(() => expect(counter(el)?.selectedServiceZoneId).toBe("bar"));
-    const chooser = await openZoneChooser(el);
+    const chooser = await allZones(el);
     expect(
-      [...chooser.querySelectorAll<HTMLElement>("[data-floor-zone]")].map(
-        (row) => row.dataset.floorZone,
+      [...chooser.querySelectorAll<HTMLElement>("[data-floor-overview-zone]")].map(
+        (row) => row.dataset.floorOverviewZone,
       ),
     ).toEqual(["room", "garden"]);
-    await userEvent.click(chooser.querySelector<HTMLElement>('[data-floor-zone="garden"]')!);
+    await userEvent.click(
+      chooser.querySelector<HTMLElement>('[data-floor-overview-zone="garden"]')!,
+    );
     await vi.waitFor(() => expect(activeTab(el)).resolves.toBe("garden"));
     expect(location.pathname).toBe("/app/tabs/floor/zone/garden");
   });
@@ -3619,31 +3583,22 @@ describe("a handheld's zones", () => {
         await tapFloor(el);
         expect(await activeTab(el)).toBe("garden");
         await showZone(el, "room");
-        const chooser = await openZoneChooser(el);
-        const all = page.getByRole("menuitemradio", { name: "All zones", exact: true });
-        expect(all.query(), "All zones is offered in the chooser").not.toBeNull();
-        expect(chooser.querySelector('[role="menuitemradio"]')).toBe(all.element());
-        await all.click();
+        await allZones(el);
         const gardenRow = page.getByRole("button", { name: /Garden.*Not sent/i });
         await expect.element(gardenRow).toBeVisible();
-        expect(shell(el).shadowRoot!.querySelector("[data-view-toggle]")?.textContent?.trim()).toBe(
-          "List",
-        );
+
         await gardenRow.click();
         await page.getByRole("button", { name: /table-garden.*Not sent/i }).click();
         await vi.waitFor(() => expect(orderScreen(el)?.draftStore).toBeTruthy());
         await tapFloor(el);
         expect(await activeTab(el)).toBe("garden");
-        await openZoneChooser(el);
-        await all.click();
-        expect(zoneChooser(el)?.label).toBe("All zones");
+        await allZones(el);
         await expect.poll(() => location.pathname).toBe("/app/tabs/floor/zone/garden");
         await openTillMore(shell(el));
         const layout = page.getByRole("button", { name: /^Room layout/ });
         expect(layout.query()).toBeNull();
         await userEvent.keyboard("{Escape}");
-        await openZoneChooser(el);
-        await page.getByRole("menuitemradio", { name: "Room", exact: true }).click();
+        await chooseRoom(el, "room");
         await openTillMore(shell(el));
         await expect.element(layout).toBeVisible();
       } finally {
@@ -3655,19 +3610,17 @@ describe("a handheld's zones", () => {
       await pageAt(390, 844);
       try {
         const { el } = await mountTables(selection(["room", "garden"], "room"));
-        await openZoneChooser(el);
-        await page.getByRole("menuitemradio", { name: "All zones", exact: true }).click();
-        await vi.waitFor(() => expect(zoneChooser(el)?.label).toBe("All zones"));
+        await allZones(el);
+        expect(floor(el).allZones).toBe(true);
         await pageAt(900, 844);
-        await vi.waitFor(() => expect(zoneChooser(el)?.label).toBe("All zones"));
+        expect(floor(el).allZones).toBe(true);
         await page.getByRole("button", { name: /Garden.*Not sent/i }).click();
         await page.getByRole("button", { name: /table-garden.*Not sent/i }).click();
         await vi.waitFor(() => expect(orderScreen(el)?.draftStore).toBeTruthy());
         await tapFloor(el);
         expect(await activeTab(el)).toBe("garden");
-        await openZoneChooser(el);
-        await page.getByRole("menuitemradio", { name: "All zones", exact: true }).click();
-        await vi.waitFor(() => expect(zoneChooser(el)?.label).toBe("All zones"));
+        await allZones(el);
+        expect(floor(el).allZones).toBe(true);
       } finally {
         await resetPage();
       }
@@ -3677,10 +3630,7 @@ describe("a handheld's zones", () => {
       await pageAt(390, 844);
       try {
         const { el } = await mountHandheld(selection(["room"], "room"));
-        await openZoneChooser(el);
-        const all = page.getByRole("menuitemradio", { name: "All zones", exact: true });
-        expect(all.query(), "All zones is offered with one room").not.toBeNull();
-        await all.click();
+        await allZones(el);
         await expect.element(page.getByRole("button", { name: /Room.*0 free/ })).toBeVisible();
         expect(floor(el).shadowRoot!.querySelector(".floor-job-tables")).toBeNull();
       } finally {
@@ -3859,7 +3809,8 @@ describe("a handheld's zones", () => {
       await openFromFloor(el, "table-garden");
       await tapFloor(el);
       expect(await activeTab(el)).toBe("garden");
-      await showZone(el, "room");
+      await page.getByRole("button", { name: "Previous: Room" }).click({ timeout: 2000 });
+      await vi.waitFor(() => expect(activeTab(el)).resolves.toBe("room"));
       const moved = () =>
         new Promise<void>((done) =>
           window.addEventListener("popstate", () => done(), { once: true }),
@@ -3994,7 +3945,7 @@ describe("a handheld's zones", () => {
         await el.updateComplete;
         expect(floor(el).isConnected).toBe(true);
         expect(roomCard()).toBe(before);
-        expect(zoneChooser(el)).toBeNull();
+
         orderScreen(el)!.dispatchEvent(
           new CustomEvent("back-to-floor", { bubbles: true, composed: true }),
         );
@@ -4060,8 +4011,8 @@ describe("a handheld's zones", () => {
       await vi.waitFor(() =>
         expect(el.shadowRoot!.querySelector("[data-device-zones-empty]")).toBeNull(),
       );
-      await openZoneChooser(el);
-      await page.getByRole("menuitem", { name: "Bar", exact: true }).click();
+      await allZones(el);
+      await page.getByRole("button", { name: "Bar", exact: true }).click();
       await vi.waitFor(() => expect(counter(el)?.selectedServiceZoneId).toBe("bar"));
       expect(notice(el)).not.toContain(t("device_zones.read_failed"));
     });
@@ -4329,7 +4280,9 @@ describe("a handheld's zones", () => {
         expect(waiting(el)).toBeUndefined();
         await backToFloor(el);
         if (formFactor === "phone-portrait")
-          expect(zoneChooser(el)?.querySelector('[data-floor-counter-zone="bar"]')).not.toBeNull();
+          expect(
+            (await allZones(el)).querySelector('[data-floor-overview-counter="bar"]'),
+          ).not.toBeNull();
       },
     );
 
@@ -4377,7 +4330,7 @@ describe("a handheld's zones", () => {
       });
       const { store, products } = counter(el)!;
       store.addProduct(products[0]!, "1");
-      await vi.waitFor(() => expect(zoneChooser(el)).toBeNull());
+
       shell(el).dispatchEvent(new CustomEvent("select-floor-zone", { detail: "room" }));
       await vi.waitFor(() => expect(floor(el)?.tables.map((row) => row.id)).toEqual([table.id]));
       store.addProduct(products[0]!, "1");
@@ -4750,7 +4703,7 @@ describe("a handheld's zones", () => {
     expect(api.getDeviceZones).not.toHaveBeenCalled();
   });
 
-  describe("floor cues and the remembered view", () => {
+  describe("floor cues and room maps", () => {
     const readyIn = (
       id: string,
       zoneId: string,
@@ -4788,13 +4741,6 @@ describe("a handheld's zones", () => {
     const readyRows = (el: TillApp) => [
       ...floor(el).shadowRoot!.querySelectorAll<HTMLElement>('[data-job="ready"][data-job-table]'),
     ];
-    async function showAllJobs(el: TillApp) {
-      await openZoneChooser(el);
-      await page.getByRole("menuitemradio", { name: "All zones", exact: true }).click();
-      await vi.waitFor(() =>
-        expect(floor(el).shadowRoot!.querySelector("[data-floor-overview]")).not.toBeNull(),
-      );
-    }
     const viewOf = (el: TillApp) =>
       floor(el).shadowRoot!.querySelector("wt-floor-map") === null ? "list" : "map";
     async function onReadyFloor(el: TillApp) {
@@ -4802,7 +4748,7 @@ describe("a handheld's zones", () => {
       await floor(el).updateComplete;
     }
 
-    it("opens room cards in wide All zones and restores the room’s narrow List choice", async () => {
+    it("opens room cards in wide All zones and keeps the room map when narrowed", async () => {
       await pageAt(799, 760);
       const room = {
         ...readyIn("t-room", "room"),
@@ -4834,49 +4780,37 @@ describe("a handheld's zones", () => {
       });
       await vi.waitFor(() => expect(floor(el)?.tablesAnswered).toBe(true));
       await floor(el).updateComplete;
-      await switchView(el);
-      expect(viewOf(el)).toBe("list");
-      const chooser = await openZoneChooser(el);
-      const roomMark = chooser.querySelector('[data-floor-zone="room"] [data-mark="ready"]')!;
-      expect(roomMark.textContent?.trim()).toBeTruthy();
-      const badge = roomMark.textContent?.trim();
-      await page.getByRole("menuitemradio", { name: "All zones", exact: true }).click();
+      await allZones(el);
       const root = floor(el).shadowRoot!;
       const cards = () => [
         ...root.querySelectorAll<HTMLButtonElement>("[data-floor-overview-zone]"),
       ];
-      const viewToggle = () => shell(el).shadowRoot!.querySelector("[data-view-toggle]");
       expect(window.innerWidth).toBe(799);
       expect(cards().map((card) => card.dataset.floorOverviewZone)).toEqual(["room", "garden"]);
-      expect(viewToggle()?.textContent?.trim()).toBe("List");
       expect(readyRows(el)).toHaveLength(0);
       await page.viewport(800, 760);
       expect(window.innerWidth).toBe(800);
       await vi.waitFor(() =>
         expect(cards().map((card) => card.dataset.floorOverviewZone)).toEqual(["room", "garden"]),
       );
-      expect(zoneChooser(el)?.label).toBe("All zones");
+      expect(floor(el).allZones).toBe(true);
       expect(floor(el).hasAttribute("data-floor-job-list")).toBe(false);
-      expect(cards()[0]).toHaveProperty("hint", badge);
+      expect(cards()[0]).toHaveAttribute("data-mark", "ready");
       expect(cards()[1]).toHaveProperty("label", "Garden · Closed");
       await page.viewport(1280, 760);
       expect(root.querySelector("[data-floor-overview] wt-floor-map")).toBeNull();
-      const startingFloor = document.createElement("till-floor-screen");
-      startingFloor.firstRead = "placeholder";
-      startingFloor.viewMemory = floor(el).viewMemory;
-      expect(pendingFloorControls(startingFloor, undefined)?.view).toBe("map");
+
       await page.viewport(799, 760);
       await vi.waitFor(() => expect(cards()).toHaveLength(2));
-      expect(viewToggle()?.textContent?.trim()).toBe("List");
       await page.viewport(1280, 760);
       await userEvent.click(cards()[0]!);
       await vi.waitFor(() => expect(activeTab(el)).resolves.toBe("room"));
       expect(viewOf(el)).toBe("map");
       await page.viewport(799, 760);
-      await vi.waitFor(() => expect(viewOf(el)).toBe("list"));
+      await vi.waitFor(() => expect(viewOf(el)).toBe("map"));
       expect(el.shadowRoot!.querySelector("till-table-order-screen")).toBeNull();
       await page.viewport(1280, 760);
-      await showAllJobs(el);
+      await allZones(el);
       cards()[1]!.shadowRoot!.querySelector("button")!.focus();
       await userEvent.keyboard("{Enter}");
       await vi.waitFor(() => expect(activeTab(el)).resolves.toBe("garden"));
@@ -4895,7 +4829,7 @@ describe("a handheld's zones", () => {
       const { el } = await mountHandheld(selection(["room", "garden"], "room"), "till", {
         getTablesState: vi.fn().mockResolvedValue(readyTables()),
       });
-      await showAllJobs(el);
+      await allZones(el);
       const overview = () => floor(el).shadowRoot!.querySelector("[data-floor-overview]");
       expect(overview()).not.toBeNull();
       expect(readyRows(el)).toHaveLength(0);
@@ -4917,7 +4851,7 @@ describe("a handheld's zones", () => {
           getTablesState: vi.fn().mockResolvedValue(readyTables()),
         });
         await onReadyFloor(el);
-        await showAllJobs(el);
+        await allZones(el);
         const rooms = floor(el).shadowRoot!.querySelectorAll("[data-floor-overview-zone]");
         expect(rooms).toHaveLength(1);
         await userEvent.click(rooms[0]!);
@@ -4926,7 +4860,7 @@ describe("a handheld's zones", () => {
       },
     );
 
-    it("the narrow floor says another zone's ready dishes only in the zone list, up to the minute", async () => {
+    it("the narrow floor says another zone's ready dishes only in All zones, up to the minute", async () => {
       vi.useFakeTimers({ toFake: ["Date", "setTimeout", "clearTimeout"] });
       vi.setSystemTime(new Date("2026-11-29T12:00:00Z"));
       const getTablesState = vi
@@ -4944,27 +4878,24 @@ describe("a handheld's zones", () => {
           },
         );
         await onReadyFloor(el);
-        const mark = () =>
-          shell(el).shadowRoot!.querySelector('[data-floor-zone="garden"] [data-mark="ready"]');
-        await vi.waitFor(() => expect(mark()?.textContent?.trim()).toBe("Collect 8 min ago"));
-        const shown = () =>
-          `${shell(el).shadowRoot!.querySelector<HTMLElement>(".floor-controls")!.innerText} ${floor(el).shadowRoot!.querySelector<HTMLElement>(".screen")!.innerText}`;
+        const shown = () => floor(el).shadowRoot!.querySelector<HTMLElement>(".screen")!.innerText;
         expect(shown()).toContain("Room");
         expect(shown()).not.toContain("Garden");
+        const overview = await allZones(el);
+        const mark = () => overview.querySelector('[data-floor-overview-zone="garden"]');
+        await vi.waitFor(() => expect(mark()).toHaveProperty("hint", "Collect 8 min ago"));
         const reads = getTablesState.mock.calls.length;
         await vi.advanceTimersByTimeAsync(11_000);
         await floor(el).updateComplete;
         await shell(el).updateComplete;
-        expect(mark()?.textContent?.trim()).toBe("Collect 9 min ago");
+        expect(mark()).toHaveProperty("hint", "Collect 9 min ago");
         expect(getTablesState).toHaveBeenCalledTimes(reads);
         vi.useRealTimers();
         vi.setSystemTime(new Date("2026-11-29T12:00:11Z"));
 
         expect(readyBar(el)).toBeNull();
 
-        const chooser = await openZoneChooser(el);
-        expect(getComputedStyle(mark()!).outlineStyle).toBe("solid");
-        await userEvent.click(chooser.querySelector<HTMLElement>('[data-floor-zone="garden"]')!);
+        await userEvent.click(mark()!);
         expect(await activeTab(el)).toBe("garden");
         await expect.poll(() => location.pathname).toBe("/app/tabs/floor/zone/garden");
         await vi.waitFor(() => expect(shown()).toContain("Garden"));
@@ -5028,7 +4959,7 @@ describe("a handheld's zones", () => {
       expect(list.textContent).not.toContain("Garden");
       const readyShape = () => map.shadowRoot!.querySelector('[part="shape"][data-fill="ready"]');
       await vi.waitFor(() => expect(readyShape()).not.toBeNull());
-      const readyColor = getComputedStyle(readyShape()!).backgroundColor;
+
       expect(readyRows(el).map((row) => row.dataset.jobTable)).toContain("t-room");
       expect(readyRows(el).map((row) => row.dataset.jobTable)).not.toContain("t-garden");
       const mapBox = map.getBoundingClientRect();
@@ -5043,15 +4974,7 @@ describe("a handheld's zones", () => {
       expect(list.lastElementChild!.getBoundingClientRect().bottom).toBeLessThanOrEqual(barBox.top);
       expect(map.getBoundingClientRect().top).toBe(mapBox.top);
       expect(bar.getBoundingClientRect().top).toBe(barBox.top);
-      const chooser = await openZoneChooser(el);
-      const chooserDot = chooser.querySelector(
-        '[data-floor-zone="garden"] [data-floor-alert-dot]',
-      )!;
-      expect(getComputedStyle(chooserDot).backgroundColor).toBe(readyColor);
-      expect(getComputedStyle(chooserDot).outlineStyle).toBe("solid");
-      const { width, height } = chooserDot.getBoundingClientRect();
-      expect({ width, height }).toEqual({ width: 12, height: 12 });
-      await page.getByRole("menuitemradio", { name: "All zones", exact: true }).click();
+      await allZones(el);
       await vi.waitFor(() =>
         expect(root.querySelector<HTMLElement>("[data-floor-overview]")?.scrollTop).toBe(0),
       );
@@ -5069,7 +4992,7 @@ describe("a handheld's zones", () => {
       );
     });
 
-    it("says a Counter's ready orders only in the zone list, whose row opens it without loading its menu again", async () => {
+    it("says a Counter's ready orders only in All zones, whose row opens it without loading its menu again", async () => {
       await pageAt(844, 390);
       try {
         const ready: CounterWaitingOrder = {
@@ -5095,12 +5018,14 @@ describe("a handheld's zones", () => {
           listCounterWaiting: vi.fn().mockResolvedValue([ready]),
         });
         const floor = el.shadowRoot!.querySelector("till-floor-screen")!;
-        const chooser = await openZoneChooser(el);
-        const row = chooser.querySelector<HTMLElement>('[data-floor-counter-zone="bar"]')!;
-        await vi.waitFor(() => expect(row.textContent).toContain("1 ready"));
+
         const work = floor.shadowRoot!.querySelector<HTMLElement>(".floor-work")!;
         expect([...work.children].map((child) => child.className)).toEqual(["floor-jobs"]);
         expect(work.innerText).not.toContain("hand over");
+        const row = (await allZones(el)).querySelector<HTMLElement>(
+          '[data-floor-overview-counter="bar"]',
+        )!;
+        await vi.waitFor(() => expect(row).toHaveProperty("hint", "1 ready"));
         await userEvent.click(row);
         await vi.waitFor(() => expect(counter(el)?.selectedServiceZoneId).toBe("bar"));
         expect(api.listZoneOffers).not.toHaveBeenCalled();
@@ -5125,21 +5050,15 @@ describe("a handheld's zones", () => {
       });
     });
 
-    it("gives Help the same touch target as More on wide Floor", async () => {
+    it("keeps Help in More at the menu row height on wide Floor", async () => {
       await pageAt(844, 390);
       const { el } = await mountHandheld(selection(["room", "garden"], "room"), "phone-portrait");
-      await openTillMore(shell(el));
-      await vi.waitFor(() => {
-        const bar = floorBar(el)!;
-        const help = bar.querySelector("wt-help-switch")!.shadowRoot!.querySelector("button")!;
-        const more = bar
-          .querySelector('[data-test="more-menu"]')!
-          .shadowRoot!.querySelector("button")!;
-        expect(help.getBoundingClientRect().height).toBeCloseTo(
-          more.getBoundingClientRect().height,
-          0,
-        );
-      });
+      const menu = await openTillMore(shell(el));
+      const help = menu.querySelector("wt-help-switch")!.shadowRoot!.querySelector("button")!;
+      const more = menu.shadowRoot!.querySelector("button")!;
+      expect(help.getBoundingClientRect().height).toBe(44);
+      expect(menu.querySelector("[data-floor-help]")!.getBoundingClientRect().height).toBe(48);
+      expect(more.getBoundingClientRect().height).toBe(54);
     });
 
     it("keeps the failed device read inset and clear of the phone header", async () => {
@@ -5221,12 +5140,12 @@ describe("a handheld's zones", () => {
       });
     });
 
-    it("both portrait floor sheets and the bar reach the screen edges", async () => {
+    it("the portrait More sheet and the bar reach the screen edges", async () => {
       await pageAt(390, 844);
       applyTokens(document.documentElement);
       const { el } = await mountHandheld(selection(["room", "garden"], "room"));
       el.parentElement!.id = "app";
-      const chooser = await openZoneChooser(el);
+
       const bar = floorBar(el)!;
       const more = bar.querySelector('[data-test="more-menu"]')!;
       function expectFullWidth(menu: Element) {
@@ -5235,30 +5154,11 @@ describe("a handheld's zones", () => {
         expect(sheet.right).toBeCloseTo(window.innerWidth, 0);
         expect(sheet.bottom).toBeCloseTo(bar.getBoundingClientRect().top, 0);
       }
-      await vi.waitFor(() => expectFullWidth(chooser));
-      await userEvent.keyboard("{Escape}");
+
       await userEvent.click(more.shadowRoot!.querySelector("button")!);
       await vi.waitFor(() => expectFullWidth(more));
       expect(bar.getBoundingClientRect().left).toBeCloseTo(0, 0);
       expect(bar.getBoundingClientRect().right).toBeCloseTo(window.innerWidth, 0);
-    });
-
-    it("uses regular menu rows in the landscape zone picker", async () => {
-      await pageAt(700, 500);
-      applyTokens(document.documentElement);
-      const { el } = await mountHandheld(selection(["room", "garden"], "room"));
-      el.parentElement!.id = "app";
-      const chooser = await openZoneChooser(el);
-      await vi.waitFor(() => {
-        const zone = chooser.querySelector<HTMLElement>('[aria-checked="true"]')!;
-        const label = zone.querySelector("wt-menu-row")!.shadowRoot!.querySelector(".label")!;
-        expect(zone.getBoundingClientRect().height).toBe(52);
-        expect(getComputedStyle(label).fontSize).toBe("14px");
-        expect(getComputedStyle(label).fontWeight).toBe("400");
-        expect(getComputedStyle(zone.querySelector("[data-row-check]")!).color).toBe(
-          "rgb(0, 115, 146)",
-        );
-      });
     });
 
     it("fits all landscape tables and reveals the last one by keyboard after zoom", async () => {
@@ -5387,7 +5287,7 @@ describe("a handheld's zones", () => {
       ["phone-portrait", 900, 844],
       ["phone-portrait", 1024, 768],
     ] as const)(
-      "on a wide handheld, the table hides Floor and Find a bill replaces its bar with More (%s, %i px)",
+      "on a wide handheld, the table hides Floor and Find a bill keeps the seating bar (%s, %i px)",
       async (formFactor, width, height) => {
         // The real page: tokens on <html> (main.ts), index.html's style, and the app inside #app.
         await pageAt(width, height);
@@ -5443,13 +5343,18 @@ describe("a handheld's zones", () => {
         await vi.waitFor(() => {
           expect(el.shadowRoot!.querySelector("till-find-bill-screen")).not.toBeNull();
           expect(drill.hidden).toBe(false);
-          expect(floorBar(el)).toBeNull();
+          expect(floorBar(el)?.closest("[data-drill-controls]")).toBeTruthy();
           expect(shell(el).shadowRoot!.querySelector("main")?.inert).toBe(true);
         });
         const drillBar = shell(el).shadowRoot!.querySelector("[data-drill-controls] footer")!;
-        expect([...drillBar.children].map((child) => child.getAttribute("data-test"))).toEqual([
-          "more-menu",
+        const buttons = [...drillBar.querySelectorAll(":scope > button")];
+        expect(buttons.map((button) => button.textContent?.trim())).toEqual([
+          "Tables",
+          "Menu",
+          "Bills",
         ]);
+        expect(drillBar.querySelector('[data-test="more-menu"]')).toBeVisible();
+        expect(drillBar.querySelector("button[aria-current]")).toBeNull();
         expect(drill.getBoundingClientRect().bottom).toBeLessThanOrEqual(
           drillBar.getBoundingClientRect().top,
         );
@@ -5459,6 +5364,11 @@ describe("a handheld's zones", () => {
         const barColour = rgb(getComputedStyle(drillBar).backgroundColor);
         expect(distance(overlay, barColour)).toBeGreaterThan(4);
         expect(distance(painted, barColour)).toBeLessThan(4);
+        await userEvent.click(buttons.find((button) => button.textContent?.trim() === "Bills")!);
+        await vi.waitFor(() => {
+          expect(drill.hidden).toBe(true);
+          expect(floor(el)?.shadowRoot?.querySelector("[data-find-bill]")).toBeVisible();
+        });
       },
     );
 
@@ -5468,67 +5378,17 @@ describe("a handheld's zones", () => {
         .fn()
         .mockResolvedValue([tableIn("t-room", "room"), tableIn("t-garden", "garden")]),
     });
-    it.each(handhelds)(
-      "List or Map survives a reload on this device, per zone (%s)",
-      async (formFactor) => {
-        const chosen = selection(["room", "garden"], "room");
-        const first = await mountHandheld(chosen, formFactor, tablesInBoth());
-        await showZone(first.el, "room");
-        expect(viewOf(first.el)).toBe("list");
-        await switchView(first.el);
-        expect(viewOf(first.el)).toBe("map");
-        cleanupWidgets();
-
-        const { el } = await mountHandheld(chosen, formFactor, tablesInBoth());
-        await showZone(el, "room");
-        expect(viewOf(el)).toBe("map");
-        await showZone(el, "garden");
-        expect(viewOf(el)).toBe("list");
-        const keys = floorKeys();
-        expect(keys).toHaveLength(1);
-        expect(keys[0]).toContain('"device"');
-        expect(keys[0]).toContain('"room"');
-      },
-    );
-
-    it("another device id in the same browser starts from the default", async () => {
-      const chosen = selection(["room", "garden"], "room");
-      const first = await mountHandheld(chosen, "phone-portrait", tablesInBoth());
-      await showZone(first.el, "room");
-      await switchView(first.el);
-      expect(viewOf(first.el)).toBe("map");
-      cleanupWidgets();
-
-      const { el } = await mountHandheld(chosen, "phone-portrait", {
-        ...tablesInBoth(),
-        getDeviceIdentity: vi.fn().mockResolvedValue({
-          deviceId: "other",
-          name: "Phone",
-          formFactor: "pos",
-          profileId: "profile",
-        }),
-      });
-      await showZone(el, "room");
-      expect(viewOf(el)).toBe("list");
-    });
-
-    it("a refused store still keeps the choice for this session", async () => {
-      vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => {
-        throw new DOMException("refused", "QuotaExceededError");
-      });
+    it("ignores a saved Map choice for a room without a plan", async () => {
+      const key = "waitron.floorView." + JSON.stringify([location.origin, "device", "room"]);
+      localStorage.setItem(key, "map");
       const { el } = await mountHandheld(
         selection(["room", "garden"], "room"),
         "phone-portrait",
         tablesInBoth(),
       );
       await showZone(el, "room");
-      await switchView(el);
-      expect(viewOf(el)).toBe("map");
-      await showZone(el, "garden");
       expect(viewOf(el)).toBe("list");
-      await showZone(el, "room");
-      expect(viewOf(el)).toBe("map");
-      expect(floorKeys()).toEqual([]);
+      expect(floor(el).shadowRoot!.querySelector('[data-floor-table="t-room"]')).not.toBeNull();
     });
 
     it("keeps ready jobs in the wide Floor after switching profiles", async () => {

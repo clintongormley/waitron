@@ -2,7 +2,7 @@ import { clockState } from "../test/clock-app.js";
 import { hoursView } from "../test/hours-fixtures.js";
 import { attendanceInbox } from "../test/attendance-fixtures.js";
 import { page, userEvent } from "vitest/browser";
-import { actionSheetPart, endSlideOf, slidIn } from "@waitron/ui/src/test-helpers.js";
+import { endSlideOf } from "@waitron/ui/src/test-helpers.js";
 import {
   chooseTheme,
   currentHelpMode,
@@ -14,6 +14,7 @@ import {
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { kitchenDeviceStorageKey, PASS_COLUMNS } from "./state/kitchen-columns.js";
 import {
+  openAllZones,
   cleanupWidgets,
   expectSlidesAway,
   mountWidget,
@@ -297,21 +298,15 @@ describe("A773 pass screen: app", () => {
       });
       await flush(el);
       const shell = el.shadowRoot!.querySelector("till-shell")!;
-      const chooser = () => shell.shadowRoot!.querySelector("[data-floor-zone-chooser]");
-      const trigger = () => chooser()?.shadowRoot?.querySelector("button");
-      await vi.waitFor(() => expect(trigger()).toBeInstanceOf(HTMLButtonElement));
       const checkTime = page.getByRole("button", { name: "Comprobar la hora" });
       if (checkTimeOnPass) await expect.element(checkTime).toBeVisible();
       const more = shell.shadowRoot!.querySelector("[data-floor-bar] .floor-menu")!;
-      await userEvent.click(trigger()!);
-      await slidIn(actionSheetPart(chooser()!.shadowRoot!));
+      await openAllZones(shell);
       if (checkTimeOnPass) {
-        await page.getByRole("menuitemradio", { name: "Terrace" }).click();
-        await vi.waitFor(() => expect(chooser()?.getAttribute("label")).toBe("Terrace"));
-        await userEvent.click(trigger()!);
-        await slidIn(actionSheetPart(chooser()!.shadowRoot!));
+        await page.getByRole("button", { name: /^Terrace/u }).click();
+        await expect.element(page.getByRole("heading", { name: "Terrace" })).toBeVisible();
+        await openAllZones(shell);
       }
-      await page.getByRole("menuitemradio", { name: es["floor.all_zones"] }).click();
       const kitchen = page.elementLocator(el.shadowRoot!.querySelector("till-floor-screen")!);
       await expect.element(kitchen.getByRole("button", { name: /Terrace/u })).toBeVisible();
       const tiles = kitchen.element().shadowRoot!.querySelectorAll("[data-floor-kitchen-row]");
@@ -345,7 +340,7 @@ describe("A773 pass screen: app", () => {
         );
       }
       expect(shell.shadowRoot!.querySelector(".head")).toBeNull();
-      expect(chooser()).toBeNull();
+      expect(shell.shadowRoot!.querySelector("[data-floor-zone-chooser]")).toBeNull();
       const drillMore = shell.shadowRoot!.querySelectorAll('[data-test="more-menu"]');
       expect(drillMore).toHaveLength(1);
       expect(drillMore[0]!.closest("[data-drill-controls]")).not.toBeNull();
@@ -370,7 +365,7 @@ describe("A773 pass screen: app", () => {
       const returned = kitchen.getByRole("button", { name });
       await vi.waitFor(() => expect(returned.element().matches(":focus")).toBe(true));
       expect(location.pathname).not.toContain("/view/");
-      expect(chooser()?.getAttribute("label")).toBe(es["floor.all_zones"]);
+      expect(kitchen.element().shadowRoot!.querySelector("[data-floor-overview]")).not.toBeNull();
     },
   );
 
@@ -438,14 +433,9 @@ describe("A773 pass screen: app", () => {
       permissions: [],
     });
     const shell = () => el.shadowRoot!.querySelector("till-shell");
-    const trigger = () =>
-      shell()
-        ?.shadowRoot?.querySelector("[data-floor-zone-chooser]")
-        ?.shadowRoot?.querySelector("button");
     const grill = () => page.getByRole("button", { name: /Grill/u });
-    await vi.waitFor(() => expect(trigger()).toBeInstanceOf(HTMLButtonElement));
-    await userEvent.click(trigger()!);
-    await page.getByRole("menuitemradio", { name: es["floor.all_zones"] }).click();
+    await vi.waitFor(() => expect(shell()).toBeTruthy());
+    await openAllZones(shell()!);
     await expect.element(grill()).toBeVisible();
     await vi.waitFor(() => expect(counts).toHaveBeenCalledTimes(1));
     change("change", '[{"type":"ticket_items"}]');
@@ -464,8 +454,7 @@ describe("A773 pass screen: app", () => {
     const home = page.elementLocator(shell()!.querySelector("till-floor-screen")!);
     await home.getByRole("button", { name: /Terrace/u }).click();
     await vi.waitFor(() => expect(counts.mock.calls[2]![0].signal?.aborted).toBe(true));
-    await userEvent.click(trigger()!);
-    await page.getByRole("menuitemradio", { name: es["floor.all_zones"] }).click();
+    await openAllZones(shell()!);
     const fractional = es["floor.kitchen_cooking"].replace("{n}", "1,5");
     await expect.element(grill()).toHaveTextContent(fractional);
     finishClosed({ grill: 9000 });
@@ -484,7 +473,7 @@ describe("A773 pass screen: app", () => {
     const removedSignal = counts.mock.calls[4]![0].signal;
     expect(removedSignal?.aborted).toBe(false);
     await grill().click();
-    await vi.waitFor(() => expect(trigger()).toBeUndefined());
+    await vi.waitFor(() => expect(shell()!.querySelector("till-station-screen")).not.toBeNull());
     await vi.waitFor(() => expect(removedSignal?.aborted).toBe(true));
     finishRemoved({ grill: 9000 });
     change("change", '[{"type":"ticket_items"}]');
@@ -1045,15 +1034,7 @@ describe("A773 pass screen: app", () => {
         permissions: [],
       });
       await flush(el);
-      const chooser = el
-        .shadowRoot!.querySelector("till-shell")!
-        .shadowRoot!.querySelector<HTMLElementTagNameMap["wt-row-actions"]>(
-          "[data-floor-zone-chooser]",
-        );
-      await chooser!.updateComplete;
-      await userEvent.click(chooser!.shadowRoot!.querySelector("button")!);
-      await slidIn(actionSheetPart(chooser!.shadowRoot!));
-      await page.getByRole("menuitemradio", { name: es["floor.all_zones"] }).click();
+      await openAllZones(el.shadowRoot!.querySelector("till-shell")!);
       await page.getByRole("button", { name: "Pase", exact: true }).click();
       await flush(el);
       const screen = passScreen(el);

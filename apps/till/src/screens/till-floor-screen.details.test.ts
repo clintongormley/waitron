@@ -5,7 +5,6 @@ import { cdp, page, userEvent } from "vitest/browser";
 import {
   cleanupWidgets,
   expectSlidesAway,
-  floorRoomControls,
   loadPhoneFont,
   mountWidget,
   pageAt,
@@ -392,7 +391,7 @@ describe("till-floor-screen's details sheet", () => {
       useFloorFooter: true,
       tablesAnswered: true,
     });
-    (await floorRoomControls(el)).querySelector<HTMLElement>("[data-view-toggle]")!.click();
+    el.bills = true;
     await el.updateComplete;
     const row = el.shadowRoot!.querySelector<HTMLElement>('[data-floor-table="t2"]')!;
     expect(row).not.toBeNull();

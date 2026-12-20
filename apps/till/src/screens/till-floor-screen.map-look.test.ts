@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from "vitest";
 import type { TableSignal } from "@waitron/shared";
-import { rotatedRect, type FloorMapTable, type WtButton, type WtFloorMap } from "@waitron/ui";
+import { rotatedRect, type FloorMapTable, type WtFloorMap } from "@waitron/ui";
 import {
   cleanupWidgets,
   loadPhoneFont,
@@ -152,11 +152,7 @@ describe("till-floor-screen: the map's look", () => {
           .poll(() => boxes("wt-placeholder").filter((box) => box[2]! > 0))
           .toHaveLength(2);
         const remembered = boxes("wt-placeholder");
-        if (!useFloorFooter) {
-          const view = el.shadowRoot!.querySelector<WtButton>("[data-view-toggle]");
-          expect(view?.textContent?.trim()).toBe(en["floor.view_list"]);
-          expect(view?.disabled).toBe(true);
-        }
+        expect(el.shadowRoot!.querySelector("[data-view-toggle]")).toBeNull();
 
         el.zones = [zone];
         el.tables = tables;

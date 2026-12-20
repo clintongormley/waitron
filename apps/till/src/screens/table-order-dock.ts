@@ -126,6 +126,15 @@ export class TableOrderDock {
     };
   }
 
+  openMenu(draft: WorkingOrderStore): void {
+    if (this.screen.sentSelection.active || this.options.dragging() || this.options.selecting())
+      return;
+    if (this.screen.tablePayFirst && draft.lines.some(this.options.selected)) return;
+    const paid = paidTableFoot(this.screen, draft);
+    if (paid && (this.screen.busy || this.screen.newBillBusy)) return;
+    this.options.onMenu(paid);
+  }
+
   #foot(store: WorkingOrderStore | null, sendHelp: boolean, paid: PaidFoot) {
     return tableOrderFoot(this.screen, store, {
       finish: paid !== undefined,

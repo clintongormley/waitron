@@ -1426,19 +1426,15 @@ describe("till-app", () => {
       setLocale(locale);
       await flush(el);
       const c = counter(el)!;
-      const zoneMenu = shell(el)!.shadowRoot!.querySelector<
-        HTMLElementTagNameMap["wt-row-actions"]
-      >("[data-floor-zone-chooser]")!;
-      await zoneMenu.updateComplete;
-      expect(
-        zoneMenu
-          .querySelector('[data-floor-counter-zone="zone-counter"]')!
-          .getAttribute("aria-checked"),
-      ).toBe("true");
+      expect(c.selectedServiceZoneId).toBe("zone-counter");
       await startCounterBasket(el);
       c.store.addProduct(c.products[0]!, "1");
       await vi.waitFor(() =>
-        expect(shell(el)!.shadowRoot!.querySelector("[data-floor-zone-chooser]")).toBeNull(),
+        expect(
+          shell(el)!
+            .shadowRoot!.querySelector("[data-floor-bar] [aria-current=page]")
+            ?.textContent?.trim(),
+        ).toBe(t("table.view_menu")),
       );
       emit(shell(el)!, "counter-zone-selected", { zoneId: "zone-deli", counterFloor: true });
       await flush(el);
