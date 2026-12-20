@@ -14,7 +14,11 @@ import type { OtherDraft, TillTableOrderScreen } from "./till-table-order-screen
 import type { PartyBill, TableParty, TableState } from "../api/floor-api.js";
 import type { BillBalance } from "../api/payments-api.js";
 import type { OrderGroup, TabLine } from "../api/kitchen-api.js";
-import { partyBill, switcherParty } from "./till-table-order-screen.bill-switcher.test-helpers.js";
+import {
+  openTableMenu,
+  partyBill,
+  switcherParty,
+} from "./till-table-order-screen.bill-switcher.test-helpers.js";
 import type { TillPortionPicker } from "../widgets/portion-picker.js";
 import type { OrderLine } from "../state/working-order.js";
 import { DraftStore } from "../state/draft-sync.js";
@@ -152,7 +156,7 @@ const pressed = (el: TillTableOrderScreen) =>
     .map((choice) => choice.dataset.moveDishesTo);
 
 async function openMoveDishes(el: TillTableOrderScreen) {
-  await userEvent.click(menu(el));
+  await openTableMenu(el);
   await userEvent.click(moveItem(el)!);
   await el.updateComplete;
 }

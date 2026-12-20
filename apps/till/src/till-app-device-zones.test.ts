@@ -1600,7 +1600,7 @@ async function openZones(el: TillApp) {
   await vi.waitFor(() => expect(dialog.loading).toBe(false));
   return dialog;
 }
-it("a wide till can open Choose zones from the bar after its opening read fails", async () => {
+it("a wide till can open Choose zones from More after its opening read fails", async () => {
   const chosen = selection(["bar"], "bar");
   const { el } = await mount(chosen, {
     getDeviceZones: vi
@@ -1614,13 +1614,8 @@ it("a wide till can open Choose zones from the bar after its opening read fails"
     t("device_zones.read_failed"),
   );
   expect(empty.querySelector("[data-first-read-retry]")).not.toBeNull();
-  const chooser = shell(el).shadowRoot!.querySelector<HTMLElementTagNameMap["wt-row-actions"]>(
-    "[data-floor-bar] [data-floor-zone-chooser]",
-  );
-  expect(chooser).not.toBeNull();
-  await userEvent.click(chooser!.shadowRoot!.querySelector("button")!);
-  await slidIn(actionSheetPart(chooser!.shadowRoot!));
-  await userEvent.click(chooser!.querySelector<HTMLElement>("[data-open-device-zones]")!);
+  const chooser = await openTillMore(shell(el), "phone");
+  await userEvent.click(chooser.querySelector<HTMLElement>(".choose-zones")!);
   await vi.waitFor(() =>
     expect(el.shadowRoot!.querySelector("till-device-zones-dialog")).not.toBeNull(),
   );
@@ -1763,7 +1758,7 @@ it("a save refusal naming a field is shown beside that field", async () => {
     .toBe(startError.id);
   expect(dialog.shadowRoot!.querySelector("wt-form-actions")!.error).toBe("");
 });
-it("opens Equipment from Counter More and device zones from its chooser", async () => {
+it("opens Equipment from Counter More and device zones from This device", async () => {
   const { el } = await mount(selection(["bar", "room"], "bar"));
   const menu = shell(el).shadowRoot!.querySelector<HTMLElementTagNameMap["wt-row-actions"]>(
     'wt-row-actions[data-test="more-menu"]',
@@ -1778,8 +1773,8 @@ it("opens Equipment from Counter More and device zones from its chooser", async 
   );
   expect(menuOpen(menu)).toBe(false);
   await userEvent.keyboard("{Escape}");
-  await openZoneChooser(el);
-  await page.getByRole("menuitem", { name: "Choose zones for this device", exact: true }).click();
+  await openTillMore(shell(el), "phone");
+  await page.getByRole("button", { name: "Choose zones", exact: true }).click();
   await vi.waitFor(() =>
     expect(el.shadowRoot!.querySelector("till-device-zones-dialog")).not.toBeNull(),
   );
@@ -2504,15 +2499,15 @@ describe("a handheld's zones", () => {
     expect(location.pathname).toBe("/app/tabs/floor/zone/garden");
   });
 
-  it("the zone chooser opens the zones dialog and a save narrows the Floor", async () => {
+  it("This device opens the zones dialog and a save narrows the Floor", async () => {
     const { el, api } = await mountHandheld(
       selection(["bar", "shop", "room", "garden"], "bar", false),
       "phone-portrait",
       { setDeviceZones: vi.fn().mockResolvedValue(selection(["garden"], "garden")) },
     );
     await floorZoneIds(el);
-    const chooser = await openZoneChooser(el);
-    await userEvent.click(chooser.querySelector<HTMLElement>("[data-open-device-zones]")!);
+    const chooser = await openTillMore(shell(el), "phone");
+    await userEvent.click(chooser.querySelector<HTMLElement>(".choose-zones")!);
     await vi.waitFor(() =>
       expect(el.shadowRoot!.querySelector("till-device-zones-dialog")).not.toBeNull(),
     );
@@ -3241,11 +3236,13 @@ describe("a handheld's zones", () => {
         await all.click();
         expect(zoneChooser(el)?.label).toBe("All zones");
         await expect.poll(() => location.pathname).toBe("/app/tabs/floor/zone/garden");
-        await openZoneChooser(el);
-        const layout = page.getByRole("menuitem", { name: /^Room layout/ });
+        await openTillMore(shell(el));
+        const layout = page.getByRole("button", { name: /^Room layout/ });
         expect(layout.query()).toBeNull();
-        await page.getByRole("menuitemradio", { name: "Room", exact: true }).click();
+        await userEvent.keyboard("{Escape}");
         await openZoneChooser(el);
+        await page.getByRole("menuitemradio", { name: "Room", exact: true }).click();
+        await openTillMore(shell(el));
         await expect.element(layout).toBeVisible();
       } finally {
         await resetPage();
@@ -3640,6 +3637,14 @@ describe("a handheld's zones", () => {
       [...el.shadowRoot!.querySelectorAll('.first-read-notice [role="alert"]')]
         .map((node) => node.textContent?.trim() ?? "")
         .filter((text) => text !== "");
+
+    it("keeps Retry when a phone on All zones loses its last room", async () => {
+      const { el, api } = await mountHandheld(selection(["room", "garden"], "room"));
+      floor(el)!.setAllZones!(true);
+      api.getDeviceZones.mockResolvedValue({ ...selection([], null), zones: [], snapshot: "none" });
+      await tick(el);
+      expect(el.shadowRoot!.querySelector("[data-reload-empty-zones]")).not.toBeNull();
+    });
 
     it("reopens a counter-only handheld when the next background zone read answers", async () => {
       const chosen = { ...selection(["bar"], "bar"), zones: [zones[0]!] };
@@ -4735,6 +4740,7 @@ describe("a handheld's zones", () => {
     it("gives Help the same touch target as More on wide Floor", async () => {
       await pageAt(844, 390);
       const { el } = await mountHandheld(selection(["room", "garden"], "room"), "phone-portrait");
+      await openTillMore(shell(el));
       await vi.waitFor(() => {
         const bar = floorBar(el)!;
         const help = bar.querySelector("wt-help-switch")!.shadowRoot!.querySelector("button")!;

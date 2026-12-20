@@ -173,7 +173,10 @@ function pressBuzzSwitch(shell: TillShell): TemplateResult | typeof nothing {
   ></wt-switch>`;
 }
 
-export function floorMenu(context: ShellMenus, helpInBar = false): TemplateResult {
+export function floorMenu(
+  context: ShellMenus,
+  floor?: HTMLElementTagNameMap["till-floor-screen"] | null,
+): TemplateResult {
   const { shell, emit, aboutOption } = context;
   const findBill = shell.affordances.includes("find-bill")
     ? floorMoreRow(t("find_bill.open"), () => emit("find-bill"), { className: "find-bill" })
@@ -188,6 +191,10 @@ export function floorMenu(context: ShellMenus, helpInBar = false): TemplateResul
         value: shell.floorProfileName,
       })
     : nothing;
+  const zones = floorMoreRow(t("floor.choose_device_zones"), () => emit("open-device-zones"), {
+    className: "choose-zones",
+    disabled: shell.starting || shell.openingZones,
+  });
   const equipment = floorMoreRow(t("equipment.open"), () => emit("open-equipment"), {
     className: "equipment",
     help: "help.more.equipment",
@@ -202,10 +209,12 @@ export function floorMenu(context: ShellMenus, helpInBar = false): TemplateResul
     ? floorHoursRows(shell.hoursBusy, shell.checkTimesCount, () => emit("my-hours"))
     : nothing;
   const rows = accountTimeRows(hours, schedule);
+  const actions = floor?.moreActions();
   return floorMoreSheet(
     shell.transferCount,
     shell.clockAvailable && shell.clockState?.state === "on_break",
     floorMoreLayers({
+      layout: actions?.layout,
       managerPin: shell.managerPin && managerPinLayer(shell.managerPin, shell.chooseManagerPin),
       account: shell.operatorName
         ? {
@@ -230,10 +239,10 @@ export function floorMenu(context: ShellMenus, helpInBar = false): TemplateResul
         ? html`${drawerItem(context, "cash")}${drawerItem(context, "close")}${shell.floatReader.take()}`
         : nothing,
       transfer: floorTransferRow(shell, () => emit("open-transfers")),
-      settings: html`${theme}${pressBuzzSwitch(shell)}${equipment}${profile}`,
+      settings: html`${theme}${pressBuzzSwitch(shell)}${equipment}${profile}${floor === undefined ? nothing : zones}`,
       information: html`${reportOption(context)}${aboutOption()}`,
       dashboardHref: shell.dashboardHref,
-      help: helpInBar ? nothing : helpSwitch(),
+      help: helpSwitch(),
       logout: floorMoreRow(t("shell.logout"), () => emit("logout"), {
         className: "logout",
       }),

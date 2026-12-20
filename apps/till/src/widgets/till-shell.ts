@@ -387,6 +387,8 @@ export class TillShell extends LitElement {
       (this.counterZones.length > 0 || this.floorKitchenRows.length > 0);
     const fallbackFooter = showFooter && !bottomFloor && !counterFooter && !edgeHidesHeader(this);
     if (floor) {
+      floor.kitchenDisabled = this.starting || this.openingZones;
+      floor.kitchenRows = hasDrill ? [] : this.floorKitchenRows;
       floor.useFloorFooter = !this.#barless();
       floor.wideFloor = !this.isNarrowFloor;
       floor.openCounterFromCard = this.openFloorCounter;
@@ -445,8 +447,8 @@ export class TillShell extends LitElement {
             ? floorControls(
                 this,
                 bottomFloor ?? undefined,
-                html`${barSession ? html`${this.operatorName ? operatorName(this) : nothing}${helpSwitch()}` : nothing}
-                ${floorMenu(menus, barSession)}`,
+                html`${barSession && this.operatorName ? operatorName(this) : nothing}
+                ${floorMenu(menus, bottomFloor)}`,
                 this.#clock.now,
                 (event, detail) => this.#emit(event, detail),
               )

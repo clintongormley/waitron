@@ -1,3 +1,4 @@
+import { trackDialog } from "../widgets/track-dialog.js";
 import { parkedDetail, parkedRowStyles } from "../widgets/parked-row.js";
 import { parkedTime } from "../state/counter-zone-summaries.js";
 import { css, html, nothing, type TemplateResult } from "lit";
@@ -34,6 +35,12 @@ export function floorOverviewRooms(tabs: readonly ZoneTab[], roomKeys: ReadonlyS
   return tabs.filter(({ key }) => roomKeys.has(key));
 }
 
+export interface KitchenGroup {
+  tiles: TemplateResult;
+  choice:
+    { label: string; kitchen: () => void; collect: () => void; dismiss: () => void } | undefined;
+}
+
 export function floorOverview(
   rooms: readonly ZoneTab[],
   tables: TableState[],
@@ -43,6 +50,7 @@ export function floorOverview(
   selectCounter: (id: string) => void,
   now: number,
   open: ((order: CounterFloorOrder, zoneId: string) => void) | undefined,
+  kitchen: KitchenGroup | undefined,
   billList?: (room: TableState[]) => TemplateResult,
 ) {
   const both = rooms.length > 0 && counters.length > 0;
@@ -154,10 +162,31 @@ export function floorOverview(
             },
           )}`
       : nothing;
+  const choice = kitchen?.choice;
   return html`<div data-floor-overview ?data-bills=${!!billList}>
-    ${content} ${section(parked, t("counter.floor_parked_heading"))}
-    ${section(preparing, t("counter.floor_preparing"))}
-  </div>`;
+      ${content} ${section(parked, t("counter.floor_parked_heading"))}
+      ${section(preparing, t("counter.floor_preparing"))} ${kitchen?.tiles}
+    </div>
+    ${
+      choice
+        ? html`<wt-step-sheet
+            ${trackDialog()}
+            modal
+            open
+            .heading=${choice.label}
+            @wt-step-sheet-dismiss=${choice.dismiss}
+          >
+            <wt-answer-row
+              label=${t("floor.job_to_collect")}
+              @click=${choice.collect}
+            ></wt-answer-row>
+            <wt-answer-row
+              label=${t("floor.kitchen_screens")}
+              @click=${choice.kitchen}
+            ></wt-answer-row>
+          </wt-step-sheet>`
+        : nothing
+    }`;
 }
 
 export function floorColumns(
@@ -264,6 +293,14 @@ export const floorOverviewStyles = css`
     font-size: calc(var(--wt-font-size-md) * 15 / 14);
     color: var(--floor-mark-color, var(--wt-color-warning));
     font-weight: var(--wt-font-weight-medium);
+  }
+  [data-floor-overview] [data-floor-kitchen-row][data-mark]::part(hint) {
+    max-inline-size: 100%;
+  }
+  [data-floor-kitchen-row]::part(hint-suffix) {
+    display: inline-block;
+    white-space: pre-wrap;
+    color: var(--wt-color-text-muted);
   }
   [data-floor-overview] [data-mark]::part(hint)::before {
     content: "";

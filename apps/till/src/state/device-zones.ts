@@ -47,6 +47,7 @@ export function deviceScreen(
   navigation: ReturnType<typeof deviceZoneNavigation> | null,
   counter: string,
   requested: string | null,
+  floorAllZones: boolean,
 ): BuiltInScreen | undefined {
   if (formFactor === undefined) return undefined;
   const home =
@@ -61,6 +62,6 @@ export function deviceScreen(
   }
   if (formFactor !== "till") return resolveBuiltInScreen(formFactor, requested);
   if (requested === "counter" && navigation?.counterZoneIds.length) return "counter";
-  if (requested === "floor" && navigation?.floorZoneIds.length) return "floor";
+  if (requested === "floor" && (navigation?.floorZoneIds.length || floorAllZones)) return "floor";
   return home;
 }

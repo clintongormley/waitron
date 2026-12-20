@@ -10,6 +10,7 @@ import {
   floorRoomControls,
   loadPhoneFont,
   mountWidget,
+  openTillMore,
   pageAt,
   PHONE_FONT,
   resetPage,
@@ -316,11 +317,14 @@ it("ticks a transfer's wait even when there are no table jobs", async () => {
   }
 });
 
-it("collects and undoes across rooms from the Bar station", async () => {
+it.each([true, false])("Bar collects across rooms (All zones: %s)", async (allZones) => {
   const markServed = vi.fn().mockResolvedValue({ revision: 4 });
   const unmarkServed = vi.fn().mockResolvedValue({ revision: 5 });
   const { el } = await mountWidget<TillFloorScreen>("till-floor-screen", {
-    zones: [zone, { ...zone, id: "z2", name: "Terrace", displayOrder: 1 }],
+    zones: [
+      { ...zone, hasPlan: true },
+      { ...zone, id: "z2", name: "Terrace", displayOrder: 1 },
+    ],
     tables: [
       seated({ signals: [ready] }),
       seated(
@@ -359,7 +363,8 @@ it("collects and undoes across rooms from the Bar station", async () => {
       ),
     ],
     useFloorFooter: true,
-    allZones: true,
+    allZones,
+    canChangeToday: true,
     wideFloor: true,
     tablesAnswered: true,
     counterReady: [{ id: "counter", name: "Counter", count: 1, words: "1 order ready" }],
@@ -368,8 +373,45 @@ it("collects and undoes across rooms from the Bar station", async () => {
     api: { markServed, unmarkServed } as unknown as TillFloorScreen["api"],
     now,
   });
-  Object.assign(el, { collectionStation: { id: "bar", name: "Bar" } });
+  const { el: shell } = await mountWidget<HTMLElementTagNameMap["till-shell"]>("till-shell", {
+    activeScreen: "floor",
+  });
+  shell.append(el);
+  const layout = page.getByRole("button", { name: /Comedor layout/ });
+  if (!allZones) {
+    await openTillMore(shell);
+    await expect.element(layout).toBeVisible();
+    await userEvent.keyboard("{Escape}");
+    el.allZones = true;
+    shell.floorKitchenRows = [{ stationId: "bar", label: "Bar", words: "2 cooking" }];
+  }
+  const bar = page.getByRole("button", { name: /Bar.*Collect/i });
+  await expect.element(bar, { timeout: 1000 }).toBeVisible();
+  shell.openingZones = true;
+  await expect.element(bar).toBeDisabled();
+  shell.openingZones = false;
+  if (!allZones) await expect.element(bar).toHaveTextContent("2 cooking");
+  const next = el.shadowRoot!.querySelectorAll("[data-floor-kitchen-row]")[1]!;
+  const before = next.getBoundingClientRect();
+  await bar.click();
+  if (!allZones) {
+    const heading = page.getByRole("heading", { name: "Bar", exact: true }).element();
+    const title = document.createRange();
+    title.selectNodeContents(heading);
+    expect(title.getBoundingClientRect().left).toBeGreaterThanOrEqual(16);
+    expect(el.shadowRoot!.querySelector("[data-floor-overview] wt-step-sheet")).toBeNull();
+    expect(next.getBoundingClientRect()).toMatchObject({ left: before.left, top: before.top });
+    const opened = vi.fn();
+    shell.addEventListener("show-station", opened);
+    await page.getByRole("button", { name: "Kitchen screens" }).click();
+    expect(opened.mock.calls[0]![0].detail.stationId).toBe("bar");
+    await bar.click();
+    await page.getByRole("button", { name: "To collect" }).click();
+  }
   await el.updateComplete;
+  await openTillMore(shell);
+  expect(layout.query()).toBeNull();
+  await userEvent.keyboard("{Escape}");
   const barJobs = el.shadowRoot!.querySelector(".station-collection")!;
   expect(
     [...barJobs.querySelectorAll<HTMLElement>("[data-job-table]")].map(

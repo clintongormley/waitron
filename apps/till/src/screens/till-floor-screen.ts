@@ -1,3 +1,5 @@
+import "@waitron/ui/src/components/wt-answer-row.js";
+import "@waitron/ui/src/components/wt-step-sheet.js";
 import { draftMarkAt } from "../state/table-precedence.js";
 import type { PlanRect } from "@waitron/ui";
 import "@waitron/ui/src/components/wt-input.js";
@@ -6,6 +8,7 @@ import {
   floorCollectionMark,
   pendingFloorControls,
   floorZoneControls,
+  type FloorKitchenRow,
   type FloorChooserActions,
   type FloorCollectionChoice,
 } from "../widgets/floor-bar.js";
@@ -27,7 +30,12 @@ import type { FloorSeating } from "./floor-seating.js";
 import { floorMapPanel, floorTrayItem, overMapCorner } from "./till-floor-map-panel.js";
 import { floorMapStyles } from "./floor-map-styles.js";
 import { tillFloorScreenStyles } from "./till-floor-screen-styles.js";
-import { floorColumns, floorOverview, floorOverviewStyles } from "./floor-overview.js";
+import {
+  floorColumns,
+  floorOverview,
+  floorOverviewStyles,
+  type KitchenGroup,
+} from "./floor-overview.js";
 import type { CounterZoneSummary } from "../state/counter-zone-summaries.js";
 import {
   ALL_ZONES_KEY,
@@ -169,6 +177,9 @@ export class TillFloorScreen extends LitElement {
   @property({ attribute: false }) now?: number;
 
   @state() private activeZone: string | undefined = undefined;
+  @property({ attribute: false }) kitchenRows: readonly FloorKitchenRow[] = [];
+  @property({ attribute: false }) kitchenDisabled = false;
+  @state() private choosingStation?: string;
   @state() private collectionStation: FloorCollectionChoice | null = null;
   @property() selectedZoneId: string | undefined = undefined;
   /** List or Map as this device last chose it for each zone; unset, each zone derives its view. */
@@ -397,6 +408,10 @@ export class TillFloorScreen extends LitElement {
         changed.has("counterReady"))
     )
       this.dispatchEvent(new Event("floor-footer-update", { bubbles: true }));
+    this.#emit(
+      "kitchen-visible",
+      this.kitchenRows.length > 0 && this.#showAllZones && !this.bills && !this.collectionStation,
+    );
     this.toggleAttribute("data-bills-home", this.bills && this.#showAllZones);
     this.#footerZone = this.useFloorFooter ? this.#zone : undefined;
     if (this.onZoneShown !== undefined && this.firstRead === undefined && this.tablesAnswered) {
@@ -581,20 +596,8 @@ export class TillFloorScreen extends LitElement {
           !this.collectionStation && (!this.wideFloor || this.bills)
             ? () => this.#toggleView(view, activeKey)
             : undefined,
-        collection: {
-          active: this.collectionStation,
-          stations: this.#zone.collection.map(([row]) => ({
-            id: row!.station.stationId,
-            name: row!.station.stationName,
-            mark: floorCollectionMark(row!, this.#drawnAt),
-          })),
-          select: (station) => {
-            this.refusal = null;
-            this.collectionStation = station;
-          },
-        },
+        selectedStation: this.collectionStation,
         pending: this.#showAllZones ? undefined : pendingFloorControls(this, this.activeZone),
-        layout: this.shadowRoot?.querySelector("till-floor-zone-menu")?.layoutLayer(),
       },
       actions,
     );
@@ -605,8 +608,61 @@ export class TillFloorScreen extends LitElement {
     );
   }
 
-  focusZoneToolbar(): void {
-    this.shadowRoot!.querySelector<HTMLElement>(".screen")?.focus();
+  moreActions() {
+    if (!this.#zone) return;
+    const layout = this.shadowRoot?.querySelector("till-floor-zone-menu")?.layoutLayer();
+    return {
+      layout:
+        !this.collectionStation && !this.#showAllZones && layout?.key === this.#zone.activeKey
+          ? layout
+          : undefined,
+    };
+  }
+
+  #kitchen(): KitchenGroup | undefined {
+    const jobs = this.#zone.collection.map(([job]) => job!);
+    if (!jobs.length && !this.kitchenRows.length) return;
+    const rows = [...this.kitchenRows];
+    for (const {
+      station: { stationId, stationName },
+    } of jobs)
+      if (!rows.some((row) => row.stationId === stationId))
+        rows.push({ stationId, label: stationName });
+    let choice: KitchenGroup["choice"];
+    const tiles = html`<h2>${t("floor.kitchen")}</h2>
+      ${rows.map(({ stationId, label, words }, index) => {
+        const job = jobs.find((row) => row.station.stationId === stationId);
+        const mark = job && floorCollectionMark(job, this.#drawnAt);
+        const both = job && index < this.kitchenRows.length;
+        const kitchen = () => {
+          this.choosingStation = undefined;
+          this.#emit(stationId === undefined ? "show-expo" : "show-station", {
+            stationId,
+            fromFloorChooser: true,
+          });
+        };
+        const collect = () => {
+          this.choosingStation = undefined;
+          this.refusal = null;
+          this.collectionStation = { id: stationId!, name: label };
+        };
+        if (both && this.choosingStation === stationId)
+          choice = { label, kitchen, collect, dismiss: () => (this.choosingStation = undefined) };
+        return html`<wt-choice-tile
+          size="row"
+          check-position="none"
+          chevron
+          data-floor-kitchen-row=${stationId ?? ""}
+          ?disabled=${this.kitchenDisabled}
+          data-mark=${mark?.kind ?? (words && !stationId ? "ready" : nothing)}
+          ?data-mark-warning=${mark?.warning}
+          .label=${label}
+          .hint=${mark?.words ?? words ?? ""}
+          .hintSuffix=${mark && words ? ` · ${words}` : ""}
+          @click=${both ? () => (this.choosingStation = stationId) : job ? collect : kitchen}
+        ></wt-choice-tile>`;
+      })}`;
+    return { tiles, choice };
   }
 
   readonly #retryOfflineFloor = () => this.#requestFloorRefresh({ zones: true });
@@ -804,6 +860,7 @@ export class TillFloorScreen extends LitElement {
                             ...("status" in order ? { placed: true } : {}),
                             ...(readyToHandOver(order) ? { ready: true } : {}),
                           }),
+                    this.bills ? undefined : this.#kitchen(),
                     this.bills
                       ? (room) =>
                           this.wideFloor

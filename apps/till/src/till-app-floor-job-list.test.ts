@@ -29,7 +29,7 @@ import type { TillApi } from "./api/client.js";
 import type { FloorBookingMoveRead, TableState } from "./api/floor-api.js";
 import type { OrderGroup } from "./api/kitchen-api.js";
 import type { CapabilityFlag } from "./layout.js";
-import { pageAt, panelBackButton, resetPage } from "./widgets/test-helpers.js";
+import { openAllZones, pageAt, panelBackButton, resetPage } from "./widgets/test-helpers.js";
 import { codeMessage } from "./i18n/codes.js";
 import type { TillSupervisorOverrideDialog } from "./widgets/supervisor-override-dialog.js";
 
@@ -467,8 +467,8 @@ it("shows the chosen collection station across the device’s zones until staff 
     markServed,
   });
 
-  await openZones("Comedor");
-  await page.getByRole("menuitemradio", { name: /Bar.*Collect.*min ago/ }).click();
+  await openAllZones(shell(el));
+  await page.getByRole("button", { name: /Bar.*Collect.*min ago/ }).click();
   const heading = page.getByRole("heading", { name: "Bar", exact: true });
   const table4 = page.getByRole("button", { name: "Collected · 4", exact: true });
   const table7Row = page.getByRole("button", { name: /7.*Terrace.*Lager/ });
@@ -508,8 +508,8 @@ it("keeps the station collection Undo bar one row gap above the remaining dishes
       { ...table7, signals: [ready] },
     ]),
   });
-  await openZones("Comedor");
-  await page.getByRole("menuitemradio", { name: "Bar Collect", exact: true }).click();
+  await openAllZones(shell(el));
+  await page.getByRole("button", { name: "Bar Collect", exact: true }).click();
   await collect().click();
   await expect.element(undo()).toBeVisible();
   const list = floor(el)!.shadowRoot!.querySelector(".station-collection")!;
@@ -523,16 +523,18 @@ it("shows an overdue station’s badge without an outline", async () => {
     ...ready.byStation[0]!,
     oldestReadyAt: new Date(Date.now() - 9 * 60_000).toISOString(),
   };
-  await phone({
+  const el = await phone({
     getTablesState: vi.fn(async () => [
       seated({ signals: [{ kind: "ready", byStation: [overdue] }] }),
     ]),
   });
-  await page.getByRole("button", { name: "Comedor", exact: true }).click();
-  const choice = page.getByRole("menuitemradio", { name: /Bar.*Collect.*min ago/ });
+  await openAllZones(shell(el));
+  const choice = page.getByRole("button", { name: /Bar.*Collect.*min ago/ });
   await expect.element(choice).toBeVisible();
-  const badge = choice.element().querySelector('[data-mark="ready"]')!;
-  const paint = getComputedStyle(badge.shadowRoot?.querySelector("span") ?? badge);
+  const badge = floor(el)!.shadowRoot!.querySelector(
+    '[data-floor-kitchen-row][data-mark="ready"]',
+  )!;
+  const paint = getComputedStyle(badge.shadowRoot!.querySelector('[part="hint"]')!);
   expect(paint.outlineStyle).toBe("none");
   expect(paint.borderTopStyle).toBe("none");
 });
@@ -549,8 +551,8 @@ it("fits three station rows above the footer on a sideways 844 × 390 demo till"
   });
   asPage(host, el);
   await toFloor(el);
-  await openZones("Comedor");
-  await page.getByRole("menuitemradio", { name: "Bar Collect", exact: true }).click();
+  await openAllZones(shell(el));
+  await page.getByRole("button", { name: "Bar Collect", exact: true }).click();
   await expect.element(page.getByText("To collect · 3 tables", { exact: true })).toBeVisible();
   const rows = floor(el)!.shadowRoot!.querySelectorAll(".station-collection [data-job=ready]");
   const footer = shell(el).shadowRoot!.querySelector("[data-floor-bar]")!;
@@ -672,10 +674,10 @@ it.each(["Floor", "station"])(
   async (view) => {
     const markServed = vi.fn().mockRejectedValue({ code: "party.out_of_date" });
     const getTablesState = vi.fn().mockResolvedValue([seated({ signals: [ready] })]);
-    await phone({ markServed, getTablesState });
+    const el = await phone({ markServed, getTablesState });
     if (view === "station") {
-      await openZones("Comedor");
-      await page.getByRole("menuitemradio", { name: "Bar Collect", exact: true }).click();
+      await openAllZones(shell(el));
+      await page.getByRole("button", { name: "Bar Collect", exact: true }).click();
     }
     const before = getTablesState.mock.calls.length;
 

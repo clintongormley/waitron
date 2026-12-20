@@ -84,6 +84,13 @@ export const menuOpen = (menu: Element): boolean =>
   menu.shadowRoot!.querySelector('button[part="trigger"]')?.getAttribute("aria-expanded") ===
   "true";
 
+export async function openAllZones(shell: HTMLElement) {
+  const menu = shell.shadowRoot!.querySelector("[data-floor-zone-chooser]")!;
+  await userEvent.click(menu.shadowRoot!.querySelector("button")!);
+  if (framesRun()) await slidIn(actionSheetPart(menu.shadowRoot!));
+  await userEvent.click(menu.querySelector("[data-floor-all-zones]")!);
+}
+
 export async function openTillMore(shell: HTMLElement, layer?: "bills" | "phone" | "you") {
   const menu = shell.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-row-actions"]>(
     'wt-row-actions[data-test="more-menu"]',
@@ -1302,12 +1309,8 @@ export async function floorRoomControls(floor: TillFloorScreen): Promise<HTMLEle
   const controls = document.createElement("div");
   render(
     floor.footerControls({
-      choose: () => undefined,
-      chooseLabel: "Choose zones",
       counters: [],
-      kitchen: [],
       openCounter: () => undefined,
-      openKitchen: () => undefined,
     }),
     controls,
   );

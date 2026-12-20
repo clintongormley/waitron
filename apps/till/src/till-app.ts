@@ -263,7 +263,7 @@ import "./screens/till-hours-approval-screen.js";
 import {
   counterFloorContext,
   floorKitchenRows,
-  restoreFloorZoneFocus,
+  restoreKitchenFocus,
   restoreTillMoreFocus,
 } from "./widgets/floor-bar.js";
 import { renderDrawerDialog, type DrawerDialog } from "./screens/drawer-dialog.js";
@@ -1885,6 +1885,8 @@ export class TillApp extends LitElement {
     requestUpdate: () => this.requestUpdate(),
     loadLocales: this.#languages.loadLocales,
     kitchenBackKey: (counterKey) => {
+      if (this.drill?.fromFloorChooser && !this.#deviceNavigation()?.floorZoneIds.length)
+        return "action.back";
       const destination = this.drill?.fromFloorChooser ? this.#activeTab() : this.#homeScreen();
       if (destination === "counter") return counterKey;
       return destination === "floor" ? "action.back_to_floor" : "action.back";
@@ -2420,12 +2422,8 @@ export class TillApp extends LitElement {
   }
 
   #resolveScreen(requested: string | null): BuiltInScreen | undefined {
-    return deviceScreen(
-      this.formFactor,
-      this.#deviceNavigation(),
-      this.counterServiceZoneId,
-      requested,
-    );
+    const { formFactor, counterServiceZoneId: counter, floorAllZones } = this;
+    return deviceScreen(formFactor, this.#deviceNavigation(), counter, requested, floorAllZones);
   }
 
   /** Also called where a table is opened: reopening the table still held across a sign-in changes
@@ -3753,7 +3751,7 @@ export class TillApp extends LitElement {
     this.errorKey = undefined;
     const { stationId, fromFloorChooser = false } =
       (event as CustomEvent<{ stationId?: string; fromFloorChooser?: boolean }>).detail ?? {};
-    this.#navigation.pushDrill({ kind, fromFloorChooser });
+    this.#navigation.pushDrill({ kind, fromFloorChooser, kitchenStationId: stationId });
     if (kind === "station" && stationId !== undefined && this.drill?.kind === "station")
       this.#navigation.writeUrl({ "till-station": stationId }, true);
   }
@@ -6022,7 +6020,7 @@ export class TillApp extends LitElement {
     if (!this.#inShell()) return;
     const fromFindBill = this.drill?.kind === "find-bill";
     this.errorKey = undefined;
-    const fromFloor = this.drill?.fromFloorChooser;
+    const { fromFloorChooser: fromFloor, kitchenStationId } = this.drill ?? {};
     if (fromButton && isTillDestination(this.drill?.kind)) this.#navigation.closeDrill();
     else if (fromFloor) this.#navigation.popDrill(true);
     else {
@@ -6034,7 +6032,7 @@ export class TillApp extends LitElement {
     }
     if (fromFloor)
       void this.updateComplete.then(() =>
-        restoreFloorZoneFocus(this.shadowRoot!.querySelector("till-shell")),
+        restoreKitchenFocus(this.shadowRoot!.querySelector("till-shell"), kitchenStationId),
       );
     else if (fromFindBill)
       void this.updateComplete.then(() =>
@@ -6760,6 +6758,7 @@ export class TillApp extends LitElement {
           if (this.drill?.kind === "schedule") return;
           this.#requestLeave(() => this.#onShowSchedule());
         }}
+        @kitchen-visible=${(event: CustomEvent<boolean>) => (event.detail ? this.#kitchenEntryCounts.open(this.api, this.#box.live) : this.#kitchenEntryCounts.close())}
         @floor-refresh=${(event: CustomEvent<FloorRefreshDetail | null>) =>
           void this.#onFloorRefresh(event.detail ?? {})}
         @open-table=${(event: Event) => void this.#onOpenTable(event)}
@@ -7123,9 +7122,8 @@ export class TillApp extends LitElement {
                           .clockBusy=${this.#ownTime.clockBusy}
                           @wt-row-actions-toggle=${(event: CustomEvent<{ open: boolean }>) => {
                             if (!event.detail.open) return;
-                            const chooser = event.composedPath()[0] as HTMLElement;
-                            this.#kitchenEntryCounts.open(chooser, this.api, this.#box.live);
-                            if (!chooser.matches("[data-test=more-menu]")) return;
+                            const menu = event.composedPath()[0] as HTMLElement;
+                            if (!menu.matches("[data-test=more-menu]")) return;
                             this.#ownTime.refreshCheckTimes();
                             void this.shadowRoot
                               ?.querySelector("till-hours-approval-screen")

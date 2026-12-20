@@ -3,9 +3,9 @@ import { invoiceOf } from "../test/bill-pay-app.js";
 import { describe, expect, it, vi } from "vitest";
 import { BUILD_CHANGED_EVENT } from "@waitron/diagnostics";
 import { type WtInput } from "@waitron/ui";
-import { actionSheetPart, slidIn } from "@waitron/ui/src/test-helpers.js";
 import { commands, page, userEvent } from "vitest/browser";
 import {
+  openAllZones,
   cleanupWidgets,
   expectNoA11yViolations,
   floorPartyBills,
@@ -1261,10 +1261,8 @@ describe("till-app: a table's draft is kept on the server", () => {
     async (press) => {
       try {
         const el = await wideFloorWithUnsentSecondBill(true, readyAtBar);
-        const zones = page.getByRole("button", { name: "Comedor", exact: true });
-        await zones.click();
-        await slidIn(actionSheetPart(zones.element().getRootNode() as ShadowRoot));
-        await page.getByRole("menuitemradio", { name: /^Bar Collect/ }).click();
+        await openAllZones(shell(el));
+        await page.getByRole("button", { name: /^Bar Collect/ }).click();
         await flush(el);
 
         const row = floor(el)!.shadowRoot!.querySelector<HTMLElement>(
