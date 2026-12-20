@@ -34,7 +34,6 @@ import "./widgets/party-allergy-dialog.js";
 import type { CaptureWarning, KeepAsTipAsk } from "./api/payments-api.js";
 import type { BillEditExpected } from "./api/order-types.js";
 import { billHasUnsent } from "./state/bill-unsent.js";
-
 import type { CounterError } from "./state/counter-error.js";
 import {
   billPaymentsNotice,
@@ -82,7 +81,6 @@ import { drillReachesEdges } from "./drill-edge.js";
 import { isTillDestination, type TillDestination } from "./navigation.js";
 import { TillNavigation, type TablePane } from "./till-navigation.js";
 import { pageAddress } from "./till-history-steps.js";
-
 import "./till-app-icons.js";
 import { LitElement, type PropertyValues, type TemplateResult, html, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
@@ -126,7 +124,6 @@ import { cancelBelowPaidView, paidOn } from "./state/cancel-below-paid.js";
 import { cancelSheetView } from "./widgets/cancel-sheet-view.js";
 import { leavingSheet } from "./widgets/leaving-sheet.js";
 import { focusOutward, takesFocus } from "@waitron/ui/src/tabbable.js";
-
 import type {
   Adjusting,
   CancellingItem,
@@ -7149,6 +7146,7 @@ export class TillApp extends LitElement {
           .counter=${counters.find((c) => c.id === this.counterServiceZoneId)?.name}
           .seating=${Boolean(navigation?.floorZoneIds.length)}
           .placement=${this.#counterPlacement}
+          .courses=${this.courses}
           .seated=${async (tableId: string, billId: string) => {
             const session = this.#operatorSession;
             this.#onTabSelect("floor");
@@ -7156,6 +7154,8 @@ export class TillApp extends LitElement {
             if (session !== this.#operatorSession) return;
             if (!read) this.errorKey = "table.reread_failed";
             else await this.#tableOpener.openTableFromEvent({ tableId, seated: true, billId });
+            await this.updateComplete;
+            if (read && session === this.#operatorSession) return this.#openingHost.orderScreen();
           }}
         ></till-order-destination>
       </div>

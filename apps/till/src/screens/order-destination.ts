@@ -1,7 +1,7 @@
 import { LitElement, html, css, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import { styleMap } from "lit/directives/style-map.js";
-import { formatMoney } from "@waitron/shared";
+import { compareDecimal, decimal, formatMoney } from "@waitron/shared";
 import { baseStyles, formMessage } from "@waitron/ui";
 import { actionChoiceStyles } from "@waitron/ui/src/components/wt-row-actions.js";
 import { fill, countText, currentLocale, t } from "../i18n/t.js";
@@ -16,7 +16,14 @@ import { guestPad, bookingWarning } from "../widgets/seat-dialog.js";
 import { tableWarningBandStyles } from "../widgets/table-status.js";
 import { readSeatBooking, type FloorSeating } from "./floor-seating.js";
 import { shownName } from "../state/floor-today.js";
-import { toDraftLineInput } from "../state/draft-lines.js";
+import { draftLinePrice, sendAllGroups } from "../state/draft-layout.js";
+import { draftPlacementContext } from "../state/table-draft-placement.js";
+import { placeDraftLines } from "../state/draft-place.js";
+import type { OrderLine } from "../state/working-order.js";
+import type { TillCourse } from "../api/device-session-api.js";
+import type { TillTableOrderScreen } from "./till-table-order-screen.js";
+import { ZoneOfferIndex } from "../state/zone-offer-index.js";
+import { fromDraftLine, lineKey, toDraftLineInput } from "../state/draft-lines.js";
 import { lineProductName } from "../widgets/product-name.js";
 import { isNetworkFailure } from "../api/client.js";
 import { writeWithClosedZone } from "../widgets/late-send-prompts.js";
@@ -77,7 +84,64 @@ export class OrderDestination extends LitElement {
   @state() private bookings?: FloorSeating;
   @property() counter?: string;
   @property({ attribute: false }) placement!: TillCounterPlacement;
-  @property({ attribute: false }) seated!: (tableId: string, billId: string) => Promise<void>;
+  @property({ attribute: false }) courses: TillCourse[] = [];
+  @property({ attribute: false }) seated!: (
+    tableId: string,
+    billId: string,
+  ) => Promise<TillTableOrderScreen | null | undefined>;
+  @state() private immediate = false;
+
+  #placed(table: TableState) {
+    const lines = this.options.store.lines.map((line) => ({ ...line }));
+    placeDraftLines(
+      draftPlacementContext(lines, this.courses, table.zoneId ?? undefined, null, [], true),
+      new Map(),
+      lines,
+    );
+    return lines;
+  }
+
+  #sameDish(was: OrderLine, line: OrderLine) {
+    return (
+      compareDecimal(decimal(was.quantity), decimal(line.quantity)) === 0 &&
+      lineKey(toDraftLineInput(was)) === lineKey(toDraftLineInput(line))
+    );
+  }
+
+  #unchanged(before: OrderLine[], after: readonly OrderLine[]) {
+    return (
+      before.length === after.length &&
+      after.every((line, i) => {
+        const was = before[i]!;
+        return (
+          !line.notOffered &&
+          !line.earlierPriceUnknown &&
+          this.#sameDish(was, line) &&
+          compareDecimal(draftLinePrice(was), draftLinePrice(line)) === 0
+        );
+      }) &&
+      sendAllGroups(after, [], () => true).every((group) => group.release === "fire")
+    );
+  }
+
+  async #preview(table: TableState) {
+    if (!table.zoneId) return false;
+    const offers = new ZoneOfferIndex();
+    offers.load(await this.options.menuOffers.readZoneOffers(table.zoneId));
+    const lookup = offers.setMenuLookup();
+    const lines = this.#placed(table);
+    return this.#unchanged(
+      lines,
+      lines.map((line) =>
+        fromDraftLine(
+          { ...toDraftLineInput(line), unavailable: false },
+          offers.byId,
+          offers.versions,
+          lookup,
+        ),
+      ),
+    );
+  }
   @state() private table?: TableState;
   @state() private guests = "";
   @state() private refusal = "";
@@ -108,6 +172,10 @@ export class OrderDestination extends LitElement {
     const o = this.options;
     if (!this.table || !this.floor || o.placing()) return;
     const tableId = this.table.id;
+    const place = shownName(this.table);
+    const zone = this.floor.zones.find((z) => z.id === this.table?.zoneId)?.name ?? place;
+    const placed = this.#placed(this.table);
+    const immediate = this.immediate;
     const { store } = o;
     const { id, loadGeneration } = store;
     const session = o.operatorSession();
@@ -117,7 +185,7 @@ export class OrderDestination extends LitElement {
     this.refusal = "";
     o.setPlacing(true);
     try {
-      const lines = store.lines.map(toDraftLineInput);
+      const lines = placed.map(toDraftLineInput);
       const saved = store.persisted
         ? await this.placement.syncIfDirty(
             id,
@@ -187,13 +255,35 @@ export class OrderDestination extends LitElement {
     if (!current()) return;
     this.floor = undefined;
     o.clearBasket();
-    await this.seated(tableId, id);
+    const screen = await this.seated(tableId, id);
+    if (!screen) return;
+    await screen.updateComplete;
+    const draft = screen.draftStore;
+    if (screen.orderId !== id || !draft || !screen.isConnected) return;
+    if (immediate && this.#unchanged(placed, draft.lines)) {
+      screen.sendPlacedOrder();
+      return;
+    }
+    for (const [i, line] of draft.lines.entries()) {
+      const was = placed[i];
+      line.placementReview = { place, zone };
+      if (was && this.#sameDish(was, line)) {
+        const before = draftLinePrice(was);
+        if (compareDecimal(before, draftLinePrice(line)) !== 0)
+          line.placementReview.before = before;
+      }
+    }
+    draft.emit("changed");
   }
 
   async #readBookings(table: TableState) {
     this.bookings = undefined;
     const seating = { table, heading: shownName(table), booking: undefined };
-    const answer = await readSeatBooking(this.options.api(), seating);
+    const [answer, immediate] = await Promise.all([
+      readSeatBooking(this.options.api(), seating),
+      this.#preview(table).catch(() => false),
+    ]);
+    if (this.table === table) this.immediate = immediate;
     if (this.table === table) this.bookings = { ...seating, ...answer };
   }
 
@@ -228,7 +318,7 @@ export class OrderDestination extends LitElement {
           >${t("floor.destination_skip")}</wt-button
         >
         <wt-button variant="primary" ?disabled=${busy || !count} @click=${confirm}
-          >${t("seat.confirm")}</wt-button
+          >${this.immediate ? fill(t("table.foot_send"), { n: String(newOrderItems(this.options.store.lines)) }) : t("seat.confirm")}</wt-button
         ></wt-foot-button-bar
       >`;
   }

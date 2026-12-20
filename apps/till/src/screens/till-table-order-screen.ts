@@ -1390,8 +1390,10 @@ export class TillTableOrderScreen extends LitElement {
 
   #head(sheetUp: boolean): HTMLElement {
     this.#headBox.inert = sheetUp;
+    const review = this.#draftStore?.lines.find((line) => line.placementReview)?.placementReview;
     render(
-      html`${this.sentSelection.selecting ? nothing : this.#topBar.warnings()}
+      html`${review ? html`<wt-banner tone="warning" .message=${t("floor.destination_check").replace("{place}", review.place)}></wt-banner>` : nothing}
+      ${this.sentSelection.selecting ? nothing : this.#topBar.warnings()}
       ${sheetUp ? nothing : this.#notices()} ${this.#allergyHeading()}`,
       this.#headBox,
       { host: this },
@@ -1493,6 +1495,16 @@ export class TillTableOrderScreen extends LitElement {
   }
 
   readonly #undo = new DraftUndo(this);
+  sendPlacedOrder() {
+    const store = this.#draftStore;
+    if (
+      store &&
+      !this.tablePayFirst &&
+      store.lines.every((line) => this.#draftDishes.draftSendable(line))
+    )
+      this.#draftDishes.submitArrangement(store, false);
+  }
+
   readonly #draftDishes = new TableOrderDraftDishes({
     offerMove: (store, lines, canEdit) =>
       this.#moveDishes.offerDraftMove(store, lines, canEdit, (initial) =>

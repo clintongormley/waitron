@@ -190,6 +190,8 @@ export const catalanFloor = {
   "floor.destination_name": "Un nom",
   "floor.destination_search": "Cerca una taula",
   "floor.destination_skip": "Omet",
+  "floor.destination_check": "Comanda a {place}. Revisa-la abans d’enviar.",
+  "floor.destination_price": "Preu de {zone}",
   "floor.destination_discount":
     "En passar aquesta comanda a una taula es perdria el descompte d’un plat.",
   "floor.destination_missing": "{dish} no és a la carta d’aquesta taula.",
@@ -571,6 +573,8 @@ export const galicianFloor = {
   "floor.destination_name": "Un nome",
   "floor.destination_search": "Buscar unha mesa",
   "floor.destination_skip": "Sen comensais",
+  "floor.destination_check": "Pedido en {place}. Revisa antes de enviar.",
+  "floor.destination_price": "Prezo de {zone}",
   "floor.destination_discount": "Ao pasar este pedido a unha mesa perderíase o desconto dun prato.",
   "floor.destination_missing": "{dish} non está na carta desta mesa.",
   "floor.job_collect": "Recolle os pratos listos",

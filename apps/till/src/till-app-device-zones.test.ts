@@ -2258,6 +2258,20 @@ describe("a handheld's zones", () => {
     ...zone,
     displayOrder: index + 1,
   }));
+  const allergyNone = {
+    previewPartyAllergy: vi.fn(async (partyId: string) => ({
+      partyId,
+      snapshot: {
+        answer: "none",
+        guests: [],
+        ticks: [],
+        changedAt: null,
+        changedBy: null,
+        revision: 1,
+      },
+      dishes: [],
+    })),
+  };
   const tableIn = (id: string, zoneId: string) => ({
     id,
     label: id,
@@ -2366,16 +2380,22 @@ describe("a handheld's zones", () => {
     await floor(el).updateComplete;
   }
 
-  it.each(["phone-portrait", "till"])(
+  it.each(["phone-portrait", "till", "repriced", "held", "changed quantity"])(
     "opens an unplaced basket in the selected seating area on %s",
     async (kind) => {
-      if (kind === "till") {
+      const held = kind === "held";
+      const changed = kind === "changed quantity";
+      const repriced = kind === "repriced";
+      if (kind !== "phone-portrait") {
         await pageAt(1180, 820);
         onTestFinished(resetPage);
       }
-      const chosen = selection(["room", "garden"], kind === "till" ? null : "garden");
-      const { el, api } = kind === "till" ? await mount(chosen) : await mountHandheld(chosen);
-      const zone = kind === "till" ? "room" : "garden";
+      const chosen = selection(["room", "garden"], kind !== "phone-portrait" ? null : "garden");
+      const { el, api } =
+        kind !== "phone-portrait"
+          ? await mount(chosen, {}, {}, repriced || held || changed ? ["payment.take"] : [])
+          : await mountHandheld(chosen);
+      const zone = kind !== "phone-portrait" ? "room" : "garden";
       api.getTablesState.mockResolvedValue([
         {
           ...tableIn("T1", zone),
@@ -2386,6 +2406,11 @@ describe("a handheld's zones", () => {
         },
         tableIn("T2", zone),
       ]);
+      if (changed) {
+        const offers = zoneOffers(zone);
+        Object.assign(offers.offers[0]!, { unitPrice: "0.00", grossPrice: "0.00" });
+        api.listZoneOffers.mockResolvedValue(offers);
+      }
       el.startNewOrder();
       await vi.waitFor(() => expect(counter(el)?.store.unplaced).toBe(true));
       expect(counter(el)!.selectedServiceZoneId).toBe(zone);
@@ -2393,11 +2418,21 @@ describe("a handheld's zones", () => {
       expect(counter(el)!.products.length).toBeGreaterThan(0);
       const screen = counter(el)!;
       screen.store.addProduct(screen.products[0]!, "1");
+      if (held) {
+        screen.store.addProduct(screen.products[0]!, "1");
+        for (const [i, id] of ["first", "later"].entries())
+          screen.store.setLineCourse(i, id, { id, name: id, displayOrder: i, fireNowZoneIds: [] });
+      }
+      if (repriced) {
+        const offers = zoneOffers(zone);
+        Object.assign(offers.offers[0]!, { unitPrice: "3.00", grossPrice: "3.00" });
+        api.listZoneOffers.mockResolvedValue(offers);
+      }
       await sendNewOrder(screen);
       await vi.waitFor(() => expect(page.getByText("Where does it go?").query()).toBeTruthy());
       expect(page.getByText("1 free", { exact: true }).query()).toBeTruthy();
       expect(page.getByText("A name").query()).toBeNull();
-      if (kind === "till") {
+      if (kind !== "phone-portrait") {
         const search = screen
           .shadowRoot!.querySelector("till-menu-browser")!
           .shadowRoot!.querySelector('wt-input[name="menu-search"]')!;
@@ -2431,7 +2466,12 @@ describe("a handheld's zones", () => {
       );
       const skip = kind === "phone-portrait";
       if (!skip) await page.getByRole("button", { name: "3", exact: true }).click();
-      await page.getByRole("button", { name: skip ? "No guests" : "Seat", exact: true }).click();
+      await page
+        .getByRole("button", {
+          name: skip ? "No guests" : repriced || held ? "Seat" : "Send 1",
+          exact: true,
+        })
+        .click();
       await vi.waitFor(() =>
         expect(page.getByText("Coffee is not on this table’s menu.").query()).toBeTruthy(),
       );
@@ -2443,11 +2483,13 @@ describe("a handheld's zones", () => {
           placement: {
             revision: 0,
             guestCount: skip ? null : 3,
-            lines: [expect.objectContaining({ menuItemId: "coffee-offer", quantity: "1" })],
+            lines: Array.from({ length: held ? 2 : 1 }, () =>
+              expect.objectContaining({ menuItemId: "coffee-offer", quantity: "1" }),
+            ),
           },
         },
       );
-      expect(screen.store.lines).toHaveLength(1);
+      expect(screen.store.lines).toHaveLength(held ? 2 : 1);
       expect(screen.store.unplaced).toBe(true);
       moveBill.mockRejectedValueOnce({ code: "line_recall.discounted" });
       await page.getByRole("button", { name: "No guests", exact: true }).click();
@@ -2465,7 +2507,19 @@ describe("a handheld's zones", () => {
         getTabLines: vi.fn().mockResolvedValue({ lines: [], revision: 0 }),
         listGroups: vi.fn().mockResolvedValue({ revision: 1, groups: [], printProblems: [] }),
         getPartyBills: floorPartyBills(),
+        readCurrentOrders: vi.fn().mockResolvedValue({
+          revision: 1,
+          hasGroups: false,
+          nextDisplayNumber: 1,
+          retainedCourses: [],
+          reminder: null,
+          groups: [],
+          ungrouped: [],
+        }),
+        ...allergyNone,
         listDrafts: drafts.listDrafts,
+        saveDraft: drafts.saveDraft,
+        submitDraft: drafts.submitDraft,
       });
       if (skip)
         moveBill.mockRejectedValueOnce({
@@ -2479,7 +2533,7 @@ describe("a handheld's zones", () => {
           billId: id,
           draftId: null,
           revision: 0,
-          lines: placement.lines,
+          lines: changed ? [{ ...placement.lines[0], quantity: "2" }] : placement.lines,
         });
         api.getTablesState.mockImplementation(async () => {
           await new Promise((resolve) => setTimeout(resolve, 100));
@@ -2507,11 +2561,47 @@ describe("a handheld's zones", () => {
           expect(moveBill.mock.calls.at(-1)?.[2]).toMatchObject({ closedZoneId: zone }),
         );
       }
-      const moved = () => el.shadowRoot!.querySelector("till-table-order-screen");
-      await vi.waitFor(() =>
-        expect(moved()?.draftStore?.lines[0]?.product.menuItemId).toBe("coffee-offer"),
-      );
-      expect(moved()?.orderId).toBe(id);
+      if (repriced || held || changed) {
+        await vi.waitFor(() =>
+          expect(page.getByText("Placed at T1. Check before sending.").query()).toBeTruthy(),
+        );
+        const moved = el.shadowRoot!.querySelector("till-table-order-screen")!;
+        expect(moved.orderId).toBe(id);
+        expect(moved.draftStore?.lines[0]?.product.menuItemId).toBe("coffee-offer");
+        if (repriced) {
+          expect(page.getByText("Room price").query()).toBeTruthy();
+          expect(
+            page
+              .getByText(/2[.,]00/)
+              .all()
+              .some((item) => item.element().tagName === "DEL"),
+          ).toBe(true);
+        }
+        if (held) expect(moved.draftStore?.lines[1]?.place?.kind).toBe("new");
+        if (changed) {
+          expect(drafts.submitDraft).not.toHaveBeenCalled();
+          return;
+        }
+        expect(
+          moved
+            .shadowRoot!.querySelector("wt-button[data-foot=pay]")
+            ?.shadowRoot?.querySelector("button")
+            ?.getAttribute("aria-disabled"),
+        ).toBe("true");
+        expect(drafts.submitDraft).not.toHaveBeenCalled();
+        await new Promise((resolve) => setTimeout(resolve, FOOT_PRESS_GUARD_MS));
+        await moved.updateComplete;
+        moved.shadowRoot!.querySelector<HTMLElement>("[data-draft-action=send-all]")!.click();
+      }
+      await vi.waitFor(() => expect(drafts.submitDraft).toHaveBeenCalledOnce());
+      expect(drafts.submitDraft.mock.calls[0]![0]).toBe(seated.party.id);
+      expect(drafts.submitDraft.mock.calls[0]![2]).toMatchObject({
+        groups: [
+          { release: "fire", lineIds: [expect.any(String)] },
+          ...(held ? [{ release: "hold", lineIds: [expect.any(String)] }] : []),
+        ],
+      });
+      expect(drafts.drafts).toHaveLength(0);
     },
   );
 
@@ -3576,20 +3666,6 @@ describe("a handheld's zones", () => {
       expect(await activeTab(el)).toBe("room");
     });
 
-    const allergyNone = {
-      previewPartyAllergy: vi.fn(async (partyId: string) => ({
-        partyId,
-        snapshot: {
-          answer: "none",
-          guests: [],
-          ticks: [],
-          changedAt: null,
-          changedBy: null,
-          revision: 1,
-        },
-        dishes: [],
-      })),
-    };
     async function openFromFloor(el: TillApp, tableId: string) {
       floor(el).dispatchEvent(
         new CustomEvent("open-table", {

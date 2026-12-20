@@ -16,6 +16,23 @@ const shown = async (el: WtBanner) => {
   await el.updateComplete;
 };
 
+test("the warning strip highlights the check with the warning colours and icon", async () => {
+  const el = (await mount(
+    '<wt-banner tone="warning" message="Check before sending."></wt-banner>',
+  )) as WtBanner;
+  el.style.setProperty("--wt-color-warning", "rgb(140, 80, 0)");
+  el.style.setProperty("--wt-color-notice-warning-tint", "rgb(255, 240, 200)");
+  await shown(el);
+  const style = getComputedStyle(el);
+  expect(style.backgroundColor).toBe("rgb(255, 240, 200)");
+  expect(style.color).toBe("rgb(140, 80, 0)");
+  expect(style.fontSize).toBe("15px");
+  expect(style.fontWeight).toBe("600");
+  expect(style.borderInlineStartWidth).toBe("0px");
+  expect(icon(el)?.querySelector("path")?.getAttribute("d")).toContain("M12 3 2 21h20L12 3Z");
+  expect(message(el)).toBe("Check before sending.");
+});
+
 test("the neutral strip has room for a large message without an accent stripe", async () => {
   const el = (await mount(
     '<wt-banner tone="neutral" message="Switching to Pass…"></wt-banner>',

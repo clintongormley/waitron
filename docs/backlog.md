@@ -489,9 +489,10 @@ _Formerly the kitchen entries in the opening part of the old Track A (before A1)
   shortcuts to nested sections. **Kitchen** on **All zones** opens collection lists and kitchen screens.
   **More** now holds Help and the selected room’s layout. Choose zones is under **More** → **This device**.
   On an order started without a place,
-  Send offers a free table or, where available, a collection name. Seating leaves the dishes
-  ready for a second Send. Still to come are the shared bar, matching dishes across menus,
-  checking changed prices, adding to an open bill and custom items before choosing a place.
+  Send offers a free table or, where available, a collection name. At a free table, unchanged dishes
+  that can all go now send straight away. A held course or a changed price calls for a second
+  Send. Still to come are the shared bar, matching dishes across menus, adding to an open bill
+  and custom items before choosing a place.
   [Spec](superpowers/specs/2026-12-16-a2084-order-first-and-till-bar-design.md) and
   [implementation plan](superpowers/plans/2026-12-16-a2084-order-first.md).
 

@@ -6,7 +6,7 @@ import { delegatesFocusShadowRootOptions } from "../interactive.js";
 import "./wt-button.js";
 import "./wt-icon-button.js";
 
-export type WtBannerTone = "info" | "error" | "neutral";
+export type WtBannerTone = "info" | "error" | "neutral" | "warning";
 export type WtBannerVariant = "strip" | "panel" | "floating-dismissible";
 /** `sentence`: one message, however many sentences, with or without a link. `parts`: a button, or a
  *  second, separate message under a dividing line. */
@@ -34,6 +34,20 @@ export class WtBanner extends LitElement {
       :host([tone="error"]:not([variant="panel"], [variant="floating-dismissible"])) {
         border-inline-start-color: var(--wt-color-danger);
         border-block-end-color: var(--wt-color-danger);
+      }
+
+      :host([tone="warning"][variant="strip"]) {
+        background: var(--wt-color-notice-warning-tint);
+        color: var(--wt-color-warning);
+        border: none;
+        font-size: calc(var(--wt-font-size-md) * 15 / 14);
+        font-weight: var(--wt-font-weight-bold);
+      }
+
+      .content [data-danger-icon] {
+        flex: none;
+        width: var(--wt-space-5);
+        height: var(--wt-space-5);
       }
 
       :host([tone="neutral"][variant="strip"]) {
@@ -162,7 +176,7 @@ export class WtBanner extends LitElement {
     }
     return html`<div class="bar" part="bar">
       <div class="content" part="content">
-        <slot name="icon"></slot>
+        <slot name="icon">${this.tone === "warning" ? dangerIcon("warning") : nothing}</slot>
         <p class="message">${message}</p>
       </div>
       ${this.#action()}

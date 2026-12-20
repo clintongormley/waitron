@@ -951,7 +951,9 @@ What each element sends, and what its code does not show at a glance:
   Set `--wt-alternative-divider-margin` when the parent already provides vertical spacing.
 - `wt-count-badge`: it has no accessible name, so the control it decorates must say the count.
   On phone menu tiles, the till sets a 20 px line height on the `badge` part to clear the dish name.
-- `wt-banner`: the host takes `role="status"` unless given a role. On the strip, `tone="neutral"`
+- `wt-banner`: the host takes `role="status"` unless given a role. On the strip, `tone="warning"`
+  shows a warning triangle and semibold 15 px text on the warning tint. The icon slot can replace
+  the triangle. On the same strip, `tone="neutral"`
   uses the neutral badge tint, bold 18 px text and a minimum height of 52 px without an accent
   stripe or bottom border. `wt-banner-action` — `{}`
   (the click is stopped). `variant="floating-dismissible"` defaults to `role="alert"`; without a

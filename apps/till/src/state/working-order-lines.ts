@@ -1,6 +1,6 @@
 // The deep menu import keeps the browser out of the database operations exported by its barrel.
 import { assertQuantityPrecision } from "@waitron/menu/src/unit-validation.js";
-import type { OptionSelection, OptionSnapshot } from "@waitron/shared";
+import type { Decimal, OptionSelection, OptionSnapshot } from "@waitron/shared";
 import type { TillCourse } from "../api/device-session-api.js";
 import type { TillProduct } from "../api/menu-api.js";
 import type { CustomLine } from "../api/order-types.js";
@@ -52,6 +52,7 @@ export interface LineSelection {
 }
 
 export interface OrderLine {
+  placementReview?: { place: string; zone: string; before?: Decimal };
   counterAddition?: true;
   setMenuId?: string;
   place?: Place;

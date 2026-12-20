@@ -191,6 +191,7 @@ export function draftDishChoices(line: OrderLine): string[] {
  */
 export function draftRow(view: DraftRowView): TemplateResult {
   const { line, index } = view;
+  const review = line.placementReview;
   const splittable = view.portion === "splittable";
   const name = lineProductName(line.product);
   const label =
@@ -248,16 +249,20 @@ export function draftRow(view: DraftRowView): TemplateResult {
             withEnded: false,
           },
         )}</span
-      >${more}${splittable ? nothing : rowNote(line.note)}</span
+      >${review?.before !== undefined ? html`<span class="place-price">${t("floor.destination_price").replace("{zone}", review.zone)}</span>` : nothing}${more}${splittable ? nothing : rowNote(line.note)}</span
     >${endedMark(line) === undefined ? nothing : periodEndedMarker(endedMark(line)!)}
     ${
-      view.priceBefore === undefined
-        ? html`<span
-            class="row-price"
-            ?data-in-menu=${view.coursePrice?.covered && Number(view.coursePrice.amount) === 0}
-            >${price}</span
+      review?.before !== undefined
+        ? html`<span class="row-price place-price"
+            ><del>${formatMoney(review.before, currentLocale())}</del> ${price}</span
           >`
-        : lineTotal(view.priceBefore, view.price, "row-price")
+        : view.priceBefore === undefined
+          ? html`<span
+              class="row-price"
+              ?data-in-menu=${view.coursePrice?.covered && Number(view.coursePrice.amount) === 0}
+              >${price}</span
+            >`
+          : lineTotal(view.priceBefore, view.price, "row-price")
     }
   </button>`;
   return html`<slot name=${`before-${index}`}></slot>
@@ -316,6 +321,16 @@ export const draftRowStyles = css`
   }
   .row-more :is(.allergen-chip, .diet-badge):not(:last-child) {
     margin-inline-end: var(--wt-space-1);
+  }
+  .draft-row .place-price {
+    display: block;
+    color: var(--wt-color-warning);
+    font-weight: var(--wt-font-weight-bold);
+  }
+  .place-price del {
+    color: var(--wt-color-text-muted);
+    font-size: calc(var(--wt-font-size-md) * 13 / 14);
+    font-weight: normal;
   }
   .row-price .list-total {
     display: block;
