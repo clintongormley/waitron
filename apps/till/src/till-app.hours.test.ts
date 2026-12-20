@@ -641,7 +641,9 @@ it("a keyboard Try again on a failed calendar-day read keeps focus in the day on
   await vi.waitFor(() =>
     expect(day().shadowRoot!.querySelector("[data-first-read-retry]")).toBeNull(),
   );
-  await vi.waitFor(() => expect(composedContains(day(), deepActiveElement()), "focus in the day").toBe(true));
+  await vi.waitFor(() =>
+    expect(composedContains(day(), deepActiveElement()), "focus in the day").toBe(true),
+  );
 });
 it("a phone's floor More menu offers My hours and My schedule, with Fix my hours inside the day", async () => {
   const row = "[data-my-hours]";

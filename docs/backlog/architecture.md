@@ -63,9 +63,11 @@ Device profile forms still need the panel for equipment and zones. Sign-in keeps
 After a successful **Try again**, the shared panel moves keyboard focus to the same panel's Try
 again drawn again, or else the window's heading, the till's top bar title or the screen's heading,
 wherever Try again's handler returns the read. Retries that only send an event still drop focus to
-the page body: the till’s attendance questions, the menu preview, the till's Hours, Clock in, device zones and the lock screen's kitchen
-read, and the reasons list when refunding a bill. So do Menus' publish-status table and the till
-account's clock, whose Try again does not hand back the read.
+the page body: the menu preview, and the till's attendance questions, whose Retry read is a button
+of its own rather than the panel's Try again. So does Menus' publish-status table, whose Try again
+does not hand back the read. On a kitchen screen, a Try again on the sign-in page's kitchen read
+that succeeds opens the kitchen screen in that page's place, so focus falls to the page body there
+too.
 Till Floor, Close drawer and Floor plans use the shared states. The shared table, till Basket,
 Counter and menu search use the common empty state. The alerts bell, Device home search, held
 orders and their Move to table picker, station queues and the station chooser, table and bill

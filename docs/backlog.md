@@ -660,9 +660,9 @@ _Formerly A4; part of A9._ Detail: [backlog/till.md](backlog/till.md).
 - **Loose ends left by W97 (#1311).**
   - A disabled device's profile approvals come back when a join enables it again (unchecked
     whether that is wanted).
-  - The profile editor also reads people, so it needs `person.manage` beside
-    `venue.configure`; no role holds only the latter today.
-    [Detail](backlog/till.md#the-profile-editor-reads-people-and-the-venues-departments-and-zones)
+  - The profile editor's Edit and Duplicate fail when its departments and zones read fails, and
+    its lists do not update while it is open.
+    [Detail](backlog/till.md#the-profile-editor-reads-the-venues-departments-and-zones)
 
 - **The till's home page (Task 9, #729).** — left open by the menus plan. Every menu read from an
   enrolled device also reads the device and the till's setup.

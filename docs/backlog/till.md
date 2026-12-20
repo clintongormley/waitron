@@ -333,13 +333,12 @@ The supervisor override dialog
 (`apps/till/src/widgets/supervisor-override-dialog.ts`) keeps Authorise disabled while the PIN is
 empty, before any press. In every form, **Who approves** is marked as required.
 
-## The profile editor reads people and the venue's departments and zones
+## The profile editor reads the venue's departments and zones
 
 Left open by W97 (#1311), found in its review and not fixed on the branch:
 
-- The profile editor also reads people, so it needs `person.manage` beside
-  `venue.configure`; no role holds only the latter today. Edit and Duplicate fail with a read error when the departments and zones read
-  fails, and its lists do not update while the editor is open.
+- Edit and Duplicate fail with a read error when the departments and zones read fails, and the
+  editor's lists do not update while it is open.
 
 ## The till's home page (Task 9, #729)
 
