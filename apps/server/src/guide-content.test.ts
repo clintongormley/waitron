@@ -158,6 +158,7 @@ describe("the user guides", () => {
     "card-readers",
     "modules",
     "email",
+    "appearance",
   ] as const) {
     it.each(checkedLanguages.filter((lang) => lang !== "en"))(
       `the ${page} guide in %s keeps every English link`,

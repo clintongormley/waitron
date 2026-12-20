@@ -26,8 +26,9 @@ their full text.
   Choose Galician from the public menu and check that it stays selected after sign-in and reload.
   The till’s catalogue check requires Galician for new wording.
 
-- **Help (A2132).** Devices, Card readers, Modules and Email are staged in Catalan and Valencian for local preview.
+- **Help (A2132).** Devices, Card readers, Modules, Email and Appearance are staged in Catalan and Valencian for local preview.
   Before release, recheck Card readers and Modules against the provider, module and booking controls and Email against Setup.
+  In Appearance, check «Rebuts» against the department tab once both translations are available.
 - **C125 release checks for staff languages.** Once `SUPPORTED_LOCALE_CODES` includes the language, check that
   `/management-api/staff/page` sorts by displayed roles and statuses. Invitation and role-change emails use the shared role names. Check the translated messages and exports.
   Check the staged Catalan and Valencian wording in Dashboard Staff roles, staffing needs, the rota, Hours, approvals and My schedule.
