@@ -1,3 +1,5 @@
+import { isUnreachableReadError } from "@waitron/dashboard-kit";
+import type { VenueConnectionFailure } from "../screens/venue-settings-screen.js";
 import {
   ChangeObserver,
   ContentLanguageController,
@@ -70,6 +72,8 @@ export class DrawerCloseHistory extends LitElement {
   @property() to = "";
   @property({ attribute: false }) printer?: ReportPrinter;
   @property({ attribute: false }) showWaitingNotice = true;
+  @property({ attribute: false }) onConnectionFailure?: VenueConnectionFailure;
+  @property({ attribute: false }) sharedOutage = false;
   @state() private report: DrawerCloseHistoryDto | null = null;
   @state() private drawerId = "";
   @state() private readingError: { error: unknown } | null = null;
@@ -103,6 +107,14 @@ export class DrawerCloseHistory extends LitElement {
     this.sentTo = "";
     this.printError = "";
     void this.#load();
+  }
+
+  override updated(changed: PropertyValues): void {
+    if (changed.has("readingError")) {
+      this.onConnectionFailure?.(isUnreachableReadError(this.readingError?.error), () =>
+        this.#load(),
+      );
+    }
   }
 
   #load(): Promise<void> {
@@ -166,7 +178,7 @@ export class DrawerCloseHistory extends LitElement {
     return html`
       <section aria-labelledby="drawer-history">
         <h2 id="drawer-history">${t("sales.drawer_history")}</h2>
-        ${this.readingError ? dashboardReadNotice(this.readingError.error, () => this.#load(), t("sales.drawer_load_failed")) : nothing}
+        ${this.readingError && !(this.sharedOutage && isUnreachableReadError(this.readingError.error)) ? dashboardReadNotice(this.readingError.error, () => this.#load(), t("sales.drawer_load_failed")) : nothing}
         ${
           drawers.length === 0
             ? nothing

@@ -33,9 +33,8 @@ the shared shapes, sentence and panel. So do the windows that print or reprint a
 invoice, the SumUp comparison, Check card payments, Approvals, Planned vs actual, Email and
 Periods. An open period includes Last orders in its page retry. Calendar and its day window
 use the shared shapes and panel. Calendar, its day window and Periods keep keyboard focus after a retry.
-Alerts retries both failed lists together. Sales gives the report, category sales and printers
-one retry when they lose the connection together. Drawer close history still shows its own retry
-during the same outage. Include it in the Sales retry in the last part and update both Sales guides.
+Alerts retries both failed lists together. Sales gives the report, category sales, printers
+and drawer close history one retry when they lose the connection together.
 Cancellations and discounts uses the shared shapes and empty sentence. One retry covers the reasons
 and the bill’s discount limit without replacing an unsaved limit.
 Adjustment report keeps the list and Show more during a failed refresh. One retry covers both reads.

@@ -36,3 +36,17 @@ Estimate additions plus deletions. Under `apps/dashboard/src/`, names mean `scre
 Run `pnpm --filter @waitron/dashboard exec vitest run <suites>` failing then passing. Show empty only after success. Test one “Can’t reach the box.” per outage, local named HTTP 500s and one retry per affected read. Return the reads to the panel. In each area check which reads repeat and one Enter retry that succeeds and focuses the heading. Leave other focus cases to first-read-notice.test.ts:329–471.
 
 Run the product file size guard without raising limits. Check both languages of the printers, email and aeat-certificate guides for changed steps. Shorten A1799 per PR. Delete A1799 when complete or narrow it to remaining work including any till retries. Give Lane P uncommitted pictures beside A, loading, confirmed empty where applicable, failed and recovered, English and Spanish, both themes, 390/1440 px. In each visual PR name the `Design rule change:` for Lane P, including the expanded Email panel, Printers windows joining the tab (DESIGN.md:981–988) and drawer history joining Sales (:1015). Exclude till, lane C’s Access roles, Floor plan editor and Box status, and lane E’s 4g–h.
+
+## Sales (20 December 2026)
+
+Land-check:
+product: 15-40
+tests: 25-65
+files:
+- apps/dashboard/src/screens/dashboard-sales-screen.ts
+- apps/dashboard/src/screens/dashboard-sales-screen.test.ts
+- apps/dashboard/src/widgets/drawer-close-history.ts
+- apps/server/src/guide/en/sales.md
+- apps/server/src/guide/es/sales.md
+- docs/backlog/architecture.md
+- docs/superpowers/plans/2026-12-18-d-a1799-final-retries.md
