@@ -1442,21 +1442,18 @@ export const CODE_MESSAGES: Readonly<
     "gl-ES": "A configuración do correo non se pode cambiar en Demostración nin en Preparación.",
   },
   "email.test_inbox_unavailable": {
-    "ca-ES":
-      "La safata d’entrada no està disponible perquè els correus dels comptes no es desen localment.",
-    "ca-ES-valencia":
-      "La safata d’entrada no està disponible perquè els correus dels comptes no es guarden localment.",
-    en: "The email inbox is unavailable because account email is not using local capture",
-    es: "La bandeja de correo no está disponible porque el correo de cuentas no usa la captura local",
-    "gl-ES":
-      "A caixa de entrada de probas non está dispoñible porque os correos das contas non quedan gardados neste servidor.",
+    "ca-ES": "Aquest servidor no desa els correus dels comptes.",
+    "ca-ES-valencia": "Este servidor no guarda els correus dels comptes.",
+    en: "This box does not save account emails.",
+    es: "Este servidor no guarda los correos de las cuentas.",
+    "gl-ES": "Este servidor non garda os correos das contas.",
   },
   "email.message_not_found": {
-    "ca-ES": "Aquest correu ja no és a la safata de proves.",
-    "ca-ES-valencia": "Este correu ja no és a la safata de proves.",
-    en: "That email is no longer in the test inbox",
-    es: "Ese correo ya no está en el buzón de prueba",
-    "gl-ES": "Ese correo xa non está na caixa de entrada de probas.",
+    "ca-ES": "Aquest correu ja no està disponible.",
+    "ca-ES-valencia": "Este correu ja no està disponible.",
+    en: "This email is no longer available.",
+    es: "Este correo ya no está disponible.",
+    "gl-ES": "Este correo xa non está dispoñible.",
   },
   "email.retry_address_mismatch": {
     "ca-ES": "L’adreça no coincideix amb la de l’error de lliurament.",

@@ -1254,13 +1254,18 @@ it("keeps the fault wording for a true restriction conflict", () => {
   expect(codeMessage("handover.restriction_conflict", "es")).toContain("fallo de Waitron");
 });
 
+it("explains why the test inbox is unavailable", () => {
+  expect(codeMessage("email.test_inbox_unavailable", "en")).toBe(
+    "This box does not save account emails.",
+  );
+  expect(codeMessage("email.test_inbox_unavailable", "es")).toBe(
+    "Este servidor no guarda los correos de las cuentas.",
+  );
+});
+
 it("words a test email no longer in the inbox in both languages", () => {
-  expect(codeMessage("email.message_not_found", "en")).toBe(
-    "That email is no longer in the test inbox",
-  );
-  expect(codeMessage("email.message_not_found", "es")).toBe(
-    "Ese correo ya no está en el buzón de prueba",
-  );
+  expect(codeMessage("email.message_not_found", "en")).toBe("This email is no longer available.");
+  expect(codeMessage("email.message_not_found", "es")).toBe("Este correo ya no está disponible.");
 });
 
 // A deferred close's refusals (apps/server/src/deferred-close.ts).

@@ -12,6 +12,8 @@ import {
   ChangeObserver,
   baseStyles,
   FormFeedback,
+  formMessage,
+  formMessageStyles,
   pageTitleStyles,
 } from "@waitron/ui";
 import { isUnreachableReadError } from "@waitron/dashboard-kit";
@@ -47,6 +49,7 @@ const displayAddress = (address: TestEmailAddress): string =>
 export class EmailScreen extends LitElement {
   static override styles = [
     ListRefusalActions.styles,
+    formMessageStyles,
     FirstListRead.styles,
     baseStyles,
     pageTitleStyles,
@@ -82,10 +85,6 @@ export class EmailScreen extends LitElement {
       }
       .pause p {
         margin: 0;
-      }
-      .list-refusal:has(+ [data-test="message-admin-sign-in"]) {
-        --wt-floating-refusal-position: relative;
-        margin-block-end: var(--wt-space-3);
       }
       .toolbar {
         margin: var(--wt-space-3) 0;
@@ -560,8 +559,15 @@ export class EmailScreen extends LitElement {
             </div>`
           : nothing
       }
-      ${this.#refusals.render(this.unavailable ? codeMessage(this.unavailable) : null, t("action.close"))}
-      ${this.unavailable === "authorization.not_permitted" ? emailAdminSignIn(this, "message-admin-sign-in") : nothing}
+      ${
+        this.unavailable === "authorization.not_permitted"
+          ? html`${formMessage(codeMessage(this.unavailable))}
+            ${emailAdminSignIn(this, "message-admin-sign-in")}`
+          : this.#refusals.render(
+              this.unavailable ? codeMessage(this.unavailable) : null,
+              t("action.close"),
+            )
+      }
       ${local && this.canReadCaptured ? this.#renderLocal(inbox) : nothing}
     `;
   }

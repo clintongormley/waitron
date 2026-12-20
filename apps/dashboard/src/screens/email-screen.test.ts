@@ -1389,7 +1389,8 @@ describe("captured email addresses", () => {
     if (mode !== "local_capture") expect(button).toBeNull();
     else {
       expect(button?.textContent?.trim()).toBe(t("staff.sign_in_as_admin"));
-      const notice = q(el, ".list-refusal wt-banner")!;
+      const notice = q(el, ".form-message")!;
+      expect(notice?.textContent).toContain(codeMessage("authorization.not_permitted"));
       expect(button!.getBoundingClientRect().top).toBeGreaterThanOrEqual(
         notice.getBoundingClientRect().bottom,
       );
