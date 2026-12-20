@@ -74,7 +74,11 @@ test("without a caption the hint is the caption, a refusal is drawn under the bo
   expect(find(el, "message")).toBeNull();
   el.message = "That is not the code";
   await el.updateComplete;
-  expect(find(el, "camera")!.nextElementSibling).toBe(find(el, "message"));
+  const message = find(el, "message")!;
+  expect(message.textContent?.trim()).toBe("That is not the code");
+  const refusal = message.closest(".form-message[role=alert]");
+  expect(refusal).not.toBeNull();
+  expect(find(el, "camera")!.nextElementSibling).toBe(refusal);
   for (const on of [false, true]) {
     el.framed = on;
     await el.updateComplete;
