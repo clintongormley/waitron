@@ -294,16 +294,19 @@ describe("text", () => {
     for (const block of result.blocks) expect(block).not.toHaveProperty("text");
   });
 
-  it("previews every line of a long job: 2,000 full-width lines at 576 dots fit the caps", () => {
-    const builder = esc({ paperWidth: "80mm", resolution: "203dpi" });
-    for (let i = 0; i < 2000; i++) builder.line(`Line ${i}`.padEnd(41, ".") + "€");
+  it.each([
+    ["203dpi", 1934],
+    ["180dpi", 2000],
+  ] as const)("previews every line at %s on 80 mm paper (%i lines)", (resolution, count) => {
+    const builder = esc({ paperWidth: "80mm", resolution });
+    for (let i = 0; i < count; i++) builder.line(`Line ${i}`.padEnd(41, ".") + "€");
     const payload = builder.feedAndCut().bytes();
-    expect(payload.length).toBeGreaterThan(4_000_000);
+    expect(payload.length).toBe(count * (resolution === "203dpi" ? 2168 : 1928) + 6);
     const result = previewPrintJob(payload);
     expect(result).toMatchObject({ omittedGraphics: false, truncated: false, unsupported: false });
     expect(result.text.split("\n").slice(-3)).toEqual([
-      "Line 1998".padEnd(41, ".") + "€",
-      "Line 1999".padEnd(41, ".") + "€",
+      `Line ${count - 2}`.padEnd(41, ".") + "€",
+      `Line ${count - 1}`.padEnd(41, ".") + "€",
       "",
     ]);
   });
@@ -319,7 +322,7 @@ describe("text", () => {
 
   it("reads past 4 MiB of payload no further", () => {
     const builder = esc({ paperWidth: "80mm", resolution: "203dpi" });
-    for (let i = 0; i < 2100; i++) builder.line(`Line ${i}`);
+    for (let i = 0; i < 1935; i++) builder.line(`Line ${i}`);
     const payload = builder.bytes();
     expect(payload.length).toBeGreaterThan(4_194_304);
     expect(previewPrintJob(payload).truncated).toBe(true);

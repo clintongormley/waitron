@@ -142,7 +142,7 @@ describe("receipt issue facts independent of recipient and current venue zone", 
           expect(preview.unsupported).toBe(false);
           expect(preview.text).toContain(prepared ? "15 Oct 2026, 01:30" : "14 Oct 2026, 23:30");
           const qr = printedCommands(savedJob!.payload).find(
-            (c) => c.name === "GS v 0" && c.heightDots! > 56,
+            (c) => c.name === "GS v 0" && c.heightDots! > 60,
           )!;
           const rgba = new Uint8ClampedArray(qr.widthDots! * qr.heightDots! * 4).fill(255);
           const bits = qr.bytes.subarray(8);

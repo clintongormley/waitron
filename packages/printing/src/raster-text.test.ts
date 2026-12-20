@@ -21,8 +21,8 @@ const SAME_PICTURE: Readonly<Record<string, string>> = {
 };
 
 describe("drawTextBand", () => {
-  it("is 28 dots tall", () => {
-    expect(TEXT_BAND_HEIGHT).toBe(28);
+  it("is 30 dots tall", () => {
+    expect(TEXT_BAND_HEIGHT).toBe(30);
   });
 
   it("draws each character's glyph in its cell from the grid's first dot", () => {
@@ -52,7 +52,7 @@ describe("drawTextBand", () => {
   });
 
   it("draws an empty line as a blank band", () => {
-    expect([...drawTextBand("", textGrid("58mm", "180dpi"))]).toEqual(new Array(45 * 28).fill(0));
+    expect([...drawTextBand("", textGrid("58mm", "180dpi"))]).toEqual(new Array(45 * 30).fill(0));
   });
 
   it("draws text through prepareText, so a character the table lacks prints as its fallback", () => {
@@ -125,35 +125,35 @@ describe("readRasterText", () => {
     expect(read("abc", 400)).toBe("abc");
   });
 
-  it("does not read a band that is neither 28 nor 56 dots tall", () => {
+  it("does not read a band that is neither 30 nor 60 dots tall", () => {
     expect(readRasterText(360, 27, new Uint8Array(45 * 27))).toBeUndefined();
   });
 
   it("does not read a band whose byte count does not match its size", () => {
-    expect(readRasterText(360, 28, new Uint8Array(45 * 28 - 1))).toBeUndefined();
+    expect(readRasterText(360, 30, new Uint8Array(45 * 30 - 1))).toBeUndefined();
   });
 
   it("does not read a band with a cell that matches no glyph", () => {
     const data = drawTextBand("abc", gridForWidth(360));
     data[45 * 10 + 1] = 0xff;
-    expect(readRasterText(360, 28, data)).toBeUndefined();
+    expect(readRasterText(360, 30, data)).toBeUndefined();
   });
 
   it("does not read a band with ink outside the grid's cells", () => {
     const left = drawTextBand("abc", gridForWidth(384));
     left[1] = 0x80; // row 0's second byte begins at dot 8, inside the 12-dot left margin
-    expect(readRasterText(384, 28, left)).toBeUndefined();
+    expect(readRasterText(384, 30, left)).toBeUndefined();
     const right = drawTextBand("abc", gridForWidth(384));
     right[47] = 0x01; // the last dot of row 0, inside the right margin
-    expect(readRasterText(384, 28, right)).toBeUndefined();
+    expect(readRasterText(384, 30, right)).toBeUndefined();
   });
 });
 
-/** A 28-dot band whose rows 13 and 14 print from dot `from` up to (not including) dot `to`. */
-function barBand(widthDots: number, from: number, to: number): Uint8Array {
+/** A 30-dot band whose two middle rows print by default from dot `from` up to (not including) dot `to`. */
+function barBand(widthDots: number, from: number, to: number, top = 14): Uint8Array {
   const stride = Math.ceil(widthDots / 8);
-  const data = new Uint8Array(stride * 28);
-  for (const y of [13, 14]) {
+  const data = new Uint8Array(stride * 30);
+  for (const y of [top, top + 1]) {
     for (let x = from; x < to; x++) data[y * stride + (x >> 3)]! |= 0x80 >> (x & 7);
   }
   return data;
@@ -167,7 +167,7 @@ function ruleBand(widthDots: number): Uint8Array {
 
 describe("rules", () => {
   it.each(SETTING_WIDTHS)("reads a drawn rule as dashes at $widthDots dots", ({ widthDots }) => {
-    expect(readRasterText(widthDots, 28, ruleBand(widthDots))).toBe(
+    expect(readRasterText(widthDots, 30, ruleBand(widthDots))).toBe(
       "-".repeat(gridForWidth(widthDots).columns),
     );
   });
@@ -186,15 +186,15 @@ describe("rules", () => {
 
   it("reads a rule across a width that is not whole bytes", () => {
     // 365 dots: 30 cells of 12 from dot 2.
-    expect(readRasterText(365, 28, ruleBand(365))).toBe("-".repeat(30));
+    expect(readRasterText(365, 30, ruleBand(365))).toBe("-".repeat(30));
   });
 
-  it("reads a full row of em dashes as a rule, since the em dash glyph is the same bar", () => {
+  it("distinguishes a full row of em dashes from a centred rule", () => {
     const grid = gridForWidth(576);
     const emDashes = drawTextBand("\u2014".repeat(grid.columns), grid);
-    expect(emDashes).toEqual(ruleBand(576));
-    expect(readRasterText(576, 28, emDashes)).toBe("-".repeat(grid.columns));
-    expect(readRasterText(576, 28, drawTextBand("\u2014".repeat(41), grid))).toBe(
+    expect(emDashes).toEqual(barBand(576, 36, 540, 15));
+    expect(readRasterText(576, 30, emDashes)).toBe("\u2014".repeat(grid.columns));
+    expect(readRasterText(576, 30, drawTextBand("\u2014".repeat(41), grid))).toBe(
       "\u2014".repeat(41),
     );
   });
@@ -202,13 +202,13 @@ describe("rules", () => {
   it("does not read a bar a dot short of the grid, past it, across the paper or a row too thick as a rule's dashes", () => {
     // 576 dots: 42 cells from dot 36, ending at dot 540.
     const dashes = "-".repeat(42);
-    expect(readRasterText(576, 28, barBand(576, 36, 539))).not.toBe(dashes);
-    expect(readRasterText(576, 28, barBand(576, 37, 540))).not.toBe(dashes);
-    expect(readRasterText(576, 28, barBand(576, 36, 541))).not.toBe(dashes);
-    expect(readRasterText(576, 28, barBand(576, 0, 576))).not.toBe(dashes);
+    expect(readRasterText(576, 30, barBand(576, 36, 539))).not.toBe(dashes);
+    expect(readRasterText(576, 30, barBand(576, 37, 540))).not.toBe(dashes);
+    expect(readRasterText(576, 30, barBand(576, 36, 541))).not.toBe(dashes);
+    expect(readRasterText(576, 30, barBand(576, 0, 576))).not.toBe(dashes);
     const thick = ruleBand(576);
-    thick.fill(0xff, 12 * 72 + 5, 12 * 72 + 6);
-    expect(readRasterText(576, 28, thick)).not.toBe(dashes);
+    thick.fill(0xff, 13 * 72 + 5, 13 * 72 + 6);
+    expect(readRasterText(576, 30, thick)).not.toBe(dashes);
   });
 });
 
@@ -238,20 +238,20 @@ describe("bold and double-size lines", () => {
   });
 
   it.each(SETTING_WIDTHS)(
-    "draws a double line 56 dots tall on half the cells at $widthDots",
+    "draws a double line 60 dots tall on half the cells at $widthDots",
     ({ widthDots }) => {
       const grid = gridForWidth(widthDots);
-      expect(textBandHeight({ double: true })).toBe(56);
+      expect(textBandHeight({ double: true })).toBe(60);
       const band = drawTextBand("TOTAL 407,00 €", grid, "left", { double: true });
-      expect(band.length).toBe((widthDots / 8) * 56);
-      expect(readRasterText(widthDots, 56, band)).toBe("TOTAL 407,00 €");
+      expect(band.length).toBe((widthDots / 8) * 60);
+      expect(readRasterText(widthDots, 60, band)).toBe("TOTAL 407,00 €");
     },
   );
 
   it("cuts a double line at half the columns", () => {
     const grid = gridForWidth(360);
     const band = drawTextBand("TOTAL 10.000,00 €", grid, "left", { double: true });
-    expect(readRasterText(360, 56, band)).toBe("TOTAL 10.000,00");
+    expect(readRasterText(360, 60, band)).toBe("TOTAL 10.000,00");
   });
 
   it("right-aligns a double line to the normal lines' right edge", () => {
@@ -268,8 +268,8 @@ describe("bold and double-size lines", () => {
     // Both grids end at the same dot; the last cell is 12 dots wide normally and 24 doubled, so the
     // double line's last ink sits at twice the normal glyph's offset within its cell, plus one.
     const end = grid.offsetDots + grid.columns * 12;
-    const offsetInCell = lastInk(normal, 28) - (end - 12);
-    expect(lastInk(double, 56)).toBe(end - 24 + 2 * offsetInCell + 1);
+    const offsetInCell = lastInk(normal, 30) - (end - 12);
+    expect(lastInk(double, 60)).toBe(end - 24 + 2 * offsetInCell + 1);
   });
 
   it("reads a bold double line back as its text", () => {
@@ -280,7 +280,7 @@ describe("bold and double-size lines", () => {
     expect(band).not.toEqual(
       drawTextBand("TOTAL 7,50 €", gridForWidth(384), "right", { double: true }),
     );
-    expect(readRasterText(384, 56, band)?.trim()).toBe("TOTAL 7,50 €");
+    expect(readRasterText(384, 60, band)?.trim()).toBe("TOTAL 7,50 €");
   });
 
   it("does not read a double line with a dot its 2×2 blocks do not explain", () => {
@@ -288,14 +288,14 @@ describe("bold and double-size lines", () => {
     const grid = gridForWidth(512);
     const x = grid.offsetDots + 1;
     band[30 * 64 + (x >> 3)]! ^= 0x80 >> (x & 7);
-    expect(readRasterText(512, 56, band)).toBeUndefined();
+    expect(readRasterText(512, 60, band)).toBeUndefined();
   });
 
-  it("does not read a 56-dot picture that is not a double line", () => {
-    expect(readRasterText(512, 56, new Uint8Array(64 * 56).fill(0xff))).toBeUndefined();
+  it("does not read a 60-dot picture that is not a double line", () => {
+    expect(readRasterText(512, 60, new Uint8Array(64 * 60).fill(0xff))).toBeUndefined();
   });
 
-  it("does not read a 56-dot picture whose width is not a whole number of bytes", () => {
-    expect(readRasterText(100, 56, new Uint8Array(13 * 56))).toBeUndefined();
+  it("does not read a 60-dot picture whose width is not a whole number of bytes", () => {
+    expect(readRasterText(100, 60, new Uint8Array(13 * 60))).toBeUndefined();
   });
 });

@@ -38,9 +38,16 @@ describe("prepareText", () => {
 });
 
 describe("glyphRows", () => {
-  it("gives the 28 rows of a character in the table and nothing for one outside it", () => {
-    expect(glyphRows(" ")).toEqual(new Array(28).fill(0));
-    expect(glyphRows("!")).toHaveLength(28);
+  const letters = "ABCDEFGHIJKLMNOPQRSTUVWXYZÀÁÇÈÉÍÏÑÒÓÚÜ";
+  it.each([...letters, ...letters.toLowerCase()])("leaves room above %s on a receipt", (letter) => {
+    const rows = glyphRows(letter);
+    expect(rows?.some((row) => row !== 0)).toBe(true);
+    expect(rows?.[0]).toBe(0);
+  });
+
+  it("gives the 30 rows of a character in the table and nothing for one outside it", () => {
+    expect(glyphRows(" ")).toEqual(new Array(30).fill(0));
+    expect(glyphRows("!")).toHaveLength(30);
     expect(glyphRows("日")).toBeUndefined();
   });
 });

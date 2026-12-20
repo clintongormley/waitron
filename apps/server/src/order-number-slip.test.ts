@@ -10,9 +10,9 @@ import {
 
 describe("A964 collection language", () => {
   it.each([
-    ["80mm", "203dpi", 42, 224],
-    ["58mm", "180dpi", 1234, 196],
-    ["58mm", "203dpi", 1234, 224],
+    ["80mm", "203dpi", 42, 240],
+    ["58mm", "180dpi", 1234, 210],
+    ["58mm", "203dpi", 1234, 240],
   ] as const)(
     "fits the largest digits on %s at %s",
     (paperWidth, resolution, orderNumber, height) => {
@@ -22,7 +22,7 @@ describe("A964 collection language", () => {
         "partial",
       );
       const lines = printedCommands(bytes).filter((command) => command.name === "GS v 0");
-      expect(lines.map((line) => line.heightDots)).toEqual([28, height]);
+      expect(lines.map((line) => line.heightDots)).toEqual([30, height]);
       expect(lines[1]!.text?.trim()).toBe(String(orderNumber));
     },
   );

@@ -1798,7 +1798,7 @@ filesystem fault injection, not a physical power cut.
 A printed document never hard-codes a paper width or a QR size: it reads them from the printer it is
 printing to (`paperWidth` and `resolution` on `printers`). Nothing is sent to a printer as text.
 Every line is drawn on the server as a 1-bit picture and sent with `GS v 0`, one picture per line
-(`EscBuilder`, `packages/printing/src/escpos.ts`): 28 dots tall, or 56 for a double-size line, which
+(`EscBuilder`, `packages/printing/src/escpos.ts`): 30 dots tall, or 60 for a double-size line, which
 draws each letter twice as wide and twice as tall on half as many columns (`textBandHeight` and
 `drawTextBand`, `packages/printing/src/raster-text.ts`). A bold line draws each letter over itself
 shifted one dot right, kept inside its 12-dot cell (`embolden`). Each letter is a 12-dot-wide picture
@@ -1830,10 +1830,9 @@ when redrawing it gives the same picture; a receipt's dividing line, a bar 2 dot
 text grid (`drawRuleBand`), reads as a dash in every column). A
 test reads a payload's printed text the same way, with `printedLines`
 (`apps/server/src/testing/decode-ticket.ts`), which fails the test when the preview stops at an
-unsupported command or is cut short instead of hiding the rest of the ticket. Characters drawn
-identically read back as one of them — a no-break space reads as a space, and a line of em dashes as wide as the text grid, whose
-glyphs join into the rule's bar, reads as a rule's dashes — so a test cannot tell
-those apart through the read-back. Built in #367; the QR size rule and the calibration wizard in
+unsupported command or is cut short instead of hiding the rest of the ticket.
+A no-break space reads as a space. A full line of em dashes reads back as em dashes because
+its bar sits one dot below the centred dividing line. Built in #367; the QR size rule and the calibration wizard in
 #689; text drawn as pictures, and the wizard's character step removed, in C107 (2026-10-01).
 
 ## Resolve live content and receipt snapshots separately

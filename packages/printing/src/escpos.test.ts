@@ -365,15 +365,15 @@ const TM_T88_58 = { paperWidth: "58mm", resolution: "180dpi" } as const;
 const TM_T88_80 = { paperWidth: "80mm", resolution: "180dpi" } as const;
 
 describe("text drawn as images", () => {
-  it("draws a line as one 28-dot band the width of the setting, its text on the setting's grid", () => {
+  it("draws a line as one 30-dot band the width of the setting, its text on the setting's grid", () => {
     // 58 mm at 203 dpi: 384 dots, 48 bytes a row; 30 columns centred from dot 12.
     expect([...esc(NETUM_58).line("Café 5 €").bytes()]).toEqual([
-      ...header(48, 28),
+      ...header(48, 30),
       ...expectedBand(384, cellsFrom("Café 5 €", 12)),
     ]);
     // 80 mm at 180 dpi: 512 dots, 64 bytes a row; 42 columns centred from dot 4.
     expect([...esc(TM_T88_80).line("Café 5 €").bytes()]).toEqual([
-      ...header(64, 28),
+      ...header(64, 30),
       ...expectedBand(512, cellsFrom("Café 5 €", 4)),
     ]);
   });
@@ -397,17 +397,17 @@ describe("text drawn as images", () => {
       const stride = widthDots / 8;
       const ruled = b.rule().bytes();
       expect(b.pictures).toBe(1);
-      expect([...ruled.subarray(0, 8)]).toEqual(header(stride, 28));
+      expect([...ruled.subarray(0, 8)]).toEqual(header(stride, 30));
       expect(ruled).not.toEqual(esc(setting).line("-".repeat(columns)).bytes());
       const image = ruled.subarray(8);
-      expect(image.length).toBe(stride * 28);
-      // Rows 13 and 14 (the middle two of 28) print every dot of the text grid's cells, and
+      expect(image.length).toBe(stride * 30);
+      // Rows 14 and 15 (the middle two of 30) print every dot of the text grid's cells, and
       // nothing outside them; no other row prints.
       const { offsetDots } = b.grid;
-      for (let y = 0; y < 28; y++) {
+      for (let y = 0; y < 30; y++) {
         for (let x = 0; x < widthDots; x++) {
           const set = (image[y * stride + (x >> 3)]! & (0x80 >> (x & 7))) !== 0;
-          const inBar = (y === 13 || y === 14) && x >= offsetDots && x < offsetDots + columns * 12;
+          const inBar = (y === 14 || y === 15) && x >= offsetDots && x < offsetDots + columns * 12;
           expect(set, `dot ${x},${y}`).toBe(inBar);
         }
       }
@@ -420,8 +420,8 @@ describe("text drawn as images", () => {
 
   it("draws an empty line as a blank band of the same size", () => {
     expect([...esc(TM_T88_58).line().bytes()]).toEqual([
-      ...header(45, 28),
-      ...new Array(45 * 28).fill(0),
+      ...header(45, 30),
+      ...new Array(45 * 30).fill(0),
     ]);
   });
 
@@ -432,12 +432,12 @@ describe("text drawn as images", () => {
       0x1b,
       0x61,
       1,
-      ...header(45, 28),
+      ...header(45, 30),
       ...expectedBand(360, cellsFrom("Wave", 13 * 12)),
       0x1b,
       0x61,
       2,
-      ...header(45, 28),
+      ...header(45, 30),
       ...expectedBand(360, cellsFrom("Wave", 26 * 12)),
     ]);
   });
@@ -468,7 +468,7 @@ describe("text drawn as images", () => {
       1,
       0x1b,
       0x40,
-      ...header(45, 28),
+      ...header(45, 30),
       ...expectedBand(360, cellsFrom("Wave", 0)),
     ]);
   });
@@ -539,7 +539,7 @@ describe("text drawn as images", () => {
   it("draws a bold line and a double line as text images in their own styles", () => {
     const bytes = esc(TM_T88_80).line("A", { bold: true }).line("B", { double: true }).bytes();
     const images = escPosCommands(bytes).filter((command) => command.name === "GS v 0");
-    expect(images.map((command) => command.heightDots)).toEqual([28, 56]);
+    expect(images.map((command) => command.heightDots)).toEqual([30, 60]);
     const pictures = images.map(({ offset, length }) => [
       ...bytes.subarray(offset + 8, offset + length),
     ]);
