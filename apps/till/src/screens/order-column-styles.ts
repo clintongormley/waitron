@@ -140,7 +140,7 @@ export const orderColumnStyles = css`
     grid-row: 3;
     min-height: 0;
     overflow-y: auto;
-    padding: 0 ${WIDE_ORDER_INLINE} calc(var(--wt-space-2) + var(--order-scroll-room, 0px));
+    padding: 0 ${WIDE_ORDER_INLINE} var(--wt-space-2);
   }
 
   /* The dock is under the pane, not over it, so a line revealed at the pane's foot keeps a space
@@ -165,10 +165,6 @@ export const orderColumnStyles = css`
   .columns .draft-pane till-sent-orders::part(held-reminder) {
     --sent-reminder-bleed: ${WIDE_ORDER_INLINE};
     margin-inline: calc(-1 * var(--sent-reminder-bleed));
-  }
-
-  .columns[data-keyboard-band] till-table-status {
-    display: none;
   }
 
   .columns .order-dock {

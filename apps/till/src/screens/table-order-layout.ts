@@ -25,7 +25,6 @@ export const orderLayoutStyles = css`
   }
 
   .draft-pane {
-    padding-block-end: var(--order-scroll-room, 0px);
     --order-pane-inset: var(--order-end-reach);
     --order-pane-gap: var(--wt-space-3);
     display: flex;

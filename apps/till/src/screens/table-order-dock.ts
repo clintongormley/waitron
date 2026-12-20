@@ -3,7 +3,6 @@ import type { OrderLine, WorkingOrderStore } from "../state/working-order.js";
 import type { TillTableOrderScreen } from "./till-table-order-screen.js";
 import type { TableOrderPaySummary } from "./till-table-order-pay-summary.js";
 import type { TableOrderDraftDishes } from "./till-table-order-draft-dishes.js";
-import { tableStatusNotice } from "../widgets/table-status.js";
 import { paidTableFoot, tableOrderFoot } from "./table-order-foot-options.js";
 
 function dockSize(dock: HTMLElement, height: number, beside: boolean): void {
@@ -109,7 +108,6 @@ export class TableOrderDock {
     return {
       docked,
       foot: html`
-        ${this.screen.sentSelection.selecting ? nothing : tableStatusNotice(this.screen.tables, this.screen.party)}
         <slot name="served-undo"></slot>
         ${this.options.dishes().undoBar("order")} ${finishRefusal}
         ${!sent && balanceAtFoot ? this.options.pay().stillToPay(draft) : nothing}

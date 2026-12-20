@@ -2157,7 +2157,6 @@ export const en = {
   "table.submitted_close": "Close",
   "table.flash_ready": "{n} ready",
   "table.flash_ready_one": "1 ready",
-  "table.flash_close": "Close",
   "make_now.title": "Make now",
   "make_now.dismiss": "Done",
   "table.round_unconfirmed": "The box did not answer, so the items may have been added.",
@@ -5258,7 +5257,6 @@ export const es: Record<StringKey, string> = {
   "table.submitted_close": "Cerrar",
   "table.flash_ready": "{n} listos",
   "table.flash_ready_one": "1 listo",
-  "table.flash_close": "Cerrar",
   "make_now.title": "Preparar ahora",
   "make_now.dismiss": "Hecho",
   "table.round_unconfirmed":

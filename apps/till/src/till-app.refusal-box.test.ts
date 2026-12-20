@@ -1166,20 +1166,6 @@ describe("A1976 what else is above the buttons", () => {
     },
   );
 
-  it.each([WIDE, [844, 390] as const])(
-    "the table's status notice stays clear above the line (%i×%i)",
-    async (width, height) => {
-      const { el, order } = await atOrder([width, height]);
-      const notice = inOrder(order, "till-table-status").shadowRoot!.querySelector<WtToast>(
-        "[data-flash-notice]",
-      )!;
-      notice.message = "Bill requested";
-      notice.show();
-      await refuse(el, "held.stale");
-      await expect.poll(() => gap(el, notice)).toBeGreaterThanOrEqual(0);
-    },
-  );
-
   it("the line is hidden while a dish is dragged", async () => {
     const { el, order } = await atOrder(WIDE, undefined, sentDishes);
     await addDish(el, order);

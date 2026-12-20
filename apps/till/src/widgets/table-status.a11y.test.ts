@@ -3,7 +3,7 @@ import type { FloorMapFill } from "@waitron/ui";
 import { cleanupWidgets, expectNoA11yViolations, mountWidget } from "./test-helpers.js";
 import { setLocale } from "../i18n/t.js";
 import "./table-status.js";
-import type { TillTableStatus, TillTableWarningBand } from "./table-status.js";
+import type { TillTableWarningBand } from "./table-status.js";
 import type { TableParty, TableState } from "../api/floor-api.js";
 import { noOrderWarning } from "../../test/table-warning.js";
 
@@ -93,20 +93,6 @@ describe.each(["light", "dark"] as const)("till-table-status a11y (%s theme)", (
     const band = el.shadowRoot!.querySelector("[data-table-warning-band]")!;
     expect(band.textContent).toContain("Tomar nota");
     expect(band.querySelector('wt-icon[name="floor-timer"]')).not.toBeNull();
-    await expectNoA11yViolations(host);
-  });
-
-  it("has no violations with the notice open", async () => {
-    const { el, host } = await mountWidget<TillTableStatus>(
-      "till-table-status",
-      { party, tables: [table({ ...forFill.bill, readyToServe: 2, timingBand: "forgotten" })] },
-      theme,
-    );
-    const notice = el.shadowRoot!.querySelector<HTMLElement & { open: boolean }>(
-      "wt-toast[data-flash-notice]",
-    )!;
-    await (notice as unknown as { updateComplete: Promise<unknown> }).updateComplete;
-    expect(notice.open).toBe(true);
     await expectNoA11yViolations(host);
   });
 });

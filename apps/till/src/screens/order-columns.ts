@@ -560,10 +560,7 @@ export class OrderOpeningPlace implements ReactiveController {
     }
     const row = lastDish(root, this.draft());
     if (row === undefined) return 0;
-    const end = footOffset(pane, row);
-    return entries.length === 0 && root.querySelector("till-table-status[open]")?.checkVisibility()
-      ? uncutOffset(pane, root, end, end - gap(pane))
-      : end;
+    return footOffset(pane, row);
   }
 }
 

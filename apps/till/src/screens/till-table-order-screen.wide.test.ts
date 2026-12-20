@@ -172,20 +172,10 @@ async function expectDishSheetInOrder(el: TillTableOrderScreen, row: Element): P
   expect(box.bottom).toBeCloseTo(dock(el).getBoundingClientRect().bottom, 0);
 }
 
-async function expectBillRequestInDock(el: TillTableOrderScreen): Promise<void> {
-  const status = root(el).querySelector("till-table-status")!;
-  const notice = status.shadowRoot!.querySelector("wt-toast")!;
-  await notice.updateComplete;
-  expect(notice.open).toBe(true);
-  expect(notice.message).toBe("Bill requested");
-  const box = notice.getBoundingClientRect();
-  const dockBox = dock(el).getBoundingClientRect();
-  expect(box.top).toBeCloseTo(dockBox.top, 0);
-  expect(box.bottom).toBeLessThan(
-    root(el).querySelector("[data-order-foot-bar]")!.getBoundingClientRect().top,
-  );
-  expect(box.left).toBeGreaterThanOrEqual(dockBox.left);
-  expect(dockBox.right - box.right).toBeCloseTo(token(el, "--wt-space-3"), 0);
+function expectQuietDock(el: TillTableOrderScreen) {
+  expect(
+    el.shadowRoot!.querySelector("till-table-status[open], [data-order-dock] wt-toast[open]"),
+  ).toBeNull();
 }
 
 const party: TableParty = { ...footerParty, guestCount: 2 };
@@ -345,7 +335,7 @@ describe.each(kinds)("the table order side by side on %s", (_, handheld) => {
     },
   );
 
-  it("draws no title, shows the band and flashes only the bill request", async () => {
+  it("draws no title, shows the band without a timed bill request", async () => {
     const { el } = await inWideShell(1280, 800, { handheld, ...paying(), tables: [requested] });
     expect(root(el).querySelector(".title")?.checkVisibility() ?? false).toBe(false);
     const band = root(el).querySelector("till-table-warning-band")!;
@@ -353,7 +343,7 @@ describe.each(kinds)("the table order side by side on %s", (_, handheld) => {
     expect(band.shadowRoot!.querySelector("[data-table-warning-band]")?.checkVisibility()).toBe(
       true,
     );
-    await expectBillRequestInDock(el);
+    expectQuietDock(el);
   });
 
   it.each([
@@ -562,7 +552,7 @@ describe.each(shortKinds)("in a window under 500 px tall, on %s", (_, kind) => {
     await drawn(el);
     expect(el.wide).toBe(true);
     expect(root(el).querySelector("[data-allergy-heading]")).not.toBeNull();
-    await expectBillRequestInDock(el);
+    expectQuietDock(el);
     for (const which of ["pay", "send"] as const) {
       expect(foot(el, which).getBoundingClientRect().bottom, which).toBeLessThanOrEqual(
         window.innerHeight + 0.5,
@@ -1949,19 +1939,6 @@ describe.each(kinds)("the table order side by side with the keyboard up on %s", 
     await device.shows(shows);
     return { el, field, device };
   }
-
-  it("hides Bill requested while the keyboard is up and shows it again before expiry", async () => {
-    const { el, device } = await orderWithKeyboard(220, { tables: [requested] });
-    const notice = root(el)
-      .querySelector("till-table-status")!
-      .shadowRoot!.querySelector("wt-toast")!;
-    expect(notice.open).toBe(true);
-    expect(notice.checkVisibility()).toBe(false);
-    await device.shows(640);
-    await resized(el);
-    expect(notice.open).toBe(true);
-    expect(notice.checkVisibility()).toBe(true);
-  });
 
   it("at 1280 × 640 with 256 px showing shows the dish added last whole a small space above the dock, before typing and after each dish added from the results", async () => {
     const { el, field } = await orderWithKeyboard();

@@ -5032,12 +5032,9 @@ describe("a handheld's zones", () => {
         const band = order.querySelector("till-table-warning-band")!;
         await band.updateComplete;
         expect(band.shadowRoot!.textContent).toContain("Collect from Bar");
-        const notice = order
-          .querySelector("till-table-status")!
-          .shadowRoot!.querySelector("wt-toast")!;
-        await notice.updateComplete;
-        expect(notice.open).toBe(false);
-        expect(notice.shadowRoot!.querySelector("button.close")).toBeNull();
+        expect(
+          order.querySelector("till-table-status[open], [data-order-dock] wt-toast[open]"),
+        ).toBeNull();
 
         await tapFloor(el);
         await onReadyFloor(el);

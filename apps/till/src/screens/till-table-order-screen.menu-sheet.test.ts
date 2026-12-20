@@ -452,7 +452,6 @@ describe("till-table-order-screen: the menu rises as a sheet over a narrow order
     expect(notice.closest("[inert]")).toBeNull();
     expect(covers(notice, hitAt(notice))).toBe(true);
     const root = el.shadowRoot!;
-    expect(root.querySelector("till-table-status")!.closest("[inert]")).not.toBeNull();
     for (const part of ["[data-order-top-bar]", "[data-party-menu]"]) {
       const found = root.querySelector<HTMLElement>(part)!;
       expect(found.closest("[inert]"), part).not.toBeNull();
