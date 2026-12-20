@@ -420,6 +420,12 @@ it("the data protection guide marks placeholders and never says whether to notif
       "has de notificar",
       "cal notificar",
       "no ho notifiquis",
+      "no li ho notifiquis",
+      "has de comunicar",
+      "cal comunicar",
+      "cal informar",
+      "no ho comuniquis",
+      "no les informis",
     ]) {
       expect(text, `${lang}: ${verdict}`).not.toContain(verdict);
     }
