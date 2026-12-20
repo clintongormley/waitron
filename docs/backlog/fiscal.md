@@ -27,14 +27,8 @@ printer was deleted (`apps/server/src/owed-receipts.ts`); nor is a receipt's cor
 or cancellation receipt listed or printed again when its print gave up, while a
 receipt's credit is printed again for a day but never listed. The dashboard's corrective remedy (`corrective-invoice`) is
 switched off and delivers nothing; switching it on must also deliver what it files.
-Once a correction that replaces a receipt is filed, on a reopened bill or after money given back,
-the job that prints owed receipts still prints the replaced receipt for a day if it was never queued
-(`owedSales`, `apps/server/src/owed-receipts.ts`).
-Before the till can reopen a closed bill in place (A1950): once a correction that replaces a listed
-receipt is filed, copies print the correction, so the receipt's alert never clears. A reopened bill
-that closes by itself prints its correction even on a till whose profile may not print receipts
-(`apps/server/src/bill-reopen-close.ts`). When it can neither email nor print, it sends the
-correction nowhere, logs `bill.reopened_close_not_sent`, and still records `closed_how = 'printed'`.
+A reopened bill that closes by itself when it can neither email nor print lists its correction as not
+delivered, but still records `closed_how = 'printed'` (`apps/server/src/bill-reopen-close.ts`).
 Trace every issuing path and close each gap. Left open by A2011 parts 1, 2, 3a, 3f and 3l.
 
 ## Structured B2B invoices before the applicable 2027 or 2028 date
