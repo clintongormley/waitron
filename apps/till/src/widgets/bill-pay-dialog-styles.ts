@@ -154,7 +154,9 @@ export const billPayDialogStyles = css`
     align-items: center;
     gap: var(--wt-space-2);
   }
+`;
 
+export const paymentRowStyles = css`
   .payments {
     display: flex;
     flex-direction: column;
@@ -203,6 +205,7 @@ export const billPayDialogStyles = css`
   }
 
   .payment-head [data-no-answer] {
+    display: inline-block;
     color: var(--wt-color-warning);
   }
 
@@ -289,6 +292,7 @@ export const billPayDialogStyleSheets = [
   cardWaitingStyles,
   paymentTakenStyles,
   billPayDialogStyles,
+  paymentRowStyles,
   dockedPayPanelStyles,
   sharePaidStyles,
   partPaidStyles,

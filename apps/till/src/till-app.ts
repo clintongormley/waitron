@@ -4094,10 +4094,8 @@ export class TillApp extends LitElement {
   }
 
   #readerMakesSlip(readerId = this.#payDefaultReaderId()): boolean {
-    return (
-      this.#payReaders().find((reader) => reader.id === readerId)?.printsOwnSlipAutomatically ===
-      true
-    );
+    const reader = this.#payReaders().find((r) => r.id === readerId);
+    return reader?.printsOwnSlipAutomatically === true;
   }
 
   #offerShortCaptureSlip(open: BillPaying | null, slipPaymentId: string | undefined): void {
@@ -6331,6 +6329,7 @@ export class TillApp extends LitElement {
       counterOrderMode: () => this.#counterOrderMode,
       deferredClose: () => this.#deferredClose,
       directReaderControl: this.#directReaderControl.bind(this),
+      counterSettled: this.#counterTender.checked,
       documentDelivery: () => this.#documentDelivery,
       equipmentFlow: () => this.#equipmentFlow,
       fixedPayReader: this.#fixedPayReader.bind(this),

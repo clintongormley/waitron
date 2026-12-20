@@ -1,3 +1,4 @@
+import { quietTipBreakdown } from "./quiet-pay.js";
 import { html, nothing, type TemplateResult } from "lit";
 import { live } from "lit/directives/live.js";
 import { submitOnEnter } from "@waitron/ui";
@@ -11,6 +12,7 @@ import { typedAmount } from "../state/bill-payment.js";
 import { DemoReaderStep, readerStopControl, readerStopPending } from "./card-waiting.js";
 import { outsideCardFields, outsideCardValues } from "./outside-card.js";
 import { AmountFeedback } from "./till-amount-entry.js";
+import { pendingCheck } from "./payment-taken.js";
 import { tipEntry } from "./tender-pay-tip.js";
 import type { CollectCardDetail, ConfirmPaymentDetail, TillTenderPay, View } from "./tender-pay.js";
 import "./reader-picker.js";
@@ -112,6 +114,7 @@ export class TenderPayCard {
 
   #startCard(): void {
     this.#options.readOwedThen(() => {
+      if (this.#options.host.directBalance) this.#options.tipEntry = "";
       this.#options.refEntry = "";
       this.#options.outside = {};
       this.#options.setTipTyped(false);
@@ -148,10 +151,15 @@ export class TenderPayCard {
       }
       const tip = typedAmount(this.#options.tipEntry);
       const readerId = this.#options.getChosenReaderId();
-      this.#offerCard({
-        ...(host.tipsEnabled && tip !== null ? { tip } : {}),
-        ...(readerId === undefined ? {} : { readerId }),
-      });
+      this.#options.readOwedThen(() =>
+        host.pending.offer(() =>
+          this.#offerCard({
+            ...(this.#options.owed === undefined ? {} : { owed: this.#options.owed }),
+            ...(host.tipsEnabled && tip !== null ? { tip } : {}),
+            ...(readerId === undefined ? {} : { readerId }),
+          }),
+        ),
+      );
     });
   }
 
@@ -170,7 +178,7 @@ export class TenderPayCard {
       choose: (simulationOutcome) => {
         if (host.store.id === orderId && !host.busy && host.cardProvider === "simulator")
           this.#collectCard({
-            ...(detail.tip === undefined ? {} : { tip: detail.tip }),
+            ...detail,
             simulationOutcome,
           });
       },
@@ -331,20 +339,25 @@ export class TenderPayCard {
 
   renderCardButton(disabled: boolean) {
     const { host } = this.#options;
+    const check = host.pending.readerCheck;
     return html`
-      <wt-button
-        class="pay-card"
-        variant=${this.#options.cardVariant()}
-        .unavailable=${host.payQuiet || host.pending.fullyHeld}
-        .loading=${(host.busy && host.sendingTender === "card") || (this.#options.reading === "card" && host.cardProvider === "none")}
-        size="md"
-        ?disabled=${disabled || (this.feedback.attempted && this.tipInvalid())}
-        @click=${() => {
-          if (!this.#options.quietTap()) this.#onCardTap();
-        }}
-      >
-        ${t("tender.card")}
-      </wt-button>
+      ${
+        check !== undefined
+          ? pendingCheck(() => host.pending.check(check), host.busy, "pay-card")
+          : html`<wt-button
+              class="pay-card"
+              variant=${this.#options.cardVariant()}
+              .unavailable=${host.payQuiet || host.pending.fullyHeld}
+              .loading=${(host.busy && host.sendingTender === "card") || (this.#options.reading === "card" && host.cardProvider === "none")}
+              size="md"
+              ?disabled=${disabled || (this.feedback.attempted && this.tipInvalid())}
+              @click=${() => {
+                if (!this.#options.quietTap()) this.#onCardTap();
+              }}
+            >
+              ${t("tender.card")}
+            </wt-button>`
+      }
       ${
         host.takesManualCard && host.cardProvider !== "none"
           ? html`<wt-button
@@ -387,12 +400,32 @@ export class TenderPayCard {
     `;
   }
 
+  #tipVisit?: number;
+
   renderCardExtras() {
     const { host } = this.#options;
     if (host.cardProvider === "none") return nothing;
+    const enter =
+      host.directBalance && !this.#options.tipEntry && this.#tipVisit !== host.store.loadGeneration;
     return html`
       <div class="card-extras">
-        ${this.#renderReaderControl()} ${this.#renderTip(".pay-card", () => false)}
+        ${this.#renderReaderControl()}
+        ${
+          host.pending.fullyHeld
+            ? nothing
+            : enter
+              ? quietTipBreakdown({
+                  showTip: host.tipsEnabled,
+                  amount: "",
+                  busy: host.busy,
+                  expanded: false,
+                  edit: () => {
+                    this.#tipVisit = host.store.loadGeneration;
+                    host.requestUpdate();
+                  },
+                })
+              : this.#renderTip(".pay-card", () => false, !!host.directBalance)
+        }
       </div>
     `;
   }
@@ -444,6 +477,16 @@ export class TenderPayCard {
     const orderId = host.store.id;
     const reason =
       host.cardOutcome?.outcome === "declined" ? host.cardOutcome.failureReason : undefined;
+    const detail = host.cardRetryDetail;
+    if (
+      detail?.submissionId &&
+      detail.owed !== undefined &&
+      host.cardOutcome?.outcome === "timeout"
+    )
+      return host.pending.timeout(
+        { submissionId: detail.submissionId, applied: detail.owed, tip: detail.tip ?? "0" },
+        this.#options.requestCancel,
+      );
     const keepCard = KEEP_CARD_REASONS.has(reason ?? "");
     const message = host.cardOutcome?.noPaymentTaken
       ? t("bill_pay.no_payment_taken")

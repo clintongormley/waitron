@@ -1,3 +1,4 @@
+import { balanceOf } from "../test/bill-pay-app.js";
 import { appText } from "../test/order-refusal.js";
 import { BAR_PRINTER, receiptPrinterEquipment } from "../test/pay-equipment-fixtures.js";
 import { deviceZonesFixture } from "../test/device-zones.js";
@@ -1485,6 +1486,14 @@ describe("A767 card outcome belongs to its order", () => {
     const { el } = await mountApp({
       // Direct Card collects a sent order only once its receipt is issued.
       retrievePlacedOrder: vi.fn().mockResolvedValue({ ...saved, invoiced: true }),
+      getBillBalance: vi.fn().mockResolvedValue(
+        balanceOf({
+          workingOrderId: "wo-1",
+          status: "placed",
+          total: "3.00",
+          outstanding: "3.00",
+        }),
+      ),
       getTill: vi.fn().mockResolvedValue({
         ...till,
         cardProvider: "sumup_cloud",

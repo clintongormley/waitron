@@ -32,7 +32,7 @@ export function quietPayFit(host: LitElement): PanelKeysFit {
   });
 }
 
-export const quietPayStyles = css`
+const quietPanelStyles = css`
   wt-top-bar[data-wrap-back]::part(back-label) {
     overflow-wrap: anywhere;
     text-wrap: wrap;
@@ -222,7 +222,9 @@ export const quietPayStyles = css`
       --wt-foot-padding-bottom: var(--wt-space-2);
     }
   }
+`;
 
+export const quietTipStyles = css`
   [data-quiet-pay-tip] {
     --wt-action-border-color: transparent;
   }
@@ -239,6 +241,8 @@ export const quietPayStyles = css`
     color: var(--wt-color-text-muted);
   }
 `;
+
+export const quietPayStyles = [quietPanelStyles, quietTipStyles];
 
 export function quietPay(panel: {
   title: string;

@@ -6,7 +6,7 @@ import * as customRates from "../state/custom-item-rates.js";
 import { SENT_DISH_SAVE_REFUSALS, stationNameOf } from "../i18n/sent-item-refusal.js";
 import { isPermanentSaleRefusal } from "../state/meal-end-refusals.js";
 import { isReaderRefusal, saleRefusalOf, settlingErrorOf } from "../state/sale-refusals.js";
-import { type TillApi, isNetworkFailure } from "../api/client.js";
+import { type TillApi, isNetworkFailure, wholeBillSendUnanswered } from "../api/client.js";
 import type { OrderLine } from "../state/working-order.js";
 import { heldRefusal } from "../state/held-refusal.js";
 import { type ReaderAnswer } from "../state/presented-reader.js";
@@ -36,6 +36,7 @@ import type { LateSend } from "../api/drafts-api.js";
 import type { CustomItemApproval, SaleLine } from "../api/order-types.js";
 import { isVersionRefusal } from "../state/menu-refresh.js";
 import {
+  type TillTenderPay,
   type CardOutcome,
   type CollectCardDetail,
   type ConfirmPaymentDetail,
@@ -75,7 +76,12 @@ interface TenderOptions {
     amount: string,
     order: PayingOrder,
   ): Promise<BillPaying | null>;
-  payDirectReader(req: Parameters<TillApi["pay"]>[0], here: () => boolean): Promise<ReaderAnswer>;
+  payDirectReader(
+    req: Parameters<TillApi["pay"]>[0],
+    here: () => boolean,
+    dialogId?: number,
+    options?: Parameters<TillApi["pay"]>[1],
+  ): Promise<ReaderAnswer>;
   readerMakesSlip(id?: string): boolean;
   readerName(id?: string): string | undefined;
   withReaderPayment<T>(reader: boolean, run: () => Promise<T>, orderId: string): Promise<T>;
@@ -194,12 +200,7 @@ export class TillCounterTender {
     }
     const toF2 = nothingToPay.dropChoiceOnNothingToPay(this.#nothingToPay());
     if (this.refuseOverLimit()) return;
-    const form =
-      sourceForm ??
-      (event
-        .composedPath()
-        .find((node) => node instanceof HTMLElement && node.localName === "till-tender-pay") as
-        HTMLElementTagNameMap["till-tender-pay"] | undefined);
+    const form = sourceForm ?? tenderForm(event);
     const retry = (confirmed: LateSend | undefined, zoneId = closedZoneId) =>
       this.onConfirmPayment(event, false, joinedAgreement(lateSend, confirmed), form, zoneId);
     if (customRates.askBasketRates(this.placement.store, this.placement.rates.ask, retry)) return;
@@ -371,6 +372,21 @@ export class TillCounterTender {
   async #readHeldAfterPaidMeanwhile(): Promise<void> {
     await this.host.counterListRefresh.refreshHeldOrders().catch(() => undefined);
   }
+  readonly checked: NonNullable<TillTenderPay["directPayment"]>["settled"] = (ticket, reader) => {
+    const { id } = this.placement.store;
+    this.placement.setResult(ticket);
+    void this.host.handOver.afterPayment(id);
+    this.placement.showTicket(
+      id,
+      true,
+      settlementForTicket("counter", ticket, {
+        name: reader?.name,
+        printsSlip: reader?.printsOwnSlipAutomatically ?? false,
+      }),
+    );
+    void this.placement.refreshListsAfterWrite(this.placement.operatorSession(), AFTER_SALE_READS);
+  };
+
   async onCollectCard(event: Event, lateSend?: LateSend, closedZoneId?: string): Promise<void> {
     if (this.placement.submitting()) return;
     this.host.startAttempt();
@@ -421,7 +437,10 @@ export class TillCounterTender {
     this.host.setSendingTender("card");
     this.placement.noteSend();
     const session = this.placement.operatorSession();
-    const detail = (event as CustomEvent<CollectCardDetail>).detail;
+    const detail = { ...(event as CustomEvent<CollectCardDetail>).detail };
+    delete detail.submissionId;
+    let checking = false;
+    const form = tenderForm(event);
     const readerMakesSlip = this.host.readerMakesSlip(detail.readerId);
     const readerName = this.host.readerName(detail.readerId);
     const id = this.placement.store.id;
@@ -487,6 +506,17 @@ export class TillCounterTender {
               ...this.customItemApproval(),
             },
             () => id === this.placement.store.id,
+            undefined,
+            detail.owed === undefined
+              ? undefined
+              : {
+                  directCounter: true,
+                  owed: detail.owed,
+                  onSubmission: (submission, check) => {
+                    checking = !!check;
+                    detail.submissionId = submission;
+                  },
+                },
           ),
         id,
       );
@@ -499,6 +529,18 @@ export class TillCounterTender {
       }
       if (out.outcome !== "captured" && basketVisit !== this.placement.store.loadGeneration) return;
       if (out.outcome === "partial") {
+        if (
+          detail.owed !== undefined &&
+          (out.balance.outstanding === "0.00" || (checking && !out.captureWarning))
+        ) {
+          form?.pending.showCollection(
+            null,
+            out.balance,
+            readerMakesSlip ? undefined : out.slipPaymentId,
+          );
+          void this.placement.refreshListsAfterWrite(session, AFTER_SALE_READS);
+          return;
+        }
         await this.placement.reloadCounterOrder(id, session);
         if (this.placement.hasLeftCounterOrder(id, session)) return;
         const open = await this.host.openBillPaying(
@@ -557,12 +599,35 @@ export class TillCounterTender {
           await this.placement.readCustomLineIds(id, session);
       }
     } catch (error) {
+      if (detail.owed !== undefined && reachedFiscal && wholeBillSendUnanswered(error)) {
+        if (!detail.submissionId) {
+          if (!this.placement.hasLeftCounterOrder(id, session))
+            this.errorKey = "tender.owed_read_failed";
+          return;
+        }
+        if (session === this.placement.operatorSession()) {
+          this.host.cardOutcomes.set(id, {
+            outcome: { outcome: "timeout", pending: true },
+            detail,
+          });
+          this.host.requestUpdate();
+        }
+        return;
+      }
       const unknown = reachedFiscal && this.host.saleSendEnded(id, error);
       if (
         session !== this.placement.operatorSession() ||
         basketVisit !== this.placement.store.loadGeneration
       )
         return;
+      if (
+        detail.owed !== undefined &&
+        (error as { code?: string })?.code === "bill.allocation_changed"
+      ) {
+        this.errorKey = "tender.owed_changed";
+        void form?.readOwed?.(id).catch(() => undefined);
+        return;
+      }
       if (this.placement.askChangedDish(error, "pay", () => retry(lateSend))) return;
       const heldByCard = this.placement.store.editsHeldFor === "card_unanswered";
       if (
@@ -786,10 +851,7 @@ export class TillCounterTender {
    */
   async onCollectOrder(event: Event): Promise<void> {
     if (this.placement.submitting()) return;
-    const form = event
-      .composedPath()
-      .find((node) => node instanceof HTMLElement && node.localName === "till-tender-pay") as
-      HTMLElementTagNameMap["till-tender-pay"] | undefined;
+    const form = tenderForm(event);
     const id = this.placement.store.id;
     const ours = () => this.placement.store.id === id;
     const going = this.host.copiedBills.goOn(id, "counter", ours);
@@ -856,4 +918,11 @@ export class TillCounterTender {
       ["waiting", "refresh.waiting_after_sale"],
     ]);
   }
+}
+
+function tenderForm(event: Event) {
+  return event
+    .composedPath()
+    .find((node) => node instanceof HTMLElement && node.localName === "till-tender-pay") as
+    HTMLElementTagNameMap["till-tender-pay"] | undefined;
 }

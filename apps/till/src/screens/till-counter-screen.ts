@@ -52,7 +52,7 @@ import { counterTicketHeadHeight, KeyboardBand, lastAddedRow, newRows } from "./
 import { MediaQueryController } from "@waitron/ui";
 import { POS_WIDE } from "../widgets/chooser-styles.js";
 import "../widgets/total.js";
-import { opensCounterPay } from "../widgets/tender-pay.js";
+import { opensCounterPay, type TillTenderPay } from "../widgets/tender-pay.js";
 import { menuSwitcher } from "../widgets/menu-switcher.js";
 import { MenuCover } from "../widgets/menu-cover.js";
 import "../widgets/custom-item-dialog.js";
@@ -70,6 +70,7 @@ import { DirectCounterBalance } from "../state/counter-owed.js";
 import type { TillApi } from "../api/client.js";
 import type { TillLiveConnection } from "../api/live-connection.js";
 import { CounterPaidOrder } from "./counter-paid-order.js";
+import { counterPayRest } from "./counter-pay-rest.js";
 import { counterFloorView } from "./counter-floor-view.js";
 import { counterLastAddedView } from "./counter-last-added-view.js";
 import type { CounterWaitingOrder, HeldOrderSummary, OrderFlow } from "../api/orders-api.js";
@@ -94,7 +95,6 @@ import { LastOrdersRead } from "../state/last-orders-read.js";
 import { lastOrdersClosed, menusOffered } from "../state/ended-menus.js";
 import type { StoredLines } from "../widgets/basket.js";
 import type { ReaderStopControl } from "../widgets/card-waiting.js";
-import type { CollectCardDetail, CardOutcome, CardProvider } from "../widgets/tender-pay.js";
 import { orderSheetInsets, placeOrderPanels } from "./table-action-panel-placement.js";
 
 @customElement("till-counter-screen")
@@ -197,22 +197,22 @@ export class TillCounterScreen extends LitElement {
   @property({ type: Boolean }) busy = false;
   @property({ type: Boolean }) placing = false;
   @property({ attribute: false }) sendingTender: "cash" | "card" | "pay" | null = null;
-  /** Holds payment: a basket line must be resolved first, or the retrieved order has a payment on it. */
   @property({ type: Boolean }) payHeld = false;
   @property() payRest: string | null = null;
   @property({ attribute: false }) overpaidBalance: BillBalance | null | undefined = null;
   @property({ type: Boolean }) overpaidBusy = false;
   @property({ attribute: false }) refundOutcome?: string;
   @property({ type: Boolean }) keepsTips = false;
-  @property() cardProvider: CardProvider = "none";
+  @property() cardProvider: TillTenderPay["cardProvider"] = "none";
   @property({ type: Boolean }) takesCash = true;
   @property({ type: Boolean }) takesManualCard = false;
   @property({ type: Boolean }) canMoveStation = false;
   @property({ type: Boolean }) canEditKitchenNote = false;
   @property({ type: Boolean }) tipsEnabled = false;
-  @property() cardOutcome?: CardOutcome;
+  @property({ attribute: false }) directPayment?: TillTenderPay["directPayment"];
+  @property() cardOutcome?: TillTenderPay["cardOutcome"];
   @property({ attribute: false }) readerStop?: ReaderStopControl;
-  @property({ attribute: false }) cardRetryDetail?: CollectCardDetail;
+  @property({ attribute: false }) cardRetryDetail?: TillTenderPay["cardRetryDetail"];
   @property({ attribute: false }) cardAttemptsOver = 0;
   @property({ type: Boolean }) sumUpConnected = false;
   @property({ attribute: false }) activeReaders: TillActiveReader[] = [];
@@ -553,14 +553,6 @@ export class TillCounterScreen extends LitElement {
     this.dispatchEvent(new CustomEvent(name, { detail, bubbles: true, composed: true }));
   }
 
-  #takeRest(outstanding: string): TemplateResult {
-    return html`<section class="pay-rest" data-counter-bill-payments>
-      <p>
-        ${t("table.bill_to_pay").replace("{amount}", () => formatMoney(amountToPay(outstanding), currentLocale()))}
-      </p>
-    </section>`;
-  }
-
   async #showMenu(open: boolean, restoring = false): Promise<void> {
     if (!restoring && !this.wide && open !== this.menuOpen)
       this.#emit("counter-pane", { pane: open ? "menu" : null });
@@ -896,13 +888,15 @@ export class TillCounterScreen extends LitElement {
             ${this.wide || !this.#undoInMenu ? undoBar(this.#undo, () => void this.#undoRemoval()) : nothing}
             ${
               this.payRest !== null && !heldOverpaid && totals === nothing
-                ? this.#takeRest(this.payRest)
+                ? counterPayRest(this.payRest)
                 : nothing
             }<till-tender-pay
               .payOffered=${payOffered}
               .filters=${this.selectedFilters}
               .paymentWindow=${paymentWindow}
               .readOwed=${this.#direct.read}
+              .directPayment=${this.directPayment}
+              .readerApi=${this.api}
               .onBalance=${this.#direct.accept}
               .directBalance=${this.#direct.balance}
               .readOrderSheetInsets=${this.#readOrderSheetInsets}

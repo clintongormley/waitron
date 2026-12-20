@@ -9,13 +9,23 @@ export const tenderPayStyles = css`
   .direct-foot {
     --wt-foot-padding-inline: var(--wt-space-3);
   }
-  .direct-foot .actions {
+  .direct-foot .payments {
+    margin-block-end: var(--wt-space-3);
+  }
+  .direct-foot .payment-text p {
+    margin: 0;
+  }
+  .direct-foot .actions,
+  .direct-foot .ask-actions {
     margin: 0;
     --wt-tap-min: var(--wt-foot-action-height);
   }
   .direct-foot .taken {
     margin: 0 0 var(--wt-space-1);
     font-size: var(--wt-font-size-md);
+  }
+  .direct-foot .taken:has(+ [data-print-payment-slip]) {
+    margin-block-end: var(--wt-space-3);
   }
   .direct-card {
     box-sizing: border-box;
@@ -25,10 +35,12 @@ export const tenderPayStyles = css`
     border-block-start: var(--wt-field-line-width) solid var(--wt-color-border);
   }
 
+  .direct-foot till-numeric-pad,
   .direct-card till-numeric-pad {
     max-inline-size: none;
     margin-block-end: var(--wt-space-3);
   }
+  .direct-foot wt-price-input.tip-input,
   .direct-card wt-price-input.tip-input {
     margin-block-end: 0;
   }

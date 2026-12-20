@@ -461,8 +461,7 @@ export class TillApi extends FindBillApi {
     options: {
       onSubmission?: (id: string, checking?: boolean) => void;
       checkSubmissionId?: string;
-      /** The amount Pay showed. With no `lines`, a new submission is sent only while the bill is
-       * placed, has no payment pending and owes exactly this; an unanswered reader payment is checked by submission id. */
+      directCounter?: true;
       owed?: string;
     } = {},
   ): Promise<PayOutcome> {
@@ -724,6 +723,13 @@ export class TillApi extends FindBillApi {
     const earlier = matched?.request;
     const checkId =
       options.checkSubmissionId ??
+      (options.directCounter &&
+      tender.entry === "reader" &&
+      pending?.person === person &&
+      pending.request.entry === "reader" &&
+      !pending.needsZoneAnswer
+        ? pending.request.submissionId
+        : undefined) ??
       (earlier?.entry === "reader" && !matched?.needsZoneAnswer ? earlier.submissionId : undefined);
     if (checkId !== undefined) {
       options.onSubmission?.(checkId, true);

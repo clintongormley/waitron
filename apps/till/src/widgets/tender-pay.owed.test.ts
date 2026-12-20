@@ -7,7 +7,7 @@ import { cleanupWidgets, mountWidget } from "./test-helpers.js";
 import type { TillTenderPay } from "./tender-pay.js";
 import type { TillProduct } from "../api/menu-api.js";
 import type { BillBalance } from "../api/payments-api.js";
-import { balanceOf } from "../../test/bill-pay-app.js";
+import { balanceOf, cardPaymentOf } from "../../test/bill-pay-app.js";
 import { cashScreen } from "../../test/cash-pay.js";
 
 const dish = (unitPrice: string): TillProduct => ({
@@ -189,9 +189,81 @@ describe("collecting a part-paid placed order on the Counter's form", () => {
     expect(owedShown(el)).toBe(money("40.52"));
   });
 
+  it("opens the reader tip keypad only on request, as wide as the payment controls", async () => {
+    const { el } = await collectAt("80.52", async () => partPaid());
+    el.counterFoot = { amount: null, sendCount: null, busy: false };
+    el.cardProvider = "simulator";
+    el.takesManualCard = true;
+    el.directBalance = partPaid();
+    el.tipsEnabled = true;
+    el.style.width = "420px";
+    await el.updateComplete;
+    expect(query(el, ".tip-input")).toBeNull();
+    click(el, "[data-quiet-pay-tip]");
+    await el.updateComplete;
+    expect(query(el, ".tip-input")).not.toBeNull();
+    expect(query(el, "till-numeric-pad")!.getBoundingClientRect().width).toBeCloseTo(
+      query(el, ".tenders")!.getBoundingClientRect().width,
+      0,
+    );
+    const input = query(el, ".tip-input")!.shadowRoot!.querySelector("input")!;
+    input.value = "5";
+    input.dispatchEvent(new Event("input", { bubbles: true, composed: true }));
+    await el.updateComplete;
+    click(el, ".pay-manual-card");
+    await vi.waitFor(() => expect(query(el, ".ref-input")).not.toBeNull());
+    expect(query(el, ".amount.total")!.textContent).toBe(money("60.52"));
+  });
+
+  it("checks the first full hold on the reader button and each other card on its own row", async () => {
+    const { el } = await collectAt("80.52", async () => partPaid());
+    el.counterFoot = { amount: null, sendCount: null, busy: false };
+    el.cardProvider = "simulator";
+    const check = vi.fn().mockResolvedValue(undefined);
+    el.readerApi = {
+      checkBillReaderPayment: check,
+      dropWholeBill: vi.fn(),
+      getFiledTicket: vi.fn(),
+    };
+    const charge = vi.fn();
+    el.addEventListener("collect-card", charge);
+    el.directBalance = balanceOf({
+      workingOrderId: el.store.id,
+      status: "placed",
+      total: "80.52",
+      outstanding: "0.00",
+      reserved: "80.52",
+      payments: ["one", "two"].map((submissionId) =>
+        cardPaymentOf({
+          id: submissionId,
+          submissionId,
+          state: "pending",
+          applied: "40.26",
+        }),
+      ),
+    });
+    await el.updateComplete;
+    expect(query(el, ".pay-card")!.textContent!.trim()).toBe(t("bill_pay.recheck"));
+    expect(query(el, ".pay-card wt-icon")).toBeNull();
+    expect(query(el, ".pay-card")!.getAttribute("variant")).toBe("primary");
+    expect(el.shadowRoot!.querySelectorAll(".payment")).toHaveLength(2);
+    expect(el.shadowRoot!.querySelectorAll(".payment [data-check-pending]")).toHaveLength(1);
+    click(el, ".pay-card");
+    await el.updateComplete;
+    await vi.waitFor(() =>
+      expect(el.shadowRoot!.textContent).toContain(t("deferred_close.payment_unconfirmed")),
+    );
+    click(el, ".payment [data-check-pending]");
+    expect(check.mock.calls).toEqual([
+      [el.store.id, "one"],
+      [el.store.id, "two"],
+    ]);
+    expect(charge).not.toHaveBeenCalled();
+  });
+
   it("clears the change when the next order opens", async () => {
     const { el } = await collectAt("80.52", async () => partPaid());
-    el.counterFoot = { amount: null, sendCount: 0, busy: false };
+    el.counterFoot = { amount: null, sendCount: null, busy: false };
     el.pending.showCollection("40.00", partPaid());
     await el.updateComplete;
     expect(query(el, "[data-pay-taken]")?.textContent).toContain(money("40.00"));
