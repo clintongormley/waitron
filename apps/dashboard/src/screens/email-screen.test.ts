@@ -1,3 +1,4 @@
+import { NavigationGuard } from "@waitron/ui";
 import { LiveData } from "@waitron/dashboard-kit";
 import { afterEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
@@ -1317,12 +1318,40 @@ describe("captured email addresses", () => {
 
   it("opens an older message outside the list and keeps its account link", async () => {
     visit("/email/message/mail-1");
-    const { el, api: client } = await mount({ ...LOCAL, messages: [] });
+    const messages = Array.from({ length: 50 }, (_, i) => ({
+      ...LOCAL.messages[0]!,
+      id: "recent-" + i,
+    }));
+    const { el, api: client } = await mount({ ...LOCAL, count: 51, messages });
+    await expect
+      .poll(() => q(el, "article h2")?.getBoundingClientRect().top)
+      .toBeLessThan(innerHeight);
     expect(client.getTestEmail).toHaveBeenCalledWith("mail-1");
     expect(q(el, "[data-test=message-body]")?.textContent).toContain("token=secret");
     expect(q(el, "[data-test=message-link]")).not.toBeNull();
   });
 
+  it("retries the same message link after a temporary failure", async () => {
+    visit("/email");
+    const { el, api: client } = await mount();
+    vi.mocked(client.getTestEmail).mockRejectedValueOnce({ code: "server.internal" });
+    q(el, ".message-list a")!.click();
+    await expect.poll(() => q(el, "[data-test=message-read-error]")).toBeTruthy();
+    q(el, ".message-list a")!.click();
+    await expect.poll(() => q(el, "article")).toBeTruthy();
+    expect(client.getTestEmail).toHaveBeenCalledTimes(2);
+  });
+  it("keeps the inbox address without reading the message when the person keeps a draft", async () => {
+    visit("/email");
+    const request = vi.fn(async () => "kept" as const);
+    const guard = new NavigationGuard(window, { isDirty: () => true, request });
+    onTestFinished(() => guard.dispose());
+    const { el, api: client } = await mount();
+    q(el, ".message-list a")!.click();
+    await expect.poll(() => request.mock.calls.length).toBe(1);
+    expect(location.pathname).toBe("/email");
+    expect(client.getTestEmail).not.toHaveBeenCalled();
+  });
   it("opens the message link with one history entry", async () => {
     visit("/email");
     const { el } = await mount();
@@ -1386,9 +1415,10 @@ describe("captured email addresses", () => {
     await expect.poll(() => vi.mocked(client.getTestEmail).mock.calls.length).toBe(1);
     el.canReadCaptured = false;
     await el.updateComplete;
+    el.canReadCaptured = true;
+    await el.updateComplete;
     finish();
     await reply;
-    el.canReadCaptured = true;
     await el.updateComplete;
     expect(q(el, "article")).toBeNull();
     expect(location.pathname).toBe("/email");

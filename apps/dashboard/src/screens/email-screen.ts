@@ -194,7 +194,7 @@ export class EmailScreen extends LitElement {
   }
   async #follow(id: string) {
     if (!this.canReadCaptured || this.inbox?.mode !== "local_capture") return;
-    if (!this.#address.onList) return this.#open(id);
+    if (!this.#address.onList || this.messageFailure?.id === id) return this.#open(id);
     await this.#address.open(id);
     this.#restore();
   }
@@ -467,6 +467,9 @@ export class EmailScreen extends LitElement {
       if (!current()) return;
       this.message = message;
       this.messageFailure = undefined;
+      await this.updateComplete;
+      if (current())
+        this.renderRoot.querySelector("article h2")?.scrollIntoView({ block: "nearest" });
     } catch (error) {
       if (!current()) return;
       this.message = undefined;
