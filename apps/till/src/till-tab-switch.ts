@@ -14,8 +14,10 @@ function floorPosition() {
 }
 
 export function rememberAllZones(all: boolean): void {
-  const state = history.state as object;
-  history.replaceState({ ...state, tillAllZones: all ? floorPosition() : undefined }, "");
+  const state = history.state as { tillAllZones?: string } | null;
+  const tillAllZones = all ? floorPosition() : undefined;
+  if (state?.tillAllZones === tillAllZones) return;
+  history.replaceState({ ...state, tillAllZones }, "");
 }
 
 export function allZonesEntry(): boolean {
