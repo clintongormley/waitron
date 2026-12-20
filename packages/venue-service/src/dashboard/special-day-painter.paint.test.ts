@@ -907,7 +907,7 @@ describe("a date ticked Closed", () => {
 describe("periods from the painter", () => {
   const editorOf = (el: SpecialDayPainter) => el.shadowRoot!.querySelector("period-dialog");
   async function openEditor(el: SpecialDayPainter, test: string) {
-    chip(el, test).click();
+    part(el, test)!.click();
     await settle(el);
     const editor = editorOf(el)!;
     await editor.updateComplete;
@@ -974,6 +974,7 @@ describe("periods from the painter", () => {
 
   it("✎ on a period chip opens the period dialog with that period", async () => {
     const { painter } = await mount();
+    expect(part(painter, "edit-p2")!.matches('a[href="/periods/period/p2"]')).toBe(true);
     const editor = await openEditor(painter, "edit-p2");
     expect(editor.period?.id).toBe("p2");
     expect(editor.departmentName).toBe("Restaurant");

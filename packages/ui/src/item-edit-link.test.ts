@@ -68,3 +68,23 @@ it("keeps the card styling and targeting attributes on the link", () => {
   );
   expect(host.querySelector('a.card[data-shift="one"][data-kind="over"]')).toBeTruthy();
 });
+
+it("names and titles a plain icon link without swatch styling", () => {
+  const host = document.createElement("div");
+  render(
+    itemEditLink({
+      test: "edit",
+      href: "/items/1",
+      disabled: false,
+      content: "Edit",
+      label: "Edit lunch",
+      title: "Lunch",
+      open: vi.fn(),
+    }),
+    host,
+  );
+  const link = host.querySelector("a")!;
+  expect(link.getAttribute("aria-label")).toBe("Edit lunch");
+  expect(link.title).toBe("Lunch");
+  expect(link.hasAttribute("part")).toBe(false);
+});

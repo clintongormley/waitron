@@ -1703,6 +1703,8 @@ it("while the offer to add to a same-named day is shown, the paint row and the C
     ...row.querySelectorAll("button"),
     ...[...row.querySelectorAll("wt-choice-tile")].map(choiceButton),
   ];
+  expect(row.querySelector("button.edit:disabled")).not.toBeNull();
+  expect(row.querySelector("a.edit")).toBeNull();
   const buttons = paintButtons(row);
   expect(buttons.length).toBeGreaterThan(0);
   expect(buttons.every((button) => button.disabled)).toBe(true);
@@ -1716,6 +1718,9 @@ it("while the offer to add to a same-named day is shown, the paint row and the C
   part(painter, "new-instead")!.click();
   await settle(painter);
   expect(tick(painter, "2026-12-25").disabled).toBe(false);
+  expect(
+    part(painter, "paint-row")!.querySelector('a.edit[href="/periods/period/p1"]'),
+  ).not.toBeNull();
   expect(paintButtons(part(painter, "paint-row")!).some((button) => button.disabled)).toBe(false);
 });
 

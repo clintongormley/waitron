@@ -769,6 +769,7 @@ See [device equipment defaults](backlog/till.md#device-equipment-defaults-w100-1
   In a date’s details, **Edit** links to the saved special day.
   In **Edit courses…**, click the row or **Rename** to edit in place. Open either link in a new tab
   to edit on Courses.
+  Calendar’s period pencils open in place or on **Periods** in a new tab.
   [Detail](backlog/dashboard.md#a1844-every-item-the-dashboard-opens-is-a-real-link)
 
 - **A venue without Cloud gets no dashboard email codes, texts or Google sign-in (left by A1437).**

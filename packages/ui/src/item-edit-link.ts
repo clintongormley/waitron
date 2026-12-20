@@ -8,6 +8,8 @@ export function itemEditLink(options: {
   href: string;
   ownClick?: boolean;
   disabled: boolean;
+  label?: string;
+  title?: string;
   swatchLabel?: string;
   draggable?: false;
   content: TemplateResult | string;
@@ -34,7 +36,8 @@ export function itemEditLink(options: {
     href=${href}
     ?data-own-click=${ownClick}
     aria-disabled=${disabled ? "true" : nothing}
-    aria-label=${swatchLabel ?? nothing}
+    aria-label=${swatchLabel ?? options.label ?? nothing}
+    title=${options.title ?? nothing}
     part=${swatchLabel === undefined ? nothing : disabled ? "swatch-button media-link media-link-busy" : "swatch-button media-link"}
     draggable=${draggable ?? nothing}
     @auxclick=${

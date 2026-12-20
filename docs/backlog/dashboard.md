@@ -44,6 +44,7 @@ Products and Menu Structure. Open links to the full variant editor. You can open
 and Option lists in their own library editor in a new tab. Saved option rows and Edit open the
 saved option over its list. Courses rows link to Rename. In **Edit courses…**, click the row or
 Rename to edit in place. Open either link in a new tab to edit on Courses.
+In a week or special day, the pencil edits the period over Calendar. Its link opens the saved period on Periods.
 Customer-facing names on Courses has its own address. Saved cancel and discount reasons,
 Staff roles, Users and Access roles open from their
 rows or Edit links. In the Adjustment report, person and Guests links open their entries with

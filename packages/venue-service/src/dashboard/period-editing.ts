@@ -4,6 +4,7 @@ import type { PeriodFloorPlans } from "../floor-plan-set-types.js";
 import type { MenuPeriodInput, OpeningHoursModel } from "../menu-timetable-types.js";
 import { NO_COLOUR_USERS, type ColourUser } from "./calendar-colours.js";
 import type { OpeningHoursApi } from "./opening-hours-client.js";
+import { periodPath } from "./opening-hours-paths.js";
 import type { PaintPot } from "./paint-row.js";
 import type { PeriodDialog } from "./period-dialog.js";
 import { refusalOf } from "./refusal.js";
@@ -145,7 +146,7 @@ export class PeriodEditing implements ReactiveController {
   pots(department: Department): PaintPot[] {
     return department.periods.map((period) => ({
       ...period,
-      edit: () => this.open(department, period),
+      edit: { href: periodPath(period.id), open: () => this.open(department, period) },
     }));
   }
 

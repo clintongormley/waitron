@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { choiceButton } from "../testing/dashboard-choices.js";
 import { page, userEvent } from "vitest/browser";
-import { applyTokens, setHelpMode } from "@waitron/ui";
+import { applyTokens, captureAppLinks, setHelpMode } from "@waitron/ui";
 import { setLocale, type DashboardRequest } from "@waitron/dashboard-kit";
 import { OpeningHoursApi } from "./opening-hours-client.js";
 import type { SeasonPainter } from "./season-painter.js";
@@ -589,6 +589,49 @@ it("Add period saves the period on its own, keeps the painting and chooses the n
     { periodId: "p2", startsAt: "20:00", endsAt: "23:00" },
   ]);
   expect(frame(painter).dirty).toBe(true);
+});
+
+it("keeps the selected period and draft when following a different pencil", async () => {
+  const { painter } = await mount();
+  chip(painter, "paint-p2")!.click();
+  await settle(painter);
+  await drag(painter, "3", 14 * 60, 17 * 60);
+  const draft = structuredClone(grid(painter).days.get("3"));
+  const address = location.href;
+  const link = chip(painter, "edit-p1")!;
+  expect(link).toBeInstanceOf(HTMLAnchorElement);
+  expect(link.getAttribute("href")).toBe("/periods/period/p1");
+  const release = captureAppLinks(painter, () => true);
+  try {
+    let native = false;
+    painter.addEventListener(
+      "click",
+      (event) => {
+        native = !event.defaultPrevented;
+        event.preventDefault();
+      },
+      { once: true },
+    );
+    link.dispatchEvent(
+      new MouseEvent("click", { ctrlKey: true, cancelable: true, bubbles: true, composed: true }),
+    );
+    await settle(painter);
+    expect(native).toBe(true);
+    expect(editorOf(painter)).toBeNull();
+    link.focus();
+    await userEvent.keyboard("{Enter}");
+    await settle(painter);
+    const editor = editorOf(painter)!;
+    expect(editor.period?.id).toBe("p1");
+    await cancelEditor(painter, editor);
+    expect(painter.shadowRoot!.activeElement).toBe(link);
+    expect(location.href).toBe(address);
+    expect(chip(painter, "paint-p2")!.hasAttribute("selected")).toBe(true);
+    expect(grid(painter).days.get("3")).toEqual(draft);
+    expect(frame(painter).dirty).toBe(true);
+  } finally {
+    release();
+  }
 });
 
 it("each period chip offers a pencil named and titled for its period", async () => {
