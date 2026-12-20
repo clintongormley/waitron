@@ -976,8 +976,9 @@ describe("Pay for items' preview moves a share of a bill as the regrouping moves
     lunch = await addSpecLunch(spec);
   });
 
-  /** A bill holding Water and a Lunch moved onto it from a bill holding `percentBp` off, and so
-   * its share of that; and the Lunch's dishes' lines. */
+  /** A bill holding Water and a Lunch moved onto it from a bill holding `percentBp` off, given
+   * its share of that as a table split's loose dishes take one ({@link shareAsLooseDishes}); and
+   * the Lunch's dishes' lines. */
   async function lunchMovedOnto(percentBp: number) {
     const source = await lunchBill(spec, lunch);
     await hold({ workingOrderId: source.tabId, percentBp });

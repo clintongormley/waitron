@@ -390,6 +390,33 @@ describe("pending-discounts: the store's writer of bill_discounts", () => {
     ]);
   });
 
+  it("shares a used-up share's own shares from the row it was shared from, and keeps a part-used one's", async () => {
+    const source = await bill();
+    const middle = await bill();
+    const target = await bill();
+    const from = await give({ workingOrderId: source, ...amountOff(1000) });
+    const onMiddle = await values({ workingOrderId: middle });
+    const onTarget = await values({ workingOrderId: target });
+    const share = await inTx((tx) => moveShare(tx, from, 300, onMiddle));
+    const part = await inTx((tx) => moveShare(tx, share, 100, onTarget));
+    expect(await held([middle, target])).toEqual([
+      { id: share, billId: middle, amount: 200, sharedFrom: from },
+      { id: part, billId: target, amount: 100, sharedFrom: share },
+    ]);
+
+    const again = await values({ workingOrderId: target });
+    const rest = await inTx((tx) => moveShare(tx, share, 200, again));
+
+    expect(await held([source, middle, target])).toEqual(
+      expect.arrayContaining([
+        { id: from, billId: source, amount: 700, sharedFrom: null },
+        { id: part, billId: target, amount: 100, sharedFrom: from },
+        { id: rest, billId: target, amount: 200, sharedFrom: from },
+      ]),
+    );
+    expect(await held([middle])).toEqual([]);
+  });
+
   it("sets an amount row to a new total, refusing a row that is not an amount and a total of nothing or of more than it holds", async () => {
     const order = await bill();
     const percent = await give({ workingOrderId: order });

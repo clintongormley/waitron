@@ -488,8 +488,12 @@ describe("a bill of a Daily of Soup and Hake (14.00) and a Sea bass (19.00), who
     );
     const soup = await id(bill, "Soup");
     const seaBass = await id(bill, "Sea bass");
-    await move(bill, other, [soup, seaBass]);
+    await moveWithShares(bill, other, [soup, seaBass]);
     await cancel(other, otherSoup);
+    expect((await shown(other)).held).toEqual([
+      amountOn("Daily menu", 20, "bill_share"),
+      amountOn("Sea bass", 1900, "bill_share"),
+    ]);
 
     await move(other, bill, [soup, otherHake, seaBass]);
 
@@ -498,7 +502,22 @@ describe("a bill of a Daily of Soup and Hake (14.00) and a Sea bass (19.00), who
     ]);
   });
 
-  it("gives no share to moved dishes when one joins a set menu there holding a dish that did not move", async () => {
+  it("gives 10.00 off back whole when the Soup moved to a new bill comes back to its Daily", async () => {
+    const { bill } = await twoBills(["Soup", "Hake", "Sea bass"], [], []);
+    await inTx(venue, (tx) => holdDiscount(tx, giver, { workingOrderId: bill.tabId, ...tenEuros }));
+    const soup = await id(bill, "Soup");
+    const newBill = await move(bill, null, [soup]);
+
+    await move(newBill, bill, [soup]);
+
+    expect(await shown(bill)).toEqual({
+      total: "23.00",
+      takes: 1000,
+      held: [amountOn("bill", 1000)],
+    });
+  });
+
+  it("gives moved dishes none of 10.00 off on a bill that already exists, one of them joining a set menu there", async () => {
     // With the Sirloin's Daily there, the Soup joins that Daily and the Sea bass is 19.00.
     const { bill, other } = await twoBills(["Soup", "Hake", "Sea bass"], [], ["Sirloin"]);
     await inTx(venue, (tx) => holdDiscount(tx, giver, { workingOrderId: bill.tabId, ...tenEuros }));

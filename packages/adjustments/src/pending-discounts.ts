@@ -83,18 +83,27 @@ export async function readPendingDiscounts(
     );
 }
 
-async function amountOf(tx: Transaction, id: string): Promise<number> {
+async function amountRow(
+  tx: Transaction,
+  id: string,
+): Promise<{ amount: number; sharedFrom: string | null }> {
   const [row] = await tx
-    .select({ action: billDiscounts.action, amount: billDiscounts.amount })
+    .select({
+      action: billDiscounts.action,
+      amount: billDiscounts.amount,
+      sharedFrom: billDiscounts.sharedFrom,
+    })
     .from(billDiscounts)
     .where(eq(billDiscounts.id, id));
   if (row?.action !== "discount_amount") throw new RangeError(`discount ${id} is not an amount`);
-  return row.amount!;
+  return { amount: row.amount!, sharedFrom: row.sharedFrom };
 }
 
 /**
  * Moves `cents` of amount row `from` into amount row `to`, or into a new share of `from` when `to`
- * is a new row's columns; answers the row it moved into. A `from` left at nothing is deleted.
+ * is a new row's columns; answers the row it moved into. A `from` left at nothing is deleted, the
+ * rows shared from it then shared from the row it was shared from, so a share still finds the
+ * amount it came from.
  */
 export async function moveShare(
   tx: Transaction,
@@ -103,13 +112,13 @@ export async function moveShare(
   to: string | NewShare,
 ): Promise<string> {
   if (to === from) throw new RangeError(`discount ${from} cannot move into itself`);
-  const held = await amountOf(tx, from);
+  const { amount: held, sharedFrom } = await amountRow(tx, from);
   if (!Number.isSafeInteger(cents) || cents <= 0 || cents > held) {
     throw new RangeError(`discount ${from} holds ${held}, not ${cents} to move`);
   }
   let into: string;
   if (typeof to === "string") {
-    const has = await amountOf(tx, to);
+    const { amount: has } = await amountRow(tx, to);
     await tx
       .update(billDiscounts)
       .set({ amount: has + cents })
@@ -124,8 +133,10 @@ export async function moveShare(
       sharedFrom: from,
     });
   }
-  if (cents === held) await deletePendingDiscounts(tx, [from]);
-  else
+  if (cents === held) {
+    await tx.update(billDiscounts).set({ sharedFrom }).where(eq(billDiscounts.sharedFrom, from));
+    await deletePendingDiscounts(tx, [from]);
+  } else
     await tx
       .update(billDiscounts)
       .set({ amount: held - cents })
