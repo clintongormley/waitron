@@ -2888,6 +2888,7 @@ describe("a handheld's zones", () => {
       const skip = kind === "phone-portrait";
       if (!skip) await page.getByRole("button", { name: "3", exact: true }).click();
       await page
+        .elementLocator(el.shadowRoot!.querySelector("till-order-destination")!)
         .getByRole("button", {
           name: skip ? "No guests" : payFirst || repriced || held ? "Seat" : "Send 1",
           exact: true,
