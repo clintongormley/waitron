@@ -1,6 +1,6 @@
-import { SUPPORTED_LOCALES } from "@waitron/shared";
 // Folder Rename checks the Products side menu.
 // itemEditLink tests cover Ctrl-, Cmd- and middle-click.
+import { SUPPORTED_LOCALES } from "@waitron/shared";
 import { deferred } from "./testing/department-receipt-editor-fixture.js";
 import { observeNavigation } from "@waitron/ui/src/navigation-guard.js";
 import { mediaTestReference, useMediaPresentations } from "@waitron/ui/src/test-helpers.js";
