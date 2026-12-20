@@ -39,15 +39,13 @@ import {
   tablePartyActionStyles,
 } from "./table-party-actions.js";
 
-export function unsentText(
-  { billNumber, ownerId, ownerName, lineCount }: UnsentDraft,
-  personId = "",
-): string {
+export function unsentText(draft: UnsentDraft, personId = ""): string {
+  const { billNumber } = draft;
   const bill =
     billNumber === null
       ? t("floor.unsent_bill_unnumbered")
       : t("floor.unsent_bill").replace("{n}", String(billNumber));
-  return `${bill} · ${unsentDescription({ ownerId, ownerName, lineCount }, personId)}`;
+  return `${bill} · ${unsentDescription(draft, personId)}`;
 }
 
 /** Nothing of the party is left to pay, and no tab is open that could still take a round. */

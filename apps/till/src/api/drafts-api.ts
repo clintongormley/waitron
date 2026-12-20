@@ -273,6 +273,7 @@ export interface UnsentDraft {
   ownerId: string;
   ownerName: string;
   lineCount: number;
+  dishCount?: number;
   /** The draft's `updated_at` as the box stored it. */
   savedAt: string;
 }

@@ -1,3 +1,4 @@
+import { persons } from "@waitron/identity";
 import type { ClosedZoneConfirmation } from "@waitron/module";
 import type { TillSaleResult } from "./till-sale.js";
 import { requireEconomicWrite, type TradingAdmission } from "./trading-admission.js";
@@ -16,7 +17,7 @@ import {
 } from "@waitron/db";
 import type { Transaction } from "@waitron/db";
 import { readExtraSelections, readOptionSelections } from "@waitron/menu";
-import { persons } from "@waitron/identity";
+import { readDraftSummaries } from "./order-state-counts.js";
 import type { AllergyPatch, ZoneMenu, ZoneMenuOffer } from "@waitron/module";
 import {
   AppError,
@@ -294,6 +295,7 @@ export interface UnsentDraft {
   ownerName: string;
   savedAt: string;
   lineCount: number;
+  dishCount: number;
 }
 
 export async function readDrafts(tx: Transaction, partyId: string): Promise<Draft[]> {
@@ -1090,21 +1092,7 @@ export async function readUnsentDrafts(
     ...new Set([...shown.values()].flatMap((bills) => bills.map((bill) => bill.workingOrderId))),
   ];
   if (billIds.length === 0) return unsent;
-  const rows = await tx
-    .select({
-      billId: orderDrafts.billId,
-      ownerId: orderDrafts.ownerId,
-      ownerName: persons.displayName,
-      savedAt: orderDrafts.updatedAt,
-      lineCount: sql<number>`cast(count(distinct ${orderDraftLines.id}) as int)`,
-    })
-    .from(orderDrafts)
-    .leftJoin(orderDraftLines, eq(orderDraftLines.draftId, orderDrafts.id))
-    .leftJoin(persons, eq(persons.id, orderDrafts.ownerId))
-    .where(and(inArray(orderDrafts.billId, billIds), eq(orderDrafts.state, "open")))
-    .groupBy(orderDrafts.id)
-    .having(sql`count(${orderDraftLines.id}) > 0`);
-  const byBill = new Map(rows.map((row) => [row.billId, row]));
+  const byBill = await readDraftSummaries(tx, billIds);
   for (const [partyId, bills] of shown) {
     // A bill with no number (a fault in Waitron) comes after the numbered ones.
     const inNumberOrder = [...bills].sort(
@@ -1116,10 +1104,7 @@ export async function readUnsentDrafts(
         unsent.get(partyId)!.push({
           billId: bill.workingOrderId,
           billNumber: bill.billNumber,
-          ownerId: draft.ownerId,
-          ownerName: draft.ownerName ?? "",
-          savedAt: draft.savedAt,
-          lineCount: draft.lineCount,
+          ...draft,
         });
       }
     }
