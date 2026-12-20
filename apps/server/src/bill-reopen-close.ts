@@ -15,6 +15,7 @@ import { changeSinceLastClose, type ReopenedBillChange } from "./bill-reopen-cha
 import { readEmailNow } from "./corrective-delivery.js";
 import { requestEmailDelivery } from "./invoice-delivery-actions.js";
 import { linkSaleDishes } from "./order-portions.js";
+import { correctiveReceiptPrints } from "./partial-corrective.js";
 import { bumpPartyRevision } from "./parties.js";
 import { refuseOtherEditor } from "./bill-editing.js";
 import { assertBillHasNoUnsent } from "./bill-unsent.js";
@@ -26,6 +27,7 @@ import {
   enqueueReceiptReprint,
   resolveReceiptPrinter,
 } from "./receipt-print.js";
+import { recordReceiptUndelivered } from "./receipt-undelivered.js";
 import { readReceiptCopies, receiptDocumentsOf } from "./receipt-version.js";
 import { filedOrCurrentOperationDescription } from "./sale-operation-description.js";
 import { requireEconomicWrite } from "./trading-admission.js";
@@ -95,7 +97,8 @@ export async function closeReopenedBill(
  * Closes the open reopening of `billId` once its money is right again (spec §2.3): `unchanged`,
  * sending nothing, when there is nothing to file; otherwise its correction is emailed to the
  * recipient {@link readCloseDelivery} names when this box can email it now and `personId` is
- * known, and else printed on `cfg`'s receipt printer, or sent nowhere, and logged, when it has none.
+ * known, else printed where {@link correctiveReceiptPrints} says it prints, else listed as not
+ * delivered and logged.
  */
 export async function closeSettledReopenedBill(
   tx: Transaction,
@@ -127,13 +130,15 @@ export async function closeSettledReopenedBill(
       // Already answered for this close: asked again, a no would undo the close.
       transport: () => Promise.resolve(true),
     });
-  else if ((await resolveReceiptPrinter(tx, cfg.origin)) !== undefined)
+  else if (await correctiveReceiptPrints(tx, cfg))
     await printClosedBill(tx, deps, cfg, billId, correctiveSaleId, personId);
-  else
+  else {
+    await recordReceiptUndelivered(tx, correctiveSaleId, personId);
     warnOfClose(deps, "bill.reopened_close_not_sent", {
       billId,
       saleId: correctiveSaleId,
     });
+  }
 }
 
 /**
