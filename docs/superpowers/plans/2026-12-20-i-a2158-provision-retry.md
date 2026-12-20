@@ -22,7 +22,7 @@ Run setup-app-first-fiscal, first-setup-session, first-setup-activation, first-s
 
 Land-check:
 product: 35-90
-tests: 70-120
+tests: 70-125
 files:
 - apps/setup/src/setup-app.ts
 - apps/setup/src/setup-app-first-fiscal.test.ts
@@ -30,6 +30,7 @@ files:
 - docs/backlog/self-service-refusals.md
 - docs/superpowers/plans/2026-12-20-i-a2158-provision-retry.md
 - apps/setup/src/first-setup-session.ts
+- apps/setup/src/first-setup-session.test.ts
 - apps/setup/src/screens/initial-setup-screen.ts
 - packages/module/src/setup-contract.ts
 - packages/fiscal-verifactu/src/setup/first-hour.ts

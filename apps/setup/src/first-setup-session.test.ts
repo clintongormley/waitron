@@ -1208,3 +1208,25 @@ it("a refused Start again cause the page has no words for is undefined", () => {
     }),
   ).toBeUndefined();
 });
+
+it("offers the kept pack only for its module and original setup revision", async () => {
+  const { session } = create((path) => {
+    if (ends(path, "claim")) return claim();
+    if (ends(path, "reconfirm")) return json({ reconfirmation: "proof" });
+    if (ends(path, "status")) return json({ claimed: true, state: { ...initial, revision: 2 } });
+    return json({ accepted: true });
+  });
+  await session.open();
+  await session.claim(venue);
+  const reference = {
+    stageId: "stage",
+    inputDigest: "a".repeat(64),
+    bindingDigest: "b".repeat(64),
+    documentDigest: "c".repeat(64),
+  };
+  await session.confirmRecoveryDocument("example-module", reference, venue.admin.password);
+  expect(session.keptRecoveryDocument("example-module")).toEqual(reference);
+  expect(session.keptRecoveryDocument("other-module")).toBeUndefined();
+  await session.refresh();
+  expect(session.keptRecoveryDocument("example-module")).toBeUndefined();
+});
