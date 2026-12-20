@@ -259,12 +259,15 @@ transferred to a new bill, the 10% discount goes with them").
   _2026-12-20: for a bill that already exists this bullet is superseded by the owner's answer
   "Only its new bill's" (`~/waitron-campaign-l/questions.md`, "WATCHER 2026-12-20 17:04"). A dish
   moved into a bill that already exists, by Move dishes or a merge, takes only that bill's own
-  whole-bill discounts and carries no share of its old bill's, percentage or amount, nor a share
-  a table split's new bill gave it (D9), which is deleted as it arrives: discounts never stack (a 9.00 Pizza joining a bill with 10% off ends at 8.10; joining one with none, it is
-  charged 9.00). One exception: a share of an amount moving into the bill that holds that amount
-  goes back into it, so 10.00 off a 50.00 bill still asks 40.00 after two dishes go to a new bill
+  whole-bill discounts and carries no share of its old bill's, percentage or amount, nor any share
+  of a bill it holds (from a table split's new bill, D9, or given again by Reopen to split), which
+  is deleted as it arrives: discounts never stack (a 9.00 Pizza joining a bill with 10% off ends at
+  8.10; joining one with none, it is charged 9.00). One exception: a share of an amount moving into
+  the bill that holds that amount goes back into it (**builder's call**), so 10.00 off a 50.00 bill still asks 40.00 after two dishes go to a new bill
   and back. As built, the old bill keeps all of an amount when dishes leave for a bill that already
-  exists (10.00 off stays on its remaining dishes); the owner has not ruled on that. Into a new bill
+  exists (10.00 off stays on its remaining dishes); the owner has not ruled on that. For a merge
+  the owner has since given a different direction ("WATCHER 2026-12-20 20:08"), not built yet: as
+  built, a merge drops the merged bill's own discounts. Into a new bill
   the two bullets above are unchanged. Pinned by `apps/server/src/bill-discounts-moves.test.ts`._
 - A **card declined** in Pay for items puts the items back (`putItemsBack`,
   `apps/server/src/bill-payments.ts:2343`); their share of an amount goes back with them and the copied percentage is dropped (**builder's call**).
@@ -394,7 +397,7 @@ invoice fails to issue, the transaction rolls back and the discounts stay as the
    target costs after the ones before it. So a percentage on the whole bill is a percentage of
    the bill after the dishes' own discounts, and its set menus are worked out first (the owner's
    25 November example: "the set menus are worked out first, then the discount", lane B
-   `questions.md`, 20:02). _(2026-11-28: a share of a bill arriving on an existing bill (plan D8)
+   `questions.md`, 20:02). _(2026-11-28: a share of a bill held on a dish or set menu (plan D8)
    is worked out after the set menus' and before the whole bill's.)_
 2. **How much.** A percentage: that percentage of what its target costs now, rounded half up to the
    cent, as today. An amount: the amount, cut down to what its target costs now (kind 3 in 6.6).
@@ -550,7 +553,8 @@ The owner's answers (~11:58 CET), which the rest of this document follows:
   origin bill has a 10% discount against the bill, we move two items: to a new bill - carry over
   the 10% discount on the bill; to an existing bill with other items - calculate the amount and
   apply it to the individual items that move." So the share is an amount on each moved item
-  (section 6.4), not an amount on the destination bill.
+  (section 6.4), not an amount on the destination bill. _(2026-12-20: superseded by "Only its new
+  bill's"; see 6.4's note of that date.)_
 
 The questions as they were put:
 
