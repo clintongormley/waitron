@@ -575,8 +575,9 @@ Pass the name of the failed read as its failure sentence. The retry callback rec
 event. Set the notice's `retrying` argument
 when the caller owns the pending state. Workforce questions and the correction dialog take a
 localized message and `unreachable` flag. The approval queue takes `readError` and
-`readUnreachable`. On the Dashboard, pass the queue and the correction dialog a
-`retryRead` callback that returns the read promise. The till listens for `retry-attendance`. Pass `finishedDayHref(day)` to draw
+`readUnreachable`. Pass the queue a `retryRead` callback that returns the read promise, as the
+Dashboard and the till both do; the Dashboard also passes one to the correction dialog. The queue's
+other Retry read button still dispatches `retry-attendance`, which both apps answer. Pass `finishedDayHref(day)` to draw
 an editable Finished days row as a link. Pass `requestEditHref(item, date)` to draw **Edit** on
 an eligible request or dispute as a link. A plain click on either still emits `hours-approval-edit`. The app
 that supplies the address opens the editor and handles its history. On the dashboard, give the
@@ -587,9 +588,10 @@ On My hours, draw the inline panel with `firstReadNotice` in the `read-error` sl
 `workforce-hours-view`. For a refused retry after Questions closes, pass `"refusal"` as the
 third argument to `ListRefusalActions.render`. Position the message absolutely in that slot,
 8 px below the period controls.
-Pass `retryRead` to `workforce-hours-day-dialog` and `workforce-attendance-questions` to
-return the Dashboard read promise for keyboard focus. Without that callback, the panel
-dispatches `retry-attendance`.
+Pass `retryRead` to `workforce-hours-view`, `workforce-hours-day-dialog` and
+`workforce-attendance-questions` to return the read promise for keyboard focus; the questions' own
+Retry read button uses it too. Without it, the hours view's panel dispatches `hours-refresh` and
+the others dispatch `retry-attendance`.
 
 On Dashboard **To approve**, pass the same day address as `openDayHref` to
 `ManagerDayEditor.picker` once the worker and date are available. Plain click and Enter use the
