@@ -41,6 +41,7 @@ import { withReceiptListPrices } from "./receipt-lines.js";
 import { withWriteUndone } from "./undone-write.js";
 import { priceForIssuance, type PricedInvoice } from "./working-order-invoice.js";
 import "./errors.js";
+import { groupBy } from "./group-by.js";
 
 type StoredLine = typeof saleLines.$inferSelect;
 
@@ -623,16 +624,6 @@ function settleBases(drafts: readonly Draft[], split: readonly VatBreakdownLine[
       draft.base = base;
     }
   }
-}
-
-function groupBy<T>(items: readonly T[], keyOf: (item: T) => string): Map<string, T[]> {
-  const groups = new Map<string, T[]>();
-  for (const item of items) {
-    const group = groups.get(keyOf(item));
-    if (group === undefined) groups.set(keyOf(item), [item]);
-    else group.push(item);
-  }
-  return groups;
 }
 
 function sum(charges: readonly Charge[]): Charge {

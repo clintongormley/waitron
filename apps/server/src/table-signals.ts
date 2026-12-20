@@ -32,6 +32,7 @@ import { firedQuantity } from "./kitchen-ticket-state.js";
 import { earliestTime } from "./time-order.js";
 import { readLineCancellations, serviceQuantities } from "./line-service-state.js";
 import { dishReleased, dishesWithHeldExtra } from "./working-order-serving.js";
+import { groupBy } from "./group-by.js";
 
 /** A fired or requested line nobody has finished serving, with its station and waiting bands. */
 interface KitchenLine {
@@ -438,17 +439,6 @@ export async function readBillKitchen(
     counterIds.map((id) => [id, counterPreparationTiming(lines.get(id) ?? [])]),
   );
   return { signals, preparation };
-}
-
-/** The rows grouped by `key`, each group in the rows' own order. */
-function groupBy<T, K>(rows: readonly T[], key: (row: T) => K): Map<K, T[]> {
-  const groups = new Map<K, T[]>();
-  for (const row of rows) {
-    const group = groups.get(key(row));
-    if (group === undefined) groups.set(key(row), [row]);
-    else group.push(row);
-  }
-  return groups;
 }
 
 /** What the floor read already knows of a seated party beyond {@link TableParty}. */

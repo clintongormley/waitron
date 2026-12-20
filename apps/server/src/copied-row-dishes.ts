@@ -9,6 +9,7 @@ import {
   type Transaction,
 } from "@waitron/db";
 import { saleId as brandSaleId, type SaleId } from "@waitron/shared";
+import { groupBy } from "./group-by.js";
 
 /**
  * The dish lines each of `rowIds` charges, by row id. A row of the bill's own sale `ownId`, or one a
@@ -181,10 +182,4 @@ async function rowsNumbered(
     .from(saleLines)
     .where(and(eq(saleLines.saleId, saleId), inArray(saleLines.lineNo, [...lineNos])));
   return new Map(rows.map(({ id, lineNo }) => [lineNo, id]));
-}
-
-function groupBy<T>(items: readonly T[], keyOf: (item: T) => string): Map<string, T[]> {
-  const groups = new Map<string, T[]>();
-  for (const item of items) groups.set(keyOf(item), [...(groups.get(keyOf(item)) ?? []), item]);
-  return groups;
 }
