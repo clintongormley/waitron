@@ -106,6 +106,8 @@ Obri **Servidors** a l’adreça pròpia del servidor. Al menú de la fila **Est
 tria **Restablix este servidor**. Et cal el permís **Gestiona els servidors**.
 Si encara tens un servidor de reserva, [retira’l](servers.md#remove-a-spare).
 
+Si el servidor independent no arranca i la pàgina de recuperació oferix **Restablix este servidor**, pots triar esta opció sense iniciar sessió.
+
 Si vols reutilitzar la configuració d’un servidor de preparació,
 [exporta-la](backups.md#configuration-export) abans i desa el fitxer on pugues accedir-hi després.
 El restabliment esborra les dades del local, les còpies locals i la connexió amb Waitron Cloud.

@@ -1,7 +1,7 @@
 import "./recovery-reset.js";
 import { expect, it, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
-import { RESET_BOX } from "@waitron/shared";
+import { RECOVERY_RESET, RESET_BOX } from "@waitron/shared";
 
 it("stops on Enter and only submits the Spanish confirmation as reset", async () => {
   const host = document.createElement("setup-recovery-reset");
@@ -31,6 +31,7 @@ it("stops on Enter and only submits the Spanish confirmation as reset", async ()
     );
     await expect.element(field).toHaveValue(RESET_BOX.es["servers.self_reset_word"]);
     await expect.element(reset).toBeEnabled();
+    await expect.element(page.getByText(RECOVERY_RESET.es.full), { timeout: 1500 }).toBeVisible();
   } finally {
     host.remove();
     vi.unstubAllGlobals();

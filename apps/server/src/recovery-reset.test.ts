@@ -1,3 +1,4 @@
+import * as space from "./free-bytes.js";
 import * as reset from "./replaced-reset.js";
 import { readFile, mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
@@ -20,17 +21,24 @@ async function fixture(...args: Parameters<typeof failedBox>) {
     onRetry: vi.fn(),
     failedStart: { roots, baseEnv, onFinished: restart },
   });
-  const refused = async (expected: number, word?: string, secure?: boolean, origin?: string) => {
+  const refused = async (
+    expected: number,
+    word?: string | URLSearchParams,
+    secure?: boolean,
+    origin?: string,
+  ) => {
     const response = await confirmReset(app, word, secure, origin);
     expect(response.status).toBe(expected);
     expect(await reset.readReplacedResetMarker(roots.stateDir)).toBeNull();
     expect(restart).not.toHaveBeenCalled();
+    return response;
   };
   return { ...roots, baseEnv, refused, app };
 }
 it("requires the exact confirmation on this box over HTTPS", async () => {
   const f = await fixture();
   await f.refused(400, "reset ");
+  await f.refused(400, new URLSearchParams("confirmation=reset&confirmation=stop"));
   await f.refused(403, "reset", false);
   await f.refused(403, "reset", true, "https://other.test");
 });
@@ -63,6 +71,18 @@ it("checks for a join after the page opened", async () => {
   await writeFile(join(f.stateDir, "tls/joined.json"), "{}");
   await f.refused(409);
 });
+it("refuses a superseded primary", async () => {
+  await (await fixture("preproduction", "restricted")).refused(409);
+});
+it("checks current disk space even after an unrelated startup failure", async () => {
+  const f = await fixture();
+  const probe = vi.spyOn(space, "freeBytes").mockResolvedValue(0);
+  try {
+    expect(await (await f.refused(409)).json()).toEqual({ reason: "full" });
+  } finally {
+    probe.mockRestore();
+  }
+});
 it("respects the venue lock", async () => {
   const f = await fixture();
   const hold = await holdVenueElsewhere(f.venueDir);
@@ -75,6 +95,7 @@ it("respects the venue lock", async () => {
 it.each([
   "environment-recovery-move.json",
   "reset-request.json",
+  "pending-adoption.json",
   "replaced.json",
   "flows/restore/record.json",
 ])("leaves %s alone", async (name) => {
