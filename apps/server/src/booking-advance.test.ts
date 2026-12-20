@@ -6,11 +6,6 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { BOOKINGS_PERMISSIONS, BOOKINGS_ROUTES, bookingAdvances } from "@waitron/bookings";
 import { departments, invoiceDeliveries, saleLines, sales, taxpayer, tenders } from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
-import {
-  decodeRegistroRow,
-  fromRegistroRow,
-  type RegistroRow,
-} from "@waitron/fiscal-verifactu/src/registro-row.js";
 import { filedInvoiceOf } from "@waitron/fiscal-verifactu/test/invoice-records.js";
 import { registerModulePermissions, startManagementSession } from "@waitron/identity";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
@@ -33,6 +28,7 @@ import {
   makeFullInvoice,
   setReceiptContact,
 } from "./testing/full-invoice-give-back.js";
+import { filedDescriptions } from "./testing/department-description.js";
 import { clockAtIso } from "./testing/later-sale-date-fixture.js";
 import { createTable } from "./testing/live-table.js";
 import { testTradingAdmission } from "./testing/trading-admission.js";
@@ -250,16 +246,12 @@ describe("a booking payment (E1)", () => {
         })
         .from(saleLines)
         .where(eq(saleLines.saleId, saleId));
-      const [row] = venue.db.all<RegistroRow>(
-        sql`select * from verifactu_records where sale_id = ${saleId}`,
-      );
-      const filed = fromRegistroRow(decodeRegistroRow(row!));
       const invoice = { ...filedInvoiceOf(venue.db, saleId), number: null };
       return {
         sale,
         lines,
         invoice,
-        description: "DescripcionOperacion" in filed ? filed.DescripcionOperacion : null,
+        descriptions: filedDescriptions(venue, saleId),
       };
     };
 
@@ -267,7 +259,8 @@ describe("a booking payment (E1)", () => {
     const advance = await filedFor("advance");
 
     expect(deposit.lines).toHaveLength(1);
-    expect(typeof deposit.description).toBe("string");
+    expect(deposit.descriptions).toHaveLength(1);
+    expect(typeof deposit.descriptions[0]).toBe("string");
     expect(advance).toEqual(deposit);
   });
 
