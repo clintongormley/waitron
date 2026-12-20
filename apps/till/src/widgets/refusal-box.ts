@@ -259,6 +259,14 @@ export class RefusalBox implements ReactiveController {
       style.setProperty("--till-foot-left", `${left}px`);
       style.setProperty("--till-foot-width", `${foot.clientWidth}px`);
     }
+    if (foot?.matches(".new-order") && foot.offsetHeight > 0) {
+      style.setProperty(
+        "--till-counter-foot-top",
+        `${innerHeight - foot.getBoundingClientRect().top}px`,
+      );
+    } else {
+      style.removeProperty("--till-counter-foot-top");
+    }
     if (stack === null) {
       style.removeProperty("--till-refusal-top");
       this.#revealed = "";
