@@ -52,6 +52,11 @@ export interface DayPicker {
   openDay(): void;
 }
 
+interface DialogOptions {
+  handleRetries?: boolean;
+  retryRead?: () => Promise<void>;
+}
+
 /** A manager's editor for one person's day: its open state, its save, and focus back to its opener. */
 export class ManagerDayEditor implements ReactiveController {
   readonly commands: AttendanceCommands;
@@ -206,7 +211,10 @@ export class ManagerDayEditor implements ReactiveController {
   }
 
   /** `handleRetries` is for a page whose host does not already listen for the retry events. */
-  dialog(backLabel: string, { handleRetries = false } = {}) {
+  dialog(
+    backLabel: string,
+    { handleRetries = false, retryRead = () => this.retryRead() }: DialogOptions = {},
+  ) {
     const commands = this.commands;
     const stale = this.stale;
     const receiptError = commands.receiptReadError;
@@ -220,7 +228,7 @@ export class ManagerDayEditor implements ReactiveController {
       .busy=${commands.busy}
       .blocked=${commands.pending || stale}
       .recovery=${commands.recovery}
-      .retryRead=${() => this.retryRead()}
+      .retryRead=${retryRead}
       .receiptReadError=${receiptError ? dashboardReadError(receiptError.error, t("attendance.receipt_load_failed")) : undefined}
       .reasonRefusal=${commands.reasonRefusal}
       .error=${commands.actionError || (stale ? t("attendance.stale") : "")}

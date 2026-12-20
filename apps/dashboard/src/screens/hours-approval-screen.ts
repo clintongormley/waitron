@@ -66,10 +66,7 @@ export class HoursApprovalScreen extends LitElement {
     new ChangeObserver(this, subscribeLocalDay);
     new LocaleChangeController(this);
     onApprovalEvents(this, {
-      retryRead: () => {
-        this.#listRefusals.clear();
-        void this.#editor.retryRead();
-      },
+      retryRead: () => void this.#retryEditor(),
       retryCommand: () => this.#commands.retryCommand(),
       settle: (item, action) => void this.#settle(item, action),
       edit: ({ personId, date, item }) =>
@@ -231,9 +228,13 @@ export class HoursApprovalScreen extends LitElement {
       if (first) void this.#restoreDay();
     });
   }
+  #retryEditor(): Promise<void> {
+    this.#listRefusals.clear();
+    return this.#editor.retryRead();
+  }
   async #retryFailed() {
     const edit = this.failedEdit;
-    if (this.#commands.pending) return this.#editor.retryRead();
+    if (this.#commands.pending) return this.#retryEditor();
     await this.#commands.hold(async () => {
       await Promise.allSettled([
         this.#queries.failing("lookups") && this.#watchLookups(),
@@ -508,7 +509,8 @@ export class HoursApprovalScreen extends LitElement {
         ${this.#listRefusals.render(this.addressRefusal || commands.actionError, t("action.close"), "row-refusal")}
       </workforce-hours-approval-queue>
     </div>`;
-    return html`${screen} ${editor.dialog(t("attendance.queue_heading"))}`;
+    return html`${screen}
+    ${editor.dialog(t("attendance.queue_heading"), { retryRead: () => this.#retryEditor() })}`;
   }
 }
 declare global {

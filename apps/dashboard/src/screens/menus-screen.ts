@@ -1071,6 +1071,10 @@ export class MenusScreen extends LitElement {
   }
 
   #followStatus(again = false): void {
+    void this.#readStatuses(again);
+  }
+
+  #readStatuses(again: boolean): Promise<unknown> {
     const menuId = this.menuId;
     if (menuId !== null) {
       this.#statusFor = menuId;
@@ -1078,21 +1082,20 @@ export class MenusScreen extends LitElement {
         this.#statusQueries.release("getMenuStatuses");
         this.#includedStatusesFor = null;
       }
-      if (again && (this.view === "preview" || this.view === "home"))
-        void this.#watchPreview(menuId);
-      else void this.#watchMenu(again);
-      return;
+      return again && (this.view === "preview" || this.view === "home")
+        ? this.#watchPreview(menuId)
+        : this.#watchMenu(again);
     }
-    if (!again && this.#statusFor === null) return;
+    if (!again && this.#statusFor === null) return Promise.resolve();
     this.#statusFor = null;
     this.statuses = null;
     this.statusesError = false;
     this.statusesResetRequired = false;
-    this.#watchListStatuses();
+    return this.#watchListStatuses();
   }
 
-  #watchListStatuses(): void {
-    void this.#statusQueries
+  #watchListStatuses(): Promise<unknown> {
+    return this.#statusQueries
       .watch("getMenuStatuses", [], (value) => {
         this.statuses = value;
         this.statusesError = false;
@@ -2049,7 +2052,7 @@ export class MenusScreen extends LitElement {
               t("menus.statuses_error"),
               codeMessage(this.statusesErrorCode),
             ),
-            retry: () => this.#followStatus(true),
+            retry: () => this.#readStatuses(true),
             unreachable: this.statusesUnreachable,
           }
         : undefined;
@@ -2701,6 +2704,7 @@ export class MenusScreen extends LitElement {
         event.stopPropagation();
         void this.#publish(event.detail.hash);
       }}
+      .retryRead=${() => this.#watchPreview(this.menuId!)}
       @wt-preview-retry=${(event: Event) => {
         event.stopPropagation();
         void this.#watchPreview(this.menuId!);
@@ -2944,7 +2948,7 @@ export class MenusScreen extends LitElement {
       }}
       @wt-menu-patched=${(event: Event) => {
         event.stopPropagation();
-        if (this.menuId === null) this.#watchListStatuses();
+        if (this.menuId === null) void this.#watchListStatuses();
       }}
     ></dashboard-menu-patch-dialog>`;
   }

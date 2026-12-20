@@ -1,4 +1,5 @@
 import { firstReadNotice, firstReadNoticeStyles } from "@waitron/ui/src/first-read-notice.js";
+import { holdRetryFocus } from "@waitron/ui/src/first-read-notice.js";
 import { readStateCopy } from "@waitron/ui/src/i18n/read-state-strings.js";
 import { LitElement, html, nothing, type PropertyValues } from "lit";
 import { live } from "lit/directives/live.js";
@@ -596,12 +597,12 @@ export class AttendanceCorrectionDialog extends LitElement {
   #retry(event: Event | null, command: boolean): void {
     event?.stopPropagation();
     if (!this.isConnected || !this.open || this.busy) return;
-    this.dispatchEvent(
-      new CustomEvent(command ? "retry-attendance-command" : "retry-attendance", {
-        bubbles: true,
-        composed: true,
-      }),
-    );
+    if (!command && event && this.retryRead) {
+      const settled = holdRetryFocus(event.currentTarget as Element) ?? (() => undefined);
+      return void this.retryRead().then(settled, settled);
+    }
+    const type = command ? "retry-attendance-command" : "retry-attendance";
+    this.dispatchEvent(new CustomEvent(type, { bubbles: true, composed: true }));
   }
   #cancel(event: Event): void {
     event.stopPropagation();

@@ -708,6 +708,30 @@ it("draws an uncertain answer and an unanswered one, each with its own retry", a
   expect(root.querySelector("[role=status]")?.textContent).toBe("No response was recorded.");
 });
 
+it("a keyboard Retry read given retryRead sends no event and hands focus to the screen's heading once it reads", async () => {
+  const el = (await mountHost(
+    "<workforce-hours-approval-queue></workforce-hours-approval-queue><h1>To approve</h1>",
+  )) as HoursApprovalQueue;
+  Object.assign(el, {
+    personId: "p1",
+    queue: { items: [requested], finishedDays: [] },
+    lookups: lookups(),
+    recovery: "uncertain",
+  });
+  await el.updateComplete;
+  const read = vi.fn();
+  el.addEventListener("retry-attendance", read);
+  el.retryRead = async () => {
+    await Promise.resolve();
+    el.recovery = null;
+  };
+  el.shadowRoot!.querySelector<HTMLElement>("[data-retry-read]")!.focus();
+  await userEvent.keyboard("{Enter}");
+  const heading = document.querySelector("h1")!;
+  await vi.waitFor(() => expect(document.activeElement).toBe(heading));
+  expect(read).not.toHaveBeenCalled();
+});
+
 it("keeps a pressed action inside the queue and ignores it while busy, reading or awaiting an answer", async () => {
   const { el, root } = await mount({
     items: [requested],
