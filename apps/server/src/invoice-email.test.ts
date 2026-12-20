@@ -1,3 +1,4 @@
+import { regionalNotice } from "./i18n/report-mail-expected-words.js";
 import { seedVenueSettings } from "@waitron/db/testing/seed.js";
 import { saveSmtpForTest } from "./testing/saved-smtp.js";
 import { createServer, type Socket, type AddressInfo } from "node:net";
@@ -186,19 +187,6 @@ function textPart(message: string) {
     .replace(/(?:=[\dA-F]{2})+/g, (run) =>
       Buffer.from(run.replaceAll("=", ""), "hex").toString("utf8"),
     );
-}
-
-function regionalNotice(valencian: boolean, record: boolean, contacts: string) {
-  const sent = valencian ? "enviara" : "enviés";
-  const invoice = valencian ? "esta" : "aquesta";
-  const filing = record
-    ? ", inclòs l’enviament a l’Agència Tributària d’un registre de la factura amb el vostre nom i NIF"
-    : "";
-  return [
-    `Protecció de dades. Charcutería La Buena SL tracta el vostre nom, el vostre NIF i la vostra adreça per emetre ${invoice} factura i complir les obligacions fiscals${filing}.`,
-    `Si els suggeriments d’adreces estaven activats, és possible que Waitron Cloud ${sent} a Google Maps l’adreça que va escriure el personal i el suggeriment que va triar, si en va triar cap.`,
-    "Drets i més informació: " + contacts,
-  ].join("\n");
 }
 
 it("keeps the same rendered PDF and explicit privacy facts in the invoice relay template", async () => {

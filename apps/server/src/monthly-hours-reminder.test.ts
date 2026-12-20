@@ -1,3 +1,4 @@
+import { monthlyReminderCases } from "./i18n/report-mail-expected-words.js";
 import { expect, it } from "vitest";
 import { CORE_MIGRATIONS, dayCutoverChanges, outgoingMail, withTransaction } from "@waitron/db";
 import { seedNode, seedVenue } from "@waitron/db/testing/seed.js";
@@ -89,10 +90,7 @@ it.each(["send", "resolved", "moved"])(
         const retry = await owner.compose(claim.prepared, { ...mail, notAfter: deadline });
         expect(retry.staffNotice?.expiresAt).toBe(expiry);
       }
-      for (const [regionalLocale, count, issue, action] of [
-        ["ca-ES", 1, "1 incidència pendent", "Obre"],
-        ["ca-ES-valencia", 2, "2 incidències pendents", "Obri"],
-      ] as const) {
+      for (const [regionalLocale, count, issue, action] of monthlyReminderCases) {
         await suite.db
           .update(persons)
           .set({ locale: regionalLocale })

@@ -1,3 +1,4 @@
+import { expectedDailyReport } from "./i18n/report-mail-expected-words.js";
 import { paidMailReaders } from "./paid-mail-retry.js";
 import { Hono } from "hono";
 import { MANAGEMENT_COOKIE } from "@waitron/server-kit";
@@ -106,18 +107,7 @@ it.each(["ca-ES", "ca-ES-valencia"] as const)(
       {
         to: "alex@example.test",
         subject: "Vendes i cobraments · 2026-10-12",
-        text: [
-          "Sala",
-          "Vendes i cobraments · 2026-10-12",
-          "",
-          "Pagaments rebuts  0,00\u00a0€",
-          "Pagaments ajornats  0,00\u00a0€",
-          "Propines  0,00\u00a0€",
-          "Comptes tancats  0 · 0,00\u00a0€",
-          "Total amb IVA  1,50\u00a0€",
-          "",
-          "Descarrega l’informe complet de Vendes i cobraments: https://box.test/sales/daily-report/2026-10-12",
-        ].join("\n"),
+        text: expectedDailyReport,
       },
     ]);
   },
