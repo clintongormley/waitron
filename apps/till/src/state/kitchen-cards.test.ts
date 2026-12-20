@@ -391,9 +391,9 @@ describe("a card's places", () => {
   it("names a bill at several tables by their short names in number order, joined with +", () => {
     expect(
       queueOrderPlaces(one({ party, label: null, tableShortNames: ["T10", "T4", "T5"] })),
-    ).toEqual(["T4+T5+T10"]);
+    ).toEqual(["T4 + T5 + T10"]);
     expect(queueOrderPlaces(one({ party, label: null, tableShortNames: ["B2", "T4"] }))).toEqual([
-      "B2+T4",
+      "B2 + T4",
     ]);
   });
 

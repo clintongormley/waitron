@@ -1346,14 +1346,14 @@ describe("a failed HOLD ticket (service plan Task 6)", () => {
     const reprint = (await jobsAt(v.kitchenPrinterId)).at(-1)!;
     // Both tables now seat the merged bill and the header names them together (spec decision 9);
     // their order is not this test's subject.
-    const table = expect.stringMatching(/^Table (4, 5|5, 4)$/);
+    const table = expect.stringMatching(/^Table (4, Table 5|5, Table 4)$/);
     expect(reprint.lines).toEqual([
       REPRINTED,
       "Kitchen",
       table,
       expect.any(String),
       TIME,
-      expect.stringMatching(/^GROUP 1 · Table (4, 5|5, 4)$/),
+      expect.stringMatching(/^GROUP 1 · Table (4, Table 5|5, Table 4)$/),
       `1 × ${DISHES.fish.kitchen}`,
       REPRINTED,
       "*** HOLD ***",

@@ -478,7 +478,7 @@ describe("the table a slip names (spec decision 9)", () => {
     await orderForParty(v, partyId, ["Burger"], tabId);
 
     expect(await inTx(v, async (tx) => (await readOrderHeader(tx, tabId)).tableLabel)).toBe(
-      "Table 5, 4",
+      "Table 5, Table 4",
     );
   });
 
@@ -493,7 +493,7 @@ describe("the table a slip names (spec decision 9)", () => {
 
     expect((await billRow(v, checkId)).label).toBe("Table 4");
     expect(await inTx(v, async (tx) => (await readOrderHeader(tx, checkId)).tableLabel)).toBe(
-      "Table 4, 5",
+      "Table 4, Table 5",
     );
   });
 
@@ -508,7 +508,7 @@ describe("the table a slip names (spec decision 9)", () => {
 
     const checkId = await split(v, partyId, tabId, [2]);
 
-    expect((await billRow(v, checkId)).label).toBe("Table 4, 5");
+    expect((await billRow(v, checkId)).label).toBe("Table 4, Table 5");
   });
 
   it("leaves out a bill's old table once its party holds no table", async () => {

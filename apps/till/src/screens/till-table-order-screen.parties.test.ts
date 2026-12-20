@@ -182,7 +182,7 @@ describe("till-table-order-screen: the party's bills", () => {
 
   it("names an unnamed party's bills by number, and never after a bill's own label", async () => {
     const el = await mountScreen({
-      party: { ...party, name: null, displayName: "Table 4, 5" },
+      party: { ...party, name: null, displayName: "Table 4, Table 5" },
       bills: [paidTab, { ...check, label: "Table 4" }],
     });
 

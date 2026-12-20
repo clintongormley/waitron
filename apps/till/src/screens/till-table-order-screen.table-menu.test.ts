@@ -997,10 +997,7 @@ describe("Table and bill actions", () => {
     }
   });
 
-  it("opens table actions under the saved name of a joined table group", async () => {
-    const el = await mountScreen({
-      party: { ...twoTables, name: "Terrace long", displayName: "Terrace long" },
-    });
+  async function joinForToday(el: TillTableOrderScreen, joinName: string | null) {
     el.tables = el.tables.map((row, index) => ({
       ...row,
       today: {
@@ -1009,12 +1006,31 @@ describe("Table and bill actions", () => {
         fixed: false,
         takenOff: false,
         joinId: "joined",
-        joinName: "Terrace long",
+        joinName,
         joinSeats: null,
         zoneRevision: 1,
       },
     }));
     await el.updateComplete;
+  }
+
+  it("uses the map separator for long and short joined Order titles", async () => {
+    const el = await mountScreen();
+    await joinForToday(el, null);
+    const bar = el.shadowRoot!.querySelector("[data-order-top-bar]")!;
+    expect(bar.querySelector("[data-bill-switcher]")!.getAttribute("label")).toBe(
+      "t4 + t5 · Clint",
+    );
+    el.bills = [bills[1]!];
+    await el.updateComplete;
+    expect(textOf(bar.querySelector('[slot="title"]')!)).toBe("4 + 5");
+  });
+
+  it("opens table actions under the saved name of a joined table group", async () => {
+    const el = await mountScreen({
+      party: { ...twoTables, name: "Terrace long", displayName: "Terrace long" },
+    });
+    await joinForToday(el, "Terrace long");
     const sheet = await openTableActions(el);
     expect(sheet.querySelector("[data-open-table-menu] wt-menu-row")!.getAttribute("label")).toBe(
       "Terrace long",

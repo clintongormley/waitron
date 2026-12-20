@@ -339,7 +339,7 @@ describe("computeOverdueOrders", () => {
 
     const rows = await run();
 
-    expect(rows).toEqual([expect.objectContaining({ orderId, tableLabel: "Table 5, 4" })]);
+    expect(rows).toEqual([expect.objectContaining({ orderId, tableLabel: "Table 5, Table 4" })]);
   });
 
   it("drops the former place when the party holds no table", async () => {
@@ -408,7 +408,7 @@ describe("computeOverdueOrders", () => {
 
     const rows = await run();
 
-    expect(rows).toEqual([expect.objectContaining({ orderId, tableLabel: "Table 7, 8" })]);
+    expect(rows).toEqual([expect.objectContaining({ orderId, tableLabel: "Table 7, Table 8" })]);
   });
 
   it("a bare walk-up (no table) carries a null tableLabel", async () => {

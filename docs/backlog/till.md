@@ -288,7 +288,7 @@ Open:
 - **Task 4 (#832, every paper names all of a party's tables).** Not yet looked at on the pass
   card (`apps/till/src/widgets/pass-board.ts`): whether a wrapping label wraps its "2 min" too. **DECIDED (owner, 2026-09-29): leave it** — after payment, the station queue
   card, later kitchen notices and the till's list of a party's bills keep showing the frozen
-  receipt label with the party's name ("Ana · Mesa 4, 5"). Not yet checked: the payment API's
+  receipt label with the party's name ("Ana · Mesa 4, Mesa 5"). Not yet checked: the payment API's
   `/management-api/payments/bill-payments` and
   `/management-api/payments/bill-refunds` queries (`apps/server/src/payments-resolution-routes.ts`
   and `apps/server/src/payments-refunds-routes.ts`), which read the same column.

@@ -6,6 +6,12 @@ Google Doc "Waitron adviser meeting, 19 November 2026" holds the two parts below
 English beside Spanish; this header and everything after Part 2 are not in it. Questions 12 to 18
 were added to both parts after the meeting (see [Added after the meeting](#added-after-the-meeting)).
 
+> **20 December 2026 · Bill advances.** The examples below reflect the wording at the time.
+> The [owner’s later decision](../backlog/fiscal.md#a447-a-part-payment-whose-payer-wants-a-receipt-is-an-advance)
+> changes the invoice line to “Payment on account” in English and «Pago a cuenta» in Spanish.
+> Where required, the filing description is «Pago a cuenta». The advance receipt header omits
+> the table and order number. The questions below retain the original examples.
+
 **Decisions taken while rewriting (owner, 18 November).**
 
 - A bill still open when the venue's trading day ends is issued then (question 1). Nothing does

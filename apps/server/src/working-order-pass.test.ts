@@ -205,8 +205,8 @@ describe("the pass board (cross-station expo/pass read)", () => {
     const orders = boardCards(board).flatMap((card) => card.orders);
 
     expect(Object.fromEntries(orders.map((order) => [order.orderId, order.tableLabel]))).toEqual({
-      [tabId]: "Table 4, 5",
-      [checkId]: "Table 4, 5",
+      [tabId]: "Table 4, Table 5",
+      [checkId]: "Table 4, Table 5",
     });
   });
 

@@ -163,8 +163,6 @@ export const RECEIPT_LABEL_KEYS = [
   "refundTip",
   "refundTotal",
   "paymentOnAccount",
-  "paymentOnAccountAtTable",
-  "paymentOnAccountForOrder",
   "paymentOnAccountForBooking",
   "advanceTakenOff",
   "advanceOwnFigures",

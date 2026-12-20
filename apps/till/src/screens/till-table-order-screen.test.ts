@@ -4161,7 +4161,7 @@ describe("till-table-order-screen", () => {
       expect(subtitle(two.el)).toBe("4 and 5");
 
       const floor = partyTables(true);
-      const party = { ...floor.party, name: null, displayName: "Table 4, 5" };
+      const party = { ...floor.party, name: null, displayName: "Table 4, Table 5" };
       const tables = floor.tables.map((table) =>
         table.party?.id === party.id ? { ...table, party } : table,
       );
@@ -4824,7 +4824,7 @@ describe("till-table-order-screen", () => {
         HTMLElement & { value: string; tables: string; refusal: string }
       >("till-party-name-dialog")!;
       expect(dialog.value).toBe("Ana");
-      expect(dialog.tables).toBe("Table 4, 5");
+      expect(dialog.tables).toBe("Table 4, Table 5");
       expect(dialog.refusal).toBe("");
 
       dialog.dispatchEvent(
@@ -5105,7 +5105,7 @@ describe("till-table-order-screen", () => {
       >("till-party-guests-dialog")!;
       expect(dialog.value).toBe("3");
       expect(dialog.savedValue).toBe("3");
-      expect(dialog.tables).toBe("Table 4, 5");
+      expect(dialog.tables).toBe("Table 4, Table 5");
       expect(dialog.refusal).toBe("");
 
       dialog.dispatchEvent(

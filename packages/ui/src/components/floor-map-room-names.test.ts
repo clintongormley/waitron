@@ -92,13 +92,13 @@ describe("the room's one name form, chosen from its tables at their busiest", ()
     const joined = (width: number): CaptionedGroup => ({
       members: [first!, second!],
       box: { x: 0, y: 0, width, height: 3 },
-      label: "Terrace 4+5",
+      label: "Terrace 4+Terrace 5",
       shortLabel: "T4+T5",
       drawsStatus: true,
     });
-    // Inside the ring and the fill's inset the 110px name has the width less 2 × 9.
-    expect(namesIn([joined(12.8), neighbour])).toEqual(["Terrace 4+5", "Bar 2"]);
-    expect(namesIn([joined(12.7), neighbour])).toEqual(["T4+T5", "B2"]);
+    // Inside the ring and the fill's inset the 190px name has the width less 2 × 9.
+    expect(namesIn([joined(20.8), neighbour])).toEqual(["Terrace 4+Terrace 5", "Bar 2"]);
+    expect(namesIn([joined(20.7), neighbour])).toEqual(["T4+T5", "B2"]);
   });
 
   it("fits a ringed pair of round tables pushed together by their joined box, not as a circle", () => {

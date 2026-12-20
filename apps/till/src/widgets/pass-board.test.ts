@@ -1300,7 +1300,7 @@ describe("A797 pass card heading", () => {
     });
     const el = await mountBoard({ board: passBoard({ inProgress: [card] }) });
 
-    expect(cardOf(el, card.key).querySelector(".label")!.textContent).toBe("T4+T5");
+    expect(cardOf(el, card.key).querySelector(".label")!.textContent).toBe("T4 + T5");
   });
 });
 

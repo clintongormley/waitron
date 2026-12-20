@@ -11,7 +11,7 @@ beforeEach(() => setLocale("en"));
 
 async function mount(props: Partial<TillPartyGuestsDialog>): Promise<TillPartyGuestsDialog> {
   const { el } = await mountWidget<TillPartyGuestsDialog>("till-party-guests-dialog", {
-    tables: "Table 4, 5",
+    tables: "Table 4, Table 5",
     ...props,
   });
   return el;

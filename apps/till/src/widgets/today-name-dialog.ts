@@ -9,7 +9,6 @@ import {
   submitOnEnter,
   draftScopeFor,
   saveActionState,
-  MAP_SEPARATOR,
 } from "@waitron/ui";
 import type { WtDialog, DraftScope, LeaveCoordinator, LeaveReason } from "@waitron/ui";
 import "@waitron/ui/src/components/wt-form-actions.js";
@@ -17,6 +16,7 @@ import "@waitron/ui/src/components/wt-input.js";
 import { PARTY_NAME_MAX } from "@waitron/shared";
 import { t } from "../i18n/t.js";
 import { codeMessage } from "../i18n/codes.js";
+import { FLOOR_JOIN_SEPARATOR } from "../state/floor-today.js";
 import { PlaceholderFit } from "./fit-placeholder.js";
 
 export interface TodayNameDetail {
@@ -57,7 +57,7 @@ export class TillTodayNameDialog extends LitElement {
   @property({ attribute: false }) refusal: TodayNameRefusal | null = null;
 
   @state() private attempted = false;
-  readonly #placeholder = new PlaceholderFit(this, () => this.normalName, MAP_SEPARATOR);
+  readonly #placeholder = new PlaceholderFit(this, () => this.normalName, FLOOR_JOIN_SEPARATOR);
   @state() private refusalDismissed = false;
   @state() private active = true;
   #scope?: DraftScope<string>;

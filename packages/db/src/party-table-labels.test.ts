@@ -500,7 +500,7 @@ describe("party table labels", () => {
             { id: "bill", partyId, deliveryTableId, deliveryTableLabel: null, label: "Anna" },
           ]),
         ),
-      ).toEqual(new Map([["bill", "Table 21, 22"]]));
+      ).toEqual(new Map([["bill", "Table 21, Table 22"]]));
     });
 
     it("names a party bill by its label once its party holds no table", async () => {

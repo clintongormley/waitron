@@ -251,8 +251,8 @@ it("keeps unjoined tables and different merges apart", async () => {
   expect(ids).toEqual(["a", "b", "c", "d"]);
 });
 
-it("names a merge's shared first word once", () => {
-  expect(mapLabel(["Terrace 4", "Terrace 5"])).toBe("Terrace 4+5");
+it("keeps each table name in full in a merge", () => {
+  expect(mapLabel(["Terrace 4", "Terrace 5"])).toBe("Terrace 4+Terrace 5");
   expect(mapLabel(["4", "10"])).toBe("4+10");
   expect(mapLabel(["Bar 1", "Stool 2"])).toBe("Bar 1+Stool 2");
   expect(mapLabel(["Bar 1", "Bar"])).toBe("Bar 1+Bar");
@@ -262,7 +262,7 @@ it("names a merge's shared first word once", () => {
 });
 
 it("names a merge in number order whatever order its labels come in, as the map does", async () => {
-  expect(mergeLabel(["Terrace 10", "Terrace 4"])).toBe("Terrace 4+10");
+  expect(mergeLabel(["Terrace 10", "Terrace 4"])).toBe("Terrace 4+Terrace 10");
   expect(mergeLabel(["10", "9", "4"])).toBe("4+9+10");
   expect(mergeLabel(["Terrace 4"])).toBe("Terrace 4");
   expect(mergeLabel([])).toBe("");
@@ -282,7 +282,7 @@ it("a re-read's new labels and joins are what the map names", async () => {
     t("b", "Terrace 5", { x: 14, y: 4, width: 4, height: 4 }, { joinId: "m" }),
     t("c", "Terrace 6", { x: 18, y: 4, width: 4, height: 4 }),
   ]);
-  expect(within(el, "name", "a")!.textContent).toBe("Terrace 4+5");
+  expect(within(el, "name", "a")!.textContent).toBe("Terrace 4+Terrace 5");
   el.tables = [
     t("a", "Terrace 9", { x: 10, y: 4, width: 4, height: 4 }, { joinId: "m" }),
     t("b", "Terrace 5", { x: 14, y: 4, width: 4, height: 4 }, { joinId: "m" }),
@@ -290,8 +290,8 @@ it("a re-read's new labels and joins are what the map names", async () => {
   ];
   el.fitKey = "z2";
   await el.updateComplete;
-  expect(within(el, "name", "b")!.textContent).toBe("Terrace 5+6+9");
-  expect(button(el, "b").getAttribute("aria-label")).toBe("Terrace 5+6+9, Free");
+  expect(within(el, "name", "b")!.textContent).toBe("Terrace 5+Terrace 6+Terrace 9");
+  expect(button(el, "b").getAttribute("aria-label")).toBe("Terrace 5+Terrace 6+Terrace 9, Free");
   expect(el.shadowRoot!.querySelectorAll('[part="table"]')).toHaveLength(1);
 });
 
@@ -680,8 +680,8 @@ it("names each group of a linked party with no names by its own tables, speaking
     t("m4", "Bar 4", { x: 8 }, { linkId: "p", joinId: "j" }),
     t("b5", "Bar 5", { x: 16 }, { linkId: "p" }),
   ]);
-  expect(shownNames(el)).toEqual(["Bar 4+10", "Bar 5"]);
-  expect(button(el, "b5").getAttribute("aria-label")).toBe("Bar 5, Bar 4+5+10, Free");
+  expect(shownNames(el)).toEqual(["Bar 4+Bar 10", "Bar 5"]);
+  expect(button(el, "b5").getAttribute("aria-label")).toBe("Bar 5, Bar 4+Bar 5+Bar 10, Free");
 });
 
 it("changing only the separator updates both the joined name and the spoken party", async () => {
@@ -690,13 +690,13 @@ it("changing only the separator updates both the joined name and the spoken part
     t("m4", "Bar 4", { x: 8 }, { linkId: "p", joinId: "j" }),
     t("b5", "Bar 5", { x: 16 }, { linkId: "p" }),
   ]);
-  expect(shownNames(el)).toEqual(["Bar 4+10", "Bar 5"]);
-  expect(button(el, "b5").getAttribute("aria-label")).toBe("Bar 5, Bar 4+5+10, Free");
+  expect(shownNames(el)).toEqual(["Bar 4+Bar 10", "Bar 5"]);
+  expect(button(el, "b5").getAttribute("aria-label")).toBe("Bar 5, Bar 4+Bar 5+Bar 10, Free");
 
   el.copy = { joinSeparator: " + " };
   await el.updateComplete;
-  expect(shownNames(el)).toEqual(["Bar 4 + 10", "Bar 5"]);
-  expect(button(el, "b5").getAttribute("aria-label")).toBe("Bar 5, Bar 4 + 5 + 10, Free");
+  expect(shownNames(el)).toEqual(["Bar 4 + Bar 10", "Bar 5"]);
+  expect(button(el, "b5").getAttribute("aria-label")).toBe("Bar 5, Bar 4 + Bar 5 + Bar 10, Free");
 });
 
 it("joins a linked party's spoken name with the copy's separator", async () => {
@@ -704,7 +704,7 @@ it("joins a linked party's spoken name with the copy's separator", async () => {
     [t("b2", "Bar 2", { x: 0 }, { linkId: "p" }), t("b1", "Bar 1", { x: 8 }, { linkId: "p" })],
     { copy: { joinSeparator: " + " } },
   );
-  expect(button(el, "b2").getAttribute("aria-label")).toBe("Bar 2, Bar 1 + 2, Free");
+  expect(button(el, "b2").getAttribute("aria-label")).toBe("Bar 2, Bar 1 + Bar 2, Free");
 });
 
 it("names each group of a linked party by its own name, speaking the party's after it", async () => {
@@ -724,7 +724,7 @@ it("names a linked merge by its own tables when only one of them has a name, and
     t("b2", "Bar 2", { x: 16 }, { linkId: "p" }),
   ]);
   expect(shownNames(el)).toEqual(["Bar 5+Window", "Bar 2"]);
-  expect(button(el, "b2").getAttribute("aria-label")).toBe("Bar 2, Bar 2+5+Window, Free");
+  expect(button(el, "b2").getAttribute("aria-label")).toBe("Bar 2, Bar 2+Bar 5+Window, Free");
 });
 
 it("names a linked table by its own name for today", async () => {

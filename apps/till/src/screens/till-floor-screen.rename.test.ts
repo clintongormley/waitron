@@ -240,7 +240,7 @@ describe("till-floor-screen: Rename", () => {
     expect(shown(opened)).toEqual({
       heading: "Rename Bar and Counter 3",
       value: "",
-      inherited: "Bar+Counter 3",
+      inherited: "Bar + Counter 3",
       hint: "",
     });
 
@@ -260,7 +260,7 @@ describe("till-floor-screen: Rename", () => {
     expect(shown(await pressRename(el, "bar"))).toEqual({
       heading: "Rename Bar and Window",
       value: "",
-      inherited: "Bar+Window",
+      inherited: "Bar + Window",
       hint: "",
     });
   });
@@ -278,7 +278,7 @@ describe("till-floor-screen: Rename", () => {
     expect(shown(await pressRename(el, "c3"))).toEqual({
       heading: "Rename García birthday",
       value: "García birthday",
-      inherited: "Bar+Counter 3+Counter 5+Window",
+      inherited: "Bar + Counter 3 + Counter 5 + Window",
       hint: "",
     });
   });
@@ -684,7 +684,7 @@ describe("till-floor-screen: Rename", () => {
     expect(shown(opened)).toEqual({
       heading: "Rename Terrace",
       value: "García birthday",
-      inherited: "Bar+Corner+Counter 4+Counter 5",
+      inherited: "Bar + Corner + Counter 4 + Counter 5",
       hint: "",
     });
   });
@@ -764,7 +764,7 @@ describe("till-floor-screen: Rename", () => {
       inherited: inheritedAtSave,
       hint: "",
     });
-    expect(opened.normalName).toBe("Bar+Counter 3+Counter 4+Counter 5");
+    expect(opened.normalName).toBe("Bar + Counter 3 + Counter 4 + Counter 5");
   });
 
   it("a refusal under the field after a floor read that keeps the group shows over the new read", async () => {
@@ -786,7 +786,7 @@ describe("till-floor-screen: Rename", () => {
     expect(opened.refusal).toEqual({ code: "table.label_taken", field: "name" });
     expect(shown(opened)).toMatchObject({
       heading: "Rename Bar, Corner, Counter 4, and Counter 5",
-      inherited: "Bar+Corner+Counter 4+Counter 5",
+      inherited: "Bar + Corner + Counter 4 + Counter 5",
       hint: "",
     });
     expect(floorRefusal(el)).toBeNull();

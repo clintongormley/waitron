@@ -735,10 +735,7 @@ describe("POST /api/transactions/:saleId/full-invoice", () => {
     const [advance] = await inTx(venue, (tx) =>
       tx.select().from(billAdvances).where(eq(billAdvances.workingOrderId, billId)),
     );
-    const advanceWords = receiptLabelsFor("es-ES").paymentOnAccountAtTable.replace(
-      "{table}",
-      tableLabel,
-    );
+    const advanceWords = receiptLabelsFor("es-ES").paymentOnAccount;
     expect(filedDescriptions(venue, advance!.advanceSaleId)).toEqual([advanceWords]);
     describeDepartmentOf(venue, advance!.advanceSaleId, "Changed wording");
 

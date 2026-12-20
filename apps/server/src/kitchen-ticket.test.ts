@@ -783,12 +783,12 @@ describe("formatMovedSlip", () => {
   });
 
   it.each([
-    ["en-GB", ["From: Cumpleaños de la abuela", "      García", "To:   Table 6, 9"]],
-    ["es-ES", ["De: Cumpleaños de la abuela", "    García", "A:  Table 6, 9"]],
+    ["en-GB", ["From: Cumpleaños de la abuela", "      García", "To:   Table 6, Table 9"]],
+    ["es-ES", ["De: Cumpleaños de la abuela", "    García", "A:  Table 6, Table 9"]],
   ])("wraps a long From name under itself at 58 mm for %s", (locale, expected) => {
     const lines = printedLines(
       formatMovedSlip(
-        { ...slip, locale, fromText: "Cumpleaños de la abuela García", toText: "Table 6, 9" },
+        { ...slip, locale, fromText: "Cumpleaños de la abuela García", toText: "Table 6, Table 9" },
         KITCHEN_58,
         TEST_TIME_ZONE,
       ),
@@ -920,7 +920,7 @@ describe("movedPlaceText", () => {
 
   it("joins an order's place names as its tickets name them", () => {
     expect(movedPlaceText({ counter: false, names: ["Table 6", "Table 9"] }, "es-ES")).toBe(
-      "Table 6, 9",
+      "Table 6, Table 9",
     );
     expect(movedPlaceText({ counter: false, names: ["Ana's party"] }, "en-GB")).toBe("Ana's party");
   });
@@ -2077,9 +2077,11 @@ describe("A773 fire paper: group headings name their dishes' courses", () => {
   it("A773 fire paper: the origin tables stay beside the number", () => {
     expect(
       lines(
-        station([{ qty: 1, name: "Steak", group: 1, groupLabel: "Terrace 4, 9", course: mains }]),
+        station([
+          { qty: 1, name: "Steak", group: 1, groupLabel: "Terrace 4, Terrace 9", course: mains },
+        ]),
       )[4],
-    ).toBe("GROUP 1 · Terrace 4, 9 · MAINS");
+    ).toBe("GROUP 1 · Terrace 4, Terrace 9 · MAINS");
   });
 
   it("A773 fire paper: a ticket spanning groups heads each with its own courses", () => {

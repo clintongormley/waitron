@@ -249,7 +249,11 @@ export class FloorTableDialogs {
     const details = this.options.details();
     if (details === null) return nothing;
     const table = host.tables.find((candidate) => candidate.id === details.tableId)!;
-    const heading = detailsHeading(table, this.mergeName(table));
+    const members = this.#mergeOf(table);
+    const heading = detailsHeading(
+      table,
+      members === null ? null : (table.today?.joinName ?? normalGroupName(members)),
+    );
     const close = () => {
       if (this.options.details() !== details) return;
       this.options.setDetails(null);

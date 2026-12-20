@@ -29,6 +29,7 @@ import {
   provisionBookingVenue,
   type GroupDinner,
 } from "./testing/booked-party.js";
+import { readTransactionReceipt } from "./transaction-receipt.js";
 import "./errors.js";
 
 // Worked examples E2, E3 and E5: Acme SL's €1,000.00 booking payment for 40 guests, taken off the
@@ -117,10 +118,14 @@ describe("Take off a booking's payment", () => {
   it("E2: the bill owes the rest, and a €400 card payment issues it taking off F/3", async () => {
     const { billId, advanceSaleId } = await bookedParty("Set dinner");
 
+    const receipt = () =>
+      inTx(venue, (tx) => readTransactionReceipt(venue.backend, tx, venue.cfg, advanceSaleId));
+    expect(await receipt()).toMatchObject({ orderLabel: null, orderNumber: 0 });
     const taken = await takeOff(billId, advanceSaleId);
 
     expect(taken.status, JSON.stringify(taken.json)).toBe(200);
     expect(taken.json).toMatchObject({ status: "open", total: "1400.00", outstanding: "400.00" });
+    expect(await receipt()).toMatchObject({ orderLabel: null, orderNumber: 0 });
     const paid = await pay(billId, "card", "400.00");
     expect(paid.status, JSON.stringify(paid.json)).toBe(200);
     const rest = await restOf(billId);
