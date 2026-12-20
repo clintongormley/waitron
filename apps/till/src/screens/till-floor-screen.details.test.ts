@@ -587,7 +587,7 @@ describe("till-floor-screen's details sheet", () => {
     expect(sheet.heading).toBe("Terrace 4 + Terrace 10");
   });
 
-  it("the open sheet omits Time to fire when the floor redraws at the due time", async () => {
+  it("the open sheet shows Time to fire once in the warning strip when due", async () => {
     vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "Date"] });
     vi.setSystemTime(Date.parse("2026-10-10T11:59:59Z"));
     const el = await mount([
@@ -597,13 +597,14 @@ describe("till-floor-screen's details sheet", () => {
       }),
     ]);
     const sheet = await askDetails(el, "t4");
-    expect(sheet.shadowRoot!.querySelector("[data-fire-due]")).toBeNull();
+    expect(sheet.shadowRoot!.textContent).not.toContain("Time to fire");
 
     vi.advanceTimersByTime(1000);
     await el.updateComplete;
     await sheet.updateComplete;
     vi.useRealTimers();
-    expect(sheetText(sheet, "[data-fire-due]")).toBeUndefined();
+    expect(sheetText(sheet, "[data-table-warning-band]")).toBe("Time to fire");
+    expect(sheet.shadowRoot!.textContent!.match(/Time to fire/g)).toHaveLength(1);
   });
 
   it("shows a nonzero open balance on its card and omits a zero open balance", async () => {
@@ -627,15 +628,16 @@ describe("till-floor-screen's details sheet", () => {
     );
   });
 
-  it("a re-read keeps ready counts off the open sheet", async () => {
+  it("a re-read shows the ready count once in the warning strip", async () => {
     const el = await mount([table("t4", { ...seated, party: party() })]);
     const sheet = await askDetails(el, "t4");
-    expect(sheetText(sheet, "[data-kitchen]")).toBeUndefined();
+    expect(sheet.shadowRoot!.textContent).not.toContain("2 ready");
 
     el.tables = [table("t4", { ...seated, party: party(), pendingToServe: 2, readyToServe: 2 })];
     await el.updateComplete;
     await sheet.updateComplete;
-    expect(sheetText(sheet, "[data-kitchen]")).toBeUndefined();
+    expect(sheetText(sheet, "[data-table-warning-band]")).toBe("2 ready");
+    expect(sheet.shadowRoot!.textContent!.match(/2 ready/g)).toHaveLength(1);
   });
 
   it("opens the order at once from the sheet, which then slides away", async () => {

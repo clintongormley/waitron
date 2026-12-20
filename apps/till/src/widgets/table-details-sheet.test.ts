@@ -453,7 +453,7 @@ describe("till-table-details-sheet", () => {
         signals: [{ kind: "bill_requested", requestedAt: "2026-10-10T12:00:00Z" }],
       }),
     });
-    expect(find(el, "[data-chip], [data-reserved], [data-delivery]")).toBeNull();
+    expect(el.shadowRoot!.textContent).not.toMatch(/Bill requested|Reserved|20:30|to deliver/);
   });
 
   it("aligns the table name with Open the order and spans the sheet with each action row", async () => {
@@ -495,7 +495,7 @@ describe("till-table-details-sheet", () => {
       expect(band!.firstElementChild!.textContent!.trim()).toBe("Take the order · 5 min ago");
       expect(text(el, "[data-warning-snooze]")).toBe(en["floor.snooze_warning"]);
       expect(find(el, '[data-chip="table-warning"]')).toBeNull();
-      expect(find(el, '.chips [data-chip="long-wait"]')).toBeNull();
+      expect(find(el, '[data-chip="long-wait"]')).toBeNull();
     });
 
     it("opens with focus on the sheet so Enter does not snooze the warning", async () => {

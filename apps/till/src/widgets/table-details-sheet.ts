@@ -108,7 +108,7 @@ function tableMenuDetails(
       : html`<ul class="lines">
           ${lines}
         </ul>`
-  } `;
+  }`;
 }
 
 @customElement("till-table-details-sheet")
