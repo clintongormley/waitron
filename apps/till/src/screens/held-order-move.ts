@@ -42,7 +42,7 @@ interface MoveAllergyDialog {
 interface HeldOrderMoveCallbacks {
   api(): TillApi;
   operatorSession(): number;
-  inOrder(): boolean;
+  inOrder(id: string): boolean;
   screen(): CounterRelocation["screen"];
   activeTabKey(): CounterRelocation["tab"];
   drill(): CounterRelocation["drill"];
@@ -335,7 +335,7 @@ export class HeldOrderMove {
   #counterRelocationCurrent(asked: CounterRelocation): boolean {
     return (
       this.#sameSession(asked) &&
-      this.callbacks.inOrder() &&
+      this.callbacks.inOrder(asked.orderId) &&
       this.callbacks.screen() === asked.screen &&
       this.callbacks.activeTabKey() === asked.tab &&
       this.callbacks.drill() === asked.drill &&

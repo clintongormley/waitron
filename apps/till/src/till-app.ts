@@ -2516,7 +2516,7 @@ export class TillApp extends LitElement {
   readonly #heldOrderMove = new HeldOrderMove(this, this.#tableAllergy, {
     api: () => this.api,
     operatorSession: () => this.#operatorSession,
-    inOrder: () => this.stage === "order",
+    inOrder: (id) => this.stage === "order" || (this.stage === "collect" && this.#store.id === id),
     screen: () => this.screen,
     activeTabKey: () => this.activeTabKey,
     drill: () => this.drill,
@@ -2525,8 +2525,9 @@ export class TillApp extends LitElement {
     tables: () => this.tables,
     replaceBasket: (proceed) => this.#replaceBasket(proceed),
     clearBasket: () => {
-      this.#stationChoices.dismiss();
-      this.#clearBasket();
+      const overview = () =>
+        this.renderRoot.querySelector("till-counter-screen")?.returnToOverview();
+      this.#onNewSale(overview, this.stage === "order");
     },
     reportError: (error) => (this.errorKey = error),
     offerConflicts: (error, asked, chooseAgain, live) =>

@@ -355,8 +355,7 @@ export class TillCounterPlacement {
     return this.syncIfDirty(id, lines, rows, label, lateSend, closedZoneId, allergy);
   }
 
-  /** Saves the basket's edits to its stored order. `lines` are `rows` as sent
-   * them, one per row; a row of several portions is saved as its members. */
+  /** Each row maps to one sent line, even when saved as separate portions. */
   async syncIfDirty(
     id: string,
     lines: SaleLine[],
@@ -371,7 +370,7 @@ export class TillCounterPlacement {
     if (!(await options.counterKitchenNote.flush())) return false;
     if (!(options.store.persisted && (options.store.dirty || allergy))) return true;
     if (options.refuseUnreadBasket(false)) return false;
-    if (options.canAddCounterRound()) return saveCounterAdditions(options);
+    if (options.canAddCounterRound()) return saveCounterAdditions(options, forMove);
     const session = options.operatorSession();
     const visit = options.store.loadGeneration;
     const movedOn = () =>
@@ -956,6 +955,7 @@ export class TillCounterPlacement {
       const approval = asked === undefined ? lateSendApprovalAsked(error, lateSend) : undefined;
       if (asked !== undefined) options.openCounterLateSend(asked, retry, "save");
       else if (approval !== undefined)
+        // Keep parking set until the managers have been read.
         await options.askLateSendApproval(approval.lateSend, approval.pinError, retry);
       else if (isCustomItemRefusal(error)) void options.customItemPinAgain(() => retry(lateSend));
       else if (

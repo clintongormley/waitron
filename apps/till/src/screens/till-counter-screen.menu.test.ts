@@ -99,7 +99,9 @@ it.each(["ca-ES", "ca-ES-valencia"])(
     menu.shadowRoot!.querySelector("button")!.focus();
     await userEvent.keyboard("{Enter}");
     await slidIn(actionSheetPart(menu.shadowRoot!));
+    menu.style.setProperty("--wt-color-danger", "rgb(1, 2, 3)");
     const discard = menu.querySelector('[data-action="discard"]')!;
+    expect(getComputedStyle(discard).color).toBe("rgb(1, 2, 3)");
     expect(getComputedStyle(discard.querySelector("wt-menu-row")!).color).toBe(
       getComputedStyle(discard).color,
     );
