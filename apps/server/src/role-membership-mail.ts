@@ -4,7 +4,7 @@ import type { MailKindOwner } from "./mail-sender.js";
 import { persons, readVenue } from "@waitron/db";
 import { eq } from "drizzle-orm";
 import type { BuiltInRoleKey } from "@waitron/identity";
-import { ROLE_MEMBERSHIP_EMAIL_WORDS } from "./i18n/role-membership-email.js";
+import { emailRoleName, ROLE_MEMBERSHIP_EMAIL_WORDS } from "./i18n/role-membership-email.js";
 
 interface RoleMembershipWords {
   locale: string;
@@ -47,7 +47,8 @@ export function roleMembershipMail(deps: {
     async compose(words, mail) {
       const timeZone = await deps.readTimeZone();
       const copy = ROLE_MEMBERSHIP_EMAIL_WORDS[words.locale === "es-ES" ? "es" : "en"];
-      const role = words.builtInKey === null ? words.roleName! : copy.roles[words.builtInKey];
+      const role =
+        words.builtInKey === null ? words.roleName! : emailRoleName(words.builtInKey, words.locale);
       const when = formatAbsoluteTime(words.at, words.locale, { timeZone });
       return {
         subject: copy[words.change].subject(role),

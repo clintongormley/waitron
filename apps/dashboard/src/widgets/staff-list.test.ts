@@ -168,11 +168,11 @@ describe("staff-list", () => {
     const table = el.shadowRoot!.querySelector("wt-data-table")!;
     await table.updateComplete;
     expect(table.shadowRoot!.querySelector('[data-row-key="p2"]')?.textContent).toContain(
-      "Personal (Integrat)",
+      "Personal (integrat)",
     );
     expect(table.columns.find(({ key }) => key === "role")?.filter?.options).toEqual(
       expect.arrayContaining([
-        { value: "staff", label: "Personal (Integrat)" },
+        { value: "staff", label: "Personal (integrat)" },
         { value: "custom-personal", label: "Personal" },
       ]),
     );

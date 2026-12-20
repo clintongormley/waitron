@@ -1,9 +1,18 @@
 import { expect, it } from "vitest";
-import { ROLE_MEMBERSHIP_EMAIL_WORDS } from "./role-membership-email.js";
+import { emailRoleName, ROLE_MEMBERSHIP_EMAIL_WORDS } from "./role-membership-email.js";
+
+function names(locale: string) {
+  return Object.fromEntries(
+    (["staff", "supervisor", "manager", "admin"] as const).map((key) => [
+      key,
+      emailRoleName(key, locale),
+    ]),
+  );
+}
 
 it("names roles and words removals in English", () => {
   const copy = ROLE_MEMBERSHIP_EMAIL_WORDS.en;
-  expect(copy.roles).toEqual({
+  expect(names("en-GB")).toEqual({
     staff: "Staff",
     supervisor: "Supervisor",
     manager: "Manager",
@@ -16,7 +25,7 @@ it("names roles and words removals in English", () => {
 });
 
 it("names built-in roles in Spanish", () => {
-  expect(ROLE_MEMBERSHIP_EMAIL_WORDS.es.roles).toEqual({
+  expect(names("es-ES")).toEqual({
     staff: "Empleado",
     supervisor: "Supervisor",
     manager: "Encargado",

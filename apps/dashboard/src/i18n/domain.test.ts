@@ -21,7 +21,7 @@ import {
   unitName,
   vatKindName,
 } from "./domain.js";
-import { currentLocale, setLocale } from "./t.js";
+import { currentLocale, setLocale, t } from "./t.js";
 
 let previousLocale: string;
 beforeEach(() => {
@@ -56,12 +56,13 @@ it("shows the four built-in access-role names in Galician", () => {
 });
 
 it.each([
-  ["gl-ES", "Persoal", "Integrado"],
-  ["ca-ES", "Personal", "Integrat"],
-  ["ca-ES-valencia", "Personal", "Integrat"],
+  ["gl-ES", "Persoal", "integrado"],
+  ["ca-ES", "Personal", "integrat"],
+  ["ca-ES-valencia", "Personal", "integrat"],
 ] as const)(
   "distinguishes built-in and custom access roles with the same name in %s",
   (locale, staff, qualifier) => {
+    expect(t("person.access_roles", locale)).toContain(" — ");
     const builtInStaff = { builtInKey: "staff", name: null } as const;
     const builtInManager = { builtInKey: "manager", name: null } as const;
     const customStaff = { builtInKey: null, name: staff };

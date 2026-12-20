@@ -126,7 +126,7 @@ describe("person-form", () => {
       const box = roleBox(el);
       expect(box.options.filter(({ label }) => label.startsWith("Personal"))).toEqual([
         { value: "custom-personal", label: "Personal" },
-        { value: "staff", label: "Personal (Integrat)" },
+        { value: "staff", label: "Personal (integrat)" },
       ]);
       await fillRequired(el);
       await chooseOptions(box, ["custom-personal"]);

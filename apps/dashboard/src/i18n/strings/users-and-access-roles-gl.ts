@@ -179,7 +179,7 @@ export const galicianUsersAndAccessRoles = {
   "person.job_roles_hint":
     "Permiten asignar a persoa ao cadro de quendas e aos dispositivos que admiten eses roles.",
   "person.save_job_roles": "Garda os roles do persoal",
-  "person.access_roles": "Roles de acceso: que pode facer",
+  "person.access_roles": "Roles de acceso — que pode facer",
   "person.save_access_roles": "Garda os roles de acceso",
   "person.reload_access_roles": "Volve cargar",
   "person.email_help":

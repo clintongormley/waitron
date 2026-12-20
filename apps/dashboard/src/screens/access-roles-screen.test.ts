@@ -119,10 +119,10 @@ it.each([390, 1440])("marks the clashing built-in role with a badge at %i px", a
   expect(root.querySelector('[data-row-key="custom-personal"] wt-lozenge')).toBeNull();
   expect(root.querySelector('[data-row-key="admin"] wt-lozenge')).toBeNull();
   expect(row.querySelector(".row-activate")?.getAttribute("aria-label")).toContain(
-    "Personal (Integrat)",
+    "Personal (integrat)",
   );
   await edit(el, "staff");
-  expect(el.shadowRoot!.querySelector("h1")!.textContent).toBe("Personal (Integrat)");
+  expect(el.shadowRoot!.querySelector("h1")!.textContent).toBe("Personal (integrat)");
 });
 
 it.each([

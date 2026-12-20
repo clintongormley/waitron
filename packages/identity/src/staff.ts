@@ -27,8 +27,7 @@ import {
   AppError,
   assertSupportedLocale,
   createLabelComparator,
-  BUILT_IN_LABEL,
-  PERSON_ROLE_NAMES,
+  shownRoleName,
   pickStaffText,
   PERSON_STATUS_NAMES,
   NO_ACCESS_ROLE_NAMES,
@@ -48,7 +47,7 @@ import {
   authorityForRoles,
   type PersonAuthority,
 } from "./authority.js";
-import { setPersonAccessRoles } from "./roles.js";
+import { BUILT_IN_ROLE_KEYS, setPersonAccessRoles } from "./roles.js";
 import {
   PERSONS_EMAIL,
   PERSONS_LIVE_DISPLAY_NAME,
@@ -831,14 +830,18 @@ export async function listPersonsPage(
     managementSessionId: args.managementSessionId,
     permission: "person.manage",
   });
+  const customRoles =
+    args.sortKey === "role"
+      ? await tx
+          .select({ builtInKey: roles.builtInKey, name: roles.name })
+          .from(roles)
+          .where(isNull(roles.builtInKey))
+      : [];
   const roleText = sql<string>`coalesce((select group_concat(role_label, ', ') from (
     select case r.built_in_key ${sql.join(
-      Object.entries(PERSON_ROLE_NAMES).map(([key, labels]) => {
-        const name = pickStaffText(labels, args.locale);
-        const qualified = `${name} (${pickStaffText(BUILT_IN_LABEL, args.locale)})`;
-        return sql`when ${key} then case when exists (
-          select 1 from roles where built_in_key is null and name_folded = ${foldForUniqueness(name)}
-        ) then ${qualified} else ${name} end`;
+      BUILT_IN_ROLE_KEYS.map((builtInKey) => {
+        const { label } = shownRoleName({ builtInKey, name: null }, customRoles, args.locale);
+        return sql`when ${builtInKey} then ${label}`;
       }),
       sql` `,
     )} else r.name end as role_label

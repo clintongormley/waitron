@@ -114,6 +114,14 @@ it.each(["ca-ES", "ca-ES-valencia", "gl-ES"])(
         permissions: [],
       }),
     );
+    const { id: customManager } = await withTransaction(suite.db, (tx) =>
+      createAccessRole(tx, {
+        managementSessionId: token,
+        name: PERSON_ROLE_NAMES.manager["ca-ES"],
+        permissions: [],
+      }),
+    );
+    const otherLead = crypto.randomUUID();
     const custom = crypto.randomUUID();
     const { staff, manager } = await withTransaction(suite.db, ensureBuiltInRoles);
     const worker = crypto.randomUUID();
@@ -124,6 +132,7 @@ it.each(["ca-ES", "ca-ES-valencia", "gl-ES"])(
         withFoldedPersonKeys([
           { id: worker, displayName: "Roster B" },
           { id: custom, displayName: "Roster Z" },
+          { id: otherLead, displayName: "Roster Y" },
           { id: lead, displayName: "Roster M" },
           { id: unassigned, displayName: "Roster A" },
         ]),
@@ -131,6 +140,7 @@ it.each(["ca-ES", "ca-ES-valencia", "gl-ES"])(
       await tx.insert(personRoles).values([
         { personId: worker, roleId: staff },
         { personId: custom, roleId: customRole },
+        { personId: otherLead, roleId: customManager },
         { personId: lead, roleId: manager },
       ]);
     });
@@ -138,6 +148,7 @@ it.each(["ca-ES", "ca-ES-valencia", "gl-ES"])(
     expect(result.rows.map(({ personId, roleIds }) => [personId, roleIds])).toEqual([
       [custom, [customRole]],
       [worker, [staff]],
+      [otherLead, [customManager]],
       [lead, [manager]],
       [unassigned, []],
     ]);

@@ -692,6 +692,7 @@ export { BUILT_IN_ROLE_NAMES } from "./i18n/access-role-names.js";
 export {
   BUILT_IN_LABEL,
   PERSON_ROLE_NAMES,
+  shownRoleName,
   PERSON_STATUS_NAMES,
   NO_ACCESS_ROLE_NAMES,
 } from "./i18n/person-list-labels.js";

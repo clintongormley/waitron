@@ -2,7 +2,7 @@ import {
   BUILT_IN_LABEL,
   PERSON_ROLE_NAMES,
   PERSON_STATUS_NAMES,
-  foldForUniqueness,
+  shownRoleName,
   formatDecimalNumber,
   allergenKindName as sharedAllergenKindName,
   allergenLabel as sharedAllergenLabel,
@@ -202,15 +202,8 @@ export function accessRoleNameParts(
   role: AccessRoleName,
   venueRoles: readonly AccessRoleName[],
   locale = currentLocale(),
-): { name: string; qualifier?: string } {
-  if (role.builtInKey === null) return { name: role.name! };
-  const name = roleName(role.builtInKey, locale);
-  const key = foldForUniqueness(name);
-  const sameName = venueRoles.some(
-    (other) =>
-      other.builtInKey === null && other.name !== null && foldForUniqueness(other.name) === key,
-  );
-  return sameName ? { name, qualifier: builtInLabel(locale) } : { name };
+) {
+  return shownRoleName(role, venueRoles, locale);
 }
 
 export function accessRoleName(
@@ -218,8 +211,7 @@ export function accessRoleName(
   venueRoles: readonly AccessRoleName[],
   locale = currentLocale(),
 ): string {
-  const { name, qualifier } = accessRoleNameParts(role, venueRoles, locale);
-  return qualifier ? `${name} (${qualifier})` : name;
+  return accessRoleNameParts(role, venueRoles, locale).label;
 }
 
 export const ROLES: readonly PersonRole[] = ["staff", "supervisor", "manager", "admin"];
