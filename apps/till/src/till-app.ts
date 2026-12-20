@@ -2650,7 +2650,7 @@ export class TillApp extends LitElement {
       if (this.drill?.kind !== "find-bill") this.#opening.cancelFindBillRead();
       if (this.drill?.kind !== "find-bill" && this.drill?.kind !== "ticket")
         this.historicalReceipt = null;
-      if (this.drill?.kind === "hours") this.#ownTime.startHours();
+      if (this.drill?.kind === "hours") void this.#ownTime.startHours();
       else this.#ownTime.stopHours();
     }
     if (changed.has("equipmentOpen")) this.#equipmentFlow.syncNfc();

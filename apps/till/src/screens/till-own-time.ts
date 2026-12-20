@@ -51,6 +51,10 @@ import { questionDay, questionListeners } from "./own-time-questions.js";
 import { renderClockInScreen } from "./till-clock-in-screen.js";
 import "./till-hours-screen.js";
 
+const settled = async (reads: (Promise<void> | undefined)[]): Promise<void> => {
+  await Promise.allSettled(reads);
+};
+
 interface AttendanceEditor {
   kind: "request" | "disagree";
   changes: AttendanceChange[];
@@ -357,7 +361,7 @@ export class TillOwnTime {
           !snapshot.reading &&
           snapshot.state !== null
         )
-          this.startHours();
+          void this.startHours();
       },
       (action, state) => {
         if (current()) this.#settleClockAction(action, state);
@@ -447,9 +451,9 @@ export class TillOwnTime {
     controller?.stop();
   }
 
-  startHours(): void {
+  startHours(): Promise<void> {
     if (this.#hours || this.callbacks.drill()?.kind !== "hours" || !this.callbacks.hoursAllowed())
-      return;
+      return Promise.resolve();
     const api = this.callbacks.api(),
       session = this.callbacks.operatorSession(),
       signIn = this.callbacks.signIn();
@@ -484,8 +488,10 @@ export class TillOwnTime {
       }
     });
     this.#hours = controller;
-    void controller.start(this.callbacks.operatorPersonId(), { kind: "week" });
-    void this.#attendance?.refresh();
+    return settled([
+      controller.start(this.callbacks.operatorPersonId(), { kind: "week" }),
+      this.#attendance?.refresh(),
+    ]);
   }
 
   openHours(): void {
@@ -495,7 +501,7 @@ export class TillOwnTime {
     if (this.#hours) {
       void this.#hours.refresh();
       void this.#attendance?.refresh();
-    } else this.startHours();
+    } else void this.startHours();
   }
 
   attendanceMessage(inQuestions = false): string {
@@ -515,9 +521,9 @@ export class TillOwnTime {
     event.stopPropagation();
     void this.#retryAttendanceCommand();
   };
-  async #retryHours(): Promise<void> {
-    const hours = this.#hours?.refresh() ?? this.startHours();
-    await Promise.allSettled([hours, this.#attendance?.refresh()]);
+  #retryHours(): Promise<void> {
+    if (!this.#hours) return this.startHours();
+    return settled([this.#hours.refresh(), this.#attendance?.refresh()]);
   }
   async #retryAttendance(): Promise<void> {
     await this.#attendance?.retryRead();
@@ -913,7 +919,7 @@ export class TillOwnTime {
         event.stopPropagation();
         void this.#cancelAttendance();
       }}
-      @retry-attendance=${this.#onRetryAttendance}
+      .retryRead=${() => this.#retryAttendance()}
     ></workforce-attendance-questions>`;
   }
 
