@@ -3687,15 +3687,30 @@ import {
 import { DECLARATION_PAGE_WORDS } from "../apps/server/src/i18n/declaration-page.js";
 import { cloudSignInCallbackCopy } from "../apps/server/src/i18n/cloud-sign-in-callback.js";
 
+import {
+  ENVIRONMENT_RECOVERY_WORDS,
+  RESTORE_DISCARD_WORDS,
+  BOOKINGS_RECOVERY_WORDS,
+} from "../apps/server/src/i18n/recovery-actions.js";
+import {
+  GENERIC_WORDS,
+  OPERATOR_WORDS,
+  RECOVERY_PAGE_WORDS,
+  holderStalledText,
+} from "../apps/server/src/i18n/recovery-page.js";
+import { START_AGAIN_PAGE_WORDS } from "../apps/server/src/i18n/start-again-page.js";
+import { OLD_BOX_DATA_WORDS } from "../apps/server/src/i18n/old-box-data.js";
+
 function publicWords(lang: "en" | "ca-ES" | "ca-ES-valencia") {
   const trust = TRUST_PAGE_WORDS[lang];
   const print = setupPageWords[lang];
-  const result: Strings = {};
   function collect(key: string, value: unknown) {
     if (typeof value === "string") result[key] = value;
     else
       for (const [name, child] of Object.entries(value as object)) collect(key + "." + name, child);
   }
+
+  const result: Strings = {};
   collect("public", {
     connection: CONNECTION_TEXT[lang],
     devices: CONNECTION_DEVICES[lang],
@@ -3716,10 +3731,45 @@ function publicWords(lang: "en" | "ca-ES" | "ca-ES-valencia") {
       resetting: print.resetting("{time}"),
     },
   });
+  const locale = lang === "en" ? "en-GB" : lang;
+  const page = RECOVERY_PAGE_WORDS[locale];
+  const start = START_AGAIN_PAGE_WORDS[locale];
+  collect("recovery", {
+    page: {
+      ...page,
+      lastFailure: page.lastFailure("{at}"),
+      status: page.status("recovery", 2),
+      stoppedStatus: page.stoppedStatus("normal"),
+      uncountedStatus: page.uncountedStatus("normal"),
+      refusedAtStartStatus: page.refusedAtStartStatus("normal"),
+      freeSpace: page.freeSpace("{amount}"),
+      missingTriggers: page.missingTriggers("{names}"),
+      changedTriggers: page.changedTriggers("{names}"),
+      lastError: page.lastError("{code}", "{at}"),
+    },
+    start: {
+      ...start,
+      more: start.more(3),
+      throttled: start.throttled(1),
+      many: start.throttled(2),
+      moved: start.moved("{folder}"),
+    },
+    generic: GENERIC_WORDS[locale],
+    failures: Object.fromEntries(
+      Object.entries(OPERATOR_WORDS).map(([code, words]) => [code, words[locale]]),
+    ),
+    holders: (["server", "restore", "rejoin", "provisioning", "script"] as const).map(
+      (kind) => holderStalledText(kind)[locale],
+    ),
+    environment: ENVIRONMENT_RECOVERY_WORDS[locale],
+    restore: RESTORE_DISCARD_WORDS[locale],
+    bookings: BOOKINGS_RECOVERY_WORDS[locale],
+    workbook: OLD_BOX_DATA_WORDS[lang],
+  });
   return result;
 }
 it.each(["ca-ES", "ca-ES-valencia"] as const)(
-  "covers public connection and print setup in %s",
+  "covers public connection, print setup and failed starts in %s",
   (lang) => {
     const source = publicWords("en");
     const words = publicWords(lang);

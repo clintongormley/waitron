@@ -28,7 +28,7 @@ import {
   renderEnvironmentSection,
   type AdministratorView,
 } from "./recovery-administrator.js";
-import { BOOKINGS_RECOVERY_WORDS } from "./i18n/recovery-page.js";
+import { BOOKINGS_RECOVERY_WORDS } from "./i18n/recovery-actions.js";
 import { escapeHtml } from "./html-page.js";
 import { renderBoxFormAnswer } from "./guide-pages.js";
 import type { Logger } from "./logger.js";

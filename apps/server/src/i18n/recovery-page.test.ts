@@ -1,8 +1,8 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
+import { ENVIRONMENT_RECOVERY_WORDS } from "./recovery-actions.js";
 import {
   BOOT_INCOMPLETE,
-  ENVIRONMENT_RECOVERY_WORDS,
   GENERIC_WORDS,
   OPERATOR_WORDS,
   RECOVERY_PAGE_WORDS,
@@ -13,6 +13,8 @@ describe("recovery page wording", () => {
   it.each([
     ["en-GB", "Waitron did not start", "Retry a normal boot"],
     ["es-ES", "Waitron no ha arrancado", "Reintentar un arranque normal"],
+    ["ca-ES", "Waitron no s’ha iniciat", "Torna a provar l’inici normal"],
+    ["ca-ES-valencia", "Waitron no s’ha iniciat", "Torna a provar l’inici normal"],
   ] as const)("provides the %s heading and retry button", (locale, heading, retry) => {
     expect(RECOVERY_PAGE_WORDS[locale].heading).toBe(heading);
     expect(RECOVERY_PAGE_WORDS[locale].retry).toBe(retry);
@@ -34,7 +36,7 @@ describe("recovery page wording", () => {
     expect(RECOVERY_PAGE_WORDS[locale].logHidden).toBe(logHidden);
   });
 
-  it("provides the generic line in both languages", () => {
+  it("provides the generic line in all four languages", () => {
     expect(GENERIC_WORDS).toEqual({
       "en-GB": {
         title: "Waitron could not start.",
@@ -44,10 +46,18 @@ describe("recovery page wording", () => {
         title: "Waitron no ha podido arrancar.",
         action: "No se pudo completar la solicitud. Inténtalo de nuevo.",
       },
+      "ca-ES": {
+        title: "Waitron no s’ha pogut iniciar.",
+        action: "No s’ha pogut completar la sol·licitud. Torna-ho a provar.",
+      },
+      "ca-ES-valencia": {
+        title: "Waitron no s’ha pogut iniciar.",
+        action: "No s’ha pogut completar la sol·licitud. Torna-ho a provar.",
+      },
     });
   });
 
-  it("provides the database-ahead wording in both languages", () => {
+  it("provides the database-ahead wording in all four languages", () => {
     expect(OPERATOR_WORDS["provisioning.database_ahead"]).toEqual({
       "en-GB": {
         title:
@@ -60,6 +70,18 @@ describe("recovery page wording", () => {
           "La base de datos de este servidor la configuró una versión de Waitron distinta de la instalada.",
         action:
           "Si reinstalas Waitron, el servidor empieza de cero, pero se pierde todo lo que contiene, ventas incluidas, salvo que después se restaure una copia de seguridad.",
+      },
+      "ca-ES": {
+        title:
+          "Una versió de Waitron diferent de la instal·lada va configurar la base de dades del servidor.",
+        action:
+          "Si tornes a instal·lar Waitron, el servidor comença de zero i es perd tot, incloses les vendes, llevat que després es restauri una còpia de seguretat.",
+      },
+      "ca-ES-valencia": {
+        title:
+          "Una versió de Waitron diferent de la instal·lada va configurar la base de dades del servidor.",
+        action:
+          "Si tornes a instal·lar Waitron, el servidor comença de zero i es perd tot, incloses les vendes, llevat que després es restaure una còpia de seguretat.",
       },
     });
   });

@@ -22,7 +22,7 @@ import { recoveryApp } from "./recovery-surface.js";
 import { NO_SECRETS } from "./testing/no-secrets.js";
 import { FRESH, readRecoveryState, writeRecoveryState } from "./recovery-state.js";
 import { publishRestoreFlow } from "./restore-flow.js";
-import { RESTORE_DISCARD_WORDS } from "./i18n/recovery-page.js";
+import { RESTORE_DISCARD_WORDS } from "./i18n/recovery-actions.js";
 import { recoveryFailureExpectedTextEs } from "./i18n/recovery-failure-expected-words.js";
 import { mountRestoreDiscard } from "./recovery-restore.js";
 import type { AdministratorView } from "./recovery-administrator.js";

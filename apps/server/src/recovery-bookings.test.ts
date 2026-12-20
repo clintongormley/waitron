@@ -25,7 +25,7 @@ import {
   writeRecoveryState,
   type RecoveryState,
 } from "./recovery-state.js";
-import { BOOKINGS_RECOVERY_WORDS } from "./i18n/recovery-page.js";
+import { BOOKINGS_RECOVERY_WORDS } from "./i18n/recovery-actions.js";
 import { recoveryFailureExpectedTextEs } from "./i18n/recovery-failure-expected-words.js";
 import * as recoveryState from "./recovery-state.js";
 import { MODULES_SETTINGS } from "./modules.js";

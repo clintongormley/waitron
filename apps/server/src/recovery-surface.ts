@@ -17,9 +17,9 @@ import { formatAbsoluteTime, formatBytes, type SupportedLocale } from "@waitron/
 import { LOG_FILE_NAME } from "@waitron/db";
 import type { StartAgainSurvey, chooseStartAgainLeftovers } from "@waitron/provisioning";
 import type { Statfs } from "./free-bytes.js";
+import { ENVIRONMENT_RECOVERY_WORDS } from "./i18n/recovery-actions.js";
 import {
   GENERIC_WORDS,
-  ENVIRONMENT_RECOVERY_WORDS,
   HOLDER_STALLED,
   OPERATOR_WORDS,
   RECOVERY_PAGE_WORDS,

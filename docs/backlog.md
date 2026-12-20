@@ -824,6 +824,8 @@ _Formerly entries spread across the old sections, C125 among them; part of A9._ 
   The till’s My schedule and Department transfers wording is also staged in both languages.
   The Dashboard catalogue has staged Catalan and Valencian for every handover code. Servers
   opens Setup’s handover screen. Its waiting messages are staged in both languages.
+  Failed-start messages, recovery choices and old-box workbook labels are staged in both languages.
+  Switching language after a refusal and selecting the workbook language are still pending.
   Public invoice conflict recovery, including clock comparison, is staged in both languages.
   The public page follows the browser’s first supported language (English or Spanish until the release PR).
   Dashboard alert messages, including invoice delivery and printer status, are staged in both languages.
