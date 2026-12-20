@@ -893,7 +893,7 @@ export class MenuOnlineSave implements ReactiveController {
                 <wt-input
                   name="customer-menu-address"
                   label=${t("customer_menu.address")}
-                  placeholder="lunch"
+                  placeholder=${t("customer_menu.address_example")}
                   autocorrect="off"
                   spellcheck="false"
                   autocapitalize="none"

@@ -166,6 +166,7 @@ export const galicianMenuEditor = {
   "customer_menu.print_loading": "Estanse a preparar as páxinas…",
   "customer_menu.settings": "Axustes",
   "customer_menu.address": "Enderezo",
+  "customer_menu.address_example": "p. ex., xantar",
   "customer_menu.address_required": "Falta o enderezo da carta.",
   "customer_menu.photos": "Fotos",
   "customer_menu.photos_none": "Ningunha",
