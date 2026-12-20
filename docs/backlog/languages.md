@@ -28,6 +28,7 @@ their full text.
 
 - **C125 release checks for staff languages.** Check that Users sorts its server-paged rows by the
   displayed role names (`packages/identity/src/staff.ts`). Check role names in mail and exports.
+  Decide how to handle two gaps before release. Cloud requests English for regional languages (`apps/server/src/cloud-email.ts:340`), and certificate expiry emails still lack Catalan and Valencian.
   Check the built-in role notice in Access roles and both administrator-role refusals.
   Settle whether the Spain pack should offer Galician as the venue default
   (`packages/country-es/src/spain.ts`). Offer Galician to staff after Catalan and Valencian ship
