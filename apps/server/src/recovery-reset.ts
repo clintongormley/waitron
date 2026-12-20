@@ -1,3 +1,4 @@
+import { mountSetup } from "./start-clock-waiting.js";
 import type { Hono } from "hono";
 import { join } from "node:path";
 import { deploymentEnvironmentFor, lockVenueDatabase, type NodeDatabase } from "@waitron/db";
@@ -127,4 +128,10 @@ export function mountRecoveryReset(app: Hono, deps: FailedStartDeps, log?: Logge
       hold.release();
     }
   });
+  const root = readVariable(deps.baseEnv, "WAITRON_SETUP_APP_DIR");
+  const entry = mountSetup(app, "/recovery-ui", root, log);
+  return async () =>
+    entry && (await recoveryResetStatus(deps).catch(() => null)) === "available"
+      ? entry
+      : undefined;
 }

@@ -11,6 +11,15 @@ const ca = {
 export const RESET_BOX = {
   ca,
   en: {
+    "servers.self_reset_environment": "Only Demo or Preparation boxes can be reset here.",
+    "servers.self_reset_local": "The box cannot be reset from this address.",
+    "servers.self_reset_joined": "This box cannot be reset here because it joined another box.",
+    "servers.self_reset_other_boxes":
+      "This box cannot be reset in its current role or while it is linked to other boxes.",
+    "servers.self_reset_wait": "The box is restarting. Setup will open when it is ready.",
+    "servers.self_reset_open": "Open Setup",
+    "servers.self_reset_timeout":
+      "The box is taking longer than expected. Open Setup to check if it is ready.",
     "servers.handover_stop": "Stop",
     "servers.self_reset": "Reset this box",
     "servers.self_reset_loss":
@@ -20,6 +29,18 @@ export const RESET_BOX = {
     "servers.self_reset_confirm": "Type “{word}” to confirm",
   },
   es: {
+    "servers.self_reset_environment":
+      "Aquí solo se pueden restablecer servidores en modo Demostración o Preparación.",
+    "servers.self_reset_local": "El servidor no se puede restablecer desde esta dirección.",
+    "servers.self_reset_joined":
+      "Este servidor no se puede restablecer aquí porque se unió a otro.",
+    "servers.self_reset_other_boxes":
+      "Este servidor no se puede restablecer en su función actual ni mientras esté vinculado a otros servidores.",
+    "servers.self_reset_wait":
+      "El servidor se está reiniciando. La configuración inicial se abrirá cuando esté lista.",
+    "servers.self_reset_open": "Abrir la configuración inicial",
+    "servers.self_reset_timeout":
+      "El servidor tarda más de lo previsto. Abre la configuración inicial para comprobar si ya está lista.",
     "servers.handover_stop": "Parar",
     "servers.self_reset": "Restablecer este servidor",
     "servers.self_reset_loss":
@@ -46,5 +67,16 @@ export const RESET_BOX = {
       "O servidor conserva o certificado. Reiníciase e abre a configuración inicial.",
     "servers.self_reset_word": "restablecer",
     "servers.self_reset_confirm": "Escribe «{word}» para confirmar",
+  },
+} as const;
+
+export const RECOVERY_RESET = {
+  en: {
+    full: "There isn’t enough disk space to reset this box.",
+    reset_pending: "This box cannot be reset while another operation is pending.",
+  },
+  es: {
+    full: "No hay suficiente espacio en el disco para restablecer este servidor.",
+    reset_pending: "No se puede restablecer este servidor mientras haya otra operación pendiente.",
   },
 } as const;

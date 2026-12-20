@@ -1,4 +1,6 @@
 import { mkdir, readFile, writeFile } from "node:fs/promises";
+import { TLSSocket } from "node:tls";
+import { Socket } from "node:net";
 import { join } from "node:path";
 import type { Hono } from "hono";
 import { expect, it, vi } from "vitest";
@@ -20,6 +22,16 @@ const { startServer, httpPort } = ephemeralServerFixture();
 const failedBox = useFailedBox();
 it("takes failed Preparation through reset to Setup with the certificate and set-aside copy intact", async () => {
   const { root, stateDir, venueDir } = await failedBox();
+  const ui = join(root, "ui");
+  await mkdir(ui);
+  await writeFile(join(ui, "index.html"), "Setup");
+  await mkdir(join(ui, ".vite"));
+  await mkdir(join(ui, "assets"));
+  await writeFile(join(ui, "assets/setup.js"), "export {}");
+  await writeFile(
+    join(ui, ".vite/manifest.json"),
+    JSON.stringify({ "index.html": { file: "assets/setup.js" } }),
+  );
   const migrations = join(root, "migrations");
   await copyMigrationsRoot(migrations);
   const tls = await ensureBoxSecrets({
@@ -40,6 +52,7 @@ it("takes failed Preparation through reset to Setup with the certificate and set
     stateDir,
     venueDir,
     baseEnv: {
+      WAITRON_SETUP_APP_DIR: ui,
       WAITRON_HTTP_HOST: "127.0.0.1",
       WAITRON_HTTP_PORT: "3000",
       WAITRON_HTTP_LANDING_PORT: "0",
@@ -71,6 +84,16 @@ it("takes failed Preparation through reset to Setup with the certificate and set
   try {
     await start();
     expect(serveRecovery).toHaveBeenCalledOnce();
+    const app = serveRecovery.mock.calls[0]![0];
+    const socket = new TLSSocket(new Socket());
+    try {
+      expect(await (await app.request("/")).text()).not.toContain("setup-recovery-reset");
+      const page = await app.request("/", {}, { incoming: { socket } });
+      expect(await page.text()).toContain("setup-recovery-reset");
+      expect(await (await app.request("/recovery-ui/assets/setup.js")).text()).toBe("export {}");
+    } finally {
+      socket.destroy();
+    }
     expect((await confirmReset(serveRecovery.mock.calls[0]![0])).status).toBe(202);
     expect(exit).toHaveBeenCalledWith(0);
     expect((await readRecoveryState(stateDir)).level).toBe("normal");

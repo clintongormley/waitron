@@ -62,3 +62,22 @@ export function resetConfirmation({
       >
     </wt-form-actions>`;
 }
+
+async function setupIsReady(signal: AbortSignal): Promise<boolean> {
+  const response = await fetch("/setup-api/status", {
+    cache: "no-store",
+    signal: AbortSignal.any([signal, AbortSignal.timeout(3000)]),
+  });
+  return response.ok && (await response.json())?.provisioned === false;
+}
+
+export async function waitForSetup(signal: AbortSignal, setupUrl: string) {
+  const deadline = performance.now() + 60_000;
+  while (!signal.aborted && performance.now() < deadline) {
+    if (await setupIsReady(signal).catch(() => false)) {
+      if (!signal.aborted) window.location.assign(setupUrl);
+      return;
+    }
+    await new Promise<void>((resolve) => setTimeout(resolve, 1000));
+  }
+}

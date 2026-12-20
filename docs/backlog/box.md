@@ -177,9 +177,12 @@ The checked manual path retains a stopped copy, requires a successful disposable
 
 - The owner asked on 2026-10-02 for a reset on the dashboard and probably on the recovery page.
   People with Manage boxes can reset a standalone Demo or Preparation box from its own dashboard.
-- Open: offer a reset on the recovery page for a box that cannot start, and cover boxes that joined
-  another box. Those cases still need the terminal. Keep the same certificate and refuse a
-  production reset. The recovery page needs its own choice of who can authorise the reset.
+  After a failed start, anyone who can reach the standalone box’s HTTPS recovery page can
+  confirm a reset there without signing in if the box can verify its eligibility. It keeps its
+  certificate. Production boxes cannot use this reset.
+- Open: cover boxes that joined another box and the separate production USB erase, including
+  the warning when the disk is locked (owner decision, 2026-12-20).
+
 
 ## `resolveSafeEntryPath` (`apps/server/src/state-secrets.ts`) is unchanged, and nothing chmods the staging folder
 

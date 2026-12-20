@@ -683,7 +683,7 @@ export {
   type CustomerMenuSettings,
 } from "./menu-document/customer-menu-print.js";
 export { guestMenuWords } from "./i18n/guest-menu.js";
-export { RESET_BOX } from "./i18n/reset-box.js";
+export { RESET_BOX, RECOVERY_RESET } from "./i18n/reset-box.js";
 export { DASHBOARD_NAMES } from "./i18n/app-names.js";
 export { NEW_TAB_LINK_LABELS } from "./i18n/link-labels.js";
 export { allergenKindName, allergenLabel, allergenName, dietName } from "./i18n/nutrition-names.js";

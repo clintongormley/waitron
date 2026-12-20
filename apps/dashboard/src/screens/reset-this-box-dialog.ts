@@ -1,7 +1,10 @@
 import { LitElement, css, html, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import { baseStyles, draftScopeFor, type DraftScope, type LeaveReason } from "@waitron/ui";
-import { resetConfirmation } from "@waitron/ui/src/components/wt-reset-confirmation.js";
+import {
+  resetConfirmation,
+  waitForSetup,
+} from "@waitron/ui/src/components/wt-reset-confirmation.js";
 import "@waitron/ui/src/components/wt-dialog.js";
 import type { DashboardApi } from "../api/client.js";
 import type { SelfResetRefusal } from "../api/servers-api.js";
@@ -21,14 +24,6 @@ export function resetThisBoxRefusal(reason: unknown): string {
   return typeof reason === "string" && Object.hasOwn(REFUSAL, reason)
     ? t(REFUSAL[reason as SelfResetRefusal])
     : codeMessage("server.internal");
-}
-
-async function setupIsReady(signal: AbortSignal): Promise<boolean> {
-  const response = await fetch("/setup-api/status", {
-    cache: "no-store",
-    signal: AbortSignal.any([signal, AbortSignal.timeout(3000)]),
-  });
-  return response.ok && (await response.json())?.provisioned === false;
 }
 
 @customElement("dashboard-reset-this-box-dialog")
@@ -103,14 +98,7 @@ export class ResetThisBoxDialog extends LitElement {
       this.#draft?.commit(this.word);
       this.setupUrl = setupUrl;
       this.waiting = true;
-      const deadline = performance.now() + 60_000;
-      while (!signal.aborted && performance.now() < deadline) {
-        if (await setupIsReady(signal).catch(() => false)) {
-          if (!signal.aborted) window.location.assign(setupUrl);
-          return;
-        }
-        await new Promise<void>((resolve) => setTimeout(resolve, 1000));
-      }
+      await waitForSetup(signal, setupUrl);
       this.waiting = false;
     } catch (error) {
       if (signal.aborted) return;

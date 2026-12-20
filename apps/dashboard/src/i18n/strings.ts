@@ -2866,16 +2866,7 @@ export const en = {
   "servers.abandon_confirm": "Stop waiting for its invoice records and working hours",
   "servers.self_reset_export": "Export your configuration first from",
   "servers.self_reset_sign_in": "Sign in again if asked to authorise the reset.",
-  "servers.self_reset_environment": "Only Demo or Preparation boxes can be reset here.",
-  "servers.self_reset_local": "The box cannot be reset from this address.",
-  "servers.self_reset_joined": "This box cannot be reset here because it joined another box.",
-  "servers.self_reset_other_boxes":
-    "This box cannot be reset in its current role or while it is linked to other boxes.",
   "servers.self_reset_pending": "A reset is already in progress.",
-  "servers.self_reset_wait": "The box is restarting. Setup will open when it is ready.",
-  "servers.self_reset_open": "Open Setup",
-  "servers.self_reset_timeout":
-    "The box is taking longer than expected. Open Setup to check if it is ready.",
   "servers.reset_spare": "Wipe and remove",
   "servers.reset_asked":
     "Wipe asked. The old main box wipes itself and leaves the venue the next time it is on and can reach this box; you can then re-add it as a spare. If it was already wiped by hand, choose Remove from venue.",
@@ -8311,18 +8302,7 @@ export const es: Record<StringKey, string> = {
   "servers.self_reset_export": "Exporta la configuración primero desde",
   "servers.self_reset_sign_in":
     "Si se te pide, vuelve a iniciar sesión para autorizar el restablecimiento.",
-  "servers.self_reset_environment":
-    "Aquí solo se pueden restablecer servidores en modo Demostración o Preparación.",
-  "servers.self_reset_local": "El servidor no se puede restablecer desde esta dirección.",
-  "servers.self_reset_joined": "Este servidor no se puede restablecer aquí porque se unió a otro.",
-  "servers.self_reset_other_boxes":
-    "Este servidor no se puede restablecer en su función actual ni mientras esté vinculado a otros servidores.",
   "servers.self_reset_pending": "Ya hay un restablecimiento en curso.",
-  "servers.self_reset_wait":
-    "El servidor se está reiniciando. La configuración inicial se abrirá cuando esté lista.",
-  "servers.self_reset_open": "Abrir la configuración inicial",
-  "servers.self_reset_timeout":
-    "El servidor tarda más de lo previsto. Abre la configuración inicial para comprobar si ya está lista.",
   "servers.reset_spare": "Borrar y retirar",
   "servers.reset_asked":
     "Borrado solicitado. El servidor principal anterior se borrará y saldrá del local la próxima vez que esté encendido y pueda conectar con este servidor; después puedes volver a añadirlo como servidor de reserva. Si ya se borró a mano, elige Retirar del local.",
