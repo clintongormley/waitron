@@ -1113,14 +1113,43 @@ async function sendNewOrder(screen: TillCounterScreen) {
   await page.getByRole("button", { name: /^Send/ }).click({ timeout: 2000 });
 }
 
-it("starts New order from Floor with the sole selected counter's menu open", async () => {
+it.each([
+  ["shop", "shop"],
+  [null, "bar"],
+] as const)(
+  "opens Menu on the starting counter or first selected counter (start %s)",
+  async (start, expected) => {
+    const { el } = await mount(selection(["bar", "shop"], start));
+    el.startNewOrder();
+    await vi.waitFor(() => expect(counter(el)?.store.unplaced).toBe(true));
+    expect(counter(el)!.selectedServiceZoneId).toBe(expected);
+    await vi.waitFor(() =>
+      expect(counter(el)?.shadowRoot?.querySelector("till-menu-browser")).toBeTruthy(),
+    );
+  },
+);
+
+it("starts New order from Floor with the sole counter's menu when Room serves different dishes", async () => {
   await pageAt(390, 844);
   try {
-    const { el, api } = await mount(selection(["room", "shop"], "room"));
+    const room = zoneOffers("room");
+    const lunch = { id: "soup-offer", menuId: "lunch", productId: "soup" };
+    Object.assign(room, {
+      defaultMenuId: "lunch",
+      menus: servedMenus(
+        [{ id: "lunch", name: "Lunch", isDefault: true, versionId: "lunch-version" }],
+        [lunch],
+      ),
+      offers: [{ ...room.offers[0]!, ...lunch, menuName: "Lunch", name: "Soup" }],
+    });
+    const { el, api } = await mount(selection(["room", "shop"], "room"), {
+      listZoneOffers: vi.fn(async (id: string) => (id === "room" ? room : zoneOffers(id))),
+    });
     expect(counter(el)).toBeNull();
     el.startNewOrder();
     await vi.waitFor(() => expect(counter(el)?.selectedServiceZoneId).toBe("shop"));
     expect(api.listZoneOffers).toHaveBeenCalledWith("shop");
+    expect(counter(el)!.products[0]?.name).toBe("Coffee");
     await expect
       .poll(() =>
         counter(el)

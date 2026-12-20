@@ -62,7 +62,8 @@ export function newOrderZone(navigation: Navigation) {
   if (!navigation) return;
   const { counterZoneIds, startingZoneId, floorZoneIds } = navigation;
   if (!counterZoneIds.length) return startingZoneId ?? floorZoneIds[0];
-  return counterZoneIds.length === 1 ? counterZoneIds[0] : undefined;
+  if (counterZoneIds.length === 1) return counterZoneIds[0];
+  return startingZoneId && counterZoneIds.includes(startingZoneId) ? startingZoneId : undefined;
 }
 
 export function roomParks(navigation: Navigation, held: HeldOrderSummary[], basket: string) {
