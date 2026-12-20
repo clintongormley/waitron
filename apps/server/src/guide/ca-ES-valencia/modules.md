@@ -81,6 +81,23 @@ Pots obrir-lo en una pestanya nova per no perdre el lloc a **Reserves**.
 Tria **Envia per correu** per a enviar el tiquet o la factura a l’adreça que indiques.
 Al mòbil, tria el número del document al menú de la fila de la reserva.
 
+Quan una reserva té un pagament que cap compte no ha descomptat encara, **No s’ha presentat** i
+**Cancel·la** obren cadascun un diàleg que diu quant ha pagat el client i com li arriba el tiquet o
+la factura corregits. Tria **Quedar-se** l’import per a conservar els diners, o **Retornar** l’import
+**en efectiu** per a registrar-lo com a retornat en efectiu. En tots dos casos, Waitron rectifica a
+zero el tiquet o la factura del pagament al moment. **Cancel·la** al diàleg el tanca i deixa la
+reserva com estava.
+
+En esta reserva, **No s’ha presentat** i **Cancel·la** necessiten el permís **Emet rebuts i
+factures rectificatius** a més de **Gestiona les reserves**. Sense estos permisos, el diàleg ho
+indica i manté les opcions: torna a triar-ne una perquè inicie la sessió algú que els tingui, i
+Waitron aplica eixa opció.
+
+El tiquet o la factura corregits s’envien per correu a l’adreça on es va enviar l’original, quan el
+servidor pot enviar correu. Si no, no s’envien, i són a **Cerca un compte o tiquet** a la caixa, on
+pots imprimir-los o enviar per correu una correcció de factura
+([Cerca un compte o tiquet](table-service.md#find-a-bill)).
+
 ## Activa o desactiva Pagaments o les normes laborals espanyoles {#module-state}
 
 Com a administrador, tria **Desactiva** o **Activa** al menú de la fila del mòdul i confirma.
