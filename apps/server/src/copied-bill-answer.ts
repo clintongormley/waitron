@@ -80,7 +80,6 @@ export async function answerCopiedBill(
       .where(eq(workingOrders.id, billId));
     await bumpBillRevision(tx, billId);
     if (order.partyId !== null) await bumpPartyRevision(tx, order.partyId);
-    // Whoever reopened the bill closes the reopening; the answer only clears the question.
     if (!(await isReopenedIn(tx, null, billId)))
       await issueIfFullyPaid(tx, deps, cfg, billId, personId);
     return { revision: await billRevision(tx, billId) };

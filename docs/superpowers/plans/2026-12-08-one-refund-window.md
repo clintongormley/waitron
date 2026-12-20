@@ -144,7 +144,7 @@ together with what replaces it, test-first, each flipped test named under "Chang
 | Pay later | `deferred-close.ts:277` | issues an unpaid invoice | stays |
 | table actions | `table-actions.ts:138` (`moveGuests` across zones), `:272` (`combineParties`), `:412` (`splitTable`), `:556` (`refuseUnsplittableBill`) | whole table | stays |
 | Finish, party walk-out | `party-close.ts:129` (`closeParty`, an emptied reopened bill) | whole party | stays until Task 2b.4 |
-| copied bill's answer | `copied-bill-answer.ts:56`, `:113` | restore question | stays (2b-i's restore-mark rule) |
+| copied bill's answer | `copied-bill-answer.ts:57`, `:115` | restore question | stays (2b-i's restore-mark rule) |
 | take a booking's payment off | `booking-advance-take-off.ts:118` | corrects the receipt the reopening holds | stays |
 | put right a refused invoice | `packages/fiscal-verifactu/src/record-remedy-corrective.ts:184` | the same | stays |
 
@@ -1413,7 +1413,7 @@ treats an `open` bill as "no receipt yet" must learn about it.
     `bill_reopenings_guard_update` then refuses the close (run by PR 2a-ii-a's review). One case for
     the replacement, one for the corrective remedy.
   - **A copied bill** (2026-12-12; as built, watcher, 20 Dec 04:32): every reopened bill carrying a
-    restore mark asks "Has this table paid?" again, whichever came first, since the database
+    restore mark asks "Has this table paid?", whichever came first, since the database
     cannot tell the order. The answer "normal" clears the question and leaves the bill reopened,
     its reopening still open, so whoever reopened it carries on. "Paid on the old box" stays
     refused `bill.reopened`, and the till's sheet does not offer it on a reopened table bill.
