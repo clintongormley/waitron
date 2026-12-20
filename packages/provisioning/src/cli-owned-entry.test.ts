@@ -165,7 +165,7 @@ syncBuiltinESMExports();\n`,
   });
   expect(code, JSON.stringify({ output, errors, childError, answered: [...answered] })).toBe(1);
   expect({ code, errors }).toEqual({ code: 1, errors: "" });
-  expect(output).toContain("No series is made without a confirmed time, so none is ever repeated.");
+  expect(output).toContain("The box could not confirm the time.");
   expect(output).toContain(
     "Let the box keep its time over the internet, or set up from a phone or laptop on the venue's network.",
   );

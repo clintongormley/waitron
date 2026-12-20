@@ -197,9 +197,7 @@ it("with only the box's clock the terminal explains and cancels without a questi
   expect(result.state.inputs).toEqual({});
   expect(f.output.join("\n")).toContain("2026-10-16T11:40:00.000Z");
   expect(f.output.join("\n")).toContain("internet: unavailable");
-  expect(f.output).toContain(
-    "No series is made without a confirmed time, so none is ever repeated.",
-  );
+  expect(f.output).toContain("The box could not confirm the time.");
   expect(f.output).toContain(
     "Let the box keep its time over the internet, or set up from a phone or laptop on the venue's network.",
   );
@@ -272,9 +270,7 @@ it("when the internet's clock disagrees the terminal explains and cancels withou
   }));
   const result = await prepareFirstSetupCommand(f.runtime, f.owner, f.io, stopDuringWait);
   expect(result.status).toBe("cancelled");
-  expect(f.output).toContain(
-    "No series is made without a confirmed time, so none is ever repeated.",
-  );
+  expect(f.output).toContain("The box could not confirm the time.");
   expect(f.output).not.toContain(
     "Let the box keep its time over the internet, or set up from a phone or laptop on the venue's network.",
   );

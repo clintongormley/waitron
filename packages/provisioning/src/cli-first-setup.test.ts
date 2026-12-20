@@ -755,7 +755,7 @@ it("a command whose internet time is gone by activation stops before activating"
   expect(await runCliPastWait(f.args, f.deps)).toBe(1);
   expect(f.output.slice(-3)).toEqual([
     "internet: unavailable",
-    "No series is made without a confirmed time, so none is ever repeated.",
+    "The box could not confirm the time.",
     "Let the box keep its time over the internet, or set up from a phone or laptop on the venue's network.",
   ]);
   expect(f.calls).toEqual([]);
@@ -1566,7 +1566,7 @@ it("stops production setup with an explicit Start again choice when its post-pro
     expect(before).toHaveLength(4);
     expect(before.map((row) => row.nextNumber)).toEqual([1, 1, 1, 1]);
     expect(f.output).toContain(
-      "Setup stopped after the invoice series were made. No invoice was issued. Open the box's setup page and choose Start again. It clears this unfinished setup so you can enter it again.",
+      "Setup stopped because the box could not open the certificate. No invoice was issued. Open the box's setup page and choose Start again. It clears this unfinished setup so you can enter it again.",
     );
     expect(await venue.db.select().from(sales)).toEqual([]);
     expect(await runCliPastWait(f.args, f.deps), JSON.stringify(f.output)).toBe(1);

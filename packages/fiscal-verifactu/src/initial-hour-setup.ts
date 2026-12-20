@@ -102,7 +102,7 @@ async function reviewCommandClock(
   // Nobody confirms a time at the terminal, so the box's own clock is never its second clock.
   const secondClock = comparison.clock.usable.some((sample) => sample.source !== "box");
   if (!secondClock || comparison.clock.disagreement) {
-    actions.output("No series is made without a confirmed time, so none is ever repeated.");
+    actions.output("The box could not confirm the time.");
     if (!secondClock)
       actions.output(
         "Let the box keep its time over the internet, or set up from a phone or laptop on the venue's network.",
@@ -200,7 +200,7 @@ export function createHourInitialSetup(
             } catch (retryError) {
               if (clockStale(retryError)) {
                 actions.output(
-                  "The time reading went out of date before a series could be chosen, even after a fresh one was taken (a reading is used for 30 seconds), so no invoice series was made.",
+                  "Neither time reading is still valid. Readings expire after 30 seconds.",
                 );
                 actions.output(
                   "Choose Start again on the box's setup page, then run the command again.",

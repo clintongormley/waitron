@@ -670,7 +670,7 @@ function reportFailure(error: unknown, deps: CliDeps): number {
       error.params.reason === "setup_stopped"
     )
       deps.io.stderr(
-        "Setup stopped after the invoice series were made. No invoice was issued. Open the box's setup page and choose Start again. It clears this unfinished setup so you can enter it again.",
+        "Setup stopped because the box could not open the certificate. No invoice was issued. Open the box's setup page and choose Start again. It clears this unfinished setup so you can enter it again.",
       );
     deps.io.stderr(formatAppError(error));
     return 1;
