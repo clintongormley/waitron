@@ -2607,6 +2607,27 @@ it.each([true, false])(
   },
 );
 
+it("drops the SumUp outage when the comparison is no longer available", async () => {
+  const api = stubApi({ getBackupAudit: vi.fn().mockRejectedValue({ code: "connection.failed" }) });
+  const { el } = await mountWidget<PaymentsScreen>("dashboard-payments-screen", {
+    api,
+    panels: [],
+    surface: "checks",
+  });
+  await page.getByRole("button", { name: t("payments.backup.title"), exact: true }).click();
+  const root = el.shadowRoot!;
+  await expect.poll(() => root.querySelector("[data-first-read-failed]")).toBeTruthy();
+  const audit = root.querySelector("dashboard-backup-audit")!;
+  const redraw = vi.spyOn(audit as import("../widgets/backup-audit.js").BackupAudit, "render");
+  el.requestUpdate();
+  await el.updateComplete;
+  expect(redraw).not.toHaveBeenCalled();
+  el.canManageHardware = false;
+  await el.updateComplete;
+  expect(root.querySelector("dashboard-backup-audit")).toBeNull();
+  expect(root.querySelector("[data-first-read-failed]")).toBeNull();
+});
+
 it("keeps the backup comparison mounted through collapse and starts fresh on reopening", async () => {
   const api = stubApi({
     getBackupAudit: vi.fn().mockResolvedValue(comparison),

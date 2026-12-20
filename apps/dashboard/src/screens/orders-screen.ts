@@ -695,15 +695,14 @@ export class OrdersScreen extends LitElement {
     const orderDown = !!orders && isUnreachableReadError(orders.error);
     const staffDown = !!staff && isUnreachableReadError(staff.error);
     const inWindow = detailOrderId !== null && (orderDown || staffDown);
-    const failure =
-      orders && !(inWindow && orderDown)
-        ? panelReadFailure(
-            dashboardReadError(orders.error, t("orders.load_failed")),
-            staff &&
-              !(inWindow && staffDown) &&
-              dashboardReadError(staff.error, t("orders.staff_load_failed")),
-          )
-        : undefined;
+    const pageOrders = inWindow && orderDown ? undefined : orders;
+    const pageStaff = inWindow && staffDown ? undefined : staff;
+    const failure = pageOrders
+      ? panelReadFailure(
+          dashboardReadError(pageOrders.error, t("orders.load_failed")),
+          pageStaff && dashboardReadError(pageStaff.error, t("orders.staff_load_failed")),
+        )
+      : undefined;
     const rows = orders && this.#shownQuery !== this.#pages.query ? [] : (this.page?.rows ?? []);
     return html`<div class="heading">
         <h1 tabindex="-1">${t("orders.title")}</h1>
@@ -720,10 +719,10 @@ export class OrdersScreen extends LitElement {
             : nothing
         }
       </div>
-      ${staff && !(inWindow && staffDown) && (!orders || (inWindow && orderDown)) ? html`<div class="staff-failure">${dashboardReadNotice(staff.error, this.#retry.start, t("orders.staff_load_failed"), this.#retry.out)}</div>` : nothing}
+      ${pageStaff && !pageOrders ? html`<div class="staff-failure">${dashboardReadNotice(pageStaff.error, this.#retry.start, t("orders.staff_load_failed"), this.#retry.out)}</div>` : nothing}
       <wt-data-table
         dense-rows
-        noMatchesMessage=${tableNoMatches()}
+        noMatchesMessage=${orderDown ? "" : tableNoMatches()}
         aria-label=${t("orders.title")}
         viewKey="waitron.orders.table"
         filtersLabel=${t("table.filters")}
@@ -771,7 +770,7 @@ export class OrdersScreen extends LitElement {
         }}
         .loading=${this.loading}
         .loadingMessage=${t("orders.loading")}
-        .emptyMessage=${tableNoMatches()}
+        .emptyMessage=${orderDown ? "" : tableNoMatches()}
         .errorMessage=${listError}
         .readError=${
           failure && {

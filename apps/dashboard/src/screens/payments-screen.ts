@@ -2320,6 +2320,16 @@ export class PaymentsScreen extends LitElement {
 
   @state() private backupAudit?: symbol;
   @state() private auditUnreachable = false;
+  readonly #auditConnection = (failed: boolean) => {
+    this.auditUnreachable = failed;
+  };
+
+  override willUpdate(): void {
+    if (!this.canManageHardware) {
+      this.backupAudit = undefined;
+      this.auditUnreachable = false;
+    }
+  }
 
   async #toggleBackupAudit(event: CustomEvent<{ open: boolean }>): Promise<void> {
     const section = event.currentTarget as HTMLElementTagNameMap["wt-disclosure"];
@@ -2403,9 +2413,7 @@ export class PaymentsScreen extends LitElement {
                   : keyed(
                       this.backupAudit,
                       html`<dashboard-backup-audit
-                        .onConnectionFailure=${(failed: boolean) => {
-                          this.auditUnreachable = failed;
-                        }}
+                        .onConnectionFailure=${this.#auditConnection}
                         .api=${this.api}
                       ></dashboard-backup-audit>`,
                     )

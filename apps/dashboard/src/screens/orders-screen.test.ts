@@ -604,6 +604,7 @@ describe("dashboard Orders", () => {
     const dialog = root.querySelector("dashboard-order-detail-dialog")!.shadowRoot!;
     const retry = () => dialog.querySelector<HTMLElement>("[data-first-read-retry]");
     await expect.poll(retry).toBeTruthy();
+    expect(table.shadowRoot!.textContent).not.toContain("Nothing matches your search or filters.");
     expect(table.readError).toBeUndefined();
     expect(root.querySelector("[data-first-read-failed]")).toBeNull();
     retry()!.focus();
