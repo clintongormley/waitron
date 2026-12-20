@@ -1,0 +1,472 @@
+# Usuaris
+
+Fes servir **Usuaris** per mantenir al dia les dades i els rols d’accés del teu equip. Els rols
+d’accés decideixen què pot fer cada persona; els rols de personal la posen al quadrant i als
+dispositius que admeten aquest rol.
+
+Per trobar una opció, escriu-ne l’etiqueta a **Cerca pàgines** i tria la finestra que vols obrir; si diverses files l’ofereixen, tria la que vulguis.
+
+Fes servir **Cerca usuaris** per trobar un nom, una adreça electrònica o un telèfon. Obre **Filtres** i tria **Rols d’accés** o **Estat** per acotar la llista; **Qualsevol estat** inclou els comptes desactivats.
+
+Treu un filtre triat amb la **✕** de la seva etiqueta, sota la barra d’eines. Quan hi ha dues etiquetes o més, tria **Esborra tots els filtres** per treure-les alhora.
+
+La cerca i l’ordenació per columnes abasten totes les persones que coincideixen amb els filtres. Fes servir **Pàgina anterior** i **Pàgina següent** per recórrer els resultats, de 50 en 50.
+
+## Noms i dades de contacte {#staff-details}
+
+Com a responsable, selecciona la fila d’una persona, o tria **Edita…** al seu menú, per canviar-ne els noms i el telèfon.
+Per no perdre el lloc a la llista, obre la fila o el seu enllaç **Edita…** en una pestanya nova amb
+Ctrl-clic (Cmd-clic en un Mac). La pestanya obre **Usuaris** amb l’editor d’aquella persona. Tanca’l
+per veure la llista, o fes servir el botó Enrere del navegador per tancar un editor que hagis obert des de la llista.
+
+La seva adreça electrònica és la seva adreça d’accés. Per canviar la d’una altra persona cal un permís addicional, que per defecte només té Administrador.
+
+Per a un telèfon estranger, comença amb `+` i el prefix del país, per exemple `+44 7700 900123`.
+
+Tria **Idioma** i **Desa** per definir el seu idioma desat. Si el seu tauler segueix el
+navegador, tria l’idioma explícitament, encara que ja es mostri. El tauler l’aplica quan es
+torna a carregar, quan s’hi torna a iniciar la sessió o quan s’hi torna; la caixa el fa servir en el
+proper inici de sessió. Si canvies aquí la teva pròpia preferència, la pàgina actual es manté en
+l’idioma que té.
+
+## Accés al compte {#account-access}
+
+Mantén com a mínim un administrador actiu que pugui iniciar la sessió al tauler amb contrasenya,
+Google o una clau d’accés. Un PIN sol només dona accés a la caixa.
+
+Els responsables poden afegir una persona i enviar-li la invitació, tornar a enviar una invitació,
+restablir-ne el PIN o l’accés, i desactivar o tornar a activar-ne el compte. Restablir un PIN
+l’esborra; la persona en tria un de nou. Restablir l’accés n’esborra les credencials i envia una
+invitació nova si el correu electrònic està configurat; per saber quan Waitron no ho permet,
+consulta [Pèrdues habituals](data-protection.md#breach-losses). Desactivar un compte també
+n’esborra el PIN, la contrasenya, les claus d’accés, la configuració de la verificació en dos
+passos, els codis de recuperació i la vinculació amb Google. Tornar-lo a activar envia una invitació nova. Waitron no permet restablir l’accés ni tornar a activar una persona sense adreça electrònica fins que n’hi afegeixis una amb **Edita…**. Només pots canviar l’accés d’una altra persona si
+tens tots els permisos que té.
+
+Pots definir el primer PIN d’una persona en una caixa mentre el seu compte està pendent, també
+després de **Restableix l’accés** o de tornar a activar-ne el compte. Apareix com a activa a Usuaris i
+pot iniciar la sessió a qualsevol caixa que el seu rol permeti. Més endavant pot definir la primera contrasenya del tauler amb **He oblidat la contrasenya**.
+Waitron li envia un correu per avisar-la que la contrasenya ha canviat, i conserva el mateix PIN.
+
+Obre **Rols d’accés — què pot fer**, marca els rols que la persona necessita i desmarca els que
+vulguis treure. Prem **Desa els rols d’accés**. Els rols bloquejats continuen marcats. Només pots
+canviar un rol si tens tots els seus permisos. Una persona **Sense rol d’accés** pot iniciar la
+sessió i fer servir les seves pàgines personals. Els canvis de rol no invaliden les invitacions ni
+les contrasenyes temporals. Desa els noms i les dades de contacte per separat.
+
+Per configurar el correu dels comptes, obre [Correu electrònic](email.md#set-up). Si una invitació no arriba en uns minuts, revisa el correu brossa del destinatari i Correu electrònic abans de tornar-la a enviar. Només funciona la contrasenya temporal més recent. Waitron permet tornar a enviar una invitació com a màxim un cop per minut.
+
+Si el teu nom apareix a la llista d’inici de sessió d’una caixa aparellada, tria’l i introdueix els
+sis dígits de la teva invitació. Introdueix dues vegades un PIN nou i tria **Desa** per iniciar la
+sessió. Si més endavant necessites una contrasenya per al tauler, tria **He oblidat la contrasenya**
+al tauler. Conserves el PIN de la caixa.
+
+Per configurar un compte convidat al tauler, obre’l des d’una xarxa que pugui arribar al teu servidor.
+Introdueix la teva adreça electrònica i escriu els sis dígits de la invitació a **Contrasenya**.
+Després tria una contrasenya per al tauler i un PIN per a la caixa. Tens 24 hores per desar-los
+amb aquesta contrasenya temporal.
+
+Per iniciar la sessió amb una altra adreça electrònica, tria **Canvia** al costat de l’adreça a la pantalla d’inici de sessió.
+
+A la pantalla de la clau d’accés, **Inicia la sessió amb una clau d’accés** comença la verificació
+amb la clau i **Fes servir la contrasenya** obre la pantalla de la contrasenya.
+A la pantalla de la contrasenya, tria **He oblidat la contrasenya**. La confirmació és la mateixa
+per a totes les adreces. Introdueix els sis dígits del correu a **Contrasenya**. Escriu dues
+vegades la contrasenya nova i tria **Desa la contrasenya** en un termini de deu minuts. Després
+inicia la sessió amb la contrasenya nova i el codi de l’autenticador si en fas servir un. La
+contrasenya antiga funciona fins que desis la nova.
+Després de cinc intents fallits d’inici de sessió amb sis dígits, el servidor bloqueja durant
+30 minuts l’accés amb contrasenya temporal i les sol·licituds d’una contrasenya temporal nova. Si
+una invitació arriba a aquest límit, demana un altre correu quan acabi l’espera. Un responsable
+la pot tornar a enviar durant l’espera, i després podràs fer servir la contrasenya temporal nova.
+
+Si oblides el PIN de la caixa, tria el teu nom i després **Has oblidat el PIN?** sota el teclat.
+Introdueix el codi de sis dígits del teu correu, tria un PIN nou i torna’l a introduir per desar-lo.
+Després de desar-lo, inicia la sessió amb el PIN nou. Si demanes un altre codi, fes servir el més recent.
+
+Waitron et demana que tornis a iniciar la sessió abans de convidar algú, tornar a enviar una
+invitació, restablir-ne l’accés, desactivar o tornar a activar-ne el compte, o canviar una adreça
+electrònica, un rol o l’estat d’un compte a **Usuaris**. Això inclou canviar la teva pròpia adreça
+a **Usuaris**. Crear, copiar, editar o eliminar un rol d’accés també necessita aquesta
+confirmació. Els noms, els telèfons i el restabliment del PIN no la necessiten. També confirmes abans de canviar les còpies de seguretat o la clau de les còpies, descarregar fitxers de recuperació, o exportar
+la configuració o les dades d’un altre membre del personal. La mateixa finestra
+cobreix connectar o desconnectar proveïdors de pagament, canviar el servidor de correu o la
+connexió amb Cloud, activar l’accés remot, preparar un servidor de substitució, instal·lar un
+certificat fiscal, canviar la raó social, el domicili social o el compte bancari i eliminar un servidor. Fes servir la contrasenya o la clau d’accés, més un
+codi de l’autenticador o de recuperació si el teu compte en fa servir. La
+confirmació cobreix aquestes accions en aquest navegador durant 15 minuts, o fins que acabi la sessió.
+Tria **Cancel·la** per deixar l’acció sense fer. Si el disc és ple, obre **Estat del servidor** i fes servir
+**Allibera** per fer espai abans de confirmar. Consulta [Com alliberar espai al servidor](box-status.md#free-space).
+
+## Rols d’accés {#access-roles}
+
+Tria els rols d’accés segons el que cada persona necessita fer, no segons el seu càrrec. Els
+permisos se sumen: algú amb els rols d’accés Cambrer i Comptable pot fer el que permeti qualsevol
+dels dos. Els rols de personal són independents; posen les persones al quadrant i a les pantalles
+d’inici de sessió dels dispositius, i no donen cap permís.
+
+Obre **Rols d’accés** a **Equip** per crear un rol per a una feina, com ara Comptable. Tria
+**Afegeix un rol d’accés**, escriu un nom, marca’n els permisos i prem **Desa**. Obre un rol
+existent per canviar-ne les marques. Fes servir **Copia el rol** per partir dels seus permisos amb
+un nom nou. Per eliminar un rol personalitzat, tria **Elimina el rol** i comprova quantes persones
+el perdran abans de confirmar.
+Només pots canviar o copiar els rols dels quals tens tots els permisos.
+
+Per comparar dos rols l’un al costat de l’altre, fes Ctrl-clic en un rol desat o en el seu enllaç
+**Edita** per obrir-lo en una pestanya nova. En un Mac, fes servir Cmd-clic. Tria **Enrere** des del rol per tornar a la llista.
+
+Activa **Ajuda** a la capçalera del tauler i obre la bombolla d’un permís per comprovar què
+permet abans de marcar-lo. Personal, Supervisor i Responsable són punts de partida integrats amb
+permisos que pots canviar. Administrador sempre ho té tot, inclosos els permisos que s’afegeixin més endavant; les seves marques estan bloquejades.
+Els rols integrats no es poden reanomenar ni eliminar.
+Si dos noms de rol coincideixen en el teu idioma, fixa’t en l’etiqueta del rol integrat quan en triïs un.
+
+Assigna els rols a les persones a **Usuaris**, a **Rols d’accés — què pot fer**, i desa-hi els
+canvis. Crear un rol no l’assigna a ningú. Mantén com a mínim un Administrador actiu que pugui
+iniciar la sessió al tauler.
+
+## El teu compte {#own-account}
+
+A la caixa, obre **Més** i tria el teu nom. A **Tu**, pots obrir les teves hores o el teu horari,
+canviar el PIN, triar l’idioma o actualitzar el telèfon. Quan canvies el PIN, la caixa torna a
+l’inici de sessió. Fes-hi servir el PIN nou.
+
+Al tauler, obre el menú del compte per triar l’idioma o veure **El meu horari**.
+A **Configuració del compte**, obre **Les teves dades** i tria **Edita** per canviar el nom, els
+cognoms, el nom visible, l’adreça electrònica o el telèfon. Per canviar el PIN, tria **Canvia** al costat de **PIN**.
+Obre **Inici de sessió** per gestionar la contrasenya, les claus d’accés, l’aplicació d’autenticació i Google, si està disponible.
+Fes servir el menú d’enllaç del navegador sobre **Configuració del compte…** per copiar-ne l’adreça o obrir-la en una pestanya nova.
+
+Aquests canvis fan servir la mateixa confirmació de 15 minuts que les altres accions protegides. Si
+fas servir un autenticador, introdueix-ne el codi actual per a cada canvi d’inici de sessió; un
+codi de recuperació no el pot substituir.
+Pots definir una contrasenya amb **Afegeix** si normalment inicies la sessió amb una clau d’accés.
+
+Comença un telèfon estranger amb `+` i el prefix del país.
+
+Per confirmar una adreça electrònica nova, introdueix el codi que s’hi envia. Si el correu electrònic no està configurat, fes servir l’enllaç a la configuració o l’acció **Inicia la sessió com a administrador** de l’estat del correu; després torna al teu compte, torna a introduir l’adreça nova a **Les teves dades** i desa. Si el codi no arriba en uns minuts, torna a introduir l’adreça nova i desa: només funciona el codi més recent.
+
+A **Inici de sessió**, tria **Afegeix una clau d’accés** al costat de **Claus d’accés**.
+Segueix les indicacions del teu gestor de contrasenyes per afegir-la. Per treure una clau d’accés, tria **Treu** al seu costat.
+A la xarxa del local, afegeix i fes servir les claus d’accés a `https://waitron.local`, no a l’adreça IP del servidor.
+
+Si el teu local té una adreça per al personal per accedir-hi des de fora, inicia-hi la sessió amb
+la teva adreça electrònica i la contrasenya habituals. Per fer servir una clau d’accés en aquesta
+adreça, obre-hi **Configuració del compte** i afegeix-n’hi una, encara que ja en facis servir una a
+l’adreça local del local. Si aquesta adreça per al personal canvia, inicia la sessió amb la contrasenya a l’adreça nova i afegeix-hi una clau d’accés nova.
+
+## Descarrega les teves dades {#own-data}
+
+Obre **Configuració del compte** des del menú del compte i, a **Les teves dades**, prem **Descarrega**
+al costat de **Còpia de les teves dades**. Reps un fitxer ZIP amb les dades del perfil i d’inici de
+sessió en fitxers `.json`. Si el local planifica el personal o registra la jornada a Waitron, la
+descàrrega també pot contenir les dades laborals, el quadrant, les absències, els rols de personal i
+les preguntes sobre la teva assistència en fitxers `.json`, i el teu registre de jornada en PDF i en
+un full de càlcul d’Excel (`.xlsx`). També hi pot haver un `actions.json`:
+les vendes completes ja registrades l’anul·lació de les quals vas autoritzar, les devolucions que vas
+demanar, autoritzar o de les quals vas registrar el resultat, i les obertures del calaix de caixa que
+vas fer o autoritzar. També inclou l’efectiu que vas afegir, retirar o comptar, els tancaments de
+calaix que vas acabar, els pagaments de comptes que vas demanar o confirmar i les reimpressions de
+tiquets que vas demanar. El fitxer `adjustments.json` recull les
+cancel·lacions de plats i els descomptes que vas fer o que vas aprovar per a una altra persona. Si
+vas decidir sobre algun pagament retingut, mira `payment-holds.json`.
+
+Consulta `payment-actions.json` per als pagaments amb targeta que vas demanar o resoldre i les
+devolucions que vas autoritzar o confirmar. Un pagament o una devolució també pot aparèixer a
+`actions.json`. Mira `adjustment-credits.json` per als plats ajustats que se’t van atribuir. També
+pots veure el mateix plat a `staff-actions.json`.
+
+Consulta `service-actions.json` per a les teves accions en comandes i en el servei de taula. Hi
+apareix una comanda de taulell aparcada només si vas ser l’última persona que la va aparcar.
+Consulta `department-transfers.json` per als traspassos entre departaments que vas resoldre.
+
+Mira `staff-actions.json` per als comptes, els esborranys i les línies que se t’atribueixen, les
+alertes que vas atendre, l’activitat registrada, els correus relacionats amb tu, els tiquets que vas
+lliurar i els ajustos que vas desar per última vegada.
+Si vas decidir absències, canvis de torn o respostes d’assistència d’altres persones, o vas publicar
+un quadrant, mira `workforce-decisions.json` per a les referències dels registres i les dates.
+
+Mira `menu-publications.json` per a les edicions de carta que vas publicar o programar i les
+cancel·lacions registrades al teu nom. Si Reserves està activat, `bookings-created.json` recull les
+reserves que vas crear, i `booking-payments-recorded.json`, els pagaments de reserves que vas registrar.
+
+Un `README.txt` explica cada fitxer, qui més rep les dades, quant de temps es conserven i quins són
+els teus drets. La descàrrega no conté mai cap secret, com ara el PIN o la contrasenya. Per a
+qualsevol altra qüestió sobre les teves dades, pregunta al local.
+
+## Descarrega les dades d’una altra persona {#person-data}
+
+Com a administrador, pots descarregar la còpia de les dades d’una altra persona, per exemple quan
+algú que ha deixat el local te la demana. A **Usuaris**, posa **Estat** a **Qualsevol estat** si la
+persona està desactivada, obre el menú de la seva fila i tria **Descarrega les seves dades**. Reps
+els mateixos fitxers que la persona obté amb **Còpia de les teves dades**, amb el `README.txt` en
+l’idioma que la persona va triar, o en l’idioma del local si no n’ha triat cap. Els responsables no
+veuen aquesta acció. Waitron no guarda cap llista d’aquestes sol·licituds, així que anota la
+sol·licitud i la teva resposta als registres propis del local.
+Per al termini d’un mes per respondre i les altres obligacions del local, consulta
+[Protecció de dades](data-protection.md#who-does-what).
+
+## Descarrega les dades d’un client d’una factura {#invoice-customer-data}
+
+Quan un client pregunta quines dades seves té el local, un administrador pot cercar-ne les factures
+completes per identificador i descarregar-les. A **Comandes**, prem **Cerca un client d’una factura**.
+Introdueix el NIF, el NIE o el CIF del client al primer camp, mantén **NIF espanyol** i prem
+**Cerca**. En aquesta cerca, les majúscules i minúscules, els espais, els punts, els guions i un ES
+al principi no hi influeixen. Per a un altre document, tria’n el tipus i el país emissor, i
+introdueix el número al primer camp exactament com es va registrar, amb els espais i les majúscules
+i minúscules. La finestra mostra les factures completes que coincideixen amb la cerca. Si tens
+accés a **Factures**, obre un resultat en una pestanya nova per mantenir la cerca oberta. Prem
+**Descarrega les seves dades** per obtenir un ZIP amb una còpia en PDF de cada factura, un fitxer
+`invoices.json` amb el nom, el número fiscal, el tipus de document i el país emissor quan n’hi ha, l’adreça de cada factura i totes les adreces electròniques a les quals el servidor la va enviar o ho va intentar, i un
+`README.txt` en l’idioma del local. Els responsables no veuen aquesta acció. Una reserva no conté
+cap número fiscal, així que aquesta cerca no troba reserves; sí que troba la factura completa d’un
+pagament registrat en una reserva, com troba qualsevol altra factura completa. Waitron no guarda cap llista d’aquestes sol·licituds, així que
+anota la sol·licitud i la teva resposta als registres propis del local. Per al termini d’un mes per
+respondre i les altres obligacions del local, consulta [Protecció de dades](data-protection.md#who-does-what).
+
+## Tria el color d’un rol de personal {#staff-role-colour}
+
+Quan editis un rol de personal, obre **Color** per veure quins altres rols ja fan servir cada color.
+
+## Tria on treballa un rol de personal {#staff-role-areas}
+
+A **Rols de personal**, **Treballa a** mostra on s’aplica cada rol. Obre **Filtres** per
+trobar rols per lloc. Per canviar on treballa un rol, selecciona’n la fila i tria **A tot arreu** o
+**Només en aquests llocs**. Si limites el rol, selecciona com a mínim un departament o una estació de preparació.
+Al Calendari, aquests són els llocs on pots pintar personal per a aquest rol.
+
+Si la llista de rols, persones o llocs no es carrega, selecciona **Torna-ho a provar**.
+
+Per obrir un rol en una pestanya nova, fes Ctrl-clic a la seva fila o a l’enllaç **Edita…** (Cmd-clic en un Mac).
+
+Per treure un lloc d’un rol, primer esborra la pintura d’aquest rol al lloc, a la temporada o al dia
+especial on la vas pintar. Després torna a **Rols de personal** i desa la llista més curta.
+
+Si la llista mostra un departament o una estació de preparació que no està disponible, desmarca’l abans de desar.
+
+## Elimina un rol de personal {#delete-staff-role}
+
+A la llista de rols de personal, tria **Elimina** al menú de la fila del rol. Comprova quantes persones
+el tenen i quins perfils de dispositiu no tenen cap altre rol de personal visible seleccionat; després confirma. Això treu el rol a aquestes persones i n’elimina els blocs de personal.
+Els torns existents conserven el nom del rol. Per assignar torns nous, tria un altre rol.
+
+## Rols de personal per persona {#job-roles}
+
+Per posar algú al quadrant i a la llista d’inici de sessió dels dispositius que admeten el seu rol, obre’n l’editor a **Usuaris**, tria els seus **Rols de personal** i prem
+**Desa els rols de personal**. Necessites permís per gestionar l’horari. Aquestes etiquetes es desen per separat de
+les dades de la persona. Si algú les canvia mentre edites, prem **Torna a carregar** per veure’n els
+rols més recents abans de tornar a triar.
+
+## Cerca un perfil de dispositiu {#device-profiles}
+
+A **Equipament**, obre **Perfils de dispositiu**. Cerca per nom, tipus de dispositiu, on dona servei el
+perfil o què pot fer. Quan una coincidència queda amagada al resum, la fila mostra els detalls que coincideixen.
+Selecciona una fila per editar-la, o fes Ctrl-clic a la fila o a **Edita** al seu menú **⋮** per obrir-la en una pestanya nova
+(Cmd-clic en un Mac). Fes servir el seu
+menú **⋮** per duplicar-la o eliminar-la. Amb **Gestiona els dispositius i les impressores**, selecciona el número d’**En ús a** per
+obrir **Dispositius** amb els dispositius actius que fan servir aquest perfil. Si un perfil encara està en ús, el
+diàleg d’eliminació ofereix **Conserva’l** i **Obre aquests dispositius**.
+
+Quan obres **Dispositius** des d’un perfil, selecciona × al seu filtre per tornar a veure tots els dispositius.
+
+Tria **Afegeix un perfil** i després **Caixa de taulell**, **Telèfon o tauleta de cambrer**, **Pantalla
+d’estació de cuina** o **Pantalla del passe**. Tria **Següent** per revisar i ajustar la configuració abans de desar. Per
+passar d’una caixa a una pantalla de cuina, afegeix un perfil nou.
+
+Quan aparegui **Torna-ho a provar**, fes-lo servir per tornar a carregar les opcions que falten sense perdre els canvis.
+
+En un telèfon, toca l’encapçalament de cada secció per obrir-la o tancar-la. Pots deixar diverses seccions obertes i
+prémer **Desa** una sola vegada per a tot el perfil.
+
+En un perfil de caixa, tria la [zona inicial](table-service.md#device-zones) a **On dona servei**.
+A **Què pot fer**, tria la pantalla de cuina i les estacions o zones que abasta. Fes servir
+**Pantalla inicial** per triar la primera pantalla. Per donar sortida a les comandes i marcar-les com a preparades des d’un passe, activa
+**Permet donar sortida a les comandes i marcar-les com a preparades** i **Marca els plats com a preparats**.
+
+En un perfil de cuina, obre **Pantalla de cuina**. Tria la pantalla i les estacions o zones que
+abasta. Tria les accions per a **Estació** o **Passe** a **Què pot fer**.
+Tria **Pantalla del passe** per a una pantalla que la gent només mira. Després tria **Desa**.
+
+A **Impressores i lectors de targetes**, marca les feines que pot fer cada impressora en aquest perfil. La primera
+impressora utilitzable que marquis per a una feina passa a ser la predeterminada. Quan hi ha diverses impressores marcades, fes servir
+**Fes-la predeterminada** per triar quina fan servir les caixes que segueixen aquest perfil. Selecciona l’encapçalament d’una columna
+per ordenar la taula. Tria els lectors de targetes a sota.
+
+Per imprimir els tiquets de les estacions, tria la impressora a **Estacions de preparació**.
+
+Si moure o eliminar una zona deixaria un perfil de dispositiu sense cap lloc on prendre comandes, tria
+una altra zona permesa o canvia el departament del perfil i torna-ho a provar.
+
+## Qui pot iniciar la sessió en un dispositiu {#device-profile-sign-in}
+
+Obre **Perfils de dispositiu** i edita el perfil que fa servir el dispositiu. A **Qui hi pot iniciar sessió**,
+selecciona’n els rols de personal i desa. Per exemple, selecciona Cambrer per a un dispositiu que fa servir el personal de sala.
+Tothom que tingui un rol de personal seleccionat pot iniciar la sessió; els seus permisos continuen decidint què pot fer.
+Deixa tots els rols de personal sense marcar perquè no hi pugui iniciar la sessió ningú. Quan afegeixes un perfil, comença amb tots
+els rols de personal actuals seleccionats. En copiar un perfil se’n conserven les seleccions. Quan afegeixis un rol de personal més endavant, selecciona’l als
+perfils on els qui el tenen necessiten iniciar la sessió. Un perfil de cuina no té **Qui hi pot iniciar sessió**.
+Qualsevol persona amb PIN pot obrir **Tu** a **Estació** o **Passe**. La pantalla continua registrant els canvis en els plats
+al seu propi nom.
+
+Després de canviar el temps d’inactivitat, el fitxatge o les pantalles disponibles en un perfil de
+dispositiu, una caixa oberta aplica el canvi quan no té cap comanda oberta. Quan la caixa hagi rebut una pantalla
+inicial nova, tanca la sessió i torna-la a iniciar per obrir-la.
+
+Per fer servir el teu compte, tria **Una altra persona…** a la pantalla d’inici de sessió de la caixa. Cerca el teu nom
+i introdueix el PIN. Pots consultar el teu horari, canviar el PIN, triar l’idioma o actualitzar
+el telèfon. Si el teu local registra la jornada, també pots fitxar l’entrada i consultar les teves hores.
+Tria **Fet** quan tornis la caixa.
+També torna a l’inici de sessió al cap de 30 segons sense cap toc ni cap tecla premuda.
+
+## Planifica el quadrant {#rota}
+
+Obre **Equip** → **Quadrant**, o cerca **Personal**. A **Setmana** és on assignes les persones i publiques el quadrant. Fes servir **Mostra** per triar **Tothom** o una àrea. **Mes** mostra quantes persones necessita cada àrea. Selecciona una data per veure’n els rols i les hores, i tria **Quadrant d’aquesta setmana** per obrir aquella setmana. **Avui** et torna a la setmana o al mes actual.
+
+Per consultar el personal sense sortir de la setmana, fes Ctrl-clic a **Necessitats de personal** (Cmd-clic en un Mac). A **Mes**, pots fer el mateix amb una temporada o un dia especial després de seleccionar una data.
+
+Si la setmana, el mes o els avisos laborals no es carreguen, selecciona **Torna-ho a provar** sota els controls de data.
+Si estàs publicant el quadrant, torna-ho a provar a la finestra oberta. Podràs publicar quan s’hagin carregat els avisos.
+
+Per obrir en una altra pestanya un torn desat d’una setmana en esborrany, fes-hi Ctrl-clic (Cmd-clic en un Mac). La pestanya nova mostra la setmana amb el torn obert.
+
+Selecciona un torn sense cobrir per veure qui el pot cobrir. Per tancar la llista, toca fora o tria **Cancel·la** en un telèfon.
+
+Si estàs configurant el personal, segueix els passos de **Setmana**.
+
+- Afegeix els rols que necessites a **Rols de personal**.
+- Obre cada persona a **Usuaris** i tria’n els rols de personal.
+- Tria **Necessitats de personal** per pintar la setmana estàndard de la temporada actual. Indica quantes persones necessites per a cada rol, àrea i hora, i desa. Fes servir les fletxes de l’editor per configurar una altra temporada. La targeta de configuració de **Setmana** obre l’editor de la setmana que estàs planificant.
+- Obre **Setmana**, posa persones als torns i publica el quadrant.
+
+Per a un dia especial, tria’n la data a **Mes** i obre’n l’editor de personal. Pots canviar entre **Horari d’obertura** i **Personal** en tots dos editors. Tanca l’editor per tornar a la setmana, al mes o a la vista de Calendari des d’on l’has obert.
+
+Si el personal o els rols de personal no es carreguen, selecciona **Torna-ho a provar** a l’editor.
+
+En un dia especial, una data que segueix la seva temporada mostra el personal de la temporada en blocs atenuats. Dibuixar un bloc comença una configuració pròpia amb el personal que veus en aquella data ja col·locat. Fes servir el menú **⋯** de la data per tornar a **Aplica la configuració de la temporada** o **Esborra** el personal d’aquella data. Si copies una data que segueix la temporada, les dates seleccionades segueixen les seves pròpies temporades.
+
+Quan les dates especials tenen inicis de jornada diferents, fes servir l’escala horària al costat de cada data. **Copia a…** conserva les hores dels teus blocs. Si un bloc travessa l’inici de la jornada en una data seleccionada, treu aquesta data de la selecció i pinta-la per separat.
+
+Abans d’aprovar un canvi de torn, obre **Equip → Aprovacions** i comprova la data i les hores de cada
+torn de la sol·licitud. Un torn que acaba l’endemà mostra **(+1)** al costat de l’hora de final.
+Pots veure les mateixes hores abans d’acceptar una oferta a **El meu horari**, a la caixa o al tauler.
+Mentre s’edita qualsevol de les dues setmanes, **El meu horari** mostra **S’està modificant
+l’horari d’aquest torn.** sota la data i les hores publicades.
+**Accepta** a **El meu horari** i **Aprova** i **Rebutja** a **Aprovacions** tornen quan tots dos
+torns estan publicats sense canvis. Si gestiones el quadrant i deses un canvi de persona o d’hores
+en qualsevol dels dos torns, o n’elimines un, el canvi obert desapareix de l’horari de totes dues
+persones. Això també retira les ofertes que esperen la decisió d’un responsable.
+
+## Hores i descansos {#hours}
+
+Quan inicies la sessió, comprova el torn que apareix sota el teu nom, si n’hi ha un. Tria **Fitxa l’entrada**, o
+tria **No estic treballant** per obrir la caixa sense fitxar l’entrada; aquest inici de sessió no compta com a
+ús de la caixa. Si inicies la sessió durant un descans, tria **Acaba el descans** per reprendre la feina, o **Ara no** per obrir
+la caixa; aquest inici de sessió compta com a ús de la caixa.
+
+Si Waitron té preguntes sobre les teves hores, apareix **Comprova les teves hores** quan tries
+**Fitxa l’entrada**. Tria **És correcte** si la sortida que ha afegit Waitron és correcta, o **Corregeix les meves hores** per
+canviar o afegir una hora. Si Waitron pregunta per una estona en què vas fer servir la caixa fora de les hores fitxades,
+o per un torn del quadrant sense entrada ni sortida, tria **No estava treballant** si no treballaves: la
+pregunta es tanca i les teves hores es queden com estan. Si treballaves quan vas fer servir la caixa, **Corregeix les meves hores** manté aquella hora a dalt i ofereix
+només els canvis que hi encaixen: l’entrada o la sortida d’un torn, un torn a part o, en un dia sense
+torn, un torn per afegir. Si un responsable proposa hores que falten, comprova-les i tria **Accepta** o
+**No hi estic d’acord**. Tria **Respon més tard** per fitxar l’entrada ara; les preguntes tornen la propera vegada que fitxis l’entrada,
+i fins aleshores el teu nom a **Més** i **Les meves hores** a **Tu** mostren quantes n’hi ha pendents.
+
+Fes servir **Comença el descans** i **Acaba el descans** per a una pausa durant el torn. Tria **Fitxa la sortida** quan acabis la feina, revisa la jornada i confirma. Per deixar la caixa sense fitxar la sortida, fes servir **Tanca la sessió**.
+
+Obre **Més**, tria el teu nom i després **Les meves hores**. Tria **Setmana**
+o **Mes** per comparar el temps registrat amb el quadrant. Fes servir les fletxes al costat del període per veure
+dates anteriors o posteriors, i **Avui** per tornar a aquesta setmana o a aquest mes. Obre un dia per veure’n el quadrant, les hores
+registrades i qui les va afegir. A la caixa, mentre hi ha una pregunta pendent, **Les meves hores** s’obre en el seu dia,
+on la pots respondre.
+
+Al tauler, obre **Les meves hores** des del menú del compte. Obre **Comprova les teves hores** sobre el període si tens preguntes per respondre.
+Fes servir les fletxes al costat del període per veure dates anteriors o posteriors, i **Avui** per tornar a aquesta
+setmana o a aquest mes.
+Selecciona un dia per revisar-lo i després tria **Tanca** per tornar al període.
+Si **Exporta el registre de jornada** està disponible, pots començar una exportació amb el període que estàs veient.
+Si les teves hores o preguntes no es carreguen, selecciona **Torna-ho a provar** a la finestra oberta o a la pàgina.
+
+A la caixa o al tauler, tria **Corregeix les meves hores** al dia que té una hora incorrecta o que falta. La finestra
+mostra les hores d’aquell dia: canvia les incorrectes i omple les que vas oblidar. Si vas oblidar acabar un
+descans, omple el seu **Final del descans** buit. Si vas oblidar fitxar un descans sencer, tria **Afegeix un descans**
+sota la sortida d’aquell torn i introdueix quan va començar i quan va acabar. En un dia amb un torn al quadrant, **Torn previst**
+omple les hores d’aquell torn; selecciona’l de nou per recuperar les hores que mostrava la finestra quan es va obrir.
+Si ja has enviat una hora per aprovar, omple només la que falta.
+Explica el motiu i després tria **Envia per a aprovació**. Obre el mateix dia per veure la sol·licitud. Si el tauler
+indica que les teves hores han canviat, tanca l’editor i torna a triar **Corregeix les meves hores** abans d’enviar. Si un responsable t’envia un canvi, respon-lo a **Comprova les teves
+hores** o a **Les meves hores** a la caixa, o a **Les meves hores** del tauler.
+
+## Compara el temps previst i el treballat {#planned-actual}
+
+Obre **Planificat i real** a **Equip**. Fes servir les fletxes per avançar o retrocedir una setmana
+i **Avui** per tornar a aquesta setmana. Selecciona l’encapçalament d’una columna per
+ordenar les files. Fes servir **Personalitza les columnes** per canviar l’ordre de les columnes o amagar **Avisos**.
+
+## Aprova les jornades acabades {#approve-hours}
+
+A la caixa, obre **Més** i tria **Hores per aprovar** o **Per aprovar**. El número indica quantes sol·licituds, desacords
+i jornades acabades pots gestionar des de la caixa. A **En desacord**, compara el canvi del responsable
+amb la resposta de la persona treballadora. Per canviar hores, tria **Edita** en una sol·licitud o un desacord, o obre una fila a
+**Jornades acabades**. Fes servir **Afegeix un descans** dins del torn o **Afegeix un torn** sota la llista. Si un
+descans no té final abans de la sortida del torn, omple el seu **Final del descans** buit. Una hora
+marcada amb **(+1)** és de l’endemà. Pots canviar-ne la data a la mateixa fila. Comprova el total nou,
+escriu el **Motiu** i després tria **Desa i envia a** la persona treballadora.
+
+Al tauler, obre **Equip** i tria **Per aprovar**. Mostra les mateixes llistes que la caixa.
+Tria **Aprova** o **Rebutja** en una sol·licitud a **Canvis demanats**. A **En desacord**, compara
+les hores proposades amb la resposta de la persona treballadora i després tria el botó amb el seu nom, com ara
+**Accepta l’hora de Ana**, quan estigui disponible. Per canviar les hores, tria **Edita** en una sol·licitud o
+un desacord, o obre una fila a **Jornades acabades**. S’obre tota la jornada: canvia les hores, afegeix un motiu
+i comprova el nou total treballat; després tria **Desa i envia a** la persona treballadora. La persona pot acceptar-ho
+o indicar-ne el desacord el proper cop que iniciï la sessió.
+
+Si **Hores** o **Per aprovar** no es carrega, tria **Torna-ho a provar** sota els filtres.
+Si veus **Torna-ho a provar** en una correcció després d’enviar-la, comprova si el servidor va rebre
+la teva proposta sense tornar-la a enviar.
+
+Al tauler, fes Ctrl-clic en una fila de **Jornades acabades** (Cmd-clic en un Mac) per obrir la jornada
+en una altra pestanya i no perdre el lloc a la llista. La mateixa drecera funciona a **Edita** en una sol·licitud
+o un desacord, i a **Obre la jornada per proposar un canvi** després de triar una persona treballadora i una data. A la pestanya
+nova, l’editor s’obre sobre **Per aprovar**.
+
+Per canviar un dia sobre el qual ningú no ha preguntat, tria la **Persona treballadora** i la **Data** sobre les llistes i després
+**Obre la jornada per proposar un canvi**. Un torn que va començar aquell dia sense sortida mostra buida
+l’hora de **Sortida**. Omple-la per tancar el torn, o deixa-la buida per no enviar cap sortida. Si
+tries el teu propi nom, canvia les teves hores a **Les meves hores**.
+
+Comprova els totals treballats a **Jornades acabades** i després tria **Aprova-les totes**. Si la llista canvia
+mentre la revises, comprova les hores actualitzades abans de tornar a aprovar. Obre **Hores** per veure els canvis
+que esperen la resposta d’una persona treballadora.
+
+Per consultar l’estat de cada jornada en una exportació, busca **Aprovació de la jornada** al PDF o les
+files **day-approvals** a l’Excel. El total inclou les hores registrades mentre l’aprovació o un desacord estan
+pendents.
+
+## Tanca les hores del mes {#monthly-hours-close}
+
+Obre **Hores** al tauler. Fes servir les fletxes al costat del mes per canviar de mes, i
+**Avui** per tornar al mes actual. Comprova la data de tancament i després revisa les hores pendents del mes seleccionat. Per a un torn
+que acaba l’endemà, mira el mes en què va començar.
+
+Tria una persona treballadora i una data, o busca el dia a la llista d’hores treballades. Fes Ctrl-clic, Cmd-clic
+o clic amb el botó del mig a **Obre la jornada per proposar un canvi** per veure aquell dia a **Hores** en una altra pestanya.
+Fes servir la mateixa drecera a **Detalls** d’una sol·licitud per obrir-ne el dia amb la sol·licitud seleccionada.
+Fes-la servir a **Edita** dins del dia per obrir l’editor a **Hores** en una altra pestanya.
+
+Si el teu compte té una adreça electrònica i el teu local fa servir el seu propi servidor de correu, reps un recordatori
+el dia abans del tancament quan el mes té hores que falten per comprovar o sol·licituds pendents de revisió.
+Obre **Hores** des del correu i tria el mes que s’hi indica.
+
+Si gestiones la configuració del sistema, fes servir − o + per canviar **Dies laborables abans del tancament**, o escriu el número, i després tria **Desa**. Per defecte
+tens tres dies laborables per comprovar les hores. Els caps de setmana i els festius del calendari del local
+no consumeixen aquest termini. Posa-hi zero per tancar quan canviï el dia del local el primer dia del mes següent.
+
+Després del tancament, fes servir el **Total en tancar** del mes. Si corregeixes hores més endavant, **Canvi posterior al tancament**
+et mostra el total en tancar, el total actual i la diferència.
+
+Per actualitzar les xifres que ja has enviat d’un mes anterior, exporta el primer mes sencer
+que tanqui després del canvi. Busca **Ajustos de mesos anteriors** al PDF o
+les files **adjustments** a l’Excel. Els minuts positius augmenten el total anterior. Els minuts
+negatius el redueixen.
