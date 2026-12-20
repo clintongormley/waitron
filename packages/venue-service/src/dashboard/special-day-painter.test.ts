@@ -1718,7 +1718,9 @@ it("while the offer to add to a same-named day is shown, the paint row and the C
   part(painter, "new-instead")!.click();
   await settle(painter);
   expect(tick(painter, "2026-12-25").disabled).toBe(false);
-  expect(part(painter, "paint-row")!.querySelector("a.edit[href]")).not.toBeNull();
+  expect(
+    part(painter, "paint-row")!.querySelector('a.edit[href="/periods/period/p1"]'),
+  ).not.toBeNull();
   expect(paintButtons(part(painter, "paint-row")!).some((button) => button.disabled)).toBe(false);
 });
 

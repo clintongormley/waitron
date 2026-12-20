@@ -97,7 +97,7 @@ Select a block to change its role or headcount. Drag its top or bottom edge to c
 
 ## Edit periods and check their hours {#periods}
 
-Open **Periods** under **Venue setup**, beside **Calendar**. Choose a row to edit it, or **Add period** to create one. To keep the list open while you edit on a computer, right-click the row or **Edit** in its **⋮** menu and open the link in a new tab. Use the row’s **⋮** menu to edit or delete it. In a standard week or special day, choose the pencil beside a period to edit its details. Open the pencil link in a new tab to edit the period on **Periods**. Your unsaved hours stay in **Calendar**.
+Open **Periods** under **Venue setup**, beside **Calendar**. Choose a row to edit it, or **Add period** to create one. To keep the list open while you edit on a computer, right-click the row or **Edit** in its **⋮** menu and open the link in a new tab. Use the row’s **⋮** menu to edit or delete it. In a standard week or special day, choose the pencil beside a period to edit its details. Open the pencil link in a new tab to edit the period on **Periods**.
 
 Open **Colour** to see which other periods in the department use each colour. The season editor shows which other seasons use each colour.
 
