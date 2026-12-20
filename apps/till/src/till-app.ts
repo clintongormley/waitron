@@ -2429,6 +2429,7 @@ export class TillApp extends LitElement {
       this.#deviceNavigation(),
       this.counterServiceZoneId,
       requested,
+      this.floorAllZones,
     );
   }
 
