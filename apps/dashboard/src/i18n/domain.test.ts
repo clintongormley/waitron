@@ -294,3 +294,10 @@ it("words a device's printer choice: its paper, then switched off or busy", () =
   setLocale("es-ES");
   expect(printerChoiceDetail({ paperWidth: "a4", active: false })).toBe("A4 · desactivada");
 });
+
+it.each(["ca-ES", "ca-ES-valencia"])("names purchase regimes and VAT kinds in %s", (locale) => {
+  expect(regimeName("general", locale)).toBe("Règim general");
+  expect(regimeName("equivalence_surcharge", locale)).toBe("Recàrrec d’equivalència");
+  expect(vatKindName("ordinary", locale)).toBe("Corrent");
+  expect(vatKindName("capital", locale)).toBe("Bé d’inversió");
+});

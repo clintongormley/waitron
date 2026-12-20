@@ -1795,10 +1795,10 @@ const topics: {
     overrides: dashboardCloudAndEmail(regionalDashboardCatalogues["ca-ES-valencia"]),
   },
   {
-    name: "Catalan and Valencian dashboard Servers, Backups, Cloud services and Email refusals",
-    english: dashboardBoxCodeText("en"),
-    base: dashboardBoxCodeText("ca-ES"),
-    overrides: dashboardBoxCodeText("ca-ES-valencia"),
+    name: "Catalan and Valencian dashboard refusals",
+    english: localizedCodeText(dashboardCodes, "en"),
+    base: localizedCodeText(dashboardCodes, "ca-ES"),
+    overrides: localizedCodeText(dashboardCodes, "ca-ES-valencia"),
   },
   {
     name: "Catalan and Valencian dashboard Devices and Device profiles",
@@ -2010,10 +2010,10 @@ const topics: {
     overrides: dashboardInvoices(regionalDashboardCatalogues["ca-ES-valencia"]),
   },
   {
-    name: "Catalan and Valencian Dashboard Returned invoices",
-    english: dashboardReturnedInvoices(dashboardEnglish),
-    base: dashboardReturnedInvoices(regionalDashboardCatalogues["ca-ES"]),
-    overrides: dashboardReturnedInvoices(regionalDashboardCatalogues["ca-ES-valencia"]),
+    name: "Catalan and Valencian Dashboard receipts, purchases and handover reports",
+    english: dashboardInvoiceAndReceiptWords(dashboardEnglish),
+    base: dashboardInvoiceAndReceiptWords(regionalDashboardCatalogues["ca-ES"]),
+    overrides: dashboardInvoiceAndReceiptWords(regionalDashboardCatalogues["ca-ES-valencia"]),
   },
   {
     name: "Catalan and Valencian Dashboard invoice month refusals",
@@ -2594,10 +2594,10 @@ function dashboardInvoices(strings: Strings): Strings {
   );
 }
 
-function dashboardReturnedInvoices(strings: Strings): Strings {
+function dashboardInvoiceAndReceiptWords(strings: Strings): Strings {
   return Object.fromEntries(
     Object.entries(strings).filter(([key]) =>
-      /^(returned_invoices\.|handover_intervals\.(source|zone)$)/.test(key),
+      /^(returned_invoices|handover_intervals|copied_bills|receipts?|purchase)\./.test(key),
     ),
   );
 }
@@ -2606,7 +2606,7 @@ it.each([
   ["ca-ES", "Cerca factures retornades"],
   ["ca-ES-valencia", "Busca factures retornades"],
 ] as const)("uses the %s search wording for Returned invoices", (locale, search) => {
-  const words = dashboardReturnedInvoices({
+  const words = dashboardInvoiceAndReceiptWords({
     ...regionalDashboardCatalogues["ca-ES"],
     ...regionalDashboardCatalogues[locale],
   });
@@ -2614,7 +2614,7 @@ it.each([
 });
 
 it("uses Valencian wording in the Returned invoices tracking note and chain position", () => {
-  const words = dashboardReturnedInvoices(regionalDashboardCatalogues["ca-ES-valencia"]);
+  const words = dashboardInvoiceAndReceiptWords(regionalDashboardCatalogues["ca-ES-valencia"]);
   expect(words["returned_invoices.tracking"]).toContain("ja estan en una còpia");
   expect(words["returned_invoices.position"]).toBe("Posició en la cadena: {sequence}");
 });
@@ -2927,16 +2927,6 @@ function dashboardBoxAndCloudCodeText(locale: "en" | "gl-ES"): Strings {
 function dashboardCloudAndEmail(strings: Strings): Strings {
   return Object.fromEntries(
     Object.entries(strings).filter(([key]) => /^(cloud|email)\./.test(key)),
-  );
-}
-
-function dashboardBoxCodeText(locale: "en" | "ca-ES" | "ca-ES-valencia"): Strings {
-  const sections =
-    /^(membership|mirror|backup|handover|cloud|email|mail)\.|^recovery\.pack_|^management\.(origin_refused|request_invalid)$/;
-  return Object.fromEntries(
-    Object.entries(dashboardCodes)
-      .filter(([code, words]) => sections.test(code) && words[locale] !== undefined)
-      .map(([code, words]) => [code, words[locale]!]),
   );
 }
 

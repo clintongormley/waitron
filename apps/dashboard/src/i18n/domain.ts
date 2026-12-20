@@ -126,17 +126,33 @@ const SWAP_DIRECTION_NAMES: NameTable = {
 };
 
 const PURCHASE_REGIME_NAMES: NameTable = {
-  general: { en: "General regime", es: "Régimen general", "gl-ES": "Réxime xeral" },
+  general: {
+    en: "General regime",
+    "ca-ES": "Règim general",
+    es: "Régimen general",
+    "gl-ES": "Réxime xeral",
+  },
   equivalence_surcharge: {
     en: "Equivalence surcharge",
+    "ca-ES": "Recàrrec d’equivalència",
     es: "Recargo de equivalencia",
     "gl-ES": "Recarga de equivalencia",
   },
 };
 
 const PURCHASE_VAT_KIND_NAMES: NameTable = {
-  ordinary: { en: "Ordinary", es: "Corriente", "gl-ES": "Operación corrente" },
-  capital: { en: "Capital goods", es: "Bien de inversión", "gl-ES": "Ben de investimento" },
+  ordinary: {
+    en: "Ordinary",
+    "ca-ES": "Corrent",
+    es: "Corriente",
+    "gl-ES": "Operación corrente",
+  },
+  capital: {
+    en: "Capital goods",
+    "ca-ES": "Bé d’inversió",
+    es: "Bien de inversión",
+    "gl-ES": "Ben de investimento",
+  },
 };
 
 const PRINT_TRANSPORT_NAMES: NameTable = {

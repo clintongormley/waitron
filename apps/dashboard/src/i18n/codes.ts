@@ -65,6 +65,7 @@ export const CODE_MESSAGES: Readonly<
     "ca-ES": "La carta encara no s’ha publicat.",
   },
   "diet.invalid_contains_tag": {
+    "ca-ES": "L’etiqueta de dieta no és vàlida.",
     "gl-ES": "A etiqueta de contido alimentario non é válida.",
     en: "Choose a valid dietary contains tag",
     es: "Elige una etiqueta dietética válida",
@@ -118,6 +119,10 @@ export const CODE_MESSAGES: Readonly<
       "Para introducir un contrasinal da wifi fai falta unha conexión cifrada (HTTPS) no enderezo do propio servidor.",
   },
   "module.providers_enabled": {
+    "ca-ES":
+      "No es poden desactivar els pagaments mentre hi hagi un proveïdor de pagaments amb targeta actiu.",
+    "ca-ES-valencia":
+      "No es poden desactivar els pagaments mentre hi haja un proveïdor de pagaments amb targeta actiu.",
     en: "Payments can't be turned off while a card provider is on.",
     es: "No se puede desactivar Pagos mientras haya un proveedor de tarjeta activado.",
     "gl-ES": "Non se poden desactivar os pagamentos con tarxeta mentres haxa un provedor activo.",
@@ -130,6 +135,9 @@ export const CODE_MESSAGES: Readonly<
       "O módulo Pagamentos con tarxeta está desactivado ou á espera de que se reinicie o servidor.",
   },
   "module.not_prepared": {
+    "ca-ES": "Aquest servidor no està preparat per activar aquest mòdul. No s’ha desat el canvi.",
+    "ca-ES-valencia":
+      "Este servidor no està preparat per a activar este mòdul. No s’ha guardat el canvi.",
     en: "This box is not prepared to turn this module on. The change was not saved.",
     es: "Este servidor no está preparado para activar este módulo. No se ha guardado el cambio.",
     "gl-ES": "Este servidor non está preparado para activar este módulo. Non se gardou o cambio.",
@@ -152,6 +160,10 @@ export const CODE_MESSAGES: Readonly<
     "gl-ES": "A acción non se realizou. Precisas confirmar a túa identidade.",
   },
   "node.spare": {
+    "ca-ES":
+      "Aquest és el servidor de reserva. Aquí no hi ha disponibles les pantalles ni les dades del local.",
+    "ca-ES-valencia":
+      "Este és el servidor de reserva. Ací no estan disponibles les pantalles ni les dades del local.",
     "gl-ES":
       "Este é o servidor de reserva. As pantallas e os datos do local non están dispoñibles aquí.",
     en: "This box is the spare. The venue's screens and data are unavailable here.",
@@ -165,12 +177,20 @@ export const CODE_MESSAGES: Readonly<
     "gl-ES": "Detívose a solicitude. O resultado non está dispoñible.",
   },
   "fiscal.fingerprint_mismatch": {
+    "ca-ES":
+      "Ha fallat una comprovació i no s’ha desat el nou registre de facturació. És un error de Waitron.",
+    "ca-ES-valencia":
+      "Ha fallat una comprovació i no s’ha guardat el nou registre de facturació. És un error de Waitron.",
     "gl-ES":
       "Fallou unha comprobación e non se gardou o novo rexistro de facturación. É un fallo de Waitron.",
     en: "A check failed and the new invoice record was not saved. This is a fault in Waitron.",
     es: "Una comprobación ha fallado y no se ha guardado el nuevo registro de facturación. Es un fallo de Waitron.",
   },
   "fiscal.chain_handed_over": {
+    "ca-ES":
+      "Aquest servidor ja no és el principal i no pot afegir registres per a l’Agència Tributària.",
+    "ca-ES-valencia":
+      "Este servidor ja no és el principal i no pot afegir registres per a l’Agència Tributària.",
     "gl-ES":
       "Este servidor xa non é o principal e non pode engadir novos rexistros para a Axencia Tributaria.",
     en: "This box is no longer the main box, so it cannot add new records for the tax agency.",
@@ -216,58 +236,79 @@ export const CODE_MESSAGES: Readonly<
     "gl-ES": "Non hai ningunha factura completa con ese NIF.",
   },
   "vat_rate.area_unsupported": {
+    "ca-ES":
+      "Waitron no té tipus d’IVA per al país i el territori fiscal d’aquest local, fixats en configurar el servidor. És un error de Waitron.",
+    "ca-ES-valencia":
+      "Waitron no té tipus d’IVA per al país i el territori fiscal d’este local, fixats en configurar el servidor. És un error de Waitron.",
     "gl-ES":
       "Waitron non ten tipos de IVE para o país e o territorio fiscal deste local, fixados ao configurar o servidor. É un fallo de Waitron.",
     en: `Waitron has no VAT rates for this venue's country and fiscal territory, which were fixed when the box was set up, so trying again will not help. This is a fault in Waitron; choose ${en["problem_report.title"]} at the top of the page to report it.`,
     es: `Waitron no tiene tipos de IVA para el país y el territorio fiscal de este local, que quedaron fijados al configurar el servidor, así que reintentarlo no servirá. Es un fallo de Waitron; elige ${es["problem_report.title"]} en la parte superior de la página para comunicarlo.`,
   },
   "venue.time_zone_invalid": {
+    "ca-ES": "Aquest fus horari no és vàlid per al local.",
+    "ca-ES-valencia": "Este fus horari no és vàlid per al local.",
     en: en["zone_repair.invalid_zone"],
     es: es["zone_repair.invalid_zone"],
     "gl-ES": galicianSignInAndShell["zone_repair.invalid_zone"],
   },
   "venue.time_zone_conversion_failed": {
+    "ca-ES": "No s’ha pogut calcular l’hora local d’aquest fus horari.",
+    "ca-ES-valencia": "No s’ha pogut calcular l’hora local d’este fus horari.",
     en: en["zone_repair.conversion_failed"],
     es: es["zone_repair.conversion_failed"],
     "gl-ES": galicianSignInAndShell["zone_repair.conversion_failed"],
   },
   "venue.time_zone_repair_not_needed": {
+    "ca-ES": "El local ja té un fus horari vàlid.",
     en: en["zone_repair.not_needed"],
     es: es["zone_repair.not_needed"],
     "gl-ES": galicianSignInAndShell["zone_repair.not_needed"],
   },
   "attendance.state_changed": {
+    "ca-ES": "El registre de jornada ha canviat.",
     en: "The attendance record changed.",
     es: "El registro de horas ha cambiado.",
     "gl-ES": "O rexistro da xornada cambiou.",
   },
   "correction.not_pending": {
+    "ca-ES": "Aquesta sol·licitud ha canviat.",
+    "ca-ES-valencia": "Esta sol·licitud ha canviat.",
     en: "This request has changed.",
     es: "Esta solicitud ha cambiado.",
     "gl-ES": "Esta solicitude cambiou.",
   },
   "correction.not_permitted": {
+    "ca-ES": "No pots autoritzar aquest canvi.",
+    "ca-ES-valencia": "No pots autoritzar este canvi.",
     en: "You cannot authorise this change.",
     es: "No puedes autorizar este cambio.",
     "gl-ES": "Non tes permiso para autorizar este cambio.",
   },
   "correction.invalid": {
+    "ca-ES": "Aquestes hores no es poden aplicar al registre de jornada actual.",
+    "ca-ES-valencia": "Estes hores no es poden aplicar al registre de jornada actual.",
     en: "These times cannot be applied to the current attendance record.",
     es: "Estas horas no se pueden aplicar al registro actual.",
     "gl-ES": "Estas horas non se poden aplicar ao rexistro actual.",
   },
   "correction.target_not_found": {
+    "ca-ES": "No s’ha trobat aquest fitxatge.",
+    "ca-ES-valencia": "No s’ha trobat este fitxatge.",
     en: "This time entry could not be found.",
     es: "No se ha encontrado este fichaje.",
     "gl-ES": "Non se atopou esta fichaxe.",
   },
   "attendance.not_pending": {
+    "ca-ES": "Aquesta pregunta ja no necessita resposta.",
+    "ca-ES-valencia": "Esta pregunta ja no necessita resposta.",
     en: "This question no longer needs an answer.",
     es: "Esta pregunta ya no necesita respuesta.",
     "gl-ES": "Esta pregunta xa non precisa resposta.",
   },
 
   "ticket.extra_not_movable": {
+    "ca-ES": "Els extres no es poden moure per separat",
     "gl-ES": "Os extras non se poden mover por separado.",
     en: "Extras cannot be moved separately",
     es: "Los extras no se pueden pasar por separado",
@@ -647,6 +688,7 @@ export const CODE_MESSAGES: Readonly<
     "ca-ES-valencia": "El rellotge del local marca esta hora dos vegades perquè es retarda.",
   },
   "time_zone.unreadable": {
+    "ca-ES": "No s’ha pogut llegir el fus horari del local o l’hora de canvi de dia.",
     en: "The venue's time zone or day cutover cannot be read.",
     es: "No se puede leer la zona horaria o el corte del día del local.",
     "gl-ES": "Non se pode ler o fuso horario do local ou a hora de inicio da xornada comercial.",
@@ -1467,6 +1509,7 @@ export const CODE_MESSAGES: Readonly<
   // server's codes through the same `codeMessage` call.
 
   "receipt.invalid": {
+    "ca-ES": "La configuració dels tiquets no és vàlida.",
     en: "The receipt settings aren't valid",
     es: "Los ajustes del recibo no son válidos",
     "gl-ES": "Os axustes dos tíckets non son válidos.",
@@ -1485,161 +1528,223 @@ export const CODE_MESSAGES: Readonly<
       "Non se pode cambiar o idioma dos tíckets mentres haxa pedidos abertos no idioma actual.",
   },
   "department.name_taken": {
+    "ca-ES": "Ja hi ha un departament amb aquest nom.",
+    "ca-ES-valencia": "Ja hi ha un departament amb este nom.",
     en: "A department with that name already exists",
     es: "Ya existe un departamento con ese nombre",
     "gl-ES": "Xa hai un departamento con ese nome.",
   },
   "zone.name_taken": {
+    "ca-ES": "Ja hi ha una zona amb aquest nom.",
+    "ca-ES-valencia": "Ja hi ha una zona amb este nom.",
     en: "A zone with that name already exists",
     es: "Ya existe una zona con ese nombre",
     "gl-ES": "Xa hai unha zona con ese nome.",
   },
   "service_zone.not_found": {
+    "ca-ES": "Aquesta zona ja no existeix.",
+    "ca-ES-valencia": "Esta zona ja no existix.",
     en: "That zone no longer exists",
     es: "Esa zona ya no existe",
     "gl-ES": "Esa zona xa non existe.",
   },
   "department.not_found": {
+    "ca-ES": "Aquest departament ja no existeix.",
+    "ca-ES-valencia": "Este departament ja no existix.",
     en: "That department no longer exists",
     es: "Ese departamento ya no existe",
     "gl-ES": "Ese departamento xa non existe.",
   },
   "department.last_active": {
+    "ca-ES": "No es pot eliminar l’últim departament actiu.",
     en: "Keep at least one department. Create another before deleting this one.",
     es: "Mantén al menos un departamento. Crea otro antes de eliminar este.",
     "gl-ES": "O local precisa polo menos un departamento.",
   },
   "zone.order_in_progress": {
+    "ca-ES": "No es pot eliminar aquesta zona perquè té comandes obertes.",
+    "ca-ES-valencia": "No es pot eliminar esta zona perquè té comandes obertes.",
     en: "Finish the open orders in this zone before deleting it.",
     es: "Termina los pedidos abiertos de esta zona antes de eliminarla.",
     "gl-ES": "Hai pedidos abertos nesta zona.",
   },
   "zone.transfer_pending": {
+    "ca-ES": "No es pot eliminar aquesta zona perquè hi ha trasllats pendents cap a la zona.",
+    "ca-ES-valencia": "No es pot eliminar esta zona perquè hi ha trasllats pendents cap a la zona.",
     en: "Resolve the pending transfers to this zone before deleting it.",
     es: "Resuelve los traslados pendientes a esta zona antes de eliminarla.",
     "gl-ES": "Hai traspasos pendentes a esta zona.",
   },
   "zone.profile_in_use": {
+    "ca-ES": "Un perfil de dispositiu encara fa servir aquesta zona de servei.",
+    "ca-ES-valencia": "Un perfil de dispositiu encara utilitza esta zona de servici.",
     en: "This service zone is still used by a device profile.",
     es: "Un perfil de dispositivo sigue utilizando esta zona de servicio.",
     "gl-ES": "Un perfil de dispositivo aínda usa esta zona de servizo.",
   },
   "department.order_in_progress": {
+    "ca-ES": "No es pot eliminar aquest departament perquè té comandes obertes.",
+    "ca-ES-valencia": "No es pot eliminar este departament perquè té comandes obertes.",
     en: "Finish the open orders in this department before deleting it.",
     es: "Termina los pedidos abiertos de este departamento antes de eliminarlo.",
     "gl-ES": "Hai pedidos abertos neste departamento.",
   },
   "department.transfer_pending": {
+    "ca-ES": "No es pot eliminar aquest departament perquè té trasllats pendents.",
+    "ca-ES-valencia": "No es pot eliminar este departament perquè té trasllats pendents.",
     en: "Resolve the pending transfers involving this department before deleting it.",
     es: "Resuelve los traslados pendientes de este departamento antes de eliminarlo.",
     "gl-ES": "Hai traspasos pendentes neste departamento.",
   },
   "department.profile_in_use": {
+    "ca-ES": "No es pot eliminar aquest departament perquè un perfil de dispositiu el fa servir.",
+    "ca-ES-valencia":
+      "No es pot eliminar este departament perquè un perfil de dispositiu l’utilitza.",
     en: "Move the device profile to another department before deleting this one.",
     es: "Asigna el perfil de dispositivo a otro departamento antes de eliminar este.",
     "gl-ES": "Un perfil de dispositivo aínda usa este departamento.",
   },
   "zone.table_in_use": {
+    "ca-ES": "No es pot eliminar aquesta zona perquè encara hi ha taules ocupades.",
+    "ca-ES-valencia": "No es pot eliminar esta zona perquè encara hi ha taules ocupades.",
     en: "Finish the visits at this zone’s tables before deleting it.",
     es: "Termina las visitas en las mesas de esta zona antes de eliminarla.",
     "gl-ES": "Aínda hai mesas ocupadas nesta zona.",
   },
   "table.delivery_in_progress": {
+    "ca-ES": "No es pot eliminar aquesta taula perquè hi ha un lliurament en curs.",
+    "ca-ES-valencia": "No es pot eliminar esta taula perquè hi ha un lliurament en curs.",
     en: "Finish the delivery to this table before deleting it.",
     es: "Termina la entrega a esta mesa antes de eliminarla.",
     "gl-ES": "Hai unha entrega en curso nesta mesa.",
   },
   "table.booked": {
+    "ca-ES": "No es pot eliminar aquesta taula perquè té reserves.",
+    "ca-ES-valencia": "No es pot eliminar esta taula perquè té reserves.",
     en: "Move or cancel this table’s bookings before deleting it.",
     es: "Cambia de mesa o cancela las reservas de esta mesa antes de eliminarla.",
     "gl-ES": "Esta mesa ten reservas.",
   },
   "zone.not_found": {
+    "ca-ES": "Aquesta zona ja no existeix.",
+    "ca-ES-valencia": "Esta zona ja no existix.",
     en: "That zone no longer exists",
     es: "Esa zona ya no existe",
     "gl-ES": "Esa zona xa non existe.",
   },
   "table.label_taken": {
+    "ca-ES": "Ja hi ha una taula amb aquest nom.",
+    "ca-ES-valencia": "Ja hi ha una taula amb este nom.",
     en: "A table with that name already exists",
     es: "Ya existe una mesa con ese nombre",
     "gl-ES": "Xa hai outra mesa con ese nome.",
   },
   "table.short_name_taken": {
+    "ca-ES": "Una altra taula ja té aquest nom curt.",
+    "ca-ES-valencia": "Una altra taula ja té este nom curt.",
     en: "Another table already uses that short name",
     es: "Otra mesa ya usa ese nombre corto",
     "gl-ES": "Outra mesa xa usa ese nome curto.",
   },
   "table.not_found": {
+    "ca-ES": "Aquesta taula ja no existeix",
+    "ca-ES-valencia": "Esta taula ja no existix",
     en: "That table no longer exists",
     es: "Esa mesa ya no existe",
     "gl-ES": "Esa mesa xa non existe.",
   },
   "table.fixed": {
+    "ca-ES": "Aquesta taula és fixa",
+    "ca-ES-valencia": "Esta taula és fixa",
     en: "That table is fixed in place",
     es: "Esa mesa está fija",
     "gl-ES": "Esa mesa é fixa.",
   },
   "table.merged": {
+    "ca-ES": "Aquesta taula està unida a una altra.",
+    "ca-ES-valencia": "Esta taula està unida a una altra.",
     en: "That table is joined to another. Split it first",
     es: "Esa mesa está unida a otra. Sepárala primero",
     "gl-ES": "Esa mesa está xunta con outra.",
   },
   "table.taken_off": {
+    "ca-ES": "Aquesta taula s’ha retirat del plànol d’avui.",
+    "ca-ES-valencia": "Esta taula s’ha retirat del plànol de hui.",
     en: "That table is off today's plan.",
     es: "Esa mesa está quitada hoy.",
     "gl-ES": "Esa mesa está retirada do plano de hoxe.",
   },
   "merge.seats_required": {
+    "ca-ES": "Falta el nombre de places de les taules unides.",
     en: "Enter the seats for this merge",
     es: "Indica las plazas de esta unión",
     "gl-ES": "Falta o número de prazas das mesas xuntas.",
   },
   "table.not_on_today_plan": {
+    "ca-ES": "Aquesta taula no és al plànol d’avui",
+    "ca-ES-valencia": "Esta taula no és al plànol de hui",
     en: "That table is not on today's plan",
     es: "Esa mesa no está en el plano de hoy",
     "gl-ES": "Esa mesa non está no plano de hoxe.",
   },
   "table.delivery_pending": {
+    "ca-ES": "Hi ha plats de camí cap a aquesta taula",
+    "ca-ES-valencia": "Hi ha plats de camí cap a esta taula",
     en: "Food is on its way to that table",
     es: "Hay comida en camino a esa mesa",
     "gl-ES": "Hai pratos de camiño a esa mesa.",
   },
   "floor_plan.out_of_date": {
+    "ca-ES": "Algú altre ha modificat aquest plànol.",
+    "ca-ES-valencia": "Algú altre ha modificat este plànol.",
     en: "Someone else changed this floor plan.",
     es: "Otra persona ha cambiado este plano de sala.",
     "gl-ES": "Outra persoa cambiou este plano de sala.",
   },
   "floor_plan.invalid": {
+    "ca-ES": "Les dades de les taules del plànol no són vàlides.",
     en: "The floor plan has invalid table details.",
     es: "Hay datos de mesa no válidos en el plano de sala.",
     "gl-ES": "O plano de sala contén datos de mesas que non son válidos.",
   },
   "tab.already_open": {
+    "ca-ES": "Ja hi ha un altre grup assegut en aquesta taula.",
+    "ca-ES-valencia": "Ja hi ha un altre grup assegut en esta taula.",
     en: "Another party is already seated at this table.",
     es: "Ya hay clientes sentados en esta mesa.",
     "gl-ES": "Xa hai comensais sentados nesta mesa.",
   },
   "table.needs_clearing": {
+    "ca-ES": "Aquesta taula encara està pendent de recollir.",
+    "ca-ES-valencia": "Esta taula encara està pendent d’arreplegar.",
     en: "That table still needs clearing.",
     es: "Esa mesa está por recoger.",
     "gl-ES": "Esa mesa está por recoller.",
   },
   "table.needs_moving": {
+    "ca-ES": "Aquesta taula encara està pendent de moure.",
+    "ca-ES-valencia": "Esta taula encara està pendent de moure.",
     en: "That table still needs moving.",
     es: "Esa mesa está por mover.",
     "gl-ES": "Esa mesa está por mover.",
   },
   "service_zone.mode_incompatible": {
+    "ca-ES": "La zona d’aquesta taula no té servei a taula.",
+    "ca-ES-valencia": "La zona d’esta taula no té servici a taula.",
     en: "That table's area has no table service. Edit the booking and choose a table in an area with table service",
     es: "La zona de esa mesa no tiene servicio de mesa. Edita la reserva y elige una mesa de una zona con servicio de mesa",
     "gl-ES": "A zona desa mesa non ten servizo de mesa.",
   },
   "station.name_taken": {
+    "ca-ES": "Ja hi ha una estació amb aquest nom.",
+    "ca-ES-valencia": "Ja hi ha una estació amb este nom.",
     en: "A station with that name already exists",
     es: "Ya existe una estación con ese nombre",
     "gl-ES": "Xa existe unha estación con ese nome",
   },
   "station.not_found": {
+    "ca-ES": "Aquesta estació ja no existeix.",
+    "ca-ES-valencia": "Esta estació ja no existix.",
     en: "That station no longer exists",
     es: "Esa estación ya no existe",
     "gl-ES": "Esa estación xa non existe",
@@ -1800,6 +1905,7 @@ export const CODE_MESSAGES: Readonly<
       "Este perfil non pode usar a impresora ou o lector de tarxetas seleccionado, ou o aparello está desactivado.",
   },
   "shared.invalid_id": {
+    "ca-ES": "L’identificador no és vàlid.",
     en: "That identifier isn't valid",
     es: "Ese identificador no es válido",
     "gl-ES": "Ese identificador non é válido",
@@ -1880,12 +1986,17 @@ export const CODE_MESSAGES: Readonly<
     "gl-ES": "Non se atopou esa factura.",
   },
   "deferred_close.ineligible": {
+    "ca-ES":
+      "No es pot tancar el compte com a pagament ajornat si ja s’ha pagat, modificat o anul·lat, o si no queda res per pagar.",
     "gl-ES":
       "Non se pode pechar esta conta como pagamento aprazado porque xa se pagou, se modificou ou se anulou, ou porque non queda nada por pagar.",
     en: "This bill can't be closed as a deferred payment: it has already been paid, changed or cancelled, or owes nothing",
     es: "Esta cuenta no se puede cerrar como pago aplazado: ya se ha pagado, modificado o anulado, o no debe nada",
   },
   "deferred_close.conflict": {
+    "ca-ES": "El total o les dades de facturació d’aquest compte han canviat des que l’has obert.",
+    "ca-ES-valencia":
+      "El total o les dades de facturació d’este compte han canviat des que l’has obert.",
     "gl-ES": "O total ou os datos de facturación desta conta cambiaron desde que a abriches.",
     en: "This bill's total or invoice details have changed since you opened it.",
     es: "El total o los datos de factura de esta cuenta han cambiado desde que la abriste.",
@@ -2137,116 +2248,152 @@ export const CODE_MESSAGES: Readonly<
     "gl-ES": "Este tipo de imaxe non é compatible.",
   },
   "roster.draft_exists": {
+    "ca-ES": "Ja hi ha un esborrany per a aquesta setmana.",
+    "ca-ES-valencia": "Ja hi ha un esborrany per a esta setmana.",
     en: "A draft already exists for that week",
     es: "Ya existe un borrador para esa semana",
     "gl-ES": "Xa hai un borrador para esa semana.",
   },
   "roster.not_draft": {
+    "ca-ES": "L’horari d’aquesta setmana ja està publicat.",
+    "ca-ES-valencia": "L’horari d’esta setmana ja està publicat.",
     en: "That week is already published",
     es: "Esa semana ya está publicada",
     "gl-ES": "Esa semana xa está publicada.",
   },
   "roster.not_found": {
+    "ca-ES": "No s’ha trobat l’horari.",
     en: "That roster could not be found",
     es: "No se ha encontrado ese cuadrante",
     "gl-ES": "Non se atopou ese cadro de quendas.",
   },
   "roster.already_published": {
+    "ca-ES": "Aquest horari ja està publicat.",
+    "ca-ES-valencia": "Este horari ja està publicat.",
     en: "That roster is already published",
     es: "Ese cuadrante ya está publicado",
     "gl-ES": "Ese cadro de quendas xa está publicado.",
   },
   "roster.period_already_published": {
+    "ca-ES": "S’acaba de publicar una altra versió de l’horari d’aquesta setmana.",
+    "ca-ES-valencia": "S’acaba de publicar una altra versió de l’horari d’esta setmana.",
     en: "Another version of that week was just published",
     es: "Se acaba de publicar otra versión de esa semana",
     "gl-ES": "Acaba de publicarse outra versión desa semana.",
   },
   "shift.not_found": {
+    "ca-ES": "No s’ha trobat aquest torn.",
+    "ca-ES-valencia": "No s’ha trobat este torn.",
     en: "That shift could not be found",
     es: "No se ha encontrado ese turno",
     "gl-ES": "Non se atopou esa quenda.",
   },
   "shift.invalid": {
+    "ca-ES": "Les hores del torn no són vàlides.",
     en: "The shift times are invalid.",
     es: "Las horas del turno no son válidas.",
     "gl-ES": "As horas da quenda non son válidas.",
   },
   "convenio.not_found": {
+    "ca-ES": "El local no té configurades les normes de jornada laboral.",
     en: "Configure the venue's working-time rules first",
     es: "Configura primero las reglas de jornada del local",
     "gl-ES": "As normas da xornada laboral deste local aínda non están configuradas.",
   },
   "swap.not_found": {
+    "ca-ES": "No s’ha trobat aquest canvi de torn.",
+    "ca-ES-valencia": "No s’ha trobat este canvi de torn.",
     en: "That swap could not be found",
     es: "No se ha encontrado ese cambio de turno",
     "gl-ES": "Non se atopou ese cambio de quenda.",
   },
   "swap.not_decidable": {
+    "ca-ES": "Ja no es pot decidir sobre aquest canvi de torn.",
+    "ca-ES-valencia": "Ja no es pot decidir sobre este canvi de torn.",
     en: "That swap can no longer be decided.",
     es: "Ese cambio de turno ya no se puede decidir.",
     "gl-ES": "Xa non se pode decidir sobre ese cambio de quenda.",
   },
   "swap.not_permitted": {
+    "ca-ES": "Només pots oferir els teus torns i acceptar els canvis que t’han ofert.",
+    "ca-ES-valencia": "Només pots oferir els teus torns i acceptar els canvis que t’han oferit.",
     en: "You can only offer your own shifts, and accept only swaps offered to you",
     es: "Solo puedes ofrecer tus propios turnos y aceptar los cambios que te ofrezcan",
     "gl-ES": "Só podes ofrecer as túas quendas e aceptar os cambios que che ofrezan.",
   },
   "swap.return_shift_not_owned": {
+    "ca-ES": "El torn que s’ofereix a canvi no és d’aquest company o companya.",
+    "ca-ES-valencia": "El torn que s’oferix a canvi no és d’este company o companya.",
     en: "The shift offered in return is not that colleague's. Choose one of their shifts",
     es: "El turno ofrecido a cambio no es de ese compañero. Elige uno de sus turnos",
     "gl-ES": "A quenda ofrecida a cambio non pertence a esa persoa.",
   },
   "swap.shift_unavailable": {
+    "ca-ES": "S’està modificant l’horari d’aquest torn.",
+    "ca-ES-valencia": "S’està modificant l’horari d’este torn.",
     en: "The rota for this shift is being changed.",
     es: "El cuadrante de este turno se está modificando.",
     "gl-ES": "O cadro desta quenda está a cambiar.",
   },
   "swap.not_acceptable": {
+    "ca-ES": "Aquest canvi de torn ja no es pot acceptar.",
+    "ca-ES-valencia": "Este canvi de torn ja no es pot acceptar.",
     en: "That swap can no longer be accepted.",
     es: "Ese cambio de turno ya no se puede aceptar.",
     "gl-ES": "Xa non se pode aceptar ese cambio de quenda.",
   },
   "absence.not_found": {
+    "ca-ES": "No s’ha trobat l’absència.",
     en: "That absence could not be found",
     es: "No se ha encontrado esa ausencia",
     "gl-ES": "Non se atopou esa ausencia.",
   },
   "absence.overlaps": {
+    "ca-ES": "Aquesta absència se solapa amb una altra que ja tens.",
+    "ca-ES-valencia": "Esta absència se solapa amb una altra que ja tens.",
     en: "That time off overlaps time off you already have",
     es: "Esa ausencia se solapa con otra que ya tienes",
     "gl-ES": "Esa ausencia coincide con outra que xa tes.",
   },
   "absence.invalid": {
+    "ca-ES": "Les dates de l’absència no són vàlides.",
     en: "The time-off dates are invalid.",
     es: "Las fechas de la ausencia no son válidas.",
     "gl-ES": "As datas da ausencia non son válidas.",
   },
   "purchase.not_found": {
+    "ca-ES": "No s’ha trobat la factura de compra.",
     en: "That purchase invoice could not be found.",
     es: "No se ha encontrado esa factura recibida.",
     "gl-ES": "Non se atopou esa factura recibida.",
   },
   "purchase.duplicate": {
+    "ca-ES": "Aquesta factura del proveïdor ja està registrada.",
+    "ca-ES-valencia": "Esta factura del proveïdor ja està registrada.",
     en: "That supplier invoice is already recorded",
     es: "Esa factura del proveedor ya está registrada",
     "gl-ES": "Esa factura do provedor xa está rexistrada",
   },
   "purchase.invalid": {
+    "ca-ES": "Els imports de la compra o el desglossament de l’IVA no són vàlids.",
     en: "The purchase amounts or VAT breakdown are invalid.",
     es: "Los importes o el desglose de IVA de la compra no son válidos.",
     "gl-ES": "Os importes ou a desagregación do IVE da compra non son válidos.",
   },
   "shared.invalid_decimal": {
+    "ca-ES": "El valor no és vàlid.",
     "gl-ES": "O valor non é válido.",
     en: "The value is invalid.",
     es: "El valor no es válido.",
   },
   "shared.decimal_overflow": {
+    "ca-ES": "L’import és massa alt.",
     "gl-ES": "Ese importe é demasiado grande.",
     en: "That amount is too large",
     es: "Ese importe es demasiado grande",
   },
   "purchase.lines_required": {
+    "ca-ES": "Cal almenys una línia d’IVA.",
     en: "Add at least one VAT line",
     es: "Añade al menos una línea de IVA",
     "gl-ES": "A factura precisa polo menos unha liña de IVE",
@@ -2284,6 +2431,8 @@ export const CODE_MESSAGES: Readonly<
       "O servidor non puido ler o número da súa chave de copia de seguridade. Cambiala podería crear unha chave que aínda conserva un servidor retirado. Non se cambiou nada.",
   },
   "promotion.break_glass_invalid": {
+    "ca-ES": "Aquesta no és la clau mestra actual.",
+    "ca-ES-valencia": "Esta no és la clau mestra actual.",
     "gl-ES": "Esa non é a chave mestra actual.",
     en: "That is not the current master key.",
     es: "Esa no es la clave maestra actual.",
@@ -2415,6 +2564,10 @@ export const CODE_MESSAGES: Readonly<
     "gl-ES": "Waitron non puido verificar a copia de seguridade gardada.",
   },
   "restore.archive_resource_limit": {
+    "ca-ES":
+      "En comprovar la còpia, Waitron ha arribat al límit de mida de la còpia de seguretat o d’espai al disc.",
+    "ca-ES-valencia":
+      "En comprovar la còpia, Waitron ha arribat al límit de grandària de la còpia de seguretat o d’espai en el disc.",
     "gl-ES":
       "Ao comprobar a copia de seguridade, Waitron acadou o límite de tamaño da copia ou de espazo no disco.",
     en: "Waitron reached a limit on backup size or disk space while checking the copy.",
@@ -2630,16 +2783,22 @@ export const CODE_MESSAGES: Readonly<
     "ca-ES-valencia": "Una propina suggerida ha de ser superior al 0 % i com a màxim del 100 %.",
   },
   "payment.provider_in_use": {
+    "ca-ES": "Aquest proveïdor encara té lectors de targetes activats.",
+    "ca-ES-valencia": "Este proveïdor encara té lectors de targetes activats.",
     "gl-ES": "Este provedor aínda ten lectores de tarxetas activados.",
     en: "This provider still has card readers switched on.",
     es: "Este proveedor todavía tiene lectores de tarjetas activados.",
   },
   "payment.provider_credential_rejected": {
+    "ca-ES": "El proveïdor de pagaments ha rebutjat aquestes dades.",
+    "ca-ES-valencia": "El proveïdor de pagaments ha rebutjat estes dades.",
     "gl-ES": "O provedor de pagamentos rexeitou eses datos.",
     en: "The payment provider rejected those details.",
     es: "El proveedor de pagos rechazó esos datos.",
   },
   "payment.provider_merchant_ambiguous": {
+    "ca-ES": "Aquesta clau correspon a més d’un comerç.",
+    "ca-ES-valencia": "Esta clau correspon a més d’un comerç.",
     "gl-ES": "Esa chave corresponde a máis dun comercio.",
     en: "That key covers more than one merchant.",
     es: "Esa clave cubre más de un comercio.",
@@ -2652,6 +2811,7 @@ export const CODE_MESSAGES: Readonly<
     "gl-ES": "Ese provedor de pagamentos non está dispoñible",
   },
   "payment.provider_duplicate": {
+    "ca-ES": "Hi ha un problema amb la configuració del proveïdor de pagaments.",
     "gl-ES": "Hai un problema coa configuración do provedor de pagamentos.",
     en: "There is a problem with the payment provider setup",
     es: "Hay un problema con la configuración del proveedor de pagos",
@@ -2669,6 +2829,7 @@ export const CODE_MESSAGES: Readonly<
     "gl-ES": "O lector rexeitou o emparellamento.",
   },
   "payment.credential_environment_mismatch": {
+    "ca-ES": "Les credencials són d’un entorn diferent del del local (proves o producció).",
     en: "Those credentials are for a different environment (test vs live) than this venue",
     es: "Esas credenciales son de un entorno distinto (prueba o real) al de este local",
     "gl-ES": "Esas credenciais non son do mesmo contorno (de probas ou real) ca este local.",
@@ -2713,27 +2874,36 @@ export const CODE_MESSAGES: Readonly<
       "O provedor de pagamentos con tarxeta non puido aclarar que pasou con este pagamento. O pedido segue bloqueado.",
   },
   "bill.allocation_changed": {
+    "ca-ES": "Els imports han canviat.",
     en: "The amounts changed.",
     es: "Los importes han cambiado.",
     "gl-ES": "Cambiaron os importes.",
   },
   "bill.tip_not_allowed": {
+    "ca-ES":
+      "No s’ha pogut desar l’import addicional com a propina perquè les propines estan desactivades.",
+    "ca-ES-valencia":
+      "No s’ha pogut guardar l’import addicional com a propina perquè les propines estan desactivades.",
     en: "The extra amount could not be kept as a tip because tips are off.",
     es: "No se pudo conservar el importe sobrante como propina porque las propinas están desactivadas.",
     "gl-ES":
       "Non se puido gardar o importe sobrante como propina porque as propinas están desactivadas.",
   },
   "bill.nothing_outstanding": {
+    "ca-ES": "No queda res per pagar en aquest compte.",
+    "ca-ES-valencia": "No queda res per pagar en este compte.",
     en: "This bill has nothing left to pay.",
     es: "Esta cuenta no tiene nada pendiente de pago.",
     "gl-ES": "Esta conta non ten nada pendente de pagamento.",
   },
   "order.payment_in_flight": {
+    "ca-ES": "Encara hi ha un altre pagament amb targeta pendent de resoldre.",
     en: "Another card payment is still unresolved.",
     es: "Otro pago con tarjeta sigue sin resolverse.",
     "gl-ES": "Aínda queda outro pagamento con tarxeta por resolver.",
   },
   "bill.refund_in_progress": {
+    "ca-ES": "Encara hi ha una devolució pendent de resoldre.",
     en: "A refund is still unresolved.",
     es: "Una devolución sigue sin resolverse.",
     "gl-ES": "Aínda queda unha devolución por resolver.",
@@ -3043,6 +3213,10 @@ export const CODE_MESSAGES: Readonly<
       "Este servidor non ten rexistrado se o local está en preparación ou é real e non se pode copiar nun servidor de reserva. Non se cambiou nada. É un fallo de Waitron.",
   },
   "module.config_invalid": {
+    "ca-ES":
+      "No s’ha pogut fer l’operació perquè no s’ha pogut llegir la configuració d’un mòdul d’aquest servidor. No s’ha canviat res.",
+    "ca-ES-valencia":
+      "No s’ha pogut fer l’operació perquè no s’ha pogut llegir la configuració d’un mòdul d’este servidor. No s’ha canviat res.",
     en: "A module's settings on this box could not be read, so this could not be done. Nothing was changed.",
     es: "No se han podido leer los ajustes de un módulo en este servidor, así que no se ha podido hacer. No se ha cambiado nada.",
     "gl-ES": "Non se puideron ler os axustes dun módulo neste servidor. Non se cambiou nada.",
@@ -3203,6 +3377,8 @@ export const CODE_MESSAGES: Readonly<
       "Este servidor xa rexistrou que fixo o traspaso con outros datos. O rexistro non se cambiou. É un fallo de Waitron.",
   },
   "provisioning.database_ahead": {
+    "ca-ES": "La base de dades conté canvis que aquesta versió de Waitron no reconeix.",
+    "ca-ES-valencia": "La base de dades conté canvis que esta versió de Waitron no reconeix.",
     "gl-ES": "A base de datos contén cambios que esta versión de Waitron non recoñece.",
     en: "The database contains changes this version of Waitron does not recognise.",
     es: "La base de datos contiene cambios que esta versión de Waitron no reconoce.",
@@ -3670,6 +3846,8 @@ export const CODE_MESSAGES: Readonly<
       "Este servidor ten un traspaso sen rematar que non se pode substituír cun traspaso de emerxencia.",
   },
   "alert.not_found": {
+    "ca-ES": "Aquesta alerta ja no existeix.",
+    "ca-ES-valencia": "Esta alerta ja no existix.",
     en: "This alert no longer exists.",
     es: "Este aviso ya no existe.",
     "gl-ES": "Este aviso xa non existe.",
@@ -3696,6 +3874,7 @@ export const CODE_MESSAGES: Readonly<
     "gl-ES": "Non se gardou. O servidor non ten espazo no disco.",
   },
   "clock.unusable": {
+    "ca-ES": "No s’ha registrat perquè l’hora del servidor és incorrecta.",
     en: "Not recorded: the box's clock is wrong.",
     es: "No se ha registrado: la hora del servidor es incorrecta.",
     "gl-ES": "Non se rexistrou porque a hora do servidor é incorrecta.",
