@@ -1,5 +1,9 @@
 import { and, eq, isNull } from "drizzle-orm";
-import { canRestateCorrection, type RestatementRequest } from "@waitron/core";
+import {
+  canRestateCorrection,
+  correctionTargetNamesACustomer,
+  type RestatementRequest,
+} from "@waitron/core";
 import { billReopenings, workingOrders, type Transaction } from "@waitron/db";
 import { saleId as brandSaleId } from "@waitron/shared";
 import { invoicedCustomer } from "./split-after-print.js";
@@ -17,7 +21,7 @@ export async function fullInvoiceCorrectionFields(
   request: RestatementRequest,
   onlyMovedOff: boolean,
 ): Promise<{ fullInvoice: true; reason: "article_80" | "other" } | null> {
-  if ((await invoicedCustomer(tx, request.correctsSaleId)).recipient === null) return null;
+  if (!(await correctionTargetNamesACustomer(tx, request.correctsSaleId))) return null;
   const other =
     request.wholeInvoice === true || (onlyMovedOff && (await canRestateCorrection(tx, request)));
   return { fullInvoice: true, reason: other ? "other" : "article_80" };
