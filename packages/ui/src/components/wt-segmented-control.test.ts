@@ -739,6 +739,23 @@ test("draws its label by default", async () => {
   expect(el.shadowRoot!.querySelector(".label")?.textContent).toBe("Ordered on its own by");
 });
 
+test("a required group draws the shared red star 4 px after its label and says it is required", async () => {
+  const el = await setup();
+  host.style.setProperty("--wt-color-danger", "rgb(13, 14, 15)");
+  const group = el.shadowRoot!.querySelector('[role="radiogroup"]')!;
+  expect(el.shadowRoot!.querySelector("[data-required]")).toBeNull();
+  expect(group.hasAttribute("aria-required")).toBe(false);
+  el.required = true;
+  await el.updateComplete;
+  const mark = el.shadowRoot!.querySelector(".label [data-required]")!;
+  expect(mark.textContent).toBe("*");
+  expect(mark.getAttribute("aria-hidden")).toBe("true");
+  expect(getComputedStyle(mark).color).toBe("rgb(13, 14, 15)");
+  expect(getComputedStyle(mark).marginInlineStart).toBe("4px");
+  expect(group.getAttribute("aria-required")).toBe("true");
+  expect(group.getAttribute("aria-label")).toBe("Ordered on its own by");
+});
+
 test("turning equal segments off measures the row again, so the choices stay inside the control", async () => {
   const el = await setupNarrow(300, PASS_ES);
   el.setAttribute("equal-width", "");

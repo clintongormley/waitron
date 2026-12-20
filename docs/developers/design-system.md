@@ -928,7 +928,10 @@ an enclosing form's save handler. Set `reselect` to send `wt-change` when the cu
 activated again. Set `manual-activation` when opening a choice takes a read or changes the address,
 or when a committed choice closes the menu that holds the bar: the arrows only move focus, and the
 bar stops the committing click, so the menu's owner closes it and returns focus to its trigger. Use
-`focusOption(value)` to return focus to a choice after replacing its layout.
+`focusOption(value)` to return focus to a choice after replacing its layout. Set `required` on a
+group the person must answer: its visible label then ends with the shared red star, 4 px after it
+(`fieldFeedbackStyles`), and the group says it is required to assistive technology; a group with
+`hide-label` draws no star.
 
 A `wt-row-actions` containing exactly one directly slotted button marked `data-action="delete"`
 uses its trigger as a trash button. Give that action a localized `aria-label` naming the row,
