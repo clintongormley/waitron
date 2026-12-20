@@ -42,7 +42,7 @@ const venue: VenueRequest = {
   admin: { displayName: "Admin", email: "admin@example.test", pinHash: "pin", passwordHash: "pw" },
 };
 
-it("reports a sample the real Veri*Factu drain files as rejected as rejected, with AEAT's refusal", async () => {
+it("reports AEAT’s refusal and submits a fresh sample on retry", async () => {
   const stateDir = await mkdtemp(join(tmpdir(), "waitron-readiness-runner-verifactu-"));
   dirs.push(stateDir);
   const selected = venueFiscalSelection(ALL_MODULES, venue.fiscalTerritory);
@@ -51,22 +51,21 @@ it("reports a sample the real Veri*Factu drain files as rejected as rejected, wi
   const now = new Date(Date.now() + 60_000);
   const aeat = createFakeAeat({ serverNow: now });
   const real = aeat.client();
-  // Every record this submission carries is refused, whatever its invoice number turns out to be.
   let sent = 0;
-  const refusesEverything: VerifactuClient = {
+  const refusesFirst: VerifactuClient = {
     submit: (header, records) => {
       sent += records.length;
       for (const entry of records) {
         const record: RegistroAlta | RegistroAnulacion =
           "RegistroAlta" in entry ? entry.RegistroAlta : entry.RegistroAnulacion;
-        aeat.reject(keyOf(record), 1161, "Valor incorrecto");
+        if (sent === 1) aeat.reject(keyOf(record), 1161, "Valor incorrecto");
       }
       return real.submit(header, records);
     },
     consultar: (...args) => real.consultar(...args),
   };
 
-  const result = await submitFiscalReadiness({
+  const args: Parameters<typeof submitFiscalReadiness>[0] = {
     stateDir,
     modules,
     venue,
@@ -79,7 +78,7 @@ it("reports a sample the real Veri*Factu drain files as rejected as rejected, wi
         seal: async () => {},
       },
       drain: ({ db, environment, skipRetryMs }, at) =>
-        drain({ db, resolveClient: async () => refusesEverything, environment, skipRetryMs }, at),
+        drain({ db, resolveClient: async () => refusesFirst, environment, skipRetryMs }, at),
     },
     secret: undefined,
     ring: {} as never,
@@ -97,13 +96,20 @@ it("reports a sample the real Veri*Factu drain files as rejected as rejected, wi
       applicationVersion: "0.0.0",
     },
     now: () => now,
-  });
+  };
 
+  const result = await submitFiscalReadiness(args);
   expect(sent).toBe(1);
   expect(result).toEqual({
     status: "rejected",
     rejections: [{ code: "1161", message: "Valor incorrecto" }],
   });
+  await expect(submitFiscalReadiness(args)).resolves.toEqual({ status: "uncertain" });
+  expect(sent).toBe(1);
+  now.setMinutes(now.getMinutes() + 2);
+  const retry = await submitFiscalReadiness(args);
+  expect(sent).toBe(2);
+  expect(retry).toEqual({ status: "accepted" });
 });
 
 it("reports a sample whose certificate AEAT refused as rejected, naming the certificate refusal", async () => {

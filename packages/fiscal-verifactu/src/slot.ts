@@ -1,4 +1,4 @@
-import { eq, isNull, ne, or } from "drizzle-orm";
+import { and, desc, eq, isNull, ne, or } from "drizzle-orm";
 import { tableExists } from "@waitron/db";
 import { hasCode, isAppError } from "@waitron/shared";
 import { verifactuSubmissions } from "./schema/verifactu-submissions.js";
@@ -62,15 +62,27 @@ export const FISCAL_SLOT: FiscalContribution = {
       .limit(1);
     return rows.length > 0;
   },
-  readinessRejections: async (db, nodeId) => {
-    const refused = await currentCertificateRefusedAt(db, nodeId);
+  readinessRejections: async (db, nodeId, scope) => {
+    const refused =
+      scope === "latest-record-only" ? null : await currentCertificateRefusedAt(db, nodeId);
+    const latest = db
+      .select({ id: verifactuRecords.id })
+      .from(verifactuRecords)
+      .where(eq(verifactuRecords.nodeId, nodeId))
+      .orderBy(desc(verifactuRecords.secuencia))
+      .limit(1);
     const rejected = await db
       .select({
         code: verifactuSubmissions.codigoError,
         message: verifactuSubmissions.mensajeError,
       })
       .from(verifactuSubmissions)
-      .where(eq(verifactuSubmissions.estado, "rechazado"))
+      .where(
+        and(
+          eq(verifactuSubmissions.estado, "rechazado"),
+          scope === undefined ? undefined : eq(verifactuSubmissions.registroId, latest),
+        ),
+      )
       .orderBy(verifactuSubmissions.registroId);
     return refused === null
       ? rejected

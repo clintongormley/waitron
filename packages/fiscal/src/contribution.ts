@@ -202,6 +202,7 @@ export interface FiscalContribution {
   readinessRejections?(
     db: Database,
     nodeId: string,
+    scope?: "latest" | "latest-record-only",
   ): Promise<{ code: string | null; message: string | null }[]>;
   /** The SALE-PATH backend: it records locally and never contacts an authority — nothing external
    * may block a sale. */
