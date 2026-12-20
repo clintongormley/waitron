@@ -389,10 +389,9 @@ export class BookingPaymentDialog extends LitElement {
     const own = this.#ownErrors();
     const shown = { ...this.#feedback.validation(own), ...this.#refusalErrors() };
     const ownValid = Object.keys(own).length === 0;
-    // Missing, it is refused at the press like the company fields, so Save stays pressable.
     const purposeError =
       this.#feedback.attempted && this.purpose === "" ? t("payment.purpose_required") : "";
-    const failed = this.#fields()?.failed === true;
+    const failed = this.#fields()?.failed === true || purposeError !== "";
     const fieldKeys = new Set<string>(Object.keys(shown));
     const companyInvalid = this.kind === "full" ? this.#invalidRecipientFields() : 0;
     const counted = fieldKeys.size + companyInvalid + (purposeError === "" ? 0 : 1);
@@ -428,7 +427,7 @@ export class BookingPaymentDialog extends LitElement {
             class="field"
             name="purpose"
             label=${t("payment.purpose")}
-            hide-label
+            required
             .options=${[
               { value: "deposit", label: t("payment.purpose_deposit") },
               { value: "advance", label: t("payment.purpose_advance") },

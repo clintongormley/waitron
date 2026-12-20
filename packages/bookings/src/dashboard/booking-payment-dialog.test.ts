@@ -111,7 +111,11 @@ describe("Record a payment", () => {
     )!;
     expect(purpose.value).toBe("");
     expect(purpose.label).toBe("Kind of payment");
-    expect(purpose.hideLabel).toBe(true);
+    expect(purpose.hideLabel).toBe(false);
+    expect(purpose.required).toBe(true);
+    expect(purpose.shadowRoot!.querySelector(".label")!.textContent!.replace(/\s+/g, "")).toBe(
+      "Kindofpayment*",
+    );
     expect(purpose.options.map(({ value, label }) => [value, label])).toEqual([
       ["deposit", "Deposit"],
       ["advance", "Advance payment"],
@@ -165,9 +169,14 @@ describe("Record a payment", () => {
     expect(purpose.shadowRoot!.querySelector("[data-error]")?.textContent).toBe(
       "Choose the kind of payment.",
     );
+    const record = q<HTMLElementTagNameMap["wt-button"]>(el, "[data-test=record-payment]")!;
+    expect(record.disabled).toBe(true);
+    expect(record.variant).toBe("secondary");
 
     await choosePurpose(el, "advance");
     expect(purpose.error).toBe("");
+    expect(record.disabled).toBe(false);
+    expect(record.variant).toBe("primary");
     await confirm(el);
     expect(sent).toHaveLength(1);
     expect(sent[0]!.body.purpose).toBe("advance");

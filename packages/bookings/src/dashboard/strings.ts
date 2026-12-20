@@ -294,7 +294,7 @@ const gl: Record<keyof typeof en, string> = {
   "payment.purpose": "Tipo de pagamento",
   "payment.purpose_deposit": "Sinal",
   "payment.purpose_advance": "Pagamento a conta",
-  "payment.purpose_required": "Falta o tipo de pagamento.",
+  "payment.purpose_required": "Escolle o tipo de pagamento.",
   "payment.email": "Correo electrónico",
   "payment.email_heading_full": "Envía por correo a factura completa {number}",
   "payment.email_heading_ticket": "Envía por correo o tícket {number}",
