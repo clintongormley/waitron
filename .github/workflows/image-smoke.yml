@@ -150,19 +150,25 @@ jobs:
           for _ in $(seq 1 40); do grep -q "fake bluez ready" "$RUNNER_TEMP/fake-bluez.log" && break; sleep 0.25; done
           grep -q "fake bluez ready" "$RUNNER_TEMP/fake-bluez.log" || { cat "$RUNNER_TEMP/fake-bluez.log"; exit 1; }
 
-      # These ports are bound in the HOST namespace — not by every container this job starts, but by
-      # whichever services declare `network_mode: host` in deploy/compose.yml. A bridged service
-      # publishes on loopback instead and is not what this check is about. A process already holding
-      # one of these leaves the host-networked container that wants it unable to bind, and the
-      # stack-up step further down then fails on its 300-second health timeout, naming neither the
-      # port nor what is holding it.
+      # Report conflicts here before Compose waits up to 300 seconds for health.
+      # If the runner occupies 127.0.0.2:443, bind the app to 127.0.0.1. Those runs skip
+      # the shipped wildcard binds, LAN addresses in setup and local name discovery.
+      # The print agent still needs 9110 free on every address.
       - name: Refuse to smoke against something already listening
         run: |
           set -euo pipefail
+          proxy=$(ss -Hltn 'sport = :443 and src 127.0.0.2/32')
           for port in 443 9110; do
-            if ss -ltn "( sport = :$port )" | grep -q LISTEN; then
-              ss -ltn
-              echo "port $port is already in use — the host-networked container that binds it would fail to start, and the stack-up below would report only a health timeout" >&2
+            filter="sport = :$port"
+            if [[ "$port" == 443 && -n "$proxy" ]]; then
+              sudo ss -ltnp "$filter and src 127.0.0.2/32"
+              echo "COMPOSE_FILE=$COMPOSE_FILE:deploy/compose.smoke.yml" >> "$GITHUB_ENV"
+              filter="$filter and not src 127.0.0.2/32"
+            fi
+            listeners=$(ss -Hltn "$filter")
+            if [[ -n "$listeners" ]]; then
+              sudo ss -ltnp "$filter"
+              echo "port $port is already in use" >&2
               exit 1
             fi
           done
