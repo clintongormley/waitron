@@ -2832,6 +2832,17 @@ describe("menu-screen", () => {
     expect(list(el).renameId).toBeNull();
   });
 
+  it.each(["product/p1", "editor/new"])("opens %s ahead of folder Rename", async (route) => {
+    const before = location.href;
+    onTestFinished(() => history.replaceState(null, "", before));
+    history.replaceState(null, "", `/products/${route}/rename-folder/c1`);
+    const { el } = await mountWidget<ProductsScreen>("dashboard-products-screen", {
+      api: stubApi(),
+    });
+    await expect.poll(() => editor(el).open).toBe(true);
+    expect(list(el).renameId).toBeNull();
+  });
+
   it("keeps folder Rename through failed loading and reports a deleted folder after Retry", async () => {
     const before = location.href;
     onTestFinished(() => history.replaceState(null, "", before));

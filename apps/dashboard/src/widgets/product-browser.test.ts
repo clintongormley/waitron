@@ -1,4 +1,4 @@
-// Folder Rename checks late saves against the next address.
+// The browser coordinates view changes, edits and saves with the folder Rename address.
 // itemEditLink tests cover Ctrl-, Cmd- and middle-click.
 import { afterEach, beforeEach, expect, it, onTestFinished, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
@@ -160,6 +160,17 @@ it("keeps the next folder Rename address when the first save finishes", async ()
   expect(addresses).toEqual(["d", "f"]);
   await userEvent.keyboard("{Escape}");
   expect(addresses).toEqual(["d", "f", null]);
+});
+
+it.each(["List", "Add category"])("clears folder Rename when choosing %s", async (action) => {
+  const changeRename = vi.fn();
+  const el = await mountBrowser({ renameId: "d", changeRename });
+  // A blur save must not clear the address on the view switch’s behalf.
+  vi.mocked(el.api.updateCategory).mockReturnValue(new Promise(() => {}));
+  await nameBox(el);
+  if (action === "List") await chooseView(el, "List");
+  else await menuAction(el, "add-category-root");
+  expect(changeRename).toHaveBeenCalledExactlyOnceWith("d", false);
 });
 
 async function nameBox(el: ProductBrowser) {
