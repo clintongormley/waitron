@@ -1,7 +1,7 @@
 # ADVISER-ADVANCES piece 1b: an advance as a full invoice (refreshed against main)
 > **20 December 2026 · A2109.** The [owner’s later decision](../../backlog/fiscal.md#a447-a-part-payment-whose-payer-wants-a-receipt-is-an-advance)
-> supersedes the bill advance examples below. The line and Spanish filing description now
-> read «Pago a cuenta» without the table or order number.
+> supersedes the bill advance examples below. The line reads “Payment on account” in English
+> and «Pago a cuenta» in Spanish. Where required, the filing description is «Pago a cuenta».
 
 Status: CLEARED by the watcher 2026-12-02 20:50 with four changes, written in below (decision 1:
 (b), PR B queued after #4984; no paper for an emailed or A4 advance; the €3,500 case in A1; the

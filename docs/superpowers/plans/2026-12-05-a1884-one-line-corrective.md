@@ -1,4 +1,8 @@
 # A1884: a corrective or credit that takes a ticket or full invoice to zero prints one line
+> **20 December 2026 · A2109.** The [owner’s later decision](../../backlog/fiscal.md#a447-a-part-payment-whose-payer-wants-a-receipt-is-an-advance)
+> supersedes the bill advance examples below. The line reads “Payment on account” in English
+> and «Pago a cuenta» in Spanish. Where required, the filing description is «Pago a cuenta».
+
 
 Status: plan for the watcher (lane L, 2026-12-05; revised the same day after a fresh-context
 review). Fiscal printing, so the owner lands the one pull request. **Only the printing changes**

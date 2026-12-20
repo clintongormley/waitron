@@ -1,7 +1,7 @@
 # Advances and kept deposits (ADVISER-ADVANCES) — Implementation Plan
 > **20 December 2026 · A2109.** The [owner’s later decision](../../backlog/fiscal.md#a447-a-part-payment-whose-payer-wants-a-receipt-is-an-advance)
-> supersedes the bill advance examples below. The line and Spanish filing description now
-> read «Pago a cuenta» without the table or order number.
+> supersedes the bill advance examples below. The line reads “Payment on account” in English
+> and «Pago a cuenta» in Spanish. Where required, the filing description is «Pago a cuenta».
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking. Every implementer is dispatched as `subagent_type: "implementer"`.
 
