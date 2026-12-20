@@ -992,6 +992,15 @@ describe("computeTopSellers", () => {
       ).toMatchObject([{ quantity: "1.000", total: "2.77" }]);
     });
 
+    it("keeps the last portion while one cent of an uneven price remains", async () => {
+      const receipt = await receiptWithToastAdded("3.000", "8.31", "9.14");
+      await correct(receipt, 3, {
+        ...toast("-3.000", "-8.30", "-9.13"),
+        correctsLineId: addedLine,
+      });
+      expect(await toastSold()).toMatchObject({ quantity: "1.000", total: "0.01" });
+    });
+
     it("rounds a remaining half thousandth up for a fractional quantity", async () => {
       const receipt = await receiptWithToastAdded("1.250", "4.00", "4.40");
       await correct(receipt, 3, {
