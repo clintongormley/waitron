@@ -5,12 +5,24 @@ import type { BillBalance, BillPaymentView } from "../api/payments-api.js";
 import { t } from "../i18n/t.js";
 import { reservedOf } from "../state/bill-state.js";
 import { secondCardQuestion } from "./card-waiting.js";
+import { readerCheckRefusal, refusalText } from "./pay-refusal.js";
 import { pendingRows } from "./bill-payments-list.js";
 import { paymentTaken, pendingCheck } from "./payment-taken.js";
 import type { TillTenderPay } from "./tender-pay.js";
 
 export class TenderPayPending {
-  #explained?: BillBalance;
+  #refused?: { bill: BillBalance; message?: string };
+
+  #message(timeout = false) {
+    if (this.#refused && this.#refused.bill === this.host.directBalance)
+      return this.#refused.message
+        ? formMessage(this.#refused.message)
+        : timeout
+          ? nothing
+          : formMessage(t("deferred_close.payment_unconfirmed"));
+    return nothing;
+  }
+
   collected?: { visit: number; change: string | null; slip?: string };
 
   constructor(private readonly host: TillTenderPay) {}
@@ -34,7 +46,7 @@ export class TenderPayPending {
   explain(): boolean {
     if (!this.fullyHeld) return false;
     this.collected = undefined;
-    this.#explained = this.host.directBalance;
+    this.#refused = { bill: this.host.directBalance! };
     this.host.requestUpdate();
     return true;
   }
@@ -50,9 +62,10 @@ export class TenderPayPending {
 
   get readerCheck() {
     if (!this.fullyHeld || this.host.cardProvider === "none") return undefined;
-    return this.host.directBalance?.payments.find(
+    const waiting = this.host.directBalance?.payments.find(
       (p) => p.entry === "reader" && p.state === "pending",
-    )?.submissionId;
+    );
+    return waiting?.canChoose ? undefined : waiting?.submissionId;
   }
 
   #unread?: { bill: BillBalance; retry: () => Promise<void> };
@@ -65,11 +78,23 @@ export class TenderPayPending {
       >`;
   }
 
-  readonly check = async (submissionId: string, done?: () => void) => {
+  readonly check = async (
+    submissionId: string,
+    done?: () => void,
+    choice?: BillPaymentView["readerChoice"],
+  ) => {
     const { readerApi, directBalance, store } = this.host;
     if (!readerApi || !directBalance) return;
     const { id, loadGeneration } = store;
-    const result = await readerApi.checkBillReaderPayment(id, submissionId).catch(() => undefined);
+    let message: string | undefined;
+    const result = await (
+      choice
+        ? readerApi.checkBillReaderPayment(id, submissionId, { choice })
+        : readerApi.checkBillReaderPayment(id, submissionId)
+    ).catch((error: unknown) => {
+      if (choice) message = refusalText(readerCheckRefusal(error));
+      return undefined;
+    });
     const balance = result?.sourceBalance ?? result?.balance;
     const finish = async (expected: BillBalance): Promise<void> => {
       const ticket =
@@ -83,6 +108,7 @@ export class TenderPayPending {
       )
         return;
       this.collected = undefined;
+      this.#refused = undefined;
       if (ticket === null && balance) {
         this.#unread = { bill: balance, retry: () => finish(balance) };
         this.host.onBalance?.(balance);
@@ -90,7 +116,7 @@ export class TenderPayPending {
         return;
       }
       if (!result || !balance) {
-        this.#explained = directBalance;
+        this.#refused = { bill: directBalance, message };
         this.host.requestUpdate();
         return;
       }
@@ -125,6 +151,7 @@ export class TenderPayPending {
       {
         balance: this.host.directBalance ?? null,
         checkPending: this.check,
+        countPending: (id) => this.check(id, undefined, "count-paid"),
         busy: this.host.busy,
       },
       submission,
@@ -137,11 +164,12 @@ export class TenderPayPending {
       close();
     };
     const { directBalance: balance, busy } = this.host;
-    const checkPending = (id: string) =>
-      this.check(id, id === attempt.submissionId ? close : undefined);
+    const checkPending = (id: string, choice?: BillPaymentView["readerChoice"]) =>
+      this.check(id, id === attempt.submissionId ? close : undefined, choice);
     return html`<wt-foot-button-bar class="direct-foot">
       <div slot="message">
-        ${pendingRows({ balance: balance ?? null, checkPending, busy }, undefined, attempt)}
+        ${pendingRows({ balance: balance ?? null, checkPending, countPending: (id) => checkPending(id, "count-paid"), busy }, undefined, attempt)}
+        ${this.#message(true)}
       </div>
       <div class="actions">
         <wt-button class="switch-tender" variant="secondary" @click=${cancel}
@@ -170,9 +198,8 @@ export class TenderPayPending {
     }
     return html`<wt-foot-button-bar class="direct-foot">
       <div slot="message">
-        ${this.#rows(this.readerCheck)} ${extras}
+        ${this.#rows(this.readerCheck)} ${extras} ${this.#message()}
         ${this.collected?.visit === this.host.store.loadGeneration ? paymentTaken(this.collected, false, this.host.directPayment?.slip(this.host.store.id, this.collected.slip), false) : nothing}
-        ${this.#explained && this.#explained === this.host.directBalance ? formMessage(t("deferred_close.payment_unconfirmed")) : nothing}
         ${above}
       </div>
       ${actions}

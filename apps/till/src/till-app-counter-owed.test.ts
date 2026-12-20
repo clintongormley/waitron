@@ -703,3 +703,56 @@ it("names the original automatic reader on Paid without offering a second slip",
   expect(paid.paymentSlip).toBeUndefined();
   expect(button(".pay, .pay-card, [data-check-pending]")).toBeNull();
 });
+
+it.each(["timeout", "reopened"])(
+  "counts a held Counter card from %s and keeps checking it",
+  async (view) => {
+    const balance = partPaid();
+    const attempt = view === "timeout" ? await readerAttempt("pending") : undefined;
+    const submissionId = attempt?.charges[0] ?? "other-till";
+    const waiting = cardPaymentOf({
+      state: "pending",
+      applied: "60.52",
+      submissionId,
+      canChoose: true,
+    });
+    const held = {
+      ...balance,
+      reserved: "60.52",
+      outstanding: "0.00",
+      payments: [...balance.payments, waiting],
+    };
+    const { el, tender } = attempt ?? (await payAtCounter(held, boxClient(held, []), "reader"));
+    tender.directBalance = held;
+    await tender.updateComplete;
+    const button = (selector: string) => tender.shadowRoot!.querySelector<HTMLElement>(selector);
+    const payment = { ...waiting, canChoose: undefined, readerChoice: "count-paid" as const };
+    el.api.checkBillReaderPayment = vi
+      .fn()
+      .mockRejectedValueOnce({ code: "meal_end.no_printer", status: 409 })
+      .mockResolvedValue({
+        outcome: "pending",
+        payment,
+        balance: { ...held, reserved: "0.00", payments: [...balance.payments, payment] },
+      });
+    expect(button("[data-count-paid]")).not.toBeNull();
+    button("[data-count-paid]")!.click();
+    await flush(el, 8);
+    expect(tender.shadowRoot!.textContent).toContain(
+      "There is no printer or email address for the receipt.",
+    );
+    expect(button("[data-check-pending]")).not.toBeNull();
+    button("[data-count-paid]")!.click();
+    await flush(el, 8);
+    expect(tender.shadowRoot!.textContent).not.toContain(
+      "There is no printer or email address for the receipt.",
+    );
+    expect(el.api.checkBillReaderPayment).toHaveBeenCalledTimes(2);
+    expect(el.api.checkBillReaderPayment).toHaveBeenLastCalledWith(id, submissionId, {
+      choice: "count-paid",
+    });
+    expect(button("[data-count-paid]")).toBeNull();
+    expect(button("[data-check-pending]")).not.toBeNull();
+    expect(tender.shadowRoot!.textContent).toContain(t("bill_pay.counted_pending"));
+  },
+);

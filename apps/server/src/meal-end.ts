@@ -281,14 +281,7 @@ export async function issueCountedBill(
     { asked: true },
     deps.log,
   );
-  const { saleId } = await issueUnpaidInvoice(
-    tx,
-    deps.backend,
-    cfg,
-    invoice,
-    operatorId,
-    deps.admission,
-  );
+  const { saleId } = await issueUnpaidInvoice(tx, deps, cfg, invoice, operatorId);
   if (bill!.status === "open")
     await markOrderPlaced(tx, deps.clock, cfg, billId, operatorId, deps.attendance);
   if (used && used.medium !== "receipt")
