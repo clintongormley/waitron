@@ -66,6 +66,7 @@ it("keeps Help the same height as Log out in More on wide Counter", async () => 
   const button = help.shadowRoot!.querySelector("button")!;
   const logout = menu.querySelector(".logout")!;
   expect(logout.getBoundingClientRect().height).toBe(48);
-  expect(button.getBoundingClientRect().height).toBe(logout.getBoundingClientRect().height);
+  expect(button.getBoundingClientRect().height).toBe(44);
+  expect(menu.querySelector("[data-floor-help]")!.getBoundingClientRect().height).toBe(48);
   expect(menu.querySelector("[data-floor-help] wt-help-switch")).toBe(help);
 });

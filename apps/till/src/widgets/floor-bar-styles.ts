@@ -156,9 +156,6 @@ export const floorBarStyles = css`
     .floor-bar {
       padding-left: max(var(--wt-space-4), env(safe-area-inset-left));
     }
-    .floor-bar [data-floor-help] wt-help-switch {
-      --wt-tap-min: var(--floor-control-size);
-    }
   }
   .floor-bar::after {
     content: "";

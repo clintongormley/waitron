@@ -5056,7 +5056,8 @@ describe("a handheld's zones", () => {
       const menu = await openTillMore(shell(el));
       const help = menu.querySelector("wt-help-switch")!.shadowRoot!.querySelector("button")!;
       const more = menu.shadowRoot!.querySelector("button")!;
-      expect(help.getBoundingClientRect().height).toBe(48);
+      expect(help.getBoundingClientRect().height).toBe(44);
+      expect(menu.querySelector("[data-floor-help]")!.getBoundingClientRect().height).toBe(48);
       expect(more.getBoundingClientRect().height).toBe(54);
     });
 
