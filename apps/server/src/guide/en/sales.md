@@ -3,7 +3,7 @@
 When you review a past day, its Sales figures can change if a new entry is dated to that day.
 In **Drawer close history**, each finished close keeps the count and withdrawal you saved.
 
-If a report fails to load, choose **Try again**. If the drawer counts also fail to load, use **Try again** in **Drawer close history** for those counts.
+If Sales loses its connection to the box, choose **Try again** once to reload the affected reports and drawer counts.
 
 ## Open someone’s adjustments {#open-adjustment-entries}
 

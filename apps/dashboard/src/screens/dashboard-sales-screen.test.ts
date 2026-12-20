@@ -1013,8 +1013,13 @@ describe("dashboard-sales-screen after the server comes back", () => {
     );
   });
 
-  it("retries the business day, report, categories and printers from one outage panel", async () => {
+  it("retries the business day, report, categories, printers and drawer history from one outage panel", async () => {
     const api = Object.assign(stubApi(), { liveData: new LiveData() });
+    const getDrawerCloses = vi
+      .fn()
+      .mockRejectedValueOnce(down)
+      .mockResolvedValue({ closes: [], timeZone: "UTC" });
+    api.getDrawerCloses = getDrawerCloses;
     vi.mocked(api.getSalesOverview).mockRejectedValueOnce(down);
     vi.mocked(api.getDailyClose).mockRejectedValueOnce(down);
     vi.mocked(api.getCategorySales).mockRejectedValueOnce(down);
@@ -1023,12 +1028,44 @@ describe("dashboard-sales-screen after the server comes back", () => {
     await flush(el);
     const root = el.shadowRoot!;
     expect(root.querySelectorAll(failedRead)).toHaveLength(1);
-    await userEvent.click(root.querySelector<HTMLElement>("[data-first-read-retry]")!);
+    const drawer = root.querySelector("dashboard-drawer-close-history")!.shadowRoot!;
+    expect(drawer.querySelector(failedRead)).toBeNull();
+    expect(drawer.textContent).not.toContain(t("sales.drawer_empty"));
+    root.querySelector<WtButton>("[data-first-read-retry]")!.focus();
+    await userEvent.keyboard("{Enter}");
+    await vi.waitFor(() => expect(root.activeElement).toBe(root.querySelector("h1")));
+    expect(drawer.textContent).toContain(t("sales.drawer_empty"));
+    expect(getDrawerCloses).toHaveBeenCalledTimes(2);
     await vi.waitFor(() => expect(root.querySelector("[data-test=tender-table]")).not.toBeNull());
     expect(root.querySelector(failedRead)).toBeNull();
     expect(root.querySelector("[data-test=categories-empty]")).not.toBeNull();
     expect(root.querySelector("[data-test=no-printers]")).not.toBeNull();
     expect(api.getSalesOverview).toHaveBeenCalledTimes(2);
+  });
+
+  it("retries just drawer history and category sales for the selected dates", async () => {
+    const getDrawerCloses = vi
+      .fn()
+      .mockRejectedValueOnce(down)
+      .mockResolvedValue({ closes: [], timeZone: "UTC" });
+    const api = stubApi({ getDrawerCloses });
+    vi.mocked(api.getCategorySales).mockRejectedValueOnce(down);
+    const { el } = await mountWidget<SalesScreen>("dashboard-sales-screen", {
+      api,
+      reportDay: "2026-11-20",
+    });
+    await flush(el);
+    const root = el.shadowRoot!;
+    const drawer = root.querySelector("dashboard-drawer-close-history")!.shadowRoot!;
+    expect(drawer.querySelector(failedRead)).toBeNull();
+    await userEvent.click(root.querySelector<HTMLElement>("[data-first-read-retry]")!);
+    await vi.waitFor(() => expect(drawer.textContent).toContain(t("sales.drawer_empty")));
+    expect(root.querySelector(failedRead)).toBeNull();
+    expect(getDrawerCloses).toHaveBeenCalledTimes(2);
+    expect(getDrawerCloses).toHaveBeenLastCalledWith("2026-11-20", "2026-11-20");
+    expect(api.getCategorySales).toHaveBeenCalledTimes(2);
+    expect(api.getDailyClose).toHaveBeenCalledTimes(1);
+    expect(api.getReportPrinters).toHaveBeenCalledTimes(1);
   });
 
   it("clears the could-not-connect messages and shows the reports once the server answers again", async () => {

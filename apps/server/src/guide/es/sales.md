@@ -4,7 +4,7 @@ Al consultar un día anterior, las cifras de **Ventas** pueden cambiar si se reg
 con esa fecha. En **Historial de cierres de caja**, cada cierre terminado conserva el recuento y la
 retirada que guardaste.
 
-Si no se carga un informe, pulsa **Reintentar**. Si tampoco se cargan los recuentos, pulsa **Reintentar** en **Historial de cierres de caja** para volver a consultarlos.
+Si Ventas pierde la conexión con el servidor, pulsa **Reintentar** una vez para volver a cargar los informes y recuentos de caja afectados.
 
 ## Abre los ajustes de una persona {#open-adjustment-entries}
 
