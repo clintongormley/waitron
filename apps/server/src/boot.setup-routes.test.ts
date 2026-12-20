@@ -1213,10 +1213,10 @@ describe("startServer — setup-mode routes that hand work to the boot's own wir
         const menu = await createMenu(tx, {
           name: `Boot setup routes menu`,
         });
-        const drinks = await createCategory(tx, { name: "Bebidas" });
+        const drinks = await createCategory(tx, { name: "Drinks" });
         const water = await createProduct(tx, {
           categoryId: drinks.id,
-          name: "Agua",
+          name: "Water",
           pricingUnit: "each",
           unitPrice: "1.50",
         });

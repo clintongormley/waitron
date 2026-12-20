@@ -131,7 +131,7 @@ listed in `scripts/english-only-still-to-clean.ts` line by line).
   The filing order-portion suite still has Spanish dish samples. Shared helpers' dish names and selectors
   remain, including those read by the working-order and receipt-print suites.
   Native allergy, kitchen-note and bill-identity suites use English sample location names.
-  The bill, party, boot and clock fixtures
+  The bill, party and clock fixtures
   listed in the [historical audit](english-only-audit.md#test-support-files-outside-testts)
   still need English defaults, as do the adjustment venue's legal name and department operation description.
   Native provisioning and floor-plan-set route suites use English venue, operation and menu

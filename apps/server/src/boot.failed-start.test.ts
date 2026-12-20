@@ -385,7 +385,7 @@ async function seedVenueWithNode(directory: string): Promise<void> {
       .insert(taxpayer)
       .values({ id: 1, country: "ES", taxId: "90444444J", legalName: "Failed Start SL" });
     await seedVenueSettings(db, {
-      name: "Barra",
+      name: "Main room",
       invoiceLocales: ["es-ES"],
     });
     await seedBusinessDay(db, {});

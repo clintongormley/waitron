@@ -242,7 +242,7 @@ async function seedSaleVenue(admin: Database): Promise<string> {
 
   const waterOffer = await withTransaction(admin, async (tx) => {
     const cat = await createMenu(tx, { name: "Delicatessen" });
-    const drinks = await createCategory(tx, { name: "Bebidas" });
+    const drinks = await createCategory(tx, { name: "Drinks" });
     const water = await createProduct(tx, {
       categoryId: drinks.id,
       name: "Mineral water",

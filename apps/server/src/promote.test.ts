@@ -177,7 +177,7 @@ describe("promoteMirrorToPrimary", () => {
     const db = suite.db;
     await stampDeployment(db, "preproduction");
     await seedVenue(db, {
-      name: "Barra",
+      name: "Main room",
       invoiceLocales: ["es-ES"],
     });
     const t = await db.execute<{ tax_id: string }>(sql`select tax_id from taxpayer where id = 1`);
