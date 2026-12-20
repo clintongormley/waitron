@@ -4320,14 +4320,18 @@ it.each([false, true])(
       phone,
     );
     const bar = shell(el).shadowRoot!.querySelector("[data-floor-bar]")!;
-    const basket = el
-      .shadowRoot!.querySelector("till-counter-screen")!
-      .shadowRoot!.querySelector("[data-draft-pane]")!;
+    const screen = el.shadowRoot!.querySelector("till-counter-screen")!.shadowRoot!;
+    const basket = screen.querySelector("[data-draft-pane]")!;
     expect(bar.getBoundingClientRect().left).toBeCloseTo(
       phone ? 0 : basket.getBoundingClientRect().left,
       0,
     );
     expect(bar.getBoundingClientRect().right).toBe(window.innerWidth);
+    if (!phone) {
+      await expect
+        .poll(() => screen.querySelector(".menu-cell")!.getBoundingClientRect().bottom)
+        .toBe(window.innerHeight);
+    }
     await payOneDishByCard(el);
     const parent = await pageEntry(/\/payment\/receipt$/);
     expect(counterPaidScreen(el)!.hasAttribute("data-counter-docked")).toBe(!phone);

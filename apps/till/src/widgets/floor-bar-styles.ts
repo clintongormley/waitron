@@ -69,6 +69,10 @@ export const floorShellStyles = css`
     --wt-order-dock-height: 0px;
   }
   ${orderColumnWidth(wideOrder)}
+  ${unsafeCSS(wideOrder)} {
+    --wide-order-overflow: visible;
+    --wide-order-extension: var(--wt-floor-controls-height);
+  }
   ${unsafeCSS(wideOrder)}::part(order-controls) {
     align-self: flex-end;
     inline-size: var(--order-column-width);
@@ -132,6 +136,10 @@ export const floorScreenLayoutStyles = css`
 `;
 
 export const floorBarStyles = css`
+  .region:has(+ [part="order-controls"]) > :is(.body:not([inert]), .drill:not([hidden])) {
+    overflow: var(--wide-order-overflow, auto);
+    --order-bar-height: var(--wide-order-extension, 0px);
+  }
   ${floorZonePagingStyles}
   ${floorMenuLayerStyles}
   @media not all and ${unsafeCSS(LANDSCAPE_PHONE)} {

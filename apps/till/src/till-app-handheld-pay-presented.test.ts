@@ -734,6 +734,9 @@ describe("a presented bill on a handheld", () => {
         .shadowRoot!.querySelector("[data-floor-bar]")!;
       expect(bar.getBoundingClientRect().left).toBeCloseTo(edge, 0);
       expect(bar.getBoundingClientRect().right).toBe(innerWidth);
+      await expect
+        .poll(() => inOrder(order, ".browsing")!.getBoundingClientRect().bottom)
+        .toBe(innerHeight);
       const panel = presented(el)!.shadowRoot!.querySelector("wt-dialog")!;
       expect(panel.fullScreen).toBe(true);
       expect(panel.panelInset).toBeCloseTo(edge, 0);

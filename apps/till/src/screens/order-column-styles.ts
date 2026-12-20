@@ -73,6 +73,12 @@ export const orderColumnStyles = css`
     padding: 0;
   }
 
+  /* Sheets measure the host to stop above the bar. Only the menu extends past it. */
+  .columns:not(.sale-grid, [data-keyboard-band]) .browsing,
+  :host([wide]) .sale-grid:not([data-keyboard-band]) .menu-cell {
+    margin-block-end: calc(-1 * var(--order-bar-height, 0px));
+  }
+
   .columns .layout,
   .columns .ordering {
     display: contents;
