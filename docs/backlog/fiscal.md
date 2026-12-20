@@ -188,8 +188,9 @@ the meal comes to less, a `sale.rectify` holder can keep the difference: the bil
 €0.00 and the difference stays declared on the payment's own invoice. No-show and Cancel on a
 booking whose payment is still waiting file the corrective that takes it to zero, recorded in
 `advance_outcomes` as kept or given back. Printing a Dashboard booking filing (Keep's corrected
-receipt, Record a payment's receipt) waits for the owner's answer (lane N questions.md, 2026-12-20
-20:3x). Piece 5 still owes giving the difference back
+receipt, Record a payment's receipt) on a venue receipt printer is piece 5a-p (owner, 2026-12-20:
+"Main printer, automatic. but we should have a setting for a receipt printer and an invoice printer
+for the venue"). Piece 5 still owes giving the difference back
 (`correctAdvance`), a whole Give back on a waiting payment, Complete for a booked booking whose
 payment a bill took off, and recording the VAT given back with the workbook's columns; D4's tip choice is
 held until the adviser answers Q8. Where the company can pay afterwards instead, the dinner can
