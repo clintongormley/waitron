@@ -437,7 +437,7 @@ it("a below-paid refusal shows its statement and Remove on the step staff were a
   el.busy = false;
   el.belowPaid = {
     sentence: "Cancelling it would leave the bill below what was paid.",
-    removals: [{ discountId: "d1", label: "Remove the 10% off", name: "10% off", removed: "x" }],
+    removals: [{ discountId: "d1", label: "Remove the 10% off", name: "10% off" }],
     removing: null,
   };
   await settle(el);
@@ -668,14 +668,14 @@ it("Remove in the below-paid statement sends remove-discount", async () => {
   const { el } = await mount({
     belowPaid: {
       sentence: "Cancelling it would leave the bill below what was paid.",
-      removals: [{ discountId: "d1", label: "Remove the 10% off", name: "10% off", removed: "x" }],
+      removals: [{ discountId: "d1", label: "Remove the 10% off", name: "10% off" }],
       removing: null,
     },
   });
   const removed: unknown[] = [];
   el.addEventListener("remove-discount", (event) => removed.push((event as CustomEvent).detail));
   await tap(el, '[data-cancel-discount-remove="d1"]');
-  expect(removed).toEqual([{ discountId: "d1", removed: "x", counter: false }]);
+  expect(removed).toEqual([{ discountId: "d1", counter: false }]);
 });
 
 it("says when this device cannot refund the payment", async () => {
@@ -749,7 +749,7 @@ describe("the approval step", () => {
         backLabel: "Croquetas",
         belowPaid: {
           sentence: "Cancelling it would leave the bill below what was paid.",
-          removals: [{ discountId: "d1", label: "Remove", name: "10% off", removed: "x" }],
+          removals: [{ discountId: "d1", label: "Remove", name: "10% off" }],
           removing: null,
         },
       });

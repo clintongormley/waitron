@@ -124,9 +124,7 @@ it("draws the counter basket's dish discount under the dish, by its value, and R
     ["Discount €2.00", "the dish"],
   ]);
   rows[0]!.shadowRoot!.querySelector<HTMLElement>("[data-discount-remove]")!.click();
-  expect(heard).toEqual([
-    { discountId: "d-burger", removed: "€2.00 off the Burger removed", counter: true },
-  ]);
+  expect(heard).toEqual([{ discountId: "d-burger", counter: true }]);
 });
 
 it("draws a discount on either burger's bacon under the Bacon row", async () => {

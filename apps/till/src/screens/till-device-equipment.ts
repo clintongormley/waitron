@@ -211,7 +211,7 @@ export class TillDeviceEquipment {
       this.callbacks.setNfcNotice({ message: t("equipment.nfc_unavailable"), tone: "refusal" });
     },
     (state) => {
-      if (state === "granted" && this.#nfcAsked)
+      if (state === "granted" && this.#nfcAsked && this.callbacks.paySheetKey() !== undefined)
         this.callbacks.setNfcNotice({ message: t("equipment.nfc_hint"), tone: "info" });
       if (state !== "prompt") this.#nfcAsked = false;
       this.callbacks.setNfcPermission(state);

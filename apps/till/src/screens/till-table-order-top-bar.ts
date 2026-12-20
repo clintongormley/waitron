@@ -1,3 +1,4 @@
+import "../widgets/table-status.js";
 import { LitElement, html, nothing, type TemplateResult } from "lit";
 import type { PartyAllergyRead } from "@waitron/module";
 import { inInertTree } from "@waitron/ui";

@@ -14,7 +14,6 @@ import {
 } from "../../test/party-app-fixture.js";
 import type { FloorZone, TableState } from "../api/floor-api.js";
 import { t } from "../i18n/t.js";
-import type { TillApp } from "../till-app.js";
 import { cleanupWidgets, resetPage } from "../widgets/test-helpers.js";
 import type { TillFloorScreen } from "./till-floor-screen.js";
 
@@ -348,82 +347,11 @@ it("hides while a drag shows the bin, and comes back when the drag is given up",
   await expect.poll(shown).toBe(true);
 });
 
-it("an ordinary notice sits where it does with no refusal while the bin hides the box", async () => {
+it("leaves the floor refusal behind on an order opened over the floor", async () => {
   const { el, floor } = await atFloor(PHONE);
-  floor.canChangeToday = true;
-  const notice = () => {
-    const { left, right, bottom } = el
-      .shadowRoot!.querySelector("[data-submitted-toast]")!
-      .getBoundingClientRect();
-    return { left, right, bottom };
-  };
-  Object.assign(el, { submittedNotice: "Bill 1 cancelled" });
-  await flush(el);
-  await expect.poll(() => notice().right).toBeGreaterThan(0);
-  const alone = notice();
   await refuse(floor, FIXED);
-  await expect.poll(() => notice().bottom).toBeLessThan(alone.bottom);
-  const above = notice();
-  const giveUp = await dragToBin(floor);
-  await expect.poll(notice).toEqual(alone);
-  giveUp();
-  await expect.poll(notice).toEqual(above);
   expect(words(floor)).toBe(FIXED);
-});
-
-it.each([PHONE, WIDE])("an ordinary notice sits 8 px above the box (%i×%i)", async (...size) => {
-  const { el, floor } = await atFloor(size);
-  const notice = () =>
-    el.shadowRoot!.querySelector("[data-submitted-toast]")!.getBoundingClientRect();
-  const say = (over: Partial<Record<keyof TillApp | "submittedNotice", string>>) =>
-    Object.assign(el, over);
-  say({ submittedNotice: "Bill 1 cancelled" });
-  await flush(el);
-  await expect.poll(() => notice().height).toBeGreaterThan(0);
-  const alone = notice().bottom;
-  await refuse(floor, FIXED);
-  await expect
-    .poll(() => Math.round(barOf(floor).getBoundingClientRect().top - notice().bottom))
-    .toBe(8);
-  await userEvent.click(closeOf(floor));
-  await expect.poll(() => notice().bottom).toBe(alone);
-});
-
-it.each([PHONE, WIDE])(
-  "an ordinary notice takes the box's sides while it shows (%i×%i)",
-  async (...size) => {
-    const { el, floor } = await atFloor(size);
-    const sides = (each: Element) => {
-      const { left, right } = each.getBoundingClientRect();
-      return [left, right].map(Math.round);
-    };
-    const notice = el.shadowRoot!.querySelector("[data-submitted-toast]")!;
-    Object.assign(el, { submittedNotice: "Bill 1 cancelled" });
-    await flush(el);
-    const alone = [12, innerWidth - 12];
-    await expect.poll(() => sides(notice)).toEqual(alone);
-    await refuse(floor, FIXED);
-    const box = sides(barOf(floor));
-    if (size[0] === WIDE[0]) expect(box).not.toEqual(alone);
-    await expect.poll(() => sides(notice)).toEqual(box);
-    await page.viewport(size[0] - 40, size[1]);
-    await expect.poll(() => sides(barOf(floor))).not.toEqual(box);
-    await expect.poll(() => sides(notice)).toEqual(sides(barOf(floor)));
-    await page.viewport(...size);
-    await expect.poll(() => sides(notice)).toEqual(box);
-    await userEvent.click(closeOf(floor));
-    await expect.poll(() => sides(notice)).toEqual(alone);
-  },
-);
-
-it("is gone, with the notices back in their place, on an order opened over the floor", async () => {
-  const { el, floor } = await atFloor(PHONE);
-  await refuse(floor, FIXED);
-  const top = () => parseFloat(el.style.getPropertyValue("--till-floor-refusal-top"));
-  await expect.poll(top).toBeGreaterThan(0);
   emit(floor, "open-table", { tableId: "t4", seated: true });
   await expect.poll(() => tableOrder(el)).toBeTruthy();
   expect(floor.isConnected).toBe(false);
-  for (const side of ["top", "left", "width"])
-    expect(el.style.getPropertyValue(`--till-floor-refusal-${side}`)).toBe("");
 });

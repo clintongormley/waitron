@@ -54,7 +54,6 @@ function setUp(
     removal: vi.fn(() => removal),
     send: vi.fn<BillDiscountsPorts["send"]>((write, signal) => write(signal)),
     noteParty: vi.fn(),
-    removed: vi.fn(),
     refused: vi.fn(),
     held: vi.fn(() => bill.held ?? []),
     lines: vi.fn(() => bill.lines ?? []),
@@ -65,13 +64,10 @@ function setUp(
 }
 
 describe("BillDiscountsController", () => {
-  it("sends the discount's id with the bill's revision, reads the bill again, then says what went", async () => {
+  it("sends the discount's id with the bill's revision and reads the bill again", async () => {
     const { removal, ports, controller } = setUp();
-    const order: string[] = [];
-    vi.mocked(removal.reread).mockImplementation(async () => void order.push("reread"));
-    ports.removed.mockImplementation(() => void order.push("removed"));
 
-    const done = controller.remove({ discountId: "d-10", removed: "10% removed", counter: true });
+    const done = controller.remove({ discountId: "d-10", counter: true });
     expect(controller.removing).toBe("d-10");
     await done;
 
@@ -82,8 +78,7 @@ describe("BillDiscountsController", () => {
       { expectedRevision: 2, expectedEdit: edit, submissionId: expect.any(String) },
       expect.objectContaining({ signal: expect.any(AbortSignal) }),
     );
-    expect(order).toEqual(["reread", "removed"]);
-    expect(ports.removed).toHaveBeenCalledWith("10% removed");
+    expect(removal.reread).toHaveBeenCalledOnce();
     expect(ports.refused).not.toHaveBeenCalled();
     expect(controller.removing).toBeNull();
   });
@@ -97,7 +92,7 @@ describe("BillDiscountsController", () => {
     ports.noteParty.mockImplementation(() => void order.push("party"));
     vi.mocked(removal.reread).mockImplementation(async () => void order.push("reread"));
 
-    await controller.remove({ discountId: "d-10", removed: "10% removed", counter: false });
+    await controller.remove({ discountId: "d-10", counter: false });
 
     expect(ports.send).toHaveBeenCalledExactlyOnceWith(
       expect.any(Function),
@@ -123,10 +118,9 @@ describe("BillDiscountsController", () => {
       },
     });
 
-    const first = controller.remove({ discountId: "d-10", removed: "10% removed", counter: false });
+    const first = controller.remove({ discountId: "d-10", counter: false });
     await controller.remove({
       discountId: "d-eur",
-      removed: "Discount €10.00 removed",
       counter: false,
     });
     answer();
@@ -135,18 +129,17 @@ describe("BillDiscountsController", () => {
     expect(removal.api.removeDiscount).toHaveBeenCalledOnce();
   });
 
-  it("a refusal reads the bill again and says the code's words; nothing says it was removed", async () => {
+  it("a refusal reads the bill again and says the code's words", async () => {
     const { removal, ports, controller } = setUp({
       api: {
         removeDiscount: vi.fn().mockRejectedValue({ code: "working_order.out_of_date" }),
       },
     });
 
-    await controller.remove({ discountId: "d-10", removed: "10% removed", counter: false });
+    await controller.remove({ discountId: "d-10", counter: false });
 
     expect(removal.reread).toHaveBeenCalledOnce();
     expect(ports.refused).toHaveBeenCalledWith({ code: "working_order.out_of_date" });
-    expect(ports.removed).not.toHaveBeenCalled();
     expect(controller.removing).toBeNull();
   });
 
@@ -155,7 +148,7 @@ describe("BillDiscountsController", () => {
       api: { removeDiscount: vi.fn().mockRejectedValue(new TypeError("Failed to fetch")) },
     });
 
-    await controller.remove({ discountId: "d-10", removed: "10% removed", counter: false });
+    await controller.remove({ discountId: "d-10", counter: false });
 
     expect(ports.refused).toHaveBeenCalledWith("adjust.unconfirmed");
   });
@@ -171,14 +164,10 @@ describe("BillDiscountsController", () => {
       });
       const refused = vi.fn(() => expect(removal.reread).toHaveBeenCalledOnce());
 
-      await controller.remove(
-        { discountId: "d-10", removed: "10% removed", counter: false },
-        refused,
-      );
+      await controller.remove({ discountId: "d-10", counter: false }, refused);
 
       expect(refused).toHaveBeenCalledExactlyOnceWith(words());
       expect(ports.refused).not.toHaveBeenCalled();
-      expect(ports.removed).not.toHaveBeenCalled();
     },
   );
 
@@ -190,11 +179,10 @@ describe("BillDiscountsController", () => {
       return { revision: 3, party: null };
     });
 
-    await controller.remove({ discountId: "d-10", removed: "10% removed", counter: false });
+    await controller.remove({ discountId: "d-10", counter: false });
 
     expect(removal.reread).not.toHaveBeenCalled();
     expect(ports.noteParty).not.toHaveBeenCalled();
-    expect(ports.removed).not.toHaveBeenCalled();
     expect(controller.removing).toBeNull();
   });
 
@@ -211,13 +199,10 @@ describe("BillDiscountsController", () => {
         here = false;
       });
 
-      expect(
-        await controller.remove({ discountId: "d-10", removed: "10% removed", counter: false }),
-      ).toBe(false);
+      expect(await controller.remove({ discountId: "d-10", counter: false })).toBe(false);
 
       expect(removal.reread).toHaveBeenCalledTimes(when === "before" ? 0 : 1);
       expect(ports.refused).not.toHaveBeenCalled();
-      expect(ports.removed).not.toHaveBeenCalled();
     },
   );
 
@@ -242,7 +227,7 @@ describe("BillDiscountsController", () => {
 
     host.dispatchEvent(
       new CustomEvent("remove-discount", {
-        detail: { discountId: "d-10", removed: "10% removed", counter: false },
+        detail: { discountId: "d-10", counter: false },
       }),
     );
     await vi.waitFor(() => expect(removal.api.removeDiscount).toHaveBeenCalledOnce());
@@ -310,7 +295,7 @@ describe("BillDiscountsController: the Check the discount sheet", () => {
     expect(host.requestUpdate).toHaveBeenCalled();
   });
 
-  it("names a Free by what the bill held takes off, on the sheet and in the bar after its Remove; one taking nothing stays Free", async () => {
+  it("names a Free by what the bill held takes off, on the sheet; one taking nothing stays Free", async () => {
     const gone = {
       why: "set_menu_gone",
       on: { kind: "dish", targetName: "Burger" },
@@ -319,7 +304,7 @@ describe("BillDiscountsController: the Check the discount sheet", () => {
       amount: null,
     } as const;
     const heldFree = { ...tenPercent, action: "comp", percentBp: null, amount: null } as const;
-    const { controller, host, ports } = setUp(
+    const { controller, host } = setUp(
       {},
       {
         held: [
@@ -346,62 +331,6 @@ describe("BillDiscountsController: the Check the discount sheet", () => {
       await vi.waitFor(() => expect(controller.removing).toBeNull());
     }
     await vi.waitFor(() => expect(controller.check).toBeNull());
-    expect(ports.removed).toHaveBeenCalledExactlyOnceWith("€14.50 off the Burger removed");
-  });
-
-  it("names a Free in the bar after its Remove as the sheet last showed it, though the bill held changed since", async () => {
-    const gone = {
-      why: "set_menu_gone",
-      on: { kind: "dish", targetName: "Set lunch" },
-      action: "comp",
-      percentBp: null,
-      amount: null,
-    } as const;
-    const heldFree = { ...tenPercent, action: "comp", percentBp: null, amount: null } as const;
-    const { controller, host, ports } = setUp(
-      {},
-      { held: [{ ...heldFree, id: "d-free", takes: "14.50" }] },
-    );
-    void controller.ask(refusal({ ...gone, discountId: "d-free" }), { counter: false });
-    expect(controller.check!.items[0]!.words.removeName).toBe(
-      "Remove it: the €14.50 off the Set lunch",
-    );
-
-    ports.held.mockReturnValue([{ ...heldFree, id: "d-free", takes: "0.00" }]);
-    host.dispatchEvent(
-      new CustomEvent("discount-check-remove", { detail: { discountId: "d-free" } }),
-    );
-    await vi.waitFor(() => expect(controller.removing).toBeNull());
-
-    expect(ports.removed).toHaveBeenCalledExactlyOnceWith("€14.50 off the Set lunch removed");
-  });
-
-  it("names a Free in the bar by the bill held when Remove comes from a sheet asked again and not yet drawn, never by an earlier sheet's words", async () => {
-    const gone = {
-      why: "set_menu_gone",
-      on: { kind: "dish", targetName: "Set lunch" },
-      action: "comp",
-      percentBp: null,
-      amount: null,
-      discountId: "d-free",
-    } as const;
-    const heldFree = { ...tenPercent, action: "comp", percentBp: null, amount: null } as const;
-    const { controller, host, ports } = setUp(
-      {},
-      { held: [{ ...heldFree, id: "d-free", takes: "14.50" }] },
-    );
-    await controller.ask(refusal(gone), { counter: false });
-    expect(controller.check!.items[0]!.words.removed).toBe("€14.50 off the Set lunch removed");
-    host.dispatchEvent(new CustomEvent("discount-check-close"));
-
-    ports.held.mockReturnValue([{ ...heldFree, id: "d-free", takes: "9.00" }]);
-    await controller.ask(refusal(gone), { counter: false });
-    host.dispatchEvent(
-      new CustomEvent("discount-check-remove", { detail: { discountId: "d-free" } }),
-    );
-    await vi.waitFor(() => expect(controller.removing).toBeNull());
-
-    expect(ports.removed).toHaveBeenCalledExactlyOnceWith("€9.00 off the Set lunch removed");
   });
 
   it("keeps the same view while what it shows is unchanged, and words it again once the bill read again changes", () => {
@@ -502,7 +431,7 @@ describe("BillDiscountsController: the Check the discount sheet", () => {
     expect(third).toHaveBeenCalledOnce();
   });
 
-  it("Remove it sends that discount's Remove; its part goes, and with none left the sheet closes and the bar says what went", async () => {
+  it("Remove it sends that discount's Remove; its part goes, and with none left the sheet closes", async () => {
     const { controller, host, removal, ports } = setUp();
     void controller.ask(refusal(menuGone, tooBig), { counter: true });
 
@@ -520,13 +449,11 @@ describe("BillDiscountsController: the Check the discount sheet", () => {
     );
     expect(controller.check!.items.map((item) => item.discountId)).toEqual(["d-eur"]);
     expect(controller.check!.heading).toBe("Check the discount");
-    expect(ports.removed).not.toHaveBeenCalled();
 
     host.dispatchEvent(
       new CustomEvent("discount-check-remove", { detail: { discountId: "d-eur" } }),
     );
     await vi.waitFor(() => expect(controller.check).toBeNull());
-    expect(ports.removed).toHaveBeenCalledExactlyOnceWith("€10.00 off the bill removed");
   });
 
   it("a refused Remove leaves its part on the sheet and says why beside it, not on the bill behind", async () => {
@@ -549,7 +476,6 @@ describe("BillDiscountsController: the Check the discount sheet", () => {
       said: codeMessage("bill.payment_in_flight"),
     });
     expect(ports.refused).not.toHaveBeenCalled();
-    expect(ports.removed).not.toHaveBeenCalled();
 
     host.dispatchEvent(
       new CustomEvent("discount-check-replace", { detail: { discountId: "d-eur" } }),
@@ -605,7 +531,6 @@ describe("BillDiscountsController: the Check the discount sheet", () => {
 
     expect(controller.check).toBeNull();
     expect(ports.refused).toHaveBeenCalledExactlyOnceWith({ code: "working_order.out_of_date" });
-    expect(ports.removed).not.toHaveBeenCalled();
   });
 
   it("Back closes the sheet and sends nothing", () => {
@@ -763,7 +688,7 @@ describe("BillDiscountsController: the Check the discount sheet", () => {
   });
 
   it("a saved different discount takes its part off the sheet, closing it when none is left", () => {
-    const { controller, ports } = setUp();
+    const { controller } = setUp();
     void controller.ask(refusal(menuGone, tooBig), { counter: false });
 
     controller.replaced("d-50");
@@ -773,7 +698,6 @@ describe("BillDiscountsController: the Check the discount sheet", () => {
     controller.replaced("d-eur");
 
     expect(controller.check).toBeNull();
-    expect(ports.removed).not.toHaveBeenCalled();
   });
 
   describe("a Remove that would take another discount past its limit", () => {
@@ -812,13 +736,11 @@ describe("BillDiscountsController: the Check the discount sheet", () => {
       vi.mocked(removal.api.listApprovers).mockRejectedValueOnce({ code: "connection.failed" });
       const removed = await controller.remove({
         discountId: "d-10",
-        removed: "10% removed",
         counter: false,
       });
 
       expect(removed).toBe(false);
       expect(ports.refused).toHaveBeenCalledExactlyOnceWith({ code: "connection.failed" });
-      expect(ports.removed).not.toHaveBeenCalled();
       expect(controller.approval).toBeNull();
       expect(controller.removing).toBeNull();
       expect(removal.api.removeDiscount).toHaveBeenCalledTimes(1);
@@ -835,14 +757,12 @@ describe("BillDiscountsController: the Check the discount sheet", () => {
 
       const done = controller.remove({
         discountId: "d-10",
-        removed: "10% removed",
         counter: false,
       });
       try {
         await expect.poll(() => controller.removing).toBeNull();
         expect(await done).toBe(false);
         expect(controller.approval).toBeNull();
-        expect(ports.removed).not.toHaveBeenCalled();
         expect(ports.refused).not.toHaveBeenCalled();
         expect(removal.api.removeDiscount).toHaveBeenCalledOnce();
       } finally {
@@ -852,7 +772,7 @@ describe("BillDiscountsController: the Check the discount sheet", () => {
 
     it("asks someone who can approve discounts for their PIN, saying which discount would go over and by how much, then sends the Remove again with it", async () => {
       const { removal, ports, controller } = refusedOnce();
-      const detail = { discountId: "d-10", removed: "10% removed", counter: false };
+      const detail = { discountId: "d-10", counter: false };
 
       const done = controller.remove(detail);
       await vi.waitFor(() => expect(controller.approval).not.toBeNull());
@@ -866,7 +786,6 @@ describe("BillDiscountsController: the Check the discount sheet", () => {
         prompt: "Removing this makes Guest complaint discounts take €50.00, €20.00 over its limit.",
       });
       expect(ports.refused).not.toHaveBeenCalled();
-      expect(ports.removed).not.toHaveBeenCalled();
 
       await controller.approve({ personId: "p-m", pin: "7777" });
 
@@ -879,14 +798,13 @@ describe("BillDiscountsController: the Check the discount sheet", () => {
         submissionId: expect.any(String),
         approver: { personId: "p-m", pin: "7777" },
       });
-      expect(ports.removed).toHaveBeenCalledExactlyOnceWith("10% removed");
       expect(controller.approval).toBeNull();
     });
 
     it("says so in the till's language, and without a figure when only a dish's floor is passed", async () => {
       const { controller } = refusedOnce(null);
 
-      void controller.remove({ discountId: "d-10", removed: "10% removed", counter: false });
+      void controller.remove({ discountId: "d-10", counter: false });
       await vi.waitFor(() => expect(controller.approval).not.toBeNull());
       const english = controller.approval!.prompt;
       setLocale("es");
@@ -905,7 +823,7 @@ describe("BillDiscountsController: the Check the discount sheet", () => {
       vi.mocked(both.removal.api.removeDiscount)
         .mockReset()
         .mockRejectedValueOnce(Object.assign(pastLimit("20.00"), { billLimit: "40.00" }));
-      void both.controller.remove({ discountId: "d-10", removed: "10% removed", counter: false });
+      void both.controller.remove({ discountId: "d-10", counter: false });
       await vi.waitFor(() => expect(both.controller.approval).not.toBeNull());
 
       const billOnly = refusedOnce();
@@ -920,7 +838,6 @@ describe("BillDiscountsController: the Check the discount sheet", () => {
         );
       void billOnly.controller.remove({
         discountId: "d-10",
-        removed: "10% removed",
         counter: false,
       });
       await vi.waitFor(() => expect(billOnly.controller.approval).not.toBeNull());
@@ -958,7 +875,6 @@ describe("BillDiscountsController: the Check the discount sheet", () => {
 
       const done = controller.remove({
         discountId: "d-10",
-        removed: "10% removed",
         counter: false,
       });
       await vi.waitFor(() => expect(controller.approval).not.toBeNull());
@@ -977,7 +893,7 @@ describe("BillDiscountsController: the Check the discount sheet", () => {
     it("asks in general words for a discount the bill read again no longer shows", async () => {
       const { controller } = refusedOnce("20.00", [tenPercent]);
 
-      void controller.remove({ discountId: "d-10", removed: "10% removed", counter: false });
+      void controller.remove({ discountId: "d-10", counter: false });
       await vi.waitFor(() => expect(controller.approval).not.toBeNull());
 
       expect(controller.approval!.prompt).toBe("This needs the PIN of someone who can approve it.");
@@ -989,7 +905,7 @@ describe("BillDiscountsController: the Check the discount sheet", () => {
         Object.assign(new Error("refused"), { code: "pin.invalid" }),
       );
 
-      const done = controller.remove({ discountId: "d-10", removed: "10% removed", counter: true });
+      const done = controller.remove({ discountId: "d-10", counter: true });
       await vi.waitFor(() => expect(controller.approval).not.toBeNull());
       await controller.approve({ personId: "p-m", pin: "0000" });
 
@@ -998,7 +914,6 @@ describe("BillDiscountsController: the Check the discount sheet", () => {
 
       expect(await done).toBe(false);
       expect(controller.approval).toBeNull();
-      expect(ports.removed).not.toHaveBeenCalled();
       expect(ports.refused).not.toHaveBeenCalled();
     });
 
@@ -1006,7 +921,6 @@ describe("BillDiscountsController: the Check the discount sheet", () => {
       const signedOut = refusedOnce();
       const outDone = signedOut.controller.remove({
         discountId: "d-10",
-        removed: "10% removed",
         counter: false,
       });
       await vi.waitFor(() => expect(signedOut.controller.approval).not.toBeNull());
@@ -1019,7 +933,6 @@ describe("BillDiscountsController: the Check the discount sheet", () => {
       left.removal.current = () => onBill;
       const leftDone = left.controller.remove({
         discountId: "d-10",
-        removed: "10% removed",
         counter: false,
       });
       await vi.waitFor(() => expect(left.controller.approval).not.toBeNull());
@@ -1034,7 +947,6 @@ describe("BillDiscountsController: the Check the discount sheet", () => {
       const { removal, ports, controller } = refusedOnce();
       const done = controller.remove({
         discountId: "d-10",
-        removed: "10% removed",
         counter: false,
       });
       await vi.waitFor(() => expect(controller.approval?.prompt).toContain("€20.00 over"));
@@ -1058,7 +970,6 @@ describe("BillDiscountsController: the Check the discount sheet", () => {
         .mockRejectedValueOnce(pastLimit("32.50"));
       const done = controller.remove({
         discountId: "d-10",
-        removed: "10% removed",
         counter: false,
       });
       await vi.waitFor(() => expect(controller.approval).not.toBeNull());
@@ -1089,7 +1000,6 @@ describe("BillDiscountsController: the Check the discount sheet", () => {
       expect(await done).toBe(true);
       expect(calls).toHaveLength(4);
       expect(calls[3]![2]).toMatchObject({ expectedRevision: 3, approver: { personId: "p-m" } });
-      expect(ports.removed).toHaveBeenCalledExactlyOnceWith("10% removed");
     });
 
     it.each(["removed", "refused"])(
@@ -1102,7 +1012,6 @@ describe("BillDiscountsController: the Check the discount sheet", () => {
           removeDiscount.mockRejectedValueOnce({ code: "working_order.out_of_date", revision: 4 });
         const done = controller.remove({
           discountId: "d-10",
-          removed: "10% removed",
           counter: false,
         });
         await vi.waitFor(() => expect(controller.approval).not.toBeNull());
@@ -1120,10 +1029,8 @@ describe("BillDiscountsController: the Check the discount sheet", () => {
         expect(controller.removing).toBeNull();
         expect(await done).toBe(result === "removed");
         if (result === "removed") {
-          expect(ports.removed).toHaveBeenCalledExactlyOnceWith("10% removed");
           expect(ports.refused).not.toHaveBeenCalled();
         } else {
-          expect(ports.removed).not.toHaveBeenCalled();
           expect(ports.refused).toHaveBeenCalledExactlyOnceWith({
             code: "working_order.out_of_date",
           });
@@ -1137,21 +1044,16 @@ describe("BillDiscountsController: the Check the discount sheet", () => {
       vi.mocked(removal.api.listApprovers).mockReturnValue(new Promise((done) => (list = done)));
       const first = controller.remove({
         discountId: "d-10",
-        removed: "10% removed",
         counter: false,
       });
       await vi.waitFor(() => expect(removal.api.listApprovers).toHaveBeenCalledOnce());
 
       expect(controller.removing).toBe("d-10");
-      expect(await controller.remove({ discountId: "d-50", removed: "50%", counter: false })).toBe(
-        false,
-      );
+      expect(await controller.remove({ discountId: "d-50", counter: false })).toBe(false);
       list([martha]);
       await vi.waitFor(() => expect(controller.approval).not.toBeNull());
       expect(controller.removing).toBe("d-10");
-      expect(await controller.remove({ discountId: "d-50", removed: "50%", counter: false })).toBe(
-        false,
-      );
+      expect(await controller.remove({ discountId: "d-50", counter: false })).toBe(false);
       await controller.approve({ personId: "p-m", pin: "7777" });
 
       expect(await first).toBe(true);
@@ -1168,7 +1070,6 @@ describe("BillDiscountsController: the Check the discount sheet", () => {
       );
       const done = removed.controller.remove({
         discountId: "d-10",
-        removed: "10% removed",
         counter: false,
       });
       await vi.waitFor(() => expect(removed.controller.approval).not.toBeNull());
@@ -1181,7 +1082,6 @@ describe("BillDiscountsController: the Check the discount sheet", () => {
       await sending;
 
       expect(await done).toBe(true);
-      expect(removed.ports.removed).toHaveBeenCalledExactlyOnceWith("10% removed");
 
       const wrong = refusedOnce();
       let refuse!: (error: unknown) => void;
@@ -1190,7 +1090,6 @@ describe("BillDiscountsController: the Check the discount sheet", () => {
       );
       const wrongDone = wrong.controller.remove({
         discountId: "d-10",
-        removed: "10% removed",
         counter: false,
       });
       await vi.waitFor(() => expect(wrong.controller.approval).not.toBeNull());
@@ -1217,7 +1116,6 @@ describe("BillDiscountsController: the Check the discount sheet", () => {
         );
       const done = controller.remove({
         discountId: "d-10",
-        removed: "10% removed",
         counter: false,
       });
       await vi.waitFor(() => expect(controller.approval).not.toBeNull());
@@ -1228,7 +1126,6 @@ describe("BillDiscountsController: the Check the discount sheet", () => {
       expect(await done).toBe(false);
       expect(removal.api.removeDiscount).toHaveBeenCalledTimes(2);
       expect(ports.refused).not.toHaveBeenCalled();
-      expect(ports.removed).not.toHaveBeenCalled();
       expect(controller.approval).toBeNull();
       expect(controller.removing).toBeNull();
     });
@@ -1263,7 +1160,6 @@ describe("BillDiscountsController: the Check the discount sheet", () => {
       expect(closed).toHaveBeenCalledOnce();
       expect(removal.api.removeDiscount).toHaveBeenCalledTimes(4);
       expect(ports.refused).not.toHaveBeenCalled();
-      expect(ports.removed).not.toHaveBeenCalled();
     });
 
     it.each([
@@ -1279,7 +1175,6 @@ describe("BillDiscountsController: the Check the discount sheet", () => {
         );
         const done = controller.remove({
           discountId: "d-10",
-          removed: "10% removed",
           counter: false,
         });
         await vi.waitFor(() => expect(controller.approval).not.toBeNull());

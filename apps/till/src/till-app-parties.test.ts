@@ -8721,11 +8721,6 @@ describe("till-app: submitting the draft", () => {
     await act(el, order, "fire-selected");
   }
 
-  const toast = (el: TillApp) =>
-    el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-toast"]>(
-      "wt-toast[data-submitted-toast]",
-    );
-
   it("files the spec's five groups from one draft, then returns to the floor without a notice", async () => {
     const server = groupsServer();
     const { el } = await mountApp({ ...withCourses(), ...server, ...firstOrderHistory() });
@@ -8739,7 +8734,7 @@ describe("till-app: submitting the draft", () => {
     await toggle(el, tableOrder(el)!, "Salad");
     await act(el, tableOrder(el)!, "fire-selected");
     expect(tableOrder(el)).not.toBeNull();
-    expect(toast(el)?.open ?? false).toBe(false);
+    expect(el.shadowRoot!.querySelector("wt-toast[open]")).toBeNull();
     await act(el, tableOrder(el)!, "send-all");
 
     expect(
@@ -8758,7 +8753,7 @@ describe("till-app: submitting the draft", () => {
     expect(api.submitDraft).toHaveBeenCalledTimes(3);
     expect(tableOrder(el)).toBeNull();
     expect(floor(el)).not.toBeNull();
-    expect(toast(el)?.open ?? false).toBe(false);
+    expect(el.shadowRoot!.querySelector("wt-toast[open]")).toBeNull();
 
     emit(floor(el)!, "open-table", { tableId: "t4", seated: true });
     await flush(el);
@@ -8779,22 +8774,6 @@ describe("till-app: submitting the draft", () => {
     );
   });
 
-  it("shows the notice over the floor without moving it, so a tap as it closes lands where it was aimed", async () => {
-    const { el } = await mountApp();
-    await openPartyTable(el);
-    emit(shell(el), "screen-select", { screen: "floor" });
-    const notice = el as unknown as { submittedNotice: string | null };
-    notice.submittedNotice = t("station.notice.moved_to_counter");
-    await flush(el);
-    expect(toast(el)!.open).toBe(true);
-    const withNotice = floor(el)!.getBoundingClientRect().top;
-
-    toast(el)!.shadowRoot!.querySelector<HTMLElement>("button.close")!.click();
-    await flush(el);
-    expect(toast(el)!.open).toBe(false);
-    expect(floor(el)!.getBoundingClientRect().top).toBe(withNotice);
-  });
-
   it("stays on the table after a partial submission, keeping the unchecked lines in the draft", async () => {
     const server = groupsServer();
     const { el } = await mountApp({ ...withCourses(), ...server });
@@ -8808,7 +8787,7 @@ describe("till-app: submitting the draft", () => {
     expect(api.submitDraft).toHaveBeenCalledOnce();
     expect(tableOrder(el)).toBe(order);
     expect(draft.lines.map((line) => line.product.id)).toEqual(["steak"]);
-    expect(toast(el)?.open ?? false).toBe(false);
+    expect(el.shadowRoot!.querySelector("wt-toast[open]")).toBeNull();
   });
 
   describe("a partial submission after the bill the floor names changes", () => {
@@ -8876,7 +8855,7 @@ describe("till-app: submitting the draft", () => {
           lines: [{ menuItemId: "offer-steak", quantity: "1", courseId: "desserts" }],
         },
       ]);
-      expect(toast(el)?.open ?? false).toBe(false);
+      expect(el.shadowRoot!.querySelector("wt-toast[open]")).toBeNull();
     });
 
     it("keeps a later addition's remaining Main held on its recorded bill when Current orders is unread", async () => {
@@ -8957,7 +8936,7 @@ describe("till-app: submitting the draft", () => {
     await act(el, order, "send-all");
 
     expect(server.groups).toHaveLength(2);
-    expect(toast(el)?.open ?? false).toBe(false);
+    expect(el.shadowRoot!.querySelector("wt-toast[open]")).toBeNull();
   });
 
   it("does not count a draft added to a held group as a new group", async () => {
@@ -8986,7 +8965,7 @@ describe("till-app: submitting the draft", () => {
       { release: "hold", lines: [{ menuItemId: "offer-flan", quantity: "1" }] },
     ]);
     expect(server.groups).toHaveLength(1);
-    expect(toast(el)?.open ?? false).toBe(false);
+    expect(el.shadowRoot!.querySelector("wt-toast[open]")).toBeNull();
   });
 
   it("keeps a handheld on its table after a complete submission", async () => {
@@ -9008,7 +8987,7 @@ describe("till-app: submitting the draft", () => {
     await fireAll(el, card);
 
     expect((shell(el) as HTMLElement & { activeScreen?: string }).activeScreen).toBe("order");
-    expect(toast(el)?.open ?? false).toBe(false);
+    expect(el.shadowRoot!.querySelector("wt-toast[open]")).toBeNull();
     expect(
       tabGrid(el)!.shadowRoot!.querySelector<TillTableOrderScreen>("till-table-order-screen")!
         .orderId,
@@ -9034,7 +9013,7 @@ describe("till-app: submitting the draft", () => {
     expect(banner(el)!.textContent).toContain(t("party.changed").replace("{table}", "4"));
     expect(draftOf(order).lineCount).toBe(1);
     expect(tableOrder(el)).toBe(order);
-    expect(toast(el)?.open ?? false).toBe(false);
+    expect(el.shadowRoot!.querySelector("wt-toast[open]")).toBeNull();
   });
 
   it("refuses to add to a held group while the groups could not be read, and reads them again", async () => {

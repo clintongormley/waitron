@@ -79,7 +79,6 @@ export const catalanDiscounts = {
   "bill_discount.more_than_bill": "Supera el total del compte",
   "bill_discount.more_than_dish": "Supera el preu del plat",
   "bill_discount.remove_named": "Treu {name}",
-  "bill_discount.removed": "S’ha tret: {name}",
   "bill_discount.approval_over":
     "Si el treus, els descomptes amb el motiu «{reason}» sumaran {takes} i superaran el límit en {over}.",
   "bill_discount.approval_past":
@@ -311,7 +310,6 @@ export const galicianDiscounts = {
   "bill_discount.more_than_bill": "Supera o total da conta",
   "bill_discount.more_than_dish": "Supera o prezo do prato",
   "bill_discount.remove_named": "Retira {name}",
-  "bill_discount.removed": "Retirouse: {name}",
   "bill_discount.approval_over":
     "Ao retiralo, os descontos co motivo «{reason}» sumarían {takes} e superarían o límite en {over}.",
   "bill_discount.approval_past":

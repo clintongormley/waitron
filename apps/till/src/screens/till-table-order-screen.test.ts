@@ -3642,16 +3642,11 @@ describe("till-table-order-screen", () => {
       ...over,
     });
 
-    it("shows the table's status above its foot actions", async () => {
+    it("shows the table title without a status message in the foot", async () => {
       const p1 = { ...anaParty, id: "p1", tableIds: ["t4"] };
       const tables = [tableState({ id: "t4", state: "open-tab", condition: "held", party: p1 })];
       const { el } = await mount({ tables, party: p1 });
-      const actions = el.shadowRoot!.querySelector(".layout + div")!;
-      const status = actions.querySelector<
-        HTMLElement & { party: TableParty | null; tables: TableState[] }
-      >("till-table-status");
-      expect(status!.party).toBe(p1);
-      expect(status!.tables).toBe(tables);
+      expect(el.shadowRoot!.querySelector("wt-toast[open]")).toBeNull();
       expect(el.shadowRoot!.querySelector("[data-order-top-bar] [slot=title]")).not.toBeNull();
     });
 

@@ -102,7 +102,6 @@ describe("checkWords: every reason, target and kind of discount, in Spanish", ()
     );
     expect(unnamed("dish", "comp").label).toBe("Gratis");
     expect(unnamed("dish", "comp").removeName).toBe("Quitarlo: el plato gratis");
-    expect(unnamed("dish", "comp").removed).toBe("Quitado: el plato gratis");
     expect(unnamed("extra", "comp").sentence).toBe(
       "El extra gratis es más de lo que cuesta el extra.",
     );
@@ -117,7 +116,7 @@ describe("checkWords: every reason, target and kind of discount, in Spanish", ()
     );
   });
 
-  it("names the buttons and the bar after a Remove", () => {
+  it("names the buttons", () => {
     setLocale("es");
     const words = checkWords(half, null, null);
     expect(plain(words.label)).toBe("50 % · Menú del día");
@@ -125,16 +124,14 @@ describe("checkWords: every reason, target and kind of discount, in Spanish", ()
     expect(plain(words.replaceName)).toBe(
       "Dar otro descuento en lugar de este: el descuento del 50 % en Menú del día",
     );
-    expect(plain(words.removed)).toBe("Quitado: descuento del 50 % en Menú del día");
   });
 
-  it("names the buttons and the bar after a Remove for a Free with no held amount", () => {
+  it("names the buttons for a Free with no held amount", () => {
     setLocale("es");
     const words = checkWords(askedOf("set_menu_gone", "dish", "comp"), null, null);
     expect(words.label).toBe("Gratis · Burger");
     expect(words.removeName).toBe("Quitarlo: Burger gratis");
     expect(words.replaceName).toBe("Dar otro descuento en lugar de este: Burger gratis");
-    expect(words.removed).toBe("Quitado: Burger gratis");
   });
 
   it("names a Free the bill held shows taking an amount as that amount off", () => {
@@ -148,7 +145,6 @@ describe("checkWords: every reason, target and kind of discount, in Spanish", ()
     expect(plain(words.replaceName)).toBe(
       "Dar otro descuento en lugar de este: el descuento de 14,50 € en Burger",
     );
-    expect(plain(words.removed)).toBe("Quitado: descuento de 14,50 € en Burger");
   });
 
   it("names a Free the bill held shows taking nothing as gratis, never 0,00 €", () => {
@@ -157,7 +153,6 @@ describe("checkWords: every reason, target and kind of discount, in Spanish", ()
     expect(words.sentence).toBe("Burger gratis ya no se aplica: su menú ya no está en la cuenta.");
     expect(words.removeName).toBe("Quitarlo: Burger gratis");
     expect(words.replaceName).toBe("Dar otro descuento en lugar de este: Burger gratis");
-    expect(words.removed).toBe("Quitado: Burger gratis");
   });
 });
 
@@ -190,7 +185,6 @@ it.each(["ca-ES", "ca-ES-valencia"])(
     } as const;
     const words = checkWords(free, "1.50", null);
     expect(plain(words.sentence)).toBe("El plat de franc supera el preu del plat (1,50 €).");
-    expect(words.removed).toBe("S’ha tret: el plat de franc");
   },
 );
 

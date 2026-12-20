@@ -1,18 +1,14 @@
 import type { OrderAlert } from "../state/order-alerts.js";
-import { scrollAreaOf, scrollEventTarget } from "./row-text.js";
 import { alertWords } from "./order-alert.js";
 import { LitElement, css, html, nothing } from "lit";
 import { customElement, property } from "lit/decorators.js";
-import { type WtToast, baseStyles } from "@waitron/ui";
-import { MOVED_PRESS_GUARD_MS } from "@waitron/ui/src/busy-press.js";
+import { baseStyles } from "@waitron/ui";
 import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-icon.js";
-import "@waitron/ui/src/components/wt-toast.js";
 import type { TableParty, TableState } from "../api/floor-api.js";
 import { t } from "../i18n/t.js";
 import { nextMapJobMinute, pinLook, type PinLook } from "../state/floor-look.js";
 import {
-  signalOf,
   tableWarning,
   warningLabel,
   warningWords,
@@ -258,162 +254,8 @@ export class TillTableWarningBand extends LitElement {
   }
 }
 
-export function tableStatusNotice(tables: TableState[], party: TableParty | null) {
-  return html`<till-table-status .tables=${tables} .party=${party}></till-table-status>`;
-}
-
-/** How long a closed notice's spot keeps taking taps, so one aimed at its close as the notice
- * closes itself lands on nothing rather than the control beneath (A1792). */
-export const CLOSED_NOTICE_GUARD_MS = MOVED_PRESS_GUARD_MS;
-
-/** The order's notice is shown once per party. */
-@customElement("till-table-status")
-export class TillTableStatus extends LitElement {
-  static override styles = [
-    baseStyles,
-    css`
-      :host {
-        display: block;
-      }
-
-      .flash-notice[data-guard-fixed] {
-        position: fixed;
-        inset: var(--guard-top) auto auto var(--guard-left);
-        inline-size: 0;
-      }
-    `,
-  ];
-
-  #tables: TableState[] = [];
-  #beforeTableRead?: DOMRect;
-
-  @property({ attribute: false })
-  get tables(): TableState[] {
-    return this.#tables;
-  }
-  set tables(tables: TableState[]) {
-    if (tables === this.#tables) return;
-    const notice = this.shadowRoot?.querySelector<WtToast>("wt-toast[open]");
-    // The warning band can move the toast before this component renders the same table reading.
-    if (notice) this.#beforeTableRead ??= notice.getBoundingClientRect();
-    this.#tables = tables;
-  }
-
-  @property({ attribute: false }) party: TableParty | null = null;
-
-  #judgedPartyId: string | null = null;
-  #partyRows: TableState[] = [];
-  #message = "";
-  #guard?: ReturnType<typeof setTimeout>;
-  #kept: WtToast | null = null;
-  #releaseRoom?: () => void;
-
-  override connectedCallback(): void {
-    super.connectedCallback();
-    if (this.hasUpdated) this.requestUpdate();
-  }
-
-  override disconnectedCallback(): void {
-    this.#judgedPartyId = null;
-    this.#releaseRoom?.();
-    this.#releaseSpot();
-    super.disconnectedCallback();
-  }
-
-  /** Called before the toast redraws closed, so it still measures the open notice. */
-  #keepSpot(notice: WtToast, beforeRead?: DOMRect): void {
-    this.#releaseSpot();
-    const box = beforeRead ?? notice.getBoundingClientRect();
-    const pane = this.closest(".screen")?.querySelector<HTMLElement>("[data-draft-pane]");
-    const scroller = pane?.closest(".columns") ? pane : pane && scrollAreaOf(pane);
-    const top = scroller?.scrollTop ?? 0;
-    notice.style.minInlineSize = `${box.width}px`;
-    notice.style.minBlockSize = `${box.height}px`;
-    notice.style.setProperty("--guard-top", `${box.top}px`);
-    notice.style.setProperty("--guard-left", `${box.left}px`);
-    notice.setAttribute("data-guard-fixed", "");
-    this.removeAttribute("open");
-    // A taller pane can clamp its scroll position and move Fire under a finger.
-    if (pane && scroller && scroller.scrollTop < top) {
-      const end = scroller.scrollTop;
-      const target = scrollEventTarget(scroller);
-      pane.style.setProperty("--order-scroll-room", `${top - end}px`);
-      scroller.scrollTop = top;
-      const release = () => {
-        if (scroller.scrollTop <= end) this.#releaseRoom?.();
-      };
-      this.#releaseRoom = () => {
-        pane.style.removeProperty("--order-scroll-room");
-        target.removeEventListener("scroll", release);
-        this.#releaseRoom = undefined;
-      };
-      target.addEventListener("scroll", release);
-    }
-    this.#kept = notice;
-    this.#guard = setTimeout(() => this.#releaseSpot(), CLOSED_NOTICE_GUARD_MS);
-  }
-
-  #releaseSpot(): void {
-    clearTimeout(this.#guard);
-    this.#kept?.style.removeProperty("min-inline-size");
-    this.#kept?.style.removeProperty("min-block-size");
-    this.#kept?.style.removeProperty("--guard-top");
-    this.#kept?.style.removeProperty("--guard-left");
-    this.#kept?.removeAttribute("data-guard-fixed");
-    this.#kept = null;
-  }
-
-  readonly #onNoticeClose = (event: Event): void => this.#keepSpot(event.currentTarget as WtToast);
-
-  override willUpdate(): void {
-    const party = this.party;
-    this.#partyRows = party === null ? [] : partyRows(this.tables, party);
-    this.#message = this.#partyRows.some((row) => signalOf(row.signals, "bill_requested"))
-      ? t("signal.bill_requested")
-      : "";
-  }
-
-  override updated(): void {
-    const beforeRead = this.#beforeTableRead;
-    this.#beforeTableRead = undefined;
-    const notice = this.renderRoot.querySelector<WtToast>("wt-toast[data-flash-notice]");
-    if (notice === null) {
-      this.removeAttribute("open");
-      return;
-    }
-    if (this.#message === "" && notice.open) {
-      this.#keepSpot(notice, beforeRead);
-      notice.open = false;
-    }
-    const partyId = this.party!.id;
-    if (partyId === this.#judgedPartyId) return;
-    this.#releaseRoom?.();
-    this.#judgedPartyId = partyId;
-    if (this.#message !== "") {
-      this.setAttribute("open", "");
-      notice.show();
-    }
-  }
-
-  override render() {
-    const party = this.party;
-    const rows = this.#partyRows;
-    if (party === null || rows.length === 0) return nothing;
-    return html`<wt-toast
-      class="flash-notice"
-      data-flash-notice
-      tone="info"
-      .duration=${4000}
-      .message=${this.#message}
-      close-label=${t("table.flash_close")}
-      @wt-close=${this.#onNoticeClose}
-    ></wt-toast>`;
-  }
-}
-
 declare global {
   interface HTMLElementTagNameMap {
-    "till-table-status": TillTableStatus;
     "till-table-warning-band": TillTableWarningBand;
   }
 }

@@ -9,7 +9,6 @@ import { appText } from "../test/order-refusal.js";
 import type { CloseWithoutPayingView, TillApi } from "./api/client.js";
 import type { TillCloseWithoutPaying } from "./widgets/close-without-paying-screen.js";
 import type { TillSupervisorOverrideDialog } from "./widgets/supervisor-override-dialog.js";
-import type { WtToast } from "@waitron/ui/src/components/wt-toast.js";
 import type { BillBalance, BillPaymentResult, BillPaymentView } from "./api/payments-api.js";
 import type { BillRefunding } from "./state/till-app-types.js";
 import type { TillBillRefundDialog } from "./widgets/bill-refund-dialog.js";
@@ -147,9 +146,6 @@ function someoneEditedTheBill(): void {
   drafts.drafts.pop();
 }
 
-const toast = (el: TillApp) =>
-  el.shadowRoot!.querySelector<WtToast & { message: string }>("wt-toast[data-submitted-toast]");
-
 function addWater(el: TillApp): void {
   tableOrder(el).draftStore!.addProduct(
     {
@@ -275,7 +271,7 @@ it("asks for approval naming only what is approved, from people holding what the
   expect(screen(el)).toBeNull();
 });
 
-it("asks approval for a cancel as Cancel Bill 1., and says the bill was cancelled once done", async () => {
+it("asks approval for a cancel as Cancel Bill 1., and closes without a confirmation", async () => {
   const { el, api } = await openClose(
     closeApi({
       readCloseWithoutPaying: vi
@@ -293,16 +289,17 @@ it("asks approval for a cancel as Cancel Bill 1., and says the bill was cancelle
     shown: "shown-cancel",
   });
   expect(screen(el)).toBeNull();
-  expect(toast(el)!.message).toBe("4 · Bill 1 cancelled.");
+  expect(el.shadowRoot!.querySelector("wt-toast[open]")).toBeNull();
 });
 
-it("says the cancel notice in Spanish", async () => {
+it("closes without a confirmation in Spanish", async () => {
   const { el } = await openClose(
     closeApi({ readCloseWithoutPaying: vi.fn().mockResolvedValue(cancelView) }),
     () => setLocale("es"),
   );
   await press(el);
-  expect(toast(el)!.message).toBe("4 · Cuenta 1 cancelada.");
+  expect(screen(el)).toBeNull();
+  expect(el.shadowRoot!.querySelector("wt-toast[open]")).toBeNull();
 });
 
 it("names the refused approver on Close without paying", async () => {
@@ -883,14 +880,12 @@ describe("a bill cancelled while it holds money", () => {
       await flush(el, 5);
       expect(refundsSent(api)).toHaveLength(1);
       const message = "Refunded: €8.00. Hand it over in cash.";
-      if (count) expect(toast(el)!.duration).not.toBe(0);
+      expect(el.shadowRoot!.querySelector("wt-toast[open]")).toBeNull();
       if (count === 0) {
         await expect.poll(() => tableOrder(el).orderId).toBe("wo-5");
-        expect(tableOrder(el).shadowRoot!.querySelector("[data-bill-gone]")).toBeNull();
-        expect(toast(el)).toMatchObject({ open: true, message, duration: 0 });
-        emit(toast(el)!, "wt-close");
-        await flush(el);
-        expect(toast(el)!.open).toBe(false);
+        expect(text(tableOrder(el).shadowRoot!.querySelector("[data-bill-gone]"))).toBe(
+          "Bill 1 is no longer at this table. Now showing Bill 2.",
+        );
       } else if (count === 1) {
         expect(refundDialog(el)?.payment.id).toBe("pay-2");
         const result = inRefund(el, "[data-pay-refunded]")!;
@@ -1194,7 +1189,7 @@ describe("a bill cancelled while it holds money", () => {
     await giveBack(el);
     await flush(el, 5);
     expect(refundsSent(api)).toHaveLength(1);
-    expect(toast(el)!.duration).not.toBe(0);
+    expect(el.shadowRoot!.querySelector("wt-toast[open]")).toBeNull();
     expect(inDialog(el, "[data-pay-payments]")).not.toBeNull();
     expect(inDialog(el, "[data-pay-refunded]")).toBeNull();
   });
@@ -1449,14 +1444,10 @@ describe("a bill cancelled while it holds money", () => {
       await expect.poll(() => tableOrder(el).orderId).toBe("wo-5");
       await expect.poll(() => tableOrder(el).draftStore).not.toBeNull();
       expect(draftTakes(el)).toEqual({ editsLocked: false, dishes: 1 });
-      expect(toast(el)).toMatchObject({
-        open: true,
-        duration: 0,
-        message: t("bill_refund.done_terminal").replace(
-          "{amount}",
-          formatMoney("22.00", currentLocale()),
-        ),
-      });
+      expect(el.shadowRoot!.querySelector("wt-toast[open]")).toBeNull();
+      expect(text(tableOrder(el).shadowRoot!.querySelector("[data-bill-gone]"))).toBe(
+        "Bill 1 is no longer at this table. Now showing Bill 2.",
+      );
     });
 
     it("takes a dish on the table's other bill before its own balance is read", async () => {
@@ -1648,7 +1639,7 @@ describe("a bill cancelled while it holds money", () => {
 
     expect(sentBodies(api)).toMatchObject([{ ending: "cancel" }]);
     expect(screen(el)).toBeNull();
-    expect(toast(el)!.message).toBe("4 · Bill 1 cancelled.");
+    expect(el.shadowRoot!.querySelector("wt-toast[open]")).toBeNull();
     expect(refundDialog(el)).toBeNull();
     expect(dialog(el)).toBeNull();
   });

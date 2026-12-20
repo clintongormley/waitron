@@ -44,8 +44,6 @@ export interface CheckWords {
   sentence: string;
   removeName: string;
   replaceName: string;
-  /** What the bar says once it has been removed. */
-  removed: string;
 }
 
 const UNNAMED: Record<NoLongerApplies["on"]["kind"], StringKey> = {
@@ -176,7 +174,7 @@ export function checkWords(
   compTakes: string | null,
 ): CheckWords {
   const { kind, targetName } = asked.on;
-  const { what, the } = discountNames(asked, compTakes);
+  const { the } = discountNames(asked, compTakes);
   const sentence =
     asked.why === "set_menu_gone"
       ? fill(t("discount_check.gone"), {
@@ -192,6 +190,5 @@ export function checkWords(
     sentence: capitaliseFirst(sentence, currentLocale()),
     removeName: fill(t("discount_check.remove_named"), { name: the }),
     replaceName: fill(t("discount_check.replace_named"), { name: the }),
-    removed: capitaliseFirst(fill(t("bill_discount.removed"), { name: what }), currentLocale()),
   };
 }

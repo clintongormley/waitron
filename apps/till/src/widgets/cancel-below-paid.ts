@@ -19,7 +19,7 @@ export function cancelBelowPaid(view: CancelBelowPaidView | null, counter: boole
           @click=${(event: Event) =>
             event.currentTarget?.dispatchEvent(
               new CustomEvent<RemoveDiscountDetail>("remove-discount", {
-                detail: { discountId: removal.discountId, removed: removal.removed, counter },
+                detail: { discountId: removal.discountId, counter },
                 bubbles: true,
                 composed: true,
               }),

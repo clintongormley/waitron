@@ -62,29 +62,13 @@ export const floorZoneMarkStyles = css`
   }
 `;
 
-export const floorToastStyles = css`
+export const floorShellStyles = css`
   :host {
     --wt-floor-controls-height: 0px;
     --wt-order-dock-height: 0px;
   }
   till-shell:has(> till-floor-screen[data-floor-job-list]) {
     --wt-floor-job-list-margin: calc(-1 * var(--wt-page-padding, 0px));
-  }
-  .submitted-toast {
-    position: fixed;
-    left: calc(var(--till-floor-refusal-left, var(--till-foot-left, 0px)) + var(--wt-space-3));
-    width: calc(
-      var(--till-floor-refusal-width, var(--till-foot-width, 100%)) - 2 * var(--wt-space-3)
-    );
-    bottom: max(
-      calc(var(--wt-tap-min) + 2 * var(--wt-space-3) + env(safe-area-inset-bottom)),
-      calc(var(--wt-floor-controls-height) + var(--wt-page-padding, 0px) + var(--wt-space-2)),
-      calc(var(--till-floor-refusal-top, 0px) + var(--wt-space-2)),
-      calc(var(--wt-order-dock-height) + var(--wt-space-2)),
-      calc(var(--till-counter-foot-top, 0px) + var(--wt-space-2)),
-      calc(var(--till-refusal-top, 0px) + var(--wt-space-2))
-    );
-    z-index: 10;
   }
 `;
 

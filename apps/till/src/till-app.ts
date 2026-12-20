@@ -60,7 +60,6 @@ import { floorViewChoices, type FloorViewChoices } from "./state/floor-view-memo
 import { counterZoneSummaries } from "./state/counter-zone-summaries.js";
 import { rememberFloorPlan, rememberFloorZone } from "./state/floor-plan-memory.js";
 import { startFirstRead, type FirstReadView } from "./state/first-read.js";
-import { placeNotices, type FloorRefusalPlace } from "./screens/floor-refusal-box.js";
 import { FloorRead } from "./state/floor-read.js";
 import { TableWarningAnswers } from "./state/table-warning-answers.js";
 import type { DeviceZoneSelection } from "@waitron/venue-service";
@@ -100,7 +99,7 @@ import {
 } from "@waitron/ui";
 import { DEFAULT_TIP_RATES, type Dining, type PendingDiscountView } from "@waitron/shared";
 import { TillLanguages } from "./state/till-languages.js";
-import { currentLocale, fill, t } from "./i18n/t.js";
+import { currentLocale, t } from "./i18n/t.js";
 import { type SentItemRefusal } from "./i18n/sent-item-refusal.js";
 import { BUILD_CHANGED_EVENT } from "@waitron/diagnostics";
 import { TillBoxConnection } from "./till-box-connection.js";
@@ -336,7 +335,7 @@ import { kindOfFormFactor, presentationOf, isSmallScreen } from "./layout.js";
 import { TillKitchenScreens } from "./screens/till-kitchen-screens.js";
 import { builtInScreensFor, type BuiltInScreen } from "./built-in-screens.js";
 import type { FormFactor, CapabilityFlag, DeviceKind, NavigationScreen } from "./layout.js";
-import { parkedAt, saveAtLock, type SignOutOptions } from "./screens/park-counter-basket.js";
+import { saveAtLock, type SignOutOptions } from "./screens/park-counter-basket.js";
 import { SessionActivity } from "./session-activity.js";
 import { MenuStatePoll } from "./state/menu-state-poll.js";
 import { pausingNotice } from "./state/staff-notices.js";
@@ -889,7 +888,6 @@ export class TillApp extends LitElement {
     removal: (counter) => (counter ? this.#counterRemoval() : this.#tableRemoval()),
     send: (write, signal, live) => this.#box.resend(write, signal, live),
     noteParty: (party) => this.#tableChecks.noteBillParty(party),
-    removed: (words) => this.#sayDone(words),
     refused: (error) => (this.errorKey = error),
     held: (counter) => this.#discountsOn(counter ? this.#store.id : this.activeTabId, counter),
     lines: (counter) => (counter ? (this.counterLines?.lines ?? []) : this.tabLines),
@@ -1835,8 +1833,6 @@ export class TillApp extends LitElement {
     if (closedTag && !remembered) return false;
     this.errorKey = undefined;
   });
-  @state() private refundedBillId?: string;
-  @state() private submittedNotice: string | null = null;
   @state() private servedCommand: ServedCommand | null = null;
   @state() private deviceEquipment: DeviceEquipment | null = null;
   @state() private staffNotices: readonly StaffNotice[] = [];
@@ -1895,7 +1891,11 @@ export class TillApp extends LitElement {
     capabilities: () => this.capabilities,
     serverOrigin: () => this.#serverOrigin(),
     clockingAvailable: () => this.#clockingAvailable,
-    sayDone: (words) => this.#sayDone(words),
+    sayDone: (words) => {
+      const toast = this.renderRoot.querySelector<WtToast>("[data-kitchen-pin-toast]")!;
+      toast.message = words;
+      toast.show();
+    },
     followSetup: (signal) => this.#followSetup(signal),
     themeHash: () => this.#themeHash,
     canChooseKitchenDevice: () => this.#canChooseKitchenDevice(),
@@ -2531,7 +2531,6 @@ export class TillApp extends LitElement {
     presentLateSend: (prompt) => this.#lateSend.presentLateSend(prompt),
     askDiscounts: (error, moving) => this.#billDiscounts.ask(error, moving),
     onTableRefusal: (error, live) => this.#tableChecks.onTableRefusal(error, live, seatingError),
-    sayMoved: (table) => this.#sayDone(fill(t("counter.moved_to_table"), { table })),
     refreshHeld: (message) => this.#refreshAfterWrite("held", message),
     resend: (write, signal, live) => this.#box.resend(write, signal, live),
   });
@@ -3415,10 +3414,6 @@ export class TillApp extends LitElement {
     canAddCounterRound: () => this.#canAddCounterRound(),
     askLateSendAtCounter: (...args) => this.#lateSend.askLateSendAtCounter(...args),
     counterZone: () => this.counterServiceZoneId,
-    sayParked: (number) => {
-      const zone = this.renderRoot.querySelector("till-counter-screen")?.zoneName;
-      if (zone) this.#sayDone(parkedAt(number, zone));
-    },
     openDeadEnds: this.#stationChoices.openDeadEnds.bind(this.#stationChoices),
     holdUnreadCustomLine: (...args) => this.#holdUnreadCustomLine(...args),
     readCustomLineIds: (...args) => this.#readCustomLineIds(...args),
@@ -4396,7 +4391,6 @@ export class TillApp extends LitElement {
     payResults: this.#payResults,
     tableOpener: this.#tableOpener,
     billRefunding: () => this.billRefunding,
-    refundedBillId: () => this.refundedBillId,
     billPaymentHeld: (id) => this.#paymentChecks.billPaymentHeld(id),
     setBillGone: (value) => (this.billGone = value),
     setBillBalance: (value) => (this.billBalance = value),
@@ -4703,12 +4697,6 @@ export class TillApp extends LitElement {
       : undefined;
   }
 
-  #sayDone(words: string, refundedBillId?: string): void {
-    this.refundedBillId = refundedBillId;
-    this.submittedNotice = words;
-    this.renderRoot.querySelector<WtToast>("wt-toast[data-submitted-toast]")?.show();
-  }
-
   @state() private billEditConflicts: ActiveBillEditConflict | null = null;
 
   readonly #billActionHost = this.#createBillActionHost(this);
@@ -4862,7 +4850,6 @@ export class TillApp extends LitElement {
       set billBalance(value: BillBalance) {
         app.billBalance = value;
       },
-      sayRefunded: app.#sayDone.bind(app),
       set refundedOn(value: BillRefundOutcome | undefined) {
         app.refundedOn = value;
       },
@@ -5025,7 +5012,6 @@ export class TillApp extends LitElement {
       writeTableAddress: () => void app.#tableOpener.writeTableAddress(null),
       savesOutFor: (...args) => app.#tableDraftFlow.savesOutFor(...args),
       showTicket: (...args) => app.#showTicket(...args),
-      sayDone: (words) => app.#sayDone(words),
       refundCancelled: (suggested, order) => app.#refunds.refundCancelled(suggested, order),
       get api() {
         return app.api;
@@ -5451,7 +5437,6 @@ export class TillApp extends LitElement {
       paymentBillLabel: (billId) => app.#paymentBillLabel(billId),
       refundMethodAllowed: (row) => app.#refundMethodAllowed(row),
       resend: (send, signal, live) => app.#box.resend(send, signal, live),
-      sayDone: (words) => app.#sayDone(words),
       refreshAfterWrite: (list, key) => app.#refreshAfterWrite(list, key),
       openHistoricalReceipt: (row, current, fill) =>
         app.#opening.openHistoricalReceipt(row, current, fill),
@@ -6598,7 +6583,6 @@ export class TillApp extends LitElement {
       this.clockPage &&
       this.#ownTime.clockReadUnreachable;
     const { lateSendWindow, lateSendApproval } = this;
-    const served = this.#tableServiceActions.currentServedCommand();
     const refusal = (error: CounterError) =>
       errorText(
         error,
@@ -6615,10 +6599,6 @@ export class TillApp extends LitElement {
     const notices = {
       warning: owner !== undefined && owner === this.#captureOwner ? null : this.captureWarning,
       closeWarning: () => (this.captureWarning = null),
-      submittedNotice: this.submittedNotice,
-      keepNotice: this.refundedBillId !== undefined,
-      served,
-      closeSubmittedNotice: () => (this.submittedNotice = null),
       makeNow: this.#makeNow,
       equipmentTaken: this.equipmentTaken,
       openEquipment: () => void this.#equipmentFlow.open(),
@@ -7067,7 +7047,6 @@ export class TillApp extends LitElement {
                               `${event.detail}px`,
                             );
                           }}
-                          @floor-refusal-placed=${(event: CustomEvent<FloorRefusalPlace | null>) => placeNotices(this.style, event.detail)}
                           @order-dock-resized=${(event: CustomEvent<number>) => this.style.setProperty("--wt-order-dock-height", `${event.detail}px`)}
                           .counterZones=${counters}
                           .selectedCounterZoneId=${this.counterServiceZoneId}

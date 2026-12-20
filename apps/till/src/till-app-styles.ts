@@ -9,7 +9,7 @@ import {
 import { tillAppLayoutStyles } from "./till-app-layout-styles.js";
 import { finishOverpaidStyles } from "./widgets/finish-overpaid-sheet.js";
 import { firstReadNoticeStyles } from "./widgets/first-read-notice.js";
-import { floorToastStyles } from "./widgets/floor-bar-styles.js";
+import { floorShellStyles } from "./widgets/floor-bar-styles.js";
 import { refusalBoxStyles, refusalPartStyles } from "./widgets/refusal-box.js";
 
 const COUNTER_PANEL =
@@ -50,6 +50,13 @@ export const tillAppStyles = css`
     position: fixed;
     inset-inline: var(--wt-space-3);
     top: calc(var(--wt-space-3) + env(safe-area-inset-top));
+    z-index: 10;
+  }
+
+  [data-kitchen-pin-toast] {
+    position: fixed;
+    inset-inline: var(--wt-space-3);
+    bottom: calc(var(--wt-tap-min) + 2 * var(--wt-space-3) + env(safe-area-inset-bottom));
     z-index: 10;
   }
 
@@ -128,7 +135,7 @@ export const tillAppStyles = css`
 export const tillAppSheets = [
   serverConnectionNoticeStyles,
   firstReadNoticeStyles,
-  floorToastStyles,
+  floorShellStyles,
   ...refusalBoxStyles,
   baseStyles,
   css`

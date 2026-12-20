@@ -133,11 +133,7 @@ export const tableOrderScreenStyles = css`
     ${visuallyHiddenStyles}
   }
 
-  .screen.columns:has(
-      till-sent-orders:not([data-empty]),
-      [data-sent-fallback],
-      till-table-status[open]
-    )
+  .screen.columns:has(till-sent-orders:not([data-empty]), [data-sent-fallback])
     :is(.draft-pane, .order-dock) {
     background: var(--wt-color-bg);
   }

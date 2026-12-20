@@ -10,7 +10,6 @@ import { counterBillEdit, expectedEditOf } from "../state/bill-edit.js";
 import type { CounterError } from "../state/counter-error.js";
 import { checkWording } from "../state/discount-check-words.js";
 import { TABLE_REQUEST_LIMIT_MS, asRefusal, limited } from "../state/draft-sync.js";
-import { shownUnder } from "../state/floor-today.js";
 import { isPartyOutOfDate } from "../state/refusal-errors.js";
 import type { CounterRelocation } from "../state/till-app-types.js";
 import type { WorkingOrderStore } from "../state/working-order.js";
@@ -66,7 +65,6 @@ interface HeldOrderMoveCallbacks {
   presentLateSend(prompt: LateSendPrompt): void;
   askDiscounts(error: unknown, moving: CheckRequest): Promise<true> | false;
   onTableRefusal(error: unknown, live: () => boolean): Promise<void>;
-  sayMoved(table: string): void;
   refreshHeld(message: "refresh.held" | "refresh.held_after_move"): Promise<void>;
   resend<T>(
     write: (signal: AbortSignal) => Promise<T>,
@@ -448,7 +446,6 @@ export class HeldOrderMove {
     this.callbacks.reportError(undefined);
     const live = () => this.#counterRelocationCurrent(asked);
     const moveTo = this.callbacks.tables().find((table) => table.id === tableId);
-    const label = moveTo === undefined ? "" : shownUnder(moveTo);
     try {
       if (
         !(await this.callbacks.askStoredDeadEnds(
@@ -482,7 +479,6 @@ export class HeldOrderMove {
         this.host.renderRoot.querySelector("till-counter-screen")?.returnToOverview(),
       );
     }
-    this.callbacks.sayMoved(label);
     await this.callbacks.refreshHeld("refresh.held_after_move");
   }
 }

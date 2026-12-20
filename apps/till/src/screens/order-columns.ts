@@ -467,7 +467,7 @@ export const OPENING_LIMIT_MS = 2000;
 /** Where a table opened side by side starts (spec §8; watcher, 2026-11-30): with the New order's
  * heading as high as the pane can scroll when every new row fits under it; otherwise on
  * {@link lastDish}'s row, a small space above the dock. With no new rows, under 500 px tall, on the last sent
- * row, unless a timed notice would cut a course heading within one row of that position.
+ * row.
  * Once, at opening, and not after the person has scrolled the order. A later
  * opening, another order, the screen leaving or the time limit ends an opening, even one still
  * waiting for the order to draw. */
@@ -560,10 +560,7 @@ export class OrderOpeningPlace implements ReactiveController {
     }
     const row = lastDish(root, this.draft());
     if (row === undefined) return 0;
-    const end = footOffset(pane, row);
-    return entries.length === 0 && root.querySelector("till-table-status[open]")?.checkVisibility()
-      ? uncutOffset(pane, root, end, end - gap(pane))
-      : end;
+    return footOffset(pane, row);
   }
 }
 

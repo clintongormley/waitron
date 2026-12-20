@@ -157,7 +157,6 @@ it("dt-a 2: a moved dish's share sits under the Burger, the bill's own discount 
   under.shadowRoot!.querySelector<HTMLElement>("[data-discount-remove]")!.click();
   expect(heard).toHaveBeenCalledExactlyOnceWith({
     discountId: "d-share",
-    removed: "€1.20 off the Burger removed",
     counter: false,
   });
 });

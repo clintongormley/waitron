@@ -84,7 +84,6 @@ describe("cancelBelowPaidView: dt-e 1's words", () => {
         discountId: "d-5",
         label: "Remove the €5.00 off",
         name: "Remove the €5.00 off the bill",
-        removed: "€5.00 off the bill removed",
       },
     ]);
     expect(view.removing).toBeNull();
@@ -117,15 +116,13 @@ describe("cancelBelowPaidView: dt-e 1's words", () => {
     setLocale("es-ES");
     const spanish = cancelBelowPaidView([freeBurger], takes, "5.00", null)!.removals[0]!;
 
-    expect([english.label, english.name, english.removed]).toEqual([
+    expect([english.label, english.name]).toEqual([
       "Remove the €7.80 off",
       "Remove the €7.80 off the Burger",
-      "€7.80 off the Burger removed",
     ]);
-    expect([spanish.label, spanish.name, spanish.removed].map(plain)).toEqual([
+    expect([spanish.label, spanish.name].map(plain)).toEqual([
       "Quitar el descuento de 7,80 €",
       "Quitar el descuento de 7,80 € en Burger",
-      "Quitado: descuento de 7,80 € en Burger",
     ]);
   });
 

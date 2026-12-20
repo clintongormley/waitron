@@ -18,13 +18,11 @@ const view = (over: Partial<CancelBelowPaidView> = {}): CancelBelowPaidView => (
       discountId: "d-5",
       label: "Remove the €5.00 off",
       name: "Remove the €5.00 off the bill",
-      removed: "€5.00 off the bill removed",
     },
     {
       discountId: "d-10",
       label: "Remove the 10% off",
       name: "Remove the 10% off the bill",
-      removed: "10% off the bill removed",
     },
   ],
   removing: null,
@@ -123,7 +121,7 @@ describe("the Cancel sheet's part-paid statement (dt-e 1)", () => {
     expect(inner.getBoundingClientRect().height).toBeGreaterThanOrEqual(52);
   });
 
-  it("Remove asks for that discount by id, naming what the bar says once it went", async () => {
+  it("Remove asks for that discount by id and counter", async () => {
     const { el } = await mount({ counter: true });
     const asked = vi.fn();
     el.addEventListener("remove-discount", (event) =>
@@ -134,7 +132,6 @@ describe("the Cancel sheet's part-paid statement (dt-e 1)", () => {
 
     expect(asked).toHaveBeenCalledExactlyOnceWith({
       discountId: "d-10",
-      removed: "10% off the bill removed",
       counter: true,
     });
   });

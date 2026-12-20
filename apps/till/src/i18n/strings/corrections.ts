@@ -523,7 +523,6 @@ export const catalanCorrections = {
     "El tiquet no es pot corregir per treure aquests plats.",
   "close_without_paying.approve_unpaid": "Registra {amount} sense pagar a {bill}.",
   "close_without_paying.approve_cancel": "Cancel·la {bill}.",
-  "close_without_paying.cancelled": "S’ha cancel·lat {bill}.",
 } satisfies Partial<Record<StringKey, string>>;
 
 export const valencianCorrections = {

@@ -100,7 +100,6 @@ export interface FinishTableHost {
     signal: AbortSignal,
     live: () => boolean,
   ): Promise<T>;
-  sayDone(words: string): void;
   refreshAfterWrite(list: RefreshList, key: StringKey): Promise<void>;
   openHistoricalReceipt(
     row: { saleId: string; workingOrderId: string; refundId: null },
@@ -642,7 +641,6 @@ export class FinishTable {
           this.host.operatorSession !== asked.session
         )
           return;
-        this.host.sayDone(t("station.notice.moved_to_counter"));
         void this.host.refreshAfterWrite("waiting", "refresh.waiting_after_move");
         return;
       }

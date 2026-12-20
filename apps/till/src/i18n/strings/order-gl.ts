@@ -45,7 +45,6 @@ export const galicianOrderEntry = {
   "basket.period_ended": "Rematou {period}",
   "counter.floor_back": "Volve ao Mostrador",
   "counter.floor_new": "Novo pedido",
-  "counter.parked_at": "Aparcado como {order} en {counter}",
   "counter.floor_not_paid": "sen pagar",
   "counter.floor_not_sent": "sen enviar",
   "counter.floor_parked_heading": "Aparcados",

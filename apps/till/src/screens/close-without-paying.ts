@@ -7,14 +7,14 @@ import type {
   CloseWithoutPayingView,
 } from "../api/close-without-paying-types.js";
 import type { StaffMember } from "../api/device-session-api.js";
-import type { PartyBill, TableParty, TableState } from "../api/floor-api.js";
+import type { PartyBill, TableParty } from "../api/floor-api.js";
 import type { BillBalance } from "../api/payments-api.js";
 import type { BillEditExpected } from "../api/order-types.js";
 import type { StringKey } from "../i18n/strings.js";
 import { currentLocale, fill, t } from "../i18n/t.js";
 import type { BillDiscountsController } from "../state/bill-discounts-controller.js";
 import { refundOffered, refusalOf } from "../state/bill-payment.js";
-import { billLabel, billName, overpaidOf } from "../state/bill-state.js";
+import { billLabel, overpaidOf } from "../state/bill-state.js";
 import type { BillComposition, Sent } from "../state/bill-windows.js";
 import type { CopiedBillQuestion } from "../state/copied-bill-question.js";
 import type { CounterError } from "../state/counter-error.js";
@@ -22,7 +22,6 @@ import { limited, TABLE_REQUEST_LIMIT_MS } from "../state/draft-sync.js";
 import type { BillPaying, PayingOrder } from "../state/table-pay-quote.js";
 import { APPROVER_REFUSALS } from "../state/late-send.js";
 import { approverRefusal, type ApproverRefusal } from "../widgets/supervisor-override-dialog.js";
-import { partyTitle } from "../widgets/table-targets.js";
 import "../widgets/close-without-paying-screen.js";
 import "../widgets/supervisor-override-dialog.js";
 
@@ -31,7 +30,6 @@ export interface CloseWithoutPayingHost {
   readonly operatorSession: number;
   readonly orderVisit: number;
   readonly orderParty: TableParty | null;
-  readonly tables: readonly TableState[];
   readonly partyBills: readonly PartyBill[];
   readonly activeTabId: string | undefined;
   readonly renderRoot: HTMLElement | DocumentFragment;
@@ -57,7 +55,6 @@ export interface CloseWithoutPayingHost {
   retakePartyFromFloor(): Promise<boolean>;
   refreshBillDraft(): Promise<void>;
   rereadBillDraftNow(): Promise<void>;
-  sayDone(words: string): void;
   /** Opens the refund window for a cancelled bill's money, or the list of its payments when several
    * can be refunded, answering the id of the payment window its refunds go through, if any. */
   refundCancelled(suggested: string, order: PayingOrder): Promise<number | undefined>;
@@ -73,8 +70,6 @@ interface Closing {
   billRevision: number;
   /** "Bill 1": the screen's back action, its cancel button and the approval sentence. */
   label: string;
-  /** "4 · Bill 1": the notice once cancelled, read with the table gone. */
-  fullName: string;
   view: CloseWithoutPayingView | null;
   refusal: string | null;
   changed: boolean;
@@ -180,7 +175,6 @@ export class CloseWithoutPaying {
       partyId: party.id,
       billRevision: bill.revision,
       label: billLabel(bill),
-      fullName: billName(partyTitle(party, this.host.tables), bill),
       view: null,
       refusal: null,
       changed: false,
@@ -353,8 +347,6 @@ export class CloseWithoutPaying {
       this.#closing = null;
       this.update();
     }
-    if (closing.view?.ending === "cancel")
-      this.host.sayDone(fill(t("close_without_paying.cancelled"), { bill: closing.fullName }));
     if (state === "closed") await this.host.onTableClosed(closing.partyId, visit, sent);
     else if (!this.host.hasLeftParty(closing.partyId, sent)) {
       await this.host.rereadAmounts(closing.billId, visit);

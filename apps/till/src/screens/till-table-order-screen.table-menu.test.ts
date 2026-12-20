@@ -1043,8 +1043,6 @@ describe("Table and bill actions", () => {
   });
 
   it("reopens at the saved bill-request state when a toggle was refused", async () => {
-    // A bill requested shows the status pin's notice over the window's top, where the shell draws
-    // its header; mounted bare and side by side, nothing else would be there but the table's name.
     const el = await mountScreen({ requested: true, inShell: true });
     const events = capture(el, "request-bill");
     const sheet = await openTableActions(el);
@@ -1062,7 +1060,7 @@ describe("Table and bill actions", () => {
     expect(control.checked).toBe(true);
   });
 
-  it("keeps the bill controls still and the recorded allergy uncovered by the phone's bill-request notice", async () => {
+  it("keeps the bill controls and recorded allergy visible on a phone after a bill request", async () => {
     const before = [innerWidth, innerHeight] as const;
     await page.viewport(390, 844);
     try {
@@ -1081,28 +1079,12 @@ describe("Table and bill actions", () => {
       };
       await resized(el);
       expect(el.wide).toBe(false);
-      const status = el.shadowRoot!.querySelector("till-table-status")!.shadowRoot!;
-      const notice = status.querySelector<HTMLElementTagNameMap["wt-toast"]>("wt-toast")!;
-      await notice.updateComplete;
-      expect(notice.open).toBe(true);
+      expect(el.shadowRoot!.querySelector("wt-toast[open]")).toBeNull();
       const controls = el.shadowRoot!.querySelector("[data-order-top-bar]")!;
       const allergy = el.shadowRoot!.querySelector("[data-allergy-heading]")!;
       const change = allergy.querySelector("[data-allergy-change]")!;
       expect(change.checkVisibility()).toBe(true);
-      expect(notice.getBoundingClientRect().top).toBeGreaterThanOrEqual(
-        allergy.getBoundingClientRect().bottom + 7.5,
-      );
-      expect(notice.getBoundingClientRect().bottom).toBeLessThanOrEqual(innerHeight);
-      const top = controls.getBoundingClientRect().top;
-      const noticeTop = notice.getBoundingClientRect().top;
-      const border = getComputedStyle(notice.shadowRoot!.querySelector('[part="toast"]')!);
-      expect(border.borderInlineStartColor).toBe(border.borderInlineEndColor);
-
-      await userEvent.click(notice.shadowRoot!.querySelector("button")!);
-      await notice.updateComplete;
-      expect(notice.open).toBe(false);
-      expect(controls.getBoundingClientRect().top).toBe(top);
-      expect(noticeTop).toBeGreaterThanOrEqual(controls.getBoundingClientRect().bottom);
+      expect(controls.checkVisibility()).toBe(true);
     } finally {
       await page.viewport(...before);
     }
