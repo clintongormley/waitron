@@ -638,7 +638,7 @@ describe("dashboard Orders", () => {
   });
 
   it.each(["next", "retry", "next after a search refusal"])(
-    "retries a refused page move with %s and accepts a server-clamped page",
+    "%s re-sends the requested page and accepts the page returned by the server",
     async (action) => {
       const { el, api } = await loaded();
       const read = vi.mocked(api.background.listOrdersPage);
