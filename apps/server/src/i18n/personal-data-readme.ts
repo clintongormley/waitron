@@ -667,7 +667,7 @@ export const PERSONAL_DATA_README_WORDS: Record<OutputLanguage, ReadmeWords> = {
       },
       "service-actions.json": {
         holds:
-          "les teues accions en comandes (incloses les preses de control d’esborranys), els grups que vas enviar o vas fer preparar, les taules que vas obrir o tancar, quan vas respondre una pregunta sobre al·lèrgies, els canvis d’estació de plats (amb els identificadors de les estacions), les modificacions de comandes, l’última cancel·lació registrada de cada plat i les confirmacions de plats endarrerits. De cada comanda de taulell, veus quan la vas aparcar per última vegada només si vas ser l’última persona que ho va fer. Una acció de grup pot aparèixer dues vegades. En moure o dividir un plat, una altra línia en pot conservar la cancel·lació o la confirmació, i un plat i els seus extres poden compartir una confirmació. L’hora d’un plat endarrerit indica quan es va enviar, si consta.",
+          "les teues accions en comandes (incloses les preses de control d’esborranys), els grups que vas enviar o vas fer preparar, les taules que vas obrir o tancar, quan vas respondre una pregunta sobre al·lèrgies, els canvis d’estació de plats (amb els identificadors de les estacions), les modificacions de comandes, l’última cancel·lació registrada de cada plat i les confirmacions de plats endarrerits. De cada comanda de taulell, veus quan la vas aparcar per última vegada només si vas ser l’última persona que ho va fer. Una acció de grup pot aparéixer dues vegades. En moure o dividir un plat, una altra línia en pot conservar la cancel·lació o la confirmació, i un plat i els seus extres poden compartir una confirmació. L’hora d’un plat endarrerit indica quan es va enviar, si consta.",
         use: "Servix per a saber com es van gestionar les comandes i qui va fer cada acció.",
       },
       "staff-actions.json": {
@@ -687,13 +687,13 @@ export const PERSONAL_DATA_README_WORDS: Record<OutputLanguage, ReadmeWords> = {
       "payment-actions.json": {
         ...ca["payment-actions.json"]!,
         holds:
-          "els pagaments amb targeta que vas sol·licitar o resoldre i les devolucions que vas autoritzar o confirmar. Hi veuràs el número de comanda, l’import i l’hora, a més del resultat de cada resolució i devolució. Un pagament o una devolució també pot aparèixer en actions.json.",
+          "els pagaments amb targeta que vas sol·licitar o resoldre i les devolucions que vas autoritzar o confirmar. Hi veuràs el número de comanda, l’import i l’hora, a més del resultat de cada resolució i devolució. Un pagament o una devolució també pot aparéixer en actions.json.",
         use: "Es conserva per a justificar els pagaments amb targeta i les devolucions.",
       },
       "adjustment-credits.json": {
         ...ca["adjustment-credits.json"]!,
         holds:
-          "els plats que se t’han atribuït i que van tindre un ajust, amb el número de comanda, l’hora, el valor de tarifa i l’import descomptat. Un plat també pot aparèixer en staff-actions.json.",
+          "els plats que se t’han atribuït i que van tindre un ajust, amb el número de comanda, l’hora, el valor de tarifa i l’import descomptat. Un plat també pot aparéixer en staff-actions.json.",
         use: "Es conserva per a saber a qui es va atribuir la venda.",
       },
       "payment-holds.json": {

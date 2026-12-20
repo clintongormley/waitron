@@ -125,8 +125,8 @@ it("writes the Valencian README in Valencian forms throughout", () => {
   });
   for (const phrase of [
     "que van tindre un ajust",
-    "Un plat també pot aparèixer en staff-actions.json.",
-    "també pot aparèixer en actions.json.",
+    "Un plat també pot aparéixer en staff-actions.json.",
+    "també pot aparéixer en actions.json.",
     "quantes n’hi ha de cada tipus; de cada una, el número de factura",
     "un descompte d’un import); de cada un, quan va passar",
     "si es va mantindre el cobrament",

@@ -343,6 +343,10 @@ describe("GET /management-api/staff/:id/personal-data/export", () => {
       );
       expect(response.status).toBe(200);
       expect(subjects.map((s) => s.language)).toEqual([language]);
+      const files = await unzipped(response);
+      expect(files["README.txt"]!.split("\n")[0]).toBe(
+        PERSONAL_DATA_README_WORDS[language].title.replace("{venue}", "Test SL"),
+      );
     });
   });
 
