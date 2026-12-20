@@ -222,16 +222,20 @@ export async function owesBeforeSettlement(
 ) {
   if (!billOwes({ ...bill, settledOwing: false })) return false;
   if (bill.status !== "placed") return true;
+  return !(await coveredWithCountedCards(tx, billId));
+}
+
+export async function coveredWithCountedCards(tx: Transaction, billId: string) {
   const { held, advances } = await readHeld(tx, [billId]);
   if (!held.some(({ row }) => row.state === "pending" && row.readerChoice === "count-paid"))
-    return true;
+    return false;
   const { meal } = await readBillFigures(tx, billId, advances);
   const { received, reserved } = fundsOf(
     billId,
     meal,
     held.filter(({ row }) => row.state !== "pending" || row.readerChoice === "count-paid"),
   );
-  return compareDecimal(addDecimal(received, reserved), meal) < 0;
+  return compareDecimal(addDecimal(received, reserved), meal) >= 0;
 }
 
 /** A bill that still blocks finishing service; recorded debts are collected separately.

@@ -373,6 +373,13 @@ Remaining Stripe qualification and maintenance.
   by reader. When you can check again and the result is still unknown, the till keeps the
   message and **Check again** without directing you to the dashboard.
 
+- **Counting a pending card as paid** (A2092, watcher clearance 2026-12-20 19:50).
+  When this choice covers a whole bill without a receipt, the box issues the receipt
+  and queues delivery in the same transaction as the choice. If delivery fails to queue,
+  the card stays undecided. A later confirmation settles the same sale.
+  The SumUp case in `apps/server/src/bill-payments.card.test.ts` checks a missing printer,
+  a successful retry and the original print job after confirmation.
+
 - **Handheld reader selection** (owner decisions 2026-09-18)
   ([2026-09-18-handheld-and-till-hardware-decisions.md](../superpowers/specs/2026-09-18-handheld-and-till-hardware-decisions.md)
   §2–§3): the waiter carries the reader to the table and settles there; pairing is an NFC sticker, a

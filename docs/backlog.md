@@ -520,7 +520,9 @@ _Formerly the kitchen entries in the opening part of the old Track A (before A1)
   the waiting card and take the rest directly on a printed bill by reader, cash or manual card.
   The box can record a choice to count the card as paid or take another payment after the
   reader gives up. You can finish a table when received payments and cards counted as paid
-  cover a placed bill. The till controls and notices for late answers remain open.
+  cover a placed bill. When counting a card covers a bill without a receipt, the box must
+  queue the receipt before it saves the choice. The till controls and notices for late
+  answers remain open.
   Wide Counter weighing stays inline until there is a drawing for the
   [weighing sheet](superpowers/specs/2026-12-09-counter-on-the-new-order-column-design.md#45-other-pieces-on-the-order-screen).
   Bring the venue's Other card machines picker to ordinary Counter payments.

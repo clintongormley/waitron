@@ -13,6 +13,7 @@ import { randomUUID } from "node:crypto";
 import { eq, sql } from "drizzle-orm";
 import { describe, expect, it, vi } from "vitest";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
+import { devices } from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import {
   SimulatorPaymentProvider,
@@ -49,7 +50,7 @@ useVenueDb({
   migrations: migrationOptionsFor(manifestSets(), null),
   timeoutMs: 60_000,
   setup: async (db) => {
-    venue = await provisionBillVenue(db);
+    venue = await provisionBillVenue(db, { printReceipts: true });
   },
 });
 
@@ -298,6 +299,23 @@ describe("a card on a reader: the three phases (design §5.3)", () => {
       const count = provider === "sumup";
       const decision = count ? "count-paid" : "replace";
       expect((await choose(seconds - 1, decision)).json).toMatchObject({ outcome: "unavailable" });
+      if (count) {
+        const till = eq(devices.id, venue.deviceId);
+        const [device] = await venue.db.select().from(devices).where(till);
+        await venue.db.update(devices).set({ receiptPrinterId: null }).where(till);
+        try {
+          expect((await choose(seconds, decision)).json).toMatchObject({
+            code: "meal_end.no_printer",
+          });
+          expect(fiscalRecordCount(venue, billId)).toBe(0);
+          expect((await balance(seconds)).payments[0]).toMatchObject({ canChoose: true });
+        } finally {
+          await venue.db
+            .update(devices)
+            .set({ receiptPrinterId: device!.receiptPrinterId })
+            .where(till);
+        }
+      }
       const attempts = await Promise.all([
         choose(seconds, decision),
         choose(seconds, decision, venue.cookie2),
@@ -327,6 +345,12 @@ describe("a card on a reader: the three phases (design §5.3)", () => {
         payments: [{ readerChoice: decision }],
       });
       expect(after.payments[0]).not.toHaveProperty("canChoose");
+      expect(fiscalRecordCount(venue, billId)).toBe(count ? 1 : 0);
+      const originals = () =>
+        venue.db.all(sql`select j.id from print_jobs j join sales s on s.id = j.sale_id
+          where s.working_order_id = ${billId} and j.kind = 'document' and j.receipt_copy = 0`);
+      const beforeCapture = originals();
+      if (count) expect(beforeCapture).toHaveLength(1);
       if (!count) {
         expect((await cashContribution(billId, "35.00")).json).toMatchObject({
           outcome: "received",
@@ -348,6 +372,7 @@ describe("a card on a reader: the three phases (design §5.3)", () => {
         received: count ? "35.00" : "70.00",
         overpaid: count ? "0.00" : "35.00",
       });
+      if (count) expect(originals()).toEqual(beforeCapture);
       expect(fiscalRecordCount(venue, billId)).toBe(1);
     },
   );
