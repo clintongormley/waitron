@@ -1936,6 +1936,7 @@ when the money the bill has already received covers the meal.
 ## Defer payment {#deferred-payment}
 
 Use this when the customer will pay the bill later, outside Waitron. On a Counter order, open **⋮** at the top and choose **Defer payment**.
+On a handheld, if **Find a bill or receipt** opens **Pay** directly for a parked Counter order, choose **Defer payment** there.
 On a table bill, open **Pay** and choose **Defer payment** (where **Whole bill** is offered, choose it first).
 Check the bill, the invoice and the total, then confirm. Waitron issues the invoice if it has not been issued yet and closes the bill for good. It
 records no further payment for the bill, now or later, and the bill shows **Deferred payment** from then on.

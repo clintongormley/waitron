@@ -1,3 +1,4 @@
+import { BillPaymentChecks } from "./state/bill-payment-checks.js";
 import { invoiceScreen } from "../test/invoice-screen.js";
 import { appRefusal } from "../test/order-refusal.js";
 import { afterEach, beforeEach, expect, it, onTestFinished, vi } from "vitest";
@@ -974,7 +975,36 @@ it("hides Defer payment without the capability", async () => {
     }),
   });
   expect(deferredButton(other.el)).toBeNull();
+  emit(other.el.shadowRoot!.querySelector("till-counter-screen")!, "counter-bill-pay", {
+    defer: true,
+  });
+  await flush(other.el);
+  expect(other.api.parkOrder).not.toHaveBeenCalled();
 });
+
+it.each([
+  ["0.00", false, "tender.nothing_owed"],
+  ["30.00", true, "deferred_close.payment_unconfirmed"],
+] as const)(
+  "refuses Defer payment for %s outstanding with a held payment %s",
+  async (outstanding, held, reason) => {
+    const { el, api } = await counterOrder({
+      getBillBalance: vi.fn(async (workingOrderId: string) =>
+        balanceOf({ workingOrderId, total: "30.00", outstanding }),
+      ),
+    });
+    const payment = vi.spyOn(BillPaymentChecks.prototype, "billPaymentHeld").mockReturnValue(held);
+    try {
+      deferredButton(el)!.click();
+      await flush(el, 6);
+      expect(text(appRefusal(el))).toContain(t(reason));
+      expect(closing(el)).toBeNull();
+      expect(api.closeDeferred).not.toHaveBeenCalled();
+    } finally {
+      payment.mockRestore();
+    }
+  },
+);
 
 it("keeps the order when the balance cannot be checked", async () => {
   const { el, api } = await counterOrder({
@@ -1165,7 +1195,6 @@ it("closes a held Counter order stored for a full invoice this till never chose,
     { invoiceDelivery: delivery },
   );
   expect(deferredButton(el)!.disabled).toBe(false);
-  expect(deferredButton(el)!.textContent).not.toContain(t("deferred_close.payment_unconfirmed"));
   deferredButton(el)!.click();
   await flush(el);
   expect(closing(el)!.bill).toMatchObject({
@@ -1203,7 +1232,6 @@ it("closes a Counter bill set for a full invoice, sending the invoice to its rec
     await flush(app);
   });
   expect(deferredButton(el)!.disabled).toBe(false);
-  expect(deferredButton(el)!.textContent).not.toContain(t("deferred_close.payment_unconfirmed"));
   deferredButton(el)!.click();
   await flush(el);
   expect(api.setOrderInvoiceChoice).toHaveBeenCalledOnce();

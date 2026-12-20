@@ -6,7 +6,7 @@ import type { BillLookupRow } from "../api/find-bill-api.js";
 import type { PartyBill, TableParty } from "../api/floor-api.js";
 import type { BillEditExpected } from "../api/order-types.js";
 import type { CounterWaitingOrder } from "../api/orders-api.js";
-import type { TillSaleResult } from "../api/payments-api.js";
+import type { BillBalance, TillSaleResult } from "../api/payments-api.js";
 import { codeMessage } from "../i18n/codes.js";
 import type { StringKey } from "../i18n/strings.js";
 import { t } from "../i18n/t.js";
@@ -72,6 +72,7 @@ interface DeferredCloseOptions {
   partyComposition(billIds: string[]): PartyComposition | null;
   expectedEditFor(billId: string): BillEditExpected | null | undefined;
   counterExpectedEdit(billId: string): BillEditExpected | null;
+  counterPayLines(): PayLine[];
   payLinesOnScreen(): PayLine[];
   goOn(id: string, here: () => boolean): boolean | Promise<boolean>;
   saidInDialog(): PayRefusal | null;
@@ -144,6 +145,9 @@ export class TillDeferredClose {
   }
 
   offerFor(open: BillPaying): DeferredOffer {
+    // Find a bill can open Pay directly on a handheld with no Counter menu.
+    if (open.surface === "counter" && !open.counterPayPanel && !open.found)
+      return this.#counterOffer(open.billId, open.balance);
     const bill = this.options.partyBills().find((row) => row.workingOrderId === open.billId);
     if (open.surface !== "table" || bill === undefined) return { state: "hidden" };
     return this.offerOn(bill);
@@ -179,6 +183,12 @@ export class TillDeferredClose {
     if (open.from === "counter") {
       if (this.options.hasLeftCounterOrder(open.billId, open.visit)) return;
       if (open.reread) void this.#rereadCounterDeferred(open, this.#deferredSend(open));
+      else if (open.returnToCounterPay)
+        void this.options.openBillPaying("whole", this.options.counterPayLines(), undefined, {
+          surface: "counter",
+          billId: open.billId,
+          visit: open.visit,
+        });
       return;
     }
     if (open.from === "found")
@@ -202,18 +212,32 @@ export class TillDeferredClose {
     if (!here()) return;
     if (!balance || balance.workingOrderId !== billId)
       return this.options.say("tender.owed_read_failed");
-    const offer = counterDeferredOffered({
+    const offer = this.#counterOffer(billId, balance);
+    if (offer.state !== "offered")
+      return this.options.say(offer.state === "off" ? offer.reason : "tender.nothing_owed");
+    this.#showCounter(billId, visit, balance, false);
+  }
+
+  #counterOffer(billId: string, balance: BillBalance | null): DeferredOffer {
+    return counterDeferredOffered({
       capabilities: this.options.capabilities(),
       billId,
       balance,
       paymentUnconfirmed: this.options.paymentUnconfirmed(billId),
     });
-    if (offer.state !== "offered")
-      return this.options.say(offer.state === "off" ? offer.reason : "tender.nothing_owed");
+  }
+
+  #showCounter(
+    billId: string,
+    visit: number,
+    balance: BillBalance,
+    returnToCounterPay: boolean,
+  ): void {
     const invoice = this.options.counterInvoice(billId);
     const waiting = this.options.counterWaiting().find((row) => row.id === billId);
     this.#openDeferred({
       from: "counter",
+      returnToCounterPay,
       bill: {
         workingOrderId: billId,
         revision: this.options.counterRevision(),
@@ -237,6 +261,10 @@ export class TillDeferredClose {
   openFromBillPay(): void {
     const open = this.options.billPaying();
     if (open === null || open.busy || this.offerFor(open).state !== "offered") return;
+    if (open.surface === "counter" && open.balance) {
+      this.options.closeBillPaying();
+      return this.#showCounter(open.billId, open.visit, open.balance, true);
+    }
     const bill = this.options.partyBills().find((row) => row.workingOrderId === open.billId);
     if (bill === undefined) return;
     this.options.closeBillPaying();

@@ -1995,6 +1995,7 @@ export class TillApp extends LitElement {
     partyComposition: (...args) => this.#tableChecks.partyComposition(...args),
     counterExpectedEdit: (...args) => this.#counterExpectedEdit(...args),
     payLinesOnScreen: () => this.#paymentChecks.payLinesOnScreen(),
+    counterPayLines: () => this.#paymentChecks.counterPayLines(),
     goOn: (id, here) => !this.#paymentsPaused() && this.#copiedBills.goOn(id, "counter", here),
     saidInDialog: () => this.#saidInDialog(),
     paymentUnconfirmed: (...args) => this.#paymentUnconfirmed(...args),

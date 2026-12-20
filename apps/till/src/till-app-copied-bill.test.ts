@@ -547,6 +547,21 @@ async function confirmClose(el: TillApp): Promise<void> {
   await flush(el, 8);
 }
 
+it("asks about a copied Counter order before opening Defer payment", async () => {
+  const el = await payHeldCounterOrder(true, {}, true);
+  expect(sheet(el)).not.toBeNull();
+  expect(closing(el)).toBeNull();
+  vi.mocked(api.retrieveWorkingOrder).mockResolvedValue({
+    ...counterOrder(false),
+    revision: 3,
+  } as never);
+  await inSheet(el, "[data-copied-normal]");
+  await expect.poll(() => closing(el)?.bill?.total).toBe("30.00");
+  expect(answers()).toEqual([
+    ["wo-9", { expectedRevision: 2, expectedEdit: null, answer: "normal" }],
+  ]);
+});
+
 it("asks when Close as paid later on a Counter order is refused for an unanswered copied bill, and closes that window", async () => {
   const el = await payHeldCounterOrder(
     false,

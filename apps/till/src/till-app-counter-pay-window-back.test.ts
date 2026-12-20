@@ -564,6 +564,31 @@ it.each([
   expect(names).not.toContain("Name this order");
 });
 
+it("keeps a refused collection correction for retry without changing the saved name", async () => {
+  const { el, setWorkingOrderLabel } = await collectionOrder("Aelx", null);
+  setWorkingOrderLabel.mockRejectedValueOnce(new TypeError("Failed to fetch"));
+  const edit = async () => {
+    const menu = counter(el)
+      .shadowRoot!.querySelector("till-basket")!
+      .shadowRoot!.querySelector("wt-row-actions")!;
+    await userEvent.click(menu.shadowRoot!.querySelector("button")!);
+    await flush(el);
+    await userEvent.click(
+      [...menu.querySelectorAll("wt-menu-row")].find((row) => row.label === "Name this order")!,
+    );
+    await flush(el);
+    return inCounter(el, 'wt-input[name="billName"]')[0]!.shadowRoot!.querySelector("input")!;
+  };
+  await userEvent.fill(await edit(), "Alex");
+  await flush(el);
+  await press(el, "[data-name-save]");
+  expect(counter(el).store.label).toBe("Aelx");
+  expect((await edit()).value).toBe("Alex");
+  await press(el, "[data-name-save]");
+  expect(counter(el).store.label).toBe("Alex");
+  expect(setWorkingOrderLabel).toHaveBeenCalledTimes(2);
+});
+
 it("corrects a stored collection name from the Counter bill menu after Back from Pay", async () => {
   const { el, api, setWorkingOrderLabel } = await collectionOrder("Aelx", null);
   await openCounterPay(el);

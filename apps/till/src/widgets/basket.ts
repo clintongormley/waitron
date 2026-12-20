@@ -133,6 +133,7 @@ export class TillBasket extends LitElement {
   @property({ attribute: false }) makeAtStations: Station[] = [];
 
   @state() private namingVisit?: number;
+  #nameRetry?: { visit: number; label: string };
 
   /** The line whose note editor is open, by the line itself rather than its place: other lines move
    * under it (a remove elsewhere, another basket showing the same order), and a note, which can
@@ -576,7 +577,15 @@ export class TillBasket extends LitElement {
     const afterLines = html`${billLabel ? kitchenNote : nothing}
     ${
       this.namingVisit === store.loadGeneration
-        ? counterNameDialog(this, billLabel, () => (this.namingVisit = undefined))
+        ? counterNameDialog(
+            this,
+            billLabel,
+            this.#nameRetry?.visit === store.loadGeneration ? this.#nameRetry.label : undefined,
+            (label) => {
+              this.#nameRetry = label ? { visit: store.loadGeneration, label } : undefined;
+              this.namingVisit = undefined;
+            },
+          )
         : nothing
     }`;
     if (lines.length === 0) {

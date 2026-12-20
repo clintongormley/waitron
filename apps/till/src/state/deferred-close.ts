@@ -150,14 +150,12 @@ export function deferredCloseRequest(input: DeferredRequestInput): CloseDeferred
  * when it opened or again after a refusal, from which every confirm builds a new request. */
 export interface DeferredClosing {
   id: number;
-  /** The Pay window it was opened from, which Cancel returns to: a table bill's, a presented
-   * bill's, the Counter's or Find a bill's collection window, whose `visit` is the operator
-   * session. */
   from: "bill" | "presented" | "counter" | "found";
   /** Find a bill's: the edit state the bill was read with, which every confirm sends. */
   expectedEdit?: BillEditExpected | null;
   /** Find a bill's: the bill selection it was opened from (`FoundDeferredClose.selected`). */
   selection?: number;
+  returnToCounterPay?: boolean;
   billId: string;
   visit: number;
   label: string;
@@ -191,7 +189,7 @@ export async function sentClosure(
 export function openedDeferred(
   open: Pick<
     DeferredClosing,
-    "id" | "from" | "visit" | "label" | "bill" | "expectedEdit" | "selection"
+    "id" | "from" | "returnToCounterPay" | "visit" | "label" | "bill" | "expectedEdit" | "selection"
   >,
 ): DeferredClosing {
   return {

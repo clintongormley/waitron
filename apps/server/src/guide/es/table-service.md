@@ -2051,6 +2051,7 @@ cuando el dinero que la cuenta ya ha recibido cubre la comida.
 ## Aplazar el pago {#deferred-payment}
 
 Úsalo cuando el cliente vaya a pagar la cuenta más tarde, fuera de Waitron. En un pedido de mostrador, abre **⋮** en la parte superior y elige **Aplazar el pago**.
+Si **Buscar cuenta o ticket** abre **Cobrar** directamente para un pedido aparcado de mostrador en el móvil, elige **Aplazar el pago** allí.
 En una cuenta de mesa, abre **Cobrar** y elige **Aplazar el pago** (donde se ofrezca **Toda la cuenta**, elígela
 antes). Comprueba la cuenta, la factura y el total, y confirma. Waitron emite la factura si aún no se ha emitido y cierra la cuenta
 definitivamente. No registra ningún otro pago de la cuenta, ni ahora ni después, y la cuenta muestra

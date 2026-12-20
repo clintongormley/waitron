@@ -11117,6 +11117,24 @@ describe("a parked counter bill from Find a bill", () => {
     },
   );
 
+  it("keeps Defer payment in handheld Pay from Find a bill and returns there on Cancel", async () => {
+    const el = await openRow(
+      parked,
+      onPhone({}, { capabilities: [...phoneCapabilities, "close-deferred"] }),
+    );
+    await expect.poll(() => dialog(el)?.balance?.outstanding).toBe("9.90");
+    expect(inDialog(el, "[data-pay-deferred]")).not.toBeNull();
+    inDialog(el, "[data-pay-deferred]")!.click();
+    await flush(el);
+    expect(dialog(el)).toBeNull();
+    const close = el.shadowRoot!.querySelector("till-deferred-close-dialog")!;
+    expect(close.bill).toMatchObject({ total: "9.90" });
+    emit(close, "deferred-close-cancel");
+    await expect.poll(() => dialog(el)?.balance?.workingOrderId).toBe("wo-parked");
+    expect(inDialog(el, "[data-pay-deferred]")).not.toBeNull();
+    expect(api.takeBillPayment).not.toHaveBeenCalled();
+  });
+
   it("on a handheld, a counter bill's pay window keeps the folded row and draws no device sheet", async () => {
     const el = await openRow(parked, onPhone());
     await vi.waitFor(() => expect(dialog(el)).not.toBeNull());

@@ -10,19 +10,25 @@ import "../widgets/bill-name-dialog.js";
 import type { BillNameDetail } from "../widgets/bill-name-dialog.js";
 import type { TillBasket } from "../widgets/basket.js";
 
-export function counterNameDialog(basket: TillBasket, billLabel: string, close: () => void) {
+export function counterNameDialog(
+  basket: TillBasket,
+  billLabel: string,
+  retry: string | undefined,
+  close: (label?: string) => void,
+) {
   const { store } = basket;
   const visit = store.loadGeneration;
   return html`<till-bill-name-dialog
     counter
     .bill=${billLabel}
-    .value=${store.label}
+    .value=${retry ?? store.label}
+    .savedValue=${store.label}
     .panelInset=${basket.readOrderSheetInsets?.().start ?? 0}
-    @bill-name-cancel=${close}
+    @bill-name-cancel=${() => close()}
     @bill-name-confirm=${(event: CustomEvent<BillNameDetail>) => {
       const label = event.detail.name;
       if (!label || visit !== store.loadGeneration) return;
-      close();
+      close(label);
       if (!store.persisted) store.label = label;
       else
         basket.dispatchEvent(
