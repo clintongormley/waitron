@@ -126,7 +126,7 @@ Two optional names sit in **Details**:
 - A **customer-facing name**, under **On the menu**, with one field per language. This is
   what a diner reads: the receipt and the invoice. A receipt and an invoice show the main
   language's customer-facing name whatever language they print in, or the staff name when you leave
-  that name blank. A regional field such as **English (United States)** is optional:
+  that name blank. A regional field such as **English (US)** is optional:
   leave it blank to use English, or enter only the wording that differs. Check regional names in
   the menu’s **Preview** tab. Regional names do not replace the main-language name on a receipt.
 - A **prep station name**, under **Prep station**. This is what the station ticket prints and what the station

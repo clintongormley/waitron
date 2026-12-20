@@ -31,6 +31,7 @@ their full text.
 - **Help (A2132).** Devices, Card readers, Modules, Email and Appearance are staged in Catalan and Valencian for local preview.
   Before release, recheck Card readers and Modules against the provider, module and booking controls and Email against Setup.
   In Appearance, check «Rebuts» against the department tab once both translations are available.
+  Products is staged in Catalan. Before release, check the Products list's allergen states (Not reviewed, None, Declared) and the till's Add to order, which have no staged Catalan.
 - **C125 release checks for staff languages.** Once `SUPPORTED_LOCALE_CODES` includes the language, check that
   `/management-api/staff/page` sorts by displayed roles and statuses. Invitation and role-change emails use the shared role names. Check the translated messages and exports.
   Check the staged Catalan and Valencian wording in Dashboard Staff roles, staffing needs, the rota, Hours, approvals and My schedule.

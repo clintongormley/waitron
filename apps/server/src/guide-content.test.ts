@@ -150,6 +150,7 @@ describe("the user guides", () => {
     ]);
   });
 
+  const linkCases: [Page, Language][] = [["products", "ca"]];
   for (const page of [
     "backups",
     "backup-recovery",
@@ -160,17 +161,16 @@ describe("the user guides", () => {
     "email",
     "appearance",
   ] as const) {
-    it.each(checkedLanguages.filter((lang) => lang !== "en"))(
-      `the ${page} guide in %s keeps every English link`,
-      (lang) => {
-        const destinations = (guide: RenderedGuide) =>
-          guide.links.map(({ page, id }) => `${page}#${id ?? ""}`).sort();
-        const guide = rendered(lang, page);
-        expect(guide).toBeDefined();
-        expect(destinations(guide!)).toEqual(destinations(english(page)));
-      },
-    );
+    for (const lang of checkedLanguages) if (lang !== "en") linkCases.push([page, lang]);
   }
+
+  it.each(linkCases)("the %s guide in %s keeps every English link", (page, lang) => {
+    const destinations = (guide: RenderedGuide) =>
+      guide.links.map(({ page, id }) => `${page}#${id ?? ""}`).sort();
+    const guide = rendered(lang, page);
+    expect(guide).toBeDefined();
+    expect(destinations(guide!)).toEqual(destinations(english(page)));
+  });
 
   it.each(checkedLanguages)("the servers guide in %s registers its sections", (lang) => {
     expect(GUIDE_PAGES).toContain("servers");
