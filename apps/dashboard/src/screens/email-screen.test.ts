@@ -1,3 +1,4 @@
+import { NavigationGuard } from "@waitron/ui";
 import { LiveData } from "@waitron/dashboard-kit";
 import { afterEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
@@ -767,6 +768,21 @@ describe("email-screen failed loads", () => {
     })),
     olderCount: 2,
   };
+  it("floats the unavailable inbox notice below the failed deliveries heading", async () => {
+    const address = location.href;
+    const state: unknown = history.state;
+    history.replaceState(null, "", "/email/message/mail-1");
+    onTestFinished(() => history.replaceState(state, "", address));
+    const client = api({ mode: "smtp", messages: [], count: 0 });
+    vi.mocked(client.getEmailFailures).mockResolvedValue(NOT_DELIVERED);
+    const el = await mountApi(client);
+    await expect.poll(() => q(el, "section h2")).toBeTruthy();
+    const notice = q(el, ".list-refusal wt-banner")!;
+    expect(notice.getBoundingClientRect().top).toBeGreaterThanOrEqual(
+      q(el, "section h2")!.getBoundingClientRect().bottom,
+    );
+  });
+
   const PAUSE = { pauseId: "pause-1", operatorRequired: false };
   async function mountLive(failures: EmailFailures | null) {
     const liveData = new LiveData();
@@ -1304,5 +1320,145 @@ describe("email-screen failed loads", () => {
     await el.updateComplete;
     expect(q(el, "[data-test=message-mail-1]")).not.toBeNull();
     expect(panels(el)).toHaveLength(0);
+  });
+});
+
+describe("captured email addresses", () => {
+  function visit(pathname: string) {
+    const address = location.href;
+    const state: unknown = history.state;
+    history.replaceState(null, "", pathname);
+    onTestFinished(() => history.replaceState(state, "", address));
+  }
+
+  it.each([0, 50])(
+    "opens an older message outside %i rows with its account link",
+    async (length) => {
+      visit("/email/message/mail-1");
+      const messages = Array.from({ length }, (_, i) => ({
+        ...LOCAL.messages[0]!,
+        id: "recent-" + i,
+      }));
+      const { el, api: client } = await mount({ ...LOCAL, count: length + 1, messages });
+      await expect
+        .poll(() => q(el, "[data-test=message-body]")?.getBoundingClientRect().top)
+        .toBeLessThan(innerHeight);
+      expect(client.getTestEmail).toHaveBeenCalledWith("mail-1");
+      expect(q(el, "[data-test=message-body]")?.textContent).toContain("token=secret");
+      expect(q(el, "[data-test=message-link]")).not.toBeNull();
+    },
+  );
+
+  it("retries the same message link after a temporary failure", async () => {
+    visit("/email");
+    const { el, api: client } = await mount();
+    vi.mocked(client.getTestEmail).mockRejectedValueOnce({ code: "server.internal" });
+    q(el, ".message-list a")!.click();
+    await expect.poll(() => q(el, "[data-test=message-read-error]")).toBeTruthy();
+    q(el, ".message-list a")!.click();
+    await expect.poll(() => q(el, "article")).toBeTruthy();
+    expect(client.getTestEmail).toHaveBeenCalledTimes(2);
+  });
+  it("keeps the inbox address without reading the message when the person keeps a draft", async () => {
+    visit("/email");
+    const request = vi.fn(async () => "kept" as const);
+    const guard = new NavigationGuard(window, { isDirty: () => true, request });
+    onTestFinished(() => guard.dispose());
+    const { el, api: client } = await mount();
+    q(el, ".message-list a")!.click();
+    await expect.poll(() => request.mock.calls.length).toBe(1);
+    expect(location.pathname).toBe("/email");
+    expect(client.getTestEmail).not.toHaveBeenCalled();
+  });
+  it("opens the message link with one history entry", async () => {
+    visit("/email");
+    const { el } = await mount();
+    const push = vi.spyOn(history, "pushState");
+    onTestFinished(() => {
+      push.mockRestore();
+    });
+    const link = q(el, "a[data-test=message-mail-1]");
+    expect(link?.getAttribute("href")).toBe("/email/message/mail-1");
+    link!.click();
+    await expect.poll(() => q(el, "article")).toBeTruthy();
+    expect(location.pathname).toBe("/email/message/mail-1");
+    expect(push).toHaveBeenCalledOnce();
+  });
+
+  it.each([
+    [false, "local_capture"],
+    [true, "smtp"],
+    [false, "smtp"],
+  ] as const)("does not read a message with permission %s in %s", async (allowed, mode) => {
+    visit("/email/message/mail-1");
+    const client = api({ mode, count: 0, messages: [] });
+    const { el } = await mountWidget<EmailScreen>("dashboard-email-screen", {
+      api: client,
+      canReadCaptured: allowed,
+    });
+    await expect.poll(() => q(el, ".status")).toBeTruthy();
+    expect(client.getTestEmail).not.toHaveBeenCalled();
+    expect(q(el, "article")).toBeNull();
+    expect(location.pathname).toBe("/email");
+    const button = q(el, "[data-test=message-admin-sign-in]");
+    if (mode !== "local_capture") expect(button).toBeNull();
+    else {
+      expect(button?.textContent?.trim()).toBe(t("staff.sign_in_as_admin"));
+      const notice = q(el, ".form-message")!;
+      expect(notice?.textContent).toContain(codeMessage("authorization.not_permitted"));
+      expect(button!.getBoundingClientRect().top).toBeGreaterThanOrEqual(
+        notice.getBoundingClientRect().bottom,
+      );
+      const signIn = vi.fn();
+      el.addEventListener("admin-sign-in", signIn);
+      button!.click();
+      expect(signIn).toHaveBeenCalledOnce();
+    }
+  });
+  it("clears a missing address and keeps the inbox with its reason", async () => {
+    visit("/email/message/gone");
+    const client = api();
+    vi.mocked(client.getTestEmail).mockRejectedValue({ code: "email.message_not_found" });
+    const { el } = await mountWidget<EmailScreen>("dashboard-email-screen", {
+      api: client,
+      canReadCaptured: true,
+    });
+    await expect.poll(() => q(el, ".message-list")).toBeTruthy();
+    expect(location.pathname).toBe("/email");
+    const notice = q(el, ".list-refusal wt-banner")!;
+    expect(getComputedStyle(notice).position).toBe("absolute");
+    expect(notice.getBoundingClientRect().top).toBeGreaterThanOrEqual(
+      q(el, "[data-test=refresh]")!.getBoundingClientRect().bottom,
+    );
+    expect(
+      el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-banner"]>(".list-refusal wt-banner")
+        ?.message,
+    ).toBe(codeMessage("email.message_not_found"));
+  });
+
+  it("ignores an addressed message returned after permission loss", async () => {
+    visit("/email/message/mail-1");
+    const client = api();
+    const read = api().getTestEmail("mail-1");
+    let finish!: () => void;
+    const pending = new Promise<void>((resolve) => {
+      finish = resolve;
+    });
+    const reply = pending.then(() => read);
+    vi.mocked(client.getTestEmail).mockReturnValue(reply);
+    const { el } = await mountWidget<EmailScreen>("dashboard-email-screen", {
+      api: client,
+      canReadCaptured: true,
+    });
+    await expect.poll(() => vi.mocked(client.getTestEmail).mock.calls.length).toBe(1);
+    el.canReadCaptured = false;
+    await el.updateComplete;
+    el.canReadCaptured = true;
+    await el.updateComplete;
+    finish();
+    await reply;
+    await el.updateComplete;
+    expect(q(el, "article")).toBeNull();
+    expect(location.pathname).toBe("/email");
   });
 });

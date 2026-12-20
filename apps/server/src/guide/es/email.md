@@ -31,8 +31,9 @@ facturas. En un servidor de pruebas, Cloud envía las facturas si has activado e
 en Waitron Cloud y has dejado en blanco el servidor de correo. Si guardas tu propio servidor de correo, tiene prioridad. Los
 servidores de desarrollo guardan las facturas localmente.
 
-En Demostración, usa **Bandeja de correo** en la barra superior. Inicia sesión como encargado o administrador
-para abrir los mensajes guardados.
+En Demostración, usa **Bandeja de correo** en la barra superior. Con **Gestionar permisos del personal**,
+puedes leer los mensajes guardados debajo de la lista. Haz clic con el botón derecho en un mensaje
+para abrirlo en otra pestaña. Si abriste un mensaje desde la lista, usa **Atrás** para volver a ella.
 
 ## Usa una contraseña de aplicación de Google Workspace {#google-workspace}
 

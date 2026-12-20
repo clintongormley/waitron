@@ -1,8 +1,21 @@
+import { ItemAddress } from "@waitron/ui/src/item-address.js";
+import { dashboardPath } from "../navigation.js";
 import { FirstListRead } from "../widgets/first-list-read.js";
 import { DashboardQueries } from "../api/query-controller.js";
 import { LitElement, type TemplateResult, type PropertyValues, css, html, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
-import { ChangeObserver, baseStyles, FormFeedback, pageTitleStyles } from "@waitron/ui";
+import {
+  UrlStateController,
+  encodePathSegment,
+  ListRefusalActions,
+  itemEditLink,
+  ChangeObserver,
+  baseStyles,
+  FormFeedback,
+  formMessage,
+  formMessageStyles,
+  pageTitleStyles,
+} from "@waitron/ui";
 import { isUnreachableReadError } from "@waitron/dashboard-kit";
 import { emptyReadMessage, emptyReadMessageStyles } from "@waitron/ui/src/empty-read-message.js";
 import { subscribeLocalDay, formatAbsoluteTime, isValidEmail } from "@waitron/shared";
@@ -10,7 +23,7 @@ import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-input.js";
 import "@waitron/ui/src/components/wt-form-actions.js";
 import "@waitron/ui/src/components/wt-notice.js";
-import "./email-settings-panel.js";
+import { emailAdminSignIn } from "./email-settings-panel.js";
 import type { DashboardApi } from "../api/client.js";
 import type {
   EmailFailures,
@@ -35,6 +48,8 @@ const displayAddress = (address: TestEmailAddress): string =>
 @customElement("dashboard-email-screen")
 export class EmailScreen extends LitElement {
   static override styles = [
+    ListRefusalActions.styles,
+    formMessageStyles,
     FirstListRead.styles,
     baseStyles,
     pageTitleStyles,
@@ -80,13 +95,16 @@ export class EmailScreen extends LitElement {
         gap: var(--wt-space-2);
         margin: 0;
       }
-      .message-list button,
+      .message-list a,
       .failure-row {
         padding: var(--wt-space-3);
         border: 1px solid var(--wt-color-border);
         border-radius: var(--wt-radius-sm);
       }
-      .message-list button {
+      .message-list a {
+        display: block;
+        box-sizing: border-box;
+        text-decoration: none;
         width: 100%;
         background: transparent;
         color: var(--wt-color-text);
@@ -150,6 +168,41 @@ export class EmailScreen extends LitElement {
   @property({ type: Boolean }) canConfigureDailyReport = false;
   @property() intent?: "demo" | "prepare" | "live";
   #messageGeneration = 0;
+  readonly #url = new UrlStateController(this, () => this.#restore(), dashboardPath);
+  readonly #address = new ItemAddress(this.#url, "email", "message");
+  @state() private unavailable?: string;
+  readonly #refusals = new ListRefusalActions(this, ".message-list", () => {
+    this.unavailable = undefined;
+  });
+  #reading?: string;
+
+  #refuse(id: string, code: string) {
+    this.unavailable = code;
+    void this.#address.clear(id);
+  }
+
+  #restore() {
+    const id = this.#address.id;
+    if (!this.inbox || !this.#address.onList) return;
+    if (!id || !this.canReadCaptured || this.inbox.mode !== "local_capture") {
+      ++this.#messageGeneration;
+      this.#reading = undefined;
+      this.message = this.messageFailure = undefined;
+      if (id)
+        this.#refuse(
+          id,
+          this.inbox.mode !== "local_capture"
+            ? "email.test_inbox_unavailable"
+            : "authorization.not_permitted",
+        );
+    } else if (id !== this.#reading) void this.#open(id);
+  }
+  async #follow(id: string) {
+    if (!this.canReadCaptured || this.inbox?.mode !== "local_capture") return;
+    if (!this.#address.onList || this.messageFailure?.id === id) return this.#open(id);
+    await this.#address.open(id);
+    this.#restore();
+  }
   readonly #queries = new DashboardQueries(
     this,
     () => this.api,
@@ -184,6 +237,7 @@ export class EmailScreen extends LitElement {
 
   override disconnectedCallback(): void {
     ++this.#messageGeneration;
+    this.#reading = undefined;
     super.disconnectedCallback();
   }
 
@@ -191,7 +245,11 @@ export class EmailScreen extends LitElement {
     if (changed.has("canReadCaptured") || changed.has("api")) {
       ++this.#messageGeneration;
       this.message = this.messageFailure = undefined;
-      if (this.hasUpdated) this.#watchFailures();
+      this.#reading = undefined;
+      if (this.hasUpdated) {
+        this.#watchFailures();
+        this.#restore();
+      }
     }
   }
 
@@ -392,25 +450,45 @@ export class EmailScreen extends LitElement {
     return this.#queries
       .watch("getEmailInbox", [], (value) => {
         this.inbox = value;
+        this.#restore();
       })
       .catch(() => undefined);
   }
 
   async #open(id: string): Promise<void> {
-    if (!this.isConnected || !this.canReadCaptured) return;
+    if (!this.isConnected || !this.canReadCaptured || this.inbox?.mode !== "local_capture") return;
+    this.#reading = id;
+    this.message = undefined;
+    this.unavailable = undefined;
     const generation = ++this.#messageGeneration;
     if (this.messageFailure?.id !== id) this.messageFailure = undefined;
     const current = () =>
-      this.isConnected && this.canReadCaptured && generation === this.#messageGeneration;
+      this.isConnected &&
+      this.canReadCaptured &&
+      this.inbox?.mode === "local_capture" &&
+      generation === this.#messageGeneration;
     try {
       const message = await this.api.getTestEmail(id);
       if (!current()) return;
       this.message = message;
       this.messageFailure = undefined;
+      await this.updateComplete;
+      if (current()) this.renderRoot.querySelector("article")?.scrollIntoView({ block: "nearest" });
     } catch (error) {
       if (!current()) return;
       this.message = undefined;
-      this.messageFailure = { id, error };
+      const code = codeOf(error);
+      if (
+        [
+          "email.message_not_found",
+          "authorization.not_permitted",
+          "email.test_inbox_unavailable",
+        ].includes(code)
+      ) {
+        this.messageFailure = undefined;
+        this.#reading = undefined;
+        this.#refuse(id, code);
+      } else this.messageFailure = { id, error };
     }
   }
 
@@ -472,6 +550,23 @@ export class EmailScreen extends LitElement {
         ${t(`email.${inbox.mode}`)}
       </p>
       ${this.#renderInboxPanel()}
+      ${
+        local && this.canReadCaptured
+          ? html`<div class="toolbar">
+              <wt-button variant="secondary" data-test="refresh" @click=${() => void this.#load()}>
+                ${t("email.refresh")}
+              </wt-button>
+            </div>`
+          : nothing
+      }
+      ${
+        this.unavailable === "authorization.not_permitted"
+          ? html`${formMessage(codeMessage(this.unavailable))}
+            ${emailAdminSignIn(this, "message-admin-sign-in")}`
+          : local
+            ? this.#messageNotice()
+            : nothing
+      }
       ${local && this.canReadCaptured ? this.#renderLocal(inbox) : nothing}
     `;
   }
@@ -479,11 +574,6 @@ export class EmailScreen extends LitElement {
   #renderLocal(inbox: EmailInbox): TemplateResult {
     const { messageFailure } = this;
     return html`
-      <div class="toolbar">
-        <wt-button variant="secondary" data-test="refresh" @click=${() => void this.#load()}>
-          ${t("email.refresh")}
-        </wt-button>
-      </div>
       ${
         inbox.messages.length === 0
           ? html`<div class="empty-list" data-test="inbox-empty">
@@ -493,15 +583,17 @@ export class EmailScreen extends LitElement {
               ${inbox.messages.map(
                 (message) =>
                   html`<li>
-                    <button
-                      type="button"
-                      data-test="message-${message.id}"
-                      @click=${() => void this.#open(message.id)}
-                    >
-                      <strong>${message.subject}</strong>
-                      <span>${displayAddress(message.to[0] ?? { name: "", address: "" })}</span>
-                      <span>${message.snippet}</span>
-                    </button>
+                    ${itemEditLink({
+                      test: `message-${message.id}`,
+                      href: `/email/message/${encodePathSegment(message.id)}`,
+                      disabled: false,
+                      open: () => void this.#follow(message.id),
+                      content: html`
+                        <strong>${message.subject}</strong>
+                        <span>${displayAddress(message.to[0] ?? { name: "", address: "" })}</span>
+                        <span>${message.snippet}</span>
+                      `,
+                    })}
                   </li>`,
               )}
             </ol>`
@@ -537,21 +629,34 @@ export class EmailScreen extends LitElement {
     </article>`;
   }
 
+  #messageNotice() {
+    return this.#refusals.render(
+      this.unavailable ? codeMessage(this.unavailable) : null,
+      t("action.close"),
+    );
+  }
+
   #renderFailures() {
-    if (!this.canReadCaptured) return nothing;
+    const notice =
+      this.inbox &&
+      this.inbox.mode !== "local_capture" &&
+      this.unavailable !== "authorization.not_permitted"
+        ? this.#messageNotice()
+        : nothing;
+    if (!this.canReadCaptured) return notice;
     const failed = this.#queries.failure("getEmailFailures");
     const feed = this.failures;
     const pause = failed ? undefined : feed?.pause;
     const feedback = this.resumeFeedback;
     const spokenFor = isUnreachableReadError(failed?.error);
-    if (spokenFor && !feed?.entries.length && !feedback) return nothing;
+    if (spokenFor && !feed?.entries.length && !feedback) return notice;
     const heading = html`<h2>${t("email.failures.title")}</h2>`;
     if (!failed && !feed && !feedback) {
       return this.failures === undefined
         ? html`<section>
-            ${heading}${this.#failuresRead.render("email-failures-loading", !this.#inboxPending)}
+            ${heading}${this.#failuresRead.render("email-failures-loading", !this.#inboxPending)}${notice}
           </section>`
-        : nothing;
+        : notice;
     }
     return html`<section>
       ${heading}
@@ -585,6 +690,7 @@ export class EmailScreen extends LitElement {
             </div>`
           : nothing
       }
+      ${notice}
       ${
         feed?.entries.length
           ? html`<ol class="message-list" role="list" aria-label=${t("email.failures.title")}>
