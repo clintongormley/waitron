@@ -1,5 +1,6 @@
 import {
   CORE_MIGRATIONS,
+  insertMasterKey,
   incidents,
   orderDrafts,
   outgoingMail,
@@ -176,6 +177,7 @@ it("exports only the subject's remaining non-fiscal actions after the initial wr
       },
     ],
     receiptHandovers: [{ jobId: "job", at: AT }],
+    masterKeysMade: [],
     savedSettings: [
       { module: "fixture_ana", at: AT },
       { module: "fixture_later", at: AT },
@@ -297,4 +299,32 @@ it("lists several actions of each kind in a fixed order, whatever order they wer
     { jobId: "b-job", at: AT },
     { jobId: "z-job", at: LATER },
   ]);
+});
+
+it("lists only when you made master keys, oldest first", async () => {
+  const build = await prepareStaffActions("ana");
+  await withTransaction(suite.db, async (tx) => {
+    for (const id of ["ana", "bea"]) await seedPerson(tx, { id, displayName: id });
+    for (const [madeBy, time] of [
+      ["ana", LATER],
+      ["bea", AT],
+      ...Array.from({ length: 98 }, () => [null, AT] as const),
+      ["ana", AT],
+    ] as const) {
+      await insertMasterKey(tx, {
+        madeBy,
+        madeAt: new Date(time),
+        name: "Private key name",
+        checkValue: "private",
+        publicKey: new Uint8Array([5, 6]),
+      });
+    }
+  });
+  const files = await build();
+  expect(files.map((file) => file.name)).toEqual([FILE]);
+  expect(JSON.parse(files[0]!.content as string).masterKeysMade).toEqual([
+    { at: AT },
+    { at: LATER },
+  ]);
+  expect(await (await prepareStaffActions("clara"))()).toEqual([]);
 });

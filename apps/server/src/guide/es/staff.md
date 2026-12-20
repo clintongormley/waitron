@@ -180,12 +180,15 @@ Un plato también puede aparecer en `staff-actions.json`.
 
 Consulta `service-actions.json` para ver tus acciones en pedidos y en el servicio de mesas.
 Solo verás cuándo aparcaste un pedido de mostrador si fuiste la última persona en hacerlo.
+En las cuentas reabiertas, las salidas sin pagar, los cierres con pago aplazado y las
+respuestas sobre cuentas copiadas, verás el número de pedido, tu papel y la hora.
 Consulta `department-transfers.json` para ver los traspasos entre departamentos que
 resolviste.
 
 Busca en `staff-actions.json` las cuentas, los borradores y las líneas que se te atribuyen,
 las alertas que atendiste, tu actividad registrada, los correos relacionados contigo,
 los recibos que entregaste y los ajustes que guardaste por última vez.
+También verás cuándo creaste una clave maestra.
 Si decidiste sobre las ausencias, los cambios de turno o las respuestas de asistencia de otras
 personas, o publicaste un cuadrante, busca las referencias y las fechas en `workforce-decisions.json`.
 

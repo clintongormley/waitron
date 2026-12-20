@@ -1,5 +1,9 @@
 import { setImmediate as turn } from "node:timers/promises";
 import {
+  billReopenings,
+  copiedBillAnswers,
+  deferredClosures,
+  unpaidDepartures,
   lineServiceCancellations,
   orderAmendments,
   orderEvents,
@@ -203,7 +207,104 @@ async function serviceActions(db: Database, personId: string) {
       .all(),
   );
 
+  const reopenings = await readHistory(db, billReopenings, (range) =>
+    db
+      .select({
+        id: billReopenings.id,
+        order: workingOrders.orderNumber,
+        reopenedBy: billReopenings.reopenedBy,
+        authorizedBy: billReopenings.authorizedBy,
+        reopenedAt: billReopenings.reopenedAt,
+        closedBy: billReopenings.closedBy,
+        closedAt: billReopenings.closedAt,
+      })
+      .from(billReopenings)
+      .innerJoin(workingOrders, eq(workingOrders.id, billReopenings.workingOrderId))
+      .where(
+        and(
+          range,
+          or(
+            eq(billReopenings.reopenedBy, personId),
+            eq(billReopenings.authorizedBy, personId),
+            eq(billReopenings.closedBy, personId),
+          ),
+        ),
+      )
+      .all(),
+  );
+  const departures = await readHistory(db, unpaidDepartures, (range) =>
+    db
+      .select({
+        id: unpaidDepartures.id,
+        order: workingOrders.orderNumber,
+        recordedBy: unpaidDepartures.recordedBy,
+        authorizedBy: unpaidDepartures.authorizedBy,
+        at: unpaidDepartures.recordedAt,
+      })
+      .from(unpaidDepartures)
+      .innerJoin(workingOrders, eq(workingOrders.id, unpaidDepartures.workingOrderId))
+      .where(
+        and(
+          range,
+          or(
+            eq(unpaidDepartures.recordedBy, personId),
+            eq(unpaidDepartures.authorizedBy, personId),
+          ),
+        ),
+      )
+      .all(),
+  );
+  const closures = await readHistory(db, deferredClosures, (range) =>
+    db
+      .select({
+        id: deferredClosures.id,
+        order: workingOrders.orderNumber,
+        at: deferredClosures.closedAt,
+      })
+      .from(deferredClosures)
+      .innerJoin(workingOrders, eq(workingOrders.id, deferredClosures.workingOrderId))
+      .where(and(range, eq(deferredClosures.actorId, personId)))
+      .all(),
+  );
+  const answers = await readHistory(db, copiedBillAnswers, (range) =>
+    db
+      .select({
+        id: copiedBillAnswers.id,
+        order: workingOrders.orderNumber,
+        at: copiedBillAnswers.answeredAt,
+      })
+      .from(copiedBillAnswers)
+      .innerJoin(workingOrders, eq(workingOrders.id, copiedBillAnswers.workingOrderId))
+      .where(and(range, eq(copiedBillAnswers.personId, personId)))
+      .all(),
+  );
+
   return {
+    billReopenings: reopenings
+      .flatMap((row) =>
+        actionTimes(personId, [
+          ["reopened", row.reopenedBy, row.reopenedAt],
+          ["authorized", row.authorizedBy, row.reopenedAt],
+          ["closed", row.closedBy, row.closedAt],
+        ]).map((action) => ({ id: row.id, order: row.order, ...action })),
+      )
+      .sort(byTime)
+      .map(({ order, action, at }) => ({ order, action, at })),
+    walkOuts: departures
+      .flatMap((row) =>
+        actionTimes(personId, [
+          ["recorded", row.recordedBy, row.at],
+          ["authorized", row.authorizedBy, row.at],
+        ]).map((action) => ({ id: row.id, order: row.order, ...action })),
+      )
+      .sort(byTime)
+      .map(({ order, action, at }) => ({ order, action, at })),
+    payLaterClosures: closures
+      .sort(byTime)
+      .map(({ order, at }) => ({ order, action: "closed", at })),
+    copiedBillAnswers: answers
+      .sort(byTime)
+      .map(({ order, at }) => ({ order, action: "answered", at })),
     orderEvents: events.sort(byTime).map((event) => ({
       kind: event.kind,
       at: event.at,

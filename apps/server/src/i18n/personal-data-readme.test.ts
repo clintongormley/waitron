@@ -180,3 +180,22 @@ it("writes the working-time PDF's Valencian words in Valencian forms throughout"
     ].join("\n"),
   );
 });
+
+it.each([
+  ["en", "reopened bills", "one entry per role", "master key"],
+  ["es", "cuentas reabiertas", "una entrada por cada papel", "clave maestra"],
+  ["ca-ES", "comptes reoberts", "una entrada per cada paper", "clau mestra"],
+  ["ca-ES-valencia", "comptes reoberts", "una entrada per cada paper", "clau mestra"],
+] as const)("explains bill roles and key creation in %s", (language, bills, roles, key) => {
+  const read = (file: string) =>
+    personalDataReadme({
+      language,
+      venue: "Example Bar",
+      person: "Ana",
+      date: "2026-12-20",
+      files: [file],
+    });
+  expect.soft(read("service-actions.json")).toContain(bills);
+  expect.soft(read("service-actions.json")).toContain(roles);
+  expect.soft(read("staff-actions.json")).toContain(key);
+});

@@ -28,6 +28,14 @@ const ACTOR_COLUMN =
   /(^|_)(person_id|person|by|operator_id|actor_id)$|^(credited_to|owner_id|editor_id)$/;
 
 const READ = [
+  "master_keys.made_by",
+  "deferred_closures.actor_id",
+  "copied_bill_answers.person_id",
+  "unpaid_departures.authorized_by",
+  "unpaid_departures.recorded_by",
+  "bill_reopenings.authorized_by",
+  "bill_reopenings.closed_by",
+  "bill_reopenings.reopened_by",
   "sale_voids.voided_by",
   "refunds.requested_by",
   "refunds.authorized_by",
@@ -79,16 +87,8 @@ const NOT_YET: Record<string, string> = Object.fromEntries(
     "invoice_corrections.requested_by",
     "invoice_deliveries.person_id",
     "invoice_pdf_downloads.person_id",
-    "master_keys.made_by",
     "sales.authorized_by",
     "sales.operator_id",
-    "deferred_closures.actor_id",
-    "copied_bill_answers.person_id",
-    "unpaid_departures.authorized_by",
-    "unpaid_departures.recorded_by",
-    "bill_reopenings.authorized_by",
-    "bill_reopenings.closed_by",
-    "bill_reopenings.reopened_by",
   ].map((column) => [column, NOT_YET_REASON]),
 );
 

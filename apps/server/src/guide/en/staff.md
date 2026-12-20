@@ -168,10 +168,13 @@ dish in `staff-actions.json`.
 
 Check `service-actions.json` for your order and table service actions. It lists a Counter
 order you parked only if you were the last person to park it.
+For reopened bills, walk-outs, pay-later closures and answers about copied bills, you see
+the order number, your role and the time.
 Check `department-transfers.json` for the transfers between departments you resolved.
 
 Look in `staff-actions.json` for bills, drafts and lines attributed to you, alerts you handled,
 recorded activity, mail related to you, receipts you handed over and settings you last saved.
+You also see when you created a master key.
 If you decided absences, swaps or attendance answers for other staff, or published a rota,
 look in `workforce-decisions.json` for the record references and dates.
 

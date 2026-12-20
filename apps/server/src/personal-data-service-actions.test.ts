@@ -1,18 +1,23 @@
 import { setImmediate as turn } from "node:timers/promises";
 import {
-  CORE_MIGRATIONS,
+  billReopenings,
+  copiedBillAnswers,
+  deferredClosures,
+  unpaidDepartures,
   lineServiceCancellations,
   orderAmendments,
   orderDrafts,
   orderEvents,
   orderGroups,
   parties,
+  sales,
   ticketItemMoves,
   withTransaction,
   workingOrderLines,
   workingOrders,
 } from "@waitron/db";
 import {
+  seedCashSale,
   seedKitchenStation,
   seedNode,
   seedPerson,
@@ -20,12 +25,14 @@ import {
   seedWorkingOrder,
 } from "@waitron/db/testing/seed.js";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
+import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { preparePersonalData } from "@waitron/module";
 import { eq, sql } from "drizzle-orm";
 import { expect, it } from "vitest";
 import { personalDataServerParts } from "./personal-data-export-api.js";
+import { reopenBills, setupReopenVenue } from "./testing/reopened-bill-venue.js";
 
-const suite = useVenueDb({ migrations: [CORE_MIGRATIONS] });
+const suite = useVenueDb({ migrations: migrationOptionsFor(manifestSets(), null) });
 const AT = "2026-11-21T19:00:00.000Z";
 const LATER = "2026-11-21T19:10:00.000Z";
 const empty = {
@@ -38,6 +45,10 @@ const empty = {
   counterAllergyAnswers: [],
   parkedOrders: [],
   lateConfirmations: [],
+  billReopenings: [],
+  walkOuts: [],
+  payLaterClosures: [],
+  copiedBillAnswers: [],
 };
 
 async function buildFor(personId: string) {
@@ -303,4 +314,155 @@ it("lists an order only for whoever parked it last", async () => {
     .where(eq(workingOrders.id, order.id));
   expect(await entries(ana)).toEqual({ ...empty, counterAllergyAnswers: [{ order: 41, at: AT }] });
   expect(await entries(bea)).toEqual({ ...empty, parkedOrders: [{ order: 41, at: LATER }] });
+});
+
+it("keeps each reopening role separate, including a close by a different person", async () => {
+  const venue = await setupReopenVenue(suite.db);
+  const bills = reopenBills(() => venue);
+  await bills.run((tx) => seedWorkingOrder(tx, { orderNumber: 40 }));
+  const { billId } = await bills.taken("Toast");
+  const sale = await bills.print(billId);
+  const build = await buildFor("ana");
+  const order = await bills.run(async (tx) => {
+    for (const id of ["ana", "bea", "clara"]) await seedPerson(tx, { id, displayName: id });
+    const [bill] = await tx.select().from(workingOrders).where(eq(workingOrders.id, billId));
+    const [receipt] = await tx
+      .select({ number: sales.invoiceNumber })
+      .from(sales)
+      .where(eq(sales.id, sale));
+    expect(bill!.orderNumber).not.toBe(receipt!.number);
+    const base = {
+      workingOrderId: billId,
+      reopenedVersionId: sale,
+      statusBefore: "placed" as const,
+      reopenedAt: AT,
+    };
+    await tx
+      .insert(billReopenings)
+      .values({ ...base, id: "first", reopenedBy: "ana", authorizedBy: "bea" });
+    await tx
+      .update(billReopenings)
+      .set({ closedAt: LATER, closedBy: "clara", closedHow: "unchanged" })
+      .where(eq(billReopenings.id, "first"));
+    await tx
+      .insert(billReopenings)
+      .values({ ...base, id: "second", reopenedBy: "bea", authorizedBy: "bea", reopenedAt: LATER });
+    await tx
+      .update(billReopenings)
+      .set({ closedAt: LATER, closedHow: "day_close" })
+      .where(eq(billReopenings.id, "second"));
+    await tx
+      .insert(billReopenings)
+      .values({ ...base, id: "third", reopenedBy: "clara", reopenedAt: LATER });
+    return bill!.orderNumber;
+  });
+  const files = await build();
+  expect(files.map((file) => file.name)).toEqual(["service-actions.json"]);
+  expect(JSON.parse(files[0]!.content as string)).toEqual({
+    ...empty,
+    billReopenings: [{ order, action: "reopened", at: AT }],
+  });
+  expect((await entries("bea")).billReopenings).toEqual([
+    { order, action: "authorized", at: AT },
+    { order, action: "reopened", at: LATER },
+    { order, action: "authorized", at: LATER },
+  ]);
+  expect((await entries("clara")).billReopenings).toEqual([
+    { order, action: "closed", at: LATER },
+    { order, action: "reopened", at: LATER },
+  ]);
+});
+
+it("lists only the person's walk-out roles and copied answers", async () => {
+  const build = await buildFor("ana");
+  await withTransaction(suite.db, async (tx) => {
+    for (const id of ["ana", "bea"]) await seedPerson(tx, { id, displayName: id });
+    const { saleId } = await seedCashSale(tx);
+    const { id: workingOrderId } = await seedWorkingOrder(tx, { orderNumber: 42 });
+    await tx.insert(unpaidDepartures).values({
+      workingOrderId,
+      saleId,
+      amount: 1000,
+      reason: "private",
+      recordedBy: "ana",
+      authorizedBy: "bea",
+      source: "dashboard",
+      recordedAt: AT,
+    });
+    const copy = await seedWorkingOrder(tx, { orderNumber: 43 });
+    await tx.insert(copiedBillAnswers).values([
+      {
+        workingOrderId: copy.id,
+        billRevision: 1,
+        answer: "paid_on_old_box",
+        personId: "ana",
+        oldInvoiceNumber: "Private-123",
+        answeredAt: LATER,
+      },
+      ...Array.from({ length: 99 }, (_, i) => ({
+        workingOrderId,
+        billRevision: i + 3,
+        answer: "sold_on_old_box" as const,
+        saleId,
+        answeredAt: AT,
+      })),
+      {
+        workingOrderId: copy.id,
+        billRevision: 2,
+        answer: "normal",
+        personId: "ana",
+        answeredAt: AT,
+      },
+      { workingOrderId, billRevision: 2, answer: "sold_on_old_box", saleId, answeredAt: AT },
+    ]);
+  });
+  const files = await build();
+  expect(files.map((file) => file.name)).toEqual(["service-actions.json"]);
+  expect(JSON.parse(files[0]!.content as string)).toEqual({
+    ...empty,
+    walkOuts: [{ order: 42, action: "recorded", at: AT }],
+    copiedBillAnswers: [
+      { order: 43, action: "answered", at: AT },
+      { order: 43, action: "answered", at: LATER },
+    ],
+  });
+  expect(await entries("bea")).toEqual({
+    ...empty,
+    walkOuts: [{ order: 42, action: "authorized", at: AT }],
+  });
+  expect(await (await buildFor("clara"))()).toEqual([]);
+});
+
+it("reports a pay-later close without the saved answer", async () => {
+  const build = await buildFor("ana");
+  await withTransaction(suite.db, async (tx) => {
+    await seedPerson(tx, { id: "ana" });
+    const { saleId, nodeId } = await seedCashSale(tx);
+    const { id: workingOrderId } = await seedWorkingOrder(tx, { orderNumber: 44 });
+    const details = { workingOrderId, saleId, closedAt: LATER, businessDay: "2026-11-21" };
+    await tx.insert(deferredClosures).values({
+      ...details,
+      id: "close",
+      actorId: "ana",
+      source: "dashboard",
+      nodeId,
+      fingerprint: "private",
+      result: {
+        ...details,
+        submissionId: "close",
+        invoiceNumber: "R-1",
+        classification: "deferred_payment",
+        total: "10.00",
+        currency: "EUR",
+        party: { state: "not_applicable", blockers: [] },
+      },
+    });
+  });
+  const files = await build();
+  expect(files.map((file) => file.name)).toEqual(["service-actions.json"]);
+  expect(JSON.parse(files[0]!.content as string)).toEqual({
+    ...empty,
+    payLaterClosures: [{ order: 44, action: "closed", at: LATER }],
+  });
+  expect(await (await buildFor("bea"))()).toEqual([]);
 });
