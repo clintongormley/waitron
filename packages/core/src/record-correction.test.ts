@@ -2272,7 +2272,7 @@ describe("recordCorrection — a full invoice's corrective, asked for with fullI
     });
   });
 
-  it("refuses reason other on a partial credit of a full invoice", async () => {
+  it("refuses reason other on a partial credit of a full invoice that files no restatement", async () => {
     const backend = new FakeFiscalBackend(suite.db);
     const { saleId: originalId } = await sellFull(backend);
 

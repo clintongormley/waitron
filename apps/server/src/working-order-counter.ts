@@ -369,7 +369,6 @@ export async function lockPlacedOrder(
   if (locked === undefined || locked.status !== "placed") {
     throw new AppError("working_order.not_placed", { workingOrderId: id });
   }
-  // A placed bill holds no open reopening: reopening a bill sets it open.
   if (isUnansweredCopy(locked))
     throw new AppError("copied_bill.unanswered", { workingOrderId: id });
   return { partyId: locked.partyId, invoice: await readOrderInvoice(tx, id) };
@@ -679,7 +678,6 @@ export async function listCounterWaiting(deps: WorkingOrderDeps): Promise<Counte
         movableDishes: movable.get(row.id) ?? [],
         ...optional("formerNumbers", former.get(row.id)),
         ...(deferredIds.has(row.id) ? { closedDeferred: true as const } : {}),
-        // A placed or settled bill holds no open reopening: reopening a bill sets it open.
         ...(isUnansweredCopy(row) ? { fromCopy: true as const } : {}),
       });
     }

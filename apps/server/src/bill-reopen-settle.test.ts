@@ -1059,7 +1059,7 @@ describe("a card payment completing on a reopened bill", () => {
 
 describe("money on a reopened bill whose receipt was replaced after it was reopened, whose close is refused", () => {
   /** {@link settledCardBill}, reopened in place, then its receipt refused by AEAT and replaced. */
-  async function reopenedFullInvoice() {
+  async function reopenedThenReplaced() {
     const bill = await settledCardBill();
     ok(await reopenInPlace(venue(), bill.tabId));
     await replaceRefused(venue(), await ownSale(bill.tabId), "corrective");
@@ -1073,7 +1073,7 @@ describe("money on a reopened bill whose receipt was replaced after it was reope
   }
 
   it("keeps the cash taken for a dish added", async () => {
-    const { tabId, partyId } = await reopenedFullInvoice();
+    const { tabId, partyId } = await reopenedThenReplaced();
     await sendDish(partyId, tabId);
     const filed = fiscalRecordCount(venue());
 
@@ -1084,7 +1084,7 @@ describe("money on a reopened bill whose receipt was replaced after it was reope
   });
 
   it("keeps a captured card payment the background pass completes", async () => {
-    const { tabId, partyId } = await reopenedFullInvoice();
+    const { tabId, partyId } = await reopenedThenReplaced();
     await sendDish(partyId, tabId);
     const id = await capturedPendingPayment(venue(), tabId, 650);
     const filed = fiscalRecordCount(venue());
@@ -1096,7 +1096,7 @@ describe("money on a reopened bill whose receipt was replaced after it was reope
   });
 
   it("keeps a card refund the provider completed", async () => {
-    const { tabId, cardId } = await reopenedFullInvoice();
+    const { tabId, cardId } = await reopenedThenReplaced();
     ok(await discountDish(tabId, "Octopus", "9.50"));
     venue().card.scriptNextRefund({
       made: "completed",
