@@ -250,7 +250,12 @@ async function moveBillOnce(
   let parked: Awaited<ReturnType<typeof readEditableOrder>>["parents"] = [];
   const choices = new Map<string, ReturnType<typeof offerModifiers>["options"]>();
   if (placement) {
-    if (path.partyId !== null || destination.kind !== "free" || options.allergy !== undefined)
+    if (
+      path.partyId !== null ||
+      destination.kind === "party" ||
+      destination.zoneId === null ||
+      options.allergy !== undefined
+    )
       throw new AppError("management.request_invalid", { field: "placement" });
     if (await hasInvoice(tx, billId))
       throw new AppError("meal_end.already_issued", { workingOrderId: billId });
