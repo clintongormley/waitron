@@ -29,4 +29,16 @@ export const ROLE_MEMBERSHIP_EMAIL_WORDS = {
         `${actor} te quitó del rol ${role} el ${when}.`,
     },
   },
+  "ca-ES": {
+    added: {
+      subject: (role: string) => `Rol afegit: ${role}`,
+      text: (actor: string, role: string, when: string) =>
+        `${actor} t’ha afegit al rol ${role} el ${when}.`,
+    },
+    removed: {
+      subject: (role: string) => `Rol retirat: ${role}`,
+      text: (actor: string, role: string, when: string) =>
+        `${actor} t’ha retirat el rol ${role} el ${when}.`,
+    },
+  },
 } as const;

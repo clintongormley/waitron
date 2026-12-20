@@ -3,19 +3,22 @@ import type { RegionalMailLocale } from "./output-language.js";
 
 export type { RegionalMailLocale };
 
-export function mailWords<K extends string>(
-  catalogue: Record<"en" | "es" | "ca-ES", Record<K, string>> & {
-    "ca-ES-valencia"?: Partial<Record<K, string>>;
-  },
+export function mailLanguage(locale: string) {
+  if (locale === "ca-ES" || locale === "ca-ES-valencia") return locale;
+  return locale === "es-ES" ? "es" : "en";
+}
+
+type MailCatalogue = Record<"en" | "es" | "ca-ES", object> & { "ca-ES-valencia"?: object };
+
+export function mailWords<T extends MailCatalogue>(
+  catalogue: T,
   language: "en" | "es" | RegionalMailLocale,
-): Record<K, string> {
-  if (language === "en" || language === "es") return catalogue[language];
-  const result = { ...catalogue["ca-ES"] };
-  for (const key of Object.keys(result) as K[]) {
-    result[key] = staffCatalogueText(
-      language,
-      (locale) => catalogue[locale as RegionalMailLocale]?.[key],
-    )!;
-  }
-  return result;
+): T["en"] | T["es"] | T["ca-ES"] | (T["ca-ES"] & T["ca-ES-valencia"]) {
+  if (language === "es" || language === "en") return catalogue[language];
+  const source = staffCatalogueText(language, (locale) =>
+    Object.hasOwn(catalogue, locale) ? locale : undefined,
+  );
+  return source === "ca-ES-valencia"
+    ? { ...catalogue["ca-ES"], ...catalogue[source] }
+    : catalogue["ca-ES"];
 }

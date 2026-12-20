@@ -1,3 +1,4 @@
+import { expected } from "./testing/i18n/account-mail-words.js";
 import {
   CORE_MIGRATIONS,
   enqueueMail,
@@ -20,6 +21,15 @@ const now = new Date("2026-11-13T12:00:00Z");
 const cloudRole = "Night service ".repeat(5) + "Late crew\u{1F37D}";
 const fullRole = cloudRole + "2 and close";
 it.each([
+  {
+    locale: null,
+    venueLocale: "ca-ES",
+    change: "added",
+    builtInKey: null,
+    roleName: fullRole,
+    subject: expected.added(fullRole),
+    text: expected.addedText(fullRole),
+  },
   {
     locale: "en-GB",
     venueLocale: "es-ES",
@@ -101,7 +111,7 @@ it.each([
     expect((await compose.mock.results[0]!.value).staffNotice).toEqual({
       class: "role_membership_changed",
       displayName: "Corner Bistro",
-      locale: locale ?? venueLocale,
+      locale: (locale ?? venueLocale).startsWith("ca-") ? "en-GB" : (locale ?? venueLocale),
       timeZone: "Europe/Madrid",
       expiresAt: "2026-11-14T12:00:00.000Z",
       facts: {

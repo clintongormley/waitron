@@ -1,3 +1,4 @@
+import { expected } from "./testing/i18n/account-mail-words.js";
 import {
   CORE_MIGRATIONS,
   enqueueMail,
@@ -68,6 +69,19 @@ async function deliver(venueLocale = "en-GB") {
   });
   return { send, composed: await compose.mock.results[0]?.value };
 }
+
+it.each(["ca-ES", "ca-ES-valencia"])(
+  "keeps local %s security messages separate from Cloud",
+  async (locale) => {
+    await queue("password_changed", locale);
+    const { composed } = await deliver("es-ES");
+    expect(composed?.subject).toBe(expected.security);
+    expect(composed?.text).toContain(
+      locale === "ca-ES" ? expected.password : expected.passwordValencia,
+    );
+    expect(composed?.staffNotice?.locale).toBe("en-GB");
+  },
+);
 
 it.each(
   changes.flatMap(([change, en]) => [
@@ -154,6 +168,7 @@ it("cancels a notice with no current address", async () => {
 });
 
 it.each([
+  ["ca-ES-valencia", expected.pin, expected.pinText],
   [
     "en-GB",
     "Your Waitron PIN was changed",
@@ -177,7 +192,7 @@ it.each([
     expect(composed?.staffNotice).toEqual({
       class: "security_change",
       displayName: "Corner Bistro",
-      locale,
+      locale: locale === "ca-ES-valencia" ? "en-GB" : locale,
       timeZone: "Europe/Madrid",
       expiresAt: "2026-11-14T12:00:00.000Z",
       facts: {

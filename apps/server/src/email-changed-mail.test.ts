@@ -1,3 +1,4 @@
+import { expected } from "./testing/i18n/account-mail-words.js";
 import { CORE_MIGRATIONS, enqueueMail, outgoingMail, withTransaction } from "@waitron/db";
 import { seedVenue } from "@waitron/db/testing/seed.js";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
@@ -10,6 +11,12 @@ import { runMailPass } from "./mail-sender.js";
 const suite = useVenueDb({ migrations: [CORE_MIGRATIONS] });
 const now = new Date("2026-11-13T12:00:00Z");
 it.each([
+  {
+    locale: "ca-ES-valencia",
+    venueLocale: "es-ES",
+    subject: expected.addressSubject,
+    text: expected.address,
+  },
   {
     locale: "en-GB",
     venueLocale: "es-ES",
@@ -74,7 +81,7 @@ it.each([
     expect((await compose.mock.results[0]!.value).staffNotice).toEqual({
       class: "email_changed",
       displayName: "Corner Bistro",
-      locale: locale ?? venueLocale,
+      locale: (locale ?? venueLocale).startsWith("ca-") ? "en-GB" : (locale ?? venueLocale),
       timeZone: "Europe/Madrid",
       expiresAt: "2026-11-14T12:00:00.000Z",
       facts: { editorName: editor, at: "2026-11-13T12:00:00.000Z" },

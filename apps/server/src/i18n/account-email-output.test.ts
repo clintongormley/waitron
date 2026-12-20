@@ -1,7 +1,35 @@
 import { describe, expect, it } from "vitest";
 import { ACCOUNT_EMAIL_OUTPUTS } from "../../test/account-email-output.js";
 
+import { composeAccountEmail } from "../account-email.js";
+
 import { messageSender } from "../testing/account-mail.js";
+
+it.each([
+  ["ca-ES", "Introdueix aquests sis dígits a la caixa."],
+  ["ca-ES-valencia", "Introduïx estos sis dígits a la caixa."],
+])("includes the temporary password and expiry in both %s invitation formats", (locale, entry) => {
+  const expiry = "2026-09-09T12:00:00.000Z";
+  const mail = composeAccountEmail(
+    {
+      locale,
+      purpose: "invitation",
+      email: "ann@example.test",
+      displayName: "Ann",
+      actionUrl: "https://dashboard.example.test",
+      code: "012345",
+      codeExpiresAt: expiry,
+      expiresAt: expiry,
+    },
+    { timeZone: "Europe/Madrid" },
+  );
+  expect(mail.subject).toBe("Configura el teu compte de Waitron");
+  for (const body of [mail.html, mail.text]) {
+    expect(body).toContain(entry);
+    expect(body).toContain("Contrasenya temporal: 012345");
+    expect(body).toContain("Caduca: 9 de set. 2026 14:00 CEST");
+  }
+});
 
 describe("account email output", () => {
   it.each(ACCOUNT_EMAIL_OUTPUTS)(

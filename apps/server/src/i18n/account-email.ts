@@ -44,4 +44,41 @@ export const ACCOUNT_EMAIL_WORDS = {
     ignore: "Si no esperabas este correo, puedes ignorarlo.",
     privacy: "Aviso de privacidad",
   },
+  "ca-ES": {
+    invitationSubject: "Configura el teu compte de Waitron",
+    resetSubject: "Restableix la teva contrasenya de Waitron",
+    pinRecoverySubject: "Restableix el teu PIN de Waitron",
+    pinRecoveryCode: (code: string) => `Codi de recuperació del PIN: ${code}`,
+    pinRecoveryEntry: "Fes servir aquests sis dígits a «Has oblidat el PIN?» a la caixa.",
+    tillInvitationEntry: "Introdueix aquests sis dígits a la caixa.",
+    temporaryPassword: (code: string) => `Contrasenya temporal: ${code}`,
+    codeExpiry: (expiry: string) => `Caduca: ${expiry}`,
+    emailChangeSubject: "Confirma el teu nou correu de Waitron",
+    hello: (name: string) => `Hola, ${name},`,
+    yourRoles: (roles: string) => `Els teus rols: ${roles}.`,
+    useLink: "Fes servir aquest enllaç per",
+    temporaryPasswordEntry: (dashboard: string) =>
+      `Introdueix-la al camp Contrasenya a ${dashboard}.`,
+    emailChangeAction: "confirmar la teva nova adreça de correu",
+    emailChangeLink: "Obre el teu perfil de Waitron",
+    expires: (expiry: string) => `Aquest enllaç d’un sol ús caduca el ${expiry}.`,
+    emailChangeCode: (code: string, expiry: string) =>
+      `Introdueix ${code} al teu perfil de Waitron. El codi caduca el ${expiry}.`,
+    ignore: "Si no esperaves aquest correu, el pots ignorar.",
+    privacy: "Avís de privacitat",
+  },
+  "ca-ES-valencia": {
+    resetSubject: "Restablix la teua contrasenya de Waitron",
+    pinRecoverySubject: "Restablix el teu PIN de Waitron",
+    pinRecoveryEntry: "Fes servir estos sis dígits a «Has oblidat el PIN?» a la caixa.",
+    tillInvitationEntry: "Introduïx estos sis dígits a la caixa.",
+    useLink: "Fes servir este enllaç per",
+    temporaryPasswordEntry: (dashboard: string) =>
+      `Introduïx-la al camp Contrasenya a ${dashboard}.`,
+    emailChangeAction: "confirmar la teua nova adreça de correu",
+    expires: (expiry: string) => `Este enllaç d’un sol ús caduca el ${expiry}.`,
+    emailChangeCode: (code: string, expiry: string) =>
+      `Introduïx ${code} al teu perfil de Waitron. El codi caduca el ${expiry}.`,
+    ignore: "Si no esperaves este correu, el pots ignorar.",
+  },
 } as const;

@@ -2,6 +2,20 @@ import { describe, expect, it } from "vitest";
 import { ACCOUNT_EMAIL_WORDS } from "./account-email.js";
 import { ATTENDANCE_EMAIL_WORDS } from "./attendance-email.js";
 
+import { mailWords } from "./mail-words.js";
+
+it.each([
+  ["ca-ES", "Introdueix", "aquest"],
+  ["ca-ES-valencia", "Introduïx", "este"],
+] as const)("gives the profile code and link expiry in %s", (locale, enter, link) => {
+  const words = mailWords(ACCOUNT_EMAIL_WORDS, locale);
+  expect(words.emailChangeCode("012345", "13:00")).toBe(
+    `${enter} 012345 al teu perfil de Waitron. El codi caduca el 13:00.`,
+  );
+  expect(words.useLink).toBe(`Fes servir ${link} enllaç per`);
+  expect(words.expires("Friday")).toContain("Friday");
+});
+
 describe("account email wording", () => {
   it.each([
     [
