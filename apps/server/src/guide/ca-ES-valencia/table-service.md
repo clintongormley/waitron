@@ -1757,6 +1757,12 @@ Marca **Mostra** en cada zona que vulgues, tria la que **S’obri primer** i toc
 elecció té prioritat sobre la zona inicial del perfil. Si no hi ha cap de les dues, s’obri en
 **Taules** si hi ha zones de taules, o en el primer **Taulell** si només hi ha zones de taulell.
 
+Si prens una comanda de taulell rere l’altra, obri **Més** → **Este dispositiu** i tria **Carta** en
+**Comença a**. Si hi ha diversos taulells, tria **Taulell per a comandes amb nom** i el que fas
+servir. Si només n’hi ha un, la caixa l’usa automàticament. Tens una carta nova quan inicies la
+sessió i després d’enviar o d’acabar de cobrar una comanda de taulell. Tria **Taules** si vols vore
+la llista del taulell després de cada comanda.
+
 Tria un taulell pel nom en el selector de zones de **Taules**. També pots guardar un taulell com la
 zona que **S’obri primer**. En **A punt per lliurar**, toca **Lliurada** quan un client recull una
 comanda cobrada. Per a cobrar i lliurar una comanda pendent de cobrar en un sol pas, toca **Cobra** i
