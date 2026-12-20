@@ -14,6 +14,7 @@ export const GLYPH_HEIGHT = 30;
  * One entry per character: its code point, then its 30 rows top to bottom, three hex digits
  * a row, the most significant of the row's 12 bits being the leftmost dot.
  */
+// prettier-ignore
 export const GLYPHS: readonly (readonly [number, string])[] = [
   [0x0020, "000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000"],
   [0x0021, "0000000000000000000600600600600600600600600600600600000000000600f00f00f0000000000000000000"],

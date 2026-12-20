@@ -170,6 +170,7 @@ export const GLYPH_HEIGHT = ${CELL_HEIGHT};
  * One entry per character: its code point, then its ${CELL_HEIGHT} rows top to bottom, three hex digits
  * a row, the most significant of the row's ${CELL_WIDTH} bits being the leftmost dot.
  */
+// prettier-ignore
 export const GLYPHS: readonly (readonly [number, string])[] = [
 ${entries.join("\n")}
 ];
