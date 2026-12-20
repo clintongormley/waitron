@@ -122,6 +122,7 @@ function otherMenu(zone: string, price: string, versionId = "v2") {
   Object.assign(offers.offers[0]!, {
     id: "other-coffee",
     menuId: "other",
+    menuName: "Other",
     unitPrice: price,
     grossPrice: price,
   });
@@ -1505,7 +1506,9 @@ describe("picking a Counter zone while the basket has lines or an order is in fl
         else if (!start) {
           moveBill.mockResolvedValueOnce({ billId: id, partyId: null });
           moved.lines = [{ menuItemId: "other-coffee", quantity: "1.000" }];
-          api.listZoneOffers.mockResolvedValue(otherMenu("shop", "3.00"));
+          const shop = otherMenu("shop", "3.00");
+          shop.service.periodOccurrenceKey = "shop-lunch";
+          api.listZoneOffers.mockResolvedValue(shop);
         }
         await page.getByRole("textbox", { name: /Name for collection/ }).fill("Sam");
         await expect.element(button("Send 1")).toBeDisabled();
@@ -1529,6 +1532,11 @@ describe("picking a Counter zone while the basket has lines or an order is in fl
           const rect = (q: string) => screen.shadowRoot!.querySelector(q)!.getBoundingClientRect();
           expect(rect("#counter-title").bottom).toBeLessThanOrEqual(rect("wt-banner").top);
           expect(counter(el)?.selectedServiceZoneId).toBe("shop");
+          expect(screen.selectedMenuId).toBe("other");
+          const menu = screen.shadowRoot!.querySelector("till-menu-browser")!;
+          await expect
+            .element(page.elementLocator(menu).getByText("Coffee", { exact: true }))
+            .toBeVisible();
           expect(screen.store.unplaced).toBe(false);
         } else {
           expect(page.getByText("Coffee is not on this counter’s menu.").query()).toBeTruthy();

@@ -7158,7 +7158,7 @@ export class TillApp extends LitElement {
               if (left()) return false;
               this.counterServiceZoneId = zoneId;
               this.api.setServiceZone(zoneId);
-              this.#menuOffers.loadCounterOffers(offers);
+              this.#menuOffers.loadCounterOffers(offers, true, zoneId);
               const { serviceMode } = offers.context;
               this.orderFlow = serviceMode === "table_tab" ? "ticket_then_pay" : serviceMode;
               return (await this.#loading.loadHeldOrder(id, left)) === true;
