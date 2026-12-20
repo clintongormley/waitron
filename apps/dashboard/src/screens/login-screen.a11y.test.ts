@@ -157,7 +157,11 @@ describe.each(["light", "dark"] as const)("login-screen a11y (%s theme)", (theme
       theme,
     );
     await flush(el);
-    expect(el.shadowRoot!.querySelector(".notice, .form-message[role=alert]")).not.toBeNull();
+    const selector =
+      code === "management_session.expired" || code === "person.suspended"
+        ? ".form-message[role=alert]"
+        : ".notice[role=status]";
+    expect(el.shadowRoot!.querySelector(selector)).not.toBeNull();
     await expectNoA11yViolations(host);
   });
 
