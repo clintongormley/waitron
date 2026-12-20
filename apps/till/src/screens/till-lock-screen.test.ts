@@ -264,7 +264,7 @@ describe("till-lock-screen", () => {
             await userEvent.keyboard("2468");
             await page.getByRole("button", { name: t(action), exact: true }).click();
           }
-          expect(query(el, '.pin-line [role="status"]')?.textContent).toBe(t("visit.pin_changed"));
+          expect(query(el, '.pin-line [role="status"]')?.textContent).toBe(t("login.enter_pin"));
           await type(el, "2468");
         } else {
           click(el, ".cancel");
@@ -446,7 +446,7 @@ describe("till-lock-screen", () => {
       await save.click();
     }
     await expect.element(page.getByRole("button", { name: t("action.login") })).toBeVisible();
-    await expect.element(page.getByText(t("visit.pin_changed"))).toBeVisible();
+    await expect.element(page.getByText(t("login.enter_pin"))).toBeVisible();
     expect(el.shadowRoot!.querySelector("till-account-visit")).toBeNull();
     expect(requests).toEqual([
       ["request", { personId: person.personId }],
@@ -560,7 +560,7 @@ describe("till-lock-screen", () => {
     expect(query(el, '[data-person="p1"]')).not.toBeNull();
   });
 
-  it("reloads a limited visit, then confirms its PIN change in the till language", async () => {
+  it("reloads a limited visit, then returns to the list after a PIN change", async () => {
     const locale = currentLocale();
     setLocale("en-GB");
     reloadVisitor();
@@ -649,9 +649,8 @@ describe("till-lock-screen", () => {
       await userEvent.keyboard(digits!);
       await page.getByRole("button", { name: action, exact: true }).click({ timeout: 2000 });
     }
-    await expect
-      .element(page.getByText("PIN changed", { exact: true }), { timeout: 2000 })
-      .toBeVisible();
+    await expect.element(page.getByRole("button", { name: "Someone else…" })).toBeVisible();
+    expect(page.getByText("PIN changed", { exact: true }).query()).toBeNull();
     await page.getByRole("button", { name: "Someone else…" }).click({ timeout: 2000 });
     await page.getByRole("button", { name: "Back", exact: true }).click({ timeout: 2000 });
     await expect

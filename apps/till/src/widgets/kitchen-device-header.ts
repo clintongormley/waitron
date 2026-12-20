@@ -42,7 +42,7 @@ export interface KitchenHeaderControls {
   pickSize?(size: BoardSize): void;
   loadLocales: () => Promise<{ code: string; label: string }[]>;
   canChooseDevice: boolean;
-  account?: { api: TillApi; clockingAvailable: boolean; sayDone(words: string): void };
+  account?: { api: TillApi; clockingAvailable: boolean };
   stations?: { summary: string; open(opener: HTMLElement): void };
 }
 
@@ -422,9 +422,8 @@ export class TillKitchenDeviceHeader extends LitElement {
               ><till-lock-screen
                 .api=${this.board.controls.account.api}
                 .clockingAvailable=${this.board.controls.account.clockingAvailable}
-                .closeKitchenVisit=${(pinConfirmation?: string) => {
+                .closeKitchenVisit=${() => {
                   this.visiting = false;
-                  if (pinConfirmation) this.board.controls.account?.sayDone(pinConfirmation);
                 }}
               ></till-lock-screen
             ></wt-dialog>`

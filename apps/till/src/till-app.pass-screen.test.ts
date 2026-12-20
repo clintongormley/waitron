@@ -695,9 +695,7 @@ describe("A773 pass screen: app", () => {
       } else await done.click();
       await vi.waitFor(() => expect(lock.isConnected).toBe(false));
       if (changePin)
-        await expect
-          .element(page.getByText("PIN changed", { exact: true }), { timeout: 1200 })
-          .toBeVisible();
+        expect(el.shadowRoot!.querySelector("wt-toast[data-submitted-toast][open]")).toBeNull();
       expect(heading()).toBe(original);
     },
   );

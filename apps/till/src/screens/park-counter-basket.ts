@@ -121,7 +121,6 @@ function parkAtLock(options: CounterPlacementOptions) {
 export interface SignOutOptions {
   parkBasket?: boolean;
   endServerSession?: boolean;
-  pinChanged?: boolean;
   pinHandover?: "manager_pin.saved" | "";
   signOutDashboard?: boolean;
 }
