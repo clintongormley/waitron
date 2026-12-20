@@ -173,7 +173,9 @@ export const clockWaitCa: Record<keyof typeof clockWaitStrings.en, string> = {
 };
 
 export const clockWaitGl: typeof clockWaitCa = {
-  ...clockRowStrings["gl-ES"],
+  serverTime: "Hora do servidor",
+  thisDevice: "Este dispositivo",
+  unavailable: "Non dispoñible",
   whyWait: "Agardando a que se confirme a hora para non repetir ningunha serie de facturas.",
   nothingToDo: "Deixa esta páxina aberta.",
   continuesIn: "Continúa dentro de",
@@ -233,11 +235,7 @@ export const clockRowStrings = {
   es: clockWaitStrings.es,
   "ca-ES": clockWaitCa,
   "ca-ES-valencia": { ...clockWaitCa, ...clockWaitValencia },
-  "gl-ES": {
-    serverTime: "Hora do servidor",
-    thisDevice: "Este dispositivo",
-    unavailable: "Non dispoñible",
-  },
+  "gl-ES": clockWaitGl,
 } satisfies Record<string, ClockRowWords>;
 
 /** "02:30": the taken-minute wait's figure, `formatRemaining` with two-digit minutes. */
