@@ -1425,9 +1425,10 @@ describe("picking a Counter zone while the basket has lines or an order is in fl
     return store;
   }
 
-  it.each(["room", "garden", null])(
+  it.each(["room", "garden", null, "lost"] as const)(
     "starts Menu in a room with multiple counters (start %s)",
-    async (start) => {
+    async (scenario) => {
+      const start = scenario === "lost" ? null : scenario;
       await pageAt(1180, 820);
       onTestFinished(resetPage);
       const parkOrder = vi.fn().mockResolvedValue({ orderNumber: 51 });
@@ -1473,13 +1474,15 @@ describe("picking a Counter zone while the basket has lines or an order is in fl
           getTabLines: async () => ({ lines: [], revision: 1 }),
           moveBill,
         });
-        if (!start) {
+        if (scenario === "lost") moveBill.mockRejectedValueOnce(new TypeError("Failed to fetch"));
+        else if (!start) {
           moveBill.mockResolvedValueOnce({ billId: id, partyId: null });
           const offers = zoneOffers("shop");
           Object.assign(offers.offers[0]!, { unitPrice: "3.00", grossPrice: "3.00" });
           api.listZoneOffers.mockResolvedValue(offers);
         }
         await page.getByRole("textbox", { name: /Name for collection/ }).fill("Sam");
+        await expect.element(button("Send 1")).toBeDisabled();
         await button("Shop").click();
         await button("Send 1").click({ timeout: 1500 });
         await vi.waitFor(() => expect(moveBill).toHaveBeenCalledOnce());
@@ -1493,7 +1496,7 @@ describe("picking a Counter zone while the basket has lines or an order is in fl
           const warning = page.getByText("Placed at Shop. Check before sending.");
           await expect.element(warning).toBeVisible();
           const rect = (q: string) => screen.shadowRoot!.querySelector(q)!.getBoundingClientRect();
-          expect(rect("wt-banner").bottom).toBeLessThanOrEqual(rect(".basket-cell").top);
+          expect(rect("#counter-title").bottom).toBeLessThanOrEqual(rect("wt-banner").top);
           expect(counter(el)?.selectedServiceZoneId).toBe("shop");
           expect(screen.store.unplaced).toBe(false);
         } else {
@@ -1601,6 +1604,7 @@ describe("picking a Counter zone while the basket has lines or an order is in fl
   it.each([
     { smallScreen: true, ids: ["room", "garden"] },
     { smallScreen: false, ids: ["room", "garden"] },
+    { smallScreen: false, ids: ["room", "shop"] },
     { smallScreen: false, ids: ["room", "shop", "bar"] },
   ])(
     "reopens only unplaced room parks (small screen $smallScreen, zones $ids)",
@@ -1647,7 +1651,10 @@ describe("picking a Counter zone while the basket has lines or an order is in fl
       emit(counter(el)!, "place-order", {});
       await page.getByText("A name", { exact: true }).click({ timeout: 2000 });
       await page.getByRole("textbox", { name: /Name for collection/ }).fill("Sam");
-      await page.getByRole("button", { name: "Shop", exact: true }).click();
+      const shop = page.getByRole("button", { name: "Shop", exact: true });
+      if (ids.includes("bar")) await shop.click();
+      else expect(shop.query()).toBeNull();
+
       await page.getByRole("button", { name: "Send 1" }).click({ timeout: 2000 });
       await vi.waitFor(() => expect(moveBill).toHaveBeenCalledOnce());
       const saved = expect.objectContaining({ label: "Sam", revision: 0 });

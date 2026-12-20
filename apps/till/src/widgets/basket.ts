@@ -625,7 +625,7 @@ export class TillBasket extends LitElement {
     const { ordered, sentRows } = counterBasketRows(rows, this.counterRound);
     const removal = this.draftRemoval;
     return html`
-      ${beforeLines} ${this.#pausedNote()}
+      ${beforeLines} <slot name="counter-warning"></slot> ${this.#pausedNote()}
       <div class="order-lines" ?data-course-prices=${this.coursePrices !== undefined}>
         ${sentRows.length === 0 || this.counterRound ? nothing : html`<h3 class="counter-sent-heading" data-counter-sent>${t("table.sent_title")}</h3>`}
         ${ordered.map(({ line, index, listed, sent, counterSent }, position) => {

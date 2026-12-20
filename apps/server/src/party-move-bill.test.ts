@@ -1,3 +1,4 @@
+import { seedPendingCardPayment } from "./testing/bill-payment-fixture.js";
 import { createAdjustmentReason } from "@waitron/adjustments";
 import { REASONS } from "./testing/adjustment-venue.js";
 import { discountsHeldOn, holdDiscount } from "./testing/bill-discounts.js";
@@ -1021,49 +1022,62 @@ describe("move a counter order into a party", () => {
     expect(await zoneOf(v, orderId)).toBe(v.tables.zoneId);
   });
 
-  it("refuses a changed quantity then reprices the room order at a counter", async () => {
-    const id = randomUUID();
-    const menuItemId = v.item("Tarta");
-    await parkOrder({ db: v.db }, v.cfg, {
-      id,
-      unplaced: true,
-      operatorId: OPERATOR,
-      zoneId: v.tables.zoneId,
-      lines: [{ menuItemId, quantity: "1" }],
-    });
-    await inTx(v, (tx) =>
-      tx
-        .update(workingOrderLines)
-        .set({ unitPriceGross: 1200 })
-        .where(eq(workingOrderLines.workingOrderId, id)),
-    );
-    const before = await snapshot([], [id], []);
-    const placement = {
-      revision: (await billRow(v, id)).revision,
-      guestCount: null,
-      lines: [{ menuItemId, quantity: "2" }],
-    };
-    await expect(
-      move(
+  it.each([false, true])(
+    "checks changed quantity and counter placement (pending %s)",
+    async (pending) => {
+      const id = randomUUID();
+      const menuItemId = v.item("Tarta");
+      await parkOrder({ db: v.db }, v.cfg, {
         id,
-        { counter: { zoneId: v.counter.zoneId } },
-        { partyId: null, otherPartyId: null, placement },
-      ),
-    ).rejects.toMatchObject({
-      code: "management.request_invalid",
-      params: { field: "placement.lines" },
-    });
-    expect(await snapshot([], [id], [])).toEqual(before);
-    placement.lines[0].quantity = "1";
-    await move(
-      id,
-      { counter: { zoneId: v.counter.zoneId } },
-      { partyId: null, otherPartyId: null, placement },
-    );
-    expect(await zoneOf(v, id)).toBe(v.counter.zoneId);
-    expect((await linesOf(v, id)).map((line) => line.unitPriceGross)).toEqual([1500]);
-    expect((await billRow(v, id)).revision).toBe(placement.revision + 1);
-  });
+        unplaced: true,
+        operatorId: OPERATOR,
+        zoneId: v.tables.zoneId,
+        lines: [{ menuItemId, quantity: "1" }],
+      });
+      await inTx(v, (tx) =>
+        tx
+          .update(workingOrderLines)
+          .set({ unitPriceGross: 1200 })
+          .where(eq(workingOrderLines.workingOrderId, id)),
+      );
+      const before = await snapshot([], [id], []);
+      const placement = {
+        revision: (await billRow(v, id)).revision,
+        guestCount: null,
+        lines: [{ menuItemId, quantity: "2" }],
+      };
+      await expect(
+        move(
+          id,
+          { counter: { zoneId: v.counter.zoneId } },
+          { partyId: null, otherPartyId: null, placement },
+        ),
+      ).rejects.toMatchObject({
+        code: "management.request_invalid",
+        params: { field: "placement.lines" },
+      });
+      expect(await snapshot([], [id], [])).toEqual(before);
+      placement.lines[0].quantity = "1";
+      const place = (zoneId: string) =>
+        move(id, { counter: { zoneId } }, { partyId: null, otherPartyId: null, placement });
+      if (pending) {
+        await inTx(v, (tx) => seedPendingCardPayment(tx, id));
+        const withPayment = await snapshot([], [id], []);
+        await expect(place(v.counter.zoneId)).rejects.toMatchObject({
+          code: "order.payment_in_flight",
+        });
+        expect(await snapshot([], [id], [])).toEqual(withPayment);
+        return;
+      }
+      await expect(place(v.tables.zoneId)).rejects.toMatchObject({
+        code: "management.request_invalid",
+      });
+      await place(v.counter.zoneId);
+      expect(await zoneOf(v, id)).toBe(v.counter.zoneId);
+      expect((await linesOf(v, id)).map((line) => line.unitPriceGross)).toEqual([1500]);
+      expect((await billRow(v, id)).revision).toBe(placement.revision + 1);
+    },
+  );
 
   it("keeps a room order parked when the chosen counter lacks its offer", async () => {
     const id = randomUUID();

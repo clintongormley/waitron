@@ -13,7 +13,7 @@ import { counterSetMenuPrices } from "./counter-set-menu-prices.js";
 import { LitElement, type TemplateResult, type PropertyValues, html, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import { menuGrid } from "@waitron/ui";
-import { currentLocale, t } from "../i18n/t.js";
+import { currentLocale, fill, t } from "../i18n/t.js";
 import type { StringKey } from "../i18n/strings.js";
 import { StoreChangeController } from "../state/store-controller.js";
 import { LocaleChangeController } from "../state/locale-controller.js";
@@ -803,14 +803,7 @@ export class TillCounterScreen extends LitElement {
         menuOpen: menuUp,
         counter: { headScrolls, round },
         label: this.zoneName || nothing,
-        top: review
-          ? html`<div class="screen-head">
-              <wt-banner
-                tone="warning"
-                .message=${t("floor.destination_check").replace("{place}", review.place)}
-              ></wt-banner>
-            </div>`
-          : nothing,
+        top: nothing,
         menu: () => menu,
         rows: html`
           <till-basket
@@ -865,6 +858,17 @@ export class TillCounterScreen extends LitElement {
             <div slot="counter-title" class="counter-heading" id="counter-title" tabindex="-1">
               <span class="order-title">${title}</span>
             </div>
+            ${
+              review
+                ? html`
+                    <wt-banner
+                      slot="counter-warning"
+                      tone="warning"
+                      .message=${fill(t("floor.destination_check"), { place: review.place })}
+                    ></wt-banner>
+                  `
+                : nothing
+            }
             ${this.store.lines.map(
               (line, index) =>
                 html`${portionControls[index]}

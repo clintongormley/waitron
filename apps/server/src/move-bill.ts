@@ -29,7 +29,11 @@ import { keepDraftPlaces } from "./draft-split-target.js";
 import { refuseTakenOff } from "./floor-today-table.js";
 import { hasInvoice } from "./sent-order-open.js";
 import { priceTabRound, insertTabRound } from "./working-order-open.js";
-import { readEditableOrder, requireEditableOrder } from "./working-order-edit-state.js";
+import {
+  readEditableOrder,
+  refusePaymentInFlight,
+  requireEditableOrder,
+} from "./working-order-edit-state.js";
 import { readContentLanguages } from "@waitron/menu";
 import { offerModifiers } from "./working-order-pricing.js";
 import { requireDishSelection } from "./line-recall.js";
@@ -401,6 +405,10 @@ async function moveBillOnce(
     if (next !== parked.length || assignments.length !== ticks.length) throw mismatch();
   };
   if (destination.kind === "counter" && placement && destination.zoneId !== null) {
+    await refusePaymentInFlight(tx, [billId]);
+    const context = await VENUE_SERVICE.resolveZoneContext(tx, destination.zoneId);
+    if (context.serviceMode === "table_tab")
+      throw new AppError("management.request_invalid", { field: "counter.zoneId" });
     const owner = { orderId: billId };
     const { ticks } = await VENUE_SERVICE.readPartyAllergy(tx, owner);
     checkPlacement(placement.lines, ticks);

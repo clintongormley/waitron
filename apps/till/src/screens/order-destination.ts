@@ -185,6 +185,7 @@ export class OrderDestination extends LitElement {
     const session = o.operatorSession();
     const current = () =>
       !o.hasLeftCounterOrder(id, session) && loadGeneration === store.loadGeneration;
+    let recovered = false;
     const unlock = store.lockEdits();
     this.refusal = "";
     o.setPlacing(true);
@@ -227,16 +228,23 @@ export class OrderDestination extends LitElement {
         );
         if (!moved) return;
       } catch (error) {
-        if (!tableId || !current() || !isNetworkFailure(error)) throw error;
-        const placed = await api.getFindBill(id);
-        if (
-          !placed.partyId ||
-          placed.workingOrderId !== id ||
-          !(await api.getTablesState()).some(
-            (table) => table.id === tableId && table.party?.id === placed.partyId,
+        if (!current() || !isNetworkFailure(error)) throw error;
+        if ("counter" in target) {
+          const order = await api.retrieveWorkingOrder(id).catch(() => undefined);
+          if (order?.id !== id || order.unplaced || order.zoneId !== target.counter.zoneId)
+            throw error;
+          recovered = true;
+        } else {
+          const placed = await api.getFindBill(id);
+          if (
+            !placed.partyId ||
+            placed.workingOrderId !== id ||
+            !(await api.getTablesState()).some(
+              (table) => table.id === tableId && table.party?.id === placed.partyId,
+            )
           )
-        )
-          throw error;
+            throw error;
+        }
       }
     } catch (error) {
       if (!current()) return;
@@ -259,7 +267,7 @@ export class OrderDestination extends LitElement {
     }
     if (!current()) return;
     this.floor = undefined;
-    return id;
+    return { id, recovered };
   }
 
   async #seat(guestCount: number | null) {
@@ -271,7 +279,7 @@ export class OrderDestination extends LitElement {
     const zone = destination?.name ?? place;
     const placed = this.#placed(this.table);
     const immediate = this.immediate;
-    const id = await this.#move({ tableId }, placed, guestCount);
+    const id = (await this.#move({ tableId }, placed, guestCount))?.id;
     if (!id) return;
     o.clearBasket();
     const screen = await this.seated(tableId, id);
@@ -356,11 +364,12 @@ export class OrderDestination extends LitElement {
     if (counter) return void this.placement.place();
     const o = this.options;
     const n = newOrderItems(o.store.lines);
+    const counters = this.counters;
     const check: SendCheck = {
       heading: n === 1 ? t("counter_check.one") : fill(t("counter_check.many"), { n: String(n) }),
       action: fill(t("table.foot_send"), { n: String(n) }),
       askName: true,
-      counters: this.counters,
+      ...(counters.length === 1 ? { counterId: counters[0]!.id } : { counters }),
       insets: o.insets(),
       back: () => void this.open(),
     };
@@ -375,10 +384,10 @@ export class OrderDestination extends LitElement {
         this.floor = floor;
         const zoneId = check.counterId;
         const placed = [...o.store.lines];
-        const id = await this.#move({ counter: { zoneId } }, placed, null, check.label);
-        if (!id || !(await this.collected(zoneId, id))) return;
-        const zone = check.counters!.find((c) => c.id === zoneId)!.name;
-        if (this.#unchanged(placed, o.store.lines)) {
+        const moved = await this.#move({ counter: { zoneId } }, placed, null, check.label);
+        if (!moved || !(await this.collected(zoneId, moved.id))) return;
+        const zone = counters.find((c) => c.id === zoneId)!.name;
+        if (!moved.recovered && this.#unchanged(placed, o.store.lines)) {
           await this.placement.place();
           return;
         }
@@ -446,8 +455,12 @@ export class OrderDestination extends LitElement {
                 ${this.seating ? partyActionRow("table", "floor.destination_table", countText(free, "floor.home_free_count", "floor.home_free_one"), () => (this.query = "")) : nothing}
                 ${
                   this.counters.length
-                    ? partyActionRow("name", "floor.destination_name", counter?.name ?? null, () =>
-                        this.#collection(counter?.id),
+                    ? partyActionRow(
+                        "name",
+                        "floor.destination_name",
+                        counter?.name ??
+                          (this.counters.length === 1 ? this.counters[0]!.name : null),
+                        () => this.#collection(counter?.id),
                       )
                     : nothing
                 }`
