@@ -88,6 +88,10 @@ export class TillLateSendDialog extends LitElement {
             1fr
           );
       }
+      wt-choice-tile[data-late-agreed]::part(button) {
+        padding-inline: calc(var(--wt-space-2) - var(--wt-choice-border-width));
+      }
+      wt-choice-tile[data-late-agreed]::part(button),
       [data-allergy-add]::part(button) {
         gap: var(--wt-space-1);
       }

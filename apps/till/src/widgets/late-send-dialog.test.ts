@@ -538,6 +538,10 @@ describe("Counter check", () => {
     const column = tiles[1]!.getBoundingClientRect().left;
     expect(tiles[3]!.getBoundingClientRect().left).toBe(column);
     expect(tiles[5]!.getBoundingClientRect().left).toBe(column);
+    await document.fonts.ready;
+    const label = document.createRange();
+    label.selectNodeContents(tiles[5]!.shadowRoot!.querySelector('[part="label"]')!);
+    expect(label.getClientRects()).toHaveLength(1);
   });
 
   it("asks the dining question and warns about closed dishes on one line", async () => {
