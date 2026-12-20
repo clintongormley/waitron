@@ -290,6 +290,32 @@ describe("a dish moved off a reopened bill", () => {
     await expectNoDishOnTwoLiveReceipts(billId, other);
   });
 
+  it(
+    "closes two reopened bills that each took a dish of the other, each once",
+    async () => {
+      const { partyId, billId } = await taken("Rice pot", "House wine", "Toast");
+      const other = await moveToNewBill(partyId, billId, "Toast");
+      const receiptId = await print(billId);
+      const otherReceipt = await print(other);
+      await reopen(billId);
+      await reopen(other);
+      await moveTo(partyId, billId, other, "House wine");
+      await moveTo(partyId, other, billId, "Toast");
+      const before = await lastSaleRowid();
+
+      await close(other);
+
+      const filed = await salesSince(before);
+      expect(filed.map((sale) => sale.correctsSaleId)).toEqual([receiptId, otherReceipt]);
+      expect(await reopeningOf(billId)).toEqual({ closedHow: "split", corrective: filed[0]!.id });
+      expect(await reopeningOf(other)).toEqual({ closedHow: "printed", corrective: filed[1]!.id });
+      await expectNoDishOnTwoLiveReceipts(billId, other);
+    },
+    // Bounds a slow loop. Two closes calling each other never yield, so no timer fires: the
+    // venue's frozen-holder watchdog ends that run instead, as a failure.
+    15_000,
+  );
+
   it("keeps a captured card payment and leaves the other bill unissued when the correction is refused", async () => {
     const { partyId, billId, receiptId } = await reopenedRiceAndWine();
     const other = await moveToNewBill(partyId, billId, "House wine");
