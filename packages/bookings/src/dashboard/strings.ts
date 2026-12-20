@@ -388,7 +388,7 @@ const ca = {
     "El país emissor no admet aquest tipus de document. Espanya admet el passaport.",
   "invoice.document_country_required": "Falta el país emissor del document.",
   "invoice.country_required": "Falta el país de l’adreça.",
-  "invoice.name_required": "Falta la raó social o el nom complet del client.",
+  "invoice.name_required": "Falta el nom o la raó social complets del client.",
   "invoice.street_address_required": "Falten el carrer i el número del client.",
   "invoice.postal_code_invalid": "El codi postal espanyol ha de tenir cinc xifres.",
   "invoice.locality_required": "Falta el municipi del client.",
@@ -413,6 +413,7 @@ const valencia = {
   "payment.received_on_future": "La data és posterior a hui.",
   "payment.over_limit": "Este pagament supera el límit de {limit} per a un tiquet.",
   "payment.already_recorded": "Este pagament ja consta amb altres dades.",
+  "invoice.address_lookup.unavailable": "No s’ha pogut omplir l’adreça.",
   "invoice.identifier_required":
     "La factura completa requerix un NIF espanyol o el tipus, el país emissor i el número del document.",
   "invoice.document_number_invalid":

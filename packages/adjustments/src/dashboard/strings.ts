@@ -263,7 +263,6 @@ const es: Record<keyof typeof en, string> = {
   "adjustments.delete_ends": "Trabajo que finaliza",
   "adjustments.delete_removes": "Configuración que se elimina",
   "adjustments.delete_kept": "Las cancelaciones y descuentos ya hechos conservan su nombre.",
-  "adjustments.delete_removes": "Configuració que es trau",
   "adjustments.delete_irreversible": "Esta acción no se puede deshacer.",
   "adjustments.delete_retry": "Reintentar",
   "adjustments.delete_loading": "Comprobando qué cambia…",
