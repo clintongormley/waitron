@@ -53,7 +53,7 @@ perquè, cada cop que algú sense permís per autoritzar descomptes faci servir 
 Els motius de descompte nous comencen en **Sempre**.
 Per permetre descomptes sense autorització fins a un límit, tria **Només si se superen aquests límits** i fixa un
 percentatge màxim per article, un import màxim per compte o tots dos.
-En un local nou, **Queixa**, **Convida la casa** i **Descompte general** comencen en **Sempre**.
+En un local nou, **Queixa**, **Invitació** i **Descompte general** comencen en **Sempre**.
 **Àpat del personal** comença amb un límit del 50 % per article.
 
 ## Reparteix un compte del Taulell {#counter-part-payments}
@@ -286,7 +286,7 @@ a **Departaments i zones**, al tauler.
 
 ## Configura les dades de l’empresa per a les factures {#business-details}
 
-Obre **Configuració del local → Empresa**. Per actualitzar el nom fiscal, tria **Canvia** al costat de **Nom o raó social**
+Obre **Ajustos del local → Empresa**. Per actualitzar el nom fiscal, tria **Canvia** al costat de **Nom o raó social**
 després de registrar el nom nou a Hisenda.
 
 Totes les factures completes porten l’adreça fiscal de l’empresa. Si és incorrecta o incompleta,
@@ -305,7 +305,7 @@ ningú del teu equip, comprova el compte de seguida.
 
 ## Corregeix l’adreça del local {#venue-address}
 
-Obre **Configuració del local → Local** i tria **Edita**. Corregeix l’adreça i, si cal,
+Obre **Ajustos del local → Local** i tria **Edita**. Corregeix l’adreça i, si cal,
 introdueix un codi postal de la província desada per al local. Després tria **Desa**. Si configures un local
 en una altra província, introdueix-ne l’adreça i comprova la **Província** durant la configuració.
 
@@ -439,7 +439,7 @@ i aquesta opció.
 ## Confia en el servidor abans d’obrir la caixa {#certificate-trust}
 
 La pàgina **Connecta aquest dispositiu de manera segura** de la caixa i la guia del certificat del servidor fan servir la llengua
-que prefereix el navegador entre l’anglès i el castellà, amb l’anglès com a opció de reserva. Tria **Mostra’m com**
+que prefereix el navegador entre l’anglès i el castellà, amb l’anglès com a opció de reserva. Tria **Mostra’m com fer-ho**
 per obrir la guia, segueix els passos per instal·lar el certificat i torna a obrir la caixa.
 
 Si ja has obert la caixa abans i canvia el certificat del servidor, és possible que vegis **No es pot connectar
@@ -652,7 +652,7 @@ Si retornes l’import en efectiu, dona els diners al client quan s’obri el ca
 tria **Torna al tiquet** o **Cerca un compte**.
 
 Si vas registrar un pagament amb targeta que havies cobrat en un datàfon separat, la finestra et demana que el retornis primer en aquell datàfon.
-Fes-ho, marca **He retornat … al datàfon separat** i tria **Registra la
+Fes-ho, marca **He retornat … a l’altre datàfon** i tria **Registra la
 devolució**. Si no tens **Fes devolucions en efectiu**, un responsable o encarregat autoritza que registris la devolució
 amb el seu PIN. Consulta
 [Retorna un pagament amb targeta en un datàfon separat](table-service.md#separate-terminal).
@@ -873,7 +873,7 @@ Mentre algú altre pren la comanda, el llapis no es mostra fins un minut despré
 Si Taules o la carta diu **Encara esperant el servidor…**, espera un moment que es carregui.
 Toca **Torna-ho a provar** quan aparegui.
 
-Si Taules diu **No es pot connectar amb el servidor**, encara pots veure l’últim plànol o llista i quan s’ha
+Si Taules diu **No s’ha pogut connectar al servidor.**, encara pots veure l’últim plànol o llista i quan s’ha
 consultat. Les accions de taula esperen fins que s’hagin actualitzat les dades.
 
 ## Pren una comanda en un mòbil {#phone-order}
@@ -912,7 +912,7 @@ part superior o inferior de la llista visible per desplaçar-la mentre arrossegu
 Mantén premut un plat nou per seleccionar-lo i toca’n d’altres per afegir-los a la selecció. Amb el teclat, prem Tab per arribar a
 la casella del plat i la barra espaiadora per marcar-la. Toca la casella a l’esquerra
 del nom d’un torn per seleccionar-ne tots els plats. Toca la casella d’un torn que tens tot marcat per desmarcar-lo.
-**Envia aquests 2 ara**, amb la quantitat triada, envia només aquests plats. **Mou** els mou i la paperera
+**Envia’n 2 ara**, amb la quantitat triada, envia només aquests plats. **Mou** els mou i la paperera
 els treu. **Cancel·la** atura la selecció. En una zona amb **Cobra abans d’enviar** activat, si marques un plat,
 només apareix la paperera al peu. Desmarca’l per tornar a veure **Cobra i envia**.
 
@@ -1410,7 +1410,7 @@ En un mòbil o una caixa, si hi ha una finestra oberta a **Taules**, o a **Taule
 Enrere tanca la finestra i et deixa a la mateixa pantalla.
 
 Cerca **Amb retard** en ambre per saber quina taula o comanda de taulell has de comprovar. Apareix quan un plat
-arriba al temps **Retard a partir de** de la seva estació. **Plats de camí**, en gris, vol dir que la taula fa
+arriba al temps **Demora a partir de** de la seva estació. **Plats de camí**, en gris, vol dir que la taula fa
 almenys cinc minuts que espera i cap plat va amb retard.
 
 Si també treballes en un taulell, mira a **Taulells**, al selector de zona, quantes comandes hi ha a punt.
@@ -1442,7 +1442,7 @@ Si cal autorització, un encarregat pot autoritzar el moviment a la mateixa fine
 conserven la taula i la comanda.
 
 Per a un grup sense reserva, tria el nombre de comensals o toca **8 +** per introduir-ne un de més gran.
-Afegeix un nom si vols que aparegui a Taules i a la comanda. Toca **Seu 3 comensals** per a un grup
+Afegeix un nom si vols que aparegui a Taules i a la comanda. Toca **Fes seure 3 comensals** per a un grup
 de tres. La comanda s’obre amb la seva carta.
 Toca una taula ocupada per obrir-ne la comanda o una taula pendent de desparar per marcar-la com a desparada.
 
@@ -1538,7 +1538,7 @@ confirma **Suprimeix** i després prem **Desa**.
 
 Tria **Afegeix un conjunt** al costat del departament. Si ja té conjunts, tria’n un per copiar-lo i obre
 cada zona que vols distribuir.
-Cada franja fa servir el conjunt predeterminat del departament tret que en triïs un altre a **Franges**.
+Cada període fa servir el conjunt predeterminat del departament tret que en triïs un altre a **Períodes**.
 En una pantalla més ampla, tria el nom d’una franja per obrir-la.
 Quan les franges segueixen el conjunt predeterminat, **Fes-lo predeterminat…** mostra quines passaran al conjunt nou i quines
 conservaran els conjunts triats. Confirma quan estiguis a punt.
@@ -1567,7 +1567,7 @@ i confirma el moviment. Llavors pots tornar a provar **Retira**.
 
 Toca **Més**, després **Distribució de {zone}** i **Retirades** per veure quan s’ha tret cada taula o grup
 del plànol. Tria **Torna-la a posar** al costat de la taula o el grup per recuperar-lo. Pots afegir una taula de reserva
-des del mateix menú de distribució. Per desfer els canvis d’avui, tria **Restaura el plànol …** i confirma
+des del mateix menú de distribució. Per desfer els canvis d’avui, tria **Torna al plànol …** i confirma
 **Restaura**.
 
 Després de restaurar, mou les taules lliures perquè coincideixin amb el plànol.
@@ -1747,7 +1747,7 @@ Si es rebutja la targeta o tries **Cancel·la el pagament**, fes servir **Enrere
 són els plats abans de tornar-ho a provar. Si són en un compte separat, cobra aquest compte des del
 selector de comptes de la taula.
 Mentre el pagament amb targeta encara estigui pendent, la caixa que l’ha
-iniciat mostra **S’està cobrant a** i el número del compte. No tornis a cobrar aquells plats.
+iniciat mostra **S’està pagant a** i el número del compte. No tornis a cobrar aquells plats.
 En un compte imprès, tria **Tot el compte** per cobrar l’import tal com està imprès. Per a **Divideix a parts iguals**
 o **Un import**, confirma primer **Reobre el compte**. Si cobres amb **Plats**, el compte es reobre quan
 cobres els plats seleccionats. Reobrir el compte anul·la l’antic tiquet o factura. Per convertir el tiquet imprès
