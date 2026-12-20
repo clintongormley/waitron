@@ -859,14 +859,6 @@ _Formerly A10; part of A9._ Detail: [backlog/workforce.md](backlog/workforce.md)
 
 ### Purchasing, recipes, stock and reports
 
-- **Top sellers still counts 3 when one of 3 dishes sold on one line is cancelled; the right answer is
-  2.** The money is right. A line's dishes come off the count only once all its money is back, for a
-  dish on the receipt and, since A1950, for one a reopening added. Pinned as the known fault by "KNOWN
-  FAULT: still counts 3 when one of 3 added in one row is cancelled" in
-  `packages/reporting/src/top-sellers.test.ts`. A dish on a receipt is also still counted as sold
-  when part of its money is given back, the receipt is then replaced, and the rest is given back on
-  the replacement; no test pins that one.
-
 - **Qualify the accountant workbook with a real accountant's import trial** before claiming
   support for a named accounting program. The period workbook is available from
   **Sales & takings**; [recorded-data limits](superpowers/specs/2026-11-11-a1511-accountant-export-proposal.md)
