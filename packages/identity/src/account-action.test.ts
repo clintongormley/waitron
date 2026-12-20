@@ -1,7 +1,12 @@
 import { foldForUniqueness } from "@waitron/db";
 import { randomBytes, randomUUID, randomInt, scrypt } from "node:crypto";
+import { execFileSync } from "node:child_process";
+import { existsSync } from "node:fs";
 import {
+  CORE_CHANGE_SOURCES,
   CORE_MIGRATIONS,
+  installChangeFeed,
+  removeChangeFeed,
   readActivityForPerson,
   outgoingMail,
   captureError,
@@ -918,6 +923,79 @@ describe("management account actions", () => {
       await suite.db.execute(sql`drop trigger if exists tmp_recovery_writes_insert`);
       await suite.db.execute(sql`drop trigger if exists tmp_recovery_writes_delete`);
       await suite.db.execute(sql`drop table if exists tmp_recovery_writes`);
+    }
+  });
+
+  it("leaves none of the unknown address's decoy ids in the database file, before or after the checkpoint", async () => {
+    // Read by another process: closing a descriptor this process opened on a live SQLite file can
+    // release the engine's locks on it.
+    const fileBytes = (files: string[]) =>
+      Buffer.concat(
+        files
+          .filter((f) => existsSync(f))
+          .map((f) => execFileSync("cat", [f], { maxBuffer: 1024 * 1024 * 1024 })),
+      );
+    const databaseFiles = async () => {
+      const [{ file }] = (
+        await suite.db.execute<{ file: string }>(
+          sql`select file from pragma_database_list where name = 'main'`,
+        )
+      ).rows as [{ file: string }];
+      return [file, `${file}-wal`];
+    };
+    // Scanned before the checkpoint too: the backup stream copies new pages out of the write-ahead file.
+    const scans = async () => {
+      const files = await databaseFiles();
+      const beforeCheckpoint = fileBytes(files);
+      const [checkpoint] = (
+        await suite.db.execute<{ busy: number }>(sql`pragma wal_checkpoint(TRUNCATE)`)
+      ).rows;
+      expect(checkpoint!.busy).toBe(0);
+      return { beforeCheckpoint, afterCheckpoint: fileBytes(files) };
+    };
+    const captured = async () =>
+      (
+        await suite.db.execute<{ person_id: string; mail_id: string; dedupe_key: string }>(
+          sql`select person_id, mail_id, dedupe_key from decoy_ids order by rowid`,
+        )
+      ).rows;
+    try {
+      // Captured in the connection's temp database, so the capture writes nothing to the main file.
+      await suite.db.execute(
+        sql`create temp table decoy_ids (person_id text, mail_id text, dedupe_key text)`,
+      );
+      await suite.db
+        .execute(sql`create temp trigger decoy_ids_insert after insert on main.outgoing_mail
+        begin insert into decoy_ids values (new.person_id, new.id, new.dedupe_key); end`);
+      // As on a box, so the change feed's own insert and delete rows are scanned too.
+      await installChangeFeed(suite.db, CORE_CHANGE_SOURCES);
+      await seedManager(suite.db, { email: "bytes-known@x.com" });
+      await run((tx) =>
+        queueAccountRecovery(tx, { email: "bytes-unknown@x.com", origin: "https://entry.test" }),
+      );
+      const [decoy] = await captured();
+      const afterDecoy = await scans();
+      // A failing run names the scan and the decoy id found in it.
+      const found = Object.entries(afterDecoy).flatMap(([scan, bytes]) =>
+        [decoy!.person_id, decoy!.mail_id, decoy!.dedupe_key]
+          .filter((id) => bytes.includes(id))
+          .map((id) => `${scan}: ${id}`),
+      );
+      expect(found).toEqual([]);
+
+      // The known address's live mail is the control: a scan that finds nothing proves nothing.
+      await run((tx) =>
+        queueAccountRecovery(tx, { email: "bytes-known@x.com", origin: "https://entry.test" }),
+      );
+      const [, real] = await captured();
+      const afterReal = await scans();
+      expect(afterReal.beforeCheckpoint.includes(real!.mail_id)).toBe(true);
+      expect(afterReal.afterCheckpoint.includes(real!.mail_id)).toBe(true);
+    } finally {
+      // Drops only the triggers that exist, so it is safe when the install never ran.
+      await removeChangeFeed(suite.db);
+      await suite.db.execute(sql`drop trigger if exists temp.decoy_ids_insert`);
+      await suite.db.execute(sql`drop table if exists temp.decoy_ids`);
     }
   });
 

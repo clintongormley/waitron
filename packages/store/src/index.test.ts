@@ -150,6 +150,8 @@ describe("openVenueStore", () => {
       expect(pragma(db, "wal_autocheckpoint")).toBe(1000);
       // SQLite's default is 0. The case below is what the setting buys.
       expect(pragma(db, "recursive_triggers")).toBe(1);
+      // "fast" reads back as 2.
+      expect(pragma(db, "secure_delete")).toBe(2);
     }
   });
 

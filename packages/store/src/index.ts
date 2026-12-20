@@ -172,6 +172,11 @@ async function enterWriteAheadMode(connection: DatabaseSync): Promise<void> {
  * never invokes the busy handler (https://www.sqlite.org/pragma.html), so it never waits on
  * Litestream. With streaming off nothing else checkpoints, so switching it off would let the
  * write-ahead file grow without limit.
+ *
+ * `secure_delete` covers the whole connection, not one delete: a password reset for an unknown
+ * address writes and deletes a decoy mail, and the change feed's rows naming it are deleted later in
+ * the same transaction. "fast" zeroes deleted content on b-tree pages without extra I/O, but not on
+ * pages moved to the freelist (https://www.sqlite.org/pragma.html).
  */
 async function openConnection(path: string): Promise<DatabaseSync> {
   const connection = new DatabaseSync(path, CONNECTION_LIMITS);
@@ -181,6 +186,7 @@ async function openConnection(path: string): Promise<DatabaseSync> {
     // Connection settings rather than file operations, so no lock stands between these and success.
     connection.exec("pragma foreign_keys = on");
     connection.exec("pragma recursive_triggers = on");
+    connection.exec("pragma secure_delete = fast");
     registerSearchFunction(connection);
   } catch (error) {
     // A file whose bytes are not a database is first refused by the switch into write-ahead mode,
@@ -202,8 +208,8 @@ async function openConnection(path: string): Promise<DatabaseSync> {
  * exists, a connection-scoped pragma — succeeds here, so it lands on this connection and stays
  * there rather than being routed back.
  *
- * `foreign_keys` and `recursive_triggers` are not set here because both govern writes to the
- * database file, which this connection cannot make.
+ * `foreign_keys`, `recursive_triggers` and `secure_delete` are not set here because each governs
+ * writes to the database file, which this connection cannot make.
  */
 function openReadConnection(path: string): DatabaseSync {
   const connection = new DatabaseSync(path, { ...CONNECTION_LIMITS, readOnly: true });
