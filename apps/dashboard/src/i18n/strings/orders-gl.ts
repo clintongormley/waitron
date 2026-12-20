@@ -160,6 +160,8 @@ export const galicianOrders = {
   "orders.view": "Amosa os detalles",
   "orders.detail_unavailable": "Este pedido xa non está dispoñible.",
   "orders.loading": "Cargando os pedidos",
+  "orders.load_failed": "Non se puideron cargar os pedidos.",
+  "orders.staff_load_failed": "Non se puido cargar a lista de persoal.",
   "orders.refused.status": "O estado non figura na lista.",
   "orders.refused.any_date": "Calquera data está combinada cun intervalo de datas.",
   "orders.refused.credited": "O valor de Só con aboamento non é válido.",

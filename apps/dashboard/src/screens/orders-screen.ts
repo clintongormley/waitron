@@ -1,6 +1,6 @@
 import { LitElement, css, html, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
-import { tableNoMatches } from "@waitron/dashboard-kit";
+import { panelReadFailure, tableNoMatches } from "@waitron/dashboard-kit";
 import {
   ListRefusalActions,
   DialogEntryHistory,
@@ -32,6 +32,7 @@ import "@waitron/ui/src/components/wt-input.js";
 import "@waitron/ui/src/components/wt-row-actions.js";
 import "@waitron/ui/src/components/wt-switch.js";
 import "@waitron/ui/src/components/wt-toast.js";
+import { PanelRetry } from "./panel-retry.js";
 import { DashboardQueries } from "../api/query-controller.js";
 import { type DashboardApi } from "../api/client.js";
 import {
@@ -41,7 +42,12 @@ import {
   type OrdersPageQuery,
   type OrderStatusFilter,
 } from "../api/orders-api.js";
-import { codeMessage, codeOf } from "../i18n/codes.js";
+import {
+  dashboardReadError,
+  dashboardReadNotice,
+  dashboardReadNoticeStyles,
+} from "../widgets/dashboard-read-notice.js";
+import { codeOf } from "../i18n/codes.js";
 import { currentLocale, fill, t } from "../i18n/t.js";
 import type { StringKey } from "../i18n/strings.js";
 import { dashboardPath } from "../navigation.js";
@@ -90,6 +96,7 @@ export class OrdersScreen extends LitElement {
 
   static override styles = [
     ListRefusalActions.styles,
+    dashboardReadNoticeStyles,
     baseStyles,
     pageTitleStyles,
     titleRowStyles,
@@ -97,6 +104,9 @@ export class OrdersScreen extends LitElement {
     css`
       :host {
         display: block;
+      }
+      .staff-failure {
+        margin-block-end: var(--wt-space-3);
       }
       .muted {
         color: var(--wt-color-text-muted);
@@ -145,7 +155,7 @@ export class OrdersScreen extends LitElement {
   @state() private page?: OrdersPageDto;
   @state() private customDates = false;
   @state() private staff: { id: string; name: string | null }[] = [];
-  @state() private refusal: { field: string | null; message: string } | null = null;
+  @state() private refusal: { field: string; message: string } | null = null;
   @state() private loading = true;
   @state() private linkedOrder: string | null = null;
   @state() private detailUnavailable = false;
@@ -174,28 +184,24 @@ export class OrdersScreen extends LitElement {
   >(this, async (query, page) => {
     this.loading = this.page === undefined;
     const { search, ...filters } = query;
-    try {
-      await this.#queries.watch(
-        "listOrdersPage",
-        [{ ...filters, q: search || undefined, page }],
-        (value) => {
-          this.page = value;
-          this.#shownQuery = query;
-          this.loading = false;
-          this.refusal = null;
-          if (this.#pages.query === query) this.#pages.move(value.page);
-        },
-      );
-    } catch {
-      if (this.#pages.query === query && this.#shownQuery === query)
-        this.#pages.page = this.page!.page;
-    }
+    await this.#queries
+      .watch("listOrdersPage", [{ ...filters, q: search || undefined, page }], (value) => {
+        this.page = value;
+        this.#shownQuery = query;
+        this.loading = false;
+        this.refusal = null;
+        if (this.#pages.query === query) this.#pages.move(value.page);
+      })
+      .catch(() => undefined);
   });
 
   readonly #queries = new DashboardQueries(
     this,
     () => this.api,
-    (error) => {
+    () => {
+      const failure = this.#queries.failure("listOrdersPage");
+      if (!failure) return;
+      const { error } = failure;
       this.loading = false;
       const raw = (error as { params?: { field?: unknown } } | null)?.params?.field;
       const field =
@@ -203,9 +209,7 @@ export class OrdersScreen extends LitElement {
           ? FIELD_OF[raw]
           : undefined;
       this.refusal =
-        field === undefined
-          ? { field: null, message: codeMessage(codeOf(error)) }
-          : { field: field.control, message: t(field.message) };
+        field === undefined ? null : { field: field.control, message: t(field.message) };
     },
   );
   readonly #url = new UrlStateController(this, () => this.#restoreAddress(), dashboardPath);
@@ -242,7 +246,18 @@ export class OrdersScreen extends LitElement {
 
   override connectedCallback(): void {
     super.connectedCallback();
-    void this.#queries
+    void this.#watchStaff();
+  }
+
+  readonly #retry = new PanelRetry(this, "wt-data-table, .staff-failure", () =>
+    Promise.all([
+      !this.refusal && this.#queries.failing("listOrdersPage") && this.#pages.reload(),
+      this.#queries.failing("listOrderStaff") && this.#watchStaff(),
+    ]),
+  );
+
+  #watchStaff() {
+    return this.#queries
       .watch("listOrderStaff", [], ({ staff }) => {
         this.staff = staff;
       })
@@ -671,13 +686,19 @@ export class OrdersScreen extends LitElement {
   }
 
   override render() {
-    const rows = this.page?.rows ?? [];
     const detailOrderId = this.linkedOrder;
     const refusal = this.refusal;
     const listError =
-      refusal && (refusal.field === null || PANEL_FIELDS.some((field) => field === refusal.field))
-        ? refusal.message
-        : "";
+      refusal && PANEL_FIELDS.some((field) => field === refusal.field) ? refusal.message : "";
+    const orders = !refusal && this.#queries.failure("listOrdersPage");
+    const staff = this.#queries.failure("listOrderStaff");
+    const failure = orders
+      ? panelReadFailure(
+          dashboardReadError(orders.error, t("orders.load_failed")),
+          staff && dashboardReadError(staff.error, t("orders.staff_load_failed")),
+        )
+      : undefined;
+    const rows = orders && this.#shownQuery !== this.#pages.query ? [] : (this.page?.rows ?? []);
     return html`<div class="heading">
         <h1 tabindex="-1">${t("orders.title")}</h1>
         ${
@@ -693,6 +714,7 @@ export class OrdersScreen extends LitElement {
             : nothing
         }
       </div>
+      ${staff && !orders ? html`<div class="staff-failure">${dashboardReadNotice(staff.error, this.#retry.start, t("orders.staff_load_failed"), this.#retry.out)}</div>` : nothing}
       <wt-data-table
         dense-rows
         noMatchesMessage=${tableNoMatches()}
@@ -722,7 +744,9 @@ export class OrdersScreen extends LitElement {
         @wt-page-change=${(event: CustomEvent<{ page: number }>) => {
           event.stopPropagation();
           this.#savedLinkRefusal.clear();
-          this.#pages.move(event.detail.page);
+          if (this.#queries.failing("listOrdersPage") && this.#pages.page === event.detail.page)
+            void this.#pages.reload();
+          else this.#pages.move(event.detail.page);
         }}
         .rows=${rows}
         .columns=${this.#columns(rows)}
@@ -743,6 +767,12 @@ export class OrdersScreen extends LitElement {
         .loadingMessage=${t("orders.loading")}
         .emptyMessage=${tableNoMatches()}
         .errorMessage=${listError}
+        .readError=${
+          failure && {
+            ...failure,
+            retry: this.#retry.start,
+          }
+        }
         >${this.#renderDateFilter()} ${this.#searchField()} ${this.#panelFields()}
         ${this.#savedLinkRefusal.render(
           this.detailUnavailable ? t("orders.detail_unavailable") : null,
