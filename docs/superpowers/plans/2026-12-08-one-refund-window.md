@@ -1461,7 +1461,8 @@ spread into the bill read in one line; move an existing helper out of `parties.t
 
 **As built (2026-12-14, PR 2a-iii):** the three fields are added by `readTillPartyBills`
 (`apps/server/src/till-party-bills.ts`, from `apps/server/src/party-bill-reopen.ts`), not by
-`parties.ts`: the read needs the clock, which `readPartyBills` does not take; `parties.ts` gains only the `reopened` column its copied-bill check reads, and the tests
+`parties.ts`: the read needs the clock, which `readPartyBills` does not take; `parties.ts` gains only the `reopened` column its copied-bill check reads (removed by PR 2b-i,
+20 December, whose restore-mark rule no longer reads it), and the tests
 are in `apps/server/src/party-bill-reopen.test.ts`. `changedSinceLastClose` was first built by running the close's own
 computation inside a savepoint always rolled back (`withWriteUndone`); the review's run-it seat
 measured the cost (below, Task 3.0), and the watcher took the field out of this PR (14 December
@@ -1519,6 +1520,18 @@ then Close → `copied_bill.unanswered`, nothing filed; answered "normal" → Cl
   → Bill 1's corrective is filed before Bill 2's. A card payment on Bill 2 with Bill 1's correction
   refused → the payment is recorded, Bill 2 not issued.
 - [ ] **Steps 2–5:** run → FAIL; implement; pass; commit `-s`.
+
+**As built (20 December 2026, PR 2b-i), where it differs from the text above:**
+- The step is `closeReopenedSourcesFirst` in `apps/server/src/bill-reopen-close.ts`. It runs before
+  `recordSale` in `working-order-invoice.ts` and `bill-payment-settlement.ts`, and inside the close.
+  `scripts/bill-sale-callers.test.ts` lists the files that call `recordSale`; it reads text.
+- A reopened bill counts as a source only while its corrected document still charges a dish now on
+  the bill being issued. A bill closed after the move and then reopened again is left alone.
+- A card payment on Bill 2 whose source correction is refused is not issued, and nothing of the
+  issue is kept: the payment stays pending, and the next completion pass issues both bills.
+- Two reopened bills that each took a dish of the other: the bill closed first is filed first, so
+  until the second is filed, in the same transaction, the dish it took is charged on both bills'
+  documents.
 
 ### Task 2b.2: Pay for items on a printed bill becomes reopen and move
 
@@ -1685,6 +1698,16 @@ the receipt's last row, through the rows earlier corrections added, in order._
   differences is filed; no case reaches `sale.correction_unsupported` through the close.
 - [ ] **Steps 2–5:** run → FAIL; implement; pass; commit `-s`.
 
+**As built (20 December 2026, PR 2b-i), where it differs from the text above:**
+- The tests are in `apps/server/src/bill-reopen-full-invoice-close.test.ts` and
+  `packages/core/src/record-correction.partial-other.test.ts`.
+- The shared "can this be restated" test is `canRestateCorrection`, beside `restatementFor`, in
+  `packages/core/src/correction-restatement.ts`. The `record-correction.ts` line numbers above
+  predate that move.
+- A paid full invoice reopened, a dish discounted, then Change customer is still refused
+  `bill.reopened`. The route that closes the reopening first is #6466 (PR 2c-ii); whichever of the
+  two lands second adds this case's test.
+
 ### Task 2b.6: a bill reopened from an earlier day takes no new dishes
 
 **Files:**
@@ -1824,6 +1847,12 @@ Pressing Reopen bill calls `reopenBill`; a `sale.rectify` refusal opens
 
 ### Task 3.4: frames 2 and 2b, a reopened bill
 
+Left by PR 2b-i for the first PR that lets staff reach a reopened bill (this one), each to be fixed or
+refused there: moving dishes into an existing bill keeps that bill's own invoice choice, so a dish
+from a reopened full invoice can land on a receipt; Pay for items on a reopened full invoice issues
+to the company; Counter and Find a bill still offer "Paid on the old box" on a reopened bill, which
+the box refuses `bill.reopened`.
+
 **Files:**
 - Create: `apps/till/src/screens/reopened-bill.ts` (the notice and the foot), test
   `reopened-bill.test.ts`
@@ -1954,6 +1983,8 @@ unedited; full review wave.
 
 - [ ] Update `apps/server/src/guide/{en,es}/table-service.md`: reopening a closed bill, closing it,
   the earlier-day PIN; delete the split-after-print and "Cancel and refund on a closed bill" passages.
+  Its `#copied-bill` section lists both answers; on a reopened table bill the till offers only "Not
+  paid".
 - [ ] Pictures of the receipt row, an earlier day's bill on its own screen and a reopened Counter
   order beside their frames (390 and 1024, light and dark, English and Spanish); lane P's finish
   review.
