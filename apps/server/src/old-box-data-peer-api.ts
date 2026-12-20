@@ -5,7 +5,7 @@ import { sha256Hex, verifyEnvelope } from "@waitron/handover";
 import { canonicalize, type CanonicalValue } from "@waitron/membership";
 import { readHandoverRestriction } from "@waitron/node-db";
 import { createErrorBoundary, readJsonBody } from "@waitron/server-kit";
-import { AppError } from "@waitron/shared";
+import { AppError, isOutputLanguage } from "@waitron/shared";
 import { peerKeyOf, signAsThisBox } from "./handover-signing.js";
 import type { Logger } from "./logger.js";
 import { mainBoxToAsk } from "./main-box-answer.js";
@@ -66,7 +66,8 @@ async function checkedQuery(deps: OldBoxDataPeerDeps, raw: unknown, nowMs: numbe
     nonce.length === 0 ||
     nonce.length > 64 ||
     !Number.isSafeInteger(sentAtMs) ||
-    (language !== "en" && language !== "es") ||
+    typeof language !== "string" ||
+    !isOutputLanguage(language) ||
     !isRecord(holdings) ||
     (lastChangeAtMs !== undefined && lastChangeAtMs !== null && !usableCopyTime(lastChangeAtMs))
   )
@@ -74,7 +75,7 @@ async function checkedQuery(deps: OldBoxDataPeerDeps, raw: unknown, nowMs: numbe
   if (Math.abs(nowMs - (sentAtMs as number)) > FRESH_MS) refuse("stale");
   const copy: HeardCopy | null =
     lastChangeAtMs === undefined ? null : { lastChangeAtMs: lastChangeAtMs as number | null };
-  return { source, nonce, language: language as "en" | "es", holdings, copy };
+  return { source, nonce, language, holdings, copy };
 }
 
 /**

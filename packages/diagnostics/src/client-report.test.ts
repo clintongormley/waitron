@@ -203,6 +203,15 @@ describe("local browser report", () => {
       viewport: { width: 1, height: 10000 },
     });
   });
+  it.each([
+    ["ca-ES", "ca"],
+    ["ca-ES-valencia", "ca-ES-valencia"],
+    ["ca-valencia", "ca-ES-valencia"],
+    ["gl-ES", "gl"],
+    ["fr", "en"],
+  ])("records a %s client's language as %s", (locale, recorded) => {
+    expect(capture([], Object.assign({ ...CLIENT }, { locale })).client.locale).toBe(recorded);
+  });
   it("keeps the newest 200 events in order", () => {
     const base = capture(Array.from({ length: 201 }, (_, i) => event({}, "nav", (201 - i) * 1000)));
     expect(base.trail).toHaveLength(200);

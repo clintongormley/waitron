@@ -849,8 +849,9 @@ _Formerly entries spread across the old sections, C125 among them; part of A9._ 
   Local box alert emails have staged Catalan and Valencian wording.
   Local account, security and role emails are staged in both languages.
   The accountant, tax-office, corrections and wrong-VAT-rates downloads, the printed category
-  sales page and drawer close ticket, and the working-time record and personal-data downloads have
-  staged Catalan and Valencian wording.
+  sales page and drawer close ticket, and the working-time record, personal-data and copied bills
+  downloads have staged Catalan and Valencian wording; a downloaded problem report records either
+  language.
   Complete the C125 release
   checks before offering Galician, including a reload with Galician saved as the staff language.
   [Detail](backlog/languages.md#bundle-regional-languages)

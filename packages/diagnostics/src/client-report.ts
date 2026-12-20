@@ -6,7 +6,8 @@ import { reportDescriptionValid } from "./report-description.js";
 
 export interface ClientReportEnvironment {
   build: string | null;
-  locale: "en" | "es" | "gl";
+  /** A base language, except Valencian, which a base language could not tell from Catalan. */
+  locale: "en" | "es" | "gl" | "ca" | "ca-ES-valencia";
   theme: "light" | "dark";
   viewport: { width: number; height: number };
   online: boolean;
@@ -120,7 +121,12 @@ function environment(client: ClientReportInput): ClientReportEnvironment {
       /^(?:development|[a-f0-9]{7,64}|v?\d+\.\d+\.\d+(?:[-+][A-Za-z0-9.-]+)?)$/.test(client.build)
         ? client.build
         : null,
-    locale: language === "es" || language === "gl" ? language : "en",
+    locale:
+      client.locale === "ca-ES-valencia" || client.locale === "ca-valencia"
+        ? "ca-ES-valencia"
+        : language === "es" || language === "gl" || language === "ca"
+          ? language
+          : "en",
     theme: client.theme === "dark" ? "dark" : "light",
     viewport: Object.freeze({
       width: dimension(client.viewport.width),

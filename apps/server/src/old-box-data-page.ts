@@ -14,6 +14,7 @@ import { AppError, FALLBACK_LOCALE, hasCode, isAppError } from "@waitron/shared"
 import { ownContactUrl } from "./box-name.js";
 import { isSecure } from "./encrypted-connection.js";
 import { challengeOf, createSwitchChallenges } from "./handover-switch-proof.js";
+import { outputLanguage } from "./i18n/output-language.js";
 import { resolveLoginLocale } from "./login-locale.js";
 import type { Logger } from "./logger.js";
 import { sinceRule, type SinceRule } from "./old-box-data-since.js";
@@ -253,7 +254,7 @@ export function oldBoxDataRoute(deps: OldBoxDataDeps): (app: Hono) => void {
             modules: deps.modules,
             mainHoldings: deps.mainHoldings?.() ?? null,
             madeAt,
-            language: locale === "es-ES" ? "es" : "en",
+            language: outputLanguage(locale),
             ...(since === undefined ? {} : { since }),
           });
         } catch (error) {

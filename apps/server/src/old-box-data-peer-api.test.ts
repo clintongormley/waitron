@@ -264,6 +264,16 @@ describe("POST /api/node/old-box-data on the old box", () => {
     },
   );
 
+  it.each(["ca-ES", "ca-ES-valencia"] as const)(
+    "answers a %s request in English until the old-box words have regional blocks",
+    async (language) => {
+      const answer = await answered(await send(appWith(), await query({ language })));
+      const workbook = strFromU8(files(answer)["xl/workbook.xml"]!);
+      expect(workbook).toContain(`<sheet name="${OLD_BOX_DATA_WORDS.en.invoiceSheet}"`);
+      expect(workbook).toContain(`<sheet name="${OLD_BOX_DATA_WORDS.en.activitySheet}"`);
+    },
+  );
+
   it("logs ids, counts and codes, never a name the file holds", async () => {
     const named = await seedPerson(suite.db, "manager");
     const NAME = "Marta Ruiz Quintana";

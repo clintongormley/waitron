@@ -72,8 +72,6 @@ export const withPersonalDataErrors = createErrorBoundary(
   "personal_data.failed",
 );
 
-export const toLanguage = (locale: string): "en" | "es" => (locale.startsWith("es-") ? "es" : "en");
-
 export async function venuePlace(tx: Transaction) {
   return { timeZone: knownZone((await readVenue(tx)).timeZone) };
 }

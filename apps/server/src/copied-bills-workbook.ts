@@ -1,9 +1,10 @@
 import { calendarDateKey, formatClockTime } from "@waitron/shared";
 import type { CopiedBillRow } from "./copied-bills-report.js";
 import { COPIED_BILLS_REPORT_WORDS } from "./i18n/copied-bills-report.js";
+import type { OutputLanguage } from "./i18n/output-language.js";
 import { numeric, renderWorkbook, type Cell } from "./xlsx-workbook.js";
 
-type Words = (typeof COPIED_BILLS_REPORT_WORDS)["en" | "es"];
+type Words = (typeof COPIED_BILLS_REPORT_WORDS)[OutputLanguage];
 
 const minute = (at: string, timeZone: string) =>
   `${calendarDateKey(at, timeZone)} ${formatClockTime(at, timeZone)}`;
@@ -21,7 +22,7 @@ function oldInvoiceCells(old: CopiedBillRow["oldInvoice"], words: Words): [Cell,
 /** One sheet, one row per bill in the order given; times as text in `timeZone`. */
 export async function renderCopiedBillsWorkbook(
   rows: readonly CopiedBillRow[],
-  language: "en" | "es",
+  language: OutputLanguage,
   timeZone: string,
 ): Promise<Uint8Array<ArrayBuffer>> {
   const words = COPIED_BILLS_REPORT_WORDS[language];
