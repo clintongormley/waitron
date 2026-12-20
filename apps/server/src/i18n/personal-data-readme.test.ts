@@ -182,11 +182,11 @@ it("writes the working-time PDF's Valencian words in Valencian forms throughout"
 });
 
 it.each([
-  ["en", "reopened bills", "master key"],
-  ["es", "cuentas reabiertas", "clave maestra"],
-  ["ca-ES", "comptes reoberts", "clau mestra"],
-  ["ca-ES-valencia", "comptes reoberts", "clau mestra"],
-] as const)("explains bill roles and key creation in %s", (language, bills, key) => {
+  ["en", "reopened bills", "one entry per role", "master key"],
+  ["es", "cuentas reabiertas", "una entrada por función", "clave maestra"],
+  ["ca-ES", "comptes reoberts", "una entrada per funció", "clau mestra"],
+  ["ca-ES-valencia", "comptes reoberts", "una entrada per funció", "clau mestra"],
+] as const)("explains bill roles and key creation in %s", (language, bills, roles, key) => {
   const read = (file: string) =>
     personalDataReadme({
       language,
@@ -196,5 +196,6 @@ it.each([
       files: [file],
     });
   expect.soft(read("service-actions.json")).toContain(bills);
+  expect.soft(read("service-actions.json")).toContain(roles);
   expect.soft(read("staff-actions.json")).toContain(key);
 });

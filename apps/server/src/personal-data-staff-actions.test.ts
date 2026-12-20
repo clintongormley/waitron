@@ -308,7 +308,7 @@ it("lists only when you made master keys, oldest first", async () => {
     for (const [madeBy, time] of [
       ["ana", LATER],
       ["bea", AT],
-      [null, AT],
+      ...Array.from({ length: 98 }, () => [null, AT] as const),
       ["ana", AT],
     ] as const) {
       await insertMasterKey(tx, {
