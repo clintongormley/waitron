@@ -476,6 +476,7 @@ describe("floor bill/editor pairs", () => {
         ownerName: "Alex",
         savedAt: await savedAtOf(first.id),
         lineCount: 1,
+        dishCount: 1,
       },
       {
         billId: second.billId,
@@ -484,6 +485,7 @@ describe("floor bill/editor pairs", () => {
         ownerName: "Alex",
         savedAt: await savedAtOf(second.id),
         lineCount: 2,
+        dishCount: 2,
       },
     ]);
 
@@ -496,6 +498,7 @@ describe("floor bill/editor pairs", () => {
         ownerName: "Sam",
         savedAt: await savedAtOf(first.id),
         lineCount: 1,
+        dishCount: 1,
       },
       {
         billId: second.billId,
@@ -504,6 +507,7 @@ describe("floor bill/editor pairs", () => {
         ownerName: "Alex",
         savedAt: await savedAtOf(second.id),
         lineCount: 2,
+        dishCount: 2,
       },
     ]);
     await save(v, partyId, SAM, taken.id, taken.revision, []);
@@ -515,6 +519,7 @@ describe("floor bill/editor pairs", () => {
         ownerName: "Alex",
         savedAt: await savedAtOf(second.id),
         lineCount: 2,
+        dishCount: 2,
       },
     ]);
     expect(await inTx((tx) => readBillEditState(tx, second.billId))).toEqual(secondEdit);
@@ -534,6 +539,7 @@ describe("floor bill/editor pairs", () => {
         ownerName: "Alex",
         savedAt: stored,
         lineCount: 1,
+        dishCount: 1,
       },
     ]);
 
@@ -563,6 +569,7 @@ describe("floor bill/editor pairs", () => {
         ownerName: "Sam",
         savedAt: await savedAtOf(second.id),
         lineCount: 1,
+        dishCount: 1,
       },
     ]);
     const first = await save(v, partyId, ALEX, null, 0, [item(v, "beer")]);
@@ -574,6 +581,7 @@ describe("floor bill/editor pairs", () => {
         ownerName: "Alex",
         savedAt: await savedAtOf(first.id),
         lineCount: 1,
+        dishCount: 1,
       },
       {
         billId: second.billId,
@@ -582,12 +590,32 @@ describe("floor bill/editor pairs", () => {
         ownerName: "Sam",
         savedAt: await savedAtOf(second.id),
         lineCount: 1,
+        dishCount: 1,
       },
     ]);
   });
 });
 
 describe("separate drafts (spec §12 item 1)", () => {
+  it("Floor counts portions and each weight once per bill", async () => {
+    const v = await setupVenue();
+    const { partyId, tableId } = await seated(v);
+    await inTx(async (tx) => {
+      const [kg] = await tx.select({ id: units.id }).from(units).where(eq(units.seedKey, "kg"));
+      await updateProduct(tx, v.productId.burger, { unitId: kg!.id });
+      await publishWorkingMenu(tx, v.menuId);
+    });
+    const lines = (quantity: string) => [
+      item(v, "beer", { quantity }),
+      item(v, "burger", { quantity: "2" }),
+      item(v, "burger", { quantity: "0.5" }),
+    ];
+    const draft = await save(v, partyId, ALEX, null, 0, lines("3"));
+    expect(await unsentDraftsAt(tableId)).toMatchObject([{ lineCount: 3, dishCount: 5 }]);
+    await save(v, partyId, ALEX, draft.id, draft.revision, lines("4"));
+    expect(await unsentDraftsAt(tableId)).toMatchObject([{ lineCount: 3, dishCount: 6 }]);
+  });
+
   it("keeps Alex's and Sam's drafts apart, refuses Sam's save onto Alex's, and shows each unsent order on the table", async () => {
     const v = await setupVenue();
     const table4 = await seated(v);
@@ -617,7 +645,6 @@ describe("separate drafts (spec §12 item 1)", () => {
     });
     expect(byOwner(await draftsOf(table4.partyId))).toEqual([alex, sam]);
 
-    // Two rows on Alex's draft hold three units: the count is of rows.
     expect(await unsentDraftsAt(table4.tableId)).toEqual([
       {
         billId: alex.billId,
@@ -626,6 +653,7 @@ describe("separate drafts (spec §12 item 1)", () => {
         ownerName: "Alex",
         savedAt: await savedAtOf(alex.id),
         lineCount: 2,
+        dishCount: 3,
       },
       {
         billId: sam.billId,
@@ -634,6 +662,7 @@ describe("separate drafts (spec §12 item 1)", () => {
         ownerName: "Sam",
         savedAt: await savedAtOf(sam.id),
         lineCount: 1,
+        dishCount: 1,
       },
     ]);
   });
@@ -652,6 +681,7 @@ describe("separate drafts (spec §12 item 1)", () => {
         ownerName: "Alex",
         savedAt: await savedAtOf(alex.id),
         lineCount: 1,
+        dishCount: 1,
       },
     ]);
 
@@ -665,6 +695,7 @@ describe("separate drafts (spec §12 item 1)", () => {
         ownerName: "Sam",
         savedAt: await savedAtOf(sam.id),
         lineCount: 1,
+        dishCount: 1,
       },
     ]);
   });
@@ -1130,6 +1161,7 @@ describe("draft bill ownership", () => {
         ownerName: "Alex",
         savedAt: await savedAtOf(onTab.id),
         lineCount: 1,
+        dishCount: 1,
       },
       {
         billId: secondId,
@@ -1138,6 +1170,7 @@ describe("draft bill ownership", () => {
         ownerName: "Alex",
         savedAt: await savedAtOf(onSecond.id),
         lineCount: 1,
+        dishCount: 1,
       },
       {
         billId: thirdId,
@@ -1146,6 +1179,7 @@ describe("draft bill ownership", () => {
         ownerName: "Alex",
         savedAt: await savedAtOf(onThird.id),
         lineCount: 1,
+        dishCount: 1,
       },
     ]);
     expect((await draftsOf(partyId)).map(({ billId, ownerId }) => ({ billId, ownerId }))).toEqual([
@@ -2080,6 +2114,7 @@ describe("taking over a draft (D5, spec §2)", () => {
         ownerName: "Sam",
         savedAt: await savedAtOf(alex.id),
         lineCount: 1,
+        dishCount: 2,
       },
     ]);
   });
@@ -2189,6 +2224,7 @@ describe("taking over a draft (D5, spec §2)", () => {
         ownerName: "Sam",
         savedAt: await savedAtOf(alex.id),
         lineCount: 2,
+        dishCount: 2,
       },
       {
         billId: sam.billId,
@@ -2197,6 +2233,7 @@ describe("taking over a draft (D5, spec §2)", () => {
         ownerName: "Sam",
         savedAt: await savedAtOf(sam.id),
         lineCount: 2,
+        dishCount: 3,
       },
     ]);
     await refusedWritingNothing(() => save(v, table4.partyId, ALEX, alex.id, 1, []), {
@@ -3810,6 +3847,7 @@ describe("merging parties (D2)", () => {
         ownerName: "Alex",
         savedAt: await savedAtOf(alexOn4.id),
         lineCount: 4,
+        dishCount: 5,
       },
       {
         billId: samOn5.billId,
@@ -3818,6 +3856,7 @@ describe("merging parties (D2)", () => {
         ownerName: "Sam",
         savedAt: await savedAtOf(samOn5.id),
         lineCount: 1,
+        dishCount: 1,
       },
     ]);
   });
@@ -5117,6 +5156,7 @@ describe("fresh drafts alongside existing bill families", () => {
         ownerName: "Alex",
         savedAt: await savedAtOf(draft.id),
         lineCount: 2,
+        dishCount: 2,
       },
     ]);
     const taken = await takeOver(partyId, draft.id, SAM, saved.revision);
@@ -5368,6 +5408,7 @@ describe("fresh drafts alongside existing bill families", () => {
         ownerName: "Alex",
         savedAt: await savedAtOf(draft.id),
         lineCount: 2,
+        dishCount: 2,
       },
     ]);
   });

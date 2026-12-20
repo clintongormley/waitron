@@ -1,3 +1,4 @@
+import { persons } from "@waitron/identity";
 import { takesExtras } from "@waitron/menu/src/unit-extras.js";
 import { and, eq, inArray, sql } from "drizzle-orm";
 import {
@@ -192,9 +193,20 @@ export async function readOrderProgress(
         progress.preparingSince === null ? [sentAt] : [progress.preparingSince, sentAt],
       )!;
   }
-  const drafted = await tx
+  for (const line of await draftLines(tx, orderIds))
+    add(result.get(line.billId!)!.counts, draftCounts(line));
+  // Completed dishes must not age a newer preparation still in progress.
+  for (const progress of result.values())
+    progress.sentAt = progress.preparingSince ?? progress.sentAt;
+  return result;
+}
+
+function draftLines(tx: Transaction, orderIds: readonly string[]) {
+  return tx
     .select({
       billId: orderDrafts.billId,
+      ownerId: orderDrafts.ownerId,
+      savedAt: orderDrafts.updatedAt,
       quantity: orderDraftLines.quantity,
       hardwareUnit: units.hardwareUnit,
       precision: units.precision,
@@ -207,26 +219,57 @@ export async function readOrderProgress(
     .leftJoin(parentProducts, parentJoin)
     .leftJoin(units, unitOwnerJoin)
     .where(and(inArray(orderDrafts.billId, [...orderIds]), eq(orderDrafts.state, "open")));
-  for (const line of drafted) {
-    const dish: CountedLine = {
-      ticket: null,
-      quantity: line.quantity,
-      cancelled: 0,
-      servedQuantity: 0,
-      servedAt: null,
-      countAsPortions: takesExtras({
-        hardwareUnit: line.hardwareUnit,
-        precision: line.precision ?? 0,
-        measure: line.measure ?? false,
-      }),
-      sentAt: null,
-      groupState: null,
+}
+
+function draftCounts(line: Awaited<ReturnType<typeof draftLines>>[number]) {
+  const dish: CountedLine = {
+    ticket: null,
+    quantity: line.quantity,
+    cancelled: 0,
+    servedQuantity: 0,
+    servedAt: null,
+    countAsPortions: takesExtras({
+      hardwareUnit: line.hardwareUnit,
+      precision: line.precision ?? 0,
+      measure: line.measure ?? false,
+    }),
+    sentAt: null,
+    groupState: null,
+  };
+  return dishCounts(dish, [], false);
+}
+
+export async function readDraftSummaries(tx: Transaction, billIds: readonly string[]) {
+  const draft = draftLines(tx, billIds).as("draft");
+  const rows = await tx
+    .select({
+      billId: draft.billId,
+      ownerId: draft.ownerId,
+      savedAt: draft.savedAt,
+      quantity: draft.quantity,
+      hardwareUnit: draft.hardwareUnit,
+      precision: draft.precision,
+      measure: draft.measure,
+      ownerName: persons.displayName,
+    })
+    .from(draft)
+    .leftJoin(persons, eq(persons.id, draft.ownerId));
+  const result = new Map<
+    string,
+    { ownerId: string; ownerName: string; savedAt: string; lineCount: number; dishCount: number }
+  >();
+  for (const line of rows) {
+    const summary = result.get(line.billId!) ?? {
+      ownerId: line.ownerId,
+      ownerName: line.ownerName ?? "",
+      savedAt: line.savedAt,
+      lineCount: 0,
+      dishCount: 0,
     };
-    add(result.get(line.billId!)!.counts, dishCounts(dish, [], false));
+    summary.lineCount++;
+    summary.dishCount += draftCounts(line).unsent;
+    result.set(line.billId!, summary);
   }
-  // Completed dishes must not age a newer preparation still in progress.
-  for (const progress of result.values())
-    progress.sentAt = progress.preparingSince ?? progress.sentAt;
   return result;
 }
 

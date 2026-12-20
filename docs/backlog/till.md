@@ -621,8 +621,6 @@ The owner, 9 December 2026, on an Android phone, with an Impeccable critique at 
 think: less is more". Approved drawings and every decision are in the spec
 `docs/superpowers/specs/2026-12-09-phone-order-screen-quieter-design.md`; build from it.
 
-- **Floor unsent count:** count whole dishes by the product’s unit and a weighed dish once, using
-  the existing Floor response. Keep its saved row count for other readers. Watcher, 11 Dec 19:47.
 - **Faults (§8.3):** check counts, totals, set-menu prices, dish order after Send,
   course names, elapsed times and the bill name on the menu sheet.
 

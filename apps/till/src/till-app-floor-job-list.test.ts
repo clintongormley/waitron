@@ -84,6 +84,46 @@ async function openFloorMenu(el: Awaited<ReturnType<typeof phone>>, draft = fals
   await expect.element(page.getByRole("button", { name: "Open the order" })).toBeVisible();
 }
 
+it("an open Floor menu counts saved dishes after a quantity-only refresh", async () => {
+  let dishCount = 1;
+  const el = await phone(
+    {
+      getTablesState: vi.fn(async () => [
+        seated(
+          { signals: [ready] },
+          {
+            unsentDrafts: [
+              {
+                billId: "wo-check",
+                billNumber: 2,
+                ownerId: "p1",
+                ownerName: "Ana",
+                lineCount: 1,
+                dishCount,
+                savedAt: "2026-11-01T12:00:00Z",
+              },
+            ],
+          },
+        ),
+        table9,
+      ]),
+    },
+    ["take-orders"],
+    [],
+  );
+  await openFloorMenu(el, true);
+  const one = page.getByText("Bill 2 · Your unsent order: 1 item", { exact: true });
+  await expect.element(one).toBeVisible();
+  dishCount = 3;
+  emit(floor(el)!, "floor-refresh", { poll: true });
+  await expect
+    .element(page.getByText("Bill 2 · Your unsent order: 3 items", { exact: true }))
+    .toBeVisible();
+  dishCount = 1;
+  emit(floor(el)!, "floor-refresh", { poll: true });
+  await expect.element(one).toBeVisible();
+});
+
 const allergyView: PartyAllergyRead = {
   partyId: "v1",
   snapshot: {
