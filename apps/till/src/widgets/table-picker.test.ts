@@ -104,15 +104,22 @@ describe("tablePicker", () => {
       tableRow("side", "3", { zoneId: "annex" }),
     ];
     const root = draw(tables, {
-      zones: [zone("z1", { name: "Dining" }), zone("garden", { name: "Garden" }), zone("annex")],
+      zones: [
+        zone("z1", { name: "Dining" }),
+        zone("garden", { name: "Garden", closed: true }),
+        zone("annex"),
+      ],
       picked,
       newOrder: { ownZoneId: "garden", query: "12" },
     });
     expect([...root.querySelectorAll("h3")].map((h) => h.textContent)).toEqual([
-      "Garden",
+      "Garden · Closed",
       "Dining",
     ]);
-    expect(tiles(root).map((tile) => tile.id)).toEqual(["back", "front"]);
+    expect(tiles(root).map((tile) => [tile.id, tile.hint])).toEqual([
+      ["back", ""],
+      ["front", ""],
+    ]);
     root.querySelector<HTMLElement>("[data-target]")!.click();
     expect(picked).toEqual([tables[1]]);
   });

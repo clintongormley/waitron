@@ -24,7 +24,8 @@ export const tablePickerStyles = [
       text-transform: uppercase;
     }
     .order-tables wt-choice-tile::part(button) {
-      min-block-size: var(--wt-menu-row-height);
+      justify-content: center;
+      text-align: center;
       padding-inline: var(--wt-space-1);
     }
     .table-picker {
@@ -71,8 +72,10 @@ export function tablePicker(
       ${found.map((table, i) => {
         const zone = zones?.find((z) => z.id === table.zoneId);
         return html`${
-          zone && found[i - 1]?.zoneId !== table.zoneId ? html`<h3>${zone.name}</h3>` : nothing
-        }${tableChoice(table, zone?.closed ? t("floor.closed") : "", () => pick(table))}`;
+          zone && found[i - 1]?.zoneId !== table.zoneId
+            ? html`<h3>${zone.closed ? `${zone.name} · ${t("floor.closed")}` : zone.name}</h3>`
+            : nothing
+        }${tableChoice(table, "", () => pick(table))}`;
       })}
     </div>`;
   }
