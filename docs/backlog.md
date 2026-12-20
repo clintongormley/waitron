@@ -487,8 +487,11 @@ _Formerly the kitchen entries in the opening part of the old Track A (before A1)
   or send the order unpaid. The counter setting picks the main button. On phones, **List** on
   **All zones** opens Bills. Opening a menu category shows its dishes together with
   shortcuts to nested sections. **Kitchen** on **All zones** opens collection lists and kitchen screens.
-  **More** now holds Help and the selected room’s layout. Choose zones is under **More** → **This device**. The new bar and
-  ordering before choosing a destination remain.
+  **More** now holds Help and the selected room’s layout. Choose zones is under **More** → **This device**.
+  On an order started without a place,
+  Send offers a free table or, where available, a collection name. Seating leaves the dishes
+  ready for a second Send. Still to come are the shared bar, matching dishes across menus,
+  checking changed prices, adding to an open bill and custom items before choosing a place.
   [Spec](superpowers/specs/2026-12-16-a2084-order-first-and-till-bar-design.md) and
   [implementation plan](superpowers/plans/2026-12-16-a2084-order-first.md).
 

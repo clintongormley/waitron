@@ -921,6 +921,16 @@ Pulsa **Reintentar** cuando aparezca.
 Si Mesas muestra **No se puede conectar con el servidor**, puedes consultar el último plano o
 lista y la hora de lectura. Las acciones vuelven a estar disponibles cuando se actualiza la lista.
 
+## Tomar un pedido antes de elegir mesa {#order-first}
+
+Si empiezas en **Carta** sin mesa, toca **Enviar** cuando sepas adónde va el pedido.
+
+- Elige **Una mesa** y toca una mesa libre. Introduce el número de comensales y toca **Sentar**,
+  o toca **Sin comensales** para omitir el número. Revisa los platos en la cuenta de la mesa
+  y vuelve a tocar **Enviar** para mandarlos a cocina.
+- Para recoger el pedido en el mostrador, elige **Un nombre** e introduce el nombre para recoger.
+  Esta opción solo aparece si el dispositivo tiene mostrador.
+
 ## Tomar un pedido en un móvil {#phone-order}
 
 En una ventana de menos de 800 píxeles de ancho, toca **Carta**, abajo en **Pedido**, para abrir la

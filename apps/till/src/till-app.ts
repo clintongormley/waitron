@@ -137,7 +137,8 @@ import { seatingError, unknownAfterRefusalBeforeRoute } from "./state/sale-refus
 import { TillApi, isNetworkFailure, type SessionPerson } from "./api/client.js";
 import { type ServerRouter } from "./api/server-router.js";
 import { startBatteryReport, type BatteryLike } from "./api/battery-report.js";
-import type { SaveKitchenNoteDetail, TillOrderKitchenNote } from "./widgets/order-kitchen-note.js";
+import { eventElement } from "./event-element.js";
+import type { SaveKitchenNoteDetail } from "./widgets/order-kitchen-note.js";
 import { WorkingOrderStore, type BasketRefusal, type OrderLine } from "./state/working-order.js";
 import type { MenuPick } from "./widgets/menu-browser.js";
 import { EditRefusalBand } from "./state/held-refusal.js";
@@ -292,6 +293,7 @@ import type {
   TakeOverDraftDetail,
   TillTableOrderScreen,
 } from "./screens/till-table-order-screen.js";
+import "./screens/order-destination.js";
 import { CounterListRefresh } from "./screens/counter-list-refresh.js";
 import { DifferentPeopleAsk } from "./screens/different-people-ask.js";
 import { renderMergeInvoiceQuestion } from "./screens/table-bill-confirmations.js";
@@ -839,6 +841,8 @@ export class TillApp extends LitElement {
     // Subscribed before any widget, so the marks this sets inside the basket's own notification
     // reach every later listener in that same notification.
     this.#store.subscribe(() => {
+      if (this.#store.unplaced)
+        this.renderRoot?.querySelector("till-order-destination")?.requestUpdate();
       if (parkInvoice.withinLimit(this.errorKey, this.#store)) this.errorKey = undefined;
       this.#editRefusal.settle();
       this.#menuOffers.evaluateBasket(false);
@@ -2333,7 +2337,7 @@ export class TillApp extends LitElement {
       stopFirstFloorRead: () => this.#floorRead.stopFirst(),
       allowsDestination: (destination) => this.#allowsDestination(destination),
       dismissStationChoices: () => this.#stationChoices.dismiss(),
-      canOpenCounterZone: (zone) => this.#canOpenCounterZone(zone),
+      canOpenCounterZone: (zone) => this.#canOpenCounterZone(zone, true),
       restoreCounterZone: (zone) => this.#selectCounterZone(zone, true, true),
       restoreTab: (tab, counterFloor) => this.#onTabSelect(tab, true, true, counterFloor),
       restoreTable: (address) => void this.#tableOpener.restoreAddressedTable(address),
@@ -3159,9 +3163,11 @@ export class TillApp extends LitElement {
     return this.formFactor === "phone-portrait";
   }
 
-  #canOpenCounterZone(zoneId: string, order?: Event | "new"): boolean {
+  #canOpenCounterZone(zoneId: string, history = false, order?: Event | "new"): boolean {
     if (!this.#deviceSettings.deviceZoneAllows(zoneId)) return false;
     const nav = this.#deviceNavigation();
+    const resume = history && this.#store.unplaced && zoneId === this.counterServiceZoneId;
+    if (resume && nav?.floorZoneIds.includes(zoneId)) return true;
     return deviceZones.canOpenBasket(nav, zoneId, order, this.heldOrders, this.#store.id);
   }
 
@@ -3176,7 +3182,7 @@ export class TillApp extends LitElement {
     fromHistory = false,
     order?: Event | "new",
   ) {
-    if (!this.#canOpenCounterZone(zoneId, order)) return;
+    if (!this.#canOpenCounterZone(zoneId, fromHistory, order)) return;
     const hasItems = this.#counterHasItems;
     if (hasItems || this.#counterOrderInFlight()) {
       if (zoneId === this.counterServiceZoneId) {
@@ -3214,7 +3220,7 @@ export class TillApp extends LitElement {
         !current() ||
         this.#counterHasItems ||
         this.#counterOrderInFlight() ||
-        !this.#canOpenCounterZone(zoneId, order)
+        !this.#canOpenCounterZone(zoneId, fromHistory, order)
       )
         return;
       this.#menuOffers.loadCounterOffers(zoneOffers);
@@ -3553,14 +3559,8 @@ export class TillApp extends LitElement {
 
   #onCounterKitchenNote(event: CustomEvent<SaveKitchenNoteDetail>): void {
     event.stopPropagation();
-    const editor = event
-      .composedPath()
-      .find(
-        (node) => node instanceof HTMLElement && node.localName === "till-order-kitchen-note",
-      ) as TillOrderKitchenNote | undefined;
-    const table = event
-      .composedPath()
-      .some((node) => node instanceof HTMLElement && node.localName === "till-table-order-screen");
+    const editor = eventElement(event, "till-order-kitchen-note");
+    const table = eventElement(event, "till-table-order-screen");
     if (table) void this.#partyKitchenNote.start(event.detail, editor);
     else void this.#counterKitchenNote.start(event.detail, editor);
   }
@@ -6665,14 +6665,7 @@ export class TillApp extends LitElement {
         @save-kitchen-note=${(event: CustomEvent<SaveKitchenNoteDetail>) => void this.#onCounterKitchenNote(event)}
         @close-kitchen-note=${(event: CustomEvent<{ scopeKey: string; visit: number }>) => {
           event.stopPropagation();
-          if (
-            event
-              .composedPath()
-              .some(
-                (node) =>
-                  node instanceof HTMLElement && node.localName === "till-table-order-screen",
-              )
-          ) {
+          if (eventElement(event, "till-table-order-screen")) {
             this.#partyKitchenNote.close();
           } else {
             this.#counterKitchenNote.close(event.detail.scopeKey, event.detail.visit);
@@ -6680,19 +6673,12 @@ export class TillApp extends LitElement {
         }}
         @confirm-payment=${(event: Event) => void this.#counterTender.onConfirmPayment(event, false, tenderAgreement(event))}
         @choose-invoice=${(event: Event) =>
-          this.#invoiceRecipient.chooseCounter(
-            event
-              .composedPath()
-              .find(
-                (node): node is HTMLElement =>
-                  node instanceof HTMLElement && node.localName === "wt-row-actions",
-              ),
-          )}
+          this.#invoiceRecipient.chooseCounter(eventElement(event, "wt-row-actions"))}
         @choose-receipt-language=${() => this.#receiptLanguage.chooseCounter()}
         @collect-card=${(event: Event) => void this.#counterTender.onCollectCard(event, tenderAgreement(event))}
         @card-outcome-dismissed=${() => (this.dismissedCardOutcome = this.cardOutcome)}
         @check-before-tender=${(event: Event) => this.#counterTender.onCheckBeforeTender(event)}
-        @place-order=${() => void this.#counterPlacement.place()}
+        @place-order=${() => (this.#store.unplaced ? this.renderRoot.querySelector("till-order-destination")?.open() : void this.#counterPlacement.place())}
         @collect-order=${(event: Event) => void this.#counterTender.onCollectOrder(event)}
         @paid-counter-receipt=${({ detail }: CustomEvent<{ id: string; saleId: string; current: () => boolean }>) => void this.#opening.openHistoricalReceipt({ saleId: detail.saleId, workingOrderId: detail.id, refundId: null, returnTo: "origin", giveBack: false }, detail.current)}
         @hand-over-order=${({ detail }: CustomEvent<{ id: string }>) => void this.#handOver.order(detail.id)}
@@ -7162,6 +7148,19 @@ export class TillApp extends LitElement {
                       ? this.#bodies.activeTabBody()
                       : keyed(lockKey, lockScreen())
         }
+        <till-order-destination
+          .options=${this.#placementOptions}
+          .counter=${counters.find((c) => c.id === this.counterServiceZoneId)?.name}
+          .placement=${this.#counterPlacement}
+          .seated=${async (tableId: string, billId: string) => {
+            const session = this.#operatorSession;
+            this.#onTabSelect("floor");
+            const read = await this.#floorRead.refresh();
+            if (session !== this.#operatorSession) return;
+            if (!read) this.errorKey = "table.reread_failed";
+            else await this.#tableOpener.openTableFromEvent({ tableId, seated: true, billId });
+          }}
+        ></till-order-destination>
       </div>
     `;
   }
