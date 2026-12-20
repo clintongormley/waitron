@@ -69,7 +69,7 @@ Copia i adapta el paràgraf següent.
 _correu electrònic de privacitat_. Fem servir les teues dades per gestionar el contracte, l’accés a
 Waitron i el registre diari de jornada, que per llei hem de conservar quatre anys. Waitron registra
 qui cobra una venda, modifica una comanda, autoritza una anul·lació, sol·licita o autoritza un
-reemborsament i obre el calaix o n’autoritza l’obertura. També registra el dispositiu amb què fitxes
+reemborsament i obri el calaix o n’autoritza l’obertura. També registra el dispositiu amb què fitxes
 l’entrada. Pots exercir els drets d’accés, rectificació, supressió, limitació, oposició i
 portabilitat escrivint a _correu electrònic de privacitat_ i pots presentar una reclamació davant
 l’AEPD. Trobaràs més informació a _adreça de la pàgina de privacitat_.
@@ -313,7 +313,7 @@ el registre diari de jornada que exigix la llei.
   en un full de càlcul d’Excel.
 
 **Qui ha fet què a la caixa.** Waitron registra qui cobra vendes, canvia comandes, autoritza
-anul·lacions, demana o autoritza reemborsaments i obre el calaix o n’autoritza l’obertura.
+anul·lacions, demana o autoritza reemborsaments i obri el calaix o n’autoritza l’obertura.
 
 - Finalitat — identificar els responsables de cada venda, canvi de comanda, anul·lació,
   reemborsament i obertura de calaix.
@@ -560,7 +560,7 @@ Un dispositiu eliminat pot demanar tornar i aparéixer a **Sol·licituds d’apa
 **Denega** si has perdut el dispositiu.
 
 **Robatori d’un telèfon o portàtil utilitzat per accedir al tauler.** Eliminar el dispositiu només
-tanca les sessions de caixa. La sessió del tauler pertany a la persona. Un administrador obre
+tanca les sessions de caixa. La sessió del tauler pertany a la persona. Un administrador obri
 **Usuaris** i tria **Restablix l’accés** per a esta persona. Això li tanca totes les sessions,
 esborra el PIN, la contrasenya, les claus d’accés, la configuració de dos factors, els codis de
 recuperació i la vinculació amb Google i li envia una invitació nova si el correu està configurat.
@@ -578,10 +578,10 @@ utilitza les contrasenyes i les claus dels proveïdors, com les del servidor de 
 ningú introduïsca cap clau. Considera-les exposades i canvia-les a cada proveïdor, incloses les
 claus d’accés a la ubicació de la còpia de seguretat. També hi ha el certificat per enviar els
 registres de factures a l’Agència Tributària i la seua frase de pas. Consulta amb l’assessor com
-substituir-lo. El servidor conserva la clau de xifratge que obre les còpies programades i la que
+substituir-lo. El servidor conserva la clau de xifratge que obri les còpies programades i la que
 protegix els secrets del segon factor. Tria **Restablix l’accés** per a cada persona que fa servir
 dos factors. Waitron ho rebutja per a l’únic administrador actiu amb accés al tauler. Este
-administrador obre **Configuració del compte**, tria **Desactiva** al costat d’**Aplicació
+administrador obri **Configuració del compte**, tria **Desactiva** al costat d’**Aplicació
 d’autenticació** i la torna a configurar.
 
 **Pèrdua del paquet de recuperació.** Cada paquet conté la clau mestra. Per recuperar les dades
@@ -590,7 +590,7 @@ seguretat, però qui el tinga pot obrir qualsevol fitxer de còpia o còpia cont
 tinga accés. Pot desxifrar les contrasenyes i les claus que conté, incloses les d’accés a la
 ubicació de la còpia i la que protegix els secrets del segon factor. Tria també **Restablix
 l’accés** per a cada persona que utilitza dos factors. Waitron ho rebutja per a l’únic administrador
-actiu amb accés al tauler. Este administrador obre **Configuració del compte**, tria **Desactiva**
+actiu amb accés al tauler. Este administrador obri **Configuració del compte**, tria **Desactiva**
 al costat d’**Aplicació d’autenticació** i la torna a configurar.
 
 Revoca les claus d’accés antigues al proveïdor d’emmagatzematge. Waitron no ho pot fer per tu. A
