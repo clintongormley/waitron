@@ -42,7 +42,7 @@ Waitron t’ajuda a respondre les peticions de les persones.
   que ha creat. Consulta [Descarrega les teues dades](staff.md#own-data).
 - A **Usuaris**, un administrador pot triar **Descarrega les seues dades** al menú de la fila d’una
   altra persona. Consulta [Descarrega les dades d’una altra persona](staff.md#person-data).
-- A **Comandes**, un administrador pot cercar per NIF les factures completes d’un client i
+- A **Comandes**, un administrador pot buscar per NIF les factures completes d’un client i
   descarregar-les. Consulta [Descarrega les dades d’un client de
   facturació](staff.md#invoice-customer-data).
 - A **Usuaris**, un encarregat pot corregir els noms i el telèfon amb **Edita**. Un administrador
@@ -93,12 +93,12 @@ recull. Les dades pròpies d’una societat no són dades personals.
 
 Copia i adapta el paràgraf següent.
 
-**Protecció de dades.** _Raó social del local_ fa servir el teu nom, NIF i adreça per emetre esta
-factura i complir les obligacions fiscals, inclòs l’enviament del registre de la factura a l’Agència
-Tributària amb el teu nom i NIF. Si els suggeriments d’adreces estaven activats, és possible que
-Waitron Cloud haja enviat a Google Maps l’adreça que ha escrit el personal i el suggeriment que haja
-triat. Per exercir els teus drets i obtindre més informació, consulta _correu electrònic de
-privacitat_ i _adreça de la pàgina de privacitat_.
+**Protecció de dades.** _Raó social del local_ tracta el vostre nom, el vostre NIF i la vostra
+adreça per emetre esta factura i complir les obligacions fiscals, inclòs l’enviament a l’Agència
+Tributària d’un registre de la factura amb el vostre nom i NIF. Si els suggeriments d’adreces
+estaven activats, és possible que Waitron Cloud enviara a Google Maps l’adreça que va escriure el
+personal i el suggeriment que va triar, si en va triar cap. ontact: "Drets i més informació:
+_correu electrònic de privacitat_ i _adreça de la pàgina de privacitat_.
 
 Quan Waitron envia una factura completa per correu, hi inclou l’avís amb la raó social i el correu i
 la pàgina de la targeta **Privacitat**. Si fas servir un servidor de correu propi, l’avís seguix
@@ -108,7 +108,7 @@ frase condicional sobre els suggeriments d’adreces. Si no has indicat ni el co
 missatge no inclou cap avís. Com que arriba després de recollir les dades, mostra també l’avís on
 les reculls, per exemple en un cartell al costat de la caixa.
 
-Per imprimir-ne una versió breu, escriu-la a **Missatge al peu**. A **Departaments i zones**, obre
+Per imprimir-ne una versió breu, escriu-la a **Missatge al peu**. A **Departaments i zones**, obri
 el departament i tria la pestanya **Rebuts**. El text ix al peu dels tiquets simplificats i les
 factures completes que imprimix la caixa per a este departament. També ix a la còpia A4 de la
 factura completa, impresa o en PDF, inclòs el PDF que envies per correu. Configura’l per separat a
@@ -118,7 +118,7 @@ hages posat les teues dades.
 
 Copia i adapta el paràgraf següent.
 
-**Protecció de dades.** _Raó social del local_ fa servir el teu nom, NIF i adreça per emetre la
+**Protecció de dades.** _Raó social del local_ tracta el vostre nom, el vostre NIF i la vostra adreça per emetre la
 factura. Drets i més informació a _adreça de la pàgina de privacitat_.
 
 Consulta amb l’assessor si la llei exigix una línia sobre privacitat a la factura mateixa.
@@ -134,10 +134,10 @@ reserva](modules.md#booking-payment-record)).
 
 Copia i adapta el paràgraf següent.
 
-**Reserva.** _Raó social del local_ conserva el teu nom i telèfon per a la reserva. Si ens
-comuniques una al·lèrgia, l’anotem per preparar el menjar amb seguretat. Pots demanar-nos accés a
+**Reserva.** _Raó social del local_ conserva el vostre nom i telèfon per a la reserva. Si ens
+comuniqueu una al·lèrgia, l’anotem per preparar el menjar amb seguretat. Podeu demanar-nos accés a
 les dades, que les corregim o les esborrem, i exercir els altres drets de protecció de dades.
-Trobaràs més informació a _adreça de la pàgina de privacitat_.
+Trobareu més informació a _adreça de la pàgina de privacitat_.
 
 Abans del primer enviament, la caixa demana al personal que responga **Hi ha al·lèrgies en esta
 taula?** Dona l’avís sobre al·lèrgies abans de recollir les dades, tant si han reservat com si no.
@@ -147,8 +147,8 @@ el nom del client. Inclou també estos clients a l’avís de privacitat.
 Copia i adapta el paràgraf següent.
 
 **Al·lèrgies.** _Raó social del local_ registra a qui afecta l’al·lèrgia, els al·lèrgens i les notes
-que ens dones per a l’estació per preparar el menjar amb seguretat. L’estació rep estes dades.
-Pots demanar-nos accés a les dades, que les corregim o les esborrem, i exercir els altres drets de
+que ens doneu per a l’estació per preparar el menjar amb seguretat. L’estació rep estes dades.
+Podeu demanar-nos accés a les dades, que les corregim o les esborrem, i exercir els altres drets de
 protecció de dades. Més informació a _correu electrònic de privacitat_ i _adreça de la pàgina de
 privacitat_.
 
@@ -166,8 +166,8 @@ tenen al·lèrgies. Per a cada col·lectiu, la llei demana que hi indiques els p
 - Si invoques un interés legítim, quin interés perseguixes tu o un tercer.
 - Qui rep les dades o quines categories de destinataris hi ha, si escau. Per exemple, l’Agència
   Tributària per a les factures i els proveïdors de correu i d’emmagatzematge de còpies. Si el
-  personal cerca adreces de clients per facturar, inclou Waitron Cloud i Google Maps com a
-  destinataris del text de cerca i del suggeriment triat. Si pot enviar informes de problemes,
+  personal busca adreces de clients per facturar, inclou Waitron Cloud i Google Maps com a
+  destinataris del text de busca i del suggeriment triat. Si pot enviar informes de problemes,
   inclou Waitron com a destinatari a través de Waitron Cloud. Rep els codis d’error, els orígens, la
   versió de Waitron, l’hora de l’informe i dades bàsiques de la instal·lació vinculades al registre
   del servidor a Cloud, a més de la descripció que envie l’administrador. Si actives els informes
@@ -193,13 +193,13 @@ tenen al·lèrgies. Per a cada col·lectiu, la llei demana que hi indiques els p
 
 Per començar la pàgina, copia i adapta este paràgraf.
 
-**Qui és responsable de les teues dades.** _Raó social del local_ (_NIF_), _adreça_. Per a qualsevol
-qüestió sobre les teues dades, escriu a _correu electrònic de privacitat_.
+**Qui és responsable de les vostres dades.** _Raó social del local_ (_NIF_), _adreça_. Per a qualsevol
+qüestió sobre les vostres dades, escriviu a _correu electrònic de privacitat_.
 
 ## La pàgina i el correu de privacitat a Waitron {#privacy-settings}
 
 Waitron guarda amb les dades del local l’adreça de la pàgina amb l’avís complet i el correu on et
-poden escriure sobre les dades personals. A **Ajustos del local**, obre **Local** i busca la targeta
+poden escriure sobre les dades personals. A **Ajustos del local**, obri **Local** i busca la targeta
 **Privacitat**. Tria **Edita**, ompli un camp o tots dos i tria **Guarda**.
 
 - A **Pàgina de l’avís de privacitat**, escriu l’adreça completa, començant per `https://` o
@@ -338,7 +338,7 @@ dades i Waitron li pot enviar la factura per correu electrònic.
 - Dades — nom, NIF, adreça, país i correu al qual s’ha enviat o s’havia d’enviar la factura.
 - Destinataris — l’Agència Tributària rep amb cada registre el nom i el NIF del client, però no
   l’adreça. Amb els suggeriments d’adreces activats, Waitron Cloud envia a Google Maps el text del
-  carrer que cerca i el suggeriment que triï el personal. El proveïdor de correu gestiona cada
+  carrer que busca i el suggeriment que trie el personal. El proveïdor de correu gestiona cada
   factura enviada amb un PDF que conté nom, NIF i adreça. La gestoria rep el llibre de càlcul de
   **Descarrega per a la gestoria (XLSX)** de **Vendes i cobraments** si l’hi envies. El full de
   factures emeses inclou el nom, el NIF i l’adreça registrats. Els fulls de pagaments ajornats i
@@ -347,7 +347,7 @@ dades i Waitron li pot enviar la factura per correu electrònic.
   Conserva tots els tiquets que envia a impressores de tiquets o d’estació i no n’esborra cap. Les
   dades del client d’una factura impresa a la caixa també queden a la base de dades. La factura A4
   es torna a generar cada vegada que s’imprimix i no se’n conserva la còpia impresa.
-- Seguretat — les mesures comunes a totes les entrades. A **Cerca un compte o tiquet**, l’adreça es
+- Seguretat — les mesures comunes a totes les entrades. A **Busca un compte o tiquet**, l’adreça es
   veu a les caixes amb permís per imprimir tiquets. A **Comandes**, la veu el personal amb permís
   per enviar factures per correu. Protegix les còpies en paper.
 
@@ -415,7 +415,7 @@ pagament.
   referències del proveïdor de pagaments. Si el proveïdor els comunica, el tipus, els quatre últims
   dígits, la forma de presentació i el codi s’imprimixen als tiquets i factures de la venda, inclòs
   el PDF enviat per correu, i al comprovant de targeta. La caixa també els mostra en obrir la venda
-  a **Cerca un compte o tiquet**.
+  a **Busca un compte o tiquet**.
 - Destinataris — el proveïdor de pagaments que has triat. El seu lector llig la targeta. Waitron
   li envia l’import i les referències pròpies de la comanda, sense dades del client. El proveïdor de
   correu intervé en cada factura que envies per correu.
@@ -519,7 +519,7 @@ Al tauler pots consultar la informació següent.
   inicis de sessió al tauler. Consulta [Descarrega les dades d’una altra
   persona](staff.md#person-data).
 - A **Comandes**, **Mostra els detalls** enumera les còpies de tiquets impreses des de **Comandes**
-  o des de **Cerca un compte o tiquet** a la caixa i qui les ha imprés. Per a una factura completa
+  o des de **Busca un compte o tiquet** a la caixa i qui les ha imprés. Per a una factura completa
   també hi consta cada impressió o enviament per correu, qui ho ha demanat si ho ha fet algú i qui
   n’ha descarregat el PDF. Amb permís per enviar factures per correu pots veure l’adreça de cada
   intent.
@@ -556,7 +556,7 @@ A **Dispositius**, [anota la data i l’hora exactes d’**Última
 connexió**](data-protection.md#breach-records) i tria **Elimina** a la fila. Això tanca totes les
 sessions del personal al dispositiu i n’impedix la connexió. Waitron rebutja l’eliminació si s’hi
 està fent un pagament. Consulta les còpies de dades de cada persona per saber qui l’ha fet servir.
-Un dispositiu eliminat pot demanar tornar i aparèixer a **Sol·licituds d’aparellament**. Tria
+Un dispositiu eliminat pot demanar tornar i aparéixer a **Sol·licituds d’aparellament**. Tria
 **Denega** si has perdut el dispositiu.
 
 **Robatori d’un telèfon o portàtil utilitzat per accedir al tauler.** Eliminar el dispositiu només
