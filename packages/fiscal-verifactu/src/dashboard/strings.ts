@@ -886,12 +886,15 @@ export const AEAT_CERTIFICATE_CODE_MESSAGES = {
     es: es["aeat_certificate.refused.too_large"],
     "gl-ES": gl["aeat_certificate.refused.too_large"],
     "ca-ES": ca["aeat_certificate.refused.too_large"],
+    "ca-ES-valencia":
+      valencia["aeat_certificate.refused.too_large"] ?? ca["aeat_certificate.refused.too_large"],
   },
   "fiscal.certificate_not_used": {
     en: en["aeat_certificate.not_filing"],
     es: es["aeat_certificate.not_filing"],
     "gl-ES": gl["aeat_certificate.not_filing"],
     "ca-ES": ca["aeat_certificate.not_filing"],
+    "ca-ES-valencia": valencia["aeat_certificate.not_filing"] ?? ca["aeat_certificate.not_filing"],
   },
   "fiscal.certificate_request_invalid": {
     en: "Waitron could not read this request.",

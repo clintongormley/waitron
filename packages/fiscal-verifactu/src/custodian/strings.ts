@@ -358,6 +358,10 @@ const ca: typeof en = {
 };
 const valencia: typeof en = {
   ...ca,
+  originalWarning:
+    "Conserva un sol original on pugues escriure. Qualsevol altra còpia reflectix només un moment concret. L’eina no pot impedir que una còpia nova o modificada imprimisca un altre original.",
+  actualAttestation:
+    "He comprovat el full físic en una sessió neta, conserve el mateix original vigent, n’he registrat l’emissió i accepte els límits de la custòdia.",
   separate:
     "Utilitza l’eina guardada sense connexió a l’ordinador independent de la persona responsable de la custòdia.",
   snapshotWarning:

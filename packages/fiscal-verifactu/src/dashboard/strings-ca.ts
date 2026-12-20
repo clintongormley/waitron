@@ -36,7 +36,7 @@ export const ca: Record<AeatCertificateKey, string> = {
   "aeat_certificate.diagnosis.http":
     "La comprovació ha rebut el codi HTTP {status}. No s’ha determinat la causa. No s’ha canviat res.",
   "aeat_certificate.diagnosis.query":
-    "La consulta amb el fitxer del certificat triat ha acabat a les {time}. No s’ha instal·lat res. Això no garanteix que el proper enviament tingui èxit.",
+    "La consulta amb el fitxer del certificat triat ha acabat ({time}). No s’ha instal·lat res. Això no garanteix que el proper enviament tingui èxit.",
   "aeat_certificate.diagnosis.repair": "Aquí no es poden fer reparacions.",
   "aeat_certificate.diagnosis.intro":
     "Obrir aquest tauler no envia res a l’AEAT. «Torna a llegir» comprova el fitxer triat sense contactar amb l’AEAT. «Comprova» fa una sola consulta de lectura a l’AEAT. No envia registres ni instal·la res.",
@@ -161,7 +161,7 @@ export const ca: Record<AeatCertificateKey, string> = {
   "fiscal_filing.load_error": "No s’ha pogut carregar l’informe d’enviament fiscal.",
   "fiscal_filing.intro":
     "Com s’envien a l’AEAT els registres de facturació d’aquest servidor i quins necessiten una decisió.",
-  "fiscal_filing.read_at": "Última lectura a les {time}",
+  "fiscal_filing.read_at": "Última lectura · {time}",
   "fiscal_filing.refresh": "Actualitza",
   "fiscal_filing.export": "Exporta els casos per a l’assessor fiscal",
   "fiscal_filing.not_filing": "Aquest servidor no envia registres de facturació a l’AEAT.",
@@ -189,7 +189,7 @@ export const ca: Record<AeatCertificateKey, string> = {
   "fiscal_filing.conflict.cancelled": "La factura {number} consta com a anul·lada a l’AEAT.",
   "fiscal_filing.conflict.no_evidence":
     "No s’ha desat la resposta de l’AEAT per a la factura {number}.",
-  "fiscal_filing.conflict.seen": "Detectat a les {time}",
+  "fiscal_filing.conflict.seen": "Detectat · {time}",
   "fiscal_filing.progress": "Estat dels enviaments",
   "fiscal_filing.state.pendiente": "Pendents",
   "fiscal_filing.state.enviando": "En curs",
@@ -210,7 +210,7 @@ export const ca: Record<AeatCertificateKey, string> = {
   "fiscal_filing.warnings.reply": "Respostes de l’AEAT que no coincideixen amb l’enviament",
   "fiscal_filing.warnings.reply.line":
     "La resposta de l’AEAT als {sent} registres enviats junts tenia un nombre de línies diferent ({lines}). Waitron no n’ha aplicat cap.",
-  "fiscal_filing.warnings.reply.seen": "Vist a les {time}",
+  "fiscal_filing.warnings.reply.seen": "Vist · {time}",
   "fiscal_filing.warnings.reply.now":
     "En rebre la resposta, Waitron ha tornat a deixar pendents d’enviament tots els registres excepte els que ja estaven retinguts, que han continuat retinguts. L’estat actual de cadascun figura a «Detalls tècnics».",
   "fiscal_filing.warnings.reply.csv": "Codi de l’enviament (CSV)",
@@ -224,9 +224,9 @@ export const ca: Record<AeatCertificateKey, string> = {
   "fiscal_filing.warnings.record.flagged":
     "La factura {number} ({date}) conté un detall que l’AEAT accepta però pot assenyalar.",
   "fiscal_filing.warnings.record.totals_unknown":
-    "Els totals d’una factura no quadren amb les línies d’impostos. Registrat a les {time}.",
+    "Els totals d’una factura no quadren amb les línies d’impostos. Registrat ({time}).",
   "fiscal_filing.warnings.record.flagged_unknown":
-    "Una factura conté un detall que l’AEAT accepta però pot assenyalar. Registrat a les {time}.",
+    "Una factura conté un detall que l’AEAT accepta però pot assenyalar. Registrat ({time}).",
   "fiscal_filing.warnings.record.fields": "Camps i codis de comprovació",
   "fiscal_filing.history": "Possibles buits a l’historial",
   "fiscal_filing.history.not_issued": "Factures que té l’AEAT i que aquest servidor no ha emès",
@@ -241,7 +241,7 @@ export const ca: Record<AeatCertificateKey, string> = {
   "fiscal_filing.history.identity.line_none_held":
     "La identitat fiscal ha canviat de {earlier} a {new} sense traspàs. Aquest servidor no conserva cap factura amb la identitat {earlier}. Pot haver-hi factures amb la identitat {earlier} que aquest servidor no tingui.",
   "fiscal_filing.history.identity.invoice": "{number} ({date})",
-  "fiscal_filing.history.identity.changed": "Canvi a les {time}",
+  "fiscal_filing.history.identity.changed": "Canvi · {time}",
   "fiscal_filing.history.identity.none": "No se n’ha trobat cap.",
   "fiscal_filing.cases.none": "Cap cas necessita una decisió.",
   "fiscal_filing.case_unavailable": "Aquest cas d’enviament ja no està disponible.",
@@ -425,7 +425,7 @@ export const ca: Record<AeatCertificateKey, string> = {
   "fiscal_filing.detail.previous": "Empremta anterior",
   "fiscal_filing.detail.then": "Resposta de l’AEAT en obrir el cas",
   "fiscal_filing.detail.latest": "Última resposta de l’AEAT",
-  "fiscal_filing.detail.sent": "enviat a les {time}",
+  "fiscal_filing.detail.sent": "enviat · {time}",
   "fiscal_filing.detail.observations": "Què ha dit l’AEAT sobre la factura",
   "fiscal_filing.detail.observation": "Intent {attempt}, {time}: {state} {code} {description}",
   "fiscal_filing.detail.lookup": "Consulta, {time}: a l’AEAT consta com a {state}",
@@ -434,6 +434,7 @@ export const ca: Record<AeatCertificateKey, string> = {
   "fiscal_filing.detail.now": "Què passa ara",
 };
 export const valencia: Partial<Record<AeatCertificateKey, string>> = {
+  "aeat_certificate.diagnosis.repair": "Ací no es poden fer reparacions.",
   "aeat_certificate.diagnosis.confirm": "Utilitza este certificat",
   "aeat_certificate.diagnosis.stop": "Para",
   "aeat_certificate.diagnosis.reload_card": "Para i torna a carregar la fitxa guardada",
@@ -446,7 +447,7 @@ export const valencia: Partial<Record<AeatCertificateKey, string>> = {
     "El fitxer del certificat coincideix amb el registre d’instal·lació guardat.",
   "aeat_certificate.diagnosis.no_saved": "No hi ha cap registre d’instal·lació guardat.",
   "aeat_certificate.diagnosis.query":
-    "La consulta amb el fitxer del certificat triat ha acabat a les {time}. No s’ha instal·lat res. Això no garanteix que el proper enviament tinga èxit.",
+    "La consulta amb el fitxer del certificat triat ha acabat ({time}). No s’ha instal·lat res. Això no garanteix que el proper enviament tinga èxit.",
   "aeat_certificate.diagnosis.intro":
     "Obrir este tauler no envia res a l’AEAT. «Torna a llegir» comprova el fitxer triat sense contactar amb l’AEAT. «Comprova» fa una sola consulta de lectura a l’AEAT. No envia registres ni instal·la res.",
   "aeat_certificate.not_accepted_on": "L’AEAT no ha acceptat este certificat el {date}.",

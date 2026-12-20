@@ -1079,6 +1079,7 @@ const topics: {
     name: "Catalan and Valencian certificate refusals",
     english: localizedCodeText(AEAT_CERTIFICATE_CODE_MESSAGES, "en"),
     base: localizedCodeText(AEAT_CERTIFICATE_CODE_MESSAGES, "ca-ES"),
+    overrides: localizedCodeText(AEAT_CERTIFICATE_CODE_MESSAGES, "ca-ES-valencia"),
   },
   {
     name: "Catalan and Valencian outside custody",
