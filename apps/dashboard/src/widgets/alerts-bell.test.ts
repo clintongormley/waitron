@@ -89,6 +89,27 @@ const q = (el: AlertsBell, sel: string): HTMLElement | null => qa(el, sel)[0] ??
 const focused = (el: AlertsBell) => focusInAlertRows(el.shadowRoot!);
 
 describe("dashboard-alerts-bell", () => {
+  it("keeps a refused action separate from the failed read and the alert rows", async () => {
+    const { el } = await mountWidget<AlertsBell>("dashboard-alerts-bell", {
+      alerts: [event("1")],
+      readError: { code: "server.internal" },
+    });
+    el.open();
+    await el.updateComplete;
+    expect(q(el, "[data-first-read-failed]")).not.toBeNull();
+    await document.fonts.ready;
+    const top = () => q(el, "ul")!.getBoundingClientRect().top;
+    const before = top();
+    el.error = "alert.not_found";
+    await el.updateComplete;
+    expect(q(el, ".list-refusal wt-banner")).not.toBeNull();
+    expect(top()).toBe(before);
+    expect(qa(el, "dashboard-alert-row")).toHaveLength(1);
+    const dismissed = vi.fn();
+    el.addEventListener("dismiss-alert-error", dismissed);
+    await userEvent.keyboard("{Escape}");
+    await expect.poll(() => dismissed.mock.calls.length).toBe(1);
+  });
   it.each([390, 1280])("shows the See all action in a full panel at %d px", async (width) => {
     const before = { width: window.innerWidth, height: window.innerHeight };
     onTestFinished(() => page.viewport(before.width, before.height));
@@ -360,6 +381,31 @@ describe("dashboard-alerts-bell", () => {
       expect(q(el, "[data-first-read-retry]")?.textContent?.trim()).toBe(retry);
     },
   );
+
+  it("keeps See all reachable when the last alert disappears after a refusal", async () => {
+    const { el } = await mountWidget<AlertsBell>("dashboard-alerts-bell", {
+      alerts: [event("1")],
+      error: "alert.not_found",
+    });
+    el.open();
+    el.alerts = [];
+    await el.updateComplete;
+    const seeAll = q(el, "[data-test=alerts-see-all]")!;
+    expect(q(el, "[role=alert]")!.getBoundingClientRect().bottom).toBeLessThanOrEqual(
+      seeAll.getBoundingClientRect().top,
+    );
+    const dismissed = vi.fn();
+    el.addEventListener("dismiss-alert-error", dismissed);
+    const banner = q(el, "wt-banner[role=alert]");
+    expect(banner).not.toBeNull();
+    await userEvent.click(banner!.shadowRoot!.querySelector("wt-icon-button")!);
+    expect(dismissed).toHaveBeenCalledOnce();
+    expect(popup(el).matches(":popover-open")).toBe(true);
+    dismissed.mockClear();
+    await userEvent.click(seeAll);
+    await expect.poll(() => dismissed.mock.calls.length).toBe(1);
+    expect(popup(el).matches(":popover-open")).toBe(false);
+  });
 
   it("centres the empty sentence between the heading and See all", async () => {
     setLocale("en-GB");

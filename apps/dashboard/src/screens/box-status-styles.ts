@@ -79,11 +79,6 @@ export const boxStatusStyles = css`
   .aside {
     color: var(--wt-color-text-muted);
   }
-  .refusal {
-    margin: 0;
-    font-size: var(--wt-font-size-sm);
-    color: var(--wt-color-danger);
-  }
   .actions {
     grid-area: actions;
     display: flex;
@@ -126,10 +121,6 @@ export const boxStatusStyles = css`
     display: flex;
     gap: var(--wt-space-2);
     align-items: center;
-    margin: 0 0 var(--wt-space-4);
-  }
-  .error {
-    color: var(--wt-color-danger);
     margin: 0 0 var(--wt-space-4);
   }
   .load-error {

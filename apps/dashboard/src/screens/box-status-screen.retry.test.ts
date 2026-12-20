@@ -428,7 +428,9 @@ describe("box-status-screen Retry now", () => {
 
         await userEvent.click(q(el, "[data-test=free]") as HTMLElement);
         await flush(el);
-        expect(text(q(el, "p.error[role=alert]"))).toBe(codeMessage("authorization.not_permitted"));
+        expect(text(q(el, "h1 + .form-message[role=alert]"))).toBe(
+          codeMessage("authorization.not_permitted"),
+        );
         expect(text(refusalOf(el))).toBe(codeMessage(code));
       },
     );

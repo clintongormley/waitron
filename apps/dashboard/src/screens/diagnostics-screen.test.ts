@@ -94,6 +94,9 @@ describe("diagnostics-screen", () => {
       const search = page.getByRole("searchbox", { name: t("diagnostics.filter.search") });
       await expect.element(search).toBeVisible();
       await document.fonts.ready;
+      expect(q(el, "[data-test=clear]")!.getBoundingClientRect().top).toBe(
+        q(el, "[data-test=toggle-pause]")!.getBoundingClientRect().top,
+      );
       const input = search.element() as HTMLInputElement;
       const style = getComputedStyle(input);
       const metrics = document.createElement("canvas").getContext("2d")!;
@@ -392,33 +395,40 @@ describe("diagnostics-screen", () => {
     const { el } = await mountWidget<DiagnosticsScreen>("dashboard-diagnostics-screen", { api });
     await flush(el);
     expect(q(el, "[data-first-read-failed]")).not.toBeNull();
-    expect(q(el, ".error")).toBeNull();
+    expect(q(el, ".form-message")).toBeNull();
     const banner = q(el, "[role=alert]")?.textContent;
     expect(banner).toContain(codeMessage("management_session.required", "es-ES"));
     expect(banner).not.toContain("management_session.required");
   });
 
-  it("falls back to server.internal when a rejected poll carries no code", async () => {
-    const getVerbosity = vi
-      .fn()
-      .mockResolvedValueOnce({ level: "info", revertsAt: null })
-      .mockRejectedValue({});
-    const api = stubApi({ getVerbosity });
-    const { el } = await mountWidget<DiagnosticsScreen>("dashboard-diagnostics-screen", { api });
-    await expect.poll(() => q(el, "[data-test=log]")).not.toBeNull();
-    await expect.poll(() => errorKey(el), { timeout: 4000 }).toBe("server.internal");
-    await el.updateComplete;
-    expect(q(el, ".error")?.textContent).toBe(codeMessage("server.internal"));
-  });
+  it.each([{ code: undefined }, { code: "connection.failed", status: 502 }])(
+    "names the log when a poll is refused with %j",
+    async (failure) => {
+      const getVerbosity = vi
+        .fn()
+        .mockResolvedValueOnce({ level: "info", revertsAt: null })
+        .mockRejectedValue(failure);
+      const api = stubApi({ getVerbosity });
+      const { el } = await mountWidget<DiagnosticsScreen>("dashboard-diagnostics-screen", { api });
+      await expect.poll(() => q(el, "[data-test=log]")).not.toBeNull();
+      await expect.poll(() => q(el, "[data-first-read-retry]"), { timeout: 4000 }).not.toBeNull();
+      await el.updateComplete;
+      expect(q(el, ".filters + [data-first-read-failed] [role=alert]")?.textContent?.trim()).toBe(
+        t("diagnostics.load_error"),
+      );
+      expect(q(el, "[data-test=log]")).not.toBeNull();
+    },
+  );
 
   it("names the log, with no error line, when the first read is rejected with no code", async () => {
     const api = stubApi({ getVerbosity: vi.fn().mockRejectedValue({}) });
     const { el } = await mountWidget<DiagnosticsScreen>("dashboard-diagnostics-screen", { api });
     await flush(el);
+    expect(el.shadowRoot!.querySelectorAll("[data-first-read-retry]")).toHaveLength(1);
     expect(q(el, "[data-first-read-failed] [role=alert]")?.textContent?.trim()).toBe(
       t("diagnostics.load_error"),
     );
-    expect(q(el, ".error")).toBeNull();
+    expect(q(el, ".form-message")).toBeNull();
   });
 
   it("surfaces a rejected raise as a localised role=alert", async () => {
@@ -482,7 +492,7 @@ describe("diagnostics-screen messages across an outage", () => {
     await flush(el);
     expect(q(el, "wt-placeholder")).toBeNull();
     expect(q(el, "[data-test=empty]")).toBeNull();
-    expect(q(el, ".error")?.textContent).toBe(codeMessage("authorization.not_permitted"));
+    expect(q(el, ".form-message")?.textContent).toBe(codeMessage("authorization.not_permitted"));
     expect(q(el, "[data-first-read-failed] [role=alert]")?.textContent?.trim()).toBe(
       readStateCopy(currentLocale()).unreachable,
     );
@@ -501,7 +511,7 @@ describe("diagnostics-screen messages across an outage", () => {
     expect(q(el, "[data-first-read-failed] [role=alert]")?.textContent?.trim()).toBe(
       t("diagnostics.load_error"),
     );
-    expect(q(el, ".error")).toBeNull();
+    expect(q(el, ".form-message")).toBeNull();
     expect(q(el, "wt-placeholder")).toBeNull();
     q(el, "[data-first-read-retry]")!.focus();
     await userEvent.keyboard("{Enter}");
@@ -573,7 +583,9 @@ describe("diagnostics-screen messages across an outage", () => {
       await vi.advanceTimersByTimeAsync(0);
       await vi.advanceTimersByTimeAsync(1500);
       await el.updateComplete;
-      expect(q(el, "[role=alert]")?.textContent).toBe(codeMessage("connection.failed"));
+      expect(q(el, "[data-first-read-failed] [role=alert]")?.textContent?.trim()).toBe(
+        readStateCopy(currentLocale()).unreachable,
+      );
 
       q(el, "[data-test=raise-verbosity]")!.click();
       await vi.advanceTimersByTimeAsync(0);
@@ -828,7 +840,7 @@ it.each([
   const action = q(el, '[data-description-decision="discard"]')!;
   const actionLabel = action.textContent?.trim();
   await userEvent.click(action);
-  await expect.poll(() => q(el, ".error[role=alert]")?.textContent).toBe(refusal);
+  await expect.poll(() => q(el, ".form-message[role=alert]")?.textContent).toBe(refusal);
   expect(actionLabel).toBe(discard);
   expect(q(el, "[data-problem-description]")?.textContent).toContain("Printer jammed");
 });
@@ -862,7 +874,7 @@ it("clears a failed poll's message once a later poll succeeds", async () => {
     expect(q(el, "[data-first-read-failed] [role=alert]")?.textContent?.trim()).toBe(
       readStateCopy(currentLocale()).unreachable,
     );
-    expect(q(el, ".error")).toBeNull();
+    expect(q(el, ".form-message")).toBeNull();
     await vi.advanceTimersByTimeAsync(1500);
     await el.updateComplete;
     expect(q(el, "[role=alert]")).toBeNull();

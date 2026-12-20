@@ -100,7 +100,7 @@ export const catalanVenueSettings = {
   "venue_details.postcode_invalid": "Aquest codi postal no és vàlid.",
   "venue_details.postcode_province": "Aquest codi postal és en una altra província.",
   "venue_details.province_help": "La província no es pot canviar aquí.",
-  "venue_details.retry_preview": "Torna a previsualitzar el rellotge",
+  "venue_details.preview_failed": "No s’ha pogut carregar la previsualització del rellotge.",
   "venue_details.geography_context": "La ubicació no es pot canviar aquí.",
   "venue_details.changed": "Aquest valor ha canviat en una altra sessió.",
   "venue_details.invalid": "El valor no és vàlid.",

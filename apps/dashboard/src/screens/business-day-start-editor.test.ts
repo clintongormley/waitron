@@ -1099,7 +1099,7 @@ it("puts a preview refusal naming the time under the field, without Retry", asyn
     "The clocks change on Sun 25 Oct. The new start can be saved from Mon 26 Oct, 02:30.";
   await expect.poll(() => q<WtInput>(el, "[name=dayCutover]")!.error).toBe(message);
   expect(q<WtFormActions>(el, "wt-form-actions")!.error).toBe("");
-  expect(q(el, "[data-test=preview-retry]")).toBeNull();
+  expect(q(el, "[data-first-read-retry]")).toBeNull();
   expect(save(el).disabled).toBe(true);
   await change(el, "dayCutover", "02:45");
   expect(q<WtInput>(el, "[name=dayCutover]")!.error).toBe(message);
@@ -1156,27 +1156,33 @@ it("offers Retry when a preview fails without naming a field", async () => {
   );
   await click(el, "change");
   await change(el, "dayCutover", "03:00");
-  await expect.poll(() => q(el, "[data-test=preview-retry]")).toBeTruthy();
+  await expect.poll(() => q(el, "[data-first-read-retry]")).toBeTruthy();
+  expect(text(q(el, "[data-first-read-failed] [role=alert]"))).toBe("Can't reach the box.");
+  expect(q(el, "[data-first-read-failed] [data-first-read-retry]")).not.toBeNull();
   expect(q<WtInput>(el, "[name=dayCutover]")!.error).toBe("");
   el.model = { ...october(), revision: 5 };
   await flush(el);
-  expect(q(el, "[data-test=preview-retry]")).toBeNull();
+  expect(q(el, "[data-first-read-retry]")).toBeNull();
 });
 
 it("retries a failed preview for the same business-day start", async () => {
+  setLocale("en-GB");
   const previewBusinessDayStart = vi
     .fn()
-    .mockRejectedValueOnce({ code: "connection.failed" })
+    .mockRejectedValueOnce({ code: "server.internal" })
     .mockResolvedValue(changeoverPreview(tonight));
   const { el } = await rig({ previewBusinessDayStart }, dayModel());
   await click(el, "change");
   await change(el, "dayCutover", "03:00");
-  await expect.poll(() => q(el, "[data-test=preview-retry]")).toBeTruthy();
+  await expect.poll(() => q(el, "[data-first-read-retry]")).toBeTruthy();
+  expect(text(q(el, "[data-first-read-failed] [role=alert]"))).toBe(
+    "The clock preview could not be loaded.",
+  );
   expect(save(el).disabled).toBe(true);
 
-  await click(el, "preview-retry");
+  q(el, "[data-first-read-retry]")!.click();
   await expect.poll(() => q(el, "[data-test=preview]")).toBeTruthy();
-  expect(q(el, "[data-test=preview-retry]")).toBeNull();
+  expect(q(el, "[data-first-read-retry]")).toBeNull();
   expect(save(el).disabled).toBe(false);
   expect(previewBusinessDayStart.mock.calls).toEqual([
     [{ dayCutover: "03:00", expectedClockRevision: 4 }],

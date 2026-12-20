@@ -3,7 +3,13 @@ import { LitElement, type TemplateResult, html, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import { formatBytes, isUnreachableReadError } from "@waitron/dashboard-kit";
 import { subscribeLocalDay } from "@waitron/shared";
-import { baseStyles, ChangeObserver, pageTitleStyles } from "@waitron/ui";
+import {
+  formMessage,
+  formMessageStyles,
+  baseStyles,
+  ChangeObserver,
+  pageTitleStyles,
+} from "@waitron/ui";
 import { keptRead } from "@waitron/ui/src/first-read-notice.js";
 import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-dialog.js";
@@ -76,6 +82,7 @@ type ReadName = "getBoxHealth" | "listAlerts";
 export class BoxStatusScreen extends LitElement {
   static override styles = [
     baseStyles,
+    formMessageStyles,
     FirstListRead.styles,
     dashboardReadNoticeStyles,
     pageTitleStyles,
@@ -718,9 +725,9 @@ export class BoxStatusScreen extends LitElement {
                 ${
                   this.clockConfirmError === ""
                     ? nothing
-                    : html`<p class="refusal" role="alert" data-test="clock-confirm-refused">
-                        ${this.clockConfirmError}
-                      </p>`
+                    : html`<div data-test="clock-confirm-refused">
+                        ${formMessage(this.clockConfirmError)}
+                      </div>`
                 }`
             : nothing
         }
@@ -746,9 +753,7 @@ export class BoxStatusScreen extends LitElement {
         }
         ${
           outbox !== null && this.retryError !== null
-            ? html`<p class="refusal" role="alert" data-test="retry-refused">
-                ${codeMessage(this.retryError)}
-              </p>`
+            ? formMessage(codeMessage(this.retryError))
             : nothing
         }
       </div>
@@ -833,9 +838,9 @@ export class BoxStatusScreen extends LitElement {
     return html`${
       refused === null
         ? nothing
-        : html`<p class="error" role="alert">
-            ${refused === "node.read_only" ? t("box_status.free_read_only") : codeMessage(refused)}
-          </p>`
+        : formMessage(
+            refused === "node.read_only" ? t("box_status.free_read_only") : codeMessage(refused),
+          )
     }
     ${
       this.#keptUnderPanel() ||
@@ -1033,6 +1038,7 @@ export class BoxStatusScreen extends LitElement {
     return html`<section class="box-restart">
       <h2>${t("box_status.shutdown.title")}</h2>
       ${renderShutdownStatus(status)}
+      ${this.shutdownConfirmation === null ? formMessage(this.shutdownError) : nothing}
       ${
         phase === "idle"
           ? html`<wt-button
@@ -1095,11 +1101,6 @@ export class BoxStatusScreen extends LitElement {
                 >${t("box_status.shutdown.cancel")}</wt-button
               >
             `
-          : nothing
-      }
-      ${
-        this.shutdownConfirmation === null && this.shutdownError
-          ? html`<p class="refusal" role="alert">${this.shutdownError}</p>`
           : nothing
       }
       <wt-dialog

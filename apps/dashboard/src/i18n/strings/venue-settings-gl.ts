@@ -101,7 +101,7 @@ export const galicianVenueSettings = {
   "venue_details.postcode_invalid": "Este código postal non é válido.",
   "venue_details.postcode_province": "Este código postal está noutra provincia.",
   "venue_details.province_help": "Aquí non se pode cambiar a provincia.",
-  "venue_details.retry_preview": "Volve tentar a vista previa do reloxo",
+  "venue_details.preview_failed": "Non se puido cargar a vista previa do reloxo.",
   "venue_details.geography_context": "Aquí non se poden cambiar estes datos xeográficos.",
   "venue_details.changed": "Este valor cambiou noutra sesión.",
   "venue_details.invalid": "Este valor non é válido.",

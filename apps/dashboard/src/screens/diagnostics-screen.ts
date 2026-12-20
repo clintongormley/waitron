@@ -7,7 +7,14 @@ import {
   formatRecentMinute,
   subscribeLocalDay,
 } from "@waitron/shared";
-import { baseStyles, ChangeObserver, pageTitleStyles, TickingClock } from "@waitron/ui";
+import {
+  formMessage,
+  formMessageStyles,
+  baseStyles,
+  ChangeObserver,
+  pageTitleStyles,
+  TickingClock,
+} from "@waitron/ui";
 import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-combobox.js";
 import "@waitron/ui/src/components/wt-input.js";
@@ -39,6 +46,7 @@ const LEVELS = ["error", "warn", "info", "all"] as const;
 export class DiagnosticsScreen extends LitElement {
   static override styles = [
     baseStyles,
+    formMessageStyles,
     FirstListRead.styles,
     dashboardReadNoticeStyles,
     emptyReadMessageStyles,
@@ -58,6 +66,10 @@ export class DiagnosticsScreen extends LitElement {
         flex-wrap: wrap;
         margin-bottom: var(--wt-space-4);
       }
+      .log-actions {
+        display: flex;
+        gap: var(--wt-space-2);
+      }
       .verbosity {
         color: var(--wt-color-text-muted);
         font-size: var(--wt-font-size-sm);
@@ -71,11 +83,14 @@ export class DiagnosticsScreen extends LitElement {
         display: flex;
         flex-wrap: wrap;
         gap: var(--wt-space-2);
-        margin-bottom: var(--wt-space-2);
+        margin-bottom: var(--wt-space-3);
       }
       .filters wt-input {
         flex: 1 1 calc(var(--wt-tap-min) * 5.5);
         min-width: 0;
+      }
+      [data-first-read-failed] + :is(.log, .log-frame) {
+        margin-block-start: var(--wt-space-2);
       }
       .log,
       .log-frame {
@@ -123,10 +138,6 @@ export class DiagnosticsScreen extends LitElement {
       .lvl-trace {
         color: var(--wt-color-text-muted);
       }
-      .error {
-        color: var(--wt-color-danger);
-        margin-top: var(--wt-space-3);
-      }
     `,
   ];
 
@@ -146,8 +157,7 @@ export class DiagnosticsScreen extends LitElement {
   // While true the interval still fires but skips the refresh.
   @state() private paused = false;
   @state() private errorKey: string | null = null;
-  /** Whether `errorKey` is a read's failure, the only message a later successful read may clear. */
-  #readErrorShown = false;
+
   @state() private logReadError: { error: unknown } | null = null;
   readonly #logRead = new FirstListRead(this, () => !this.recent && this.logReadError === null);
 
@@ -227,6 +237,7 @@ export class DiagnosticsScreen extends LitElement {
     if (!this.canReviewDescriptions || !this.descriptions) return nothing;
     return html`
       <h2 data-description-heading tabindex="-1">${t("problem_report.review_title")}</h2>
+      ${this.reviewError ? formMessage(t("problem_report.review_failed")) : nothing}
       <wt-button
         data-description-refresh
         variant="secondary"
@@ -235,7 +246,6 @@ export class DiagnosticsScreen extends LitElement {
         >${t("problem_report.review_refresh")}</wt-button
       >
       <p role="status">${this.reviewResult ? t(`problem_report.${this.reviewResult}`) : ""}</p>
-      ${this.reviewError ? html`<p class="error" role="alert">${t("problem_report.review_failed")}</p>` : nothing}
       ${
         this.descriptions?.length === 0
           ? html`<div class="log-frame review-empty">
@@ -290,7 +300,6 @@ export class DiagnosticsScreen extends LitElement {
       this.recent = recent;
       this.verbosity = verbosity;
       this.logReadError = null;
-      if (this.#readErrorShown) this.#showError(null);
     } catch (error) {
       if (level === this.level) this.#showReadError(error);
     }
@@ -300,29 +309,21 @@ export class DiagnosticsScreen extends LitElement {
   /** A refresh already in flight is waited for instead, so the header catches up on the next poll
    * tick. */
   async #raise(): Promise<void> {
-    this.#showError(null);
+    this.errorKey = null;
     try {
       await this.api.setVerbosity("debug", WINDOW_MINUTES);
       await this.#refresh();
     } catch (error) {
-      this.#showError(codeOf(error));
+      this.errorKey = codeOf(error);
     }
   }
 
-  #showError(code: string | null, fromRead = false): void {
-    this.errorKey = code;
-    this.#readErrorShown = fromRead;
-  }
-
-  /** Before any log is on screen the failed panel shows a read's failure, redrawn only when what it
-   * says changes; after, the error line does. A read's failure never replaces an action's message. */
   #showReadError(error: unknown): void {
-    if (!this.recent) {
-      if (this.logReadError === null || !sameReadFailure(this.logReadError.error, error))
-        this.logReadError = { error };
-    } else if (this.errorKey === null || this.#readErrorShown) {
-      this.#showError(codeOf(error), true);
-    }
+    // A reply from the box rules out the browser's connection message.
+    if (codeOf(error) === "connection.failed" && !dashboardReadError(error).unreachable)
+      error = undefined;
+    if (this.logReadError === null || !sameReadFailure(this.logReadError.error, error))
+      this.logReadError = { error };
   }
 
   #renderLog(): TemplateResult {
@@ -389,24 +390,27 @@ export class DiagnosticsScreen extends LitElement {
   override render(): TemplateResult {
     return html`
       <h1 class="title">${t("diagnostics.title")}</h1>
+      ${this.errorKey ? formMessage(codeMessage(this.errorKey)) : nothing}
       <div class="controls">
         <wt-button variant="primary" data-test="raise-verbosity" @click=${() => void this.#raise()}>
           ${t("diagnostics.verbosity.raise")}
         </wt-button>
-        <wt-button
-          variant="secondary"
-          data-test="toggle-pause"
-          @click=${() => (this.paused = !this.paused)}
-        >
-          ${t(this.paused ? "diagnostics.action.resume" : "diagnostics.action.pause")}
-        </wt-button>
-        <wt-button
-          variant="ghost"
-          data-test="clear"
-          @click=${() => (this.recent = this.recent && { ...this.recent, lines: [], oldestScannedAt: null })}
-        >
-          ${t("diagnostics.action.clear")}
-        </wt-button>
+        <div class="log-actions">
+          <wt-button
+            variant="secondary"
+            data-test="toggle-pause"
+            @click=${() => (this.paused = !this.paused)}
+          >
+            ${t(this.paused ? "diagnostics.action.resume" : "diagnostics.action.pause")}
+          </wt-button>
+          <wt-button
+            variant="ghost"
+            data-test="clear"
+            @click=${() => (this.recent = this.recent && { ...this.recent, lines: [], oldestScannedAt: null })}
+          >
+            ${t("diagnostics.action.clear")}
+          </wt-button>
+        </div>
         ${this.#renderVerbosity()}
       </div>
 
@@ -437,22 +441,8 @@ export class DiagnosticsScreen extends LitElement {
         ></wt-input>
       </div>
 
-      ${
-        this.recent
-          ? this.#renderLog()
-          : this.logReadError
-            ? dashboardReadNotice(
-                this.logReadError.error,
-                () => this.#refresh(),
-                t("diagnostics.load_error"),
-              )
-            : this.#logRead.render()
-      }
-      ${
-        this.errorKey
-          ? html`<p class="error" role="alert">${codeMessage(this.errorKey)}</p>`
-          : nothing
-      }
+      ${this.logReadError ? dashboardReadNotice(this.logReadError.error, () => this.#refresh(), t("diagnostics.load_error")) : nothing}
+      ${this.recent ? this.#renderLog() : this.logReadError ? nothing : this.#logRead.render()}
     `;
   }
 }

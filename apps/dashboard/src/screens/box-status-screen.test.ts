@@ -2171,7 +2171,10 @@ describe("dashboard-box-status-screen's check of the box's clock with this devic
       );
       await userEvent.click(confirmButton(el)!);
       await flush(el);
-      const refusal = q(el, "[data-test=row-clock] [data-test=clock-confirm-refused]");
+      const refusal = q(
+        el,
+        "[data-test=row-clock] [data-test=clock-confirm-refused] .form-message",
+      );
       expect(refusal!.getAttribute("role")).toBe("alert");
       expect(text(refusal)).toBe("The box's clock changed while this was being sent.");
       expect(confirmButton(el)!.hasAttribute("disabled")).toBe(false);
@@ -2197,7 +2200,10 @@ describe("dashboard-box-status-screen's check of the box's clock with this devic
         );
         await userEvent.click(confirmButton(el)!);
         await flush(el);
-        const refusal = q(el, "[data-test=row-clock] [data-test=clock-confirm-refused]");
+        const refusal = q(
+          el,
+          "[data-test=row-clock] [data-test=clock-confirm-refused] .form-message",
+        );
         expect(refusal!.getAttribute("role")).toBe("alert");
         expect(text(refusal)).toBe(words["box_status.clock.confirm_refused_stale"]);
         expect(confirmButton(el)!.hasAttribute("disabled")).toBe(false);
@@ -2229,9 +2235,9 @@ describe("dashboard-box-status-screen's check of the box's clock with this devic
       await userEvent.click(confirmButton(el)!);
       await flush(el);
       expect(api.clockConfirm).not.toHaveBeenCalled();
-      expect(text(q(el, "[data-test=row-clock] [data-test=clock-confirm-refused]"))).toBe(
-        "The box's time has changed since this page showed it.",
-      );
+      expect(
+        text(q(el, "[data-test=row-clock] [data-test=clock-confirm-refused] .form-message")),
+      ).toBe("The box's time has changed since this page showed it.");
       expect(api.liveData.refresh).toHaveBeenCalled();
     });
 
@@ -2247,9 +2253,9 @@ describe("dashboard-box-status-screen's check of the box's clock with this devic
       );
       await userEvent.click(confirmButton(el)!);
       await flush(el);
-      expect(text(q(el, "[data-test=row-clock] [data-test=clock-confirm-refused]"))).toBe(
-        "La hora del servidor ha cambiado desde que esta página la mostró.",
-      );
+      expect(
+        text(q(el, "[data-test=row-clock] [data-test=clock-confirm-refused] .form-message")),
+      ).toBe("La hora del servidor ha cambiado desde que esta página la mostró.");
     });
 
     it.each([
@@ -2297,7 +2303,9 @@ describe("dashboard-box-status-screen's check of the box's clock with this devic
       it("does not confirm when the box's clock still reads the row's time", async () => {
         const { api, el } = await pressLater(Date.parse(BOX_AT));
         expect(api.clockConfirm).not.toHaveBeenCalled();
-        expect(q(el, "[data-test=row-clock] [data-test=clock-confirm-refused]")).not.toBeNull();
+        expect(
+          q(el, "[data-test=row-clock] [data-test=clock-confirm-refused] .form-message"),
+        ).not.toBeNull();
       });
     });
 
@@ -2313,14 +2321,14 @@ describe("dashboard-box-status-screen's check of the box's clock with this devic
       const el = await mountClock(api);
       await userEvent.click(confirmButton(el)!);
       await flush(el);
-      expect(q(el, "[data-test=clock-confirm-refused]")).not.toBeNull();
+      expect(q(el, "[data-test=clock-confirm-refused] .form-message")).not.toBeNull();
       api.liveData.refresh();
       await flush(el);
       expect(confirmButton(el)).toBeNull();
       api.liveData.refresh();
       await flush(el);
       expect(confirmButton(el)).not.toBeNull();
-      expect(q(el, "[data-test=clock-confirm-refused]")).toBeNull();
+      expect(q(el, "[data-test=clock-confirm-refused] .form-message")).toBeNull();
     });
 
     it("holds the check with this device's time while the confirmation is sent", async () => {
@@ -2873,24 +2881,24 @@ describe("couldn't-load panels across the page's reads", () => {
     await userEvent.click(freeButton(el)!);
     await flush(el);
     const refusal = codeMessage("authorization.not_permitted");
-    expect(text(q(el, "p.error[role=alert]"))).toBe(refusal);
+    expect(text(q(el, "h1 + .form-message[role=alert]"))).toBe(refusal);
 
     getBoxHealth.mockRejectedValueOnce(unreachable);
     getBoxNetwork.mockRejectedValueOnce(unreachable);
     api.liveData.refresh();
     await expect.poll(() => qa(el, "[data-first-read-retry]")).toHaveLength(1);
     expect(text(panel(el)?.querySelector("[role=alert]") ?? null)).toBe(unreachableText());
-    expect(text(q(el, "p.error[role=alert]"))).toBe(refusal);
+    expect(text(q(el, "h1 + .form-message[role=alert]"))).toBe(refusal);
     expectFloatsOverGreyedRows(el);
-    expect(q(el, "p.error[role=alert]")!.getBoundingClientRect().bottom).toBeLessThanOrEqual(
-      notice(el)!.getBoundingClientRect().top,
-    );
+    expect(
+      q(el, "h1 + .form-message[role=alert]")!.getBoundingClientRect().bottom,
+    ).toBeLessThanOrEqual(notice(el)!.getBoundingClientRect().top);
 
     retryOf(panel(el))!.click();
     await expect.poll(() => panel(el)).toBeNull();
     await expect.poll(() => text(q(el, "[data-test=box-network]"))).toContain("192.0.2.8");
     expect(qa(el, "[data-first-read-retry]")).toHaveLength(0);
-    expect(text(q(el, "p.error[role=alert]"))).toBe(refusal);
+    expect(text(q(el, "h1 + .form-message[role=alert]"))).toBe(refusal);
   });
 
   it("moves focus from the network's Try again to the page's when the box stops answering", async () => {

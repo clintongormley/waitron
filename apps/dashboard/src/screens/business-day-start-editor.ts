@@ -15,6 +15,8 @@ import {
   formatDayLength,
 } from "@waitron/dashboard-kit";
 import {
+  formMessage,
+  formMessageStyles,
   baseStyles,
   bottomMessage,
   draftScopeFor,
@@ -34,6 +36,10 @@ import type { BusinessDayClockModel, BusinessDayStartPreview } from "../api/venu
 import { t, fill } from "../i18n/t.js";
 import { guideHref } from "../help-guide.js";
 import { codeMessage, codeOf } from "../i18n/codes.js";
+import {
+  dashboardReadNotice,
+  dashboardReadNoticeStyles,
+} from "../widgets/dashboard-read-notice.js";
 import { settingsCard, settingsCardStyles, settingsRows } from "../widgets/settings-card.js";
 
 type Draft = { dayCutover: string };
@@ -47,7 +53,9 @@ const VISIBLE_CONFLICTS = 5;
 export class BusinessDayStartEditor extends LitElement {
   static override styles = [
     baseStyles,
+    formMessageStyles,
     settingsCardStyles,
+    dashboardReadNoticeStyles,
     css`
       :host {
         display: block;
@@ -69,9 +77,6 @@ export class BusinessDayStartEditor extends LitElement {
       }
       dt {
         font-weight: var(--wt-font-weight-medium);
-      }
-      .error {
-        color: var(--wt-color-danger);
       }
       .day-length {
         display: block;
@@ -102,7 +107,7 @@ export class BusinessDayStartEditor extends LitElement {
   @state() private busy = false;
   @state() private errors: Partial<Record<keyof Draft, string>> = {};
   @state() private actionError = "";
-  @state() private previewError = "";
+  @state() private previewError?: { error: unknown };
   @state() private previewFieldError = "";
   readonly #feedback = new FormFeedback(this);
   #baseline?: Draft;
@@ -137,7 +142,7 @@ export class BusinessDayStartEditor extends LitElement {
     if (changes.has("model") && this.draft && this.#clockIdentity !== this.#identity()) {
       this.#sequence++;
       this.preview = undefined;
-      this.previewError = "";
+      this.previewError = undefined;
       this.previewFieldError = "";
     }
     if (changes.has("readOnly") && this.readOnly) {
@@ -287,7 +292,7 @@ export class BusinessDayStartEditor extends LitElement {
   #refreshPreview(): void {
     const sequence = ++this.#sequence;
     this.preview = undefined;
-    this.previewError = "";
+    this.previewError = undefined;
     this.previewFieldError = "";
     if (
       !this.draft ||
@@ -311,14 +316,13 @@ export class BusinessDayStartEditor extends LitElement {
       })
       .catch((error: unknown) => {
         if (sequence !== this.#sequence || !this.isConnected) return;
-        const message = this.#refusal(error);
         if (codeOf(error) === "venue.business_day_changed")
           this.api.liveData.invalidate([{ type: "day_cutover_changes" }]);
         if (this.#params(error)?.field !== "dayCutover") {
-          this.previewError = message;
+          this.previewError = { error };
           return;
         }
-        this.previewFieldError = message;
+        this.previewFieldError = this.#refusal(error);
       });
   }
   #change(field: keyof Draft, event: CustomEvent<{ value: string }>): void {
@@ -523,7 +527,7 @@ export class BusinessDayStartEditor extends LitElement {
           })),
         ]),
       })}
-      ${this.actionError && !draft ? html`<p class="error" role="alert">${this.actionError}</p>` : nothing}
+      ${this.actionError && !draft ? formMessage(this.actionError) : nothing}
       <wt-dialog
         .open=${!!draft}
         .dismissible=${!this.busy}
@@ -592,14 +596,13 @@ export class BusinessDayStartEditor extends LitElement {
                   }
                   ${
                     this.previewError
-                      ? html`<p role="alert" class="error">${this.previewError}</p>
-                          <wt-button
-                            data-test="preview-retry"
-                            @click=${() => {
-                              if (active()) this.#refreshPreview();
-                            }}
-                            >${t("venue_details.retry_preview")}</wt-button
-                          >`
+                      ? dashboardReadNotice(
+                          this.previewError.error,
+                          () => {
+                            if (active()) this.#refreshPreview();
+                          },
+                          t("venue_details.preview_failed"),
+                        )
                       : nothing
                   }
                 </form>

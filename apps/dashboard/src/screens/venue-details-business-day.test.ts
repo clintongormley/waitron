@@ -420,7 +420,9 @@ it.each([
     await type("03:00");
     await settle();
     expect(counts).toEqual({ previews: 2, passiveReads: 2 });
-    expect(refusals()).toEqual([CLOCK_CHANGED]);
+    expect(refusals()).toEqual([
+      changeOnRead ? CLOCK_CHANGED : `The clock preview could not be loaded. ${CLOCK_CHANGED}`,
+    ]);
     expect(field()!.value).toBe("03:00");
     expect(writes).toHaveLength(1);
   },

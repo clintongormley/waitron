@@ -5,6 +5,7 @@ import { subscribeLocalDay } from "@waitron/shared";
 import {
   ChangeObserver,
   UrlStateController,
+  ListRefusalActions,
   baseStyles,
   pageTitleStyles,
   type DataTableColumn,
@@ -54,6 +55,7 @@ type View = (typeof VIEWS)[number];
 export class AlertsScreen extends LitElement {
   static override styles = [
     baseStyles,
+    ListRefusalActions.styles,
     dashboardReadNoticeStyles,
     pageTitleStyles,
     wholeTimesStyles,
@@ -337,17 +339,15 @@ export class AlertsScreen extends LitElement {
     };
   }
 
+  readonly #refusals = new ListRefusalActions(this, "[data-test=open-alerts-table]", () => {
+    this.actionError = null;
+  });
+
   override render(): TemplateResult {
-    const error = html`${
-      this.actionError === null
-        ? nothing
-        : html`<p role="alert" data-test="alerts-error">${codeMessage(this.actionError)}</p>`
-    }`;
     if (this.visible === false)
       return html`<h1 class="title">${t("alerts.title")}</h1>
         <p data-test="alerts-no-access">${t("alerts.no_access")}</p>`;
     return html`<h1 class="title">${t("alerts.title")}</h1>
-      ${error}
       <wt-tabs
         label=${t("alerts.title")}
         .value=${this.view}
@@ -399,7 +399,8 @@ export class AlertsScreen extends LitElement {
             .loadingMessage=${t("alerts.loading")}
             .readError=${this.open.length ? undefined : this.#readError(this.openError)}
             .emptyMessage=${t("alerts.none")}
-          ></wt-data-table>
+            >${this.#refusals.render(this.actionError === null ? null : codeMessage(this.actionError), t("action.close"), "row-refusal")}</wt-data-table
+          >
         </div>
         <div slot="handled">
           <wt-data-table

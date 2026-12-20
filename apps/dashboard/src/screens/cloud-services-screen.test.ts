@@ -1175,7 +1175,7 @@ it("does not call a refusal the box answered an unreachable box", async () => {
   expect(alert).not.toBe(readStateCopy(currentLocale()).unreachable);
 });
 
-it("keeps the focus ring on an action's refusal line that a keyboard press moved focus to", async () => {
+it("focuses the refusal above Check connection without a ring after a keyboard press", async () => {
   setLocale("en");
   const api = new DashboardApi("", async (url) =>
     String(url).endsWith("/check")
@@ -1186,11 +1186,14 @@ it("keeps the focus ring on an action's refusal line that a keyboard press moved
   await expect.poll(() => el.shadowRoot!.querySelector("#check")).not.toBeNull();
   el.shadowRoot!.querySelector<HTMLElement>("#check")!.focus();
   await userEvent.keyboard("{Enter}");
-  await expect.poll(() => el.shadowRoot!.activeElement?.localName).toBe("p");
+  await expect
+    .poll(() => el.shadowRoot!.activeElement?.matches("[data-test=cloud-error]:has(.form-message)"))
+    .toBe(true);
   const line = el.shadowRoot!.activeElement as HTMLElement;
   expect(line.dataset.test).toBe("cloud-error");
   expect(line.matches(":focus-visible")).toBe(true);
-  expect(getComputedStyle(line).outlineStyle).not.toBe("none");
+  expect(getComputedStyle(line).outlineStyle).toBe("none");
+  expect(line.nextElementSibling?.querySelector("#check")).toBeTruthy();
 });
 
 it("keeps what the person's action showed when a status read started before it answers afterwards", async () => {

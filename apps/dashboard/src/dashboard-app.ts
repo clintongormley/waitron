@@ -2627,6 +2627,7 @@ export class DashboardApp extends LitElement {
                         data-test="alerts-bell"
                         .alerts=${this.alerts}
                         .error=${this.alertError}
+                        @dismiss-alert-error=${() => (this.alertError = null)}
                         .readError=${this.alertReadError}
                         .retryRead=${this.#retryAlertRead}
                         .busyKey=${this.alertBusyKey}
