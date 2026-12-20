@@ -1193,7 +1193,7 @@ describe("startServer — setup-mode routes that hand work to the boot's own wir
         .from(deviceProfiles)
         .where(eq(deviceProfiles.starter, "counter"));
       const paired = await enrolDeviceForTest(venue.store.venue, cfg, {
-        name: "Barra",
+        name: "Bar",
         profileId: profile!.id,
       });
       const [waiterProfile] = await venue.store.venue

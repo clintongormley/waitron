@@ -130,7 +130,7 @@ async function seedMirror(
     .values({ id: 1, country: "ES", taxId: "90222222F", legalName: "Promote E2E Cloud SL" })
     .onConflictDoNothing();
   await seedVenueSettings(admin, {
-    name: "Barra",
+    name: "Main room",
     invoiceLocales: ["en"],
   });
   await seedBusinessDay(admin, {});
