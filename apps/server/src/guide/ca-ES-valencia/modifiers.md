@@ -161,7 +161,7 @@ elecció obligatòria, el focus passa al primer grup incomplet. Cada grup incomp
 roig què falta triar. El botó queda gris fins que acabes de triar.
 
 Amb − i + al costat d’**Afig** ajustes el nombre de racions i s’actualitza l’import.
-Els plats a pes i els de menú no tenen recompte de racions. La fletxa Enrere et demana
+Els plats a pes i els de menú no tenen recompte de racions. La fletxa Arrere et demana
 confirmació abans de descartar els canvis.
 
 Per canviar un plat pendent d’enviar a taula o a la barra, toca’n la fila i tria **Opcions**.

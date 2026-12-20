@@ -135,7 +135,7 @@ de retirar la resta. Tria **Acaba i imprimix el justificant**, o **Acaba el tanc
 reimprimir un justificant des de [Vendes](sales.md#drawer-close-history). Quan veges **Calaix tancat**, torna
 a **Taules** o tria **Fitxa l’eixida** per a acabar el torn.
 
-## Fes servir un altre datàfon {#outside-card}
+## Usa un altre datàfon {#outside-card}
 
 En **Cobra**, a una taula o al Taulell, tria **Un altre datàfon**, o **Targeta** en un dispositiu sense
 lector de targetes. Tria el datàfon i escriu-hi l’import que mostra Cobra. Si
@@ -327,7 +327,7 @@ d’eixa, de la més antiga a la més recent, siga quin siga el dia en què es v
 
 Si la llista no es carrega, tria **Torna-ho a provar**. La busca i les dates triades es mantenen.
 
-En un tiquet o en un justificant de devolució, tria **Busca un compte** o usa el botó Arrere del navegador per a tornar a
+En un tiquet o en un justificant de devolució, tria **Busca un compte** o usa el botó Enrere del navegador per a tornar a
 la busca.
 
 ## Tria un document i una impressora {#invoice-printer}
@@ -338,7 +338,7 @@ l’idioma en què es va emetre. Per a una còpia en paper, tria **Torna a impri
 i les altres que pot usar este dispositiu pel seu nom. Les impressores A4, i les impressores de tiquets que imprimixen sencera una factura completa, només apareixen
 per a una factura completa. Quan
 s’oferix més d’un idioma per a una còpia, **Idioma** comença en l’idioma del tiquet.
-Prem **Imprimix a {printer}**. El botó o el gest Arrere del navegador tanca el full
+Prem **Imprimix a {printer}**. El botó o el gest Enrere del navegador tanca el full
 i deixa el tiquet obert. Les teues tries valen només per a eixa impressió: la impressora d’este
 dispositiu no canvia. Si l’original no s’ha imprés, s’imprimix; si no, s’imprimix una còpia. En un
 compte, el tiquet original només s’imprimix en la impressora de tiquets d’este dispositiu. Les dos versions d’una factura completa conserven les dades del client registrades.
@@ -396,7 +396,7 @@ per a avançar de 50 en 50 comptes. Fes clic en la capçalera de la columna **Ob
 ordenar. Torna a fer clic en la mateixa capçalera per a invertir l’ordre.
 Una busca per paraules mostra primer les coincidències més pròximes. Buida **Busca** perquè passe primer l’ordre de la columna.
 
-Fes clic en una fila per a vore la comanda i usa el botó **Arrere** del navegador per a tornar a la llista.
+Fes clic en una fila per a vore la comanda i usa el botó **Enrere** del navegador per a tornar a la llista.
 Una fila sense acció d’impressió acaba amb una fletxa › en què pots fer clic per a obrir la comanda.
 Per a obrir la comanda en una pestanya nova i conservar esta llista, fes Ctrl+clic en la fila (Cmd+clic en un Mac),
 fes-hi clic amb el botó central, o fes-hi clic amb el botó dret i tria **Obre l’enllaç en una pestanya nova**.
@@ -491,7 +491,7 @@ Tria **Retorna** amb l’import que es mostra. Si no pots aprovar devolucions, u
 encarregat introduïx el seu PIN. En una devolució en efectiu, dona els diners al client quan el
 resultat t’ho indique.
 
-Utilitza el botó o el gest Arrere del navegador per a eixir de la sol·licitud d’aprovació i tornar
+Utilitza el botó o el gest Enrere del navegador per a eixir de la sol·licitud d’aprovació i tornar
 al mateix import i motiu.
 
 Si un compte obert mostra més diners dels que suma, tria **Retorna** amb l’import de més en eixe
@@ -509,7 +509,7 @@ Quan s’haja completat la devolució, tria **Mostra el justificant** al costat 
 del compte.
 Si has obert el justificant des de **Cobra**, la part d’un comensal, la revisió de plats,
 **Cobra’n un altre**, una confirmació d’**Efectiu**, la pantalla **Cobrat** d’un comensal o
-**Cobra el següent**, utilitza **Arrere**, el botó Arrere del navegador o Esc per a tornar a eixa
+**Cobra el següent**, utilitza **Arrere**, el botó Enrere del navegador o Esc per a tornar a eixa
 pantalla amb les teues tries intactes.
 Els mateixos controls et tornen a la confirmació d’un pagament del Taulell en **Busca un compte o
 tiquet** si hi has obert el justificant.
@@ -743,10 +743,10 @@ premuda la taula en Taules o en la part de dalt de la comanda. Envia la comanda 
 també quan deixes plats en espera per a més tard.
 
 En un telèfon, toca **Comanda** al peu de **Carta** per a tornar al mateix compte. També pots
-utilitzar el botó o el gest Arrere del navegador. **Taules** en la comanda sempre et porta a les
+utilitzar el botó o el gest Enrere del navegador. **Taules** en la comanda sempre et porta a les
 taules, l’hages oberta des d’on l’hages oberta. **Taulell** torna a la pantalla que l’ha oberta.
 
-En un telèfon o en una caixa, amb una finestra oberta sobre la comanda, Arrere tanca la finestra i
+En un telèfon o en una caixa, amb una finestra oberta sobre la comanda, Enrere tanca la finestra i
 et deixa en la comanda.
 
 En el tauler, obri **Taules** en un departament que pren comandes en taula. Tria un temps en
@@ -885,7 +885,7 @@ En **Taulell**, afegir el mateix plat amb les mateixes opcions augmenta la seua 
 a canviar la quantitat o obrir **Opcions** o **Nota**. Per a donar notes diferents a dos porcions,
 toca la fletxa al costat de la fila i obri cada porció per separat. Utilitza **Cobra** tan prompte
 com el client estiga preparat per a pagar, o **Envia** per a començar la preparació abans del
-pagament. Obri la comanda enviada des d’**En cua** per a cobrar-la. Utilitza el botó Arrere del
+pagament. Obri la comanda enviada des d’**En cua** per a cobrar-la. Utilitza el botó Enrere del
 navegador per a tancar una finestra **Cobra** separada i tornar a la comanda. Torna arrere una altra
 vegada per a deixar la comanda en **En cua**. En una pantalla estreta, **Carta** obri els plats i
 **Comanda** et torna al tiquet.
@@ -899,7 +899,7 @@ exemple, `Peix 0,5 kg` és mig quilo. Si la cuina ha tancat, lleva els plats de 
 **Envia igualment** si la cuina hi està d’acord. Després toca
 **Cobra** o **Envia** per a continuar.
 
-Si has enviat la comanda abans de cobrar, pots afegir més plats. El botó d’inici i el botó Arrere
+Si has enviat la comanda abans de cobrar, pots afegir més plats. El botó d’inici i el botó Enrere
 del navegador els guarden sense enviar-los a la cuina. Busca **sense enviar** en
 **En preparació**. Envia o lleva els plats afegits abans de cobrar. Utilitza
 **Envia** per a enviar la nova ronda a la cuina. Si abans has registrat les al·lèrgies d’un
@@ -1205,7 +1205,7 @@ quan tots hagen acabat.
 Si els clients tornen per a dividir el compte, o es va registrar per error, torna’l a obrir. Mentre
 la taula encara està oberta, obri **⋮** i tria **Reobri el compte** davall d’eixe compte. Quan la
 taula ja s’ha tancat, obri el compte en **Busca un compte o tiquet**, tria **Reobri el compte** i
-després tria **el taulell** o una taula lliure o ocupada en **Reobri a**: el compte reobert va allí.
+després tria **El taulell** o una taula lliure o ocupada en **Reobri a**: el compte reobert va allí.
 En el taulell s’obri com a comanda del Taulell i es cobra allí com qualsevol altra.
 
 Un compte d’una taula que continua obert quan acaba el dia de treball rep el tiquet en eixe moment,
@@ -1512,7 +1512,7 @@ Toca **Llegenda** a la part de dalt del plànol per a vore què significa cada c
 taules.
 
 En un mòbil o en una caixa, amb una finestra oberta en **Taules**, o en **Taulell** quan no es mostra
-**Cobrat**, Arrere tanca la finestra i et deixa en la mateixa pantalla.
+**Cobrat**, Enrere tanca la finestra i et deixa en la mateixa pantalla.
 
 Busca **Retard** en ambre per a saber quina taula o comanda de taulell has de revisar. Apareix quan un
 plat arriba al temps de **Demora a partir de** de la seua estació. **Plats de camí** en gris vol dir
@@ -1567,7 +1567,7 @@ la taula.
 En la llista de tasques, cada taula té una fila: el seu nom i la seua tasca més urgent. Una fila amb
 retard o oblidada indica el torn de plats, com ara **Plats principals · Retard 12 min**. Les icones
 grises menudes al final de la fila són les altres tasques de la taula, i la **Llegenda** del plànol
-indica què són les icones **En espera** i **sense enviar**. Una reserva pendent en una taula amb una
+indica què són les icones **En espera** i **Sense enviar**. Una reserva pendent en una taula amb una
 altra tasca té la seua pròpia fila, al final de la llista de tasques. Una taula amb plats en **Per
 recollir** mostra ací la seua tasca següent, si en té. Comprova el torn de plats en una fila
 d’**Envia a la cuina** i després toca **Envia a la cuina** per a enviar eixos plats. Respon a l’avís
@@ -1831,14 +1831,14 @@ La propina es cobra amb el pagament amb targeta que ve a continuació. Un pagame
 només el compte, i **Un import** descarta la propina. Amb **Dividix a parts iguals** o **Plats**, la
 propina es repartix entre els comensals.
 En una pantalla ampla, cobra en la columna de la comanda, a la dreta.
-Per a eixir de **Cobra**, fes servir el botó Arrere o el gest de tornar arrere del navegador fins que
-tornes a la comanda de **Taulell** o al compte de la taula. Des de la part d’un comensal, Arrere et
+Per a eixir de **Cobra**, fes servir el botó Enrere o el gest de tornar arrere del navegador fins que
+tornes a la comanda de **Taulell** o al compte de la taula. Des de la part d’un comensal, Enrere et
 porta primer a **Dividix a parts iguals**, o als plats triats en **Plats**, i des d’**El seu compte**
 del comensal, al seu compte. Si has introduït un import, o el client ha deixat propina, tria
 **Continua editant** per a quedar-te en **Cobra** o **Descarta** per a eixir.
 Per a tancar la càmera de QR i quedar-te en **Cobra**, torna arrere una vegada en el navegador.
 Amb una finestra oberta damunt de **Cobra**, com ara l’idioma del tiquet o les dades de la factura,
-Arrere tanca la finestra i et manté en **Cobra**.
+Enrere tanca la finestra i et manté en **Cobra**.
 En una caixa que pren comandes, tria **Fes una factura completa** davall de les opcions de pagament
 ([Emet una factura completa](table-service.md#full-invoice)).
 Quan cobres uns plats amb **Plats**, reben una factura completa per al client del compte si el
@@ -1921,14 +1921,14 @@ iguals** o **Tot el compte**, no per plats; quan el seu compte es presenta per a
 Comprova **Per pagar** i respon les preguntes sobre el tiquet en **Cobra**. Tria **Cobra** per a
 iniciar el lector connectat o **Efectiu** per a introduir el que t’ha donat el client. Tria
 **Targeta** o **Un altre datàfon** i comprova l’import abans de cobrar en un datàfon separat. Seguix
-els passos de [Fes servir un altre datàfon](table-service.md#outside-card).
+els passos d’[Usa un altre datàfon](table-service.md#outside-card).
 
 **Un compte cobrat per damunt del seu import.** Un compte pot rebre més del que suma, per exemple
 una aportació seguida de plats cobrats en un compte propi. Aleshores indica quant de més ha rebut i
 oferix **Retorna 5,00 €**. La finestra de devolució proposa un import i tria un pagament. Fes servir
 el mitjà, l’import i l’hora per a reconéixer el pagament. Si el lector ha proporcionat els quatre
 últims dígits de la targeta, també els veus. En un mòbil, la finestra s’obri des de baix. Tanca-la
-amb la creu, **Cancel·la**, Esc o el botó Arrere o el gest de tornar arrere del navegador per a tornar
+amb la creu, **Cancel·la**, Esc o el botó Enrere o el gest de tornar arrere del navegador per a tornar
 al compte o a la llista de pagaments que hi ha davall de la finestra. Tanca la llista o torna arrere
 una altra vegada per a tornar al compte o a la comanda de **Taulell**.
 Tria un altre pagament si el client ho demana. Quan ja s’ha emés la factura del compte, pots retornar
@@ -1936,10 +1936,10 @@ com a màxim l’excés. Abans d’emetre-la, si introduïxes més que l’excé
 Obri **Mostra els pagaments** en el compte o en la comanda de **Taulell** per a vore els justificants
 de devolucions anteriors.
 Després d’obrir la finestra de devolució del compte des de **Mostra els pagaments**, fes servir el
-botó Arrere o el gest de tornar arrere del navegador per a tornar a la llista.
-Fes servir el botó Arrere o el gest de tornar arrere del navegador per a tornar de **Devolució** a
+botó Enrere o el gest de tornar arrere del navegador per a tornar a la llista.
+Fes servir el botó Enrere o el gest de tornar arrere del navegador per a tornar de **Devolució** a
 **Cobra**.
-Si un canvi rebutjat en el compte obri **Devolució** damunt de **Cobra**, Arrere, **Cancel·la** o Esc
+Si un canvi rebutjat en el compte obri **Devolució** damunt de **Cobra**, Enrere, **Cancel·la** o Esc
 et tornen a **Cobra**. Torna arrere una altra vegada per a tornar al compte.
 Mentre **Cobra** mostra **Comprova-ho de nou**, tanca **Devolució** amb **Cancel·la** o Esc.
 Si el local accepta propines, **Conserva 5,00 € com a propina** conserva l’excés com a propina en els
@@ -1975,20 +1975,20 @@ el client deixa en efectiu va al pot de propines, no al calaix: una propina posa
 com una diferència quan el tanques. Si mentrestant el compte ha canviat, la pantalla mostra els
 imports nous i no cobra res; comprova’ls i torna a prémer.
 Si s’obri una confirmació, fes servir **Arrere** per a tornar a **Efectiu**. Des d’**Efectiu**,
-**Arrere**, el botó Arrere del navegador o Escape tornen de seguida, sense preguntar, a la revisió de
+**Arrere**, el botó Enrere del navegador o Escape tornen de seguida, sense preguntar, a la revisió de
 plats, a **Cobra** o a la part del mateix comensal, allà on hages triat el mitjà de pagament, i no
 cobren res. Des d’**Un altre datàfon**, si has editat les dades del pagament, tria **Descarta els
 canvis** per a tornar arrere i conservar les eleccions que havies fet abans de triar el mitjà de
 pagament. En un compte ja presentat, **Efectiu** obri la mateixa pantalla per a tot el compte, i la
-seua única pulsació cobra el pagament. **Arrere**, el botó Arrere del navegador o Escape tornen de
+seua única pulsació cobra el pagament. **Arrere**, el botó Enrere del navegador o Escape tornen de
 seguida a **Cobra** i no cobren res. En **Busca un compte o tiquet**, **Cobra** en un compte que encara
 es deu obri **Cobra** per al que encara es deu, amb les mateixes maneres de pagar que un compte ja
-presentat. **Arrere** des d’allí, o el botó Arrere del navegador, torna pantalla a pantalla fins al
+presentat. **Arrere** des d’allí, o el botó Enrere del navegador, torna pantalla a pantalla fins al
 compte i no cobra res.
 Si un compte obert d’alguna d’estes maneres s’ha cobrat mentrestant en un altre dispositiu,
 **Efectiu** no cobra res: **Cobra** es tanca i indica que no s’ha registrat el pagament. En el
 **Taulell**, quan cobres una comanda el tiquet de la qual ja s’ha emés, **Efectiu** obri la mateixa
-pantalla per al que encara es deu de la comanda. **Arrere**, el botó Arrere del navegador o Escape
+pantalla per al que encara es deu de la comanda. **Arrere**, el botó Enrere del navegador o Escape
 tornen de seguida a la comanda i no cobren res.
 
 **Targeta i lector.** La icona sense contacte a la part de dalt de **Cobra** obri la càmera i les
@@ -1999,7 +1999,7 @@ si hi tries una impressora, o n’escaneges l’etiqueta, s’hi envia esta fact
 triada de la llista també passa a ser la impressora de factures d’este dispositiu.
 En un dispositiu de mà, en un compte ja presentat o en la confirmació, obri **Lector i impressora** i
 fes servir **Canvia** o **QR**. Comprova l’import de **Cobra** abans de prémer-lo.
-Per a fer servir un datàfon separat, seguix [Fes servir un altre datàfon](table-service.md#outside-card).
+Per a fer servir un datàfon separat, seguix [Usa un altre datàfon](table-service.md#outside-card).
 
 Si el local accepta propines, tria **Indica la propina** en **Cobra** abans d’iniciar el lector o
 d’obrir **Un altre datàfon**. Per a llevar una propina abans d’iniciar el pagament, tant si l’has
@@ -2035,7 +2035,7 @@ pagament com a cobrat.
 taula, en un mòbil o en una caixa, **Cobrat** mostra qui ha pagat i qui és el següent. Prem
 **Següent** per al comensal següent, o **Canvia el nombre de comensals** si el grup canvia. Quan un
 pagament amb **Un import** deixa diners pendents, comprova **Queda per pagar** en **Cobrat**. Tria
-**Cobra la resta** per a obrir **Tot el compte** i després tria com pagar. El botó Arrere del navegador
+**Cobra la resta** per a obrir **Tot el compte** i després tria com pagar. El botó Enrere del navegador
 i Escape també et porten a **Cobra** per al que queda. En **Cobrat**, tria **Un altre import** per a
 cobrar un altre pagament parcial. Per a eixir de **Cobra** amb el compte obert, fes servir el botó amb
 el nom del lloc d’on vens, com ara **Torna a 4**. En el **Taulell**, després d’una part igual, comprova
@@ -2143,7 +2143,7 @@ En **Vendes i cobraments**, al tauler, selecciona les jornades que vulgues i tri
 gestoria (XLSX)**. El full de pagaments ajornats mostra els comptes tancats en eixes jornades.
 La seua columna **Pendent (EUR)** és el que quedava per pagar quan es va tancar el compte.
 
-## Practica amb diferents dispositius en Demo {#demo-devices}
+## Practica amb diferents dispositius en Demostració {#demo-devices}
 
 En un navegador sense aparellar, obri la caixa i toca el nom del dispositiu que vols fer servir.
 Un navegador aparellat comença com el seu dispositiu. En la pantalla on tries el teu nom, obri
