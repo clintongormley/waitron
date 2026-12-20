@@ -231,15 +231,15 @@ describe("preview live snapshot", () => {
       { kind: "unit" as const, id: frozen.offers[offerId]!.unit.id },
     ];
     const texts = [
-      "Limonada para invitados",
-      "Vaso grande",
-      "Hielo para invitados",
-      "Sin hielo",
+      "ES guest lemonade",
+      "ES large glass",
+      "ES ice",
+      "ES no ice",
       "ES add something",
-      "Bebidas para invitados",
-      "Cervezas para invitados",
-      "Bebidas del almuerzo",
-      "unidad",
+      "ES guest drinks",
+      "ES guest beers",
+      "ES lunch drinks",
+      "ES unit",
     ];
     const context = { fallbackLanguage: "en", required: [] };
     const targets = await app((tx) =>
@@ -269,11 +269,11 @@ describe("preview live snapshot", () => {
     const offer = preview.document.offers[offerId]!;
     expect(offer.customerName).toEqual({
       en: "Lemonade for guests",
-      es: "Limonada para invitados",
+      es: "ES guest lemonade",
     });
-    expect(offer.variants[0]!.customerName).toEqual({ en: "A big glass", es: "Vaso grande" });
+    expect(offer.variants[0]!.customerName).toEqual({ en: "A big glass", es: "ES large glass" });
     expect(offer.unit).toMatchObject({
-      name: { en: "each", fr: "FR each", es: "unidad" },
+      name: { en: "each", fr: "FR each", es: "ES unit" },
       abbreviation: { en: "ea", fr: "u" },
       precision: 0,
       hardwareUnit: null,
@@ -293,7 +293,7 @@ describe("preview live snapshot", () => {
       joinCustomerPresentationText(names.product, names.variant, presentation.variantName),
     ).toEqual({
       en: "Lemonade for guests (A big glass)",
-      es: "Limonada para invitados (Vaso grande)",
+      es: "ES guest lemonade (ES large glass)",
     });
     expect(staffPresentationName(presentation)).toBe("Lemonade (Large)");
     expect(kitchenPresentationName(presentation)).toBe("LEMONADE (LRG)");
@@ -311,20 +311,18 @@ describe("preview live snapshot", () => {
         labelKitchenName: label.kitchenName,
       },
     ];
-    expect(customerOptionSnapshotLabels(snapshot, "es-ES")).toEqual([
-      "Hielo para invitados: Sin hielo",
-    ]);
+    expect(customerOptionSnapshotLabels(snapshot, "es-ES")).toEqual(["ES ice: ES no ice"]);
     expect(staffOptionSnapshotLabels(snapshot)).toEqual(["Ice: No ice"]);
     expect(optionSnapshotLabels(snapshot)).toEqual(["ICE: NO"]);
     const extras = offer.offeredModifiers.find((list) => list.kind === "extras")!;
     expect(extras.customerName).toEqual({ en: "Add something", es: "ES add something" });
     const folder = preview.document.root.members.find((member) => member.kind === "section")!;
     expect(folder).toMatchObject({
-      names: { en: "Something to drink", es: "Bebidas del almuerzo" },
+      names: { en: "Something to drink", es: "ES lunch drinks" },
       members: expect.arrayContaining([
         expect.objectContaining({
           kind: "section",
-          names: { en: "On tap", es: "Cervezas para invitados" },
+          names: { en: "On tap", es: "ES guest beers" },
         }),
       ]),
     });
@@ -333,7 +331,7 @@ describe("preview live snapshot", () => {
       Object.values(dinner.document.offers).find((o) => o.productId === f.lemonade)!.customerName,
     ).toEqual(offer.customerName);
     expect(dinner.document.root.members[0]).toMatchObject({
-      names: { en: "Something to drink", es: "Bebidas para invitados" },
+      names: { en: "Something to drink", es: "ES guest drinks" },
     });
     expect(await versionRows()).toEqual(beforeVersions);
     expect(await fx.db.select().from(menuReleases)).toEqual(beforePublications);

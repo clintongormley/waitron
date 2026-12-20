@@ -149,13 +149,13 @@ export const KEEPS_NON_ENGLISH: Readonly<Record<string, Keep>> = {
     reason: "multibyte staff names at and above the unit name limit",
     findings: 3,
   },
-  "packages/orders-sales/test/full-invoice-fixture.ts": {
-    reason: "Spanish tax agency QR parameter names and caption",
-    findings: 3,
+  "packages/orders-sales/src/receipt-table.test.ts": {
+    reason: "accented items must occupy character widths on weighed and ten-column lines",
+    findings: 6,
   },
-  "packages/payments-sumup/src/dashboard/sumup-add-reader.test.ts": {
-    reason: "Spanish timeout wording when adding a reader",
-    findings: 2,
+  "packages/orders-sales/test/full-invoice-fixture.ts": {
+    reason: "Spanish invoice text and QR fields pinned by server email and paper byte checks",
+    findings: 14,
   },
   "packages/payments-sumup/src/dashboard/sumup-connect-form.test.ts": {
     reason: "Spanish wording for a key covering multiple merchants",
@@ -534,7 +534,7 @@ export const KEEPS_NON_ENGLISH: Readonly<Record<string, Keep>> = {
   "packages/venue-service/src/routing-store.test.ts": { reason: ACCENTED_INPUTS, findings: 2 },
   "packages/venue-service/src/station-times.test.ts": { reason: ACCENTED_INPUTS, findings: 4 },
   "packages/workforce/src/hours-ui/attendance-questions.test.ts": {
-    reason: "Spanish shift questions, clock times and responses",
+    reason: "Spanish shift wording, including singular and plural hours in filled messages",
     findings: 21,
   },
 };

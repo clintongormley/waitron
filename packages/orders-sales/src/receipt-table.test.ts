@@ -94,16 +94,16 @@ describe("tableLines", () => {
       withRate: false,
       rows: [
         { units: "1", item: "Bloody Mary", price: "13,64", amount: "13,64" },
-        { units: "0.35 kg", item: "Dry-cured ham", price: "109,09", amount: "38,18" },
+        { units: "0.35 kg", item: "Jamón ibérico", price: "109,09", amount: "38,18" },
       ],
     };
     expect(tableLines(weighed, 42).map((l) => l.text)).toEqual([
       "    Qty Products            Charge Payable",
       "      1 Bloody Mary          13,64   13,64",
-      "0.35 kg Dry-cured ham       109,09   38,18",
+      "0.35 kg Jamón ibérico       109,09   38,18",
     ]);
     const narrow = tableLines(weighed, 30).map((l) => l.text);
-    expect(narrow).toContain("0.35 kg Dry-cured ham");
+    expect(narrow).toContain("0.35 kg Jamón ibérico");
     expect(narrow.some((line) => line.endsWith("109,09   38,18"))).toBe(true);
     for (const line of narrow) expect(line.length).toBeLessThanOrEqual(30);
   });
@@ -113,13 +113,13 @@ describe("tableLines", () => {
     const short: ReceiptTable = {
       header: HEADER,
       withRate: false,
-      rows: [{ units: "1", item: "Beer", price: "13,64", amount: "13,64" }],
+      rows: [{ units: "1", item: "Caña", price: "13,64", amount: "13,64" }],
     };
 
     it("keeps one line a row when the item column is exactly 10", () => {
       expect(tableLines(short, 29).map((l) => l.text)).toEqual([
         "Qty Products   Charge Payable",
-        "  1 Beer        13,64   13,64",
+        "  1 Caña        13,64   13,64",
       ]);
     });
 
@@ -127,7 +127,7 @@ describe("tableLines", () => {
       expect(tableLines(short, 28).map((l) => l.text)).toEqual([
         "Qty Products",
         "              Charge Payable",
-        "  1 Beer",
+        "  1 Caña",
         "               13,64   13,64",
       ]);
     });

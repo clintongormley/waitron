@@ -59,7 +59,7 @@ describe("B1 snapshot columns and the variant-descriptions locales trigger", () 
       lineNo: 1,
       name: "Espresso",
       productId,
-      variantName: "Grande",
+      variantName: "Large",
       variantDescriptions: { es: "Espresso", ca: "Single espresso" },
       variantKitchenName: "CAFE GR",
       descriptions: { es: "Espresso", ca: "Single espresso" },
@@ -73,7 +73,7 @@ describe("B1 snapshot columns and the variant-descriptions locales trigger", () 
   it("round-trips the new snapshot columns (name, text variant_name, variant_descriptions, variant_kitchen_name)", async () => {
     const [line] = await db.insert(workingOrderLines).values(lineValues()).returning();
     expect(line!.name).toBe("Espresso");
-    expect(line!.variantName).toBe("Grande");
+    expect(line!.variantName).toBe("Large");
     expect(line!.variantDescriptions).toEqual({ es: "Espresso", ca: "Single espresso" });
     expect(line!.variantKitchenName).toBe("CAFE GR");
   });

@@ -57,9 +57,9 @@ async function bread(
 ) {
   return createProduct(tx, {
     categoryId: null,
-    name: "STAFF Pan",
+    name: "STAFF Bread",
     customerName,
-    kitchenName: "KITCHEN Pan",
+    kitchenName: "KITCHEN Bread",
     unitPrice: "3.00",
     pricingUnit: "each",
   });
@@ -81,7 +81,7 @@ async function lunchIncludingDrinks(tx: Transaction, lunchId: string) {
     )[0]!.root;
   const drinks = await createMenu(tx, {
     name: "STAFF Drinks",
-    names: { es: "CLIENT-ES Bebidas", ca: "CLIENT-CA Begudes", en: "CLIENT-EN Drinks" },
+    names: { es: "CLIENT-ES Drinks", ca: "CLIENT-CA Drinks", en: "CLIENT-EN Drinks" },
   });
   const lunchRoot = await rootOf(lunchId);
   const drinksRoot = await rootOf(drinks.id);
@@ -95,7 +95,7 @@ describe("the missing-translations report", () => {
     await withTransaction(suite.db, async (tx) => {
       const product = await bread(tx);
       const gaps = await report(tx);
-      const listed = { kind: "product", id: product.id, name: "STAFF Pan", reason: "partial" };
+      const listed = { kind: "product", id: product.id, name: "STAFF Bread", reason: "partial" };
       expect(gaps("ca")).toEqual([listed]);
       expect(gaps("en")).toEqual([listed]);
       expect(gaps("es")).toEqual([]);
@@ -120,7 +120,7 @@ describe("the missing-translations report", () => {
     await seedTaxpayer(suite.db);
     await withTransaction(suite.db, async (tx) => {
       const product = await bread(tx, null);
-      const listed = { kind: "product", id: product.id, name: "STAFF Pan", reason: "absent" };
+      const listed = { kind: "product", id: product.id, name: "STAFF Bread", reason: "absent" };
       const spanish = await report(tx);
       expect(spanish("ca")).toEqual([listed]);
       expect(spanish("en")).toEqual([listed]);
@@ -139,7 +139,7 @@ describe("the missing-translations report", () => {
       const product = await bread(tx, { ca: "CLIENT-CA Bread with tomato" });
       const gaps = await report(tx);
       expect(gaps("es")).toEqual([
-        { kind: "product", id: product.id, name: "STAFF Pan", reason: "partial" },
+        { kind: "product", id: product.id, name: "STAFF Bread", reason: "partial" },
       ]);
       expect(gaps("ca")).toEqual([]);
     });
@@ -180,7 +180,7 @@ describe("the missing-translations report", () => {
         .insert(optionLists)
         .values({
           name: "STAFF Doneness",
-          customerName: { es: "CLIENT-ES Punto" },
+          customerName: { es: "CLIENT-ES Doneness" },
           kitchenName: "K",
         })
         .returning({ id: optionLists.id });
@@ -190,7 +190,7 @@ describe("the missing-translations report", () => {
         .returning({ id: optionLists.id });
       const [label] = await tx
         .insert(optionLabels)
-        .values({ listId: list!.id, name: "STAFF Rare", customerName: { es: "CLIENT-ES Poco" } })
+        .values({ listId: list!.id, name: "STAFF Rare", customerName: { es: "CLIENT-ES Rare" } })
         .returning({ id: optionLabels.id });
       const [extras] = await tx
         .insert(extraLists)
@@ -201,7 +201,7 @@ describe("the missing-translations report", () => {
         .insert(sections)
         .values({
           internalName: "STAFF Drinks",
-          names: { es: "CLIENT-ES Bebidas" },
+          names: { es: "CLIENT-ES Drinks" },
           ownerMenuId: menu.id,
         })
         .returning({ id: sections.id });
@@ -226,20 +226,20 @@ describe("the missing-translations report", () => {
       const english = (await report(tx))("en");
       const menuParent = { id: menu.id, name: "Lunch" };
       expect(english).toEqual([
-        { kind: "product", id: parent.id, name: "STAFF Pan", reason: "absent" },
+        { kind: "product", id: parent.id, name: "STAFF Bread", reason: "absent" },
         {
           kind: "variant",
           id: medium.id,
           name: "STAFF Medium",
           reason: "absent",
-          parent: { id: parent.id, name: "STAFF Pan" },
+          parent: { id: parent.id, name: "STAFF Bread" },
         },
         {
           kind: "variant",
           id: small!.id,
           name: "STAFF Small",
           reason: "partial",
-          parent: { id: parent.id, name: "STAFF Pan" },
+          parent: { id: parent.id, name: "STAFF Bread" },
         },
         { kind: "option_list", id: list!.id, name: "STAFF Doneness", reason: "partial" },
         { kind: "option_list", id: spice!.id, name: "STAFF Spice", reason: "absent" },
@@ -286,7 +286,7 @@ describe("the missing-translations report", () => {
         .insert(sections)
         .values({
           internalName: "STAFF Desserts",
-          names: { es: "CLIENT-ES Postres" },
+          names: { es: "CLIENT-ES Desserts" },
           ownerMenuId: lunch.id,
         })
         .returning({ id: sections.id });
@@ -406,7 +406,7 @@ describe("the missing-translations report", () => {
       const first = (await bread(tx)).id;
       await tx.update(products).set({ name: "aside" }).where(eq(products.id, first));
       const second = (await bread(tx)).id;
-      await tx.update(products).set({ name: "STAFF Pan" }).where(eq(products.id, first));
+      await tx.update(products).set({ name: "STAFF Bread" }).where(eq(products.id, first));
       const ids = [first, second];
       expect((await report(tx))("ca").map((gap) => gap.id)).toEqual([...ids].sort());
     });
@@ -515,13 +515,13 @@ describe("the missing-translations report", () => {
           .insert(optionLists)
           .values({
             name: "STAFF Doneness",
-            customerName: { es: "CLIENT-ES Punto" },
+            customerName: { es: "CLIENT-ES Doneness" },
             active: false,
           })
           .returning({ id: optionLists.id });
         await tx
           .insert(optionLabels)
-          .values({ listId: list!.id, name: "STAFF Rare", customerName: { es: "CLIENT-ES Poco" } });
+          .values({ listId: list!.id, name: "STAFF Rare", customerName: { es: "CLIENT-ES Rare" } });
         await tx.insert(optionLabels).values({ listId: list!.id, name: "STAFF Well done" });
         expect((await report(tx))("ca")).toEqual([]);
         expect(await listContentTranslationGaps(tx, "ca")).toEqual([]);
@@ -577,7 +577,7 @@ describe("the missing-translations report", () => {
         const menu = await venue(tx);
         await tx.insert(sections).values({
           internalName: "STAFF Drinks",
-          names: { es: "CLIENT-ES Bebidas" },
+          names: { es: "CLIENT-ES Drinks" },
           ownerMenuId: menu.id,
         });
         await tx.insert(sections).values({ internalName: "STAFF Desserts", ownerMenuId: menu.id });

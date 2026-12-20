@@ -332,8 +332,6 @@ describe("sales — the commercial record", () => {
           saleId: sale!.id,
           lineNo: i + 1,
           name: "Espresso",
-          // Not `Línea`/`Línia`: `linea` is on english-only.ts's guarded Spanish wordlist
-          // (SPANISH_WORDS), so that literal fails this package's own English-only build.
           descriptions: { es: "Espresso", ca: "Single espresso" },
           quantity: 1000,
           unitPrice: amount,

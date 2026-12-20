@@ -4,23 +4,23 @@ export const FULL_INVOICE_DOCUMENT_FIXTURE: ReceiptDocumentInput = {
   result: {
     invoiceType: "F1",
     locale: "es-ES",
-    orderLabel: "Table 6",
+    orderLabel: "Mesa 6",
     orderNumber: 41,
     invoiceNumber: "FF/1",
     issuedAt: "2026-08-17T22:34:00.000Z",
     issuedOffsetMinutes: 120,
     issuer: {
-      venueName: "The Good Delicatessen Ltd",
+      venueName: "Charcutería La Buena SL",
       nif: "B12345678",
       domicile:
-        "27 Original Registered Office Street, Main Square Building, Second Floor, Central District, Madrid 28001",
+        "Calle del domicilio fiscal original número 27, edificio de la plaza mayor, segunda planta, Madrid 28001",
     },
     recipient: {
-      legalName: "Customer With A Long Registered Company Name Limited",
+      legalName: "Cliente de nombre largo y completo Sociedad Limitada",
       taxId: "B11223344",
       countryCode: "ES",
       address:
-        "123 Original Customer Avenue, Station Building, Third Floor, Central District, Madrid 28002",
+        "Avenida del cliente original número 123, edificio de la estación, tercera planta, Madrid 28002",
     },
     total: "19.69",
     vatBreakdown: [
@@ -30,7 +30,7 @@ export const FULL_INVOICE_DOCUMENT_FIXTURE: ReceiptDocumentInput = {
     lines: [
       {
         descriptions: {
-          "es-ES": "ES daily menu with a particularly long name",
+          "es-ES": "Menú del día con un nombre especialmente largo",
           "en-GB": "Set menu with a particularly long name",
         },
         quantity: "1",
