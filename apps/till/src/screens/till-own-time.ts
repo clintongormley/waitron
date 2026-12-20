@@ -696,7 +696,6 @@ export class TillOwnTime {
               @attendance-not-working=${this.#questionListeners.notWorking}
               @attendance-decide=${this.#questionListeners.decide}
               .retryRead=${() => this.#retryAttendance()}
-              @retry-attendance=${this.#onRetryAttendance}
               @retry-attendance-command=${this.#onRetryAttendanceCommand}
               @fix-entry=${(event: Event) => this.#fixAttendanceEntry(event)}
               @attendance-day-close=${(event: Event) => {
