@@ -35,7 +35,7 @@ it.each(previewLocales)(
       stateDir: empty,
       hostnames: ["waitron.local"],
       listIpv4: () => [],
-      now: Date.now,
+      now: () => new Date(),
       origins: ["http://waitron.local:8080"],
       reachUrls: ["https://waitron.local"],
       onRepaired: async () => {},
