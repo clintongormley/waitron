@@ -325,7 +325,11 @@ export function renderBillRefunding(view: {
       : undefined;
   const bill = billLabel
     ? fill(
-        t(open.surface === "table" ? "bill_refund.table_bill" : "bill_refund.named_counter_order"),
+        t(
+          open.surface === "table" || open.found?.table
+            ? "bill_refund.table_bill"
+            : "bill_refund.named_counter_order",
+        ),
         {
           bill: billLabel,
         },

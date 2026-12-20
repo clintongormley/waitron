@@ -36,6 +36,8 @@ export interface PayingOrder {
     expectedEdit: BillEditExpected | null | undefined;
     label?: string;
     invoice?: StoredInvoice & { failedCountedCard?: string };
+    /** The bill is a table's, named as one though opened without its table. */
+    table?: true;
   };
   /** This Pay does not show the guest's bill again. */
   guestHandedBack?: boolean;

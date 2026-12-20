@@ -1698,7 +1698,7 @@ describe("till-app: Finish table confirms paid unserved dishes", () => {
       await choose(el, true);
       await expect.poll(() => refundWindow(el)?.payment.id).toBe("pay-wo-4");
       expect(refundWindow(el)!.overpaid!.bill).toBe(
-        fill(t("bill_refund.named_counter_order"), { bill: "4 · Bill 1" }),
+        fill(t("bill_refund.table_bill"), { bill: "4 · Bill 1" }),
       );
     });
 

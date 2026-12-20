@@ -901,7 +901,7 @@ export class FinishTable {
         billId: bill.billId,
         visit: open.session,
         printed: true,
-        found: { expectedEdit: null, label: bill.label },
+        found: { expectedEdit: null, label: bill.label, table: true },
       },
       () => this.#finishRefundsCurrent(open),
     );
