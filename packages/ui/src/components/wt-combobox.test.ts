@@ -18,6 +18,7 @@ import { mountThemed } from "../a11y-helpers.js";
 import { focusFirstInvalid } from "../interactive.js";
 import { submitOnEnter } from "../submit-on-enter.js";
 import { leastName } from "./wt-combobox-value-line.js";
+import { searchListWords } from "../i18n/search.js";
 
 test("the dropdown chevron paints wide enough to read", async () => {
   registerIcons({ "test-dropdown-chevron": DROPDOWN_ICONS["chevron-down"]! });
@@ -303,8 +304,10 @@ test("a visible label takes precedence over a forwarded aria-label", async () =>
   );
   el.value = "vegan";
   await el.updateComplete;
-  const trigger = el.shadowRoot!.querySelector(".trigger")!;
+  const trigger = el.shadowRoot!.querySelector<HTMLButtonElement>(".trigger")!;
   await expect.element(page.elementLocator(trigger)).toHaveAccessibleName("Dietary tags Vegan");
+  await userEvent.click(trigger);
+  expect(el.shadowRoot!.querySelector(".search")!.getAttribute("aria-label")).toBe("Dietary tags");
 });
 
 test("opens the panel on trigger click and reflects aria-expanded", async () => {
@@ -565,19 +568,42 @@ test("shows noResultsLabel when nothing matches and allowAdd is off", async () =
   expect(el.shadowRoot!.querySelectorAll('[role="option"]')).toHaveLength(0);
 });
 
-test.each([
-  ["es-ES", "Buscar", "Sin resultados"],
-  ["ca-ES", "Cerca", "Cap resultat"],
-  ["ca-ES-valencia", "Busca", "Cap resultat"],
-  ["gl-ES", "Busca", "Sen resultados"],
-])("on a %s page with no words passed, searches in that language", async (lang, word, none) => {
-  document.documentElement.lang = lang;
+test.each(["es-ES", "ca-ES", "ca-ES-valencia", "gl-ES"])(
+  "on a %s page with no words passed, searches in that language",
+  async (lang) => {
+    const words = searchListWords(lang);
+    expect(words).not.toEqual(searchListWords("en"));
+    document.documentElement.lang = lang;
+    const { el, trigger } = await mountWithOptions();
+    await userEvent.click(trigger);
+    const search = el.shadowRoot!.querySelector<HTMLInputElement>(".search")!;
+    expect(search.placeholder).toBe(words.search);
+    await userEvent.type(search, "zzz");
+    expect(el.shadowRoot!.querySelector(".empty")?.textContent).toBe(words.noResults);
+  },
+);
+
+test("an open list's search words follow the page language when it changes", async () => {
+  document.documentElement.lang = "en";
   const { el, trigger } = await mountWithOptions();
   await userEvent.click(trigger);
   const search = el.shadowRoot!.querySelector<HTMLInputElement>(".search")!;
-  expect(search.placeholder).toBe(word);
+  expect(search.placeholder).toBe(searchListWords("en").search);
+  document.documentElement.lang = "es-ES";
+  await expect.poll(() => search.placeholder).toBe(searchListWords("es-ES").search);
   await userEvent.type(search, "zzz");
-  expect(el.shadowRoot!.querySelector(".empty")?.textContent).toBe(none);
+  expect(el.shadowRoot!.querySelector(".empty")?.textContent).toBe(
+    searchListWords("es-ES").noResults,
+  );
+});
+
+test("an unnamed list's search box is called by the page language's search word", async () => {
+  document.documentElement.lang = "es-ES";
+  const el = await mountWith("<wt-combobox></wt-combobox>");
+  await userEvent.click(el.shadowRoot!.querySelector<HTMLButtonElement>(".trigger")!);
+  expect(el.shadowRoot!.querySelector(".search")!.getAttribute("aria-label")).toBe(
+    searchListWords("es-ES").search,
+  );
 });
 
 test("a caller's own search words win over the page language", async () => {
