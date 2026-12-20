@@ -150,7 +150,15 @@ describe("the user guides", () => {
     ]);
   });
 
-  for (const page of ["backups", "backup-recovery", "printers"] as const) {
+  for (const page of [
+    "backups",
+    "backup-recovery",
+    "printers",
+    "devices",
+    "card-readers",
+    "modules",
+    "email",
+  ] as const) {
     it.each(checkedLanguages.filter((lang) => lang !== "en"))(
       `the ${page} guide in %s keeps every English link`,
       (lang) => {

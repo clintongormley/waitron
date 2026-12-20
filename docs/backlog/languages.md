@@ -26,6 +26,8 @@ their full text.
   Choose Galician from the public menu and check that it stays selected after sign-in and reload.
   The till’s catalogue check requires Galician for new wording.
 
+- **Help (A2132).** Devices, Card readers, Modules and Email are staged in Catalan and Valencian for local preview.
+  Before release, recheck Card readers and Modules against the provider, module and booking controls and Email against Setup.
 - **C125 release checks for staff languages.** Check that Users sorts its server-paged rows by the
   displayed role names (`packages/identity/src/staff.ts`). Check role names in mail and exports.
   Check the built-in role notice in Access roles and both administrator-role refusals.
