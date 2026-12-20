@@ -4382,6 +4382,16 @@ test("a long filter's search box and empty list read English wording by default"
   expect(await filterSearchWording(statusSelect(el))).toEqual(["Search", "No results"]);
 });
 
+test("a long filter's search box and empty list follow the page language by default", async () => {
+  const pageLanguage = document.documentElement.lang;
+  onTestFinished(() => {
+    document.documentElement.lang = pageLanguage;
+  });
+  document.documentElement.lang = "es-ES";
+  const el = await tableS({ columns: manyStatuses });
+  expect(await filterSearchWording(statusSelect(el))).toEqual(["Buscar", "Sin resultados"]);
+});
+
 /** Presses Filters and waits until the panel is open, beside the rows or over the screen. */
 async function openFilters(el: WtDataTable<RowS>): Promise<void> {
   const trigger = el.shadowRoot!.querySelector<HTMLButtonElement>(".filters-trigger")!;
