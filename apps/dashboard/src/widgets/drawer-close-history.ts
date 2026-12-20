@@ -1,5 +1,4 @@
-import { isUnreachableReadError } from "@waitron/dashboard-kit";
-import type { VenueConnectionFailure } from "../screens/venue-settings-screen.js";
+import { isUnreachableReadError, type VenueConnectionFailure } from "@waitron/dashboard-kit";
 import {
   ChangeObserver,
   ContentLanguageController,

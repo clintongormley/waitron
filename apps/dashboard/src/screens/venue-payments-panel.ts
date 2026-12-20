@@ -1,4 +1,4 @@
-import { isUnreachableReadError } from "@waitron/dashboard-kit";
+import { isUnreachableReadError, type VenueConnectionFailure } from "@waitron/dashboard-kit";
 import { css, html, LitElement, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import { DEFAULT_TIP_RATES, parseSuggestedTipRates } from "@waitron/shared";
@@ -84,10 +84,7 @@ export class VenuePaymentsPanel extends LitElement {
     `,
   ];
   @property({ attribute: false }) api!: DashboardApi;
-  @property({ attribute: false }) onConnectionFailure?: (
-    failed: boolean,
-    retry: () => Promise<void>,
-  ) => void;
+  @property({ attribute: false }) onConnectionFailure?: VenueConnectionFailure;
   @state() private draft?: TipsDraft;
   @state() private latest?: PaymentSettingsView;
   @state() private saving = false;

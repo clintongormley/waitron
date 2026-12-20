@@ -6,6 +6,7 @@ import { LitElement, css, html, nothing, type PropertyValues, type TemplateResul
 import { customElement, property, state } from "lit/decorators.js";
 import { repeat } from "lit/directives/repeat.js";
 import { baseStyles, pageTitleStyles, UrlStateController } from "@waitron/ui";
+import type { VenueConnectionFailure } from "@waitron/dashboard-kit";
 import "@waitron/ui/src/components/wt-tabs.js";
 import { dashboardPath } from "../navigation.js";
 import { t } from "../i18n/t.js";
@@ -24,8 +25,6 @@ export const TAB_LABELS: Record<VenueSettingsTab, StringKey> = {
 export function isVenueSettingsTab(value: string | null): value is VenueSettingsTab {
   return (VENUE_SETTINGS_TABS as readonly string[]).includes(value ?? "");
 }
-
-export type VenueConnectionFailure = (failed: boolean, retry: () => Promise<unknown>) => void;
 
 /** A panel this session may see. The page owns the h1, so a panel renders none. */
 export interface VenueSettingsPanel {
@@ -129,7 +128,10 @@ export class VenueSettingsScreen extends LitElement {
       ${repeat(
         panels,
         (panel) => panel.key,
-        (panel) => panel.render(tab === "venue" ? this.#reportConnection(panel.key) : undefined),
+        (panel) =>
+          panel.render(
+            tab === "venue" || tab === "business" ? this.#reportConnection(panel.key) : undefined,
+          ),
       )}
     </div>`;
   }

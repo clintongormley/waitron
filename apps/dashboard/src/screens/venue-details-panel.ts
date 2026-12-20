@@ -1,5 +1,5 @@
 import { FirstListRead } from "../widgets/first-list-read.js";
-import type { VenueConnectionFailure } from "./venue-settings-screen.js";
+import type { VenueConnectionFailure } from "@waitron/dashboard-kit";
 import { formatVenueZone, isUnreachableReadError } from "@waitron/dashboard-kit";
 import {
   dashboardReadNotice,

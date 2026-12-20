@@ -279,6 +279,24 @@ describe("the Venue settings page", () => {
     expect(heard).toEqual(["panel-k"]);
   });
 
+  it("offers the shared connection notice to Business and Venue panels only", async () => {
+    navigate("/venue-settings/view/business");
+    const given = new Map<string, unknown>();
+    const reporting = (key: string, tab: VenueSettingsPanel["tab"]): VenueSettingsPanel => ({
+      key,
+      tab,
+      render: (onConnectionFailure) => {
+        given.set(key, onConnectionFailure);
+        return html`<p>${key}</p>`;
+      },
+    });
+    await mount([reporting("b", "business"), reporting("v", "venue"), reporting("l", "languages")]);
+    expect(typeof given.get("b")).toBe("function");
+    expect(typeof given.get("v")).toBe("function");
+    expect(given.has("l")).toBe(true);
+    expect(given.get("l")).toBeUndefined();
+  });
+
   it("draws only its heading when no panel is visible", async () => {
     navigate("/venue-settings");
     const el = await mount([]);

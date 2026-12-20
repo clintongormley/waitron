@@ -16,7 +16,7 @@ import {
   formMessageStyles,
   pageTitleStyles,
 } from "@waitron/ui";
-import { isUnreachableReadError } from "@waitron/dashboard-kit";
+import { isUnreachableReadError, type VenueConnectionFailure } from "@waitron/dashboard-kit";
 import { emptyReadMessage, emptyReadMessageStyles } from "@waitron/ui/src/empty-read-message.js";
 import { subscribeLocalDay, formatAbsoluteTime, isValidEmail } from "@waitron/shared";
 import "@waitron/ui/src/components/wt-button.js";
@@ -507,10 +507,7 @@ export class EmailScreen extends LitElement {
   }
 
   @state() private retrySettings?: () => Promise<unknown>;
-  readonly #settingsFailure: import("./venue-settings-screen.js").VenueConnectionFailure = (
-    failed,
-    retry,
-  ) => {
+  readonly #settingsFailure: VenueConnectionFailure = (failed, retry) => {
     this.retrySettings = failed ? retry : undefined;
   };
 

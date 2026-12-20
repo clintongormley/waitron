@@ -1,7 +1,8 @@
 import { html, type TemplateResult } from "lit";
 import type { DashboardApi } from "../api/client.js";
 import type { StringKey } from "../i18n/strings.js";
-import type { VenueConnectionFailure, VenueSettingsTab } from "./venue-settings-screen.js";
+import type { VenueConnectionFailure } from "@waitron/dashboard-kit";
+import type { VenueSettingsTab } from "./venue-settings-screen.js";
 import "./venue-details-panel.js";
 import "./venue-defaults-panel.js";
 import "./venue-languages-panel.js";

@@ -106,6 +106,7 @@ import {
   type DashboardScreenPlacement,
   type DashboardSettingsPanel,
   type NavGroupId,
+  type VenueConnectionFailure,
 } from "@waitron/dashboard-kit";
 import { DASHBOARD_MODULES } from "@waitron/dashboard-modules";
 import { LocaleChangeController } from "./state/locale-controller.js";
@@ -144,11 +145,7 @@ import "./screens/department-receipt-editor.js";
 import "./screens/appearance-screen.js";
 import "./screens/content-languages-screen.js";
 import { VENUE_SETTINGS_TABS, TAB_LABELS } from "./screens/venue-settings-screen.js";
-import type {
-  VenueConnectionFailure,
-  VenueSettingsPanel,
-  VenueSettingsTab,
-} from "./screens/venue-settings-screen.js";
+import type { VenueSettingsPanel, VenueSettingsTab } from "./screens/venue-settings-screen.js";
 import { CORE_SETTINGS_PANELS } from "./screens/venue-settings-panels.js";
 import "./screens/approvals-screen.js";
 import "./screens/planned-actual-screen.js";
@@ -2809,8 +2806,8 @@ export class DashboardApp extends LitElement {
         key: panel.id,
         tab: panel.tab as VenueSettingsTab,
         order: panel.order ?? 0,
-        render: () =>
-          html`${keyed(this.#moduleAccountEpoch, handle.render(!this.#sessionPermissions.includes(panel.requiresPermission)))}`,
+        render: (onConnectionFailure?: VenueConnectionFailure) =>
+          html`${keyed(this.#moduleAccountEpoch, handle.render(!this.#sessionPermissions.includes(panel.requiresPermission), onConnectionFailure))}`,
       }));
     return [...core, ...modules].sort((a, b) => a.order - b.order);
   }

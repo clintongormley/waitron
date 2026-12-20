@@ -566,6 +566,7 @@ wording. It covers English and Spanish and includes staged wording for Catalan a
 Keep the last content available through a failed refresh.
 In the Dashboard, pass the original read error to `dashboardReadNotice` or `dashboardReadError`.
 In a module package, `readFailure` from `@waitron/dashboard-kit` gives the same classification.
+A module's panel on the Business or Venue settings tab receives the page's `VenueConnectionFailure` as `render`'s second argument. The page keeps one state per panel: call it with `true` and a retry while any of the panel's reads has lost the box connection, and with `false` when none has, including when a read fails for another reason and when the panel disconnects. While it reports `true`, leave out the panel's own failure notice, so the tab shows one "Can't reach the box." notice.
 For one panel covering several reads, pass each `readFailure` result or `undefined` to
 `panelReadFailure` in display order. It returns the first connection failure, otherwise the first
 failure, or `undefined` if none failed. Retry every failed read.
