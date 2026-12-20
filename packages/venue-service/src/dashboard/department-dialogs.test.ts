@@ -779,3 +779,25 @@ it("a refused Add zone keeps its exact submitted department and name", async () 
   expect(el.shadowRoot!.querySelector("wt-modal")).not.toBeNull();
   expect(save(el).disabled).toBe(false);
 });
+
+it.each([
+  ["en", "Table 12", "Table 12 belongs to an open party."],
+  ["gl-ES", "Patio", "Patio pertence a un grupo cunha conta aberta."],
+])(
+  "names the occupied table as saved when moving a zone (%s)",
+  async (locale, tableName, message) => {
+    setLocale(locale);
+    const { el } = await mount(
+      { kind: "add-to-department", row: view.floorZones[0]! },
+      vi.fn(async () => {
+        throw { code: "zone.table_in_use", params: { tableName } };
+      }),
+    );
+    await chooseOption(
+      field(el, "departmentId") as unknown as HTMLElementTagNameMap["wt-combobox"],
+      "d2",
+    );
+    save(el).click();
+    await expect.poll(() => bottom(el)).toBe(message);
+  },
+);

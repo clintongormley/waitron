@@ -201,12 +201,20 @@ it("Save sends the draft with a key per table", async () => {
   expect(body.tables[0]!.placement!.x).toBe(5);
 });
 
-it.each(["en-GB", "es-ES"] as const)(
+it.each([
+  ["en-GB", "Booking “Garcia” starts on 4 at 21:30.", "Booking “Lee” starts on Patio at 21:45."],
+  [
+    "es-ES",
+    "La reserva de «Garcia» empieza en 4 a las 21:30.",
+    "La reserva de «Lee» empieza en Patio a las 21:45.",
+  ],
+  ["gl-ES", "«Garcia» comeza en 4", "«Lee» comeza en Patio"],
+] as const)(
   "shows a booking warning in the save status (%s)",
-  async (locale) => {
+  async (locale, singleLine, joinedLine) => {
     setLocale(locale);
     const single = { guestName: "Garcia", tableLabel: "4", time: "21:30" };
-    const joined = { guestName: "Lee", tableLabel: "4+6", time: "21:45" };
+    const joined = { guestName: "Lee", tableLabel: "Patio", time: "21:45" };
     const api = stubApi({
       saveFloorPlan: vi.fn().mockResolvedValue({
         revision: 4,
@@ -221,16 +229,12 @@ it.each(["en-GB", "es-ES"] as const)(
     await move(el, "m1", 5);
     await press(el, "save");
     const status = el.shadowRoot!.querySelector('[role="status"]');
-    expect(status?.textContent).toContain(
-      locale === "en-GB"
-        ? "Booking “Garcia” starts on table 4 at 21:30."
-        : fill("floor_plan_editor.booking_warning", single),
-    );
-    expect(status?.textContent).toContain(
-      locale === "en-GB"
-        ? "Booking “Lee” starts on tables 4+6 at 21:45."
-        : fill("floor_plan_editor.booking_warning_joined", joined),
-    );
+    expect(status?.textContent).toContain(singleLine);
+    expect(status?.textContent).toContain(joinedLine);
+    if (locale === "gl-ES") {
+      expect(status?.textContent).toContain(fill("floor_plan_editor.booking_warning", single));
+      expect(status?.textContent).toContain(fill("floor_plan_editor.booking_warning", joined));
+    }
   },
 );
 
@@ -240,7 +244,7 @@ it("shows the full booking warning list on a phone", async () => {
   onTestFinished(() => page.viewport(...before));
   const bookingWarnings = Array.from({ length: 8 }, (_, index) => ({
     guestName: `A long guest name for booking ${index + 1}`,
-    tableLabel: "4+6",
+    tableLabel: "Patio",
     time: "21:30",
     joined: true,
   }));

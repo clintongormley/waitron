@@ -316,7 +316,7 @@ const joined: FloorPlanDraft = {
 
 const madeOf = (r: HTMLElement) => r.querySelector("[data-made-of]")!.textContent!.trim();
 
-it("shows a part greyed with its joined table's name, and a joined table's parts shortened", async () => {
+it("shows a part greyed with its joined table's name, and a joined table's parts in full", async () => {
   const { el, host } = await mount({ draft: joined });
   host.style.setProperty("--wt-color-text-muted", "rgb(41, 42, 43)");
   const part = row(el, "Counter 4");
@@ -326,7 +326,7 @@ it("shows a part greyed with its joined table's name, and a joined table's parts
   expect(getComputedStyle(part.querySelector("[data-seats]")!).color).toBe("rgb(41, 42, 43)");
   expect(toggle(part).getAttribute("aria-disabled")).toBe("true");
   expect(toggle(part).disabled).toBe(false);
-  expect(madeOf(row(el, "Long table"))).toBe("Counter 3, 4, 5");
+  expect(madeOf(row(el, "Long table"))).toBe("Counter 3, Counter 4, Counter 5");
   expect(madeOf(row(el, "Counter 1"))).toBe("—");
   expect(row(el, "Long table").querySelector("[data-marker]")!.getAttribute("data-marker")).toBe(
     "placed",
@@ -456,6 +456,20 @@ it("shows the list in Spanish", async () => {
   expect(
     el.shadowRoot!.querySelector("wt-button[data-action=add-joined-table]")!.textContent!.trim(),
   ).toBe("Añadir mesa unida");
+});
+
+it("separates the Galician headings and keeps a joined name together on a phone", async () => {
+  setLocale("gl-ES");
+  const el = await open({ draft: joined });
+  el.style.width = "390px";
+  const [, seats, parts] = el.shadowRoot!.querySelectorAll("[data-head]");
+  const text = document.createRange();
+  text.selectNodeContents(seats!);
+  expect
+    .soft(parts!.getBoundingClientRect().left - text.getBoundingClientRect().right)
+    .toBeGreaterThanOrEqual(6);
+  text.selectNodeContents(row(el, "Counter 4").querySelector("[data-made-of]")!);
+  expect(text.getClientRects()).toHaveLength(1);
 });
 
 it("starts the Made of head where each row's Made of starts", async () => {

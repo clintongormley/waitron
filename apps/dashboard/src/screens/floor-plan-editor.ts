@@ -1448,11 +1448,11 @@ export class FloorPlanEditor extends LitElement {
                 ? nothing
                 : html`<ul role="list" aria-label=${t("floor_plan_editor.booking_warnings")}>
                     ${this.bookingWarnings.map(
-                      ({ guestName, tableLabel, time, joined }) =>
+                      ({ guestName, tableLabel, time }) =>
                         html`<li>
                           <wt-icon name="warning" aria-hidden="true"></wt-icon>
                           <span
-                            >${fill(joined ? "floor_plan_editor.booking_warning_joined" : "floor_plan_editor.booking_warning", { guestName, tableLabel, time })}</span
+                            >${fill("floor_plan_editor.booking_warning", { guestName, tableLabel, time })}</span
                           >
                         </li>`,
                     )}

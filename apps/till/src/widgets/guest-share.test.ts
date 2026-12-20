@@ -111,7 +111,7 @@ describe("a guest's share", () => {
     const { el } = await mount();
     expect(text(el, "[data-guest-venue]")).toBe("Casa Delgado");
     expect(text(el, "h2")).toBe("Your share");
-    expect(text(el, "[data-guest-when]")).toBe("Table 4 · Guest 1 of 3 · bill €73.30");
+    expect(text(el, "[data-guest-when]")).toBe("4 · Guest 1 of 3 · bill €73.30");
     expect(text(el, "wt-amount-block")).toBe("€24.44");
     expect(text(el, "[data-guest-share-tip]")).toBe("Leave a tip?");
     expect(tiles(el)).toEqual(PLAIN);
@@ -145,7 +145,7 @@ describe("a guest's share", () => {
 
   it("leaves the bill out of the line while its total is unknown", async () => {
     const { el } = await mount({}, { total: null });
-    expect(text(el, "[data-guest-when]")).toBe("Table 4 · Guest 1 of 3");
+    expect(text(el, "[data-guest-when]")).toBe("4 · Guest 1 of 3");
   });
 
   it.each([
@@ -162,7 +162,7 @@ describe("a guest's share", () => {
     const tips = root(el).querySelector(".share-tips")!.getBoundingClientRect();
     expect(words.width).toBeGreaterThan(0);
     expect(words.right).toBeLessThanOrEqual(width > height ? tips.left : width);
-    expect(text(el, "[data-guest-when]")).toBe(`Table ${table} · Guest 1 of 3 · bill €73.30`);
+    expect(text(el, "[data-guest-when]")).toBe(`${table} · Guest 1 of 3 · bill €73.30`);
   });
 
   it("makes the tiles unavailable until the share is known", async () => {
@@ -216,7 +216,7 @@ describe("the dishes one guest pays for", () => {
     const { el, heard } = await mountDishes();
     expect(text(el, "[data-guest-venue]")).toBe("Casa Delgado");
     expect(text(el, "h2")).toBe("Your share");
-    expect(text(el, "[data-guest-when]")).toBe("Table 4 · bill €73.30");
+    expect(text(el, "[data-guest-when]")).toBe("4 · bill €73.30");
     expect(text(el, "wt-amount-block")).toBe("€17.70");
     expect(text(el, "[data-guest-share-tip]")).toBe("Leave a tip?");
     expect(tiles(el)).toEqual(DISHES);
@@ -228,7 +228,7 @@ describe("the dishes one guest pays for", () => {
 
   it("leaves the bill out of the line while its total is unknown", async () => {
     const { el } = await mountDishes({}, { total: null });
-    expect(text(el, "[data-guest-when]")).toBe("Table 4");
+    expect(text(el, "[data-guest-when]")).toBe("4");
   });
 
   it("words the line and the custom amount in the guest's language", async () => {
@@ -465,7 +465,7 @@ describe("the next guest's share in the same window", () => {
     inner(el, '[data-guest-tip="15"]').focus();
     await press(el, '[data-guest-tip="15"]');
     await setShare(el, second);
-    expect(text(el, "[data-guest-when]")).toBe("Table 4 · Guest 2 of 3 · bill €73.30");
+    expect(text(el, "[data-guest-when]")).toBe("4 · Guest 2 of 3 · bill €73.30");
     expect(tiles(el)).toEqual(["5% €1.22", "10% €2.44", "15% €3.66", "Other amount"]);
     expect(root(el).activeElement?.id).toBe("guest-bill-heading");
     await press(el, "[data-guest-custom]");

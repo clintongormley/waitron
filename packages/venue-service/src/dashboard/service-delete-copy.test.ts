@@ -82,8 +82,8 @@ it.each([
   ["department.last_active", "Keep at least one department.", "Conserva al menos un departamento."],
   [
     "zone.table_in_use",
-    "Table {tableName} has open work: {names}.",
-    "La mesa {tableName} tiene trabajo abierto: {names}.",
+    "{tableName} has open work: {names}.",
+    "{tableName} tiene trabajo abierto: {names}.",
   ],
   [
     "table.delivery_in_progress",
@@ -430,15 +430,11 @@ it.each([
   ],
   [
     "zone.table_in_use",
+    ["4 has open work: Anna.", "4 has open work: Anna, Lewis.", "4 has open work."],
     [
-      "Table 4 has open work: Anna.",
-      "Table 4 has open work: Anna, Lewis.",
-      "Table 4 has open work.",
-    ],
-    [
-      "La mesa 4 tiene trabajo abierto: Anna.",
-      "La mesa 4 tiene trabajo abierto: Anna, Lewis.",
-      "La mesa 4 tiene trabajo abierto.",
+      "4 tiene trabajo abierto: Anna.",
+      "4 tiene trabajo abierto: Anna, Lewis.",
+      "4 tiene trabajo abierto.",
     ],
   ],
 ] as const)(
@@ -472,4 +468,16 @@ it.each([
     targets: [{ id: "gone", name: "Terrace", deleted: true }],
   });
   expect(line).toContain(`Terrace (${mark})`);
+});
+
+it("keeps the zone's saved table name in Galician with and without a party", () => {
+  setLocale("gl-ES");
+  const refusal = { code: "zone.table_in_use", params: { tableName: "Patio" } };
+  expect(serviceDeleteError("zone", refusal)).toBe("Hai traballo pendente en Patio.");
+  expect(
+    serviceDeleteCopy("zone", "Garden").refusal({
+      ...refusal,
+      targets: [{ id: "1", name: "Anna" }],
+    }),
+  ).toBe("Hai traballo pendente en Patio: Anna.");
 });

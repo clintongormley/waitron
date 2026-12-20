@@ -66,8 +66,8 @@ const en = {
   "venue.delete_item_default_department": "Sets the default department to: {names}.",
   "venue.delete_item_counter_default": "Sets the Counter default to: {names}.",
   "venue.delete_refusal_department_last_active": "Keep at least one department.",
-  "venue.delete_refusal_zone_table_in_use": "Table {tableName} has open work: {names}.",
-  "venue.delete_refusal_zone_table_in_use_unnamed": "Table {tableName} has open work.",
+  "venue.delete_refusal_zone_table_in_use": "{tableName} has open work: {names}.",
+  "venue.delete_refusal_zone_table_in_use_unnamed": "{tableName} has open work.",
   "venue.delete_refusal_table_delivery_in_progress_one":
     "Complete delivery of this order first: {names}.",
   "venue.delete_refusal_table_delivery_in_progress":
@@ -490,8 +490,7 @@ const en = {
   "holidays.geography_current":
     "These local holidays are for the venue's current address, so they cannot be removed together.",
   "venue.department_last_active": "You cannot delete the last department.",
-  "venue.table_in_use":
-    "Table {table} belongs to an open party. Finish the party before deleting this department.",
+  "venue.table_in_use": "{table} belongs to an open party.",
   "venue.edit": "Edit",
   "venue.transfers": "Transfers",
   "venue.receiving_profile": "Receiving desk profile",
@@ -589,10 +588,8 @@ const en = {
   "venue.table_pay_first": "Pay before sending",
   "venue.table_pay_first_hint":
     "Dishes go to the kitchen once the bill is paid. Use Finish table to free the seats.",
-  "venue.table_payment_waiting":
-    "{tableName} has dishes waiting for payment. Pay the bill to send them to the kitchen, or remove those dishes, then switch this off.",
-  "venue.bill_payment_waiting":
-    "Bill {orderNumber} has dishes waiting for payment. Pay it to send them to the kitchen, or remove those dishes, then switch this off.",
+  "venue.table_payment_waiting": "{tableName} has dishes waiting for payment.",
+  "venue.bill_payment_waiting": "Bill {orderNumber} has dishes waiting for payment.",
   "venue.table_service": "Table service",
   "venue.counter_service": "Counter service",
   "venue.counter_paid_when": "When counter service is used",
@@ -1104,8 +1101,8 @@ const es: Record<keyof typeof en, string> = {
   "venue.delete_item_default_department": "Establece el departamento predeterminado: {names}.",
   "venue.delete_item_counter_default": "Establece la zona predeterminada de Mostrador: {names}.",
   "venue.delete_refusal_department_last_active": "Conserva al menos un departamento.",
-  "venue.delete_refusal_zone_table_in_use": "La mesa {tableName} tiene trabajo abierto: {names}.",
-  "venue.delete_refusal_zone_table_in_use_unnamed": "La mesa {tableName} tiene trabajo abierto.",
+  "venue.delete_refusal_zone_table_in_use": "{tableName} tiene trabajo abierto: {names}.",
+  "venue.delete_refusal_zone_table_in_use_unnamed": "{tableName} tiene trabajo abierto.",
   "venue.delete_refusal_table_delivery_in_progress_one":
     "Completa primero la entrega de este pedido: {names}.",
   "venue.delete_refusal_table_delivery_in_progress":
@@ -1557,8 +1554,7 @@ const es: Record<keyof typeof en, string> = {
   "holidays.geography_current":
     "Estos festivos locales son de la dirección actual del local, así que no se pueden eliminar juntos.",
   "venue.department_last_active": "No puedes eliminar el último departamento.",
-  "venue.table_in_use":
-    "La mesa {table} pertenece a un grupo con una cuenta abierta. Finaliza el grupo antes de eliminar este departamento.",
+  "venue.table_in_use": "{table} pertenece a un grupo con una cuenta abierta.",
   "venue.edit": "Editar",
   "venue.transfers": "Traslados",
   "venue.receiving_profile": "Perfil del mostrador receptor",
@@ -1661,10 +1657,8 @@ const es: Record<keyof typeof en, string> = {
   "venue.table_pay_first": "Cobrar antes de enviar",
   "venue.table_pay_first_hint":
     "Los platos se envían a cocina al cobrar la cuenta. Pulsa Cerrar mesa para liberar los sitios.",
-  "venue.table_payment_waiting":
-    "La mesa {tableName} tiene platos pendientes de cobro. Cobra la cuenta para enviarlos a cocina, o retíralos, y luego desactiva esta opción.",
-  "venue.bill_payment_waiting":
-    "La cuenta {orderNumber} tiene platos pendientes de cobro. Cóbrala para enviarlos a cocina, o retíralos, y luego desactiva esta opción.",
+  "venue.table_payment_waiting": "{tableName} tiene platos pendientes de cobro.",
+  "venue.bill_payment_waiting": "La cuenta {orderNumber} tiene platos pendientes de cobro.",
   "venue.table_service": "Servicio de mesa",
   "venue.counter_service": "Servicio en mostrador",
   "venue.counter_paid_when": "Cuando se usa el servicio en mostrador",
@@ -3102,8 +3096,8 @@ const gl = {
   "venue.delete_item_default_department": "O departamento predeterminado pasa a ser {names}.",
   "venue.delete_item_counter_default": "A zona predeterminada do Mostrador pasa a ser {names}.",
   "venue.delete_refusal_department_last_active": "O local precisa polo menos un departamento.",
-  "venue.delete_refusal_zone_table_in_use": "Hai traballo pendente na mesa {tableName}: {names}.",
-  "venue.delete_refusal_zone_table_in_use_unnamed": "Hai traballo pendente na mesa {tableName}.",
+  "venue.delete_refusal_zone_table_in_use": "Hai traballo pendente en {tableName}: {names}.",
+  "venue.delete_refusal_zone_table_in_use_unnamed": "Hai traballo pendente en {tableName}.",
   "venue.delete_refusal_table_delivery_in_progress_one":
     "Hai unha entrega pendente para este pedido: {names}.",
   "venue.delete_refusal_table_delivery_in_progress":
@@ -3132,7 +3126,7 @@ const gl = {
     "Hai perfís que aínda usan este departamento.",
   "venue.business_day_hours_conflict": "Hai horarios incompatibles.",
   "venue.department_last_active": "Non se pode eliminar o último departamento.",
-  "venue.table_in_use": "A mesa {table} aínda está ocupada.",
+  "venue.table_in_use": "{table} pertence a un grupo cunha conta aberta.",
   "venue.edit": "Edita",
   "venue.transfers": "Traspasos",
   "venue.receiving_profile": "Perfil do mostrador receptor",
@@ -3228,7 +3222,7 @@ const gl = {
   "venue.table_pay_first": "Cobra antes de enviar",
   "venue.table_pay_first_hint":
     "Os pratos envíanse á cociña ao pagar a conta. «Pecha a mesa» libera os sitios.",
-  "venue.table_payment_waiting": "Na mesa {tableName} hai pratos pendentes de pagamento.",
+  "venue.table_payment_waiting": "En {tableName} hai pratos pendentes de pagamento.",
   "venue.bill_payment_waiting": "Na conta {orderNumber} hai pratos pendentes de pagamento.",
   "venue.table_service": "Servizo de mesa",
   "venue.counter_service": "Servizo de mostrador",

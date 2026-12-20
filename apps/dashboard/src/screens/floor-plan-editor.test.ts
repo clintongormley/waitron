@@ -1077,7 +1077,9 @@ it("Add joined table from the list opens the window, and Add puts Long table str
   await panelOf(el).updateComplete;
   const row = panelOf(el).shadowRoot!.querySelector<HTMLElement>(`[data-table="${long!.key}"]`)!;
   expect(row.querySelector("[data-marker]")!.getAttribute("data-marker")).toBe("placed");
-  expect(row.querySelector("[data-made-of]")!.textContent!.trim()).toBe("Counter 3, 4, 5");
+  expect(row.querySelector("[data-made-of]")!.textContent!.trim()).toBe(
+    "Counter 3, Counter 4, Counter 5",
+  );
   expect(canvas(el).tables.some((t) => t.key === long!.key && t.placement !== null)).toBe(true);
   expectSaveAwake(el);
 });
@@ -1416,6 +1418,30 @@ function counters(): FloorPlan {
     ],
   };
 }
+
+it.each([390, 1100])(
+  "separates the Galician headings and keeps the joined name together at %i px",
+  async (width) => {
+    setLocale("gl-ES");
+    await viewport(width, 844);
+    const el = await open(stubApi({ getFloorPlan: vi.fn().mockResolvedValue(counters()) }));
+    if (width === 390) {
+      await expect.poll(() => sheet(el)).not.toBeNull();
+      sheet(el)!.shadowRoot!.querySelector("button")!.click();
+    }
+    const panel = el.shadowRoot!.querySelector("floor-plan-tables-panel")!;
+    await expect.poll(() => panel.getBoundingClientRect().width).toBeGreaterThan(0);
+    const [, seats, parts] = panel.shadowRoot!.querySelectorAll("[data-head]");
+    const text = document.createRange();
+    text.selectNodeContents(seats!);
+    expect
+      .soft(parts!.getBoundingClientRect().left - text.getBoundingClientRect().right)
+      .toBeGreaterThanOrEqual(8);
+    text.selectNodeContents(listRow(el, "c3").querySelector("[data-made-of]")!);
+    expect(text.toString()).toBe("en Long table");
+    expect(text.getClientRects()).toHaveLength(1);
+  },
+);
 
 it.each([
   [1280, 800],

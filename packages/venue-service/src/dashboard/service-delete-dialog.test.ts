@@ -373,14 +373,17 @@ it("live blocker and recovery change Confirm while preserving action refusal", a
     refusals: [{ code: "department.last_active", params: {}, targets: [] }],
   });
   recover();
+  await screen.updateComplete;
   await dialog.updateComplete;
   expect(dialog.readError).toBe("");
   expect(dialog.actionError).not.toBe("");
   expect(button(dialog).disabled).toBe(true);
+  expect(dialog.shadowRoot!.querySelector("[data-irreversible]")).toBeNull();
   apply(allowedImpact);
   await screen.updateComplete;
   await dialog.updateComplete;
   expect(button(dialog).disabled).toBe(false);
+  expect(dialog.shadowRoot!.querySelector("[data-irreversible]")).not.toBeNull();
   dialog.dispatchEvent(new CustomEvent("wt-close"));
   await screen.updateComplete;
   expect(detach).toHaveBeenCalledTimes(2);
