@@ -54,7 +54,8 @@ import {
   requestEmailDelivery,
   retryEmailDelivery,
 } from "./invoice-delivery-actions.js";
-import { receiptCopiesOf, receiptDocumentsOf, type ReceiptCopy } from "./receipt-version.js";
+import { deliverOwedEarlier } from "./owed-earlier-documents.js";
+import { billDocumentsOf, receiptCopiesOf, type ReceiptCopy } from "./receipt-version.js";
 
 const STATUS: Record<string, ContentfulStatusCode> = {
   "management_session.required": 401,
@@ -341,9 +342,11 @@ export function mountOrdersApi(app: Hono, deps: OrdersApiDeps, log: Logger): voi
               recipient,
               transport: () => Promise.resolve(transport),
             });
-          const [version, ...corrections] = await receiptDocumentsOf(tx, id, ownSaleId, requestKey);
+          const { documents, owedEarlier } = await billDocumentsOf(tx, id, ownSaleId, requestKey);
+          const [version, ...corrections] = documents;
           const attempt = await email(version!);
           for (const saleId of corrections) await email(saleId);
+          await deliverOwedEarlier(tx, owedEarlier, personId, email);
           return attempt;
         });
         return c.json(attempt);

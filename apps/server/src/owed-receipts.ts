@@ -6,6 +6,7 @@ import {
   isNotNull,
   exists,
   isNull,
+  lt,
   not,
   notExists,
   notInArray,
@@ -62,6 +63,8 @@ const completedPrint = alias(printJobs, "owed_completed_print");
 const completedPrinter = alias(printers, "owed_completed_printer");
 const reissuedReplacement = alias(sales, "owed_reissued_replacement");
 const reissueCredit = alias(sales, "owed_reissue_credit");
+const waitingPrint = alias(printJobs, "owed_waiting_print");
+const waitingPrinter = alias(printers, "owed_waiting_printer");
 
 /** With the sale's id, the request key of the delivery recording that its receipt went out no way. */
 export const UNDELIVERED_KEY = "undelivered:";
@@ -105,6 +108,14 @@ export function neitherVoidedNorReissued(q: Transaction, saleId: SQLiteColumn): 
         ),
     ),
   )!;
+}
+
+/**
+ * A full invoice, or any other document {@link neitherVoidedNorReissued} keeps. `saleId` names
+ * `sales.id` or a column equal to it, and the caller's query has `sales` in its FROM.
+ */
+export function listableDocument(q: Transaction, saleId: SQLiteColumn): SQL {
+  return or(deliversAsFullInvoiceSql(), neitherVoidedNorReissued(q, saleId))!;
 }
 
 /**
@@ -154,15 +165,23 @@ export function noCompletedPrint(q: Transaction): SQL {
   );
 }
 
-// A print that gave up, and an email that failed, still owe the ticket; a delivery that may have
-// arrived (`unknown`), on any medium, does not. `saleId` names `sales.id` or a column equal to it,
-// and the caller's query has `sales` in its FROM: the check reads its `corrects_sale_id` and
-// `working_order_id`.
+// `saleId` names `sales.id` or a column equal to it, and the caller's query has `sales` in its
+// FROM: the check reads its `corrects_sale_id` and `working_order_id`.
 function stillOwed(q: Transaction, saleId: SQLiteColumn): SQL {
   return and(
     isNull(sales.correctsSaleId),
     neitherVoidedNorReissued(q, saleId),
     not(leftUnpaid(q, saleId)),
+    noDeliveryDoneOrUnderway(q, saleId),
+  )!;
+}
+
+/** No original print of the sale printed or still trying, and no delivery of it that may have
+ * arrived: a print that gave up, and an email that failed, still owe the ticket; a delivery that
+ * may have arrived (`unknown`), on any medium, does not. `saleId` names `sales.id` or a column
+ * equal to it. */
+export function noDeliveryDoneOrUnderway(q: Transaction, saleId: SQLiteColumn): SQL {
+  return and(
     notExists(
       q
         .select({ one: sql`1` })
@@ -182,6 +201,75 @@ function stillOwed(q: Transaction, saleId: SQLiteColumn): SQL {
         ),
     ),
   )!;
+}
+
+/** A receipt or A4 job queued or printing, or a receipt job that failed with an attempt left, which
+ * the print worker tries again. */
+function mayStillPrint(jobs: typeof waitingPrint): SQL {
+  return and(
+    inArray(jobs.kind, ["document", "a4"]),
+    or(
+      inArray(jobs.status, ["queued", "printing"]),
+      and(
+        eq(jobs.kind, "document"),
+        eq(jobs.status, "failed"),
+        lt(jobs.attempts, MAX_DELIVERY_ATTEMPTS),
+      ),
+    ),
+  )!;
+}
+
+/** A receipt job no agent holds, waiting on a printer switched off and not deleted: a reprint may
+ * end it there, as `isStuckJob` allows. */
+function movable(q: Transaction, jobs: typeof waitingPrint): SQL {
+  return and(
+    eq(jobs.kind, "document"),
+    inArray(jobs.status, ["queued", "failed"]),
+    exists(
+      q
+        .select({ one: sql`1` })
+        .from(waitingPrinter)
+        .where(
+          and(
+            eq(waitingPrinter.id, jobs.printerId),
+            eq(waitingPrinter.active, false),
+            isNull(waitingPrinter.deletedAt),
+          ),
+        ),
+    ),
+  )!;
+}
+
+/**
+ * Whether a receipt print of the sale, original or copy, or an A4 page of it, may still come out,
+ * not counting a job {@link movablePrintsOf} reads. `saleId` names `sales.id` or a column equal
+ * to it.
+ */
+export function printMayStillCome(q: Transaction, saleId: SQLiteColumn): SQL {
+  return exists(
+    q
+      .select({ one: sql`1` })
+      .from(waitingPrint)
+      .where(
+        and(
+          eq(waitingPrint.saleId, saleId),
+          mayStillPrint(waitingPrint),
+          not(movable(q, waitingPrint)),
+        ),
+      ),
+  );
+}
+
+/** The sale's receipt jobs that may still print but wait on a printer switched off and not
+ * deleted. */
+export async function movablePrintsOf(tx: Transaction, saleId: string): Promise<string[]> {
+  const rows = await tx
+    .select({ id: waitingPrint.id })
+    .from(waitingPrint)
+    .where(
+      and(eq(waitingPrint.saleId, saleId), mayStillPrint(waitingPrint), movable(tx, waitingPrint)),
+    );
+  return rows.map(({ id }) => id);
 }
 
 export async function owesOriginal(tx: Transaction, saleId: string): Promise<boolean> {

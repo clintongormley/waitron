@@ -296,6 +296,9 @@ Task 2b.1 says. Tests: `bill-reopen-settle.test.ts`, `settled-bill-refunds.test.
   nowhere: A2011's open gap (spec §2.3). The settle close does not assert the till's `print-receipt`:
   only the close route's own Print and Email presses do (`bill-reopen-api.ts:97-100`), and
   `printClosedBill` asks only for a receipt printer (`bill-reopen-close.ts:113-114`).
+  _2026-12-20 (A2011): a settle close prints only where `correctiveReceiptPrints` says the till may
+  print receipts and has a receipt printer; otherwise its correction is listed as not delivered
+  (`closeSettledReopenedBill`)._
 - **Nothing changed, nothing printed** (watcher, 14 Dec). A settle close that files nothing closes
   `unchanged` and calls neither `printClosedBill` nor `emailClosedBill`: with no correction,
   `printClosedBill` reprints the old receipts (`bill-reopen-close.ts:98-111`).
@@ -1583,6 +1586,12 @@ then Close → `copied_bill.unanswered`, nothing filed; answered "normal" → Cl
 - **The Finish window's look (watcher, 8 Dec 16:40):** the owner asked for the whole cancel-items flow to be redrawn; lane B draws it as A1952, fitting O17 unchanged. This task builds the box side and the till's reading of the new answer as written; the Finish table dialog's look comes from A1952's approved frames, not from today's screen. PR 2b-ii's till part waits for those frames; if they are not approved when the box side is ready, the box side lands first with the till change in a follow-up.
 
 ### Task 2b.5: full invoices
+
+_2026-12-20 (A2011): once a changed full invoice can be closed, Orders' and the till's
+invoice-deliveries Print (`orders-api.ts`, `till-sale-receipt-routes.ts`) also send the bill's earlier
+documents still owed (`deliverOwedEarlier`), as their Email already does. Until then they are not
+wired: on a reopened receipt bill both refuse `invoice_delivery.full_invoice_required`, and a changed
+full invoice's close refuses `sale.correction_unsupported`._
 
 **Files:**
 - Modify: `apps/server/src/bill-reopen-close.ts`: when the latest version is a full invoice

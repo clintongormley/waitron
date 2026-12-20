@@ -10,12 +10,13 @@ import {
 } from "@waitron/db";
 import type { FiscalBackend } from "@waitron/fiscal";
 import { AppError } from "@waitron/shared";
+import { deliverOwedEarlier } from "./owed-earlier-documents.js";
 import { enqueueReceiptCopy } from "./receipt-print.js";
 import type { TradingContext } from "./trading-context.js";
-import { readReceiptCopies } from "./receipt-version.js";
+import { billCopiesOf, type ReceiptCopy } from "./receipt-version.js";
 
-/** A copy of each document {@link readReceiptCopies} reads; the first's job. A receipt copy files
- * nothing and uses a document job, which cannot open the drawer. */
+/** A copy of each document {@link billCopiesOf} names, own documents first; the first's job. A
+ * receipt copy files nothing and uses a document job, which cannot open the drawer. */
 export async function reprintOrderReceipt(
   tx: Transaction,
   deps: { backend: FiscalBackend; tradingContext: TradingContext },
@@ -33,26 +34,29 @@ export async function reprintOrderReceipt(
     .from(printers)
     .where(and(isReceiptPrinter(), eq(printers.id, printerId), eq(printers.active, true)));
   if (printer === undefined) throw new AppError("printer.not_found", { id: printerId });
-  const jobIds = [];
-  for (const { saleId, ticket } of await readReceiptCopies(
+  const { documents, owedEarlier } = await billCopiesOf(
     deps.backend,
     tx,
     deps.tradingContext,
     billId,
     sale.id,
-  )) {
-    const copy = await enqueueReceiptCopy(
+  );
+  const copy = async ({ saleId, readTicket }: ReceiptCopy) => {
+    const made = await enqueueReceiptCopy(
       tx,
       deps.tradingContext,
-      ticket,
+      await readTicket(),
       saleId,
       printer,
       undefined,
       personId,
     );
-    if (copy === undefined) throw new Error("Cannot build a receipt without the taxpayer");
-    await tx.insert(receiptReprints).values({ saleId, printJobId: copy.jobId, personId });
-    jobIds.push(copy.jobId);
-  }
+    if (made === undefined) throw new Error("Cannot build a receipt without the taxpayer");
+    await tx.insert(receiptReprints).values({ saleId, printJobId: made.jobId, personId });
+    return made.jobId;
+  };
+  const jobIds = [];
+  for (const document of documents) jobIds.push(await copy(document));
+  await deliverOwedEarlier(tx, owedEarlier, personId, copy);
   return { jobId: jobIds[0]! };
 }

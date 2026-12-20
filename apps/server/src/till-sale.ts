@@ -64,7 +64,8 @@ import { readOfferedReceiptLanguages } from "./venue-locale.js";
 import { enqueueOriginalReceipt, enqueueReceiptReprint, printerLookup } from "./receipt-print.js";
 import { queueOriginal, saleReceiptLookup } from "./staged-invoice-printer.js";
 import { owesOriginal } from "./owed-receipts.js";
-import { readReceiptCopies, wasReopened } from "./receipt-version.js";
+import { billCopiesOf, wasReopened, type ReceiptCopy } from "./receipt-version.js";
+import { deliverOwedEarlier } from "./owed-earlier-documents.js";
 import { readFiledReceiptLines } from "./transaction-receipt.js";
 
 export type { TenderBlock, TillSaleResult } from "@waitron/orders-sales/receipt-sale-types.js";
@@ -368,14 +369,17 @@ export async function printSaleReceipt(
       return;
     }
     if (mode === "duplicate") {
-      for (const copy of await readReceiptCopies(
+      const { documents, owedEarlier } = await billCopiesOf(
         deps.backend,
         tx,
         cfg,
         workingOrderId,
         existing.id,
-      ))
-        await enqueueReceiptReprint(tx, cfg, copy.ticket, copy.saleId, language, personId);
+      );
+      const reprint = async ({ saleId, readTicket }: ReceiptCopy) =>
+        enqueueReceiptReprint(tx, cfg, await readTicket(), saleId, language, personId);
+      for (const document of documents) await reprint(document);
+      await deliverOwedEarlier(tx, owedEarlier, personId ?? null, reprint);
       return;
     }
     const ticket = await readSettledTicket(deps.backend, tx, cfg, workingOrderId);

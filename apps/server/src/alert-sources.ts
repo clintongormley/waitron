@@ -53,7 +53,12 @@ import {
   readInvoiceDeliveriesFor,
   readSendingPagePrinters,
 } from "./invoice-delivery-status.js";
-import { leftUnpaid, neitherVoidedNorReissued, noCompletedPrint } from "./owed-receipts.js";
+import {
+  leftUnpaid,
+  listableDocument,
+  neitherVoidedNorReissued,
+  noCompletedPrint,
+} from "./owed-receipts.js";
 import { latestNextAttempt } from "./invoice-delivery.js";
 import { correctiveNames, type CorrectiveName } from "./corrective-to-zero.js";
 import type { PageTestPages } from "./page-test-pages.js";
@@ -682,7 +687,7 @@ async function undeliveredCandidates(tx: Transaction) {
             eq(sales.replacesOriginal, true),
           ),
         ),
-        or(deliversAsFullInvoiceSql(), neitherVoidedNorReissued(tx, sales.id)),
+        listableDocument(tx, sales.id),
         noCompletedOriginal(tx),
       ),
     );

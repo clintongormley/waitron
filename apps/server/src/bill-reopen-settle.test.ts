@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { sql } from "drizzle-orm";
+import { sql, type SQL } from "drizzle-orm";
 import type { Hono } from "hono";
 import { describe, expect, it, onTestFinished } from "vitest";
 import { IssuanceRefusal } from "@waitron/core";
@@ -781,6 +781,55 @@ describe("where a settle close sends the corrected receipt", () => {
       "bill.reopened_close_not_sent",
       { billId: tabId, saleId: corrective!.id },
     ]);
+    expect(await alertsOf(venue(), corrective!.id)).toEqual(["failed"]);
+  });
+
+  /** Pays the €6.50 a dish added owes while `change`'s state holds; the payment's id. */
+  async function payWhile(tabId: string, change: { set: SQL; undo: SQL }) {
+    venue().db.run(change.set);
+    try {
+      return await pay(tabId, "cash", "6.50");
+    } finally {
+      venue().db.run(change.undo);
+    }
+  }
+
+  it("lists it as not delivered at a till whose profile may not print receipts", async () => {
+    const { tabId, partyId, saleId } = await reopenedCardBill();
+    await sendDish(partyId, tabId);
+    const [device] = venue().db.all<{ profile: string; capabilities: string }>(
+      sql`select p.id as profile, p.capabilities from devices d
+        join device_profiles p on p.id = d.device_profile_id where d.id = ${venue().deviceId}`,
+    );
+    const { profile, capabilities } = device!;
+
+    const id = await payWhile(tabId, {
+      set: sql`update device_profiles set capabilities = (select json_group_array(value)
+        from json_each(capabilities) where value <> 'print-receipt') where id = ${profile}`,
+      undo: sql`update device_profiles set capabilities = ${capabilities} where id = ${profile}`,
+    });
+
+    const [corrective] = correctivesOf(saleId);
+    expect(printersOf(corrective!.id)).toEqual([]);
+    expect(await alertsOf(venue(), corrective!.id)).toEqual(["failed"]);
+    expect(paymentState(id)).toBe("received");
+    expect(await statusOf(venue(), tabId)).toBe("settled");
+  });
+
+  it("lists it as not delivered when the till's receipt printer is switched off", async () => {
+    const { tabId, partyId, saleId } = await reopenedCardBill();
+    await sendDish(partyId, tabId);
+
+    const id = await payWhile(tabId, {
+      set: sql`update printers set active = 0 where id = ${v.printer1}`,
+      undo: sql`update printers set active = 1 where id = ${v.printer1}`,
+    });
+
+    const [corrective] = correctivesOf(saleId);
+    expect(printersOf(corrective!.id)).toEqual([]);
+    expect(await alertsOf(venue(), corrective!.id)).toEqual(["failed"]);
+    expect(paymentState(id)).toBe("received");
+    expect(await statusOf(venue(), tabId)).toBe("settled");
   });
 });
 
