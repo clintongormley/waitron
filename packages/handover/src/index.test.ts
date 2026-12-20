@@ -8,6 +8,7 @@ describe("the package barrel", () => {
       "BEFORE_ACTIVATION",
       "HANDOVER_BACKUP_VERIFICATION",
       "HANDOVER_KINDS",
+      "HANDOVER_PERSONAL_DATA",
       "HANDOVER_STATES",
       "HANDOVER_TABLES",
       "MODULE_PREPARED_ITEM",
