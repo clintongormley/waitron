@@ -26,37 +26,42 @@ for rows, counts, ⋮, names and actions, `widgets/category-color-form.ts` for c
 
 ## Smallest outcome and edits
 
-Only **Products → Tree → saved category → ⋮ → Rename** changes. Open the same inline field
-here or in a new tab. Keep row toggles, dragging, other actions and product and variant editors unchanged.
+The rollout does not list folders. Rename edits a saved item under §4.4, like Courses.
+Open **Products → Tree → ⋮ → Rename** in place or in a new tab with the name selected.
+The colour square opens a separate chooser and stays for a later slice. Keep row toggles,
+dragging, other actions and product and variant editors unchanged.
 
-1. In `navigation.ts` add `rename-folder` before `category` under `dashboardPath.children.products`.
-   Use `encodePathSegment` for `/products/rename-folder/<id>[/category/<context>]`.
-   In `widgets/product-list.ts` use `itemEditLink` with the existing icon, label and test id.
-   Keep native drag and long press. Tree drag skips ⋮ (357–363).
-2. In `screens/products-screen.ts` read Rename before `#history.accept` can return early.
+1. Add `rename-folder` before `category` in `navigation.ts`. Use `encodePathSegment` for
+   `/products/rename-folder/<id>[/category/<context>]`. Use `itemEditLink` with the same icon,
+   label and test id in `widgets/product-list.ts` (1,717/1,750 lines). Keep native drag and
+   long press. Tree drag skips ⋮ (357–363).
+2. In `screens/products-screen.ts` read Rename before the early return from history handling.
    Product and New take precedence. Pass the id and callback to `widgets/product-browser.ts`.
-   Click or Enter replaces the address via `#url.write`, preserving category, query and fragment.
-   Back follows the previous address without saving on field removal.
-3. On paste or Forward wait for Products and categories. Keep the address through Retry.
-   If the category is missing, show `#showError("category.not_found")`. If access is denied,
-   keep the permission message. In either case remove only Rename from the address.
-4. In the browser widget open Tree even from List. Reveal the nested field once. Keep edits
-   through refresh and refusal. Enter or blur saves once. Clear only the matching Rename on
-   success, Escape, blank submission, Add category or switching to List. Check draft identity
-   on late replies. Move the save request to `widgets/category-form.ts` to fit the 1,250-line
-   limit (`wc -l widgets/product-browser.ts` gives 1,241).
+   Follow `courses-address.ts:39` for an inline field. Replace via `#url.write`, preserving
+   category, query and fragment. D2.1 gives windows a Back step. Here Back follows the
+   previous address and removing the field must not save. Clear Rename when choosing
+   Products in the side menu (`dashboard-app.ts`, alongside Menus).
+3. Keep the existing Products access check and Retry. Rename has no separate permission.
+   After a successful load clear a missing target and show `#showError("category.not_found")`.
+   Extend the category switch in `product-browser.ts:254` to reveal Tree once without
+   changing the saved view. Keep typing through refresh and refusal.
+4. Keep Enter and blur saves and the draft identity check (937). Clear only the matching
+   Rename on success, Escape, blank submission, Add category or switching to List.
+   Extract just request construction into `widgets/category-form.ts` to fit 1,241/1,250 lines.
 
 ## Focused tests and size
 
-Run `pnpm --filter @waitron/dashboard exec vitest run src/<file>`. Watch each new check fail first, then rerun the file.
+Run `pnpm --filter @waitron/dashboard exec vitest run src/<file>` red first, then each full file.
 
-- `navigation.test.ts` — “Rename preserves a different encoded category”.
-- `widgets/product-list.test.ts` — “Rename links once and closes ⋮”. Check the exact address, menu order and existing 3 px click on a draggable row.
-- `screens/products-screen.test.ts` — “Copied Rename selects a nested name”, “Back and Forward without a push”, “Missing, denied and retryable reads”.
-- `widgets/product-browser.test.ts` — “A late save leaves the next name open”. Keep colour, blur, Escape and refusal checks.
+- `navigation.test.ts` — round-trip distinct encoded ids.
+- `widgets/product-list.test.ts` — exact link and menu order, ⋮ closes, keep the 3 px click check.
+- `screens/products-screen.test.ts` — nested selection from List, missing item and retry,
+  Back with edits makes no updateCategory call, Forward reopens, no push.
+- `widgets/product-browser.test.ts` — a late save preserves the next Rename address.
+- `dashboard-app.unsaved-changes.test.ts` — choosing Products clears Rename.
 
 Run `pnpm exec vitest run scripts/product-file-size.test.ts`. Update `apps/server/src/guide/{en,es}/products.md#category`
 and A1844 in `docs/backlog{,/dashboard}.md`. Try Ctrl/Cmd-click, middle-click, right-click and Copy link.
-Show both tabs in PR screenshots at 390 and 1440 px. Keep pictures out of Git.
+Show both tabs at 390 and 1440 px in English and Spanish, light and dark. Keep pictures out of Git.
 
-**Estimate** · Production +60–85/−15–25 lines. Tests +95–135 lines.
+**Estimate** · Production +60–85/−15–25 lines. Tests +95–135 lines. Docs +6–10 lines outside this plan.
