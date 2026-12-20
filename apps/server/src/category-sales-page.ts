@@ -2,6 +2,7 @@ import { esc, labelAmountLines, prepareText, wrapText, type EscSetting } from "@
 import type { CategoryReport, CategoryTotal } from "@waitron/reporting";
 import type { SupportedLocale } from "@waitron/shared";
 import { CATEGORY_SALES_WORDS } from "./i18n/category-sales-page.js";
+import type { RegionalMailLocale } from "./i18n/output-language.js";
 import { formatMoney } from "./receipt-money.js";
 
 export interface CategorySalesPageInput {
@@ -10,7 +11,7 @@ export interface CategorySalesPageInput {
   from: string;
   to: string;
   extrasIntoDish: boolean;
-  locale: SupportedLocale;
+  locale: SupportedLocale | RegionalMailLocale;
   printer: EscSetting;
 }
 

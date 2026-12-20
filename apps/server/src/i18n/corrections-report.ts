@@ -13,6 +13,115 @@ export interface WrongVatStory {
 const listed = (items: readonly string[], and: string): string =>
   items.length < 2 ? items.join("") : `${items.slice(0, -1).join(", ")}${and}${items.at(-1)}`;
 
+/** Catalan elides the article before a day said with a vowel sound: «l’1», «l’11». */
+const catalanDay = (day: string, article: "el" | "del"): string =>
+  /^1{1,2} /.test(day) ? `${article === "el" ? "" : "de "}l’${day}` : `${article} ${day}`;
+
+const catalan = {
+  summarySheet: "Resum",
+  rowsSheet: "Correccions",
+  nothing: "Sense correccions",
+  directions: { reduction: "Reducció", addition: "Augment" },
+  kinds: {
+    correction: "Rectificatiu",
+    void: "Anul·lació",
+    date_moved_out: "Data traslladada (sortida)",
+    date_moved_in: "Data traslladada (entrada)",
+    issued_late: "Emesa després del període de la seva venda",
+  },
+  summaryColumns: [
+    "Període en què es va fer",
+    "Període al qual correspon",
+    "Tipus d’IVA (%)",
+    "Reducció o augment",
+    "Base imposable (EUR)",
+    "IVA (EUR)",
+  ],
+  rowColumns: [
+    "Data en què es va fer",
+    "Tipus",
+    "Número de factura",
+    "Número de la factura que corregeix",
+    "Data d’emissió de la factura corregida",
+    "Període al qual correspon",
+    "Tipus d’IVA (%)",
+    "Base imposable (EUR)",
+    "IVA (EUR)",
+    "Reducció o augment",
+  ],
+  freeSheet: "Invitacions",
+  wholeBill: "Tot el compte",
+  freeKinds: { comp: "Invitació", discount: "Descompte fins a zero" },
+  freeColumns: [
+    "Data",
+    "Número de factura",
+    "Article",
+    "Quantitat",
+    "Tipus",
+    "Departament",
+    "Preu de carta (EUR)",
+    "Import descomptat (EUR)",
+    "Cost estimat (EUR)",
+    "Motiu",
+    "Nota",
+  ],
+  wrongSheet: "Tipus d’IVA erronis",
+  wrongNothing: "No hi ha tipus d’IVA erronis registrats en aquest període",
+  wrongTitle: (product: string) => `Tipus d’IVA per emportar erroni — ${product}`,
+  wrongMonths: [
+    "gen.",
+    "febr.",
+    "març",
+    "abr.",
+    "maig",
+    "juny",
+    "jul.",
+    "ag.",
+    "set.",
+    "oct.",
+    "nov.",
+    "des.",
+  ],
+  wrongPercent: (rate: string) => `${rate.replace(".", ",")} %`,
+  wrongRates: (rates: readonly string[]) =>
+    listed(
+      rates.map((rate) => `el ${rate}`),
+      " i ",
+    ),
+  wrongStory: (story: WrongVatStory) =>
+    `${story.charged === null ? "Havia" : `Es va cobrar ${story.charged}; havia`} de ser el ${story.right} des ${catalanDay(story.startsOn, "del")}. Registrat ${catalanDay(story.recordedOn, "el")} per ${story.recordedBy}; el tipus del producte va passar a ser el ${story.right} des ${catalanDay(story.rateFrom, "del")}${story.rateFrom.endsWith(".") ? "" : "."}`,
+  wrongDirection: {
+    short: "Tipus massa baix: es deu l’IVA que falta.",
+    overpaid:
+      "Tipus massa alt: si l’IVA pagat de més es va declarar en una autoliquidació ja presentada, el teu assessor decideix si demana que es rectifiqui.",
+  },
+  wrongBasis:
+    "Els tiquets dels clients queden com estaven i no s’ha enviat res a l’AEAT. Cada línia es calcula prenent el preu cobrat com si inclogués el tipus correcte.",
+  wrongFound: "Trobat després de registrar-lo",
+  wrongNone: "Cap venda per emportar no es va cobrar a un altre tipus en aquests dies",
+  wrongQuarter: "Trimestre",
+  wrongMonth: "Mes",
+  wrongColumns: [
+    "Dia del menjar",
+    "Factura",
+    "Rectifica",
+    "Quant.",
+    "Preu cobrat",
+    "Tipus cobrat",
+    "IVA cobrat",
+    "Tipus correcte",
+    "IVA al tipus correcte",
+  ],
+  wrongShort: "IVA que falta",
+  wrongNote: "Nota",
+  wrongOverpaid: "IVA pagat de més",
+  wrongLines: (count: number) => (count === 1 ? "1 línia" : `${count} línies`),
+  wrongShare: (menu: string) => `Part de ${menu}`,
+  wrongCheckByHand: (menu: string) => `Revisa-ho a mà: part de ${menu}`,
+  wrongMenuPrice: (price: string) => ` (menú ${price.replace(".", ",")})`,
+  wrongVoided: "Factura anul·lada",
+};
+
 export const CORRECTIONS_REPORT_WORDS = {
   en: {
     summarySheet: "Summary",
@@ -217,5 +326,27 @@ export const CORRECTIONS_REPORT_WORDS = {
     wrongCheckByHand: (menu: string) => `Revisar a mano: parte de ${menu}`,
     wrongMenuPrice: (price: string) => ` (menú ${price.replace(".", ",")})`,
     wrongVoided: "Factura anulada",
+  },
+  "ca-ES": catalan,
+  "ca-ES-valencia": {
+    ...catalan,
+    kinds: {
+      ...catalan.kinds,
+      date_moved_out: "Data traslladada (eixida)",
+      issued_late: "Emesa després del període de la seua venda",
+    },
+    rowColumns: catalan.rowColumns.map((column, index) =>
+      index === 3 ? "Número de la factura que corregix" : column,
+    ),
+    wrongNothing: "No hi ha tipus d’IVA erronis registrats en este període",
+    wrongTitle: (product: string) => `Tipus d’IVA per a emportar erroni — ${product}`,
+    wrongDirection: {
+      ...catalan.wrongDirection,
+      overpaid:
+        "Tipus massa alt: si l’IVA pagat de més es va declarar en una autoliquidació ja presentada, el teu assessor decidix si demana que es rectifique.",
+    },
+    wrongBasis:
+      "Els tiquets dels clients queden com estaven i no s’ha enviat res a l’AEAT. Cada línia es calcula prenent el preu cobrat com si incloguera el tipus correcte.",
+    wrongNone: "Cap venda per a emportar no es va cobrar a un altre tipus en estos dies",
   },
 } as const;

@@ -1,3 +1,22 @@
+const catalan = {
+  heading: "Tancament del calaix",
+  from: "Des de",
+  to: "Fins a",
+  closedBy: "Tancat per",
+  moved: "Hi ha hagut moviments d’efectiu durant el recompte.",
+  cashSales: "Vendes en efectiu",
+  cashRefunds: "Devolucions en efectiu",
+  cashIn: "Entrades d’efectiu",
+  cashOut: "Sortides d’efectiu",
+  expected: "Efectiu esperat",
+  counted: "Efectiu comptat",
+  difference: "Diferència",
+  afterCount: "Moviment d’efectiu després del recompte",
+  bank: "Per al banc",
+  left: "Efectiu restant",
+  cards: "Cobraments amb targeta, abans de devolucions",
+};
+
 export const DRAWER_CLOSE_TICKET_WORDS = {
   "en-GB": {
     heading: "Drawer close",
@@ -35,4 +54,6 @@ export const DRAWER_CLOSE_TICKET_WORDS = {
     left: "Efectivo restante",
     cards: "Cobros con tarjeta, antes de devoluciones",
   },
+  "ca-ES": catalan,
+  "ca-ES-valencia": { ...catalan, cashOut: "Eixides d’efectiu" },
 } as const;

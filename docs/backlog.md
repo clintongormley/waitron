@@ -833,6 +833,8 @@ _Formerly entries spread across the old sections, C125 among them; part of A9._ 
   Check the shared restore clock window in both previews before enabling them.
   The Dashboard and till catalogues and refusals, and till help, are staged in Galician.
   Local box alert emails have staged Catalan and Valencian wording.
+  The accountant, tax-office, corrections and wrong-VAT-rates downloads, and the printed category
+  sales page and drawer close ticket, have staged Catalan and Valencian wording.
   Complete the C125 release
   checks before offering Galician, including a reload with Galician saved as the staff language.
   [Detail](backlog/languages.md#bundle-regional-languages)

@@ -52,6 +52,7 @@ import { requirePeriod, requireRange } from "@waitron/server-kit";
 import type { PrintJobDocument } from "./print-job-document.js";
 import { formatCategorySalesPage } from "./category-sales-page.js";
 import { toLanguage } from "./personal-data-export-api.js";
+import { outputLanguage } from "./i18n/output-language.js";
 import { listAccountantExport, renderAccountantWorkbook } from "./accountant-export.js";
 import { renderCorrectionsWorkbook, renderWrongVatRatesWorkbook } from "./corrections-report.js";
 import { readWrongVatRates } from "./wrong-vat-rates.js";
@@ -402,7 +403,7 @@ export function mountReportApi(app: Hono, deps: ReportApiDeps, log: Logger): voi
         await renderCorrectionsWorkbook(
           corrections,
           free,
-          toLanguage(deps.venueLocale),
+          outputLanguage(deps.venueLocale),
           wrong,
           period.kind,
         ),
@@ -423,7 +424,7 @@ export function mountReportApi(app: Hono, deps: ReportApiDeps, log: Logger): voi
         throw new AppError("management.request_invalid", { field: "recording" });
       }
       return c.body(
-        await renderWrongVatRatesWorkbook(blocks, toLanguage(deps.venueLocale)),
+        await renderWrongVatRatesWorkbook(blocks, outputLanguage(deps.venueLocale)),
         200,
         workbookDownloadHeaders(`wrong-vat-rates-${blocks[0]!.recordedOn}.xlsx`),
       );
@@ -568,7 +569,7 @@ export function mountReportApi(app: Hono, deps: ReportApiDeps, log: Logger): voi
         return data;
       });
       return c.body(
-        await renderAccountantWorkbook(data, toLanguage(deps.venueLocale)),
+        await renderAccountantWorkbook(data, outputLanguage(deps.venueLocale)),
         200,
         workbookDownloadHeaders(`accountant-${from}-${to}.xlsx`),
       );

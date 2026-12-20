@@ -3,6 +3,7 @@ import type { LiquidationPeriod, VatCorrections } from "@waitron/reporting";
 import { toScale, type Decimal } from "@waitron/shared";
 import type { FreeItem } from "./free-items.js";
 import { CORRECTIONS_REPORT_WORDS } from "./i18n/corrections-report.js";
+import type { OutputLanguage } from "./i18n/output-language.js";
 import { numeric, renderWorkbook, type Cell, type WorkbookSheet } from "./xlsx-workbook.js";
 import {
   RECORDING_PERIOD_KIND,
@@ -11,7 +12,7 @@ import {
   type WrongVatRatePeriod,
 } from "./wrong-vat-rates.js";
 
-type Words = (typeof CORRECTIONS_REPORT_WORDS)["en" | "es"];
+type Words = (typeof CORRECTIONS_REPORT_WORDS)[OutputLanguage];
 
 const invoiceText = (invoice: { seriesCode: string; number: number } | null): string | null =>
   invoice === null ? null : formatInvoiceNumber(invoice.seriesCode, invoice.number);
@@ -98,7 +99,7 @@ function wrongTable(
  * its table, with what was found since its recording below under its own heading. */
 export function wrongVatRatesSheet(
   blocks: readonly WrongVatRateBlock[],
-  language: "en" | "es",
+  language: OutputLanguage,
   periodKind: LiquidationPeriod["kind"],
 ): WorkbookSheet {
   const words = CORRECTIONS_REPORT_WORDS[language];
@@ -149,7 +150,7 @@ export function wrongVatRatesSheet(
 /** The download offered straight after a correction is recorded: its sheet alone. */
 export function renderWrongVatRatesWorkbook(
   blocks: readonly WrongVatRateBlock[],
-  language: "en" | "es",
+  language: OutputLanguage,
 ): Promise<Uint8Array<ArrayBuffer>> {
   return renderWorkbook([wrongVatRatesSheet(blocks, language, RECORDING_PERIOD_KIND)]);
 }
@@ -157,7 +158,7 @@ export function renderWrongVatRatesWorkbook(
 export function renderCorrectionsWorkbook(
   corrections: VatCorrections,
   free: readonly FreeItem[],
-  language: "en" | "es",
+  language: OutputLanguage,
   wrong: readonly WrongVatRateBlock[],
   periodKind: LiquidationPeriod["kind"],
 ): Promise<Uint8Array<ArrayBuffer>> {

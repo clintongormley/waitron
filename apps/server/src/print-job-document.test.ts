@@ -2,6 +2,8 @@ import { expect, it } from "vitest";
 import { renderSavedPrintJobDocument, supportsPrintJobDocument } from "./print-job-document.js";
 import { decodeTicket } from "./testing/decode-ticket.js";
 import { rollSamples } from "./testing/print-job-samples.js";
+import { CATEGORY_SALES_WORDS } from "./i18n/category-sales-page.js";
+import { prepareText } from "@waitron/printing";
 
 const printer = { paperWidth: "58mm", resolution: "180dpi" } as const;
 
@@ -67,3 +69,13 @@ it("falls back when the saved refund amount cannot be read", () => {
     ),
   ).toBeUndefined();
 });
+
+it.each(["ca-ES", "ca-ES-valencia"] as const)(
+  "reprints a category sales page saved in %s in that language's words",
+  (locale) => {
+    const saved = rollSamples.find((s) => s.builder === "category_sales")!;
+    const document = { version: 1, builder: saved.builder, input: { ...saved.input, locale } };
+    const text = decodeTicket(renderSavedPrintJobDocument(document, printer)!);
+    expect(text).toContain(prepareText(CATEGORY_SALES_WORDS[locale].heading.current));
+  },
+);

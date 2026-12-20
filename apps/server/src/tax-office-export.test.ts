@@ -1169,6 +1169,74 @@ describe("the month's CSV and README", () => {
     }
   });
 
+  it.each(["ca-ES", "ca-ES-valencia"] as const)(
+    "writes the header in %s with the Spanish columns' order and a decimal comma",
+    (language) => {
+      const credit: TaxOfficeInvoice = {
+        ...row,
+        vat: [{ rate: "5.5", base: "-2.84", tax: "-0.16" }],
+        total: decimal("-3.00"),
+      };
+      const [header, line] = new TextDecoder()
+        .decode(renderTaxOfficeCsv([credit], language, "Europe/Madrid"))
+        .replace(/^\uFEFF/, "")
+        .split("\r\n");
+      const columns = Object.values(TAX_OFFICE_EXPORT_WORDS[language].columns);
+      expect(header).toBe(columns.map((name) => `"${name}"`).join(","));
+      expect(Object.keys(TAX_OFFICE_EXPORT_WORDS[language].columns)).toEqual(
+        Object.keys(TAX_OFFICE_EXPORT_WORDS.es.columns),
+      );
+      expect(header).not.toBe(
+        new TextDecoder()
+          .decode(renderTaxOfficeCsv([], "es", "Europe/Madrid"))
+          .replace(/^\uFEFF/, "")
+          .split("\r\n")[0],
+      );
+      expect(line).toContain('"5,5","-2,84","-0,16","-3,00"');
+    },
+  );
+
+  it.each([
+    ["en", { ".": "use a decimal point." }],
+    ["es", { ",": " coma decimal." }],
+    ["ca-ES", { ",": " coma decimal." }],
+    ["ca-ES-valencia", { ",": " coma decimal." }],
+  ] as const)(
+    "names in the %s README the decimal mark its CSV writes",
+    (language, phrases: Readonly<Record<string, string>>) => {
+      const line = new TextDecoder()
+        .decode(renderTaxOfficeCsv([row], language, "Europe/Madrid"))
+        .split("\r\n")[1]!;
+      const mark = /"-?\d+([.,])\d+"/.exec(line)![1]!;
+      const readme = TAX_OFFICE_EXPORT_WORDS[language].readme({
+        venue: null,
+        month: "2026-01",
+        timeZone: "Europe/Madrid",
+        date: "2026-02-01",
+      });
+      expect(phrases[mark], `the ${mark} mark`).toBeDefined();
+      expect(readme).toContain(phrases[mark]);
+    },
+  );
+
+  it.each(["ca-ES", "ca-ES-valencia"] as const)(
+    "writes the README and failed.txt in %s",
+    (language) => {
+      const words = TAX_OFFICE_EXPORT_WORDS[language];
+      const args = { venue: null, month: "2026-01", timeZone: "Europe/Madrid", date: "2026-02-01" };
+      const firstLine = (text: string) => text.split("\r\n")[0]!;
+      const named = firstLine(words.readme({ ...args, venue: "Harbour Bar" }));
+      expect(named).toContain(" Harbour Bar ");
+      expect(firstLine(words.readme(args))).toBe(named.replace(/ \S+ Harbour Bar/, ""));
+      expect(words.readme(args)).toContain("2026-01");
+      expect(words.readme(args)).toContain("2026-02-01.\r\n");
+      expect(words.readme(args)).toContain("failed.txt");
+      expect(words.readme(args)).not.toBe(TAX_OFFICE_EXPORT_WORDS.es.readme(args));
+      expect(words.failed(["A/1", "B/2"])).toMatch(/\r\nA\/1\r\nB\/2\r\n$/);
+      expect(words.failed(["A/1"])).not.toBe(TAX_OFFICE_EXPORT_WORDS.es.failed(["A/1"]));
+    },
+  );
+
   it("writes the receipt a credit or full invoice was made from in the last cell", () => {
     const line = (reissueOf: string | null) =>
       new TextDecoder()

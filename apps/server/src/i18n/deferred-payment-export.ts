@@ -1,3 +1,22 @@
+const catalan = {
+  sheet: "Pagaments ajornats",
+  note: "Una factura també pot aparèixer al full Factures emeses. Compta cada factura una sola vegada. El total rectificat és informatiu.",
+  invoiceNumber: "Número de factura",
+  invoiceType: "Tipus",
+  issueDate: "Data d’emissió",
+  closedOn: "Tancada el",
+  recipientName: "Client",
+  recipientTaxId: "NIF del client",
+  base: "Base imposable (EUR)",
+  vat: "IVA (EUR)",
+  total: "Total (EUR)",
+  correctedBy: "Rectificada per",
+  correctionsTotal: "Total rectificat (EUR)",
+  replacedBy: "Substituïda per",
+  reissuedAs: "Facturada de nou com a",
+  owed: "Pendent (EUR)",
+} as const;
+
 export const DEFERRED_PAYMENT_EXPORT_WORDS = {
   en: {
     sheet: "Deferred payments",
@@ -34,5 +53,10 @@ export const DEFERRED_PAYMENT_EXPORT_WORDS = {
     replacedBy: "Sustituida por",
     reissuedAs: "Emitida de nuevo como",
     owed: "Pendiente (EUR)",
+  },
+  "ca-ES": catalan,
+  "ca-ES-valencia": {
+    ...catalan,
+    note: "Una factura també pot aparéixer en el full Factures emeses. Compta cada factura una sola vegada. El total rectificat és informatiu.",
   },
 } as const;

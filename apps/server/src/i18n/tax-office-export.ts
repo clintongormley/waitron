@@ -1,3 +1,37 @@
+const catalanColumns = {
+  number: "Número de factura",
+  kind: "Tipus",
+  issueDate: "Data d’emissió",
+  issueTime: "Hora d’emissió",
+  operationDate: "Data de l’operació",
+  customerName: "Client",
+  customerTaxId: "NIF del client",
+  vatRate: "Tipus d’IVA (%)",
+  base: "Base imposable (EUR)",
+  vat: "Quota d’IVA (EUR)",
+  total: "Total de la factura (EUR)",
+  corrects: "Rectifica o substitueix",
+  cancelledOn: "Anul·lada el",
+  reissueOf: "Emesa a partir del tiquet",
+};
+
+type ReadmeArgs = { venue: string | null; month: string; timeZone: string; date: string };
+
+const catalanReadme =
+  (body: readonly [csv: string, copies: string, failed: string]) => (args: ReadmeArgs) =>
+    [
+      `Factures emeses${args.venue === null ? "" : ` per ${args.venue}`} el mes ${args.month}, segons el calendari del local (${args.timeZone}).`,
+      "",
+      body[0],
+      "",
+      body[1],
+      "",
+      body[2],
+      "",
+      `Preparat el ${args.date}.`,
+      "",
+    ].join("\r\n");
+
 /** The month's export for the tax office: its CSV headings and its README, in the person's language. */
 export const TAX_OFFICE_EXPORT_WORDS = {
   en: {
@@ -65,5 +99,25 @@ export const TAX_OFFICE_EXPORT_WORDS = {
       ].join("\r\n"),
     failed: (numbers: readonly string[]) =>
       ["No se pudo hacer la copia de estas facturas:", ...numbers, ""].join("\r\n"),
+  },
+  "ca-ES": {
+    columns: catalanColumns,
+    readme: catalanReadme([
+      "invoices.csv: una fila per cada tipus d’IVA de cada factura. Les altres columnes d’una factura, inclòs el total, es repeteixen a cadascuna de les seves files. Els imports són en euros. Els imports i els tipus d’IVA porten coma decimal. La data de l’operació només hi apareix quan és diferent de la d’emissió.",
+      "invoices/: un duplicat de cada factura, amb el número com a nom. Una factura simplificada (tiquet) apareix tal com la imprimeix la seva impressora de tiquets, o en A4 quan no cap en una pàgina; les altres, en A4.",
+      "failed.txt, si existeix: les factures de les quals no s’ha pogut fer la còpia. Les seves files són a invoices.csv.",
+    ]),
+    failed: (numbers: readonly string[]) =>
+      ["No s’ha pogut fer la còpia d’aquestes factures:", ...numbers, ""].join("\r\n"),
+  },
+  "ca-ES-valencia": {
+    columns: { ...catalanColumns, corrects: "Rectifica o substituïx" },
+    readme: catalanReadme([
+      "invoices.csv: una fila per cada tipus d’IVA de cada factura. Les altres columnes d’una factura, inclòs el total, es repetixen en cadascuna de les seues files. Els imports són en euros. Els imports i els tipus d’IVA porten coma decimal. La data de l’operació només hi apareix quan és diferent de la d’emissió.",
+      "invoices/: un duplicat de cada factura, amb el número com a nom. Una factura simplificada (tiquet) apareix tal com la imprimix la seua impressora de tiquets, o en A4 quan no cap en una pàgina; les altres, en A4.",
+      "failed.txt, si existix: les factures de les quals no s’ha pogut fer la còpia. Les seues files estan en invoices.csv.",
+    ]),
+    failed: (numbers: readonly string[]) =>
+      ["No s’ha pogut fer la còpia d’estes factures:", ...numbers, ""].join("\r\n"),
   },
 } as const;

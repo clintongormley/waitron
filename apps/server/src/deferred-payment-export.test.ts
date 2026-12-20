@@ -308,6 +308,18 @@ describe("listDeferredPaymentInvoices", () => {
     );
   });
 
+  it.each(["ca-ES", "ca-ES-valencia"] as const)(
+    "names the deferred payments sheet and its columns in %s",
+    (language) => {
+      const { sheet, note, ...columns } = DEFERRED_PAYMENT_EXPORT_WORDS[language];
+      const { name, rows } = deferredPaymentsSheet([], language);
+      expect(name).toBe(sheet);
+      expect(name).not.toBe(DEFERRED_PAYMENT_EXPORT_WORDS.es.sheet);
+      expect(rows).toEqual([[note], Object.values(columns)]);
+      expect(rows[1]).toHaveLength(14);
+    },
+  );
+
   it("names a full invoice's customer as the till's Change customer last left them", async () => {
     const party = await seatedWith(t.venue, "House salad");
     await setOrderInvoiceChoice(t.venue.db, t.venue.backend, t.venue.cfg, party.tabId, {

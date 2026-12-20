@@ -1,4 +1,5 @@
 import { expect, it } from "vitest";
+import { prepareText } from "@waitron/printing";
 import { decimal } from "@waitron/shared";
 import type { DrawerCloseForPrint } from "./drawer-close-report.js";
 import { formatDrawerCloseTicket } from "./drawer-close-ticket.js";
@@ -78,3 +79,33 @@ it("wraps the Spanish labels to the selected 58 mm print area", () => {
   expect(text).toContain(`${DRAWER_CLOSE_TICKET_WORDS["es-ES"].cards} 1310,00 €`);
   expect(text).not.toContain("Hubo movimientos");
 });
+
+it.each(["ca-ES", "ca-ES-valencia"] as const)(
+  "prints the %s words, dates and money within the 58 mm and 80 mm print areas",
+  (locale) => {
+    const words = DRAWER_CLOSE_TICKET_WORDS[locale];
+    expect(words.heading).not.toBe(DRAWER_CLOSE_TICKET_WORDS["es-ES"].heading);
+    for (const [paperWidth, columns] of [
+      ["58mm", 30],
+      ["80mm", 42],
+    ] as const) {
+      const ticket = formatDrawerCloseTicket(
+        { ...close, finished: { ...close.finished, cashAfterCount: decimal("2.50") } },
+        { paperWidth, resolution: "203dpi" },
+        locale,
+        "Europe/Madrid",
+      );
+      const lines = printedLines(ticket);
+      for (const line of lines) expect(line.length, line).toBeLessThanOrEqual(columns);
+      const text = lines.join(" ").replace(/ +/g, " ");
+      expect(lines[0]).toBe(prepareText(words.heading));
+      expect(text).toContain(`${prepareText(words.from)} 19/11/26 18:02`);
+      expect(text).toContain(`${prepareText(words.to)} 20/11/26 20:04`);
+      expect(text).toContain(prepareText(words.moved));
+      expect(text).toContain(`${prepareText(words.cashSales)} 532,50 €`);
+      expect(text).toContain(`${prepareText(words.cashRefunds)} -12,00 €`);
+      expect(text).toContain(`${prepareText(words.afterCount)} +2,50 €`);
+      expect(text).toContain(`${prepareText(words.cards)} 1.310,00 €`);
+    }
+  },
+);
