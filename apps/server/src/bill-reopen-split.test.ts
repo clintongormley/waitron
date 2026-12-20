@@ -24,6 +24,7 @@ import {
 import { completeBillPayment } from "./bill-payment-settlement.js";
 import { transferItems } from "./testing/bill-action-fixture.js";
 import { takeBillPayment } from "./testing/bill-payment-fixture.js";
+import { alertsOf } from "./testing/undelivered-alerts.js";
 import { commandFor, split } from "./testing/party-venue.js";
 import { reopenBills, setupReopenVenue, type ReopenVenue } from "./testing/reopened-bill-venue.js";
 import { specDeps } from "./testing/set-menu-spec-fixture.js";
@@ -265,6 +266,32 @@ describe("a dish moved off a reopened bill", () => {
     ]);
     expect(await reopeningOf(billId)).toEqual({ closedHow: "split", corrective: filed[0]!.id });
     await expectNoDishOnTwoLiveReceipts(billId, other);
+  });
+
+  it("lists the reopened bill's correction as not delivered when no receipt printer is on", async () => {
+    const { partyId, billId, receiptId } = await reopenedRiceAndWine();
+    const other = await moveToNewBill(partyId, billId, "House wine");
+    const before = await lastSaleRowid();
+    const switchedOff = venue()
+      .db.all<{ id: string }>(sql`select id from printers where active = 1`)
+      .map(({ id }) => id);
+    venue().db.run(sql`update printers set active = 0`);
+    try {
+      await payInFull(other, "5.50");
+    } finally {
+      venue().db.run(
+        sql`update printers set active = 1 where id in (select value from json_each(${JSON.stringify(switchedOff)}))`,
+      );
+    }
+
+    const filed = await salesSince(before);
+    expect(filed.map((sale) => [sale.workingOrderId, sale.correctsSaleId])).toEqual([
+      [null, receiptId],
+      [other, null],
+    ]);
+    expect(await reopeningOf(billId)).toEqual({ closedHow: "split", corrective: filed[0]!.id });
+    expect(await printedOf(filed[0]!.id)).toEqual([]);
+    expect(await alertsOf(venue(), filed[0]!.id)).toEqual(["failed"]);
   });
 
   it("closes the bill the dish came from first when both are reopened and the other is closed", async () => {
