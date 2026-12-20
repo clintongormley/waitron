@@ -48,6 +48,7 @@ import {
 } from "@waitron/venue-service";
 import { invoiceDeliveryAlertSource } from "./alert-sources.js";
 import { DEVICE_COOKIE } from "./device-session.js";
+import { reopeningsOf } from "./testing/bill-reopenings.js";
 import { describeDepartmentOf, filedDescriptions } from "./testing/department-description.js";
 import { createTable } from "./testing/live-table.js";
 import { openPartyTab } from "./testing/serve-line.js";
@@ -1162,19 +1163,27 @@ describe("POST /api/transactions/:saleId/full-invoice", () => {
 });
 
 describe("Make it a full invoice on a receipt whose bill is reopened in place", () => {
-  it("refuses bill.reopened in the preview and the write, writing nothing", async () => {
+  it("previews it writing nothing, and the write closes the bill unchanged, then files the credit and the full invoice", async () => {
     const { saleId, billId } = await receipt();
     const reopened = await reopenInPlace(venue, billId);
     expect(reopened.status, JSON.stringify(reopened.json)).toBe(200);
     const before = written();
-    const refusal = {
-      status: 409,
-      json: { code: "bill.reopened", params: { workingOrderId: billId } },
-    };
 
-    expect(await preview(saleId)).toEqual(refusal);
-    expect(await write(saleId, request({ medium: "receipt" }))).toEqual(refusal);
+    const previewed = await preview(saleId);
+    expect(previewed.status, JSON.stringify(previewed.json)).toBe(200);
+    expect(previewed.json).toMatchObject({ total: "9.00" });
     expect(written()).toEqual(before);
+    const answer = await write(saleId, request({ medium: "receipt" }));
+
+    expect(answer.status, JSON.stringify(answer.json)).toBe(200);
+    expect(written()).toMatchObject({
+      sales: before.sales + 2,
+      reissues: before.reissues + 1,
+      records: before.records + 2,
+    });
+    expect(reopeningsOf(venue.db, billId)).toEqual([
+      { closedHow: "unchanged", correctiveSaleId: null },
+    ]);
   });
 });
 

@@ -1,3 +1,4 @@
+import { reopeningsOf } from "./testing/bill-reopenings.js";
 import { billRefundFields, seedPendingCardPayment } from "./testing/bill-payment-fixture.js";
 import { ticketItemsWithBill } from "./testing/ticket-items-with-bill.js";
 import { seedDeviceProfiles, seedZone } from "@waitron/db/testing/seed.js";
@@ -732,7 +733,7 @@ describe("the reason", () => {
 });
 
 describe("a bill reopened in place", () => {
-  it("is refused, writing nothing", async () => {
+  it("is closed unchanged, filing nothing, then recorded as left unpaid", async () => {
     const party = await seatedWith(venue, "Small beer");
     await printOrderForTest(
       { ...venue, admission: testTradingAdmission() },
@@ -751,16 +752,17 @@ describe("a bill reopened in place", () => {
       reason: REASON,
     });
 
-    expect({ status: answer.status, code: answer.json.code }).toEqual({
-      status: 409,
-      code: "bill.reopened",
-    });
+    expect(answer.status, JSON.stringify(answer.json)).toBe(200);
     expect(fiscalRecordCount(venue, party.tabId)).toBe(1);
     expect(await salesOf(party.tabId)).toEqual(sold);
-    expect(await departuresOf(party.tabId)).toEqual([]);
-    expect(await statusOf(venue, party.tabId)).toBe("open");
-    expect(revisionOf(party.partyId)).toBe(revision);
-    expect((await partyState(party.partyId)).state).toBe("open");
+    expect(reopeningsOf(venue.db, party.tabId)).toEqual([
+      { closedHow: "unchanged", correctiveSaleId: null },
+    ]);
+    expect(await departuresOf(party.tabId)).toMatchObject([
+      { saleId: sold[0]!.id, amount: sold[0]!.total },
+    ]);
+    expect(await statusOf(venue, party.tabId)).toBe("placed");
+    expect(revisionOf(party.partyId)).toBeGreaterThan(revision);
   });
 
   it("is refused when another bill leaves unpaid and the reopened bill has no dishes left", async () => {

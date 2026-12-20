@@ -12,7 +12,7 @@ import {
   workingOrderLines,
   workingOrders,
 } from "@waitron/db";
-import type { Transaction } from "@waitron/db";
+import type { Database, Transaction } from "@waitron/db";
 import type { TrustedClock, TrustedReading, FiscalBackend } from "@waitron/fiscal";
 import { authorize } from "@waitron/identity";
 import type { Override, PinAttempts } from "@waitron/identity";
@@ -34,6 +34,7 @@ import { stillOwedOnIssuedBill } from "./bill-payment-rows.js";
 import { issuedBillStanding } from "./bill-payment-money.js";
 import { isCancelled } from "./cancelled-bill.js";
 import { isReopenedIn } from "./reopened-party-guard.js";
+import { closeReopenedBillFirst } from "./bill-reopen-close.js";
 import { readIssuedSales } from "./sale-due.js";
 import type { Logger } from "./logger.js";
 import { pinnedAt } from "./issue-moment.js";
@@ -77,10 +78,12 @@ export interface RecordedDeparture {
 
 export interface UnpaidDepartureDeps {
   admission: TradingAdmission;
+  db: Database;
   backend: FiscalBackend;
   clock: TrustedClock;
   log?: Logger;
   attendance?: AttendanceRecorder;
+  invoiceEmailAvailable?: (tx: Transaction) => Promise<boolean>;
 }
 
 export async function recordUnpaidDeparture(
@@ -99,6 +102,19 @@ export async function recordUnpaidDeparture(
   );
   const reading = deps.clock.now();
   await deps.backend.refuseUntilRecordable(tx, reading);
+  // Closing a reopened bill moves the party's revision on: the checks after it read the new one.
+  let expectedPartyRevision = req.expectedPartyRevision;
+  if (await isReopenedIn(tx, partyId, req.billId)) {
+    await checkPartyRevision(tx, partyId, expectedPartyRevision, "any");
+    await requireBillEditors(
+      tx,
+      [req.billId],
+      operator.personId,
+      parseBillEditExpecteds(req.expectedEdits).filter((edit) => edit.billId === req.billId),
+    );
+    await closeReopenedBillFirst(tx, deps, cfg, req.billId, operator.personId);
+    expectedPartyRevision = await partyRevision(tx, partyId);
+  }
   const [target] = await tx
     .select({ status: workingOrders.status })
     .from(workingOrders)
@@ -109,13 +125,11 @@ export async function recordUnpaidDeparture(
       deps.backend,
       cfg,
       partyId,
-      req,
+      { ...req, expectedPartyRevision },
       { operatorId: operator.personId, authorizedBy },
       deps.log,
     );
-  await checkPartyRevision(tx, partyId, req.expectedPartyRevision, "open");
-  if (await isReopenedIn(tx, partyId, req.billId))
-    throw new AppError("bill.reopened", { workingOrderId: req.billId });
+  await checkPartyRevision(tx, partyId, expectedPartyRevision, "open");
   const bills = (await readBillsOfParties(tx, [partyId])).get(partyId)!;
   const bill = bills.find((row) => row.workingOrderId === req.billId);
   // A settled bill that owes was recorded by leaveSettledUnpaid above.
@@ -124,7 +138,7 @@ export async function recordUnpaidDeparture(
   await refuseChangedInvoice(tx, req.billId, req.shownInvoice);
   // An issued bill files nothing here, so the refusal cannot wait for issueUnpaidInvoice.
   if (bill.fromCopy) throw new AppError("copied_bill.unanswered", { workingOrderId: req.billId });
-  await checkAndBumpParty(tx, partyId, req.expectedPartyRevision, "open");
+  await checkAndBumpParty(tx, partyId, expectedPartyRevision, "open");
   const expectedEdits = parseBillEditExpecteds(req.expectedEdits);
   await requireBillEditors(
     tx,

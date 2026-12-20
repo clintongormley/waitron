@@ -16,6 +16,11 @@ import { createErrorBoundary, readRawJsonBody } from "@waitron/server-kit";
 import { saleId as brandSaleId, seriesId as brandSeriesId, type SaleId } from "@waitron/shared";
 import { releaseCollectionNumber } from "./joined-receipt.js";
 import { asObject } from "./bill-payments-api.js";
+import {
+  closeReopenedBillsFirst,
+  refuseClosingFirst,
+  refuseUnsendableFirstClose,
+} from "./bill-reopen-close.js";
 import { refuseUnansweredCopiedBill } from "./copied-bill-mark.js";
 import { reissueCreditRequestKey, reissueRequestKey } from "./corrective-delivery.js";
 import { resolveTransactionScope } from "./find-bill-transactions.js";
@@ -42,8 +47,8 @@ import type { TillApiDeps } from "./till-api-deps.js";
 import { requireSession } from "./till-session.js";
 import { requireEconomicWrite } from "./trading-admission.js";
 import type { DeviceRequestConfig } from "./trading-context.js";
-import { refuseReopenedBills } from "./reopened-party-guard.js";
 import { readTransactionReceipt } from "./transaction-receipt.js";
+import { saleDepsOf } from "./working-order-context.js";
 import { checkZones } from "./zone-access.js";
 import "./errors.js";
 
@@ -73,18 +78,21 @@ export function mountFullInvoiceReissueApi(app: Hono, deps: TillApiDeps, log: Lo
   );
 
   /** The clock first, so a box waiting for its time reads no sale; then the session, read again
-   * inside this transaction; then the receipt's orders. */
-  async function admit(tx: Transaction, session: Session, id: SaleId): Promise<void> {
+   * inside this transaction; then the receipt's orders, which it answers; then, writing nothing,
+   * what would stop a reopened bill closing first ({@link refuseClosingFirst}). The receipt itself is
+   * judged after: the write's close can change what it stands at. */
+  async function admit(tx: Transaction, session: Session, id: SaleId) {
     await deps.backend.refuseUntilRecordable(tx, deps.clock.now());
     const current = await recheckFireSession(tx, session);
     const { workingOrderIds } = await resolveTransactionScope(tx, id);
     await refuseUnansweredCopiedBill(tx, workingOrderIds);
-    await refuseReopenedBills(tx, workingOrderIds);
     await checkZones(
       tx,
       current,
       workingOrderIds.map((orderId) => ({ orderId })),
     );
+    await refuseClosingFirst(tx, workingOrderIds, session.personId);
+    return workingOrderIds;
   }
 
   app.post("/api/transactions/:saleId/full-invoice/preview", (c) =>
@@ -92,8 +100,15 @@ export function mountFullInvoiceReissueApi(app: Hono, deps: TillApiDeps, log: Lo
       const session = await requireSession(deps, c, { action: "take-orders" });
       const id = brandSaleId(pathId(c.req.param("saleId"), "sale"));
       const result = await withTransaction(deps.db, async (tx) => {
-        await admit(tx, session, id);
+        const workingOrderIds = await admit(tx, session, id);
         const { standing } = await previewReissue(tx, deps.backend, id);
+        // The write refuses the same when it closes the bill first.
+        await refuseUnsendableFirstClose(
+          tx,
+          saleDepsOf(deps, log),
+          requestCfg(deps.cfg, session),
+          workingOrderIds,
+        );
         return {
           number: standing.number,
           total: standing.total,
@@ -112,9 +127,8 @@ export function mountFullInvoiceReissueApi(app: Hono, deps: TillApiDeps, log: Lo
       const id = brandSaleId(pathId(c.req.param("saleId"), "sale"));
       const body = asObject(await readRawJsonBody<unknown>(c));
       const result = await withTransaction(deps.db, async (tx) => {
-        await admit(tx, session, id);
+        const workingOrderIds = await admit(tx, session, id);
         await requireEconomicWrite(tx, cfg, deps.admission);
-        const clock = await prepareIssueClock(tx, cfg, deps.clock);
         const { address, ...counterparty } = checkedInvoiceRecipient(deps.backend, body.recipient);
         const delivery = await checkedInvoiceChoiceDelivery(tx, {
           delivery: body.delivery,
@@ -127,6 +141,15 @@ export function mountFullInvoiceReissueApi(app: Hono, deps: TillApiDeps, log: Lo
           printers: async () =>
             (await readInvoicePrinterChoices(tx, cfg.origin)).filter(({ kind }) => kind === "a4"),
         });
+        // The credit then credits the receipt as the close leaves it standing.
+        await closeReopenedBillsFirst(
+          tx,
+          saleDepsOf(deps, log),
+          cfg,
+          workingOrderIds,
+          session.personId,
+        );
+        const clock = await prepareIssueClock(tx, cfg, deps.clock);
         const [receipt] = await tx
           .select({ locale: sales.locale, invoiceLocales: sales.invoiceLocales })
           .from(sales)

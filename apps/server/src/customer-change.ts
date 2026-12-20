@@ -35,7 +35,8 @@ import { withEmailFailure, type EmailFailure } from "./unsent-email-cause.js";
 import { storedInvoiceRecipient, type InvoiceRecipient } from "./invoice-selection.js";
 import { filedOrCurrentOperationDescription } from "./sale-operation-description.js";
 import { readInvoiceNumber } from "./stored-order-lines.js";
-import { isReopenedIn } from "./reopened-party-guard.js";
+import { closeReopenedBillsFirst } from "./bill-reopen-close.js";
+import type { TillSaleDeps } from "./working-order-context.js";
 import { pendingRefundRefusal, readRefundableTenders } from "./tender-refund-balance.js";
 import { requireEconomicWrite, type TradingAdmission } from "./trading-admission.js";
 import type { DeviceRequestConfig } from "./trading-context.js";
@@ -44,9 +45,10 @@ import "./errors.js";
 export type CustomerChangeDeps = Pick<
   InvoiceCorrectionDeps,
   "backend" | "clock" | "invoiceEmailAvailable"
-> & {
-  admission: TradingAdmission;
-};
+> &
+  Pick<TillSaleDeps, "db" | "log"> & {
+    admission: TradingAdmission;
+  };
 
 /** A full invoice, the fiscal target as the till names it, and the sale holding its payments, on
  * which its give-backs are opened (`paymentSaleOf`). */
@@ -101,14 +103,14 @@ const moves = (error: unknown) => error instanceof AppError && MOVES.has(error.c
 
 /** The refusal a change of `ids`' customer meets now, whatever its history: a bill of the invoice
  * copied from the old box whose table's payment is still unanswered, as the old box may already
- * have credited it; then a bill reopened in place; then an open give-back, then a pending card refund; null when none. */
-async function standingRefusal(tx: Transaction, ids: CustomerChangeIds): Promise<AppError | null> {
-  const { workingOrderIds } = await resolveTransactionScope(tx, ids.saleId);
+ * have credited it; then an open give-back, then a pending card refund; null when none. */
+async function standingRefusal(
+  tx: Transaction,
+  ids: CustomerChangeIds,
+  workingOrderIds: string[],
+): Promise<AppError | null> {
   const copied = await unansweredCopiedBillRefusal(tx, workingOrderIds);
   if (copied !== null) return copied;
-  for (const workingOrderId of workingOrderIds)
-    if (await isReopenedIn(tx, null, workingOrderId))
-      return new AppError("bill.reopened", { workingOrderId });
   const correctionId = await openCorrectionOf(tx, ids.contactId);
   if (correctionId !== undefined)
     return new AppError("customer_change.give_back_open", { saleId: ids.saleId, correctionId });
@@ -193,7 +195,13 @@ export async function readCustomerChange(
   const latest = checked.correctable?.latestId ?? (await latestVersionOf(tx, target));
   const latestRow = checked.correctable?.latest ?? (await customerOfVersion(tx, latest));
   const offered = checked.offered;
-  const refusal = offered ? await standingRefusal(tx, ids) : checked.refusal;
+  const refusal = offered
+    ? await standingRefusal(
+        tx,
+        ids,
+        (await resolveTransactionScope(tx, ids.saleId)).workingOrderIds,
+      )
+    : checked.refusal;
   return {
     customer: storedInvoiceRecipient(latestRow),
     latestNumber: await readInvoiceNumber(tx, latest),
@@ -210,7 +218,8 @@ export async function readCustomerChange(
  * (`recordCustomerCorrection`), then sends it the way `ask.delivery` names, else the
  * way the give-back form would show (`readShownCorrectiveDelivery`); another customer, or any
  * change to an invoice holding a correction by differences, moves the invoice instead
- * (`moveToCustomer`). Refused before anything is written on a bill copied from the old box whose
+ * (`moveToCustomer`). A bill of the invoice still reopened is closed first
+ * ({@link closeReopenedBillsFirst}). Refused before anything is written on a bill copied from the old box whose
  * table's payment is unanswered (`copied_bill.unanswered`), while a give-back is open or a card
  * refund pending on the invoice, or when the way chosen is not offered to `actor.device`; core refuses details that
  * change nothing.
@@ -223,11 +232,14 @@ export async function changeCustomer(
   ask: { recipient: InvoiceRecipient; delivery?: CorrectiveDelivery },
   actor: { device: DeviceBinding; personId: string; authz: AuthzInput },
 ): Promise<CustomerChangeFiled> {
-  const refusal = await standingRefusal(tx, ids);
+  const { workingOrderIds } = await resolveTransactionScope(tx, ids.saleId);
+  const refusal = await standingRefusal(tx, ids, workingOrderIds);
   if (refusal !== null) throw refusal;
   await requireEconomicWrite(tx, cfg, deps.admission);
   if (ask.delivery !== undefined)
     await checkCorrectiveDelivery(tx, deps, cfg, actor.device, ids.contactId, ask.delivery);
+  // The change then corrects, or credits, the invoice as the close leaves it standing.
+  await closeReopenedBillsFirst(tx, deps, cfg, workingOrderIds, actor.personId);
   const { address, ...counterparty } = ask.recipient;
   try {
     await requireCustomerCorrectable(tx, await correctionTargetFor(tx, ids.saleId), counterparty);

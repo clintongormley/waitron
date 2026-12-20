@@ -26,6 +26,7 @@ import { STATUS } from "./till-api-errors.js";
 import type { TillApiDeps } from "./till-api-deps.js";
 import { overridePinAttempts } from "./till-request-fields.js";
 import { assertRequestDevice, requireSession } from "./till-session.js";
+import { saleDepsOf } from "./working-order-context.js";
 import "./errors.js";
 
 /** Change customer's read, and its write, which corrects the same customer's details or reissues
@@ -36,12 +37,7 @@ export function mountCustomerChangeApi(
   log: Logger,
   pinThrottle: PinThrottle,
 ): void {
-  const changeDeps: CustomerChangeDeps = {
-    backend: deps.backend,
-    clock: deps.clock,
-    admission: deps.admission,
-    invoiceEmailAvailable: deps.invoiceEmailAvailable,
-  };
+  const changeDeps: CustomerChangeDeps = saleDepsOf(deps, log);
   const run = createErrorBoundary(
     {
       ...STATUS,

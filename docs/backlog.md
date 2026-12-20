@@ -464,6 +464,15 @@ _Formerly the kitchen entries in the opening part of the old Track A (before A1)
 
 ### The till, devices and table service
 
+- **A bill closed again while overpaid hides the extra money, and Finish table closes over it
+  (A1950).** The table's bill list (`withClosedBillOwing`, `apps/server/src/party-bill-reopen.ts`)
+  shows a closed bill's money only when it still owes, and Finish table (`readFamilyOwing`,
+  `apps/server/src/party-close.ts`) only stops for money owed. So after a reopened bill closes with
+  more paid than its new total (Close by hand, Change customer, Make it a full invoice), the list
+  shows it settled and Finish closes the table while the money is still held; its payments still
+  show the overpayment and take a refund. The one refund window spec wants it shown as overpaid
+  with Refund and Keep as tip (frame 3; §3 row 6 for Finish).
+
 - **A Counter order sent to a table becomes that table's bill (owner, 2026-12-10).** Paid
   orders with food still to serve remain.
   [Detail](backlog/till.md#a-counter-order-sent-to-a-table-becomes-that-tables-bill).

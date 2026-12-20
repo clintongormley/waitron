@@ -16,8 +16,12 @@ import { readEmailNow } from "./corrective-delivery.js";
 import { requestEmailDelivery } from "./invoice-delivery-actions.js";
 import { linkSaleDishes } from "./order-portions.js";
 import { bumpPartyRevision } from "./parties.js";
+import { refuseOtherEditor } from "./bill-editing.js";
+import { assertBillHasNoUnsent } from "./bill-unsent.js";
+import { isReopenedIn } from "./reopened-party-guard.js";
 import { readCloseDelivery } from "./party-bill-reopen.js";
 import {
+  deviceMayPrintReceipts,
   enqueueOriginalReceipt,
   enqueueReceiptReprint,
   resolveReceiptPrinter,
@@ -28,7 +32,7 @@ import { requireEconomicWrite } from "./trading-admission.js";
 import type { DeviceRequestConfig } from "./trading-context.js";
 import { readTransactionReceipt } from "./transaction-receipt.js";
 import type { TillSaleDeps } from "./working-order-context.js";
-import { bumpRevisionKeepingPayment } from "./working-order-edit-state.js";
+import { bumpRevisionKeepingPayment, refusePaymentInFlight } from "./working-order-edit-state.js";
 import "./errors.js";
 
 /** How a reopening was closed, as `bill_reopenings.closed_how` records it. */
@@ -132,6 +136,120 @@ export async function closeSettledReopenedBill(
     });
 }
 
+/**
+ * Refuses, writing nothing, as {@link closeReopenedBillFirst} would when the correction of any of
+ * `billIds` still reopened and changed can be neither emailed nor printed
+ * ({@link chooseFirstCloseDelivery}).
+ */
+export async function refuseUnsendableFirstClose(
+  tx: Transaction,
+  deps: TillSaleDeps,
+  cfg: DeviceRequestConfig,
+  billIds: readonly string[],
+): Promise<void> {
+  for (const billId of billIds)
+    if (
+      (await isReopenedIn(tx, null, billId)) &&
+      (await changeSinceLastClose(tx, deps, cfg, billId)).changed
+    )
+      await chooseFirstCloseDelivery(tx, deps, cfg, billId);
+}
+
+/**
+ * Refuses what would stop {@link closeReopenedBillsFirst} closing whichever of `billIds` is still
+ * reopened, writing nothing: `draft.taken_over` while someone other than `personId` edits it and
+ * `bill.unsent_dishes` while a dish waits to be sent, which the close would strand; then
+ * `bill.refund_in_progress` or `order.payment_in_flight` while its money is moving, which the close
+ * would file around.
+ */
+export async function refuseClosingFirst(
+  tx: Transaction,
+  billIds: readonly string[],
+  personId: string,
+): Promise<void> {
+  for (const billId of billIds)
+    if (await isReopenedIn(tx, null, billId)) await refuseClosing(tx, billId, personId);
+}
+
+async function refuseClosing(tx: Transaction, billId: string, personId: string): Promise<void> {
+  await refuseOtherEditor(tx, billId, personId);
+  await assertBillHasNoUnsent(tx, billId);
+  await refusePaymentInFlight(tx, [billId]);
+}
+
+/**
+ * Closes each of `billIds` still reopened as {@link closeReopenedBillFirst} does, before a press
+ * that files on its invoice.
+ */
+export async function closeReopenedBillsFirst(
+  tx: Transaction,
+  deps: TillSaleDeps,
+  cfg: DeviceRequestConfig,
+  billIds: readonly string[],
+  personId: string,
+): Promise<void> {
+  for (const billId of billIds)
+    if (await isReopenedIn(tx, null, billId))
+      await closeReopenedBillFirst(tx, deps, cfg, billId, personId);
+}
+
+/**
+ * Closes the reopened bill `billId`, after refusing as {@link refuseClosingFirst} does: `unchanged`
+ * when there is nothing to file, else its correction is sent the way
+ * {@link chooseFirstCloseDelivery} chooses before it is filed, and recorded as sent that way.
+ */
+export async function closeReopenedBillFirst(
+  tx: Transaction,
+  deps: TillSaleDeps,
+  cfg: DeviceRequestConfig,
+  billId: string,
+  personId: string,
+): Promise<void> {
+  await refuseClosing(tx, billId, personId);
+  let emailTo: string | null = null;
+  const { reopeningId, correctiveSaleId } = await closeReopenedBill(
+    tx,
+    deps,
+    cfg,
+    billId,
+    async (changed) => {
+      if (!changed) return "unchanged";
+      emailTo = await chooseFirstCloseDelivery(tx, deps, cfg, billId);
+      return emailTo === null ? "printed" : "emailed";
+    },
+    { personId },
+  );
+  if (correctiveSaleId === null) return;
+  if (emailTo !== null)
+    await emailClosedBill(tx, billId, correctiveSaleId, {
+      recipient: emailTo,
+      requestKey: reopeningId,
+      personId,
+      transport: async () => (await deps.invoiceEmailAvailable?.(tx)) === true,
+    });
+  else if (typeof (await queueCorrection(tx, deps, cfg, correctiveSaleId, personId)) !== "object")
+    throw new AppError("receipt.no_printer", {});
+}
+
+/**
+ * The address {@link readEmailTo} reads, else null where `cfg`'s device may print receipts and has
+ * a receipt printer switched on; otherwise refuses `device.forbidden_action` or `receipt.no_printer`.
+ */
+async function chooseFirstCloseDelivery(
+  tx: Transaction,
+  deps: Pick<TillSaleDeps, "invoiceEmailAvailable">,
+  cfg: DeviceRequestConfig,
+  billId: string,
+): Promise<string | null> {
+  const emailTo = await readEmailTo(tx, deps, billId);
+  if (emailTo !== null) return emailTo;
+  if (!(await deviceMayPrintReceipts(tx, cfg.origin.deviceId)))
+    throw new AppError("device.forbidden_action", { action: "receipt" });
+  if ((await resolveReceiptPrinter(tx, cfg.origin)) === undefined)
+    throw new AppError("receipt.no_printer", {});
+  return null;
+}
+
 /** The address {@link readCloseDelivery} names, when this box can email it now. */
 async function readEmailTo(
   tx: Transaction,
@@ -186,7 +304,17 @@ export async function printClosedBill(
   }
   if ((await resolveReceiptPrinter(tx, cfg.origin)) === undefined)
     throw new AppError("receipt.no_printer", {});
-  await enqueueOriginalReceipt(
+  await queueCorrection(tx, deps, cfg, correctiveSaleId, personId);
+}
+
+async function queueCorrection(
+  tx: Transaction,
+  deps: Pick<TillSaleDeps, "backend">,
+  cfg: DeviceRequestConfig,
+  correctiveSaleId: SaleId,
+  personId: string | null,
+) {
+  return enqueueOriginalReceipt(
     tx,
     cfg,
     await readTransactionReceipt(deps.backend, tx, cfg, correctiveSaleId),

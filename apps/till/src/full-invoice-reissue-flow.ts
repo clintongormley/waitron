@@ -3,6 +3,7 @@ import type { TillApi } from "./api/client.js";
 import type { FullInvoiceMade } from "./api/full-invoice-reissue-api.js";
 import type { InvoiceDeliveryChoice, InvoiceDeliveryOptions } from "./api/invoice-delivery-api.js";
 import { invoiceRefusalOf, renderInvoiceDetails } from "./screens/invoice-details-view.js";
+import { unsendableCorrection } from "./state/close-first-refusal.js";
 import { TABLE_REQUEST_LIMIT_MS, limited } from "./state/draft-sync.js";
 import { definitelyRefused } from "./state/write-answer.js";
 import { NO_END_PARTS, type EndLineParts } from "./screens/till-receipt-screen.js";
@@ -163,9 +164,12 @@ export class FullInvoiceReissueFlow {
         return;
       }
       if (earlier === undefined) {
-        open.refusal = definitelyRefused(error)
-          ? invoiceRefusalOf(error)
-          : { message: t("full_invoice.no_answer"), field: "" };
+        const unsendable = unsendableCorrection(error);
+        open.refusal = !definitelyRefused(error)
+          ? { message: t("full_invoice.no_answer"), field: "" }
+          : unsendable === undefined
+            ? invoiceRefusalOf(error)
+            : { message: unsendable, field: "" };
         this.#deps.host.requestUpdate();
         return;
       }

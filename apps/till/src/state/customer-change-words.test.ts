@@ -29,17 +29,30 @@ function attempt(over: Partial<InvoiceDeliveryAttempt>): InvoiceDeliveryAttempt 
 }
 
 describe("customerChangeRefusal", () => {
-  it("words a reopened bill's refusal as its own sentence, in English and Spanish", () => {
-    const reopened = refused("bill.reopened", { workingOrderId: "bill-1" });
-    expect(customerChangeRefusal(reopened)).toEqual({
-      message: "This bill is reopened, so its customer cannot be changed.",
-      field: "",
-    });
+  it("says the invoice correction can be neither printed nor emailed when the reopened bill cannot close first", () => {
+    const unsendable = [
+      refused("device.forbidden_action", { status: 403, action: "receipt" }),
+      refused("receipt.no_printer"),
+    ];
+    for (const error of unsendable)
+      expect(customerChangeRefusal(error)).toEqual({
+        message: "This device cannot print the invoice correction, and it cannot be emailed.",
+        field: "",
+      });
     setLocale("es");
-    expect(customerChangeRefusal(reopened).message).toBe(es["customer_change.bill_reopened"]);
-    expect(es["customer_change.bill_reopened"]).not.toBe(
-      "This bill is reopened, so its customer cannot be changed.",
+    for (const error of unsendable)
+      expect(customerChangeRefusal(error).message).toBe(
+        es["customer_change.correction_unsendable"],
+      );
+    expect(es["customer_change.correction_unsendable"]).not.toBe(
+      "This device cannot print the invoice correction, and it cannot be emailed.",
     );
+  });
+
+  it("keeps the profile's own sentence for another forbidden action", () => {
+    expect(
+      customerChangeRefusal(refused("device.forbidden_action", { action: "take-orders" })),
+    ).toEqual({ message: codeMessage("device.forbidden_action"), field: "" });
   });
 
   it("words each refusal the box can give a press, at the bottom", () => {

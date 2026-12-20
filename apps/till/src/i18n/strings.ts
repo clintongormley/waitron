@@ -444,7 +444,6 @@ export const en = {
     "This invoice is a payment on account, so it cannot go to another customer.",
   "customer_change.already_moved":
     "This invoice already replaces another invoice, or was replaced by one, so it cannot go to another customer.",
-  "customer_change.bill_reopened": "This bill is reopened, so its customer cannot be changed.",
   "customer_change.reissue":
     "This cancels the invoice to {old} and issues a new invoice with these details.",
   "customer_change.invoice_heading": "New invoice",
@@ -457,6 +456,10 @@ export const en = {
   "customer_change.invoice_not_sent": "New invoice: not sent; available in Find a bill or receipt",
   "full_invoice.made":
     "Full invoice {number} for {name} has been made. Print or email it from here.",
+  "reopened_close.correction_unsendable":
+    "This device cannot print the corrected receipt, and it cannot be emailed.",
+  "customer_change.correction_unsendable":
+    "This device cannot print the invoice correction, and it cannot be emailed.",
   "full_invoice.no_answer":
     "The box did not answer. If the full invoice was already issued, a repeat request opens that same invoice.",
   "receipt_screen.print_again": "Print again",
@@ -3550,8 +3553,6 @@ export const es: Record<StringKey, string> = {
     "Esta factura es un pago a cuenta, así que no puede pasar a otro cliente.",
   "customer_change.already_moved":
     "Esta factura ya sustituye a otra factura, o fue sustituida por otra, así que no puede pasar a otro cliente.",
-  "customer_change.bill_reopened":
-    "Esta cuenta está reabierta, así que no se puede cambiar su cliente.",
   "customer_change.reissue":
     "Esto anula la factura a {old} y emite una factura nueva con estos datos.",
   "customer_change.invoice_heading": "Factura nueva",
@@ -3569,6 +3570,10 @@ export const es: Record<StringKey, string> = {
     "La factura completa {number} para {name} se está enviando por correo a {address}.",
   "full_invoice.made":
     "La factura completa {number} para {name} se ha emitido. Imprímela o envíala por correo desde aquí.",
+  "reopened_close.correction_unsendable":
+    "Este dispositivo no puede imprimir el ticket corregido y no se puede enviar por correo.",
+  "customer_change.correction_unsendable":
+    "Este dispositivo no puede imprimir la corrección de factura y no se puede enviar por correo.",
   "full_invoice.no_answer":
     "El servidor no ha respondido. Si la factura completa ya se emitió, repetir la solicitud abre esa misma factura.",
   "receipt_screen.print_again": "Imprimir otra vez",
