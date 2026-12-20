@@ -228,7 +228,7 @@ export class TillSeatDialog extends LitElement {
   @property({ attribute: false }) booking:
     (FloorSeatBooking & { tableLabel?: string }) | null | undefined = null;
   @property({ attribute: false }) warnings: SeatBookings["warnings"] = [];
-  @property({ attribute: false }) retryBookings?: () => void;
+  @property({ attribute: false }) retryBookings?: () => Promise<void>;
   @property() tableLabel = "";
   @property() room = "";
   @property({ attribute: false }) seats: number | null = null;

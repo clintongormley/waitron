@@ -1,5 +1,6 @@
 import { LitElement, render } from "lit";
 import { afterEach, expect, it, vi } from "vitest";
+import { attendanceInbox, attendancePrompt } from "../../test/attendance-fixtures.js";
 import { clockState, deferred } from "../../test/clock-app.js";
 import { hoursView } from "../../test/hours-fixtures.js";
 import type { TillApi } from "../api/client.js";
@@ -21,11 +22,8 @@ it("Try again with no Hours read started waits for its first Hours read and asks
   const api = {
     getClockState: vi.fn().mockResolvedValue(clockState("working", "in")),
     getAttendanceInbox: vi.fn().mockResolvedValue({
+      ...attendanceInbox([attendancePrompt({ personId: "p1" })]),
       personId: "p1",
-      revision: "revision",
-      prompts: [],
-      items: [],
-      timeZone: "Europe/Madrid",
     }),
     getHours: vi.fn().mockReturnValue(hours.promise),
     listMyShifts: vi.fn().mockResolvedValue([]),
@@ -56,7 +54,7 @@ it("Try again with no Hours read started waits for its first Hours read and asks
   });
   time.startAttendance("p1", 0, 0);
   time.startClocking("p1", 0, 0, false);
-  await vi.waitFor(() => expect(time.attendanceSnapshot?.inbox).toBeTruthy());
+  await vi.waitFor(() => expect(time.checkTimesCount).toBe(1));
   expect(api.getAttendanceInbox).toHaveBeenCalledOnce();
   drill = { kind: "hours" };
   const place = host.appendChild(document.createElement("div"));

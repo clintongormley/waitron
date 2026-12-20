@@ -421,6 +421,35 @@ describe("till-floor-screen: dragging on today's plan — joins and seating", ()
     expect(dialogs(el)).not.toContain("till-seat-dialog");
   });
 
+  it("a keyboard Try again on a failed bookings read hands focus to the Seat window's top bar once it loads", async () => {
+    const api = stubApi();
+    let answer!: (result: null) => void;
+    api.getSeatBooking.mockRejectedValueOnce(new TypeError("Failed to fetch")).mockReturnValueOnce(
+      new Promise<null>((resolve) => {
+        answer = resolve;
+      }),
+    );
+    const el = await mount(
+      [planned("F1", 2, { fixed: true }), planned("F2", 20, { fixed: true })],
+      api,
+    );
+    el.canChangeToday = true;
+    await drop(el, { tableId: "F1", x: 17, y: 3, targetId: "F2" });
+    const dialog = el.shadowRoot!.querySelector("till-seat-dialog")!;
+    const retry = await vi.waitFor(() => {
+      const button = dialog.shadowRoot!.querySelector<HTMLElement>("[data-first-read-retry]");
+      expect(button).not.toBeNull();
+      return button!;
+    });
+    retry.focus();
+    await userEvent.keyboard("{Enter}");
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    answer(null);
+    await vi.waitFor(() => expect(api.getSeatBooking).toHaveBeenCalledTimes(2));
+    const bar = dialog.shadowRoot!.querySelector("wt-top-bar");
+    await vi.waitFor(() => expect(dialog.shadowRoot!.activeElement).toBe(bar));
+  });
+
   it.each([false, true])("seats both fixed tables with zone closed=%s", async (closed) => {
     const api = stubApi();
     api.getSeatBooking.mockResolvedValue({
