@@ -289,6 +289,7 @@ describe("print job preview", () => {
   });
 
   it("draws a failed printout read as the shared panel, and Try again calls the read", async () => {
+    await page.viewport(1440, 1000);
     const retry = vi.fn().mockResolvedValue(undefined);
     const { el } = await mountWidget<PrintJobPreviewDialog>("dashboard-print-job-preview", {
       open: true,
@@ -300,6 +301,10 @@ describe("print job preview", () => {
     );
     expect(panel?.querySelector("[role=alert]")?.textContent?.trim()).toBe(
       t("printers.preview_failed"),
+    );
+    const footer = el.shadowRoot!.querySelector("wt-form-actions")!;
+    expect(footer.getBoundingClientRect().top - panel!.getBoundingClientRect().bottom).toBeLessThan(
+      80,
     );
     panel!.querySelector<HTMLElement>("[data-first-read-retry]")!.click();
     expect(retry).toHaveBeenCalledTimes(1);

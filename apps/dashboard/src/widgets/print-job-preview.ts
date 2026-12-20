@@ -61,6 +61,9 @@ export class PrintJobPreviewDialog extends LitElement {
       :host {
         display: block;
       }
+      wt-modal.failed::part(dialog) {
+        height: fit-content;
+      }
       .summary {
         display: grid;
         gap: var(--wt-space-1);
@@ -236,6 +239,7 @@ export class PrintJobPreviewDialog extends LitElement {
     return html`
       <wt-modal
         size="standard"
+        class=${!preview && !this.loading && (this.failure || this.listCode) ? "failed" : ""}
         .open=${this.open}
         heading=${t("printers.preview_title")}
         @wt-close=${this.#close}
