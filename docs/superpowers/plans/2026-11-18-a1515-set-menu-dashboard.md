@@ -171,8 +171,9 @@ second amendment are marked **my call (plan writer)**:
     `MAX_SET_MENU_AMOUNT_CENTS`, €10,000.00 (`packages/shared/src/set-menu-fit.ts:10`), refused
     `set_menu.invalid` with `field` `setPrice` or `surcharge` (**my call (plan writer)**, Fable's
     F5). Today's price check allows ten whole digits (`isProductPrice`,
-    `packages/menu/src/modifier-limits.ts:12-13`), so a mistyped price would publish and the
-    calculation would then refuse every bill holding that set menu. Run on `b31ec62e37` (scratch
+    `packages/menu/src/modifier-limits.ts:12-13`; moved to `price-limits.ts` by A2174, 2026-12-20),
+    so a mistyped price would publish and the calculation would then refuse every bill holding that
+    set menu. Run on `b31ec62e37` (scratch
     Vitest file importing `set-menu-fit.ts`): a bill handed a set menu at 1,400,000 cents threw
     `set_menu.fit_invalid_input` `{ reason: "invalid_amount" }`; without it the bill fitted, and at
     exactly 1,000,000 it fitted.
@@ -187,8 +188,9 @@ second amendment are marked **my call (plan writer)**:
 - **Money:** whole cents in the database (`money` columns), decimal strings with two places in
   documents and API bodies, exactly as `MenuOffer.unitPrice` is (`menu-types.ts:24`). Convert with
   `decimalToCents` / `centsToDecimal`; validate a price's shape with `isProductPrice`
-  (`packages/menu/src/modifier-limits.ts:12-13`), and a set menu's price and surcharges against the
-  limit too (decision 13). There is no exported `validatePrice`: the one in
+  (`packages/menu/src/modifier-limits.ts:12-13`; moved to `price-limits.ts` by A2174, 2026-12-20),
+  and a set menu's price and surcharges against the limit too (decision 13). There is no exported
+  `validatePrice`: the one in
   `packages/menu/src/variants.ts:59` is private and throws `product.variant_invalid`.
 - **Schema:** change the TypeScript schema under `packages/db/src/schema/`, put any hand-written SQL
   only in `packages/db/triggers/core.sql`, then run `pnpm --filter @waitron/db db:generate` (the

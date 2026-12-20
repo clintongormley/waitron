@@ -1,5 +1,4 @@
 import { describe, expect, it } from "vitest";
-
 import { isProductPrice } from "./price-limits.js";
 
 describe("isProductPrice", () => {
