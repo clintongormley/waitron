@@ -208,8 +208,10 @@ export class EmailSettingsPanel extends LitElement {
   readonly #firstRead = new FirstListRead(this, () => !this.view && !this.readError, {
     reflectWaiting: true,
   });
-  override render(): TemplateResult {
+  override render(): TemplateResult | typeof nothing {
     const view = this.view;
+    const spokenFor = this.onConnectionFailure && isUnreachableReadError(this.readError?.error);
+    if (spokenFor && !view && !this.editor) return nothing;
     const emailSummary =
       view?.mode === "smtp"
         ? "email.settings.gateway"
@@ -245,7 +247,7 @@ export class EmailSettingsPanel extends LitElement {
             ? nothing
             : this.#firstRead.render()
       }
-      ${this.readError && !(this.onConnectionFailure && isUnreachableReadError(this.readError.error)) ? dashboardReadNotice(this.readError.error, () => this.#load()) : nothing}
+      ${this.readError && !spokenFor ? dashboardReadNotice(this.readError.error, () => this.#load()) : nothing}
       ${
         this.editor
           ? keyed(

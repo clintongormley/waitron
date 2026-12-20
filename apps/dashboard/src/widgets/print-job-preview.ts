@@ -243,7 +243,6 @@ export class PrintJobPreviewDialog extends LitElement {
       >
         ${this.job ? this.#summary(this.job) : nothing}
         <slot></slot>
-        ${this.loading ? this.#printoutRead.render("preview-loading") : nothing}
         ${
           this.failure || this.listCode
             ? html`<div data-test="preview-error">
@@ -251,6 +250,7 @@ export class PrintJobPreviewDialog extends LitElement {
               </div>`
             : nothing
         }
+        ${this.loading ? this.#printoutRead.render("preview-loading") : nothing}
         ${
           preview?.kind === "a4"
             ? html`<div

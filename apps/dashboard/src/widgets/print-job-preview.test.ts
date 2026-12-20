@@ -281,6 +281,11 @@ describe("print job preview", () => {
     );
     const said = [...el.shadowRoot!.querySelectorAll("[role=status]")];
     expect(said.map((status) => status.textContent!.trim())).toEqual([""]);
+    el.listCode = "connection.failed";
+    await el.updateComplete;
+    expect(
+      el.shadowRoot!.querySelector("[data-test=preview-error] + [data-test=preview-loading]"),
+    ).not.toBeNull();
   });
 
   it("draws a failed printout read as the shared panel, and Try again calls the read", async () => {

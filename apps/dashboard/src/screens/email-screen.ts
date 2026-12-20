@@ -545,13 +545,16 @@ export class EmailScreen extends LitElement {
     const feedback = this.resumeFeedback;
     const spokenFor = isUnreachableReadError(failed?.error);
     if (spokenFor && !feed?.entries.length && !feedback) return nothing;
+    const heading = html`<h2>${t("email.failures.title")}</h2>`;
     if (!failed && !feed && !feedback) {
       return this.failures === undefined
-        ? this.#failuresRead.render("email-failures-loading", !this.#inboxPending)
+        ? html`<section>
+            ${heading}${this.#failuresRead.render("email-failures-loading", !this.#inboxPending)}
+          </section>`
         : nothing;
     }
     return html`<section>
-      <h2>${t("email.failures.title")}</h2>
+      ${heading}
       ${
         pause
           ? html`<div class="status pause">

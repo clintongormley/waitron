@@ -103,6 +103,10 @@ describe("email-screen", () => {
       await expect
         .poll(() => q(el, "[data-test=email-failures-loading] wt-placeholder")?.checkVisibility())
         .toBe(true);
+      expect(
+        q(el, "[data-test=email-failures-loading]")!.closest("section")?.querySelector("h2")
+          ?.textContent,
+      ).toBe(t("email.failures.title"));
       expect(q(el, "[data-test=smtp]")).not.toBeNull();
     } finally {
       answer(null);
@@ -949,6 +953,7 @@ describe("email-screen failed loads", () => {
         "[data-first-read-failed]",
       ),
     ).toBeNull();
+    expect(q(el, "dashboard-email-settings-panel")!.shadowRoot!.querySelector(".card")).toBeNull();
     await pressTryAgain(el, "connection-error");
     expect(vi.mocked(client.getTestEmail).mock.calls).toEqual([["mail-2"], ["mail-2"]]);
     expect(settings).toHaveBeenCalledTimes(2);
