@@ -109,6 +109,7 @@ interface Primary {
 async function primary(
   readSpare?: MembershipRemovalApiDeps["readSpare"],
   environment: "production" | "preproduction" = "preproduction",
+  demo = false,
 ): Promise<Primary> {
   const db = suite.db;
   const venue = await setupVenue(db);
@@ -142,7 +143,7 @@ async function primary(
       readSpare,
       selfReset: {
         devMode: false,
-        demo: false,
+        demo,
         stateDir,
         environment,
         setupUrl: `${BOX_URL}/`,
@@ -200,6 +201,13 @@ function resetThisBox(
 }
 
 describe("reset this box", () => {
+  it("clears the Dashboard Demo inbox before restarting", async () => {
+    const p = await primary(undefined, "preproduction", true);
+    await stampDeployment(p.db, "preproduction");
+    using clear = vi.spyOn(globalThis, "fetch").mockResolvedValue(new Response("ok"));
+    expect((await resetThisBox(p, p.adminCookie).response).status).toBe(202);
+    expect(clear.mock.calls[0]?.[1]).toMatchObject({ method: "DELETE" });
+  });
   it.each([false, true])(
     "stages a standalone reset and replies before restarting (chart held: %s)",
     async (withChart) => {
