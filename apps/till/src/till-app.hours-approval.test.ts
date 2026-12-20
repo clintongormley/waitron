@@ -11,6 +11,7 @@ import { attendanceEntry, attendanceItem } from "../test/attendance-fixtures.js"
 import { asPage, expectAtEdges } from "../test/page-layout.js";
 import { clockApp, clockState, deferred, shellAction, signIn, working } from "../test/clock-app.js";
 import { TillApi } from "./api/client.js";
+import { composedContains, deepActiveElement } from "@waitron/ui/src/tabbable.js";
 import { en, es } from "./i18n/strings.js";
 import type { TillApp } from "./till-app.js";
 import { currentLocale, setLocale } from "./i18n/t.js";
@@ -913,6 +914,23 @@ it.each([
     }
   },
 );
+
+it("a keyboard Try again on a refused queue read keeps focus on the screen once it loads", async () => {
+  const f = await manager({ items: [], finishedDays: [{ ...other, times: [...times] }] });
+  f.getAttendanceManagerQueue.mockRejectedValue(new Error("Server down"));
+  await enterApproval(f.el);
+  await vi.waitFor(() => expect(alertText(f.el)).toContain("Could not read the hours to approve."));
+  f.getAttendanceManagerQueue.mockResolvedValue({
+    items: [],
+    finishedDays: [{ ...other, times: [...times] }],
+  });
+  screen(f.el)!.shadowRoot!.querySelector<HTMLElement>("[data-first-read-retry]")!.focus();
+  await userEvent.keyboard("{Enter}");
+  await vi.waitFor(() => expect(screen(f.el)!.shadowRoot!.textContent).toContain("Javier Torres"));
+  await vi.waitFor(() =>
+    expect(composedContains(screen(f.el)!, deepActiveElement()), "focus on the screen").toBe(true),
+  );
+});
 
 it("keeps the loading status visible until Hours approvals answers", async () => {
   const queue = { items: [], finishedDays: [] };

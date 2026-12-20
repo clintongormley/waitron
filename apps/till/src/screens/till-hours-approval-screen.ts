@@ -73,6 +73,7 @@ export class TillHoursApprovalScreen extends HoursApprovalQueue {
   constructor() {
     super();
     new LocaleChangeController(this);
+    this.retryRead = () => this.refresh();
     onApprovalEvents(this, {
       retryRead: () => void this.refresh(),
       retryCommand: () => this.#retryCommand(),
