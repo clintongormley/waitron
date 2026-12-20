@@ -84,18 +84,21 @@ test("names the followed choice alongside the hint and error until a choice is f
   expect(await focusFirstInvalid(host)).toBe(buttons(el)[1]);
 });
 
-test.each([false, true])("draws the error on its own line below the choices, hint=%s", async (hint) => {
-  host.style.width = "900px";
-  const el = await setup();
-  el.value = "";
-  el.hint = hint ? "Controls ordering." : "";
-  el.error = "Choose the kind of payment.";
-  await el.updateComplete;
-  const error = el.shadowRoot!.querySelector("[data-error]")!.getBoundingClientRect();
-  const choices = group(el).getBoundingClientRect();
-  expect(error.top).toBeGreaterThanOrEqual(choices.bottom);
-  expect(error.left).toBe(choices.left);
-});
+test.each([false, true])(
+  "draws the error on its own line below the choices, hint=%s",
+  async (hint) => {
+    host.style.width = "900px";
+    const el = await setup();
+    el.value = "";
+    el.hint = hint ? "Controls ordering." : "";
+    el.error = "Choose the kind of payment.";
+    await el.updateComplete;
+    const error = el.shadowRoot!.querySelector("[data-error]")!.getBoundingClientRect();
+    const choices = group(el).getBoundingClientRect();
+    expect(error.top).toBeGreaterThanOrEqual(choices.bottom);
+    expect(error.left).toBe(choices.left);
+  },
+);
 
 test.each([false, true])("paints contrast mode, inherit=%s", async (inherits) => {
   const el = await (inherits ? setupInheritance() : setup());
