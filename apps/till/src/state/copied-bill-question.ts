@@ -1,12 +1,16 @@
 import { OLD_INVOICE_NUMBER_MAX } from "@waitron/shared";
 import { isBoxUnreachable, type TillApi } from "../api/client.js";
+import type { BillLookupRow } from "../api/find-bill-api.js";
+import type { PartyBill } from "../api/floor-api.js";
 import type { BillEditExpected } from "../api/order-types.js";
+import type { CounterWaitingOrder } from "../api/orders-api.js";
 import type { TillSaleResult } from "../api/payments-api.js";
 import { codeMessage } from "../i18n/codes.js";
 import type { StringKey } from "../i18n/strings.js";
 import { fill, t } from "../i18n/t.js";
 import type { OrderSheetInsets } from "../screens/table-action-panel-placement.js";
 import { askIfPaid, type CopiedBill } from "../widgets/copied-bill-dialog.js";
+import { billLabel } from "./bill-state.js";
 
 /** A bill from the copy this box started from, as the answer route expects it read. */
 export interface CopiedBillTarget extends CopiedBill {
@@ -32,6 +36,52 @@ export interface ShownBill {
   reopened?: boolean;
   /** What an answer is sent with, when this till holds it; otherwise the box is read for it. */
   sent?: { revision: number; expectedEdit: BillEditExpected | null };
+}
+
+/** What the till has read of the bills it could be showing, for {@link shownBill}. */
+export interface ShownBillReads {
+  /** The Counter's held bill while it is the order loaded now, with that order's revision and label. */
+  counter: {
+    id: string;
+    name?: string;
+    fromCopy?: true;
+    expectedEdit: BillEditExpected | null;
+    revision: number;
+    label?: string;
+  } | null;
+  waiting: readonly Pick<CounterWaitingOrder, "id" | "invoiceNumber">[];
+  partyBills: readonly PartyBill[];
+  found: Pick<BillLookupRow, "workingOrderId" | "invoiceNumber"> | null;
+  knownBillEdit(billId: string): BillEditExpected | null;
+}
+
+/** What this till shows of `billId` on `surface`, from its own reads. */
+export function shownBill(
+  billId: string,
+  surface: CopiedBillSurface,
+  reads: ShownBillReads,
+): ShownBill {
+  const held = reads.counter;
+  const waiting = reads.waiting.find((row) => row.id === billId);
+  if (surface === "counter" && held?.id === billId) {
+    const sent = { revision: held.revision, expectedEdit: held.expectedEdit };
+    return {
+      fromCopy: held.fromCopy === true,
+      label: held.name || held.label || t("station.counter"),
+      invoiceNumber: waiting?.invoiceNumber,
+      ...(held.fromCopy === true ? { sent } : {}),
+    };
+  }
+  const bill = reads.partyBills.find((row) => row.workingOrderId === billId);
+  const found = reads.found?.workingOrderId === billId ? reads.found : undefined;
+  const edit = surface === "table" && bill !== undefined ? reads.knownBillEdit(billId) : null;
+  return {
+    fromCopy: surface === "table" && bill?.fromCopy === true,
+    reopened: surface === "table" && bill?.reopened === true,
+    label: bill && billLabel(bill),
+    invoiceNumber: found?.invoiceNumber ?? bill?.invoiceNumber ?? waiting?.invoiceNumber,
+    ...(edit === null ? {} : { sent: { revision: bill!.revision, expectedEdit: edit } }),
+  };
 }
 
 export interface CopiedBillHost {

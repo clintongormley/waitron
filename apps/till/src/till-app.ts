@@ -172,6 +172,7 @@ import {
 import type { CardOutcomeMark, ReaderAnswer } from "./state/presented-reader.js";
 import {
   CopiedBillQuestion,
+  shownBill,
   type CopiedBillSurface,
   type ShownBill,
 } from "./state/copied-bill-question.js";
@@ -295,13 +296,7 @@ import type {
 import { CounterListRefresh } from "./screens/counter-list-refresh.js";
 import { DifferentPeopleAsk } from "./screens/different-people-ask.js";
 import { renderMergeInvoiceQuestion } from "./screens/table-bill-confirmations.js";
-import {
-  billLabel,
-  billName,
-  shownBills,
-  stillToPay,
-  storedInvoiceOf,
-} from "./state/bill-state.js";
+import { billName, shownBills, stillToPay, storedInvoiceOf } from "./state/bill-state.js";
 
 import type { CarriedRevision } from "./state/floor-today.js";
 import type { BillLookupRow } from "./api/find-bill-api.js";
@@ -5901,27 +5896,16 @@ export class TillApp extends LitElement {
 
   #shownBill(billId: string, surface: CopiedBillSurface): ShownBill {
     const held = this.#counterBillEdit;
-    const waiting = this.counterWaiting.find((row) => row.id === billId);
-    if (surface === "counter" && held?.id === billId && held.visit === this.#store.loadGeneration) {
-      const sent = { revision: this.#store.revision, expectedEdit: held.expectedEdit };
-      return {
-        fromCopy: held.fromCopy === true,
-        label: held.name || this.#store.label || t("station.counter"),
-        invoiceNumber: waiting?.invoiceNumber,
-        ...(held.fromCopy === true ? { sent } : {}),
-      };
-    }
-    const bill = this.partyBills.find((row) => row.workingOrderId === billId);
-    const found = this.collectionBill?.workingOrderId === billId ? this.collectionBill : undefined;
-    const edit =
-      surface === "table" && bill !== undefined ? this.#tableChecks.knownBillEdit(billId) : null;
-    return {
-      fromCopy: surface === "table" && bill?.fromCopy === true,
-      reopened: surface === "table" && bill?.reopened === true,
-      label: bill && billLabel(bill),
-      invoiceNumber: found?.invoiceNumber ?? bill?.invoiceNumber ?? waiting?.invoiceNumber,
-      ...(edit === null ? {} : { sent: { revision: bill!.revision, expectedEdit: edit } }),
-    };
+    return shownBill(billId, surface, {
+      counter:
+        held?.visit === this.#store.loadGeneration
+          ? { ...held, revision: this.#store.revision, label: this.#store.label }
+          : null,
+      waiting: this.counterWaiting,
+      partyBills: this.partyBills,
+      found: this.collectionBill,
+      knownBillEdit: (id) => this.#tableChecks.knownBillEdit(id),
+    });
   }
 
   #billPayingNow(id: number): BillPaying | null {
