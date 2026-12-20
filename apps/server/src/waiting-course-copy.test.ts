@@ -2181,7 +2181,7 @@ describe("A803 waiting copy: kitchen paper", () => {
       movedSlip(
         t.grill.name,
         `${words.order} ${fromNumber} -> ${toNumber}`,
-        `Mesa 5 (${t.n}), 8 (${t.n})`,
+        `Mesa 5 (${t.n}), Mesa 8 (${t.n})`,
         table8,
         ["1 × BURG", words.hold, `${words.group} 2 · DESSERTS`, "1 × TARTA"],
       ),
@@ -3186,7 +3186,7 @@ describe("A803 waiting copy: kitchen paper", () => {
         movedSlip(
           t.grill.name,
           `${words.order} ${fromNumber} -> ${toNumber}`,
-          `Mesa 5 (${t.n}), 8 (${t.n})`,
+          `Mesa 5 (${t.n}), Mesa 8 (${t.n})`,
           table8,
           [words.hold, `${words.group} 1 · DESSERTS`, "1 × TARTA"],
         ),
