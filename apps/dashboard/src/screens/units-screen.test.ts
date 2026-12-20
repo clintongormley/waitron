@@ -1611,6 +1611,7 @@ describe("units-screen", () => {
     root.querySelector<HTMLElement>("[data-first-read-retry]")!.focus();
     await userEvent.keyboard("{Enter}");
     await expect.poll(() => root.querySelector("[data-first-read-failed]")).toBeNull();
+    await expect.poll(() => root.activeElement).toBe(root.querySelector("h1"));
     expect(api.background.getContentLanguages).toHaveBeenCalledOnce();
     expect(api.background.listUnitsWithProductCounts).not.toHaveBeenCalled();
   });
@@ -1885,7 +1886,13 @@ describe("units-screen", () => {
     const el = await mount(stubApi({ listUnitProducts }));
     unitsTable(el).shadowRoot!.querySelector<HTMLElement>("[data-test=products-u1]")!.click();
     await expect.poll(() => el.shadowRoot!.querySelector("[data-first-read-retry]")).not.toBeNull();
-    el.shadowRoot!.querySelector<HTMLElement>("[data-first-read-retry]")!.click();
+    el.shadowRoot!.querySelector<HTMLElement>("[data-first-read-retry]")!.focus();
+    await userEvent.keyboard("{Enter}");
+    await expect
+      .poll(() =>
+        inUseDialog(el).querySelector("[data-test=cancel-in-use]")?.matches(":focus-within"),
+      )
+      .toBe(true);
     await expect.poll(() => inUseDialog(el).open).toBe(true);
     expect(location.pathname).toBe("/");
   });
