@@ -1,0 +1,4 @@
+services:
+  app:
+    environment:
+      WAITRON_HTTP_HOST: 127.0.0.1
