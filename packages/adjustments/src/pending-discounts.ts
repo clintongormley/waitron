@@ -101,9 +101,8 @@ async function amountRow(
 
 /**
  * Moves `cents` of amount row `from` into amount row `to`, or into a new share of `from` when `to`
- * is a new row's columns; answers the row it moved into. A `from` left at nothing is deleted, the
- * rows shared from it then shared from the row it was shared from, so a share still finds the
- * amount it came from.
+ * is a new row's columns; answers the row it moved into. A `from` left at nothing is deleted, and
+ * each row shared from it is then linked to the row `from` was shared from instead.
  */
 export async function moveShare(
   tx: Transaction,

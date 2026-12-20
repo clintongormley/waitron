@@ -191,10 +191,13 @@ export async function moveOrderLines(
   const checksTarget = source.length > 0 && !deferTarget;
   const before = checksTarget ? await totalBeforeEdit(tx, cfg, toTabId) : null;
 
-  const chargedBefore =
+  const intoExisting =
     opts.discounts === "into_existing" && source.length > 0
-      ? new Map([[fromTabId, await billCharges(tx, fromTabId)]])
-      : undefined;
+      ? {
+          into: opts.discounts,
+          chargedBefore: new Map([[fromTabId, await billCharges(tx, fromTabId)]]),
+        }
+      : null;
   // Moved in place so every row keyed on the line id survives. Destination numbers start beyond its
   // current maximum, so no update collides on `(working_order_id, line_no)`.
   for (let index = 0; index < source.length; index++) {
@@ -218,7 +221,13 @@ export async function moveOrderLines(
     if (into === "into_existing") await dropSharesMovedIn(tx, toTabId, lineIds);
     await regroupBills(tx, deferTarget ? [fromTabId] : [fromTabId, toTabId]);
     if (into !== undefined)
-      await shareMovedDiscounts(tx, toTabId, into, moved, arriving, chargedBefore);
+      await shareMovedDiscounts(
+        tx,
+        toTabId,
+        into === "into_existing" ? intoExisting! : into,
+        moved,
+        arriving,
+      );
     await stampSentOrderNumber(tx, lineIds, from.orderNumber);
 
     await recordPortionEvents(tx, lineIds, {
