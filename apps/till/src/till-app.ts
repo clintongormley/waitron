@@ -3217,7 +3217,7 @@ export class TillApp extends LitElement {
       this.#menuOffers.forgetPolledMenu(context.zoneId);
       this.counterServiceZoneId = context.zoneId;
       this.api.setServiceZone(context.zoneId);
-      if (context.serviceMode !== "table_tab") this.orderFlow = context.serviceMode;
+      this.orderFlow = context.serviceMode === "table_tab" ? "prepay" : context.serviceMode;
       this.stage = "order";
       this.collectFlow = undefined;
       if (order === "new" || (order && context.serviceMode === "table_tab"))

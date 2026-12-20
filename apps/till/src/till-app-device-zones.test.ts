@@ -780,8 +780,6 @@ it("choosing a Counter zone from wide All zones opens Counter once", async () =>
     const { el, api } = await mount(selection(["bar", "shop", "room"], "room"), {
       listDefaultZoneOffers: vi.fn().mockResolvedValue(zoneOffers("bar")),
     });
-    el.startNewOrder();
-    await el.updateComplete;
     expect(counter(el)).toBeNull();
     const menu = await allZones(el);
     await userEvent.click(menu.querySelector<HTMLElement>('[data-floor-overview-counter="shop"]')!);
@@ -1420,6 +1418,40 @@ describe("picking a Counter zone while the basket has lines or an order is in fl
     return store;
   }
 
+  it.each(["room", "garden", null])(
+    "starts Menu in a room with multiple counters (start %s)",
+    async (start) => {
+      await pageAt(1180, 820);
+      onTestFinished(resetPage);
+      const parkOrder = vi.fn().mockResolvedValue({ orderNumber: 51 });
+      const ids = start === "room" ? ["bar", "shop", "room"] : ["room", "garden", "bar", "shop"];
+      const { el, api } = await mount(
+        selection(ids, start),
+        { parkOrder, listDefaultZoneOffers: vi.fn().mockResolvedValue(zoneOffers("shop")) },
+        {},
+        ["payment.take"],
+      );
+      el.startNewOrder();
+      await vi.waitFor(() => expect(counter(el)?.store.unplaced).toBe(true));
+      expect(counter(el)!.selectedServiceZoneId).toBe(start ?? "room");
+      expect(api.listZoneOffers).toHaveBeenCalledWith(start ?? "room");
+      expect(api.setServiceZone.mock.lastCall).toEqual([start ?? "room"]);
+      const screen = counter(el)!;
+      await vi.waitFor(() => expect(screen.products.length).toBeGreaterThan(0));
+      screen.store.addProduct(screen.products[0]!, "1");
+      await vi.waitFor(() => {
+        const foot = screen.shadowRoot!.querySelector("till-tender-pay")!.shadowRoot!;
+        expect(foot.querySelector('[data-foot="pay"]')?.getAttribute("variant")).toBe("primary");
+        expect(foot.querySelector('[data-foot="send"]')?.getAttribute("variant")).toBe("secondary");
+      });
+      emit(shell(el), "screen-select", { screen: "floor" });
+      await vi.waitFor(() => expect(counter(el)).toBeNull());
+      expect(parkOrder).toHaveBeenCalledExactlyOnceWith(
+        expect.objectContaining({ unplaced: true }),
+      );
+    },
+  );
+
   it("parks a New order without a destination and clears that choice for Counter", async () => {
     const parkOrder = vi.fn().mockResolvedValue({ orderNumber: 51 });
     const { el } = await mount(selection(["room", "bar"], "room"), { parkOrder });
@@ -1509,20 +1541,27 @@ describe("picking a Counter zone while the basket has lines or an order is in fl
     expect(counter(el)?.selectedServiceZoneId).toBe("bar");
   });
 
-  it.each([true, false])(
-    "reopens only unplaced parks in selected rooms without a counter (small screen %s)",
-    async (smallScreen) => {
+  it.each([
+    { smallScreen: true, ids: ["room", "garden"] },
+    { smallScreen: false, ids: ["room", "garden"] },
+    { smallScreen: false, ids: ["room", "shop", "bar"] },
+  ])(
+    "reopens only unplaced room parks (small screen $smallScreen, zones $ids)",
+    async ({ smallScreen, ids }) => {
       const park = { ...parkedOrder, id: heldOrder.id, zoneId: "room", unplaced: true };
       const { el } = await mount(
-        selection(["room", "garden"], "room"),
+        selection(ids, "room"),
         {
-          listWorkingOrders: vi
-            .fn()
-            .mockResolvedValue([
-              park,
-              { ...park, id: "ordinary", orderNumber: 52, unplaced: undefined },
-              { ...park, id: "outside", orderNumber: 53, zoneId: "bar" },
-            ]),
+          listWorkingOrders: vi.fn().mockResolvedValue([
+            park,
+            { ...park, id: "ordinary", orderNumber: 52, unplaced: undefined },
+            {
+              ...park,
+              id: "outside",
+              orderNumber: 53,
+              zoneId: ids.includes("bar") ? "garden" : "bar",
+            },
+          ]),
           retrieveWorkingOrder: vi
             .fn()
             .mockResolvedValue({ ...heldOrder, zoneId: "room", unplaced: true }),

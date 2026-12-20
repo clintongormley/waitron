@@ -625,6 +625,32 @@ describe("cash bill payments", () => {
     expect(await fiscalRecordCount(id)).toBe(1);
   });
 
+  it("pays an unplaced room order without seating a party", async () => {
+    const { cfg, coffee } = await setupVenue();
+    const room = await withTransaction(suite.db, (tx) => offerProducts(tx, { zone: "tables" }));
+    const id = randomUUID();
+    await parkOrder({ db: suite.db }, cfg, {
+      id,
+      zoneId: room.zoneId,
+      unplaced: true,
+      lines: [{ menuItemId: room.offerFor(coffee.id), quantity: "1" }],
+    });
+    const paid = await paySavedBillInCash(
+      { admission: testTradingAdmission(), db: suite.db, backend, clock },
+      cfg,
+      await paymentOperator(cfg),
+      id,
+      "5.00",
+    );
+    expect(paid.total).toBe("1.50");
+    expect(
+      await suite.db
+        .select({ partyId: workingOrders.partyId, status: workingOrders.status })
+        .from(workingOrders)
+        .where(eq(workingOrders.id, id)),
+    ).toEqual([{ partyId: null, status: "settled" }]);
+  });
+
   it("parked: pays the STORED composition at its LOCKED prices and settles it", async () => {
     const { cfg, coffee, water, zoneId } = await setupVenue();
     const id = randomUUID();
