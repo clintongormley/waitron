@@ -210,7 +210,9 @@ Recommendations, each with why. None changes what the owner decided, except wher
   `percent_bp`; `amount`; `origin` (`given` or `bill_share`, D8); `shared_from` (the row an amount
   share was split from, so a declined card can give it back, D10; a foreign key to this table set to
   empty when that row goes, because the source bill can be invoiced, and its rows deleted, while Pay
-  for items' card is still in the reader, `pay-for-items.ts:294-298`); `given_together` (one id for the
+  for items' card is still in the reader, `pay-for-items.ts:294-298`; 2026-12-20: `moveShare` re-links
+  the rows shared from a row it uses up to that row's own parent before deleting it, and other
+  deletions still empty the link); `given_together` (one id for the
   portions of one till row, removed together, spec 6.1); `position` (order given); the reason id,
   name and policy snapshot as `adjustments` copies them (`adjustments.ts:56-60`); `requested_by`,
   `approved_by`, `note`, `given_at`. CHECKs pin one target shape per row and the action/percent/amount
@@ -977,7 +979,9 @@ mode, `into_new`, `into_existing` or `undo`:
    `bill-payment-settlement.ts`, which moves the items back with `moveOrderLines` into the existing
    source): no share is worked out. Once the lines have crossed back and before both bills are
    worked out again, each of the Pay for items bill's whole-bill amounts goes back into the row
-   named by `shared_from`, or onto the source when that row is gone; a copied percentage stays for
+   named by `shared_from`, or onto the source when that row is gone _(2026-12-20: into that row only
+   when it is on the source, else onto the source; `moveShare` now re-links a used-up row's shares
+   to its own parent)_; a copied percentage stays for
    the bill's abandoning to delete (`working_orders_abandoned_clears_bill_discounts`). A source
    invoiced while the card was in the reader is no longer open, so `moveOrderLines` refuses the move
    back first, and the items stay on their own bill with their share, as the put-back already does
