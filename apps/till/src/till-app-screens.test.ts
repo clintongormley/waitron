@@ -9,7 +9,7 @@ import {
 } from "../test/i18n/till-app-text.js";
 import { waitForTableExit } from "../test/open-test-table.js";
 import { appRefusal, appText } from "../test/order-refusal.js";
-import { pushedPaths, settledAt } from "../test/window-back.js";
+import { pageEntry, pushedPaths, settledAt } from "../test/window-back.js";
 import { balanceOf, choosePayMethod, handBackGuestBill } from "../test/bill-pay-app.js";
 import { deviceZonesFixture } from "../test/device-zones.js";
 import { navigationGuardFor } from "@waitron/ui";
@@ -3601,6 +3601,7 @@ describe("till-app", () => {
         const { el } = await mountApp(zoned());
         await toCounter(el);
         await toTerraceWine(el);
+        await pageEntry(/\/zone\/zone-terrace$/);
         el.remove();
         const { el: reloaded } = await mountApp(zoned());
         await toCounter(reloaded);
