@@ -6,6 +6,7 @@ import { expect, it } from "vitest";
 import { createDepartment, VENUE_SERVICE_PERSONAL_DATA } from "./index.js";
 
 const suite = useVenueDb({ migrations: [CORE_MIGRATIONS] });
+const SENT = "2026-11-21T18:00:00.000Z";
 const AT = "2026-11-21T19:00:00.000Z";
 
 async function download(personId: string) {
@@ -21,7 +22,7 @@ async function download(personId: string) {
   return build();
 }
 
-it("exports transfers the subject resolved, including their own withdrawal", async () => {
+it("exports each transfer sent or resolved once, including their own withdrawal", async () => {
   const { sourceDepartmentId, destinationDepartmentId } = await withTransaction(
     suite.db,
     async (tx) => {
@@ -37,6 +38,7 @@ it("exports transfers the subject resolved, including their own withdrawal", asy
       const order = await seedWorkingOrder(tx, { orderNumber: 51, label: "Guest Canary" });
       const pair = {
         tabId: order.id,
+        createdAt: SENT,
         sourceDepartmentId: source.id,
         destinationDepartmentId: destination.id,
       };
@@ -74,10 +76,12 @@ it("exports transfers the subject resolved, including their own withdrawal", asy
 
   const files = await download("ana");
   expect(files.map(({ name }) => name)).toEqual(["department-transfers.json"]);
-  const common = { order: 51, sourceDepartmentId, destinationDepartmentId, resolvedAt: AT };
+  const common = { order: 51, sourceDepartmentId, destinationDepartmentId };
   expect(JSON.parse(files[0]!.content as string)).toEqual([
-    { ...common, status: "accepted" },
-    { ...common, status: "withdrawn" },
+    { ...common, status: "accepted", resolvedAt: AT },
+    { ...common, status: "withdrawn", createdAt: SENT, resolvedAt: AT },
+    { ...common, status: "declined", createdAt: SENT },
+    { ...common, status: "pending", createdAt: SENT },
   ]);
   expect(await download("clara")).toEqual([]);
 });

@@ -85,10 +85,10 @@ by the answers):
     `settings.saved` activity row under the maker's id each time a pack is recorded; the staff download reads
     both (`apps/server/src/personal-data-staff-actions.ts`). Nothing clears `madeBy` when a person goes, as nothing clears
     `master_keys.made_by`.
-  - **Other modules' actor columns**: fiscal operations, department transfer senders and
-    handover activations
-    (`handover_activations.person_id`, and `authorisedBy` inside its signed evidence). Adjustments, Payments, Menu
-    and Bookings have their own `personal-data.coverage.test.ts` guards. Each module's part is read
+  - **Other modules' actor columns**: fiscal operations and the person named only as
+    `authorisedBy` inside signed handover evidence. The download reads the person who activated
+    the switch from `handover_activations.person_id`. Adjustments, Payments, Menu, Bookings,
+    Venue service and Handover have their own `personal-data.coverage.test.ts` guards. Each module's part is read
     only while that module is on, so its retained rows are left out of the download while it is off.
   - **`takeaway_vat_corrections.recorded_by`**, which the Menu guard lists as not in the download yet (A1659).
   - **The invoice number of an adjusted bill in `adjustments.json`.** The file gives the order

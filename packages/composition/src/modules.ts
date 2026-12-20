@@ -58,7 +58,7 @@ import {
   BOOKINGS_PERSONAL_DATA,
   BOOKINGS_ROUTES,
 } from "@waitron/bookings";
-import { HANDOVER_BACKUP_VERIFICATION } from "@waitron/handover";
+import { HANDOVER_BACKUP_VERIFICATION, HANDOVER_PERSONAL_DATA } from "@waitron/handover";
 import {
   IDENTITY_BACKUP_VERIFICATION,
   IDENTITY_CONFIGURATION_TRANSFER,
@@ -193,6 +193,7 @@ export const ALL_MODULES: readonly WaitronModule[] = [
     requires: { core: "*" },
     tablesIn: "core",
     backup: { verification: HANDOVER_BACKUP_VERIFICATION },
+    personalData: HANDOVER_PERSONAL_DATA,
     configurationTransfer: { kind: "none" },
   },
   {

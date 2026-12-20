@@ -199,3 +199,14 @@ it.each([
   expect.soft(read("service-actions.json")).toContain(roles);
   expect.soft(read("staff-actions.json")).toContain(key);
 });
+
+it.each([
+  ["en", "you requested", "emergency"],
+  ["es", "solicitaste", "emergencia"],
+  ["ca-ES", "vas demanar", "emergència"],
+  ["ca-ES-valencia", "vas demanar", "emergència"],
+] as const)("explains sent transfers and handovers in %s", (language, sent, emergency) => {
+  const files = PERSONAL_DATA_README_WORDS[language].files;
+  expect(files["department-transfers.json"]!.holds).toContain(sent);
+  expect(files["handover-activations.json"]!.holds).toContain(emergency);
+});

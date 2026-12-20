@@ -1,3 +1,5 @@
+import { preparePersonalData } from "@waitron/module";
+import { HANDOVER_PERSONAL_DATA } from "./index.js";
 import { describe, expect, it } from "vitest";
 import {
   CORE_MIGRATIONS,
@@ -107,4 +109,35 @@ describe("the record of activations", () => {
     });
     expect(seen).toEqual(activation(a, b));
   });
+});
+
+it("downloads only the scenario and time for the person's own activations", async () => {
+  const { a, b, c } = await nodes();
+  await seedPerson(suite.db, { id: "person-2", displayName: "Peter Green" });
+  async function download(personId: string) {
+    const build = await suite.db.withWriteLock(() =>
+      preparePersonalData(suite.db, [{ owner: "handover", part: HANDOVER_PERSONAL_DATA }], {
+        personId,
+        language: "en",
+        at: new Date("2026-11-06T00:00:00Z"),
+        timeZone: "UTC",
+      }),
+    );
+    return build();
+  }
+  await insert(activation(a, b));
+  expect(await download("person-2")).toEqual([]);
+  await insert(
+    activation(b, c, {
+      operationId: OP_Y,
+      personId: "person-2",
+      scenario: "emergency",
+      activatedAt: "2026-11-05T11:00:00.000Z",
+    }),
+  );
+  const files = await download("person-2");
+  expect(files.map((file) => file.name)).toEqual(["handover-activations.json"]);
+  expect(JSON.parse(files[0]!.content as string)).toEqual([
+    { scenario: "emergency", activatedAt: "2026-11-05T11:00:00.000Z" },
+  ]);
 });
