@@ -10,6 +10,7 @@ import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { WORKFORCE_MIGRATIONS } from "@waitron/workforce";
 import { WORKFORCE_ES_MIGRATIONS } from "@waitron/workforce-es";
 import { renderAttendancePdf } from "./attendance-export-pdf.js";
+import { ATTENDANCE_PDF_WORDS } from "./i18n/attendance-export-pdf.js";
 import { renderAttendanceXlsx } from "./attendance-export-xlsx.js";
 import { worksheetRows, worksheetText } from "./testing/xlsx-rows.js";
 
@@ -156,6 +157,27 @@ describe("working-time PDF", () => {
       expect(output.text).toContain(input.notes[0]);
       expect(output.text).toContain(locale === "es" ? "Página 1 / 1" : "Page 1 / 1");
       expect(output.text).not.toContain("undefined");
+    },
+  );
+
+  it.each(["ca-ES", "ca-ES-valencia"] as const)(
+    "frames the record in the regional words for %s",
+    async (locale) => {
+      const input = attendanceExportFixture();
+      input.locale = locale;
+      input.sections = [];
+      input.notes = ["\u{1F600}"];
+      const output = await rendered(input);
+      const words = ATTENDANCE_PDF_WORDS[locale];
+      const text = output.text.replace(/\s+/gu, " ");
+      expect(text).toContain(words.page(1, 1));
+      expect(text).toContain(
+        words.period(input.period.start, input.period.end).replace(/\s+/gu, " "),
+      );
+      expect(text).toContain(words.unavailableCharacters);
+      expect(text).not.toContain(ATTENDANCE_PDF_WORDS.en.page(1, 1));
+      expect(text).not.toContain(ATTENDANCE_PDF_WORDS.es.page(1, 1));
+      expect(output.metadata.info).toMatchObject({ Title: words.title });
     },
   );
 });

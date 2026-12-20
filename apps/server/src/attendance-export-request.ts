@@ -29,7 +29,8 @@ export function parseAttendanceExportQuery(
   const audience = query.get("audience");
   if (audience !== "standard" && audience !== "representatives") invalid("audience");
   const locale = query.get("locale");
-  if (locale !== "en" && locale !== "es") invalid("locale");
+  if (locale !== "en" && locale !== "es" && locale !== "ca-ES" && locale !== "ca-ES-valencia")
+    invalid("locale");
   return {
     selection: { from, before, format, audience, locale },
     ...(query.has("personId")

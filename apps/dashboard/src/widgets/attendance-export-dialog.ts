@@ -261,7 +261,7 @@ export class AttendanceExportDialog extends LitElement {
       before: sent.before,
       format: sent.format,
       audience: sent.audience,
-      locale: currentLocale().startsWith("es") ? "es" : "en",
+      locale: exportLanguage(currentLocale()),
     };
     const generation = ++this.#generation,
       binding = this.#binding(),
@@ -396,4 +396,9 @@ export class AttendanceExportDialog extends LitElement {
       </wt-form-actions>
     </wt-dialog>`;
   }
+}
+
+function exportLanguage(locale: string): AttendanceExportSelection["locale"] {
+  if (locale === "ca-ES" || locale === "ca-ES-valencia") return locale;
+  return locale.startsWith("es") ? "es" : "en";
 }

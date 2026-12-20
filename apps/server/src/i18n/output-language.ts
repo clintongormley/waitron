@@ -1,6 +1,7 @@
-export type RegionalMailLocale = "ca-ES" | "ca-ES-valencia";
+import type { OutputLanguage, RegionalOutputLanguage } from "@waitron/shared";
 
-export type OutputLanguage = "en" | "es" | RegionalMailLocale;
+export type RegionalMailLocale = RegionalOutputLanguage;
+export type { OutputLanguage };
 
 export function outputLanguage(locale: string): OutputLanguage {
   if (locale === "ca-ES" || locale === "ca-ES-valencia") return locale;

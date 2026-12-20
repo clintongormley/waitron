@@ -30,6 +30,24 @@ describe("working-time PDF wording", () => {
       expect(words.unavailableCharacters).toBe(unavailableCharacters);
     },
   );
+  it.each(["ca-ES", "ca-ES-valencia"] as const)(
+    "formats the %s frame with its own words around the supplied values",
+    async (language) => {
+      const { ATTENDANCE_PDF_WORDS } = await import("./attendance-export-pdf.js");
+      const words = ATTENDANCE_PDF_WORDS[language];
+      const period = words.period("2026-01-01", "2026-02-01");
+      expect(period).toMatch(/2026-01-01.*2026-02-01/u);
+      expect(words.continued("Shifts")).toMatch(/^Shifts \S/u);
+      expect(words.page(2, 3)).toMatch(/2 \/ 3$/u);
+      for (const other of [ATTENDANCE_PDF_WORDS.en, ATTENDANCE_PDF_WORDS.es]) {
+        expect(words.title).not.toBe(other.title);
+        expect(period).not.toBe(other.period("2026-01-01", "2026-02-01"));
+        expect(words.continued("Shifts")).not.toBe(other.continued("Shifts"));
+        expect(words.page(2, 3)).not.toBe(other.page(2, 3));
+        expect(words.unavailableCharacters).not.toBe(other.unavailableCharacters);
+      }
+    },
+  );
 });
 
 describe("category sales wording", () => {

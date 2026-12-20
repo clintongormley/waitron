@@ -356,6 +356,8 @@ export {
 } from "./changes-after-sending.js";
 
 export type {
+  OutputLanguage,
+  RegionalOutputLanguage,
   RecordExportValue,
   RecordExportAudience,
   RecordExportFormat,

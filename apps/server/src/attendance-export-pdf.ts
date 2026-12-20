@@ -12,7 +12,7 @@ const BOTTOM = PAGE_HEIGHT - 52;
 type Text = { text: string; x: number; y: number; size: number };
 
 export async function renderAttendancePdf(document: RecordExportDocument): Promise<Buffer> {
-  const words = ATTENDANCE_PDF_WORDS[document.locale === "es" ? "es" : "en"];
+  const words = ATTENDANCE_PDF_WORDS[document.locale];
   let escaped = false;
   const clean = (value: string): string =>
     Array.from(value.replace(/\r\n?/gu, "\n").replace(/\t/gu, "    "))

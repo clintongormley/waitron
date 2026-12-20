@@ -1,3 +1,11 @@
+const catalan = {
+  title: "Registre de jornada",
+  period: (start: string, end: string) => `Des de ${start}  /  Abans de (exclòs) ${end}`,
+  continued: (heading: string) => `${heading} (continuació)`,
+  unavailableCharacters: "Caràcters no disponibles en la font: es mostren com a [U+XXXX].",
+  page: (page: number, total: number) => `Pàgina ${page} / ${total}`,
+} as const;
+
 export const ATTENDANCE_PDF_WORDS = {
   en: {
     title: "Working-time record",
@@ -13,4 +21,6 @@ export const ATTENDANCE_PDF_WORDS = {
     unavailableCharacters: "Caracteres no disponibles en la fuente: se muestran como [U+XXXX].",
     page: (page: number, total: number) => `Página ${page} / ${total}`,
   },
+  "ca-ES": catalan,
+  "ca-ES-valencia": catalan,
 } as const;

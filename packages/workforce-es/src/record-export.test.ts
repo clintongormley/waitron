@@ -27,6 +27,7 @@ import {
   type TimeRecord,
 } from "@waitron/workforce";
 import * as api from "./index.js";
+import { RECORD_EXPORT_WORDS } from "./record-export-words.js";
 
 registerModulePermissions(WORKFORCE_PERMISSIONS);
 
@@ -700,6 +701,62 @@ it.each([
     correctionStatus: words.requested,
   });
 });
+it.each(["ca-ES", "ca-ES-valencia"] as const)(
+  "writes the record, its headings and every coded value in the %s words",
+  async (locale) => {
+    const words = RECORD_EXPORT_WORDS[locale];
+    const target = await day();
+    const change = await request(target);
+    const answer = await run((tx) =>
+      backend.approveCorrection(tx, { nodeId, correctionId: change, approverPersonId: manager }),
+    );
+    const exported = await doc({ locale, audience: "representatives" });
+    expect(exported.locale).toBe(locale);
+    expect(exported.title).toBe(words.title);
+    expect(exported.notes).toEqual([
+      words.notes.paidBreaks,
+      words.notes.period,
+      words.notes.automatic,
+      words.notes.representatives,
+    ]);
+    for (const section of exported.sections) {
+      expect(section.title).toBe(words.titles[section.key as keyof typeof words.titles]);
+      for (const column of section.columns)
+        expect(Object.values(words.labels)).toContain(column.label);
+    }
+    expect(cells(exported, "metadata")[0]!.audience).toBe(words.values.audience.representatives);
+    expect(cells(exported, "metadata").map((row) => row.accessHolder)).toEqual([
+      words.values.accessHolder.trabajador,
+      words.values.accessHolder.representantes_legales,
+      words.values.accessHolder.inspeccion_trabajo,
+    ]);
+    const history = cells(exported, "history");
+    expect(history.map((r) => r.entryKind)).toEqual([
+      words.values.entryKind.in,
+      words.values.entryKind.out,
+      words.values.entryKind.correction,
+      words.values.entryKind.correction,
+    ]);
+    const byId = (id: string) => history.find((r) => r.entryId === id)!;
+    expect(byId(target)).toMatchObject({
+      authorKind: words.values.authorKind.worker,
+      effective: words.no,
+    });
+    expect(byId(change)).toMatchObject({
+      correctionDirection: words.values.correctionDirection.worker_request,
+      correctionStatus: words.values.correctionStatus.requested,
+    });
+    expect(byId(answer)).toMatchObject({
+      authorKind: words.values.authorKind.manager,
+      correctionStatus: words.values.correctionStatus.approved,
+      corrected: words.yes,
+    });
+    for (const other of [RECORD_EXPORT_WORDS.en, RECORD_EXPORT_WORDS.es]) {
+      expect(exported.title).not.toBe(other.title);
+      expect(history[1]!.entryKind).not.toBe(other.values.entryKind.out);
+    }
+  },
+);
 it("names the venue once and gives entries and closures no workplace column", async () => {
   await day();
   await close();
