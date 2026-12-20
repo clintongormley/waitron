@@ -1,3 +1,4 @@
+import type { TillApp } from "./till-app.js";
 import { pastEarlyPress, usePressClock } from "./widgets/early-press.test-helpers.js";
 import { openPartyMenu } from "./screens/till-table-order-screen.bill-switcher.test-helpers.js";
 import { appRefusal } from "../test/order-refusal.js";
@@ -9,7 +10,7 @@ import type { AllergySendTarget, PartyAllergyRead } from "@waitron/module";
 import type { TillApi } from "./api/client.js";
 import type { PrintProblem } from "./api/kitchen-api.js";
 import { cleanupWidgets, pressTick } from "./widgets/test-helpers.js";
-import { currentLocale, setLocale } from "./i18n/t.js";
+import { currentLocale, setLocale, t } from "./i18n/t.js";
 import { DRAFT_SAVE_DELAY_MS } from "./state/draft-sync.js";
 import { leaveMenuSheet } from "./screens/till-table-order-screen.test-helpers.js";
 import { hold, pointer } from "./screens/till-table-order-screen.drag.test-helpers.js";
@@ -34,6 +35,7 @@ import {
   party,
   table,
   till,
+  closeKitchen,
   resetAllergyFixture,
 } from "../test/allergy-app-fixture.js";
 const originalLocale = currentLocale();
@@ -2092,6 +2094,138 @@ it("does not spend the network deadline while the waiter is answering", async ()
     cleared.mockRestore();
   }
 });
+
+async function markedSheet(el: TillApp) {
+  await openTable(el);
+  await addDish(el);
+  closeKitchen(el);
+  await userEvent.click(
+    tableOrder(el)!.shadowRoot!.querySelector<HTMLElement>('[data-draft-action="send-all"]')!,
+  );
+  const check = () => el.shadowRoot!.querySelector("till-late-send-dialog");
+  await vi.waitFor(() => expect(check()).not.toBeNull());
+  const sheet = check()!.shadowRoot!;
+  await userEvent.click(sheet.querySelector<HTMLElement>("[data-late-agreed]")!);
+  return sheet;
+}
+
+it("returns a refused guest to the editor with the marked dish and name intact", async () => {
+  const submitDraft = vi
+    .fn()
+    .mockRejectedValueOnce({ code: "allergy.invalid", field: "guests.0.who" })
+    .mockImplementation(server.submitDraft);
+  const { el } = await mountApp({ submitDraft });
+  const sheet = await markedSheet(el);
+  await userEvent.click(sheet.querySelector<HTMLElement>("[data-allergy-add]")!);
+  const form = sheet.querySelector("till-party-allergy-dialog")!.shadowRoot!;
+  await userEvent.fill(
+    form.querySelector('wt-input[name="guest-0-who"]')!.shadowRoot!.querySelector("input")!,
+    "Blue shirt",
+  );
+  await userEvent.click(form.querySelector<HTMLElement>('[data-code="milk"]')!);
+  await userEvent.click(form.querySelector<HTMLElement>("[data-primary]")!);
+  await userEvent.click(form.querySelector<HTMLElement>("[data-primary]")!);
+  await userEvent.click(sheet.querySelector<HTMLElement>("[data-confirm]")!);
+  await vi.waitFor(() => expect(submitDraft).toHaveBeenCalledOnce());
+  const who = () => form.querySelector<WtInput>('wt-input[name="guest-0-who"]');
+  await vi.waitFor(() => expect(who()?.error).toBeTruthy());
+  expect(who()!.value).toBe("Blue shirt");
+  await userEvent.fill(who()!.shadowRoot!.querySelector("input")!, "Red shirt");
+  await userEvent.click(form.querySelector<HTMLElement>("[data-primary]")!);
+  await userEvent.click(form.querySelector<HTMLElement>("[data-primary]")!);
+  await userEvent.click(sheet.querySelector<HTMLElement>("[data-confirm]")!);
+  await vi.waitFor(() => expect(submitDraft).toHaveBeenCalledTimes(2));
+  expect(submitDraft.mock.calls[1]![2]).toMatchObject({
+    allergy: { party: { guests: [{ who: "Red shirt" }] } },
+    lateSend: { menuIds: ["lunch"], stationIds: ["st-kitchen"] },
+  });
+});
+
+it("keeps Remove disabled while a marked submission is unanswered and retries the same command", async () => {
+  const submitDraft = vi.fn().mockRejectedValue(new TypeError("Failed to fetch"));
+  const { el } = await mountApp({ submitDraft });
+  const sheet = await markedSheet(el);
+  await userEvent.click(sheet.querySelector<HTMLElement>("[data-allergy-none]")!);
+  const send = () => userEvent.click(sheet.querySelector<HTMLElement>("[data-confirm]")!);
+  await send();
+  await vi.waitFor(() => expect(sheet.querySelector("wt-form-actions")?.error).toBeTruthy(), {
+    timeout: 5000,
+  });
+  const remove =
+    sheet.querySelector<HTMLElementTagNameMap["wt-choice-tile"]>("[data-late-remove]")!;
+  expect(remove.disabled).toBe(true);
+  expect(draft(el).lines).toHaveLength(1);
+  submitDraft.mockImplementation(server.submitDraft);
+  await send();
+  await vi.waitFor(() => expect(submitDraft).toHaveBeenCalledTimes(4));
+  expect(submitDraft.mock.calls[3]![2]).toEqual(submitDraft.mock.calls[0]![2]);
+});
+
+it("removes the marked dish after a refused send without submitting again", async () => {
+  const submitDraft = vi.fn().mockRejectedValue({ code: "allergy.out_of_date" });
+  const { el } = await mountApp({ submitDraft });
+  const sheet = await markedSheet(el);
+  await userEvent.click(sheet.querySelector<HTMLElement>("[data-allergy-none]")!);
+  await userEvent.click(sheet.querySelector<HTMLElement>("[data-confirm]")!);
+  await vi.waitFor(() =>
+    expect(sheet.querySelector("wt-form-actions")?.error).toBe(t("allergy.stale")),
+  );
+  await userEvent.click(sheet.querySelector<HTMLElement>("[data-late-remove]")!);
+  await vi.waitFor(() => expect(draft(el).sending).toBe(false));
+  expect(draft(el).lines).toHaveLength(0);
+  expect(submitDraft).toHaveBeenCalledOnce();
+});
+
+it("keeps the answer for the same party and dish when the closed station changes", async () => {
+  const submitDraft = vi.fn(server.submitDraft);
+  const { el } = await mountApp({ submitDraft });
+  const sheet = await markedSheet(el);
+  await userEvent.click(sheet.querySelector<HTMLElement>("[data-allergy-none]")!);
+  draft(el).setEndedPeriods(
+    [{ menuId: "lunch", periodName: "Lunch", stationId: "bar", station: "Bar" }],
+    false,
+  );
+  await userEvent.click(sheet.querySelector<HTMLElement>("[data-confirm]")!);
+  await flush(el, 6);
+  expect(submitDraft).not.toHaveBeenCalled();
+  const next = el.shadowRoot!.querySelector("till-late-send-dialog")!.shadowRoot!;
+  await userEvent.click(next.querySelector<HTMLElement>("[data-late-agreed]")!);
+  expect(next.querySelector("wt-button[data-confirm]")!.hasAttribute("disabled")).toBe(false);
+  await userEvent.click(next.querySelector<HTMLElement>("[data-confirm]")!);
+  await vi.waitFor(() => expect(submitDraft).toHaveBeenCalledOnce());
+  expect(submitDraft.mock.calls[0]![2]).toMatchObject({
+    allergy: { party: { answer: "none" } },
+    lateSend: { menuIds: ["lunch"], stationIds: ["bar"] },
+  });
+});
+
+it.each(["allergy.out_of_date", "party.out_of_date"])(
+  "asks again on the combined sheet after %s",
+  async (code) => {
+    const submitDraft = vi
+      .fn()
+      .mockRejectedValueOnce({ code })
+      .mockImplementation(server.submitDraft);
+    const { el } = await mountApp({ submitDraft });
+    const sheet = await markedSheet(el);
+    const answer = () => userEvent.click(sheet.querySelector<HTMLElement>("[data-allergy-none]")!);
+    const send = () => userEvent.click(sheet.querySelector<HTMLElement>("[data-confirm]")!);
+    await answer();
+    await send();
+    await vi.waitFor(() =>
+      expect(sheet.querySelector("wt-form-actions")?.error).toBe(t("allergy.stale")),
+    );
+    expect(submitDraft).toHaveBeenCalledOnce();
+    expect(sheet.querySelector("wt-button[data-confirm]")!.hasAttribute("disabled")).toBe(true);
+    await answer();
+    await send();
+    await vi.waitFor(() => expect(submitDraft).toHaveBeenCalledTimes(2));
+    expect(submitDraft.mock.calls[1]![2].lateSend).toEqual({
+      menuIds: ["lunch"],
+      stationIds: ["st-kitchen"],
+    });
+  },
+);
 
 it("puts a server's guest field refusal on that guest and permits correction", async () => {
   const submitDraft = vi.fn().mockRejectedValue({ code: "allergy.invalid", field: "guests.0.who" });

@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
-import { cleanupWidgets, mountWidget } from "./test-helpers.js";
+import { cleanupWidgets, mountWidget, usePhoneFont } from "./test-helpers.js";
 import { clockTime, fill, setLocale, t } from "../i18n/t.js";
 import { TillLateSendDialog } from "./late-send-dialog.js";
 
@@ -507,12 +507,25 @@ describe("till-late-send-dialog", () => {
 });
 
 describe("Counter check", () => {
+  it("shows the supplied portion count on Remove", async () => {
+    const { el } = await mount({
+      dishes,
+      check: { heading: "Send 5 dishes", action: "Send 5", closedCount: 3 },
+    });
+    expect(
+      el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-choice-tile"]>(
+        "wt-choice-tile[data-late-remove]",
+      )!.label,
+    ).toBe("Remove these 3");
+  });
+
   it("lines up the dining, allergy and closed kitchen choices on a phone", async ({
     onTestFinished,
   }) => {
     const { innerWidth, innerHeight } = window;
     onTestFinished(() => page.viewport(innerWidth, innerHeight));
     await page.viewport(390, 900);
+    await usePhoneFont();
     const { el } = await mount({
       dishes,
       check: {
@@ -526,6 +539,10 @@ describe("Counter check", () => {
     const column = tiles[1]!.getBoundingClientRect().left;
     expect(tiles[3]!.getBoundingClientRect().left).toBe(column);
     expect(tiles[5]!.getBoundingClientRect().left).toBe(column);
+    await document.fonts.ready;
+    const label = document.createRange();
+    label.selectNodeContents(tiles[5]!.shadowRoot!.querySelector('[part="label"]')!);
+    expect(label.getClientRects()).toHaveLength(1);
   });
 
   it("asks the dining question and warns about closed dishes on one line", async () => {

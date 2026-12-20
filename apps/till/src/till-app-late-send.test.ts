@@ -36,9 +36,9 @@ import {
   api as allergyApi,
   menu as allergyMenu,
   dialog as allergyDialog,
-  draft as allergyDraft,
   mountApp as mountAllergyApp,
   openTable as openAllergyTable,
+  closeKitchen,
   resetAllergyFixture,
   server as allergyServer,
   tableOrder as allergyOrder,
@@ -422,6 +422,12 @@ async function choose(
   await flush(el, 6);
 }
 
+async function agreeAndSend(el: TillApp) {
+  await choose(el, "data-late-agreed");
+  windowOf(el)!.shadowRoot!.querySelector<HTMLElement>("[data-confirm]")!.click();
+  await flush(el, 8);
+}
+
 usePressClock();
 beforeEach(() => {
   for (const key of Object.keys(localStorage))
@@ -447,17 +453,18 @@ describe("a table's send from the marks", () => {
     expect(names()).toEqual(["Omelette", "Coffee"]);
   });
 
-  it("draws the window's buttons 52 px tall with 16 px labels", async () => {
+  it("uses a 52 px Send action above the Cancel link", async () => {
     const el = await lateTable();
 
     await act(el, "send-all");
 
-    const buttons = [...windowOf(el)!.shadowRoot!.querySelectorAll('[slot="footer"] wt-button')];
-    expect(buttons.length).toBeGreaterThan(1);
+    const buttons = [...windowOf(el)!.shadowRoot!.querySelectorAll("wt-foot-button-bar wt-button")];
+    expect(buttons).toHaveLength(2);
     for (const button of buttons) {
       const inner = button.shadowRoot!.querySelector("button")!;
-      expect(getComputedStyle(inner).fontSize).toBe("16px");
-      expect(inner.offsetHeight).toBe(52);
+      const link = button.slot === "link";
+      expect(getComputedStyle(inner).fontSize).toBe(link ? "14px" : "18px");
+      expect(inner.offsetHeight).toBe(link ? 44 : 52);
     }
   });
 
@@ -465,10 +472,13 @@ describe("a table's send from the marks", () => {
     const el = await lateTable();
     await act(el, "send-all");
 
-    await choose(el, "data-late-agreed");
+    await agreeAndSend(el);
 
     expect(windowOf(el)).toBeNull();
     expect(submissions()).toHaveLength(1);
+    await vi.waitFor(() =>
+      expect(el.shadowRoot!.querySelector("till-floor-screen")).not.toBeNull(),
+    );
     expect(submissions()[0]!.lateSend).toEqual({ menuIds: [BREAKFAST_MENU.id] });
     expect(
       drafts
@@ -488,7 +498,7 @@ describe("a table's send from the marks", () => {
     });
     await act(el, "send-all");
 
-    await choose(el, "data-late-agreed");
+    await agreeAndSend(el);
 
     expect(windowOf(el)).toBeNull();
     expect(submissions()).toHaveLength(2);
@@ -520,6 +530,29 @@ describe("a table's send from the marks", () => {
     );
   });
 
+  it("keeps the whole draft and reports a recount when the closed dishes change before Remove", async () => {
+    const el = await lateTable();
+    await act(el, "send-all");
+    store.setEndedPeriods([undefined, { menuId: "brunch", periodName: "Brunch" }], false);
+    await choose(el, "data-late-remove");
+    expect(names()).toEqual(["Omelette", "Coffee"]);
+    expect(api.submitDraft).not.toHaveBeenCalled();
+    expect(appRefusal(el)?.textContent?.trim()).toBe(t("table.draft_recount"));
+  });
+
+  it("keeps every dish on Cancel and releases Send", async () => {
+    const el = await lateTable();
+    await act(el, "send-all");
+    expect(screen(el).querySelector("[data-round-sending]")).toBeNull();
+    await userEvent.click(
+      windowOf(el)!.shadowRoot!.querySelector<HTMLElement>("wt-button[slot=link]")!,
+    );
+    await flush(el, 6);
+    expect(store.sending).toBe(false);
+    expect(names()).toEqual(["Omelette", "Coffee"]);
+    expect(api.submitDraft).not.toHaveBeenCalled();
+  });
+
   it("keeps the dish when the draft can no longer be edited, and closes the window", async () => {
     const el = await lateTable();
     await act(el, "send-all");
@@ -543,15 +576,15 @@ describe("a table's send from the marks", () => {
       false,
     );
 
-    await choose(el, "data-late-agreed");
+    await agreeAndSend(el);
 
     expect(api.submitDraft).not.toHaveBeenCalled();
     // The window lists the dishes in the order they are sent, the Coffee first.
     expect(windowDishes(el)).toEqual(["Coffee", "Omelette"]);
-    expect(windowOf(el)!.shadowRoot!.querySelector("wt-dialog")!.heading).toBe(
-      "Brunch and Breakfast have ended",
+    expect(windowOf(el)!.shadowRoot!.querySelector("h3.closed")!.textContent).toContain(
+      "Kitchen closed",
     );
-    await choose(el, "data-late-agreed");
+    await agreeAndSend(el);
     expect(submissions().map((each) => each.lateSend)).toEqual([
       { menuIds: ["brunch", BREAKFAST_MENU.id] },
     ]);
@@ -582,13 +615,8 @@ describe("a table's send from the marks", () => {
   it("sends nothing and removes nothing on Escape", async () => {
     const el = await lateTable();
     await act(el, "send-all");
-    const dialog = windowOf(el)!.shadowRoot!.querySelector("wt-dialog")!;
-    const closed = new Promise((resolve) =>
-      dialog.addEventListener("wt-close", resolve, { once: true }),
-    );
-
+    await endSlideOf(windowOf(el)!.shadowRoot!.querySelector("wt-step-sheet")!);
     await userEvent.keyboard("{Escape}");
-    await closed;
     await flush(el);
 
     expect(windowOf(el)).toBeNull();
@@ -741,9 +769,9 @@ describe("a table's send into a closed zone", () => {
       }),
     });
     await act(el, "send-all");
-    expect(heading(el)).toBe("Breakfast has ended");
+    expect(windowDishes(el)).toEqual(["Omelette"]);
     expect(submissions()).toEqual([]);
-    await choose(el, "data-late-agreed");
+    await agreeAndSend(el);
     expect(heading(el)).toBe("Terrace closed at 22:00");
     expect(windowDishes(el)).toEqual([]);
     await choose(el, "data-late-agreed");
@@ -1058,9 +1086,12 @@ async function sendWithAllergy(el: TillApp, who: string): Promise<void> {
 
 /** With `tickDish`, the first dish is ticked as the new guest's before the answer is sent. */
 async function answerAllergy(el: TillApp, who: string, tickDish = false): Promise<void> {
-  await vi.waitFor(() => expect(allergyDialog(el)).not.toBeNull());
-  const form = allergyDialog(el)!;
-  await userEvent.click(form.shadowRoot!.querySelector<HTMLElement>("[data-allergies]")!);
+  const sheet = windowOf(el)?.shadowRoot;
+  if (sheet) await userEvent.click(sheet.querySelector<HTMLElement>("[data-allergy-add]")!);
+  else await vi.waitFor(() => expect(allergyDialog(el)).not.toBeNull());
+  const form = sheet?.querySelector("till-party-allergy-dialog") ?? allergyDialog(el)!;
+  if (!sheet)
+    await userEvent.click(form.shadowRoot!.querySelector<HTMLElement>("[data-allergies]")!);
   await userEvent.fill(
     form
       .shadowRoot!.querySelector('wt-input[name="guest-0-who"]')!
@@ -1076,6 +1107,7 @@ async function answerAllergy(el: TillApp, who: string, tickDish = false): Promis
     await userEvent.click(form.shadowRoot!.querySelector<HTMLElement>('[data-tick="0:0"]')!);
   }
   await userEvent.click(form.shadowRoot!.querySelector<HTMLElement>("[data-primary]")!);
+  if (sheet) await userEvent.click(sheet.querySelector<HTMLElement>("[data-confirm]")!);
 }
 
 const MANAGER_NEEDED = {
@@ -1121,7 +1153,7 @@ async function managerAsked(...answers: unknown[]): Promise<TillApp> {
     serviceDayAuthorizers: vi.fn().mockResolvedValue([MARTA]),
   });
   await act(el, "send-all");
-  await choose(el, "data-late-agreed");
+  await agreeAndSend(el);
   await vi.waitFor(() => expect(approval(el)).not.toBeNull());
   return el;
 }
@@ -1150,7 +1182,7 @@ describe("a manager's PIN", () => {
       serviceDayAuthorizers: vi.fn(() => new Promise((resolve) => (answer = resolve))),
     });
     await act(el, "send-all");
-    await choose(el, "data-late-agreed");
+    await agreeAndSend(el);
     expect(api.serviceDayAuthorizers).toHaveBeenCalledOnce();
     await showView(allergyOrder(el)!, "order");
     await flush(el);
@@ -1223,7 +1255,7 @@ describe("a manager's PIN", () => {
       serviceDayAuthorizers: vi.fn().mockRejectedValue({ code: "connection.failed" }),
     });
     await act(el, "send-all");
-    await choose(el, "data-late-agreed");
+    await agreeAndSend(el);
 
     expect(approval(el)).toBeNull();
     expect(appRefusal(el)?.textContent?.trim()).toBe(codeMessage("connection.failed"));
@@ -1246,6 +1278,8 @@ describe("a manager's PIN", () => {
     vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "setInterval", "clearInterval"] });
     try {
       windowOf(el)!.shadowRoot!.querySelector<HTMLElement>("[data-late-agreed]")!.click();
+      await windowOf(el)!.updateComplete;
+      windowOf(el)!.shadowRoot!.querySelector<HTMLElement>("[data-confirm]")!.click();
       await vi.advanceTimersByTimeAsync(0);
       await showView(allergyOrder(el)!, "order", { scripted: true });
       await vi.advanceTimersByTimeAsync(TABLE_REQUEST_LIMIT_MS - 1);
@@ -1275,7 +1309,7 @@ describe("a manager's PIN", () => {
       serviceDayAuthorizers: vi.fn().mockResolvedValue([MARTA]),
     });
     await act(el, "send-all");
-    await choose(el, "data-late-agreed");
+    await agreeAndSend(el);
 
     expect(approval(el)).toBeNull();
     expect(api.serviceDayAuthorizers).not.toHaveBeenCalled();
@@ -1354,7 +1388,7 @@ describe("a manager's PIN", () => {
     expect(approval(el)).toBeNull();
     expect(appRefusal(el)?.textContent?.trim()).toBe(t("override.pin_invalid"));
     await act(el, "send-all");
-    await choose(el, "data-late-agreed");
+    await agreeAndSend(el);
     expect(approval(el)!.shadowRoot!.querySelector("wt-dialog")!.open).toBe(true);
     expect(approverShown(el)).toBe("Choose who approves");
     expect(submissions()).toHaveLength(3);
@@ -1505,7 +1539,35 @@ describe("an allergy party's PIN rerun", () => {
 describe("an allergy party's send the till marked, that needs a manager's PIN", () => {
   beforeEach(() => resetAllergyFixture());
 
-  it("asks the allergy question after Kitchen agreed, then opens the PIN and reruns with the same answer", async () => {
+  it("one sheet asks about allergies and closed dishes before Send", async () => {
+    const submitDraft = vi.fn<TillApi["submitDraft"]>((id, did, packet) =>
+      allergyServer.submitDraft(id, did, packet),
+    );
+    const { el } = await mountAllergyApp({ submitDraft });
+    await openAllergyTable(el);
+    await addSteak(el);
+    closeKitchen(el);
+    await act(el, "send-all");
+    await vi.waitFor(() => expect(windowOf(el)).not.toBeNull());
+    const sheet = windowOf(el)!.shadowRoot!;
+    expect(sheet.querySelector("[data-allergy-none]")).not.toBeNull();
+    expect(windowDishes(el)).toEqual(["Steak"]);
+    expect(screen(el).textContent).not.toContain("Sending…");
+    await userEvent.click(sheet.querySelector<HTMLElement>("[data-late-agreed]")!);
+    expect(
+      sheet.querySelector<HTMLElementTagNameMap["wt-button"]>("wt-button[data-confirm]")!.disabled,
+    ).toBe(true);
+    await userEvent.click(sheet.querySelector<HTMLElement>("[data-allergy-none]")!);
+    expect(submitDraft).not.toHaveBeenCalled();
+    await userEvent.click(sheet.querySelector<HTMLElement>("[data-confirm]")!);
+    await vi.waitFor(() => expect(submitDraft).toHaveBeenCalledOnce());
+    expect(submitDraft.mock.calls[0]![2]).toMatchObject({
+      lateSend: { menuIds: ["lunch"], stationIds: ["st-kitchen"] },
+      allergy: { party: { answer: "none", guests: [] }, ticks: [] },
+    });
+  });
+
+  it("asks once before approval and retries with both answers", async () => {
     const submitDraft = vi
       .fn<TillApi["submitDraft"]>()
       .mockRejectedValueOnce(MANAGER_NEEDED)
@@ -1516,7 +1578,7 @@ describe("an allergy party's send the till marked, that needs a manager's PIN", 
     });
     await openAllergyTable(el);
     await addSteak(el);
-    allergyDraft(el).setEndedPeriods([{ menuId: "lunch", periodName: "Lunch" }], false);
+    closeKitchen(el);
     pastEarlyPress();
     await userEvent.click(
       allergyOrder(el)!.shadowRoot!.querySelector<HTMLElement>('[data-draft-action="send-all"]')!,
@@ -1529,7 +1591,10 @@ describe("an allergy party's send the till marked, that needs a manager's PIN", 
 
     await vi.waitFor(() => expect(approval(el)).not.toBeNull());
     expect(allergyDialog(el)).toBeNull();
-    expect(submitDraft.mock.calls[0]![2].lateSend).toEqual({ menuIds: ["lunch"] });
+    expect(submitDraft.mock.calls[0]![2].lateSend).toEqual({
+      menuIds: ["lunch"],
+      stationIds: ["st-kitchen"],
+    });
     await authorize(el, "0123");
 
     await vi.waitFor(() => expect(submitDraft).toHaveBeenCalledTimes(2));
@@ -1544,6 +1609,7 @@ describe("an allergy party's send the till marked, that needs a manager's PIN", 
     expect(rerun!.expectedPartyRevision).toBe(first!.expectedPartyRevision);
     expect(rerun!.lateSend).toEqual({
       menuIds: ["lunch"],
+      stationIds: ["st-kitchen"],
       override: { personId: MARTA.personId, pin: "0123" },
     });
   });
@@ -1552,7 +1618,7 @@ describe("an allergy party's send the till marked, that needs a manager's PIN", 
 describe("an allergy party's send the till marked, refused for a menu version change", () => {
   beforeEach(() => resetAllergyFixture());
 
-  /** Sends a Steak marked "Lunch ended", answers the allergy question after Kitchen agreed, and has
+  /** Sends a Steak marked "Lunch ended", answers both questions, and has
    * that send refused for a menu version change whose new version keeps every price. */
   async function answeredThenVersionChanged(
     submitDraft: ReturnType<typeof vi.fn<TillApi["submitDraft"]>>,
@@ -1562,7 +1628,7 @@ describe("an allergy party's send the till marked, refused for a menu version ch
     const { el } = await mountAllergyApp({ submitDraft, previewPartyAllergy });
     await openAllergyTable(el);
     await addSteak(el);
-    allergyDraft(el).setEndedPeriods([{ menuId: "lunch", periodName: "Lunch" }], false);
+    closeKitchen(el);
     pastEarlyPress();
     await userEvent.click(
       allergyOrder(el)!.shadowRoot!.querySelector<HTMLElement>('[data-draft-action="send-all"]')!,
@@ -1602,7 +1668,7 @@ describe("an allergy party's send the till marked, refused for a menu version ch
     ]);
     expect(rerun!.allergy).toEqual(first!.allergy);
     expect(rerun!.expectedPartyRevision).toBe(first!.expectedPartyRevision);
-    expect(rerun!.lateSend).toEqual({ menuIds: ["lunch"] });
+    expect(rerun!.lateSend).toEqual({ menuIds: ["lunch"], stationIds: ["st-kitchen"] });
   });
 
   it("asks again when the answer ticked a dish, though the party and its dishes are unchanged", async () => {
@@ -2929,6 +2995,22 @@ describe("counter place and park", () => {
     expect(api.placeOrder).toHaveBeenCalledOnce();
   });
 
+  it("counts all closed portions in the Counter check", async () => {
+    const el = await counterBasket(parking(), { ...PLACE, products: [] });
+    counterScreen(el).store.addProduct(
+      menuOfferToTillProduct(offer(BREAKFAST_MENU, "Omelette"), "v1"),
+      "3",
+    );
+    counterMenus = menu("lunch", "zone-bar", counterFlow);
+    await poll(el);
+    await place(el);
+    expect(
+      windowOf(el)!.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-choice-tile"]>(
+        "wt-choice-tile[data-late-remove]",
+      )!.label,
+    ).toBe("Remove these 3");
+  });
+
   it("rechecks the remaining dish after Remove, keeps the typed name and cancels without saving", async () => {
     const askSaleDeadEnds = vi.fn().mockResolvedValue({
       sends: true,
@@ -3382,7 +3464,7 @@ describe("late-send prompts belong to the table visit", () => {
       serviceDayAuthorizers: vi.fn(() => held),
     });
     await act(el, "send-all");
-    await choose(el, "data-late-agreed");
+    await agreeAndSend(el);
     expect(api.serviceDayAuthorizers).toHaveBeenCalledOnce();
     await leave(el);
     answer([MARTA]);
@@ -3413,7 +3495,7 @@ it.each(["late-send window", "manager PIN"])(
     ).toBe(true);
     await act(el, "send-all");
     if (kind === "manager PIN") {
-      await choose(el, "data-late-agreed");
+      await agreeAndSend(el);
       expect(approval(el)).not.toBeNull();
     } else expect(windowOf(el)).not.toBeNull();
     emit(el.shadowRoot!.querySelector("till-shell")!, "screen-select", { screen: "floor" });
@@ -3784,7 +3866,7 @@ describe("a dish whose station has stopped taking orders", () => {
     ]);
   });
 
-  it("asks Kitchen by name before the Send, at its stop in the venue's time zone, and its agreement names the station", async () => {
+  it("shows the stopped dish before Send and carries the station in the agreement", async () => {
     const { el, openTable } = await withSteakStopped(-60_000, Date.parse(VENUE_STOP) + 60_000);
     store = (await openTable()).store;
     store.addProduct(menuOfferToTillProduct(offer(LUNCH, "Steak"), "v1"), "1");
@@ -3793,9 +3875,9 @@ describe("a dish whose station has stopped taking orders", () => {
 
     await act(el, "send-all");
 
-    expect(heading(el)).toBe("Kitchen closed at 14:45");
+    expect(windowDishes(el)).toEqual(["Steak"]);
     expect(api.submitDraft).not.toHaveBeenCalled();
-    await choose(el, "data-late-agreed");
+    await agreeAndSend(el);
     expect(submissions().map((each) => each.lateSend)).toEqual([
       { menuIds: [LUNCH.id], stationIds: ["st-kitchen"] },
     ]);
@@ -3809,8 +3891,10 @@ describe("a dish whose station has stopped taking orders", () => {
 
     await act(el, "send-all");
 
-    expect(heading(el)).toBe("Kitchen closed");
-    await choose(el, "data-late-agreed");
+    expect(windowOf(el)!.shadowRoot!.querySelector("h3.closed")!.textContent).toContain(
+      "Kitchen closed",
+    );
+    await agreeAndSend(el);
     expect(submissions().map((each) => each.lateSend)).toEqual([
       { menuIds: [LUNCH.id], stationIds: ["st-kitchen"] },
     ]);
@@ -3858,7 +3942,7 @@ describe("a dish whose station has stopped taking orders", () => {
     api.submitDraft!.mockRejectedValueOnce(barRefusal(LUNCH, "Steak"));
 
     await act(el, "send-all");
-    await choose(el, "data-late-agreed");
+    await agreeAndSend(el);
     expect(heading(el)).toMatch(/^Bar closed at /);
     await choose(el, "data-late-agreed");
 

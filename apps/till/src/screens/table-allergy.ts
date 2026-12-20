@@ -5,7 +5,9 @@ import type { LateSend } from "../api/drafts-api.js";
 import type { TableParty } from "../api/floor-api.js";
 import { TILL_LIVE_TYPES, type TillLiveConnection } from "../api/live-connection.js";
 import { codeMessage } from "../i18n/codes.js";
-import { t } from "../i18n/t.js";
+import type { SendCheck } from "../widgets/late-send-dialog.js";
+import type { LateSendPrompt } from "../widgets/late-send-prompts.js";
+import { fill, t } from "../i18n/t.js";
 import { NO_LONGER_APPLIES } from "../state/bill-discounts-controller.js";
 import type { CounterError } from "../state/counter-error.js";
 import {
@@ -35,6 +37,7 @@ import type {
 } from "../widgets/party-allergy-dialog.js";
 
 interface TableAllergyDialogState {
+  combined?: { prompt: LateSendPrompt; check: SendCheck };
   key: string;
   view: PartyAllergyRead;
   mode?: "send" | "edit";
@@ -44,6 +47,7 @@ interface TableAllergyDialogState {
   command?: { fingerprint: string; value: AllergyCommand };
   review?: () => Promise<PartyAllergyRead>;
   needsReview?: boolean;
+  unanswered?: boolean;
   returnFocus?: () => void;
   current: () => boolean;
   resolve: (result: AllergySendResult) => void;
@@ -373,6 +377,10 @@ export class TableAllergy {
           )
       )
         throw { code: "party.out_of_date" };
+      if (open.combined) {
+        open.combined.check.allergy = view;
+        delete open.combined.check.patch;
+      }
       this.host.renderRoot
         .querySelector<TillPartyAllergyDialog>("till-party-allergy-dialog")
         ?.reviewLatest(open.key, view);
@@ -411,6 +419,7 @@ export class TableAllergy {
     target: AllergySendTarget,
     live: () => boolean,
     answered?: AnsweredAllergy,
+    marked?: { prompt: LateSendPrompt; count: number },
   ): Promise<PreparedTableAllergy | null> {
     if (this.allergyDialog !== null) return null;
     const generation = ++this.#allergyGeneration;
@@ -449,31 +458,52 @@ export class TableAllergy {
       },
     };
     const key = crypto.randomUUID();
-    const result = await prepareAllergySend(
+    const ask = (view: PartyAllergyRead, question: boolean, ready?: AllergySendResult) => {
+      this.callbacks.closeBusyLateSendApproval();
+      const n = String(marked?.count);
+      return new Promise<AllergySendResult>((resolve) => {
+        this.allergyDialog = {
+          key,
+          view,
+          current,
+          busy: false,
+          resolve: (result) => resolve(result.kind === "ready" && ready ? ready : result),
+          review: () => previewApi.previewPartyAllergy(partyId, target),
+          ...(marked && {
+            combined: {
+              prompt: marked.prompt,
+              check: {
+                scopeKey: key,
+                heading:
+                  marked.count === 1
+                    ? t("counter_check.one")
+                    : fill(t("counter_check.many"), { n }),
+                action: fill(t("table.foot_send"), { n }),
+                closedCount: marked.prompt.count!,
+                ...(question && { allergy: view }),
+              },
+            },
+          }),
+        };
+      });
+    };
+    let result = await prepareAllergySend(
       previewApi,
       partyId,
       target,
       { key, isCurrent: current },
-      (view, key) => {
+      (view) => {
         if (
           answered !== undefined &&
           view.snapshot.revision === answered.revision &&
           dishesKey(view) === answered.dishes
         )
           return Promise.resolve({ kind: "ready", patch: answered.patch });
-        this.callbacks.closeBusyLateSendApproval();
-        return new Promise((resolve) => {
-          this.allergyDialog = {
-            key,
-            view,
-            current,
-            resolve,
-            busy: false,
-            review: () => previewApi.previewPartyAllergy(partyId, target),
-          };
-        });
+        return ask(view, true);
       },
     );
+    if (marked && preview && result.kind === "ready" && !this.open && current())
+      result = await ask(preview, false, result);
     if (result.kind === "unread") this.callbacks.reportError("table.error");
     return result.kind === "ready" && preview !== undefined
       ? { ...result, revision: preview.snapshot.revision, key, current, api, read: () => preview }
@@ -539,6 +569,7 @@ export class TableAllergy {
           result = await new Promise<AllergySendResult>((resolve) => {
             this.allergyDialog = {
               ...retained,
+              unanswered: refusal === undefined,
               busy: false,
               refusal: retained.refusal || codeMessage(refusal?.refused ?? "table.error"),
               resolve,
@@ -567,6 +598,38 @@ export class TableAllergy {
     const open = this.allergyDialog;
     if (open === null) return nothing;
     const order = this.host.renderRoot.querySelector("till-table-order-screen");
+    if (open.combined) {
+      const { check, prompt } = open.combined;
+      if (order) check.insets = order.orderSheetInsets;
+      return html`<till-late-send-dialog
+        .check=${check}
+        .busy=${open.busy}
+        .unanswered=${open.unanswered ?? false}
+        .fieldRefusal=${open.fieldRefusal ?? null}
+        .refusal=${open.refusal ?? ""}
+        .dishes=${prompt.dishes}
+        @wt-late-send-cancelled=${() => this.close(open.key)}
+        @wt-late-send-removed=${() => {
+          if (!open.current() || this.allergyDialog !== open || open.busy || open.unanswered)
+            return;
+          prompt.remove();
+          this.close(open.key);
+        }}
+        @wt-late-send-agreed=${() => {
+          if (!open.current() || this.allergyDialog !== open || open.busy) return;
+          if (!check.allergy) {
+            this.allergyDialog = null;
+            open.resolve({ kind: "ready" });
+            return;
+          }
+          void this.#confirmTableAllergy(open, {
+            scopeKey: open.key,
+            expectedPartyRevision: open.view.snapshot.revision,
+            patch: check.patch!,
+          });
+        }}
+      ></till-late-send-dialog>`;
+    }
     return html`<till-party-allergy-dialog
       .view=${open.view}
       .mode=${open.mode ?? "send"}

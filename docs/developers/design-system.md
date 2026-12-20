@@ -3425,6 +3425,12 @@ slots for the order check. Clear `checkHeading` to show the editor in the same s
 Use `checkSheetRows` in both dialogs to leave room for the first control’s focus ring.
 The alert’s Back and primary action take a full row each when they wrap.
 
+For marked table dishes, use the same check as Counter. Pass the preparation key as
+`check.scopeKey` and the number of marked portions as `check.closedCount`. The list groups like
+portions. Keep the original lines for removal. **Send anyway** selects the agreement and **Send**
+submits both answers. Set `unanswered` to disable removal while the box’s reply is unknown.
+Without a marked dish, keep the direct table allergy question.
+
 A new Counter order has a null party ID and snapshot. The editor starts with the first guest.
 A clash on a dish or extra opens **Allergy alert** before you return to Pay. Keep the
 `allergy-confirm` event’s `detail.patch` with the check until the person confirms the order.

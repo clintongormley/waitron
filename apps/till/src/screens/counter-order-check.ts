@@ -53,6 +53,7 @@ export async function checkCounterOrder(
             "send",
             async (answer) => carry(answer),
             options.removeMarked,
+            true,
           );
         const dining =
           !round &&
@@ -89,6 +90,7 @@ export async function checkCounterOrder(
               (n === 1 ? t("counter_check.one") : fill(t("counter_check.many"), { n: String(n) })),
             action: pay ?? fill(t("table.foot_send"), { n: String(n) }),
             ...(step === "place" && store.unplaced && { back }),
+            closedCount: late?.count ?? 0,
             askName,
             allergy: askAllergy
               ? { ...allergy, dishes: unassigned ?? allergy.dishes, partyId: null }

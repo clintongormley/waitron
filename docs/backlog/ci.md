@@ -141,13 +141,17 @@ whole-workspace run, and then passed on its own with no code change. The origina
 again on the next sighting rather than re-running to green.
 
 **The Till printed-invoice case "a declined reader card on a bill already reopened leaves no choice
-for the next guest" failed once on CI (2026-12-11).** On #5754 at
+for the next guest" failed twice on CI.** On #5754 at
 `53ed31eb3e851a920ee3ad8b9b9c14822bc2e87c`, [Till shard 3](https://github.com/clintongormley/waitron/actions/runs/48805104390/job/150054207156)
 could not find dish row 3 after Back from the declined payment. `payDishCheckbox` in
 `apps/till/test/bill-pay-app.ts` tried to read the absent row's `shadowRoot`. The full file passed
 21 checks on the PR head, on main `4931d83f8b`, and in each of three runs of the rebased branch
 `97723b2f7e`. The cause is open. On the next sighting, keep the job log and screenshot and check
 which payment view the test reached after Back.
+On 20 December, [#6616, Till shard 9](https://github.com/clintongormley/waitron/actions/runs/50672150103/job/156362586457)
+failed at the same lookup after Back (line 501). The failure screenshot shows Items with Tarta
+selected and “The card was declined.” Lane K kept the log and screenshot in receipts/a1984-send.
+The screenshot does not establish when the row appeared.
 
 **The QR scanner's refused-decoder case has failed three times on CI (2026-11-26 and 2026-11-27)
 and in no attempt to reproduce it locally or in a Linux container.**
