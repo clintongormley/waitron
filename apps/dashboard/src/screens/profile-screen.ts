@@ -1034,6 +1034,7 @@ export class ProfileScreen extends LitElement {
         : saveActionState(this.#scope);
     this.#fieldErrors = form.fields;
     const editing = this.mode === "details";
+    const modalOpen = !editing && this.mode !== "view" && this.mode !== "remove";
     const fields = html`
       <div class="fields">
         ${this.mode === "codes" ? this.#renderCodesBody() : this.mode === "view" || this.mode === "remove" ? nothing : this.#renderEditBody(p)}
@@ -1044,7 +1045,7 @@ export class ProfileScreen extends LitElement {
       <wt-modal
         size=${this.mode === "totp" ? "standard" : "compact"}
         heading=${this.#modalHeading()}
-        .open=${!editing && this.mode !== "view" && this.mode !== "remove"}
+        .open=${modalOpen}
         .dismissible=${!this.busy}
         .beforeClose=${this.#leave ? this.requestLeave : undefined}
         @wt-close=${(e: Event) => {
@@ -1060,7 +1061,7 @@ export class ProfileScreen extends LitElement {
         ${
           editing
             ? nothing
-            : html`${fields}
+            : html`${modalOpen ? this.#read.render() : nothing}${fields}
                 <wt-form-actions slot="footer" .error=${form.bottom}>
                   <wt-button
                     slot="cancel"
@@ -1128,6 +1129,7 @@ export class ProfileScreen extends LitElement {
       }}
       @wt-delete-confirm=${() => void this.#save()}
     >
+      ${removing ? this.#read.render() : nothing}
       ${removing && p.hasTotp ? html`<div class="passkey-proof">${this.#input("totp", "profile.totp", "text", "one-time-code")}</div>` : nothing}
     </wt-delete-dialog>`;
   }
@@ -1156,7 +1158,8 @@ export class ProfileScreen extends LitElement {
     const p = this.profile;
     return html`<div class="profile">
       ${this.saved ? html`<p role="status">${t("profile.saved")}</p>` : nothing}
-      ${this.#renderEmailStatus()} ${this.#read.render()}
+      ${this.#renderEmailStatus()}
+      ${this.mode === "view" || this.mode === "details" ? this.#read.render() : nothing}
       ${p === null ? nothing : this.#renderAccount(p)}
     </div>`;
   }

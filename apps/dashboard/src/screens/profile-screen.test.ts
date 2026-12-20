@@ -280,11 +280,14 @@ describe("your profile", () => {
   );
 
   it("shows shapes while waiting and retries both failed reads from the account window", async () => {
-    const pending = Promise.withResolvers<OwnProfile>();
+    let refuse!: (reason: unknown) => void;
+    const pending = new Promise<OwnProfile>((_, reject) => {
+      refuse = reject;
+    });
     const stub = apiStub();
     const down = { code: "connection.failed" };
     const api = apiStub({
-      getProfile: vi.fn().mockReturnValueOnce(pending.promise).mockImplementation(stub.getProfile),
+      getProfile: vi.fn().mockReturnValueOnce(pending).mockImplementation(stub.getProfile),
       getGoogleConfig: vi.fn().mockRejectedValueOnce(down).mockImplementation(stub.getGoogleConfig),
     });
     const { el: modal } = await mountWidget<HTMLElementTagNameMap["wt-modal"]>("wt-modal", {
@@ -296,8 +299,9 @@ describe("your profile", () => {
     modal.append(el);
     const root = el.shadowRoot!;
     await vi.waitFor(() => expect(root.querySelector("wt-placeholder")).not.toBeNull());
-    pending.reject(down);
+    refuse({ code: "server.internal", status: 500 });
     await flush(el);
+    expect(root.querySelector("wt-placeholder")).toBeNull();
     expect(root.querySelectorAll("[data-first-read-failed]")).toHaveLength(1);
     expect(root.textContent).toContain(readStateCopy(currentLocale()).unreachable);
     root.querySelector<HTMLElement>("[data-first-read-retry]")!.focus();
@@ -314,24 +318,35 @@ describe("your profile", () => {
     expect(el.shadowRoot!.querySelector("[data-first-read-retry]")).not.toBeNull();
     expect(el.shadowRoot!.textContent).toContain(t("profile.load_failed"));
   });
-  it("retries Google settings alone and keeps the password draft", async () => {
-    const { el, api } = await mount({
-      getGoogleConfig: vi
-        .fn()
-        .mockRejectedValueOnce({ code: "server.internal", status: 500 })
-        .mockResolvedValue({ configured: true }),
-    });
-    const root = el.shadowRoot!;
-    expect(root.textContent).toContain(t("profile.google_load_failed"));
-    await click(el, "change-password");
-    input(el, "password", "draft-value");
-    root.querySelector<HTMLElement>("[data-first-read-retry]")!.click();
-    await flush(el);
-    expect(api.getGoogleConfig).toHaveBeenCalledTimes(2);
-    expect(api.getProfile).toHaveBeenCalledTimes(1);
-    expect(root.querySelector("[data-first-read-failed]")).toBeNull();
-    expect(root.querySelector("wt-input[name=password]")).toHaveProperty("value", "draft-value");
-  });
+  it.each(["change-password", "remove-passkey"])(
+    "retries Google settings alone inside %s without losing the action",
+    async (action) => {
+      const { el, api } = await mount({
+        getGoogleConfig: vi
+          .fn()
+          .mockRejectedValueOnce({ code: "server.internal", status: 500 })
+          .mockResolvedValue({ configured: true }),
+      });
+      const root = el.shadowRoot!;
+      expect(root.textContent).toContain(t("profile.google_load_failed"));
+      await click(el, action);
+      if (action === "change-password") input(el, "password", "draft-value");
+      await userEvent.click(root.querySelector<HTMLElement>("[data-first-read-retry]")!, {
+        timeout: 1200,
+      });
+      await flush(el);
+      expect(api.getGoogleConfig).toHaveBeenCalledTimes(2);
+      expect(api.getProfile).toHaveBeenCalledTimes(1);
+      expect(root.querySelector("[data-first-read-failed]")).toBeNull();
+      if (action === "remove-passkey")
+        expect(root.querySelector("wt-delete-dialog")!.open).toBe(true);
+      else
+        expect(root.querySelector("wt-input[name=password]")).toHaveProperty(
+          "value",
+          "draft-value",
+        );
+    },
+  );
   it("keeps the initial auxiliary-read refusal without opening incomplete details", async () => {
     const profile = await apiStub().getProfile();
     const { el } = await mount({
@@ -1174,7 +1189,7 @@ it("refreshes displayed profile data after an external change", async () => {
   );
 });
 
-it("clears a failed refresh's message from the open form once the server answers again", async () => {
+it("clears the failed refresh panel above the details editor once the server answers again", async () => {
   const liveData = new LiveData();
   const api = Object.assign(apiStub(), { liveData });
   const { el } = await mountWidget<ProfileScreen>("dashboard-profile-screen", {
@@ -1197,6 +1212,7 @@ it("clears a failed refresh's message from the open form once the server answers
       "Back again",
     ),
   );
+  expect(el.shadowRoot!.querySelector("[data-first-read-failed]")).toBeNull();
   expect(await bottomOf(el)).toBe("");
 });
 
