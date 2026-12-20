@@ -1,5 +1,6 @@
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { userEvent } from "vitest/browser";
+import { composedContains, deepActiveElement } from "@waitron/ui/src/tabbable.js";
 import { formatMoney } from "@waitron/shared";
 import {
   blurAll,
@@ -554,6 +555,22 @@ describe("till-bill-refund-dialog: how much and why", () => {
     await el.updateComplete;
     expect(root(el).querySelector("[data-reasons-retry] [data-first-read-retry]")).toBeNull();
     expect(field(el, "reason")!.value).toBe("");
+  });
+
+  it("a keyboard Try again on the failed reasons read keeps focus in the window once they load", async () => {
+    const el = await mount({ reasons: null, reasonsFailure: { failed: "adjust.reasons_error" } });
+    const load = () => Object.assign(el, { reasons, reasonsFailure: undefined });
+    el.addEventListener("bill-refund-reasons", load);
+    el.retryReasons = async () => {
+      await Promise.resolve();
+      load();
+    };
+    root(el).querySelector<HTMLElement>("[data-reasons-retry] [data-first-read-retry]")!.focus();
+    await userEvent.keyboard("{Enter}");
+    await vi.waitFor(() => expect(field(el, "reason")).not.toBeNull());
+    await vi.waitFor(() =>
+      expect(composedContains(el, deepActiveElement()), "focus in the window").toBe(true),
+    );
   });
 
   it("says so when the venue has no Void reasons", async () => {

@@ -287,7 +287,7 @@ export function renderBillRefunding(view: {
   approvers?: StaffMember[];
   approverError: ApproverRefusal | null;
   choose: (payment: BillPaymentView) => void;
-  retryReasons: () => void;
+  retryReasons: () => Promise<void>;
   ask: (event: Event) => void;
   close: () => void;
   approve: (event: Event) => void;
@@ -327,10 +327,7 @@ export function renderBillRefunding(view: {
       .reasonsLoading=${open.reasonsLoading}
       .reasonsFailure=${open.reasonsFailure}
       @bill-refund-payment=${(event: CustomEvent<BillPaymentView>) => view.choose(event.detail)}
-      @bill-refund-reasons=${(event: Event) => {
-        event.stopPropagation();
-        view.retryReasons();
-      }}
+      .retryReasons=${view.retryReasons}
       @bill-refund-continue=${view.ask}
       @bill-refund-close=${view.close}
     ></till-bill-refund-dialog>
@@ -486,7 +483,7 @@ export class BillRefunds {
           this.app.billRefunding =
             chooseRefundPayment(this.#billRefundingNow(open.id), payment) ?? this.app.billRefunding;
         },
-        retryReasons: () => void this.#loadBillRefundReasons(open.id),
+        retryReasons: () => this.#loadBillRefundReasons(open.id),
         ask: (event) => void this.#onRefundContinue(event),
         close: () =>
           void this.app.navigation.backFromPayChild("refund", () => this.closeBillRefunding(true)),

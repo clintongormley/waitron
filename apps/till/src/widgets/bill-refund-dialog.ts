@@ -235,6 +235,7 @@ export class TillBillRefundDialog extends LitElement {
   @property({ attribute: false }) reasons: AdjustmentReason[] | null = null;
   @property({ type: Boolean }) reasonsLoading = false;
   @property({ attribute: false }) reasonsFailure?: FailedReadView;
+  @property({ attribute: false }) retryReasons?: () => Promise<void>;
 
   @state() private howMuch: "whole" | "part" = "whole";
   @state() private typedAmountValue = "";
@@ -711,7 +712,10 @@ export class TillBillRefundDialog extends LitElement {
             this.#changed("note");
           },
           onRetry: () => {
-            if (this.isConnected && this.active && !this.busy) this.#emit("bill-refund-reasons");
+            if (!this.isConnected || !this.active || this.busy) return undefined;
+            if (this.retryReasons) return this.retryReasons();
+            this.#emit("bill-refund-reasons");
+            return undefined;
           },
         });
     const amount = this.howMuch === "part" ? this.#amountEntry(errors.get("amount")) : undefined;

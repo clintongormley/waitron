@@ -565,6 +565,7 @@ export class DeviceSettings {
           .readError=${this.#deviceZonesReadError}
           .refusal=${this.#deviceZonesRefusal}
           @save-device-zones=${(event: CustomEvent<DeviceZoneSelectionInput>) => void this.#saveDeviceZones(event.detail)}
+          .retryRead=${() => this.#readDeviceZonesEditor()}
           @retry-device-zones=${() => void this.#readDeviceZonesEditor()}
           @close-device-zones=${() => this.closeZones()}
         ></till-device-zones-dialog>`

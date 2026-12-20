@@ -1,6 +1,7 @@
 import { pastEarlyPress, usePressClock } from "./widgets/early-press.test-helpers.js";
 import { appRefusal, appRefusals } from "../test/order-refusal.js";
 import { actionSheetPart, slidIn } from "@waitron/ui/src/test-helpers.js";
+import { composedContains, deepActiveElement } from "@waitron/ui/src/tabbable.js";
 import { waitForTableExit } from "../test/open-test-table.js";
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import type { DeviceZoneSelection } from "@waitron/venue-service";
@@ -1691,6 +1692,23 @@ it("retrying a failed settings read preserves edits and an action refusal", asyn
     dialog.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-button"]>("[data-zones-save]")!
       .disabled,
   ).toBe(false);
+});
+it("a keyboard Try again on a failed settings read keeps focus in the window once it loads", async () => {
+  const { el, api } = await mount(selection(["bar", "room"], "bar"));
+  const dialog = await openZones(el);
+  api.getDeviceZones.mockRejectedValueOnce(new Error("offline"));
+  dialog.dispatchEvent(new CustomEvent("retry-device-zones", { bubbles: true, composed: true }));
+  const retry = await vi.waitFor(() => {
+    const button = dialog.shadowRoot!.querySelector<HTMLElement>("[data-first-read-retry]");
+    expect(button).not.toBeNull();
+    return button!;
+  });
+  retry.focus();
+  await userEvent.keyboard("{Enter}");
+  await vi.waitFor(() => expect(dialog.readError).toBeUndefined());
+  await vi.waitFor(() =>
+    expect(composedContains(dialog, deepActiveElement()), "focus in the window").toBe(true),
+  );
 });
 it("a save refusal naming a field is shown beside that field", async () => {
   const { el } = await mount(selection(["bar", "room"], "bar"), {
