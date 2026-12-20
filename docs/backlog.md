@@ -832,7 +832,9 @@ _Formerly entries spread across the old sections, C125 among them; part of A9._ 
   Follow the [remaining Setup and Dashboard plan](superpowers/plans/2026-12-19-k-c125-4a-remaining.md).
   Check the shared restore clock window in both previews before enabling them.
   The Setup, Dashboard and till catalogues, Dashboard and till refusals, and till help are staged in Galician.
-  Local box alerts, attendance and monthly hours reminders and daily report emails have staged Catalan and Valencian wording. Full invoices sent through the venue’s mail server use both regional languages for the privacy notice when the invoice is in that language.
+  Local attendance, monthly hours and daily report emails have staged Catalan and Valencian wording.
+  Full invoices in either language use it for the privacy notice through the venue’s mail server.
+  Local box alert emails have staged Catalan and Valencian wording.
   The accountant, tax-office, corrections and wrong-VAT-rates downloads, and the printed category
   sales page and drawer close ticket, have staged Catalan and Valencian wording.
   Complete the C125 release
