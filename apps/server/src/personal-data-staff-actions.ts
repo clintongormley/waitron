@@ -1,6 +1,7 @@
 import {
   activityLog,
   incidents,
+  masterKeys,
   orderDrafts,
   outgoingMail,
   printJobs,
@@ -87,7 +88,18 @@ async function staffActions(db: Database, personId: string) {
       .all(),
   );
 
+  const keys = await readHistory(db, masterKeys, (range) =>
+    db
+      .select({ at: masterKeys.madeAt })
+      .from(masterKeys)
+      .where(and(range, eq(masterKeys.madeBy, personId)))
+      .all(),
+  );
+
   return {
+    masterKeysMade: keys
+      .sort((a, b) => a.at.getTime() - b.at.getTime())
+      .map(({ at }) => ({ at: at.toISOString() })),
     billEdits: billEdits.sort((a, b) => a.orderNumber - b.orderNumber),
     ownedDrafts: ownedDrafts.sort((a, b) => a.draftId.localeCompare(b.draftId)),
     creditedLines: creditedLines.sort(
