@@ -873,6 +873,33 @@ describe("A737 Find a bill page", () => {
     await expect.poll(() => pageOf(el)).toBeNull();
     expect(location.pathname).toBe("/app/tabs/counter/pane/basket");
   });
+  it("uses the full invoice's own bill when the opening row lacks it", async () => {
+    const getReceiptPrintStatus = vi.fn().mockResolvedValue({ status: "not_queued" });
+    const { view } = await open({
+      getTransactionReceipt: vi.fn().mockResolvedValue({
+        ...saleResult,
+        invoiceType: "F1",
+        workingOrderId: "bill-7",
+      }),
+      getReceiptPrintStatus,
+    });
+    emit(view, "find-transaction-open", { row: transactionRow({ workingOrderId: null }) });
+    await vi.waitFor(() => expect(getReceiptPrintStatus).toHaveBeenCalledWith("bill-7"));
+  });
+  it("Refund Original leaves a simplified receipt without a bill print read", async () => {
+    const receipt = { ...saleResult, invoiceType: "F2", workingOrderId: "bill-7" };
+    const getReceiptPrintStatus = vi.fn().mockResolvedValue({ status: "not_queued" });
+    const { el, view } = await open({
+      getTenderRefundAcknowledgment: vi.fn().mockResolvedValue(acknowledgment),
+      getTransactionReceipt: vi.fn().mockResolvedValue(receipt),
+      getReceiptPrintStatus,
+    });
+    emit(view, "find-transaction-open", { row: refundRow() });
+    await vi.waitFor(() => expect(refundView(el)).not.toBeNull());
+    emit(refundView(el)!, "refund-original");
+    await vi.waitFor(() => expect(ticket(el)?.result).toEqual(receipt));
+    expect(getReceiptPrintStatus).not.toHaveBeenCalled();
+  });
   it("Refund Original shows billed F1 delivery and sends Email and Print", async () => {
     const sent = { ...refusedEmail, status: "sent", failureCode: null };
     const office = equipmentItem("office", "Office", { kind: "a4" });

@@ -203,7 +203,7 @@ export class FoundBillOpening {
   }
 
   async openHistoricalReceipt(
-    row: HistoricalReceiptOpening & { useInvoiceBill?: boolean },
+    row: HistoricalReceiptOpening,
     cancellation?: CancellingItem | (() => boolean),
     fill?: GiveBackFill,
   ): Promise<void> {
@@ -263,9 +263,7 @@ export class FoundBillOpening {
         if (!current()) return;
         const billId =
           workingOrderId ??
-          (row.useInvoiceBill && deliversAsFullInvoice(result)
-            ? (result.workingOrderId ?? null)
-            : null);
+          (deliversAsFullInvoice(result) ? (result.workingOrderId ?? null) : null);
         this.host.setResult(result);
         this.host.showTicket(billId ?? undefined, {
           kind: "invoice",
@@ -314,7 +312,6 @@ export class FoundBillOpening {
     await this.openHistoricalReceipt({
       saleId: receipt.saleId,
       workingOrderId: null,
-      useInvoiceBill: true,
       refundId: null,
     });
   }
@@ -381,12 +378,7 @@ export class FoundBillOpening {
     if (this.host.drill?.kind !== "find-bill") return;
     this.host.deferredClose().foundSelectionChanged();
     const { saleId } = event.detail;
-    await this.openHistoricalReceipt({
-      saleId,
-      workingOrderId: null,
-      refundId: null,
-      useInvoiceBill: true,
-    });
+    await this.openHistoricalReceipt({ saleId, workingOrderId: null, refundId: null });
     if (
       this.host.historicalReceipt?.kind === "invoice" &&
       this.host.historicalReceipt.saleId === saleId
