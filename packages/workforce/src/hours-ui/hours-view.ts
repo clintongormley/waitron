@@ -7,7 +7,11 @@ import {
   periodStepperStyles,
   periodTitlePlaceholder,
 } from "@waitron/ui";
-import { firstReadNotice, firstReadNoticeStyles } from "@waitron/ui/src/first-read-notice.js";
+import {
+  firstReadNotice,
+  firstReadNoticeStyles,
+  holdRetryFocus,
+} from "@waitron/ui/src/first-read-notice.js";
 import { readStateCopy } from "@waitron/ui/src/i18n/read-state-strings.js";
 import {
   formatAbsoluteDate,
@@ -278,6 +282,15 @@ export class HoursView extends LitElement {
     if (!this.isConnected || ((this.reading || this.blocked) && type === "hours-day")) return;
     this.dispatchEvent(new CustomEvent(type, { detail, bubbles: true, composed: true }));
   }
+  #retryRead(event: Event): void {
+    const retryRead = this.retryRead;
+    if (!retryRead) return this.emit(event, "hours-refresh");
+    event.stopPropagation();
+    if (!this.isConnected || this.reading) return;
+    const keepFocus = holdRetryFocus(event.currentTarget as Element);
+    const settled = () => keepFocus?.();
+    void retryRead().then(settled, settled);
+  }
   #choose(event: CustomEvent<{ value: string }>): void {
     event.stopPropagation();
     const kind = event.detail.value;
@@ -452,7 +465,7 @@ export class HoursView extends LitElement {
                         data-check-hours-response
                         variant="secondary"
                         .disabled=${this.reading}
-                        @click=${(event: Event) => this.emit(event, "hours-refresh")}
+                        @click=${(event: Event) => this.#retryRead(event)}
                         >${this.#t("attendance.retry_read")}</wt-button
                       >`
                 }`

@@ -486,6 +486,29 @@ it("shows a clock action refusal in My hours without using the failed-load panel
   expect(root.querySelector("[data-first-read-failed]")).toBeNull();
 });
 
+it("a keyboard Retry read after a clock action refusal keeps focus on it through the read", async () => {
+  const f = await clockApp({ state: clockState("working", "in") });
+  f.api.startBreak.mockRejectedValueOnce({ code: "attendance.state_changed" });
+  await signIn(f.el);
+  await working(f.el);
+  await shellAction(f.el, '[data-clock-action="break-start"]');
+  await open(f.el);
+  const root = screen(f.el)!.shadowRoot!;
+  const retry = await vi.waitFor(() => {
+    const button = root.querySelector<HTMLElement>("[data-check-hours-response]");
+    expect(button).not.toBeNull();
+    return button!;
+  });
+  const held = deferred<PersonHours>();
+  f.api.getHours.mockReturnValueOnce(held.promise);
+  retry.focus();
+  await userEvent.keyboard("{Enter}");
+  await vi.waitFor(() => expect(retry.hasAttribute("disabled")).toBe(true));
+  held.resolve(hoursView());
+  await vi.waitFor(() => expect(retry.hasAttribute("disabled")).toBe(false));
+  await vi.waitFor(() => expect(root.activeElement).toBe(retry));
+});
+
 it.each(["device.forbidden_action", "attendance.not_permitted", "session.required"])(
   "a new hours %s refusal retires the private view",
   async (code) => {

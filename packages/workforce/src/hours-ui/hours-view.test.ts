@@ -746,3 +746,20 @@ it("a keyboard Try again on a failed read hands focus to the page's heading once
   await userEvent.keyboard("{Enter}");
   await vi.waitFor(() => expect(document.activeElement).toBe(heading));
 });
+
+it("a keyboard Retry read given retryRead sends no refresh and hands focus to the page's heading once it loads", async () => {
+  const { el } = await mount({ error: "Not sure that was saved.", actionFailure: true });
+  const heading = document.createElement("h1");
+  heading.textContent = "My hours";
+  host.prepend(heading);
+  const refreshed = vi.fn();
+  el.addEventListener("hours-refresh", refreshed);
+  el.retryRead = async () => {
+    await Promise.resolve();
+    Object.assign(el, { error: "", actionFailure: false });
+  };
+  el.shadowRoot!.querySelector<HTMLElement>("[data-check-hours-response]")!.focus();
+  await userEvent.keyboard("{Enter}");
+  await vi.waitFor(() => expect(document.activeElement).toBe(heading));
+  expect(refreshed).not.toHaveBeenCalled();
+});

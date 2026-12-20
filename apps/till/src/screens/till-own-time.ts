@@ -942,10 +942,6 @@ export class TillOwnTime {
         if (this.attendanceSnapshot?.inbox) void this.#hours?.select(event.detail.selection);
       }}
       .retryRead=${() => this.#retryHours()}
-      @hours-refresh=${(event: Event) => {
-        event.stopPropagation();
-        void this.#retryHours();
-      }}
       @hours-day=${(event: CustomEvent<{ date: string }>) => {
         event.stopPropagation();
         this.callbacks.requestLeave(() => this.#openAttendanceDay(event.detail));
