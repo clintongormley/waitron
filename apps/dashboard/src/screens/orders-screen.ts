@@ -249,10 +249,15 @@ export class OrdersScreen extends LitElement {
     void this.#watchStaff();
   }
 
+  #retryRead(name: "listOrdersPage" | "listOrderStaff") {
+    const failure = this.#queries.failure(name);
+    return failure && (this.linkedOrder === null || isUnreachableReadError(failure.error));
+  }
+
   readonly #retry = new PanelRetry(this, "wt-data-table, .staff-failure", () =>
     Promise.all([
-      !this.refusal && this.#queries.failing("listOrdersPage") && this.#pages.reload(),
-      this.#queries.failing("listOrderStaff") && this.#watchStaff(),
+      !this.refusal && this.#retryRead("listOrdersPage") && this.#pages.reload(),
+      this.#retryRead("listOrderStaff") && this.#watchStaff(),
     ]),
   );
 
@@ -788,7 +793,7 @@ export class OrdersScreen extends LitElement {
       <dashboard-order-detail-dialog
         .api=${this.api}
         .orderId=${detailOrderId}
-        .retryOutage=${inWindow ? () => Promise.all([orderDown && this.#pages.reload(), staffDown && this.#watchStaff()]) : undefined}
+        .retryOutage=${inWindow ? this.#retry.start : undefined}
         .opener=${this.#detailOpener}
         .mayReprint=${mayReprint}
         .mayExport=${this.canExport}

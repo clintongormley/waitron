@@ -2626,10 +2626,12 @@ it("drops the SumUp outage when the comparison is no longer available", async ()
   await page.getByRole("button", { name: t("payments.backup.title"), exact: true }).click();
   const root = el.shadowRoot!;
   await expect.poll(() => root.querySelector("[data-first-read-failed]")).toBeTruthy();
-  const audit = root.querySelector("dashboard-backup-audit")!;
-  const redraw = vi.spyOn(audit as import("../widgets/backup-audit.js").BackupAudit, "render");
+  const audit =
+    root.querySelector<import("../widgets/backup-audit.js").BackupAudit>("dashboard-backup-audit")!;
+  const redraw = vi.spyOn(audit, "render");
   el.requestUpdate();
   await el.updateComplete;
+  await audit.updateComplete;
   expect(redraw).not.toHaveBeenCalled();
   const toggle = page.getByRole("button", { name: t("payments.backup.title"), exact: true });
   await toggle.click();

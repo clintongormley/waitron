@@ -614,13 +614,15 @@ describe("dashboard Orders", () => {
     expect(api.background.listOrdersPage).toHaveBeenCalledTimes(1);
     expect(staff).toHaveBeenCalledTimes(2);
     expect(retry()?.hasAttribute("loading")).toBe(true);
-    failStaff();
-    await expect.poll(() => retry()?.hasAttribute("loading")).toBe(false);
     await userEvent.keyboard("{Escape}");
     await expect
       .poll(() => root.querySelector(".staff-failure [data-first-read-retry]"))
       .toBeTruthy();
     expect(retry()).toBeNull();
+    const pageRetry = () => root.querySelector(".staff-failure [data-first-read-retry]");
+    expect(pageRetry()?.hasAttribute("loading")).toBe(true);
+    failStaff();
+    await expect.poll(() => pageRetry()?.hasAttribute("loading")).toBe(false);
   });
 
   it.each(["connection.failed", "server.internal"])(
