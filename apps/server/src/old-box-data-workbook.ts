@@ -14,7 +14,7 @@ import {
 } from "./accountant-export.js";
 import { ACCOUNTANT_EXPORT_WORDS } from "./i18n/accountant-export.js";
 import { OLD_BOX_DATA_WORDS } from "./i18n/old-box-data.js";
-import { englishOrSpanish, type OutputLanguage } from "./i18n/output-language.js";
+import type { OutputLanguage } from "./i18n/output-language.js";
 import type { HeardHoldings } from "./old-box-holdings.js";
 import {
   readActivitySince,
@@ -250,8 +250,7 @@ async function wholeChains(db: Database, seats: readonly Seat[]): Promise<Unretu
  * invoice's accountant columns, one line per VAT rate.
  */
 export async function makeOldBoxWorkbook(input: OldBoxWorkbookInput): Promise<OldBoxWorkbook> {
-  // One language for the whole file: the old-box words have no regional blocks yet.
-  const language = englishOrSpanish(input.language);
+  const { language } = input;
   const words = OLD_BOX_DATA_WORDS[language];
   const accountant = ACCOUNTANT_EXPORT_WORDS[language];
   const offsetAt = zoneOffsets(await venueTimeZoneIn(input.db));

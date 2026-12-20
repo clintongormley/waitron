@@ -230,7 +230,7 @@ describe("POST /old-box-data on the old box", () => {
   });
 
   it.each(regionalLocales)(
-    "forwards the %s language to the workbook, which reads English",
+    "forwards the requested %s language and uses its workbook introduction",
     async (locale) => {
       await admin();
       vi.mocked(makeOldBoxWorkbook).mockClear();
@@ -242,7 +242,9 @@ describe("POST /old-box-data on the old box", () => {
       const sheet = strFromU8(
         unzipSync(new Uint8Array(await response.arrayBuffer()))["xl/worksheets/sheet1.xml"]!,
       );
-      expect(sheet).toContain(OLD_BOX_DATA_WORDS.en.uncomparedIntro.split("{time}")[0]!.trim());
+      expect(sheet).toContain(
+        OLD_BOX_DATA_WORDS[locale].uncomparedIntro.split("{time}")[1]!.trim(),
+      );
     },
   );
 
