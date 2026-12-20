@@ -1,5 +1,6 @@
 import { BAND_RANK, classifyBand } from "@waitron/shared";
 import { mergeLabel } from "@waitron/ui";
+import { FLOOR_JOIN_SEPARATOR } from "./floor-today.js";
 import type { StationQueueCourse, StationQueueGroup, StationQueueItem } from "../api/client.js";
 import type { QueueGroup, TicketState } from "../api/kitchen-api.js";
 import { type OverviewDish, dishThousandths } from "./kitchen-overview.js";
@@ -152,7 +153,10 @@ export function isCounterOrder(order: StationQueueGroup): boolean {
 
 /** The bill's short table names and, for counter service, its typed label. */
 export function queueOrderPlaces(order: StationQueueGroup): string[] {
-  const table = order.tableShortNames === undefined ? undefined : mergeLabel(order.tableShortNames);
+  const table =
+    order.tableShortNames === undefined
+      ? undefined
+      : mergeLabel(order.tableShortNames, FLOOR_JOIN_SEPARATOR);
   return [table, order.party === undefined || table === undefined ? order.label : null].filter(
     (place): place is string => !!place,
   );

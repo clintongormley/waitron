@@ -952,7 +952,7 @@ describe("A797 pass screen: a refusal names the card as its heading does", () =>
       shortNamedApi(vi.fn().mockRejectedValue(refused("device.forbidden_action", 403))),
     );
     await press(el, '[data-group-ready="g-1"]');
-    expect(text(leverError(el))).toBe(`#7 T4+T5: ${codeMessage("device.forbidden_action")}`);
+    expect(text(leverError(el))).toBe(`#7 T4 + T5: ${codeMessage("device.forbidden_action")}`);
   });
 
   it("party.out_of_date names the bill's tables by their short names", async () => {
@@ -961,7 +961,7 @@ describe("A797 pass screen: a refusal names the card as its heading does", () =>
     );
     await press(el, '[data-group-ready="g-1"]');
     expect(text(tableChanged(el))).toBe(
-      `${t("station.table_changed_named").replace("{table}", "T4+T5")} ${t("station.table_changed")}`,
+      `${t("station.table_changed_named").replace("{table}", "T4 + T5")} ${t("station.table_changed")}`,
     );
   });
 });

@@ -994,7 +994,7 @@ describe("till-floor-screen: today's names", () => {
   it("names an unnamed group from its tables' shown names, with no saved name", async () => {
     const el = await mount([counter4({}, inGroup(null)), bar(inGroup(null))], stubApi());
     const sheet = await details(el, "t4");
-    expect(sheet.heading).toBe("Bar and Window");
+    expect(sheet.heading).toBe("Bar + Window");
     expect(savedLine(sheet)).toBeNull();
   });
 

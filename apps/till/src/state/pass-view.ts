@@ -1,5 +1,6 @@
 import { BAND_RANK, classifyBand, type TimingBand } from "@waitron/shared";
 import { mergeLabel } from "@waitron/ui";
+import { FLOOR_JOIN_SEPARATOR } from "./floor-today.js";
 import type { PassBoard, PassCard, PassCardItem, TicketState } from "../api/kitchen-api.js";
 import type { ColumnKey } from "./kitchen-columns.js";
 import { dishThousandths, type OverviewDish } from "./kitchen-overview.js";
@@ -122,7 +123,9 @@ export function passOrderPlace(order: PassCard["orders"][number]): string | unde
     orderLabel({
       counter: order.counter,
       tableLabel:
-        order.tableShortNames === undefined ? order.tableLabel : mergeLabel(order.tableShortNames),
+        order.tableShortNames === undefined
+          ? order.tableLabel
+          : mergeLabel(order.tableShortNames, FLOOR_JOIN_SEPARATOR),
       label: order.billName ?? null,
     }) ?? undefined
   );

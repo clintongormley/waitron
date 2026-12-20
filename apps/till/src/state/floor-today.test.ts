@@ -757,8 +757,8 @@ describe("today's names", () => {
   });
 
   it("names a group's normal name from its tables' shown names, never its own name", () => {
-    expect(normalGroupName([named(bar), named(window4)])).toBe("Bar+Window");
-    expect(normalGroupName([c4, bar])).toBe("Bar+Counter 4");
+    expect(normalGroupName([named(bar), named(window4)])).toBe("Bar + Window");
+    expect(normalGroupName([c4, bar])).toBe("Bar + Counter 4");
   });
 });
 

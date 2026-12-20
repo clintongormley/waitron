@@ -262,7 +262,7 @@ describe("till-table-details-sheet", () => {
 
   it("heads itself with the name it is given and shows today's seats", async () => {
     const el = await mount({
-      heading: "Terrace 4+Terrace 5",
+      heading: "Terrace 4 + Terrace 5",
       table: table({
         label: "Terrace 4",
         today: {
@@ -276,7 +276,7 @@ describe("till-table-details-sheet", () => {
         },
       }),
     });
-    expect(text(el, "h2")).toBe("Terrace 4+Terrace 5");
+    expect(text(el, "h2")).toBe("Terrace 4 + Terrace 5");
     expect(text(el, "[data-table-summary]")).toContain("6 seats");
   });
 
@@ -327,10 +327,10 @@ describe("till-table-details-sheet", () => {
     expect(text(named, "h2")).toBe("Ana");
 
     const unnamed = await mount({
-      heading: "4+5",
+      heading: "4 + 5",
       table: table({ ...seated, label: "4", party: party({ name: null, displayName: "4, 5" }) }),
     });
-    expect(text(unnamed, "h2")).toBe("4+5");
+    expect(text(unnamed, "h2")).toBe("4 + 5");
   });
 
   it("leaves out the ready count while a station's ready chip shows", async () => {

@@ -423,7 +423,7 @@ describe("A797 a pass card names a bill's place", () => {
   it("names a bill's tables by their short names, joined in number order, over its label", () => {
     expect(
       passOrderPlace(order({ tableLabel: "Terrace 5 + Terrace 4", tableShortNames: ["T5", "T4"] })),
-    ).toBe("T4+T5");
+    ).toBe("T4 + T5");
   });
 
   it("names a bill with no short names by its label", () => {

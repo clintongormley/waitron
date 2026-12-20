@@ -4007,7 +4007,7 @@ describe("till-station-queue: a card's place", () => {
 
   it("names a bill at joined tables by their short names in number order", async () => {
     const el = await mount([{ ...groupA, party, label: null, tableShortNames: ["T5", "T4"] }]);
-    expect(placesOf(el)).toEqual(["T4+T5"]);
+    expect(placesOf(el)).toEqual(["T4 + T5"]);
   });
 
   it("reads Counter before a counter order's number, in each language", async () => {

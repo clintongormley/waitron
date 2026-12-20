@@ -44,14 +44,14 @@ function captured(el: TillTodayNameDialog) {
 
 describe("till-today-name-dialog", () => {
   it("shows the heading it is given, and one optional field todayName, capped at 40, showing the normal name as inherited", async () => {
-    const el = await mountDialog({ normalName: "Bar+Window" });
+    const el = await mountDialog({ normalName: "Bar + Window" });
 
     expect(el.shadowRoot!.querySelector("wt-dialog")!.heading).toBe("Rename Counter 4");
     expect(nativeInput(el).name).toBe("todayName");
     expect(nativeInput(el).maxLength).toBe(40);
     expect(field(el).required).toBe(false);
     expect(field(el).label).toBe("Name");
-    expect(field(el).inherited?.value).toBe("Bar+Window");
+    expect(field(el).inherited?.value).toBe("Bar + Window");
     expect(field(el).hint).toBe("");
     expect(save(el).textContent!.trim()).toBe("Save");
     expect(field(el).error).toBe("");
@@ -64,11 +64,11 @@ describe("till-today-name-dialog", () => {
       const previousLocale = currentLocale();
       try {
         setLocale(locale);
-        const el = await mountDialog({ normalName: "Bar+Window", value: "" });
+        const el = await mountDialog({ normalName: "Bar + Window", value: "" });
 
-        expect(field(el).inherited).toEqual({ value: "Bar+Window", suffix: t("inherit.suffix") });
+        expect(field(el).inherited).toEqual({ value: "Bar + Window", suffix: t("inherit.suffix") });
         expect(field(el).hint).toBe("");
-        expect(nativeInput(el).placeholder).toBe("Bar+Window");
+        expect(nativeInput(el).placeholder).toBe("Bar + Window");
       } finally {
         setLocale(previousLocale);
       }
@@ -85,7 +85,7 @@ describe("till-today-name-dialog", () => {
       "Window seat",
       "Vine arbour",
       "Lemon grove",
-    ].join("+");
+    ].join(" + ");
 
     function expectOnScreen(el: TillTodayNameDialog, width: number): void {
       const dialog = el
@@ -97,12 +97,12 @@ describe("till-today-name-dialog", () => {
       expect(dialog.getBoundingClientRect().right).toBeLessThanOrEqual(width);
     }
 
-    it("shortens a long group name to whole table names and +… that fit at 390 px, with the cursor in the field", async () => {
+    it("shortens a long group name to whole table names and + … that fit at 390 px, with the cursor in the field", async () => {
       await page.viewport(390, 900);
       try {
         const el = await mountDialog({ normalName: longGroup, value: "" });
 
-        await vi.waitFor(() => expect(nativeInput(el).placeholder).toMatch(/[^+]\+…$/));
+        await vi.waitFor(() => expect(nativeInput(el).placeholder).toMatch(/[^+] \+ …$/));
         const { placeholder, width, textBox } = drawn(el);
         expect(field(el).inherited?.value).toBe(placeholder);
         expect(width(longGroup)).toBeGreaterThan(textBox);
@@ -118,14 +118,14 @@ describe("till-today-name-dialog", () => {
     it("shortens a new, longer normal name read while the window is open", async () => {
       await page.viewport(390, 900);
       try {
-        const el = await mountDialog({ normalName: "Bar+Window", value: "" });
+        const el = await mountDialog({ normalName: "Bar + Window", value: "" });
         await measured();
-        expect(nativeInput(el).placeholder).toBe("Bar+Window");
+        expect(nativeInput(el).placeholder).toBe("Bar + Window");
 
         el.normalName = longGroup;
         await el.updateComplete;
 
-        expect(nativeInput(el).placeholder).toMatch(/^Olive tree\+.*[^+]\+…$/);
+        expect(nativeInput(el).placeholder).toMatch(/^Olive tree \+ .*[^+] \+ …$/);
         const { placeholder, width, textBox } = drawn(el);
         expect(width(placeholder)).toBeLessThanOrEqual(textBox);
       } finally {
@@ -284,7 +284,7 @@ describe("till-today-name-dialog", () => {
     async (width) => {
       await page.viewport(width, 900);
       try {
-        const el = await mountDialog({ normalName: "3+5+7" });
+        const el = await mountDialog({ normalName: "3 + 5 + 7" });
         const native = el
           .shadowRoot!.querySelector("wt-dialog")!
           .shadowRoot!.querySelector("dialog")!;

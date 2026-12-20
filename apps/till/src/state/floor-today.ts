@@ -169,7 +169,7 @@ export function savedNameUnder(table: TableState, heading: string): string | nul
 /** What the map draws a group with no name of its own as: its tables' shown names in number
  * order, joined by the map's plus. */
 export function normalGroupName(members: readonly TableState[]): string {
-  return mergeLabel(members.map(shownName));
+  return mergeLabel(members.map(shownName), FLOOR_JOIN_SEPARATOR);
 }
 
 /** Its tables' shown names in number order, as one list: "1 and 3". */
