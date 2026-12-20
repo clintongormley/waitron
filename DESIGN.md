@@ -2100,12 +2100,20 @@ these approvals are in [design-decisions.md](docs/developers/design-decisions.md
     enviar.») on the red line. Send n is the main button, at the right, 1.3 times as wide as Pay,
     both 52 px tall and 8 px apart, sized as on a new order; at 390 px Pay's amount goes under the
     word (spec §4.2; A1984 §2; the watcher, 19 Dec 2026 20:30; A1988-2 5b, #6457). A refused save stays on the order, dishes
-    intact. ⋮ is the bill menu's sheet with the rows Full invoice, Name this order, Kitchen
-    note, Discount the bill, Move to a table, then Discard in red, last (A1972's payment left for
-    later joins it, under the word A1972 settles); the discount words are the table's, never "Comp".
-    Transfers («Traspasos») is in ⋮ only when the bill can be transferred, and opens the Transfers
-    window; incoming transfers stay on the list (owner, 14 Dec 2026, "Transfer in the order's ⋮
-    (Recommended)"). A refusal is the table order screen's own red line above the foot's
+    intact. ⋮ is the table's bill sheet. Its heading is the order's number, collection name and
+    amount ("No. 43 · Lucía · €26.60"); a long name wraps, and the number and amount are never
+    cut. Its rows are Full invoice; Name this order, only on an unsent order that already has a
+    collection name, to correct it (A2043); Kitchen note; Discount the bill, in the table's words,
+    never "Comp"; Defer payment («Aplazar el pago»), only for staff allowed to defer; then
+    Transfers («Traspasos»), only when the bill can be transferred, opening the Transfers window;
+    incoming transfers stay on the list (owner, 14 Dec 2026, "Transfer in the order's ⋮
+    (Recommended)"). Move to table and Discard stay on the Counter's own row. Defer payment is in
+    this sheet, not on the Counter's Pay; a table's Pay keeps it. Cancel in Defer payment leaves
+    the order open, nothing sent. While a payment on the order has no answer, Defer payment is
+    greyed with "A payment on this bill could not be confirmed and may have gone through." («Un
+    pago de esta cuenta no se ha podido confirmar y puede que se haya cobrado.») under it, the
+    unnumbered form a Counter order keeps (A1988 §4.4, owner's go in the A1988-2 spec; the sheet,
+    the watcher, 20 Dec 2026 00:39; the greyed row, the watcher, 20 Dec 2026 02:30; #6493). A refusal is the table order screen's own red line above the foot's
     buttons, drawn by the same piece (`orderRefusals`, `apps/till/src/widgets/refusal-box.ts`); only
     the Counter's list keeps the floating box (owner, 13 Dec 2026, A2037).
   - **The one check** (`c3` frames 6–7, `c6` frames 12–13): the order screen entry's Send check,
