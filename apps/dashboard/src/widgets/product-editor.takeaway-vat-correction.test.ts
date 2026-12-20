@@ -30,7 +30,7 @@ const wine = {
   takeawayVatRateWas: "10.00",
   takeawayVatChanges: [],
   variants: [],
-  primaryCategoryId: null,
+  categoryId: null,
   color: null,
   modifiers: [],
   allergens: null,

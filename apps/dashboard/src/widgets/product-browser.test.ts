@@ -44,16 +44,10 @@ export const CATEGORIES = [
   folder("b", "Beer", "d"),
   folder("f", "Food", null),
 ];
-const product = (
-  id: string,
-  name: string,
-  primaryCategoryId: string | null,
-  active = true,
-): Product => ({
+const product = (id: string, name: string, categoryId: string | null, active = true): Product => ({
   id,
   name,
-  primaryCategoryId,
-  categoryId: primaryCategoryId,
+  categoryId,
   active,
   modifiers: [],
   customerName: null,
@@ -1646,7 +1640,7 @@ it("searches a folder's own name and a product's variant names, never a product'
               allergens: null,
               unitPrice: "2.00",
               takeawayVatRate: "10.00",
-              primaryCategoryId: "d",
+              categoryId: "d",
               courseId: null,
             },
             courseId: null,
@@ -2274,7 +2268,7 @@ it("keeps a variant match on its parent until the manager expands it", async () 
               allergens: null,
               unitPrice: "2.00",
               takeawayVatRate: "10.00",
-              primaryCategoryId: "d",
+              categoryId: "d",
               courseId: null,
             },
             courseId: null,
@@ -2977,7 +2971,7 @@ it("selects folders and products but never variants", async () => {
               allergens: {},
               unitPrice: "2.00",
               takeawayVatRate: "10.00",
-              primaryCategoryId: "d",
+              categoryId: "d",
               courseId: null,
             },
             courseId: null,
@@ -5480,7 +5474,7 @@ it("A462 Products root reopening leaves product variants closed", async () => {
               allergens: null,
               unitPrice: "2.00",
               takeawayVatRate: "10.00",
-              primaryCategoryId: "d",
+              categoryId: "d",
               courseId: null,
             },
             courseId: null,
@@ -5888,7 +5882,7 @@ it("names active descendant and variant extras only when deleting folder content
         allergens: null,
         unitPrice: "2.00",
         takeawayVatRate: "10.00",
-        primaryCategoryId: "b",
+        categoryId: "b",
         courseId: null,
       },
       courseId: null,
@@ -5908,7 +5902,7 @@ it("names active descendant and variant extras only when deleting folder content
         allergens: null,
         unitPrice: "2.00",
         takeawayVatRate: "10.00",
-        primaryCategoryId: "b",
+        categoryId: "b",
         courseId: null,
       },
       courseId: null,
@@ -6623,7 +6617,7 @@ const takeawayVariant = (id: string, name: string, ownTakeawayVatRate: boolean) 
     allergens: null,
     unitPrice: "2.00",
     takeawayVatRate: "10.00",
-    primaryCategoryId: "d",
+    categoryId: "d",
     courseId: null,
   },
   courseId: null,
@@ -6991,9 +6985,7 @@ it("sends nothing when a list update changes the selected products while the cha
   const vat = await chooseTakeawayVat(el);
   expect(takeawayVatText(vat, "takeaway-vat-subject")).toBe("1 product");
   el.products = [
-    ...PRODUCTS.map((item) =>
-      item.id === "burger" ? { ...item, primaryCategoryId: "d", categoryId: "d" } : item,
-    ),
+    ...PRODUCTS.map((item) => (item.id === "burger" ? { ...item, categoryId: "d" } : item)),
     {
       ...product("salad", "Salad", "f"),
       variants: [takeawayVariant("salad-bowl", "Salad bowl", true)],

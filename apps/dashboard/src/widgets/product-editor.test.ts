@@ -172,7 +172,7 @@ const product: ProductEditorDraft = {
   ordering: "public",
   takeawayVatRate: "10.00",
   variants: [],
-  primaryCategoryId: null,
+  categoryId: null,
   color: null,
   modifiers: [],
   allergens: null,
@@ -2731,7 +2731,7 @@ async function pickIn(el: ProductEditor, name: string, detail: object) {
 it("chooses the main category in the editor itself, and saves no categoryIds or labelIds", async () => {
   const { el } = await mountWidget<ProductEditor>("dashboard-product-editor", {
     open: true,
-    value: { ...product, primaryCategoryId: "drinks" },
+    value: { ...product, categoryId: "drinks" },
     locales: ["en"],
     units: [unit],
     categories,
@@ -2744,7 +2744,7 @@ it("chooses the main category in the editor itself, and saves no categoryIds or 
   el.addEventListener("wt-submit", submit);
   save(el);
   const value = submit.mock.calls[0]![0].detail.value;
-  expect(value.primaryCategoryId).toBe("plates");
+  expect(value.categoryId).toBe("plates");
   expect("categoryIds" in value).toBe(false);
   expect("labelIds" in value).toBe(false);
 });
@@ -2752,7 +2752,7 @@ it("chooses the main category in the editor itself, and saves no categoryIds or 
 it("offers No category as the main category, and saves it as none", async () => {
   const { el } = await mountWidget<ProductEditor>("dashboard-product-editor", {
     open: true,
-    value: { ...product, primaryCategoryId: "drinks" },
+    value: { ...product, categoryId: "drinks" },
     locales: ["en"],
     units: [unit],
     categories,
@@ -2771,7 +2771,7 @@ it("offers No category as the main category, and saves it as none", async () => 
   const submit = vi.fn();
   el.addEventListener("wt-submit", submit);
   save(el);
-  expect(submit.mock.calls[0]![0].detail.value.primaryCategoryId).toBeNull();
+  expect(submit.mock.calls[0]![0].detail.value.categoryId).toBeNull();
 });
 
 // --- The colour ---
@@ -2788,7 +2788,7 @@ async function mountColoured(value: Partial<ProductEditorDraft> = {}) {
   return (
     await mountWidget<ProductEditor>("dashboard-product-editor", {
       open: true,
-      value: { ...product, primaryCategoryId: "wine", ...value },
+      value: { ...product, categoryId: "wine", ...value },
       locales: ["en"],
       units: [unit],
       categories: colouredCategories,
@@ -2902,7 +2902,7 @@ it("describes Inherit by the draft category's colour, and follows a category cho
 it("describes the inherited choice by the venue default when the product has no category", async () => {
   const { el } = await mountWidget<ProductEditor>("dashboard-product-editor", {
     open: true,
-    value: { ...product, primaryCategoryId: null },
+    value: { ...product, categoryId: null },
     locales: ["en"],
     units: [unit],
     categories: colouredCategories,
@@ -2928,10 +2928,10 @@ it.each([
     const before = currentLocale();
     setLocale(locale);
     try {
-      for (const primaryCategoryId of [null, "plates"]) {
+      for (const categoryId of [null, "plates"]) {
         const { el } = await mountWidget<ProductEditor>("dashboard-product-editor", {
           open: true,
-          value: { ...product, primaryCategoryId },
+          value: { ...product, categoryId },
           locales: ["en"],
           units: [unit],
           categories: colouredCategories,
@@ -3058,7 +3058,7 @@ async function mountCategorised(value: Partial<ProductEditorDraft> = {}) {
   return (
     await mountWidget<ProductEditor>("dashboard-product-editor", {
       open: true,
-      value: { ...product, primaryCategoryId: "cocktails", ...value },
+      value: { ...product, categoryId: "cocktails", ...value },
       locales: ["en"],
       units: [unit],
       categories: tree,
@@ -3125,7 +3125,7 @@ it("orders numbered sibling categories by value, as the category list does", asy
 });
 
 it("changes the category from its field: the path shown follows, and Save sends the chosen one", async () => {
-  const el = await mountCategorised({ primaryCategoryId: "c-plates" });
+  const el = await mountCategorised({ categoryId: "c-plates" });
   const link = await categoryField(el);
   expect(chosenCategoryPath(link)).toBe("Plates");
   await userEvent.click(link.shadowRoot!.querySelector<HTMLElement>(".trigger")!);
@@ -3139,11 +3139,11 @@ it("changes the category from its field: the path shown follows, and Save sends 
   const submit = vi.fn();
   el.addEventListener("wt-submit", submit);
   save(el);
-  expect(submit.mock.calls[0]![0].detail.value.primaryCategoryId).toBe("cocktails");
+  expect(submit.mock.calls[0]![0].detail.value.categoryId).toBe("cocktails");
 });
 
 it("reads No category for a product with no category, and the path for a new one made in a category", async () => {
-  const uncategorised = await mountCategorised({ primaryCategoryId: null });
+  const uncategorised = await mountCategorised({ categoryId: null });
   expect(chosenCategoryPath(await categoryField(uncategorised))).toBe(t("categories.none"));
   cleanupWidgets();
   const { el } = await mountWidget<ProductEditor>("dashboard-product-editor", {
@@ -3164,7 +3164,7 @@ it.each([
   async ({ locale, label }) => {
     setLocale(locale);
     try {
-      const link = await categoryField(await mountCategorised({ primaryCategoryId: null }));
+      const link = await categoryField(await mountCategorised({ categoryId: null }));
       expect(chosenCategoryPath(link)).toBe(label);
       expect(link.options[1]).toEqual({ value: "", label });
     } finally {
@@ -3174,7 +3174,7 @@ it.each([
 );
 
 it("names a category missing from the list as unavailable, never as No category", async () => {
-  const el = await mountCategorised({ primaryCategoryId: "gone" });
+  const el = await mountCategorised({ categoryId: "gone" });
   expect(chosenCategoryPath(await categoryField(el))).toBe(t("editor.missing_choice"));
 });
 
@@ -3202,8 +3202,8 @@ it("shows the product path on a variant page and saves no category of its own", 
     // A category left stored on the variant from before it could not have one.
     value: {
       ...glass,
-      primaryCategoryId: "c-plates",
-      inherited: { ...parentValues, primaryCategoryId: "cocktails" },
+      categoryId: "c-plates",
+      inherited: { ...parentValues, categoryId: "cocktails" },
     },
     locales: ["en"],
     units: [unit, litre],
@@ -3219,18 +3219,18 @@ it("shows the product path on a variant page and saves no category of its own", 
   const submit = vi.fn();
   el.addEventListener("wt-submit", submit);
   save(el);
-  expect(submit.mock.calls[0]![0].detail.value.primaryCategoryId).toBeNull();
+  expect(submit.mock.calls[0]![0].detail.value.categoryId).toBeNull();
 });
 
 it("reads No category, or unavailable, on a variant whose product has no category or a missing one", async () => {
   const label = t("editor.classification");
-  for (const [primaryCategoryId, shown] of [
+  for (const [categoryId, shown] of [
     [null, t("categories.none")],
     ["gone", t("editor.missing_choice")],
   ] as const) {
     const el = await mountVariant({
       ...glass,
-      inherited: { ...parentValues, primaryCategoryId },
+      inherited: { ...parentValues, categoryId },
     });
     expect(variantPath(el)).toBe(`${label}: ${shown}`);
     cleanupWidgets();
@@ -3470,7 +3470,7 @@ it("saves course with a new product, without a separate routing event", async ()
     ordering: "public",
     takeawayVatRate: "21.00",
     variants: [],
-    primaryCategoryId: null,
+    categoryId: null,
     color: null,
     modifiers: [],
     allergens: null,
@@ -3955,7 +3955,8 @@ it("maps a rejected product body's field onto the editor field that holds it", (
   expect(productEditorField("unitId", "es")).toBe("unit");
   expect(productEditorField("unitPrice", "es")).toBe("unit-price");
   expect(productEditorField("vatClass", "es")).toBeNull();
-  expect(productEditorField("primaryCategoryId", "es")).toBe("primary");
+  expect(productEditorField("categoryId", "es")).toBe("primary");
+  expect(productEditorField("primaryCategoryId", "es")).toBeNull();
   expect(productEditorField("variants.2.unitPrice", "es")).toBe("variant-2-price");
   expect(productEditorField("variants.0.name", "es")).toBe("variant-0-name");
   // A refused attachment names a POSITION in the product's list; the Modifiers section holds one
@@ -4497,7 +4498,7 @@ const parentValues: InheritedValues = {
   unitPrice: "9.00",
   takeawayVatRate: "10.00",
   unitId: litre.id,
-  primaryCategoryId: "drinks",
+  categoryId: "drinks",
   courseId: "mains",
   allergens: { milk: {} },
   dietaryDeclarations: ["vegetarian"],
@@ -4515,7 +4516,7 @@ const glass: ProductEditorDraft = {
   unitId: null,
   unitPrice: null,
   takeawayVatRate: null,
-  primaryCategoryId: null,
+  categoryId: null,
   allergens: null,
   dietaryDeclarations: null,
   courseId: null,
@@ -4840,7 +4841,7 @@ it("hints what a variant will actually use where its parent names nothing there"
     ...glass,
     inherited: {
       ...parentValues,
-      primaryCategoryId: null,
+      categoryId: null,
       courseId: null,
       allergens: {},
       dietaryDeclarations: [],
@@ -4955,7 +4956,7 @@ it.each([
         inherited: {
           ...parentValues,
           unitId: null,
-          primaryCategoryId: null,
+          categoryId: null,
           courseId: null,
           allergens: {},
           dietaryDeclarations: [],
@@ -5025,7 +5026,7 @@ it("saves every field a variant left blank as null, so it keeps reading the pare
     image: null,
     allergens: null,
     dietaryDeclarations: null,
-    primaryCategoryId: null,
+    categoryId: null,
     variants: [],
     modifiers: [],
     parentId: "coffee",
@@ -5301,9 +5302,7 @@ it("submits the current folder for a new product", async () => {
   await input(el, "unit-price", "3.00");
   save(el);
   expect(submitted).toHaveBeenCalledOnce();
-  expect((submitted.mock.calls[0]![0] as CustomEvent).detail.value.primaryCategoryId).toBe(
-    "drinks",
-  );
+  expect((submitted.mock.calls[0]![0] as CustomEvent).detail.value.categoryId).toBe("drinks");
 });
 
 // --- The shared field components ---

@@ -15,7 +15,6 @@ const products: Product[] = [
     id: "p1",
     modifiers: [],
     categoryId: "cat-1",
-    primaryCategoryId: "cat-1",
     name: "Ham croquettes",
     customerName: { es: "Croquetas caseras de jamón ibérico" },
     unitId: "u1",
@@ -48,7 +47,6 @@ const products: Product[] = [
     id: "p2",
     modifiers: [],
     categoryId: null,
-    primaryCategoryId: null,
     name: "Bottled mineral water",
     customerName: { es: "Agua mineral con gas" },
     unitId: "u1",
@@ -81,7 +79,6 @@ const products: Product[] = [
     id: "p3",
     modifiers: [],
     categoryId: "cat-2",
-    primaryCategoryId: "cat-2",
     name: "Traditional cheesecake",
     customerName: { es: "Tarta de queso de la abuela" },
     unitId: "u-kg",
@@ -117,7 +114,6 @@ const products: Product[] = [
     id: "p4",
     modifiers: [],
     categoryId: "cat-1",
-    primaryCategoryId: "cat-1",
     name: "Wine by the glass",
     customerName: { es: "Vino de la casa por copa" },
     unitId: "u1",
@@ -159,7 +155,7 @@ const products: Product[] = [
           allergens: {},
           unitPrice: "4.50",
           takeawayVatRate: "21.00",
-          primaryCategoryId: "cat-1",
+          categoryId: "cat-1",
           courseId: null,
         },
         courseId: null,
@@ -179,7 +175,7 @@ const products: Product[] = [
           allergens: {},
           unitPrice: "3.00",
           takeawayVatRate: "10.00",
-          primaryCategoryId: "cat-1",
+          categoryId: "cat-1",
           courseId: null,
         },
         courseId: null,
@@ -272,7 +268,7 @@ describe.each(["light", "dark"] as const)("product-list a11y (%s theme)", (theme
     const { el, host } = await mountWidget<ProductList>(
       "dashboard-product-list",
       {
-        products: [{ ...products[0]!, name: "Iced coffee", primaryCategoryId: "coffee" }],
+        products: [{ ...products[0]!, name: "Iced coffee", categoryId: "coffee" }],
         categories: [
           { id: "drinks", name: "Drinks", parentId: null, color: null },
           { id: "coffee", name: "Coffee", parentId: "drinks", color: null },
@@ -531,7 +527,7 @@ describe.each(["light", "dark"] as const)("product-list a11y (%s theme)", (theme
       "dashboard-product-list",
       {
         products: products.map((product) =>
-          product.id === "p3" ? { ...product, primaryCategoryId: "cat-2" } : product,
+          product.id === "p3" ? { ...product, categoryId: "cat-2" } : product,
         ),
         categories: [
           { id: "cat-1", name: "Food", parentId: null, color: "red" },
@@ -620,9 +616,7 @@ describe.each(["light", "dark"] as const)("product media link a11y (%s)", (theme
         const { el, host } = await mountWidget<ProductList>(
           "dashboard-product-list",
           {
-            products: [
-              { ...products[0]!, primaryCategoryId: null, image, color: "red", variants: [] },
-            ],
+            products: [{ ...products[0]!, categoryId: null, image, color: "red", variants: [] }],
           },
           theme,
         );

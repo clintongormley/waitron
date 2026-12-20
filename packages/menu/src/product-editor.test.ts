@@ -88,7 +88,7 @@ beforeEach(async () => {
         active: true,
       },
     ],
-    primaryCategoryId: null,
+    categoryId: null,
     modifiers: [],
     allergens: null,
     dietaryDeclarations: ["vegan"],
@@ -1051,13 +1051,13 @@ it("round-trips real category, extras and options associations in the order they
       null,
       {
         ...input,
-        primaryCategoryId: associations.category.id,
+        categoryId: associations.category.id,
         modifiers: sent,
       },
       "en",
     ),
   );
-  expect(saved.primaryCategoryId).toBe(associations.category.id);
+  expect(saved.categoryId).toBe(associations.category.id);
   expect(saved.modifiers).toEqual(sent);
   // And the same order comes back from a fresh read, not just from the save's own return value.
   const reread = await withTransaction(fx.db, (tx) => readProductEditor(tx, saved.id));
@@ -1069,7 +1069,7 @@ it("round-trips real category, extras and options associations in the order they
       saved.id,
       {
         ...input,
-        primaryCategoryId: associations.category.id,
+        categoryId: associations.category.id,
         modifiers: [sent[1]!],
       },
       "en",
@@ -1078,9 +1078,9 @@ it("round-trips real category, extras and options associations in the order they
   expect(reordered.modifiers).toEqual([sent[1]]);
 });
 
-it("refuses a primaryCategoryId naming nothing, and rolls the whole product back", async () => {
+it("refuses a categoryId naming nothing, and rolls the whole product back", async () => {
   const missing = crypto.randomUUID();
-  const body = { ...input, primaryCategoryId: missing };
+  const body = { ...input, categoryId: missing };
   await expect(
     withTransaction(fx.db, (tx) => saveProductEditor(tx, null, body, "en")),
   ).rejects.toMatchObject({ code: "category.not_found", params: { categoryId: missing } });
@@ -1093,7 +1093,7 @@ it.each([
   ["modifiers", null],
   ["variants", null],
   ["name", null],
-  ["primaryCategoryId", "not-an-id"],
+  ["categoryId", "not-an-id"],
   ["image", 42],
 ] as const)("rejects malformed %s before writing", async (field, value) => {
   await expect(
@@ -1204,7 +1204,7 @@ describe("a variant's own page", () => {
           image: libraryImageName("coffee.webp"),
           active: true,
           unitId: kg.id,
-          primaryCategoryId: parentCategory.id,
+          categoryId: parentCategory.id,
           allergens: { milk: {} },
           variants: [
             {
@@ -1274,7 +1274,7 @@ describe("a variant's own page", () => {
       takeawayVatRate: null,
       takeawayVatRateWas: null,
       takeawayVatChanges: [],
-      primaryCategoryId: null,
+      categoryId: null,
       color: null,
       allergens: null,
       dietaryDeclarations: null,
@@ -1288,7 +1288,7 @@ describe("a variant's own page", () => {
         unitPrice: "9.00",
         takeawayVatRate: "21.00",
         unitId: kgUnitId,
-        primaryCategoryId: categories.parent,
+        categoryId: categories.parent,
         courseId: routing.courseId,
         allergens: { milk: {} },
         dietaryDeclarations: ["vegan"],
@@ -1376,8 +1376,8 @@ describe("a variant's own page", () => {
 
     it("reads no category of its own, and its parent's beside it", async () => {
       expect(await read(variantId)).toMatchObject({
-        primaryCategoryId: null,
-        inherited: { primaryCategoryId: categories.parent },
+        categoryId: null,
+        inherited: { categoryId: categories.parent },
       });
     });
 
@@ -1385,8 +1385,8 @@ describe("a variant's own page", () => {
       const before = await storedRow(variantId);
       expect(before).toMatchObject({ categoryId: categories.own });
       await expect(
-        save(variantId, { ...(await read(variantId)), primaryCategoryId: categories.parent }),
-      ).rejects.toMatchObject({ code: "product.invalid", params: { field: "primaryCategoryId" } });
+        save(variantId, { ...(await read(variantId)), categoryId: categories.parent }),
+      ).rejects.toMatchObject({ code: "product.invalid", params: { field: "categoryId" } });
       expect(await storedRow(variantId)).toEqual(before);
     });
 

@@ -307,7 +307,6 @@ function toProduct(
     ...product,
     unitPrice: centsToDecimal(row.unitPrice),
     diet: overlayDietProfile(UNDECLARED_DIET, row.dietOverride as DietOverride | null),
-    primaryCategoryId: row.categoryId,
     modifiers: [],
     unit,
     unitId: unit.id,
@@ -1072,7 +1071,7 @@ async function listedVariantRows(tx: Transaction, productIds: readonly string[])
       available: products.available,
       active: products.active,
       unitPrice: effective.unitPrice,
-      primaryCategoryId: effective.categoryId,
+      categoryId: effective.categoryId,
       courseId: products.courseId,
       effectiveCourseId: effective.courseId,
     })
@@ -1096,7 +1095,7 @@ function groupListedVariants(
     ownAllergens,
     allergens,
     unitPrice,
-    primaryCategoryId,
+    categoryId,
     effectiveCourseId,
     ...row
   } of rows) {
@@ -1110,7 +1109,7 @@ function groupListedVariants(
         allergens,
         unitPrice: centsToDecimal(unitPrice),
         takeawayVatRate: rates.get(row.id)!,
-        primaryCategoryId,
+        categoryId,
         courseId: effectiveCourseId,
       },
     });

@@ -93,11 +93,11 @@ over §10, which wins over §1–§9; "category" in §1–§7 means SECTION) and
 and [plan](https://github.com/clintongormley/waitron/blob/eca67e9dcd4b89ccc3aecb0bdb946eda5f8a4aba/docs/superpowers/plans/2026-09-25-sales-classification.md)). Several entries are overtaken by
 the 2026-09-30 folders design; what remains:
 
-- **Classification.** `Product.categoryId` and `primaryCategoryId` always hold the same value. A
-  line's classification is recorded when it is added (M7v), so `sale_classification.invalid`
-  refuses adding a line; whether the till's message for that refusal on the add paths is right is
-  not checked. `packages/provisioning/src/fiscal-readiness-runner.ts` records its one test sale
-  without the issuance pass, so that line carries no product id, classification or gross.
+- **Classification.** A line's classification is recorded when it is added (M7v), so
+  `sale_classification.invalid` refuses adding a line; whether the till's message for that refusal
+  on the add paths is right is not checked. `packages/provisioning/src/fiscal-readiness-runner.ts`
+  records its one test sale without the issuance pass, so that line carries no product id,
+  classification or gross.
 - **The category sales report (#738).** `wt-button` disables only its inner `<button>`, so a
   scripted click on the host still reaches a click handler; the Sales screen's print handler checks
   for itself, other screens relying on `?disabled` alone have not been checked. The owner's

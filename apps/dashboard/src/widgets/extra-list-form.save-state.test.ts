@@ -40,7 +40,6 @@ function product(id: string, name: string, unitPrice: string, unit = EACH): Prod
     id,
     modifiers: [],
     categoryId: "category-1",
-    primaryCategoryId: "category-1",
     name,
     customerName: { es: `${name} para el cliente` },
     unitId: unit.id,

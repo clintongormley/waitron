@@ -43,7 +43,7 @@ export function productCategoryColumn(
   const paths = new Map(
     categories.map((category) => [category.id, categoryAncestors(category, categories).reverse()]),
   );
-  const path = ({ product }: ProductCategory) => paths.get(product.primaryCategoryId ?? "");
+  const path = ({ product }: ProductCategory) => paths.get(product.categoryId ?? "");
   const name = (row: ProductCategory) =>
     path(row)
       ?.map((category) => category.name)

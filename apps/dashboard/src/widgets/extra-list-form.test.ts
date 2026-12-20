@@ -36,7 +36,6 @@ function product(overrides: Partial<Product> = {}): Product {
     id: BACON,
     modifiers: [],
     categoryId: "category-1",
-    primaryCategoryId: "category-1",
     name: "Bacon",
     customerName: { es: "Bacon ahumado" },
     unitId: "00000000-0000-0000-0000-000000000001",
@@ -2463,7 +2462,7 @@ function variant(name: string, flags: { active: boolean; available: boolean }) {
       allergens: null,
       unitPrice: "4.00",
       takeawayVatRate: "21.00",
-      primaryCategoryId: null,
+      categoryId: null,
       courseId: null,
     },
   };

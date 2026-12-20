@@ -487,7 +487,7 @@ describe("a variant's id is not a product's id to the product-by-id functions bu
 
     await expect(
       app((tx) => setMainReportingCategory(tx, f.parentId, f.categoryId)),
-    ).resolves.toEqual({ primaryCategoryId: f.categoryId });
+    ).resolves.toEqual({ categoryId: f.categoryId });
     // The variant still stores none of its own.
     expect((await storedVariants(f.parentId))[0]).toMatchObject({ category_id: null });
   });

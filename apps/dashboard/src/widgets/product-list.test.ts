@@ -85,10 +85,10 @@ const food = { id: "f", name: "Food", parentId: null, color: null };
 
 function treeProducts(): Product[] {
   return [
-    product({ id: "cola", name: "Cola", primaryCategoryId: "d" }),
-    product({ id: "ale", name: "Ale", primaryCategoryId: "d", active: false }),
-    product({ id: "lager", name: "Lager", primaryCategoryId: "b" }),
-    product({ id: "bread", name: "Bread", primaryCategoryId: null }),
+    product({ id: "cola", name: "Cola", categoryId: "d" }),
+    product({ id: "ale", name: "Ale", categoryId: "d", active: false }),
+    product({ id: "lager", name: "Lager", categoryId: "b" }),
+    product({ id: "bread", name: "Bread", categoryId: null }),
   ];
 }
 
@@ -199,7 +199,6 @@ function product(
     id: "prod-1",
     modifiers: [],
     categoryId: "category-1",
-    primaryCategoryId: "category-1",
     name: "Ham croquettes",
     customerName: { es: "Croquetas caseras de jamón ibérico" },
     unitId: "unit-each",
@@ -238,7 +237,7 @@ function product(
         allergens: base.allergens,
         unitPrice: variant.unitPrice ?? base.unitPrice,
         takeawayVatRate: base.takeawayVatRate,
-        primaryCategoryId: base.primaryCategoryId,
+        categoryId: base.categoryId,
         courseId: variant.courseId ?? base.courseId,
       },
     })),
@@ -256,7 +255,7 @@ describe("product-list", () => {
         product({
           id: "cerveza",
           name: "Beer",
-          primaryCategoryId: "mix",
+          categoryId: "mix",
           unitPrice: "2.50",
           ordering: "not_sold_separately",
           modifiers: [{ kind: "extras", id: "ex-1" }],
@@ -265,7 +264,7 @@ describe("product-list", () => {
             { ...bunVariant, id: "jarra", name: "Jug", unitPrice: null },
           ],
         }),
-        product({ id: "agua", name: "Artesian water", primaryCategoryId: null }),
+        product({ id: "agua", name: "Artesian water", categoryId: null }),
       ],
       extraLists: [{ id: "ex-1", name: "Tapas" }],
     });
@@ -321,9 +320,7 @@ describe("product-list", () => {
     showColumns("modifiers");
     const { el, table, root } = await mountTree({
       categories: [{ id: "comida", name: "Food", parentId: null, color: null }],
-      products: [
-        product({ primaryCategoryId: "comida", modifiers: [{ kind: "extras", id: "ex-1" }] }),
-      ],
+      products: [product({ categoryId: "comida", modifiers: [{ kind: "extras", id: "ex-1" }] })],
       extraLists: [{ id: "ex-1", name: "Sauces" }],
     });
     await openRow(el, "folder:comida");
@@ -345,18 +342,18 @@ describe("product-list", () => {
         { id: "desserts", name: "Desserts", parentId: null, color: null },
       ],
       products: [
-        product({ id: "iced", name: "Iced coffee", primaryCategoryId: "coffee" }),
-        product({ id: "cake", name: "Coffee cake", primaryCategoryId: "desserts" }),
+        product({ id: "iced", name: "Iced coffee", categoryId: "coffee" }),
+        product({ id: "cake", name: "Coffee cake", categoryId: "desserts" }),
         product({
           id: "espresso",
           name: "Espresso",
-          primaryCategoryId: "coffee",
+          categoryId: "coffee",
           customerName: { es: "Customer exclusive" },
           kitchenName: "Kitchen exclusive",
           variants: [{ ...bunVariant, name: "Double shot" }],
         }),
-        product({ id: "ice", name: "Add ice", primaryCategoryId: "coffee" }),
-        product({ id: "ginger", name: "Ginger tea", primaryCategoryId: "coffee" }),
+        product({ id: "ice", name: "Add ice", categoryId: "coffee" }),
+        product({ id: "ginger", name: "Ginger tea", categoryId: "coffee" }),
       ],
     });
     const search = async (text: string) => {
@@ -390,8 +387,8 @@ describe("product-list", () => {
     const { el, table, root } = await mountTree({
       categories: [drinks, { id: "coffee", name: "Coffee", parentId: "d", color: null }],
       products: [
-        product({ id: "iced", name: "Iced coffee", primaryCategoryId: "coffee" }),
-        product({ id: "ice", name: "Add ice", primaryCategoryId: "coffee" }),
+        product({ id: "iced", name: "Iced coffee", categoryId: "coffee" }),
+        product({ id: "ice", name: "Add ice", categoryId: "coffee" }),
       ],
     });
     await openRow(el, "folder:d");
@@ -425,10 +422,10 @@ describe("product-list", () => {
         { id: "b", name: "Loop B", parentId: "a", color: null },
       ],
       products: [
-        product({ id: "bare", name: "Coffee bare", primaryCategoryId: null }),
-        product({ id: "missing", name: "Coffee missing", primaryCategoryId: "missing" }),
-        product({ id: "orphan-product", name: "Coffee orphan", primaryCategoryId: "orphan" }),
-        product({ id: "loop", name: "Coffee loop", primaryCategoryId: "a" }),
+        product({ id: "bare", name: "Coffee bare", categoryId: null }),
+        product({ id: "missing", name: "Coffee missing", categoryId: "missing" }),
+        product({ id: "orphan-product", name: "Coffee orphan", categoryId: "orphan" }),
+        product({ id: "loop", name: "Coffee loop", categoryId: "a" }),
       ],
     });
     el.search = "coffee";
@@ -753,7 +750,7 @@ describe("product-list", () => {
     const { el } = await mountWidget<ProductList>("dashboard-product-list", {
       products: [
         product({
-          primaryCategoryId: "reporting",
+          categoryId: "reporting",
           modifiers: [
             { kind: "extras", id: "ex-1" },
             { kind: "options", id: "opt-1" },
@@ -816,7 +813,7 @@ describe("product-list", () => {
     const { el } = await mountWidget<ProductList>("dashboard-product-list", {
       products: [
         product({
-          primaryCategoryId: "missing-category",
+          categoryId: "missing-category",
           modifiers: [{ kind: "options", id: "missing-list" }],
         }),
       ],
@@ -1140,12 +1137,12 @@ describe("product-list", () => {
     const soldOut = { ...bunVariant, available: false };
     const { el, table, root } = await mountTree({
       products: [
-        product({ id: "a", primaryCategoryId: drinks.id, available: false, variants: [soldOut] }),
-        product({ id: "b", primaryCategoryId: drinks.id }),
-        product({ id: "c", primaryCategoryId: beer.id, available: false }),
+        product({ id: "a", categoryId: drinks.id, available: false, variants: [soldOut] }),
+        product({ id: "b", categoryId: drinks.id }),
+        product({ id: "c", categoryId: beer.id, available: false }),
         product({
           id: "d",
-          primaryCategoryId: drinks.id,
+          categoryId: drinks.id,
           variants: [{ ...soldOut, active: false }],
         }),
       ],
@@ -1186,9 +1183,9 @@ describe("product-list", () => {
       reordering: false,
       categories: [drinks, food],
       products: [
-        product({ id: "bread", name: "Bread", primaryCategoryId: null }),
-        product({ id: "lentils", name: "Lentils", primaryCategoryId: null, available: false }),
-        product({ id: "olives", name: "Olives", primaryCategoryId: null }),
+        product({ id: "bread", name: "Bread", categoryId: null }),
+        product({ id: "lentils", name: "Lentils", categoryId: null, available: false }),
+        product({ id: "olives", name: "Olives", categoryId: null }),
       ],
     });
     el.parentElement!.style.width = "1058px";
@@ -1223,7 +1220,7 @@ describe("product-list", () => {
         product({
           id: "stew",
           name: "Lentils stewed slowly with chorizo, black pudding and smoked paprika",
-          primaryCategoryId: null,
+          categoryId: null,
           available: false,
           variants: [
             {
@@ -1345,7 +1342,7 @@ describe("product-list", () => {
           name: "Wine by the glass",
           unitPrice: "4.00",
           takeawayVatRate: "10.00",
-          primaryCategoryId: "food",
+          categoryId: "food",
           variants: [
             {
               ...bunVariant,
@@ -1359,7 +1356,7 @@ describe("product-list", () => {
                 allergens: null,
                 unitPrice: "4.75",
                 takeawayVatRate: "21.00",
-                primaryCategoryId: "food",
+                categoryId: "food",
                 courseId: null,
               },
             },
@@ -1404,7 +1401,7 @@ describe("product-list", () => {
                 allergens: null,
                 unitPrice: "4.75",
                 takeawayVatRate: "21.00",
-                primaryCategoryId: "category-1",
+                categoryId: "category-1",
                 courseId: null,
               },
             },
@@ -1466,7 +1463,7 @@ describe("product-list", () => {
           allergens: null,
           unitPrice: "4.00",
           takeawayVatRate,
-          primaryCategoryId: "category-1",
+          categoryId: "category-1",
           courseId: null,
         },
       });
@@ -1734,7 +1731,7 @@ describe("product-list", () => {
       const ham = product({
         id: "ham",
         name: "Sliced ham",
-        primaryCategoryId: drinks.id,
+        categoryId: drinks.id,
         unitId: kilo.id,
         unit: kilo,
         unitPrice: "48.00",
@@ -1795,11 +1792,11 @@ describe("product-list", () => {
           { ...food, name: "Oil" },
         ],
         products: [
-          product({ id: "oil", name: "Olive oil", primaryCategoryId: "f", available: false }),
+          product({ id: "oil", name: "Olive oil", categoryId: "f", available: false }),
           product({
             id: "ham",
             name: "Cabrales",
-            primaryCategoryId: "d",
+            categoryId: "d",
             unitId: kilo.id,
             unit: kilo,
             unitPrice: "7.20",
@@ -1808,7 +1805,7 @@ describe("product-list", () => {
           product({
             id: "coffee",
             name: "House coffee",
-            primaryCategoryId: "d",
+            categoryId: "d",
             unitId: EACH_UNIT_ID,
             variants,
           }),
@@ -2165,7 +2162,7 @@ it("ignores a Control-click on a product name, a Mac's context-menu click", asyn
 it("only the grip starts a drag inside a product's selection cell", async () => {
   const { el, root } = await mountTree({
     selecting: true,
-    products: [product({ id: "bun", primaryCategoryId: null })],
+    products: [product({ id: "bun", categoryId: null })],
   });
   const input = root.querySelector('[data-test="select-bun"]')!;
   const cell = input.closest("td")!;
@@ -2286,7 +2283,7 @@ describe("the product list at phone width", () => {
         product({
           id: "ham",
           name: "Cured ham",
-          primaryCategoryId: "d",
+          categoryId: "d",
           unitId: "kg",
           unit: {
             id: "kg",
@@ -2301,7 +2298,7 @@ describe("the product list at phone width", () => {
             { ...bunVariant, id: "large", unitPrice: "2.00", available: false },
           ],
         }),
-        product({ id: "tea", name: "Tea", primaryCategoryId: "d", available: false }),
+        product({ id: "tea", name: "Tea", categoryId: "d", available: false }),
       ],
     });
     const row = root.querySelector('tr[data-row-key="ham"]')!;
@@ -2552,9 +2549,7 @@ describe("the product list at phone width", () => {
     await onPhone("en-GB", 390, async () => {
       const { el, table, root } = await mountTree({
         reordering: false,
-        products: [
-          product({ id: "bun", name: "Bun", primaryCategoryId: "d", variants: [bunVariant] }),
-        ],
+        products: [product({ id: "bun", name: "Bun", categoryId: "d", variants: [bunVariant] })],
       });
       const row = (key: string) => root.querySelector(`tr[data-row-key="${key}"]`)!;
       const count = (key: string) => branchButton(row(key));
@@ -2864,7 +2859,7 @@ describe("the product list at phone width", () => {
     product({
       id: "croquetas",
       name: "Homemade croquettes with old cured ham chunks",
-      primaryCategoryId: "long",
+      categoryId: "long",
       variants: [
         { ...bunVariant, id: "r10", name: "Portion of ten handmade aged ham fritters" },
         { ...bunVariant, id: "r6", name: "Half portion of six croquettes" },
@@ -2880,7 +2875,7 @@ describe("the product list at phone width", () => {
       product({
         id: "croquetas",
         name: "Homemadecroquetteswithagedfarmhousehams",
-        primaryCategoryId: "long",
+        categoryId: "long",
         variants: [
           { ...bunVariant, id: "r10", name: "Portionoftenhandmadeagedhamfritters" },
           { ...bunVariant, id: "r6", name: "Halfportion" },
@@ -3142,7 +3137,7 @@ describe("the product list at phone width", () => {
           products: [
             product({
               id: "croquetas",
-              primaryCategoryId: "long",
+              categoryId: "long",
               variants: [
                 { ...bunVariant, id: "r10", name: "Portion of ten" },
                 { ...bunVariant, id: "r6", name: "Half portion" },
@@ -3264,7 +3259,7 @@ describe("the product list as a tree", () => {
     const { el, root, table } = await mountTree({
       products: [
         ...treeProducts(),
-        product({ id: "bun", name: "Bun", primaryCategoryId: null, variants: [bunVariant] }),
+        product({ id: "bun", name: "Bun", categoryId: null, variants: [bunVariant] }),
       ],
     });
     const toggles: unknown[] = [];
@@ -3327,7 +3322,7 @@ describe("the product list as a tree", () => {
         product({
           id: "bun",
           name: "Bun",
-          primaryCategoryId: "b",
+          categoryId: "b",
           variants: [{ ...bunVariant, name: "Large cup" }],
         }),
       ],
@@ -3505,7 +3500,7 @@ describe("the product list as a tree", () => {
             product({
               id: "keg",
               name: "Seasonal-craft-draught-beer-with-a-very-long-house-name",
-              primaryCategoryId: "k",
+              categoryId: "k",
             }),
           ],
         });
@@ -4095,7 +4090,7 @@ describe("the product list as a tree", () => {
       const { el, root } = await mountTree({
         products: [
           ...treeProducts(),
-          product({ id: "stale", name: "Stale", primaryCategoryId: null, active: false }),
+          product({ id: "stale", name: "Stale", categoryId: null, active: false }),
         ],
       });
 
@@ -4187,7 +4182,7 @@ describe("a product's variants in the list", () => {
     product({
       id: "cecina",
       name: "Cured beef cecina",
-      primaryCategoryId: "deli",
+      categoryId: "deli",
       image: mediaTestReference("abc123.webp"),
       variants: [
         { ...bunVariant, id: "thin", name: "Thin cut", unitPrice: "38.00" },
@@ -4199,7 +4194,7 @@ describe("a product's variants in the list", () => {
     product({
       id: "loin",
       name: "Cured pork loin",
-      primaryCategoryId: "deli",
+      categoryId: "deli",
       variants: [{ ...bunVariant, id: "more", name: "More pork" }],
     });
 
@@ -4208,7 +4203,7 @@ describe("a product's variants in the list", () => {
       products: [
         cecina(),
         loin(),
-        product({ id: "chorizo", name: "Iberian chorizo", primaryCategoryId: "deli" }),
+        product({ id: "chorizo", name: "Iberian chorizo", categoryId: "deli" }),
       ],
       categories: [{ id: "deli", name: "Deli", parentId: null, color: null }],
       ...props,
@@ -4502,7 +4497,7 @@ describe("a product's variants in the list", () => {
       ],
       products: [
         dish,
-        product({ id: "fish", name: "Roast fish", primaryCategoryId: "f", variants: [bunVariant] }),
+        product({ id: "fish", name: "Roast fish", categoryId: "f", variants: [bunVariant] }),
       ],
     });
     el.parentElement!.style.width = "848px";
@@ -4596,8 +4591,8 @@ describe("a product's variants in the list", () => {
     const { table, root } = await mountTree({
       view: "list",
       products: [
-        product({ id: "apple", name: "Apple", primaryCategoryId: "f" }),
-        product({ id: "water", name: "Water", primaryCategoryId: "d", variants: [bunVariant] }),
+        product({ id: "apple", name: "Apple", categoryId: "f" }),
+        product({ id: "water", name: "Water", categoryId: "d", variants: [bunVariant] }),
       ],
     });
     expect(rowKeys(root)).toEqual(["apple", "water"]);
@@ -4856,10 +4851,10 @@ describe("a product's variants in the list", () => {
 describe("the product list with sticky headings", () => {
   const longList = () => [
     ...Array.from({ length: 12 }, (_, index) =>
-      product({ id: `d-${index}`, name: `Drink ${index}`, primaryCategoryId: "d" }),
+      product({ id: `d-${index}`, name: `Drink ${index}`, categoryId: "d" }),
     ),
     ...Array.from({ length: 12 }, (_, index) =>
-      product({ id: `f-${index}`, name: `Food ${index}`, primaryCategoryId: "f" }),
+      product({ id: `f-${index}`, name: `Food ${index}`, categoryId: "f" }),
     ),
   ];
   const frame = () => new Promise((resolve) => requestAnimationFrame(resolve));
@@ -4958,18 +4953,18 @@ describe("the Products tree's Name column", () => {
     product({
       id: "loin",
       name: "Tenderloin",
-      primaryCategoryId: "m",
+      categoryId: "m",
       image: "loin.png",
       variants: [{ ...bunVariant, id: "s250", name: "Tenderloin 250g", unitPrice: "12.00" }],
     });
 
   const deepProducts = () => [
-    product({ id: "cola", name: "Cola", primaryCategoryId: "d" }),
-    product({ id: "salad", name: "Salad", primaryCategoryId: "f", image: "salad.png" }),
-    product({ id: "chop", name: "Chop", primaryCategoryId: "m" }),
+    product({ id: "cola", name: "Cola", categoryId: "d" }),
+    product({ id: "salad", name: "Salad", categoryId: "f", image: "salad.png" }),
+    product({ id: "chop", name: "Chop", categoryId: "m" }),
     solomillo(),
-    product({ id: "ribs", name: "Ribs", primaryCategoryId: "g" }),
-    product({ id: "bread", name: "Bread", primaryCategoryId: null }),
+    product({ id: "ribs", name: "Ribs", categoryId: "g" }),
+    product({ id: "bread", name: "Bread", categoryId: null }),
   ];
 
   async function mountDeep(props: Partial<ProductList> = {}) {
@@ -5074,7 +5069,7 @@ describe("the Products tree's Name column", () => {
         id: "croquettes",
         name: "Homemade croquettes with roast garlic and aged sheep cheese, served with seasonal vegetables and bread",
         image: "croquettes.png",
-        primaryCategoryId: "g",
+        categoryId: "g",
       });
       const { root } = await mountDeep({ products: [...deepProducts(), dish], reordering: false });
       const row = root.querySelector('tr[data-row-key="croquettes"]')!;
@@ -5231,7 +5226,7 @@ describe("the Products tree's Name column", () => {
       const long = product({
         id: "croquetas",
         name: "Homemade croquettes with old cured ham chunks",
-        primaryCategoryId: "m",
+        categoryId: "m",
         image: "croquetas.png",
       });
       const { root } = await mountPhone({ products: [...deepProducts(), long] });
@@ -5719,10 +5714,7 @@ describe("a refresh during a drag", () => {
     const gap = row.getBoundingClientRect().height - height;
     expect(Math.abs(gap - (width === 390 ? 44 : height))).toBeLessThanOrEqual(2);
     const after = await refreshed(el, {
-      products: [
-        ...treeProducts(),
-        product({ id: "butter", name: "Butter", primaryCategoryId: "d" }),
-      ],
+      products: [...treeProducts(), product({ id: "butter", name: "Butter", categoryId: "d" })],
     });
     expect(gapBefore(after)).toEqual(["butter"]);
     expect(after.querySelector('tr[data-row-key="folder:d"] [part~="drop-target"]')).not.toBeNull();
@@ -5738,10 +5730,7 @@ describe("a refresh during a drag", () => {
     press(nameOf(root, "cola"), "pointerdown");
     press(root.querySelector(`${allProducts} [part~="folder-cell"]`)!, "pointermove");
     const after = await refreshed(el, {
-      products: [
-        ...treeProducts(),
-        product({ id: "butter", name: "Butter", primaryCategoryId: "f" }),
-      ],
+      products: [...treeProducts(), product({ id: "butter", name: "Butter", categoryId: "f" })],
     });
     expect(after.querySelector(`${allProducts} [part~="drop-target"]`)).not.toBeNull();
     press(after.querySelector(`${allProducts} [part~="folder-cell"]`)!, "pointerup");
@@ -5969,7 +5958,7 @@ describe("a category row's leading slot", () => {
             product({
               id: "ipa",
               name: "IPA",
-              primaryCategoryId: "c",
+              categoryId: "c",
               image: null,
               variants: [
                 { ...bunVariant, id: "pint", name: "Pint" },
@@ -5979,7 +5968,7 @@ describe("a category row's leading slot", () => {
             product({
               id: "stout",
               name: "Stout",
-              primaryCategoryId: "b",
+              categoryId: "b",
               image: null,
               color: "orange",
             }),
@@ -6177,7 +6166,7 @@ describe("A303 tree media slots", () => {
         await page.viewport(width, 844);
         const { el, table } = await mountTree({
           reordering: false,
-          products: [product({ id: "cola", primaryCategoryId: "d", image: "cola.webp" })],
+          products: [product({ id: "cola", categoryId: "d", image: "cola.webp" })],
         });
         el.style.width = `${width}px`;
         await openRow(el, "folder:d");
@@ -6254,7 +6243,7 @@ it.each([390, 1280])(
 describe("product media link", () => {
   it("paints the leading photo ring with inherited colour, and its swatch opens the product's Edit at the photo", async () => {
     const { el, root } = await mountTree({
-      products: [product({ id: "cola", name: "Cola", primaryCategoryId: "d", image: "cola.webp" })],
+      products: [product({ id: "cola", name: "Cola", categoryId: "d", image: "cola.webp" })],
       categories: [{ ...drinks, color: "blue" }],
     });
     await openRow(el, "folder:d");
@@ -6306,8 +6295,8 @@ describe("product media link", () => {
   it("fills an uncategorised product with no colour of its own with the venue default, and a coloured category's product with the category's", async () => {
     const { el, root } = await mountTree({
       products: [
-        product({ id: "plain", name: "Plain", primaryCategoryId: null }),
-        product({ id: "cola", name: "Cola", primaryCategoryId: "d" }),
+        product({ id: "plain", name: "Plain", categoryId: null }),
+        product({ id: "cola", name: "Cola", categoryId: "d" }),
       ],
       categories: [{ ...drinks, color: "blue" }],
       defaultColor: "grey",
@@ -6438,7 +6427,7 @@ describe("a colour a row inherits", () => {
         product({
           id: "cola",
           name: "Cola {from}",
-          primaryCategoryId: "d",
+          categoryId: "d",
           variants: [{ ...bunVariant, name: "Small {from}" }],
         }),
       ],
@@ -6467,7 +6456,7 @@ describe("a colour a row inherits", () => {
     setLocale("en");
     const { root } = await mountTree({
       categories: [],
-      products: [product({ id: "own", name: "$& Co", primaryCategoryId: null, color: "red" })],
+      products: [product({ id: "own", name: "$& Co", categoryId: null, color: "red" })],
     });
     expect(
       root.querySelector<HTMLElement>('[data-test="color-own"]')!.getAttribute("aria-label"),
@@ -6479,9 +6468,9 @@ describe("a colour a row inherits", () => {
       defaultColor: "grey",
       categories: [{ ...drinks, color: "blue" }, beer, food],
       products: [
-        product({ id: "cola", name: "Cola", primaryCategoryId: "b", image: null }),
-        product({ id: "plain", name: "Plain", primaryCategoryId: null, image: null }),
-        product({ id: "own", name: "Own", primaryCategoryId: "b", image: null, color: "red" }),
+        product({ id: "cola", name: "Cola", categoryId: "b", image: null }),
+        product({ id: "plain", name: "Plain", categoryId: null, image: null }),
+        product({ id: "own", name: "Own", categoryId: "b", image: null, color: "red" }),
       ],
     });
     await openRow(el, "folder:d");
@@ -6505,11 +6494,11 @@ describe("a colour a row inherits", () => {
     const { el, root } = await mountTree({
       categories: [{ ...drinks, color: "blue" }, beer, food],
       products: [
-        product({ id: "cola", name: "Cola", primaryCategoryId: "d", image: "cola.webp" }),
+        product({ id: "cola", name: "Cola", categoryId: "d", image: "cola.webp" }),
         product({
           id: "own",
           name: "Own",
-          primaryCategoryId: "d",
+          categoryId: "d",
           image: "own.webp",
           color: "red",
         }),
@@ -6531,7 +6520,7 @@ describe("a colour a row inherits", () => {
   it("leaves a product with nothing to inherit unmarked and plainly named", async () => {
     const { root } = await mountTree({
       categories: [],
-      products: [product({ id: "plain", name: "Plain", primaryCategoryId: null, image: null })],
+      products: [product({ id: "plain", name: "Plain", categoryId: null, image: null })],
     });
     const link = root.querySelector<HTMLElement>('[data-test="color-plain"]')!;
     expect(partsOf(link.querySelector('[data-test="thumb-placeholder"]')!)).toContain("empty");
@@ -6550,14 +6539,14 @@ describe("a colour a row inherits", () => {
         product({
           id: "wine",
           name: "Wine",
-          primaryCategoryId: "d",
+          categoryId: "d",
           image: null,
           variants: [{ ...bunVariant, id: "glass", name: "Glass" }],
         }),
         product({
           id: "cava",
           name: "Cava",
-          primaryCategoryId: "d",
+          categoryId: "d",
           image: null,
           color: "red",
           variants: [{ ...bunVariant, id: "flute", name: "Flute" }],
@@ -6587,7 +6576,7 @@ describe("variant media slot", () => {
     product({
       id: "pollo",
       name: "Roast chicken",
-      primaryCategoryId: "f",
+      categoryId: "f",
       image: mediaTestReference("pollo.webp"),
       color: "blue",
       variants: [
@@ -6606,7 +6595,7 @@ describe("variant media slot", () => {
     product({
       id: "tortilla",
       name: "Spanish omelette",
-      primaryCategoryId: "f",
+      categoryId: "f",
       color: "red",
       variants: [{ ...bunVariant, id: "pincho", name: "Slice", image: null }],
     });
@@ -6784,7 +6773,7 @@ async function edgeProduct(up = false, fits = false) {
   const sourceFolder = up ? "edge-30" : "edge-0";
   const { el, root } = await mountTree({
     categories,
-    products: [product({ id: "edge-source", name: "Source", primaryCategoryId: sourceFolder })],
+    products: [product({ id: "edge-source", name: "Source", categoryId: sourceFolder })],
     reordering: true,
   });
   await openRow(el, `folder:${sourceFolder}`);
@@ -6978,7 +6967,7 @@ describe("product-list filters (A463)", () => {
         categories: [food],
         products: [
           ...courseProducts(),
-          product({ id: "e-pie", name: "E pie", primaryCategoryId: "f", courseId: "mains" }),
+          product({ id: "e-pie", name: "E pie", categoryId: "f", courseId: "mains" }),
         ],
       });
       const cell = (key: string) => cellUnder(root, key, "Course").textContent!.trim();
@@ -7164,11 +7153,11 @@ describe("product-list filters (A463)", () => {
       const { el, root } = await mountTree({
         courses: [starters, mains],
         products: [
-          product({ id: "cola", primaryCategoryId: "d", courseId: "mains" }),
-          product({ id: "ale", primaryCategoryId: "d", courseId: "starters", active: false }),
+          product({ id: "cola", categoryId: "d", courseId: "mains" }),
+          product({ id: "ale", categoryId: "d", courseId: "starters", active: false }),
           product({
             id: "lager",
-            primaryCategoryId: "b",
+            categoryId: "b",
             courseId: "mains",
             variants: [
               { ...bunVariant, courseId: "starters" },
@@ -7187,11 +7176,11 @@ describe("product-list filters (A463)", () => {
         products: [
           product({
             id: "cola",
-            primaryCategoryId: "d",
+            categoryId: "d",
             courseId: "mains",
             modifiers: withModifiers,
           }),
-          product({ id: "lager", primaryCategoryId: "b", courseId: "starters" }),
+          product({ id: "lager", categoryId: "b", courseId: "starters" }),
         ],
       });
       await choose(el, "modifiers", "has");
@@ -7420,8 +7409,8 @@ it("A461 pointer drop carries visible ticks and preserves hidden ticks", async (
       { id: "storage", name: "Cake storage", parentId: null, color: null },
     ],
     products: [
-      product({ id: "iced", name: "Iced coffee", primaryCategoryId: "d" }),
-      product({ id: "cake", name: "Coffee cake", primaryCategoryId: "f" }),
+      product({ id: "iced", name: "Iced coffee", categoryId: "d" }),
+      product({ id: "cake", name: "Coffee cake", categoryId: "f" }),
     ],
     search: "cake",
   });
@@ -7468,7 +7457,7 @@ it.each([390, 1280])(
               : "Long category name ".repeat(8) + "UnbrokenCategory".repeat(12),
         },
       ],
-      products: [product({ id: "coffee", name: "Iced coffee", primaryCategoryId: "d" })],
+      products: [product({ id: "coffee", name: "Iced coffee", categoryId: "d" })],
       search: "coffee",
       selecting: true,
     });
@@ -7522,8 +7511,8 @@ it.each([0, 1])("A461 highlights the hovered Products copy %i", async (copy) => 
       { id: "coffee", name: "Coffee", parentId: "bar", color: null },
     ],
     products: [
-      product({ id: "iced", name: "Iced coffee", primaryCategoryId: "coffee" }),
-      product({ id: "cake", name: "Coffee cake", primaryCategoryId: "bar" }),
+      product({ id: "iced", name: "Iced coffee", categoryId: "coffee" }),
+      product({ id: "cake", name: "Coffee cake", categoryId: "bar" }),
     ],
   });
   await openRow(el, "folder:bar");
@@ -7577,7 +7566,7 @@ it.each(
         product({
           id: "bread",
           name: "Bread with a long name to wrap on a phone",
-          primaryCategoryId: null,
+          categoryId: null,
         }),
       ],
     });
@@ -7618,7 +7607,7 @@ it("A462 Products root replaces Expand all and closes every level", async () => 
     reordering: true,
     products: [
       ...treeProducts(),
-      product({ id: "bun", name: "Bun", primaryCategoryId: "b", variants: [bunVariant] }),
+      product({ id: "bun", name: "Bun", categoryId: "b", variants: [bunVariant] }),
     ],
   });
   expect(root.querySelector(".expand-all")).toBeNull();
@@ -7657,7 +7646,7 @@ it("A462 Products root replaces Expand all and closes every level", async () => 
 
 it("A462 Products remembers a closed root and deep-link reveal opens only its path", async () => {
   const first = await mountTree({
-    products: [...treeProducts(), product({ id: "cake", name: "Cake", primaryCategoryId: "f" })],
+    products: [...treeProducts(), product({ id: "cake", name: "Cake", categoryId: "f" })],
   });
   await openRow(first.el, "folder:f");
   await openRow(first.el, "folder:d");
@@ -7692,7 +7681,7 @@ it("A462 Products closes saved descendant openings through a flat search branch"
   const { el, root, table } = await mountTree({
     products: [
       ...treeProducts(),
-      product({ id: "bun", name: "Bun", primaryCategoryId: "b", variants: [bunVariant] }),
+      product({ id: "bun", name: "Bun", categoryId: "b", variants: [bunVariant] }),
     ],
   });
   await openRow(el, "folder:d");
@@ -7808,7 +7797,7 @@ describe("A668 effective allergen cells", () => {
                 effective: {
                   unitPrice: "1.00",
                   takeawayVatRate: "10.00",
-                  primaryCategoryId: null,
+                  categoryId: null,
                   allergens: {},
                   courseId: null,
                 },
@@ -7862,7 +7851,7 @@ describe("A668 effective allergen cells", () => {
       effective: {
         unitPrice: "1.00",
         takeawayVatRate: "10.00",
-        primaryCategoryId: null,
+        categoryId: null,
         allergens,
         courseId: null,
       },

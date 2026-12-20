@@ -64,7 +64,6 @@ function product(overrides: Partial<Product> = {}): Product {
     id: BREAD,
     modifiers: [],
     categoryId: "category-1",
-    primaryCategoryId: "category-1",
     name: "White bread",
     customerName: { es: "Pan blanco" },
     unitId: "unit-each",
@@ -625,7 +624,7 @@ it("shows a saved variant in the extras list's Items column", async () => {
       allergens: null,
       unitPrice: "1.50",
       takeawayVatRate: "10.00",
-      primaryCategoryId: null,
+      categoryId: null,
       courseId: null,
     },
   };
@@ -1589,7 +1588,7 @@ it("returns to the picker to choose a variant of the saved product", async () =>
       allergens: null,
       unitPrice: "1.50",
       takeawayVatRate: "10.00",
-      primaryCategoryId: null,
+      categoryId: null,
       courseId: null,
     },
   };

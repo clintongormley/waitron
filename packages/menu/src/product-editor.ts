@@ -49,7 +49,7 @@ const columns = {
   dietaryDeclarations: products.dietaryDeclarations,
   courseId: products.courseId,
   unitId: products.unitId,
-  primaryCategoryId: products.categoryId,
+  categoryId: products.categoryId,
   color: products.color,
 };
 
@@ -85,7 +85,7 @@ async function readInherited(
     unitPrice: parent.unitPrice!,
     takeawayVatRate,
     unitId: parent.unitId,
-    primaryCategoryId: parent.primaryCategoryId,
+    categoryId: parent.categoryId,
     courseId: parent.courseId,
     allergens: parent.allergens,
     dietaryDeclarations: parent.dietaryDeclarations!,
@@ -157,7 +157,7 @@ export async function readProductEditor(
     return {
       ...row,
       ...fields,
-      primaryCategoryId: null,
+      categoryId: null,
       unitId: null,
       color: null,
       inherited: await readInherited(tx, row.parentId, rates.get(row.parentId)!),
@@ -301,10 +301,10 @@ export async function saveProductEditor(
       .set({ categoryId: null, color: null, updatedAt: now() })
       .where(eq(products.id, productId));
   } else {
-    if (value.primaryCategoryId !== null) await readCategory(tx, value.primaryCategoryId);
+    if (value.categoryId !== null) await readCategory(tx, value.categoryId);
     await tx
       .update(products)
-      .set({ categoryId: value.primaryCategoryId, color: value.color, updatedAt: now() })
+      .set({ categoryId: value.categoryId, color: value.color, updatedAt: now() })
       .where(eq(products.id, productId));
     await writeProductVariantsSkippingNameCheck(tx, productId, variantInputs, config);
     await writeProductModifiers(tx, productId, value.modifiers);

@@ -31,7 +31,6 @@ export const menuProduct: Product = {
   dietaryDeclarations: [],
   dietOverride: null,
   categoryId: null,
-  primaryCategoryId: null,
   courseId: null,
   image: null,
   color: null,

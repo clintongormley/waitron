@@ -21,7 +21,7 @@ const input: ProductEditorInput = {
   available: false,
   takeawayVatRate: "21.00",
   variants: [],
-  primaryCategoryId: null,
+  categoryId: null,
   modifiers: [],
   allergens: null,
   dietaryDeclarations: [],
@@ -38,7 +38,7 @@ const inheriting = {
   unitId: null,
   unitPrice: null,
   takeawayVatRate: null,
-  primaryCategoryId: null,
+  categoryId: null,
   allergens: null,
   dietaryDeclarations: null,
 };
@@ -284,8 +284,9 @@ it.each([
   ["description", undefined],
   ["kitchenName", 42],
   ["image", false],
-  ["primaryCategoryId", undefined],
-  ["primaryCategoryId", "not-an-id"],
+  ["categoryId", undefined],
+  ["categoryId", "not-an-id"],
+  ["primaryCategoryId", categoryId],
   // The retired membership list is refused, not ignored: ignoring it would report a save the
   // caller meant differently as a success.
   ["categoryIds", []],
@@ -295,11 +296,11 @@ it.each([
   );
 });
 it("takes any category as the main one, lower-cased", () => {
-  expect(parse({ ...input, primaryCategoryId: categoryId.toUpperCase() })).toEqual({
+  expect(parse({ ...input, categoryId: categoryId.toUpperCase() })).toEqual({
     ...input,
-    primaryCategoryId: categoryId,
+    categoryId,
   });
-  expect(parse({ ...input, primaryCategoryId: null })).toMatchObject({ primaryCategoryId: null });
+  expect(parse({ ...input, categoryId: null })).toMatchObject({ categoryId: null });
 });
 it("refuses a body that still carries labelIds, rather than dropping them", () => {
   expect(() => parse({ ...input, labelIds: [] })).toThrow(
@@ -315,8 +316,8 @@ it("refuses a unit on a variant, which always has its parent's", () => {
   );
 });
 it("refuses a main category on a variant, which always has its parent's", () => {
-  expect(() => parseVariant({ ...inheriting, primaryCategoryId: categoryId })).toThrow(
-    expect.objectContaining({ code: "product.invalid", params: { field: "primaryCategoryId" } }),
+  expect(() => parseVariant({ ...inheriting, categoryId: categoryId })).toThrow(
+    expect.objectContaining({ code: "product.invalid", params: { field: "categoryId" } }),
   );
 });
 it("takes a product's own colour, and reads an absent or null one as none", () => {

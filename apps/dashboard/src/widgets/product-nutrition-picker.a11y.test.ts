@@ -47,7 +47,7 @@ describe.each(["light", "dark"] as const)("product nutrition (%s)", (theme) => {
           unitPrice: "3.00",
           takeawayVatRate: "10.00",
           unitId: null,
-          primaryCategoryId: null,
+          categoryId: null,
           courseId: null,
           description: null,
           image: null,

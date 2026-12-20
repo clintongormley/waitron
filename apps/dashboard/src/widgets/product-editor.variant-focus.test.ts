@@ -24,7 +24,7 @@ const product: ProductEditorDraft = {
   ordering: "public",
   takeawayVatRate: "10.00",
   variants: [],
-  primaryCategoryId: null,
+  categoryId: null,
   color: null,
   modifiers: [],
   allergens: null,

@@ -672,8 +672,8 @@ are its parent's while its own column is blank and its own once it sets them
 (`effectiveProductColumns`, whose keys are `INHERITED_KEYS`,
 `packages/menu/src/variant-fallback.ts`). Its main reporting category is always its parent's,
 whatever its own `category_id` holds: `effectiveProductColumns.categoryId` reads the parent's for a
-variant, `readProductEditor` returns `primaryCategoryId: null` for one, the editor save refuses a
-variant body naming a category (`product.invalid`, field `primaryCategoryId`) and writes the
+variant, `readProductEditor` returns `categoryId: null` for one, the editor save refuses a
+variant body naming a category (`product.invalid`, field `categoryId`) and writes the
 variant's column back to null, and deleting a category clears it from any variant still holding it
 (`vacateCategories`, `packages/menu/src/categories.ts`). No migration clears the categories
 variants held before this rule (A209), and the owner decided on 2026-10-03 that none will be
@@ -946,7 +946,7 @@ while the parent has not been reviewed), since
 that is what a blank reads as, while the variant's own allergens field holds only what staff set on
 the variant. Saving a blank keeps the field inheriting, and saving a value overrides it for that
 variant alone. The main category, the unit and the colour are the exceptions: the read gives a
-variant `primaryCategoryId: null`, `unitId: null` and `color: null`, and the save refuses a non-null
+variant `categoryId: null`, `unitId: null` and `color: null`, and the save refuses a non-null
 value of any of them with `product.invalid`. The variant always takes its parent's category and
 unit, and the save stores no colour on it (`readProductEditor` and `saveProductEditor`, with the
 refusals in `parseProductEditorInput`, `packages/menu/src/product-editor-input.ts`). The page
@@ -1029,7 +1029,7 @@ chosen path with its effective category colour, "No category" for none or "Unava
 when the list lacks the chosen id. Open the field for Add category, No category and the category
 tree, with siblings in name order. Search shows full paths. The field keeps the name `primary`, so
 a refused `category.not_found` on product Save lands under it. A variant shows the parent's path
-as plain text and saves `primaryCategoryId: null`.
+as plain text and saves `categoryId: null`.
 
 Use Add category to open the small form. The search supplies its name and the current Category
 supplies its starting parent. The category saves independently, and the editor selects it in the
@@ -1042,9 +1042,9 @@ inside the same transaction the product write already opened (`apps/server/src/m
 so a course id the venue does not have rolls the whole product back, and you can choose a course as you create the product.
 
 The product write body carries `name` (required, plain text), `customerName` (a language map or
-`null`), `description`, `kitchenName`, `image`, `unitPrice`, `takeawayVatRate` (a body carrying the retired `vatClass` or `takeawayVatClass` is refused) and `takeawayVatRateWas` (above), `primaryCategoryId` (the
+`null`), `description`, `kitchenName`, `image`, `unitPrice`, `takeawayVatRate` (a body carrying the retired `vatClass` or `takeawayVatClass` is refused) and `takeawayVatRateWas` (above), `categoryId` (the
 main reporting category; on a variant it must be `null`, and any other value is refused with
-`product.invalid`; a body carrying the retired `labelIds` is refused), `modifiers` (the ordered attachment list, each entry a `kind` of `extras` or
+`product.invalid`; a body carrying the retired `primaryCategoryId` or `labelIds` is refused), `modifiers` (the ordered attachment list, each entry a `kind` of `extras` or
 `options` and a list id — it replaced the flat `modifierIds` on 2026-09-19), the allergen and
 dietary declarations, the required `active` flag and optional save-only `available` (below), the required
 `ordering` (a body carrying the retired `soldAlone` is refused), and `variants`

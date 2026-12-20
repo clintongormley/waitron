@@ -154,6 +154,7 @@ export function parseProductEditorInput(
   if (isVariant && unitId !== null) invalid("unitId");
   // A body still on the membership contract is refused rather than having its categories ignored.
   if (body.categoryIds !== undefined) invalid("categoryIds");
+  if (body.primaryCategoryId !== undefined) invalid("primaryCategoryId");
   // A body still carrying labels is refused rather than having them silently dropped.
   if (body.labelIds !== undefined) invalid("labelIds");
   // The two fields the ordered `modifiers` list replaced. A body carrying either is refused rather
@@ -166,9 +167,9 @@ export function parseProductEditorInput(
     "modifiers",
     isVariant,
   );
-  const primaryCategoryId = nullableId(body.primaryCategoryId, "primaryCategoryId");
+  const categoryId = nullableId(body.categoryId, "categoryId");
   // A variant's category is always its parent's.
-  if (isVariant && primaryCategoryId !== null) invalid("primaryCategoryId");
+  if (isVariant && categoryId !== null) invalid("categoryId");
   const color = colorOrNull(body.color ?? null, () => invalid("color"));
   // A variant's colour is always its parent's.
   if (isVariant && color !== null) invalid("color");
@@ -230,7 +231,7 @@ export function parseProductEditorInput(
     takeawayVatRate: takeawayRate,
     ...takeawayRateWas,
     variants,
-    primaryCategoryId,
+    categoryId,
     color,
     modifiers: attachments,
     allergens,

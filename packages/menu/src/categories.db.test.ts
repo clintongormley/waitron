@@ -143,7 +143,7 @@ it("a product's main category may be any category, with no membership", async ()
   const child = await app((tx) => createCategory(tx, { name: "A1", parentId: a.id }));
   for (const categoryId of [child.id, b.id, a.id, null]) {
     expect(await app((tx) => setMainReportingCategory(tx, productId, categoryId))).toEqual({
-      primaryCategoryId: categoryId,
+      categoryId,
     });
     expect(await mainCategoryOf(productId)).toBe(categoryId);
   }

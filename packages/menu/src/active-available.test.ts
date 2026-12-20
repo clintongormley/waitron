@@ -52,7 +52,7 @@ beforeEach(async () => {
       available: true,
       takeawayVatRate: "10.00",
       variants: [],
-      primaryCategoryId: null,
+      categoryId: null,
       modifiers: [],
       allergens: null,
       dietaryDeclarations: [],

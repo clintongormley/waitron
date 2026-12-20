@@ -56,8 +56,8 @@ export function categoryDeleteImpact(
   const subtree = new Set(roots.flatMap(({ id }) => [...categoryWithDescendants(id, categories)]));
   const selectedProducts = new Set(selection.productIds);
   let selectedInside = 0;
-  for (const { id, active, primaryCategoryId } of products) {
-    if (!active || primaryCategoryId === null || !subtree.has(primaryCategoryId)) continue;
+  for (const { id, active, categoryId } of products) {
+    if (!active || categoryId === null || !subtree.has(categoryId)) continue;
     if (selectedProducts.has(id)) selectedInside++;
   }
   return {
