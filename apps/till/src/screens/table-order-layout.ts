@@ -104,6 +104,14 @@ export const orderLayoutStyles = css`
     }
   }
 
+  .screen:not(.columns) .screen-head > wt-banner[tone="warning"] {
+    margin-block-start: calc(-1 * var(--wt-space-4));
+    margin-inline: calc(-1 * var(--order-end-reach));
+  }
+  .screen-head > wt-banner[tone="warning"] {
+    border-block-end: 1px solid var(--wt-color-border);
+  }
+
   [data-order-top-bar] {
     position: sticky;
     inset-block-start: 0;

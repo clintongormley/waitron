@@ -249,7 +249,7 @@ export function draftRow(view: DraftRowView): TemplateResult {
             withEnded: false,
           },
         )}</span
-      >${review?.before !== undefined ? html`<span class="place-price">${t("floor.destination_price").replace("{zone}", review.zone)}</span>` : nothing}${more}${splittable ? nothing : rowNote(line.note)}</span
+      >${review?.before !== undefined ? html`<span class="place-reason">${t("floor.destination_price").replace("{zone}", review.zone)}</span>` : nothing}${more}${splittable ? nothing : rowNote(line.note)}</span
     >${endedMark(line) === undefined ? nothing : periodEndedMarker(endedMark(line)!)}
     ${
       review?.before !== undefined
@@ -321,6 +321,12 @@ export const draftRowStyles = css`
   }
   .row-more :is(.allergen-chip, .diet-badge):not(:last-child) {
     margin-inline-end: var(--wt-space-1);
+  }
+  .place-reason {
+    display: block;
+    font-size: var(--wt-font-size-sm);
+    color: var(--wt-color-text-muted);
+    font-weight: normal;
   }
   .draft-row .place-price {
     display: block;

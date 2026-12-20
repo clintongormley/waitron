@@ -2569,7 +2569,23 @@ describe("a handheld's zones", () => {
         expect(moved.orderId).toBe(id);
         expect(moved.draftStore?.lines[0]?.product.menuItemId).toBe("coffee-offer");
         if (repriced) {
-          expect(page.getByText("Room price").query()).toBeTruthy();
+          const reason = page.getByText("Room price").element();
+          expect.soft(getComputedStyle(reason).fontWeight).toBe("400");
+          const header = moved
+            .shadowRoot!.querySelector("[data-order-top-bar]")!
+            .getBoundingClientRect();
+          const strip = moved
+            .shadowRoot!.querySelector('wt-banner[tone="warning"]')!
+            .getBoundingClientRect();
+          expect(strip).toMatchObject({
+            top: header.bottom,
+            left:
+              header.left +
+              parseFloat(
+                getComputedStyle(moved.shadowRoot!.querySelector(".screen-head")!).borderLeftWidth,
+              ),
+            right: header.right,
+          });
           expect(
             page
               .getByText(/2[.,]00/)
