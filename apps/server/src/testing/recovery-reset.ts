@@ -49,9 +49,7 @@ export function useFailedBox() {
     await suite.node.archiveTo(join(venueDir, "node.db"));
     await writeFile(
       join(stateDir, "trading.env"),
-      "WAITRON_ENV=preproduction\nWAITRON_ONBOARDING_INTENT=prepare\nWAITRON_NODE_ID=" +
-        nodeId +
-        "\n",
+      `WAITRON_ENV=preproduction\nWAITRON_ONBOARDING_INTENT=prepare\nWAITRON_NODE_ID=${nodeId}\n`,
     );
     const state = {
       ...FRESH,

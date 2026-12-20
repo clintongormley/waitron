@@ -76,12 +76,9 @@ it("refuses a superseded primary", async () => {
 });
 it("checks current disk space even after an unrelated startup failure", async () => {
   const f = await fixture();
-  const probe = vi.spyOn(space, "freeBytes").mockResolvedValue(0);
-  try {
-    expect(await (await f.refused(409)).json()).toEqual({ reason: "full" });
-  } finally {
-    probe.mockRestore();
-  }
+  using probe = vi.spyOn(space, "freeBytes").mockResolvedValue(0);
+  expect(await (await f.refused(409)).json()).toEqual({ reason: "full" });
+  expect(probe).toHaveBeenCalled();
 });
 it("respects the venue lock", async () => {
   const f = await fixture();

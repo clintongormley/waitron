@@ -5,6 +5,7 @@ import { IncomingMessage, ServerResponse } from "node:http";
 import { Socket } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { setTimeout as delay } from "node:timers/promises";
 import { Hono } from "hono";
 import { sql } from "drizzle-orm";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -205,6 +206,13 @@ describe("reset this box", () => {
     const p = await primary(undefined, "preproduction", true);
     await stampDeployment(p.db, "preproduction");
     using clear = vi.spyOn(globalThis, "fetch").mockResolvedValue(new Response("ok"));
+    const timeout = AbortSignal.timeout;
+    using deadline = vi.spyOn(AbortSignal, "timeout").mockImplementation(() => timeout(1));
+    clear.mockImplementationOnce((_, init) =>
+      delay(1000, new Response(), { signal: init?.signal ?? undefined }),
+    );
+    expect((await resetThisBox(p, p.adminCookie).response).status).toBe(500);
+    expect(deadline).toHaveBeenCalledWith(8000);
     expect((await resetThisBox(p, p.adminCookie).response).status).toBe(202);
     expect(clear.mock.calls[0]?.[1]).toMatchObject({ method: "DELETE" });
   });
