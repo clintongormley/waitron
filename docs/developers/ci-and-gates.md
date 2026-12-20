@@ -286,7 +286,9 @@ read for each pool. Adding those observations could count an admitted job twice 
 is being prepared. Manual work and newly visible CI jobs can also occupy different slots, so the
 larger total can miss their combined load. The ordered family list puts typecheck, root guards and
 lint first, followed by ascending server shards, the stream job, and the other enabled families
-in their listed order. The existing repository, head
+in their listed order. A family row's optional `server` field caps how many of its jobs the planner
+places on the server; the rest of the server share passes to
+the families after it. The existing repository, head
 and hosted-mode checks still apply. A failed planner leaves lint and root guards on GitHub.
 
 Queue balancing requires a readable inventory, positive server capacity, both hosted counts and
@@ -3334,25 +3336,28 @@ after, with two cases added; its CI time after the change was not measured here.
 ### The Till’s twelve CI groups
 
 **20 December 2026, A2128: the Till runs in twelve groups; groups 10 to 12 always run on GitHub's
-runners.** Summed `[file-progress] end` seconds over the Till jobs rose from 6,245 (897 files,
-nightly 48456007747, 10 December) to 9,280 (956 files, nightly 50569239487, 20 December). On the
+runners.** Summed `[file-progress] end` seconds over the Till jobs, keeping the last timing of
+each path within a job, rose from 6,245 (897 files, nightly 48456007747, 10 December) to 9,280
+(956 files, nightly 50569239487, 20 December). The two runs differ in revision, runner and file
+set, so how much of the rise is the suite is not established. On the
 20 December run the nine test steps took 343–456 s, 392 s on average, and group 7 hit the 450 s
 deadline, so its unfinished files are missing from that sum. Waitron Cloud's runners still admit
-only `test-till-1` to `test-till-9`, so the `test-till` job's `runs-on` sends a group above 9 to
-`ubuntu-latest` on every attempt, and the planner's `test-till` row carries `"server":9`: it counts
-twelve jobs, as the queue watchdog's inventory needs, but places at most nine on the server.
-Guards: "keeps till shards above 9 on GitHub's runners on every attempt" in
-`scripts/ci-workflow.test.mjs` and "places no more of a family on the server than its server
+only `test-till-1` to `test-till-9` (`scripts/disposable-tests/ci-identity.mjs:4` and
+`deploy/disposable-tests/session.py:68` in waitron-cloud at `58d3f5ed2`), so the `test-till`
+job's `runs-on` sends a group above 9 to `ubuntu-latest` on every attempt, and the planner's
+`test-till` row carries `"server":9`: it counts twelve jobs, as the queue watchdog's inventory
+needs, but places at most nine on the server. Guards: "keeps till shards above 9 on GitHub's
+runners on every attempt", weaker than its name (a pull request's attempts 1 and 2 only), and the admitted list in
+"gives every server job the name and label its runner accepts", both in
+`scripts/ci-workflow.test.mjs`, and "places no more of a family on the server than its server
 limit" in `scripts/ci-hosted-route.test.mjs`. Once Cloud admits `test-till-10` to `test-till-12`
-(Cloud item D737), remove the cap and the `server` field together.
+(Cloud item D737), remove the cap and the `server` field together, raise `test-till` to 12 in that
+admitted list, and delete "keeps till shards above 9 on GitHub's runners on every attempt".
 
 A1027 moved the Till to nine groups on 5 December 2026 using the table available that day.
 CI merges every group's coverage report. The sequencer assigns whole files. A1870 moves the three
 equipment and profile suites out of `src/till-app.test.ts` into
-`src/till-app-device-management.test.ts` so they can run in a different group. The two
-files share the original app fixture and divide the original file's weight in proportion
-to their local Chromium times. See the [6 December refresh](#package-duration-tables) for the
-other measured weights.
+`src/till-app-device-management.test.ts` so they can run in a different group.
 
 **14 December 2026, A2047: the Till's test step gets 450 seconds, not 360; still nine groups.**
 "Run the till shard" step times on coverage-on nightly runs: 48456007747 (10 Dec) 229–311 s;
@@ -3762,12 +3767,14 @@ weights, not a measured speed improvement.
 **20 December 2026, A2128.** The Till table takes the medians of the eight passing Till jobs of
 [nightly 50569239487](https://github.com/clintongormley/waitron/actions/runs/50569239487) at
 `3557e6924e8a066bec518f6b16a11fea9cc981b8`; group 7 failed at its deadline, so its files keep
-their earlier weights. Every first checkout took at most ten seconds. Of the 957 paths
-`vitest list` gave on this branch, 849 take a new weight, 106 keep an old one and two
+their earlier weights. Every first checkout took at most ten seconds. This entry records no check
+of GitHub's incident history or of download errors. This refresh uses one run, not the six the
+procedure asks for. Of the 957 paths `vitest list` gave at
+`0921b15b7c52efa7319bfc2e75a9c1e51e5272fc`, 849 take a new weight, 106 keep an old one and two
 (`src/screens/till-own-time.test.ts` and `src/state/order-alerts.test.ts`) have no row. Scored
 with `balancedShards`, the new table gives 995 file-seconds per group across nine groups and
 746 across twelve. The commands are those of the 6 December refresh below, with the logs of the
-passing jobs only.
+passing jobs only and `0921b15b7c52efa7319bfc2e75a9c1e51e5272fc` in place of its refresh base.
 
 **16 December 2026, A2079.** The Till refresh used 45 passing coverage jobs from
 [11 December](https://github.com/clintongormley/waitron/actions/runs/48697460350),

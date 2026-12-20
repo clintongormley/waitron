@@ -275,7 +275,8 @@ measured shards are inside the four-minute target; revisit a package when a job 
 The Till runs in twelve groups, with a 450 s test-step limit rather than 360 (A2047, A2128,
 [why](../developers/ci-and-gates.md#till-ci-group-count)). Groups 10 to 12 run only on GitHub's
 runners until Waitron Cloud's disposable runners admit `test-till-10` to `test-till-12` (Cloud
-D737); then remove the cap in `test-till`'s `runs-on` and the planner row's `server` limit. Once
+D737); then follow the removal steps in
+[the Till's twelve CI groups](../developers/ci-and-gates.md#till-ci-group-count). Once
 each Till job finishes in about four minutes, bring the limit back to 360 s.
 The till duration table packs the parties file and its three moved closing groups on separate shards. The original 714 cases totalled 235 seconds of case time in the [24 November nightly](https://github.com/clintongormley/waitron/actions/runs/45311390022/job/138168403875).
 
