@@ -473,6 +473,25 @@ describe("the Wrong VAT rates sheet", () => {
     },
   );
 
+  it.each(["ca-ES", "ca-ES-valencia"] as const)(
+    "elides the article before day 1 and day 11 and ends on one full stop after an abbreviated month in %s",
+    async (language) => {
+      const story = async (startsOn: string, recordedOn: string) =>
+        worksheetRows(
+          (await wrongSheet([{ ...PICTURE, startsOn, recordedOn }], language)).sheet,
+        )[1]![0];
+      expect(await story("2026-09-01", "2026-09-11")).toBe(
+        "Es va cobrar el 10 %; havia de ser el 21 % des de l’1 set. 2026. Registrat l’11 set. 2026 per Ana Garcia; el tipus del producte va passar a ser el 21 % des de l’11 set.",
+      );
+      expect(await story("2026-11-11", "2026-12-01")).toBe(
+        "Es va cobrar el 10 %; havia de ser el 21 % des de l’11 nov. 2026. Registrat l’1 des. 2026 per Ana Garcia; el tipus del producte va passar a ser el 21 % des de l’1 des.",
+      );
+      expect(await story("2026-09-15", "2026-05-15")).toBe(
+        "Es va cobrar el 10 %; havia de ser el 21 % des del 15 set. 2026. Registrat el 15 maig 2026 per Ana Garcia; el tipus del producte va passar a ser el 21 % des del 15 maig.",
+      );
+    },
+  );
+
   it("heads an overpaid block's last column VAT overpaid and says the accountant decides on a return already filed", async () => {
     const overpaid: WrongVatRateBlock = {
       ...PICTURE,

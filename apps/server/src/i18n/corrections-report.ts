@@ -13,6 +13,10 @@ export interface WrongVatStory {
 const listed = (items: readonly string[], and: string): string =>
   items.length < 2 ? items.join("") : `${items.slice(0, -1).join(", ")}${and}${items.at(-1)}`;
 
+/** Catalan elides the article before a day said with a vowel sound: «l’1», «l’11». */
+const catalanDay = (day: string, article: "el" | "del"): string =>
+  /^1{1,2} /.test(day) ? `${article === "el" ? "" : "de "}l’${day}` : `${article} ${day}`;
+
 const catalan = {
   summarySheet: "Resum",
   rowsSheet: "Correccions",
@@ -85,7 +89,7 @@ const catalan = {
       " i ",
     ),
   wrongStory: (story: WrongVatStory) =>
-    `${story.charged === null ? "Havia" : `Es va cobrar ${story.charged}; havia`} de ser el ${story.right} des del ${story.startsOn}. Registrat el ${story.recordedOn} per ${story.recordedBy}; el tipus del producte va passar a ser el ${story.right} des del ${story.rateFrom}.`,
+    `${story.charged === null ? "Havia" : `Es va cobrar ${story.charged}; havia`} de ser el ${story.right} des ${catalanDay(story.startsOn, "del")}. Registrat ${catalanDay(story.recordedOn, "el")} per ${story.recordedBy}; el tipus del producte va passar a ser el ${story.right} des ${catalanDay(story.rateFrom, "del")}${story.rateFrom.endsWith(".") ? "" : "."}`,
   wrongDirection: {
     short: "Tipus massa baix: es deu l’IVA que falta.",
     overpaid:
@@ -326,7 +330,14 @@ export const CORRECTIONS_REPORT_WORDS = {
   "ca-ES": catalan,
   "ca-ES-valencia": {
     ...catalan,
-    kinds: { ...catalan.kinds, issued_late: "Emesa després del període de la seua venda" },
+    kinds: {
+      ...catalan.kinds,
+      date_moved_out: "Data traslladada (eixida)",
+      issued_late: "Emesa després del període de la seua venda",
+    },
+    rowColumns: catalan.rowColumns.map((column, index) =>
+      index === 3 ? "Número de la factura que corregix" : column,
+    ),
     wrongNothing: "No hi ha tipus d’IVA erronis registrats en este període",
     wrongTitle: (product: string) => `Tipus d’IVA per a emportar erroni — ${product}`,
     wrongDirection: {
