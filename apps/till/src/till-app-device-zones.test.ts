@@ -2353,7 +2353,6 @@ describe("a handheld's zones", () => {
     await vi.waitFor(() => expect(activeTab(el)).resolves.toBe(zoneId));
   }
 
-
   const placementCases = [
     "phone-portrait",
     "till",
