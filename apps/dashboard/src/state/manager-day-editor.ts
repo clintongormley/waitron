@@ -210,7 +210,7 @@ export class ManagerDayEditor implements ReactiveController {
     return this.stale ? html`<p role="status">${t("attendance.stale")}</p>` : nothing;
   }
 
-  /** `handleRetries` is for a page whose host does not already listen for the retry events. */
+  /** `handleRetries` is for a page whose host does not already listen for `retry-attendance-command`. */
   dialog(
     backLabel: string,
     { handleRetries = false, retryRead = () => this.retryRead() }: DialogOptions = {},
@@ -235,7 +235,6 @@ export class ManagerDayEditor implements ReactiveController {
       @correction-save=${(event: CustomEvent<{ changes: AttendanceChange[]; reason: string }>) =>
         this.#propose(event)}
       @correction-cancel=${() => this.close()}
-      @retry-attendance=${handleRetries ? () => void this.retryRead() : nothing}
       @retry-attendance-command=${handleRetries ? () => commands.retryCommand() : nothing}
     ></workforce-attendance-correction-dialog>`;
   }

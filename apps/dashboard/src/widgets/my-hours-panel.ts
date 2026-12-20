@@ -787,7 +787,6 @@ export class MyHoursPanel extends LitElement {
           this.#commands.actionError = "";
           this.editorOpen = false;
         }}
-        @retry-attendance=${() => void this.#retryRead()}
         @retry-attendance-command=${() => this.#commands.retryCommand()}
       ></workforce-attendance-correction-dialog>
     </div>`;
