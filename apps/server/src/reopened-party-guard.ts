@@ -1,5 +1,5 @@
 import { alias } from "drizzle-orm/sqlite-core";
-import { and, eq, exists, isNull, or } from "drizzle-orm";
+import { and, eq, exists, isNull, or, sql } from "drizzle-orm";
 import {
   billReopenings,
   saleLineDishes,
@@ -10,6 +10,11 @@ import {
 import { AppError } from "@waitron/shared";
 import { guardParty, partyFamily, requireOpenParty, type PartyCommand } from "./parties.js";
 import "./errors.js";
+
+/** Whether the read bill holds an open reopening, for a read of `working_orders`. */
+export const reopenedColumn = sql<boolean>`exists (
+    select 1 from bill_reopenings r where r.working_order_id = working_orders.id and r.closed_at is null
+  )`.mapWith(Boolean);
 
 /**
  * {@link guardParty}, which also admits a party that is not open for its bill `billId` that

@@ -1,4 +1,5 @@
-import { isUnansweredCopy, reopenedColumn } from "./copied-bill-mark.js";
+import { isUnansweredCopy } from "./copied-bill-mark.js";
+import { reopenedColumn } from "./reopened-party-guard.js";
 import { outsideCardDetails, resolveOtherCardMachine } from "./outside-card.js";
 import { withIssuanceTransaction } from "@waitron/core";
 import { prepareIssueClock, type TrustedReading } from "@waitron/fiscal";

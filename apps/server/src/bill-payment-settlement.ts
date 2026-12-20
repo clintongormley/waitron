@@ -38,7 +38,7 @@ import {
   billPaymentTotal,
 } from "./bill-payment-rows.js";
 import type { BillPaymentDeps } from "./bill-payment-types.js";
-import { reopenedColumn } from "./copied-bill-mark.js";
+import { reopenedColumn } from "./reopened-party-guard.js";
 import { clearBillRequestIfPaid } from "./bill-request.js";
 import { billHasUnsent } from "./bill-unsent.js";
 import { CANCELLED, endCancelledBill, isCancelled } from "./cancelled-bill.js";

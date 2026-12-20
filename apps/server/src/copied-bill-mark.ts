@@ -1,14 +1,9 @@
-import { inArray, sql } from "drizzle-orm";
+import { inArray } from "drizzle-orm";
 import { workingOrders, type Transaction } from "@waitron/db";
 import { AppError } from "@waitron/shared";
 import "./errors.js";
 
 type BillStatus = (typeof workingOrders.$inferSelect)["status"];
-
-/** Whether the read bill holds an open reopening, for a read of `working_orders`. */
-export const reopenedColumn = sql<boolean>`exists (
-    select 1 from bill_reopenings r where r.working_order_id = working_orders.id and r.closed_at is null
-  )`.mapWith(Boolean);
 
 /** Whether a bill copied from the old box still waits for staff to answer whether its table paid
  * there; a reopened bill carrying the mark does too. */
