@@ -136,13 +136,6 @@ export class LoginScreen extends LitElement {
       .notice {
         color: var(--wt-color-text);
       }
-      .notice[data-tone="error"] {
-        color: var(--wt-color-danger);
-        font-weight: var(--wt-font-weight-bold);
-        border: 1px solid var(--wt-color-danger);
-        border-radius: var(--wt-radius-md);
-        padding: var(--wt-space-2) var(--wt-space-3);
-      }
 
       .remember-choice {
         display: flex;
@@ -560,11 +553,13 @@ export class LoginScreen extends LitElement {
   /** `wt-change` is composed, so without `stopPropagation` it would reach the app shell too. */
   #onEmailChange(event: CustomEvent<{ value: string }>): void {
     event.stopPropagation();
+    this.#dismissSessionNotice();
     this.email = event.detail.value;
   }
 
   #onPasswordChange(event: CustomEvent<{ value: string }>): void {
     event.stopPropagation();
+    this.#dismissSessionNotice();
     this.password = event.detail.value;
     this.#dismissRefusal("new-password");
   }
@@ -1016,6 +1011,7 @@ export class LoginScreen extends LitElement {
       if (attempt !== this.passkeyAttempt) return;
       this.#clearConditionalRenewal();
       if (response === null || !this.#canUseConditionalPasskey()) return;
+      this.#dismissSessionNotice();
       challengeAgeAtChoice = Date.now() - receivedAt;
       this.errorKey = null;
       const out = await this.#verifyPasskey(challengeHandle, options, response, attempt);
@@ -1040,7 +1036,8 @@ export class LoginScreen extends LitElement {
         this.errorKey = "passkey.challenge_expired";
         if (!retried) void this.#conditionalPasskeyLogin({ quiet: true, retried: true });
       } else {
-        // Before a passkey is picked nobody asked for this attempt, so an earlier message stays.
+        // Background autofill must not replace the reason sign-in reopened.
+        if (this.noticeCode && FAILURE_NOTICES.has(this.noticeCode)) return;
         this.errorKey ??= code || "passkey.verification_failed";
       }
     }
@@ -1177,7 +1174,13 @@ export class LoginScreen extends LitElement {
       <div class="other-ways">${others}</div>`;
   }
 
+  #dismissSessionNotice(): void {
+    if (this.noticeCode && FAILURE_NOTICES.has(this.noticeCode)) this.noticeCode = null;
+  }
+
   #methodActions(primary: TemplateResult, message: string) {
+    if (!message && this.noticeCode && FAILURE_NOTICES.has(this.noticeCode))
+      message = codeMessage(this.noticeCode);
     return html`${formMessage(linkAddress(message, this.refusal?.params))}${primary}${this.#otherWays()}`;
   }
 
@@ -1227,16 +1230,18 @@ export class LoginScreen extends LitElement {
       this.step === "password" && this.recovery !== null ? this.#resetSeconds() : 0;
     const invitation = this.step === "setup-account";
     return html`
-      <div class="screen">
+      <div
+        class="screen"
+        @click=${(event: Event) => {
+          if (event.target instanceof Element && event.target.closest("wt-button, a, label, input"))
+            this.#dismissSessionNotice();
+        }}
+      >
         ${
-          this.noticeCode && this.noticeCode !== "management_session.required"
-            ? html`<p
-                class="notice"
-                role="status"
-                data-tone=${FAILURE_NOTICES.has(this.noticeCode) ? "error" : nothing}
-              >
-                ${codeMessage(this.noticeCode)}
-              </p>`
+          this.noticeCode &&
+          this.noticeCode !== "management_session.required" &&
+          !FAILURE_NOTICES.has(this.noticeCode)
+            ? html`<p class="notice" role="status">${codeMessage(this.noticeCode)}</p>`
             : nothing
         }
         ${

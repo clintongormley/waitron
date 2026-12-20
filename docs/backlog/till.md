@@ -49,7 +49,9 @@ red line above the buttons, restyled bold with the warning sign. The floating re
 with no buttons (lists, an item gone, the floor map, the boards). Replaces A1976's box on the order
 screen and in windows. Parts 1 (the shared red line: forms, the till's windows, the table's and the
 Counter's order screens and the box pages' forms) and 2 (a wrong PIN) of the spec's suggested parts are done.
-Part 4 covers Dashboard and packages. Spec and full inventory:
+Part 4 still needs a decision on where to show a refused Save for a tax-office file.
+The Dashboard still shows it in the file pop-up (`dashboard-app.ts`, `#taxOfficeToastView`).
+Spec and full inventory:
 `docs/superpowers/specs/2026-12-13-a2037-one-look-per-error-design.md`.
 
 ## A1569. Dish information and sold-out wording on the till
@@ -610,8 +612,7 @@ the same box above those buttons; on the till's PIN keypads a wrong PIN or two d
 - **The sheets and the windows that still draw their own red line**, and the clocking-in screen outside the shell. A
   refusal raised while Pay fills a phone's screen is behind it until Pay closes. Finish table's "A bill for
   this table is still unpaid." is still a red-outlined box in the order, with its buttons and a hint.
-- **The kitchen boards, the Counter's list and a receipt found again;** the Dashboard refusals still shown as a pop-up, then the pop-up's red
-  stripe.
+- **The kitchen boards, the Counter's list and a receipt found again.**
 
 ## A1984. A quieter order screen on the phone
 

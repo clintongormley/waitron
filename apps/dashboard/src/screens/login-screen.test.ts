@@ -2554,6 +2554,16 @@ describe("login-screen: passkey autofill after idle", () => {
     return el;
   }
 
+  it("keeps the expiry reason when background passkey options fail before a choice", async () => {
+    const api = stubApi({
+      passkeyAuthOptions: vi.fn().mockRejectedValue({ code: "connection.failed" }),
+    });
+    const el = await mountAfterExpiry(api);
+    await vi.waitFor(() => expect(api.passkeyAuthOptions).toHaveBeenCalledOnce());
+    await flush(el);
+    expect(await bottomOf(el)).toBe(codeMessage("management_session.expired"));
+  });
+
   function browserRequest(index: number) {
     return vi.mocked(navigator.credentials.get).mock.calls[index]![0]!;
   }
@@ -2713,7 +2723,8 @@ describe("login-screen: passkey autofill after idle", () => {
       await vi.advanceTimersByTimeAsync(FOUR_MINUTES);
       expect(api.passkeyAuthOptions).toHaveBeenCalledTimes(2);
       expect(navigator.credentials.get).toHaveBeenCalledOnce();
-      expect(await bottomOf(el)).toBe("");
+      expect(await bottomOf(el)).toBe(codeMessage("management_session.expired"));
+      expect(el.shadowRoot!.querySelectorAll(".form-message")).toHaveLength(1);
 
       await resume();
       await vi.waitFor(() => expect(navigator.credentials.get).toHaveBeenCalledTimes(2));
@@ -2767,9 +2778,8 @@ describe("login-screen: passkey autofill after idle", () => {
       await vi.waitFor(() => expect(navigator.credentials.get).toHaveBeenCalledTimes(2));
       expect(browserRequest(1).mediation).toBe("conditional");
       expect(await bottomOf(el)).toBe(codeMessage("passkey.challenge_expired"));
-      expect(el.shadowRoot!.querySelector(".notice")!.textContent!.trim()).toBe(
-        codeMessage("management_session.expired"),
-      );
+      expect(el.shadowRoot!.querySelectorAll(".form-message")).toHaveLength(1);
+      expect(el.shadowRoot!.textContent).not.toContain(codeMessage("management_session.expired"));
       expect(el.shadowRoot!.querySelector("[data-test=passkey-recovery-choices]")).toBeNull();
       expect(verify).toHaveBeenCalledOnce();
 
@@ -3573,8 +3583,29 @@ describe("login-screen: the sign-in card", () => {
     themes.map((theme) => [code, theme] as const),
   );
 
+  it.each([
+    ["passkey", "passkey-login"],
+    ["password", "submit"],
+    ["google", "google-login"],
+  ])("clears expiry on the next action for a remembered %s account", async (method, primary) => {
+    localStorage.setItem(
+      "waitron-login-preference",
+      JSON.stringify({ email: "owner@example.com", method }),
+    );
+    const { el } = await mountWidget<LoginScreen>("dashboard-login-screen", {
+      api: stubApi({ getGoogleConfig: vi.fn().mockResolvedValue({ configured: true }) }),
+      noticeCode: "management_session.expired",
+    });
+    await flush(el);
+    const line = card(el).querySelector(".form-message[role=alert]");
+    expect(line?.nextElementSibling?.getAttribute("data-test")).toBe(primary);
+    click(el, method === "password" ? "passkey-login" : "use-password");
+    await flush(el);
+    expect(card(el).textContent).not.toContain(codeMessage("management_session.expired"));
+  });
+
   it.each(failureNotices)(
-    "draws the %s notice as an error, first in the card and above the heading (%s theme)",
+    "draws the %s notice above the primary sign-in button (%s theme)",
     async (code, theme) => {
       const { el } = await mountWidget<LoginScreen>(
         "dashboard-login-screen",
@@ -3583,15 +3614,10 @@ describe("login-screen: the sign-in card", () => {
       );
       await flush(el);
       const screen = card(el);
-      const notice = screen.querySelector<HTMLElement>(".notice")!;
+      const notice = screen.querySelector<HTMLElement>(".form-message[role=alert]")!;
       expect(notice.textContent!.trim()).toBe(codeMessage(code));
-      expect(notice.getAttribute("role")).toBe("status");
-      expect(notice.dataset.tone).toBe("error");
-      expect(screen.firstElementChild).toBe(notice);
-      expect(
-        notice.compareDocumentPosition(screen.querySelector("h1")!) &
-          Node.DOCUMENT_POSITION_FOLLOWING,
-      ).toBeTruthy();
+      expect(notice.nextElementSibling).toBe(screen.querySelector("[data-test=continue]"));
+      expect(notice.querySelectorAll("[data-danger-icon]")).toHaveLength(1);
       const danger = tokenValue(el, "color", "var(--wt-color-danger)");
       // Control: a plain notice in the text colour must not satisfy the colour checks below.
       expect(danger).not.toBe(tokenValue(el, "color", "var(--wt-color-text)"));
@@ -3599,14 +3625,12 @@ describe("login-screen: the sign-in card", () => {
       expect(style.color).toBe(danger);
       expect(style.fontWeight).toBe(tokenValue(el, "font-weight", "var(--wt-font-weight-bold)"));
       expect(style.fontWeight).not.toBe("400");
-      expect(style.borderTopWidth).toBe("1px");
-      expect(style.borderTopStyle).toBe("solid");
-      expect(style.borderTopColor).toBe(danger);
-      expect(style.borderTopLeftRadius).toBe(
-        tokenValue(el, "border-top-left-radius", "var(--wt-radius-md)"),
-      );
-      expect(style.paddingTop).toBe(tokenValue(el, "padding-top", "var(--wt-space-2)"));
-      expect(style.paddingLeft).toBe(tokenValue(el, "padding-left", "var(--wt-space-3)"));
+      expect(style.borderTopWidth).toBe("0px");
+      expect(style.marginTop).toBe("16px");
+      expect(style.marginBottom).toBe("12px");
+      input(el, "email", "owner@example.com");
+      await flush(el);
+      expect(screen.textContent).not.toContain(codeMessage(code));
     },
   );
 
@@ -3679,7 +3703,7 @@ describe("login-screen: the sign-in card", () => {
         noticeCode: "management_session.expired",
       });
       await flush(el);
-      expect(card(el).querySelector(".notice")!.textContent!.trim()).toBe(
+      expect(card(el).querySelector(".form-message")!.textContent!.trim()).toBe(
         codeMessage("management_session.expired"),
       );
       expect(card(el).querySelector("wt-input")).not.toBeNull();

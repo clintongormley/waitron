@@ -120,7 +120,9 @@ describe("setup's Recovery pack step", () => {
     await vi.waitFor(() =>
       expect(text(el, "[data-test=print-failed]")).toBe("Your browser blocked printing."),
     );
-    expect(q(el, "[data-test=print-failed]")!.getAttribute("role")).toBe("alert");
+    expect(q(el, "[data-test=print-failed]")!.closest(".form-message")!.getAttribute("role")).toBe(
+      "alert",
+    );
     expect(q(el, "[data-test=pack-continue]")).toBeNull();
   });
 
@@ -148,7 +150,9 @@ describe("setup's Recovery pack step", () => {
     const el = await mountStep();
     await userEvent.click(q(el, "[data-test=copy]")!);
     await vi.waitFor(() => expect(text(el, "[data-test=copy-failed]")).toBe("Copy did not work."));
-    expect(q(el, "[data-test=copy-failed]")!.previousElementSibling?.className).toBe("master-key");
+    expect(
+      q(el, "[data-test=copy-failed]")!.closest(".form-message")!.previousElementSibling?.className,
+    ).toBe("master-key");
     expect(q(el, "[data-test=copied]")).toBeNull();
     expect(q(el, "[data-test=pack-continue]")).toBeNull();
   });

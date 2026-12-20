@@ -80,6 +80,7 @@ describe("wt-qr-scanner", () => {
     const el = (await mount(SCANNER)) as WtQrScanner;
     await expect.poll(() => el.shadowRoot!.querySelector("video")).not.toBeNull();
     host.style.setProperty("--wt-color-danger", "rgb(16, 17, 18)");
+    host.style.setProperty("--wt-font-size-md", "17px");
     host.style.setProperty("--wt-font-size-lg", "23px");
     host.style.setProperty("--wt-font-weight-bold", "800");
     const line = () => el.shadowRoot!.querySelector<HTMLElement>("[data-scanner-message]")!;
@@ -89,11 +90,12 @@ describe("wt-qr-scanner", () => {
     el.message = "That is not the code";
     await el.updateComplete;
 
-    expect(line().getAttribute("role")).toBe("alert");
-    expect(el.shadowRoot!.querySelector("video")!.nextElementSibling).toBe(line());
+    const refusal = line().closest(".form-message[role=alert]")!;
+    expect(refusal.querySelectorAll("[data-danger-icon]")).toHaveLength(1);
+    expect(el.shadowRoot!.querySelector("video")!.nextElementSibling).toBe(refusal);
     const style = getComputedStyle(line());
     expect(style.color).toBe("rgb(16, 17, 18)");
-    expect(style.fontSize).toBe("23px");
+    expect(style.fontSize).toBe("20px");
     expect(parseFloat(style.fontSize)).toBeGreaterThan(hintSize);
     expect(style.fontWeight).toBe("800");
     expect(style.fontStyle).toBe("normal");

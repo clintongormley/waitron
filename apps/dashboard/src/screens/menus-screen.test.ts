@@ -7498,7 +7498,7 @@ describe("publishing", () => {
       .poll(
         () =>
           app.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-banner"]>(
-            '[data-test="save-refusal"]',
+            '.toast-stack > [data-test="save-refusal"][variant="floating-dismissible"]',
           )?.message,
       )
       .toBe("The schedule change for Lunch Menu was not confirmed.");

@@ -21,7 +21,7 @@ export const catalanBackupRecovery = {
   "master_key_shown.copy": "Copia",
   "master_key_shown.copied": "S’ha copiat.",
   "master_key_shown.copy_failed": "No s’ha pogut copiar.",
-  "master_key_shown.print_failed": "El navegador ha blocat la impressió. Tria «Descarrega».",
+  "master_key_shown.print_failed": "El navegador ha blocat la impressió.",
   "master_key_shown.continue": "Continua",
   "backup_check.heading": "Comprova una còpia de seguretat",
   "backup_check.intro":

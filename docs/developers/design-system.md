@@ -978,7 +978,8 @@ What each element sends, and what its code does not show at a glance:
   A list read owns its own feedback.
 - `wt-master-key-box`: nothing is drawn until `copy` and `masterKey` are set; the screen owns the
   button that carries on. `wt-master-key-used` — `{ action }`, for Download, a Print whose window
-  opened and a Copy the browser accepted.
+  opened and a Copy the browser accepted. A refused Copy or Print shows `copyFailed` or
+  `printFailed` on the shared red line above the buttons.
 - `wt-master-key-input`: set `readPack` to `loadRecoveryPackReader` and `maxPdfBytes` to
   `MAX_PACK_PDF`: until it is set every PDF is refused. Nothing is drawn until `copy` is set
   (`MASTER_KEY_FIELD_WORDS`). A server's refusal of the key goes in `error`, worded by the host and
@@ -986,7 +987,8 @@ What each element sends, and what its code does not show at a glance:
   `wt-qr-read` and `wt-qr-unavailable` at the scanner, and every inner event. `wt-change` —
   `{ masterKey? }`, only while the field holds a whole key.
 - `wt-qr-scanner`: every word comes from the caller. It keeps reading after every code until
-  `stop()`, so a caller that refuses a code sets `message` and lets it go on. `freeze()` stops it
+  `stop()`, so a caller that refuses a code sets `message` and lets it go on.
+  The shared red line appears below the video. `freeze()` stops it
   as `stop()` does and leaves the last picture on the video. `canFilm()` says
   whether the browser has `getUserMedia`. A subclass overrides the protected `onFrame(text)`, as the
   till's `till-equipment-scanner` does. `wt-qr-read` — `{ text }`, again on later frames;

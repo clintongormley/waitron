@@ -1,6 +1,7 @@
 import { LitElement, css, html, nothing, type PropertyValues } from "lit";
 import { customElement, property, query, state } from "lit/decorators.js";
 import type jsQR from "jsqr";
+import { formMessage, formMessageStyles } from "./wt-form-actions.js";
 import { baseStyles } from "../base-styles.js";
 
 /** How often a frame is read from the camera. */
@@ -24,6 +25,7 @@ export function canFilm(): boolean {
 export class WtQrScanner extends LitElement {
   static override styles = [
     baseStyles,
+    formMessageStyles,
     css`
       :host {
         display: flex;
@@ -121,12 +123,6 @@ export class WtQrScanner extends LitElement {
         .camera {
           border: var(--wt-field-line-width) solid CanvasText;
         }
-      }
-
-      .refusal {
-        color: var(--wt-color-danger);
-        font-size: var(--wt-font-size-lg);
-        font-weight: var(--wt-font-weight-bold);
       }
     `,
   ];
@@ -300,7 +296,7 @@ export class WtQrScanner extends LitElement {
     }
     ${
       !failed && this.message
-        ? html`<p class="message refusal" data-scanner-message role="alert">${this.message}</p>`
+        ? formMessage(html`<span data-scanner-message>${this.message}</span>`)
         : framed
           ? nothing
           : html`<p class="message" data-scanner-message role="status">

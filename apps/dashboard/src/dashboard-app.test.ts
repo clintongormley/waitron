@@ -333,6 +333,7 @@ function stubApi(overrides: Record<string, unknown> = {}): DashboardApi {
     getDiskStop: vi.fn().mockResolvedValue({ stopped: false, deleted: null }),
     listHandledAlerts: vi.fn().mockResolvedValue({ visible: false, alerts: [] }),
     markIncidentHandled: vi.fn().mockResolvedValue(undefined),
+    passkeyAuthOptions: vi.fn().mockResolvedValue(null),
     passkeySignals: vi.fn().mockResolvedValue({
       rpId: "localhost",
       userId: "cDE",
@@ -9827,7 +9828,9 @@ describe("alerts in the shell", () => {
 describe("dashboard-app: session signals", () => {
   const DEADLINE_KEY = "waitron-management-session-deadline";
   const notice = (el: DashboardApp) =>
-    login(el)?.shadowRoot!.querySelector<HTMLElement>(".notice")?.textContent?.trim() ?? null;
+    login(el)
+      ?.shadowRoot!.querySelector<HTMLElement>(".notice, .form-message[role=alert]")
+      ?.textContent?.trim() ?? null;
   const sessionInvalid = (code: string) =>
     window.dispatchEvent(new CustomEvent("waitron-session-invalid", { detail: { code } }));
   const otherTabDeadline = (newValue: string | null, key = DEADLINE_KEY) =>
@@ -9925,6 +9928,27 @@ describe("dashboard-app: session signals", () => {
     await flush(el);
     expect(notice(el)).toBeNull();
     expect(location.pathname).toBe("/staff");
+  });
+
+  it("explains a second expiry after the first was cleared and the person signed back in", async () => {
+    const { el } = await signedIn();
+    const code = "management_session.expired";
+    sessionInvalid(code);
+    await flush(el);
+    expect(notice(el)).toBe(codeMessage(code));
+    login(el)!
+      .shadowRoot!.querySelector("wt-input")!
+      .dispatchEvent(new CustomEvent("wt-change", { detail: { value: "owner@example.com" } }));
+    await flush(el);
+    expect(notice(el)).toBeNull();
+    login(el)!.dispatchEvent(
+      new CustomEvent("logged-in", { bubbles: true, composed: true, detail: {} }),
+    );
+    await flush(el);
+    expect(overview(el)).not.toBeNull();
+    sessionInvalid(code);
+    await flush(el);
+    expect(notice(el)).toBe(codeMessage(code));
   });
 
   it("returns to login on a no-session refusal in a session signed into after a sign-out", async () => {

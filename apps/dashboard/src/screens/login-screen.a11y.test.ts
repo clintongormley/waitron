@@ -157,7 +157,7 @@ describe.each(["light", "dark"] as const)("login-screen a11y (%s theme)", (theme
       theme,
     );
     await flush(el);
-    expect(el.shadowRoot!.querySelector(".notice")).not.toBeNull();
+    expect(el.shadowRoot!.querySelector(".notice, .form-message[role=alert]")).not.toBeNull();
     await expectNoA11yViolations(host);
   });
 

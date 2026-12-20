@@ -16,7 +16,7 @@ const COPY = {
   copy: "Copy",
   copied: "Copied.",
   copyFailed: "Copy did not work. Use Download or Print, or write the key down.",
-  printFailed: "Your browser blocked printing. Use Download instead.",
+  printFailed: "Your browser blocked printing.",
 };
 
 async function box(theme: "light" | "dark", pdf: boolean): Promise<WtMasterKeyBox> {

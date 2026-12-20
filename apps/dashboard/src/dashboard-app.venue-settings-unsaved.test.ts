@@ -825,6 +825,12 @@ it.each([
     history.back();
     await choose(app, "discard");
     await expect.poll(() => selected(app)).toBe("languages");
+    const alerts =
+      app.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-toast"]>("[data-test=alert-toast]")!;
+    alerts.message = "Two alerts";
+    alerts.open = true;
+    await alerts.updateComplete;
+    const pageTop = settings(app).getBoundingClientRect().top;
     refuse();
     const notice = () =>
       app.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-banner"]>(
@@ -837,7 +843,13 @@ it.each([
     await expect
       .poll(() => notice()?.shadowRoot?.querySelector("p")?.textContent?.trim())
       .toBe(words);
+    expect(notice()!.variant).toBe("floating-dismissible");
+    expect(notice()!.parentElement!.classList.contains("toast-stack")).toBe(true);
+    expect(settings(app).getBoundingClientRect().top).toBe(pageTop);
     const box = notice()!.getBoundingClientRect();
+    expect(alerts.getBoundingClientRect().top - box.bottom).toBe(8);
+    alerts.open = false;
+    await alerts.updateComplete;
     expect(box.width).toBeGreaterThan(0);
     expect(box.right).toBeLessThanOrEqual(width);
     expect(box.top).toBeGreaterThanOrEqual(0);
@@ -848,8 +860,17 @@ it.each([
     expect(native.matches(":modal")).toBe(false);
     expect(dialog.querySelector<WtFormActions>("wt-form-actions")!.error).toBe("");
     expect(await tabStillClickable(app, "languages")).toBe(true);
-    notice()!.shadowRoot!.querySelector<HTMLElement>("wt-button")!.click();
+    app.shadowRoot!.querySelector<HTMLElement>("[data-test=nav-overview]")!.click();
+    await expect.poll(() => location.pathname).toBe("/overview");
+    expect(notice()?.message).toBe(words);
+    history.back();
+    await expect.poll(() => settings(app)).toBeTruthy();
+    expect(notice()?.message).toBe(words);
+    notice()!.shadowRoot!.querySelector<HTMLElement>("wt-icon-button")!.click();
     await expect.poll(notice).toBeNull();
+    expect(settings(app).shadowRoot!.activeElement).toBe(
+      settings(app).shadowRoot!.querySelector("h1"),
+    );
   },
 );
 

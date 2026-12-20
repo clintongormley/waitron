@@ -62,6 +62,7 @@ import { dashboardAppStyles } from "./dashboard-app.styles.js";
 import { DRAWER_BREAKPOINT, FOLDED_BY_DEFAULT, readStoredFold, storeFold } from "./sidebar-fold.js";
 import { collectSearchDestinations, validSearchDestinationPath } from "./nav-destinations.js";
 import { departmentReceiptSearchDestinations } from "./department-receipt-setting-search.js";
+import { focusAsHeading } from "@waitron/ui/src/heading-focus.js";
 import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-icon.js";
 import "@waitron/ui/src/components/wt-input.js";
@@ -624,6 +625,11 @@ export class DashboardApp extends LitElement {
       .toast-stack > * {
         pointer-events: auto;
       }
+      .toast-stack > wt-banner {
+        --wt-floating-refusal-position: relative;
+        max-width: 100%;
+      }
+      .toast-stack > wt-banner ~ wt-toast[open],
       .toast-stack > wt-toast[open]:not([held]) ~ wt-toast[open] {
         margin-block-start: var(--wt-space-2);
       }
@@ -2272,23 +2278,29 @@ export class DashboardApp extends LitElement {
     return report;
   }
 
+  #closeSaveRefusal(): void {
+    this.saveRefusal = null;
+    const screen = this.renderRoot.querySelector("main .body > *");
+    const heading = screen?.shadowRoot?.querySelector("h1");
+    if (heading) focusAsHeading(heading);
+    else void this.#focusMain();
+  }
+
   #notices(slot?: string): TemplateResult {
     return html`${this.#diskStopScreen(slot)} ${this.#updateBar(slot)}
-      ${
-        this.saveRefusal === null
-          ? nothing
-          : html`<wt-banner
-              data-test="save-refusal"
-              slot=${slot ?? nothing}
-              tone="error"
-              message=${fill(this.saveRefusal.key, { name: this.saveRefusal.name })}
-              action-label=${t("action.close")}
-              @wt-banner-action=${() => {
-                this.saveRefusal = null;
-              }}
-            ></wt-banner>`
-      }
       <div class="toast-stack" slot=${slot ?? nothing}>
+        ${
+          this.saveRefusal === null
+            ? nothing
+            : html`<wt-banner
+                data-test="save-refusal"
+                variant="floating-dismissible"
+                tone="error"
+                .message=${fill(this.saveRefusal.key, { name: this.saveRefusal.name })}
+                .closeLabel=${t("action.close")}
+                @wt-close=${this.#closeSaveRefusal}
+              ></wt-banner>`
+        }
         ${alertToastView({
           notice: this.alertToast,
           held: this.accountMenuOpen,
