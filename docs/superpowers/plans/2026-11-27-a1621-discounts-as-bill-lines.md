@@ -212,7 +212,9 @@ Recommendations, each with why. None changes what the owner decided, except wher
   empty when that row goes, because the source bill can be invoiced, and its rows deleted, while Pay
   for items' card is still in the reader, `pay-for-items.ts:294-298`; 2026-12-20: `moveShare` re-links
   the rows shared from a row it uses up to that row's own parent before deleting it, and other
-  deletions still empty the link); `given_together` (one id for the
+  deletions still empty the link; a copy of a percentage, and an amount made from one on a dish,
+  name the percentage first given, so a discount coming home is recognised, spec 6.4's note of that
+  date); `given_together` (one id for the
   portions of one till row, removed together, spec 6.1); `position` (order given); the reason id,
   name and policy snapshot as `adjustments` copies them (`adjustments.ts:56-60`); `requested_by`,
   `approved_by`, `note`, `given_at`. CHECKs pin one target shape per row and the action/percent/amount
@@ -277,10 +279,9 @@ Recommendations, each with why. None changes what the owner decided, except wher
   (the builder, answering the run-it review, 2026-11-28).
 - **D8. A share of a whole-bill discount arriving on an existing bill** (owner Q4: "calculate the
   amount and apply it to the individual items that move") is a pending amount on each moved line
-  with `origin = bill_share`. _(2026-12-20: superseded by the owner's "Only its new bill's", spec
-  6.4's note of that date: a move into an existing bill writes no share, and deletes those its
-  dishes carry except a share of an amount the bill holds, which goes back into it; D8's shares now
-  come only from D9 and Reopen to split.)_ Such a share never takes a dish out of its set menu (a dish's own
+  with `origin = bill_share`. _(2026-12-20: into a bill holding a whole-bill percentage, only when
+  the waiter keeps them; a share coming home is dropped or goes back into its amount. Spec 6.4's
+  note of that date.)_ Such a share never takes a dish out of its set menu (a dish's own
   discount does, spec 6.7), never replaces a set menu's own discount (spec 6.7's one-per-set-menu
   rule), is crystallised after the set menus' step and before the whole bill's, where the move
   worked it out (review of PR 4a, 2026-11-28: in the dishes' step a moved set menu's own 10% came
@@ -970,7 +971,7 @@ mode, `into_new`, `into_existing` or `undo`:
    owner's 50.00/10.00 → 3.00 and 7.00); to an **existing** bill, the moved dishes' share (a
    percentage worked out on them, an amount's share) becomes an amount on each moved line, origin
    `bill_share` (D8), the source's amount reduced by it; from several bills, D9. _(2026-12-20: into
-   an existing bill, superseded; see D8's note of that date.)_
+   an existing bill, see D8's note of that date.)_
 4. A set-menu discount whose set menu's every dish moved moves with them and attaches to the
    destination's set-menu row of the same type holding them, else stays with no row (spec 6.4's last
    paragraph); `resolveMoveLines` reads pending set-menu discounts beside today's.
@@ -990,8 +991,8 @@ mode, `into_new`, `into_existing` or `undo`:
 **Tests (failing first).** With inserted rows: the owner's 50.00/10.00 example to a new bill (3.00
 and 7.00) and to an existing one (amounts on the two moved items adding to 3.00); 10% to a new bill
 copied, to an existing bill 10% of the moved items as per-item amounts, the destination's other
-items untouched (the assertion the owner's Q4 sets) _(2026-12-20: into an existing bill,
-superseded; see D8's note of that date.)_; a set menu moved whole keeps its discount on the
+items untouched (the assertion the owner's Q4 sets) _(2026-12-20: into an existing bill, see D8's
+note of that date.)_; a set menu moved whole keeps its discount on the
 destination's row; a table split from two discounted bills (D9); a declined card's put-back from a
 bill holding 10% and from one holding 10.00 off: the source's shown total is the same before Pay for
 items and after the put-back (the assertion that fails if the put-back worked out a share again, which
