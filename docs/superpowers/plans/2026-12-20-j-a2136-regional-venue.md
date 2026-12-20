@@ -28,3 +28,17 @@ Keep Venue Service’s `hours-view.ts`, `calendar-grid.ts` and `painter-frame.ts
 **Each PR** · First register the English topic, Catalan base and only differing Valencian overrides in `scripts/staff-catalogues.test.ts`. In 10 select prefixes `calendar year month week day season special holidays opening hours paint painter period menu` plus the named extras above. In 11 replace that selection with all Venue Service keys (remaining `venue.*`, `floor_plans.*`, `nav.departments_zones`, `nav.floor_plans`, `inherit.choice`) and extend `dashboardFloor` to both locales. Run `pnpm exec vitest run scripts/staff-catalogues.test.ts` before and after translation. Expect missing keys, then complete nonblank entries including plural pairs, matching placeholders, tags and links. Add no screen tests.
 
 Update C125 in `docs/backlog.md` and `docs/backlog/languages.md`. Show Lane P local Calendar then floor editor pictures in `ca-ES` and `ca-ES-valencia`, light and dark at 390 and 1280 px. Check notices, wrapping and button names. Lane J lands each after review and current-head CI. On landing 11, tell Lane I in READY that Table service Help PRs 32–33 can use the editor labels.
+
+## PR 11 · Floor
+
+Land-check:
+product: 400-480
+tests: 10-20
+files:
+- apps/dashboard/src/i18n/strings.ts
+- apps/dashboard/src/i18n/strings/floor-plan-editor.ts
+- packages/venue-service/src/dashboard/strings.ts
+- scripts/staff-catalogues.test.ts
+- docs/backlog.md
+- docs/backlog/languages.md
+- docs/superpowers/plans/2026-12-20-j-a2136-regional-venue.md

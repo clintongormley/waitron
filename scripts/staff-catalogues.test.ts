@@ -2028,10 +2028,16 @@ const topics: {
     overrides: dashboardPrinterCodeText("ca-ES-valencia"),
   },
   {
-    name: "Catalan and Valencian dashboard Calendar",
-    english: venueCalendar(VENUE_SERVICE_STRINGS.en),
-    base: venueCalendar(VENUE_SERVICE_STRINGS["ca-ES"]),
-    overrides: venueCalendar(VENUE_SERVICE_STRINGS["ca-ES-valencia"]),
+    name: "Catalan and Valencian Venue Service",
+    english: VENUE_SERVICE_STRINGS.en,
+    base: VENUE_SERVICE_STRINGS["ca-ES"],
+    overrides: VENUE_SERVICE_STRINGS["ca-ES-valencia"],
+  },
+  {
+    name: "Catalan and Valencian Dashboard floor plan editor and zone refusals",
+    english: dashboardFloor(dashboardEnglish, "en"),
+    base: dashboardFloor(regionalDashboardCatalogues["ca-ES"], "ca-ES"),
+    overrides: dashboardFloor(regionalDashboardCatalogues["ca-ES-valencia"], "ca-ES-valencia"),
   },
   {
     name: "Catalan and Valencian dashboard Venue settings",
@@ -2340,17 +2346,10 @@ function dashboardCalendarAndFloor(strings: Strings): Strings {
   );
 }
 
-function venueCalendar(strings: Strings): Strings {
-  return Object.fromEntries(
-    Object.entries(strings).filter(([key]) =>
-      /^(calendar|year|month|week|day|season|special|holidays|opening|hours|paint|painter|period|menu|venue\.day)\.|^(nav\.(calendar|menu_timetable)|venue\.(business_day_hours_conflict|delete_irreversible)|inherit\.value)$/.test(
-        key,
-      ),
-    ),
-  );
-}
-
-function dashboardFloor(strings: Strings, locale: "en" | "gl-ES"): Strings {
+function dashboardFloor(
+  strings: Strings,
+  locale: "ca-ES" | "ca-ES-valencia" | "en" | "gl-ES",
+): Strings {
   const refusals = Object.entries(dashboardCodes).filter(([key]) =>
     /^(zone|department|service_zone|table|merge|floor_plan)\.|^tab\.already_open$/.test(key),
   );
