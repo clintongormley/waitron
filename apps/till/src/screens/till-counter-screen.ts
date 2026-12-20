@@ -132,8 +132,7 @@ export class TillCounterScreen extends LitElement {
   @property({ attribute: false }) stationMoveLines: StoredLines | null = null;
   @property({ attribute: false }) makeAtStations: Station[] = [];
   @property({ type: Boolean }) customItem = false;
-  /** Whether the person lacks `order.custom_item`, so a tap asks for the PIN of someone who holds
-   * it; every tap asks again. */
+  /** Each tap requires fresh approval for `order.custom_item`. */
   @property({ type: Boolean }) customItemAsks = false;
   @state() private customItemApprovers?: StaffMember[];
   @state() private customItemApproverError: ApproverRefusal | null = null;

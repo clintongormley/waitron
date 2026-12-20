@@ -268,7 +268,12 @@ export function navigationBar(
   bills?: boolean,
 ) {
   const floor = (bills: boolean) => emit("screen-select", { screen: "floor", bills });
-  return html`<footer class="floor-bar navigation" data-floor-bar data-with-menu>
+  return html`<footer
+    role="presentation"
+    class="floor-bar navigation"
+    data-floor-bar
+    data-with-menu
+  >
     <button
       type="button"
       ?disabled=${shell.starting || shell.openingZones}

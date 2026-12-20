@@ -1154,6 +1154,13 @@ it("starts New order from Floor with the sole selected counter's menu open", asy
   }
 });
 
+it("Menu starts an unplaced basket with two counters and no saved choice", async () => {
+  const { el } = await mount(selection(["bar", "shop"], null));
+  await navigate(el, "Menu");
+  await vi.waitFor(() => expect(counter(el)?.store.unplaced).toBe(true));
+  expect(counter(el)!.products.length).toBeGreaterThan(0);
+});
+
 it("offers only a collection name for Menu on a Counter-only till", async () => {
   const { el } = await mount(selection(["bar"], "bar"));
   el.startNewOrder();
