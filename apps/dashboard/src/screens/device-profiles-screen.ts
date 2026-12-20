@@ -223,6 +223,10 @@ const NO_PRINTER_LISTS: PrinterDraft = {
   ...NO_EQUIPMENT,
 };
 
+function canRetry(failure: { error: unknown } | null | undefined | false) {
+  return !!failure && codeOf(failure.error) !== "authorization.not_permitted";
+}
+
 const NO_READERS: ProfileReaderList = { readerIds: [], defaultReaderId: null };
 
 /** The same ids in the same order. */
@@ -582,14 +586,7 @@ export class DeviceProfilesScreen extends LitElement {
   readonly #queries = new DashboardQueries(
     this,
     () => this.api,
-    (error) => {
-      this.#standingReadError = { error };
-      this.#showReadError(error);
-    },
-    () => {
-      this.#standingReadError = null;
-      if (this.#listErrorOwner === "main") this.#showError(null);
-    },
+    () => {},
   );
 
   @state() private mode: "list" | "purpose" | "editor" = "list";
@@ -737,18 +734,16 @@ export class DeviceProfilesScreen extends LitElement {
   @state() private jobRolesRead = false;
 
   @state() private errorKey: string | null = null;
-  #listErrorOwner: "main" | "scope" | "address" | null = null;
+  #listErrorOwner: "address" | null = null;
   readonly #listRefusals = new ListRefusalActions(this, "[data-profile-list]", () => {
-    if (this.#listRefusal) this.#clearErrorOnOpen();
+    if (this.#listRefusal) this.#showError(null);
   });
 
   get #listRefusal(): string | null {
     if (this.#listErrorOwner === "address") return t("device_profiles.link_unavailable");
-    return this.#listErrorOwner === null && this.errorKey ? codeMessage(this.errorKey) : null;
+    return this.errorKey ? codeMessage(this.errorKey) : null;
   }
-  /** The live reads' latest failure until they recover. Opening the editor clears the screen's
-   * message, and this is put back so the form still says why its lists may be stale or empty. */
-  #standingReadError: { error: unknown } | null = null;
+  @state() private readerFailure: { error: unknown } | null = null;
 
   @state() private editingId: string | null = null;
   @state() private draftName = "";
@@ -911,54 +906,51 @@ export class DeviceProfilesScreen extends LitElement {
       .catch(() => {});
   }
 
-  #jobRolesReady: Promise<void> = Promise.resolve();
-
   /** With `onlyFailing`, Try again: re-reads only the reads that failed, keeping an action's message. */
   async #load(onlyFailing = false): Promise<void> {
-    const again = (name: DashboardQueryName) => !onlyFailing || this.#queries.failing(name);
+    const again = (name: DashboardQueryName) =>
+      !onlyFailing ||
+      (this.mode === "editor"
+        ? canRetry(this.#queries.failure(name))
+        : this.#queries.failing(name));
     const scopeAgain = !onlyFailing || this.listScopeError !== null;
     if (!onlyFailing) this.#showError(null);
     if (scopeAgain) this.listScopeError = null;
-    try {
-      if (again("listJobRoles")) {
-        this.jobRolesRead = false;
-        this.#jobRolesReady = this.#queries.watch("listJobRoles", [], (value) => {
+    if (again("listJobRoles")) this.jobRolesRead = false;
+    await Promise.allSettled([
+      scopeAgain &&
+        this.#listScopeQueries
+          .watch(
+            "names",
+            dashboardQuery(this.api.background ?? this.api, "getProfileScopeChoices", []),
+            (value) => {
+              this.listScopeChoices = value;
+              this.listScopeError = null;
+            },
+          )
+          .catch(() => {}),
+      again("listJobRoles") &&
+        this.#queries.watch("listJobRoles", [], (value) => {
           this.jobRoles = value;
           this.jobRolesRead = true;
-        });
-      }
-      await Promise.all([
-        scopeAgain &&
-          this.#listScopeQueries
-            .watch(
-              "names",
-              dashboardQuery(this.api.background ?? this.api, "getProfileScopeChoices", []),
-              (value) => {
-                this.listScopeChoices = value;
-                this.listScopeError = null;
-              },
-            )
-            .catch(() => {}),
-        this.#jobRolesReady,
-        again("listDeviceProfiles") && this.#watchProfiles(),
-        ...this.#printerReads.watch(this.#queries, again, {
-          printers: (value) => (this.printers = value),
-          pages: (value) => (this.pagePrinters = value),
+          this.#applyDefaults?.();
         }),
-        again("listStations") &&
-          this.#queries.watch("listStations", [], (value) => {
-            this.stations = value;
-            this.stationsRead = true;
-          }),
-        again("listProfileKitchenScreens") &&
-          this.#queries.watch("listProfileKitchenScreens", [], (value) => {
-            this.kitchenScreens = value;
-            this.kitchenScreensRead = true;
-          }),
-      ]);
-    } catch (error) {
-      this.#showReadError(error);
-    }
+      again("listDeviceProfiles") && this.#watchProfiles(),
+      ...this.#printerReads.watch(this.#queries, again, {
+        printers: (value) => (this.printers = value),
+        pages: (value) => (this.pagePrinters = value),
+      }),
+      again("listStations") &&
+        this.#queries.watch("listStations", [], (value) => {
+          this.stations = value;
+          this.stationsRead = true;
+        }),
+      again("listProfileKitchenScreens") &&
+        this.#queries.watch("listProfileKitchenScreens", [], (value) => {
+          this.kitchenScreens = value;
+          this.kitchenScreensRead = true;
+        }),
+    ]);
   }
 
   #watchProfiles(): Promise<void> {
@@ -969,23 +961,9 @@ export class DeviceProfilesScreen extends LitElement {
     });
   }
 
-  #clearErrorOnOpen(): void {
-    this.#showError(null);
-    if (this.#standingReadError !== null) this.#showReadError(this.#standingReadError.error);
-  }
-
-  #showError(code: string | null, owner: "main" | "scope" | "address" | null = null): void {
+  #showError(code: string | null, owner: "address" | null = null): void {
     this.errorKey = code;
     this.#listErrorOwner = owner;
-  }
-
-  /** A read's failure never replaces an action's message. */
-  #showReadError(error: unknown, owner: "main" | "scope" = "main"): void {
-    if (
-      this.errorKey === null ||
-      (this.#listErrorOwner !== null && this.#listErrorOwner !== "address")
-    )
-      this.#showError(codeOf(error), owner);
   }
 
   async #mutate(action: () => Promise<unknown>): Promise<void> {
@@ -1275,6 +1253,7 @@ export class DeviceProfilesScreen extends LitElement {
     this.failedEdit = null;
     this.#scopeQueries.release("choices");
     this.#latestScopeChoices = null;
+    this.#applyDefaults = undefined;
     this.#saveTurn++;
     this.saving = false;
     this.#draftScope?.dispose();
@@ -1296,6 +1275,7 @@ export class DeviceProfilesScreen extends LitElement {
     this.draftPrinterLists = NO_PRINTER_LISTS;
     this.#printerDisplayOrder = {};
     this.#loadedEquipment = null;
+    this.readerFailure = null;
     this.readerState = "loading";
     this.readers = [];
     this.draftReaders = NO_READERS;
@@ -1325,10 +1305,7 @@ export class DeviceProfilesScreen extends LitElement {
   readonly #scopeQueries = new QueryController(
     this,
     () => this.api.liveData,
-    (error) => this.#showReadError(error, "scope"),
-    () => {
-      if (this.#listErrorOwner === "scope") this.#showError(null);
-    },
+    () => {},
   );
 
   #watchScopeChoices(): Promise<ProfileScopeChoices> {
@@ -1353,6 +1330,7 @@ export class DeviceProfilesScreen extends LitElement {
           if (opened !== this.#opened) return;
           this.#latestScopeChoices = choices;
           this.scopeChoices = choices;
+          this.#applyDefaults?.();
           if (this.mode === "editor") this.#settleStartingZone();
         },
       )
@@ -1360,9 +1338,11 @@ export class DeviceProfilesScreen extends LitElement {
     return first;
   }
 
+  #applyDefaults?: () => void;
+
   #openCreate(): void {
     this.#clearDraft();
-    this.#clearErrorOnOpen();
+    this.#showError(null);
     this.draftCapabilities = CAPABILITY_FLAGS.filter((flag) =>
       (PURPOSE_CAPABILITIES[this.purpose] as readonly CapabilityFlag[]).includes(flag),
     );
@@ -1376,37 +1356,33 @@ export class DeviceProfilesScreen extends LitElement {
     const scope = this.#draftScope;
     const opened = this.#opened;
     if (this.#ordering()) void this.#loadReaders(null, opened);
-    Promise.all([this.#watchScopeChoices(), this.#jobRolesReady]).then(
-      ([initialChoices]) => {
-        if (opened !== this.#opened) return;
-        const choices = this.#latestScopeChoices ?? initialChoices;
-        this.scopeChoices = choices;
-        if (!this.#ordering()) return;
-        const defaults = this.jobRoles.map((role) => role.id);
-        if (sameIds(this.draftRoles, baseline.roles)) this.draftRoles = defaults;
-        baseline.roles = [...defaults].sort();
-        scope?.commit(baseline);
-        if (this.draftDepartmentId !== "") return;
-        const departments = choices.departments.filter((department) => department.active);
-        if (departments.length !== 1) return;
-        this.draftDepartmentId = departments[0]!.id;
-        this.#settleStartingZone();
-        scope?.commit({
-          ...baseline,
-          departmentId: this.draftDepartmentId,
-          startingZoneId: this.draftStartingZoneId,
-        });
-      },
-      (error: unknown) => {
-        if (opened === this.#opened) this.#showReadError(error, "scope");
-      },
-    );
+    this.#applyDefaults = () => {
+      const choices = this.#latestScopeChoices;
+      if (!choices || !this.jobRolesRead) return;
+      this.#applyDefaults = undefined;
+      if (!this.#ordering()) return;
+      const defaults = this.jobRoles.map((role) => role.id);
+      if (sameIds(this.draftRoles, baseline.roles)) this.draftRoles = defaults;
+      baseline.roles = [...defaults].sort();
+      scope?.commit(baseline);
+      if (this.draftDepartmentId !== "") return;
+      const departments = choices.departments.filter((department) => department.active);
+      if (departments.length !== 1) return;
+      this.draftDepartmentId = departments[0]!.id;
+      this.#settleStartingZone();
+      scope?.commit({
+        ...baseline,
+        departmentId: this.draftDepartmentId,
+        startingZoneId: this.draftStartingZoneId,
+      });
+    };
+    void this.#watchScopeChoices().catch(() => {});
   }
 
   /** Fetches the profile and its kitchen screens fresh, rather than reusing rows a read may not have
    * delivered yet. */
   async #openEditor(id: string, view: string | null = null): Promise<void> {
-    this.#clearErrorOnOpen();
+    this.#showError(null);
     this.#clearDraft();
     const opened = this.#opened;
     this.#openingId = id;
@@ -1473,6 +1449,7 @@ export class DeviceProfilesScreen extends LitElement {
         profileId === null ? NO_READERS : this.api.getProfileReaders(profileId),
       ]);
       if (opened !== this.#opened) return;
+      this.readerFailure = null;
       this.readers = readers;
       this.#loadedReaders = list;
       this.draftReaders = list;
@@ -1490,10 +1467,12 @@ export class DeviceProfilesScreen extends LitElement {
       }).scope;
     } catch (error) {
       if (opened !== this.#opened) return;
-      if (codeOf(error) === "authorization.not_permitted") this.readerState = "hidden";
-      else {
+      if (codeOf(error) === "authorization.not_permitted") {
+        this.readerState = "hidden";
+        this.readerFailure = null;
+      } else {
         this.readerState = "failed";
-        this.#showReadError(error);
+        this.readerFailure = { error };
       }
     }
   }
@@ -1516,9 +1495,8 @@ export class DeviceProfilesScreen extends LitElement {
         defaultReaderId: exists(draft.defaultReaderId) ? draft.defaultReaderId : null,
       };
       this.#readerScope?.changed();
-    } catch (error) {
-      if (opened !== this.#opened || turn !== this.#saveTurn) return;
-      this.#showReadError(error);
+    } catch {
+      // Keep the save refusal and the assignments the manager can still edit.
     }
   }
 
@@ -1837,7 +1815,6 @@ export class DeviceProfilesScreen extends LitElement {
     const proceed = () => {
       this.#closeEditor();
       this.#showError(null);
-      if (this.#standingReadError !== null) this.#showReadError(this.#standingReadError.error);
     };
     if (this.#leave) await this.#leave.request({ scopes: [this], reason, proceed });
     else proceed();
@@ -2127,32 +2104,54 @@ export class DeviceProfilesScreen extends LitElement {
     </wt-delete-dialog>`;
   }
 
+  #relatedRead(editor: boolean) {
+    const scope = editor
+      ? this.#scopeQueries.failure("choices")
+      : this.#listScopeQueries.failure("names");
+    const reads = [
+      { failure: editor && scope, subject: "device_profiles.scope_load_failed" },
+      { failure: editor && this.readerFailure, subject: "payments.readers_load_failed" },
+      { failure: this.#queries.failure("listPrinters"), subject: "equipment.printers_load_failed" },
+      {
+        failure: this.#queries.failure("listPagePrinters"),
+        subject: "equipment.printers_load_failed",
+      },
+      { failure: this.#queries.failure("listStations"), subject: "devices.stations_load_failed" },
+      {
+        failure: this.#queries.failure("listProfileKitchenScreens"),
+        subject: "device_profiles.screens_load_failed",
+      },
+      {
+        failure: this.#queries.failure("listJobRoles"),
+        subject: "device_profiles.roles_load_failed",
+      },
+      { failure: !editor && scope, subject: "device_profiles.scope_load_failed" },
+    ] as const;
+    const shown =
+      (editor && reads.find(({ failure }) => canRetry(failure))) ||
+      reads.find(({ failure }) => failure);
+    return {
+      failure: shown?.failure || undefined,
+      subject: t(shown?.subject ?? "device_profiles.scope_load_failed"),
+    };
+  }
+
+  #editorNotice() {
+    const { failure, subject } = this.#relatedRead(true);
+    if (!failure) return nothing;
+    const retry = () =>
+      Promise.allSettled([
+        this.#load(true),
+        canRetry(this.#scopeQueries.failure("choices")) && this.#watchScopeChoices(),
+        this.readerFailure && this.#loadReaders(this.editingId, this.#opened),
+      ]);
+    return dashboardReadNotice(failure.error, canRetry(failure) ? retry : undefined, subject);
+  }
+
   #renderList(): TemplateResult {
     const profilesFailure = this.#queries.failure("listDeviceProfiles");
-    const printers =
-      this.#queries.failure("listPrinters") ?? this.#queries.failure("listPagePrinters");
-    const stations = this.#queries.failure("listStations");
-    const screens = this.#queries.failure("listProfileKitchenScreens");
-    const roles = this.#queries.failure("listJobRoles");
-    const related = profilesFailure
-      ? undefined
-      : (this.failedEdit ??
-        printers ??
-        stations ??
-        screens ??
-        roles ??
-        this.#listScopeQueries.failure("names"));
-    const subject = this.failedEdit
-      ? "device_profiles.edit_load_failed"
-      : printers
-        ? "equipment.printers_load_failed"
-        : stations
-          ? "devices.stations_load_failed"
-          : screens
-            ? "device_profiles.screens_load_failed"
-            : roles
-              ? "device_profiles.roles_load_failed"
-              : "device_profiles.scope_load_failed";
+    const { failure, subject } = this.#relatedRead(false);
+    const related = profilesFailure ? undefined : (this.failedEdit ?? failure);
     const retry = async () => {
       const shown = profilesFailure ?? related;
       const edit = this.failedEdit;
@@ -2175,7 +2174,7 @@ export class DeviceProfilesScreen extends LitElement {
           >${t("device_profiles.create")}</wt-button
         >
       </div>
-      ${related ? dashboardReadNotice(related.error, retry, t(subject)) : nothing}
+      ${related ? dashboardReadNotice(related.error, retry, this.failedEdit ? t("device_profiles.edit_load_failed") : subject) : nothing}
       ${renderDeviceProfilesTable({
         profiles: this.profiles,
         scopeChoices: this.listScopeChoices,
@@ -2470,6 +2469,7 @@ export class DeviceProfilesScreen extends LitElement {
       <div class="editor" data-test="editor-form" data-editing-id=${this.editingId ?? nothing}>
         ${this.#profileBreadcrumb()}
         <h1 class="title">${this.#loaded?.name ?? t("device_profiles.add_title")}</h1>
+        ${this.#editorNotice()}
         ${renderProfileEditorSections(
           t("device_profiles.title"),
           this.#editorTabs(errors),

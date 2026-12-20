@@ -52,13 +52,13 @@ menu preview, the set menu editor, the list of menus to copy dishes from, Access
 Floor plan editor and Box status. So do the setting lookup window, Diagnostics' log, Cloud
 services' status, and the Backups page's status, backup location settings, recovery pack and What
 the box recorded window; their empty lists use the shared sentence. The Devices list and its
-pairing window's numbers, the Device profiles list, and Handover intervals with its returned
+pairing window's numbers, the Device profiles list and editor, and Handover intervals with its returned
 invoices and copied bills use the same panel; a device profile's printer list uses the shared
 loading shapes and empty sentence. The print job preview and the Demo printer use the panel, shapes
 and empty sentence; the window of numbers when adding a print agent uses the panel and shapes; the
 printer window and the list of print agents asking to pair use the shapes and empty sentence. The
 Printers page's lists, its windows and its A4 test page's progress use the panel.
-Device profile forms still need the panel for equipment and zones. Sign-in keeps its own Read again.
+Sign-in keeps its own Read again.
 After a successful **Try again**, the shared panel moves keyboard focus to the same panel's Try
 again drawn again, or else the window's heading, the till's top bar title or the screen's heading,
 wherever Try again's handler returns the read; the own Retry read buttons of the attendance

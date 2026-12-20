@@ -324,7 +324,6 @@ export function renderDeviceProfilePrinterLists<L extends PrinterList>(
 ): TemplateResult | typeof nothing {
   const { loading, reading, readFailed, rows, lists } = props;
   const unread = rows.length === 0 && readFailed;
-  // The failed read is the form's bottom message.
   if (unread && !reading) return nothing;
   const title = t("nav.printers");
   const compare = createLabelComparator(currentLocale());
