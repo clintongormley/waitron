@@ -295,6 +295,8 @@ export const catalanProfile = {
   "profile.pin_unset": "Sense configurar",
   "profile.password_set": "Configurada",
   "profile.saved": "S’han desat els canvis.",
+  "profile.load_failed": "No s’ha pogut carregar el teu perfil.",
+  "profile.google_load_failed": "No s’ha pogut carregar la configuració de Google.",
   "profile.email_sent":
     "S’ha enviat el correu de confirmació. Introdueix el codi que rebràs a la nova adreça.",
   "profile.email_captured":
@@ -303,7 +305,6 @@ export const catalanProfile = {
     "No s’ha pogut enviar la confirmació perquè el correu electrònic no està configurat.",
   "profile.email_admin_help":
     "Per obrir la safata d’entrada o canviar la configuració del correu, cal iniciar la sessió com a administrador. Primer es tancarà la sessió actual.",
-  "profile.reload": "Torna a carregar el perfil",
   "profile.change_password": "Canvia la contrasenya",
   "profile.add_password": "Estableix una contrasenya",
   "profile.change_pin": "Canvia el PIN",
