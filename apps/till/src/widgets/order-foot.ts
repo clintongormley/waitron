@@ -170,6 +170,18 @@ export const orderFootStyles = css`
     column-gap: var(--wt-space-2);
   }
 
+  .foot-bar .pay-label[data-held-label] {
+    position: relative;
+  }
+  .foot-bar .pay-label[data-held-label] > :first-child {
+    position: absolute;
+    align-self: center;
+  }
+  /* Size the button as if the amount were present so Send stays put. */
+  .foot-bar .pay-label[data-held-label]::before {
+    content: attr(data-held-label);
+    visibility: hidden;
+  }
   .foot-bar .foot-amount-held {
     visibility: hidden;
   }
@@ -180,6 +192,7 @@ export const orderFootStyles = css`
 export function renderOrderFoot(foot: OrderFoot): TemplateResult {
   const busy = foot.busy === true;
   const payOff = foot.payDisabled === true;
+  const label = t(foot.payAndSend ? "action.pay_and_send" : "action.pay");
   const held = foot.payAmountPending === true;
   const sendOff = foot.sendDisabled === true || foot.sendCount === 0;
   const run =
@@ -204,8 +217,8 @@ export function renderOrderFoot(foot: OrderFoot): TemplateResult {
           .loading=${foot.payLoading === true}
           .disabled=${busy || payOff}
           @click=${run(() => foot.onPay?.(), payOff)}
-          ><span class="pay-label"
-            >${t(foot.payAndSend ? "action.pay_and_send" : "action.pay")}
+          ><span class="pay-label" data-held-label=${held ? label : nothing}
+            >${held ? html`<span>${label}</span>` : label}
             <span
               class=${held ? "foot-amount-held" : "foot-amount"}
               aria-hidden=${held ? "true" : nothing}

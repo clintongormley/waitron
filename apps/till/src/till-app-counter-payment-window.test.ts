@@ -4530,6 +4530,11 @@ it("editable Counter Pay matches the window before and after Back", async () => 
   const { el, foot, screen } = await editableCounter();
   expect(counterTicketMenu(screen()).getAttribute("sheet-heading")).toContain(money("25.00"));
   expect(text(foot())).toContain(money("25.00"));
+  const root = screen().shadowRoot!;
+  expect(
+    Array.from(root.querySelectorAll("[data-bill-totals] dd"), (cell) => cell.textContent.trim()),
+  ).toEqual([money("35.00"), money("10.00"), money("25.00")]);
+  expect(root.querySelector("[data-order-total]:not([hidden])")).toBeNull();
   foot().click();
   await expect.poll(() => dialog(el)?.balance?.outstanding).toBe("25.00");
   await expect.poll(() => text(inDialog(el, "[data-quiet-pay-amount]"))).toBe(money("25.00"));
@@ -4547,6 +4552,11 @@ it.each([false, true])("editable Counter Pay includes unsent Beer (saved %s)", a
     await flush(el);
   }
   expect(text(foot())).toContain(money("30.00"));
+  const root = screen().shadowRoot!;
+  expect(
+    Array.from(root.querySelectorAll("[data-bill-totals] dd"), (cell) => cell.textContent.trim()),
+  ).toEqual([money("40.00"), money("10.00"), money("30.00")]);
+  expect(root.querySelector("[data-order-total]:not([hidden])")).toBeNull();
   expect(getBillBalance).toHaveBeenCalledOnce();
   expect(text(foot("send"))).toContain("1");
   expect(foot().unavailable).toBe(true);
@@ -4562,6 +4572,11 @@ it("editable Counter hides the figure during a slow or failed read and keeps Pay
   expect(counterTicketMenu(screen()).getAttribute("sheet-heading")).toBe("No. 7");
   expect(foot().querySelector(".foot-amount")).toBeNull();
   expect(foot().querySelector("[aria-hidden=true]")).toBeTruthy();
+  const label = document.createRange();
+  label.selectNodeContents(foot().querySelector(".pay-label")!);
+  const word = label.getClientRects()[0]!;
+  const button = foot().getBoundingClientRect();
+  expect(Math.abs(word.left + word.width / 2 - (button.left + button.width / 2))).toBeLessThan(1);
   first.reject(new Error("offline"));
   await flush(el);
   expect(foot().querySelector(".foot-amount")).toBeNull();
