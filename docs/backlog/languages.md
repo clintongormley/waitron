@@ -29,6 +29,7 @@ their full text.
   The till’s catalogue check requires Galician for new wording.
 
 - **Help (A2132).** Devices, Card readers, Modules, Email, Appearance, Content and images, and Modifiers are staged in Catalan and Valencian for local preview.
+  AEAT certificate, Fiscal filing, Invoices, Sales, Purchases and About Waitron are staged in both languages. Before release, check the certificate and filing controls against Setup and Dashboard and the department settings in Sales.
   Before release, recheck Card readers and Modules against the provider, module and booking controls and Email against Setup.
   In Appearance and Content and images, check «Rebuts» against the department tab once both translations are available.
   Products is staged in Catalan and Valencian. Before release, check the Products list's allergen states (Not reviewed, None, Declared) and the till's Add to order, which have no staged wording in either, and the till's Add allergies, which has no staged Valencian.
