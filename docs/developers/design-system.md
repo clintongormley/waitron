@@ -559,7 +559,7 @@ Only the message is inside `role="alert"`. **Try again** stays outside the annou
 the screen's own read. While the notice remains visible, a returned promise keeps the button busy
 and focused until it settles. When that promise settles, Try again had keyboard focus and focus
 has since fallen to the page, focus moves to a Try again drawn again in the same panel, else to the enclosing window's heading, else the
-screen's `wt-top-bar` or `h1`, unless the screen has already moved it. Pass `retrying` if the screen tracks this itself. Use `readStateCopy` from
+screen's `wt-top-bar` or `h1`, unless the screen has already moved it. A component with a retry button of its own calls `holdRetryFocus(button)` as it is pressed and calls what it returns once the read settles. Pass `retrying` if the screen tracks this itself. Use `readStateCopy` from
 `@waitron/ui/src/i18n/read-state-strings.js` for the shared waiting, retry and connection-failure
 wording. It covers English and Spanish and includes staged wording for Catalan and Valencian.
 Keep the last content available through a failed refresh.
@@ -589,9 +589,10 @@ On My hours, draw the inline panel with `firstReadNotice` in the `read-error` sl
 third argument to `ListRefusalActions.render`. Position the message absolutely in that slot,
 8 px below the period controls.
 Pass `retryRead` to `workforce-hours-view`, `workforce-hours-day-dialog` and
-`workforce-attendance-questions` to return the read promise for keyboard focus; the questions' own
-Retry read button uses it too. Without it, the hours view's panel dispatches `hours-refresh` and
-the others dispatch `retry-attendance`.
+`workforce-attendance-questions` to return the read promise for keyboard focus; their own Retry
+read buttons use it too. Without it, the hours view dispatches `hours-refresh` and the others
+dispatch `retry-attendance`. The correction dialog's own Retry read button dispatches
+`retry-attendance` even when it has `retryRead`.
 
 On Dashboard **To approve**, pass the same day address as `openDayHref` to
 `ManagerDayEditor.picker` once the worker and date are available. Plain click and Enter use the
