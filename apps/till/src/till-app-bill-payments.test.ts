@@ -7881,7 +7881,17 @@ describe("till-app: a bill payment on the card reader", () => {
       latest = result.balance;
       return result;
     };
-    return { el, confirm, decline, checkDeclined, printPaymentSlip, getBillBalance, payment, held };
+    return {
+      el,
+      update,
+      confirm,
+      decline,
+      checkDeclined,
+      printPaymentSlip,
+      getBillBalance,
+      payment,
+      held,
+    };
   }
 
   it("clears a failed balance read when Check again returns the balance", async () => {
@@ -7916,6 +7926,61 @@ describe("till-app: a bill payment on the card reader", () => {
     expect(line()).toBeFalsy();
     expect(sent()).toHaveLength(1);
   });
+
+  it.each([
+    ["replace", "cash"],
+    ["replace", "card"],
+    ["replace", "manual"],
+    ["count-paid", "cash"],
+  ] as const)(
+    "replaces a fully held table card only on confirmation (%s, %s)",
+    async (decision, method) => {
+      const { el, held, update } = await lateContribution(true);
+      const waiting: BillPaymentView = { ...held.payment, canChoose: true };
+      const balance = {
+        ...held.balance,
+        revision: 2,
+        received: "80.00",
+        outstanding: "0.00",
+        payments: [waiting],
+      };
+      await update(balance);
+      const cashButton = () => inDialog(el, "[data-quiet-pay-cash]");
+      expect(cashButton()?.disabled).toBe(false);
+      expect(inDialog(el, "[data-quiet-pay-manual]")?.disabled).toBe(false);
+      expect(inDialog(el, "[data-quiet-pay-card]")?.disabled).toBe(false);
+      const payment = { ...held.payment, readerChoice: decision };
+      const outstanding = decision === "replace" ? "40.00" : "0.00";
+      api.previewBillPayment = cardQuote(() => outstanding);
+      api.checkBillReaderPayment = vi.fn().mockResolvedValue({
+        ...held,
+        payment,
+        balance: {
+          ...balance,
+          revision: 3,
+          outstanding,
+          reserved: decision === "replace" ? "0.00" : "40.00",
+          payments: [payment],
+        },
+      });
+      await press(el, "[data-quiet-pay-" + method + "]");
+      expect(api.checkBillReaderPayment).toHaveBeenCalledWith(
+        "wo-4",
+        waiting.submissionId,
+        expect.objectContaining({ choice: "replace" }),
+      );
+      if (method === "card") {
+        await expect.poll(() => text(inDialog(el, "[data-quiet-pay-amount]"))).toBe(money("40.00"));
+        expect(sent()).toHaveLength(1);
+        await press(el, "[data-pay-card-ask-take]");
+        await expect.poll(() => sent().length).toBe(2);
+        return;
+      }
+      if (method === "manual") await type(el, "externalRef", "op-7");
+      else expect(!!inDialog(el, "[data-cash-pay]")).toBe(decision === "replace");
+      expect(sent()).toHaveLength(1);
+    },
+  );
 
   it("counts the original pending card only when offered and keeps Check again", async () => {
     const { el, held } = await lateContribution();

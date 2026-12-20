@@ -298,6 +298,7 @@ export class BillPaymentResults {
     { id, billId }: BillPaying,
     submissionId: string,
     choice?: BillPaymentView["readerChoice"],
+    replaced?: (balance: BillBalance) => void,
   ) {
     const sentAt = this.nextTick();
     const result = await this.#checkReader(billId, submissionId, choice);
@@ -315,6 +316,12 @@ export class BillPaymentResults {
     const watch = this.#pendingReread;
     const taken = watch?.pending.get(payment.id) ?? open.taken;
     await this.showBillPayingBalance(id, billId, balance, sentAt);
+    if (
+      payment.state === "pending" &&
+      payment.readerChoice === "replace" &&
+      this.app.billPayingNow(id)?.balance === balance
+    )
+      replaced?.(balance);
     if (payment.state === "pending" || taken?.paymentId !== payment.id) return;
     if (await this.#onPendingEnded({ dialogId: id }, taken, payment, balance)) {
       if (watch?.pending.delete(payment.id) && !watch.pending.size && watch === this.#pendingReread)

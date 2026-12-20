@@ -119,6 +119,10 @@ export class TillBillPayDialog extends LitElement {
   static override styles = [...billPayDialogStyleSheets, amountPayStyles, otherCardPayStyles];
 
   @property({ attribute: false }) panelInset = 0;
+  @property({ attribute: false }) replacePending?: (
+    id: string,
+    done: (balance: BillBalance) => void,
+  ) => Promise<void>;
   @property({ attribute: false }) countPending?: (id: string) => Promise<void>;
   @property({ attribute: false }) checkPending?: (submissionId: string) => Promise<void>;
   @property({ attribute: false }) balance: BillBalance | null = null;

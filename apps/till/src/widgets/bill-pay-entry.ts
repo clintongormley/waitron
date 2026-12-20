@@ -199,8 +199,31 @@ export class BillPayEntry {
     const tip = shownCardTip(this.charge.tipsOnCard, shownCard?.tip, this.opts.cardTip());
     const includingTip = (value: string) =>
       this.opts.money(tip === null ? value : moneyPlus(value, tip));
-    const amount =
-      shownCard?.charged != null
+    const replacement =
+      this.pay.replacePending && !this.opts.owing() && this.opts.chosenWay() === "whole"
+        ? this.pay.balance?.payments.find((p) => p.canChoose)
+        : undefined;
+    const replace = (method: "cash" | "manual" | "card") => {
+      void this.pay.replacePending!(replacement!.submissionId, (balance) => {
+        void this.pay.updateComplete.then(() => {
+          if (
+            !this.pay.isConnected ||
+            this.pay.balance !== balance ||
+            !this.opts.owing() ||
+            !this.opts.active() ||
+            this.pay.busy
+          )
+            return;
+          if (method !== "card") return this.opts.quietMethod(method);
+          this.opts.setMethod("card");
+          this.opts.setAskingSecondCard(true);
+          this.pay.payHistory?.enterPayChild("second-card");
+        });
+      });
+    };
+    const amount = replacement
+      ? this.opts.money(replacement.applied)
+      : shownCard?.charged != null
         ? this.opts.money(shownCard.charged)
         : base === null
           ? ""
@@ -362,9 +385,10 @@ export class BillPayEntry {
           : {
               retry: this.opts.shownRefusal()?.code === "declined",
               disabled:
-                (!checkEntry && checked == null) ||
+                (!replacement && !checkEntry && checked == null) ||
                 this.charge.heldForEquipment(this.charge.cardOnReader("card")),
               run: () => {
+                if (replacement) return replace("card");
                 if (checkEntry) return this.opts.feedback().refuse(this.pay.renderRoot);
                 this.opts.setMethod("card");
                 void this.charge.continue();
@@ -374,11 +398,13 @@ export class BillPayEntry {
           ? undefined
           : {
               primary: !card && !this.pay.takesManualCard,
-              disabled: !checkCash && cashChecked == null,
+              disabled: !replacement && !checkCash && cashChecked == null,
               run: () =>
-                checkCash
-                  ? this.opts.feedback().refuse(this.pay.renderRoot)
-                  : this.opts.quietMethod("cash"),
+                replacement
+                  ? replace("cash")
+                  : checkCash
+                    ? this.opts.feedback().refuse(this.pay.renderRoot)
+                    : this.opts.quietMethod("cash"),
             },
         manual: !manual
           ? undefined
@@ -386,15 +412,17 @@ export class BillPayEntry {
               primary: !card && this.pay.takesManualCard,
               disabled:
                 own.size > 0 ||
-                !this.charge.canAsk() ||
+                (!replacement && !this.charge.canAsk()) ||
                 (reviewItems && !quoted) ||
                 (this.pay.ownReceiptOffered &&
                   this.opts.chosenWay() !== "whole" &&
                   receipt === null),
               run: () =>
-                checkEntry
-                  ? this.opts.feedback().refuse(this.pay.renderRoot)
-                  : this.opts.quietMethod("manual"),
+                replacement
+                  ? replace("manual")
+                  : checkEntry
+                    ? this.opts.feedback().refuse(this.pay.renderRoot)
+                    : this.opts.quietMethod("manual"),
             },
       }),
     });

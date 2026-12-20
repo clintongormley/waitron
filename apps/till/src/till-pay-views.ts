@@ -23,7 +23,7 @@ import { t } from "./i18n/t.js";
 import { compareDecimal, decimal } from "@waitron/shared";
 import { canFilm } from "@waitron/ui";
 import { type TemplateResult, html, nothing } from "lit";
-import type { BookingKeep } from "./api/payments-api.js";
+import type { BillBalance, BookingKeep } from "./api/payments-api.js";
 import type { PayEquipmentPick, PaymentSlipAction } from "./widgets/pay-equipment.js";
 import type { TillApp } from "./till-app.js";
 export class TillPayViews {
@@ -114,6 +114,7 @@ export class TillPayViews {
         .refusal=${open.refusal}
         .taken=${open.taken}
         .partyBills=${this.options.bill.partyBills}
+        .replacePending=${(id: string, done: (balance: BillBalance) => void) => results.checkPending(open, id, "replace", done)}
         .countPending=${(id: string) => results.checkPending(open, id, "count-paid")}
         .checkPending=${(submissionId: string) => results.checkPending(open, submissionId)}
         .guestBill=${this.options.guestBill(open, bill, guestFacts)}
