@@ -1,4 +1,4 @@
-import { GALICIAN_HOLIDAY_NAMES } from "@waitron/country-packs";
+import { CATALAN_HOLIDAY_NAMES, GALICIAN_HOLIDAY_NAMES } from "@waitron/country-packs";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { setLocale } from "@waitron/dashboard-kit";
 import type { LocalDate } from "../hours-types.js";
@@ -263,7 +263,10 @@ it.each([
   }
 });
 
-it("recognises a special day saved in Galician across languages", () => {
+it.each([
+  ["gl-ES", GALICIAN_HOLIDAY_NAMES],
+  ["ca-ES-valencia", CATALAN_HOLIDAY_NAMES],
+] as const)("recognises a special day saved in %s across languages", (locale, names) => {
   const model = monthModel();
   const day = model.days[0]!;
   day.holidays = [
@@ -276,8 +279,8 @@ it("recognises a special day saved in Galician across languages", () => {
       sourceId: "source",
     },
   ];
-  day.specialDay = { id: "special", name: GALICIAN_HOLIDAY_NAMES.get("Good Friday")! };
+  day.specialDay = { id: "special", name: names.get("Good Friday")! };
   expect(dayNameLines(day)).toEqual([{ name: "Good Friday", kind: "holiday" }]);
-  setLocale("gl-ES");
+  setLocale(locale);
   expect(openingHoursDay(day, model.seasons, DEPARTMENTS, "").name).toBe("");
 });

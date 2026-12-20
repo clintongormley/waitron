@@ -1,6 +1,6 @@
 import { GALICIAN_HOLIDAY_NAMES } from "@waitron/country-packs";
 import { describe, expect, it } from "vitest";
-import { holidayDateName, holidayDisplayName } from "./holiday-naming.js";
+import { holidayDateName, holidayDateNames, holidayDisplayName } from "./holiday-naming.js";
 import type { HolidayFact, LocalDate } from "./hours-types.js";
 
 // Invented facts: nothing here claims a real public holiday.
@@ -109,4 +109,19 @@ it.each([
   ["Unlisted holiday", "Unlisted holiday"],
 ] as const)("shows the Galician Calendar label for %s", (englishName, expected) => {
   expect(holidayDisplayName({ name: "Official", englishName }, "gl-ES")).toBe(expected);
+});
+
+it.each(["ca", "ca-ES", "ca-ES-valencia"])("names holidays in %s", (locale) => {
+  expect(holidayDisplayName({ name: "Official", englishName: "Christmas Day" }, locale)).toBe(
+    "Nadal",
+  );
+  expect(holidayDisplayName({ name: "Official", englishName: "Town day" }, locale)).toBe(
+    "Town day",
+  );
+});
+
+it("recognises an existing special day named in Catalan", () => {
+  expect(holidayDateNames([{ ...NATIONAL, englishName: "Christmas Day" }], TARGET)).toContain(
+    "Nadal",
+  );
 });
