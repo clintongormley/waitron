@@ -5,7 +5,7 @@ export const catalanFloorPlanEditor = {
   "floor_plan_editor.booking_warning":
     "La reserva de «{guestName}» comença a {tableLabel} a les {time}.",
   "floor_plan_editor.shared_tables":
-    "Tots els conjunts comparteixen les taules. Si aquí n’afegeixes una, li canvies el nom o l’elimines, el canvi s’aplica a tots els conjunts.",
+    "Tots els conjunts comparteixen les taules. Si aquí n’afegeixes una, li canvies el nom o l’elimines, el canvi s’aplica a tots.",
   "floor_plan_editor.undo": "Desfés",
   "floor_plan_editor.redo": "Refés",
   "floor_plan_editor.tables": "Taules",
@@ -61,7 +61,7 @@ export const catalanFloorPlanEditor = {
 
 export const valencianFloorPlanEditor = {
   "floor_plan_editor.shared_tables":
-    "Tots els conjunts compartixen les taules. Si ací n’afiges una, li canvies el nom o l’elimines, el canvi s’aplica a tots els conjunts.",
+    "Tots els conjunts compartixen les taules. Si ací n’afiges una, li canvies el nom o l’elimines, el canvi s’aplica a tots.",
   "floor_plan_editor.delete_on_save": "Esta taula s’eliminarà quan premes «Guarda».",
   "floor_plan_editor.add_tables": "Afig taules",
   "floor_plan_editor.add_joined_table": "Afig una taula unida",
