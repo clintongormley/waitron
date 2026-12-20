@@ -1,5 +1,4 @@
-import { firstReadNotice } from "@waitron/ui/src/first-read-notice.js";
-import { readStateCopy } from "@waitron/ui/src/i18n/read-state-strings.js";
+import { panelReadFailure } from "@waitron/dashboard-kit";
 import { renderDepartmentTakings } from "../widgets/department-takings-table.js";
 import { ContentLanguageController } from "@waitron/ui";
 import { DashboardQueries } from "../api/query-controller.js";
@@ -11,7 +10,11 @@ import "@waitron/ui/src/components/wt-card.js";
 import "@waitron/ui/src/components/wt-data-table.js";
 import { emptyReadMessage, emptyReadMessageStyles } from "@waitron/ui/src/empty-read-message.js";
 import { currentLocale, t } from "../i18n/t.js";
-import { dashboardReadNoticeStyles, dashboardReadError } from "../widgets/dashboard-read-notice.js";
+import {
+  dashboardReadNotice,
+  dashboardReadNoticeStyles,
+  dashboardReadError,
+} from "../widgets/dashboard-read-notice.js";
 import { codeOf } from "../i18n/codes.js";
 import { countOf } from "../widgets/count-text.js";
 import { metricStyles, renderMetric } from "../widgets/metric-row.js";
@@ -141,10 +144,9 @@ export class OverviewScreen extends LitElement {
     if (!sales && !overdue) return nothing;
     const salesError = sales && dashboardReadError(sales.error, t("overview.sales_failed"));
     const ordersError = overdue && dashboardReadError(overdue.error, t("overview.overdue_failed"));
-    const unreachable = salesError?.unreachable || ordersError?.unreachable;
-    const message = [salesError?.message, ordersError?.message].filter(Boolean).join(" ");
-    return html`<div data-test=${sales ? "error" : "overdue-error"}>
-      ${firstReadNotice(unreachable ? "unreachable" : { failed: message }, readStateCopy(currentLocale()), () => this.#load(true), true)}
+    const showSales = panelReadFailure(salesError, ordersError) === salesError;
+    return html`<div data-test=${showSales ? "error" : "overdue-error"}>
+      ${dashboardReadNotice(showSales ? sales?.error : overdue?.error, () => this.#load(true), t(showSales ? "overview.sales_failed" : "overview.overdue_failed"))}
     </div>`;
   }
 

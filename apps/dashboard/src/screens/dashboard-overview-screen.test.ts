@@ -423,7 +423,7 @@ describe("dashboard-overview-screen", () => {
     expect(overdue.top - sellers.bottom).toBeCloseTo(16);
   });
 
-  it("names both local failures in one panel", async () => {
+  it("shows the first local failure when both reads fail", async () => {
     const failed = vi.fn().mockRejectedValue({ status: 500, code: "server.internal" });
     const { el } = await mountWidget<OverviewScreen>("dashboard-overview-screen", {
       api: stubApi({ getSalesOverview: failed, getOverdueOrders: failed }),
@@ -433,7 +433,7 @@ describe("dashboard-overview-screen", () => {
     expect(root.querySelectorAll("[data-first-read-retry]")).toHaveLength(1);
     const alert = root.querySelector("[role=alert]")!;
     expect(alert.textContent).toContain(t("overview.sales_failed"));
-    expect(alert.textContent).toContain(t("overview.overdue_failed"));
+    expect(alert.textContent).not.toContain(t("overview.overdue_failed"));
   });
 
   it("retries sales and overdue orders together, then only the remaining failure", async () => {
