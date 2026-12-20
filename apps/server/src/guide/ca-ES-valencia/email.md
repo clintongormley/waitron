@@ -11,7 +11,7 @@ Abans de guardar o traure un servidor de correu, confirma l’inici de sessió a
 
 Fora de la demostració, obri **Sistema → Correu electrònic**. Amb **Gestiona els servidors**
 (els administradors tenen este permís per defecte), tria **Configura el servidor de correu**
-o **Canvia el servidor de correu**, introduïx els paràmetres del proveïdor i envia una prova
+o **Canvia el servidor de correu**, introduïx la configuració del proveïdor i envia una prova
 abans de guardar. Si canvies un servidor de correu amb autenticació, torna a introduir les dades
 d’accés. Waitron no mostra mai la contrasenya guardada. Per a obrir **Correu electrònic** et cal
 **Gestiona les dades del personal**. Per a la secció **Servidor de correu** també et cal **Gestiona el sistema**.
@@ -20,7 +20,7 @@ Els missatges enviats pel servidor de correu guardat i la prova d’esta pàgina
 local al costat de l’adreça del remitent. Si la pàgina indica que l’adreça guardada no és vàlida,
 tria **Canvia el servidor de correu** i corregix **Adreça del remitent** abans de repetir la prova.
 
-Si tries **Prepara el teu restaurant** o **Inicia un restaurant nou**, introduïx els paràmetres
+Si tries **Prepara el teu restaurant** o **Inicia un restaurant nou**, introduïx la configuració
 del servidor de correu i envia una prova a l’adreça de l’administrador. La configuració inicial
 només prova servidors de correu que permeten iniciar sessió amb usuari i contrasenya.
 Si el teu accepta correu sense iniciar sessió, configura primer un servidor amb inici de sessió
@@ -70,7 +70,7 @@ codis per a canviar l’adreça electrònica.
 
 Si el servidor no ha pogut comprovar el correu del personal a Cloud, tria **Torna-ho a provar**.
 Si et demana que tornes a iniciar sessió, tria **Inicia sessió a Waitron Cloud** i continua des de
-les dades del local. També pots introduir i provar els paràmetres del servidor de correu al pas del correu.
+les dades del local. També pots introduir i provar la configuració del servidor de correu al pas del correu.
 
 Si tries Cloud i deixes el servidor de correu en blanc, Cloud també envia els avisos de seguretat
 del compte, els de canvi de rol i l’avís a l’adreça anterior d’un membre del personal quan una
@@ -154,11 +154,11 @@ Si no respon a temps, comprova el port i el xifratge abans d’enviar una altra 
 
 La prova pot acabar sense confirmar que el servidor de correu haja acceptat el missatge.
 Encara pot arribar. Revisa la safata d’entrada. Durant la configuració inicial, envia una altra prova
-per a confirmar els paràmetres.
+per a confirmar la configuració.
 
-Si la configuració inicial et demana una prova de correu, repetix-la després de canviar els paràmetres
+Si la configuració inicial et demana una prova de correu, repetix-la després de canviar la configuració
 o l’adreça de l’administrador. Pots continuar quan el servidor de correu accepte una prova amb
-estos paràmetres per a esta adreça.
+esta configuració per a esta adreça.
 
 ## Trau un servidor de correu {#remove}
 
@@ -168,7 +168,7 @@ la configuració. Si traus el servidor de correu, també s’esborren les dades 
 Si el tornes a configurar, introduïx-les de nou.
 
 En un servidor de producció, mantín un servidor de correu per a enviar tiquets, l’informe diari
-i els recordatoris mensuals d’hores. Tria **Canvia el servidor de correu** per a substituir-lo.
+i els recordatoris mensuals d’Hores. Tria **Canvia el servidor de correu** per a substituir-lo.
 Si has activat el correu de Cloud de prova, Cloud pot enviar el [correu del compte](email.md#cloud-account-email).
 Les vendes continuen. En un servidor de desenvolupament sense correu de Cloud, revisa la safata
 de prova. Si no es torna a carregar la configuració després de traure el servidor de correu,
