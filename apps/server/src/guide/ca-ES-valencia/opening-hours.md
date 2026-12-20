@@ -32,7 +32,7 @@ Per tancar tots els departaments, fes servir la casella **Tanca tot el local**, 
 
 A **Afig dates**, un quadrat verd blavós marca la data que has seleccionat. Abans de guardar, comprova el nombre de dates de sobre **Guarda**. Al mòbil, fes servir **Afig un nom** en un dia nou o toca el resum de sobre la graella per veure la llista completa de dates o canviar el nom, les dates o **Cada any**.
 
-Si un tancament de tot el dia impedeix canviar l’inici de la jornada del local, desmarca els tancaments indicats i guarda. Canvia l’hora d’inici i torna a pintar els tancaments.
+Si un tancament de tot el dia impedix canviar l’inici de la jornada del local, desmarca els tancaments indicats i guarda. Canvia l’hora d’inici i torna a pintar els tancaments.
 
 ## Pinta el tancament d’una zona {#zone-closures}
 
@@ -52,7 +52,7 @@ A Mes o Setmana, tria **Totes les estacions de preparació** a **Mostra** per co
 
 Si ets supervisor, tria una estació a **Mostra** per llegir-ne la regla de **Canvis després de l’enviament** a sobre del Calendari.
 
-Si una estació accepta comandes després que acabi un període, la seua fila mostra l’horari més llarg. Per canviar quan rep comandes una estació, edita’n els períodes, les cartes o les hores d’**Últimes comandes** a **Períodes**, les rutes a **Estacions de preparació** o les hores de tancament de les zones que hi envien comandes. Obri una data per llegir l’horari de les estacions i seguix **Canvia les últimes comandes a Períodes** per ajustar quan deixa d’acceptar comandes una estació.
+Si una estació accepta comandes després que acabe un període, la seua fila mostra l’horari més llarg. Per canviar quan rep comandes una estació, edita’n els períodes, les cartes o les hores d’**Últimes comandes** a **Períodes**, les rutes a **Estacions de preparació** o les hores de tancament de les zones que hi envien comandes. Obri una data per llegir l’horari de les estacions i seguix **Canvia les últimes comandes a Períodes** per ajustar quan deixa d’acceptar comandes una estació.
 
 A **Estacions de preparació**, edita una estació i obri **Color** per veure quines altres estacions fan servir cada color.
 
@@ -77,7 +77,7 @@ Els noms dels teus dies especials es mantenen tal com els vas escriure. Si crees
 Alguns festius depenen de l’illa o de la part de la província on hi ha el local. Si la vista Any et demana una zona de festius, tria la que correspon a la teua adreça. Les opcions també seguixen l’idioma del tauler; **Lleida, fora de l’Aran** apareix com a **Lleida, fuera del territorio de Arán** en castellà.
 
 Si canvies l’idioma de la pantalla, es manté la zona que has triat. Per canviar quins festius s’apliquen, canvia la zona.
-Revisa els festius oficials després de canviar la ciutat del local. Si tries una altra zona de festius, se substitueix la tria anterior.
+Revisa els festius oficials després de canviar la ciutat del local. Si tries una altra zona de festius, se substituïx la tria anterior.
 
 ## Edita les temporades {#seasons}
 
@@ -101,7 +101,7 @@ Obri **Períodes** a **Configuració del local**, al costat de **Calendari**. Tr
 
 Obri **Color** per veure quins altres períodes del departament fan servir cada color. L’editor de temporades mostra quines altres temporades fan servir cada color.
 
-Consulta l’horari del costat o de sota del nom del període per a la setmana habitual de la temporada actual. Tria l’enllaç d’una temporada o d’un dia especial per consultar-ne l’horari. **Ara** marca el període que serveix cada departament.
+Consulta l’horari del costat o de sota del nom del període per a la setmana habitual de la temporada actual. Tria l’enllaç d’una temporada o d’un dia especial per consultar-ne l’horari. **Ara** marca el període que servix cada departament.
 
 A la llista de Períodes, prem **Torna-ho a provar** una vegada per tornar a carregar alhora els períodes, les temporades i els dies especials, i els plànols de sala.
 

@@ -140,8 +140,8 @@ qualsevol cosa que s’hi hagi enviat després d’aquell tiquet. Si el servidor
 d’enviar un tiquet, aquests dispositius mostren **La impressora «Cuina» no ha pogut imprimir un
 tiquet** en ambre fins que se n’imprimeix una reimpressió (un tiquet d’estació des de la taula,
 un rebut des de la seva venda) o un reenviament des d’**Impressores**. Un rebut original que no
-s’ha imprès també es torna a provar automàticament cada 10 minuts aproximadament durant el dia
-següent a la venda; per imprimir-lo ara, obre’n la venda i prem **Torna a provar d’imprimir
+s’ha imprès també es torna a provar automàticament cada 10 minuts aproximadament durant un dia
+després de la venda; per imprimir-lo ara, obre’n la venda i prem **Torna a provar d’imprimir
 l’original** en lloc d’imprimir-ne una còpia.
 
 Si ets en una comanda de taula o en la seva carta, **El tiquet de cuina no s’ha imprès** ocupa el
@@ -168,7 +168,7 @@ existents.
 
 ## Quan la caixa espera el servidor principal {#not-main-server}
 
-Quan la caixa diu **El servidor ja no és el principal**, espera que la caixa passi al servidor
+Quan la caixa diu **Aquest servidor ja no és el principal**, espera que la caixa passi al servidor
 principal i torna-ho a provar. Si ja has cobrat una targeta al terminal, primer retorna-hi
 l’import.
 

@@ -28,7 +28,7 @@ teues hores**, prem **Torna-ho a provar** si no s’han pogut llegir.
 
 La línia mostra primer l’avís més greu, amb el text principal i després la indicació, darrere de
 « · ». Una línia roja vol dir que hi ha alguna cosa que no es pot guardar. Una línia ambre vol
-dir que hi ha alguna cosa que requerix atenció, però encara pots guardar la feina. Una línia blava
+dir que hi ha alguna cosa que requerix atenció, però encara pots guardar la faena. Una línia blava
 és informativa.
 
 Quan es mostra més d’un avís, la línia acaba amb un recompte com ara **+1**. Toca el recompte per
@@ -59,7 +59,7 @@ en el servidor**.
 del servidor està massa endarrerit per registrar una venda per a Hisenda. Fins que no es corregisca,
 el servidor també rebutja els cobraments i les devolucions. Amb **Gestiona els servidors**, pots
 ajustar el rellotge des del teu mòbil o ordinador a la [pàgina Estat del
-servidor](box-status.md#clock-own-device). Just després que el servidor arrenqui, l’avís pot oferir
+servidor](box-status.md#clock-own-device). Just després que el servidor arrenque, l’avís pot oferir
 **Comprova l’hora**, tal com s’explica més avall.
 
 **Els cobraments estan en pausa. El servidor espera que els dispositius es connecten i confirmen
@@ -122,8 +122,8 @@ servidors** i demana-li que introduïsca el seu PIN per ajustar el rellotge des 
 **L’hora d’este dispositiu és incorrecta** és ambre: el servidor manté l’hora per internet i el
 rellotge d’esta caixa es diferencia en més d’un minut de l’hora del servidor.
 
-**Queda poc espai en el servidor** és ambre. La feina encara es guarda, però s’està acabant l’espai.
-Allibera espai abans que s’acabi, a la [pàgina Estat del servidor](box-status.md#free-space).
+**Queda poc espai en el servidor** és ambre. La faena encara es guarda, però s’està acabant l’espai.
+Allibera espai abans que s’acabe, a la [pàgina Estat del servidor](box-status.md#free-space).
 
 **12 vendes pendents d’enviar a Hisenda · Es torna a provar automàticament** és blau. L’enviament
 de vendes a Hisenda ha fallat i el servidor ho continua provant a soles. Les vendes estan
@@ -140,8 +140,8 @@ qualsevol cosa que s’hi haja enviat després d’aquell tiquet. Si el servidor
 d’enviar un tiquet, estos dispositius mostren **La impressora «Cuina» no ha pogut imprimir un
 tiquet** en ambre fins que se n’imprimix una reimpressió (un tiquet d’estació des de la taula,
 un rebut des de la seua venda) o un reenviament des d’**Impressores**. Un rebut original que no
-s’ha imprès també es torna a provar automàticament cada 10 minuts aproximadament durant el dia
-següent a la venda; per imprimir-lo ara, obri’n la venda i prem **Torna a provar d’imprimir
+s’ha imprès també es torna a provar automàticament cada 10 minuts aproximadament durant un dia
+després de la venda; per imprimir-lo ara, obri’n la venda i prem **Torna a provar d’imprimir
 l’original** en lloc d’imprimir-ne una còpia.
 
 Si ets en una comanda de taula o en la seua carta, **El tiquet de cuina no s’ha imprès** ocupa el
@@ -168,7 +168,7 @@ existents.
 
 ## Quan la caixa espera el servidor principal {#not-main-server}
 
-Quan la caixa diu **El servidor ja no és el principal**, espera que la caixa passe al servidor
+Quan la caixa diu **Este servidor ja no és el principal**, espera que la caixa passe al servidor
 principal i torna-ho a provar. Si ja has cobrat una targeta al terminal, primer retorna-hi
 l’import.
 
