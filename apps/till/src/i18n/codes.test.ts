@@ -14,6 +14,17 @@ it("says that an allergy answer is missing in English and Spanish", () => {
   expect(codeMessage("allergy.unanswered", "es")).toBe("Falta una respuesta sobre alergias.");
 });
 
+it.each(["en", "es", "ca-ES", "ca-ES-valencia", "gl-ES"])(
+  "distinguishes transfer refusals from an unknown error in %s",
+  (locale) => {
+    const messages = ["pending", "tab_unavailable", "not_found"].map((reason) =>
+      codeMessage(`department_transfer.${reason}`, locale),
+    );
+    expect(messages).not.toContain(codeMessage("server.internal", locale));
+    expect(new Set(messages).size).toBe(3);
+  },
+);
+
 it.each([
   ["en-GB", "That zone cannot receive the transfer.", "That table cannot receive the transfer."],
   ["es-ES", "Esa zona no puede recibir el traspaso.", "Esa mesa no puede recibir el traspaso."],
