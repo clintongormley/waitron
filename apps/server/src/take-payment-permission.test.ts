@@ -7,8 +7,11 @@ import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { deviceProfiles, devices, workingOrders } from "@waitron/db";
 import { payments } from "@waitron/payments";
-import { AppError } from "@waitron/shared";
+import { AppError, thousandthsToDecimal } from "@waitron/shared";
+import { createAdjustmentReason } from "@waitron/adjustments";
 import { readBillEditState } from "./bill-editing.js";
+import { readCancellationContext } from "./line-cancel-context.js";
+import { letTheTillPrintReceipts } from "./testing/receipt-printing-till.js";
 import { parkOrder } from "./working-order-open.js";
 import { issueOrderInvoice } from "./testing/issue-order.js";
 import { offerProducts, type ZoneOffers } from "./testing/zone-offers.js";
@@ -18,6 +21,7 @@ import {
   paymentRows,
   provisionBillVenue,
   fiscalRecordCount,
+  seatedHeldWith,
   seatedWith,
   send,
   statusOf,
@@ -557,6 +561,142 @@ describe("POST /api/working-orders/:id/reopen needs payment.take", () => {
     expect(answer.status, JSON.stringify(answer.json)).toBe(200);
     expectAsked();
     expect(await statusOf(venue, id)).toBe("open");
+  });
+});
+
+describe("Finish table's dishes ticked Refund reopen their bill, which needs payment.take", () => {
+  let reasonId: string;
+  beforeAll(async () => {
+    reasonId = (
+      await inTx(venue, (tx) =>
+        createAdjustmentReason(tx, {
+          name: "House void",
+          names: { en: "House void" },
+          kind: "void",
+          actions: ["cancel"],
+          maxPercentBp: null,
+          maxAmount: null,
+          noteRequired: false,
+        }),
+      )
+    ).id;
+  });
+
+  /** A table whose held Croquettes and Tarta (28.00) are paid in cash, closing their bill; the
+   * permission checks the payment made are forgotten. */
+  async function paidHeldTable() {
+    await letTheTillPrintReceipts(venue);
+    const party = await seatedHeldWith(venue, "Croquettes", "Tarta");
+    const paid = await billPayment(party.tabId, {
+      kind: "share",
+      shareOf: 1,
+      amount: undefined,
+      method: "cash",
+      tendered: "28.00",
+      applied: "28.00",
+    });
+    expect(paid.status, JSON.stringify(paid.json)).toBe(200);
+    gate.calls.length = 0;
+    return party;
+  }
+
+  async function finishRefunding(party: { partyId: string; tabId: string }, refundHandoff = true) {
+    const [bill] = await inTx(venue, (tx) =>
+      tx.select().from(workingOrders).where(eq(workingOrders.id, party.tabId)),
+    );
+    const lines = venue.db.all<{ id: string; quantity: number }>(
+      sql`select id, quantity from working_order_lines where working_order_id = ${party.tabId} and parent_line_id is null order by line_no`,
+    );
+    const cancellations = [];
+    for (const line of lines)
+      cancellations.push({
+        lineId: line.id,
+        quantity: thousandthsToDecimal(line.quantity),
+        expectedBillRevision: bill!.revision,
+        expectedContext: await readCancellationContext(venue.db, party.partyId, line.id),
+        reasonId,
+        refundHandoff,
+      });
+    return send(venue.app, venue.cookie, "POST", `/api/parties/${party.partyId}/finish`, {
+      expectedPartyRevision: await partyRevisionOf(venue, party.tabId),
+      expectedEdits: [await inTx(venue, (tx) => readBillEditState(tx, party.tabId))],
+      submissionId: randomUUID(),
+      cancellations,
+    });
+  }
+
+  function allSalesCount(): number {
+    const [row] = venue.db.all<{ count: number }>(sql`select count(*) as count from sales`);
+    return row!.count;
+  }
+
+  function partyState(partyId: string) {
+    const [row] = venue.db.all<{ state: string }>(
+      sql`select state from parties where id = ${partyId}`,
+    );
+    return row!.state;
+  }
+
+  it("refuses, leaving the bill closed with its dishes, no correction and the table open", async () => {
+    const party = await paidHeldTable();
+    const status = await statusOf(venue, party.tabId);
+    const before = await billState(party.tabId);
+    const allSales = allSalesCount();
+    gate.deny = true;
+
+    expectRefused(await finishRefunding(party));
+
+    expectAsked();
+    expect(await statusOf(venue, party.tabId)).toBe(status);
+    expect(await billState(party.tabId)).toEqual(before);
+    expect(allSalesCount()).toBe(allSales);
+    expect(partyState(party.partyId)).toBe("open");
+  });
+
+  it("refuses inside the write when the permission is gone after the check before the queue", async () => {
+    const party = await paidHeldTable();
+    const before = await billState(party.tabId);
+    const allSales = allSalesCount();
+    gate.deny = true;
+    gate.allowFirst = 1;
+
+    expectRefused(await finishRefunding(party));
+
+    expect(gate.calls.filter(({ permission }) => permission === "payment.take")).toEqual([
+      { sessionId, permission: "payment.take" },
+      { sessionId, permission: "payment.take" },
+    ]);
+    expect(await billState(party.tabId)).toEqual(before);
+    expect(allSalesCount()).toBe(allSales);
+    expect(partyState(party.partyId)).toBe("open");
+  });
+
+  it("asks nothing of a Finish with no dish ticked Refund, which keeps the bill's charges", async () => {
+    const party = await paidHeldTable();
+    gate.deny = true;
+
+    const answer = await finishRefunding(party, false);
+
+    expect(answer.status, JSON.stringify(answer.json)).toBe(200);
+    expect(gate.calls).toEqual([]);
+    expect(partyState(party.partyId)).not.toBe("open");
+  });
+
+  it("finishes the table, filing the correction, when the permission is held", async () => {
+    const party = await paidHeldTable();
+    const allSales = allSalesCount();
+
+    const answer = await finishRefunding(party);
+
+    expect(answer.status, JSON.stringify(answer.json)).toBe(200);
+    expectAsked();
+    expect(answer.json.refunds).toEqual([{ billId: party.tabId, overpaid: "28.00" }]);
+    expect((await billState(party.tabId)).lines).toMatchObject([
+      { line_total: 0 },
+      { line_total: 0 },
+    ]);
+    expect(allSalesCount()).toBe(allSales + 1);
+    expect(partyState(party.partyId)).not.toBe("open");
   });
 });
 

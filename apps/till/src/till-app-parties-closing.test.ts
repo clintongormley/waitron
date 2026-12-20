@@ -1056,6 +1056,21 @@ describe("till-app: Finish table confirms paid unserved dishes", () => {
     expect(api.refundBillPayment).not.toHaveBeenCalled();
   });
 
+  it("says a refusal of the operator's own Take payments, which no approver can stand in for, and keeps the table open", async () => {
+    const finish = vi
+      .fn()
+      .mockRejectedValueOnce(refusal())
+      .mockRejectedValue({ code: "authorization.not_permitted", permission: "payment.take" });
+    const { el } = await mountFinish({ finishTable: finish });
+    await openFinish(el);
+    await choose(el, true);
+    expect(finish).toHaveBeenCalledTimes(2);
+    expect(api.listApprovers).not.toHaveBeenCalled();
+    expect(approval(el)).toBeNull();
+    expect(finishDialog(el)!.refusal).toBe("You don't have permission to take payments");
+    expect(tableOrder(el)).not.toBeNull();
+  });
+
   it("names the refused approver at Finish table", async () => {
     const { el } = await mountFinish({
       finishTable: vi

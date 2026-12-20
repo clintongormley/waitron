@@ -30,7 +30,7 @@ import {
   shownBills,
   stillToPay,
 } from "../state/bill-state.js";
-import { isPaymentsReceived } from "../state/bill-payment.js";
+import { isPaymentsReceived, isTakePaymentRefusal } from "../state/bill-payment.js";
 import type {
   BillComposition,
   FinishRefunds,
@@ -115,7 +115,6 @@ interface OverpaidFinish {
   retry: boolean;
 }
 
-/** {@link stillToPay}, or a closed bill a refund left owing: Finish table refuses over either. */
 /** The right a refusal of Finish table says the operator or the approver lacks; an
  * `authorization.not_permitted` naming no right is taken as `sale.rectify`'s. */
 function finishRightLacking(error: unknown): FinishRight | undefined {
@@ -129,6 +128,7 @@ function finishRightLacking(error: unknown): FinishRight | undefined {
       : undefined;
 }
 
+/** {@link stillToPay}, or a closed bill a refund left owing: Finish table refuses over either. */
 function finishWaitsOn(bill: PartyBill): boolean {
   return (
     stillToPay(bill) ||
@@ -806,9 +806,11 @@ export class FinishTable {
             : undefined,
           refusal: isNetworkFailure(error)
             ? t("adjust.unconfirmed")
-            : codeMessage(refusalForDisplay(code, approver !== undefined), undefined, {
-                reason: (error as { reason?: unknown } | undefined)?.reason,
-              }),
+            : isTakePaymentRefusal(error)
+              ? t("take_payment.not_permitted")
+              : codeMessage(refusalForDisplay(code, approver !== undefined), undefined, {
+                  reason: (error as { reason?: unknown } | undefined)?.reason,
+                }),
         };
         if (DRAFT_REFUSALS.has(code)) await this.host.refreshBillDraft();
       }

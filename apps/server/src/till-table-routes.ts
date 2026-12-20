@@ -9,7 +9,7 @@ import {
   type Transaction,
   withTransaction,
 } from "@waitron/db";
-import { type PinThrottle, canUseDeviceProfile } from "@waitron/identity";
+import { type PinThrottle, authorize, canUseDeviceProfile } from "@waitron/identity";
 import { readJsonBody, readRawJsonBody } from "@waitron/server-kit";
 import {
   type JoinSide,
@@ -424,10 +424,16 @@ export function mountTillTableRoutes(
       const resolution = parseFinishCancellations(body);
       const approver = parseDrawerOverride(body.approver);
       const ticked = (resolution.cancellations ?? []).filter((item) => item.refundHandoff === true);
+      // A dish ticked Refund reopens its bill, which, as Reopen bill does, asks the operator's own
+      // `payment.take`, with no approver standing in; asked again inside the write.
+      const mayReopen = async (db: Parameters<typeof authorize>[0]) => {
+        if (ticked.length > 0)
+          await authorize(db, { sessionId: session.sessionId, permission: "payment.take" });
+      };
+      await mayReopen(deps.db);
       const attempts = overridePinAttempts(pinThrottle, session.deviceId);
-      // A dish ticked Refund reopens its bill, which asks `sale.rectify` for an earlier day's, and
-      // taking a started dish off asks `adjustment.approve`: the one approver must hold whichever
-      // of the two the operator lacks.
+      // Reopening also asks `sale.rectify` for an earlier day's bill, and taking a started dish off
+      // asks `adjustment.approve`: the one approver must hold whichever of the two the operator lacks.
       const lacking = async (permission: string) =>
         overrideToCheck(deps.db, { sessionId: session.sessionId, permission }, approver);
       const toCheck =
@@ -445,6 +451,7 @@ export function mountTillTableRoutes(
           deps.db,
           async (tx) => {
             await assertStillSignedIn(tx, session);
+            await mayReopen(tx);
             const device = await assertDeviceStillProven(tx, {
               device: session.device,
               tokenHash: null,
