@@ -1,5 +1,5 @@
-export type RegionalOutputLanguage = "ca-ES" | "ca-ES-valencia";
-export type OutputLanguage = "en" | "es" | RegionalOutputLanguage;
+import type { OutputLanguage } from "./output-language.js";
+
 export type RecordExportValue = string | number | boolean | null;
 export type RecordExportAudience = "standard" | "representatives";
 export type RecordExportFormat = "pdf" | "xlsx";
