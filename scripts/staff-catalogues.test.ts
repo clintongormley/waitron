@@ -1473,7 +1473,7 @@ const topics: {
     base: dashboardBoxAndCloudWords(dashboardGalician),
   },
   {
-    name: "Galician dashboard refusals",
+    name: "Galician dashboard Servers, Backups, Cloud services and Email refusals",
     english: dashboardBoxAndCloudCodeText("en"),
     base: dashboardBoxAndCloudCodeText("gl-ES"),
   },

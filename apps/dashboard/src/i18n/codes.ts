@@ -65,7 +65,7 @@ export const CODE_MESSAGES: Readonly<
     "ca-ES": "La carta encara no s’ha publicat.",
   },
   "diet.invalid_contains_tag": {
-    "ca-ES": "L’etiqueta «Conté» no és vàlida.",
+    "ca-ES": "L’etiqueta que indica què conté el producte no és vàlida.",
     "gl-ES": "A etiqueta de contido alimentario non é válida.",
     en: "Choose a valid dietary contains tag",
     es: "Elige una etiqueta dietética válida",
@@ -2322,8 +2322,8 @@ export const CODE_MESSAGES: Readonly<
     "gl-ES": "Só podes ofrecer as túas quendas e aceptar os cambios que che ofrezan.",
   },
   "swap.return_shift_not_owned": {
-    "ca-ES": "El torn ofert a canvi no és d’aquest company.",
-    "ca-ES-valencia": "El torn oferit a canvi no és d’este company.",
+    "ca-ES": "El torn que s’ofereix a canvi no és d’aquest company o companya.",
+    "ca-ES-valencia": "El torn que s’oferix a canvi no és d’este company o companya.",
     en: "The shift offered in return is not that colleague's. Choose one of their shifts",
     es: "El turno ofrecido a cambio no es de ese compañero. Elige uno de sus turnos",
     "gl-ES": "A quenda ofrecida a cambio non pertence a esa persoa.",
@@ -2336,8 +2336,8 @@ export const CODE_MESSAGES: Readonly<
     "gl-ES": "O cadro desta quenda está a cambiar.",
   },
   "swap.not_acceptable": {
-    "ca-ES": "Ja no es pot acceptar aquest canvi de torn.",
-    "ca-ES-valencia": "Ja no es pot acceptar este canvi de torn.",
+    "ca-ES": "Aquest canvi de torn ja no es pot acceptar.",
+    "ca-ES-valencia": "Este canvi de torn ja no es pot acceptar.",
     en: "That swap can no longer be accepted.",
     es: "Ese cambio de turno ya no se puede aceptar.",
     "gl-ES": "Xa non se pode aceptar ese cambio de quenda.",
@@ -2903,7 +2903,7 @@ export const CODE_MESSAGES: Readonly<
     "gl-ES": "Aínda queda outro pagamento con tarxeta por resolver.",
   },
   "bill.refund_in_progress": {
-    "ca-ES": "Encara hi ha un reemborsament pendent de resoldre.",
+    "ca-ES": "Encara hi ha una devolució pendent de resoldre.",
     en: "A refund is still unresolved.",
     es: "Una devolución sigue sin resolverse.",
     "gl-ES": "Aínda queda unha devolución por resolver.",
