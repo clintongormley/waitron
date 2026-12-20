@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
-import { cleanupWidgets, mountWidget } from "./test-helpers.js";
+import { cleanupWidgets, mountWidget, usePhoneFont } from "./test-helpers.js";
 import { clockTime, fill, setLocale, t } from "../i18n/t.js";
 import { TillLateSendDialog } from "./late-send-dialog.js";
 
@@ -525,6 +525,7 @@ describe("Counter check", () => {
     const { innerWidth, innerHeight } = window;
     onTestFinished(() => page.viewport(innerWidth, innerHeight));
     await page.viewport(390, 900);
+    await usePhoneFont();
     const { el } = await mount({
       dishes,
       check: {
