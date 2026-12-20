@@ -92,7 +92,7 @@ import { priceOrderInvoice, filedLines } from "./working-order-invoice.js";
 import { moveOrderLines } from "./working-order-transfer.js";
 import { readBillTicket, wasReopened } from "./receipt-version.js";
 import { settleReopenedBill } from "./reopened-bill-settle.js";
-import { closeReopenedSourcesFirst } from "./bill-reopen-split.js";
+import { closeReopenedSourcesFirst } from "./bill-reopen-close.js";
 import "./errors.js";
 
 /** The latest moment among `received` that dates a payment: a card's {@link cardSaleMoment}, and

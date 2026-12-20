@@ -56,7 +56,7 @@ import { refusePlacedPaymentInFlight } from "./till-sale.js";
 import { requireEconomicWrite } from "./trading-admission.js";
 import type { OriginConfig, TradingContext, SaleOriginConfig } from "./trading-context.js";
 import { refuseReopenedBills } from "./reopened-party-guard.js";
-import { closeReopenedSourcesFirst } from "./bill-reopen-split.js";
+import { closeReopenedSourcesFirst } from "./bill-reopen-close.js";
 import { readOfferedReceiptLanguages, saleLanguageFor } from "./venue-locale.js";
 import {
   type OrderAttendance,
