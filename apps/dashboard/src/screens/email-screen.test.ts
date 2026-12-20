@@ -768,6 +768,21 @@ describe("email-screen failed loads", () => {
     })),
     olderCount: 2,
   };
+  it("floats the unavailable inbox notice below the failed deliveries heading", async () => {
+    const address = location.href;
+    const state: unknown = history.state;
+    history.replaceState(null, "", "/email/message/mail-1");
+    onTestFinished(() => history.replaceState(state, "", address));
+    const client = api({ mode: "smtp", messages: [], count: 0 });
+    vi.mocked(client.getEmailFailures).mockResolvedValue(NOT_DELIVERED);
+    const el = await mountApi(client);
+    await expect.poll(() => q(el, "section h2")).toBeTruthy();
+    const notice = q(el, ".list-refusal wt-banner")!;
+    expect(notice.getBoundingClientRect().top).toBeGreaterThanOrEqual(
+      q(el, "section h2")!.getBoundingClientRect().bottom,
+    );
+  });
+
   const PAUSE = { pauseId: "pause-1", operatorRequired: false };
   async function mountLive(failures: EmailFailures | null) {
     const liveData = new LiveData();

@@ -563,10 +563,9 @@ export class EmailScreen extends LitElement {
         this.unavailable === "authorization.not_permitted"
           ? html`${formMessage(codeMessage(this.unavailable))}
             ${emailAdminSignIn(this, "message-admin-sign-in")}`
-          : this.#refusals.render(
-              this.unavailable ? codeMessage(this.unavailable) : null,
-              t("action.close"),
-            )
+          : local
+            ? this.#messageNotice()
+            : nothing
       }
       ${local && this.canReadCaptured ? this.#renderLocal(inbox) : nothing}
     `;
@@ -630,21 +629,34 @@ export class EmailScreen extends LitElement {
     </article>`;
   }
 
+  #messageNotice() {
+    return this.#refusals.render(
+      this.unavailable ? codeMessage(this.unavailable) : null,
+      t("action.close"),
+    );
+  }
+
   #renderFailures() {
-    if (!this.canReadCaptured) return nothing;
+    const notice =
+      this.inbox &&
+      this.inbox.mode !== "local_capture" &&
+      this.unavailable !== "authorization.not_permitted"
+        ? this.#messageNotice()
+        : nothing;
+    if (!this.canReadCaptured) return notice;
     const failed = this.#queries.failure("getEmailFailures");
     const feed = this.failures;
     const pause = failed ? undefined : feed?.pause;
     const feedback = this.resumeFeedback;
     const spokenFor = isUnreachableReadError(failed?.error);
-    if (spokenFor && !feed?.entries.length && !feedback) return nothing;
+    if (spokenFor && !feed?.entries.length && !feedback) return notice;
     const heading = html`<h2>${t("email.failures.title")}</h2>`;
     if (!failed && !feed && !feedback) {
       return this.failures === undefined
         ? html`<section>
-            ${heading}${this.#failuresRead.render("email-failures-loading", !this.#inboxPending)}
+            ${heading}${this.#failuresRead.render("email-failures-loading", !this.#inboxPending)}${notice}
           </section>`
-        : nothing;
+        : notice;
     }
     return html`<section>
       ${heading}
@@ -678,6 +690,7 @@ export class EmailScreen extends LitElement {
             </div>`
           : nothing
       }
+      ${notice}
       ${
         feed?.entries.length
           ? html`<ol class="message-list" role="list" aria-label=${t("email.failures.title")}>
