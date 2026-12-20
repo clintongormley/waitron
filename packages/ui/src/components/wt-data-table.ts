@@ -852,9 +852,9 @@ export class WtDataTable<Row = unknown> extends LitElement {
   @property() searchPlaceholder = "";
   @property() noMatchesMessage = "Nothing matches your search or filters.";
   /** The placeholder of a column filter's search box, which a filter shows above seven rows, its all row included. */
-  @property() filterSearchPlaceholder = "Search";
+  @property() filterSearchPlaceholder = "";
   /** What a column filter's open list says when its search matches no option. */
-  @property() filterNoResultsLabel = "No results";
+  @property() filterNoResultsLabel = "";
   @property() filtersLabel = "Filters";
   @property() filteredColumnLabel = "Filtered";
   @property() filtersClearAllLabel = "Clear all";

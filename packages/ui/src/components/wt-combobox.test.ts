@@ -565,6 +565,34 @@ test("shows noResultsLabel when nothing matches and allowAdd is off", async () =
   expect(el.shadowRoot!.querySelectorAll('[role="option"]')).toHaveLength(0);
 });
 
+test.each([
+  ["es-ES", "Buscar", "Sin resultados"],
+  ["ca-ES", "Cerca", "Cap resultat"],
+  ["ca-ES-valencia", "Busca", "Cap resultat"],
+  ["gl-ES", "Busca", "Sen resultados"],
+])("on a %s page with no words passed, searches in that language", async (lang, word, none) => {
+  document.documentElement.lang = lang;
+  const { el, trigger } = await mountWithOptions();
+  await userEvent.click(trigger);
+  const search = el.shadowRoot!.querySelector<HTMLInputElement>(".search")!;
+  expect(search.placeholder).toBe(word);
+  await userEvent.type(search, "zzz");
+  expect(el.shadowRoot!.querySelector(".empty")?.textContent).toBe(none);
+});
+
+test("a caller's own search words win over the page language", async () => {
+  document.documentElement.lang = "es-ES";
+  const { el, trigger } = await mountWithOptions();
+  el.searchPlaceholder = "Find a tag";
+  el.noResultsLabel = "Nothing found";
+  await el.updateComplete;
+  await userEvent.click(trigger);
+  const search = el.shadowRoot!.querySelector<HTMLInputElement>(".search")!;
+  expect(search.placeholder).toBe("Find a tag");
+  await userEvent.type(search, "zzz");
+  expect(el.shadowRoot!.querySelector(".empty")?.textContent).toBe("Nothing found");
+});
+
 test("focuses the search box on open, and Escape returns focus to the trigger from there", async () => {
   const { el, trigger } = await mountWithOptions();
   await userEvent.click(trigger);
