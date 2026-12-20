@@ -761,6 +761,7 @@ See [device equipment defaults](backlog/till.md#device-equipment-defaults-w100-1
 - **A1844. Every item the dashboard opens is a real link** (owner, 2026-12-04, "i agree"). Ctrl-,
   Cmd- or middle-click, or the right-click link menu, opens the item in a new tab: the list with that
   item's window open. Each table row becomes one link and item windows without an address get one. Back closes them.
+  In Email, open a captured message below the list or in a new tab.
   In Print queue, **View printout** links to the preview. New deliveries can move a finished job off the linked page.
   In Image library, open a photo’s preview or editor in a new tab.
   In Products, open **Rename** in a new tab to edit a category name in Tree.

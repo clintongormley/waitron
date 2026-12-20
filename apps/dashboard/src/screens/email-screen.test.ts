@@ -1306,3 +1306,91 @@ describe("email-screen failed loads", () => {
     expect(panels(el)).toHaveLength(0);
   });
 });
+
+describe("captured email addresses", () => {
+  function visit(pathname: string) {
+    const address = location.href;
+    const state: unknown = history.state;
+    history.replaceState(null, "", pathname);
+    onTestFinished(() => history.replaceState(state, "", address));
+  }
+
+  it("opens an older message outside the list and keeps its account link", async () => {
+    visit("/email/message/mail-1");
+    const { el, api: client } = await mount({ ...LOCAL, messages: [] });
+    expect(client.getTestEmail).toHaveBeenCalledWith("mail-1");
+    expect(q(el, "[data-test=message-body]")?.textContent).toContain("token=secret");
+    expect(q(el, "[data-test=message-link]")).not.toBeNull();
+  });
+
+  it("opens the message link with one history entry", async () => {
+    visit("/email");
+    const { el } = await mount();
+    const push = vi.spyOn(history, "pushState");
+    onTestFinished(() => {
+      push.mockRestore();
+    });
+    const link = q(el, "a[data-test=message-mail-1]");
+    expect(link?.getAttribute("href")).toBe("/email/message/mail-1");
+    link!.click();
+    await expect.poll(() => q(el, "article")).toBeTruthy();
+    expect(location.pathname).toBe("/email/message/mail-1");
+    expect(push).toHaveBeenCalledOnce();
+  });
+
+  it.each([
+    [false, "local_capture"],
+    [true, "smtp"],
+  ] as const)("does not read a message with permission %s in %s", async (allowed, mode) => {
+    visit("/email/message/mail-1");
+    const client = api({ mode, count: 0, messages: [] });
+    const { el } = await mountWidget<EmailScreen>("dashboard-email-screen", {
+      api: client,
+      canReadCaptured: allowed,
+    });
+    await expect.poll(() => q(el, ".status")).toBeTruthy();
+    expect(client.getTestEmail).not.toHaveBeenCalled();
+    expect(q(el, "article")).toBeNull();
+    expect(location.pathname).toBe("/email");
+  });
+  it("clears a missing address and keeps the inbox with its reason", async () => {
+    visit("/email/message/gone");
+    const client = api();
+    vi.mocked(client.getTestEmail).mockRejectedValue({ code: "email.message_not_found" });
+    const { el } = await mountWidget<EmailScreen>("dashboard-email-screen", {
+      api: client,
+      canReadCaptured: true,
+    });
+    await expect.poll(() => q(el, ".message-list")).toBeTruthy();
+    expect(location.pathname).toBe("/email");
+    expect(
+      el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-banner"]>(".list-refusal wt-banner")
+        ?.message,
+    ).toBe(codeMessage("email.message_not_found"));
+  });
+
+  it("ignores an addressed message returned after permission loss", async () => {
+    visit("/email/message/mail-1");
+    const client = api();
+    const read = api().getTestEmail("mail-1");
+    let finish!: () => void;
+    const pending = new Promise<void>((resolve) => {
+      finish = resolve;
+    });
+    const reply = pending.then(() => read);
+    vi.mocked(client.getTestEmail).mockReturnValue(reply);
+    const { el } = await mountWidget<EmailScreen>("dashboard-email-screen", {
+      api: client,
+      canReadCaptured: true,
+    });
+    await expect.poll(() => vi.mocked(client.getTestEmail).mock.calls.length).toBe(1);
+    el.canReadCaptured = false;
+    await el.updateComplete;
+    finish();
+    await reply;
+    el.canReadCaptured = true;
+    await el.updateComplete;
+    expect(q(el, "article")).toBeNull();
+    expect(location.pathname).toBe("/email");
+  });
+});

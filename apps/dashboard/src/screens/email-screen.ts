@@ -1,8 +1,19 @@
+import { ItemAddress } from "@waitron/ui/src/item-address.js";
+import { dashboardPath } from "../navigation.js";
 import { FirstListRead } from "../widgets/first-list-read.js";
 import { DashboardQueries } from "../api/query-controller.js";
 import { LitElement, type TemplateResult, type PropertyValues, css, html, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
-import { ChangeObserver, baseStyles, FormFeedback, pageTitleStyles } from "@waitron/ui";
+import {
+  UrlStateController,
+  encodePathSegment,
+  ListRefusalActions,
+  itemEditLink,
+  ChangeObserver,
+  baseStyles,
+  FormFeedback,
+  pageTitleStyles,
+} from "@waitron/ui";
 import { isUnreachableReadError } from "@waitron/dashboard-kit";
 import { emptyReadMessage, emptyReadMessageStyles } from "@waitron/ui/src/empty-read-message.js";
 import { subscribeLocalDay, formatAbsoluteTime, isValidEmail } from "@waitron/shared";
@@ -35,6 +46,7 @@ const displayAddress = (address: TestEmailAddress): string =>
 @customElement("dashboard-email-screen")
 export class EmailScreen extends LitElement {
   static override styles = [
+    ListRefusalActions.styles,
     FirstListRead.styles,
     baseStyles,
     pageTitleStyles,
@@ -80,13 +92,16 @@ export class EmailScreen extends LitElement {
         gap: var(--wt-space-2);
         margin: 0;
       }
-      .message-list button,
+      .message-list a,
       .failure-row {
         padding: var(--wt-space-3);
         border: 1px solid var(--wt-color-border);
         border-radius: var(--wt-radius-sm);
       }
-      .message-list button {
+      .message-list a {
+        display: block;
+        box-sizing: border-box;
+        text-decoration: none;
         width: 100%;
         background: transparent;
         color: var(--wt-color-text);
@@ -150,6 +165,39 @@ export class EmailScreen extends LitElement {
   @property({ type: Boolean }) canConfigureDailyReport = false;
   @property() intent?: "demo" | "prepare" | "live";
   #messageGeneration = 0;
+  readonly #url = new UrlStateController(this, () => this.#restore(), dashboardPath);
+  readonly #address = new ItemAddress(this.#url, "email", "message");
+  @state() private unavailable?: string;
+  readonly #refusals = new ListRefusalActions(this, ".message-list", () => {
+    this.unavailable = undefined;
+  });
+  #reading?: string;
+
+  #refuse(id: string, code: string) {
+    this.unavailable = code;
+    void this.#address.clear(id);
+  }
+
+  #restore() {
+    const id = this.#address.id;
+    if (!this.inbox || !this.#address.onList) return;
+    if (!id || !this.canReadCaptured || this.inbox.mode !== "local_capture") {
+      ++this.#messageGeneration;
+      this.#reading = undefined;
+      this.message = this.messageFailure = undefined;
+      if (id)
+        this.#refuse(
+          id,
+          this.canReadCaptured ? "email.test_inbox_unavailable" : "authorization.not_permitted",
+        );
+    } else if (id !== this.#reading) void this.#open(id);
+  }
+  async #follow(id: string) {
+    if (!this.canReadCaptured || this.inbox?.mode !== "local_capture") return;
+    if (!this.#address.onList) return this.#open(id);
+    await this.#address.open(id);
+    this.#restore();
+  }
   readonly #queries = new DashboardQueries(
     this,
     () => this.api,
@@ -184,6 +232,7 @@ export class EmailScreen extends LitElement {
 
   override disconnectedCallback(): void {
     ++this.#messageGeneration;
+    this.#reading = undefined;
     super.disconnectedCallback();
   }
 
@@ -191,7 +240,11 @@ export class EmailScreen extends LitElement {
     if (changed.has("canReadCaptured") || changed.has("api")) {
       ++this.#messageGeneration;
       this.message = this.messageFailure = undefined;
-      if (this.hasUpdated) this.#watchFailures();
+      this.#reading = undefined;
+      if (this.hasUpdated) {
+        this.#watchFailures();
+        this.#restore();
+      }
     }
   }
 
@@ -392,16 +445,23 @@ export class EmailScreen extends LitElement {
     return this.#queries
       .watch("getEmailInbox", [], (value) => {
         this.inbox = value;
+        this.#restore();
       })
       .catch(() => undefined);
   }
 
   async #open(id: string): Promise<void> {
-    if (!this.isConnected || !this.canReadCaptured) return;
+    if (!this.isConnected || !this.canReadCaptured || this.inbox?.mode !== "local_capture") return;
+    this.#reading = id;
+    this.message = undefined;
+    this.unavailable = undefined;
     const generation = ++this.#messageGeneration;
     if (this.messageFailure?.id !== id) this.messageFailure = undefined;
     const current = () =>
-      this.isConnected && this.canReadCaptured && generation === this.#messageGeneration;
+      this.isConnected &&
+      this.canReadCaptured &&
+      this.inbox?.mode === "local_capture" &&
+      generation === this.#messageGeneration;
     try {
       const message = await this.api.getTestEmail(id);
       if (!current()) return;
@@ -410,7 +470,18 @@ export class EmailScreen extends LitElement {
     } catch (error) {
       if (!current()) return;
       this.message = undefined;
-      this.messageFailure = { id, error };
+      const code = codeOf(error);
+      if (
+        [
+          "email.message_not_found",
+          "authorization.not_permitted",
+          "email.test_inbox_unavailable",
+        ].includes(code)
+      ) {
+        this.messageFailure = undefined;
+        this.#reading = undefined;
+        this.#refuse(id, code);
+      } else this.messageFailure = { id, error };
     }
   }
 
@@ -472,6 +543,7 @@ export class EmailScreen extends LitElement {
         ${t(`email.${inbox.mode}`)}
       </p>
       ${this.#renderInboxPanel()}
+      ${this.#refusals.render(this.unavailable ? codeMessage(this.unavailable) : null, t("action.close"))}
       ${local && this.canReadCaptured ? this.#renderLocal(inbox) : nothing}
     `;
   }
@@ -493,15 +565,17 @@ export class EmailScreen extends LitElement {
               ${inbox.messages.map(
                 (message) =>
                   html`<li>
-                    <button
-                      type="button"
-                      data-test="message-${message.id}"
-                      @click=${() => void this.#open(message.id)}
-                    >
-                      <strong>${message.subject}</strong>
-                      <span>${displayAddress(message.to[0] ?? { name: "", address: "" })}</span>
-                      <span>${message.snippet}</span>
-                    </button>
+                    ${itemEditLink({
+                      test: `message-${message.id}`,
+                      href: `/email/message/${encodePathSegment(message.id)}`,
+                      disabled: false,
+                      open: () => void this.#follow(message.id),
+                      content: html`
+                        <strong>${message.subject}</strong>
+                        <span>${displayAddress(message.to[0] ?? { name: "", address: "" })}</span>
+                        <span>${message.snippet}</span>
+                      `,
+                    })}
                   </li>`,
               )}
             </ol>`

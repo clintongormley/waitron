@@ -1133,6 +1133,47 @@ describe("dashboard-app", () => {
     expect(login(el)).toBeNull();
   });
 
+  it.each([false, true])("checks captured email deep links with person.admin %s", async (admin) => {
+    history.replaceState(null, "", "/email/message/older");
+    const read = vi
+      .fn()
+      .mockResolvedValue({
+        id: "older",
+        subject: "Older",
+        from: { name: "", address: "from@example.test" },
+        to: [],
+        text: "Earlier body",
+      });
+    const { el } = await mountWidget<DashboardApp>("dashboard-app", {
+      api: stubApi({
+        getMe: vi
+          .fn()
+          .mockResolvedValue({
+            ...meResponse,
+            roleIds: [admin ? "admin" : "manager"],
+            permissions: admin ? ["person.manage", "person.admin"] : ["person.manage"],
+            modules: [],
+          }),
+        getEmailInbox: vi.fn().mockResolvedValue({ mode: "local_capture", count: 0, messages: [] }),
+        getEmailFailures: vi.fn().mockResolvedValue(null),
+        getTestEmail: read,
+      }),
+    });
+    await flush(el);
+    const screen = () => el.shadowRoot!.querySelector("dashboard-email-screen")?.shadowRoot;
+    await expect.poll(() => screen()?.querySelector(".status")).toBeTruthy();
+    if (admin) {
+      await expect
+        .poll(() => screen()?.querySelector("article pre")?.textContent)
+        .toBe("Earlier body");
+      expect(read).toHaveBeenCalledWith("older");
+      expect(location.pathname).toBe("/email/message/older");
+    } else {
+      await expect.poll(() => location.pathname).toBe("/email");
+      expect(read).not.toHaveBeenCalled();
+      expect(screen()?.querySelector("article")).toBeNull();
+    }
+  });
   it.each([
     [["person.manage"], true],
     [["system.manage"], false],
