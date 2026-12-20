@@ -568,10 +568,12 @@ before treating an implementation as a rule violation.
 - **Treat Dependabot PRs like any other, including strict sign-off** (owner, 2026-09-27).
   Check version-pinning guards and front-end qualification for npm-only bumps.
   Procedure: [workflow-guide.md](docs/developers/workflow-guide.md).
-- **A campaign lane lands its own PR unless something in it needs the owner's review:** fiscal changes
-  (invoices, the record chain or hashes, series, AEAT filing), changes added beyond the spec, or a PR the
-  owner named (owner, 2026-12-19). Those, and any PR in another session, wait for the owner's approval:
-  invoking `/land-branch`, or answering "Land it" to the watcher.
+- **A campaign lane never merges its own PR: it files a landing request, and the watcher's landing
+  gate lands it or brings it to the owner** (owner, 2026-12-20: "i like having you as the first
+  line of defence to decide whether things should be escalated to me. i don't want to give the
+  lanes too much autonomy as they aren't objective"). Fiscal changes, changes added beyond the
+  spec, and a PR the owner named still wait for the owner (owner, 2026-12-19); the gate puts them
+  on the owner's desk.
 - **Keep a plan-review checkout fixed until its wrapper returns; driver commits invalidate it too.**
   Receipt: [workflow-guide.md](docs/developers/workflow-guide.md#keep-a-plan-review-checkout-fixed-until-the-wrapper-returns).
 - **Read a review report for completed findings, not just a successful wrapper exit.** Receipt:

@@ -233,10 +233,14 @@ What still needs a person:
   `archiver-utils>glob` (PR #2348) and `minimatch@>=7 <11.0.8` (PR #2659), both raised by A1777:
   what was run for each is in those PRs' descriptions and in A1777's commit message.
 
-**A campaign lane lands its own PR unless something in it needs the owner's review:** fiscal changes
-(invoices, the record chain or hashes, series, AEAT filing), changes added beyond the spec, or a PR the
-owner named (owner, 2026-12-19). Those, and any PR in another session, wait for the owner's approval:
-invoking `/land-branch`, or answering "Land it" to the watcher. The owner's words: "lanes can land their own PRs unless there is
+**A campaign lane never merges its own PR: it files a landing request, and the watcher's landing
+gate lands it or brings it to the owner** (owner, 2026-12-20: "i like having you as the first line
+of defence to decide whether things should be escalated to me. i don't want to give the lanes too
+much autonomy as they aren't objective"). Fiscal changes, changes added beyond the spec, and a PR
+the owner named still wait for the owner (owner, 2026-12-19); the gate puts them on the owner's
+desk.
+
+The owner described the earlier rule on 2026-12-19. "lanes can land their own PRs unless there is
 something which requires the owner's review, eg fiscal or unspec'ed changes that were added etc".
 
 **Merging requires resolved conversations** (`mergeStateStatus: BLOCKED` with green checks). Copilot
