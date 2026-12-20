@@ -13,8 +13,8 @@ vi.mock("@waitron/shared", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@waitron/shared")>();
   const locales = [
     ...actual.SUPPORTED_LOCALES,
-    { code: "ca-ES", label: "Català" },
-    { code: "ca-ES-valencia", label: "Valencià" },
+    { code: "ca-ES", label: "Catalan" },
+    { code: "ca-ES-valencia", label: "Valencian" },
   ];
   return {
     ...actual,
