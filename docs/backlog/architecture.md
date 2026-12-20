@@ -11,7 +11,7 @@ Move the remaining Dashboard read errors to the shared panel. Units, Overview, t
 Profile read, the Menus status reset and the special-day season read each have one local
 style allowance in `scripts/shared-refusal-lines.test.ts` (`units-screen.ts`,
 `dashboard-overview-screen.ts`, `profile-screen.styles.ts`, `menu-list-layout.ts` and
-`special-day-painter.ts`). The invoice list’s More action uses a plain alert without an allowance.
+`special-day-painter.ts`). The invoice list’s More action uses a plain alert without an allowance. A missing order keeps its own message.
 Shared tables and the Menus and Set menus lists show the loading shapes. Servers and the alerts
 popup offer Try again after a failed list read.
 Catalogue editors and previews use shared first-read shapes. Products, Units, Extras and Options

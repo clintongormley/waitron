@@ -2569,11 +2569,16 @@ it.each([true, false])(
   "retries the chosen SumUp day at the heading with a failed list: %s",
   async (listFailed) => {
     const offline = { code: "connection.failed" };
+    let finish!: () => void;
     const getBackupAudit = vi
       .fn()
       .mockResolvedValueOnce(comparison)
       .mockRejectedValueOnce(offline)
-      .mockResolvedValue({ ...comparison, day: "2026-07-02" });
+      .mockReturnValueOnce(
+        new Promise((resolve) => {
+          finish = () => resolve({ ...comparison, day: "2026-07-02" });
+        }),
+      );
     const listHeldPayments = vi.fn().mockResolvedValue([]);
     if (listFailed) listHeldPayments.mockRejectedValueOnce(offline);
     const api = stubApi({ getBackupAudit, listHeldPayments });
@@ -2595,6 +2600,10 @@ it.each([true, false])(
     expect(retry.closest("[data-test=bill-load-error]")).toBeTruthy();
     retry.focus();
     await userEvent.keyboard("{Enter}");
+    await expect.poll(() => getBackupAudit.mock.calls.length).toBe(3);
+    expect(retry.hasAttribute("loading")).toBe(true);
+    finish();
+    await expect.poll(() => root.activeElement).toBe(root.querySelector("h1"));
     await expect.poll(() => audit.querySelector("wt-data-table")).toBeTruthy();
     expect(getBackupAudit.mock.calls.map(([day]) => day)).toEqual([
       undefined,
@@ -2622,6 +2631,12 @@ it("drops the SumUp outage when the comparison is no longer available", async ()
   el.requestUpdate();
   await el.updateComplete;
   expect(redraw).not.toHaveBeenCalled();
+  const toggle = page.getByRole("button", { name: t("payments.backup.title"), exact: true });
+  await toggle.click();
+  await expect.poll(() => root.querySelector("dashboard-backup-audit")).toBeNull();
+  expect(root.querySelector("[data-first-read-failed]")).toBeNull();
+  await toggle.click();
+  await expect.poll(() => root.querySelector("[data-first-read-failed]")).toBeTruthy();
   el.canManageHardware = false;
   await el.updateComplete;
   expect(root.querySelector("dashboard-backup-audit")).toBeNull();

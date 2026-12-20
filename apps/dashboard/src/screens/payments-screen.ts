@@ -78,6 +78,7 @@ import {
   equipmentLabelWindow,
   type EquipmentLabelWindow,
 } from "../widgets/equipment-label-menu.js";
+import { PanelRetry } from "./panel-retry.js";
 import type { BackupAudit } from "../widgets/backup-audit.js";
 import "../widgets/backup-audit.js";
 import "./other-card-machines-panel.js";
@@ -431,11 +432,12 @@ export class PaymentsScreen extends LitElement {
     return this.#checkLists.some(({ rows, failure }) => rows === null && failure === null);
   }
 
-  readonly #retryUnreachable = (): Promise<unknown> =>
+  readonly #retryUnreachable = new PanelRetry(this, "[data-test=bill-load-error]", () =>
     Promise.all([
       ...this.#checkLists.filter((list) => list.unreachable).map((list) => list.retry()),
       this.renderRoot.querySelector<BackupAudit>("dashboard-backup-audit")?.retryConnectionRead(),
-    ]);
+    ]),
+  );
 
   #billLeave?: LeaveCoordinator;
   #billScope?: DraftScope<BillDraft>;
@@ -2385,9 +2387,9 @@ export class PaymentsScreen extends LitElement {
           ? html`<div class="load-error" data-test="bill-load-error">
               ${dashboardReadNotice(
                 { code: "connection.failed" },
-                this.#retryUnreachable,
+                this.#retryUnreachable.start,
                 undefined,
-                unreachable.some(({ loading }) => loading),
+                this.#retryUnreachable.out || unreachable.some(({ loading }) => loading),
               )}
             </div>`
           : nothing

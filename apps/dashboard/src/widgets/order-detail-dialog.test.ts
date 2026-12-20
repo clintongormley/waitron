@@ -1,5 +1,5 @@
 import { getCountryPack } from "@waitron/country-packs";
-import { page } from "vitest/browser";
+import { page, userEvent } from "vitest/browser";
 import { afterEach, expect, it, vi } from "vitest";
 import { LiveData } from "@waitron/dashboard-kit";
 import { cleanupWidgets, expectNoA11yViolations, mountWidget } from "./test-helpers.js";
@@ -886,7 +886,10 @@ it("shows shapes and retries only the current order after a failed read", async 
   );
   reject({ code: "server.internal" });
   await expect.poll(() => root.textContent).toContain("Order details could not be loaded.");
-  root.querySelector<HTMLElement>("[data-first-read-retry]")!.click();
+  root.querySelector<HTMLElement>("[data-first-read-retry]")!.focus();
+  await userEvent.keyboard("{Enter}");
+  const windowRoot = root.querySelector("wt-dialog")!.shadowRoot!;
+  await expect.poll(() => windowRoot.activeElement?.matches("h2, [role=heading]")).toBe(true);
   await expect.poll(() => root.textContent).toContain("Soup");
   expect(getOrder).toHaveBeenCalledTimes(2);
   expect(getOrder).toHaveBeenLastCalledWith("bill-1");
