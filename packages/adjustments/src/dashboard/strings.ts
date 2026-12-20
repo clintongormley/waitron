@@ -263,6 +263,7 @@ const es: Record<keyof typeof en, string> = {
   "adjustments.delete_ends": "Trabajo que finaliza",
   "adjustments.delete_removes": "Configuración que se elimina",
   "adjustments.delete_kept": "Las cancelaciones y descuentos ya hechos conservan su nombre.",
+  "adjustments.delete_removes": "Configuració que es trau",
   "adjustments.delete_irreversible": "Esta acción no se puede deshacer.",
   "adjustments.delete_retry": "Reintentar",
   "adjustments.delete_loading": "Comprobando qué cambia…",
@@ -660,13 +661,13 @@ const ca = {
   "adjustments.delete_only_void": "És l’únic motiu de cancel·lació del local.",
   "adjustments.delete_only_void_note":
     "És l’únic motiu de cancel·lació del local que demana una nota.",
-  "adjustments.delete_ends": "Feines que s’acaben",
-  "adjustments.delete_removes": "Configuració que s’elimina",
+  "adjustments.delete_ends": "Què s’acaba",
+  "adjustments.delete_removes": "Configuració que es treu",
   "adjustments.delete_kept":
     "Les cancel·lacions i els descomptes anteriors conserven el nom del motiu.",
   "adjustments.delete_irreversible": "Aquesta acció no es pot desfer.",
   "adjustments.delete_retry": "Torna-ho a provar",
-  "adjustments.delete_loading": "S’està comprovant què canvia…",
+  "adjustments.delete_loading": "Comprovant què canvia…",
   "adjustments.delete_load_error": "No s’ha pogut comprovar si es pot eliminar: {reason}",
   "adjustments.delete_error": "No s’ha pogut eliminar el motiu: {reason}",
   "adjustments.delete_item": "{names} ({count})",
@@ -816,6 +817,7 @@ const valencia = {
   "adjustments.void_rule":
     "Per traure el càrrec d’un plat que la cuina ja ha començat o servit cal el permís «Aprova descomptes».",
   "adjustments.save": "Guarda",
+  "adjustments.delete_removes": "Configuració que es trau",
   "adjustments.delete_irreversible": "Esta acció no es pot desfer.",
   "adjustments.error.maxAmount":
     "L’import ha de ser superior a 0 i tindre dos decimals com a màxim.",

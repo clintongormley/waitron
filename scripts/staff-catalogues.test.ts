@@ -156,17 +156,24 @@ const dashboardAccountCodes = {
 };
 
 it.each([
-  [actionChoice, ["comp", "discount_percent", "discount_amount"]],
-  [kindName, ["void", "comp"]],
-  [kindTotalName, ["void", "comp"]],
-  [stageName, ["beforeFiring", "afterFiring", "afterServing", "billDiscount"]],
-  [bookingStatusName, ["booked", "seated", "completed", "no_show", "cancelled"]],
-] as const)("translates the regional labels for %s", (read, keys) => {
-  for (const key of keys) {
-    for (const locale of ["ca-ES", "ca-ES-valencia"]) {
-      expect(read(key, locale), key).not.toBe(read(key, "en"));
-    }
-  }
+  ["free", actionChoice, "comp", "Gratis (100 %)"],
+  ["percentage", actionChoice, "discount_percent", "Un percentatge"],
+  ["amount", actionChoice, "discount_amount", "Un import"],
+  ["cancellation", kindName, "void", "Cancel·lació"],
+  ["discount", kindName, "comp", "Descompte"],
+  ["cancellations total", kindTotalName, "void", "Cancel·lacions"],
+  ["discounts total", kindTotalName, "comp", "Descomptes"],
+  ["before firing", stageName, "beforeFiring", "Abans d’enviar a cuina"],
+  ["after firing", stageName, "afterFiring", "Després d’enviar a cuina"],
+  ["after serving", stageName, "afterServing", "Després de servir"],
+  ["whole bill", stageName, "billDiscount", "Tot el compte"],
+  ["booked", bookingStatusName, "booked", "Reservada"],
+  ["seated", bookingStatusName, "seated", "A taula"],
+  ["completed", bookingStatusName, "completed", "Completada"],
+  ["no-show", bookingStatusName, "no_show", "No s’ha presentat"],
+  ["cancelled", bookingStatusName, "cancelled", "Cancel·lada"],
+] as const)("resolves the Catalan and Valencian label for %s", (_label, read, key, expected) => {
+  for (const locale of ["ca-ES", "ca-ES-valencia"]) expect(read(key, locale)).toBe(expected);
 });
 
 it.each([

@@ -309,7 +309,7 @@ const ca = {
   "booking.actions": "Accions de la reserva",
   "booking.guests": "{count} comensals",
   "booking.one_guest": "1 comensal",
-  "booking.seat_name": "Asseu {name}",
+  "booking.seat_name": "Fes seure {name}",
   "booking.add": "Afegeix una reserva",
   "booking.load_failed": "No s’han pogut carregar les reserves.",
   "booking.tables_load_failed": "No s’han pogut carregar les taules.",
@@ -331,7 +331,7 @@ const ca = {
   "booking.table_off_layout_unlabelled": "Aquesta taula no és al plànol de {layout}.",
   "booking.combobox_search": "Cerca",
   "booking.combobox_no_results": "Cap resultat",
-  "booking.seat": "Asseu",
+  "booking.seat": "Fes-los seure",
   "booking.confirm_seat": "Confirma la taula",
   "booking.complete": "Completa",
   "booking.no_show": "No s’ha presentat",
@@ -362,7 +362,7 @@ const ca = {
   "payment.over_limit": "Aquest pagament supera el límit de {limit} per a un tiquet.",
   "payment.already_recorded": "Aquest pagament ja consta amb altres dades.",
   "invoice.tax_id": "NIF, NIE o CIF del client",
-  "invoice.document_number": "Número del document",
+  "invoice.document_number": "Número de document",
   "invoice.identifier_type": "Tipus d’identificador",
   "invoice.identifier_country": "País emissor",
   "invoice.identifier.tax-number": "NIF espanyol",
@@ -371,13 +371,13 @@ const ca = {
   "invoice.identifier.residence-country-id": "Document d’identitat del país de residència",
   "invoice.identifier.residence-certificate": "Certificat de residència",
   "invoice.identifier.other-document": "Altre document",
-  "invoice.legal_name": "Raó social o nom complet del client",
+  "invoice.legal_name": "Nom o raó social del client",
   "invoice.country": "País del client",
   "invoice.address_lookup.unavailable": "No s’ha pogut emplenar l’adreça.",
   "invoice.address_lookup.other_country": "L’adreça no correspon a {country}.",
   "invoice.street_address": "Carrer i número del client",
   "invoice.postal_code": "Codi postal del client",
-  "invoice.locality": "Població del client",
+  "invoice.locality": "Municipi del client",
   "invoice.province": "Província del client",
   "invoice.identifier_required":
     "La factura completa requereix un NIF espanyol o el tipus, el país emissor i el número del document.",
@@ -391,8 +391,8 @@ const ca = {
   "invoice.name_required": "Falta la raó social o el nom complet del client.",
   "invoice.street_address_required": "Falten el carrer i el número del client.",
   "invoice.postal_code_invalid": "El codi postal espanyol ha de tenir cinc xifres.",
-  "invoice.locality_required": "Falta la població del client.",
-  "invoice.locality_comma": "La població no pot contenir comes.",
+  "invoice.locality_required": "Falta el municipi del client.",
+  "invoice.locality_comma": "El municipi no pot contenir comes.",
   "invoice.province_required": "Falta la província del client.",
   "invoice.province_comma": "La província no pot contenir comes.",
   "action.cancel": "Cancel·la",
@@ -402,7 +402,6 @@ const ca = {
 } satisfies Record<keyof typeof en, string>;
 
 const valencia = {
-  "booking.seat_name": "Assenta {name}",
   "booking.add": "Afig una reserva",
   "booking.empty": "No hi ha reserves per a este dia.",
   "booking.new": "Afig una reserva",
@@ -410,12 +409,10 @@ const valencia = {
   "booking.party_decrease": "Reduïx el nombre de comensals",
   "booking.table_off_layout_unlabelled": "Esta taula no és al plànol de {layout}.",
   "booking.combobox_search": "Busca",
-  "booking.seat": "Assenta",
   "payment.email_invalid": "L’adreça electrònica ha de tindre el format nom@example.com.",
   "payment.received_on_future": "La data és posterior a hui.",
   "payment.over_limit": "Este pagament supera el límit de {limit} per a un tiquet.",
   "payment.already_recorded": "Este pagament ja consta amb altres dades.",
-  "invoice.address_lookup.unavailable": "No s’ha pogut omplir l’adreça.",
   "invoice.identifier_required":
     "La factura completa requerix un NIF espanyol o el tipus, el país emissor i el número del document.",
   "invoice.document_number_invalid":
@@ -423,7 +420,7 @@ const valencia = {
   "invoice.document_type_invalid":
     "El país emissor no admet este tipus de document. Espanya admet el passaport.",
   "invoice.postal_code_invalid": "El codi postal espanyol ha de tindre cinc xifres.",
-  "invoice.locality_comma": "La població no pot contindre comes.",
+  "invoice.locality_comma": "El municipi no pot contindre comes.",
   "invoice.province_comma": "La província no pot contindre comes.",
   "action.save": "Guarda",
 } satisfies Partial<Record<keyof typeof en, string>>;
