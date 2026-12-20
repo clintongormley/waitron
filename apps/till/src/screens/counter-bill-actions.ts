@@ -67,14 +67,14 @@ export function counterBillActions(
   rename?: () => void,
 ) {
   const invoice = basket.counterInvoice;
-  const emit = (name: string) =>
-    basket.dispatchEvent(new CustomEvent(name, { bubbles: true, composed: true }));
+  const emit = (name: string) => (event: Event) =>
+    event.currentTarget?.dispatchEvent(new CustomEvent(name, { bubbles: true, composed: true }));
   return orderBillSheet({
     heading: basket.counterHeading,
     place: basket.placeOrderPanels,
     items: [
       invoice
-        ? billActionRow("invoice.full", () => emit("choose-invoice"), {
+        ? billActionRow("invoice.full", emit("choose-invoice"), {
             action: "full-invoice",
             disabled: busy || invoice.disabled,
           })
@@ -101,7 +101,7 @@ export function counterBillActions(
           )
         : nothing,
       basket.canTransfer
-        ? billActionRow("department_transfer.short", () => emit("open-transfers"), {
+        ? billActionRow("department_transfer.short", emit("open-transfers"), {
             action: "transfers",
             disabled: busy,
           })
