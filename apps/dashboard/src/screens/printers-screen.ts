@@ -65,6 +65,7 @@ import {
   wrappedBluetoothAddress,
 } from "./discovered-printer-agent-details.js";
 import {
+  printAgentNumbers,
   agentLocation,
   printAgentColumns,
   printAgentEditLink,
@@ -105,7 +106,7 @@ import {
   pairingRequestCard,
   pairingRequestStyles,
 } from "../widgets/pairing-request-card.js";
-import { pairNumberStyles, renderPairNumbersLoading } from "../widgets/device-pairing-fields.js";
+import { pairNumberStyles } from "../widgets/device-pairing-fields.js";
 import {
   equipmentLabelItems,
   equipmentLabelWindow,
@@ -2486,59 +2487,26 @@ export class PrintersScreen extends LitElement {
     });
   }
 
-  #renderNumbers(request: JoinRequestRow, choices: string[]): TemplateResult {
-    return html`<div class="choices" role="group" aria-labelledby="join-match-prompt">
-      ${choices.map(
-        // `size="lg"`: the number has to be legible across the room, against the agent's setup
-        // page — that is the whole job of a two-digit code.
-        (number) =>
-          html`<wt-button
-            variant="secondary"
-            size="lg"
-            data-choice=${number}
-            ?disabled=${this.submitting}
-            ?loading=${this.acceptingChoice === number}
-            aria-label=${fill("printers.join_choice_label", { number })}
-            @click=${() => void this.#accept(request, number)}
-            >${number}</wt-button
-          >`,
-      )}
-    </div>`;
-  }
-
-  /** Tapping a number is the accept, so there is no separate Accept control; a wrong tap denies the
-   * request. */
-  #renderAcceptDialog(): TemplateResult | typeof nothing {
+  #renderAcceptDialog() {
     const request = this.openRequest;
-    if (request === null) return nothing;
-    const choices = this.challenges[request.id];
-    return html`<wt-modal
-      class="pairing-dialog"
-      size="standard"
-      data-test="join-dialog"
-      heading=${t("printers.join_dialog_title")}
-      .open=${true}
-      @wt-close=${this.#closeRequest}
-    >
-      <p class="label" data-test="join-dialog-label">${request.label}</p>
-      ${
-        choices === undefined && this.numbersFailure
-          ? dashboardReadNotice(
-              this.numbersFailure.error,
-              () => this.#readNumbers(request.id),
-              t("devices.numbers_load_failed"),
-            )
-          : choices === undefined && this.joinError !== null
-            ? nothing
-            : html`<p id="join-match-prompt">${t("printers.join_match_prompt")}</p>
-                ${choices === undefined ? renderPairNumbersLoading(this.#numbersRead.view) : this.#renderNumbers(request, choices)}`
-      }
-      <wt-form-actions slot="footer" .error=${bottomMessage(this.#bluetoothRefusal(this.joinError))}
-        ><wt-button slot="cancel" data-test="join-cancel" @click=${this.#closeRequest}
-          >${t("action.cancel")}</wt-button
-        ></wt-form-actions
-      >
-    </wt-modal>`;
+    if (!request) return nothing;
+    return printAgentNumbers({
+      label: request.label,
+      choices: this.challenges[request.id],
+      loading: this.#numbersRead.view,
+      submitting: this.submitting,
+      acceptingChoice: this.acceptingChoice,
+      refusal: this.#bluetoothRefusal(this.joinError),
+      notice: this.numbersFailure
+        ? dashboardReadNotice(
+            this.numbersFailure.error,
+            () => this.#readNumbers(request.id),
+            t("devices.numbers_load_failed"),
+          )
+        : nothing,
+      accept: (number) => void this.#accept(request, number),
+      close: this.#closeRequest,
+    });
   }
 
   #agentColumnLocale = "";
