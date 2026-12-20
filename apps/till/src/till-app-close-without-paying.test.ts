@@ -729,6 +729,11 @@ describe("a bill cancelled while it holds money", () => {
     });
   }
 
+  async function closeRefund(el: TillApp): Promise<void> {
+    emit(refundDialog(el)!, "bill-refund-close");
+    await expect.poll(() => refundDialog(el)).toBeNull();
+  }
+
   async function giveBack(el: TillApp): Promise<void> {
     const combo = inRefund(
       el,
@@ -825,9 +830,7 @@ describe("a bill cancelled while it holds money", () => {
 
         inDialog(el, '[data-payment-refund="pay-1"]')!.click();
         await flush(el, 5);
-        emit(refundDialog(el)!, "bill-refund-close");
-        await flush(el, 5);
-        expect(refundDialog(el)).toBeNull();
+        await closeRefund(el);
         paymentsAlone();
 
         vi.mocked(api.refundBillPayment).mockResolvedValueOnce({
@@ -892,8 +895,7 @@ describe("a bill cancelled while it holds money", () => {
         expect(text(result)).toBe(message);
         const style = getComputedStyle(result);
         expect(style.fontWeight).toBe(style.getPropertyValue("--wt-font-weight-bold").trim());
-        emit(refundDialog(el)!, "bill-refund-close");
-        await flush(el, 5);
+        await closeRefund(el);
         expect(inDialog(el, "[data-pay-refunded]")).toBeNull();
       } else {
         expect(refundDialog(el)).toBeNull();
@@ -961,9 +963,7 @@ describe("a bill cancelled while it holds money", () => {
 
     it("opens nothing more after Back from the window that opened for what is left, whatever a later refund leaves", async () => {
       const { el, api } = await cancelBoth(oneLeft);
-      emit(refundDialog(el)!, "bill-refund-close");
-      await flush(el, 5);
-      expect(refundDialog(el)).toBeNull();
+      await closeRefund(el);
       expect(refundsSent(api)).toHaveLength(1);
 
       inDialog(el, '[data-payment-refund="pay-2"]')!.click();
@@ -988,8 +988,7 @@ describe("a bill cancelled while it holds money", () => {
       if (windowFirst) {
         inDialog(el, '[data-payment-refund="pay-1"]')!.click();
         await flush(el, 5);
-        emit(refundDialog(el)!, "bill-refund-close");
-        await flush(el, 5);
+        await closeRefund(el);
       }
       await closeBillPay(el);
       emit(tableOrder(el), "table-give-back", { excess: null });
@@ -1149,8 +1148,7 @@ describe("a bill cancelled while it holds money", () => {
     const api = cancelApi({ ...heldView, paid: "6.00" }, balanceOf({ status: "placed" }), balance);
     const { el } = await openClose(api);
     await press(el);
-    emit(refundDialog(el)!, "bill-refund-close");
-    await flush(el, 5);
+    await closeRefund(el);
     const button = tableOrder(el).shadowRoot!.querySelector<HTMLElement>("[data-give-back]")!;
     const requested = vi.fn();
     tableOrder(el).addEventListener("table-give-back", requested);
@@ -1318,10 +1316,7 @@ describe("a bill cancelled while it holds money", () => {
     it("Back from the payment's refund window leaves Pay, and Give back opens the window again", async () => {
       const { el } = await openClose(twoTablesApi());
       await press(el);
-      emit(refundDialog(el)!, "bill-refund-close");
-      await flush(el, 5);
-
-      expect(refundDialog(el)).toBeNull();
+      await closeRefund(el);
       expect(location.pathname).not.toContain("/payment");
       emit(tableOrder(el), "table-give-back", { excess: "20.00" });
       await flush(el, 5);
@@ -1401,8 +1396,7 @@ describe("a bill cancelled while it holds money", () => {
       vi.mocked(api.getPartyBills).mockRejectedValue(new TypeError("Failed to fetch"));
       await press(el);
       expect(refundDialog(el)).not.toBeNull();
-      emit(refundDialog(el)!, "bill-refund-close");
-      await flush(el, 5);
+      await closeRefund(el);
 
       expect.soft(draftTakes(el)).toEqual({ editsLocked: true, dishes: 0 });
       tableOrder(el).draftStore!.clear();
