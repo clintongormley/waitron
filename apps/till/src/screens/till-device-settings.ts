@@ -1,4 +1,3 @@
-import { floorViewChoices, type FloorViewChoices } from "../state/floor-view-memory.js";
 import * as tillStorage from "../state/local-storage.js";
 import type { LeaveController, WtDialog } from "@waitron/ui";
 import { firstReadNotice } from "@waitron/ui/src/first-read-notice.js";
@@ -146,19 +145,6 @@ interface DeviceSettingsCallbacks {
 }
 
 export class DeviceSettings {
-  #floorViewMemory?: { origin: string; deviceId: string; choices: FloorViewChoices };
-  /** The same object while the origin and device stay, so a redraw does not reset the Floor's view. */
-  floorViewChoices(): FloorViewChoices | undefined {
-    const deviceId = this.callbacks.deviceId();
-    if (deviceId === undefined) return undefined;
-    const origin = this.callbacks.origin();
-    const kept = this.#floorViewMemory;
-    if (kept?.origin === origin && kept.deviceId === deviceId) return kept.choices;
-    const choices = floorViewChoices(tillStorage.localStorageOrNull(), { origin, deviceId });
-    this.#floorViewMemory = { origin, deviceId, choices };
-    return choices;
-  }
-
   dialog(openEquipment: () => void) {
     return deviceSettingsDialog(this.callbacks.closeSettings, openEquipment, () =>
       this.openZones(),

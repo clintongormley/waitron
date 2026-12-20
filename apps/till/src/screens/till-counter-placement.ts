@@ -420,10 +420,13 @@ export class TillCounterPlacement {
       if (forMove || code !== "working_order.not_open") throw error;
       return true;
     }
-    // New dishes, portions and repriced units can leave stored dishes without a basket row.
+    // A new dish, a portion sent above one (it rises by copies), a repriced line's added units (they
+    // go on a line of their own) or a row of portions can leave stored dishes the basket's rows do
+    // not name.
     const counterLines = options.counterLines();
     const listed = counterLines?.orderId === id ? counterLines.lines : [];
-    // Raising a dish or extra already in the kitchen adds a separate line.
+    // The server adds a raise of a dish the kitchen has, or of one with an extra it has, as a new
+    // line.
     const risesInPlace = (lineId: string) =>
       listed.some(
         (line) =>
@@ -732,6 +735,8 @@ export class TillCounterPlacement {
         if (read !== undefined) basketVisit = options.store.loadGeneration;
       }
     } catch (error) {
+      // `place.refused`, not `sale.refused`: placing takes no tender, so its message says nothing
+      // about refunds.
       if (!current()) return;
       if (reachedPlace) {
         if (isNetworkFailure(error))

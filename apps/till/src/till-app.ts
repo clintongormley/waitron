@@ -56,6 +56,7 @@ import {
   type OpenTableDetail,
 } from "./state/floor-job-actions.js";
 import { TableActionChecks } from "./state/table-action-checks.js";
+import { floorViewChoices, type FloorViewChoices } from "./state/floor-view-memory.js";
 import { counterZoneSummaries } from "./state/counter-zone-summaries.js";
 import { rememberFloorPlan, rememberFloorZone } from "./state/floor-plan-memory.js";
 import { startFirstRead, type FirstReadView } from "./state/first-read.js";
@@ -1547,6 +1548,7 @@ export class TillApp extends LitElement {
   @state() private deviceZonesUnread = false;
   @state() private profileServiceZones: ServiceZoneSummary[] = [];
   @state() private counterServiceZoneId = "";
+  #floorViewMemory?: { origin: string; deviceId: string; choices: FloorViewChoices };
   #counterOfferRequest = 0;
   /** Counts accepted floor-zone choices, so a counter's menus that arrive after one open nothing. */
   #floorZoneChoice = 0;
@@ -3244,6 +3246,18 @@ export class TillApp extends LitElement {
 
   #serverOrigin(): string {
     return this.router?.current ?? location.origin;
+  }
+
+  /** The same object while the origin and device stay, so a redraw does not reset the Floor's view. */
+  #floorViewChoices(): FloorViewChoices | undefined {
+    const deviceId = this.deviceId;
+    if (deviceId === undefined) return undefined;
+    const origin = this.#serverOrigin();
+    const kept = this.#floorViewMemory;
+    if (kept?.origin === origin && kept.deviceId === deviceId) return kept.choices;
+    const choices = floorViewChoices(tillStorage.localStorageOrNull(), { origin, deviceId });
+    this.#floorViewMemory = { origin, deviceId, choices };
+    return choices;
   }
 
   #clearBasket(): void {
@@ -6217,7 +6231,7 @@ export class TillApp extends LitElement {
       editRefusal: () => this.#editRefusal,
       floorRead: () => this.#floorRead,
       floorReturnZone: this.#floorReturnZone.bind(this),
-      floorViewChoices: () => this.#deviceSettings.floorViewChoices(),
+      floorViewChoices: this.#floorViewChoices.bind(this),
       floorZoneChosen: () => this.#floorZoneChosen,
       handheld: this.#handheld.bind(this),
       homeScreen: this.#homeScreen.bind(this),
