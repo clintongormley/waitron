@@ -94,6 +94,9 @@ describe("diagnostics-screen", () => {
       const search = page.getByRole("searchbox", { name: t("diagnostics.filter.search") });
       await expect.element(search).toBeVisible();
       await document.fonts.ready;
+      expect(q(el, "[data-test=clear]")!.getBoundingClientRect().top).toBe(
+        q(el, "[data-test=toggle-pause]")!.getBoundingClientRect().top,
+      );
       const input = search.element() as HTMLInputElement;
       const style = getComputedStyle(input);
       const metrics = document.createElement("canvas").getContext("2d")!;
@@ -410,10 +413,8 @@ describe("diagnostics-screen", () => {
       await expect.poll(() => q(el, "[data-test=log]")).not.toBeNull();
       await expect.poll(() => q(el, "[data-first-read-retry]"), { timeout: 4000 }).not.toBeNull();
       await el.updateComplete;
-      expect(q(el, "h1 + [data-first-read-failed] [role=alert]")?.textContent?.trim()).toBe(
-        failure.code
-          ? t("diagnostics.load_error") + " " + codeMessage(failure.code)
-          : t("diagnostics.load_error"),
+      expect(q(el, ".filters + [data-first-read-failed] [role=alert]")?.textContent?.trim()).toBe(
+        t("diagnostics.load_error"),
       );
       expect(q(el, "[data-test=log]")).not.toBeNull();
     },

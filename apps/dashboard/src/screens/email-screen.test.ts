@@ -303,6 +303,10 @@ it.each(["resumed", "changed", "operator", "failed"] as const)(
           "Waitron Cloud could not resume sending.",
         ),
       );
+      const line = q(el, ".pause .form-message")!;
+      const rect = line.getBoundingClientRect();
+      expect(rect.top - line.previousElementSibling!.getBoundingClientRect().bottom).toBe(16);
+      expect(line.nextElementSibling!.getBoundingClientRect().top - rect.bottom).toBe(12);
       await expect.element(resume).toBeEnabled();
       return;
     }

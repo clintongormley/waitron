@@ -83,7 +83,10 @@ export class EmailScreen extends LitElement {
         gap: var(--wt-space-3);
         margin-block-end: var(--wt-space-3);
       }
-      .pause p {
+      .pause .form-message {
+        margin: var(--wt-space-1) 0 0;
+      }
+      .pause p:not(.form-message) {
         margin: 0;
       }
       .toolbar {

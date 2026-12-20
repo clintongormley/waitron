@@ -85,7 +85,7 @@ export class CloudServicesScreen extends LitElement {
         max-width: calc(var(--wt-space-6) * 18);
       }
       /* Only script focuses this, and it is not a control, so it draws no ring. */
-      [data-test="cloud-error"]:has([data-first-read-failed]):focus-visible {
+      [data-test="cloud-error"]:focus-visible {
         outline: none;
       }
       p,
@@ -953,8 +953,9 @@ export class CloudServicesScreen extends LitElement {
       >`;
     const error =
       this.error || (this.readError ? codeOf(this.readError.error) : s.replacementError);
+    const checking = s.configured && (s.state === "awaiting_cloud" || s.state === "awaiting_local");
     return html`<wt-card>
-      ${this.#errorLine(error)}
+      ${checking ? nothing : this.#errorLine(error)}
       ${
         !s.configured
           ? html`<p>${t("cloud.not_configured")}</p>`
@@ -1082,6 +1083,7 @@ export class CloudServicesScreen extends LitElement {
                                 <dd>${s.legalBusinessName}</dd>
                               </dl>`
                       }
+                      ${this.#errorLine(error)}
                       <wt-form-actions
                         >${button("check", t("cloud.check"), () => this.api.checkCloudConnection())}
                         ${s.state === "awaiting_local" && s.isPrimary ? html`<wt-button id="confirm" variant="primary" .disabled=${this.busy} @click=${() => this.#complete()}>${t("cloud.confirm")}</wt-button>` : nothing}

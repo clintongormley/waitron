@@ -66,6 +66,10 @@ export class DiagnosticsScreen extends LitElement {
         flex-wrap: wrap;
         margin-bottom: var(--wt-space-4);
       }
+      .log-actions {
+        display: flex;
+        gap: var(--wt-space-2);
+      }
       .verbosity {
         color: var(--wt-color-text-muted);
         font-size: var(--wt-font-size-sm);
@@ -79,7 +83,7 @@ export class DiagnosticsScreen extends LitElement {
         display: flex;
         flex-wrap: wrap;
         gap: var(--wt-space-2);
-        margin-bottom: var(--wt-space-2);
+        margin-bottom: var(--wt-space-3);
       }
       .filters wt-input {
         flex: 1 1 calc(var(--wt-tap-min) * 5.5);
@@ -312,6 +316,9 @@ export class DiagnosticsScreen extends LitElement {
   }
 
   #showReadError(error: unknown): void {
+    // A reply from the box rules out the browser's connection message.
+    if (codeOf(error) === "connection.failed" && !dashboardReadError(error).unreachable)
+      error = undefined;
     if (this.logReadError === null || !sameReadFailure(this.logReadError.error, error))
       this.logReadError = { error };
   }
@@ -380,26 +387,27 @@ export class DiagnosticsScreen extends LitElement {
   override render(): TemplateResult {
     return html`
       <h1 class="title">${t("diagnostics.title")}</h1>
-      ${this.recent && this.logReadError ? dashboardReadNotice(this.logReadError.error, () => this.#refresh(), t("diagnostics.load_error")) : nothing}
       ${this.errorKey ? formMessage(codeMessage(this.errorKey)) : nothing}
       <div class="controls">
         <wt-button variant="primary" data-test="raise-verbosity" @click=${() => void this.#raise()}>
           ${t("diagnostics.verbosity.raise")}
         </wt-button>
-        <wt-button
-          variant="secondary"
-          data-test="toggle-pause"
-          @click=${() => (this.paused = !this.paused)}
-        >
-          ${t(this.paused ? "diagnostics.action.resume" : "diagnostics.action.pause")}
-        </wt-button>
-        <wt-button
-          variant="ghost"
-          data-test="clear"
-          @click=${() => (this.recent = this.recent && { ...this.recent, lines: [], oldestScannedAt: null })}
-        >
-          ${t("diagnostics.action.clear")}
-        </wt-button>
+        <div class="log-actions">
+          <wt-button
+            variant="secondary"
+            data-test="toggle-pause"
+            @click=${() => (this.paused = !this.paused)}
+          >
+            ${t(this.paused ? "diagnostics.action.resume" : "diagnostics.action.pause")}
+          </wt-button>
+          <wt-button
+            variant="ghost"
+            data-test="clear"
+            @click=${() => (this.recent = this.recent && { ...this.recent, lines: [], oldestScannedAt: null })}
+          >
+            ${t("diagnostics.action.clear")}
+          </wt-button>
+        </div>
         ${this.#renderVerbosity()}
       </div>
 
@@ -430,17 +438,8 @@ export class DiagnosticsScreen extends LitElement {
         ></wt-input>
       </div>
 
-      ${
-        this.recent
-          ? this.#renderLog()
-          : this.logReadError
-            ? dashboardReadNotice(
-                this.logReadError.error,
-                () => this.#refresh(),
-                t("diagnostics.load_error"),
-              )
-            : this.#logRead.render()
-      }
+      ${this.logReadError ? dashboardReadNotice(this.logReadError.error, () => this.#refresh(), t("diagnostics.load_error")) : nothing}
+      ${this.recent ? this.#renderLog() : this.logReadError ? nothing : this.#logRead.render()}
     `;
   }
 }
