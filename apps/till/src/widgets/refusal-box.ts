@@ -179,6 +179,7 @@ export class RefusalBox implements ReactiveController {
    * reaches the app before the screen that moves the foot on it. */
   readonly #placeNext = () => void requestAnimationFrame(this.place);
   readonly #resize = new ResizeObserver(this.#placeNext);
+  #tabCovered = false;
   #stack: HTMLElement | null = null;
   /** The stack's height and words when its foot's next step was last scrolled clear of it. */
   #revealed = "";
@@ -259,6 +260,14 @@ export class RefusalBox implements ReactiveController {
       style.setProperty("--till-foot-left", `${left}px`);
       style.setProperty("--till-foot-width", `${foot.clientWidth}px`);
     }
+    if (!this.#tabCovered && foot?.matches(".new-order") && foot.offsetHeight > 0) {
+      style.setProperty(
+        "--till-counter-foot-top",
+        `${innerHeight - foot.getBoundingClientRect().top}px`,
+      );
+    } else {
+      style.removeProperty("--till-counter-foot-top");
+    }
     if (stack === null) {
       style.removeProperty("--till-refusal-top");
       this.#revealed = "";
@@ -303,6 +312,7 @@ export class RefusalBox implements ReactiveController {
     ...additional: (Refusal | undefined)[]
   ) {
     // The shell keeps the tab mounted behind a drill-in. Its foot belongs to the hidden tab.
+    this.#tabCovered = tabCovered;
     const foot = tabCovered ? undefined : this.#foot;
     const unsent = !tabCovered && this.#from?.unsent === true ? billUnsentText() : undefined;
     const endUnsent = () => this.#from?.sayUnsent(false);

@@ -81,6 +81,7 @@ export const floorToastStyles = css`
       calc(var(--wt-floor-controls-height) + var(--wt-page-padding, 0px) + var(--wt-space-2)),
       calc(var(--till-floor-refusal-top, 0px) + var(--wt-space-2)),
       calc(var(--wt-order-dock-height) + var(--wt-space-2)),
+      calc(var(--till-counter-foot-top, 0px) + var(--wt-space-2)),
       calc(var(--till-refusal-top, 0px) + var(--wt-space-2))
     );
     z-index: 10;

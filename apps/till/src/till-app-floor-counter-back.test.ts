@@ -689,7 +689,17 @@ it.each(["house", "Back"])(
     const parkOrder = vi.fn().mockResolvedValue({ orderNumber: 5 });
     const placeOrder = vi.fn();
     const payment = vi.fn();
-    const api = { parkOrder, placeOrder, takeBillPayment: payment, pay: payment };
+    const device = deviceZonesFixture(undefined, ["z1"]);
+    const zones = device.zones.map((zone) =>
+      zone.id === "zone-counter" ? { ...zone, name: "Downstairs bar" } : zone,
+    );
+    const api = {
+      getDeviceZones: vi.fn().mockResolvedValue({ ...device, zones }),
+      parkOrder,
+      placeOrder,
+      takeBillPayment: payment,
+      pay: payment,
+    };
     const { el } = await onPhone("counter", 390, 844, api);
     const here = await settled();
     await startCounterBasket(el);
@@ -713,11 +723,31 @@ it.each(["house", "Back"])(
         lines: [expect.objectContaining({ quantity: "2" })],
       }),
     );
+    const toast = el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-toast"]>(
+      "wt-toast[data-submitted-toast]",
+    )!;
+    expect(toast.message).toBe("Parked as No. 5 at Downstairs bar");
+    expect(toast.open).toBe(true);
+    const newOrder = screen
+      .shadowRoot!.querySelector("till-counter-floor")!
+      .shadowRoot!.querySelector(".new-order")!;
+    await expect
+      .poll(() => newOrder.getBoundingClientRect().top - toast.getBoundingClientRect().bottom)
+      .toBeCloseTo(8, 0);
     expect(parkOrder.mock.calls[0]![0].label).toBeUndefined();
     expect(placeOrder).not.toHaveBeenCalled();
     expect(payment).not.toHaveBeenCalled();
   },
 );
+
+it("Find a bill stops reserving space for New order on the Counter underneath", async () => {
+  const { el } = await onPhone("counter");
+  const offset = () => el.style.getPropertyValue("--till-counter-foot-top");
+  await expect.poll(offset).not.toBe("");
+  emit(shell(el), "find-bill");
+  await expect.poll(() => location.pathname).toContain("/find-bill");
+  await expect.poll(offset).toBe("");
+});
 
 it("leaves an unchanged parked dish without asking about its ended menu", async () => {
   const updateWorkingOrder = vi.fn();

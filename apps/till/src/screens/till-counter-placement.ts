@@ -131,6 +131,7 @@ export interface CounterPlacementOptions {
   insets(): OrderSheetInsets;
   removeMarked(listed: readonly OrderLine[]): void;
   counterZone(): string;
+  sayParked(number: number): void;
   openDeadEnds: Parameters<typeof askCounterDeadEnds>[3]["open"];
   holdUnreadCustomLine(id: string, session: number, visit: number): void;
   readCustomLineIds(id: string, session: number): Promise<boolean>;
@@ -312,10 +313,6 @@ export class TillCounterPlacement {
     return !options.hasLeftCounterOrder(id, session) && store.loadGeneration === basketVisit;
   }
 
-  /** After a park the box answered as a replay of an earlier park that held another basket: saves
-   * this basket over it as an update, unless another device changed the order since that park, when
-   * it loads the order and says so, as the update's out-of-date refusal does. False when it did not
-   * save, said on screen unless the basket moved on. */
   async saveOverReplay(
     id: string,
     lines: SaleLine[],
@@ -873,6 +870,7 @@ export class TillCounterPlacement {
     options.say(undefined);
     let refreshed: "adopted" | "confirming" | "failed" | undefined;
     let parked = false;
+    let number: number | undefined;
     let languageUnsaved = false;
     let invoiceUnsaved = false;
     let recheck = false;
@@ -913,6 +911,7 @@ export class TillCounterPlacement {
         }
       } else {
         const parked = await parkBasket(options, lines, label, lateSend, closedZoneId);
+        number = parked.orderNumber;
         if (
           parked.behind &&
           (session !== options.operatorSession() ||
@@ -939,6 +938,7 @@ export class TillCounterPlacement {
       if (session !== options.operatorSession()) return;
       options.stationChoices.dismiss();
       options.clearBasket();
+      if (returnToCounter && number !== undefined && !label) options.sayParked(number);
       returnToCounter?.();
       parked = true;
     } catch (error) {

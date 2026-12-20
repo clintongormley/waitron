@@ -473,7 +473,8 @@ _Formerly the kitchen entries in the opening part of the old Track A (before A1)
   name. One bar (Floor for the maps, Menu, Bills for the list of open bills, More) on every screen,
   and leaving an order parks it. All zones now shows zone rows and existing parked counter
   orders. All zones and Counter list the latest parks first with the staff name and elapsed time.
-  Counter baskets now park on leaving for the floor or signing out. At a counter you can pay now
+  Counter baskets now park on leaving for the floor or signing out. Leaving a new unnamed order for
+  Counter or Floor shows its number and counter. At a counter you can pay now
   or send the order unpaid. The counter setting picks the main button. On phones, **List** on
   **All zones** opens Bills. Opening a menu category shows its dishes together with shortcuts to nested sections. The new bar and
   ordering before choosing a destination remain.

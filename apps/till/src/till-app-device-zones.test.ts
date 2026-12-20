@@ -790,12 +790,20 @@ it("choosing a Counter zone from wide Floor opens Counter once and closes its ch
     const { el, api } = await mount(selection(["bar", "shop", "room"], "room"), {
       listDefaultZoneOffers: vi.fn().mockResolvedValue(zoneOffers("bar")),
     });
+    el.startNewOrder();
+    await el.updateComplete;
     expect(counter(el)).toBeNull();
     const menu = await openZoneChooser(el);
     await userEvent.click(menu.querySelector<HTMLElement>('[data-floor-counter-zone="shop"]')!);
     await vi.waitFor(() => expect(counter(el)?.selectedServiceZoneId).toBe("shop"));
     expect(api.listZoneOffers).toHaveBeenCalledExactlyOnceWith("shop");
     expect(menuOpen(menu)).toBe(false);
+    expect(counter(el)?.shadowRoot?.querySelector("till-menu-browser")).toBeNull();
+    await page.getByRole("button", { name: "New order", exact: true }).click();
+    await vi.waitFor(() =>
+      expect(counter(el)?.shadowRoot?.querySelector("till-menu-browser")).toBeTruthy(),
+    );
+    expect(counter(el)?.selectedServiceZoneId).toBe("shop");
   } finally {
     await resetPage();
   }
@@ -1116,6 +1124,26 @@ it.each([false, true])(
   },
 );
 
+it("starts New order from Floor with the sole selected counter's menu open", async () => {
+  await pageAt(390, 844);
+  try {
+    const { el, api } = await mount(selection(["room", "shop"], "room"));
+    expect(counter(el)).toBeNull();
+    el.startNewOrder();
+    await vi.waitFor(() => expect(counter(el)?.selectedServiceZoneId).toBe("shop"));
+    expect(api.listZoneOffers).toHaveBeenCalledWith("shop");
+    await expect
+      .poll(() =>
+        counter(el)
+          ?.shadowRoot?.querySelector("[data-menu-sheet]:not([hidden])")
+          ?.checkVisibility(),
+      )
+      .toBeTruthy();
+  } finally {
+    await resetPage();
+  }
+});
+
 it("starts on the Counter floor for a counter-only till and opens the basket from New order", async () => {
   const { el } = await mount(selection(["bar"], "bar"));
   const newOrder = page.getByRole("button", { name: "New order", exact: true });
@@ -1342,6 +1370,11 @@ describe("picking a Counter zone while the basket has lines or an order is in fl
     await vi.waitFor(() => expect(counter(el)).toBeNull());
     expect(el.shadowRoot!.querySelector("till-floor-screen")).not.toBeNull();
     await vi.waitFor(() => expect(location.pathname).toBe("/app/tabs/floor"));
+    const toast = el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-toast"]>(
+      "wt-toast[data-submitted-toast]",
+    )!;
+    expect(toast.open).toBe(true);
+    expect(toast.message).toBe("Parked as No. 51 at Bar");
     const floorIndex = navigationGuardFor(window)!.position.index;
     const push = vi.spyOn(history, "pushState");
 

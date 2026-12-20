@@ -70,7 +70,7 @@ import { renderShellServerNotice } from "./widgets/main-server-notice.js";
 import { serverConnectionNotice } from "./widgets/server-connection-notice.js";
 import { diskStopScreen } from "./widgets/disk-stop-screen.js";
 import "./widgets/cloud-emergency-dialog.js";
-import { deviceZoneNavigation, zonesForIds } from "./state/device-zones.js";
+import { deviceScreen, deviceZoneNavigation, zonesForIds } from "./state/device-zones.js";
 import { emptyCounterOffers } from "./state/empty-counter-offers.js";
 import { draftPlacementContext } from "./state/table-draft-placement.js";
 import { activeReaderOf, type FixedReader } from "./state/pay-equipment.js";
@@ -334,14 +334,9 @@ import type {
 
 import { kindOfFormFactor, presentationOf, isSmallScreen } from "./layout.js";
 import { TillKitchenScreens } from "./screens/till-kitchen-screens.js";
-import {
-  builtInScreensFor,
-  homeScreenFor,
-  resolveBuiltInScreen,
-  type BuiltInScreen,
-} from "./built-in-screens.js";
+import { builtInScreensFor, type BuiltInScreen } from "./built-in-screens.js";
 import type { FormFactor, CapabilityFlag, DeviceKind, NavigationScreen } from "./layout.js";
-import { saveAtLock, type SignOutOptions } from "./screens/park-counter-basket.js";
+import { parkedAt, saveAtLock, type SignOutOptions } from "./screens/park-counter-basket.js";
 import { SessionActivity } from "./session-activity.js";
 import { MenuStatePoll } from "./state/menu-state-poll.js";
 import { pausingNotice } from "./state/staff-notices.js";
@@ -2423,25 +2418,16 @@ export class TillApp extends LitElement {
   }
 
   #homeScreen(): BuiltInScreen | undefined {
-    if (this.formFactor === undefined) return undefined;
-    const navigation = this.#deviceNavigation();
-    if (this.formFactor === "kds" || (navigation === null && this.#handheld()))
-      return homeScreenFor(this.formFactor);
-    return navigation?.home ?? undefined;
+    return this.#resolveScreen(null);
   }
 
   #resolveScreen(requested: string | null): BuiltInScreen | undefined {
-    if (this.formFactor === undefined || requested === null) return this.#homeScreen();
-    const navigation = this.#deviceNavigation();
-    if (this.#handheld()) {
-      if (requested === "counter")
-        return navigation?.counterZoneIds.includes(this.counterServiceZoneId) ? "counter" : "floor";
-      return resolveBuiltInScreen(this.formFactor, requested);
-    }
-    if (this.formFactor !== "till") return resolveBuiltInScreen(this.formFactor, requested);
-    if (requested === "counter" && navigation?.counterZoneIds.length) return "counter";
-    if (requested === "floor" && navigation?.floorZoneIds.length) return "floor";
-    return this.#homeScreen();
+    return deviceScreen(
+      this.formFactor,
+      this.#deviceNavigation(),
+      this.counterServiceZoneId,
+      requested,
+    );
   }
 
   /** Also called where a table is opened: reopening the table still held across a sign-in changes
@@ -3183,7 +3169,18 @@ export class TillApp extends LitElement {
     );
   }
 
-  async #selectCounterZone(zoneId: string, floor = false, fromHistory = false, parked?: Event) {
+  startNewOrder(): void {
+    const ids = this.#deviceNavigation()?.counterZoneIds;
+    if (ids?.length === 1)
+      this.#requestLeave(() => this.#selectCounterZone(ids[0]!, true, false, "new"));
+  }
+
+  async #selectCounterZone(
+    zoneId: string,
+    floor = false,
+    fromHistory = false,
+    order?: Event | "new",
+  ) {
     if (!this.#canOpenCounterZone(zoneId)) return;
     const hasItems = this.#counterHasItems;
     if (hasItems || this.#counterOrderInFlight()) {
@@ -3235,13 +3232,16 @@ export class TillApp extends LitElement {
       this.#onTabSelect("counter", fromHistory, fromHistory, floor);
       this.#menuOffers.followDefault();
       this.errorKey = undefined;
-      if (parked && this.activeTabKey === "counter") void this.#loading.openFromFloor(parked);
+      if (order === "new") {
+        await this.updateComplete;
+        if (session === this.#operatorSession && request === this.#counterOfferRequest)
+          this.renderRoot.querySelector("till-counter-screen")?.openBasket("menu");
+      } else if (order && this.activeTabKey === "counter") void this.#loading.openFromFloor(order);
     } catch (error) {
       if (current()) this.errorKey = zoneLoadError(error);
     }
   }
 
-  /** The box this app talks to, which names the venue in the device's own memories. */
   #serverOrigin(): string {
     return this.router?.current ?? location.origin;
   }
@@ -3422,6 +3422,10 @@ export class TillApp extends LitElement {
     canAddCounterRound: () => this.#canAddCounterRound(),
     askLateSendAtCounter: (...args) => this.#lateSend.askLateSendAtCounter(...args),
     counterZone: () => this.counterServiceZoneId,
+    sayParked: (number) => {
+      const zone = this.renderRoot.querySelector("till-counter-screen")?.zoneName;
+      if (zone) this.#sayDone(parkedAt(number, zone));
+    },
     openDeadEnds: this.#stationChoices.openDeadEnds.bind(this.#stationChoices),
     holdUnreadCustomLine: (...args) => this.#holdUnreadCustomLine(...args),
     readCustomLineIds: (...args) => this.#readCustomLineIds(...args),
