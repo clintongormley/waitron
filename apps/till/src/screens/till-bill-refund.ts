@@ -509,11 +509,13 @@ export class BillRefunds {
     return this.app.billPaying?.id;
   }
 
+  /** `stillCurrent`, when given, replaces the check that `order` is still the bill on screen. */
   async openRefund(
     excess: string | null,
     order?: PayingOrder,
     finish?: true,
     perPayment?: true,
+    stillCurrent?: () => boolean,
   ): Promise<true | void> {
     const session = this.actions.operatorSession;
     const generation = this.app.loadGeneration;
@@ -522,10 +524,12 @@ export class BillRefunds {
       this.app.element.isConnected &&
       this.actions.api === api &&
       session === this.actions.operatorSession &&
-      (order?.surface === "counter"
-        ? !this.app.hasLeftCounterOrder(order.billId, session) &&
-          generation === this.app.loadGeneration
-        : order?.billId === this.actions.activeTabId && order?.visit === this.actions.orderVisit);
+      (stillCurrent !== undefined
+        ? stillCurrent()
+        : order?.surface === "counter"
+          ? !this.app.hasLeftCounterOrder(order.billId, session) &&
+            generation === this.app.loadGeneration
+          : order?.billId === this.actions.activeTabId && order?.visit === this.actions.orderVisit);
     const open = await this.app.openPay(order, current);
     const now = open === null ? null : this.app.billPayingNow(open.id);
     if (now === null) {

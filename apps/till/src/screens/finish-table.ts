@@ -12,9 +12,9 @@ import {
   toScale,
 } from "@waitron/shared";
 import { isNetworkFailure, type TillApi } from "../api/client.js";
-import type { FinishTableResolution, UnservedDish } from "../api/finish-table-types.js";
+import type { UnservedDish } from "../api/finish-table-types.js";
 import type { PartyBill, TableParty } from "../api/floor-api.js";
-import type { CancellationRead, RefundLink } from "../api/line-cancel-types.js";
+import type { CancellationRead } from "../api/line-cancel-types.js";
 import type { BillBalance, KeepAsTipAsk } from "../api/payments-api.js";
 import type { RefundableTender } from "../api/tender-refund-types.js";
 import type { BuiltInScreen } from "../built-in-screens.js";
@@ -42,17 +42,16 @@ import { DRAFT_REFUSALS, limited, TABLE_REQUEST_LIMIT_MS } from "../state/draft-
 import { APPROVER_REFUSALS } from "../state/late-send.js";
 import { isPartyOutOfDate } from "../state/refusal-errors.js";
 import type { TenderRefundSession } from "../state/tender-refund.js";
-import type { Drill, RefreshList } from "../state/till-app-types.js";
+import type { RefreshList } from "../state/till-app-types.js";
+import type { PayingOrder } from "../state/table-pay-quote.js";
 import { sameFinishContext, type ReadBills } from "../till-app-helpers.js";
 import { refusalField } from "../state/adjustment-refusal-field.js";
 import type { FinishTableChoice } from "../widgets/finish-table-dialog.js";
-import type { GiveBackFill } from "../widgets/give-back-dialog.js";
 import { afterApproverRefused } from "../widgets/supervisor-override-dialog.js";
 import { trackDialog } from "../widgets/track-dialog.js";
 import type { ItemCancellation } from "./item-cancellation.js";
 import { finishOverpaidBlocks, finishOverpaidSheet } from "../widgets/finish-overpaid-sheet.js";
 import { readRefundBalance } from "./till-bill-refund.js";
-import type { HistoricalReceipt } from "./till-document-delivery.js";
 
 export interface FinishTableHost {
   readonly api: TillApi;
@@ -69,8 +68,6 @@ export interface FinishTableHost {
     ItemCancellation,
     "cancellationTenders" | "cancellationPaymentAvailable"
   >;
-  drill(): Drill | undefined;
-  historicalReceipt(): HistoricalReceipt | null;
   readonly renderRoot: HTMLElement | DocumentFragment;
   finishingTable: FinishingTable | null;
   finishRefunds: FinishRefunds | null;
@@ -103,11 +100,9 @@ export interface FinishTableHost {
     live: () => boolean,
   ): Promise<T>;
   refreshAfterWrite(list: RefreshList, key: StringKey): Promise<void>;
-  openHistoricalReceipt(
-    row: { saleId: string; workingOrderId: string; refundId: null },
-    current: () => boolean,
-    fill: GiveBackFill,
-  ): Promise<void>;
+  /** Opens today's refund window on a bill not on screen; true once it is open. */
+  openFoundRefund(excess: string, order: PayingOrder, current: () => boolean): Promise<true | void>;
+  billRefundOpen(): boolean;
 }
 
 interface OverpaidFinish {
@@ -686,22 +681,13 @@ export class FinishTable {
         void this.host.refreshAfterWrite("waiting", "refresh.waiting_after_move");
         return;
       }
-      const handedOff = open.command!.cancellations.filter((row) => row.refundHandoff);
-      const selected = new Set(handedOff.map((row) => row.lineId));
-      const ticked = open.receipts.filter((row) => selected.has(row.lineId));
-      const receipts = ticked
-        .filter((row, index) => ticked.findIndex((other) => other.saleId === row.saleId) === index)
-        .map((row) => ({
-          ...row,
-          fill: this.#finishRefundFill(
-            ticked.filter((other) => other.saleId === row.saleId),
-            handedOff,
-            answer.refundLinks ?? [],
-          ),
-        }));
+      const bills = (answer.refunds ?? []).map((bill) => ({
+        ...bill,
+        label: open.receipts.find((row) => row.workingOrderId === bill.billId)?.label ?? "",
+      }));
       await this.host.onTableClosed(asked.partyId, asked.visit, asked.sent);
       if (
-        receipts.length > 0 &&
+        bills.length > 0 &&
         this.host.isConnected &&
         this.host.api === asked.api &&
         this.host.operatorSession === asked.session &&
@@ -712,11 +698,11 @@ export class FinishTable {
           session: asked.session,
           visit: this.host.orderVisit(),
           tab: this.host.activeTabKey(),
-          receipts,
+          bills,
           busy: false,
           refusal: "",
         };
-        if (receipts.length === 1) await this.#openFinishRefund(receipts[0]!);
+        if (bills.length === 1) await this.#openFinishRefund(bills[0]!);
       }
     } catch (error) {
       if (!this.host.finishCurrent(asked) || this.host.finishingTable?.composition !== asked)
@@ -809,19 +795,6 @@ export class FinishTable {
     }
   }
 
-  #finishRefundFill(
-    lines: FinishingTable["receipts"],
-    cancellations: FinishTableResolution["cancellations"],
-    links: RefundLink[],
-  ): GiveBackFill {
-    return {
-      cancellationIds: lines.flatMap((row) =>
-        links.filter((link) => link.lineId === row.lineId).map((link) => link.adjustmentId),
-      ),
-      reasonId: cancellations.find((row) => row.lineId === lines[0]!.lineId)?.reasonId ?? "",
-    };
-  }
-
   closeFinishRefunds(): void {
     this.host.finishRefunds = null;
   }
@@ -883,31 +856,40 @@ export class FinishTable {
     );
   }
 
-  async #openFinishRefund(receipt: FinishRefunds["receipts"][number]): Promise<void> {
+  async #openFinishRefund(bill: FinishRefunds["bills"][number]): Promise<void> {
     const open = this.host.finishRefunds;
     if (open === null || open.busy || !this.#finishRefundsCurrent(open)) return;
     this.host.finishRefunds = { ...open, busy: true, refusal: "" };
-    const origin = this.host.drill();
-    await this.host.openHistoricalReceipt(
-      { saleId: receipt.saleId, workingOrderId: receipt.workingOrderId, refundId: null },
-      () =>
-        this.host.finishRefunds !== null &&
-        this.#finishRefundsCurrent(open) &&
-        this.host.drill() === origin,
-      receipt.fill,
+    this.host.errorKey = undefined;
+    const opened = await this.host.openFoundRefund(
+      bill.overpaid,
+      {
+        surface: "counter",
+        billId: bill.billId,
+        visit: open.session,
+        printed: true,
+        found: { expectedEdit: null, label: bill.label },
+      },
+      () => this.#finishRefundsCurrent(open),
     );
     if (this.host.finishRefunds === null || !this.#finishRefundsCurrent(open)) return;
-    const shown = this.host.historicalReceipt();
-    if (shown?.kind === "invoice" && shown.saleId === receipt.saleId) {
-      const receipts = open.receipts.filter((row) => row.saleId !== receipt.saleId);
-      this.host.finishRefunds =
-        receipts.length === 0 ? null : { ...open, receipts, busy: false, refusal: "" };
-    } else
-      this.host.finishRefunds = {
-        ...open,
-        busy: false,
-        refusal: t("find_bill.invoice_load_failed"),
-      };
+    const bills = open.bills.filter((row) => row.billId !== bill.billId);
+    const error = this.host.readError();
+    this.host.errorKey = undefined;
+    this.host.finishRefunds = opened
+      ? bills.length === 0
+        ? null
+        : { ...open, bills, busy: false, refusal: "" }
+      : {
+          ...open,
+          busy: false,
+          refusal:
+            typeof error === "string"
+              ? t(error)
+              : codeMessage(
+                  error === undefined || !("code" in error) ? "server.internal" : error.code,
+                ),
+        };
   }
 
   render(): TemplateResult | typeof nothing {
@@ -957,7 +939,7 @@ export class FinishTable {
             }`
     }
     ${
-      handoff === null || this.host.drill()?.kind === "ticket"
+      handoff === null || this.host.billRefundOpen()
         ? nothing
         : html`<wt-dialog
             ${trackDialog()}
@@ -970,14 +952,14 @@ export class FinishTable {
             }}
           >
             <div class="finish-refund-list">
-              ${handoff.receipts.map(
-                (receipt) =>
+              ${handoff.bills.map(
+                (bill) =>
                   html`<wt-button
-                    data-finish-refund=${receipt.saleId}
+                    data-finish-refund=${bill.billId}
                     .disabled=${handoff.busy}
                     .loading=${handoff.busy}
-                    @click=${() => void this.#openFinishRefund(receipt)}
-                    >${receipt.label}</wt-button
+                    @click=${() => void this.#openFinishRefund(bill)}
+                    >${bill.label}</wt-button
                   >`,
               )}
             </div>

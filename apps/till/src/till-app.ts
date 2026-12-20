@@ -5426,8 +5426,7 @@ export class TillApp extends LitElement {
       get finishRefunds() {
         return app.finishRefunds;
       },
-      drill: () => app.drill,
-      historicalReceipt: () => app.historicalReceipt,
+      billRefundOpen: () => app.billRefunding !== null,
       get renderRoot() {
         return app.renderRoot;
       },
@@ -5476,8 +5475,8 @@ export class TillApp extends LitElement {
       refundMethodAllowed: (row) => app.#refundMethodAllowed(row),
       resend: (send, signal, live) => app.#box.resend(send, signal, live),
       refreshAfterWrite: (list, key) => app.#refreshAfterWrite(list, key),
-      openHistoricalReceipt: (row, current, fill) =>
-        app.#opening.openHistoricalReceipt(row, current, fill),
+      openFoundRefund: (excess, order, current) =>
+        app.#refunds.openRefund(excess, order, undefined, undefined, current),
     };
     return {
       finish: new FinishTable(host),

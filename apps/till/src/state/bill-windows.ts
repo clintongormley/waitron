@@ -16,7 +16,6 @@ import type { BillEditExpected } from "../api/order-types.js";
 import type { AdjustmentPreview, AdjustmentReason } from "../api/payments-api.js";
 import type { RefundableTender } from "../api/tender-refund-types.js";
 import type { BuiltInScreen } from "../built-in-screens.js";
-import type { GiveBackFill } from "../widgets/give-back-dialog.js";
 import type { AdjustKind, AdjustmentChoice, AdjustTarget } from "./adjust-target.js";
 import type { CancelAmounts, CancelItemChoice } from "./cancel-answers.js";
 import type { ApproverRefusal } from "../widgets/supervisor-override-dialog.js";
@@ -115,7 +114,7 @@ export interface FinishRefunds {
   session: number;
   visit: number;
   tab: BuiltInScreen | undefined;
-  receipts: (FinishingTable["receipts"][number] & { fill: GiveBackFill })[];
+  bills: { billId: string; overpaid: string; label: string }[];
   busy: boolean;
   refusal: string;
 }
