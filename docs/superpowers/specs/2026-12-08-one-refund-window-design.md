@@ -144,6 +144,9 @@ refused (watcher-cleared, 14 and 15 Dec). Then:
   not printed, emailed to the same address instead. Settling never fails for want of a printer or
   email: the money has moved, so the bill closes. A till that can neither print nor email it meets
   A2011's open gap (`docs/backlog.md`), which other corrections share today.
+  _2026-12-20 (A2011): a settle close prints only where `correctiveReceiptPrints` says the till may
+  print receipts and has a receipt printer; otherwise its correction is listed as not delivered
+  (`closeSettledReopenedBill`)._
 - **Changing the customer** (Change customer, or Make it a full invoice for a receipt) on a reopened
   bill closes it at once, whatever its money, and issues the new invoice the way the person chose
   there. If dishes or discounts also changed in this reopening, Waitron first files their correction
