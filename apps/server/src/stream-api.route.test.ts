@@ -131,7 +131,7 @@ async function setupVenue(): Promise<void> {
         country: "ES",
         taxId: nextNif(),
         legalName: "Deli Test SL",
-        name: "Sala principal",
+        name: "Main room",
         fiscalTerritory: "ES-common",
         invoiceLocales: [LOCALE],
         addressLine1: "Calle Mayor 1",

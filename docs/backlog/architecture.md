@@ -138,7 +138,7 @@ listed in `scripts/english-only-still-to-clean.ts` line by line).
   The filing order-portion suite still has Spanish dish samples. Shared helpers' dish names and selectors
   remain, including those read by the working-order and receipt-print suites.
   Native allergy, kitchen-note and bill-identity suites use English sample location names.
-  The bill, party, boot, stream and clock fixtures
+  The bill, party, boot and clock fixtures
   listed in the [historical audit](english-only-audit.md#test-support-files-outside-testts)
   still need English defaults, as do the adjustment venue's legal name and department operation description.
   Native provisioning and floor-plan-set route suites use English venue, operation and menu
@@ -455,7 +455,7 @@ also qualifies the historical operation-description references in this section.
   Location and dish samples remain in the issuance-pass and list-unit-price fiscal-identity,
   served-at-fiscal-hash, split-bill fiscal and tabs filing suites.
   Remaining local venue seeds,
-  including email and sale suites, the stream-loop/pause helpers and the boot
+  including email and sale suites and the boot
   helper's raw `Barra` locations should use `Main room`, as `setupVenue` does.
   Current-order, order-group, order-draft, served, certificate, backup-settings and backup-room
   fixture names use `Main room`; recovery-pack cover names stay unchanged.

@@ -305,7 +305,7 @@ export async function runStreamPauseScenario(fixture: StreamPauseFixture): Promi
             country: "ES",
             taxId: "74000002D",
             legalName: "Stream Pause SL",
-            name: "Sala principal",
+            name: "Main room",
             fiscalTerritory: "ES-common",
             invoiceLocales: [LOCALE],
             addressLine1: "Calle Mayor 2",
@@ -351,7 +351,7 @@ export async function runStreamPauseScenario(fixture: StreamPauseFixture): Promi
         .where(eq(deviceProfiles.starter, "counter"));
       const { deviceId } = await seedDevice(seeding.venue, {
         profileId: profile!.id,
-        label: "Caja 1",
+        label: "Till 1",
       });
       await seeding.venue
         .update(devices)
@@ -359,10 +359,10 @@ export async function runStreamPauseScenario(fixture: StreamPauseFixture): Promi
         .where(eq(devices.id, deviceId));
       const offer = await withTransaction(seeding.venue, async (tx) => {
         const menu = await createMenu(tx, { name: `Stream menu ${streamId}` });
-        const drinks = await createCategory(tx, { name: "Bebidas" });
+        const drinks = await createCategory(tx, { name: "Drinks" });
         const water = await createProduct(tx, {
           categoryId: drinks.id,
-          name: "Agua",
+          name: "Water",
           pricingUnit: "each",
           unitPrice: "1.50",
         });
