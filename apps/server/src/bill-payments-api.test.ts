@@ -5997,10 +5997,10 @@ describe("a reader payment on a device that changes profile while it is starting
         );
         return `${SESSION_COOKIE}=${other.token}; ${DEVICE_COOKIE}=${device.deviceId}.${device.token}`;
       },
-      replace: (submissionId: string) =>
-        app.request(`/api/working-orders/${billId}/payments/${submissionId}/replace`, {
+      choose: (submissionId: string, choice: "replace" | "count-paid", as = cookie) =>
+        app.request(`/api/working-orders/${billId}/payments/${submissionId}/${choice}`, {
           method: "POST",
-          headers: { cookie },
+          headers: { cookie: as },
         }),
       check: (submissionId: string, id = billId) =>
         app.request(`/api/working-orders/${id}/payments/${submissionId}/check`, {
@@ -6144,7 +6144,7 @@ describe("a reader payment on a device that changes profile while it is starting
   });
 
   it("stops the live Stripe checkout for replacement without dating a skipped provider check", async () => {
-    const { client, pay, replace, billId } = await readerOnStripe();
+    const { client, pay, choose, billId, anotherSession } = await readerOnStripe();
     client.stallNext();
     const submission = randomUUID();
     let entered!: () => void;
@@ -6160,7 +6160,13 @@ describe("a reader payment on a device that changes profile while it is starting
       await waiting;
       return { status: "in_progress" as const };
     });
-    const cancel = vi.spyOn(client, "cancelReaderAction");
+    const other = await anotherSession();
+    let competing: unknown;
+    const stop = client.cancelReaderAction.bind(client);
+    const cancel = vi.spyOn(client, "cancelReaderAction").mockImplementationOnce(async (reader) => {
+      competing = await (await choose(submission, "count-paid", other)).json();
+      await stop(reader);
+    });
     const original = pay("30.00", submission);
     try {
       await ready;
@@ -6169,7 +6175,9 @@ describe("a reader payment on a device that changes profile while it is starting
         .spyOn(clock, "now")
         .mockReturnValue({ ...reading, instant: new Date(reading.instant.getTime() + 61000) });
       try {
-        expect(await (await replace(submission)).json()).toMatchObject({
+        const answer = await (await choose(submission, "replace")).json();
+        expect(competing).toMatchObject({ outcome: "unavailable" });
+        expect(answer).toMatchObject({
           outcome: "replace",
           stop: "requested",
         });
