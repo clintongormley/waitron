@@ -1370,11 +1370,7 @@ describe("picking a Counter zone while the basket has lines or an order is in fl
     await vi.waitFor(() => expect(counter(el)).toBeNull());
     expect(el.shadowRoot!.querySelector("till-floor-screen")).not.toBeNull();
     await vi.waitFor(() => expect(location.pathname).toBe("/app/tabs/floor"));
-    const toast = el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-toast"]>(
-      "wt-toast[data-submitted-toast]",
-    )!;
-    expect(toast.open).toBe(true);
-    expect(toast.message).toBe("Parked as No. 51 at Bar");
+    expect(el.shadowRoot!.querySelector("wt-toast[data-submitted-toast][open]")).toBeNull();
     const floorIndex = navigationGuardFor(window)!.position.index;
     const push = vi.spyOn(history, "pushState");
 

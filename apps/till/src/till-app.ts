@@ -336,7 +336,7 @@ import { kindOfFormFactor, presentationOf, isSmallScreen } from "./layout.js";
 import { TillKitchenScreens } from "./screens/till-kitchen-screens.js";
 import { builtInScreensFor, type BuiltInScreen } from "./built-in-screens.js";
 import type { FormFactor, CapabilityFlag, DeviceKind, NavigationScreen } from "./layout.js";
-import { parkedAt, saveAtLock, type SignOutOptions } from "./screens/park-counter-basket.js";
+import { saveAtLock, type SignOutOptions } from "./screens/park-counter-basket.js";
 import { SessionActivity } from "./session-activity.js";
 import { MenuStatePoll } from "./state/menu-state-poll.js";
 import { pausingNotice } from "./state/staff-notices.js";
@@ -3415,10 +3415,6 @@ export class TillApp extends LitElement {
     canAddCounterRound: () => this.#canAddCounterRound(),
     askLateSendAtCounter: (...args) => this.#lateSend.askLateSendAtCounter(...args),
     counterZone: () => this.counterServiceZoneId,
-    sayParked: (number) => {
-      const zone = this.renderRoot.querySelector("till-counter-screen")?.zoneName;
-      if (zone) this.#sayDone(parkedAt(number, zone));
-    },
     openDeadEnds: this.#stationChoices.openDeadEnds.bind(this.#stationChoices),
     holdUnreadCustomLine: (...args) => this.#holdUnreadCustomLine(...args),
     readCustomLineIds: (...args) => this.#readCustomLineIds(...args),

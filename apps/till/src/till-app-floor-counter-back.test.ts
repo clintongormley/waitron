@@ -723,17 +723,7 @@ it.each(["house", "Back"])(
         lines: [expect.objectContaining({ quantity: "2" })],
       }),
     );
-    const toast = el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-toast"]>(
-      "wt-toast[data-submitted-toast]",
-    )!;
-    expect(toast.message).toBe("Parked as No. 5 at Downstairs bar");
-    expect(toast.open).toBe(true);
-    const newOrder = screen
-      .shadowRoot!.querySelector("till-counter-floor")!
-      .shadowRoot!.querySelector(".new-order")!;
-    await expect
-      .poll(() => newOrder.getBoundingClientRect().top - toast.getBoundingClientRect().bottom)
-      .toBeCloseTo(8, 0);
+    expect(el.shadowRoot!.querySelector("wt-toast[data-submitted-toast][open]")).toBeNull();
     expect(parkOrder.mock.calls[0]![0].label).toBeUndefined();
     expect(placeOrder).not.toHaveBeenCalled();
     expect(payment).not.toHaveBeenCalled();

@@ -131,7 +131,6 @@ export interface CounterPlacementOptions {
   insets(): OrderSheetInsets;
   removeMarked(listed: readonly OrderLine[]): void;
   counterZone(): string;
-  sayParked(number: number): void;
   openDeadEnds: Parameters<typeof askCounterDeadEnds>[3]["open"];
   holdUnreadCustomLine(id: string, session: number, visit: number): void;
   readCustomLineIds(id: string, session: number): Promise<boolean>;
@@ -865,7 +864,6 @@ export class TillCounterPlacement {
     options.say(undefined);
     let refreshed: "adopted" | "confirming" | "failed" | undefined;
     let parked = false;
-    let number: number | undefined;
     let languageUnsaved = false;
     let invoiceUnsaved = false;
     let recheck = false;
@@ -913,7 +911,6 @@ export class TillCounterPlacement {
         }
       } else {
         const parked = await parking.parkBasket(options, lines, label, lateSend, closedZoneId);
-        if (!label) number = parked.orderNumber;
         if (
           parked.behind &&
           (session !== options.operatorSession() ||
@@ -939,7 +936,7 @@ export class TillCounterPlacement {
       }
       if (!current()) return;
       const choicesSaved = !invoiceUnsaved && !languageUnsaved;
-      await parking.finishPark(options, detail, session, choicesSaved, number);
+      await parking.finishPark(options, detail, session, choicesSaved);
       parked = true;
     } catch (error) {
       if (session !== options.operatorSession()) return;
