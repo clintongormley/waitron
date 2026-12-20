@@ -374,7 +374,7 @@ export const KEEPS_NON_ENGLISH: Readonly<Record<string, Keep>> = {
   },
   "packages/venue-service/src/dashboard/service-delete-copy.test.ts": {
     reason: SPANISH_SCREEN_WORDING,
-    findings: 43,
+    findings: 35,
   },
   "packages/venue-service/src/dashboard/service-edit-dialog.legacy.test.ts": {
     reason: SPANISH_SCREEN_WORDING,
