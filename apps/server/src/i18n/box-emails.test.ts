@@ -2,8 +2,8 @@ import { expect, it } from "vitest";
 import { boxEmailMessage } from "../box-alert-email.js";
 
 it.each([
-  ["ca-ES", "Aquest", "servei", "desar"],
-  ["ca-ES-valencia", "Este", "servici", "guardar"],
+  ["ca-ES", "aquest", "servei", "desar"],
+  ["ca-ES-valencia", "este", "servici", "guardar"],
 ] as const)("uses regional alert wording in %s", (locale, article, service, save) => {
   const message = (code: Parameters<typeof boxEmailMessage>[0]) =>
     boxEmailMessage(code, locale, "Bistro");
