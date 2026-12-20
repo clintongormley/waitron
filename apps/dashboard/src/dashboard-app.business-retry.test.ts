@@ -134,6 +134,12 @@ it.each([
     const detailsReads = getVenueDetails.mock.calls.length;
     const certificateReads = request.mock.calls.length;
     expect(certificateReads).toBe(1);
+    expect(
+      page
+        .getByRole("heading", { name: "AEAT certificate" })
+        .elements()
+        .filter((element) => element.checkVisibility()),
+    ).toHaveLength(0);
     offline = false;
 
     retries()[0]!.focus();

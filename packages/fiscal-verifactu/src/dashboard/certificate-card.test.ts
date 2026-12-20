@@ -67,7 +67,11 @@ async function mount(
   render(handle.render(readOnly, onConnectionFailure), host);
   const card = host.querySelector("dashboard-aeat-certificate-card") as AeatCertificateCard;
   await vi.waitFor(() =>
-    expect(card.shadowRoot?.querySelector("[data-state]:not([data-state=loading])")).not.toBeNull(),
+    onConnectionFailure
+      ? expect(onConnectionFailure).toHaveBeenCalled()
+      : expect(
+          card.shadowRoot?.querySelector("[data-state]:not([data-state=loading])"),
+        ).not.toBeNull(),
   );
   await card.updateComplete;
   return { card, request };
@@ -373,6 +377,8 @@ describe("dashboard-aeat-certificate-card", () => {
     ).toBeNull();
     expect(card.shadowRoot!.querySelector("[data-first-read-retry]")).toBeNull();
     expect(card.shadowRoot!.textContent).not.toContain("Can't reach the box.");
+    expect(card.shadowRoot!.querySelector("section")).toBeNull();
+    expect(card.shadowRoot!.textContent).not.toContain("AEAT certificate");
     expect(report).toHaveBeenLastCalledWith(true, expect.any(Function));
     request.mockResolvedValueOnce(view({}));
     await report.mock.lastCall![1]();
@@ -385,6 +391,26 @@ describe("dashboard-aeat-certificate-card", () => {
     report.mockClear();
     card.remove();
     expect(report).toHaveBeenCalledExactlyOnceWith(false, expect.any(Function));
+  });
+
+  it("keeps an open certificate window when a reload loses the connection", async () => {
+    const report = vi.fn<VenueConnectionFailure>();
+    const { card, request } = await mount(async () => view({}), false, report);
+    button(card)!.click();
+    await card.updateComplete;
+    const dialog = card.shadowRoot!.querySelector("dashboard-aeat-certificate-dialog")!;
+    expect(dialog).not.toBeNull();
+    request.mockRejectedValueOnce({ code: "connection.timed_out" });
+    report.mockClear();
+    dialog.dispatchEvent(
+      new CustomEvent("aeat-certificate-installed", {
+        detail: { checkedAt: "2026-12-20T10:00:00Z" },
+      }),
+    );
+    await vi.waitFor(() => expect(report).toHaveBeenLastCalledWith(true, expect.any(Function)));
+    await card.updateComplete;
+    expect(card.shadowRoot!.querySelector("section")).toBeNull();
+    expect(card.shadowRoot!.querySelector("dashboard-aeat-certificate-dialog")).toBe(dialog);
   });
 
   it("draws its own lost-connection notice when no settings page shares a retry", async () => {

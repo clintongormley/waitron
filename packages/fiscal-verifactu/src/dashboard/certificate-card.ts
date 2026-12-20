@@ -333,9 +333,71 @@ export class AeatCertificateCard extends LitElement {
       </dl>`;
   }
 
+  #windows(card: CertificateCardView | undefined): TemplateResult {
+    return html`${
+      this.dialog === undefined
+        ? nothing
+        : html`<dashboard-aeat-certificate-dialog
+            .client=${this.client}
+            .revision=${this.dialog.revision}
+            .savedCard=${card!}
+            .permissionContinuation=${this.permissionContinuation}
+            @aeat-certificate-installed=${(event: CustomEvent<{ checkedAt: string }>) => {
+              event.stopPropagation();
+              this.checkedAt = event.detail.checkedAt;
+              void this.#load();
+            }}
+            @aeat-certificate-changed=${(event: Event) => {
+              event.stopPropagation();
+              this.#stale = true;
+            }}
+            @wt-close=${() => {
+              this.dialog = undefined;
+              if (!this.#stale) return;
+              this.#stale = false;
+              void this.#load();
+            }}
+          ></dashboard-aeat-certificate-dialog>`
+    }
+    ${
+      this.diagnosing && card?.filing
+        ? html`<dashboard-aeat-certificate-diagnosis
+            .client=${this.client}
+            .savedCard=${card}
+            .source=${this.#diagnosisSource}
+            .readOnly=${this.readOnly}
+            .permissionContinuation=${this.permissionContinuation}
+            @diagnosis-reload-card=${(event: Event) => {
+              event.stopPropagation();
+              void this.#load();
+            }}
+            @diagnosis-edit=${(event: Event) => {
+              event.stopPropagation();
+              if (!this.readOnly && card.filing) this.dialog = { revision: card.revision };
+            }}
+            @wt-close=${(event: Event) => {
+              event.stopPropagation();
+              this.diagnosing = false;
+              void this.updateComplete.then(() =>
+                this.shadowRoot
+                  ?.querySelector<HTMLElement>("[data-test=certificate-diagnose]")
+                  ?.focus(),
+              );
+            }}
+          ></dashboard-aeat-certificate-diagnosis>`
+        : nothing
+    }`;
+  }
+
   override render(): TemplateResult {
-    const card = this.card;
     const failure = this.loadError;
+    return html`${
+      failure?.unreachable && this.onConnectionFailure ? nothing : this.#card(failure)
+    }${this.#windows(this.card)}`;
+  }
+
+  #card(failure: ReturnType<typeof readFailure> | undefined): TemplateResult {
+    const card = this.card;
     const state = failure ? "failed" : card === undefined ? "loading" : "loaded";
     const filing = state === "loaded" && card?.filing;
     return html`<section aria-labelledby="aeat-certificate-title" data-state=${state}>
@@ -376,71 +438,16 @@ export class AeatCertificateCard extends LitElement {
         }
       </header>
       ${
-        failure?.unreachable && this.onConnectionFailure
-          ? nothing
-          : failure
-            ? firstReadNotice(
-                failure.unreachable ? "unreachable" : { failed: failure.message },
-                readStateCopy(currentLocale()),
-                () => this.#load(),
-                true,
-              )
-            : card
-              ? this.#body(card)
-              : this.#firstRead.render()
-      }
-      ${
-        this.dialog === undefined
-          ? nothing
-          : html`<dashboard-aeat-certificate-dialog
-              .client=${this.client}
-              .revision=${this.dialog.revision}
-              .savedCard=${card!}
-              .permissionContinuation=${this.permissionContinuation}
-              @aeat-certificate-installed=${(event: CustomEvent<{ checkedAt: string }>) => {
-                event.stopPropagation();
-                this.checkedAt = event.detail.checkedAt;
-                void this.#load();
-              }}
-              @aeat-certificate-changed=${(event: Event) => {
-                event.stopPropagation();
-                this.#stale = true;
-              }}
-              @wt-close=${() => {
-                this.dialog = undefined;
-                if (!this.#stale) return;
-                this.#stale = false;
-                void this.#load();
-              }}
-            ></dashboard-aeat-certificate-dialog>`
-      }
-      ${
-        this.diagnosing && card?.filing
-          ? html`<dashboard-aeat-certificate-diagnosis
-              .client=${this.client}
-              .savedCard=${card}
-              .source=${this.#diagnosisSource}
-              .readOnly=${this.readOnly}
-              .permissionContinuation=${this.permissionContinuation}
-              @diagnosis-reload-card=${(event: Event) => {
-                event.stopPropagation();
-                void this.#load();
-              }}
-              @diagnosis-edit=${(event: Event) => {
-                event.stopPropagation();
-                if (!this.readOnly && card.filing) this.dialog = { revision: card.revision };
-              }}
-              @wt-close=${(event: Event) => {
-                event.stopPropagation();
-                this.diagnosing = false;
-                void this.updateComplete.then(() =>
-                  this.shadowRoot
-                    ?.querySelector<HTMLElement>("[data-test=certificate-diagnose]")
-                    ?.focus(),
-                );
-              }}
-            ></dashboard-aeat-certificate-diagnosis>`
-          : nothing
+        failure
+          ? firstReadNotice(
+              failure.unreachable ? "unreachable" : { failed: failure.message },
+              readStateCopy(currentLocale()),
+              () => this.#load(),
+              true,
+            )
+          : card
+            ? this.#body(card)
+            : this.#firstRead.render()
       }
     </section>`;
   }
