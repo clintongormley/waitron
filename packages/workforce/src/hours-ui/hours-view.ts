@@ -7,7 +7,11 @@ import {
   periodStepperStyles,
   periodTitlePlaceholder,
 } from "@waitron/ui";
-import { firstReadNotice, firstReadNoticeStyles } from "@waitron/ui/src/first-read-notice.js";
+import {
+  firstReadNotice,
+  firstReadNoticeStyles,
+  holdRetryFocus,
+} from "@waitron/ui/src/first-read-notice.js";
 import { readStateCopy } from "@waitron/ui/src/i18n/read-state-strings.js";
 import {
   formatAbsoluteDate,
@@ -259,6 +263,7 @@ export class HoursView extends LitElement {
   @property() error = "";
   @property({ type: Boolean }) actionFailure = false;
   @property({ type: Boolean }) readUnreachable = false;
+  @property({ attribute: false }) retryRead?: () => Promise<void>;
   @state() private selection: HoursSelection = { kind: "week" };
   override willUpdate(changed: PropertyValues): void {
     if (changed.has("view") && this.view) this.selection = { ...this.view.selection };
@@ -276,6 +281,15 @@ export class HoursView extends LitElement {
   protected send(type: string, detail: unknown = null): void {
     if (!this.isConnected || ((this.reading || this.blocked) && type === "hours-day")) return;
     this.dispatchEvent(new CustomEvent(type, { detail, bubbles: true, composed: true }));
+  }
+  #retryRead(event: Event): void {
+    const retryRead = this.retryRead;
+    if (!retryRead) return this.emit(event, "hours-refresh");
+    event.stopPropagation();
+    if (!this.isConnected || this.reading) return;
+    const keepFocus = holdRetryFocus(event.currentTarget as Element);
+    const settled = () => keepFocus?.();
+    void retryRead().then(settled, settled);
   }
   #choose(event: CustomEvent<{ value: string }>): void {
     event.stopPropagation();
@@ -451,7 +465,7 @@ export class HoursView extends LitElement {
                         data-check-hours-response
                         variant="secondary"
                         .disabled=${this.reading}
-                        @click=${(event: Event) => this.emit(event, "hours-refresh")}
+                        @click=${(event: Event) => this.#retryRead(event)}
                         >${this.#t("attendance.retry_read")}</wt-button
                       >`
                 }`
@@ -459,7 +473,7 @@ export class HoursView extends LitElement {
               ? firstReadNotice(
                   this.readUnreachable ? "unreachable" : { failed: this.error },
                   readStateCopy(this.locale),
-                  (event) => this.emit(event, "hours-refresh"),
+                  this.retryRead ?? ((event) => this.emit(event, "hours-refresh")),
                   true,
                   this.reading,
                 )

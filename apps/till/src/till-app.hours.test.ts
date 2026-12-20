@@ -452,6 +452,23 @@ it("a failed hours read can retry and the next period uses its own read", async 
   );
   expect(f.api.sendAttendanceCommand).not.toHaveBeenCalled();
 });
+it("a keyboard Try again on a failed hours read hands focus to the top bar once the hours load", async () => {
+  const f = await clockApp({ state: clockState("working", "in") });
+  await signIn(f.el);
+  await working(f.el);
+  f.api.getHours.mockRejectedValueOnce({ code: "attendance.read_failed" });
+  await open(f.el);
+  const retry = await vi.waitFor(() => {
+    const button = screen(f.el)!.shadowRoot!.querySelector<HTMLElement>("[data-first-read-retry]");
+    expect(button).not.toBeNull();
+    return button!;
+  });
+  retry.focus();
+  await userEvent.keyboard("{Enter}");
+  await vi.waitFor(() => expect(screen(f.el)!.view?.workedMinutes).toBe(480));
+  const bar = screen(f.el)!.shadowRoot!.querySelector("wt-top-bar")!;
+  await vi.waitFor(() => expect(screen(f.el)!.shadowRoot!.activeElement).toBe(bar));
+});
 it("shows a clock action refusal in My hours without using the failed-load panel", async () => {
   const f = await clockApp({ state: clockState("working", "in") });
   f.api.startBreak.mockRejectedValueOnce({ code: "attendance.state_changed" });
@@ -467,6 +484,29 @@ it("shows a clock action refusal in My hours without using the failed-load panel
     expect(root.querySelector("[data-check-hours-response]")).not.toBeNull();
   });
   expect(root.querySelector("[data-first-read-failed]")).toBeNull();
+});
+
+it("a keyboard Retry read after a clock action refusal keeps focus on it through the read", async () => {
+  const f = await clockApp({ state: clockState("working", "in") });
+  f.api.startBreak.mockRejectedValueOnce({ code: "attendance.state_changed" });
+  await signIn(f.el);
+  await working(f.el);
+  await shellAction(f.el, '[data-clock-action="break-start"]');
+  await open(f.el);
+  const root = screen(f.el)!.shadowRoot!;
+  const retry = await vi.waitFor(() => {
+    const button = root.querySelector<HTMLElement>("[data-check-hours-response]");
+    expect(button).not.toBeNull();
+    return button!;
+  });
+  const held = deferred<PersonHours>();
+  f.api.getHours.mockReturnValueOnce(held.promise);
+  retry.focus();
+  await userEvent.keyboard("{Enter}");
+  await vi.waitFor(() => expect(retry.hasAttribute("disabled")).toBe(true));
+  held.resolve(hoursView());
+  await vi.waitFor(() => expect(retry.hasAttribute("disabled")).toBe(false));
+  await vi.waitFor(() => expect(root.activeElement).toBe(retry));
 });
 
 it.each(["device.forbidden_action", "attendance.not_permitted", "session.required"])(
@@ -599,6 +639,32 @@ it("a failed calendar-day read offers Retry, which reads the day again", async (
   await vi.waitFor(() =>
     expect(day()!.shadowRoot!.querySelector("[data-first-read-retry]")).toBeNull(),
   );
+});
+it("a keyboard Try again on a failed calendar-day read hands focus to the day's top bar once it loads", async () => {
+  const f = await clockApp({ state: clockState("working", "in") });
+  await signIn(f.el);
+  await working(f.el);
+  await open(f.el);
+  await vi.waitFor(() => expect(screen(f.el)!.view).not.toBeNull());
+  const read = f.api.getAttendanceDay.getMockImplementation()!;
+  f.api.getAttendanceDay.mockRejectedValue({ code: "attendance.read_failed" });
+  await userEvent.click(
+    screen(f.el)!.shadowRoot!.querySelector<HTMLElement>('[data-fix="2026-01-05"]')!,
+  );
+  const day = () => f.el.shadowRoot!.querySelector("till-attendance-day-dialog")!;
+  const retry = await vi.waitFor(() => {
+    const button = day()?.shadowRoot?.querySelector<HTMLElement>("[data-first-read-retry]");
+    expect(button ?? null).not.toBeNull();
+    return button!;
+  });
+  f.api.getAttendanceDay.mockImplementation(read);
+  retry.focus();
+  await userEvent.keyboard("{Enter}");
+  await vi.waitFor(() =>
+    expect(day().shadowRoot!.querySelector("[data-first-read-retry]")).toBeNull(),
+  );
+  const bar = day().shadowRoot!.querySelector("wt-top-bar[data-close]");
+  await vi.waitFor(() => expect(day().shadowRoot!.activeElement).toBe(bar));
 });
 it("a phone's floor More menu offers My hours and My schedule, with Fix my hours inside the day", async () => {
   const row = "[data-my-hours]";

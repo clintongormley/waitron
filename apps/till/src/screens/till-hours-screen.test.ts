@@ -42,6 +42,17 @@ it("the first read's Retry asks for the hours again", async () => {
   await userEvent.click(el.shadowRoot!.querySelector<HTMLElement>("[data-first-read-retry]")!);
   expect(refresh).toHaveBeenCalledOnce();
 });
+it("a keyboard Try again on the first read hands focus to the top bar once the hours load", async () => {
+  const { el } = await mount({ view: null, reading: true, firstRead: "unreachable" });
+  el.retryRead = async () => {
+    await Promise.resolve();
+    Object.assign(el, { view: hoursView(), reading: false, firstRead: "quiet" });
+  };
+  el.shadowRoot!.querySelector<HTMLElement>("[data-first-read-retry]")!.focus();
+  await userEvent.keyboard("{Enter}");
+  const bar = el.shadowRoot!.querySelector("wt-top-bar")!;
+  await vi.waitFor(() => expect(el.shadowRoot!.activeElement).toBe(bar));
+});
 it.each(["ca-ES", "ca-ES-valencia"])("localises the first-read Retry in %s", async (locale) => {
   const { el } = await mount({ view: null, reading: true, firstRead: "unreachable" });
   setLocale(locale);

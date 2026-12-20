@@ -51,6 +51,8 @@ import { questionDay, questionListeners } from "./own-time-questions.js";
 import { renderClockInScreen } from "./till-clock-in-screen.js";
 import "./till-hours-screen.js";
 
+const settled = (reads: (Promise<void> | undefined)[]) => Promise.allSettled(reads).then(() => {});
+
 interface AttendanceEditor {
   kind: "request" | "disagree";
   changes: AttendanceChange[];
@@ -188,8 +190,8 @@ export class TillOwnTime {
     return this.clockSnapshot.error === "read" && this.clockSnapshot.readUnreachable === true;
   }
 
-  refreshClock(): void {
-    void this.#clocking?.refresh();
+  async refreshClock(): Promise<void> {
+    await this.#clocking?.refresh();
   }
 
   private get clockPage() {
@@ -357,7 +359,7 @@ export class TillOwnTime {
           !snapshot.reading &&
           snapshot.state !== null
         )
-          this.startHours();
+          void this.startHours();
       },
       (action, state) => {
         if (current()) this.#settleClockAction(action, state);
@@ -447,9 +449,9 @@ export class TillOwnTime {
     controller?.stop();
   }
 
-  startHours(): void {
+  startHours(): Promise<void> {
     if (this.#hours || this.callbacks.drill()?.kind !== "hours" || !this.callbacks.hoursAllowed())
-      return;
+      return Promise.resolve();
     const api = this.callbacks.api(),
       session = this.callbacks.operatorSession(),
       signIn = this.callbacks.signIn();
@@ -484,8 +486,10 @@ export class TillOwnTime {
       }
     });
     this.#hours = controller;
-    void controller.start(this.callbacks.operatorPersonId(), { kind: "week" });
-    void this.#attendance?.refresh();
+    return settled([
+      controller.start(this.callbacks.operatorPersonId(), { kind: "week" }),
+      this.#attendance?.refresh(),
+    ]);
   }
 
   openHours(): void {
@@ -495,7 +499,7 @@ export class TillOwnTime {
     if (this.#hours) {
       void this.#hours.refresh();
       void this.#attendance?.refresh();
-    } else this.startHours();
+    } else void this.startHours();
   }
 
   attendanceMessage(inQuestions = false): string {
@@ -506,6 +510,18 @@ export class TillOwnTime {
     if (inQuestions && (error ?? this.clockSnapshot.refusal)?.code === NO_BOX_ANSWERING)
       return attendanceConnectionRefusal(this.callbacks.router(), snapshot?.actionError != null);
     return error ? codeMessage(error.code) : clockMessage(this.clockSnapshot);
+  }
+  #onRetryAttendance = (event: Event) => {
+    event.stopPropagation();
+    void this.#retryAttendance();
+  };
+  #onRetryAttendanceCommand = (event: Event) => {
+    event.stopPropagation();
+    void this.#retryAttendanceCommand();
+  };
+  #retryHours(): Promise<void> {
+    if (!this.#hours) return this.startHours();
+    return settled([this.#hours.refresh(), this.#attendance?.refresh()]);
   }
   async #retryAttendance(): Promise<void> {
     await this.#attendance?.retryRead();
@@ -679,14 +695,8 @@ export class TillOwnTime {
               @attendance-confirm=${this.#questionListeners.confirm}
               @attendance-not-working=${this.#questionListeners.notWorking}
               @attendance-decide=${this.#questionListeners.decide}
-              @retry-attendance=${(event: Event) => {
-                event.stopPropagation();
-                void this.#retryAttendance();
-              }}
-              @retry-attendance-command=${(event: Event) => {
-                event.stopPropagation();
-                void this.#retryAttendanceCommand();
-              }}
+              .retryRead=${() => this.#retryAttendance()}
+              @retry-attendance-command=${this.#onRetryAttendanceCommand}
               @fix-entry=${(event: Event) => this.#fixAttendanceEntry(event)}
               @attendance-day-close=${(event: Event) => {
                 event.stopPropagation();
@@ -711,14 +721,8 @@ export class TillOwnTime {
               .recovery=${recovery}
               .error=${this.attendanceMessage()}
               .reasonRefusal=${snapshot?.actionError?.params?.field === "reason" ? t("attendance.check_reason") : ""}
-              @retry-attendance=${(event: Event) => {
-                event.stopPropagation();
-                void this.#retryAttendance();
-              }}
-              @retry-attendance-command=${(event: Event) => {
-                event.stopPropagation();
-                void this.#retryAttendanceCommand();
-              }}
+              @retry-attendance=${this.#onRetryAttendance}
+              @retry-attendance-command=${this.#onRetryAttendanceCommand}
               @correction-save=${(event: CustomEvent<{ changes: AttendanceChange[]; reason: string }>) => this.#saveAttendanceCorrection(event)}
               @correction-cancel=${(event: Event) => {
                 event.stopPropagation();
@@ -888,6 +892,7 @@ export class TillOwnTime {
       page,
       this.clockSnapshot,
       this.signInTillUse.skippable,
+      () => this.refreshClock(),
     );
   }
 
@@ -899,10 +904,7 @@ export class TillOwnTime {
       .busy=${this.attendanceSnapshot?.busy ?? false}
       .blocked=${this.attendanceSnapshot?.uncertainCommandId != null || this.attendanceSnapshot?.retryCommand != null}
       .canRetry=${this.attendanceSnapshot?.retryCommand != null}
-      @retry-attendance-command=${(event: Event) => {
-        event.stopPropagation();
-        void this.#retryAttendanceCommand();
-      }}
+      @retry-attendance-command=${this.#onRetryAttendanceCommand}
       .reading=${this.attendanceSnapshot?.reading || this.clockSnapshot.reading}
       .leaving=${this.#answeringLater}
       .error=${attendanceMessage}
@@ -914,10 +916,7 @@ export class TillOwnTime {
         event.stopPropagation();
         void this.#cancelAttendance();
       }}
-      @retry-attendance=${(event: Event) => {
-        event.stopPropagation();
-        void this.#retryAttendance();
-      }}
+      .retryRead=${() => this.#retryAttendance()}
     ></workforce-attendance-questions>`;
   }
 
@@ -941,12 +940,7 @@ export class TillOwnTime {
         event.stopPropagation();
         if (this.attendanceSnapshot?.inbox) void this.#hours?.select(event.detail.selection);
       }}
-      @hours-refresh=${(event: Event) => {
-        event.stopPropagation();
-        if (this.#hours) void this.#hours.refresh();
-        else this.startHours();
-        void this.#attendance?.refresh();
-      }}
+      .retryRead=${() => this.#retryHours()}
       @hours-day=${(event: CustomEvent<{ date: string }>) => {
         event.stopPropagation();
         this.callbacks.requestLeave(() => this.#openAttendanceDay(event.detail));

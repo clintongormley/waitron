@@ -1,4 +1,8 @@
-import { firstReadNotice, firstReadNoticeStyles } from "@waitron/ui/src/first-read-notice.js";
+import {
+  firstReadNotice,
+  firstReadNoticeStyles,
+  holdRetryFocus,
+} from "@waitron/ui/src/first-read-notice.js";
 import { readStateCopy } from "@waitron/ui/src/i18n/read-state-strings.js";
 import { LitElement, type PropertyValues, css, html, nothing } from "lit";
 import { customElement, property } from "lit/decorators.js";
@@ -144,6 +148,16 @@ export class AttendanceQuestions extends LitElement {
     this.dispatchEvent(new CustomEvent(type, { detail, bubbles: true, composed: true }));
   }
 
+  #retryRead(event: Event): void {
+    const retryRead = this.retryRead;
+    if (!retryRead) return this.#emit(event, "retry-attendance");
+    event.stopPropagation();
+    if (!this.isConnected || this.busy || this.leaving || this.reading) return;
+    const keepFocus = holdRetryFocus(event.currentTarget as Element);
+    const settled = () => keepFocus?.();
+    void retryRead().then(settled, settled);
+  }
+
   #prompt(prompt: AttendancePrompt) {
     const date = attendanceQuestionDate(prompt);
     return html`<article data-prompt=${prompt.id}>
@@ -180,7 +194,7 @@ export class AttendanceQuestions extends LitElement {
           ? nothing
           : html`<wt-foot-button-bar ?data-link-only=${!this.canRetry && !checkResponse}>
               ${this.canRetry ? html`<wt-button data-retry-command variant="primary" .disabled=${this.busy || this.reading} @click=${(event: Event) => this.#emit(event, "retry-attendance-command")}>${this.#t("attendance.retry_response")}</wt-button>` : nothing}
-              ${checkResponse ? html`<wt-button data-retry variant="secondary" .disabled=${this.busy || this.reading} @click=${(event: Event) => this.#emit(event, "retry-attendance")}>${this.#t("attendance.retry_read")}</wt-button>` : nothing}
+              ${checkResponse ? html`<wt-button data-retry variant="secondary" .disabled=${this.busy || this.reading} @click=${(event: Event) => this.#retryRead(event)}>${this.#t("attendance.retry_read")}</wt-button>` : nothing}
               ${
                 this.inDialog
                   ? nothing

@@ -90,6 +90,7 @@ import {
 import { payFound, payFoundTableBill, takeCash } from "../test/cash-pay.js";
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
+import { deepActiveElement } from "@waitron/ui/src/tabbable.js";
 import { BUILD_CHANGED_EVENT } from "@waitron/diagnostics";
 import {
   adjustmentStubs,
@@ -10071,9 +10072,11 @@ describe("till-app: giving back a bill payment", () => {
 
   it("offers the Void reasons read for Give back, and reads them again after a failed read", async () => {
     const charged = { ...cancelReason, id: "r-charged", name: "Charged twice" };
+    const reread = deferred<(typeof charged)[]>();
     const listAdjustmentReasons = vi
       .fn()
       .mockRejectedValueOnce(new TypeError("Failed to fetch"))
+      .mockReturnValueOnce(reread.promise)
       .mockResolvedValue([charged]);
     const refundBillPayment = vi.fn().mockResolvedValue(givenBack(cashPaid, refundOf()));
     const { el } = await mountApp({
@@ -10088,11 +10091,18 @@ describe("till-app: giving back a bill payment", () => {
     await expect.poll(() => refundDialog(el)!.reasons).toBeNull();
     await expect.poll(() => refundDialog(el)!.reasonsLoading).toBe(false);
 
-    inRefund(el, "[data-reasons-retry] [data-first-read-retry]")!.click();
+    inRefund(el, "[data-reasons-retry] [data-first-read-retry]")!.focus();
+    await userEvent.keyboard("{Enter}");
     await flush(el);
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    reread.resolve([charged]);
     await expect.poll(() => refundDialog(el)!.reasons).toEqual([charged]);
     expect(listAdjustmentReasons).toHaveBeenCalledTimes(2);
     expect(inRefund(el, "[data-reasons-retry]")).toBeNull();
+    const heading = inRefund(el, "wt-dialog")!.shadowRoot!.querySelector("h2");
+    await vi.waitFor(() =>
+      expect(deepActiveElement(), "focus on the window's heading").toBe(heading),
+    );
 
     inRefund(el, "wt-combobox[name=reason]")!.dispatchEvent(
       new CustomEvent("wt-change", {

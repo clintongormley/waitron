@@ -37,7 +37,7 @@ export function floorSeatDialog(
   tables: readonly TableState[],
   zones: readonly FloorZone[],
   confirm: (detail: SeatConfirmDetail, seating: FloorSeating) => void,
-  retry: (seat: FloorSeating) => void,
+  retry: (seat: FloorSeating) => Promise<void>,
   cancel: () => void,
 ) {
   if (seating === null) return nothing;

@@ -2650,7 +2650,7 @@ export class TillApp extends LitElement {
       if (this.drill?.kind !== "find-bill") this.#opening.cancelFindBillRead();
       if (this.drill?.kind !== "find-bill" && this.drill?.kind !== "ticket")
         this.historicalReceipt = null;
-      if (this.drill?.kind === "hours") this.#ownTime.startHours();
+      if (this.drill?.kind === "hours") void this.#ownTime.startHours();
       else this.#ownTime.stopHours();
     }
     if (changed.has("equipmentOpen")) this.#equipmentFlow.syncNfc();
@@ -6564,7 +6564,7 @@ export class TillApp extends LitElement {
         .deviceName=${this.deviceName}
         .kitchenLoading=${this.formFactor === "kds" && this.booting}
         .kitchenUnavailable=${this.formFactor === "kds" && !this.booting}
-        @kitchen-retry=${() => void this.#boot()}
+        .retryKitchen=${() => this.kitchenScreens.retryFromLock(this, () => this.#boot())}
         .legalName=${this.issuer?.venueName ?? ""}
         .deviceId=${this.deviceId}
         .canChooseDevice=${this.devTab || this.devDevices !== undefined}

@@ -1570,6 +1570,43 @@ it("keeps questions in their window and retries only their failed read", async (
   expect(paths).toEqual(["/management-api/me/attendance/inbox"]);
 });
 
+it("a keyboard Retry read in the questions window hands focus to the window's heading once the answer is found", async () => {
+  let receiptReads = 0;
+  const { el, sent } = await mount({
+    fetch: async (url, method) => {
+      if (method === "POST") throw { code: "connection.lost" };
+      if (url.includes("/commands/")) {
+        if (++receiptReads === 1) throw { code: "connection.lost" };
+        return { commandId: url.split("/").at(-1), entryIds: ["saved"], replayed: true };
+      }
+      return url.endsWith("/inbox") ? inbox() : hoursView({ selection: { kind: "week" } });
+    },
+  });
+  await ready(el);
+  await answerQuestion(el, "confirm");
+  const questions = el.shadowRoot!.querySelector("workforce-attendance-questions")!.shadowRoot!;
+  const retry = await vi.waitFor(
+    () => {
+      const button = questions.querySelector<HTMLElement>("[data-retry]");
+      expect(button?.hasAttribute("disabled")).toBe(false);
+      return button!;
+    },
+    { timeout: 2000 },
+  );
+  retry.focus();
+  await userEvent.keyboard("{Enter}");
+  await expect.poll(() => questions.querySelector("[data-retry]")).toBeNull();
+  await expect
+    .poll(
+      () =>
+        el.shadowRoot!.querySelector("wt-dialog[data-questions-dialog]")!.shadowRoot!.activeElement
+          ?.localName,
+    )
+    .toBe("h2");
+  expect(sent).toHaveLength(1);
+  expect(receiptReads).toBe(2);
+});
+
 it("retries the day needed for a question without sending an answer", async () => {
   let failed = true;
   const reply = deferred<AttendanceDayView>();

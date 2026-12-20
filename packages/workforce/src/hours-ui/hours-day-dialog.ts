@@ -12,6 +12,7 @@ import { emptyReadMessage, emptyReadMessageStyles } from "@waitron/ui/src/empty-
 import {
   firstReadNotice,
   firstReadNoticeStyles,
+  holdRetryFocus,
   listReadShapes,
 } from "@waitron/ui/src/first-read-notice.js";
 import { readStateCopy } from "@waitron/ui/src/i18n/read-state-strings.js";
@@ -294,6 +295,15 @@ export class HoursDayDialog extends LitElement {
       }),
     );
   }
+  #retryRead(event: Event): void {
+    const retryRead = this.retryRead;
+    if (!retryRead) return this.#retry(event, false);
+    event.stopPropagation();
+    if (!this.isConnected || !this.open || this.busy || this.reading) return;
+    const keepFocus = holdRetryFocus(event.currentTarget as Element);
+    const settled = () => keepFocus?.();
+    void retryRead().then(settled, settled);
+  }
   #cancel(event: Event): void {
     event.stopPropagation();
     if (!this.isConnected || !this.open || this.busy) return;
@@ -540,7 +550,7 @@ export class HoursDayDialog extends LitElement {
               data-check-day-response
               variant="secondary"
               .disabled=${this.busy || this.reading}
-              @click=${(event: Event) => this.#retry(event, false)}
+              @click=${(event: Event) => this.#retryRead(event)}
               >${this.#t("attendance.retry_read")}</wt-button
             >`
           : nothing

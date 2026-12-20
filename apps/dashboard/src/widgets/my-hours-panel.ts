@@ -633,10 +633,6 @@ export class MyHoursPanel extends LitElement {
                 const prompt = this.inbox?.prompts.find((p) => p.itemId === event.detail.itemId);
                 if (prompt) void this.#prompt(prompt.id, event.detail.action);
               }}
-              @retry-attendance=${(event: Event) => {
-                event.stopPropagation();
-                void this.#retryRead();
-              }}
               @retry-attendance-command=${(event: Event) => {
                 event.stopPropagation();
                 this.#commands.retryCommand();

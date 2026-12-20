@@ -361,6 +361,26 @@ describe("till clocking integration", () => {
     expect(f.api.login).toHaveBeenCalledWith("p1", "5555");
   });
 
+  it("a keyboard Try again on a failed clock read hands focus to the clock-in heading once it loads", async () => {
+    const f = await clockApp();
+    f.api.getClockState.mockRejectedValueOnce(new Error("Clock read failed"));
+    await signIn(f.el);
+    const retry = await vi.waitFor(() => {
+      const button = clockPage(f.el)?.shadowRoot?.querySelector<HTMLElement>(
+        "[data-first-read-retry]",
+      );
+      expect(button ?? null).not.toBeNull();
+      return button!;
+    });
+    retry.focus();
+    await userEvent.keyboard("{Enter}");
+    await vi.waitFor(() =>
+      expect(clockPage(f.el)!.shadowRoot!.querySelector("[data-first-read-failed]")).toBeNull(),
+    );
+    const heading = clockPage(f.el)!.shadowRoot!.querySelector("h1");
+    await vi.waitFor(() => expect(clockPage(f.el)!.shadowRoot!.activeElement).toBe(heading));
+  });
+
   it("Not now after a failed clock read records a held-back sign-in as it is pressed and opens the till", async () => {
     const f = await clockApp();
     f.api.getClockState.mockRejectedValueOnce(new Error("Clock read failed"));

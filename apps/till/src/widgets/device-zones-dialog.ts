@@ -96,6 +96,7 @@ export class DeviceZonesDialog extends LitElement {
   @property({ type: Boolean }) loading = false;
   @property({ attribute: false }) readError?: FailedReadView;
   @property({ attribute: false }) refusal?: DeviceZonesRefusal;
+  @property({ attribute: false }) retryRead?: () => Promise<void>;
   @state() private draft: Draft = { selectedZoneIds: [], startingZoneId: null };
   readonly #feedback = new FormFeedback(this);
   #scope?: DraftScope<Draft>;
@@ -103,10 +104,8 @@ export class DeviceZonesDialog extends LitElement {
   #baseline?: Draft;
   #profile?: string;
   #rows: DeviceZoneSelection["zones"] = [];
-  readonly #retry = (): void => {
-    if (!this.loading && !this.busy)
-      this.dispatchEvent(new CustomEvent("retry-device-zones", { bubbles: true, composed: true }));
-  };
+  readonly #retry = (): Promise<void> | undefined =>
+    this.loading || this.busy ? undefined : this.retryRead?.();
   readonly #beforeClose = async (reason: LeaveReason): Promise<boolean> =>
     !this.busy &&
     (!this.#leave ||

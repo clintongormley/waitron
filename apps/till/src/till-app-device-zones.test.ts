@@ -1,6 +1,7 @@
 import { pastEarlyPress, usePressClock } from "./widgets/early-press.test-helpers.js";
 import { appRefusal, appRefusals } from "../test/order-refusal.js";
 import { actionSheetPart, slidIn } from "@waitron/ui/src/test-helpers.js";
+import { deepActiveElement } from "@waitron/ui/src/tabbable.js";
 import { waitForTableExit } from "../test/open-test-table.js";
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import type { DeviceZoneSelection } from "@waitron/venue-service";
@@ -1675,7 +1676,7 @@ it("retrying a failed settings read preserves edits and an action refusal", asyn
   await vi.waitFor(() => expect(dialog.busy).toBe(false));
   expect(dialog.refusal?.code).toBe("device_zones.changed");
   api.getDeviceZones.mockRejectedValueOnce(new Error("offline"));
-  dialog.dispatchEvent(new CustomEvent("retry-device-zones", { bubbles: true, composed: true }));
+  await dialog.retryRead!();
   await vi.waitFor(() => expect(dialog.readError).toBeDefined());
   expect(
     dialog.shadowRoot!.querySelector("[data-first-read-failed] [data-danger-icon]"),
@@ -1691,6 +1692,21 @@ it("retrying a failed settings read preserves edits and an action refusal", asyn
     dialog.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-button"]>("[data-zones-save]")!
       .disabled,
   ).toBe(false);
+});
+it("a keyboard Try again on a failed opening read hands focus to the window's heading once it loads", async () => {
+  const { el, api } = await mount(selection(["bar", "room"], "bar"));
+  api.getDeviceZones.mockRejectedValueOnce(new Error("offline"));
+  const dialog = await openZones(el);
+  const retry = await vi.waitFor(() => {
+    const button = dialog.shadowRoot!.querySelector<HTMLElement>("[data-first-read-retry]");
+    expect(button).not.toBeNull();
+    return button!;
+  });
+  retry.focus();
+  await userEvent.keyboard("{Enter}");
+  await vi.waitFor(() => expect(dialog.readError).toBeUndefined());
+  const heading = dialog.shadowRoot!.querySelector("wt-dialog")!.shadowRoot!.querySelector("h2");
+  await vi.waitFor(() => expect(deepActiveElement()).toBe(heading));
 });
 it("a save refusal naming a field is shown beside that field", async () => {
   const { el } = await mount(selection(["bar", "room"], "bar"), {

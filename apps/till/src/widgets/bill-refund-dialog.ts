@@ -75,7 +75,7 @@ type RefundDraft = {
  * Gives back one payment of a bill: the whole of what is left of it, its tip included, or part of
  * it without the tip. It asks why. It holds no request of its own: `bill-refund-continue` carries
  * the ask, which the app sends in the operator's name, or with a supervisor's or manager's PIN when
- * they may not give refunds; `bill-refund-reasons` asks the app to read the reasons again.
+ * they may not give refunds; {@link retryReasons} reads the reasons again.
  * For a card keyed on a separate terminal the app sets {@link terminal} first, and the dialog asks
  * staff to give it back on that terminal and confirm, sending the same ask confirmed, which always
  * takes one PIN.
@@ -235,6 +235,7 @@ export class TillBillRefundDialog extends LitElement {
   @property({ attribute: false }) reasons: AdjustmentReason[] | null = null;
   @property({ type: Boolean }) reasonsLoading = false;
   @property({ attribute: false }) reasonsFailure?: FailedReadView;
+  @property({ attribute: false }) retryReasons?: () => Promise<void>;
 
   @state() private howMuch: "whole" | "part" = "whole";
   @state() private typedAmountValue = "";
@@ -710,9 +711,8 @@ export class TillBillRefundDialog extends LitElement {
             this.note = note;
             this.#changed("note");
           },
-          onRetry: () => {
-            if (this.isConnected && this.active && !this.busy) this.#emit("bill-refund-reasons");
-          },
+          onRetry: () =>
+            this.isConnected && this.active && !this.busy ? this.retryReasons?.() : undefined,
         });
     const amount = this.howMuch === "part" ? this.#amountEntry(errors.get("amount")) : undefined;
     const fields = html`${this.#howMuch()} ${this.overpaid ? amount?.field : nothing} ${reason}

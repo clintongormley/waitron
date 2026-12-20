@@ -102,6 +102,20 @@ describe("chosen-day attendance detail", () => {
     expect(retries).toHaveLength(1);
   });
 
+  it("a keyboard Retry read given retryRead sends no event and hands focus to the day's top bar once it reads", async () => {
+    const { el } = await mount({ blocked: true, canRetry: true, error: "The answer was lost." });
+    const reads = watch(el, "retry-attendance");
+    el.retryRead = async () => {
+      await Promise.resolve();
+      Object.assign(el, { blocked: false, canRetry: false, error: "" });
+    };
+    button(el, "[data-check-day-response]").focus();
+    await userEvent.keyboard("{Enter}");
+    const bar = el.shadowRoot!.querySelector("wt-top-bar")!;
+    await vi.waitFor(() => expect(el.shadowRoot!.activeElement).toBe(bar));
+    expect(reads).toHaveLength(0);
+  });
+
   it("shows effective stored times and their automatic/worker confirmation separately", async () => {
     const { el } = await mount();
     const time = el.shadowRoot!.querySelector("[data-effective] time")!;

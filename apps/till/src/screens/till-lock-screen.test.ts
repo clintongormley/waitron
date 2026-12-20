@@ -755,6 +755,48 @@ describe("till-lock-screen", () => {
     await expect.element(page.getByRole("dialog"), { timeout: 2000 }).toBeVisible();
   });
 
+  it("a keyboard Try again on the visitor's failed clock read hands focus to the visit's heading once it loads", async () => {
+    const locale = currentLocale();
+    setLocale("en-GB");
+    reloadVisitor();
+    onTestFinished(() => setLocale(locale));
+    let clockReads = 0;
+    const api = new TillApi("", async (url) => {
+      if (url === "/api/staff?includeInvitations=true") return Response.json([ana]);
+      if (url === "/api/session")
+        return Response.json({ ...ben, permissions: [], locale: null, visit: true });
+      if (url === "/api/clock/state") {
+        if (++clockReads === 1) return new Response(null, { status: 500 });
+        return Response.json({
+          personId: "p2",
+          businessDay: "2026-10-12",
+          state: "out",
+          lastEntryId: null,
+          firstClockIn: true,
+          shiftStart: null,
+          breakStart: null,
+        });
+      }
+      if (url === "/api/attendance/inbox")
+        return Response.json({ ...attendanceInbox([]), personId: "p2" });
+      return Response.json([]);
+    });
+    const { el } = await mountWidget<TillLockScreen>("till-lock-screen", { api, deviceId: "till" });
+    const visit = () => query(el, "till-account-visit")!;
+    const retry = await vi.waitFor(() => {
+      const button = visit()?.shadowRoot?.querySelector<HTMLElement>("[data-first-read-retry]");
+      expect(button ?? null).not.toBeNull();
+      return button!;
+    });
+    retry.focus();
+    await userEvent.keyboard("{Enter}");
+    await expect
+      .element(page.getByRole("button", { name: /^Clock in/ }), { timeout: 2000 })
+      .toBeVisible();
+    const heading = visit().shadowRoot!.querySelector("h1");
+    await vi.waitFor(() => expect(visit().shadowRoot!.activeElement).toBe(heading));
+  });
+
   async function openVisitWithQuestions(questions: number) {
     const locale = currentLocale();
     setLocale("en-GB");
@@ -1623,6 +1665,7 @@ describe("till-lock-screen", () => {
       const { el } = await mountWidget<TillLockScreen>("till-lock-screen", {
         api: stubApi(),
         kitchenLoading: true,
+        retryKitchen: async () => {},
       });
       await flushFake(el);
       const stage = () => query(el, ".first-read-notice")?.getAttribute("data-stage");
@@ -2723,7 +2766,10 @@ describe("the staff chooser and the PIN screen share one frame", () => {
   it("keeps kitchen Retry inside the failed-load panel on a phone", async () => {
     await page.viewport(390, 600);
     await frame();
-    const el = await mountInShell([ana, ben], { kitchenUnavailable: true });
+    const el = await mountInShell([ana, ben], {
+      kitchenUnavailable: true,
+      retryKitchen: async () => {},
+    });
     const retry = rect(el, "[data-first-read-retry]");
     const notice = rect(el, ".first-read-notice");
     expect(retry.left).toBeGreaterThanOrEqual(notice.left);

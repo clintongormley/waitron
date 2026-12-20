@@ -441,7 +441,7 @@ export class FloorTableDialogs {
       (seat) => {
         const pending = { ...seat, booking: undefined, failed: false };
         this.options.setSeating(pending);
-        void this.#readSeatBooking(pending);
+        return this.#readSeatBooking(pending);
       },
       () => {
         this.options.setSeating(null);
