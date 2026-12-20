@@ -312,15 +312,12 @@ export const billMoneyNoticeStyles = css`
   }
 
   .bill-order-totals [data-last] {
+    font-size: var(--wt-font-size-xl);
     border-block-start: 1px solid var(--wt-color-border);
   }
 
   .bill-order-totals [data-last] dt {
     color: var(--wt-color-text);
-  }
-
-  .bill-order-totals [data-last] dd {
-    font-size: var(--wt-font-size-xl);
   }
 
   .bill-order-totals p {

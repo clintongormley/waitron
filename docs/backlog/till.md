@@ -633,9 +633,11 @@ The owner, 9 December 2026, after using the Counter on a till: "it needs to be u
 match the handheld design". Six boards approved the same evening; every decision and the owner's words
 are in `docs/superpowers/specs/2026-12-09-counter-on-the-new-order-column-design.md`. Build from it.
 
-- Finish the [shared column](../superpowers/plans/2026-12-13-f-a1988-2-counter-order.md) on the Counter (§4) with its
-  own footer. Reuse the table's ordinary amount styling and
-  check the Counter's existing wide footer height against DESIGN.md's order-footer rule.
+- Finish the [shared column](../superpowers/plans/2026-12-13-f-a1988-2-counter-order.md) on the Counter (§§4.4–4.5).
+  Add Close without paying to the bill menu for eligible sent Counter orders. The [13 December 2026 note for A1986 pull request 1c](fiscal.md) says
+  “A1988-2 words the Counter row so staff do not cancel food that was eaten.”
+  Check the receipt language choice on Pay and the weighing and custom item sheets in the order column.
+  Use the shared An amount keypad for an unpaid parked Counter bill opened from Find a bill.
 
 ## Decisions and deliberate limits
 
