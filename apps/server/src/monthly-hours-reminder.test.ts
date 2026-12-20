@@ -100,11 +100,20 @@ it.each(["send", "resolved", "moved"])(
         const regional = await owner.claim(suite.db, mail, now);
         if (!regional || !("prepared" in regional)) throw new Error("Missing regional reminder");
         const reminder = await owner.compose({ ...regional.prepared, count }, mail);
-        expect(reminder.subject).toContain("Revisa les hores de gener");
-        expect(reminder.text).toContain(issue);
-        expect(reminder.text).toMatch(/5.*feb.*2026 00:00/);
-        expect(reminder.text).toContain(action + " Hores");
-        expect(reminder.text).toContain("https://box.test/hours");
+        const { close } = regional.prepared;
+        const april = await owner.compose(
+          {
+            ...regional.prepared,
+            close: { ...close, period: { ...close.period, start: "2026-04-01" } },
+          },
+          mail,
+        );
+        expect(april.subject).toBe("Revisa les hores · abril del 2026");
+        expect(april.text).toContain("tria abril del 2026");
+        expect(reminder.subject).toBe("Revisa les hores · gener del 2026");
+        expect(reminder.text).toBe(
+          `Hi ha ${issue}. Les hores es tanquen el 5 de febr. 2026 00:00.\n\n${action} Hores i tria gener del 2026\nhttps://box.test/hours`,
+        );
       }
       const spanish = await owner.compose({ ...claim.prepared, language: "es" }, mail);
       expect(spanish.subject).not.toBe("Review hours for January 2026");

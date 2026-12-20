@@ -12,12 +12,12 @@ export const MONTHLY_HOURS_EMAIL_WORDS = {
     text: "Hay {count} {issue}. Las horas de {month} se cierran el {date}.\n\nAbre Horas y elige {month}\n{url}",
   },
   "ca-ES": {
-    subject: "Revisa les hores de {month}",
+    subject: "Revisa les hores · {month}",
     one: "incidència pendent",
     many: "incidències pendents",
-    text: "Hi ha {count} {issue}. Les hores de {month} es tanquen el {date}.\n\nObre Hores i tria {month}\n{url}",
+    text: "Hi ha {count} {issue}. Les hores es tanquen el {date}.\n\nObre Hores i tria {month}\n{url}",
   },
   "ca-ES-valencia": {
-    text: "Hi ha {count} {issue}. Les hores de {month} es tanquen el {date}.\n\nObri Hores i tria {month}\n{url}",
+    text: "Hi ha {count} {issue}. Les hores es tanquen el {date}.\n\nObri Hores i tria {month}\n{url}",
   },
 };

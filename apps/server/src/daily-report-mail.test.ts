@@ -106,12 +106,20 @@ it.each(["ca-ES", "ca-ES-valencia"] as const)(
       {
         to: "alex@example.test",
         subject: "Vendes i cobraments · 2026-10-12",
-        text: expect.stringContaining("Total amb IVA  1,50\u00a0€"),
+        text: [
+          "Sala",
+          "Vendes i cobraments · 2026-10-12",
+          "",
+          "Pagaments rebuts  0,00\u00a0€",
+          "Pagaments ajornats  0,00\u00a0€",
+          "Propines  0,00\u00a0€",
+          "Comptes tancats  0 · 0,00\u00a0€",
+          "Total amb IVA  1,50\u00a0€",
+          "",
+          "Descarrega l’informe complet de Vendes i cobraments: https://box.test/sales/daily-report/2026-10-12",
+        ].join("\n"),
       },
     ]);
-    expect(sent[0]?.text).toContain(
-      "Descarrega l’informe complet de Vendes i cobraments: https://box.test/sales/daily-report/2026-10-12",
-    );
   },
 );
 it("queues a report once per day and recipient and rechecks each recipient at send time", async () => {

@@ -108,8 +108,8 @@ información: _correo de privacidad del local_, _dirección de la página de pri
 
 Cuando Waitron envía por correo una factura completa, el correo lleva este aviso, con la razón
 social de tu local y el correo y la página de privacidad de la tarjeta **Privacidad**. Si usas tu propio
-servidor de correo, las facturas en inglés, catalán y valenciano llevan el aviso en ese idioma.
-Para los demás idiomas, el aviso va en español. Solo menciona a la Agencia Tributaria si el
+servidor de correo, las facturas en inglés, catalán y valenciano llevan el aviso en ese idioma
+y las demás lo llevan en español. Solo menciona a la Agencia Tributaria si el
 servidor le envía un registro de la factura. Incluye la frase condicional sobre las sugerencias de dirección. Si no hay ni correo ni página de privacidad,
 el correo no lleva aviso. El correo llega al cliente después de que el personal haya tomado los
 datos, así que muestra el aviso también donde los toma, por ejemplo en un cartel junto a la caja.

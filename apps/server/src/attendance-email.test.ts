@@ -444,7 +444,7 @@ describe("attendance_question queue owner", () => {
     expect(sent()[0]).toMatchObject({
       to: message.recipient,
       subject: "Fitxatges pendents: 2026-01-05",
-      text: expect.stringContaining(missing),
+      text: `El 2026-01-05, a Madrid, et va faltar ${missing}. ${locale ? "Corregeix les hores quan tornis" : "Corregix les hores quan tornes"} a fitxar l’entrada.`,
     });
   });
   it("retries only the missing finish and stops after clock-out without reconciling attendance", async () => {
