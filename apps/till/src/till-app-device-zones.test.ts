@@ -1494,6 +1494,8 @@ describe("picking a Counter zone while the basket has lines or an order is in fl
         if (!start) {
           const warning = page.getByText("Placed at Shop. Check before sending.");
           await expect.element(warning).toBeVisible();
+          const rect = (q: string) => screen.shadowRoot!.querySelector(q)!.getBoundingClientRect();
+          expect(rect("wt-banner").bottom).toBeLessThanOrEqual(rect(".basket-cell").top);
           expect(counter(el)?.selectedServiceZoneId).toBe("shop");
           expect(screen.store.unplaced).toBe(false);
         } else {
@@ -1651,10 +1653,8 @@ describe("picking a Counter zone while the basket has lines or an order is in fl
       await page.getByRole("button", { name: "Shop", exact: true }).click();
       await page.getByRole("button", { name: "Send 1" }).click({ timeout: 2000 });
       await vi.waitFor(() => expect(moveBill).toHaveBeenCalledOnce());
-      expect(setWorkingOrderLabel).toHaveBeenCalledWith(
-        id,
-        expect.objectContaining({ label: "Sam", revision: 0 }),
-      );
+      const saved = expect.objectContaining({ label: "Sam", revision: 0 });
+      expect(setWorkingOrderLabel).toHaveBeenCalledWith(id, saved);
       expect(moveBill.mock.calls[0]![3].placement.revision).toBe(3);
     },
   );

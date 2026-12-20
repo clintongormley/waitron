@@ -804,10 +804,12 @@ export class TillCounterScreen extends LitElement {
         counter: { headScrolls, round },
         label: this.zoneName || nothing,
         top: review
-          ? html`<wt-banner
-              tone="warning"
-              .message=${t("floor.destination_check").replace("{place}", review.place)}
-            ></wt-banner>`
+          ? html`<div class="screen-head">
+              <wt-banner
+                tone="warning"
+                .message=${t("floor.destination_check").replace("{place}", review.place)}
+              ></wt-banner>
+            </div>`
           : nothing,
         menu: () => menu,
         rows: html`
