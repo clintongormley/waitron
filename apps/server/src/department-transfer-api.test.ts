@@ -831,7 +831,13 @@ describe("department transfer till writes", () => {
         const priced = await priceForIssuance(tx, v.clock, v.backend, v.cfg, f.tab, {
           asked: true,
         });
-        await issueUnpaidInvoice(tx, v.backend, v.cfg, priced, personId, deps.admission);
+        await issueUnpaidInvoice(
+          tx,
+          { db: suite.db, backend: v.backend, clock: v.clock, admission: deps.admission },
+          v.cfg,
+          priced,
+          personId,
+        );
       });
       await placeOrder(deps, v.cfg, f.tab, personId);
       if (kind === "reopened") {
@@ -892,7 +898,13 @@ describe("department transfer till writes", () => {
     const cfg = requestCfg(v.cfg, f.source);
     const invoice = await withTransaction(suite.db, async (tx) => {
       const priced = await priceForIssuance(tx, v.clock, v.backend, cfg, f.tab, { asked: true });
-      return issueUnpaidInvoice(tx, v.backend, cfg, priced, personId, testTradingAdmission());
+      return issueUnpaidInvoice(
+        tx,
+        { db: suite.db, backend: v.backend, clock: v.clock, admission: testTradingAdmission() },
+        cfg,
+        priced,
+        personId,
+      );
     });
     await placeOrder(
       { admission: testTradingAdmission(), db: suite.db, backend: v.backend, clock: v.clock },
@@ -1718,7 +1730,13 @@ describe("department transfer tab lifecycle", () => {
         const priced = await priceForIssuance(tx, v.clock, v.backend, v.cfg, f.tab, {
           asked: true,
         });
-        await issueUnpaidInvoice(tx, v.backend, v.cfg, priced, personId, testTradingAdmission());
+        await issueUnpaidInvoice(
+          tx,
+          { db: suite.db, backend: v.backend, clock: v.clock, admission: testTradingAdmission() },
+          v.cfg,
+          priced,
+          personId,
+        );
         await tx.update(workingOrders).set({ status: "placed" }).where(eq(workingOrders.id, f.tab));
         if (absorbed) {
           const root = await openParty(tx, {
@@ -1870,7 +1888,13 @@ describe("department transfer tab lifecycle", () => {
     });
     const invoice = await withTransaction(suite.db, async (tx) => {
       const priced = await priceForIssuance(tx, v.clock, v.backend, v.cfg, f.tab, { asked: true });
-      return issueUnpaidInvoice(tx, v.backend, v.cfg, priced, personId, testTradingAdmission());
+      return issueUnpaidInvoice(
+        tx,
+        { db: suite.db, backend: v.backend, clock: v.clock, admission: testTradingAdmission() },
+        v.cfg,
+        priced,
+        personId,
+      );
     });
     const before = await suite.db.select().from(sales).where(eq(sales.workingOrderId, f.tab));
     expect(before).toMatchObject([{ total: 0 }]);
@@ -1898,7 +1922,13 @@ describe("department transfer tab lifecycle", () => {
           const priced = await priceForIssuance(tx, v.clock, v.backend, v.cfg, f.tab, {
             asked: true,
           });
-          await issueUnpaidInvoice(tx, v.backend, v.cfg, priced, personId, testTradingAdmission());
+          await issueUnpaidInvoice(
+            tx,
+            { db: suite.db, backend: v.backend, clock: v.clock, admission: testTradingAdmission() },
+            v.cfg,
+            priced,
+            personId,
+          );
         });
         await placeOrder({ ...deps, admission: testTradingAdmission() }, v.cfg, f.tab, personId);
       }
@@ -1946,7 +1976,13 @@ describe("department transfer tab lifecycle", () => {
           const priced = await priceForIssuance(tx, v.clock, v.backend, v.cfg, f.tab, {
             asked: true,
           });
-          await issueUnpaidInvoice(tx, v.backend, v.cfg, priced, personId, testTradingAdmission());
+          await issueUnpaidInvoice(
+            tx,
+            { db: suite.db, backend: v.backend, clock: v.clock, admission: testTradingAdmission() },
+            v.cfg,
+            priced,
+            personId,
+          );
         });
       if (kind === "issued")
         await placeOrder({ ...deps, admission: testTradingAdmission() }, v.cfg, f.tab, personId);

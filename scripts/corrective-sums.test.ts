@@ -223,6 +223,19 @@ const ALLOWED: readonly { file: string; fragment: string; lines: number; reason:
     reason:
       "a link's full invoice lists the refunds filed against its original before it, and the deposits the original backed out before the link; later ones print on its own correctives",
   },
+  {
+    file: "apps/server/src/bill-reopen-change.ts",
+    fragment: "ownCorrectivesOf(",
+    lines: 1,
+    reason:
+      "finds the money given back on the bill's own receipt before it was reissued, row by row, to keep it at the close",
+  },
+  {
+    file: "apps/server/src/copied-row-dishes.ts",
+    fragment: "eq(sales.correctsSaleId, link.originalId), eq(sales.replacesOriginal, true)",
+    lines: 1,
+    reason: "finds the replacement itself, to read the rows a full invoice copied from it",
+  },
 ];
 
 function sourceFilesIn(dir: string): string[] {

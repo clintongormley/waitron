@@ -45,7 +45,6 @@ interface Facts extends Record<string, unknown> {
   id: string;
   status: WorkingOrderStatus;
   marked: number;
-  reopened: number;
   switched: number;
   answer: "normal" | "paid_on_old_box" | "sold_on_old_box" | null;
   by: string | null;
@@ -101,7 +100,6 @@ export async function readCopiedBills(tx: Transaction, nodeId: string): Promise<
   // bill is its ordinary sale linked to it, a paid one first, then the latest issued.
   const { rows: facts } = await tx.execute<Facts>(sql`
     select wo.id as id, wo.status as status, wo.before_restore as marked,
-           exists(select 1 from bill_reopenings r where r.working_order_id = wo.id and r.closed_at is null) as reopened,
            wo.copied_fingerprint is not null as switched,
            a.answer as answer, p.display_name as by, a.answered_at as answered_at,
            a.old_invoice_number as typed,
@@ -190,7 +188,6 @@ export async function readCopiedBills(tx: Transaction, nodeId: string): Promise<
       total: order.total,
       ending: isUnansweredCopy({
         beforeRestore: fact.marked === 1,
-        reopened: fact.reopened === 1,
         status: fact.status,
       })
         ? "not_answered"

@@ -133,7 +133,7 @@ together with what replaces it, test-first, each flipped test named under "Chang
 | change customer | `customer-change.ts:110` (`standingRefusal`) | Change customer, read and press | goes, 2c-ii: closes, then changes |
 | make a full invoice | `full-invoice-reissue-api.ts:81` (`admit`) | Make it a full invoice | goes, 2c-ii: closes, then reissues |
 | walk-out, one bill | `unpaid-departure.ts:101` (`recordUnpaidDeparture`) | Record unpaid departure | goes, 2c-ii: closes, then records |
-| Pay for items | `pay-for-items.ts:490` (`itemsMove`) | dishes paid on a new bill | goes, 2b-i: needs Task 2b.1's split order |
+| Pay for items | `pay-for-items.ts:490` (`itemsMove`) | dishes paid on a new bill | goes, Task 2b.2's pull request: needs Task 2b.1's split order |
 | old refund window | `give-back.ts:450` (`giveBack`) | "What is the refund for?" | stays: files its own correction; deleted in 4c-ii |
 | merge | `bill-actions.ts:139` (`mergeBills`) | whole bill | stays |
 | move to a table | `move-bill.ts:226` (`moveBillOnce`) | whole bill | stays: the database pins a reopened bill's party |
@@ -144,7 +144,7 @@ together with what replaces it, test-first, each flipped test named under "Chang
 | Pay later | `deferred-close.ts:277` | issues an unpaid invoice | stays |
 | table actions | `table-actions.ts:138` (`moveGuests` across zones), `:272` (`combineParties`), `:412` (`splitTable`), `:556` (`refuseUnsplittableBill`) | whole table | stays |
 | Finish, party walk-out | `party-close.ts:129` (`closeParty`, an emptied reopened bill) | whole party | stays until Task 2b.4 |
-| copied bill's answer | `copied-bill-answer.ts:56`, `:113` | restore question | stays (2b-i's restore-mark rule) |
+| copied bill's answer | `copied-bill-answer.ts:57`, `:115` | restore question | stays (2b-i's restore-mark rule) |
 | take a booking's payment off | `booking-advance-take-off.ts:118` | corrects the receipt the reopening holds | stays |
 | put right a refused invoice | `packages/fiscal-verifactu/src/record-remedy-corrective.ts:184` | the same | stays |
 
@@ -170,7 +170,8 @@ close-reopened), Close without paying (`close-without-paying.ts:352`), Reopen of
   both: they change when a correction is filed.
 - **4a-ii:** Task 4a.3's move runs the settle check on both bills; a reopened one closes when the
   move settles it.
-- **2b-i:** Task 2b.2 also lifts Pay for items' refusal on a reopened bill (+~50 code, +~100 tests).
+- **Task 2b.2's own pull request, PR 2b-i-b** (moved out of 2b-i, watcher, 20 December 07:07): it
+  also lifts Pay for items' refusal on a reopened bill (about 310 production and 1,010 test lines).
 - **2b-ii: no change.** The day close (Task 2b.3) and Finish's one press (Task 2b.4, O17) stand.
 - **3-i-a:** after 2c-i and lane P's redrawn frames 2 and 2b, approved by the owner. Task 3.4 is
   rewritten (frame 2's Pay and pair; Print and Email in the ⋮; the notice's words; leaving closes an
@@ -513,10 +514,10 @@ Landing order: 1-i, 1-ii, 2a-i, 2a-ii-a, 2a-ii-b, 2a-ii-c, 2a-iii, 4a-i, 2c-i, 2
 after a reopening (§0, the 3-i-a line; watcher, 16 Dec), 3-i-a,
 3-i-b, 3-ii, 4b-i, 4b-ii, 4b-iii, 4c-i, 4c-ii, 5. Lane F's overpaid PR 3 lands between 4a-i and 5.
 
-**Point 14's fallback is with the owner** (watcher, 8 December 17:46): a full invoice an earlier
-correction changed by differences, then split alone, files either an R1 by differences (Task 2b.5
-as written) or an R4 by differences. Everything up to and including 4a-ii is built meanwhile; 2b-i
-waits for the answer.
+**Point 14's fallback: the owner answered "R1 by differences (Recommended)"** (picker, 8 December
+20:32; lane L's questions archive, relayed by the watcher): a full invoice an earlier correction
+changed by differences, then split alone, files an R1 by differences, as Task 2b.5 is written. 2b-i
+builds it.
 
 Each id is one branch and one pull request (`feat/one-refund-<id>`, e.g. `feat/one-refund-2a-ii-a`).
 The owner lands every pull request that files a fiscal record or deletes a filing path; lane L lands
@@ -541,7 +542,7 @@ payments set's).
 | 2c-i | 2c.1–2c.2 (§0) | Money on a reopened bill, and it closes by itself (O19) | 2a-iii, 4a-i (its money read, refund route and settled-bill Pay); 3-i-a waits for it | no | ~400 | ~700 | 0 | owner (changes when a correction is filed) |
 | 2c-ii | 2c.3 (§0) | Change customer, Make it a full invoice and a walk-out close a reopened bill first | 2c-i (two corrections accepted, owner 14 Dec) | no | ~150 | ~200 | 0 | owner (files) |
 | 4a-ii | 4a.3 | Move a whole payment | 4a-i, 2c-i | **yes** | ~500 | ~650 | ~150 | lane L |
-| 2b-i | 2b.1, 2b.2, 2b.5 | Split order; Pay for items becomes reopen and move, and works on a reopened bill; full invoices (O18) | 2a-iii, 2c-i; the owner's answer on point 14's fallback (Task 2b.5) | no | ~500 | ~850 | 0 | owner (files) |
+| 2b-i | 2b.1, 2b.5 | Split order; full invoices (O18). Task 2b.2 moved to its own pull request (watcher, 20 December 07:07) | 2a-iii, 2c-i | no | ~500 | ~850 | 0 | owner (files) |
 | 2b-ii | 2b.3, 2b.4, 2b.6 | The day close closes reopened bills; Finish's Cancel and refund as one reopening (O17); no new dishes on an earlier day's bill | 2b-i, 4a-i (Finish's refund step refunds a settled bill); lane F's PR 5 if it landed first (rebase onto its day close) | no | ~400 | ~550 | 0 | owner (files) |
 | 3-i-a | 3.0–3.5 | Reopen on the till: the read-only pricing, the picker tags, frames 1, 1b, 2, 2b and 8 | 2b-ii, 2c-i, 4a-i (frame 8's Pay and the Refund on a settled bill that closed overpaid need 4a.2); lane P's redrawn frames 2 and 2b, approved by the owner | no | ~650 (Task 3.0 not yet sized) | ~750 | 0 | owner (Task 3.0 changes how the close works out what it files) |
 | 3-i-b | 3.6, 3.7, 3.9 | Frame 7's Reopen bill row and an earlier day's bill on its own screen; Counter orders; guides | 3-i-a; lane P's frame for Task 3.6's own-screen header (the only PR that waits for it) | no | ~350 | ~350 | 0 | lane L |
@@ -1335,7 +1336,7 @@ unedited; full review wave with two Codex run-it seats (an authority change in c
 
 (14 December, spec O19: the payment, refund, keep-as-tip, Change customer, Make it a full invoice
 and one-bill walk-out refusals below land here and are lifted by PR 2c-i or 2c-ii, which builds what replaces
-them; Pay for items' by 2b-i. §0's table lists which stay.)
+them; Pay for items' by Task 2b.2's pull request. §0's table lists which stay.)
 
 A reopened bill is `open` yet already has a receipt, which no path handles today: every path that
 treats an `open` bill as "no receipt yet" must learn about it.
@@ -1412,16 +1413,11 @@ treats an `open` bill as "no receipt yet" must learn about it.
     replacement filed meanwhile changes the document the close must correct, and
     `bill_reopenings_guard_update` then refuses the close (run by PR 2a-ii-a's review). One case for
     the replacement, one for the corrective remedy.
-  - **A copied bill** (2026-12-12): a bill settled while its "Has this table paid?" was unanswered (a
-    card payment under way can do that) asks it again once reopened. The answer "paid on the old box"
-    is refused `bill.payments_received` while the bill holds that payment (run by PR 2a-ii-a's
-    review); holding no money it would reach `endCopiedBillAsPaid`
-    (`apps/server/src/copied-bill-answer.ts:119`), whose abandon the trigger refuses (read, not run).
-    A reopened bill does not ask (`isUnansweredCopy`,
-    `apps/server/src/copied-bill-mark.ts`, which every reader of the mark must then agree with), and
-    `endCopiedBillAsPaid` and its other caller, `closeBillsSoldOnOldBox`
-    (`apps/server/src/copied-bill-return.ts:161`), leave it alone: the answer refuses
-    `bill.reopened`. One case reopening such a bill, one sending the answer.
+  - **A copied bill** (2026-12-12; as built, watcher, 20 Dec 04:32): every reopened bill carrying a
+    restore mark asks "Has this table paid?", whichever came first, since the database
+    cannot tell the order. The answer "normal" clears the question and leaves the bill reopened,
+    its reopening still open, so whoever reopened it carries on. "Paid on the old box" stays
+    refused `bill.reopened`, and the till's sheet does not offer it on a reopened table bill.
 - Modify (2026-12-12, found building Task 2a.3): `heldDiscountBillRevision`
   (`apps/server/src/bill-discounts-give.ts:160`) refuses any bill that has a sale with
   `tab.not_open`, so removing a discount from a reopened bill is refused; it accepts a reopened one.
@@ -1465,7 +1461,8 @@ spread into the bill read in one line; move an existing helper out of `parties.t
 
 **As built (2026-12-14, PR 2a-iii):** the three fields are added by `readTillPartyBills`
 (`apps/server/src/till-party-bills.ts`, from `apps/server/src/party-bill-reopen.ts`), not by
-`parties.ts`: the read needs the clock, which `readPartyBills` does not take; `parties.ts` gains only the `reopened` column its copied-bill check reads, and the tests
+`parties.ts`: the read needs the clock, which `readPartyBills` does not take; `parties.ts` gains only the `reopened` column its copied-bill check reads (removed by PR 2b-i,
+20 December, whose restore-mark rule no longer reads it), and the tests
 are in `apps/server/src/party-bill-reopen.test.ts`. `changedSinceLastClose` was first built by running the close's own
 computation inside a savepoint always rolled back (`withWriteUndone`); the review's run-it seat
 measured the cost (below, Task 3.0), and the watcher took the field out of this PR (14 December
@@ -1480,9 +1477,10 @@ golden huella and inmutabilidad tests pass unedited; full review wave.
 
 ## PR 2b: Reopen on the box — split, day close, edits, Finish, full invoices
 
-Fiscal: the owner lands each part. Lands as two pull requests (§5): 2b-i (Tasks 2b.1, 2b.2, 2b.5),
-after 2a-iii and the owner's answer on point 14's fallback (Task 2b.5), and 2b-ii (Tasks 2b.3, 2b.4,
-2b.6), after 2b-i and 4a-i.
+Fiscal: the owner lands each part. Lands as separate pull requests (§5): 2b-i (Tasks 2b.1 and
+2b.5), after 2a-iii; Task 2b.2 in its own pull request (watcher, 20 December 07:07); and 2b-ii
+(Tasks 2b.3, 2b.4, 2b.6), after 2b-i and 4a-i. The owner answered point 14's fallback on
+8 December at 20:32: R1 by differences (Task 2b.5).
 
 **A restore mark on a reopened bill** (watcher, 14 December; goes in 2b-i, and PR 2b lands before
 any venue goes live, so no filing can meet it before then). PR 2a-iii's review found that
@@ -1522,6 +1520,19 @@ then Close → `copied_bill.unanswered`, nothing filed; answered "normal" → Cl
   → Bill 1's corrective is filed before Bill 2's. A card payment on Bill 2 with Bill 1's correction
   refused → the payment is recorded, Bill 2 not issued.
 - [ ] **Steps 2–5:** run → FAIL; implement; pass; commit `-s`.
+
+**As built (20 December 2026, PR 2b-i), where it differs from the text above:**
+- The step is `closeReopenedSourcesFirst` in `apps/server/src/bill-reopen-close.ts`. It runs before
+  `recordSale` in `working-order-invoice.ts` and `bill-payment-settlement.ts`, and inside the close.
+  `scripts/bill-sale-callers.test.ts` lists the files that call `recordSale`; it reads text.
+- A reopened bill counts as a source only while its corrected document still charges a dish now on
+  the bill being issued. A bill closed after the move and then reopened again is left alone.
+- A card payment on Bill 2 whose source correction is refused is not issued, and nothing of the
+  issue is kept: the payment stays pending, and the next completion pass issues both bills.
+- Two reopened bills that each took a dish of the other: the bill closed first is filed first, so
+  until the second is filed, in the same transaction, the dish it took is charged on both bills'
+  documents. Accepted (watcher, 20 December 10:02): both corrections are written in one
+  transaction, so no state in between is stored or printed, and each record is valid on its own.
 
 ### Task 2b.2: Pay for items on a printed bill becomes reopen and move
 
@@ -1637,10 +1648,9 @@ split → `article_80` (R1 "S"). A split alone → `other` (R4 "S"). Emptied →
   `article_80` and core files an R1 (by differences). If the two cannot share one function (for
   example, a mirror needs something only known after the number is taken), stop and bring the case
   to the watcher before building Task 2b.5.
-- **That fallback is with the owner** (watcher, 8 December 17:46; point 14): a full invoice an
-  earlier correction changed by differences, then split alone, files an R1 by differences (as
-  written here) or an R4 by differences. 2b-i waits for the answer and builds what the owner
-  chooses; everything up to and including 4a-ii is built meanwhile (§5). The reason this plan
+- **That fallback: the owner answered "R1 by differences (Recommended)"** (picker, 8 December
+  20:32; point 14): a full invoice an earlier correction changed by differences, then split alone,
+  files an R1 by differences, as written here, and 2b-i builds it. The reason this plan
   proposed R1: no R4 for part of an invoice is ever filed by differences, and no reopened bill is
   left unable to close.
 
@@ -1659,14 +1669,17 @@ the replacement of one AEAT refused (`apps/server/src/bill-reopen-full-invoice.t
 task's cases to it). `bill.closed_at_zero` refuses only when what stands is zero, not for the move's
 credit. What is left is the close, which starts from that same document (§7). The new invoice's rows
 have no `sale_line_dishes` links (only a bill's own sale gets them, through `linkSaleDishes`), so the
-close pairs them with the receipt's by line number, as `correctionTargetLines`
-(`apps/server/src/cancelled-lines.ts`) does._
+close reads each through the row it was copied from (`copiedRowSources`,
+`apps/server/src/copied-row-dishes.ts`): a replacement's row through the same-numbered row of the
+sale it replaced, a Change-customer invoice's row through the row its credit's same-numbered line
+names, and a receipt-made-full-invoice's row through the receipt's row of the same number, or, past
+the receipt's last row, through the rows earlier corrections added, in order._
 
 - [ ] **Step 1: failing tests**: in `bill-reopen-full-invoice.test.ts`, one per row above, asserting
   record type (`R1`/`R4`), `S`/`I`, the reason stored on the corrective sale, the customer on each
   new invoice, and exactly one document on bill 1 for each of the first three cases (none of them a
   to-zero correction); a full invoice whose earlier correction was by differences, split alone →
-  what the owner answers for point 14 (as proposed: one R1 filed by differences, no refusal); and
+  the owner's answer to point 14: one R1 filed by differences, no refusal; and
   the moved bill above, reopened with a 100% discount on one dish and closed → the expectation as
   traced; and, moved here from Task 2c.3, a paid full invoice reopened, a dish discounted, then
   Change customer → the substitution, then the credit to zero and the new invoice (until this task,
@@ -1686,6 +1699,16 @@ close pairs them with the receipt's by line number, as `correctionTargetLines`
   differences is filed; no case reaches `sale.correction_unsupported` through the close.
 - [ ] **Steps 2–5:** run → FAIL; implement; pass; commit `-s`.
 
+**As built (20 December 2026, PR 2b-i), where it differs from the text above:**
+- The tests are in `apps/server/src/bill-reopen-full-invoice-close.test.ts` and
+  `packages/core/src/record-correction.partial-other.test.ts`.
+- The shared "can this be restated" test is `canRestateCorrection`, beside `restatementFor`, in
+  `packages/core/src/correction-restatement.ts`. The `record-correction.ts` line numbers above
+  predate that move.
+- A paid full invoice reopened, a dish discounted, then Change customer is still refused
+  `bill.reopened`. The route that closes the reopening first is #6466 (PR 2c-ii); whichever of the
+  two lands second adds this case's test.
+
 ### Task 2b.6: a bill reopened from an earlier day takes no new dishes
 
 **Files:**
@@ -1698,7 +1721,7 @@ close pairs them with the receipt's by line number, as `correctionTargetLines`
 - [ ] **Steps:** failing case (a dish saved to yesterday's reopened bill is refused, and to today's
   reopened bill whose party Finish closed; a discount is accepted on both) → run → implement → pass → commit `-s`.
 
-**PR 2b-i done when:** the tests of Tasks 2b.1, 2b.2 and 2b.5, and the restore-mark test ("A restore
+**PR 2b-i done when:** the tests of Tasks 2b.1 and 2b.5, and the restore-mark test ("A restore
 mark on a reopened bill", above), pass; AEAT's test service accepts
 2b.5's shapes: an R4 "S" with lower amounts than the full invoice it corrects (not filed there
 before: question 6 of the adviser email files one with the amounts unchanged), an R1 "S" lower for a
@@ -1824,6 +1847,12 @@ Pressing Reopen bill calls `reopenBill`; a `sale.rectify` refusal opens
 - [ ] **Steps 2–5:** run → FAIL; implement; pass; commit `-s`.
 
 ### Task 3.4: frames 2 and 2b, a reopened bill
+
+Left by PR 2b-i for the first PR that lets staff reach a reopened bill (this one), each to be fixed or
+refused there: moving dishes into an existing bill keeps that bill's own invoice choice, so a dish
+from a reopened full invoice can land on a receipt; Pay for items on a reopened full invoice issues
+to the company; Counter and Find a bill still offer "Paid on the old box" on a reopened bill, which
+the box refuses `bill.reopened`.
 
 **Files:**
 - Create: `apps/till/src/screens/reopened-bill.ts` (the notice and the foot), test
@@ -1955,6 +1984,8 @@ unedited; full review wave.
 
 - [ ] Update `apps/server/src/guide/{en,es}/table-service.md`: reopening a closed bill, closing it,
   the earlier-day PIN; delete the split-after-print and "Cancel and refund on a closed bill" passages.
+  Its `#copied-bill` section lists both answers; on a reopened table bill the till offers only "Not
+  paid".
 - [ ] Pictures of the receipt row, an earlier day's bill on its own screen and a reopened Counter
   order beside their frames (390 and 1024, light and dark, English and Spanish); lane P's finish
   review.
@@ -2467,13 +2498,13 @@ with on 8 December, at 17:46, 18:03 and 18:07.
 | 11. The last-dish question | Task 4b.6; §3 (pieces); §5 coordination | Built here, box and till: `leaveEmpty` on the move, the warning block and its two buttons |
 | 12. Change how it was paid dropped | §3 | `till/bh` moved from "Kept and reused" to "Set aside"; nothing builds it |
 | 13. Lane F's overpaid PR 3 | §5 (order and coordination) | Lands after 4a-i, before PR 5 |
-| 14. The reason for a full invoice's split correction | Task 2b.5 | Split alone carries `other` (R4 "S"); core admits `other` on part of a full invoice only as a substitution; a fallback to `article_80` when an earlier correction was by differences, now with the owner (row "17:46, 3") |
+| 14. The reason for a full invoice's split correction | Task 2b.5 | Split alone carries `other` (R4 "S"); core admits `other` on part of a full invoice only as a substitution; a fallback to `article_80` when an earlier correction was by differences, which the owner chose on 8 December at 20:32 (row "17:46, 3") |
 | 15. "R1 to zero" removed by O18 | PR 2b-i done when | Dropped; emptying is R4 to zero |
 | 16. "Nothing changed" against the receipt | §7 "Nothing changed"; Tasks 2a.4, 3.0, 3.4 | Compared with the bill as last closed through `changeSinceLastClose`, the same computation the close files; the read field is `changedSinceLastClose` |
 | 16:40. Finish table redrawn (A1952, lane B) | Task 2b.4 | Box side as planned; the Finish dialog's look from A1952's approved frames |
 | 17:46, 1. Decide the tax split now, in 2a-i | §7 "The split"; Task 2a.1 (Files, Interfaces, tests); Task 2a.4 (2a.4a and its tests) | Every close sends the split as fresh price minus last version; Task 2a.1 widens `checkPartialCorrectionBreakdown`, and `checkPartialCorrectionHistory` beside it, for lines naming no receipt row; the split must still add up to the correction's total and the restated split to the restated total; the €10.05 + €3.05 to-the-cent test moves to 2a-i; "stop and hand back" is deleted |
 | 17:46, 2. Apply the splits | §5 (order, table, migrations, coordination); the PR 2a, 3 and 4b headers and "done when" lines; Task 3.6; Tasks 3.9, 4b.7 (pictures by PR) | 2a-ii → 2a-ii-a (2a.2, 2a.3, the migration) and 2a-ii-b (2a.4); 3-i → 3-i-a (3.1–3.5) and 3-i-b (3.6, 3.7, 3.9; the only one waiting for lane P's frame); 4b → 4b-i (4b.1, 4b.4), 4b-ii (4b.2, 4b.3, 4b.5, 4b.7) and 4b-iii (4b.6). Each screen PR carries its own pictures (§2) |
-| 17:46, 3. Point 14's fallback is with the owner | §5; PR 2b's header; Task 2b.5 | Everything up to and including 4a-ii is built meanwhile; 2b-i waits for the answer |
+| 17:46, 3. Point 14's fallback is with the owner | §5; PR 2b's header; Task 2b.5 | Answered by the owner on 8 December at 20:32: "R1 by differences (Recommended)"; 2b-i builds it |
 | 18:03, 1. Change customer refuses while a bill is reopened | Task 2a.5 (Modify list, tests); §5 (2a-iii row, coordination) | Read and press refuse `bill.reopened`; Change customer's sentence in English and Spanish; A1643's Task 21 no longer waits for this plan |
 | 18:03, 4. A moved bill that is then reopened; the invoice-choice route | Task 2b.5; Task 2a.5 (Step 0, tests) | 2b.5 traces and tests a bill moved to another customer and then reopened; `readChoiceChangeableOrder` refuses `bill.reopened` in words |
 | 18:07. The refusal test asserts "no restatement" | Task 2b.5 | The refusal of `other` on part of a full invoice follows the outcome (`restatement` undefined), not the `restating` step, with a case where every earlier correction restated but core still files no restatement |

@@ -7,6 +7,7 @@ import { AppError } from "@waitron/shared";
 import { money } from "./bill-allocation.js";
 import { refuseBelowAdvances } from "./bill-advances.js";
 import { readBillExcess, receivedHoldsMoney, refuseBillWithPayments } from "./bill-payment-rows.js";
+import { carryReopenedInvoiceCustomer } from "./bill-reopen-full-invoice.js";
 import { enqueueMovedSlips } from "./kitchen-ticket-moves.js";
 import { readSentWork } from "./kitchen-ticket-paper.js";
 import { keptCancelledDishIds } from "./kept-cancelled-dishes.js";
@@ -417,6 +418,8 @@ export async function moveDishes(
         .where(eq(workingOrders.id, fromBillId));
       await tx.update(workingOrders).set(delivery!).where(eq(workingOrders.id, destinationId));
     }
+    // Before the check: a move emptying the bill asks no choice when both bills name one customer.
+    await carryReopenedInvoiceCustomer(tx, fromBillId, destinationId);
     invoices = await checkMoveInvoice(
       tx,
       destinationId,

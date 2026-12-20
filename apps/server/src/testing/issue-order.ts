@@ -21,7 +21,7 @@ export async function issueOrderInvoice(
       { asked: true },
       deps.log,
     );
-    await issueUnpaidInvoice(tx, deps.backend, cfg, invoice, operatorId, deps.admission);
+    await issueUnpaidInvoice(tx, deps, cfg, invoice, operatorId);
   });
 }
 
@@ -42,7 +42,7 @@ export async function printOrderForTest(
       { asked: true },
       deps.log,
     );
-    await issueUnpaidInvoice(tx, deps.backend, cfg, invoice, operatorId, deps.admission);
+    await issueUnpaidInvoice(tx, deps, cfg, invoice, operatorId);
     await markOrderPlaced(tx, deps.clock, cfg, id, operatorId);
   });
 }

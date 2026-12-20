@@ -1,4 +1,4 @@
-import { isUnansweredCopy, reopenedColumn } from "./copied-bill-mark.js";
+import { isUnansweredCopy } from "./copied-bill-mark.js";
 import type { ClosedZoneConfirmation } from "@waitron/module";
 import type { RecipientIdentifierType } from "@waitron/country-packs";
 import { storedRecipientIdentifier } from "./invoice-selection.js";
@@ -809,7 +809,6 @@ async function readFamilyBills(
       status: workingOrders.status,
       leftUnpaid: sql<boolean>`${unpaidDepartures.id} is not null`.mapWith(Boolean),
       beforeRestore: workingOrders.beforeRestore,
-      reopened: reopenedColumn,
       paidOnOldBox: sql<boolean>`case when ${workingOrders.status} = 'abandoned' then exists (
           select 1 from ${copiedBillAnswers}
           where ${copiedBillAnswers.workingOrderId} = ${workingOrders.id}

@@ -3,13 +3,14 @@ import { sql, type SQL } from "drizzle-orm";
 import type { Hono } from "hono";
 import { describe, expect, it, onTestFinished } from "vitest";
 import { IssuanceRefusal } from "@waitron/core";
-import { taxpayer, withTransaction } from "@waitron/db";
+import { withTransaction } from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import type { FiscalBackend } from "@waitron/fiscal";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { AppError } from "@waitron/shared";
 import { settleFromProviderRow, type BillPaymentsLoopDeps } from "./bill-payments-loop.js";
 import { issueIfFullyPaid } from "./bill-payment-settlement.js";
+import { leaveOpenBillsForStaffTx } from "./bills-left-for-staff.js";
 import { readBillEditState } from "./bill-editing.js";
 import { startClockState } from "./start-clock-check.js";
 import { gateSeatOnStartClock, startClockGateHolds } from "./start-clock-gate.js";
@@ -27,12 +28,7 @@ import {
 } from "./testing/bill-venue.js";
 import { REASONS } from "./testing/adjustment-venue.js";
 import { observedBillActionBody } from "./testing/bill-action-fixture.js";
-import {
-  adminTillCookie,
-  ask,
-  giveBackBody,
-  makeFullInvoice,
-} from "./testing/full-invoice-give-back.js";
+import { adminTillCookie, ask, giveBackBody } from "./testing/full-invoice-give-back.js";
 import { alertsOf } from "./testing/undelivered-alerts.js";
 import { clockAt } from "./testing/deferred-close-fixture.js";
 import { cancelItemHttp, cancelReasonId, reasonIdOf } from "./testing/cancel-line.js";
@@ -42,6 +38,7 @@ import {
   type ReopenedSettleVenue,
 } from "./testing/reopened-settle-venue.js";
 import { settledBillSteps } from "./testing/settled-bill-fixture.js";
+import { replaceRefused } from "./testing/customer-fix.js";
 import { resumeTenderRefund } from "./tender-refund-sends.js";
 import { readTransactionReceipt } from "./transaction-receipt.js";
 import type { TillSaleResult } from "./till-sale.js";
@@ -1061,27 +1058,24 @@ describe("a card payment completing on a reopened bill", () => {
   });
 });
 
-describe("money on a reopened bill whose receipt was made a full invoice, whose close is refused", () => {
-  /** {@link settledCardBill}, its receipt made a full invoice, then reopened in place. */
-  async function reopenedFullInvoice() {
+/** No record filed since `filed`, and the bill still reopened and open. */
+async function expectLeftReopened(tabId: string, filed: number) {
+  expect(fiscalRecordCount(venue())).toBe(filed);
+  expect(await reopeningsOf(tabId)).toEqual([{ closedHow: null, correctiveSaleId: null }]);
+  expect(await statusOf(venue(), tabId)).toBe("open");
+}
+
+describe("money on a reopened bill whose receipt was replaced after it was reopened, whose close is refused", () => {
+  /** {@link settledCardBill}, reopened in place, then its receipt refused by AEAT and replaced. */
+  async function reopenedThenReplaced() {
     const bill = await settledCardBill();
-    const admin = await inTx(venue(), async (tx) => {
-      await tx.update(taxpayer).set({ taxpayerDomicile: "Calle Fiscal 8, 28001 Madrid" });
-      return adminTillCookie(tx, venue());
-    });
-    await makeFullInvoice(venue().app, admin, await ownSale(bill.tabId));
     ok(await reopenInPlace(venue(), bill.tabId));
+    await replaceRefused(venue(), await ownSale(bill.tabId), "corrective");
     return bill;
   }
 
-  async function expectLeftReopened(tabId: string, filed: number) {
-    expect(fiscalRecordCount(venue())).toBe(filed);
-    expect(await reopeningsOf(tabId)).toEqual([{ closedHow: null, correctiveSaleId: null }]);
-    expect(await statusOf(venue(), tabId)).toBe("open");
-  }
-
   it("keeps the cash taken for a dish added", async () => {
-    const { tabId, partyId } = await reopenedFullInvoice();
+    const { tabId, partyId } = await reopenedThenReplaced();
     await sendDish(partyId, tabId);
     const filed = fiscalRecordCount(venue());
 
@@ -1090,11 +1084,26 @@ describe("money on a reopened bill whose receipt was made a full invoice, whose 
     expect(paymentState(id)).toBe("received");
     await expectLeftReopened(tabId, filed);
   });
+});
+
+describe("money under way on a reopened bill when a restore leaves it for staff, whose close is refused", () => {
+  /** {@link settledCardBill}, reopened in place. */
+  async function reopened() {
+    const bill = await settledCardBill();
+    ok(await reopenInPlace(venue(), bill.tabId));
+    return bill;
+  }
+
+  /** What a restore's start does to every open bill: the box refuses to close one until staff
+   * answer for it (`copied_bill.unanswered`). */
+  const leftForStaffByRestore = () =>
+    withTransaction(venue().db, (tx) => leaveOpenBillsForStaffTx(tx, "restore"));
 
   it("keeps a captured card payment the background pass completes", async () => {
-    const { tabId, partyId } = await reopenedFullInvoice();
+    const { tabId, partyId } = await reopened();
     await sendDish(partyId, tabId);
     const id = await capturedPendingPayment(venue(), tabId, 650);
+    await leftForStaffByRestore();
     const filed = fiscalRecordCount(venue());
 
     expect(await completeCard(id)).toMatchObject({ settled: "received" });
@@ -1104,7 +1113,7 @@ describe("money on a reopened bill whose receipt was made a full invoice, whose 
   });
 
   it("keeps a card refund the provider completed", async () => {
-    const { tabId, cardId } = await reopenedFullInvoice();
+    const { tabId, cardId } = await reopened();
     ok(await discountDish(tabId, "Octopus", "9.50"));
     venue().card.scriptNextRefund({
       made: "completed",
@@ -1115,6 +1124,7 @@ describe("money on a reopened bill whose receipt was made a full invoice, whose 
       json: { refund: { state: "pending" } },
     });
     const [pending] = tenderRefundsOf(tabId);
+    await leftForStaffByRestore();
     const filed = fiscalRecordCount(venue());
 
     const resolved = await resumeTenderRefund(

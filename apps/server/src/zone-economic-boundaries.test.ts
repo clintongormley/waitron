@@ -124,11 +124,10 @@ async function issued(id: string) {
   await withTransaction(venue.db, async (tx) => {
     await issueUnpaidInvoice(
       tx,
-      venue.backend,
+      { db: venue.db, backend: venue.backend, clock: venue.clock, admission: ready },
       venue.cfg,
       await priceForIssuance(tx, venue.clock, venue.backend, venue.cfg, id, { asked: true }),
       venue.operatorId,
-      ready,
     );
     await markOrderPlaced(tx, venue.clock, venue.cfg, id, venue.operatorId);
   });
@@ -304,11 +303,10 @@ describe("direct economic orchestration before startup admission", () => {
           if (operation === "unpaid-issue")
             return issueUnpaidInvoice(
               tx,
-              venue.backend,
+              { db: venue.db, backend: venue.backend, clock: venue.clock, admission: admission },
               venue.cfg,
               invoice,
               venue.operatorId,
-              admission,
             );
           return creditWholeInvoice(
             tx,
@@ -378,7 +376,13 @@ it("an admitted direct issue uses the writing venue's calendar and preserves old
     const invoice = await priceForIssuance(tx, clock, venue.backend, venue.cfg, id, {
       asked: true,
     });
-    await issueUnpaidInvoice(tx, venue.backend, venue.cfg, invoice, venue.operatorId, ready);
+    await issueUnpaidInvoice(
+      tx,
+      { db: venue.db, backend: venue.backend, clock: venue.clock, admission: ready },
+      venue.cfg,
+      invoice,
+      venue.operatorId,
+    );
   });
   const [sale] = venue.db.all(
     sql`select issued_offset_minutes, issued_at from sales where working_order_id = ${id}`,

@@ -99,6 +99,10 @@ export const KEEPS_NON_ENGLISH: Readonly<Record<string, Keep>> = {
       "gives a Spanish example of what the box-word check misses and matches the Spanish bucket name field",
     findings: 2,
   },
+  "apps/server/src/bill-reopen-full-invoice-close.test.ts": {
+    reason: VERIFACTU_NAMES,
+    findings: 4,
+  },
   "apps/server/src/invoice-corrections.test.ts": {
     reason: VERIFACTU_NAMES,
     findings: 4,

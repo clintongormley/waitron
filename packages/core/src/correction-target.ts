@@ -203,16 +203,24 @@ export async function rowsAddedBy(
   { corrections, lines }: EarlierCorrections,
 ): Promise<(typeof saleLines.$inferSelect)[]> {
   if (lines.every((line) => line.correctsLineId !== null)) return [];
+  return rowsAddedByCorrections(
+    tx,
+    corrections.map(({ id }) => id),
+  );
+}
+
+/** {@link rowsAddedBy}'s rows for the corrections `correctionIds`, oldest first. */
+export async function rowsAddedByCorrections(
+  tx: Transaction,
+  correctionIds: readonly string[],
+): Promise<(typeof saleLines.$inferSelect)[]> {
   const rows = await tx
     .select({ line: saleLines })
     .from(saleLines)
     .innerJoin(sales, eq(sales.id, saleLines.saleId))
     .where(
       and(
-        inArray(
-          saleLines.saleId,
-          corrections.map(({ id }) => id),
-        ),
+        inArray(saleLines.saleId, [...correctionIds]),
         isNull(saleLines.correctsLineId),
         gt(saleLines.quantity, 0),
         or(gte(saleLines.lineGross, 0), eq(saleLines.advanceRole, "deduction")),

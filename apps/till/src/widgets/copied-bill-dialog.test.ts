@@ -119,6 +119,15 @@ describe("askIfPaid", () => {
     expect(host.querySelector("till-copied-bill-dialog")).toBeNull();
   });
 
+  it("offers no Paid on the old box on a reopened bill, and Not paid still answers normal", async () => {
+    const { one, press, answer } = await ask({ label: "Table 9", reopened: true });
+
+    expect(one("[data-copied-paid]")).toBeNull();
+    expect(text(one("[data-copied-back]"))).toBe("Back to the bill");
+    await press("[data-copied-normal]");
+    await expect(answer).resolves.toEqual({ answer: "normal" });
+  });
+
   it("Paid on the old box asks for the invoice number, filled with the bill's, and sends it trimmed", async () => {
     const { one, press, answer } = await ask({ label: "Table 9", invoiceNumber: "T1-000415" });
 

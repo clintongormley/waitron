@@ -10,6 +10,8 @@ export type { SettleSaleInput, SettleSaleTender } from "./settle-sale.js";
 export { recordVoid } from "./record-void.js";
 export { recordCorrection } from "./record-correction.js";
 export type { RecordCorrectionInput } from "./record-correction.js";
+export { canRestateCorrection } from "./correction-restatement.js";
+export type { RestatementRequest } from "./correction-restatement.js";
 export { recordReplacement } from "./record-replacement.js";
 export {
   recordCustomerCorrection,
@@ -27,6 +29,7 @@ export {
   earlierCorrectionsOf,
   latestVersionOf,
   replacementOrSelf,
+  rowsAddedByCorrections,
   standsAtCents,
 } from "./correction-target.js";
 export { standingCredit } from "./standing-credit.js";

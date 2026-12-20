@@ -1,4 +1,5 @@
-import { isUnansweredCopy, reopenedColumn } from "./copied-bill-mark.js";
+import { isUnansweredCopy } from "./copied-bill-mark.js";
+import { reopenedColumn } from "./reopened-party-guard.js";
 import { outsideCardDetails, resolveOtherCardMachine } from "./outside-card.js";
 import { withIssuanceTransaction } from "@waitron/core";
 import { prepareIssueClock, type TrustedReading } from "@waitron/fiscal";
@@ -170,7 +171,7 @@ async function requirePayableBill(tx: Transaction, workingOrderId: string): Prom
     .where(eq(workingOrders.id, workingOrderId));
   if (row === undefined) throw new AppError("working_order.not_found", { workingOrderId });
   const { beforeRestore, cancelled, reopened, ...order } = row;
-  if (isUnansweredCopy({ beforeRestore, reopened, status: order.status }))
+  if (isUnansweredCopy({ beforeRestore, status: order.status }))
     throw new AppError("copied_bill.unanswered", { workingOrderId });
   const owed = order.status === "settled" ? await settledBillOwing(tx, workingOrderId) : undefined;
   if (order.status !== "open" && order.status !== "placed" && owed === undefined)

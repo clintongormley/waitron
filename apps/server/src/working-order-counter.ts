@@ -1,5 +1,5 @@
 import { clockUnusableAt } from "./clock-unusable.js";
-import { isUnansweredCopy, reopenedColumn } from "./copied-bill-mark.js";
+import { isUnansweredCopy } from "./copied-bill-mark.js";
 import "./errors.js";
 import { refuseReopenedBills } from "./reopened-party-guard.js";
 import {
@@ -198,7 +198,6 @@ export function sendCounterRound(
           partyId: workingOrders.partyId,
           serviceMode: workingOrders.serviceMode,
           beforeRestore: workingOrders.beforeRestore,
-          reopened: reopenedColumn,
           collectedAt: workingOrders.collectedAt,
         })
         .from(workingOrders)
@@ -373,8 +372,7 @@ export async function lockPlacedOrder(
   if (locked === undefined || locked.status !== "placed") {
     throw new AppError("working_order.not_placed", { workingOrderId: id });
   }
-  // A placed bill holds no open reopening: reopening a bill sets it open.
-  if (isUnansweredCopy({ ...locked, reopened: false }))
+  if (isUnansweredCopy(locked))
     throw new AppError("copied_bill.unanswered", { workingOrderId: id });
   return { partyId: locked.partyId, invoice: await readOrderInvoice(tx, id) };
 }
@@ -683,8 +681,7 @@ export async function listCounterWaiting(deps: WorkingOrderDeps): Promise<Counte
         movableDishes: movable.get(row.id) ?? [],
         ...optional("formerNumbers", former.get(row.id)),
         ...(deferredIds.has(row.id) ? { closedDeferred: true as const } : {}),
-        // A placed or settled bill holds no open reopening: reopening a bill sets it open.
-        ...(isUnansweredCopy({ ...row, reopened: false }) ? { fromCopy: true as const } : {}),
+        ...(isUnansweredCopy(row) ? { fromCopy: true as const } : {}),
       });
     }
     return waiting;

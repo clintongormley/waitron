@@ -146,6 +146,26 @@ async function partyState(partyId: string) {
   return row!.state;
 }
 
+function lastSaleRowid(): number {
+  const [row] = venue.db.all<{ rowid: number }>(sql`select max(rowid) as rowid from sales`);
+  return row!.rowid;
+}
+
+/** The sales filed after `rowid`, oldest first: whose bill each is, or which receipt it corrects. */
+function salesSince(rowid: number) {
+  return venue.db.all<{ workingOrderId: string | null; correctsSaleId: string | null }>(
+    sql`select working_order_id as workingOrderId, corrects_sale_id as correctsSaleId
+      from sales where rowid > ${rowid} order by rowid`,
+  );
+}
+
+function invoiceOf(billId: string): string {
+  const [row] = venue.db.all<{ id: string }>(
+    sql`select id from sales where working_order_id = ${billId}`,
+  );
+  return row!.id;
+}
+
 const ok = (answer: Answer) => expect(answer.status, JSON.stringify(answer.json)).toBe(200);
 const refusal = ({ status, json }: Answer) => ({ status, code: json.code, params: json.params });
 const notOpen = (partyId: string) => ({
@@ -155,6 +175,12 @@ const notOpen = (partyId: string) => ({
 });
 
 beforeEach(async () => {
+  party = await reopenedInClosedParty({ correctedBy3: true });
+  filed = filedNow(venue);
+});
+
+/** {@link party}'s table, its reopened bill corrected by 3.00 only with `correctedBy3`. */
+async function reopenedInClosedParty({ correctedBy3 }: { correctedBy3: boolean }) {
   const { partyId, tabId } = await seatedWith(venue, "Tarta", "Octopus");
   // Two portions on one line, which the order route does not make, so cancelling one keeps the line.
   await inTx(venue, (tx) =>
@@ -170,15 +196,15 @@ beforeEach(async () => {
   ok(await serve(venue, { partyId }, tabId));
   const moved = await moveDish(partyId, tabId, "Octopus", { toBillId: null });
   ok(moved);
-  party = { partyId, reopened: tabId, other: moved.json.billId as string };
-  await payInCash(venue, party.reopened, "38.00");
-  await payInCash(venue, party.other, "20.00");
-  await credit(venue, party.reopened, "2.73", "-3.00");
-  await finishTable(venue, party);
-  ok(await reopenInPlace(venue, party.reopened));
+  const made = { partyId, reopened: tabId, other: moved.json.billId as string };
+  await payInCash(venue, made.reopened, "38.00");
+  await payInCash(venue, made.other, "20.00");
+  if (correctedBy3) await credit(venue, made.reopened, "2.73", "-3.00");
+  await finishTable(venue, made);
+  ok(await reopenInPlace(venue, made.reopened));
   expect(await partyState(partyId)).toBe("closed");
-  filed = filedNow(venue);
-});
+  return made;
+}
 
 describe("a bill reopened in a party Finish table closed", () => {
   it("cancels one of two served dishes", async () => {
@@ -382,11 +408,35 @@ describe("the new bill a dish moved to off a bill reopened in a closed party", (
     expect(await partyState(party.partyId)).toBe("closed");
   });
 
-  it("prints that bill", async () => {
+  it("prints that bill, closing the reopened bill first", async () => {
+    const own = await reopenedInClosedParty({ correctedBy3: false });
+    const moved = await moveDish(own.partyId, own.reopened, "Tarta", { toBillId: null });
+    ok(moved);
+    const newBill = moved.json.billId as string;
+    const before = lastSaleRowid();
+
+    ok(await printBill(venue, { partyId: own.partyId }, newBill));
+
+    expect(salesSince(before)).toEqual([
+      { workingOrderId: null, correctsSaleId: invoiceOf(own.reopened) },
+      { workingOrderId: newBill, correctsSaleId: null },
+    ]);
+    expect(await statusOf(venue, newBill)).toBe("placed");
+    expect(await statusOf(venue, own.reopened)).toBe("settled");
+    expect(await partyState(own.partyId)).toBe("closed");
+  });
+
+  it("refuses to print that bill while the reopened bill's correction history is unusable", async () => {
     const newBill = await movedOff("Tarta");
     const printedBill = await printBill(venue, { partyId: party.partyId }, newBill);
-    ok(printedBill);
-    expect(await statusOf(venue, newBill)).toBe("placed");
+    expect(refusal(printedBill)).toEqual({
+      status: 409,
+      code: "sale.correction_history_unusable",
+      params: {},
+    });
+    expect(filedNow(venue)).toEqual(filed);
+    expect(await statusOf(venue, newBill)).toBe("open");
+    expect(await statusOf(venue, party.reopened)).toBe("open");
     expect(await partyState(party.partyId)).toBe("closed");
   });
 

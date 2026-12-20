@@ -1,18 +1,28 @@
-import { and, eq, inArray, isNull } from "drizzle-orm";
-import { recordCorrection } from "@waitron/core";
+import { and, eq, inArray, isNull, sql } from "drizzle-orm";
+import { correctionTargetFor, recordCorrection, type RestatementRequest } from "@waitron/core";
 import {
   billReopenings,
+  correctivesOf,
   invoiceDeliveries,
   readLiveSeriesIdTx,
   sales,
+  workingOrderLines,
   workingOrders,
   type Transaction,
 } from "@waitron/db";
 import { prepareIssueClock } from "@waitron/fiscal";
 import { AppError, seriesId as brandSeriesId, type SaleId } from "@waitron/shared";
 import { issueIfFullyPaid } from "./bill-payment-settlement.js";
-import { changeSinceLastClose, type ReopenedBillChange } from "./bill-reopen-change.js";
+import { fullInvoiceCorrectionFields } from "./bill-reopen-full-invoice.js";
+import {
+  changeSinceLastClose,
+  dishLinesStillCharged,
+  type ReopenedBillChange,
+} from "./bill-reopen-change.js";
+import { readOrderInvoice, wholeCreditOf } from "./cancel-credit.js";
+import { refuseUnansweredCopiedBill } from "./copied-bill-mark.js";
 import { readEmailNow } from "./corrective-delivery.js";
+import { groupBy } from "./group-by.js";
 import { requestEmailDelivery } from "./invoice-delivery-actions.js";
 import { linkSaleDishes } from "./order-portions.js";
 import { correctiveReceiptPrints } from "./partial-corrective.js";
@@ -31,7 +41,7 @@ import { recordReceiptUndelivered } from "./receipt-undelivered.js";
 import { readReceiptCopies, receiptDocumentsOf } from "./receipt-version.js";
 import { filedOrCurrentOperationDescription } from "./sale-operation-description.js";
 import { requireEconomicWrite } from "./trading-admission.js";
-import type { DeviceRequestConfig } from "./trading-context.js";
+import type { DeviceRequestConfig, SaleOriginConfig } from "./trading-context.js";
 import { readTransactionReceipt } from "./transaction-receipt.js";
 import type { TillSaleDeps } from "./working-order-context.js";
 import { bumpRevisionKeepingPayment, refusePaymentInFlight } from "./working-order-edit-state.js";
@@ -46,6 +56,10 @@ export type ReopenCloseHow = "unchanged" | "printed" | "emailed" | "day_close" |
  * was reopened, `settled_at` as it was. A bill that was `placed` and now owes nothing settles.
  * `unchanged` refuses `bill.changed_since_last_close` when there is something to file; every other
  * `how` files what there is, or nothing. A `closing` function is asked before anything is filed.
+ * A bill whose copied-bill question is unanswered is refused (`copied_bill.unanswered`).
+ * A bill holding no dish files a whole credit of its invoice. Every other reopened bill a dish on
+ * this one came from, while it still charges that dish, closes first
+ * ({@link closeReopenedSourcesFirst}), but those in `closingAbove`.
  *
  * Filing and closing are one transaction: core cannot tell a correction already filed under an
  * open reopening from a new one until `corrective_sale_id` names it.
@@ -57,17 +71,27 @@ export async function closeReopenedBill(
   billId: string,
   closing: ReopenCloseHow | ((changed: boolean) => Promise<ReopenCloseHow>),
   operator: { personId: string | null },
+  closingAbove: ReadonlySet<string> = new Set(),
 ): Promise<{ reopeningId: string; correctiveSaleId: SaleId | null }> {
   await requireEconomicWrite(tx, cfg, deps.admission);
   await deps.backend.refuseUntilRecordable(tx, deps.clock.now());
   const reopening = await openReopeningOf(tx, billId);
-  const change = await changeSinceLastClose(tx, deps, cfg, billId);
-  const how = typeof closing === "function" ? await closing(change.changed) : closing;
-  if (how === "unchanged" && change.changed)
-    throw new AppError("bill.changed_since_last_close", { workingOrderId: billId });
-  const correctiveSaleId = change.changed
-    ? await fileChange(tx, deps, cfg, change, reopening.id)
+  await refuseUnansweredCopiedBill(tx, [billId]);
+  await closeReopenedSourcesFirst(tx, deps, cfg, billId, operator, closingAbove);
+  // Pricing a bill with no dish for issue is refused (`sale.empty_basket`).
+  const change = (await holdsADish(tx, billId))
+    ? await changeSinceLastClose(tx, deps, cfg, billId)
     : null;
+  const changed = change === null || change.changed;
+  const how = typeof closing === "function" ? await closing(changed) : closing;
+  if (how === "unchanged" && changed)
+    throw new AppError("bill.changed_since_last_close", { workingOrderId: billId });
+  const correctiveSaleId =
+    change === null
+      ? await fileWholeCredit(tx, deps, cfg, billId, reopening.id)
+      : change.changed
+        ? await fileChange(tx, deps, cfg, change, reopening.id)
+        : null;
 
   // While the bill is still open, which is the only status whose revision moves.
   await bumpRevisionKeepingPayment(tx, [billId]);
@@ -95,10 +119,8 @@ export async function closeReopenedBill(
 
 /**
  * Closes the open reopening of `billId` once its money is right again (spec §2.3): `unchanged`,
- * sending nothing, when there is nothing to file; otherwise its correction is emailed to the
- * recipient {@link readCloseDelivery} names when this box can email it now and `personId` is
- * known, else printed where {@link correctiveReceiptPrints} says it prints, else listed as not
- * delivered and logged.
+ * sending nothing, when there is nothing to file; otherwise its correction is delivered as
+ * {@link closeAndDeliverReopenedBill} does.
  */
 export async function closeSettledReopenedBill(
   tx: Transaction,
@@ -106,6 +128,26 @@ export async function closeSettledReopenedBill(
   cfg: DeviceRequestConfig,
   billId: string,
   personId: string | null,
+): Promise<void> {
+  await closeAndDeliverReopenedBill(tx, deps, cfg, billId, personId, (changed, emailing) =>
+    !changed ? "unchanged" : emailing ? "emailed" : "printed",
+  );
+}
+
+/**
+ * Closes the open reopening of `billId` as `howFor` names it, then delivers the correction the
+ * close filed, if any: emailed to the recipient {@link readCloseDelivery} names when this box can
+ * email it now and `personId` is known, else printed where {@link correctiveReceiptPrints} says it
+ * prints, else listed as not delivered and logged.
+ */
+export async function closeAndDeliverReopenedBill(
+  tx: Transaction,
+  deps: TillSaleDeps,
+  cfg: DeviceRequestConfig,
+  billId: string,
+  personId: string | null,
+  howFor: (changed: boolean, emailing: boolean) => ReopenCloseHow,
+  closingAbove: ReadonlySet<string> = new Set(),
 ): Promise<void> {
   let emailTo = null as string | null;
   const { reopeningId, correctiveSaleId } = await closeReopenedBill(
@@ -115,11 +157,11 @@ export async function closeSettledReopenedBill(
     billId,
     // Read before the correction is filed, which is then the newest document itself.
     async (changed) => {
-      if (!changed) return "unchanged";
-      if (personId !== null) emailTo = await readEmailTo(tx, deps, billId);
-      return emailTo === null ? "printed" : "emailed";
+      if (changed && personId !== null) emailTo = await readEmailTo(tx, deps, billId);
+      return howFor(changed, emailTo !== null);
     },
     { personId },
+    closingAbove,
   );
   if (correctiveSaleId === null) return;
   if (emailTo !== null)
@@ -393,23 +435,150 @@ async function fileChange(
   change: ReopenedBillChange,
   reopeningId: string,
 ): Promise<SaleId> {
+  const saleId = await fileCorrection(
+    tx,
+    deps,
+    cfg,
+    {
+      correctsSaleId: change.correctsSaleId,
+      total: change.total,
+      lines: change.lines,
+      partialVatBreakdown: change.split,
+      authz: { reopeningId },
+    },
+    { saleId: change.correctsSaleId },
+    change.onlyMovedOff,
+  );
+  await linkSaleDishes(tx, saleId, change.identities);
+  return saleId;
+}
+
+async function holdsADish(tx: Transaction, billId: string): Promise<boolean> {
+  const [dish] = await tx
+    .select({ id: workingOrderLines.id })
+    .from(workingOrderLines)
+    .where(eq(workingOrderLines.workingOrderId, billId))
+    .limit(1);
+  return dish !== undefined;
+}
+
+async function fileWholeCredit(
+  tx: Transaction,
+  deps: Pick<TillSaleDeps, "backend" | "clock">,
+  cfg: DeviceRequestConfig,
+  billId: string,
+  reopeningId: string,
+): Promise<SaleId> {
+  const invoice = (await readOrderInvoice(tx, billId))!;
+  const target = await correctionTargetFor(tx, invoice.id);
+  return fileCorrection(
+    tx,
+    deps,
+    cfg,
+    {
+      correctsSaleId: target,
+      ...(await wholeCreditOf(tx, target, invoice)),
+      wholeInvoice: true,
+      authz: { reopeningId },
+    },
+    { saleId: invoice.id, target },
+    false,
+  );
+}
+
+/** Files `request` under its reopening, in the corrective series of the kind of invoice it
+ * corrects, its operation described as `described` names it. */
+async function fileCorrection(
+  tx: Transaction,
+  deps: Pick<TillSaleDeps, "backend" | "clock">,
+  cfg: DeviceRequestConfig,
+  request: RestatementRequest & { authz: { reopeningId: string } },
+  described: { saleId: SaleId; target?: SaleId },
+  onlyMovedOff: boolean,
+): Promise<SaleId> {
+  const fullInvoice = await fullInvoiceCorrectionFields(tx, request, onlyMovedOff);
   const { saleId } = await recordCorrection(tx, deps.backend, {
     operationDescription: await filedOrCurrentOperationDescription(
       tx,
       deps.backend,
       cfg,
-      change.correctsSaleId,
+      described.saleId,
+      described.target,
     ),
     origin: cfg.origin,
     nodeId: cfg.nodeId,
-    seriesId: brandSeriesId(await readLiveSeriesIdTx(tx, cfg.nodeId, "corrective")),
+    seriesId: brandSeriesId(
+      await readLiveSeriesIdTx(
+        tx,
+        cfg.nodeId,
+        fullInvoice === null ? "corrective" : "full_corrective",
+      ),
+    ),
     clock: await prepareIssueClock(tx, cfg, deps.clock),
-    correctsSaleId: change.correctsSaleId,
-    total: change.total,
-    lines: change.lines,
-    partialVatBreakdown: change.split,
-    authz: { reopeningId },
+    ...request,
+    ...fullInvoice,
   });
-  await linkSaleDishes(tx, saleId, change.identities);
   return saleId;
+}
+
+/**
+ * Closes, as `split`, every still-reopened bill that, as last closed, still charges a dish line now
+ * on `billId` (`dishLinesStillCharged`), so that dish is never charged on two live receipts once `billId` issues, delivering
+ * each correction as {@link closeAndDeliverReopenedBill} does. Bills in
+ * `closing` are being closed further up the same call and are left to it. Refuses `bill.reopened`
+ * for such a bill when `cfg` is not a device's: its close is filed under the device that asks.
+ */
+export async function closeReopenedSourcesFirst(
+  tx: Transaction,
+  deps: TillSaleDeps,
+  cfg: SaleOriginConfig,
+  billId: string,
+  operator: { personId: string | null },
+  closing: ReadonlySet<string> = new Set(),
+): Promise<void> {
+  const excluded = new Set([...closing, billId]);
+  // Read again after each close: closing one may close another this bill also took dishes from.
+  for (let source = await nextSource(tx, billId, excluded); source !== undefined;) {
+    if (cfg.origin.source !== "device")
+      throw new AppError("bill.reopened", { workingOrderId: source });
+    await closeAndDeliverReopenedBill(
+      tx,
+      deps,
+      { ...cfg, origin: cfg.origin },
+      source,
+      operator.personId,
+      () => "split",
+      excluded,
+    );
+    source = await nextSource(tx, billId, excluded);
+  }
+}
+
+async function nextSource(
+  tx: Transaction,
+  billId: string,
+  excluded: ReadonlySet<string>,
+): Promise<string | undefined> {
+  // Every reopened bill whose receipt or a corrective of it ever linked a dish now on `billId`;
+  // one counts only while it still charges such a dish, as its own close would read it.
+  const { rows } = await tx.execute<{ id: string; dish: string }>(sql`
+    select r.working_order_id as id, dish.id as dish
+    from bill_reopenings r
+    join sales own on own.working_order_id = r.working_order_id
+    join working_order_lines dish on dish.working_order_id = ${billId}
+    where r.closed_at is null
+      and r.working_order_id not in (select value from json_each(${JSON.stringify([...excluded])}))
+      and exists (
+        select 1 from sale_line_dishes link
+        join sale_lines sl on sl.id = link.sale_line_id
+        join sales filed on filed.id = sl.sale_id
+        where link.dish_line_id = dish.id
+          and (filed.id = own.id or ${correctivesOf(sql`filed`, sql`own.id`)})
+      )
+    order by r.rowid`);
+  for (const [id, linked] of groupBy(rows, (row) => row.id)) {
+    const charged = await dishLinesStillCharged(tx, id);
+    if (linked.some(({ dish }) => charged.has(dish))) return id;
+  }
+  return undefined;
 }

@@ -6,7 +6,7 @@ import { observedBillActionBody } from "./testing/bill-action-fixture.js";
 import { randomUUID } from "node:crypto";
 import { Hono } from "hono";
 import { eq, sql } from "drizzle-orm";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { devices, withTransaction, workingOrders } from "@waitron/db";
@@ -30,7 +30,7 @@ import { createServiceZone } from "@waitron/venue-service";
 import { payInCash, reopenInPlace, serve, written } from "./testing/split-after-print-fixture.js";
 import { storedOrderTotal } from "./stored-order-lines.js";
 import { mountTillApi } from "./till-api.js";
-import { decimal } from "@waitron/shared";
+import { AppError, decimal } from "@waitron/shared";
 
 // The routes of Move guests, Join tables and Split a table. The
 // actions themselves are tested in `party-table-actions.test.ts`.
@@ -2271,8 +2271,12 @@ describe("a party holding a bill reopened in place", () => {
     expect(lineIdsOf(anna.tabId)).toHaveLength(2);
   });
 
-  it("Finish table with the reopened bill emptied onto a paid bill is refused", async () => {
+  it("Finish table works once the reopened bill, emptied onto a paid bill, has closed", async () => {
     const anna = await reopened("Small beer");
+    const [receipt] = venue.db.all<{ id: string }>(
+      sql`select id from sales where working_order_id = ${anna.tabId}`,
+    );
+    const salesBefore = venue.db.all<{ n: number }>(sql`select max(rowid) as n from sales`)[0]!.n;
     const path = `/api/bills/${anna.tabId}/move-dishes`;
     const moved = await post(
       path,
@@ -2289,6 +2293,57 @@ describe("a party holding a bill reopened in place", () => {
     const total = await withTransaction(venue.db, (tx) => storedOrderTotal(tx, billId));
     await payInCash(venue, billId, total);
     expect(await statusOf(venue, billId)).toBe("settled");
+    expect(
+      venue.db.all(
+        sql`select working_order_id as bill, corrects_sale_id as corrects from sales
+          where rowid > ${salesBefore} order by rowid`,
+      ),
+    ).toEqual([
+      { bill: null, corrects: receipt!.id },
+      { bill: billId, corrects: null },
+    ]);
+    expect(
+      venue.db.all(
+        sql`select closed_how as how from bill_reopenings where working_order_id = ${anna.tabId}`,
+      ),
+    ).toEqual([{ how: "printed" }]);
+
+    const finished = await post(`/api/parties/${anna.partyId}/finish`, {
+      expectedPartyRevision: revisionOf(anna.partyId),
+    });
+
+    expect(finished.status, JSON.stringify(finished.json)).toBe(200);
+    expect(finished.json).toMatchObject({ state: "closed" });
+  });
+
+  it("Finish table is refused while a reopened bill emptied onto another table could not close", async () => {
+    const anna = await reopened("Small beer");
+    const to = await freeTable();
+    const path = `/api/bills/${anna.tabId}/move-dishes`;
+    const refuse = vi
+      .spyOn(venue.backend, "refuseUntilRecordable")
+      .mockRejectedValue(new AppError("clock.unconfirmed", {}));
+    try {
+      const moved = await post(
+        path,
+        await observedBillActionBody(venue.db, path, {
+          lineIds: lineIdsOf(anna.tabId),
+          toTableId: to,
+          otherPartyId: null,
+          expectedPartyRevision: revisionOf(anna.partyId),
+        }),
+      );
+      expect(moved.status, JSON.stringify(moved.json)).toBe(200);
+    } finally {
+      refuse.mockRestore();
+    }
+    expect(lineIdsOf(anna.tabId)).toEqual([]);
+    expect(
+      venue.db.all(
+        sql`select closed_at as closedAt from bill_reopenings where working_order_id = ${anna.tabId}`,
+      ),
+    ).toEqual([{ closedAt: null }]);
+
     await expectReopenedRefusal(anna.tabId, [anna.partyId], () =>
       post(`/api/parties/${anna.partyId}/finish`, {
         expectedPartyRevision: revisionOf(anna.partyId),

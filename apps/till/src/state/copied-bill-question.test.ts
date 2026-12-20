@@ -50,6 +50,24 @@ it("asks of the bill a refusal names when this till holds no edit state for it, 
   expect(host.say).not.toHaveBeenCalled();
 });
 
+it.each([
+  ["held", { sent: { revision: 9, expectedEdit: null } }],
+  ["read from the box", {}],
+])("tells the sheet a bill %s is reopened", async (_, how) => {
+  const retrieveWorkingOrder = vi
+    .fn()
+    .mockResolvedValue({ id: "wo-4", revision: 9, expectedEdit: null, fromCopy: true });
+  const { asking, sheet } = await question(
+    { retrieveWorkingOrder },
+    { fromCopy: true, label: "Bill 1", reopened: true, ...how },
+  );
+
+  void asking.goOn("wo-4", "table", () => true);
+
+  await vi.waitFor(() => expect(sheet()).not.toBeNull());
+  expect(sheet()!.bill).toEqual({ label: "Bill 1", reopened: true });
+});
+
 it("says the question no longer needs answering when the read after a refusal finds nothing to ask", async () => {
   const retrieveWorkingOrder = vi.fn().mockResolvedValue({ id: "wo-4", revision: 9 });
   const { asking, host, sheet } = await question({ retrieveWorkingOrder }, { fromCopy: false });
