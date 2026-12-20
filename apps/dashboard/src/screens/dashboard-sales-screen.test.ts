@@ -1395,6 +1395,10 @@ describe("dashboard-sales-screen accountant workbook", () => {
     await flush(el);
     expect(error(el)).toBe(codeMessage("authorization.not_permitted"));
 
+    expect(
+      button(el)!.previousElementSibling?.querySelector(".form-message")?.textContent?.trim(),
+    ).toBe(error(el));
+
     answer(overview("2030-06-15"));
     await flush(el);
 

@@ -437,9 +437,6 @@ export const imageLibraryStyles = css`
     display: grid;
     gap: var(--wt-space-3);
   }
-  .error {
-    color: var(--wt-color-danger);
-  }
   .photo-editor[size="compact"] {
     --wt-modal-compact-width: 760px;
   }

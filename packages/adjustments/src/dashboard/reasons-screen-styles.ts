@@ -13,7 +13,6 @@ export const reasonsScreenBaseStyles = css`
     margin-top: 0;
     color: var(--wt-color-text-muted);
   }
-  .alert,
   .required,
   .field-error {
     color: var(--wt-color-danger);

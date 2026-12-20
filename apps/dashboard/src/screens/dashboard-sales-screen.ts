@@ -139,10 +139,6 @@ export class SalesScreen extends LitElement {
         color: var(--wt-color-text-muted);
         margin-top: var(--wt-space-3);
       }
-      .error {
-        color: var(--wt-color-danger);
-        margin-top: var(--wt-space-3);
-      }
       .category-controls {
         display: flex;
         flex-wrap: wrap;
@@ -589,6 +585,13 @@ export class SalesScreen extends LitElement {
     return html`
       <div class="export">
         ${daily ? nothing : html`<p class="muted">${t("sales.accountant_dates")}</p>`}
+        ${
+          this.accountantErrorKey
+            ? html`<div data-test="accountant-error">
+                ${formMessage(codeMessage(this.accountantErrorKey))}
+              </div>`
+            : nothing
+        }
         <wt-button
           variant=${this.#exportBlocked() ? "secondary" : "primary"}
           data-test=${daily ? "export-daily-report" : "export-accountant"}
@@ -598,13 +601,6 @@ export class SalesScreen extends LitElement {
           @click=${() => void this.#exportReport()}
           >${t(daily ? "sales.export_daily_report" : "sales.export_accountant")}</wt-button
         >
-        ${
-          this.accountantErrorKey
-            ? html`<p class="error" role="alert" data-test="accountant-error">
-                ${codeMessage(this.accountantErrorKey)}
-              </p>`
-            : nothing
-        }
       </div>
     `;
   }

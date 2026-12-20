@@ -22,6 +22,7 @@ import { LitElement, css, html, nothing, type PropertyValues, type TemplateResul
 import { customElement, property, state } from "lit/decorators.js";
 import {
   ChangeObserver,
+  MediaQueryController,
   saveFile,
   baseStyles,
   currentContentLanguages,
@@ -33,6 +34,7 @@ import "@waitron/ui/src/components/wt-form-actions.js";
 import "./invoice-email-dialog.js";
 import type { InvoiceEmailDialog } from "./invoice-email-dialog.js";
 import { DashboardQueries } from "../api/query-controller.js";
+import { DRAWER_BREAKPOINT } from "../sidebar-fold.js";
 import type { DashboardApi } from "../api/client.js";
 import type {
   OrderDeliveries,
@@ -242,6 +244,8 @@ function without(ids: ReadonlySet<string>, id: string): ReadonlySet<string> {
 
 @customElement("dashboard-order-detail-dialog")
 export class OrderDetailDialog extends LitElement {
+  readonly #phone = new MediaQueryController(this, DRAWER_BREAKPOINT);
+
   constructor() {
     super();
     new ChangeObserver(this, subscribeLocalDay);
@@ -604,11 +608,10 @@ export class OrderDetailDialog extends LitElement {
                     : nothing
                 }
                 ${detail.deliveries ? this.#renderDeliveries(detail.deliveries, detail.invoicePdfDownloads) : nothing}
-                ${this.refusal === null ? nothing : html`<p role="alert" data-test="delivery-refused">${this.refusal}</p>`}
               `
             : nothing
         }
-        <wt-form-actions slot="footer">
+        <wt-form-actions slot="footer" .stacked=${this.#phone.matches} .error=${this.refusal ?? ""}>
           <wt-button
             slot="cancel"
             variant="secondary"

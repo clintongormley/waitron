@@ -12,8 +12,11 @@ import {
 import { subscribeLocalDay, formatMoney, formatRecentDate } from "@waitron/shared";
 import {
   ChangeObserver,
+  MediaQueryController,
   saveFile,
   baseStyles,
+  formMessage,
+  formMessageStyles,
   FormFeedback,
   focusFirstInvalid,
   draftScopeFor,
@@ -28,9 +31,11 @@ import {
 } from "@waitron/ui";
 import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-data-table.js";
+import { phoneRowJoined } from "@waitron/ui/src/components/wt-data-table-phone-row.js";
 import "@waitron/ui/src/components/wt-dialog.js";
 import "@waitron/ui/src/components/wt-form-actions.js";
 import { invoiceIdentifierFields } from "@waitron/ui/src/invoice-identifier-fields.js";
+import { DRAWER_BREAKPOINT } from "../sidebar-fold.js";
 import type { DashboardApi } from "../api/client.js";
 import type { InvoiceCustomerSearchDto } from "../api/orders-api.js";
 import { codeMessage, codeOf } from "../i18n/codes.js";
@@ -51,6 +56,8 @@ type Refusal = { code: string; action: "find" | "download" };
 
 @customElement("dashboard-invoice-customer-dialog")
 export class InvoiceCustomerDialog extends LitElement {
+  readonly #phone = new MediaQueryController(this, DRAWER_BREAKPOINT);
+
   constructor() {
     super();
     new ChangeObserver(this, subscribeLocalDay);
@@ -58,6 +65,7 @@ export class InvoiceCustomerDialog extends LitElement {
   }
   static override styles = [
     baseStyles,
+    formMessageStyles,
     css`
       :host {
         display: contents;
@@ -73,9 +81,10 @@ export class InvoiceCustomerDialog extends LitElement {
         overflow-wrap: anywhere;
       }
       .refusal {
-        display: flex;
-        flex-wrap: wrap;
-        align-items: center;
+        margin-block-start: var(--wt-space-1);
+        display: grid;
+        justify-items: start;
+        --wt-form-message-margin: 0;
         gap: var(--wt-space-3);
       }
     `,
@@ -300,21 +309,6 @@ export class InvoiceCustomerDialog extends LitElement {
       : nothing;
   }
 
-  /** Find's refusal names no field the form shows, so its sentence is the bottom message and only
-   * the sign-in it offers stays here. Download acts on the results, so its refusal sits under them. */
-  #renderRefusal() {
-    const refusal = this.refusal;
-    if (refusal === null) return nothing;
-    if (refusal.action === "find")
-      return refusal.code === "authorization.not_permitted"
-        ? html`<div class="refusal">${this.#renderSignIn(refusal)}</div>`
-        : nothing;
-    return html`<div class="refusal" role="alert" data-test="refusal">
-      <p data-test="refusal-text">${this.#refusalText(refusal)}</p>
-      ${this.#renderSignIn(refusal)}
-    </div>`;
-  }
-
   #columns(): DataTableColumn<FoundInvoice>[] {
     return [
       { key: "invoice", label: t("invoice_customer.col.invoice"), cell: (row) => row.invoice },
@@ -349,6 +343,18 @@ export class InvoiceCustomerDialog extends LitElement {
         noMatchesMessage=${tableNoMatches()}
         .rows=${found.invoices}
         .columns=${this.#columns()}
+        .phoneRow=${
+          this.#phone.matches
+            ? (row: FoundInvoice) => ({
+                title: row.invoice,
+                end: formatMoney(row.total, currentLocale()),
+                detail: phoneRowJoined(
+                  [formatRecentDate(row.issuedAt, currentLocale()), row.name],
+                  " · ",
+                ),
+              })
+            : undefined
+        }
         .rowKey=${(row: FoundInvoice) => row.invoice}
         .rowHref=${this.canInspectInvoices ? previewAddress : undefined}
         .rowClick=${
@@ -367,6 +373,13 @@ export class InvoiceCustomerDialog extends LitElement {
           >${t("person.download_data")}</wt-button
         >
       </div>
+      ${
+        this.refusal?.action === "download"
+          ? html`<div class="refusal" data-test="refusal">
+              ${formMessage(this.#refusalText(this.refusal))} ${this.#renderSignIn(this.refusal)}
+            </div>`
+          : nothing
+      }
       ${
         this.downloading
           ? html`<p role="status" data-test="preparing">${t("invoice_customer.preparing")}</p>`
@@ -433,7 +446,8 @@ export class InvoiceCustomerDialog extends LitElement {
                 error: fieldError,
                 change: (field, event) => this.#edit(field, event),
               })}
-              ${this.#renderFound()} ${this.#renderRefusal()}
+              ${this.#renderFound()}
+              ${this.refusal?.action === "find" ? this.#renderSignIn(this.refusal) : nothing}
             </div>`
           : nothing
       }

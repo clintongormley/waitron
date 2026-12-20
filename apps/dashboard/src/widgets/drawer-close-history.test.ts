@@ -194,14 +194,27 @@ it.each(["light", "dark"] as const)(
     printDrawerClose.mockRejectedValueOnce({ code: "printer.not_found" });
     finished!.querySelector<HTMLElement>("wt-button")!.click();
     await vi.waitFor(() =>
-      expect(body(el)!.querySelector('[role="alert"]')?.textContent?.trim()).toBeTruthy(),
+      expect(
+        body(el)!
+          .querySelector<HTMLElementTagNameMap["wt-banner"]>(
+            'wt-combobox ~ p.muted + .list-refusal > wt-banner[role="alert"]',
+          )
+          ?.message.trim(),
+      ).toBe("That printer no longer exists."),
     );
     expect(printDrawerClose).toHaveBeenCalledWith("close", "p2");
     finished!.querySelector<HTMLElement>("wt-button")!.click();
     await vi.waitFor(() =>
       expect(body(el)!.querySelector('[role="status"]')?.textContent).toContain("Kitchen printer"),
     );
+    expect(body(el)!.querySelector(".list-refusal")).toBeNull();
     await expectNoA11yViolations(host);
+
+    printDrawerClose.mockRejectedValueOnce({ code: "printer.not_found" });
+    finished!.querySelector<HTMLElement>("wt-button")!.click();
+    await vi.waitFor(() => expect(body(el)!.querySelector(".list-refusal")).not.toBeNull());
+    await chooseOption(body(el)!.querySelector('wt-combobox[name="drawerId"]')!, "bar");
+    expect(body(el)!.querySelector(".list-refusal")).toBeNull();
   },
 );
 

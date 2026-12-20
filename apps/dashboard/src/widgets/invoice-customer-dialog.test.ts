@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, onTestFinished, vi } from "vitest";
-import { formatMoney } from "@waitron/shared";
+import { page } from "vitest/browser";
+import { formatMoney, formatRecentDate } from "@waitron/shared";
 import type { WtButton, WtDataTable, WtFormActions, WtInput } from "@waitron/ui";
 import { formMessageOf } from "@waitron/ui/src/test-helpers.js";
 import { cleanupWidgets, mountWidget } from "./test-helpers.js";
@@ -110,9 +111,9 @@ async function pressDownload(el: InvoiceCustomerDialog): Promise<void> {
 const preparing = (el: InvoiceCustomerDialog) =>
   el.shadowRoot!.querySelector<HTMLElement>("[role=status][data-test=preparing]");
 const refusal = (el: InvoiceCustomerDialog) =>
-  el.shadowRoot!.querySelector<HTMLElement>("[role=alert][data-test=refusal]");
+  el.shadowRoot!.querySelector<HTMLElement>("[data-test=refusal]");
 const refusalText = (el: InvoiceCustomerDialog) =>
-  refusal(el)?.querySelector("[data-test=refusal-text]")?.textContent?.trim();
+  refusal(el)?.querySelector(".form-message[role=alert]")?.textContent?.trim();
 
 async function searched(el: InvoiceCustomerDialog): Promise<void> {
   await type(el, "es 12345678z");
@@ -300,6 +301,31 @@ describe.each([
     expect(el.shadowRoot!.querySelector("wt-data-table")).toBeNull();
   });
 
+  it("fits each invoice, total, date and customer in the phone row with its link", async () => {
+    await page.viewport(390, 844);
+    onTestFinished(async () => {
+      await page.viewport(1280, 768);
+    });
+    const { el } = await mount(async () => THREE);
+    el.canInspectInvoices = true;
+    await searched(el);
+    const table = el.shadowRoot!.querySelector("wt-data-table")!;
+    await expect
+      .poll(() => table.shadowRoot!.querySelectorAll('[part="phone-row"]').length)
+      .toBe(3);
+    const row = table.shadowRoot!.querySelector("tr[data-row-key]")!;
+    expect(row.textContent).toContain(THREE.invoices[0]!.invoice);
+    expect(row.textContent).toContain(formatMoney(THREE.invoices[0]!.total, currentLocale()));
+    expect(row.textContent).toContain(THREE.invoices[0]!.name);
+    expect(row.textContent).toContain(
+      formatRecentDate(THREE.invoices[0]!.issuedAt, currentLocale()),
+    );
+    expect(row.querySelector("a.row-activate")).not.toBeNull();
+    expect(row.getBoundingClientRect().right).toBeLessThanOrEqual(
+      table.getBoundingClientRect().right,
+    );
+  });
+
   it("counts and lists three invoices in the answer's order and offers their data", async () => {
     vi.setSystemTime(new Date("2026-10-02T12:00:00Z"));
     onTestFinished(() => {
@@ -467,8 +493,12 @@ describe.each([
     await searched(el);
     await pressDownload(el);
     await expect.poll(() => refusalText(el)).toBe(words["invoice_customer.not_permitted"]);
+    expect(downloadButton(el)!.parentElement!.nextElementSibling).toBe(refusal(el));
+    expect(refusalText(el)!.split(". ").at(-1)).toBe(
+      words["staff.data_copy_not_permitted"].split(". ").at(-1),
+    );
     const sentence = refusal(el)!
-      .querySelector("[data-test=refusal-text]")!
+      .querySelector(".form-message[role=alert]")!
       .getBoundingClientRect();
     const button = refusal(el)!.querySelector("[data-test=admin-sign-in]")!.getBoundingClientRect();
     const across = Math.max(button.left - sentence.right, sentence.left - button.right);

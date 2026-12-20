@@ -250,7 +250,11 @@ function readAlert(el: AdjustmentReasonsScreen) {
 }
 
 function alert(el: AdjustmentReasonsScreen): string {
-  return el.shadowRoot!.querySelector('[data-test="page-alert"]')?.textContent?.trim() ?? "";
+  return (
+    el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-banner"]>(
+      '.reason-lists wt-banner[variant="floating-dismissible"]',
+    )?.message ?? ""
+  );
 }
 
 /** The open form's one message, shown in the dialog's footer above the buttons. */
@@ -1071,6 +1075,14 @@ describe("setting the order", () => {
     await arrowDown(el, "c");
     await settle(el);
     expect(alert(el)).toBe("The new order could not be saved.");
+    const banner = el.shadowRoot!.querySelector(".reason-lists wt-banner")!;
+    const heading = el.shadowRoot!.querySelector('[data-kind="comp"] thead')!;
+    const gap = banner.getBoundingClientRect().top - heading.getBoundingClientRect().bottom;
+    expect(gap).toBeGreaterThanOrEqual(0);
+    expect(gap).toBeLessThan(1);
+    banner.dispatchEvent(new CustomEvent("wt-close"));
+    await settle(el);
+    expect(alert(el)).toBe("");
     expect(api.listReasons).toHaveBeenCalledTimes(2);
     expect(rowKeys(el)).toEqual(["e", "c", "d", "o"]);
   });
@@ -1088,6 +1100,8 @@ describe("setting the order", () => {
     expect(alert(el)).toBe("The new order could not be saved.");
     expect(rowKeys(el)).toEqual(["e", "c", "d", "o"]);
     expect(save).toHaveBeenCalledTimes(1);
+    await type(el, "search", "compl");
+    expect(alert(el)).toBe("");
   });
 
   it("keeps saying the move was refused when the list cannot be read again either", async () => {
@@ -2263,7 +2277,9 @@ describe("deleting a reason", () => {
     dialog(el)!.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-button"]>(selector)!;
   const confirm = (el: AdjustmentReasonsScreen) => inDialog(el, '[data-test="delete-confirm"]');
   const alert = (el: AdjustmentReasonsScreen) =>
-    el.shadowRoot!.querySelector('[data-test="page-alert"]')?.textContent?.trim();
+    el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-banner"]>(
+      '.reason-lists wt-banner[variant="floating-dismissible"]',
+    )?.message;
   const refusal = (withNote: number | boolean): DeleteImpactRefusal => ({
     code: "adjustment_reason.void_required",
     params: { withNote: withNote ? 1 : 0 },
