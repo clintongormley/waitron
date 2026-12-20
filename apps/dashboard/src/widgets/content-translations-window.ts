@@ -1,3 +1,6 @@
+import { photoHref, reasonHref } from "@waitron/dashboard-modules";
+import { courseAddress } from "../screens/courses-address.js";
+import { unitAddress } from "../screens/units-address.js";
 import { installedContentLanguagePresentation } from "@waitron/country-packs";
 import { LocaleChangeController } from "../state/locale-controller.js";
 import { LitElement, css, html, nothing, type PropertyValues } from "lit";
@@ -76,9 +79,13 @@ export function translationEditorHref(
     case "included_menu":
       return `/menus/menu/${parent}/view/structure`;
     case "unit":
-      return "/units";
+      return unitAddress("unit", row.id);
     case "course":
-      return "/courses";
+      return courseAddress("names", row.id);
+    case "image":
+      return photoHref(row.id, true);
+    case "adjustment_reason":
+      return reasonHref(row.id);
     default:
       return row.href ?? "";
   }

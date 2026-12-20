@@ -59,8 +59,7 @@ Access roles, Prep stations, Print agents, Menus, Set menus and the dishes in a 
 dragging their row links to another browser tab. In Products you can also drag product and variant
 links to another tab. In Tree with Select on, dragging a product moves it within the tree instead.
 Other tables and item mentions are still open. In Image library, each photo has a link to
-its preview and another to its editor. On Translations, **Open** on an image row still opens
-the whole library. It can now link to the photo itself (C122).
+its preview and another to its editor.
 A saved invoice address opens its preview over the dated Invoices
 list. If the invoice cannot be found, the list stays open with a dismissible notice. Invoice
 numbers in Order details and invoice rows in customer search open the preview for their issue

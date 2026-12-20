@@ -51,6 +51,8 @@ regionals de productes, variants, opcions, extres, cartes, menús, seccions, car
 unitats, passos del menú, fotos i motius de cancel·lació i de descompte. Les variants regionals
 queden fora dels recomptes i de **Traduïx-ho tot**.
 
+Per conservar l’esborrany, obri l’enllaç de l’element en una pestanya nova.
+
 Si **Traduccions** perd la connexió amb el servidor, tria **Torna-ho a provar** per tornar a
 carregar els ajustos d’idioma, els recomptes i els suggeriments afectats.
 
