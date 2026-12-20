@@ -10,13 +10,13 @@ export function definitelyRefused(error: unknown): boolean {
 
 /** `work`'s answer, or undefined once `ms` pass without one. */
 export async function withinLimit<T>(
-  work: Promise<T> | ((signal: AbortSignal) => Promise<T>),
+  work: (signal: AbortSignal) => Promise<T>,
   ms: number,
+  stop?: AbortSignal,
 ): Promise<T | undefined> {
-  const limit = limited(ms);
+  const limit = limited(ms, stop);
   try {
-    const answer = typeof work === "function" ? work(limit.signal) : work;
-    return await Promise.race([answer, pause(limit.signal).then(() => undefined)]);
+    return await Promise.race([work(limit.signal), pause(limit.signal).then(() => undefined)]);
   } finally {
     limit.done();
   }

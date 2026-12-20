@@ -654,38 +654,46 @@ describe("till-schedule-screen", () => {
     expect(shiftPicker().options.map((o) => o.value)).toEqual(["", "s1"]);
   });
 
-  it("retries an unanswered GET for shifts and keeps swaps and absences", async () => {
-    let first = true;
-    const api = new TillApi("", async (url, init) => {
-      if (String(url).includes("/shifts?")) {
-        if (!first) return Response.json(shifts);
-        first = false;
-        return stalledRead(init?.signal);
-      }
-      return Response.json(String(url).endsWith("/swaps") ? swaps : absences);
-    });
-    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
-    try {
-      const { el } = await mountWidget<TillScheduleScreen>("till-schedule-screen", {
-        api,
-        staff,
-        operatorPersonId: "me",
+  it.each(["en-GB", "es-ES"])(
+    "%s retries an unanswered GET for shifts and keeps swaps and absences",
+    async (language) => {
+      const previous = currentLocale();
+      let first = true;
+      const api = new TillApi("", async (url, init) => {
+        if (String(url).includes("/shifts?")) {
+          if (!first) return Response.json(shifts);
+          first = false;
+          return stalledRead(init?.signal);
+        }
+        return Response.json(String(url).endsWith("/swaps") ? swaps : absences);
       });
-      expect(root(el).textContent).toContain(t("schedule.loading"));
-      await vi.advanceTimersByTimeAsync(25_000);
-      vi.useRealTimers();
-      expect(root(el).querySelector("[data-first-read-failed]")?.textContent).toContain(
-        "Can't reach the box.",
-      );
-      expect(root(el).querySelector(".swap")).not.toBeNull();
-      expect(root(el).querySelector(".absence")).not.toBeNull();
-      root(el).querySelector<HTMLElement>("[data-first-read-retry]")!.click();
-      await expect.poll(() => root(el).querySelector(".shift")).not.toBeNull();
-      expect(root(el).querySelector("[data-first-read-failed]")).toBeNull();
-    } finally {
-      vi.useRealTimers();
-    }
-  });
+      vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+      try {
+        setLocale(language);
+        const { el } = await mountWidget<TillScheduleScreen>("till-schedule-screen", {
+          api,
+          staff,
+          operatorPersonId: "me",
+        });
+        expect(root(el).textContent).toContain(t("schedule.loading"));
+        await vi.advanceTimersByTimeAsync(25_000);
+        vi.useRealTimers();
+        expect(root(el).querySelector("[data-first-read-failed]")?.textContent).toContain(
+          language === "en-GB" ? "Can't reach the box." : "No se puede conectar con el servidor.",
+        );
+        expect(root(el).querySelector(".swap")).not.toBeNull();
+        expect(root(el).querySelector(".absence")).not.toBeNull();
+        const retry = root(el).querySelector<HTMLElement>("[data-first-read-retry]")!;
+        expect(retry.textContent).toContain(language === "en-GB" ? "Try again" : "Reintentar");
+        retry.click();
+        await expect.poll(() => root(el).querySelector(".shift")).not.toBeNull();
+        expect(root(el).querySelector("[data-first-read-failed]")).toBeNull();
+      } finally {
+        setLocale(previous);
+        vi.useRealTimers();
+      }
+    },
+  );
 
   it("names the failed read once and shows the lists that loaded", async () => {
     const api = stubApi({

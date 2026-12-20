@@ -1,4 +1,4 @@
-import { READ_LIMIT_MS } from "./api/till-request.js";
+import { READ_LIMIT_MS as FLOOR_POLL_LIMIT_MS } from "./api/till-request.js";
 import { TillScreenBodies } from "./till-screen-bodies.js";
 import { TillPayViews } from "./till-pay-views.js";
 import { TillCounterBillPay } from "./screens/till-counter-bill-pay.js";
@@ -1027,7 +1027,7 @@ export class TillApp extends LitElement {
   readonly #tableDraftFlow = this.#createTableDraft(this);
 
   #createTableDraft(app: TillApp): TillTableDraft {
-    return new TillTableDraft(READ_LIMIT_MS, {
+    return new TillTableDraft(FLOOR_POLL_LIMIT_MS, {
       api: () => app.api,
       operatorSession: () => app.#operatorSession,
       sessionPersonId: () => app.#sessionPersonId,
@@ -1270,7 +1270,7 @@ export class TillApp extends LitElement {
   readonly #billNavigation = new TableBillNavigation(this.#openingHost, this.#tableOpener);
 
   // A refusal waits for floor reads, so give them the same deadline as a floor poll.
-  readonly #tableSplit = new TillTableSplit(READ_LIMIT_MS, {
+  readonly #tableSplit = new TillTableSplit(FLOOR_POLL_LIMIT_MS, {
     api: () => this.api,
     isConnected: () => this.isConnected,
     orderParty: () => this.orderParty,
@@ -3727,7 +3727,7 @@ export class TillApp extends LitElement {
       ),
     reopen: (billId) => {
       this.renderRoot.querySelector("till-find-bill-screen")?.readAgain();
-      return this.#opening.onFindBillOpen(billId);
+      return this.#opening.onFindBillOpen(billId, "after-payment");
     },
     billPaying: () => this.billPaying,
     showBillPaying: (open) => (this.billPaying = open),
@@ -4361,7 +4361,7 @@ export class TillApp extends LitElement {
     if (zones === true) void this.#floorRead.refreshZones();
   }
 
-  readonly #floorRead = new FloorRead(READ_LIMIT_MS, {
+  readonly #floorRead = new FloorRead(FLOOR_POLL_LIMIT_MS, {
     api: () => this.api,
     operatorSession: () => this.#operatorSession,
     isConnected: () => this.isConnected,

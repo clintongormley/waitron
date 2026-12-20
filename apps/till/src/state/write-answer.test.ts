@@ -30,7 +30,7 @@ describe("withinLimit", () => {
   });
 
   it("answers undefined for work still unanswered at the limit, and the work's answer before it", async () => {
-    expect(await withinLimit(new Promise(() => {}), 5)).toBeUndefined();
-    expect(await withinLimit(Promise.resolve("read"), 5)).toBe("read");
+    expect(await withinLimit(() => new Promise(() => {}), 5)).toBeUndefined();
+    expect(await withinLimit(() => Promise.resolve("read"), 5)).toBe("read");
   });
 });

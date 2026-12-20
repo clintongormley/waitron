@@ -2697,6 +2697,32 @@ describe("TillApi", () => {
     },
   );
 
+  it("reports a lost connection when the refusal body never finishes", async () => {
+    vi.useFakeTimers();
+    try {
+      const api = new TillApi(
+        "",
+        async (_, init) =>
+          new Response(
+            new ReadableStream({
+              start(controller) {
+                controller.enqueue(new TextEncoder().encode("{"));
+                init?.signal?.addEventListener("abort", () =>
+                  controller.error(init.signal?.reason),
+                );
+              },
+            }),
+            { status: 409 },
+          ),
+      );
+      const read = api.getStationQueue("st-1").catch((error: unknown) => error);
+      await vi.advanceTimersByTimeAsync(25_000);
+      expect(await read).toMatchObject({ name: "AbortError" });
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("clears the read timer after success or failure", async () => {
     vi.useFakeTimers();
     try {
@@ -2710,6 +2736,22 @@ describe("TillApi", () => {
       expect(vi.getTimerCount()).toBe(before);
       await expect(api.getStationQueue("st-1")).rejects.toThrow("offline");
       expect(vi.getTimerCount()).toBe(before);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("bounds a later read when the caller has cleared its own timer", async () => {
+    vi.useFakeTimers();
+    try {
+      const limit = limited(150_000);
+      limit.done();
+      const api = new TillApi("", (_, init) => stalledRead(init?.signal));
+      const failed = vi.fn();
+      const read = api.getStationQueue("st-1", limit).catch(failed);
+      await vi.advanceTimersByTimeAsync(25_000);
+      expect(failed).toHaveBeenCalledWith(expect.objectContaining({ name: "AbortError" }));
+      await read;
     } finally {
       vi.useRealTimers();
     }

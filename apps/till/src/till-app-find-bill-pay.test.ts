@@ -1,3 +1,4 @@
+import { stalledBox } from "../test/stalled-read.js";
 import { expectRefusal } from "../test/order-refusal.js";
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
@@ -1325,6 +1326,28 @@ it("Other card machine for an amount S/101 no longer owes, the bill read again b
 
   await expect.poll(() => contribution(el)?.amount).toBe("32.00");
   await expect.poll(() => contributionLine(el)).toBe(t("tender.owed_changed_manual_card"));
+});
+
+it("keeps the Find a bill payment reread alive through a box restart", async () => {
+  const box = stalledBox();
+  const getFindBill = vi
+    .fn()
+    .mockResolvedValueOnce(found)
+    .mockImplementation(box.api.getFindBill.bind(box.api));
+  const { el } = await findBill([], {}, { getFindBill, boxBalance: settled });
+  const shown = await openPay(el);
+  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+  try {
+    emit(shown, "presented-pay", { method: "cash", tendered: "60.00" });
+    await vi.advanceTimersByTimeAsync(0);
+    expect(box.aborted()).toBe(false);
+    await vi.advanceTimersByTimeAsync(149_999);
+    expect(box.aborted()).toBe(false);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(box.aborted()).toBe(true);
+  } finally {
+    vi.useRealTimers();
+  }
 });
 
 it("a payment not recorded is not said to the next person when the first signs out while the bill is read again", async () => {

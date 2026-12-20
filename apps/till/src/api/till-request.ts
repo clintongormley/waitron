@@ -22,7 +22,8 @@ export function readLimit(signal?: AbortSignal) {
   return signal && timed.has(signal) ? undefined : limited(READ_LIMIT_MS, signal);
 }
 
-/** A caller can cancel a read early. The default GET deadline aborts with AbortError. */
+/** Pass the signal from `limited(ms, stop)` directly to keep a longer deadline.
+ * Wrapping it in another signal loses the deadline marker. */
 export interface ReadOptions {
   signal?: AbortSignal;
 }

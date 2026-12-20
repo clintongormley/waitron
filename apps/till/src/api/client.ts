@@ -108,13 +108,7 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
-/**
- * Whether a rejected request got NO answer: `fetch` rejects with a TypeError when the connection fails
- * and with an AbortError at the default read deadline. Either way the outcome is UNKNOWN — the server may have received
- * and processed the request — which is why the caller shows `sale.unconfirmed` (check before retrying)
- * rather than `sale.error` (the server refused; retry freely). A server that DID answer rejects through
- * `#request` as a `{ code }`.
- */
+/** No answer does not rule out a completed write. Check before retrying a payment. */
 export function isNetworkFailure(err: unknown): boolean {
   return err instanceof TypeError || (err instanceof DOMException && err.name === "AbortError");
 }
@@ -894,7 +888,10 @@ export class TillApi extends FindBillApi {
       if (!res.ok) {
         // The body is untrusted: it may not be JSON, and the literal `null` is valid JSON, so the parsed
         // value is checked for being an object before `.error` is read off it.
-        const parsed: unknown = await res.json().catch(() => undefined);
+        const parsed: unknown = await res.json().catch(() => {
+          if (method === "GET") init.signal?.throwIfAborted();
+          return undefined;
+        });
         const envelope = isRecord(parsed) && isRecord(parsed.error) ? parsed.error : undefined;
         const rawCode = envelope?.code;
         const code = typeof rawCode === "string" ? rawCode : "server.internal";

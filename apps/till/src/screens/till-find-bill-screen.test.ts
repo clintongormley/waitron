@@ -773,21 +773,28 @@ it.each([
     await resetPage();
   }
 });
-it("retries an unanswered GET for options and shows transactions", async () => {
-  const source = findBillApi();
-  source.fetcher.mockImplementationOnce((_, init) => stalledRead(init?.signal));
-  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
-  const { el } = await mount(source);
-  expect(el.shadowRoot!.querySelector('[role="status"]')).not.toBeNull();
-  await vi.advanceTimersByTimeAsync(25_000);
-  vi.useRealTimers();
-  const panel = el.shadowRoot!.querySelector("[data-options-error]");
-  expect(panel?.textContent).toContain("Can't reach the box.");
-  await userEvent.click(panel!.querySelector<HTMLElement>("[data-first-read-retry]")!);
-  await ready(el);
-  expect(row(el)).not.toBeNull();
-  expect(el.shadowRoot!.querySelector("[data-options-error]")).toBeNull();
-});
+it.each(["en-GB", "es-ES"])(
+  "%s retries an unanswered GET for options and shows transactions",
+  async (language) => {
+    const source = findBillApi();
+    source.fetcher.mockImplementationOnce((_, init) => stalledRead(init?.signal));
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    const { el } = await mount(source, language);
+    expect(el.shadowRoot!.querySelector('[role="status"]')).not.toBeNull();
+    await vi.advanceTimersByTimeAsync(25_000);
+    vi.useRealTimers();
+    const panel = el.shadowRoot!.querySelector("[data-options-error]");
+    expect(panel?.textContent).toContain(
+      language === "en-GB" ? "Can't reach the box." : "No se puede conectar con el servidor.",
+    );
+    const retry = panel!.querySelector<HTMLElement>("[data-first-read-retry]")!;
+    expect(retry.textContent).toContain(language === "en-GB" ? "Try again" : "Reintentar");
+    await userEvent.click(retry);
+    await ready(el);
+    expect(row(el)).not.toBeNull();
+    expect(el.shadowRoot!.querySelector("[data-options-error]")).toBeNull();
+  },
+);
 
 it("options can be retried without losing the full-page Back action", async () => {
   let calls = 0;
