@@ -1,4 +1,5 @@
 import { focusIn } from "./focus-in.js";
+import type { BillBalance } from "../api/payments-api.js";
 import type { GuestBillView } from "../state/guest-bill.js";
 import type { GuestShare } from "./guest-share.js";
 import { guestBillPanel, type GuestBillActions, type GuestPayState } from "./bill-pay-guest.js";
@@ -84,6 +85,8 @@ export interface EntryOptions extends ChargeOptions {
   setSelectedAmount(value: PayAmountName | null): void;
   setTypedAmountValue(value: string): void;
 }
+
+export type ReplacePending = (id: string, done: (balance: BillBalance) => void) => Promise<void>;
 
 export class BillPayEntry {
   #parkedReceipt: boolean | null = null;

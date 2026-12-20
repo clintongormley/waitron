@@ -1,3 +1,4 @@
+import { readerNoticeSource } from "./box-staff-notices.js";
 import { clockAtIso } from "./testing/later-sale-date-fixture.js";
 import { readFindBill } from "./find-bill-bills.js";
 import { getBillBalance } from "./bill-balance.js";
@@ -14,7 +15,8 @@ import { randomUUID } from "node:crypto";
 import { eq, sql } from "drizzle-orm";
 import { describe, expect, it, vi } from "vitest";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
-import { devices } from "@waitron/db";
+import { devices, floorZones } from "@waitron/db";
+import { setProfileServiceAccess } from "@waitron/venue-service";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import {
   SimulatorPaymentProvider,
@@ -356,7 +358,14 @@ describe("a card on a reader: the three phases (design §5.3)", () => {
           where s.working_order_id = ${billId} and j.kind = 'document' and j.receipt_copy = 0`);
       const beforeCapture = originals();
       if (count) expect(beforeCapture).toHaveLength(1);
+      const notices = async () =>
+        (
+          await inTx(venue, (tx) =>
+            readerNoticeSource(venue.deviceId).read({ tx, reading: venue.clock.now() }),
+          )
+        ).filter((n) => n.key === "card/" + billId);
       const issued = await found();
+      expect(await notices()).toEqual([]);
       expect(issued.stillOwed).toBe(count ? "0.00" : "35.00");
       if (answer === "declined") {
         await inTx(venue, (tx) => failAttempting(tx, { provider, paymentRef }));
@@ -375,11 +384,38 @@ describe("a card on a reader: the three phases (design §5.3)", () => {
           stillOwed: "35.00",
           collectionStatus: "waiting_for_payment",
         });
+        expect(await notices()).toMatchObject([
+          {
+            code: "card.not_charged",
+            params: { bill: issued.invoiceNumber, amount: "35.00", difference: "35.00" },
+          },
+        ]);
+        const rollback = new Error("restore profile");
+        await expect(
+          inTx(venue, async (tx) => {
+            const [device] = await tx.select().from(devices).where(eq(devices.id, venue.deviceId));
+            const other = (await tx.select().from(floorZones)).find(
+              (z) => z.active && z.id !== venue.zoneId,
+            )!;
+            await setProfileServiceAccess(tx, device!.deviceProfileId, {
+              departmentId: other.departmentId,
+              allowedZoneIds: [other.id],
+              startingZoneId: other.id,
+            });
+            const hidden = await readerNoticeSource(venue.deviceId).read({
+              tx,
+              reading: venue.clock.now(),
+            });
+            expect(hidden.some((n) => n.key === "card/" + billId)).toBe(false);
+            throw rollback;
+          }),
+        ).rejects.toBe(rollback);
         expect((await cashContribution(billId, "35.00")).json).toMatchObject({
           outcome: "received",
         });
         expect(await statusOf(venue, billId)).toBe("settled");
         expect(fiscalRecordCount(venue, billId)).toBe(1);
+        expect(await notices()).toEqual([]);
         expect(originals()).toEqual(beforeCapture);
         return;
       }
@@ -405,6 +441,10 @@ describe("a card on a reader: the three phases (design §5.3)", () => {
         overpaid: count ? "0.00" : "35.00",
       });
       if (count) expect(originals()).toEqual(beforeCapture);
+      else
+        expect(await notices()).toMatchObject([
+          { code: "card.overpaid", params: { difference: "35.00" } },
+        ]);
       expect(fiscalRecordCount(venue, billId)).toBe(1);
     },
   );

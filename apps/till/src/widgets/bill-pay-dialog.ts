@@ -105,7 +105,7 @@ import { PayFeedback } from "./bill-pay-field-errors.js";
 import type { Field, Method } from "./bill-pay-refusal-field.js";
 import "@waitron/ui/src/components/wt-form-actions.js";
 import { BillPayCharge } from "./bill-pay-charge.js";
-import { BillPayEntry, type EntryOptions } from "./bill-pay-entry.js";
+import { BillPayEntry, type EntryOptions, type ReplacePending } from "./bill-pay-entry.js";
 
 type SeparatePayHistory = Pick<PayHistory, "enterPayChild" | "backFromPayChild" | "retirePayChild">;
 
@@ -119,10 +119,7 @@ export class TillBillPayDialog extends LitElement {
   static override styles = [...billPayDialogStyleSheets, amountPayStyles, otherCardPayStyles];
 
   @property({ attribute: false }) panelInset = 0;
-  @property({ attribute: false }) replacePending?: (
-    id: string,
-    done: (balance: BillBalance) => void,
-  ) => Promise<void>;
+  @property({ attribute: false }) replacePending?: ReplacePending;
   @property({ attribute: false }) countPending?: (id: string) => Promise<void>;
   @property({ attribute: false }) checkPending?: (submissionId: string) => Promise<void>;
   @property({ attribute: false }) balance: BillBalance | null = null;
@@ -176,7 +173,6 @@ export class TillBillPayDialog extends LitElement {
   @property({ attribute: false }) credited: string | null = null;
   @property({ type: Boolean }) tipsEnabled = true;
   @property({ attribute: false }) tipRates: readonly string[] = DEFAULT_TIP_RATES;
-  /** With `none`, staff key in payments taken on a separate terminal. */
   @property() cardReader: CardProvider = "none";
   @property({ type: Boolean }) takesCash = true;
   @property({ attribute: false }) receiptGuests: number | null = null;

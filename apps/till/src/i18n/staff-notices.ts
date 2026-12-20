@@ -1,6 +1,7 @@
+import { formatMoney } from "@waitron/shared";
 import { a4HoldCodes, type A4HoldCode } from "../api/invoice-delivery-api.js";
 import type { StaffNotice } from "../api/device-session-api.js";
-import { clockTime, countText, t } from "./t.js";
+import { currentLocale, clockTime, countText, t } from "./t.js";
 
 const TELL_MANAGER = "staff_notice.tell_manager";
 
@@ -49,6 +50,22 @@ export function staffNoticeText(
   main: string;
   hint: string;
 } {
+  const { code, params } = notice;
+  if (code === "card.not_charged" || code === "card.overpaid" || code === "card.shortfall") {
+    const { bill, amount, difference } = params;
+    const valid = (value: unknown): value is string =>
+      typeof value === "string" && /^\d+(?:\.\d{1,2})?$/.test(value);
+    if (
+      typeof bill !== "string" ||
+      !valid(difference) ||
+      (code === "card.not_charged" && !valid(amount))
+    )
+      return unknownText();
+    const text = t(`staff_notice.${code}`)
+      .replace("{difference}", () => formatMoney(difference, currentLocale()))
+      .replace("{amount}", () => (valid(amount) ? formatMoney(amount, currentLocale()) : ""));
+    return { main: bill + " · " + text, hint: "" };
+  }
   if (notice.code === "print_job.drawer_expired") {
     return { main: t("staff_notice.print_job.drawer_expired"), hint: "" };
   }

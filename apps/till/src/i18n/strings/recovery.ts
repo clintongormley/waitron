@@ -56,6 +56,10 @@ export const catalanRecovery = {
   "staff_notice.clock.unusable":
     "No es poden registrar vendes perquè l’hora del servidor és incorrecta",
   "staff_notice.storage.space_low": "Queda poc espai al servidor",
+  "staff_notice.card.not_charged":
+    "No s’ha cobrat el pagament amb targeta de {amount}. Queden {difference} per pagar.",
+  "staff_notice.card.overpaid": "S’han pagat {difference} de més.",
+  "staff_notice.card.shortfall": "Queden {difference} per pagar.",
   "staff_notice.clock.check_time": "Cal comprovar l’hora del servidor",
   "staff_notice.clock.device_wrong": "L’hora d’aquest dispositiu és incorrecta",
   "staff_notice.clock.unconfirmed":
@@ -272,6 +276,10 @@ export const galicianRecovery = {
   "staff_notice.clock.unusable":
     "Non se poden rexistrar vendas porque a hora do servidor é incorrecta",
   "staff_notice.storage.space_low": "Queda pouco espazo no servidor",
+  "staff_notice.card.not_charged":
+    "Non se cobrou o pagamento con tarxeta de {amount}. Quedan {difference} por pagar.",
+  "staff_notice.card.overpaid": "Pagáronse {difference} de máis.",
+  "staff_notice.card.shortfall": "Quedan {difference} por pagar.",
   "staff_notice.clock.check_time": "Cómpre comprobar a hora do servidor",
   "staff_notice.clock.device_wrong": "A hora deste dispositivo é incorrecta",
   "staff_notice.clock.unconfirmed":
