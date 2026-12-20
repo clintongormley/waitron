@@ -77,7 +77,12 @@ import { catalanLanguageSettings, valencianLanguageSettings } from "./strings/la
 import { galicianVenueSettings } from "./strings/venue-settings-gl.js";
 import { catalanVenueSettings, valencianVenueSettings } from "./strings/venue-settings.js";
 import { TABLE_CUSTOMISATION_STRINGS } from "@waitron/dashboard-kit/src/strings.js";
-import { DASHBOARD_NAMES, NEW_TAB_LINK_LABELS, NO_ACCESS_ROLE_NAMES } from "@waitron/shared";
+import {
+  RESET_BOX,
+  DASHBOARD_NAMES,
+  NEW_TAB_LINK_LABELS,
+  NO_ACCESS_ROLE_NAMES,
+} from "@waitron/shared";
 export const en = {
   "access_roles.job_roles":
     "Staff roles put people on the rota and on devices; they grant no permissions.",
@@ -2806,7 +2811,7 @@ export const en = {
     "On the spare, you will need your administrator password and current authenticator code, if set up. Have them ready; a passkey or recovery code cannot finish the handover.",
   "servers.handover_reconnect": "Could not read handover progress.",
   "servers.handover_check": "Check handover progress",
-  "servers.handover_stop": "Stop",
+  ...RESET_BOX.en,
   "servers.handover_sent":
     "The request has been sent. Closing this window does not cancel it. Check progress before starting another handover.",
   "servers.intro": "The boxes that run this venue.",
@@ -2859,14 +2864,7 @@ export const en = {
   "servers.abandon_explanation":
     "Choose this only if the old main box will not be switched on again with its data, for example because it has been wiped. The last handover stops waiting for its invoice records and working hours. Any it recorded after the copy this main box started from stay only on it; switched on again before you remove it, it still sends them. After a planned handover there are none: the copy was taken after it stopped selling.",
   "servers.abandon_confirm": "Stop waiting for its invoice records and working hours",
-  "servers.self_reset": "Reset this box",
-  "servers.self_reset_loss":
-    "This erases the venue’s data, local backups and Waitron Cloud connection.",
-  "servers.self_reset_keeps":
-    "The box keeps its certificate and any captured Demo email. It restarts and opens Setup.",
   "servers.self_reset_export": "Export your configuration first from",
-  "servers.self_reset_word": "reset",
-  "servers.self_reset_confirm": "Type “{word}” to confirm",
   "servers.self_reset_sign_in": "Sign in again if asked to authorise the reset.",
   "servers.self_reset_environment": "Only Demo or Preparation boxes can be reset here.",
   "servers.self_reset_local": "The box cannot be reset from this address.",
@@ -8250,7 +8248,7 @@ export const es: Record<StringKey, string> = {
     "En el servidor de reserva necesitarás tu contraseña de administrador y el código actual del autenticador, si está configurado. Tenlos preparados; una llave de acceso o un código de recuperación no permite completar el traspaso.",
   "servers.handover_reconnect": "No se pudo consultar el progreso.",
   "servers.handover_check": "Consultar el progreso del traspaso",
-  "servers.handover_stop": "Parar",
+  ...RESET_BOX.es,
   "servers.handover_sent":
     "La solicitud se ha enviado. Cerrar esta ventana no la cancela. Consulta el progreso antes de iniciar otro traspaso.",
   "servers.intro": "Los servidores que hacen funcionar este local.",
@@ -8310,14 +8308,7 @@ export const es: Record<StringKey, string> = {
   "servers.abandon_explanation":
     "Elige esto solo si el servidor principal anterior no se va a volver a encender con sus datos, por ejemplo porque se ha borrado. El último traspaso deja de esperar sus registros de facturación y horas trabajadas. Los que hizo después de la copia con la que empezó este servidor principal se quedan solo en él; si se vuelve a encender antes de que lo retires, los sigue enviando. Tras un traspaso planificado no hay ninguno: la copia se hizo después de que dejara de vender.",
   "servers.abandon_confirm": "Dejar de esperar sus registros de facturación y horas trabajadas",
-  "servers.self_reset": "Restablecer este servidor",
-  "servers.self_reset_loss":
-    "Se borrarán los datos del local, las copias de seguridad locales y la conexión con Waitron Cloud.",
-  "servers.self_reset_keeps":
-    "Se conservarán el certificado del servidor y los correos capturados en modo Demostración. El servidor se reiniciará y abrirá la configuración inicial.",
   "servers.self_reset_export": "Exporta la configuración primero desde",
-  "servers.self_reset_word": "restablecer",
-  "servers.self_reset_confirm": "Escribe «{word}» para confirmar",
   "servers.self_reset_sign_in":
     "Si se te pide, vuelve a iniciar sesión para autorizar el restablecimiento.",
   "servers.self_reset_environment":

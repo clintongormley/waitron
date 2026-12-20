@@ -1,15 +1,13 @@
 import { LitElement, css, html, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import { baseStyles, draftScopeFor, type DraftScope, type LeaveReason } from "@waitron/ui";
-import "@waitron/ui/src/components/wt-button.js";
+import { resetConfirmation } from "@waitron/ui/src/components/wt-reset-confirmation.js";
 import "@waitron/ui/src/components/wt-dialog.js";
-import "@waitron/ui/src/components/wt-form-actions.js";
-import "@waitron/ui/src/components/wt-input.js";
 import type { DashboardApi } from "../api/client.js";
 import type { SelfResetRefusal } from "../api/servers-api.js";
 import { codeMessage, codeOf } from "../i18n/codes.js";
 import type { StringKey } from "../i18n/strings.js";
-import { fill, t } from "../i18n/t.js";
+import { t } from "../i18n/t.js";
 
 const REFUSAL: Record<SelfResetRefusal, StringKey> = {
   environment: "servers.self_reset_environment",
@@ -127,7 +125,6 @@ export class ResetThisBoxDialog extends LitElement {
   }
 
   override render() {
-    const ready = this.word === t("servers.self_reset_word") && !this.busy;
     return html`<wt-dialog
       open
       heading=${t("servers.self_reset")}
@@ -141,48 +138,25 @@ export class ResetThisBoxDialog extends LitElement {
                 ${t(this.waiting ? "servers.self_reset_wait" : "servers.self_reset_timeout")}
               </p>
               ${this.waiting ? nothing : html`<a href=${this.setupUrl}>${t("servers.self_reset_open")}</a>`}`
-          : html`<p>${t("servers.self_reset_loss")}</p>
-              <p>${t("servers.self_reset_keeps")}</p>
-              ${
-                this.canExportConfiguration
-                  ? html`<p>
-                      ${t("servers.self_reset_export")}
-                      <a href="/backup">${t("nav.backup")}</a>.
-                    </p>`
-                  : nothing
-              }
-              <wt-input
-                name="confirmation"
-                required
-                autocomplete="off"
-                autocapitalize="none"
-                autocorrect="off"
-                label=${fill("servers.self_reset_confirm", { word: t("servers.self_reset_word") })}
-                .value=${this.word}
-                ?disabled=${this.busy}
-                @wt-change=${(event: CustomEvent<{ value: string }>) => {
-                  this.word = event.detail.value;
-                  this.#draft?.changed();
-                }}
-              ></wt-input>
-              <p class="note">${t("servers.self_reset_sign_in")}</p>
-              <wt-form-actions slot="footer" .error=${this.error}>
-                <wt-button
-                  slot="cancel"
-                  variant="secondary"
-                  autofocus
-                  ?disabled=${this.busy}
-                  @click=${this.#close}
-                  >${t("servers.handover_stop")}</wt-button
-                >
-                <wt-button
-                  variant=${ready || this.busy ? "danger" : "secondary"}
-                  ?disabled=${!ready}
-                  .loading=${this.busy}
-                  @click=${() => void this.#reset()}
-                  >${t("servers.self_reset")}</wt-button
-                >
-              </wt-form-actions>`
+          : resetConfirmation({
+              t,
+              word: this.word,
+              busy: this.busy,
+              error: this.error,
+              change: (word) => {
+                this.word = word;
+                this.#draft?.changed();
+              },
+              stop: () => this.#close(),
+              reset: () => void this.#reset(),
+              beforeInput: this.canExportConfiguration
+                ? html`<p>
+                    ${t("servers.self_reset_export")}
+                    <a href="/backup">${t("nav.backup")}</a>.
+                  </p>`
+                : nothing,
+              afterInput: html`<p class="note">${t("servers.self_reset_sign_in")}</p>`,
+            })
       }
     </wt-dialog>`;
   }

@@ -96,7 +96,7 @@ Open the **Servers** page at the box’s own address and choose **Reset this box
 
 On a Preparation box, download a [configuration export](backups.md#configuration-export) first if you want to reuse your setup. Reset erases the venue’s data, local backups and the Waitron Cloud connection. Keep the export somewhere you can reach after the reset.
 
-Type the word shown, choose **Reset this box** and sign in again if asked. The box keeps its certificate and captured Demo email. Wait for Setup to open, then choose how you want to set up the box.
+Type the word shown, choose **Reset this box** and sign in again if asked. The box keeps its certificate. Wait for Setup to open, then choose how you want to set up the box.
 
 ## Start here when the main box has failed {#emergency}
 

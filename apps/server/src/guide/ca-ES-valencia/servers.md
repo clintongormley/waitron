@@ -111,7 +111,7 @@ Si vols reutilitzar la configuració d’un servidor de preparació,
 El restabliment esborra les dades del local, les còpies locals i la connexió amb Waitron Cloud.
 
 Escriu la paraula indicada, tria **Restablix este servidor** i torna a iniciar sessió si t’ho
-demana. Es conserven el certificat i el correu de demostració capturat. Espera que s’òbriga la
+demana. Es conserva el certificat. Espera que s’òbriga la
 configuració inicial i tria com vols configurar el servidor.
 
 ## Si falla el servidor principal, comença ací {#emergency}
