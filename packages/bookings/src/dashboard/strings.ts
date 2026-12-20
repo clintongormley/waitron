@@ -123,6 +123,7 @@ const en = {
   "payment.state_on_table_bill": "Used on {table}'s bill",
   "payment.state_on_bill": "Used on a bill",
   "action.cancel": "Cancel",
+  "action.back": "Back",
   "action.save": "Save",
   "action.edit": "Edit",
   "action.close": "Close",
@@ -240,6 +241,7 @@ const es: Record<keyof typeof en, string> = {
   "payment.state_on_table_bill": "Se usó en la cuenta de {table}",
   "payment.state_on_bill": "Se usó en una cuenta",
   "action.cancel": "Cancelar",
+  "action.back": "Volver",
   "action.save": "Guardar",
   "action.edit": "Editar",
   "action.close": "Cerrar",
@@ -355,6 +357,7 @@ const gl: Record<keyof typeof en, string> = {
   "payment.state_on_table_bill": "Usouse na conta de {table}",
   "payment.state_on_bill": "Usouse nunha conta",
   "action.cancel": "Cancela",
+  "action.back": "Atrás",
   "action.save": "Garda",
   "action.edit": "Edita",
   "action.close": "Pecha",
@@ -472,6 +475,7 @@ const ca = {
   "invoice.province_required": "Falta la província del client.",
   "invoice.province_comma": "La província no pot contenir comes.",
   "action.cancel": "Cancel·la",
+  "action.back": "Enrere",
   "action.save": "Desa",
   "action.edit": "Edita",
   "action.close": "Tanca",
@@ -502,6 +506,7 @@ const valencia = {
   "invoice.locality_comma": "El municipi no pot contindre comes.",
   "invoice.province_comma": "La província no pot contindre comes.",
   "action.save": "Guarda",
+  "action.back": "Arrere",
 } satisfies Partial<Record<keyof typeof en, string>>;
 
 export const BOOKINGS_STRINGS = { en, es, "gl-ES": gl, "ca-ES": ca, "ca-ES-valencia": valencia };

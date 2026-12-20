@@ -1,8 +1,8 @@
 import { LitElement, css, html, nothing, type PropertyValues, type TemplateResult } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
-import { MediaQueryController, baseStyles, choicesBesideClose } from "@waitron/ui";
+import { baseStyles } from "@waitron/ui";
 import "@waitron/ui/src/components/wt-button.js";
-import "@waitron/ui/src/components/wt-dialog.js";
+import "@waitron/ui/src/components/wt-modal.js";
 import "@waitron/ui/src/components/wt-form-actions.js";
 import { formatMoney } from "@waitron/shared";
 import {
@@ -109,16 +109,21 @@ function quietLine(payments: readonly BookingPayment[]): string {
 export class BookingPaymentActions extends LitElement {
   static override styles = [
     baseStyles,
-    choicesBesideClose("wt-button[data-close-stop]"),
     css`
+      :host {
+        --wt-modal-compact-width: 30rem;
+      }
       p {
         margin: 0 0 var(--wt-space-2);
       }
-      p:last-child {
-        margin-bottom: 0;
-      }
       p.quiet {
         color: var(--wt-color-text-muted);
+      }
+      .answers {
+        display: flex;
+        flex-direction: column;
+        gap: var(--wt-space-2);
+        margin-block-start: var(--wt-space-4);
       }
     `,
   ];
@@ -140,10 +145,6 @@ export class BookingPaymentActions extends LitElement {
   /** Drawn while the dialog closes, after `closing` is cleared. */
   #shown: ClosingBooking | null = null;
   #paymentsChanged = false;
-  readonly #phone = new MediaQueryController(
-    this,
-    "(max-width: 40rem) and (orientation: portrait)",
-  );
 
   protected override willUpdate(changed: PropertyValues<this>): void {
     if (changed.has("closing")) {
@@ -252,7 +253,8 @@ export class BookingPaymentActions extends LitElement {
     const name = shown.booking.contactName;
     const waiting = (this.reread ?? shown.booking).payments.filter((payment) => payment.waiting);
     const amount = heldMoney(waiting);
-    return html`<wt-dialog
+    return html`<wt-modal
+      size="compact"
       .open=${this.#active !== null}
       .dismissible=${this.sending === null && this.signingIn === null}
       heading=${fill(
@@ -266,18 +268,20 @@ export class BookingPaymentActions extends LitElement {
     >
       <p>${paidLine(waiting, name, amount)}</p>
       <p class="quiet">${quietLine(waiting)}</p>
-      <wt-form-actions slot="footer" ?stacked=${this.#phone.matches} .error=${this.error}>
-        <wt-button
-          variant="secondary"
-          data-close-stop
-          ?disabled=${this.sending !== null || this.signingIn !== null}
-          @click=${() => this.#stop()}
-          >${t("action.cancel")}</wt-button
-        >
+      <div class="answers">
         ${this.#choice("keep", fill(t("payment.keep"), { amount }))}
         ${this.#choice("give_back", fill(t("payment.cash_refund"), { amount }))}
+      </div>
+      <wt-form-actions slot="footer" .error=${this.error}>
+        <wt-button
+          slot="cancel"
+          variant="secondary"
+          ?disabled=${this.sending !== null || this.signingIn !== null}
+          @click=${() => this.#stop()}
+          >${t("action.back")}</wt-button
+        >
       </wt-form-actions>
-    </wt-dialog>`;
+    </wt-modal>`;
   }
 }
 
