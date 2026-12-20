@@ -102,9 +102,7 @@ i la resta del contingut de la pàgina.
 A **Possibles buits a l’historial** veuràs quan l’AEAT podria tenir factures que no té este
 servidor. Cap de les dos llistes confirma que falte cap factura.
 
-- **Factures que té l’AEAT i que este servidor no ha emès**. Són les factures que s’han trobat
-  en una comprovació amb l’AEAT en una sèrie que el servidor ja no fa servir i que no ha emès
-  este servidor.
+- **Factures que té l’AEAT i que este servidor no ha emès**.
 - **Canvis d’identitat sense traspàs**, per exemple després d’una restauració. Cada canvi mostra
   l’última factura que el servidor conserva amb la identitat anterior, si en conserva cap.
 

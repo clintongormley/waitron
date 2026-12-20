@@ -41,7 +41,7 @@ Si el servidor no ha pogut comprovar el certificat, torna a prémer **Següent**
 **Guarda** a la finestra de substitució. Si la comprovació no acaba després de diversos intents,
 torna a exportar el certificat amb un xifratge modern o tria un altre fitxer.
 
-Si la configuració s’ha aturat després de crear les sèries de factures, tria **Torna a connectar**
+Si la configuració s’ha aturat durant l’activació, tria **Torna a connectar**
 i després **Torna a començar**. Esta última opció esborra la configuració incompleta perquè
 pugues tornar a introduir les dades.
 

@@ -50,8 +50,7 @@ If your first setup is interrupted, direct and supervised startup can serve a re
 API before ordinary database opens or staged restore/reset work. It offers inspection
 (`GET /setup-api/first-setup/resolution`), Start again's summary and Start again
 (`apps/server/src/first-setup-entry.ts`, `mountFirstSetupResolutionApi`). Start again runs
-over HTTPS only: it deletes the interrupted attempt, keeping no record of the invoice series names
-it chose, and ends the process so its supervisor starts it again.
+over HTTPS only. It deletes the interrupted attempt and exits so its supervisor starts it again.
 It needs no password. With the venue database missing it needs a confirmation that nothing was
 filed or sold; with it partly unreadable, it needs the summary the page showed sent back unchanged.
 The ordinary setup server serves only the stop (`POST /setup-api/first-setup/resolution/stop`,
@@ -186,14 +185,14 @@ reads the stamp first and throws that code itself, before its first write.
 An unstamped database still permits an empty setup. On a production start, the enabled fiscal
 module also reads its retained history before migrations. Veri\*Factu refuses a record generated
 for preproduction or with no recorded environment, using `deployment.environment_mismatch`.
-This prevents you from promoting test invoices into a production series. Production-only history
+This prevents you from using test invoices in production. Production-only history
 passes this probe. Run `pnpm --filter @waitron/server exec vitest run src/deployment-guard.test.ts`
 for the empty-setup, both history controls and the real boot refusal that preserves the rows.
 
 ## Provisioning a venue
 
 `waitron-provision venue` creates the business rows a sellable venue needs — the taxpayer row, the
-venue, a node, and the invoice series for simplified invoices (tickets), full invoices and the correctives of each — and runs every enabled module's
+venue and a node — and runs every enabled module’s
 seed for that node, the fiscal one registering it as a Veri\*Factu SIF, in one transaction. It replaced the retired `apps/server/sql/bootstrap-tenant.sql` (see "What actually
 writes the stamp" above for why that file was removed).
 
@@ -222,6 +221,8 @@ taxpayer and the re-run is a no-op. (`provisioning.taxpayer_identity_mismatch` i
 narrower refusal, raised inside the apply transaction only when another run commits a different
 taxpayer between this one's read and its write. A mistyped NIF is `foreign_taxpayer`, not this.)
 
+Run this example in a terminal and answer the remaining prompts.
+
 ```bash
 pnpm --filter @waitron/provisioning build   # once — produces dist/bin.js, and that is the whole build
 WAITRON_VENUE_DIR=/var/lib/waitron/state/venue \
@@ -233,10 +234,7 @@ WAITRON_ADMIN_PASSWORD='choose-a-strong-one' \
     --venue-name Counter --territory ES-common --locale es-ES \
     --address-line1 '1 Main Street' --postal-code 28001 --city Madrid --province Madrid \
     --day-cutover 06:00 \
-    --series-code A --full-series-code FF --corrective-series-code R \
-    --full-corrective-series-code RF \
-    --admin-name 'Owner' --admin-email 'owner@example.com' \
-    --yes
+    --admin-name 'Owner' --admin-email 'owner@example.com'
 ```
 
 The venue's time zone follows `--country` and `--province`. For a Spanish venue, a province that does
@@ -253,8 +251,7 @@ Dashboard management login is **email + password**: `loginManager` resolves the 
 the setup UI and the bare `venue` CLI require the first admin's email and thread it into `seed-admin`,
 so the provisioned admin can sign in immediately.
 
-Most options are prompted for when omitted. `--full-series-code` (default `F`),
-`--full-corrective-series-code` (default `FR`), `--admin-first-names` and `--admin-last-names` are
+Most options are prompted for when omitted. `--admin-first-names` and `--admin-last-names` are
 never prompted for, so an existing non-interactive script gains no new question. `--yes` skips the
 confirmation for a non-interactive run. The SIF's `id_sistema_informatico` is **not** an
 option — it is the `WAITRON_ID_SISTEMA` product constant (`W1`), because it identifies Waitron's

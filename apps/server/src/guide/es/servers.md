@@ -280,8 +280,7 @@ a intentarlo más tarde. Si se rechaza de nuevo, mantén el local en este servid
 Mantén los dos servidores conectados. La página de traspaso se abre en el servidor de reserva y sigue la
 transferencia. Cuando la copia esté lista, introduce la misma cuenta de administrador y elige
 **Continuar a la comprobación del reloj**. Marca **Estos datos son correctos.** y elige
-**Continuar**: la página compara los relojes y crea las series de facturas nuevas sola, también tras
-cualquier espera, y muestra para qué sirve cada una. Si el servidor de reserva no
+**Continuar**. Espera mientras la página compara los relojes. Si el servidor de reserva no
 puede comprobar su hora por internet, la página muestra antes la hora del servidor de reserva y la de
 este dispositivo: comprueba que las dos son correctas (las dos se muestran en la zona horaria del local) y elige **Confirmar la hora**. Si los relojes
 no coinciden, la página pregunta qué hora es la correcta: **Este dispositivo** pone la

@@ -261,15 +261,15 @@ Si un altre servidor ha substituït este, apaga este servidor perquè només un 
 
 Si este navegador ha guardat dades de factures del contribuent i l’entorn seleccionats, veuràs **Factures vistes en este
 dispositiu** a **Més sobre esta còpia**. Cada entrada mostra
-l’últim número de factura guardat per a aquella sèrie, la data d’emissió i l’empremta. Compara’ls amb el teu
+un número de factura guardat, la data d’emissió i l’empremta. Compara’ls amb el teu
 historial. La llista pot ser incompleta i es perd si esborres les dades del navegador.
 
 Pots fer la recuperació amb un dispositiu nou o sense accés a l’emmagatzematge del navegador. Les dades es queden en
 este navegador i no s’envien amb la sol·licitud de recuperació. L’informe només llig les dades disponibles en esta
 adreça de Waitron. No en busca en altres dispositius.
 
-Mantín oberta la pàgina «S’està preparant la restauració». El servidor comprova l’hora i espera per poder
-crear una sèrie de factures nova sense repetir cap número anterior. La restauració comença automàticament
+Mantín oberta la pàgina «S’està preparant la restauració». El servidor comprova l’hora.
+La restauració comença automàticament
 quan s’acaba el compte enrere. **Cancel·la** et torna a «Vols restaurar esta còpia de seguretat?» i conserva
 les caselles marcades. Si tornes a triar **Restaura la còpia**, el compte enrere torna a començar.
 
@@ -293,7 +293,7 @@ Si has tancat la pàgina, obri qualsevol pàgina del servidor en un telèfon, or
 és correcta l’hora del dispositiu. Quan s’obri **Clau mestra**, escriu la clau de la còpia triada i tria **Continua**.
 La restauració continua sola.
 
-Si el servidor indica que no ha pogut crear les sèries de factures noves, tria **Torna a provar l’arrancada normal**
+Si el servidor indica que no ha pogut acabar d’arrancar, tria **Torna a provar l’arrancada normal**
 o, si la pàgina ho oferix, **Descarta esta restauració** i torna a restaurar.
 
 Si la còpia no té cap administrador actiu amb contrasenya, tria una altra còpia.
@@ -323,7 +323,7 @@ Mantín oberta la configuració fins que t’indique que el servidor està a pun
 ## Després de la recuperació {#after-recovery}
 
 Deixa el servidor anterior apagat i desconnectat de la xarxa. Si torna a arrancar abans de poder verificar la
-substitució, encara pot vendre i emetre factures amb les sèries anteriors.
+substitució, encara pot vendre i emetre factures.
 
 Obri **Vendes i impostos → Enviament fiscal** i consulta [Possibles buits a
 l’historial](fiscal-filing.md#missing-history). A **Canvis d’identitat sense traspàs** veuràs la restauració amb
@@ -333,7 +333,7 @@ són a la còpia.
 A la caixa, abans de cobrar un compte que estava obert a la còpia, el personal ha de respondre [**La taula ja ha
 pagat?**](table-service.md#copied-bill). Consulta els [comptes anteriors al canvi o la restauració](servers.md#reconciliation), a **Intervals del traspàs**.
 
-Quan tinga connexió, el servidor comprovarà els registres de l’AEAT. Les factures de les sèries anteriors que té
+Quan tinga connexió, el servidor comprovarà els registres de l’AEAT. Les factures que té
 l’AEAT i que este servidor no ha emès apareixeran a **Factures que té l’AEAT i que este servidor no ha emès**. Tria
 **Exporta estos casos per a l’assessor fiscal** i dona-li el fitxer. No tornes a introduir estes vendes. L’AEAT ja les
 té.

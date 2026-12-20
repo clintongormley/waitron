@@ -35,10 +35,10 @@ request budget. After a rate refusal, enter the current key again before retryin
 bounds admitted work, not availability under hostile network traffic.
 
 The switch uses the live database. It keeps your orders, payments and issued records, retires the
-old identity and series from further issuance, and starts the new series at one. It leaves the
+old identity and restarts invoice numbering at one. It leaves the
 original rejected record rejected and its filing case open. It neither restores a backup nor fixes
-missing history or proves that another box stopped. The payment loop can finish a captured bill in
-the new series without collecting again; do not charge that customer a second time.
+missing history or proves that another box stopped. The payment loop can finish a captured bill
+without collecting again. Do not charge that customer a second time.
 
 If the activation response is lost, check the same attempt with the current key. A confirmed stored
 result reports the already committed switch. A retained attempt whose result cannot be confirmed
@@ -104,7 +104,7 @@ and recover from a backup." (with the venue database missing, "Nothing was filed
 was sold.") and choose **Recover from backup** again. The box deletes the failed setup exactly as
 Start again does, and restarts. Press **Reconnect**: the page opens "Join or recover an existing
 restaurant". Choose the copy there, then follow [Check the selected copy](#check-the-selected-copy)
-above and [Make the new invoice series](#make-the-new-invoice-series) below. If the page is reloaded before
+above and [Start the restore](#start-the-restore) below. If the page is reloaded before
 Reconnect, it opens its first screen; if that asks "Is this page secure?", choose **Join or recover**
 there.
 
@@ -114,7 +114,7 @@ cannot be read. The bilingual
 controls. It is served with the other guides during normal operation; the repair-only listener does
 not link to or serve those guides.
 
-## Make the new invoice series
+## Start the restore
 
 If the backup has no usable time zone, the clock times show UTC. Recovery keeps the saved zone unchanged.
 
@@ -156,7 +156,7 @@ master key changes (the same file's "a file that could not be read because its s
 on the page before, until %s").
 
 "Getting ready to restore" then compares the clocks by itself, counts down the box's wait and starts
-the restore when the box has chosen the new series. When the box cannot check its time over the internet, check both times before
+the restore automatically. When the box cannot check its time over the internet, check both times before
 choosing **Confirm the time** (`packages/fiscal-verifactu/src/setup/recovery-hour-automatic.browser.test.ts`,
 "shows the clock question unchanged when the box cannot check its time"). **Cancel** goes back to "Restore this
 backup?" with the ticks kept and nothing restored (`restore-check.test.ts`, "Cancel goes back with the
@@ -181,7 +181,7 @@ refusal %s returns to the check page asking for that key at once, its words unde
 ### From your backup location or Waitron Cloud
 
 A second review downloads the copy again. The page does this automatically when the box asks
-about the old box or its replacement, refuses the invoice series, or needs another key for a
+about the old box or its replacement, cannot reserve a minute, or needs another key for a
 location. Check the question before trying again. Only the same copy keeps the three ticks.
 If the copy changes during the countdown, the page returns to the location or Cloud details
 (`apps/setup/src/setup-app-recover.test.ts` and the changed-copy cases in
@@ -196,7 +196,7 @@ is no second clock"). The box's clock must be within 30 seconds of every other c
 or behind (`packages/fiscal-verifactu/src/hour-clock.test.ts`, "a
 name needs a second clock within 30 seconds of the box").
 
-The new series are named from the box's clock: five symbols for the UTC minute. The box also reads
+The box uses the UTC minute to name the installation. The box also reads
 the selected backup and any database still on the disk. If a name there already holds the minute
 the box would take, the page counts down to the next free minute and checks again by itself (see the list below;
 `packages/fiscal-verifactu/src/minute-selection-unknown-name.test.ts`, "D1: a name at the settle
@@ -232,10 +232,9 @@ the box again by itself.
   **Both times are wrong** say to correct this device's time and reconnect to the box, and **This
   device** sets the box's clock. It does not
   retry by itself; press **Compare the clocks again**, which
-  carries on to the invoice series once the clocks agree, except that when the box cannot check its
+  carries on once the clocks agree, except that when the box cannot check its
   time over the internet it shows both times and waits for **Confirm the time** (`recovery-hour.browser.test.ts`, "a clock
-  refusal shows each clock's reading and no countdown, and waits for Compare the clocks again",
-  "Compare the clocks again after Proceed carries on to the series once the clocks agree" and
+  refusal shows each clock's reading and no countdown, and waits for Compare the clocks again", and
   "Compare the clocks again with no internet time, once the clocks agree, offers Confirm the time and
   sends no select until it is pressed").
 - **The minute this box would use is already taken**. The page counts down to the next free
@@ -249,34 +248,23 @@ the box again by itself.
   (`recovery-hour.browser.test.ts`, "an answer it cannot read during a taken minute shows the failure"). If this attempt
   has already chosen its name and that name then turns up in the box's records, the attempt is refused
   (`minute_in_use`, with no time; `packages/fiscal-verifactu/src/hour-selection.test.ts`, "a pick is
-  refused when a record naming its own minute appears after it"). The page says this is a fault in
-  Waitron and that reloading the page and starting the restore again makes a new restore, which
-  creates new invoice series (`recovery-hour.browser.test.ts`, "a stored pick found taken names the
-  fault and how to start the restore again (%s)").
-- **The box's clock is earlier than a time it has already used** (the page says "The invoice series
-  cannot be created yet: this box's clock is earlier than a time it has already used for invoice
-  series.", with no time given): the box's clock has gone back behind the name this attempt already
-  chose. It does not retry by itself; once the box's clock reaches the moment this attempt chose its
-  name, press **Compare the clocks again**
+  refused when a record naming its own minute appears after it").
+- **The box’s clock is earlier than a time it has already used**. The clock has gone back behind the minute this attempt chose. Once the box’s clock reaches that time,
+  press **Compare the clocks again**
   (`packages/fiscal-verifactu/src/hour-selection.test.ts`, "a backward clock refuses existing
   material and retains its spent hour"; `recovery-hour.browser.test.ts`, "a later minute in use is
   explained and does not count down", and the "a later minute is already in use" row of "while %s
   the restore page's one button reads %s").
 
 For example, a restore whose clocks are compared at 09:00:04 UTC on 24 October 2026 waits until
-09:02:00 and takes `0D0RY` (`hour-selection.test.ts`, the same restore test). With prefixes `A`,
-`FF`, `R` and `RF`, that prepares `A-0D0RY`, `FF-0D0RY`, `R-0D0RY` and `RF-0D0RY` for future invoices. Recovery
-keeps recorded invoices and their recovered counters, retires the old active series from further
-issuance and starts the new series at one. It does not reuse the old series from the restored
-counter position.
+09:02:00 (`hour-selection.test.ts`, the same restore test). Recovery keeps the recorded invoices and restarts numbering at one.
 
 Follow the form's preparation and restore steps. Preserve the exact selected source and retained
 operation if interrupted. The host checks the event, source, target and recovery authority again;
 a started marker by itself grants no activation. Do not delete a staged request, key file or
 spent-name record to retry. An uncertain outcome needs inspection rather than a new submission.
 
-The box makes the new series when it places the backup, after the restart the restore asks for, and
-it asks its internet time service again at that moment whether it is synchronised. If it is not,
+When the box places the backup after the restart, it checks again whether its internet time service is synchronised. If it is not,
 the start still carries on when the box's operating system has not restarted since the restore
 page confirmed the time (the same boot id) and its clock has not been stepped by more than a second
 since (`apps/server/src/hour-recovery-placement-3.test.ts`, "a fresh-box Cloud restore places
@@ -330,9 +318,7 @@ when a poll after its confirmation says the server holds none"). If the waiting 
 served, or the restore is refused for another reason, the start counts as failed. The box restarts
 by itself after a failed start (`restart: unless-stopped`, `deploy/compose.yml`); after three failed
 starts in a row (`RECOVERY_AT`, `apps/server/src/recovery-state.ts`) it shows the start-failure
-page. It says "The box could not make its new invoice series." and explains that this box cannot
-finish starting without a new series (`apps/server/src/recovery-surface.test.ts`, "names a refused
-series in both languages"). On that page you can choose **Retry a normal boot**. You see **Throw
+page (`apps/server/src/recovery-surface.test.ts`). On that page you can choose **Retry a normal boot**. You see **Throw
 this restore away** only when
 the restore holds administrator password checks from the selected backup and the page is open over
 HTTPS (`renderRestoreDiscard`, `apps/server/src/recovery-restore.ts`); the restart and the

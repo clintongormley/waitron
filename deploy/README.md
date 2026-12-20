@@ -143,7 +143,7 @@ time service such as `systemd-timesyncd`; `install` carries on. It matters becau
 that files invoices takes no payment until the system reports its clock in step with internet time
 (`timedatectl`'s `NTPSynchronized`, read through the box's clock service), two tills or handhelds
 that are switched on and connected agree with its clock, or someone confirms it. It is also what
-lets setup, restore and promotion name an invoice series without another device on the venue's
+lets setup, restore and promotion check the time without another device on the venue's
 network. `install` switches synchronisation back on even where someone switched it off. So does the
 running server: whenever it reads the box's clock service and finds synchronisation switched off, it
 asks the clock service to switch it back on. While the server trades it reads the clock service about
@@ -753,8 +753,7 @@ take it through the trust step, then reopen the dashboard or till. Neither form 
 a branch install pinned an image there, the box comes back on that same image. Only the data in the
 volumes is wiped, and that includes the venue's databases, because they live in the `state` volume.
 
-A reset during an unfinished first setup forgets the series name that setup chose, as Start again
-does; the clock check and setup's 90–150 second wait still guard it (outside the preproduction
+After a reset during an unfinished first setup, the clock check and setup’s 90–150 second wait still apply (outside the preproduction
 throwaway, a new name is the current UTC minute, taken only after the box's internet time service says it
 is synchronised, or a clock on another machine agrees with the box's within 30 seconds and the
 person on the setup page confirms both times or sets the box's clock from it with **This device**), unless the box and the machine that confirms its clock are wrong
@@ -839,7 +838,7 @@ on a fresh database. Its menus, layouts, staff and settings can come from the ol
    to AEAT; its dashboard raises an alert once a sale has waited four hours to be sent.
 4. In the new box's setup wizard, choose **Start a new restaurant**, then on Import a configuration load the export with
    its passphrase. On Whose restaurant is this?, choose New tax ID, then enter the new taxpayer's
-   tax ID, legal name, registered business address, invoice series and AEAT certificate.
+   tax ID, legal name, registered business address and AEAT certificate.
 5. Once it is running, check what came over that may still name the old business: the receipt
    header, footer, logo, phone and email (the venue's and each department's), the privacy notice
    web page and privacy email (Venue settings → Venue → Privacy), and the staff. Staff
@@ -914,9 +913,9 @@ command against it treat that entrypoint differently:
   backup's master key in `WAITRON_MASTER_KEY`, a fresh allocation and current outside evidence. The bucket example below
   shows bucket access only; add that procedure's recovery override and credentials
   when restoring Veri*Factu.
-  When the series check cannot confirm the box's time (`sif.allocation_invalid` with reason
+  When the command cannot confirm the box's time (`sif.allocation_invalid` with reason
   `second_clock_missing` or `clock_unconfirmed`), the command prints one line naming the code and
-  that reason, says no invoice series was made, and asks you to check that `timedatectl` shows
+  that reason. Check that `timedatectl` shows
   "System clock synchronized: yes" before running the command again.
 
   ```bash

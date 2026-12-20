@@ -249,8 +249,7 @@ refuses, keep the venue on this box. For an urgent switch, follow the [emergency
 
 Keep both boxes connected. The handover page opens on the spare and follows the transfer. Once the
 copy is ready, enter the same administrator account and choose **Continue to clock check**. Tick
-**These details are correct.** and choose **Proceed**: the page compares the clocks and creates the
-new invoice series by itself, including after any wait, and lists each with what it is for. If
+**These details are correct.** and choose **Proceed**. Wait while the page compares the clocks. If
 the spare cannot check its time over the internet, the page first shows the spare's time and this
 device's: check that both are right (both are shown in the venue's time zone), then choose **Confirm the time**. If the clocks differ, the page asks which time is correct: **This device** sets the spare's time from
 the device you are using and the page carries on; after **The box** or **Both times are wrong**,

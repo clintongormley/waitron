@@ -279,8 +279,7 @@ més tard. Si el rebutja de nou, mantén el local aquí. Si és urgent, segueix 
 Mantén tots dos connectats. La pàgina de traspàs s’obre al servidor de reserva i mostra el progrés.
 Quan la còpia estigui a punt, introdueix les dades del mateix administrador i tria
 **Continua a la comprovació de l’hora**. Marca que les dades són correctes i tria **Avança**.
-La pàgina compara els rellotges, crea automàticament les sèries de facturació noves, encara
-que hagi d’esperar, i indica per a què serveix cadascuna.
+Espera mentre la pàgina compara els rellotges.
 
 Si el servidor de reserva no pot comprovar l’hora per internet, primer veuràs la seva hora i la
 del dispositiu en el fus horari del local. Comprova-les i tria **Confirma l’hora**.
