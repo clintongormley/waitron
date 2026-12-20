@@ -10,7 +10,6 @@ import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { WORKFORCE_MIGRATIONS } from "@waitron/workforce";
 import { WORKFORCE_ES_MIGRATIONS } from "@waitron/workforce-es";
 import { renderAttendancePdf } from "./attendance-export-pdf.js";
-import { ATTENDANCE_PDF_WORDS } from "./i18n/attendance-export-pdf.js";
 import { renderAttendanceXlsx } from "./attendance-export-xlsx.js";
 import { worksheetRows, worksheetText } from "./testing/xlsx-rows.js";
 
@@ -168,16 +167,13 @@ describe("working-time PDF", () => {
       input.sections = [];
       input.notes = ["\u{1F600}"];
       const output = await rendered(input);
-      const words = ATTENDANCE_PDF_WORDS[locale];
       const text = output.text.replace(/\s+/gu, " ");
-      expect(text).toContain(words.page(1, 1));
-      expect(text).toContain(
-        words.period(input.period.start, input.period.end).replace(/\s+/gu, " "),
-      );
-      expect(text).toContain(words.unavailableCharacters);
-      expect(text).not.toContain(ATTENDANCE_PDF_WORDS.en.page(1, 1));
-      expect(text).not.toContain(ATTENDANCE_PDF_WORDS.es.page(1, 1));
-      expect(output.metadata.info).toMatchObject({ Title: words.title });
+      expect(text).toContain("Pàgina 1 / 1");
+      expect(text).toContain("Des de 2020-01-01 / Abans de (exclòs) 2026-02-01");
+      expect(text).toContain("Caràcters no disponibles en la font: es mostren com a [U+XXXX].");
+      expect(text).not.toContain("Page 1 / 1");
+      expect(text).not.toContain("Página 1 / 1");
+      expect(output.metadata.info).toMatchObject({ Title: "Registre de jornada" });
     },
   );
 });

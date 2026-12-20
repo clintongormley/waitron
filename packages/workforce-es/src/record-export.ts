@@ -17,9 +17,10 @@ import {
   type WorkSession,
 } from "@waitron/workforce";
 import { exportTimeRecord, type EntradaJornada, type LineaJornada } from "./registro-jornada.js";
-import { RECORD_EXPORT_WORDS } from "./record-export-words.js";
+import { RECORD_EXPORT_WORDS, type RecordExportWords } from "./record-export-words.js";
 
 type Cells = Record<string, RecordExportValue>;
+type Column = keyof RecordExportWords["labels"];
 const SESSION_KEYS = [
   "personId",
   "personName",
@@ -30,7 +31,7 @@ const SESSION_KEYS = [
   "breakMinutes",
   "startOffsetMinutes",
   "endOffsetMinutes",
-];
+] as const satisfies readonly Column[];
 const ENTRY_KEYS = [
   "entryId",
   "personId",
@@ -56,7 +57,7 @@ const ENTRY_KEYS = [
   "recordedAt",
   "nodeId",
   "sequenceNo",
-];
+] as const satisfies readonly Column[];
 const SUMMARY_KEYS = [
   "personId",
   "personName",
@@ -66,7 +67,7 @@ const SUMMARY_KEYS = [
   "dailyAccrualOvertimeMinutes",
   "periodNetOvertimeMinutes",
   "overtimeMinutes",
-];
+] as const satisfies readonly Column[];
 export async function prepareTimeRecordExport(
   tx: Transaction,
   input: RecordExportInput,
@@ -132,8 +133,6 @@ export function formatTimeRecordExport(
   dayStatuses: readonly RecordDayStatus[],
 ): RecordExportDocument {
   const words = RECORD_EXPORT_WORDS[input.locale];
-  const labels: Readonly<Record<string, string>> = words.labels;
-  const titles: Readonly<Record<string, string>> = words.titles;
   const valueWords: Readonly<Record<string, Readonly<Record<string, string>>>> = words.values;
   const name = (id: string) => people.get(id) ?? words.unknownPerson;
   const inWords = (column: string, value: RecordExportValue): RecordExportValue => {
@@ -141,26 +140,27 @@ export function formatTimeRecordExport(
     if (typeof value === "boolean") return value ? words.yes : words.no;
     if (typeof value === "number") return value;
     const coded = valueWords[column];
-    return coded !== undefined && Object.hasOwn(coded, value) ? coded[value]! : value;
+    const word = coded !== undefined && Object.hasOwn(coded, value) ? coded[value] : undefined;
+    return word ?? value;
   };
-  const reasonKeys = input.audience === "standard" ? ["reason"] : [];
+  const reasonKeys: Column[] = input.audience === "standard" ? ["reason"] : [];
   const section = (
-    key: string,
-    keys: string[],
+    key: keyof RecordExportWords["titles"],
+    keys: readonly Column[],
     data: Cells[],
     layout: "table" | "details" = "table",
   ): RecordExportSection => ({
     key,
-    title: titles[key]!,
+    title: words.titles[key],
     layout,
     columns: keys.map((column) => ({
       key: column,
       label:
-        labels[
+        words.labels[
           key === "frozen-days" && column === "overtimeMinutes"
             ? "dailyAccrualOvertimeMinutes"
             : column
-        ]!,
+        ],
     })),
     rows: data.map((cells, index) => ({
       key: `${key}:${index}`,
