@@ -1,5 +1,4 @@
 import { conjunctionList, conjunctionListParts } from "@waitron/shared";
-import { currentLocale } from "@waitron/dashboard-kit";
 import type { OpeningHoursModel } from "../menu-timetable-types.js";
 import { format, formatLocale } from "./hours-view.js";
 import { t } from "./strings.js";
@@ -7,18 +6,12 @@ import { t } from "./strings.js";
 type Model = OpeningHoursModel;
 type Department = Model["departments"][number];
 
-function listLocale() {
-  const locale = currentLocale();
-  const language = locale.split("-")[0];
-  return language === "ca" || language === "gl" ? locale : formatLocale(locale);
-}
-
 export function listOf(names: readonly string[]): string {
-  return conjunctionList(names, listLocale());
+  return conjunctionList(names, formatLocale());
 }
 
 export function nameListParts(names: readonly string[]) {
-  return conjunctionListParts(names, listLocale());
+  return conjunctionListParts(names, formatLocale());
 }
 /** The department, active or not, that `key` (`d:<id>` or `z:<id>`) belongs to, when it is still
  *  in the model. */

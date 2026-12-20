@@ -1,7 +1,9 @@
+import { conjunctionList } from "@waitron/shared";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { setLocale } from "@waitron/dashboard-kit";
 import {
   format,
+  formatLocale,
   formatDayHeading,
   formatLongDate,
   formatMonthDay,
@@ -10,6 +12,11 @@ import {
 
 beforeEach(() => setLocale("en"));
 afterEach(() => setLocale("en"));
+
+it.each(["ca-ES", "ca-ES-valencia"])("joins names with i in %s", (locale) => {
+  setLocale(locale);
+  expect(conjunctionList(["North", "South"], formatLocale())).toBe("North i South");
+});
 
 it("fills each placeholder from its value", () => {
   expect(format("season.preview_range", { name: "Summer", from: "1 Jun", to: "31 Aug" })).toBe(
