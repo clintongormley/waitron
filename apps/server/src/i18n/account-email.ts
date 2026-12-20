@@ -74,10 +74,11 @@ export const ACCOUNT_EMAIL_WORDS = {
     pinRecoverySubject: "Restablix el teu PIN de Waitron",
     pinRecoveryEntry: "Fes servir estos sis dígits a «Has oblidat el PIN?» a la caixa.",
     tillInvitationEntry: "Introduïx estos sis dígits a la caixa.",
-    useLink: "Fes servir este enllaç per",
+    useLink: "Fes servir este enllaç per a",
     temporaryPasswordEntry: (dashboard: string) =>
       `Introduïx-la al camp Contrasenya a ${dashboard}.`,
     emailChangeAction: "confirmar la teua nova adreça de correu",
+    emailChangeLink: "Obri el teu perfil de Waitron",
     expires: (expiry: string) =>
       `Este enllaç d’un sol ús caduca ${catalanPrefix("el", expiry)}${expiry}.`,
     emailChangeCode: (code: string, expiry: string) =>

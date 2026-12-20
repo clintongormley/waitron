@@ -78,3 +78,24 @@ describe("account email output", () => {
     },
   );
 });
+
+it("uses Valencian for the profile link and plain text address confirmation", () => {
+  const expiry = "2026-09-09T12:00:00.000Z";
+  const mail = composeAccountEmail(
+    {
+      locale: "ca-ES-valencia",
+      purpose: "email_change",
+      email: "ann@example.test",
+      displayName: "Ann",
+      actionUrl: "https://dashboard.example.test/account",
+      code: "012345",
+      codeExpiresAt: expiry,
+      expiresAt: expiry,
+    },
+    { timeZone: "Europe/Madrid" },
+  );
+  expect.soft(mail.html).toContain(">Obri el teu perfil de Waitron</a>");
+  expect(mail.text).toContain(
+    "Fes servir este enllaç per a confirmar la teua nova adreça de correu:",
+  );
+});

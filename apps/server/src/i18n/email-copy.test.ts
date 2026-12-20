@@ -5,14 +5,14 @@ import { boxEmailMessage } from "../box-alert-email.js";
 import { mailWords } from "./mail-words.js";
 
 it.each([
-  ["ca-ES", "Introdueix", "aquest"],
-  ["ca-ES-valencia", "Introduïx", "este"],
+  ["ca-ES", "Introdueix", "aquest enllaç per"],
+  ["ca-ES-valencia", "Introduïx", "este enllaç per a"],
 ] as const)("gives the profile code and link expiry in %s", (locale, enter, link) => {
   const words = mailWords(ACCOUNT_EMAIL_WORDS, locale);
   expect(words.emailChangeCode("012345", "13 de març")).toBe(
     `${enter} 012345 al teu perfil de Waitron. El codi caduca el 13 de març.`,
   );
-  expect(words.useLink).toBe(`Fes servir ${link} enllaç per`);
+  expect(words.useLink).toBe(`Fes servir ${link}`);
   expect(words.expires("13 de març")).toBe(
     `${locale === "ca-ES" ? "Aquest" : "Este"} enllaç d’un sol ús caduca el 13 de març.`,
   );
