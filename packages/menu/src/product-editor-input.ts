@@ -154,6 +154,7 @@ export function parseProductEditorInput(
   if (isVariant && unitId !== null) invalid("unitId");
   // A body still on the membership contract is refused rather than having its categories ignored.
   if (body.categoryIds !== undefined) invalid("categoryIds");
+  if (body.primaryCategoryId !== undefined) invalid("primaryCategoryId");
   // A body still carrying labels is refused rather than having them silently dropped.
   if (body.labelIds !== undefined) invalid("labelIds");
   // The two fields the ordered `modifiers` list replaced. A body carrying either is refused rather
