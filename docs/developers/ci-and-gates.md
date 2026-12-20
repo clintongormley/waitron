@@ -2006,7 +2006,7 @@ job: `.github/workflows/ci.yml` runs `test-heavy` (`packages/db`) and `test-serv
 the merged blob (#216) — the files that need either downloaded binary (the stream loop and pause tests, the S3 rehearsal
 scenarios, the rehearsal's send gate and interrupt suites, and the S3 test server's suite) run in `test-server-stream` instead, whose
 blob joins the same merge. `test-dashboard`, `test-venue-service` and `test-till` use six-way, four-way and
-nine-way file shards in the same pattern, each with its own `-merge` job, so those three packages'
+twelve-way file shards in the same pattern, each with its own `-merge` job, so those three packages'
 coverage bars are enforced in the merge job, not in a shard. Then the
 dedicated mixed database/browser jobs (`test-bookings`, `test-media`, `test-payments-stripe`,
 `test-payments-sumup`, `test-adjustments`, `test-staffing`), the dedicated Node coverage jobs
@@ -2026,7 +2026,7 @@ read 81.54% and 86.63% statements alone; `PLAYWRIGHT_BROWSERS_PATH=<empty folder
 "@waitron/till" test:merge` exited 0 with 223 files, 6,328 tests and 98.03 / 95.46 / 98.97 / 99.38
 (statements / branches / functions / lines), the same as an unsharded `test:coverage`. The control,
 one till test file run under the same empty folder, failed with "Executable doesn't exist".
-(See [the Till’s nine CI groups](#till-ci-group-count) below.)
+(See [the Till’s twelve CI groups](#till-ci-group-count) below.)
 
 The three browser packages' `test:merge` names a coverage provider of its own,
 `scripts/vitest-shard-coverage-merge.mjs`: v8's, with only the merge changed. On Vitest 4.1.11 a
@@ -3331,10 +3331,23 @@ after, with two cases added; its CI time after the change was not measured here.
 <a id="the-tills-shards-seven-because-the-work-outgrew-two"></a>
 <a id="till-ci-group-count"></a>
 
-### The Till’s nine CI groups
+### The Till’s twelve CI groups
+
+**20 December 2026, A2128: the Till runs in twelve groups; groups 10 to 12 always run on GitHub's
+runners.** Summed `[file-progress] end` seconds over the Till jobs rose from 6,245 (897 files,
+nightly 48456007747, 10 December) to 9,280 (956 files, nightly 50569239487, 20 December). On the
+20 December run the nine test steps took 343–456 s, 392 s on average, and group 7 hit the 450 s
+deadline, so its unfinished files are missing from that sum. Waitron Cloud's runners still admit
+only `test-till-1` to `test-till-9`, so the `test-till` job's `runs-on` sends a group above 9 to
+`ubuntu-latest` on every attempt, and the planner's `test-till` row carries `"server":9`: it counts
+twelve jobs, as the queue watchdog's inventory needs, but places at most nine on the server.
+Guards: "keeps till shards above 9 on GitHub's runners on every attempt" in
+`scripts/ci-workflow.test.mjs` and "places no more of a family on the server than its server
+limit" in `scripts/ci-hosted-route.test.mjs`. Once Cloud admits `test-till-10` to `test-till-12`
+(Cloud item D737), remove the cap and the `server` field together.
 
 A1027 moved the Till to nine groups on 5 December 2026 using the table available that day.
-CI merges all nine coverage reports. The sequencer assigns whole files. A1870 moves the three
+CI merges every group's coverage report. The sequencer assigns whole files. A1870 moves the three
 equipment and profile suites out of `src/till-app.test.ts` into
 `src/till-app-device-management.test.ts` so they can run in a different group. The two
 files share the original app fixture and divide the original file's weight in proportion
@@ -3729,7 +3742,7 @@ it does not shorten a slow file or establish lower total runner minutes.
 | --- | --- | --- |
 | apps/server | test-server | 24 |
 | apps/dashboard | test-dashboard | 6 |
-| apps/till | test-till | 9 |
+| apps/till | test-till | 12 |
 
 For any row, collect only that job's logs from qualified runs in one coverage mode, then run:
 
@@ -3745,6 +3758,16 @@ file-count split while their jobs stay inside the four-minute target.
 The retained measurement inputs showed no relevant overlapping incident or download HTTP 5xx;
 the accepted jobs' slowest checkouts were at most 10 seconds. This exception supplies initial
 weights, not a measured speed improvement.
+
+**20 December 2026, A2128.** The Till table takes the medians of the eight passing Till jobs of
+[nightly 50569239487](https://github.com/clintongormley/waitron/actions/runs/50569239487) at
+`3557e6924e8a066bec518f6b16a11fea9cc981b8`; group 7 failed at its deadline, so its files keep
+their earlier weights. Every first checkout took at most ten seconds. Of the 957 paths
+`vitest list` gave on this branch, 849 take a new weight, 106 keep an old one and two
+(`src/screens/till-own-time.test.ts` and `src/state/order-alerts.test.ts`) have no row. Scored
+with `balancedShards`, the new table gives 995 file-seconds per group across nine groups and
+746 across twelve. The commands are those of the 6 December refresh below, with the logs of the
+passing jobs only.
 
 **16 December 2026, A2079.** The Till refresh used 45 passing coverage jobs from
 [11 December](https://github.com/clintongormley/waitron/actions/runs/48697460350),

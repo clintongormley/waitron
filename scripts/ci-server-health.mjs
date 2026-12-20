@@ -861,9 +861,9 @@ export async function healthCommand(command, requestOptions, { report, output, r
         const families = options.families.filter((family) => family.enabled);
         let remaining = answer.serverJobLimit ?? 0;
         const serverJobs = {};
-        for (const { id, count } of families) {
+        for (const { id, count, server = count } of families) {
           if (remaining === 0) break;
-          const selected = Math.min(count, remaining);
+          const selected = Math.min(count, server, remaining);
           serverJobs[id] = selected;
           remaining -= selected;
         }
