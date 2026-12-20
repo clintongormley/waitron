@@ -480,7 +480,7 @@ it("names the row and variant price that Save dropped from the submitted arrange
           unitPrice: "8.00",
           allergens: null,
           takeawayVatRate: "21.00",
-          primaryCategoryId: null,
+          categoryId: null,
           courseId: null,
         },
       },

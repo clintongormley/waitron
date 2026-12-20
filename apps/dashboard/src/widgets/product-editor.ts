@@ -164,7 +164,7 @@ const SERVER_FIELDS: Record<string, string> = {
   unitId: "unit",
   unitPrice: "unit-price",
   takeawayVatRate: "takeaway-tax",
-  primaryCategoryId: "primary",
+  categoryId: "primary",
   color: "product-color",
   active: "active",
   ordering: "ordering",
@@ -200,7 +200,7 @@ const DRAFT_ERROR_KEYS: Partial<Record<keyof ProductEditorDraft, string>> = {
   unitId: "unit",
   unitPrice: "unit-price",
   takeawayVatRate: "takeaway-tax",
-  primaryCategoryId: "primary",
+  categoryId: "primary",
   color: "product-color",
   modifiers: "modifier",
   ordering: "ordering",
@@ -221,7 +221,7 @@ function emptyDraft(defaultTakeawayVatRate = ""): ProductEditorDraft {
     ordering: "public",
     takeawayVatRate: defaultTakeawayVatRate,
     variants: [],
-    primaryCategoryId: null,
+    categoryId: null,
     color: null,
     modifiers: [],
     allergens: null,
@@ -497,7 +497,7 @@ export class ProductEditor extends LitElement {
         ? structuredClone(this.value)
         : {
             ...emptyDraft(this.defaultTakeawayVatRate),
-            primaryCategoryId: this.newCategoryId,
+            categoryId: this.newCategoryId,
           };
       this.generation++;
       this.#vatSchedule.reset(this.value);
@@ -820,7 +820,7 @@ export class ProductEditor extends LitElement {
       this.unitPickerOpen = false;
     }
     if (kind === "courses") this.change("courseId", id);
-    if (kind === "categories") this.change("primaryCategoryId", id);
+    if (kind === "categories") this.change("categoryId", id);
     if (kind === "extras" || kind === "options") {
       if (this.draft.modifiers.some((ref) => ref.kind === kind && ref.id === id)) return;
       this.change("modifiers", [...this.draft.modifiers, { kind, id }]);
@@ -902,7 +902,7 @@ export class ProductEditor extends LitElement {
     if (draft.inherited != null) {
       if (!(value.unitPrice ?? "").trim()) value.unitPrice = null;
       // A variant always has its product's category, unit and colour; the server refuses its own.
-      value.primaryCategoryId = null;
+      value.categoryId = null;
       value.unitId = null;
       value.color = null;
     }
@@ -1182,7 +1182,7 @@ export class ProductEditor extends LitElement {
       (value) => this.change("name", value),
       true,
     );
-    const fromCategory = categoryColor(this.draft.primaryCategoryId, this.#categoryNodes, null);
+    const fromCategory = categoryColor(this.draft.categoryId, this.#categoryNodes, null);
     return html`<div class="group" data-section="name">
       <dashboard-product-appearance
         .image=${this.draft.image}
@@ -1232,7 +1232,7 @@ export class ProductEditor extends LitElement {
   }
 
   private renderColor() {
-    const fromCategory = categoryColor(this.draft.primaryCategoryId, this.#categoryNodes, null);
+    const fromCategory = categoryColor(this.draft.categoryId, this.#categoryNodes, null);
     return html`<div class="group" data-section="color">
       ${menuColourField({
         color: this.draft.color,
@@ -1900,7 +1900,7 @@ export class ProductEditor extends LitElement {
           <wt-card raised data-section="identity">
             ${
               this.inherited
-                ? variantCategoryPath(this.inherited.primaryCategoryId, this.categories)
+                ? variantCategoryPath(this.inherited.categoryId, this.categories)
                 : nothing
             }${keyed(this.generation, this.renderName(fields))}${
               this.inherited
@@ -1909,19 +1909,15 @@ export class ProductEditor extends LitElement {
                     name: "primary",
                     label: t("editor.classification"),
                     categories: this.categories,
-                    value: this.draft.primaryCategoryId,
-                    color: this.draft.primaryCategoryId
-                      ? categoryColor(
-                          this.draft.primaryCategoryId,
-                          this.#categoryNodes,
-                          this.defaultColor,
-                        )
+                    value: this.draft.categoryId,
+                    color: this.draft.categoryId
+                      ? categoryColor(this.draft.categoryId, this.#categoryNodes, this.defaultColor)
                       : null,
                     noneLabel: t("categories.none"),
                     missingLabel: t("editor.missing_choice"),
                     error: this.error("primary"),
                     disabled: this.suspended,
-                    change: (id) => this.change("primaryCategoryId", id),
+                    change: (id) => this.change("categoryId", id),
                     add: (text) =>
                       this.dispatchEvent(
                         new CustomEvent("wt-create-related", {

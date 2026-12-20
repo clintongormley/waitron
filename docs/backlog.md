@@ -388,8 +388,7 @@ _Formerly A2 and B1._ Detail: [backlog/setup.md](backlog/setup.md).
   approved 2026-09-30).**
   [Detail](backlog/menu.md#product-folders-menus-that-include-menus-and-prep-station-routing-partly-built-design-approved-2026-09-30)
 
-- **Sales classification and the menus plan — what they left open.** `Product.categoryId` and
-  `primaryCategoryId` always hold the same value.
+- **Sales classification and the menus plan — what they left open.**
   Include the fiscal readiness test sale when finishing classification.
   [Detail](backlog/menu.md#sales-classification-and-the-menus-plan--what-they-left-open)
 

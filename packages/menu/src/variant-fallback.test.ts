@@ -209,7 +209,7 @@ describe("listProducts lists the parent alone, its variants nested under it", ()
         effective: {
           unitPrice: "4.00",
           takeawayVatRate: "21.00",
-          primaryCategoryId: f.wines,
+          categoryId: f.wines,
           allergens: { sulphites: {} },
           courseId: f.courseId,
         },
@@ -229,7 +229,7 @@ describe("listProducts lists the parent alone, its variants nested under it", ()
         effective: {
           unitPrice: "5.50",
           takeawayVatRate: "0.00",
-          primaryCategoryId: f.wines,
+          categoryId: f.wines,
           allergens: { milk: {} },
           courseId: f.ownCourseId,
         },
@@ -249,7 +249,7 @@ describe("listProducts lists the parent alone, its variants nested under it", ()
         effective: {
           unitPrice: "5.50",
           takeawayVatRate: "0.00",
-          primaryCategoryId: f.wines,
+          categoryId: f.wines,
           allergens: { milk: {} },
           courseId: f.ownCourseId,
         },
@@ -461,7 +461,7 @@ describe("readProductEditor", () => {
     image: libraryImageName("parent.jpg"),
     unitPrice: "4.00",
     unitId: f.glass,
-    primaryCategoryId: f.wines,
+    categoryId: f.wines,
     courseId: f.courseId,
     allergens: PARENT_ALLERGENS,
     dietaryDeclarations: ["vegan"],
@@ -477,7 +477,7 @@ describe("readProductEditor", () => {
       image: null,
       unitPrice: null,
       unitId: null,
-      primaryCategoryId: null,
+      categoryId: null,
       courseId: null,
       allergens: null,
       dietaryDeclarations: null,
@@ -495,7 +495,7 @@ describe("readProductEditor", () => {
       image: libraryImageName("large.jpg"),
       unitPrice: "5.50",
       unitId: null,
-      primaryCategoryId: null,
+      categoryId: null,
       courseId: f.ownCourseId,
       allergens: W175_PUBLISHED_ALLERGENS,
       dietaryDeclarations: ["vegetarian"],
@@ -572,7 +572,6 @@ describe("createProduct", () => {
       image: libraryImageName("cava.jpg"),
       unitId: f.largeGlass,
       categoryId: f.bottles,
-      primaryCategoryId: f.bottles,
     });
   });
 });

@@ -36,7 +36,6 @@ function product(id: string, name: string, overrides: Partial<Product> = {}): Pr
     id,
     modifiers: [],
     categoryId: null,
-    primaryCategoryId: null,
     name,
     customerName: { es: `${name} para clientes`, en: `${name} for guests` },
     unitId: "unit-each",

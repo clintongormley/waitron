@@ -87,7 +87,7 @@ export interface ListedVariant extends ProductVariant {
     allergens: ProductAllergens | null;
     unitPrice: string;
     takeawayVatRate: string;
-    primaryCategoryId: string | null;
+    categoryId: string | null;
     courseId: string | null;
   };
 }
@@ -101,9 +101,8 @@ export interface Product {
   id: string;
   /** The ordered extras and options lists attached to this product. */
   modifiers: ProductModifierRef[];
-  /** The main reporting category, or null for Uncategorised. `primaryCategoryId` is the same value. */
+  /** The main reporting category, or null for Uncategorised. */
   categoryId: string | null;
-  primaryCategoryId: string | null;
   /** The plain staff-facing name — what the dashboard, the till buttons and the sales reports show.
    * NOT NULL, so nothing downstream needs a fallback for it. */
   name: string;
@@ -182,7 +181,7 @@ export interface ProductEditorInput {
   /** The main reporting category: any category, or null for Uncategorised. Always null on a variant,
    * whose category is its parent's: a variant's save refuses any other value and clears a category
    * the variant still stores. */
-  primaryCategoryId: string | null;
+  categoryId: string | null;
   /** Its own tile colour; null takes its category's, and is the only value a variant's body may
    * hold. */
   color: CalendarColour | null;
@@ -222,7 +221,7 @@ export interface InheritedValues {
   /** The parent's unit, which is always the variant's. */
   unitId: string | null;
   /** The parent's category, which is always the variant's. */
-  primaryCategoryId: string | null;
+  categoryId: string | null;
   courseId: string | null;
   allergens: ProductAllergens | null;
   dietaryDeclarations: DietaryLabel[];

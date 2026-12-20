@@ -83,10 +83,7 @@ export function activeProductIdsInCategories(
   if (!categoryIds.length) return [];
   const subtree = categoryWithDescendants(categoryIds, categories);
   return products
-    .filter(
-      ({ active, primaryCategoryId }) =>
-        active && primaryCategoryId !== null && subtree.has(primaryCategoryId),
-    )
+    .filter(({ active, categoryId }) => active && categoryId !== null && subtree.has(categoryId))
     .map(({ id }) => id);
 }
 

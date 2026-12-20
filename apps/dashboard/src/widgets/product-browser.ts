@@ -504,8 +504,7 @@ export class ProductBrowser extends LitElement {
       );
     return {
       productIds: selection.productIds.filter(
-        (id) =>
-          !under(this.products.find((product) => product.id === id)?.primaryCategoryId ?? null),
+        (id) => !under(this.products.find((product) => product.id === id)?.categoryId ?? null),
       ),
       categoryIds: selection.categoryIds.filter((id) => !under(id, id)),
     };

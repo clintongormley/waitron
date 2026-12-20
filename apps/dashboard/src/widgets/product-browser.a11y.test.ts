@@ -6,16 +6,10 @@ import { DASHBOARD_ICONS } from "../icons.js";
 import { cleanupWidgets, expectNoA11yViolations, mountWidget } from "./test-helpers.js";
 import { ProductBrowser } from "./product-browser.js";
 import type { DashboardApi, Product } from "../api/client.js";
-const product = (
-  id: string,
-  name: string,
-  primaryCategoryId: string | null,
-  active = true,
-): Product => ({
+const product = (id: string, name: string, categoryId: string | null, active = true): Product => ({
   id,
   name,
-  primaryCategoryId,
-  categoryId: primaryCategoryId,
+  categoryId,
   active,
   modifiers: [],
   customerName: null,
@@ -391,7 +385,7 @@ describe.each(["light", "dark"] as const)("menu browser (%s)", (theme) => {
                     allergens: null,
                     unitPrice: "2.00",
                     takeawayVatRate: "4.00",
-                    primaryCategoryId: null,
+                    categoryId: null,
                     courseId: null,
                   },
                   courseId: null,

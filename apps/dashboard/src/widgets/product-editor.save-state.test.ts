@@ -47,7 +47,7 @@ const full: ProductEditorDraft = {
       active: false,
     },
   ],
-  primaryCategoryId: "drinks",
+  categoryId: "drinks",
   color: "red",
   modifiers: [
     { kind: "extras", id: "sauces" },
@@ -68,7 +68,7 @@ const variantPage: ProductEditorDraft = {
     unitPrice: "9.00",
     takeawayVatRate: "10.00",
     unitId: "each",
-    primaryCategoryId: "drinks",
+    categoryId: "drinks",
     courseId: "starters",
     allergens: { milk: {} },
     dietaryDeclarations: ["vegan"],
@@ -82,7 +82,7 @@ const variantPage: ProductEditorDraft = {
   modifiers: [],
   allergens: null,
   dietaryDeclarations: null,
-  primaryCategoryId: null,
+  categoryId: null,
   color: null,
   courseId: null,
 };

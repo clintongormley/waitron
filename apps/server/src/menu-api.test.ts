@@ -154,15 +154,15 @@ describe("folder selection routes", () => {
         ).status,
       ).toBe(204);
       const storedProducts = () =>
-        suite.db.all<{ id: string; active: number; primaryCategoryId: string }>(sql`
-          select id, active, category_id as primaryCategoryId
+        suite.db.all<{ id: string; active: number; categoryId: string }>(sql`
+          select id, active, category_id as categoryId
           from products where id in (${steak}, ${stew}) order by id
         `);
       const before = storedProducts();
       expect(before).toEqual(
         [
-          { id: steak, active: 1, primaryCategoryId: withActive },
-          { id: stew, active: 0, primaryCategoryId: withInactive },
+          { id: steak, active: 1, categoryId: withActive },
+          { id: stew, active: 0, categoryId: withInactive },
         ].sort((a, b) => a.id.localeCompare(b.id)),
       );
 
@@ -366,9 +366,7 @@ describe("folder selection routes", () => {
     expect(refusal.status).toBe(409);
     expect(await refusal.json()).toMatchObject({ error: { code: "category.parent_cycle" } });
     const listed = await send(app, "GET", "/management-api/products");
-    expect(await listed.json()).toContainEqual(
-      expect.objectContaining({ id, primaryCategoryId: parent }),
-    );
+    expect(await listed.json()).toContainEqual(expect.objectContaining({ id, categoryId: parent }));
   });
 
   it.each(["self", "descendant"])(
@@ -1766,7 +1764,7 @@ describe("unique category and product names", () => {
       ordering: "public",
       takeawayVatRate: "21.00",
       variants: [variant(name), variant(name.toLowerCase())],
-      primaryCategoryId: null,
+      categoryId: null,
       modifiers: [],
       allergens: null,
       dietaryDeclarations: [],
@@ -2060,7 +2058,6 @@ describe("mountMenuApi — products", () => {
     const product = (await res.json()) as {
       id: string;
       categoryId: string | null;
-      primaryCategoryId: string | null;
       name: string;
       customerName: Record<string, string> | null;
       unitPrice: string;
@@ -2069,9 +2066,9 @@ describe("mountMenuApi — products", () => {
       allergens: unknown;
       image: string | null;
     };
+    expect(product).not.toHaveProperty("primaryCategoryId");
     expect(product).toMatchObject({
       categoryId,
-      primaryCategoryId: categoryId,
       name: "ES black coffee",
       customerName: { es: "ES coffee con leche" },
       unitPrice: "1.20",
@@ -2084,7 +2081,9 @@ describe("mountMenuApi — products", () => {
     const list = await send(app, "GET", `/management-api/products`);
     expect(list.status).toBe(200);
     const rows = (await list.json()) as { id: string }[];
-    expect(rows.some((r) => r.id === product.id)).toBe(true);
+    const listed = rows.find((r) => r.id === product.id);
+    expect(listed).toMatchObject({ categoryId });
+    expect(listed).not.toHaveProperty("primaryCategoryId");
   });
 
   it("round-trips the complete product editor through its canonical routes", async () => {
@@ -2134,7 +2133,7 @@ describe("mountMenuApi — products", () => {
           active: true,
         },
       ],
-      primaryCategoryId: categoryId,
+      categoryId,
       modifiers: [{ kind: "options", id: optionListId }],
       allergens: {},
       dietaryDeclarations: ["vegetarian", "halal"],
@@ -2355,7 +2354,7 @@ describe("mountMenuApi — products", () => {
       ordering: "public",
       takeawayVatRate: "21.00",
       variants: [],
-      primaryCategoryId: null,
+      categoryId: null,
       modifiers: [],
       allergens: null,
       dietaryDeclarations: [],
@@ -2468,7 +2467,7 @@ describe("mountMenuApi — products", () => {
         kitchenName: "COFFEE",
         description: { es: "Tostado natural" },
         unitPrice: "2.00",
-        primaryCategoryId: categoryId,
+        categoryId,
         allergens: { milk: {} },
         dietaryDeclarations: ["vegan"],
         variants: [
@@ -2528,7 +2527,7 @@ describe("mountMenuApi — products", () => {
       kitchenName: "DOUBLE",
       description: null,
       unitPrice: "2.40",
-      primaryCategoryId: null,
+      categoryId: null,
       allergens: null,
       dietaryDeclarations: null,
       modifiers: [],
@@ -2537,7 +2536,7 @@ describe("mountMenuApi — products", () => {
         name: "ES coffee",
         description: { es: "Tostado natural" },
         unitPrice: "2.00",
-        primaryCategoryId: categoryId,
+        categoryId,
         allergens: { milk: {} },
         dietaryDeclarations: ["vegan"],
       },
@@ -2630,8 +2629,8 @@ describe("mountMenuApi — products", () => {
         await send(app, "GET", `/management-api/products/${variantId}/editor`)
       ).json()) as Record<string, unknown>;
       expect(value).toMatchObject({
-        primaryCategoryId: null,
-        inherited: { primaryCategoryId: categoryId },
+        categoryId: null,
+        inherited: { categoryId },
       });
       const put = (active: boolean) =>
         send(app, "PUT", `/management-api/products/${variantId}/editor`, {
@@ -2639,7 +2638,7 @@ describe("mountMenuApi — products", () => {
         });
       const removed = await put(true);
       expect(removed.status).toBe(200);
-      expect(await removed.json()).toMatchObject({ active: true, primaryCategoryId: null });
+      expect(await removed.json()).toMatchObject({ active: true, categoryId: null });
       expect(await storedCategory()).toBeNull();
       expect((await put(false)).status).toBe(200);
       await plantCategory();
@@ -2659,11 +2658,11 @@ describe("mountMenuApi — products", () => {
         await send(app, "GET", `/management-api/products/${variantId}/editor`)
       ).json()) as Record<string, unknown>;
       const refused = await send(app, "PUT", `/management-api/products/${variantId}/editor`, {
-        body: { ...value, primaryCategoryId: ownCategoryId },
+        body: { ...value, categoryId: ownCategoryId },
       });
       expect(refused.status).toBe(400);
       expect(await refused.json()).toMatchObject({
-        error: { code: "product.invalid", params: { field: "primaryCategoryId" } },
+        error: { code: "product.invalid", params: { field: "categoryId" } },
       });
       expect(await storedCategory()).toBe(ownCategoryId);
     });
@@ -2941,7 +2940,7 @@ describe("mountMenuApi — products", () => {
           allergens: { milk: {} },
           unitPrice: "2.40",
           takeawayVatRate: "4.00",
-          primaryCategoryId: categoryId,
+          categoryId,
           courseId: null,
         },
       }),
@@ -3212,22 +3211,8 @@ describe("mountMenuApi — products", () => {
     const folder = crypto.randomUUID();
     const course = crypto.randomUUID();
     for (const [method, path, extra, status, code, params] of [
-      [
-        "POST",
-        create,
-        { primaryCategoryId: folder },
-        400,
-        "category.not_found",
-        { categoryId: folder },
-      ],
-      [
-        "PUT",
-        update,
-        { primaryCategoryId: folder },
-        400,
-        "category.not_found",
-        { categoryId: folder },
-      ],
+      ["POST", create, { categoryId: folder }, 400, "category.not_found", { categoryId: folder }],
+      ["PUT", update, { categoryId: folder }, 400, "category.not_found", { categoryId: folder }],
       ["POST", create, { courseId: course }, 400, "course.not_found", { courseId: course }],
       [
         "POST",
@@ -3388,7 +3373,7 @@ describe("mountMenuApi — products", () => {
         ordering: "public",
         takeawayVatRate: "21.00",
         variants: [],
-        primaryCategoryId: null,
+        categoryId: null,
         modifiers: [],
         allergens: null,
         dietaryDeclarations: [],
@@ -5773,7 +5758,7 @@ describe("menu routes whose own checks refuse a negative price", () => {
       ordering: "public",
       takeawayVatRate: "21.00",
       variants: [variant("A", "2.00"), variant("B", "3.00")],
-      primaryCategoryId: null,
+      categoryId: null,
       modifiers: [],
       allergens: {},
       dietaryDeclarations: [],
@@ -7423,7 +7408,7 @@ describe("the product editor's save of a takeaway rate", () => {
             active: true,
           },
         ],
-        primaryCategoryId: null,
+        categoryId: null,
         modifiers: [],
         allergens: null,
         dietaryDeclarations: [],

@@ -148,7 +148,7 @@ export async function setMainReportingCategory(
   tx: Transaction,
   productId: string,
   categoryId: string | null,
-): Promise<{ primaryCategoryId: string | null }> {
+): Promise<{ categoryId: string | null }> {
   const [product] = await tx
     .select({ id: products.id })
     .from(products)
@@ -159,5 +159,5 @@ export async function setMainReportingCategory(
     .update(products)
     .set({ categoryId, updatedAt: now() })
     .where(eq(products.id, product.id));
-  return { primaryCategoryId: categoryId };
+  return { categoryId };
 }

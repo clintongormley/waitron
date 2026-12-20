@@ -706,7 +706,7 @@ export class ProductList extends LitElement {
           {
             kind: "product" as const,
             key: product.id,
-            parentKey: this.view === "tree" ? keyOf(product.primaryCategoryId) : null,
+            parentKey: this.view === "tree" ? keyOf(product.categoryId) : null,
             product,
             variant: null,
           },
@@ -734,8 +734,8 @@ export class ProductList extends LitElement {
     for (const product of this.products) {
       if (!product.active) continue;
       root.products++;
-      if (product.primaryCategoryId === null) continue;
-      const category = entry(product.primaryCategoryId);
+      if (product.categoryId === null) continue;
+      const category = entry(product.categoryId);
       category.products++;
       if (
         !product.available ||
@@ -864,7 +864,7 @@ export class ProductList extends LitElement {
     const item = variant ?? product;
     const { color, inheritedFrom } =
       product.color === null
-        ? this.#inheritedColor(product.primaryCategoryId)
+        ? this.#inheritedColor(product.categoryId)
         : { color: product.color, inheritedFrom: undefined };
     return productMedia({
       key: item.id,
@@ -973,7 +973,7 @@ export class ProductList extends LitElement {
       row.kind === "folder"
         ? row.folder.parentId
         : row.kind === "product"
-          ? row.product.primaryCategoryId
+          ? row.product.categoryId
           : null;
     const parent = id === null ? undefined : this.#categoryById.get(id);
     if (!parent) return "";

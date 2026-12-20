@@ -515,7 +515,7 @@ category's own row. For display the browser sums disjoint outermost subtrees and
 directly selected categories and active products from the contents counts. The delete request sends each selected category's freshly read counts.
 
 The former per-category delete, dependants and product-membership routes are retired. Use the
-category selection operations above. The product editor still saves `primaryCategoryId`, which
+category selection operations above. The product editor saves `categoryId`, which
 must be `null` on a variant; a variant body naming a category, or any body
 sending the removed `categoryIds` or `labelIds`, is refused with `product.invalid`.
 

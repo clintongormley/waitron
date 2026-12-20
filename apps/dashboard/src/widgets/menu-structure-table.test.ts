@@ -36,7 +36,6 @@ function product(id: string, name: string, image: string | null = null): Product
     id,
     modifiers: [],
     categoryId: null,
-    primaryCategoryId: null,
     name,
     customerName: { es: `${name} para clientes`, en: `${name} for guests` },
     unitId: "unit-each",
@@ -175,7 +174,7 @@ function burgerWithVariants(): Product {
       unitPrice: "2.00",
       allergens: null,
       takeawayVatRate: "21.00",
-      primaryCategoryId: null,
+      categoryId: null,
       courseId: null,
     },
   };

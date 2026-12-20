@@ -23,7 +23,7 @@ const inherited: InheritedValues = {
   unitPrice: "3.00",
   takeawayVatRate: "10.00",
   unitId: null,
-  primaryCategoryId: null,
+  categoryId: null,
   courseId: null,
   description: null,
   image: null,

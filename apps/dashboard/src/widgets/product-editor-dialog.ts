@@ -541,7 +541,7 @@ export class ProductEditorDialog implements ReactiveController {
           event.stopPropagation();
           if (event.detail.kind === "categories" && this.#child.kind === null) {
             this.#categorySeed = event.detail.text ?? "";
-            this.#categoryParent = this.#editor()!.currentValue.primaryCategoryId;
+            this.#categoryParent = this.#editor()!.currentValue.categoryId;
           }
           this.#child.open(event.detail.kind);
         }}

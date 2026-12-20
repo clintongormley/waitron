@@ -112,7 +112,6 @@ const products: Product[] = [
     id: "p1",
     modifiers: [],
     categoryId: "c1",
-    primaryCategoryId: "c1",
     name: "Croquettes",
     customerName: { es: "Homemade ham croquettes" },
     unitId: "u1",
@@ -160,7 +159,7 @@ const value: ProductEditorValue = {
   takeawayVatRateWas: "10.00",
   takeawayVatChanges: [],
   variants: [],
-  primaryCategoryId: "c1",
+  categoryId: "c1",
   color: null,
   // One attachment the editor's Modifiers section shows, so the tests below can tell an unrelated
   // save carrying it back untouched from one that wipes it.
@@ -632,8 +631,8 @@ describe("menu-screen", () => {
   it("keeps a saved availability through an older reply and a failed refresh", async () => {
     onTestFinished(() => sessionStorage.removeItem("waitron.products.table"));
     const original = [
-      { ...products[0]!, primaryCategoryId: null },
-      { ...products[0]!, id: "p2", name: "Toast", primaryCategoryId: null },
+      { ...products[0]!, categoryId: null },
+      { ...products[0]!, id: "p2", name: "Toast", categoryId: null },
     ];
     const setProductAvailability = vi.fn().mockResolvedValue(undefined);
     const api = Object.assign(
@@ -672,7 +671,7 @@ describe("menu-screen", () => {
     const saved = deferred<void>();
     const setProductAvailability = vi.fn().mockReturnValue(saved.promise);
     const api = stubApi({
-      listProducts: vi.fn().mockResolvedValue([{ ...products[0]!, primaryCategoryId: null }]),
+      listProducts: vi.fn().mockResolvedValue([{ ...products[0]!, categoryId: null }]),
       setProductAvailability,
     });
     const { el } = await mountWidget<ProductsScreen>("dashboard-products-screen", { api });
@@ -691,7 +690,7 @@ describe("menu-screen", () => {
   it.each([false, true])(
     "keeps focus near a switched dish that leaves the filter (%s)",
     async (hasNeighbors) => {
-      const product = { ...products[0]!, primaryCategoryId: null };
+      const product = { ...products[0]!, categoryId: null };
       const before = { ...product, id: "bread", name: "Bread" };
       const after = { ...product, id: "toast", name: "Toast" };
       const rows = hasNeighbors ? [before, product, after] : [product];
@@ -729,7 +728,7 @@ describe("menu-screen", () => {
       ...products[0]!,
       id: `p${index}`,
       name: `Dish ${index + 10}`,
-      primaryCategoryId: null,
+      categoryId: null,
     }));
     const refreshed = many.map((dish) => (dish.id === "p0" ? { ...dish, available: false } : dish));
     const saved = deferred<void>();
@@ -795,7 +794,7 @@ describe("menu-screen", () => {
       ...products[0]!,
       id: `p${index}`,
       name: `Dish ${index + 10}`,
-      primaryCategoryId: null,
+      categoryId: null,
     }));
     const api = stubApi({ listProducts: vi.fn().mockResolvedValue(many), setProductAvailability });
     const { el, host } = await mountWidget<ProductsScreen>("dashboard-products-screen", { api });
@@ -4073,7 +4072,7 @@ describe("menu-screen", () => {
               allergens: null,
               unitPrice: "8.50",
               takeawayVatRate: "10.00",
-              primaryCategoryId: "c1",
+              categoryId: "c1",
               courseId: null,
             },
             courseId: null,
@@ -4206,7 +4205,7 @@ describe("menu-screen", () => {
       description: null,
       unitId: null,
       unitPrice: null,
-      primaryCategoryId: null,
+      categoryId: null,
       modifiers: [],
       allergens: null,
       dietaryDeclarations: null,
@@ -4217,7 +4216,7 @@ describe("menu-screen", () => {
         unitPrice: "8.50",
         takeawayVatRate: "10.00",
         unitId: "u1",
-        primaryCategoryId: "c1",
+        categoryId: "c1",
         courseId: null,
         allergens: {},
         dietaryDeclarations: ["vegetarian"],
@@ -4984,7 +4983,6 @@ describe("menu-screen", () => {
           {
             ...products[0]!,
             categoryId: null,
-            primaryCategoryId: null,
             unit: { ...products[0]!.unit, abbreviation: { es: "ud", en: "en-unit" } },
           },
         ]),
@@ -5209,7 +5207,6 @@ it("paints All products' square, an uncategorised product and a new product's in
     id: "p2",
     name: "Artesian water",
     categoryId: null,
-    primaryCategoryId: null,
   };
   const api = Object.assign(
     stubApi({
@@ -5341,9 +5338,7 @@ it("A462 Products root closure clears category URL through native tree events", 
   localStorage.setItem("waitron.products.view", "tree");
   sessionStorage.clear();
   const api = stubApi({
-    listProducts: vi
-      .fn()
-      .mockResolvedValue([{ ...products[0]!, primaryCategoryId: "b", categoryId: "b" }]),
+    listProducts: vi.fn().mockResolvedValue([{ ...products[0]!, categoryId: "b" }]),
     listCategories: vi.fn().mockResolvedValue([
       { id: "d", name: "Drinks", parentId: null, color: null },
       { id: "b", name: "Beer", parentId: "d", color: null },
@@ -5467,7 +5462,7 @@ it("retries creating a coloured category from product search without reading cou
   expect(inside.error).toBe("");
   expect(root.querySelector("wt-form-actions")!.error).toBe("");
   await userEvent.click(add);
-  await expect.poll(() => product.currentValue.primaryCategoryId).toBe(saved.id);
+  await expect.poll(() => product.currentValue.categoryId).toBe(saved.id);
   const request = { name: "Hot dishes", parentId: "c1", color: "red" };
   expect(vi.mocked(api.createCategory).mock.calls).toEqual([[request], [request], [request]]);
   expect(category.shadowRoot!.querySelector(".value")!.textContent!.trim()).toBe(

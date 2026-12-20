@@ -119,7 +119,6 @@ it.each<[number, number, "capped" | "page", number]>([
     const products = Array.from({ length: 40 }, (_, index) => ({
       id: `p${index}`,
       name: `Product ${index}`,
-      primaryCategoryId: null,
       categoryId: null,
       active: true,
       menuId: "menu-lunch",

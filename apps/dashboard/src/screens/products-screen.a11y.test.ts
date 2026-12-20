@@ -25,7 +25,6 @@ const products: Product[] = [
     id: "p1",
     modifiers: [],
     categoryId: "c1",
-    primaryCategoryId: "c1",
     name: "Ham croquettes",
     customerName: { es: "Croquetas caseras de jamón ibérico" },
     unitId: "u1",
@@ -387,13 +386,12 @@ describe.each(["light", "dark"] as const)("named extras archive warnings (%s)", 
                 allergens: null,
                 unitPrice: "8.50",
                 takeawayVatRate: "10.00",
-                primaryCategoryId: "c1",
+                categoryId: "c1",
               },
             };
             const product = {
               ...products[0]!,
               categoryId: entry === "folder" ? "c1" : null,
-              primaryCategoryId: entry === "folder" ? "c1" : null,
               variants: [variant],
             };
             const names = [

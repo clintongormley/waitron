@@ -28,7 +28,7 @@ const coffee: ProductEditorDraft = {
   variants: [],
   allergens: { milk: {} },
   dietaryDeclarations: ["vegan"],
-  primaryCategoryId: "drinks",
+  categoryId: "drinks",
   color: null,
   modifiers: [],
   courseId: null,
@@ -99,7 +99,7 @@ const variantPage: ProductEditorDraft = {
     unitPrice: "3.00",
     takeawayVatRate: "10.00",
     unitId: "each",
-    primaryCategoryId: "drinks",
+    categoryId: "drinks",
     courseId: "starters",
     allergens: { milk: {} },
     dietaryDeclarations: ["vegan"],
@@ -112,7 +112,7 @@ const variantPage: ProductEditorDraft = {
   takeawayVatRate: null,
   allergens: null,
   dietaryDeclarations: null,
-  primaryCategoryId: null,
+  categoryId: null,
   courseId: null,
 };
 
@@ -186,7 +186,7 @@ describe.each(["light", "dark"] as const)("product editor accessibility (%s)", (
                   : state === "variant-page" || state === "takeaway-variant"
                     ? variantPage
                     : state === "categories" || state === "category-tree"
-                      ? { ...coffee, primaryCategoryId: "wine" }
+                      ? { ...coffee, categoryId: "wine" }
                       : state === "ordering"
                         ? { ...coffee, ordering: "staff_only" }
                         : state === "photo"
@@ -196,7 +196,7 @@ describe.each(["light", "dark"] as const)("product editor accessibility (%s)", (
                             : state === "color-own"
                               ? { ...coffee, color: "red" }
                               : state === "color-category-none"
-                                ? { ...coffee, primaryCategoryId: "food" }
+                                ? { ...coffee, categoryId: "food" }
                                 : coffee,
         extraLists,
         optionLists,

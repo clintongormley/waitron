@@ -166,9 +166,9 @@ export function parseProductEditorInput(
     "modifiers",
     isVariant,
   );
-  const primaryCategoryId = nullableId(body.primaryCategoryId, "primaryCategoryId");
+  const categoryId = nullableId(body.categoryId, "categoryId");
   // A variant's category is always its parent's.
-  if (isVariant && primaryCategoryId !== null) invalid("primaryCategoryId");
+  if (isVariant && categoryId !== null) invalid("categoryId");
   const color = colorOrNull(body.color ?? null, () => invalid("color"));
   // A variant's colour is always its parent's.
   if (isVariant && color !== null) invalid("color");
@@ -230,7 +230,7 @@ export function parseProductEditorInput(
     takeawayVatRate: takeawayRate,
     ...takeawayRateWas,
     variants,
-    primaryCategoryId,
+    categoryId,
     color,
     modifiers: attachments,
     allergens,
