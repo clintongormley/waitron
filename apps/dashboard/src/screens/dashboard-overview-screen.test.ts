@@ -423,6 +423,61 @@ describe("dashboard-overview-screen", () => {
     expect(overdue.top - sellers.bottom).toBeCloseTo(16);
   });
 
+  it("shows the first local failure when both reads fail", async () => {
+    const failed = vi.fn().mockRejectedValue({ status: 500, code: "server.internal" });
+    const { el } = await mountWidget<OverviewScreen>("dashboard-overview-screen", {
+      api: stubApi({ getSalesOverview: failed, getOverdueOrders: failed }),
+    });
+    await flush(el);
+    const root = el.shadowRoot!;
+    expect(root.querySelectorAll("[data-first-read-retry]")).toHaveLength(1);
+    const alert = root.querySelector("[role=alert]")!;
+    expect(alert.textContent).toContain(t("overview.sales_failed"));
+    expect(alert.textContent).not.toContain(t("overview.overdue_failed"));
+  });
+
+  it("retries sales and overdue orders together, then only the remaining failure", async () => {
+    setLocale("en");
+    const sales = vi
+      .fn()
+      .mockRejectedValueOnce({ code: "connection.failed" })
+      .mockResolvedValue(overview);
+    let fail!: (error: unknown) => void;
+    const pending = new Promise((_, reject) => {
+      fail = reject;
+    });
+    const overdue = vi
+      .fn()
+      .mockRejectedValueOnce({ code: "server.internal" })
+      .mockReturnValueOnce(pending)
+      .mockResolvedValue({ orders: overdueOrders });
+    const { el } = await mountWidget<OverviewScreen>("dashboard-overview-screen", {
+      api: stubApi({ getSalesOverview: sales, getOverdueOrders: overdue }),
+    });
+    await flush(el);
+    const root = el.shadowRoot!;
+    expect(root.querySelectorAll("[data-first-read-failed]")).toHaveLength(1);
+    expect(root.querySelector("[data-test=overdue]")).toBeNull();
+    expect(root.querySelector("[role=alert]")?.textContent).toContain("Can't reach the box.");
+    const retry = () => root.querySelector<HTMLElement>("[data-first-read-retry]")!;
+    retry().focus();
+    await userEvent.keyboard("{Enter}");
+    await expect
+      .poll(() => root.querySelector("[data-test=count-sales]")?.textContent)
+      .toContain("42");
+    expect(retry().hasAttribute("loading")).toBe(true);
+    fail({ code: "server.internal" });
+    await expect.poll(() => retry().hasAttribute("loading")).toBe(false);
+    expect(root.querySelector("[role=alert]")?.textContent).toContain(t("overview.overdue_failed"));
+    retry().focus();
+    await userEvent.keyboard("{Enter}");
+    await expect.poll(() => root.querySelector("[data-first-read-failed]")).toBeNull();
+    await expect.poll(() => root.activeElement).toBe(root.querySelector("h1"));
+    expect(sales).toHaveBeenCalledTimes(2);
+    expect(overdue).toHaveBeenCalledTimes(3);
+    expect(overdueRows(root)?.length).toBeGreaterThan(0);
+  });
+
   it("shows the error banner when the load rejects", async () => {
     const api = stubApi({
       getSalesOverview: vi.fn().mockRejectedValue({ code: "server.internal" }),
@@ -601,8 +656,6 @@ describe("dashboard-overview-screen — overdue orders (KDS order-timing alerts)
       expect(state().overdueErrorKey).toBe("server.internal");
       expect(root.querySelector("[data-test=overdue-error]")).not.toBeNull();
       expect(overdueRows(root)).toHaveLength(2);
-      // An OVERDUE failure never touches the overview's OWN field, and never shows the top banner
-      // (that banner is reserved for `overviewErrorKey`).
       expect(state().overviewErrorKey).toBeNull();
       expect(root.querySelector("[data-test=error]")).toBeNull();
 
@@ -644,32 +697,33 @@ describe("dashboard-overview-screen — overdue orders (KDS order-timing alerts)
     }
   });
 
-  it("(b-init) a failing overdue-orders fetch on initial load leaves the sales-overview tiles rendered, with its OWN inline note", async () => {
+  it("(b-init) a failing overdue-orders fetch on initial load leaves the sales-overview tiles rendered, with its own retry panel", async () => {
     const api = stubApi({
       getOverdueOrders: vi.fn().mockRejectedValue({ code: "server.internal" }),
     });
     const { el } = await mountWidget<OverviewScreen>("dashboard-overview-screen", { api });
     await flush(el);
     const root = el.shadowRoot!;
-    // The sales-overview cards render normally: the overdue failure must not blank them, and must not
-    // raise the TOP banner (that's reserved for the overview's own failures).
     expect(root.querySelector("[data-test=gross-total]")!.textContent).toContain("1279,50\u00a0€");
     expect(root.querySelector("[data-test=count-sales]")!.textContent).toContain("42");
     expect(root.querySelector("[data-test=top-sellers]")).not.toBeNull();
     expect(root.querySelector("[data-test=error]")).toBeNull();
-    // The overdue tile itself never got data (neither the list nor the calm zero-state) — instead it
-    // shows its OWN inline error note, distinct from "no overdue orders".
     expect(root.querySelector("[data-test=overdue-count]")).toBeNull();
     expect(root.querySelector("[data-test=overdue-table]")).toBeNull();
     expect(root.querySelector("[data-test=overdue] [role=status]")).toBeNull();
     expect(root.querySelector("[data-test=overdue-error]")).not.toBeNull();
+    const panel = root.querySelector("[data-first-read-failed]")!.getBoundingClientRect();
+    expect(root.querySelector("time")!.getBoundingClientRect().bottom).toBeLessThanOrEqual(
+      panel.top,
+    );
+    expect(root.querySelector(".cards")!.getBoundingClientRect().top - panel.bottom).toBe(12);
     expect((el as unknown as { overviewErrorKey: string | null }).overviewErrorKey).toBeNull();
     expect((el as unknown as { overdueErrorKey: string | null }).overdueErrorKey).toBe(
       "server.internal",
     );
   });
 
-  it("(vice versa) a failing sales-overview fetch on initial load leaves the overdue tile rendered, with NO inline note of its own", async () => {
+  it("(vice versa) a failing sales-overview fetch on initial load leaves the overdue tile rendered, without an overdue failure", async () => {
     const api = stubApi({
       getSalesOverview: vi.fn().mockRejectedValue({ code: "server.internal" }),
       getOverdueOrders: vi.fn().mockResolvedValue({ orders: overdueOrders }),

@@ -17,11 +17,9 @@ const shared = new Set([
   "packages/ui/src/components/wt-slider.ts",
 ]);
 const existing: Readonly<Record<string, number>> = {
-  "apps/dashboard/src/screens/dashboard-overview-screen.ts": 1,
   "apps/dashboard/src/screens/email-settings-panel.ts": 1,
   "apps/dashboard/src/screens/menu-list-layout.ts": 1,
   "apps/dashboard/src/screens/recovery-pack-card.ts": 1,
-  "apps/dashboard/src/screens/units-screen.ts": 1,
   "apps/dashboard/src/screens/venue-defaults-panel.ts": 1,
   "apps/dashboard/src/screens/venue-privacy-panel.ts": 1,
   "apps/dashboard/src/widgets/hours-record.ts": 1,
@@ -29,7 +27,6 @@ const existing: Readonly<Record<string, number>> = {
   "apps/setup/src/widgets/drive-backups.ts": 1,
   "packages/fiscal-verifactu/src/setup/first-fiscal-screen.ts": 1,
   "packages/fiscal-verifactu/src/setup/recovery-hour.ts": 1,
-  "packages/venue-service/src/dashboard/special-day-painter.ts": 1,
 };
 const selectorLine = /^[ \t]*(?=[.#[\]\w*:~+>&])([.#[\]\w*:~+>&, \t-]+?)(\{|,[ \t]*$)/;
 const errorClass = /\.error(?![\w-])/;

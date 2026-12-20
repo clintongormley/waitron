@@ -1,3 +1,5 @@
+import { firstReadNotice } from "@waitron/ui/src/first-read-notice.js";
+import { readStateCopy } from "@waitron/ui/src/i18n/read-state-strings.js";
 import type { ContentLanguages, DeleteImpact } from "@waitron/shared";
 import {
   ListRefusalActions,
@@ -16,7 +18,7 @@ import type { DeleteDialogCopy } from "@waitron/ui/src/components/wt-delete-dial
 import { selectionEscape } from "@waitron/ui/src/components/wt-selecting-header.js";
 import { LitElement, css, html, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
-import { tableNoMatches } from "@waitron/dashboard-kit";
+import { panelReadFailure, tableNoMatches } from "@waitron/dashboard-kit";
 import type { DashboardApi } from "../api/client.js";
 import type {
   ProductUsingUnit,
@@ -38,7 +40,12 @@ import {
 import { unitDataColumns, unitPhoneRow } from "./units-table.js";
 import { guideHref } from "../help-guide.js";
 import { currentLocale, fill, t } from "../i18n/t.js";
-import { deletePreviewReadError } from "../widgets/dashboard-read-notice.js";
+import { PanelRetry } from "./panel-retry.js";
+import {
+  dashboardReadError,
+  dashboardReadNoticeStyles,
+  deletePreviewReadError,
+} from "../widgets/dashboard-read-notice.js";
 import { REASSIGN_EACH, unitMovePicker } from "../widgets/unit-move-picker.js";
 import { unitRefusalErrors, type UnitFormErrors } from "../widgets/unit-form.js";
 import "@waitron/ui/src/components/wt-button.js";
@@ -53,7 +60,6 @@ import { titleRowStyles } from "../widgets/title-row.js";
 
 type ReassignmentDraft = { products: string[]; target: string };
 
-type UnitError = { code?: string };
 type UnitDeletion = {
   unit: Unit;
   impact: DeleteImpact | null;
@@ -74,10 +80,14 @@ const productPhoneRow = (product: ProductUsingUnit) => ({
 export class UnitsScreen extends LitElement {
   static override styles = [
     ListRefusalActions.styles,
+    dashboardReadNoticeStyles,
     baseStyles,
     pageTitleStyles,
     titleRowStyles,
     css`
+      .read-failure {
+        margin-block-end: var(--wt-space-3);
+      }
       :host {
         display: block;
       }
@@ -102,9 +112,6 @@ export class UnitsScreen extends LitElement {
       }
       wt-data-table::part(decimal-example) {
         color: var(--wt-color-text-muted);
-      }
-      .error {
-        color: var(--wt-color-danger);
       }
       .in-use-summary {
         margin: 0 0 var(--wt-space-3);
@@ -141,11 +148,9 @@ export class UnitsScreen extends LitElement {
   readonly #queries = new DashboardQueries(
     this,
     () => this.api,
-    (error) => this.#showReadError(error),
-    (error) => {
-      if (this.error === error) this.#showError(null);
-    },
+    () => this.requestUpdate(),
   );
+  readonly #retry = new PanelRetry(this, "wt-data-table, .read-failure", () => this.#load(true));
   readonly #impactQueries = new DashboardQueries(
     this,
     () => this.api,
@@ -160,9 +165,7 @@ export class UnitsScreen extends LitElement {
   @state() private editorOpen = false;
   @state() private editing: Unit | null = null;
   @state() private busy = false;
-  @state() private error: UnitError | null = null;
-  /** Whether `error` is a read's failure, the only message a later read's failure may replace. */
-  #readErrorShown = false;
+  @state() private productsFailure: { unit: Unit; error: unknown } | null = null;
   @state() private fieldErrors: UnitFormErrors = {};
   @state() private inUseUnitId: string | null = null;
   @state() private inUseProducts: ProductUsingUnit[] = [];
@@ -246,25 +249,30 @@ export class UnitsScreen extends LitElement {
     void this.#load();
   }
 
-  async #load(): Promise<void> {
-    this.loading = true;
-    try {
-      await Promise.all([
+  async #load(retry = false): Promise<void> {
+    if (!retry) this.loading = true;
+    const products = this.productsFailure;
+    await Promise.allSettled([
+      (!retry || this.#queries.failing("listUnitsWithProductCounts")) &&
         this.#queries.watch("listUnitsWithProductCounts", [], (value) => {
           this.units = value;
           this.#unitsLoaded = true;
           void this.#restoreAddress();
         }),
+      (!retry || this.#queries.failing("getContentLanguages")) &&
         this.#queries.watch("getContentLanguages", [], (value) => {
           this.languages = value;
           setContentLanguages(value);
         }),
-      ]);
-    } catch (error) {
-      this.#showReadError(error);
-    } finally {
-      this.loading = false;
-    }
+      retry && products && this.#retryProducts(products.unit),
+    ]);
+    this.loading = false;
+  }
+
+  #retryProducts(unit: Unit) {
+    if (!this.address.onList) return this.#openUnitProducts(unit);
+    this.#productsAddressRead = null;
+    return this.#restoreAddress();
   }
 
   async #restoreAddress(): Promise<void> {
@@ -277,6 +285,7 @@ export class UnitsScreen extends LitElement {
     ) {
       this.#pendingProductsRead = undefined;
       this.#productsAddressRead = null;
+      this.productsFailure = null;
     }
     if (!this.address.onList) return;
     if (this.editing && (target?.window !== "unit" || target.id !== this.editing.id))
@@ -326,16 +335,6 @@ export class UnitsScreen extends LitElement {
     this.linkUnavailable = false;
   }
 
-  #showError(error: UnitError | null, fromRead = false): void {
-    this.error = error;
-    this.#readErrorShown = fromRead;
-  }
-
-  /** A read's failure never replaces an action's message. */
-  #showReadError(error: unknown): void {
-    if (this.error === null || this.#readErrorShown) this.#showError(error as UnitError, true);
-  }
-
   #renderCreate() {
     return html`<wt-button data-test="create" variant="primary" @click=${this.#openCreate}
       >${t("units.add")}</wt-button
@@ -351,7 +350,7 @@ export class UnitsScreen extends LitElement {
 
   #openEditor(unit: Unit | null): void {
     this.editing = unit;
-    this.#showError(null);
+    this.productsFailure = null;
     this.fieldErrors = {};
     this.editorOpen = true;
   }
@@ -381,7 +380,7 @@ export class UnitsScreen extends LitElement {
     event.stopPropagation();
     if (this.busy) return;
     this.busy = true;
-    this.#showError(null);
+    this.productsFailure = null;
     this.fieldErrors = {};
     try {
       const canonical = this.editing
@@ -431,7 +430,7 @@ export class UnitsScreen extends LitElement {
     event.stopPropagation();
     if (this.busy || this.deleting) return;
     this.#discardPendingAddress();
-    this.#showError(null);
+    this.productsFailure = null;
     this.focusTarget = unitMenuOpener(event.currentTarget as HTMLElement);
     this.deleting = { unit, impact: null, readError: "", actionError: "" };
     this.#readDeleteImpact(unit.id);
@@ -468,10 +467,11 @@ export class UnitsScreen extends LitElement {
     if (this.busy || this.#pendingProductsRead) return;
     const read = Symbol();
     this.#pendingProductsRead = read;
-    this.#showError(null);
+    if (this.productsFailure?.unit.id !== unit.id) this.productsFailure = null;
     try {
       const products = await this.api.listUnitProducts(unit.id);
       if (this.#pendingProductsRead !== read) return;
+      this.productsFailure = null;
       this.#setInUse(unit.id, products);
       await this.updateComplete;
       const modal = this.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-modal"]>(
@@ -484,7 +484,7 @@ export class UnitsScreen extends LitElement {
       await close.updateComplete;
       if (this.inUseUnitId === unit.id) close.focus();
     } catch (error) {
-      if (this.#pendingProductsRead === read) this.#showReadError(error);
+      if (this.#pendingProductsRead === read) this.productsFailure = { unit, error };
     } finally {
       if (this.#pendingProductsRead === read) this.#pendingProductsRead = undefined;
     }
@@ -744,6 +744,14 @@ export class UnitsScreen extends LitElement {
   override render() {
     const locale = currentLocale();
     const languages = this.languages ?? currentContentLanguages();
+    const list = this.#queries.failure("listUnitsWithProductCounts");
+    const language = this.#queries.failure("getContentLanguages");
+    const products = this.productsFailure;
+    const failure = panelReadFailure(
+      list && dashboardReadError(list.error, t("units.load_error")),
+      language && dashboardReadError(language.error, t("content_languages.load_error")),
+      products ? dashboardReadError(products.error, t("products.load_error")) : undefined,
+    );
     const productUnit = this.units.find((unit) => unit.id === this.inUseUnitId);
     const productHeading = t("units.products_heading").replace(
       "{name}",
@@ -764,14 +772,9 @@ export class UnitsScreen extends LitElement {
         <div class="header-actions">${this.#renderCreate()}</div>
       </div>
       <p class="description">${t("units.description")}</p>
-      ${
-        this.error
-          ? html`<div class="error" role="alert">
-              ${this.error.code ? codeMessage(this.error.code) : t("units.load_error")}
-            </div>`
-          : nothing
-      }
+      ${!list && failure ? html`<div class="read-failure">${firstReadNotice(failure.unreachable ? "unreachable" : { failed: failure.message }, readStateCopy(locale), this.#retry.start, true, this.#retry.out)}</div>` : nothing}
       <wt-data-table
+        .readError=${list && failure && { ...failure, retry: this.#retry.start }}
         noMatchesMessage=${tableNoMatches()}
         filterSearchPlaceholder=${t("categories.combobox_search")}
         filterNoResultsLabel=${t("categories.combobox_no_results")}

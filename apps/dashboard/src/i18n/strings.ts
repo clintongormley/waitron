@@ -3548,6 +3548,8 @@ export const en = {
   "reports.department_note":
     "Each bill counts under its invoice’s recorded department. Payments without an invoice stay Unallocated until the invoice is issued; earlier live reports update too. Tips are included in cash and card.",
   "overview.title": "Today at a glance",
+  "overview.sales_failed": "Sales could not be loaded.",
+  "overview.overdue_failed": "Orders taking too long could not be loaded.",
   "overview.takings_title": "Takings today",
   "overview.bills_closed": "Bills closed",
   "overview.tender_total": "Tender total",
@@ -9020,6 +9022,8 @@ export const es: Record<StringKey, string> = {
   "reports.department_note":
     "Cada cuenta se asigna al departamento registrado en su factura. Los pagos sin factura quedan Sin asignar hasta que se emita; los informes anteriores sin cerrar también se actualizan. El efectivo y la tarjeta incluyen las propinas.",
   "overview.title": "Hoy de un vistazo",
+  "overview.sales_failed": "No se pudieron cargar las ventas.",
+  "overview.overdue_failed": "No se pudieron cargar los pedidos que tardan demasiado.",
   "overview.takings_title": "Recaudación de hoy",
   "overview.bills_closed": "Cuentas cerradas",
   "overview.tender_total": "Total cobrado",

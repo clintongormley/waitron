@@ -15,6 +15,8 @@ export const catalanOverview = {
   "reports.department_note":
     "Cada compte s’assigna al departament que consta a la factura. Els pagaments sense factura queden com a «Sense assignar» fins que s’emeti la factura. Els informes anteriors encara oberts també s’actualitzen. Els imports en efectiu i amb targeta inclouen les propines.",
   "overview.title": "Avui d’una ullada",
+  "overview.sales_failed": "No s’han pogut carregar les vendes.",
+  "overview.overdue_failed": "No s’han pogut carregar les comandes que triguen massa.",
   "overview.takings_title": "Cobraments d’avui",
   "overview.bills_closed": billsClosed,
   "overview.tender_total": "Total cobrat",
@@ -48,6 +50,8 @@ export const catalanOverview = {
 
 export const valencianOverview = {
   "overview.title": "Hui d’una ullada",
+  "overview.sales_failed": "No s’han pogut carregar les vendes.",
+  "overview.overdue_failed": "No s’han pogut carregar les comandes que tarden massa.",
   "overview.takings_title": "Cobraments de hui",
   "overview.counts_title": "Registres de hui",
   "overview.empty_sellers": "Encara no hi ha vendes hui",
