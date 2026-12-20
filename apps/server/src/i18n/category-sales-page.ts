@@ -28,7 +28,7 @@ const catalan: CategorySalesWords = {
   },
   range: (from, to) => `Des de ${from} fins a ${to}`,
   day: (day) => `Dia ${day}`,
-  extrasIntoDish: "Extres comptats amb el seu plat",
+  extrasIntoDish: "Extres sumats al seu plat",
   gross: "Brut",
   net: "Net",
   uncategorised: "Sense categoria",

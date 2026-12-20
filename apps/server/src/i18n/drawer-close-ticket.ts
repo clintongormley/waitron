@@ -8,7 +8,7 @@ const catalan = {
   cashRefunds: "Devolucions en efectiu",
   cashIn: "Entrades d’efectiu",
   cashOut: "Sortides d’efectiu",
-  expected: "Efectiu previst",
+  expected: "Efectiu esperat",
   counted: "Efectiu comptat",
   difference: "Diferència",
   afterCount: "Moviment d’efectiu després del recompte",
