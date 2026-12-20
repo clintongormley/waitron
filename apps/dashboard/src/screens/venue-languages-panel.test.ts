@@ -674,7 +674,7 @@ it.each([
   expect(trigger.textContent).toContain("Catalan");
 });
 
-it("names a regional version's base and asks for its versions to be removed before the base", async () => {
+it("names a regional version's base and says it can't be removed while its versions are in use", async () => {
   const model = {
     ...saved,
     content: { defaultLanguage: "es", languages: ["es", "en", "en-GB"] },
@@ -689,7 +689,7 @@ it("names a regional version's base and asks for its versions to be removed befo
     "· blank names use English",
   );
   expect(row("en").querySelector("p.hint")?.textContent).toContain(
-    "Remove English (United Kingdom) first.",
+    "Can't be removed with English (United Kingdom) in use.",
   );
 });
 
