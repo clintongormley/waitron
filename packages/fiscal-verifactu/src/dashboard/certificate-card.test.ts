@@ -1,7 +1,12 @@
 import { userEvent } from "vitest/browser";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { render } from "lit";
-import { currentLocale, setLocale, type DashboardRequest } from "@waitron/dashboard-kit";
+import {
+  currentLocale,
+  setLocale,
+  type DashboardRequest,
+  type VenueConnectionFailure,
+} from "@waitron/dashboard-kit";
 import { VERIFACTU_DASHBOARD } from "./index.js";
 import type { CertificateCardView } from "./client.js";
 import type { AeatCertificateCard } from "./certificate-card.js";
@@ -50,6 +55,7 @@ afterEach(() => {
 async function mount(
   answer: () => Promise<unknown>,
   readOnly = false,
+  onConnectionFailure?: VenueConnectionFailure,
 ): Promise<{ card: AeatCertificateCard; request: ReturnType<typeof vi.fn> }> {
   const request = vi.fn(answer);
   const handle = VERIFACTU_DASHBOARD.settingsPanels![0]!.create({
@@ -58,7 +64,7 @@ async function mount(
   const host = document.createElement("div");
   document.body.append(host);
   hosts.push(host);
-  render(handle.render(readOnly), host);
+  render(handle.render(readOnly, onConnectionFailure), host);
   const card = host.querySelector("dashboard-aeat-certificate-card") as AeatCertificateCard;
   await vi.waitFor(() =>
     expect(card.shadowRoot?.querySelector("[data-state]:not([data-state=loading])")).not.toBeNull(),
@@ -351,6 +357,42 @@ describe("dashboard-aeat-certificate-card", () => {
     expect(button(card)).not.toBeNull();
     expect(request).toHaveBeenCalledTimes(2);
     expect(request.mock.calls[1]).toEqual(request.mock.calls[0]);
+  });
+
+  it("leaves a lost connection to the settings page's shared retry and reports when it reads again", async () => {
+    const report = vi.fn<VenueConnectionFailure>();
+    const { card, request } = await mount(
+      async () => {
+        throw { code: "connection.timed_out" };
+      },
+      false,
+      report,
+    );
+    expect(
+      card.shadowRoot!.querySelector("[data-test=first-read-notice], [role=alert]"),
+    ).toBeNull();
+    expect(card.shadowRoot!.querySelector("[data-first-read-retry]")).toBeNull();
+    expect(card.shadowRoot!.textContent).not.toContain("Can't reach the box.");
+    expect(report).toHaveBeenLastCalledWith(true, expect.any(Function));
+    request.mockResolvedValueOnce(view({}));
+    await report.mock.lastCall![1]();
+    await card.updateComplete;
+    expect(card.shadowRoot!.querySelector("[data-state]")!.getAttribute("data-state")).toBe(
+      "loaded",
+    );
+    expect(button(card)).not.toBeNull();
+    expect(report).toHaveBeenLastCalledWith(false, expect.any(Function));
+    report.mockClear();
+    card.remove();
+    expect(report).toHaveBeenCalledExactlyOnceWith(false, expect.any(Function));
+  });
+
+  it("draws its own lost-connection notice when no settings page shares a retry", async () => {
+    const { card } = await mount(async () => {
+      throw { code: "connection.timed_out" };
+    });
+    expect(card.shadowRoot!.textContent).toContain("Can't reach the box.");
+    expect(card.shadowRoot!.querySelector("[data-first-read-retry]")).not.toBeNull();
   });
 
   it.each([

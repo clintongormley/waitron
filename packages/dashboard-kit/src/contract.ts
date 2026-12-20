@@ -184,6 +184,8 @@ export interface CalendarViewEntry {
 /** A Venue settings tab key; the app validates each contributed panel's tab against its own list. */
 export type SettingsTabId = string;
 
+export type VenueConnectionFailure = (failed: boolean, retry: () => Promise<unknown>) => void;
+
 /** A panel a module adds to a Venue settings tab. The page owns the h1. */
 export interface DashboardSettingsPanel {
   /** Unique across core and module panels. */
@@ -193,7 +195,9 @@ export interface DashboardSettingsPanel {
   order?: number;
   requiresPermission: string;
   readPermission?: string;
-  create(ctx: DashboardModuleContext): { render(readOnly?: boolean): TemplateResult };
+  create(ctx: DashboardModuleContext): {
+    render(readOnly?: boolean, onConnectionFailure?: VenueConnectionFailure): TemplateResult;
+  };
 }
 
 /** One period's starting menu and the menus staff can switch to in it. */

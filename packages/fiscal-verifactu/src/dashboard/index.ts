@@ -70,10 +70,11 @@ export const VERIFACTU_DASHBOARD: DashboardContribution = {
       create: (ctx) => {
         const client = new AeatCertificateClient(ctx.request);
         return {
-          render: (readOnly = false) =>
+          render: (readOnly = false, onConnectionFailure) =>
             html`<dashboard-aeat-certificate-card
               .client=${client}
               .readOnly=${readOnly}
+              .onConnectionFailure=${onConnectionFailure}
               .permissionContinuation=${ctx.permissionContinuation}
             ></dashboard-aeat-certificate-card>`,
         };
