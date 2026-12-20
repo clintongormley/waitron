@@ -6,7 +6,7 @@ import type {
   PreviousCertificate,
 } from "./box-tls-repair.js";
 import { renderConnectionPage } from "./connection-bootstrap-page.js";
-import { CONNECTION_DEVICES, CONNECTION_TEXT } from "./connection-bootstrap-strings.js";
+import { CONNECTION_DEVICES, CONNECTION_TEXT } from "./i18n/connection-bootstrap-page.js";
 import { TOUCH_FIRST_CONDITION } from "./detect-device.js";
 import { DECLARATION_LINK_WORDS } from "./i18n/declaration-page.js";
 import { CERTIFICATE_WORDS, NOT_SET_UP_WORDS, TRUST_PAGE_WORDS } from "./i18n/trust-page.js";

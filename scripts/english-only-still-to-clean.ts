@@ -232,7 +232,6 @@ export const STILL_TO_CLEAN: readonly string[] = [
   "apps/server/src/conflict-issuance.test.ts",
   "apps/server/src/conflict-payment-recovery.test.ts",
   "apps/server/src/connection-bootstrap-page.test.ts",
-  "apps/server/src/connection-bootstrap-strings.ts",
   "apps/server/src/content-translations-api.test.ts",
   "apps/server/src/counter-handover.test.ts",
   "apps/server/src/current-orders.test.ts",

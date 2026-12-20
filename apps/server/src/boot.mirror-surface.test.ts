@@ -30,7 +30,7 @@ import { holdChartNamingMainBox } from "./testing/membership-doc-fixture.js";
 import { writeTlsSet } from "./testing/box-tls.js";
 import { writePendingAdoption, type PendingAdoption } from "./finish-adoption.js";
 import { mintSelfSignedServerCert, reissueServerLeaf } from "./self-signed-cert.js";
-import { CONNECTION_TEXT } from "./connection-bootstrap-strings.js";
+import { CONNECTION_TEXT } from "./i18n/connection-bootstrap-page.js";
 import { leafHostnamesFor } from "./box-name.js";
 import { resetObserver } from "./testing/connection-reset.js";
 import { mintMasterKey } from "./testing/master-key.js";

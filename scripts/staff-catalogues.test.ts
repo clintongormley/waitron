@@ -3787,7 +3787,7 @@ import { setupPageWords } from "../apps/print-agent/src/i18n/setup-page.js";
 import {
   CONNECTION_TEXT,
   CONNECTION_DEVICES,
-} from "../apps/server/src/connection-bootstrap-strings.js";
+} from "../apps/server/src/i18n/connection-bootstrap-page.js";
 import {
   TRUST_PAGE_WORDS,
   CERTIFICATE_WORDS,

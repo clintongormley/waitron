@@ -2,16 +2,15 @@ import { readdirSync } from "node:fs";
 import { dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 import { beforeAll, describe, expect, it } from "vitest";
-import { CONNECTION_DEVICE_ES, CONNECTION_TEXT } from "../connection-bootstrap-strings.js";
 import { SETUP_PLACEHOLDER_HTML } from "../setup-api.js";
 import { renderTrustPage } from "../trust-page.js";
 import { holderStalledText } from "./recovery-page.js";
 
 // The Waitron machine is "the box" in English and "servidor" in Spanish, never "equipo" (owner,
 // 2026-11-22). Weaker than its name: it reads every export of the tables in this folder (calling a
-// function export with placeholder arguments, and skipping one that throws), the connection page's
-// tables, the trust page's and the setup placeholder's visible text; not other pages written
-// inline, nor log lines and command-line output.
+// function export with placeholder arguments, and skipping one that throws), the trust page's and
+// the setup placeholder's visible text; not other pages written inline, nor log lines and
+// command-line output.
 const OTHER_SERVERS = [
   /\b(mail|SMTP|time)[- ]servers?\b/gi,
   /\bthe Servers page\b/g,
@@ -82,8 +81,6 @@ function allTexts(): [string, string][] {
     for (const [name, value] of Object.entries(exports)) collect(value, `${file}:${name}`, out);
   for (const kind of ["server", "restore", "rejoin", "provisioning", "script"] as const)
     collect(holderStalledText(kind), `holderStalledText(${kind})`, out);
-  collect(CONNECTION_TEXT, "connection:CONNECTION_TEXT", out);
-  collect(CONNECTION_DEVICE_ES, "connection:CONNECTION_DEVICE_ES", out);
   out.push(["setup:SETUP_PLACEHOLDER_HTML", visibleText(SETUP_PLACEHOLDER_HTML)]);
   return [...out, ...trustPages()];
 }
@@ -111,7 +108,7 @@ describe("the server's pages' word for the Waitron machine", () => {
       "./start-clock-waiting.ts:START_CLOCK_WAITING_WORDS",
       "./box-emails.ts:BOX_EMAIL_WORDS",
       "./trust-page.ts:NOT_SET_UP_WORDS",
-      "connection:CONNECTION_TEXT",
+      "./connection-bootstrap-page.ts:CONNECTION_TEXT",
       "setup:SETUP_PLACEHOLDER_HTML",
       "trustPage(false,undefined,false)",
       "holderStalledText(server)",
