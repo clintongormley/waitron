@@ -1,11 +1,12 @@
 // Weaker than its name: it reads the token files as text, finds a declaration by its exact name only
-// in the blocks below, and never renders the page.
+// in the blocks below, and never checks browser layout.
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import ts from "typescript";
 import { expect, it } from "vitest";
 import {
   BOX_PAGE_STYLE,
+  formLine,
   GUIDE_PAGE_TOKENS,
   GUIDE_THEME_KEY,
 } from "../apps/server/src/guide-pages.js";
@@ -13,6 +14,8 @@ import { TRUST_PAGE_LOGO_STYLE, TRUST_PAGE_LOGO_SVG } from "../apps/server/src/t
 import { offlinePageStyles } from "../apps/till/offline-page-styles.js";
 import { THEME_STORAGE_KEY } from "../packages/ui/src/theme-choice.js";
 
+import { createSetupApp } from "../apps/print-agent/src/setup-page.js";
+import { FORM_MESSAGE_STYLE } from "../packages/ui-core/src/form-message-style.js";
 import { sourceFilesIn } from "./no-till-as-issuer.mjs";
 
 const root = join(import.meta.dirname, "..");
@@ -95,6 +98,7 @@ it.each(standalonePages)("$file keeps the card and tokens in step", ({ css, file
   const names = new Set([...css.matchAll(/var\((--wt-[\w-]+)/g)].map(([, name]) => name!));
   expect(names.size).toBeGreaterThan(0);
   for (const name of names) {
+    if (file === printAgent && name === "--wt-form-message-margin") continue;
     const expected = declared(BOX_PAGE_STYLE, name);
     expect(expected, name).toHaveLength(1);
     expect(declared(css, name), name).toEqual(expected);
@@ -104,6 +108,26 @@ it.each(standalonePages)("$file keeps the card and tokens in step", ({ css, file
     expect(declared(placeholder, "color")).toEqual(["var(--wt-color-text-muted)"]);
     expect(declared(placeholder, "opacity")).toEqual(["1"]);
   }
+});
+
+it("the print agent uses the box refusal line and its complete style", async () => {
+  const app = createSetupApp({
+    snapshot: async () => ({
+      status: { phase: "unconfigured", current: null, serverUrl: null },
+      joined: false,
+      outOfTouch: false,
+      config: null,
+    }),
+    configure: async () => true,
+    beginNetworkReset: async () => true,
+    cancelNetworkReset: async () => true,
+    envLocked: false,
+    defaultName: "kitchen",
+    now: () => 0,
+  });
+  const html = await (await app.request("/network/reset", { method: "POST" })).text();
+  expect(html).toContain(formLine("A network reset is not available now."));
+  expect(html).toContain(FORM_MESSAGE_STYLE);
 });
 
 it.each([offlineTill, printAgent])("%s inlines the box logo with decorative markup", (file) => {

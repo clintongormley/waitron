@@ -33,6 +33,7 @@ export interface SetupPageWords {
   bluetoothUnavailable: string;
   bluetoothReason: Record<BluetoothUnavailableReason, string>;
   networkRefused: string;
+  requestFailed: string;
   alreadyJoined: string;
   addressReadOnly: string;
   resetUnavailable: string;
@@ -80,7 +81,8 @@ export const setupPageWords: Record<SetupPageWords["lang"], SetupPageWords> = {
     },
     networkRefused:
       "This setup page is not available on the network while the print agent is connected.",
-    alreadyJoined: "The print agent is already joined.",
+    requestFailed: "Request unsuccessful, please try again.",
+    alreadyJoined: "This print agent has already joined a box.",
     addressReadOnly: "The box address is fixed by this agent's container.",
     resetUnavailable: "A network reset is not available now.",
     noReset: "There is no network reset to cancel.",
@@ -129,7 +131,8 @@ export const setupPageWords: Record<SetupPageWords["lang"], SetupPageWords> = {
     },
     networkRefused:
       "Esta página de configuración no está disponible en la red mientras el agente de impresión está conectado.",
-    alreadyJoined: "El agente de impresión ya está vinculado.",
+    requestFailed: "No se pudo completar la solicitud. Inténtalo de nuevo.",
+    alreadyJoined: "Este agente de impresión ya está vinculado a un servidor.",
     addressReadOnly: "La dirección del servidor está fijada en el contenedor de este agente.",
     resetUnavailable: "Ahora no se puede restablecer la conexión de red.",
     noReset: "No hay ningún restablecimiento de red pendiente que cancelar.",

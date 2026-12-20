@@ -48,6 +48,15 @@ function request(
   return Promise.resolve(app.request(path, init, peer(address)));
 }
 
+async function refusal(response: Response, words: string) {
+  expect(response.status).toBe(409);
+  expect(response.headers.get("content-type")).toContain("text/html");
+  const html = await response.text();
+  expect(html.match(/role="alert"/g)).toHaveLength(1);
+  expect(html).toContain(`<span>${words}</span></p>`);
+  return html;
+}
+
 const RUNNING: AgentStatus = {
   phase: "running",
   serverUrl: "https://box.test",
@@ -536,16 +545,27 @@ describe("createSetupApp — mutations", () => {
           snapshot({ status: RUNNING, config: CONFIG, joined: true, outOfTouch: false }),
       }),
     );
-    expect((await request(app, "/setup", setupRequest, address)).status).toBe(expectedStatus);
+    const response = await request(app, "/setup", setupRequest, address);
+    expect(response.status).toBe(expectedStatus);
+    if (expectedStatus === 409) {
+      const html = await refusal(response, "This print agent has already joined a box.");
+      expect(html).toContain('</dl><p class="form-message"');
+      expect(html).not.toContain("<form");
+    }
     expect(configure).not.toHaveBeenCalled();
   });
 
   it("returns 409 when approval wins the race after the setup snapshot", async () => {
     const configure = vi.fn(async () => false);
-    const app = createSetupApp(deps({ configure }));
+    const read = vi
+      .fn(async () => snapshot({ status: RUNNING, joined: true, outOfTouch: true }))
+      .mockResolvedValueOnce(snapshot());
+    const app = createSetupApp(deps({ configure, snapshot: read }));
     const response = await request(app, "/setup", setupRequest, "192.168.20.5");
-    expect(response.status).toBe(409);
-    expect(await response.text()).toBe("The print agent is already joined.");
+    const html = await refusal(response, "This print agent has already joined a box.");
+    expect(html).toContain('</dl><p class="form-message"');
+    expect(html).toContain('action="/network/reset"');
+    expect(html).not.toContain('action="/setup"');
     expect(configure).toHaveBeenCalledOnce();
   });
 
@@ -602,15 +622,21 @@ describe("createSetupApp — mutations", () => {
     expect(pending).toContain('action="/network/reset/cancel"');
   });
 
-  it("refuses reset outside its state and reports a stale serialized precondition", async () => {
+  it("keeps the address form when reset is unavailable", async () => {
     const beginNetworkReset = vi.fn(async () => true);
     const unavailable = createSetupApp(deps({ beginNetworkReset }));
-    expect(
-      (await request(unavailable, "/network/reset", { method: "POST" }, "192.168.20.5")).status,
-    ).toBe(409);
+    const page = await refusal(
+      await request(unavailable, "/network/reset", { method: "POST" }, "192.168.20.5"),
+      "A network reset is not available now.",
+    );
+    expect(page).toMatch(
+      /connect this print agent\.<\/p><p class="form-message".*\s*<form method="post" action="\/setup"/,
+    );
     expect(beginNetworkReset).not.toHaveBeenCalled();
+  });
 
-    beginNetworkReset.mockResolvedValueOnce(false);
+  it("keeps Reset when a refused reset is still offered", async () => {
+    const beginNetworkReset = vi.fn(async () => false);
     const stale = createSetupApp(
       deps({
         beginNetworkReset,
@@ -619,8 +645,9 @@ describe("createSetupApp — mutations", () => {
       }),
     );
     const response = await request(stale, "/network/reset", { method: "POST" }, "192.168.20.5");
-    expect(response.status).toBe(409);
-    expect(await response.text()).toBe("A network reset is not available now.");
+    const html = await refusal(response, "Request unsuccessful, please try again.");
+    expect(html).toMatch(/role="alert".*<\/p>\s*<form method="post" action="\/network\/reset"/);
+    expect(beginNetworkReset).toHaveBeenCalledOnce();
   });
 
   it("refuses reset on the venue's spare, which the page does not offer", async () => {
@@ -638,12 +665,13 @@ describe("createSetupApp — mutations", () => {
       }),
     );
     const response = await request(app, "/network/reset", { method: "POST" }, "192.168.20.5");
-    expect(response.status).toBe(409);
-    expect(await response.text()).toBe("A network reset is not available now.");
+    const html = await refusal(response, "A network reset is not available now.");
+    expect(html).toContain("venue's spare");
+    expect(html).not.toContain("<form");
     expect(beginNetworkReset).not.toHaveBeenCalled();
   });
 
-  it("allows cancel only during a countdown and reports a stale serialized precondition", async () => {
+  it("offers Reset when Cancel has no countdown", async () => {
     const cancelNetworkReset = vi.fn(async () => true);
     const noCountdown = createSetupApp(
       deps({
@@ -652,12 +680,17 @@ describe("createSetupApp — mutations", () => {
           snapshot({ status: RUNNING, config: CONFIG, joined: true, outOfTouch: true }),
       }),
     );
-    expect(
-      (await request(noCountdown, "/network/reset/cancel", { method: "POST" }, "192.168.20.5"))
-        .status,
-    ).toBe(409);
+    const page = await refusal(
+      await request(noCountdown, "/network/reset/cancel", { method: "POST" }, "192.168.20.5"),
+      "There is no network reset to cancel.",
+    );
+    expect(page).toContain('</dl><p class="form-message"');
+    expect(page).toContain('action="/network/reset"');
     expect(cancelNetworkReset).not.toHaveBeenCalled();
+  });
 
+  it("keeps the countdown and Cancel if cancellation fails", async () => {
+    const cancelNetworkReset = vi.fn(async () => true);
     const active = createSetupApp(
       deps({
         cancelNetworkReset,
@@ -682,8 +715,56 @@ describe("createSetupApp — mutations", () => {
       { method: "POST" },
       "192.168.20.5",
     );
-    expect(response.status).toBe(409);
-    expect(await response.text()).toBe("There is no network reset to cancel.");
+    const html = await refusal(response, "Request unsuccessful, please try again.");
+    expect(html).toMatch(
+      /Resetting in 5:00.*\s*<p class="form-message".*\s*<form method="post" action="\/network\/reset\/cancel"/,
+    );
+    expect(cancelNetworkReset).toHaveBeenCalledTimes(2);
+  });
+
+  it.each(["/setup", "/network/reset", "/network/reset/cancel"])(
+    "hides the page if the agent connects during %s",
+    async (url) => {
+      const fail = vi.fn(async () => false);
+      const read = vi
+        .fn(async () => snapshot({ joined: true, status: RUNNING }))
+        .mockResolvedValueOnce(
+          snapshot({
+            joined: url !== "/setup",
+            outOfTouch: true,
+            ...(url.endsWith("/cancel") ? { resetAt: 301_000 } : {}),
+          }),
+        );
+      const app = createSetupApp(
+        deps({
+          snapshot: read,
+          configure: fail,
+          beginNetworkReset: fail,
+          cancelNetworkReset: fail,
+        }),
+      );
+      const response = await request(app, url, setupRequest, "192.168.20.5");
+      expect(fail).toHaveBeenCalledOnce();
+      expect(response.status).toBe(403);
+      expect(await response.text()).toBe(
+        "This setup page is not available on the network while the print agent is connected.",
+      );
+    },
+  );
+
+  it("keeps the read-only address after a reset loses its countdown", async () => {
+    const read = vi
+      .fn(async () => snapshot({ config: CONFIG }))
+      .mockResolvedValueOnce(snapshot({ joined: true, outOfTouch: true, resetAt: 301_000 }));
+    const app = createSetupApp(
+      deps({ snapshot: read, envLocked: true, cancelNetworkReset: async () => false }),
+    );
+    const html = await refusal(
+      await request(app, "/network/reset/cancel", { method: "POST" }),
+      "There is no network reset to cancel.",
+    );
+    expect(html).toContain('https://box.test</dd></dl><p class="form-message"');
+    expect(html).not.toContain("<form");
   });
 });
 

@@ -50,7 +50,7 @@ const ALLOWED: ReadonlyArray<{ file: string; lines: number; reason: string }> = 
     file: "apps/print-agent/src/setup-page.ts",
     lines: 2,
     reason:
-      "an HTML string the print agent's server builds, with no script or front-end bundle; the app does not depend on @waitron/ui or @waitron/ui-core",
+      "an HTML string the print agent's server builds, with an inline refusal script and no front-end bundle; the app does not depend on @waitron/ui or @waitron/ui-core",
   },
   {
     file: "apps/server/src/recovery-start-again.ts",
