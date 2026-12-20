@@ -3,7 +3,7 @@ import { page } from "vitest/browser";
 import { afterEach, expect, it, vi } from "vitest";
 import { LiveData } from "@waitron/dashboard-kit";
 import { cleanupWidgets, expectNoA11yViolations, mountWidget } from "./test-helpers.js";
-import { codeMessage } from "../i18n/codes.js";
+
 import { allergenLabel } from "../i18n/domain.js";
 import { en, es } from "../i18n/strings.js";
 import { currentLocale, fill, setLocale, t } from "../i18n/t.js";
@@ -863,6 +863,32 @@ it("explains payment states and an unnamed party in Spanish", async () => {
   expect(words).not.toContain(" · received");
 });
 
+it("shows shapes and retries only the current order after a failed read", async () => {
+  setLocale("en-GB");
+  let reject!: (error: unknown) => void;
+  const getOrder = vi
+    .fn()
+    .mockReturnValueOnce(
+      new Promise((_, fail) => {
+        reject = fail;
+      }),
+    )
+    .mockResolvedValue(detail);
+  const api = { getOrder, liveData: new LiveData() } as unknown as DashboardApi;
+  const { el } = await mountWidget<OrderDetailDialog>("dashboard-order-detail-dialog", {
+    api,
+    orderId: "bill-1",
+  });
+  const root = el.shadowRoot!;
+  await expect.poll(() => root.querySelector("wt-placeholder")).toBeTruthy();
+  reject({ code: "server.internal" });
+  await expect.poll(() => root.textContent).toContain("Order details could not be loaded.");
+  root.querySelector<HTMLElement>("[data-first-read-retry]")!.click();
+  await expect.poll(() => root.textContent).toContain("Soup");
+  expect(getOrder).toHaveBeenCalledTimes(2);
+  expect(getOrder).toHaveBeenLastCalledWith("bill-1");
+});
+
 it("clears a failed load's message once the server answers again", async () => {
   setLocale("en-GB");
   const liveData = new LiveData();
@@ -873,8 +899,8 @@ it("clears a failed load's message once the server answers again", async () => {
     orderId: "bill-1",
   });
   await vi.waitFor(() =>
-    expect(el.shadowRoot!.querySelector("[role=alert]")?.textContent).toBe(
-      codeMessage("connection.failed"),
+    expect(el.shadowRoot!.querySelector("[role=alert]")?.textContent?.trim()).toBe(
+      "Can't reach the box.",
     ),
   );
   getOrder.mockResolvedValue(detail);

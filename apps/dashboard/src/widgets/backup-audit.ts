@@ -16,7 +16,7 @@ import {
   formatRecentMinute,
   subscribeLocalDay,
 } from "@waitron/shared";
-import { formatVenueZone } from "@waitron/dashboard-kit";
+import { formatVenueZone, isUnreachableReadError } from "@waitron/dashboard-kit";
 import type { DashboardApi } from "../api/client.js";
 import type { BackupAuditView } from "../api/backup-api.js";
 import { DashboardQueries } from "../api/query-controller.js";
@@ -104,7 +104,18 @@ export class BackupAudit extends LitElement {
       )
       .catch(() => undefined);
   }
+  @property({ attribute: false }) onConnectionFailure?: (failed: boolean) => void;
+
+  override updated(): void {
+    this.onConnectionFailure?.(isUnreachableReadError(this.readFailure?.error));
+  }
+
+  retryConnectionRead() {
+    if (isUnreachableReadError(this.readFailure?.error)) return this.#load();
+  }
+
   #readNotice() {
+    if (this.onConnectionFailure && isUnreachableReadError(this.readFailure?.error)) return nothing;
     return this.readFailure
       ? dashboardReadNotice(
           this.readFailure.error,

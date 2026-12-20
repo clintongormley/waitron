@@ -11,8 +11,7 @@ Move the remaining Dashboard read errors to the shared panel. Units, Overview, t
 Profile read, the Menus status reset and the special-day season read each have one local
 style allowance in `scripts/shared-refusal-lines.test.ts` (`units-screen.ts`,
 `dashboard-overview-screen.ts`, `profile-screen.styles.ts`, `menu-list-layout.ts` and
-`special-day-painter.ts`). The invoice list’s More action and the order detail read use
-plain alerts without allowances.
+`special-day-painter.ts`). The invoice list’s More action uses a plain alert without an allowance.
 Shared tables and the Menus and Set menus lists show the loading shapes. Servers and the alerts
 popup offer Try again after a failed list read.
 Catalogue editors and previews use shared first-read shapes. Products, Units, Extras and Options
@@ -46,12 +45,10 @@ Fiscal filing and the AEAT certificate use the shared shapes and retry panel. Th
 can show two retries if both business details and the certificate lose the connection. In the
 last part, pass the shared connection callback through the module handle and check one retry
 for both reads in the browser.
-Orders retries failed page and staff reads together.
+Orders retries failed page and staff reads together. An open order shares the outage retry.
 Convert the remaining first reads and empty lists by area.
 Card readers, the Venue tab, Translations, the Menus editor, Box status, the Backups page, Devices, Printers, Handover intervals, Check card payments, Approvals, Email and the till's Department transfers each use one retry for reads
-that lose the box connection together. Check card payments does not while
-its SumUp comparison is open, which shows a second panel; A1799's last part gives that page one
-"Can't reach the box." panel. Shared delete previews, My hours and its day, and Till
+that lose the box connection together. Check card payments includes the open SumUp comparison. Shared delete previews, My hours and its day, and Till
 Clock in, Kitchen startup, device zones, the cash-float read and Department transfers use the same panel. So do the
 menu preview, the set menu editor, the list of menus to copy dishes from, Access roles, the
 Floor plan editor and Box status. So do the setting lookup window, Diagnostics' log, Cloud

@@ -1,6 +1,6 @@
 import { LitElement, css, html, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
-import { panelReadFailure, tableNoMatches } from "@waitron/dashboard-kit";
+import { isUnreachableReadError, panelReadFailure, tableNoMatches } from "@waitron/dashboard-kit";
 import {
   ListRefusalActions,
   DialogEntryHistory,
@@ -692,12 +692,18 @@ export class OrdersScreen extends LitElement {
       refusal && PANEL_FIELDS.some((field) => field === refusal.field) ? refusal.message : "";
     const orders = !refusal && this.#queries.failure("listOrdersPage");
     const staff = this.#queries.failure("listOrderStaff");
-    const failure = orders
-      ? panelReadFailure(
-          dashboardReadError(orders.error, t("orders.load_failed")),
-          staff && dashboardReadError(staff.error, t("orders.staff_load_failed")),
-        )
-      : undefined;
+    const orderDown = !!orders && isUnreachableReadError(orders.error);
+    const staffDown = !!staff && isUnreachableReadError(staff.error);
+    const inWindow = detailOrderId !== null && (orderDown || staffDown);
+    const failure =
+      orders && !(inWindow && orderDown)
+        ? panelReadFailure(
+            dashboardReadError(orders.error, t("orders.load_failed")),
+            staff &&
+              !(inWindow && staffDown) &&
+              dashboardReadError(staff.error, t("orders.staff_load_failed")),
+          )
+        : undefined;
     const rows = orders && this.#shownQuery !== this.#pages.query ? [] : (this.page?.rows ?? []);
     return html`<div class="heading">
         <h1 tabindex="-1">${t("orders.title")}</h1>
@@ -714,7 +720,7 @@ export class OrdersScreen extends LitElement {
             : nothing
         }
       </div>
-      ${staff && !orders ? html`<div class="staff-failure">${dashboardReadNotice(staff.error, this.#retry.start, t("orders.staff_load_failed"), this.#retry.out)}</div>` : nothing}
+      ${staff && !(inWindow && staffDown) && (!orders || (inWindow && orderDown)) ? html`<div class="staff-failure">${dashboardReadNotice(staff.error, this.#retry.start, t("orders.staff_load_failed"), this.#retry.out)}</div>` : nothing}
       <wt-data-table
         dense-rows
         noMatchesMessage=${tableNoMatches()}
@@ -783,6 +789,7 @@ export class OrdersScreen extends LitElement {
       <dashboard-order-detail-dialog
         .api=${this.api}
         .orderId=${detailOrderId}
+        .retryOutage=${inWindow ? () => Promise.all([orderDown && this.#pages.reload(), staffDown && this.#watchStaff()]) : undefined}
         .opener=${this.#detailOpener}
         .mayReprint=${mayReprint}
         .mayExport=${this.canExport}

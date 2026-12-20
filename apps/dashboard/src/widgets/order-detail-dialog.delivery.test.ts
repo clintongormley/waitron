@@ -749,13 +749,22 @@ describe("Print invoice and Download PDF", () => {
     await vi.waitFor(() => expect(deliveryRefusal(el)).not.toBeNull());
     api.background.getOrder.mockRejectedValue({ code: "connection.failed" });
     api.liveData.refresh();
-    await vi.waitFor(() => expect(text(el, "read-failed")).toBe(codeMessage("connection.failed")));
+    await vi.waitFor(() =>
+      expect(el.shadowRoot!.querySelector("[data-first-read-failed]")?.textContent).toContain(
+        "Can't reach the box.",
+      ),
+    );
+    expect(
+      el.shadowRoot!.querySelector(".read-kept > [data-first-read-failed]:not(.inline)"),
+    ).toBeTruthy();
     expect(deliveryRefusal(el)?.textContent?.trim()).toBe(
       codeMessage("authorization.not_permitted"),
     );
     api.background.getOrder.mockResolvedValue(offered());
     api.liveData.refresh();
-    await vi.waitFor(() => expect(find(el, "read-failed")).toBeNull());
+    await vi.waitFor(() =>
+      expect(el.shadowRoot!.querySelector("[data-first-read-failed]")).toBeNull(),
+    );
     expect(deliveryRefusal(el)?.textContent?.trim()).toBe(
       codeMessage("authorization.not_permitted"),
     );
@@ -1177,7 +1186,7 @@ describe("sending the invoice by email", () => {
         codeMessage("invoice_delivery.email_unavailable"),
       ),
     );
-    expect(find(el, "read-failed")).toBeNull();
+    expect(el.shadowRoot!.querySelector("[data-first-read-failed]")).toBeNull();
     expect(deliveryRefusal(el)!.getBoundingClientRect().bottom).toBeLessThanOrEqual(
       find(el, "email-again")!.getBoundingClientRect().top,
     );
@@ -1276,11 +1285,13 @@ describe("re-reading while an attempt is on its way", () => {
     api.background.getOrder.mockRejectedValue({ code: "connection.failed" });
     const el = await open(api);
     vi.advanceTimersByTime(5_000);
-    await vi.waitFor(() => expect(find(el, "read-failed")).not.toBeNull());
+    await vi.waitFor(() =>
+      expect(el.shadowRoot!.querySelector("[data-first-read-failed]")).not.toBeNull(),
+    );
     api.background.getOrder.mockResolvedValue(f1(deliveries(attempt({ status: "sent" }))));
     vi.advanceTimersByTime(5_000);
     await vi.waitFor(() => expect(text(el, "delivery-status")).toBe("Printed on A4."));
-    expect(find(el, "read-failed")).toBeNull();
+    expect(el.shadowRoot!.querySelector("[data-first-read-failed]")).toBeNull();
   });
 
   // The closed dialog's own query is released, so a stray timer is seen through another reader
@@ -1419,7 +1430,9 @@ describe("accessibility", () => {
             await vi.waitFor(() => expect(deliveryRefusal(el)).not.toBeNull());
             api.background.getOrder.mockRejectedValue({ code: "connection.failed" });
             api.liveData.refresh();
-            await vi.waitFor(() => expect(find(el, "read-failed")).not.toBeNull());
+            await vi.waitFor(() =>
+              expect(el.shadowRoot!.querySelector("[data-first-read-failed]")).not.toBeNull(),
+            );
           }
           if (flags?.emailRefused) {
             find(el, "email-again")!.click();

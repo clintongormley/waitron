@@ -2548,24 +2548,68 @@ it("keeps readers unknown while pending, then shows a successful empty list", as
 const receivedLocale = currentLocale();
 afterEach(() => setLocale(receivedLocale));
 
+const comparison = {
+  day: "2026-07-01",
+  timeZone: "Europe/Madrid",
+  complete: false,
+  backupMatches: [],
+  backupUnmatched: [],
+  pairedAudit: { complete: false, matched: 0, toCheck: 0, rows: [] },
+  refundAudit: {
+    complete: false,
+    checkedAt: [],
+    matches: [],
+    agreements: [],
+    exceptions: [],
+    outside: [],
+  },
+};
+
+it.each([true, false])(
+  "retries the chosen SumUp day at the heading with a failed list: %s",
+  async (listFailed) => {
+    const offline = { code: "connection.failed" };
+    const getBackupAudit = vi
+      .fn()
+      .mockResolvedValueOnce(comparison)
+      .mockRejectedValueOnce(offline)
+      .mockResolvedValue({ ...comparison, day: "2026-07-02" });
+    const listHeldPayments = vi.fn().mockResolvedValue([]);
+    if (listFailed) listHeldPayments.mockRejectedValueOnce(offline);
+    const api = stubApi({ getBackupAudit, listHeldPayments });
+    const { el } = await mountWidget<PaymentsScreen>("dashboard-payments-screen", {
+      api,
+      panels: [],
+      surface: "checks",
+    });
+    await page.getByRole("button", { name: t("payments.backup.title"), exact: true }).click();
+    const root = el.shadowRoot!;
+    const audit = root.querySelector("dashboard-backup-audit")!.shadowRoot!;
+    await expect.poll(() => audit.querySelector("wt-data-table")).toBeTruthy();
+    audit
+      .querySelector("wt-input")!
+      .dispatchEvent(new CustomEvent("wt-change", { detail: { value: "2026-07-02" } }));
+    await expect.poll(() => audit.querySelector("[data-test=audit-read-error]")).toBeTruthy();
+    expect(audit.querySelector("[data-first-read-failed]")).toBeNull();
+    const retry = root.querySelector<HTMLElement>("[data-first-read-retry]")!;
+    expect(retry.closest("[data-test=bill-load-error]")).toBeTruthy();
+    retry.focus();
+    await userEvent.keyboard("{Enter}");
+    await expect.poll(() => audit.querySelector("wt-data-table")).toBeTruthy();
+    expect(getBackupAudit.mock.calls.map(([day]) => day)).toEqual([
+      undefined,
+      "2026-07-02",
+      "2026-07-02",
+    ]);
+    expect(listHeldPayments).toHaveBeenCalledTimes(listFailed ? 2 : 1);
+    expect(api.listStuckBillPayments).toHaveBeenCalledTimes(1);
+    expect(root.querySelector("[data-first-read-failed]")).toBeNull();
+  },
+);
+
 it("keeps the backup comparison mounted through collapse and starts fresh on reopening", async () => {
   const api = stubApi({
-    getBackupAudit: vi.fn().mockResolvedValue({
-      day: "2026-07-01",
-      timeZone: "Europe/Madrid",
-      complete: false,
-      backupMatches: [],
-      backupUnmatched: [],
-      pairedAudit: { complete: false, matched: 0, toCheck: 0, rows: [] },
-      refundAudit: {
-        complete: false,
-        checkedAt: [],
-        matches: [],
-        agreements: [],
-        exceptions: [],
-        outside: [],
-      },
-    }),
+    getBackupAudit: vi.fn().mockResolvedValue(comparison),
   });
   const { el } = await mountWidget<PaymentsScreen>("dashboard-payments-screen", {
     api,

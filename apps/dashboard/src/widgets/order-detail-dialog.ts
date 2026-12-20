@@ -1,3 +1,7 @@
+import { isUnreachableReadError } from "@waitron/dashboard-kit";
+import { keptRead } from "@waitron/ui/src/first-read-notice.js";
+import { FirstListRead } from "./first-list-read.js";
+import { dashboardReadNotice, dashboardReadNoticeStyles } from "./dashboard-read-notice.js";
 import {
   countryNameFor,
   recipientIdentifierLabel,
@@ -253,6 +257,8 @@ export class OrderDetailDialog extends LitElement {
 
   static override styles = [
     baseStyles,
+    FirstListRead.styles,
+    dashboardReadNoticeStyles,
     css`
       .nutrition {
         font-size: var(--wt-font-size-sm);
@@ -289,7 +295,12 @@ export class OrderDetailDialog extends LitElement {
   @property({ attribute: false }) mayExport = false;
   @property({ attribute: false }) canInspectInvoices = false;
   @state() private detail: OrderDetailDto | null = null;
-  @state() private error: string | null = null;
+  @property({ attribute: false }) retryOutage?: () => Promise<unknown>;
+  @state() private failure: { error: unknown } | null = null;
+  readonly #firstRead = new FirstListRead(
+    this,
+    () => this.orderId !== null && !this.detail && !this.failure,
+  );
   @state() private refusal: string | null = null;
   /** The bills whose Download PDF request is still out. */
   @state() private downloadBusy: ReadonlySet<string> = new Set();
@@ -310,28 +321,28 @@ export class OrderDetailDialog extends LitElement {
         });
         if (!this.dispatchEvent(unavailable)) return;
       }
-      this.error = codeMessage(code);
-    },
-    (error) => {
-      if (this.error === codeMessage(codeOf(error))) this.error = null;
+      this.failure = { error };
     },
   );
 
   override willUpdate(changed: PropertyValues<this>): void {
     if (!changed.has("orderId")) return;
     this.detail = null;
-    this.error = null;
+    this.failure = null;
     this.refusal = null;
     this.#emailDialog()?.dismiss();
     this.#syncReread();
     if (this.orderId === null) this.#queries.release("getOrder");
-    else
-      void this.#queries
-        .watch("getOrder", [this.orderId], (detail) => {
-          this.detail = detail;
-          this.#syncReread();
-        })
-        .catch(() => undefined);
+    else void this.#load();
+  }
+  #load() {
+    return this.#queries
+      .watch("getOrder", [this.orderId!], (detail) => {
+        this.failure = null;
+        this.detail = detail;
+        this.#syncReread();
+      })
+      .catch(() => undefined);
   }
 
   #syncReread(): void {
@@ -509,16 +520,29 @@ export class OrderDetailDialog extends LitElement {
     </div>`;
   }
 
+  #notice() {
+    const failure = this.failure;
+    if (!failure && !this.retryOutage) return nothing;
+    const missing = failure && codeOf(failure.error) === "working_order.not_found";
+    const offline = failure && isUnreachableReadError(failure.error);
+    return html`
+      ${missing ? html`<p data-test="read-failed" role="alert">${codeMessage("working_order.not_found")}</p>` : nothing}
+      ${this.retryOutage && !offline ? dashboardReadNotice({ code: "connection.failed" }, this.retryOutage) : nothing}
+      ${failure && !missing ? dashboardReadNotice(failure.error, () => Promise.all([this.#load(), offline && this.retryOutage?.()]), t("orders.detail_load_failed"), false, !this.detail) : nothing}
+    `;
+  }
+
   override render() {
     const detail = this.detail;
+    const notice = this.#notice();
     return html`<wt-dialog
         .open=${this.orderId !== null}
         heading=${t("orders.view")}
         .opener=${this.opener?.() ?? null}
       >
         <slot></slot>
-        ${this.error ? html`<p role="alert" data-test="read-failed">${this.error}</p>` : nothing}
-        ${
+        ${keptRead(
+          notice,
           detail
             ? html`
                 <section>
@@ -609,8 +633,10 @@ export class OrderDetailDialog extends LitElement {
                 }
                 ${detail.deliveries ? this.#renderDeliveries(detail.deliveries, detail.invoicePdfDownloads) : nothing}
               `
-            : nothing
-        }
+            : !this.failure
+              ? this.#firstRead.render()
+              : nothing,
+        )}
         <wt-form-actions slot="footer" .stacked=${this.#phone.matches} .error=${this.refusal ?? ""}>
           <wt-button
             slot="cancel"
