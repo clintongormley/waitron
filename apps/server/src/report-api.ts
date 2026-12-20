@@ -51,8 +51,7 @@ import { requireManagementSession } from "@waitron/server-kit";
 import { requirePeriod, requireRange } from "@waitron/server-kit";
 import type { PrintJobDocument } from "./print-job-document.js";
 import { formatCategorySalesPage } from "./category-sales-page.js";
-import { toLanguage } from "./personal-data-export-api.js";
-import { outputLanguage } from "./i18n/output-language.js";
+import { englishOrSpanish, outputLanguage } from "./i18n/output-language.js";
 import { listAccountantExport, renderAccountantWorkbook } from "./accountant-export.js";
 import { renderCorrectionsWorkbook, renderWrongVatRatesWorkbook } from "./corrections-report.js";
 import { readWrongVatRates } from "./wrong-vat-rates.js";
@@ -324,7 +323,7 @@ export function mountReportApi(app: Hono, deps: ReportApiDeps, log: Logger): voi
         timeZone: (await resolveVenueClock(tx, deps.cfg.nodeId)).timeZone,
       }));
       return c.body(
-        await renderCopiedBillsWorkbook(rows, toLanguage(deps.venueLocale), timeZone),
+        await renderCopiedBillsWorkbook(rows, outputLanguage(deps.venueLocale), timeZone),
         200,
         workbookDownloadHeaders(`copied-bills-${calendarDateKey(new Date(), timeZone)}.xlsx`),
       );
@@ -498,7 +497,12 @@ export function mountReportApi(app: Hono, deps: ReportApiDeps, log: Logger): voi
             c.req.header("Accept-Language"),
             deps.venueLocale,
           );
-          return renderDailyReportText(tx, input, figures, toLanguage(locale));
+          return renderDailyReportText(
+            tx,
+            input,
+            figures,
+            englishOrSpanish(outputLanguage(locale)),
+          );
         }
         const { close, cash, topSellers, closureSummary, outsidePayments } = figures;
         const heldToGiveBack = await readHeldToGiveBack(tx, input);

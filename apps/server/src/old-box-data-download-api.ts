@@ -21,13 +21,13 @@ import {
 } from "./boot-peer-check.js";
 import { emergencyCopyFrom } from "./handover-intervals.js";
 import { peerKeyOf, signAsThisBox } from "./handover-signing.js";
+import { outputLanguage } from "./i18n/output-language.js";
 import type { Logger } from "./logger.js";
 import { checkedPeerAnswer } from "./main-box-answer.js";
 import { MEMBERSHIP_API_STATUS } from "./membership-removal-api.js";
 import { AnswerTooLarge } from "./mirror-bundle-fetch.js";
 import { oneBuildAtATime, type BuildTurn } from "./old-box-data-turn.js";
 import { readHoldings } from "./old-box-holdings.js";
-import { toLanguage } from "./personal-data-export-api.js";
 import { readResetOrderFor, resetRefusal } from "./reset-order.js";
 import { returnVenue, type ReturnRecordsDeps } from "./return-records.js";
 import { resolveSessionLocale } from "./session-locale.js";
@@ -180,7 +180,7 @@ export function mountOldBoxDataDownloadApi(
             destinationNodeId: targetNodeId,
             nonce,
             sentAtMs: (deps.now?.() ?? new Date()).getTime(),
-            language: toLanguage(locale),
+            language: outputLanguage(locale),
             holdings,
             ...(copy === null ? {} : { lastChangeAtMs: copy.lastChangeAtMs }),
           }),

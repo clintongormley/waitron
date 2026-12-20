@@ -24,10 +24,29 @@ import { advanceHandover, beginHandover } from "./handover-store.js";
 import { formLine } from "./guide-pages.js";
 import type { Logger } from "./logger.js";
 import { oldBoxDataRoute, type OldBoxDataDeps } from "./old-box-data-page.js";
+import { makeOldBoxWorkbook } from "./old-box-data-workbook.js";
 import type { PasswordThrottle } from "./password-throttle.js";
 import { restrictedDownloadDeps } from "./restricted-page.js";
 import { enrolAuthenticator, TOTP_KEY_RING } from "./testing/authenticator.js";
 import { row, sheetNamed } from "./testing/xlsx-rows.js";
+
+const regionalLocales = ["ca-ES", "ca-ES-valencia"] as const;
+
+vi.mock("./login-locale.js", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("./login-locale.js")>();
+  return {
+    ...actual,
+    resolveLoginLocale: (...args: Parameters<typeof actual.resolveLoginLocale>) => {
+      const [tag] = args;
+      return regionalLocales.find((locale) => locale === tag) ?? actual.resolveLoginLocale(...args);
+    },
+  };
+});
+
+vi.mock("./old-box-data-workbook.js", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("./old-box-data-workbook.js")>();
+  return { ...actual, makeOldBoxWorkbook: vi.fn(actual.makeOldBoxWorkbook) };
+});
 
 const suite = useVenueDb({
   migrations: migrationOptionsFor(manifestSets(), null),
@@ -209,6 +228,23 @@ describe("POST /old-box-data on the old box", () => {
     );
     expect(sheet).toContain(OLD_BOX_DATA_WORDS.es.uncomparedIntro.split("{time}")[0]!.trim());
   });
+
+  it.each(regionalLocales)(
+    "forwards the %s language to the workbook, which reads English",
+    async (locale) => {
+      await admin();
+      vi.mocked(makeOldBoxWorkbook).mockClear();
+      const response = await post(appWith(), signIn, { headers: { "accept-language": locale } });
+      expect(response.status).toBe(200);
+      expect(vi.mocked(makeOldBoxWorkbook).mock.calls.map(([input]) => input.language)).toEqual([
+        locale,
+      ]);
+      const sheet = strFromU8(
+        unzipSync(new Uint8Array(await response.arrayBuffer()))["xl/worksheets/sheet1.xml"]!,
+      );
+      expect(sheet).toContain(OLD_BOX_DATA_WORDS.en.uncomparedIntro.split("{time}")[0]!.trim());
+    },
+  );
 
   it("refuses over plain HTTP, before checking any password", async () => {
     await admin();

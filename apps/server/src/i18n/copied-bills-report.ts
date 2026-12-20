@@ -1,3 +1,51 @@
+const catalan = {
+  sheet: "Comptes",
+  columns: [
+    "Obertura",
+    "Marcat per",
+    "Compte",
+    "Taula o taulell",
+    "Total (EUR)",
+    "Com ha acabat",
+    "Respost per",
+    "Data i hora de la resposta",
+    "Factura",
+    "Rectificatius",
+    "Factura del servidor anterior",
+    "Estat de la factura del servidor anterior",
+    "Número escrit pel personal",
+    "Dues factures",
+    "IVA de la factura del servidor anterior (EUR)",
+  ],
+  markedBy: { emergency_switch: "Traspàs d’emergència", restore: "Restauració" },
+  orderNumber: (number: number) => `Núm. ${number}`,
+  counter: "Taulell",
+  endings: {
+    not_answered: "Sense resposta",
+    sold_on_old_box: "Tancat automàticament: pagat al servidor anterior",
+    paid_on_old_box: "Tancat com a pagat al servidor anterior",
+    open: "Obert",
+    waiting_for_payment: "Pendent de pagament",
+    left_without_paying: "Han marxat sense pagar",
+    paid: "Pagat",
+    deferred_payment: "Pagament ajornat",
+    cancelled: "Cancel·lat",
+    voided: "Anul·lat",
+  },
+  oldInvoice: {
+    returned: { paid: "Rebuda, cobrada", unpaid: "Rebuda, sense cobrar" },
+    printed: {
+      paid: "Impresa al servidor anterior, cobrada",
+      unpaid: "Impresa al servidor anterior, sense cobrar",
+    },
+    typed:
+      "Segons la resposta del personal. No hi ha cap factura retornada vinculada a aquest compte.",
+    notKnown: "No se sap",
+    none: "Cap",
+  },
+  twoInvoices: "Dues factures",
+};
+
 export const COPIED_BILLS_REPORT_WORDS = {
   en: {
     sheet: "Bills",
@@ -91,5 +139,28 @@ export const COPIED_BILLS_REPORT_WORDS = {
       none: "Ninguna",
     },
     twoInvoices: "Dos facturas",
+  },
+  "ca-ES": catalan,
+  "ca-ES-valencia": {
+    ...catalan,
+    columns: catalan.columns.map((column) =>
+      column === catalan.twoInvoices ? "Dos factures" : column,
+    ),
+    endings: {
+      ...catalan.endings,
+      sold_on_old_box: "Tancat automàticament: pagat en el servidor anterior",
+      paid_on_old_box: "Tancat com a pagat en el servidor anterior",
+      left_without_paying: "Se n’han anat sense pagar",
+    },
+    oldInvoice: {
+      ...catalan.oldInvoice,
+      printed: {
+        paid: "Impresa en el servidor anterior, cobrada",
+        unpaid: "Impresa en el servidor anterior, sense cobrar",
+      },
+      typed:
+        "Segons la resposta del personal. No hi ha cap factura retornada vinculada a este compte.",
+    },
+    twoInvoices: "Dos factures",
   },
 } as const;

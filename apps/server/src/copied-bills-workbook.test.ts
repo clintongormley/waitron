@@ -70,8 +70,11 @@ const cases: CopiedBillRow[] = [
   },
 ];
 
-const sheet = async (rows: readonly CopiedBillRow[], language: "en" | "es", timeZone = "UTC") =>
-  worksheetText(await renderCopiedBillsWorkbook(rows, language, timeZone));
+const sheet = async (
+  rows: readonly CopiedBillRow[],
+  language: keyof typeof COPIED_BILLS_REPORT_WORDS,
+  timeZone = "UTC",
+) => worksheetText(await renderCopiedBillsWorkbook(rows, language, timeZone));
 
 it("writes each ending and the old invoice in English", async () => {
   const xml = await sheet(cases, "en");
@@ -145,6 +148,36 @@ it("writes them in Spanish", async () => {
     es.oldInvoice.returned.unpaid,
   ]);
   expect(rows[3]!.slice(10, 12)).toEqual([es.oldInvoice.notKnown, es.oldInvoice.typed]);
+});
+
+it.each(["ca-ES", "ca-ES-valencia"] as const)("writes them in %s", async (language) => {
+  const words = COPIED_BILLS_REPORT_WORDS[language];
+  const rows = worksheetRows(
+    await sheet([{ ...cases[1]!, markedBy: "restore" }, cases[5]!, cases[3]!, cases[4]!], language),
+  );
+  expect(rows[0]).toEqual([...words.columns]);
+  expect(rows[0]![13]).toBe(words.twoInvoices);
+  expect(rows[1]!.slice(1, 12)).toEqual([
+    words.markedBy.restore,
+    words.orderNumber(12),
+    "T4",
+    "53.00",
+    words.endings.sold_on_old_box,
+    "",
+    "2026-11-30 21:15",
+    "",
+    "",
+    "OLD-1",
+    words.oldInvoice.returned.paid,
+  ]);
+  expect([rows[2]![3], rows[2]![5], rows[2]![11]]).toEqual([
+    words.counter,
+    words.endings.paid,
+    words.oldInvoice.returned.unpaid,
+  ]);
+  expect(rows[3]!.slice(10, 12)).toEqual([words.oldInvoice.notKnown, words.oldInvoice.typed]);
+  expect(rows[4]![11]).toBe(words.oldInvoice.printed.unpaid);
+  expect(words.endings.paid).not.toBe(COPIED_BILLS_REPORT_WORDS.es.endings.paid);
 });
 
 it("amounts are number cells", async () => {

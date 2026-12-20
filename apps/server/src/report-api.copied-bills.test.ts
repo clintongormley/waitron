@@ -11,10 +11,12 @@ import {
   seedVenueWithSeries,
 } from "@waitron/reporting/test/fixtures.js";
 import { MANAGEMENT_COOKIE } from "@waitron/server-kit";
+import type { SupportedLocale } from "@waitron/shared";
 import { fixturePinHash } from "./testing/known-secret-hashes.js";
 import { worksheetRows, worksheetText } from "./testing/xlsx-rows.js";
 import { leaveOpenBillsForStaffTx } from "./bills-left-for-staff.js";
 import { mountReportApi } from "./report-api.js";
+import { COPIED_BILLS_REPORT_WORDS } from "./i18n/copied-bills-report.js";
 
 const suite = useVenueDb({ migrations: [CORE_MIGRATIONS] });
 const path = "/management-api/reports/copied-bills";
@@ -109,3 +111,22 @@ it("a manager downloads the same bills as the list", async () => {
   );
   expect(list.rows.map((row) => row.orderNumber)).toEqual([3, 2, 1]);
 });
+
+it.each(["ca-ES", "ca-ES-valencia"] as const)(
+  "a %s venue downloads the workbook in its language",
+  async (venueLocale) => {
+    await markedBills(1);
+    const regional = new Hono();
+    // Staged: not yet a supported locale, so the venue's setting is forced here.
+    const locale = venueLocale as unknown as SupportedLocale;
+    mountReportApi(regional, { db: suite.db, cfg: { nodeId }, venueLocale: locale }, () => {});
+    const res = await regional.request(`${path}/download`, {
+      headers: { cookie: cookies.manager },
+    });
+    expect(res.status).toBe(200);
+    const rows = worksheetRows(worksheetText(new Uint8Array(await res.arrayBuffer())));
+    const words = COPIED_BILLS_REPORT_WORDS[venueLocale];
+    expect(rows[0]).toEqual([...words.columns]);
+    expect(rows[1]![2]).toBe(words.orderNumber(1));
+  },
+);

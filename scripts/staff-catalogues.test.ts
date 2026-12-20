@@ -31,6 +31,7 @@ import { ACCOUNTANT_EXPORT_WORDS } from "../apps/server/src/i18n/accountant-expo
 import { DEFERRED_PAYMENT_EXPORT_WORDS } from "../apps/server/src/i18n/deferred-payment-export.js";
 import { TAX_OFFICE_EXPORT_WORDS } from "../apps/server/src/i18n/tax-office-export.js";
 import { CORRECTIONS_REPORT_WORDS } from "../apps/server/src/i18n/corrections-report.js";
+import { COPIED_BILLS_REPORT_WORDS } from "../apps/server/src/i18n/copied-bills-report.js";
 import { CATEGORY_SALES_WORDS } from "../apps/server/src/i18n/category-sales-page.js";
 import { ATTENDANCE_PDF_WORDS } from "../apps/server/src/i18n/attendance-export-pdf.js";
 import { RECORD_EXPORT_WORDS } from "../packages/workforce-es/src/record-export-words.js";
@@ -1169,6 +1170,12 @@ const topics: {
       workingTimeRecordText("ca-ES"),
       workingTimeRecordText("ca-ES-valencia"),
     ),
+  },
+  {
+    name: "Catalan and Valencian copied bills workbook",
+    english: copiedBillsText("en"),
+    base: copiedBillsText("ca-ES"),
+    overrides: differingFrom(copiedBillsText("ca-ES"), copiedBillsText("ca-ES-valencia")),
   },
   {
     name: "Catalan and Valencian personal-data README",
@@ -3376,6 +3383,10 @@ function workingTimeRecordText(locale: "en" | "ca-ES" | "ca-ES-valencia"): Strin
   ]);
 }
 
+function copiedBillsText(locale: "en" | "ca-ES" | "ca-ES-valencia"): Strings {
+  return Object.fromEntries(calledLeaves("copiedBills", COPIED_BILLS_REPORT_WORDS[locale]));
+}
+
 function personalDataReadmeText(locale: "en" | "ca-ES" | "ca-ES-valencia"): Strings {
   return Object.fromEntries([
     ...textLeaves("readme", PERSONAL_DATA_README_WORDS[locale]),
@@ -3412,6 +3423,7 @@ function sampleCalls(name: string): readonly (readonly unknown[])[] | undefined 
     period: [["{start}", "{end}"]],
     continued: [["{heading}"]],
     page: [[2, 3]],
+    orderNumber: [["{number}"]],
   };
   return calls[name];
 }

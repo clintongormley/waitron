@@ -14,6 +14,7 @@ import {
 } from "./accountant-export.js";
 import { ACCOUNTANT_EXPORT_WORDS } from "./i18n/accountant-export.js";
 import { OLD_BOX_DATA_WORDS } from "./i18n/old-box-data.js";
+import { englishOrSpanish, type OutputLanguage } from "./i18n/output-language.js";
 import type { HeardHoldings } from "./old-box-holdings.js";
 import {
   readActivitySince,
@@ -38,7 +39,7 @@ export interface OldBoxWorkbookInput {
    */
   mainHoldings: HeardHoldings | null;
   madeAt: Date;
-  language: "en" | "es";
+  language: OutputLanguage;
   /** When present, the "since" tabs follow Invoices, listing rows from the rule's start. */
   since?: SinceRule;
 }
@@ -109,7 +110,7 @@ function localTime(stored: string | null, offsetAt: OffsetAt): Cell {
   return Number.isNaN(at.getTime()) ? stored : wallClock(at, offsetAt(at));
 }
 
-type Words = (typeof OLD_BOX_DATA_WORDS)["en" | "es"];
+type Words = (typeof OLD_BOX_DATA_WORDS)[keyof typeof OLD_BOX_DATA_WORDS];
 
 const amount = (value: Decimal | null): Cell => (value === null ? null : { number: value });
 
@@ -134,7 +135,7 @@ const PAYMENT_KEYS = [
 function paymentCells(
   fact: PaymentRow,
   words: Words,
-  accountant: (typeof ACCOUNTANT_EXPORT_WORDS)["en" | "es"],
+  accountant: (typeof ACCOUNTANT_EXPORT_WORDS)[OutputLanguage],
   offsetAt: OffsetAt,
 ): Cell[] {
   const cells: Partial<Record<(typeof PAYMENT_KEYS)[number], Cell>> = {
@@ -249,8 +250,10 @@ async function wholeChains(db: Database, seats: readonly Seat[]): Promise<Unretu
  * invoice's accountant columns, one line per VAT rate.
  */
 export async function makeOldBoxWorkbook(input: OldBoxWorkbookInput): Promise<OldBoxWorkbook> {
-  const words = OLD_BOX_DATA_WORDS[input.language];
-  const accountant = ACCOUNTANT_EXPORT_WORDS[input.language];
+  // One language for the whole file: the old-box words have no regional blocks yet.
+  const language = englishOrSpanish(input.language);
+  const words = OLD_BOX_DATA_WORDS[language];
+  const accountant = ACCOUNTANT_EXPORT_WORDS[language];
   const offsetAt = zoneOffsets(await venueTimeZoneIn(input.db));
   const seats = input.modules.flatMap((module) => {
     const unreturned = module.handover?.unreturned;
