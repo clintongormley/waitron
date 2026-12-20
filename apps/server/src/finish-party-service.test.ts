@@ -21,6 +21,7 @@ import {
   saleLines,
   tenders,
   ticketItems,
+  orderGroups,
   workingOrderLines,
   workingOrders,
   withTransaction,
@@ -44,6 +45,9 @@ import { advanceTicketItem } from "./working-order-kitchen-service.js";
 import { markServed } from "./working-order-serving.js";
 import { readCancellationContext } from "./line-cancel-context.js";
 import { fireGroup } from "./order-group-release.js";
+import { createStation } from "./kitchen.js";
+import { setMadeHere } from "./testing/made-here-fixture.js";
+import { routeProductTo } from "./testing/zone-offers.js";
 import { printedLines } from "./testing/decode-ticket.js";
 import { setStationsWaitForPass } from "./testing/pass-waiting.js";
 import { combineParties } from "./testing/table-action-fixture.js";
@@ -89,9 +93,10 @@ async function fixture(
   extras = false,
   byLitre = false,
   shape: "grouped" | "portions" = "grouped",
+  on: AdjustmentVenue = venue,
 ) {
   const p = await billWith(
-    venue,
+    on,
     [
       extras ? { name: "Pizza", quantity: "2", olives: 2 } : { name: "Burger", quantity: "2" },
       { name: "Water" },
@@ -859,6 +864,66 @@ describe("A773 requested lifecycle", () => {
     expect(control.byDish[1]![0]!.filter((line) => line.includes("BURG"))).toEqual([
       expect.stringMatching(/^2\b/),
     ]);
+    expect(sorted(result.printed)).toEqual(sorted(control.printed));
+  });
+
+  it("tells the kitchen once of a started dish ticked Refund in a held group never printed", async () => {
+    const receipts = (await letTheTillPrintReceipts({ db: venue.db, deviceId: venue.deviceId })).id;
+    // The Olives are made at the till that places them, so the held Pizza starts with them ready.
+    const bar = await inTx(venue, (tx) => createStation(tx, { name: `Bar ${randomUUID()}` }));
+    const till = { ...venue, cfg: { ...venue.cfg, sendingDeviceId: venue.deviceId } };
+    await inTx(venue, async (tx) => {
+      await routeProductTo(tx, venue.olivesId, bar.id);
+      await setMadeHere(tx, venue.deviceId, [bar.id]);
+    });
+    let placed: Fixture[];
+    try {
+      placed = [
+        await fixture(true, "hold", true, false, "grouped", till),
+        await fixture(true, "hold", true, false, "grouped", till),
+      ];
+    } finally {
+      await inTx(venue, async (tx) => {
+        await setMadeHere(tx, venue.deviceId, []);
+        await routeProductTo(tx, venue.olivesId, venue.stationId);
+      });
+    }
+    const finishPizza = async (p: Fixture, refundHandoff: boolean) => {
+      const body = await confirm(p);
+      const pizza = body.cancellations[0]!.expectedContext;
+      expect(pizza.stage).toBe("started");
+      expect(pizza.components).toEqual(
+        expect.arrayContaining([
+          expect.objectContaining({ lineId: p.lines[0]!.id, firedAt: null }),
+          expect.objectContaining({ state: "ready", firedAt: expect.any(String) }),
+        ]),
+      );
+      const [group] = await venue.db
+        .select()
+        .from(orderGroups)
+        .where(eq(orderGroups.id, p.lines[0]!.groupId!));
+      expect(group).toMatchObject({ state: "held", holdPrintedAt: null });
+      return finishPrinting(
+        p,
+        {
+          ...body,
+          approver: { personId: venue.managerId, pin: PINS.manager },
+          // The Water keeps its charge, so the reopened bill does not close empty.
+          cancellations: body.cancellations.map((item, index) => ({
+            ...item,
+            refundHandoff: refundHandoff && index === 0,
+          })),
+        },
+        receipts,
+      );
+    };
+    const control = await finishPizza(placed[0]!, false);
+    const result = await finishPizza(placed[1]!, true);
+    expect(control.answer.status, JSON.stringify(control.answer.body)).toBe(200);
+    expect(result.answer.status, JSON.stringify(result.answer.body)).toBe(200);
+    const pizzaSlips = (printed: string[][]) =>
+      printed.filter((lines) => lines.some((line) => line.includes("PIZZA")));
+    expect(pizzaSlips(control.printed)).toHaveLength(1);
     expect(sorted(result.printed)).toEqual(sorted(control.printed));
   });
 
