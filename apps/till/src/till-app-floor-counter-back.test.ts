@@ -733,12 +733,21 @@ it.each(["house", "Back"])(
       .shadowRoot!.querySelector(".new-order")!;
     await expect
       .poll(() => newOrder.getBoundingClientRect().top - toast.getBoundingClientRect().bottom)
-      .toBeGreaterThanOrEqual(8);
+      .toBeCloseTo(8, 0);
     expect(parkOrder.mock.calls[0]![0].label).toBeUndefined();
     expect(placeOrder).not.toHaveBeenCalled();
     expect(payment).not.toHaveBeenCalled();
   },
 );
+
+it("Find a bill stops reserving space for New order on the Counter underneath", async () => {
+  const { el } = await onPhone("counter");
+  const offset = () => el.style.getPropertyValue("--till-counter-foot-top");
+  await expect.poll(offset).not.toBe("");
+  emit(shell(el), "find-bill");
+  await expect.poll(() => location.pathname).toContain("/find-bill");
+  await expect.poll(offset).toBe("");
+});
 
 it("leaves an unchanged parked dish without asking about its ended menu", async () => {
   const updateWorkingOrder = vi.fn();
