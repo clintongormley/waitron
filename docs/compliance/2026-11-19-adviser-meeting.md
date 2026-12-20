@@ -9,8 +9,8 @@ were added to both parts after the meeting (see [Added after the meeting](#added
 > **20 December 2026 · Bill advances.** The examples below reflect the wording at the time.
 > The [owner’s later decision](../backlog/fiscal.md#a447-a-part-payment-whose-payer-wants-a-receipt-is-an-advance)
 > changes the invoice line to “Payment on account” in English and «Pago a cuenta» in Spanish.
-> Where required, the filing description is «Pago a cuenta». The header can still show the table
-> and order. The questions below retain the original examples.
+> Where required, the filing description is «Pago a cuenta». The advance receipt header omits
+> the table and order number. The questions below retain the original examples.
 
 **Decisions taken while rewriting (owner, 18 November).**
 
