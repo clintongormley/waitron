@@ -171,6 +171,7 @@ describe("the user guides", () => {
     "sales",
     "purchases",
     "about",
+    "staff",
   ] as const) {
     for (const lang of checkedLanguages) if (lang !== "en") linkCases.push([page, lang]);
   }
