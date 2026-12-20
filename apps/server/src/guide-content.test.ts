@@ -152,6 +152,7 @@ describe("the user guides", () => {
 
   const linkCases: [Page, Language][] = [
     ["products", "ca"],
+    ["data-protection", "ca-ES-valencia"],
     ["products", "ca-ES-valencia"],
   ];
   for (const page of [
@@ -379,7 +380,8 @@ it.each(GUIDE_LANGUAGES)("serves the till notices guide in %s with its sections"
   ]);
 });
 
-it.each(GUIDE_LANGUAGES)("serves the data protection guide in %s with its sections", (lang) => {
+const privacyLanguages = [...GUIDE_LANGUAGES, "ca-ES-valencia"] as const;
+it.each(privacyLanguages)("serves the data protection guide in %s with its sections", (lang) => {
   expect(GUIDE_PAGES).toContain("data-protection");
   const markdown = readGuide(root, lang, "data-protection");
   expect(markdown).toBeDefined();
@@ -397,7 +399,7 @@ it.each(GUIDE_LANGUAGES)("serves the data protection guide in %s with its sectio
   ]);
 });
 
-// Weaker than its name: it looks for three phrases, not for every way of saying whether to notify.
+// Weaker than its name: it looks for specific phrases, not for every way of saying whether to notify.
 it("the data protection guide marks placeholders and never says whether to notify", () => {
   const html = (lang: Language) => rendered(lang, "data-protection")?.html ?? "";
   const section = (lang: Language, id: string) => {
@@ -406,12 +408,26 @@ it("the data protection guide marks placeholders and never says whether to notif
     return html(lang).slice(start, html(lang).indexOf("</section>", start));
   };
   for (const id of ["staff-notice", "invoice-notice", "full-notice"]) {
-    expect(section("en", id), id).toContain("<em>");
+    for (const lang of ["en", "ca-ES-valencia"] as const)
+      expect(section(lang, id), id).toContain("<em>");
   }
-  for (const lang of GUIDE_LANGUAGES) {
+  for (const lang of privacyLanguages) {
     const text = html(lang).toLowerCase();
     expect(text, lang).not.toBe("");
-    for (const verdict of ["you must notify", "debes notificar", "no es necesario notificar"]) {
+    for (const verdict of [
+      "you must notify",
+      "debes notificar",
+      "no es necesario notificar",
+      "has de notificar",
+      "cal notificar",
+      "no ho notifiques",
+      "no li ho notifiques",
+      "has de comunicar",
+      "cal comunicar",
+      "cal informar",
+      "no ho comuniques",
+      "no les informes",
+    ]) {
       expect(text, `${lang}: ${verdict}`).not.toContain(verdict);
     }
   }
