@@ -2689,6 +2689,7 @@ it("keeps the picker's preview and editor independent of the parent address", as
   expect(location.pathname).toBe(parent);
   click("[data-test=close-preview]");
   await el.updateComplete;
+  expect(location.pathname).toBe(parent);
   click("[data-test=edit-one]");
   await el.updateComplete;
   expect(el.shadowRoot!.querySelector(".photo-editor")).not.toBeNull();

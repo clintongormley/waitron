@@ -1183,7 +1183,10 @@ it.each([
   },
 );
 
-it.each(["sidebar", "alert"])("restores the library on Back and resets after %s", async (exit) => {
+it.each([
+  { exit: "sidebar", source: "preview" },
+  { exit: "alert", source: "dirty editor" },
+])("Back from a $source use, then $exit", async ({ exit, source }) => {
   const orderId = "e518d75c-cecf-41c3-9919-48e1dc522d0d";
   const image = {
     id: "bread",
@@ -1282,7 +1285,7 @@ it.each(["sidebar", "alert"])("restores the library on Back and resets after %s"
   root().querySelector<HTMLElement>("[data-test=preview-bread]")!.click();
   const use = () => root().querySelector<HTMLAnchorElement>('a[href="/products/product/bread"]');
   await expect.poll(use).toBeTruthy();
-  if (exit === "alert") {
+  if (source === "dirty editor") {
     root().querySelector<HTMLElement>("[data-test=edit-preview]")!.click();
     await expect.poll(() => root().querySelector("[name=name-en]")).toBeTruthy();
     change("name-en", "Unsaved");

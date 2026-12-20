@@ -672,10 +672,19 @@ it.each([
     "Bread",
   );
   expect(Boolean(editor?.querySelector("media-photo-framing-dialog"))).toBe(result.framing);
+  const name = () =>
+    el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-input"]>(
+      ".photo-editor [name=name-es]",
+    )!;
+  name().dispatchEvent(
+    new CustomEvent("wt-change", { detail: { value: "Rye" }, bubbles: true, composed: true }),
+  );
+  await el.updateComplete;
   el.remove();
   document.body.append(el);
   await el.updateComplete;
   expect(el.shadowRoot!.querySelector(".photo-editor")).not.toBeNull();
+  expect(name().value).toBe("Rye");
 });
 
 it.each([
