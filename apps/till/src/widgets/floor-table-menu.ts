@@ -171,6 +171,9 @@ export const floorTableMenuStyles = css`
   .table-order-menu-heading p {
     color: var(--wt-color-text-muted);
   }
+  .floor-table-menu[data-occupied] .table-menu-header {
+    margin-inline: var(--wt-menu-row-padding-start);
+  }
   .table-menu-header {
     padding-block: var(--wt-space-1) var(--wt-space-2);
   }

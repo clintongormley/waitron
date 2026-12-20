@@ -456,7 +456,7 @@ describe("till-table-details-sheet", () => {
     expect(el.shadowRoot!.textContent).not.toMatch(/Bill requested|Reserved|20:30|to deliver/);
   });
 
-  it("aligns the table name with Open the order and spans the sheet with each action row", async () => {
+  it("aligns the table name with the row icons and spans the sheet with each action row", async () => {
     const el = await mount({
       table: table({ ...seated, party: party() }),
       actions: true,
@@ -467,7 +467,10 @@ describe("till-table-details-sheet", () => {
     const button = primary.shadowRoot!.querySelector("button")!;
     expect(getComputedStyle(button).borderRadius).toBe("8px");
     const box = (selector: string) => find(el, selector)!.getBoundingClientRect();
-    expect(box(".table-menu-primary").left).toBeCloseTo(box("h2").left);
+    expect.soft(box("wt-menu-row wt-icon").left).toBeCloseTo(box("h2").left);
+    expect(
+      actionSheetPart(find(el, "wt-row-actions")!.shadowRoot!, "sheet").matches(":focus"),
+    ).toBe(true);
     const surface = actionSheetPart(find(el, "wt-row-actions")!.shadowRoot!);
     const sheetBounds = surface.getBoundingClientRect();
     const rowBounds = box("[data-action=guests]");
@@ -494,8 +497,7 @@ describe("till-table-details-sheet", () => {
       const [band] = bands;
       expect(band!.firstElementChild!.textContent!.trim()).toBe("Take the order · 5 min ago");
       expect(text(el, "[data-warning-snooze]")).toBe(en["floor.snooze_warning"]);
-      expect(find(el, '[data-chip="table-warning"]')).toBeNull();
-      expect(find(el, '[data-chip="long-wait"]')).toBeNull();
+      expect(el.shadowRoot!.textContent).not.toContain(en["floor.job_waiting"]);
     });
 
     it("opens with focus on the sheet so Enter does not snooze the warning", async () => {
@@ -533,12 +535,11 @@ describe("till-table-details-sheet", () => {
         ["Forgotten", null],
         ["Check the table · 5 min", "Snooze 5 min"],
       ]);
-      expect(find(el, '[data-chip="table-warning"]')).toBeNull();
-      expect(find(el, '[data-chip="long-wait"]')).toBeNull();
+      expect(el.shadowRoot!.textContent!.match(/Forgotten/g)).toHaveLength(1);
 
       el.table = { ...el.table!, readyToServe: 1 };
       await el.updateComplete;
-      expect(find(el, '[data-chip="long-wait"]')).toBeNull();
+      expect(el.shadowRoot!.textContent).not.toContain("Forgotten");
     });
 
     it("shows Late only in the warning strip", async () => {
@@ -557,12 +558,12 @@ describe("till-table-details-sheet", () => {
         "Late",
         "Check the table · 5 min",
       ]);
-      expect(find(el, '[data-chip="long-wait"]')).toBeNull();
+      expect(el.shadowRoot!.textContent!.match(/Late/g)).toHaveLength(1);
 
       el.table = table;
       await el.updateComplete;
       expect(find(el, "[data-table-warning-band]")).toBeNull();
-      expect(find(el, '[data-chip="long-wait"]')).toBeNull();
+      expect(el.shadowRoot!.textContent).not.toContain("Late");
     });
 
     it("shows the warning to a device that cannot answer it", async () => {

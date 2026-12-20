@@ -361,7 +361,7 @@ describe("till-floor-screen's details sheet", () => {
     expect(sheetText(sheet, "h2")).toBe("Terrace 4");
     expect(sheet.shadowRoot!.textContent!.match(/Terrace 4/g)).toHaveLength(1);
     const title = sheet.shadowRoot!.querySelector("h2")!.getBoundingClientRect();
-    expect(title.left).toBeCloseTo(primary.getBoundingClientRect().left);
+    expect(title.left).toBeCloseTo(primary.getBoundingClientRect().left + 4);
     expect(title.right).toBeLessThanOrEqual(primary.getBoundingClientRect().right);
     expect(sheet.shadowRoot!.querySelector("[data-back-to-bill-menu]")).toBeNull();
     await open.click();
@@ -458,7 +458,7 @@ describe("till-floor-screen's details sheet", () => {
       "pencil",
       "menu-guests",
       "table-tag",
-      "floor-bill",
+      "menu-bill",
       "menu-open",
       "table-join",
     ]);
@@ -633,11 +633,12 @@ describe("till-floor-screen's details sheet", () => {
     const sheet = await askDetails(el, "t4");
     expect(sheet.shadowRoot!.textContent).not.toContain("2 ready");
 
-    el.tables = [table("t4", { ...seated, party: party(), pendingToServe: 2, readyToServe: 2 })];
+    el.tables = [table("t4", { ...seated, party: party(), pendingToServe: 5, readyToServe: 2 })];
     await el.updateComplete;
     await sheet.updateComplete;
     expect(sheetText(sheet, "[data-table-warning-band]")).toBe("2 ready");
     expect(sheet.shadowRoot!.textContent!.match(/2 ready/g)).toHaveLength(1);
+    expect(sheet.shadowRoot!.textContent).not.toContain("to serve");
   });
 
   it("opens the order at once from the sheet, which then slides away", async () => {

@@ -253,7 +253,7 @@ it.each([false, true])("opens the table menu from the bill menu (wide: %s)", asy
     "pencil",
     "menu-guests",
     "table-tag",
-    "floor-bill",
+    "menu-bill",
     "menu-open",
     "table-join",
   ]);
@@ -807,7 +807,7 @@ describe("Table and bill actions", () => {
           const row = root.querySelector<HTMLElementTagNameMap["wt-menu-row"]>(
             '[data-action="name"] wt-menu-row',
           )!;
-          expect(row.getAttribute("label")).toBe("Poner nombre a los clientes");
+          expect(row.getAttribute("label")).toBe("Poner nombre al grupo");
           const drawn = row.shadowRoot!.querySelector<HTMLElement>(".row")!;
           const style = getComputedStyle(drawn);
           const content =
@@ -1845,6 +1845,11 @@ describe("Table and bill actions", () => {
 
       expect(billItem(el, '[data-action="merge"]')).not.toBeNull();
       expect(billItem(el, '[data-action="move-dishes"]')).not.toBeNull();
+      expect(
+        ["merge", "move-dishes", "name-bill"].map((action) =>
+          billItem(el, `[data-action="${action}"]`)?.querySelector("wt-icon")?.getAttribute("name"),
+        ),
+      ).toEqual(["table-join", "menu-open", "table-tag"]);
     });
 
     it.each([

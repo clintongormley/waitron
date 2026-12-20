@@ -13,7 +13,7 @@ import { limited, TABLE_REQUEST_LIMIT_MS } from "../state/draft-sync.js";
 import type { FloorPartyAction } from "../state/floor-job-actions.js";
 import { seatsFor } from "../state/floor-map.js";
 import { type SheetAction, sheetActions, shownUnder } from "../state/floor-today.js";
-import { billRequestOf, tableWarning } from "../state/table-signals.js";
+import { billRequestOf } from "../state/table-signals.js";
 import {
   type FloorMenuPrimary,
   floorTableHeader,
@@ -302,7 +302,7 @@ export class TillTableDetailsSheet extends LitElement {
       class="floor-table-menu"
       ?data-occupied=${table.party !== null}
       bottom-sheet
-      ?focus-sheet=${this.canAnswerWarnings && table.party !== null && tableWarning(table.signals) !== undefined}
+      ?focus-sheet=${table.party !== null}
       panel
       sheet-label=${heading}
       @wt-row-actions-toggle=${(event: CustomEvent<{ open: boolean }>) => {

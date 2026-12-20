@@ -5147,7 +5147,7 @@ export const es: Record<StringKey, string> = {
   "table.merge_into": "Juntar una cuenta en la {bill}",
   "table.no_other_tables": "No hay otras mesas",
   "table.action_split_table": "Separar la mesa",
-  "table.action_name": "Poner nombre a los clientes",
+  "table.action_name": "Poner nombre al grupo",
   "counter.name_order": "Poner nombre al pedido",
   "table.action_name_bill": "Poner nombre",
   "table.action_guests": "Comensales",
@@ -5181,7 +5181,7 @@ export const es: Record<StringKey, string> = {
   "table.split_changed": "{bill} ha cambiado mientras elegías.",
   "table.split_presented": "Presentada: esta cuenta se va entera o se queda.",
   "table.split_own_unsent": "Tus platos sin enviar solo se van con la cuenta entera.",
-  "table.name_title": "Poner nombre a los clientes de {tables}",
+  "table.name_title": "Poner nombre al grupo de {tables}",
   "table.name_panel_title": "Poner nombre",
   "table.bill_name_title": "Poner nombre a esta cuenta: {bill}",
   "table.bill_name_taken_over":

@@ -1094,12 +1094,12 @@ arriba del pedido para volver a Mesas o a Mostrador, si abriste el pedido desde 
 
 Pulsa **⋮** y luego el nombre de la mesa en la primera fila para abrir el menú de la mesa. El
 encabezado muestra la mesa y la hora a la que se sentaron los clientes. **Comensales** muestra el
-número de personas y **Poner nombre a los clientes** muestra el nombre guardado. Puedes cambiar
+número de personas y **Poner nombre al grupo** muestra el nombre guardado. Puedes cambiar
 esos datos, consultar **Alergias** o activar o desactivar **Cuenta pedida**. Usa **Mover a otra mesa**,
 **Unir mesas** o **Separar la mesa** para cambiar dónde se sienta el grupo. **Cerrar mesa** está al
 final del panel. Pulsa **Atrás** en el encabezado para volver al menú de la cuenta.
 
-**Alergias**, **Comensales** y **Poner nombre a los clientes** abren un editor. Pulsa el nombre
+**Alergias**, **Comensales** y **Poner nombre al grupo** abren un editor. Pulsa el nombre
 de la mesa en la parte superior para volver a la misma cuenta. Usa **Atrás** en la parte superior
 de **Mover a otra mesa**, **Unir mesas** o **Separar la mesa** para volver al paso anterior. Si
 cambiaste algún campo, puedes seguir editando o descartar los cambios.
@@ -1433,10 +1433,10 @@ como **4 · Cuenta 2 · Clint**. Para poner nombre a la cuenta en pantalla, por 
 que la paga, abre el menú **⋮**, elige **Poner nombre a esta cuenta**, escribe hasta 40 caracteres y
 elige **Guardar**. Vacía el campo para quitar el nombre. Toca **Atrás** para volver a la cuenta.
 Para poner nombre a todo el grupo, toca
-el nombre de la mesa y elige **Poner nombre a los clientes**. Si otra persona tiene platos sin enviar en
+el nombre de la mesa y elige **Poner nombre al grupo**. Si otra persona tiene platos sin enviar en
 esa cuenta, elige **Tomar el pedido** antes de ponerle nombre.
 
-Para cambiar el nombre que ve la estación, usa **Poner nombre a los clientes**. Si queda trabajo
+Para cambiar el nombre que ve la estación, usa **Poner nombre al grupo**. Si queda trabajo
 pendiente en la estación, sus impresoras reciben un [ticket de cambio de nombre](kitchen-service.md#party-names).
 
 Una cuenta conserva su número mientras sigue con esos clientes. Juntar una cuenta con otra deja un
@@ -1509,7 +1509,7 @@ Consulta el mapa para ver tu siguiente tarea. Recoge primero los platos listos. 
 su tiempo debajo del nombre de la mesa, cuando haya espacio. Mantén pulsada una mesa y suéltala
 para abrir su menú en el mapa o en la lista. Elige
 **Abrir el pedido** o **Sentar a un grupo**. Si la mesa está ocupada, usa **Alergias**,
-**Comensales** o **Poner nombre a los clientes** para actualizar sus datos. Activa **Cuenta pedida**
+**Comensales** o **Poner nombre al grupo** para actualizar sus datos. Activa **Cuenta pedida**
 cuando te pidan la cuenta y desactívala si cambian de opinión. Usa **Mover a otra mesa** si el grupo
 cambia de mesa o **Cerrar mesa** cuando se vaya.
 
