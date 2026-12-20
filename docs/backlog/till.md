@@ -633,7 +633,8 @@ match the handheld design". Six boards approved the same evening; every decision
 are in `docs/superpowers/specs/2026-12-09-counter-on-the-new-order-column-design.md`. Build from it.
 
 - Finish the [shared column](../superpowers/plans/2026-12-13-f-a1988-2-counter-order.md) on the Counter (§§4.4–4.5).
-  Add Close without paying to the bill menu for eligible sent Counter orders.
+  Add Close without paying to the bill menu for eligible sent Counter orders. Follow the
+  [A1986 1c wording rule](fiscal.md) so staff do not cancel food the customer ate.
   Check the receipt language choice on Pay and the weighing and custom item sheets in the order column.
   Use the shared An amount keypad for an unpaid parked Counter bill opened from Find a bill.
 
