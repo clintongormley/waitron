@@ -223,19 +223,20 @@ export function boxEmailMessage(
   params?: Readonly<Record<string, unknown>>,
 ): { subject: string; text: string } {
   const words = wordsFor(code, language, params);
-  const values: Record<string, string> = { venue, ...words.values };
+  const values: Record<string, string> = { ...words.values };
   for (const [name, offsetName] of Object.entries(TIME_PLACEHOLDERS)) {
     const at = params?.[name];
     const offset = params?.[offsetName];
     if (typeof at === "string" && typeof offset === "number")
       values[name] = receiptDateTimeNumeric(at, "en-GB", offset);
   }
+  const slots = { venue, ...values };
   const render = (template: string) =>
     fillTemplate(
       language === "ca-ES" || language === "ca-ES-valencia"
         ? catalanTemplate(template, values)
         : template,
-      values,
+      slots,
     );
   return { subject: render(words.subject), text: render(words.text) };
 }

@@ -1,4 +1,8 @@
 export const expected = {
+  replaced: {
+    "ca-ES": "Corner Bistro: aquest servidor s’ha substituït",
+    "ca-ES-valencia": "Corner Bistro: este servidor s’ha substituït",
+  },
   roles: "Els teus rols: Personal, Bar <&.",
   rolesHtml: "Els teus rols: Personal, Bar &lt;&amp;.",
   addressSubject: "Ha canviat el teu correu d’accés",

@@ -10,10 +10,17 @@ export function mailLanguage(locale: string) {
 
 type MailCatalogue = Record<"en" | "es" | "ca-ES", object> & { "ca-ES-valencia"?: object };
 
+export function mailWords<K extends string>(
+  catalogue: Record<"en" | "es" | "ca-ES", Record<K, string>> & {
+    "ca-ES-valencia"?: Partial<Record<K, string>>;
+  },
+  language: "en" | "es" | RegionalMailLocale,
+): Record<K, string>;
 export function mailWords<T extends MailCatalogue>(
   catalogue: T,
   language: "en" | "es" | RegionalMailLocale,
-): T["en"] | T["es"] | T["ca-ES"] | (T["ca-ES"] & T["ca-ES-valencia"]) {
+): T["en"] | T["es"] | T["ca-ES"] | (T["ca-ES"] & T["ca-ES-valencia"]);
+export function mailWords(catalogue: MailCatalogue, language: "en" | "es" | RegionalMailLocale) {
   if (language === "es" || language === "en") return catalogue[language];
   const source = staffCatalogueText(language, (locale) =>
     Object.hasOwn(catalogue, locale) ? locale : undefined,

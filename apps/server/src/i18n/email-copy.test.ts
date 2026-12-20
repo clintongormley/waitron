@@ -1,8 +1,7 @@
-import { boxEmailMessage } from "../box-alert-email.js";
 import { describe, expect, it } from "vitest";
 import { ACCOUNT_EMAIL_WORDS } from "./account-email.js";
 import { ATTENDANCE_EMAIL_WORDS } from "./attendance-email.js";
-
+import { boxEmailMessage } from "../box-alert-email.js";
 import { mailWords } from "./mail-words.js";
 
 it.each([
@@ -14,7 +13,9 @@ it.each([
     `${enter} 012345 al teu perfil de Waitron. El codi caduca el 13 de març.`,
   );
   expect(words.useLink).toBe(`Fes servir ${link} enllaç per`);
-  expect(words.expires("Friday")).toContain("Friday");
+  expect(words.expires("13 de març")).toBe(
+    `${locale === "ca-ES" ? "Aquest" : "Este"} enllaç d’un sol ús caduca el 13 de març.`,
+  );
 });
 
 describe("account email wording", () => {
@@ -91,4 +92,13 @@ it.each(["ca-ES", "ca-ES-valencia"] as const)("elides names and dates in %s mail
     }).text,
   ).toContain("l’01/03/2026");
   expect(mailWords(ACCOUNT_EMAIL_WORDS, locale).expires("11 de març")).toContain("l’11 de març");
+});
+
+it("keeps the venue name and consonant sounds after de", () => {
+  expect
+    .soft(boxEmailMessage("storage.space_low", "ca-ES", "El Racó").text)
+    .toContain("de El Racó");
+  expect
+    .soft(boxEmailMessage("clock.corrected", "ca-ES", "Bistro", { person: "Iolanda" }).text)
+    .toContain("de Iolanda");
 });
