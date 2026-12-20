@@ -1,4 +1,4 @@
-# Servei de taula
+# Servei a taula
 
 Per a practicar un pagament amb targeta en un servidor de demostració o de preparació, usa el [lector de targetes de demostració](card-readers.md#demo-card-reader).
 
@@ -82,7 +82,7 @@ Per a donar a la cuina una indicació per al compte que tens obert, toca **⋮**
 tria **Nota de cuina**. Escriu la nota i toca **Guarda**. Per a editar-la, toca la nota davall
 del compte o obri-la des del menú. Per a llevar-la, toca **Esborra** i després **Guarda**.
 
-## Ven una cosa que no és en la carta {#counter-custom-item}
+## Cobra un article que no és en la carta {#counter-custom-item}
 
 En **Taulell**, tria **Article fora de carta** en la pàgina **Inici** de la carta per a vendre una cosa que no
 és en la carta. Introduïx el **Nom** i el **Preu**, tria en **Envia a** l’estació que el prepara, o
@@ -118,7 +118,7 @@ tria **Guarda el recompte**. Comprova la diferència i usa **Torna a comptar** u
 **Acaba** per a registrar el que has tornat i tancar el fons. Si te’n vas després de guardar el recompte,
 tria **Liquida** en una caixa assignada al mateix calaix per a continuar.
 
-## Tanca un calaix {#close-drawer}
+## Tanca un calaix d’efectiu {#close-drawer}
 
 En una caixa assignada al calaix, obri **Més → Efectiu → Tanca el calaix**. Obri’l amb la clau
 si continua tancat. Introduïx el recompte en el teclat numèric i tria **Guarda el recompte**. Waitron mostra llavors
@@ -207,7 +207,7 @@ o envia el correu abans de tancar; si no, el tauler mostra el tiquet com a no ll
 Si el client ja té un tiquet, imprimix-ne una còpia només si en demana un altre.
 Per a un document més tard, obri la venda en **Busca un compte o tiquet** i tria **Torna a imprimir**.
 
-## Comprova una targeta abans de cancel·lar {#cancel-pending-card}
+## Comprova un pagament amb targeta abans de cancel·lar {#cancel-pending-card}
 
 Si en cancel·lar una comanda s’indica que hi ha un pagament amb targeta pendent, espera que el lector acabe i després tria
 **Cobra** per a comprovar eixe pagament abans de tornar a cancel·lar. Si ja s’ha cobrat la targeta, no demanes al
@@ -485,7 +485,7 @@ una nota et demana que l’escrigues, i la nota queda registrada com a motiu.
 
 Mentre el compte no té factura, o una vegada que la seua factura ha descomptat eixe pagament,
 **Fes una devolució** al costat d’un pagament que té el seu propi tiquet o factura obri
-[Devolució des d’un tiquet](table-service.md#give-money-back) en eixe tiquet o factura.
+[Retorna diners des d’un tiquet](table-service.md#give-money-back) en eixe tiquet o factura.
 
 Tria **Retorna** amb l’import que es mostra. Si no pots aprovar devolucions, un responsable o
 encarregat introduïx el seu PIN. En una devolució en efectiu, dona els diners al client quan el
@@ -587,9 +587,9 @@ Si es cancel·la tot sol, un plat de franc no retorna res.
 **Cancel·la i retorna** només apareix quan este dispositiu pot retornar el pagament. Quan el client
 va pagar d’una manera que este dispositiu no accepta, el full diu **Este dispositiu no pot retornar
 este pagament.** Després de **Cancel·la i retorna**, la finestra **Devolució** del tiquet s’obri ja
-emplenada, com s’explica en [Devolució des d’un tiquet](table-service.md#give-money-back).
+emplenada, com s’explica en [Retorna diners des d’un tiquet](table-service.md#give-money-back).
 
-## Tanca una taula pagada amb plats per arribar {#finish-paid-table}
+## Tanca una taula pagada amb plats pendents {#finish-paid-table}
 
 Quan tries **Tanca la taula** i un compte pagat encara té plats que ningú ha servit, una finestra
 amb un títol com, per exemple, **2 plats sense servir** els mostra, i pots cancel·lar-los tots o,
@@ -631,7 +631,7 @@ lliurar**, el client conserva la factura que ja té. Si en el compte imprés d�
 primer queden plats pendents de pagament, obri’l en **Busca un compte o tiquet** en una caixa que
 puga cobrar en la zona de la taula. El pagament envia els plats pendents.
 
-## Devolució des d’un tiquet {#give-money-back}
+## Retorna diners des d’un tiquet {#give-money-back}
 
 En un tiquet anterior, tria **Devolució**. **Què es retorna?** oferix tres opcions.
 
@@ -673,7 +673,7 @@ Per a una targeta introduïda en un altre datàfon, la finestra et demana que pr
 devolució en eixe datàfon. Fes-la, marca **He retornat … en l’altre datàfon** i tria **Registra la
 devolució**. Si no tens **Fes devolucions en efectiu**, un responsable o encarregat aprova el
 registre amb el seu PIN. Consulta
-[Retorna un pagament amb targeta en un altre datàfon](table-service.md#separate-terminal).
+[Retorna un pagament amb targeta en un datàfon separat](table-service.md#separate-terminal).
 
 Després de **Cancel·la i retorna**, o de **Tanca la taula** amb plats marcats, la finestra s’obri en
 **Plats**, emplenada amb els plats cancel·lats, el seu import i el motiu de la cancel·lació, si se’n
@@ -720,7 +720,7 @@ compte o tiquet** per a continuar:
 Una devolució a la targeta que encara espera la companyia de la targeta obri en lloc d’això la
 finestra **Devolució** del tiquet: tria-hi **Comprova-ho de nou**.
 
-## Retorna un pagament amb targeta en un altre datàfon {#separate-terminal}
+## Retorna un pagament amb targeta en un datàfon separat {#separate-terminal}
 
 Si la caixa diu que el servidor no té espai en el disc, espera que un encarregat resolga la parada
 abans de fer la devolució en el datàfon: Waitron no pot registrar la devolució mentres dure la
@@ -734,7 +734,7 @@ registre en Waitron.
 Si una devolució no rep resposta, revisa els pagaments del compte abans de tornar-ho a provar. La
 primera sol·licitud pot haver-se completat.
 
-## Pren nota {#service-steps}
+## Pren la comanda {#service-steps}
 
 Busca **Pren nota** en **Taules** quan una taula ocupada encara espera la primera comanda.
 Obri la taula per a prendre nota. Si els clients necessiten més temps, toca **Ajorna 5 min** en
@@ -764,7 +764,7 @@ Per a canviar quant de temps pot estar la taula sense activitat, ajusta **Taula 
 la pestanya **Taules** del departament en el tauler. Tria **Desactivat** per a desactivar-hi l’avís
 i després selecciona **Guarda**.
 
-## Envia a la cuina un torn de plats en espera {#held-course-warning}
+## Envia un torn de plats en espera {#held-course-warning}
 
 Busca **Retard** o **Oblidat** al costat del nom del torn de plats, encara que el torn estiga plegat.
 Si hi ha un altre compte en espera, toca la seua línia davall del nom de la taula per a obrir eixe
@@ -982,7 +982,7 @@ dispositius TPV.
 Toca un botó amb una carpeta per a obrir eixa secció. Si veus un interval de preus davall del nom
 d’un plat, toca el plat per a triar una variant i vore’n el preu.
 
-## Troba plats en la carta {#till-menu}
+## Busca plats en la carta {#till-menu}
 
 Escriu el nom d’un plat en **Busca en la carta** per a trobar-lo en la carta de la pantalla i en les
 altres cartes actives ara. Si cap producte coincidix, canvia la busca o esborra-la per a tornar on
@@ -1232,7 +1232,7 @@ targeta ja cobrada. Consulta o registra-hi el resultat confirmat pel proveïdor,
 comptes**. Després de registrar-lo, torna a obrir el compte i cobra només el saldo pendent.
 
 Si eixa comprovació falla, seguix
-[Ha fallat la comprovació d’un pagament amb targeta](table-service.md#card-check-failed) més avall.
+[Ha fallat la comprovació d’un cobrament amb targeta](table-service.md#card-check-failed) més avall.
 
 Si el lector ha cobrat un import diferent, compara en l’avís l’import demanat i el cobrat. Comprova
 el saldo del compte abans de cobrar un altre pagament, per a cobrar només el que encara es deu.
@@ -1256,7 +1256,7 @@ marcats com a servits, la caixa obri un panell que els mostra davall d’**Encar
 **Arrere** per a tornar al compte sense imprimir. Si els clients ja han pres els plats, tria **Marca
 com a servits els plats enviats** si apareix i després torna a triar **Imprimix el compte**. Si no,
 tria **Imprimix igualment**: un plat que després no arribe mai es retorna després del pagament amb
-[Devolució des d’un tiquet](table-service.md#give-money-back). En una factura completa a nom d’un
+[Retorna diners des d’un tiquet](table-service.md#give-money-back). En una factura completa a nom d’un
 client, eixa devolució emet una correcció de la factura, així que en eixes factures lleva abans
 d’imprimir qualsevol plat que puga no arribar. Si marques un plat com a servit per error, toca
 **Desfés** a la part de baix del panell abans de 5 segons.
@@ -1319,7 +1319,7 @@ Si la caixa diu que un compte que ja té un pagament no es pot tancar com a paga
 anterior, tria **Arrere** i després **No ha pagat**, i registra de la mateixa manera el que els
 clients van pagar en el servidor anterior. No ho tornes a cobrar: els cobraries dos vegades.
 
-## Ha fallat la comprovació d’un pagament amb targeta {#card-check-failed}
+## Ha fallat la comprovació d’un cobrament amb targeta {#card-check-failed}
 
 Amb només **Fes devolucions en efectiu**, **Comprova els pagaments amb targeta** mostra les
 devolucions amb targeta pendents d’un proveïdor de targetes i les **Devolucions de comandes
@@ -1439,7 +1439,7 @@ conserva eixa tria. En una taula, tria-ho damunt de la comanda abans d’enviar-
 Un compte conserva la seua modalitat quan es mou a una altra taula o departament, així que cobra el
 que s’emporten d’un àpat menjat ací en un compte per a emportar a part.
 
-## Posa nom a un compte {#bill-names}
+## Dona un nom a un compte {#bill-names}
 
 Els comptes d’un grup van numerats, i la caixa mostra cadascun amb el seu número i el nom que li
 poses, com ara **Compte 2 · Clint**, en alguns llocs amb el nom del grup davant, com ara **4 · Compte
@@ -1461,7 +1461,7 @@ després que el seu grup acabe. Un compte conserva el nom quan es mou, també al
 número. Només pots posar nom a un compte en una taula. El nom no s’imprimix ni en els tiquets
 d’estació ni en els tiquets per al client.
 
-## Mira quines taules tenen menjar a punt {#ready-bar}
+## Mira quines taules tenen plats a punt {#ready-bar}
 
 En **Taules**, comprova quines taules tenen menjar a punt. Una sala mostra només les seues tasques,
 així que obri el menú de zones per a comprovar les altres: un punt verd al costat del nom d’una sala
@@ -1476,7 +1476,7 @@ obrir la taula.
 ## Configura els seients de barra i la recollida {#bar-seating}
 
 Si servixes clients asseguts en una barra i també hi lliures comandes per a recollir, crea dos zones
-en **Departaments i zones**. Tria **Servei de taula** per als seients i **Servei de taulell** per a
+en **Departaments i zones**. Tria **Servei a taula** per als seients i **Servei de taulell** per a
 la recollida. Dibuixa els seients en **Plànols de sala**. En la caixa, tria la zona dels seients des
 de **Taules** quan servisques clients asseguts, i la zona de recollida des de **Taulell** quan
 lliures comandes.
@@ -1603,14 +1603,14 @@ revisa la teua jornada i confirma per a fitxar l’eixida i tancar la sessió.
 Obri **Més** i després **Este dispositiu** per a trobar **Equipament** i **Tema**. Per a triar
 l’idioma, obri **Més**, tria el teu nom i després tria **Idioma**.
 
-## Servix una zona tancada {#closed-zone}
+## Atén una zona tancada {#closed-zone}
 
 Consulta quan tanca una zona en la pantalla **Taules**. Quan la caixa pregunta per una zona tancada,
 confirma per a continuar amb eixa acció o tria **Cancel·la** per a deixar-la. Si la pregunta també
 mostra plats, consulta-ho amb la seua estació abans de confirmar. Per a canviar l’horari d’una zona
 eixe dia, fes servir **Calendari** al tauler.
 
-## Unix i separa taules {#join-tables}
+## Ajunta i separa taules {#join-tables}
 
 Arrossega una taula o un grup de taules unides damunt d’una altra taula o grup fins que es ressalte;
 després solta-la i confirma. En una pantalla tàctil, mantín premuda la taula un moment abans
@@ -1676,7 +1676,7 @@ taules es conserven. Confirma **Elimina**.
 Si veus **No s’han pogut carregar els plànols de sala**, tria **Torna-ho a provar** per a tornar a
 carregar els plànols de sala.
 
-## Torna una zona al plànol de hui {#zone-reset}
+## Restaura una zona al plànol de hui {#zone-reset}
 
 Quan comença el servei següent, el plànol torna a col·locar les taules lliures segons el plànol
 d’eixe servei. Les taules amb clients es queden on estan. Per a preparar la sala amb antelació, tria
@@ -1813,7 +1813,7 @@ Per a una taula d’una zona amb **Cobra abans d’enviar** activat, afig la ron
 envia**. La ronda es queda en el compte si tornes arrere des de **Cobra**. La cuina rep els plats quan
 el compte està cobrat. Si un client paga uns plats concrets, la cuina rep només eixos plats.
 
-## Cobra tot el compte o una part {#pay-window}
+## Cobra tot un compte o una part {#pay-window}
 
 Per a cobrar un compte, obri **Cobra** en el **Taulell** o en el compte de la taula. En el servei
 normal de taula, primer envia o lleva els plats sense enviar. **Per pagar** mostra l’import a la part
@@ -2067,7 +2067,7 @@ comprova el pagament original. Si el servidor no el troba, el resultat continua 
 Si el pagament apareix com a no cobrat, o la caixa diu que la targeta anterior no s’ha cobrat, pots
 tornar a cobrar eixe pagament. Si continua pendent, o la targeta s’ha cobrat però el pagament no s’ha
 registrat, obri **Comprova els pagaments amb targeta**, dins de **Vendes i impostos**, al tauler, i
-seguix [Ha fallat la comprovació d’un pagament amb targeta](table-service.md#card-check-failed). No
+seguix [Ha fallat la comprovació d’un cobrament amb targeta](table-service.md#card-check-failed). No
 cobres una targeta que saps que ja s’ha cobrat.
 
 ## Descompta el pagament d’una reserva {#booking-payment}
@@ -2143,7 +2143,7 @@ En **Vendes i cobraments**, al tauler, selecciona les jornades que vulgues i tri
 gestoria (XLSX)**. El full de pagaments ajornats mostra els comptes tancats en eixes jornades.
 La seua columna **Pendent (EUR)** és el que quedava per pagar quan es va tancar el compte.
 
-## Practica amb diferents dispositius en Demostració {#demo-devices}
+## Practica amb dispositius diferents en mode Demostració {#demo-devices}
 
 En un navegador sense aparellar, obri la caixa i toca el nom del dispositiu que vols fer servir.
 Un navegador aparellat comença com el seu dispositiu. En la pantalla on tries el teu nom, obri
