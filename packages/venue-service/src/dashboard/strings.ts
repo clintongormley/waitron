@@ -172,7 +172,7 @@ const en = {
   "season.start_taken": "Another season starts on this day.",
   "season.start_required": "Choose a day and a month.",
   "season.last": "A venue keeps at least one season.",
-  "season.not_found": "This season no longer exists.",
+  "season.not_found": "This season is no longer available.",
   "season.edit_not_allowed": "You don't have permission to edit this season.",
   "season.delete_loses": "{name}’s own hours are deleted",
   "season.delete_loses_none": "No department has its own hours in {name}.",
@@ -1229,7 +1229,7 @@ const es: Record<keyof typeof en, string> = {
   "season.start_taken": "Otra temporada empieza este día.",
   "season.start_required": "Elige un día y un mes.",
   "season.last": "Un local conserva al menos una temporada.",
-  "season.not_found": "Esta temporada ya no existe.",
+  "season.not_found": "Esta temporada ya no está disponible.",
   "season.edit_not_allowed": "No tienes permiso para editar esta temporada.",
   "season.delete_loses": "Se eliminan los horarios propios de {name}",
   "season.delete_loses_none": "Ningún departamento tiene un horario propio en {name}.",
@@ -2148,6 +2148,7 @@ const es: Record<keyof typeof en, string> = {
 };
 
 const ca = {
+  "season.not_found": "Aquesta temporada ja no està disponible.",
   "period.link_unavailable": "Aquest període ja no està disponible.",
   "nav.prep_stations": "Estacions de preparació",
   "prep.title": "Estacions de preparació",
@@ -2422,6 +2423,7 @@ const ca = {
 } satisfies Partial<Record<keyof typeof en, string>>;
 
 const valencian = {
+  "season.not_found": "Esta temporada ja no està disponible.",
   "period.link_unavailable": "Este període ja no està disponible.",
   "prep.station_link_unavailable": "Esta estació ja no està disponible.",
   "venue.close_notice": "Tanca",
@@ -3422,7 +3424,7 @@ const gl = {
   "season.start_taken": "Outra temporada comeza neste día.",
   "season.start_required": "Falta o día ou o mes de inicio.",
   "season.last": "O local debe conservar polo menos unha temporada.",
-  "season.not_found": "Esta temporada xa non existe.",
+  "season.not_found": "Esta temporada xa non está dispoñible.",
   "season.edit_not_allowed": "Non tes permiso para editar esta temporada.",
   "season.delete_loses": "Elimínase o horario propio de {name}",
   "season.delete_loses_none": "Ningún departamento ten horario propio en {name}.",

@@ -266,7 +266,7 @@ describe("the season painter's address", () => {
     );
     await expect
       .poll(() => el.shadowRoot!.querySelector("wt-banner")?.message)
-      .toBe("This season no longer exists.");
+      .toBe("This season is no longer available.");
     expect(painterOf(el)).toBeNull();
     await expect.poll(() => drawnView(el)).toBe(view);
     expect(location.pathname + location.search).toBe(
@@ -397,7 +397,7 @@ describe("links into the painter", () => {
   });
 
   it.each([
-    ["gone", false, "This season no longer exists."],
+    ["gone", false, "This season is no longer available."],
     ["spring", true, "You don't have permission to edit this season."],
   ] as const)(
     "refuses %s on Month and clears just the Edit address",
@@ -579,7 +579,7 @@ describe("links into the painter", () => {
 
     await expect.poll(() => el.shadowRoot!.querySelector("season-delete-dialog")).toBeNull();
     const alert = el.shadowRoot!.querySelector("wt-banner");
-    expect(alert?.message).toBe("This season no longer exists.");
+    expect(alert?.message).toBe("This season is no longer available.");
     const year = el.shadowRoot!.querySelector("opening-hours-year")!;
     const toolbar = year.shadowRoot!.querySelector("[data-calendar-toolbar]")!;
     expect(alert!.getBoundingClientRect().top).toBeGreaterThanOrEqual(

@@ -1067,7 +1067,7 @@ describe("Year view", () => {
     expect(drawnView(el)).toBe("year");
     expect(el.shadowRoot!.querySelector("season-painter")).toBeNull();
     expect(el.shadowRoot!.querySelector("wt-banner")?.message).toBe(
-      "This season no longer exists.",
+      "This season is no longer available.",
     );
     await expect.poll(() => years).toEqual(["2026"]);
   });
