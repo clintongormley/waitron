@@ -310,7 +310,7 @@ by the answers):
     registro de la factura con su nombre y su NIF"; a box without Veri\*Factu, whose sales file
     nothing, says only "para emitir esta factura y cumplir sus obligaciones fiscales."
     Alternative: the clause always, as the guide's template has it.
-  - **D. Galician and Basque invoices still carry a Spanish privacy notice.** When you use
+  - **D. Your own mail server sends the privacy notice in Spanish for Galician and Basque invoices.** When you use
     your own mail server, English, Catalan and Valencian invoices carry the notice in the
     invoice language. Decide whether to translate the notice for Galician and Basque too.
   - **E. The notice shows on duplicates too.** Staff resend Jordi's invoice and the copy carries

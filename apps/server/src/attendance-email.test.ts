@@ -120,6 +120,18 @@ const message = {
   venueName: "Madrid",
   missingKinds: ["in", "out"] as const,
 };
+it.each([
+  ["ca-ES", "la sortida"],
+  ["ca-ES-valencia", "l’eixida"],
+] as const)("names missing starts and both missing times in %s", (regionalLocale, finish) => {
+  const reminder = { ...message, regionalLocale };
+  expect(attendanceReminderMessage({ ...reminder, missingKinds: ["in"] }).text).toContain(
+    "et va faltar fitxar l’entrada.",
+  );
+  expect(attendanceReminderMessage(reminder).text).toContain(
+    `et va faltar fitxar l’entrada o ${finish}.`,
+  );
+});
 function decode(message: string) {
   const [headers, ...body] = message.split("\r\n\r\n");
   const value = body.join("\r\n\r\n");
