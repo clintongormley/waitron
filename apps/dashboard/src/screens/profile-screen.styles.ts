@@ -19,6 +19,9 @@ export const profileScreenStyles = css`
   wt-modal > [data-first-read-failed] + .fields {
     margin-block-start: var(--wt-space-4);
   }
+  wt-delete-dialog > [data-first-read-failed] {
+    margin-block-end: var(--wt-space-4);
+  }
   .fields {
     display: grid;
     gap: var(--wt-space-4);
