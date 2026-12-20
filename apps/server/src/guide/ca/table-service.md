@@ -286,7 +286,7 @@ a **Departaments i zones**, al tauler.
 
 ## Configura les dades de l’empresa per a les factures {#business-details}
 
-Obre **Ajustos del local → Empresa**. Per actualitzar el nom fiscal, tria **Canvia** al costat de **Nom o raó social**
+Obre **Ajustos del local → Negoci**. Per actualitzar el nom fiscal, tria **Canvia** al costat de **Nom o raó social**
 després de registrar el nom nou a Hisenda.
 
 Totes les factures completes porten l’adreça fiscal de l’empresa. Si és incorrecta o incompleta,
@@ -442,9 +442,9 @@ La pàgina **Connecta aquest dispositiu de manera segura** de la caixa i la guia
 que prefereix el navegador entre l’anglès i el castellà, amb l’anglès com a opció de reserva. Tria **Mostra’m com fer-ho**
 per obrir la guia, segueix els passos per instal·lar el certificat i torna a obrir la caixa.
 
-Si ja has obert la caixa abans i canvia el certificat del servidor, és possible que vegis **No es pot connectar
-amb el servidor** en comptes de l’avís del navegador o de la pantalla del certificat de la caixa. Des de la Wi-Fi del local,
-tria **Mostra’m com** per obrir les instruccions del certificat en una pestanya nova. L’enllaç necessita la pàgina
+Si ja has obert la caixa abans i canvia el certificat del servidor, és possible que vegis **No s’ha pogut connectar
+al servidor** en comptes de l’avís del navegador o de la pantalla del certificat de la caixa. Des de la Wi-Fi del local,
+tria **Mostra’m com fer-ho** per obrir les instruccions del certificat en una pestanya nova. L’enllaç necessita la pàgina
 local del certificat del servidor, que no està disponible en un servidor de reserva, quan l’accés HTTP està desactivat o quan
 el local fa servir un certificat TLS propi.
 Abans de treure un certificat, compara’n el nom i l’empremta amb els que mostra aquest servidor.
@@ -873,7 +873,7 @@ Mentre algú altre pren la comanda, el llapis no es mostra fins un minut despré
 Si Taules o la carta diu **Encara esperant el servidor…**, espera un moment que es carregui.
 Toca **Torna-ho a provar** quan aparegui.
 
-Si Taules diu **No s’ha pogut connectar al servidor.**, encara pots veure l’últim plànol o llista i quan s’ha
+Si Taules diu **No s’ha pogut connectar al servidor**, encara pots veure l’últim plànol o llista i quan s’ha
 consultat. Les accions de taula esperen fins que s’hagin actualitzat les dades.
 
 ## Pren una comanda en un mòbil {#phone-order}
@@ -1539,13 +1539,13 @@ confirma **Suprimeix** i després prem **Desa**.
 Tria **Afegeix un conjunt** al costat del departament. Si ja té conjunts, tria’n un per copiar-lo i obre
 cada zona que vols distribuir.
 Cada període fa servir el conjunt predeterminat del departament tret que en triïs un altre a **Períodes**.
-En una pantalla més ampla, tria el nom d’una franja per obrir-la.
-Quan les franges segueixen el conjunt predeterminat, **Fes-lo predeterminat…** mostra quines passaran al conjunt nou i quines
+En una pantalla més ampla, tria el nom d’un període per obrir-lo.
+Quan els períodes segueixen el conjunt predeterminat, **Fes-lo predeterminat…** mostra quins passaran al conjunt nou i quins
 conservaran els conjunts triats. Confirma quan estiguis a punt.
 
 Fes clic a **Canvia el nom…** al menú del conjunt amb Ctrl premut (Cmd al Mac) per editar-ne el nom en una pestanya nova.
 
-Per suprimir un conjunt, tria **Elimina…** al seu menú. Si algunes franges el fan servir, pots triar-ne un de substitut
+Per suprimir un conjunt, tria **Elimina…** al seu menú. Si alguns períodes el fan servir, pots triar-ne un de substitut
 o deixar que facin servir el predeterminat. Les taules es conserven. Confirma **Suprimeix**.
 
 Si veus **No s’han pogut carregar els plànols de sala**, tria **Torna-ho a provar** per tornar-los a carregar.
@@ -1956,7 +1956,7 @@ afegeixis com a **Caixa de taulell**. Si el perfil del dispositiu no ho permet, 
 per cobrar-lo més endavant**, a **Perfils de dispositiu** del tauler.
 
 El tiquet i la factura demanen al client que pagui per transferència bancària i que hi indiqui el número de
-factura, i porten el teu compte bancari. Si no has introduït cap compte bancari a **Ajustos del local → Empresa**
+factura, i porten el teu compte bancari. Si no has introduït cap compte bancari a **Ajustos del local → Negoci**
 ([com configurar-lo](table-service.md#business-details)), els documents no demanen cap transferència i diuen
 **Pagament ajornat**. Si més tard el client demana una factura completa, converteix el tiquet en una factura
 completa des de **Cerca un compte o tiquet**.
