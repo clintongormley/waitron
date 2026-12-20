@@ -21,7 +21,8 @@ import { BOOKINGS_MIGRATIONS } from "@waitron/bookings";
 import { PAYMENTS_MIGRATIONS } from "@waitron/payments";
 import { MANAGEMENT_COOKIE } from "@waitron/server-kit";
 import { eq } from "drizzle-orm";
-import { jobOrigin, type OutputLanguage } from "@waitron/shared";
+import { jobOrigin } from "@waitron/shared";
+import type { OutputLanguage } from "./i18n/output-language.js";
 import {
   approveAttendanceDay,
   readAttendanceDay,
@@ -34,6 +35,11 @@ import { WORKFORCE_ES_MIGRATIONS } from "@waitron/workforce-es";
 import { getDocument } from "pdfjs-dist/legacy/build/pdf.mjs";
 import { mountAttendanceExportApi } from "./attendance-export-api.js";
 import { TIME_RECORD_FILES, timeRecordPersonalData } from "./personal-data-time-record.js";
+import { regionalLocales } from "./testing/regional-locales.js";
+
+vi.mock("@waitron/shared", async (importOriginal) =>
+  (await import("./testing/regional-locales.js")).withRegionalLocales(await importOriginal()),
+);
 
 registerModulePermissions(WORKFORCE_PERMISSIONS);
 
@@ -56,6 +62,7 @@ const logger = vi.fn();
 let marthaId: string, colleagueId: string, cookie: string;
 
 beforeEach(async () => {
+  regionalLocales.supported = false;
   await seedVenue(suite.db, {
     name: "Venue",
     invoiceLocales: ["es"],
@@ -127,7 +134,7 @@ const xlsxBytes = (list: readonly PersonalDataFile[]) => {
 };
 const text = (content: string | Uint8Array) =>
   typeof content === "string" ? content : new TextDecoder().decode(content);
-async function existingExport(from: string, before: string, locale: OutputLanguage) {
+function existingExportRequest(from: string, before: string, locale: OutputLanguage) {
   const app = new Hono();
   mountAttendanceExportApi(
     app,
@@ -141,9 +148,10 @@ async function existingExport(from: string, before: string, locale: OutputLangua
     audience: "standard",
     locale,
   });
-  const response = await app.request(`/management-api/me/attendance/export?${query}`, {
-    headers: { cookie },
-  });
+  return app.request(`/management-api/me/attendance/export?${query}`, { headers: { cookie } });
+}
+async function existingExport(from: string, before: string, locale: OutputLanguage) {
+  const response = await existingExportRequest(from, before, locale);
   expect(response.status).toBe(200);
   return new Uint8Array(await response.arrayBuffer());
 }
@@ -172,7 +180,8 @@ describe("the server's working-time part", () => {
     expect(parts.map((p) => [p.owner, p.part.files])).toEqual([["server", TIME_RECORD_FILES]]);
   });
 
-  it("gives the same workbook parts as the existing own export, in either language", async () => {
+  it("gives the same workbook parts as the existing own export, in each output language", async () => {
+    regionalLocales.supported = true;
     for (const language of ["en", "es", "ca-ES", "ca-ES-valencia"] as const) {
       const built = await files({ language });
       expect(built.map((f) => f.name)).toEqual(["time-record.pdf", "time-record.xlsx"]);
@@ -184,6 +193,17 @@ describe("the server's working-time part", () => {
       expect(text(pdf).startsWith("%PDF-")).toBe(true);
     }
   });
+
+  it.each(["ca-ES", "ca-ES-valencia"] as const)(
+    "refuses the own export in %s while the apps do not offer it",
+    async (language) => {
+      const response = await existingExportRequest(START, END, language);
+      expect(response.status).toBe(400);
+      expect(await response.json()).toMatchObject({
+        error: { code: "management.request_invalid", params: { field: "locale" } },
+      });
+    },
+  );
 
   it("writes the regional workbooks in their own words, not English or Catalan", async () => {
     const workbook = async (language: OutputLanguage) =>

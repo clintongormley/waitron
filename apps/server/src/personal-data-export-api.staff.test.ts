@@ -28,11 +28,10 @@ import { MANAGEMENT_COOKIE } from "@waitron/server-kit";
 import { decimal } from "@waitron/shared";
 import { PERSONAL_DATA_README_WORDS } from "./i18n/personal-data-readme.js";
 import { ALL_MODULE_PERMISSIONS } from "./modules.js";
+import { regionalLocales } from "./testing/regional-locales.js";
 import {
   mountPersonalDataExportApi,
   personalDataServerParts,
-  sendPersonalData,
-  withPersonalDataErrors,
   type PersonalDataExportDeps,
 } from "./personal-data-export-api.js";
 
@@ -52,6 +51,10 @@ const MARTHA = {
   // A real hash, so her export reads it as a set PIN rather than a placeholder.
   pinHash: fixturePinHash("2468"),
 };
+
+vi.mock("@waitron/shared", async (importOriginal) =>
+  (await import("./testing/regional-locales.js")).withRegionalLocales(await importOriginal()),
+);
 
 const exportModules = ALL_MODULES.filter((m) => m.name === "identity" || m.name === "adjustments");
 const logger = vi.fn();
@@ -123,6 +126,7 @@ beforeAll(() => {
 });
 
 beforeEach(async () => {
+  regionalLocales.supported = false;
   subjects = [];
   duringBuild = undefined;
   extraContent = '{"extra":true}\n';
@@ -309,36 +313,38 @@ describe("GET /management-api/staff/:id/personal-data/export", () => {
     });
   }
 
-  // The routes reach a language through resolveActiveLocale, which offers neither yet.
-  it.each(["ca-ES", "ca-ES-valencia"] as const)(
-    "writes the README and builds the parts in %s when the authorisation names it",
-    async (language) => {
-      const app = new Hono();
-      const deps: PersonalDataExportDeps = {
-        db: suite.db,
-        modules: exportModules,
-        serverParts: [stubPart],
-        venueLocale: "en-GB",
-        now: () => NOW,
-      };
-      app.get("/export", (c) =>
-        withPersonalDataErrors(c, logger, () =>
-          sendPersonalData(c, deps, async () => ({
-            personId: ids.martha,
-            label: MARTHA.displayName,
-            language,
-          })),
-        ),
+  describe.each(["ca-ES", "ca-ES-valencia"] as const)("once the apps offer %s", (language) => {
+    beforeEach(() => {
+      regionalLocales.supported = true;
+    });
+
+    it("writes the README and builds the parts in her saved language", async () => {
+      suite.db.run(sql`update persons set locale = ${language} where id = ${ids.martha}`);
+      const response = await ask(
+        staffPath(ids.martha),
+        tokens.admin,
+        {},
+        { "accept-language": "en-GB" },
       );
-      const response = await app.request("/export");
       expect(response.status).toBe(200);
       expect(subjects.map((s) => s.language)).toEqual([language]);
       const files = await unzipped(response);
       expect(files["README.txt"]!.split("\n")[0]).toBe(
         PERSONAL_DATA_README_WORDS[language].title.replace("{venue}", "Test SL"),
       );
-    },
-  );
+    });
+
+    it("writes the README in the venue's language when she has none saved", async () => {
+      const response = await ask(
+        staffPath(ids.otherAdmin),
+        tokens.admin,
+        { venueLocale: language },
+        { "accept-language": "es-ES" },
+      );
+      expect(response.status).toBe(200);
+      expect(subjects.map((s) => s.language)).toEqual([language]);
+    });
+  });
 
   it("checks the permission again after building, and sends nothing to a demoted admin", async () => {
     duringBuild = () =>

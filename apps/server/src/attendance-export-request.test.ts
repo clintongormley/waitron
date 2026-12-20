@@ -1,8 +1,16 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   parseAttendanceExportQuery,
   parseAttendanceExportOptions,
 } from "./attendance-export-request.js";
+import { regionalLocales } from "./testing/regional-locales.js";
+
+vi.mock("@waitron/shared", async (importOriginal) =>
+  (await import("./testing/regional-locales.js")).withRegionalLocales(await importOriginal()),
+);
+afterEach(() => {
+  regionalLocales.supported = false;
+});
 
 const personId = "B1B2C3D4-1234-4234-9234-123456789ABC";
 const valid = () =>
@@ -41,11 +49,15 @@ describe("working-time export selection", () => {
     });
     expect(parseAttendanceExportQuery(valid(), "manager").personId).toBeUndefined();
   });
-  it.each(["ca-ES", "ca-ES-valencia"] as const)("accepts the regional language %s", (locale) => {
-    const q = valid();
-    q.set("locale", locale);
-    expect(parseAttendanceExportQuery(q, "own").selection.locale).toBe(locale);
-  });
+  it.each(["ca-ES", "ca-ES-valencia"] as const)(
+    "accepts the regional language %s once the apps offer it",
+    (locale) => {
+      regionalLocales.supported = true;
+      const q = valid();
+      q.set("locale", locale);
+      expect(parseAttendanceExportQuery(q, "own").selection.locale).toBe(locale);
+    },
+  );
   it.each([
     ["2024-02-29", "2024-03-01"],
     ["2024-03-01", "2024-04-01"],
@@ -71,6 +83,8 @@ describe("working-time export selection", () => {
     ["audience", "all", "audience"],
     ["locale", "en-US", "locale"],
     ["locale", "ES", "locale"],
+    ["locale", "ca-ES", "locale"],
+    ["locale", "ca-ES-valencia", "locale"],
     ["locale", "ca", "locale"],
     ["locale", "ca-es", "locale"],
   ])("refuses %s=%s at %s", (key, value, field) => {

@@ -1,5 +1,5 @@
 import "./errors.js";
-import { AppError } from "@waitron/shared";
+import { AppError, isOutputLanguage, isSupportedLocale } from "@waitron/shared";
 import { requireBodyUuid, requirePeriod } from "@waitron/server-kit";
 import type { AttendanceExportSelection } from "@waitron/workforce/attendance-contract";
 
@@ -29,7 +29,11 @@ export function parseAttendanceExportQuery(
   const audience = query.get("audience");
   if (audience !== "standard" && audience !== "representatives") invalid("audience");
   const locale = query.get("locale");
-  if (locale !== "en" && locale !== "es" && locale !== "ca-ES" && locale !== "ca-ES-valencia")
+  // A regional language opens only once the apps offer it to staff.
+  if (
+    !isOutputLanguage(locale) ||
+    (locale !== "en" && locale !== "es" && !isSupportedLocale(locale))
+  )
     invalid("locale");
   return {
     selection: { from, before, format, audience, locale },
