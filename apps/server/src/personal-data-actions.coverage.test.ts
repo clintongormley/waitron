@@ -79,6 +79,7 @@ const NOT_YET_REASON =
 
 const NOT_YET: Record<string, string> = Object.fromEntries(
   [
+    "bill_payments.reader_chosen_by",
     "device_invoice_save_operations.person_id",
     "document_delivery_requests.person_id",
     "document_page_reprints.person_id",
@@ -187,6 +188,10 @@ const COLUMNS: Record<string, { readonly in: string[]; readonly out: string[] }>
       "share_of",
       "tendered",
       "remaining_after",
+      "reader_choice",
+      "reader_chosen_by",
+      "reader_chosen_at",
+      "reader_checked_at",
       "source",
       "device_id",
       "attestation_note",

@@ -3889,6 +3889,25 @@ for (const locale of ["en", "es"] as const) {
         match: "NONE",
       });
       for (const row of Object.values(billPayments.rows)) row.waiter_float_id = null;
+      for (const [table, after, names] of [
+        [expected[phase].tables.payments!, "reconcile_remediated_at", ["reader_dispatched_at"]],
+        [
+          billPayments,
+          "failed_at",
+          ["reader_choice", "reader_chosen_by", "reader_chosen_at", "reader_checked_at"],
+        ],
+      ] as const) {
+        table.columns.splice(
+          table.columns.findIndex((column) => column.name === after) + 1,
+          0,
+          ...names.map((name) => ({ name, type: "TEXT", notnull: 0, dflt_value: null, pk: 0 })),
+        );
+        for (const row of Object.values(table.rows)) {
+          for (const name of names) row[name] = null;
+        }
+      }
+      billPayments.foreignKeys.splice(3, 0, personKey("reader_chosen_by", 3));
+      billPayments.foreignKeys = billPayments.foreignKeys.map((key, id) => ({ ...key, id }));
       const adjustmentKeys = expected[phase].tables.adjustments!;
       adjustmentKeys.foreignKeys = [
         {
