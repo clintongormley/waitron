@@ -193,16 +193,13 @@ export function firstReadNotice(
             @click=${function (this: unknown, event: Event) {
               const button = event.currentTarget as WtButton;
               if (button.loading) return;
-              const focused = composedContains(button, deepActiveElement());
+              const keepFocus = holdRetryFocus(button);
               const read: unknown = retryAction.call(this, event);
               if (read instanceof Promise) {
                 button.loading = true;
-                const root = button.getRootNode() as Document | ShadowRoot;
-                const heading = focused ? retryHeading(button) : undefined;
-                const again = focused ? retryDrawnAgain(button, root) : undefined;
                 const settled = () => {
                   button.loading = false;
-                  if (again) void placeFocusAfterRetry(root, again, heading);
+                  keepFocus?.();
                 };
                 void read.then(settled, settled);
               }
@@ -215,6 +212,17 @@ export function firstReadNotice(
 }
 
 type Heading = WtDialog | WtTopBar | HTMLElement;
+
+/** Called as a retry button is pressed. When it holds focus, returns what to call once the read
+ * has settled: a keyboard user whose button went away lands on the same panel's Try again drawn
+ * again, or, with none, on the heading of the window or screen holding it. */
+export function holdRetryFocus(button: Element): (() => void) | undefined {
+  if (!composedContains(button, deepActiveElement())) return undefined;
+  const root = button.getRootNode() as Document | ShadowRoot;
+  const heading = retryHeading(button);
+  const again = retryDrawnAgain(button, root);
+  return () => void placeFocusAfterRetry(root, again, heading);
+}
 
 /** The heading of the window or screen holding `button`: at each shadow root outward, an enclosing
  * window, then a till top bar, then an `h1`. */

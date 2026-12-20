@@ -577,6 +577,28 @@ describe("till attendance at sign-in and Clock in", () => {
     expect(f.api.clockIn).toHaveBeenCalledTimes(1);
   });
 
+  it("a keyboard Retry read that loads the questions hands focus to their heading", async () => {
+    const f = await clockApp();
+    f.api.getAttendanceInbox
+      .mockRejectedValueOnce(new TypeError("offline"))
+      .mockRejectedValueOnce(new TypeError("offline"))
+      .mockResolvedValueOnce(inbox());
+    await signIn(f.el);
+    await askAtClockIn(f);
+    const retry = await vi.waitFor(() => {
+      const button = questions(f.el)?.shadowRoot!.querySelector<HTMLElement>("[data-retry]");
+      expect(button ?? null).not.toBeNull();
+      return button!;
+    });
+    retry.focus();
+    await userEvent.keyboard("{Enter}");
+    await vi.waitFor(() =>
+      expect(questions(f.el)?.shadowRoot!.querySelector("[data-confirm]")).not.toBeNull(),
+    );
+    const heading = questions(f.el)!.shadowRoot!.querySelector("h1")!;
+    await vi.waitFor(() => expect(questions(f.el)!.shadowRoot!.activeElement).toBe(heading));
+  });
+
   it("uncertain writes use Retry read to recover the receipt without a second POST", async () => {
     const f = await clockApp();
     f.api.getAttendanceInbox.mockResolvedValueOnce(inbox()).mockResolvedValue(empty());

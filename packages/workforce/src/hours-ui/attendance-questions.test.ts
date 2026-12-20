@@ -880,6 +880,20 @@ describe("attendance questions before work", () => {
     expect(confirms).toHaveLength(0);
   });
 
+  it("a keyboard Retry read given retryRead sends no event and hands focus to the heading once it loads", async () => {
+    const { el } = await mount({ error: "Hours could not be read", canRetryRead: true });
+    const retried = watch(el, "retry-attendance");
+    el.retryRead = async () => {
+      await Promise.resolve();
+      Object.assign(el, { error: "", canRetryRead: false });
+    };
+    button(el, "[data-retry]").focus();
+    await userEvent.keyboard("{Enter}");
+    const heading = el.shadowRoot!.querySelector("h1")!;
+    await vi.waitFor(() => expect(el.shadowRoot!.activeElement).toBe(heading));
+    expect(retried).toHaveLength(0);
+  });
+
   it("read and write gates stop repeat actions while a refusal leaves them retryable", async () => {
     const { el } = await mount({ busy: true });
     expect(button(el, "[data-confirm]").hasAttribute("disabled")).toBe(true);
