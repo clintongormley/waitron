@@ -182,6 +182,8 @@ it("keeps Pay available while a partly paid order's balance loads", async () => 
   expect([...totals!.querySelectorAll("dd")].map((amount) => amount.textContent)).toEqual(
     ["7.80", "5.00", "2.80"].map((amount) => formatMoney(amount, currentLocale())),
   );
+  const [whole, , remainder] = totals!.querySelectorAll("dd");
+  expect(getComputedStyle(remainder!).fontSize).toBe(getComputedStyle(whole!).fontSize);
   expect(tender.shadowRoot!.querySelector("[data-counter-pay]")).not.toBeNull();
   expect(el.shadowRoot!.querySelector("[data-counter-bill-payments]")).toBeNull();
 

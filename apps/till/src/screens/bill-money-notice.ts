@@ -319,7 +319,7 @@ export const billMoneyNoticeStyles = css`
     color: var(--wt-color-text);
   }
 
-  .bill-order-totals [data-last] dd {
+  .bill-order-totals[data-overpaid] [data-last] dd {
     font-size: var(--wt-font-size-xl);
   }
 
