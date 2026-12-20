@@ -14,7 +14,7 @@ import { LitElement, css, html, nothing, type PropertyValues } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import { repeat } from "lit/directives/repeat.js";
 import { baseStyles, submitOnEnter } from "@waitron/ui";
-import { isProductPrice } from "@waitron/menu/src/modifier-limits.js";
+import { isProductPrice } from "@waitron/menu/src/price-limits.js";
 import { priceForExtraPortion } from "@waitron/menu/src/extra-contract.js";
 import { assertQuantityPrecision, EACH_UNIT_ID } from "@waitron/menu/src/unit-validation.js";
 import {

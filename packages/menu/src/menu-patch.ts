@@ -13,7 +13,7 @@ import {
   type MenuPatchChange,
   type MenuPatchTarget,
 } from "./menu-patch-types.js";
-import { isProductPrice } from "./modifier-limits.js";
+import { isProductPrice } from "./price-limits.js";
 import {
   mergeOptionalTranslations,
   validateOptionalTranslations,

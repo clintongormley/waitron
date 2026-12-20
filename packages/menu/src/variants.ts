@@ -30,7 +30,7 @@ import { refuseSetMenu } from "./set-menus.js";
 import { batches } from "./batches.js";
 import { dropMenuPrices, dropProductMenuPrices } from "./menu-removal.js";
 import { assertOffPublishedMenus, removeFromExtraLists } from "./delete.js";
-import { isProductPrice } from "./modifier-limits.js";
+import { isProductPrice } from "./price-limits.js";
 import { priceOrNull } from "./offer-price.js";
 export type { MenuVariant } from "@waitron/shared";
 import { INHERITED_KEYS, productWithId } from "./variant-fallback.js";

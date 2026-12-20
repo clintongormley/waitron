@@ -368,9 +368,6 @@ _Formerly A2 and B1._ Detail: [backlog/setup.md](backlog/setup.md).
 - **The customer menu, online and printed (owner, 2026-11-24).** Delivery 6 still needs Cloud's live test gateway pairing and messaging preview qualification.
   Production sharing needs the D112-S paired check of automatic certificate renewal and the public gateway and DNS check. [Detail](backlog/menu.md#the-customer-menu-online-and-printed-owner-2026-11-24)
 
-- **Smaller things #379 surfaced and did not take.** Separating product and modifier rules.
-  [Detail](backlog/menu.md#smaller-things-379-surfaced-and-did-not-take)
-
 - **The media library still reads every matching image for search and name sorting, inside the venue
   write lock** — further optimisation waits for a material measured sale delay; the watcher
   chose no split after the 2,000-image Mac probe (2026-11-16).

@@ -30,7 +30,7 @@ import {
   type ComboboxOption,
   type SummaryField,
 } from "@waitron/ui";
-import { isProductPrice } from "@waitron/menu/src/modifier-limits.js";
+import { isProductPrice } from "@waitron/menu/src/price-limits.js";
 import { PRODUCT_ORDERINGS, categoryColor, type CalendarColour } from "@waitron/shared";
 import "@waitron/ui/src/components/wt-modal.js";
 import "@waitron/ui/src/components/wt-dialog.js";

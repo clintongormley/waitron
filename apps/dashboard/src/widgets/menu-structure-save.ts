@@ -8,7 +8,7 @@ import {
 } from "@waitron/ui";
 import { invalidFieldsMessage, QueryController } from "@waitron/dashboard-kit";
 import type { MenuStructureSaveInput, MenuStructureSaveResult } from "@waitron/shared";
-import { isProductPrice } from "@waitron/menu/src/modifier-limits.js";
+import { isProductPrice } from "@waitron/menu/src/price-limits.js";
 import type { DashboardApi, MenuPriceRow } from "../api/client.js";
 import type { MenuStructure } from "../api/menu-api.js";
 import { dashboardQuery } from "../api/live-queries.js";

@@ -1297,7 +1297,7 @@ describe("what the database refuses under an extras list", () => {
       createExtraList(tx, { name: "Sides", items: [{ productId: breads.rye }] }, "en"),
     );
 
-    // The database backstop under `isProductPrice` (modifier-limits.ts).
+    // The database backstop under `isProductPrice` (price-limits.ts).
     const error = await captureError(() =>
       Promise.resolve(
         fx.db.execute(

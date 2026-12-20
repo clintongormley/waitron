@@ -5594,7 +5594,7 @@ it("creates a category holding its colour, and refuses a colour of the wrong typ
 });
 
 // A menu price is a plain decimal the product editor would accept (`isProductPrice`,
-// `packages/menu/src/modifier-limits.ts`): never negative (owner ruling, 2026-09-21), and never
+// `packages/menu/src/price-limits.ts`): never negative (owner ruling, 2026-09-21), and never
 // rounded to fit. The scope matters, because a corrective invoice's prices are deliberately
 // negative elsewhere in the tree. This block pins the two routes that screen the body themselves;
 // the next pins a sample of those that refuse through their own checks.
@@ -5742,7 +5742,7 @@ describe("a menu price outside the product editor's rule is refused at the reque
 });
 
 // Menu write routes that refuse a negative through `isProductPrice`
-// (`packages/menu/src/modifier-limits.ts`), whose pattern carries no sign. Pinned at the ROUTE,
+// (`packages/menu/src/price-limits.ts`), whose pattern carries no sign. Pinned at the ROUTE,
 // which the package tests on the operations behind them cannot cover. This is the set that was
 // checked, not a claim that no other route carries a price.
 describe("menu routes whose own checks refuse a negative price", () => {

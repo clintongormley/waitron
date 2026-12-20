@@ -11,7 +11,7 @@ import {
   type SectionInput,
 } from "@waitron/shared";
 import { combineOffer } from "@waitron/menu/src/menu-combine.js";
-import { isProductPrice } from "@waitron/menu/src/modifier-limits.js";
+import { isProductPrice } from "@waitron/menu/src/price-limits.js";
 import type { Product } from "../api/client.js";
 import type { MenuStructure, MenuStructureNode } from "../api/menu-api.js";
 

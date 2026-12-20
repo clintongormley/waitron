@@ -5,7 +5,8 @@ import type {
   ExtraListItemInput,
   ExtraListInput,
 } from "@waitron/shared";
-import { MAX_MODIFIER_INTEGER, isProductPrice } from "./modifier-limits.js";
+import { MAX_MODIFIER_INTEGER } from "./modifier-limits.js";
+import { isProductPrice } from "./price-limits.js";
 import { contractInput } from "./contract-input.js";
 import { assertQuantityPrecision } from "./unit-validation.js";
 import "./errors.js";
