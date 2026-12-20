@@ -247,7 +247,7 @@ describe("POST /api/node/old-box-data on the old box", () => {
     expect(row(invoices, 4)).toEqual([]);
   });
 
-  it.each(["en", "es"] as const)(
+  it.each(["en", "es", "ca-ES", "ca-ES-valencia"] as const)(
     "names the tabs in the request's language (%s)",
     async (language) => {
       const answer = await answered(await send(appWith(), await query({ language })));
@@ -261,16 +261,6 @@ describe("POST /api/node/old-box-data on the old box", () => {
         words.activitySheet,
       ])
         expect(workbook).toContain(`<sheet name="${name}"`);
-    },
-  );
-
-  it.each(["ca-ES", "ca-ES-valencia"] as const)(
-    "answers a %s request in English until the old-box words have regional blocks",
-    async (language) => {
-      const answer = await answered(await send(appWith(), await query({ language })));
-      const workbook = strFromU8(files(answer)["xl/workbook.xml"]!);
-      expect(workbook).toContain(`<sheet name="${OLD_BOX_DATA_WORDS.en.invoiceSheet}"`);
-      expect(workbook).toContain(`<sheet name="${OLD_BOX_DATA_WORDS.en.activitySheet}"`);
     },
   );
 
