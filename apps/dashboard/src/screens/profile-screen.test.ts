@@ -1,7 +1,8 @@
 import { useLocale } from "../testing/locale-setup.js";
 import { LiveData } from "@waitron/dashboard-kit";
 import { afterEach, beforeEach, describe, expect, it, vi, type MockInstance } from "vitest";
-import { page } from "vitest/browser";
+import { readStateCopy } from "@waitron/ui/src/i18n/read-state-strings.js";
+import { page, userEvent } from "vitest/browser";
 import { cleanupWidgets, mountWidget, expectNoA11yViolations } from "../widgets/test-helpers.js";
 import { formMessageOf } from "@waitron/ui/src/test-helpers.js";
 import type { DashboardApi } from "../api/client.js";
@@ -278,12 +279,58 @@ describe("your profile", () => {
     },
   );
 
-  it("shows why the initial load failed, not just a bare Reload button", async () => {
-    const { el } = await mount({
-      getProfile: vi.fn().mockRejectedValue({ code: "server.internal" }),
+  it("shows shapes while waiting and retries both failed reads from the account window", async () => {
+    const pending = Promise.withResolvers<OwnProfile>();
+    const stub = apiStub();
+    const down = { code: "connection.failed" };
+    const api = apiStub({
+      getProfile: vi.fn().mockReturnValueOnce(pending.promise).mockImplementation(stub.getProfile),
+      getGoogleConfig: vi.fn().mockRejectedValueOnce(down).mockImplementation(stub.getGoogleConfig),
     });
-    expect(el.shadowRoot!.querySelector("wt-button")).not.toBeNull();
-    expect(el.shadowRoot!.textContent).toContain(codeMessage("server.internal"));
+    const { el: modal } = await mountWidget<HTMLElementTagNameMap["wt-modal"]>("wt-modal", {
+      heading: t("profile.title"),
+      open: true,
+    });
+    const el = document.createElement("dashboard-profile-screen");
+    el.api = api as unknown as DashboardApi;
+    modal.append(el);
+    const root = el.shadowRoot!;
+    await vi.waitFor(() => expect(root.querySelector("wt-placeholder")).not.toBeNull());
+    pending.reject(down);
+    await flush(el);
+    expect(root.querySelectorAll("[data-first-read-failed]")).toHaveLength(1);
+    expect(root.textContent).toContain(readStateCopy(currentLocale()).unreachable);
+    root.querySelector<HTMLElement>("[data-first-read-retry]")!.focus();
+    await userEvent.keyboard("{Enter}");
+    await vi.waitFor(() => expect(modal.shadowRoot!.activeElement?.localName).toBe("h2"));
+    expect(root.textContent).toContain("alex@example.com");
+    expect(api.getProfile).toHaveBeenCalledTimes(2);
+    expect(api.getGoogleConfig).toHaveBeenCalledTimes(2);
+  });
+  it("names the failed profile read", async () => {
+    const { el } = await mount({
+      getProfile: vi.fn().mockRejectedValue({ code: "server.internal", status: 500 }),
+    });
+    expect(el.shadowRoot!.querySelector("[data-first-read-retry]")).not.toBeNull();
+    expect(el.shadowRoot!.textContent).toContain(t("profile.load_failed"));
+  });
+  it("retries Google settings alone and keeps the password draft", async () => {
+    const { el, api } = await mount({
+      getGoogleConfig: vi
+        .fn()
+        .mockRejectedValueOnce({ code: "server.internal", status: 500 })
+        .mockResolvedValue({ configured: true }),
+    });
+    const root = el.shadowRoot!;
+    expect(root.textContent).toContain(t("profile.google_load_failed"));
+    await click(el, "change-password");
+    input(el, "password", "draft-value");
+    root.querySelector<HTMLElement>("[data-first-read-retry]")!.click();
+    await flush(el);
+    expect(api.getGoogleConfig).toHaveBeenCalledTimes(2);
+    expect(api.getProfile).toHaveBeenCalledTimes(1);
+    expect(root.querySelector("[data-first-read-failed]")).toBeNull();
+    expect(root.querySelector("wt-input[name=password]")).toHaveProperty("value", "draft-value");
   });
   it("keeps the initial auxiliary-read refusal without opening incomplete details", async () => {
     const profile = await apiStub().getProfile();
@@ -292,7 +339,9 @@ describe("your profile", () => {
       getGoogleConfig: vi.fn().mockRejectedValue({ code: "connection.failed" }),
     });
     expect(el.shadowRoot!.querySelector("wt-modal")!.open).toBe(false);
-    expect((el as unknown as { error: string }).error).toBe(codeMessage("connection.failed"));
+    expect(el.shadowRoot!.querySelector("[data-first-read-failed]")?.textContent).toContain(
+      readStateCopy(currentLocale()).unreachable,
+    );
   });
   it("replaces the details rows with Edit inside the current tab", async () => {
     const { el } = await mount();
@@ -1136,7 +1185,11 @@ it("clears a failed refresh's message from the open form once the server answers
   const value = await api.getProfile();
   api.getProfile.mockRejectedValue({ code: "connection.failed" });
   liveData.refresh();
-  await vi.waitFor(async () => expect(await bottomOf(el)).toBe(codeMessage("connection.failed")));
+  await vi.waitFor(() =>
+    expect(el.shadowRoot!.querySelector("[data-first-read-failed]")?.textContent).toContain(
+      readStateCopy(currentLocale()).unreachable,
+    ),
+  );
   api.getProfile.mockResolvedValue({ ...value, displayName: "Back again" });
   liveData.refresh();
   await vi.waitFor(() =>
@@ -1162,8 +1215,8 @@ it("fills in the details of a screen opened while the server could not be reache
     api: api as unknown as DashboardApi,
   });
   await vi.waitFor(() =>
-    expect(el.shadowRoot!.querySelector("[role=alert]")?.textContent).toBe(
-      codeMessage("connection.failed"),
+    expect(el.shadowRoot!.querySelector("[role=alert]")?.textContent).toContain(
+      readStateCopy(currentLocale()).unreachable,
     ),
   );
   liveData.refresh();
@@ -1203,7 +1256,7 @@ describe("your profile — validation, refusals and the remaining actions", () =
     expect(location.hash).toBe("#google-link-probe");
   });
 
-  it("ignores an Edit request before the profile has loaded, and loads again on Reload", async () => {
+  it("ignores an Edit request before the profile has loaded, and retries only Profile", async () => {
     const profile = await baseProfile();
     const { el, api } = await mount({
       getProfile: vi
@@ -1217,6 +1270,7 @@ describe("your profile — validation, refusals and the remaining actions", () =
     el.shadowRoot!.querySelector<HTMLElement>("wt-button")!.click();
     await flush(el);
     expect(api.getProfile).toHaveBeenCalledTimes(2);
+    expect(api.getGoogleConfig).toHaveBeenCalledTimes(1);
     expect(el.shadowRoot!.textContent).toContain("alex@example.com");
     expect(el.shadowRoot!.querySelector("wt-modal")!.open).toBe(false);
   });
@@ -1865,7 +1919,11 @@ describe("your profile — a save's message across an outage", () => {
     input(el, "confirmPin", "4321");
     api.getProfile.mockRejectedValue({ code: "connection.failed" });
     liveData.refresh();
-    await vi.waitFor(async () => expect(await bottomOf(el)).toBe(codeMessage("connection.failed")));
+    await vi.waitFor(() =>
+      expect(el.shadowRoot!.querySelector("[data-first-read-failed]")?.textContent).toContain(
+        readStateCopy(currentLocale()).unreachable,
+      ),
+    );
     api.changePin.mockRejectedValueOnce({ code: "connection.failed" });
     await click(el, "save");
     expect(api.changePin).toHaveBeenCalledTimes(1);

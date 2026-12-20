@@ -1,4 +1,4 @@
-import { DashboardQueries } from "../api/query-controller.js";
+import { ProfileRead } from "./profile-read.js";
 import { LitElement, html, nothing, type TemplateResult } from "lit";
 import { createRef, ref } from "lit/directives/ref.js";
 import { customElement, property, state } from "lit/decorators.js";
@@ -100,12 +100,17 @@ export class ProfileScreen extends LitElement {
   static override styles = [baseStyles, formMessageStyles, profileScreenStyles];
   @property({ attribute: false }) api!: DashboardApi;
   @property({ attribute: false }) venueCountry?: string;
-  readonly #queries = new DashboardQueries(
+  readonly #read = new ProfileRead(
     this,
     () => this.api,
-    (error) => this.#showReadError(error),
-    () => {
-      if (this.#readErrorShown) this.#showError("");
+    () => this.profile !== null,
+    (value) => {
+      this.profile = value;
+      this.#announceTab();
+    },
+    (value) => {
+      this.googleConfigured = value.configured;
+      this.privacyNoticeUrl = value.privacyNoticeUrl ?? "";
     },
   );
   @property({ attribute: false }) navigate: (url: string) => void = (url) =>
@@ -119,8 +124,6 @@ export class ProfileScreen extends LitElement {
   @state() private requestRefused: Partial<Record<Field, string>> = {};
   /** The message above the action that names no field this form shows. */
   @state() private error: string | TemplateResult = "";
-  /** Whether `error` is a read's failure, the only message the reads' recovery may clear. */
-  #readErrorShown = false;
   #fieldErrors: Partial<Record<Field, string>> = {};
   @property({ type: Boolean }) canAdminister = false;
   /** False for a session holding `invoice.inspect` alone, whose PIN change the server refuses. */
@@ -212,7 +215,7 @@ export class ProfileScreen extends LitElement {
     // dashboard-app.ts renders this screen's Edit button, so it needs the active tab, the initial one
     // included.
     this.#announceTab();
-    void this.#load();
+    void this.#read.load();
   }
   #announceTab(): void {
     this.dispatchEvent(
@@ -235,30 +238,6 @@ export class ProfileScreen extends LitElement {
     });
   }
 
-  async #load(): Promise<OwnProfile | undefined> {
-    let applied: OwnProfile | undefined;
-    await Promise.allSettled([
-      this.#queries.watch("getProfile", [], (value) => {
-        this.profile = value;
-        applied = value;
-        this.#announceTab();
-      }),
-      this.#queries.watch("getGoogleConfig", [], (value) => {
-        this.googleConfigured = value.configured;
-        this.privacyNoticeUrl = value.privacyNoticeUrl ?? "";
-      }),
-    ]);
-    return applied;
-  }
-  #showError(message: string | TemplateResult, fromRead = false): void {
-    this.error = message;
-    this.#readErrorShown = fromRead;
-  }
-  /** A read's failure never replaces an action's message. */
-  #showReadError(error: unknown): void {
-    if (this.error === "" || this.#readErrorShown)
-      this.#showError(codeMessage(codeOf(error)), true);
-  }
   #edit(mode: Mode, id = ""): void {
     if (this.busy) return;
     const details = this.mode === "details" || mode === "details";
@@ -268,7 +247,7 @@ export class ProfileScreen extends LitElement {
     this.removingId = id;
     this.#feedback.reset();
     this.requestRefused = {};
-    this.#showError("");
+    this.error = "";
     this.startError = null;
     this.saved = false;
     this.totpSetup = null;
@@ -489,7 +468,7 @@ export class ProfileScreen extends LitElement {
     const active = () => this.isConnected && this.#operation === operation && this.#scope === scope;
     this.#feedback.press();
     this.requestRefused = {};
-    this.#showError("");
+    this.error = "";
     if (Object.keys(this.#validate()).length) {
       this.#focusFirstInvalid();
       return;
@@ -521,7 +500,7 @@ export class ProfileScreen extends LitElement {
         this.recoveryCodes = result.codes;
         this.mode = "codes";
         this.#registerDraft();
-        await this.#load();
+        await this.#read.load();
         return;
       } else if (this.mode === "recovery") {
         const result = await this.api.regenerateRecoveryCodes(credentials);
@@ -596,7 +575,7 @@ export class ProfileScreen extends LitElement {
         this.#feedback.newRefusal(field);
         this.requestRefused = { [field]: message };
         this.#focusFirstInvalid();
-      } else this.#showError(emailCodeRefused ? message : linkedCodeMessage(code, error));
+      } else this.error = emailCodeRefused ? message : linkedCodeMessage(code, error);
     } finally {
       if (this.#operation === operation) this.busy = false;
     }
@@ -622,7 +601,7 @@ export class ProfileScreen extends LitElement {
   }
   async #reloadSaved(operation: number, sendSignals: boolean): Promise<void> {
     this.saved = true;
-    const profile = await this.#load();
+    const profile = await this.#read.load();
     if (sendSignals && profile && this.isConnected && this.#operation === operation)
       void sendAcceptedPasskeys(profile.passkeySignals);
     this.dispatchEvent(new CustomEvent("profile-updated", { bubbles: true, composed: true }));
@@ -659,7 +638,7 @@ export class ProfileScreen extends LitElement {
       const code = action === "passkey" ? enrolmentCode(error) : codeOf(error);
       if (code === "totp.invalid") {
         // The account may have gained an authenticator since this screen loaded.
-        await this.#load();
+        await this.#read.load();
         if (!active()) return;
         if (this.profile!.hasTotp) {
           this.busy = false;
@@ -1177,17 +1156,8 @@ export class ProfileScreen extends LitElement {
     const p = this.profile;
     return html`<div class="profile">
       ${this.saved ? html`<p role="status">${t("profile.saved")}</p>` : nothing}
-      ${this.#renderEmailStatus()}
-      ${
-        p === null
-          ? html`
-              <!-- The modal below, whose action row shows errors, never renders while profile is
-                   still null, so an initial load failure needs its own visible text. -->
-              ${this.error ? html`<p class="error" role="alert">${this.error}</p>` : nothing}
-              <wt-button @click=${() => void this.#load()}>${t("profile.reload")}</wt-button>
-            `
-          : this.#renderAccount(p)
-      }
+      ${this.#renderEmailStatus()} ${this.#read.render()}
+      ${p === null ? nothing : this.#renderAccount(p)}
     </div>`;
   }
 }

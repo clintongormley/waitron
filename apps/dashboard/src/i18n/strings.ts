@@ -1895,6 +1895,8 @@ export const en = {
   "profile.password_set": "Set",
   "profile.language": "Language",
   "profile.saved": "Your changes have been saved.",
+  "profile.load_failed": "Your profile could not be loaded.",
+  "profile.google_load_failed": "Google settings could not be loaded.",
   "staff.invitation_captured":
     "The invitation is on its way to the box’s inbox. Open Email inbox to read it.",
   "staff.invitation_unconfigured":
@@ -1911,7 +1913,6 @@ export const en = {
   "profile.email_admin_help":
     "Sign in as an administrator to open the inbox or change Email settings. Doing so signs you out first.",
 
-  "profile.reload": "Reload profile",
   "profile.change_password": "Change password",
   "profile.add_password": "Set a password",
   "profile.change_pin": "Change PIN",
@@ -7312,6 +7313,8 @@ export const es: Record<StringKey, string> = {
   "profile.password_set": "Configurada",
   "profile.language": "Idioma",
   "profile.saved": "Se han guardado tus cambios.",
+  "profile.load_failed": "No se ha podido cargar tu perfil.",
+  "profile.google_load_failed": "No se ha podido cargar la configuración de Google.",
   "staff.invitation_captured":
     "La invitación va a la bandeja de correo del servidor. Abre la bandeja de correo para leerla.",
   "staff.invitation_unconfigured":
@@ -7329,7 +7332,6 @@ export const es: Record<StringKey, string> = {
   "profile.email_admin_help":
     "Inicia sesión como administrador para abrir la bandeja o cambiar Correo. Al hacerlo, primero se cierra tu sesión actual.",
 
-  "profile.reload": "Volver a cargar el perfil",
   "profile.change_password": "Cambiar contraseña",
   "profile.add_password": "Crear una contraseña",
   "profile.change_pin": "Cambiar PIN",

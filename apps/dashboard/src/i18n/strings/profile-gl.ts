@@ -29,6 +29,8 @@ export const galicianProfile = {
   "profile.pin_unset": "Sen configurar",
   "profile.password_set": "Configurado",
   "profile.saved": "Gardáronse os teus cambios.",
+  "profile.load_failed": "Non se puido cargar o teu perfil.",
+  "profile.google_load_failed": "Non se puido cargar a configuración de Google.",
   "profile.email_sent":
     "Enviouse o correo de confirmación. Introduce o código que recibas no novo enderezo.",
   "profile.email_captured":
@@ -37,7 +39,6 @@ export const galicianProfile = {
     "Non se puido enviar a confirmación porque o correo electrónico non está configurado.",
   "profile.email_admin_help":
     "Abrir a caixa de entrada ou cambiar a configuración do correo require unha sesión de administrador. Ao iniciala, péchase a sesión actual.",
-  "profile.reload": "Volve cargar o perfil",
   "profile.change_password": "Cambia o contrasinal",
   "profile.add_password": "Configura un contrasinal",
   "profile.change_pin": "Cambia o PIN",

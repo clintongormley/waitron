@@ -1,6 +1,11 @@
 import { css } from "lit";
 
+import { dashboardReadNoticeStyles } from "../widgets/dashboard-read-notice.js";
+import { FirstListRead } from "../widgets/first-list-read.js";
+
 export const profileScreenStyles = css`
+  ${dashboardReadNoticeStyles}
+  ${FirstListRead.styles}
   :host {
     display: block;
   }
@@ -119,10 +124,6 @@ export const profileScreenStyles = css`
   .hint {
     margin: 0;
     color: var(--wt-color-text-muted);
-  }
-  .error {
-    color: var(--wt-color-danger);
-    margin-top: var(--wt-space-3);
   }
   .authenticator-qr {
     display: block;
