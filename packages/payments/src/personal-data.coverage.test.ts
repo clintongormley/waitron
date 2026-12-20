@@ -1,4 +1,4 @@
-// Classifies columns by name. The behaviour test checks what the file actually contains.
+// Classifies columns by name. See personal-data.test.ts and the server’s personal-data-order-actions.test.ts.
 import { is } from "drizzle-orm";
 import { SQLiteTable, getTableConfig } from "drizzle-orm/sqlite-core";
 import { describe, expect, it } from "vitest";
@@ -10,8 +10,12 @@ const tables = Object.values(schema).flatMap((value) =>
 );
 const ACTOR_COLUMN =
   /(^|_)(person_id|person|by|operator_id|actor_id)$|^(credited_to|owner_id|editor_id)$/;
-const READ = ["payments.hold_decided_by"];
-const NOT_YET = ["payments.requested_by", "payments.resolved_by", "payment_refunds.authorized_by"];
+const READ = [
+  "payments.hold_decided_by",
+  "payments.requested_by",
+  "payments.resolved_by",
+  "payment_refunds.authorized_by",
+];
 
 describe("payments personal-data classification", () => {
   it("classifies each actor column of its owned tables exactly once", () => {
@@ -20,7 +24,7 @@ describe("payments personal-data classification", () => {
         .filter((column) => ACTOR_COLUMN.test(column.name))
         .map((column) => `${name}.${column.name}`),
     );
-    expect(actors.sort()).toEqual([...READ, ...NOT_YET].sort());
+    expect(actors.sort()).toEqual([...READ].sort());
   });
 
   it("classifies every field of payments exactly once", () => {
@@ -30,6 +34,13 @@ describe("payments personal-data classification", () => {
       "hold_decided_by",
       "hold_decided_at",
       "hold_outcome",
+      "resolution_outcome",
+      "resolved_at",
+      "created_at",
+      "requested_amount",
+      "amount",
+      "resolved_by",
+      "requested_by",
     ];
     const excluded = [
       "source",
@@ -46,24 +57,17 @@ describe("payments personal-data classification", () => {
       "card_last4",
       "card_entry_mode",
       "card_auth_code",
-      "amount",
-      "requested_amount",
       "state",
       "settled_at",
       "provider_checkout_started_at",
       "reconcile_remediated_at",
-      "created_at",
       "updated_at",
       "bill_payment_id",
-      "resolution_outcome",
       "resolution_cancelled_at_provider",
       "resolution_provider_status",
-      "resolved_by",
-      "resolved_at",
       "hold_provider_amount",
       "held_at",
       "hold_note",
-      "requested_by",
     ];
     const columns = getTableConfig(schema.payments).columns.map(({ name }) => name);
     expect(columns.sort()).toEqual([...included, ...excluded].sort());

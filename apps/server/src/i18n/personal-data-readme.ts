@@ -131,7 +131,7 @@ export const PERSONAL_DATA_README_WORDS: Record<"en" | "es", ReadmeWords> = {
       },
       "service-actions.json": {
         holds:
-          "your order events (including draft take-overs), group submissions and firings, party openings and closings, when you answered a party’s allergy question, dish moves (with station IDs), order amendments, the last recorded cancellation of each dish and late-dish confirmations. A group action can appear twice. A move or split can carry a cancellation or confirmation to another line, and a dish and its extras can share a confirmation. For a late dish, the time shown is when it was sent, if recorded.",
+          "your order events (including draft take-overs), group submissions and firings, party openings and closings, when you answered a party’s allergy question, dish moves (with station IDs), order amendments, the last recorded cancellation of each dish and late-dish confirmations. For each Counter order, you see when you last parked it only if you were the last person to do so. A group action can appear twice. A move or split can carry a cancellation or confirmation to another line, and a dish and its extras can share a confirmation. For a late dish, the time shown is when it was sent, if recorded.",
         use: "Used to track how orders were handled and who took each action.",
       },
       "staff-actions.json": {
@@ -149,6 +149,16 @@ export const PERSONAL_DATA_README_WORDS: Record<"en" | "es", ReadmeWords> = {
         holds:
           "the department transfers you resolved, including those you withdrew, with the order number, department IDs, outcome and when you resolved each one.",
         use: "Used to track how orders move between departments.",
+      },
+      "payment-actions.json": {
+        holds:
+          "card payments you requested or resolved and refunds you authorised or confirmed. You see the order number, amount and time, plus the outcome of each resolution and refund. The same payment or refund can also appear in actions.json.",
+        use: "Kept to account for card payments and refunds.",
+      },
+      "adjustment-credits.json": {
+        holds:
+          "adjusted dishes credited to you, with the order number, time, list value and amount taken off. A dish can also appear in staff-actions.json.",
+        use: "Kept to track whose sales the dishes counted towards.",
       },
       "payment-holds.json": {
         holds: "the order number for each payment hold you decided, what you decided and when.",
@@ -301,7 +311,7 @@ export const PERSONAL_DATA_README_WORDS: Record<"en" | "es", ReadmeWords> = {
       },
       "service-actions.json": {
         holds:
-          "tus acciones en pedidos (incluidas las tomas de control de borradores), los grupos que enviaste o mandaste preparar, las mesas que abriste o cerraste, cuándo respondiste a una pregunta sobre alergias, los cambios de estación de platos (con los identificadores de las estaciones), las modificaciones de pedidos, la última cancelación registrada de cada plato y las confirmaciones de platos tardíos. Una acción de grupo puede aparecer dos veces. Al mover o dividir un plato, otra línea puede conservar su cancelación o confirmación, y un plato y sus extras pueden compartir una confirmación. La hora de un plato tardío indica cuándo se envió, si consta.",
+          "tus acciones en pedidos (incluidas las tomas de control de borradores), los grupos que enviaste o mandaste preparar, las mesas que abriste o cerraste, cuándo respondiste a una pregunta sobre alergias, los cambios de estación de platos (con los identificadores de las estaciones), las modificaciones de pedidos, la última cancelación registrada de cada plato y las confirmaciones de platos tardíos. En cada pedido de mostrador solo consta quién lo aparcó por última vez. Si fuiste tú, verás el número y la hora. Una acción de grupo puede aparecer dos veces. Al mover o dividir un plato, otra línea puede conservar su cancelación o confirmación, y un plato y sus extras pueden compartir una confirmación. La hora de un plato tardío indica cuándo se envió, si consta.",
         use: "Se usa para saber cómo se gestionaron los pedidos y quién realizó cada acción.",
       },
       "staff-actions.json": {
@@ -319,6 +329,16 @@ export const PERSONAL_DATA_README_WORDS: Record<"en" | "es", ReadmeWords> = {
         holds:
           "los traspasos entre departamentos que resolviste, incluidos los que retiraste, con el número de pedido, los identificadores de los departamentos, el resultado y la fecha y hora de la resolución.",
         use: "Se usa para seguir los pedidos que pasan de un departamento a otro.",
+      },
+      "payment-actions.json": {
+        holds:
+          "los pagos con tarjeta que solicitaste o resolviste y las devoluciones que autorizaste o confirmaste. Verás el número de pedido, el importe y la hora, además del resultado de cada resolución y devolución. Un pago o una devolución también puede aparecer en actions.json.",
+        use: "Se conserva para justificar los pagos con tarjeta y las devoluciones.",
+      },
+      "adjustment-credits.json": {
+        holds:
+          "los platos que se te atribuyeron y tuvieron un ajuste, con el número de pedido, la hora, el valor de tarifa y el importe descontado. Un plato también puede aparecer en staff-actions.json.",
+        use: "Se conserva para saber a quién se atribuyó la venta.",
       },
       "payment-holds.json": {
         holds:

@@ -171,15 +171,23 @@ async function serviceActions(db: Database, personId: string) {
       .where(and(range, eq(lineServiceCancellations.actorId, personId)))
       .all(),
   );
-  const counterAnswers = await readHistory(db, workingOrders, (range) =>
+  const counterOrders = await readHistory(db, workingOrders, (range) =>
     db
       .select({
         id: workingOrders.id,
         order: workingOrders.orderNumber,
-        at: workingOrders.allergyAnsweredAt,
+        answeredBy: workingOrders.allergyAnsweredBy,
+        answeredAt: workingOrders.allergyAnsweredAt,
+        parkedBy: workingOrders.parkedBy,
+        parkedAt: workingOrders.parkedAt,
       })
       .from(workingOrders)
-      .where(and(range, eq(workingOrders.allergyAnsweredBy, personId)))
+      .where(
+        and(
+          range,
+          or(eq(workingOrders.allergyAnsweredBy, personId), eq(workingOrders.parkedBy, personId)),
+        ),
+      )
       .all(),
   );
   const lateConfirmations = await readHistory(db, workingOrderLines, (range) =>
@@ -241,7 +249,16 @@ async function serviceActions(db: Database, personId: string) {
     })),
     amendments: amendments.sort(byTime).map(({ order, kind, at }) => ({ order, kind, at })),
     cancellations: cancellations.sort(byTime).map(({ id, ...row }) => ({ lineId: id, ...row })),
-    counterAllergyAnswers: counterAnswers.sort(byTime).map(({ order, at }) => ({ order, at })),
+    parkedOrders: counterOrders
+      .filter((r) => r.parkedBy === personId)
+      .map((r) => ({ id: r.id, order: r.order, at: r.parkedAt }))
+      .sort(byTime)
+      .map(({ order, at }) => ({ order, at })),
+    counterAllergyAnswers: counterOrders
+      .filter((r) => r.answeredBy === personId)
+      .map((r) => ({ id: r.id, order: r.order, at: r.answeredAt }))
+      .sort(byTime)
+      .map(({ order, at }) => ({ order, at })),
     lateConfirmations: lateConfirmations.sort(byTime).map(({ id, order, at }) => ({
       lineId: id,
       order,

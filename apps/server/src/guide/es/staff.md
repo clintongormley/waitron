@@ -173,8 +173,15 @@ cuentas que pediste o confirmaste y las reimpresiones de recibos que pediste. El
 autorizaste a otra persona. Si tomaste alguna decisión sobre un pago retenido,
 búscala en `payment-holds.json`.
 
-Consulta `service-actions.json` para ver tus acciones en pedidos y en el servicio de mesas, y
-`department-transfers.json` para ver los traspasos entre departamentos que resolviste.
+Busca en `payment-actions.json` los pagos con tarjeta que solicitaste o resolviste y las
+devoluciones que autorizaste o confirmaste. También pueden aparecer en `actions.json`.
+En `adjustment-credits.json` verás los platos con ajustes cuya venta se te atribuyó.
+Un plato también puede aparecer en `staff-actions.json`.
+
+Consulta `service-actions.json` para ver tus acciones en pedidos y en el servicio de mesas.
+Solo verás cuándo aparcaste un pedido de mostrador si fuiste la última persona en hacerlo.
+Consulta `department-transfers.json` para ver los traspasos entre departamentos que
+resolviste.
 
 Busca en `staff-actions.json` las cuentas, los borradores y las líneas que se te atribuyen,
 las alertas que atendiste, tu actividad registrada, los correos relacionados contigo,

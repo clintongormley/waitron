@@ -50,3 +50,33 @@ it.each([
     expect(readme).toContain(created);
   },
 );
+
+it.each([
+  [
+    "en",
+    "refunds you authorised or confirmed",
+    "dishes credited to you",
+    "last parked",
+    "can also appear in actions.json",
+  ],
+  [
+    "es",
+    "devoluciones que autorizaste o confirmaste",
+    "platos que se te atribuyeron",
+    "por última vez",
+    "también puede aparecer en actions.json",
+  ],
+] as const)(
+  "describes payments, credits and the last park in %s",
+  (language, refunds, credits, park, overlap) => {
+    const readme = personalDataReadme({
+      language,
+      venue: "Example Bar",
+      person: "Ana",
+      date: "2026-12-20",
+      files: ["payment-actions.json", "adjustment-credits.json", "service-actions.json"],
+    });
+    for (const phrase of [refunds, credits, park, "staff-actions.json", overlap])
+      expect(readme).toContain(phrase);
+  },
+);

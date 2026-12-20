@@ -23,6 +23,7 @@ import { archiveFileName, zipArchive } from "./download-archive.js";
 import { resolveLoginLocale } from "./login-locale.js";
 import type { Logger } from "./logger.js";
 import { actionsPersonalData } from "./personal-data-actions.js";
+import { orderActionsPersonalData } from "./personal-data-order-actions.js";
 import { serviceActionsPersonalData } from "./personal-data-service-actions.js";
 import { staffActionsPersonalData } from "./personal-data-staff-actions.js";
 import { workforceDecisionsPersonalData } from "./personal-data-workforce-decisions.js";
@@ -46,6 +47,7 @@ export function personalDataServerParts(
     ...timeRecordPersonalData(modules),
     ...actionsPersonalData(db),
     ...serviceActionsPersonalData(db),
+    ...orderActionsPersonalData(modules, db),
     ...staffActionsPersonalData(db),
     ...workforceDecisionsPersonalData(modules, db),
   ];

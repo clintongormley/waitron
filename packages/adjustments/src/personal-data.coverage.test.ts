@@ -1,8 +1,8 @@
 // Weaker than its name. It knows an actor column only by its name, so a person column under any
 // other name is missed until someone reads it; a person id inside any JSON column (such as
 // `splits` or `policy_snapshot`) is not seen; and it proves a column was
-// classified, not that ADJUSTMENTS_PERSONAL_DATA honours the classification (personal-data.test.ts
-// does that).
+// classified, not that the download honours it. See personal-data.test.ts and the server’s
+// personal-data-order-actions.test.ts.
 import { readFileSync, readdirSync } from "node:fs";
 import { is } from "drizzle-orm";
 import { SQLiteTable, getTableConfig } from "drizzle-orm/sqlite-core";
@@ -14,11 +14,9 @@ import { ADJUSTMENTS_TABLES } from "./classification.js";
 const ACTOR_COLUMN =
   /(^|_)(person_id|person|by|operator_id|actor_id)$|^(credited_to|owner_id|editor_id)$/;
 
-const READ = ["adjustments.requested_by", "adjustments.approved_by"];
+const READ = ["adjustments.requested_by", "adjustments.approved_by", "adjustments.credited_to"];
 
 const NOT_YET: Record<string, string> = {
-  "adjustments.credited_to":
-    'whose sale the item counted as: not in the download yet: backlog, The rest of "who did what" in the download',
   "bill_discounts.requested_by":
     "who asked for a discount held on a bill until its invoice: not in the download while held; from plan A1621 PR 2b the invoice writes it into adjustments, which the download reads; a removed discount, or one on an abandoned bill, is deleted",
   "bill_discounts.approved_by":
@@ -41,12 +39,12 @@ const ADJUSTMENTS_COLUMNS = {
     "preparation_started",
     "requested_by",
     "approved_by",
+    "credited_to",
     "by_guest",
     "id",
   ],
   out: [
     "note",
-    "credited_to",
     "line_id",
     "splits",
     "reason_id",
