@@ -941,6 +941,7 @@ it.each([
   ["ca-ES", "1,50 €", "d’1,50 €"],
   ["ca-ES-valencia", "11,20 €", "d’11,20 €"],
   ["ca-ES", "19,69 €", "de 19,69 €"],
+  ["ca-ES", "1.500,00 €", "de 1.500,00 €"],
 ])("uses the article for %s and %s", (locale, total, amount) => {
   expect(invoiceEmailSentence(locale, "F1", "FF/1", total, "Bistro")).toContain(
     `per un import ${amount}.`,
