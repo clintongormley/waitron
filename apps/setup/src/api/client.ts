@@ -885,8 +885,14 @@ export class SetupApi {
   inspectCertificate(
     fiscalTerritory: string,
     aeatCert: AeatCertDraft,
+    owner?: FirstSetupOwner,
   ): Promise<CertificateIdentity> {
-    return this.#request("/setup-api/certificate/inspect", "POST", { fiscalTerritory, aeatCert });
+    return this.#request(
+      "/setup-api/certificate/inspect",
+      "POST",
+      { fiscalTerritory, aeatCert },
+      owner && firstSetupHeaders(owner),
+    );
   }
 
   runFiscalTest(body: ProvisionBody): Promise<FiscalReadinessResult> {
@@ -913,6 +919,7 @@ export class SetupApi {
     locale?: string,
     intent?: Pick<ProvisionBody, "configurationImport" | "newTaxpayer">,
     cloudAdminTab?: string,
+    owner?: FirstSetupOwner,
   ): Promise<FirstSetupOwnership> {
     return this.#request(
       "/setup-api/first-setup/claim",
@@ -920,6 +927,7 @@ export class SetupApi {
       { venue, ...intent },
       {
         ...(locale === undefined ? {} : { "accept-language": locale }),
+        ...(owner && firstSetupHeaders(owner)),
         ...(cloudAdminTab === undefined ? {} : { "X-Waitron-Setup-Cloud-Tab": cloudAdminTab }),
       },
     );

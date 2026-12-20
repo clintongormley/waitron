@@ -1,4 +1,4 @@
-import type { ProvisionBody, SetupApi, EmailSettingsDraft } from "./api/client.js";
+import type { AeatCertDraft, ProvisionBody, SetupApi, EmailSettingsDraft } from "./api/client.js";
 import type {
   FirstSetupOwner,
   FirstSetupOwnership,
@@ -321,6 +321,18 @@ export class FirstSetupSession {
       if (this.#saved!.owner || this.recoveryRequired) failure("setup.owner_required");
       await this.#claim(venue, current, locale, intent, cloudAdminTab);
     });
+  }
+  inspectCertificate(cert: AeatCertDraft) {
+    return this.#run(async (current) => {
+      const identity = await this.#api.inspectCertificate("ES-common", cert, this.#owner());
+      current();
+      return identity;
+    });
+  }
+  edit(venue: ProvisionBody["venue"], locale?: string): Promise<void> {
+    return this.#change(undefined, (owner) =>
+      this.#api.claimFirstSetup(venue, locale, undefined, undefined, owner),
+    );
   }
   replaceAbandoned(
     venue: ProvisionBody["venue"],

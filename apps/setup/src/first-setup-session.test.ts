@@ -1208,3 +1208,42 @@ it("a refused Start again cause the page has no words for is undefined", () => {
     }),
   ).toBeUndefined();
 });
+
+it("inspects a replacement certificate and retries the fiscal test on the edited attempt", async () => {
+  const corrected = { ...venue, legalName: "Olivo Dos SL" };
+  const cert = { pfxBase64: "replacement", passphrase: "new secret" };
+  const { session, requests } = create((path, _body, headers) => {
+    if (ends(path, "claim")) {
+      if (!headers.has("X-Waitron-Setup-Owner")) return claim();
+      return json({
+        state: {
+          ...initial,
+          revision: 2,
+          venue: { ...initial.venue, legalName: corrected.legalName },
+        },
+      });
+    }
+    if (ends(path, "inspect")) return json({ taxId: venue.taxId, legalName: corrected.legalName });
+    return json({
+      status: headers.get("X-Waitron-Setup-Revision") === "1" ? "rejected" : "accepted",
+    });
+  });
+  await session.open();
+  await session.claim(venue);
+  await expect(session.runFiscalTest({ mode: "live" })).resolves.toEqual({ status: "rejected" });
+  await session.inspectCertificate(cert);
+  await session.edit(corrected, "es");
+  await expect(session.runFiscalTest({ mode: "live", aeatCert: cert })).resolves.toEqual({
+    status: "accepted",
+  });
+  expect(requests[2]!.body).toEqual({ fiscalTerritory: "ES-common", aeatCert: cert });
+  expect(requests[3]!.body).toEqual({ venue: corrected });
+  for (const { headers } of requests.slice(1)) {
+    expect(headers.get("X-Waitron-Setup-Owner")).toBe("A".repeat(43));
+    expect(headers.get("X-Waitron-Setup-Attempt")).toBe(initial.attemptId);
+  }
+  expect(requests[4]!.body).toMatchObject({
+    firstSetup: { attemptId: initial.attemptId, revision: 2 },
+    aeatCert: cert,
+  });
+});
