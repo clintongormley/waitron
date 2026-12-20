@@ -1,3 +1,4 @@
+import { asPage } from "../test/page-layout.js";
 import { TableDraftSend } from "./screens/table-draft-send.js";
 import { decimal } from "@waitron/shared";
 import { pastEarlyPress, usePressClock } from "./widgets/early-press.test-helpers.js";
@@ -1173,7 +1174,7 @@ it("starts New order from Floor with Room’s menu even with a sole counter", as
     const { el, api } = await mount(selection(["room", "shop"], "room"), {
       listZoneOffers: vi.fn(async (id: string) => (id === "room" ? room : zoneOffers(id))),
     });
-    el.parentElement!.id = "app";
+    asPage(el.parentElement!, el);
     const bar = () =>
       shell(el).shadowRoot!.querySelector("[data-floor-bar]")!.getBoundingClientRect();
     const aboveBar = async (sheet: Element) => {
@@ -1186,7 +1187,7 @@ it("starts New order from Floor with Room’s menu even with a sole counter", as
       await aboveBar(root.querySelector('[part="sheet"]')!);
       const dialog = root.querySelector("wt-dialog")!.shadowRoot!.querySelector("dialog")!;
       expect(parseFloat(getComputedStyle(dialog, "::backdrop").borderBottomWidth)).toBeCloseTo(
-        bar().height,
+        innerHeight - bar().top,
         0,
       );
     };

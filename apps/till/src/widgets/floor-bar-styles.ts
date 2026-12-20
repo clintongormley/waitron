@@ -67,11 +67,18 @@ export const floorShellStyles = css`
   :host {
     --wt-floor-controls-height: 0px;
     --wt-order-dock-height: 0px;
+    --order-bar-end: var(--wt-page-padding, 0px);
+    --order-bar-reach: calc(var(--wt-floor-controls-height) + var(--order-bar-end));
+  }
+  @media (orientation: landscape) {
+    :host {
+      --order-bar-end: min(var(--wt-page-padding, 0px), var(--wt-space-2));
+    }
   }
   ${orderColumnWidth(wideOrder)}
   ${unsafeCSS(wideOrder)} {
     --wide-order-overflow: visible;
-    --wide-order-extension: var(--wt-floor-controls-height);
+    --wide-order-extension: var(--order-bar-reach);
   }
   ${unsafeCSS(wideOrder)}::part(order-controls) {
     align-self: flex-end;
@@ -281,6 +288,7 @@ export const floorBarStyles = css`
   @media ${unsafeCSS(POS_WIDE)} {
     .floor-controls > .floor-bar.navigation {
       padding-left: max(
+        var(--wt-space-4),
         calc(100% - ${ORDER_COLUMN_WIDTH.sideways}px + var(--wt-space-4)),
         env(safe-area-inset-left)
       );

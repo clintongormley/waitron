@@ -43,7 +43,6 @@ export const galicianOrderEntry = {
   "basket.increase": "Aumenta",
   "basket.not_offered": "Agora non está dispoñible",
   "basket.period_ended": "Rematou {period}",
-  "counter.floor_back": "Volve ao Mostrador",
   "counter.floor_new": "Novo pedido",
   "counter.floor_not_paid": "sen pagar",
   "counter.floor_not_sent": "sen enviar",

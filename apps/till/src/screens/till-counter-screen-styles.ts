@@ -257,7 +257,7 @@ export const counterScreenStyles = [
     }
     :host(:not([wide])) .menu-sheet-room {
       /* Unlike the table's sheet, this room is fixed to the whole window. */
-      --menu-sheet-bottom: max(var(--wt-keyboard-inset), var(--wt-floor-controls-height, 0px));
+      --menu-sheet-bottom: max(var(--wt-keyboard-inset), var(--order-bar-reach, 0px));
       position: fixed;
     }
     :host(:not([wide])) .menu-sheet::part(body) {

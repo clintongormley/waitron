@@ -543,9 +543,9 @@ export class TillCounterScreen extends LitElement {
   }
 
   openOrderMenu(): void {
+    if (!this.#editsDraft || this.busy || this.orderInFlight || this.wide || this.menuOpen) return;
     this.#refusals.clearForMenu();
-    if (!this.#editsDraft || this.busy || this.orderInFlight) return;
-    if (!this.wide) void this.#showMenu(true);
+    void this.#showMenu(true);
   }
 
   async #showMenu(open: boolean, restoring = false): Promise<void> {

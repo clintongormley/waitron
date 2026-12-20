@@ -839,6 +839,10 @@ describe("the order's dock reaches the window's edges", () => {
       await expandSentCourse(course);
       expect(scroller === outer).toBe(width < 800);
       if (width >= 800) {
+        const menu = order.shadowRoot!.querySelector(".browsing")!;
+        const bar = shell(el).shadowRoot!.querySelector("[data-floor-bar]")!;
+        expect(parseFloat(getComputedStyle(bar).paddingLeft)).toBe(16);
+        expect(menu.getBoundingClientRect().bottom).toBeCloseTo(height, 0);
         outer.scrollTop = outer.scrollHeight;
         expect(outer.scrollTop).toBe(0);
       }

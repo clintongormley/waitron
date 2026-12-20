@@ -109,7 +109,6 @@ it.each([
   ["paid.back_to", "Volve a {place}"],
   ["paid.counter_back_order", "Volve a {place}"],
   ["paid.counter_back", "Volve ao Mostrador"],
-  ["counter.floor_back", "Volve ao Mostrador"],
   ["expo.back", "Volve ao Mostrador"],
   ["station.back", "Volve ao Mostrador"],
   ["bill_pay.retry", "Téntao de novo"],
