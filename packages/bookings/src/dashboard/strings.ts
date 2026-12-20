@@ -474,8 +474,8 @@ export const BOOKINGS_CODE_MESSAGES: Record<
     "gl-ES": "Esa mesa xa non existe.",
   },
   "table.booked": {
-    en: "This table has an upcoming booking. Move the booking first",
-    es: "Esta mesa tiene una reserva próxima. Mueve primero la reserva",
+    en: "This table has bookings.",
+    es: "Esta mesa tiene reservas.",
     "ca-ES": "Aquesta taula té una reserva pròxima.",
     "ca-ES-valencia": "Esta taula té una reserva pròxima.",
     "gl-ES": "Esta mesa ten unha reserva próxima.",
