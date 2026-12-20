@@ -50,8 +50,8 @@ products, variants, options, extras, menus, set menus, sections, included folder
 photos and cancellation and discount reasons. Missing counts and **Translate all** leave
 regional versions out.
 
-Use **Open** on a photo, unit or cancellation or discount reason to edit that item.
-For a course, **Open** takes you to its customer-facing names.
+To keep your draft, open the link for a photo, unit, course or cancellation or discount reason
+in a new tab.
 
 If **Translations** loses the box connection, choose **Try again** to reload the affected language settings, missing counts and suggestions.
 

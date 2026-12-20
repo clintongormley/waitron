@@ -51,8 +51,8 @@ regionals de productes, variants, opcions, extres, cartes, menús, seccions, car
 unitats, passos del menú, fotos i motius de cancel·lació i de descompte. Les variants regionals
 queden fora dels recomptes i de **Tradueix-ho tot**.
 
-Prem **Obre** en una foto, una unitat o un motiu de cancel·lació o de descompte per editar-lo.
-En un pas del menú, **Obre** mostra els noms que veu el client.
+Per conservar l’esborrany, obre en una pestanya nova l’enllaç de la foto, la unitat,
+el pas del menú o el motiu de cancel·lació o de descompte.
 
 Si **Traduccions** perd la connexió amb el servidor, tria **Torna-ho a provar** per tornar a
 carregar els ajustos d’idioma, els recomptes i els suggeriments afectats.
