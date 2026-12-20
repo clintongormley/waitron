@@ -388,7 +388,7 @@ function lineCount(button: HTMLButtonElement): number {
 }
 
 test("fills the available width with equal segments when requested", async () => {
-  const el = await setupNarrow(320, ["Accesos directos", "Carta completa"]);
+  const el = await setupNarrow(320, ["Menu shortcuts", "Full menu"]);
   el.setAttribute("equal-width", "");
   await el.updateComplete;
   const widths = buttons(el).map((button) => button.getBoundingClientRect().width);
