@@ -18,8 +18,7 @@ export class AttendanceCorrectionDialog extends SharedCorrectionDialog {
     super.connectedCallback();
   }
 
-  /** Taken off its page while open, the window would leave focus on the page body; closed first,
-   * it hands focus back to what opened it, as Cancel does. */
+  /** Closed before its page takes it off, so the window can hand focus back to what opened it or to the nearest control outward that takes it; taken off while open, it leaves focus on the page body. */
   async closeWindow(): Promise<void> {
     if (!this.open) return;
     this.open = false;

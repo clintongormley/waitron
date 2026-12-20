@@ -574,6 +574,10 @@ export class TillOwnTime {
 
   async #closeAttendanceEditor(): Promise<void> {
     const editor = this.attendanceEditor;
+    // A day window still drawn busy refuses the focus the closing window hands back.
+    await this.host.updateComplete;
+    await this.host.renderRoot.querySelector("till-attendance-day-dialog")?.updateComplete;
+    if (this.attendanceEditor !== editor) return;
     await this.host.renderRoot.querySelector("till-attendance-correction-dialog")?.closeWindow();
     if (this.attendanceEditor === editor) this.attendanceEditor = null;
   }

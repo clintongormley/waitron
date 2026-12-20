@@ -1532,6 +1532,47 @@ it("a keyboard Retry read that recovers the correction's receipt closes the wind
   expect(f.api.sendAttendanceCommand).toHaveBeenCalledTimes(1);
 });
 
+it("a keyboard Save that succeeds closes the correction window and hands focus back to the day it was opened from", async () => {
+  const f = await clockApp({ state: clockState("working", "in") });
+  f.api.getAttendanceInbox.mockResolvedValue(empty());
+  dayOf(f, [
+    attendanceEntry({
+      entryId: "in",
+      entryKind: "in",
+      eventAt: "2026-01-05T00:00:00.000Z",
+      offsetMinutes: 60,
+      extension: null,
+    }),
+    attendanceEntry({ eventAt: "2026-01-05T00:30:00.000Z", offsetMinutes: 60 }),
+  ]);
+  f.api.sendAttendanceCommand.mockImplementationOnce(async (command) => ({
+    commandId: command.commandId,
+    entryIds: ["request"],
+    replayed: false,
+  }));
+  await signIn(f.el);
+  await working(f.el);
+  const day = await openHoursDay(f.el);
+  await vi.waitFor(() => expect(day.shadowRoot!.querySelector("[data-fix-entry]")).not.toBeNull());
+  await userEvent.click(day.shadowRoot!.querySelector<HTMLElement>("[data-fix-entry]")!);
+  await fillCorrection(f.el, "attendanceTime1", "02:10");
+  await fillCorrection(f.el, "attendanceReason", "Finished the delivery");
+  const editor = await correction(f.el);
+  const save = await vi.waitFor(() => {
+    const button = editor.shadowRoot!.querySelector<HTMLElement>("[data-save]");
+    expect(button?.hasAttribute("disabled")).toBe(false);
+    return button!;
+  });
+  save.focus();
+  await userEvent.keyboard("{Enter}");
+  await vi.waitFor(() =>
+    expect(f.el.shadowRoot!.querySelector("till-attendance-correction-dialog")).toBeNull(),
+  );
+  const back = day.shadowRoot!.querySelector("wt-top-bar")!;
+  await vi.waitFor(() => expect(day.shadowRoot!.activeElement).toBe(back));
+  expect(f.api.sendAttendanceCommand).toHaveBeenCalledTimes(1);
+});
+
 it("a submitted correction goes to the manager and the clock-in goes ahead", async () => {
   const f = await clockApp();
   const item = attendanceItem({
