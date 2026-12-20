@@ -156,7 +156,7 @@ import { TillOwnTime } from "./screens/till-own-time.js";
 import { StationChoices } from "./screens/station-choices.js";
 import { TableAllergy } from "./screens/table-allergy.js";
 import { HeldOrderMove } from "./screens/held-order-move.js";
-import { DeviceSettings, deviceSettingsDialog } from "./screens/till-device-settings.js";
+import { DeviceSettings } from "./screens/till-device-settings.js";
 import { ManualDrawer } from "./screens/till-manual-drawer.js";
 import { CounterKitchenNote } from "./screens/counter-kitchen-note.js";
 import { PartyKitchenNote } from "./screens/till-party-kitchen-note.js";
@@ -1496,6 +1496,7 @@ export class TillApp extends LitElement {
   @state() private deviceZoneSelection: DeviceZoneSelection | null = null;
   @state() private deviceSettingsOpen = false;
   readonly #deviceSettings = new DeviceSettings(this, {
+    origin: () => this.#serverOrigin(),
     formFactor: () => this.formFactor,
     counterHasItems: () => this.#counterHasItems,
     counterServiceZoneId: () => this.counterServiceZoneId,
@@ -3067,8 +3068,11 @@ export class TillApp extends LitElement {
     if (!switched && addressedTable === undefined) this.#navigation.restoreDestination();
     const initialTab = this.activeTabKey;
     const initialDrill = this.drill;
-    if (tableToResume === undefined && addressedTable === undefined && this.drill === undefined)
-      this.#openStartingScreen();
+    if (tableToResume === undefined && addressedTable === undefined && this.drill === undefined) {
+      const menu = !offerLoadFailed && !invalidTable && !this.#startingScreen;
+      if (menu && this.#deviceSettings.orderStart().start === "menu") this.startNewOrder();
+      else this.#openStartingScreen();
+    }
     const needsFloor = landsOnFloor || (this.#inShell() && this.#activeTab() === "floor");
     const floorRead = needsFloor ? this.#floorRead.load(replaced) : undefined;
     if (addressedTable !== undefined) {
@@ -3166,8 +3170,8 @@ export class TillApp extends LitElement {
     return deviceZones.canOpenBasket(nav, zoneId, order, this.heldOrders, this.#store.id, resume);
   }
 
-  startNewOrder(): void {
-    const zone = deviceZones.newOrderZone(this.#deviceNavigation());
+  startNewOrder(counter = this.#deviceSettings.orderStart().counter): void {
+    const zone = counter ?? deviceZones.newOrderZone(this.#deviceNavigation());
     if (zone) this.#requestLeave(() => this.#selectCounterZone(zone, true, false, "new"));
   }
 
@@ -3421,6 +3425,12 @@ export class TillApp extends LitElement {
     canAddCounterRound: () => this.#canAddCounterRound(),
     askLateSendAtCounter: (...args) => this.#lateSend.askLateSendAtCounter(...args),
     counterZone: () => this.counterServiceZoneId,
+    afterFirstSend: () => {
+      if (!this.#deviceSettings.orderStart().start) return false;
+      // Opening the menu waits for place() to release the basket in its finally block.
+      queueMicrotask(() => this.#onNewSale());
+      return true;
+    },
     openDeadEnds: this.#stationChoices.openDeadEnds.bind(this.#stationChoices),
     holdUnreadCustomLine: (...args) => this.#holdUnreadCustomLine(...args),
     readCustomLineIds: (...args) => this.#readCustomLineIds(...args),
@@ -4236,9 +4246,13 @@ export class TillApp extends LitElement {
     this.stage = "order";
     this.collectFlow = undefined;
     if (returnToCounter !== undefined) return returnToCounter();
+    const { start, counter } = this.#deviceSettings.orderStart();
+    if (this.activeTabKey === "counter" && start === "menu") {
+      return this.startNewOrder(counter ?? this.counterServiceZoneId);
+    }
     const deviceHome = this.#homeScreen();
     const stayAtCounter =
-      deviceHome === "floor" &&
+      (deviceHome === "floor" || start === "floor") &&
       this.activeTabKey === "counter" &&
       this.drill === undefined &&
       this.#canOpenCounterZone(this.counterServiceZoneId);
@@ -6878,15 +6892,7 @@ export class TillApp extends LitElement {
       >
         ${this.#box.renderUpdate()} ${onReceipt ? nothing : messages}
         ${this.#deviceSettings.zoneNotice()} ${this.#deviceSettings.pendingZoneLine()}
-        ${
-          this.deviceSettingsOpen
-            ? deviceSettingsDialog(
-                () => (this.deviceSettingsOpen = false),
-                () => void this.#equipmentFlow.open(),
-                () => this.#deviceSettings.openZones(),
-              )
-            : nothing
-        }
+        ${this.deviceSettingsOpen ? this.#deviceSettings.dialog(() => void this.#equipmentFlow.open()) : nothing}
         ${this.#deviceSettings.renderZones()} ${this.#ownTime.renderStatus()} ${pageToasts(notices)}
         ${
           this.equipmentOpen
@@ -7035,6 +7041,7 @@ export class TillApp extends LitElement {
                             );
                           }}
                           @order-dock-resized=${(event: CustomEvent<number>) => this.style.setProperty("--wt-order-dock-height", `${event.detail}px`)}
+                          .orderStart=${this.#deviceSettings.orderChoices(counters)}
                           .counterZones=${counters}
                           .selectedCounterZoneId=${this.counterServiceZoneId}
                           .showCounter=${counters.length > 0}

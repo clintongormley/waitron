@@ -1718,6 +1718,12 @@ Marca **Mostrar** en cada zona que quieras, elige la que **Abre primero** y toca
 Tu elección tiene prioridad sobre la zona inicial del perfil. Si no has elegido ninguna y el perfil
 tampoco, entras en **Mesas** si hay zonas de mesas o en el primer **Mostrador** si solo hay mostradores.
 
+Si tomas un pedido tras otro en el mostrador, abre **Más** → **Este dispositivo** y elige
+**Carta** en **Empezar en**. Si hay varios mostradores, toca **Mostrador para pedidos con nombre**
+y elige el que usas. Si solo hay uno, se elige automáticamente. Al iniciar sesión y después de
+enviar o terminar de cobrar un pedido de mostrador, se abre la carta para otro pedido.
+Elige **Mesas** si prefieres ver la lista del mostrador después de cada pedido.
+
 Elige el mostrador por su nombre en el selector de zonas de **Mesas**. También puedes guardar un
 mostrador como la zona que **Abre primero**. En **Listos para entregar**, toca **Entregado** cuando
 el cliente recoja un pedido pagado. Para cobrar y entregar un pedido en un solo paso, toca

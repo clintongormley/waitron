@@ -168,6 +168,10 @@ export class TillShell extends LitElement {
   @property({ type: Boolean }) starting = false;
   @property({ type: Boolean }) openingZones = false;
   @property({ attribute: false }) counterZones: readonly { id: string; name: string }[] = [];
+  @property({ attribute: false }) orderStart?: {
+    settings: TemplateResult;
+    counters?: TemplateResult;
+  };
   @property() selectedCounterZoneId = "";
   @property({ type: Boolean }) showCounter = true;
   @property({ attribute: false }) counterFloorContext?: CounterFloorContext;

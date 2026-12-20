@@ -7,6 +7,7 @@ import { fill, t } from "../i18n/t.js";
 type Row = TemplateResult | typeof nothing;
 export interface FloorMenuLayer {
   key: string;
+  parent?: string;
   label: string;
   description: string;
   rows: Row;
@@ -37,6 +38,18 @@ export const floorMenuLayerStyles = css`
     .floor-menu[data-sheet-panel] [data-sheet-heading] {
       padding-block-start: var(--wt-space-1);
     }
+  }
+  [data-start-tiles] {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  [data-counter-tiles] {
+    padding-block: var(--wt-space-2);
+  }
+  [data-start-tiles],
+  [data-counter-tiles] {
+    display: grid;
+    gap: var(--wt-space-2);
+    padding-inline: var(--wt-menu-row-padding-start);
   }
   [data-floor-layer-link] {
     min-block-size: var(--wt-menu-row-height);
@@ -237,7 +250,7 @@ class TillFloorMenuLayers extends LitElement {
               data-floor-layer-back
               data-keep-open
               aria-label=${t("action.back")}
-              @click=${() => void this.#show("", `[data-floor-layer-link="${CSS.escape(active.key)}"]`)}
+              @click=${() => (active.parent ? void this.openLayer(active.parent) : void this.#show("", `[data-floor-layer-link="${CSS.escape(active.key)}"]`))}
             >
               <wt-icon name="chevron-left" size="lg" aria-hidden="true"></wt-icon>
             </button>
@@ -275,6 +288,7 @@ export function floorMoreLayers(options: {
   findBill: Row;
   cash: Row;
   transfer: Row;
+  counters?: TemplateResult;
   settings: TemplateResult;
   information: TemplateResult;
   dashboardHref?: string;
@@ -310,6 +324,17 @@ export function floorMoreLayers(options: {
       ...(options.managerPin ? [options.managerPin] : []),
       ...(options.layout ? [options.layout] : []),
       phone,
+      ...(options.counters
+        ? [
+            {
+              key: "counter",
+              parent: phone.key,
+              label: t("device_zones.named_counter"),
+              description: "",
+              rows: options.counters,
+            },
+          ]
+        : []),
     ],
     (link) => html`
       <section aria-label=${t("floor.menu_you")}>

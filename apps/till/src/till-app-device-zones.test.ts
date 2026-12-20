@@ -5460,3 +5460,141 @@ describe("a handheld's zones", () => {
     });
   });
 });
+
+function cleanUpOrderStart() {
+  const keys = new Set(Object.keys(localStorage));
+  onTestFinished(() => {
+    for (const key of Object.keys(localStorage))
+      if (key.startsWith("waitron.orderStart.") && !keys.has(key)) localStorage.removeItem(key);
+  });
+}
+
+it("the device start choice opens the saved counter menu at sign-in within the selected zones", async () => {
+  cleanUpOrderStart();
+  const chosen = selection(["bar", "shop", "room"], "room");
+  const { el } = await mount(chosen);
+  const menu = await openTillMore(shell(el), "phone");
+  const tile = menu.querySelector<HTMLElement>('[data-start="menu"]');
+  expect(tile).toBeTruthy();
+  await userEvent.click(tile!);
+  await userEvent.click(menu.querySelector<HTMLElement>("[data-default-counter]")!);
+  await userEvent.click(menu.querySelector<HTMLElement>('[data-counter-choice="shop"]')!);
+  cleanupWidgets();
+  const next = await mount(chosen);
+  await vi.waitFor(() => expect(counter(next.el)?.selectedServiceZoneId).toBe("shop"));
+  await vi.waitFor(() =>
+    expect(counter(next.el)?.shadowRoot?.querySelector("till-menu-browser")).toBeTruthy(),
+  );
+  const screen = counter(next.el)!;
+  screen.returnToOverview();
+  await screen.updateComplete;
+  expect(screen.shadowRoot?.querySelector("till-menu-browser")).toBeNull();
+  shell(next.el).dispatchEvent(new CustomEvent("new-sale", { bubbles: true, composed: true }));
+  await vi.waitFor(() =>
+    expect(counter(next.el)?.shadowRoot?.querySelector("till-menu-browser")).toBeTruthy(),
+  );
+  expect(next.el.shadowRoot!.querySelector("[data-submitted-toast][open]")).toBeNull();
+  cleanupWidgets();
+  const changed = await mount(selection(["bar", "room"], "room"));
+  await vi.waitFor(() => expect(counter(changed.el)?.selectedServiceZoneId).toBe("bar"));
+  await vi.waitFor(() =>
+    expect(counter(changed.el)?.shadowRoot?.querySelector("till-menu-browser")).toBeTruthy(),
+  );
+  cleanupWidgets();
+  const limited = await mount(selection(["room"], "room"));
+  expect(counter(limited.el)).toBeNull();
+  expect(limited.api.listZoneOffers).not.toHaveBeenCalled();
+});
+
+it("the device start choice does not make a sole counter the default when another joins", async () => {
+  cleanUpOrderStart();
+  const { el } = await mount(selection(["shop"], "shop"));
+  const menu = await openTillMore(shell(el), "phone");
+  await userEvent.click(menu.querySelector<HTMLElement>('[data-start="menu"]')!);
+  cleanupWidgets();
+  const next = await mount(selection(["bar", "shop", "room"], "room"));
+  expect(counter(next.el)).toBeNull();
+  const settings = await openTillMore(shell(next.el), "phone");
+  expect(
+    settings.querySelector<HTMLElementTagNameMap["wt-menu-row"]>("[data-default-counter]")?.label,
+  ).toBe("Ask each time");
+});
+
+it("the counter picker closes with This device and leaves the start choice unset", async () => {
+  cleanUpOrderStart();
+  const { el } = await mount(selection(["bar", "shop"], "shop"));
+  const menu = await openTillMore(shell(el), "phone");
+  await userEvent.click(menu.querySelector<HTMLElement>("[data-default-counter]")!);
+  const selected = () =>
+    Array.from(
+      menu.querySelectorAll<HTMLElementTagNameMap["wt-choice-tile"]>(
+        "wt-choice-tile[data-counter-choice]",
+      ),
+      (tile) => tile.selected,
+    );
+  expect(selected()).toEqual([true, false, false]);
+  expect(menu.querySelector("[data-start]")).toBeNull();
+  await userEvent.click(menu.querySelector<HTMLElement>("[data-floor-layer-back]")!);
+  expect(menu.querySelector("[data-start]")).toBeTruthy();
+  await userEvent.click(menu.querySelector<HTMLElement>("[data-default-counter]")!);
+  await userEvent.keyboard("{Escape}");
+  const reopened = await openTillMore(shell(el), "phone");
+  expect(reopened.querySelector("[data-counter-choice]")).toBeNull();
+  await userEvent.click(reopened.querySelector<HTMLElement>("[data-default-counter]")!);
+  await userEvent.click(reopened.querySelector<HTMLElement>('[data-counter-choice="shop"]')!);
+  const tiles = reopened.querySelectorAll<HTMLElementTagNameMap["wt-choice-tile"]>("[data-start]");
+  expect(Array.from(tiles, (tile) => tile.selected)).toEqual([false, false]);
+  await userEvent.click(reopened.querySelector<HTMLElement>("[data-default-counter]")!);
+  expect(reopened.querySelector('wt-choice-tile[data-counter-choice="shop"]')).toHaveProperty(
+    "selected",
+    true,
+  );
+});
+
+it.each([
+  ["menu", ["shop"]],
+  ["floor", ["shop"]],
+  ["menu", ["bar", "shop"]],
+] as const)(
+  "the device start choice returns to %s after sending a counter order with %j",
+  async (start, zones) => {
+    cleanUpOrderStart();
+    await pageAt(390, 844);
+    onTestFinished(resetPage);
+    const placeOrder = vi.fn().mockResolvedValue(undefined);
+    const { el } = await mount(selection([...zones], "shop"), {
+      parkOrder: vi.fn().mockResolvedValue({ orderNumber: 7, serviceMode: "ticket_then_pay" }),
+      getKitchenNote: vi.fn(async (scope: unknown) => ({
+        scope,
+        note: null,
+        revision: 0,
+        ownerRevision: 0,
+      })),
+      placeOrder,
+    });
+    const menu = await openTillMore(shell(el), "phone");
+    if (zones.length === 1) expect(menu.querySelector("[data-default-counter]")).toBeNull();
+    await userEvent.click(menu.querySelector<HTMLElement>(`[data-start="${start}"]`)!);
+    await userEvent.keyboard("{Escape}");
+    const c = counter(el)!;
+    c.openBasket("basket");
+    c.store.addProduct(c.products[0]!, "1");
+    const id = c.store.id;
+    c.dispatchEvent(new CustomEvent("place-order", { bubbles: true, composed: true }));
+    await vi.waitFor(() => expect(placeOrder).toHaveBeenCalledWith(id, null));
+    await vi.waitFor(() => expect(c.store.id).not.toBe(id));
+    expect(c.store.lines).toHaveLength(0);
+    if (start === "floor") {
+      await vi.waitFor(() =>
+        expect(c.shadowRoot?.querySelector("till-counter-floor")).toBeTruthy(),
+      );
+      expect(c.selectedServiceZoneId).toBe("shop");
+      return;
+    }
+    await vi.waitFor(() => expect(c.shadowRoot?.querySelector("till-menu-browser")).toBeTruthy());
+    const foot = c.shadowRoot!.querySelector("[data-menu-foot]")!;
+    await expect.poll(() => foot.checkVisibility(), { timeout: 1500 }).toBe(true);
+    await slidIn(c.shadowRoot!.querySelector("[data-menu-sheet]")!);
+    expect(el.shadowRoot!.querySelector("[data-submitted-toast][open]")).toBeNull();
+  },
+);

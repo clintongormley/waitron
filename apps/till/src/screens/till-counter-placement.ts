@@ -132,6 +132,7 @@ export interface CounterPlacementOptions {
   backToDestination?(): void;
   removeMarked(listed: readonly OrderLine[]): void;
   counterZone(): string;
+  afterFirstSend(): boolean;
   openDeadEnds: Parameters<typeof askCounterDeadEnds>[3]["open"];
   holdUnreadCustomLine(id: string, session: number, visit: number): void;
   readCustomLineIds(id: string, session: number): Promise<boolean>;
@@ -719,6 +720,10 @@ export class TillCounterPlacement {
       if (!current()) return;
       this.#releasePlaceEditLock();
       this.#unconfirmedPlace = undefined;
+      if (!round && options.afterFirstSend()) {
+        void options.refreshListsAfterWrite(session, [["waiting", "refresh.waiting_after_place"]]);
+        return;
+      }
       options.setSavedCounterFlow("ticket_then_pay");
       options.setStage("collect");
       options.navigation.openCounterCollect(id);
