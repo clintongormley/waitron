@@ -7874,9 +7874,14 @@ describe("till-app: a bill payment on the card reader", () => {
     }
     const confirm = (revision: number) =>
       update(balanceOf({ revision, received: "40.00", outstanding: "80.00", payments: [payment] }));
-    const decline = () =>
-      update(balanceOf({ revision: 1, payments: [{ ...pending, state: "declined" }] }));
-    return { el, confirm, decline, printPaymentSlip, getBillBalance, payment, held };
+    const declined = { ...pending, state: "declined" as const };
+    const decline = () => update(balanceOf({ revision: 1, payments: [declined] }));
+    const checkDeclined = async () => {
+      const result = takenOf(declined, { payments: [declined] });
+      latest = result.balance;
+      return result;
+    };
+    return { el, confirm, decline, checkDeclined, printPaymentSlip, getBillBalance, payment, held };
   }
 
   it("clears a failed balance read when Check again returns the balance", async () => {
@@ -7913,9 +7918,8 @@ describe("till-app: a bill payment on the card reader", () => {
   });
 
   it("checks the pending row without charging again and releases a declined amount", async () => {
-    const { el, payment } = await lateContribution();
-    const declined = { ...payment, state: "declined" as const, receivedAt: null };
-    const check = vi.fn().mockResolvedValue(takenOf(declined, { payments: [declined] }));
+    const { el, payment, checkDeclined } = await lateContribution();
+    const check = vi.fn(checkDeclined);
     api.checkBillReaderPayment = check;
     const selector = '[data-payment="pay-1"] [data-check-pending]';
     expect(inDialog(el, selector)).not.toBeNull();
