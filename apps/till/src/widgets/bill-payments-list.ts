@@ -131,6 +131,14 @@ function advanceTicket(ticket: AdvanceTicket): string {
   ].join(" · ");
 }
 
+export function countedPaid(balance?: BillBalance | null) {
+  return (
+    balance?.outstanding === "0.00" &&
+    balance.payments.some((p) => p.state === "pending" && p.readerChoice === "count-paid") &&
+    !balance.payments.some((p) => p.state === "pending" && !p.readerChoice)
+  );
+}
+
 export function cardInProgress(balance: BillBalance | null): boolean {
   return (balance?.payments ?? []).some(
     (payment) => payment.method === "card" && payment.state === "pending",

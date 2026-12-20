@@ -1,3 +1,4 @@
+import { recordIncidentOnce, markIncidentHandled } from "@waitron/core";
 import { readerNoticeSource } from "./box-staff-notices.js";
 import { clockAtIso } from "./testing/later-sale-date-fixture.js";
 import { readFindBill } from "./find-bill-bills.js";
@@ -22,6 +23,7 @@ import {
   SimulatorPaymentProvider,
   payments,
   captureAttempting,
+  recordCaptureMismatch,
   failAttempting,
   insertAttempting,
 } from "@waitron/payments";
@@ -264,6 +266,7 @@ describe("a card on a reader: the three phases (design §5.3)", () => {
     ["sumup", 120, "charged"],
     ["stripe", 60, "charged"],
     ["sumup", 120, "declined"],
+    ["sumup", 120, "partial"],
   ] as const)(
     "holds until a choice after the %s wait of %i seconds and accounts for the late answer once (%s)",
     async (provider, seconds, answer) => {
@@ -287,6 +290,7 @@ describe("a card on a reader: the three phases (design §5.3)", () => {
       );
       const found = () => inTx(venue, (tx) => readFindBill(tx, billId));
       expect((await found()).stillOwed).toBe("35.00");
+      expect(await found()).toMatchObject({ pendingReader: true });
       const before = await balance(seconds - 1);
       expect(before.reserved).toBe("35.00");
       expect(before.payments[0]).not.toHaveProperty("canChoose");
@@ -425,15 +429,43 @@ describe("a card on a reader: the three phases (design §5.3)", () => {
         });
         expect(await statusOf(venue, billId)).toBe("settled");
       }
+      if (answer === "partial")
+        await inTx(venue, (tx) =>
+          recordCaptureMismatch(
+            tx,
+            { raise: recordIncidentOnce, handle: markIncidentHandled },
+            {
+              provider,
+              paymentRef,
+              workingOrderId: billId,
+              externalRef: paymentRef,
+              requestedAmount: "35.00",
+              reportedAmount: "20.00",
+            },
+            new Date(sent + (seconds + 3) * 1000),
+          ),
+        );
       await inTx(venue, (tx) =>
         captureAttempting(tx, {
           provider,
           paymentRef,
           externalRef: paymentRef,
+          ...(answer === "partial" && { amount: centsToDecimal(2000) }),
           settledAt: new Date(sent + (seconds + 3) * 1000),
         }),
       );
       expect((await choose(seconds + 4, "check")).json).toMatchObject({ outcome: "received" });
+      if (answer === "partial") {
+        expect(await notices()).toMatchObject([
+          { code: "card.shortfall", params: { difference: "15.00" } },
+        ]);
+        expect((await cashContribution(billId, "15.00")).json).toMatchObject({
+          outcome: "received",
+        });
+        expect(await notices()).toEqual([]);
+        expect(originals()).toEqual(beforeCapture);
+        return;
+      }
       expect(await balance(seconds + 5)).toMatchObject({
         status: "settled",
         reserved: "0.00",
@@ -445,6 +477,25 @@ describe("a card on a reader: the three phases (design §5.3)", () => {
         expect(await notices()).toMatchObject([
           { code: "card.overpaid", params: { difference: "35.00" } },
         ]);
+      if (!count) {
+        const cash = (await paymentRows(venue, billId)).find((p) => p.method === "cash")!;
+        const refund = await send(
+          venue.app,
+          venue.cookie,
+          "POST",
+          `/api/working-orders/${billId}/payments/${cash.id}/refunds`,
+          {
+            submissionId: randomUUID(),
+            reason: "Overpaid",
+            overpaid: true,
+            appliedAmount: "35.00",
+            tipAmount: "0.00",
+            override: { personId: venue.adminId, pin: "1234" },
+          },
+        );
+        expect(refund.json).toMatchObject({ refund: { state: "completed" } });
+        expect(await notices()).toEqual([]);
+      }
       expect(fiscalRecordCount(venue, billId)).toBe(1);
     },
   );

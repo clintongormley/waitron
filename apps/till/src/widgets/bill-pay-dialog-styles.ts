@@ -204,6 +204,10 @@ export const paymentRowStyles = css`
     flex-basis: var(--wt-till-pending-payment-text-width);
   }
 
+  .payment:has([data-count-paid]) > .payment-text {
+    flex-basis: 100%;
+  }
+
   .payment-head [data-no-answer] {
     display: inline-block;
     color: var(--wt-color-warning);

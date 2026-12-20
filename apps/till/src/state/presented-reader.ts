@@ -131,7 +131,7 @@ export interface MarkedPay {
   redraw(): void;
 }
 
-/** When Pay opens, gives back every way to pay if the box has ended Pay's unconfirmed card: it can
+/** When Pay opens, gives back every way to pay if the box has ended or released Pay's unconfirmed card: it can
  * record or fail one by itself, or a manager can record its outcome in the dashboard. The card, or
  * another device since, may have changed what the bill owes, so Pay takes that in first. With no
  * answer the mark stays, and Check again still asks the box. */
@@ -144,8 +144,9 @@ export async function settleCardMark(
   const submissionId = marks.get(billId)?.submissionId;
   if (submissionId === undefined) return;
   const balance = await api.getBillBalance(billId).catch(() => undefined);
-  const state = balance?.payments.find((sent) => sent.submissionId === submissionId)?.state;
-  if (balance === undefined || state === undefined || state === "pending") return;
+  const payment = balance?.payments.find((sent) => sent.submissionId === submissionId);
+  if (!balance || !payment || (payment.state === "pending" && payment.readerChoice !== "replace"))
+    return;
   if (!pay.idle() || marks.get(billId)?.submissionId !== submissionId) return;
   if (!(await pay.reread(balance))) return;
   if (marks.get(billId)?.submissionId !== submissionId) return;

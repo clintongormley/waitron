@@ -1,4 +1,5 @@
 import { focusIn } from "./focus-in.js";
+import { watchReaderChoice } from "../state/pending-card-watch.js";
 import type { BillBalance } from "../api/payments-api.js";
 import type { GuestBillView } from "../state/guest-bill.js";
 import type { GuestShare } from "./guest-share.js";
@@ -40,6 +41,7 @@ import { payNotice, payRefusal, type SheetView } from "./pay-equipment.js";
 import {
   payCaptureWarning,
   cardInProgress,
+  countedPaid,
   paymentsList,
   pendingRows,
   separateRow,
@@ -101,7 +103,26 @@ export class BillPayEntry {
     private readonly pay: TillBillPayDialog,
     private readonly opts: EntryOptions,
     private readonly charge: BillPayCharge,
-  ) {}
+  ) {
+    watchReaderChoice(
+      pay,
+      () => pay.refreshChoice && pay.balance,
+      () => pay.refreshChoice?.(),
+    );
+  }
+
+  countedPaid() {
+    const pay = this.pay;
+    if (!countedPaid(pay.balance) || !pay.checkPending) return null;
+    return html`<till-paid-screen
+      .heading=${t("paid.title")}
+      .subtitle=${pay.billName}
+      .backLabel=${pay.paidBack || pay.openingBack || pay.tableName || t("action.back")}
+      .refusal=${this.opts.messages().bottom()}
+      @paid-back=${() => this.opts.requestClose()}
+      ><div slot="result">${pendingRows(pay)}</div></till-paid-screen
+    >`;
+  }
 
   guestPanel(view: GuestBillView, share: GuestShare | null): TemplateResult {
     const actions: GuestBillActions = {
@@ -354,7 +375,11 @@ export class BillPayEntry {
               this.opts.chosenWay(),
               this.pay.itemsBarred,
               this.pay.busy,
-              this.pay.balance === null ? undefined : includingTip(this.pay.balance.outstanding),
+              replacement
+                ? amount
+                : this.pay.balance === null
+                  ? undefined
+                  : includingTip(this.pay.balance.outstanding),
               (way) => {
                 if (way !== this.opts.chosenWay()) this.opts.run().end();
                 if (way === "contribution" || (way === "share" && this.opts.splitsOnScreen())) {

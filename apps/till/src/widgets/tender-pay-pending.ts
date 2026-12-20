@@ -6,7 +6,7 @@ import { t } from "../i18n/t.js";
 import { reservedOf } from "../state/bill-state.js";
 import { secondCardQuestion } from "./card-waiting.js";
 import { readerCheckRefusal, refusalText } from "./pay-refusal.js";
-import { pendingRows } from "./bill-payments-list.js";
+import { countedPaid, pendingRows } from "./bill-payments-list.js";
 import { paymentTaken, pendingCheck } from "./payment-taken.js";
 import type { TillTenderPay } from "./tender-pay.js";
 
@@ -84,13 +84,19 @@ export class TenderPayPending {
       >`;
   }
 
+  checking = false;
+
   readonly check = async (
     submissionId: string,
     done?: (balance: BillBalance) => void,
     choice?: BillPaymentView["readerChoice"],
   ) => {
     const { readerApi, directBalance, store } = this.host;
-    if (!readerApi || !directBalance) return;
+    if (!readerApi || !directBalance || this.checking) return;
+    this.checking = true;
+    // Invalidate a deadline read already in flight before checking the provider.
+    this.host.onBalance?.(directBalance, false);
+
     const { id, loadGeneration } = store;
     let message: string | undefined;
     const result = await (
@@ -150,7 +156,11 @@ export class TenderPayPending {
           received ? reader : undefined,
         );
     };
-    await finish(directBalance);
+    try {
+      await finish(directBalance);
+    } finally {
+      this.checking = false;
+    }
   };
 
   #rows(submission?: string) {
@@ -187,6 +197,13 @@ export class TenderPayPending {
   }
 
   foot(extras: TemplateResult | typeof nothing, above: TemplateResult, actions: TemplateResult) {
+    if (countedPaid(this.host.directBalance))
+      return html`<wt-foot-button-bar class="direct-foot">
+        <div slot="message" data-counted-paid>
+          <strong>${t("paid.title")}</strong>
+          ${this.#rows()} ${this.#message()} ${above}
+        </div>
+      </wt-foot-button-bar>`;
     const ask = this.#question;
     if (ask && ask.bill === this.host.directBalance) {
       const back = () => {

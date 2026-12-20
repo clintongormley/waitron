@@ -752,6 +752,8 @@ it.each(["timeout", "reopened"])(
       choice: "count-paid",
     });
     expect(button("[data-count-paid]")).toBeNull();
+    expect(button("[data-counted-paid]")?.textContent).toContain(t("paid.title"));
+    expect(button(".pay-card, .pay")).toBeNull();
     expect(button("[data-check-pending]")).not.toBeNull();
     expect(tender.shadowRoot!.textContent).toContain(t("bill_pay.counted_pending"));
   },
@@ -799,7 +801,8 @@ it.each(["replace", "count-paid"] as const)(
       expect(cashScreen(tender)).not.toBeNull();
     } else {
       expect(cashScreen(tender)).toBeNull();
-      expect(cash.loading).toBe(false);
+      expect(cash.isConnected).toBe(false);
+      expect(tender.shadowRoot!.querySelector("[data-counted-paid]")).not.toBeNull();
       expect(tender.shadowRoot!.textContent).toContain(t("bill_pay.counted_pending"));
     }
   },
@@ -838,4 +841,49 @@ it("offers the Counter tenders at timeout and replaces the card with a fresh rea
   expect(charges).toHaveLength(2);
   expect(charges[1]).toBeTruthy();
   expect(charges[1]).not.toBe(submissionId);
+});
+
+it("offers the Counter choice when the reader deadline passes without another tap", async () => {
+  vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
+  try {
+    const payment = cardPaymentOf({ state: "pending", applied: "60.52" });
+    const held = { ...partPaid(), reserved: "60.52", outstanding: "0.00", payments: [payment] };
+    const { el, tender } = await payAtCounter(held, boxClient(held, []), "reader");
+    const count = () => tender.shadowRoot!.querySelector("[data-count-paid]");
+    expect(count()).toBeNull();
+    vi.mocked(el.api.getBillBalance).mockResolvedValue({
+      ...held,
+      payments: [{ ...payment, canChoose: true }],
+    });
+    await vi.advanceTimersByTimeAsync(60_000);
+    await flush(el);
+    expect(count()).not.toBeNull();
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
+it("keeps a Counter Check again answer across a reader deadline refresh", async () => {
+  vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
+  try {
+    const payment = cardPaymentOf({ state: "pending", applied: "60.52" });
+    const held = { ...partPaid(), reserved: "60.52", outstanding: "0.00", payments: [payment] };
+    const { el, tender } = await payAtCounter(held, boxClient(held, []), "reader");
+    const check = deferred<unknown>();
+    el.api.dropWholeBill = vi.fn();
+    el.api.checkBillReaderPayment = vi.fn().mockReturnValue(check.promise);
+    vi.mocked(el.api.getBillBalance).mockResolvedValue({ ...held });
+    tender.shadowRoot!.querySelector<HTMLElement>(".pay-card")!.click();
+    await vi.advanceTimersByTimeAsync(10_000);
+    await flush(el);
+    check.resolve({
+      outcome: "declined",
+      payment: { ...payment, state: "declined" },
+      balance: partPaid(),
+    });
+    await flush(el, 8);
+    expect(tender.directBalance?.outstanding).toBe("60.52");
+  } finally {
+    vi.useRealTimers();
+  }
 });

@@ -116,6 +116,7 @@ export type { BillPayConfirmDetail, PayRequest, PayWay } from "./bill-pay-confir
 
 @customElement("till-bill-pay-dialog")
 export class TillBillPayDialog extends LitElement {
+  @property({ attribute: false }) refreshChoice?: () => Promise<void>;
   static override styles = [...billPayDialogStyleSheets, amountPayStyles, otherCardPayStyles];
 
   @property({ attribute: false }) panelInset = 0;
@@ -204,7 +205,6 @@ export class TillBillPayDialog extends LitElement {
   @property({ attribute: false }) nfcPermission: PermissionState | null = null;
   @property({ type: Boolean }) nfcUnavailable = false;
   @property({ attribute: false }) capabilities: readonly CapabilityFlag[] = [];
-  /** An equipment change is out: nothing is taken until it is answered. */
   @property({ type: Boolean }) equipmentBusy = false;
   @property({ attribute: false }) fixedReader: FixedReader | null = null;
   /** The phone is picking up a reader by itself; the row does not open for the missing reader
@@ -272,7 +272,6 @@ export class TillBillPayDialog extends LitElement {
    * table's tip while this still shows the bill replaced. */
   #shownBill: string | undefined;
   #guestUp = false;
-  /** The paying guest's row last brought into view, so a waiter's own scrolling is left alone. */
   #shownPaying = -1;
   #afterTaken: "next" | "editing" | null = null;
   /** Pay returns to Whole bill while a card is pending. Paid still belongs to the original choice. */
@@ -939,6 +938,7 @@ export class TillBillPayDialog extends LitElement {
       ? null
       : (this.#demoReader.render() ??
         this.#splitScreen() ??
+        this.#payEntry.countedPaid() ??
         this.#paidScreen() ??
         this.#charge.cardWaiting());
     const share = moving === null ? this.#guestShare() : null;

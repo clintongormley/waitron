@@ -7945,6 +7945,7 @@ describe("till-app: a bill payment on the card reader", () => {
         payments: [waiting],
       };
       await update(balance);
+      expect(inDialog(el, '[data-quiet-pay-way="whole"]')).toHaveProperty("hint", money("40.00"));
       const cashButton = () => inDialog(el, "[data-quiet-pay-cash]");
       expect(cashButton()?.disabled).toBe(false);
       expect(inDialog(el, "[data-quiet-pay-manual]")?.disabled).toBe(false);
@@ -7976,11 +7977,36 @@ describe("till-app: a bill payment on the card reader", () => {
         await expect.poll(() => sent().length).toBe(2);
         return;
       }
+      if (decision === "count-paid") {
+        const paid = paidScreen(el);
+        expect(paid?.heading).toBe(t("paid.title"));
+        expect(paid!.querySelector('[slot="result"] [data-check-pending]')).not.toBeNull();
+        expect(
+          paid!.shadowRoot!.querySelector(".large-success-mark")!.getClientRects(),
+        ).toHaveLength(0);
+      }
       if (method === "manual") await type(el, "externalRef", "op-7");
       else expect(!!inDialog(el, "[data-cash-pay]")).toBe(decision === "replace");
       expect(sent()).toHaveLength(1);
     },
   );
+
+  it("offers a reader choice when time passes without a live payment event", async () => {
+    vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
+    onTestFinished(() => void vi.useRealTimers());
+    const { el, held, getBillBalance, update } = await lateContribution();
+    const covered = { ...held.balance, revision: 2, received: "80.00", outstanding: "0.00" };
+    await update(covered);
+    expect(inDialog(el, "[data-count-paid]")).toBeNull();
+    getBillBalance.mockResolvedValue({
+      ...covered,
+      payments: [{ ...held.payment, canChoose: true }],
+    });
+    await vi.advanceTimersByTimeAsync(60_000);
+    await flush(el);
+    expect(inDialog(el, "[data-count-paid]")).not.toBeNull();
+    expect(sent()).toHaveLength(1);
+  });
 
   it("counts the original pending card only when offered and keeps Check again", async () => {
     const { el, held } = await lateContribution();

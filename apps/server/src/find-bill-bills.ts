@@ -312,12 +312,24 @@ export async function readFindBill(
   inZones?: OrderZoneCondition,
   now: Date = new Date(),
 ): Promise<
-  BillRow & { partyClosed?: true; latestCustomer?: string; latestCustomerTaxId?: string }
+  BillRow & {
+    pendingReader?: true;
+    partyClosed?: true;
+    latestCustomer?: string;
+    latestCustomerTaxId?: string;
+  }
 > {
   const { rows } = await tx.execute<
-    RawBill & { latest_customer: string | null; latest_customer_tax_id: string | null }
+    RawBill & {
+      pending_reader: number;
+      latest_customer: string | null;
+      latest_customer_tax_id: string | null;
+    }
   >(
     sql`${findBillsRelation(await readPendingOff(tx, { bills: [workingOrderId] }), inZones, workingOrderId)} select ${selection}, r.party_state,
+      exists(select 1 from bill_payments bp where bp.working_order_id = r.id
+        and bp.state = 'pending' and bp.method = 'card'
+        and (bp.reader_choice is not null or bp.applied >= r.owing_cents)) as pending_reader,
       newest_customer.counterparty_legal_name as latest_customer,
       newest_customer.counterparty_tax_id as latest_customer_tax_id
     from bills r left join sales own on own.id = r.sale_id ${newestCustomerJoin(sql`own`)} limit 1`,
@@ -329,6 +341,7 @@ export async function readFindBill(
     latestCustomer === null || latestCustomerTaxId === null
       ? projected
       : { ...projected, latestCustomer, latestCustomerTaxId };
+  if (rows[0]!.pending_reader) return { ...bill, pendingReader: true };
   const partyState = rows[0]!.party_state;
   return bill.collectionStatus === "left_without_paying" &&
     partyState != null &&

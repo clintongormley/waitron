@@ -524,8 +524,9 @@ _Formerly the kitchen entries in the opening part of the old Track A (before A1)
   queue the receipt before it saves the choice. Table Pay and Counter show **Count as paid**
   beside **Check again** when the box offers the choice. When the card holds the whole
   balance, you can choose a replacement on table Pay or Counter. The box checks the
-  device’s zones before reporting a late decline or overpayment. Find a bill and
-  the pending result screen still need the new choices and wording.
+  device’s zones before reporting a late decline or overpayment. When a counted card covers the balance,
+  Pay shows **Paid** without a tick and keeps **Check again**. Open a fully held bill in
+  **Find a bill** for the same choices. Selected dishes and guest shares remain in slice 4.
   Wide Counter weighing stays inline until there is a drawing for the
   [weighing sheet](superpowers/specs/2026-12-09-counter-on-the-new-order-column-design.md#45-other-pieces-on-the-order-screen).
   Bring the venue's Other card machines picker to ordinary Counter payments.

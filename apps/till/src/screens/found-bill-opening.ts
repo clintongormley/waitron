@@ -573,7 +573,11 @@ export class FoundBillOpening {
       const pending = h.unansweredWholePayments.get(row.workingOrderId);
       const presentedWithoutCounter =
         !this.#canLoadFoundCounterBill() && row.orderStatus === "placed" && row.partyId === null;
-      if (row.collectionStatus !== null || pending !== undefined || presentedWithoutCounter) {
+      if (
+        row.collectionStatus !== null ||
+        pending !== undefined ||
+        (presentedWithoutCounter && !row.pendingReader)
+      ) {
         if (pending === undefined && h.paymentsPaused()) return;
         this.#collectionObservation = {
           billId: row.workingOrderId,
@@ -593,19 +597,26 @@ export class FoundBillOpening {
         h.setFindingBill(true);
         return h.navigation().openPay(row.workingOrderId, "counter");
       }
-      if (partPaidTableBill(row)) {
-        await h.paymentChecks().openBillPaying("contribution", [], row.stillOwed, {
-          surface: "counter",
-          billId: row.workingOrderId,
-          visit: session,
-          printed: true,
-          startAtAmount: true,
-          found: {
-            expectedEdit: foundBillEdit(row),
-            label: row.label ?? String(row.invoiceNumber ?? row.orderNumber),
-            invoice: row,
-          },
-        });
+      if (row.pendingReader || partPaidTableBill(row)) {
+        await h
+          .paymentChecks()
+          .openBillPaying(
+            row.pendingReader ? "whole" : "contribution",
+            [],
+            row.pendingReader ? undefined : row.stillOwed,
+            {
+              surface: "counter",
+              billId: row.workingOrderId,
+              visit: session,
+              printed: row.invoiceNumber !== null,
+              ...(row.pendingReader ? { counterPayPanel: true } : { startAtAmount: true }),
+              found: {
+                expectedEdit: foundBillEdit(row),
+                label: row.label ?? String(row.invoiceNumber ?? row.orderNumber),
+                invoice: row,
+              },
+            },
+          );
         return;
       }
       if (row.partyId !== null) {

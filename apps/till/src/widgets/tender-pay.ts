@@ -1,3 +1,4 @@
+import { watchReaderChoice } from "../state/pending-card-watch.js";
 import { TenderPayPending } from "./tender-pay-pending.js";
 import { paymentTakenStyles } from "./payment-taken.js";
 import type { AllergyPatch } from "@waitron/module";
@@ -202,7 +203,7 @@ export class TillTenderPay extends LitElement {
     "checkBillReaderPayment" | "dropWholeBill" | "getFiledTicket"
   >;
   @property({ attribute: false }) directBalance?: BillBalance;
-  @property({ attribute: false }) onBalance?: (balance: BillBalance) => void;
+  @property({ attribute: false }) onBalance?: (balance: BillBalance, refresh?: boolean) => void;
   @property({ attribute: false }) directPayment?: {
     slip: (
       bill: string,
@@ -407,6 +408,11 @@ export class TillTenderPay extends LitElement {
 
   constructor() {
     super();
+    watchReaderChoice(
+      this,
+      () => this.readOwed && this.directBalance,
+      (id) => (this.pending.checking ? undefined : this.readOwed?.(id)),
+    );
     this.#weighing = {
       feedback: new AmountFeedback(this),
       host: this,

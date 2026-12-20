@@ -138,3 +138,41 @@ files:
 - packages/payments-sumup/src/provider*.ts
 - docs/backlog.md
 - docs/superpowers/plans/2026-12-16-a2092-card-no-answer.md
+
+### 3b · Till choices and notices · 21 December
+
+The watcher cleared receipt delivery refusal on 20 December at 19:50 and both
+choices on reopening through Find a bill on 21 December at 00:39, with about
+600 lines each of product code and tests. The owner lands this payment change.
+
+Land-check:
+product: 450-600
+tests: 350-600
+files:
+- apps/server/src/bill-payments*.ts
+- apps/server/src/boot.ts
+- apps/server/src/box-staff-notices.ts
+- apps/server/src/find-bill-bills.ts
+- apps/server/src/guide/*/table-service.md
+- apps/server/src/meal-end.ts
+- apps/server/src/party-close.ts
+- apps/server/src/testing/bill-venue.ts
+- apps/till/src/api/*client*.ts
+- apps/till/src/api/*-api.ts
+- apps/till/src/i18n/**
+- apps/till/src/screens/found-bill-opening.ts
+- apps/till/src/state/bill-payment-results.ts
+- apps/till/src/state/counter-owed.ts
+- apps/till/src/state/pending-card-watch.ts
+- apps/till/src/state/presented-reader.ts
+- apps/till/src/till-app-*.test.ts
+- apps/till/src/till-pay-views.ts
+- apps/till/src/widgets/*pay*.ts
+- apps/till/src/widgets/part-paid.ts
+- docs/backlog.md
+- docs/backlog/payments.md
+- docs/developers/shared-pieces.md
+- docs/developers/design-system.md
+- docs/operations/payments.md
+- docs/superpowers/plans/2026-12-16-a2092-card-no-answer.md
+- scripts/staff-notice-codes.test.ts
