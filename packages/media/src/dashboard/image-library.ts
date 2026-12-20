@@ -16,12 +16,7 @@ export { IMAGE_VIEW_QUERY } from "./image-address.js";
 import { FirstListRead } from "@waitron/ui/src/first-list-read.js";
 import { emptyReadMessage } from "@waitron/ui/src/empty-read-message.js";
 import { watchFirstRead, type FirstReadView } from "@waitron/ui/src/first-read.js";
-import {
-  imageReadFeedback,
-  imageReadFailure,
-  imageReadFeedbackStyles,
-  type ImageShow,
-} from "./image-read-feedback.js";
+import { imageReadFeedback, imageReadFailure, type ImageShow } from "./image-read-feedback.js";
 import { guidePageHref } from "@waitron/ui/src/guide-page-href.js";
 import { installedContentLanguagePresentation } from "@waitron/country-packs";
 import { liveMediaImage } from "@waitron/ui/src/live-media-image.js";
@@ -32,11 +27,8 @@ import {
   DialogEntryHistory,
   itemEditLink,
   rowActionTail,
-  baseStyles,
-  fieldFeedbackStyles,
   ListRefusalActions,
   ChangeObserver,
-  pageTitleStyles,
   bottomMessage,
   ContentLanguageController,
   currentContentLanguages,
@@ -118,14 +110,7 @@ interface ImageDraft {
 const PHOTO_TYPES = "image/jpeg,image/png,image/webp";
 @customElement("dashboard-image-library")
 export class ImageLibrary extends LitElement {
-  static override styles = [
-    baseStyles,
-    fieldFeedbackStyles,
-    ListRefusalActions.styles,
-    pageTitleStyles,
-    imageLibraryStyles,
-    imageReadFeedbackStyles,
-  ];
+  static override styles = imageLibraryStyles;
   @property({ attribute: false }) api!: ImageApi;
   @property({ type: Boolean, reflect: true }) picker = false;
   @property({ attribute: false }) draftParent?: object;
