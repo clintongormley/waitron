@@ -2,7 +2,7 @@ import { pastEarlyPress, usePressClock } from "./widgets/early-press.test-helper
 import type { PartyAllergyRead } from "@waitron/module";
 import { navigationGuardFor } from "@waitron/ui";
 import type { WtFormActions } from "@waitron/ui";
-import { formMessageOf } from "@waitron/ui/src/test-helpers.js";
+import { formMessageOf, slidIn } from "@waitron/ui/src/test-helpers.js";
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import {
@@ -80,6 +80,8 @@ afterEach(() => {
 });
 
 async function tapDish(el: TillApp, name: string): Promise<void> {
+  const sheet = browser(el)!.closest("[data-menu-sheet]");
+  if (sheet) await slidIn(sheet);
   const tile = [...browser(el)!.shadowRoot!.querySelectorAll<HTMLElement>("wt-button")].find(
     (button) => button.querySelector(".name")?.textContent === name,
   )!;
