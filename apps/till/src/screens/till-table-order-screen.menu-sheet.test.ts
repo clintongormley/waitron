@@ -244,7 +244,7 @@ describe("till-table-order-screen: the menu rises as a sheet over a narrow order
   });
 
   it("reaches the screen's edges over the veiled order, with the frame's picker, search, Last added and foot", async () => {
-    const { el, drill, host } = await inShell();
+    const { el, drill, host, shell } = await inShell();
     // The page's padding, which index.html gives the till, and tokens to tell apart.
     for (const [name, value] of [
       ["--wt-page-padding", "8px"],
@@ -268,7 +268,11 @@ describe("till-table-order-screen: the menu rises as a sheet over a narrow order
       token("--wt-field-line-width") + token("--wt-menu-sheet-handle-gap"),
       1,
     );
-    expect([box.left, box.right, box.bottom]).toEqual([page.left, page.right, page.bottom]);
+    expect([box.left, box.right, box.bottom]).toEqual([
+      page.left,
+      page.right,
+      shell.shadowRoot!.querySelector("[data-floor-bar]")!.getBoundingClientRect().top,
+    ]);
     const edge = getComputedStyle(panel);
     expect([edge.borderTopWidth, edge.borderLeftWidth, edge.borderRightWidth]).toEqual([
       "1px",
@@ -583,9 +587,22 @@ describe("till-table-order-screen: the menu rises as a sheet over a narrow order
       await risen(el);
 
       resize(544);
-      await expect.poll(() => sheet(el)!.getBoundingClientRect().bottom).toBeCloseTo(544, 0);
+      const bar = shell.shadowRoot!.querySelector("[data-floor-bar]")!;
+      await expect
+        .poll(
+          () =>
+            bar.getBoundingClientRect().bottom +
+            parseFloat(getComputedStyle(bar, "::after").height),
+        )
+        .toBeCloseTo(544, 0);
+      expect(sheet(el)!.getBoundingClientRect().bottom).toBeCloseTo(
+        bar.getBoundingClientRect().top,
+        0,
+      );
       const foot = el.shadowRoot!.querySelector("[data-menu-foot]")!;
-      expect(foot.getBoundingClientRect().bottom).toBeLessThanOrEqual(544);
+      expect(foot.getBoundingClientRect().bottom).toBeLessThanOrEqual(
+        bar.getBoundingClientRect().top,
+      );
     },
   );
 

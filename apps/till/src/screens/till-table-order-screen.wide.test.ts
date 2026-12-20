@@ -30,7 +30,6 @@ import {
   menuSheetBody,
   openDraftLine,
   openRowControls,
-  PAGE_PADDING,
   products,
   resized,
   showView,
@@ -104,14 +103,6 @@ async function drawn(el: TillTableOrderScreen): Promise<void> {
   for (const basket of root(el).querySelectorAll<TillBasket>("till-basket"))
     await basket.updateComplete;
   await resized(el);
-}
-
-/** Where the order column must end: the window's edges for a till's drill box; for a handheld,
- * the shell's region reached out through the page's padding, as the embedded menu sheet is. */
-function columnEnd(handheld: boolean, region: HTMLElement): { right: number; bottom: number } {
-  if (!handheld) return { right: window.innerWidth, bottom: window.innerHeight };
-  const box = region.getBoundingClientRect();
-  return { right: box.right + PAGE_PADDING, bottom: box.bottom + PAGE_PADDING };
 }
 
 /** What a tap at the middle of `element` would land on, through every shadow root. */
@@ -251,9 +242,9 @@ describe.each(kinds)("the table order side by side on %s", (_, handheld) => {
         draftStore: draftOf([beer]),
       });
       const box = pane(el).getBoundingClientRect();
-      const end = columnEnd(handheld, region);
+      const end = region.getBoundingClientRect();
       expect(box.width).toBeCloseTo(column, 0);
-      expect(box.right).toBeCloseTo(end.right, 0);
+      expect(box.right).toBeCloseTo(width, 0);
       expect(wideMenuBody(el)!.getBoundingClientRect().width).toBeGreaterThanOrEqual(300);
       expect(dock(el).getBoundingClientRect().bottom).toBeCloseTo(end.bottom, 0);
       expect(dock(el).getBoundingClientRect().left).toBeCloseTo(box.left, 0);
@@ -266,11 +257,11 @@ describe.each(kinds)("the table order side by side on %s", (_, handheld) => {
   ])(
     "at %i × %i, while the table is loading, the order column is %i wide with the loaded column's divider and meets the far edge",
     async (width, height, column) => {
-      const { el, region } = await inWideShell(width, height, { handheld, loading: true });
+      const { el } = await inWideShell(width, height, { handheld, loading: true });
       const loading = root(el).querySelector<HTMLElement>(".loading-screen .draft-pane")!;
       const box = loading.getBoundingClientRect();
       expect(box.width).toBeCloseTo(column, 0);
-      expect(box.right).toBeCloseTo(columnEnd(handheld, region).right, 0);
+      expect(box.right).toBeCloseTo(width, 0);
       expect(getComputedStyle(loading).borderInlineStartWidth).toBe("1px");
       el.loading = false;
       await drawn(el);
@@ -1430,7 +1421,7 @@ describe.each(kinds)("the side-by-side order's selection foot and opening on %s"
         row(`l-${n}`, `Sent dish ${n}`, "1.000", { lineNo: n + 1 }),
       );
       // The current-orders heading is folded while a draft is open.
-      const height = source === "the bill's lines" ? 824 : 698;
+      const height = source === "the bill's lines" ? 887 : 761;
       const { el } = await inWideShell(1280, height, {
         ...order(2, 7),
         ...(source === "the bill's lines"
@@ -1488,7 +1479,7 @@ describe.each(kinds)("the side-by-side order's selection foot and opening on %s"
   it.each([
     {
       sent: 9,
-      height: 789,
+      height: 852,
       pane: "fitting when the first is added",
       before: (area: HTMLElement, first: boolean) => {
         // Whether the pane scrolls by the second addition depends on the font's row height.

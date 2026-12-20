@@ -566,9 +566,8 @@ describe("the receipt screen's rows", () => {
   });
 });
 
-/** The height the till app leaves a drill screen on an 844 × 390 phone: the window less its 73 px
- * menu bar below, as measured in the whole app. */
-const SIDEWAYS_ROOM = 390 - 73;
+// Keep the sideways viewport in step with till-app-drill-edge.test.ts.
+const SIDEWAYS_ROOM = 390 - 63;
 
 describe("the receipt screen on a phone held sideways", () => {
   afterEach(resetPage);

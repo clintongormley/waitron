@@ -310,22 +310,19 @@ for (const kind of ["counter", "table"] as const)
             shell.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-row-actions"]>(
               '[data-test="more-menu"]',
             );
-          if (kind === "table") {
-            expect(more).toBeNull();
+          if (kind === "table")
             expect(screen.shadowRoot!.querySelector("[data-order-top-bar]")).not.toBeNull();
-          } else {
-            expect(more).not.toBeNull();
-            await more!.updateComplete;
-            const menuIcon = more!.shadowRoot!.querySelector("wt-icon")!;
-            await menuIcon.updateComplete;
-            expect(
-              menuIcon.shadowRoot!.querySelector("path"),
-              "the actual app's More icon must be painted",
-            ).not.toBeNull();
-            const moreBox = more!.shadowRoot!.querySelector("button")!.getBoundingClientRect();
-            expect(moreBox.left).toBeGreaterThanOrEqual(0);
-            expect(moreBox.right).toBeLessThanOrEqual(width);
-          }
+          expect(more).not.toBeNull();
+          await more!.updateComplete;
+          const menuIcon = more!.shadowRoot!.querySelector("wt-icon")!;
+          await menuIcon.updateComplete;
+          expect(
+            menuIcon.shadowRoot!.querySelector("path"),
+            "the actual app's More icon must be painted",
+          ).not.toBeNull();
+          const moreBox = more!.shadowRoot!.querySelector("button")!.getBoundingClientRect();
+          expect(moreBox.left).toBeGreaterThanOrEqual(0);
+          expect(moreBox.right).toBeLessThanOrEqual(width);
           await page.screenshot({
             path: `__screenshots__/a738-last-added/${kind}-${locale}-${theme}-${width}.png`,
             element: host,

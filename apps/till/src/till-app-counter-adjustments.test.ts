@@ -1747,7 +1747,11 @@ describe("till-app: comping a stored counter order", () => {
         expect(parseFloat(frost.left) + parseFloat(frost.marginLeft)).toBeCloseTo(inside, 0);
         expect(parseFloat(frost.width)).toBeCloseTo(width - inside, 0);
         const foot = pay.getBoundingClientRect().bottom;
-        expect(foot).toBeCloseTo(height, 0);
+        const bar = shell(el)
+          .shadowRoot!.querySelector("[data-floor-bar]")!
+          .getBoundingClientRect();
+        expect(foot).toBeCloseTo(bar.top, 0);
+        expect(bar.bottom).toBeCloseTo(height, 0);
         expect(parseFloat(frost.height)).toBeCloseTo(foot, 0);
       } finally {
         await page.viewport(1280, 900);

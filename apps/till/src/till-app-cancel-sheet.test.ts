@@ -522,7 +522,9 @@ describe("a table's sent dish cancels in a step sheet", () => {
     const column = orderColumn(el).getBoundingClientRect();
     expect(bounds.left).toBeCloseTo(column.left, 0);
     expect(bounds.right).toBeCloseTo(column.right, 0);
-    expect(bounds.bottom).toBeCloseTo(innerHeight, 0);
+    const bar = shell(el).shadowRoot!.querySelector("[data-floor-bar]")!.getBoundingClientRect();
+    expect(bounds.bottom).toBeCloseTo(bar.top, 0);
+    expect(bar.bottom).toBeCloseTo(innerHeight, 0);
   });
 
   it("asks the box to print the receipt when a cancel answered after staff left the table closed the bill", async () => {

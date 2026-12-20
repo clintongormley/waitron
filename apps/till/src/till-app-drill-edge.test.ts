@@ -99,7 +99,7 @@ describe("a drill screen with its own top bar reaches the window's top and sides
       const view = await openFoundReceipt(el);
       await expectAtEdges(topBar(view), "the receipt's bar");
       // The room till-receipt-screen.test.ts gives the receipt held sideways (SIDEWAYS_ROOM).
-      if (height === 390) expect(view.getBoundingClientRect().height).toBe(390 - 73);
+      if (height === 390) expect(view.getBoundingClientRect().height).toBe(390 - 63);
       emit(topBar(view), "wt-back");
       await flush(el);
       await vi.waitFor(() => expect(ticket(el)).toBeNull());

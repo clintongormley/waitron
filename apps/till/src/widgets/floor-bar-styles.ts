@@ -167,7 +167,7 @@ export const floorBarStyles = css`
     pointer-events: none;
   }
   @media (orientation: portrait) {
-    .shell:has(> .floor-controls:not([data-drill-controls])) > .region,
+    :host(:not([data-order-edge="body"])) .region:has(~ .floor-controls:not([data-drill-controls])),
     .floor-controls {
       margin-inline: calc(-1 * var(--wt-page-padding, 0px));
     }
@@ -240,7 +240,6 @@ export const floorBarStyles = css`
     display: none;
   }
   .floor-controls > .floor-bar.navigation {
-    --floor-control-size: 54px;
     grid-template-columns: repeat(4, minmax(0, 1fr));
     gap: 0;
     padding-block: 0 env(safe-area-inset-bottom);
@@ -252,7 +251,7 @@ export const floorBarStyles = css`
     align-items: center;
     justify-content: center;
     gap: 3px;
-    block-size: var(--floor-control-size);
+    block-size: 54px;
     border: 0;
     padding: 0;
     background: transparent;
