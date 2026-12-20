@@ -285,6 +285,7 @@ export class TableDraftSend {
     const marked = {
       answer: lateSend,
       remove: undefined as readonly OrderLine[] | undefined,
+      changed: (): boolean => false,
       prompt: undefined as LateSendPrompt | undefined,
       collect: () => {
         marked.prompt = undefined;
@@ -348,6 +349,15 @@ export class TableDraftSend {
     } finally {
       unsent();
       store.sending = false;
+      if (marked.remove && live() && this.host.draftSync === sync) {
+        if (
+          store.editsLocked ||
+          marked.changed() ||
+          marked.remove.some((line) => !store.lines.includes(line))
+        )
+          this.host.errorKey = "table.draft_recount";
+        else this.host.removeDraftLines(store, marked.remove);
+      }
     }
     if (followUp === undefined) return;
     if (typeof followUp === "object" && "closedZone" in followUp) {
@@ -521,7 +531,7 @@ export class TableDraftSend {
     retried: boolean,
     marked: {
       answer: LateSend | undefined;
-      remove: readonly OrderLine[] | undefined;
+      changed: () => boolean;
       prompt: LateSendPrompt | undefined;
       collect: () => void;
     },
@@ -563,7 +573,10 @@ export class TableDraftSend {
       saving.done();
       let allergy;
       while (true) {
-        const marks = sent.map((line) => line.endedPeriod);
+        if (prompt) {
+          const marks = sent.map((line) => line.endedPeriod);
+          marked.changed = () => sent.some((line, index) => line.endedPeriod !== marks[index]);
+        }
         allergy = await this.host.tableAllergy.prepare(
           party.id,
           { kind: "draft", draftId: sync.draftId, lineIds: ids },
@@ -572,30 +585,22 @@ export class TableDraftSend {
           prompt && { prompt, count: newOrderItems(sent) },
         );
         if (!prompt) break;
-        const { remove } = marked;
-        if (!live() || this.host.draftSync !== sync || (!remove && !allergy)) return;
-        const changed = sent.some((line, index) => line.endedPeriod !== marks[index]);
-        if (
-          store.editsLocked ||
-          sent.some((line) => !store.lines.includes(line)) ||
-          (remove && changed)
-        ) {
-          this.host.tableAllergy.close(allergy?.key);
+        if (!live() || this.host.draftSync !== sync || !allergy) return;
+        if (store.editsLocked || sent.some((line) => !store.lines.includes(line))) {
+          this.host.tableAllergy.close(allergy.key);
           this.host.errorKey = "table.draft_recount";
           return;
         }
-        if (remove) {
-          store.sending = false;
-          this.host.removeDraftLines(store, remove);
-          return;
-        }
-        if (!changed) {
+        if (!marked.changed()) {
           await prompt.agree();
           lateSend = marked.answer;
           marked.prompt = undefined;
           break;
         }
-        this.host.tableAllergy.close(allergy!.key);
+        const view = allergy.read();
+        if (allergy.patch && view)
+          answered = { patch: allergy.patch, revision: allergy.revision, dishes: dishesKey(view) };
+        this.host.tableAllergy.close(allergy.key);
         marked.collect();
         prompt = marked.prompt;
       }

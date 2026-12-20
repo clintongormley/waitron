@@ -476,6 +476,9 @@ describe("a table's send from the marks", () => {
 
     expect(windowOf(el)).toBeNull();
     expect(submissions()).toHaveLength(1);
+    await vi.waitFor(() =>
+      expect(el.shadowRoot!.querySelector("till-floor-screen")).not.toBeNull(),
+    );
     expect(submissions()[0]!.lateSend).toEqual({ menuIds: [BREAKFAST_MENU.id] });
     expect(
       drafts

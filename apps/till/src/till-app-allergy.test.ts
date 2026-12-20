@@ -2141,30 +2141,71 @@ it("returns a refused guest to the editor with the marked dish and name intact",
   });
 });
 
-it("asks again on the combined sheet when the box refuses stale allergies", async () => {
-  const submitDraft = vi
-    .fn()
-    .mockRejectedValueOnce({ code: "allergy.out_of_date" })
-    .mockImplementation(server.submitDraft);
+it("removes the marked dish after a refused send without submitting again", async () => {
+  const submitDraft = vi.fn().mockRejectedValue({ code: "allergy.out_of_date" });
   const { el } = await mountApp({ submitDraft });
   const sheet = await markedSheet(el);
-  const answer = () => userEvent.click(sheet.querySelector<HTMLElement>("[data-allergy-none]")!);
-  const send = () => userEvent.click(sheet.querySelector<HTMLElement>("[data-confirm]")!);
-  await answer();
-  await send();
+  await userEvent.click(sheet.querySelector<HTMLElement>("[data-allergy-none]")!);
+  await userEvent.click(sheet.querySelector<HTMLElement>("[data-confirm]")!);
   await vi.waitFor(() =>
     expect(sheet.querySelector("wt-form-actions")?.error).toBe(t("allergy.stale")),
   );
+  await userEvent.click(sheet.querySelector<HTMLElement>("[data-late-remove]")!);
+  await vi.waitFor(() => expect(draft(el).sending).toBe(false));
+  expect(draft(el).lines).toHaveLength(0);
   expect(submitDraft).toHaveBeenCalledOnce();
-  expect(sheet.querySelector("wt-button[data-confirm]")!.hasAttribute("disabled")).toBe(true);
-  await answer();
-  await send();
-  await vi.waitFor(() => expect(submitDraft).toHaveBeenCalledTimes(2));
-  expect(submitDraft.mock.calls[1]![2].lateSend).toEqual({
-    menuIds: ["lunch"],
-    stationIds: ["st-kitchen"],
+});
+
+it("keeps the answer for the same party and dish when another station closes", async () => {
+  const submitDraft = vi.fn(server.submitDraft);
+  const { el } = await mountApp({ submitDraft });
+  const sheet = await markedSheet(el);
+  await userEvent.click(sheet.querySelector<HTMLElement>("[data-allergy-none]")!);
+  draft(el).setEndedPeriods(
+    [{ menuId: "lunch", periodName: "Lunch", stationId: "bar", station: "Bar" }],
+    false,
+  );
+  await userEvent.click(sheet.querySelector<HTMLElement>("[data-confirm]")!);
+  await flush(el, 6);
+  expect(submitDraft).not.toHaveBeenCalled();
+  const next = el.shadowRoot!.querySelector("till-late-send-dialog")!.shadowRoot!;
+  await userEvent.click(next.querySelector<HTMLElement>("[data-late-agreed]")!);
+  expect(next.querySelector("wt-button[data-confirm]")!.hasAttribute("disabled")).toBe(false);
+  await userEvent.click(next.querySelector<HTMLElement>("[data-confirm]")!);
+  await vi.waitFor(() => expect(submitDraft).toHaveBeenCalledOnce());
+  expect(submitDraft.mock.calls[0]![2]).toMatchObject({
+    allergy: { party: { answer: "none" } },
+    lateSend: { menuIds: ["lunch"], stationIds: ["bar"] },
   });
 });
+
+it.each(["allergy.out_of_date", "party.out_of_date"])(
+  "asks again on the combined sheet after %s",
+  async (code) => {
+    const submitDraft = vi
+      .fn()
+      .mockRejectedValueOnce({ code })
+      .mockImplementation(server.submitDraft);
+    const { el } = await mountApp({ submitDraft });
+    const sheet = await markedSheet(el);
+    const answer = () => userEvent.click(sheet.querySelector<HTMLElement>("[data-allergy-none]")!);
+    const send = () => userEvent.click(sheet.querySelector<HTMLElement>("[data-confirm]")!);
+    await answer();
+    await send();
+    await vi.waitFor(() =>
+      expect(sheet.querySelector("wt-form-actions")?.error).toBe(t("allergy.stale")),
+    );
+    expect(submitDraft).toHaveBeenCalledOnce();
+    expect(sheet.querySelector("wt-button[data-confirm]")!.hasAttribute("disabled")).toBe(true);
+    await answer();
+    await send();
+    await vi.waitFor(() => expect(submitDraft).toHaveBeenCalledTimes(2));
+    expect(submitDraft.mock.calls[1]![2].lateSend).toEqual({
+      menuIds: ["lunch"],
+      stationIds: ["st-kitchen"],
+    });
+  },
+);
 
 it("puts a server's guest field refusal on that guest and permits correction", async () => {
   const submitDraft = vi.fn().mockRejectedValue({ code: "allergy.invalid", field: "guests.0.who" });
