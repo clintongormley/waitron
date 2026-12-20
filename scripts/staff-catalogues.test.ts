@@ -1,3 +1,5 @@
+import { pickStaffText } from "../packages/shared/src/staff-catalogue.js";
+import { custodyStrings } from "../packages/fiscal-verifactu/src/custodian/strings.js";
 import {
   AEAT_CERTIFICATE_STRINGS,
   AEAT_CERTIFICATE_CODE_MESSAGES,
@@ -1067,6 +1069,25 @@ const topics: {
     english: initialOwnerStrings.en,
     base: initialOwnerWords("ca-ES"),
     overrides: initialOwnerValencia,
+  },
+  {
+    name: "Catalan and Valencian fiscal filing and certificates",
+    english: AEAT_CERTIFICATE_STRINGS.en,
+    base: AEAT_CERTIFICATE_STRINGS["ca-ES"],
+    overrides: AEAT_CERTIFICATE_STRINGS["ca-ES-valencia"],
+  },
+  {
+    name: "Catalan and Valencian certificate refusals",
+    english: localizedCodeText(AEAT_CERTIFICATE_CODE_MESSAGES, "en"),
+    base: localizedCodeText(AEAT_CERTIFICATE_CODE_MESSAGES, "ca-ES"),
+    overrides: localizedCodeText(AEAT_CERTIFICATE_CODE_MESSAGES, "ca-ES-valencia"),
+  },
+  {
+    name: "Catalan and Valencian outside custody",
+    english: custodyStrings("en"),
+    base: custodyStrings("ca-ES"),
+    overrides: custodyStrings("ca-ES-valencia"),
+    sameAsEnglish: [],
   },
   {
     name: "Catalan and Valencian fiscal setup prompts",
@@ -3861,3 +3882,16 @@ it.each(["ca-ES", "ca-ES-valencia"] as const)(
     checkWords(source, words);
   },
 );
+
+it("uses the certificate page wording when replacement is refused in Valencian", () => {
+  const page = {
+    ...AEAT_CERTIFICATE_STRINGS["ca-ES"],
+    ...AEAT_CERTIFICATE_STRINGS["ca-ES-valencia"],
+  };
+  expect(
+    pickStaffText(AEAT_CERTIFICATE_CODE_MESSAGES["fiscal.certificate_not_used"], "ca-ES-valencia"),
+  ).toBe(page["aeat_certificate.not_filing"]);
+  expect(
+    pickStaffText(AEAT_CERTIFICATE_CODE_MESSAGES["fiscal.certificate_too_large"], "ca-ES-valencia"),
+  ).toBe(page["aeat_certificate.refused.too_large"]);
+});

@@ -1,6 +1,16 @@
 import type { FileInputCopy } from "@waitron/ui/src/components/wt-file-input.js";
+import type { CustodyLocale } from "./custodian/strings.js";
 
-export const fileInputCopy: Record<"en" | "es", FileInputCopy> = {
+const ca: FileInputCopy = {
+  drop: "Deixa anar aquí un fitxer",
+  choose: "Tria un fitxer",
+  replace: "Tria un altre fitxer",
+  previewAlt: "Previsualització del fitxer triat",
+};
+
+export const fileInputCopy: Record<CustodyLocale, FileInputCopy> = {
+  "ca-ES": ca,
+  "ca-ES-valencia": { ...ca, drop: "Deixa anar ací un fitxer" },
   en: {
     drop: "Drop a file here",
     choose: "Choose file",
