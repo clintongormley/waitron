@@ -426,9 +426,9 @@ export class TableDraftSend {
       return;
     }
     if (this.#placed?.billId === tabId && this.#placed.visit === visit) {
-      if (this.host.orderVisit !== visit || this.host.activeTabId !== tabId) return;
+      if (this.host.orderVisit !== visit) return;
       this.#placed = undefined;
-      if (this.returnAfterPlacement()) return;
+      if (this.host.activeTabId === tabId && this.returnAfterPlacement()) return;
     }
     // Leaving re-read the floor, where the table's still-to-pay figure comes from; staying reads
     // it here.

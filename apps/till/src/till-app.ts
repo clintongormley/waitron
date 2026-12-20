@@ -5137,12 +5137,16 @@ export class TillApp extends LitElement {
   readonly #tableDraftSend = new TableDraftSend(this.#tableOrderActionHost, () => {
     const { start, counter } = this.#deviceSettings.orderStart();
     if (!start || (start === "menu" && !counter)) return false;
+    if (start === "menu") {
+      this.#leaveTable();
+      this.startNewOrder(counter);
+      return true;
+    }
     this.#rememberFloorReturnZone(true);
     const zone = this.#floorReturnZone();
     if (zone) this.floorAllZones = false;
     this.#leaveTable();
-    if (start === "menu") this.startNewOrder(counter);
-    else if (zone) {
+    if (zone) {
       this.#navigation.writeUrl({ "till-zone": zone }, true);
       // A wide till keeps its floor mounted behind the order. Replacing the URL does not notify it.
       const floor = this.renderRoot.querySelector("till-floor-screen");

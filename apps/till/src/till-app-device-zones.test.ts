@@ -2433,6 +2433,7 @@ describe("a handheld's zones", () => {
     ["menu", true, true, "reopen"],
     ["menu", false, true, "reopen"],
     ["menu", false, true, "late"],
+    ["menu", false, false, "other bill"],
   ] as const)(
     "order-first return to %s (phone %s, repriced %s, %s)",
     async (start, phone, repriced, visit) => {
@@ -2468,14 +2469,15 @@ describe("a handheld's zones", () => {
       const edit = { billId: id, editorVersion: 0, draftId: null, draftRevision: null };
       const seated = tableIn("T1", zone);
       seated.party.openingBillId = id;
-      const drafts = draftServer(() => ({ tabId: id, revision: 1, groups: [] }));
+      const submittedBill = visit === "other bill" ? "other" : id;
+      const drafts = draftServer(() => ({ tabId: submittedBill, revision: 1, groups: [] }));
       drafts.personId = "person";
       drafts.bills.add(id);
       const getTabLines = vi.fn().mockResolvedValue({ lines: [], revision: 0 });
       Object.assign(api, {
         getTabLines,
         listGroups: vi.fn().mockResolvedValue({ revision: 1, groups: [], printProblems: [] }),
-        getPartyBills: floorPartyBills(),
+        getPartyBills: floorPartyBills(undefined, () => (visit === "other bill" ? ["other"] : [])),
         readCurrentOrders: vi.fn().mockResolvedValue({
           revision: 1,
           hasGroups: false,
@@ -2566,6 +2568,14 @@ describe("a handheld's zones", () => {
         expect(drafts.submitDraft).toHaveBeenCalledTimes(phone && repriced ? 2 : 1),
       );
       await vi.waitFor(() => expect(drafts.drafts).toHaveLength(0));
+      if (visit === "other bill") {
+        await vi.waitFor(() =>
+          expect(el.shadowRoot!.querySelector("till-table-order-screen")).toBeNull(),
+        );
+        expect(floor(el)?.checkVisibility()).toBe(true);
+        expect(counter(el)).toBeNull();
+        return;
+      }
       if (start === "floor") {
         await vi.waitFor(() => expect(activeTab(el)).resolves.toBe("garden"));
         return;
