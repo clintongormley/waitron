@@ -1030,13 +1030,13 @@ const ca: Record<keyof typeof en, string> = {
   "staffing.role.delete": "Elimina",
   "staffing.role.delete_dialog": "Elimina…",
   "staffing.role.delete_question_one":
-    "1 persona té aquest rol. Si el elimines, es retirarà d’aquesta persona, de tots els dispositius i de la planificació del personal. Els torns que el feien servir en conservaran el nom.",
+    "1 persona té aquest rol. Si l’elimines, es retirarà d’aquesta persona, de tots els dispositius i de la planificació del personal. Els torns que el feien servir en conservaran el nom.",
   "staffing.role.delete_question":
-    "{count} persones tenen aquest rol. Si el elimines, es retirarà d’aquestes persones, de tots els dispositius i de la planificació del personal. Els torns que el feien servir en conservaran el nom.",
+    "{count} persones tenen aquest rol. Si l’elimines, es retirarà d’aquestes persones, de tots els dispositius i de la planificació del personal. Els torns que el feien servir en conservaran el nom.",
   "staffing.role.delete_heading": "Vols eliminar {name}?",
   "staffing.role.delete_irreversible": "Aquesta acció no es pot desfer.",
   "staffing.role.empty_devices":
-    "Si el elimines, ningú no podrà iniciar la sessió amb aquests perfils: {profiles}.",
+    "Si l’elimines, ningú no podrà iniciar la sessió amb aquests perfils: {profiles}.",
   "staffing.role.retry": "Torna-ho a provar",
   "staffing.role.delete_error": "No s’ha pogut eliminar el rol de personal: {reason}",
   "staffing.role.holders_none": "Cap persona",
@@ -1175,12 +1175,12 @@ const valencia: Partial<typeof ca> = {
   "staffing.role.edit_forbidden_named": "No tens permís per a editar {name}.",
   "staffing.role.restricted": "Només en estos llocs",
   "staffing.role.delete_question_one":
-    "1 persona té este rol. Si el elimines, es retirarà d’esta persona, de tots els dispositius i de la planificació del personal. Els torns que el feien servir en conservaran el nom.",
+    "1 persona té este rol. Si l’elimines, es retirarà d’esta persona, de tots els dispositius i de la planificació del personal. Els torns que el feien servir en conservaran el nom.",
   "staffing.role.delete_question":
-    "{count} persones tenen este rol. Si el elimines, es retirarà d’estes persones, de tots els dispositius i de la planificació del personal. Els torns que el feien servir en conservaran el nom.",
+    "{count} persones tenen este rol. Si l’elimines, es retirarà d’estes persones, de tots els dispositius i de la planificació del personal. Els torns que el feien servir en conservaran el nom.",
   "staffing.role.delete_irreversible": "Esta acció no es pot desfer.",
   "staffing.role.empty_devices":
-    "Si el elimines, ningú no podrà iniciar la sessió amb estos perfils: {profiles}.",
+    "Si l’elimines, ningú no podrà iniciar la sessió amb estos perfils: {profiles}.",
   "staffing.role.heading_new": "Afig un rol de personal",
   "staffing.role.name_required": "Introduïx un nom",
   "staffing.role.people_invalid": "Algunes d’estes persones ja no existixen.",
