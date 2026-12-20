@@ -24,12 +24,14 @@ describe("waiter float client", () => {
   it("reads the signed-in waiter's float with its abort signal", async () => {
     const answer = { float: null };
     const { api, fetcher } = apiAnswering(answer);
-    const signal = new AbortController().signal;
+    const stop = new AbortController();
+    const { signal } = stop;
     await expect(api.readWaiterFloat({ signal })).resolves.toEqual(answer);
     expect(fetcher.mock.calls).toEqual([
       ["https://box.test/api/waiter-float", { method: "GET", credentials: "include", signal }],
     ]);
-    expect(fetcher.mock.calls[0]![1]!.signal).toBe(signal);
+    stop.abort();
+    expect(fetcher.mock.calls[0]![1]!.signal?.reason).toBe(signal.reason);
   });
 
   it("sends a withdrawal with its submission id and amount", async () => {

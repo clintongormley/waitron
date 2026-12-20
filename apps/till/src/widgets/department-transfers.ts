@@ -1,3 +1,4 @@
+import { READ_LIMIT_MS } from "../api/till-request.js";
 import type { AllergyPatch } from "@waitron/module";
 import { type AllergyConfirmDetail } from "./party-allergy-dialog.js";
 import "./party-allergy-dialog.js";
@@ -274,7 +275,7 @@ export class TillDepartmentTransfers extends LitElement {
     this.busy = true;
     const read = new AbortController();
     this.#tableRead = read;
-    const limit = limited(25_000, read.signal);
+    const limit = limited(READ_LIMIT_MS, read.signal);
     let cancel = (): void => {};
     const cancelled = new Promise<never>((_, reject) => {
       cancel = () => reject(new DOMException("Transfer choices cancelled", "AbortError"));
@@ -600,7 +601,7 @@ export class TillDepartmentTransfers extends LitElement {
     this.loading = true;
     const read = new AbortController();
     this.#read = read;
-    const limit = limited(25_000, read.signal);
+    const limit = limited(READ_LIMIT_MS, read.signal);
     let cancel = (): void => {};
     const cancelled = new Promise<never>((_, reject) => {
       cancel = () => reject(new DOMException("Transfer read cancelled", "AbortError"));

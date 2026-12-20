@@ -1,3 +1,4 @@
+import { READ_LIMIT_MS } from "../api/till-request.js";
 import { firstReadNoticeStyles } from "../widgets/first-read-notice.js";
 import { localRefusals, localRefusalStyles, refusalBox } from "../widgets/refusal-box.js";
 import { TILL_LIVE_TYPES, type TillLiveConnection } from "../api/live-connection.js";
@@ -91,7 +92,6 @@ function cardLabel(card: PassCard): string {
 }
 
 const REFRESH_MS = 15_000;
-const READ_LIMIT_MS = 25_000;
 
 const MODES: Record<BoardId, PassMode> = { pass: "pass", monitor: "monitor" };
 const SCOPES: Record<BoardId, ColumnScope["screen"]> = {

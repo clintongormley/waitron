@@ -1,3 +1,4 @@
+import { READ_LIMIT_MS } from "../api/till-request.js";
 import { TILL_LIVE_TYPES, type TillLiveConnection } from "../api/live-connection.js";
 import { liveGate } from "./live-gate.js";
 import type { MenuStateAnswer } from "../api/menu-api.js";
@@ -44,12 +45,6 @@ export function menuServiceChanged(
 
 /** How often a signed-in till reads its zones' menu state (plan decision D11). */
 const POLL_MS = 15_000;
-
-/**
- * How long a read may stay out before it is cancelled: longer than {@link POLL_MS}, so a slow
- * server's answer still lands, and due well before the tick after next.
- */
-const READ_LIMIT_MS = 25_000;
 
 export interface MenuStatePollOptions {
   live?(): TillLiveConnection | undefined;

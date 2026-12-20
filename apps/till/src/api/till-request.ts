@@ -1,5 +1,28 @@
-/** A read the caller can cancel: an aborted read rejects with `fetch`'s own abort error, which
- * `isNetworkFailure` counts as no answer. */
+export const READ_LIMIT_MS = 25_000;
+
+// A table read can deliberately wait through a box restart. A cancellation signal alone
+// says nothing about whether the caller has set a deadline.
+const timed = new WeakSet<AbortSignal>();
+
+export function limited(ms: number, also?: AbortSignal): { signal: AbortSignal; done: () => void } {
+  const own = new AbortController();
+  const timer = setTimeout(() => own.abort(), ms);
+  const signal = also === undefined ? own.signal : AbortSignal.any([own.signal, also]);
+  timed.add(signal);
+  return {
+    signal,
+    done() {
+      timed.delete(signal);
+      clearTimeout(timer);
+    },
+  };
+}
+
+export function readLimit(signal?: AbortSignal) {
+  return signal && timed.has(signal) ? undefined : limited(READ_LIMIT_MS, signal);
+}
+
+/** A caller can cancel a read early. The default GET deadline aborts with AbortError. */
 export interface ReadOptions {
   signal?: AbortSignal;
 }

@@ -1,3 +1,4 @@
+import { READ_LIMIT_MS } from "../api/till-request.js";
 import type { HoursSelection, PersonHours } from "@waitron/workforce/attendance-contract";
 import type { MyShift } from "../api/attendance-api.js";
 import type { TillApi } from "../api/client.js";
@@ -79,7 +80,7 @@ export class HoursController {
           this.#snapshot = { ...this.#snapshot, firstRead };
           this.#publish();
         });
-    const timer = setTimeout(() => request.abort(), 25_000);
+    const timer = setTimeout(() => request.abort(), READ_LIMIT_MS);
     try {
       const view = await Promise.race([
         this.api.getHours(selection, { signal: request.signal }),
@@ -115,7 +116,7 @@ export class HoursController {
     if (view && !readError && current()) void this.#readRota(view, request.signal);
   }
   async #readRota(view: PersonHours, hoursSignal: AbortSignal): Promise<void> {
-    const signal = AbortSignal.any([hoursSignal, AbortSignal.timeout(25_000)]);
+    const signal = AbortSignal.any([hoursSignal, AbortSignal.timeout(READ_LIMIT_MS)]);
     try {
       const shifts = await this.api.listMyShifts(view.period.start, view.period.end, { signal });
       if (hoursSignal.aborted) return;

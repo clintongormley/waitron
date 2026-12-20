@@ -7,7 +7,7 @@ import type { Dining } from "@waitron/shared";
 import { readEventStream } from "./transfer-events.js";
 import { NO_BOX_ANSWERING } from "./server-router.js";
 import { PERSON_HEADER, compareDecimal, decimal } from "@waitron/shared";
-import type { TillRequest, ReadOptions } from "./till-request.js";
+import { readLimit, type TillRequest, type ReadOptions } from "./till-request.js";
 import type {
   SaleLine,
   BillEditExpected,
@@ -110,7 +110,7 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 
 /**
  * Whether a rejected request got NO answer: `fetch` rejects with a TypeError when the connection fails
- * and with an AbortError on a timeout. Either way the outcome is UNKNOWN — the server may have received
+ * and with an AbortError at the default read deadline. Either way the outcome is UNKNOWN — the server may have received
  * and processed the request — which is why the caller shows `sale.unconfirmed` (check before retrying)
  * rather than `sale.error` (the server refused; retry freely). A server that DID answer rejects through
  * `#request` as a `{ code }`.
@@ -885,32 +885,38 @@ export class TillApi extends FindBillApi {
     const person = namesPerson ? (this.#personSource?.() ?? null) : null;
     if (headers !== undefined)
       init.headers = { ...(init.headers as Record<string, string> | undefined), ...headers };
-    if (signal !== undefined) init.signal = signal;
     const madeHereSource = this.#madeHereSource?.();
-    const res = await this.#fetchFor(person)(this.#baseUrl + path, init);
-    if (!res.ok) {
-      // The body is untrusted: it may not be JSON, and the literal `null` is valid JSON, so the parsed
-      // value is checked for being an object before `.error` is read off it.
-      const parsed: unknown = await res.json().catch(() => undefined);
-      const envelope = isRecord(parsed) && isRecord(parsed.error) ? parsed.error : undefined;
-      const rawCode = envelope?.code;
-      const code = typeof rawCode === "string" ? rawCode : "server.internal";
-      const rawParams = envelope?.params;
-      const params = isRecord(rawParams) ? rawParams : undefined;
-      this.#noticeRefusal(code, person);
-      // `params` first, so a `code` or `status` key inside it cannot overwrite the validated ones.
-      throw { ...params, code, status: res.status };
+    const limit = method === "GET" ? readLimit(signal) : undefined;
+    if (limit) init.signal = limit.signal;
+    else if (signal !== undefined) init.signal = signal;
+    try {
+      const res = await this.#fetchFor(person)(this.#baseUrl + path, init);
+      if (!res.ok) {
+        // The body is untrusted: it may not be JSON, and the literal `null` is valid JSON, so the parsed
+        // value is checked for being an object before `.error` is read off it.
+        const parsed: unknown = await res.json().catch(() => undefined);
+        const envelope = isRecord(parsed) && isRecord(parsed.error) ? parsed.error : undefined;
+        const rawCode = envelope?.code;
+        const code = typeof rawCode === "string" ? rawCode : "server.internal";
+        const rawParams = envelope?.params;
+        const params = isRecord(rawParams) ? rawParams : undefined;
+        this.#noticeRefusal(code, person);
+        // `params` first, so a `code` or `status` key inside it cannot overwrite the validated ones.
+        throw { ...params, code, status: res.status };
+      }
+      const text = await res.text();
+      const answer: unknown = text === "" ? undefined : JSON.parse(text);
+      if (
+        madeHereSource !== undefined &&
+        isRecord(answer) &&
+        Array.isArray(answer.madeHere) &&
+        answer.madeHere.length > 0
+      )
+        this.#madeHereListener?.(answer.madeHere as MadeHereItem[], madeHereSource);
+      rememberInvoiceEvidence(answer);
+      return answer as T;
+    } finally {
+      limit?.done();
     }
-    const text = await res.text();
-    const answer: unknown = text === "" ? undefined : JSON.parse(text);
-    if (
-      madeHereSource !== undefined &&
-      isRecord(answer) &&
-      Array.isArray(answer.madeHere) &&
-      answer.madeHere.length > 0
-    )
-      this.#madeHereListener?.(answer.madeHere as MadeHereItem[], madeHereSource);
-    rememberInvoiceEvidence(answer);
-    return answer as T;
   }
 }

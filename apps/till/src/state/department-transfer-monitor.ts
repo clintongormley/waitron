@@ -1,3 +1,4 @@
+import { READ_LIMIT_MS } from "../api/till-request.js";
 import { TILL_LIVE_TYPES, type TillLiveConnection } from "../api/live-connection.js";
 import { liveGate } from "./live-gate.js";
 import type { TillApi } from "../api/client.js";
@@ -170,7 +171,7 @@ export class DepartmentTransferMonitor {
     active: AbortController,
     read: (signal: AbortSignal) => Promise<T>,
   ): Promise<T> {
-    const limit = limited(25_000, active.signal);
+    const limit = limited(READ_LIMIT_MS, active.signal);
     let cancel = (): void => {};
     const cancelled = new Promise<never>((_, reject) => {
       cancel = () => reject(new DOMException("Transfer read cancelled", "AbortError"));

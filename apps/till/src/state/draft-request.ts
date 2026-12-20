@@ -1,3 +1,5 @@
+import { limited } from "../api/till-request.js";
+export { limited };
 import { isNetworkFailure } from "../api/client.js";
 
 /**
@@ -15,16 +17,6 @@ export interface DraftReadBounds {
   waitLimitMs?: number;
   /** Ends the waits and the read early. */
   stop?: AbortSignal;
-}
-
-/** A signal that aborts after `ms`, or with `also`; `done` clears the timer. */
-export function limited(ms: number, also?: AbortSignal): { signal: AbortSignal; done: () => void } {
-  const own = new AbortController();
-  const timer = setTimeout(() => own.abort(), ms);
-  return {
-    signal: also === undefined ? own.signal : AbortSignal.any([own.signal, also]),
-    done: () => clearTimeout(timer),
-  };
 }
 
 /** Settles when `signal` aborts, or after `ms` when given. */

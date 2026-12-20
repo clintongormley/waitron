@@ -454,6 +454,7 @@ export class TillTableReads {
     background = false,
     splitRead = false,
     retainOnFailure = background,
+    signal?: AbortSignal,
   ): Promise<ReadBills> {
     const party = this.nav.orderParty();
     const settlement = this.host.settlementDocument();
@@ -473,7 +474,10 @@ export class TillTableReads {
     const refusal = this.host.tableSplit.splitRefusalReading;
     try {
       const bills = await this.host.tableSplit.splitRefusalRead(
-        () => this.nav.api().getPartyBills(party.id),
+        () =>
+          signal
+            ? this.nav.api().getPartyBills(party.id, { signal })
+            : this.nav.api().getPartyBills(party.id),
         undefined,
         splitRead,
       );

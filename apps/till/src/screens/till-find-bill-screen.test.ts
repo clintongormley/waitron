@@ -1,3 +1,4 @@
+import { stalledRead } from "../../test/stalled-read.js";
 import { formatRelativeDay } from "@waitron/shared";
 import { actionSheetPart, slidIn } from "@waitron/ui/src/test-helpers.js";
 import { afterEach, expect, it, vi } from "vitest";
@@ -772,6 +773,22 @@ it.each([
     await resetPage();
   }
 });
+it("retries an unanswered GET for options and shows transactions", async () => {
+  const source = findBillApi();
+  source.fetcher.mockImplementationOnce((_, init) => stalledRead(init?.signal));
+  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+  const { el } = await mount(source);
+  expect(el.shadowRoot!.querySelector('[role="status"]')).not.toBeNull();
+  await vi.advanceTimersByTimeAsync(25_000);
+  vi.useRealTimers();
+  const panel = el.shadowRoot!.querySelector("[data-options-error]");
+  expect(panel?.textContent).toContain("Can't reach the box.");
+  await userEvent.click(panel!.querySelector<HTMLElement>("[data-first-read-retry]")!);
+  await ready(el);
+  expect(row(el)).not.toBeNull();
+  expect(el.shadowRoot!.querySelector("[data-options-error]")).toBeNull();
+});
+
 it("options can be retried without losing the full-page Back action", async () => {
   let calls = 0;
   const source = findBillApi(async (url) =>

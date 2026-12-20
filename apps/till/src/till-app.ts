@@ -1,3 +1,4 @@
+import { READ_LIMIT_MS } from "./api/till-request.js";
 import { TillScreenBodies } from "./till-screen-bodies.js";
 import { TillPayViews } from "./till-pay-views.js";
 import { TillCounterBillPay } from "./screens/till-counter-bill-pay.js";
@@ -387,11 +388,6 @@ import type {
 } from "./state/till-app-types.js";
 export { SUBMIT_RETRY_PAUSE_MS } from "./state/draft-sync.js";
 
-/** How long a floor poll's read may stay out before it is cancelled: longer than the floor screen's
- * 15-second re-read, so a slow server's answer still lands, and due before the tick after next. A
- * bill's refresh waits this long for a save that is out, so one with no answer holds up what follows
- * the refresh, such as the tables after Move guests, by no more than a floor poll's limit. */
-const FLOOR_POLL_LIMIT_MS = 25_000;
 export const OWED_RECEIPT_WAIT_MS = 3_000;
 export const SIGN_OUT_ANSWER_WAIT_MS = 3_000;
 
@@ -1031,7 +1027,7 @@ export class TillApp extends LitElement {
   readonly #tableDraftFlow = this.#createTableDraft(this);
 
   #createTableDraft(app: TillApp): TillTableDraft {
-    return new TillTableDraft(FLOOR_POLL_LIMIT_MS, {
+    return new TillTableDraft(READ_LIMIT_MS, {
       api: () => app.api,
       operatorSession: () => app.#operatorSession,
       sessionPersonId: () => app.#sessionPersonId,
@@ -1274,7 +1270,7 @@ export class TillApp extends LitElement {
   readonly #billNavigation = new TableBillNavigation(this.#openingHost, this.#tableOpener);
 
   // A refusal waits for floor reads, so give them the same deadline as a floor poll.
-  readonly #tableSplit = new TillTableSplit(FLOOR_POLL_LIMIT_MS, {
+  readonly #tableSplit = new TillTableSplit(READ_LIMIT_MS, {
     api: () => this.api,
     isConnected: () => this.isConnected,
     orderParty: () => this.orderParty,
@@ -4194,8 +4190,10 @@ export class TillApp extends LitElement {
 
   async #rereadPartyBills(): Promise<boolean> {
     for (let tries = 0; tries < 2; tries++) {
-      const read = this.#tableReads.loadPartyBills(undefined, true, false, false, true);
-      const answer = await withinLimit(read, TABLE_REQUEST_LIMIT_MS);
+      const answer = await withinLimit(
+        (signal) => this.#tableReads.loadPartyBills(undefined, true, false, false, true, signal),
+        TABLE_REQUEST_LIMIT_MS,
+      );
       if (answer?.bills == null) return false;
       if (answer.read === this.#tableReads.partyBillsRead) return true;
     }
@@ -4363,7 +4361,7 @@ export class TillApp extends LitElement {
     if (zones === true) void this.#floorRead.refreshZones();
   }
 
-  readonly #floorRead = new FloorRead(FLOOR_POLL_LIMIT_MS, {
+  readonly #floorRead = new FloorRead(READ_LIMIT_MS, {
     api: () => this.api,
     operatorSession: () => this.#operatorSession,
     isConnected: () => this.isConnected,

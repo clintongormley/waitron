@@ -1,3 +1,5 @@
+import { stalledRead } from "../../test/stalled-read.js";
+import { limited } from "../state/draft-request.js";
 import { describe, expect, expectTypeOf, it, vi } from "vitest";
 import { PERSON_HEADER, type Dining } from "@waitron/shared";
 import clientSource from "./client.ts?raw";
@@ -260,6 +262,7 @@ describe("TillApi", () => {
     expect(fetchStub).toHaveBeenCalledWith("/api/sales/order-7", {
       method: "GET",
       credentials: "include",
+      signal: expect.any(AbortSignal),
     });
   });
 
@@ -269,6 +272,7 @@ describe("TillApi", () => {
     expect(fetchStub).toHaveBeenCalledWith("/api/sales/order-7?receiptPreview=1", {
       method: "GET",
       credentials: "include",
+      signal: expect.any(AbortSignal),
     });
   });
 
@@ -2670,15 +2674,69 @@ describe("TillApi", () => {
     ]);
   });
 
+  it.each([false, true])(
+    "ends an unanswered GET at 25 seconds (caller signal: %s)",
+    async (withCaller) => {
+      vi.useFakeTimers();
+      try {
+        const caller = new AbortController();
+        const api = new TillApi("", (_, init) => stalledRead(init?.signal));
+        const failed = vi.fn();
+        const read = api
+          .getStationQueue("st-1", withCaller ? { signal: caller.signal } : {})
+          .catch(failed);
+        await vi.advanceTimersByTimeAsync(24_999);
+        expect(failed).not.toHaveBeenCalled();
+        await vi.advanceTimersByTimeAsync(1);
+        expect(failed).toHaveBeenCalledWith(expect.objectContaining({ name: "AbortError" }));
+        expect(caller.signal.aborted).toBe(false);
+        await read;
+      } finally {
+        vi.useRealTimers();
+      }
+    },
+  );
+
+  it("clears the read timer after success or failure", async () => {
+    vi.useFakeTimers();
+    try {
+      const before = vi.getTimerCount();
+      const fetcher = vi
+        .fn<typeof fetch>()
+        .mockResolvedValueOnce(Response.json([]))
+        .mockRejectedValueOnce(new TypeError("offline"));
+      const api = new TillApi("", fetcher);
+      await api.getStationQueue("st-1");
+      expect(vi.getTimerCount()).toBe(before);
+      await expect(api.getStationQueue("st-1")).rejects.toThrow("offline");
+      expect(vi.getTimerCount()).toBe(before);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("keeps an explicit long deadline until it expires", async () => {
+    vi.useFakeTimers();
+    const limit = limited(150_000);
+    try {
+      const api = new TillApi("", (_, init) => stalledRead(init?.signal));
+      const failed = vi.fn();
+      const read = api.getStationQueue("st-1", limit).catch(failed);
+      await vi.advanceTimersByTimeAsync(149_999);
+      expect(failed).not.toHaveBeenCalled();
+      await vi.advanceTimersByTimeAsync(1);
+      expect(failed).toHaveBeenCalledWith(limit.signal.reason);
+      await read;
+    } finally {
+      limit.done();
+      vi.useRealTimers();
+    }
+  });
+
   it("an aborted read rejects with fetch's own abort error, which reads as no answer", async () => {
-    const fetchStub = vi.fn(
-      (_path: string, init?: RequestInit) =>
-        new Promise<Response>((_resolve, reject) =>
-          init!.signal!.addEventListener("abort", () => reject(init!.signal!.reason)),
-        ),
-    );
+    const fetchStub: typeof fetch = (_, init) => stalledRead(init?.signal);
     const controller = new AbortController();
-    const read = new TillApi("", fetchStub as unknown as typeof fetch).getStationQueue("st-1", {
+    const read = new TillApi("", fetchStub).getStationQueue("st-1", {
       signal: controller.signal,
     });
     controller.abort();
@@ -2738,6 +2796,7 @@ describe("TillApi", () => {
     const fetchStub = vi.fn().mockResolvedValue(new Response(null, { status: 200 }));
 
     await expect(new TillApi("", fetchStub).markCollected("wo1")).resolves.toBeUndefined();
+    expect(fetchStub.mock.calls[0]![1].signal).toBeUndefined();
 
     expect(fetchStub).toHaveBeenCalledWith(
       "/api/orders/wo1/collect",
@@ -2755,6 +2814,7 @@ describe("TillApi", () => {
     const signal = new AbortController().signal;
 
     await new TillApi("", fetchStub).markCollected("wo1", "sub-1", { signal });
+    expect(fetchStub.mock.calls[0]![1].signal).toBe(signal);
 
     expect(fetchStub).toHaveBeenCalledWith(
       "/api/orders/wo1/collect",
@@ -2869,6 +2929,7 @@ describe("TillApi", () => {
     expect(fetchStub).toHaveBeenCalledWith("/api/sales/wo1/receipt", {
       method: "GET",
       credentials: "include",
+      signal: expect.any(AbortSignal),
     });
   });
 
@@ -2912,6 +2973,7 @@ describe("TillApi", () => {
     expect(fetchStub).toHaveBeenCalledExactlyOnceWith("/api/sales/wo1/deliveries", {
       method: "GET",
       credentials: "include",
+      signal: expect.any(AbortSignal),
     });
   });
 
@@ -2921,6 +2983,7 @@ describe("TillApi", () => {
     expect(fetchStub).toHaveBeenCalledExactlyOnceWith("/api/sales/wo1/deliveries?medium=email", {
       method: "GET",
       credentials: "include",
+      signal: expect.any(AbortSignal),
     });
   });
 
