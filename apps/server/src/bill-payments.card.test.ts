@@ -1,3 +1,4 @@
+import { getBillBalance } from "./bill-balance.js";
 import { cancelItemHttp } from "./testing/cancel-line.js";
 import { addTabRound } from "./testing/order-writer-fixture.js";
 import { placeGroups } from "./testing/group-submit-fixture.js";
@@ -12,12 +13,13 @@ import { eq, sql } from "drizzle-orm";
 import { describe, expect, it, vi } from "vitest";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
-import { SimulatorPaymentProvider, payments } from "@waitron/payments";
-import { AppError, centsToDecimal } from "@waitron/shared";
+import { SimulatorPaymentProvider, payments, insertAttempting } from "@waitron/payments";
+import { AppError, centsToDecimal, workingOrderId } from "@waitron/shared";
 import {
   inTx,
   paymentRows,
   provisionBillVenue,
+  strandedPending,
   fiscalRecordCount,
   send,
   statusOf,
@@ -245,6 +247,40 @@ describe("a card on a reader: the three phases (design §5.3)", () => {
       balance: { reserved: "20.00", outstanding: "15.00" },
     });
   });
+
+  it.each([
+    ["sumup", 120],
+    ["stripe", 60],
+  ] as const)(
+    "offers a choice only after the %s reader wait without releasing the hold",
+    async (provider, seconds) => {
+      const billId = await tabWithDishes("Seafood rice");
+      const billPaymentId = await strandedPending(venue, billId, 3500);
+      const sent = Date.now() + 30_000;
+      const balance = (elapsed: number) =>
+        getBillBalance(venue, billId, { now: new Date(sent + elapsed * 1000) });
+      await inTx(venue, (tx) =>
+        insertAttempting(tx, {
+          provider,
+          readerDispatchedAt: new Date(sent),
+          billPaymentId,
+          origin: venue.cfg.origin,
+          nodeId: venue.cfg.nodeId,
+          workingOrderId: workingOrderId(billId),
+          amount: centsToDecimal(3500),
+          paymentRef: randomUUID(),
+        }),
+      );
+      const before = await balance(seconds - 1);
+      expect(before.reserved).toBe("35.00");
+      expect(before.payments[0]).not.toHaveProperty("canChoose");
+      expect(await balance(seconds)).toMatchObject({
+        reserved: "35.00",
+        outstanding: "0.00",
+        payments: [{ state: "pending", canChoose: true }],
+      });
+    },
+  );
 
   it("lets a second till take only the remaining €15 while a €20 card waits", async () => {
     const billId = await tabWithDishes("Seafood rice");

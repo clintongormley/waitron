@@ -413,6 +413,7 @@ export async function findCapturedPaymentForWorkingOrderAnyProvider(
 }
 
 const BILL_PAYMENT_COLUMNS = {
+  readerDispatchedAt: payments.readerDispatchedAt,
   ...PAYMENT_WITH_KEY_COLUMNS,
   externalProvider: payments.externalProvider,
   externalMachine: payments.externalMachine,
@@ -423,7 +424,11 @@ type BillPaymentProviderRow = PaymentRow &
   Key &
   Pick<
     typeof payments.$inferSelect,
-    "externalProvider" | "externalMachine" | "resolutionOutcome" | "resolvedBy"
+    | "externalProvider"
+    | "externalMachine"
+    | "resolutionOutcome"
+    | "resolvedBy"
+    | "readerDispatchedAt"
   >;
 
 /** The provider's row for one bill payment, in whatever state it is; at most one exists
