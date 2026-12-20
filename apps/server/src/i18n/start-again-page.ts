@@ -33,10 +33,10 @@ const startCa: StartAgainPageWords = {
   more: (n) => `i ${n} més`,
   password: "Contrasenya de l’administrador",
   choiceLegend: "Què ha de fer el servidor?",
-  keepTitle: "Conserva-ho tot i atura’t.",
+  keepTitle: "Conservar-ho tot i aturar-se.",
   keepDetail:
     "No es mou res. Aquesta pàgina es manté fins que es torni a instal·lar Waitron al servidor.",
-  moveTitle: "Aparta aquests fitxers i acaba «Torna a començar».",
+  moveTitle: "Apartar aquests fitxers i acabar «Torna a començar».",
   moveDetail:
     "Els fitxers es mouen sense canvis a una carpeta nova del servidor i s’elimina la resta de la configuració interrompuda. El servidor inicia una nova configuració inicial, on pots restaurar una còpia de seguretat o tornar a configurar-lo.",
   moveUnsent:
@@ -76,10 +76,10 @@ export const START_AGAIN_PAGE_WORDS: Readonly<Record<WaitingUiLocale, StartAgain
     ...startCa,
     moved: (folder) =>
       `«Torna a començar» ha acabat. Els fitxers són a ${folder}. Waitron es reinicia per a una nova configuració inicial. Torna a carregar la pàgina d’ací a un minut.`,
-    keepTitle: "Conserva-ho tot i para.",
+    keepTitle: "Conservar-ho tot i parar.",
     keepDetail:
       "No es mou res. Esta pàgina es manté fins que es torne a instal·lar Waitron al servidor.",
-    moveTitle: "Aparta estos fitxers i acaba «Torna a començar».",
+    moveTitle: "Apartar estos fitxers i acabar «Torna a començar».",
     forgotten:
       "Si has oblidat la contrasenya, no pots continuar en esta pàgina. Si tornes a instal·lar Waitron, el servidor comença de zero i es perd tot, inclosos estos fitxers, llevat que després es restaure una còpia de seguretat.",
     notOffered: "Esta opció ja no està disponible. No s’ha canviat res.",

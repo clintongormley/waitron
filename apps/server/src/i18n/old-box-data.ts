@@ -10,7 +10,18 @@ type DrawerKind = (typeof drawerEntries.$inferSelect)["kind"];
 type EntryKind = (typeof timeEntries.$inferSelect)["entryKind"];
 type CorrectionStatus = NonNullable<(typeof timeEntries.$inferSelect)["correctionStatus"]>;
 
+function workbookIntros(overlap: string) {
+  return {
+    sinceCopyIntro: `Tot el que ha registrat el servidor des de {time}, 10 minuts abans de l’última venda o comanda de la còpia amb què es va iniciar el nou servidor principal. ${overlap} De les comandes anteriors només es mostren les que s’han liquidat o recollit o de les quals s’ha enviat o servit alguna línia des de llavors. No es mostren altres canvis en files anteriors.`,
+    sinceOwnIntro: `Tot el que ha registrat el servidor des de {time}, 7 dies abans de l’última venda o comanda pròpia. El servidor no ha rebut l’hora de l’última venda o comanda de la còpia amb què es va iniciar el nou servidor principal. No es mostra res anterior. ${overlap} De les comandes anteriors només es mostren les que s’han liquidat o recollit o de les quals s’ha enviat o servit alguna línia des de llavors. No es mostren altres canvis en files anteriors.`,
+    sinceAllIntro: `Tot el que ha registrat el servidor. ${overlap}`,
+    paymentsCopyIntro: `Tots els pagaments i moviments de caixa registrats al servidor des de {time}, 10 minuts abans de l’última venda o comanda de la còpia amb què es va iniciar el nou servidor principal. També s’inclouen els pagaments i les devolucions anteriors que han canviat d’estat des de llavors. ${overlap}`,
+    paymentsOwnIntro: `Tots els pagaments i moviments de caixa registrats al servidor des de {time}, 7 dies abans de l’última venda o comanda pròpia. També s’inclouen els pagaments i les devolucions anteriors que han canviat d’estat des de llavors. El servidor no ha rebut l’hora de l’última venda o comanda de la còpia amb què es va iniciar el nou servidor principal. ${overlap}`,
+  };
+}
+
 const workbookCa = {
+  ...workbookIntros("Pot ser que algunes files ja siguin al nou servidor principal."),
   invoiceSheet: "Factures",
   invoiceIntro:
     "Registres de facturació que el nou servidor principal no tenia en el moment indicat ({time}), l’última vegada que va comunicar al servidor actual què tenia. Pot ser que el servidor actual encara n’hi enviï alguns abans que se n’esborrin les dades.",
@@ -44,16 +55,6 @@ const workbookCa = {
   notFiled: "Sense estat d’enviament",
   yes: "Sí",
   no: "No",
-  sinceCopyIntro:
-    "Tot el que ha registrat el servidor des de {time}, 10 minuts abans de l’última venda o comanda de la còpia amb què es va iniciar el nou servidor principal. El nou servidor principal ja pot tenir algunes files. De les comandes anteriors només es mostren les que s’han liquidat o recollit o de les quals s’ha enviat o servit alguna línia des de llavors. No es mostren altres canvis en files anteriors.",
-  sinceOwnIntro:
-    "Tot el que ha registrat el servidor des de {time}, 7 dies abans de l’última venda o comanda pròpia. El servidor no ha rebut l’hora de l’última venda o comanda de la còpia amb què es va iniciar el nou servidor principal. No es mostra res anterior. El nou servidor principal ja pot tenir algunes files. De les comandes anteriors només es mostren les que s’han liquidat o recollit o de les quals s’ha enviat o servit alguna línia des de llavors. No es mostren altres canvis en files anteriors.",
-  sinceAllIntro:
-    "Tot el que ha registrat el servidor. El nou servidor principal ja pot tenir algunes files.",
-  paymentsCopyIntro:
-    "Tots els pagaments i moviments de caixa registrats al servidor des de {time}, 10 minuts abans de l’última venda o comanda de la còpia amb què es va iniciar el nou servidor principal. També s’inclouen els pagaments i les devolucions anteriors que han canviat d’estat des de llavors. El nou servidor principal ja pot tenir algunes files.",
-  paymentsOwnIntro:
-    "Tots els pagaments i moviments de caixa registrats al servidor des de {time}, 7 dies abans de l’última venda o comanda pròpia. També s’inclouen els pagaments i les devolucions anteriors que han canviat d’estat des de llavors. El servidor no ha rebut l’hora de l’última venda o comanda de la còpia amb què es va iniciar el nou servidor principal. El nou servidor principal ja pot tenir algunes files.",
   ordersSheet: "Comandes",
   orderColumns: [
     "Número de comanda",
@@ -158,6 +159,7 @@ export const OLD_BOX_DATA_WORDS = {
   "ca-ES": workbookCa,
   "ca-ES-valencia": {
     ...workbookCa,
+    ...workbookIntros("Pot ser que algunes files ja siguen al nou servidor principal."),
     invoiceIntro:
       "Registres de facturació que el nou servidor principal no tenia en el moment indicat ({time}), l’última vegada que va comunicar al servidor actual què tenia. Pot ser que el servidor actual encara n’hi envie alguns abans que se n’esborren les dades.",
     uncomparedIntro:

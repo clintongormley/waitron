@@ -2,7 +2,7 @@ import type { WaitingUiLocale } from "./waiting-page.js";
 const environmentCa = {
   move: "Torna a començar",
   stop: "Atura",
-  stopped: "No s’ha canviat res. Pots corregir la configuració de l’amfitrió i tornar-ho a provar.",
+  stopped: "No s’ha canviat res.",
   detail:
     "Aparta els fitxers del local sense modificar-los. El servidor inicia la configuració inicial, on pots començar de zero o triar una altra còpia de seguretat.",
   wrong: "No s’ha pogut verificar la contrasenya de l’administrador. No s’ha mogut res.",
@@ -31,7 +31,7 @@ export const ENVIRONMENT_RECOVERY_WORDS: Readonly<
     unavailable: "These files cannot be moved aside on this box. Nothing was changed.",
     move: "Start again",
     stop: "Stop",
-    stopped: "Nothing was changed. You can correct the host settings and retry.",
+    stopped: "Nothing was changed.",
     detail:
       "Move this venue's files aside, unchanged. The box then starts first setup, where you can start fresh or choose another backup.",
     wrong: "The administrator password could not be verified. Nothing was moved.",
@@ -40,7 +40,7 @@ export const ENVIRONMENT_RECOVERY_WORDS: Readonly<
     unavailable: "Estos archivos no se pueden apartar en este servidor. No se ha cambiado nada.",
     move: "Empezar de nuevo",
     stop: "Parar",
-    stopped: "No se ha cambiado nada. Puedes corregir la configuración del servidor y reintentar.",
+    stopped: "No se ha cambiado nada.",
     detail:
       "Apartar los archivos de este local, sin cambios. El servidor empieza la configuración inicial, donde puedes empezar de cero o elegir otra copia de seguridad.",
     wrong: "No se ha podido verificar la contraseña de administrador. No se ha movido nada.",
@@ -111,7 +111,7 @@ const bookingsCa = {
   wrong: "La contrasenya no correspon a cap administrador actiu.",
   unavailable: "Aquesta acció de recuperació no està disponible. Waitron no s’ha reiniciat.",
   notFinished: "La recuperació de Reserves no ha acabat. Waitron no s’ha reiniciat.",
-  done: "El mòdul de reserves està desactivat. Waitron es reinicia. Torna a carregar la pàgina d’aquí a poc.",
+  done: "Reserves està desactivat. Waitron es reinicia. Torna a carregar la pàgina d’aquí a poc.",
   stopped: "No s’ha canviat res. Reserves continua com abans.",
 };
 export const BOOKINGS_RECOVERY_WORDS = {
@@ -124,7 +124,7 @@ export const BOOKINGS_RECOVERY_WORDS = {
     secureDetail:
       "Cal la contrasenya d’un administrador actiu. Un administrador sense contrasenya no pot fer servir esta acció.",
     unavailable: "Esta acció de recuperació no està disponible. Waitron no s’ha reiniciat.",
-    done: "El mòdul de reserves està desactivat. Waitron es reinicia. Torna a carregar la pàgina d’ací a poc.",
+    done: "Reserves està desactivat. Waitron es reinicia. Torna a carregar la pàgina d’ací a poc.",
   },
   "en-GB": {
     detail:
