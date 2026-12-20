@@ -60,7 +60,11 @@ export function fakeCore(cfg: FakeCoreConfig): FakeCore {
   const creditOf = (saleId: string) => credited.find((req) => req.saleIds.includes(saleId));
   const isCredited = (saleId: string) => creditOf(saleId) !== undefined;
   const kinds = new Map<string, "ticket" | "full">();
-  const describe = async (tx: Transaction, saleIds: readonly string[]) => {
+  const describe = async (
+    tx: Transaction,
+    saleIds: readonly string[],
+    correctiveFor?: ReadonlySet<string>,
+  ) => {
     const rows = await tx
       .select({ id: sales.id, number: sales.invoiceNumber, total: sales.total })
       .from(sales)
@@ -79,7 +83,8 @@ export function fakeCore(cfg: FakeCoreConfig): FakeCore {
         waiting: !isCredited(saleId),
         left: isCredited(saleId) ? null : total,
         outcome: isCredited(saleId) ? { kind: creditOf(saleId)!.outcome, on: "2026-12-07" } : null,
-        correctiveGoes: isCredited(saleId) ? null : ("none" as const),
+        correctiveGoes:
+          isCredited(saleId) || correctiveFor?.has(saleId) === false ? null : ("none" as const),
         usedOn: null,
       };
     });

@@ -19,6 +19,7 @@ import {
   isValidEmail,
   saleId as brandSaleId,
   type DocumentOffers,
+  type SaleId,
 } from "@waitron/shared";
 import type { DeviceBinding } from "./device-session.js";
 import { readDeviceProfileId, readOfferedPrinters } from "./document-printer-offers.js";
@@ -41,7 +42,12 @@ import {
 } from "./receipt-print.js";
 import { receiptPrinterLookup } from "./staged-invoice-printer.js";
 import { readTransactionReceipt } from "./transaction-receipt.js";
-import type { DeviceRequestConfig, OriginConfig, SaleOriginConfig } from "./trading-context.js";
+import {
+  isDeviceConfig,
+  type DeviceRequestConfig,
+  type OriginConfig,
+  type SaleOriginConfig,
+} from "./trading-context.js";
 
 export const correctiveRequestKey = (correctionId: string) => `corrective:${correctionId}`;
 
@@ -217,23 +223,22 @@ async function defaultCorrectiveWay(
     (cfg.origin.deviceId === null || (await emailable()))
   )
     return { medium: "email", recipient: way.recipient };
-  if (cfg.origin.deviceId === null) return null;
-  const device: DeviceRequestConfig = { ...cfg, origin: cfg.origin };
+  if (!isDeviceConfig(cfg)) return null;
   let mayPrint: Promise<boolean> | undefined;
-  const mayPrintNow = () => (mayPrint ??= deviceMayPrintReceipts(tx, device.origin.deviceId));
+  const mayPrintNow = () => (mayPrint ??= deviceMayPrintReceipts(tx, cfg.origin.deviceId));
   if (way?.printerId != null && (await mayPrintNow())) {
-    const offered = await offeredInvoicePrinter(tx, device, way.printerId);
+    const offered = await offeredInvoicePrinter(tx, cfg, way.printerId);
     if (offered?.kind === "a4")
       return { medium: "a4", printerId: offered.id, printerName: offered.name };
     if (offered?.kind === "receipt") return { medium: "receipt", printerId: offered.id };
   }
   if (way?.medium === "a4") {
-    const printer = await resolveInvoicePrinter(tx, device.origin);
+    const printer = await resolveInvoicePrinter(tx, cfg.origin);
     if (printer?.kind === "a4")
       return { medium: "a4", printerId: printer.id, printerName: printer.name };
   }
   if (!(await mayPrintNow())) return null;
-  const receipt = await resolveReceiptPrinter(tx, device.origin);
+  const receipt = await resolveReceiptPrinter(tx, cfg.origin);
   if (receipt === undefined) return null;
   return { medium: "receipt", printerId: receipt.id };
 }
@@ -324,14 +329,18 @@ async function readCorrectiveOffers(
 }
 
 /** The way the corrective full invoice of `originalSaleId` goes by default from `cfg`'s origin, and
- * the customer it names. */
+ * the customer it names. `targetId`, when given, is `originalSaleId`'s `correctionTargetFor`. */
 async function readDefaultWay(
   tx: Transaction,
   cfg: SaleOriginConfig,
   originalSaleId: string,
   emailable: () => Promise<boolean>,
+  targetId?: SaleId,
 ): Promise<{ way: DefaultWay | null; previous: OriginalWay | null; customerName: string | null }> {
-  const target = await readWayOf(tx, await correctionTargetFor(tx, brandSaleId(originalSaleId)));
+  const target = await readWayOf(
+    tx,
+    targetId ?? (await correctionTargetFor(tx, brandSaleId(originalSaleId))),
+  );
   return {
     way: await defaultCorrectiveWay(tx, cfg, target.way, emailable),
     previous: target.way,
@@ -340,18 +349,21 @@ async function readDefaultWay(
 }
 
 /** The default way, marked `byDefault`, for the corrective full invoice of `originalSaleId` from
- * `cfg`'s origin: on a device, the way the give-back form would show now; null when there is none. */
+ * `cfg`'s origin: on a device, the way the give-back form would show now; null when there is none.
+ * `targetId`, when given, is `originalSaleId`'s `correctionTargetFor`. */
 export async function readShownCorrectiveDelivery(
   tx: Transaction,
   deps: Pick<InvoiceCorrectionDeps, "invoiceEmailAvailable">,
   cfg: SaleOriginConfig,
   originalSaleId: string,
+  targetId?: SaleId,
 ): Promise<CorrectiveDelivery | null> {
   const { way } = await readDefaultWay(
     tx,
     cfg,
     originalSaleId,
     async () => (await readEmailNow(tx, deps, originalSaleId)).emailAvailable,
+    targetId,
   );
   if (way === null) return null;
   return way.medium === "email"

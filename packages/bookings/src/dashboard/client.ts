@@ -44,8 +44,8 @@ export interface BookingPayment {
   purpose: "deposit" | "advance";
   /** What a No-show or Cancel recorded for it; `on` is `YYYY-MM-DD`. */
   outcome: { kind: "kept" | "given_back"; on: string } | null;
-  /** While it is waiting, whether a No-show's or Cancel's corrective would be emailed to the
-   * guest; null when it is not waiting. */
+  /** While it is waiting on a booking No-show or Cancel can still close, whether that corrective
+   * would be emailed to the guest; null otherwise. */
   correctiveGoes: "email" | "none" | null;
   /** The bill that took it off, by its table's name (null when it names none). */
   usedOn: { table: string | null } | null;

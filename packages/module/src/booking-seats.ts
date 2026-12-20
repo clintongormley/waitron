@@ -38,7 +38,8 @@ export interface DescribedAdvance {
   /** What a No-show or Cancel recorded for it, on the venue day its corrective was issued. */
   outcome: { kind: "kept" | "given_back"; on: string } | null;
   /** While it is waiting, whether the corrective a No-show or Cancel would file now is emailed to
-   * the guest, decided as that filing decides; null when it is not waiting. */
+   * the guest, decided as that filing decides; null when it is not waiting, or when the caller of
+   * `describeAdvances` left it out of `correctiveFor`. */
   correctiveGoes: "email" | "none" | null;
   /** The bill that took it off, by its table's name as the bill's receipt names it (null when that
    * names none); null when no bill took it. */
@@ -73,8 +74,13 @@ export interface BookingAdvanceServices {
     tx: Transaction,
     req: IssueBookingAdvanceRequest,
   ): Promise<{ saleId: string }>;
-  /** In `saleIds`' order. */
-  describeAdvances(tx: Transaction, saleIds: readonly string[]): Promise<DescribedAdvance[]>;
+  /** In `saleIds`' order. `correctiveGoes` is read only for the payments in `correctiveFor`, when
+   * given. */
+  describeAdvances(
+    tx: Transaction,
+    saleIds: readonly string[],
+    correctiveFor?: ReadonlySet<string>,
+  ): Promise<DescribedAdvance[]>;
   /**
    * Credits whole each of `saleIds` still waiting, recording `outcome`, once those are exactly
    * `payments`; refuses `booking.payments_changed` otherwise.

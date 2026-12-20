@@ -57,7 +57,7 @@ import { bookingsScreenStyles } from "./bookings-screen-styles.js";
 import { today } from "./date-utils.js";
 import "./booking-form.js";
 import "./booking-payment-dialog.js";
-import { paymentLine, paymentState } from "./booking-payment-row.js";
+import { paymentLine, paymentStateLine } from "./booking-payment-row.js";
 import {
   asksBeforeClosing,
   closeBooking,
@@ -702,12 +702,12 @@ export class BookingsScreen extends LitElement {
           b.tableName ?? "",
         ],
         " · ",
-      )}${b.payments.map((payment) => {
-        const state = paymentState(payment);
-        return html`<span part="booking-payment-line"
-            >${paymentLine(payment, this.invoicePreviewHref)}</span
-          >${state === null ? nothing : html`<span part="booking-payment-line">${state}</span>`}`;
-      })}`,
+      )}${b.payments.map(
+        (payment) =>
+          html`<span part="booking-payment-line"
+              >${paymentLine(payment, this.invoicePreviewHref)}</span
+            >${paymentStateLine(payment, "phone")}`,
+      )}`,
     });
     return html`<wt-data-table
       class="phone-row-table"
@@ -812,7 +812,7 @@ export class BookingsScreen extends LitElement {
             <span class="payment-text">
               <span class="payment-line" data-test="payment-line"
                 >${paymentLine(payment, this.invoicePreviewHref)}</span
-              >${this.#paymentState(payment)}
+              >${paymentStateLine(payment, "panel")}
             </span>
             <wt-button
               size="sm"
@@ -824,13 +824,6 @@ export class BookingsScreen extends LitElement {
           </div>`,
       )}
     </div>`;
-  }
-
-  #paymentState(payment: BookingPayment): TemplateResult | typeof nothing {
-    const state = paymentState(payment);
-    return state === null
-      ? nothing
-      : html`<span class="payment-line" data-test="payment-state">${state}</span>`;
   }
 
   #readPanel() {

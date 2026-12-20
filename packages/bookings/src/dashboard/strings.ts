@@ -594,6 +594,11 @@ registerCodeMessages(BOOKINGS_CODE_MESSAGES);
 
 export const t = makeT<keyof typeof en>();
 
+/** `t` with each `{name}` in the text replaced by its value. */
+export function tf(key: keyof typeof en, values: Record<string, string>, locale?: string): string {
+  return t(key, locale).replace(/\{(\w+)\}/g, (whole, name: string) => values[name] ?? whole);
+}
+
 // The Spanish agrees in the feminine, with "reserva".
 const BOOKING_STATUS_NAMES: NameTable = {
   booked: { en: "Booked", es: "Reservada", "ca-ES": "Reservada", "gl-ES": "Reservada" },

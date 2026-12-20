@@ -1218,6 +1218,45 @@ describe("recordBookingAdvance", () => {
       [unpaid]: [],
     });
   });
+
+  it("reads how a corrective would go only for a booking No-show or Cancel can still close", async () => {
+    const { core, createdBy, recordedBy } = await setupPaymentVenue();
+    const byStatus = {} as Record<"booked" | "seated" | "completed" | "no_show", string>;
+    for (const status of ["booked", "seated", "completed", "no_show"] as const) {
+      const id = await acmeBooking(createdBy);
+      await scoped((tx) =>
+        recordBookingAdvance(
+          tx,
+          id,
+          {
+            amount: decimal("40.00"),
+            receivedOn: "2026-12-05",
+            invoice: { kind: "ticket" },
+            recordedBy,
+            purpose: "deposit",
+            submissionId: randomUUID(),
+          },
+          core.bookingAdvances,
+        ),
+      );
+      await scoped((tx) => tx.update(bookings).set({ status }).where(eq(bookings.id, id)));
+      byStatus[status] = id;
+    }
+    const listed = await scoped((tx) =>
+      listBookings(tx, { date: "2026-12-14" }, core.bookingAdvances),
+    );
+    const read = new Map(
+      listed.map((b) => [b.id, b.payments.map((p) => [p.waiting, p.correctiveGoes])]),
+    );
+    expect(
+      Object.fromEntries(Object.entries(byStatus).map(([s, id]) => [s, read.get(id)])),
+    ).toEqual({
+      booked: [[true, "none"]],
+      seated: [[true, "none"]],
+      completed: [[true, null]],
+      no_show: [[true, null]],
+    });
+  });
 });
 
 describe("a table off the layout in force on the booking's day", () => {

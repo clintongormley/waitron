@@ -12,6 +12,7 @@ import {
   invoiceDeliveries,
   invoiceSeries,
   sales,
+  workingOrders,
 } from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { filedInvoiceOf } from "@waitron/fiscal-verifactu/test/invoice-records.js";
@@ -707,6 +708,70 @@ describe("describeAdvances: what became of a payment, and how its corrective wou
     ]);
   });
 
+  describe("a payment taken off a bill that was then issued", () => {
+    async function issuedWithPayment() {
+      const party = await bookedParty(at, "Set dinner");
+      const takenOff = await send(
+        venue().app,
+        venue().cookie,
+        "POST",
+        `/api/working-orders/${party.billId}/booking-payments`,
+        { submissionId: randomUUID(), advanceSaleId: party.advanceSaleId },
+      );
+      expect(takenOff.status, JSON.stringify(takenOff.json)).toBe(200);
+      const paid = await send(
+        venue().app,
+        venue().cookie,
+        "POST",
+        `/api/working-orders/${party.billId}/payments`,
+        {
+          submissionId: randomUUID(),
+          kind: "contribution",
+          amount: "400.00",
+          method: "card",
+          entry: "manual",
+          applied: "400.00",
+          tip: "0.00",
+        },
+      );
+      expect(paid.status, JSON.stringify(paid.json)).toBe(200);
+      expect(await inTx(venue(), (tx) => readOrderInvoice(tx, party.billId))).toBeDefined();
+      const [issued] = await inTx(venue(), (tx) =>
+        tx
+          .select({ label: workingOrders.label })
+          .from(workingOrders)
+          .where(eq(workingOrders.id, party.billId)),
+      );
+      expect(issued!.label).toEqual(expect.any(String));
+      return { party, issuedAs: issued!.label! };
+    }
+
+    it("names the bill as it was issued, after its table is renamed", async () => {
+      const { party, issuedAs } = await issuedWithPayment();
+      await inTx(venue(), (tx) =>
+        tx
+          .update(diningTables)
+          .set({ label: "Renamed after payment" })
+          .where(eq(diningTables.id, party.tableId)),
+      );
+
+      expect((await describeNow([party.advanceSaleId]))[0]!.usedOn).toEqual({ table: issuedAs });
+    });
+
+    it("names the bill as it was issued while its table keeps its name", async () => {
+      const { party, issuedAs } = await issuedWithPayment();
+      const [table] = await inTx(venue(), (tx) =>
+        tx
+          .select({ label: diningTables.label })
+          .from(diningTables)
+          .where(eq(diningTables.id, party.tableId)),
+      );
+
+      expect(issuedAs).toContain(table!.label);
+      expect((await describeNow([party.advanceSaleId]))[0]!.usedOn).toEqual({ table: issuedAs });
+    });
+  });
+
   it("a ticket emailed reads email, and its corrective is then queued by email", async () => {
     const party = await bookedParty(at, "Set dinner", { invoice: "ticket", amount: "40.00" });
     await emailPayment(party.advanceSaleId, "ana@example.com");
@@ -715,6 +780,25 @@ describe("describeAdvances: what became of a payment, and how its corrective wou
     const [credited] = await credit([party.advanceSaleId]);
     expect(await deliveriesOf(credited!.correctiveSaleId)).toEqual([
       { medium: "email", recipient: "ana@example.com", status: "queued" },
+    ]);
+  });
+
+  it("a ticket emailed reads no way for its corrective when the caller does not ask for it", async () => {
+    const asked = await bookedParty(at, "Set dinner", { invoice: "ticket", amount: "40.00" });
+    const notAsked = await bookedParty(at, "Set dinner", { invoice: "ticket", amount: "40.00" });
+    await emailPayment(asked.advanceSaleId, "ana@example.com");
+    await emailPayment(notAsked.advanceSaleId, "ana@example.com");
+
+    const described = await inTx(venue(), (tx) =>
+      services().describeAdvances(
+        tx,
+        [asked.advanceSaleId, notAsked.advanceSaleId],
+        new Set([asked.advanceSaleId]),
+      ),
+    );
+    expect(described.map(({ waiting, correctiveGoes }) => ({ waiting, correctiveGoes }))).toEqual([
+      { waiting: true, correctiveGoes: "email" },
+      { waiting: true, correctiveGoes: null },
     ]);
   });
 

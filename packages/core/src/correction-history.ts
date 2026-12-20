@@ -166,7 +166,8 @@ export async function readCorrectableLines(
   });
 }
 
-async function admissionOf(
+/** {@link readCorrectionAdmission} read from `saleId`, the invoice a correction is filed against. */
+export async function readTargetAdmission(
   tx: Transaction,
   backend: FiscalBackend,
   saleId: SaleId,
@@ -189,7 +190,7 @@ export async function readCorrectionAdmission(
   saleId: SaleId,
   issuingNodeId: NodeId,
 ): Promise<CorrectionAdmission> {
-  return admissionOf(tx, backend, await correctionTargetFor(tx, saleId), issuingNodeId);
+  return readTargetAdmission(tx, backend, await correctionTargetFor(tx, saleId), issuingNodeId);
 }
 
 /** Whether a correction of the invoice `saleId` asked for as `kind` is a full invoice's, as
@@ -215,11 +216,17 @@ export async function correctionTargetNamesACustomer(
   tx: Transaction,
   saleId: SaleId,
 ): Promise<boolean> {
-  const [target] = await tx
+  return targetNamesACustomer(tx, await correctionTargetFor(tx, saleId));
+}
+
+/** {@link correctionTargetNamesACustomer} read from `target`, the invoice a correction is filed
+ * against. */
+export async function targetNamesACustomer(tx: Transaction, target: SaleId): Promise<boolean> {
+  const [row] = await tx
     .select({ taxId: sales.counterpartyTaxId })
     .from(sales)
-    .where(eq(sales.id, await correctionTargetFor(tx, saleId)));
-  return target?.taxId != null;
+    .where(eq(sales.id, target));
+  return row?.taxId != null;
 }
 
 async function admittedHistory(
@@ -232,7 +239,8 @@ async function admittedHistory(
 ) {
   await refuseCreditCorrection(tx, invoiceId);
   const saleId = await correctionTargetFor(tx, invoiceId);
-  const admission = kind.admission ?? (await admissionOf(tx, backend, saleId, issuingNodeId));
+  const admission =
+    kind.admission ?? (await readTargetAdmission(tx, backend, saleId, issuingNodeId));
   const full = isFullInvoiceCorrection(kind, admission);
   kind.kindSeen?.(full);
   if (admission.fullInvoice && !full) {

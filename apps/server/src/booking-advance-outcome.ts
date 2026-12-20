@@ -1,7 +1,6 @@
 import "./errors.js";
-import { inArray } from "drizzle-orm";
 import { correctionTargetFor } from "@waitron/core";
-import { advanceOutcomes, sales, type Transaction } from "@waitron/db";
+import { advanceOutcomes, type Transaction } from "@waitron/db";
 import type { ConfirmedAdvance, CreditBookingAdvancesRequest } from "@waitron/module";
 import {
   AppError,
@@ -16,12 +15,16 @@ import { refuseWhileCorrectionOpen } from "./invoice-correction-legs.js";
 import { requireEconomicWrite, type TradingAdmission } from "./trading-admission.js";
 import type { SaleOriginConfig } from "./trading-context.js";
 
+type Documents = Awaited<ReturnType<typeof currentDocuments>>;
+
+/** Answers the current documents of the payments `left` holds, which it compared. */
 async function refuseUnlessConfirmed(
   tx: Transaction,
   left: ReadonlyMap<string, Decimal>,
   payments: readonly ConfirmedAdvance[],
-): Promise<void> {
-  const documents = left.size === 0 ? new Map() : await currentDocuments(tx, [...left.keys()]);
+): Promise<Documents> {
+  const documents: Documents =
+    left.size === 0 ? new Map() : await currentDocuments(tx, [...left.keys()]);
   const named = new Map(payments.map((payment) => [payment.saleId, payment]));
   const matches =
     named.size === payments.length &&
@@ -35,6 +38,7 @@ async function refuseUnlessConfirmed(
       );
     });
   if (!matches) throw new AppError("booking.payments_changed", {});
+  return documents;
 }
 
 /**
@@ -53,18 +57,10 @@ export async function creditBookingAdvances(
   req: CreditBookingAdvancesRequest,
 ): Promise<{ saleId: string; correctiveSaleId: string }[]> {
   const left = await advancesLeftWaiting(tx, req.saleIds);
-  await refuseUnlessConfirmed(tx, left, req.payments);
+  const documents = await refuseUnlessConfirmed(tx, left, req.payments);
   if (left.size === 0) return [];
   await requireEconomicWrite(tx, cfg, deps.admission);
   await deps.backend.refuseUntilRecordable(tx, deps.clock.now());
-  const totals = new Map(
-    (
-      await tx
-        .select({ id: sales.id, total: sales.total })
-        .from(sales)
-        .where(inArray(sales.id, [...left.keys()]))
-    ).map((sale) => [sale.id, sale.total]),
-  );
   const credited: { saleId: string; correctiveSaleId: string }[] = [];
   for (const saleId of req.saleIds) {
     const amount = left.get(saleId);
@@ -77,7 +73,7 @@ export async function creditBookingAdvances(
       tx,
       deps,
       cfg,
-      { id: advance, total: totals.get(saleId)! },
+      { id: advance, total: documents.get(saleId)!.total },
       req.authz,
       { reason: "article_80", personId: req.personId, askedAt: null },
     );

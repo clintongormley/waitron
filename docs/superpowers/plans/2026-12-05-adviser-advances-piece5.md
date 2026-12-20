@@ -277,7 +277,9 @@ buttons (lane P's A2172; with three buttons both languages fit at 1280, NOTES "F
 Cash refund each an outlined full-width line, and **Back** («Volver») alone in the foot. The watcher
 answered both landing waits: printing a Dashboard filing is its own pull request after this one
 (piece 5a-p, 22:53), and with the answers stacked #6482 no longer waits for A2172 (22:52). Sources:
-`~/waitron-campaign-n/questions.md`.
+`~/waitron-campaign-n/questions.md`. As built, the read gives `correctiveGoes` only for waiting
+payments on Booked or Seated bookings, the ones No-show and Cancel can still close; on others it is
+null.
 
 Land-check:
 product: 1000-1600

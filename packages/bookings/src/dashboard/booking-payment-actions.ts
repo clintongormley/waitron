@@ -4,7 +4,7 @@ import { baseStyles } from "@waitron/ui";
 import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-modal.js";
 import "@waitron/ui/src/components/wt-form-actions.js";
-import { formatMoney } from "@waitron/shared";
+import { decimal, formatMoney, sumDecimals } from "@waitron/shared";
 import {
   codeMessage,
   codeOf,
@@ -13,7 +13,7 @@ import {
   signInInPlace,
   type DashboardPermissionContinuation,
 } from "@waitron/dashboard-kit";
-import { t } from "./strings.js";
+import { t, tf } from "./strings.js";
 import type { Booking, BookingApi, BookingPayment, ConfirmedPayment } from "./client.js";
 
 export type CloseAction = "no_show" | "cancel";
@@ -33,21 +33,29 @@ export function asksBeforeClosing(booking: Booking): boolean {
   return booking.payments.some((payment) => payment.waiting);
 }
 
+/** Keep, or Cash refund: the same answer on No-show and Cancel. */
+type Choice = "keep" | "give_back";
+
+function close(
+  api: BookingApi,
+  action: CloseAction,
+  id: string,
+  req: { payments: ConfirmedPayment[]; deposit?: Choice },
+): Promise<void> {
+  return action === "no_show" ? api.markNoShow(id, req) : api.cancelBooking(id, req);
+}
+
 /** No-show or Cancel when nothing was asked, so no payment is named. */
 export function closeBooking(api: BookingApi, action: CloseAction, id: string): Promise<void> {
-  const req = { payments: [] };
-  return action === "no_show" ? api.markNoShow(id, req) : api.cancelBooking(id, req);
+  return close(api, action, id, { payments: [] });
 }
 
 /** Each waiting payment the confirmation names, as the server checks it. */
 function namedPayments(booking: Booking): ConfirmedPayment[] {
-  return booking.payments.flatMap(({ saleId, left, invoiceNumber }) =>
-    left === null ? [] : [{ saleId, amount: left, invoiceNumber }],
+  return booking.payments.flatMap(({ saleId, waiting, left, invoiceNumber }) =>
+    waiting ? [{ saleId, amount: left!, invoiceNumber }] : [],
   );
 }
-
-/** Keep, or Cash refund: the same answer on No-show and Cancel. */
-type Choice = "keep" | "give_back";
 
 function sendChoice(
   api: BookingApi,
@@ -55,10 +63,7 @@ function sendChoice(
   choice: Choice,
   booking: Booking,
 ): Promise<void> {
-  const req = { payments: namedPayments(booking), deposit: choice };
-  return action === "no_show"
-    ? api.markNoShow(booking.id, req)
-    : api.cancelBooking(booking.id, req);
+  return close(api, action, booking.id, { payments: namedPayments(booking), deposit: choice });
 }
 
 /** A signed-in account change redraws the screen, so the refused choice crosses it as a hand-over. */
@@ -69,14 +74,9 @@ interface CarriedChoice {
   choice: Choice;
 }
 
-function fill(text: string, values: Record<string, string>): string {
-  return text.replace(/\{(\w+)\}/g, (whole, name: string) => values[name] ?? whole);
-}
-
 /** What the waiting payments still hold together, in the venue's money format. */
 function heldMoney(payments: readonly BookingPayment[]): string {
-  const cents = payments.reduce((sum, p) => sum + Math.round(Number(p.left ?? p.total) * 100), 0);
-  return formatMoney((cents / 100).toFixed(2), currentLocale());
+  return formatMoney(sumDecimals(payments.map((p) => decimal(p.left!))), currentLocale());
 }
 
 /** What the guest paid, named once by its kind; both kinds together name none. */
@@ -88,7 +88,7 @@ function paidLine(payments: readonly BookingPayment[], name: string, amount: str
       : kinds.has("advance")
         ? "payment.paid_advance"
         : "payment.paid_deposit";
-  return fill(t(key), { name, amount });
+  return tf(key, { name, amount });
 }
 
 /** How the corrected documents reach the guest: emailed only when every one is. */
@@ -257,9 +257,11 @@ export class BookingPaymentActions extends LitElement {
       size="compact"
       .open=${this.#active !== null}
       .dismissible=${this.sending === null && this.signingIn === null}
-      heading=${fill(
-        t(shown.action === "no_show" ? "payment.no_show_heading" : "payment.cancel_heading"),
-        { name },
+      heading=${tf(
+        shown.action === "no_show" ? "payment.no_show_heading" : "payment.cancel_heading",
+        {
+          name,
+        },
       )}
       @wt-close=${(event: Event) => {
         event.stopPropagation();
@@ -269,8 +271,8 @@ export class BookingPaymentActions extends LitElement {
       <p>${paidLine(waiting, name, amount)}</p>
       <p class="quiet">${quietLine(waiting)}</p>
       <div class="answers">
-        ${this.#choice("keep", fill(t("payment.keep"), { amount }))}
-        ${this.#choice("give_back", fill(t("payment.cash_refund"), { amount }))}
+        ${this.#choice("keep", tf("payment.keep", { amount }))}
+        ${this.#choice("give_back", tf("payment.cash_refund", { amount }))}
       </div>
       <wt-form-actions slot="footer" .error=${this.error}>
         <wt-button

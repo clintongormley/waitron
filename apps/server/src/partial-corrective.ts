@@ -34,7 +34,11 @@ import {
   resolveReceiptPrinter,
 } from "./receipt-print.js";
 import { filedOrCurrentOperationDescription } from "./sale-operation-description.js";
-import type { DeviceRequestConfig, SaleOriginConfig } from "./trading-context.js";
+import {
+  isDeviceConfig,
+  type DeviceRequestConfig,
+  type SaleOriginConfig,
+} from "./trading-context.js";
 import { readTransactionReceipt } from "./transaction-receipt.js";
 
 /**
@@ -125,14 +129,13 @@ export async function deliverPartialCorrective(
       )) === true
     )
       return;
-    if (cfg.origin.deviceId === null) return;
-    const device: DeviceRequestConfig = { ...cfg, origin: cfg.origin };
+    if (!isDeviceConfig(cfg)) return;
     await optionalDocument(tx, "enqueueCorrectiveReceipt", saleId, async () => {
-      if (!(await deviceMayPrintReceipts(tx, device.origin.deviceId))) return;
+      if (!(await deviceMayPrintReceipts(tx, cfg.origin.deviceId))) return;
       await enqueueOriginalReceipt(
         tx,
-        device,
-        await readTransactionReceipt(deps.backend, tx, device, saleId),
+        cfg,
+        await readTransactionReceipt(deps.backend, tx, cfg, saleId),
         saleId,
       );
     });

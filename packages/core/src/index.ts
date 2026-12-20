@@ -51,6 +51,8 @@ export {
   previewCorrectionAmounts,
   readCorrectableLines,
   readCorrectionAdmission,
+  readTargetAdmission,
+  targetNamesACustomer,
 } from "./correction-history.js";
 export { shareByMenuPrice, type CorrectionSelection } from "./correction-allocation.js";
 export type {

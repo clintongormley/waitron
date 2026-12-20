@@ -148,12 +148,17 @@ export async function listBookings(
             ),
           )
           .orderBy(asc(bookingAdvances.createdAt), asc(bookingAdvances.id));
+  // Only No-show and Cancel read how a corrective would go.
+  const closable = new Set(
+    rows.filter((row) => CANCELLABLE.includes(row.status)).map((row) => row.id),
+  );
   const described =
     links.length === 0
       ? []
       : await core.describeAdvances(
           tx,
           links.map((link) => link.saleId),
+          new Set(links.filter((link) => closable.has(link.bookingId)).map((link) => link.saleId)),
         );
   const payments = new Map<string, BookingPayment[]>();
   links.forEach((link, i) => {
@@ -394,9 +399,12 @@ function outcomeOf(by: BookingCloser): "kept" | "given_back" {
   return by.deposit === "give_back" ? "given_back" : "kept";
 }
 
+/** Every status Cancel closes from, which includes No-show's. */
+const CANCELLABLE: readonly (typeof bookings.$inferSelect)["status"][] = ["booked", "seated"];
+
 export async function cancelBooking(tx: Transaction, id: string, by: BookingCloser): Promise<void> {
   const outcome = outcomeOf(by);
-  await advanceStatus(tx, id, ["booked", "seated"], "cancelled");
+  await advanceStatus(tx, id, CANCELLABLE, "cancelled");
   await closeWithPayments(tx, id, by, outcome);
 }
 

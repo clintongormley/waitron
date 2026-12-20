@@ -1,7 +1,7 @@
-import { html, type TemplateResult } from "lit";
+import { html, nothing, type TemplateResult } from "lit";
 import { currentLocale, type DashboardModuleContext } from "@waitron/dashboard-kit";
 import { formatAbsoluteDate, formatMoney } from "@waitron/shared";
-import { t } from "./strings.js";
+import { t, tf } from "./strings.js";
 import type { BookingPayment } from "./client.js";
 
 const kindName = (payment: BookingPayment) =>
@@ -41,11 +41,22 @@ export function paymentState(payment: BookingPayment): string | null {
     const table = payment.usedOn.table;
     return table === null
       ? t("payment.state_on_bill")
-      : t("payment.state_on_table_bill").replace("{table}", () => table);
+      : tf("payment.state_on_table_bill", { table });
   }
   const outcome = payment.outcome;
   if (outcome === null) return null;
   if (outcome.kind === "kept") return t("payment.state_kept");
-  const date = formatAbsoluteDate(outcome.on, currentLocale());
-  return t("payment.state_given_back").replace("{date}", () => date);
+  return tf("payment.state_given_back", { date: formatAbsoluteDate(outcome.on, currentLocale()) });
+}
+
+/** {@link paymentState} as its own line: a part on the phone row, a styled line in the panel. */
+export function paymentStateLine(
+  payment: BookingPayment,
+  where: "phone" | "panel",
+): TemplateResult | typeof nothing {
+  const state = paymentState(payment);
+  if (state === null) return nothing;
+  return where === "phone"
+    ? html`<span part="booking-payment-line">${state}</span>`
+    : html`<span class="payment-line" data-test="payment-state">${state}</span>`;
 }

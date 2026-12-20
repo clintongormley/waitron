@@ -1,7 +1,7 @@
 import { LitElement, css, html, nothing, type PropertyValues } from "lit";
 import { customElement, property } from "lit/decorators.js";
 import { repeat } from "lit/directives/repeat.js";
-import { fieldFeedbackStyles } from "@waitron/ui-core/field-styles";
+import { fieldFeedbackStyles, requiredMarker } from "@waitron/ui-core/field-styles";
 import { baseStyles, disabledStyles } from "../base-styles.js";
 import { delegatesFocusShadowRootOptions, uniqueId } from "../interactive.js";
 import "./wt-icon.js";
@@ -381,13 +381,7 @@ export class WtSegmentedControl extends LitElement {
         this.hideLabel
           ? nothing
           : html`<span class="label" part="label"
-              >${this.label}${
-                this.required
-                  ? html`<span class="required" part="required-marker" data-required aria-hidden="true"
-                      >*</span
-                    >`
-                  : nothing
-              }</span
+              >${this.label}${requiredMarker(this.required)}</span
             >`
       }
       <div
