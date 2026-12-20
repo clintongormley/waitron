@@ -581,49 +581,54 @@ describe("dashboard Orders", () => {
     );
   });
 
-  it("shares the outage in the order window and returns remaining failures on close", async () => {
-    history.replaceState(null, "", "/orders/order/" + ROW.id);
-    const offline = { code: "connection.failed" };
-    let failStaff!: () => void;
-    const staff = vi
-      .fn()
-      .mockRejectedValueOnce(offline)
-      .mockReturnValueOnce(
-        new Promise((_, reject) => {
-          failStaff = () => reject(offline);
-        }),
+  it.each(["connection.failed", "server.internal"])(
+    "shares %s in the order window and returns remaining failures on close",
+    async (code) => {
+      history.replaceState(null, "", "/orders/order/" + ROW.id);
+      const offline = { code };
+      let failStaff!: () => void;
+      const staff = vi
+        .fn()
+        .mockRejectedValueOnce(offline)
+        .mockReturnValueOnce(
+          new Promise((_, reject) => {
+            failStaff = () => reject(offline);
+          }),
+        );
+      const api = stubApi({
+        getOrder: vi.fn().mockRejectedValue(offline),
+        listOrdersPage: vi.fn().mockRejectedValue(offline),
+        listOrderStaff: staff,
+      });
+      const { el } = await mountWidget<OrdersScreen>("dashboard-orders-screen", { api });
+      const root = el.shadowRoot!;
+      const table = root.querySelector("wt-data-table")!;
+      const dialog = root.querySelector("dashboard-order-detail-dialog")!.shadowRoot!;
+      const retry = () => dialog.querySelector<HTMLElement>("[data-first-read-retry]");
+      await expect.poll(retry).toBeTruthy();
+      expect(table.shadowRoot!.textContent).not.toContain(
+        "Nothing matches your search or filters.",
       );
-    const api = stubApi({
-      getOrder: vi.fn().mockRejectedValue(offline),
-      listOrdersPage: vi.fn().mockRejectedValue(offline),
-      listOrderStaff: staff,
-    });
-    const { el } = await mountWidget<OrdersScreen>("dashboard-orders-screen", { api });
-    const root = el.shadowRoot!;
-    const table = root.querySelector("wt-data-table")!;
-    const dialog = root.querySelector("dashboard-order-detail-dialog")!.shadowRoot!;
-    const retry = () => dialog.querySelector<HTMLElement>("[data-first-read-retry]");
-    await expect.poll(retry).toBeTruthy();
-    expect(table.shadowRoot!.textContent).not.toContain("Nothing matches your search or filters.");
-    expect(table.readError).toBeUndefined();
-    expect(root.querySelector("[data-first-read-failed]")).toBeNull();
-    retry()!.focus();
-    await userEvent.keyboard("{Enter}");
-    await expect.poll(() => table.rows).toHaveLength(1);
-    expect(api.background.getOrder).toHaveBeenCalledTimes(1);
-    expect(api.background.listOrdersPage).toHaveBeenCalledTimes(1);
-    expect(staff).toHaveBeenCalledTimes(2);
-    expect(retry()?.hasAttribute("loading")).toBe(true);
-    await userEvent.keyboard("{Escape}");
-    await expect
-      .poll(() => root.querySelector(".staff-failure [data-first-read-retry]"))
-      .toBeTruthy();
-    expect(retry()).toBeNull();
-    const pageRetry = () => root.querySelector(".staff-failure [data-first-read-retry]");
-    expect(pageRetry()?.hasAttribute("loading")).toBe(true);
-    failStaff();
-    await expect.poll(() => pageRetry()?.hasAttribute("loading")).toBe(false);
-  });
+      expect(table.readError).toBeUndefined();
+      expect(root.querySelector("[data-first-read-failed]")).toBeNull();
+      retry()!.focus();
+      await userEvent.keyboard("{Enter}");
+      await expect.poll(() => table.rows).toHaveLength(1);
+      expect(api.background.getOrder).toHaveBeenCalledTimes(1);
+      expect(api.background.listOrdersPage).toHaveBeenCalledTimes(1);
+      expect(staff).toHaveBeenCalledTimes(2);
+      expect(retry()?.hasAttribute("loading")).toBe(true);
+      await userEvent.keyboard("{Escape}");
+      await expect
+        .poll(() => root.querySelector(".staff-failure [data-first-read-retry]"))
+        .toBeTruthy();
+      expect(retry()).toBeNull();
+      const pageRetry = () => root.querySelector(".staff-failure [data-first-read-retry]");
+      expect(pageRetry()?.hasAttribute("loading")).toBe(true);
+      failStaff();
+      await expect.poll(() => pageRetry()?.hasAttribute("loading")).toBe(false);
+    },
+  );
 
   it.each(["connection.failed", "server.internal"])(
     "retries both failed Orders reads together after %s, then only the staff still missing",

@@ -55,6 +55,9 @@ export class BackupAudit extends LitElement {
         margin-block: var(--wt-space-2);
       }
       :is([data-test="audit-loading"], [data-test="audit-read-error"]),
+      [data-page-outage] .read-kept-content {
+        opacity: var(--wt-opacity-disabled);
+      }
       .read-kept > .first-read-notice.inline {
         margin-block-start: var(--wt-space-2);
       }
@@ -292,7 +295,10 @@ export class BackupAudit extends LitElement {
   }
   override render() {
     const audit = this.audit;
-    return html`<section aria-label=${t("payments.backup.title")}>
+    return html`<section
+      ?data-page-outage=${this.onConnectionFailure && isUnreachableReadError(this.readFailure?.error)}
+      aria-label=${t("payments.backup.title")}
+    >
       <p>${t("payments.backup.note")}</p>
       <wt-input
         type="date"

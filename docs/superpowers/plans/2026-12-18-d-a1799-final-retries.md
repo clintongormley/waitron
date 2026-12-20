@@ -50,7 +50,6 @@ files:
 - apps/server/src/guide/es/sales.md
 - docs/backlog/architecture.md
 - docs/superpowers/plans/2026-12-18-d-a1799-final-retries.md
-||||||| parent of 3ef456ae87 (Plan A2147 retries for Orders and the remaining Dashboard reads)
 
 ## A2147 addendum · 2026-12-20 · PLAN FOR APPROVAL
 

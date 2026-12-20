@@ -1,7 +1,8 @@
-import { isUnreachableReadError } from "@waitron/dashboard-kit";
-import { keptRead } from "@waitron/ui/src/first-read-notice.js";
+import { panelReadFailure } from "@waitron/dashboard-kit";
+import { readStateCopy } from "@waitron/ui/src/i18n/read-state-strings.js";
+import { firstReadNotice, keptRead } from "@waitron/ui/src/first-read-notice.js";
 import { FirstListRead } from "./first-list-read.js";
-import { dashboardReadNotice, dashboardReadNoticeStyles } from "./dashboard-read-notice.js";
+import { dashboardReadError, dashboardReadNoticeStyles } from "./dashboard-read-notice.js";
 import {
   countryNameFor,
   recipientIdentifierLabel,
@@ -260,11 +261,8 @@ export class OrderDetailDialog extends LitElement {
     FirstListRead.styles,
     dashboardReadNoticeStyles,
     css`
-      .first-read-notice + .first-read-notice {
-        margin-block-start: var(--wt-space-3);
-      }
-      .read-kept-content {
-        --wt-opacity-disabled: 0.8;
+      .read-kept > .first-read-notice.inline {
+        margin-block-end: var(--wt-space-3);
       }
       .nutrition {
         font-size: var(--wt-font-size-sm);
@@ -301,7 +299,9 @@ export class OrderDetailDialog extends LitElement {
   @property({ attribute: false }) mayExport = false;
   @property({ attribute: false }) canInspectInvoices = false;
   @state() private detail: OrderDetailDto | null = null;
-  @property({ attribute: false }) retryOutage?: () => Promise<unknown>;
+  @property({ attribute: false }) listFailure?: ReturnType<typeof dashboardReadError> & {
+    retry: () => Promise<unknown>;
+  };
   @state() private failure: { error: unknown } | null = null;
   readonly #firstRead = new FirstListRead(
     this,
@@ -528,13 +528,16 @@ export class OrderDetailDialog extends LitElement {
 
   #notice() {
     const failure = this.failure;
-    if (!failure && !this.retryOutage) return nothing;
     const missing = failure && codeOf(failure.error) === "working_order.not_found";
-    const offline = failure && isUnreachableReadError(failure.error);
+    const order =
+      failure && !missing
+        ? dashboardReadError(failure.error, t("orders.detail_load_failed"))
+        : undefined;
+    const list = this.listFailure;
+    const panel = panelReadFailure(order, list);
     return html`
       ${missing ? html`<p data-test="read-failed" role="alert">${codeMessage("working_order.not_found")}</p>` : nothing}
-      ${offline || this.retryOutage ? dashboardReadNotice({ code: "connection.failed" }, () => Promise.all([offline && this.#load(), this.retryOutage?.()]), undefined, false, !offline || !this.detail) : nothing}
-      ${failure && !missing && !offline ? dashboardReadNotice(failure.error, () => this.#load(), t("orders.detail_load_failed"), false, !this.detail || !!this.retryOutage) : nothing}
+      ${panel ? firstReadNotice(panel.unreachable ? "unreachable" : { failed: panel.message }, readStateCopy(currentLocale()), () => Promise.all([order && this.#load(), list?.retry()]), true) : nothing}
     `;
   }
 

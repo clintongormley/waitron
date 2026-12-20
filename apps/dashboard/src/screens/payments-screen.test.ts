@@ -2616,6 +2616,29 @@ it.each([true, false])(
   },
 );
 
+it("dims the last SumUp comparison while the page offers retry", async () => {
+  const getBackupAudit = vi
+    .fn()
+    .mockResolvedValueOnce(comparison)
+    .mockRejectedValueOnce({ code: "connection.failed" })
+    .mockResolvedValue(comparison);
+  const { el } = await mountWidget<PaymentsScreen>("dashboard-payments-screen", {
+    api: stubApi({ getBackupAudit }),
+    panels: [],
+    surface: "checks",
+  });
+  await page.getByRole("button", { name: t("payments.backup.title"), exact: true }).click();
+  const root = el.shadowRoot!;
+  const audit = root.querySelector("dashboard-backup-audit")!.shadowRoot!;
+  const opacity = () => getComputedStyle(audit.querySelector(".read-kept-content")!).opacity;
+  await expect.poll(() => audit.querySelector("wt-data-table")).toBeTruthy();
+  await page.getByRole("button", { name: t("payments.backup.retry"), exact: true }).click();
+  await expect.poll(() => root.querySelector("[data-first-read-retry]")).toBeTruthy();
+  expect(opacity()).toBe("0.5");
+  root.querySelector<HTMLElement>("[data-first-read-retry]")!.click();
+  await expect.poll(opacity).toBe("1");
+});
+
 it("drops the SumUp outage when the comparison is no longer available", async () => {
   const api = stubApi({ getBackupAudit: vi.fn().mockRejectedValue({ code: "connection.failed" }) });
   const { el } = await mountWidget<PaymentsScreen>("dashboard-payments-screen", {

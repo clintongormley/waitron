@@ -755,7 +755,7 @@ describe("Print invoice and Download PDF", () => {
       ),
     );
     expect(
-      el.shadowRoot!.querySelector(".read-kept > [data-first-read-failed]:not(.inline)"),
+      el.shadowRoot!.querySelector(".read-kept > [data-first-read-failed].inline"),
     ).toBeTruthy();
     expect(deliveryRefusal(el)?.textContent?.trim()).toBe(
       codeMessage("authorization.not_permitted"),

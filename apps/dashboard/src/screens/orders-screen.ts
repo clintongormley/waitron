@@ -1,6 +1,6 @@
 import { LitElement, css, html, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
-import { isUnreachableReadError, panelReadFailure, tableNoMatches } from "@waitron/dashboard-kit";
+import { panelReadFailure, tableNoMatches } from "@waitron/dashboard-kit";
 import {
   ListRefusalActions,
   DialogEntryHistory,
@@ -249,15 +249,10 @@ export class OrdersScreen extends LitElement {
     void this.#watchStaff();
   }
 
-  #retryRead(name: "listOrdersPage" | "listOrderStaff") {
-    const failure = this.#queries.failure(name);
-    return failure && (this.linkedOrder === null || isUnreachableReadError(failure.error));
-  }
-
   readonly #retry = new PanelRetry(this, "wt-data-table, .staff-failure", () =>
     Promise.all([
-      !this.refusal && this.#retryRead("listOrdersPage") && this.#pages.reload(),
-      this.#retryRead("listOrderStaff") && this.#watchStaff(),
+      !this.refusal && this.#queries.failure("listOrdersPage") && this.#pages.reload(),
+      this.#queries.failure("listOrderStaff") && this.#watchStaff(),
     ]),
   );
 
@@ -697,17 +692,11 @@ export class OrdersScreen extends LitElement {
       refusal && PANEL_FIELDS.some((field) => field === refusal.field) ? refusal.message : "";
     const orders = !refusal && this.#queries.failure("listOrdersPage");
     const staff = this.#queries.failure("listOrderStaff");
-    const orderDown = !!orders && isUnreachableReadError(orders.error);
-    const staffDown = !!staff && isUnreachableReadError(staff.error);
-    const inWindow = detailOrderId !== null && (orderDown || staffDown);
-    const pageOrders = inWindow && orderDown ? undefined : orders;
-    const pageStaff = inWindow && staffDown ? undefined : staff;
-    const failure = pageOrders
-      ? panelReadFailure(
-          dashboardReadError(pageOrders.error, t("orders.load_failed")),
-          pageStaff && dashboardReadError(pageStaff.error, t("orders.staff_load_failed")),
-        )
-      : undefined;
+    const inWindow = detailOrderId !== null;
+    const failure = panelReadFailure(
+      orders ? dashboardReadError(orders.error, t("orders.load_failed")) : undefined,
+      staff && dashboardReadError(staff.error, t("orders.staff_load_failed")),
+    );
     const rows = orders && this.#shownQuery !== this.#pages.query ? [] : (this.page?.rows ?? []);
     return html`<div class="heading">
         <h1 tabindex="-1">${t("orders.title")}</h1>
@@ -724,10 +713,10 @@ export class OrdersScreen extends LitElement {
             : nothing
         }
       </div>
-      ${pageStaff && !pageOrders ? html`<div class="staff-failure">${dashboardReadNotice(pageStaff.error, this.#retry.start, t("orders.staff_load_failed"), this.#retry.out)}</div>` : nothing}
+      ${!inWindow && staff && !orders ? html`<div class="staff-failure">${dashboardReadNotice(staff.error, this.#retry.start, t("orders.staff_load_failed"), this.#retry.out)}</div>` : nothing}
       <wt-data-table
         dense-rows
-        noMatchesMessage=${orderDown ? "" : tableNoMatches()}
+        noMatchesMessage=${orders ? "" : tableNoMatches()}
         aria-label=${t("orders.title")}
         viewKey="waitron.orders.table"
         filtersLabel=${t("table.filters")}
@@ -775,13 +764,15 @@ export class OrdersScreen extends LitElement {
         }}
         .loading=${this.loading}
         .loadingMessage=${t("orders.loading")}
-        .emptyMessage=${orderDown ? "" : tableNoMatches()}
+        .emptyMessage=${orders ? "" : tableNoMatches()}
         .errorMessage=${listError}
         .readError=${
-          failure && {
-            ...failure,
-            retry: this.#retry.start,
-          }
+          !inWindow && orders && failure
+            ? {
+                ...failure,
+                retry: this.#retry.start,
+              }
+            : undefined
         }
         >${this.#renderDateFilter()} ${this.#searchField()} ${this.#panelFields()}
         ${this.#savedLinkRefusal.render(
@@ -793,7 +784,7 @@ export class OrdersScreen extends LitElement {
       <dashboard-order-detail-dialog
         .api=${this.api}
         .orderId=${detailOrderId}
-        .retryOutage=${inWindow ? this.#retry.start : undefined}
+        .listFailure=${inWindow && failure ? { ...failure, retry: this.#retry.start } : undefined}
         .opener=${this.#detailOpener}
         .mayReprint=${mayReprint}
         .mayExport=${this.canExport}

@@ -895,7 +895,7 @@ it("shows shapes and retries only the current order after a failed read", async 
   expect(getOrder).toHaveBeenLastCalledWith("bill-1");
 });
 
-it("keeps a local order failure clear of a simultaneous list outage", async () => {
+it("retries the order and list together when only the list is offline", async () => {
   const liveData = new LiveData();
   const getOrder = vi
     .fn()
@@ -908,13 +908,17 @@ it("keeps a local order failure clear of a simultaneous list outage", async () =
   });
   const root = el.shadowRoot!;
   await expect.poll(() => root.textContent).toContain("Soup");
-  el.retryOutage = async () => {};
+  const retry = vi.fn().mockResolvedValue(undefined);
+  el.listFailure = { unreachable: true, message: "Orders could not be loaded.", retry };
   liveData.refresh();
   const panels = () => root.querySelectorAll("[data-first-read-failed]");
-  await expect.poll(() => panels().length).toBe(2);
-  expect(panels()[0]!.getBoundingClientRect().bottom).toBeLessThanOrEqual(
-    panels()[1]!.getBoundingClientRect().top,
-  );
+  await expect.poll(() => getOrder.mock.calls.length).toBe(2);
+  await el.updateComplete;
+  expect(panels()).toHaveLength(1);
+  expect(panels()[0]!.textContent).toContain("Can't reach the box.");
+  root.querySelector<HTMLElement>("[data-first-read-retry]")!.click();
+  await expect.poll(() => getOrder.mock.calls.length).toBe(3);
+  expect(retry).toHaveBeenCalledTimes(1);
 });
 
 it("clears a failed load's message once the server answers again", async () => {
