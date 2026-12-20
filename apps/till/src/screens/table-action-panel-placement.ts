@@ -44,7 +44,7 @@ export function orderSheetInsets(pane: Element | null): OrderSheetInsets {
 export const orderSheetPlacement = ({ start, end, top, bottom = 0 }: OrderSheetInsets) => ({
   "--wt-row-actions-sheet-inline-inset": `${start}px ${end}px`,
   "--wt-step-sheet-veil-line": start > 0 ? "var(--wt-field-line-width)" : "0px",
-  "--wt-step-sheet-veil-foot": `var(--order-sheet-bar, ${bottom}px)`,
+  "--wt-step-sheet-veil-foot": `${bottom}px`,
   // A sheet narrower than the column is centred in it, with half the difference on each side.
   "--wt-step-sheet-shadow-clip":
     start > 0

@@ -1158,8 +1158,12 @@ it.each([
   },
 );
 
-it("starts New order from Floor with Room’s menu even with a sole counter", async () => {
-  await pageAt(390, 844);
+it.each([390, 667])(
+  "starts New order from Floor with Room’s menu even with a sole counter at %i",
+  checkOrderMenu,
+);
+async function checkOrderMenu(width: number) {
+  await pageAt(width, width === 390 ? 844 : 375);
   try {
     const room = zoneOffers("room");
     const lunch = { id: "soup-offer", menuId: "lunch", productId: "soup" };
@@ -1186,10 +1190,7 @@ it("starts New order from Floor with Room’s menu even with a sole counter", as
         .shadowRoot!.querySelector("wt-step-sheet")!.shadowRoot!;
       await aboveBar(root.querySelector('[part="sheet"]')!);
       const dialog = root.querySelector("wt-dialog")!.shadowRoot!.querySelector("dialog")!;
-      expect(parseFloat(getComputedStyle(dialog, "::backdrop").borderBottomWidth)).toBeCloseTo(
-        innerHeight - bar().top,
-        0,
-      );
+      expect(getComputedStyle(dialog, "::backdrop").borderBottomWidth).toBe("0px");
     };
     expect(counter(el)).toBeNull();
     await navigate(el, "Menu");
@@ -1233,7 +1234,7 @@ it("starts New order from Floor with Room’s menu even with a sole counter", as
   } finally {
     await resetPage();
   }
-});
+}
 
 it("Menu starts an unplaced basket with two counters and no saved choice", async () => {
   const { el } = await mount(selection(["bar", "shop"], null));

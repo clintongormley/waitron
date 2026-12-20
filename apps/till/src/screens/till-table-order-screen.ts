@@ -257,7 +257,6 @@ export interface BillPayDetail {
 export interface ChangeLineDetail {
   expectedEdit: BillEditExpected | null;
   lineNo: number;
-  /** The line's staff name, for a message about the change. */
   lineName: string;
   patch: OrderLinePatch;
   revision: number;

@@ -199,6 +199,10 @@ describe("Counter changes layout with the window", () => {
     await el.updateComplete;
     await settled(el);
     expect(sheet(el)).toBeVisible();
+    searchField(el).focus();
+    el.openOrderMenu();
+    await settled(el);
+    expect(sheet(el).matches(":focus")).toBe(true);
     expect(basketCell(el).inert).toBe(true);
   });
 

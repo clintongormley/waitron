@@ -543,8 +543,8 @@ export class TillCounterScreen extends LitElement {
   }
 
   openOrderMenu(): void {
-    if (!this.#editsDraft || this.busy || this.orderInFlight || this.wide || this.menuOpen) return;
-    this.#refusals.clearForMenu();
+    if (!this.#editsDraft || this.busy || this.orderInFlight || this.wide) return;
+    if (!this.menuOpen) this.#refusals.clearForMenu();
     void this.#showMenu(true);
   }
 
