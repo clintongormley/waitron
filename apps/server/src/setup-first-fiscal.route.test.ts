@@ -1104,6 +1104,33 @@ type Preparation = { preparation: { status: string; targetMs: number } };
 const ledger = (f: Awaited<ReturnType<typeof fixture>>) =>
   join(f.stateDir, "module-records/fiscal-verifactu.json");
 
+it("waits on the box for internet time and selects with the same browser's hold alone", async () => {
+  internet.offline = true;
+  const f = await fixture(undefined, { requestFromBox: () => true });
+  const select = (headers = f.headers()) =>
+    f.post(
+      "/setup-api/first-setup/candidates",
+      { module: MODULE, proposal: { comparisonId: f.comparisonId, confirmed: true } },
+      headers,
+    );
+  expect((await (await select()).json()).error).toMatchObject({
+    code: "sif.allocation_invalid",
+    params: { reason: "second_clock_missing" },
+  });
+  internet.offline = false;
+  f.comparisonId = await f.compareClocks();
+  expect((await select({ ...f.headers(), "X-Waitron-Setup-Owner": "x".repeat(43) })).status).toBe(
+    403,
+  );
+  const waiting = await select();
+  expect(waiting.status).toBe(200);
+  const { preparation } = (await waiting.json()) as Preparation;
+  expect(preparation.status).toBe("waiting");
+  internet.clock.set(preparation.targetMs + 1);
+  f.comparisonId = await f.compareClocks();
+  expect((await (await select()).json()).state.status).toBe("consumption-intent");
+});
+
 it("keeps one password grant through two waits to taking the name, and refuses it once setup has moved on", async () => {
   const f = await fixture();
   const reconfirmation = await f.reconfirm();

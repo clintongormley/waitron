@@ -612,7 +612,7 @@ export function mountSetupFirstFiscalApi(
             return { module, seat, context: firstSetupModuleContext(state, module) };
           };
           if (action === "candidates") {
-            exact(body, ["module", "proposal", "reconfirmation"]);
+            exact(body, ["module", "proposal"], ["reconfirmation"]);
             boundedPublic(body.proposal);
             const result = await host.preparation.select(
               owner,
@@ -620,6 +620,7 @@ export function mountSetupFirstFiscalApi(
               body.proposal,
               body.reconfirmation,
               hold,
+              Object.hasOwn(body, "reconfirmation") ? "grant" : "browser-owner",
             );
             state = result.state;
             if (result.preparation !== undefined)

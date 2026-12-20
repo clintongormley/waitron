@@ -5167,7 +5167,7 @@ clients read an empty socket path as the default, `/run/waitron-box/box.sock`.
   differ and they choose **This device** (**Your device is correct** on the emergency switch) (A1482,
   [plan](https://github.com/clintongormley/waitron/blob/465e5915389b464a5d6f34937b02f777a0305ec0/docs/superpowers/plans/2026-11-12-a1482-this-device-in-setup.md)). The page sends
   `clock-challenge` then `set-clock` through the preparation path it already uses for
-  `compare-clocks`, so each page's own authority admits it: the setup owner's pass on first setup,
+  `compare-clocks`, so each page's own authority admits it: the browser's hold on first setup (`X-Waitron-Setup-Owner`),
   the master key that opens the backup on restore, a `node.manage` sign-in on handover
   (`packages/fiscal-verifactu/src/initial-hour-setup.ts`, `hosted-hour-recovery.ts`). The module
   (`packages/fiscal-verifactu/src/hour-setup-clock.ts`) refuses `same_machine` for a page on the
@@ -7033,7 +7033,7 @@ See [the current clock gate](#every-start-confirms-the-boxs-time-before-it-trade
   service, from a till's time (a staff member's while the start waits for its time, or during a stop
   until the internet confirms that start or during start-up; a **Manage boxes** holder’s while the
   start waits or the clock reads before 28-10-2024), a **Manage boxes** holder’s own device, the
-  device showing the clock step of the setup page (under its owner's pass), the restore page (under
+  device showing the clock step of the setup page (with the browser's hold on the attempt, `X-Waitron-Setup-Owner`), the restore page (under
   the master key that opens its backup), the done screen or waiting page while that restore's start waits (under
   the backup's master key) or the handover page (signed in as a `node.manage` holder), when that
   person chooses **This device** (**Your device is correct** on the emergency switch) (owner, 2026-11-10: "yes"; 2026-11-12: "add \"This device\" to
@@ -7050,6 +7050,13 @@ See [the current clock gate](#every-start-confirms-the-boxs-time-before-it-trade
   the rule: the handler's suite runs stubs, not systemd; the route suites cover the named routes only.
   [Detail](conventions-data.md#the-box-sets-its-own-clock).
 
+On first setup, the browser that owns the attempt can confirm the time without entering
+the password again ([owner decision, 20 December 2026](../superpowers/specs/2026-12-20-a2158-first-setup-one-review-design.md)).
+In `apps/server/src/setup-first-fiscal.route.test.ts`, “waits on the box” checks that a
+browser on the box cannot count itself as a second clock, a forged owner value fails, and
+the same attempt can select after the time service synchronises. The command still supplies
+a password grant in `packages/provisioning/src/first-setup-command.ts`.
+
 ### An installation name's minute: waits, refusals and repeats
 
 - **Restore and promotion start a new chain under a new installation name.**
@@ -7057,7 +7064,7 @@ See [the current clock gate](#every-start-confirms-the-boxs-time-before-it-trade
   clock agrees within 30 seconds. The box's internet time service saying it is synchronised carries
   on by itself, and AEAT's time is not read for it (owner, 2026-11-11: "Instead we rely on NTP";
   2026-11-13: "b", AEAT no longer counts); another machine's clock counts only once the person
-  proved on that page (the setup password on setup, the backup's master key on restore, a
+  proved on that page (the browser's hold on first setup, `X-Waitron-Setup-Owner`, the backup's master key on restore, a
   `node.manage` sign-in on promotion, the venue's current master key on the conflict switch) confirms
   both times or sets the box's clock from that machine (owner, 2026-11-13: "we should never just
   accept another device's match automatically. instead, we should always ask for confirmation, and
