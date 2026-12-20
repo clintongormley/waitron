@@ -496,7 +496,8 @@ describe("on a handheld turned sideways, the order keeps room above its dock", (
    * place and the column's head is not drawn, so the pane runs from that header to the dock. */
   function expectWholeRowAboveDock(el: TillApp, root: ShadowRoot, dock: HTMLElement): void {
     const body = shell(el).shadowRoot!.querySelector<HTMLElement>("main.body")!;
-    expect(body.scrollHeight).toBeLessThanOrEqual(body.clientHeight + 1);
+    body.scrollTop = body.scrollHeight;
+    expect(body.scrollTop).toBe(0);
     const paneElement = root.querySelector<HTMLElement>("[data-draft-pane]")!;
     const pane = paneElement.getBoundingClientRect();
     expect(paneElement.scrollTop).toBe(0);
@@ -837,7 +838,10 @@ describe("the order's dock reaches the window's edges", () => {
         .shadowRoot!.querySelector("wt-course-heading")!;
       await expandSentCourse(course);
       expect(scroller === outer).toBe(width < 800);
-      if (width >= 800) expect(outer.scrollHeight).toBeLessThanOrEqual(outer.clientHeight + 1);
+      if (width >= 800) {
+        outer.scrollTop = outer.scrollHeight;
+        expect(outer.scrollTop).toBe(0);
+      }
       for (const top of [0, scroller.scrollHeight]) {
         scroller.scrollTop = top;
         await resized(order);

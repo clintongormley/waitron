@@ -72,6 +72,16 @@ export const tillAppStyles = css`
 
   /* On phones, line up the notices with the screen’s inset controls. */
   @media ${unsafeCSS(PHONE_WIDTH)} {
+    :host {
+      --order-sheet-bottom: max(var(--wt-keyboard-inset), var(--wt-floor-controls-height, 0px));
+    }
+
+    till-order-destination,
+    till-late-send-dialog {
+      --wt-keyboard-inset: var(--order-sheet-bottom);
+      --order-sheet-bar: var(--wt-floor-controls-height, 0px);
+    }
+
     .zone-recovery-actions.page-notice {
       margin: var(--wt-space-3);
     }

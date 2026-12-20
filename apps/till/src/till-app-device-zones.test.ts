@@ -1173,6 +1173,23 @@ it("starts New order from Floor with Room’s menu even with a sole counter", as
     const { el, api } = await mount(selection(["room", "shop"], "room"), {
       listZoneOffers: vi.fn(async (id: string) => (id === "room" ? room : zoneOffers(id))),
     });
+    el.parentElement!.id = "app";
+    const bar = () =>
+      shell(el).shadowRoot!.querySelector("[data-floor-bar]")!.getBoundingClientRect();
+    const aboveBar = async (sheet: Element) => {
+      await expect.poll(() => sheet.getBoundingClientRect().bottom).toBeCloseTo(bar().top, 0);
+    };
+    const checkStep = async (host: string) => {
+      const root = el
+        .shadowRoot!.querySelector(host)!
+        .shadowRoot!.querySelector("wt-step-sheet")!.shadowRoot!;
+      await aboveBar(root.querySelector('[part="sheet"]')!);
+      const dialog = root.querySelector("wt-dialog")!.shadowRoot!.querySelector("dialog")!;
+      expect(parseFloat(getComputedStyle(dialog, "::backdrop").borderBottomWidth)).toBeCloseTo(
+        bar().height,
+        0,
+      );
+    };
     expect(counter(el)).toBeNull();
     await navigate(el, "Menu");
     await vi.waitFor(() => expect(counter(el)?.selectedServiceZoneId).toBe("room"));
@@ -1186,6 +1203,7 @@ it("starts New order from Floor with Room’s menu even with a sole counter", as
       )
       .toBeTruthy();
     const screen = counter(el)!;
+    await aboveBar(screen.shadowRoot!.querySelector("[data-menu-sheet]")!);
     screen.store.addProduct(screen.products[0]!, "1");
     Object.assign(api, {
       askSaleDeadEnds: vi
@@ -1194,8 +1212,11 @@ it("starts New order from Floor with Room’s menu even with a sole counter", as
     });
     await sendNewOrder(screen);
     await expect.element(page.getByRole("button", { name: /A name.*Shop/ })).toBeVisible();
+    await vi.waitFor(() => expect(page.getByText("Where does it go?").query()).toBeTruthy());
+    await checkStep("till-order-destination");
     await page.getByText("A name", { exact: true }).click({ timeout: 2000 });
     await vi.waitFor(() => expect(page.getByText("Name for collection").query()).toBeTruthy());
+    await checkStep("till-late-send-dialog");
     const title = document.createRange();
     title.selectNodeContents(page.getByRole("heading", { name: "Send 1 dish" }).element());
     const text = title.getBoundingClientRect();
