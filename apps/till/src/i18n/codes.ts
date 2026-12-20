@@ -291,6 +291,27 @@ const CODE_MESSAGES: Record<string, { en: string; es: string } & RegionalStaffTe
     es: "La estación de un plato ya no admite pedidos.",
     "gl-ES": "A estación dun dos pratos xa non admite pedidos.",
   },
+  "department_transfer.pending": {
+    en: "A transfer is already pending for this bill.",
+    es: "Ya hay un traspaso pendiente para esta cuenta.",
+    "ca-ES": "Ja hi ha un traspàs pendent per a aquest compte.",
+    "ca-ES-valencia": "Ja hi ha un traspàs pendent per a este compte.",
+    "gl-ES": "Xa hai un traspaso pendente para esta conta.",
+  },
+  "department_transfer.tab_unavailable": {
+    en: "This bill is no longer available for transfer.",
+    es: "Esta cuenta ya no se puede traspasar.",
+    "ca-ES": "Aquest compte ja no es pot traspassar.",
+    "ca-ES-valencia": "Este compte ja no es pot traspassar.",
+    "gl-ES": "Esta conta xa non se pode traspasar.",
+  },
+  "department_transfer.not_found": {
+    en: "This transfer request no longer exists.",
+    es: "Esta solicitud de traspaso ya no existe.",
+    "ca-ES": "Aquesta sol·licitud de traspàs ja no existeix.",
+    "ca-ES-valencia": "Esta sol·licitud de traspàs ja no existix.",
+    "gl-ES": "Esta solicitude de traspaso xa non existe.",
+  },
   "department_transfer.not_pending": {
     en: "This transfer request is no longer pending.",
     es: "Esta solicitud de traspaso ya no está pendiente.",

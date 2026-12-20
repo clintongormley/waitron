@@ -134,6 +134,42 @@ it("a heading takes focus neither when the window opens nor when Request transfe
   await begin(el);
   expect(deepActiveElement()?.localName).not.toBe("h3");
 });
+it.each([
+  ["pending", "A transfer is already pending for this bill."],
+  ["tab_unavailable", "This bill is no longer available for transfer."],
+])("explains a refused transfer request (%s)", async (reason, message) => {
+  const { el } = await mount();
+  vi.spyOn(el.api, "requestDepartmentTransfer").mockRejectedValueOnce({
+    code: `department_transfer.${reason}`,
+    tabId: sent.tabId,
+  });
+  await begin(el);
+  await choose(el, "restaurant");
+  click(el, "[data-save-transfer]");
+  const actions =
+    el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-form-actions"]>(
+      "[data-transfer-actions]",
+    )!;
+  await expect.poll(() => actions.error).toBe(message);
+});
+
+it("explains when a transfer request disappears before withdrawal", async () => {
+  const { el } = await mount([sent]);
+  vi.spyOn(el.api, "withdrawDepartmentTransfer").mockRejectedValueOnce({
+    code: "department_transfer.not_found",
+    requestId: sent.id,
+  });
+  click(el, "[data-withdraw-transfer]");
+  await expect
+    .poll(() =>
+      el
+        .shadowRoot!.querySelector("wt-dialog")
+        ?.shadowRoot?.querySelector(".footer > .form-message[role=alert]")
+        ?.textContent?.trim(),
+    )
+    .toBe("This transfer request no longer exists.");
+});
+
 it("a refused request retains the destination and marks the field with a valid retry enabled", async () => {
   const { el, calls } = await mount([], true);
   await begin(el);

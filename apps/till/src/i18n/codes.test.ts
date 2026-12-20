@@ -2,6 +2,7 @@ import { en, es } from "./strings.js";
 import { afterEach, expect, it } from "vitest";
 import { setLocale, t } from "./t.js";
 import {
+  CODE_TABLES,
   codeMessage,
   freeItemAtFinishMessage,
   giveBackFilingMessage,
@@ -13,6 +14,21 @@ it("says that an allergy answer is missing in English and Spanish", () => {
   expect(codeMessage("allergy.unanswered", "en")).toBe("An allergy answer is missing.");
   expect(codeMessage("allergy.unanswered", "es")).toBe("Falta una respuesta sobre alergias.");
 });
+
+it.each(["en", "es", "ca-ES", "ca-ES-valencia", "gl-ES"])(
+  "distinguishes transfer refusals from an unknown error in %s",
+  (locale) => {
+    const translations = CODE_TABLES.CODE_MESSAGES as Record<string, Record<string, string>>;
+    const messages = ["pending", "tab_unavailable", "not_found"].map((reason) => {
+      const code = `department_transfer.${reason}`;
+      const message = codeMessage(code, locale);
+      expect(message).toBe(translations[code]?.[locale]);
+      return message;
+    });
+    expect(messages).not.toContain(codeMessage("server.internal", locale));
+    expect(new Set(messages).size).toBe(3);
+  },
+);
 
 it.each([
   ["en-GB", "That zone cannot receive the transfer.", "That table cannot receive the transfer."],
