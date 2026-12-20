@@ -123,6 +123,7 @@ export class TillLockScreen extends LitElement {
 
   @property({ type: Boolean }) kitchenLoading = false;
   @property({ type: Boolean }) kitchenUnavailable = false;
+  @property({ attribute: false }) retryKitchen?: () => Promise<void>;
 
   @property({ attribute: false }) modeBadge: TemplateResult | typeof nothing = nothing;
   @property() deviceName?: string;
@@ -613,7 +614,7 @@ export class TillLockScreen extends LitElement {
           this.kitchenUnavailable
             ? firstReadNotice(
                 this.noBoxAnswering ? "box-unreachable" : { failed: "login.kitchen_unavailable" },
-                () => this.dispatchEvent(new Event("kitchen-retry")),
+                this.retryKitchen ?? (() => this.dispatchEvent(new Event("kitchen-retry"))),
                 true,
               )
             : this.kitchenLoading

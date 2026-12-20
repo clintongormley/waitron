@@ -26,6 +26,7 @@ import { formatBusinessDate } from "@waitron/shared";
 import { asPage, expectAtEdges } from "../test/page-layout.js";
 import type { TillApp } from "./till-app.js";
 import { hoursViewSpanish } from "@waitron/workforce/hours-strings";
+import { composedContains, deepActiveElement } from "@waitron/ui/src/tabbable.js";
 import type { AttendanceInbox, PersonHours } from "./api/client.js";
 import type { ResumedSession } from "./api/device-session-api.js";
 import type { TillHoursScreen } from "./screens/till-hours-screen.js";
@@ -452,6 +453,23 @@ it("a failed hours read can retry and the next period uses its own read", async 
   );
   expect(f.api.sendAttendanceCommand).not.toHaveBeenCalled();
 });
+it("a keyboard Try again on a failed hours read hands focus to the top bar once the hours load", async () => {
+  const f = await clockApp({ state: clockState("working", "in") });
+  await signIn(f.el);
+  await working(f.el);
+  f.api.getHours.mockRejectedValueOnce({ code: "attendance.read_failed" });
+  await open(f.el);
+  const retry = await vi.waitFor(() => {
+    const button = screen(f.el)!.shadowRoot!.querySelector<HTMLElement>("[data-first-read-retry]");
+    expect(button).not.toBeNull();
+    return button!;
+  });
+  retry.focus();
+  await userEvent.keyboard("{Enter}");
+  await vi.waitFor(() => expect(screen(f.el)!.view?.workedMinutes).toBe(480));
+  const bar = screen(f.el)!.shadowRoot!.querySelector("wt-top-bar")!;
+  await vi.waitFor(() => expect(screen(f.el)!.shadowRoot!.activeElement).toBe(bar));
+});
 it("shows a clock action refusal in My hours without using the failed-load panel", async () => {
   const f = await clockApp({ state: clockState("working", "in") });
   f.api.startBreak.mockRejectedValueOnce({ code: "attendance.state_changed" });
@@ -599,6 +617,31 @@ it("a failed calendar-day read offers Retry, which reads the day again", async (
   await vi.waitFor(() =>
     expect(day()!.shadowRoot!.querySelector("[data-first-read-retry]")).toBeNull(),
   );
+});
+it("a keyboard Try again on a failed calendar-day read keeps focus in the day once it loads", async () => {
+  const f = await clockApp({ state: clockState("working", "in") });
+  await signIn(f.el);
+  await working(f.el);
+  await open(f.el);
+  await vi.waitFor(() => expect(screen(f.el)!.view).not.toBeNull());
+  const read = f.api.getAttendanceDay.getMockImplementation()!;
+  f.api.getAttendanceDay.mockRejectedValue({ code: "attendance.read_failed" });
+  await userEvent.click(
+    screen(f.el)!.shadowRoot!.querySelector<HTMLElement>('[data-fix="2026-01-05"]')!,
+  );
+  const day = () => f.el.shadowRoot!.querySelector("till-attendance-day-dialog")!;
+  const retry = await vi.waitFor(() => {
+    const button = day()?.shadowRoot?.querySelector<HTMLElement>("[data-first-read-retry]");
+    expect(button ?? null).not.toBeNull();
+    return button!;
+  });
+  f.api.getAttendanceDay.mockImplementation(read);
+  retry.focus();
+  await userEvent.keyboard("{Enter}");
+  await vi.waitFor(() =>
+    expect(day().shadowRoot!.querySelector("[data-first-read-retry]")).toBeNull(),
+  );
+  await vi.waitFor(() => expect(composedContains(day(), deepActiveElement()), "focus in the day").toBe(true));
 });
 it("a phone's floor More menu offers My hours and My schedule, with Fix my hours inside the day", async () => {
   const row = "[data-my-hours]";

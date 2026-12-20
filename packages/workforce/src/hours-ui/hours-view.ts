@@ -259,6 +259,7 @@ export class HoursView extends LitElement {
   @property() error = "";
   @property({ type: Boolean }) actionFailure = false;
   @property({ type: Boolean }) readUnreachable = false;
+  @property({ attribute: false }) retryRead?: () => Promise<void>;
   @state() private selection: HoursSelection = { kind: "week" };
   override willUpdate(changed: PropertyValues): void {
     if (changed.has("view") && this.view) this.selection = { ...this.view.selection };
@@ -459,7 +460,7 @@ export class HoursView extends LitElement {
               ? firstReadNotice(
                   this.readUnreachable ? "unreachable" : { failed: this.error },
                   readStateCopy(this.locale),
-                  (event) => this.emit(event, "hours-refresh"),
+                  this.retryRead ?? ((event) => this.emit(event, "hours-refresh")),
                   true,
                   this.reading,
                 )

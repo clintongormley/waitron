@@ -34,6 +34,7 @@ export function renderClockInScreen(
   action: SignInClockAction,
   snapshot: ClockingSnapshot,
   canSkip: boolean,
+  retryRead: () => Promise<void>,
 ) {
   return keyed(
     signIn,
@@ -49,6 +50,7 @@ export function renderClockInScreen(
       .readFailure=${snapshot.error === "read"}
       .readUnreachable=${snapshot.readUnreachable === true}
       .canSkip=${canSkip}
+      .retryRead=${retryRead}
     ></till-clock-in-screen>`,
   );
 }
@@ -183,6 +185,7 @@ export class TillClockInScreen extends LitElement {
   @property() error = "";
   @property({ type: Boolean }) readFailure = false;
   @property({ type: Boolean }) readUnreachable = false;
+  @property({ attribute: false }) retryRead?: () => Promise<void>;
   /** Offers I'm not working in place of Not now: true while this sign-in's till-use record is held
    * back, or unknown to the till. */
   @property({ type: Boolean }) canSkip = true;
@@ -242,7 +245,7 @@ export class TillClockInScreen extends LitElement {
             ? firstReadNotice(
                 this.readUnreachable ? "unreachable" : { failed: this.error },
                 readStateCopy(currentLocale()),
-                () => this.#emit("retry-clock-read"),
+                this.retryRead ?? (() => this.#emit("retry-clock-read")),
                 true,
                 this.busy || this.reading,
               )

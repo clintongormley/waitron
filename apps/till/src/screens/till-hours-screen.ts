@@ -41,7 +41,7 @@ export class TillHoursScreen extends HoursView {
         : html`<div class="first-content-read">
             <wt-placeholder></wt-placeholder><wt-placeholder></wt-placeholder
             ><wt-placeholder></wt-placeholder>
-            ${renderInLocale(this.visitLocale, () => firstReadNotice(this.firstRead, () => this.send("hours-refresh")))}
+            ${renderInLocale(this.visitLocale, () => firstReadNotice(this.firstRead, this.retryRead ?? (() => this.send("hours-refresh"))))}
           </div>`
     }`;
   }

@@ -732,3 +732,21 @@ it.each([
     await page.viewport(...size);
   }
 });
+
+it("a keyboard Try again on a failed read hands focus to the page's heading once the read loads", async () => {
+  const { el } = await mount({ view: null, error: "Hours could not be loaded." });
+  const heading = document.createElement("h1");
+  heading.textContent = "My hours";
+  host.prepend(heading);
+  const load = () => {
+    Object.assign(el, { error: "", view: hoursView() });
+  };
+  el.addEventListener("hours-refresh", load);
+  el.retryRead = async () => {
+    await Promise.resolve();
+    load();
+  };
+  el.shadowRoot!.querySelector<HTMLElement>("[data-first-read-retry]")!.focus();
+  await userEvent.keyboard("{Enter}");
+  await vi.waitFor(() => expect(document.activeElement).toBe(heading));
+});

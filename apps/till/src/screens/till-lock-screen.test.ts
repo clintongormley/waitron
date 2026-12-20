@@ -31,6 +31,7 @@ import {
 import { TillLockScreen } from "./till-lock-screen.js";
 import type { TillAccountVisit } from "./till-account-visit-screen.js";
 import { TillApi } from "../api/client.js";
+import { composedContains, deepActiveElement } from "@waitron/ui/src/tabbable.js";
 import type { StaffMember, StaffNotice } from "../api/device-session-api.js";
 import { liveConnectionFixture } from "../../test/live-connection.js";
 import { loadedAs } from "../../test/page-load.js";
@@ -753,6 +754,49 @@ describe("till-lock-screen", () => {
     await vi.waitFor(() => expect(hoursDay()).toBeTruthy());
     hoursDay()!.click();
     await expect.element(page.getByRole("dialog"), { timeout: 2000 }).toBeVisible();
+  });
+
+  it("a keyboard Try again on the visitor's failed clock read keeps focus in the visit once it loads", async () => {
+    const locale = currentLocale();
+    setLocale("en-GB");
+    reloadVisitor();
+    onTestFinished(() => setLocale(locale));
+    let clockReads = 0;
+    const api = new TillApi("", async (url) => {
+      if (url === "/api/staff?includeInvitations=true") return Response.json([ana]);
+      if (url === "/api/session")
+        return Response.json({ ...ben, permissions: [], locale: null, visit: true });
+      if (url === "/api/clock/state") {
+        if (++clockReads === 1) return new Response(null, { status: 500 });
+        return Response.json({
+          personId: "p2",
+          businessDay: "2026-10-12",
+          state: "out",
+          lastEntryId: null,
+          firstClockIn: true,
+          shiftStart: null,
+          breakStart: null,
+        });
+      }
+      if (url === "/api/attendance/inbox")
+        return Response.json({ ...attendanceInbox([]), personId: "p2" });
+      return Response.json([]);
+    });
+    const { el } = await mountWidget<TillLockScreen>("till-lock-screen", { api, deviceId: "till" });
+    const visit = () => query(el, "till-account-visit")!;
+    const retry = await vi.waitFor(() => {
+      const button = visit()?.shadowRoot?.querySelector<HTMLElement>("[data-first-read-retry]");
+      expect(button ?? null).not.toBeNull();
+      return button!;
+    });
+    retry.focus();
+    await userEvent.keyboard("{Enter}");
+    await expect
+      .element(page.getByRole("button", { name: /^Clock in/ }), { timeout: 2000 })
+      .toBeVisible();
+    await vi.waitFor(() =>
+      expect(composedContains(visit(), deepActiveElement()), "focus in the visit").toBe(true),
+    );
   });
 
   async function openVisitWithQuestions(questions: number) {
