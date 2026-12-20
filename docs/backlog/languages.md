@@ -31,7 +31,7 @@ their full text.
 - **Help (A2132).** Devices, Card readers, Modules, Email, Appearance, Content and images, and Modifiers are staged in Catalan and Valencian for local preview.
   Before release, recheck Card readers and Modules against the provider, module and booking controls and Email against Setup.
   In Appearance and Content and images, check «Rebuts» against the department tab once both translations are available.
-  Products is staged in Catalan. Before release, check the Products list's allergen states (Not reviewed, None, Declared) and the till's Add to order, which have no staged Catalan.
+  Products is staged in Catalan and Valencian. Before release, check the Products list's allergen states (Not reviewed, None, Declared) and the till's Add to order, which have no staged wording in either, and the till's Add allergies, which has no staged Valencian.
   In Content and images, recheck «Pas del menú» in Translations against «Ordre dels plats» in navigation and «ordre de plat» on Courses.
   The English and Spanish Modifiers guides use a different unit label from the Dashboard. Match the weight or volume setting in the Dashboard.
 - **C125 release checks for staff languages.** Once `SUPPORTED_LOCALE_CODES` includes the language, check that

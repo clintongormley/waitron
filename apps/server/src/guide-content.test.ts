@@ -150,7 +150,10 @@ describe("the user guides", () => {
     ]);
   });
 
-  const linkCases: [Page, Language][] = [["products", "ca"]];
+  const linkCases: [Page, Language][] = [
+    ["products", "ca"],
+    ["products", "ca-ES-valencia"],
+  ];
   for (const page of [
     "backups",
     "backup-recovery",

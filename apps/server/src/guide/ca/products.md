@@ -632,7 +632,7 @@ treu-la.
   a partir de llavors fan servir els valors corregits. Les línies que ja són a comandes obertes mantenen el preu anterior, però
   les pantalles de cuina mostren els al·lèrgens corregits.
 - En una comanda aparcada de taulell, canviar el nom d’una llista d’opcions o d’una de les seves opcions fa el mateix que després
-  de publicar, com explica [Què fa el punt de venda amb una llista](modifiers.md#till): amb un nom per al personal nou,
+  de publicar, com explica [Com funciona la llista a la caixa](modifiers.md#till): amb un nom per al personal nou,
   la comanda conserva la resposta que té, i un nom per als clients o per a l’estació de preparació nou
   es desa a les línies encara no enviades amb el canvi següent de la comanda. Aquestes línies conserven els preus.
 - No canvia res més: ni els productes, ni els elements i les seccions de la carta, ni les teves altres
@@ -654,7 +654,7 @@ hi passa sola.
 Crea llistes reutilitzables a les pàgines **Extres** i **Opcions** i després assigna-les al grup
 **Extres i opcions** del producte en l’ordre que vulguis. Fes clic a una llista assignada per editar-la sobre el
 producte. Fes Ctrl+clic o Ordre+clic a la seva fila o a **Edita** per obrir la llista a Extres o Opcions en una
-pestanya nova. Consulta [Reutilitza les opcions a tots els productes](modifiers.md) per saber què conté cada tipus, els valors per defecte i
+pestanya nova. Consulta [Reutilitza les mateixes opcions en diversos productes](modifiers.md) per saber què conté cada tipus, els valors per defecte i
 els límits, i els preus dels extres.
 
 Quan aparques o completes una comanda, Waitron desa els noms del producte i de la variant triats, el nom per a l’estació
