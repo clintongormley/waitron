@@ -2419,8 +2419,11 @@ export class TillApp extends LitElement {
 
   /** Also called where a table is opened: reopening the table still held across a sign-in changes
    * no `activeTableId`, and sign-out clears the return zone. */
-  #rememberFloorReturnZone(): void {
-    if (this.activeTableId === undefined || this.formFactor === "till" || this.floorAllZones)
+  #rememberFloorReturnZone(placed = false): void {
+    if (
+      this.activeTableId === undefined ||
+      (!placed && (this.formFactor === "till" || this.floorAllZones))
+    )
       return;
     this.floorReturnZoneId =
       this.barFloor.find((table) => table.id === this.activeTableId)?.zoneId ?? undefined;
@@ -5131,7 +5134,25 @@ export class TillApp extends LitElement {
   }
 
   readonly #tableOrderActionHost = this.#createTableOrderActionHost(this);
-  readonly #tableDraftSend = new TableDraftSend(this.#tableOrderActionHost);
+  readonly #tableDraftSend = new TableDraftSend(this.#tableOrderActionHost, () => {
+    const { start, counter } = this.#deviceSettings.orderStart();
+    if (!start || (start === "menu" && !counter)) return false;
+    this.#rememberFloorReturnZone(true);
+    const zone = this.#floorReturnZone();
+    if (zone) this.floorAllZones = false;
+    this.#leaveTable();
+    if (start === "menu") this.startNewOrder(counter);
+    else if (zone) {
+      this.#navigation.writeUrl({ "till-zone": zone }, true);
+      // A wide till keeps its floor mounted behind the order. Replacing the URL does not notify it.
+      const floor = this.renderRoot.querySelector("till-floor-screen");
+      if (floor)
+        void this.updateComplete.then(() => {
+          if (floor.isConnected) floor.selectedZoneId = zone;
+        });
+    }
+    return true;
+  });
   readonly #tableSentLineChange = new TableSentLineChange(this.#tableOrderActionHost);
 
   #createTableOrderActionHost(app: TillApp): TableDraftSendHost & TableSentLineChangeHost {
@@ -7141,7 +7162,11 @@ export class TillApp extends LitElement {
             if (!read) this.errorKey = "table.reread_failed";
             else await this.#tableOpener.openTableFromEvent({ tableId, seated: true, billId });
             await this.updateComplete;
-            if (read && session === this.#operatorSession) return this.#openingHost.orderScreen();
+            if (read && session === this.#operatorSession) {
+              const screen = this.#openingHost.orderScreen();
+              if (screen?.orderId === billId) this.#tableDraftSend.rememberPlacement(billId);
+              return screen;
+            }
           }}
         ></till-order-destination>
       </div>

@@ -2360,6 +2360,181 @@ describe("a handheld's zones", () => {
     await vi.waitFor(() => expect(activeTab(el)).resolves.toBe(zoneId));
   }
 
+  it("order-first return to Menu after sending a named order", async () => {
+    cleanUpOrderStart();
+    await pageAt(390, 844);
+    onTestFinished(resetPage);
+    const chosen = selection(["shop", "room", "garden"], "room");
+    const first = await mount(chosen);
+    const menu = await openTillMore(shell(first.el), "phone");
+    await userEvent.click(menu.querySelector<HTMLElement>('[data-start="menu"]')!);
+    cleanupWidgets();
+    const placeOrder = vi.fn().mockResolvedValue(undefined);
+    const { el } = await mount(chosen, {
+      askSaleDeadEnds: vi
+        .fn()
+        .mockResolvedValue({ deadEnds: [], numbered: true, needsPreparation: false }),
+      parkOrder: vi.fn().mockResolvedValue({ orderNumber: 7, serviceMode: "ticket_then_pay" }),
+      getKitchenNote: vi.fn(async (scope: unknown) => ({
+        scope,
+        note: null,
+        revision: 0,
+        ownerRevision: 0,
+      })),
+      placeOrder,
+    });
+    await vi.waitFor(() => expect(counter(el)?.store.unplaced).toBe(true));
+    const screen = counter(el)!;
+    const id = screen.store.id;
+    screen.store.addProduct(screen.products[0]!, "1");
+    await sendNewOrder(screen);
+    await page.getByText("A name", { exact: true }).click({ timeout: 2000 });
+    const sheet = () => el.shadowRoot!.querySelector("till-late-send-dialog")?.shadowRoot;
+    await vi.waitFor(() => expect(sheet()?.querySelector("wt-input")).toBeTruthy());
+    await userEvent.type(
+      sheet()!.querySelector("wt-input")!.shadowRoot!.querySelector("input")!,
+      "Sam",
+    );
+    await userEvent.click(sheet()!.querySelector<HTMLElement>("[data-confirm]")!);
+    await vi.waitFor(() => expect(placeOrder).toHaveBeenCalledOnce());
+    await vi.waitFor(() =>
+      expect(counter(el)?.shadowRoot?.querySelector("till-menu-browser")?.checkVisibility()).toBe(
+        true,
+      ),
+    );
+    expect(counter(el)!.store.id).not.toBe(id);
+    expect(counter(el)!.store.unplaced).toBe(true);
+    expect(counter(el)!.store.lines).toHaveLength(0);
+  });
+
+  it.each([
+    ["menu", true, true],
+    ["menu", false, false],
+    ["floor", true, false],
+    ["floor", false, true],
+  ] as const)(
+    "order-first return to %s (phone %s, repriced %s)",
+    async (start, phone, repriced) => {
+      cleanUpOrderStart();
+      await pageAt(phone ? 390 : 1180, phone ? 844 : 820);
+      onTestFinished(resetPage);
+      const chosen = selection(["shop", "room", "garden"], "room");
+      const first = await mount(chosen);
+      const menu = await openTillMore(shell(first.el), "phone");
+      await userEvent.click(menu.querySelector<HTMLElement>(`[data-start="${start}"]`)!);
+      cleanupWidgets();
+      const { el, api } = phone
+        ? await mountHandheld(chosen, "phone-portrait", {}, ["payment.take"])
+        : await mount(chosen, {}, {}, ["payment.take"]);
+      const zone = "garden";
+      api.getTablesState.mockResolvedValue([
+        {
+          ...tableIn("T1", zone),
+          party: null,
+          condition: "free",
+          state: "free",
+          hasOpenTab: false,
+        },
+      ]);
+      if (start === "floor") el.startNewOrder();
+      await vi.waitFor(() => expect(counter(el)?.store.unplaced).toBe(true));
+      const screen = counter(el)!;
+      await vi.waitFor(() => expect(screen.products.length).toBeGreaterThan(0));
+      screen.store.addProduct(screen.products[0]!, "1");
+      if (repriced) {
+        const offers = zoneOffers(zone);
+        Object.assign(offers.offers[0]!, { unitPrice: "3.00", grossPrice: "3.00" });
+        api.listZoneOffers.mockResolvedValue(offers);
+      }
+      await sendNewOrder(screen);
+      await page.getByText("A table", { exact: true }).click({ timeout: 2000 });
+      const id = screen.store.id;
+      const edit = { billId: id, editorVersion: 0, draftId: null, draftRevision: null };
+      const seated = tableIn("T1", zone);
+      seated.party.openingBillId = id;
+      const drafts = draftServer(() => ({ tabId: id, revision: 1, groups: [] }));
+      drafts.personId = "person";
+      drafts.bills.add(id);
+      Object.assign(api, {
+        getTabLines: vi.fn().mockResolvedValue({ lines: [], revision: 0 }),
+        listGroups: vi.fn().mockResolvedValue({ revision: 1, groups: [], printProblems: [] }),
+        getPartyBills: floorPartyBills(),
+        readCurrentOrders: vi.fn().mockResolvedValue({
+          revision: 1,
+          hasGroups: false,
+          nextDisplayNumber: 1,
+          retainedCourses: [],
+          reminder: null,
+          groups: [],
+          ungrouped: [],
+        }),
+        ...allergyNone,
+        listDrafts: drafts.listDrafts,
+        saveDraft: drafts.saveDraft,
+        submitDraft: drafts.submitDraft,
+      });
+
+      Object.assign(api, {
+        parkOrder: vi.fn().mockResolvedValue({ id, orderNumber: 1 }),
+        getFindBill: vi.fn().mockResolvedValue({ workingOrderId: id, partyId: null, edit }),
+        getSeatBooking: vi.fn().mockResolvedValue({ booking: null, warnings: [] }),
+        moveBill: vi.fn(async (_id, _to, _rev, { placement }) => {
+          drafts.save(seated.party.id, {
+            billId: id,
+            draftId: null,
+            revision: 0,
+            lines: placement.lines,
+          });
+          api.getTablesState.mockResolvedValue([seated]);
+          return { partyId: seated.party.id, billId: id };
+        }),
+      });
+      await page.getByText("T1", { exact: true }).click({ timeout: 2000 });
+      await page.getByRole("button", { name: "No guests", exact: true }).click({ timeout: 2000 });
+      if (repriced) {
+        await vi.waitFor(() =>
+          expect(page.getByText("Placed at T1. Check before sending.").query()).toBeTruthy(),
+        );
+        expect(drafts.submitDraft).not.toHaveBeenCalled();
+        await new Promise((resolve) => setTimeout(resolve, FOOT_PRESS_GUARD_MS));
+        const send = page.getByRole("button", { name: /^Send/ });
+        if (phone) {
+          drafts.submitDraft.mockRejectedValueOnce({
+            code: "service_zone.not_allowed",
+            status: 403,
+          });
+          await send.click({ timeout: 2000 });
+          await vi.waitFor(() => expect(drafts.submitDraft).toHaveBeenCalledOnce());
+          await new Promise((resolve) => setTimeout(resolve, FOOT_PRESS_GUARD_MS));
+          const order = el.shadowRoot!.querySelector("till-table-order-screen");
+          expect(order?.draftStore?.lines).toHaveLength(1);
+          expect(order?.orderId).toBe(id);
+        }
+        await send.click({ timeout: 2000 });
+      }
+      await vi.waitFor(() =>
+        expect(drafts.submitDraft).toHaveBeenCalledTimes(phone && repriced ? 2 : 1),
+      );
+      await vi.waitFor(() => expect(drafts.drafts).toHaveLength(0));
+      if (start === "floor") {
+        await vi.waitFor(() => expect(activeTab(el)).resolves.toBe("garden"));
+        return;
+      }
+      await vi.waitFor(() =>
+        expect(counter(el)?.shadowRoot?.querySelector("till-menu-browser")?.checkVisibility()).toBe(
+          true,
+        ),
+      );
+      const next = counter(el)!;
+      expect(next.store.unplaced).toBe(true);
+      expect(next.store.lines).toHaveLength(0);
+      expect(el.shadowRoot!.querySelector("[data-submitted-toast][open]")).toBeNull();
+      next.store.addProduct(next.products[0]!, "1");
+      await sendNewOrder(next);
+      await vi.waitFor(() => expect(page.getByText("Where does it go?").query()).toBeTruthy());
+    },
+  );
+
   const placementCases = [
     "phone-portrait",
     "till",

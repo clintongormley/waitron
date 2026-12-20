@@ -485,6 +485,9 @@ _Formerly the kitchen entries in the opening part of the old Track A (before A1)
   Send offers a free table or, where available, a collection name. At a free pay-later table, unchanged dishes
   that can all go now send straight away. A held course or a changed price calls for a second
   Send. At a pay-first table, Seat keeps Pay and send and shows the same warnings.
+  With a counter and a saved start choice, sending an order started without a place to a
+  pay-later table opens a fresh Menu or that table’s room. Returns after table Pay or Pay and send
+  and returns on devices without a counter remain open.
   Still to come are the order bar, matching dishes across menus, adding to an open bill
   and custom items before choosing a place.
   [Spec](superpowers/specs/2026-12-16-a2084-order-first-and-till-bar-design.md) and
