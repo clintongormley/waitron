@@ -1,4 +1,4 @@
-// Month shows daily staffing and opens the selected day’s week or editor.
+// Month shows daily staffing and opens the selected day's week or editor.
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { LiveData, setLocale } from "@waitron/dashboard-kit";
@@ -1127,9 +1127,11 @@ describe("the day box", () => {
       };
     };
     const kept = { left: true, right: true, top: true, bottom: true, clearOfTheDay: true };
-    // Measure after the resize observer places the box with its actions laid out.
+    // The resize observer schedules placement for the frame after it measures the box.
     const afterLayout = () =>
-      new Promise<void>((resolve) => requestAnimationFrame(() => setTimeout(resolve)));
+      new Promise<void>((resolve) =>
+        requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
+      );
 
     it("on a Sunday at the right edge of a wide window", async () => {
       await useViewport(1280, 800);

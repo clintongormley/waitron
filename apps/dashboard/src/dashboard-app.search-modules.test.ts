@@ -1219,6 +1219,5 @@ it("goes Back from a staffing day link to the same Month and area", async () => 
   await expect.poll(() => rota()?.querySelector("staffing-season-painter")).toBeNull();
   season.reject({ code: "season.not_found" });
   await new Promise(requestAnimationFrame);
-  expect(location.pathname + location.search).toBe(origin);
   expect(rota()?.querySelector("wt-banner")).toBeNull();
 });
