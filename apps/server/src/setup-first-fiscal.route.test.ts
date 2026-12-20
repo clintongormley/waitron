@@ -349,6 +349,57 @@ it("claims only the validated wizard identity and conceals all owner state from 
   expect(disk).not.toContain(PASSWORD);
   expect(disk).not.toContain(f.claim.capability);
 });
+it("lets only the current owner correct a claimed venue without replacing the attempt", async () => {
+  const f = await fixture();
+  const before = (await f.host.store.read())!;
+  const route = "/setup-api/first-setup/claim";
+  const venue = {
+    ...request,
+    legalName: "Corrected Ltd",
+    admin: { ...request.admin, password: "", pin: "" },
+  };
+  const stranger = await f.post(
+    route,
+    { venue },
+    f.headers(f.claim.state, randomBytes(32).toString("base64url")),
+  );
+  expect((await stranger.json()).error.code).toBe("setup.owner_required");
+  const invalid = await f.post(route, { venue: { ...venue, taxId: "invalid" } }, f.headers());
+  expect(invalid.status).toBe(400);
+  const updated = await f.post(route, { venue }, f.headers());
+  expect(updated.status).toBe(200);
+  const result = await updated.json();
+  expect(result).toEqual({
+    ...f.claim,
+    state: {
+      ...f.claim.state,
+      revision: before.revision + 1,
+      venue: { ...f.claim.state.venue, legalName: venue.legalName },
+    },
+  });
+  const stale = await f.post(route, { venue: request }, f.headers());
+  expect((await stale.json()).error.code).toBe("setup.owner_required");
+  const after = (await f.host.store.read())!;
+  expect(after.frozen).toEqual({
+    ...before.frozen,
+    request: { ...before.frozen.request, legalName: venue.legalName },
+  });
+  const changed = await f.post(
+    route,
+    { venue: { ...venue, admin: { ...venue.admin, pin: "7469", password: "Changed password" } } },
+    f.headers(result.state),
+  );
+  expect(changed.status).toBe(200);
+  expect(await verifyPin("7469", (await f.host.store.read())!.frozen.request.admin.pinHash)).toBe(
+    true,
+  );
+  const proof = await f.post(
+    "/setup-api/first-setup/reconfirm",
+    { password: "Changed password", purpose: "block-use" },
+    f.headers((await changed.json()).state),
+  );
+  expect(proof.status).toBe(200);
+});
 it("never counts a browser on the box itself as the second clock", async () => {
   internet.offline = true;
   const loopback = { incoming: { socket: { remoteAddress: "127.0.0.1" } } };
@@ -461,6 +512,8 @@ it("durably selects one hour before export and preserves its IDs after outside u
   expect(candidates.status).toBe(200);
   const { state } = await candidates.json();
   expect(state.status).toBe("consumption-intent");
+  const locked = await f.post("/setup-api/first-setup/claim", { venue: request }, f.headers(state));
+  expect((await locked.json()).error.code).toBe("setup.attempt_conflict");
   const exported = await f.app.request("/setup-api/first-setup/request", {
     headers: f.headers(state),
   });

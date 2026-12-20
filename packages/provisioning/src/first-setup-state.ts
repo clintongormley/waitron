@@ -59,6 +59,7 @@ export type FirstSetupStatus =
   | "abandoned"
   | "uncertain";
 export type FirstSetupChange =
+  | { kind: "edit"; request: VenueRequest }
   | { kind: "input"; module: string; input: unknown }
   | { kind: "import"; module: string; input: unknown }
   | { kind: "candidates"; module: string; request: unknown }
@@ -342,6 +343,7 @@ function validateAttempt(value: unknown): asserts value is Attempt {
       Number(event.ownerGeneration) > Number(value.ownerGeneration) ||
       ![
         "claim",
+        "edit",
         "input",
         "import",
         "candidates",
@@ -558,20 +560,34 @@ export function createFirstSetupStore(options: {
         if (state === null || state.frozen.attemptId !== attemptId || state.revision !== revision)
           conflict();
         const allowed =
-          change.kind === "input" || change.kind === "import"
-            ? ["kind", "module", "input"]
-            : change.kind === "candidates"
-              ? ["kind", "module", "request"]
-              : change.kind === "publication-binding"
-                ? ["kind", "digest"]
-                : change.kind === "checked"
-                  ? ["kind", "module"]
-                  : change.kind === "committed"
-                    ? ["kind", "result"]
-                    : ["kind"];
+          change.kind === "edit"
+            ? ["kind", "request"]
+            : change.kind === "input" || change.kind === "import"
+              ? ["kind", "module", "input"]
+              : change.kind === "candidates"
+                ? ["kind", "module", "request"]
+                : change.kind === "publication-binding"
+                  ? ["kind", "digest"]
+                  : change.kind === "checked"
+                    ? ["kind", "module"]
+                    : change.kind === "committed"
+                      ? ["kind", "result"]
+                      : ["kind"];
         if (!keys(change, allowed)) invalid();
         if (state.status === "complete" || state.status === "abandoned") conflict();
         switch (change.kind) {
+          case "edit":
+            if (
+              state.status !== "claimed" ||
+              state.frozen.configurationImport ||
+              state.frozen.modules.some((module) => module.request !== null)
+            )
+              conflict();
+            state.frozen.request = structuredClone(change.request);
+            state.frozenDigest = frozenDigest(state.frozen);
+            state.ownerVerifier = change.request.admin.passwordHash;
+            state.inputs = {};
+            break;
           case "publication-binding":
             if (
               state.status !== "consumption-intent" ||
